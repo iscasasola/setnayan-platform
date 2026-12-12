@@ -27,6 +27,8 @@ import { recordFault } from '@/lib/telemetry/fault-log';
 import { withSchemaRetry } from '@/lib/read-retry';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { didNotLoadAnswer } from '@/lib/guest-did-not-load';
+import { startAhead } from '@/lib/start-ahead';
+import { ServerTimer } from '@/lib/server-timing';
 
 /** One Problems-log row for a personal-link visit that will not land on the
  *  invitation (lib/guest-pass-hop.ts `passHopMissFault` — no token, no code,
@@ -145,6 +147,9 @@ export async function GET(request: NextRequest) {
   // validated slug and encoded values, so the "didn't load" answer never
   // echoes caller text. `null` while the slug is unsafe (nothing is read then).
   const retry: { href: string | null } = { href: null };
+  // ⏱ One timing line per redeem (lib/server-timing.ts): the walk measured the personal link at 2.0–4.5 s and nothing
+  // here said where (F7, 2026-12-08).
+  const timer = new ServerTimer('slug/redeem');
   try {
     return await redeem(request, retry);
   } catch (err) {
@@ -154,8 +159,15 @@ export async function GET(request: NextRequest) {
     if (!retry.href) throw err;
     logQueryError('redeem (threw)', err, {}, 'graceful_degrade');
     return didNotLoadAnswer(retry.href);
+  } finally {
+    timer.mark('redeem');
+    timer.flush();
   }
 }
+
+/** The personal link's key row — read WITH removed rows (lib/request-key.ts). */
+const KEY_ROW_COLUMNS =
+  'guest_id, event_id, qr_token, first_name, plus_one_of_guest_id, plus_one_name_confirmed_at, entry_source, deleted_at, custom_tags';
 
 async function redeem(request: NextRequest, retry: { href: string | null }): Promise<NextResponse> {
   const url = new URL(request.url);
@@ -283,13 +295,7 @@ async function redeem(request: NextRequest, retry: { href: string | null }): Pro
   // Read WITH removed rows: a Declined or Linked request's key still answers
   // (lib/request-key.ts). Every other removed row stays `invalid_token` below.
   const { data: keyRow, error: keyRowError } = await withSchemaRetry(() =>
-    admin
-      .from('guests')
-      .select(
-        'guest_id, event_id, qr_token, first_name, plus_one_of_guest_id, plus_one_name_confirmed_at, entry_source, deleted_at, custom_tags',
-      )
-      .eq('qr_token', token)
-      .maybeSingle(),
+    admin.from('guests').select(KEY_ROW_COLUMNS).eq('qr_token', token).maybeSingle(),
   );
   // Could not READ the code ≠ no such code. Answered before `invalid_token`.
   if (keyRowError) {
@@ -324,9 +330,7 @@ async function redeem(request: NextRequest, retry: { href: string | null }): Pro
     const { data: joined, error: joinedError } = await withSchemaRetry(() =>
       admin
         .from('guests')
-        .select(
-          'guest_id, event_id, qr_token, first_name, plus_one_of_guest_id, plus_one_name_confirmed_at, entry_source, deleted_at, custom_tags',
-        )
+        .select(KEY_ROW_COLUMNS)
         .eq('guest_id', keyState.into)
         .eq('event_id', event.event_id)
         .is('deleted_at', null)
@@ -347,22 +351,33 @@ async function redeem(request: NextRequest, retry: { href: string | null }): Pro
   const wasRequest =
     keyState.kind === 'linked' || request.cookies.get(REQUEST_KEY_COOKIE)?.value === keyRow.qr_token;
 
-  await setGuestSession({
-    guest_id: guest.guest_id,
-    event_id: guest.event_id,
-    qr_token: guest.qr_token,
-  });
+  /* The link's pass is written first, unconditionally (its book takes this event's slug from the row just read —
+     `setGuestSession`'s `known`, one round trip fewer: 2026-12-08, walk F7). */
+  await setGuestSession({ guest_id: guest.guest_id, event_id: guest.event_id, qr_token: guest.qr_token }, { slug: event.slug });
 
+  /* ⚡ THE SCAN AND THE LANDING'S CODE LEAVE TOGETHER (2026-12-08, walk F7: eight round trips in single file before
+     the redirect). Both are writes that need only the guest, and both now happen on this path anyway: the scan on
+     every path from here, the landing's code only where the landing is CERTAIN — not a requester's first opening
+     ("You're in!") and not a plus-one (whose name or welcome may come first, below). Both are awaited before the
+     redirect, so the landing page reads the scan and the code it always read. */
   // Record the scan. Best-effort; failures don't block the redirect — and a
   // guest who set `scan_tracking_opt_out` gets no row at all (lib/scan-trail.ts,
   // the one door that writes this table).
-  await recordScan(admin, {
+  const scanRecorded = recordScan(admin, {
     eventId: guest.event_id,
     guestId: guest.guest_id,
     entry: 'invite_link',
     userAgent: request.headers.get('user-agent'),
     forwardedFor: request.headers.get('x-forwarded-for'),
   });
+
+  const landingIsCertain = !wasRequest && guest.plus_one_of_guest_id === null;
+  const landingCodeAhead = landingIsCertain
+    ? startAhead(mintReentryCode({ eventId: guest.event_id, guestId: guest.guest_id, purpose: 'landing' }))
+    : null;
+  // The paths below that leave early (a requester, a plus-one) wait for the scan here; the landing waits for it at
+  // its own redirect, beside its face and its code.
+  if (!landingIsCertain) await scanRecorded;
 
   // TBA +1 onboarding gate: a +1 row with a placeholder first_name routes to
   // the name-capture screen before they see the personal invitation site.
@@ -415,7 +430,9 @@ async function redeem(request: NextRequest, retry: { href: string | null }): Pro
      asks nothing. Decided by `personalLinkLandingPath` (lib/invite-destination.ts) from the SAME face the page
      will wear (`arrivalDestinationFor`); a read that fails keeps the landing, the answer before this row. */
   const landing = new URL(personalLinkLandingPath(event.slug, await personalLinkDestination(admin, event.event_id)), url.origin);
-  const landingCode = await mintReentryCode({ eventId: guest.event_id, guestId: guest.guest_id, purpose: 'landing' });
+  const landingCode = await (landingCodeAhead ??
+    mintReentryCode({ eventId: guest.event_id, guestId: guest.guest_id, purpose: 'landing' }));
   if (landingCode) landing.searchParams.set(REENTRY_PARAM, landingCode);
+  await scanRecorded;
   return NextResponse.redirect(landing);
 }

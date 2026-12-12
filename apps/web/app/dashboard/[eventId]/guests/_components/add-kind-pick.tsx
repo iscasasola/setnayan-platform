@@ -6,7 +6,7 @@ import { PickMenu, type PickOption } from '@/app/dashboard/[eventId]/website/edi
 /**
  * 👉 THE BOX'S "Guest ▾ / Walk ▾" PICK (Guests redesign drawing § 2, owner 20 Nov 2026 pick 2: *"While adding, the box's
  * right end is a small 'Guest ▾ / Table ▾ / Walk ▾' pick that holds the other ways to add"*). ONE piece for every view
- * whose thumb-row box adds (`ThumbField.dragAdd.kind`): the List's "Guest ▾" (From your people · Import a file) and
+ * whose thumb-row box adds (`ThumbField.addKind`, drawn while the box is ＋): the List's "Guest ▾" (From your people · Import a file) and
  * March's "Walk ▾" (New group · the "Not walking" names). The first option is the word itself — picking it changes
  * nothing; every other option is the caller's own shipped door.
  */

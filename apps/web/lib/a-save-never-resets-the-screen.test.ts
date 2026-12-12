@@ -211,6 +211,7 @@ const RELOAD_ALLOWED: Readonly<Record<string, string>> = {
   'app/dashboard/[eventId]/_components/home-tile.tsx': '"Try again" with no router (router.refresh() otherwise)',
   'app/dashboard/[eventId]/guests/_components/guest-copy-mark.tsx': '"Try again" on the guest copy',
   'app/dashboard/[eventId]/launch/_components/details-look-pages.tsx': 'reloads the PREVIEW frame, not the page',
+  'app/dashboard/[eventId]/seating/_components/seating-editor.tsx': 'Discard changes (never a save) with an unsaved floor part: the plan is read again from its last save (owner 10 Dec 2026, seat changes wait for Done)',
   'app/dashboard/[eventId]/launch/_components/maker-reveal.tsx': 'reloads the PREVIEW frame, not the page',
   'app/dashboard/[eventId]/story/_components/make-it-yours.tsx': '"Try again" on a failed read',
   'app/dashboard/[eventId]/studio/website-pro/_components/event-services-view.tsx': '"Try again" when the App Store did not answer (the iPhone app re-asks Apple for its prices) — not a save',
@@ -220,6 +221,7 @@ const RELOAD_ALLOWED: Readonly<Record<string, string>> = {
   'app/global-error.tsx': 'the error screen: a new deployment or a stale bundle',
   'app/open-shop/_components/open-shop-wizard.tsx': '"Tap Reload to keep going" on a new build — the draft is saved first',
   'app/papic/guest/_components/papic-guest-capture.tsx': '"Try again" when the camera failed to start',
+  'components/sd-loader/sd-loader.tsx': '"Try again" when a page never answered in 12 s (the loader\'s failed state) — nothing was saved, the load itself failed',
   'lib/stale-bundle.ts': 'recoverStaleTab(): an out-of-date tab hit a missing chunk — reload once onto the new build (every error boundary)',
   'lib/stylesheet-recovery.ts': 'a stylesheet failed to load — the page is unstyled',
 };

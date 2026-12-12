@@ -40,7 +40,7 @@
  * serves the marketing chrome's Prices popup from the same catalog reader.
  */
 
-import { iosAppStoreUrl } from '@/lib/where-setnayan-runs';
+import { setnayanAppJsonLd } from '@/lib/where-setnayan-runs';
 import { runMakerRenewalsNow } from '@/app/admin/payments/maker-renewals';
 import { after } from 'next/server';
 import { redirect } from 'next/navigation';
@@ -55,12 +55,14 @@ import { ChatOriginMark } from '@/app/_components/chat/chat-back';
 import { runAdminDigestFlush } from '@/lib/admin/digest-flush';
 import { runDailyEmailJobs } from '@/lib/daily-email-jobs';
 import { maybeRunPapicCloseSelfieErase } from '@/lib/face-selfie-erase';
+import { maybeRunCountdownVideoSweep } from '@/lib/countdown-video-sweep';
 import { maybeRunFaceRescan } from '@/lib/face-rescan';
 import { maybeRunOAuthRefresh } from '@/lib/oauth-refresh-job';
 import { maybeRunInterconnectionProbes } from '@/lib/interconnect/run';
 import { maybeRunSupplierStorageMeasure } from '@/lib/supplier-storage-measure.server';
 import { maybeRunOwnerApprovals } from '@/lib/admin/self-approval-runner';
 import { runSocialFlush } from '@/lib/social/flush';
+import { jsonLdText } from '@/lib/json-ld';
 
 // GEO Phase G2 (2026-05-28) — brand-first title + value-prop description.
 // Carried forward so AI answer engines + SERP cards keep extracting the same
@@ -205,18 +207,12 @@ const websiteJsonLd = {
 
 const softwareAppJsonLd = {
   '@context': 'https://schema.org',
-  '@type': 'SoftwareApplication',
-  '@id': `${SITE_URL}/#software`,
-  url: `${SITE_URL}/`,
-  name: 'Setnayan',
-  applicationCategory: 'LifestyleApplication',
-  operatingSystem: 'Web, iOS, Android, macOS, Windows',
+  // 🍎 Who the app is, where it runs and where to install it — ONE node shared with /download (same `@id`). Its
+  // `sameAs` + `installUrl` (the App Store listing, live 2026-12-01) let Google tie the store page to the site.
+  ...setnayanAppJsonLd(SITE_URL),
   inLanguage: 'en-PH',
   publisher: { '@type': 'Organization', '@id': `${SITE_URL}/#organization` },
   isPartOf: { '@type': 'WebSite', '@id': `${SITE_URL}/#website` },
-  // 🍎 The App Store listing IS this app (live 2026-12-01): `sameAs` + `installUrl` let Google tie the store page to
-  // the site, so a search for "Setnayan" can show the App Store result beside it. Omitted if the listing is turned off.
-  ...(iosAppStoreUrl() ? { sameAs: [iosAppStoreUrl()], installUrl: iosAppStoreUrl() } : {}),
   // 🔑 SAME WIDENING AS HOME_DESCRIPTION, and this string matters more than it
   // looks: it is the machine-readable one-paragraph answer an LLM quotes when
   // asked "what is Setnayan". It said "wedding platform" while sixteen other
@@ -334,6 +330,9 @@ export default async function HomePage({
   // claim, carried by admin AND public traffic so a quiet console cannot hold a
   // guest's selfie past its close. Never throws.
   after(() => maybeRunPapicCloseSelfieErase().catch(() => {}));
+  // ⏳ The Event Ultra countdown video goes once the event day ends (owner, 7 Dec 2026): public traffic carries the
+  // hourly claim so a quiet console cannot keep a family's file past its day. Never throws.
+  after(() => maybeRunCountdownVideoSweep().catch(() => {}));
   // 🔁 The ONE face rescan after an event ends (owner 2026-09-30, "2. a"): every
   // photo against every registered selfie, before Papic closes. Sliced — a
   // photo cap + a time budget per ~5-min claim; resumable. Never throws.
@@ -382,11 +381,11 @@ export default async function HomePage({
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdText(websiteJsonLd) }}
       />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(softwareAppJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdText(softwareAppJsonLd) }}
       />
       {/* 💾 `/auth/sign-out` lands here: no auth cookie → the last-seen store
           (a host's kept pages) is emptied before anything else runs. */}

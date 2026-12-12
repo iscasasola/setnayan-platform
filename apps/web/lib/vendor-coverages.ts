@@ -142,13 +142,15 @@ export type CoverageLabels = {
   leafLabel: (canonicalService: string) => string;
   pathLabel: (canonicalService: string) => string; // "Parent › Branch › Leaf"
   allowedEventTypes: (canonicalService: string) => string[] | null;
+  /** The leaf's tile (tier-2 branch) — its drawn icon is `tileIcon(tileId)`; null when the leaf is not in the tree. */
+  tileId: (canonicalService: string) => string | null;
 };
 
 export async function resolveCoverageLabels(): Promise<CoverageLabels> {
   const tree = await getCoverageTaxonomy();
   const byLeaf = new Map<
     string,
-    { leaf: string; branch: string; parent: string; allowed: string[] | null }
+    { leaf: string; branch: string; tileId: string; parent: string; allowed: string[] | null }
   >();
   for (const p of tree)
     for (const b of p.branches)
@@ -156,6 +158,7 @@ export async function resolveCoverageLabels(): Promise<CoverageLabels> {
         byLeaf.set(l.canonicalService, {
           leaf: l.label,
           branch: b.label,
+          tileId: b.tileId,
           parent: p.label,
           allowed: l.allowedEventTypes,
         });
@@ -168,5 +171,6 @@ export async function resolveCoverageLabels(): Promise<CoverageLabels> {
       return e ? [e.parent, e.branch, e.leaf].filter((x, i, a) => i === 0 || x !== a[i - 1]).join(' › ') : humanize(cs);
     },
     allowedEventTypes: (cs) => byLeaf.get(cs)?.allowed ?? null,
+    tileId: (cs) => byLeaf.get(cs)?.tileId ?? null,
   };
 }

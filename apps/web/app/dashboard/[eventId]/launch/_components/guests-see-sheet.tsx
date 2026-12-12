@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, useTransition } from 'react';
-import { Check, RotateCcw, Undo } from 'lucide-react';
+import { Check, RotateCcw, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { HUB_DRAFT_BAR_FIELD, makerSave, requestCanvasRedraw, requestMakerRefresh } from '@/lib/maker-refresh';
 import { stageEyeValue } from '@/lib/stage-eye';
@@ -40,7 +40,8 @@ import { MakerSheet } from './stages-studio-parts';
  *
  * SAVING IS THE MAKER'S: ticks wait here; "Keep · N changes" puts exactly those N `stage_show` entries into the Event
  * Hub DRAFT in one save, through the work area's draft door (the door the eye and the block tools use) — and the
- * Maker's own ✓ publishes, as always. ↺ takes back the last tap. Closing with ticks waiting asks first.
+ * Maker's own ✓ Done publishes, as always. No ↺ (owner 10 Dec 2026: Undo left the Maker) — a tick is tapped again, or
+ * "Back to our picks" sets them all back. Closing with ticks waiting asks first.
  *
  * ✅ A KEEP IS SEEN (owner 2026-10-21: *"after I pressed apply. it just greyed out?"* — it had worked; the only sign
  * was a small line and a button gone grey). Kept: the button reads "✓ Kept" in the confirm green, the sheet closes
@@ -112,7 +113,6 @@ export function GuestsSeeSheet({ onClose }: { onClose: () => void }) {
   const [area] = useState(guestsSeeWorkArea);
   const [table, setTable] = useState<GuestsSeeTable | null>(area?.table ?? null);
   const [writes, setWrites] = useState<GuestsSeeWrites>({});
-  const [undo, setUndo] = useState<GuestsSeeWrites[]>([]);
   /* What is true of the table as it opens: our picks — or how many boxes the couple has set by hand (`guestsSeeOpeningLine`). */
   const [line, setLine] = useState<string>(() => guestsSeeOpeningLine(area?.table));
   const [asking, setAsking] = useState(false);
@@ -149,7 +149,6 @@ export function GuestsSeeSheet({ onClose }: { onClose: () => void }) {
     setLine(r.line);
     if (!r.changed) return;
     setKept(false); // new work after a Keep: the sheet stays.
-    setUndo((u) => [...u, writes]);
     setWrites(r.writes);
   };
   const backToPicks = () => {
@@ -157,14 +156,7 @@ export function GuestsSeeSheet({ onClose }: { onClose: () => void }) {
     setLine(r.line);
     if (!r.changed) return;
     setKept(false);
-    setUndo((u) => [...u, writes]);
     setWrites(r.writes);
-  };
-  const takeBack = () => {
-    if (undo.length === 0) return setLine(W.nothingToUndo);
-    setWrites(undo[undo.length - 1]!);
-    setUndo((u) => u.slice(0, -1));
-    setLine(W.undone);
   };
   const keep = () => {
     if (kept) return onClose(); // "✓ Kept" pressed: close now.
@@ -193,7 +185,6 @@ export function GuestsSeeSheet({ onClose }: { onClose: () => void }) {
         requestCanvasRedraw();
         setTable(guestsSeeKept(table, sent));
         setWrites({});
-        setUndo([]);
         setKept(true);
       } catch {
         setLine(guestsSeeKeepOutcome('threw').line);
@@ -251,7 +242,7 @@ export function GuestsSeeSheet({ onClose }: { onClose: () => void }) {
                         data-gs-cell="box"
                         disabled={pending}
                         onClick={() => tap(row, col)}
-                        className={`${CELL} active:scale-95`}
+                        className={CELL}
                       >
                         <Mark cell={cell} on={on} dim={row.empty} />
                       </button>
@@ -280,7 +271,7 @@ export function GuestsSeeSheet({ onClose }: { onClose: () => void }) {
               data-gs-rsvp-fold={rsvpShown ? 'hide' : 'show'}
               aria-expanded={rsvpShown}
               onClick={() => setRsvpShown((v) => !v)}
-              className="ml-1 inline-flex min-h-11 items-center rounded-full px-3 text-[12px] font-semibold text-ink ring-1 ring-ink/15 active:scale-95"
+              className="ml-1 inline-flex min-h-11 items-center rounded-full px-3 text-[12px] font-semibold text-ink ring-1 ring-ink/15"
             >
               {rsvpShown ? W.rsvpHide : W.rsvpShow}
             </button>
@@ -294,7 +285,7 @@ export function GuestsSeeSheet({ onClose }: { onClose: () => void }) {
               <p className="text-[13.5px] font-semibold text-ink">{W.leaveTitle}</p>
               <p className="text-[12.5px] leading-snug text-ink/65">{guestsSeeLeaveLine(n)}</p>
               <div className="flex gap-2">
-                <ActionButton tone="neutral" icon={Undo} label={W.keepEditing} onClick={() => setAsking(false)} className="flex-1 justify-center" />
+                <ActionButton tone="neutral" icon={X} label={W.keepEditing} onClick={() => setAsking(false)} className="flex-1 justify-center" />
                 <ActionButton tone="danger" icon={Check} label={W.leave} onClick={onClose} className="flex-1 justify-center" />
               </div>
             </div>
@@ -323,11 +314,10 @@ export function GuestsSeeSheet({ onClose }: { onClose: () => void }) {
                   </li>
                 ))}
               </ul>
-              {/* TWO LINES, as the prototype draws them: ↺ and "Back to our picks", then Keep as one full-width pill —
-                  so "Keep · 12 changes" has the whole width and never runs past the sheet at 360 or 375. */}
+              {/* TWO LINES, as the prototype draws them: "Back to our picks" (its ↺ went with the Maker's Undo, 10 Dec 2026),
+                  then Keep as one full-width pill — so "Keep · 12 changes" has the whole width at 360 or 375. */}
               <div data-gs-buttons="" className="flex flex-col gap-2">
                 <div className="flex items-center gap-2">
-                  <ActionButton tone="neutral" icon={Undo} label={W.undo} iconOnly onClick={takeBack} disabled={pending} data-testid="guests-see-undo" />
                   <ActionButton tone="neutral" icon={RotateCcw} label={W.back} quiet onClick={backToPicks} disabled={pending} className="min-w-0 flex-1 justify-center" data-testid="guests-see-back" />
                 </div>
                 <ActionButton tone={main.tone} icon={Check} label={main.label} main waiting={main.waiting} onClick={keep} className="w-full justify-center" data-testid="guests-see-apply" />

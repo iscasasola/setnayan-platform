@@ -108,6 +108,7 @@ export async function readCardInList(
       status: raw.status,
       lockRequestState: lockRequestStateOf({ status: raw.status, lock_request_state: raw.lock_request_state }, isLockHandshakeEnabled()),
       threadId: thread?.thread_id ?? null,
+      inquiryStatus: thread?.inquiry_status ?? null,
       planGroupId,
     },
     standing: standings?.get(raw.vendor_id) ?? null,

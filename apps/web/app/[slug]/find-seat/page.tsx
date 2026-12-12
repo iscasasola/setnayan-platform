@@ -11,7 +11,7 @@ import { resolveProfile, surfaceEnabled } from '@/lib/event-type-profile';
 import { eventWordsFromProfile } from '../_lib/event-words';
 import { canViewSlugEvent } from '@/lib/slug-access';
 import { readGuestViewerForEvent } from '@/lib/guest-one-path.server';
-import { fetchEntrance } from '@/lib/indoor-blueprint';
+import { DEFAULT_ENTRANCE, fetchEntrance } from '@/lib/indoor-blueprint';
 import type { GuestSeatView } from '@/lib/guest-seat-view';
 import type { Lab3DBooth } from '@/lib/seating-3d';
 import type { EventTableRow } from '@/lib/seating';
@@ -44,13 +44,15 @@ import { SeatsShowOnTheDay } from '../_components/seats-show-on-the-day';
 import { ticketName } from '@/lib/name-style';
 import { loadNameStyle } from '@/lib/name-style.server';
 import { logQueryError } from '@/lib/supabase/error-detect';
-import { companionNames, type CompanionSeatRow } from '@/lib/extra-seats';
+import { companionNames } from '@/lib/extra-seats';
 import { linkedProfileNamesForEvent } from '@/lib/linked-profile-names';
 import { wearProfileNames } from '@/lib/formal-name';
 import { venueSceneUrl, type YourSeatRoomShape } from '@/lib/your-seat-room';
 import { loadYourSeatPicture } from '@/lib/your-seat-picture.server';
 import { guestAvatarsEnabled } from '@/lib/venue-avatars';
 import { RoomSavedMark } from '../_components/room-saved-mark';
+import { startAhead } from '@/lib/start-ahead';
+import { ServerTimer } from '@/lib/server-timing';
 
 export const metadata = { title: 'Find your seat' };
 
@@ -96,6 +98,9 @@ type Props = {
 export default async function FindSeatPage({ params, searchParams }: Props) {
   const { slug } = await params;
   if (!slug) notFound();
+  // ⏱ One timing line per render (lib/server-timing.ts) — the walk measured this page and nothing here said where (F7,
+  // 2026-12-08).
+  const timer = new ServerTimer('slug/find-seat');
   // ⬅ The invitation itself, with its Event Bar — never its front cover.
   const backHref = findSeatBackHref(slug, searchParams ? await searchParams : null);
 
@@ -130,19 +135,18 @@ export default async function FindSeatPage({ params, searchParams }: Props) {
   // goes back to the event's page — the exit this page already takes above. One reading: `_lib/part-door.server.ts`.
   if (await partDoorHidden(admin, event.event_id, 'seat')) redirect(`/${slug}`);
 
-  const [viewer, look] = await Promise.all([
-    readGuestViewerForEvent(event.event_id),
-    loadGuestLook(slug).catch(() => null),
-  ]);
-  const viewerKind: SeatViewerKind = viewer.kind;
-  const postmark =
-    look?.theme && INVITE_THEMES[look.theme]?.ornament === 'lace-postmark' ? postmarkDate(event.event_date) : null;
+  /* ⚡ Who is looking and the event's look leave beside the room (2026-12-08, walk F7): neither needs the other's
+     answer. Still asked only past the gate and the hidden part; awaited once the room is read. */
+  const viewerAndLookAhead = startAhead(
+    Promise.all([readGuestViewerForEvent(event.event_id), loadGuestLook(slug).catch(() => null)]),
+  );
 
   // The published room — tables, entrance, its real shape, how the couple chose guests see their seat, the booths — for
   // the map. Never read for a draft: a draft plan reveals nothing (the RPC's and `/seat`'s own rule). The one reader
   // the event hub's "Your table" block uses too (`loadYourSeatPicture`). A failed table read throws to the error boundary.
   let tables: EventTableRow[] = [];
-  let entrance = await fetchEntrance(admin, event.event_id);
+  // (Once seats are published the picture carries the entrance itself — it is no longer read twice.)
+  let entrance = published ? DEFAULT_ENTRANCE : await fetchEntrance(admin, event.event_id);
   let roomShape: YourSeatRoomShape | null = null;
   let seatView: GuestSeatView = 'both';
   let booths: Lab3DBooth[] = [];
@@ -150,10 +154,17 @@ export default async function FindSeatPage({ params, searchParams }: Props) {
     ({ tables, entrance, roomShape, seatView, booths } = await loadYourSeatPicture(admin, event.event_id));
   }
 
+  const [viewer, look] = await viewerAndLookAhead;
+  const viewerKind: SeatViewerKind = viewer.kind;
+  const postmark =
+    look?.theme && INVITE_THEMES[look.theme]?.ornament === 'lace-postmark' ? postmarkDate(event.event_date) : null;
+
   // ── B · THE OPEN LINK ────────────────────────────────────────────────────
   if (viewer.kind === 'anonymous') {
     const roomLinks = await loadRoomLinks({ event, current: 'seat', pabuyaViewerAllowed: true });
     const mode = findSeatMode({ viewer: 'anonymous', published, tableId: null });
+    timer.mark('anonymous');
+    timer.flush();
     return (
       <SeatFrame
         slug={slug}
@@ -171,6 +182,7 @@ export default async function FindSeatPage({ params, searchParams }: Props) {
             eventDate={theDayFor(event)}
             tables={tables}
             entrance={entrance}
+            room={roomShape}
             pulse={await pulseBaseline(slug, null, renderedAt)}
           />
         ) : (
@@ -218,15 +230,15 @@ export default async function FindSeatPage({ params, searchParams }: Props) {
 
   const firstName = guest.first_name?.trim() || 'there';
   const guestToken = (guest.qr_token as string | null) ?? viewer.session.qr_token;
-  const roomLinks: RoomLink[] = await loadRoomLinks({
-    event,
-    current: 'seat',
-    guestToken,
-    pabuyaViewerAllowed: true,
-  });
-  const venueHref = roomLinks.find((l) => l.key === 'venue')?.href ?? null;
-  // 🧊 The same room /venue draws, asked by the page when the guest taps 3D (the endpoint /venue already polls).
-  const sceneUrl = venueHref ? venueSceneUrl(slug, guestToken) : null;
+  // ⚡ The room links leave now, beside the table's reads below; awaited after them (2026-12-08, walk F7).
+  const roomLinksAhead = startAhead(
+    loadRoomLinks({
+      event,
+      current: 'seat',
+      guestToken,
+      pabuyaViewerAllowed: true,
+    }),
+  );
 
   const tableId = (assignment?.table_id as string | null) ?? null;
   const mode = findSeatMode({ viewer: viewerKind, published, tableId });
@@ -235,21 +247,47 @@ export default async function FindSeatPage({ params, searchParams }: Props) {
   // ⏱ Seats open when The Day opens (the one clock, owner ruling 1 — 06:00 on the day, venue time, by default, through
   // the last day); the couple's early-seats switch (`published`, above) still opens the plan sooner.
   const venueTz = eventTimezoneFromCoords(event.venue_latitude, event.venue_longitude);
-  const dayOf = event.event_date ? clockPartOpen(eventClockNow(event), 'seats') : false;
+  const seatClock = event.event_date ? eventClockNow(event) : null;
+  const dayOf = seatClock ? clockPartOpen(seatClock, 'seats') : false;
+  /* 🕰 The Day has closed — a guest never seated is told so, with no "updates by itself" promise (F8). */
+  const dayIsOver = seatClock !== null && Number.isFinite(seatClock.closesMs) && seatClock.nowMs >= seatClock.closesMs;
 
   // Own table only — first name + last initial, the viewer first.
   let mates: Tablemate[] = [];
   let pass: DoorPassData | null = null;
   let doorsOpenLabel: string | null = null;
   if (table) {
-    const { data: seatRows, error: seatErr } = await admin
+    /* ⚡ The pass's other reads — the check-in and the QR, the Name style, the day's first block — need only the
+       table; they leave beside who sits there (2026-12-08, walk F7) and are awaited on the lines that always awaited
+       them, so a refused read is said where it always was. */
+    const checkinAndQrAhead = startAhead(
+      Promise.all([
+        Promise.resolve(
+          admin
+            .from('guest_checkins')
+            .select('checked_in_at')
+            .eq('event_id', event.event_id)
+            .eq('guest_id', guestId)
+            .maybeSingle(),
+        ),
+        renderInvitationQrSvg({
+          appUrl: SITE_URL,
+          slug: event.slug ?? slug,
+          qrToken: guestToken,
+        }),
+      ]),
+    );
+    const nameStyleAhead = startAhead(loadNameStyle(admin, event.event_id, 'find-seat'));
+    const blocksAhead = dayOf ? startAhead(fetchPublicScheduleBlocks(admin, event.event_id, true).catch(() => [])) : null;
+    // (Named for the TABLE: the guest's own `seatRows` — who they bring — is the party line's, below.)
+    const { data: tableSeatRows, error: seatErr } = await admin
       .from('event_seat_assignments')
       .select('guest_id, seat_number')
       .eq('event_id', event.event_id)
       .eq('table_id', table.table_id)
       .order('seat_number', { ascending: true });
     if (seatErr) throw new Error(`find-seat: could not read the table: ${seatErr.message}`);
-    const ids = (seatRows ?? []).map((r) => r.guest_id as string);
+    const ids = (tableSeatRows ?? []).map((r) => r.guest_id as string);
     if (ids.length > 0) {
       // 🔒 DELIBERATELY NARROW (baselined in dup-rule.baseline.txt): a tablemate
       // is shown as first name + last initial and nothing else, so the read
@@ -271,23 +309,11 @@ export default async function FindSeatPage({ params, searchParams }: Props) {
         .sort((a, b) => Number(b.you) - Number(a.you));
     }
 
-    const [{ data: checkin, error: checkinErr }, qrSvg] = await Promise.all([
-      admin
-        .from('guest_checkins')
-        .select('checked_in_at')
-        .eq('event_id', event.event_id)
-        .eq('guest_id', guestId)
-        .maybeSingle(),
-      renderInvitationQrSvg({
-        appUrl: SITE_URL,
-        slug: event.slug ?? slug,
-        qrToken: guestToken,
-      }),
-    ]);
+    const [{ data: checkin, error: checkinErr }, qrSvg] = await checkinAndQrAhead;
     const checkedIn = (checkin?.checked_in_at as string | null) ?? null;
     /* 🪑 "party of N" counts EVERY named seat who is coming (2026-10-22: a guest bringing two printed "party of 2" with
        one name, from the one-name mirror). A refused read omits the line — never a guessed party. */
-    const companions = seatRowsErr ? [] : companionNames(guest, (seatRows ?? []) as unknown as CompanionSeatRow[]);
+    const companions = seatRowsErr ? [] : companionNames(guest, seatRows ?? []);
     const companionWords = companions.map((n) => {
       const parts = n.split(/\s+/);
       return publicDisplayName(parts[0] ?? n, parts.slice(1).join(' ') || null);
@@ -299,7 +325,7 @@ export default async function FindSeatPage({ params, searchParams }: Props) {
       /* 🪪 A PASS PRINTS THE FULL NAME, in the event's Name style — the same rule as the Digital and Printed ticket
          (`ticketName`). "Shown as" never replaces it (owner 2026-10-20, DECISION_LOG "THE INVITATION PRINTS A GUEST'S
          FULL NAME — SHOWN AS NEVER REPLACES IT"). */
-      guestName: ticketName(guest, await loadNameStyle(admin, event.event_id, 'find-seat')),
+      guestName: ticketName(guest, await nameStyleAhead),
       partyLine: companions.length > 0 ? `party of ${companions.length + 1} · ${companionWords.join(', ')}` : null,
       qrSvg,
       seal: resolveMonogram(event).text,
@@ -307,12 +333,19 @@ export default async function FindSeatPage({ params, searchParams }: Props) {
       checkInUnread: Boolean(checkinErr),
     };
 
-    if (dayOf) {
-      const blocks = await fetchPublicScheduleBlocks(admin, event.event_id, true).catch(() => []);
+    if (blocksAhead) {
+      const blocks = await blocksAhead;
       const first = blocks[0]?.start_at ? formatBlockTimeRange(blocks[0].start_at, null) : '';
       doorsOpenLabel = first ? `Today · doors open ${first.toLowerCase()}` : null;
     }
   }
+
+  const roomLinks: RoomLink[] = await roomLinksAhead;
+  const venueHref = roomLinks.find((l) => l.key === 'venue')?.href ?? null;
+  // 🧊 The same room /venue draws, asked by the page when the guest taps 3D (the endpoint /venue already polls).
+  const sceneUrl = venueHref ? venueSceneUrl(slug, guestToken) : null;
+  timer.mark('guest');
+  timer.flush();
 
   const who = viewer.kind === 'seat' ? `Signed in · ${firstName}` : `For ${firstName}`;
   const venueName = event.venue_name?.trim() || null;
@@ -351,6 +384,7 @@ export default async function FindSeatPage({ params, searchParams }: Props) {
           names={names}
           occasionLine={occasionLine}
           dayOf={dayOf}
+          dayIsOver={dayIsOver}
           doorsOpenLabel={doorsOpenLabel}
           published={published}
           tables={tables}

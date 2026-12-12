@@ -230,15 +230,17 @@ export async function ShareLinkPanel({
       </Link>
 
       {joinUrl && inviteLink.usable ? (
-        <div className="mt-6 rounded-xl border border-ink/10 bg-raised p-5 shadow-sm sm:p-6">
-          <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-start sm:gap-8">
+        <div className="mt-6 rounded-xl border border-ink/10 bg-raised p-5 shadow-sm [container-type:inline-size] sm:p-6">
+          {/* The QR and the link sit side by side only when the CARD is wide enough (480 px inside), not when the
+              screen is: in the 440 px panel drawer a screen-wide `sm:` row pushed the link column off the right edge. */}
+          <div className="flex flex-col items-center gap-6 [@container(min-width:480px)]:flex-row [@container(min-width:480px)]:items-start [@container(min-width:480px)]:gap-8">
             {qrSvg ? (
               <div
                 className="qr-slot shrink-0 rounded-xl bg-cream p-3 shadow-inner [&>svg]:h-40 [&>svg]:w-40"
                 dangerouslySetInnerHTML={{ __html: qrSvg }}
               />
             ) : null}
-            <div className="w-full flex-1 space-y-3">
+            <div className="w-full min-w-0 flex-1 space-y-3">
               <div className="space-y-1">
                 <p className="text-xs font-medium uppercase tracking-[0.16em] text-ink/50">
                   Your invite link

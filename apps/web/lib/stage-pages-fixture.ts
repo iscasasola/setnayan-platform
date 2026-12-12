@@ -189,7 +189,7 @@ export async function renderStagePage(c: StageCase, rows?: InvitationWidgetRow[]
  * guests may see (Your seat), a stream that resolves (Live), the host's camera open (Camera). The Digital pass and
  * Photos of you need nothing added: the plan draws the ticket, and the day draws the gallery section.
  */
-export const PART_WORDS = { table: 'Table 12', sponsor: 'Aurelio Dimaculangan', stream: 'https://www.youtube.com/embed/fxtr-stream', plan: 'data-fixture-seat-plan' } as const;
+export const PART_WORDS = { table: 'Table 12', sponsor: 'Aurelio Dimaculangan', stream: 'https://www.youtube.com/embed/fxtr-stream', plan: 'data-fixture-seat-plan', dish: 'Fixture kare-kare' } as const;
 export function withEveryPart(c: StageCase, more: Partial<SiteBodyFixtureProps> = {}): Partial<SiteBodyFixtureProps> {
   const f = base();
   const look = c.reader === 'guest' ? withALook(c) : {};
@@ -210,6 +210,29 @@ export function withEveryPart(c: StageCase, more: Partial<SiteBodyFixtureProps> 
     entourage: [{ key: 'principal', label: 'Principal Sponsors', rows: [[person(PART_WORDS.sponsor, 'ninong'), person('Corazon Villareal', 'ninang')]], names: {} }] as never,
     watchLive: { embedUrl: PART_WORDS.stream, watchUrl: 'https://youtu.be/fxtr-stream' },
     hostCameraOpen: true,
+    // 🍽 The couple's print menu, as the page's reader hands it (`loadGuestMenu`) — drawn on The Day's Details.
+    menuReader: async () => [{ title: 'Dinner', dishes: [PART_WORDS.dish, 'Leche flan'] }],
+    dayMessageReader: async () => 'coordinator' as const,
     ...more,
+  };
+}
+
+/**
+ * 🎫 A TICKET HOLDER ON THE DAY (#8907 review 2): the fixture's guest has not replied, so the page draws no ticket for
+ * her. These props make her what the drawing's first screen is about — replied Yes, a pass to show (`passCard:
+ * 'pass'`, a QR token) — so Live opens on her ticket strip. Laid over `withEveryPart`'s props.
+ */
+export const TICKET_TOKEN = 'fxtr-ticket-qr-token';
+export function asTicketHolder(props: Partial<SiteBodyFixtureProps>): Partial<SiteBodyFixtureProps> {
+  const identity = props.identity ?? base().siteBodyFixtureProps().identity;
+  if (identity.kind !== 'guest') throw new Error('a ticket holder is a guest');
+  return {
+    ...props,
+    identity: {
+      ...identity,
+      passCard: 'pass',
+      guest: { ...identity.guest, rsvp_status: 'attending', qr_token: TICKET_TOKEN },
+      guestHubData: { ...identity.guestHubData, rsvpStatus: 'attending' },
+    },
   };
 }

@@ -605,7 +605,8 @@ test('the PUBLIC supplier figures are untouched — this must not break a shop p
   // every public shop page, which is purpose-built public data.
   for (const view of ['vendor_public_completed_events_stats', 'vendor_completed_events']) {
     const { rows } = await db.query<{ ok: boolean }>(
-      `SELECT has_table_privilege('anon', $1, 'SELECT') AS ok`,
+      // Any column: the dated list is readable through its four public columns only (20271384396618).
+      `SELECT has_any_column_privilege('anon', $1, 'SELECT') AS ok`,
       [`public.${view}`],
     );
     assert.equal(rows[0]?.ok, true, `anon lost SELECT on ${view} — the public shop page needs it`);

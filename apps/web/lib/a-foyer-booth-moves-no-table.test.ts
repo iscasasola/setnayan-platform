@@ -34,8 +34,8 @@ async function render(props: Record<string, unknown>): Promise<string> {
   const { WayfindingMap } = await import('../app/_components/wayfinding-map');
   return renderToStaticMarkup(React.createElement(WayfindingMap, props as never));
 }
-/** Where each table's marker is drawn: `left:…%;top:…%` on its own box. */
-const tableSpots = (html: string) => [...html.matchAll(/-translate-y-1\/2 z-(?:0|20)" style="left:([\d.-]+)%;top:([\d.-]+)%"/g)].map((m) => [Number(m[1]), Number(m[2])]);
+/** Where each table's marker is drawn: `left:…%;top:…%` on its own box (then, in the room's shape, its size to scale). */
+const tableSpots = (html: string) => [...html.matchAll(/-translate-y-1\/2 z-(?:0|20)" style="left:([\d.-]+)%;top:([\d.-]+)%(?:;width:[\d.]+%;height:[\d.]+%)?"/g)].map((m) => [Number(m[1]), Number(m[2])]);
 const stageStyle = (html: string) => /data-your-seat-stage=""[^>]*style="([^"]*)"/.exec(html)?.[1] ?? null;
 
 test('1 · in the room’s shape a foyer booth moves no table and no stage — and is left off the hall’s map', async () => {

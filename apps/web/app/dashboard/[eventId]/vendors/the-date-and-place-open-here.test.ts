@@ -92,7 +92,7 @@ test('the 2026-10-13 look audit: two-value choices are pills, the picked day is 
   assert.doesNotMatch(cand, /ring-ink/);
   const clash = code('launch', '_components', 'details-date-clash.tsx');
   assert.doesNotMatch(clash, /bg-ink\b/, 'the clash note’s yes is the accent');
-  const ladder = sheets.slice(sheets.indexOf('function Ladder'), sheets.indexOf('const SECTION_HEAD'));
+  const ladder = sheets.slice(sheets.indexOf('function Ladder'), sheets.indexOf('function DateBody('));
   assert.doesNotMatch(ladder, /rounded-(md|lg|xl)|bg-ink\/\[0\.0/, 'the read-only ladder is divider rows, never a box');
 });
 

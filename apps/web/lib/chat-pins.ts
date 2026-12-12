@@ -140,10 +140,15 @@ export function needsYouLevel(
     case 'coordinator_agree':
     case 'quote_expired':
       return 'blocker';
-    case 'change_approval':
-    case 'call_time': {
+    case 'change_approval': {
       const d = daysToEvent(ctx.eventDate, ctx.nowMs);
       return d != null && d <= BLOCKS_WITHIN_DAYS ? 'blocker' : 'due';
+    }
+    case 'call_time': {
+      // 🕕 Live walk M8 (9 Dec 2026): a call time blocks only while the day is still AHEAD (0 – 7 days). Once the day has
+      // passed it never takes the screen — the pin stays, quietly due.
+      const d = daysToEvent(ctx.eventDate, ctx.nowMs);
+      return d != null && d >= 0 && d <= BLOCKS_WITHIN_DAYS ? 'blocker' : 'due';
     }
     case 'payment_due':
     case 'confirm_payment':

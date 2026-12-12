@@ -13,7 +13,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stripComments } from '@/lib/strip-comments';
@@ -59,5 +59,6 @@ test('the Groups empty state does not name a parish', () => {
   const src = readCode('app/dashboard/(account)/people/_components/samahan-people-section.tsx');
   assert.match(src, /No group yet/, 'the empty state moved — this guard is pointed at nothing');
   assert.doesNotMatch(src, /parish/i, 'a parish is named on the Groups screen again');
-  assert.doesNotMatch(readCode('app/dashboard/(account)/samahan/page.tsx'), /parish/i);
+  // The old index is no page since consolidation Phase 3 (8 Dec 2026), only a row of the one redirect list.
+  assert.equal(existsSync(join(WEB, 'app/dashboard/(account)/samahan/page.tsx')), false, 'the old Groups index draws a page again');
 });

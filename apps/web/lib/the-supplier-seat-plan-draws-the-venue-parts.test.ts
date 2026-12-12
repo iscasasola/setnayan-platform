@@ -307,7 +307,7 @@ test('7 · one reader, one drawing: the A3\'s parts reader and the supplier foye
   assert.match(LIB, /doorsDrawnOf\(/, 'the doors are not the supplier foyer\'s doors');
   assert.match(LIB, /cocktailPiecesOf\(/, 'the pieces are not the supplier foyer\'s pieces');
   assert.match(LIB, /boothFootprintOf\(/, 'the booths are not the supplier foyer\'s footprints');
-  assert.match(LIB, /tunnelRect\(/, 'the tunnel is not the engine\'s');
+  assert.match(LIB, /tunnelPlaceOf\(/, 'the tunnel is not the engine\'s (its one reader of where a tunnel stands, on a door or free)');
   // Drawn, never counted: nothing here adds a standing piece to a seat or a table.
   assert.doesNotMatch(LIB, /capacity[^\n]*standing|standing[^\n]*capacity/, 'a standing piece reached a seat count');
 });

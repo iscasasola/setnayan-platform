@@ -69,7 +69,8 @@ test('3 · Guests has no carousel to hold now — the word whose filter is on st
   // that is on says so itself (`aria-pressed`), and pressing it again shows everyone.
   const screen = read('app/dashboard/[eventId]/guests/_components/guests-screen.tsx');
   assert.doesNotMatch(screen, /<SnapCarousel\b/, 'the Guests summary is a carousel again');
-  assert.match(screen, /className=\{`\$\{styles\.sumDoor\}[^`]*`\}\s*aria-pressed=\{replyFilter === f\}\s*onClick=\{\(\) => pickReply\(f\)\}/, 'the reply word does not show it is on');
+  // 🎨 (seat plan 2a, 11 Dec 2026) the word wears its status colour (`data-tone`), the bar's own; still pressed when on.
+  assert.match(screen, /className=\{(?:`\$\{styles\.sumDoor\}[^`]*`|styles\.sumDoor)\}\s*(?:data-tone=\{f\}\s*)?aria-pressed=\{replyFilter === f\}\s*onClick=\{\(\) => pickReply\(f\)\}/, 'the reply word does not show it is on');
   assert.match(screen, /aria-pressed=\{plusFilter === k\} onClick=\{\(\) => pickPlus\(k\)\}/, 'the +1 word does not show it is on');
 });
 

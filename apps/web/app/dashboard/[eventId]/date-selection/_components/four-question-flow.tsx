@@ -330,8 +330,10 @@ export function FourQuestionFlow({
 
   return (
     <div className="space-y-6">
+      {/* A step back INSIDE the page (to the path chooser): kept in a panel too (panels/panel-body.css). */}
       <a
         href={backHref}
+        data-step-back=""
         className="inline-flex items-center gap-1.5 text-sm text-ink/70 hover:text-ink"
       >
         <ArrowLeft aria-hidden className="h-4 w-4" strokeWidth={1.75} />

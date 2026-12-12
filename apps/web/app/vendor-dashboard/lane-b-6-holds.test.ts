@@ -16,6 +16,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stripComments } from '@/lib/strip-comments';
+import { legacyRedirectTarget } from '@/lib/legacy-redirects';
 
 const web = join(import.meta.dirname, '..', '..');
 const src = (rel: string) => stripComments(readFileSync(join(web, rel), 'utf8'));
@@ -47,7 +48,8 @@ test('B6 · Help opens as the shared Sheet from Settings; the old address forwar
   assert.match(sheet, /onOpen=\{\(\) => setOpen\(true\)\}/, 'the Help row still navigates away');
   assert.match(src('app/vendor-dashboard/settings/settings-view.tsx'), /<HelpSheetRow lead=\{ic\(CircleHelp\)\} initialOpen=\{helpOpen\} \/>/);
   assert.match(src('app/vendor-dashboard/settings/page.tsx'), /const helpOpen = \(await searchParams\)\?\.help === '1';/);
-  assert.match(src('app/vendor-dashboard/help/page.tsx'), /redirect\('\/vendor-dashboard\/settings\?help=1'\);/);
+  // A row of the one redirect list since consolidation Phase 3 (8 Dec 2026), not a stub page.
+  assert.equal(legacyRedirectTarget('/vendor-dashboard/help'), '/vendor-dashboard/settings?help=1');
 });
 
 test('B12 · Toolkit: shelves side by side at the body’s width; a fade behind the phone’s thumb row', () => {

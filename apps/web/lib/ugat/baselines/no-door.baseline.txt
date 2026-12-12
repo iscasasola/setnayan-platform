@@ -135,3 +135,9 @@
 /dev/drive-copy-lab	# 2026-11-22 · internal (dev lab, 404 in production) · Copy to Google Drive per event on fixtures (#8170); reached by typing its address
 /dev/guest-venue-lab	# 2026-12-04 · internal (dev lab, 404 in production) · the guests' 3D venue on sample data with a both-sides serpentine (#8733), for the shots; reached by typing its address
 /dev/book-both-lab	# 2026-12-04 · internal (dev lab, 404 in production) · "Book both?" at Lock on fixtures (#8712, Suppliers PR 2 S10), for the shots; reached by typing its address
+/dev/countdown-video-lab	# 2026-12-07 · internal (dev lab, 404 in production) · the Event Ultra countdown video renderer on 60 drawn sample photos (#8841), for the shots; reached by typing its address
+/dev/countdown-maker-lab	# 2026-12-07 · internal (dev lab, 404 in production) · the Event Ultra countdown video page (photos, order, line, shape) on sample data (#8845), for the shots; reached by typing its address
+/dev/arrival-lab	# 2026-12-10 · internal (dev lab, 404 in production) · a page arriving once from its kept copy, and the tab's ink following the pill, on sample pages (#8969), for the shots; reached by typing its address
+/dev/arrival-lab/memories	# 2026-12-10 · internal (dev lab, 404 in production) · the arrival lab's Memories tab, a skeleton-to-page swap (#8969), for the shots; reached by typing its address or from the lab's own bar
+/dev/arrival-lab/suppliers	# 2026-12-10 · internal (dev lab, 404 in production) · the arrival lab's Suppliers tab, a kept copy swapped in place (#8969), for the shots; reached by typing its address or from the lab's own bar
+/dev/home-arrival-lab	# 2026-12-10 · internal (dev lab, 404 in production) · the account home's ?seg= tabs taking the event tabs' slide, and a tap answering at once, on sample sections (PR B after #8969), for the shots; reached by typing its address

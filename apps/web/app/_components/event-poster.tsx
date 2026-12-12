@@ -110,8 +110,10 @@ export function EventPoster({
     // measured scrim, the card's words in the theme's own inks.
     return (
       <div aria-hidden className={`${s.poster} ${s.themeGround}`} style={legible} data-poster-ground="theme">
-        {/* eslint-disable-next-line @next/next/no-img-element -- the theme's public still (resolveThemeGround) */}
-        <img src={poster.photoSrc ?? ''} alt="" className={s.photo} draggable={false} />
+        {/* 🖼 The theme's public still (resolveThemeGround), painted as a background over the theme's own paper
+            (`--hub-paper`): a still that fails to load draws nothing, never the browser's broken glyph (owner 11 Dec
+            2026: *"no broken images please"*). */}
+        {poster.photoSrc ? <i className={s.themeStill} style={{ backgroundImage: `url(${JSON.stringify(poster.photoSrc)})` }} /> : null}
         <i className={s.themeScrim} />
         <InvitationPaper poster={poster} markText={markText} markSvgUri={markSvgUri} markSvg={markSvg} markPlays={markPlays} nameOnly={nameOnly} />
       </div>

@@ -92,7 +92,7 @@ test('4 · a join request refused before replies open is told the Reply card’s
   const notYet = replyWindowWords({ state: 'not_yet', reason: 'opens_on_date', opensOn: '2026-11-14', closesOn: null }, w.theOrganizer);
   assert.equal(joinDoorRefusalMessage('replies_not_yet', w, notYet), 'Replies open on Saturday, 14 November');
   const closed = replyWindowWords({ state: 'closed', reason: 'closed_by_couple', opensOn: null, closesOn: null }, w.theOrganizer);
-  assert.equal(joinDoorRefusalMessage('replies_closed', w, closed), 'Replies are closed. Need to change? Message the couple.');
+  assert.equal(joinDoorRefusalMessage('replies_closed', w, closed), 'Replies are closed.');
   // The door reads the window from its own one read and hands the words in — never a date from the address.
   const flow = src('app/join/[eventId]/_components/join-flow.tsx');
   assert.match(flow, /\.select\(REPLY_WINDOW_EVENT_COLUMNS\)/, 'the door no longer reads the window’s columns');

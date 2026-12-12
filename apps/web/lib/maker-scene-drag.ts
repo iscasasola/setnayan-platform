@@ -66,15 +66,10 @@ export const SCENE_DRAG_WORDS = {
   saving: 'Saving…',
   /** The save was refused: the scene slid back, and this is said. */
   failed: 'That did not save. Nothing changed — please try again.',
-  /** After a drop on the bin — beside the Undo button. */
-  removed: (label: string) => `${label} removed`,
-  undo: 'Undo',
-  /** After that Undo. */
-  back: (label: string) => `${label} is back`,
-  /** After ↺ took a move back. */
-  moveUndone: 'Move undone',
-  /** After ↺ took a part ＋ added back off the page. */
-  addUndone: (label: string) => `${label} taken off`,
+  /** After a drop on the bin, and after a move — what happened, and that it waits for Done (no Undo: owner 10 Dec 2026,
+   *  drawing PR #8962 frame 10). A wrong move is moved again; Discard changes takes the draft back. */
+  removed: (label: string) => `${label} removed. Guests see it after Done.`,
+  moved: (label: string) => `${label} moved. Guests see it after Done.`,
   /** The fallback for someone who cannot drag: the picked scene's name tag opens these three. */
   up: 'Move up',
   down: 'Move down',
@@ -85,21 +80,10 @@ export const SCENE_DRAG_WORDS = {
   revealWhy: 'The Reveal is always first on this page.',
 } as const;
 
-/**
- * ↺ THE MAKER'S OWN UNDO — the ONE button in its top bar, and nothing else on the page.
- *
- * Named by what only that button carries: `data-bar-item="Undo"` (`hub-draft-button.tsx`), inside the draft bar's own
- * actions (`hub-draft-bar.tsx` `data-maker-draft-actions`). 🔒 NEVER BY ITS `aria-label`: the line's own Undo is an
- * `ActionButton`, and an ActionButton's `aria-label` is its word — "Undo" too. Named by the label, the line's button
- * WAS "the Maker's Undo": its own press was heard as ↺ (the step was forgotten and the line cleared before anything
- * was asked of the draft), and the press it then made found nothing to say (measured in the lab, 2026-10-11 → 12 —
- * "the line clears, nothing comes back"). One selector, no second spelling.
- */
-export const SCENE_UNDO_BUTTON = '[data-maker-shell] [data-maker-draft-actions] button[data-bar-item="Undo"]';
 
 /**
  * ▾ THE THREE STEPS FOR WHOEVER CANNOT DRAG, in the prototype's order and words (`#menu`: Move up · Move down ·
- * Remove) — "Delete" where the part is a scene of the couple's own (it asks first, and is gone for good at Apply).
+ * Remove) — "Delete" where the part is a scene of the couple's own (it asks first, and is gone for good at Done).
  * `on: false` is a step the part cannot take: it is drawn grey and STILL answers — a tap says why, never nothing.
  */
 export type SceneMenuStep = 'up' | 'down' | 'remove';

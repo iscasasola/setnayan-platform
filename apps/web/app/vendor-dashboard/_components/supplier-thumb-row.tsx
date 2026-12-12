@@ -47,6 +47,7 @@
  */
 import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { afterPageArrives } from '@/lib/page-arrival';
 import { usePathname } from 'next/navigation';
 import { useFitRow } from '@/components/action-button';
 import { InSheet } from '@/app/_components/sheet';
@@ -86,17 +87,10 @@ export function SupplierThumbRow({
   const pinTools = usePinTools();
   const upTo = inSheet || layer ? null : pinTools;
 
-  // Slides up once the page has rendered (two frames: mount, then move).
+  // Slides up once the page has ARRIVED (its entrance done, then two frames: mount, then move) — lib/page-arrival.ts.
   useEffect(() => {
     setMounted(true);
-    let second = 0;
-    const first = requestAnimationFrame(() => {
-      second = requestAnimationFrame(() => setOn(true));
-    });
-    return () => {
-      cancelAnimationFrame(first);
-      cancelAnimationFrame(second);
-    };
+    return afterPageArrives(() => setOn(true));
   }, [pathname]);
 
   // Slides down first when the supplier leaves the page (rule 5).

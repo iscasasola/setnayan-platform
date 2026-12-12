@@ -67,7 +67,7 @@ test('none of them draws a layer, wash, blur, Drawer or Sheet of its own', () =>
   for (const f of files) {
     const src = read(f);
     assert.doesNotMatch(src, /backdrop-blur-|(?<![:\w-])bg-ink\/(?:[3-9]\d|\[0\.[3-9])/, `${f} writes a wash or blur of its own`);
-    assert.doesNotMatch(src, /<Drawer\b|<Sheet\b|overlay-primitives|@\/app\/_components\/sheet/, `${f} is back on the Drawer / shared Sheet`);
+    assert.doesNotMatch(src, /<Drawer\b|<Sheet\b|overlay-primitives|@\/app\/_components\/sheet['\/]/, `${f} is back on the Drawer / shared Sheet`);
     assert.doesNotMatch(src, /className="[^"]*\bfixed inset-0\b/, `${f} draws a full-screen layer of its own`);
   }
   /* …except through GuestPopup's rootClassName. */

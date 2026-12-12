@@ -86,9 +86,11 @@ test('4 · the doors are ONE row — Guests · Seats in words (March while open)
   assert.ok(rowAt > -1, 'the one top row is gone');
   assert.match(
     SCREEN.slice(rowAt),
+    // 🔘 11 Dec 2026 (seat plan 2a, item 5): ONE tool row — the rounds slot holds ☑ Select and Show & sort; the ⓘ went into
+    // the ⚙ (drawn in the row only for a viewer with no ⚙).
     // ☑ 3 Nov: the view's rounds slot holds the List's ☑ Select (it left the ≡); Seats still portals its rounds into it.
     // (🖥 1 Dec 2026: from 1024 the List's search and Show & sort sit between the face and the rounds — `thumbOnTop`.)
-    /^[\s\S]*?<PinnedSummary[\s\S]*?\/>\s*(?:\{\s*\}\s*)*\{thumbOnTop \? \([\s\S]*?data-guests-top-thumb=""[\s\S]*?\) : null\}\s*(?:\{\s*\}\s*)*<span ref=\{setToolsSlot\}[^>]*data-guests-view-rounds="">\s*\{gview === 'list' && !selectMode[\s\S]*?data-testid="guests-select" \/>\s*\) : null\}\s*<\/span>\s*\{props\.info && !selectMode && !editingSeats \? <span className="flex shrink-0" data-guests-info="">\{props\.info\}<\/span> : null\}\s*\{setup && !editingSeats \? \(\s*<MenuSettingsButton menu="guests"/,
+    /^[\s\S]*?<PinnedSummary[\s\S]*?\/>\s*(?:\{\s*\}\s*)*\{thumbOnTop \? \([\s\S]*?data-guests-top-thumb=""[\s\S]*?\) : null\}\s*(?:\{\s*\}\s*)*<span ref=\{setToolsSlot\}[^>]*data-guests-view-rounds="">\s*(?:\{\s*\}\s*)*\{gview === 'list' && !writesOff[\s\S]*?data-testid="guests-select"\s*\/>\s*\) : null\}\s*\{gview === 'list' && !seatingPeople \? filterSheet : null\}\s*<\/span>\s*(?:\{\s*\}\s*)*\{props\.info && !setup && !selectMode && !editingSeats \? <span className="flex shrink-0" data-guests-info="">\{props\.info\}<\/span> : null\}\s*\{setup && !editingSeats \? \(\s*<MenuSettingsButton menu="guests"/,
     'the ⚙ does not end the first row after the menu and the rounds',
   );
 });

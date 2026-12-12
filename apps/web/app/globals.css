@@ -744,17 +744,14 @@
    * moment rows, the Play pill), which the button-shaped selectors below can't
    * match. Base-layer on purpose so Tailwind transition utilities on the same
    * element keep winning exactly as they do for buttons. */
-  /* 🔗 a[href] presses too (MASTER-PLAN A9) — press-feel.tsx */
-  button,
-  [role='button'],
-  a.button,
-  a[href],
-  .sn-press,
-  input[type='submit'],
-  input[type='button'],
-  summary {
-    transition: scale 0.13s cubic-bezier(0.2, 0.7, 0.2, 1),
-      filter 0.13s ease;
+  /* 🔗 a[href] presses too (MASTER-PLAN A9) — press-feel.tsx
+   * 🎞 Phase 5 (8 Dec 2026, piece-button.html "What it removes: the universal 130 ms CSS press rule"): no control
+   * carries a press TRANSITION of its own any more. Outside the guest's Event Hub the listener plays the one press
+   * (Tap 100 in on Settle, Release 280 back on Spring); the shade below is a state, not a motion, so it is not
+   * animated (transform and opacity only). The Hub keeps its own CSS press, timed by the table's tokens.
+   * 🔒 lib/the-press-feels-the-same-everywhere.test.ts (6) */
+  .sn-editorial :is(button, [role='button'], a.button, .sn-press, input[type='submit'], input[type='button'], summary) {
+    transition: scale var(--sn-m-tap) var(--sn-m-settle);
   }
   button:not(:disabled),
   [role='button']:not([aria-disabled='true']),
@@ -1282,7 +1279,7 @@ html [data-shell-main]:has([data-guests-row-surface]) > * {
    * superseded, so do not carry its label rule over.
    */
   .button-primary {
-    @apply inline-flex h-11 items-center justify-center rounded-md bg-mulberry px-6 text-sm font-medium text-cream transition hover:bg-mulberry-600 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mulberry focus-visible:ring-offset-2 focus-visible:ring-offset-cream disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100;
+    @apply inline-flex h-11 items-center justify-center rounded-md bg-mulberry px-6 text-sm font-medium text-cream transition hover:bg-mulberry-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mulberry focus-visible:ring-offset-2 focus-visible:ring-offset-cream disabled:cursor-not-allowed disabled:opacity-60;
   }
   /*
    * 🎨 THE FORWARD STEP IS THE DECISION JOB (Admin › Colours, owner 12 Nov 2026 — corpus Design_App_Colours_2026-11-12).
@@ -1393,7 +1390,7 @@ html [data-shell-main]:has([data-guests-row-surface]) > * {
    * Label #3B4E67 on cream = 8.22:1 (AAA).
    */
   .button-secondary {
-    @apply inline-flex h-11 items-center justify-center rounded-md border px-6 text-sm font-medium transition active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100;
+    @apply inline-flex h-11 items-center justify-center rounded-md border px-6 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60;
   }
   /* ✨ SOFT GREY, NO OUTLINE (clean warm look, owner 16 Nov 2026): the secondary is a grey fill with ink words —
    * it no longer competes with the terracotta main verb by colour, only by weight. Read from the secondary tokens. */
@@ -2503,29 +2500,59 @@ html {
 }
 
 /* ---------------------------------------------------------------------------
- * <SDLoader> — the shared brand "thinking / analyzing" loader.
+ * <SDLoader> + the app-start splash — THE brand loading screen.
  *
- * Native port of the `Organic loaders` handoff (owner 2026-06-07). Gold binds
- * to the locked palette token `--m-orange` (#C5A059) via `--sd-gold` rather
- * than the handoff's #c69a4b. Light is the default (dark only on `DARK_READY` routes); the
- * `[data-theme="dark"]` overrides exist only for couple landing surfaces.
+ * New look, owner 2026-12-08 (DECISION_LOG "LOADER NEW LOOK"; the approved drawing `loader.html`, calmed by the
+ * owner's dunkin.com.ph reference the same day): one calm field — the light ground with a faint gold glow behind the
+ * mark, dark flat — and one tight centred stack: the mark (three parts draw in, fill, then one soft light crosses it),
+ * the name, the tagline, a HAIRLINE bar, the "what is being done" words. The face is `components/sd-loader/sd-face.tsx`,
+ * rendered by both <SDLoader> and `#sn-init-splash`. It replaces the Gather / Aurora / Pulse looks, the particles,
+ * the orbits, the dots, the capital hint and tap-to-pop.
  *
- * The label fade reuses `.loading-status-line` (defined above). The blanket
- * `prefers-reduced-motion: reduce` block above freezes every animation/
- * transition here to a static, legible state — no per-rule guard needed; the
- * JS particle spawner opts out in sd-loader.tsx.
+ * Motion is the house table only (`--sn-m-*`): Move 320 + Settle for every arrival, Rise 700 for the trace, the Sheen
+ * 1.4 s for the one light, Quick 200 for small changes; the entrance is staggered `--sd-step` (120 ms) apart: glow →
+ * mark → name → tagline → bar. Everything is transform / opacity, with ONE stated exception: the mark's draw-in is a
+ * `stroke-dashoffset` trace (the approved drawing's draw-in has no transform equivalent) — it runs once, paint-bound to
+ * the 88–112 px mark. The bar creeps (`sd-creep`) toward, never to, the end over the give-up wait and only fills when
+ * the work is done (`finishBar`); after the give-up (`data-failed`) the bar leaves and the light stops.
+ *
+ * Reduced motion: the global reduce block (base layer) lands every entrance at its end at once — the still version;
+ * the bar does not creep (a fixed step until done, below); the words' 120 ms fade is played by <SDLoader> itself.
+ * 🔒 lib/the-loader-new-look.test.ts
  * ------------------------------------------------------------------------- */
 @layer components {
-  .sd-loader {
-    --sd-gold: var(--m-orange, #c5a059);
-    --sd-gold-lt: var(--m-orange-3, #e0cca0);
-    --sd-bg: #efece4;
-    --sd-bg2: #fcfbf7;
-    --sd-ink: #2a2417;
-    --sd-dim: #9a8e74;
+  /* Tokens by job — the house values (page #F7F5F4 · ink #2C2A29 · quiet ink #6E6A62 · the mark's own gold #CB9E4B ·
+     dark page #121110 · dark ink #F7F4EE / #D2CCC1 · dark gold #CBA766), held here so the splash paints them before
+     any script and a forced `data-theme` reads them too. */
+  .sd-loader,
+  .sd-overlay,
+  #sn-init-splash {
+    --sd-ground: #fbfbfa;
+    --sd-ground-edge: #f7f5f4;
+    --sd-ink: #2c2a29;
+    --sd-ink-2: #6e6a62;
+    --sd-gold: #cb9e4b;
+    --sd-track: rgb(44 42 41 / 0.1);
+    --sd-glint: rgb(255 255 255 / 0.55);
+    --sd-glow: rgb(203 158 75 / 0.14);
+    --sd-step: calc(var(--sn-m-tap) * 1.2);
+  }
+  html.dark .sd-loader:not([data-theme='light']),
+  html.dark .sd-overlay,
+  html.dark #sn-init-splash,
+  .sd-overlay:has(> .sd-loader[data-theme='dark']),
+  .sd-loader[data-theme='dark'] {
+    --sd-ground: #121110;
+    --sd-ground-edge: #121110;
+    --sd-ink: #f7f4ee;
+    --sd-ink-2: #d2ccc1;
+    --sd-gold: #cba766;
+    --sd-track: rgb(247 244 238 / 0.14);
+    --sd-glint: rgb(255 246 224 / 0.5);
+    --sd-glow: rgb(203 167 102 / 0.1);
+  }
 
-    /* position:relative so the tap-to-pop children (.sd-pop-mote / .sd-pop-ring,
-       absolutely positioned at the pointer point) anchor to the loader root. */
+  .sd-loader {
     position: relative;
     display: flex;
     align-items: center;
@@ -2533,324 +2560,178 @@ html {
     width: 100%;
     height: 100%;
     min-height: 240px;
-    background: radial-gradient(120% 90% at 50% 38%, var(--sd-bg2) 0%, var(--sd-bg) 70%);
+    background: radial-gradient(120% 90% at 50% 42%, var(--sd-ground) 0%, var(--sd-ground-edge) 100%);
     color: var(--sd-ink);
-    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
-    -webkit-font-smoothing: antialiased;
   }
 
-  .sd-loader[data-theme='dark'] {
-    --sd-gold: var(--m-orange-3, #e7c986);
-    --sd-gold-lt: #e7c986;
-    --sd-bg: #15120c;
-    --sd-bg2: #1d1810;
-    --sd-ink: #e9e2d2;
-    --sd-dim: #8a7c63;
-  }
-
-  .sd-stage {
+  .sd-stack {
+    position: relative;
+    isolation: isolate;
     display: flex;
     flex-direction: column;
     align-items: center;
+    text-align: center;
+    padding: 0 24px;
+    transform: translateY(-4%);
   }
-
-  .sd-scene {
-    position: relative;
-    width: 300px;
-    height: 300px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  .sd-core {
-    position: relative;
-    width: 150px;
-    height: 150px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-
+  /* The glow comes first: a soft gold light behind the mark. */
   .sd-glow {
     position: absolute;
-    width: 170px;
-    height: 170px;
-    border-radius: 50%;
-    filter: blur(8px);
-    background: radial-gradient(
-      circle,
-      color-mix(in srgb, var(--sd-gold) 45%, transparent) 0%,
-      transparent 63%
-    );
-    animation: sd-glow 3s ease-in-out infinite;
-  }
-
-  .sd-ring {
-    position: absolute;
-    width: 132px;
-    height: 132px;
-    opacity: 0;
-    transition: opacity 0.3s ease;
-    transform: rotate(-90deg);
-  }
-  .sd-ring circle {
-    fill: none;
-    stroke: var(--sd-gold);
-    stroke-width: 3;
-    stroke-linecap: round;
-    stroke-dasharray: 340;
-    stroke-dashoffset: 340;
-    transition: stroke-dashoffset 0.75s cubic-bezier(0.2, 0.7, 0.2, 1);
-  }
-
-  .sd-lg {
-    position: relative;
-    width: 104px;
-    height: 104px;
-    background-position: center;
-    background-size: contain;
-    background-repeat: no-repeat;
-    animation: sd-think 3s ease-in-out infinite;
-  }
-
-  .sd-orbit {
-    position: absolute;
-    inset: 0;
-  }
-  .sd-orbit::before {
-    content: '';
-    position: absolute;
+    z-index: -1;
     left: 50%;
-    top: 0;
-    background: var(--sd-gold);
-    animation: sd-blob 2s ease-in-out infinite;
-  }
-  .sd-orbit-a {
-    inset: -6%;
-    animation: sn-spin 1.9s linear infinite;
-  }
-  .sd-orbit-a::before {
-    width: 14px;
-    height: 14px;
-    margin-left: -7px;
-  }
-  .sd-orbit-b {
-    inset: 16%;
-    animation: sn-spin 1.5s linear infinite reverse;
-  }
-  .sd-orbit-b::before {
-    width: 10px;
-    height: 10px;
-    margin-left: -5px;
-    opacity: 0.8;
-  }
-
-  .sd-particle {
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    border-radius: 50%;
-    background: var(--sd-gold);
+    top: 44px;
+    width: 360px;
+    height: 360px;
+    margin: -180px 0 0 -180px;
+    border-radius: var(--m-r-full);
+    background: radial-gradient(closest-side, var(--sd-glow), transparent);
     pointer-events: none;
-    will-change: transform, opacity;
+    animation: sd-in var(--sn-m-move) var(--sn-m-settle) backwards;
   }
 
-  .sd-status {
-    margin-top: 18px;
-    height: 22px;
-    display: flex;
-    align-items: center;
-    gap: 9px;
+  /* The mark: settles in (fade + 6 px + 0.96), its three parts trace in 60 ms apart (Rise 700), then fill (Move 320). */
+  .sd-mark {
+    display: block;
+    width: 88px;
+    height: 88px;
+    /* hidden: the glint's rect reaches far past the mark, and Chrome can paint its masked edge outside an
+       overflow-visible svg (a hairline above the mark, seen in dark). The glyph sits well inside the box. */
+    overflow: hidden;
+    animation: sd-mark-in var(--sn-m-move) var(--sn-m-settle) var(--sd-step) backwards;
   }
-  .sd-label {
-    font-size: 14.5px;
-    letter-spacing: 0.01em;
-    color: var(--sd-ink);
-  }
-  .sd-dots {
-    display: flex;
-    gap: 4px;
-    align-items: center;
-  }
-  .sd-dots i {
-    width: 5px;
-    height: 5px;
-    border-radius: 50%;
-    background: var(--sd-gold);
-    animation: sd-td 1.2s ease-in-out infinite;
-  }
-  .sd-dots i:nth-child(2) {
-    animation-delay: 0.16s;
-  }
-  .sd-dots i:nth-child(3) {
-    animation-delay: 0.32s;
-  }
-  .sd-check {
-    width: 18px;
-    height: 18px;
-    opacity: 0;
-  }
-  .sd-check path {
+  .sd-trace path {
     fill: none;
     stroke: var(--sd-gold);
-    stroke-width: 2.6;
-    stroke-linecap: round;
+    stroke-width: 44;
     stroke-linejoin: round;
-    stroke-dasharray: 32;
-    stroke-dashoffset: 32;
-    transition: stroke-dashoffset 0.42s ease 0.5s;
+    stroke-dasharray: 1;
+    animation:
+      sd-trace var(--sn-m-rise) var(--sn-m-settle) var(--sd-delay) backwards,
+      sd-out var(--sn-m-move) var(--sn-m-settle) calc(var(--sd-delay) + var(--sd-step) * 4) forwards;
   }
-  .sd-hint {
-    margin-top: 8px;
-    font-size: 11.5px;
-    letter-spacing: 0.14em;
+  .sd-solid path {
+    fill: var(--sd-gold);
+    animation: sd-in var(--sn-m-move) var(--sn-m-settle) calc(var(--sd-delay) + var(--sd-step) * 4) backwards;
+  }
+  .sd-part-1 { --sd-delay: var(--sd-step); }
+  .sd-part-2 { --sd-delay: calc(var(--sd-step) * 1.5); }
+  .sd-part-3 { --sd-delay: calc(var(--sd-step) * 2); }
+  /* The one loop: a soft light crosses the mark once the entrance is done (the Sheen). */
+  .sd-glint {
+    fill: var(--sd-glint);
+    opacity: 0;
+    animation: sd-glint var(--sn-m-sheen) linear calc(var(--sd-step) * 9) infinite;
+  }
+  .sd-loader[data-done] .sd-glint,
+  .sd-loader[data-failed] .sd-glint {
+    animation: none;
+  }
+
+  .sd-name,
+  .sd-tagline,
+  .sd-progress {
+    animation: sd-rise var(--sn-m-move) var(--sn-m-settle) backwards;
+  }
+  .sd-name {
+    margin: 24px 0 0;
+    padding-left: 0.16em;
+    font-size: var(--sn-fs-3xl);
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: 0.16em;
     text-transform: uppercase;
-    color: var(--sd-dim);
-    transition: color 0.4s ease;
+    color: var(--sd-ink);
+    animation-delay: calc(var(--sd-step) * 2);
   }
-
-  /* Completion ("Ready ✓") — orbit fades, ring draws, check strokes in. */
-  .sd-loader[data-done] .sd-orbit {
-    opacity: 0;
-    transition: opacity 0.4s ease;
+  .sd-tagline {
+    margin: 8px 0 0;
+    font-size: var(--sn-fs-base);
+    line-height: 1.5;
+    color: var(--sd-ink-2);
+    animation-delay: calc(var(--sd-step) * 3);
   }
-  .sd-loader[data-done] .sd-ring {
-    opacity: 1;
-  }
-  .sd-loader[data-done] .sd-ring circle {
-    stroke-dashoffset: 0;
-  }
-  .sd-loader[data-done] .sd-dots {
-    display: none;
-  }
-  .sd-loader[data-done] .sd-check {
-    opacity: 1;
-    transition: opacity 0.2s ease 0.45s;
-  }
-  .sd-loader[data-done] .sd-check path {
-    stroke-dashoffset: 0;
-  }
-  .sd-loader[data-done] .sd-glow {
-    animation: sd-bloom 0.9s ease both;
-  }
-  .sd-loader[data-done] .sd-lg {
-    animation: sd-pop 0.65s ease both;
-  }
-  .sd-loader[data-done] .sd-hint {
-    color: var(--sd-gold);
-  }
-
-  /* ---- Variant layers (owner 2026-07-05) --------------------------------- *
-   * The SAME mark, three treatments. Visibility is driven by the
-   * `[data-loader-variant]` attribute on .sd-loader (mirrored on <html> for the
-   * boot splash). Default / no attribute = `gather` (particles + orbit). */
-
-  /* Aurora — a soft, slowly-rotating blurred champagne sweep behind the mark. */
-  .sd-aurora {
-    position: absolute;
-    width: 200px;
-    height: 200px;
-    border-radius: 50%;
-    display: none;
-    filter: blur(20px);
-    opacity: 0.75;
-    background:
-      conic-gradient(
-        from 0deg,
-        transparent 0%,
-        color-mix(in srgb, var(--sd-gold) 55%, transparent) 18%,
-        color-mix(in srgb, var(--sd-gold-lt) 45%, transparent) 34%,
-        transparent 52%,
-        color-mix(in srgb, var(--sd-gold) 40%, transparent) 72%,
-        transparent 90%
-      );
-    -webkit-mask: radial-gradient(circle, #000 42%, transparent 72%);
-    mask: radial-gradient(circle, #000 42%, transparent 72%);
-    animation: sd-aurora-spin 7s linear infinite;
-  }
-
-  /* Pulse — concentric gold rings expanding outward and fading on a stagger. */
-  .sd-pulse {
-    position: absolute;
-    inset: 0;
-    display: none;
+  .sd-progress {
+    display: flex;
+    flex-direction: column;
     align-items: center;
-    justify-content: center;
+    margin-top: 24px;
+    animation-delay: calc(var(--sd-step) * 4);
   }
-  .sd-pulse i {
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: 92px;
-    height: 92px;
-    margin-left: -46px;
-    margin-top: -46px;
-    border-radius: 50%;
-    border: 2px solid var(--sd-gold);
+
+  /* The hairline bar — 2 px, centred, honest: it creeps toward (never to) the end; `finishBar` fills it on done. */
+  .sd-track {
+    width: 160px;
+    height: 2px;
+    border-radius: var(--m-r-full);
+    background: var(--sd-track);
+    overflow: hidden;
+    transition: opacity var(--sn-m-quick) var(--sn-m-settle);
+  }
+  .sd-fill {
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--sd-gold);
+    transform-origin: 0 50%;
+    transform: scaleX(0);
+    animation: sd-creep var(--sn-m-load-give-up) var(--sn-m-settle) calc(var(--sd-step) * 4) forwards;
+  }
+  .sd-says {
+    margin: 12px 0 0;
+    min-height: 20px;
+    font-size: var(--sn-fs-md);
+    line-height: 20px;
+    color: var(--sd-ink-2);
+    white-space: nowrap;
+  }
+  .sd-word {
+    display: inline-block;
+    animation: sd-rise var(--sn-m-move) var(--sn-m-settle) backwards;
+  }
+  .sd-loader[data-done] .sd-word,
+  .sd-loader[data-failed] .sd-word {
+    color: var(--sd-ink);
+    font-weight: 600;
+  }
+  /* The give-up: the bar leaves; ONE main button. */
+  .sd-loader[data-failed] .sd-track {
     opacity: 0;
-    animation: sd-sonar 2.4s ease-out infinite;
   }
-  .sd-pulse i:nth-child(2) {
-    animation-delay: 0.8s;
-  }
-  .sd-pulse i:nth-child(3) {
-    animation-delay: 1.6s;
+  .sd-retry {
+    margin-top: 16px;
+    animation: sd-rise var(--sn-m-move) var(--sn-m-settle) backwards;
   }
 
-  /* gather (default): particles + orbit; aurora & pulse hidden. */
-  .sd-loader[data-loader-variant='gather'] .sd-aurora,
-  .sd-loader[data-loader-variant='gather'] .sd-pulse {
-    display: none;
-  }
-  .sd-loader[data-loader-variant='gather'] .sd-orbit {
-    display: block;
-  }
-
-  /* aurora: sweep visible; orbit + pulse hidden. */
-  .sd-loader[data-loader-variant='aurora'] .sd-aurora {
-    display: block;
-  }
-  .sd-loader[data-loader-variant='aurora'] .sd-orbit,
-  .sd-loader[data-loader-variant='aurora'] .sd-pulse {
-    display: none;
-  }
-
-  /* pulse: sonar rings visible; orbit + aurora hidden. */
-  .sd-loader[data-loader-variant='pulse'] .sd-pulse {
-    display: block;
-  }
-  .sd-loader[data-loader-variant='pulse'] .sd-orbit,
-  .sd-loader[data-loader-variant='pulse'] .sd-aurora {
-    display: none;
+  @media (min-width: 768px) {
+    .sd-mark {
+      width: 112px;
+      height: 112px;
+    }
+    .sd-glow {
+      top: 56px;
+    }
+    .sd-name {
+      font-size: var(--sn-fs-title);
+    }
+    .sd-tagline {
+      font-size: var(--sn-fs-lg);
+    }
+    .sd-track {
+      width: 200px;
+    }
   }
 
-  /* The done-beat fades whatever variant motion is showing so the ring + check
-     read cleanly on completion (mirrors the orbit fade). */
-  .sd-loader[data-done] .sd-aurora,
-  .sd-loader[data-done] .sd-pulse {
-    opacity: 0;
-    transition: opacity 0.4s ease;
+  /* Reduced motion — the bar moves in steps: a fixed step while the work runs, full on done (`finishBar`). */
+  @media (prefers-reduced-motion: reduce) {
+    .sd-fill {
+      animation: none;
+      transform: scaleX(0.3);
+    }
   }
 
-  /* ---- Tap-to-pop motes + ripple (WAAPI-driven from sd-loader.tsx) ------- */
-  .sd-pop-mote {
-    position: absolute;
-    border-radius: 50%;
-    pointer-events: none;
-    z-index: 6;
-  }
-  .sd-pop-ring {
-    position: absolute;
-    border-radius: 50%;
-    border: 2px solid var(--sd-gold);
-    pointer-events: none;
-    z-index: 6;
-  }
-
-  /* App-wide blocking overlay host (LoaderOverlayProvider). The veil solidity is
-     admin-configurable (owner 2026-07-05) — --sd-veil is set on <html> from
-     platform_settings.loader_veil_opacity, defaulting to 94% here. */
+  /* The full-screen cover (LoaderOverlayProvider, LoadingActivity). Its strength is the admin's cover strength —
+     --sd-veil on <html> from platform_settings.loader_veil_opacity. It arrives in Quick 200 and cross-fades out over
+     the page in Move 320 (`data-leaving`) — no slide, no hard cut. */
   .sd-overlay {
     position: fixed;
     inset: 0;
@@ -2858,10 +2739,14 @@ html {
     display: flex;
     align-items: center;
     justify-content: center;
-    background: color-mix(in srgb, var(--m-paper, #fbfbfa) var(--sd-veil, 94%), transparent);
+    background: color-mix(in srgb, var(--sd-ground) var(--sd-veil, 90%), transparent);
     -webkit-backdrop-filter: blur(4px);
     backdrop-filter: blur(4px);
-    animation: sd-overlay-in 0.25s ease both;
+    animation: sd-in var(--sn-m-quick) var(--sn-m-settle) backwards;
+  }
+  .sd-overlay[data-leaving] {
+    pointer-events: none;
+    animation: sd-out var(--sn-m-move) var(--sn-m-settle) forwards;
   }
   .sd-overlay .sd-loader {
     background: transparent;
@@ -2869,112 +2754,68 @@ html {
   }
 }
 
-@keyframes sd-glow {
-  0%,
-  100% {
-    opacity: 0.3;
-    transform: scale(0.82);
-  }
-  50% {
-    opacity: 0.65;
-    transform: scale(1.04);
-  }
-}
-@keyframes sd-think {
-  0%,
-  100% {
-    transform: scale(0.94);
-  }
-  50% {
-    transform: scale(1.02);
-  }
-}
-@keyframes sd-blob {
-  0%,
-  100% {
-    border-radius: 60% 40% 33% 67% / 38% 45% 55% 62%;
-  }
-  50% {
-    border-radius: 45% 55% 49% 51% / 57% 62% 38% 43%;
-  }
-}
-@keyframes sd-td {
-  0%,
-  100% {
-    opacity: 0.25;
-    transform: translateY(0);
-  }
-  40% {
-    opacity: 1;
-    transform: translateY(-3px);
-  }
-}
-@keyframes sd-bloom {
-  0% {
-    opacity: 0.4;
-    transform: scale(0.9);
-  }
-  42% {
-    opacity: 0.85;
-    transform: scale(1.14);
-  }
-  100% {
-    opacity: 0.55;
-    transform: scale(1.02);
-  }
-}
-@keyframes sd-pop {
-  0% {
-    transform: scale(0.96);
-  }
-  45% {
-    transform: scale(1.1);
-  }
-  100% {
-    transform: scale(1.02);
-  }
-}
-@keyframes sd-overlay-in {
+@keyframes sd-in {
   from {
     opacity: 0;
   }
+}
+@keyframes sd-out {
   to {
+    opacity: 0;
+  }
+}
+@keyframes sd-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes sd-mark-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.96);
+  }
+}
+@keyframes sd-trace {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes sd-glint {
+  0% {
+    opacity: 0;
+    transform: translateX(0) skewX(-18deg);
+  }
+  15% {
     opacity: 1;
   }
-}
-/* Loader variant motion (owner 2026-07-05). The universal prefers-reduced-motion
-   block near the top of this file freezes both to a static frame automatically
-   (it matches `*`), so no per-selector a11y guard is needed here. */
-@keyframes sd-aurora-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-@keyframes sd-sonar {
-  0% {
-    transform: scale(0.55);
-    opacity: 0;
-  }
-  12% {
-    opacity: 0.7;
+  85% {
+    opacity: 1;
   }
   100% {
-    transform: scale(1.55);
     opacity: 0;
+    transform: translateX(9800px) skewX(-18deg);
+  }
+}
+@keyframes sd-creep {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(0.9);
   }
 }
 
 /* ---------------------------------------------------------------------------
- * #sn-init-splash — app cold-start ("initialization") splash.
+ * #sn-init-splash — app cold-start ("initialization") splash: THE loading screen as static HTML.
  *
- * The animated brand mark on Warm Alabaster, shown over the first app-route /
- * native-shell paint of a session (gated by `data-sn-boot` on <html>, set by
- * the inline head script in layout.tsx). Hidden everywhere else, so marketing
- * SSR content + Lighthouse/LCP are untouched. AppInitSplash fades it after
- * hydration; the failsafe animation guarantees it can never stick (even no-JS).
- * The orbit / glow / breathe motion runs from the .sd-* CSS alone — no JS
- * particles needed for the boot moment. Reduced-motion freezes it (global a11y
- * block) to a static mark that still fades away.
+ * Shown over the first app-route / native-shell paint of a session (gated by `data-sn-boot` on <html>, set by the
+ * inline head script in layout.tsx). Hidden everywhere else, so marketing SSR content + Lighthouse/LCP are untouched.
+ * Its whole entrance runs from the .sd-* CSS above — no script. AppInitSplash fills the bar, says "Ready" and
+ * cross-fades it out (Move 320); the failsafe guarantees it can never stick (even no-JS), and it never takes a tap.
  * ------------------------------------------------------------------------- */
 #sn-init-splash {
   display: none;
@@ -3016,28 +2857,23 @@ html[data-sn-boot] #sn-init-splash {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--m-paper, #fbfbfa);
+  background: var(--sd-ground);
   opacity: 1;
   /* aria-hidden decoration — never intercept clicks, so a slow-hydration or
      stuck splash can't freeze the app shell beneath it. (Perf sweep 2026-07-02,
      finding #21.) */
   pointer-events: none;
-  transition: opacity 0.45s ease;
-  /* No-JS / stuck failsafe — fade out after 1.5s even if AppInitSplash never
-     runs (was 4s). The JS fade normally completes by ~1.25s, so 1.5s is a tight
-     backstop that no longer leaves an opaque layer sitting for 4 seconds. */
-  animation: sn-boot-failsafe 0.45s ease 1.5s forwards;
+  transition: opacity var(--sn-m-move) var(--sn-m-settle);
+  /* No-JS / stuck failsafe — cross-fade out after 1.5s even if AppInitSplash
+     never runs. The JS path normally starts its fade by ~1.25s (the entrance,
+     then Ready), so 1.5s is a tight backstop. */
+  animation: sn-boot-failsafe var(--sn-m-move) var(--sn-m-settle) 1.5s forwards;
 }
 html[data-sn-boot] #sn-init-splash.sn-boot-done {
   opacity: 0;
   pointer-events: none;
 }
-/* 🌗 Dark: the splash is the PAGE, not a card — `--m-paper` is the card in dark. */
-html.dark[data-sn-boot] #sn-init-splash {
-  background: rgb(var(--color-cream));
-}
 #sn-init-splash .sd-loader {
-  background: transparent;
   min-height: 0;
 }
 @keyframes sn-boot-failsafe {
@@ -3048,15 +2884,14 @@ html.dark[data-sn-boot] #sn-init-splash {
   }
 }
 
-/* Admin loader-appearance preview stage (/admin/settings · owner 2026-07-05).
-   A small framed viewport that shows the DRAFT <SDLoader> the admin is
-   configuring. The veil backdrop uses --sd-veil (set inline from the slider) so
-   the veil solidity previews just like the real .sd-overlay wash. */
+/* Admin loading-screen preview stage (/admin/settings · owner 2026-07-05; one look since 2026-12-08). A small framed
+   viewport that shows the DRAFT <SDLoader>. The backdrop uses --sd-veil (set inline from the slider) so the cover
+   strength previews just like the real .sd-overlay wash. */
 .loader-preview-stage {
   position: relative;
   width: 100%;
-  min-height: 220px;
-  border-radius: 0.75rem;
+  min-height: 300px;
+  border-radius: var(--m-r-md);
   border: 1px solid rgb(42 36 23 / 0.1);
   overflow: hidden;
   background:
@@ -3066,18 +2901,20 @@ html.dark[data-sn-boot] #sn-init-splash {
 .loader-preview-veil {
   position: absolute;
   inset: 0;
-  background: color-mix(in srgb, var(--m-paper, #fbfbfa) var(--sd-veil, 90%), transparent);
+  background: color-mix(in srgb, #fbfbfa var(--sd-veil, 90%), transparent);
   -webkit-backdrop-filter: blur(3px);
   backdrop-filter: blur(3px);
 }
 .loader-preview-stage .loader-preview-loader {
   position: relative;
   background: transparent;
-  min-height: 220px;
+  min-height: 300px;
 }
-/* Scale the 300px scene down to fit the compact preview frame. */
-.loader-preview-stage .sd-scene {
-  transform: scale(0.66);
+.loader-preview-stage .sd-name {
+  font-size: var(--sn-fs-xl);
+}
+.loader-preview-stage .sd-tagline {
+  font-size: var(--sn-fs-sm);
 }
 
 /* Alaala Orb (/our-story Act 1 hero · AlaalaOrb.tsx) ─────────────────────────
@@ -4081,18 +3918,22 @@ input[type='range'].sn-shake::-moz-range-thumb { animation: sn-m-shake var(--sn-
   --sn-glass-dark-bg:   rgba(23,22,15,.82);
   --sn-glass-dark-line: rgba(255,255,255,.18);
 
-  /* motion */
-  --sn-ease:     cubic-bezier(.2,.7,.2,1);
-  --sn-ease-out: cubic-bezier(.16,1,.3,1);
-  --sn-dur-control: 200ms;
-  --sn-dur-elem:    320ms;
-  --sn-dur-enter:   640ms;
+  /* motion — 🎞 THE PRE-STANDARD NAMES ARE ALIASES (Phase 5, 8 Dec 2026; MOTION_STANDARD_2026-11-18.md § 2 "Replaces"
+     column). Each old name now reads the ONE timing table below and has no number of its own, so everything that
+     still says it keeps working on the standard's values: Settle for both old curves, Quick for "control", Move for
+     "elem", Rise for "enter" (640 folds into Rise) and for the press family's speed, Spring for the family's bounce,
+     Quick for the scrim's fade. 🔒 lib/the-motion-standard-tokens.test.ts (5) keeps each an alias. */
+  --sn-ease:     var(--sn-m-settle);
+  --sn-ease-out: var(--sn-m-settle);
+  --sn-dur-control: var(--sn-m-quick);
+  --sn-dur-elem:    var(--sn-m-move);
+  --sn-dur-enter:   var(--sn-m-rise);
   /* THE ONE SPEED OF THE PRESS FAMILY (owner 2026-10-08, after trying normal · in between · slow on the template
      gallery: *"0.7 seconds"*). A pill selector's thumb, its press pulse and its words' cross-fade, a switch's knob,
      and every control's spring back from a press all read THIS; a ring runs 1.3 × it. To change how the whole
      family feels, change this line. */
-  --sn-pill-dur:    700ms;
-  --sn-pill-spring: cubic-bezier(.34,1.56,.64,1);
+  --sn-pill-dur:    var(--sn-m-rise);
+  --sn-pill-spring: var(--sn-m-spring);
   /* ⤴ THE RISE — the ONE open/close motion of a sheet or a picked row (THE ONE BUILD spec §0.6, 8 Nov 2026: the close
      the EXACT reverse, no jump over 40 px, no pause over 90 ms). Its LENGTH is the family speed — owner 2026-11-10
      (DECISION_LOG "SIX ANSWERS" (2), *"0.7s"*) was REPLACED 13 Nov 2026 ("motion approved"): the rise is the grow's
@@ -4119,6 +3960,10 @@ input[type='range'].sn-shake::-moz-range-thumb { animation: sn-m-shake var(--sn-
      lib/load-rules.ts — 🔒 lib/the-load-rules-are-one.test.ts. */
   --sn-m-load-wait:     150ms;
   --sn-m-load-stay:     400ms;
+  /* The full-screen brand cover's own wait over a page change (owner 2026-12-08) and the give-up of every brand
+     loader (house standard Part F, 12 s). Mirror of COVER_WAIT_MS / LOAD_GIVE_UP_MS in lib/load-rules.ts. */
+  --sn-m-cover-wait:    700ms;
+  --sn-m-load-give-up:  12000ms;
   /* Phase 6: the long-press hold (a wait) and Celebrate's one burst ("about 900 ms"). Mirror of HOLD_MS / CELEBRATE_MS
      in lib/motion-table.ts — 🔒 lib/the-moments-move-by-the-standard.test.ts. */
   --sn-m-hold:          350ms;
@@ -4201,7 +4046,7 @@ input[type='range'].sn-shake::-moz-range-thumb { animation: sn-m-shake var(--sn-
   --sn-scrim: rgb(var(--color-ink) / 0.42);
   --sn-scrim-solid: rgb(var(--color-ink) / 0.55);
   --sn-scrim-blur: 6px;
-  --sn-scrim-fade: 200ms;
+  --sn-scrim-fade: var(--sn-m-quick);
 
   /* The one continuous canvas — the same warm white `.sn-ambient` paints
      (owner 2026-07-28). Named so a page can reach for the ground by name. */
@@ -6066,6 +5911,11 @@ html.dark [data-art='candlelight'] {
   background: inherit;
   opacity: 0;
   pointer-events: none;
+}
+/* The thumb is white (owner 10 Dec 2026, "ONE ORANGE PER SCREEN"). A track whose choices still paint their OWN accent
+   face (lib/maker-stage-room.ts, until they move) keeps an accent thumb, so its words never sit on white. */
+.group\/seg:has(> [class~='aria-pressed:bg-sn-accent']) > .sn-pill-thumb {
+  background-color: rgb(var(--sn-accent));
 }
 .sn-pill-thumb[data-pulse] {
   animation: sn-pill-press var(--sn-pill-dur) var(--sn-ease);
@@ -8323,8 +8173,8 @@ html.dark :is(.m-btn-primary, .m-btn-orange, .sn-btn-primary) { color: rgb(var(-
    · `.sn-skeleton` IS `.skeleton` (one rule, in the components layer above) under the one Sheen — `sn-sheen`, by
      transform. Its own background-position sweep is gone.
    · `sn-indet` (animated `left`) is gone: the busy bar is `.sn-busy-bar` below, the same Sheen.
-   · `sn-dots` is gone (owner 18 Nov: "shimmer ok, bounce off"). `sn-spin` is THE spinner turn — the veil's orbits
-     (`.sd-orbit-*`) use it too; `sd-spin` is gone. */
+   · `sn-dots` is gone (owner 18 Nov: "shimmer ok, bounce off"). `sn-spin` is THE spinner turn (the veil's orbits
+     that rode it were retired with the new loading screen, owner 2026-12-08); `sd-spin` is gone. */
 @keyframes sn-spin  { to { transform:rotate(360deg); } }
 .sn-busy-bar { position:relative; overflow:hidden; height:3px; border-radius:var(--sn-r-pill); background:rgb(30 34 41 / 0.06); }
 .sn-busy-bar::after { content:''; position:absolute; top:0; bottom:0; left:0; width:30%; border-radius:inherit; background:var(--sn-gold-500); animation:sn-sheen var(--sn-m-sheen) linear infinite; }
@@ -8337,7 +8187,6 @@ html.dark :is(.m-btn-primary, .m-btn-orange, .sn-btn-primary) { color: rgb(var(-
 
 /* ---------- live signatures (pulse ONLY on genuinely live states) ---------- */
 @keyframes sn-pulse { 0%,100% { opacity:1; transform:scale(1); } 50% { opacity:.4; transform:scale(.7); } }
-@keyframes sn-ring  { 0% { box-shadow:0 0 0 0 rgba(169,131,75,.45); } 100% { box-shadow:0 0 0 14px rgba(169,131,75,0); } }
  /* duplicate run once */
 
 /* ---------- expand / collapse (no height measuring) ---------- */
@@ -8406,26 +8255,24 @@ html.dark :is(.m-btn-primary, .m-btn-orange, .sn-btn-primary) { color: rgb(var(-
  * an end state. */
 .sn-page-enter { animation: sn-rise-soft var(--sn-m-move) backwards var(--sn-m-settle); }
 
-/* → PUSH (motion standard 18 Nov 2026, § 5 #30): a page DEEPER in its section arrives from the right; its Back arrives
- * from the left — the reverse way. `NavSlideController` writes `html[data-sn-push]` on the tap (or the phone's Back) and
- * clears it once the page has landed; a first load, a tab press and a sideways link carry no mark and keep Enter above.
- * Only the NAME changes here: Move, Settle and `backwards` stay the template's own (never `both` — a held transform
- * unpins every fixed child). `:where()` keeps these below the two `animation: none` rules that follow (a tab's own
- * slide, an open chat thread), so those still win. Reduced motion: no travel (the rule below, and the global freeze).
- * 🔒 app/_components/nav/the-screens-move-by-the-standard.test.ts */
+/* → PUSH (motion standard § 5 #30): deeper arrives from the right, its Back from the left. ↔ SLIDE: a tab's View
+ * Transition IS the entrance, so the page plays none. The ARRIVING page decides, once, on itself (`PageEnter` writes
+ * `data-enter`): never an html mark, which re-timed the page already on screen (owner 9 Dec: it replayed the leaving
+ * page's entrance at the tap, and faded the landed page in twice). Only the NAME changes; Move, Settle, `backwards`
+ * stay. 🔒 app/_components/nav/a-page-arrives-in-one-piece.test.ts */
 @keyframes sn-push-fwd { from { opacity: 0; transform: translateX(clamp(24px, 30%, 96px)); } }
 @keyframes sn-push-back { from { opacity: 0; transform: translateX(calc(-1 * clamp(24px, 30%, 96px))); } }
-:where(html[data-sn-push='fwd']) .sn-page-enter { animation-name: sn-push-fwd; }
-:where(html[data-sn-push='back']) .sn-page-enter { animation-name: sn-push-back; }
-
-/* R8 — mobile bottom-nav View-Transition interplay (rollout plan § 2a + § 6):
- * during the directional VT slide the incoming pane is a LIVE capture, so the
- * template rise would play inside it — the slide's first frames would carry a
- * near-transparent pane (the rise starts at opacity 0), visibly fighting the
- * 320ms slide. While a view transition is active, the slide IS the entrance:
- * suppress the rise. Browsers without :active-view-transition also lack
- * startViewTransition, so the plain rise is all they ever run. */
-html:active-view-transition .sn-page-enter { animation: none; }
+.sn-page-enter[data-enter='push-fwd'] { animation-name: sn-push-fwd; }
+.sn-page-enter[data-enter='push-back'] { animation-name: sn-push-back; }
+.sn-page-enter[data-enter='slide'] { animation: none; }
+/* ↔ A TAB'S PAGE THAT LANDED AFTER THE SHAPE BUDGET (10 Dec 2026): the slide was let go so the old page never froze
+ * (`SHAPE_BUDGET_MS`); the page comes in from the tab's side — the Slide's direction, at the Push's safe distance (a
+ * full-width offset would widen the page while it runs). Move, Settle, `backwards`, as every entrance.
+ * 🔒 app/_components/nav/a-tap-answers-at-once.test.ts */
+@keyframes sn-tab-in-fwd { from { opacity: 0; transform: translateX(clamp(24px, 30%, 96px)); } }
+@keyframes sn-tab-in-back { from { opacity: 0; transform: translateX(calc(-1 * clamp(24px, 30%, 96px))); } }
+.sn-page-enter[data-enter='tab-fwd'] { animation-name: sn-tab-in-fwd; }
+.sn-page-enter[data-enter='tab-back'] { animation-name: sn-tab-in-back; }
 
 /* 💬 AN OPEN CHAT THREAD DOES NOT RISE ON A PHONE (2026-10-29, one chat for both sides). The rise is a TRANSFORM, and
  * any transform on an ancestor is the containing block for a fixed child — so for those 400ms the thread's full-screen

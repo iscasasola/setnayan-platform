@@ -11,7 +11,6 @@
  * The Guests filter reads the SAME model so the card and the filter cannot disagree on who is invited to what.
  * Pure: no React, no I/O. 🔒 lib/the-filter-and-the-card-agree.test.ts
  */
-import { formatCount } from '@/lib/format-number';
 import { INVITED_TO_BLOCKS, INVITED_TO_LABELS } from '@/lib/guests';
 import { invitedToMatches, isInvitedToBlock, type InvitedToGuest } from '@/lib/guest-invited-to';
 
@@ -50,30 +49,6 @@ export function invitedKeyMatches(g: InvitedGuest, key: string | null, model: In
   return isInvitedToBlock(key) && invitedToMatches(g, key);
 }
 
-export type InvitedTally = { invited: number; going: number; notReplied: number };
-
-/**
- * The people a part holds: invited · going (answered yes to THIS part — chapters; said yes overall — five words) ·
- * not replied (invited, no answer yet, and not a no). A guest who has not replied counts as invited.
- */
-export function invitedTally(guests: readonly InvitedGuest[], key: string | null, model: InvitedModel): InvitedTally {
-  let invited = 0;
-  let going = 0;
-  let notReplied = 0;
-  for (const g of guests) {
-    if (!invitedKeyMatches(g, key, model)) continue;
-    invited += 1;
-    const answer = model.kind === 'chapters' && key != null ? model.replies[g.guest_id]?.[key] : undefined;
-    if (model.kind === 'chapters' && key != null) {
-      if (answer === true) going += 1;
-      else if (answer === undefined && g.rsvp_status !== 'declined') notReplied += 1;
-    } else if (g.rsvp_status === 'attending') going += 1;
-    else if (g.rsvp_status !== 'declined') notReplied += 1;
-  }
-  return { invited, going, notReplied };
-}
-
-/** "61 going · 27 not replied"; the whole list reads "96 invited". */
-export function invitedTallyLine(t: InvitedTally, key: string | null): string {
-  return key == null ? `${formatCount(t.invited)} invited` : `${formatCount(t.going)} going · ${formatCount(t.notReplied)} not replied`;
-}
+/* The per-part tally line ("N going · M not replied") retired with the Show & sort row (seat plan 2a, items 6–7): each part
+   now says how many it holds beside its name on the headline's "All parts ▾", counted by `rosterStats`, in the list's one
+   set of words (`GUEST_STATUS_WORDS`). */

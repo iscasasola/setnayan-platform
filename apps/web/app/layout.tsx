@@ -17,6 +17,7 @@ import './_components/pinned-row/pin-glide.css';
 import './_components/pinned-row/pin-fold.css';
 import './_components/collapsing-top/collapsing-top.css';
 import './_components/fold.css';
+import './_components/panels/panel-body.css';
 import './service-icons.css';
 import './signature-moments.css';
 import './_components/chat-tools.css';
@@ -31,7 +32,10 @@ import { OfflineDaemonMount } from './_components/offline-daemon-mount';
 import { NavProgress } from './_components/nav-progress';
 import { PhotoArrives } from './_components/photo-arrives';
 import { NavSlideController } from './_components/nav/nav-slide-controller';
+import { PressCutsThroughSlides } from './_components/press-cuts-through-slides';
 import { AppInitSplash } from './_components/app-init-splash';
+import { SdFace } from '@/components/sd-loader/sd-face';
+import { LOADER_STEPS } from '@/components/sd-loader/loader-steps';
 import { SiteChrome } from './_components/marketing/site-chrome';
 import { pickNavSlots, SITE_NAV_SLOT_PREFIX } from '@/lib/nav-slot-pick';
 import { SiteFooterChrome } from './_components/marketing/site-footer-chrome';
@@ -61,6 +65,7 @@ import { scheduleBookingFeeMintingStamp } from '@/lib/booking-fee-minting-stamp.
 import { orgSameAs } from '@/lib/seo/org-same-as';
 import { envFlagEnabled } from '@/lib/env-flag';
 import { siteOrigin } from '@/lib/site-origin';
+import { jsonLdText } from '@/lib/json-ld';
 
 /**
  * App cold-start ("initialization") splash gate — owner 2026-06-07.
@@ -635,8 +640,8 @@ export default async function RootLayout({
   //     with generateMetadata's call, null → built-in gold default).
   //   • nav/icon/menu-registry slot map for the public marketing nav (label-only;
   //     SiteChrome overlays public.site-nav.* labels; fails open to code defaults).
-  //   • loader appearance (owner 2026-07-05; variant/veil/cadence/pop, threaded
-  //     to every <SDLoader> via LoaderConfigProvider; DEFAULT on any DB error).
+  //   • loader settings (owner 2026-07-05; one look since 2026-12-08 — cover strength + word speed,
+  //     threaded to every <SDLoader> via LoaderConfigProvider; DEFAULT on any DB error).
   //   • the app's colours by job (Admin › Colours, owner 2026-11-12) — remembered under the platform-settings tag,
   //     DEFAULT (today's colours) on any refusal. '' when nothing is saved → no <style> at all.
   const [brandSettings, navSlots, loaderConfig, appColours] = await Promise.all([
@@ -654,7 +659,6 @@ export default async function RootLayout({
       // The <head> theme script may add `.dark` before React hydrates (Appearance = Dark on a
       // ready screen) — an attribute React did not render, on purpose.
       suppressHydrationWarning
-      data-loader-variant={loaderConfig.variant}
       style={{ '--sd-veil': `${loaderConfig.veilOpacity}%` } as React.CSSProperties}
       className={`${cormorant.variable} ${fraunces.variable} ${manrope.variable} ${dmMono.variable} ${hanken.variable} ${spaceMono.variable} ${cinzel.variable} ${playfairDisplay.variable} ${greatVibes.variable} ${libreCaslon.variable} ${tangerine.variable} ${luxuriousScript.variable} ${vidaloka.variable} ${HUB_CHOICE_FACES_CLASS}`}
     >
@@ -702,7 +706,7 @@ export default async function RootLayout({
         */}
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd) }}
+          dangerouslySetInnerHTML={{ __html: jsonLdText(organizationJsonLd) }}
         />
         {supabaseOrigin ? (
           <>
@@ -726,37 +730,18 @@ export default async function RootLayout({
       </head>
       <body className="min-h-dvh bg-page font-sans text-ink antialiased">
         {/*
-          App cold-start ("initialization") splash — the animated brand mark on
-          Warm Alabaster, shown only when the head gate set data-sn-boot (first
-          app-route / native-shell load of a session). Server-rendered so it
-          paints in the first frame (and in the native WebView's first paint);
-          AppInitSplash fades it after hydration, CSS failsafe backs it up.
-          Hidden (display:none) on every other surface — zero marketing impact.
+          App cold-start ("initialization") splash — THE loading screen (owner 2026-12-08, DECISION_LOG "LOADER NEW
+          LOOK"), shown only when the head gate set data-sn-boot (first app-route / native-shell load of a session).
+          Server-rendered STATIC HTML so it paints in the first frame (and in the native WebView's first paint), before
+          any script: the mark draws in, the name, the tagline, the hairline bar creeping, and the one true line it
+          knows ("Opening Setnayan", LOADER_STEPS.appStart). It renders the SAME face as <SDLoader> (`SdFace`), so the
+          two cannot drift. AppInitSplash, once the app is ready, fills the bar, says "Ready" and cross-fades it out;
+          `pointer-events: none` + the CSS failsafe mean it can never trap the app. Hidden (display:none) on every
+          other surface — zero marketing impact.
         */}
         <div id="sn-init-splash" aria-hidden="true">
-          {/* data-loader-variant mirrors the admin choice so the boot splash
-              matches the in-app loader; the aurora + pulse decorative layers are
-              CSS-toggled by variant (hidden for `gather`). Owner 2026-07-05. */}
-          <div className="sd-loader" data-theme="light" data-loader-variant={loaderConfig.variant}>
-            <div className="sd-stage">
-              <div className="sd-scene">
-                <div className="sd-core">
-                  <div className="sd-glow" />
-                  <div className="sd-aurora" />
-                  <div className="sd-pulse">
-                    <i />
-                    <i />
-                    <i />
-                  </div>
-                  <div
-                    className="sd-lg"
-                    style={{ backgroundImage: "url('/brand/setnayan-mark.svg')" }}
-                  />
-                  <div className="sd-orbit sd-orbit-a" />
-                  <div className="sd-orbit sd-orbit-b" />
-                </div>
-              </div>
-            </div>
+          <div className="sd-loader">
+            <SdFace markId="sd-mark-splash" word={LOADER_STEPS.appStart[0]} />
           </div>
         </div>
         <AppInitSplash />
@@ -783,6 +768,9 @@ export default async function RootLayout({
             tab taps. No-op on desktop / reduced-motion / unsupported browsers,
             and never touches the locked BottomNav. See nav-slide-controller.tsx. */}
         <NavSlideController />
+        {/* 👆 A press while any page slide runs ends the slide and reaches the button under it (owner 9 Dec 2026: "it is
+            on the second click before I see them respond"). See lib/press-cuts-through-a-slide.ts. */}
+        <PressCutsThroughSlides />
         {/*
           DemoModeBanner is admin-only and now a CLIENT component: it reads a
           non-httpOnly presence-hint cookie and, only when present, fetches the

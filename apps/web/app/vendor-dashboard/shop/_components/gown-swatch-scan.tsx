@@ -44,6 +44,7 @@ import {
   type GownScanBox,
   type GownScanPage,
 } from '@/lib/gown-swatch/scan';
+import { SheetGroup } from '@/app/_components/sheet-groups';
 
 const MAX_PAGES = 12;
 const MAX_COLOURS = 24;
@@ -314,7 +315,7 @@ export function GownSwatchScan({
 
         {anySwatch ? (
           <section className="space-y-3" data-gown-scan-review="">
-            <h3 className="text-sn-sm font-semibold uppercase tracking-wide text-ink/70">Swatches</h3>
+            <SheetGroup name="Swatches" />
             <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {review.map((r) => {
                 const notes = gownScanNotes({ cut: r.lk.cut, lace: types.find((t) => t.id === (styles[r.style.toLowerCase()]?.typeId ?? types[0]?.id))?.family === 'laces', cm: r.cm, shade: r.lk.shade });
@@ -351,7 +352,7 @@ export function GownSwatchScan({
               })}
             </ul>
 
-            <h3 className="text-sn-sm font-semibold uppercase tracking-wide text-ink/70">Styles</h3>
+            <SheetGroup name="Styles" />
             <p className="text-sn-base text-ink/70">Each style becomes one fabric, its swatches its colours. Brides never see your price.</p>
             {groups.map((g) => (
               <div key={g.key} className="sn-frame p-1" data-gown-scan-style={g.key}>

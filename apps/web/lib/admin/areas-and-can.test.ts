@@ -24,6 +24,14 @@ import { OWNER_EMAIL, isOwnerProfile } from './owner';
 const MIGRATIONS = join(__dirname, '../../../../supabase/migrations');
 const MIGRATION = readdirSync(MIGRATIONS).find((f) => f.endsWith('_admin_team_areas_levels_and_owner_self_approval.sql'));
 const SQL = MIGRATION ? readFileSync(join(MIGRATIONS, MIGRATION), 'utf8') : '';
+// The LATEST migration that rebuilds the action-type CHECK carries the live list (2026-12-12: reset_admin_two_step,
+// plan #8879 § 4.1, rebuilt it after the migration above).
+const CHECK_MIGRATION = readdirSync(MIGRATIONS)
+  .filter((f) => f.endsWith('.sql'))
+  .sort()
+  .filter((f) => readFileSync(join(MIGRATIONS, f), 'utf8').includes('ADD CONSTRAINT admin_approval_requests_action_type_check'))
+  .pop();
+const CHECK_SQL = CHECK_MIGRATION ? readFileSync(join(MIGRATIONS, CHECK_MIGRATION), 'utf8') : '';
 
 const basicHelp: AdminPowers = { userId: 'u1', isOwner: false, scopes: [{ area: 'help', level: 'basic' }, { area: 'payments', level: 'basic' }] };
 const escalatedPayments: AdminPowers = { userId: 'u2', isOwner: false, scopes: [{ area: 'payments', level: 'escalated' }] };
@@ -89,7 +97,7 @@ test('the owner address in TypeScript === the one in is_platform_owner()', () =>
 });
 
 test('every action type the database allows has an area — nobody-may-decide is never silent', () => {
-  const check = /ADD CONSTRAINT admin_approval_requests_action_type_check\s*CHECK \(action_type IN \(([\s\S]*?)\)\);/.exec(SQL);
+  const check = /ADD CONSTRAINT admin_approval_requests_action_type_check\s*CHECK \(action_type IN \(([\s\S]*?)\)\);/.exec(CHECK_SQL);
   assert.ok(check, 'could not find the action-type CHECK in the migration');
   const types = [...(check[1] ?? '').replace(/--.*$/gm, '').matchAll(/'([a-z_]+)'/g)].map((m) => m[1] ?? '');
   assert.ok(types.length >= 12, `read only ${types.length} action types`);

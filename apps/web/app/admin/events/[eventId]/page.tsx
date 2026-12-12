@@ -35,7 +35,8 @@ import { readAdminEventScans } from '@/lib/supplier-scan.server';
 import { SupplierScansAdmin } from './_components/supplier-scans-admin';
 import { CopyButton } from '@/app/_components/copy-button';
 import { SearchBox } from '@/app/_components/search-box';
-import { DOOR_ERROR, DOOR_NOTICE, REISSUE_REASONS } from '@/lib/admin-guest-door';
+import { DOOR_ERROR, DOOR_NOTICE, REISSUE_REASONS, cleanDoorFind, isDoorToastOutcome } from '@/lib/admin-guest-door';
+import { DoorToast } from './_components/door-toast';
 import { readGuestInvitationLink } from '@/lib/admin-guest-door.server';
 import { NOT_TAKING_CHANGES, SCHEDULE_MARK_COLUMNS, marksByShop, markDay, timesMarkOf } from '@/lib/supplier-schedule-marks';
 import { adminWhereLine, whereChaptersFrom, type WhereBlockRow, type WhereRequestRow } from '@/lib/supplier-where';
@@ -104,7 +105,7 @@ function fmtDate(v: string | null | undefined): string {
 
 type Props = {
   params: Promise<{ eventId: string }>;
-  searchParams: Promise<{ saved?: string; error?: string; find?: string; guest?: string }>;
+  searchParams: Promise<{ saved?: string; error?: string; find?: string; guest?: string; door?: string }>;
 };
 
 type FaceRow = {
@@ -348,7 +349,7 @@ export default async function AdminEventPage({ params, searchParams }: Props) {
   const failure = sp.error ? (ERROR[sp.error] ?? 'That did not go through. Nothing changed.') : undefined;
 
   // 🚪 The door: a name search narrows the guests to act on; the new link is shown only right after a reissue.
-  const find = (sp.find ?? '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  const find = cleanDoorFind(sp.find);
   const findLower = find.toLowerCase();
   const doorMatches =
     find.length >= 2 && faceRows !== null ? faceRows.filter((g) => g.name.toLowerCase().includes(findLower)) : null;
@@ -358,6 +359,11 @@ export default async function AdminEventPage({ params, searchParams }: Props) {
   const newLink = reissuedGuestId ? await readGuestInvitationLink(eventId, reissuedGuestId) : null;
   const doorSummary =
     checkedInAt === null ? `${COULD_NOT_LOAD} check-ins` : `${formatCount(checkedInAt.size)} checked in`;
+  // ⚡ Check in / undo landed: the Door's toast says it, with Undo (lib/admin-guest-door.ts · DOOR_TOAST).
+  const doorToastOutcome = isDoorToastOutcome(sp.door) && sp.guest && UUID_RE.test(sp.guest) ? sp.door : null;
+  const doorToastName = doorToastOutcome
+    ? (faceRows?.find((g) => g.guest_id === sp.guest)?.name ?? 'The guest')
+    : null;
   const fmtTime = (iso: string) =>
     new Date(iso).toLocaleString('en-PH', { timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short' });
 
@@ -448,7 +454,17 @@ export default async function AdminEventPage({ params, searchParams }: Props) {
         ) : null}
         </RecordFold>
 
-        <RecordFold title="Door" anchor="door" summary={doorSummary} defaultOpen={Boolean(find || sp.guest || (sp.error ?? '').startsWith('door_'))}>
+        <RecordFold title="Door" anchor="door" summary={doorSummary} defaultOpen={Boolean(find || sp.guest || sp.door || (sp.error ?? '').startsWith('door_'))}>
+          {doorToastOutcome && doorToastName && sp.guest ? (
+            <DoorToast
+              key={`${doorToastOutcome}:${sp.guest}`}
+              outcome={doorToastOutcome}
+              name={doorToastName}
+              eventId={eventId}
+              guestId={sp.guest}
+              find={find}
+            />
+          ) : null}
           {reissuedGuestId ? (
             <div data-admin-door-new-link="" className="mb-3">
               <p className="text-sm text-ink">New invitation link for {reissuedName}</p>
@@ -487,31 +503,19 @@ export default async function AdminEventPage({ params, searchParams }: Props) {
                         {checkedInAt === null ? COULD_NOT_LOAD : at ? `Checked in ${fmtTime(at)}` : 'Not checked in'}
                       </span>
                     </span>
-                    {checkedInAt === null ? null : at ? (
-                      <ConfirmForm
-                        action={setEventFaceMode}
-                        title="Undo this check-in?"
-                        confirmLabel="Undo check-in"
-                        message={`Undo the check-in for ${g.name}? The hosts' desk will show them as not arrived. Recorded in the admin audit log.`}
-                      >
+                    {/* ⚡ One tap, no dialog: both can be undone, and the toast offers Undo (ruling 19). */}
+                    {checkedInAt === null ? null : (
+                      <form action={setEventFaceMode}>
                         <input type="hidden" name="event_id" value={eventId} />
-                        <input type="hidden" name="intent" value="guest_undo_check_in" />
+                        <input type="hidden" name="intent" value={at ? 'guest_undo_check_in' : 'guest_check_in'} />
                         <input type="hidden" name="guest_id" value={g.guest_id} />
-                        <ActionButton tone="warn" icon={<Undo2 aria-hidden strokeWidth={1.9} />} label="Undo" type="submit" />
-                      </ConfirmForm>
-                    ) : (
-                      <ConfirmForm
-                        action={setEventFaceMode}
-                        title="Check this guest in?"
-                        confirmLabel="Check in"
-                        destructive={false}
-                        message={`Check in ${g.name} for the hosts? Use this when the desk can't. Recorded in the admin audit log.`}
-                      >
-                        <input type="hidden" name="event_id" value={eventId} />
-                        <input type="hidden" name="intent" value="guest_check_in" />
-                        <input type="hidden" name="guest_id" value={g.guest_id} />
-                        <ActionButton tone="ok" icon={<UserCheck aria-hidden strokeWidth={1.9} />} label="Check in" type="submit" />
-                      </ConfirmForm>
+                        <input type="hidden" name="find" value={find} />
+                        {at ? (
+                          <ActionButton tone="neutral" icon={<Undo2 aria-hidden strokeWidth={1.9} />} label="Undo" type="submit" />
+                        ) : (
+                          <ActionButton tone="ok" main icon={<UserCheck aria-hidden strokeWidth={1.9} />} label="Check in" type="submit" />
+                        )}
+                      </form>
                     )}
                     {/* The reason choices sit in the dialog and join this form by `form=` (the dialog renders
                         outside the form). Tapped, not typed; the first is picked so a reason always goes. */}
@@ -540,6 +544,7 @@ export default async function AdminEventPage({ params, searchParams }: Props) {
                       <input type="hidden" name="event_id" value={eventId} />
                       <input type="hidden" name="intent" value="guest_reissue_qr" />
                       <input type="hidden" name="guest_id" value={g.guest_id} />
+                      <input type="hidden" name="find" value={find} />
                       <ActionButton tone="danger" icon={<QrCode aria-hidden strokeWidth={1.9} />} label="Replace QR" type="submit" />
                     </ConfirmForm>
                   </li>

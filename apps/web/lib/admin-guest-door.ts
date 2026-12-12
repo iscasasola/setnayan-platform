@@ -41,11 +41,8 @@ export function cleanReason(raw: unknown): string | null {
   return typeof raw === 'string' && (REISSUE_REASONS as readonly string[]).includes(raw) ? raw : null;
 }
 
-/** Every outcome code the three intents can land on, and what the page says for it. */
+/** The outcomes the page says in its banner. Check in, undo and "already" are said by the Door's toast (DOOR_TOAST). */
 export const DOOR_NOTICE: Record<string, string> = {
-  guest_checked_in: 'Checked in. The hosts’ desk shows this guest as arrived.',
-  guest_already_checked_in: 'Already checked in — the earlier time stands. Nothing changed.',
-  guest_check_in_undone: 'Check-in undone. The guest can be checked in again at the desk.',
   guest_qr_reissued:
     'New QR made. The old code and old links no longer work. Send the new link below to the guest or the hosts.',
 };
@@ -71,4 +68,33 @@ export function reissueOutcome(res: { ok?: boolean; reason?: string } | null | u
   if (res?.reason === 'not_found') return 'door_guest_not_on_event';
   if (res?.reason === 'not_authorized') return 'door_reissue_not_authorized';
   return 'door_reissue_failed';
+}
+
+/**
+ * ⚡ CHECK IN AND UNDO HAPPEN AT ONCE, WITH UNDO IN THE TOAST (owner ruling 19, admin people search, 2026-12-11:
+ * "Check in and Undo: do it at once, with Undo in the toast? — Yes, at once." The house rule: ask only for what
+ * cannot be undone). Replace QR cannot be undone, so it still asks, with a reason.
+ *
+ * These outcomes come back as `?door=<outcome>&guest=<id>`, NOT `?saved=`: the app-wide param toast reads `saved`
+ * and would draw a second, generic "Saved — guest_checked_in" toast, and the page's tinted banner a third message.
+ * Only the Door's own toast reads `door`.
+ */
+export const DOOR_TOAST_PARAM = 'door' as const;
+
+export type DoorToastOutcome = 'guest_checked_in' | 'guest_check_in_undone' | 'guest_already_checked_in';
+
+/** What the toast says, and the intent its Undo posts (null: nothing to undo). */
+export const DOOR_TOAST: Record<DoorToastOutcome, { words: (name: string) => string; undo: DoorIntent | null }> = {
+  guest_checked_in: { words: (name) => `${name} checked in`, undo: 'guest_undo_check_in' },
+  guest_check_in_undone: { words: (name) => `${name}: check-in undone`, undo: 'guest_check_in' },
+  guest_already_checked_in: { words: (name) => `${name} was already checked in`, undo: null },
+};
+
+export function isDoorToastOutcome(v: unknown): v is DoorToastOutcome {
+  return typeof v === 'string' && Object.hasOwn(DOOR_TOAST, v);
+}
+
+/** The search typed in the Door, carried through a check-in so the rows stay on screen. Same shape the page reads. */
+export function cleanDoorFind(raw: unknown): string {
+  return typeof raw === 'string' ? raw.replace(/\s+/g, ' ').trim().slice(0, 80) : '';
 }

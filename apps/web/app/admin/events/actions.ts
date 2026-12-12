@@ -22,7 +22,16 @@ import {
 import { clearHomeShelf } from '@/lib/home-shelf-clear';
 import { adminCanRefusal, requireAdminCan } from '@/lib/admin/can.server';
 import { after } from 'next/server';
-import { DOOR_AREA, DOOR_LEVEL, DOOR_NOTICE, cleanReason, isDoorIntent } from '@/lib/admin-guest-door';
+import {
+  DOOR_AREA,
+  DOOR_LEVEL,
+  DOOR_NOTICE,
+  DOOR_TOAST_PARAM,
+  cleanDoorFind,
+  cleanReason,
+  isDoorIntent,
+  isDoorToastOutcome,
+} from '@/lib/admin-guest-door';
 import {
   adminCheckInGuest,
   adminReissueGuestQr,
@@ -272,10 +281,18 @@ export async function setEventFaceMode(formData: FormData): Promise<void> {
   */
   const intent = formData.get('intent');
   if (isDoorIntent(intent)) {
+    // The search typed in the Door rides back, so the rows the admin was working on stay on screen.
+    const find = cleanDoorFind(formData.get('find'));
+    const findQs = find ? `&find=${encodeURIComponent(find)}` : '';
     const backToDoor = (outcome: string, guestId?: string): never => {
+      const base = `/admin/events/${encodeURIComponent(eventId)}`;
+      // ⚡ Check in / undo / already: the Door's own toast (with Undo) says it — lib/admin-guest-door.ts · DOOR_TOAST.
+      if (guestId && isDoorToastOutcome(outcome)) {
+        redirect(`${base}?${DOOR_TOAST_PARAM}=${outcome}&guest=${encodeURIComponent(guestId)}${findQs}#door`);
+      }
       const kind = outcome in DOOR_NOTICE ? 'saved' : 'error';
       const guest = guestId && kind === 'saved' && intent === 'guest_reissue_qr' ? `&guest=${encodeURIComponent(guestId)}` : '';
-      redirect(`/admin/events/${encodeURIComponent(eventId)}?${kind}=${outcome}${guest}#door`);
+      redirect(`${base}?${kind}=${outcome}${guest}${findQs}#door`);
     };
     const refusal = await adminCanRefusal(DOOR_AREA, DOOR_LEVEL);
     if (refusal) backToDoor('door_not_allowed');

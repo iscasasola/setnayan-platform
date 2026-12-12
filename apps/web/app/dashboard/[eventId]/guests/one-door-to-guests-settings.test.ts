@@ -26,7 +26,7 @@ import { fileURLToPath } from 'node:url';
 import { stripComments } from '@/lib/strip-comments';
 import { guestRow, renderGuestsScreen } from './_components/render-guests-screen';
 import { renderSetup } from '../_components/guest-setup/render-setup';
-import { GUESTS_SETTINGS_CLUSTERS } from '@/lib/event-settings-record';
+import { GUESTS_SETTINGS_CLUSTERS, SETTINGS_ROWS } from '@/lib/event-settings-record';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const code = (rel: string) => stripComments(readFileSync(join(HERE, rel), 'utf8'));
@@ -103,19 +103,17 @@ test('4 · Event Details no longer draws the four guest rows', () => {
   }
 });
 
-test('5 · the rows sit under Getting in · Replies · Closing the list, in order', async () => {
+test('5 · the lock card leads, and each row sits in its own group', async () => {
   const html = await renderSetup({ getIn: 'list' });
   const heads = [...html.matchAll(/data-settings-cluster="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(heads, [...GUESTS_SETTINGS_CLUSTERS], `the clusters read ${heads.join(' · ')}`);
-  const at = (k: string) => html.indexOf(`data-setup-row="${k}"`);
-  const head = (n: string) => html.indexOf(`data-settings-cluster="${n}"`);
-  for (const [k, cluster, next] of [
-    ['get-in', 'Getting in', 'Replies'],
-    ['asks', 'Replies', 'Closing the list'],
-    ['reply-by', 'Replies', 'Closing the list'],
-    ['requests', 'Replies', 'Closing the list'],
-  ] as const) {
-    assert.ok(at(k) > head(cluster) && at(k) < head(next), `"${k}" is not under ${cluster}`);
+  assert.deepEqual([...heads].sort(), [...GUESTS_SETTINGS_CLUSTERS].sort(), `the clusters read ${heads.join(' · ')}`);
+  /* The group a row is drawn in = the last head before it, and it is the group the record names. */
+  const headOf = (k: string) => [...html.slice(0, html.indexOf(`data-setup-row="${k}"`)).matchAll(/data-settings-cluster="([^"]+)"/g)].at(-1)?.[1];
+  for (const k of ['get-in', 'requests', 'asks', 'answer', 'reply-by', 'replies-window'] as const) {
+    assert.equal(headOf(k), SETTINGS_ROWS[k].cluster, `"${k}" is not under ${SETTINGS_ROWS[k].cluster}`);
   }
-  assert.ok(at('finalize') > head('Closing the list'), '"finalize" is not under Closing the list');
+  assert.equal(headOf('finalize'), undefined, 'the lock card does not lead the sheet');
+  /* On a phone the two columns dissolve: `order` makes the one stack. */
+  const order = (n: string) => Number(html.match(new RegExp(`\\border-([0-9])\\b[^"]*"><p data-settings-cluster="${n}"`))?.[1]);
+  assert.deepEqual(GUESTS_SETTINGS_CLUSTERS.map(order), [2, 3, 4], 'the phone stack is out of order');
 });

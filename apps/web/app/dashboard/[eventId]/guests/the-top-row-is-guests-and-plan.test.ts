@@ -75,8 +75,10 @@ test('3 · March left ⚙: no OpenMarch context, no "Plan the day" row, one Gues
     assert.doesNotMatch(src, /OpenMarchContext|useOpenMarch|openMarch\b/, `${name} still opens the March from ⚙`);
   }
   assert.doesNotMatch(SETUP, /MarchRow|PLAN_THE_DAY|Plan the day|marchHere/, 'the "Plan the day" row is back in ⚙');
-  assert.match(SETUP, /<ClusterHead name=\{GUESTS_SETTINGS_CLUSTERS\[0\]\} first \/>/, 'the first cluster no longer leads ⚙');
-  assert.match(MENU, /guests: \{\s*door: 'first-row-gear',\s*sheet: 'Guests settings',\s*line: 'How guests get in, replies\.',/, 'the Guests ⚙ line names March again');
+  // (#9006, 11 Dec: the lock card leads the sheet; with March gone, the last group is the RSVP questions.)
+  assert.match(SETUP, /<LockCard [^>]*\/>[\s\S]*<Cluster name=\{GUESTS_SETTINGS_CLUSTERS\[2\]\} className="order-4">/, 'the lock card no longer leads ⚙');
+  assert.doesNotMatch(SETUP, /className="order-5"/, 'a group stands after the RSVP questions again (March’s old seat)');
+  assert.match(MENU, /guests: \{\s*door: 'first-row-gear',\s*sheet: 'Guests settings',\s*line: 'Guest list, replies\.',/, 'the Guests ⚙ line names March again');
   assert.doesNotMatch(MENU, /GUESTS_SHEET_NO_MARCH|March, how guests get in/, 'a second Guests ⚙ line is back');
 });
 

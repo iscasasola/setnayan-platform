@@ -89,7 +89,7 @@ export const SETTINGS_ENTRY: Record<SettingsMenu, SettingsEntry> = {
   guests: {
     door: 'first-row-gear',
     sheet: 'Guests settings',
-    line: 'How guests get in, replies.',
+    line: 'Guest list, replies.',
     live: true,
   },
   /**

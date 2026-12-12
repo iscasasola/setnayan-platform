@@ -62,7 +62,8 @@ test('2 · Map is Show & sort’s "Show as"; the Map’s round lists the way bac
 });
 
 test('3 · March is not in ⚙ any more (F): it is a "Show as", held in the-top-row-is-guests-and-plan', () => {
-  assert.doesNotMatch(SETUP, /MarchRow|useOpenMarch|marchHere/, 'March is back at the top of ⚙');
+  // (#9006, 11 Dec, had made March ⚙'s last group, "Plan the day" — F, the next day, takes it out of ⚙ altogether.)
+  assert.doesNotMatch(SETUP, /MarchRow|useOpenMarch|marchHere|PLAN_THE_DAY|data="march"/, 'March is back in ⚙');
   assert.doesNotMatch(SCREEN, /OpenMarchContext/, 'the screen still hands ⚙ a way to open the March');
   assert.match(SCREEN, /const showAs: GuestsShowAs\[\] = GUESTS_SHOW_AS\.filter\(\(v\) => guestsViews\.includes\(v\)\);/, 'March is not offered in Show as');
 });
@@ -93,7 +94,7 @@ test('5 · from 1024 the List’s search and Show & sort sit in the top row; the
   // Before the width is known (the server's render), the thumb's seat is held hidden at 1024 — no jump from the bottom.
   assert.match(SCREEN, /data-desk-top=\{gview === 'list' && !selectMode \? '' : undefined\}/);
   assert.match(CSS, /@media \(min-width: 1024px\) \{\s*\.lower\[data-desk-top\] \{\s*display: none;/);
-  // F: March left ⚙, so G4's no-march line is the only line, for every event.
-  assert.match(MENU, /guests: \{\s*door: 'first-row-gear',\s*sheet: 'Guests settings',\s*line: 'How guests get in, replies\.',/, 'the Guests ⚙ line names March again');
+  // F: March left ⚙, so G4's no-march line (#9006's words, 11 Dec) is the only line, for every event.
+  assert.match(MENU, /guests: \{\s*door: 'first-row-gear',\s*sheet: 'Guests settings',\s*line: 'Guest list, replies\.',/, 'the Guests ⚙ line names March again');
   assert.doesNotMatch(MENU, /GUESTS_SHEET_NO_MARCH/, 'a second Guests ⚙ line is back');
 });

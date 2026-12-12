@@ -4613,10 +4613,14 @@
         "admin/_components/record-kit.tsx",
         "admin/_components/record-search.ts",
         "admin/_components/tab-landing.tsx",
+        "admin/_components/view-as-bar.tsx",
+        "admin/_components/view-as-control.tsx",
+        "admin/_components/view-as-sheet.tsx",
         "admin/_components/what-you-change.tsx",
         "admin/_components/work-section-link.tsx",
         "admin/_email-delivery-strip.tsx",
         "admin/error.tsx",
+        "admin/find-and-help-actions.ts",
         "admin/layout.tsx",
         "admin/loading.tsx",
         "admin/page.tsx",
@@ -4636,7 +4640,8 @@
         "/dashboard/profile"
       ],
       "actions": [
-        "action"
+        "action",
+        "adminFindAndHelp"
       ],
       "blocks": [
         "AccountSwitcher",
@@ -4659,6 +4664,7 @@
         "CopyButton",
         "CountUp",
         "EmptyState",
+        "EqualRow",
         "ErrorState",
         "FocusCardSheet",
         "FocusHome",
@@ -4668,6 +4674,7 @@
         "FocusRecents",
         "FocusRow",
         "Fold",
+        "FormRows",
         "Fragment",
         "GuidedTour",
         "HTMLAnchorElement",
@@ -4702,6 +4709,9 @@
         "TwoWayPanes",
         "TypedRow",
         "UnreadBellBadge",
+        "ViewAsBar",
+        "ViewAsSheet",
+        "WhatRow",
         "WorkSectionLink"
       ]
     },
@@ -4733,6 +4743,7 @@
     "/admin/accounts": {
       "files": [
         "admin/accounts/_components/people-filter-chips.tsx",
+        "admin/accounts/_components/people-search.tsx",
         "admin/accounts/_components/person-more.tsx",
         "admin/accounts/_surfaces/demo-vendors-surface.tsx",
         "admin/accounts/_surfaces/events-surface.tsx",
@@ -4768,8 +4779,6 @@
       "actions": [
         "blacklistUser",
         "confirmUserEmail",
-        "deleteEvent",
-        "deleteUser",
         "forceSignOutUser",
         "issueCompGrant",
         "resetUserPassword",
@@ -4781,6 +4790,7 @@
       ],
       "blocks": [
         "ActionButton",
+        "AdminRecordPageResult",
         "Avatar",
         "Badge",
         "BlacklistTable",
@@ -4790,8 +4800,11 @@
         "CopyButton",
         "DemoVendorActions",
         "DemoVendorsSurface",
+        "EmptyState",
+        "ErrorState",
         "EventsSurface",
         "FormFlash",
+        "GhostRows",
         "GrantCard",
         "Image",
         "InviteVendorForm",
@@ -4800,14 +4813,22 @@
         "MiniTour",
         "PageMasthead",
         "PeopleFilterChips",
+        "PeopleSearch",
         "PersonActions",
         "PersonMore",
+        "Phase",
         "PhotoMarksButton",
         "ReadFailed",
+        "RecordRow",
+        "RecordRows",
+        "RecordSection",
         "RemarkRun",
         "RenewalsList",
         "RenewalsTable",
+        "SearchBox",
+        "SearchGroup",
         "Sheet",
+        "Sk",
         "SubmitButton",
         "T",
         "TemplateEmpty",
@@ -5853,7 +5874,10 @@
     },
     "/admin/events/[eventId]": {
       "files": [
+        "admin/events/[eventId]/_components/act-sheet.tsx",
+        "admin/events/[eventId]/_components/guest-sheet.tsx",
         "admin/events/[eventId]/_components/supplier-scans-admin.tsx",
+        "admin/events/[eventId]/_components/typed-field.tsx",
         "admin/events/[eventId]/page.tsx"
       ],
       "destinations": [
@@ -5861,13 +5885,21 @@
         "/admin/users/[seg]"
       ],
       "actions": [
+        "action",
+        "adminFindAndHelp",
+        "deleteEvent",
         "setEventFaceMode"
       ],
       "blocks": [
+        "ActSheet",
         "ActionButton",
         "Badge",
         "ConfirmForm",
         "ConsoleTable",
+        "CopyButton",
+        "FormRows",
+        "GuestSheet",
+        "Link",
         "PageMasthead",
         "RecordBack",
         "RecordEmpty",
@@ -5878,7 +5910,12 @@
         "RecordRow",
         "RecordRows",
         "RecordSection",
-        "SupplierScansAdmin"
+        "SearchBox",
+        "Sheet",
+        "SupplierScansAdmin",
+        "TypedField",
+        "TypedRow",
+        "ViewAsControl"
       ]
     },
     "/admin/force-majeure": {
@@ -6338,6 +6375,8 @@
       "files": [
         "admin/papic-storage/actions.ts",
         "admin/papic-storage/backfill-tiles-button.tsx",
+        "admin/papic-storage/drive-retry-actions.ts",
+        "admin/papic-storage/drive-retry-button.tsx",
         "admin/papic-storage/move-shots-actions.ts",
         "admin/papic-storage/move-shots-form.tsx",
         "admin/papic-storage/old-photos-actions.ts",
@@ -6352,6 +6391,8 @@
         "BackfillTilesButton",
         "ConsoleTable",
         "CopyRun",
+        "DriveRetryRow",
+        "DriveRetryRun",
         "Facts",
         "Group",
         "HTMLFormElement",
@@ -7269,6 +7310,7 @@
       "files": [
         "admin/users/[userId]/_components/account-card-nav.tsx",
         "admin/users/[userId]/_components/account-hold-section.tsx",
+        "admin/users/[userId]/_components/person-act-sheet.tsx",
         "admin/users/[userId]/page.tsx"
       ],
       "destinations": [
@@ -7284,6 +7326,7 @@
       ],
       "actions": [
         "accountHold",
+        "adminFindAndHelp",
         "blacklistUser",
         "confirmUserEmail",
         "deleteUser",
@@ -7299,8 +7342,11 @@
         "Badge",
         "ConfirmForm",
         "CopyButton",
+        "EqualRow",
+        "FormRows",
         "Link",
         "PageMasthead",
+        "PersonActSheet",
         "PostedFieldRow",
         "ReadFailed",
         "RecordBack",
@@ -7314,7 +7360,31 @@
         "RecordRow",
         "RecordRows",
         "RecordSection",
-        "SupportSection"
+        "Sheet",
+        "SupportSection",
+        "TypedRow",
+        "ViewAsControl"
+      ]
+    },
+    "/admin/users/[userId]/view-as": {
+      "files": [
+        "admin/users/[userId]/view-as/page.tsx"
+      ],
+      "destinations": [],
+      "actions": [],
+      "blocks": [
+        "ActionButton",
+        "NoSuchRecord",
+        "PageMasthead",
+        "ReadFailed",
+        "RecordBack",
+        "RecordEmpty",
+        "RecordFacts",
+        "RecordHead",
+        "RecordNote",
+        "RecordRow",
+        "RecordRows",
+        "RecordSection"
       ]
     },
     "/admin/vendor-partnerships": {
@@ -7377,14 +7447,17 @@
     "/admin/vendors/[vendorProfileId]": {
       "files": [
         "admin/vendors/[vendorProfileId]/_components/card-reason-form.tsx",
+        "admin/vendors/[vendorProfileId]/_components/help-sheet.tsx",
         "admin/vendors/[vendorProfileId]/_components/renewal-record.tsx",
         "admin/vendors/[vendorProfileId]/_components/sample-shop-switch.tsx",
         "admin/vendors/[vendorProfileId]/_components/service-cards-section.tsx",
+        "admin/vendors/[vendorProfileId]/_components/shop-action-sheets.tsx",
         "admin/vendors/[vendorProfileId]/card-actions.ts",
         "admin/vendors/[vendorProfileId]/page.tsx"
       ],
       "destinations": [
         "/admin/accounts?tab=vendors",
+        "/admin/fraud",
         "/admin/payouts?filter=all&vendor=[seg]",
         "/admin/users/[seg]",
         "/admin/vendors/[seg]",
@@ -7394,31 +7467,47 @@
         "/admin/verify"
       ],
       "actions": [
+        "adminFindAndHelp",
         "moderateServiceCard"
       ],
       "blocks": [
         "ActionButton",
         "Badge",
+        "BadgeSheet",
         "CardReasonForm",
         "ConsoleTable",
+        "DateRow",
+        "EditDetailsSheet",
+        "EndBadgeSheet",
+        "EqualRow",
         "FormRows",
+        "HelpSheet",
         "Link",
         "PageMasthead",
+        "PutBackSheet",
         "ReadFailed",
+        "ReasonBox",
         "RecordBack",
         "RecordFacts",
         "RecordFold",
         "RecordFolds",
         "RecordHead",
         "RecordNote",
+        "RecordRow",
+        "RecordRows",
         "RecordSection",
         "RemovePhoto",
         "RenewalRecordFacts",
         "SampleShopSwitch",
         "ServiceCardsSection",
+        "Sheet",
+        "SuspendSheet",
         "SwitchRow",
         "Thumb",
-        "TypedRow"
+        "Typed",
+        "TypedRow",
+        "ViewAsControl",
+        "WhatRow"
       ]
     },
     "/admin/vendors/[vendorProfileId]/edit": {
@@ -7467,6 +7556,27 @@
       "blocks": [
         "Link",
         "PageMasthead"
+      ]
+    },
+    "/admin/vendors/[vendorProfileId]/view-as": {
+      "files": [
+        "admin/vendors/[vendorProfileId]/view-as/page.tsx"
+      ],
+      "destinations": [],
+      "actions": [],
+      "blocks": [
+        "ActionButton",
+        "NoSuchRecord",
+        "PageMasthead",
+        "ReadFailed",
+        "RecordBack",
+        "RecordEmpty",
+        "RecordFacts",
+        "RecordHead",
+        "RecordNote",
+        "RecordRow",
+        "RecordRows",
+        "RecordSection"
       ]
     },
     "/admin/venues/[id]": {
@@ -7534,6 +7644,8 @@
     },
     "/admin/verify": {
       "files": [
+        "admin/verify/_components/branch-requests.tsx",
+        "admin/verify/_components/branch-send-back.tsx",
         "admin/verify/_components/deep-search-chat.tsx",
         "admin/verify/_components/find-line.tsx",
         "admin/verify/_components/free-booking-match-note.tsx",
@@ -7575,6 +7687,10 @@
         "AutoCheckBlock",
         "Avatar",
         "BadgeDeadlineLine",
+        "BranchRequestCard",
+        "BranchRequests",
+        "BranchRequestsView",
+        "BranchSendBack",
         "CategoryMatchBadge",
         "CheckLine",
         "CheckResultsBlock",
@@ -7587,6 +7703,7 @@
         "FindLine",
         "FlashBanner",
         "FormFlash",
+        "FormRows",
         "FreeBookingMatchNote",
         "Image",
         "InfoTip",
@@ -7603,6 +7720,7 @@
         "StatusBadge",
         "SubmitButton",
         "SurfaceTabs",
+        "TypedRow",
         "VerificationStateBadge",
         "VerifyCard",
         "VisibilityBadge",
@@ -8684,6 +8802,7 @@
         "TileCountKey.Provider",
         "TinyAction",
         "TodayFold.Provider",
+        "TodayNoticeTop",
         "TodaySheetItem",
         "TwoWayPanes",
         "TypedRow",
@@ -8698,6 +8817,7 @@
         "VeilReveal",
         "VendorDirectPay",
         "VendorLogo",
+        "ViewAsBar",
         "ViewOnlyLine",
         "VoucherBlock",
         "WatchFold",
@@ -9510,6 +9630,7 @@
         "FormRow",
         "FormRows",
         "FormRowsInSheet.Provider",
+        "Fragment",
         "G",
         "Ghost",
         "GroupCountResult",
@@ -11607,6 +11728,7 @@
         "dashboard/[eventId]/seating/_components/seat-floor-zoom.tsx",
         "dashboard/[eventId]/seating/_components/seat-list.tsx",
         "dashboard/[eventId]/seating/_components/seat-mini-map.tsx",
+        "dashboard/[eventId]/seating/_components/seat-open-table.tsx",
         "dashboard/[eventId]/seating/_components/seat-plan-facts.tsx",
         "dashboard/[eventId]/seating/_components/seat-plan-in-guests.tsx",
         "dashboard/[eventId]/seating/_components/seat-plan-phone.tsx",
@@ -11614,6 +11736,7 @@
         "dashboard/[eventId]/seating/_components/seat-plan-steps.tsx",
         "dashboard/[eventId]/seating/_components/seat-room-link.ts",
         "dashboard/[eventId]/seating/_components/seat-table-bar.tsx",
+        "dashboard/[eventId]/seating/_components/seat-table-picker.tsx",
         "dashboard/[eventId]/seating/_components/seat-tap-menu.tsx",
         "dashboard/[eventId]/seating/_components/seating-context-dock.tsx",
         "dashboard/[eventId]/seating/_components/seating-editor.tsx",
@@ -11703,6 +11826,7 @@
         "HTMLButtonElement",
         "HTMLDivElement",
         "HTMLElement",
+        "HTMLLIElement",
         "HTMLSpanElement",
         "HallStartAnswer",
         "HoldButton",
@@ -11725,6 +11849,7 @@
         "NotSharedWithYou",
         "Notice",
         "OneOpenScope",
+        "OpenTableMapPicture",
         "OverThumbRow",
         "OverlaySeat",
         "PeekToast",
@@ -11734,6 +11859,7 @@
         "PhoneSeatPlanHead",
         "PhoneTableDock",
         "PickMenu",
+        "PickerLine",
         "PillButton",
         "PillSelector",
         "PillTrack",
@@ -11762,6 +11888,7 @@
         "SeatFloorWrites",
         "SeatLockedRefusal",
         "SeatMiniMap",
+        "SeatOpenTable",
         "SeatPeoplePanel",
         "SeatPickMenu",
         "SeatPlanFacts",
@@ -11772,9 +11899,11 @@
         "SeatPlanToolRounds",
         "SeatRoomLink",
         "SeatRoomLinkContext.Provider",
+        "SeatRoomView",
         "SeatStep",
         "SeatStop",
         "SeatTableBar",
+        "SeatTablePicker",
         "SeatTapMenu",
         "SeatToast",
         "SeatToastSay",
@@ -16225,6 +16354,7 @@
         "routes.api.vendor.driveCopy",
         "routes.vendorDashboard.customers",
         "routes.vendorDashboard.services",
+        "routes.vendorDashboard.verify",
         "toggleInstagramMediaVisibility"
       ],
       "blocks": [
@@ -16246,6 +16376,7 @@
         "BottomDock",
         "BottomNav",
         "BranchActionState",
+        "BranchRequestCard",
         "BranchRow",
         "CardBadgeCongrats",
         "CardBadgeCongratsLink",
@@ -18705,6 +18836,7 @@
         "Fold",
         "GetVerifiedLine",
         "InfoTip",
+        "InlineDocsPayload",
         "LastDeepSearch",
         "Link",
         "OpenFoldButton",
@@ -19482,6 +19614,7 @@
         "PillSelector",
         "Pin",
         "PinFigures",
+        "PlaceResult",
         "PlainInput",
         "PlanList",
         "PlanScreen",

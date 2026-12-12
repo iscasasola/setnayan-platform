@@ -2,7 +2,7 @@
 // Regenerate with: pnpm --filter @setnayan/web admin:phrases
 //
 // The ⌘K box's phrase bank: every phrase and the ONE place its first row must open.
-// 1792 phrases — 428 page names · 363 job phrasings · 986 keyword-table phrasings · 15 misspellings.
+// 1793 phrases — 428 page names · 364 job phrasings · 986 keyword-table phrasings · 15 misspellings.
 // ask-phrase-bank.test.ts fails if this drifts from buildPhraseBank(), and holds the box's accuracy over it.
 
 import { parsePhraseBank } from './ask-phrase-bank';
@@ -686,6 +686,7 @@ request plan contents change	/admin/pricing?tab=plan-contents	job
 request privileged grant	/admin/work?view=all	job
 reread payment receipt	/admin/payments	job
 reset onboarding spec	/admin/categories	job
+reset two step sign in	/admin/accounts?tab=users	job
 reset user password	/admin/accounts?tab=users	job
 resolve category request	/admin/categories	job
 resolve chat flag	/admin/work?view=chat-flags	job

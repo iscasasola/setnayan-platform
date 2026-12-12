@@ -8,6 +8,7 @@ import { billingShowOf } from '@/lib/billing-sections';
 import { fetchSupplierBillingMeasured } from '@/lib/supplier-billing.server';
 import { isStoreShellRequest } from '@/lib/request-platform';
 import { PageMasthead } from '@/app/_components/page-masthead';
+import { ReadFailedLine } from '@/app/_components/states/read-failed-line';
 import { BillingList } from './_components/billing-list';
 import { SupplierBillingSections } from './_components/supplier-billing-sections';
 
@@ -40,16 +41,26 @@ export default async function BillingPage({
   const supabase = await createClient();
   // ⚡ ONE ROUND, NOT TWO (L6 · S4, walk 27 Nov 2026: a supplier's first load sat on "Loading…" for seconds). The shop's
   // own lists need no VAT rate, so they start at once beside it — they used to wait for the VAT read to finish first.
-  // A refused shop read (it throws) is a login we cannot place in a shop: the shipped page, never a wrong shop's lists.
-  const supplierRead = resolveActiveShop(supabase, user.id)
-    .catch(() => null)
-    .then((shop) => (shop ? fetchSupplierBillingMeasured(supabase, shop.vendorProfileId) : null));
+  // A refused shop read (it throws) is NOT "no shop" (F5, walk 8 Dec 2026: a shop owner was silently given the guest
+  // view). It stays a failure: their own purchases are drawn, never a wrong shop's lists, and the page says the shop's
+  // billing could not be read.
+  const supplierRead = resolveActiveShop(supabase, user.id).then(
+    (shop) => (shop ? fetchSupplierBillingMeasured(supabase, shop.vendorProfileId) : null),
+    () => 'unread' as const,
+  );
   const purchasesRead = getEffectiveVatRatePct(supabase).then((vatRatePct) => fetchMyPurchasesMeasured(supabase, user.id, vatRatePct));
-  const [read, supplier, storeShell, sp] = await Promise.all([purchasesRead, supplierRead, isStoreShellRequest(), searchParams]);
+  const [read, shopRead, storeShell, sp] = await Promise.all([purchasesRead, supplierRead, isStoreShellRequest(), searchParams]);
+  const shopUnread = shopRead === 'unread';
+  const supplier = shopUnread ? null : shopRead;
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6 lg:px-8">
       <PageMasthead title="Billing & receipts" className="mb-6" />
+      {shopUnread ? (
+        <div className="mb-4">
+          <ReadFailedLine what="your shop’s billing" mark="billing-shop" />
+        </div>
+      ) : null}
       {supplier ? (
         <SupplierBillingSections purchases={read} storeShell={storeShell} supplier={supplier} initial={billingShowOf(sp.show)} />
       ) : (

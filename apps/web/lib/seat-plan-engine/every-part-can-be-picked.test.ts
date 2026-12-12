@@ -84,7 +84,7 @@ test('4 · the picked part\'s controls never block the plan', () => {
   assert.doesNotMatch(ed, /partBarBeside|partBarOpen|SeatPlanPortal name="place" on=\{partBarBeside/, 'the old part bar is back');
   assert.match(ed, /const partMenu =\s*roomOnly && tapPart && selM/, 'a picked part has no small menu');
   assert.match(ed, /\{tableMenu\}\s*\{partMenu\}/, 'the small menu is not drawn on the floor');
-  assert.match(ed, /const overThumb = seatPop \?\? \(addBar \? <>\{seatTray\}\{addBar\}<\/> : startCard \?\? seatTray\);/, 'a pick is drawn over the thumb row again');
+  assert.match(ed, /const overThumb = (?:in3d \? null : )?(?:peopleOn \? seatBar : )?seatPop \?\? \(addBar \? <>\{seatTray\}\{addBar\}<\/> : startCard \?\? seatTray\);/, 'a pick is drawn over the thumb row again');
   // The picking tap never presses what rose under it.
   assert.match(ed, /const t = setTimeout\(\(\) => setTapArmed\(true\), PART_BAR_ARM_MS\);/);
   assert.match(ed, /unarmed=\{!tapArmed\}/);

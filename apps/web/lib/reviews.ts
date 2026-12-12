@@ -831,10 +831,11 @@ const COMPLETED_EVENT_COLUMNS =
   'vendor_profile_id,vendor_id,event_id,event_type,event_date,completed_at';
 
 /**
- * Fetch a vendor's dated track record (most recent first). Reads the public
- * `vendor_completed_events` view (GRANTed to anon + authenticated), so it works
- * from both the public /v/[slug] surface and the vendor dashboard. Best-effort:
- * if the view is missing in a stale deploy environment, returns [].
+ * Fetch a vendor's dated track record (most recent first). Reads the
+ * `vendor_completed_events` view, whose `vendor_id` and `event_id` are readable
+ * by the service role only (20271384396618): pass the admin client. A browser
+ * session may read only the four public columns (see `readVendorCompletedEventTypes`).
+ * Best-effort: if the view is missing in a stale deploy environment, returns [].
  */
 export async function fetchVendorCompletedEvents(
   supabase: SupabaseClient,

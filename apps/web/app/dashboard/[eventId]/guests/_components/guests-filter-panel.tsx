@@ -8,7 +8,6 @@ import type { PickOption } from '@/app/dashboard/[eventId]/website/editor/_compo
 import { PLUS_ONE_FILTERS, type PlusOneFilter } from '@/lib/guest-roster-view';
 import { applyGuestsFilterPick, guestsFilterApplied, guestsFilterOptions } from '@/lib/guests-filter';
 import { formatCount } from '@/lib/format-number';
-import { PAX_EVERYONE, PAX_SIDE_WORDS, paxKey, paxPickOfKey } from '@/lib/guest-pax-filter';
 import type { GuestsFilterSheetProps } from './guests-filter-sheet';
 
 /**
@@ -17,18 +16,6 @@ import type { GuestsFilterSheetProps } from './guests-filter-sheet';
  * load (`scripts/check-maker-js-budget.mjs`).
  */
 export const FILTER_SHEET_TOPICS = ['Who you see', 'How it is laid out'] as const;
-/** 🍽 The per-head services' topic (owner 2026-11-12) — always drawn; greyed while no service is priced per head (2026-11-13). */
-export const PAX_TOPIC = 'Who each service counts';
-
-const PAX_LINE = 'Counted · not counted';
-/** 🔒 Greyed, never hidden (owner 2026-11-13: "do not hide it. just grey it out until there is an available pax related
- *  booked supplier"). The simpler pop-ups (8 Dec) do not reach this row: a verbatim owner ruling outranks the look rule
- *  "a row that can't be used isn't shown" (controller review on #8883). A refused read says so — it never reads as "none". */
-const PAX_NONE_NAME = 'Per-guest suppliers';
-const PAX_NONE_LINE = 'Shows once a supplier is priced per guest';
-const PAX_REFUSED_LINE = 'Couldn’t load your suppliers';
-const PAX_ABOUT =
-  'Only services priced per head are listed. “Not counted” is the guests you ticked out of this service on their card. “Counted” is everyone this supplier counts — attending, and inside the service’s rule. The supplier sees the number only, never who.';
 
 const SHOW_LINE = 'Which guests are in the list';
 const SHOW_ABOUT = '“To invite” is everyone not sent an invitation yet. “Asking to join” opens the requests waiting for your yes.';
@@ -41,9 +28,6 @@ const LOOK_LINE = 'List, or where they live';
 const LOOK_ABOUT = 'Map draws your guests as a tree — by family, group or side — full screen. Show and Group by stay as they are.';
 const SORT_ABOUT = 'Importance is the page’s own order — the couple first, then the entourage. A +1 always stays beside their guest.';
 
-const INVITED_LINE = 'Who is asked to each part';
-const INVITED_ABOUT = 'Beside each part: the people who said they are going to it, and the ones invited who have not replied yet. A guest who has not replied counts as invited. Pick Coming under Show to see only people who said yes.';
-const INVITED_ALL = 'invited:all';
 const PLUS_ALL = 'plus:all';
 
 /* 🪟 Inside this pop-up a row with its ⓘ draws its name + ⓘ only (the frame's `FormRowsInSheet`): each `line` below is
@@ -54,19 +38,24 @@ export function GuestsFilterPanel({
   hasSides,
   plus,
   asking,
-  invited,
-  pax,
   shown,
   onClearAll,
   fold = null,
   look = null,
+  seats = false,
+  showCounts,
   onClose,
 }: GuestsFilterSheetProps & { onClose: () => void }) {
-  const applied = guestsFilterApplied(filter, { plus: Boolean(plus?.value), asking: Boolean(asking?.on) }) + (pax?.value ? 1 : 0);
-  const opts = guestsFilterOptions('list', filter, { hasSides });
+  const applied = guestsFilterApplied(filter, { plus: Boolean(plus?.value), asking: Boolean(asking?.on) });
+  const opts = guestsFilterOptions('list', filter, { hasSides, seats });
   const of = (group: string): PickOption[] => opts.filter((o) => o.group === group).map((o) => ({ key: o.key, label: o.label }));
   const on = (group: string) => opts.find((o) => o.group === group && o.on)?.key ?? null;
-  const showOptions = of('Show').concat(asking ? [{ key: 'asking', label: asking.label }] : []);
+  // 🔢 Each Show option says how many it leaves — the headline's own counts (item 7), in the same words.
+  const withCount = (o: PickOption): PickOption => {
+    const n = showCounts?.[o.key.slice('show:'.length)];
+    return n === undefined ? o : { ...o, label: `${o.label} · ${formatCount(n)}` };
+  };
+  const showOptions = of('Show').map(withCount).concat(asking ? [{ key: 'asking', label: asking.label }] : []);
   const pick = (key: string) => {
     const next = applyGuestsFilterPick(filter, key);
     if (next) onFilter(next);
@@ -103,61 +92,8 @@ export function GuestsFilterPanel({
           dataAttr="data-filter-plus"
         />
       ) : null}
-      {invited ? (
-        <ChosenRow
-          data="filter-invited"
-          name="Invited to"
-          line={INVITED_LINE}
-          about={{ words: INVITED_ABOUT }}
-          value={filter.invited && invited.options.some((o) => o.key === filter.invited) ? `invited:${filter.invited}` : INVITED_ALL}
-          options={[
-            { key: INVITED_ALL, label: `All parts · ${invited.line(null)}` },
-            ...invited.options.map((p) => ({ key: `invited:${p.key}`, label: `${p.label} · ${invited.line(p.key)}` })),
-          ]}
-          onPick={pick}
-          dataAttr="data-filter-invited"
-        />
-      ) : null}
-      {pax ? (
-        <>
-          <ShowSortTopic name={PAX_TOPIC} />
-          {pax.services.length === 0 ? (
-            <div aria-disabled="true" className="pointer-events-none select-none opacity-50" data-filter-pax-none="">
-              <ChosenRow
-                data="filter-pax-none"
-                name={PAX_NONE_NAME}
-                line={pax.refused ? PAX_REFUSED_LINE : PAX_NONE_LINE}
-                value="none"
-                options={[{ key: 'none', label: pax.refused ? 'Couldn’t load' : 'None yet' }]}
-                onPick={() => {}}
-              />
-            </div>
-          ) : null}
-          {pax.services.map((s) => (
-            <ChosenRow
-              key={s.id}
-              data="filter-pax"
-              name={s.name}
-              line={PAX_LINE}
-              about={{ words: PAX_ABOUT }}
-              value={pax.value?.id === s.id ? paxKey(s.id, pax.value.side) : paxKey(s.id, 'all')}
-              options={[
-                { key: paxKey(s.id, 'all'), label: PAX_EVERYONE },
-                ...(['counted', 'out'] as const).map((side) => ({
-                  key: paxKey(s.id, side),
-                  label: `${PAX_SIDE_WORDS[side]} · ${formatCount(pax.count({ id: s.id, side }))}`,
-                })),
-              ]}
-              onPick={(k) => {
-                // "Everyone" on a row that is not the one picked leaves the other service's pick alone.
-                const next = paxPickOfKey(k);
-                if (next || pax.value?.id === s.id) pax.onPick(next);
-              }}
-              dataAttr="data-filter-pax"
-            />
-          ))}
-        </>
-      ) : null}
+      {/* 🎉 The part picker and 🍽 the per-guest suppliers left this sheet for the headline (seat plan 2a, item 6): the part is
+          its "All parts ▾" chip, each supplier one quiet door under the counts (`guests-screen.tsx` › `summary`). */}
       <ShowSortTopic name={FILTER_SHEET_TOPICS[1]} />
       {/* 🗺 LOOK: LIST · MAP (owner 1 Dec 2026, simpler event dashboard, frame G2) — the thumb row's List / Map round moved
           here. Map still opens full screen (30 Oct). The sheet closes on the pick, so the new look is seen at once. */}

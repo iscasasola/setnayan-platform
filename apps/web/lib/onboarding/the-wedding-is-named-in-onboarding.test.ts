@@ -23,9 +23,12 @@ const web = process.cwd();
 const read = (p: string) => readFileSync(join(web, p), 'utf8');
 const names = { brideFirstName: 'Claire', groomFirstName: 'Indalecio' };
 
-test('"Name your wedding" comes right after the names it is written from', () => {
+test('the guided first login derives the name from the names — "Name your wedding" is not asked (DECISION_LOG 2026-12-07)', () => {
   const order = WEDDING_FLOW_ORDER as readonly string[];
-  assert.equal(order.indexOf('w_eventname'), order.indexOf('w_names') + 1);
+  assert.equal(order.indexOf('w_eventname'), -1, 'the run asks names · date · area only');
+  assert.equal(order[0], 'w_names');
+  // Derived, never blank: the names it follows (`weddingEventName`, below) — renamed any time in the Event Hub Maker.
+  assert.equal(weddingEventName({ ...names, eventName: null }), 'Claire & Indalecio');
 });
 
 test('it follows the names until typed, then it is theirs — even emptied', () => {

@@ -97,6 +97,7 @@ export const APPROVAL_ACTION_AREA = {
   approve_payment_account_change: 'receiving_accounts',
   approve_retail_price_change: 'prices_promos',
   approve_plan_contents_change: 'prices_promos', // "like a price change" (owner 2026-11-13)
+  approve_account_merge: 'help', // merge a duplicate account — two admins (owner 2026-12-11, ruling 11)
   reset_admin_two_step: 'team', // it changes how an admin signs in (plan #8879 § 4.1)
 } as const satisfies Record<string, AdminArea>;
 

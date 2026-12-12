@@ -10,6 +10,7 @@ import { geocodeAddressWithCity } from '@/lib/geo';
 import { checkPaperFile, readPaperQr } from '@/lib/verification-paper-file';
 import { transcribe } from '@/lib/verification-paper-read.server';
 import { parseModelPaperJson } from '@/lib/verification-paper-read';
+import { BRANCH_PAPER_SLOTS } from '@/lib/vendor-branch-papers';
 import {
   INTAKE_MESSAGE,
   PAPER_PAGES_PER_DAY,
@@ -32,7 +33,8 @@ import {
  * Reads each uploaded file IN THE REQUEST (owner: "one paper at a time"; target
  * under ~20 s), files it with `mergeIntake` under a compare-and-set, and DELETES
  * from storage every file that was not kept (owner: "we only accept clean
- * files"). It writes ONLY `vendor_verification_applications.doc_uploads` — never
+ * files"). It writes ONLY `vendor_verification_applications.doc_uploads` (or, for a branch, ONLY
+ * `vendor_branch_papers.doc_uploads`) — never
  * a profile column, never a status. The permit's address becomes a PIN
  * PROPOSAL inside the permit's slot; the shop's pin and `registered_address` are
  * written only when the supplier confirms it (`confirmPermitPin`).
@@ -195,15 +197,99 @@ export type IntakeResponse =
   | { ok: false; error: string };
 
 /**
+ * 🏬 Where the papers are filed. The SHOP's go into its draft application (`vendor_verification_applications`,
+ * status `draft`). A BRANCH's go into `vendor_branch_papers` (owner 8 Dec 2026, Q2): only its Business Permit and
+ * BIR 2303 are taken, and a file that is one of the MAIN shop's own papers is turned back, not read and not a try
+ * (specs prototypes/supplier_branch_verification_2026-11-14_fable.html §2: "This is your Pasig permit — upload the
+ * Cebu studio's own").
+ */
+type PaperStore =
+  | { kind: 'shop'; applicationId: string }
+  | { kind: 'branch'; branchId: string; shopFiled: ReadonlyMap<string, string> };
+
+function storeOf(args: { applicationId?: string; branch?: { branchId: string; shopFiled: ReadonlyMap<string, string> } }): PaperStore {
+  return args.branch
+    ? { kind: 'branch', branchId: args.branch.branchId, shopFiled: args.branch.shopFiled }
+    : { kind: 'shop', applicationId: args.applicationId ?? '' };
+}
+
+async function loadStore(admin: SupabaseClient, store: PaperStore): Promise<{ docUploads: unknown; version: string | null } | null> {
+  if (store.kind === 'shop') {
+    const { data, error } = await admin
+      .from('vendor_verification_applications')
+      .select('doc_uploads,updated_at,status')
+      .eq('application_id', store.applicationId)
+      .maybeSingle();
+    if (error) console.error('[intakePapers] application read failed', error.message);
+    if (error || !data || (data as { status: string }).status !== 'draft') return null;
+    const row = data as { doc_uploads: unknown; updated_at: string | null };
+    return { docUploads: row.doc_uploads ?? {}, version: row.updated_at };
+  }
+  const { data, error } = await admin
+    .from('vendor_branch_papers')
+    .select('doc_uploads,updated_at')
+    .eq('branch_id', store.branchId)
+    .maybeSingle();
+  if (error) {
+    console.error('[intakePapers] branch papers read failed', error.message);
+    return null;
+  }
+  // No row yet: the first upload creates it (`saveStore`, version null).
+  const row = data as { doc_uploads: unknown; updated_at: string } | null;
+  return row ? { docUploads: row.doc_uploads ?? {}, version: row.updated_at } : { docUploads: {}, version: null };
+}
+
+async function saveStore(
+  admin: SupabaseClient,
+  store: PaperStore,
+  vendorProfileId: string,
+  next: Record<string, unknown>,
+  version: string | null,
+): Promise<boolean> {
+  if (store.kind === 'shop') {
+    let q = admin
+      .from('vendor_verification_applications')
+      .update({ doc_uploads: next, updated_at: new Date().toISOString() })
+      .eq('application_id', store.applicationId)
+      .eq('status', 'draft');
+    q = version === null ? q.is('updated_at', null) : q.eq('updated_at', version);
+    const { data, error } = await q.select('application_id');
+    return !error && Array.isArray(data) && data.length === 1;
+  }
+  if (version === null) {
+    // The row's shop is derived from its branch by the database (`vendor_branch_papers_follow_branch`).
+    const { data, error } = await admin
+      .from('vendor_branch_papers')
+      .upsert({ branch_id: store.branchId, vendor_profile_id: vendorProfileId, doc_uploads: next }, { onConflict: 'branch_id', ignoreDuplicates: true })
+      .select('branch_id');
+    return !error && Array.isArray(data) && data.length === 1;
+  }
+  const { data, error } = await admin
+    .from('vendor_branch_papers')
+    .update({ doc_uploads: next })
+    .eq('branch_id', store.branchId)
+    .eq('updated_at', version)
+    .select('branch_id');
+  return !error && Array.isArray(data) && data.length === 1;
+}
+
+/**
  * Read 1–3 files and file them. The caller has ALREADY checked that this is the
- * signed-in supplier's own editable draft. `admin` is the service-role client.
+ * signed-in supplier's own editable draft (or, for `branch`, that shop's own branch request in draft or sent back,
+ * read by an owner/admin). `admin` is the service-role client.
  */
 export async function intakePapers(args: {
   admin: SupabaseClient;
-  applicationId: string;
+  /** The shop's draft application. Ignored when `branch` is given. */
+  applicationId?: string;
+  /** 🏬 File into this branch's papers instead; `shopFiled` = the main shop's filed fingerprints (`sha#page` → slot). */
+  branch?: { branchId: string; shopFiled: ReadonlyMap<string, string> };
   vendorProfileId: string;
   r2Refs: readonly string[];
 }): Promise<IntakeResponse> {
+  const store = storeOf(args);
+  const targetTable = store.kind === 'shop' ? 'vendor_verification_applications' : 'vendor_branch_papers';
+  const targetId = store.kind === 'shop' ? store.applicationId : store.branchId;
   const key = paperSealKey();
   if (!key) return { ok: false, error: 'We couldn’t read papers just now. Try again in a minute.' };
   const refs = args.r2Refs.slice(0, MAX_FILES_PER_INTAKE);
@@ -227,12 +313,7 @@ export async function intakePapers(args: {
 
   // ── 🧬 the same file is never read twice · 📄 ten pages a day ────────────
   const [current, usedToday, prior] = await Promise.all([
-    args.admin
-      .from('vendor_verification_applications')
-      .select('doc_uploads')
-      .eq('application_id', args.applicationId)
-      .maybeSingle()
-      .then(({ data }) => (data as { doc_uploads?: unknown } | null)?.doc_uploads ?? null),
+    loadStore(args.admin, store).then((row) => row?.docUploads ?? null),
     pagesReadToday(args.admin, args.vendorProfileId),
     priorReads(args.admin, args.vendorProfileId, prepared.map((p) => p.sha256).filter(Boolean)),
   ]);
@@ -245,6 +326,15 @@ export async function intakePapers(args: {
       if (p.fileProblem) return Promise.resolve({ ...base, fileProblem: p.fileProblem });
       const same = p.sha256 ? sameFileAnswer({ sha256: p.sha256, page: p.page }, onFile, prior) : null;
       if (same) return Promise.resolve({ ...base, fileProblem: null, skip: same });
+      // 🏬 The main shop's own paper sent for a branch: turned back by name, never read (owner 8 Dec 2026, Q2).
+      const shopPaper = store.kind === 'branch' && p.sha256 ? store.shopFiled.get(`${p.sha256}#${p.page ?? 'x'}`) : undefined;
+      if (shopPaper) {
+        return Promise.resolve({
+          ...base,
+          fileProblem: null,
+          skip: { outcome: 'same_file' as const, slot: null, message: `This is your main shop’s ${shopPaper} — upload this branch’s own. Not counted as a try.` },
+        });
+      }
       if (budget <= 0) return Promise.resolve({ ...base, fileProblem: null, skip: { outcome: 'daily_limit', message: INTAKE_MESSAGE.dailyLimit } });
       budget -= 1;
       sentToReader.push(p);
@@ -270,29 +360,15 @@ export async function intakePapers(args: {
   const nowIso = new Date().toISOString();
   const today = todayManila();
   const out = await casMerge({
-    load: async () => {
-      const { data, error } = await args.admin
-        .from('vendor_verification_applications')
-        .select('doc_uploads,updated_at,status')
-        .eq('application_id', args.applicationId)
-        .maybeSingle();
-      if (error) console.error('[intakePapers] application read failed', error.message);
-      if (error || !data || (data as { status: string }).status !== 'draft') return null;
-      const row = data as { doc_uploads: unknown; updated_at: string | null };
-      return { docUploads: row.doc_uploads ?? {}, version: row.updated_at };
-    },
-    save: async (next, version) => {
-      let q = args.admin
-        .from('vendor_verification_applications')
-        .update({ doc_uploads: next, updated_at: new Date().toISOString() })
-        .eq('application_id', args.applicationId)
-        .eq('status', 'draft');
-      q = version === null ? q.is('updated_at', null) : q.eq('updated_at', version);
-      const { data, error } = await q.select('application_id');
-      return !error && Array.isArray(data) && data.length === 1;
-    },
+    load: () => loadStore(args.admin, store),
+    save: (next, version) => saveStore(args.admin, store, args.vendorProfileId, next, version),
     merge: (cur) => {
-      const r = mergeIntake(cur, pages, { nowIso, todayManila: today, key });
+      const r = mergeIntake(cur, pages, {
+        nowIso,
+        todayManila: today,
+        key,
+        ...(store.kind === 'branch' ? { onlySlots: BRANCH_PAPER_SLOTS } : {}),
+      });
       if (proposal && r.touched.includes('mayors_permit')) {
         const permit = r.next.mayors_permit as IntakeSlot;
         if (permit.r2_key) {
@@ -312,9 +388,9 @@ export async function intakePapers(args: {
   // ── Only clean files are kept: delete the rest from storage ──────────────
   await discard(out.discard, policy);
   // ── …but WHY a page was refused is kept on record (owner 2 Dec 2026) ────
-  await logRefusals(args.admin, args.applicationId, args.vendorProfileId, intakeAuditEntries(pages, out.reports));
+  await logRefusals(args.admin, targetTable, targetId, args.vendorProfileId, intakeAuditEntries(pages, out.reports));
   // ── …and every page SENT TO THE READER is counted, with its fingerprint ─
-  await logReads(args.admin, args.applicationId, args.vendorProfileId, sentToReader, out.reports);
+  await logReads(args.admin, targetTable, targetId, args.vendorProfileId, sentToReader, out.reports);
   return { ok: true, reports: out.reports };
 }
 
@@ -326,6 +402,7 @@ export async function intakePapers(args: {
  */
 async function logReads(
   admin: SupabaseClient,
+  targetTable: string,
   applicationId: string,
   vendorProfileId: string,
   sent: readonly PreparedPage[],
@@ -338,7 +415,7 @@ async function logReads(
         const r = reports.find((x) => x.r2Key === p.r2Key && x.page === p.page) ?? null;
         return {
           action: PAPER_READ_AUDIT_ACTION,
-          target_table: 'vendor_verification_applications',
+          target_table: targetTable,
           target_id: applicationId,
           actor_user_id: null,
           reason: r?.outcome ?? null,
@@ -368,6 +445,7 @@ async function logReads(
  */
 async function logRefusals(
   admin: SupabaseClient,
+  targetTable: string,
   applicationId: string,
   vendorProfileId: string,
   entries: ReadonlyArray<Record<string, unknown>>,
@@ -377,7 +455,7 @@ async function logRefusals(
     const { error } = await admin.from('admin_audit_log').insert(
       entries.map((e) => ({
         action: PAPER_REFUSED_AUDIT_ACTION,
-        target_table: 'vendor_verification_applications',
+        target_table: targetTable,
         target_id: applicationId,
         actor_user_id: null,
         reason: typeof e.outcome === 'string' ? e.outcome : null,

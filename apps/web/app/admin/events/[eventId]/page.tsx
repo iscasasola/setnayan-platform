@@ -35,9 +35,10 @@ import { readAdminEventScans } from '@/lib/supplier-scan.server';
 import { SupplierScansAdmin } from './_components/supplier-scans-admin';
 import { CopyButton } from '@/app/_components/copy-button';
 import { SearchBox } from '@/app/_components/search-box';
-import { DOOR_ERROR, DOOR_NOTICE, REISSUE_REASONS, cleanDoorFind, isDoorToastOutcome } from '@/lib/admin-guest-door';
+import { DOOR_AREA, DOOR_ERROR, DOOR_LEVEL, DOOR_NOTICE, REISSUE_REASONS, cleanDoorFind, isDoorToastOutcome } from '@/lib/admin-guest-door';
+import { adminCanRefusal } from '@/lib/admin/can.server';
 import { DoorToast } from './_components/door-toast';
-import { readGuestInvitationLink } from '@/lib/admin-guest-door.server';
+import { LINK_NOT_YOURS, readGuestInvitationLink } from '@/lib/admin-guest-door.server';
 import { NOT_TAKING_CHANGES, SCHEDULE_MARK_COLUMNS, marksByShop, markDay, timesMarkOf } from '@/lib/supplier-schedule-marks';
 import { adminWhereLine, whereChaptersFrom, type WhereBlockRow, type WhereRequestRow } from '@/lib/supplier-where';
 
@@ -356,7 +357,14 @@ export default async function AdminEventPage({ params, searchParams }: Props) {
   const reissuedGuestId =
     sp.saved === 'guest_qr_reissued' && sp.guest && UUID_RE.test(sp.guest) ? sp.guest : null;
   const reissuedName = reissuedGuestId ? (faceRows?.find((g) => g.guest_id === reissuedGuestId)?.name ?? 'this guest') : null;
-  const newLink = reissuedGuestId ? await readGuestInvitationLink(eventId, reissuedGuestId) : null;
+  /* 🔒 The new link shows only to an admin with the Door's own area (help · basic, the same gate as the reissue action)
+     AND only right after THEIR OWN reissue (`readGuestInvitationLink` checks guest_qr_rotations). The address alone is
+     a hint anyone can type (post-merge review of #8982, 12 Dec 2026). 🔒 lib/admin-door-link-only-after-own-reissue.test.ts */
+  const doorLinkAllowed = reissuedGuestId ? (await adminCanRefusal(DOOR_AREA, DOOR_LEVEL)) === null : false;
+  const linkRead =
+    reissuedGuestId && doorLinkAllowed ? await readGuestInvitationLink(eventId, reissuedGuestId, adminUserId) : LINK_NOT_YOURS;
+  const newLink = linkRead === LINK_NOT_YOURS ? null : linkRead;
+  const showReissuedLink = reissuedGuestId !== null && linkRead !== LINK_NOT_YOURS;
   const doorSummary =
     checkedInAt === null ? `${COULD_NOT_LOAD} check-ins` : `${formatCount(checkedInAt.size)} checked in`;
   // ⚡ Check in / undo landed: the Door's toast says it, with Undo (lib/admin-guest-door.ts · DOOR_TOAST).
@@ -465,7 +473,7 @@ export default async function AdminEventPage({ params, searchParams }: Props) {
               find={find}
             />
           ) : null}
-          {reissuedGuestId ? (
+          {showReissuedLink ? (
             <div data-admin-door-new-link="" className="mb-3">
               <p className="text-sm text-ink">New invitation link for {reissuedName}</p>
               {newLink ? (

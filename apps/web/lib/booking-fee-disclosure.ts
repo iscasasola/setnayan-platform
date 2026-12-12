@@ -43,6 +43,7 @@ import {
   FREE_BOOKING_LIMIT,
   freeHeldBackSentence,
   isFreeBooking,
+  OVERDUE_FEE_STOPS_NEW_BOOKINGS,
   type FreeHeldBack,
 } from '@/lib/booking-fee-lock';
 import { monthDay } from '@/lib/format-date';
@@ -774,6 +775,12 @@ export function feeDueStage(dueOn: string | null, todayPh: string): FeeDueStage 
 /**
  * THE OVERDUE SENTENCE — and why it promises what is actually true.
  *
+ * ⏳ SINCE 9 DEC 2026 (owner, DECISION_LOG cb0e43d2 #4 + d6c0c64f; migration 20271384044129) the due date is REAL:
+ * `booking_fee_due_at` writes `expires_at` = 7 days after the couple's first payment (null until then — "not due
+ * yet"), and `booking_fee_shop_overdue` reads it: while any fee is overdue the shop's next yes is refused
+ * (`vendorAgreeToLock`, trigger `event_vendors_refuse_yes_while_fee_overdue`). The paragraph below is the 20 Sep
+ * measurement, kept as history.
+ *
  * 🔑 MEASURED 2026-09-20, NOT ASSUMED. `booking_fee_charges.expires_at` is
  * WRITTEN (`NOW() + INTERVAL '7 days'`) and READ BY NOTHING:
  *   · `cron.job` on production is EMPTY — this repo has no scheduler, by design;
@@ -821,8 +828,9 @@ export function feeDueCopy(
         // The consequence clause is `feeEnforcementSentence`, handed the SAME
         // answer the lock gate uses (`resolveFeeEnforcement`), so this promise
         // and the actual lock cannot disagree (batch-5 walk F).
+        // ⛔ The stop (owner 9 Dec 2026, d6c0c64f (b)) is said beside the lock: an overdue fee refuses the next yes.
         detail:
-          `This was due${by ? by.replace(' by ', ' on ') : ''}. ${feeEnforcementSentence({ enforced })} ` +
+          `This was due${by ? by.replace(' by ', ' on ') : ''}. ${feeEnforcementSentence({ enforced })} ${OVERDUE_FEE_STOPS_NEW_BOOKINGS} ` +
           'Pay it the same way your couples pay; it clears within 24 hours of our team confirming it.',
       };
     case 'last_day':
@@ -842,7 +850,9 @@ export function feeDueCopy(
     case 'due':
       return {
         tone: 'due',
-        headline: `Booking fee due${by} — ${amount}${who}`,
+        // ⏳ No due date yet = the couple has not paid yet (owner 9 Dec 2026: due 7 days after their first payment), so
+        // the headline does not say "due"; the detail says when it will be.
+        headline: bill.dueOn ? `Booking fee due${by} — ${amount}${who}` : `Booking fee — ${amount}${who}`,
         detail:
           `${BOOKING_FEE_CHARGED_WHEN} Pay it the same way your couples pay — it clears within 24 hours of our team confirming it.`,
       };

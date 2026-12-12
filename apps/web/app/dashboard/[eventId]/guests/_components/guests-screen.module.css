@@ -138,19 +138,9 @@
   min-width: 0;
   height: 44px;
 }
-/* 📱 THE SEAT PLAN IS THE WHOLE PHONE (owner + controller, 10 Dec 2026): on a phone in Seats the row is ✕ · changes ·
-   Done · ⚙ — the Guests|Seats menu and the count doors leave it (✕ is the way back to Guests; the step line under the
-   switch carries the counts, and People's "To seat" card and the switch are their doors). At 390 the six did not fit
-   (358 px for ~490) and the menu slid under the counts and the ✕. The tablet and the desk keep the row as it was.
-   🔒 app/dashboard/[eventId]/guests/the-seat-plan-is-the-whole-phone.test.ts */
-@media (max-width: 700.98px) {
-  .screen[data-guests-screen='seats'] .face {
-    display: none;
-  }
-  .screen[data-guests-screen='seats'] .topRow [data-guests-view-rounds] {
-    margin-left: auto;
-  }
-}
+/* 📐 F · ROW 1 IS THE PAGE ON EVERY VIEW (owner 12 Dec 2026, "Approve F"; drawing PR #9007): Guests | Plan, then ⚙
+   alone. The 10 Dec phone row "✕ · changes · Done · ⚙" retired with the ✕ — the switch is the way back to Guests, and
+   the changes chip and Done ride the Plan's row 2. 🔒 app/dashboard/[eventId]/guests/the-top-row-is-guests-and-plan.test.ts */
 /* 🎚 THE VIEW'S OWN ROUNDS in the top row (Seats: Edit · ⋯ — owner v14, "RIGHT action rounds only"): 40-px rounds, the
    word in the button's name (an icon-only `.ab` still reads "Edit"). Under 360 the rounds are 36 (prototype v14's fit). */
 /* ▶ The view's MAIN verb keeps its word (drawing v4 § 7: "▷ Preview", the one terracotta button in the top row) — only
@@ -175,8 +165,14 @@
 /* 📌 The slim row's ONE menu ("Guests · List ▾") — the shared PickMenu, never cut. */
 .pinMenu {
   display: flex;
-  flex: 0 1 auto;
+  flex: 1 1 auto;
   min-width: 0;
+}
+/* 📐 F · Guests | Plan: two equal halves across the row on a phone; on a desk, beside the search, it stops growing. */
+@media (min-width: 1024px) {
+  .pinMenu {
+    flex: 0 1 360px;
+  }
 }
 /* 🗺 FULL SCREEN (Map · Seats 2D · 3D — `data-guests-full`): the count row folds away in the same glide (rises, fades,
    gives its height back), so the map takes the screen under the slim row. Seats' fixed row and the Map's carousel. */
@@ -320,6 +316,10 @@
   gap: 4px;
   flex: 1 1 auto;
   min-width: 0;
+}
+/* 📐 F: with no counts to show (Guests' list, the Plan) the seat gives its width to Guests | Plan. */
+.pinCounts:empty {
+  display: none;
 }
 /* A count door, small: a mark in the reply's own colour and the number. Pressed = the number underlined. */
 button.pinCount {
@@ -2058,6 +2058,11 @@ button.countsDoor[aria-pressed='true'] {
   margin: 0;
   font-size: 13.5px;
   color: var(--gs-mute);
+}
+/* 🗺 The Map's "Shown as Map ✕", under row 1 in the pinned block (the Map folds the summary away). Its door keeps the
+   44 px press; the room above and below gives back the door's -10 px. */
+.shownAsPinned {
+  padding: 12px 0 4px;
 }
 /* Each word is a door — a 44 px press around a line of words (no frame: frames only on what looks pressable). */
 .sumDoor {

@@ -11,6 +11,7 @@ import { areBookingsOpen } from '@/lib/bookings-open.server';
 import { mintBookingFeeForBooking } from '@/lib/booking-fee-mint.server';
 import { fetchDueFeeBills, FEE_BILLS_UNREADABLE } from '@/lib/booking-fee-disclosure.server';
 import { overdueTopUps } from '@/lib/booking-fee-top-up';
+import { bookingShopHasOverdueFee } from '@/lib/booking-fee-overdue.server';
 import { manilaToday as manilaTodayYmd } from '@/lib/std-views';
 import { mintLeftAnUnpaidBill } from '@/lib/couple-booked-and-settled';
 import { emitNotification } from '@/lib/notification-emit';
@@ -1601,6 +1602,15 @@ export async function vendorAgreeToLock(formData: FormData) {
     }
   }
 
+  // ⛔ AN OVERDUE BOOKING FEE STOPS THE NEXT YES (owner 9 Dec 2026, DECISION_LOG d6c0c64f (b): "while any of a shop's
+  // booking fees is overdue, that shop cannot say yes to a new booking until it is paid"). A fee is due 7 days after the
+  // couple's first payment (`booking_fee_due_at`); "Pay later" stays unlimited until one passes that day. The ONE answer
+  // is SQL (`booking_fee_shop_overdue`); the trigger `event_vendors_refuse_yes_while_fee_overdue` refuses the same yes if
+  // anything reaches the RPC anyway. Before the RPC: nothing booked, no fee minted. Fails open on a read error.
+  if (await bookingShopHasOverdueFee(createAdminClient(), eventVendorId)) {
+    redirect(`${lockAnswerReturnTo(formData.get('return_to'))}?lock_agree=fee_overdue`);
+  }
+
   // 📊 RENTED BY THE PIECE (Availability plan step 4; owner Q2, 20 Nov: "No, keep the ruling — remove the picker" — a
   // couple's ask carries no number, the SUPPLIER says how many they can give here). The number typed at the yes is
   // written FIRST, all or nothing, by the one definer (`set_booked_quantity`), which refuses when the card's own "How
@@ -1848,7 +1858,7 @@ export async function vendorAgreeToLock(formData: FormData) {
   if (eventId) revalidatePath(routes.vendorDashboard.clients.detail(eventId), 'layout');
   // 📶 A teammate holds this day for expo mode (`event_vendors_respect_offline_holds`): only they can take it.
   const flag = error
-    ? /service_on_hold/.test(error.message ?? '') ? 'service_on_hold' : /date_held/.test(error.message ?? '') ? 'date_held' : 'error'
+    ? /service_on_hold/.test(error.message ?? '') ? 'service_on_hold' : /date_held/.test(error.message ?? '') ? 'date_held' : /booking_fee_overdue/.test(error.message ?? '') ? 'fee_overdue' : 'error'
     : (env.status ?? 'ok');
   // `competing` rides along because the refusal it belongs to — "answer the
   // other couples waiting on you for that date first" — is only actionable if

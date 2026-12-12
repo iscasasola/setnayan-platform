@@ -2,7 +2,7 @@
 // Regenerate with: pnpm --filter @setnayan/web admin:jobs
 //
 // Every job the admin can perform and what it asks for, read out of the action
-// that performs it. 339 jobs, 215 of them form-driven, as of c4701347ae.
+// that performs it. 340 jobs, 215 of them form-driven, as of a7065a3a9.
 // admin-jobs-are-generated.test.ts fails if this drifts from the code.
 
 import type { AdminJob } from './scan-admin-jobs';
@@ -2333,6 +2333,15 @@ export const ADMIN_JOBS: readonly AdminJob[] = [
     "destructive": false
   },
   {
+    "name": "retryStrandedDriveCopiesAction",
+    "phrase": "retry stranded drive copies",
+    "ownerPath": "/admin/papic-storage",
+    "resolvedPath": "/admin/papic-storage",
+    "fields": [],
+    "refusedWhenEmpty": [],
+    "destructive": false
+  },
+  {
     "name": "revokeAdminVendorInvite",
     "phrase": "revoke admin vendor invite",
     "ownerPath": "/admin/vendors",
@@ -2490,7 +2499,8 @@ export const ADMIN_JOBS: readonly AdminJob[] = [
     "fields": [
       "booking_fee_rate_pct",
       "booking_fee_tail_rate_pct",
-      "booking_fee_tier1_limit_php"
+      "booking_fee_tier1_limit_php",
+      "booking_fee_min_php"
     ],
     "refusedWhenEmpty": [],
     "destructive": false
@@ -3085,6 +3095,9 @@ export const ADMIN_JOBS: readonly AdminJob[] = [
       "event_id",
       "from",
       "intent",
+      "find",
+      "guest_id",
+      "reason",
       "face_mode"
     ],
     "refusedWhenEmpty": [

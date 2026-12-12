@@ -57,6 +57,7 @@ const done = (event_id: string, vendor_id: string): ReviewBookingRow => ({
   completion_status: null,
   service_marked_complete_at: null,
   customer_confirmed_received_at: null,
+  supplier_took_part: false,
 });
 const notYet = (event_id: string, vendor_id: string): ReviewBookingRow => ({ ...done(event_id, vendor_id), status: 'booked' });
 const noRename = async (): Promise<string | null> => null;
@@ -99,6 +100,21 @@ test('"marked done, awaiting your Yes" counts as ready — the review page\'s fi
   const dates = new Map([['evNew', '2026-11-01']]);
   assert.equal(pickReviewBooking([awaiting], dates, NOW)?.vendor_id, 'x');
   assert.equal(pickReviewBooking([{ ...awaiting, completion_status: 'disputed' }], dates, NOW), null);
+});
+
+test('a month past the event, a booking the supplier never took part in is not ready; one they said yes to is', async () => {
+  const part = (lock_agreed_at: string | null) => ({
+    vendor_profiles: SHOP,
+    event_vendors: {
+      data: [{ vendor_id: 'a', event_id: 'evOld', marketplace_vendor_id: 'vp1', linked_vendor_profile_id: null, lock_agreed_at, source: 'shop_page' }],
+      error: null,
+    },
+    booking_handovers: { data: [], error: null },
+    vendor_proposals: { data: [], error: null },
+  });
+  const user = () => stub({ event_members: MEMBERS, event_vendors: { data: [notYet('evOld', 'a')], error: null } });
+  assert.deepEqual(await door(user(), stub(part(null))), { kind: 'read', slug: 'saysay', reason: 'no_booking' });
+  assert.deepEqual(await door(user(), stub(part('2026-01-02T00:00:00Z'))), { kind: 'review', eventId: 'evOld', vendorId: 'a' });
 });
 
 test('no booking ready (event still ahead) → the shop\'s reviews, to read', async () => {

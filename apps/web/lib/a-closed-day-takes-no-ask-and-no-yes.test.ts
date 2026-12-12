@@ -151,7 +151,10 @@ test('2 · the ask (chat lock) on a closed day is refused and writes nothing; on
     return 'closed' as const;
   };
   const sink = { wrote: false };
-  const refused = await bookVendorAtChatLock(stubAuthed(sink), stubAdmin(), ARGS, openSwitch, shut);
+  // The shop's At least · At most is not what this test is about: with the real check, DAY (fixed) fell inside the
+  // shop's lead time once the calendar reached it and the open-day ask read 'outside_window'. No window here.
+  const noWindow = async () => null;
+  const refused = await bookVendorAtChatLock(stubAuthed(sink), stubAdmin(), ARGS, openSwitch, shut, noWindow);
   assert.equal(refused.status, 'date_closed');
   assert.equal(sink.wrote, false, 'a closed day must not record the ask');
   assert.deepEqual(
@@ -162,7 +165,7 @@ test('2 · the ask (chat lock) on a closed day is refused and writes nothing; on
 
   const open = async () => null;
   const sink2 = { wrote: false };
-  const asked = await bookVendorAtChatLock(stubAuthed(sink2), stubAdmin(), ARGS, openSwitch, open);
+  const asked = await bookVendorAtChatLock(stubAuthed(sink2), stubAdmin(), ARGS, openSwitch, open, noWindow);
   assert.equal(asked.status, 'requested');
   assert.equal(sink2.wrote, true);
 });

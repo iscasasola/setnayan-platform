@@ -118,7 +118,9 @@ test('5 · the X sits beside Done, leaving with changes asks Save · Discard · 
   assert.match(ED, /\{lens\?\.leaveSeats \? <LeaveClose onClick=\{lens\.leaveSeats\} \/> : null\}/);
   const x = ED.indexOf('<LeaveClose ');
   const done = ED.indexOf('data-seat-plan-done');
-  assert.ok(x > 0 && done > x && done - x < 400, 'the X is not beside Done');
+  // ✕ first, then the changes chip's held seat, then Done — one block (owner 10 Dec 2026: ✕ is always there, Done only while editing).
+  assert.ok(x > 0 && done > x && done - x < 1600, 'the X is not beside Done');
+  assert.match(ED.slice(x, done), /data-seat-changes-seat=""/, 'the chip no longer sits between the X and Done');
   assert.doesNotMatch(ED, /label="Back"|icon=\{ArrowLeft\}/, 'the ← Back is back (the owner asked for an X)');
   assert.match(LEAVE, /icon=\{X\} label=\{label\}/);
   // The shared question: those words, never "Cancel"; nothing unsaved → it goes at once.
@@ -173,7 +175,7 @@ test('8 · ONE COUNT: the chip, the sheet, the leave question and Done’s line 
   assert.match(ED, /title=\{`Save your \$\{changesWords\(changeCount, formatCount\)\}\?`\}/, 'the leave question');
   assert.doesNotMatch(ED, /changesWords\(waiting\.length|doneWords\(r\.total|doneWords\(list\.length/, 'a count of list steps is said to a person');
   // Seated: one pair of readers for the summary, the top row's doors and the line under the plan.
-  assert.match(ED, /: `\$\{formatCount\(seatedComing\)\} seated · \$\{formatCount\(unseatedComing\)\} not seated · /, 'the summary');
+  assert.match(ED, /[?:] `\$\{formatCount\(seatedComing\)\} seated · \$\{formatCount\(unseatedComing\)\} not seated · /, 'the summary');
   assert.match(ED, /<b className="font-semibold text-ink">\{formatCount\(seatedComing\)\}<\/b> seated · <b className="font-semibold text-ink">\{formatCount\(unseatedComing\)\}<\/b> to seat/, 'the line under the plan (without the steps)');
   assert.match(ED, /dot="seated"\s*value=\{seatedComing\}/, 'the top row');
   assert.match(ED, /dot="unseated"\s*value=\{unseatedComing\}/, 'the top row');

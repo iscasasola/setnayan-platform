@@ -87,6 +87,8 @@ type Props = {
   pickSelf: (side: WeddingSelfSide) => void;
   n: number;
   total: number;
+  /** 🧭 The guided first login's place: "Step N of 9" in place of "n of N" (`SetupFrame`'s `run`). */
+  run?: { step: number; total: number; pickup?: string | null } | null;
   /** Faiths the admin has switched on (`wedding_type_launch_status`); null = read failed. */
   activeFaiths: string[] | null;
   budgetBands: readonly BudgetBand[];
@@ -94,9 +96,9 @@ type Props = {
   searchVenues: VenueSearch;
 };
 
-export function WeddingCard({ card, state, patch, pickSelf, n, total, activeFaiths, budgetBands, searchVenues }: Props) {
+export function WeddingCard({ card, state, patch, pickSelf, n, total, run = null, activeFaiths, budgetBands, searchVenues }: Props) {
   // 🗒 F-W2-08 (walk 14 Nov): "You can change this anytime" is said ONCE — on the first wedding card — never under every step.
-  const frame = { skin: 'wedding' as const, n, total, dataCard: card, footer: card === 'w_names' ? undefined : '' };
+  const frame = { skin: 'wedding' as const, n, total, run, dataCard: card, footer: card === 'w_names' ? undefined : '' };
   // 🔴 F-W2-04 (walk 14 Nov): a name box says "Required" only after it has been typed into and left empty — never on a
   // fresh card before the couple has typed a letter. Continue still waits for both first names (`weddingNamesReady`).
   const [touched, setTouched] = useState<Partial<Record<keyof OnboardingState, true>>>({});
@@ -326,7 +328,7 @@ function AreaCard({ frame, state, patch, searchVenues }: SubProps & { searchVenu
           tone="neutral"
           quiet
           icon={haveVenue ? MapPin : Building2}
-          label={haveVenue ? 'Just the area for now' : 'We already have our venue'}
+          label={haveVenue ? 'Just the area for now' : 'We have a venue'}
           aria-expanded={haveVenue}
           data-testid="wedding-have-venue"
           onClick={() => patch({ venues: haveVenue ? EMPTY_VENUES : { ...EMPTY_VENUES, open: true } })}

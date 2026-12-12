@@ -206,7 +206,8 @@ test('(7) the Stages panel says what happened with THIS toast — no strip of it
   assert.match(sheet, /void landed\('add', done\)\.then\(\(how\) => \{\s*if \(how !== 'shown'\) return;\s*bringOntoScreen\(c\);\s*setToast\(words\);/);
   assert.equal(direct + settled, 4, 'a message the panel used to say is gone (added · added drawn · added on another page · a Post Event scene added)');
   const line = read('app/dashboard/[eventId]/launch/_components/scene-drag.tsx');
-  assert.match(line, /put\(step\.type === 'remove' \? \{ kind: 'removed', label: step\.label \} : null\);/, 'a removed scene is not said on the line under the tools');
+  /* (Since 10 Dec 2026 the line says the words alone — "<Scene> removed. Guests see it after Done." — with no Undo.) */
+  assert.match(line, /say\(step\.type === 'remove' \? SCENE_DRAG_WORDS\.removed\(step\.label\) :/, 'a removed scene is not said on the line under the tools');
 });
 
 test('(8) an action: a small pill at the right, 6 s, the only tap — and without one the markup carries none', async () => {

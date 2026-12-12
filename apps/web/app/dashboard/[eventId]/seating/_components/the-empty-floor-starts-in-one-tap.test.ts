@@ -86,7 +86,7 @@ test('3 · the buttons are not on the floor in Guests; elsewhere they sit at its
   const thumb = ed.slice(ed.indexOf('const seatThumb ='), ed.indexOf('const askMoveSheet'));
   assert.match(thumb, /createPortal\(/);
   assert.match(thumb, /\{overThumb\}/);
-  assert.match(ed, /const overThumb = seatPop \?\? \(addBar \? <>\{seatTray\}\{addBar\}<\/> : startCard \?\? seatTray\);/, 'the first step is not what shows over the thumb row');
+  assert.match(ed, /const overThumb = (?:in3d \? null : )?(?:peopleOn \? seatBar : )?seatPop \?\? \(addBar \? <>\{seatTray\}\{addBar\}<\/> : startCard \?\? seatTray\);/, 'the first step is not what shows over the thumb row');
   assert.match(ed, /onSeatEveryone: buildDraft,\s*onAddTable: \(\) => addTable\(\),/, 'the two buttons are not the shipped actions');
 });
 

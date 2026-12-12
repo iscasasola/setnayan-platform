@@ -73,7 +73,8 @@ test('1 · the zoom is a pill in the thumb row: search · zoom · Show and sort,
   assert.match(raw('seat-floor-zoom.module.css'), /:global\(\[data-thumb-seat\]\):has\(> \.pill\) \{ margin-right: auto; \}/);
 
   // The editor: on Guests › Seats › 2D the pill is FIRST in `right` (before Show and sort), on the plan's own handlers.
-  const right = ed.slice(ed.indexOf('right={['), ed.indexOf('guestsFilterMenu({', ed.indexOf('right={[')));
+  // 🔄 3D keeps only the search (owner 10 Dec 2026): `right={in3d ? [] : [` — the 2D row is the list after it.
+  const right = ed.slice(ed.indexOf('right={in3d ? [] : ['), ed.indexOf('guestsFilterMenu({', ed.indexOf('right={in3d ? [] : [')));
   assert.match(right, /\.\.\.\(roomOnly \? \[\{ node: <SeatZoomPill onFit=\{fitView\} onOut=\{\(\) => zoomAround\(0\.8\)\} onIn=\{\(\) => zoomAround\(1\.25\)\} atClosest=\{zoomAtClosest\} atFarthest=\{zoomAtFarthest\} \/> \}\] : \[\]\),/, 'the pill is not first in the row, or zooms its own way (or no longer greys at its limits — a-press-on-the-plan-answers.test.ts)');
   // Nothing of the zoom stands on Guests' plan; outside Guests the shipped stack stays.
   assert.deepEqual([...ed.matchAll(/\{[^{}]*\bzoomStack\}/g)].map((m) => m[0]), ['{inGuests ? null : zoomStack}'], 'the zoom stack is drawn on Guests’ plan again');

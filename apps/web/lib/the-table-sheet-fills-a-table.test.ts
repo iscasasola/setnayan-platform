@@ -102,7 +102,9 @@ test('4 · the server plans the same units; the editor sends Seat all through as
   assert.match(all, /queueSeat\(\{\s*label: 'Seat all here',/, 'Seat all writes before Done');
   assert.doesNotMatch(all, /runGated\(|putBack\(/, 'Seat all writes at once, or has an Undo again');
   assert.match(all, /seatAllDoneWords\(ids\.length, table, leftNames, formatCount\)/, 'the rest are not named');
-  assert.match(ED, /<SeatList[\s\S]{0,2000}?onSeatAll=\{seatAllHere\}/, 'the sheet is not wired to Seat all');
+  // Seat plan 2a: the table cards left the People step (it is the Guests list); "Seat all here" comes back with the
+  // table picker (part 2b). Wherever the cards are drawn, they are wired to it.
+  assert.ok(!/<SeatList\b/.test(ED) || /<SeatList[\s\S]{0,2000}?onSeatAll=\{seatAllHere\}/.test(ED), 'the sheet is not wired to Seat all');
 });
 
 test('5 · the sheet searches everyone, moves through the plan’s own drop, and reads group and role from the guest list', () => {

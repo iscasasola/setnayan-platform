@@ -141,7 +141,7 @@ test('6 · reachable: Guests › Seats › 2D on a phone, over the thumb row, un
   assert.match(ed, /const trayHere = !stepsOn;\s*const seatTray =\s*roomOnly && isPhone && trayHere && comingUnseated\.length > 0 \? \(\s*<SeatFaceTray/);
   // 10 Dec 2026: the toast steps aside while the leave question is open (its words, never a toast over them).
   assert.match(ed, /\{seatToast && !leave\.open \? <SeatToast toast=\{seatToast\} \/> : null\}\s*\{toolsOnTop \? null : seatLegend\}\s*\{overThumb\}/);
-  assert.match(ed, /const overThumb = seatPop \?\? \(addBar \? <>\{seatTray\}\{addBar\}<\/> : startCard \?\? seatTray\);/);
+  assert.match(ed, /const overThumb = (?:in3d \? null : )?(?:peopleOn \? seatBar : )?seatPop \?\? \(addBar \? <>\{seatTray\}\{addBar\}<\/> : startCard \?\? seatTray\);/);
   assert.match(ed, /const roomOnly = inGuests && !in3d && view === 'plan';/);
   assert.match(ed, /onTapFace=\{openMove\}/, 'a tap is no longer the shipped "Move … to…"');
 });

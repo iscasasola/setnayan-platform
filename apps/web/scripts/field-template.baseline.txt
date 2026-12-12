@@ -240,7 +240,6 @@
 1 apps/web/app/papic/guest/_components/papic-guest-capture.tsx
 2 apps/web/app/papic/order/[token]/page.tsx
 1 apps/web/app/signup/page.tsx
-2 apps/web/app/signup/you/_components/you-card.tsx
 1 apps/web/app/tour/_components/tour-chat-thread.tsx
 1 apps/web/app/tour/budget/_components/tour-budget-planner.tsx
 1 apps/web/app/tour/seating/_components/find-your-seat.tsx

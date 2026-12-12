@@ -25,8 +25,6 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as React from 'react';
-import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { stripComments } from '@/lib/strip-comments';
 import { SEAT_EDITING_ELSEWHERE, seatLockWords, seatUnsavedDroppedElsewhere } from '@/lib/seat-plan-steps';
 import {
@@ -47,7 +45,6 @@ import {
   type WindowClaim,
 } from './seating-other-windows';
 import { nextPeers } from './seating-presence-peers';
-import { RoomLockLine } from '../lab/_components/room-view-tools';
 
 (globalThis as unknown as { React: unknown }).React = React;
 
@@ -259,7 +256,8 @@ test('6 · the editor wires it: presence carries the claim, a touch takes it bac
 
   assert.match(ED, /const editingElsewhere = !canEdit && lock\.status === 'view_only' && lock\.why === 'elsewhere';/);
   const touch = ED.slice(ED.indexOf('const touchTakes = (): boolean => {'), ED.indexOf('const [showAddTable, setShowAddTable]'));
-  assert.match(touch, /\|\| editingElsewhere\)\) \{\s*lock\.acquire\(\);/, 'a touch on the older window does not take the edit back');
+  assert.match(touch, /\|\| editingElsewhere\);/, 'a touch on the older window does not take the edit back');
+  assert.match(touch, /if \(lockTakeable\(\)\) \{\s*lock\.acquire\(\);/, 'a touch on the older window does not take the edit back');
   assert.match(ED, /if \(lock\.status === 'idle' \|\| editingElsewhere\) pendingAdd\.current = k;/, 'a pick on the older window is dropped after it takes the edit');
   assert.match(ED, /editingElsewhere\s*\? `\$\{SEAT_EDITING_ELSEWHERE\} \$\{stepsOn \? 'Tap the plan' : 'Tap Edit at the top'\} to edit here instead\.`/);
   assert.match(ED, /useEffect\(\(\) => \{\s*if \(editingElsewhere\) sayEditFirst\(\);[\s\S]{0,120}\}, \[editingElsewhere\]\);/, 'a window that stepped back says nothing (the Maker shows only "Viewing only")');
@@ -267,10 +265,7 @@ test('6 · the editor wires it: presence carries the claim, a touch takes it bac
   // The words.
   assert.equal(seatLockWords('elsewhere', 'Ice'), ' · you’re editing in another window');
   assert.match(SEAT_EDITING_ELSEWHERE, /editing the seat plan in another window/);
-  const room = renderToStaticMarkup(createElement(RoomLockLine, { lock: { holding: false, holder: 'Ice', waiting: false, onTakeOver: () => {}, elsewhere: true }, tried: false, onTakeOver: () => {} }));
-  assert.match(room, /You’re editing in another window/);
-  assert.match(room, />Edit here</);
-  assert.doesNotMatch(room, /Ice is editing|Take over/, 'the 3D room calls this person’s own other window someone else');
+  // (The 3D room no longer speaks for the lock — 3D is for looking, owner 10 Dec 2026; the-room-says-its-controls.test.ts.)
 });
 
 test('7 · a window that heard the newer claim LATE writes nothing over it — it drops, reads once and says so', () => {

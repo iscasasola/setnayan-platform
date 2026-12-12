@@ -86,22 +86,45 @@ export function seatLockWords(why: 'held' | 'failed' | 'denied' | 'elsewhere' | 
 }
 
 /**
- * The step the plan opens on: Room while the room has no size yet, then Tables while there are none, else Tables
- * (where the plan is most often changed). People is a press away.
+ * The step the plan opens on: the FIRST STEP NOT DONE, Room → Tables → People (owner 10 Dec 2026, one switch
+ * "Room · Tables · People · 3D"): Room while the room has no size, Tables while there are none, else People (who sits
+ * where is the work left; with everyone seated it is still where the plan is read).
  */
 export function openingStep(input: { roomSet: boolean; tables: number }): SeatStep {
   if (!input.roomSet) return 'room';
-  return 'tables';
+  if (input.tables === 0) return 'tables';
+  return 'people';
 }
 
 /**
- * Which steps show a ✓: Room once the room has its size, Tables once there is a table, People once everyone coming is
- * seated (and there is at least one table). The step on screen never shows its ✓.
+ * 🎚 THE ONE SWITCH (owner 10 Dec 2026: the two switches "List · 2D · 3D" and "Room · Tables · People" become ONE,
+ * Room · Tables · People · 3D). Room and Tables are the 2D plan on that step; People is the List; 3D is for looking.
+ * There is no ✓ on it: the picked one is the white thumb (the house `PillSelector`).
  */
-export function stepDone(step: SeatStep, input: { roomSet: boolean; tables: number; toSeat: number }): boolean {
-  if (step === 'room') return input.roomSet;
-  if (step === 'tables') return input.tables > 0;
-  return input.tables > 0 && input.toSeat === 0;
+export type SeatStop = SeatStep | '3d';
+
+export const SEAT_STOPS: ReadonlyArray<{ key: SeatStop; label: string }> = [
+  { key: 'room', label: 'Room' },
+  { key: 'tables', label: 'Tables' },
+  { key: 'people', label: 'People' },
+  { key: '3d', label: '3D' },
+];
+
+/** Which stop is on screen: the 3D room, else the List (People), else the 2D plan's step (never People on 2D). */
+export function seatStopOf(input: { in3d: boolean; list: boolean; step: SeatStep }): SeatStop {
+  if (input.in3d) return '3d';
+  if (input.list) return 'people';
+  return input.step === 'people' ? 'tables' : input.step;
+}
+
+/**
+ * Where an address lands (old links keep working): `seat=3d` → 3D, `seat=list` → People, the bare Seats address → the
+ * first step not done. There is no `seat=2d` and no step in any address.
+ */
+export function seatStopFromLink(seat: string | null | undefined, facts: { roomSet: boolean; tables: number }): SeatStop {
+  if (seat === '3d') return '3d';
+  if (seat === 'list') return 'people';
+  return openingStep(facts);
 }
 
 /** "For the Reception": the chapter the seat plan is for (ruling (1)). Null when no chapter is named. */

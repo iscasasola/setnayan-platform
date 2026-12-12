@@ -53,6 +53,7 @@ import { KenBurns } from './_pa3d-motion';
 import { PartsFilms } from './_pa3d-parts';
 import { studioDescription } from '@/lib/studio-apps';
 import { Pa3dRoom } from './_pa3d-room';
+import { jsonLdText } from '@/lib/json-ld';
 
 const SITE_URL = (process.env.NEXT_PUBLIC_APP_URL ?? 'https://www.setnayan.com').replace(/\/$/, '');
 
@@ -241,11 +242,11 @@ export default function ThreeDPlanLandingPage() {
     <main className="relative overflow-x-clip px-5 pb-24 pt-10 sm:pt-14">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(APP_LD) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdText(APP_LD) }}
       />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(FAQ_LD) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdText(FAQ_LD) }}
       />
       <Blob top={-40} right={-120} size={520} color="var(--m-orange)" opacity={0.09} />
 

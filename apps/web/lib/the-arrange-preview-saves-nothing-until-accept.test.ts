@@ -66,10 +66,9 @@ test('4 · Accept, Take, Fix and Fix all share ONE save path: acceptArrange, sen
   assert.match(accept, /queueSeat\(\{\s*label: 'Auto arrange',\s*detail: said,\s*calls: \[\{ call: 'acceptArrange', fd \}\],/);
   assert.match(ED.slice(ED.indexOf('const sendWaiting = ')), /call\.call === 'acceptArrange'\s*\? await \(arrangeCalls\?\.accept \?\? acceptArrange\)\(eventId, String\(fd\.get\('plan_id'\) \?\? ''\), \{ lockId: lock\.lockId, rebase: true \}\)/);
   assert.match(ED.slice(ED.indexOf('const acceptPreview = ')), /acceptPlan\(\s*planId,/);
-  assert.match(ED.slice(ED.indexOf('const takePlan = '), ED.indexOf('const takeSuggestion = ')), /acceptPlan\(planId, words, \{/);
-  assert.match(ED.slice(ED.indexOf('const takeSuggestion = '), ED.indexOf('const fixProblem = ')), /takePlan\(sug\.planId,/);
+  assert.match(ED.slice(ED.indexOf('const takePlan = '), ED.indexOf('const fixProblem = ')), /acceptPlan\(planId, words, \{/);
   assert.match(ED.slice(ED.indexOf('const fixProblem = '), ED.indexOf('const fixAllProblems = ')), /takePlan\(p\.fix\.planId,/);
-  assert.match(ED.slice(ED.indexOf('const fixAllProblems = '), ED.indexOf('const cardSuggestion = ')), /takePlan\(checkRunData\.fixAllPlanId,/);
+  assert.match(ED.slice(ED.indexOf('const fixAllProblems = '), ED.indexOf('const faceOf = ')), /takePlan\(checkRunData\.fixAllPlanId,/);
   // No autoArrange write is made at a press any more: Clear all seats waits in the list too — never a second seat save.
   const calls = ED.match(/runGated\(\(\) => autoArrange\(fd\)\)/g) ?? [];
   assert.equal(calls.length, 0, 'a second way to save auto arrange came back');

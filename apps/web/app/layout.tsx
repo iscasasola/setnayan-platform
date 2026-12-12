@@ -65,6 +65,7 @@ import { scheduleBookingFeeMintingStamp } from '@/lib/booking-fee-minting-stamp.
 import { orgSameAs } from '@/lib/seo/org-same-as';
 import { envFlagEnabled } from '@/lib/env-flag';
 import { siteOrigin } from '@/lib/site-origin';
+import { jsonLdText } from '@/lib/json-ld';
 
 /**
  * App cold-start ("initialization") splash gate — owner 2026-06-07.
@@ -705,7 +706,7 @@ export default async function RootLayout({
         */}
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd) }}
+          dangerouslySetInnerHTML={{ __html: jsonLdText(organizationJsonLd) }}
         />
         {supabaseOrigin ? (
           <>

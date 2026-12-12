@@ -1,6 +1,6 @@
 import 'server-only';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { WEDDING_FLOW_ORDER } from '@/lib/onboarding/wedding-cards';
+import { WEDDING_SCREENS_BEFORE_THE_RUN } from '@/lib/onboarding/wedding-cards';
 import {
   FIRST_RUN_STEPS,
   FIRST_RUN_STEPS_WITH_DETAIL,
@@ -56,7 +56,7 @@ export async function readLastFirstRunStep(
 export type FirstRunFunnelRow = { step: FirstRunStep; detail: string; label: string; accounts: number };
 
 /** The wedding's screens in their own order, so the funnel reads them top to bottom as a couple meets them. */
-const WEDDING_SCREEN_ORDER: readonly string[] = WEDDING_FLOW_ORDER.map((id) => firstRunScreen('wedding', id));
+const WEDDING_SCREEN_ORDER: readonly string[] = WEDDING_SCREENS_BEFORE_THE_RUN.map((id) => firstRunScreen('wedding', id));
 
 /**
  * The funnel for the host accounts that signed up in the last `days` (RPC `admin_first_run_funnel`; test and internal

@@ -76,11 +76,9 @@ test('2 · a group in a sheet of ≤ 3 groups is a 24 px gap, never letter-space
   assert.match(GROUPS, /querySelectorAll\('\[data-sheet-group\]'\)\.length \?\? 0\) >= SHEET_HEADS_FROM/, 'the pop-up does not count its groups');
 });
 
-test('3 · the per-guest row is the exception to rule 3: greyed, never hidden; a refused read says so', () => {
-  assert.match(PANEL, /\{pax \? \(\s*<>\s*<ShowSortTopic name=\{PAX_TOPIC\} \/>/, 'the per-guest topic is hidden when nothing is per head (owner 13 Nov: grey it, never hide it)');
-  assert.match(PANEL, /pax\.services\.length === 0 \?[\s\S]{0,200}aria-disabled="true"[\s\S]{0,120}opacity-50/, 'the per-guest row with nothing to pick is not greyed');
-  assert.match(PANEL, /label: pax\.refused \? 'Couldn’t load' : 'None yet'/, 'the greyed per-guest row lost "None yet" or the refusal');
-  assert.match(PANEL, /const PAX_REFUSED_LINE = 'Couldn’t load your suppliers';/);
+test('3 · the per-guest row left this pop-up for the Guests headline (seat plan 2a, item 6) — greyed there, never hidden', () => {
+  assert.doesNotMatch(PANEL, /pax/i, 'a per-guest row is back in Show & sort');
+  // Its greyed-never-hidden rule (owner 13 Nov) is held where it now lives: lib/the-pax-row-greys-never-hides.test.ts.
 });
 
 /* ── PR 2 · the host's and guests' pop-ups outside the dashboards ─────────────────────────────────────────────── */
@@ -148,7 +146,6 @@ const LABELS: Record<string, number> = {
   'vendors/[vendorId]/workspace/_components/consent-gated-invite-form.tsx': 1,
   'vendors/_components/fact-sheets.tsx': 5,
   'vendors/_components/pay-sheet.tsx': 1,
-  'website/_components/hub-history-sheet.tsx': 1,
   'website/our-story/_components/moment-sheet-studio.tsx': 1,
 };
 /** A pop-up's groups of 3 or fewer, told apart by a 24 px gap. */

@@ -81,10 +81,12 @@ test('1 · only per-head services get a row — a tick on anything else makes no
   const rpc = sql.slice(sql.indexOf('FUNCTION public.get_event_service_counts'));
   assert.match(rpc, /AND public\.event_vendor_counts_per_head\(ev\.vendor_id\)/);
   assert.match(sql, /vs\.pricing_basis = 'per_pax'/);
-  // The panel draws a row per service it is handed, and nothing else.
-  const panel = read(`${GUESTS}/_components/guests-filter-panel.tsx`);
-  assert.match(panel, /\{pax\.services\.map\(\(s\) => \(\s*<ChosenRow/);
-  assert.equal((panel.match(/data="filter-pax"/g) ?? []).length, 1);
+  // 🍽 Seat plan 2a (item 6): the services left Show & sort for one quiet line under the headline's counts — a door per
+  // service it is handed ("Catering · 2 plates"), and nothing else.
+  const screen = read(`${GUESTS}/_components/guests-screen.tsx`);
+  assert.match(screen, /\{paxServices\.map\(\(sv, i\) => \{/);
+  assert.equal((screen.match(/data-pax-door=\{sv\.id\}/g) ?? []).length, 1);
+  assert.doesNotMatch(read(`${GUESTS}/_components/guests-filter-panel.tsx`), /pax/i, 'a pax row is back in Show & sort');
 });
 
 test('2 · "Not counted" lists EXACTLY the guests ticked out of that service', () => {
@@ -113,11 +115,12 @@ test('4 · the keys round-trip, and two services of one trade are told apart', (
   assert.deepEqual([...names.values()], ['Catering · Juan', 'Catering · Rosa', 'Photo Booth']);
 });
 
-test('5 · the screen narrows by it, every clear drops it, and "· N applied" counts it', () => {
+test('5 · the screen narrows by it, its door counts by the same rule, and every clear drops it', () => {
   const screen = read(`${GUESTS}/_components/guests-screen.tsx`);
   assert.match(screen, /paxFilterMatches\(g, paxPick, paxServices\)/);
   assert.match(screen, /const filtered = Boolean\(plusFilter \|\| replyFilter \|\| paxPick \|\| invitedKey\);/);
   assert.equal((screen.match(/setPaxPick\(null\);/g) ?? []).length, 2, 'Clear all and × Clear each drop the pax pick');
-  const panel = read(`${GUESTS}/_components/guests-filter-panel.tsx`);
-  assert.match(panel, /\+ \(pax\?\.value \? 1 : 0\)/);
+  // The door's number is the guests its pick shows — the same `paxFilterMatches` the list narrows by; a second tap shows all.
+  assert.match(screen, /const n = partRoster\.filter\(\(g\) => paxFilterMatches\(g, pick, paxServices\)\)\.length;/);
+  assert.match(screen, /setPaxPick\(on \? null : pick\);/);
 });

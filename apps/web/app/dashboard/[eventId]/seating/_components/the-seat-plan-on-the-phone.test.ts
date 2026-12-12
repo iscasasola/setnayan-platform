@@ -68,7 +68,7 @@ test('1 · no drag on a phone: a press is a tap below 768 px, and every plan pre
   // No drag handler may be bound to the plan without the phone check.
   assert.doesNotMatch(
     ed,
-    /onPointerDown=\{on(Hub|Marker|Booth|Sign|RectGrip|WallGrip)(PointerDown|GripDown|Down)\(/,
+    /onPointerDown=\{on(Hub|Marker|Booth|Sign)(PointerDown|Down)\(/,
     'a plan element binds a DRAG handler with no planPress check — it would drag on a phone',
   );
   for (const kind of ['Marker', 'Booth', 'Sign']) {
@@ -83,8 +83,16 @@ test('1 · no drag on a phone: a press is a tap below 768 px, and every plan pre
      Seats › 2D the PICKED table drags on a phone too. Every other table still asks planPress (`tablePress`). */
   assert.match(ed, /tablePress\(t\) === 'drag' \? onHubPointerDown\(/, 'Hub: the drag handler is not behind planPress / the picked-table rule');
   assert.match(ed, /const tablePress = \(t: EventTableRow\): 'tap' \| 'drag' => \(roomOnly && highlightId === t\.table_id \? 'drag' : press\);/);
-  assert.match(ed, /press === 'drag' \? onRectGripDown\('stage'\) : undefined/, 'the resize grips mount on a phone');
-  assert.match(ed, /press === 'drag' \? onWallGripDown\('se'\) : undefined/, 'the wall grips mount on a phone');
+  /* 📐 THE GRIPS ARE THE EXCEPTION (owner 10 Dec 2026, *"dance floor and stage can be resized"*): a ↘ grip changes a size
+     and never a place, so it resizes on a phone too — gated by planPress it was drawn but dead, and the press fell through
+     to the body and MOVED the dance floor. 🔒 seating/_components/one-floating-thing-at-a-time.test.ts */
+  for (const kind of ['stage', 'dance', 'cocktail']) {
+    assert.match(ed, new RegExp(`onPointerDown=\\{onRectGripDown\\('${kind}'\\)\\}`), `the ${kind} grip is dead on a phone`);
+  }
+  for (const edge of ['e', 's', 'se']) {
+    assert.match(ed, new RegExp(`onPointerDown=\\{onWallGripDown\\('${edge}'\\)\\}`), `the ${edge} wall grip is dead on a phone`);
+  }
+  assert.doesNotMatch(ed, /press === 'drag' \? on(Rect|Wall)GripDown\(/, 'a grip asks planPress again — dead on a phone');
   // The phone tap never moves anything: it selects, seats, or links.
   const run = ed.slice(ed.indexOf('const runTap = '), ed.indexOf('const onHubPointerDown = '));
   assert.ok(run.length > 0, 'runTap is gone');

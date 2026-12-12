@@ -7,10 +7,10 @@
 # migrations in [ledger] below and asserts the result matches [columns]
 # AND that the same columns are NOT NULL on both sides ([notnull]).
 #
-# ledger: 2085
-# tables: 570
-# columns: 6887
-# notnull: 4141
+# ledger: 2097
+# tables: 572
+# columns: 6912
+# notnull: 4153
 [ledger]
 20260512000000
 20260513000000
@@ -2083,20 +2083,32 @@
 20271378359155
 20271378568432
 20271378600414
+20271378739449
 20271378832196
 20271378836744
 20271380142805
 20271380389594
 20271380512189
 20271380719864
+20271381126554
 20271381157723
+20271381219862
 20271381303764
+20271381387520
 20271381479617
 20271381536499
 20271381590094
 20271382259175
 20271382547823
+20271382929087
 20271382936752
+20271382963784
+20271383235140
+20271383856043
+20271384371144
+20271384396618
+20271384778543
+20271385222100
 [columns]
 account_deletion_requests.admin_note
 account_deletion_requests.created_at
@@ -3218,6 +3230,21 @@ event_costs.note
 event_costs.paid_php
 event_costs.plan_group_id
 event_costs.updated_at
+event_countdown_videos.caption
+event_countdown_videos.created_at
+event_countdown_videos.event_id
+event_countdown_videos.ordered_by_hand
+event_countdown_videos.photos
+event_countdown_videos.reminder_sent_at
+event_countdown_videos.rendered_at
+event_countdown_videos.sent_to
+event_countdown_videos.shape
+event_countdown_videos.updated_at
+event_countdown_videos.updated_by
+event_countdown_videos.video_bytes
+event_countdown_videos.video_deleted_at
+event_countdown_videos.video_r2_key
+event_countdown_videos.video_shape
 event_date_change_answers.answer
 event_date_change_answers.answered_at
 event_date_change_answers.answered_by_user_id
@@ -7331,6 +7358,11 @@ vendor_bot_replies.message_id
 vendor_bot_replies.thread_id
 vendor_bot_replies.vendor_profile_id
 vendor_bot_replies.was_llm
+vendor_branch_papers.branch_id
+vendor_branch_papers.created_at
+vendor_branch_papers.doc_uploads
+vendor_branch_papers.updated_at
+vendor_branch_papers.vendor_profile_id
 vendor_branches.branch_address
 vendor_branches.branch_city
 vendor_branches.branch_id
@@ -7343,6 +7375,11 @@ vendor_branches.cancelled_at
 vendor_branches.created_at
 vendor_branches.included_in_plan
 vendor_branches.parent_vendor_profile_id
+vendor_branches.review_reason
+vendor_branches.review_state
+vendor_branches.review_submitted_at
+vendor_branches.reviewed_at
+vendor_branches.reviewed_by
 vendor_cake_makers.options
 vendor_cake_makers.updated_at
 vendor_cake_makers.updated_by
@@ -9677,6 +9714,13 @@ event_costs.label
 event_costs.paid_php
 event_costs.plan_group_id
 event_costs.updated_at
+event_countdown_videos.created_at
+event_countdown_videos.event_id
+event_countdown_videos.ordered_by_hand
+event_countdown_videos.photos
+event_countdown_videos.sent_to
+event_countdown_videos.shape
+event_countdown_videos.updated_at
 event_date_change_answers.answer
 event_date_change_answers.created_at
 event_date_change_answers.due_at
@@ -12126,7 +12170,11 @@ vendor_bot_replies.id
 vendor_bot_replies.thread_id
 vendor_bot_replies.vendor_profile_id
 vendor_bot_replies.was_llm
-vendor_branches.branch_city
+vendor_branch_papers.branch_id
+vendor_branch_papers.created_at
+vendor_branch_papers.doc_uploads
+vendor_branch_papers.updated_at
+vendor_branch_papers.vendor_profile_id
 vendor_branches.branch_id
 vendor_branches.branch_label
 vendor_branches.branch_radius_km
@@ -12134,6 +12182,7 @@ vendor_branches.branch_subscription_active
 vendor_branches.created_at
 vendor_branches.included_in_plan
 vendor_branches.parent_vendor_profile_id
+vendor_branches.review_state
 vendor_cake_makers.options
 vendor_cake_makers.updated_at
 vendor_cake_makers.vendor_profile_id

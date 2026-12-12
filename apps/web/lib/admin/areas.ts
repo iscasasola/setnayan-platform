@@ -34,7 +34,8 @@ export const ADMIN_AREA_LIST = [
   { key: 'payments', label: 'Payments', basic: 'confirm a logged payment · ask for a clearer proof', escalated: 'refund · reverse · record a payment by hand' },
   { key: 'verification', label: 'Verification', basic: 'check documents · ask for more', escalated: 'approve · reject · hide a listing' },
   { key: 'disputes', label: 'Disputes', basic: 'read both sides · message both', escalated: 'decide — deposits, fee waivers' },
-  { key: 'help', label: 'Help & messages', basic: 'reply · close · reopen', escalated: null },
+  // Owner 11 Dec 2026 (ADMIN FIND AND HELP ANYONE, rulings 11 + 12): Help gains an Escalated level.
+  { key: 'help', label: 'Help & messages', basic: 'reply · close · reopen', escalated: 'suspend · unsuspend a person or a shop · change a sign-in email · reset two-step sign-in · ask to merge a duplicate account' },
   { key: 'chat_flags', label: 'Chat flags', basic: 'mark reviewed · dismiss', escalated: 'block a sender' },
   { key: 'photo_reports', label: 'Photo reports', basic: 'dismiss a report · hide a photo (undoable)', escalated: 'block an uploader' },
   { key: 'refunds', label: 'Refunds', basic: 'read · note', escalated: 'record a refund (over ₱25,000 waits for a second admin)' },
@@ -72,7 +73,7 @@ export function adminAreaLabel(area: string | null | undefined): string {
   return AREA_BY_KEY.get(area)?.label ?? area;
 }
 
-/** Does this area have an Escalated level at all? (Help and Insights do not.) */
+/** Does this area have an Escalated level at all? (Insights does not.) */
 export function areaHasEscalated(area: string): boolean {
   return Boolean(AREA_BY_KEY.get(area)?.escalated);
 }
@@ -97,6 +98,7 @@ export const APPROVAL_ACTION_AREA = {
   approve_payment_account_change: 'receiving_accounts',
   approve_retail_price_change: 'prices_promos',
   approve_plan_contents_change: 'prices_promos', // "like a price change" (owner 2026-11-13)
+  approve_account_merge: 'help', // merge a duplicate account — two admins (owner 2026-12-11, ruling 11)
 } as const satisfies Record<string, AdminArea>;
 
 export function areaForApprovalAction(actionType: string): AdminArea | null {

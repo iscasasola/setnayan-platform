@@ -13,7 +13,6 @@ import { MiniTour } from '@/app/_components/mini-tour';
 import {
   blacklistUser,
   confirmUserEmail,
-  deleteUser,
   forceSignOutUser,
   issueCompGrant,
   resetUserPassword,
@@ -599,23 +598,17 @@ function PersonActions({
               Sign out everywhere
             </SubmitButton>
           </ConfirmForm>
-          <ConfirmForm
-            action={deleteUser}
-            title="Erase this account?"
-            confirmLabel="Delete permanently"
-            message={`Erase ${u.email ?? 'this user'}? ${ERASURE_WORDS} Their email is freed, so they can sign up again. Not reversible from this page.`}
+          {/* Erasing asks for a typed word now (owner 11 Dec 2026, ADMIN FIND AND HELP ANYONE) — the one confirm sheet
+              lives on the person record's Flags fold, so this row opens it there. */}
+          <Link
+            href={`/admin/users/${u.user_id}#flags`}
+            title="Erase this account — on the person record, with the typed word."
+            className={MENU_ROW}
+            style={{ color: 'rgb(var(--color-danger))' }}
           >
-            <input type="hidden" name="user_id" value={u.user_id} />
-            <SubmitButton
-              title="Delete the user. The email is freed for re-signup."
-              className={MENU_ROW}
-              style={{ color: 'rgb(var(--color-danger))' }}
-              pendingLabel="Deleting…"
-            >
-              <Trash2 aria-hidden className="h-4 w-4 flex-none" strokeWidth={2} />
-              Delete account
-            </SubmitButton>
-          </ConfirmForm>
+            <Trash2 aria-hidden className="h-4 w-4 flex-none" strokeWidth={2} />
+            Delete account
+          </Link>
           <ConfirmForm
             action={blacklistUser}
             title="Blacklist this email?"
@@ -1022,8 +1015,8 @@ function CompGrantsPanel({
                 className="input-field"
               />
               <p className="mt-1 text-xs text-ink/55">
-                Optional but recommended for audit. A grant worth more than ₱{formatCount(COMP_GRANT_CO_REVIEW_PESOS)} still
-                goes through at once. Nobody else checks a customer comp yet, so tell the owner you gave it.
+                Optional but recommended for audit. A grant worth more than ₱{formatCount(COMP_GRANT_CO_REVIEW_PESOS)} waits
+                for a second admin on Approvals. Nothing is granted until another admin approves it.
               </p>
             </div>
             <div>

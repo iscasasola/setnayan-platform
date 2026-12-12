@@ -104,7 +104,7 @@ jobs:
       NEXT_TELEMETRY_DISABLED: '1'
       REHEARSAL_DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
       # The app talks to the request counter, which forwards to the local stack.
-      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54310
+      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:24310
       NEXT_PUBLIC_APP_URL: http://localhost:3000
 
     steps:
@@ -311,17 +311,18 @@ jobs:
       - name: Start the request counter
         run: |
           set -euo pipefail
-          # 54310, not 54320: since Dec 2026 the local stack holds 54320 itself (the counter died on EADDRINUSE before
-          # the walk). If this port is ever taken too, say who holds it instead of failing blind.
-          if ss -ltn | grep -q ':54310 '; then echo "::error::port 54310 is already held"; ss -ltnp || true; docker ps --format '{{.Names}} {{.Ports}}' || true; exit 1; fi
-          COUNT_UPSTREAM=http://127.0.0.1:54321 COUNT_PORT=54310 COUNT_OUT="$REHEARSAL_OUT/requests.json" \
+          # 24310, below Linux's ephemeral range (32768–60999): on 54320 the counter died on EADDRINUSE at random,
+          # because any outgoing local connection may borrow a port in that range. If this one is ever taken, say who
+          # holds it instead of failing blind.
+          if ss -ltn | grep -q ':24310 '; then echo "::error::port 24310 is already held"; ss -ltnp || true; docker ps --format '{{.Names}} {{.Ports}}' || true; exit 1; fi
+          COUNT_UPSTREAM=http://127.0.0.1:54321 COUNT_PORT=24310 COUNT_OUT="$REHEARSAL_OUT/requests.json" \
             nohup pnpm --filter @setnayan/web exec tsx tests/rehearsal/count-proxy.mts > "$REHEARSAL_OUT/counter.log" 2>&1 &
           for i in $(seq 1 30); do
-            curl -sf http://127.0.0.1:54310/__rehearsal/report >/dev/null && break
+            curl -sf http://127.0.0.1:24310/__rehearsal/report >/dev/null && break
             sleep 1
           done
-          curl -sf http://127.0.0.1:54310/__rehearsal/report >/dev/null || { echo "::error::the request counter did not start"; cat "$REHEARSAL_OUT/counter.log"; exit 1; }
-          curl -sf "http://127.0.0.1:54310/__rehearsal/step?name=(the%20build)" >/dev/null
+          curl -sf http://127.0.0.1:24310/__rehearsal/report >/dev/null || { echo "::error::the request counter did not start"; cat "$REHEARSAL_OUT/counter.log"; ss -tanp | grep ':24310' || true; exit 1; }
+          curl -sf "http://127.0.0.1:24310/__rehearsal/step?name=(the%20build)" >/dev/null
 
       # The build is the slow part (and on Vercel, the whole bill). The same app
       # sources + the same public env give the same build, so a re-run of the
@@ -373,7 +374,7 @@ jobs:
       - name: Start the app (next start)
         run: |
           set -euo pipefail
-          curl -sf "http://127.0.0.1:54310/__rehearsal/step?name=(app%20start)" >/dev/null
+          curl -sf "http://127.0.0.1:24310/__rehearsal/step?name=(app%20start)" >/dev/null
           nohup pnpm --filter @setnayan/web start > "$REHEARSAL_OUT/app.log" 2>&1 &
           for i in $(seq 1 60); do
             if curl -sf http://localhost:3000/api/health > "$RUNNER_TEMP/health.json"; then break; fi
@@ -413,7 +414,7 @@ jobs:
         working-directory: apps/web
         env:
           REHEARSAL_BASE_URL: http://localhost:3000
-          REHEARSAL_COUNTER_URL: http://127.0.0.1:54310
+          REHEARSAL_COUNTER_URL: http://127.0.0.1:24310
           CI: 'true'
         run: |
           set -euo pipefail
@@ -431,7 +432,7 @@ jobs:
         working-directory: apps/web
         env:
           REHEARSAL_BASE_URL: http://localhost:3000
-          REHEARSAL_COUNTER_URL: http://127.0.0.1:54310
+          REHEARSAL_COUNTER_URL: http://127.0.0.1:24310
           SWEEP_MINUTES: ${{ inputs.sweep_minutes || '110' }}
           CI: 'true'
         run: |
@@ -450,7 +451,7 @@ jobs:
           mkdir -p "$REHEARSAL_OUT/screens"
           # Asking for the report makes the counter write requests.json itself.
           # (Never redirect this INTO that file: two writers, one corrupt file.)
-          curl -sf http://127.0.0.1:54310/__rehearsal/report -o /dev/null || true
+          curl -sf http://127.0.0.1:24310/__rehearsal/report -o /dev/null || true
           PGPASSWORD=postgres psql -h 127.0.0.1 -p 54322 -U postgres -d postgres -Atc \
             "select count(*) from rehearsal.swallowed_http" > "$REHEARSAL_OUT/swallowed-http.txt" 2>/dev/null || true
           echo "finished=$(date +%s)" >> "$REHEARSAL_OUT/timings.env"

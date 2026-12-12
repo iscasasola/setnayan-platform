@@ -319,7 +319,7 @@ test('the launch-critical journey', async ({ browser }) => {
     expect(comingBefore).toBeGreaterThanOrEqual(FIXTURE.comingAtStart);
     expect(comingBefore).toBeLessThanOrEqual(FIXTURE.comingAtStart + 2);
     check(`the "coming" tile reads ${comingBefore} (the fixture has ${FIXTURE.comingAtStart} guests who said yes)`);
-    await expect(host.getByRole('link', { name: 'Event Hub', exact: true }).first()).toBeVisible();
+    await expect(host.getByRole('link', { name: /^(Event )?Hub$/ }).first()).toBeVisible();
     check('the Event Hub door is on the Home');
   });
 

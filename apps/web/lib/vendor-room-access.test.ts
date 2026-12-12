@@ -75,6 +75,31 @@ test('ARM 3 — a claimed Locked QR books the shop, and this is the arm the buil
   assert.equal(out[0]?.via, 'locked_qr');
 });
 
+test('ARM 4 — a supplier the couple added by hand, who joined from their link and was APPROVED, is booked', () => {
+  // answer_claim_access_request bonds the record and (paid) books it, but writes no pool row, no
+  // lock_request_state and no Locked QR. Without arm 4 the day-of console said "not yet" on the day itself.
+  const rows: BookingRow[] = [{ vendor_id: 'ev-9', event_id: 'e-9', lock_request_state: null }];
+  const before = admitRoomBookings(rows, new Set(), events({ 'e-9': DAY() }), threads());
+  assert.equal(before.length, 0, 'arms 2 and 3 cannot see an approved claim — this is why arm 4 exists');
+  const out = admitRoomBookings(rows, new Set(), events({ 'e-9': DAY() }), threads(), new Set(['e-9']));
+  assert.equal(out.length, 1);
+  assert.equal(out[0]?.via, 'claim_approved');
+  assert.equal(out[0]?.eventVendorId, 'ev-9');
+  // Another event's approval admits nothing here.
+  assert.equal(admitRoomBookings(rows, new Set(), events({ 'e-9': DAY() }), threads(), new Set(['e-other'])).length, 0);
+});
+
+test('ARM 4 is two-sided: the granted ask (host-writable) only counts on an event the SHOP itself unlocked', () => {
+  const src = code('lib/vendor-room-reads.ts');
+  const fn = src.slice(src.indexOf('export async function readApprovedClaimEventIds('));
+  assert.match(fn, /from\('event_access_requests'\)[\s\S]*\.eq\('vendor_profile_id', vendorProfileId\)[\s\S]*\.eq\('kind', 'claim'\)/);
+  assert.match(fn, /decisions\?\.access === 'granted'/, 'a declined ask must not admit');
+  assert.match(fn, /from\('vendor_event_unlocks'\)[\s\S]*\.eq\('vendor_profile_id', vendorProfileId\)/, 'the shop-side proof was dropped');
+  assert.match(fn, /unlocked\.has\(a\.event_id\)/, 'the ask alone admits — a host can write their own asks');
+  const wire = code('lib/vendor-room-access.ts');
+  assert.match(wire, /admitRoomBookings\(candidates, claimed, eventById, threadByEvent, claimApproved\.ids\)/);
+});
+
 test('a claimed token pointing at a booking that does NOT name this shop admits nothing', () => {
   // A shop can write its own vendor_locked_qr_tokens rows (the RLS policy is
   // FOR ALL on vendor_profile_id), so the token alone is not the proof. The
@@ -355,7 +380,7 @@ test('a failed widening degrades to the pool and is logged, never swallowed', ()
   const src = code('lib/vendor-room-access.ts');
   assert.equal(
     [...src.matchAll(/logQueryError\(/g)].length,
-    3,
-    'each of the three added reads must report its own failure',
+    4,
+    'each of the four added reads must report its own failure',
   );
 });

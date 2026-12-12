@@ -80,3 +80,31 @@ test("3 · the answer is one server action that reads the ask on the couple's se
   assert.match(answer.slice(0, grantAt), /createClient\(\)/, "the ask is not read on the caller's session");
   assert.match(answer, /COORDINATOR_AREAS/, 'a coordinator is no longer seated with the coordinator grant');
 });
+
+test('4 · the link is spent ONCE, by a conditional write, before the ask is raised', () => {
+  // Supplier-invite walk, 12 Dec 2026: the pending check is a read, and the old mark-claimed write was unconditional,
+  // so two people opening a forwarded link together both passed and the last write won `claimed_by_user_id` — the
+  // couple's Approve then refused. Only a row still 'pending' may flip, and nobody may ask before winning it.
+  const claim = body(SRC, 'export async function applyClaimAutoLink(');
+  const spendAt = claim.search(/status: 'claimed',[\s\S]*?\.eq\('status', 'pending'\)/);
+  const askAt = claim.indexOf(".rpc('claim_ask_for_access'");
+  assert.ok(spendAt > 0, "the claim's write no longer requires the link to still be pending");
+  assert.ok(askAt > spendAt, 'the ask is raised before the link is won');
+  assert.match(claim, /spent\.length === 0[\s\S]*?INVITE_NOT_PENDING/, 'a lost race is not refused');
+  assert.match(claim, /if \(askErr\) \{[\s\S]*?status: 'pending'[\s\S]*?\.eq\('claimed_by_user_id', args\.claimedByUserId\)/, 'a refused ask leaves the link spent');
+});
+
+test('5 · a declined claim retires that claimer’s spent link, so the record can be shared again', () => {
+  // ensureAutoShareInvite makes no new link while one is `claimed`. Without this, a wrong person who claimed the link
+  // and was declined blocked the real supplier from ever being invited.
+  const actions = read('app/dashboard/[eventId]/access-requests/actions.ts');
+  const answer = body(actions, 'async function answerClaimAccess(');
+  assert.match(
+    answer,
+    /if \(!approve && ask\.event_vendor_id && ask\.requester_user_id\) \{[\s\S]*?from\('vendor_invites'\)[\s\S]*?status: 'revoked'[\s\S]*?\.eq\('vendor_id', ask\.event_vendor_id\)[\s\S]*?\.eq\('status', 'claimed'\)[\s\S]*?\.eq\('claimed_by_user_id', ask\.requester_user_id\)/,
+    'a declined claim leaves its link spent — the record can never be shared again',
+  );
+  const inv = read('lib/vendor-invites.ts');
+  const ensure = body(inv, 'export async function ensureAutoShareInvite(');
+  assert.match(ensure, /\.eq\('status', 'claimed'\)/, 'ensureAutoShareInvite no longer refuses on a claimed link — re-read test 5');
+});

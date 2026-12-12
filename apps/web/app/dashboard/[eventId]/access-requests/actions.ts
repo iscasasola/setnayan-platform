@@ -214,6 +214,21 @@ async function answerClaimAccess(
   // with "no charge" locking a booked shop, the supplier the couple had just let in found the event locked. The
   // ordinary rules decide the charge (`booking_fee_open_lock_charge`): a supplier the couple brought is
   // `waived_import`, nothing owed. Fail-soft: the approval is committed; the supplier's catch-up re-makes it.
+  // 🔁 A DECLINED CLAIM HANDS THE RECORD BACK ITS LINK (supplier-invite walk, 12 Dec 2026). The link was spent by
+  // whoever claimed it; if the couple says "not them", that spent link used to stay `claimed` for good — and
+  // `ensureAutoShareInvite` makes no new link for a record with a claimed one, so the real supplier could never be
+  // invited. The declined claimer's link is retired as `revoked` (their page then says "no longer active"), and the
+  // record's card makes a fresh link the next time it is shared. Only that claimer's link, only on this record.
+  if (!approve && ask.event_vendor_id && ask.requester_user_id) {
+    const { error: revokeErr } = await admin
+      .from('vendor_invites')
+      .update({ status: 'revoked', revoked_at: new Date().toISOString() })
+      .eq('vendor_id', ask.event_vendor_id)
+      .eq('status', 'claimed')
+      .eq('claimed_by_user_id', ask.requester_user_id);
+    if (revokeErr) console.error('[access-requests] declined claim link not retired:', revokeErr.message);
+  }
+
   const result = (answer ?? {}) as { granted?: boolean; booked?: boolean; booking_vendor_id?: string | null };
   if (approve && result.granted && result.booked && result.booking_vendor_id) {
     try {

@@ -17,6 +17,7 @@
  *
  * The bottom bar is mounted here exactly as the layout mounts it: it shows on Home again.
  */
+import { UnihomeGhost } from '@/app/dashboard/(launcher)/_components/unihome-ghost';
 import { notFound } from 'next/navigation';
 import '@/app/_components/frontdoor/front-door.css';
 import { FrontDoorShell } from '@/app/_components/frontdoor/front-door-shell';
@@ -184,7 +185,12 @@ export default async function UnihomeLab({ searchParams }: { searchParams: Promi
         topBarSlot={props.switcher ? <AccountSwitcher data={props.switcher} /> : null}
       >
         <main className="sn-vt-page">
-          <Unihome {...props} incoming={q.left === '1' ? <LeftEventNotice eventId="lab-left" called="Maria & Jose’s wedding" /> : undefined} />
+          {/* 👻 `?loading=1` — Home's loading file as it draws (Phase 8 · Host 3, `(hub)/dashboard/loading.tsx`). */}
+          {q.loading === '1' ? (
+            <UnihomeGhost />
+          ) : (
+            <Unihome {...props} incoming={q.left === '1' ? <LeftEventNotice eventId="lab-left" called="Maria & Jose’s wedding" /> : undefined} />
+          )}
         </main>
         <AccountBottomNav tabs={['home', 'discover']} boundary="tab" />
       </FrontDoorShell>

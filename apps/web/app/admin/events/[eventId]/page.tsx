@@ -67,7 +67,17 @@ import { readAdminEventScans } from '@/lib/supplier-scan.server';
 import { SupplierScansAdmin } from './_components/supplier-scans-admin';
 import { CopyButton } from '@/app/_components/copy-button';
 import { SearchBox } from '@/app/_components/search-box';
-import { DOOR_AREA, DOOR_ERROR, DOOR_LEVEL, DOOR_NOTICE, REISSUE_REASONS, cleanDoorFind, isDoorToastOutcome } from '@/lib/admin-guest-door';
+import {
+  DOOR_AREA,
+  DOOR_ERROR,
+  DOOR_LEVEL,
+  DOOR_NOTICE,
+  REISSUE_REASONS,
+  cleanDoorFind,
+  doorNameFilter,
+  doorSearchWords,
+  isDoorToastOutcome,
+} from '@/lib/admin-guest-door';
 import { adminCanRefusal } from '@/lib/admin/can.server';
 import { DoorToast } from './_components/door-toast';
 import { LINK_NOT_YOURS, readGuestInvitationLink } from '@/lib/admin-guest-door.server';
@@ -292,15 +302,15 @@ export default async function AdminEventPage({ params, searchParams }: Props) {
       : new Set(enrolRows.map((r) => r.guest_id as string));
 
   // ── 🚪 the door: who is checked in (lib/admin-guest-door.ts) ──────────────
-  const checkinsRead = await admin
+  // The summary is a COUNT (head only), so an event past any row cap still says the true number. The per-guest times
+  // are read below, only for the guests a search found (an unranged read went dead past 1,000 check-ins).
+  const checkinsCountRead = await admin
     .from('guest_checkins')
-    .select('guest_id, checked_in_at', { count: 'exact' })
+    .select('guest_id', { count: 'exact', head: true })
     .eq('event_id', eventId);
-  if (checkinsRead.error) logQueryError('admin/events/[eventId]:checkins', checkinsRead.error);
-  const checkedInAt: Map<string, string> | null =
-    checkinsRead.error || !checkinsRead.data || (checkinsRead.count ?? -1) !== checkinsRead.data.length
-      ? null
-      : new Map(checkinsRead.data.map((r) => [r.guest_id as string, r.checked_in_at as string]));
+  if (checkinsCountRead.error) logQueryError('admin/events/[eventId]:checkins count', checkinsCountRead.error);
+  const checkedInCount: number | null =
+    checkinsCountRead.error || checkinsCountRead.count === null ? null : checkinsCountRead.count;
 
   // ── booked suppliers and their schedule marks (🔒 CHANGE LOCK, audit D7) ─────
   // Read-only: which booked shop LOCKED their part (a host's change is refused), confirmed their times, or saw a
@@ -412,8 +422,47 @@ export default async function AdminEventPage({ params, searchParams }: Props) {
   // 🚪 The door: a name search narrows the guests to act on; the new link is shown only right after a reissue.
   const find = cleanDoorFind(sp.find);
   const findLower = find.toLowerCase();
-  const doorMatches =
-    find.length >= 2 && faceRows !== null ? faceRows.filter((g) => g.name.toLowerCase().includes(findLower)) : null;
+  // The search runs on the SERVER over every guest of the event — never over the first GUEST_CAP rows the face list
+  // reads, which said "no guest matches" for a guest who was on a big list. Every word must be in some part of the name.
+  const doorWords = find.length >= 2 ? doorSearchWords(find) : [];
+  const doorRead = doorWords.length
+    ? await admin
+        .from('guests')
+        .select('guest_id, display_name, name_prefix, first_name, middle_name, last_name, name_suffix', { count: 'exact' })
+        .eq('event_id', eventId)
+        .is('deleted_at', null)
+        .or(doorNameFilter(doorWords))
+        .order('created_at', { ascending: true })
+        .limit(DOOR_MATCH_CAP)
+    : null;
+  if (doorRead?.error) logQueryError('admin/events/[eventId]:door search', doorRead.error);
+  // null = no search typed; 'unread' = the search was refused (said so, never "no guest matches").
+  const doorMatches: { rows: Array<{ guest_id: string; name: string }>; total: number } | 'unread' | null =
+    doorRead === null
+      ? null
+      : doorRead.error || doorRead.count === null
+        ? 'unread'
+        : {
+            rows: (doorRead.data ?? []).map((g) => ({
+              guest_id: g.guest_id as string,
+              name: guestFullName(g, 'full') ?? 'Unnamed guest',
+            })),
+            total: doorRead.count,
+          };
+  // Check-in times for the guests found — the rows the Door acts on. A refused read hides the buttons (unknown ≠ no).
+  const doorIds = doorMatches && doorMatches !== 'unread' ? doorMatches.rows.map((g) => g.guest_id) : [];
+  const rowCheckinsRead = doorIds.length
+    ? await admin.from('guest_checkins').select('guest_id, checked_in_at').eq('event_id', eventId).in('guest_id', doorIds)
+    : { data: [] as Array<{ guest_id: string; checked_in_at: string }>, error: null };
+  if (rowCheckinsRead.error) logQueryError('admin/events/[eventId]:checkins of the found guests', rowCheckinsRead.error);
+  const checkedInAt: Map<string, string> | null = rowCheckinsRead.error
+    ? null
+    : new Map((rowCheckinsRead.data ?? []).map((r) => [r.guest_id as string, r.checked_in_at as string]));
+  // 🔒 The Door's buttons draw only for an admin who may press them — the action's own check, failing closed.
+  const doorRefused = await adminCanRefusal(DOOR_AREA, DOOR_LEVEL).then(
+    (refusal) => refusal !== null,
+    () => true,
+  );
   const reissuedGuestId =
     sp.saved === 'guest_qr_reissued' && sp.guest && UUID_RE.test(sp.guest) ? sp.guest : null;
   const reissuedName = reissuedGuestId ? (faceRows?.find((g) => g.guest_id === reissuedGuestId)?.name ?? 'this guest') : null;
@@ -448,11 +497,13 @@ export default async function AdminEventPage({ params, searchParams }: Props) {
       ? ` ${sp.up ?? '0'} landed · ${sp.down ?? '0'} failed · ${sp.left ?? '0'} still waiting.`
       : '';
   const doorSummary =
-    checkedInAt === null ? `${COULD_NOT_LOAD} check-ins` : `${formatCount(checkedInAt.size)} checked in`;
+    checkedInCount === null ? `${COULD_NOT_LOAD} check-ins` : `${formatCount(checkedInCount)} checked in`;
   // ⚡ Check in / undo landed: the Door's toast says it, with Undo (lib/admin-guest-door.ts · DOOR_TOAST).
   const doorToastOutcome = isDoorToastOutcome(sp.door) && sp.guest && UUID_RE.test(sp.guest) ? sp.door : null;
   const doorToastName = doorToastOutcome
-    ? (faceRows?.find((g) => g.guest_id === sp.guest)?.name ?? 'The guest')
+    ? ((doorMatches && doorMatches !== 'unread' ? doorMatches.rows.find((g) => g.guest_id === sp.guest)?.name : undefined) ??
+      faceRows?.find((g) => g.guest_id === sp.guest)?.name ??
+      'The guest')
     : null;
   const fmtTime = (iso: string) =>
     new Date(iso).toLocaleString('en-PH', { timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short' });
@@ -464,7 +515,9 @@ export default async function AdminEventPage({ params, searchParams }: Props) {
 
   /** Replace QR keeps its confirm and its tapped reason (it cannot be undone). The reasons join the form by `form=`
    *  because the dialog renders outside it. Tapped, not typed; the first is picked so a reason always goes. */
-  const replaceQrForm = (guestId: string, guestName: string, prefix: string, findBack = '') => (
+  // No Help & messages scope: no Replace QR, on the Door row or the guest sheet (the action refuses it too).
+  const replaceQrForm = (guestId: string, guestName: string, prefix: string, findBack = '') =>
+    doorRefused ? null : (
     <ConfirmForm
       action={setEventFaceMode}
       formId={`${prefix}-${guestId}`}
@@ -655,17 +708,27 @@ export default async function AdminEventPage({ params, searchParams }: Props) {
 
           <SearchBox placeholder="Search a guest" name="find" defaultValue={find} hash="door" />
 
-          {checkedInAt === null ? (
+          {doorRefused ? (
+            <p className="mt-3 text-sm text-ink/60">
+              Checking in and replacing a QR need Help &amp; messages. You can search, but not act here.
+            </p>
+          ) : null}
+
+          {doorIds.length > 0 && checkedInAt === null ? (
             <p role="alert" className="mt-3 text-sm text-mulberry">
               {COULD_NOT_LOAD} the check-ins — the &ldquo;Checked in&rdquo; column is unknown, not &ldquo;no&rdquo;.
             </p>
           ) : null}
 
-          {doorMatches === null ? null : doorMatches.length === 0 ? (
+          {doorMatches === null ? null : doorMatches === 'unread' ? (
+            <p role="alert" className="mt-3 text-sm text-mulberry">
+              {COULD_NOT_LOAD} the guests for &ldquo;{find}&rdquo; — the search was refused, so this is not &ldquo;no match&rdquo;.
+            </p>
+          ) : doorMatches.rows.length === 0 ? (
             <p className="mt-3 text-sm text-ink/60">No guest on this list matches &ldquo;{find}&rdquo;.</p>
           ) : (
             <ul data-admin-door-rows="" className="mt-3 divide-y divide-[color:var(--m-line)]">
-              {doorMatches.slice(0, DOOR_MATCH_CAP).map((g) => {
+              {doorMatches.rows.map((g) => {
                 const at = checkedInAt?.get(g.guest_id) ?? null;
                 return (
                   <li key={g.guest_id} className="flex flex-wrap items-center gap-2 py-2">
@@ -676,7 +739,7 @@ export default async function AdminEventPage({ params, searchParams }: Props) {
                       </span>
                     </Link>
                     {/* ⚡ One tap, no dialog: both can be undone, and the toast offers Undo (ruling 19). */}
-                    {checkedInAt === null ? null : (
+                    {doorRefused || checkedInAt === null ? null : (
                       <form action={setEventFaceMode}>
                         <input type="hidden" name="event_id" value={eventId} />
                         <input type="hidden" name="intent" value={at ? 'guest_undo_check_in' : 'guest_check_in'} />
@@ -693,9 +756,9 @@ export default async function AdminEventPage({ params, searchParams }: Props) {
                   </li>
                 );
               })}
-              {doorMatches.length > DOOR_MATCH_CAP ? (
+              {doorMatches.total > doorMatches.rows.length ? (
                 <li className="py-2 text-xs text-ink/60">
-                  Showing {formatCount(DOOR_MATCH_CAP)} of {formatCount(doorMatches.length)} matches — type more of the name.
+                  Showing {formatCount(doorMatches.rows.length)} of {formatCount(doorMatches.total)} matches — type more of the name.
                 </li>
               ) : null}
             </ul>
@@ -1074,8 +1137,10 @@ export default async function AdminEventPage({ params, searchParams }: Props) {
                   line={
                     sheetLink
                       ? 'Copy their link, send it where they wrote to you, then mark it sent.'
-                      : sheetLinkRead === LINK_NOT_YOURS
-                        ? 'Replace their QR first. Their new link then shows here for you to copy.'
+                      : doorRefused
+                        ? 'Sending the invite again needs Help & messages.'
+                        : sheetLinkRead === LINK_NOT_YOURS
+                          ? 'Replace their QR first. Their new link then shows here for you to copy.'
                         : `${COULD_NOT_LOAD} their link.`
                   }
                   right={

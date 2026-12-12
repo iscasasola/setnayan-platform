@@ -98,3 +98,64 @@ export function isDoorToastOutcome(v: unknown): v is DoorToastOutcome {
 export function cleanDoorFind(raw: unknown): string {
   return typeof raw === 'string' ? raw.replace(/\s+/g, ' ').trim().slice(0, 80) : '';
 }
+
+/** The name parts a Door search matches against (every part of the name, as the admin reads it). */
+export const DOOR_NAME_COLUMNS = ['display_name', 'first_name', 'middle_name', 'last_name'] as const;
+
+/**
+ * The Door's search as words, for a match on the SERVER over every guest (post-merge review of #8982: the search ran
+ * over the face list's first 1,000 guests and said "no match" for a guest on a bigger list). Characters PostgREST reads
+ * as syntax inside an `or=` filter, and LIKE's own wildcards, are dropped, so a typed name can never change the
+ * filter. At most 4 words.
+ */
+export function doorSearchWords(find: string): string[] {
+  return find
+    .replace(/[,.()*%_\\"':]/g, ' ')
+    .split(/\s+/)
+    .map((w) => w.trim())
+    .filter((w) => w.length > 0)
+    .slice(0, 4);
+}
+
+/** One word, in any part of the name. */
+export function doorWordFilter(word: string): string {
+  return DOOR_NAME_COLUMNS.map((c) => `${c}.ilike.*${word}*`).join(',');
+}
+
+/** The whole search as ONE PostgREST `or=` value: every word (and), each in some part of the name (or). */
+export function doorNameFilter(words: readonly string[]): string {
+  return `and(${words.map((w) => `or(${doorWordFilter(w)})`).join(',')})`;
+}
+
+/**
+ * ↩ UNDOING AN UNDO PUTS THE CHECK-IN BACK AS IT WAS (post-merge review of #8982). The toast's Undo after "check-in
+ * undone" used to stamp a NEW check-in at the moment of the second tap: the guest's real arrival time, method and
+ * who checked them in were lost. Now that Undo says `restore`, and the server puts the deleted row back — but only
+ * when THIS admin's latest Door audit row for this guest is that undo, from the last few minutes. Anything else (an
+ * old undo, someone else's, a check-in since) stamps now, as a plain Check in does.
+ */
+export const DOOR_RESTORE_PARAM = 'restore' as const;
+export const DOOR_RESTORE_WINDOW_MS = 10 * 60 * 1000;
+
+export type DoorAuditRow = {
+  action: string | null;
+  actor_user_id: string | null;
+  created_at: string | null;
+  before_json: unknown;
+};
+
+export type RestoredCheckIn = { checked_in_at: string; method: string | null; checked_in_by_user_id: string | null };
+
+export function checkInToRestore(latest: DoorAuditRow | null | undefined, adminUserId: string, nowMs: number): RestoredCheckIn | null {
+  if (!latest || latest.action !== DOOR_AUDIT_ACTION.guest_undo_check_in || latest.actor_user_id !== adminUserId) return null;
+  const at = latest.created_at ? Date.parse(latest.created_at) : NaN;
+  if (!Number.isFinite(at) || nowMs - at > DOOR_RESTORE_WINDOW_MS || at > nowMs + 60_000) return null;
+  const before = latest.before_json as { checked_in_at?: unknown; method?: unknown; checked_in_by_user_id?: unknown } | null;
+  const was = typeof before?.checked_in_at === 'string' ? before.checked_in_at : null;
+  if (!was || !Number.isFinite(Date.parse(was))) return null;
+  return {
+    checked_in_at: was,
+    method: typeof before?.method === 'string' ? before.method : null,
+    checked_in_by_user_id: typeof before?.checked_in_by_user_id === 'string' ? before.checked_in_by_user_id : null,
+  };
+}

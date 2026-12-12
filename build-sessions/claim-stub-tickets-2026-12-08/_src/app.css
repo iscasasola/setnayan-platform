@@ -1,0 +1,271 @@
+/* Drawing only. Values are the house tokens written out, because a drawing has no token file.
+   Motion: Tap 100 · Quick 200 · Release 280 · Move 320 · Settle cubic-bezier(.2,.8,.2,1) · Spring (fallback curve). */
+*{box-sizing:border-box;margin:0}
+html{-webkit-text-size-adjust:100%}
+body{font-family:"Hanken Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#ECE9E5;color:#2C2A29;line-height:1.45;padding:24px 16px 96px;font-size:14px}
+.doc{max-width:1680px;margin:0 auto}
+h1{font-size:30px;line-height:1.08;letter-spacing:-.02em;font-weight:700}
+.lede{max-width:760px;margin-top:8px;font-size:15px;color:#4A4745}
+.toc{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 0}
+.toc a{font-size:13px;font-weight:600;color:#2C2A29;text-decoration:none;background:rgb(44 42 41/.06);padding:6px 12px;border-radius:999px}
+.board{margin-top:48px;padding-top:24px;border-top:1px solid rgb(44 42 41/.18)}
+.board>h2{font-size:22px;letter-spacing:-.01em;font-weight:700}
+.board>h2 small{font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#C24E25;margin-right:8px}
+.board>p.say{max-width:760px;margin-top:4px;color:#4A4745;font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:24px;margin-top:16px;align-items:flex-start}
+.fr{flex:none}
+.fr>figcaption,.cap{font-size:12px;color:#6B6866;margin-top:8px;max-width:375px}
+.fr>figcaption b,.cap b{color:#2C2A29}
+.note{flex:1 1 280px;max-width:420px;font-size:13px;color:#4A4745}
+.note h3{font-size:14px;color:#2C2A29;margin-bottom:4px}
+.note ol,.note ul{padding-left:18px}.note li{margin:4px 0}
+.note .pick{color:#9D3F1E;font-weight:700}
+table.t{border-collapse:collapse;font-size:13px;margin-top:8px;max-width:900px}
+table.t th,table.t td{text-align:left;padding:6px 12px 6px 0;border-bottom:1px solid rgb(44 42 41/.14);vertical-align:top}
+table.t th{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#6B6866}
+code{font-family:"Space Mono",ui-monospace,Menlo,monospace;font-size:12px;background:rgb(44 42 41/.06);padding:1px 4px;border-radius:4px}
+.tag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;padding:2px 8px;border-radius:4px;background:#2C2A29;color:#fff;margin-bottom:8px}
+.tag.rec{background:#C24E25}.tag.q{background:transparent;color:#6B6866;border:1px solid rgb(44 42 41/.3)}
+
+/* ── the phone ─────────────────────────────────────────────────────────── */
+.ph{--page:#FFFFFF;--behind:var(--page);--paper:#FBF8F3;--ink:#2C2A29;--ink2:#6B6866;--hair:rgb(44 42 41/.2);--edge:var(--hair);--perf:rgb(44 42 41/.45);
+  --accent:#C24E25;--on-accent:#FFFFFF;--gold:#8C6932;--ready-paper:#F7EEDD;--ready-edge:rgb(140 105 50/.55);--ok:#2B744A;--warn:#965A00;--danger:#B3261E;
+  --wash:rgb(44 42 41/.06);--scrim:rgb(44 42 41/.42);--sheet:#FFFFFF;
+  position:relative;overflow:hidden;background:var(--page);color:var(--ink);border-radius:28px;border:1px solid rgb(44 42 41/.2);display:flex;flex-direction:column}
+.ph.dk{--page:#121110;--paper:#1C1A16;--ink:#F7F4EE;--ink2:#B9B3A8;--hair:rgb(247 244 238/.2);--perf:rgb(247 244 238/.45);
+  --accent:#EE8456;--on-accent:#1A120C;--gold:#D9B777;--ready-paper:#2B2416;--ready-edge:rgb(217 183 119/.55);--ok:#9CCBA8;--warn:#EBD9A6;--danger:#F2A39B;
+  --wash:rgb(247 244 238/.08);--scrim:rgb(0 0 0/.55);--sheet:#1C1A16}
+.ph.w375{width:375px}.ph.w320{width:320px}
+.hub{padding:0 24px 24px;flex:1}
+.hub-ev{text-align:center;font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--ink2);padding:28px 0 0}
+.now{text-align:center;padding:20px 0 28px}
+.now small{display:block;font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--ink2)}
+.now b{display:block;font-family:Fraunces,"Cormorant Garamond",Georgia,serif;font-weight:500;font-size:22px;line-height:1.2}
+.now span{font-size:13px;color:var(--ink2)}
+.hd{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--ink2);padding:0 0 8px}
+.hd span:last-child{letter-spacing:0;font-weight:600;font-variant-numeric:tabular-nums}
+.nav{display:flex;border-top:1px solid var(--hair);padding:8px 8px 12px;background:var(--page)}
+.nav span{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:var(--ink2)}
+.nav span.on{color:var(--ink);font-weight:700}
+.ic{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;width:100%;border-radius:8px;background:var(--accent);color:var(--on-accent);font-size:14px;font-weight:600;letter-spacing:.01em}
+.btn .ic{width:16px;height:16px}
+.btn.neutral{background:var(--wash);color:var(--ink);min-height:44px}
+.btn.fit{width:auto;display:inline-flex;padding:0 16px}
+
+/* ── the stub, as a ticket (slim, in a list) ───────────────────────────── */
+.stubs{list-style:none;padding:0;display:flex;flex-direction:column;gap:8px}
+.tk{display:flex;align-items:stretch;position:relative;min-height:72px}
+.tk-body,.tk-end{position:relative;background:var(--paper);border:1px solid var(--edge);transition:background-color 200ms cubic-bezier(.2,.8,.2,1)}
+.tk-body{flex:1;min-width:0;display:flex;gap:10px;align-items:flex-start;padding:11px 10px 11px 12px;border-right:1px dashed var(--perf);border-radius:12px 0 0 12px}
+.tk-end{flex:none;width:90px;display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:2px;padding:8px 12px 8px 6px;border-left:0;border-radius:0 12px 12px 0;
+  transform-origin:0 100%;transition:transform 320ms cubic-bezier(.34,1.56,.64,1),background-color 200ms cubic-bezier(.2,.8,.2,1)}
+/* the notches: a quarter bite on each piece, so a torn piece keeps its own half */
+.tk-body::before,.tk-body::after,.tk-end::before,.tk-end::after{content:"";position:absolute;width:7px;height:7px;background:var(--behind);border:0 solid var(--edge)}
+.tk-body::before{top:-1px;right:-1px;border-radius:0 0 0 100%;border-left-width:1px;border-bottom-width:1px}
+.tk-body::after{bottom:-1px;right:-1px;border-radius:100% 0 0 0;border-left-width:1px;border-top-width:1px}
+.tk-end::before{top:-1px;left:0;border-radius:0 0 100% 0;border-right-width:1px;border-bottom-width:1px}
+.tk-end::after{bottom:-1px;left:0;border-radius:0 100% 0 0;border-right-width:1px;border-top-width:1px}
+.lg{flex:none;width:36px;height:36px;border-radius:50%;overflow:hidden;display:grid;place-items:center;transition:opacity 200ms cubic-bezier(.2,.8,.2,1)}
+.lg svg{width:100%;height:100%;display:block}
+.lg.none{border:1px solid var(--hair);color:var(--ink2)}
+.lg.none svg{width:18px;height:18px}
+.tk-txt{min-width:0;flex:1;display:flex;flex-direction:column}
+.tk-txt b{font-size:15px;font-weight:700;line-height:1.2;transition:color 200ms cubic-bezier(.2,.8,.2,1)}
+.tk-txt i{font-style:normal;font-size:12px;color:var(--ink2)}
+.tk-txt em{font-style:normal;font-size:13px;color:var(--ink2);margin-top:1px}
+.badge{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:currentColor;flex:none}
+.num{font-family:Fraunces,"Cormorant Garamond",Georgia,serif;font-weight:500;font-size:22px;line-height:1;font-variant-numeric:tabular-nums;transition:color 200ms cubic-bezier(.2,.8,.2,1)}
+.t-todo .badge{color:var(--ink)}.t-todo .dot{background:none;box-shadow:inset 0 0 0 2px currentColor}
+.t-open .badge,.t-done .badge{color:var(--ink2)}
+.t-live .badge{color:var(--ok)}
+.t-soon .badge,.t-soon .tk-txt em{color:var(--warn)}.t-soon .tk-txt em{font-weight:600}
+.t-ready{--paper:var(--ready-paper);--edge:var(--ready-edge)}
+.t-ready .badge,.t-ready .tk-txt em{color:var(--gold)}.t-ready .tk-txt em{font-weight:600}
+.t-done .tk-txt b,.t-done .num{color:var(--ink2)}.t-done .lg{opacity:.55}
+.is-torn .tk-end{transform:translate(6px,2px) rotate(3deg)}
+/* a pass is never torn: a plain line, not a perforation, and a counted stamp */
+.is-pass .tk-body{border-right:1px solid var(--edge)}
+.passrow{display:flex;align-items:center;gap:4px}
+.passrow .num{font-size:13px;color:var(--ink2)}
+.stamp{width:26px;height:26px;border-radius:50%;border:1.5px solid currentColor;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--ok);transform:rotate(-8deg);flex:none}
+.t-done .stamp,.t-soon .stamp{color:inherit}.t-soon .stamp{color:var(--warn)}.t-done .stamp{color:var(--ink2)}
+.w320 .tk-end{width:86px;padding-right:10px}.w320 .tk .lg{width:32px;height:32px}.w320 .tk-body{gap:8px;padding-left:10px}.w320 .num{font-size:20px}.w320 .passrow .num{font-size:13px}
+.bt .passrow .num{font-size:14px}.bt .stamp{width:30px;height:30px;font-size:12px}
+/* failed read and loading */
+.tk.ghost .tk-body,.tk.ghost .tk-end{background:none;border-style:dashed;border-color:var(--perf)}
+.tk.ghost .tk-body{flex-direction:column;gap:8px;border-right-style:dashed}
+.tk.ghost p{font-size:13px;color:var(--ink2)}
+.sk{display:block;border-radius:4px;background:var(--wash)}
+.lg.sk{border-radius:50%}
+
+/* used stubs, tucked away */
+.pile{margin-top:8px}
+.pile>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;min-height:48px;padding:0 12px;background:var(--paper);border:1px solid var(--hair);border-radius:12px;position:relative;font-size:13px;color:var(--ink2);
+  box-shadow:0 4px 0 -1px var(--paper),0 4px 0 0 var(--hair),0 8px 0 -2px var(--paper),0 8px 0 -1px var(--hair)}
+.pile>summary::-webkit-details-marker{display:none}
+.pile>summary b{color:var(--ink);font-size:14px}
+.pile>summary .ic{margin-left:auto;width:18px;height:18px;transition:transform 200ms cubic-bezier(.2,.8,.2,1)}
+.pile[open]>summary .ic{transform:rotate(180deg)}
+.pile[open]>summary{box-shadow:none}
+.pile .stubs{margin-top:8px}
+.pile:not([open]){margin-bottom:8px}
+.lgs{display:flex}.lgs .lg{width:26px;height:26px;margin-left:-8px;box-shadow:0 0 0 2px var(--paper);opacity:.6}.lgs .lg:first-child{margin-left:0}
+.lgs .lg.none svg{width:14px;height:14px}.lgs .lg.none{background:var(--paper)}
+
+/* ── the stub, opened (the tall ticket) ────────────────────────────────── */
+.bt{width:100%;max-width:280px;margin:0 auto;display:flex;flex-direction:column;position:relative}
+.bt-body,.bt-stub{position:relative;background:var(--paper);border:1px solid var(--edge)}
+.bt-body{border-bottom:1px dashed var(--perf);border-radius:12px 12px 0 0;padding:20px 20px 20px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px}
+.bt-stub{border-top:0;border-radius:0 0 12px 12px;padding:14px 20px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;transform-origin:0 0;transition:transform 320ms cubic-bezier(.34,1.56,.64,1)}
+.bt-body::before,.bt-body::after,.bt-stub::before,.bt-stub::after{content:"";position:absolute;width:9px;height:9px;background:var(--behind);border:0 solid var(--edge)}
+.bt-body::before{bottom:-1px;left:-1px;border-radius:0 100% 0 0;border-right-width:1px;border-top-width:1px}
+.bt-body::after{bottom:-1px;right:-1px;border-radius:100% 0 0 0;border-left-width:1px;border-top-width:1px}
+.bt-stub::before{top:0;left:-1px;border-radius:0 0 100% 0;border-right-width:1px;border-bottom-width:1px}
+.bt-stub::after{top:0;right:-1px;border-radius:0 0 0 100%;border-left-width:1px;border-bottom-width:1px}
+.bt .ev{font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--ink2)}
+.bt .lg{width:64px;height:64px;margin:12px 0 8px}.bt .lg.none svg{width:28px;height:28px}
+.bt .shop{font-size:13px;color:var(--ink2)}
+.bt .svc{font-family:Fraunces,"Cormorant Garamond",Georgia,serif;font-weight:500;font-size:26px;line-height:1.1;letter-spacing:-.01em}
+.bt .line{font-size:14px;color:var(--ink2);margin-top:6px}
+.bt .no{display:flex;flex-direction:column;align-items:flex-start;line-height:1}
+.bt .no small{font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--ink2);margin-bottom:4px}
+.bt .no .num{font-size:30px}
+.bt .no .num.wait{font-family:inherit;font-size:14px;font-weight:600;color:var(--ink2)}
+.bt.is-pass .bt-body{border-bottom:1px solid var(--edge)}
+.bt.t-soon .line{color:var(--warn);font-weight:600}
+.bt.is-torn .bt-stub{transform:translate(0,9px) rotate(2.5deg)}
+.bt.t-ready .line{color:var(--gold);font-weight:600}
+.bt.t-done .svc,.bt.t-done .no .num{color:var(--ink2)}
+.bt .times{font-size:12px;color:var(--ink2);margin-top:8px;font-variant-numeric:tabular-nums}
+.bt .shopbar{position:absolute;left:-1px;right:-1px;top:-1px;height:6px;border-radius:12px 12px 0 0}
+.mark{position:absolute;right:10px;top:56px;border:1.5px solid currentColor;border-radius:4px;padding:3px 8px;font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--ink2);transform:rotate(-9deg);opacity:.85}
+
+/* the sheet a pressed stub opens */
+.scrim{position:absolute;inset:0;background:var(--scrim);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--sheet);--behind:var(--sheet);border-radius:22px 22px 0 0;padding:10px 24px 24px;box-shadow:0 -12px 40px rgb(0 0 0/.18)}
+.dk .sheet{box-shadow:none;border-top:1px solid var(--hair)}
+.sheet .grab{width:36px;height:4px;border-radius:999px;background:var(--hair);margin:0 auto 16px}
+.sheet .btn{margin-top:28px}
+
+/* ── the guest's ticket, with its stub strip ───────────────────────────── */
+.vt{display:flex;flex-direction:column;margin-top:20px}
+.vt-body,.vt-strip{position:relative;background:var(--paper);border:1px solid var(--hair)}
+.vt-body{border-radius:12px 12px 0 0;border-bottom:1px dashed var(--perf);padding:16px 16px 16px;display:flex;flex-direction:column;gap:12px}
+.vt-body .who b{display:block;font-family:Fraunces,"Cormorant Garamond",Georgia,serif;font-weight:500;font-size:30px;line-height:1.1}
+.vt-body .who span{font-size:13px;color:var(--ink2)}
+.vt-strip{border-top:0;border-radius:0 0 12px 12px;min-height:56px;padding:8px 12px 8px 16px;display:flex;align-items:center;gap:10px;text-decoration:none;color:inherit}
+.vt-body::before,.vt-body::after,.vt-strip::before,.vt-strip::after{content:"";position:absolute;width:8px;height:8px;background:var(--behind);border:0 solid var(--hair)}
+.vt-body::before{bottom:-1px;left:-1px;border-radius:0 100% 0 0;border-right-width:1px;border-top-width:1px}
+.vt-body::after{bottom:-1px;right:-1px;border-radius:100% 0 0 0;border-left-width:1px;border-top-width:1px}
+.vt-strip::before{top:0;left:-1px;border-radius:0 0 100% 0;border-right-width:1px;border-bottom-width:1px}
+.vt-strip::after{top:0;right:-1px;border-radius:0 0 0 100%;border-left-width:1px;border-bottom-width:1px}
+.vt-strip.alone{border-top:1px dashed var(--perf);border-radius:0 0 12px 12px;width:min(300px,100%);margin:0 auto}
+.vt-strip.alone::before,.vt-strip.alone::after{top:-1px}
+.vt-strip .say{display:flex;flex-direction:column;min-width:0;flex:1;line-height:1.25}
+.vt-strip .say b{font-size:14px}.vt-strip .say span{font-size:12px;color:var(--ink2)}
+.vt-strip .say span.rdy{color:var(--gold);font-weight:700}
+.tabs{display:flex;align-items:center;flex:none}
+.tabs .lg{width:28px;height:28px;margin-left:-7px;box-shadow:0 0 0 2px var(--paper)}
+.tabs .lg:first-child{margin-left:0}
+.tabs .lg.none{background:var(--paper)}.tabs .lg.none svg{width:14px;height:14px}
+.tabs .lg.rdy{box-shadow:0 0 0 2px var(--paper),0 0 0 4px var(--gold);z-index:1;margin-right:4px}
+.tabs .lg.used{opacity:.4;transform:translateY(3px) rotate(10deg)}
+.tabs .more{font-size:12px;font-weight:700;color:var(--ink2);margin-left:6px;font-variant-numeric:tabular-nums}
+.vt-strip>.ic{width:16px;height:16px;color:var(--ink2);transform:rotate(-90deg)}
+.pic{width:min(300px,100%);aspect-ratio:3/4;margin:20px auto 0;border-radius:14px 14px 0 0;background:#F3ECE0;color:#2C2A29;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;padding:16px;border:1px solid rgb(44 42 41/.2);border-bottom:0}
+.pic small{font-size:10px;letter-spacing:.22em;text-transform:uppercase;color:#6B6866}
+.pic .names{font-family:Fraunces,"Cormorant Garamond",Georgia,serif;font-size:26px;font-weight:500;line-height:1.1}
+.pic .qr{width:150px;height:150px;background:#fff;padding:8px;border-radius:8px;margin:10px 0}
+.pic .g{font-size:15px;font-weight:700}
+.keep{display:flex;flex-direction:column;gap:8px;width:min(300px,100%);margin:16px auto 0}
+.seatline{text-align:center;font-size:13px;color:var(--ink2);margin:16px 0 28px}
+.seatline b{color:var(--ink)}
+
+/* ── other ways to show many ───────────────────────────────────────────── */
+.grid2{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--hair);border-radius:12px;background:var(--paper);overflow:hidden}
+.cell{position:relative;min-height:98px;padding:10px 10px 10px;display:flex;flex-direction:column;gap:2px;border:0 dashed var(--perf);background:var(--paper)}
+.cell:nth-child(odd){border-right-width:1px}.cell:nth-child(n+3){border-top-width:1px}
+.cell .top{display:flex;justify-content:space-between;align-items:flex-start;gap:4px}
+.cell .lg{width:28px;height:28px}.cell .lg.none svg{width:14px;height:14px}
+.cell .badge{font-size:11px}
+.cell b{font-size:13px;line-height:1.2;margin-top:4px}
+.cell .bot{display:flex;justify-content:space-between;align-items:baseline;gap:4px;margin-top:auto}
+.cell em{font-style:normal;font-size:11px;color:var(--ink2);line-height:1.25}
+.cell .num{font-size:17px}
+.cell.t-ready{background:var(--ready-paper)}
+.cell.gone{background:var(--page);box-shadow:inset 0 0 0 1px var(--page)}
+.cell.gone>*{opacity:.5}
+.wstack{display:flex;flex-direction:column}
+.wk{position:relative;background:var(--paper);border:1px solid var(--hair);border-radius:12px 12px 0 0;margin-top:-6px;padding:9px 12px 15px;display:flex;align-items:center;gap:10px;min-height:50px}
+.wk:first-child{margin-top:0}
+.wk:last-child{border-radius:12px;padding-bottom:9px}
+.wk .lg{width:28px;height:28px}.wk .lg.none svg{width:14px;height:14px}
+.wk b{flex:1;min-width:0;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wk .badge{font-size:11px}.wk .num{font-size:17px}
+.wk.open{display:block;padding:14px 12px 20px;--behind:var(--paper)}
+.wk.open .bt{max-width:none}.wk.open .bt-body,.wk.open .bt-stub{border-color:transparent;background:none}
+.wk.open .bt-body{padding:0 0 14px;border-bottom:1px dashed var(--perf)}.wk.open .bt-stub{padding:12px 0 0}
+.wk.open .bt-body::before,.wk.open .bt-body::after,.wk.open .bt-stub::before,.wk.open .bt-stub::after{display:none}
+.wk.t-ready{background:var(--ready-paper);border-color:var(--ready-edge)}
+.wk.t-done b,.wk.t-done .num{color:var(--ink2)}.wk.t-done .lg{opacity:.55}
+.deck{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -24px;padding:4px 47px 16px;scrollbar-width:none}
+.deck::-webkit-scrollbar{display:none}
+.deck .bt{flex:none;width:232px;scroll-snap-align:center;margin:0}
+.w320 .deck{padding-left:36px;padding-right:36px}.w320 .deck .bt{width:200px}
+.deckix{display:flex;justify-content:center;align-items:center;gap:6px;font-size:12px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.deckix .lg{width:20px;height:20px;opacity:.5}.deckix .lg.cur{opacity:1;box-shadow:0 0 0 2px var(--page),0 0 0 3.5px var(--ink)}
+.deckix .lg.none svg{width:10px;height:10px}
+
+/* ── Now (PR #8874), redrawn for the comparison ────────────────────────── */
+.nowlist{list-style:none;padding:0}
+.nowlist li{display:flex;gap:12px;align-items:flex-start;padding:12px 0;min-height:64px;border-top:1px dashed var(--hair)}
+.nowlist li:first-child{border-top:0}
+.nowlist li>.ic{margin-top:2px;color:var(--ink2)}
+.nowlist .tk-txt b{font-size:15px}
+.nowlist .end{display:flex;flex-direction:column;align-items:flex-end;gap:2px;flex:none}
+.nowlist li.t-ready{background:var(--ready-paper);border-radius:8px;margin:0 -12px;padding:12px;border-top-color:transparent}
+
+/* ── the players (script-free: radio buttons) ──────────────────────────── */
+.play{position:relative}
+.play>.st{position:absolute;opacity:0;pointer-events:none}
+.ctl{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;max-width:375px}
+.ctl label{cursor:pointer;font-size:12px;font-weight:700;padding:8px 12px;border-radius:999px;background:rgb(44 42 41/.07);color:#2C2A29;user-select:none}
+.ctl label:hover{background:rgb(44 42 41/.12)}
+.s0:checked~.ctl label:nth-child(1),.s1:checked~.ctl label:nth-child(2),.s2:checked~.ctl label:nth-child(3),.s3:checked~.ctl label:nth-child(4){background:#2C2A29;color:#fff}
+.play [class*="on-"]{display:none!important}
+.s0:checked~.ph .on-0,.s1:checked~.ph .on-1,.s2:checked~.ph .on-2,.s3:checked~.ph .on-3{display:inline-flex!important}
+/* the tear: every state after the first is torn */
+.st:not(.s0):checked~.ph .p-tear .tk-end{transform:translate(6px,2px) rotate(3deg)}
+.st:not(.s0):checked~.ph .p-tear.bt .bt-stub{transform:translate(0,9px) rotate(2.5deg)}
+.s1:checked~.ph .p-tear .tk-body,.s1:checked~.ph .p-tear .bt-body{animation:tug 280ms cubic-bezier(.2,.8,.2,1)}
+.s1:checked~.ph .p-tear .num.on-1{animation:printin 200ms cubic-bezier(.2,.8,.2,1) 180ms backwards}
+.s1:checked~.ph .p-tear .mark.on-1{animation:thump1 200ms cubic-bezier(.2,.8,.2,1) 260ms backwards}
+.p-once .tk-txt b,.p-once .num,.p-ord .tk-txt b,.p-ord .num{transition:color 200ms cubic-bezier(.2,.8,.2,1)}
+.s1:checked~.ph .p-once :is(.tk-txt b,.num),.s3:checked~.ph .p-ord :is(.tk-txt b,.num){color:var(--ink2)}
+.s1:checked~.ph .p-once .lg,.s3:checked~.ph .p-ord .lg{opacity:.55}
+.s1:checked~.ph .p-once.bt :is(.svc,.num){color:var(--ink2)}
+.s2:checked~.ph .p-ord{--paper:var(--ready-paper);--edge:var(--ready-edge)}
+.s2:checked~.ph .p-ord .tk-txt em{color:var(--gold);font-weight:600}
+/* the pass: stamped, never torn */
+.s1:checked~.ph .stamp.on-1{animation:thump1 200ms cubic-bezier(.2,.8,.2,1) backwards}
+.s2:checked~.ph .stamp.on-2{animation:thump2 200ms cubic-bezier(.2,.8,.2,1) backwards}
+.s3:checked~.ph .stamp.on-3{animation:thump3 200ms cubic-bezier(.2,.8,.2,1) backwards}
+.s1:checked~.ph .p-pass .num.on-1,.s2:checked~.ph .p-pass .num.on-2,.s3:checked~.ph .p-pass .num.on-3{animation:printin 200ms cubic-bezier(.2,.8,.2,1) backwards}
+@keyframes tug{0%{transform:scale(1)}36%{transform:scale(.985)}100%{transform:scale(1)}}
+@keyframes printin{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@keyframes thump1{from{opacity:0;transform:rotate(-8deg) scale(1.5)}to{opacity:1;transform:rotate(-8deg) scale(1)}}
+@keyframes thump2{from{opacity:0;transform:rotate(-8deg) scale(1.5)}to{opacity:1;transform:rotate(-8deg) scale(1)}}
+@keyframes thump3{from{opacity:0;transform:rotate(-8deg) scale(1.5)}to{opacity:1;transform:rotate(-8deg) scale(1)}}
+@keyframes rmfade{from{opacity:.2}to{opacity:1}}
+/* reduced motion: no travel, one 120 ms fade. `.rm` shows it in the drawing; the media query is the real thing. */
+.play.rm .tk-end,.play.rm .bt-stub{transition:none}
+.play.rm .ph *{animation:none!important}
+.play.rm .st:not(.s0):checked~.ph .p-tear :is(.tk-end,.bt-stub),.play.rm .st:checked~.ph .p-pass .tk-end{animation:rmfade 120ms linear!important}
+@media (prefers-reduced-motion:reduce){
+  .tk-end,.bt-stub{transition:none}
+  .play .ph *{animation:none!important}
+  .play .st:not(.s0):checked~.ph .p-tear :is(.tk-end,.bt-stub),.play .st:checked~.ph .p-pass .tk-end{animation:rmfade 120ms linear!important}
+}
+@media (max-width:520px){body{padding:16px 0 64px}.row{gap:16px}h1,.lede,.toc,.tag,.board>h2,.board>p.say,.note,.fr>figcaption,.ctl{margin-left:12px;margin-right:12px}.note{flex-basis:100%}.ph.w375{width:100vw;max-width:375px;border-radius:0;border-left:0;border-right:0}.ph.w320{margin-left:12px}table.t{display:block;overflow-x:auto}}

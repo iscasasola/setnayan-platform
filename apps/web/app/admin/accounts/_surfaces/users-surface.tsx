@@ -15,6 +15,7 @@ import {
   confirmUserEmail,
   deleteUser,
   forceSignOutUser,
+  resetTwoStepSignIn,
   issueCompGrant,
   resetUserPassword,
   revokeCompGrant,
@@ -47,6 +48,8 @@ import {
 } from '@/app/_components/template-rows';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { PersonMore } from '../_components/person-more';
+import { ResetTwoStepFields } from '../_components/reset-two-step-fields';
+import { isAdminProfile } from '@/lib/admin/require-admin';
 import { PeopleFilterChips } from '../_components/people-filter-chips';
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { COMP_GRANT_CO_REVIEW_PESOS } from '@/lib/rule-constants';
@@ -598,6 +601,16 @@ function PersonActions({
               <LogOut aria-hidden className="h-4 w-4 flex-none" strokeWidth={2} />
               Sign out everywhere
             </SubmitButton>
+          </ConfirmForm>
+          {/* 🔑 Lost phone (plan #8879 § 4.1): what was checked is typed first; an admin's reset waits for a second admin. */}
+          <ConfirmForm
+            action={resetTwoStepSignIn}
+            title="Reset two-step sign-in?"
+            confirmLabel="Reset two-step sign-in"
+            message={`Remove ${u.email ?? 'this user'}'s authenticator and backup codes, and sign them out everywhere? They set it up again after signing in. ${isAdminProfile(u) ? 'They are an admin, so a second admin must approve it first.' : 'They get an email saying so.'}`}
+          >
+            <input type="hidden" name="user_id" value={u.user_id} />
+            <ResetTwoStepFields />
           </ConfirmForm>
           <ConfirmForm
             action={deleteUser}

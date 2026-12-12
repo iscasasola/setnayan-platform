@@ -63,7 +63,12 @@ export type ApprovalActionType =
   // Owner 2026-11-13 ("Yes, add both") — what a supplier plan INCLUDES (vendor_plan_contents), changed "like a price".
   // Initiated from /admin/pricing?tab=plan-contents, confirmed by a second admin. Never in the picker. target_id
   // carries `<plan>:<key>`; the new number rides in the payload.
-  | 'approve_plan_contents_change';
+  | 'approve_plan_contents_change'
+  // Two-step sign-in plan #8879 § 4.1 (owner GO 12 Dec 2026) — resetting an ADMIN's two-step sign-in (a lost
+  // phone). Opened from Admin › Accounts › the person ⋯ › Reset two-step sign-in when the person is an admin; a
+  // non-admin is reset by one admin at once. Never in the picker. target_user_id = the admin; the rationale is what
+  // was checked (plan Q6). The dispatcher removes the factors and signs them out (lib/auth/two-step-reset.server.ts).
+  | 'reset_admin_two_step';
 
 /**
  * Display labels for action types that are NOT in the manual picker
@@ -81,6 +86,7 @@ const NON_PICKER_ACTION_LABEL: Record<string, string> = {
   approve_retail_price_change: 'Change what a customer pays for a SKU (money)',
   grant_admin_escalated: 'Give an admin the Escalated level',
   approve_plan_contents_change: 'Change what a supplier plan includes',
+  reset_admin_two_step: "Reset an admin's two-step sign-in",
 };
 
 export type ApprovalActionMeta = {

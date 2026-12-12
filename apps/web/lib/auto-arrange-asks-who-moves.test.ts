@@ -110,7 +110,7 @@ test('3 · "Clear all seats" then Undo puts back exactly what was there', () => 
   assert.deepEqual(parseRestoreSeats([{ guest_id: 'x', table_id: 't', seat_number: -1 }, 'junk', null]), [], 'a junk restore row is dropped');
 });
 
-test('4 · wired: the action honours the scope, Clear keeps locked seats, Undo restores; the editor asks first', () => {
+test('4 · wired: the action honours the scope, Clear keeps locked seats and waits for Done, the server Undo restores; the editor asks first', () => {
   const act = read('app/dashboard/[eventId]/seating/actions.ts');
   assert.match(act, /const scope = parseSeatScope\(formData\.get\('scope'\)\)/);
   assert.match(act, /const assignments = scope === 'all' \? seatsThatStay\(assignmentsRead, true, keeps\.tables, keeps\.guests\) : assignmentsRead;/, 'the seater ignores the host’s choice');
@@ -126,5 +126,6 @@ test('4 · wired: the action honours the scope, Clear keeps locked seats, Undo r
   assert.match(ed, /label="Clear all seats"/);
   assert.equal((ed.match(/onAutoArrange=\{askAutoArrange\}/g) ?? []).length, 2, 'an Auto arrange button skips the question');
   assert.doesNotMatch(ed, /onClick=\{runAutoArrange\}|onAutoArrange=\{runAutoArrange\}/, 'an Auto arrange button skips the question');
-  assert.match(ed, /restore: res\.restoreSeats \?\? \[\]/, 'the Undo forgets the seats that came off');
+  // 10 Dec 2026 (owner: seat changes wait for Done, no Undo): Clear all seats is one change in the waiting list, sent on Done.
+  assert.match(ed, /queueSeat\(\{ label: 'Clear all seats', detail: words, calls: \[\{ call: 'autoArrange', fd \}\]/, 'Clear all seats writes before Done');
 });

@@ -62,6 +62,7 @@ import { maybeRunInterconnectionProbes } from '@/lib/interconnect/run';
 import { maybeRunSupplierStorageMeasure } from '@/lib/supplier-storage-measure.server';
 import { maybeRunOwnerApprovals } from '@/lib/admin/self-approval-runner';
 import { runSocialFlush } from '@/lib/social/flush';
+import { jsonLdText } from '@/lib/json-ld';
 
 // GEO Phase G2 (2026-05-28) — brand-first title + value-prop description.
 // Carried forward so AI answer engines + SERP cards keep extracting the same
@@ -380,11 +381,11 @@ export default async function HomePage({
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdText(websiteJsonLd) }}
       />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(softwareAppJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdText(softwareAppJsonLd) }}
       />
       {/* 💾 `/auth/sign-out` lands here: no auth cookie → the last-seen store
           (a host's kept pages) is emptied before anything else runs. */}

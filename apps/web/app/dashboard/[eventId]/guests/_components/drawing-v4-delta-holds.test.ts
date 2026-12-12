@@ -6,8 +6,9 @@
  *   1 · § 3 — the guest card names the chair: "Entourage · Seat 2" (`seat_number` counts from 0, read as Seat 1).
  *   2 · § 3 + the honest read — a REFUSED seat read says "Couldn’t read their seat", never "Not seated".
  *   3 · § 3 — the card speaks the List's words ("✓ Coming"), so a row and the card it opens agree.
- *   4 · § 2 + § 7 — March's orange ＋ ▾ is gone: the box drags right to add a walk, "Walk ▾" at its right end, and
- *       Enter / ＋ add through the SAME move as the tray drag (`planMove` from 'out').
+ *   4 · § 2 + § 7 — March's orange ＋ ▾ is gone: the box adds a walk by its ＋ and Enter, "Walk ▾" (`addKind`) at its
+ *       right end, all through the SAME move as the tray drag (`planMove` from 'out'). The box's own drag right was
+ *       removed by the owner, 10 Dec 2026 (ruling R1, controller C5); the tray's drag stays.
  *   5 · § 2 — searching says how many it found, counted off the rows it draws.
  */
 import test from 'node:test';
@@ -52,13 +53,14 @@ test('3 · the card speaks the List’s words for a reply', () => {
   assert.doesNotMatch(BODY, /'Attending · always'/);
 });
 
-test('4 · March: no orange ＋ — the box drags right to add a walk, through the tray’s own move', () => {
+test('4 · March: no orange ＋ — the box adds a walk by its ＋ and Enter, addKind = Walk ▾, through the tray’s own move', () => {
   const at = MARCH.indexOf('<lens.ThumbRow');
   assert.notEqual(at, -1);
   const row = MARCH.slice(at, MARCH.indexOf('lens.slot,', at));
   assert.doesNotMatch(row, /\baction=\{/, 'the orange ＋ ▾ is back beside the box');
   assert.match(row, /onAdd: addTypedWalk,/);
-  assert.match(row, /dragAdd: \{\s*kind: \(\s*<AddKindPick\s+word="Walk"/);
+  assert.match(row, /addKind: \(\s*<AddKindPick\s+word="Walk"/);
+  assert.doesNotMatch(row, /dragAdd/, 'the box is dragged again');
   assert.match(row, /onPick=\{\(id\) => \(id === NEW_GROUP \? addGroup\(marchSel\) : addWalkOf\(id\)\)\}/, 'Walk ▾ lost New group or the names');
   // One move for every way a walk is added: the tray drag's `planMove` from 'out' to the end of their own section.
   assert.match(

@@ -29,9 +29,9 @@ const MONEY = new RegExp(`\\b(${BOOKING_MONEY_COLUMNS.join('|')})\\b`);
 const SERVICE_ROLE_READS: Record<string, string> = {
   'app/admin/disputes/actions.ts': 'admin console — createAdminClient',
   'app/admin/disputes/_components/deposit-disputes-section.tsx': 'admin console — createAdminClient',
-  'app/admin/events/actions.ts': 'admin console — createAdminClient (select *)',
   'app/dashboard/[eventId]/delete-actions.ts': 'createAdminClient after the host gate',
   'app/vendor-dashboard/messages/[threadId]/pax-actions.ts': 'the shop side — createAdminClient',
+  'lib/admin-event-delete-audit.server.ts': 'admin delete snapshot — createAdminClient (select *, head count only); moved from app/admin/events/actions.ts',
   'lib/admin/app-performance-stats.ts': 'admin console — createAdminClient (select *)',
   'lib/booking-fee-disclosure.server.ts': 'createAdminClient',
   'lib/booking-payment-plan.server.ts': 'planAdmin — every caller passes createAdminClient()',

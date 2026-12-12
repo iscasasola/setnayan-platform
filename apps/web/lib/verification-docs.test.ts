@@ -2106,12 +2106,14 @@ import { adminCanRefusal } from '@/lib/admin/can.server';
 import { R2_BUCKETS, r2Delete, r2SignedGet } from '@/lib/r2';
 import { contentDispositionAttachment } from '@/lib/content-disposition';
 import { referencedVerificationKeys } from '@/lib/verification-docs-server';
+import { recordVerificationDocDeleted } from '@/lib/verification-docs-audit.server';
 import { performVerificationDelete } from '@/lib/verification-docs';
 
 async function requireVerificationArea(level: 'basic' | 'escalated' = 'basic') {
-  await requireAdminAction();
+  const { userId } = await requireAdminAction();
   const refused = await adminCanRefusal('verification', level);
   if (refused) redirect(\`/admin/verification-docs?error=1&msg=\${encodeURIComponent(refused)}\`);
+  return userId;
 }
 
 export async function viewVerificationDoc(formData: FormData): Promise<void> {
@@ -2129,7 +2131,7 @@ export async function viewVerificationDoc(formData: FormData): Promise<void> {
 }
 
 export async function deleteVerificationDoc(formData: FormData): Promise<void> {
-  await requireVerificationArea('escalated');
+  const adminUserId = await requireVerificationArea('escalated');
   const key = String(formData.get('key') ?? '').trim();
   if (!key) redirect('/admin/verification-docs?error=nokey');
 
@@ -2137,6 +2139,7 @@ export async function deleteVerificationDoc(formData: FormData): Promise<void> {
     key,
     readReferences: referencedVerificationKeys,
     deleteObject: (k) => r2Delete({ bucket: R2_BUCKETS.vendorVerification, key: k }),
+    recordDeleted: (k) => recordVerificationDocDeleted(k, adminUserId),
   });
   if (outcome !== 'deleted') {
     redirect(\`/admin/verification-docs?error=\${outcome}\`);

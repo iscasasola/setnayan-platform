@@ -1,0 +1,422 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="claude:viewport-fit-sides" content="cover"><title>Phase 8 layouts · 8 Dec</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=Space+Mono&family=Cormorant+Garamond:wght@500;600&display=swap"><style>
+/* layout: a drawing board. Frames are real, fluid screens (container queries), stamped at K5 widths. */
+:root{
+  --b-bg:#E9E6E1;--b-panel:#F5F3EF;--b-fg:#24211F;--b-mute:#655F58;--b-line:#D5CFC5;--b-acc:#9D3F1E;--b-chip:#DDD8CF;--b-ok:#2B744A;--b-warn:#8A5300;
+  --f-ui:"Hanken Grotesk",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --f-mono:"Space Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --f-hub:"Cormorant Garamond",Georgia,"Times New Roman",serif;
+  /* motion: 5 speeds + 1 loop, 2 easings (MOTION_STANDARD § 0) */
+  --tap:100ms;--quick:200ms;--release:280ms;--move:320ms;--rise:700ms;--sheen:1400ms;
+  --settle:cubic-bezier(.2,.8,.2,1);
+  --spring:linear(0,0.062,0.204,0.379,0.551,0.704,0.827,0.919,0.983,1.022,1.042,1.05,1.048,1.042,1.034,1.025,1.017,1.01,1.005,1.002,0.999,0.998,0.998,0.998,0.998,0.998,1);
+  /* radius by job (--m-r-*): xs 4 · sm 8 · md 12 · lg 22 · full 999 */
+  --r-xs:4px;--r-sm:8px;--r-md:12px;--r-lg:22px;--r-full:999px;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--b-bg:#0B0A09;--b-panel:#161412;--b-fg:#F3EFE8;--b-mute:#A49E93;--b-line:#2F2B26;--b-acc:#F2A07D;--b-chip:#24201C;--b-ok:#6FCF97;--b-warn:#F0B45A;color-scheme:dark}}
+:root[data-theme="dark"]{--b-bg:#0B0A09;--b-panel:#161412;--b-fg:#F3EFE8;--b-mute:#A49E93;--b-line:#2F2B26;--b-acc:#F2A07D;--b-chip:#24201C;--b-ok:#6FCF97;--b-warn:#F0B45A;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--b-bg);color:var(--b-fg);font:15px/1.45 var(--f-ui);margin:0;-webkit-text-size-adjust:100%}
+.wrap{max-width:1500px;margin:0 auto;padding-block:20px 72px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+a{color:inherit}
+.crumb{font:12px/1 var(--f-mono);color:var(--b-mute);text-decoration:none;display:inline-flex;gap:6px;align-items:center;min-height:44px}
+.bh{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:flex-end;margin:0 0 12px}
+.bh h1{font-size:30px;line-height:1.08;letter-spacing:-.02em;font-weight:700;margin:0;text-wrap:balance}
+.bh p{margin:0;color:var(--b-mute);max-width:62ch}
+.tag{font:11px/1 var(--f-mono);letter-spacing:.06em;text-transform:uppercase;padding:6px 8px;border-radius:4px;border:1px solid var(--b-line);color:var(--b-mute);white-space:nowrap}
+.tag.draft{color:var(--b-warn);border-color:currentColor}
+.tag.ok{color:var(--b-ok);border-color:currentColor}
+.r0{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--b-line);border-bottom:1px solid var(--b-line);margin:12px 0 4px}
+.r0>div{padding:12px 16px 12px 0;min-width:0}
+.r0>div+div{border-left:1px solid var(--b-line);padding-left:16px}
+.r0 b{display:block;font:11px/1 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--b-mute);margin-bottom:6px;font-weight:400}
+.r0 span{font-size:14px}
+.r0 code,.notes code,.cap code,.map code{font:12px var(--f-mono);overflow-wrap:anywhere}
+@media (max-width:720px){.r0{grid-template-columns:1fr}.r0>div+div{border-left:0;border-top:1px solid var(--b-line);padding-left:0}}
+/* the one switch per drawing: Proposed / Now / Notes (no script) */
+.swi{position:absolute;opacity:0;pointer-events:none}
+.sw{display:inline-flex;background:var(--b-chip);border-radius:999px;padding:3px;margin:16px 0 8px}
+.sw label{min-height:38px;padding:0 16px;display:flex;align-items:center;border-radius:999px;font-weight:600;font-size:14px;cursor:pointer;color:var(--b-mute)}
+#v-p:checked~.sw label[for=v-p],#v-n:checked~.sw label[for=v-n],#v-o:checked~.sw label[for=v-o]{background:var(--b-panel);color:var(--b-fg)}
+.swi:focus-visible~.sw{outline:2px solid var(--b-acc);outline-offset:2px}
+.view{display:none}
+#v-p:checked~.vp,#v-n:checked~.vn,#v-o:checked~.vo{display:block}
+.sec{margin:28px 0 0}
+.sec>h2{font-size:19px;font-weight:700;letter-spacing:-.01em;margin:0 0 2px}
+.sec>p{margin:0 0 12px;color:var(--b-mute);max-width:70ch;font-size:14px}
+.strip{display:flex;gap:20px;overflow-x:auto;padding:4px 2px 14px;align-items:flex-start;scrollbar-width:thin}
+.fig{margin:0;flex:none}
+.cap{font-size:13px;margin-top:8px;max-width:var(--capw,390px);color:var(--b-mute)}
+.cap b{color:var(--b-fg);font-weight:700}
+.cap i{font:11px var(--f-mono);font-style:normal;letter-spacing:.04em;text-transform:uppercase;margin-left:6px}
+.notes{max-width:78ch}
+.notes h3{font-size:15px;margin:20px 0 6px}
+.notes ul{margin:0;padding-left:18px}.notes li{margin:4px 0}
+.map{width:100%;border-collapse:collapse;font-size:14px}
+.map th{font:11px/1 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--b-mute);text-align:left;font-weight:400;padding:8px 12px 8px 0;border-bottom:1px solid var(--b-line)}
+.map td{padding:10px 12px 10px 0;border-bottom:1px solid var(--b-line);vertical-align:top}
+.map td:first-child{font-weight:600;white-space:nowrap}
+.tw{overflow-x:auto}
+.now{display:flex;gap:20px;overflow-x:auto;padding-bottom:12px}
+.now figure{margin:0;flex:none;width:280px}
+.now img{width:100%;border-radius:12px;border:1px solid var(--b-line);display:block}
+.idx{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:0 24px}
+.idx a{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;padding:12px 0;border-bottom:1px solid var(--b-line);text-decoration:none;min-height:44px;align-items:baseline}
+.idx a b{font-weight:700}.idx a i{font:11px var(--f-mono);font-style:normal;color:var(--b-mute)}.idx a span{grid-column:2;color:var(--b-mute);font-size:13px}
+
+/* ───────── frames ───────── */
+.fr{position:relative;overflow:hidden;flex:none;width:var(--w);height:var(--h);border-radius:26px;border:1px solid var(--b-line);container-type:inline-size;background:#000}
+.fr.wide{border-radius:10px}
+.fz{zoom:.5}
+.fz .fr{border-radius:16px;border-width:2px}
+
+/* ───────── colour families (shipped values, by job) ───────── */
+.app{--page:#F7F5F4;--card:#FFFFFF;--tile:#F4F2EC;--wash:#EDEAE0;--ink:#2C2A29;--ink2:#3A382F;--ink3:#6E6A62;--line:#E1DCD1;
+  --acc:#C24E25;--on-acc:#FFFFFF;--acc-word:#9D3F1E;--link:#3B4E67;--ok:#2B744A;--warn:#965A00;--danger:#B3261E;
+  --sec:rgb(44 42 41/.06);--scrim:rgb(44 42 41/.42);--glow:none;--band:transparent;--glass:rgb(255 255 255/.9);
+  --shadow:0 40px 80px -30px rgba(30,26,18,.28),0 10px 30px -8px rgba(30,26,18,.10)}
+.app.dark{--page:#121110;--card:#1C1A16;--tile:#26231E;--wash:#302C26;--ink:#F7F4EE;--ink2:#D2CCC1;--ink3:#A49E93;--line:rgb(247 244 238/.16);
+  --acc:#EE8456;--on-acc:#1A120C;--acc-word:#F2A07D;--link:#9DB2CE;--ok:#6FCF97;--warn:#F0B45A;--danger:#F2817A;
+  --sec:#302C26;--scrim:rgb(0 0 0/.55);--glass:rgb(28 26 22/.9);--shadow:none;
+  --glow:radial-gradient(120% 95% at 88% -8%,rgb(238 132 86/.4) 0%,rgb(238 132 86/0) 58%),radial-gradient(90% 70% at -10% 110%,rgb(203 167 102/.16) 0%,rgb(203 167 102/0) 60%)}
+.app.sup{--page:#EEF2F8;--tile:#D9E6FF;--wash:#D9E6FF;--ink:#101B30;--ink2:#566275;--ink3:#6B7789;--line:#E1E7F0;
+  --acc:#1F5FD6;--acc-word:#1553B0;--link:#175AB9;--warn:#8A5A00;--sec:#D9E6FF;--scrim:rgb(16 27 48/.42)}
+.app.sup.dark{--page:#0B1F4D;--card:#152854;--tile:#1F315B;--wash:#283A62;--ink:#EEF2F8;--ink2:#B4BECE;--ink3:#9AA6B9;--line:rgb(238 242 248/.16);
+  --acc:#F2B86B;--on-acc:#0B1F4D;--acc-word:#F2B86B;--link:#7DB1FF;--sec:#283A62;--scrim:rgb(0 0 0/.55);--glass:rgb(21 40 84/.9);
+  --glow:radial-gradient(120% 95% at 88% -8%,rgb(31 95 214/.4) 0%,rgb(31 95 214/0) 58%),radial-gradient(90% 70% at -10% 110%,rgb(242 184 107/.16) 0%,rgb(242 184 107/0) 60%)}
+.app.adm{--page:#F5F5F5;--tile:#F0F0F0;--wash:#E8E8E8;--ink:#1F1F1F;--ink2:#3D3D3D;--ink3:#666666;--line:#E0E0E0;--sec:rgb(31 31 31/.06);--scrim:rgb(31 31 31/.42)}
+.app.adm.dark{--page:#0E0E0E;--card:#1A1A1A;--tile:#242424;--wash:#2E2E2E;--ink:#F5F5F5;--ink2:#D0D0D0;--ink3:#A3A3A3;--line:rgb(245 245 245/.16);--sec:#2E2E2E;--scrim:rgb(0 0 0/.55);--glass:rgb(26 26 26/.9);--glow:none}
+/* public website (HOUSE H1): light only today */
+.app.pub{--page:#FFFFFF;--tile:#F7F3EA;--wash:#F3ECDF;--ink:#2C2A29;--ink2:#6E6A62;--ink3:#8A857B;--line:#E1DCD1;--sec:#F2ECE0;--scrim:rgba(24,19,17,.78)}
+/* guest Event Hub: the theme is COUPLE DATA (lib/hub-theme-tokens.ts). Sample theme shown; never the app look, never the glow */
+.app.hub{--page:#FBF0E4;--card:#FFFAF3;--tile:#F3E4D2;--wash:#F3E4D2;--ink:#261A0E;--ink2:#4A3A2A;--ink3:#6F5B47;--line:rgb(38 26 14/.16);
+  --acc:#8B5333;--on-acc:#FFFFFF;--acc-word:#7A4628;--link:#7A4628;--sec:rgb(38 26 14/.07);--scrim:rgb(38 26 14/.42);--glow:none;--glass:rgb(255 250 243/.9)}
+.app.hub.t2{--page:#EEF3F8;--card:#F8FBFD;--tile:#DDE6EE;--wash:#DDE6EE;--ink:#171D23;--ink2:#34404B;--ink3:#566573;--line:rgb(23 29 35/.16);--acc:#253039;--acc-word:#253039;--link:#253039;--sec:rgb(23 29 35/.07);--glass:rgb(248 251 253/.9)}
+
+/* ───────── the shell: one <main>, rail ≥1024, bottom nav below ───────── */
+.app{position:absolute;inset:0;display:flex;background:var(--page);color:var(--ink);font:15px/1.4 var(--f-ui);overflow:hidden;-webkit-user-select:none;user-select:none;text-align:left}
+.app *{box-sizing:border-box}
+.app h1,.app h2,.app h3,.app p{margin:0}
+.app svg{flex:none;display:block}
+.num{font-variant-numeric:tabular-nums}
+.rail{display:none;width:256px;flex:none;flex-direction:column;gap:2px;padding:16px 12px;border-right:1px solid var(--line);background:var(--page)}
+.rail .wm{font-weight:800;letter-spacing:.15em;font-size:15px;padding:8px 12px 16px}
+.rail a,.rail .ri{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 12px;border-radius:var(--r-sm);color:var(--ink2);text-decoration:none;font-weight:500}
+.rail .on{background:var(--wash);color:var(--ink);font-weight:700}
+.rail .sp{flex:1}
+.rail .who{display:flex;gap:10px;align-items:center;padding:8px 12px;border-top:1px solid var(--line);margin-top:8px;font-size:13px;color:var(--ink2)}
+.col{flex:1;min-width:0;display:flex;flex-direction:column;position:relative}
+.band{background:var(--glow),var(--band);flex:none}
+.topbar{height:56px;display:flex;align-items:center;gap:8px;padding:0 16px}
+.topbar .wm{font-weight:800;letter-spacing:.15em;font-size:15px}
+.topbar .ctx{font-weight:700;font-size:15px;display:flex;align-items:center;gap:4px;min-width:0}
+.topbar .ctx span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.topbar .sp{flex:1}
+.av{width:32px;height:32px;border-radius:999px;background:var(--wash);color:var(--ink2);display:grid;place-items:center;font-size:12px;font-weight:700;flex:none}
+.mast{padding:4px 16px 14px;display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.mast h1{font-size:30px;font-weight:700;line-height:1.08;letter-spacing:-.02em;flex:1;min-width:0}
+.mast .sub{flex-basis:100%;font-size:13px;color:var(--ink3)}
+.main{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.pin{display:flex;align-items:center;gap:8px;height:44px;padding:0 16px;flex:none;margin-bottom:8px}
+.pin .sp{flex:1}
+.door{display:inline-flex;align-items:baseline;gap:6px;min-height:44px;align-items:center;font-size:13px;color:var(--ink3);white-space:nowrap}
+.door.on{color:var(--ink);font-weight:700}
+.door u{text-decoration:underline;text-underline-offset:3px}
+.door .slot{margin-right:2px}
+.panes{flex:1;min-height:0;display:flex;gap:0}
+.pane{min-width:0;flex:1;overflow:hidden;padding:0 16px 16px;display:flex;flex-direction:column;gap:12px}
+.pane.detail{display:none}
+.botnav{flex:none;display:flex;padding:6px 8px 8px;background:var(--glass);border-top:1px solid var(--line);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+.botnav .c{flex:1;min-width:0;height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;color:var(--ink3);border-radius:999px;font-weight:500}
+.botnav .c.on{background:var(--wash);color:var(--ink);font-weight:700}
+.thumb{flex:none;display:flex;align-items:center;gap:8px;padding:8px 16px;height:64px}
+.thumb .sp{flex:1}
+.thumb .ib{width:44px;height:44px;background:var(--glass);border:1px solid var(--line);color:var(--ink);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+.thumb .ib.pri{background:var(--acc);color:var(--on-acc);border-color:transparent}
+.cta-bar{flex:none;padding:8px 16px 12px;display:flex;flex-direction:column;gap:8px}
+@container (min-width:600px){
+  .pane.detail{display:flex;border-left:1px solid var(--line);padding-top:0}
+  .pane.list{flex:0 0 42%;max-width:420px}
+  .only-phone{display:none!important}
+}
+@container (max-width:599px){.only-wide{display:none!important}}
+@container (min-width:1000px){
+  .rail{display:flex}.botnav{display:none}
+  .topbar .wm,.topbar .ctx{display:none}
+  .mast{padding:8px 32px 16px}.pin{padding:0 32px}.pane{padding:0 32px 24px}.topbar{padding:0 32px}
+  .pane.list{flex:0 0 400px}
+  .one-col .pane{max-width:824px}
+}
+@container (max-width:340px){.mast h1{font-size:26px}.pin{gap:6px}}
+
+/* ───────── 1 · Button (ActionButton): icon + word, 40 paint in a 44 press ───────── */
+.btn{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:7px;height:40px;padding:0 14px;border-radius:999px;border:0;font:500 13px/1 var(--f-ui);white-space:nowrap;cursor:pointer;text-decoration:none;
+  background:var(--sec);color:var(--ink);transition:transform var(--release) var(--spring),background-color var(--quick) var(--settle);-webkit-tap-highlight-color:transparent;flex:none}
+.btn::after{content:"";position:absolute;inset:-2px 0}
+.btn:active{transform:scale(.97);transition:transform var(--tap) var(--settle)}
+.btn:focus-visible,.ib:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.btn.pri{background:var(--acc);color:var(--on-acc);font-weight:600}
+.btn.line{background:transparent;box-shadow:inset 0 0 0 1px var(--line)}
+.btn.link{background:transparent;padding:0 4px;color:var(--ink2);text-decoration:underline;text-underline-offset:3px;font-weight:500}
+.btn.dngr{color:var(--danger)}
+.btn.dngr.pri{background:var(--danger);color:var(--page)}
+.btn.cta{height:52px;width:100%;font-size:16px;font-weight:600}
+.btn.web{height:48px;width:100%;font-size:15px;font-weight:650}
+.btn.wait{pointer-events:none}
+.btn.off{opacity:.35;pointer-events:none}
+.btn.pressed{transform:scale(.97)}
+.btn.io{width:40px;padding:0}
+.ib{position:relative;width:40px;height:40px;border-radius:999px;display:inline-grid;place-items:center;background:transparent;color:var(--ink2);border:0;flex:none;cursor:pointer;transition:transform var(--release) var(--spring)}
+.ib::after{content:"";position:absolute;inset:-2px}
+.ib:active{transform:scale(.97);transition:transform var(--tap) var(--settle)}
+.ib.fill{background:var(--sec);color:var(--ink)}
+.ib.pri{background:var(--acc);color:var(--on-acc)}
+.ib .dot{position:absolute;top:8px;right:8px;width:8px;height:8px;border-radius:9px;background:var(--acc)}
+.sel{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 12px 0 14px;border-radius:999px;background:var(--sec);font-weight:600;font-size:14px;white-space:nowrap}
+.eq{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
+
+/* ───────── cards, rows (hairline, no shadow; a list is ONE card) ───────── */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r-md)}
+.card.pad{padding:18px}
+.rows>*+*{border-top:1px solid var(--line)}
+.row{display:flex;align-items:center;gap:12px;min-height:60px;padding:10px 14px;transition:transform var(--release) var(--spring)}
+.row:active{transform:scale(.985);transition:transform var(--tap) var(--settle)}
+.row .t{flex:1;min-width:0}
+.row .t b{display:block;font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .t>span{display:block;font-size:13px;color:var(--ink3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .e{text-align:right;flex:none;font-size:13px;color:var(--ink3)}
+.row .e b{display:block;font-size:15px;color:var(--ink);font-weight:700}
+.row.on{background:var(--tile)}
+.row.eg{opacity:.5}
+.lab{font-size:12px;color:var(--ink3);font-weight:600;letter-spacing:.02em}
+.h2{font-size:17px;font-weight:700;letter-spacing:-.01em}
+.h3{font-size:15px;font-weight:700}
+.q{font-size:13px;color:var(--ink3)}
+.st{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;white-space:nowrap}
+.st::before{content:"";width:6px;height:6px;border-radius:9px;background:currentColor}
+.st.ok{color:var(--ok)}.st.warn{color:var(--warn)}.st.bad{color:var(--danger)}.st.q{color:var(--ink3)}.st.acc{color:var(--acc-word)}
+.badge{font-size:11px;font-weight:600;padding:2px 6px;border-radius:var(--r-xs);border:1px solid var(--line);color:var(--ink2);white-space:nowrap}
+.eg-tag{font:10px/1 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--ink3);border:1px solid var(--line);border-radius:4px;padding:3px 5px}
+/* a labelled slot: a value READ at runtime (catalogue, reader). Never typed in a drawing. */
+.slot{display:inline-flex;align-items:center;gap:4px;font:600 11px/1 var(--f-ui);padding:4px 6px;border-radius:4px;border:1px dashed currentColor;opacity:.85;white-space:nowrap;vertical-align:middle;font-weight:400;letter-spacing:0}
+.slot.big{font-size:13px;padding:6px 8px}
+.hero-n{font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.08}
+.hero-n .rf{font-size:19px}.hero-n .rf svg{width:18px;height:18px}
+
+/* ───────── form rows: label left, one answer pill right ───────── */
+.frow{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 14px}
+.frow .l{flex:1;min-width:0;font-weight:500}
+.frow .l small{display:block;font-size:12px;color:var(--ink3);font-weight:400}
+.ans{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 12px;border-radius:var(--r-sm);background:var(--tile);font-size:14px;max-width:56%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.ans svg{color:var(--acc)}
+.sw2{width:44px;height:26px;border-radius:99px;background:var(--wash);position:relative;flex:none}
+.sw2::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:99px;background:var(--card);border:1px solid var(--line)}
+.sw2.on{background:var(--acc)}.sw2.on::after{left:21px;border-color:transparent;background:var(--on-acc)}
+.inp{display:flex;align-items:center;gap:8px;min-height:52px;padding:0 14px;border-radius:var(--r-sm);background:var(--card);border:1px solid var(--line);font-size:16px}
+.inp.focus{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.inp.bad{border-color:var(--danger)}
+.inp .ph{color:var(--ink3)}
+.caret{width:1.5px;height:20px;background:var(--acc)}
+.pillin{display:flex;align-items:center;gap:8px;height:44px;padding:0 6px 0 14px;border-radius:999px;background:var(--card);border:1px solid var(--line);flex:1;min-width:0;font-size:15px;color:var(--ink3)}
+
+/* ───────── 2 · Pop-up: ONE backdrop (dim + 6px blur), page behind inert + locked ───────── */
+.ov{position:absolute;inset:0;z-index:50;display:flex;flex-direction:column;justify-content:flex-end}
+.ov .bd{position:absolute;inset:0;background:var(--scrim);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.sheet{position:relative;background:var(--card);border-radius:var(--r-lg) var(--r-lg) 0 0;box-shadow:var(--shadow);display:flex;flex-direction:column;max-height:92%;min-height:50%}
+.app.dark .sheet,.app.dark .menu,.app.dark .rise{border:1px solid var(--line);border-bottom:0}
+.sheet.auto{min-height:0}
+.grab{width:36px;height:4px;border-radius:9px;background:var(--line);margin:8px auto 0;flex:none}
+.sh-h{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 20px;flex:none}
+.sh-h h2{flex:1;font-size:19px;font-weight:700;letter-spacing:-.01em;min-width:0}
+.sh-b{padding:4px 20px 16px;display:flex;flex-direction:column;gap:12px;overflow:hidden;flex:1;min-height:0}
+.sh-f{padding:8px 20px 16px;display:flex;flex-direction:column;gap:8px;flex:none}
+.rise{position:absolute;inset:0;z-index:55;background:var(--page);display:flex;flex-direction:column}
+.rise .rb{display:flex;align-items:center;gap:4px;min-height:60px;padding:0 12px 0 8px;flex:none;background:var(--glow);border-bottom:1px solid var(--line)}
+.rise .rb h2 small{display:block;font-size:12px;font-weight:400;color:var(--ink3)}
+.rise .rb h2{flex:1;font-size:17px;font-weight:700}
+.menu{position:absolute;z-index:56;background:var(--card);border-radius:var(--r-md);box-shadow:var(--shadow);border:1px solid var(--line);padding:6px;min-width:220px}
+.mi{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:var(--r-sm);font-size:15px}
+.mi.on{font-weight:700}.mi.on svg:last-child{color:var(--acc)}.mi .sp{flex:1}
+.mi.hov{background:var(--tile)}
+@container (min-width:700px){
+  .ov{flex-direction:row;justify-content:flex-end;align-items:stretch}
+  .sheet{border-radius:var(--r-lg) 0 0 var(--r-lg);width:352px;max-height:none;min-height:0;height:100%}
+  .sheet.auto{height:100%}
+  .grab{display:none}
+  .app.dark .sheet{border-bottom:1px solid var(--line);border-right:0}
+  .ov.cw{justify-content:center;align-items:center}
+  .ov.cw .sheet{height:auto;width:min(400px,90%);border-radius:var(--r-lg)}
+  .app.dark .ov.cw .sheet{border:1px solid var(--line)}
+}
+.ov.c{justify-content:center;align-items:center;flex-direction:column}
+.ov.c .sheet{min-height:0;height:auto;width:min(340px,calc(100% - 48px));border-radius:var(--r-lg)}
+.app.dark .ov.c .sheet{border:1px solid var(--line)}
+.ov.c .grab{display:none}
+.behind{filter:none}
+
+/* ───────── 4 · states: empty / error / failed read never look alike ───────── */
+.empty{display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:20px 18px}
+.empty h3{font-size:17px;font-weight:700}
+.err{display:flex;flex-direction:column;gap:12px;padding:18px;border-radius:var(--r-md);border:1px solid var(--line);background:var(--card)}
+.err .b3{display:flex;flex-direction:column;gap:8px}
+.err .b3>div{display:flex;gap:10px;align-items:flex-start;font-size:14px}
+.err .b3 svg{margin-top:2px}
+.err .b3 .x{color:var(--danger)}.err .b3 .k{color:var(--ok)}
+.rf{display:inline-flex;align-items:center;gap:6px;color:var(--ink2);font-weight:600;font-size:13px;white-space:nowrap}
+.rf svg{color:var(--warn)}
+.rfrow{display:flex;align-items:center;gap:12px;padding:14px}
+.rfrow .t{flex:1;min-width:0}.rfrow .t b{display:block}.rfrow .t span{font-size:13px;color:var(--ink3)}
+.offbar{display:flex;align-items:center;gap:8px;justify-content:center;height:32px;font-size:13px;font-weight:600;background:var(--wash);color:var(--ink2);flex:none}
+
+/* ───────── 5 · loading: Ghost (known words show at once; unknown = grey + the one Sheen loop) ───────── */
+.sk{display:block;border-radius:var(--r-xs);background:var(--wash);position:relative;overflow:hidden;height:12px}
+.sk::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgb(255 255 255/.55) 50%,transparent 70%);transform:translateX(-100%);animation:sheen var(--sheen) linear infinite}
+.app.dark .sk::after{background:linear-gradient(100deg,transparent 30%,rgb(255 255 255/.09) 50%,transparent 70%)}
+@keyframes sheen{to{transform:translateX(100%)}}
+@media (prefers-reduced-motion:reduce){.sk::after{animation:none}.btn,.ib,.row{transition:none}}
+
+/* ───────── 6 · toast: from the bottom, above the thumb row; not a layer, no backdrop ───────── */
+.toast{position:absolute;left:50%;transform:translateX(-50%);bottom:var(--tb,84px);z-index:60;display:flex;align-items:center;gap:8px;min-height:48px;max-width:calc(100% - 32px);width:max-content;padding:6px 8px 6px 16px;border-radius:999px;background:var(--acc);color:var(--on-acc);font-size:14px;font-weight:500;box-shadow:var(--shadow)}
+.toast>span{padding-right:8px}
+.toast .btn{height:34px;background:#fff;color:#2C2A29;font-weight:700;font-size:13px;padding:0 14px}
+.toast.bad{background:#7A1A15;color:#fff}
+.toast.note{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+@container (min-width:1000px){.toast{bottom:24px;left:calc(50% + 128px)}}
+
+/* folds: one open at a time */
+.fold{display:flex;align-items:center;gap:12px;min-height:56px;padding:0 14px}
+.fold .t{flex:1;min-width:0}.fold .t b{font-weight:600;display:block}.fold .t>span{font-size:13px;color:var(--ink3);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fold-b{padding:0 14px 14px;display:flex;flex-direction:column;gap:10px}
+.kv{display:flex;justify-content:space-between;gap:12px;font-size:14px;padding:6px 0}
+.kv span:first-child{color:var(--ink3)}
+.kv+.kv{border-top:1px solid var(--line)}
+/* K4 step */
+.step{flex:1;min-height:0;display:flex;flex-direction:column;padding:8px 20px 0;gap:16px}
+.step .of{font-size:13px;color:var(--ink3);font-weight:600}
+.step h2{font-size:22px;font-weight:700;letter-spacing:-.015em;line-height:1.15}
+.opt{display:flex;align-items:center;gap:12px;min-height:56px;padding:0 16px;border-radius:var(--r-md);border:1px solid var(--line);background:var(--card);font-weight:600}
+.opt.on{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.opt .sp{flex:1}.opt.on svg:last-child{color:var(--acc)}
+.prog{height:3px;background:var(--wash);border-radius:9px;overflow:hidden}.prog i{display:block;height:100%;background:var(--ink);border-radius:9px}
+.center{flex:1;display:flex;flex-direction:column;justify-content:center;gap:16px;padding:24px 20px}
+.spark{display:block;width:100%;height:44px}
+.ph{background:var(--wash);border-radius:var(--r-md);position:relative;overflow:hidden}
+.ph.photo{background:linear-gradient(180deg,var(--wash),var(--tile))}
+.ph .pl{position:absolute;left:10px;bottom:8px;font:10px var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink3)}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.col-g{display:flex;flex-direction:column;gap:12px}
+.rowf{display:flex;align-items:center;gap:8px}
+.sp{flex:1}
+.ctr{text-align:center;align-items:center}
+.scrollfade{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:12px}
+.pinbadge{position:absolute;z-index:70;font:10px/1 var(--f-mono);background:#111;color:#fff;border-radius:99px;padding:4px 6px;letter-spacing:.04em}
+/* ───────── T-Public (HOUSE Part H): static, light only, one terracotta button ───────── */
+.pub .pbar{height:56px;display:flex;align-items:center;gap:8px;padding:0 8px 0 4px;flex:none;background:var(--page)}
+.pub .pbar .wm{font-weight:800;letter-spacing:.15em;font-size:15px}
+.pub .pbar .sp{flex:1}
+.pub .pbar .lk{display:none;gap:20px;font-size:14px;font-weight:500;color:var(--ink2);margin-left:24px}
+.pub .signin{display:inline-flex;align-items:center;height:44px;padding:0 16px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--line);font-size:14px;font-weight:600}
+.pscroll{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:24px;padding:0 16px 16px}
+.pscroll>*{flex:none}
+.hero{position:relative;border-radius:var(--r-lg);overflow:hidden;aspect-ratio:358/420;max-height:460px;background:linear-gradient(180deg,var(--wash) 30%,#6b5a4a 100%);display:flex;flex-direction:column;justify-content:flex-end;padding:20px;color:#fff}
+.hero.short{aspect-ratio:358/330}
+.hero .pl{position:absolute;left:14px;top:12px;font:10px var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink3)}
+.hero::after{content:"";position:absolute;inset:40% 0 0;background:linear-gradient(180deg,rgb(24 19 17/0),rgb(24 19 17/.78))}
+.hero>*{position:relative;z-index:1}
+.hero .kick{font:10.5px var(--f-mono);letter-spacing:.16em;text-transform:uppercase;margin-bottom:8px}
+.hero h1{font-size:34px;line-height:1.05;letter-spacing:-.025em;font-weight:700;text-wrap:balance}
+.hero p{font-size:15px;margin-top:8px;opacity:.92}
+.fine{font-size:12.5px;color:var(--ink3);text-align:center}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;height:32px;padding:0 12px;border-radius:var(--r-sm);background:var(--sec);font-size:13.5px;white-space:nowrap}
+.shead{display:flex;align-items:baseline;gap:12px}.shead h2{font-size:19px;font-weight:700;letter-spacing:-.01em;flex:1}.shead a,.shead span{font-size:13px;color:var(--link);font-weight:600;white-space:nowrap}
+.shelf{display:flex;gap:12px;overflow:hidden;margin-right:-16px}
+.shelf>div{flex:none;width:150px}
+.shelf .ph{aspect-ratio:4/5;margin-bottom:8px}
+.shelf b{display:block;font-size:14px;font-weight:600}.shelf span{font-size:12.5px;color:var(--ink3)}
+.plan{display:flex;align-items:center;gap:12px;padding:14px 0;border-top:1px solid var(--line)}
+.plan:last-child{border-bottom:1px solid var(--line)}
+.plan .t{flex:1;min-width:0}.plan .t b{display:block;font-weight:700}.plan .t span{font-size:13px;color:var(--ink2)}
+.plan .p{font-size:17px;font-weight:700}
+.pclose{display:flex;flex-direction:column;gap:12px;align-items:stretch;text-align:center;padding:12px 0}
+.pclose h2{font-size:28px;line-height:1.08;font-weight:700;letter-spacing:-.02em;text-wrap:balance}
+.pfoot{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 20px;font-size:13px;color:var(--ink3);padding:8px 0;border-top:1px solid var(--line)}
+.pfoot span{min-height:44px;display:inline-flex;align-items:center}
+.psticky{flex:none;padding:8px 16px 12px;background:var(--page);border-top:1px solid var(--line)}
+@container (min-width:600px){
+  .pscroll{padding:0 max(16px,calc((100% - 720px)/2)) 16px}
+  .hero{aspect-ratio:16/9}.hero.short{aspect-ratio:16/7}
+  .pub .btn.web{width:auto;min-width:280px;align-self:center}
+  .shelf{margin-right:0}.shelf>div{flex:1;width:auto}
+  .pub .pbar{padding:0 max(16px,calc((100% - 720px)/2))}
+}
+@container (min-width:1000px){.pub .pbar .lk{display:flex}.pub .pbar .menu-b{display:none}}
+
+/* ───────── T-Guest: the Event Hub. Theme = couple data; never the app look ───────── */
+.hub{font-family:var(--f-ui)}
+.hub .hserif{font-family:var(--f-hub);font-weight:600;letter-spacing:0}
+.hcover{flex:none;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:28px 20px 20px}
+.hcover .ov1{font:10.5px var(--f-mono);letter-spacing:.16em;text-transform:uppercase;color:var(--ink3)}
+.hcover .mono{width:64px;height:64px;border-radius:999px;border:1px solid var(--line);display:grid;place-items:center;font-family:var(--f-hub);font-size:22px}
+.hcover h1{font-family:var(--f-hub);font-size:40px;line-height:1;font-weight:600}
+.hcover .dt{font-size:14px;color:var(--ink2)}
+.hhead{flex:none;display:flex;align-items:center;gap:4px;min-height:56px;padding:0 12px 0 4px}
+.hhead h1{font-family:var(--f-hub);font-size:26px;font-weight:600;flex:1;min-width:0}
+.hbody{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:14px;padding:0 16px 16px}
+.hbody>*{flex:none}
+.hnav{flex:none;display:flex;padding:6px 8px 8px;background:var(--glass);border-top:1px solid var(--line)}
+.hnav .c{flex:1;height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;color:var(--ink3);border-radius:999px}
+.hnav .c.on{background:var(--ink);color:var(--page);font-weight:700}
+@container (min-width:600px){.hbody,.hcover{padding-left:max(16px,calc((100% - 560px)/2));padding-right:max(16px,calc((100% - 560px)/2))}.hhead{padding:0 max(12px,calc((100% - 580px)/2))}.hnav{justify-content:center}.hnav .c{flex:0 0 120px}}
+
+#v-q:checked~.sw label[for=v-q]{background:var(--b-panel);color:var(--b-fg)}
+#v-q:checked~.vq{display:block}
+.sw{flex-wrap:wrap;border-radius:22px}
+.sw label[for=v-q]::after{content:attr(data-n);margin-left:8px;font:11px/1 var(--f-mono);padding:3px 6px;border-radius:99px;background:var(--b-acc);color:var(--b-panel)}
+.p8-src{font-size:13px;color:var(--b-mute);max-width:78ch;margin:4px 0 12px}
+.p8-fq{list-style:none;counter-reset:fq;padding:0;margin:8px 0 0;max-width:92ch;border-top:1px solid var(--b-line)}
+.p8-fq>li{counter-increment:fq;padding:14px 0 14px 44px;border-bottom:1px solid var(--b-line);position:relative}
+.p8-fq>li::before{content:counter(fq);position:absolute;left:0;top:14px;width:30px;height:30px;border-radius:99px;display:grid;place-items:center;font:700 14px/1 var(--f-ui);background:var(--b-fg);color:var(--b-panel)}
+.p8-q{display:flex;gap:8px 12px;align-items:baseline;flex-wrap:wrap;font-size:16px}
+.p8-fq dl{display:grid;grid-template-columns:120px 1fr;gap:6px 12px;margin:8px 0 0;font-size:14px}
+.p8-fq dt{font:11px/1.6 var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--b-mute)}
+.p8-fq dd{margin:0}
+@media (max-width:640px){.p8-fq dl{grid-template-columns:1fr;gap:2px}.p8-fq dd{margin-bottom:6px}}
+.p8-who{display:grid;grid-template-columns:1fr 1fr;gap:0;border:1px solid var(--b-line);border-radius:12px;margin:12px 0;max-width:92ch;font-size:14px}
+.p8-who>div{padding:12px 16px}.p8-who>div+div{border-left:1px solid var(--b-line)}
+.p8-who b{display:block;font:11px/1 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--b-mute);font-weight:400;margin-bottom:6px}
+.p8-routes td:nth-child(2),.p8-routes td:nth-child(3){white-space:normal;overflow-wrap:anywhere}
+.p8-routes td:first-child{white-space:nowrap}
+.p8-h{font-size:17px;margin:24px 0 4px}
+/* pieces these boards add on top of the 6 Dec sheet (drawings only) */
+.seg{display:inline-flex;background:var(--sec);border-radius:var(--r-full);padding:3px;flex:none}
+.seg span{display:inline-flex;align-items:center;height:34px;padding:0 12px;border-radius:var(--r-full);font-size:13px;font-weight:600;color:var(--ink3);white-space:nowrap}
+.seg .on{background:var(--ink);color:var(--page)}
+.scroll{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:12px;padding:0 16px 16px}
+.scroll>*{flex:none}
+@container (min-width:1000px){.scroll{padding:0 32px 24px}.scroll.narrow{max-width:824px}}
+.backlink{display:inline-flex;align-items:center;gap:4px;min-height:44px;font-size:13px;color:var(--ink3);font-weight:600}
+
+.idx a span+span{color:var(--b-acc);font:11px var(--f-mono)}
+.notes h3 a{text-decoration:none}.notes h3 a:hover{text-decoration:underline}
+.lead{max-width:74ch;color:var(--b-mute);margin:0 0 8px}
+.cov td:first-child{white-space:normal}</style></head><body><div class="wrap">
+<div class="bh" style="margin-top:20px"><h1>Phase 8 · the missing layouts</h1><span class="tag">Hosts · events · suppliers</span><span class="tag draft">Drawings · not yet approved</span></div>
+<p class="lead">8 Dec 2026. The consolidation plan (PR #8867, § 3 "Phase 8") moves about 176 old-look screens onto shared layouts. Fable drew 25 boards on 6 Dec. The plan lists the layouts that had <b>no board yet</b>; Phase 8 stalls without them. These eight boards are those layouts, for the three areas the owner put first on 8 Dec: <i>"focus on the user, events, and suppliers first"</i>. Drawing and plan only: no app code is touched.</p>
+<p class="lead">Every board opens on <b>Proposed</b>: Full, Empty, Failed read and Loading at 375 and at 1440, in light and in dark. <b>Now</b> shows the 6 Dec audit shots. <b>Routes and notes</b> lists the real routes it carries. <b>Owner questions</b> holds the function questions, apart from look choices.</p>
+
+<section class="sec"><h2>The eight new boards</h2><p>Each line: the layout, what it carries, and how many function questions wait on the owner.</p><div class="idx"><a href="layout-chat-thread.html"><i>01</i><b>The chat thread</b><span>Host ↔ supplier, the supplier’s side, event group chats, and the supplier’s client page</span><span>7 owner questions</span></a><a href="layout-shop-editor.html"><i>02</i><b>The one shop editor</b><span>Shop › Your page and Shop › Your details become one editor behind the Shop tab</span><span>6 owner questions</span></a><a href="layout-start-flow.html"><i>03</i><b>The one start flow</b><span>A new host makes an event from any door through one creator; a new supplier opens a shop</span><span>6 owner questions</span></a><a href="layout-sample-event.html"><i>04</i><b>The sample event</b><span>Maria and Jose: the landing, the hosts’ five tabs, and a guest’s Event Hub, with nothing saved</span><span>6 owner questions</span></a><a href="layout-photo-gallery.html"><i>05</i><b>Photo gallery</b><span>9 kept screens: host Memories and Life-Flash, five supplier galleries, the guest pool</span><span>7 owner questions</span></a><a href="layout-lock-card.html"><i>06</i><b>Add-on or lock card</b><span>8 kept screens: the host add-on pages and Live Watch, the Apple unlock, a supplier Toolkit item (three are retired and one is not a lock card)</span><span>12 owner questions</span></a><a href="layout-qr-share-card.html"><i>07</i><b>QR or share-link card</b><span>6 kept screens: the host’s invite, crew pairing, Papic code and Refer; the supplier’s Add a client and My QRs</span><span>5 owner questions</span></a><a href="layout-home-dashboard.html"><i>08</i><b>Home dashboard</b><span>6 kept screens: My Home, the event’s Today, the supplier’s Today and Shop tabs (the admin catalogue waits)</span><span>0 owner questions</span></a></div></section>
+
+<section class="sec"><h2>The build plan</h2><p>Batches in the plan's order (supplier → payments and receipts → host → guest), the screens in each, and what blocks it: <a href="PLAN.md"><b>PLAN.md</b></a>.</p></section>
+
+<section class="sec"><h2>What the plan asked for, and where it is</h2><p>The "Still to draw" list of the plan, line by line.</p>
+<div class="tw"><table class="map cov"><thead><tr><th>The plan's line</th><th>Board</th><th>Note</th></tr></thead><tbody>
+<tr><td>One chat thread</td><td><a href="layout-chat-thread.html">1 · The chat thread</a></td><td>Plan question 30: “drawing first, built last”.</td></tr><tr><td>The one shop editor</td><td><a href="layout-shop-editor.html">2 · The one shop editor</a></td><td></td></tr><tr><td>One start flow</td><td><a href="layout-start-flow.html">3 · The one start flow</a></td><td>Plan question 29: “drawing first, after the guided first login (#8863) lands”.</td></tr><tr><td>The sample event</td><td><a href="layout-sample-event.html">4 · The sample event</a></td><td>Plan questions 14 and 15. Your word: “stay but update it”.</td></tr><tr><td>Photo gallery (9 kept screens)</td><td><a href="layout-photo-gallery.html">5 · Photo gallery</a></td><td></td></tr><tr><td>Add-on or lock card (8 kept screens)</td><td><a href="layout-lock-card.html">6 · Add-on or lock card</a></td><td></td></tr><tr><td>QR or share-link card (6 kept screens)</td><td><a href="layout-qr-share-card.html">7 · QR or share-link card</a></td><td></td></tr><tr><td>Home dashboard (6 kept screens)</td><td><a href="layout-home-dashboard.html">8 · Home dashboard</a></td><td></td></tr>
+<tr><td>The one sign-in door (question 32)</td><td>Not drawn</td><td>Skipped on purpose: the owner likes the shipped sign-in. It needs its own word from him before any drawing.</td></tr>
+<tr><td>Pricing (the stale board)</td><td>Not drawn</td><td>Public. Waits with the other public layouts.</td></tr>
+<tr><td>Public and admin layouts</td><td>Not drawn</td><td>The owner put hosts, events and suppliers first. Board 8 lists <code>/admin/catalogue</code> as a route only.</td></tr>
+</tbody></table></div></section>
+
+<section class="sec"><h2>Every owner question, in one list</h2><p>Function questions only. Each has what ships today and a recommendation. The same questions sit on their boards, with the frames they are about. A question the plan already raised carries a tag saying so. The numbers are the ones <a href="PLAN.md">PLAN.md</a> uses.</p><div class="notes" style="max-width:none"><h3><a href="layout-chat-thread.html">1 · The chat thread</a></h3><ol class="p8-fq" style="counter-reset:fq 0"><li><div class="p8-q"><b>The supplier’s client page: turn its seven pages into seven folds on one page?</b><span class="tag">The plan raises this</span></div><dl><dt>Ships today</dt><dd>The chat is the page. Four boxes and “More” open Details, Book & Budget, Schedule, Files, Hub and Report over it. No tab row is drawn. You ruled this on 19–20 Nov.</dd><dt>Recommended</dt><dd><b>No. Keep the chat as the home. Use folds only inside Details and Book & Budget.</b> Seven folds would make the chat one fold among seven and undo your ruling. The alternative is drawn so you can compare.</dd></dl></li><li><div class="p8-q"><b>Does the Samahan community chatroom move onto this thread?</b></div><dl><dt>Ships today</dt><dd>It is a separate feed with its own table: no live updates, receipts, cards or report.</dd><dt>Recommended</dt><dd><b>No. It stays its own page.</b> Moving it adds five behaviours it never had. That is a new build, not a layout move.</dd></dl></li><li><div class="p8-q"><b>Give event group chats the ⋯ menu with “Report this conversation” and “Leave this chat”?</b></div><dl><dt>Ships today</dt><dd>A group chat has no menu. Hosts leave by pressing their own face in the strip.</dd><dt>Recommended</dt><dd><b>Yes.</b> App Store review expects a way to report inside every group chat. Your own note says Report and Block ship first if review flags groups.</dd></dl></li><li><div class="p8-q"><b>Give hosts the kind chips (All · Decisions · Forms · Money · Dates · Files) the supplier’s client chat has?</b></div><dl><dt>Ships today</dt><dd>Only the supplier’s client chat has them. Hosts get the Files clip.</dd><dt>Recommended</dt><dd><b>Not now.</b> It is a new host feature, not a layout. It can follow as its own build.</dd></dl></li><li><div class="p8-q"><b>One list beside the thread on a desktop, for every chat including groups?</b></div><dl><dt>Ships today</dt><dd>Two list pieces with different chips for suppliers and hosts; none beside a group.</dd><dt>Recommended</dt><dd><b>Yes: the Chats list, with “All · Unread”.</b> One list, one set of chips. The quote and booked chips stay on the Suppliers and Clients tabs where they already are.</dd></dl></li><li><div class="p8-q"><b>Two lines of words: “Our team reviews every report within 24 hours.” and “Couples are told to report a supplier who asks for these.”</b></div><dl><dt>Ships today</dt><dd>Both ship as written.</dd><dt>Recommended</dt><dd><b>Change to “Our team reviews every report.” and “Hosts are told to report a supplier who asks for these.”</b> The first is a speed promise the word rules ban. The second names couples where every host is meant.</dd></dl></li><li><div class="p8-q"><b>Add an offline bar to the chat?</b></div><dl><dt>Ships today</dt><dd>None. A failed send says “Not sent” with “Try again”, and the chat catches up when the line returns.</dd><dt>Recommended</dt><dd><b>No.</b> What ships is honest already. A bar is new behaviour.</dd></dl></li></ol><h3><a href="layout-shop-editor.html">2 · The one shop editor</a></h3><ol class="p8-fq" style="counter-reset:fq 7"><li><div class="p8-q"><b>One way of saving for the whole shop. Which?</b><span class="tag">Plan question 8</span></div><dl><dt>Ships today</dt><dd>Three: the Shop tab saves at once, Your page waits for Apply, Your details saves when a row closes.</dd><dt>Recommended</dt><dd><b>Every part saves when it closes, with a small “Saved” toast. No Apply button.</b> It is what two of the three already do, and a supplier never loses a change by leaving. The other answer (keep Apply for cover, colour, pinned review and stories) is drawn as the Alternative frame.</dd></dl></li><li><div class="p8-q"><b>If saving is instant, the plan is asked at the part, not at Apply. OK?</b></div><dl><dt>Ships today</dt><dd>A ◆ part can be tried freely; Apply asks for the plan. Nothing asks today, because the plan gate is off.</dd><dt>Recommended</dt><dd><b>Yes. Saving a ◆ part without the plan opens the house lock for that part.</b> The lock already ships and already reads the plan and price. Nothing changes while the gate is off.</dd></dl></li><li><div class="p8-q"><b>One address: /vendor-dashboard/shop stays; Your page and Your details forward into it?</b><span class="tag">Plan question 8</span></div><dl><dt>Ships today</dt><dd>Three addresses, plus two risen copies.</dd><dt>Recommended</dt><dd><b>Yes.</b> Every old link and #anchor keeps landing on its part, so no email, row or notification breaks.</dd></dl></li><li><div class="p8-q"><b>Move the parts that are not the shop page out of the editor and into Settings: Deep Search, the same-day and social switches, and “What each plan adds”?</b></div><dl><dt>Ships today</dt><dd>They sit in Your details and Your page beside the page’s own parts.</dd><dt>Recommended</dt><dd><b>Yes. Keep “How clients pay you” and “Something wrong?” in the editor.</b> A supplier looks for those two while setting up the shop. The rest are account choices.</dd></dl></li><li><div class="p8-q"><b>The supplier’s own website link and the search line are edited but never shown on the shop page. Keep the fields?</b></div><dl><dt>Ships today</dt><dd>The link is stored and shown nowhere (your ruling: never show links). The line is used only in search results.</dd><dt>Recommended</dt><dd><b>Drop the website link field from the editor. Keep the search line, named for what it does.</b> Asking for something we never show wastes a step and suggests a promise.</dd></dl></li><li><div class="p8-q"><b>Opening hours, FAQs, policies and social links do not exist. Add any of them now?</b></div><dl><dt>Ships today</dt><dd>No field, no section on the public page.</dd><dt>Recommended</dt><dd><b>No, not in this merge.</b> Each is new data and a new public section. The merge should not grow the page.</dd></dl></li></ol><h3><a href="layout-start-flow.html">3 · The one start flow</a></h3><ol class="p8-fq" style="counter-reset:fq 13"><li><div class="p8-q"><b>Let a Get-together start with no account, like every other type?</b></div><dl><dt>Ships today</dt><dd>/onboarding/simple sends a signed-out visitor to sign in first.</dd><dt>Recommended</dt><dd><b>Yes. It joins the one creator.</b> The North Star says a host starts with no account. This is the only start that breaks it.</dd></dl></li><li><div class="p8-q"><b>Make the wedding a type inside the one creator, and forward /onboarding/wedding into it?</b><span class="tag">Plan question 29</span></div><dl><dt>Ships today</dt><dd>Its own wizard, with its own code that creates the event.</dd><dt>Recommended</dt><dd><b>Yes, after #8863 merges.</b> After #8863 both runs are who · when · where. Two copies of the same three steps will drift.</dd></dl></li><li><div class="p8-q"><b>Ask “When is it?” for every type?</b></div><dl><dt>Ships today</dt><dd>A Get-together on most presets is never asked its date.</dd><dt>Recommended</dt><dd><b>Yes. Only the simple shape may skip it, as today.</b> An event with no date shows nothing on Today, the countdown or the calendar.</dd></dl></li><li><div class="p8-q"><b>Ask “Who is it for?” once, on the type picker only?</b></div><dl><dt>Ships today</dt><dd>Asked on the picker and again by some flows.</dd><dt>Recommended</dt><dd><b>Yes.</b> The picker already carries the answer into the flow.</dd></dl></li><li><div class="p8-q"><b>/open-shop: four steps, as the 6 Dec board drew it?</b><span class="tag">The plan raises this</span></div><dl><dt>Ships today</dt><dd>Two steps, approved 2 Dec: your shop (name, service, city, mobile, start year), then your account (sign-in, role).</dd><dt>Recommended</dt><dd><b>Keep the two steps. If you want one question per step, make it five (drawn as B), never four.</b> Four steps only works by moving the mobile number, start year and role to after the shop opens. You put the start year into sign-up on 1 Dec because shops were being held out of features without it.</dd></dl></li><li><div class="p8-q"><b>Use the short run (who · when · where) for every new event, not only a host’s first?</b></div><dl><dt>Ships today</dt><dd>After #8863 the short run is for a first event. A later event still gets the long wizard, which offers Papic and Setnayan AI before creating.</dd><dt>Recommended</dt><dd><b>Yes. The rest is already the setup rows on Today.</b> One flow for every event. Note it moves the Papic and Setnayan AI offer from before creating to Today.</dd></dl></li></ol><h3><a href="layout-sample-event.html">4 · The sample event</a></h3><ol class="p8-fq" style="counter-reset:fq 19"><li><div class="p8-q"><b>Which Maria and Jose is the one sample?</b></div><dl><dt>Ships today</dt><dd>Two: the tour’s database event (35 guests, fixed date) and /sample’s fixtures (50 guests, rolling date).</dd><dt>Recommended</dt><dd><b>The /sample fixtures.</b> They already follow your rulings of 2 Nov: 50 guests, always three months away. The 3D room and the invitation then read the same sample.</dd></dl></li><li><div class="p8-q"><b>The hosts’ view: look only first, then edit-and-reset later?</b></div><dl><dt>Ships today</dt><dd>Not built. You ruled visitors can view and edit, and it resets when the browser closes.</dd><dt>Recommended</dt><dd><b>Yes: look only first, edit-and-reset as its own later build.</b> Look-only lets the tour forward sooner. Edit-and-reset needs a sandbox for every save and is a much larger build.</dd></dl></li><li><div class="p8-q"><b>Sample shops for Maria and Jose do not exist. Build them, and show one plain line until then?</b></div><dl><dt>Ships today</dt><dd>None in production. The tour shows “ranked 0 suppliers” and “0 found”.</dd><dt>Recommended</dt><dd><b>Yes to both.</b> You ruled sample shops for this event only. Until they exist, a zero shown as a result breaks the honest-state rule.</dd></dl></li><li><div class="p8-q"><b>The live tour’s date is 12 December 2026. Fix it now, before the rest?</b></div><dl><dt>Ships today</dt><dd>A fixed date, four days away.</dd><dt>Recommended</dt><dd><b>Yes. Read the rolling date now, as a small fix on its own.</b> From next week the tour describes a wedding that has already happened.</dd></dl></li><li><div class="p8-q"><b>Explore’s door says “Walk through a real wedding”. Change the word?</b></div><dl><dt>Ships today</dt><dd>“Walk through a real wedding →”, leading to a sample.</dd><dt>Recommended</dt><dd><b>Yes: “Walk through a sample wedding”.</b> It states something untrue.</dd></dl></li><li><div class="p8-q"><b>Where does a visitor find the sample once it is on?</b></div><dl><dt>Ships today</dt><dd>The tour is reached only from Explore. /sample has no door. You ruled “just do not add buttons” on 5 Nov.</dd><dt>Recommended</dt><dd><b>Keep today’s one door on Explore and point it at /sample. Decide any front-page door with the public batch.</b> It adds no button now, and the public layouts wait anyway.</dd></dl></li></ol><h3><a href="layout-photo-gallery.html">5 · Photo gallery</a></h3><ol class="p8-fq" style="counter-reset:fq 25"><li><div class="p8-q"><b>One albums list for a supplier: show the event’s name, or only “type · venue · month”?</b><span class="tag">Plan question 9</span></div><dl><dt>Ships today</dt><dd>“Albums by event” shows the couple’s event name and says “Only you see these”. “Their work” hides names on purpose and shows “type · venue · month”.</dd><dt>Recommended</dt><dd><b>Show the event name on this private list, with “type · venue · month” under it.</b> A supplier finds an album by the client. Anything that reaches the public page keeps no names, as today.</dd></dl></li><li><div class="p8-q"><b>Before the old Galleries page forwards into Memories, where do its three extra doors go: the Live Watch recording, Photo delivery and Guest Stories?</b><span class="tag">Plan question 3</span></div><dl><dt>Ships today</dt><dd>Memories has no door to any of the three. /galleries is the only place that lists them.</dd><dt>Recommended</dt><dd><b>Add them as rows in the Memories ⚙ sheet, each shown only when it has something to open.</b> No door is lost, and the first screen stays the photos.</dd></dl></li><li><div class="p8-q"><b>Challenge photos: open a photo in the house viewer with a Save button?</b></div><dl><dt>Ships today</dt><dd>A tap opens the raw file in a new browser tab. There is no Save.</dd><dt>Recommended</dt><dd><b>Yes.</b> The page says the photos are “Yours to use”, so saving one is the job.</dd></dl></li><li><div class="p8-q"><b>Guest “everyone’s photos”: let a tap open the photo large, with “I’m in this” as the one button?</b></div><dl><dt>Ships today</dt><dd>A tile cannot be opened. The chip on the tile is the only control.</dd><dt>Recommended</dt><dd><b>Yes, in the guest batch.</b> A guest cannot tell if they are in a 119 px tile.</dd></dl></li><li><div class="p8-q"><b>Memories says “3 months after the event we keep the 720p copy”. The rule is 3, 6 or 12 months by plan. Read the months from the plan?</b></div><dl><dt>Ships today</dt><dd>A typed “3 months” in the ⚙ sheet and in Download all.</dd><dt>Recommended</dt><dd><b>Yes, read it from the event’s plan.</b> A typed number is a promise that is wrong for two of the three paid plans.</dd></dl></li><li><div class="p8-q"><b>Life-Flash shows the first 48 moments and stops. Add “Show more”?</b></div><dl><dt>Ships today</dt><dd>No way to see moment 49.</dd><dt>Recommended</dt><dd><b>Yes, one “Show more” button under the cards.</b> It is behind a switch today, so this can wait for the switch.</dd></dl></li><li><div class="p8-q"><b>Moodboard library: keep delete as one photo at a time?</b></div><dl><dt>Ships today</dt><dd>One photo, with a confirm: “This cannot be undone.”</dd><dt>Recommended</dt><dd><b>Yes, keep it single. No bulk delete there.</b> A deleted asset leaves couples’ mood boards for good.</dd></dl></li></ol><h3><a href="layout-lock-card.html">6 · Add-on or lock card</a></h3><ol class="p8-fq" style="counter-reset:fq 32"><li><div class="p8-q"><b>The house rule for a lock is problem, solution, preview, price, one button. The 16 Nov card has no “problem” line. Add one?</b></div><dl><dt>Ships today</dt><dd>The 16 Nov card: promise, one line, price, one button, “What you’ll have”. The house lock with a problem line is used inside supplier tools.</dd><dt>Recommended</dt><dd><b>No. Build it as drawn.</b> You approved it on 8 Dec. The promise is the solution and “What you’ll have” is the preview. Supplier feature locks keep their problem line.</dd></dl></li><li><div class="p8-q"><b>One way to buy every host add-on: the button opens Event services, then the pay page?</b></div><dl><dt>Ships today</dt><dd>Live Watch does this. The other add-on pages’ “Get · ₱…” opens the feature’s own page, which sells it again.</dd><dt>Recommended</dt><dd><b>Yes.</b> One place to buy (your ruling of 23 Nov). It removes a step for Setnayan AI and the rest.</dd></dl></li><li><div class="p8-q"><b>Live Watch shows up to four buttons. Keep one?</b><span class="tag">Ruling L8, 2 Sep</span></div><dl><dt>Ships today</dt><dd>“Go live with one camera — included” first, then “Add Live Watch”, “Add hosted channel” and the YouTube “Connect”.</dd><dt>Recommended</dt><dd><b>One filled button, “Unlock Live Watch”. The free single-camera go-live stays as a quiet line under it. The hosted channel and Connect move into the control room’s channel step.</b> The 16 Nov card has one button. The free go-live is a promise on the price page, so it must stay reachable.</dd></dl></li><li><div class="p8-q"><b>Remove the “Web V1” pill and the “Build state … rolls out as the streaming infrastructure comes online” line from the page that sells Live Watch?</b></div><dl><dt>Ships today</dt><dd>Both are shown beside the buy button.</dd><dt>Recommended</dt><dd><b>Yes, remove both.</b> It tells a buyer the product is not finished. If multi-camera streaming is not live, the page should not sell it.</dd></dl></li><li><div class="p8-q"><b>The fine print says “no refunds: if you cannot use it, its value becomes Papic credits for this event”. Is that the rule?</b></div><dl><dt>Ships today</dt><dd>The sentence is on the Live Watch page. I could not find the decision behind it.</dd><dt>Recommended</dt><dd><b>Confirm it or remove it.</b> It is a money promise. It should not stand on one page without a ruling.</dd></dl></li><li><div class="p8-q"><b>When a plan already includes the add-on, say so on the card with one line?</b></div><dl><dt>Ships today</dt><dd>Event Ultra includes Live Watch; Pro and Ultra include some supplier tools. No page says so before purchase.</dd><dt>Recommended</dt><dd><b>Yes: “Included in” and the ONE plan, read from the catalogue.</b> Decision E6 of 6 Dec. A host on that plan should never see a price for something they have.</dd></dl></li><li><div class="p8-q"><b>The Apple unlock: the address says Pro, the screen says “Event Plus”. Which name?</b></div><dl><dt>Ships today</dt><dd>The route is /apple-pro. The screen sells “Event Plus” through an Apple product whose id says pro.</dd><dt>Recommended</dt><dd><b>Show the name of the plan the purchase really grants, read from the plan list.</b> A person must get the plan the button names.</dd></dl></li><li><div class="p8-q"><b>Alaala (“Your wedding, kept alive.”) is listed with the lock cards but sells nothing. Take it off this layout?</b></div><dl><dt>Ships today</dt><dd>A story page with numbered chapters and links. No price, no button, no lock. It shows a chip for the retired Music Maker.</dd><dt>Recommended</dt><dd><b>Yes. Leave it as shipped for now and remove the Music Maker chip; decide later whether it forwards into Memories.</b> Putting it on a lock card would invent a product.</dd></dl></li><li><div class="p8-q"><b>Control room status: keep “On air” and “Off air”, or change to “Live” and “Not live”?</b><span class="tag">Plan question</span></div><dl><dt>Ships today</dt><dd>“On air”, “Off air” and “Not checked”, on five screens and in the banners.</dd><dt>Recommended</dt><dd><b>Keep “On air” and “Off air”.</b> The words are true and already consistent. A rename touches five screens for no gain.</dd></dl></li><li><div class="p8-q"><b>Is ending a live final? Should “End broadcast” ask first?</b><span class="tag">Plan question</span></div><dl><dt>Ships today</dt><dd>It ends at once. That video is closed and its stream key is deleted. The host can press Go live again, which starts a new video and a new link.</dd><dt>Recommended</dt><dd><b>Yes, ask once: “End the broadcast? Guests stop watching now. You can go live again later; it starts a new video.”</b> The stream cannot be resumed, so it is the kind of step that asks. “Cannot be undone” would be untrue, because a new one can start.</dd></dl></li><li><div class="p8-q"><b>Tell guests when the live has ended?</b></div><dl><dt>Ships today</dt><dd>A guest with the page open sees no change. The block still says to check back a little later.</dd><dt>Recommended</dt><dd><b>Yes: “The live has ended. Thank you for watching.”</b> The page already knows it ended. It just does not say it.</dd></dl></li><li><div class="p8-q"><b>The retired Video booth template page promises a shipped vinyl floor sticker. Is that still sent?</b></div><dl><dt>Ships today</dt><dd>“Physical X-mark floor sticker (50×50 cm vinyl, shipped 3–5 days)” on a product that is retired.</dd><dt>Recommended</dt><dd><b>Remove the line unless stickers are really sent.</b> Owning events still read this page.</dd></dl></li></ol><h3><a href="layout-qr-share-card.html">7 · QR or share-link card</a></h3><ol class="p8-fq" style="counter-reset:fq 44"><li><div class="p8-q"><b>Move the four host screens onto the shared card? It adds a Share button and the full-screen “Hold it up to the scanner” view to pages that do not have them.</b></div><dl><dt>Ships today</dt><dd>Host pages offer Copy link and Download QR only. Share and the full-screen plate exist on the supplier card.</dd><dt>Recommended</dt><dd><b>Yes.</b> A host sends the link far more often than they print it. The crew pairing code gets Save only, because it is not a link.</dd></dl></li><li><div class="p8-q"><b>Regenerate the crew pairing code: ask first, the same way the invite does?</b></div><dl><dt>Ships today</dt><dd>Invite asks “Regenerate your invite QR?”. The crew pairing page regenerates at once.</dd><dt>Recommended</dt><dd><b>Yes, add the same confirm.</b> A crew that paired this morning would be cut off by one stray tap.</dd></dl></li><li><div class="p8-q"><b>Refer a couple promises “Your perk is on its way” and “You both received a perk”. What is the perk?</b></div><dl><dt>Ships today</dt><dd>The words promise a perk. No page names it, and the programme is behind a switch.</dd><dt>Recommended</dt><dd><b>Name the perk before the switch goes on, or change the lines to say only what happened (“Booked their first service”).</b> An unnamed reward is a promise we cannot be held to.</dd></dl></li><li><div class="p8-q"><b>Show how many times a code was scanned?</b></div><dl><dt>Ships today</dt><dd>No screen shows it. Nothing records a scan count.</dd><dt>Recommended</dt><dd><b>Not now.</b> It needs a new record and reader. Views this week already reads on the supplier’s Shop tab.</dd></dl></li><li><div class="p8-q"><b>Papic “One code for everyone”: say on the page that resetting it happens in Invite your guests?</b></div><dl><dt>Ships today</dt><dd>The page has no reset. Resetting the invite link also kills this poster, and the page does not say so.</dd><dt>Recommended</dt><dd><b>Yes, one row: “Reset this code” that opens Invite your guests.</b> A printed poster that stops working at the door is the worst failure here.</dd></dl></li></ol><h3><a href="layout-home-dashboard.html">8 · Home dashboard</a></h3><ol class="p8-fq" style="counter-reset:fq 49"></ol></div></section>
+
+<section class="sec"><h2>The 25 boards of 6 Dec</h2><p>They live in the specs corpus, not in this repository: <code>Setnayan-specs/prototypes/house_templates_2026-12-06/</code>. The links open each file on GitHub. To see them drawn, open the same file from a checkout of the corpus. None is approved yet. One difference to know: the 6 Dec shells draw the event tabs as Hub then Memories; these eight boards draw the shipped order, Today · Guests · Suppliers · Memories · Hub.</p><div class="notes" style="max-width:none"><h3>A · Shared pieces</h3><div class="idx"><a href="https://github.com/iscasasola/Setnayan-specs/blob/main/prototypes/house_templates_2026-12-06/piece-button.html"><i>6 Dec</i><b>Button</b><span><code>piece-button.html</code></span></a><a href="https://github.com/iscasasola/Setnayan-specs/blob/main/prototypes/house_templates_2026-12-06/piece-popup.html"><i>6 Dec</i><b>Pop-up</b><span><code>piece-popup.html</code></span></a><a href="https://github.com/iscasasola/Setnayan-specs/blob/main/prototypes/house_templates_2026-12-06/piece-confirm.html"><i>6 Dec</i><b>Confirm sheet</b><span><code>piece-confirm.html</code></span></a><a href="https://github.com/iscasasola/Setnayan-specs/blob/main/prototypes/house_templates_2026-12-06/piece-states.html"><i>6 Dec</i><b>Empty, error and failed read</b><span><code>piece-states.html</code></span></a><a href="https://github.com/iscasasola/Setnayan-specs/blob/main/prototypes/house_templates_2026-12-06/piece-loading.html"><i>6 Dec</i><b>Loading</b><span><code>piece-loading.html</code></span></a><a href="https://github.com/iscasasola/Setnayan-specs/blob/main/prototypes/house_templates_2026-12-06/piece-toast.html"><i>6 Dec</i><b>Toast</b><span><code>piece-toast.html</code></span></a></div><h3>B · Page templates</h3><div class="idx"><a href="https://github.com/iscasasola/Setnayan-specs/blob/main/prototypes/house_templates_2026-12-06/template-public.html"><i>6 Dec</i><b>T-Public</b><span><code>template-public.html</code></span></a><a href="https://github.com/iscasasola/Setnayan-specs/blob/main/prototypes/house_templates_2026-12-06/template-host.html"><i>6 Dec</i><b>T-Host</b><span><code>template-host.html</code></span></a><a href="https://github.com/iscasasola/Setnayan-specs/blob/main/prototypes/house_templates_2026-12-06/template-supplier.html"><i>6 Dec</i><b>T-Supplier</b><span><code>template-supplier.html</code></span></a><a href="https://github.com/iscasasola/Setnayan-specs/blob/main/prototypes/house_templates_2026-12-06/template-guest.html"><i>6 Dec</i><b>T-Guest</b><span><code>template-guest.html</code></span></a><a href="https://github.com/iscasasola/Setnayan-specs/blob/main/prototypes/house_templates_2026-12-06/template-admin.html"><i>6 Dec</i><b>T-Admin</b><span><code>template-admin.html</code></span></a></div><h3>C · Layouts</h3><div class="idx"><a href="https://github.com/iscasasola/Setnayan-specs/blob/main/prototypes/house_templates_2026-12-06/layout-list-row-sheet.html"><i>6 Dec</i><b>List with a row sheet</b><span><code>layout-list-row-sheet.html</code></span></a><a href="https://github.com/iscasasola/Setnayan-specs/blob/main/prototypes/house_templates_2026-12-06/layout-record-folds.html"><i>6 Dec</i><b>One record with folds</b><span><code>layout-record-folds.html</code></span></a><a href="https://github.com/iscasasola/Setnayan-specs/blob/main/prototypes/house_templates_2026-12-06/layout-settings-form.html"><i>6 Dec</i><b>Settings form</b><span><code>layout-settings-form.html</code></span></a><a href="https://github.com/iscasasola/Setnayan-specs/blob/main/prototypes/house_templates_2026-12-06/layout-join-accept.html"><i>6 Dec</i><b>Join / accept card</b><span><code>layout-join-accept.html</code></span></a><a href="https://github.com/iscasasola/Setnayan-specs/blob/main/prototypes/house_templates_2026-12-06/layout-step-setup.html"><i>6 Dec</i><b>Step-by-step setup</b><span><code>layout-step-setup.html</code></span></a><a href="https://github.com/iscasasola/Setnayan-specs/blob/main/prototypes/house_templates_2026-12-06/layout-maker-tool.html"><i>6 Dec</i><b>Maker / full-screen tool</b><span><code>layout-maker-tool.html</code></span></a><a href="https://github.com/iscasasola/Setnayan-specs/blob/main/prototypes/house_templates_2026-12-06/layout-guest-hub-page.html"><i>6 Dec</i><b>Guest Event Hub page</b><span><code>layout-guest-hub-page.html</code></span></a><a href="https://github.com/iscasasola/Setnayan-specs/blob/main/prototypes/house_templates_2026-12-06/layout-live-control.html"><i>6 Dec</i><b>Live control room</b><span><code>layout-live-control.html</code></span></a><a href="https://github.com/iscasasola/Setnayan-specs/blob/main/prototypes/house_templates_2026-12-06/layout-public-story.html"><i>6 Dec</i><b>Public story / landing</b><span><code>layout-public-story.html</code></span></a><a href="https://github.com/iscasasola/Setnayan-specs/blob/main/prototypes/house_templates_2026-12-06/layout-directory.html"><i>6 Dec</i><b>Directory / search results</b><span><code>layout-directory.html</code></span></a><a href="https://github.com/iscasasola/Setnayan-specs/blob/main/prototypes/house_templates_2026-12-06/layout-numbers.html"><i>6 Dec</i><b>Numbers and insights</b><span><code>layout-numbers.html</code></span></a><a href="https://github.com/iscasasola/Setnayan-specs/blob/main/prototypes/house_templates_2026-12-06/layout-public-shop.html"><i>6 Dec</i><b>Public shop page</b><span><code>layout-public-shop.html</code></span></a><a href="https://github.com/iscasasola/Setnayan-specs/blob/main/prototypes/house_templates_2026-12-06/layout-print-sheet.html"><i>6 Dec</i><b>Print sheet</b><span><code>layout-print-sheet.html</code></span></a><a href="https://github.com/iscasasola/Setnayan-specs/blob/main/prototypes/house_templates_2026-12-06/layout-pricing.html"><i>6 Dec</i><b>Pricing (stale: still draws the removed quiz)</b><span><code>layout-pricing.html</code></span></a></div></div></section>
+</div></body></html>

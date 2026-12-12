@@ -70,7 +70,8 @@ export async function InquiriesSection({ search }: { search: InquiriesSearch }) 
   const [names, team, branchesRead, cardsRead, cutsRead, settingRead] = await Promise.all([
     fetchVendorRoleNames(supabase, shopId),
     fetchVendorTeam(admin, shopId),
-    admin.from('vendor_branches').select('branch_id, branch_label').eq('parent_vendor_profile_id', shopId).is('cancelled_at', null),
+    // Accepted branches only (owner 8 Dec 2026): a branch request takes no inquiries yet.
+    admin.from('vendor_branches').select('branch_id, branch_label').eq('parent_vendor_profile_id', shopId).eq('review_state', 'accepted').is('cancelled_at', null),
     admin.from('vendor_services').select('vendor_service_id, title, branch_id, is_active').eq('vendor_profile_id', shopId).order('created_at', { ascending: true }),
     admin.from('vendor_inquiry_split_cuts').select('vendor_service_id, branch_id, event_type, vendor_team_member_id, from_prefix, to_prefix').eq('vendor_profile_id', shopId),
     admin.from('platform_settings').select('inquiry_split_own_enough').eq('id', 1).maybeSingle(),

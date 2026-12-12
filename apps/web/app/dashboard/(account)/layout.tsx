@@ -98,6 +98,7 @@ export default async function AccountDashboardLayout({
     // This literal exists BECAUSE a read failed — it measured nothing, and
     // saying so is what stops the library reporting that you host no events.
     eventsMeasured: false,
+    accountMeasured: false,
     context: { hasVendor: false, vendorName: null, isAdmin: false, canOpenShop: false, shops: [] },
   };
   const [{ unreadCount }, switcherData, dependentsControlOn, requestsWaiting, discoverOpen, navSlots] = await Promise.all([

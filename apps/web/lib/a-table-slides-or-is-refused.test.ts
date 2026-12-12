@@ -6,7 +6,7 @@
  * Holds, in the one editor (`seating-editor.tsx`):
  *   1. A single table dropped too close SLIDES to the shipped `nearestFree` spot — only when that spot is within
  *      `SLIDE_MAX_M` (1.5 m, the drawing's own) AND the same drop oracle (`firstDropViolation`) passes it. Otherwise the
- *      named refusal (`showRejectDrop`) and the snap-back stand. A joined set keeps the refusal (it moves as one).
+ *      named refusal (`sayDropRefused`, one line) and the snap-back stand. A joined set keeps the refusal (it moves as one).
  *   2. A Square's + (a bigger table) runs the same rule before it saves: slide close by, or "No room for a bigger table
  *      here", and nothing is written.
  *   3. A turn with no room stays refused with its reason (`rotationBlocked`, one write in `commitRotation`).
@@ -31,7 +31,7 @@ test('1 · a single table dropped too close slides to the nearest free spot near
   assert.match(slide, /farM <= SLIDE_MAX_M && !firstDropViolation\(\[poseAt\(t, slid\.x, slid\.y, rectWH\)\]/, 'the slid spot is not re-checked by the drop oracle, or slides any distance');
   assert.match(slide, /dropHit = null;/, 'a good slide still refuses');
   const refuse = ED.slice(ED.indexOf('if (dropHit) {', at), ED.indexOf('if (dropHit) {', at) + 1400);
-  assert.match(refuse, /showRejectDrop\(dropHit\)/, 'a refused drop no longer says why');
+  assert.match(refuse, /sayDropRefused\(dropHit\)/, 'a refused drop no longer says why');
 });
 
 test('2 · a bigger Square keeps the walkway: it slides close by, or the + is refused with the reason and nothing saves', () => {

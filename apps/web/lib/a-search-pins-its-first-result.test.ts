@@ -223,11 +223,13 @@ test('3 · one mechanism: the riding row pins on every input, ThumbRow hands it 
   assert.equal((row.match(/onInput=\{onFieldInput\}/g) ?? []).length, 2, 'both field seats (input and node) must pin');
   // Every bottom search surface marks where its results draw — or its add when nothing matches.
   const MARKS: Array<[string, RegExp]> = [
-    ['app/dashboard/[eventId]/guests/_components/guests-screen.tsx', /data-plus-one-of=\{plusWords\?\.hostId\}\s+data-search-result=""/],
+    ['app/dashboard/[eventId]/guests/_components/guest-row-line.tsx', /data-plus-one-of=\{plusWords\?\.hostId\}\s+data-search-result=""/],
     // 2026-10-25 (search is the add): the typed results' first box — the Add and the other ways — is the first result;
     // with no hit, the box holding the Add AND the other ways is what pins above the band.
     ['app/dashboard/[eventId]/guests/_components/guests-screen.tsx', /data-typed-add="" data-search-result=""/],
-    ['app/dashboard/[eventId]/guests/_components/guests-screen.tsx', /<div data-search-none="">\s*<span className=\{styles\.acts\} data-fit-acts="">/],
+    // 10 Dec 2026 (the word bar): the Add rides the bar above the field, so with no hit the list's people-hits box is
+    // what pins above the band.
+    ['app/dashboard/[eventId]/guests/_components/guests-screen.tsx', /data-no-match="" data-search-none="">\s*<PeopleHits/],
     // Owner 3 Dec: retire the old bench — Suppliers' bottom search went with it; the approved Find searches with the
     // top SearchBox (a page address, `?q=`), which is not a bottom search band, so its line is retired.
     ['components/search-add-row.tsx', /data-search-add=""/],

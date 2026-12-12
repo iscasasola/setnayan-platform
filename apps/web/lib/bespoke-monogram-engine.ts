@@ -15,7 +15,7 @@
  */
 
 import type { BespokeStyleKey } from '@/lib/bespoke-monogram-shared';
-import { HOSTILE_SVG_PATTERNS } from '@/lib/monogram-svg-safe';
+import { monogramSvgMarkupAllowed } from '@/lib/monogram-svg-safe';
 
 /* ──────────────────────────────────────────────────────────────────────────
  * Prompt engineering
@@ -73,38 +73,9 @@ export function buildBespokePrompt(opts: {
 
 const MAX_SVG_BYTES = 400_000;
 
-// Any of these anywhere → reject. The vector model emits plain path stacks;
-// anything fancier is unexpected and untrusted.
-const FORBIDDEN = [
-  /<script/i,
-  /<foreignobject/i,
-  /<iframe/i,
-  /<embed/i,
-  /<object/i,
-  /<image/i,
-  /<use/i,
-  /<style/i,
-  /<animate/i,
-  /<set[\s>]/i,
-  /\son[a-z]+\s*=/i, // event handlers
-  /javascript:/i,
-  /href\s*=/i, // no hrefs of any kind (xlink included)
-  // url(...) only as a same-document fragment reference — the model fills
-  // shapes with internal gradients (fill="url(#Gradient2)" → a local
-  // <linearGradient>), which is inert. Anything else (http, //, data, blob)
-  // is an external reference → reject. The data-URI <img> render context
-  // blocks external loads anyway (secure static mode) — defense-in-depth.
-  /url\s*\(\s*(?!#)/i,
-  /data:/i, // no nested data URIs
-  // SEC-3 (2026-07-26): the list above is \s-separator-only and namespace-blind,
-  // so `<circle/onload=…>`, `<circle fill="x"onload=…>`, `<svg:script>` and
-  // `<desc><img/onerror=…>` all walked straight through it — which means the
-  // stored XSS did not even need the PostgREST column bypass, a crafted .svg
-  // through the upload button was enough. HOSTILE_SVG_PATTERNS is the hardened
-  // set the READ-time gate enforces; write and read must agree, or a couple
-  // saves a mark that then silently never renders. See lib/monogram-svg-safe.ts.
-  ...HOSTILE_SVG_PATTERNS,
-];
+// The element / attribute ALLOWLIST lives in lib/monogram-svg-safe.ts
+// (monogramSvgMarkupAllowed) and is the same rule the read gate applies, so a
+// mark this function stores is always a mark the guest pages will draw.
 
 /**
  * Validate + normalize a generated SVG. Returns the cleaned markup, or null
@@ -116,12 +87,11 @@ const FORBIDDEN = [
  */
 export function sanitizeBespokeSvg(raw: string): string | null {
   if (!raw || raw.length > MAX_SVG_BYTES) return null;
-  let svg = raw.replace(/^\s*<\?xml[^>]*\?>\s*/i, '').trim();
-  if (!svg.toLowerCase().startsWith('<svg')) return null;
-  if (!svg.toLowerCase().endsWith('</svg>')) return null;
-  for (const re of FORBIDDEN) {
-    if (re.test(svg)) return null;
-  }
+  let svg = raw
+    .replace(/^\s*<\?xml[^>]*\?>\s*/i, '')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .trim();
+  if (!monogramSvgMarkupAllowed(svg)) return null;
 
   // viewBox is required for responsive scaling.
   const vb = svg.match(/viewBox="0 0 (\d+(?:\.\d+)?) (\d+(?:\.\d+)?)"/);
@@ -136,7 +106,8 @@ export function sanitizeBespokeSvg(raw: string): string | null {
   });
 
   svg = stripCanvasBackground(svg, parseFloat(vb[1] ?? '0'), parseFloat(vb[2] ?? '0'));
-  return svg;
+  // The stored bytes are what the read gate sees: check the normalized output too.
+  return monogramSvgMarkupAllowed(svg) ? svg : null;
 }
 
 /**

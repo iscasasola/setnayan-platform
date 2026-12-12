@@ -5912,6 +5912,11 @@ html.dark [data-art='candlelight'] {
   opacity: 0;
   pointer-events: none;
 }
+/* The thumb is white (owner 10 Dec 2026, "ONE ORANGE PER SCREEN"). A track whose choices still paint their OWN accent
+   face (lib/maker-stage-room.ts, until they move) keeps an accent thumb, so its words never sit on white. */
+.group\/seg:has(> [class~='aria-pressed:bg-sn-accent']) > .sn-pill-thumb {
+  background-color: rgb(var(--sn-accent));
+}
 .sn-pill-thumb[data-pulse] {
   animation: sn-pill-press var(--sn-pill-dur) var(--sn-ease);
 }
@@ -8260,6 +8265,14 @@ html.dark :is(.m-btn-primary, .m-btn-orange, .sn-btn-primary) { color: rgb(var(-
 .sn-page-enter[data-enter='push-fwd'] { animation-name: sn-push-fwd; }
 .sn-page-enter[data-enter='push-back'] { animation-name: sn-push-back; }
 .sn-page-enter[data-enter='slide'] { animation: none; }
+/* ↔ A TAB'S PAGE THAT LANDED AFTER THE SHAPE BUDGET (10 Dec 2026): the slide was let go so the old page never froze
+ * (`SHAPE_BUDGET_MS`); the page comes in from the tab's side — the Slide's direction, at the Push's safe distance (a
+ * full-width offset would widen the page while it runs). Move, Settle, `backwards`, as every entrance.
+ * 🔒 app/_components/nav/a-tap-answers-at-once.test.ts */
+@keyframes sn-tab-in-fwd { from { opacity: 0; transform: translateX(clamp(24px, 30%, 96px)); } }
+@keyframes sn-tab-in-back { from { opacity: 0; transform: translateX(calc(-1 * clamp(24px, 30%, 96px))); } }
+.sn-page-enter[data-enter='tab-fwd'] { animation-name: sn-tab-in-fwd; }
+.sn-page-enter[data-enter='tab-back'] { animation-name: sn-tab-in-back; }
 
 /* 💬 AN OPEN CHAT THREAD DOES NOT RISE ON A PHONE (2026-10-29, one chat for both sides). The rise is a TRANSFORM, and
  * any transform on an ancestor is the containing block for a fixed child — so for those 400ms the thread's full-screen

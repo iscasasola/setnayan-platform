@@ -351,6 +351,8 @@ const nextConfig: NextConfig = {
   // Why, with the live measurement: lib/html-limited-bots.ts.
   htmlLimitedBots: HTML_LIMITED_BOTS,
   reactStrictMode: true,
+  // Security register Z2 (ZAP, 11 Dec 2026): do not announce the framework on every response.
+  poweredByHeader: false,
   pageExtensions:
     process.env.NODE_ENV === 'production' ? PAGE_EXTENSIONS : [...LAB_PAGE_EXTENSIONS, ...PAGE_EXTENSIONS],
   /*

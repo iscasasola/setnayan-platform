@@ -77,6 +77,7 @@ import { inviteGuestByEmailAction, releaseGuestClaim, updateGuest } from '../[gu
 import { invitationLinkOn } from '@/lib/invitation-link';
 import { seatWords, tableWords } from '@/lib/table-words';
 import { GuestSeatPreview } from './guest-seat-preview';
+import { GuestCardSeat } from './guest-card-seat';
 import { HOST_NOTE_MAX } from '@/lib/guest-host-note';
 import { COUNTED_FOR_ALL, NOT_COUNTED_ABOUT, NOT_COUNTED_FIELD, NOT_COUNTED_POSTED } from '@/lib/guest-not-counted';
 import { serviceHint } from '@/lib/supplier-count';
@@ -1060,16 +1061,17 @@ export function GuestCardBody({
               </p>
             ) : tables && !guest.passed_away && (guest.rsvp_status !== 'declined' || proxy?.namedByGuest) ? (
               <>
-                <K.Pick
-                  name="table_id"
-                  label="Table"
-                  value={seatTableId ?? ''}
-                  options={[
-                    { key: '', label: 'Not seated' },
-                    ...tables.map((t) => ({ key: t.tableId, label: tableWords(t.label) })),
-                  ]}
+                {/* 🪑 "Table 1 · Seat 2 · At their table: …" + Seating ›, the Table dropdown (kept) and Priority (seat plan 2a,
+                    drawing `guest-card-light`). Inside seating its picks wait for Done (`guest-card-seat.tsx`). */}
+                <GuestCardSeat
+                  guestId={guest.guest_id}
+                  seatedAt={seatedAt}
+                  seatNumber={typeof seatNumber === 'number' ? seatNumber : null}
+                  seatTableId={seatTableId}
+                  tables={tables}
+                  priority={guest.seating_priority ?? null}
+                  Pick={K.Pick}
                 />
-                <input type="hidden" name="table_posted" value="1" />
                 {/* 🪑 Who placed this seat (owner 2026-10-29, lib/seat-why.ts): "You placed Ana here · yesterday" ·
                     "Auto arrange placed Ana here · today". Not recorded → nothing. */}
                 {seatTableId && data.seatPlaced ? (

@@ -232,7 +232,7 @@ test('(6) the optional rows are under ONE fold "More for guests"; the live rows 
   assert.match(inside, /<p data-studio-live-line="" className="[^"]*text-warn-700">/, 'the line is not the quiet amber one');
   assert.doesNotMatch(hub.slice(hub.indexOf('const compactRows = ('), hub.indexOf('if (bare) return compactRows;')), /STUDIO_LIVE_LINE/, 'the ⚙ says the "right away" line twice (it is the group’s ⓘ there)');
   assert.match(hub, /\[&_\[data-hub-saves-immediately\]\]:hidden/, 'the address still says it a second time');
-  assert.match(tools, /export const STUDIO_LIVE_LINE = 'These change your Event Hub right away — not on ✓ Apply: the address, Go live, who can view, which version guests see, and the Event Bar\.';/);
+  assert.match(tools, /export const STUDIO_LIVE_LINE = 'These change your Event Hub right away — not on ✓ Done: the address, Go live, who can view, which version guests see, and the Event Bar\.';/);
   // Which rows are live is unchanged: the shipped actions, each as before.
   assert.match(hub, /updateLandingPageVisibility\(stayForm\(eventId, \{ visibility: next \}\)\)/);
   assert.match(hub, /setOpenBrowse\(stayForm\(eventId, \{ open_browse: writes\.openBrowse! \}\)\)/);

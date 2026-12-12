@@ -104,6 +104,7 @@ test('3 · drawn: every table a card — "Table 5 · 8 of 10", its faces, dotted
         renaming: () => null,
         tableTools: (k: string) => React.createElement('span', { 'data-test-tools': k }, 'Type ▾ − N +'),
         onDrop: () => {},
+        seatedTotal: 9,
       }),
     );
   const html = draw(true);
@@ -153,7 +154,11 @@ test('4 · the drag is THE shared one (edge scroll), "tap · move" stays beside 
   assert.match(LIST, /if \(target\) onDropRef\.current\(d\.id, target\);/);
   // tap · move: Swap / Seat picks them up; an empty seat or another guest tapped is where they go.
   assert.match(LIST, /onPick\(g\.id\);\s*close\(\);/, 'Move does not pick them up and bring back the cards');
-  assert.match(ED, /<SeatList[\s\S]{0,900}?onOpenGuest=\{tapFace\}[\s\S]{0,400}?onRemove=\{unseat\}\s*onSeatHere=\{tapBlank\}[\s\S]{0,300}?onDrop=\{dropSeat\}/, 'the list is not wired to the plan’s own moves');
+  // Seat plan 2a (10 Dec 2026): People IS the Guests list now — a row tap seats through the plan's own dropSeat (the
+  // whole party, the unit rule), and a face on the dark table bar unseats through it too.
+  const barSeat = ED.slice(ED.indexOf('const barSeat = '), ED.indexOf('const barAskView'));
+  assert.match(barSeat, /dropSeat\(/, 'the list is not wired to the plan’s own moves');
+  assert.match(ED.slice(ED.indexOf('onFace={(id) => {')), /^onFace=\{\(id\) => \{[\s\S]{0,160}?dropSeat\(id, \{ kind: 'unseated' \}\);/, 'a face on the bar does not unseat through the plan’s own moves');
   const drop = ED.slice(ED.indexOf('const dropSeat = '), ED.indexOf('const unitOfKey = '));
   assert.match(drop, /planSeatDrop\(/);
   assert.match(drop, /return unseat\(guestId\)/);

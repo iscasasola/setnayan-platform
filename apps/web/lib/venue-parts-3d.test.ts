@@ -474,7 +474,8 @@ test('the scene draws each divider (dashed open, a low airwall closed) and each 
     assert.ok((src.match(re)?.length ?? 0) >= 1, `${f}: a walk-in no longer starts on the seat’s side of a closed airwall`);
   }
   const lab = stripComments(readFileSync(join(__dirname, '../app/dashboard/[eventId]/seating/lab/_components/seating-lab-3d.tsx'), 'utf8'));
-  assert.equal(lab.match(/seatApproachPath\(walkInFrom\(parts3D, entranceWorld, pose\)/g)?.length, 2, 'the crowd or the guided walk starts at the entrance through a wall');
+  // 🔄 "Walk everyone in" left with the walk (owner 10 Dec 2026, DECISION_LOG 13cee0bf: 3D only turns); Guide me's walk stays.
+  assert.equal(lab.match(/seatApproachPath\(walkInFrom\(parts3D, entranceWorld, pose\)/g)?.length, 1, 'the guided walk starts at the entrance through a wall');
   assert.match(lab, /entrance=\{walker\.path\[0\] \?\? entranceWorld\}/, 'the guided walker stands at the entrance, not where its walk starts');
   assert.match(lab, /if \(walledApart\(parts3D, w, spot\)\) continue;/, 'a guest is sent to dance through a closed airwall');
   const guest = stripComments(readFileSync(join(__dirname, '../app/[slug]/venue/_components/guest-venue-3d.tsx'), 'utf8'));

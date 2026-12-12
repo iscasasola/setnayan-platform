@@ -21,6 +21,9 @@ export function labRoomOf(v: unknown): LabRoom {
 }
 
 let ROOM: LabRoom = LAB_JOINS_ROOM;
+/** 🐍 `&savedin=20x30` — the room the serpentine was SAVED in, before the room changed size (owner 11 Dec 2026: its pieces
+ *  came apart when the walls moved). Absent = saved in the room it is drawn in. */
+let SAVED_IN: LabRoom = LAB_JOINS_ROOM;
 const pct = (x: number, z: number) => worldToPctM(x, z, ROOM);
 
 function joinedSet(): EventTableRow[] {
@@ -60,7 +63,7 @@ function serpentine(seats: number, bend: SerpentineBend, sides: SerpentineSides)
   const scale = M_PER_PX;
   const poses = serpentineChainPoses({ x: -6.5, y: 3.2, rot: 0, scale }, n, bend);
   return poses.map((p, i) => {
-    const at = pct(p.x, p.y);
+    const at = worldToPctM(p.x, p.y, SAVED_IN);
     return {
       table_id: `lab-s-${i}`,
       public_id: `S89T-LABSERP0${i}`,
@@ -101,8 +104,9 @@ function moreRounds(n: number, taken: ReadonlyArray<{ x: number; y: number }>): 
   return out;
 }
 
-export function labJoinsRoom(opts: { serpSeats: number; bend: SerpentineBend; sides: SerpentineSides; room?: LabRoom; more?: number; few?: boolean }): { tables: EventTableRow[]; guests: SeatingGuest[]; room: LabRoom } {
+export function labJoinsRoom(opts: { serpSeats: number; bend: SerpentineBend; sides: SerpentineSides; room?: LabRoom; savedIn?: LabRoom; more?: number; few?: boolean }): { tables: EventTableRow[]; guests: SeatingGuest[]; room: LabRoom } {
   ROOM = opts.room ?? LAB_JOINS_ROOM;
+  SAVED_IN = opts.savedIn ?? ROOM;
   // 🔍 `&few=1` — the round table alone, in the middle (a small room that opens fitted).
   const set = opts.few ? [] : joinedSet();
   const serp = opts.few ? [] : serpentine(Math.max(1, Math.min(20, opts.serpSeats)), opts.bend, opts.sides);

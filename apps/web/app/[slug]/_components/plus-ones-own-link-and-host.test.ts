@@ -398,6 +398,7 @@ test('G · the list row draws its +N pill from the guest’s own row', () => {
   // ⤷ Maker PR 4f: the page's list is GuestsScreen; its row draws the "+N" pill
   // from the guest's own row (plusOneSeats), never from a filtered view. The
   // "+N (k named)" summary and its warning stay on the card and the lab rows above.
-  const screen = read(...G, '_components', 'guests-screen.tsx');
+  // Seat plan 2a (10 Dec 2026): the row lives in its own file (`GuestRowLine`, shared by Guests and the plan’s People step).
+  const screen = read(...G, '_components', 'guests-screen.tsx') + read(...G, '_components', 'guest-row-line.tsx');
   assert.match(screen, /const plus = plusOneSeats\(g\);/, 'the list row counts a +N some other way');
 });

@@ -326,7 +326,7 @@ export default async function VendorOverviewPage({
     return (
       <div className="mx-auto w-full max-w-xl px-4 py-4 sm:px-6 sm:py-10" data-today-read="failed">
         <p className="text-sn-14 text-[color:var(--m-slate-2)]">{shortDay(todayIso)}</p>
-        <PageMasthead title="Today" shown />
+        <PageMasthead title="Today" />
         <div className="sn-frame mt-3 p-4">
           <ErrorState
             title="Couldn’t read your list"

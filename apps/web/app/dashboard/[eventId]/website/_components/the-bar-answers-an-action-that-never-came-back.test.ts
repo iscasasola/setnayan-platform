@@ -16,7 +16,7 @@ import { HUB_DRAFT_SAVE_FAILED_MESSAGE, hubDraftAnswer, hubDraftOutcome, type Hu
 const BAR = readFileSync(join(process.cwd(), 'app', 'dashboard', '[eventId]', 'website', '_components', 'hub-draft-bar.tsx'), 'utf8');
 
 test('a request that never left is answered as a refusal, in the bar’s own words — for every intent the bar sends', async () => {
-  for (const intent of ['undo', 'apply', 'restore', 'reset', 'drop'] as const) {
+  for (const intent of ['apply', 'restore', 'reset', 'drop'] as const) {
     const r = await hubDraftAnswer(intent, async () => {
       throw new TypeError('Failed to fetch');
     });
@@ -28,9 +28,9 @@ test('a request that never left is answered as a refusal, in the bar’s own wor
 });
 
 test('an action that DID answer is handed back untouched — a refusal of its own included', async () => {
-  const ok: HubDraftActionResult = { ok: true, intent: 'undo', applied: 0, held: [] };
+  const ok: HubDraftActionResult = { ok: true, intent: 'restore', applied: 0, held: [] };
   const no: HubDraftActionResult = { ok: false, intent: 'apply', error: 'Pick the city or area from the list.' };
-  assert.equal(await hubDraftAnswer('undo', async () => ok), ok);
+  assert.equal(await hubDraftAnswer('restore', async () => ok), ok);
   assert.equal(await hubDraftAnswer('apply', async () => no), no);
 });
 
@@ -39,16 +39,16 @@ test('the bar sends every intent through it — no bare await of the action is l
   assert.ok(hook.length > 200, 'useDraftIntent was not found');
   /* The intent is read once, at the press (the wait for the page is started from it too — `lib/maker-settle.ts`). */
   assert.match(hook, /const intent = isHubDraftIntent\(fields\.intent\) \? fields\.intent : null;/);
-  /* (2026-10-13, `rd/maker-undo-instant`, `lib/an-older-undo-is-drawn-at-once.test.ts`): a ↺ the Maker DREW goes through
-     its own held door (`drawnIo`) — answered by the same `hubDraftAnswer`; every other intent is this unheld one. */
+  /* Every intent but ✓ Done goes through this unheld door (the drawn ↺'s own held door left with the Maker's Undo,
+     owner 10 Dec 2026). */
   assert.match(hook, /const r = await hubDraftAnswer\(intent, \(\) =>\s*makerSave\(\(\) => action\(eventId, fd\), \(\) => router\.refresh\(\), \{ held: false \}\),?\s*\);/);
-  assert.match(hook, /return hubDraftAnswer\('undo', \(\) => makerSave\(\(\) => action\(eventId, fd\), \(\) => router\.refresh\(\), \{ held: true, undo: 'noted' \}\)\);/, 'the drawn ↺ is answered, never thrown');
+  assert.doesNotMatch(hook, /hubDraftAnswer\('undo'/, 'the drawn ↺ is back');
   assert.doesNotMatch(hook, /await makerSave\(/, 'the action is awaited bare again — a throw takes the Maker down');
-  /* Three callers of the action in the whole bar, all in the hook and all answered: `slow` (Undo, Restore, Reset and the
-     sheet's × all use `run`), the drawn ↺'s `drawnIo`, and ✓ Apply's `applyHeld`. */
+  /* Two callers of the action in the whole bar, both in the hook and both answered: `slow` (Discard changes, Reset and
+     the sheet's × all use `run`) and ✓ Done's `applyHeld`. */
   /* (2026-10-15, rd/maker-fast-edits) …and ✓ Apply's own held door (`applyHeld`), answered by the same `hubDraftAnswer`. */
   assert.match(hook, /void hubDraftAnswer\('apply', \(\) => makerSave\(\(\) => action\(eventId, fd\), \(\) => router\.refresh\(\), \{ held: true, undo: 'noted' \}\)\)\.then\(/, 'Apply is answered, never thrown');
-  assert.equal((BAR.match(/\baction\(eventId, fd\)/g) ?? []).length, 3);
+  assert.equal((BAR.match(/\baction\(eventId, fd\)/g) ?? []).length, 2);
   assert.doesNotMatch(BAR.replace(/draftAction = hubDraftAction,/, ''), /hubDraftAction\(/, 'something in the bar calls the action around the hook');
   /* A real Maker hands no door: the default is the one server action. */
   assert.match(BAR, /draftAction = hubDraftAction,\s*\}: HubDraftBarProps\)/);

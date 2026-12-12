@@ -394,7 +394,9 @@ export async function signUp(formData: FormData) {
       // if it failed, the user's email isn't confirmed yet and the
       // immediate-sign-in path would 401. Fall through to the legacy
       // "check your email" redirect branch.
-      autoConfirmed = updateResult.status === 'fulfilled';
+      // With verification required nothing was confirmed, so this is never the sign-in-now path: the person is
+      // sent to "check your email" instead of a login box that would refuse them.
+      autoConfirmed = !isEmailVerificationRequired() && updateResult.status === 'fulfilled';
     } catch (err) {
       // Re-throw Next.js redirect/notFound control-flow errors so the caller
       // still navigates correctly. Anything else (admin env not configured,

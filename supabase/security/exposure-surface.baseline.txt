@@ -9,13 +9,13 @@
 # See README.md next to this file before changing it. Adding lines is a
 # WIDENING and fails CI; removing lines is a NARROWING and does not.
 #
-# facts: 8628
+# facts: 8641
 #   schema    4
 #   rls       0
 #   rlsforce  0
-#   tpriv     684
-#   col       6252
-#   policy    1243
+#   tpriv     685
+#   col       6262
+#   policy    1245
 #   view      10
 #   func      435
 #
@@ -532,6 +532,7 @@ tpriv	public.vendor_bot_config|anon	SIUD
 tpriv	public.vendor_bot_config|authenticated	SIUD
 tpriv	public.vendor_bot_replies|anon	SIUD
 tpriv	public.vendor_bot_replies|authenticated	SIUD
+tpriv	public.vendor_branch_papers|authenticated	S
 tpriv	public.vendor_branches|authenticated	SIUD
 tpriv	public.vendor_cake_makers|authenticated	S
 tpriv	public.vendor_calendar_blocks|anon	SD
@@ -5369,6 +5370,11 @@ col	public.vendor_bot_replies.message_id	anon=SIU authenticated=SIU
 col	public.vendor_bot_replies.thread_id	anon=SIU authenticated=SIU
 col	public.vendor_bot_replies.vendor_profile_id	anon=SIU authenticated=SIU
 col	public.vendor_bot_replies.was_llm	anon=SIU authenticated=SIU
+col	public.vendor_branch_papers.branch_id	anon=- authenticated=S
+col	public.vendor_branch_papers.created_at	anon=- authenticated=S
+col	public.vendor_branch_papers.doc_uploads	anon=- authenticated=S
+col	public.vendor_branch_papers.updated_at	anon=- authenticated=S
+col	public.vendor_branch_papers.vendor_profile_id	anon=- authenticated=S
 col	public.vendor_branches.branch_address	anon=- authenticated=SIU
 col	public.vendor_branches.branch_city	anon=- authenticated=SIU
 col	public.vendor_branches.branch_id	anon=- authenticated=SIU
@@ -5381,6 +5387,11 @@ col	public.vendor_branches.cancelled_at	anon=- authenticated=SIU
 col	public.vendor_branches.created_at	anon=- authenticated=SIU
 col	public.vendor_branches.included_in_plan	anon=- authenticated=SIU
 col	public.vendor_branches.parent_vendor_profile_id	anon=- authenticated=SIU
+col	public.vendor_branches.review_reason	anon=- authenticated=SIU
+col	public.vendor_branches.review_state	anon=- authenticated=SIU
+col	public.vendor_branches.review_submitted_at	anon=- authenticated=SIU
+col	public.vendor_branches.reviewed_at	anon=- authenticated=SIU
+col	public.vendor_branches.reviewed_by	anon=- authenticated=SIU
 col	public.vendor_cake_makers.options	anon=- authenticated=S
 col	public.vendor_cake_makers.updated_at	anon=- authenticated=S
 col	public.vendor_cake_makers.updated_by	anon=- authenticated=S
@@ -7880,6 +7891,8 @@ policy	public.vendor_bot_config|vendor_bot_config_read	mode=PERMISSIVE cmd=SELEC
 policy	public.vendor_bot_config|vendor_bot_config_write	mode=PERMISSIVE cmd=ALL roles=authenticated using=((vendor_profile_id IN ( SELECT current_vendor_ids('admin'::text) AS current_vendor_ids)) OR ( SELECT is_admin() AS is_admin)) check=((vendor_profile_id IN ( SELECT current_vendor_ids('admin'::text) AS current_vendor_ids)) OR ( SELECT is_admin() AS is_admin))
 policy	public.vendor_bot_replies|vendor_bot_replies_admin	mode=PERMISSIVE cmd=ALL roles=authenticated using=( SELECT is_admin() AS is_admin) check=( SELECT is_admin() AS is_admin)
 policy	public.vendor_bot_replies|vendor_bot_replies_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((vendor_profile_id IN ( SELECT current_vendor_ids('viewer'::text) AS current_vendor_ids)) OR ( SELECT is_admin() AS is_admin)) check=NULL
+policy	public.vendor_branch_papers|vendor_branch_papers_admin_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=( SELECT is_admin() AS is_admin) check=NULL
+policy	public.vendor_branch_papers|vendor_branch_papers_shop_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(vendor_profile_id IN ( SELECT current_vendor_ids('admin'::text) AS current_vendor_ids)) check=NULL
 policy	public.vendor_branches|vendor_branches_admin_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=( SELECT is_admin() AS is_admin) check=NULL
 policy	public.vendor_branches|vendor_branches_member_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(parent_vendor_profile_id IN ( SELECT current_vendor_ids('viewer'::text) AS current_vendor_ids)) check=NULL
 policy	public.vendor_branches|vendor_branches_vendor_access	mode=PERMISSIVE cmd=ALL roles=authenticated using=(parent_vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) check=(parent_vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids))

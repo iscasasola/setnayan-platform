@@ -69,7 +69,8 @@ test('every degraded fallback also reports that it measured nothing', () => {
 
 test('the anonymous fallback was already closed and stays closed', () => {
   const switcher = stripComments(
-    readFileSync(join(HERE, '..', 'app/_components/account-switcher/get-switcher-data.ts'), 'utf8'),
+    // The degraded fallback moved out of get-switcher-data.ts into its own builder (walk 8 Dec 2026, F1).
+    readFileSync(join(HERE, '..', 'app/_components/account-switcher/switcher-read-failed.ts'), 'utf8'),
   );
   assert.match(
     switcher,

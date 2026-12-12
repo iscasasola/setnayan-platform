@@ -1,15 +1,14 @@
 'use client';
 
-import { HUB_DRAFT_BAR_FIELD, MAKER_DRAFT_BAR_EVENT, MAKER_REFRESH_EVENT, announceUnheldWrite, keepCanvasForRender, makerSave, requestMakerRefresh } from '@/lib/maker-refresh';
-import { HUB_DRAFT_EXPECT_FIELD, onFirstUndoStep, undoJournal } from '@/lib/maker-drawn-undo';
+import { HUB_DRAFT_BAR_FIELD, MAKER_DRAFT_BAR_EVENT, MAKER_REFRESH_EVENT, keepCanvasForRender, makerSave, requestMakerRefresh } from '@/lib/maker-refresh';
+import { undoJournal } from '@/lib/maker-drawn-undo';
 import { MAKER_OPEN_RESET_EVENT } from './maker-open-reset';
 import { MAKER_PRESS_APPLY_EVENT, type MakerApplyOutcome, type MakerPressApplyDetail } from './maker-press-apply';
 import Link from 'next/link';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useTransition, type ReactNode } from 'react';
 import { Check, X } from 'lucide-react';
-import type { RiseRect } from '@/lib/rise-motion';
 import { hubDraftAction } from '../hub-draft-actions';
 import { MAKER_OPEN_PART_EVENT, useMaker } from '../../launch/_components/maker-context';
 import { DraftButton } from './hub-draft-button';
@@ -26,7 +25,6 @@ import {
   HUB_DROP_ALL_PRO,
   type HubDraftActionResult,
   type HubDraftBarLive,
-  type HubDraftHistoryRow,
   type HubDraftIntent,
   type HubDraftRefusal,
   type HubDraftSummary,
@@ -42,8 +40,9 @@ import { MAKER_BAR_PHONE } from '@/lib/maker-phone-room';
 import { IconPill } from '../../launch/_components/icon-pill';
 
 /**
- * THE DRAFT CONTROLS — Restore · Undo · Apply, ALWAYS VISIBLE at the upper
- * right of the Maker's toolbar (Event Hub Maker Phase 3). Mounted twice, once
+ * THE DRAFT CONTROLS — ✓ Done, ALWAYS VISIBLE at the right end of the Maker's
+ * toolbar (owner 10 Dec 2026: the seat plan's concept — Done, no Undo; it was
+ * Restore · Undo · Apply from 25 Sep, then ↶ · ✓ Apply). Mounted twice, once
  * for the phone top bar and once for the desktop row — CSS, not a
  * conditional, decides which copy shows — through the server `HubDraftDock`
  * (`launch/page.tsx` → `maker-shell.tsx`).
@@ -52,26 +51,8 @@ import { IconPill } from '../../launch/_components/icon-pill';
  *   <form …><HubDraftField /> … </form>   // an existing panel's form now saves
  *                                          // to the draft instead of going live
  *
- * 🔑 OWNER, 2026-09-25, ON THE LIVE MAKER: *"i thought there will be an action
- * buttons RESTORE/UNDO/APPLY on the upper right nav?"* → *"upper right of the
- * top nav"*. The Phase 2 dock answered with a "Draft" badge that vanished
- * entirely when there was nothing to do, and every real control sat one tap
- * deep in a `<details>` menu — on production that read as "Draft · No draft
- * — the preview is what guests see." with NOTHING to press. The three
- * buttons below never disappear; a button with nothing to do is DISABLED
- * and says why, on tap or hover, through an adjacent `InfoTip`
- * (`app/_components/info-tip.tsx`) — the same pairing `maker-play-menu.tsx`
- * uses for "Play this scene" with nothing selected.
- *
- * Reset (a confirm flow, never a single tap) and the outcome of the last
- * action stay behind ONE ⋯ — both are read AFTER pressing something, never
- * before, so hiding them costs nothing the owner asked to see.
- *
- * ✂ THE MAKER IN 4 (2026-10-02, approved design
- * `maker_in_four_2026-09-30_fable.html`, "⋯ › Restore"): Undo and Apply stay
- * in the bar, never hidden, exactly as above; Restore became a row of the
- * Maker toolbar's one ⋯ (registered from here, still switched off with its
- * reason), and this bar's own ⋯ button went — the toolbar has ONE ⋯.
+ * A button with nothing to do is DISABLED and says why, on tap or hover
+ * (owner 2026-09-25: the controls never disappear).
  *
  * 🔑 `DraftButton` LIVES IN ITS OWN MODULE (`hub-draft-button.tsx`), same
  * reason `HubDraftField` does (below): this file also imports `hubDraftAction`,
@@ -150,41 +131,11 @@ function heldLine(h: { label: string; reason: HubDraftRefusal }): string {
 }
 
 /** The intents the canvas RELOADS for (never drawn by the bridge): the page shows them seconds after the press. */
-const DRAFT_INTENT_RELOADS: readonly HubDraftIntent[] = ['undo', 'restore', 'reset', 'history'];
+const DRAFT_INTENT_RELOADS: readonly HubDraftIntent[] = ['restore', 'reset'];
 
-/* ↺ THE HISTORY LIST (owner 2026-11-09, Build 6 Lane F ruling 5) is LAZY — loaded at the first ↺, never in the Maker's
-   first load (`hub-history-sheet.tsx`). */
-type HistorySheetModule = typeof import('./hub-history-sheet');
-let historySheet: HistorySheetModule | null = null;
-let historySheetLoad: Promise<HistorySheetModule> | null = null;
-function loadHistorySheet(): Promise<HistorySheetModule> {
-  historySheetLoad ??= import('./hub-history-sheet').then((m) => (historySheet = m));
-  return historySheetLoad;
-}
-/* …warmed at idle once the Maker is up, as the drawn undo is (`onFirstUndoStep`): the first ↺ never waits for it. */
-if (typeof window !== 'undefined') {
-  const warm = () => void loadHistorySheet().catch(() => (historySheetLoad = null));
-  const idle = (window as { requestIdleCallback?: (fn: () => void, o?: { timeout: number }) => void }).requestIdleCallback;
-  if (idle) idle(warm, { timeout: 4000 });
-  else window.setTimeout(warm, 1500);
-}
-
-/* ↺ THE PRESS THAT DRAWS ITS OWN UNDO (`lib/maker-undo-run.ts`) is LAZY — warmed once the journal holds a step it
-   could draw (`onFirstUndoStep`), so the first ↺ never waits for it. Never in the Maker's first load. */
-type UndoRunner = typeof import('@/lib/maker-undo-run');
-let undoRunner: UndoRunner | null = null;
-let undoRunnerLoad: Promise<UndoRunner> | null = null;
-function loadUndoRunner(): Promise<UndoRunner> {
-  undoRunnerLoad ??= import('@/lib/maker-undo-run').then((m) => (undoRunner = m));
-  return undoRunnerLoad;
-}
-if (typeof window !== 'undefined') {
-  onFirstUndoStep(() => {
-    const idle = (window as { requestIdleCallback?: (fn: () => void) => void }).requestIdleCallback;
-    if (idle) idle(() => void loadUndoRunner());
-    else window.setTimeout(() => void loadUndoRunner(), 200);
-  });
-}
+/* ✓ DONE, NO UNDO (owner 10 Dec 2026, "Yes, build both" — drawing PR #8962): the Maker takes the seat plan's concept.
+   Every edit still saves into the draft as you type; ✓ Done puts the draft live and the couple keeps editing; Discard
+   changes (the shipped `restore`) is the one way back. The ↺ History list, its runner and every Undo went. */
 
 function useDraftIntent(eventId: string, action: HubDraftDoor) {
   const router = useRouter();
@@ -196,65 +147,14 @@ function useDraftIntent(eventId: string, action: HubDraftDoor) {
      the press until the page shows it (`lib/maker-settle.ts`) — watched OUTSIDE the transition below, which must end
      for the Maker's own render to commit. */
   const [settling, setSettling] = useState<HubDraftIntent | null>(null);
-  /* ↺ AN UNDO THE MAKER DRAWS ITSELF (`lib/maker-drawn-undo.ts` · `lib/maker-undo-run.ts`): the journal's newest step
-     is drawn backwards in this click, and its undo is a HELD save sent OUTSIDE the transition (whose `pending` would
-     grey ↺ for the whole round trip) — no whole-Maker render, no new canvas page, and the next ↺ is live at once.
-     The bar is busy only while the page itself still moves (a scene's redraw in place, ≈ 2 s). */
-  const drawnIo = () => ({
-    send: (expect: string | null) => {
-      const fd = new FormData();
-      fd.set('intent', 'undo');
-      fd.set(HUB_DRAFT_BAR_FIELD, '1');
-      if (expect) fd.set(HUB_DRAFT_EXPECT_FIELD, expect);
-      // one-render: keep (batched) — a Maker draft save goes through `lib/maker-refresh.ts`, which refreshes ONCE after the last save in flight; draft intents revalidate nothing.
-      return hubDraftAnswer('undo', () => makerSave(() => action(eventId, fd), () => router.refresh(), { held: true, undo: 'noted' }));
-    },
-    /* The server stepped back from a state the Maker did not draw: the first render after it is the truth (#6485). */
-    truth: () => {
-      announceUnheldWrite();
-      requestMakerRefresh();
-    },
-    answered: setResult,
-  });
-  const drawnUndo = (runner: UndoRunner): boolean => {
-    const drawn = runner.runDrawnUndo(drawnIo());
-    if (!drawn) return false;
-    /* A step drawn in full at once (a bridge message) keeps the bar as it is — no render in the press itself, so the
-       page's own frame paints first; a scene's redraw in place keeps ↺ busy until it is on screen. */
-    if (drawn.now) return true;
-    setSettling('undo');
-    void drawn.settle.then(() => setSettling(null));
-    return true;
-  };
-  const run = (fields: Record<string, string>) => {
+  /** Runs a draft act; the answer of a slow one comes back (the leave question's Discard leaves only once it landed). */
+  const run = (fields: Record<string, string>): Promise<HubDraftActionResult | null> => {
     const intent = isHubDraftIntent(fields.intent) ? fields.intent : null;
-    if (intent === 'undo') {
-      const top = undoJournal.top();
-      if (top !== null && top !== 'barrier') {
-        if (undoRunner) {
-          if (drawnUndo(undoRunner)) return;
-        } else {
-          /* Pressed before the runner came (it is warmed at the first step): "Undoing…" now, drawn when it lands. */
-          setSettling('undo');
-          void loadUndoRunner().then(
-            (runner) => {
-              setSettling(null);
-              if (!drawnUndo(runner)) slow(fields, intent);
-            },
-            () => {
-              setSettling(null);
-              slow(fields, intent);
-            },
-          );
-          return;
-        }
-      }
-    }
     if (intent === 'apply') {
       applyHeld(fields);
-      return;
+      return Promise.resolve(null);
     }
-    slow(fields, intent);
+    return slow(fields, intent);
   };
   /**
    * ✓ APPLY, ANSWERED AT ITS OWN WRITE (2026-10-15, `controller-2026-10-12/maker-speed/MEASURE.md`: Apply was an unheld
@@ -279,38 +179,36 @@ function useDraftIntent(eventId: string, action: HubDraftDoor) {
       setResult(r);
     });
   };
-  /** Undo · Restore · Reset · Apply the Maker did NOT draw: the page shows them after the render they bring. */
-  const slow = (fields: Record<string, string>, intent: HubDraftIntent | null) => {
-    const watch = intent && DRAFT_INTENT_RELOADS.includes(intent) ? canvasSettleWatch() : null;
-    if (watch) {
-      setSettling(intent);
-      void watch.done.then(() => setSettling(null));
-    }
-    start(async () => {
-      const fd = new FormData();
-      for (const [k, v] of Object.entries(fields)) fd.set(k, v);
-      /* ↺ The count comes back with the answer (`HUB_DRAFT_BAR_FIELD`), so ✓ shows this step before the render lands. */
-      if (watch) fd.set(HUB_DRAFT_BAR_FIELD, '1');
-      /* Undo · Restore · Reset · Apply are never drawn by the bridge: the
-         canvas reloads (double-buffered) for the render they bring — ONE render,
-         after the write, since the action no longer re-renders the Maker in its
-         own response for a draft-only intent. */
-      /* 📵 …and a request that never left (no signal) is ANSWERED, never thrown into this transition — a throw here
-         replaced the whole Maker with the app's error screen (`hubDraftAnswer`, measured 2026-10-11). */
-      /* (its own write leaves a barrier in the ↺ journal, like any unheld write — the trim below takes it off again) */
-      // one-render: keep (batched) — a Maker draft save goes through `lib/maker-refresh.ts`, which refreshes ONCE after the last save in flight; draft intents revalidate nothing.
-      const r = await hubDraftAnswer(intent, () => makerSave(() => action(eventId, fd), () => router.refresh(), { held: false }));
-      /* Refused: no render is coming — the bar is given back now, with the reason said beside ✓. */
-      if (!r.ok) watch?.cancel();
-      /* ↺ The journal follows the server: after a slow ↺, off its top (its own barrier first) until its newest step IS the server's state;
-         Restore and Apply leave no step of it standing. */
-      if (r.ok && intent === 'undo') undoJournal.trimTo(r.stamp ?? null);
-      /* ↺ A History row moves the draft along its timeline — no step the Maker drew stands where it was. */
-      if (r.ok && (intent === 'restore' || intent === 'apply' || intent === 'history')) undoJournal.clear();
-      setResult(r);
+  /** Discard changes · Reset · Done the Maker did NOT draw: the page shows them after the render they bring. */
+  const slow = (fields: Record<string, string>, intent: HubDraftIntent | null) =>
+    new Promise<HubDraftActionResult>((answered) => {
+      const watch = intent && DRAFT_INTENT_RELOADS.includes(intent) ? canvasSettleWatch() : null;
+      if (watch) {
+        setSettling(intent);
+        void watch.done.then(() => setSettling(null));
+      }
+      start(async () => {
+        const fd = new FormData();
+        for (const [k, v] of Object.entries(fields)) fd.set(k, v);
+        /* The count comes back with the answer (`HUB_DRAFT_BAR_FIELD`), so Done shows it before the render lands. */
+        if (watch) fd.set(HUB_DRAFT_BAR_FIELD, '1');
+        /* Discard changes · Reset · Done are never drawn by the bridge: the
+           canvas reloads (double-buffered) for the render they bring — ONE render,
+           after the write, since the action no longer re-renders the Maker in its
+           own response for a draft-only intent. */
+        /* 📵 …and a request that never left (no signal) is ANSWERED, never thrown into this transition — a throw here
+           replaced the whole Maker with the app's error screen (`hubDraftAnswer`, measured 2026-10-11). */
+        // one-render: keep (batched) — a Maker draft save goes through `lib/maker-refresh.ts`, which refreshes ONCE after the last save in flight; draft intents revalidate nothing.
+        const r = await hubDraftAnswer(intent, () => makerSave(() => action(eventId, fd), () => router.refresh(), { held: false }));
+        /* Refused: no render is coming — the bar is given back now, with the reason said beside ✓. */
+        if (!r.ok) watch?.cancel();
+        /* Discard changes and Done leave no step the Maker drew standing where it was. */
+        if (r.ok && (intent === 'restore' || intent === 'apply')) undoJournal.clear();
+        setResult(r);
+        answered(r);
+      });
     });
-  };
-  return { pending: pending || settling !== null, working: settling, result, run };
+  return { pending: pending || settling !== null, result, run };
 }
 
 function ResultLine({ result }: { result: HubDraftActionResult | null }) {
@@ -355,13 +253,11 @@ const quietButton =
   'inline-flex items-center rounded-full px-3 py-1.5 text-sm font-medium text-ink/70 hover:bg-ink/5';
 
 /**
- * THE MAKER TOOLBAR'S DRAFT CONTROLS — ↶ Undo and ✓ Apply always sit in the
- * bar as 44 px icons, Apply the filled wine circle wearing the count of changes
- * waiting, with the shell's 👁 Preview menu between them (`useMaker().previewMenu`;
- * owner 2026-10-04: ‹ Exit · stage · ↶ · 👁 · ✓N). Apply's first tap opens the
- * Apply sheet (`ApplyProSheet`) — only its labelled Apply publishes.
- * Restore is a row of Page ▾ ("Your Event Hub"): this bar registers it there
- * (`MakerState.draft`), so Page ▾ runs THIS act.
+ * THE MAKER TOOLBAR'S DRAFT CONTROLS — 👁 Preview and ✓ Done (owner 10 Dec 2026, the seat plan's concept; was
+ * ↶ Undo · ✓ Apply). Done is the bar's one accent button, its word beside ✓ and the count of changes waiting on its
+ * corner. Its first tap opens the Done sheet (`ApplyProSheet`) — only the sheet's labelled Done publishes, and the
+ * sheet's foot holds Discard changes (the shipped Restore). This bar registers Discard with the shell
+ * (`MakerState.draft`), so ⚙'s row and the ✕'s leave question run THIS act.
  *
  * The draft panel — Reset's confirm — has no button of its own: Page ▾ ›
  * "Reset this stage…" opens it. Reset uses the stage the couple is looking at
@@ -414,29 +310,12 @@ export function HubDraftToolbar({
   /* 💎 THE APPLY SHEET (owner 2026-09-28: *"need to upgrade to pro when clicked
      on apply and point out the effect chosen"*). Apply opens it — never the
      write — while the draft holds a Pro effect this event has not unlocked. */
-  const [sheetOpen, setSheetOpen] = useState(false);
-  /* ↺ THE HISTORY LIST — open, and the ↺'s rect it rose from (✕ falls back into it). */
-  const [historyFrom, setHistoryFrom] = useState<RiseRect | null | false>(false);
-  const [, setHistoryLoaded] = useState(0);
-  const openHistory = (button: HTMLElement | null) => {
-    const r = button?.getBoundingClientRect();
-    const from = r ? { left: r.left, top: r.top, width: r.width, height: r.height } : null;
-    if (historySheet) setHistoryFrom(from);
-    else void loadHistorySheet().then(() => {
-      setHistoryLoaded((n) => n + 1);
-      setHistoryFrom(from);
-    });
-  };
+  /* 🗑 'discard': the sheet opens on its one question (Settings › Discard changes) — the same sheet, never a second. */
+  const [sheetOpen, setSheetOpenTo] = useState<false | 'done' | 'discard'>(false);
+  const setSheetOpen = (open: boolean) => setSheetOpenTo(open ? 'done' : false);
   const asksForPro = !storeShell && proHref !== null && proEffects.length > 0;
   const stage: HubResetScope = maker?.stage ?? 'rsvp';
-  const { pending, working, result, run } = useDraftIntent(eventId, draftAction);
-  /* ↺ A row tapped: one step back across your own newest edit is the shipped ↺ (`undo` — drawn at once when the Maker
-     drew that step, `lib/maker-drawn-undo.ts`); any other row names its state (`history`, `jumpHubDraft`). */
-  const tapHistory = (row: HubDraftHistoryRow, rows: readonly HubDraftHistoryRow[]) => {
-    const here = rows.find((r) => r.where === 'here');
-    if (row.tap === 'go' && here && row.i === here.i - 1 && !here.theirs) return run({ intent: 'undo' });
-    run({ intent: 'history', to: String(row.i), stamp: row.stamp });
-  };
+  const { pending, result, run } = useDraftIntent(eventId, draftAction);
   const [open, setOpen] = useState(false);
   const [at, setAt] = useState<PanelPlace | null>(null);
   const [asking, setAsking] = useState(false);
@@ -468,50 +347,35 @@ export function HubDraftToolbar({
     return () => window.removeEventListener(MAKER_OPEN_RESET_EVENT, open);
   }, []);
   const act = (fields: Record<string, string>) => {
-    run(fields);
     setAsking(false);
+    return run(fields);
   };
-  /* ↺ RESTORE IS ⋯'S ROW NOW (the Maker in 4) — registered with the shell so
-     the toolbar's ⋯ › Restore runs this bar's own act, switched off on the
-     same field the button was (nothing to restore once the draft matches live). */
+  /* 🗑 DISCARD CHANGES IS ⚙'S ROW (the shipped Restore, renamed 10 Dec 2026) — registered with the shell so the
+     Settings row opens the Done sheet on its one question ("This can't be taken back"), switched off on the same field
+     (nothing to discard once the draft matches live). The leave question's Discard runs the act itself (`discard`). */
   const actRef = useRef(act);
   actRef.current = act;
   const setDraftDoor = maker?.setDraft;
   const canRestore = !pending && summary.hasChanges;
   /** The ✓ count — also told to the shell (`MakerDraftDoor.count`). */
   const applyCount = summary.hasChanges ? summary.changeCount : 0;
-  /* ↺ …and HISTORY, for the ⚙ (owner 20 Nov: ↺ leaves the bar and is ⚙'s first group, with "Undo last change"). The
-     list rises from the ⚙'s row; the step back is the same act the hidden step-back button below runs. */
-  const canUndo = !pending && summary.canUndo;
-  const historyRecent = useMemo(
-    () => (summary.history ? summary.history.filter((r) => r.where !== 'ahead' && !r.base).slice(-4).reverse().map((r) => r.what) : null),
-    [summary.history],
-  );
-  const historyBusy = working === 'undo' || working === 'history';
-  const openHistoryRef = useRef(openHistory);
-  openHistoryRef.current = openHistory;
   useEffect(() => {
     if (!setDraftDoor) return;
     setDraftDoor({
       canRestore,
-      restore: () => actRef.current({ intent: 'restore' }),
+      restore: () => setSheetOpenTo('discard'),
+      discard: () => actRef.current({ intent: 'restore' }).then((r) => r?.ok === true),
       count: applyCount,
+      proCount: summary.proCount,
       proMarks: !ownsPro,
-      history: {
-        recent: historyRecent,
-        open: () => openHistoryRef.current(null),
-        canUndo,
-        undo: () => actRef.current({ intent: 'undo' }),
-        busy: historyBusy,
-      },
+      pending,
     });
     return () => setDraftDoor(null);
-  }, [setDraftDoor, canRestore, applyCount, ownsPro, historyRecent, canUndo, historyBusy]);
-  /* ✓ APPLY IS AN ICON NOW (owner 2026-10-04, *"apply icon · undo icon · exit
-     icon"*): its name says the count — "Apply 3 changes" — and its FIRST tap
-     opens the Apply sheet; only the sheet's labelled Apply publishes, so a
-     mis-tap on a 44 px circle never puts anything live. */
-  const applyName = `Apply ${formatCount(applyCount)} ${applyCount === 1 ? 'change' : 'changes'}`;
+  }, [setDraftDoor, canRestore, applyCount, summary.proCount, ownsPro, pending]);
+  /* ✓ DONE (owner 10 Dec 2026: the seat plan's word; was ✓ Apply, an icon alone): its name says the count — "Done, 3
+     changes" — and its FIRST tap opens the Done sheet; only the sheet's labelled Done publishes (owner 4 Oct, the
+     mis-tap rule). Done never leaves the screen: "Live now", and the couple keeps editing (owner: "will not exit"). */
+  const applyName = `Done, ${formatCount(applyCount)} ${applyCount === 1 ? 'change' : 'changes'}`;
   /* The panel always closes: its × , Cancel, a tap outside it, Esc — and a tap
      on the canvas, which is a frame of its own (a tap there never reaches this
      window as a pointerdown; it blurs it). Owner 2026-10-02: "won't close". */
@@ -644,40 +508,23 @@ export function HubDraftToolbar({
           Draft could not load
         </span>
       ) : null}
-      {/* 👁 Preview — its own icon on the bar (owner 20 Nov 2026: ‹ · Stage ▾ · 👁 · ✓ Apply · ⚙). ↺ HISTORY LEFT THE BAR
-          (DECISION_LOG "EVENT HUB MAKER — ONE TOOLBAR, FULL SCREEN" (5)): it is ⚙'s first group, with "Undo last change"
-          — registered with the shell above (`MakerDraftDoor.history`); the list still rises from `hub-history-sheet.tsx`. */}
-      <IconPill label="Preview">
-        {/* ↺ ONE STEP BACK, NOT DRAWN — the button a scene's own "Undo" line presses (`SCENE_UNDO_BUTTON`,
-            `scene-drag.tsx`): the step back the History list's row below "here" takes, through the same act (drawn at
-            once when the Maker drew that step). ↺ itself opens the list now (owner 2026-11-09). */}
-        <button
-          type="button"
-          hidden
-          aria-hidden="true"
-          tabIndex={-1}
-          data-bar-item="Undo"
-          data-maker-step-back=""
-          disabled={pending || !summary.canUndo}
-          onClick={() => act({ intent: 'undo' })}
-        />
-        {/* 👁 The shell's Preview menu, beside Undo (owner 2026-10-04: ⋯ → Preview). */}
-        {maker?.previewMenu ?? null}
-      </IconPill>
+      {/* 👁 Preview — its own icon on the bar (owner 20 Nov 2026). No ↺ and no hidden step back: Undo left the Maker
+          (owner 10 Dec 2026); Discard changes is the way back. */}
+      <IconPill label="Preview">{maker?.previewMenu ?? null}</IconPill>
       <IconPill tone="apply">
       <span className="relative inline-flex" data-maker-apply="" data-tour="maker-apply">
         <DraftButton
-          label="Apply"
+          label="Done"
           name={applyName}
-          icon={<Check aria-hidden className="h-5 w-5" strokeWidth={2.4} />}
+          icon={<Check aria-hidden className="h-5 w-5 max-[389px]:hidden" strokeWidth={2.4} />}
           primary
           bar="apply"
-          phone={{ width: MAKER_BAR_PHONE.applyTop }}
+          phone={{ width: MAKER_BAR_PHONE.applyTop, word: true }}
           disabled={pending || !summary.hasChanges}
-          disabledReason="No changes to apply"
+          disabledReason="No changes to put live"
           onClick={() => setSheetOpen(true)}
         />
-        {/* Apply (N) — the changes guests do not see yet (design: "Apply 3"). */}
+        {/* Done (N) — the changes guests do not see yet (drawing: "Done 3"). */}
         {summary.hasChanges ? (
           <span
             aria-label={`${formatCount(summary.changeCount)} ${summary.changeCount === 1 ? 'change' : 'changes'} waiting`}
@@ -689,21 +536,6 @@ export function HubDraftToolbar({
         ) : null}
       </span>
       </IconPill>
-      {/* ↺ The History list — portalled full screen by the sheet itself (`hub-history-sheet.tsx`). */}
-      {historyFrom !== false && historySheet && summary.history ? (
-        <historySheet.default
-          rows={summary.history}
-          applyCount={applyCount}
-          pending={pending}
-          from={historyFrom}
-          onTap={(row) => tapHistory(row, summary.history ?? [])}
-          onApply={() => {
-            setHistoryFrom(false);
-            setSheetOpen(true);
-          }}
-          onClose={() => setHistoryFrom(false)}
-        />
-      ) : null}
       {/* Portalled to <body>: the toolbar sits in a glass bar, and a `backdrop-filter`
           ancestor would make `position: fixed` hug the bar instead of the screen. */}
       {sheetOpen && typeof document !== 'undefined' ? createPortal(
@@ -722,6 +554,11 @@ export function HubDraftToolbar({
             setSheetOpen(false);
             act({ intent: 'apply' });
           }}
+          onDiscard={() => {
+            setSheetOpen(false);
+            run({ intent: 'restore' });
+          }}
+          askDiscard={sheetOpen === 'discard'}
           onClose={() => setSheetOpen(false)}
           tour={applyTour}
           pricing={
@@ -777,7 +614,7 @@ export function HubDraftToolbar({
             ) : (
               <p className="text-sm text-ink/70">
                 <PaidMark state="try" bare word="PLUS" label={paidMarkLabel('try', 'the full Event Hub')} className="mr-1 align-middle" />
-                Apply needs the full Event Hub{priceLabel ? ` · ${priceLabel}` : ''} · one-time · all four stages
+                Done needs the full Event Hub{priceLabel ? ` · ${priceLabel}` : ''} · one-time · all four stages
                 {proHref && (
                   <>
                     {' '}
@@ -797,8 +634,8 @@ export function HubDraftToolbar({
           ) : (
             <div role="group" aria-label="Reset to our design" className="flex flex-col gap-2">
               <p className="text-sm text-ink">
-                Reset {RESET_LABEL[stage]} to the page we designed? It goes into your draft — guests see nothing
-                until you Apply, and Undo or Restore takes it back. It never touches:
+                Reset {RESET_LABEL[stage]} to the page we designed? It goes into your draft. Guests see nothing
+                until you tap Done, and Discard changes takes it back. It never touches:
               </p>
               <ul className="list-disc pl-5 text-sm text-ink/70">
                 {HUB_RESET_NEVER_TOUCHES.map((t) => (
@@ -822,7 +659,7 @@ export function HubDraftToolbar({
           )}
           {result?.ok && result.intent === 'reset' ? (
             <p role="status" className="text-sm text-ink/70">
-              Reset in your draft. Guests still see the old page until you Apply.
+              Reset in your draft. Guests still see the old page until you tap Done.
             </p>
           ) : null}
           <ResultLine result={result} />

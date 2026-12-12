@@ -118,8 +118,7 @@ import {
 import { hubDraftBarAfterSave, readHubDraft, readHubLiveState, rebaseOnDraft, updateHubDraft } from '@/lib/hub-draft-store';
 import { draftLeftAfterApply, type HubDraftRebased } from '@/lib/hub-draft-rebase';
 import { MERGE_BASE_FIELD } from '@/lib/merge-from-base';
-import { hubDraftStepAuthorOf, twoScreensNoteFor, undoOwnHubDraftStep } from '@/lib/hub-draft-authors';
-import { hubDraftTimelineIndexOf, jumpHubDraft } from '@/lib/hub-draft-history';
+import { hubDraftStepAuthorOf, twoScreensNoteFor } from '@/lib/hub-draft-authors';
 import { hostFirstName } from '@/lib/host-first-name.server';
 import { writeWidgetConfig, type WidgetConfigClient } from '@/lib/widget-config-write';
 import { isPublishedHubMusicRef } from '@/lib/hub-music-server';
@@ -128,8 +127,7 @@ import { boardWithMainColours, sanitizeMainColourDraft, sanitizePaintedPalette }
 import { sanitizeSeedPalette } from '@/lib/mood-board-palette-set';
 import { writePaletteFill, type PaletteFillClient } from '@/lib/palette-fill-write';
 import { HUB_DRAFT_BAR_FIELD } from '@/lib/maker-refresh';
-import { HUB_DRAFT_EXPECT_FIELD } from '@/lib/maker-drawn-undo';
-import { hubDraftStamp, hubDraftUndoMatched } from '@/lib/hub-draft-stamp';
+import { hubDraftStamp } from '@/lib/hub-draft-stamp';
 import { dropAllHubProEffects, hubDraftProEffects } from '@/lib/hub-pro-effects';
 import { HUB_MAIN_GROUND_KEY, isHubMainOwn, sanitizeHubCanvas, type HubMainGround, type HubMainOwn, type HubSectionCanvas } from '@/lib/hub-canvas';
 import { PART_SHOW_KEY, STAGE_ORDER_KEY, STAGE_SHOW_KEY, STD_LEAD_KEY } from '@/lib/stage-scenes';
@@ -158,8 +156,6 @@ import { MARCH_DRAFT_FULL_MESSAGE, MARCH_DRAFT_MAX_MOVES, runDraftedMarch } from
 import { callMarchStep } from '../guests/march-step';
 
 const FORBIDDEN = 'Forbidden — only current hosts can edit this Event Hub.';
-/** ↺ A row tapped after the state it showed left the history (another screen's edits pushed it out). */
-const HUB_DRAFT_HISTORY_MOVED_MESSAGE = 'Your history changed on another screen — open ↺ again to see the newest.';
 
 export async function hubDraftAction(
   eventId: string,
@@ -352,32 +348,6 @@ export async function hubDraftAction(
       if (!isHubResetScope(scope)) return { ok: false, intent, error: 'Choose which stage to reset.' };
       // Draft only — the draft bar refreshes once (see ONE RENDER PER SAVE).
       return answerWithBar((cur, by) => mergeHubDraft(cur, hubResetPatch(scope), by));
-    }
-    if (intent === 'undo') {
-      // Draft only — the draft bar refreshes once (see ONE RENDER PER SAVE).
-      /* ↺ A DRAWN UNDO says which state it expects to step back from (`HUB_DRAFT_EXPECT_FIELD`): the undo ALWAYS runs —
-         one press is one step — and the answer says whether it was that one (`matched`; `lib/hub-draft-stamp.ts`). */
-      /* ↺ RULING B (owner 2026-10-18): ↺ takes back only YOUR newest step — the other host's later steps stay, and
-         are still theirs to take back (`undoOwnHubDraftStep`). With no step of yours left ↺ is greyed (the bar's
-         `canUndo`) and a press reaching here anyway changes nothing. */
-      return answerWithBar((cur) => undoOwnHubDraftStep(cur, me), (cur) => hubDraftUndoMatched(cur, formData.get(HUB_DRAFT_EXPECT_FIELD)));
-    }
-    /* ↺ HISTORY (owner 2026-11-09, "↺ BECOMES A HISTORY LIST"; 2026-11-10 "ALL YES"): return the draft to one row of the
-       list. The row names its STATE (`stamp`) as well as its place (`to`): built on the draft as the write lands, a
-       list drawn before another screen's save still reaches the state it showed — or changes nothing when that state
-       is gone. Back across your own steps they stay greyed (redo); behind another host's newer edit only yours are
-       taken back (ruling B, `jumpHubDraft`). Draft only — the canvas reloads for it, like Undo. */
-    if (intent === 'history') {
-      const to = Number(formData.get('to'));
-      const stamp = String(formData.get('stamp') ?? '');
-      if (!Number.isInteger(to) || to < 0 || !stamp) return { ok: false, intent, error: 'That point in your history could not be read.' };
-      let gone = false;
-      const answer = await answerWithBar((cur) => {
-        const at = hubDraftTimelineIndexOf(cur, stamp, to);
-        gone = at < 0;
-        return gone ? cur : jumpHubDraft(cur, at, me);
-      });
-      return gone && answer.ok ? { ok: false, intent, error: HUB_DRAFT_HISTORY_MOVED_MESSAGE } : answer;
     }
     /* 💎 DROP ONE PRO EFFECT (the Apply sheet's ×, owner 2026-09-28). The list
        is recomputed HERE from the stored draft — the same one decision the
@@ -747,7 +717,7 @@ export async function hubDraftAction(
         qrOk = false;
       }
       if (!qrOk) {
-        return { ok: false, intent, error: 'Some changes could not be applied. Press Apply again to finish.' };
+        return { ok: false, intent, error: 'Some changes could not be applied. Tap Done again to finish.' };
       }
     }
     if (deadlineWrite !== undefined) {
@@ -759,7 +729,7 @@ export async function hubDraftAction(
         .eq('event_id', eventId)
         .select('event_id');
       if (dlErr || !Array.isArray(dlRows) || dlRows.length === 0) {
-        return { ok: false, intent, error: 'Some changes could not be applied. Press Apply again to finish.' };
+        return { ok: false, intent, error: 'Some changes could not be applied. Tap Done again to finish.' };
       }
       const { data: who } = await supabase.auth.getUser();
       const { error: auditErr } = await admin.from('admin_audit_log').insert({
@@ -784,7 +754,7 @@ export async function hubDraftAction(
         written = null;
       }
       if (!written) {
-        return { ok: false, intent, error: 'Some changes could not be applied. Press Apply again to finish.' };
+        return { ok: false, intent, error: 'Some changes could not be applied. Tap Done again to finish.' };
       }
       // Every surface that prints a heading: the guest list + the Event Hub (`revalidateMarch`), the prints, the studio rows.
       await revalidateMarch(eventId);
@@ -800,7 +770,7 @@ export async function hubDraftAction(
         ...(openingLineWrite !== undefined ? { openingLine: openingLineWrite } : {}),
       }));
       if (!pd.ok) {
-        return { ok: false, intent, error: 'Some changes could not be applied. Press Apply again to finish.' };
+        return { ok: false, intent, error: 'Some changes could not be applied. Tap Done again to finish.' };
       }
     }
     if (themeWrite !== undefined) {
@@ -814,7 +784,7 @@ export async function hubDraftAction(
         .select('event_id');
       if (themeErr || !Array.isArray(themeRows) || themeRows.length === 0) {
         // Anything written above stays; the draft is untouched, so Apply again finishes it.
-        return { ok: false, intent, error: 'Some changes could not be applied. Press Apply again to finish.' };
+        return { ok: false, intent, error: 'Some changes could not be applied. Tap Done again to finish.' };
       }
     }
     if (paletteWrite !== undefined) {
@@ -837,7 +807,7 @@ export async function hubDraftAction(
               .then(({ data, error }) => ({ ok: !error && Array.isArray(data) && data.length > 0 }))
           : { ok: true };
       if (!filled.ok) {
-        return { ok: false, intent, error: 'Some changes could not be applied. Press Apply again to finish.' };
+        return { ok: false, intent, error: 'Some changes could not be applied. Tap Done again to finish.' };
       }
     }
     if (mainColoursWrite) {
@@ -859,7 +829,7 @@ export async function hubDraftAction(
             .eq('event_id', eventId)
             .select('event_id');
       if (colourErr || !Array.isArray(colourRows) || colourRows.length === 0) {
-        return { ok: false, intent, error: 'Some changes could not be applied. Press Apply again to finish.' };
+        return { ok: false, intent, error: 'Some changes could not be applied. Tap Done again to finish.' };
       }
     }
 
@@ -869,7 +839,7 @@ export async function hubDraftAction(
     if (nextDay && ceremonyTimeWrite !== undefined) {
       const placed = await placeCeremonyBlock({ supabase, eventId, day: nextDay, time: ceremonyTimeWrite });
       if (!placed.ok) {
-        return { ok: false, intent, error: 'Some changes could not be applied. Press Apply again to finish.' };
+        return { ok: false, intent, error: 'Some changes could not be applied. Tap Done again to finish.' };
       }
     }
 
@@ -889,7 +859,7 @@ export async function hubDraftAction(
          row that is gone. */
       if (items.some((i) => i.kind === 'widget' && i.field === 'removed')) {
         const gone = await deleteOwnScene(supabase, eventId, row);
-        if (!gone.ok) return { ok: false, intent, error: 'Some changes could not be applied. Press Apply again to finish.' };
+        if (!gone.ok) return { ok: false, intent, error: 'Some changes could not be applied. Tap Done again to finish.' };
         continue;
       }
       const patch: Record<string, unknown> = {};
@@ -955,7 +925,7 @@ export async function hubDraftAction(
         try {
           await writeWidgetConfig(supabase as unknown as WidgetConfigClient, { eventId, widgetId }, row.config_json, nextConfig as Record<string, unknown>);
         } catch {
-          return { ok: false, intent, error: 'Some changes could not be applied. Press Apply again to finish.' };
+          return { ok: false, intent, error: 'Some changes could not be applied. Tap Done again to finish.' };
         }
       }
       if (Object.keys(rowColumns).length > 0) {
@@ -967,7 +937,7 @@ export async function hubDraftAction(
           .select('widget_id');
         if (wErr || !Array.isArray(wRows) || wRows.length === 0) {
           // Earlier writes landed; the draft is untouched, so Apply again finishes it.
-          return { ok: false, intent, error: 'Some changes could not be applied. Press Apply again to finish.' };
+          return { ok: false, intent, error: 'Some changes could not be applied. Tap Done again to finish.' };
         }
       }
     }
@@ -986,7 +956,7 @@ export async function hubDraftAction(
         .eq('event_id', eventId)
         .maybeSingle();
       if (storyErr || !storyRow) {
-        return { ok: false, intent, error: 'Some changes could not be applied. Press Apply again to finish.' };
+        return { ok: false, intent, error: 'Some changes could not be applied. Tap Done again to finish.' };
       }
       const liveStory = (storyRow as { draft_json?: unknown }).draft_json ?? {};
       snapshot.editorial = { ...postEventArrangementOf(liveStory), ...storyProExtrasOf(liveStory) };
@@ -996,7 +966,7 @@ export async function hubDraftAction(
         .eq('event_id', eventId)
         .select('event_id');
       if (sErr || !Array.isArray(sRows) || sRows.length === 0) {
-        return { ok: false, intent, error: 'Some changes could not be applied. Press Apply again to finish.' };
+        return { ok: false, intent, error: 'Some changes could not be applied. Tap Done again to finish.' };
       }
     }
 
@@ -1012,7 +982,7 @@ export async function hubDraftAction(
         sceneStylesValueAfter(current, picks),
       );
       if (!res.ok) {
-        return { ok: false, intent, error: 'Some changes could not be applied. Press Apply again to finish.' };
+        return { ok: false, intent, error: 'Some changes could not be applied. Tap Done again to finish.' };
       }
       snapshot.sceneStyles = res.before ?? null;
     }
@@ -1030,7 +1000,7 @@ export async function hubDraftAction(
       if (replay.failed) {
         // 👥 A save another screen made while Apply ran stays drafted (`draftLeftAfterApply`).
         await updateHubDraft(supabase, eventId, (now) => ({ next: draftLeftAfterApply(current, { ...current, march: replay.left, history: [] }, now) }));
-        return { ok: false, intent, error: 'Some changes could not be applied. Press Apply again to finish.' };
+        return { ok: false, intent, error: 'Some changes could not be applied. Tap Done again to finish.' };
       }
       if (replay.stopped) {
         console.warn('[hub-draft] the march stopped at Apply:', replay.stopped);

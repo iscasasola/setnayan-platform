@@ -98,3 +98,56 @@ export async function readRoomEventFacts(
   ]);
   return { events, eventError, threads };
 }
+
+/**
+ * ARM 4's proof (supplier-invite walk, 12 Dec 2026): the events where the couple APPROVED this shop's claim of their
+ * own link. A supplier the couple added by hand joins from the couple's link (`/vendor/claim/[token]`), the couple
+ * taps Approve, and `answer_claim_access_request` bonds the record to the shop — but it writes no pool row, no
+ * `lock_request_state` and no Locked QR, so arms 1–3 never saw them and the day-of console said "not yet" on the day.
+ *
+ * TWO SIDES, ONE BOOKING, exactly like arm 3. A host may write their own event's asks (policy
+ * `event_access_requests_host_answer` has no column list), so the granted ask alone is not the proof. The shop's side
+ * is `vendor_event_unlocks`: no INSERT policy at all, written only by `unlock_vendor_event_free` (SECURITY DEFINER,
+ * caller must be an owner/admin/agent of the shop), which the claim's finalize step runs on the supplier's own session
+ * (`seatClaimedCoupleAsCustomer`). The event must hold both; the caller still requires the `event_vendors` row to name
+ * this shop with a booked status.
+ */
+export async function readApprovedClaimEventIds(
+  admin: SupabaseClient,
+  vendorProfileId: string,
+): Promise<{ ids: Set<string>; error: string | null; complete: boolean }> {
+  const [asks, unlocks] = await Promise.all([
+    readAllPages(
+      async (from, to) => {
+        const { data, error, count } = await admin
+          .from('event_access_requests')
+          .select('request_id, event_id, decisions', { count: 'exact' })
+          .eq('vendor_profile_id', vendorProfileId)
+          .eq('kind', 'claim')
+          .eq('status', 'answered')
+          .order('request_id', { ascending: true })
+          .range(from, to);
+        return { rows: data ?? null, error: error ? error.message : null, total: count };
+      },
+      { pageSize: 1000 },
+    ),
+    readAllPages(
+      async (from, to) => {
+        const { data, error, count } = await admin
+          .from('vendor_event_unlocks')
+          .select('event_id', { count: 'exact' })
+          .eq('vendor_profile_id', vendorProfileId)
+          .order('event_id', { ascending: true })
+          .range(from, to);
+        return { rows: data ?? null, error: error ? error.message : null, total: count };
+      },
+      { pageSize: 1000 },
+    ),
+  ]);
+  const unlocked = new Set((unlocks.rows as { event_id: string | null }[]).map((u) => u.event_id).filter(Boolean));
+  const ids = new Set<string>();
+  for (const a of asks.rows as { event_id: string | null; decisions: { access?: unknown } | null }[]) {
+    if (a.event_id && a.decisions?.access === 'granted' && unlocked.has(a.event_id)) ids.add(a.event_id);
+  }
+  return { ids, error: asks.error ?? unlocks.error, complete: asks.complete && unlocks.complete };
+}

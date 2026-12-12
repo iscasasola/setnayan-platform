@@ -60,7 +60,7 @@ export type VendorRoomEvent = Omit<PoolBookingEntry, 'poolBookingId' | 'poolId'>
   poolBookingId: string | null;
   poolId: string | null;
   /** Which arm admitted this booking — for logs, tests and honest copy. */
-  via: 'schedule_pool' | 'lock_agreed' | 'locked_qr';
+  via: 'schedule_pool' | 'lock_agreed' | 'locked_qr' | 'claim_approved';
   /** `event_vendors.vendor_id` for arms 2 and 3; null for a pool row. */
   eventVendorId: string | null;
 };
@@ -94,6 +94,9 @@ export function admitRoomBookings(
   claimedEventVendorIds: ReadonlySet<string>,
   eventById: ReadonlyMap<string, RoomEventRow>,
   threadByEvent: ReadonlyMap<string, string>,
+  /** ARM 4 — events where the couple approved this shop's claim of their link AND the shop unlocked the event
+   *  (`readApprovedClaimEventIds`). Optional so every older caller reads exactly as before. */
+  approvedClaimEventIds: ReadonlySet<string> = new Set(),
 ): VendorRoomEvent[] {
   const out: VendorRoomEvent[] = [];
   for (const row of candidates) {
@@ -108,7 +111,9 @@ export function admitRoomBookings(
         ? 'lock_agreed'
         : claimedEventVendorIds.has(row.vendor_id)
           ? 'locked_qr'
-          : null;
+          : approvedClaimEventIds.has(row.event_id)
+            ? 'claim_approved'
+            : null;
     if (via === null) continue;
 
     const ev = eventById.get(row.event_id);

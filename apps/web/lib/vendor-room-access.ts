@@ -6,6 +6,7 @@ import { logQueryError } from '@/lib/supabase/error-detect';
 import { fetchVendorPoolBookingsDetailed } from '@/lib/vendor-schedule';
 import {
   readClaimedQrEventVendorIds,
+  readApprovedClaimEventIds,
   readRoomBookingCandidates,
   readRoomEventFacts,
 } from '@/lib/vendor-room-reads';
@@ -208,6 +209,17 @@ export async function fetchVendorRoomEventsDetailed(
   }
   const claimed = tokenRead.ids;
 
+  // Arm 4's proof: events where the couple approved this shop's claim of their own link (and the shop unlocked it).
+  const claimApproved = await readApprovedClaimEventIds(admin, vendorProfileId);
+  if (!claimApproved.complete) {
+    logQueryError(
+      'fetchVendorRoomEvents.approved_claims',
+      { message: claimApproved.error ?? `read ${claimApproved.ids.size} ids without reaching the server count` },
+      { vendor_profile_id: vendorProfileId },
+    );
+    complete = false;
+  }
+
   // ⚠ NO PRE-FILTER HERE, ON PURPOSE. An "only fetch events for rows an arm
   // admits" optimisation would be a SECOND copy of the admission rule, and the
   // copy that gets forgotten is the one that silently drops a real booking.
@@ -246,7 +258,7 @@ export async function fetchVendorRoomEventsDetailed(
     ]),
   );
 
-  entries.push(...admitRoomBookings(candidates, claimed, eventById, threadByEvent));
+  entries.push(...admitRoomBookings(candidates, claimed, eventById, threadByEvent, claimApproved.ids));
 
   return { events: dedupe(entries), complete };
 }

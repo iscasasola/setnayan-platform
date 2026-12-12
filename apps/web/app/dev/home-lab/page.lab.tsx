@@ -120,6 +120,9 @@ import type { PapicChapter } from '@/lib/papic-chapter';
 import type { PapicCardInput } from '@/app/dashboard/[eventId]/_components/home-first-screen';
 import { LabShell } from '@/app/dev/_components/lab-shell';
 import MemoriesLoading from '@/app/dashboard/[eventId]/memories/loading';
+import { LabPathname } from './lab-pathname';
+import EventSectionLoading from '@/app/dashboard/[eventId]/loading';
+import { HomeCoverWordsProvider } from '@/app/dashboard/[eventId]/_components/home-loading-cover';
 import { labEventBar } from '@/app/dev/bar-lab/lab-event';
 import { DayOfModeGrid } from '@/app/dashboard/[eventId]/_components/day-of-mode/grid';
 import { LabSpotlight } from './lab-spotlight';
@@ -405,7 +408,7 @@ const LAB_HUB_PICK: HomeHubPickRead = { ok: true, pinned: null, byDate: 'rsvp' }
 export default async function HomeLab({
   searchParams,
 }: {
-  searchParams: Promise<{ stage?: string; photos?: string; bought?: string; v11?: string; proto?: string; next?: string; unread?: string; fail?: string; hidden?: string; store?: string; papic?: string; view?: string; early?: string; shots?: string; needs?: string; apple?: string; live?: string; screen?: string; shell?: string; paid?: string; order?: string; spot?: string; face?: string; before?: string; type?: string; phase?: string; for?: string; one?: string; coord?: string; level?: string; shop?: string; card?: string; cardphase?: string; head?: string; save?: string; challenges?: string; open?: string; need?: string; state?: string; browser?: string; desk?: string; prints?: string; settings?: string; row?: string; date?: string; nodate?: string; picked?: string; as?: string; asked?: string; person?: string; whos?: string; chapter?: string; sched?: string; plan?: string; times?: string; schedule?: string; moved?: string; page?: string; empty?: string; tomorrow?: string; es?: string; done?: string; isday?: string; board?: string; hubvis?: string; pays?: string; held?: string; photo?: string; logo?: string; ground?: string; run?: string; dayban?: string }>;
+  searchParams: Promise<{ on?: string; stage?: string; photos?: string; bought?: string; v11?: string; proto?: string; next?: string; unread?: string; fail?: string; hidden?: string; store?: string; papic?: string; view?: string; early?: string; shots?: string; needs?: string; apple?: string; live?: string; screen?: string; shell?: string; paid?: string; order?: string; spot?: string; face?: string; before?: string; type?: string; phase?: string; for?: string; one?: string; coord?: string; level?: string; shop?: string; card?: string; cardphase?: string; head?: string; save?: string; challenges?: string; open?: string; need?: string; state?: string; browser?: string; desk?: string; prints?: string; settings?: string; row?: string; date?: string; nodate?: string; picked?: string; as?: string; asked?: string; person?: string; whos?: string; chapter?: string; sched?: string; plan?: string; times?: string; schedule?: string; moved?: string; page?: string; empty?: string; tomorrow?: string; es?: string; done?: string; isday?: string; board?: string; hubvis?: string; pays?: string; held?: string; photo?: string; logo?: string; ground?: string; run?: string; dayban?: string }>;
 }) {
   if (process.env.NODE_ENV === 'production') notFound();
   const q = await searchParams;
@@ -472,6 +475,20 @@ export default async function HomeLab({
     return (
       <LabShell eventId={E}>
         <MemoriesLoading />
+      </LabShell>
+    );
+  }
+  // 👻 `?view=loading` — the event's loading file as Today draws it at the tap (Phase 8 · Host 3, board 8 "Event Today ·
+  // Loading"): the real cover band from the layout's words, "Needs you today", grey rows. `&on=child` draws it as a child
+  // route inherits it. The lab's path is not Today's, so the path the screen asks is answered here.
+  if (q.view === 'loading') {
+    return (
+      <LabShell eventId={E}>
+        <LabPathname path={`/dashboard/${E}`} child={q.on === 'child'}>
+          <HomeCoverWordsProvider eventId={E} words={homeCoverWords({ event_type: 'wedding', event_date: '2027-03-14', display_name: 'Carmina & Paolo' })}>
+            <EventSectionLoading />
+          </HomeCoverWordsProvider>
+        </LabPathname>
       </LabShell>
     );
   }

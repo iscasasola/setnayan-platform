@@ -5888,6 +5888,31 @@ html.dark [data-art='candlelight'] {
   .sn-look-sample-drift { animation: none; }
 }
 
+/* 🔒 THE LOCK THAT MOVES (`components/lock-move-icon.tsx`; owner 11 Dec 2026). Transform only, Move + Tap on Settle; runs
+   only after a change (`data-moved`), never on the first paint. The global reduced-motion rule makes it a plain swap. */
+.sn-lock-move { overflow: visible; }
+.sn-lock-move [data-lock-shackle] { transform-box: view-box; transform-origin: 7px 11px; }
+.sn-lock-move [data-lock-body] { transform-box: fill-box; transform-origin: 50% 100%; }
+.sn-lock-move[data-shut='no'] [data-lock-shackle] { transform: translateY(-3px) rotate(-16deg); }
+.sn-lock-move[data-moved][data-shut='yes'] [data-lock-shackle] { animation: sn-lock-shut var(--sn-m-move) var(--sn-m-settle); }
+.sn-lock-move[data-moved][data-shut='yes'] [data-lock-body] { animation: sn-lock-click var(--sn-m-tap) var(--sn-m-settle) var(--sn-m-quick); }
+.sn-lock-move[data-moved][data-shut='no'] [data-lock-shackle] { animation: sn-lock-open var(--sn-m-move) var(--sn-m-settle); }
+@keyframes sn-lock-shut {
+  0% { transform: translateY(-3px) rotate(-16deg); }
+  45% { transform: translateY(-3px) rotate(0deg); }
+  80% { transform: translateY(0.8px) rotate(0deg); }
+  100% { transform: translateY(0) rotate(0deg); }
+}
+@keyframes sn-lock-click {
+  0%, 100% { transform: scaleY(1); }
+  50% { transform: scaleY(0.9); }
+}
+@keyframes sn-lock-open {
+  0% { transform: translateY(0) rotate(0deg); }
+  40% { transform: translateY(-4px) rotate(0deg); }
+  100% { transform: translateY(-3px) rotate(-16deg); }
+}
+
 /* ── 🎚 THE PILL SELECTOR'S THUMB (owner 2026-10-08: *"let's add a bit of bounce and a pulse to imitate it has been
    pressed"*; `app/_components/pill-thumb.tsx`) ──────────────────────────────────────────────────────────────
    The thumb lands with a small overshoot (its transition, `ease-sn-spring`) and, on a PICK, pulses once: a quick dip

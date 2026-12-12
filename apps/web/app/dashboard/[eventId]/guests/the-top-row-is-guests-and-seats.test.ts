@@ -61,10 +61,11 @@ test('2 · Map is Show & sort’s "Look"; the Map’s round lists the way back; 
   assert.match(ROW, /opensUp=\{r\.opensUp\}/, 'the thumb row drops the menu’s opensUp');
 });
 
-test('3 · March is the first row of Guests ⚙, only where the event has one; it opens the shipped March in place', () => {
-  assert.match(SETUP, /<MarchRow \/>\s*(?:\{\s*\}\s*)?<ClusterHead name=\{GUESTS_SETTINGS_CLUSTERS\[0\]\} first=\{!marchHere\} \/>/, 'March is not at the top of ⚙');
-  const row = SETUP.slice(SETUP.indexOf('function MarchRow('), SETUP.indexOf('function ClusterHead('));
+test('3 · March is the last group of Guests ⚙ (the lock card leads, owner 11 Dec 2026), only where the event has one; it opens the shipped March in place', () => {
+  assert.equal((SETUP.match(/<MarchRow \/>/g) ?? []).length, 1);
+  const row = SETUP.slice(SETUP.indexOf('function MarchRow('), SETUP.indexOf('function RequestsRow('));
   assert.match(row, /const openMarch = useOpenMarch\(\);\s*if \(!openMarch\) return null;/, 'the March row is drawn with no march to open');
+  assert.match(row, /<Cluster name=\{PLAN_THE_DAY\} className="order-5">/, 'March is not the last group');
   assert.match(row, /onClick=\{openMarch\}/);
   assert.match(SCREEN, /<OpenMarchContext\.Provider value=\{guestsViews\.includes\('march'\) \? openMarch : null\}>/);
   const open = SCREEN.match(/const openMarch = \(\) => \{([\s\S]*?)\n {2}\};/)?.[1] ?? '';
@@ -97,8 +98,8 @@ test('5 · from 1024 the List’s search and Show & sort sit in the top row; the
   // Before the width is known (the server's render), the thumb's seat is held hidden at 1024 — no jump from the bottom.
   assert.match(SCREEN, /data-desk-top=\{gview === 'list' && !selectMode \? '' : undefined\}/);
   assert.match(CSS, /@media \(min-width: 1024px\) \{\s*\.lower\[data-desk-top\] \{\s*display: none;/);
-  // G3: "March, how guests get in, replies" — and without the word March where the event has no march (G4).
-  assert.match(MENU, /guests: \{\s*door: 'first-row-gear',\s*sheet: 'Guests settings',\s*line: 'March, how guests get in, replies\.',/, 'the Guests ⚙ line is not the drawing’s');
-  assert.match(MENU, /export const GUESTS_SHEET_NO_MARCH = \{\s*line: 'How guests get in, replies\.',/);
+  // Guests settings redesign (11 Dec 2026): "Guest list, replies, March" — and without the word March where the event has no march (G4).
+  assert.match(MENU, /guests: \{\s*door: 'first-row-gear',\s*sheet: 'Guests settings',\s*line: 'Guest list, replies, March\.',/, 'the Guests ⚙ line is not the drawing’s');
+  assert.match(MENU, /export const GUESTS_SHEET_NO_MARCH = \{\s*line: 'Guest list, replies\.',/);
   assert.match(SCREEN, /<MenuSettingsButton menu="guests"[^>]*line=\{guestsViews\.includes\('march'\) \? undefined : GUESTS_SHEET_NO_MARCH\}/, 'an event with no march is told its ⚙ holds one');
 });

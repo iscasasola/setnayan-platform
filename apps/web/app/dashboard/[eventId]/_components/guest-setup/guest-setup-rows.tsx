@@ -1,14 +1,15 @@
 'use client';
 
-import { useEffect, useRef, useState, useTransition, type MouseEvent } from 'react';
-import { Check, ChevronRight, Copy, Footprints, RotateCcw, Share, X } from 'lucide-react';
+import { useEffect, useRef, useState, useTransition, type MouseEvent, type ReactNode } from 'react';
+import { Check, ChevronRight, Copy, Footprints, Share, X } from 'lucide-react';
 import { ActionButton, useFitRow } from '@/components/action-button';
+import { LockMoveIcon } from '@/components/lock-move-icon';
 import { ChosenRow, FormRow, FormRows } from '@/app/_components/form-row';
 import { readOneAtATime, type RsvpAskConfig } from '@/lib/rsvp-ask';
 import type { KeepAnswer } from '@/lib/form-row';
 import { HOW_GUESTS_ANSWER_ABOUT, HOW_GUESTS_ANSWER_LABEL, HOW_GUESTS_ANSWER_OPTIONS } from '@/lib/how-guests-answer';
 /* 📬 Replies open ▾ · Replies close ▾ — the Maker's own part, mounted here too (R1: it was the Studio RSVP tile's). */
-import { RepliesWindowRows } from '../../launch/_components/replies-window-rows';
+import { REPLIES_CLOSE_LABEL, REPLIES_CLOSE_NAME, REPLIES_OPEN_LABEL, RepliesWindowRows } from '../../launch/_components/replies-window-rows';
 import {
   GUESTS_GET_IN_LABEL,
   guestsGetInPatch,
@@ -20,8 +21,6 @@ import {
   FINALIZE_LOCKED_TITLE,
   FINALIZE_NOW_LABEL,
   FINALIZE_SHEET,
-  FINALIZE_TIP,
-  FINALIZE_TITLE,
   REOPEN_LABEL,
   headcountLockedLine,
   headcountOpenLine,
@@ -32,10 +31,13 @@ import { plainRefusal } from '../../guests/_components/plain-refusal';
 import { GuestsGetIn } from './guests-get-in';
 import { RsvpAsks } from './rsvp-asks';
 import { ReplyBy } from './reply-by';
+import { formatReplyDay } from './reply-by';
 import type { OneLink } from './one-link.server';
 import { asksFrame, getInFrame, replyByFrame } from './setup-frames';
 import { GUESTS_SETTINGS_CLUSTERS } from '@/lib/event-settings-record';
 
+/** The lock card's tag while the list is open. */
+export const LIST_OPEN = 'List open';
 export const ONE_LINK_TITLE = 'Your one link';
 /** Behind the one link's ⓘ. */
 export const ONE_LINK_ABOUT = 'Whoever opens it is in.';
@@ -75,6 +77,8 @@ export type HeadcountView = {
  *                          Setup. not on its current location"* — it left the
  *                          header above List · Map · Setup)
  *
+ * 🔒 Since 11 Dec 2026 the rows stand in groups under the lock card, not in this order — see the return below.
+ *
  * 🚫 No message field (owner: *"your message should be on the event hub
  * maker"*), no Nudge, no per-row Invite.
  *
@@ -108,7 +112,6 @@ export function GuestSetupRows({
 }) {
   /* The shipped actions — the dev lab hands in stand-ins (`guest-actions-context.tsx`). Held under their own names. */
   const { hubDraftAction, updatePaxSettings } = useGuestActions();
-  const marchHere = useOpenMarch() !== null;
   const [local, setLocal] = useState<RsvpAskConfig>(config);
   const latest = useRef<RsvpAskConfig>(config);
   const saved = useRef<RsvpAskConfig>(config);
@@ -169,67 +172,119 @@ export function GuestSetupRows({
 
   return (
     <div className="pb-6" data-guest-setup="" data-get-in={getIn}>
-      {/* ONE list of the app's Form rows (`FormRows`): the pills share one width and one field is open at a time. The three shared
-          parts are handed the SAME frames the Maker hands them (`setup-frames.tsx`) — one part, one look, in both doors. */}
+      {/* ONE list of the app's Form rows (`FormRows`): one field is open at a time. The three shared parts are handed the
+          SAME frames the Maker hands them (`setup-frames.tsx`) — one part, one look, in both doors.
+          🔒 THE ORDER (owner 11 Dec 2026, Guests settings redesign): the lock card, the screen's ONE main button → Guest
+          list → Reply window → RSVP questions → Plan the day. Two columns where the sheet has the room, one on a phone. */}
       <FormRows data="guest-setup">
-        {/* 👣 PLAN THE DAY — the March, at the top (owner 1 Dec 2026, simpler event dashboard, frame G3). Only on the
-            Guests screen, only where the event has a march (`useOpenMarch`). */}
-        <MarchRow />
-        {/* ⚙ THREE CLUSTERS (owner 2026-10-27, settings per menu; prototype § 4): Getting in · Replies · Closing the list. */}
-        <ClusterHead name={GUESTS_SETTINGS_CLUSTERS[0]} first={!marchHere} />
-        <GuestsGetIn frame={getInFrame} value={getIn} onPick={(v) => void save(guestsGetInPatch(v), `“${GUESTS_GET_IN_LABEL}”`)} />
-        {waiting ? (
-          <p className="-mt-1 pb-2.5 pl-0.5 text-[12.5px] text-ink/55" data-setup-waiting="">
-            Saved — guests see it after you Apply in the Event Hub Maker.
-          </p>
-        ) : null}
-        {error ? (
-          <p role="alert" className="-mt-1 pb-2.5 pl-0.5 text-[12.5px] font-semibold text-danger-700">
-            {error}
-          </p>
-        ) : null}
-
-        {getIn === 'one_qr' ? <OneLinkRow link={oneLink} /> : null}
-        <ClusterHead name={GUESTS_SETTINGS_CLUSTERS[1]} />
-        {replies ? <RsvpAsks frame={asksFrame} config={local} onToggle={(field, v) => void save({ [field]: v }, 'That question')} /> : null}
-        {replies ? (
-          /* ❓ Any set of choices is ONE dropdown (owner 2026-09-28, "again") — the same PickMenu-in-a-Form-row as How
-             guests get in and Replies open beside it; what each choice means is behind the ⓘ and on its option. */
-          <ChosenRow
-            data="how-guests-answer"
-            name={HOW_GUESTS_ANSWER_LABEL}
-            about={{ words: HOW_GUESTS_ANSWER_ABOUT }}
-            value={oneAtATime ? 'one' : 'all'}
-            options={HOW_GUESTS_ANSWER_OPTIONS}
-            onPick={pickAnswer}
-            dataAttr="data-setup-answer"
-            attrs={{ 'data-setup-row': 'answer' }}
-          />
-        ) : null}
-        {replies ? (
-          reply ? (
-            <ReplyBy
-              layout="frame"
-              frame={replyByFrame}
-              eventId={eventId}
-              own={reply.own}
-              pricingMode={reply.pricingMode}
-              fallback={reply.fallback}
-              action={updatePaxSettings}
-            />
-          ) : (
-            <FormRow data="reply-by" name="Reply by" attrs={{ 'data-setup-row': 'reply-by' }} problem="We couldn’t read it just now." />
-          )
-        ) : null}
-        {/* 📬 When replies open and close — under the date they can close on, the same one object, drafted. */}
-        {replies ? <RepliesWindowRows config={local} setupRow="replies-window" onSave={(patch, what) => save(patch, what)} /> : null}
-        <RequestsRow eventId={eventId} waiting={requests} />
-        <ClusterHead name={GUESTS_SETTINGS_CLUSTERS[2]} />
-        <FinalizeRow eventId={eventId} view={headcount} />
-        <DownloadExcelRow />
+        <div className="grid items-start gap-4 pt-4 lg:grid-cols-2">
+          <div className={COLUMN}>
+            <LockCard eventId={eventId} view={headcount} facts={replies ? replyFacts(local, reply) : []} />
+            {replies ? (
+              <Cluster name={GUESTS_SETTINGS_CLUSTERS[1]} className={`order-3 ${SMALL_PHONE_PILLS}`}>
+                {reply ? (
+                  <ReplyBy
+                    layout="frame"
+                    frame={replyByFrame}
+                    eventId={eventId}
+                    own={reply.own}
+                    pricingMode={reply.pricingMode}
+                    fallback={reply.fallback}
+                    action={updatePaxSettings}
+                  />
+                ) : (
+                  <FormRow data="reply-by" name="Reply by" attrs={{ 'data-setup-row': 'reply-by' }} problem="We couldn’t read it just now." />
+                )}
+                {/* 📬 When replies open and close — under the date they can close on, the same one object, drafted. */}
+                <RepliesWindowRows config={local} setupRow="replies-window" onSave={(patch, what) => save(patch, what)} />
+              </Cluster>
+            ) : null}
+          </div>
+          <div className={COLUMN}>
+            <Cluster name={GUESTS_SETTINGS_CLUSTERS[0]} className="order-2">
+              {/* 📥 Someone is waiting → first in the card; nobody → under How guests get in. */}
+              {requests ? <RequestsRow eventId={eventId} waiting={requests} /> : null}
+              <div className={STACKED}>
+                <GuestsGetIn frame={getInFrame} value={getIn} onPick={(v) => void save(guestsGetInPatch(v), `“${GUESTS_GET_IN_LABEL}”`)} />
+              </div>
+              {waiting ? (
+                <p className="-mt-1 pb-2.5 pl-0.5 text-sn-sm text-ink/55" data-setup-waiting="">
+                  Saved — guests see it after you Apply in the Event Hub Maker.
+                </p>
+              ) : null}
+              {error ? (
+                <p role="alert" className="-mt-1 pb-2.5 pl-0.5 text-sn-sm font-semibold text-danger-700">
+                  {error}
+                </p>
+              ) : null}
+              {getIn === 'one_qr' ? <OneLinkRow link={oneLink} /> : null}
+              {requests ? null : <RequestsRow eventId={eventId} waiting={requests} />}
+              <DownloadExcelRow />
+            </Cluster>
+            {replies ? (
+              <Cluster name={GUESTS_SETTINGS_CLUSTERS[2]} className="order-4">
+                {/* Short answers: each pill is as wide as its words, so the two names stay on one line. */}
+                <FormRows width="auto" data="guest-setup-questions">
+                  <RsvpAsks frame={asksFrame} config={local} onToggle={(field, v) => void save({ [field]: v }, 'That question')} />
+                  {/* ❓ Any set of choices is ONE dropdown (owner 2026-09-28, "again") — the same PickMenu-in-a-Form-row as
+                      How guests get in; what each choice means is behind the ⓘ and on its option. */}
+                  <ChosenRow
+                    data="how-guests-answer"
+                    name={HOW_GUESTS_ANSWER_LABEL}
+                    about={{ words: HOW_GUESTS_ANSWER_ABOUT }}
+                    value={oneAtATime ? 'one' : 'all'}
+                    options={HOW_GUESTS_ANSWER_OPTIONS}
+                    onPick={pickAnswer}
+                    dataAttr="data-setup-answer"
+                    attrs={{ 'data-setup-row': 'answer' }}
+                  />
+                </FormRows>
+              </Cluster>
+            ) : null}
+            <MarchRow />
+          </div>
+        </div>
       </FormRows>
     </div>
   );
+}
+
+/** A column on a desk; on a phone both columns dissolve and each card's `order` makes the one stack. */
+const COLUMN = 'contents lg:grid lg:min-w-0 lg:gap-4';
+
+/** Under 375 px the Reply window's pills give the names room (the ⓘ sat on "Reply by" at 320). */
+const SMALL_PHONE_PILLS = 'max-[374px]:[&_[data-form-row]>div:first-child>:last-child]:!w-[168px]';
+
+/** How guests get in: its answers are long ("Open · Anyone with the link"), so its pill sits under the name, full width.
+ *  The row itself stays the shared frame's — this only turns its one line into two. */
+const STACKED =
+  'border-t border-ink/10 first:border-t-0 [&_[data-setup-row]>div:first-child]:flex-col [&_[data-setup-row]>div:first-child]:items-stretch [&_[data-setup-row]>div:first-child]:gap-0 [&_[data-setup-row]>div:first-child]:pb-3 [&_[data-form-row-name]]:flex-none [&_[data-form-row-name]~*]:w-full';
+
+/** One group: its small label, then its rows in one house frame. Nothing is drawn for a group with no rows. */
+function Cluster({ name, className, children }: { name: string; className: string; children: ReactNode }) {
+  return (
+    <div className={`min-w-0 ${className}`}>
+      <p data-settings-cluster={name} className="pb-2 pl-1 font-mono text-sn-xs uppercase tracking-[0.14em] text-ink/55">
+        {name}
+      </p>
+      <div className="sn-frame sn-frame-flush !overflow-visible !px-3 sm:!px-4">{children}</div>
+    </div>
+  );
+}
+
+type ReplyView = { own: string | null; fallback: string | null } | null;
+
+/** The lock card's facts: what the Reply window rows say, read from the same values. An unread date is never a blank. */
+function replyFacts(config: RsvpAskConfig, reply: ReplyView): Array<[string, string]> {
+  const day = (iso: string | null | undefined) => (iso ? formatReplyDay(iso) : 'Not set');
+  const opens = config.repliesOpen ?? 'with_invitation';
+  const closes = config.repliesClose ?? 'on_the_day';
+  return [
+    ['Reply by', reply === null ? 'Couldn’t read' : day(reply.own ?? reply.fallback)],
+    opens === 'now' || opens === 'closed'
+      ? ['Replies', REPLIES_OPEN_LABEL[opens]]
+      : [REPLIES_CLOSE_NAME, closes === 'on_date' ? day(config.repliesCloseOn) : REPLIES_CLOSE_LABEL[closes]],
+  ];
 }
 
 /**
@@ -246,36 +301,23 @@ function DownloadExcelRow() {
   );
 }
 
-/** The ⚙'s first cluster when the March is here (drawing G3: "Plan the day"). */
+/** The March's own group (drawing G3: "Plan the day"). */
 export const PLAN_THE_DAY = 'Plan the day';
 
 /**
- * 👣 MARCH — the shipped March, full screen, opened from the top of Guests ⚙ (owner 1 Dec 2026, simpler event dashboard,
- * frame G3: the view picker left the top row; Seats stays there, March comes here). Drawn only where the Guests screen
- * hands the opener (`useOpenMarch`): an event with a march, on the Guests screen.
+ * 👣 MARCH — the shipped March, full screen, opened from Guests ⚙ (owner 1 Dec 2026, frame G3). It stood first; since the
+ * Guests settings redesign (owner 11 Dec 2026) the lock card leads and March is the last group. Drawn only where the Guests
+ * screen hands the opener (`useOpenMarch`): an event with a march, on the Guests screen.
  */
 function MarchRow() {
   const openMarch = useOpenMarch();
   if (!openMarch) return null;
   return (
-    <>
-      <ClusterHead name={PLAN_THE_DAY} first />
+    <Cluster name={PLAN_THE_DAY} className="order-5">
       <FormRow data="march" name="March" line="Full screen" attrs={{ 'data-setup-row': 'march' }}>
         <ActionButton tone="neutral" icon={Footprints} label="Open" onClick={openMarch} data-testid="setup-march" />
       </FormRow>
-    </>
-  );
-}
-
-/** A cluster's head — the sheet's small mono label over its rows (prototype `.hd`). Not pressable: no frame. */
-function ClusterHead({ name, first = false }: { name: string; first?: boolean }) {
-  return (
-    <p
-      data-settings-cluster={name}
-      className={`${first ? 'pt-2' : 'pt-5'} pb-1 font-mono text-[11px] uppercase tracking-[0.14em] text-ink/55 [&+*]:!border-t-0`}
-    >
-      {name}
-    </p>
+    </Cluster>
   );
 }
 
@@ -288,9 +330,9 @@ function RequestsRow({ eventId, waiting }: { eventId: string; waiting: number | 
   const { setupDoorHref } = useGuestActions();
   const openRequests = useOpenRequests();
   return (
-    <FormRow data="requests" name={REQUESTS_TITLE} line={REQUESTS_LINE} attrs={{ 'data-setup-row': 'requests' }}>
+    <FormRow data="requests" name={REQUESTS_TITLE} line={REQUESTS_LINE} mark={waiting ? <span data-requests-dot="" className="block h-2 w-2 rounded-full bg-sn-accent" /> : null} attrs={{ 'data-setup-row': 'requests' }}>
       <ActionButton
-        tone={waiting ? 'brand' : 'neutral'}
+        tone="neutral"
         icon={ChevronRight}
         label={waiting === null ? 'Open' : waiting === 0 ? 'None waiting' : `${waiting} waiting`}
         href={setupDoorHref(eventId, 'requests')}
@@ -357,7 +399,7 @@ function OneLinkRow({ link }: { link: OneLink }) {
       }
     >
       <span ref={acts} className={ACTS}>
-        <ActionButton tone="brand" main icon={copied ? Check : Copy} label={copied ? 'Copied' : 'Copy'} onClick={copy} />
+        <ActionButton tone="neutral" icon={copied ? Check : Copy} label={copied ? 'Copied' : 'Copy'} onClick={copy} />
         <ActionButton tone="neutral" icon={Share} label="Share" onClick={share} />
       </span>
     </FormRow>
@@ -365,15 +407,13 @@ function OneLinkRow({ link }: { link: OneLink }) {
 }
 
 /**
- * 🔒 FINALIZE GUEST LIST — closes replies; the hosts can reopen (owner
- * 2026-10-07: *"finalize means the guestlist is finalized and guests cannot
- * answer anymore. but the host of the event … always have the power to
- * unfinalize it"*). Open → `✓ Finalize now` → ONE sheet ("Guests can't reply
- * after this. You can reopen it any time.", `✓ Finalize` · `✕ Not now`).
- * Locked → the locked count and `↻ Reopen guest list`. A refused press is said
- * under the row.
+ * 🔒 THE LOCK CARD — the top of Guests ⚙ and its ONE main button (owner 11 Dec 2026: *"The Primary button here is the lock
+ * Guestlist"*). Locking closes replies; the hosts can unlock (owner 2026-10-07: *"finalize means the guestlist is finalized
+ * and guests cannot answer anymore. but the host of the event … always have the power to unfinalize it"*). Open → Lock guest
+ * list → ONE confirm. Locked → the locked count and Unlock guest list. A refused press is said in the card.
+ * The tag says whether the LIST is open, never "replies open": that is `replyWindow`'s answer (lib/reply-window.ts).
  */
-function FinalizeRow({ eventId, view }: { eventId: string; view: HeadcountView }) {
+function LockCard({ eventId, view, facts }: { eventId: string; view: HeadcountView; facts: Array<[string, string]> }) {
   const { setGuestListFinalized } = useGuestActions();
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
@@ -384,7 +424,7 @@ function FinalizeRow({ eventId, view }: { eventId: string; view: HeadcountView }
       setError(null);
       const res = await setGuestListFinalized(eventId, true);
       if (!res.ok) {
-        setError(plainRefusal(res.error, 'Couldn’t finalize the list. Try again.'));
+        setError(plainRefusal(res.error, 'Couldn’t lock the list. Try again.'));
         return;
       }
       setOpen(false);
@@ -396,51 +436,61 @@ function FinalizeRow({ eventId, view }: { eventId: string; view: HeadcountView }
       setError(null);
       const res = await setGuestListFinalized(eventId, false);
       if (!res.ok) {
-        setError(plainRefusal(res.error, 'Couldn’t reopen the list. Try again.'));
+        setError(plainRefusal(res.error, 'Couldn’t unlock the list. Try again.'));
         return;
       }
       // ⚡ Finalize and Reopen revalidate the guest list (`setGuestListFinalized`): the answer carries the redraw.
     });
 
+  const count = view.locked ? view.heads : view.attending;
   return (
     <>
-      <FormRow
-        data="finalize"
-        name={view.locked ? FINALIZE_LOCKED_TITLE : FINALIZE_TITLE}
-        about={view.locked ? null : { words: FINALIZE_TIP }}
-        attrs={{ 'data-setup-row': 'finalize', 'data-guest-list-finalize': view.locked ? 'finalized' : 'open' }}
-        line={
-          view.locked
-            ? headcountLockedLine(view.heads)
-            : view.attending === null
-              ? 'We couldn’t count who is coming just now.'
-              : headcountOpenLine(view.attending)
-        }
-        problem={error}
+      <div
+        data-form-row="finalize"
+        data-setup-row="finalize"
+        data-guest-list-finalize={view.locked ? 'finalized' : 'open'}
+        className="sn-frame order-1 flex min-w-0 flex-col gap-4"
       >
-        <span className={ACTS}>
-          {!view.locked ? (
-            <ActionButton
-              tone="ok"
-              main
-              icon={Check}
-              label={FINALIZE_NOW_LABEL}
-              aria-haspopup="dialog"
-              onClick={() => setOpen(true)}
-              data-testid="setup-finalize-now"
-            />
-          ) : (
-            <ActionButton
-              tone="neutral"
-              icon={RotateCcw}
-              label={pending ? 'Reopening…' : REOPEN_LABEL}
-              disabled={pending}
-              onClick={reopen}
-              data-testid="setup-reopen"
-            />
+        <div>
+          <p className={`text-sn-sm font-bold ${view.locked ? 'text-ink/70' : 'text-success-700'}`}>{view.locked ? FINALIZE_LOCKED_TITLE : LIST_OPEN}</p>
+          {count === null ? null : (
+            <p className="mt-2 flex items-baseline gap-2">
+              <b className="text-sn-title text-ink">{count}</b>
+              <span className="text-sn-lg font-medium text-ink/70">{view.locked ? 'heads' : 'attending'}</span>
+            </p>
           )}
-        </span>
-      </FormRow>
+          <p className="mt-2 text-sn-base text-ink/70">
+            {view.locked ? headcountLockedLine(view.heads) : count === null ? 'We couldn’t count who is coming just now.' : headcountOpenLine()}
+          </p>
+        </div>
+        {!view.locked && facts.length > 0 ? (
+          <dl className="grid grid-cols-2 gap-3 border-t border-ink/10 pt-3" data-lock-facts="">
+            {facts.map(([name, value]) => (
+              <div key={name} className="min-w-0">
+                <dt className="text-sn-sm text-ink/60">{name}</dt>
+                <dd className="text-sn-base font-semibold text-ink">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : null}
+        {error && !open ? (
+          <p role="alert" className="text-sn-sm font-semibold text-danger-700">
+            {error}
+          </p>
+        ) : null}
+        {/* ONE button, kept mounted through the change, so its lock shuts and opens where it stands (`LockMoveIcon`). */}
+        <ActionButton
+          tone={view.locked ? 'neutral' : 'brand'}
+          main={!view.locked}
+          className="w-full"
+          icon={<LockMoveIcon shut={view.locked && !pending} />}
+          label={!view.locked ? FINALIZE_NOW_LABEL : pending ? 'Unlocking…' : REOPEN_LABEL}
+          disabled={view.locked && pending}
+          aria-haspopup={view.locked ? undefined : 'dialog'}
+          onClick={view.locked ? reopen : () => setOpen(true)}
+          data-testid={view.locked ? 'setup-reopen' : 'setup-finalize-now'}
+        />
+      </div>
       {/* A confirm box (the approved gallery § 12): `GuestPopup kind="confirm"` draws it centred on <body> — above the bottom bar,
           dark and blurred behind, a tap on the dark closes it as "Not now", nothing behind works or scrolls. (It was the shared
           `Sheet` in a hand portal.) A press in flight cannot be closed away. */}
@@ -463,10 +513,10 @@ function FinalizeRow({ eventId, view }: { eventId: string; view: HeadcountView }
                 keep={<ActionButton tone="neutral" icon={X} label={FINALIZE_SHEET.cancel} disabled={pending} onClick={() => setOpen(false)} />}
                 go={
                   <ActionButton
-                    tone="ok"
+                    tone="brand"
                     main
-                    icon={Check}
-                    label={pending ? 'Finalizing…' : FINALIZE_SHEET.confirm}
+                    icon={<LockMoveIcon shut={pending} />}
+                    label={pending ? 'Locking…' : FINALIZE_SHEET.confirm}
                     disabled={pending}
                     onClick={finalize}
                     data-testid="setup-finalize-go"

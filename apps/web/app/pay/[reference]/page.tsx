@@ -5,6 +5,7 @@ import { actionButtonClass } from '@/components/action-button-class';
 import { fetchPayableByReference } from '@/lib/payable-by-reference';
 import { Celebrate } from '@/app/_components/celebrate';
 import { payPath } from '@/lib/pay-path';
+import { YES_LANDS_WORDS, payLaterHref } from '@/lib/yes-lands-on-pay';
 import { RotateCw } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { fetchPlatformSettings } from '@/lib/platform-settings';
@@ -72,6 +73,8 @@ type Props = {
     /** 🎟 The code box's answer: the code just applied, or why it was not. */
     code?: string;
     code_error?: string;
+    /** 💳 Arrived straight from the supplier's yes (`lib/yes-lands-on-pay.ts`): the way back for "Pay later". */
+    yes?: string;
   }>;
 };
 
@@ -494,6 +497,10 @@ export default async function PayPage({ params, searchParams }: Props) {
     );
   }
   const mayaOpen = !waiting && !overCeiling && (await maya.railOpenFor(payable.amountPhp));
+  // 💳 THE YES LANDS HERE (owner 9 Dec 2026, DECISION_LOG cb0e43d2 decision 5; drawing C): a booking fee reached straight
+  // from the supplier's yes says one line on top and offers "Pay later" back to where the yes was pressed. Only a booking
+  // fee still awaiting payment; the way back is re-validated (`payLaterHref` → `lockAnswerReturnTo`), never trusted.
+  const payLater = payable.isBookingFee && payable.status === 'awaiting_payment' ? payLaterHref(search.yes) : null;
   const meta = (user.user_metadata ?? {}) as { full_name?: unknown; name?: unknown };
   const billedToName =
     typeof meta.full_name === 'string' && meta.full_name.trim()
@@ -525,6 +532,10 @@ export default async function PayPage({ params, searchParams }: Props) {
               </InfoTip>
             </>
           )}
+        </p>
+      ) : payLater && !waiting ? (
+        <p role="status" data-pay-yes-landed="" className="mb-4 text-sm leading-relaxed text-ink">
+          <span className="font-semibold">{YES_LANDS_WORDS.took}</span> {YES_LANDS_WORDS.stands}
         </p>
       ) : (
         payable.back && (
@@ -721,8 +732,18 @@ export default async function PayPage({ params, searchParams }: Props) {
           sent: search.sent,
           error: search.error,
           recheck: search.recheck,
+          yes: search.yes,
         }}
       />
+      )}
+
+      {/* 💳 "Pay later" (drawing C): the quiet way out of the yes's pay page — a text link, under the one main button. */}
+      {payLater && !waiting && (
+        <p className="mt-4 text-center" data-pay-later="">
+          <Link href={payLater} className="text-sm text-link underline">
+            {YES_LANDS_WORDS.payLater}
+          </Link>
+        </p>
       )}
     </main>
   );

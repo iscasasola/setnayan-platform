@@ -27,8 +27,22 @@ import { HomeCoverBand } from './home-cover-band';
 // The context lives in its own module (`event-cover-words.tsx`) so a moment can read it without importing this screen.
 export { HomeCoverWordsProvider, useEventCoverWords } from './event-cover-words';
 
-/** The Home's loading screen: its real cover band on the Home's own path, else the plain skeleton. */
-export function HomeLoadingScreen({ label, hero, children }: { label: string; hero: ReactNode; children: ReactNode }) {
+/**
+ * The Home's loading screen: its real cover band on the Home's own path, else the plain skeleton. `homeHead` is drawn
+ * under the band on the Home's own path only (Today's "Needs you today" head: a child route that inherits this file
+ * has no such head, so it never sees it).
+ */
+export function HomeLoadingScreen({
+  label,
+  hero,
+  homeHead,
+  children,
+}: {
+  label: string;
+  hero: ReactNode;
+  homeHead?: ReactNode;
+  children: ReactNode;
+}) {
   const cover = useEventCoverWords();
   const path = usePathname();
   const onHome = Boolean(cover) && path === `/dashboard/${cover!.eventId}`;
@@ -40,10 +54,18 @@ export function HomeLoadingScreen({ label, hero, children }: { label: string; he
       </Screen>
     );
   return (
-    <section aria-busy="true" aria-live="polite" className="space-y-6" data-home-loading-cover="">
+    <section aria-busy="true" aria-live="polite" data-home-loading-cover="">
       <span className="sr-only">{label}…</span>
-      <HomeCoverBand cover={cover!.words} />
-      {children}
+      {/* Today's own column and look (`home-first-screen.tsx`): the band's and the list's styles are scoped to
+          `[data-home-first-screen]`. A <div>, never Today's <section>: the rehearsal waits on that section as "Today
+          has landed". */}
+      <div data-home-first-screen="" className="mx-auto flex w-full max-w-3xl flex-col gap-3">
+        <HomeCoverBand cover={cover!.words} ghost />
+        <div className="flex w-full flex-col" data-home-loading-list="">
+          {homeHead}
+          {children}
+        </div>
+      </div>
     </section>
   );
 }

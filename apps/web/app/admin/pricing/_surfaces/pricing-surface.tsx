@@ -172,7 +172,7 @@ export async function PricingSurface(_props: Props) {
     admin
       .from('platform_settings')
       .select(
-        'setnayan_pay_fee_pct, onboarding_discount_pct, booking_fee_rate_pct, booking_fee_tail_rate_pct, booking_fee_tier1_limit_php, booking_fee_cap_php, booking_fee_free_every_nth, booking_fee_new_client_free_months',
+        'setnayan_pay_fee_pct, onboarding_discount_pct, booking_fee_rate_pct, booking_fee_tail_rate_pct, booking_fee_tier1_limit_php, booking_fee_cap_php, booking_fee_min_php, booking_fee_free_every_nth, booking_fee_new_client_free_months',
       )
       .eq('id', 1)
       .maybeSingle(),
@@ -222,6 +222,7 @@ export async function PricingSurface(_props: Props) {
     booking_fee_tail_rate_pct?: number | string | null;
     booking_fee_tier1_limit_php?: number | string | null;
     booking_fee_cap_php?: number | string | null;
+    booking_fee_min_php?: number | string | null;
     booking_fee_free_every_nth?: number | string | null;
     booking_fee_new_client_free_months?: number | string | null;
   } | null;
@@ -237,6 +238,11 @@ export async function PricingSurface(_props: Props) {
       bfRow?.booking_fee_tier1_limit_php != null && Number.isFinite(Number(bfRow.booking_fee_tier1_limit_php))
         ? Number(bfRow.booking_fee_tier1_limit_php)
         : BOOKING_FEE.tier1LimitPhp,
+    // The minimum (owner 2026-12-09), the same way as the three above: the box starts at the default until saved.
+    minPhp:
+      bfRow?.booking_fee_min_php != null && Number(bfRow.booking_fee_min_php) > 0
+        ? Number(bfRow.booking_fee_min_php)
+        : BOOKING_FEE.minPhp,
     // The lock and the every-Nth count (owner 2026-11-20). Null = unread: the form says so rather than print a default.
     capPhp:
       bfRow?.booking_fee_cap_php != null && Number.isFinite(Number(bfRow.booking_fee_cap_php))
@@ -439,7 +445,7 @@ export async function PricingSurface(_props: Props) {
       */}
       <TemplateSection
         label="Supplier booking fee"
-        tip="What a supplier pays Setnayan for an introduction that turns into a booking. Owner-set: the rate below the threshold, the threshold itself, and the rate above it. The minimum is fixed; the lock, the every-Nth free booking fee and the new-client free window are shown under the form. Charged to the supplier when Setnayan introduces them to a couple — never to the couple, and never a commission. The couple pays the supplier directly."
+        tip="What a supplier pays Setnayan for an introduction that turns into a booking. Owner-set: the rate below the threshold, the threshold itself, the rate above it, and the minimum fee. The lock, the every-Nth free booking fee and the new-client free window are shown under the form. Charged to the supplier when Setnayan introduces them to a couple — never to the couple, and never a commission. The couple pays the supplier directly."
         data="booking-fee"
       >
         {/* A8·B-4: an unread settings row is "Couldn't read", with no Save — the code schedule is never shown as the
@@ -455,7 +461,7 @@ export async function PricingSurface(_props: Props) {
           capPhp={bookingFee.capPhp}
           freeEveryNth={bookingFee.freeEveryNth}
           newClientFreeMonths={bookingFee.newClientFreeMonths}
-          minPhp={BOOKING_FEE.minPhp}
+          minPhp={bookingFee.minPhp}
           isFromDb={bookingFee.isFromDb}
           enabled={isBookingFeeEnabled()}
         />

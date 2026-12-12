@@ -15,7 +15,7 @@ import { createPortal } from 'react-dom';
 import { PeekToast } from '@/app/_components/toast/peek-toast';
 import { usePageArrived } from '@/lib/page-arrival';
 import { setEventFaceMode } from '../../actions';
-import { DOOR_TOAST, DOOR_TOAST_PARAM, type DoorToastOutcome } from '@/lib/admin-guest-door';
+import { DOOR_RESTORE_PARAM, DOOR_TOAST, DOOR_TOAST_PARAM, type DoorToastOutcome } from '@/lib/admin-guest-door';
 
 export function DoorToast({
   outcome,
@@ -58,6 +58,8 @@ export function DoorToast({
           fd.set('intent', undoIntent);
           fd.set('guest_id', guestId);
           if (find) fd.set('find', find);
+          // ↩ Undoing an undo puts the check-in back as it was, not a new time (checkInToRestore).
+          if (outcome === 'guest_check_in_undone') fd.set(DOOR_RESTORE_PARAM, '1');
           startUndo(() => setEventFaceMode(fd));
         },
       }

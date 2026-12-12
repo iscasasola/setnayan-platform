@@ -12278,7 +12278,7 @@ export function SeatingEditor({
       <Sheet open onClose={() => setLookTableKey(null)} labelledById="seat-look-table-title" rise>
         <div className="flex min-w-0 flex-col gap-3 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3" data-seat-look-table={lookTableUnit.key}>
           <h2 id="seat-look-table-title" className="flex min-h-11 items-center gap-1.5 pr-10 text-sn-xl font-semibold leading-snug text-ink">
-            <span className="min-w-0 truncate">{lookTableUnit.label}</span>
+            <span className="min-w-0 truncate">{lookTableUnit.members.length > 1 ? lookTableUnit.label : nameOf(lookTableUnit.lead)}</span>
             <span className="shrink-0 text-sn-base font-normal tabular-nums text-ink/70">
               · {formatCount(chairsOf(lookTableUnit).filter((g) => g !== null).length)} of {formatCount(chairsOf(lookTableUnit).length)} seated
             </span>

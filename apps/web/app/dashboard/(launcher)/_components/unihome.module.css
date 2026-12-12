@@ -408,3 +408,9 @@
     display: none;
   }
 }
+
+/* ── 👻 the Ghost while Home reads (unihome-ghost.tsx): the photo's own height and corners, grey ── */
+.ghostPhoto {
+  height: 210px;
+  border-radius: var(--m-r-md);
+}

@@ -1,3 +1,4 @@
+import { Sk } from '@/components/skeletons';
 import type { HomeCover } from '@/lib/home-cover';
 import type { HomeCoverWords } from '@/lib/home-cover-words';
 import { forTagWords, type ForTag } from '@/lib/for-tag';
@@ -73,7 +74,13 @@ export function HomeCoverBand({
   facts = null,
   numbers = null,
   logo = null,
+  ghost = false,
 }: {
+  /**
+   * 👻 THE LOADING SCREEN'S PANEL (Phase 8 · Host 3, board 8 "Event Today · Loading"): the five facts' words, known, with
+   * grey figures, so the panel does not jump in when Today lands. Used only by `HomeLoadingScreen`, with no numbers.
+   */
+  ghost?: boolean;
   /**
    * 🪪 The couple's logo beside the names (owner 3 Dec 2026, drawing `logo_dashboard_2026-12-03_fable.html` v2) — a 48 px
    * tile that opens "Your logo"; the pinned line carries it at 28 px. Absent on the loading screen.
@@ -103,7 +110,8 @@ export function HomeCoverBand({
 }) {
   const gear = Boolean(settingsFor);
   // 🎴 The card (the name strip + its number line) — the ⚙ sits by the name at rest and rides the pinned line once stuck.
-  const card = numbers !== null && numbers.length > 0;
+  const real = numbers !== null && numbers.length > 0;
+  const card = real || ghost;
   return (
       <div
         data-home-cover={ground?.kind ?? 'colour'}
@@ -140,7 +148,7 @@ export function HomeCoverBand({
             {cover.forWho ? <HomeForLine tag={cover.forWho} /> : null}
             </div>
           </div>
-          {card ? <HomeGlancePanel top={numbers ?? []} more={facts ?? []} /> : null}
+          {real ? <HomeGlancePanel top={numbers ?? []} more={facts ?? []} /> : ghost ? <HomeGlanceGhost /> : null}
         </div>
         <HomeCoverPin name={cover.name} gear={gear} logo={logo ? <LogoTile eventId={logo.eventId} face={logo.face} pinned /> : null}
           facts={card ? <HomeGlancePinFacts facts={[...(numbers ?? []), ...(facts ?? [])]} /> : null} />
@@ -200,6 +208,32 @@ function HomeGlancePanel({ top, more }: { top: readonly HomeCardNumber[]; more: 
           ))}
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/**
+ * 👻 The panel while Today reads: its two rows, each figure a grey block. A label shows at once only where its words
+ * never change (coming · to pay · your plan); the days and the schedule facts name themselves from what is read
+ * ("find a date", "on now"…), so theirs are grey too. Nothing to press.
+ * 🔒 app/dashboard/[eventId]/today-waits-on-its-own-ghost.test.ts
+ */
+const GLANCE_GHOST_WORDS: readonly (readonly (string | null)[])[] = [[null, 'coming', 'to pay'], [null, 'your plan']];
+function HomeGlanceGhost() {
+  return (
+    <div className="hc-glance" aria-hidden data-home-glance-ghost="">
+      {GLANCE_GHOST_WORDS.map((row, i) => (
+        <div key={i} className={i === 0 ? 'hc-glance-r1' : 'hc-glance-r2'} data-cols={row.length}>
+          {row.map((word, j) => (
+            <span key={j} className="hc-ecard-num">
+              <span className="hc-gf-v">
+                <Sk className="h-5 w-12 rounded" />
+              </span>
+              <span className="hc-gf-l">{word ?? <Sk className="h-3 w-16 rounded" />}</span>
+            </span>
+          ))}
+        </div>
+      ))}
     </div>
   );
 }

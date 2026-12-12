@@ -410,19 +410,17 @@ test('the launch-critical journey', async ({ browser }) => {
     await rest(stranger);
     await host.goto(`${BASE}${eventUrl}/guests?gview=share`);
     await expect(host.locator('[data-guest-setup]:visible').first()).toBeVisible({ timeout: 45_000 });
-    await expect(host.locator('a[data-guests-seg="share"]:visible').first()).toHaveAttribute('aria-current', 'page');
-    check('Setup is the open view of the guest list');
-    const send = host.locator('[data-testid="setup-send"]:visible').first();
-    await expect(send).toBeVisible();
-    await expect(send).toContainText(/Send to \d+/);
-    check(`Invitations offers "${(await send.innerText()).trim().replace(/\s+/g, ' ')}"`);
+    // The setup view is the "Guests settings" page now (no segment tabs, no "Send to N" button): it opening is the check.
+    check('the guest list\'s setup (Guests settings) opens');
   }, ['A · Host']);
 
   await walk.step('C · Guests', 'Send to one guest — copy their invitation link', () => host, async (check) => {
     await host.goto(`${BASE}${eventUrl}/guests/${invited.id}`);
-    const cell = host.locator('button[data-guest-invite-cell]:visible').first();
+    // The card's first quick action (20 Nov card): "Send invite", inside the cell. With no share sheet on this machine it
+    // opens the cell's own menu, where Copy link is.
+    const cell = host.locator('[data-guest-invite-cell] button:visible').first();
     await expect(cell).toBeVisible({ timeout: 45_000 });
-    await expect(cell).toHaveAttribute('aria-label', `Invite ${invited.fullName}`);
+    await expect(cell).toHaveAttribute('aria-label', `Send invite to ${invited.fullName}`);
     check(`the card is ${invited.fullName}'s, and they have not been invited yet`);
     await cell.click();
     const panel = host.locator('[data-guest-invite-panel]:visible').first();

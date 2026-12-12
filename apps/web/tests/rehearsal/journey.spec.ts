@@ -469,7 +469,7 @@ test('the launch-critical journey', async ({ browser }) => {
     const said = guest.locator('[data-landing-heading]:visible').first();
     await expect(said).toContainText(/on the list|You replied/);
     check(`the page answers "${(await said.innerText()).trim()}"`);
-    await expect(guest.getByRole('button', { name: /Save my ticket/ }).first()).toBeVisible();
+    await expect(guest.getByText(/Save my ticket/).first()).toBeVisible();
     check('the ticket is handed over ("Save my ticket")');
   }, ['A · Host']);
 

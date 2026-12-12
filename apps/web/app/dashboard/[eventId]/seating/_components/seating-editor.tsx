@@ -12468,7 +12468,7 @@ export function SeatingEditor({
     }
     // Tab — the next of this step's pieces (Shift: the one before), picked and brought into view. Only while a piece is
     // picked and nothing on the page holds the focus, so Tab still walks the page's buttons everywhere else.
-    if (e.key === 'Tab' && pickedKeyNow && (document.activeElement === null || document.activeElement === document.body)) {
+    if (e.key === 'Tab' && pickedKeyNow && (document.activeElement === null || document.activeElement.tagName === 'BODY')) {
       const keys = planPieces().map((p) => p.key).filter(stepLetsPick);
       if (keys.length < 2) return false;
       const at = keys.indexOf(pickedKeyNow);

@@ -65,7 +65,7 @@ test('2 · the computer keys: R turn · / Find · Tab next piece', () => {
   assert.match(keys, /if \(!roomOnly \|\| e\.metaKey \|\| e\.ctrlKey \|\| e\.altKey\) return false;/, 'a shortcut of the browser is taken');
   assert.match(keys, /input\[data-seats-search\]/, '/ does not open Find');
   assert.match(keys, /tapMenuFor\(tapStep, 'table'\)\.actions\.includes\('turn'\)[\s\S]{0,200}rotateTable\(t, 45\)/, 'R turns where the menu has no Turn, or by another angle');
-  assert.match(keys, /e\.key === 'Tab' && pickedKeyNow && \(document\.activeElement === null \|\| document\.activeElement === document\.body\)/, 'Tab is taken from the page\'s own buttons');
+  assert.match(keys, /e\.key === 'Tab' && pickedKeyNow && \(document\.activeElement === null \|\| document\.activeElement\.tagName === 'BODY'\)/, 'Tab is taken from the page\'s own buttons');
   assert.match(keys, /planPieces\(\)\.map\(\(p\) => p\.key\)\.filter\(stepLetsPick\)/, 'Tab walks another step\'s pieces');
 });
 

@@ -7,7 +7,14 @@ import { doorVerdict } from '@/lib/request-key';
 import { sendEmail } from '@/lib/email';
 import { buildInvitationUrl } from '@/lib/qr';
 import { resolveEventOwnerSlug } from '@/lib/public-event-url';
-import { DOOR_AREA, DOOR_AUDIT_ACTION, reissueOutcome, type DoorIntent } from '@/lib/admin-guest-door';
+import {
+  DOOR_AREA,
+  DOOR_AUDIT_ACTION,
+  checkInToRestore,
+  reissueOutcome,
+  type DoorAuditRow,
+  type DoorIntent,
+} from '@/lib/admin-guest-door';
 
 /**
  * The writes behind the admin's door buttons (see `admin-guest-door.ts` for why they exist).
@@ -58,8 +65,37 @@ async function audit(
   }
 }
 
-/** Check a guest in for the hosts, the same row the desk writes (`method` = manual_search, by = the admin). */
-export async function adminCheckInGuest(eventId: string, guestId: string, adminUserId: string): Promise<string> {
+/**
+ * ↩ The check-in an Undo just took away, when THIS admin's latest Door row for the guest is that undo, minutes ago
+ * (`checkInToRestore`). null = stamp now. A refused read is also null: the guest is still checked in, only at now.
+ */
+async function undoneCheckIn(admin: Admin, guestId: string, adminUserId: string) {
+  const { data, error } = await admin
+    .from('admin_audit_log')
+    .select('action, actor_user_id, created_at, before_json')
+    .eq('target_table', 'guests')
+    .eq('target_id', guestId)
+    .in('action', [DOOR_AUDIT_ACTION.guest_check_in, DOOR_AUDIT_ACTION.guest_undo_check_in])
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) {
+    logQueryError('admin-guest-door:latest door row', error);
+    return null;
+  }
+  return checkInToRestore(data as DoorAuditRow | null, adminUserId, Date.now());
+}
+
+/**
+ * Check a guest in for the hosts, the same row the desk writes (`method` = manual_search, by = the admin). With
+ * `restore` (the toast's Undo of an undo), the row the undo deleted comes back with its own time, method and checker.
+ */
+export async function adminCheckInGuest(
+  eventId: string,
+  guestId: string,
+  adminUserId: string,
+  opts: { restore?: boolean } = {},
+): Promise<string> {
   const admin = createAdminClient();
   const guest = await readGuestOnEvent(admin, eventId, guestId);
   if (guest === 'unread') return 'door_guest_read_failed';
@@ -67,9 +103,16 @@ export async function adminCheckInGuest(eventId: string, guestId: string, adminU
   // The door's own rule: a request the couple has not accepted admits nobody — support does not get round it.
   if (doorVerdict(guest as never).kind !== 'valid') return 'door_not_confirmed';
 
+  const was = opts.restore ? await undoneCheckIn(admin, guestId, adminUserId) : null;
   const { data: inserted, error } = await admin
     .from('guest_checkins')
-    .insert({ event_id: eventId, guest_id: guestId, checked_in_by_user_id: adminUserId, method: 'manual_search' })
+    .insert({
+      event_id: eventId,
+      guest_id: guestId,
+      checked_in_by_user_id: was ? was.checked_in_by_user_id : adminUserId,
+      method: was?.method ?? 'manual_search',
+      ...(was ? { checked_in_at: was.checked_in_at } : {}),
+    })
     .select('checked_in_at')
     .single();
   if (error) {
@@ -78,7 +121,7 @@ export async function adminCheckInGuest(eventId: string, guestId: string, adminU
     logQueryError('admin-guest-door:check-in', error);
     return 'door_check_in_failed';
   }
-  await audit(admin, 'guest_check_in', { eventId, guestId, adminUserId, after: inserted });
+  await audit(admin, 'guest_check_in', { eventId, guestId, adminUserId, after: was ? { ...inserted, restored_after_undo: true } : inserted });
   return 'guest_checked_in';
 }
 

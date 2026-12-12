@@ -221,6 +221,20 @@ async function executeApproved(
   // computed HERE, at execution, so a comp approved two days later still stacks
   // from the expiry as it is then.
   if (row.action_type === 'approve_comp_grant') {
+    // Owner 2026-12-11 (ruling 13): a large CUSTOMER comp waits here too. It targets a person, carries
+    // `kind: 'customer_comp'` and its whole grant in the payload, and is granted only now.
+    if ((row.payload as { kind?: unknown } | null | undefined)?.kind === 'customer_comp') {
+      if (!row.decided_by) throw new Error('Comp approval has no confirming admin');
+      if (!row.initiated_by) throw new Error('Comp approval has no initiating admin');
+      const { executeCustomerCompGrant } = await import('@/lib/admin-help/person.server');
+      await executeCustomerCompGrant(admin, {
+        payload: row.payload,
+        initiatedByAdminId: row.initiated_by,
+        confirmingAdminId: row.decided_by,
+        approvalId: row.approval_id ?? null,
+      });
+      return;
+    }
     if (!row.target_id) throw new Error('Comp approval has no target supplier');
     if (!row.decided_by) throw new Error('Comp approval has no confirming admin');
     if (!row.initiated_by) throw new Error('Comp approval has no initiating admin');
@@ -322,6 +336,23 @@ async function executeApproved(
     if (!row.payload) throw new Error('Plan change has no payload');
     const { executePlanContentsChange } = await import('@/lib/plan-contents-execute.server');
     await executePlanContentsChange(admin, {
+      payload: row.payload,
+      initiatedByAdminId: row.initiated_by,
+      confirmingAdminId: row.decided_by,
+      approvalId: row.approval_id ?? null,
+    });
+    return;
+  }
+
+  // Owner 2026-12-11 (ruling 11) — merge a duplicate person account. Filed on the person record
+  // (lib/admin-help/person.server.ts); the duplicate rides in target_user_id, the account kept in the payload.
+  if (row.action_type === 'approve_account_merge') {
+    if (!row.target_user_id) throw new Error('Merge request has no duplicate account');
+    if (!row.decided_by) throw new Error('Merge request has no confirming admin');
+    if (!row.initiated_by) throw new Error('Merge request has no initiating admin');
+    const { executeAccountMerge } = await import('@/lib/admin-help/person.server');
+    await executeAccountMerge(admin, {
+      duplicateUserId: row.target_user_id,
       payload: row.payload,
       initiatedByAdminId: row.initiated_by,
       confirmingAdminId: row.decided_by,

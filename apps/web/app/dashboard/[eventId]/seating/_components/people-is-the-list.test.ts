@@ -26,21 +26,25 @@ const STEPS = stripComments(readFileSync(join(here, 'seat-plan-steps.tsx'), 'utf
 const LIB = stripComments(readFileSync(join(process.cwd(), 'lib/seat-plan-steps.ts'), 'utf8'));
 const between = (from: string, to: string) => ED.slice(ED.indexOf(from), ED.indexOf(to, ED.indexOf(from)));
 
-test('1 · one switch, Room · Tables · People · 3D, no ticks, opening on the first step not done', () => {
-  assert.match(STEPS, /<PillSelector label="Seat plan" value=\{stop\} options=\{options\} onPick=\{onStop\}/, 'the switch is not the house pill');
-  assert.match(STEPS, /SEAT_STOPS\.map/);
+/* 📐 F (owner 12 Dec 2026, "Approve F"; drawing PR #9007): the 10 Dec one switch "Room · Tables · People · 3D" split up.
+   People is Guests (row 1's Guests | Plan; a Table tag's door still opens it in the list), 3D is the small 2D | 3D toggle
+   on the plan in view, and Room · Tables is the Edit choice. Where an address lands is `planLanding`
+   (lib/the-plan-opens-to-look.test.ts). */
+test('1 · Edit is one switch, Room · Tables, no ticks, opening on the first step not done; 3D is the view’s toggle', () => {
+  assert.match(STEPS, /<PillSelector label="Edit the plan" grow=\{false\} value=\{stop\} options=\{options\} onPick=\{onStop\}/, 'the switch is not the house pill');
+  assert.match(STEPS, /SEAT_EDIT_STOPS\.map/);
   assert.doesNotMatch(STEPS, /Check|done\(|tick/, 'the switch wears ✓ ticks again');
-  assert.match(LIB, /\{ key: '3d', label: '3D' \}/);
+  assert.match(LIB, /export const SEAT_EDIT_STOPS[^=]*= \[\s*\{ key: 'room', label: 'Room' \},\s*\{ key: 'tables', label: 'Tables' \},\s*\];/);
+  assert.match(ED, /label="Look at the plan"[\s\S]{0,200}\{ key: '3d', label: '3D' \}/, '3D is not on the plan in view');
   // The second switch is gone from the counts line.
   assert.doesNotMatch(ED, /data="seat-looks"|lens\.lookRound|SEAT_MODE_LABEL/, 'the List · 2D · 3D pill is back');
-  // It opens on the first step not done, keeping a look the address names.
-  assert.match(ED, /seatStopFromLink\(details\?\.open3d \? '3d' : initialView === 'list' \? 'list' : null, \{/);
-  assert.match(ED, /useState<'plan' \| 'list'>\(\(\) => \(stepsOn && openStop === 'people' \? 'list' : initialView\)\)/, 'opening on People does not open the List');
-  assert.match(ED, /<SeatPlanSteps\s+chapter=\{chapterLine\(seatChapter\)\}\s+stop=\{seatStop\}\s+onStop=\{goStop\}/);
-  const go = between('const goStop = ', 'const pickPlanView = ');
+  // It opens where the address says, else Edit on the first step not done.
+  assert.match(ED, /const landing = planLanding\(details\?\.seat \?\? \(details\?\.open3d \? '3d' : null\), \{/);
+  assert.match(ED, /useState<SeatStep>\(\(\) => \(stepsOn && landing\.mode === 'edit' \? landing\.step : 'tables'\)\)/);
+  assert.match(ED, /<SeatPlanSteps\s+stop=\{seatStop\}\s+onStop=\{goStop\}/);
+  const go = between('const goStop = ', 'const lookPlan = ');
   assert.match(go, /if \(to === '3d'\) return onSelectView\('3d'\);\s*goStep\(to\);/);
 });
-
 test('2 · People is the List: the 2D plan never draws People, never seats, and Seat everyone lands on the List', () => {
   const sel = between('const onSelectView = ', 'const openTablePeople = ');
   assert.match(sel, /if \(target === 'list'\) setSeatStep\('people'\);/, 'the List is not People');
@@ -54,7 +58,8 @@ test('2 · People is the List: the 2D plan never draws People, never seats, and 
   assert.match(run, /if \(!stepsOn && pickedGroupId\) return seatGroupAt/, 'a table tap seats a group on the steps plan');
   assert.match(run, /if \(!stepsOn && pickedId\) \{/, 'a table tap seats a guest on the steps plan');
   const hub = between('const onHubPointerDown = ', 'const onMarkerPointerDown');
-  assert.match(hub, /if \(stepsOn && seatStep !== 'tables'\) \{/, 'a picked guest lets a table press seat on the steps plan');
+  // 📐 F: in view (`planLook`) a press on the plan is a tap too — it opens the table, never seats or moves.
+  assert.match(hub, /if \(stepsOn && \(seatStep !== 'tables' \|\| planLook\)\) \{/, 'a picked guest lets a table press seat on the steps plan');
   assert.match(ED, /const tableFaded = stepsOn && roomOnly && seatStep === 'room';/, 'People still fades full tables on 2D');
   const draft = between('const buildDraft = ', 'const cyclePriority = ');
   assert.match(draft, /if \(stepsOn\) onSelectViewRef\.current\('list'\);/, '"Seat everyone for me" does not land on the List');

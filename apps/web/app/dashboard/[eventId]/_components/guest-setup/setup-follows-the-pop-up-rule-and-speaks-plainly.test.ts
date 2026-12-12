@@ -68,10 +68,11 @@ test('(3) the slots the page hands the screen are single children, not list memb
   assert.match(screen, /\{empty && !q \? <Handed>\{empty\}<\/Handed> : null\}/, 'the empty slot sits among the list’s children again');
   // ⚙ Guests ⚙ (2026-10-27): the Setup slot is the sheet's rows — the ⚙'s ONE child, never a list member.
   // ☑ (2026-10-28) the rows sit inside `PickWhoContext` so Pick who works in place — still the ⚙'s ONE child.
-  // 👣 (1 Dec 2026, simpler event dashboard G3) …and inside `OpenMarchContext`, so ⚙ › March opens the March in place.
+  // 👣 (1 Dec 2026, simpler event dashboard G3) …and was inside `OpenMarchContext`, so ⚙ › March opened the March in
+  // place — until F (owner 12 Dec 2026, "Approve F"): March left ⚙ for Show & sort's "Show as", and the provider went.
   // ⓘ (seat plan 2a, 11 Dec 2026): the page's ⓘ moved into ⚙ as ONE static "Help with this page" row above the Setup
   // rows. A static sibling is not a list member (no key warning); the `{setup}` slot is still its provider's ONE child.
-  assert.match(screen, /<MenuSettingsButton menu="guests"[^>]*>\s*<OpenMarchContext\.Provider value=\{[^}]*\}>\s*(?:\{props\.info \? \(\s*<div [^>]*data-guests-info="">\s*<span [^>]*>Help with this page<\/span>\s*\{props\.info\}\s*<\/div>\s*\) : null\}\s*)?<PickWhoContext\.Provider value=\{[^}]*\}>\{setup\}<\/PickWhoContext\.Provider>\s*<\/OpenMarchContext\.Provider>\s*<\/MenuSettingsButton>/, 'the Setup slot is not the ⚙ sheet’s single child');
+  assert.match(screen, /<MenuSettingsButton menu="guests"[^>]*>\s*(?:\{props\.info \? \(\s*<div [^>]*data-guests-info="">\s*<span [^>]*>Help with this page<\/span>\s*\{props\.info\}\s*<\/div>\s*\) : null\}\s*)?<PickWhoContext\.Provider value=\{[^}]*\}>\{setup\}<\/PickWhoContext\.Provider>\s*<\/MenuSettingsButton>/, 'the Setup slot is not the ⚙ sheet’s single child');
 });
 
 test('(4) Invitations draws no pass picture — the Event Pass lives in Prints (owner 2026-10-28 "yes")', () => {

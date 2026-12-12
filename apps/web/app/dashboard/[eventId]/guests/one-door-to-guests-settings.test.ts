@@ -55,14 +55,15 @@ const ROWS = React.createElement('div', { 'data-guest-setup-marker': '' }, 'the 
 /* 🎚 1 Dec 2026 (simpler event dashboard, G1 · G4): the `View ▾` retired — the row names its place in words (Guests ·
    Seats, or just "Guests" where nobody is seated) and List · Map moved to Show & sort's "Look". The property is
    unchanged: Settings is never a view (it is the ⚙), and List and Map are both still reachable. */
-test('1 · the row names where you are (Guests) — List · Map in Show & sort — no Settings view', async () => {
+test('1 · the row names where you are (Guests) — List · Map · March in Show & sort — no Settings view', async () => {
   const html = await renderGuestsScreen({ guests: [guestRow()], setup: ROWS });
   assert.doesNotMatch(html, /data-guests-seg=/, 'the segmented pill is back');
   assert.doesNotMatch(html, /gview=share/, 'a link still opens the old Settings segment');
   assert.match(html, /data-guests-place-word="">Guests<|data-pill-selector="guests-places"[^]*?>Guests</, 'the row does not say where you are');
   const screen = code('_components/guests-screen.tsx');
-  assert.match(screen, /const guestModes: PickOption\[\] = guestsViews\.filter\(\(v\) => v === 'list' \|\| v === 'map'\)/, 'Guests no longer offers List · Map');
-  assert.match(screen, /look=\{guestModes\.length > 1 \?/, 'List · Map are no longer reachable from the List');
+  // 📐 F (owner 12 Dec 2026, "Approve F"): List · Map · March are one "Show as" (`GUESTS_SHOW_AS`), March where it prints.
+  assert.match(screen, /const showAs: GuestsShowAs\[\] = GUESTS_SHOW_AS\.filter\(\(v\) => guestsViews\.includes\(v\)\);/, 'Guests no longer offers List · Map');
+  assert.match(screen, /look=\{showAs\.length > 1 \?/, 'List · Map are no longer reachable from the List');
 });
 
 test('2 · one ⚙, last in the first row; the rows only behind it', async () => {

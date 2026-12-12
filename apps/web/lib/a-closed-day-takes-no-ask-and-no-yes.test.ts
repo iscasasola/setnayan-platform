@@ -58,7 +58,7 @@ const WEB = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel: string) => stripComments(readFileSync(join(WEB, rel), 'utf8'));
 
 const TODAY = '2026-11-14';
-const DAY = '2026-12-12';
+const DAY = '2027-12-12';
 const facts = (over: Partial<ClosedDayFacts> = {}): ClosedDayFacts => ({
   pools: [{ poolId: 'cater', capacity: 1 }],
   bookings: [],

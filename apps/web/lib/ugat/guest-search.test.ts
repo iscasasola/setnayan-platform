@@ -32,6 +32,7 @@ import { fileURLToPath } from 'node:url';
 
 import { stripComments } from '@/lib/strip-comments';
 
+import { guestContactOrClauses } from './search-match';
 import {
   sanitizeIlikeTerm,
   guestNameOrFilter,
@@ -179,19 +180,29 @@ test('an unknown RSVP value shows itself instead of reading as "never answered"'
    THE PRIVACY FENCE — what the query is not allowed to ask for.
    ═══════════════════════════════════════════════════════════════════════════ */
 
-test('the guest search NEVER selects a contact detail', () => {
-  const block = guestSelectBlock();
-  for (const column of ['email', 'mobile', 'address']) {
-    assert.ok(
-      !new RegExp(`\\b${column}\\b`).test(block),
-      `the guest read selects or filters "${column}" — a hit must identify the record, not expose contact details`,
-    );
+test('the guest search selects email and mobile ONLY to decide the match, and never an address', () => {
+  // Owner 2026-12-11 ("FIND AND HELP ANYONE", ruling 3): a guest may be found by email (and mobile) — matched,
+  // NEVER shown. So the read selects the two, and the fence moves to the hit: nothing builds a row from them.
+  const block = guestSelectBlock().slice(0, 300);
+  assert.match(block, /\bemail\b/, 'the guest read no longer selects email, so a guest cannot be found by it');
+  assert.match(block, /\bmobile\b/, 'the guest read no longer selects mobile');
+  assert.ok(!/\baddress\b/.test(block), 'the guest read selects an address — nobody ruled that in');
+
+  const src = stripComments(readFileSync(DATA_TS, 'utf8'));
+  const hitFn = src.slice(src.indexOf('function guestHit('), src.indexOf('function guestDoorHref('));
+  assert.ok(hitFn.length > 100, 'guestHit could not be located');
+  for (const column of ['email', 'mobile', 'address', 'phone']) {
+    assert.ok(!new RegExp(`g\\.${column}\\b`).test(hitFn), `guestHit reads g.${column} — a contact value could reach a row`);
   }
+  // The only readers of the two are the match decision.
+  const reads = [...src.matchAll(/\bg\.(email|mobile)\b/g)].length;
+  const decided = [...src.matchAll(/field: '(email|mobile number)', value: g\.(email|mobile)/g)].length;
+  assert.equal(reads, decided, 'g.email / g.mobile is read somewhere other than decideMatched');
 });
 
-test('the guest search is BY NAME only — not a reverse lookup from a contact detail', () => {
-  // The ruling was "search any guest by name". Finding a person from their
-  // phone number is a different power, and nobody granted it.
+test('the NAME filter stays name-only; the contact clauses are a separate, ruled-in piece', () => {
+  // The name filter is still names only. Email / mobile (ruling 3, 2026-12-11) come from
+  // `guestContactOrClauses`, added beside it in the search — never folded into the name helper.
   const filter = guestNameOrFilter('maria')!;
   for (const column of ['email', 'mobile', 'phone', 'address', 'qr_token']) {
     assert.ok(!filter.includes(column), `the name filter searches "${column}"`);
@@ -287,4 +298,15 @@ test('the assistant still only ROUTES — the search reads, it never writes', ()
   for (const write of ['.insert(', '.update(', '.upsert(', '.delete(', '.rpc(']) {
     assert.ok(!src.includes(write), `the Ugat data layer gained a write (${write}) — it is read-only`);
   }
+});
+
+test('the guest contact clauses are sanitised and cannot forge filter structure', () => {
+  assert.equal(guestContactOrClauses('ana@x.com'), 'email.ilike.%ana@x.com%');
+  const phone = guestContactOrClauses('0917 123 4567');
+  assert.match(phone, /mobile\.ilike\.%9%1%7%1%2%3%4%5%6%7%/);
+  const evil = guestContactOrClauses('a,b),or(id.eq.1');
+  assert.doesNotMatch(evil, /[()]/, 'a paren survived into the filter');
+  assert.equal(evil.split(',').length, 1, 'a comma in the words split the filter');
+  const src = stripComments(readFileSync(DATA_TS, 'utf8'));
+  assert.match(src, /guestContactOrClauses\(q\)/, 'the search never adds the contact clauses');
 });

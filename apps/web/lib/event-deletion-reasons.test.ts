@@ -32,6 +32,7 @@ import { resolve, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { stripComments } from '@/lib/strip-comments';
+import { deleteConsequence } from '@/lib/admin-help/event';
 import {
   DELETION_REASONS,
   blockCanBeAsked,
@@ -360,40 +361,31 @@ test('the HQ delete names Setnayan\'s own money before it destroys it', () => {
 
     It still does not block. The person deciding is shown the money first.
   */
-  const src = read(
-    resolve(APP, 'admin', 'accounts', '_surfaces', 'events-surface.tsx'),
-  );
-  assert.match(
-    src,
-    /const message = /,
-    'The confirm message must still be composed here.',
-  );
   /*
-    🪤 THE INTERPOLATIONS ARE COUNTED, NOT THE VARIABLE. A bare /moneyNote/
-    matches the `const moneyNote = …` declaration, which survives happily when
-    every `${moneyNote}` is stripped out of the message — the mutation went 4→1
-    and this assertion reported a clean pass. THREE branches compose that
-    message and all three must carry it, or the one branch somebody forgot is
-    the one an admin reads.
+    🗑 MOVED (owner 11 Dec 2026, "ADMIN FIND AND HELP ANYONE" ruling 24): Delete left the Events list for the event's
+    own record (its Danger fold). The words moved with it, into ONE pure function the record and its delete sheet both
+    print (`deleteConsequence`, lib/admin-help/event.ts), fed by the record's reader (`readEventHelp`).
   */
-  assert.equal(
-    count(src, '${moneyNote}'),
-    3,
-    'All three branches of the confirm message must name what was paid to ' +
-      'Setnayan, not only paid vendors. A settled bill and a BIR receipt are ' +
-      'the part a couple cannot destroy themselves.',
-  );
+  const surface = read(resolve(APP, 'admin', 'accounts', '_surfaces', 'events-surface.tsx'));
+  assert.doesNotMatch(surface, /deleteEvent/, 'The Events list must not carry a Delete any more — it lives on the record.');
+  const money = ['1 settled bill paid to Setnayan', '1 official receipt'];
+  // Every paid-supplier branch — unknown, none, some — still names Setnayan's own money.
+  for (const paidSuppliers of [null, 0, 2]) {
+    const words = deleteConsequence({ paidSuppliers, setnayanMoney: money }).join(' ');
+    assert.match(words, /1 settled bill paid to Setnayan · 1 official receipt/, `branch paidSuppliers=${paidSuppliers} dropped the money`);
+  }
   assert.match(
-    src,
-    /We could NOT check what was paid to Setnayan/,
+    deleteConsequence({ paidSuppliers: 0, setnayanMoney: null }).join(' '),
+    /could not check what was paid to Setnayan/,
     'An unreadable money check must SAY so. A confident silence over a failed ' +
       'read is how this console already shipped a green tick on a query that ' +
       'never ran.',
   );
+  const reader = read(resolve(APP, '..', 'lib', 'admin-help', 'event.server.ts'));
   for (const signal of ["'receipts'", "'payments'"]) {
     assert.ok(
-      src.includes(signal),
-      `The surface must read ${signal} — a bill's status alone is rewritable ` +
+      reader.includes(signal),
+      `The record must read ${signal} — a bill's status alone is rewritable ` +
         `by the buyer, which is why the couple-side gate keys on these two.`,
     );
   }

@@ -1,0 +1,16 @@
+## 2026-12-12 · drawing: Guests headline, one card (drawing only)
+
+Drawing only. No app code is touched.
+
+The owner found the Guests headline shipped in PR #9001 badly designed and approved a redraw. Folder:
+`build-sessions/guests-headline-one-card-2026-12-12/`.
+
+- **One card:** the number and Send invites; the bar; the counts as buttons right under the bar in its order and
+  colours; one quiet row for All parts, the per-guest suppliers, the +1s and Asking to join.
+- **One picked state:** a ring and an ✕ on the door you tapped, and "N of 34 shown · Clear" right under it.
+- **"No reply" moves to slate** (`--color-link`) so it no longer looks like "to invite"'s amber; contrast floors held.
+- **The unit word per per-guest supplier:** plates for food (`catering`, `crew_meals`), guests for everything else,
+  from the `category` that `get_event_service_counts` already returns.
+- Two options (A tiles, recommended; B pills), six states plus a partly failed one, 390 and 1440, light and dark.
+
+SPEC IMPACT: None. A drawing awaiting the owner's OK; no ruling is recorded yet.

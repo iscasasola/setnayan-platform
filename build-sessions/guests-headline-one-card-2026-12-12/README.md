@@ -1,0 +1,36 @@
+# Guests headline, one card · 12 Dec 2026 · DRAWING · awaiting the owner
+
+> Drawing only. No app code is touched, nothing is merged, nothing goes live from this folder.
+> Owner's verdict on PR #9001 (live 12 Dec): "I thought you will design this better." He approved a redraw.
+> Direction he agreed with: one tidy card; the counts become coloured buttons that line up with the bar; All parts,
+> the suppliers and the +1s on one quiet row; the filter shows right beside what you tapped.
+
+Open `index.html`. Four tabs: **A · tiles (recommended)**, **B · pills**, **Now**, **Notes**. Script-free.
+
+## RULE 0
+
+- **Exists:** the `summary` block in `apps/web/app/dashboard/[eventId]/guests/_components/guests-screen.tsx`
+  (`headline`, `wordDoor`, `partChoices`, the `sumPax` line, `data-roster-extra`, the `data-roster-shown` line) and
+  the `.sum*` rules in `guests-screen.module.css`, all from PR #9001.
+- **Missing:** grouping and hierarchy; one picked state; a "no reply" colour apart from "to invite"; a unit word per
+  per-guest supplier; the "shown" line next to what filtered it.
+- **Delta:** the same pieces re-laid into one card. No door, key, anchor, reader or route changes. One colour token
+  changes (`--gs-c-none`), and `category` is carried to the per-guest supplier line for its unit word.
+
+## Frames
+
+Each at 390 and 1440, light and dark, for A and B: full · a new event with no guests · a status picked · a part
+picked · a supplier door picked · the list could not be read · only the per-guest suppliers could not be read.
+A also has 320 (K5). Now: the shipped headline, full and with a status picked. Shots are in `renders/`.
+
+## How it is made
+
+`node _src/build.mjs` writes `index.html`. Values are the app's own tokens from `apps/web/app/globals.css`
+(light and dark), the font is the app's Hanken Grotesk (loaded by relative path from `apps/web/app/_fonts/`).
+Renders: Playwright with the system Chrome, one element shot per `figure.fr`.
+
+## Not drawn, not checked
+
+- Foldable and 1024 frames; the brief asked for phone and desktop (320 is drawn for A).
+- The tool row above the headline and the oval 40×44 button (#8974): out of scope.
+- The PickMenu sheet opened from All parts: it is the shipped one, unchanged.

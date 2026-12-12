@@ -126,6 +126,7 @@ import type { WeddingFolder } from '@/lib/taxonomy';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { PlanBudgetAccordion, type VendorReviewStatus } from './_components/plan-budget-accordion';
 import { reviewState } from '@/lib/completion-handshake';
+import { withSupplierPart } from '@/lib/supplier-took-part';
 import { FindInspirationStrip, InspirationBoardSheet } from './_components/find-inspiration';
 import { findBoardHref } from '@/lib/find-inspiration';
 import { InspirationBoardBody } from '../studio/mood-board/_components/mood-board-editor';
@@ -1570,8 +1571,9 @@ export default async function VendorsPage({ params, searchParams }: Props) {
       // imported off-platform vendors never run the vendor-driven completion
       // handshake, so a status proxy would hide their review CTA forever. We
       // instead use the SAME reviewState() gate the review page + RLS enforce
-      // (which includes the N=30d post-event auto-complete), so an imported
-      // vendor surfaces a "Leave a review" CTA once its event is 30d+ past.
+      // (which includes the N=30d post-event auto-complete once the supplier
+      // took part), so an imported vendor surfaces a "Leave a review" CTA once
+      // its event is 30d+ past.
       const candidates = vendors.filter(
         (v) => v.marketplace_vendor_id || v.contact_email,
       );
@@ -1602,10 +1604,8 @@ export default async function VendorsPage({ params, searchParams }: Props) {
         service_marked_complete_at: string | null;
         customer_confirmed_received_at: string | null;
       };
-      const completionByVendorId = new Map<string, CompletionRow>();
-      for (const r of (completionRows ?? []) as CompletionRow[]) {
-        completionByVendorId.set(r.vendor_id, r);
-      }
+      const { rows: withPart } = await withSupplierPart(admin, (completionRows ?? []) as CompletionRow[], () => eventDate);
+      const completionByVendorId = new Map(withPart.map((r) => [r.vendor_id, r] as const));
 
       // Keep only bookings whose review window is actually open right now.
       const eligible = candidates.filter((v) => {

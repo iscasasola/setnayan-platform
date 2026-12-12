@@ -129,6 +129,8 @@ import { narrowedByVenues } from '@/lib/onboarding/venue-picks';
 import { joinCoupleNames, sanitizeName } from '@/lib/typed-names';
 import { PasswordField } from '@/app/_components/password-field';
 import { slugify } from '@/lib/slugs';
+import { weddingRunStep, WEDDING_RUN_TOTAL } from '@/lib/first-run-path';
+import { ceremonyChoiceToState } from '@/lib/onboarding/wedding-cards';
 import { ESTIMATE_START, WEDDING_CARD_IDS, WEDDING_QUESTION_SCREENS, WEDDING_SELF_SIDES, weddingEventName, weddingEventNameReady, weddingFlowScreens, weddingNamesReady, type WeddingCardId } from '@/lib/onboarding/wedding-cards';
 import {
   setupCardAnswered,
@@ -1137,6 +1139,7 @@ const ANALYZING_STAGES = [
 export function OnboardingShell({
   authed,
   resume,
+  pickup = false,
   activeFaiths = null,
   religionDefault = null,
   pricing,
@@ -1160,6 +1163,9 @@ export function OnboardingShell({
   dateExempt?: boolean;
   authed: boolean;
   resume: boolean;
+  /** 🧭 A sign-in landed here to resume the guided first login (`?pickup=1`, the account's own step record): the
+   *  screen it opens on says "Pick up where you left off" (drawing § Resume). */
+  pickup?: boolean;
   /** Date-anchor model: the user's profile religion (already validated against
    *  activeFaiths by the page). Pre-selects the faith when they choose a
    *  Religious wedding; null = no pre-select. Never overrides a resumed draft. */
@@ -1510,7 +1516,9 @@ export function OnboardingShell({
     if (hydrated && resume && authed) {
       setState((s) => {
         const sq = buildSequence(s.kind, authed, s.loveSkipped, s.ai, s.picks, setupSteps, storeShell);
-        const ci = sq.indexOf('congrats');
+        // 🧭 The guided first login has no congrats screen (the Home welcome replaced it): a returner lands on the
+        // run's last question, whose "Create my event" makes the event.
+        const ci = sq.includes('congrats') ? sq.indexOf('congrats') : sq.length - 1;
         return ci >= 0 && s.step < ci ? { ...s, step: ci } : s;
       });
     }
@@ -1550,6 +1558,19 @@ export function OnboardingShell({
   const questionScreens = useMemo(() => seq.filter((id) => WEDDING_QUESTION_SCREENS.has(id)), [seq]);
   const questionN = Math.max(1, questionScreens.indexOf(activeId) + 1);
   const questionTotal = Math.max(1, questionScreens.length);
+  // 🧭 THE GUIDED FIRST LOGIN (DECISION_LOG 2026-12-07): on the approved flow the three questions are Steps 3–5 of
+  // the run's 9 (`lib/first-run-path.ts`) — one count, never "n of N" beside it.
+  const runStep = approvedFlow ? weddingRunStep(activeId) : null;
+  // 🧭 Resume (drawing § Resume): the screen a resumed sign-in opens on carries the strip, with what they already gave.
+  const [pickupAt, setPickupAt] = useState<number | null>(null);
+  useEffect(() => {
+    if (pickup && hydrated && pickupAt === null) setPickupAt(state.step);
+  }, [pickup, hydrated, pickupAt, state.step]);
+  const pickupWhere =
+    pickupAt !== null && pickupAt === state.step
+      ? ['Wedding', joinCoupleNames(state.brideFirstName, state.groomFirstName)].filter(Boolean).join(' · ')
+      : null;
+  const runPlace = runStep === null ? null : { step: runStep, total: WEDDING_RUN_TOTAL, pickup: pickupWhere };
 
   /* PR-4 refine queues — pure derivations of state.picks (the basics in canonical BASIC
      order, the extras in flat-taxonomy order; each filtered to picked ∩ has-a-REFINEMENTS-
@@ -1757,7 +1778,8 @@ export function OnboardingShell({
      null / error → hide it + never fan out. Fetched once on the congrats→plan stretch
      (step ≥ 13) so it's ready by step 14. */
   useEffect(() => {
-    if (seq.indexOf(activeId) < seq.indexOf('congrats') || matchTried) return;
+    // Only a flow that still walks the congrats stretch asks (the guided first login's 3 questions never do).
+    if (!seq.includes('congrats') || seq.indexOf(activeId) < seq.indexOf('congrats') || matchTried) return;
     setMatchTried(true);
     getOnboardingVendorCounts({
       kind: state.kind,
@@ -2391,7 +2413,10 @@ export function OnboardingShell({
   /* When the flag is ON the paywall tail (plan/bundle/services/summary) is dropped, so the LAST
      screen (congrats) is the free terminal — its chrome CTA commits → dashboard, not advance. */
   const isLastScreen = stepClamped === seq.length - 1;
-  const nextLabel = isLastScreen && (EXPERIENCE_QUIZ_ENABLED || approvedFlow)
+  // 🧭 The run's last question makes the event (drawing § Steps 3–5: "Area's Continue becomes Create my event").
+  const nextLabel = isLastScreen && approvedFlow
+    ? 'Create my event'
+    : isLastScreen && EXPERIENCE_QUIZ_ENABLED
     ? 'Go to my dashboard'
     : REFINE_SCREENS.has(activeId)
     ? (refinePosClamped < activeRefineQueue.length - 1 ? 'Next service' : 'Continue')
@@ -2669,24 +2694,34 @@ export function OnboardingShell({
   /* ── Phase-5 lazy DB commit (events + event_members), then to the dashboard ──
      The account gate's OAuth/email actions round-trip back here via this `next`. */
   const RESUME_NEXT = '/onboarding/wedding?resume=1';
+  /* 🧭 THE GUIDED FIRST LOGIN asks three questions (names · date · area — DECISION_LOG 2026-12-07 "THE 8 QUESTIONS"):
+     what it did not ask is never committed as if it were the couple's answer. The ceremony becomes the DB's own
+     "not picked yet" (`ceremonyChoiceToState('undecided')` → `ceremony_type_locked_at` stays NULL, a "Pick your
+     ceremony" row on Home); the guest count is null (the shipped starting size is never their answer); the budget
+     is no target (Budget says "Not set", never ₱0). A flow that still asks them commits them exactly as before. */
+  const asksPax = seq.includes('w_pax') || seq.includes('pax');
   const buildCommitPayload = useCallback(
-    (s: OnboardingState): OnboardingCommitPayload => ({
+    (s: OnboardingState): OnboardingCommitPayload => {
+      const unpicked = s.kind === null && !s.ceremonyUndecided ? ceremonyChoiceToState('undecided') : null;
+      const unbudgeted = s.budgetBand == null && s.budgetAmount == null;
+      return {
       // "Name your wedding" (Lane P) — exactly what the step showed: the couple's words, or the names it follows.
       eventName: weddingEventName(s),
       brideFirstName: s.brideFirstName,
       brideLastName: s.brideLastName,
       groomFirstName: s.groomFirstName,
       groomLastName: s.groomLastName,
-      kind: s.kind,
-      faith: s.faith,
-      ceremonyUndecided: s.ceremonyUndecided,
+      kind: unpicked ? unpicked.kind : s.kind,
+      faith: unpicked ? unpicked.faith : s.faith,
+      ceremonyUndecided: unpicked ? true : s.ceremonyUndecided,
       region: s.region,
       venueLatitude: s.places[0] ? resolvePick(s.places[0]).lat : null,
       venueLongitude: s.places[0] ? resolvePick(s.places[0]).lon : null,
-      pax: s.pax,
+      pax: asksPax ? s.pax : null,
       budgetBand: s.budgetBand,
-      budgetAmountCentavos:
-        (() => {
+      budgetAmountCentavos: unbudgeted
+        ? null
+        : (() => {
           const pesos = effectiveBudgetPesos(s.budgetBand ?? 'classic', s.budgetAmount, s.pax ?? 150);
           return pesos == null ? null : Math.round(pesos * 100);
         })(),
@@ -2758,8 +2793,9 @@ export function OnboardingShell({
       // (screen love_spark). Fall back to it so events.together_since stops committing NULL.
       togetherSince:
         (s.togetherSince.trim() || s.loveStory.together_since.trim()) || null,
-    }),
-    [effectiveBudgetPesos],
+      };
+    },
+    [effectiveBudgetPesos, asksPax],
   );
 
   const handleFinish = useCallback(async (purchase = false, addonSlugOverride?: string) => {
@@ -3083,7 +3119,9 @@ export function OnboardingShell({
             ) : null}
           </div>
           {activeId === 'welcome' && !momentsActive && <div className="brandtag">Wedding planning, simplified</div>}
-          <div className="bar" style={momentsActive ? { visibility: 'hidden' } : undefined}>
+          {/* 🧭 On the run's three questions the card's "Step N of 9" line and bar is the one count (drawing § The run:
+              "One counter"), so this second bar is not drawn. */}
+          <div className="bar" hidden={runPlace !== null} style={momentsActive ? { visibility: 'hidden' } : undefined}>
             <div className="barfill" style={{ width: `${((stepClamped + 1) / seq.length) * 100}%` }} />
           </div>
           {/* THE MIRROR — pinned live wedding-website preview ribbon (never in the scrollable
@@ -3660,6 +3698,7 @@ export function OnboardingShell({
                 skin="wedding"
                 n={questionN}
                 total={questionTotal}
+                run={runPlace}
                 dataCard="date"
                 footer=""
                 title="When’s the big day?"
@@ -4462,6 +4501,7 @@ export function OnboardingShell({
                       pickSelf={selectRole}
                       n={questionN}
                       total={questionTotal}
+                      run={runPlace}
                       activeFaiths={activeFaiths}
                       budgetBands={BUDGET_BANDS}
                       searchVenues={searchOnboardingReceptionVenues}

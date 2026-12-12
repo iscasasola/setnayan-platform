@@ -669,10 +669,12 @@ export async function setVendorAgentServices(formData: FormData) {
   // 🏢 WHOLE BRANCH (owner 2026-11-14, SIMPLER SUPPLIER PLANS item 9): a ticked branch gives the person every service
   // filed there now — added below — and every one filed later (the database trigger reads `whole_branch_keys`). A key is
   // 'main' or one of THIS shop's branch ids; anything else is dropped, never trusted.
+  // 🏬 Accepted branches only (owner 8 Dec 2026): a branch request is not a place anyone works yet.
   const { data: branchRows } = await supabase
     .from('vendor_branches')
     .select('branch_id')
-    .eq('parent_vendor_profile_id', ctx.vendorProfileId);
+    .eq('parent_vendor_profile_id', ctx.vendorProfileId)
+    .eq('review_state', 'accepted');
   const validKeys = new Set<string>([MAIN_BRANCH_KEY, ...((branchRows ?? []) as { branch_id: string }[]).map((b) => b.branch_id)]);
   const wholeKeys = Array.from(
     new Set(formData.getAll('whole_branch').filter((v): v is string => typeof v === 'string' && validKeys.has(v))),

@@ -91,7 +91,7 @@ export const metadata: Metadata = {
 export default async function OnboardingWeddingPage({
   searchParams,
 }: {
-  searchParams: Promise<{ resume?: string; next?: string }>;
+  searchParams: Promise<{ resume?: string; next?: string; pickup?: string }>;
 }) {
   const sp = await searchParams;
   // Optional vendor-invite return path (2026-06-30): a 0-event couple sent here
@@ -228,6 +228,7 @@ export default async function OnboardingWeddingPage({
       authed={!!user}
       dateExempt={user ? await viewerIsInternal().catch(() => false) : false}
       resume={sp.resume === '1'}
+      pickup={sp.pickup === '1'}
       activeFaiths={activeFaiths}
       religionDefault={religionDefault}
       pricing={pricing}

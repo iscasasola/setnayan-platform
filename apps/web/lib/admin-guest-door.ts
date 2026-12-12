@@ -41,11 +41,27 @@ export function cleanReason(raw: unknown): string | null {
   return typeof raw === 'string' && (REISSUE_REASONS as readonly string[]).includes(raw) ? raw : null;
 }
 
-/** Every outcome code the three intents can land on, and what the page says for it. */
+/**
+ * ⚡ CHECK IN AND UNDO HAPPEN AT ONCE (owner 11 Dec 2026, "ADMIN FIND AND HELP ANYONE" ruling 19: "Check in and Undo
+ * happen at once with Undo in the toast"; PR #8982's ask-first dialogs are gone). Both can be undone, so neither asks
+ * first — a confirm is only for what cannot be undone (Replace QR keeps its confirm and its tapped reason).
+ *
+ * "Undo in the toast": the app's toast primitive (`app/_components/toast`) carries words only, no button, and the
+ * page lands by redirect. So the event page's STATUS LINE is the toast here: it names the guest, says what happened,
+ * and carries the opposite act as a real form — Undo after a check-in, Check in after an undo
+ * (`DOOR_UNDO_OF` below).
+ */
+export const DOOR_UNDO_OF: Partial<Record<string, DoorIntent>> = {
+  guest_checked_in: 'guest_undo_check_in',
+  guest_already_checked_in: 'guest_undo_check_in',
+  guest_check_in_undone: 'guest_check_in',
+};
+
+/** Every outcome code the three intents can land on, and what the page says for it (after the guest's name). */
 export const DOOR_NOTICE: Record<string, string> = {
-  guest_checked_in: 'Checked in. The hosts’ desk shows this guest as arrived.',
-  guest_already_checked_in: 'Already checked in — the earlier time stands. Nothing changed.',
-  guest_check_in_undone: 'Check-in undone. The guest can be checked in again at the desk.',
+  guest_checked_in: 'checked in. The hosts’ desk shows them as arrived.',
+  guest_already_checked_in: 'was already checked in. The earlier time stands. Nothing changed.',
+  guest_check_in_undone: 'is no longer checked in. They can be checked in again.',
   guest_qr_reissued:
     'New QR made. The old code and old links no longer work. Send the new link below to the guest or the hosts.',
 };

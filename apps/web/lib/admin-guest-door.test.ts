@@ -10,6 +10,9 @@
  *      and keeps the reason), and the guest's email carries no token and no link.
  *   6. Every door write records an `admin_audit_log` row.
  *   7. The page never lists guests with buttons without a search, and shows a new link only after a reissue.
+ *   8. Ruling 19 (owner 11 Dec 2026): Check in and Undo happen AT ONCE — no ask-first dialog — and the status line
+ *      (the toast here; the app's toast has no buttons) names the guest and carries the opposite act. Replace QR keeps
+ *      its confirm and its tapped reason.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -22,6 +25,7 @@ import {
   DOOR_ERROR,
   DOOR_INTENTS,
   DOOR_NOTICE,
+  DOOR_UNDO_OF,
   cleanReason,
   REISSUE_REASONS,
   isDoorIntent,
@@ -125,4 +129,29 @@ test('7 · the page acts on a searched guest only, and shows a link only after a
   assert.match(PAGE, /doorMatches\.slice\(0, DOOR_MATCH_CAP\)/);
   assert.match(PAGE, /sp\.saved === 'guest_qr_reissued' && sp\.guest && UUID_RE\.test\(sp\.guest\)/);
   for (const intent of DOOR_INTENTS) assert.ok(PAGE.includes(`value="${intent}"`), `no button posts ${intent}`);
+});
+
+test('8 · check in and undo happen at once; the status line offers the opposite act', () => {
+  // No ask-first dialog on either (PR #8982 had them; ruling 19 removed them).
+  assert.doesNotMatch(PAGE, /Check this guest in\?|Undo this check-in\?/, 'an ask-first dialog came back');
+  for (const intent of ['guest_check_in', 'guest_undo_check_in'] as const) {
+    const at = PAGE.indexOf(`value="${intent}"`);
+    const before = PAGE.slice(Math.max(0, at - 400), at);
+    assert.match(before, /<form action=\{setEventFaceMode\}>/, `${intent} must post from a plain form, at once`);
+    assert.doesNotMatch(before.slice(before.lastIndexOf('<form')), /ConfirmForm/, `${intent} sits in a ConfirmForm`);
+  }
+  // Replace QR still asks, with its reason.
+  assert.match(PAGE, /title="Replace this guest's QR\?"/);
+  // The opposite act, per outcome — and every one of them is a real door intent.
+  assert.equal(DOOR_UNDO_OF.guest_checked_in, 'guest_undo_check_in');
+  assert.equal(DOOR_UNDO_OF.guest_already_checked_in, 'guest_undo_check_in');
+  assert.equal(DOOR_UNDO_OF.guest_check_in_undone, 'guest_check_in');
+  for (const [code, intent] of Object.entries(DOOR_UNDO_OF)) {
+    assert.ok(code in DOOR_NOTICE, `${code} is not a door notice`);
+    assert.ok(isDoorIntent(intent), `${intent} is not a door intent`);
+  }
+  assert.match(PAGE, /data-admin-door-status=""[\s\S]*?<input type="hidden" name="intent" value=\{doorUndo\} \/>/);
+  // The action carries the guest back on every door landing, so the line can name them.
+  const fn = body(ACTION, 'setEventFaceMode');
+  assert.doesNotMatch(fn, /intent === 'guest_reissue_qr' \? `&guest=/, 'only a reissue carried the guest back');
 });

@@ -15,14 +15,14 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stripComments } from '@/lib/strip-comments';
 import { PAPIC_HOST_CAMERA_LAST_INDEX, PAPIC_UPLOADS_CAMERA_INDEX, papicSeatCaptureSource } from '@/lib/papic-cameras';
 import { PAPIC_UPLOAD_MULTIPLIER, papicCaptureCost, papicClipCostFloor } from '@/lib/papic-cameras-pure';
+import { readCaptureSource } from '@/lib/papic-upload/capture-route-source.test-helper';
 
 const WEB = join(process.cwd(), process.cwd().endsWith('apps/web') ? '' : 'apps/web');
-const code = (p: string) => stripComments(readFileSync(join(WEB, p), 'utf8'));
+const code = (p: string) => stripComments(readCaptureSource(WEB, p));
 
 const HOST_SEATS = [PAPIC_UPLOADS_CAMERA_INDEX, PAPIC_UPLOADS_CAMERA_INDEX + 1, PAPIC_HOST_CAMERA_LAST_INDEX];
 /** What the record step charges: the same two calls, in the same order. */

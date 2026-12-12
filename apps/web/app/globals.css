@@ -744,17 +744,14 @@
    * moment rows, the Play pill), which the button-shaped selectors below can't
    * match. Base-layer on purpose so Tailwind transition utilities on the same
    * element keep winning exactly as they do for buttons. */
-  /* 🔗 a[href] presses too (MASTER-PLAN A9) — press-feel.tsx */
-  button,
-  [role='button'],
-  a.button,
-  a[href],
-  .sn-press,
-  input[type='submit'],
-  input[type='button'],
-  summary {
-    transition: scale 0.13s cubic-bezier(0.2, 0.7, 0.2, 1),
-      filter 0.13s ease;
+  /* 🔗 a[href] presses too (MASTER-PLAN A9) — press-feel.tsx
+   * 🎞 Phase 5 (8 Dec 2026, piece-button.html "What it removes: the universal 130 ms CSS press rule"): no control
+   * carries a press TRANSITION of its own any more. Outside the guest's Event Hub the listener plays the one press
+   * (Tap 100 in on Settle, Release 280 back on Spring); the shade below is a state, not a motion, so it is not
+   * animated (transform and opacity only). The Hub keeps its own CSS press, timed by the table's tokens.
+   * 🔒 lib/the-press-feels-the-same-everywhere.test.ts (6) */
+  .sn-editorial :is(button, [role='button'], a.button, .sn-press, input[type='submit'], input[type='button'], summary) {
+    transition: scale var(--sn-m-tap) var(--sn-m-settle);
   }
   button:not(:disabled),
   [role='button']:not([aria-disabled='true']),
@@ -1282,7 +1279,7 @@ html [data-shell-main]:has([data-guests-row-surface]) > * {
    * superseded, so do not carry its label rule over.
    */
   .button-primary {
-    @apply inline-flex h-11 items-center justify-center rounded-md bg-mulberry px-6 text-sm font-medium text-cream transition hover:bg-mulberry-600 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mulberry focus-visible:ring-offset-2 focus-visible:ring-offset-cream disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100;
+    @apply inline-flex h-11 items-center justify-center rounded-md bg-mulberry px-6 text-sm font-medium text-cream transition hover:bg-mulberry-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mulberry focus-visible:ring-offset-2 focus-visible:ring-offset-cream disabled:cursor-not-allowed disabled:opacity-60;
   }
   /*
    * 🎨 THE FORWARD STEP IS THE DECISION JOB (Admin › Colours, owner 12 Nov 2026 — corpus Design_App_Colours_2026-11-12).
@@ -1393,7 +1390,7 @@ html [data-shell-main]:has([data-guests-row-surface]) > * {
    * Label #3B4E67 on cream = 8.22:1 (AAA).
    */
   .button-secondary {
-    @apply inline-flex h-11 items-center justify-center rounded-md border px-6 text-sm font-medium transition active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100;
+    @apply inline-flex h-11 items-center justify-center rounded-md border px-6 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60;
   }
   /* ✨ SOFT GREY, NO OUTLINE (clean warm look, owner 16 Nov 2026): the secondary is a grey fill with ink words —
    * it no longer competes with the terracotta main verb by colour, only by weight. Read from the secondary tokens. */
@@ -3921,18 +3918,22 @@ input[type='range'].sn-shake::-moz-range-thumb { animation: sn-m-shake var(--sn-
   --sn-glass-dark-bg:   rgba(23,22,15,.82);
   --sn-glass-dark-line: rgba(255,255,255,.18);
 
-  /* motion */
-  --sn-ease:     cubic-bezier(.2,.7,.2,1);
-  --sn-ease-out: cubic-bezier(.16,1,.3,1);
-  --sn-dur-control: 200ms;
-  --sn-dur-elem:    320ms;
-  --sn-dur-enter:   640ms;
+  /* motion — 🎞 THE PRE-STANDARD NAMES ARE ALIASES (Phase 5, 8 Dec 2026; MOTION_STANDARD_2026-11-18.md § 2 "Replaces"
+     column). Each old name now reads the ONE timing table below and has no number of its own, so everything that
+     still says it keeps working on the standard's values: Settle for both old curves, Quick for "control", Move for
+     "elem", Rise for "enter" (640 folds into Rise) and for the press family's speed, Spring for the family's bounce,
+     Quick for the scrim's fade. 🔒 lib/the-motion-standard-tokens.test.ts (5) keeps each an alias. */
+  --sn-ease:     var(--sn-m-settle);
+  --sn-ease-out: var(--sn-m-settle);
+  --sn-dur-control: var(--sn-m-quick);
+  --sn-dur-elem:    var(--sn-m-move);
+  --sn-dur-enter:   var(--sn-m-rise);
   /* THE ONE SPEED OF THE PRESS FAMILY (owner 2026-10-08, after trying normal · in between · slow on the template
      gallery: *"0.7 seconds"*). A pill selector's thumb, its press pulse and its words' cross-fade, a switch's knob,
      and every control's spring back from a press all read THIS; a ring runs 1.3 × it. To change how the whole
      family feels, change this line. */
-  --sn-pill-dur:    700ms;
-  --sn-pill-spring: cubic-bezier(.34,1.56,.64,1);
+  --sn-pill-dur:    var(--sn-m-rise);
+  --sn-pill-spring: var(--sn-m-spring);
   /* ⤴ THE RISE — the ONE open/close motion of a sheet or a picked row (THE ONE BUILD spec §0.6, 8 Nov 2026: the close
      the EXACT reverse, no jump over 40 px, no pause over 90 ms). Its LENGTH is the family speed — owner 2026-11-10
      (DECISION_LOG "SIX ANSWERS" (2), *"0.7s"*) was REPLACED 13 Nov 2026 ("motion approved"): the rise is the grow's
@@ -4045,7 +4046,7 @@ input[type='range'].sn-shake::-moz-range-thumb { animation: sn-m-shake var(--sn-
   --sn-scrim: rgb(var(--color-ink) / 0.42);
   --sn-scrim-solid: rgb(var(--color-ink) / 0.55);
   --sn-scrim-blur: 6px;
-  --sn-scrim-fade: 200ms;
+  --sn-scrim-fade: var(--sn-m-quick);
 
   /* The one continuous canvas — the same warm white `.sn-ambient` paints
      (owner 2026-07-28). Named so a page can reach for the ground by name. */
@@ -5910,6 +5911,11 @@ html.dark [data-art='candlelight'] {
   background: inherit;
   opacity: 0;
   pointer-events: none;
+}
+/* The thumb is white (owner 10 Dec 2026, "ONE ORANGE PER SCREEN"). A track whose choices still paint their OWN accent
+   face (lib/maker-stage-room.ts, until they move) keeps an accent thumb, so its words never sit on white. */
+.group\/seg:has(> [class~='aria-pressed:bg-sn-accent']) > .sn-pill-thumb {
+  background-color: rgb(var(--sn-accent));
 }
 .sn-pill-thumb[data-pulse] {
   animation: sn-pill-press var(--sn-pill-dur) var(--sn-ease);
@@ -8181,7 +8187,6 @@ html.dark :is(.m-btn-primary, .m-btn-orange, .sn-btn-primary) { color: rgb(var(-
 
 /* ---------- live signatures (pulse ONLY on genuinely live states) ---------- */
 @keyframes sn-pulse { 0%,100% { opacity:1; transform:scale(1); } 50% { opacity:.4; transform:scale(.7); } }
-@keyframes sn-ring  { 0% { box-shadow:0 0 0 0 rgba(169,131,75,.45); } 100% { box-shadow:0 0 0 14px rgba(169,131,75,0); } }
  /* duplicate run once */
 
 /* ---------- expand / collapse (no height measuring) ---------- */
@@ -8250,26 +8255,24 @@ html.dark :is(.m-btn-primary, .m-btn-orange, .sn-btn-primary) { color: rgb(var(-
  * an end state. */
 .sn-page-enter { animation: sn-rise-soft var(--sn-m-move) backwards var(--sn-m-settle); }
 
-/* → PUSH (motion standard 18 Nov 2026, § 5 #30): a page DEEPER in its section arrives from the right; its Back arrives
- * from the left — the reverse way. `NavSlideController` writes `html[data-sn-push]` on the tap (or the phone's Back) and
- * clears it once the page has landed; a first load, a tab press and a sideways link carry no mark and keep Enter above.
- * Only the NAME changes here: Move, Settle and `backwards` stay the template's own (never `both` — a held transform
- * unpins every fixed child). `:where()` keeps these below the two `animation: none` rules that follow (a tab's own
- * slide, an open chat thread), so those still win. Reduced motion: no travel (the rule below, and the global freeze).
- * 🔒 app/_components/nav/the-screens-move-by-the-standard.test.ts */
+/* → PUSH (motion standard § 5 #30): deeper arrives from the right, its Back from the left. ↔ SLIDE: a tab's View
+ * Transition IS the entrance, so the page plays none. The ARRIVING page decides, once, on itself (`PageEnter` writes
+ * `data-enter`): never an html mark, which re-timed the page already on screen (owner 9 Dec: it replayed the leaving
+ * page's entrance at the tap, and faded the landed page in twice). Only the NAME changes; Move, Settle, `backwards`
+ * stay. 🔒 app/_components/nav/a-page-arrives-in-one-piece.test.ts */
 @keyframes sn-push-fwd { from { opacity: 0; transform: translateX(clamp(24px, 30%, 96px)); } }
 @keyframes sn-push-back { from { opacity: 0; transform: translateX(calc(-1 * clamp(24px, 30%, 96px))); } }
-:where(html[data-sn-push='fwd']) .sn-page-enter { animation-name: sn-push-fwd; }
-:where(html[data-sn-push='back']) .sn-page-enter { animation-name: sn-push-back; }
-
-/* R8 — mobile bottom-nav View-Transition interplay (rollout plan § 2a + § 6):
- * during the directional VT slide the incoming pane is a LIVE capture, so the
- * template rise would play inside it — the slide's first frames would carry a
- * near-transparent pane (the rise starts at opacity 0), visibly fighting the
- * 320ms slide. While a view transition is active, the slide IS the entrance:
- * suppress the rise. Browsers without :active-view-transition also lack
- * startViewTransition, so the plain rise is all they ever run. */
-html:active-view-transition .sn-page-enter { animation: none; }
+.sn-page-enter[data-enter='push-fwd'] { animation-name: sn-push-fwd; }
+.sn-page-enter[data-enter='push-back'] { animation-name: sn-push-back; }
+.sn-page-enter[data-enter='slide'] { animation: none; }
+/* ↔ A TAB'S PAGE THAT LANDED AFTER THE SHAPE BUDGET (10 Dec 2026): the slide was let go so the old page never froze
+ * (`SHAPE_BUDGET_MS`); the page comes in from the tab's side — the Slide's direction, at the Push's safe distance (a
+ * full-width offset would widen the page while it runs). Move, Settle, `backwards`, as every entrance.
+ * 🔒 app/_components/nav/a-tap-answers-at-once.test.ts */
+@keyframes sn-tab-in-fwd { from { opacity: 0; transform: translateX(clamp(24px, 30%, 96px)); } }
+@keyframes sn-tab-in-back { from { opacity: 0; transform: translateX(calc(-1 * clamp(24px, 30%, 96px))); } }
+.sn-page-enter[data-enter='tab-fwd'] { animation-name: sn-tab-in-fwd; }
+.sn-page-enter[data-enter='tab-back'] { animation-name: sn-tab-in-back; }
 
 /* 💬 AN OPEN CHAT THREAD DOES NOT RISE ON A PHONE (2026-10-29, one chat for both sides). The rise is a TRANSFORM, and
  * any transform on an ancestor is the containing block for a fixed child — so for those 400ms the thread's full-screen

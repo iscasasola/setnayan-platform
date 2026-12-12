@@ -24,6 +24,7 @@ import {
   doorsClash,
   floorPieceOf,
   floorPieceTurns,
+  freeTunnelMaxLengthM,
   halfM,
   moveDivider,
   moveDoorAlong,
@@ -37,6 +38,7 @@ import {
   type VenueRooms,
 } from '@/lib/seat-plan-engine';
 import type { VenuePartSel } from './venue-parts-layer';
+import { centreOfShape, resizePartInside } from '@/lib/room-parts-stay-inside';
 
 const WALL_WORD: Record<'front' | 'back' | 'left' | 'right', string> = { front: 'Front', back: 'Back', left: 'Left', right: 'Right' };
 const wallWord = (w: PlanWall) => WALL_WORD[PLAN_WALL_TO_SHOP[w]];
@@ -62,6 +64,9 @@ export function venuePartName(sel: VenuePartSel, parts: VenuePartsState, secondN
   return 'Truss · ceiling design';
 }
 
+/** 👆 One group of a part's controls, so the tap menu can draw a slice of them (`show`). */
+export type VenueDockGroup = 'kind' | 'wall' | 'slide' | 'width' | 'tunnel' | 'open-close' | 'size' | 'leads-to' | 'stands-in' | 'note' | 'turn' | 'one-more' | 'from';
+
 export function VenuePartsDock({
   sel,
   parts,
@@ -73,6 +78,7 @@ export function VenuePartsDock({
   onRefuse,
   onAddStanding,
   onAddTunnel,
+  show,
 }: {
   sel: VenuePartSel;
   parts: VenuePartsState;
@@ -90,7 +96,11 @@ export function VenuePartsDock({
   onAddStanding: (besideId: string) => void;
   /** 🚇 A door's "Add tunnel": a tunnel leading to THIS door (or, when it has one, that tunnel selected). */
   onAddTunnel: (doorId: string) => void;
+  /** 👆 THE TAP MENU'S SLICES (drawing #8920, 9 Dec 2026): only these groups of controls — one number line (Slide,
+   *  Width, Size…) or what More holds. Unset: every control, as before (the venue supplier's Spaces). */
+  show?: (group: VenueDockGroup) => boolean;
 }) {
+  const on = (g: VenueDockGroup) => !show || show(g);
   const seg = (opts: { key: string; label: string; active: boolean; onClick: () => void }[], label: string) => (
     <PillTrack role="group" aria-label={label} className="shrink-0">
       {opts.map((o) => (
@@ -128,6 +138,7 @@ export function VenuePartsDock({
     const horiz = d.wall === 'top' || d.wall === 'bottom';
     return (
       <>
+        {on('kind') ? (
         <PickMenu
           label="Door"
           value={d.kind}
@@ -139,6 +150,8 @@ export function VenuePartsDock({
           dataAttr="venue-door-kind"
           compact={!big}
         />
+        ) : null}
+        {on('wall') ? (
         <PickMenu
           label="On the wall"
           value={`${d.room}:${d.wall}`}
@@ -160,7 +173,8 @@ export function VenuePartsDock({
           dataAttr="venue-door-wall"
           compact={!big}
         />
-        {counter({
+        ) : null}
+        {on('slide') && counter({
           label: `Where along the wall, in metres from the ${horiz ? 'left' : 'back'}`,
           word: `${fmtM(alongM)} m from the ${horiz ? 'left' : 'back'}`,
           value: halfM(alongM),
@@ -178,7 +192,7 @@ export function VenuePartsDock({
           lessLabel: 'Move back along the wall',
           moreLabel: 'Move along the wall',
         })}
-        {counter({
+        {on('width') && counter({
           label: 'Door width, in metres',
           word: 'Width',
           value: doorWidthM(d),
@@ -198,6 +212,7 @@ export function VenuePartsDock({
         })}
         {/* 🚇 A TUNNEL FROM THIS DOOR (owner 6 Dec 2026: *"on the door they can tap to link a tunnel"*). With one already,
             the press opens it. */}
+        {on('tunnel') ? (
         <ActionButton
           tone="neutral"
           quiet
@@ -208,6 +223,7 @@ export function VenuePartsDock({
           data-venue-door-tunnel={tunnel ? 'open' : 'add'}
           className="shrink-0"
         />
+        ) : null}
       </>
     );
   }
@@ -226,14 +242,14 @@ export function VenuePartsDock({
     const atM = (dv.at / 100) * rooms.box.w;
     return (
       <>
-        {seg(
+        {on('open-close') && seg(
           [
             { key: 'open', label: 'Open', active: dv.open, onClick: () => set(true) },
             { key: 'closed', label: 'Closed', active: !dv.open, onClick: () => set(false) },
           ],
           'Airwall',
         )}
-        {counter({
+        {on('slide') && counter({
           label: 'Divider, metres from the left',
           word: `${fmtM(atM)} m from the left`,
           value: halfM(atM),
@@ -251,18 +267,19 @@ export function VenuePartsDock({
   if (sel.kind === 'tunnel') {
     const t = parts.tunnels.find((x) => x.id === sel.id);
     if (!t) return null;
-    const door = parts.doors.find((x) => x.id === t.doorId);
+    const door = t.doorId === null ? undefined : parts.doors.find((x) => x.id === t.doorId);
     const put = (next: typeof t) => {
-      const why = tunnelSizeProblem(rooms, parts.doors.find((x) => x.id === next.doorId), next);
+      const why = tunnelSizeProblem(rooms, next.doorId === null ? undefined : parts.doors.find((x) => x.id === next.doorId), next);
       if (why) return onRefuse(why);
       onChange({ ...parts, tunnels: parts.tunnels.map((x) => (x.id === t.id ? next : x)) });
     };
     const free = parts.doors.filter((x) => x.kind === 'main' && (x.id === t.doorId || !parts.tunnels.some((o) => o.doorId === x.id)));
     const shared = door ? doorIsShared(rooms, door) : false;
-    const max = door ? tunnelMaxLengthM(rooms, door, t) : 0;
+    // 🚇 A free tunnel (dragged off every door, owner 8 Dec 2026) may run to the nearer wall of its room, both ways.
+    const max = door ? tunnelMaxLengthM(rooms, door, t) : t.doorId === null ? freeTunnelMaxLengthM(rooms, t) : 0;
     return (
       <>
-        {counter({
+        {on('size') && counter({
           label: 'Tunnel width, in metres',
           word: 'Width',
           value: t.widthM,
@@ -272,7 +289,7 @@ export function VenuePartsDock({
           lessLabel: `Narrower (at least ${TUNNEL_M.minWidth} m)`,
           moreLabel: `Wider (up to ${TUNNEL_M.maxWidth} m)`,
         })}
-        {counter({
+        {on('size') && counter({
           label: 'Tunnel length, in metres',
           word: 'Length',
           value: t.lengthM,
@@ -282,9 +299,11 @@ export function VenuePartsDock({
           lessLabel: `Shorter (at least ${TUNNEL_M.minLength} m)`,
           moreLabel: `Longer (up to ${fmtM(max)} m here)`,
         })}
+        {on('leads-to') ? (
         <PickMenu
           label="Leads to"
-          value={t.doorId}
+          value={t.doorId ?? ''}
+          buttonText={t.doorId === null ? 'Leads to: no door · stands free' : undefined}
           options={free.map((x) => ({
             key: x.id,
             label: `Leads to: ${x.room === 'hall' ? 'Hall' : secondName} ${wallWord(x.wall).toLowerCase()} wall, ${fmtM((x.at / 100) * wallLengthM(rooms, x))} m`,
@@ -292,12 +311,14 @@ export function VenuePartsDock({
           onPick={(k) => {
             const nd = parts.doors.find((x) => x.id === k);
             if (!nd) return;
-            put({ ...t, doorId: k, lengthM: Math.max(TUNNEL_M.minLength, Math.min(t.lengthM, tunnelMaxLengthM(rooms, nd, t))) });
+            // Picked onto a door, a free tunnel joins it as tunnels stand (its own side): it is free no more.
+            put({ id: t.id, doorId: k, side: t.side, widthM: t.widthM, lengthM: Math.max(TUNNEL_M.minLength, Math.min(t.lengthM, tunnelMaxLengthM(rooms, nd, t))) });
           }}
           dataAttr="venue-tunnel-door"
           compact={!big}
         />
-        {shared
+        ) : null}
+        {shared && on('stands-in')
           ? seg(
               [
                 { key: 'out', label: `In the ${secondName}`, active: t.side === 'out', onClick: () => put({ ...t, side: 'out', lengthM: Math.max(TUNNEL_M.minLength, Math.min(t.lengthM, door ? tunnelMaxLengthM(rooms, door, { side: 'out' }) : t.lengthM)) }) },
@@ -319,14 +340,16 @@ export function VenuePartsDock({
     const what = p.kind === 'standing' ? 'no chairs' : p.kind === 'coffee' ? 'for a lounge' : 'a loose chair';
     return (
       <>
+        {on('note') ? (
         <span className={big ? 'min-w-0 flex-1 text-sn-md text-ink/70' : 'px-1 text-sn-xs text-ink/70'}>
           {size} · {what} · not counted as seats · never auto-seated
         </span>
+        ) : null}
         {/* 🔄 TURN A COFFEE TABLE (DECISION_LOG 2026-12-06 "Still open: turning a coffee table"): a quarter turn, again
             to turn it back. Against a wall it slides in so the turned table stays inside its room. The editor checks
             the turned floor against the tables first and says which one it would cover (`onChange` = its no-overlap
             check). */}
-        {s && floorPieceTurns(s) ? (
+        {s && floorPieceTurns(s) && on('turn') ? (
           <ActionButton
             tone="neutral"
             icon={RotateCw}
@@ -338,7 +361,7 @@ export function VenuePartsDock({
             className="shrink-0"
           />
         ) : null}
-        <ActionButton tone="neutral" icon={Plus} label="One more" onClick={() => onAddStanding(sel.id)} disabled={!canEdit} />
+        {on('one-more') ? <ActionButton tone="neutral" icon={Plus} label="One more" onClick={() => onAddStanding(sel.id)} disabled={!canEdit} /> : null}
       </>
     );
   }
@@ -351,16 +374,29 @@ export function VenuePartsDock({
     const l = tr.lengthM + dl;
     if (w < 0.5 || l < 0.5) return onRefuse('Already the smallest (0.5 m).');
     if (w > 60 || l > 60) return onRefuse('Already the largest (60 m).');
-    onChange({ ...parts, trusses: parts.trusses.map((x) => (x.id === tr.id ? { ...x, widthM: w, lengthM: l } : x)) });
+    /* 🧱 The truss hangs overhead, so it grows over the other parts, but it stops at the walls like every room part
+       (`resizePartInside`, walls only): it slides off a wall as it grows, and a step past the room is not taken. */
+    const { w: W, d: D } = rooms.box;
+    let at = { x: tr.x, y: tr.y };
+    if (W > 0 && D > 0 && (dw > 0 || dl > 0)) {
+      const shape = { kind: 'rect' as const, x: (tr.x / 100) * W - tr.widthM / 2, y: (tr.y / 100) * D - tr.lengthM / 2, w: tr.widthM, h: tr.lengthM };
+      const r = resizePartInside(rooms, [], shape, { w, l });
+      if (r.stop === 'wall') return onRefuse('The truss is as big as the room here. Make the room bigger or the truss smaller.');
+      const c = centreOfShape(r.shape);
+      at = { x: (c.x / W) * 100, y: (c.y / D) * 100 };
+    }
+    onChange({ ...parts, trusses: parts.trusses.map((x) => (x.id === tr.id ? { ...x, ...at, widthM: w, lengthM: l } : x)) });
   };
   return (
     <>
-      {counter({ label: 'Truss width, in metres', word: 'Width', value: tr.widthM, data: 'venue-truss-w', less: () => size(-0.5, 0), more: () => size(0.5, 0), lessLabel: 'Half a metre narrower', moreLabel: 'Half a metre wider' })}
-      {counter({ label: 'Truss length, in metres', word: 'Length', value: tr.lengthM, data: 'venue-truss-l', less: () => size(0, -0.5), more: () => size(0, 0.5), lessLabel: 'Half a metre shorter', moreLabel: 'Half a metre longer' })}
+      {on('size') && counter({ label: 'Truss width, in metres', word: 'Width', value: tr.widthM, data: 'venue-truss-w', less: () => size(-0.5, 0), more: () => size(0.5, 0), lessLabel: 'Half a metre narrower', moreLabel: 'Half a metre wider' })}
+      {on('size') && counter({ label: 'Truss length, in metres', word: 'Length', value: tr.lengthM, data: 'venue-truss-l', less: () => size(0, -0.5), more: () => size(0, 0.5), lessLabel: 'Half a metre shorter', moreLabel: 'Half a metre longer' })}
+      {on('from') ? (
       <span data-venue-truss-from={tr.from} className={big ? 'min-w-0 flex-1 text-sn-md text-ink/70' : 'px-1 text-sn-xs text-ink/70'}>
         {tr.from === 'stylist' ? '✓ Sent by your stylist · their frame for the ceiling design' : 'Standard size · tables stand under it'}
       </span>
-      {tr.from === 'stylist' ? (
+      ) : null}
+      {tr.from === 'stylist' && on('from') ? (
         <ActionButton
           tone="neutral"
           icon={Ruler}

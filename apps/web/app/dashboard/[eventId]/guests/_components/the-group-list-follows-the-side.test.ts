@@ -124,9 +124,13 @@ test('4 · the picker draws Your groups only from the rule, creates on the live 
   assert.equal(fromRule, 1, 'Your groups is not drawn from the listed groups');
   assert.equal(rowCalls, 1, `an own-group row is drawn somewhere other than the listed groups (${rowCalls} calls)`);
   assert.doesNotMatch(src, /\bown\??\.map\(|\(own \?\? \[\]\)\.map\(\(?g\)? => <|own\.map\(ownRow/, 'a row is drawn from the raw list');
-  assert.match(src, /const teamSide = teamSideForNewGroup\(liveSide\);/, 'the new group does not take the live side');
+  // 10 Dec 2026 (the Guests word bar): the create lives in `NewGroupStrip`, shared by the list and the word bar's
+  // "＋ Group" — the list hands it the live side, and the strip makes the group on the side it is handed.
+  assert.match(src, /<NewGroupStrip[\s\S]{0,120}?side=\{liveSide\}/, 'the list does not hand the new group the live side');
+  assert.match(src, /const teamSide = teamSideForNewGroup\(side\);/, 'the new group does not take the side it is handed');
   assert.match(src, /\{ op: 'create', label: name, side: teamSide \}/, 'the create does not send the side');
-  const create = src.slice(src.indexOf('const create = '), src.indexOf('const rename = '));
+  const strip = src.slice(src.indexOf('export function NewGroupStrip'));
+  const create = strip.slice(strip.indexOf('const create = '), strip.indexOf('\n  };\n', strip.indexOf('const create = ')));
   const rename = src.slice(src.indexOf('const rename = '), src.indexOf('const askDelete = '));
   for (const [name, body] of [['create', create], ['rename', rename]] as const) {
     const check = body.indexOf('groupNameClash(');
@@ -141,16 +145,18 @@ test('4 · the picker draws Your groups only from the rule, creates on the live 
 test('5 · every place that draws the picker hands it the side', () => {
   const tags = (f: string) => [...read(f).matchAll(/<GuestGroupPicker\b[\s\S]*?\/>/g)].map((m) => m[0]);
   const card = tags('guest-card-rows.tsx');
-  const add = tags('search-add-card.tsx');
   const fresh = tags('new-guest-group-role.tsx');
-  for (const [f, t] of [['guest-card-rows.tsx', card], ['search-add-card.tsx', add], ['new-guest-group-role.tsx', fresh]] as const) {
+  for (const [f, t] of [['guest-card-rows.tsx', card], ['new-guest-group-role.tsx', fresh]] as const) {
     assert.equal(t.length, 1, `${f}: expected one picker`);
     assert.match(t[0] ?? '', /\bside=\{/, `${f}: the picker is not told the side`);
   }
   assert.match((card[0] ?? ''), /sideField=\{side === undefined \? undefined : 'side'\}/, 'the card does not follow its Side row');
   assert.match(read('guest-card-body.tsx'), /name="side"[\s\S]{0,40}label="Side"/, 'the card’s Side row is not the `side` field the Group follows');
   assert.match(read('guest-card-body.tsx'), /side=\{hasSides \? guest\.side : undefined\}/, 'the card does not hand the Group its guest’s side');
-  assert.match((add[0] ?? ''), /side=\{hasSides \? picks\.side : undefined\}/, 'the Add card’s Group does not follow its Side pick');
+  // 10 Dec 2026: the Guests word bar draws no picker — its groups are chips, its "＋ Group" is the shared strip, made on
+  // the side of the guest being added (typed or picked: the draft's side).
+  assert.equal(tags('search-add-card.tsx').length, 0, 'the word bar draws a picker again');
+  assert.match(read('search-add-card.tsx'), /<NewGroupStrip[\s\S]{0,160}?side=\{hasSides \? draft\.side : null\}/, 'the word bar’s ＋ Group does not follow the guest’s side');
   assert.match((fresh[0] ?? ''), /sideField=\{hasSides \? 'side' : undefined\}/, '/guests/new’s Group does not follow its Side');
   // The lists handed in carry each group's side.
   assert.match(read('guest-card-data.ts'), /\.from\('guest_groups'\)\.select\('group_id, label, team_side'\)/, 'the card reads its groups without their sides');

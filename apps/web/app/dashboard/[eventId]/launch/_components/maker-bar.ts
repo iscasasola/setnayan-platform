@@ -34,10 +34,11 @@ import type { MakerDevice } from './maker-context';
  * through the Maker's context (`MakerState.previewMenu`). Held on the RENDER by `the-toolbar-is-the-maker-in-four.test.ts`
  * and against any switch that would bring the old bar back by `lib/there-is-one-maker.test.ts`.
  */
-/* ↺ 'history' (owner 2026-11-09, "↺ BECOMES A HISTORY LIST"; Build 6 Lane F ruling 5): the same ↺ place, which now
-   opens the list of this draft's edits instead of taking one step back (`hub-history-sheet.tsx`). */
+/* ↺ RETIRED (owner 10 Dec 2026, "Yes, build both", drawing PR #8962): the Maker has no Undo and no History list. Done
+   opens its sheet and never leaves the screen; Discard changes (⚙, and the Done sheet's foot) asks, then takes the
+   whole draft back. Held by `the-maker-is-done-and-close.test.ts`. */
 /* ‹ 'leave' · ↺ LEFT THE BAR (owner 20 Nov 2026, DECISION_LOG "EVENT HUB MAKER — ONE TOOLBAR, FULL SCREEN, APPROVED"
-   (5)(6)): the app's bars step away while the Maker is open, so ‹ leads out; ↺ History is ⚙'s first group. The phone's
+   (5)(6)): the app's bars step away while the Maker is open, so ‹ leads out; ↺ History left with Undo on 10 Dec 2026. The phone's
    👁 joins in part 5 (the one preview); a desktop keeps its Preview menu between the stage and ✓. */
 export const MAKER_TOOLBAR_STAGES_STUDIO = ['leave', 'side', 'apply', 'settings'] as const;
 export type MakerSide = 'stages' | 'studio';
@@ -365,7 +366,7 @@ export function makerPageActions(
   if (input.canRestore !== null) {
     out.push({
       key: MAKER_PAGE_ACTIONS.restore,
-      label: 'Restore what guests see',
+      label: 'Discard changes',
       group: hub,
       ...(input.canRestore ? {} : { disabledNote: 'Guests already see this.' }),
     });

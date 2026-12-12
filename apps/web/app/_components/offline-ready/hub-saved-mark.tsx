@@ -7,6 +7,8 @@ import { ActionButton } from '@/components/action-button';
 import {
   COPY_VIEWER_ATTR,
   GUEST_HUB_TABS_KEPT,
+  PHOTOS_NEED_A_SIGNAL,
+  guestHubFirstPaths,
   guestHubSavePaths,
   offlineEventDay,
   savedMark,
@@ -31,6 +33,8 @@ import { useOfflineCopy } from './use-offline-copy';
  *      after 3 h on the day: "Saved 4 hours ago · update before you leave for the venue"), speaking for the whole saved
  *      hub (its OLDEST page). When a save did not land it says so, with the one "Update now" its words point to.
  * `draw={false}` keeps 1 and 2 and draws no line — Me, whose "Your schedule" already wears its own mark.
+ * 📸 On the Gallery (`?tab=gallery`, kept since 8 Dec 2026 as a shell only), with no signal or on the saved copy, the
+ * mark adds `PHOTOS_NEED_A_SIGNAL`: the photos are never in the saved copy, and an album with no pictures must say why.
  */
 export function HubSavedMark({
   viewer,
@@ -58,6 +62,11 @@ export function HubSavedMark({
     }
     return undefined;
   }, [base]);
+  // 📸 Which page this is — read after hydration (the address is the browser's), never during the server render.
+  const [onGallery, setOnGallery] = useState(false);
+  useEffect(() => {
+    setOnGallery(new URLSearchParams(window.location.search).get('tab') === 'gallery');
+  }, []);
 
   const copy = useOfflineCopy({
     viewer,
@@ -65,6 +74,8 @@ export function HubSavedMark({
     eventDate,
     eventEndDate,
     paths: guestHubSavePaths(base, barTabs ?? []),
+    // 📶 M7: "Saved" as soon as the Hub and Me are kept; the other tabs, the rooms and the announcement follow quietly.
+    first: guestHubFirstPaths(base),
     auto: barTabs !== null,
   });
   const mark =
@@ -80,12 +91,14 @@ export function HubSavedMark({
         })
       : null;
   const retry = mark !== null && copy.online && copy.onCopy === null && copy.phase === 'failed';
+  const photosNote = mark !== null && onGallery && (copy.onCopy !== null || !copy.online) ? PHOTOS_NEED_A_SIGNAL : null;
   return (
     <HubSavedMarkView
       viewer={viewer}
       mark={mark}
       busy={copy.phase === 'saving'}
       onUpdate={retry ? () => void copy.update() : null}
+      note={photosNote}
     />
   );
 }
@@ -96,12 +109,15 @@ export function HubSavedMarkView({
   mark,
   busy,
   onUpdate = null,
+  note = null,
 }: {
   viewer: string;
   mark: SavedMark | null;
   busy: boolean;
   /** "Update now" — only after a save that did not land, with signal. */
   onUpdate?: (() => void) | null;
+  /** 📸 One more plain line under the mark — `PHOTOS_NEED_A_SIGNAL` on a no-signal Gallery. */
+  note?: string | null;
 }) {
   const seal = { [COPY_VIEWER_ATTR]: viewer };
   if (!mark) return <div data-hub-saved="" {...seal} hidden />;
@@ -111,6 +127,11 @@ export function HubSavedMarkView({
       <div className="sn-frame inline-flex flex-wrap items-center justify-center gap-x-3 gap-y-1 px-3 py-2">
         <SavedMarkLine mark={mark} busy={busy} />
         {onUpdate ? <ActionButton tone="neutral" quiet icon={RefreshCw} label="Update now" onClick={onUpdate} /> : null}
+        {note ? (
+          <p data-offline-note="" className="w-full text-center text-sn-13 font-semibold text-ink/60">
+            {note}
+          </p>
+        ) : null}
       </div>
     </div>
   );

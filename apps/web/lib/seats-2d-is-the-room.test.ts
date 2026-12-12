@@ -30,24 +30,27 @@ test('0 · 2D in Guests is the room', () => {
   assert.match(ED, /const roomOnly = inGuests && !in3d && view === 'plan';/);
 });
 
-test('1 · a picked table: no dock, no sheet — one slim bar of Style ▾ · Turn · Seats · ⋯ in the thumb row', () => {
+test('1 · a picked table: no dock, no sheet — ONE small menu on the plan (drawing #8920)', () => {
   assert.match(ED, /if \(roomOnly && dockPrimary === 'table'\) return null;/, 'the table dock is drawn over the 2D map again');
-  const bar = ED.slice(ED.indexOf('const tableBar = barTable'), ED.indexOf('const boothCardRow'));
-  assert.ok(bar.length > 100, 'the slim table bar is gone');
-  /* 🖼 SUPERSEDED IN PART, 2 Dec 2026 (the approved drawing `prototypes/seat_plan_simple_2026-12-02`): the bar reads
-     "Style · N ▾" (the style as pictures, in a sheet) · Turn (45°; the dot above the table turns in 15° steps) — in place
-     of Rotate · Shape ▾. One slim bar, its Seats and ⋯ are unchanged. */
-  for (const piece of [/data-seat-table-style=""/, /onClick=\{\(\) => setStyleSheetFor\(st\.table_id\)\}/, /label="Turn"[^\n]*rotateTable\(st, 45\)/, /dockSeatsStepper\(st\)/, /label="More for this table"/]) assert.match(bar, piece);
+  const bar = ED.slice(ED.indexOf('const tableMenu = barTable'), ED.indexOf('const partMenu ='));
+  assert.ok(bar.length > 100, 'the table\'s small menu is gone');
+  /* 🖼 2 Dec 2026 drawing: Style (the style as pictures, in a sheet) · Turn (45°) · Seats. 9 Dec 2026 (drawing #8920,
+     approved): the same three, in a small card anchored to the table (`SeatTapMenu`); the ⋯ is the house Sheet. */
+  for (const piece of [/onClick: \(\) => setStyleSheetFor\(st\.table_id\)/, /turn: \{ onClick: \(\) => rotateTable\(st, 45\) \}/, /seats: \{ strip: dockSeatsStepper\(st\) \}/, /<SeatTapMenu/, /'data-seat-table-bar': st\.table_id/]) assert.match(bar, piece);
   assert.match(ED, /<Sheet open onClose=\{\(\) => setStyleSheetFor\(null\)\}[\s\S]{0,600}<ShapePicker/, 'Style does not open the pictures');
-  for (const k of ["key: 'name'", "key: 'swap'", "key: 'link'", "key: 'unlink'", "key: 'delete'"]) assert.ok(bar.includes(k), `⋯ lacks ${k}`);
-  /* 2026-11-16: with nothing picked the people still to seat (the tray) take the same place. */
-  /* 2026-11-20: the Add box and the empty floor's first step take that place too (`overThumb`). */
-  assert.match(ED, /const overThumb = seatPop \?\? \(addBar \? <>\{seatTray\}\{addBar\}<\/> : tableBar \?\? partBar \?\? startCard \?\? seatTray\);/, 'the bar does not ride in the thumb row');
-  assert.match(ED, /\{overThumb\}/, 'the bar does not ride in the thumb row');
+  // Every control the old ⋯ had still has a home under More: name, kind, swap, link or unlink, remove.
+  for (const k of ['data-seat-table-name', 'data-seat-table-kind', 'armSwap(st)', 'doUnlink(st.table_id)', 'setLinkFrom(', 'requestRemoveTable(st)']) assert.ok(bar.includes(k), `More lacks ${k}`);
+  /* 2026-11-16 / 11-20: the tray, the Add box and the empty floor's first step stay over the thumb row; a pick is not. */
+  assert.match(ED, /const overThumb = (?:in3d \? null : )?(?:peopleOn \? seatBar : )?seatPop \?\? \(addBar \? <>\{seatTray\}\{addBar\}<\/> : startCard \?\? seatTray\);/, 'a pick rides in the thumb row again');
+  assert.match(ED, /\{overThumb\}/);
 });
 
 test('2 · no guest list in 2D', () => {
-  assert.match(ED, /<SeatPlanPortal name="guests" on=\{!peopleInSheet && !roomOnly\}>/, 'the guest list is drawn beside the 2D plan');
+  /* 2b (approved drawing `desktop-light`; controller B1, 11 Dec 2026): on the People step the step itself is the list and
+     the tables, so the guests rail steps aside there — that ONE clause, no other. The rail stays on in 2D outside People,
+     and the Studio's phone sheet is unchanged. */
+  assert.match(ED, /<SeatPlanPortal name="guests" on=\{!peopleInSheet && !roomOnly && !\(stepsOn && seatStop === 'people'\)\}>/, 'the guest list is drawn beside the 2D plan');
+  assert.match(ED, /const peopleInSheet = studioSeat && isPhone;/, 'the Studio phone sheet changed');
   // 7 Dec 2026 (review of #8827/#8831): no pick raises it in 2D — a table's verbs are the table bar, a part's the part bar.
   assert.match(ED, /if \(peopleInSheet && seatPieceKey && !roomOnly\) setPeopleOpen\(true\);/, 'a pick in 2D raises the people sheet');
   assert.match(ED, /extras: peopleInSheet && !roomOnly/, 'the "People" door is offered in 2D');
@@ -64,8 +67,8 @@ test('5 · the picked table drags, on a phone too', () => {
   assert.match(ED, /const tablePress = \(t: EventTableRow\): 'tap' \| 'drag' => \(roomOnly && highlightId === t\.table_id \? 'drag' : press\);/);
   const hubs = [...ED.matchAll(/onPointerDown=\{tablePress\(t\) === 'drag' \? onHubPointerDown\(t\) : onTapDown\('table', t\.table_id\)\}/g)];
   assert.equal(hubs.length, 2, 'a table hub ignores the picked-table drag');
-  // …and its "Drop here?" stays on a phone's screen (a flip pushed it off the left edge).
-  assert.match(ED, /if \(rect\.width < 2 \* 260\) return \{ x: Math\.max\(8, Math\.min\(x, rect\.width - 260\)\), y, flipX: false/);
+  // …and it LANDS where it is dropped (owner 10 Dec 2026: the "Drop here?" bubble is gone; a refusal is one line).
+  assert.match(ED, /const landDrop = \(commit: \(\) => void\) => commit\(\);/);
 });
 
 test('4 · a supplier’s booth opens THE supplier card, with public identity only', () => {

@@ -824,18 +824,30 @@ export function drawWatermark(ctx: CanvasRenderingContext2D, text: string) {
 
 type AvcConfig = { codec: string };
 
-async function pickAvcConfig(): Promise<AvcConfig | null> {
-  // High/Main/Baseline @ level 4.0–4.2 — all cover 1080×1920@30. Probe in
+/**
+ * The reel's own output — 1080×1920, 30 fps, 6 Mb/s. Exported so a test can hold it: the countdown video
+ * (`renderPaintedVideo`) brings its own sizes and NEVER changes these.
+ */
+export const REEL_OUTPUT = Object.freeze({ width: OUT_W, height: OUT_H, fps: FPS, bitrate: BITRATE });
+
+async function pickAvcConfig(
+  // Defaults = the reel's own size, so every reel caller probes exactly as before.
+  width: number = OUT_W,
+  height: number = OUT_H,
+  bitrate: number = BITRATE,
+  framerate: number = FPS,
+): Promise<AvcConfig | null> {
+  // High/Main/Baseline @ level 4.0–4.2 — all cover 1080×1920@30 (and 1920×1080 / 1440×1080). Probe in
   // descending quality; the first the platform accepts wins.
   const codecs = ['avc1.640028', 'avc1.4d0028', 'avc1.42e028', 'avc1.42001f'];
   for (const codec of codecs) {
     try {
       const support = await VideoEncoder.isConfigSupported({
         codec,
-        width: OUT_W,
-        height: OUT_H,
-        bitrate: BITRATE,
-        framerate: FPS,
+        width,
+        height,
+        bitrate,
+        framerate,
       });
       if (support.supported) return { codec };
     } catch {
@@ -1268,4 +1280,240 @@ async function renderWithMediaRecorder(opts: RenderOptions): Promise<RenderResul
     durationSec,
     renderMode: 'client_mediarecorder',
   };
+}
+
+// ---------------------------------------------------------------------------
+// ⏳ PAINTED VIDEO — the Event Ultra countdown (owner 7 Dec 2026)
+// ---------------------------------------------------------------------------
+//
+// A second entry point on the same engine for a video whose every frame is
+// PAINTED by the caller (lib/countdown-video-painter.ts) rather than cut from
+// clips: its own size (1920×1080 · 1440×1080 · 1080×1920), its own length
+// (the countdown's 5 minutes + the names' hold — its own cap, never the 30 s
+// reel cap) and the same WebCodecs → mp4-muxer path. `renderReel` above is
+// untouched: it still probes, sizes and encodes exactly as before
+// (`REEL_OUTPUT`, held by lib/reel-render.test.ts).
+//
+// H.264 MP4 ONLY. There is NO MediaRecorder fallback here: a webm is what most
+// venue LED players cannot play, so a browser without the WebCodecs H.264
+// path is told plainly instead (`PaintedVideoUnsupportedError`).
+
+/** The browser cannot write an H.264 MP4 — say "Open this on a laptop in Chrome", never hand over a webm. */
+export class PaintedVideoUnsupportedError extends Error {
+  constructor() {
+    super('This browser cannot make the MP4. Open this on a laptop in Chrome.');
+    this.name = 'PaintedVideoUnsupportedError';
+  }
+}
+
+/**
+ * The browser closed or reclaimed the encoder mid-make (a phone that locked, a tab that was left), or the encoder
+ * raised an error. The make is NOT resumed with a fresh encoder: a second encoder's stream joined to the first
+ * would need an identical avcC and a keyframe at the join, which this path does not prove — so the shape is made
+ * again from its first frame. The caller says so in words; it never sits looking like "still working".
+ */
+export class PaintedVideoEncoderLostError extends Error {
+  constructor(cause?: unknown) {
+    super('The browser stopped the video encoder before the video was finished.');
+    this.name = 'PaintedVideoEncoderLostError';
+    if (cause !== undefined) (this as { cause?: unknown }).cause = cause;
+  }
+}
+
+export type PaintedVideoOptions = {
+  width: number;
+  height: number;
+  durationSec: number;
+  /** The caller's own length cap — the render refuses anything longer. */
+  maxDurationSec: number;
+  fps: number;
+  bitrate: number;
+  /**
+   * Called (and awaited) before each frame is painted — the caller loads
+   * the photos the frame needs and lets go of the ones it no longer does.
+   */
+  prepareFrame?: (tSec: number, frameIndex: number) => Promise<void> | void;
+  /** Paint frame `frameIndex` (at `tSec`) onto the canvas. Synchronous: it only draws what `prepareFrame` loaded. */
+  paintFrame: (ctx: CanvasRenderingContext2D, tSec: number, frameIndex: number) => void;
+  onProgress?: (fraction: number) => void;
+  signal?: AbortSignal;
+  /**
+   * Asked at every frame boundary, before anything is painted or encoded. Answer nothing to go on; answer a promise
+   * to HOLD the make there (the page is hidden) — nothing is painted or encoded until it settles, and progress does
+   * not move. When it settles the encoder is checked: one the browser closed or reclaimed meanwhile throws
+   * `PaintedVideoEncoderLostError` (never a stall). The promise must settle on abort too.
+   */
+  holdFrame?: (frameIndex: number) => Promise<void> | void;
+};
+
+/** Can this browser write an H.264 MP4 of this size? (WebCodecs present AND an AVC config accepted.) */
+export async function canPaintMp4(width: number, height: number, bitrate: number, fps: number): Promise<boolean> {
+  if (!supportsWebCodecs()) return false;
+  return (await pickAvcConfig(width, height, bitrate, fps)) !== null;
+}
+
+/** Pure: is this a length and size the painted path will take? Exported for the unit tests. */
+export function paintedVideoShapeError(opts: {
+  width: number;
+  height: number;
+  durationSec: number;
+  maxDurationSec: number;
+  fps: number;
+}): string | null {
+  const { width, height, durationSec, maxDurationSec, fps } = opts;
+  if (!(width > 0 && height > 0) || width % 2 !== 0 || height % 2 !== 0) return 'The video size must be even.';
+  if (!(fps > 0)) return 'The frame rate must be above zero.';
+  if (!(durationSec > 0)) return 'The video must have a length.';
+  if (durationSec > maxDurationSec) return 'The video is longer than this product allows.';
+  return null;
+}
+
+/** The encoder as the painted frame loop sees it — the real `VideoEncoder` behind it, a fake in the unit tests. */
+export type PaintedEncoderLike = {
+  /** 'configured' while usable; 'closed' once the browser reclaimed it or it errored. */
+  readonly state: string;
+  readonly encodeQueueSize: number;
+  /** Encode what is on the canvas now as frame `frameIndex`. */
+  encodeFrame: (frameIndex: number, keyFrame: boolean) => void;
+  flush: () => Promise<void>;
+  /** The error the encoder raised through its error callback, if any. */
+  error: () => Error | null;
+};
+
+export type PaintedFrameLoop = {
+  totalFrames: number;
+  fps: number;
+  encoder: PaintedEncoderLike;
+  prepareFrame?: (frameIndex: number) => Promise<void> | void;
+  paintFrame: (frameIndex: number) => void;
+  onProgress?: (fraction: number) => void;
+  signal?: AbortSignal;
+  holdFrame?: (frameIndex: number) => Promise<void> | void;
+  /** How the loop yields while the encode queue drains (a macrotask in the browser). */
+  yieldToEncoder?: () => Promise<void>;
+};
+
+const aborted = () => new DOMException('Render cancelled', 'AbortError');
+
+/** Is the encoder still the one we configured? A closed or errored one means the make cannot go on. */
+function assertEncoderUsable(encoder: PaintedEncoderLike): void {
+  const raised = encoder.error();
+  if (raised) throw new PaintedVideoEncoderLostError(raised);
+  if (encoder.state !== 'configured') throw new PaintedVideoEncoderLostError();
+}
+
+/**
+ * The painted frame loop, apart from the browser objects so its pause / resume / lost rules are unit-tested
+ * (lib/countdown-video-stay.test.ts): hold at a frame boundary → check the encoder → prepare → paint → encode.
+ * Progress counts encoded frames only, so a held (paused) make never looks like it is moving.
+ */
+export async function runPaintedFrames(loop: PaintedFrameLoop): Promise<void> {
+  const { totalFrames, fps, encoder, onProgress, signal } = loop;
+  const yieldToEncoder = loop.yieldToEncoder ?? (() => new Promise<void>((r) => setTimeout(r, 0)));
+  for (let f = 0; f < totalFrames; f++) {
+    if (signal?.aborted) throw aborted();
+    const held = loop.holdFrame?.(f);
+    if (held) {
+      await held;
+      if (signal?.aborted) throw aborted();
+    }
+    assertEncoderUsable(encoder);
+    await loop.prepareFrame?.(f);
+    if (signal?.aborted) throw aborted();
+    loop.paintFrame(f);
+    // The browser can close the encoder between the check and here (a reclaim fires on its own clock).
+    assertEncoderUsable(encoder);
+    try {
+      encoder.encodeFrame(f, f % (fps * 2) === 0);
+    } catch (e) {
+      throw new PaintedVideoEncoderLostError(e);
+    }
+    if (f % 15 === 0) onProgress?.(Math.min(0.97, f / totalFrames));
+    // Backpressure so the encode queue doesn't balloon memory.
+    if (encoder.encodeQueueSize > 8) await yieldToEncoder();
+  }
+  assertEncoderUsable(encoder);
+  try {
+    await encoder.flush();
+  } catch (e) {
+    throw new PaintedVideoEncoderLostError(e);
+  }
+  assertEncoderUsable(encoder);
+}
+
+export async function renderPaintedVideo(opts: PaintedVideoOptions): Promise<RenderResult> {
+  const { width, height, durationSec, fps, bitrate, onProgress, signal } = opts;
+  const shapeError = paintedVideoShapeError(opts);
+  if (shapeError) throw new Error(shapeError);
+  if (!supportsWebCodecs()) throw new PaintedVideoUnsupportedError();
+  const avc = await pickAvcConfig(width, height, bitrate, fps);
+  if (!avc) throw new PaintedVideoUnsupportedError();
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d', { alpha: false });
+  if (!ctx) throw new Error('Canvas 2D context unavailable.');
+
+  const muxer = new Muxer({
+    target: new ArrayBufferTarget(),
+    video: { codec: 'avc', width, height },
+    fastStart: 'in-memory',
+  });
+  let encoderError: Error | null = null;
+  const encoder = new VideoEncoder({
+    output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
+    error: (e) => {
+      encoderError = e instanceof Error ? e : new Error(String(e));
+    },
+  });
+  encoder.configure({ codec: avc.codec, width, height, bitrate, framerate: fps });
+
+  const totalFrames = Math.max(1, Math.round(durationSec * fps));
+  const frameDurUs = Math.round(1_000_000 / fps);
+  try {
+    await runPaintedFrames({
+      totalFrames,
+      fps,
+      signal,
+      onProgress,
+      holdFrame: opts.holdFrame,
+      prepareFrame: opts.prepareFrame ? (f) => opts.prepareFrame?.(f / fps, f) : undefined,
+      paintFrame: (f) => opts.paintFrame(ctx, f / fps, f),
+      encoder: {
+        get state() {
+          return encoder.state;
+        },
+        get encodeQueueSize() {
+          return encoder.encodeQueueSize;
+        },
+        encodeFrame: (f, keyFrame) => {
+          const frame = new VideoFrame(canvas, { timestamp: f * frameDurUs, duration: frameDurUs });
+          try {
+            encoder.encode(frame, { keyFrame });
+          } finally {
+            frame.close();
+          }
+        },
+        flush: () => encoder.flush(),
+        error: () => encoderError,
+      },
+    });
+    muxer.finalize();
+    onProgress?.(1);
+    return {
+      blob: new Blob([muxer.target.buffer], { type: 'video/mp4' }),
+      mimeType: 'video/mp4',
+      width,
+      height,
+      durationSec,
+      renderMode: 'client_webcodecs',
+    };
+  } finally {
+    try {
+      if (encoder.state !== 'closed') encoder.close();
+    } catch {
+      /* already closed */
+    }
+  }
 }

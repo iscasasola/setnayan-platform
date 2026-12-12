@@ -43,7 +43,8 @@ test('the session check runs under a budget', () => {
 test('🔒 running out of time means NOBODY IS SIGNED IN — never the reverse', () => {
   assert.match(
     code(),
-    /if \(!outcome\.ok\)[\s\S]{0,400}?return \{ response, user: null \}/,
+    // `twoStep` rides along since the two-step gate (#8896): on a timeout it holds only private paths, fail closed.
+    /if \(!outcome\.ok\)[\s\S]{0,900}?return \{ response, user: null(?: \}|, twoStep: )/,
     'A timeout must degrade to no-user. Any other value would let an unreachable ' +
       'database decide who is signed in.',
   );

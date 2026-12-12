@@ -19,6 +19,7 @@ import { Trash2, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { Badge } from '@/app/_components/badge';
 import { InfoTip } from '@/app/_components/info-tip';
+import { ReadFailedLine } from '@/app/_components/states/read-failed-line';
 import { PostedPick } from '@/app/dashboard/[eventId]/_components/posted-pick';
 import { CopyButton } from '@/app/dashboard/[eventId]/studio/papic/crew/_components/copy-button';
 import {
@@ -86,10 +87,15 @@ export async function DependentsSection() {
     .from('dependents')
     .select('dependent_id, dependent_kind, name, birth_date, sex, religion, relationship, owner_user_id, shared_with_spouse, handed_over_at, claimed_user_id, handed_over_by_user_id, claim_token, claim_token_purpose, claim_token_expires_at')
     .order('created_at', { ascending: true });
-  // ⚠ the dependents this person added. Refused, their list reads as empty — people
-  // ⚠ they entered by hand simply are not there.
+  // ⚠ the dependents this person added. Refused, it is NOT an empty list (F2, walk 8 Dec 2026: it said "No loved ones
+  // ⚠ yet." to somebody with loved ones) — the section says it could not read them, and draws nothing else.
   if (dataError) {
     logQueryError('DependentsSection.data', dataError, {}, 'graceful_degrade');
+    return (
+      <section aria-label="Loved ones" className="mb-4">
+        <ReadFailedLine what="your loved ones" mark="loved-ones" />
+      </section>
+    );
   }
   const rows = (data ?? []) as DependentRow[];
   const today = manilaToday();
@@ -127,7 +133,9 @@ export async function DependentsSection() {
     .from('godparents')
     .select('godparent_id, dependent_id, godparent_name, role')
     .order('created_at', { ascending: true });
-  // ⚠ godparent links. Refused, a named godparent disappears.
+  // ⚠ godparent links. Refused, a named godparent would disappear and "No godparents added." would be said — so the
+  // ⚠ refusal is kept (`gpUnread`) and the child's row says it could not read them.
+  const gpUnread = Boolean(gpDataError);
   if (gpDataError) {
     logQueryError('DependentsSection.gpData', gpDataError, {}, 'graceful_degrade');
   }
@@ -143,6 +151,12 @@ export async function DependentsSection() {
     // already names it and the page draws "Add an alaga" at its head, so this
     // section carries neither a second heading nor a second door.
     <section aria-label="Loved ones">
+      {/* The godparents read was refused: said once, here — no child's row claims "No godparents added." */}
+      {gpUnread ? (
+        <div className="mb-4">
+          <ReadFailedLine what="the godparents" mark="godparents" />
+        </div>
+      ) : null}
 
       {dependents.length > 0 ? (
         <ul className="mb-6 divide-y divide-ink/10 border-b border-ink/10">
@@ -386,7 +400,7 @@ export async function DependentsSection() {
                           Add
                         </SubmitButton>
                       </StayForm>
-                    ) : gps.length === 0 ? (
+                    ) : !gpUnread && gps.length === 0 ? (
                       <p className="mt-1 text-[13px] text-ink/70">No godparents added.</p>
                     ) : null}
                   </div>

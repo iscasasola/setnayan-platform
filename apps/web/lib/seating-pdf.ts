@@ -25,8 +25,9 @@ import {
   doorCentreM,
   doorWidthM,
   floorPieceOf,
+  relayJoinedSets,
   sectionBounds,
-  tunnelRect,
+  tunnelPlaceOf,
   venueRoomsOf,
   type HallSections,
   type PlanWall,
@@ -86,7 +87,7 @@ export type SeatingPdfInput = {
   assignments: SeatAssignmentRow[];
   guests: SeatingPdfGuest[];
   floorPlan: FloorPlanRow;
-  booths: ReadonlyArray<Pick<FloorBoothRow, 'booth_id' | 'label' | 'x_pos' | 'y_pos' | 'event_vendor_id' | 'zone' | 'width_m' | 'length_m' | 'shape'>>;
+  booths: ReadonlyArray<Pick<FloorBoothRow, 'booth_id' | 'label' | 'x_pos' | 'y_pos' | 'event_vendor_id' | 'zone' | 'width_m' | 'length_m' | 'shape'> & { booth_type?: FloorBoothRow['booth_type'] }>;
   signs: ReadonlyArray<Pick<FloorSignRow, 'sign_id' | 'label' | 'x_pos' | 'y_pos' | 'width_m' | 'length_m'>>;
   /** The event type's couple roles — they are never listed as unseated. */
   coupleRoles: ReadonlySet<string>;
@@ -215,12 +216,13 @@ export function venuePartsPrint(floorPlan: FloorPlanRow): { els: PlanPrintEl[]; 
   const rooms = venueRoomsOf(floorPlan);
   const pct = (xPct: number, yPct: number) => ({ x: (xPct / 100) * rooms.box.w, y: (yPct / 100) * rooms.box.d });
   const els: PlanPrintEl[] = [];
-  const byId = new Map(parts.doors.map((d) => [d.id, d]));
   for (const t of parts.tunnels) {
-    const door = byId.get(t.doorId);
-    const r = door ? tunnelRect(rooms, door, t) : null;
-    // It runs straight away from its door: down the page from a top / bottom wall, across it from a side wall.
-    if (door && r) els.push({ cx: r.x + r.w / 2, cy: r.y + r.h / 2, w: r.w, h: r.h, label: 'TUNNEL', tunnel: { along: door.wall === 'left' || door.wall === 'right' ? 'x' : 'y' } });
+    // 🚇 On its door or free (`tunnelPlaceOf`, the one reader), walked the way the editor draws it.
+    const place = tunnelPlaceOf(rooms, parts.doors, t);
+    if (place) {
+      const r = place.rect;
+      els.push({ cx: r.x + r.w / 2, cy: r.y + r.h / 2, w: r.w, h: r.h, label: 'TUNNEL', tunnel: { along: place.along } });
+    }
   }
   for (const d of parts.doors) {
     const c = doorCentreM(rooms, d);
@@ -368,10 +370,13 @@ export async function buildSeatingPdf(input: SeatingPdfInput): Promise<Uint8Arra
   const room = roomBoxM(floorPlan);
   const sized = !room.isDefault;
   const pct = (xPct: number, yPct: number) => ({ x: (xPct / 100) * room.w, y: (yPct / 100) * room.d });
+  // 🐍 A serpentine saved apart (its room changed size after it was laid) prints welded, as the editor draws it.
+  const relaid = relayJoinedSets(tables, room, sized);
   const tablePct = (t: EventTableRow, i: number) =>
-    t.x_pos !== null && t.y_pos !== null
+    relaid[t.table_id] ??
+    (t.x_pos !== null && t.y_pos !== null
       ? { x: Number(t.x_pos), y: Number(t.y_pos) }
-      : defaultTablePosition(i, tables.length, !sized);
+      : defaultTablePosition(i, tables.length, !sized));
   const geos = tables.map((t) => {
     const g = tableGeometry(shapeHintFor(t.table_type), t.capacity, t.link_group_id != null, parseSerpentineSides(t.serpentine_sides));
     const mPerPx = M_PER_PX; // 📏 the one scale: a chair prints one size at every table

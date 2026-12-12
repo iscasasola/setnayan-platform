@@ -119,9 +119,6 @@ export const GUESTS_SEE_WORDS = {
   nothingToKeep: 'Nothing to keep yet.',
   kept: 'Kept in your draft — guests see it once you publish with ✓.',
   notKept: 'That could not be kept. Please try again — nothing was lost.',
-  undo: 'Undo',
-  undone: 'Undone.',
-  nothingToUndo: 'Nothing to undo.',
   close: 'Close',
   leaveTitle: 'Leave without keeping?',
   keepEditing: 'Keep editing',
@@ -163,6 +160,7 @@ export const FIXED_PART_LABEL = {
   live: 'Live',
   camera: 'Camera',
   photosofyou: 'Memories of you',
+  menu: 'The menu',
 } as const;
 /* (Keyed by `FixedPart`, `lib/stage-scenes.ts` — held to it where the table is built, so this file imports no rule.) */
 

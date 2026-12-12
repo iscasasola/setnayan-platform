@@ -41,6 +41,8 @@ export type IapConfirmResult =
   | { status: 'refunded' }
   /** 🗑 A retired product with no intent: settled (the phone finishes it), nothing granted. */
   | { status: 'retired' }
+  /** 🧪 An App Store Sandbox (test) purchase by an account that is not internal: recorded, nothing added. */
+  | { status: 'test' }
   | { status: 'invalid' }
   | { status: 'refused'; reason: string };
 
@@ -49,7 +51,7 @@ export type IapConfirmResult =
  * product with no intent (nothing to grant). Anything else stays unfinished so Apple re-delivers it.
  */
 export function settled(server: IapConfirmResult): boolean {
-  return server.status === 'on' || server.status === 'refunded' || server.status === 'retired';
+  return server.status === 'on' || server.status === 'refunded' || server.status === 'retired' || server.status === 'test';
 }
 
 export type IapRestoreResult =
@@ -100,6 +102,7 @@ export const IAP_COPY = {
   billedByApple: 'Billed by Apple to your Apple account.',
   receipt: 'Your receipt comes from Apple.',
   storeSilent: 'The App Store isn’t answering right now. Try again in a moment.',
+  testPurchase: 'This was an App Store test purchase. No money moved, so nothing was added.',
 } as const;
 
 /** "Apple confirmed your purchase of 500 credits. We're adding them to this event now…" */
@@ -126,6 +129,8 @@ export function screenFor(sheet: IapSheetResult, server: IapConfirmResult | null
       return { kind: 'refused', message: 'Apple has refunded this purchase, so it is not on your event.' };
     case 'retired':
       return { kind: 'refused', message: 'This item is no longer sold, so nothing was added to your event.' };
+    case 'test':
+      return { kind: 'refused', message: IAP_COPY.testPurchase };
     case 'invalid':
       // We could not verify what the phone handed us: keep it, Apple re-delivers.
       return { kind: 'pending', askToBuy: false };

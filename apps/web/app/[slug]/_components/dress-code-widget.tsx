@@ -101,6 +101,46 @@ const MODEST_GUIDANCE = {
  *  2026-10-24, the Me redraw: personal = Me · general = Details). */
 export const DRESS_CODE_ANCHOR = 'site-dress-code';
 
+/** The couple's typed dress code — the title, the line and the do / don't lists, read defensively (JSONB may hold anything). */
+function authoredDressCode(config: EventRow['dress_code_config'] | null | undefined) {
+  const title = typeof config?.title === 'string' ? config.title : '';
+  const description = typeof config?.description === 'string' ? config.description : '';
+  const dos = Array.isArray(config?.dos)
+    ? config.dos.filter((s): s is string => typeof s === 'string' && s.length > 0)
+    : [];
+  const donts = Array.isArray(config?.donts)
+    ? config.donts.filter((s): s is string => typeof s === 'string' && s.length > 0)
+    : [];
+  return { title, description, dos, donts };
+}
+
+/**
+ * 👗 DOES THE EVERY-ROLE GUIDE DRAW ANYTHING FOR A GUEST? (walk L1, 9 Dec 2026) — The Day's Live "What to wear" door
+ * pointed at `#site-dress-code` while the guide it should land on drew nothing (the couple turned the dress code on and
+ * filled in nothing), so the press landed at the top of Details. The door is drawn only when this is true. The terms
+ * are the widget's own empty decision below (`hasAnything`, with no reader of their own on Details), and the INC /
+ * Muslim modest guidance, which is drawn even with nothing authored.
+ */
+export function dressCodeGuideDraws(input: {
+  config: EventRow['dress_code_config'] | null | undefined;
+  rolePalette: unknown;
+  ceremonyType: string | null;
+  roleNames?: RoleNames | null;
+}): boolean {
+  if (input.ceremonyType === 'inc' || input.ceremonyType === 'muslim') return true;
+  const { title, description, dos, donts } = authoredDressCode(input.config);
+  if (title.length > 0 || description.length > 0 || dos.length > 0 || donts.length > 0) return true;
+  const stored = sanitizeRolePalette(input.rolePalette);
+  const everyone = dressCodeForEveryone({
+    config: input.config,
+    stored,
+    board: resolveDisplayPalette(stored),
+    ceremonyType: input.ceremonyType,
+    names: input.roleNames ?? null,
+  });
+  return everyone.rows.length > 0;
+}
+
 export function DressCodeWidget({
   config,
   ceremonyType,
@@ -241,14 +281,7 @@ export function DressCodeWidget({
   // Defensive read — JSONB column defaults to `{}` so every field may be
   // absent. Skip rows in palette that aren't valid #RRGGBB to avoid CSS
   // injection via the inline style attribute.
-  const title = typeof config?.title === 'string' ? config.title : '';
-  const description = typeof config?.description === 'string' ? config.description : '';
-  const dos = Array.isArray(config?.dos)
-    ? config.dos.filter((s): s is string => typeof s === 'string' && s.length > 0)
-    : [];
-  const donts = Array.isArray(config?.donts)
-    ? config.donts.filter((s): s is string => typeof s === 'string' && s.length > 0)
-    : [];
+  const { title, description, dos, donts } = authoredDressCode(config);
   // 👗 THE OUTFIT FIGURE IS THE COUPLE'S TO TURN OFF (owner 2026-09-30: "they
   // can opt not to add this"). Only an explicit `false` hides it — a config
   // saved before the switch existed has no key and keeps today's look. Off
@@ -489,7 +522,7 @@ export function DressCodeWidget({
     if (ceremonyType === 'inc') {
       return (
         <section className="space-y-4">
-          <header className="space-y-2">
+          <header id={DRESS_CODE_ANCHOR} className="scroll-mt-24 space-y-2">
             <p className="pahina-eyebrow">
               <span>Dress code</span>
             </p>
@@ -509,7 +542,7 @@ export function DressCodeWidget({
     if (ceremonyType === 'muslim') {
       return (
         <section className="space-y-4">
-          <header className="space-y-2">
+          <header id={DRESS_CODE_ANCHOR} className="scroll-mt-24 space-y-2">
             <p className="pahina-eyebrow">
               <span>Dress code</span>
             </p>
@@ -529,7 +562,7 @@ export function DressCodeWidget({
     if (hideWhenEmpty) return null;
     return (
       <section className="space-y-4">
-        <header className="space-y-2">
+        <header id={DRESS_CODE_ANCHOR} className="scroll-mt-24 space-y-2">
           <p className="pahina-eyebrow">
             <span>Dress code</span>
           </p>
@@ -568,7 +601,8 @@ export function DressCodeWidget({
   if (!mine && !march && (sceneStyle === 'palette' || sceneStyle === 'line')) {
     /* 🏷 The palette style lists the names under its bands — said by name, never a hex a couple's editor stored as one. */
     /* No "Our colours" in this scene (owner 2026-10-17) — every layout draws the roles' colours only. */
-    const general = { title: shownTitle, description: shownDescription, palette: [], rows: shownRows, dos, donts, genderNote, dosLook: dosIn, makerSample };
+    const general = { anchorId: DRESS_CODE_ANCHOR, title: shownTitle, description: shownDescription, palette: [], rows: shownRows, dos, donts, genderNote, dosLook: dosIn, makerSample };
+    /* ⚓ The guide's anchor rides on the style's own root (`anchorId`, walk L1): the day's "What to wear" door lands here. */
     return sceneStyle === 'palette' ? <DressCodePalette {...general} /> : <DressCodeLine {...general} />;
   }
 

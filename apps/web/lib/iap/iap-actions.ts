@@ -186,6 +186,8 @@ function outcomeToResult(o: FulfilOutcome): IapConfirmResult {
       return { status: 'refunded' };
     case 'retired':
       return { status: 'retired' };
+    case 'test':
+      return { status: 'test' };
     case 'refused':
       return { status: 'refused', reason: o.reason };
     default:

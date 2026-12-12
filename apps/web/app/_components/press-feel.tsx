@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { SCRIM_SELECTOR } from '@/lib/scrim';
+import { EASE_SETTLE, EASE_SPRING_FALLBACK } from '@/lib/motion-table';
 
 /**
  * PressFeel — ONE press feel for every control the app owns, from ONE listener.
@@ -14,8 +15,8 @@ import { SCRIM_SELECTOR } from '@/lib/scrim';
  * finds the control under the finger — the same set the stylesheet's universal press rule names (`PRESS_TARGETS`).
  *
  * 🎞 13 Nov 2026 — THE APPROVED TOUCH FEEL (owner "motion approved", grow-full-screen-fable.html "Touch feel" + § 6
- * timing table; it REPLACES the 8 Oct 0.7 s dip): the press goes IN on touch-down — fast, 100 ms ease-out to 0.97 (a
- * row 0.985) and held, so it looks pushed in — and springs back on LIFT, 280 ms on the house spring. The row's MAIN
+ * timing table; it REPLACES the 8 Oct 0.7 s dip): the press goes IN on touch-down — fast, Tap 100 ms on Settle to 0.97 (a
+ * row 0.985) and held, so it looks pushed in — and springs back on LIFT, Release 280 ms on the house Spring. The row's MAIN
  * button also sends a soft ripple from the real touch point (520 ms). The numbers are the table's tokens
  * (`--sn-m-tap`, `--sn-m-release`, `--sn-m-ripple`), read when pressed. Still ONE delegated set of listeners on
  * the document (down · up · cancel) — never one per element. An animation COMPOSES with whatever CSS transition the
@@ -41,8 +42,16 @@ export const PRESS_TARGETS = "button, [role='button'], a.button, a[href], .sn-pr
 export const DOOR_OVER_CARD = '.hc-door';
 /** A ROW presses gentler (0.985) than a button (0.97) — the timing table's "Row press". */
 export const ROW_PRESS_TARGETS = '[data-fold-head], [data-row-press]';
-const SPRING = 'cubic-bezier(.34,1.56,.64,1)';
-const PRESS_IN_EASE = 'ease-out';
+/** …and so does any control this wide or wider (MOTION_STANDARD § 0: "0.985 for a row ≥ 300 px"). */
+export const ROW_PRESS_MIN_WIDTH = 300;
+/*
+ * 🎞 Phase 5 (8 Dec 2026, piece-button.html "Try the press"): IN in Tap 100 on SETTLE, BACK in Release 280 on SPRING —
+ * both curves READ from the table's tokens when pressed (`--sn-m-settle`, `--sn-m-spring`), so the real `linear()`
+ * spring plays where the browser has it and the stylesheet's `@supports not` cubic where it has not. The constants are
+ * only the fallback when a token is missing (the table's own values, `lib/motion-table.ts`).
+ */
+const PRESS_IN_EASE = '--sn-m-settle';
+const SPRING = '--sn-m-spring';
 
 type Pressed = { closest(selector: string): unknown; matches(selector: string): boolean };
 
@@ -77,6 +86,7 @@ export function PressFeel() {
     const still = window.matchMedia('(prefers-reduced-motion: reduce)');
     let held: { el: HTMLElement; to: number; press: Animation } | null = null;
     const token = (name: string, fallback: number) => pressMs(getComputedStyle(document.documentElement).getPropertyValue(name), fallback);
+    const curve = (name: string, fallback: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
     const onDown = (e: PointerEvent) => {
       // Reduced motion: shade only — the stylesheet's `:active` dimming answers the press, nothing scales.
       if (still.matches || !(e.target instanceof Element)) return;
@@ -84,10 +94,12 @@ export function PressFeel() {
       if (!hit || !pressable(hit)) return;
       const el = hit.matches(DOOR_OVER_CARD) ? (hit.parentElement ?? hit) : hit;
       if (!el.animate) return;
-      const to = el.matches(ROW_PRESS_TARGETS) ? 0.985 : 0.97;
-      // IN — fast, and held while the finger is down.
-      held = { el, to, press: el.animate([{ scale: 1 }, { scale: to }], { duration: token('--sn-m-tap', 100), easing: PRESS_IN_EASE, fill: 'forwards' }) };
       const r = el.getBoundingClientRect();
+      // A row — marked, or any control 300 px or wider (piece-button.html "Rows 300 px or wider press to 0.985") —
+      // presses gentler: at 0.97 a wide row would pull its edges in by 5 px or more.
+      const to = el.matches(ROW_PRESS_TARGETS) || r.width >= ROW_PRESS_MIN_WIDTH ? 0.985 : 0.97;
+      // IN — fast, and held while the finger is down.
+      held = { el, to, press: el.animate([{ scale: 1 }, { scale: to }], { duration: token('--sn-m-tap', 100), easing: curve(PRESS_IN_EASE, EASE_SETTLE), fill: 'forwards' }) };
       if (!(r.width > 0)) return;
       // 💧 The row's MAIN button: a soft ripple from the real touch point, clipped to the button's own shape.
       if (el.matches('[data-main]') && !el.matches(ROW_PRESS_TARGETS)) {
@@ -119,7 +131,7 @@ export function PressFeel() {
       if (!held) return;
       const { el, to, press } = held;
       held = null;
-      const back = el.animate([{ scale: to }, { scale: 1 }], { duration: token('--sn-m-release', 280), easing: SPRING });
+      const back = el.animate([{ scale: to }, { scale: 1 }], { duration: token('--sn-m-release', 280), easing: curve(SPRING, EASE_SPRING_FALLBACK) });
       press.cancel();
       back.onfinish = () => back.cancel();
     };

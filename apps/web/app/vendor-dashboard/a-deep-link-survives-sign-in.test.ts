@@ -28,7 +28,8 @@ test('the sign-in bounce carries the requested console page, not a literal', () 
 
 test('the middleware stamps the path BEFORE updateSession builds the forwarded request', () => {
   const stamp = MIDDLEWARE.indexOf('request.headers.set(REQUEST_PATH_HEADER, requestPathOf(request.nextUrl));');
-  const session = MIDDLEWARE.indexOf('await updateSession(request)');
+  // The session check runs first, before any routing (`sessionFirst`, the two-step gate, review 2 of #8896).
+  const session = MIDDLEWARE.indexOf('await sessionFirst(request, middlewareCore)');
   assert.ok(stamp >= 0, 'the middleware no longer stamps the requested path — the layout falls back to Today');
   assert.ok(session > stamp, 'the path is stamped after updateSession — NextResponse.next({ request }) has already copied the headers');
 });

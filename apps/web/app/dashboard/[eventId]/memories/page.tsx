@@ -27,6 +27,7 @@ import { ServiceParts, readServicePart } from '@/app/dashboard/[eventId]/studio/
 import { loadRecapCoupleSummary } from '@/lib/auto-recap';
 import { SCOPE_MIN_MOMENTS } from '@/lib/life-story-moment-graph';
 import { keepsakeDoors, type KeepsakeKey } from '@/lib/memories-keepsakes';
+import { CountdownDoorCard } from './countdown/_components/countdown-door-card';
 import { MemoriesKeepsakeRow } from '@/app/_components/memories/memories-keepsake-row';
 import { UploadsOpenChoice } from '@/app/dashboard/[eventId]/studio/papic/_components/uploads-open-choice';
 import { memoriesUnreadable } from '@/lib/event-memories-words';
@@ -415,6 +416,8 @@ async function KeepsakeRowRead({
     flash: <LifeFlashCard eventId={eventId} state={flash} seat="sheet" />,
     // 🎬 The Thank-You Video door — out of the ⚙, ONE home: this row (owner 2026-10-31).
     'thank-you': <ServiceParts eventId={eventId} service="papic" door={thankYou} seat="sheet" />,
+    // ⏳ The Event Ultra countdown video (owner, planning session 7 Dec 2026) — its page answers the lock itself.
+    countdown: <CountdownDoorCard eventId={eventId} />,
   };
   const doors = keepsakeDoors({
     magazine,

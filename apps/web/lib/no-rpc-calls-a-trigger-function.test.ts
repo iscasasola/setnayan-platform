@@ -8,10 +8,13 @@
  *
  * 1. Every `RETURNS trigger` function is read from supabase/migrations (the LAST definition of each name wins). No
  *    source file under app/ or lib/ that calls `.rpc(` may name one in a string literal.
- * 2. The fraud action reads `{ error }` from every refresh call.
+ * 2. The fraud action and the fraud-detection runner read `{ error }` from every refresh call.
+ * 3. (6 Dec 2026, migration 20271378739449) The wipe refreshes the raw review stats through the callable
+ *    `refresh_vendor_review_stats_now()`, and that name is a callable (non-trigger) function in the migrations.
  *
  * SABOTAGE: put 'refresh_vendor_review_stats' back in the wipe list → red · change
- * `const { error: refreshErr } = await admin.rpc(rpc)` back to `await admin.rpc(rpc)` → red.
+ * `const { error: refreshErr } = await admin.rpc(rpc)` back to `await admin.rpc(rpc)` → red · drop
+ * 'refresh_vendor_review_stats_now' from the wipe list → red · revert a runner call to a bare `await admin.rpc(` → red.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -63,6 +66,7 @@ test('the migration reader finds the trigger functions this guard exists for', (
   assert.ok(TRIGGERS.has('refresh_vendor_review_stats'), 'refresh_vendor_review_stats is no longer read as a trigger function');
   assert.ok(TRIGGERS.has('refresh_vendor_completed_events_stats'));
   assert.ok(!TRIGGERS.has('refresh_vendor_completed_events_stats_now'), 'the callable refresh was read as a trigger');
+  assert.ok(!TRIGGERS.has('refresh_vendor_review_stats_now'), 'the callable review refresh was read as a trigger');
   assert.ok(!TRIGGERS.has('refresh_vendor_fraud_scores'));
   assert.ok(!TRIGGERS.has('booking_fee_top_up_refresh_stars'));
 });
@@ -93,4 +97,20 @@ test('the fraud action reads { error } from every refresh, never a bare await', 
   const calls = [...code.matchAll(/^.*\badmin\.rpc\(.*$/gm)].map((m) => m[0]);
   assert.ok(calls.length >= 2, `expected the dismiss + wipe refresh calls, found ${calls.length}`);
   for (const line of calls) assert.match(line, /const \{ error: \w+ \} = await admin\.rpc\(/, `ignores { error }: ${line.trim()}`);
+});
+
+test('the fraud-detection runner reads { error } from every refresh, never a bare await', () => {
+  const code = stripComments(readFileSync(join(WEB, 'lib', 'fraud-detection-runner.ts'), 'utf8'));
+  const calls = [...code.matchAll(/^.*\badmin\.rpc\(.*$/gm)].map((m) => m[0]);
+  assert.ok(calls.length >= 2, `expected the per-vendor + full-pass refresh calls, found ${calls.length}`);
+  for (const line of calls) assert.match(line, /const \{ error: \w+ \} = await admin\.rpc\(/, `ignores { error }: ${line.trim()}`);
+});
+
+test('the wipe refreshes the raw review stats through the callable refresh_vendor_review_stats_now()', () => {
+  const callable = sqlFiles.some((sql) =>
+    /CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+public\.refresh_vendor_review_stats_now\(\)\s*RETURNS\s+VOID/i.test(sql.replace(/--[^\n]*/g, '')),
+  );
+  assert.ok(callable, 'refresh_vendor_review_stats_now() is not defined as a callable (RETURNS void) function');
+  const code = stripComments(readFileSync(join(WEB, 'app', 'admin', 'fraud', 'actions.ts'), 'utf8'));
+  assert.match(code, /['"]refresh_vendor_review_stats_now['"]/, 'the wipe no longer refreshes vendor_review_stats');
 });

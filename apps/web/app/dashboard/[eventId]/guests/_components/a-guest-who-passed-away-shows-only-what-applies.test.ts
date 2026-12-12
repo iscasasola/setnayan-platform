@@ -223,10 +223,10 @@ const withSwitch = (fd: FormData, on: boolean) => {
 
 /**
  * The fields whose write `updateGuest` gates on a `*_posted` marker — absent marker, nothing written. Only these may differ
- * between the two cards: the Table (never drawn while they passed away — `updateGuest` also refuses to seat them) and
+ * between the two cards: the Table and its Priority (seat plan 2a; never drawn while they passed away — `updateGuest` also refuses to seat them) and
  * "Not counted for" (a guest who passed away is counted for nothing already).
  */
-const MARKER_GATED: Record<string, readonly string[]> = { table_posted: ['table_id'], not_counted_posted: ['not_counted_for'] };
+const MARKER_GATED: Record<string, readonly string[]> = { table_posted: ['table_id'], priority_posted: ['seating_priority'], not_counted_posted: ['not_counted_for'] };
 
 async function whatTheSaveWrites(post: FormData, row: Record<string, unknown>) {
   const { guestCardMerge, guestColumnWritten, GUEST_COLUMN_FIELDS, MERGE_BASE_FIELD } = await import('@/lib/guest-card-merge');

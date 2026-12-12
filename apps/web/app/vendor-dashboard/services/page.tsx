@@ -22,8 +22,9 @@ import { readShopBundles } from '../shop/_components/shop-bundles-read.server';
  * `prototypes/supplier_five_tabs_2026-12-01` frames `cards` · `cards-empty` · `cards-gear`; brief § 4.4).
  *
  * Owner: *"ONLY the list of their service cards (plus adding one). Everything else is hidden."* So the face is:
- *   · the title, and the house ⚙ at its right end (Bundles · Offers · Card forms · Payment plans · Categories · Trade
- *     requests · Tools — doors to the shipped pages, `lib/service-cards-gear.ts`);
+ *   · no title row (owner 11 Dec 2026, his 21 Aug rule — the h1 is screen-reader-only); the house ⚙ (Bundles · Offers ·
+ *     Card forms · Payment plans · Categories · Trade requests · Tools — doors to the shipped pages,
+ *     `lib/service-cards-gear.ts`) rides the thumb row;
  *   · the list — the SHIPPED `VendorServicesManager` drawn as rows (`face="list"`): photo · name · From ₱ · the
  *     Online/Offline switch, which is the shipped `toggleVendorServiceActive` behind its go-live gate;
  *   · ONE main button in the thumb zone, "Add a service card" → the shipped Card Maker (`services/new`, which rises).
@@ -47,10 +48,8 @@ export default async function ServiceCardsPage({ searchParams }: { searchParams:
     <div className="mx-auto w-full max-w-3xl space-y-4 px-4 pb-32 pt-2 sm:px-6" data-service-cards-tab="">
       {/* ↩ A card opened from here: its ‹ and Cancel come back here, in place (screenshot fixes, 2 Dec 2026). */}
       <ChatOriginMark />
-      <div className="flex items-center justify-between gap-3" data-first-row="">
-        <PageMasthead title={metadata.title} shown />
-        <ServiceCardsGear rows={gearRows} />
-      </div>
+      {/* No title row (owner 11 Dec 2026, his 21 Aug rule): the tab starts at its content; the ⚙ rides the thumb row. */}
+      <PageMasthead title={metadata.title} />
 
       {/* 📦 THE BUNDLES, WITH THEIR SWITCHES (five tabs: "Your bundles and services + Bundles + New bundle + every card →
           MOVE TO SERVICE CARDS", brief § 4.3 row 16). The shipped `ShopBundles` — each bundle card wears the service card
@@ -76,6 +75,7 @@ export default async function ServiceCardsPage({ searchParams }: { searchParams:
         label="Service card actions"
         row={
           <ServiceCardsThumb
+            gear={<ServiceCardsGear rows={gearRows} />}
             add={
               <ActionButton
                 tone="brand"

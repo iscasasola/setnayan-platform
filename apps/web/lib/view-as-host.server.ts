@@ -6,6 +6,7 @@ import type { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { decryptToken, encryptToken } from '@/lib/encryption';
 import { emitNotification } from '@/lib/notification-emit';
+import { routes } from '@/lib/routes';
 import {
   VIEW_AS_HOST_AREA,
   VIEW_AS_HOST_COOKIE,
@@ -245,7 +246,7 @@ export async function tellHostsViewAsHostStarted(input: {
           type: 'security_alert',
           title,
           body,
-          relatedUrl: `/dashboard/${input.eventId}`,
+          relatedUrl: routes.dashboard.home(input.eventId),
         }),
       ),
     );

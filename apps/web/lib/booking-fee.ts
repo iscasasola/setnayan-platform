@@ -55,9 +55,10 @@ import { MAX_PAYMENT_PHP_DEFAULT, maxPaymentPhpOrDefault } from '@/lib/max-payme
  * (lib/booking-fee-settings.server.ts) and by the SQL mirror
  * `public.booking_fee_centavos`.
  *
- * 🔒 `minPhp` (the ₱50 floor) and the absence of a cap are NOT owner-editable.
- * He ruled on the taper and did not rule on these; they stay fixed in code
- * rather than being quietly widened along with the rest.
+ * ⚖ OWNER RULING 2026-12-09: the minimum (`minPhp`) is his too — "keep the
+ * amount, make it a setting beside the other four". It is
+ * `platform_settings.booking_fee_min_php`, read by `getBookingFeeSchedule()` and
+ * by the SQL twins; `BOOKING_FEE.minPhp` below is only its default and fallback.
  */
 export type BookingFeeSchedule = {
   /** Rate on the first `tier1LimitPhp` of the booking (0.05 = 5%). */
@@ -66,7 +67,7 @@ export type BookingFeeSchedule = {
   tailRate: number;
   /** Where the head band ends and the tail begins. */
   tier1LimitPhp: number;
-  /** Minimum fee (and floor) for any positive proposal. FIXED, not editable. */
+  /** Minimum fee (and floor) for any positive proposal. `platform_settings.booking_fee_min_php` (owner 2026-12-09). */
   minPhp: number;
   /**
    * THE LOCK (owner 2026-11-20): the most one booking's fee can be. From
@@ -105,7 +106,7 @@ export const BOOKING_FEE: BookingFeeSchedule = {
   tailRate: 0.03,
   /** Where the 5% band ends and the 3% tail begins. */
   tier1LimitPhp: 100_000,
-  /** Minimum fee (and floor) for any positive proposal. */
+  /** Minimum fee (and floor) for any positive proposal — the default of `booking_fee_min_php`. */
   minPhp: 50,
   /** The lock (owner 2026-11-20): the fee never goes above ₱100,000. */
   capPhp: 100_000,

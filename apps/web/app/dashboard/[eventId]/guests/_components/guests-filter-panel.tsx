@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronsDownUp, ChevronsUpDown, List as ListIcon, Network } from 'lucide-react';
+import { ChevronsDownUp, ChevronsUpDown, Footprints, List as ListIcon, Network } from 'lucide-react';
 import { ChosenRow, FormRow } from '@/app/_components/form-row';
 import { PillSelector } from '@/app/_components/pill-selector';
 import { ShowSortSheet, ShowSortTopic } from '@/app/_components/show-sort-sheet';
@@ -15,6 +15,7 @@ import type { GuestsFilterSheetProps } from './guests-filter-sheet';
  * first tap of the ≡ (`next/dynamic`), so the List — and the Maker, which draws the List — pays nothing for it at first
  * load (`scripts/check-maker-js-budget.mjs`).
  */
+/** The sheet's two topics. "Show as" stands above them as its own first row, with no head (F frame 2 draws it so). */
 export const FILTER_SHEET_TOPICS = ['Who you see', 'How it is laid out'] as const;
 
 const SHOW_LINE = 'Which guests are in the list';
@@ -24,8 +25,15 @@ const PLUS_ABOUT = '“No name yet” is a seat still waiting for its guest’s 
 const GROUP_LINE = 'The headings of the list';
 const GROUP_ABOUT = 'Side is offered only when your event has sides. The Map shares this choice.';
 const SORT_LINE = 'The order inside each heading';
-const LOOK_LINE = 'List, or where they live';
-const LOOK_ABOUT = 'Map draws your guests as a tree — by family, group or side — full screen. Show and Group by stay as they are.';
+const LOOK_LINE = 'The same people, another way';
+const LOOK_ABOUT =
+  'List is the guest list. Map draws your guests as a tree — by family, group or side — full screen. March is the order they walk in, where your event has one. Show and Group by stay as they are.';
+/** 📐 "Show as" (F, 12 Dec 2026): each way of looking, with its icon. March is offered only where the event prints one. */
+const SHOW_AS_FACE = {
+  list: { Icon: ListIcon, word: 'List' },
+  map: { Icon: Network, word: 'Map' },
+  march: { Icon: Footprints, word: 'March' },
+} as const;
 const SORT_ABOUT = 'Importance is the page’s own order — the couple first, then the entourage. A +1 always stays beside their guest.';
 
 const PLUS_ALL = 'plus:all';
@@ -69,7 +77,31 @@ export function GuestsFilterPanel({
       onClearAll={onClearAll}
       showLabel={`Show ${formatCount(shown)} ${shown === 1 ? 'guest' : 'guests'}`}
     >
-      <ShowSortTopic name={FILTER_SHEET_TOPICS[0]} first />
+      {/* 📐 SHOW AS: LIST · MAP · MARCH, AT THE TOP (owner 12 Dec 2026, "Approve F"; drawing PR #9007 frame F 2): one
+          choice for three ways of looking at the same people. It extends the 1 Dec "Look: List · Map" row (which sat under
+          "How it is laid out") and moves it first; March left Guests ⚙ for it. The sheet closes on the pick, so the new
+          look is seen at once; Map and March still open full screen. */}
+      {look ? (
+        <>
+          <FormRow data="filter-look" name="Show as" line={LOOK_LINE} about={{ words: LOOK_ABOUT }} attrs={{ 'data-filter-look': '' }}>
+            <PillSelector
+              label="Show as"
+              grow={false}
+              value={look.value}
+              data="guests-look"
+              options={look.options.map((k) => {
+                const { Icon, word } = SHOW_AS_FACE[k];
+                return { key: k, label: <><Icon aria-hidden className="h-4 w-4" strokeWidth={1.9} /> {word}</> };
+              })}
+              onPick={(k) => {
+                if (k !== look.value) look.onPick(k);
+                onClose();
+              }}
+            />
+          </FormRow>
+        </>
+      ) : null}
+      <ShowSortTopic name={FILTER_SHEET_TOPICS[0]} first={!look} />
       <ChosenRow
         data="filter-show"
         name="Show"
@@ -95,26 +127,6 @@ export function GuestsFilterPanel({
       {/* 🎉 The part picker and 🍽 the per-guest suppliers left this sheet for the headline (seat plan 2a, item 6): the part is
           its "All parts ▾" chip, each supplier one quiet door under the counts (`guests-screen.tsx` › `summary`). */}
       <ShowSortTopic name={FILTER_SHEET_TOPICS[1]} />
-      {/* 🗺 LOOK: LIST · MAP (owner 1 Dec 2026, simpler event dashboard, frame G2) — the thumb row's List / Map round moved
-          here. Map still opens full screen (30 Oct). The sheet closes on the pick, so the new look is seen at once. */}
-      {look ? (
-        <FormRow data="filter-look" name="Look" line={LOOK_LINE} about={{ words: LOOK_ABOUT }} attrs={{ 'data-filter-look': '' }}>
-          <PillSelector
-            label="Look"
-            grow={false}
-            value={look.value}
-            data="guests-look"
-            options={[
-              { key: 'list', label: <><ListIcon aria-hidden className="h-4 w-4" strokeWidth={1.9} /> List</> },
-              { key: 'map', label: <><Network aria-hidden className="h-4 w-4" strokeWidth={1.9} /> Map</> },
-            ]}
-            onPick={(k) => {
-              if (k !== look.value) look.onPick(k);
-              onClose();
-            }}
-          />
-        </FormRow>
-      ) : null}
       <ChosenRow
         data="filter-group"
         name="Group by"

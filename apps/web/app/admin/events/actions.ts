@@ -18,7 +18,24 @@ import {
   reopenLanded,
 } from '@/lib/admin-reopen-guest-list';
 import { clearHomeShelf } from '@/lib/home-shelf-clear';
-import { requireAdminCan } from '@/lib/admin/can.server';
+import { adminCanRefusal, requireAdminCan } from '@/lib/admin/can.server';
+import { after } from 'next/server';
+import {
+  DOOR_AREA,
+  DOOR_LEVEL,
+  DOOR_NOTICE,
+  DOOR_TOAST_PARAM,
+  cleanDoorFind,
+  cleanReason,
+  isDoorIntent,
+  isDoorToastOutcome,
+} from '@/lib/admin-guest-door';
+import {
+  adminCheckInGuest,
+  adminReissueGuestQr,
+  adminUndoCheckIn,
+  sendQrReplacedBySupportNotice,
+} from '@/lib/admin-guest-door.server';
 
 async function requireAdmin() {
   const supabase = await createClient();
@@ -201,6 +218,48 @@ export async function setEventFaceMode(formData: FormData): Promise<void> {
         : `/admin/accounts?tab=events&${outcome}=${code}`,
     );
   if (!eventId) redirectBack('error', 'missing_event');
+
+  /*
+    🚪 THE ADMIN AT THE DOOR — check in · undo a check-in · reissue a guest's QR (lib/admin-guest-door.ts). Three
+    more intents on this action for the same budget reason as the reopen below. Gated Help & messages · basic, and
+    each lands on the event page's Door fold with the true outcome.
+  */
+  const intent = formData.get('intent');
+  if (isDoorIntent(intent)) {
+    // The search typed in the Door rides back, so the rows the admin was working on stay on screen.
+    const find = cleanDoorFind(formData.get('find'));
+    const findQs = find ? `&find=${encodeURIComponent(find)}` : '';
+    const backToDoor = (outcome: string, guestId?: string): never => {
+      const base = `/admin/events/${encodeURIComponent(eventId)}`;
+      // ⚡ Check in / undo / already: the Door's own toast (with Undo) says it — lib/admin-guest-door.ts · DOOR_TOAST.
+      if (guestId && isDoorToastOutcome(outcome)) {
+        redirect(`${base}?${DOOR_TOAST_PARAM}=${outcome}&guest=${encodeURIComponent(guestId)}${findQs}#door`);
+      }
+      const kind = outcome in DOOR_NOTICE ? 'saved' : 'error';
+      const guest = guestId && kind === 'saved' && intent === 'guest_reissue_qr' ? `&guest=${encodeURIComponent(guestId)}` : '';
+      redirect(`${base}?${kind}=${outcome}${guest}${findQs}#door`);
+    };
+    const refusal = await adminCanRefusal(DOOR_AREA, DOOR_LEVEL);
+    if (refusal) backToDoor('door_not_allowed');
+    const guestId = String(formData.get('guest_id') ?? '').trim();
+    if (!/^[0-9a-f-]{36}$/i.test(guestId)) backToDoor('door_missing_guest');
+
+    let outcome: string;
+    if (intent === 'guest_check_in') {
+      outcome = await adminCheckInGuest(eventId, guestId, adminUserId);
+    } else if (intent === 'guest_undo_check_in') {
+      outcome = await adminUndoCheckIn(eventId, guestId, adminUserId);
+    } else {
+      const reason = cleanReason(formData.get('reason'));
+      if (!reason) backToDoor('door_reason_missing');
+      outcome = await adminReissueGuestQr(eventId, guestId, adminUserId, reason as string);
+      if (outcome === 'guest_qr_reissued') after(() => sendQrReplacedBySupportNotice(eventId, guestId));
+    }
+    revalidatePath(`/admin/events/${eventId}`);
+    revalidatePath(`/dashboard/${eventId}/guests/checkin`);
+    revalidatePath(`/dashboard/${eventId}/guests`);
+    backToDoor(outcome, guestId);
+  }
 
   const admin = createAdminClient();
 

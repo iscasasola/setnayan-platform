@@ -25,28 +25,28 @@ export type SettingsRow = {
   writer: string;
 };
 
-/** Guests ⚙ — the three clusters, in order (prototype § 4). Suppliers ⚙'s are `SUPPLIERS_SETTINGS_CLUSTERS`. */
-export const GUESTS_SETTINGS_CLUSTERS = ['Getting in', 'Replies', 'Closing the list'] as const;
+/** Guests ⚙ — the three clusters, in order, under the lock card (owner 11 Dec 2026, Guests settings redesign). Suppliers ⚙'s are `SUPPLIERS_SETTINGS_CLUSTERS`. */
+export const GUESTS_SETTINGS_CLUSTERS = ['Guest list', 'Reply window', 'RSVP questions'] as const;
 
 export const SETTINGS_ROWS = {
   /* ── Guests ⚙ (PR B) ── */
-  'get-in': { menu: 'guests', cluster: 'Getting in', writer: 'hubDraftAction' },
+  'get-in': { menu: 'guests', cluster: 'Guest list', writer: 'hubDraftAction' },
   /* (`invitations` — gone, R4 slice 11: sending lives on the List — the To invite door's Invite N ›, Select › ✉ Invite N.) */
-  'one-link': { menu: 'guests', cluster: 'Getting in', writer: 'readOneLink' },
-  asks: { menu: 'guests', cluster: 'Replies', writer: 'hubDraftAction' },
+  'one-link': { menu: 'guests', cluster: 'Guest list', writer: 'readOneLink' },
+  asks: { menu: 'guests', cluster: 'RSVP questions', writer: 'hubDraftAction' },
   /**
    * 📅 ONE DATE, ONE ROW. Event Details drew `guests.guest_list_edit_deadline` twice — "Reply by" (How it works) and
    * "Guest list closes" (Guests & money) — two names over ONE column and one writer (`updatePaxSettings`), and since
    * the owner's 2026-09-30 ruling no date closes the list (only Finalize does, `lib/guest-list-closed.ts`). So the
-   * plan's "Guest list closes ›" row is this row: Reply by, in Replies. "Closing the list" holds Finalize.
+   * plan's "Guest list closes ›" row is this row: Reply by, in Reply window. The lock card at the top holds Lock.
    */
-  'reply-by': { menu: 'guests', cluster: 'Replies', writer: 'updatePaxSettings' },
+  'reply-by': { menu: 'guests', cluster: 'Reply window', writer: 'updatePaxSettings' },
   /* 🗂 R1 (owner 2026-10-27/28, "RSVP SETTINGS LIVE IN THE GUESTS ⚙"): the two reply settings ONLY the Studio RSVP tile
      held — moved here, the same `rsvp_ask_config` keys through the same draft door; the tile is gone. */
-  answer: { menu: 'guests', cluster: 'Replies', writer: 'hubDraftAction' },
-  'replies-window': { menu: 'guests', cluster: 'Replies', writer: 'hubDraftAction' },
-  requests: { menu: 'guests', cluster: 'Replies', writer: '/guests/claims' },
-  finalize: { menu: 'guests', cluster: 'Closing the list', writer: 'setGuestListFinalized' },
+  answer: { menu: 'guests', cluster: 'RSVP questions', writer: 'hubDraftAction' },
+  'replies-window': { menu: 'guests', cluster: 'Reply window', writer: 'hubDraftAction' },
+  requests: { menu: 'guests', cluster: 'Guest list', writer: '/guests/claims' },
+  finalize: { menu: 'guests', cluster: 'Guest list', writer: 'setGuestListFinalized' },
   /* ── Suppliers ⚙ (owner 2026-10-27, "SUPPLIERS GETS ITS ⚙ — THE SUPPLIER SETTINGS MOVE THERE"; reverses call 3) ── */
   'costs-view': { menu: 'suppliers', cluster: 'Costs', writer: 'updatePaxSettings' },
   'supplier-payments': { menu: 'suppliers', cluster: 'Payments', writer: '/vendors' },

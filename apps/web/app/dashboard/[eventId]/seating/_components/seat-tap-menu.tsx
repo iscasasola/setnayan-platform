@@ -15,6 +15,8 @@
  *   · It fades while the piece is dragged (Quick) and comes back where it lands (Release). Reduced motion: no fade.
  *   · Off screen, the card becomes a chip on that edge naming the piece; a tap brings it back.
  *   · Tapping empty floor lets go (the editor's own clear) — there is no Done button.
+ *   · Pieces on top of each other: the name line says "1 of 2" (`here`); its press opens "What is here", a short list
+ *     in the house `Sheet`, and a row picks that piece (drawing § 3, "Pieces that overlap").
  *
  * Every press reaches the editor's shipped handler (passed in); nothing here writes. 🔒
  * app/dashboard/[eventId]/seating/_components/the-tap-menu-stands-on-the-plan.test.ts
@@ -30,6 +32,7 @@ import {
   Eraser,
   Eye,
   FlipHorizontal2,
+  Layers,
   Maximize2,
   MoreHorizontal,
   MoveHorizontal,
@@ -43,6 +46,7 @@ import {
 } from 'lucide-react';
 import { ActionButton, type ActionButtonProps } from '@/components/action-button';
 import { Sheet } from '@/app/_components/sheet';
+import { formatCount } from '@/lib/format-number';
 import { tapMenuPlace, type TapAction } from '@/lib/seat-plan-tap-menu';
 
 const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
@@ -87,6 +91,15 @@ export type TapMenuButton = {
   strip?: ReactNode;
 };
 
+/** 👆 The pieces under the tap that picked this one (drawing § 3, "1 of 2"), and how to pick another of them. */
+export type TapMenuHere = {
+  n: number;
+  of: number;
+  /** Top first, as the tap meets them. */
+  rows: ReadonlyArray<{ key: string; name: string }>;
+  onPick: (key: string) => void;
+};
+
 export function SeatTapMenu({
   pickKey,
   floor,
@@ -102,6 +115,7 @@ export function SeatTapMenu({
   insetTop = 0,
   onBringBack,
   marks,
+  here,
 }: {
   /** The picked piece's `data-pick` key (`table:<id>`, `vpart:door:<id>`, `booth:<id>`…) — what the card is anchored to. */
   pickKey: string;
@@ -128,16 +142,21 @@ export function SeatTapMenu({
   onBringBack: () => void;
   /** The guards' and tests' anchors (`data-seat-table-bar`, `data-seat-part-bar`), kept on the card. */
   marks: Record<`data-${string}`, string>;
+  /** Several pieces under the tap: "1 of 2" on the name line, and What is here. */
+  here?: TapMenuHere | null;
 }) {
   const card = useRef<HTMLDivElement>(null);
   const [strip, setStrip] = useState<TapAction | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [hereOpen, setHereOpen] = useState(false);
   const [edge, setEdge] = useState<'top' | 'bottom' | 'left' | 'right' | null>(null);
   const titleId = useId();
+  const hereTitleId = useId();
   // A new pick starts on the row, with More shut.
   useEffect(() => {
     setStrip(null);
     setMoreOpen(false);
+    setHereOpen(false);
   }, [pickKey]);
 
   /* 📍 Placed every frame from the piece's box on screen: a pan or a pinch writes the plan's transform straight to the
@@ -212,11 +231,28 @@ export function SeatTapMenu({
           </div>
         ) : (
           <>
-            <p className="flex min-w-0 items-center gap-1.5 px-1.5 text-sn-sm text-ink/70" data-seat-tap-menu-name="">
-              {glyph ? <span aria-hidden className="inline-flex shrink-0">{glyph}</span> : null}
-              <span className="min-w-0 truncate font-semibold text-ink">{name}</span>
-              {fact ? <span className="shrink-0 tabular-nums">· {fact}</span> : null}
-            </p>
+            <div className="flex min-w-0 items-center gap-1">
+              <p className="flex min-w-0 flex-1 items-center gap-1.5 px-1.5 text-sn-sm text-ink/70" data-seat-tap-menu-name="">
+                {glyph ? <span aria-hidden className="inline-flex shrink-0">{glyph}</span> : null}
+                <span className="min-w-0 truncate font-semibold text-ink">{name}</span>
+                {fact ? <span className="shrink-0 tabular-nums">· {fact}</span> : null}
+              </p>
+              {here ? (
+                // 👆 "1 of 2" on the name line (drawing § 3): more pieces lie under this tap. The press lists them (What is
+                // here); tapping the spot again still walks to the next one.
+                <ActionButton
+                  tone="neutral"
+                  quiet
+                  icon={Layers}
+                  label={`${formatCount(here.n)} of ${formatCount(here.of)}`}
+                  name={`${formatCount(here.n)} of ${formatCount(here.of)} here — what is here`}
+                  aria-haspopup="dialog"
+                  onClick={() => setHereOpen(true)}
+                  data-seat-tap-here={`${here.n}/${here.of}`}
+                  className="shrink-0 tabular-nums"
+                />
+              ) : null}
+            </div>
             <div className="flex min-w-0 flex-wrap items-center gap-1">
               {buttons.map((b) => (
                 <ActionButton
@@ -258,6 +294,35 @@ export function SeatTapMenu({
               <span className="min-w-0 truncate">{moreTitle ?? name}</span>
             </h2>
             {more(() => setMoreOpen(false))}
+          </div>
+        </Sheet>
+      ) : null}
+      {here && hereOpen ? (
+        <Sheet open onClose={() => setHereOpen(false)} labelledById={hereTitleId}>
+          <div className="flex min-w-0 flex-col gap-3 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3" data-seat-tap-here-sheet={pickKey}>
+            <h2 id={hereTitleId} className="flex min-h-11 items-center pr-10 text-sn-xl font-semibold leading-snug text-ink">
+              What is here
+            </h2>
+            <div className="flex min-w-0 flex-col gap-1" role="list">
+              {here.rows.map((r) => (
+                <div key={r.key} role="listitem" className="min-w-0">
+                  <ActionButton
+                    tone="neutral"
+                    quiet={r.key !== pickKey}
+                    icon={r.key === pickKey ? Eye : ChevronRight}
+                    label={r.name}
+                    name={r.key === pickKey ? `${r.name} — picked now` : `Pick ${r.name}`}
+                    data-seat-tap-here-on={r.key === pickKey ? '' : undefined}
+                    onClick={() => {
+                      setHereOpen(false);
+                      if (r.key !== pickKey) here.onPick(r.key);
+                    }}
+                    data-seat-tap-here-row={r.key}
+                    className="w-full min-w-0 !justify-start overflow-hidden [&>.lbl]:min-w-0 [&>.lbl]:truncate"
+                  />
+                </div>
+              ))}
+            </div>
           </div>
         </Sheet>
       ) : null}

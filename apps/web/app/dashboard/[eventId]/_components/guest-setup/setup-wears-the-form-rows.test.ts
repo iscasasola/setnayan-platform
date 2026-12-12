@@ -78,14 +78,14 @@ test('every row is a Form row; the rows that are not a shared part are FormRow w
   const rows = [...html.matchAll(/data-setup-row="([^"]+)"/g)].map((m) => m[1]);
   // ⚙ Guests ⚙ (2026-10-27): + Requests to join · 🗂 R1 (2026-10-28): + How guests answer, Replies open · close.
   // 🗂 R4 slice 11: no Invitations row — sending lives on the List (the To invite door's Invite N ›, Select › ✉ Invite N).
-  assert.deepEqual(rows, ['get-in', 'asks', 'answer', 'reply-by', 'replies-window', 'requests', 'finalize']);
+  assert.deepEqual(rows, ['finalize', 'reply-by', 'replies-window', 'get-in', 'requests', 'asks', 'answer']);
   for (const row of rows) assert.match(html, new RegExp(`data-form-row="[^"]*"[^>]*data-setup-row="${row}"|data-setup-row="${row}"[^>]*data-form-row="`), `${row} is not a Form row`);
   assert.equal((html.match(/data-form-rows="guest-setup"/g) ?? []).length, 1, 'more than one list');
   assert.doesNotMatch(html, /data-testid="setup-send"|data-testid="setup-pick-who"/, 'the ⚙ sends invitations again');
   assert.match(html, /data-testid="setup-finalize-now"/);
 });
 
-test('one filled forward step per row, and it is the brand (Copy) or the OK (Finalize) — never a second', async () => {
+test('one filled forward step per row, never a second; Copy is neutral (the sheet’s one main button is Lock)', async () => {
   for (const getIn of ['list', 'personal', 'one_qr'] as const) {
     const html = await renderSetup({ getIn });
     for (const chunk of html.split('data-form-row=').slice(1)) {
@@ -94,7 +94,7 @@ test('one filled forward step per row, and it is the brand (Copy) or the OK (Fin
     }
   }
   const copy = await renderSetup({ getIn: 'one_qr' });
-  assert.match(copy, /aria-label="Copy"[^>]*class="ab ab-brand ab-main/, 'Copy is not the brand filled step');
+  assert.match(copy, /aria-label="Copy"[^>]*class="ab ab-neutral/, 'Copy competes with Lock guest list');
 });
 
 test('the sentences sit behind an ⓘ (Explain), the counts stay on the row', async () => {

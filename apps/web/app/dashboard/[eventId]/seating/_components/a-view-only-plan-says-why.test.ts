@@ -30,11 +30,15 @@ test('1 · the status line says why the plan is not editable', () => {
   assert.equal(seatLockWords('denied', null), ' · view only');
   assert.equal(seatLockWords(null, 'Ana'), '', 'editing / idle / opening say nothing more');
   assert.match(SEAT_PLAN_VIEW_ONLY_DENIED, /edit access/);
+  // 📐 F (owner 12 Dec 2026, "Approve F"): one `lockLine`, said on every row of the Plan — view, Edit and People — after
+  // that row's own status, whenever this person cannot edit.
   assert.match(
     ED,
-    /status=\{`\$\{stepStatus\}\$\{canEdit \? ' · editing' : lock\.status === 'acquiring' \? ' · opening…' : seatLockWords\(lock\.why, roomHolder\)\}`\}/,
+    /const lockLine = canEdit \? '' : lock\.status === 'acquiring' \? ' · opening…' : seatLockWords\(lock\.why, roomHolder\);/,
     'the steps status line no longer says why the plan is read-only',
   );
+  const strip = ED.slice(ED.indexOf('const stepsStrip ='), ED.indexOf('const planCorners ='));
+  assert.equal((strip.match(/statusLine\(`\$\{(?:viewStatus|stepStatus)\}\$\{lockLine\}`\)/g) ?? []).length, 3, 'a Plan row does not say why it is read-only');
 });
 
 test('2 · the hook names the reason on every way into view-only', () => {

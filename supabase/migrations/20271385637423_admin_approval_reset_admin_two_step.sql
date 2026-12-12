@@ -31,6 +31,9 @@ ALTER TABLE public.admin_approval_requests
     'grant_team_member',
     'approve_plan_contents_change',
     'grant_admin_escalated',
+    -- 2026-12-11 · merge a duplicate person account (#9009's migration 20271384865798). Kept here because this
+    -- migration replaces the whole list and runs after it; harmless if #9009 has not landed yet.
+    'approve_account_merge',
     -- 2026-12-12 · resetting an admin's two-step sign-in (plan #8879 § 4.1).
     'reset_admin_two_step'
   ));
@@ -45,5 +48,5 @@ COMMENT ON CONSTRAINT admin_approval_requests_action_type_check
   'approve_journal_spotlight) and money actions (approve_comp_grant, '
   'approve_large_refund, approve_payment_account_change, '
   'approve_retail_price_change) and plan contents (approve_plan_contents_change, '
-  '2026-11-13) and account safety (reset_admin_two_step, 2026-12-12). Re-list from pg_get_constraintdef on '
+  '2026-11-13), approve_account_merge (2026-12-11) and account safety (reset_admin_two_step, 2026-12-12). Re-list from pg_get_constraintdef on '
   'PRODUCTION when adding a value — the migration history is not the list.';

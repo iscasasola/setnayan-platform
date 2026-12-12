@@ -403,7 +403,6 @@ export function MyList({
           onClose={() => setRecord(null)}
           onCreated={() => {
             setRecord(null);
-            router.refresh();
           }}
         />
       ) : null}

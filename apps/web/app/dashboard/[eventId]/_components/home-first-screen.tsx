@@ -121,7 +121,7 @@ export type HomeFirstScreenProps = {
    * off), Manila's day, and ✓ what was finished today (`done`; null = it could not be read — said). Absent = no asks,
    * no records (a lab).
    */
-  todayList?: { asks?: readonly EventTodayAsk[]; bodies?: Record<string, ReactNode>; putOffs: readonly PutOffRecord[] | null; todayIso: string; inviteNames?: readonly string[]; done?: readonly EventTodayDone[] | null };
+  todayList?: { asks?: readonly EventTodayAsk[]; bodies?: Record<string, ReactNode>; putOffs: readonly PutOffRecord[] | null; todayIso: string; inviteNames?: readonly string[]; done?: readonly EventTodayDone[] | null; firstRun?: readonly EventTodayAsk[] };
   /** The event's services (`homeServices`) — read here only for the event day's two rows (Go live · Open the video booth). */
   services: HomeService[];
   /** 📅 Today is the event day: Go live and Open the video booth become rows (answer 5). */
@@ -207,6 +207,7 @@ export function HomeFirstScreen({
     inviteNames: todayList?.inviteNames,
     day: eventDayRows({ eventId, services, isDay, liveController: liveStudioRoamEnabled() }),
     done: todayList ? todayList.done : undefined,
+    firstRun: todayList?.firstRun,
   });
   return (
     /* 🖥 ONE COLUMN AT EVERY WIDTH (drawing, desktop: "Today is one 720 px column: the mast and the list") — the

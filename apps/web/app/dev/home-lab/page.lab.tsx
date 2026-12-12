@@ -36,6 +36,7 @@
  *   ?view=papic&apple=1              🍎 the Papic page's band in that app — Buy more is Apple's sheet
  *   ?view=papic&need=1               the sheet reads its sizes on the tap, as the page does
  *                                    (`papicBuySizes`) — against whatever the lab's Supabase URL answers (a walk's stub)
+ *   ?run=1|kept|fail                🧭 the guided first login's Needs-you rows (Love Story pinned first, the setup rows)
  *   ?moved=1|unread                  🏠 the lines for what moved: Guests' "N without a seat" (→ Guests › Seats) and
  *                                    Suppliers' "N looks on your board" (→ Find's board) — or both reads refused
  *   ?view=guests-see[&page=save_the_date|rsvp|event|editorial]  🗓 Home's "Parts of the page" switches (the REAL
@@ -104,6 +105,7 @@ import { CoordinatingLine } from '@/app/dashboard/[eventId]/_components/coordina
 // 🌐 Today's website look — the event layout's own sheet, so the lab shows what the page shows.
 import '@/app/dashboard/[eventId]/_components/today-website.css';
 import { eventTodayAsks } from '@/app/dashboard/[eventId]/_components/event-today-asks';
+import { firstRunHomeRows } from '@/lib/first-run-home';
 import { manilaToday } from '@/lib/chat-cards';
 import { labEventSettingsRows, labYourAccessRows } from './lab-event-settings';
 import { PapicBuySheet } from '@/app/dashboard/[eventId]/studio/papic/_components/papic-buy-sheet';
@@ -402,7 +404,7 @@ const LAB_HUB_PICK: HomeHubPickRead = { ok: true, pinned: null, byDate: 'rsvp' }
 export default async function HomeLab({
   searchParams,
 }: {
-  searchParams: Promise<{ stage?: string; photos?: string; bought?: string; v11?: string; proto?: string; next?: string; unread?: string; fail?: string; hidden?: string; store?: string; papic?: string; view?: string; early?: string; shots?: string; needs?: string; apple?: string; live?: string; screen?: string; shell?: string; paid?: string; order?: string; spot?: string; face?: string; before?: string; type?: string; phase?: string; for?: string; one?: string; coord?: string; level?: string; shop?: string; card?: string; cardphase?: string; head?: string; save?: string; challenges?: string; open?: string; need?: string; state?: string; browser?: string; desk?: string; prints?: string; settings?: string; row?: string; date?: string; nodate?: string; picked?: string; as?: string; asked?: string; person?: string; whos?: string; chapter?: string; sched?: string; plan?: string; times?: string; schedule?: string; moved?: string; page?: string; empty?: string; tomorrow?: string; es?: string; done?: string; isday?: string; board?: string; hubvis?: string; pays?: string; held?: string; photo?: string; logo?: string; ground?: string; dayban?: string }>;
+  searchParams: Promise<{ stage?: string; photos?: string; bought?: string; v11?: string; proto?: string; next?: string; unread?: string; fail?: string; hidden?: string; store?: string; papic?: string; view?: string; early?: string; shots?: string; needs?: string; apple?: string; live?: string; screen?: string; shell?: string; paid?: string; order?: string; spot?: string; face?: string; before?: string; type?: string; phase?: string; for?: string; one?: string; coord?: string; level?: string; shop?: string; card?: string; cardphase?: string; head?: string; save?: string; challenges?: string; open?: string; need?: string; state?: string; browser?: string; desk?: string; prints?: string; settings?: string; row?: string; date?: string; nodate?: string; picked?: string; as?: string; asked?: string; person?: string; whos?: string; chapter?: string; sched?: string; plan?: string; times?: string; schedule?: string; moved?: string; page?: string; empty?: string; tomorrow?: string; es?: string; done?: string; isday?: string; board?: string; hubvis?: string; pays?: string; held?: string; photo?: string; logo?: string; ground?: string; run?: string; dayban?: string }>;
 }) {
   if (process.env.NODE_ENV === 'production') notFound();
   const q = await searchParams;
@@ -797,6 +799,17 @@ export default async function HomeLab({
           /* ✓ `&done=1` — two rows finished today, greyed at the end (answer 7, 1 Dec 2026); `&done=unread` — the read
              failed and the list says so. */
           done: q.done === 'unread' ? null : q.done === '1' ? LAB_DONE : [],
+          /* 🧭 `&run=1` — the guided first login's rows (`firstRunHomeRows`): the pinned Love Story row, then the setup
+             rows for what the wedding no longer asks; `&run=kept` once a moment is kept and the rest answered;
+             `&run=fail` the one read refused. */
+          firstRun:
+            q.run === '1'
+              ? firstRunHomeRows({ eventId: E, read: { ok: true, runOn: true, loveStoryKept: false, ceremonyLocked: false, partnerJoined: false, partnerName: 'Marco' }, pax: null, budgetTargetPhp: null, guide: { hero: 'left', theme: 'left' } })
+              : q.run === 'kept'
+                ? firstRunHomeRows({ eventId: E, read: { ok: true, runOn: false, loveStoryKept: true, ceremonyLocked: true, partnerJoined: true, partnerName: 'Marco' }, pax: 120, budgetTargetPhp: 1, guide: null })
+                : q.run === 'fail'
+                  ? firstRunHomeRows({ eventId: E, read: { ok: false }, pax: null, budgetTargetPhp: null, guide: null })
+                  : undefined,
         }}
         /* 📅 `&isday=1` — the event day itself: Go live and Open the video booth are rows (answer 5, 1 Dec 2026). */
         isDay={q.isday === '1'}

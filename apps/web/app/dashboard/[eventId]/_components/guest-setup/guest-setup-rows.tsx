@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, useTransition, type MouseEvent, type ReactNode } from 'react';
-import { Check, ChevronRight, Copy, Footprints, Share, X } from 'lucide-react';
+import { Check, ChevronRight, Copy, Share, X } from 'lucide-react';
 import { ActionButton, useFitRow } from '@/components/action-button';
 import { LockMoveIcon } from '@/components/lock-move-icon';
 import { formatCount } from '@/lib/format-number';
@@ -26,7 +26,7 @@ import {
   headcountLockedLine,
   headcountOpenLine,
 } from '@/lib/headcount-row';
-import { useGuestActions, useGuestsExcelSave, useOpenMarch, useOpenRequests } from '../../guests/_components/guest-actions-context';
+import { useGuestActions, useGuestsExcelSave, useOpenRequests } from '../../guests/_components/guest-actions-context';
 import { GuestConfirmActions, GuestPopup } from '../../guests/_components/guest-popup';
 import { plainRefusal } from '../../guests/_components/plain-refusal';
 import { GuestsGetIn } from './guests-get-in';
@@ -176,7 +176,8 @@ export function GuestSetupRows({
       {/* ONE list of the app's Form rows (`FormRows`): one field is open at a time. The three shared parts are handed the
           SAME frames the Maker hands them (`setup-frames.tsx`) — one part, one look, in both doors.
           🔒 THE ORDER (owner 11 Dec 2026, Guests settings redesign): the lock card, the screen's ONE main button → Guest
-          list → Reply window → RSVP questions → Plan the day. Two columns where the sheet has the room, one on a phone. */}
+          list → Reply window → RSVP questions (F, 12 Dec: Plan the day left ⚙ for Show as). Two columns where the sheet has the
+          room, one on a phone. */}
       <FormRows data="guest-setup">
         <div className="grid items-start gap-4 pt-4 lg:grid-cols-2">
           <div className={COLUMN}>
@@ -242,7 +243,8 @@ export function GuestSetupRows({
                 </FormRows>
               </Cluster>
             ) : null}
-            <MarchRow />
+            {/* 👣 The March left ⚙ (F, owner 12 Dec 2026, "Approve F"): it is "Show as: March" in Show & sort; ⚙ holds
+                settings only. */}
           </div>
         </div>
       </FormRows>
@@ -299,26 +301,6 @@ function DownloadExcelRow() {
     <FormRow data="excel" name="Download as Excel" line="Every guest, in one spreadsheet" attrs={{ 'data-setup-row': 'excel' }}>
       <ActionButton tone="neutral" icon={Share} label={excel.label} onClick={excel.save} data-testid="setup-excel" />
     </FormRow>
-  );
-}
-
-/** The March's own group (drawing G3: "Plan the day"). */
-export const PLAN_THE_DAY = 'Plan the day';
-
-/**
- * 👣 MARCH — the shipped March, full screen, opened from Guests ⚙ (owner 1 Dec 2026, frame G3). It stood first; since the
- * Guests settings redesign (owner 11 Dec 2026) the lock card leads and March is the last group. Drawn only where the Guests
- * screen hands the opener (`useOpenMarch`): an event with a march, on the Guests screen.
- */
-function MarchRow() {
-  const openMarch = useOpenMarch();
-  if (!openMarch) return null;
-  return (
-    <Cluster name={PLAN_THE_DAY} className="order-5">
-      <FormRow data="march" name="March" line="Full screen" attrs={{ 'data-setup-row': 'march' }}>
-        <ActionButton tone="neutral" icon={Footprints} label="Open" onClick={openMarch} data-testid="setup-march" />
-      </FormRow>
-    </Cluster>
   );
 }
 

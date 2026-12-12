@@ -228,7 +228,10 @@ test('6 · Guests draws List · Map · Seats · March — the shipped maker unde
     const other = view === 'seats' ? 'march' : 'seats';
     assert.doesNotMatch(html, new RegExp(`data-shipped-maker="${other}"`), `${view}: the other maker is mounted before it is opened`);
     assert.match(html, new RegExp(`data-guests-view-body="${view}"[^>]*><div data-shipped-maker="${view}"`), `${view}: the page's maker is not drawn`);
-    assert.match(html, new RegExp(`aria-pressed="true"[^>]*data-seg="${view}"`), `${view}: the row does not name it`);
+    // 📐 F (owner 12 Dec 2026): the row is `Guests | Plan` — the seat plan lights Plan; March is a Show as of Guests, said
+    // by the "Shown as March ✕" chip that takes it back to the List.
+    assert.match(html, new RegExp(`aria-pressed="true"[^>]*data-seg="${view === 'seats' ? 'plan' : 'guests'}"`), `${view}: the row does not name it`);
+    if (view === 'march') assert.match(html, /data-guests-shown-as="march"/, 'march: the row does not name it');
     assert.doesNotMatch(html, /data-guest-rows=""/, `${view}: the list is drawn under the maker`);
     // ⇅ R4 slice 1: the screen's thumb seat is drawn under every view — for a maker it is the EMPTY slot the maker portals
     // THE ThumbRow into (guests-lens.tsx), never the List's own row.
@@ -251,7 +254,7 @@ test('6 · Guests draws List · Map · Seats · March — the shipped maker unde
   const screen = read('app/dashboard/[eventId]/guests/_components/guests-screen.tsx');
   // 🎚 1 Dec 2026 (simpler event dashboard): Guests · Seats picks a PLACE, which opens on its last look — still in place,
   // never a navigation (20 Nov's rule, kept).
-  assert.match(screen, /onPick=\{\(k\) => \{\s*if \(k === 'march'\) pickView\('march'\);\s*else if \(k === 'seats'\) chooseSeat\(seatMode\);\s*else openGuests\(\);/, 'a place pick navigates (a server round trip) instead of switching in place');
+  assert.match(screen, /onPick=\{\(k\) => \{\s*if \(k === 'plan'\) chooseSeat\(seatMode === 'list' \? '2d' : seatMode\);\s*else if \(gview === 'seats' \|\| gview === 'list' \|\| gview === 'map'\) openGuests\(\);\s*else pickView\('list'\);/, 'a place pick navigates (a server round trip) instead of switching in place');
   assert.match(screen, /const openGuests = \(\) => pickView\(/);
   // ⇅ …carrying the shared Show · Group by · Sort with it (lib/guests-filter.ts), so a switch keeps what is shown.
   assert.match(screen, /const at = guestsViewHref\(eventId, v, \{ seat: v === 'seats' \? seatOfMode\(seat \?\? seatMode\) : null \}\);\s*window\.history\.replaceState\(null, '', hrefWithGuestsFilter\(at, filterRef\.current\)\);/);
@@ -281,6 +284,7 @@ test('7 · Seats and March follow the Guests screen: the summary row, ONE mode d
   const ed = read('app/dashboard/[eventId]/seating/_components/seating-editor.tsx');
   // 📌 Seats' counts ride the ONE top row (owner 2026-10-30) — the four tiles are gone (lib/guests-top-row-and-full-screen.test.ts (6)).
   assert.match(ed, /const seatCountsSlot =\s*inGuests && lens\?\.countsSlot/);
+  // (📐 F: off the steps only — on the steps plan its counts are said on row 2; lib/guests-top-row-and-full-screen.test.ts (6).)
   // 🎚 Slice 2: ONE mode dropdown (List · 2D · 3D) — the Guests top row's Seats ▾ (the shared PickMenu, never a pill row);
   // the "Seat plan · 2D ▾" head is gone in Guests, its Edit · ⋯ ride the top row (portal into `lens.toolsSlot`), and the
   // mode's ONE state stays the plan's (`lens.registerSeats`). No desk segment in Guests.
@@ -291,7 +295,10 @@ test('7 · Seats and March follow the Guests screen: the summary row, ONE mode d
   assert.match(ed, /const studioHead = studioSeat && !inGuests \?/, 'Guests draws the old "Seat plan · 2D ▾" head');
   // 🪜 2 Dec (seat plan in three steps, drawing `seat_plan_simple_2026-12-02`): in Guests the rounds are ⚙ + Share (the ⋯ is
   // gone; Edit / Done moved into the steps strip). Other surfaces keep Edit · ⋯.
-  assert.match(ed, /<SeatPlanToolRounds\s+settings=\{seatSettings\}\s+share=\{stepEditing \? undefined : seatShare\}/, 'Seats’ ⚙ · Share have no home in the top row, or Share stays while editing');
+  // 📐 F (12 Dec 2026, the controller's ruling on E): ⚙ stands alone — Share & print is its last group, so there is no
+  // second round to step aside while editing; the row stays one line at 390.
+  assert.match(ed, /<SeatPlanToolRounds\s+settings=\{\s*<>\s*\{seatSettings\}\s*<MenuDivider \/>\s*\{seatShare\}\s*<\/>\s*\}\s*\/>/, 'Seats’ ⚙ · Share have no home in the top row, or Share stays while editing');
+  assert.doesNotMatch(ed, /share=\{[^}]*seatShare\}/, 'Share is a second round beside ⚙ again');
   assert.match(ed, /<SeatPlanToolRounds more=\{phoneMore\} trailing=\{phoneTrailing\} \/>/, 'Edit · ⋯ lost their home off the steps');
   assert.match(ed, /lens\.toolsSlot,\s*\)/, 'the rounds are not portalled into the top row');
   assert.match(ed, /registerSeats\(\{ mode: studioView, setMode: \(m\) => pickPlanViewRef\.current\(m\), show3D, editing: stepEditing, confirmLeave: \(go\) => askLeaveRef\.current\(go, \{ view: true \}\) \}\)/, 'the plan does not tell the top row its mode');

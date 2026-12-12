@@ -41,7 +41,8 @@ test('1 · a picked table: no dock, no sheet — ONE small menu on the plan (dra
   // Every control the old ⋯ had still has a home under More: name, kind, swap, link or unlink, remove.
   for (const k of ['data-seat-table-name', 'data-seat-table-kind', 'armSwap(st)', 'doUnlink(st.table_id)', 'setLinkFrom(', 'requestRemoveTable(st)']) assert.ok(bar.includes(k), `More lacks ${k}`);
   /* 2026-11-16 / 11-20: the tray, the Add box and the empty floor's first step stay over the thumb row; a pick is not. */
-  assert.match(ED, /const overThumb = (?:in3d \? null : )?(?:peopleOn \? seatBar : )?seatPop \?\? \(addBar \? <>\{seatTray\}\{addBar\}<\/> : startCard \?\? seatTray\);/, 'a pick rides in the thumb row again');
+  // (📐 F, 12 Dec 2026: in view, `planLook`, nothing floats over the thumb at all.)
+  assert.match(ED, /const overThumb = (?:in3d \? null : )?(?:peopleOn \? seatBar : )?(?:planLook \? null : )?seatPop \?\? \(addBar \? <>\{seatTray\}\{addBar\}<\/> : startCard \?\? seatTray\);/, 'a pick rides in the thumb row again');
   assert.match(ED, /\{overThumb\}/);
 });
 

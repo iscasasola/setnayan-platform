@@ -25,8 +25,16 @@ const CSS = stripComments(readFileSync(join(HERE, 'guests-screen.module.css'), '
 const rule = (sel: string) => CSS.slice(CSS.indexOf(`${sel} {`), CSS.indexOf('}', CSS.indexOf(`${sel} {`)));
 
 test('nothing between the counts and the canvas — no card, no hint', () => {
-  const at = SCREEN.indexOf("gview === 'map' ? (");
-  assert.notEqual(at, -1, 'the map branch moved — re-aim');
+  // 🗺 12 Dec 2026 (controller, on F): the ONE line the Map may carry is "Shown as Map ✕", in the pinned row block — the
+  // March chip's twin, its way back to the List. It is a door, never a hint: one button, its words, ✕, no paragraph of text.
+  const chipAt = SCREEN.indexOf('data-guests-shown-as="map"');
+  assert.ok(chipAt > 0, 'the Map lost its way back');
+  const chip = SCREEN.slice(chipAt, SCREEN.indexOf('</p>', chipAt));
+  assert.equal((chip.match(/<button\b/g) ?? []).length, 1, 'the Map’s chip grew more than its one door');
+  assert.match(chip, />\s*Shown as \{GUESTS_VIEW_LABEL\.map\}\s*<X [^>]*\/>\s*<span className="sr-only">, back to the list<\/span>\s*<\/button>\s*$/, 'the Map’s chip carries a hint');
+  // …and the canvas branch itself: nothing above the canvas.
+  const at = SCREEN.search(/gview === 'map' \? \(\s*<div className=\{styles\.fullSurface\}/);
+  assert.notEqual(at, -1, 'something is drawn above the canvas (or the map left the full surface)');
   const branch = SCREEN.slice(at, SCREEN.indexOf('/>', at));
   // 🗺 The only thing around the canvas is the screen's full surface (owner 2026-10-30, "They are all full screen").
   assert.match(

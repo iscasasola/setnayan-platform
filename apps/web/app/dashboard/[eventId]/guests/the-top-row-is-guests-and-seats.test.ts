@@ -10,6 +10,10 @@
  *   · March is the first row of Guests ⚙ ("Plan the day"), only where the event has a march.
  *   · Guests opens on the look used last; the March still tells its walk count.
  *
+ * 📐 F (owner 12 Dec 2026, "Approve F"; drawing PR #9007): the row became `Guests 34 | Plan` and March left ⚙ for
+ * Show & sort's "Show as". Tests 1 and 3 (the row's words; March in ⚙) moved, stronger, to
+ * `the-top-row-is-guests-and-plan.test.ts`; this file keeps what F did not change, re-aimed to its words.
+ *
  * Renamed from `the-view-menu-is-places-and-looks.test.ts` (20 Nov), which it supersedes.
  * Sabotage (each seen red, then restored): March always on the row → 1 · `look` dropped from the sheet → 2 · the
  * MarchRow's `useOpenMarch` guard removed → 3.
@@ -31,25 +35,21 @@ const LENS = read('_components/guests-lens.tsx');
 const SETUP = read('../_components/guest-setup/guest-setup-rows.tsx');
 const ROW = stripComments(readFileSync(join(HERE, '..', '..', '..', '..', 'components', 'thumb-row.tsx'), 'utf8'));
 
-test('1 · the row is Guests · Seats — Seats where the event has it, March only while open, no View ▾', () => {
+test('1 · the row names places only — no View ▾, no counts inside the switch (F: Guests | Plan, held in the-top-row-is-guests-and-plan)', () => {
   const at = SCREEN.indexOf('const placeOptions: PillOption<GuestsTop>[] = [');
-  const opts = SCREEN.slice(at, SCREEN.indexOf('];', at));
   assert.ok(at > 0, 'the place options were not found');
-  assert.match(opts, /\{ key: 'guests', label: GUESTS_TOP_LABEL\.guests \}/);
-  assert.match(opts, /tops\.includes\('seats'\) && placeValue !== 'march' \? \[\{ key: 'seats' as const/, 'Seats is not on the row where the event seats anyone');
-  assert.match(opts, /placeValue === 'march' \? \[\{ key: 'march' as const/, 'March is on the row while closed (it lives in ⚙)');
+  const opts = SCREEN.slice(at, SCREEN.indexOf('];', at));
   assert.doesNotMatch(opts, /trail:|placeCount/, 'the place row carries counts again');
-  assert.match(SCREEN, /const placeValue = topOfView\(gview\);/, 'the pressed word is not the place you are in');
   assert.doesNotMatch(SCREEN, /pinMenuOptions|pinnedMenuWords\(gview/, 'the retired View ▾ is back');
   assert.match(SCREEN, /data="guests-places"/);
   assert.match(SCREEN, /data-guests-place-word=""/, 'an event that seats nobody does not read just "Guests" (G4)');
 });
 
-test('2 · Map is Show & sort’s "Look"; the Map’s round lists the way back; Seats has ONE switch, not a look round', () => {
-  assert.match(SCREEN, /look=\{guestModes\.length > 1 \? \{ value: gview === 'map' \? 'map' : 'list', onPick: \(v\) => pickView\(v\) \} : null\}/, 'the sheet has no Look');
-  assert.match(PANEL, /<FormRow data="filter-look" name="Look"/, 'the sheet does not draw the Look row');
-  assert.match(PANEL, /\{ key: 'list', label:[^]*?\{ key: 'map', label:/, 'Look is not List · Map');
-  assert.match(SCREEN, /extras: \[\.\.\.guestModes\.map\(\(o\) => \(\{ key: `look:\$\{o\.key\}`, label: o\.label, group: 'Look' \}\)\), \.\.\.addWays\]/, 'the Map has no way back to the List');
+test('2 · Map is Show & sort’s "Show as"; the Map’s round lists the way back; the Plan has ONE switch, not a look round', () => {
+  assert.match(SCREEN, /look=\{showAs\.length > 1 \? \{ value: gview === 'map' \|\| gview === 'march' \? gview : 'list', options: showAs, onPick: \(v\) => pickView\(v\) \} : null\}/, 'the sheet has no Show as');
+  assert.match(PANEL, /<FormRow data="filter-look" name="Show as"/, 'the sheet does not draw the Show as row');
+  assert.match(PANEL, /list: \{ Icon: ListIcon, word: 'List' \},\s*map: \{ Icon: Network, word: 'Map' \},/, 'Show as is not List · Map');
+  assert.match(SCREEN, /extras: \[\.\.\.guestModes\.map\(\(o\) => \(\{ key: `look:\$\{o\.key\}`, label: o\.label, group: 'Show as' \}\)\), \.\.\.addWays\]/, 'the Map has no way back to the List');
   assert.match(SCREEN, /k\.startsWith\('look:'\) \? pickView\(k\.slice\(5\) as GuestsView\)/);
   /* 🎚 THE ONE SWITCH (owner 10 Dec 2026): Seats' "List · 2D · 3D" pill on the counts line and the steps "Room · Tables ·
      People" are ONE switch, Room · Tables · People · 3D, drawn by the seat plan under the row (`seat-plan-steps.tsx`).
@@ -61,20 +61,16 @@ test('2 · Map is Show & sort’s "Look"; the Map’s round lists the way back; 
   assert.match(ROW, /opensUp=\{r\.opensUp\}/, 'the thumb row drops the menu’s opensUp');
 });
 
-test('3 · March is the last group of Guests ⚙ (the lock card leads, owner 11 Dec 2026), only where the event has one; it opens the shipped March in place', () => {
-  assert.equal((SETUP.match(/<MarchRow \/>/g) ?? []).length, 1);
-  const row = SETUP.slice(SETUP.indexOf('function MarchRow('), SETUP.indexOf('function RequestsRow('));
-  assert.match(row, /const openMarch = useOpenMarch\(\);\s*if \(!openMarch\) return null;/, 'the March row is drawn with no march to open');
-  assert.match(row, /<Cluster name=\{PLAN_THE_DAY\} className="order-5">/, 'March is not the last group');
-  assert.match(row, /onClick=\{openMarch\}/);
-  assert.match(SCREEN, /<OpenMarchContext\.Provider value=\{guestsViews\.includes\('march'\) \? openMarch : null\}>/);
-  const open = SCREEN.match(/const openMarch = \(\) => \{([\s\S]*?)\n {2}\};/)?.[1] ?? '';
-  assert.match(open, /openSettings\(false\);\s*pickView\('march'\);/, '⚙ › March does not close the sheet and open the March');
+test('3 · March is not in ⚙ any more (F): it is a "Show as", held in the-top-row-is-guests-and-plan', () => {
+  // (#9006, 11 Dec, had made March ⚙'s last group, "Plan the day" — F, the next day, takes it out of ⚙ altogether.)
+  assert.doesNotMatch(SETUP, /MarchRow|useOpenMarch|marchHere|PLAN_THE_DAY|data="march"/, 'March is back in ⚙');
+  assert.doesNotMatch(SCREEN, /OpenMarchContext/, 'the screen still hands ⚙ a way to open the March');
+  assert.match(SCREEN, /const showAs: GuestsShowAs\[\] = GUESTS_SHOW_AS\.filter\(\(v\) => guestsViews\.includes\(v\)\);/, 'March is not offered in Show as');
 });
 
 test('4 · Guests opens on its last look, and the March still tells its own walk count', () => {
   assert.match(SCREEN, /if \(v === 'list' \|\| v === 'map'\) lastGuestLook\.current = v;/, 'Guests forgets its last look');
-  assert.match(SCREEN, /else if \(k === 'seats'\) chooseSeat\(seatMode\);/, 'Seats does not come back on its last look');
+  assert.match(SCREEN, /if \(k === 'plan'\) chooseSeat\(seatMode === 'list' \? '2d' : seatMode\);/, 'the Plan does not come back on its last look');
   assert.match(SCREEN, /const openGuests = \(\) => pickView\(guestModes\.some\(\(o\) => o\.key === lastGuestLook\.current\) \? lastGuestLook\.current : 'list'\);/);
   assert.match(MARCH, /useEffect\(\(\) => \{\s*reportWalks\?\.\(walkTotal\);\s*\}, \[reportWalks, walkTotal\]\);/, 'the March does not tell its walk count');
   assert.match(SCREEN, /reportWalks: setWalkCount,/);
@@ -82,7 +78,7 @@ test('4 · Guests opens on its last look, and the March still tells its own walk
 
 /* 🖥 + ⚙ (batch 1 Dec 2026 — the two gaps the Guests build left open, both within the approved drawing):
    the desktop frame's "Search and Show & sort sit in the top row, since there is room", and G3's sheet line. */
-test('5 · from 1024 the List’s search and Show & sort sit in the top row; the ⚙ line names March only where there is one', () => {
+test('5 · from 1024 the List’s search and Show & sort sit in the top row; the ⚙ line is settings only (F)', () => {
   const CSS = readFileSync(join(HERE, '_components', 'guests-screen.module.css'), 'utf8');
   const MENU = stripComments(readFileSync(join(HERE, '..', '..', '..', '..', 'lib', 'menu-settings.ts'), 'utf8'));
   // The SAME thumb row (one field, one ≡), on the List only, from the app's one desktop switch (`useIsDesktop`, lg 1024).
@@ -98,8 +94,7 @@ test('5 · from 1024 the List’s search and Show & sort sit in the top row; the
   // Before the width is known (the server's render), the thumb's seat is held hidden at 1024 — no jump from the bottom.
   assert.match(SCREEN, /data-desk-top=\{gview === 'list' && !selectMode \? '' : undefined\}/);
   assert.match(CSS, /@media \(min-width: 1024px\) \{\s*\.lower\[data-desk-top\] \{\s*display: none;/);
-  // Guests settings redesign (11 Dec 2026): "Guest list, replies, March" — and without the word March where the event has no march (G4).
-  assert.match(MENU, /guests: \{\s*door: 'first-row-gear',\s*sheet: 'Guests settings',\s*line: 'Guest list, replies, March\.',/, 'the Guests ⚙ line is not the drawing’s');
-  assert.match(MENU, /export const GUESTS_SHEET_NO_MARCH = \{\s*line: 'Guest list, replies\.',/);
-  assert.match(SCREEN, /<MenuSettingsButton menu="guests"[^>]*line=\{guestsViews\.includes\('march'\) \? undefined : GUESTS_SHEET_NO_MARCH\}/, 'an event with no march is told its ⚙ holds one');
+  // F: March left ⚙, so G4's no-march line (#9006's words, 11 Dec) is the only line, for every event.
+  assert.match(MENU, /guests: \{\s*door: 'first-row-gear',\s*sheet: 'Guests settings',\s*line: 'Guest list, replies\.',/, 'the Guests ⚙ line names March again');
+  assert.doesNotMatch(MENU, /GUESTS_SHEET_NO_MARCH/, 'a second Guests ⚙ line is back');
 });

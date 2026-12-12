@@ -177,6 +177,8 @@ const SHOP_BOXES = new Set([
   'app/vendor-dashboard/shop/_components/editable-row.tsx',
   'app/admin/vendors/_components/invite-vendor-form.tsx',
   'app/admin/vendors/[vendorProfileId]/edit/page.tsx',
+  // The admin supplier record's "Edit shop details" on a CLAIMED shop (owner 11 Dec 2026, ruling 15).
+  'app/admin/vendors/[vendorProfileId]/_components/shop-action-sheets.tsx',
 ]);
 const NOT_A_SHOP = new Map([
   ['app/admin/settings/_surfaces/settings-surface.tsx', 'platform_settings — Setnayan’s own business identity'],

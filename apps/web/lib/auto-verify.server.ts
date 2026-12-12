@@ -130,6 +130,12 @@ export async function runAutoVerifyOnSubmit(args: {
   admin: SupabaseClient;
   applicationId: string;
   vendorProfileId: string;
+  /**
+   * 🧰 "Run the checks again" from the admin supplier record (owner 11 Dec 2026, ruling 18: it NEVER approves by
+   * itself). When set, the run is logged under this admin, its decision is always held for a person
+   * (`holdAutoApproval(…, true)`), and the approval engine is never called.
+   */
+  rerunByAdminUserId?: string;
 }): Promise<AutoVerifyDecision> {
   const fallback = (reason: string): AutoVerifyDecision => ({ decision: 'to_admin', checks: [], reason });
   let decided: AutoVerifyDecision = fallback('The automatic check did not run.');
@@ -170,7 +176,8 @@ export async function runAutoVerifyOnSubmit(args: {
           duplicateLookups(args.vendorProfileId, dti?.registrationNumber ?? null, papers[1]!.model?.registrationNumber ?? null),
         ]);
         live = livePage;
-        decided = holdAutoApproval(decideAutoVerify({ papers, livePage, duplicates, todayManila: todayManila() }));
+        // A re-run from the admin record is ALWAYS held for a person (`true`); otherwise the build's own hold applies.
+        decided = holdAutoApproval(decideAutoVerify({ papers, livePage, duplicates, todayManila: todayManila() }), args.rerunByAdminUserId ? true : undefined);
       }
     }
   } catch {
@@ -183,9 +190,10 @@ export async function runAutoVerifyOnSubmit(args: {
       action: AUTO_CHECK_AUDIT_ACTION,
       target_table: 'vendor_verification_applications',
       target_id: args.applicationId,
-      actor_user_id: null,
+      actor_user_id: args.rerunByAdminUserId ?? null,
       reason: decided.reason,
       metadata: {
+        ...(args.rerunByAdminUserId ? { rerun_by_admin: true } : {}),
         decision: decided.decision,
         reason: decided.reason,
         checks: decided.checks,
@@ -198,7 +206,7 @@ export async function runAutoVerifyOnSubmit(args: {
     // The log never decides anything; a failed write must not change the outcome.
   }
 
-  if (decided.decision !== 'verify') return decided;
+  if (decided.decision !== 'verify' || args.rerunByAdminUserId) return decided;
 
   const approved = await applyApplicationDecision({
     actor: { user_id: null },

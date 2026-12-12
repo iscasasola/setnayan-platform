@@ -25,7 +25,7 @@
  *
  * Browser only. A server file may import the types; it never calls these.
  */
-import { createBrowserClient } from '@supabase/ssr';
+import { createBrowserClientWith } from '@/lib/supabase/client';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { refusedUntilTheCode } from './assurance-token';
 import { passkeysOn } from './passkey-flag';
@@ -62,7 +62,7 @@ export type PasskeyApi = {
 let client: SupabaseClient | null = null;
 function passkeyClient(): SupabaseClient {
   if (!client) {
-    client = createBrowserClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+    client = createBrowserClientWith({
       isSingleton: false,
       auth: { experimental: { passkey: true } },
     });

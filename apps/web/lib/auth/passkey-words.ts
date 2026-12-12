@@ -13,17 +13,26 @@
  */
 
 /** What this device calls its own check. Read from the user agent; a guess only picks the word, never the behaviour. */
+import { deviceOs } from '@/lib/apple-device';
+
 export type DeviceCheck = 'Face ID' | 'Touch ID' | 'fingerprint' | 'Windows Hello' | 'Face ID or fingerprint';
 
 export function deviceCheckOf(userAgent: string | null | undefined, touchPoints = 0): DeviceCheck {
-  const ua = userAgent ?? '';
-  if (/iPhone|iPod/.test(ua)) return 'Face ID';
-  // An iPad says "Macintosh" since iPadOS 13; it is told apart by its touch screen.
-  if (/iPad/.test(ua) || (/Macintosh/.test(ua) && touchPoints > 1)) return 'Face ID or fingerprint';
-  if (/Android/.test(ua)) return 'fingerprint';
-  if (/Windows/.test(ua)) return 'Windows Hello';
-  if (/Macintosh/.test(ua)) return 'Touch ID';
-  return 'Face ID or fingerprint';
+  // The one device reader (lib/apple-device.ts): an iPad that says "Macintosh" is told apart by its touch screen there.
+  switch (deviceOs(userAgent, touchPoints)) {
+    case 'iphone':
+      return 'Face ID';
+    case 'ipad':
+      return 'Face ID or fingerprint';
+    case 'android':
+      return 'fingerprint';
+    case 'windows':
+      return 'Windows Hello';
+    case 'mac':
+      return 'Touch ID';
+    default:
+      return 'Face ID or fingerprint';
+  }
 }
 
 /** "this phone" / "this computer", for the row's lines. */

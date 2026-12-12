@@ -9,8 +9,8 @@
 #   issues no delete, so a SET NULL column still holds the subject uuid
 #   after an erasure request. "SET NULL" never means "erasure handled it".
 #
-# 320 single-column FKs onto auth.users / public.users
-# CASCADE=86  RESTRICT=1  SET NULL=233
+# 324 single-column FKs onto auth.users / public.users
+# CASCADE=87  RESTRICT=1  SET NULL=236
 #
 # FORMAT  <table>.<column>  <on delete>  <NOT NULL|nullable>  -> <parent>
 
@@ -27,6 +27,8 @@ admin_received_transactions.created_by                    SET NULL     nullable 
 admin_received_transactions.matched_by                    SET NULL     nullable  -> users
 admin_scopes.granted_by                                   SET NULL     nullable  -> users
 admin_scopes.user_id                                      CASCADE      NOT NULL  -> users
+admin_view_as_sessions.admin_user_id                      CASCADE      NOT NULL  -> auth.users
+admin_view_as_sessions.target_user_id                     SET NULL     nullable  -> auth.users
 api_keys.user_id                                          CASCADE      NOT NULL  -> users
 app_store_purchases.user_id                               CASCADE      NOT NULL  -> users
 apple_sign_in_tokens.user_id                              CASCADE      NOT NULL  -> users
@@ -244,6 +246,8 @@ seating_editor_locks.holder_user_id                       CASCADE      NOT NULL 
 seo_suggestions.reviewed_by                               SET NULL     nullable  -> auth.users
 service_included_templates.updated_by                     SET NULL     nullable  -> users
 setnayan_pay_methods.updated_by_user_id                   SET NULL     nullable  -> users
+shop_seal_overrides.ended_by                              SET NULL     nullable  -> auth.users
+shop_seal_overrides.set_by                                SET NULL     nullable  -> auth.users
 signup_attributions.user_id                               CASCADE      NOT NULL  -> auth.users
 signup_sources.user_id                                    CASCADE      NOT NULL  -> auth.users
 site_widgets.updated_by_admin_id                          SET NULL     nullable  -> users

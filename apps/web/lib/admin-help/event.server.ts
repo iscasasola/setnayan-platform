@@ -569,7 +569,7 @@ const PHOTO_TODAY_CAP = 5000;
 async function readRemoved(admin: Admin, eventId: string): Promise<EventHelpReads['removed']> {
   const { data, error, count } = await admin
     .from('guests')
-    .select('guest_id, first_name, last_name, display_name, name_prefix, middle_name, name_suffix, deleted_at', { count: 'exact' })
+    .select('guest_id, first_name, last_name, display_name, name_prefix, middle_name, name_suffix, role, extra_roles, deleted_at', { count: 'exact' })
     .eq('event_id', eventId)
     .not('deleted_at', 'is', null)
     .order('deleted_at', { ascending: false })
@@ -692,7 +692,7 @@ async function readGuestSheet(admin: Admin, eventId: string, guestId: string): P
   const [guestRead, memberRead, seenRead] = await Promise.all([
     admin
       .from('guests')
-      .select('guest_id, first_name, last_name, display_name, name_prefix, middle_name, name_suffix, email, mobile, rsvp_status, role, invitation_sent_at, qr_token')
+      .select('guest_id, first_name, last_name, display_name, name_prefix, middle_name, name_suffix, email, mobile, rsvp_status, role, extra_roles, invitation_sent_at, qr_token')
       .eq('guest_id', guestId)
       .eq('event_id', eventId)
       .is('deleted_at', null)

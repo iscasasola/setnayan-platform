@@ -1171,7 +1171,7 @@ export default async function AdminEventPage({ params, searchParams }: Props) {
                         reasons={GUEST_FIX_REASONS}
                         happens={[
                           'The reply changes as if the hosts set it, marked as set by the hosts.',
-                          'Can’t come frees their seat and their unnamed +1 seats, as it does for the hosts.',
+                          'Can’t come frees their seat and their unnamed plus-one seats, as it does for the hosts.',
                         ]}
                         notChanged={['The couple and the honoree always attend; their reply cannot change.']}
                         told="Both hosts get one email with the new reply and why."

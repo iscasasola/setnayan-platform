@@ -16,13 +16,13 @@ const rows = (html: string) => [...html.matchAll(/data-setup-row="([^"]+)"/g)].m
 
 test('each choice draws exactly its rows', async () => {
   const expected: Record<string, string[]> = {
-    // ⚙ Guests ⚙ (2026-10-27): Requests to join is a Replies row in every state; Finalize closes the sheet.
-    // 🗂 R1 (owner 2026-10-28): How guests answer and Replies open · close joined Replies — "They reply" choices only.
-    list: ['get-in', 'asks', 'answer', 'reply-by', 'replies-window', 'requests', 'finalize'],
-    personal: ['get-in', 'requests', 'finalize'],
-    requests: ['get-in', 'asks', 'answer', 'reply-by', 'replies-window', 'requests', 'finalize'],
-    one_qr_approve: ['get-in', 'requests', 'finalize'],
-    one_qr: ['get-in', 'one-link', 'requests', 'finalize'],
+    // ⚙ Guests ⚙ (2026-10-27): Requests to join is drawn in every state. 🔒 11 Dec 2026: the lock card leads the sheet.
+    // 🗂 R1 (owner 2026-10-28): How guests answer and Replies open · close — "They reply" choices only.
+    list: ['finalize', 'reply-by', 'replies-window', 'get-in', 'requests', 'asks', 'answer'],
+    personal: ['finalize', 'get-in', 'requests'],
+    requests: ['finalize', 'reply-by', 'replies-window', 'get-in', 'requests', 'asks', 'answer'],
+    one_qr_approve: ['finalize', 'get-in', 'requests'],
+    one_qr: ['finalize', 'get-in', 'one-link', 'requests'],
   };
   for (const [getIn, want] of Object.entries(expected)) {
     const html = await renderSetup({ getIn: getIn as never });

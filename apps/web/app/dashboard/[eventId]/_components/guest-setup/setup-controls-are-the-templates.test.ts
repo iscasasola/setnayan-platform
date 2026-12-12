@@ -53,11 +53,15 @@ test('in every state, every ⓘ is Explain, every button is an ActionButton, and
   }
 });
 
-test('the locked list offers ONE way back and no filled step; the open list offers Finalize now as the OK-toned filled step', async () => {
+test('the locked list offers ONE way back and no filled step; the open list offers Lock guest list as the ONE filled step of the sheet', async () => {
   const locked = await renderSetup({ getIn: 'list', headcount: { locked: true, attending: 7, heads: 7 } });
-  const row = locked.slice(locked.indexOf('data-setup-row="finalize"'));
+  const row = locked.slice(locked.indexOf('data-setup-row="finalize"'), locked.indexOf('data-settings-cluster'));
   assert.match(row, /data-testid="setup-reopen"/);
   assert.doesNotMatch(row, /ab-main/, 'the locked row has a filled step');
   const open = await renderSetup({ getIn: 'list' });
-  assert.match(open, /class="ab ab-ok ab-main[^"]*"[^>]*data-testid="setup-finalize-now"|data-testid="setup-finalize-now"[^>]*class="ab ab-ok ab-main/);
+  assert.match(open, /class="ab ab-brand ab-main[^"]*"[^>]*data-testid="setup-finalize-now"|data-testid="setup-finalize-now"[^>]*class="ab ab-brand ab-main/);
+  for (const getIn of GET_IN) {
+    const html = await renderSetup({ getIn });
+    assert.equal((html.match(/class="ab ab-\w+ ab-main/g) ?? []).length, 1, `${getIn}: the sheet has a second main button`);
+  }
 });

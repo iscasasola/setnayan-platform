@@ -8,9 +8,12 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { openTheCoordinatorsSeatForBooking } from '@/lib/coordinator-grant';
 import { runDepositAcknowledgedEffects } from '@/lib/deposit-acknowledged-effects.server';
 import { areBookingsOpen } from '@/lib/bookings-open.server';
-import { mintBookingFeeForBooking } from '@/lib/booking-fee-mint.server';
+import { mintBookingFeeForBooking, type BookingFeeMintOutcome } from '@/lib/booking-fee-mint.server';
+import { referenceOfTheYesBill } from '@/lib/yes-lands-on-pay.server';
+import { yesLandsOnPayHref } from '@/lib/yes-lands-on-pay';
 import { fetchDueFeeBills, FEE_BILLS_UNREADABLE } from '@/lib/booking-fee-disclosure.server';
 import { overdueTopUps } from '@/lib/booking-fee-top-up';
+import { bookingShopHasOverdueFee } from '@/lib/booking-fee-overdue.server';
 import { manilaToday as manilaTodayYmd } from '@/lib/std-views';
 import { mintLeftAnUnpaidBill } from '@/lib/couple-booked-and-settled';
 import { emitNotification } from '@/lib/notification-emit';
@@ -1601,6 +1604,15 @@ export async function vendorAgreeToLock(formData: FormData) {
     }
   }
 
+  // ⛔ AN OVERDUE BOOKING FEE STOPS THE NEXT YES (owner 9 Dec 2026, DECISION_LOG d6c0c64f (b): "while any of a shop's
+  // booking fees is overdue, that shop cannot say yes to a new booking until it is paid"). A fee is due 7 days after the
+  // couple's first payment (`booking_fee_due_at`); "Pay later" stays unlimited until one passes that day. The ONE answer
+  // is SQL (`booking_fee_shop_overdue`); the trigger `event_vendors_refuse_yes_while_fee_overdue` refuses the same yes if
+  // anything reaches the RPC anyway. Before the RPC: nothing booked, no fee minted. Fails open on a read error.
+  if (await bookingShopHasOverdueFee(createAdminClient(), eventVendorId)) {
+    redirect(`${lockAnswerReturnTo(formData.get('return_to'))}?lock_agree=fee_overdue`);
+  }
+
   // 📊 RENTED BY THE PIECE (Availability plan step 4; owner Q2, 20 Nov: "No, keep the ruling — remove the picker" — a
   // couple's ask carries no number, the SUPPLIER says how many they can give here). The number typed at the yes is
   // written FIRST, all or nothing, by the one definer (`set_booked_quantity`), which refuses when the card's own "How
@@ -1699,6 +1711,8 @@ export async function vendorAgreeToLock(formData: FormData) {
   // finished. A failed or unknown mint tells them now, as before — a fee
   // hiccup must not silence a real yes.
   let feeBilledUnpaid = false;
+  // 💳 The bill the yes just left, kept so the yes can land on ITS pay page (step 4 below).
+  let feeOutcome: BookingFeeMintOutcome['fee'] = null;
   if (!error && env.status === 'ok' && eventId) {
     try {
       const mint = await mintBookingFeeForBooking(createAdminClient(), {
@@ -1706,6 +1720,7 @@ export async function vendorAgreeToLock(formData: FormData) {
         door: 'supplier_yes',
       });
       feeBilledUnpaid = mintLeftAnUnpaidBill(mint.fee?.status);
+      feeOutcome = mint.fee;
     } catch (e) {
       console.error(`[vendorAgreeToLock] booking fee mint failed for vendor_id=${eventVendorId}:`, e);
     }
@@ -1848,7 +1863,7 @@ export async function vendorAgreeToLock(formData: FormData) {
   if (eventId) revalidatePath(routes.vendorDashboard.clients.detail(eventId), 'layout');
   // 📶 A teammate holds this day for expo mode (`event_vendors_respect_offline_holds`): only they can take it.
   const flag = error
-    ? /service_on_hold/.test(error.message ?? '') ? 'service_on_hold' : /date_held/.test(error.message ?? '') ? 'date_held' : 'error'
+    ? /service_on_hold/.test(error.message ?? '') ? 'service_on_hold' : /date_held/.test(error.message ?? '') ? 'date_held' : /booking_fee_overdue/.test(error.message ?? '') ? 'fee_overdue' : 'error'
     : (env.status ?? 'ok');
   // `competing` rides along because the refusal it belongs to — "answer the
   // other couples waiting on you for that date first" — is only actionable if
@@ -1862,6 +1877,15 @@ export async function vendorAgreeToLock(formData: FormData) {
   // that paying the fee is what lets the couple know (`lockAgreeNotice` · `ok` with `feeHeld`). Batch-5 audit F9.
   const feeHeld = flag === 'ok' && feeBilledUnpaid ? `&fee=${LOCK_AGREE_FEE_HELD}` : '';
   const gift = giftStatus && giftStatus !== 'none' ? `&gift=${encodeURIComponent(giftStatus)}` : '';
+  // ── 4 · 💳 THE YES LANDS ON THE PAY PAGE (owner 9 Dec 2026, DECISION_LOG cb0e43d2 decision 5; plan #8939 § 8 item 2,
+  // drawing C). A fresh yes that left a BILLED, UNPAID fee goes straight to that fee's pay page — no stop at the card's
+  // note, the fee list or the bill. The page says "You took the booking …" and offers "Pay later", which comes back here
+  // with the same answer (`lock_agree=ok&fee=held`). A free yes, a refusal, a gift that still needs the card
+  // (`gift` other than ok/none), or a bill whose reference cannot be read keep today's landing below.
+  if (flag === 'ok' && feeBilledUnpaid && (!giftStatus || giftStatus === 'none' || giftStatus === 'ok')) {
+    const reference = await referenceOfTheYesBill(createAdminClient(), feeOutcome);
+    if (reference) redirect(yesLandsOnPayHref(reference, back));
+  }
   redirect(`${back}?lock_agree=${flag}${competing}${feeHeld}${gift}`);
 }
 

@@ -14,9 +14,9 @@
 #   rls       0
 #   rlsforce  0
 #   tpriv     685
-#   col       6262
+#   col       6263
 #   policy    1245
-#   view      10
+#   view      9
 #   func      435
 #
 schema	auth	usage=anon,authenticated
@@ -2657,15 +2657,15 @@ col	public.events.chapters_peek	anon=- authenticated=SU
 col	public.events.cleared_at	anon=S authenticated=S
 col	public.events.cleared_by_user_id	anon=S authenticated=S
 col	public.events.community_id	anon=S authenticated=S
-col	public.events.concierge_activated_at	anon=SIU authenticated=SIU
-col	public.events.concierge_expires_at	anon=SIU authenticated=SIU
-col	public.events.concierge_long_engagement_advised_at	anon=SIU authenticated=SIU
-col	public.events.concierge_status	anon=SIU authenticated=SIU
-col	public.events.concierge_tier	anon=SIU authenticated=SIU
-col	public.events.concierge_trial_started_by_user_id	anon=SIU authenticated=SIU
-col	public.events.concierge_trial_used_at	anon=SIU authenticated=SIU
-col	public.events.concierge_unlock_source	anon=SIU authenticated=SIU
-col	public.events.concierge_unlock_via_vendor_profile_id	anon=SIU authenticated=SIU
+col	public.events.concierge_activated_at	anon=S authenticated=S
+col	public.events.concierge_expires_at	anon=S authenticated=S
+col	public.events.concierge_long_engagement_advised_at	anon=S authenticated=S
+col	public.events.concierge_status	anon=S authenticated=S
+col	public.events.concierge_tier	anon=S authenticated=S
+col	public.events.concierge_trial_started_by_user_id	anon=S authenticated=S
+col	public.events.concierge_trial_used_at	anon=S authenticated=S
+col	public.events.concierge_unlock_source	anon=S authenticated=S
+col	public.events.concierge_unlock_via_vendor_profile_id	anon=S authenticated=S
 col	public.events.couple_media_bytes	anon=- authenticated=S
 col	public.events.cover_photo_wanted	anon=- authenticated=SU
 col	public.events.created_at	anon=S authenticated=S
@@ -4317,6 +4317,7 @@ col	public.platform_settings.booking_fee_cap_php	anon=- authenticated=S
 col	public.platform_settings.booking_fee_free_every_nth	anon=- authenticated=S
 col	public.platform_settings.booking_fee_free_from	anon=- authenticated=S
 col	public.platform_settings.booking_fee_free_until	anon=- authenticated=S
+col	public.platform_settings.booking_fee_min_php	anon=- authenticated=S
 col	public.platform_settings.booking_fee_minting_live	anon=- authenticated=S
 col	public.platform_settings.booking_fee_new_client_free_months	anon=- authenticated=S
 col	public.platform_settings.booking_fee_rate_pct	anon=- authenticated=S
@@ -8219,7 +8220,6 @@ view	public.event_supplier_photos_listed	type=view owner=postgres honours_rls=ye
 view	public.events_host	type=view owner=postgres honours_rls=NO select=authenticated
 view	public.inspiration_part_categories_derived	type=view owner=postgres honours_rls=yes select=authenticated
 view	public.vendor_active_ads	type=view owner=postgres honours_rls=yes select=anon,authenticated
-view	public.vendor_completed_events	type=view owner=postgres honours_rls=NO select=anon,authenticated
 view	public.vendor_market_stats	type=view owner=postgres honours_rls=yes select=anon,authenticated
 view	public.vendor_profiles_self	type=view owner=postgres honours_rls=NO select=authenticated
 view	public.vendor_public_completed_events_stats	type=matview owner=postgres honours_rls=NO select=anon,authenticated

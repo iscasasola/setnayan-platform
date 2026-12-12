@@ -3,7 +3,7 @@
 import { useContext, type ReactNode } from 'react';
 import { InfoTip } from '@/app/_components/info-tip';
 import { ToastContext } from '@/app/_components/toast/toast-provider';
-import { MAKER_BAR_APPLY, MAKER_BAR_ICON } from '@/lib/maker-phone-room';
+import { MAKER_BAR_APPLY, MAKER_BAR_DONE, MAKER_BAR_ICON } from '@/lib/maker-phone-room';
 import { actionButtonClass } from '@/components/action-button-class';
 
 /**
@@ -52,7 +52,7 @@ export function DraftButton({
   primary?: boolean;
   /** 📱 Show the word only from this width. */
   wordFrom?: 'md';
-  /** 🔘 The Maker bar's 44 px icon ('icon'), or its filled Apply ('apply'). */
+  /** 🔘 The Maker bar's 44 px icon ('icon'), or its filled Done ('apply' — with `phone.word`, its word beside ✓). */
   bar?: 'icon' | 'apply';
   /** The accessible name, when it says more than `label` ("Apply 3 changes"). */
   name?: string;
@@ -79,7 +79,7 @@ export function DraftButton({
         data-bar-item={phone ? label : undefined}
         className={
           bar
-            ? `${bar === 'apply' ? MAKER_BAR_APPLY : MAKER_BAR_ICON} ${phone ? phone.width : ''}${working ? ' animate-pulse' : ''}`
+            ? `${bar === 'apply' ? (phone?.word ? MAKER_BAR_DONE : MAKER_BAR_APPLY) : MAKER_BAR_ICON} ${phone ? phone.width : ''}${working ? ' animate-pulse' : ''}`
             : `${
                 primary
                   ? actionButtonClass('brand', { main: true })
@@ -88,7 +88,15 @@ export function DraftButton({
         }
       >
         {bar ? (
-          icon
+          /* ✓ Done carries its word on the bar (owner 10 Dec 2026); every other bar button is its icon alone. */
+          bar === 'apply' && phone?.word ? (
+            <>
+              {icon}
+              <span data-bar-word="">{label}</span>
+            </>
+          ) : (
+            icon
+          )
         ) : (
           <>
             {phone?.word ? <span className="hidden md:inline-flex">{icon}</span> : icon}

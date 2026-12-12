@@ -50,13 +50,16 @@ test('THE PREMISE: the live console really is day-gated', () => {
   // If this ever stops being true the mount below is redundant rather than
   // load-bearing, and whoever changed it should be told by a red test.
   const src = code(LIVE_CONSOLE);
+  // B1 (9 Dec 2026): the gate is the event's The Day on the one clock (06:00 on the day → 06:00 after the last day),
+  // no longer a midnight "today" — but it is still a gate, which is the premise.
   assert.ok(
-    src.includes("booking.bookedDate !== today"),
-    'the live console no longer refuses a booking that is not today — re-read why the ask was moved',
+    src.includes("!clockPartOpen(eventClockOf(clockRow), 'supplier_today')"),
+    'the live console no longer refuses a booking outside its day — re-read why the ask was moved',
   );
-  // F-W1-76 (walk 13 Nov 2026): it still sends a not-today booking back to the Hub — now ON that event, with the Hub
+  // F-W1-76 (walk 13 Nov 2026): it still sends a closed booking back to the Hub — now ON that event, with the Hub
   // saying when the live page opens. The refusal is the premise; the bare address was not.
-  assert.ok(src.includes('redirect(`/vendor-dashboard/on-the-day?event=${encodeURIComponent(eventId)}&live=not-yet`)'));
+  assert.ok(src.includes('const notYet = `/vendor-dashboard/on-the-day?event=${encodeURIComponent(eventId)}&live=not-yet`;'));
+  assert.ok(src.includes("'supplier_today')) redirect(notYet);"));
 });
 
 test('the ask is mounted on a screen that is NOT day-gated', () => {

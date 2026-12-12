@@ -16,21 +16,22 @@
  * whole screen in Guests › Seats › 3D already — the row sits in the thumb zone, above the bottom nav, never over the
  * middle of the room. 🔒 lib/maps-are-always-full-screen.test.ts
  *
- * 🔤 EVERY CONTROL HAS A WORD (owner 2026-11-20, "Yes, your picks"; drawing § 6): ONE row of three, the same size —
- * Walk in · Accents · View only. ▶ became "Walk in"; ✨ is "Accents" (the same sheet); 👁 Show ▾ and the "View only ⓘ"
- * became one "View only" button, which reads "Editing" while this person holds the seat plan's edit. It opens a card:
- * who is editing and "Take over" (the seat plan's OWN take-over, handed down — `seat-room-link.ts`; the room takes no
- * lock), then Switch to 2D, Show ▾ and what the ⓘ said. Walking around and walking everyone in keep their words on the
- * line above while the room plays. In Guests the thumb row's search walks a guest to their seat, so Guide me leaves the
- * row there; a room drawn on its own keeps it. 🔒 the-room-says-its-controls.test.ts
+ * 🔤 EVERY CONTROL HAS A WORD (owner 2026-11-20, "Yes, your picks"; drawing § 6): ONE row, the same size —
+ * Accents · View only. ✨ is "Accents" (the same sheet); 👁 Show ▾ and the "View only ⓘ" are one "View only" button. It
+ * opens a card: Switch to 2D, Show ▾ and what the ⓘ said. In Guests the thumb row's search walks a guest to their seat,
+ * so Guide me leaves the row there; a room drawn on its own keeps it. 🔒 the-room-says-its-controls.test.ts
+ *
+ * 🔄 NO WALK, NO EDIT (owner 10 Dec 2026, DECISION_LOG 13cee0bf: *"No need to travel around the 3d just rotatable so
+ * they see what their surrounding looks like."*). "Walk in", Walk around and Walk everyone in are gone; the room is
+ * turned, never travelled. The card no longer says who is editing nor offers Take over: 3D is for looking, and editing
+ * (and its lock) lives on the 2D plan and the List. While a guest is guided to their seat, the line above says Stop.
  */
 
 import { useState, type ReactNode } from 'react';
-import { ArrowLeftRight, Eye, Footprints, Navigation, Pencil, Play, Sparkles, Square, Users } from 'lucide-react';
+import { Armchair, ArrowLeftRight, Box, Eye, Navigation, Sparkles, Square } from 'lucide-react';
 import { formatCount } from '@/lib/format-number';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { ActionButton } from '@/components/action-button';
-import type { SeatRoomLock } from '@/app/dashboard/[eventId]/seating/_components/seat-room-link';
 
 /** One round glass tool: 44 px, a frame because it is pressable. */
 const TOOL =
@@ -39,20 +40,13 @@ const TOOL =
 const MAIN = `${TOOL} min-w-0 flex-1 basis-0 whitespace-nowrap`;
 
 export type RoomViewToolsProps = {
+  /** A guest is being guided to their seat (the room plays): the line above the row offers Stop. */
   playing: boolean;
-  onPlay: (on: boolean) => void;
-  walking: boolean;
-  onWalk: (on: boolean) => void;
-  crowdActive: boolean;
-  canWalkEveryone: boolean;
-  onWalkEveryone: () => void;
-  onClearCrowd: () => void;
+  onStop: () => void;
   /** 🧭 Guide me — pick a seated guest, watch them walk from the entrance to their seat (`seatApproachPath`). */
   guide: { options: readonly { key: string; label: string }[]; onPick: (guestId: string) => void; active: string | null };
   /** The thumb row's search does Guide me (Guests) — the row then leaves it out. */
   guideInSearch?: boolean;
-  /** The seat plan's edit lock, as the plan hands it down (Guests); null when no plan holds one here. */
-  lock?: SeatRoomLock | null;
   dancingCount: number;
   onClearFloor: () => void;
   sayHi: ReactNode;
@@ -69,47 +63,12 @@ export type RoomViewToolsProps = {
   onShow2d: () => void;
   /** The legend, the theme name and what the room is not drawing — the View only card's foot. */
   about: ReactNode;
+  /** 🪑 Seat plan 2b: "See from Table 5" · "The whole room" — the room from one table, or from above. Absent = no switch. */
+  seatView?: { label: string; atTable: boolean; toggle: () => void } | null;
 };
-
-/**
- * 🔒 The View only card's first line: who holds the seat plan's edit, and the plan's own "Take over" — or, when this
- * person holds it, that they do. After a press that did not take it (the holder is still active), it says so.
- */
-export function RoomLockLine({ lock, tried, onTakeOver }: { lock: SeatRoomLock; tried: boolean; onTakeOver: () => void }) {
-  if (lock.holding) {
-    return (
-      <p data-room-lock="mine" className="font-semibold">
-        You are editing. Seats change on the 2D plan.
-      </p>
-    );
-  }
-  if (lock.elsewhere) {
-    return (
-      <div data-room-lock="elsewhere" className="flex items-center gap-2">
-        <span className="min-w-0 flex-1">
-          <span className="block font-semibold [overflow-wrap:anywhere]">You’re editing in another window</span>
-          <span className="block text-xs text-ink/70">Edit here to change seats in this one.</span>
-        </span>
-        <ActionButton tone="brand" main icon={Pencil} label="Edit here" waiting={lock.waiting} onClick={onTakeOver} data-room-take-over="" />
-      </div>
-    );
-  }
-  return (
-    <div data-room-lock="" className="flex items-center gap-2">
-      <span className="min-w-0 flex-1">
-        <span className="block font-semibold [overflow-wrap:anywhere]">{lock.holder ?? 'Someone'} is editing</span>
-        <span className="block text-xs text-ink/70">{tried && !lock.waiting ? 'Still theirs. Take over works once they stop.' : 'Take over to change seats.'}</span>
-      </span>
-      <ActionButton tone="brand" main icon={Pencil} label="Take over" waiting={lock.waiting} onClick={onTakeOver} data-room-take-over="" />
-    </div>
-  );
-}
 
 export function RoomViewTools(p: RoomViewToolsProps) {
   const [viewOpen, setViewOpen] = useState(false);
-  /** "Take over" was pressed and the lock is still theirs — say so, never a press that looks like nothing happened. */
-  const [tried, setTried] = useState(false);
-  const lock = p.lock ?? null;
   const picked = [
     ...(p.showCloth ? ['cloth'] : []),
     ...(p.showAccents ? ['accents'] : []),
@@ -122,22 +81,10 @@ export function RoomViewTools(p: RoomViewToolsProps) {
     >
       {p.playing ? (
         <div className="flex flex-wrap gap-2" data-room-play-row="">
-          <button type="button" onClick={() => p.onWalk(!p.walking)} aria-pressed={p.walking} className={TOOL}>
-            <Footprints className="h-4 w-4" aria-hidden />
-            {p.walking ? 'Exit walk' : 'Walk around'}
+          <button type="button" onClick={p.onStop} className={TOOL} data-room-stop="">
+            <Square className="h-4 w-4" aria-hidden />
+            Stop
           </button>
-          {!p.walking ? (
-            <button
-              type="button"
-              onClick={p.crowdActive ? p.onClearCrowd : p.onWalkEveryone}
-              disabled={!p.crowdActive && !p.canWalkEveryone}
-              aria-pressed={p.crowdActive}
-              className={`${TOOL} disabled:opacity-40`}
-            >
-              <Users className="h-4 w-4" aria-hidden />
-              {p.crowdActive ? 'Clear the room' : 'Walk everyone in'}
-            </button>
-          ) : null}
           {p.dancingCount > 0 ? (
             <button type="button" onClick={p.onClearFloor} className={TOOL}>
               Sit everyone down · {formatCount(p.dancingCount)}
@@ -150,16 +97,6 @@ export function RoomViewTools(p: RoomViewToolsProps) {
         // A floating card over the room (a popover), not a section that opens in place: the press says so with
         // aria-haspopup, so it is not a hand-rolled fold (every-fold-reveals-on-open.test.ts).
         <div data-room-view-card="" role="dialog" aria-label="View only" className="sn-frame pointer-events-auto flex flex-col gap-2 p-3 text-sm text-ink">
-          {lock ? (
-            <RoomLockLine
-              lock={lock}
-              tried={tried}
-              onTakeOver={() => {
-                setTried(true);
-                lock.onTakeOver();
-              }}
-            />
-          ) : null}
           <span className="block text-ink/70">Editing happens in 2D — tables, seats and the floor.</span>
           <div className="flex flex-wrap items-center gap-2">
             <ActionButton tone="neutral" icon={ArrowLeftRight} label="Switch to 2D" onClick={p.onShow2d} data-room-show-2d="" />
@@ -183,11 +120,17 @@ export function RoomViewTools(p: RoomViewToolsProps) {
               dataAttr="data-room-show"
             />
           </div>
-          <span className="block text-xs text-ink/70">Drag to look around · pinch or scroll to zoom.</span>
+          <span className="block text-xs text-ink/70">Drag to turn the room · pinch or scroll to zoom.</span>
           <span className="block space-y-2 text-xs">{p.about}</span>
         </div>
       ) : null}
       <div data-room-tools-row="" className="flex items-center gap-2">
+        {p.seatView ? (
+          <button type="button" onClick={p.seatView.toggle} className={MAIN} data-room-seat-view={p.seatView.atTable ? 'table' : 'above'}>
+            {p.seatView.atTable ? <Box className="h-4 w-4" aria-hidden /> : <Armchair className="h-4 w-4" aria-hidden />}
+            {p.seatView.atTable ? 'The whole room' : `See from ${p.seatView.label}`}
+          </button>
+        ) : null}
         {p.guideInSearch ? null : (
           /* 🧭 GUIDE ME (owner 2026-11-01): the one test the view-only room runs — a guest's walk to their seat. In Guests
              the thumb row's search does it, so it is only here when the room is drawn on its own. */
@@ -212,10 +155,6 @@ export function RoomViewTools(p: RoomViewToolsProps) {
             dataAttr="data-room-guide"
           />
         )}
-        <button type="button" onClick={() => p.onPlay(!p.playing)} aria-pressed={p.playing} className={MAIN} data-room-walk-in="">
-          {p.playing ? <Square className="h-4 w-4" aria-hidden /> : <Play className="h-4 w-4" aria-hidden />}
-          {p.playing ? 'Stop' : 'Walk in'}
-        </button>
         {p.onAccents ? (
           <button type="button" onClick={p.onAccents} className={MAIN} data-room-accents="">
             <Sparkles className="h-4 w-4" aria-hidden />
@@ -224,17 +163,14 @@ export function RoomViewTools(p: RoomViewToolsProps) {
         ) : null}
         <button
           type="button"
-          onClick={() => {
-            setViewOpen((o) => !o);
-            setTried(false);
-          }}
+          onClick={() => setViewOpen((o) => !o)}
           aria-expanded={viewOpen}
           aria-haspopup="dialog"
           className={MAIN}
           data-room-view-only=""
         >
           <Eye className="h-4 w-4" aria-hidden />
-          {lock?.holding ? 'Editing' : 'View only'}
+          View only
         </button>
       </div>
     </div>

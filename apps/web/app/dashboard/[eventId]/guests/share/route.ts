@@ -162,7 +162,7 @@ export async function GET(req: Request, { params }: Params) {
         const groupLabel = new Map(groupsRead.groups.map((g) => [g.group_id, g.label]));
         const groupsOf = (id: string) =>
           (membersRead.memberships.get(id) ?? []).map((gid) => groupLabel.get(gid)).filter((l): l is string => Boolean(l)).sort();
-        const shown = guests.filter((g) => replyFilterMatches(g, filter.show));
+        const shown = guests.filter((g) => replyFilterMatches(g, filter.show, { tableOf }));
         const sections = rosterSections(shown, group, { roleNames, hasSides, groupsOf, tableOf, guestById: (id) => guests.find((g) => g.guest_id === id) });
         const reply = (g: GuestRow) => (g.rsvp_status === 'pending' && isToInvite(g) ? 'To invite' : RSVP_ROW_WORDS[g.rsvp_status]);
         built = {

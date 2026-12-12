@@ -181,13 +181,12 @@ const events: string[] = [];
 };
 if (typeof (globalThis as { Event?: unknown }).Event === 'undefined') (globalThis as unknown as { Event: unknown }).Event = class { constructor(public type: string) {} };
 
-test('a Style card tap: the page shows the picked style while the save is still on its way — and its ↺ does too', async () => {
+test('a Style card tap: the page shows the picked style while the save is still on its way', async () => {
   const s = stage();
   (globalThis as unknown as { document: unknown }).document = s.maker;
   const { styleTap } = await import('./maker-scene-look');
   const { makerRedrawSave, MAKER_CANVAS_REDRAW_EVENT } = await import('./maker-refresh');
   const { undoJournal } = await import('./maker-drawn-undo');
-  const { runDrawnUndo } = await import('./maker-undo-run');
   const { layScenePicture, takeScenePicturesOff } = await import('../app/[slug]/_components/scene-look-lay');
   const { findMakerSection } = await import('../app/[slug]/_components/maker-section-find');
   undoJournal.clear();
@@ -217,27 +216,7 @@ test('a Style card tap: the page shows the picked style while the save is still 
   await tap.saved;
   assert.ok(events.includes(MAKER_CANVAS_REDRAW_EVENT), 'the answered pick asks for the in-place redraw');
 
-  /* 3 — its ↺ is in the journal, and lays the BEFORE back while ITS save is still on its way */
-  const top = undoJournal.top();
-  assert.notEqual(top, 'barrier', 'a redraw-saved pick hands its inverse — never a barrier (the slow ↺)');
-  assert.ok(top);
-  s.setPhase('before the undo is answered');
-  let undoAnswered = false;
-  const drawn = runDrawnUndo({
-    send: async () => {
-      await new Promise((r) => setTimeout(r, 20));
-      undoAnswered = true;
-      return { ok: true, intent: 'undo', matched: true } as never;
-    },
-    truth: () => {},
-    answered: () => {},
-  });
-  assert.ok(drawn, 'the ↺ is drawn by the Maker itself (the fast path)');
-  const back = s.told.filter((m) => m.t === 'sceneLook').at(-1)!;
-  assert.equal(back.at, 'before the undo is answered');
-  assert.match(back.html ?? '', /data-look="boxes"/, 'the ↺ lays the BEFORE section back at once');
-  assert.equal(undoAnswered, false);
-
+  /* 3 — (the ↺ that laid the BEFORE back went with the Maker's Undo, owner 10 Dec 2026) */
   /* 4 — the server's render takes the picture off: the page's own section is back */
   takeScenePicturesOff(s.canvas as unknown as Document);
   assert.equal(s.canvas.querySelectorAll('[data-maker-look-copy]').length, 0);

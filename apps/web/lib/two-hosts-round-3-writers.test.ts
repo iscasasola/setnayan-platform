@@ -96,8 +96,8 @@ test('seating · booths and signs: a row this screen never saw is never deleted;
   assert.match(action, /floorItemsThisScreenChanged\('sign_id', base, signs\)/);
   assert.match(action, /\.delete\(\)\.eq\('event_id', eventId\)\.in\('booth_id', w\.remove\)/, 'a based save still deletes by "not in my list"');
   const editor = src('app/dashboard/[eventId]/seating/_components/seating-editor.tsx');
-  assert.match(editor, /fd\.set\(MERGE_BASE_FIELD, boothsPayload\(boothsBase\.current\)\);\s*await saveBooths\(fd\);/);
-  assert.match(editor, /fd\.set\(MERGE_BASE_FIELD, signsPayload\(signsBase\.current\)\);\s*await saveSigns\(fd\);/);
+  assert.match(editor, /fd\.set\(MERGE_BASE_FIELD, boothsPayload\(boothsBase\.current\)\);\s*const res = await saveBooths\(fd\);/);
+  assert.match(editor, /fd\.set\(MERGE_BASE_FIELD, signsPayload\(signsBase\.current\)\);\s*const res = await saveSigns\(fd\);/);
 });
 
 test('post event · saveEditorial: only the story keys THIS screen changed move, laid onto the row as it is when the write lands', () => {

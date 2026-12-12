@@ -818,6 +818,13 @@ test('boothPresenceLabel — an OPEN slot (no vendor) defaults to Setnayan promo
   assert.equal(SETNAYAN_BOOTH_PROMO_LABEL, 'SETNAYAN');
 });
 
+test('boothPresenceLabel — a custom booth prints its own name (decision 3, 9 Dec 2026)', () => {
+  assert.equal(boothPresenceLabel({ event_vendor_id: null, label: 'Photo wall', booth_type: 'custom' }), 'Photo wall');
+  // A station that is not custom stays a Setnayan slot, and a custom booth with no name has nothing to print.
+  assert.equal(boothPresenceLabel({ event_vendor_id: null, label: 'Front desk', booth_type: 'registration_desk' }), SETNAYAN_BOOTH_PROMO_LABEL);
+  assert.equal(boothPresenceLabel({ event_vendor_id: null, label: '  ', booth_type: 'custom' }), SETNAYAN_BOOTH_PROMO_LABEL);
+});
+
 test('boothPresenceLabel — an empty vendor id string is treated as unassigned', () => {
   // Defensive: only a truthy id links a booth; '' must fall to the promo default
   // (mirrors the editor/save-path, which nulls empty ids before persisting).

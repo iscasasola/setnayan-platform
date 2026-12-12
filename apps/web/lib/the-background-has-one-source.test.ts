@@ -423,7 +423,7 @@ const attr = (tag: string, name: string) => new RegExp(`\\s${name}="([^"]*)"`).e
 test('(9) a card is PHONE-SHAPED: a 3 : 4 portrait frame of a fixed width that can never grow, cropped where the page crops', async () => {
   const { renderToStaticMarkup } = await import('react-dom/server');
   const C = await import(`../${E}/background-cards`);
-  const P = await import(`../${E}/main-background-panel`);
+  const { StillOverSwatch } = await import('../components/still-over-swatch');
   // What the rendered card WEARS is what is measured: its classes, resolved against the stylesheet.
   const sizeOf = (classes: string[], what: string) => {
     const frames = classes.filter((c) => c === 'sn-phone-card');
@@ -439,7 +439,7 @@ test('(9) a card is PHONE-SHAPED: a 3 : 4 portrait frame of a fixed width that c
     ['a pattern card', { name: 'Dots', data: 'pattern:dots', on: false, onPick: () => {}, swatch: 'x', swatchSize: '12px 12px' }, null],
     ['a Pro video card with a long name', { name: 'Cinderella moonlit frost and more', data: 'loop:x', on: false, onPick: () => {}, swatch: '#000', pro: true, moving: true }, React.createElement(C.LoopPicture, { src: 'https://x.test/a.mp4' })],
     ['the Upload card', { name: 'Photo or video', data: 'upload', on: false, onPick: () => {}, swatch: '#fff', pro: true }, React.createElement(C.UploadPicture)],
-    ['a picture card', { name: 'Your photo', data: 'own:a', on: true, onPick: () => {}, swatch: '#fff' }, React.createElement(P.StillOverSwatch, { src: 'https://x.test/a.jpg', swatch: '#fff' })],
+    ['a picture card', { name: 'Your photo', data: 'own:a', on: true, onPick: () => {}, swatch: '#fff' }, React.createElement(StillOverSwatch, { src: 'https://x.test/a.jpg', swatch: '#fff' })],
   ] as const) {
     const html = renderToStaticMarkup(React.createElement(C.BgCard, props, child));
     const picture = /<span[^>]*data-bg-card-picture=""[^>]*>/.exec(html)?.[0] ?? '';
@@ -496,9 +496,9 @@ test('(9) a card is PHONE-SHAPED: a 3 : 4 portrait frame of a fixed width that c
   assert.ok(stills.filter((c) => /\{\.\.\.held\(active/.test(c)).length >= 5, 'a picture that can be ON the page is not cropped where the page crops it');
   for (const f of HUB_MAIN_FOCUSES) {
     const at = mainGroundPosition(f);
-    assert.match(renderToStaticMarkup(React.createElement(P.StillOverSwatch, { src: 'https://x.test/a.jpg', swatch: '#fff', position: at })), new RegExp(`style="object-position:${at}"`), `Focus ${f} does not reach the card`);
+    assert.match(renderToStaticMarkup(React.createElement(StillOverSwatch, { src: 'https://x.test/a.jpg', swatch: '#fff', position: at })), new RegExp(`style="object-position:${at}"`), `Focus ${f} does not reach the card`);
   }
-  assert.doesNotMatch(renderToStaticMarkup(React.createElement(P.StillOverSwatch, { src: 'https://x.test/a.jpg', swatch: '#fff' })), /object-position/);
+  assert.doesNotMatch(renderToStaticMarkup(React.createElement(StillOverSwatch, { src: 'https://x.test/a.jpg', swatch: '#fff' })), /object-position/);
 });
 
 /* ── (10) no cover photo, no card ─────────────────────────────────────── */

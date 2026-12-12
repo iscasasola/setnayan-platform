@@ -405,6 +405,44 @@ jobs:
         continue-on-error: true
         run: node scripts/lint-motion-raw.mjs
 
+      # ══ PHASE 4 DESIGN GUARDS, PR A (consolidation plan; owner 8 Dec 2026) ══
+      # Each is a per-file RATCHET at the day it was switched on — the mechanism of `Lint no new cards`, shared
+      # through apps/web/scripts/lib/file-ratchet.mjs. A file's count may fall, never rise, and a file not in the
+      # guard's baseline may hold none, so only NEW drift fails while Phase 8 moves the old screens. Baselines are
+      # generated (`--update-baseline`) by Ship only, and only to lock in a LOWER count.
+      #
+      # TYPE SCALE: no new hand-typed font size `text-[Npx]` — the scale is text-sn-* (CLAUDE.md § 3 "Type").
+      # apps/web/scripts/lint-type-scale.mjs · type-scale.baseline.txt.
+      - name: Lint type scale
+        id: guard_type_scale
+        continue-on-error: true
+        run: node apps/web/scripts/lint-type-scale.mjs
+
+      # NO SPINNER: no new `animate-spin`, `animate-pulse` or `Loader2` — loading is the skeleton (components/skeletons)
+      # and a busy button says its step in words (CLAUDE.md § 3 "Loading"). apps/web/scripts/lint-no-spinner.mjs.
+      - name: Lint no spinner
+        id: guard_no_spinner
+        continue-on-error: true
+        run: node apps/web/scripts/lint-no-spinner.mjs
+
+      # ONE CONFIRM: no new browser dialog — `window.confirm`, `alert`, `prompt` (or the bare globals) — a question is
+      # the house ConfirmDialog (useConfirm), a message is a toast. apps/web/scripts/lint-one-confirm.mjs.
+      - name: Lint one confirm
+        id: guard_one_confirm
+        continue-on-error: true
+        run: node apps/web/scripts/lint-one-confirm.mjs
+
+      # ROUTE BUDGET: Vercel refuses a deploy above 2,048 routes. The exact count (`Check Vercel route count`) needs
+      # the production build, which SKIPS on a draft — so the 6 Dec event-dashboard preview reached Vercel and was
+      # refused at 2,051 with nothing having counted it. This estimates the same sum from source in under a second
+      # (calibrated on main: estimate 1,849 vs build 1,838 — it reads high, the safe side) and fails at 1,950, the
+      # same line as the exact check. Not a ratchet: one number against one budget.
+      # apps/web/scripts/lint-route-budget.mjs.
+      - name: Lint route budget
+        id: guard_route_budget
+        continue-on-error: true
+        run: node apps/web/scripts/lint-route-budget.mjs
+
       # Protects the 2026-07-01 vendor-dashboard perf work (PRs #2529/#2533/#2543/
       # #2546). The layout re-renders server-side on every navigation, so a broad
       # `revalidatePath('/vendor-dashboard', 'layout')` (or global `'/', 'layout'`)
@@ -801,11 +839,13 @@ jobs:
         continue-on-error: true
         run: node --test scripts/migration-doctor.test.mjs
 
+      # + deploy-prod deploys exactly the commit it migrated, never main's tip
+      # (8 Dec 2026, f4ec586 served with its migration unapplied).
       - name: Unit-test the deploy drift doctor classifier
         id: req_mig_drift
         if: ${{ !cancelled() }}
         continue-on-error: true
-        run: node --test scripts/deploy-drift-doctor.test.mjs
+        run: node --test scripts/deploy-drift-doctor.test.mjs scripts/deploy-prod-pins-sha.test.mjs
 
       # The FEATURE REGISTER (spec corpus, FEATURE_REGISTER.md) is kept true by
       # scripts/feature-register-check.mjs: every route, catalogue SKU key and
@@ -926,6 +966,10 @@ jobs:
           BOOTH_POSTER: ${{ steps.guard_booth_poster.outcome }}
           DUP_RULE_BASELINE: ${{ steps.guard_dup_rule_baseline.outcome }}
           MOTION_RAW: ${{ steps.guard_motion_raw.outcome }}
+          TYPE_SCALE: ${{ steps.guard_type_scale.outcome }}
+          NO_SPINNER: ${{ steps.guard_no_spinner.outcome }}
+          ONE_CONFIRM: ${{ steps.guard_one_confirm.outcome }}
+          ROUTE_BUDGET: ${{ steps.guard_route_budget.outcome }}
           VENDOR_REVALIDATE: ${{ steps.guard_vendor_revalidate.outcome }}
           CHANGELOG_DIR: ${{ steps.guard_changelog_dir.outcome }}
           SERVER_ONLY: ${{ steps.guard_server_only.outcome }}
@@ -989,6 +1033,10 @@ jobs:
           check 'lint booth poster placement' "$BOOTH_POSTER"
           check 'lint duplicated-rule baseline' "$DUP_RULE_BASELINE"
           check 'lint motion raw timings'    "$MOTION_RAW"
+          check 'lint type scale'            "$TYPE_SCALE"
+          check 'lint no spinner'            "$NO_SPINNER"
+          check 'lint one confirm'           "$ONE_CONFIRM"
+          check 'lint route budget'          "$ROUTE_BUDGET"
           check 'lint vendor layout revalidate' "$VENDOR_REVALIDATE"
           check 'lint changelog fragment dir'  "$CHANGELOG_DIR"
           check 'lint server-only boundary'   "$SERVER_ONLY"
@@ -1386,7 +1434,8 @@ jobs:
       # (too_many_routes — 2026-09-23, 2026-09-26, 2026-10-02). The count is
       # only ever reported by Vercel when a deploy FAILS, so this step computes
       # it from the build above (calibrated against a real `vercel build`) and
-      # fails above 2,000. apps/web/scripts/check-vercel-route-count.mjs.
+      # fails above 1,950 (was 2,000 until 8 Dec 2026). Its early twin, `Lint route budget` in the guards
+      # job, estimates the same sum from source on drafts too. apps/web/scripts/check-vercel-route-count.mjs.
       - name: Check Vercel route count
         run: node apps/web/scripts/check-vercel-route-count.mjs
 

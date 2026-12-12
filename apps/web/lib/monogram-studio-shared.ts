@@ -26,7 +26,7 @@
  * editor garbage.
  */
 
-import { HOSTILE_SVG_PATTERNS } from './monogram-svg-safe';
+import { monogramSvgMarkupAllowed } from './monogram-svg-safe';
 import { STUDIO_FONT_KEYS, type StudioFontKey } from './monogram-studio-fonts';
 import { sanitizeLogoLayers, type LogoLayerMeta } from './logo-layers';
 
@@ -446,33 +446,9 @@ export function sanitizeStudioConfig(input: unknown): StudioConfig | null {
 
 const MAX_SVG_BYTES = 400_000;
 
-// Any of these anywhere → reject. paper.js exportSVG emits plain <path>/<g>
-// (+ basic shapes) with solid `fill`; none of these belong in the mark.
-const FORBIDDEN: RegExp[] = [
-  /<script/i,
-  /<foreignobject/i,
-  /<iframe/i,
-  /<embed/i,
-  /<object/i,
-  /<image/i,
-  /<use\b/i,
-  /<style/i,
-  /<animate/i,
-  /<set[\s>]/i,
-  /<a\b/i,
-  /\son\w+\s*=/i, // inline event handlers (onclick, onload, …)
-  /javascript:/i,
-  // Only fragment refs (#id, e.g. an internal clip) are inert. Any external
-  // reference (http, protocol-relative //, data:, blob:) → reject.
-  /(?:href|src)\s*=\s*["'](?!#)/i,
-  /url\(\s*["']?(?!#)/i,
-  // SEC-3 (2026-07-26): the list above is \s-separator-only and namespace-blind,
-  // so `<circle/onload=…>`, `<circle fill="x"onload=…>` and `<svg:script>` all
-  // walked straight through it. HOSTILE_SVG_PATTERNS is the hardened set the
-  // READ-time gate enforces; write and read must agree, or a couple saves a
-  // mark that then silently never renders. See lib/monogram-svg-safe.ts.
-  ...HOSTILE_SVG_PATTERNS,
-];
+// The element / attribute ALLOWLIST lives in lib/monogram-svg-safe.ts
+// (monogramSvgMarkupAllowed) and is the same rule the read gate applies, so a
+// mark this function stores is always a mark the guest pages will draw.
 
 /**
  * Returns the sanitized SVG string, or null if the input fails the allowlist.
@@ -489,11 +465,9 @@ export function sanitizeStudioSvg(raw: string): string | null {
   // `<!DOCTYPE svg [<!ENTITY xxe SYSTEM "file:///etc/passwd">]>`) stays and
   // then fails the startsWith('<svg') check below → rejected. Safe + permissive.
   svg = svg.replace(/^\s*<!DOCTYPE\s+[^[>]*>\s*/i, '').trim();
-  if (!svg.toLowerCase().startsWith('<svg')) return null;
-  if (!svg.toLowerCase().endsWith('</svg>')) return null;
-  for (const re of FORBIDDEN) {
-    if (re.test(svg)) return null;
-  }
+  // Comments (an Illustrator export opens with a "Generator" one) are inert; drop them, then check what is left.
+  svg = svg.replace(/<!--[\s\S]*?-->/g, '').trim();
+  if (!monogramSvgMarkupAllowed(svg)) return null;
 
   // viewBox is required for responsive scaling. The studio exports a tight box,
   // so x/y may be negative/decimal; only w/h must be positive.
@@ -507,7 +481,8 @@ export function sanitizeStudioSvg(raw: string): string | null {
     return `<svg${cleaned}>`;
   });
 
-  return svg;
+  // The stored bytes are what the read gate sees: check the normalized output too.
+  return monogramSvgMarkupAllowed(svg) ? svg : null;
 }
 
 

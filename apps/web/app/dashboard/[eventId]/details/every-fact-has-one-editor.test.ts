@@ -215,5 +215,5 @@ test('a saved row lands in the draft and counts in Apply', () => {
   }
   // …and the row shows the drafted value until it is applied.
   assert.match(PAGE, /const shown = overlayHubDraftEvent\(e, draft\);/);
-  assert.match(PAGE, /Waiting for Apply/);
+  assert.match(PAGE, /Waiting for Done/); // ✓ Apply became ✓ Done (owner 10 Dec 2026)
 });

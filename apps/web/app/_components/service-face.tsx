@@ -214,8 +214,8 @@ export function ServiceFace({
         data-service-face-layout="mall"
         className={
           framed
-            ? 'sn-frame sn-frame-flush relative flex h-full w-full min-w-0 flex-col overflow-hidden transition-shadow hover:shadow-m-lg'
-            : 'relative flex h-full min-w-0 flex-col'
+            ? 'sn-frame sn-frame-flush relative isolate flex h-full w-full min-w-0 flex-col overflow-hidden transition-shadow hover:shadow-m-lg'
+            : 'relative isolate flex h-full min-w-0 flex-col'
         }
       >
         <MallFaceBody
@@ -260,8 +260,8 @@ export function ServiceFace({
       data-service-face=""
       className={
         framed
-          ? 'sn-frame relative flex h-full w-full flex-col gap-2 p-3 transition-shadow hover:shadow-m-lg' // ✨ the frame (16 Nov 2026): white, the token lift, no line — pressable, it opens the Service card grown; 11 Nov "the card is the only frame"
-          : 'relative flex flex-col gap-2'
+          ? 'sn-frame relative isolate flex h-full w-full flex-col gap-2 p-3 transition-shadow hover:shadow-m-lg' // ✨ the frame (16 Nov 2026): white, the token lift, no line — pressable, it opens the Service card grown; 11 Nov "the card is the only frame"
+          : 'relative isolate flex flex-col gap-2'
       }
     >
       <div className="grid grid-cols-[80px_minmax(0,1fr)] items-start gap-x-3 gap-y-1">

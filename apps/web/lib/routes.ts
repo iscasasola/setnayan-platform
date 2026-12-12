@@ -1,6 +1,7 @@
 import { supplierChatHref } from '@/lib/upcoming-schedule-door';
 import { shopPath } from '@/lib/shop-address';
 import { papicCardHref } from '@/lib/papic-home-href';
+import type { SpecializedToolKey } from '@/lib/specialized-tools';
 
 /**
  * routes.ts — THE single source of truth for every URL in the Setnayan web app.
@@ -421,6 +422,8 @@ export const routes = {
         `/dashboard/${eventId}/vendors?tab=shortlist&open=${encodeURIComponent(tile)}`,
       /** My list with one category's Compare open (S8) — the service card's "Compare with N others" door (S6). */
       compareInList: (eventId: string, tile: string) => `/dashboard/${eventId}/vendors?tab=budget&compare=${encodeURIComponent(tile)}`,
+      /** My list — the suppliers this event is booking, each one's chat and page a press away (`?tab=budget`). */
+      myList: (eventId: string) => `/dashboard/${eventId}/vendors?tab=budget`,
       categories: (eventId: string) => `/dashboard/${eventId}/vendors/categories`,
       packages: {
         detail: (eventId: string, bookingId: string) => `/dashboard/${eventId}/vendors/packages/${bookingId}`,
@@ -448,6 +451,10 @@ export const routes = {
   /** The public Live Watch page — where "Try the control room with two phones" opens a fresh demo (A1-032). */
   liveWatch: () => `/panood`,
   guest: {
+    /** 🪪 The guest's avatar maker (`guestAvatarsEnabled`). */
+    avatar: (slug: string) => `/${slug}/avatar`,
+    /** 👥 "Everyone who will be there" — guests and hosts only (`app/[slug]/everyone`). */
+    everyone: (slug: string) => `/${slug}/everyone`,
     findSeat: (slug: string) => `/${slug}/find-seat`,
     home: (slug: string) => `/${slug}`,
     livePulse: (slug: string) => `/${slug}/live-pulse`,
@@ -482,6 +489,19 @@ export const routes = {
     success: (eventId: string) => `/join/${eventId}/success`,
   },
   login: () => `/login`,
+  /**
+   * 🔐 The sign-in code step (two-step sign-in, plan #8879 § 3.5): after a password sign-in on an account that has an
+   * authenticator, the six digits are asked here. `next` keeps where the sign-in was going; `setup` says the account
+   * has no authenticator yet and a page asked for a strong session (`requireStrongSession`).
+   */
+  /** The sign-in code step. `setup`: the account has no authenticator yet. `check`: the two-step gate could not check
+   *  this sign-in (lib/auth/two-step-gate.ts), so the step opens on "Couldn't check" + Try again, never forwarding. */
+  loginCode: (next = '/', setup = false, check = false) => {
+    const q = [setup ? 'setup=1' : '', check ? 'check=1' : '', next !== '/' ? `next=${encodeURIComponent(next)}` : '']
+      .filter(Boolean)
+      .join('&');
+    return q ? `/login/code?${q}` : `/login/code`;
+  },
   onboarding: {
     wedding: () => `/onboarding/wedding`,
   },
@@ -609,8 +629,9 @@ export const routes = {
       index: () => `/vendor-dashboard/shop`,
       // 🏅 Every badge, its seven steps and what is left (owner 23 Nov 2026).
       badges: () => `/vendor-dashboard/shop/badges`,
-      /** 🛠 A maker that opens over Shop on arrival (`shop-makers.tsx` reads `?maker=`): Card forms · Offers · Templates. */
-      maker: (maker: 'forms' | 'offers' | 'templates') => `/vendor-dashboard/shop?maker=${maker}`,
+      /** 🛠 A maker that opens over Shop on arrival (`shop-makers.tsx` reads `?maker=`): Card forms · Offers · Templates ·
+       *  any widget whose own panel opens over Shop (`WIDGETS_OPEN_OVER_SHOP`: Toolkit › <widget> › Open). */
+      maker: (maker: 'forms' | 'offers' | 'templates' | SpecializedToolKey) => `/vendor-dashboard/shop?maker=${maker}`,
       // 📊 Analytics + Track record, the Shop's Business tile (five tabs, owner 1 Dec 2026).
       business: () => `/vendor-dashboard/shop/business`,
       // 📣 My QRs · prints · gifts, the Shop's Promote tile.
@@ -628,6 +649,8 @@ export const routes = {
     team: () => `/vendor-dashboard/team`,
     /** 🪪 Getting Verified: Your details › Your documents, where `/verify` forwards. */
     verify: () => `/vendor-dashboard/profile#docs`,
+    /** 🏬 Your details › Where you work — the branches (owner 8 Dec 2026: a branch request lands here). */
+    branches: () => `/vendor-dashboard/profile#where`,
     website: () => `/vendor-dashboard/website`,
   },
   wall: {

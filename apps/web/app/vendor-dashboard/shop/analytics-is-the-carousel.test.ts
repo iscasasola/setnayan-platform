@@ -18,9 +18,10 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { stripComments } from '@/lib/strip-comments';
+import { legacyRedirectTarget } from '@/lib/legacy-redirects';
 import { ONE_ANALYTICS_HREF, SHOP_SEGMENT_HREF } from './_components/shop-sections';
 import { CARD_ORDER, FIXED_WINDOW } from '../performance/_components/analytics-cards';
 
@@ -30,7 +31,6 @@ const read = (rel: string) => stripComments(readFileSync(join(WEB, rel), 'utf8')
 const PAGE = read('app/vendor-dashboard/shop/page.tsx');
 const CAROUSEL = read('app/vendor-dashboard/performance/_components/analytics-carousel.tsx');
 const SECTION = read('app/vendor-dashboard/performance/_components/one-analytics-section.tsx');
-const OLD_PAGE = read('app/vendor-dashboard/performance/page.tsx');
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
@@ -91,8 +91,11 @@ test('4 · the old Analytics page lands on the carousel; doors go straight there
   assert.equal(ONE_ANALYTICS_HREF, '/vendor-dashboard/shop/business');
   assert.equal(SHOP_SEGMENT_HREF.insights, ONE_ANALYTICS_HREF, 'the Shop › Analytics segment does not open the carousel');
   assert.match(CAROUSEL, /id="analytics"/, 'the carousel lost its #analytics anchor');
-  assert.match(OLD_PAGE, /redirect\(ONE_ANALYTICS_HREF\)/, 'the old address no longer lands on the carousel');
-  assert.doesNotMatch(OLD_PAGE, /from '@\/lib\/supabase|\.from\(|\.rpc\(/, 'the old Analytics page reads again — a second Analytics');
+  // The old address is a row of the one redirect list since consolidation Phase 3 (8 Dec 2026): no page, so it cannot
+  // read again and become a second Analytics.
+  assert.equal(legacyRedirectTarget('/vendor-dashboard/performance'), ONE_ANALYTICS_HREF, 'the old address no longer lands on the carousel');
+  assert.equal(existsSync(join(WEB, 'app/vendor-dashboard/performance/page.tsx')), false, 'the old Analytics page draws again — a second Analytics');
+  assert.equal(legacyRedirectTarget('/vendor-dashboard/demand', '?tab=x&from=y'), `${ONE_ANALYTICS_HREF}?from=y`, '/demand no longer goes straight to the carousel');
   const bounced = APP_FILES.filter((f) => !f.endsWith(join('performance', 'page.tsx')))
     // A DOOR (a link, a redirect, a push) — not the Shop row's activeMatch list, which still lights Shop on the old URL.
     .filter((f) => /(?:href[=:]\s*\{?\s*|redirect\(\s*|push\(\s*)['"`]\/vendor-dashboard\/performance\b/.test(stripComments(readFileSync(f, 'utf8'))))

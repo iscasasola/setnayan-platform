@@ -27,6 +27,8 @@ import {
 } from '@/lib/offline-copies';
 
 type SaveAnswer = { ok: boolean; savedAt: number | null; failed: string[]; dev?: boolean; refused?: boolean };
+/** 📶 M7: the worker's early note — the `first` pages are kept and the registry names them; the rest still saving. */
+type FirstAnswer = SaveAnswer & { first: true };
 
 /** Rendering four pages on venue Wi-Fi can be slow; past this the save is reported as not landed. */
 const SAVE_TIMEOUT_MS = 90_000;
@@ -63,7 +65,28 @@ export async function readKept(viewer: string, eventId: string, paths: readonly 
   }
 }
 
-export async function askWorker(data: Record<string, unknown>): Promise<SaveAnswer | null> {
+/**
+ * 📶 M7: are these pages really in Cache Storage — each one's own entry, not only the registry's word for it? Asked
+ * before the mark says "Saved" on the worker's early note. Keys are the bare addresses the hub asks with; anything else
+ * (or a read that throws) is "not held", and the mark simply waits for the final answer.
+ */
+export async function pagesHeld(paths: readonly string[]): Promise<boolean> {
+  try {
+    if (paths.length === 0 || !(await caches.has(OFFLINE_COPIES_CACHE))) return false;
+    const cache = await caches.open(OFFLINE_COPIES_CACHE);
+    for (const p of paths) {
+      if (!(await cache.match(new URL(p, window.location.origin).href))) return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function askWorker(
+  data: Record<string, unknown>,
+  onFirst: ((answer: FirstAnswer) => void) | null = null,
+): Promise<SaveAnswer | null> {
   if (!workerSupported()) return null;
   const sw = navigator.serviceWorker;
   const ready = await Promise.race([
@@ -76,8 +99,14 @@ export async function askWorker(data: Record<string, unknown>): Promise<SaveAnsw
     const channel = new MessageChannel();
     const timer = window.setTimeout(() => resolve(null), SAVE_TIMEOUT_MS);
     channel.port1.onmessage = (e: MessageEvent) => {
+      const answer = (e.data ?? null) as (SaveAnswer & { first?: boolean }) | null;
+      // 📶 M7: the early note is not the answer — the save goes on; only the final message settles it.
+      if (answer?.first === true) {
+        onFirst?.(answer as FirstAnswer);
+        return;
+      }
       window.clearTimeout(timer);
-      resolve((e.data ?? null) as SaveAnswer | null);
+      resolve(answer);
     };
     try {
       target.postMessage(data, [channel.port2]);
@@ -111,6 +140,7 @@ export function useOfflineCopy({
   eventDate,
   eventEndDate = null,
   paths,
+  first = null,
   auto = true,
   version = null,
 }: {
@@ -119,6 +149,12 @@ export function useOfflineCopy({
   eventDate: string | null;
   eventEndDate?: string | null;
   paths: readonly string[];
+  /**
+   * 📶 M7: the pages this screen is ON (a subset of `paths`; the guest hub's are `guestHubFirstPaths`). The worker keeps
+   * them first and says so; the mark reads "Saved" once Cache Storage holds them (`readKept` + `pagesHeld`), while the
+   * rest finish quietly. Absent: the mark waits for every page, as before.
+   */
+  first?: readonly string[] | null;
   auto?: boolean;
   /**
    * 🧾 The version of what this page drew (`copyVersionOf`, rendered as `data-sn-copy-version`). A kept copy whose
@@ -137,6 +173,7 @@ export function useOfflineCopy({
   const [onCopy, setOnCopy] = useState<number | null>(null);
   const busy = useRef(false);
   const key = paths.join('|');
+  const firstKey = first && first.length > 0 ? first.join('|') : '';
   const open = offlineSavingOpen(eventDate, now, eventEndDate);
 
   const save = useCallback(
@@ -150,16 +187,36 @@ export function useOfflineCopy({
       }
       busy.current = true;
       setPhase('saving');
+      // 📶 M7: set once the final answer is in — an early note that lands after it never overrides what it said.
+      let settled = false;
+      const firstPaths = firstKey ? firstKey.split('|') : [];
+      const onFirst = firstPaths.length
+        ? async () => {
+            const kept = await readKept(viewer, eventId, firstPaths, version);
+            // Never "Saved" on the worker's word alone: the registry must name these pages (of this version) AND each
+            // page's own entry must be in Cache Storage.
+            if (kept.savedAt === null || kept.stale || !(await pagesHeld(firstPaths)) || settled) return;
+            setSavedAt(kept.savedAt);
+            setStale(false);
+            setNow(Date.now());
+            setPhase('saved');
+          }
+        : null;
       try {
-        const answer = await askWorker({
-          type: 'OFFLINE_SAVE',
-          viewer,
-          eventId,
-          until,
-          paths: key.split('|'),
-          force,
-          ...(version ? { version } : {}),
-        });
+        const answer = await askWorker(
+          {
+            type: 'OFFLINE_SAVE',
+            viewer,
+            eventId,
+            until,
+            paths: key.split('|'),
+            ...(firstPaths.length ? { first: firstPaths } : {}),
+            force,
+            ...(version ? { version } : {}),
+          },
+          onFirst ? () => void onFirst() : null,
+        );
+        settled = true;
         const kept = await readKept(viewer, eventId, key.split('|'), version);
         setSavedAt(kept.savedAt);
         setStale(kept.stale);
@@ -174,7 +231,7 @@ export function useOfflineCopy({
         busy.current = false;
       }
     },
-    [viewer, eventId, eventDate, eventEndDate, key, version],
+    [viewer, eventId, eventDate, eventEndDate, key, firstKey, version],
   );
 
   useEffect(() => {

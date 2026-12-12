@@ -92,7 +92,10 @@ export function EventTypePicker({
   groupTypeKeys,
   initialSubjectId,
   dateExempt = false,
+  firstRun = false,
 }: {
+  /** 🧭 A brand-new account's first pick — Step 2 of the guided first login: the subtitle is cut (drawing § Step 2). */
+  firstRun?: boolean;
   types: EventTypeRow[];
   /** Budget feel-bands for the optional budget picker on the inline (non-wedding)
    *  create form. Server-fetched (getBudgetBands) so it matches onboarding. */
@@ -347,7 +350,8 @@ export function EventTypePicker({
   const heading = (
     <header className="mb-8 space-y-2">
       <h1 className="sn-h1">What kind of event are you planning?</h1>
-      <p className="text-base text-ink/75">Tap a type to begin.</p>
+      {/* 🧭 In the guided first login the line is cut: it repeats the title (drawing § Step 2). */}
+      {firstRun ? null : <p className="text-base text-ink/75">Tap a type to begin.</p>}
     </header>
   );
 

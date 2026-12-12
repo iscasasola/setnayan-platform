@@ -30,6 +30,7 @@ import { venueWindowOf, venueWindowWords, windowSetByWords } from '@/lib/venue-w
 import type { ChapterCount } from '@/lib/invitation-chapters';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { afterPageArrives, fadeIn } from '@/lib/page-arrival';
 import { ChevronDown, Clock, Eye, EyeOff, Pencil, Plus, Settings, Trash2, X } from 'lucide-react';
 import { ActionButton, actionButtonClass } from '@/components/action-button';
 import { useThumbRoom } from '@/lib/thumb-room';
@@ -1427,9 +1428,17 @@ function ChapterPage({
 /** The chapter page's thumb row — Edit, in the thumb zone above the bottom nav (the prototype's `thumb()`). */
 function ChapterThumbRow({ onEdit, onAddMoment, phoneHidden = false }: { onEdit: () => void; onAddMoment: () => void; phoneHidden?: boolean }) {
   const [host, setHost] = useState<HTMLElement | null>(null);
-  useEffect(() => setHost(document.body), []);
+  // Drawn once the page has arrived (lib/page-arrival.ts), then a Quick fade — never over a page still entering.
+  useEffect(() => afterPageArrives(() => setHost(document.body)), []);
   const rowRef = useRef<HTMLDivElement>(null);
   useThumbRoom(rowRef);
+  const rise = useRef(false);
+  useEffect(() => {
+    const el = rowRef.current;
+    if (!host || !el || rise.current) return;
+    rise.current = true;
+    fadeIn(el);
+  }, [host]);
   if (!host) return null;
   return createPortal(
     <div

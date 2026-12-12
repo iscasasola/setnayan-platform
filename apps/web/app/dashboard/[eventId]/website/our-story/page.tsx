@@ -28,6 +28,7 @@ import { HUB_MOTION_PRESET_LABEL } from '@/lib/hub-canvas';
 import { INVITE_THEMES } from '@/lib/invite-themes';
 import { resolveHubTheme } from '@/app/[slug]/_lib/hub-look';
 import { loveStoryPartners, resolveMoments } from '@/lib/love-story-moments';
+import { loveStoryKept } from '@/lib/first-run-path';
 import { readOurEventsOffer } from './_components/our-events-offer';
 import { photosFromOtherEvents } from './_components/our-events-rule';
 import { readHubDraft } from '@/lib/hub-draft-store';
@@ -79,11 +80,15 @@ export default async function OurStoryEditorPage({
     maker?: string;
     /** `1` = …and that Maker is the new one, whose Studio draws the moments as rows (handed in by the launch page). */
     studio?: string;
+    /** 🧭 `1` = the guided first login's Love Story stops (Home's pinned row while the run is on): this page, not the
+        Maker's door — the run's tips cannot ring inside the Maker (drawing § Steps 8–9). */
+    run?: string;
   }>;
 }) {
   const { eventId } = await params;
   const search = await searchParams;
   const inMaker = search.maker === '1';
+  const inRun = !inMaker && search.run === '1';
   /* 🧭 Studio › Love Story never draws the "Pick from our events" block below — its photo slots ask for the pair's
      other events only when that is opened (`intent=offer`). So this page does not read them for it. */
   const inStudio = inMaker && search.studio === '1';
@@ -138,6 +143,17 @@ export default async function OurStoryEditorPage({
       </TimelineReadProblem>
     );
   }
+  /* 🧭 …and in the guided first login's stops the same: what broke, what survived, Try again — and the run's card says
+     the step did not load (`data-spot-failed`, drawing § Failed) instead of ringing empty space. */
+  if (inRun && (eventError || membershipError)) {
+    return (
+      <div data-spot-failed="">
+        <TimelineReadProblem title="We could not load your Love Story">
+          Your event and your answers are saved.
+        </TimelineReadProblem>
+      </div>
+    );
+  }
   if (!event) redirect(`/dashboard/${eventId}`);
   // Couple-only, like the website hub (moderators are read-only on events —
   // the form would silently no-op for them).
@@ -151,7 +167,7 @@ export default async function OurStoryEditorPage({
      Event Hub whose type has two named people (`detailsItemApplies`, the rule
      the guest page draws the story by) — this address lands there, carrying a
      save's flash. Anywhere else this page stays as it was. */
-  if (!inMaker && (await eventWordsForEvent(eventId)).twoPeople && (await detailsIsTheDoor(supabase, eventId, user.id))) {
+  if (!inMaker && !inRun && (await eventWordsForEvent(eventId)).twoPeople && (await detailsIsTheDoor(supabase, eventId, user.id))) {
     redirect(
       detailsDoorHref(eventId, 'love-story', {
         saved: search.saved,
@@ -334,8 +350,8 @@ export default async function OurStoryEditorPage({
               <CheckCircle2 aria-hidden className="h-4 w-4" strokeWidth={1.75} />
               {search.drafted === '1'
                 ? search.slotted
-                  ? `Slotted into ${search.slotted.slice(0, 80)} — in your draft. Guests see it after you press Apply in the Event Hub Maker.`
-                  : 'Saved to your draft. Guests see it after you press Apply in the Event Hub Maker.'
+                  ? `Slotted into ${search.slotted.slice(0, 80)} — in your draft. Guests see it after you tap Done in the Event Hub Maker.`
+                  : 'Saved to your draft. Guests see it after you tap Done in the Event Hub Maker.'
                 : search.slotted
                   ? `Slotted into ${search.slotted.slice(0, 80)} — live on your Event Hub.`
                   : 'Saved — your story is live on your Event Hub.'}
@@ -355,10 +371,10 @@ export default async function OurStoryEditorPage({
             ? 'We could not read your draft, so this shows what guests see now.'
             : 'You are editing your draft — guests still see your live story.'}{' '}
           {inMaker ? (
-            draftReadFailed ? null : 'Press Apply when it is ready.'
+            draftReadFailed ? null : 'Tap Done when it is ready.'
           ) : (
             <a href={`${base}/launch`} className="font-semibold text-ink underline underline-offset-4">
-              {draftReadFailed ? 'Open the Event Hub Maker' : 'Apply it in the Event Hub Maker'}
+              {draftReadFailed ? 'Open the Event Hub Maker' : 'Finish it in the Event Hub Maker'}
             </a>
           )}
         </p>
@@ -371,7 +387,15 @@ export default async function OurStoryEditorPage({
           <LoveStoryBook {...bookProps} moments={moments} since={since} />
         </InMakerLiveBook>
       ) : (
-        <LoveStoryBook {...bookProps} moments={moments} since={since} />
+        /* 🧭 THE KEPT MARKER (`story-kept`): drawn once a moment WITH WORDS is kept — the guided first login's last stop
+           ends on it ("You're set 🎉"), never on the press; a year alone is not enough (`loveStoryKept`). It carries the
+           Event Hub's address for the finale's "See your Event Hub". */
+        <div
+          data-tour={loveStoryKept(moments) ? 'story-kept' : undefined}
+          data-spot-href={event.slug ? publicEventPath(event.slug) : undefined}
+        >
+          <LoveStoryBook {...bookProps} moments={moments} since={since} run={inRun} />
+        </div>
       )}
 
       {/* In the Maker these words sit BESIDE the page (the editor's Story row). */}

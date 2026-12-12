@@ -515,7 +515,7 @@ export function ElementSheet({
         <InfoTip label="" ariaLabel="About this part" align="end">
           Changes this part only — the rest keeps the Event Hub&rsquo;s look. Until you choose, it wears the
           Event Hub font and colour and moves with its scene.
-          {ownsPro || hidePro ? '' : ' Animation comes with Event Pro — try it here; it goes live when you Apply with it.'}
+          {ownsPro || hidePro ? '' : ' Animation comes with Event Pro — try it here; it goes live when you tap Done with it.'}
         </InfoTip>
         <button
           type="button"

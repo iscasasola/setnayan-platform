@@ -111,7 +111,7 @@ type Extra = { t: string; d: string; paid?: boolean };
 
 /** Everything else, kept — the breadth, in one quiet list. */
 const EVERYTHING_ELSE: readonly Extra[] = [
-  { t: 'Face tagging', d: 'A guest adds a selfie once and their photos find them. Anyone who skips it is never matched.' },
+  { t: 'Tag who’s in it', d: 'Hold a guest’s invitation QR in the shot and the photo reaches them, under Memories of you.' },
   { t: 'Face blocking', d: 'Anyone can ask not to be shown. We blur the picture itself, and if the blurring fails it does not go up at all.' },
   { t: 'Nothing unscreened is ever shown', d: 'Every photo is checked before it can appear, and that cannot be switched off.' },
   { t: 'Photo challenges', d: 'Little missions for the room — a written library to choose from, or write your own.' },

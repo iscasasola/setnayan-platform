@@ -17,6 +17,7 @@ import './_components/pinned-row/pin-glide.css';
 import './_components/pinned-row/pin-fold.css';
 import './_components/collapsing-top/collapsing-top.css';
 import './_components/fold.css';
+import './_components/panels/panel-body.css';
 import './service-icons.css';
 import './signature-moments.css';
 import './_components/chat-tools.css';
@@ -31,6 +32,7 @@ import { OfflineDaemonMount } from './_components/offline-daemon-mount';
 import { NavProgress } from './_components/nav-progress';
 import { PhotoArrives } from './_components/photo-arrives';
 import { NavSlideController } from './_components/nav/nav-slide-controller';
+import { PressCutsThroughSlides } from './_components/press-cuts-through-slides';
 import { AppInitSplash } from './_components/app-init-splash';
 import { SdFace } from '@/components/sd-loader/sd-face';
 import { LOADER_STEPS } from '@/components/sd-loader/loader-steps';
@@ -63,6 +65,7 @@ import { scheduleBookingFeeMintingStamp } from '@/lib/booking-fee-minting-stamp.
 import { orgSameAs } from '@/lib/seo/org-same-as';
 import { envFlagEnabled } from '@/lib/env-flag';
 import { siteOrigin } from '@/lib/site-origin';
+import { jsonLdText } from '@/lib/json-ld';
 
 /**
  * App cold-start ("initialization") splash gate — owner 2026-06-07.
@@ -703,7 +706,7 @@ export default async function RootLayout({
         */}
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd) }}
+          dangerouslySetInnerHTML={{ __html: jsonLdText(organizationJsonLd) }}
         />
         {supabaseOrigin ? (
           <>
@@ -765,6 +768,9 @@ export default async function RootLayout({
             tab taps. No-op on desktop / reduced-motion / unsupported browsers,
             and never touches the locked BottomNav. See nav-slide-controller.tsx. */}
         <NavSlideController />
+        {/* 👆 A press while any page slide runs ends the slide and reaches the button under it (owner 9 Dec 2026: "it is
+            on the second click before I see them respond"). See lib/press-cuts-through-a-slide.ts. */}
+        <PressCutsThroughSlides />
         {/*
           DemoModeBanner is admin-only and now a CLIENT component: it reads a
           non-httpOnly presence-hint cookie and, only when present, fetches the

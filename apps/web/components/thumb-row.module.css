@@ -66,6 +66,9 @@
 .dock[data-on='true'] { transform: none; }
 @media (prefers-reduced-motion: reduce) { .dock { transition: none; } }
 .deskLine { margin: 0 0 16px; }
+/* Inside a sheet or a risen screen (`InSheet`): the row stands at the foot of the sheet's own scroll, in the sheet's
+   layer — never on <body> under it. */
+.sheetLine { position: sticky; bottom: 0; z-index: var(--sn-z-raised); margin-top: 12px; padding: 10px 0 max(10px, env(safe-area-inset-bottom, 0px)); }
 /* A shipped component in a seat (ThumbNode): the field seat's glass draws the pill, so the component's own pill,
    fill and ring give way; the main-verb seat draws its ActionButton as the 44 terracotta round, word as its name. */
 .fieldNode { padding: 0; }
@@ -148,11 +151,9 @@
 @media (max-width: 360px) { .field > :global([data-search-add-icon]) { margin-left: -10px; } }
 .row:not([data-search-force='open']) > [data-thumb-seat='field']:not(:focus-within):has(input[type='search']:placeholder-shown) > :global([data-search-add-icon]),
 .row[data-search-force='rest'] > [data-thumb-seat='field']:has(input[type='search']) > :global([data-search-add-icon]) { margin: 0; }
-/* 👉 DRAG THE BOX RIGHT TO ADD (owner 20 Nov 2026, Guests redesign pick 1; drawing `.box.add` · `.kind`). While it adds,
-   the box is ringed in the add colour (the morph's own `--color-mulberry`, the drawing's CTA), and its right end is the
-   small "Guest ▾" pick in the CTA's tint. The box follows a drag a short way (`translate`, written by the drag), and
-   settles back on the motion standard's Quick · Settle. A drag never selects the words. */
-.field[data-drag-add] { touch-action: pan-y; transition: translate var(--sn-m-quick) var(--sn-m-settle); }
+/* ➕ WHILE IT ADDS (Guests redesign pick 2, 20 Nov 2026; drawing `.box.add` · `.kind`): the box is ringed in the add
+   colour (the morph's own `--color-mulberry`, the drawing's CTA — a hairline, not a fill), and its right end is the small
+   "Guest ▾" / "Walk ▾" pick, neutral (below). The box is never dragged (owner 10 Dec 2026, ruling R1). */
 .row[data-thumb-row] > .field[data-search-mode='add'] { box-shadow: inset 0 0 0 1.5px rgb(var(--color-mulberry)), var(--sn-sh-float); }
 .row[data-riding] > [data-thumb-seat='field'][data-search-mode='add'] { box-shadow: inset 0 0 0 2px rgb(var(--color-mulberry)); }
 .kind { flex: 0 0 auto; display: inline-flex; align-items: center; margin: 0 -6px 0 0; }
@@ -160,9 +161,28 @@
 .kind :global(button) { height: 44px; min-height: 44px; padding: 0; background: transparent; border: 0; border-radius: var(--m-r-full); }
 .kind :global([data-kind-face]) {
   display: inline-flex; align-items: center; gap: 4px; height: 36px; border-radius: var(--m-r-full); padding: 0 10px 0 12px;
-  background: rgb(var(--color-mulberry) / 0.08); color: rgb(var(--color-mulberry)); font-size: 13px; font-weight: 600; white-space: nowrap;
+  background: rgb(var(--color-ink) / 0.06); color: rgb(var(--color-ink)); font-size: 13px; font-weight: 600; white-space: nowrap;
 }
-@media (prefers-reduced-motion: reduce) { .field[data-drag-add] { transition: none; } }
+/* 🎨 ONE TERRACOTTA FILL PER SCREEN (owner 10 Dec 2026, house standard: *"too many similar colored buttons. hard to
+   differentiate."*): while the box adds, the bar's "＋ Add" is the one fill. The typed words and the "Guest ▾" pick are
+   ink — the pick on the 6 % ink wash above. The icon's 🔍＋ → ＋ morph keeps its colour, untouched in
+   `search-add.module.css` (owner ruling R2, pinned by hash); only the words typed in THIS row are set back to ink here. */
+.field[data-search-mode='add'] .input { color: rgb(var(--color-ink)); caret-color: rgb(var(--color-ink)); }
+/* 🔤 WHAT RIDES ON THE ROW WHILE THE BOX ADDS (`ThumbField.above` — Guests' word bar, drawing
+   `guests-add-box-2026-12-10`): a floating surface just above the row, gutter to gutter of the row, on the page's paper
+   with a hairline and the float shadow (floating overlays may cast one — DESIGN.md rule 4). It rides the keyboard with
+   the row. It rises in (8 px + fade) on Quick · Settle and leaves the same way; with reduced motion it only appears. */
+.row:has(> .above) { position: relative; }
+.above {
+  position: absolute; left: 0; right: 0; bottom: calc(100% + var(--sn-space-2)); z-index: 1;
+  border-radius: var(--m-r-lg); background: var(--m-paper);
+  box-shadow: 0 0 0 1px rgb(var(--color-ink) / 0.1), var(--sn-sh-float);
+  animation: thumb-above-in var(--sn-m-quick) var(--sn-m-settle) both;
+}
+.above[data-leaving] { animation: thumb-above-out var(--sn-m-quick) var(--sn-m-settle) both; pointer-events: none; }
+@keyframes thumb-above-in { from { opacity: 0; translate: 0 8px; } to { opacity: 1; translate: 0 0; } }
+@keyframes thumb-above-out { from { opacity: 1; translate: 0 0; } to { opacity: 0; translate: 0 8px; } }
+@media (prefers-reduced-motion: reduce) { .above, .above[data-leaving] { animation: none; } }
 /* 🎞 FROM JUST THE ICON TO THE WHOLE ROW (owner 21 Nov 2026; Fable's drawing `search_icon_grows_2026-11-21_fable.html`,
    played by `app/_components/search-grows.ts`):
    · the pill's glass turns to the open field's cream and accent ring in Quick on Settle, not at once;

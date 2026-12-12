@@ -6,6 +6,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { requireAdminAction } from '@/lib/admin/require-admin';
 import { requireAdminCan } from '@/lib/admin/can.server';
 import { BOOKING_FEE } from '@/lib/booking-fee';
+import { formatPhp } from '@/lib/php';
 import { VENDOR_BOOKING_FEES_PATH } from '@/lib/vendor-booking-fees';
 import {
   PAPIC_ANCHOR_SHOTS,
@@ -79,11 +80,12 @@ function parsePct(raw: FormDataEntryValue | null): number | null {
 // ═══════════════════════════════════════════════════════════════════════════
 
 /**
- * The three numbers the owner ruled his: the head rate, the band ceiling and
- * the tail rate.
+ * The four numbers the owner ruled his: the head rate, the band ceiling, the
+ * tail rate and — owner 2026-12-09, "make it a setting beside the other four" —
+ * the minimum (`booking_fee_min_php`).
  *
- * 🔒 The ₱50 floor and the no-cap rule are NOT here. He ruled on the taper and
- * did not rule on those; they stay fixed in `BOOKING_FEE`. The screen says so.
+ * 🔒 The lock (`booking_fee_cap_php`) is not written here; it is shown under the
+ * form. A minimum above the lock is refused: the fee could then never be paid.
  *
  * ⚠ THIS IS THE SUPPLIER'S FEE, NOT THE CUSTOMER'S. `setnayan_pay_fee_pct` —
  * edited a few centimetres up the same page — is a dormant gateway fee the
@@ -102,6 +104,10 @@ export async function saveBookingFeeSchedule(
   const tail = parsePct(formData.get('booking_fee_tail_rate_pct'));
   const bandRaw = Number(String(formData.get('booking_fee_tier1_limit_php') ?? '').trim());
   const band = Number.isFinite(bandRaw) ? round2(bandRaw) : null;
+  // 🪤 A blank box is refused, never read as ₱0 (`Number('')` is 0) — the same trap `parsePct` names.
+  const minStr = String(formData.get('booking_fee_min_php') ?? '').trim();
+  const minRaw = minStr === '' ? NaN : Number(minStr);
+  const min = Number.isFinite(minRaw) ? round2(minRaw) : null;
 
   if (rate == null || rate < 0 || rate > 100) {
     return { ok: false, message: 'The first rate must be between 0% and 100%.' };
@@ -111,6 +117,9 @@ export async function saveBookingFeeSchedule(
   }
   if (band == null || band <= 0) {
     return { ok: false, message: 'The threshold must be more than ₱0.' };
+  }
+  if (min == null || min <= 0) {
+    return { ok: false, message: 'The minimum fee must be more than ₱0.' };
   }
 
   // ⚠ THE ONE THAT PROTECTS THE MODEL. A tail rate ABOVE the head rate turns
@@ -128,16 +137,26 @@ export async function saveBookingFeeSchedule(
 
   const { data: prior } = await admin
     .from('platform_settings')
-    .select('booking_fee_rate_pct, booking_fee_tail_rate_pct, booking_fee_tier1_limit_php')
+    .select('booking_fee_rate_pct, booking_fee_tail_rate_pct, booking_fee_tier1_limit_php, booking_fee_min_php, booking_fee_cap_php')
     .eq('id', 1)
     .maybeSingle();
+
+  // A minimum above the lock could never be charged: the SQL caps after it floors, so the "minimum" would be a lie.
+  const cap = prior?.booking_fee_cap_php != null ? Number(prior.booking_fee_cap_php) : null;
+  if (cap != null && Number.isFinite(cap) && min > cap) {
+    return {
+      ok: false,
+      message: `The minimum fee (${formatPhp(min)}) can't be more than the lock (${formatPhp(cap)}).`,
+    };
+  }
 
   const before = {
     rate: prior?.booking_fee_rate_pct != null ? Number(prior.booking_fee_rate_pct) : BOOKING_FEE.rate * 100,
     tail: prior?.booking_fee_tail_rate_pct != null ? Number(prior.booking_fee_tail_rate_pct) : BOOKING_FEE.tailRate * 100,
     band: prior?.booking_fee_tier1_limit_php != null ? Number(prior.booking_fee_tier1_limit_php) : BOOKING_FEE.tier1LimitPhp,
+    min: prior?.booking_fee_min_php != null ? Number(prior.booking_fee_min_php) : BOOKING_FEE.minPhp,
   };
-  if (before.rate === rate && before.tail === tail && before.band === band) {
+  if (before.rate === rate && before.tail === tail && before.band === band && before.min === min) {
     return { ok: true, message: 'No changes to save.' };
   }
 
@@ -147,6 +166,7 @@ export async function saveBookingFeeSchedule(
       booking_fee_rate_pct: rate,
       booking_fee_tail_rate_pct: tail,
       booking_fee_tier1_limit_php: band,
+      booking_fee_min_php: min,
       updated_at: new Date().toISOString(),
     })
     .eq('id', 1);
@@ -160,7 +180,7 @@ export async function saveBookingFeeSchedule(
     metadata: {
       table: 'platform_settings',
       before,
-      after: { rate, tail, band },
+      after: { rate, tail, band, min },
     },
   });
 
@@ -186,7 +206,7 @@ export async function saveBookingFeeSchedule(
   revalidatePath(VENDOR_BOOKING_FEES_PATH);
   return {
     ok: true,
-    message: `Saved — ${rate}% of the first ₱${band.toLocaleString('en-PH')}, then ${tail}%.`,
+    message: `Saved — ${rate}% of the first ₱${band.toLocaleString('en-PH')}, then ${tail}%, minimum ${formatPhp(min)}.`,
   };
 }
 

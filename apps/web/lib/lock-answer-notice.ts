@@ -24,6 +24,7 @@
 
 import { BOOKINGS_CLOSED_SUPPLIER_MESSAGE } from './bookings-open';
 import { HOLD_WORDS } from './service-plan-hold';
+import { OVERDUE_FEE_STOPS_NEW_BOOKINGS } from './booking-fee-lock';
 
 /** Whether the notice is good news, a refusal, or a nothing-changed. */
 export type LockAnswerTone = 'ok' | 'refused' | 'noop';
@@ -195,6 +196,14 @@ const AGREE: Record<string, (ctx: LockAnswerContext) => LockAnswerNotice> = {
     tone: 'refused',
     text: 'A booking fee top-up from a past event is still unsettled, so a new booking cannot be accepted yet. Settle it and this booking can go through — your conversation with the couple stays open.',
     door: { label: 'Booking fees', href: '/vendor-dashboard/booking-fees' },
+  }),
+  // ⛔ ONE OF THIS SHOP'S BOOKING FEES IS OVERDUE (owner 9 Dec 2026, DECISION_LOG d6c0c64f (b): "cannot say yes to a new
+  // booking until it is paid"). Said by the app before the RPC (`bookingShopHasOverdueFee`), and by the trigger
+  // `event_vendors_refuse_yes_while_fee_overdue` if anything reaches it anyway. The door is the bills, where each has Pay.
+  fee_overdue: () => ({
+    tone: 'refused',
+    text: `A booking fee is overdue, so this booking cannot be accepted yet. ${OVERDUE_FEE_STOPS_NEW_BOOKINGS} Pay it and this booking can go through — your conversation with the couple stays open.`,
+    door: { label: 'Pay the booking fee', href: PAY_THE_FEE_HREF },
   }),
   // ⬜ The ask's day is one the shop CLOSED on its calendar (owner 2026-11-14, "Grey: no ask, no book") — said by the
   // app before the RPC (`closedDayOfAsk`). The ask may predate the closure; the couple is not booked.

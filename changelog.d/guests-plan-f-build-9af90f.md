@@ -24,5 +24,11 @@ Extends the shipped Guests screen and seat plan; nothing is redrawn.
 - Guards: new `guests/the-top-row-is-guests-and-plan.test.ts` (switch, ⚙, Show as, the March chip) and
   `lib/the-plan-opens-to-look.test.ts` (the link map, view moves nothing, Edit and Done, the not-seated door);
   the old switch and ⚙-March guards re-aimed to F's words.
+- **Gaps closed before hand-over (controller, 12 Dec):**
+  - "N not seated ›" reads the words, then ›.
+  - In view no spoken name says "drag to move": a table is "Open Table N, n of m seated".
+  - "Shown as Map ✕" is the March chip's twin, under row 1.
+  - **＋ Seat a guest** (drawing frame 7) works on an empty chair in the open table. From view the pick starts Edit with the same lock and lands as a waiting change, so the chip and Done appear.
+- Merged main after #9006 (the Guests settings redesign): its sheet stays, without its March group. The one Guests ⚙ line is "Guest list, replies.". `port-control-baseline.json` is regenerated at the controller's word.
 
 SPEC IMPACT: None. The decision row (DECISION_LOG ba3bb32) and the drawing (PR #9007) already record F; this builds it.

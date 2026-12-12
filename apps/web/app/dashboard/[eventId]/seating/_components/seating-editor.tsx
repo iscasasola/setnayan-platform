@@ -12269,9 +12269,9 @@ export function SeatingEditor({
                       options={comingUnseated.map((g) => ({ key: g.guest_id, label: g.name }))}
                       onPick={(k) => seatFromOpenTable(lookTableUnit.key, n, k)}
                       dataAttr="data-seat-open-seat"
-                      className="min-h-11 text-ink"
+                      className="min-h-11 shrink-0 whitespace-nowrap text-ink"
                       trigger={
-                        <span className="inline-flex min-h-11 items-center gap-1 font-medium text-ink">
+                        <span className="inline-flex min-h-11 items-center gap-1 whitespace-nowrap font-medium text-ink">
                           <Plus aria-hidden className="h-4 w-4 shrink-0" strokeWidth={2} />
                           <span className="max-[320px]:hidden">Seat a guest</span>
                           <span className="hidden max-[320px]:inline">Seat</span>

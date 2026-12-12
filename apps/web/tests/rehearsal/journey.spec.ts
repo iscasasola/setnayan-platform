@@ -478,8 +478,9 @@ test('the launch-critical journey', async ({ browser }) => {
     await host.goto(`${BASE}${eventUrl}/guests?q=${encodeURIComponent(invited.lastName)}`);
     const row = host.locator(`[data-guest-row][data-guest-id="${invited.id}"]:visible`).first();
     await expect(row).toBeVisible({ timeout: 45_000 });
-    await expect(row).toContainText('Attending');
-    check(`${invited.fullName} is marked Attending in the guest list`);
+    // The 20 Nov row draws the reply as a ✓ pill (named "Coming"), not the word.
+    await expect(row.locator('[data-reply="attending"]').first()).toBeAttached();
+    check(`${invited.fullName} is marked Coming (attending) in the guest list`);
     await host.goto(`${BASE}${eventUrl}`);
     await expect(host.locator('[data-count^="home-coming"]:visible').first()).toContainText(String(comingBefore + 1), { timeout: 20_000 });
     check(`the Home's "coming" count went ${comingBefore} → ${comingBefore + 1}`);

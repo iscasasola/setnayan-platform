@@ -1049,7 +1049,7 @@ export function MakerDetails(props: MakerDetailsProps) {
             : qr.storeShell
               ? /* 🍎 The iPhone app names no paid extra — and draws no QR look controls (`QrLookControls`). */
                 'Every guest QR carries the Setnayan mark in the centre.'
-              : 'Every guest QR carries the Setnayan mark in the centre. Try your logo, shape, pattern and colour here — they go live when you Apply with Event Pro.'}
+              : 'Every guest QR carries the Setnayan mark in the centre. Try your logo, shape, pattern and colour here — they go live when you tap Done with Event Pro.'}
         </p>
         {qrAlways}
         {nfcToggle}

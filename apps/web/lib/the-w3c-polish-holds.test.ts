@@ -46,16 +46,13 @@ test('1 · one ticket reads "1 ticket" — the writer, the old rows and the admi
   assert.match(read('app/admin/categories/_components/taxonomy-writes.ts'), /rows\.length === 1 \? 'its one service'/);
 });
 
-// SABOTAGE: drop `shown` from the contracts masthead → RED.
-test('2 · Supplier contracts draws its title — the ONE h1, shown', async () => {
-  assert.match(read('app/dashboard/[eventId]/contracts/page.tsx'), /<PageMasthead\s+title="Supplier contracts"\s+shown\b/, 'the contracts page has no visible title again');
+// RE-AIMED (owner 11 Dec 2026, his 21 Aug rule: no big page title): Supplier contracts keeps its ONE h1, screen-reader-only.
+test('2 · Supplier contracts names itself — the ONE h1, screen-reader-only', async () => {
+  assert.match(read('app/dashboard/[eventId]/contracts/page.tsx'), /<PageMasthead\s+title="Supplier contracts"\s+actions=/, 'the contracts page lost its h1');
   const { renderToStaticMarkup } = await import('react-dom/server');
   const { PageMasthead } = await import('@/app/_components/page-masthead');
-  const shown = renderToStaticMarkup(React.createElement(PageMasthead, { title: 'Supplier contracts', shown: true }));
-  assert.match(shown, /<h1 class="text-sn-title text-ink" data-masthead-shown="">Supplier contracts<\/h1>/);
-  const quiet = renderToStaticMarkup(React.createElement(PageMasthead, { title: 'Budget' }));
-  assert.match(quiet, /<h1 class="sr-only">Budget<\/h1>/, 'every other page lost its screen-reader-only title');
-  assert.equal((shown.match(/<h1\b/g) ?? []).length, 1, 'a shown title must still be the ONE h1');
+  const quiet = renderToStaticMarkup(React.createElement(PageMasthead, { title: 'Supplier contracts' }));
+  assert.equal(quiet, '<h1 class="sr-only">Supplier contracts</h1>', 'the h1 is drawn again, or gone');
 });
 
 // SABOTAGE: delete `priceNoData ? null :` → RED.

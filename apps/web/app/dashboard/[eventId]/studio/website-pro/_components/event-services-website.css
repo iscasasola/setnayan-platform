@@ -52,6 +52,12 @@ html:not(.dark):has([data-event-services]) {
   padding: 6px 16px 32px;
 }
 
+/* ── In a panel the frame owns the one 16 px side and the 12 px gap (app/_components/panels/panel-body.css); this
+      column's own gutter, drawn for the page on its own address, is not added again. ── */
+[data-panel-body] > [data-event-services].es {
+  padding: 0 0 32px;
+}
+
 /* ── The head: the event's line as a mono kicker, the one title ── */
 :is([data-event-services], [data-event-services-apple-step]) .es-kick {
   font-family: var(--web-mono);
@@ -425,6 +431,15 @@ html:not(.dark):has([data-event-services]) {
 /* ── The Pay bar: flat on the page, a hairline above it — no floating pill, no glass ── */
 [data-thumb-dock]:has([data-event-services-cart]) {
   padding: 0;
+}
+/* 🧭 Opened as a sheet over the event (the pop-ups stack): the bar stands at the foot of the sheet's own scroll
+   (`ThumbDock` in a sheet), the sheet's home-indicator room under its own words. */
+[data-thumb-dock-in-sheet]:has([data-event-services-cart]) {
+  margin-top: 16px;
+  padding: 0;
+}
+[data-thumb-dock-in-sheet] [data-event-services-cart].es-paybar {
+  padding-bottom: max(10px, env(safe-area-inset-bottom, 0px));
 }
 [data-event-services-cart].es-paybar {
   display: flex;

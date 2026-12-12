@@ -67,7 +67,7 @@ import { STUDIO_INFO_ROWS, StudioOpeningLine, StudioPhotosHeading, StudioWords, 
 import { ChosenRow, FactRow, FORM_ROW_BAND, FormRow, FormRows, SwitchRow, TypedRow } from '@/app/_components/form-row';
 import { HubGoLiveRow } from './hub-go-live-row';
 import { Fold } from '@/app/_components/fold';
-import { ChevronDown, RotateCcw, Undo } from 'lucide-react';
+import { ChevronDown, RotateCcw, Trash2 } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { StudioKindlyReply, StudioMenuEditor, StudioParents, StudioPosterPhoto } from './studio-prints-six';
 import { StudioChartBody, StudioChartLayoutSetting, StudioChartPaper, type StudioPaper } from './print-paper';
@@ -479,7 +479,7 @@ function HubRow({ label, children, data }: { label: string; children: ReactNode;
 /** ⚙ A group's name in Event Hub settings — a title of its own, never a small-caps label (20 Nov "REGROUPED"). */
 export const HUB_SETTINGS_GROUP = 'px-1 pb-1 pt-4 text-[14px] font-semibold text-ink';
 
-export const STUDIO_LIVE_LINE = 'These change your Event Hub right away — not on ✓ Apply: the address, Go live, who can view, which version guests see, and the Event Bar.';
+export const STUDIO_LIVE_LINE = 'These change your Event Hub right away — not on ✓ Done: the address, Go live, who can view, which version guests see, and the Event Bar.';
 
 /**
  * 🌐 "MORE FOR GUESTS" — the optional part of Info, FOLDED (owner 2026-10-08: *"prioritize only what they need to
@@ -811,8 +811,9 @@ export function StudioQuietRows() {
   return (
     <FormRows data="quiet" attrs={{ 'data-studio-quiet': '' }} className="mt-4">
       {draft ? (
-        <FormRow data="restore" name="Restore" line="Back to what guests see now" attrs={{ 'data-studio-quiet-row': 'restore' }}>
-          <ActionButton tone="neutral" icon={Undo} label="Restore" className={QUIET_ACTION} waiting={!draft.canRestore} onClick={() => draft.canRestore && draft.restore()} />
+        /* 🗑 The shipped Restore, renamed Discard changes (owner 10 Dec 2026): it opens the Done sheet on its one question. */
+        <FormRow data="restore" name="Discard changes" line="Back to what guests see now" attrs={{ 'data-studio-quiet-row': 'restore' }}>
+          <ActionButton tone="neutral" icon={Trash2} label="Discard" className={QUIET_ACTION} waiting={!draft.canRestore} onClick={() => draft.canRestore && draft.restore()} />
         </FormRow>
       ) : null}
       {draft ? (
@@ -1089,7 +1090,7 @@ export function StudioQrShown({ eventId, shown, line, children }: { eventId: str
       data="qr-shown"
       name="Show the event QR"
       line={line}
-      about={{ words: 'On every print and pass; guests open your Event Hub by scanning it. Off, it leaves the prints and the guest page — at ✓ Apply.' }}
+      about={{ words: 'On every print and pass; guests open your Event Hub by scanning it. Off, it leaves the prints and the guest page — at ✓ Done.' }}
       on={on}
       attrs={{ 'data-studio-qr-shown': '', 'data-studio-switch': 'qr-shown' }}
       onChange={(next) => {

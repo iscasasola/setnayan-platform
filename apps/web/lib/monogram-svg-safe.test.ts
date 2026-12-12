@@ -225,3 +225,91 @@ test('resolver applies the gate to both columns', () => {
     'both poisoned resolves to null — the surface falls back to the initials mark',
   );
 });
+
+/* ── The allowlist (11 Dec 2026) ────────────────────────────────────────────
+   The gate names what a mark MAY hold and rejects the rest. Each case below
+   passed the earlier pattern list or would have passed a list that forgot
+   one name; every one must now be rejected by the read gate AND by both write
+   paths, so a mark that is stored is always a mark that is drawn. */
+
+const NOT_ON_THE_LIST: [string, string][] = [
+  [
+    'HTML elements inside the svg (a form with a scheme action)',
+    '<svg viewBox="0 0 1 1"><p><form action="javascript&colon;alert(1)"><button style="position:fixed;inset:0;opacity:0">x</button></form></p></svg>',
+  ],
+  ['a meta refresh', '<svg viewBox="0 0 1 1"><meta http-equiv="refresh" content="0;url=https://example.com"></svg>'],
+  ['svg:script', '<svg viewBox="0 0 1 1"><svg:script>alert(1)</svg:script></svg>'],
+  ['foreignObject', '<svg viewBox="0 0 1 1"><foreignObject width="1" height="1"><div>x</div></foreignObject></svg>'],
+  ['onload attribute', '<svg viewBox="0 0 1 1" onload="alert(1)"><path d="M0 0"/></svg>'],
+  ['href with a script scheme', '<svg viewBox="0 0 1 1"><path href="javascript:alert(1)" d="M0 0"/></svg>'],
+  ['xlink:href with a script scheme', '<svg viewBox="0 0 1 1"><path xlink:href="javascript:alert(1)" d="M0 0"/></svg>'],
+  ['xlink:href to a local gradient', '<svg viewBox="0 0 1 1"><defs><linearGradient id="b" xlink:href="#a"/></defs></svg>'],
+  ['<style> element', '<svg viewBox="0 0 1 1"><style>svg{display:none}</style></svg>'],
+  ['<a> with a harmless fragment', '<svg viewBox="0 0 1 1"><a href="#x"><path d="M0 0"/></a></svg>'],
+  ['<use> of a local id', '<svg viewBox="0 0 1 1"><defs><path id="p" d="M0 0"/></defs><use href="#p"/></svg>'],
+  ['<image> that is not the raster wrapper', '<svg viewBox="0 0 1 1"><image width="1" height="1"/></svg>'],
+  ['<filter> (not emitted by any monogram producer)', '<svg viewBox="0 0 1 1"><filter id="f"/></svg>'],
+  ['an unknown element', '<svg viewBox="0 0 1 1"><blink>x</blink></svg>'],
+  ['an unknown attribute', '<svg viewBox="0 0 1 1"><path d="M0 0" formaction="x"/></svg>'],
+  ['a class (hooks page styles)', '<svg viewBox="0 0 1 1" class="fixed inset-0"><path d="M0 0"/></svg>'],
+  ['style property off the list', '<svg viewBox="0 0 1 1" style="position:fixed;inset:0"><path d="M0 0"/></svg>'],
+  ['style with an external url()', '<svg viewBox="0 0 1 1"><path d="M0 0" style="fill:url(https://example.com/x)"/></svg>'],
+  ['style with a CSS escape', '<svg viewBox="0 0 1 1"><path d="M0 0" style="fill:u\\72l(x)"/></svg>'],
+  ['presentation attr with an external url()', '<svg viewBox="0 0 1 1"><path d="M0 0" fill="url(//example.com/x)"/></svg>'],
+  ['an HTML named entity', '<svg viewBox="0 0 1 1"><text>a&colon;b</text></svg>'],
+  ['a numeric reference', '<svg viewBox="0 0 1 1"><text>&#60;</text></svg>'],
+  ['an unquoted attribute', '<svg viewBox="0 0 1 1"><path d=M0/></svg>'],
+  ['a non-HTML-space separator', '<svg viewBox="0 0 1 1"><path d="M0 0"/></svg>'],
+  ['unbalanced tags', '<svg viewBox="0 0 1 1"><g><path d="M0 0"/></svg>'],
+  ['a mismatched close', '<svg viewBox="0 0 1 1"><g></text></svg>'],
+  ['two roots', '<svg viewBox="0 0 1 1"></svg><svg viewBox="0 0 1 1"></svg>'],
+  ['text outside the root', 'x<svg viewBox="0 0 1 1"></svg>'],
+];
+
+for (const [label, svg] of NOT_ON_THE_LIST) {
+  test(`allowlist rejects: ${label}`, () => {
+    assert.equal(safeMonogramSvg(svg), null, `read gate must reject ${label}`);
+    assert.equal(sanitizeStudioSvg(svg), null, `studio write must reject ${label}`);
+    assert.equal(sanitizeBespokeSvg(svg), null, `bespoke write must reject ${label}`);
+  });
+}
+
+test('a comment is rejected at read; the write paths drop it and store the rest', () => {
+  const svg = '<svg viewBox="0 0 1 1"><!-- x --><path d="M0 0"/></svg>';
+  assert.equal(safeMonogramSvg(svg), null);
+  assert.equal(sanitizeStudioSvg(svg), '<svg viewBox="0 0 1 1"><path d="M0 0"/></svg>');
+  // A comment that hides markup is dropped with it; what is left is checked again.
+  assert.equal(sanitizeStudioSvg('<svg viewBox="0 0 1 1"><!-- x --><script>alert(1)</script></svg>'), null);
+});
+
+test('the studio and editor attributes a real mark carries still pass', () => {
+  // paper.js exportSVG, the Logo editor's layer stamps, the ink policy and text marks.
+  const studio =
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" data-logo="layers" data-ink="palette">' +
+    '<g data-logo-layer="a1" data-kind="letters" data-in="draw" transform="translate(10 20) scale(0.5)" ' +
+    'fill="none" fill-rule="nonzero" stroke="#5C2542" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ' +
+    'stroke-miterlimit="10" stroke-dasharray="" stroke-dashoffset="0" font-family="none" font-weight="none" ' +
+    'font-size="none" text-anchor="none" style="mix-blend-mode: normal">' +
+    '<g data-logo-body="200 100"><path d="M0 0 L10 10 Z" style="fill:#C5A059;fill-opacity:0.8"/>' +
+    '<circle cx="5" cy="5" r="2" fill="url(#g1)"/></g></g>' +
+    '<defs><radialGradient id="g1"><stop offset="0" stop-color="#fff" stop-opacity="1"/></radialGradient>' +
+    '<clipPath id="c"><rect x="0" y="0" width="10" height="10"/></clipPath></defs>' +
+    '<text x="0" y="0" font-family="Playfair Display" letter-spacing="2">M &amp; J<tspan dx="2">.</tspan></text>' +
+    '</svg>';
+  assert.equal(safeMonogramSvg(studio), studio);
+  assert.equal(sanitizeStudioSvg(studio), studio);
+});
+
+test('an editor export with a prolog, DOCTYPE and comments saves, and what is stored is drawn', () => {
+  const exported =
+    '<?xml version="1.0" encoding="UTF-8"?>\n' +
+    '<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">\n' +
+    '<!-- Generator: an illustration app -->\n' +
+    '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" ' +
+    'x="0px" y="0px" viewBox="0 0 200 200" xml:space="preserve" enable-background="new 0 0 200 200">' +
+    '<g id="Layer_1" data-name="Layer 1"><path fill="#5C2542" d="M10 10 L190 190 Z"/></g></svg>';
+  const stored = sanitizeStudioSvg(exported);
+  assert.ok(stored, 'the export is accepted at write');
+  assert.doesNotMatch(stored!, /<!--|<!DOCTYPE|<\?xml/i);
+  assert.equal(safeMonogramSvg(stored), stored, 'and drawn at read');
+});

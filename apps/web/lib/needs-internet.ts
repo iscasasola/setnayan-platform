@@ -8,8 +8,8 @@
  *   · it turns normal by itself when the signal returns.
  *
  * Which controls: (1) every door to an ADDRESS that needs internet, wherever that door is drawn
- * (`NEEDS_INTERNET_ADDRESSES` — the reply and its meal choices, a personal-link hop, the 3D walk and the avatar
- * maker, The Day's photos tab, the Maker, signing in or up), so a new door to one of them greys with no
+ * (`NEEDS_INTERNET_ADDRESSES` — the reply and its meal choices, a personal-link hop, the avatar maker, the Maker,
+ * signing in or up), so a new door to one of them greys with no
  * change; and (2) a control marked `data-needs-internet` (Live Watch, the live photo wall, a guest's privacy request,
  * the song request). The Papic camera is NOT here: it already queues its shots offline.
  *
@@ -48,8 +48,10 @@ export const NEEDS_INTERNET_ADDRESSES: ReadonlyArray<{ why: string; re: RegExp }
   { why: 'the reply and its meal choices', re: new RegExp(`^/${APP_AREA}(?:[a-z0-9-]+/)?[a-z0-9-]+/invite(?:[/?#]|$)`) },
   { why: 'a personal-link hop', re: /[?&]invite=/ },
   { why: 'a pass hop', re: new RegExp(`^/${APP_AREA}(?:[a-z0-9-]+/)?[a-z0-9-]+/(?:redeem|open-as-pass)(?:[/?#]|$)`) },
-  { why: 'the 3D walk and the avatar maker', re: new RegExp(`^/${APP_AREA}(?:[a-z0-9-]+/)?[a-z0-9-]+/(?:venue|avatar)(?:[/?#]|$)`) },
-  { why: 'The Day’s photos tab (Memories)', re: /[?&]tab=gallery(?:&|#|$)/ },
+  // 📶 The 3D walk (`/venue`) and The Day's photos tab (`?tab=gallery`) left this list on 8 Dec 2026: both are pages
+  // of the guest's saved copy now (the Gallery as a shell — its photos say "Photos need a signal."), so their doors
+  // stay live with no signal and open the copy.
+  { why: 'the avatar maker', re: new RegExp(`^/${APP_AREA}(?:[a-z0-9-]+/)?[a-z0-9-]+/avatar(?:[/?#]|$)`) },
   { why: 'the Maker', re: /^\/dashboard\/[^/?#]+\/launch(?:[/?#]|$)/ },
   { why: 'signing in or up', re: /^\/(?:login|signup)(?:[/?#]|$)/ },
 ];

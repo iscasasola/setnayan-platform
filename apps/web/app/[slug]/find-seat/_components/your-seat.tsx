@@ -35,6 +35,9 @@ export type YourSeatProps = {
   occasionLine: string | null;
   /** True inside the event's live window (A2). */
   dayOf: boolean;
+  /** 🕰 The Day has closed (the one clock). A guest never seated is told so — never "once you're seated … updates by
+   *  itself" weeks after the event (walk fault F8, 8 Dec 2026). Absent = before or on the day. */
+  dayIsOver?: boolean;
   /** "Today · doors open 5:00 pm" on the day, when the schedule has a first block. */
   doorsOpenLabel: string | null;
   published: boolean;
@@ -238,13 +241,19 @@ function NotSeatedYet(p: YourSeatProps) {
     <div className="lg:mx-auto lg:max-w-md">
       <section className="px-6 pt-3 text-center">
         <Eyebrow>✦ &nbsp;Your seat</Eyebrow>
-        <ScriptWord>not set yet</ScriptWord>
+        <ScriptWord>{p.dayIsOver ? 'not set' : 'not set yet'}</ScriptWord>
         <h1 className="m-0 mt-0.5 font-serif text-[2rem] font-medium leading-[1.12] text-ink">
           You&rsquo;re on the list, {p.firstName}.
         </h1>
         <p className="mt-2.5 text-[0.84rem] leading-relaxed text-ink/75">
-          {p.plural ? `Your table will show here once ${p.names} seat you.` : 'Your table will show here once you’re seated.'}{' '}
-          No need to check back — this updates by itself.
+          {p.dayIsOver ? (
+            'No table was set for you at this event.'
+          ) : (
+            <>
+              {p.plural ? `Your table will show here once ${p.names} seat you.` : 'Your table will show here once you’re seated.'}{' '}
+              No need to check back — this updates by itself.
+            </>
+          )}
         </p>
       </section>
       <Lace className="my-4" />

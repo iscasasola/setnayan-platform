@@ -52,6 +52,7 @@ import { slugForwardingLabel } from '@/lib/slug-forwarding-window';
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { FORM_READ_FIELD } from '@/lib/form-read';
 import { ReadRefusedNotice } from '@/app/dashboard/[eventId]/_components/read-refused-notice';
+import { ReadFailedLine } from '@/app/_components/states/read-failed-line';
 import { PillButton, PillTrack } from '@/app/_components/pill-track';
 import {
   atTag,
@@ -85,6 +86,12 @@ import { getIapGate } from '@/lib/request-platform';
 import { PasswordField } from '@/app/_components/password-field';
 import { LEAKED_PASSWORD_MESSAGE } from '@/lib/password-strength';
 import { StayForm } from '@/app/_components/stay-form';
+import { TwoStepRow, type TwoStepFactorRow } from './_components/two-step-row';
+import { isStrongSession, readAssurance } from '@/lib/auth/assurance';
+import { twoStepSignInOn } from '@/lib/auth/two-step-flag';
+import { whoMayRemoveTwoStep } from '@/lib/auth/two-step-remove';
+import { dayMonth } from '@/lib/format-date';
+import { manilaDayOf } from '@/lib/not-available';
 import type { AccProfileStayDoor } from '@/lib/stay-doors/accProfile';
 
 export const metadata = { title: 'Profile' };
@@ -255,6 +262,21 @@ export default async function ProfilePage({ searchParams }: Props) {
     profile?.is_team_member ||
     profile?.account_type === 'admin';
 
+  /* 🔐 TWO-STEP SIGN-IN (plan #8879 § 3.4): the account's verified authenticators come with the signed-in user
+     (`getCurrentUser` → Supabase `getUser`, already read above); the level comes from the one reader. When the level
+     could not be read, the row says "Couldn't read" (`factors={null}`) rather than draw on or off beside a level it
+     does not know. */
+  const twoStepFactors: TwoStepFactorRow[] = (user.factors ?? [])
+    .filter((f) => f.factor_type === 'totp' && f.status === 'verified')
+    .sort((a, b) => a.created_at.localeCompare(b.created_at))
+    .map((f) => ({ id: f.id, added: dayMonth(manilaDayOf(f.created_at)) ?? '' }));
+  // The row shows only when two-step sign-in is on, or this account already has an authenticator; otherwise the level
+  // is not read at all (flag off = no extra auth-server read, review 4 › B3).
+  const showTwoStep = twoStepSignInOn() || twoStepFactors.length > 0;
+  const twoStepAssurance = isAnon || !showTwoStep ? null : await readAssurance();
+  const twoStepStrong = twoStepAssurance ? isStrongSession(twoStepAssurance) : false;
+  const twoStepRead = twoStepAssurance?.factors !== 'failed';
+
   // Social Sharing & Featuring Program (migration 20261203000000) — the
   // user's LIVE share consents across their events, for the "Featured on
   // Setnayan's page" block under Privacy & data. The couple RLS policy
@@ -325,6 +347,9 @@ export default async function ProfilePage({ searchParams }: Props) {
   // and we skip the query entirely. RLS scopes this to the caller's own row.
   const faceProfileFlagOn = accountFaceProfileEnabled();
   let faceProfileOptedIn = false;
+  // F4 (walk 8 Dec 2026): did the read answer? Unread, the switch is NOT drawn Off-and-pressable — pressing it posted
+  // `enabled=true` over a profile the person may already have. It is disabled and says why.
+  let faceProfileMeasured = true;
   if (faceProfileFlagOn) {
     let faceProfileProbeError: { message?: string; code?: string } | null = null;
     const { data: faceProfile } = await supabase
@@ -345,6 +370,7 @@ export default async function ProfilePage({ searchParams }: Props) {
     if (faceProfileProbeError) {
       logQueryError('AccountProfilePage.faceProfile', faceProfileProbeError, {}, 'graceful_degrade');
     }
+    faceProfileMeasured = !faceProfileProbeError;
     faceProfileOptedIn = Boolean(faceProfile);
   }
 
@@ -1060,12 +1086,18 @@ export default async function ProfilePage({ searchParams }: Props) {
               action={setAccountFaceProfileConsent}
               door="accProfile.setAccountFaceProfileConsent"
               on={faceProfileOptedIn}
+              disabled={!faceProfileMeasured}
               id="face-profile"
               label="Reuse my account face profile across my events"
-              help="Off means no face profile is saved to your account."
+              help={
+                faceProfileMeasured
+                  ? 'Off means no face profile is saved to your account.'
+                  : 'You can change this once we can read whether it is on.'
+              }
             >
-              <input type="hidden" name="enabled" value={faceProfileOptedIn ? 'false' : 'true'} />
+              {faceProfileMeasured ? <input type="hidden" name="enabled" value={faceProfileOptedIn ? 'false' : 'true'} /> : null}
             </SwitchRow>
+            {!faceProfileMeasured ? <ReadFailedLine what="whether your face profile is on" mark="face-profile" /> : null}
 
             {faceReuseEvents.length > 0 ? (
               <div data-face-reuse-events className="space-y-1">
@@ -1206,6 +1238,19 @@ export default async function ProfilePage({ searchParams }: Props) {
                 Change password
               </SubmitButton>
             </form>
+
+            {/* 🔐 Two-step sign-in (P1 / P1b): the same row on every account's page; it belongs to the account. Offered
+                only once enrolment is open (`twoStepSignInOn`, default off; ON before or with M1, #8900);
+                an account that already has an authenticator always sees its row, so it can remove it. */}
+            {showTwoStep ? (
+              <TwoStepRow
+                email={user.email ?? null}
+                factors={twoStepRead ? twoStepFactors : null}
+                since={twoStepFactors[0]?.added || null}
+                strong={twoStepStrong}
+                removeRule={whoMayRemoveTwoStep({ isAdmin: Boolean(isAdmin), holdsShopMoney: false })}
+              />
+            ) : null}
 
             <div className="sn-tile flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
@@ -1537,6 +1582,7 @@ function SwitchRow({
   action,
   door,
   on,
+  disabled = false,
   id,
   label,
   help,
@@ -1546,6 +1592,8 @@ function SwitchRow({
   /** The switch saves in place through this door (`lib/stay-doors/accProfile.ts`) when its action redirects back here. */
   door?: AccProfileStayDoor;
   on: boolean;
+  /** The value under the switch was not read (F4): it cannot be pressed, so it never posts over what it did not see. */
+  disabled?: boolean;
   id: string;
   label: string;
   help?: string;
@@ -1566,6 +1614,7 @@ function SwitchRow({
         role="switch"
         aria-checked={on}
         aria-labelledby={`${id}-label`}
+        disabled={disabled}
         className={SWITCH_BUTTON}
       >
         <SwitchTrack on={on} />

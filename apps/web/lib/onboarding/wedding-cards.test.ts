@@ -31,6 +31,7 @@ import {
   WEDDING_CARD_IDS,
   WEDDING_ENGINE_CARDS,
   WEDDING_FLOW_ORDER,
+  WEDDING_SCREENS_BEFORE_THE_RUN,
   budgetRows,
   ceremonyChoiceOf,
   ceremonyChoiceToState,
@@ -61,48 +62,31 @@ const VIEW: SetupView = {
 
 // ── the order ─────────────────────────────────────────────────────────────
 
-test('the approved order — names · event name · kind · date · area · estimate · budget · … · services (13 cards)', () => {
+test('the guided first login asks three questions — names · date · area — then makes the event (DECISION_LOG 2026-12-07)', () => {
   const all = weddingFlowScreens({
     engineCards: ['setup_where', 'setup_photo', 'setup_look', 'setup_guests', 'setup_more'],
     skipAccount: false,
     services: true,
   });
-  assert.deepEqual(all, [
-    'w_names',
-    'w_eventname',
-    'w_kind',
-    'date',
-    'w_area',
-    'w_pax',
-    'w_budget',
-    'account',
-    'setup_photo',
-    'setup_look',
-    'w_colours',
-    'services_step',
-    'congrats',
-  ]);
-  // owner d24: sign-up dropped the "How do guests get in?" card (13 → 12); Lane P (owner 10 Nov) adds "Name your wedding" (12 → 13).
-  assert.equal(all.length, 13, 'Lane P adds "Name your wedding"; setup_entry stays gone');
+  // A no-account host still meets the account gate, at save.
+  assert.deepEqual(all, ['w_names', 'date', 'w_area', 'account']);
+  // Signed in (or the anonymous draft): the three questions, nothing else.
+  assert.deepEqual(weddingFlowScreens({ engineCards: [...WEDDING_ENGINE_CARDS], skipAccount: true, services: true }), ['w_names', 'date', 'w_area']);
   assert.ok(!(WEDDING_FLOW_ORDER as readonly string[]).includes('setup_entry'));
   assert.ok(!(WEDDING_ENGINE_CARDS as readonly string[]).includes('setup_entry'));
 });
 
-test('the engine cards a wedding does NOT keep (where · guests · more) never appear', () => {
-  const all = weddingFlowScreens({ engineCards: ['setup_where', 'setup_guests', 'setup_more'], skipAccount: true, services: false });
-  for (const gone of ['setup_where', 'setup_guests', 'setup_more']) assert.ok(!all.includes(gone), gone);
-  assert.deepEqual(all, ['w_names', 'w_eventname', 'w_kind', 'date', 'w_area', 'w_pax', 'w_budget', 'w_colours', 'congrats']);
+test('the wizard leftovers are out of the run — and the congrats screen and the services step with them', () => {
+  const run = weddingFlowScreens({ engineCards: [...WEDDING_ENGINE_CARDS], skipAccount: true, services: true });
+  for (const gone of ['w_eventname', 'w_kind', 'w_pax', 'w_budget', 'setup_photo', 'setup_look', 'w_colours', 'services_step', 'congrats']) {
+    assert.ok(!run.includes(gone), `${gone} is back in the run`);
+    // …but its card is kept (not walked), and the admin funnel still orders the records written before the run.
+    assert.ok((WEDDING_SCREENS_BEFORE_THE_RUN as readonly string[]).includes(gone), gone);
+  }
 });
 
-test('the account gate and the services step drop out when they should', () => {
-  const base = { engineCards: [...WEDDING_ENGINE_CARDS] };
-  assert.ok(weddingFlowScreens({ ...base, skipAccount: false, services: false }).includes('account'));
-  assert.ok(!weddingFlowScreens({ ...base, skipAccount: true, services: true }).includes('account'));
-  assert.ok(!weddingFlowScreens({ ...base, skipAccount: true, services: false }).includes('services_step'));
-});
-
-test('every wedding card id is in the order, once', () => {
-  for (const id of WEDDING_CARD_IDS) assert.equal(WEDDING_FLOW_ORDER.filter((x) => x === id).length, 1, id);
+test('every wedding card id is a card the shell keeps, in the order it was walked', () => {
+  for (const id of WEDDING_CARD_IDS) assert.equal(WEDDING_SCREENS_BEFORE_THE_RUN.filter((x) => x === id).length, 1, id);
 });
 
 // ── 2 · what kind of wedding ──────────────────────────────────────────────
@@ -187,7 +171,8 @@ test('🔑 each approved card writes a wizard field, and the wedding commit writ
   const rows: ReadonlyArray<{ card: string; writes: RegExp; payload: RegExp; column: RegExp }> = [
     { card: 'names', writes: /brideFirstName/, payload: /brideFirstName:\s*s\.brideFirstName/, column: /bride_name:\s*brideFullName/ },
     { card: 'names (groom)', writes: /groomFirstName/, payload: /groomFirstName:\s*s\.groomFirstName/, column: /groom_name:\s*groomFullName/ },
-    { card: 'kind', writes: /ceremonyChoiceToState/, payload: /faith:\s*s\.faith/, column: /ceremony_type:\s*ceremonyType/ },
+    // 🧭 Unasked in the guided first login, the ceremony is the DB's "not picked yet" (`unpicked`), never a guess.
+    { card: 'kind', writes: /ceremonyChoiceToState/, payload: /faith:\s*unpicked \? unpicked\.faith : s\.faith/, column: /ceremony_type:\s*ceremonyType/ },
     { card: 'area', writes: /region: resolvePick/, payload: /region:\s*/, column: /region:\s*payload\.region/ },
     { card: 'estimate', writes: /patch\(\{ pax:/, payload: /pax:\s*/, column: /estimated_pax:/ },
     { card: 'budget', writes: /budgetBand: r\.value, budgetAmount: r\.pesos/, payload: /budgetBand:\s*/, column: /budget_band:\s*budgetBand/ },

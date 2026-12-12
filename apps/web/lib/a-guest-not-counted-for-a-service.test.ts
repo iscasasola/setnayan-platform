@@ -138,8 +138,10 @@ test('4 · the Guest List row carries the quiet note', () => {
   assert.match(screen, /notCounted=\{notCountedByGuest\[g\.guest_id\] \?\? null\}/);
   // 👥 Guests redesign (20 Nov): the second line is one plain, muted line ("role · table · …") joined by `joinMeta` —
   // the note is one of its parts, as quiet as the rest of it.
-  assert.match(screen, /notCounted \? <span key="nc" data-row-not-counted="">\{notCounted\}<\/span> : null,/);
-  assert.match(screen, /<div className=\{styles\.meta\}>/, 'the second line is not the muted meta line');
+  // The row lives in its own file since seat plan 2a (`GuestRowLine`, shared by Guests and the seat plan's People step).
+  const row = read('app/dashboard/[eventId]/guests/_components/guest-row-line.tsx');
+  assert.match(row, /notCounted \? <span key="nc" data-row-not-counted="">\{notCounted\}<\/span> : null,/);
+  assert.match(row, /<div className=\{styles\.meta\}>/, 'the second line is not the muted meta line');
 });
 
 test('5 · the supplier sees the NUMBER only — nothing a supplier reaches selects who', () => {

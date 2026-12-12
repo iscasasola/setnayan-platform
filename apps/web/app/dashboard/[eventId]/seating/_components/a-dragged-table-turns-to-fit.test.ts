@@ -47,14 +47,15 @@ test('2 · a joined set turns as one, round its own middle', () => {
   assert.match(unit, /if \(m\.x < lo \|\| m\.x > hi \|\| m\.y < lo \|\| m\.y > hi\) return false;/, 'a turn never puts a piece past the wall');
 });
 
-test('3 · a kept drop saves the turn with the spot; a refusal or a cancel takes it back', () => {
+test('3 · a kept drop saves the turn with the spot; a refusal takes it back', () => {
   const release = between('const dragTurn = dragTurnRef.current;', '// A NON-table element moved');
   assert.match(release, /dragTurnRef\.current = null;/);
-  const refused = between('Invalid release → snap back', 'showRejectDrop(dropHit);');
+  const refused = between('Invalid release → snap back', 'sayDropRefused(dropHit);');
   assert.match(refused, /if \(turned\) undoDragTurn\(turned\);/);
-  const kept = between('} else if (turned) {', '() => {');
+  const kept = between('} else if (turned) {', '// A NON-table element moved');
   // 7 Dec 2026 (review of #8828): the write is told where the drag began, so a refused or failed one puts it back there.
   assert.match(kept, /persistGroupTransform\(nextPos, nextRot, turned\.snap \? snapBefore\(turned\.snap\) : \{ pos: startPositions \?\? \{\}, rot: \{ \[d\.id\]: turned\.from \} \}\);/);
-  const cancel = between('persistGroupTransform(nextPos, nextRot, turned.snap', 'setSnapBackIds(new Set(moved));');
-  assert.match(cancel, /if \(turned\) undoDragTurn\(turned\);/);
+  // 10 Dec 2026 (owner: *"maybe we can remove the Drop here toolbar?"*): no Cancel any more — a valid drop lands at once
+  // (`landDrop`), so only a refusal takes the turn back.
+  assert.doesNotMatch(release, /landDrop\([\s\S]*?\},\s*\(\) => \{/, 'a kept drop has a Cancel again');
 });

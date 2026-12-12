@@ -25,7 +25,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 
-import { LEGACY_REDIRECT_OLD_PATHS, legacyRedirectTarget } from './legacy-redirects';
+import { LEGACY_REDIRECT_OLD_PATHS, legacyRedirect, legacyRedirectTarget } from './legacy-redirects';
 import { asksForMoreServices, studioHubHref } from './studio-hub';
 import { stripComments } from './strip-comments';
 
@@ -240,7 +240,8 @@ test('a trailing slash still forwards; a child path or a live path does not', ()
     // '/explore' left this list 2026-11-12 — it forwards to Discover now (test below).
     '/explore/compare',
     '/explore/compare/', // the compare page is NOT forwarded, with or without the slash
-    '/vendor-dashboard/performance',
+    // 🔁 '/vendor-dashboard/performance' left this list 8 Dec 2026: its stub page moved into the list (Phase 3).
+    '/vendor-dashboard/shop/business',
     '/admin/categories',
     '/admin/event-types/birthday', // a type's own address was never a page
     '/admin/event-types/birthday/categories/extra',
@@ -303,7 +304,7 @@ test('🏪 S10 · the old supplier addresses keep their query and land on their 
   // The child pages are still pages, and so are their neighbours.
   for (const live of [
     '/vendor-dashboard/services',
-    '/vendor-dashboard/calendar/2026-12-05',
+    // 🔁 '/vendor-dashboard/calendar/<date>' left this list 8 Dec 2026: that stub page moved into the list too (Phase 3).
     '/vendor-dashboard/services/new',
     '/vendor-dashboard/services/new/catering',
     '/vendor-dashboard/services/S89S-ABCDEFGHIJ',
@@ -313,7 +314,7 @@ test('🏪 S10 · the old supplier addresses keep their query and land on their 
     assert.equal(legacyRedirectTarget(live), null, `${live} is still a page and must not be forwarded`);
   }
   // The child pages really are still on disk; only the index stubs (and their loading files) left.
-  for (const kept of ['calendar/[date]/page.tsx', 'services/[serviceId]/page.tsx', 'calendar/actions.ts', 'reviews/actions.ts', 'services/actions.ts']) {
+  for (const kept of ['services/[serviceId]/page.tsx', 'calendar/actions.ts', 'reviews/actions.ts', 'services/actions.ts']) {
     assert.ok(existsSync(path.join(WEB, 'app/vendor-dashboard', kept)), `app/vendor-dashboard/${kept} must stay`);
   }
   for (const gone of ['calendar/loading.tsx', 'payday/loading.tsx']) {
@@ -333,17 +334,21 @@ test('the map and this test agree on the full list (nothing forwards unpinned)',
   assert.equal(DELETED_PAGES.length, FORWARDS.length);
 });
 
-test('the middleware forwards them as a 308, before the session work', () => {
+test('the middleware forwards them with each row\'s status (308; 307 for the Phase 3 stubs), before the session work', () => {
   const src = readFileSync(path.join(WEB, 'middleware.ts'), 'utf8');
   assert.match(src, /from '@\/lib\/legacy-redirects'/);
-  const call = src.indexOf('legacyRedirectTarget(pathname, search)');
+  const call = src.indexOf('legacyRedirect(pathname, search)');
   assert.ok(call > 0, 'middleware no longer reads the legacy map');
   const after = src.slice(call, call + 400);
-  assert.match(after, /NextResponse\.redirect\(new URL\(retiredTarget, request\.url\), 308\)/);
+  assert.match(after, /NextResponse\.redirect\(new URL\(retired\.to, request\.url\), retired\.status\)/);
+  // The session check (and the two-step gate) runs before ANY routing (`sessionFirst`, #8896). What this protects:
+  // a retired URL forwards inside the routing BEFORE the main path's page work (no dashboard reads for a dead URL).
   assert.ok(
-    call < src.indexOf('await updateSession(request)'),
-    'the forward must run before updateSession — a retired URL needs no session work',
+    call < src.indexOf('const { response, user } = session;'),
+    'a retired URL must forward before the main path does any page work for it',
   );
+  // Every row before Phase 3 is still a 308.
+  for (const [from] of FORWARDS) assert.equal(legacyRedirect(from)?.status, 308, `${from} must stay a 308`);
 });
 
 test('the middleware matcher covers every retired path', () => {
@@ -371,8 +376,8 @@ test('next.config.ts holds no redirect but the one admin row — every other old
 
 /**
  * 📋 …and no page.tsx exists only to forward. Walked, never hand-listed; the ones that must stay a page are named here
- * with their reason, and this list may only SHRINK. Admin (its merged forwards, D-R2) and the supplier console
- * (Builder A's) are out of this list's scope.
+ * with their reason, and this list may only SHRINK. Since Phase 3 (8 Dec 2026) the walk covers admin and the supplier
+ * console too: their stubs are rows in the list now (307, as the pages answered — D-R2).
  */
 const STUB_PAGES_KEPT: Readonly<Record<string, string>> = {
   '(shell)/pakanta/page.tsx': 'its folder keeps "pakanta" reserved for event and shop addresses (ROUTE_RESERVED_SLUGS)',
@@ -380,13 +385,14 @@ const STUB_PAGES_KEPT: Readonly<Record<string, string>> = {
   'site-editor/[eventId]/editorial/page.tsx': 'same folder',
   'site-editor/[eventId]/event/page.tsx': 'same folder',
   'site-editor/[eventId]/rsvp/page.tsx': 'same folder',
-  'dashboard/(account)/library/page.tsx': 'reads the visitor\'s query (forwardToHome)',
-  'dashboard/(account)/people/page.tsx': 'reads the visitor\'s query (forwardToHome)',
-  'dashboard/(account)/samahan/page.tsx': 'reads the visitor\'s query',
-  'dashboard/[eventId]/vendors/[vendorId]/page.tsx': 'a dynamic segment beside literal siblings — a middleware pattern would shadow them',
-  'dashboard/[eventId]/progress/page.tsx': 'reads the visitor\'s query (?sai=)',
-  'dashboard/[eventId]/studio/panood/page.tsx': 'reads the visitor\'s query',
-  'v/[slug]/dates/page.tsx': 'reads the visitor\'s query (the date sheet\'s answers and utm_*)',
+  'dashboard/[eventId]/vendors/[vendorId]/page.tsx':
+    'a dynamic segment beside literal siblings — and the held event-panels PR (#8833) opens vendors/[vendorId]/workspace and /review as panels; left for after it',
+  'dashboard/[eventId]/studio/panood/page.tsx': 'its target turns on the Live Watch roam switch (liveStudioRoamEnabled), read at render',
+  'v/[slug]/dates/page.tsx': 'the route the middleware REWRITES `/{shop}/dates` to — the address itself already forwards, `/v/` → `/{shop}`',
+  // 📋 Phase 3 (8 Dec 2026): the supplier stubs beside a panel address of the held supplier-panels PR (#8843) wait for it.
+  'vendor-dashboard/clients/page.tsx': '#8843 names clients/[eventId] in its panel table; left for after it',
+  'vendor-dashboard/contracts/page.tsx': '#8843 opens contracts/new and contracts/[contractId] as panels; left for after it',
+  'vendor-dashboard/shop/qrs/page.tsx': '#8843 opens shop/qrs/[code] as a panel; left for after it',
 };
 
 function stubPages(dir: string, rel = ''): string[] {
@@ -395,7 +401,7 @@ function stubPages(dir: string, rel = ''): string[] {
     const full = path.join(dir, e);
     const r = rel ? `${rel}/${e}` : e;
     if (statSync(full).isDirectory()) {
-      if (!rel && (e === 'admin' || e === 'vendor-dashboard' || e === 'dev')) continue;
+      if (!rel && e === 'dev') continue;
       if (e.startsWith('@')) continue;
       out.push(...stubPages(full, r));
     } else if (e === 'page.tsx') {

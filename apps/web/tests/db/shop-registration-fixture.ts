@@ -17,6 +17,38 @@ export async function giveShopARegistrationNumber(db: PGlite, vendorProfileId: s
       WHERE vendor_profile_id = $1`,
     [vendorProfileId],
   );
+  // 🏬 Owner 8 Dec 2026 ("papers first, one at a time"): a branch opens only under a VERIFIED main shop
+  // (`vendor_branches_need_verified_shop`, migration 20271381219862) — so a shop readied for a branch is verified too,
+  // the way every approval writes it: the state, the stamp and the listing together.
+  await db.query(
+    `UPDATE public.vendor_profiles
+        SET verification_state = 'verified'::public.vendor_verification_state,
+            last_verified_at = COALESCE(last_verified_at, NOW()),
+            public_visibility = 'verified'::public.vendor_public_visibility
+      WHERE vendor_profile_id = $1 AND verification_state IS DISTINCT FROM 'verified'::public.vendor_verification_state`,
+    [vendorProfileId],
+  );
+}
+
+/**
+ * 🏬 Accept a test branch the way an admin does (owner 8 Dec 2026): file its two papers, then `accepted`. A shop holds
+ * ONE branch that is not accepted yet (`vendor_branches_one_request_at_a_time`), so a test that needs several
+ * branches of one shop accepts each before opening the next. Superuser writes, as the rest of these fixtures.
+ */
+export async function acceptBranchForTest(db: PGlite, branchId: string): Promise<void> {
+  await db.query(
+    `INSERT INTO public.vendor_branch_papers (branch_id, vendor_profile_id, doc_uploads)
+     SELECT b.branch_id, b.parent_vendor_profile_id,
+            jsonb_build_object('mayors_permit', jsonb_build_object('r2_key', 'r2://vendor-verification/vendors/' || b.parent_vendor_profile_id || '/verification/branches/' || b.branch_id || '/permit.pdf'),
+                               'bir_2303', jsonb_build_object('r2_key', 'r2://vendor-verification/vendors/' || b.parent_vendor_profile_id || '/verification/branches/' || b.branch_id || '/bir.pdf'))
+       FROM public.vendor_branches b WHERE b.branch_id = $1
+     ON CONFLICT (branch_id) DO UPDATE SET doc_uploads = EXCLUDED.doc_uploads`,
+    [branchId],
+  );
+  await db.query(
+    `UPDATE public.vendor_branches SET review_state = 'accepted', reviewed_at = NOW() WHERE branch_id = $1`,
+    [branchId],
+  );
 }
 
 /**

@@ -55,7 +55,7 @@ import { postEventRunKey } from './post-event-draft';
 import type { SceneTemplateId } from './scene-templates';
 import { splitAroundEntourage, stageShowsEntourage, type FixedPart } from './stage-scenes';
 import { welcomeParts } from './invitation-welcome';
-import { DAY_WELCOME_SCENES, hiddenOnStage, partOnStage, partsHiddenOn, sceneMeetsGuestsOn, stageChoice, whyNotInStageList } from './what-guests-see';
+import { DAY_WELCOME_SCENES, SCENES_OFF_THE_DAY, hiddenOnStage, partOnStage, partsHiddenOn, sceneMeetsGuestsOn, stageChoice, whyNotInStageList } from './what-guests-see';
 
 /** The sections that are always in their place on a stage — never dragged. */
 export type MakerFixedKey =
@@ -685,9 +685,11 @@ export function makerStageList(input: MakerStageInput): MakerStageList {
   dayParts('last');
   // 📖 The page draws the love story ONCE (site-body `storySceneShown`): with the
   // "Our love story" scene on the page, the prose section is not drawn.
-  // 👁 …and not at all on a stage the couple hid the love story on (`storyOffHere`, site-body).
+  // 👁 …and not at all on a stage the couple hid the love story on (`storyOffHere`, site-body) — nor on The Day,
+  // which tells no love story (`SCENES_OFF_THE_DAY`, owner 8 Dec 2026).
   if (
     input.storyRenders &&
+    !(stage === 'event' && SCENES_OFF_THE_DAY.includes('our_love_story')) &&
     input.weddingOnlyParts?.love_story !== false &&
     !drawable.some((w) => w.widget_type === 'our_love_story') &&
     !hiddenOnStage(widgets, 'our_love_story', stage, true)
@@ -719,6 +721,7 @@ export function makerStageList(input: MakerStageInput): MakerStageList {
     else if (stage === 'event' && DAY_WELCOME_SCENES.includes(t)) reason = ON_THE_DAYS_WELCOME;
     else if (refused === 'resolveWidgetTerminalState') reason = 'Retired after the day.';
     else if (refused === 'SCENES_RETIRED_ON_THE_DAY') reason = 'Retired — the day has arrived.';
+    else if (stage === 'event' && SCENES_OFF_THE_DAY.includes(t)) reason = 'Not on the day — guests see what is happening now.';
     else if (choice !== true && !openBrowse && !widgetInPhase(t, stage)) reason = `Not part of this stage. ${showsOn(t)}`;
     else if (!PUBLIC_WIDGET_ALLOWLIST.includes(t)) reason = "Only on each guest's own link.";
     else if (openBrowse && !isTerminalRenderable(resolveWidgetTerminalState(t, stage))) reason = 'Retired after the day.';

@@ -1054,7 +1054,7 @@ export const UGAT_TYPES: UgatTypeMeta[] = [
       { key: 'fk', name: '(event_id, guest_id)', note: 'composite → guests, ON DELETE CASCADE — always a guest OF THIS EVENT' },
       { key: 'fk', name: 'coverage_id', note: '→ vendor_coverages: the SERVICE scanned for (its scanner is supplier_scan_settings, set once per service)' },
       { key: '', name: 'scan_number', note: 'the shared #0001 sequence per service per event (supplier_scan_counters), moved only under the claim’s own lock' },
-      { key: '', name: 'method', note: 'supplier_qr · supplier_nfc — a tag carries the same link as the QR' },
+      { key: '', name: 'method', note: 'supplier_qr · supplier_nfc · supplier_manual — a tag carries the same link as the QR; manual = a guest picked from Find by name (supplier_scan_find)' },
     ],
     edges: [
       { verb: 'claim for', to: 'TYPE-GUESTS' },
@@ -2949,6 +2949,14 @@ export const UGAT_JOINTS: UgatJoint[] = [
       { kind: 'table', table: 'vendor_services' },
       { kind: 'no_column', table: 'vendor_coverages', column: 'region_slug' },
       { kind: 'fk', table: 'vendor_branches', column: 'parent_vendor_profile_id', references: 'vendor_profiles' },
+      // 🏬 PAPERS FIRST, ONE AT A TIME (owner 8 Dec 2026): a branch is a request until Setnayan accepts its OWN Business
+      // Permit and BIR 2303 (`vendor_branch_papers`, written by the branch request action, read by the supplier's
+      // upload place and /admin/verify). One open request per shop (`vendor_branches_one_request_at_a_time`).
+      { kind: 'column', table: 'vendor_branches', column: 'review_state' },
+      { kind: 'check', table: 'vendor_branches', name: 'vendor_branches_review_state_known', mentions: 'review_state' },
+      { kind: 'table', table: 'vendor_branch_papers' },
+      { kind: 'fk', table: 'vendor_branch_papers', column: 'branch_id', references: 'vendor_branches' },
+      { kind: 'fk', table: 'vendor_branch_papers', column: 'vendor_profile_id', references: 'vendor_profiles' },
       { kind: 'fk', table: 'vendor_coverages', column: 'vendor_profile_id', references: 'vendor_profiles' },
       // THE SEAL AND PLATE's private clean copy (owner 2026-11-04 "perfect applt that watermark"): one row per MARKED
       // public photo a shop published on its cards / portfolio, paired with its unmarked original in the PRIVATE
@@ -4126,6 +4134,10 @@ export const UGAT_JOINTS: UgatJoint[] = [
       { kind: 'fk', table: 'supplier_scan_settings', column: 'coverage_id', references: 'vendor_coverages' },
       { kind: 'fk', table: 'supplier_scan_settings', column: 'vendor_profile_id', references: 'vendor_profiles' },
       { kind: 'check', table: 'supplier_scan_settings', name: 'supplier_scan_settings_mode_check', mentions: 'mode' },
+      // ✍ The supplier's one line on each guest's stub, per service (20271381536499, owner 2026-12-08): written by the
+      // shop through this table's own RLS (set_stub_line), read by event_claim_stub_services; one stub line at most.
+      { kind: 'column', table: 'supplier_scan_settings', column: 'stub_line' },
+      { kind: 'check', table: 'supplier_scan_settings', name: 'supplier_scan_settings_stub_line_check', mentions: 'stub_line' },
       { kind: 'table', table: 'supplier_scan_counters' },
       { kind: 'fk', table: 'supplier_scan_counters', column: 'event_id', references: 'events' },
       { kind: 'fk', table: 'supplier_scan_counters', column: 'coverage_id', references: 'vendor_coverages' },
@@ -4169,9 +4181,9 @@ export const UGAT_JOINTS: UgatJoint[] = [
     writtenBy:
       'ONLY supplier_scan_claim(event, coverage, token, method) — SECURITY DEFINER, called by app/_actions/supplier-scan-actions.ts (op claim) from the Event Hub’s Scanner view. Settings: the shop, under its own RLS (op set_scanner, Shop › Services). Ready: supplier_scan_ready(event, service, number) — moves the number’s ordered claims to ready AND writes one coordinator_broadcasts row per guest (target_guest_id, sender_role supplier; the words built in SQL). Removal: Setnayan admin only (op admin_remove, audited)',
     guardedBy:
-      'supplier_scan_shop_for: the shop’s owner/team or its live day-of grantee, booked (contracted · deposit_paid · delivered · complete), the service among the booking’s requested services when it names any, scanner ON; the token a listed guest of THIS event · no browser write policy on claims or counters · suppliers have no SELECT on claims (counts via supplier_scan_tally) · tests/db/a-supplier-scan-claims-once.db.test.ts · lib/supplier-scan.test.ts',
+      'supplier_scan_shop_for: the shop’s owner/team or its live day-of grantee, then supplier_scan_service_booked (the booked rule, written once, 20271381536499): booked (booked_event_vendor_statuses()), the service among the booking’s requested services when it names any, scanner ON; the token a listed guest of THIS event · no browser write policy on claims or counters · suppliers have no SELECT on claims (counts via supplier_scan_tally) · tests/db/a-supplier-scan-claims-once.db.test.ts · lib/supplier-scan.test.ts',
     traps:
-      'A guest’s review after “received” is NOT a scanner table: the pop-up writes through the one guest-review writer (submitGuestReview → vendor_guest_review_submit, which admits a received supplier_scan_claims row for that shop) into vendor_guest_reviews — one store, one “From guests” section, public at once, admin Hide/Show (owner 2026-11-06). The scanner keeps only supplier_scan_review_skips (“Not now”, service role). A souvenir is ONE pile per event (guest_souvenir_claims.guest_id is UNIQUE): the couple’s desk and a souvenir supplier count the same giveaway, so two different souvenir suppliers at one event would share it. A removal leaves its number unused — the gap is the visible mark of a correction. The supplier reads only the guest’s FIRST name (owner 2026-11-05), from supplier_scan_first_name — the booked shop, only after its claim is recorded; a host-approved coordinator sees the full name only because the action re-reads the guest row under their own RLS.',
+      'A guest’s review after “received” is NOT a scanner table: the pop-up writes through the one guest-review writer (submitGuestReview → vendor_guest_review_submit, which admits a received supplier_scan_claims row for that shop) into vendor_guest_reviews — one store, one “From guests” section, public at once, admin Hide/Show (owner 2026-11-06). The scanner keeps only supplier_scan_review_skips (“Not now”, service role). A souvenir is ONE pile per event (guest_souvenir_claims.guest_id is UNIQUE): the couple’s desk and a souvenir supplier count the same giveaway, so two different souvenir suppliers at one event would share it. A removal leaves its number unused — the gap is the visible mark of a correction. 🎟 The guest’s claim stubs (owner 2026-12-07) are NOT a table: event_claim_stub_services(event) — service role only, asking the same supplier_scan_service_booked — lists the booked services with the scanner on (“To claim”), each with its shop’s own logo and saved crop (vendor_profiles.logo_url, for the stub’s face; owner 2026-12-08), and lib/guest-claim-stubs.server.ts joins it to the guest’s own claims (readGuestScanNumbers) and the supplier’s moment through the guests’ schedule fence; on the event day the guest’s phone asks the same reader again through /api/guest/stubs (the guest’s own session, no-store) so a stub tears while they look. The supplier reads only the guest’s FIRST name (owner 2026-11-05), from supplier_scan_first_name — the booked shop, only after its claim is recorded; a host-approved coordinator sees the full name only because the action re-reads the guest row under their own RLS.',
   },
   {
     /**

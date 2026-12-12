@@ -3451,15 +3451,6 @@ html.dark .home-reskin-ov .sn-signin-terra .hr-ov-x:hover,
 .home-reskin-ov.sn-dark-scope .sn-signin-terra .hr-ov-x:hover {
   background: #34322b;
 }
-/* The You card's @name verdict paints its tone inline (#2F6B35 ok · #8A3418 taken) — about 2:1 on the dark
-   card. Its dark pair: the house's dark success-deep and the card's own error ink. `!important` because the
-   light value is an inline style (account-name-field.tsx), which only an important rule can outrank. */
-html.dark .home-reskin-ov .sn-signin-terra #hr-you-slug-verdict[data-tone='ok'] {
-  color: #9be0b8 !important;
-}
-html.dark .home-reskin-ov .sn-signin-terra #hr-you-slug-verdict[data-tone='no'] {
-  color: #f3b59a !important;
-}
 
 /* 🌗 The home's own pills and chips, given their dark pair (dark B2, 2026-10-23 — the seven home-reskin pairs
    the dark-contrast guard counted). Each was a light fill with a label that turns light in dark. INERT while

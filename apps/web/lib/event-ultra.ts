@@ -13,6 +13,9 @@
  *   6. the Thank You video ONLY if it renders with no staff step. It does (browser render, lib/thank-you-video.ts),
  *      but it is already FREE for every event (`FREE_FOR_ALL_SKUS`), so Ultra lists nothing for it — selling a free
  *      thing as an Ultra extra would be untrue.
+ *   7. the countdown video (owner, planning session 7 Dec 2026) — a photo countdown for the venue screen before the
+ *      couple's entrance, made in the couple's browser (lib/countdown-video.ts), open one month before the date; gated
+ *      by `eventUltraActive` itself (lib/event-ultra-gates.ts) — no SKU, no price and no grant of its own.
  * Excluded, because staff make them by hand: Music Maker (`PAKANTA`) and the hosted channel.
  *
  * 🔑 NO PRICE AND NO CREDIT COUNT IS TYPED HERE — both are the `EVENT_ULTRA` catalogue row (`platform_retail_catalog_v2`).

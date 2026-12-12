@@ -719,7 +719,10 @@ async function clearAllCaches() {
 // page `/<event>`, its `?tab=` pages (live · home · details · story · me), its rooms (find-seat · seat ·
 // pabuya · everyone) and the latest announcement's answer — in either address form (`/<event>…` and, once the address
 // move's switch is on, `/{username}/<event>…`), kept as ONE copy under the bare form (`guestHubAddress`, a COPY of
-// lib/offline-copy-addresses.ts). The Gallery tab (photos), the 3D walk and the reply are not kept: small data only.
+// lib/offline-copy-addresses.ts). 📸 Since 8 Dec 2026 the Gallery tab's shell (`?tab=gallery`) and the 3D walk (`/venue`)
+// are kept too — as pages only: no photo file is ever put in this copy. The reply is not kept (it needs internet).
+// 🎟 …and the guest's OWN ticket picture and code (`/api/guest/pass-card`, `/api/guest/qr`) — see "THE GUEST'S OWN
+// TICKET" below: kept for that viewer alone, under a key naming the viewer, opened only to that viewer's page.
 // 🔒 A guest page is kept only when its own HTML names the viewer saving it (`data-sn-copy-viewer`, drawn only for the
 // pass holder or the seat's own account); a rotated QR or a removed guest draws a stranger's page, which is never kept,
 // and the network answering a guest page without it erases that event's guest copies.
@@ -763,8 +766,8 @@ const OFFLINE_COPY_SHAPES = [
 // 📶 R18 — the guest's Event Hub pages (a COPY of lib/offline-copies.ts GUEST_HUB_TABS_KEPT · GUEST_HUB_ROOMS_KEPT ·
 // GUEST_HUB_ANSWER, and of lib/offline-copy-addresses.ts EVENT_PAGE_FOLDERS + SHOP_SUB_PAGES + U_SUBPATH_ROUTES as
 // HUB_PAGE_WORDS — the second words that are never an event under a person). Held equal by sw-offline-copies.test.ts.
-const GUEST_HUB_TABS = ['live', 'home', 'details', 'story', 'me'];
-const GUEST_HUB_ROOMS = ['find-seat', 'seat', 'pabuya', 'everyone'];
+const GUEST_HUB_TABS = ['live', 'home', 'details', 'story', 'gallery', 'me'];
+const GUEST_HUB_ROOMS = ['find-seat', 'seat', 'pabuya', 'everyone', 'venue'];
 const GUEST_HUB_ANSWER = 'announcement';
 const HUB_PAGE_WORDS = new Set([
   'announcement', 'avatar', 'cached', 'everyone', 'find-seat', 'hub', 'icon', 'invite',
@@ -835,6 +838,9 @@ function offlineReducedKey(address) {
   const reduced = tab && GUEST_HUB_TABS.includes(tab) ? `${pathname}?tab=${tab}` : pathname;
   if (reduced === address) return null;
   const g = guestHubAddress(reduced);
+  // 🧊 The 3D walk is linked with the guest's own `?t=<token>` (`app/[slug]/_lib/room-links.ts`); its copy is the bare
+  // room (a sign-in token is never part of a saved address), so with no signal any `/venue?…` opens that copy.
+  if (g && g.suffix === '/venue') return g.key;
   return g && isGuestHubPage(g) ? g.key : null;
 }
 
@@ -846,10 +852,10 @@ const OFFLINE_EVENT_ID = /^[A-Za-z0-9-]{3,64}$/;
 const OFFLINE_COPY_VERSION = /^[A-Za-z0-9._-]{1,64}$/;
 const OFFLINE_COPY_UNREAD = 'unread';
 const OFFLINE_VIEWER_ID = /^[A-Za-z0-9_-]{8,128}$/;
-// 📏 The most pages one save may hold: a guest's whole Event Hub (the arrival page, its five pages, its five rooms and
+// 📏 The most pages one save may hold: a guest's whole Event Hub (the arrival page, its six pages, its five rooms and
 // the announcement's answer). Raised from four for R18 (24 Nov 2026); lib/offline-copies.ts OFFLINE_MAX_PAGES says why
 // and how big that is, and app/sw-offline-copies.test.ts holds the two equal.
-const OFFLINE_MAX_PAGES = 11;
+const OFFLINE_MAX_PAGES = 13;
 // An automatic save re-renders a kept page only when its copy is older than this (lib/offline-copies.ts
 // AUTO_REFRESH_AFTER_MS); "Update now" (`force`) always does.
 const OFFLINE_AUTO_REFRESH_MS = 30 * 60 * 1000;
@@ -890,6 +896,68 @@ function copyViewerIn(html) {
 function copyVersionIn(html) {
   const m = /data-sn-copy-version="([A-Za-z0-9._-]{1,64})"/.exec(html);
   return m ? m[1] : null;
+}
+
+// ---------------------------------------------------------------------------
+// 🎟 THE GUEST'S OWN TICKET, KEPT FOR THAT GUEST ONLY (walk of the Event Hub, 8 Dec 2026, row 21; the rules are
+// lib/offline-copies.ts `GUEST_PASS_ROUTES`). The ticket on Me is a picture the server draws for the CALLER's own pass
+// (`/api/guest/pass-card`, its code `/api/guest/qr`) — the address names nobody, so the same address is a different
+// picture for every guest. It is therefore kept:
+//   · only at an address the viewer's OWN sealed hub page drew (`guestPassAddressesIn`), fetched in a save in which
+//     that sealed page was just fetched and passed its seal (so the cookies that drew it are that viewer's);
+//   · under a key that NAMES THE VIEWER (`passCacheKey`) and in that viewer's event entry (`ev.passes`);
+//   · opened with no signal only to a page the worker knows is that viewer's: it opened that viewer's saved copy into
+//     it, or the page said who it is (`OFFLINE_VIEWER` / `OFFLINE_SAVE`, the inline script every guest page carries).
+//     Any other page — a stranger's, one the worker never heard from — gets the network's answer or nothing;
+//   · erased when the network refuses the route to the viewer's own page (401, 403, 404: signed out, removed, "can't
+//     come"), when a hub page loses its seal (a rotated QR), at sign-out, for another viewer, and after the window.
+// A ticket picture is refreshed from the network's answer to the viewer's own page (a re-issued code is a new picture).
+// ---------------------------------------------------------------------------
+const GUEST_PASS_ROUTES = ['/api/guest/pass-card', '/api/guest/qr'];
+const OFFLINE_PASS_MAX_BYTES = 4 * 1024 * 1024;
+const OFFLINE_PASS_PREFIX = '/__setnayan-sw/offline/pass/';
+
+// The guest's own ticket address (bare, or `?event=<id>` and nothing else), or null. A COPY of lib's `guestPassAddress`.
+function guestPassAddress(address) {
+  const q = address.indexOf('?');
+  const pathname = q === -1 ? address : address.slice(0, q);
+  if (!GUEST_PASS_ROUTES.includes(pathname)) return null;
+  if (q === -1) return address;
+  return /^\?event=[A-Za-z0-9-]{8,64}$/.test(address.slice(q)) ? address : null;
+}
+
+// The ticket addresses a page's HTML draws, each once, at most two. A COPY of lib's `guestPassAddressesIn`.
+function guestPassAddressesIn(html) {
+  const out = new Set();
+  const re = /\/api\/guest\/(?:pass-card|qr)(?:\?[^"'\s<>\\]*)?/g;
+  let m;
+  while ((m = re.exec(html)) && out.size < GUEST_PASS_ROUTES.length) {
+    const a = guestPassAddress(m[0].replace(/&amp;/g, '&'));
+    if (a) out.add(a);
+  }
+  return [...out];
+}
+
+// The cache key of one viewer's kept ticket: the viewer is IN the key, so another viewer's lookup can never find it.
+function passCacheKey(viewer, address) {
+  return self.location.origin + OFFLINE_PASS_PREFIX + encodeURIComponent(viewer) + address;
+}
+
+// 🔑 Which viewer each open page is (client id → viewer): set when the worker opens a viewer's saved copy into a page,
+// and when a page tells it (`OFFLINE_VIEWER`, `OFFLINE_SAVE`). Memory only — a page the worker cannot vouch for after a
+// restart gets no kept ticket (it shows its own fallback: the code drawn in the page).
+const OFFLINE_CLIENTS_MAX = 64;
+const offlineClients = new Map();
+
+function rememberOfflineClient(clientId, viewer) {
+  if (!clientId || typeof clientId !== 'string' || !OFFLINE_VIEWER_ID.test(String(viewer || ''))) return;
+  offlineClients.delete(clientId);
+  offlineClients.set(clientId, viewer);
+  while (offlineClients.size > OFFLINE_CLIENTS_MAX) offlineClients.delete(offlineClients.keys().next().value);
+}
+
+function clientIsViewer(clientId, reg) {
+  return Boolean(clientId && reg && reg.viewer) && offlineClients.get(clientId) === reg.viewer;
 }
 
 const WORKER_UA = (self.navigator && self.navigator.userAgent) || '';
@@ -968,6 +1036,56 @@ async function forgetOfflineCopies() {
   }
 }
 
+// 📶 SIGN-OUT ERASES THE SUPPLIER'S OFFLINE WORK ON THIS PHONE (owner 2026-11-24, "signing out wipes the phone's offline
+// copy and unused codes"): the queued supplier actions and the phone's QR signing keys, in the daemon's own database
+// (`lib/offline/db.ts` · `supplier_queue` + `supplier_keys`). Opened with no version, so it never upgrades or creates
+// anything — a phone that never kept supplier work has nothing to erase.
+function forgetSupplierOffline() {
+  return new Promise((resolve) => {
+    if (!('indexedDB' in self)) return resolve(false);
+    let req;
+    try {
+      req = indexedDB.open('setnayan_offline');
+    } catch {
+      return resolve(false);
+    }
+    let created = false;
+    // No database yet: opening it would CREATE one (version 1, empty). Abort that — there is nothing to erase.
+    req.onupgradeneeded = () => {
+      created = true;
+      try {
+        req.transaction && req.transaction.abort();
+      } catch {
+        /* ignore */
+      }
+    };
+    req.onerror = () => resolve(created);
+    req.onsuccess = () => {
+      const db = req.result;
+      const names = ['supplier_queue', 'supplier_keys', 'supplier_outcomes'].filter((n) => db.objectStoreNames.contains(n));
+      if (names.length === 0) {
+        db.close();
+        return resolve(true);
+      }
+      try {
+        const tx = db.transaction(names, 'readwrite');
+        for (const n of names) tx.objectStore(n).clear();
+        tx.oncomplete = () => {
+          db.close();
+          resolve(true);
+        };
+        tx.onerror = tx.onabort = () => {
+          db.close();
+          resolve(false);
+        };
+      } catch {
+        db.close();
+        resolve(false);
+      }
+    };
+  });
+}
+
 // One event's copies only — a guest's "Remove it from this browser" (the POST to `/<slug>/sign-out`): that event's
 // entry goes, with each page no other event of this viewer still keeps.
 async function forgetOfflineEvent(eventKey) {
@@ -979,6 +1097,10 @@ async function forgetOfflineEvent(eventKey) {
     const cache = await caches.open(OFFLINE_PAGES_CACHE);
     for (const p of Object.keys(ev.pages || {})) {
       if (offlineCopySavedAt(reg, p, Date.now()) === null) await cache.delete(offlinePageKey(p));
+    }
+    // 🎟 …and the guest's ticket kept with it.
+    for (const a of Object.keys(ev.passes || {})) {
+      if (offlinePassSavedAt(reg, a, Date.now()) === null) await cache.delete(passCacheKey(reg.viewer, a));
     }
     await writeOfflineRegistry();
   } catch {
@@ -1053,19 +1175,57 @@ function offlineCopySavedAt(reg, path, now) {
   return newest;
 }
 
+// 🎟 When the current viewer's ticket at `address` was kept, if a live event of theirs keeps it; else null.
+function offlinePassSavedAt(reg, address, now) {
+  if (!reg || !reg.viewer) return null;
+  let newest = null;
+  for (const id of Object.keys(reg.events)) {
+    const ev = reg.events[id];
+    if (!ev || !(ev.until > now) || !ev.passes) continue;
+    const at = ev.passes[address];
+    if (typeof at === 'number' && (newest === null || at > newest)) newest = at;
+  }
+  return newest;
+}
+
+// 🎟 The network refused the ticket to the viewer's own page (signed out, removed, "can't come"): it is not kept.
+async function forgetOfflinePass(address) {
+  const reg = await loadOfflineRegistry();
+  let changed = false;
+  for (const id of Object.keys(reg.events)) {
+    const ev = reg.events[id];
+    if (ev && ev.passes && address in ev.passes) {
+      delete ev.passes[address];
+      changed = true;
+    }
+  }
+  try {
+    const cache = await caches.open(OFFLINE_PAGES_CACHE);
+    await cache.delete(passCacheKey(reg.viewer, address));
+    if (changed) await writeOfflineRegistry();
+  } catch {
+    // Storage gone: nothing is left to open.
+  }
+}
+
 // Erase every event whose window has closed — and each copy no other live event still keeps.
 async function pruneOfflineCopies(now) {
   const reg = await loadOfflineRegistry();
   const doomed = Object.keys(reg.events).filter((id) => !(reg.events[id] && reg.events[id].until > now));
   if (doomed.length === 0) return false;
   const paths = new Set();
+  const passes = new Set();
   for (const id of doomed) {
     for (const p of Object.keys((reg.events[id] && reg.events[id].pages) || {})) paths.add(p);
+    for (const a of Object.keys((reg.events[id] && reg.events[id].passes) || {})) passes.add(a);
     delete reg.events[id];
   }
   const cache = await caches.open(OFFLINE_PAGES_CACHE);
   for (const p of paths) {
     if (offlineCopySavedAt(reg, p, now) === null) await cache.delete(offlinePageKey(p));
+  }
+  for (const a of passes) {
+    if (offlinePassSavedAt(reg, a, now) === null) await cache.delete(passCacheKey(reg.viewer, a));
   }
   await writeOfflineRegistry();
   return true;
@@ -1165,7 +1325,31 @@ async function keepOfflinePage(path, response, now, seal = null) {
   } catch {
     // Best-effort.
   }
-  return { version };
+  // 🎟 A SEALED page (drawn for this viewer) names the tickets it draws — the only addresses a ticket is kept for.
+  return { version, passes: seal ? guestPassAddressesIn(html) : [] };
+}
+
+// 🎟 What the network said about the viewer's ticket: 'keep' (its picture), 'refused' (401/403/404 — not theirs now),
+// or 'failed' (no signal, a 5xx, a forward, not a picture, too big to be a ticket).
+function passAnswerOf(response) {
+  if (!response) return 'failed';
+  if (response.status === 401 || response.status === 403 || response.status === 404) return 'refused';
+  if (response.status !== 200 || response.redirected) return 'failed';
+  if (response.type !== 'basic' && response.type !== 'default') return 'failed';
+  return (response.headers.get('Content-Type') || '').toLowerCase().startsWith('image/') ? 'keep' : 'failed';
+}
+
+// 🎟 Keeps the viewer's ticket picture under the key naming the viewer. False when it is too big to be a ticket.
+async function keepOfflinePass(viewer, address, response, now) {
+  const body = await response.clone().arrayBuffer();
+  if (body.byteLength === 0 || body.byteLength > OFFLINE_PASS_MAX_BYTES) return false;
+  const headers = new Headers({ 'Content-Type': response.headers.get('Content-Type') || 'image/png', 'Cache-Control': 'no-store' });
+  const disposition = response.headers.get('Content-Disposition');
+  if (disposition) headers.set('Content-Disposition', disposition);
+  headers.set('X-Setnayan-Saved-Copy', String(now));
+  const cache = await caches.open(OFFLINE_PAGES_CACHE);
+  await cache.put(passCacheKey(viewer, address), new Response(body, { status: 200, headers }));
+  return true;
 }
 
 // Records a kept page in one event's entry: its time and (when it carries one) its version.
@@ -1186,7 +1370,15 @@ function recordAbsentPage(ev, path, at) {
 }
 
 // `OFFLINE_SAVE` — keep (or refresh) this viewer's copies of one event's pages. Returns what the page's mark says.
-async function saveOfflineCopies(data) {
+// 📶 M7 (live walk, 9 Dec 2026): the save renders every page one after the other (each is a full server render), and
+// it used to answer only once the LAST page and the guest's ticket were kept — ~21 s for a guest's ten pages, while the
+// mark on the page they were reading said "Saving for offline…" the whole time (and the registry the mark reads was
+// written only at the very end, so the pages could all be in Cache Storage while the mark still waited). Now the page
+// may name the pages it is ON (`first`, the Hub + Me): they are rendered before the rest, and once each is kept the
+// registry is written and `onFirst` is told (`{ ok, first: true, savedAt }`, on the same port, before the final
+// answer). The rest finish after it, quietly; the final answer still speaks for every page. Nothing is said early that
+// the cache does not already hold: the note is sent only after the pages AND the registry naming them are written.
+async function saveOfflineCopies(data, onFirst = null) {
   const now = Date.now();
   const viewer = typeof data.viewer === 'string' ? data.viewer : '';
   const eventId = typeof data.eventId === 'string' ? data.eventId : '';
@@ -1218,7 +1410,16 @@ async function saveOfflineCopies(data) {
     seen.add(key);
     asked.push({ path, key, guest: guestHubAddress(path) });
   }
-  asked.sort((x, y) => Number(isGuestHubPage(y.guest)) - Number(isGuestHubPage(x.guest)));
+  // 📶 The pages the asking page is ON go first of all (M7) — then the rest of the guest's own hub pages, then the rooms.
+  const firstKeys = new Set(
+    (Array.isArray(data.first) ? data.first : [])
+      .filter((p) => typeof p === 'string')
+      .map((p) => offlineCopyKey(p))
+      .filter((k) => k !== null && seen.has(k)),
+  );
+  const rank = (x) => (firstKeys.has(x.key) ? 0 : isGuestHubPage(x.guest) ? 1 : 2);
+  asked.sort((x, y) => rank(x) - rank(y));
+  const nFirst = asked.filter((x) => firstKeys.has(x.key)).length;
   const reg = await loadOfflineRegistry();
   if (reg.viewer !== viewer) {
     // 🔑 ONE VIEWER: somebody else's copies are erased before anything of this viewer's is kept.
@@ -1234,10 +1435,37 @@ async function saveOfflineCopies(data) {
   const failed = [];
   const absent = [];
   let unsealed = false;
-  for (const { path, key, guest } of asked) {
+  // 🎟 The tickets this viewer's sealed pages draw, and whether one of those pages was fetched (and passed its seal) in
+  // THIS save — only then are the cookies that fetch a ticket known to be this viewer's. A ticket that is due a refresh
+  // makes its sealed pages due too, so the two are always fetched together.
+  const passesSeen = new Set();
+  let sealedNow = false;
+  const passDue = Object.values(ev.passes || {}).some((at) => typeof at !== 'number' || now - at >= OFFLINE_AUTO_REFRESH_MS);
+  // 📶 Once the first pages are behind us: are they ALL kept (of this version)? Then the registry naming them is written
+  // and the page is told — before a single other page is rendered. One of them not kept: nothing is said early.
+  const tellFirst = async () => {
+    let firstAt = Infinity;
+    for (const { key } of asked.slice(0, nFirst)) {
+      const at = ev.pages[key];
+      const sameVersion = version === null || (ev.versions && ev.versions[key] === version);
+      if (typeof at !== 'number' || !sameVersion) return;
+      firstAt = Math.min(firstAt, at);
+    }
+    reg2.events[eventId] = ev;
+    try {
+      await writeOfflineRegistry();
+    } catch {
+      return;
+    }
+    onFirst({ ok: true, first: true, savedAt: firstAt, failed: [] });
+  };
+  for (let i = 0; i < asked.length; i++) {
+    if (i === nFirst && nFirst > 0 && typeof onFirst === 'function') await tellFirst();
+    const { path, key, guest } = asked[i];
     const had = typeof ev.pages[key] === 'number' ? ev.pages[key] : ev.absent && ev.absent[key];
     const sameVersion = version === null || (ev.versions && ev.versions[key] === version);
-    if (!data.force && sameVersion && typeof had === 'number' && now - had < OFFLINE_AUTO_REFRESH_MS) continue;
+    const fresh = sameVersion && typeof had === 'number' && now - had < OFFLINE_AUTO_REFRESH_MS;
+    if (!data.force && fresh && !(passDue && isGuestHubPage(guest))) continue;
     try {
       // A guest page follows a forward (the address move's `/<event>` → `/{username}/<event>`); `guestAnswerOf` keeps
       // only one that landed on the same page. Every other shape is kept only as the page itself, never a redirect.
@@ -1275,8 +1503,43 @@ async function saveOfflineCopies(data) {
       }
       if (kept) recordOfflinePage(ev, key, at, kept);
       else failed.push(path);
+      if (kept && isGuestHubPage(guest)) {
+        sealedNow = true;
+        for (const a of kept.passes || []) passesSeen.add(a);
+      }
     } catch {
       failed.push(path);
+    }
+  }
+  // 🎟 THE GUEST'S OWN TICKET — beside a sealed page fetched just now, with the same cookies, for this viewer only.
+  if (!unsealed && sealedNow) {
+    if (!ev.passes || typeof ev.passes !== 'object') ev.passes = {};
+    const wanted = new Set([...passesSeen, ...Object.keys(ev.passes)].filter((a) => guestPassAddress(a) === a));
+    for (const address of [...wanted].slice(0, GUEST_PASS_ROUTES.length)) {
+      try {
+        const response = await fetch(new Request(self.location.origin + address, {
+          credentials: 'same-origin',
+          redirect: 'manual',
+          cache: 'no-store',
+          headers: { 'X-Setnayan-Offline-Save': '1' },
+        }));
+        const answer = passAnswerOf(response);
+        const at = Date.now();
+        if (answer === 'refused') {
+          // Not this guest's ticket now (signed out, removed, "can't come"): no copy, and nothing failed.
+          delete ev.passes[address];
+          try {
+            await (await caches.open(OFFLINE_PAGES_CACHE)).delete(passCacheKey(viewer, address));
+          } catch {
+            // The registry no longer lists it, so it is never opened.
+          }
+          continue;
+        }
+        if (answer === 'keep' && (await keepOfflinePass(viewer, address, response, at))) ev.passes[address] = at;
+        else failed.push(address);
+      } catch {
+        failed.push(address);
+      }
     }
   }
   reg2.events[eventId] = ev;
@@ -1333,7 +1596,7 @@ async function offlineCopyResponse(path) {
 
 // One kept-shape navigation. NETWORK-FIRST: the network's answer is returned whenever there is one; the copy only when
 // the request failed (or the browser says it is offline). A kept page's successful answer refreshes its copy.
-async function offlineCopyNavigation(request, url, after) {
+async function offlineCopyNavigation(request, url, after, clientId = null) {
   // 📶 Either address form of a guest page opens the ONE copy kept under its bare form (`offlineCopyKey`).
   const address = url.pathname + url.search;
   const exact = offlineCopyKey(address);
@@ -1341,15 +1604,20 @@ async function offlineCopyNavigation(request, url, after) {
   const reduced = exact === null ? offlineReducedKey(address) : null;
   const path = exact || reduced || address;
   const guest = guestHubAddress(address);
+  // 🎟 The page this navigation becomes is the viewer's saved copy: its ticket may be opened to it.
+  const opened = (copy) => {
+    if (copy && offlineRegistry) rememberOfflineClient(clientId, offlineRegistry.viewer);
+    return copy;
+  };
   if (browserSaysOffline()) {
-    const copy = await offlineCopyResponse(path);
+    const copy = opened(await offlineCopyResponse(path));
     if (copy) return copy;
   }
   let response;
   try {
     response = await fetch(request);
   } catch (err) {
-    const copy = await offlineCopyResponse(path);
+    const copy = opened(await offlineCopyResponse(path));
     if (copy) return copy;
     const shell = await caches.match('/offline.html');
     if (shell) return shell;
@@ -1371,6 +1639,7 @@ async function offlineCopyNavigation(request, url, after) {
           return;
         }
         if (!kept) return; // 🧾 a page that could not read its schedule: the older copy stays
+        if (seal) rememberOfflineClient(clientId, seal); // 🎟 drawn for this viewer, and sealed so
         for (const id of Object.keys(reg.events)) {
           const ev = reg.events[id];
           if (ev && ev.until > now && ev.pages && typeof ev.pages[path] === 'number') recordOfflinePage(ev, path, now, kept);
@@ -1473,7 +1742,83 @@ function maybeServeOfflineCopy(event, request, url) {
     }),
   );
   event.respondWith(
-    offlineCopyNavigation(request, url, after).finally(() => {
+    offlineCopyNavigation(request, url, after, event.resultingClientId || null).finally(() => {
+      Promise.allSettled(after).then(() => release());
+    }),
+  );
+  return true;
+}
+
+// 🎟 THE GUEST'S OWN TICKET, ASKED FOR (the `<img>` on Me, "Save my ticket"). NETWORK-FIRST like every kept page: with
+// signal it is the network's answer — and, to the viewer's own page, that answer refreshes the kept picture (or, a
+// refusal, erases it). With none, the kept picture — only to a page the worker knows is the viewer's (`clientIsViewer`);
+// any other page gets the failure, and draws its own fallback (the code in the page). Answered only when the registry in
+// memory lists the ticket, or the browser says it is offline.
+async function offlinePassFetch(request, address, clientId, after) {
+  const kept = async () => {
+    const reg = await loadOfflineRegistry();
+    if (!clientIsViewer(clientId, reg) || offlinePassSavedAt(reg, address, Date.now()) === null) return null;
+    try {
+      const cache = await caches.open(OFFLINE_PAGES_CACHE);
+      return (await cache.match(passCacheKey(reg.viewer, address))) || null;
+    } catch {
+      return null;
+    }
+  };
+  if (browserSaysOffline()) {
+    const copy = await kept();
+    if (copy) return copy;
+  }
+  let response;
+  try {
+    response = await fetch(request);
+  } catch (err) {
+    const copy = await kept();
+    if (copy) return copy;
+    throw err;
+  }
+  const answer = passAnswerOf(response);
+  if (answer !== 'failed') {
+    const copy = answer === 'keep' ? response.clone() : null;
+    after.push(
+      withOfflineLock(async () => {
+        const reg = await loadOfflineRegistry();
+        // 🔒 Only the viewer's own page speaks for the viewer's ticket: a stranger's answer is never kept, and a
+        // stranger's refusal says nothing about the viewer's pass.
+        if (!clientIsViewer(clientId, reg)) return;
+        const now = Date.now();
+        if (offlinePassSavedAt(reg, address, now) === null) return;
+        if (answer === 'refused') {
+          await forgetOfflinePass(address);
+          return;
+        }
+        if (!(await keepOfflinePass(reg.viewer, address, copy, now))) return;
+        for (const id of Object.keys(reg.events)) {
+          const ev = reg.events[id];
+          if (ev && ev.until > now && ev.passes && typeof ev.passes[address] === 'number') ev.passes[address] = now;
+        }
+        await writeOfflineRegistry();
+      }).catch(() => undefined),
+    );
+  }
+  return response;
+}
+
+function maybeServeOfflinePass(event, request, url) {
+  if (request.mode === 'navigate' || request.method !== 'GET' || url.host !== self.location.host) return false;
+  const address = guestPassAddress(url.pathname + url.search);
+  if (!address) return false;
+  const listed = offlineRegistry ? offlinePassSavedAt(offlineRegistry, address, Date.now()) !== null : null;
+  if (!(listed === true || (listed === null && browserSaysOffline()))) return false;
+  const after = [];
+  let release;
+  event.waitUntil(
+    new Promise((resolve) => {
+      release = resolve;
+    }),
+  );
+  event.respondWith(
+    offlinePassFetch(request, address, event.clientId || null, after).finally(() => {
       Promise.allSettled(after).then(() => release());
     }),
   );
@@ -1589,12 +1934,18 @@ self.addEventListener('message', (event) => {
       reply({ ok: false, dev: true, savedAt: null, failed: [] });
       return;
     }
+    // 🎟 The page says whose it is (its viewer is drawn by the server: the seal's own rule) — its ticket may be opened to it.
+    if (data.type !== 'OFFLINE_FORGET' && event.source && typeof event.source.id === 'string') {
+      rememberOfflineClient(event.source.id, data.viewer);
+    }
     const work =
       data.type === 'OFFLINE_SAVE'
-        ? withOfflineLock(() => saveOfflineCopies(data))
+        ? withOfflineLock(() => saveOfflineCopies(data, (first) => reply(first)))
         : data.type === 'OFFLINE_FORGET'
           ? withOfflineLock(() =>
               // 🔒 F-W1-82: a signed-out page's wipe erases the day-of guest pages too, never only the saved copies.
+              // 📶 The supplier's queued work is NOT erased here: this wipe also runs when a session is merely lost (an
+              // expired token, a password reset). Only a deliberate sign-out (`/auth/sign-out`, below) erases it.
               Promise.all([forgetOfflineCopies(), forgetGuestPages(null).catch(() => undefined)]).then(() => ({ ok: true })),
             )
           : withOfflineLock(async () => {
@@ -1677,11 +2028,17 @@ self.addEventListener('fetch', (event) => {
       Promise.all([
         withOfflineLock(() => (forget === '*' ? forgetOfflineCopies() : forgetOfflineEvent(forget))).catch(() => undefined),
         forgetGuestPages(forget === '*' ? null : forget).catch(() => undefined),
+        // 📶 A DELIBERATE sign-out (`/auth/sign-out`) also erases the supplier's queued work, keys and answers.
+        forget === '*' ? forgetSupplierOffline() : Promise.resolve(false),
       ]),
     );
   }
 
   if (request.method !== 'GET') return;
+
+  // 🎟 The guest's own ticket (`/api/guest/pass-card`, `/api/guest/qr`): network-first, the viewer's kept picture with no
+  // signal — the ONE exception to the rule below, and only at the exact addresses `guestPassAddress` allows.
+  if (maybeServeOfflinePass(event, request, url)) return;
 
   // Never cache auth / API / Supabase traffic — auth state needs fresh reads.
   if (
@@ -1880,7 +2237,183 @@ self.addEventListener('sync', (event) => {
   if (event.tag === 'guestbook-sync') {
     event.waitUntil(flushGuestbookQueue());
   }
+  if (event.tag === OFFLINE_SYNC_TAG) {
+    event.waitUntil(offlineSyncPass());
+  }
 });
+
+// ---------------------------------------------------------------------------
+// 📶 THE SUPPLIER'S QUEUE IS SENT WITH THE APP CLOSED (controller review #2 item 5 · owner R16, DECISION_LOG 24 Nov "The
+// supplier dashboard works offline"). The browser fires `setnayan-offline-sync` when the signal returns — armed by
+// `lib/offline/sync-daemon.ts` `registerSyncDaemon`, which the supplier queue calls every time it keeps an action — and
+// this worker then sends the `supplier_queue` store ITSELF to the ONE stable route, with the person's own cookies: the
+// same POST `lib/offline/supplier-wire.ts` makes (held equal by `lib/offline/the-queue-is-sent-with-the-app-closed.test.ts`).
+// It replaces `sw-offline.js`, which only messaged open windows and, registered at this same scope, replaced this worker.
+// Open windows are still told (`TRIGGER_SYNC`), so a page that is open sends its other queues too.
+//   · ONE SENDER AT A TIME: the Web Lock `setnayan-offline-supplier`, the one a tab's send takes. Held = skip this pass.
+//   · THE SERVER DECIDES WHO MAY SEND: an item made by another account, in another shop, or with no session answers
+//     "retry" and stays — exactly what a tab is told (`lib/supplier-offline/engine.server.ts`).
+//   · NOTHING IS DROPPED HERE: a final answer moves the item to `supplier_outcomes` (the page shows it); "waiting" is not a
+//     try; an answer this worker does not recognise IS a try and the item stays. Only the page gives up on an item, and it
+//     says so (`noteGaveUp`).
+//   · NO SIGNAL AFTER ALL: the pass fails, so the browser tries the sync again later.
+//   · NOTHING IS CREATED: the database is opened with no version, and an open that would create it is aborted.
+// ---------------------------------------------------------------------------
+const OFFLINE_SYNC_TAG = 'setnayan-offline-sync';
+const SUPPLIER_OFFLINE_ROUTE = '/api/offline/supplier-sync';
+const SUPPLIER_OFFLINE_WIRE = 1;
+const SUPPLIER_OFFLINE_LOCK = 'setnayan-offline-supplier';
+// lib/offline/sync-daemon.ts OFFLINE_MAX_RETRY_COUNT — past it the page gives up, with a note; the worker leaves it alone.
+const SUPPLIER_OFFLINE_MAX_TRIES = 50;
+// Nothing was really sent (lib/offline/service-handlers/supplier-handler.ts WAITING): never a try.
+const SUPPLIER_OFFLINE_WAITING = new Set(['offline', 'signed_out', 'other_member', 'other_shop', 'update', 'busy', 'waiting_parent']);
+// The answers that end an item (lib/supplier-offline/kinds.ts SYNC_STATUSES without `retry`).
+const SUPPLIER_OFFLINE_FINAL = new Set(['applied', 'clash', 'needs_reconfirm', 'no_gifts_left', 'confirm_claim', 'refused']);
+
+async function offlineSyncPass() {
+  try {
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const w of wins) w.postMessage({ type: 'TRIGGER_SYNC' });
+  } catch {
+    /* no window to tell */
+  }
+  const locks = self.navigator && self.navigator.locks;
+  if (locks && typeof locks.request === 'function') {
+    // A held lock = a tab is sending right now: this pass is done.
+    return locks.request(SUPPLIER_OFFLINE_LOCK, { ifAvailable: true }, (lock) => (lock ? sendSupplierQueue() : undefined));
+  }
+  return sendSupplierQueue();
+}
+
+function openOfflineDbAsIs() {
+  return new Promise((resolve) => {
+    if (!('indexedDB' in self)) return resolve(null);
+    let req;
+    try {
+      req = indexedDB.open('setnayan_offline');
+    } catch {
+      return resolve(null);
+    }
+    req.onupgradeneeded = () => {
+      // The page owns the schema: a database this would CREATE is not made here.
+      try {
+        req.transaction && req.transaction.abort();
+      } catch {
+        /* ignore */
+      }
+    };
+    req.onerror = () => resolve(null);
+    req.onsuccess = () => {
+      const db = req.result;
+      db.onversionchange = () => db.close();
+      if (!db.objectStoreNames.contains('supplier_queue') || !db.objectStoreNames.contains('supplier_outcomes')) {
+        db.close();
+        return resolve(null);
+      }
+      resolve(db);
+    };
+  });
+}
+
+function offlineTx(db, stores, mode, work) {
+  return new Promise((resolve, reject) => {
+    let tx;
+    try {
+      tx = db.transaction(stores, mode);
+    } catch (err) {
+      return reject(err);
+    }
+    let out;
+    const req = work(tx);
+    if (req) req.onsuccess = () => (out = req.result);
+    tx.oncomplete = () => resolve(out);
+    tx.onerror = tx.onabort = () => reject(tx.error || new Error('offline store'));
+  });
+}
+
+/** One POST, as `supplier-wire.ts` makes it. null = no signal (the pass stops and the sync is tried again later). */
+async function postSupplierItem(payload) {
+  let res;
+  try {
+    res = await fetch(SUPPLIER_OFFLINE_ROUTE, {
+      method: 'POST',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ v: SUPPLIER_OFFLINE_WIRE, op: 'sync', fields: { item: JSON.stringify(payload) } }),
+    });
+  } catch {
+    return null;
+  }
+  if (res.status === 409) return { wait: 'update' };
+  if (res.status === 429) return { wait: 'busy' };
+  if (!res.ok) return null;
+  try {
+    const json = await res.json();
+    return json && json.v === SUPPLIER_OFFLINE_WIRE && json.reply ? { reply: json.reply } : { tried: true };
+  } catch {
+    return { tried: true };
+  }
+}
+
+/** What one answer does to the item: `done` (with the note to keep, if any), `wait`, or `tried`. */
+function supplierAnswer(payload, answer) {
+  if ('wait' in answer) return { wait: true };
+  if ('tried' in answer) return { tried: true };
+  const r = answer.reply;
+  if (!r || r.op !== 'sync') return { tried: true };
+  if (r.ok === false) {
+    if (r.retry) return SUPPLIER_OFFLINE_WAITING.has(r.why) ? { wait: true } : { tried: true };
+    return { done: { status: 'refused', why: String(r.why || ''), itemId: payload.itemId, kind: payload.kind } };
+  }
+  const reply = r.reply;
+  if (!reply || typeof reply !== 'object' || reply.itemId !== payload.itemId) return { tried: true };
+  if (reply.status === 'retry') return SUPPLIER_OFFLINE_WAITING.has(reply.why) ? { wait: true } : { tried: true };
+  if (!SUPPLIER_OFFLINE_FINAL.has(reply.status)) return { tried: true };
+  return { done: reply };
+}
+
+async function sendSupplierQueue() {
+  const db = await openOfflineDbAsIs();
+  if (!db) return;
+  let noSignal = false;
+  try {
+    const items = (await offlineTx(db, ['supplier_queue'], 'readonly', (tx) => tx.objectStore('supplier_queue').getAll())) || [];
+    items.sort((a, b) => (a.queued_at < b.queued_at ? -1 : a.queued_at > b.queued_at ? 1 : 0));
+    for (const item of items) {
+      const p = item && item.payload;
+      if (!p || p.v !== 1 || typeof p.itemId !== 'string' || typeof p.member !== 'string') continue;
+      if (item.retry_count >= SUPPLIER_OFFLINE_MAX_TRIES) continue;
+      // 📎 A message carrying a file the page has not uploaded yet: only the page can prepare (compress) and upload it
+      // (`supplier-handler.ts` `sendKeptFile`), so it waits for the page. The bytes never ride a sync.
+      if (p.file && !(p.fields && typeof p.fields.attachment_ref === 'string')) continue;
+      const { file: _bytes, ...sendable } = p;
+      const answer = await postSupplierItem(sendable);
+      if (answer === null) {
+        noSignal = true;
+        break;
+      }
+      const step = supplierAnswer(p, answer);
+      if (step.done) {
+        const note = step.done.status === 'applied'
+          ? null
+          : { id: p.itemId, member: p.member, shop: p.shop, item: sendable, reply: step.done, answeredAt: new Date().toISOString() };
+        await offlineTx(db, ['supplier_queue', 'supplier_outcomes'], 'readwrite', (tx) => {
+          if (note) tx.objectStore('supplier_outcomes').put(note);
+          tx.objectStore('supplier_queue').delete(item.item_id);
+        });
+      } else if (step.tried) {
+        await offlineTx(db, ['supplier_queue'], 'readwrite', (tx) => {
+          tx.objectStore('supplier_queue').put({ ...item, retry_count: (item.retry_count || 0) + 1, last_error: 'Setnayan couldn’t check it just now — it will try again.' });
+        });
+      }
+      // `wait`: nothing was really sent — the item stays exactly as it was.
+    }
+  } finally {
+    db.close();
+  }
+  if (noSignal) throw new Error('no signal — the browser tries this sync again later');
+}
 
 async function flushGuestbookQueue() {
   try {

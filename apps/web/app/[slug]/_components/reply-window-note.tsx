@@ -5,7 +5,7 @@ import { replyWindowWords, type ReplyWindow } from '@/lib/reply-window';
  * DECISION_LOG 📬 items 2–3; words from `replyWindowWords`, lib/reply-window.ts):
  *
  *   not yet  "Replies open on Saturday, 14 November"
- *   closed   "Replies are closed." · "Need to change? Message the couple."
+ *   closed   "Replies are closed." (· "Need to change? Message the couple." only where a guest can message them, walk M2)
  *
  * Never a button, never a disabled one. ONE drawing for every door that has no Reply card of its own —
  * the reply page (`invite/reply`), the guest's landing (`invite/enter`, `LandingPreReply`) and the Event

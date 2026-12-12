@@ -30,7 +30,12 @@ import { venueSearchQuery, VENUE_ROLE_LABEL, type EventVenue } from '@/lib/event
  * pin — the same `VendorLocationMap` the venue cards draw — and the dropdown
  * became the one button whose sheet lists the map apps.
  */
-export function DayDirections({ venues }: { venues: readonly EventVenue[] }) {
+/*
+ * ✂ ON LIVE, NO BUTTON (day template, owner 8 Dec 2026, PLAN §6): Live's way in is the Directions tile in the row
+ * under the ticket (`DayQuickRow`), so Live's "Getting there" keeps the place, the address and the map only
+ * (`button={false}`). Details keeps the full section, button included.
+ */
+export function DayDirections({ venues, button = true }: { venues: readonly EventVenue[]; button?: boolean }) {
   const open = venues.filter((v) => venueSearchQuery(v) || (v.latitude != null && v.longitude != null));
   if (open.length === 0) return null;
   return (
@@ -43,7 +48,7 @@ export function DayDirections({ venues }: { venues: readonly EventVenue[] }) {
           </p>
           <h3 className="font-serif text-2xl italic leading-tight tracking-tight text-ink">{v.name ?? 'Venue'}</h3>
           {v.address ? <p className="text-sm text-ink/65">{v.address}</p> : null}
-          <DirectionsMenu venue={v} />
+          {button ? <DirectionsMenu venue={v} /> : null}
         </article>
       ))}
     </section>

@@ -15,6 +15,7 @@ import {
   type PhoneShop,
 } from '@/lib/shared-contact-phone';
 import { SharedPhoneNote } from './_components/shared-phone-note';
+import { BranchRequests } from './_components/branch-requests';
 import { FormFlash } from '@/app/_components/forms/form-flash';
 import {
   VENDOR_PUBLIC_VISIBILITY_LABEL,
@@ -155,6 +156,8 @@ type Props = {
     unpaused?: string;
     app_approved?: string;
     app_rejected?: string;
+    branch_accepted?: string;
+    branch_sent_back?: string;
     demoted?: string;
     in_review?: string;
     deep_search?: string;
@@ -275,6 +278,8 @@ export default async function AdminVerifyPage({ searchParams }: Props) {
 
       <SurfaceTabs current={surface} />
 
+      {surface === 'applications' ? <BranchRequests /> : null}
+
       {surface === 'applications' ? (
         <ApplicationsSurface statusParam={search.status} error={search.error} shopParam={search.shop} />
       ) : (
@@ -328,6 +333,12 @@ function FlashBanner({
         Application rejected — supplier was notified with the decision reason.
       </p>
     );
+  }
+  if (search.branch_accepted === '1') {
+    return <FormFlash tone="success">Branch accepted — it is live, and the supplier was told.</FormFlash>;
+  }
+  if (search.branch_sent_back === '1') {
+    return <FormFlash tone="success">Branch sent back — the supplier was told what to fix.</FormFlash>;
   }
   if (search.demoted === '1') {
     return (
@@ -2414,7 +2425,7 @@ function VouchControls({
           shop — miss the deadline and the badge comes off by itself; the shop stays listed and
           bookable. Their reward: {ULTRA_SETS.founders} &times; 4 weeks of Ultra&rsquo;s tools (once per shop; not Ultra&rsquo;s
           monthly gifts), plus
-          the Verified badge&rsquo;s own Papic 150 and 4 weeks of Papic Challenges.
+          the Verified badge&rsquo;s own Papic gift and 4 weeks of Papic Challenges.
         </p>
         <label className="block text-xs text-ink/65">
           Why are you vouching for them?

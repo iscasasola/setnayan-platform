@@ -62,7 +62,8 @@ test('1 · the prototype’s table: six groups, its rows, five columns — and o
       ['The details', ['The day’s program', 'Map', 'Dress code', 'What to bring', 'E-Gifts']],
       ['People', ['Entourage', 'Reply card']],
       // (The prototype's head is "On the day"; the owner's rule d25 names that stage "The Day" on every label.)
-      ['The Day', ['Your seat', 'Digital pass', 'Announcements', 'Live', 'Camera', 'Memories of you']],
+      // (+ "The menu", 8 Dec 2026 — the day template's menu on Details, a part the couple can hide on The Day.)
+      ['The Day', ['Your seat', 'Digital pass', 'Announcements', 'Live', 'Camera', 'Memories of you', 'The menu']],
       ['The opening', ['Reveal']],
       [GUESTS_SEE_WORDS.ownScenes, [STAGE_WORDS.ownSceneTitle]],
     ],
@@ -97,7 +98,9 @@ test('1 · the prototype’s table: six groups, its rows, five columns — and o
   // 21 rows × 5 columns = 105 cells, for this invitation (every scene filled, one scene of the couple's own).
   // (Pass 2: 18 of the fixed rows' cells are boxes now — the film-led Save the Date keeps E-Gifts a dash — so
   // 33 + 18 boxes; "Live" on the Save the Date and the Camera after the day changed kind with them.)
-  assert.deepEqual(count, { box: 50, dash: 12, lockedOn: 19, lockedOff: 15, replyScreens: 9 });
+  // (8 Dec 2026, the day template: 22 rows = 110 cells. The menu is a box on The Day and a dash elsewhere (+1 box,
+  // +4 dashes); the Love Story on The Day is a dash now — the story left the day (−1 box, +1 dash).)
+  assert.deepEqual(count, { box: 50, dash: 17, lockedOn: 19, lockedOff: 15, replyScreens: 9 });
   // The two scene dashes, in the prototype's words; a fixed row's, in its own.
   assert.deepEqual(rowOf(t, 'countdown').cells[COL.editorial], { kind: 'dash', why: 'The countdown ends on the day.' });
   // …and ON the day too: the Countdown has retired by then (`SCENES_RETIRED_ON_THE_DAY`) — a box there would be a tick that draws nothing.
@@ -166,14 +169,15 @@ test('3 · a tick writes exactly its entry; unticking our pick writes false; tic
   assert.equal(guestsSeePatch(NONE), null);
 
   // With choices already stored: taking one back writes null, never a second copy of our pick.
-  const stored = table(stageWidgets({ our_love_story: show({ rsvp: false, event: false }), special_message: show({ event: true }), schedule: show({ rsvp: false }) }));
+  // (Post Event, not The Day, since 8 Dec 2026: the Love Story × The Day cell is a dash — nothing there to take back.)
+  const stored = table(stageWidgets({ our_love_story: show({ rsvp: false, editorial: false }), special_message: show({ event: true }), schedule: show({ rsvp: false }) }));
   assert.deepEqual(guestsSeeToggle(stored, NONE, 'our_love_story', COL.rsvp).writes, { 'our_love_story:rsvp': null });
   assert.deepEqual(guestsSeeToggle(stored, NONE, 'special_message', COL.event).writes, { 'special_message:event': null });
   // Back to our picks: all four stored entries cleared, and a pending tick elsewhere dropped.
   const pending = guestsSeeToggle(stored, NONE, 'special_message', COL.save_the_date).writes;
   assert.equal(guestsSeeChanges(pending), 1, 'anti-vacuity: a tick is waiting');
   const picks = guestsSeeBackToPicks(stored, pending);
-  assert.deepEqual(picks.writes, { 'our_love_story:rsvp': null, 'our_love_story:event': null, 'special_message:event': null, 'schedule:rsvp': null });
+  assert.deepEqual(picks.writes, { 'our_love_story:rsvp': null, 'our_love_story:editorial': null, 'special_message:event': null, 'schedule:rsvp': null });
   assert.equal(picks.line, 'Back to our picks. 5 boxes changed — Keep to put it in your draft.');
   for (const row of stored.groups.flatMap((g) => g.rows)) row.cells.forEach((c, i) => c.kind === 'box' && assert.equal(guestsSeeOn(row, i, picks.writes), c.ourPick, `${row.key} is not back to our pick`));
   // Nothing to take back.
@@ -211,7 +215,8 @@ test('5 · the lines, word for word', () => {
     ['Guests see it', 'Hidden', 'Our pick', 'Cannot be changed here yet', 'Not possible yet'],
   );
   assert.ok(GUESTS_SEE_WORDS.locked.toLowerCase().includes(GUESTS_SEE_WORDS.legendLocked.toLowerCase().replace(/^cannot/, 'cannot')), 'the key and the tap line say two different things');
-  assert.equal(line('our_love_story', COL.rsvp), 'Hidden on Invitation. Still shown on Save the Date, The Day and Post Event.');
+  // (The Day is not in the list since the day template: the story is never shown there — 8 Dec 2026.)
+  assert.equal(line('our_love_story', COL.rsvp), 'Hidden on Invitation. Still shown on Save the Date and Post Event.');
   assert.equal(line('special_message', COL.event), 'Added to The Day.');
   assert.equal(line('what_to_bring', COL.save_the_date), 'Added to Save the Date. Nothing written yet — guests will not see it until you write it.');
   const offOnce = guestsSeeToggle(t, NONE, 'our_love_story', COL.rsvp).writes;
@@ -338,7 +343,7 @@ test('9 · ONLY BOXES THAT WORK ARE BOXES: flipping every box changes what a gue
     }
   }
   console.log(`  ${boxes} boxes flipped on the real page (${empty} of them empty boxes ticked) · ${dead.length} changed nothing${dead.length ? `: ${dead.join(' · ')}` : ''}`);
-  assert.equal(boxes, 33);
+  assert.equal(boxes, 32); // 33 → 32 (8 Dec 2026): the Love Story × The Day box is a dash — the story left the day
   assert.ok(empty >= 10, `anti-vacuity: ${empty} empty boxes`);
   assert.deepEqual(dead, [], 'a box that changes nothing a guest sees must be a dash');
 });
@@ -434,14 +439,11 @@ test('12 · nothing written: a pale tick where the stage LISTS the scene (its pr
   // The reminders and the dress code on The Day: the Day's Welcome draws them, never the Maker's canvas (`DAY_WELCOME_SCENES`).
   assert.deepEqual(at('what_to_bring', COL.event), { kind: 'dash', why: line });
   assert.deepEqual(at('dress_code', COL.event), { kind: 'dash', why: line });
-  // The love story on The Day: its prose stand-in has nothing to tell — an EMPTY box; a tick adds the SCENE there.
-  const story = at('our_love_story', COL.event) as Extract<GuestsSeeCell, { kind: 'box' }>;
-  assert.deepEqual([story.kind, story.on, story.base, story.ourPick, story.choice], ['box', false, false, false, null]);
-  const tick = guestsSeeToggle(t, NONE, 'our_love_story', COL.event);
-  assert.deepEqual(tick.writes, { 'our_love_story:event': true });
-  assert.equal(tick.line, `Added to The Day.${GUESTS_SEE_WORDS.emptyTail}`);
-  const ticked = table(overlayHubDraftWidgets(rows, sanitizeHubDraft({ v: 1, events: {}, history: [], ...JSON.parse(JSON.stringify(guestsSeePatch(tick.writes))) })), { content: empty, openBrowse: true });
-  assert.equal((rowOf(ticked, 'our_love_story').cells[COL.event] as Extract<GuestsSeeCell, { kind: 'box' }>).on, true, 'the tick is forgotten');
+  // The love story on The Day: it was the empty box a tick could add (the prose stand-in had nothing to tell). Since
+  // the day template (owner 8 Dec 2026, "Our love story leaves the day's pages") it is a dash, written or not — a tap
+  // writes nothing. (No other scene is off its list and addable today; the empty-box path stays for the next one.)
+  assert.deepEqual(at('our_love_story', COL.event), { kind: 'dash', why: 'On the day, guests see what is happening now.' });
+  assert.deepEqual(guestsSeeToggle(t, NONE, 'our_love_story', COL.event).writes, NONE);
   // Where the stage LISTS it, the pale tick stays (the Maker draws "Add …" there).
   for (const [key, col] of [['our_love_story', COL.rsvp], ['our_love_story', COL.save_the_date], ['what_to_bring', COL.rsvp], ['our_photos', COL.editorial]] as const) {
     const c = at(key, col) as Extract<GuestsSeeCell, { kind: 'box' }>;
@@ -460,8 +462,9 @@ test('12 · nothing written: a pale tick where the stage LISTS the scene (its pr
   assert.ok(pale >= 6, `anti-vacuity: only ${pale} pale ticks`);
   // WRITTEN, each of the three is a ticked box again — a box that works (test 9 flips it on the real page).
   const written = table(rows, { openBrowse: true });
-  for (const [key, col] of [['our_photos', COL.save_the_date], ['what_to_bring', COL.event], ['our_love_story', COL.event]] as const) {
+  for (const [key, col] of [['our_photos', COL.save_the_date], ['what_to_bring', COL.event]] as const) {
     const c = rowOf(written, key).cells[col] as Extract<GuestsSeeCell, { kind: 'box' }>;
     assert.deepEqual([c.kind, c.on], ['box', true], `${key}: written, it is no longer a ticked box`);
   }
+  assert.equal(rowOf(written, 'our_love_story').cells[COL.event]!.kind, 'dash', 'written, the love story is still not on The Day');
 });

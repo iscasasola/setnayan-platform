@@ -80,7 +80,8 @@ export function joinDoorRefusalMessages(w: JoinDoorOrganizerWords): Record<JoinD
     no_match: `That doesn’t match. Try again, or ask ${w.theOrganizer} to confirm you.`,
     list_finalized: `The guest list is final, so no one new can be added. Please ask ${w.theOrganizer}.`,
     replies_not_yet: 'Replies are not open yet.',
-    replies_closed: `Replies are closed. Need to change? Message ${w.theOrganizer}.`,
+    // 💬 No "Message …" line: a guest at this door has no way to message the hosts here (walk M2, `replyWindowWords`).
+    replies_closed: 'Replies are closed.',
   };
 }
 

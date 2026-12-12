@@ -87,7 +87,8 @@ test('1 · Love Story › Add a moment: the app’s form on the Schedule’s she
   assert.match(field, /text-ink/, 'the Studio’s fields are not ink');
   assert.match(field, /placeholder:text-ink\/45/, 'the Studio’s placeholders are not readable');
   assert.doesNotMatch(field, /--ls-/, 'the Studio’s fields wear the event’s palette');
-  assert.doesNotMatch(/const eye = studio\s*\?\s*'([^']+)'/.exec(src)?.[1] ?? '--ls-', /--ls-/, 'the Studio’s labels wear the event’s palette');
+  // The Studio arm is the app's pop-up label (`SHEET_LABEL`, simpler pop-ups 8 Dec 2026) or a class string of app tokens.
+  assert.doesNotMatch(/const eye = studio\s*\?\s*(SHEET_LABEL\b|'[^']+')/.exec(src)?.[1] ?? '--ls-', /--ls-/, 'the Studio’s labels wear the event’s palette');
   /* ONE dropdown per set of choices. */
   for (const [what, attr] of [['When', 'data-moment-when'], ['This one is…', 'data-moment-anchor'], ['Added by', 'data-moment-added-by-pick']] as const) {
     assert.match(src, new RegExp(`studio \\?[\\s\\S]{0,900}?<PickMenu[\\s\\S]{0,200}?dataAttr="${attr}"`), `${what} is not one dropdown in the Studio`);
@@ -118,13 +119,14 @@ test('2 · Look › Background: a still is drawn over its swatch and never as a 
   for (const id of hubMovingBackgroundIds()) {
     assert.match(P.loopSwatch(id, '#fff'), /^linear-gradient\(160deg, #[0-9a-f]{6}, #[0-9a-f]{6}\)$/i, `${id} has no drawn swatch`);
   }
-  const gone = await html(React.createElement(P.StillOverSwatch, { src: null, swatch: P.loopSwatch('galeriya', '#fff') }));
+  const { StillOverSwatch } = await import('../components/still-over-swatch');
+  const gone = await html(React.createElement(StillOverSwatch, { src: null, swatch: P.loopSwatch('galeriya', '#fff') }));
   assert.match(gone, /data-still-over-swatch="loading"[^>]*style="background:linear-gradient/, 'a missing still leaves no swatch');
   assert.doesNotMatch(gone, /<img/, 'a missing still still draws an <img>');
-  const drawn = await html(React.createElement(P.StillOverSwatch, { src: '/x.jpg', swatch: '#abc' }));
+  const drawn = await html(React.createElement(StillOverSwatch, { src: '/x.jpg', swatch: '#abc' }));
   assert.match(drawn, /<img[^>]*class="[^"]*opacity-0/, 'a still shows before it has loaded (a broken glyph would show)');
   const src = read(`${D}/website/editor/_components/main-background-panel.tsx`);
-  assert.match(src, /onError=\{\(\) => setState\('failed'\)\}/, 'a failed still is not removed');
+  assert.match(read('components/still-over-swatch.tsx'), /onError: \(\) => setState\('failed'\)/, 'a failed still is not removed');
   /* The carousel became the Source ▾ cards (2026-10-08, the Look restudy row 2) — the SAME rule on them:
      every picture is laid over a swatch, never a bare <img>. */
   const cards = src.slice(src.indexOf('if (studio) {'), src.indexOf('<p className="text-[14px] font-semibold text-ink">Behind every scene</p>'));
@@ -267,7 +269,10 @@ test('5 · Seat plan: the map gets the space — one head row, tools in the thum
   assert.match(ed, /const peopleInSheet = studioSeat && isPhone;/);
   assert.match(ed, /const phoneFoot =\s*isPhone && view === 'plan' && !in3d && !studioSeat \?/, 'the Studio still draws the 3D door card under the map');
   // (Guests › Seats › 2D draws no guest list at all — `!roomOnly`, owner 2026-11-01 "SEATS 2D IS THE ROOM".)
-  assert.match(ed, /<SeatPlanPortal name="guests" on=\{!peopleInSheet && !roomOnly\}>/, 'the Studio’s people are drawn in the lower third too');
+  /* 2b (approved drawing `desktop-light`; controller B1, 11 Dec 2026): on the People step the step itself is the list and
+     the tables, so the guests rail steps aside there — that ONE clause, no other. The rail stays on in 2D outside People,
+     and the Studio's phone sheet is unchanged. */
+  assert.match(ed, /<SeatPlanPortal name="guests" on=\{!peopleInSheet && !roomOnly && !\(stepsOn && seatStop === 'people'\)\}>/, 'the Studio’s people are drawn in the lower third too');
   assert.match(ed, /<PeopleSheet[\s\S]{0,900}?\{guestsNode\}\s*<\/PeopleSheet>/, 'the people sheet does not hold the editor’s own list');
   assert.match(ed, /const openDetailsEditor = \(\) => \(peopleInSheet \? setPeopleOpen\(true\) : openDetailsEditorShipped\(\)\);/, 'a table tap / Rules / the people do not raise the sheet in the Studio');
   // (…except a TABLE on Guests › Seats › 2D, whose verbs are the slim thumb bar — owner 2026-11-01 "SEATS 2D IS THE ROOM".)

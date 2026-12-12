@@ -5912,6 +5912,11 @@ html.dark [data-art='candlelight'] {
   opacity: 0;
   pointer-events: none;
 }
+/* The thumb is white (owner 10 Dec 2026, "ONE ORANGE PER SCREEN"). A track whose choices still paint their OWN accent
+   face (lib/maker-stage-room.ts, until they move) keeps an accent thumb, so its words never sit on white. */
+.group\/seg:has(> [class~='aria-pressed:bg-sn-accent']) > .sn-pill-thumb {
+  background-color: rgb(var(--sn-accent));
+}
 .sn-pill-thumb[data-pulse] {
   animation: sn-pill-press var(--sn-pill-dur) var(--sn-ease);
 }
@@ -8182,7 +8187,6 @@ html.dark :is(.m-btn-primary, .m-btn-orange, .sn-btn-primary) { color: rgb(var(-
 
 /* ---------- live signatures (pulse ONLY on genuinely live states) ---------- */
 @keyframes sn-pulse { 0%,100% { opacity:1; transform:scale(1); } 50% { opacity:.4; transform:scale(.7); } }
-@keyframes sn-ring  { 0% { box-shadow:0 0 0 0 rgba(169,131,75,.45); } 100% { box-shadow:0 0 0 14px rgba(169,131,75,0); } }
  /* duplicate run once */
 
 /* ---------- expand / collapse (no height measuring) ---------- */
@@ -8251,26 +8255,24 @@ html.dark :is(.m-btn-primary, .m-btn-orange, .sn-btn-primary) { color: rgb(var(-
  * an end state. */
 .sn-page-enter { animation: sn-rise-soft var(--sn-m-move) backwards var(--sn-m-settle); }
 
-/* → PUSH (motion standard 18 Nov 2026, § 5 #30): a page DEEPER in its section arrives from the right; its Back arrives
- * from the left — the reverse way. `NavSlideController` writes `html[data-sn-push]` on the tap (or the phone's Back) and
- * clears it once the page has landed; a first load, a tab press and a sideways link carry no mark and keep Enter above.
- * Only the NAME changes here: Move, Settle and `backwards` stay the template's own (never `both` — a held transform
- * unpins every fixed child). `:where()` keeps these below the two `animation: none` rules that follow (a tab's own
- * slide, an open chat thread), so those still win. Reduced motion: no travel (the rule below, and the global freeze).
- * 🔒 app/_components/nav/the-screens-move-by-the-standard.test.ts */
+/* → PUSH (motion standard § 5 #30): deeper arrives from the right, its Back from the left. ↔ SLIDE: a tab's View
+ * Transition IS the entrance, so the page plays none. The ARRIVING page decides, once, on itself (`PageEnter` writes
+ * `data-enter`): never an html mark, which re-timed the page already on screen (owner 9 Dec: it replayed the leaving
+ * page's entrance at the tap, and faded the landed page in twice). Only the NAME changes; Move, Settle, `backwards`
+ * stay. 🔒 app/_components/nav/a-page-arrives-in-one-piece.test.ts */
 @keyframes sn-push-fwd { from { opacity: 0; transform: translateX(clamp(24px, 30%, 96px)); } }
 @keyframes sn-push-back { from { opacity: 0; transform: translateX(calc(-1 * clamp(24px, 30%, 96px))); } }
-:where(html[data-sn-push='fwd']) .sn-page-enter { animation-name: sn-push-fwd; }
-:where(html[data-sn-push='back']) .sn-page-enter { animation-name: sn-push-back; }
-
-/* R8 — mobile bottom-nav View-Transition interplay (rollout plan § 2a + § 6):
- * during the directional VT slide the incoming pane is a LIVE capture, so the
- * template rise would play inside it — the slide's first frames would carry a
- * near-transparent pane (the rise starts at opacity 0), visibly fighting the
- * 320ms slide. While a view transition is active, the slide IS the entrance:
- * suppress the rise. Browsers without :active-view-transition also lack
- * startViewTransition, so the plain rise is all they ever run. */
-html:active-view-transition .sn-page-enter { animation: none; }
+.sn-page-enter[data-enter='push-fwd'] { animation-name: sn-push-fwd; }
+.sn-page-enter[data-enter='push-back'] { animation-name: sn-push-back; }
+.sn-page-enter[data-enter='slide'] { animation: none; }
+/* ↔ A TAB'S PAGE THAT LANDED AFTER THE SHAPE BUDGET (10 Dec 2026): the slide was let go so the old page never froze
+ * (`SHAPE_BUDGET_MS`); the page comes in from the tab's side — the Slide's direction, at the Push's safe distance (a
+ * full-width offset would widen the page while it runs). Move, Settle, `backwards`, as every entrance.
+ * 🔒 app/_components/nav/a-tap-answers-at-once.test.ts */
+@keyframes sn-tab-in-fwd { from { opacity: 0; transform: translateX(clamp(24px, 30%, 96px)); } }
+@keyframes sn-tab-in-back { from { opacity: 0; transform: translateX(calc(-1 * clamp(24px, 30%, 96px))); } }
+.sn-page-enter[data-enter='tab-fwd'] { animation-name: sn-tab-in-fwd; }
+.sn-page-enter[data-enter='tab-back'] { animation-name: sn-tab-in-back; }
 
 /* 💬 AN OPEN CHAT THREAD DOES NOT RISE ON A PHONE (2026-10-29, one chat for both sides). The rise is a TRANSFORM, and
  * any transform on an ancestor is the containing block for a fixed child — so for those 400ms the thread's full-screen

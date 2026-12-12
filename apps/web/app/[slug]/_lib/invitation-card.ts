@@ -46,8 +46,24 @@ export type InvitationCard = {
  * 🔒 Every other register is byte-identical: 'You are invited' is the default
  * the masthead has always rendered.
  */
-export function mastheadEyebrow(words: Pick<EventWords, 'solemn'>): string | null {
-  return words.solemn ? null : HUB_CARD_EYEBROWS.one;
+export function mastheadEyebrow(words: Pick<EventWords, 'solemn'>, onTheDay = false): string | null {
+  if (words.solemn) return null;
+  return onTheDay ? DAY_EYEBROW : HUB_CARD_EYEBROWS.one;
+}
+
+/**
+ * ☀ ON THE DAY THE COVER READS "TODAY" (owner 8 Dec 2026, day template PLAN §6: *"'You are invited' over the names on
+ * the day. It reads 'Today'"*). A guest at the event is not being invited any more.
+ */
+export const DAY_EYEBROW = 'Today';
+
+/**
+ * The cover's card on The Day: "Today", and its link down opens the Details page (`detailsHref`, `?tab=home`) — on
+ * the day's tabbed Live there is no `#site-details` to scroll to (walk fault F4, 8 Dec 2026). Null stays null.
+ */
+export function dayCoverCard(card: InvitationCard | null, detailsHref: string | null): InvitationCard | null {
+  if (!card) return null;
+  return { ...card, eyebrow: DAY_EYEBROW, hubHref: detailsHref ?? card.hubHref };
 }
 
 /**

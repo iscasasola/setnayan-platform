@@ -171,12 +171,43 @@ export async function sendQrReplacedBySupportNotice(eventId: string, guestId: st
   }
 }
 
+/** How long after their own reissue an admin may see the new link on the event page (it lands there by redirect). */
+export const REISSUED_LINK_WINDOW_MINUTES = 10;
+/** The reader's "not this admin's reissue" answer (not a door outcome, so not a toast). */
+export const LINK_NOT_YOURS = 'not_yours' as const;
+
 /**
- * The guest's CURRENT invitation link, for the admin to hand over right after a reissue. Read only for the one guest
- * the page was sent back for; null when it cannot be built (the page then says so instead of showing a dead link).
+ * The guest's NEW invitation link, shown once to the admin who just reissued it (the hosts share it from then on).
+ *
+ * 🔒 Only right after THIS admin's own reissue: a `guest_qr_rotations` row for this guest, by `actorUserId` as
+ * `actor_kind = 'admin'`, in the last REISSUED_LINK_WINDOW_MINUTES. The page's `?saved=guest_qr_reissued&guest=` is
+ * only a redirect hint anyone can type, so it never decides by itself (post-merge review of #8982, 12 Dec 2026: any
+ * admin could read any guest's live link, unaudited, by editing the address). The caller also checks the help area.
+ *
+ * Answers the link · 'not_yours' (no recent own reissue — show no link) · null (a read failed).
  */
-export async function readGuestInvitationLink(eventId: string, guestId: string): Promise<string | null> {
+export async function readGuestInvitationLink(
+  eventId: string,
+  guestId: string,
+  actorUserId: string,
+): Promise<string | typeof LINK_NOT_YOURS | null> {
   const admin = createAdminClient();
+  const since = new Date(Date.now() - REISSUED_LINK_WINDOW_MINUTES * 60_000).toISOString();
+  const { data: rotation, error: rErr } = await admin
+    .from('guest_qr_rotations')
+    .select('rotation_id')
+    .eq('event_id', eventId)
+    .eq('guest_id', guestId)
+    .eq('actor_kind', 'admin')
+    .eq('actor_user_id', actorUserId)
+    .gte('created_at', since)
+    .limit(1)
+    .maybeSingle();
+  if (rErr) {
+    logQueryError('admin-guest-door:link rotation', rErr);
+    return null;
+  }
+  if (!rotation) return LINK_NOT_YOURS;
   const [{ data: guest, error: gErr }, { data: event, error: eErr }] = await Promise.all([
     admin.from('guests').select('qr_token').eq('guest_id', guestId).eq('event_id', eventId).is('deleted_at', null).maybeSingle(),
     admin.from('events').select('slug').eq('event_id', eventId).maybeSingle(),

@@ -16,7 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { gateVerdict, shapeProblems, parseJobs, summariseTap, parseReportedChecks, reportConclusions, REQUIRED_CONTEXTS, GATE_NAME, DRAFT_CLAUSE, DRAFT_PR_PROBLEM, LIVE_DRAFT_JOB, LIVE_DRAFT_CLAUSE, deferrable, supersedingRun, deferredCheckBody, pendingDeferredChecks, completionConclusion, draftHoldCheckBody, NEVER_SKIPPED_JOB, neverSkippedProblems } from './lib/ci-shape.mjs';
+import { gateVerdict, shapeProblems, parseJobs, summariseTap, parseReportedChecks, reportConclusions, REQUIRED_CONTEXTS, GATE_NAME, DRAFT_CLAUSE, DRAFT_PR_PROBLEM, LIVE_DRAFT_JOB, LIVE_DRAFT_CLAUSE, deferrable, supersedingRun, deferredCheckBody, pendingDeferredChecks, completionConclusion, draftHoldCheckBody, NEVER_SKIPPED_JOB, neverSkippedProblems, strandableCheckProblems, checkWriterCandidates, reportStatusBody, CHECK_RUN_WRITERS, REPORT_SCRIPT } from './lib/ci-shape.mjs';
 import http from 'node:http';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -118,10 +118,10 @@ test('🚨 a required name dropped from the report, or reported twice, is caught
   mentions(problemsOf(broken('            lint nested forms=', '            lint nested forms=${{ steps.req_bottom_nav.outcome }}\n            lint nested forms=')), /"lint nested forms" is reported by 2 places/);
 });
 
-test('🚨 a report step that can be skipped, posts to the merge commit, or lacks checks: write is caught', () => {
+test('🚨 a report step that can be skipped, posts to the merge commit, or lacks statuses: write is caught', () => {
   mentions(problemsOf(broken('      - name: Report the required checks this job carries\n        if: ${{ always() }}', '      - name: Report the required checks this job carries\n        if: ${{ success() }}')), /must be `if: \$\{\{ always\(\) \}\}`/);
   mentions(problemsOf(broken('HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}', 'HEAD_SHA: ${{ github.sha }}')), /MERGE commit/);
-  mentions(problemsOf(broken(/ {6}checks: write\n/, '')), /no `permissions: checks: write`/);
+  mentions(problemsOf(broken(/ {6}statuses: write\n/, '')), /no `permissions: statuses: write`/);
   mentions(problemsOf(broken('          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n          HEAD_SHA', '          GITHUB_TOKEN: ${{ secrets.OTHER }}\n          HEAD_SHA')), /must be given GITHUB_TOKEN/);
 });
 
@@ -138,6 +138,87 @@ test('the reporter refuses to post nothing, and refuses without a commit or toke
   const r = run({ REPORT: 'secret scan=success' });
   assert.equal(r.status, 1);
   assert.match(r.stderr, /HEAD_SHA, GITHUB_TOKEN and GITHUB_REPOSITORY are all needed/);
+});
+
+/* ── no required check can be stranded by a newer check suite (2026-12-08, #8881) ──*/
+
+/** Every script and workflow the lint reads, exactly as lint-ci-gate collects them. */
+function checkWriterFiles() {
+  const out = {};
+  const walk = (rel) => {
+    const abs = path.join(ROOT, rel);
+    if (!fs.existsSync(abs)) return;
+    for (const e of fs.readdirSync(abs, { withFileTypes: true })) {
+      const r = path.posix.join(rel, e.name);
+      if (e.isDirectory()) { if (e.name !== 'node_modules') walk(r); }
+      else if (checkWriterCandidates(r)) out[r] = fs.readFileSync(path.join(ROOT, r), 'utf8');
+    }
+  };
+  for (const dir of ['scripts', 'apps/web/scripts', '.github']) walk(dir);
+  return out;
+}
+
+test('🚨 #8881: no script or workflow creates a check run a later suite could strand — only the gate, whose job stands behind it', () => {
+  const files = checkWriterFiles();
+  assert.ok(REPORT_SCRIPT in files && 'scripts/ci-gate.mjs' in files, 'the scan reads the reporter and the gate');
+  assert.deepEqual(strandableCheckProblems(files), []);
+  assert.deepEqual(Object.keys(CHECK_RUN_WRITERS), ['scripts/ci-gate.mjs'], 'a new exception needs a real job of the same name behind it — say why here');
+});
+
+test('🚨 #8881: the reporter going back to check runs, or a new script creating them, is caught', () => {
+  const files = checkWriterFiles();
+  const back = { ...files, [REPORT_SCRIPT]: files[REPORT_SCRIPT].replace(/\/statuses\/\$\{[^}]+\}/g, '/check-runs') };
+  assert.notEqual(back[REPORT_SCRIPT], files[REPORT_SCRIPT], 'the sabotage found nothing to break');
+  mentions(strandableCheckProblems(back), /ci-report-checks\.mjs creates check runs through the API/);
+  mentions(strandableCheckProblems(back), /no longer posts commit statuses/);
+  mentions(strandableCheckProblems({ ...files, 'scripts/new-reporter.mjs': "await fetch(`${api}/repos/${repo}/check-runs`, { method: 'POST' })" }), /scripts\/new-reporter\.mjs creates check runs/);
+  mentions(strandableCheckProblems({ ...files, '.github/workflows/x.yml': 'run: gh api repos/o/r/check-runs -f name="secret scan"\n' }), /x\.yml creates check runs/);
+  // Updating or listing check runs is not creating one.
+  assert.deepEqual(strandableCheckProblems({ 'scripts/y.mjs': "gh('PATCH', `/repos/o/r/check-runs/${id}`); gh('GET', `/repos/o/r/commits/${sha}/check-runs?check_name=x`)" }), []);
+  // An exception that no longer creates anything must be dropped, so it cannot be reused.
+  mentions(strandableCheckProblems({ ...files, 'scripts/ci-gate.mjs': '// nothing here' }), /listed in CHECK_RUN_WRITERS but no longer creates check runs/);
+  assert.equal(checkWriterCandidates('scripts/ci-gate.test.mjs'), false, 'tests stub the endpoint and are not scanned');
+  assert.equal(checkWriterCandidates('.github/workflows/ci.yml'), true);
+});
+
+test('🔒 #8881: end to end, the reporter posts one COMMIT STATUS per name to the PR head and never a check run', async () => {
+  const calls = [];
+  const server = http.createServer((req, res) => {
+    let raw = '';
+    req.on('data', (d) => (raw += d));
+    req.on('end', () => {
+      const body = raw ? JSON.parse(raw) : null;
+      calls.push({ method: req.method, url: req.url, body });
+      const refuse = body?.context === 'refuse me';
+      res.writeHead(refuse ? 422 : 201, { 'content-type': 'application/json' }).end(JSON.stringify(refuse ? { message: 'no' } : { id: calls.length, state: body?.state, creator: { login: 'github-actions[bot]' } }));
+    });
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const run = (REPORT) => new Promise((resolve) => {
+    const child = spawn(process.execPath, [path.join(HERE, 'ci-report-checks.mjs')], { env: { PATH: process.env.PATH, REPORT, HEAD_SHA: 'abc123', GITHUB_TOKEN: 't', GITHUB_REPOSITORY: 'o/r', RUN_URL: 'https://x/run/1', GITHUB_API_URL: `http://127.0.0.1:${server.address().port}` } });
+    let out = '';
+    child.stdout.on('data', (d) => (out += d));
+    child.stderr.on('data', (d) => (out += d));
+    child.on('close', (status) => resolve({ status, out }));
+  });
+  const ok = await run('secret scan=success\nlint nested forms=success,failure\nbundle size check=skipped');
+  const refused = await run('secret scan=success\nrefuse me=success');
+  server.close();
+  assert.equal(ok.status, 0, ok.out);
+  assert.equal(refused.status, 1, 'a refused post is a red step, never a silent "expected"');
+  assert.ok(calls.every((c) => c.method === 'POST' && c.url === '/repos/o/r/statuses/abc123'), `every call is POST /statuses/<head sha>: ${calls.map((c) => `${c.method} ${c.url}`).join(', ')}`);
+  assert.deepEqual(calls.slice(0, 3).map((c) => [c.body.context, c.body.state, c.body.target_url]), [
+    ['secret scan', 'success', 'https://x/run/1'],
+    ['lint nested forms', 'failure', 'https://x/run/1'],
+    ['bundle size check', 'failure', 'https://x/run/1'],
+  ]);
+});
+
+test('a status description never exceeds GitHub’s 140 characters, and only exact success is green', () => {
+  const long = reportStatusBody({ name: 'migration timestamp guard', conclusion: 'failure', outcomes: Array(40).fill('cancelled') });
+  assert.ok(long.description.length <= 140);
+  assert.equal(long.state, 'failure');
+  assert.deepEqual(reportStatusBody({ name: 'secret scan', conclusion: 'success', outcomes: ['success'] }), { state: 'success', context: 'secret scan', description: 'Passed (success)' });
 });
 
 test('the gate stands for every job that is not required under its own name', () => {

@@ -20,6 +20,7 @@
  * and the theme. A server-safe module: the ⓘ (`InfoTip`) is the only client piece, and it is already shared.
  */
 import { BackWhenNotRisen } from './back-when-not-risen';
+import { ToolPinRow } from './panel-name';
 import type { ReactNode } from 'react';
 import { RotateCcw } from 'lucide-react';
 
@@ -69,18 +70,20 @@ export function ToolPin({
       </h1>
     </BackWhenNotRisen>
   );
+  // 🪪 Inside a supplier panel, a row that only repeats the panel's name is not drawn twice (`panel-name.tsx`).
   const pin = (
-    <div
+    <ToolPinRow
+      title={title}
+      whole={!right && !sub}
       className="sn-pin-hair sticky top-0 z-[5] -mx-4 mb-1 px-4 pb-2.5 pt-0.5 sm:-mx-6 sm:px-6"
       style={{ background: 'var(--sn-canvas)' }}
-      data-tool-pin=""
     >
       <div className="flex min-h-12 items-center gap-2.5">
         {backAndTitle}
         {right ? <span className="ml-auto inline-flex flex-none items-center gap-2 text-[13px] font-semibold text-[color:var(--m-slate-2)]">{right}</span> : null}
       </div>
       {sub ? <div className="mt-0.5 flex items-center gap-1.5 text-[14px] text-[color:var(--m-slate-2)]">{sub}</div> : null}
-    </div>
+    </ToolPinRow>
   );
   return right || sub ? pin : <BackWhenNotRisen>{pin}</BackWhenNotRisen>;
 }

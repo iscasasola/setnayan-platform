@@ -33,3 +33,11 @@ seat plan switch, and People is seating in the Guests list). **E** is added and 
 alone at the right. Guests keeps D's rows. Room, Tables and 3D carry the live seat plan's status line, its changes chip
 and Done, and its tools on top. The plan's ✕ retires. Every old `?gview=` / `seat=` link is mapped, with four open
 questions for the owner.
+
+Controller rulings on E (12 Dec):
+- A plain Seats link with the room and tables done opens Tables.
+- "N not seated" opens Guests on the `noseat` Show key.
+- Share and print go inside ⚙. It is drawn open on Tables.
+- New addresses `seat=room` and `seat=tables`, with the old ones kept.
+
+The owner still approves E as a whole.

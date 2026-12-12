@@ -313,6 +313,11 @@ function seatBlockE(seg, d, w, desk = false) {
 const phoneSeatE = (seg, theme, w, extra = '') => { const d = STATES.find((x) => x.id === 'full').d; return `<div class="ph t-${theme}${w <= 320 ? ' w320' : ''}" style="width:${w}px">${seatBlockE(seg, d, w)}${planE(seg)}${extra}</div>`; };
 const deskSeatE = (seg, theme) => { const d = STATES.find((x) => x.id === 'full').d; return `<div class="dk t-${theme}"><aside class="ctx rail"><b class="wm">SETNAYAN</b>${['Home', 'Guests', 'Budget', 'Suppliers', 'Event Hub', 'Memories'].map((x) => `<span${x === 'Guests' ? ' class="on"' : ''}>${x}</span>`).join('')}</aside><main class="dmain c">${seatBlockE(seg, d, 1440, true)}<div class="eplan dkp${seg === '3d' ? ' e3d' : ''}">${planE(seg).replace(/^<div class="eplan[^"]*">/, '').replace(/<\/div>$/, '')}</div></main></div>`; };
 const leaveE = `<div class="scrim"></div><div class="sheet"><span class="grab"></span><p class="sh lv">Save your 3 changes?</p><p class="lvl">You’re leaving the seat plan. Changes you don’t save are lost.</p><div class="lvb"><span class="ab danger">${ic('trash')}<span>Discard</span></span><span class="ab main">${ic('check')}<span>Save</span></span></div><span class="ab quiet wide">${ic('pencil')}<span>Keep editing</span></span></div>`;
+const gearSheetE = `<div class="scrim"></div><div class="sheet gs"><span class="grab"></span><p class="sh lv">Seat plan settings</p>
+<p class="gcap">Who sits together</p><div class="grow2 ctx">The role rules, as live</div><div class="glink">Seating priority &amp; who sits apart ›</div>
+<p class="gcap">Seating policies</p><div class="grow2 ctx">As live</div>
+<p class="gcap">What guests see</p><div class="grow2 ctx">The doors, the 3D plan facts, as live</div><div class="grow2">Accents…</div>
+<p class="gcap">Share &amp; print</p><div class="grow2">Seat plan · A3 <i>In your colours · Blueprint</i></div><div class="grow2">Caterer meal counts</div><div class="grow2">Guest photos in the 3D walk <i>Own table only · All guests · No photos</i></div><div class="grow2">Walkthrough videos</div><div class="grow2">Publish &amp; print</div><div class="grow2">Entrance seating chart</div></div>`;
 const E_SAY = {
   full: 'Row 1 is the page’s one switch, <b>Guests · Room · Tables · 3D</b>, as wide as it can be (Guests carries the count), and ⚙ alone at the far right. Rows 2–3 and the thumb row (☑ · Search · Show &amp; sort) belong to Guests only. Guests is also where people are seated (the People step, 10 Dec ruling).',
   status: 'The tapped count wears the ring and ✕; the switch says “Guests 6 of 34” (at 320, “6 of 34 shown” ends the counts line instead); Show &amp; sort shows its count.',
@@ -324,6 +329,7 @@ const E_SEAT_SAY = {
   room: '<b>Room</b> (the 2D plan on the Room step). Row 2: the plan’s live one-line status. Row 3: the live tools on top (#8920): Search the room (an icon until tapped) · fit − + · Show · ＋ The room. The plan fills the rest; the app’s bars step away, as live. Not editing yet, so no Done.',
   tables: '<b>Tables</b>, editing. Row 2 takes the live “3 changes” chip (it opens the changes sheet) where the chapter words were, the step’s counts, and Done (the one main button) on the right; the chip’s seat is held from the first touch, as live, so nothing jumps, and the chapter words come back after Done. Search is an icon until tapped (house rule), which leaves the tools whole. The table with a waiting change wears the dashed ring.',
   '3d': '<b>3D</b>, for looking: only the search, as live. Done shows here only while 2D changes wait.',
+  gear: 'Controller ruling (12 Dec): Share and print go inside ⚙, under the seat plan’s settings. The shared Sheet over the one backdrop. Its groups are the live ones in the live order: the plan’s ⚙ (Who sits together, Seating policies, What guests see), then the plan’s Share round’s menu (Share &amp; print). The greyed rows are drawn as “as live”: their insides do not change. The sheet scrolls for the rest of Share &amp; print (Guest photos in the 3D walk, Walkthrough videos, Publish &amp; print, Entrance seating chart).',
   leave: '<b>Guests tapped with 3 changes waiting.</b> The live question, unchanged: “Save your 3 changes?” · Discard · Save · Keep editing. This is what the plan’s ✕ asked; with Guests on the same switch, the ✕ retires.',
 };
 const E_STATES = STATES.filter((s) => ['full', 'status', 'part', 'new', 'fail'].includes(s.id));
@@ -337,7 +343,8 @@ function optionBoardE() {
     <div class="dz">${fig(`E-${k}-1440-light`, '1440 · light', deskSeatE(k, 'light'))}${fig(`E-${k}-1440-dark`, '1440 · dark', deskSeatE(k, 'dark'))}</div>
   </section>`).join('');
   const leave = `<section class="st"><h3>Leaving the plan with changes</h3><p class="say">${E_SEAT_SAY.leave}</p><div class="pair">${['light', 'dark'].map((t) => fig(`E-leave-390-${t}`, `390 · ${t}`, phoneSeatE('tables', t, 390, leaveE))).join('')}</div></section>`;
-  return guests + seats + leave;
+  const gearB = `<section class="st"><h3>⚙ open on Tables</h3><p class="say">${E_SEAT_SAY.gear}</p><div class="pair">${['light', 'dark'].map((t) => fig(`E-gear-390-${t}`, `390 · ${t}`, phoneSeatE('tables', t, 390, gearSheetE))).join('')}</div></section>`;
+  return guests + seats + leave + gearB;
 }
 function nowCard(d) {
   // Live #9001 at rest: Send and Asking to join are in Needs you (`sendInNeedsYou`, `!needsYouOn`); with a filter on they
@@ -401,6 +408,14 @@ const notes = `
 <li><b>3D</b> is for looking: only the search, as live. Done shows there only while 2D changes wait.</li>
 </ol>
 <p><b>At 320</b> the four segments fit with the count (“Guests 34”). While a filter is on, the count leaves the switch and “6 of 34 shown” ends the counts line, as in C. No segment word is cut. Measured: no row scrolls sideways at 320 or 390. Guests has the same height as D: its first heading is 207 px from the page top at 390.</p>
+<h3>Controller rulings on E’s four questions (12 Dec)</h3>
+<p>The controller decides look and navigation; the owner still approves E as a whole.</p>
+<ol>
+<li><b>A plain Seats link</b> (<code>?gview=seats</code>, no <code>seat=</code>) with the room and the tables both done <b>opens Tables</b>. With the room not set it opens Room; with no tables, Tables. (<code>openingStep</code> changes its last answer from People to Tables.)</li>
+<li><b>“N not seated” stays a door.</b> It opens Guests narrowed to who is not seated, through the existing <code>noseat</code> Show key (<code>ReplyFilter</code> in <code>lib/guest-roster-view.ts</code>). It lives in the 3D status line and, on Guests, wherever the seated count shows.</li>
+<li><b>Share and print go inside ⚙</b>, under that segment’s settings, as their own last group. Drawn open once on Tables (the “⚙ open on Tables” frames).</li>
+<li><b>New addresses:</b> <code>?gview=seats&amp;seat=room</code> opens Room and <code>?gview=seats&amp;seat=tables</code> opens Tables. Every old address keeps landing as listed below (<code>seat=list</code> → Guests, <code>seat=3d</code> → 3D, <code>seat=map</code> → Tables, the bare Seats link → the first step not done, Tables when both are done). <code>SEAT_VIEWS</code> gains <code>room</code> and <code>tables</code>; <code>guestsViewHref</code> carries them.</li>
+</ol>
 <h3>Where today’s pieces go</h3>
 <ul>
 <li><b>Today’s Seats segment</b> (Guests | Seats in the top row): gone. Its three looks become segments of the one switch: Room, Tables, 3D. Its People look is the Guests segment itself.</li>
@@ -409,7 +424,7 @@ const notes = `
 <li><b>The changes chip and Done:</b> to row 2 of Room and Tables. The chip takes the chapter words’ place while editing, and they come back after Done. Done is the one main button on the right. The chip’s seat is held from the first touch, as live, so nothing jumps. On desktop they sit in row 1 after the switch.</li>
 <li><b>The plan’s ⚙</b> (who sits together, what guests see): becomes the one ⚙ at the end of row 1 on Room, Tables and 3D. On Guests that spot is the Guests ⚙. One spot, and its contents follow the segment.</li>
 <li><b>The seated · unseated · tables doors</b> on the pinned row: their numbers are in the status line (3D, and People before). <b>Question:</b> should “4 not seated” stay a door that opens Guests narrowed to who is not seated yet? The live door opens the plan’s list, which is now Guests.</li>
-<li><b>Question: Share and print</b> (its own round today, hidden while editing): does it go into the one ⚙ as its last group, or stay a round on row 1? The ⚙ sheet is not drawn open; the frames assume Share goes inside it, so ⚙ stays alone.</li>
+<li><b>Question: Share and print</b> (its own round today, hidden while editing): does it go into the one ⚙ as its last group, or stay a round on row 1? Ruled 12 Dec: inside ⚙ (see the rulings above).</li>
 <li><b>Question: the left rail</b> that the 10 Dec row keeps on Room, Tables and 3D as “the room’s index”: it is not live yet, so it is not drawn.</li>
 <li><b>March and Map</b> are unchanged. March opens from ⚙ (“Plan the day”) and the row reads Guests · March while it is open. Map (the guest tree) is under Show &amp; sort’s Look.</li>
 </ul>
@@ -698,6 +713,11 @@ input[name=tab]{position:absolute;opacity:0;pointer-events:none}
 .lv{font-size:17px}.lvl{font-size:14px;color:rgb(var(--ink3));margin:0 0 12px}
 .lvb{display:flex;gap:8px}.lvb .ab{flex:1;justify-content:center;height:44px}
 
+.sheet.gs{max-height:78%;overflow:hidden}
+.gcap{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:rgb(var(--ink3));margin:12px 0 2px}
+.grow2{display:flex;flex-direction:column;justify-content:center;min-height:44px;border-bottom:1px solid var(--line);font-size:15px}
+.grow2 i{font-style:normal;font-size:12px;color:rgb(var(--ink3))}
+.glink{min-height:44px;display:flex;align-items:center;font-size:13px;color:rgb(var(--mul))}
 /* ── D · placed by job. */
 .c-r1.d{gap:12px}
 .dsw{display:flex;flex:1;min-width:0;height:44px;padding:3px;border-radius:999px;background:rgb(var(--ink)/.07);font-size:15px;font-weight:600}

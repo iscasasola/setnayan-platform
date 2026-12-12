@@ -5,7 +5,8 @@
 > switch is Guests · Room · Tables · 3D, with ⚙ alone at the right. Guests keeps D's rows. Room, Tables and 3D re-seat
 > the live seat plan under it: its status line, the changes chip and Done, and the #8920 tools on top. The plan's ✕
 > retires (Guests asks the same Save · Discard · Keep editing). The old `?gview=` / `seat=` links are mapped in the
-> Notes tab, with four open questions.
+> Notes tab. **The controller ruled the four questions the same day** (Seats link → Tables; "N not seated" opens Guests on `noseat`;
+> Share & print inside ⚙, drawn open on Tables; new `seat=room` / `seat=tables` addresses). The owner still approves E.
 
 > **Round 4 (12 Dec):** the owner: "show me the one where both guests and seats are intuitively place and the settings
 > as well." **D · placed by job** was the recommendation until round 5. It keeps C's three rows. Row 1 is only the page: a wide
@@ -37,7 +38,7 @@ Open `index.html`. Seven tabs: **E · Guests · Room · Tables · 3D (recommende
 
 ## Frames
 
-E: Guests full · status picked · part picked · new event · failed read, and Room · Tables (editing) · 3D, each at 320, 390 and 1440, light and dark, plus the leave question at 390.
+E: Guests full · status picked · part picked · new event · failed read, and Room · Tables (editing) · 3D, each at 320, 390 and 1440, light and dark, plus the leave question and ⚙ open on Tables at 390.
 
 D: full · a status picked · a part picked · a new event · a failed read, each at 320, 390 and 1440, light and dark, plus the "+N more" sheet open at 390.
 

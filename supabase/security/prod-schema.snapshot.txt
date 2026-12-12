@@ -7,10 +7,10 @@
 # migrations in [ledger] below and asserts the result matches [columns]
 # AND that the same columns are NOT NULL on both sides ([notnull]).
 #
-# ledger: 2097
+# ledger: 2100
 # tables: 572
-# columns: 6912
-# notnull: 4153
+# columns: 6913
+# notnull: 4154
 [ledger]
 20260512000000
 20260513000000
@@ -2105,8 +2105,11 @@
 20271382963784
 20271383235140
 20271383856043
+20271383915451
+20271384044129
 20271384371144
 20271384396618
+20271384437958
 20271384778543
 20271385222100
 [columns]
@@ -6244,6 +6247,7 @@ platform_settings.booking_fee_cap_php
 platform_settings.booking_fee_free_every_nth
 platform_settings.booking_fee_free_from
 platform_settings.booking_fee_free_until
+platform_settings.booking_fee_min_php
 platform_settings.booking_fee_minting_live
 platform_settings.booking_fee_new_client_free_months
 platform_settings.booking_fee_rate_pct
@@ -11455,6 +11459,7 @@ platform_settings.ai_signup_discount_pct
 platform_settings.bdo_enabled
 platform_settings.booking_fee_cap_php
 platform_settings.booking_fee_free_every_nth
+platform_settings.booking_fee_min_php
 platform_settings.booking_fee_new_client_free_months
 platform_settings.booking_fee_rate_pct
 platform_settings.booking_fee_tail_rate_pct

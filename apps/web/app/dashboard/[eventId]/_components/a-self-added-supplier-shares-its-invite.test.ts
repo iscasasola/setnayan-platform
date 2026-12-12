@@ -50,6 +50,14 @@ test('My list draws no second Share — a self-added row opens the record card, 
   assert.match(RESOLVER, /const connect = canInviteSupplier\(/, '`actions.connect` is no longer the one predicate');
 });
 
+test('a self-added row on My list really opens the record card (regression of 3 Dec, fixed 12 Dec)', () => {
+  // The row used to be a plain <Link href={r.href}> to the workspace, which has no Share: the invite had no door.
+  assert.match(LIST, /r\.marketplaceVendorId == null && r\.state !== 'booked' && r\.state !== 'to_pay'/, 'the self-added test moved');
+  assert.match(LIST, /\{opensRecord\(r\) \? \(\s*<button[\s\S]*?onClick=\{\(\) => openRecord\(r, g\.label\)\}/, 'a self-added row no longer opens its record');
+  assert.match(LIST, /await loadSelfAddedSupplier\(eventId, r\.vendorId\)/);
+  assert.match(LIST, /<NewManualVendorModal[\s\S]*?edit=\{record\.prefill\}/, 'My list no longer mounts the record card');
+});
+
 test('the record card’s head and the panel draw the same Share', () => {
   const top = bodyOf(PANEL, 'ConnectTop');
   assert.match(top, /<SupplierShareButton eventId=\{eventId\} vendorId=\{vendorId\} vendorName=\{vendorName\} iconOnly prepareOnMount \/>/);

@@ -204,6 +204,49 @@ function optionBoardC() {
   </section>`).join('') + `<section class="st"><h3>“+N more” opened (a status picked)</h3><p class="say">The shared Sheet at half height over the one backdrop (dims, blurs, locks the page). Each line is the same door as the chip it stands for; tapping the backdrop closes it and returns the page as it was.</p>
     <div class="pair">${['light', 'dark'].map((t) => { const d = STATES.find((x) => x.id === 'status').d; return fig(`C-more-390-${t}`, `390 · ${t}`, phoneC(d, t, 390, moreSheet(d, 390))); }).join('')}</div></section>`;
 }
+// ═══ D · EACH THING WHERE A FIRST-TIME HOST LOOKS (owner, 12 Dec: "show me the one where both guests and seats are
+// intuitively place and the settings as well"). C's three rows, re-placed by job:
+//   1 · the PAGE: Guests 34 | Seats as the page's main switch (two wide, equal halves), and ⚙ alone at the far right —
+//       the page's settings, set apart from anything that filters;
+//   2 · the bar and the five counts (as C);
+//   3 · the chip line (as C);
+//   thumb · the LIST's tools around the search: ☑ Select · Search guests · Show & sort (its count) — the house ThumbRow.
+function blockD(d, w, desk = false) {
+  const picked = d.pick?.kind === 'status' ? d.pick.key : null;
+  const shownN = picked ? d.st.find((x) => x[0] === picked)[1] : d.total;
+  const narrow = !desk && w <= 320;
+  const tot = d.fail === 'all' ? '' : filteredC(d) && !narrow ? ` <b>${fmt(shownN)}</b><i> of ${fmt(BASE.total)}</i>` : ` <b>${fmt(d.total)}</b>`;
+  const tail = filteredC(d) && narrow ? `<span class="cshown"><span><b>${fmt(shownN)}</b> of ${fmt(BASE.total)} shown</span></span>` : '';
+  const sw = `<span class="dsw" role="tablist" aria-label="Guests or seats"><span class="on" role="tab" aria-selected="true">Guests${tot}</span><span role="tab" aria-selected="false">Seats</span></span>`;
+  const gear = `<span class="dgear" title="Guests settings">${ic('gear')}</span>`;
+  const r1 = desk
+    ? `<div class="c-r1 d">${sw}<span class="sbx grow ctx">${ic('search')}Search guests</span><span class="rd">${ic('squarecheck')}</span>${sortRound(applied(d))}<span class="dsep"></span>${gear}</div>`
+    : `<div class="c-r1 d">${sw}${gear}</div>`;
+  if (d.fail === 'all') return `<div class="cblk">${r1}<div class="cfail"><span><b>Couldn’t read your guest list.</b> Nothing was changed.</span><a class="ab c" href="#">${ic('retry')}<span>Try again</span></a></div></div>`;
+  const r2 = d.total
+    ? `<div class="c-r2">${bar(d).replace('class="bar"', 'class="bar cbar"')}<div class="ccount">${d.st.map(([k, n, w2]) => `<button class="cd" data-s="${k}" aria-pressed="${picked === k}"><b>${fmt(n)}</b> ${w2}${picked === k ? ic('x', 'cdx') : ''}</button>`).join('')}${tail}</div></div>`
+    : `<div class="c-r2 c0"><b>No guests yet</b></div>`;
+  const r3 = rowC3(d, desk ? 1440 - 256 - 64 + 32 : w);
+  return `<div class="cblk">${r1}${r2}${r3.html}</div>`;
+}
+const thumbD = (d) => `<div class="thumb dthumb${d.fail === 'all' ? ' dfail' : ''}"><span class="rd">${ic('squarecheck')}</span><span class="sbx ctx">${ic('search')}Search guests</span>${sortRound(applied(d))}</div>`;
+const phoneD = (d, theme, w, extra = '') => `<div class="ph t-${theme}${w <= 320 ? ' w320' : ''}" style="width:${w}px"><div class="ctx shell"><span class="bk">${ic('back')}</span><b>Cale &amp; Ice</b><span class="av"></span></div>${blockD(d, w)}${underC(d)}${thumbD(d)}${extra}</div>`;
+const deskD = (d, theme) => `<div class="dk t-${theme}"><aside class="ctx rail"><b class="wm">SETNAYAN</b>${['Home', 'Guests', 'Seats', 'Budget', 'Suppliers', 'Event Hub', 'Memories'].map((x) => `<span${x === 'Guests' ? ' class="on"' : ''}>${x}</span>`).join('')}</aside><main class="dmain c">${blockD(d, 1440, true)}<div class="dlist ctx"><div>${underC(d).replace('ctx ', '')}</div><div class="gcard"></div></div></main></div>`;
+const D_SAY = {
+  full: 'Top row is the PAGE: the Guests | Seats switch across the width (Guests carries the total), and ⚙ alone at the far right — the page’s settings, nowhere near a filter. Then the bar and the counts, then the chip line. The LIST’s tools sit at the thumb around the search: ☑ Select on the left, Show &amp; sort on the right.',
+  status: 'The tapped count wears the ring and ✕; the switch says “Guests 6 of 34”; Show &amp; sort at the thumb shows its count. Send invites and Asking to join come up to the chip line while a filter is on; Asking to join never goes behind “+N more”.',
+  part: 'The part chip wears the ring (“Reception · 26”, ▾ opens the parts, ✕ goes back to All parts); the switch says “Guests 26 of 34”; the counts are Reception’s.',
+  new: 'The switch reads “Guests 0 | Seats”; row 2 says “No guests yet”; the chip line keeps All parts and the greyed per-guest supplier chip.',
+  fail: 'The switch drops its number; row 2 says what broke, that nothing changed, and Try again. ☑ Select and Show &amp; sort grey out (aria-disabled): there is no list to act on. Search stays, as live.',
+};
+const D_STATES = STATES.filter((s) => ['full', 'status', 'part', 'new', 'fail'].includes(s.id));
+function optionBoardD() {
+  return D_STATES.map((s) => `<section class="st"><h3>${s.title}</h3><p class="say">${D_SAY[s.id]}</p>
+    <div class="pair">${[390, 320].flatMap((w) => ['light', 'dark'].map((t) => fig(`D-${s.id}-${w}-${t}`, `${w} · ${t}`, phoneD(s.d, t, w)))).join('')}</div>
+    <div class="dz">${fig(`D-${s.id}-1440-light`, '1440 · light', deskD(s.d, 'light'))}${fig(`D-${s.id}-1440-dark`, '1440 · dark', deskD(s.d, 'dark'))}</div>
+  </section>`).join('') + `<section class="st"><h3>“+N more” opened (a status picked)</h3><p class="say">The shared Sheet at half height over the one backdrop; each line is still a door.</p>
+    <div class="pair">${['light', 'dark'].map((t) => { const d = STATES.find((x) => x.id === 'status').d; return fig(`D-more-390-${t}`, `390 · ${t}`, phoneD(d, t, 390, moreSheet(d, 390))); }).join('')}</div></section>`;
+}
 function nowCard(d) {
   // Live #9001 at rest: Send and Asking to join are in Needs you (`sendInNeedsYou`, `!needsYouOn`); with a filter on they
   // come up to the headline. Sizes are the shipped CSS (`.sum` gap 9 · padding 6 0 12; `.sumDoor` 44 press, -10 margin;
@@ -257,7 +300,19 @@ const nowBoard = `<section class="st"><h3>Now · what shipped in PR #9001 (live 
 
 const notes = `
 <section class="notes">
-<h3>C · three rows: the recommendation (12 Dec, round 3)</h3>
+<h3>D · placed by job: the recommendation (12 Dec, round 4)</h3>
+<p>The owner, verbatim: “show me the one where both guests and seats are intuitively place and the settings as well.” D keeps C’s three rows and their height. It moves each piece to where a first-time host looks for it.</p>
+<ol>
+<li><b>Row 1 is the page, and only the page.</b> Guests 34 | Seats is a wide switch of two equal halves, 44 px tall, across the width. It reads as the page’s main switch, not a filter. ⚙ stands alone at the far right as the page’s settings (Help with this page, the ⓘ, page options). No filter shares that row.</li>
+<li><b>The bar and the five counts</b>, as in C.</li>
+<li><b>One chip line</b>, as in C: All parts ▾, the supplier doors and the +1s, Asking to join (never hidden), “+N more”.</li>
+</ol>
+<p><b>The list’s tools sit at the thumb</b>, around the search: ☑ Select on the left, Search guests in the middle, Show &amp; sort on the right with its count. This is the house ThumbRow shape. On desktop they stay in row 1 after the search, with a hairline before ⚙, so settings still stands apart.</p>
+<p><b>Measured at 390, from the top of the switch to the first heading:</b> D <b>147 px</b> full and new, <b>157 px</b> with a status or a part picked (C 144/154, live 315). The first heading starts 207 px from the page top, as in C. At 320: 179 px full, 223 px filtered. No row scrolls sideways or cuts a word at 320 or 390.</p>
+<p><b>Flag for the owner:</b> on phones D moves ☑ Select and Show &amp; sort from the top row down to the thumb row. That reverses seat plan 2a item 5 (#9001), which put them at the top. Desktop is unchanged.</p>
+<p><b>A failed read:</b> the switch drops its number, ☑ and Show &amp; sort grey out, and Search stays.</p>
+<p>Every function and mapping in the C section below stays the same in D; only where ☑, Show &amp; sort and ⚙ sit changes.</p>
+<h3>C · three rows (12 Dec, round 3)</h3>
 <p>The owner, verbatim: “include the Guest Seats area also. if these can be compacted to a simple 2-3 row design that is still intuitive.” C now covers everything from the Guests | Seats row down to the first heading, in three rows at 390:</p>
 <ol>
 <li><b>Guests 34 | Seats</b>, then ☑ Select, Show &amp; sort (its count when a filter is on) and ⚙. The total lives in the Guests segment. While a filter is on it says what is shown: “Guests 6 of 34”.</li>
@@ -359,8 +414,8 @@ h1{font-size:22px;line-height:1.15;letter-spacing:-.01em}
 .tabs label{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:999px;background:rgb(44 42 41/.06);font-size:14px;font-weight:600;cursor:pointer}
 input[name=tab]{position:absolute;opacity:0;pointer-events:none}
 .pane{display:none}
-#t-c:checked~.tabs label[for=t-c],#t-a:checked~.tabs label[for=t-a],#t-b:checked~.tabs label[for=t-b],#t-now:checked~.tabs label[for=t-now],#t-notes:checked~.tabs label[for=t-notes]{background:#2c2a29;color:#fff}
-#t-c:checked~#p-c,#t-a:checked~#p-a,#t-b:checked~#p-b,#t-now:checked~#p-now,#t-notes:checked~#p-notes{display:block}
+#t-d:checked~.tabs label[for=t-d],#t-c:checked~.tabs label[for=t-c],#t-a:checked~.tabs label[for=t-a],#t-b:checked~.tabs label[for=t-b],#t-now:checked~.tabs label[for=t-now],#t-notes:checked~.tabs label[for=t-notes]{background:#2c2a29;color:#fff}
+#t-d:checked~#p-d,#t-c:checked~#p-c,#t-a:checked~#p-a,#t-b:checked~#p-b,#t-now:checked~#p-now,#t-notes:checked~#p-notes{display:block}
 .st{margin:0 0 28px}
 .st h3{font-size:17px;margin:0 0 4px}
 .say{font-size:14px;color:#55524b;max-width:70ch;margin-bottom:10px}
@@ -481,6 +536,22 @@ input[name=tab]{position:absolute;opacity:0;pointer-events:none}
 .cx{display:inline-grid;place-items:center;width:26px;height:26px;color:rgb(var(--ink))}
 .cx .ic{width:14px;height:14px;color:currentColor}
 
+/* ── D · placed by job. */
+.c-r1.d{gap:12px}
+.dsw{display:flex;flex:1;min-width:0;height:44px;padding:3px;border-radius:999px;background:rgb(var(--ink)/.07);font-size:15px;font-weight:600}
+.dsw span{flex:1;display:flex;align-items:center;justify-content:center;gap:5px;border-radius:999px;white-space:nowrap;color:rgb(var(--ink2))}
+.dsw .on{background:rgb(var(--raised));color:rgb(var(--ink));box-shadow:0 0 0 1px var(--line)}
+.t-dark .dsw .on{background:rgb(var(--ink)/.16);box-shadow:none}
+.dsw .on b{font-weight:800}
+.dsw .on i{font-style:normal;font-weight:500;color:rgb(var(--ink3))}
+.dk .dsw{flex:0 0 360px}
+.dgear{display:inline-grid;place-items:center;width:44px;height:44px;border-radius:50%;flex:0 0 auto;color:rgb(var(--ink))}
+.dgear .ic{width:22px;height:22px}
+.dsep{width:1px;height:28px;background:var(--line);margin:0 4px}
+.dthumb .sbx{flex:1;height:44px}
+.dthumb .rd{background:rgb(var(--ink)/.08)}
+.dfail .rd{opacity:.38}
+
 /* ── C · three rows (the tool row is in scope). */
 .cblk{background:var(--glow),rgb(var(--page));padding:8px 16px 4px;border-bottom:1px solid var(--line)}
 .dk .cblk{padding:8px 0 6px;background:var(--glow),rgb(var(--page))}
@@ -581,8 +652,9 @@ const html = `<!DOCTYPE html>
 <body>
 <h1>Guests headline, one card</h1>
 <p class="lede">Drawing only, 12 Dec 2026. Nothing here is built and nothing goes live today. Sample names and numbers. The faded parts around the card are the page as it ships (#9001: Guests | Seats · Select · Show &amp; sort · ⚙ on top, only the search at the thumb) and do not change.</p>
-<input type="radio" name="tab" id="t-c" checked><input type="radio" name="tab" id="t-a"><input type="radio" name="tab" id="t-b"><input type="radio" name="tab" id="t-now"><input type="radio" name="tab" id="t-notes">
-<nav class="tabs"><label for="t-c">C · compact (recommended)</label><label for="t-a">A · tiles</label><label for="t-b">B · pills</label><label for="t-now">Now</label><label for="t-notes">Notes</label></nav>
+<input type="radio" name="tab" id="t-d" checked><input type="radio" name="tab" id="t-c"><input type="radio" name="tab" id="t-a"><input type="radio" name="tab" id="t-b"><input type="radio" name="tab" id="t-now"><input type="radio" name="tab" id="t-notes">
+<nav class="tabs"><label for="t-d">D · placed by job (recommended)</label><label for="t-c">C · three rows</label><label for="t-a">A · tiles</label><label for="t-b">B · pills</label><label for="t-now">Now</label><label for="t-notes">Notes</label></nav>
+<div class="pane" id="p-d"><p class="legend">D: C’s three rows with each thing where a first-time host looks: the page’s switch and settings on top, the list’s tools at the thumb.</p>${optionBoardD()}</div>
 <div class="pane" id="p-c"><p class="legend">C: A made compact after the owner’s “still taking up too much space”. Same doors, same colours, about two thirds of the height.</p>${optionBoardC()}</div>
 <div class="pane" id="p-a"><p class="legend">A: the counts are one row of equal buttons right under the bar, same order, same colours.</p>${optionBoard('A')}</div>
 <div class="pane" id="p-b"><p class="legend">B: the same card, with the counts as coloured pills that flow and wrap.</p>${optionBoard('B')}</div>

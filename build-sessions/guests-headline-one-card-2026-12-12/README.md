@@ -1,8 +1,14 @@
 # Guests headline, one card · 12 Dec 2026 · DRAWING · awaiting the owner
 
+> **Round 4 (12 Dec):** the owner: "show me the one where both guests and seats are intuitively place and the settings
+> as well." **D · placed by job is the recommendation.** It keeps C's three rows. Row 1 is only the page: a wide
+> Guests | Seats switch and ⚙ alone at the right, as the page's settings. ☑ Select and Show & sort move to the thumb
+> row around the search. Measured at 390, top of the switch to the first heading: D 147 px (157 filtered), C 144 px,
+> live 315 px. On phones D reverses #9001 seat plan 2a item 5 (☑ and Show & sort at the top); that needs the owner's OK.
+
 > **Round 3 (12 Dec):** the owner: "include the Guest Seats area also. if these can be compacted to a simple 2-3 row
 > design that is still intuitive." **C is now three rows from the Guests | Seats row down** (the tool row is in scope) and
-> is the recommendation. Measured at 390, top of the Guests | Seats row to the first heading: live #9001 315 px, A 362 px,
+> was the recommendation until round 4. Measured at 390, top of the Guests | Seats row to the first heading: live #9001 315 px, A 362 px,
 > C 144 px. A and B stay in the file.
 
 > Drawing only. No app code is touched, nothing is merged, nothing goes live from this folder.
@@ -10,7 +16,7 @@
 > Direction he agreed with: one tidy card; the counts become coloured buttons that line up with the bar; All parts,
 > the suppliers and the +1s on one quiet row; the filter shows right beside what you tapped.
 
-Open `index.html`. Five tabs: **C · compact (recommended)**, **A · tiles**, **B · pills**, **Now**, **Notes**. Script-free.
+Open `index.html`. Six tabs: **D · placed by job (recommended)**, **C · three rows**, **A · tiles**, **B · pills**, **Now**, **Notes**. Script-free.
 
 ## RULE 0
 
@@ -23,6 +29,8 @@ Open `index.html`. Five tabs: **C · compact (recommended)**, **A · tiles**, **
   changes (`--gs-c-none`), and `category` is carried to the per-guest supplier line for its unit word.
 
 ## Frames
+
+D: full · a status picked · a part picked · a new event · a failed read, each at 320, 390 and 1440, light and dark, plus the "+N more" sheet open at 390.
 
 C: full · a status picked · a part picked · a new event · a failed read, each at 320, 390 and 1440, light and dark, plus the "+N more" sheet open at 390.
 

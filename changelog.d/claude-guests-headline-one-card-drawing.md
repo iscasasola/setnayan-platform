@@ -22,3 +22,8 @@ Measured at 390, card top to the first list heading: A 307 px, C 155 px.
 Round 3 (12 Dec): the owner widened the brief to the Guests | Seats row. **C is now three rows** (Guests 34 | Seats with
 Select, Show & sort and ⚙; the bar with the five counts; one chip line ending in "+N more"). Measured at 390, top of the
 Guests | Seats row to the first heading: live 315 px, A 362 px, C 144 px.
+
+Round 4 (12 Dec): the owner asked for Guests, Seats and the settings each to sit where a host looks. **D · placed by job**
+is added and recommended: row 1 is only the page (a wide Guests | Seats switch, ⚙ alone at the right); ☑ Select and Show
+& sort move to the thumb row around the search; rows 2 and 3 are as in C. Measured at 390, top of the switch to the first
+heading: D 147 px (157 filtered). On phones it reverses #9001 item 5, flagged for the owner.

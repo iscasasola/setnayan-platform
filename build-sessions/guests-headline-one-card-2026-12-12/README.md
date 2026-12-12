@@ -1,7 +1,9 @@
 # Guests headline, one card · 12 Dec 2026 · DRAWING · awaiting the owner
 
-> **Round 2 (12 Dec):** the owner said A is "still taking up too much space". **C · compact is now the recommendation**
-> (first tab). Measured at 390, card top to the first list heading: A 307 px, C 155 px. A and B stay in the file.
+> **Round 3 (12 Dec):** the owner: "include the Guest Seats area also. if these can be compacted to a simple 2-3 row
+> design that is still intuitive." **C is now three rows from the Guests | Seats row down** (the tool row is in scope) and
+> is the recommendation. Measured at 390, top of the Guests | Seats row to the first heading: live #9001 315 px, A 362 px,
+> C 144 px. A and B stay in the file.
 
 > Drawing only. No app code is touched, nothing is merged, nothing goes live from this folder.
 > Owner's verdict on PR #9001 (live 12 Dec): "I thought you will design this better." He approved a redraw.
@@ -22,7 +24,7 @@ Open `index.html`. Five tabs: **C · compact (recommended)**, **A · tiles**, **
 
 ## Frames
 
-C: full · a status picked · a new event · a failed read, each at 320, 390 and 1440, light and dark, plus the "+N more" sheet open at 390.
+C: full · a status picked · a part picked · a new event · a failed read, each at 320, 390 and 1440, light and dark, plus the "+N more" sheet open at 390.
 
 
 Each at 390 and 1440, light and dark, for A and B: full · a new event with no guests · a status picked · a part
@@ -38,5 +40,5 @@ Renders: Playwright with the system Chrome, one element shot per `figure.fr`.
 ## Not drawn, not checked
 
 - Foldable and 1024 frames; the brief asked for phone and desktop (320 is drawn for A).
-- The tool row above the headline and the oval 40×44 button (#8974): out of scope.
+- The oval 40×44 button (#8974): out of scope. The tool row is in scope from round 3 (C only).
 - The PickMenu sheet opened from All parts: it is the shipped one, unchanged.

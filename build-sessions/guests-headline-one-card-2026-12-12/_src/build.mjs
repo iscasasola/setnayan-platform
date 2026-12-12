@@ -121,80 +121,103 @@ function failed(d) {
 }
 const card = (d, look) => `<section class="hc" data-look="${look}">${hero(d)}${failed(d)}${bar(d)}${counts(d, look)}${quiet(d)}</section>`;
 
-// ═══ C · COMPACT (owner, 12 Dec, on A: "still taking up too much space"). One header line, a thin bar, the counts on
-// ONE line, the quiet row on ONE line ending in "+N more". Target: card top → first list heading ≤ ~200 px at 390.
-// Chip widths are estimated at 12 px Hanken (the drawing picks what fits; the build measures the real row).
-const textW = (t) => t.replace(/<[^>]+>/g, '').length * 5.3; // calibrated on the rendered chips (12 px Hanken)
-function quietC(d, w) {
-  const avail = w - 32 - 20; // gutters + the card's own side padding
-  const items = []; // [html, estWidth]
-  const chip = (html, est) => [html, est];
-  items.push(chip(`<button class="chip c">All parts · <b>${fmt(d.parts)}</b>${ic('down')}</button>`, textW(`All parts · ${d.parts}`) + 40));
-  const rest = [];
-  if (d.fail === 'pax') items.push(chip(`<span class="chip c grey">Per-guest suppliers · couldn’t read<a class="cl" href="#">${ic('retry')}Try again</a></span>`, textW('Per-guest suppliers · couldn’t read Try again') + 44)); // a failure is never tucked away
-  else if (d.pax.length === 0) items.push(chip(`<span class="chip c grey" aria-disabled="true">Per-guest suppliers · none yet</span>`, textW('Per-guest suppliers · none yet') + 22)); // greyed, never hidden
-  else for (const p of d.pax) rest.push(chip(`<button class="chip c">${p.name} · <b>${fmt(p.n)}</b> ${p.n === 1 ? p.unit[0] : p.unit[1]}</button>`, textW(`${p.name} · ${p.n} ${p.unit[1]}`) + 20));
-  if (d.plus.named) rest.push(chip(`<button class="chip c">+1s · <b>${fmt(d.plus.named)}</b> named</button>`, textW(`+1s · ${d.plus.named} named`) + 20));
-  if (d.plus.unnamed) rest.push(chip(`<button class="chip c">+1s · <b>${fmt(d.plus.unnamed)}</b> no name yet</button>`, textW(`+1s · ${d.plus.unnamed} no name yet`) + 20));
-  const ask = d.asking > 0 ? chip(`<a class="chip c wait" href="#"><b>${fmt(d.asking)}</b> asking to join${ic('right')}</a>`, textW(`${d.asking} asking to join`) + 40) : null;
+// ═══ C · THREE ROWS (owner, 12 Dec: "include the Guest Seats area also. if these can be compacted to a simple 2-3 row
+// design that is still intuitive"). Everything from the Guests | Seats row down to the first heading is three rows:
+//   1 · Guests 34 | Seats · ☑ Select · Show & sort (its count) · ⚙
+//   2 · the thin bar, and the five counts on one line under it (each a 44 px door)
+//   3 · one chip line: All parts ▾ · (Send N invites) · suppliers · +1s · Asking to join · +N more
+// Live facts kept: at rest "Send N invites" and "Asking to join" sit in the Needs you block under the headline (they show
+// on the headline only while a filter is on: `sendInNeedsYou`, `!needsYouOn`). The headline's ⓘ joins ⚙ › Help.
+// Chip widths are estimated at 12 px Hanken (calibrated on rendered chips); the build measures the real row.
+const textW = (t) => t.replace(/<[^>]+>/g, '').length * 5.3;
+const filteredC = (d) => Boolean(d.pick);
+function rowC3(d, w) {
+  const avail = w - 32;
   const gap = 6;
-  const more = (n) => chip(`<button class="chip c more">+${n} more</button>`, textW(`+${n} more`) + 28);
-  let used = items.reduce((a, it, i) => a + it[1] + (i ? gap : 0), 0) + (ask ? ask[1] + gap : 0);
-  const shownRest = [];
-  // 📱 320 only: when even All parts, the must-show chips and "+N more" cannot share one line, the row takes a second line
-  // (it never scrolls and never cuts a word); everything else still goes behind "+N more".
-  const wrap = used + (rest.length ? more(rest.length)[1] + gap : 0) > avail;
-  for (let i = 0; !wrap && i < rest.length; i++) {
-    const left = rest.length - i - 1;
-    const need = rest[i][1] + gap + (left > 0 ? more(left)[1] + gap : 0);
-    if (used + need <= avail) { shownRest.push(rest[i]); used += rest[i][1] + gap; } else break;
+  const C = (html, est) => [html, est];
+  const lead = [];
+  const must = [];
+  const opt = [];
+  if (d.pick?.kind === 'part')
+    lead.push(C(`<span class="chip c" aria-pressed="true"><button class="cin">${d.part} · <b>${fmt(d.total)}</b>${ic('down')}</button><a class="cx" href="#" aria-label="Back to all parts">${ic('x')}</a></span>`, textW(`${d.part} · ${d.total}`) + 66));
+  else lead.push(C(`<button class="chip c">All parts · <b>${fmt(d.parts)}</b>${ic('down')}</button>`, textW(`All parts · ${d.parts}`) + 40));
+  if (filteredC(d) && d.send > 0) opt.push(C(`<a class="chip c send" href="#">${ic('share')}Send <b>${fmt(d.send)}</b> invites</a>`, textW(`Send ${d.send} invites`) + 40));
+  if (d.fail === 'pax') must.push(C(`<span class="chip c grey">Per-guest suppliers · couldn’t read<a class="cl" href="#">${ic('retry')}Try again</a></span>`, textW('Per-guest suppliers · couldn’t read Try again') + 44));
+  else if (d.pax.length === 0) must.push(C(`<span class="chip c grey" aria-disabled="true">Per-guest suppliers · none yet</span>`, textW('Per-guest suppliers · none yet') + 22));
+  else for (const p of d.pax) opt.push(C(`<button class="chip c">${p.name} · <b>${fmt(p.n)}</b> ${p.n === 1 ? p.unit[0] : p.unit[1]}</button>`, textW(`${p.name} · ${p.n} ${p.unit[1]}`) + 22));
+  if (d.plus.named) opt.push(C(`<button class="chip c">+1s · <b>${fmt(d.plus.named)}</b> named</button>`, textW(`+1s · ${d.plus.named} named`) + 22));
+  if (d.plus.unnamed) opt.push(C(`<button class="chip c">+1s · <b>${fmt(d.plus.unnamed)}</b> no name yet</button>`, textW(`+1s · ${d.plus.unnamed} no name yet`) + 22));
+  const ask = filteredC(d) && d.asking > 0 ? C(`<a class="chip c wait" href="#"><b>${fmt(d.asking)}</b> asking to join${ic('right')}</a>`, textW(`${d.asking} asking to join`) + 40) : null;
+  const more = (n) => C(`<button class="chip c more">+${n} more</button>`, textW(`+${n} more`) + 28);
+  const fixed = [...lead, ...must, ...(ask ? [ask] : [])];
+  let used = fixed.reduce((a, it, i) => a + it[1] + (i ? gap : 0), 0);
+  const wrap = used + (opt.length ? more(opt.length)[1] + gap : 0) > avail;
+  const shown = [];
+  for (let i = 0; !wrap && i < opt.length; i++) {
+    const left = opt.length - i - 1;
+    const need = opt[i][1] + gap + (left > 0 ? more(left)[1] + gap : 0);
+    if (used + need <= avail) { shown.push(opt[i]); used += opt[i][1] + gap; } else break;
   }
-  const hidden = rest.slice(shownRest.length);
-  const row = [...items, ...shownRest, ...(ask ? [ask] : []), ...(hidden.length ? [more(hidden.length)] : [])];
-  return { html: `<div class="chips c1${wrap ? ' wrap' : ''}">${row.map((r) => r[0]).join('')}</div>`, hidden };
+  const hidden = opt.slice(shown.length);
+  const row = [...lead, ...shown, ...must, ...(ask ? [ask] : []), ...(hidden.length ? [more(hidden.length)] : [])];
+  return { html: `<div class="chips c3${wrap ? ' wrap' : ''}">${row.map((r) => r[0]).join('')}</div>`, hidden };
 }
-function cardC(d, w) {
-  if (d.fail === 'all')
-    return `<section class="hc" data-look="C"><div class="cfail"><span><b>Couldn’t read your guest list.</b> Nothing was changed.</span><a class="ab c" href="#">${ic('retry')}<span>Try again</span></a></div></section>`;
-  const send = d.send > 0 ? `<a class="ab c" href="#">${ic('share')}<span>Send ${fmt(d.send)} ${d.send === 1 ? 'invite' : 'invites'}</span></a>` : '';
-  const head = d.total === 0
-    ? `<p class="chero"><b>No guests yet</b></p>`
-    : `<p class="chero"><b>${fmt(d.total)}</b><span>${d.total === 1 ? 'guest' : 'guests'}</span><span class="tip">${ic('info')}</span></p>`;
+function blockC(d, w, desk = false) {
   const picked = d.pick?.kind === 'status' ? d.pick.key : null;
-  const doors = d.total
-    ? `<div class="ccount">${d.st.map(([k, n, w2]) => `<button class="cd" data-s="${k}" aria-pressed="${picked === k}"><b>${fmt(n)}</b> ${w2}${picked === k ? ic('x', 'cdx') : ''}</button>`).join('')}${
-        picked ? `<span class="cshown"><span><b>${fmt(d.st.find((x) => x[0] === picked)[1])}</b> of ${fmt(BASE.total)} shown</span><a class="clr" href="#">${ic('x')}Clear</a></span>` : ''
-      }</div>`
-    : '';
-  const q = quietC(d, w);
-  return `<section class="hc" data-look="C"><div class="chead">${head}${send}</div>${d.total ? bar(d).replace('class="bar"', 'class="bar cbar"') : ''}${doors}<div class="hair c"></div>${q.html}</section>`;
+  const shownN = picked ? d.st.find((x) => x[0] === picked)[1] : d.total;
+  // 📱 At 320 the toggle has room for "Guests 34" only: the "N of 34 shown" goes to the end of the counts, which take two
+  // lines there anyway.
+  const narrow = !desk && w <= 320;
+  const tot = d.fail === 'all' ? '' : filteredC(d) && !narrow ? ` <b>${fmt(shownN)}</b><i> of ${fmt(BASE.total)}</i>` : ` <b>${fmt(d.total)}</b>`;
+  const tail = filteredC(d) && narrow ? `<span class="cshown"><span><b>${fmt(shownN)}</b> of ${fmt(BASE.total)} shown</span></span>` : '';
+  const r1 = `<div class="c-r1"><span class="seg c"><span class="on">Guests${tot}</span><span>Seats</span></span>${desk ? `<span class="sbx grow ctx">${ic('search')}Search guests</span>` : '<span class="grow"></span>'}<span class="rd">${ic('squarecheck')}</span>${sortRound(applied(d))}<span class="rd">${ic('gear')}</span></div>`;
+  if (d.fail === 'all') return `<div class="cblk">${r1}<div class="cfail"><span><b>Couldn’t read your guest list.</b> Nothing was changed.</span><a class="ab c" href="#">${ic('retry')}<span>Try again</span></a></div></div>`;
+  const r2 = d.total
+    ? `<div class="c-r2">${bar(d).replace('class="bar"', 'class="bar cbar"')}<div class="ccount">${d.st.map(([k, n, w2]) => `<button class="cd" data-s="${k}" aria-pressed="${picked === k}"><b>${fmt(n)}</b> ${w2}${picked === k ? ic('x', 'cdx') : ''}</button>`).join('')}${tail}</div></div>`
+    : `<div class="c-r2 c0"><b>No guests yet</b></div>`;
+  const r3 = rowC3(d, desk ? 1440 - 256 - 64 + 32 : w);
+  return `<div class="cblk">${r1}${r2}${r3.html}</div>`;
 }
-// The "+N more" sheet: the shared Sheet, opened at half on a phone over the one backdrop (K3), each row still a door.
+// What sits under the headline (unchanged, drawn faded): Needs you at rest (live: `needsYouOn`), else the list.
+const needsYouCtx = `<div class="ctx nyou"><p class="nyh">Needs you</p><div class="nyf"><div class="nyr"><b>To invite <i>6</i></b><span>Send 6 invites</span></div><div class="nyr"><b>No reply <i>6</i></b><span>See all</span></div><div class="nyr"><b>Asking to join <i>2</i></b><span>See all</span></div></div></div>`;
+const listCtx = `<div class="ctx list"><p class="sec">Family <span>· 8</span></p>${['Ana Reyes', 'Ben Cruz', 'Carla Santos'].map((n) => `<div class="row"><span class="ava"></span><span><b>${n}</b><i>coming · Reception</i></span></div>`).join('')}</div>`;
+const underC = (d) => (!d.pick && d.total > 0 && !d.fail ? needsYouCtx : d.fail === 'all' ? '' : listCtx);
+const phoneC = (d, theme, w, extra = '') => `<div class="ph t-${theme}${w <= 320 ? ' w320' : ''}" style="width:${w}px"><div class="ctx shell"><span class="bk">${ic('back')}</span><b>Cale &amp; Ice</b><span class="av"></span></div>${blockC(d, w)}${underC(d)}<div class="ctx thumb"><span class="sbx">${ic('search')}Search guests</span></div>${extra}</div>`;
+const deskC = (d, theme) => `<div class="dk t-${theme}"><aside class="ctx rail"><b class="wm">SETNAYAN</b>${['Home', 'Guests', 'Seats', 'Budget', 'Suppliers', 'Event Hub', 'Memories'].map((x) => `<span${x === 'Guests' ? ' class="on"' : ''}>${x}</span>`).join('')}</aside><main class="dmain c">${blockC(d, 1440, true)}<div class="dlist ctx"><div>${underC(d).replace('ctx ', '')}</div><div class="gcard"></div></div></main></div>`;
+// The "+N more" sheet: the shared Sheet at half height over the one backdrop (K3); each line is still a door.
 function moreSheet(d, w) {
-  const { hidden } = quietC(d, w);
-  return `<div class="scrim"></div><div class="sheet"><span class="grab"></span><p class="sh">More on this list</p>${hidden.map((h) => `<div class="srow">${h[0].replace(/class="chip c( grey)?"/, 'class="sdoor$1"')}${ic('right', 'sic')}</div>`).join('')}</div>`;
+  const { hidden } = rowC3(d, w);
+  return `<div class="scrim"></div><div class="sheet"><span class="grab"></span><p class="sh">More on this list</p>${hidden.map((h) => `<div class="srow">${h[0].replace(/class="chip c( send)?"/, 'class="sdoor"')}${ic('right', 'sic')}</div>`).join('')}</div>`;
 }
-const C_STATES = STATES.filter((s) => ['full', 'status', 'new', 'fail'].includes(s.id));
+const C_STATES = STATES.filter((s) => ['full', 'status', 'part', 'new', 'fail'].includes(s.id));
+const C_SAY = {
+  full: 'Three rows. 1: Guests 34 | Seats and the three rounds. 2: the bar, and the five counts on one line under it. 3: one chip line ending in “+N more”. Send invites and Asking to join sit in Needs you just below, as they do live today.',
+  status: 'The tapped count wears a ring and an ✕ (the ✕ clears it); the bar fades the rest; the toggle says what is shown, “Guests 6 of 34” (at 320, where the toggle has no room, “6 of 34 shown” ends the counts line instead). Show &amp; sort shows its count. With a filter on, Send invites and Asking to join come up to row 3 (as live); what does not fit goes in “+N more”, Asking to join never does.',
+  part: 'The part chip wears the ring and says “Reception · 26”; its ▾ opens the parts, its ✕ goes back to All parts. The toggle says “Guests 26 of 34”, and the counts are Reception’s.',
+  new: 'Row 2 says “No guests yet”. Row 3 keeps All parts and the greyed per-guest supplier chip (never hidden).',
+  fail: 'Row 1 drops its number. Row 2 says what broke, that nothing changed, and Try again. No number, no bar, no zero.',
+};
 function optionBoardC() {
-  const say = { full: 'One header line (the number at body-large size, Send as a compact pill), a thin bar, the five counts on one line, then one quiet row that ends in “+N more”. Asking to join always shows.', status: 'The tapped count wears a ring and an ✕; the bar fades the rest; “6 of 34 shown · Clear” sits at the end of the counts line (on the next line only when the counts fill it).', new: 'One line, “No guests yet”, then the quiet row with All parts and the greyed per-guest supplier chip (never hidden).', fail: 'One line: what broke, that nothing changed, and Try again. No number, no bar, no zero.' };
-  return C_STATES.map((s) => `<section class="st"><h3>${s.title}</h3><p class="say">${say[s.id]}</p>
-    <div class="pair">${[320, 390].flatMap((w) => ['light', 'dark'].map((t) => fig(`C-${s.id}-${w}-${t}`, `${w} · ${t}`, phone(cardC(s.d, w), t, w, s.d)))).join('')}</div>
-    <div class="dz">${fig(`C-${s.id}-1440-light`, '1440 · light', desk(cardC(s.d, 1440 - 256 - 64 + 32), 'light', s.d))}${fig(`C-${s.id}-1440-dark`, '1440 · dark', desk(cardC(s.d, 1440 - 256 - 64 + 32), 'dark', s.d))}</div>
-  </section>`).join('') + `<section class="st"><h3>“+N more” opened</h3><p class="say">The shared Sheet at half height over the one backdrop (dims, blurs, locks the page). Each line is the same door as the chip it stands for; tapping the backdrop closes it and returns the page as it was.</p>
-    <div class="pair">${['light', 'dark'].map((t) => fig(`C-more-390-${t}`, `390 · ${t}`, phone(cardC(BASE, 390), t, 390, BASE).replace(/<\/div>$/, `${moreSheet(BASE, 390)}</div>`))).join('')}</div></section>`;
+  return C_STATES.map((s) => `<section class="st"><h3>${s.title}</h3><p class="say">${C_SAY[s.id]}</p>
+    <div class="pair">${[320, 390].flatMap((w) => ['light', 'dark'].map((t) => fig(`C-${s.id}-${w}-${t}`, `${w} · ${t}`, phoneC(s.d, t, w)))).join('')}</div>
+    <div class="dz">${fig(`C-${s.id}-1440-light`, '1440 · light', deskC(s.d, 'light'))}${fig(`C-${s.id}-1440-dark`, '1440 · dark', deskC(s.d, 'dark'))}</div>
+  </section>`).join('') + `<section class="st"><h3>“+N more” opened (a status picked)</h3><p class="say">The shared Sheet at half height over the one backdrop (dims, blurs, locks the page). Each line is the same door as the chip it stands for; tapping the backdrop closes it and returns the page as it was.</p>
+    <div class="pair">${['light', 'dark'].map((t) => { const d = STATES.find((x) => x.id === 'status').d; return fig(`C-more-390-${t}`, `390 · ${t}`, phoneC(d, t, 390, moreSheet(d, 390))); }).join('')}</div></section>`;
 }
-
-// ── The shipped headline (PR #9001), drawn from guests-screen.tsx as it is on main, for "Now".
 function nowCard(d) {
+  // Live #9001 at rest: Send and Asking to join are in Needs you (`sendInNeedsYou`, `!needsYouOn`); with a filter on they
+  // come up to the headline. Sizes are the shipped CSS (`.sum` gap 9 · padding 6 0 12; `.sumDoor` 44 press, -10 margin;
+  // the PickMenu trigger 40; `.summary` margin 4 0 10).
   const picked = d.pick?.kind === 'status' ? d.pick.key : null;
+  const on = Boolean(d.pick);
   const words = d.st.map(([k, n, w], i) => `${i ? '<span class="dotsep"> · </span>' : ''}<button class="nd" data-s="${k}" aria-pressed="${picked === k}"><b>${n}</b> ${w}</button>`).join('');
   return `<section class="now">
-    <div class="hrow"><p class="hero"><b class="num">${d.total}</b><span class="hw">guests</span><span class="tip">${ic('info')}</span></p><a class="ab" href="#">${ic('share')}<span>Send ${d.send} invites</span></a></div>
+    <div class="hrow nrow"><p class="hero"><b class="num">${d.total}</b><span class="hw">guests</span><span class="tip">${ic('info')}</span></p>${on ? `<a class="ab" href="#">${ic('share')}<span>Send ${d.send} invites</span></a>` : ''}</div>
     <div class="bar nbar" aria-hidden="true">${d.st.map(([k, n]) => `<i data-n="${k}" style="flex-basis:${((n / d.total) * 100).toFixed(2)}%"></i>`).join('')}</div>
     <div class="nwords">${words}</div>
     <span class="npart">All parts · ${d.parts}${ic('down')}</span>
     <p class="npax">Catering · <b>18</b> plates · Lights &amp; sounds · <b>18</b> plates</p>
-    <p class="nwords">+1s · <b>3</b> named · <b>2</b> no name yet · <span class="nwait"><b>2</b> asking to join ›</span></p>
+    <p class="nwords">+1s · <button class="nd"><b>3</b> named</button> · <button class="nd"><b>2</b> no name yet</button>${on ? ' · <span class="nwait"><b>2</b> asking to join ›</span>' : ''}</p>
     ${picked ? `<p class="nshown">6 of 34 shown <span>× Clear</span></p>` : ''}
   </section>`;
 }
@@ -226,17 +249,26 @@ function optionBoard(look) {
   </section>`).join('') + (look === 'A' ? `<section class="st"><h3>K5 · the narrowest phone</h3><p class="say">At 320 the five counts still sit in one row; a long word takes two lines inside its own button. The quiet row wraps onto as many lines as it needs; nothing is cut off.</p><div class="pair">${STATES.map((s) => fig(`A-${s.id}-320-light`, `320 · light · ${s.title}`, phone(card(s.d, 'A'), 'light', 320, s.d))).join('')}</div><div class="pair" style="margin-top:16px">${fig('A-full-320-dark', '320 · dark · 1 · Full', phone(card(BASE, 'A'), 'dark', 320))}</div></section>` : '');
 }
 
+const phoneNow = (d, theme) => `<div class="ph t-${theme}" style="width:390px">${ctxPhoneTop(d)}<div class="pad nowpad">${nowCard(d)}</div>${d.pick ? listCtx : needsYouCtx}<div class="ctx thumb"><span class="sbx">${ic('search')}Search guests</span></div></div>`;
 const nowBoard = `<section class="st"><h3>Now · what shipped in PR #9001 (live 12 Dec)</h3><p class="say">Drawn from <code>guests-screen.tsx</code> on main. Five loose lines of small grey words under the bar, the part button alone on its own line, “plates” for lights &amp; sounds, and two browns for “to invite” and “no reply”.</p>
-  <div class="pair">${fig('now-full-390-light', 'Now · 390 · light', phone(nowCard(BASE), 'light'))}${fig('now-full-390-dark', 'Now · 390 · dark', phone(nowCard(BASE), 'dark'))}</div></section>
+  <div class="pair">${fig('now-full-390-light', 'Now · 390 · light', phoneNow(BASE, 'light'))}${fig('now-full-390-dark', 'Now · 390 · dark', phoneNow(BASE, 'dark'))}</div></section>
   <section class="st"><h3>Now · a status picked</h3><p class="say">The number and the word are underlined apart (two lines), and “6 of 34 shown × Clear” floats centred, away from what was tapped.</p>
-  <div class="pair">${fig('now-status-390-light', 'Now · 390 · light', phone(nowCard({ ...BASE, pick: { kind: 'status', key: 'none' } }), 'light', 390, { pick: { kind: 'status' } }))}</div></section>`;
+  <div class="pair">${fig('now-status-390-light', 'Now · 390 · light', phoneNow({ ...BASE, pick: { kind: 'status', key: 'none' } }, 'light'))}</div></section>`;
 
 const notes = `
 <section class="notes">
-<h3>C · compact: the recommendation (12 Dec, after the owner’s “still taking up too much space”)</h3>
-<p>C is A made small. <b>One header line:</b> “34 guests” at body size with ⓘ, and Send invites as a compact pill on the same line. <b>A thin bar</b> right under it. <b>The five counts on one line</b>, small and coloured, each still a 44 px press. <b>One quiet row:</b> All parts first, then the suppliers and +1s that fit, then Asking to join (always shown, it waits on you), then one “+N more” chip that opens a small sheet listing the rest, each still a door. Nothing scrolls sideways and no word is cut off.</p>
-<p><b>Measured at 390</b> (card top edge to the first list heading): <b>A 307 px · C 155 px</b> in the full state. The card itself: A 285, C 133. With a status picked, C is 187 (the “6 of 34 shown · Clear” line takes the next line when the counts fill the first). At 320, C is 223: the counts still fit one line, the quiet row takes a second line for “+4 more”. A new event: 109. A failed read: 78. In the 390 frame the list’s first heading starts 263 px from the top of the page, under the top bar and the Guests row: the first third of an 844 px phone.</p>
-<p>Every function and mapping of A stays in C: the same doors and keys, the ring and ✕, “N of 34 shown · Clear”, the greyed-never-hidden supplier chip (it is never put behind “+N more”, and neither is a “couldn’t read”), slate “no reply”, the contrast floors and the unit word per category.</p>
+<h3>C · three rows: the recommendation (12 Dec, round 3)</h3>
+<p>The owner, verbatim: “include the Guest Seats area also. if these can be compacted to a simple 2-3 row design that is still intuitive.” C now covers everything from the Guests | Seats row down to the first heading, in three rows at 390:</p>
+<ol>
+<li><b>Guests 34 | Seats</b>, then ☑ Select, Show &amp; sort (its count when a filter is on) and ⚙. The total lives in the Guests segment. While a filter is on it says what is shown: “Guests 6 of 34”.</li>
+<li><b>The thin bar, and the five counts on one line</b> under it, each a 44 px door in its status colour. The tapped one wears a ring and an ✕ (the ✕ clears it).</li>
+<li><b>One chip line:</b> All parts ▾ (or the picked part, ringed), then what fits of Send N invites, the suppliers and the +1s, then Asking to join (never hidden), then “+N more”, which opens the shared Sheet listing the rest, each still a door. It never scrolls sideways and never cuts a word.</li>
+</ol>
+<p><b>Measured at 390, from the top of the Guests | Seats row to the first heading under the headline (full state):</b> live #9001 <b>315 px</b> · A <b>362 px</b> · C <b>144 px</b>. C with a status or a part picked: 154 px. A new event: 144 px. In C the first heading starts 207 px from the top of the page, inside the first third of an 844 px phone. At 320 the counts take two lines and the chip line may take two: C is 176 px full, 220 px filtered.</p>
+<p><b>Live facts this keeps, and one correction:</b> at rest, Send N invites and Asking to join live in the Needs you block under the headline (<code>sendInNeedsYou</code>, <code>!needsYouOn</code>); they come up to the headline only while a filter is on. C draws exactly that. (The A and B frames drew them on the headline at rest, which live does not do; their height is measured as drawn.)</p>
+<p><b>The ⓘ</b> beside the count goes into ⚙ › “Help with this page”, where the page’s ⓘ already went (item 5).</p>
+<p><b>At 320</b> the Guests segment has room for “Guests 34” only, so while a filter is on “6 of 34 shown” ends the counts line instead.</p>
+<p>Every function and mapping stays: each count is the same door (<code>data-reply-filter</code>, the same Show keys); the part picker with its counts; the supplier doors with their unit word (plates for catering, guests for the rest); the greyed “Per-guest suppliers · none yet” (never behind “+N more”, and neither is a “couldn’t read”); the +1s doors; Asking to join; Send invites; Select; Show &amp; sort with its count; ⚙. “No reply” stays slate; the contrast floors hold.</p>
 <h3>In plain words (A, the first round)</h3>
 <p>The Guests headline becomes <b>one card</b>. Inside it, top to bottom: the number of guests and Send invites; the coloured bar; the counts as buttons sitting right under the bar, in the bar’s order and colours; a thin line; then <b>one quiet row</b> holding All parts, Asking to join, the per-guest suppliers and the +1s. When you tap something, it gets one ring and an ✕, and “N of 34 shown · Clear” appears right under it.</p>
 <p><b>Before C, I recommended A (tiles).</b> The five counts always sit in one row of equal buttons under the bar, so they line up with it and never wrap into a ragged second line. B (pills) is lighter and closer to what shipped, but on a phone its five pills wrap into two uneven lines.</p>
@@ -356,7 +388,7 @@ input[name=tab]{position:absolute;opacity:0;pointer-events:none}
 .ctx{opacity:.45}
 .shell{display:flex;align-items:center;gap:10px;height:52px;padding:0 16px;font-size:15px}
 .shell .av{margin-left:auto;width:28px;height:28px;border-radius:50%;background:rgb(var(--ink)/.15)}
-.pinrow{display:flex;align-items:center;gap:8px;height:52px;padding:0 16px}
+.pinrow{display:flex;align-items:center;gap:8px;height:62px;padding:8px 16px 10px}
 .seg{display:inline-flex;padding:3px;border-radius:999px;background:rgb(var(--ink)/.06);font-size:14px;font-weight:600}
 .seg span{padding:7px 14px;border-radius:999px}
 .seg .on{background:rgb(var(--raised));box-shadow:0 0 0 1px var(--line)}
@@ -449,6 +481,22 @@ input[name=tab]{position:absolute;opacity:0;pointer-events:none}
 .cx{display:inline-grid;place-items:center;width:26px;height:26px;color:rgb(var(--ink))}
 .cx .ic{width:14px;height:14px;color:currentColor}
 
+/* ── C · three rows (the tool row is in scope). */
+.cblk{background:var(--glow),rgb(var(--page));padding:8px 16px 4px;border-bottom:1px solid var(--line)}
+.dk .cblk{padding:8px 0 6px;background:var(--glow),rgb(var(--page))}
+.dmain.c{padding-top:16px}
+.c-r1{display:flex;align-items:center;gap:6px;height:44px}
+.c-r1 .grow{flex:1}
+.seg.c .on b{font-weight:700;margin-left:2px}
+.seg.c .on i{font-style:normal;font-weight:500;color:rgb(var(--ink3))}
+.seg.c{white-space:nowrap;flex:0 0 auto}
+.seg.c span{padding:7px 12px}
+.w320 .c-r1{gap:4px}
+.w320 .seg.c span{padding:7px 8px}
+.sdoor{text-decoration:none}
+.c-r2{padding-top:8px}
+.c-r2.c0{display:flex;align-items:center;min-height:44px;padding-top:0;font-size:15px}
+
 /* ── C · compact. */
 .hc[data-look=C]{padding:2px 10px 0}
 .dk .hc[data-look=C]{padding:6px 16px 2px}
@@ -471,13 +519,16 @@ input[name=tab]{position:absolute;opacity:0;pointer-events:none}
 .cshown .clr{padding:0}
 .hair.c{margin:0 -10px}
 .dk .hair.c{margin:2px -16px 0}
-.chips.c1{flex-wrap:nowrap;align-items:center;min-height:42px;padding:0;gap:6px}
-.chips.c1.wrap{flex-wrap:wrap;row-gap:6px;padding:6px 0}
+.chips.c3{display:flex;flex-wrap:nowrap;align-items:center;min-height:44px;padding:0;gap:6px}
+.chips.c3.wrap{flex-wrap:wrap;row-gap:6px;padding:6px 0}
+.chip.send{color:rgb(var(--ink));font-weight:600}
+.chip.send .ic{color:rgb(var(--ink))}
+.chip.c[aria-pressed=true]{padding:0 2px 0 9px}
 .dk .chips.c1{padding:0}
 .chip.c{height:30px;margin:0;padding:0 9px;font-size:12px;flex:0 0 auto}
 .chip.c .ic{width:14px;height:14px}
 .chip.more{border-color:rgb(var(--ink)/.12);background:rgb(var(--ink)/.05);color:rgb(var(--ink));font-weight:600}
-.cfail{display:flex;align-items:center;gap:10px;min-height:52px;font-size:13px;color:rgb(var(--ink2));padding:4px 0}
+.cfail{display:flex;align-items:center;gap:10px;min-height:52px;font-size:13px;color:rgb(var(--ink2));padding:4px 0 8px}
 .cfail span{flex:1}
 .cfail b{color:rgb(var(--ink));font-size:14px}
 .scrim{position:absolute;inset:0;background:rgb(44 42 41/.42);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);z-index:5}
@@ -490,6 +541,14 @@ input[name=tab]{position:absolute;opacity:0;pointer-events:none}
 .sdoor b{font-weight:700}
 .sic{color:rgb(var(--ink3))}
 
+.nyou{padding:0 16px}
+.nyh{font-size:14px;font-weight:600;color:rgb(var(--ink)/.6);padding:8px 4px 4px}
+.nyf{border:1px solid var(--line);border-radius:12px;background:rgb(var(--raised))}
+.nyr{display:flex;align-items:center;justify-content:space-between;min-height:52px;padding:0 16px;border-top:1px solid var(--line);font-size:15px}
+.nyr:first-child{border-top:0}
+.nyr i{font-style:normal;font-family:ui-monospace,Menlo,monospace;font-size:13px;color:rgb(var(--ink)/.55);margin-left:4px}
+.nyr span{font-size:14px;color:rgb(var(--mul))}
+
 /* Failed read. */
 .fail{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:2px 0 12px}
 .fh{font-size:17px;font-weight:700}
@@ -497,17 +556,19 @@ input[name=tab]{position:absolute;opacity:0;pointer-events:none}
 
 /* Now (PR #9001), drawn from the shipped CSS. */
 .now{display:flex;flex-direction:column;gap:9px;padding:6px 0 12px}
+.nowpad{padding:4px 16px 10px}
+.nrow{min-height:40px}
 .nbar{height:6px;margin-top:0}
 .nbar i[data-n=attending]{background:rgb(var(--ok))}.nbar i[data-n=toinvite]{background:rgb(var(--warn))}.nbar i[data-n=none]{background:var(--n-none)}.nbar i[data-n=maybe]{background:var(--c-maybe)}.nbar i[data-n=declined]{background:var(--c-declined)}
 .nwords{display:flex;flex-wrap:wrap;align-items:center;column-gap:6px;font-size:13.5px;color:rgb(var(--ink)/.6)}
 .nwords b{color:rgb(var(--ink));font-weight:600}
-.nd{border:0;background:none;font:inherit;color:inherit;display:inline-flex;gap:4px;text-underline-offset:4px}
+.nd{border:0;background:none;font:inherit;color:inherit;display:inline-flex;align-items:center;gap:4px;min-height:44px;margin:-10px 0;text-underline-offset:4px}
 .nd[data-s=attending],.nd[data-s=attending] b{color:rgb(var(--ok))}.nd[data-s=toinvite],.nd[data-s=toinvite] b{color:rgb(var(--warn))}.nd[data-s=none],.nd[data-s=none] b{color:var(--n-none)}.nd[data-s=maybe],.nd[data-s=maybe] b{color:var(--c-maybe)}.nd[data-s=declined],.nd[data-s=declined] b{color:var(--c-declined)}
 .nd[aria-pressed=true]{text-decoration:underline;text-decoration-thickness:2px}
 .nd[aria-pressed=true] b{text-decoration:underline;text-decoration-thickness:2px}
-.npart{display:inline-flex;align-self:flex-start;align-items:center;gap:4px;height:32px;padding:0 10px;margin-top:8px;border-radius:999px;background:rgb(var(--ink)/.06);font-size:13px;font-weight:600}
+.npart{display:inline-flex;align-self:flex-start;align-items:center;gap:4px;height:40px;padding:0 10px;margin-top:8px;border-radius:999px;background:rgb(var(--ink)/.06);font-size:13px;font-weight:600}
 .npart .ic{width:14px;height:14px}
-.npax{font-size:13px;color:color-mix(in srgb,rgb(var(--ink)/.6) 80%,rgb(var(--ink)))}
+.npax{margin-top:4px;font-size:13px;color:color-mix(in srgb,rgb(var(--ink)/.6) 80%,rgb(var(--ink)))}
 .nwait,.nwait b{color:rgb(var(--warn))}
 .nshown{text-align:center;font-size:13px;color:rgb(var(--ink)/.6)}
 .nshown span{color:rgb(var(--ink));font-weight:600;margin-left:6px}

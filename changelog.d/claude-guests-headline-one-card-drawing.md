@@ -18,3 +18,7 @@ SPEC IMPACT: None. A drawing awaiting the owner's OK; no ruling is recorded yet.
 Round 2 (12 Dec): the owner found A "still taking up too much space". **C · compact** is added and recommended: one
 header line, a thin bar, the counts on one line, one quiet row ending in "+N more" (a small sheet holds the rest).
 Measured at 390, card top to the first list heading: A 307 px, C 155 px.
+
+Round 3 (12 Dec): the owner widened the brief to the Guests | Seats row. **C is now three rows** (Guests 34 | Seats with
+Select, Show & sort and ⚙; the bar with the five counts; one chip line ending in "+N more"). Measured at 390, top of the
+Guests | Seats row to the first heading: live 315 px, A 362 px, C 144 px.

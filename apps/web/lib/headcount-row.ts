@@ -11,35 +11,35 @@
  * for every list, as it was. (This replaces the earlier per-head gate, which
  * hid the row unless a booked supplier priced per head.)
  *
+ * 🔒 THE WORDS ARE LOCK · UNLOCK (owner 11 Dec 2026, Guests settings redesign: *"The Primary button here is the lock
+ * Guestlist"*). Only the words a host reads changed: the action, the stored stamp and these names still say finalize.
+ *
  * Pure: no I/O.
  */
 
 /* ── THE WORDS (HOME_AND_GUESTS_CHECK G31 · G37, verbatim except where the
    prototype promised a date lock: since 2026-09-30 NO date locks the list —
    `lib/guest-list-closed.ts` — so the row never says it locks by itself). ── */
-export const FINALIZE_TITLE = 'Finalize guest list';
-export const FINALIZE_LOCKED_TITLE = 'Guest list finalized';
-/** Behind the row's ⓘ (owner 2026-10-07 — the words that sat above the switcher). */
-export const FINALIZE_TIP = 'Guests can reply until you finalize.';
-export function headcountOpenLine(attending: number): string {
-  return `${attending} attending now. It stays open until you finalize it.`;
+export const FINALIZE_LOCKED_TITLE = 'Guest list locked';
+export function headcountOpenLine(): string {
+  return 'It stays open until you lock it.';
 }
 export function headcountLockedLine(heads: number | null): string {
   return heads
-    ? `Finalized at ${heads} heads. Your suppliers price for it; guests can no longer reply.`
-    : 'Finalized. Guests can no longer reply.';
+    ? `Locked at ${heads} heads. Your suppliers price for it; guests can no longer reply.`
+    : 'Locked. Guests can no longer reply.';
 }
-export const FINALIZE_NOW_LABEL = 'Finalize now';
+export const FINALIZE_NOW_LABEL = 'Lock guest list';
 
 /** The one confirmation (owner: *"a confirmation Finalize | Not Now"*). It never says "cannot be undone":
  *  the hosts can reopen (owner 2026-10-07, *"…always have the power to unfinalize it as needed"*). */
 export const FINALIZE_SHEET = {
-  eyebrow: 'Finalize the guest list',
-  title: (heads: number) => `Finalize at ${heads} heads?`,
-  body: () => 'Guests can’t reply after this. You can reopen it any time.',
-  confirm: 'Finalize',
+  eyebrow: 'Lock the guest list',
+  title: (heads: number) => `Lock at ${heads} heads?`,
+  body: () => 'Guests can’t reply after this. You can unlock it any time.',
+  confirm: 'Lock',
   cancel: 'Not now',
 } as const;
 
 /** The hosts' way back (owner 2026-10-07) — on the locked row, for the event's hosts only. */
-export const REOPEN_LABEL = 'Reopen guest list';
+export const REOPEN_LABEL = 'Unlock guest list';

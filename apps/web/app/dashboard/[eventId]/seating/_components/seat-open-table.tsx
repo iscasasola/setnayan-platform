@@ -127,6 +127,7 @@ export function SeatOpenTable({
   side = false,
   head = null,
   onUnseat = null,
+  seatChair = null,
 }: {
   label: string;
   chairs: readonly OpenChair[];
@@ -147,6 +148,8 @@ export function SeatOpenTable({
   head?: ReactNode;
   /** Desktop: ✕ on a seated name takes them off (null = view only). */
   onUnseat?: ((guestId: string) => void) | null;
+  /** 📐 F frame 7: an empty chair's "＋ Seat a guest" — the picker the seat plan hands in for chair `n` (null = "Empty"). */
+  seatChair?: ((n: number) => ReactNode) | null;
 }) {
   const half = Math.ceil(chairs.length / 2);
   const mapFace = (
@@ -195,7 +198,7 @@ export function SeatOpenTable({
             ) : (
               <>
                 <span aria-hidden className="h-[26px] w-[26px] shrink-0 rounded-full border border-dashed border-ink/30" />
-                <span className="text-ink/60">Empty</span>
+                {seatChair ? seatChair(c.n) : <span className="text-ink/60">Empty</span>}
               </>
             )}
           </li>

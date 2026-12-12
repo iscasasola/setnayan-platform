@@ -10,9 +10,10 @@
  *      and keeps the reason), and the guest's email carries no token and no link.
  *   6. Every door write records an `admin_audit_log` row.
  *   7. The page never lists guests with buttons without a search, and shows a new link only after a reissue.
- *   8. Ruling 19 (owner 11 Dec 2026): Check in and Undo happen AT ONCE — no ask-first dialog — and the status line
- *      (the toast here; the app's toast has no buttons) names the guest and carries the opposite act. Replace QR keeps
- *      its confirm and its tapped reason.
+ *   8. Check in and Undo happen at once, with Undo in the toast (owner ruling 19, 2026-12-11); Replace QR still asks.
+ *
+ * SABOTAGE for 8 (each seen red, restored): wrap Check in in a ConfirmForm · send check-in back as `?saved=` · point
+ * the toast's Undo at 'guest_check_in' · drop the `find` hidden input.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -25,7 +26,8 @@ import {
   DOOR_ERROR,
   DOOR_INTENTS,
   DOOR_NOTICE,
-  DOOR_UNDO_OF,
+  DOOR_TOAST,
+  DOOR_TOAST_PARAM,
   cleanReason,
   REISSUE_REASONS,
   isDoorIntent,
@@ -52,9 +54,12 @@ test('1 · every outcome the server can answer has a sentence, and none is both'
   const codes = [...SERVER.matchAll(/return '([a-z_]+)';/g)].map((m) => m[1]!);
   assert.ok(codes.length >= 8, `expected the server's outcome codes, found ${codes.length}`);
   for (const c of codes) {
-    assert.ok(c in DOOR_NOTICE || c in DOOR_ERROR, `outcome "${c}" has no sentence on the page`);
+    assert.ok(c in DOOR_NOTICE || c in DOOR_ERROR || c in DOOR_TOAST, `outcome "${c}" has no sentence on the page`);
   }
   for (const c of Object.keys(DOOR_NOTICE)) assert.ok(!(c in DOOR_ERROR), `"${c}" is both a notice and an error`);
+  for (const c of Object.keys(DOOR_TOAST)) {
+    assert.ok(!(c in DOOR_NOTICE) && !(c in DOOR_ERROR), `"${c}" is said twice: by the toast and the banner`);
+  }
 });
 
 test('1 · the rotate answer maps to the true outcome; anything unknown is a failure', () => {
@@ -128,30 +133,41 @@ test('7 · the page acts on a searched guest only, and shows a link only after a
   assert.match(PAGE, /find\.length >= 2 && faceRows !== null/);
   assert.match(PAGE, /doorMatches\.slice\(0, DOOR_MATCH_CAP\)/);
   assert.match(PAGE, /sp\.saved === 'guest_qr_reissued' && sp\.guest && UUID_RE\.test\(sp\.guest\)/);
-  for (const intent of DOOR_INTENTS) assert.ok(PAGE.includes(`value="${intent}"`), `no button posts ${intent}`);
+  assert.ok(PAGE.includes(`value="guest_reissue_qr"`), 'no button posts guest_reissue_qr');
+  assert.ok(
+    PAGE.includes(`value={at ? 'guest_undo_check_in' : 'guest_check_in'}`),
+    'the row no longer posts check in or undo',
+  );
+  void DOOR_INTENTS;
 });
 
-test('8 · check in and undo happen at once; the status line offers the opposite act', () => {
-  // No ask-first dialog on either (PR #8982 had them; ruling 19 removed them).
-  assert.doesNotMatch(PAGE, /Check this guest in\?|Undo this check-in\?/, 'an ask-first dialog came back');
-  for (const intent of ['guest_check_in', 'guest_undo_check_in'] as const) {
-    const at = PAGE.indexOf(`value="${intent}"`);
-    const before = PAGE.slice(Math.max(0, at - 400), at);
-    assert.match(before, /<form action=\{setEventFaceMode\}>/, `${intent} must post from a plain form, at once`);
-    assert.doesNotMatch(before.slice(before.lastIndexOf('<form')), /ConfirmForm/, `${intent} sits in a ConfirmForm`);
-  }
-  // Replace QR still asks, with its reason.
-  assert.match(PAGE, /title="Replace this guest's QR\?"/);
-  // The opposite act, per outcome — and every one of them is a real door intent.
-  assert.equal(DOOR_UNDO_OF.guest_checked_in, 'guest_undo_check_in');
-  assert.equal(DOOR_UNDO_OF.guest_already_checked_in, 'guest_undo_check_in');
-  assert.equal(DOOR_UNDO_OF.guest_check_in_undone, 'guest_check_in');
-  for (const [code, intent] of Object.entries(DOOR_UNDO_OF)) {
-    assert.ok(code in DOOR_NOTICE, `${code} is not a door notice`);
-    assert.ok(isDoorIntent(intent), `${intent} is not a door intent`);
-  }
-  assert.match(PAGE, /data-admin-door-status=""[\s\S]*?<input type="hidden" name="intent" value=\{doorUndo\} \/>/);
-  // The action carries the guest back on every door landing, so the line can name them.
-  const fn = body(ACTION, 'setEventFaceMode');
-  assert.doesNotMatch(fn, /intent === 'guest_reissue_qr' \? `&guest=/, 'only a reissue carried the guest back');
+test('8 · check in and undo act at once; the toast carries Undo, and Undo posts the reverse', () => {
+  // No ask-first dialog around either: the row's form is a plain <form action={setEventFaceMode}>.
+  const row = PAGE.slice(PAGE.indexOf("value={at ? 'guest_undo_check_in' : 'guest_check_in'}") - 400);
+  const formOpen = row.lastIndexOf('<', row.indexOf("value={at ? 'guest_undo_check_in'"));
+  const head = row.slice(0, formOpen);
+  assert.match(head, /<form action=\{setEventFaceMode\}>\s*<input type="hidden" name="event_id"/);
+  assert.doesNotMatch(PAGE, /title="Check this guest in\?"/);
+  assert.doesNotMatch(PAGE, /title="Undo this check-in\?"/);
+  assert.match(PAGE, /title="Replace this guest's QR\?"/, 'Replace QR cannot be undone and must still ask');
+
+  // The undo of each is the other; "already" has nothing to undo.
+  assert.equal(DOOR_TOAST.guest_checked_in.undo, 'guest_undo_check_in');
+  assert.equal(DOOR_TOAST.guest_check_in_undone.undo, 'guest_check_in');
+  assert.equal(DOOR_TOAST.guest_already_checked_in.undo, null);
+  assert.equal(DOOR_TOAST.guest_checked_in.words('Marites Cruz'), 'Marites Cruz checked in');
+
+  // They come back on the Door's own flag, never `saved` (the app-wide toast would say it a second time).
+  assert.equal(DOOR_TOAST_PARAM, 'door');
+  assert.match(ACTION, /if \(guestId && isDoorToastOutcome\(outcome\)\) \{\s*redirect\(`\$\{base\}\?\$\{DOOR_TOAST_PARAM\}=\$\{outcome\}&guest=/);
+  assert.match(PAGE, /<DoorToast\s/);
+
+  // The toast's Undo goes through the same action as the row, carrying the search so the rows stay.
+  const TOAST = read('app/admin/events/[eventId]/_components/door-toast.tsx');
+  assert.match(TOAST, /fd\.set\('intent', undoIntent\)/);
+  assert.match(TOAST, /setEventFaceMode\(fd\)/);
+  assert.match(TOAST, /url\.searchParams\.delete\(DOOR_TOAST_PARAM\)/, 'a refresh would toast twice');
+  for (const f of ['event_id', 'guest_id', 'find']) assert.match(TOAST, new RegExp(`fd\\.set\\('${f}'`));
+  assert.match(PAGE, /<input type="hidden" name="find" value=\{find\} \/>/);
+  assert.match(ACTION, /const find = cleanDoorFind\(formData\.get\('find'\)\)/);
 });

@@ -31,6 +31,18 @@ export function nextPickUnder(stack: readonly string[], picked: string | null): 
   return i < 0 ? null : stack[(i + 1) % stack.length] ?? null;
 }
 
+/**
+ * 👆 "1 OF 2" (drawing PR #8920 § 3, "Pieces that overlap": *"Tap the same spot again: the pick goes to the next piece
+ * there. The name line says "1 of 2". Tap "1 of 2": a short list, What is here."*). Where the picked piece stands in
+ * the stack under the tap that picked it: null when only one piece is there, or the pick is not one of them (it came
+ * from Find, the rail or another spot).
+ */
+export function stackPlace(stack: readonly string[], picked: string | null): { n: number; of: number } | null {
+  if (!picked || stack.length < 2) return null;
+  const i = stack.indexOf(picked);
+  return i < 0 ? null : { n: i + 1, of: stack.length };
+}
+
 /** A pick key split into what the editor selects: its kind, and its id (a venue part's id keeps its own `kind:id`). */
 export function splitPick(key: string): { kind: string; id: string } {
   const at = key.indexOf(':');

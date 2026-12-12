@@ -1109,7 +1109,7 @@ export function ChatSendForm({ threadId, sendAction, lead, attachInputId, userId
           data-chat-composer-tools={toolsShown ? 'in' : 'out'}
           {...(toolsShown ? {} : { 'aria-hidden': true, inert: true })}
         >
-        <div className="flex min-w-0 items-end gap-0.5">
+        <div className="flex min-w-0 items-end gap-0.5" data-press-tight="">
         {lead ?? null}
         {/* 🔒 Message someone privately, any time (owner, 9 Nov) — beside the ＋; only when someone else is in the chat. */}
         {chatPeople.length > 0 && !whisper ? (

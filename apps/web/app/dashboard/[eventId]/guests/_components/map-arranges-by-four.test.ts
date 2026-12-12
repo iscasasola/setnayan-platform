@@ -50,7 +50,7 @@ test('the map’s thumb row draws the arrange dropdown, not the list’s Sort', 
   // dashboard, G2) List · Map is a "Look" group INSIDE this round (and Show & sort on the List), so the round is alone.
   const row = SCREEN.slice(at, SCREEN.indexOf('/>', SCREEN.indexOf('right={[arrangeMenu]}', at)));
   assert.match(row, /right=\{\[arrangeMenu\]\}/);
-  assert.match(SCREEN, /extras: \[\.\.\.guestModes\.map\(\(o\) => \(\{ key: `look:\$\{o\.key\}`, label: o\.label, group: 'Look' \}\)\), \.\.\.addWays\]/, 'the Map lost its way back to the List');
+  assert.match(SCREEN, /extras: \[\.\.\.guestModes\.map\(\(o\) => \(\{ key: `look:\$\{o\.key\}`, label: o\.label, group: 'Show as' \}\)\), \.\.\.addWays\]/, 'the Map lost its way back to the List'); // 📐 F (12 Dec 2026): the group is "Show as", as in Show & sort
   assert.doesNotMatch(row, /sortMenu|left=/, 'the map carries the list’s controls (no expand/select on the canvas)');
   // ⇅ R4 slice 1 (owner 2026-10-29, prototype v12/v18): the map's round is the SHARED Show · Group by (the same state as
   // the List's — no "Grouped by" chip of its own), then the ways to add; the group-bys are the shipped four.

@@ -58,7 +58,7 @@ const WEB = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel: string) => stripComments(readFileSync(join(WEB, rel), 'utf8'));
 
 const TODAY = '2026-11-14';
-const DAY = '2026-12-12';
+const DAY = '2027-12-12';
 const facts = (over: Partial<ClosedDayFacts> = {}): ClosedDayFacts => ({
   pools: [{ poolId: 'cater', capacity: 1 }],
   bookings: [],
@@ -151,10 +151,7 @@ test('2 · the ask (chat lock) on a closed day is refused and writes nothing; on
     return 'closed' as const;
   };
   const sink = { wrote: false };
-  // The shop's At least · At most is not what this test is about: with the real check, DAY (fixed) fell inside the
-  // shop's lead time once the calendar reached it and the open-day ask read 'outside_window'. No window here.
-  const noWindow = async () => null;
-  const refused = await bookVendorAtChatLock(stubAuthed(sink), stubAdmin(), ARGS, openSwitch, shut, noWindow);
+  const refused = await bookVendorAtChatLock(stubAuthed(sink), stubAdmin(), ARGS, openSwitch, shut);
   assert.equal(refused.status, 'date_closed');
   assert.equal(sink.wrote, false, 'a closed day must not record the ask');
   assert.deepEqual(
@@ -165,7 +162,7 @@ test('2 · the ask (chat lock) on a closed day is refused and writes nothing; on
 
   const open = async () => null;
   const sink2 = { wrote: false };
-  const asked = await bookVendorAtChatLock(stubAuthed(sink2), stubAdmin(), ARGS, openSwitch, open, noWindow);
+  const asked = await bookVendorAtChatLock(stubAuthed(sink2), stubAdmin(), ARGS, openSwitch, open);
   assert.equal(asked.status, 'requested');
   assert.equal(sink2.wrote, true);
 });

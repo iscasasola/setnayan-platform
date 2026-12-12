@@ -4318,6 +4318,7 @@ col	public.platform_settings.booking_fee_cap_php	anon=- authenticated=S
 col	public.platform_settings.booking_fee_free_every_nth	anon=- authenticated=S
 col	public.platform_settings.booking_fee_free_from	anon=- authenticated=S
 col	public.platform_settings.booking_fee_free_until	anon=- authenticated=S
+col	public.platform_settings.booking_fee_min_php	anon=- authenticated=S
 col	public.platform_settings.booking_fee_minting_live	anon=- authenticated=S
 col	public.platform_settings.booking_fee_new_client_free_months	anon=- authenticated=S
 col	public.platform_settings.booking_fee_rate_pct	anon=- authenticated=S

@@ -71,6 +71,9 @@ import { EventTeamPresence } from './_components/event-team-presence';
 import { firstName, teamPresenceEnabled, teamRoleWord, type TeamRole } from '@/lib/whos-here';
 import { seatIsFullCohost } from '@/lib/guest-access';
 import { PapicSender } from '@/app/papic/_components/papic-sender';
+import { ViewAsBar } from '@/app/admin/_components/view-as-bar';
+import { isSupportSeat, supportSeatStillOpen } from '@/lib/admin-help/view-as';
+import { expireSupportSeat } from '@/lib/admin-help/view-as.server';
 
 /** The layout's own columns of the event row — every one is carried by `DASHBOARD_ROW_CARRIES`. */
 const LAYOUT_EVENT_COLUMNS =
@@ -261,6 +264,8 @@ export default async function EventLayout({ children, panel, params }: Props) {
   // 👀 Who's here (owner 2026-10-29): the role word this person wears on the dashboard's presence — a couple row is
   // the Host; a seat is Coordinator · Co-host · Helper (`teamRoleWord`). Read off the SAME rows that admit them.
   let teamRole: TeamRole = 'Host';
+  // 👁 Admitted through an admin's support seat (View as host) — the running bar is drawn on top.
+  let supportSeat = false;
   if (!membership || membership.member_type !== 'couple') {
     // Delegate path (feature-access program Phase 2, 2026-06-12): an
     // accepted, non-removed event_moderators row admits the user — this is
@@ -271,7 +276,7 @@ export default async function EventLayout({ children, panel, params }: Props) {
       await withSchemaRetry(() =>
         supabase
           .from('event_moderators')
-          .select('moderator_id, role_subtype, permissions_json')
+          .select('moderator_id, role_subtype, permissions_json, invitation_expires_at, display_label')
           .eq('event_id', eventId)
           .eq('user_id', user.id)
           .not('accepted_at', 'is', null)
@@ -313,6 +318,17 @@ export default async function EventLayout({ children, panel, params }: Props) {
       if (hub) redirect(hub);
     }
     if (!moderator) {
+      notFound();
+    }
+    // 👁 AN ADMIN'S SUPPORT SEAT (View as host, owner 11 Dec 2026 rulings 26 + "view as 30 minutes"): a limited-helper
+    // seat marked by its label, ending when the session does (`invitation_expires_at`). Once that has passed — or a
+    // host changed its kind or gave it an Edit area — it is NO seat: the same 404 as anyone else. Its removed_at and
+    // the session's 'timeout' are stamped after the answer (which also takes every moderator read away).
+    // An ordinary seat is never asked about its expiry here: an accepted invite keeps its old link date.
+    supportSeat = isSupportSeat(moderator);
+    if (supportSeat && !supportSeatStillOpen(moderator)) {
+      const expiredSeatId = (moderator as { moderator_id: string }).moderator_id;
+      after(() => expireSupportSeat(expiredSeatId).catch(() => undefined));
       notFound();
     }
     const seat = moderator as { role_subtype?: string | null; permissions_json?: ModeratorPermissions | null };
@@ -706,6 +722,9 @@ export default async function EventLayout({ children, panel, params }: Props) {
         content column means the phone's DOM is untouched by this change — not
         merely "styled back to the same place".
       */}
+      {/* 👁 An admin viewing this event as its host: the dark "Viewing as host · … · read-only" bar with End, in the
+          flow above the shell. Only for a support seat; nobody else pays its read. */}
+      {supportSeat ? <ViewAsBar adminUserId={user.id} onlyEventId={eventId} /> : null}
       <AppRailShell
         /* 📱→🖥 THE COUPLE DASHBOARD IS A TABLET FROM 701 (owner 2026-10-19,
            DECISION_LOG "APPROVED — COUPLE DASHBOARD DESKTOP + TABLET (AREA 2)"):

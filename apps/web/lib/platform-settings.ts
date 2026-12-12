@@ -564,3 +564,28 @@ export async function fetchGrowLines(supabase: SupabaseClient): Promise<GrowLine
     return { read: false };
   }
 }
+
+// ---------------------------------------------------------------------------
+// 👁 ADMIN "VIEW AS" MINUTES (migration 20271386004415, owner 11 Dec 2026: *"view as 30 minutes"*). How long an admin
+// View-as session runs before it ends by itself. `read: false` = it could not be read — and then NO session starts
+// (lib/admin-help/view-as.server.ts refuses): a time limit is never guessed. The column is NOT NULL with a 5..240 CHECK;
+// anything outside that answers `read: false` too.
+// ---------------------------------------------------------------------------
+
+export type AdminViewAsMinutes = { read: true; minutes: number } | { read: false };
+
+export async function fetchAdminViewAsMinutes(supabase: SupabaseClient): Promise<AdminViewAsMinutes> {
+  try {
+    const { data, error } = await supabase.from('platform_settings').select('admin_view_as_minutes').eq('id', 1).maybeSingle();
+    if (error) {
+      logQueryError('platform-settings: fetchAdminViewAsMinutes', error);
+      return { read: false };
+    }
+    const raw = Number((data as { admin_view_as_minutes?: number | string | null } | null)?.admin_view_as_minutes ?? NaN);
+    if (!Number.isInteger(raw) || raw < 5 || raw > 240) return { read: false };
+    return { read: true, minutes: raw };
+  } catch (e) {
+    logQueryError('platform-settings: fetchAdminViewAsMinutes (threw)', e);
+    return { read: false };
+  }
+}

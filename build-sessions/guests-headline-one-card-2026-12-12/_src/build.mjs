@@ -24,6 +24,7 @@ const P = {
   minus: '<path d="M5 12h14"/>',
   trash: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>',
   pencil: '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/>',
+  play: '<polygon points="6 3 20 12 6 21 6 3"/>',
   fit: '<path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/>',
 };
 const ic = (n, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
@@ -136,7 +137,7 @@ const card = (d, look) => `<section class="hc" data-look="${look}">${hero(d)}${f
 // Chip widths are estimated at 12 px Hanken (calibrated on rendered chips); the build measures the real row.
 const textW = (t) => t.replace(/<[^>]+>/g, '').length * 5.3;
 const filteredC = (d) => Boolean(d.pick);
-function rowC3(d, w) {
+function rowC3(d, w, extraLead = null) {
   const avail = w - 32;
   const gap = 6;
   const C = (html, est) => [html, est];
@@ -154,6 +155,7 @@ function rowC3(d, w) {
   if (d.plus.unnamed) opt.push(C(`<button class="chip c">+1s · <b>${fmt(d.plus.unnamed)}</b> no name yet</button>`, textW(`+1s · ${d.plus.unnamed} no name yet`) + 22));
   const ask = filteredC(d) && d.asking > 0 ? C(`<a class="chip c wait" href="#"><b>${fmt(d.asking)}</b> asking to join${ic('right')}</a>`, textW(`${d.asking} asking to join`) + 40) : null;
   const more = (n) => C(`<button class="chip c more">+${n} more</button>`, textW(`+${n} more`) + 28);
+  if (extraLead) lead.unshift(C(extraLead[0], extraLead[1]));
   const fixed = [...lead, ...must, ...(ask ? [ask] : [])];
   let used = fixed.reduce((a, it, i) => a + it[1] + (i ? gap : 0), 0);
   const wrap = used + (opt.length ? more(opt.length)[1] + gap : 0) > avail;
@@ -345,6 +347,124 @@ function optionBoardE() {
   const leave = `<section class="st"><h3>Leaving the plan with changes</h3><p class="say">${E_SEAT_SAY.leave}</p><div class="pair">${['light', 'dark'].map((t) => fig(`E-leave-390-${t}`, `390 · ${t}`, phoneSeatE('tables', t, 390, leaveE))).join('')}</div></section>`;
   const gearB = `<section class="st"><h3>⚙ open on Tables</h3><p class="say">${E_SEAT_SAY.gear}</p><div class="pair">${['light', 'dark'].map((t) => fig(`E-gear-390-${t}`, `390 · ${t}`, phoneSeatE('tables', t, 390, gearSheetE))).join('')}</div></section>`;
   return guests + seats + leave + gearB;
+}
+// ═══ F · WHO and WHERE (controller's proposal, 12 Dec; owner: "draw F so I can compare"). After the owner's "since 3D is
+// similar to viewing. the march was hidden inside settings. how do you simplify and unify the concepts inside guests":
+//   row 1 · Guests 34 | Plan, and ⚙ alone (settings only, never a view);
+//   Guests (who) · the headline as D/E, thumb ☑ · Search · Show & sort; List · Map · March are one "Show as" choice at
+//                  the top of Show & sort (it extends the live Look row);
+//   Plan (where) · opens in VIEW: a small 2D | 3D toggle on the plan, an Edit button; Edit shows Room · Tables, then the
+//                  live tools, the changes chip and Done. A tapped table opens its people over the plan (2b, live).
+function switchF(seg, d, w, desk) {
+  const narrow = !desk && w <= 320;
+  const picked = d && d.pick?.kind === 'status' ? d.pick.key : null;
+  const shownN = picked ? d.st.find((x) => x[0] === picked)[1] : d ? d.total : 0;
+  let gn = '';
+  if (d && d.fail !== 'all') gn = filteredC(d) && seg === 'guests' && !narrow ? ` <b>${fmt(shownN)}</b><i> of ${fmt(BASE.total)}</i>` : ` <b>${fmt(d.total)}</b>`;
+  return `<span class="dsw" role="tablist" aria-label="Guests or the plan"><span class="${seg === 'guests' ? 'on' : ''}" role="tab" aria-selected="${seg === 'guests'}">Guests${gn}</span><span class="${seg === 'plan' ? 'on' : ''}" role="tab" aria-selected="${seg === 'plan'}">Plan</span></span>`;
+}
+const gearF = (seg) => `<span class="dgear" title="${seg === 'guests' ? 'Guests settings' : 'Seat plan settings'}">${ic('gear')}</span>`;
+const marchChip = `<span class="chip c" aria-pressed="true"><button class="cin">Shown as March</button><a class="cx" href="#" aria-label="Back to the list">${ic('x')}</a></span>`;
+function blockF(d, w, desk = false, look = 'list') {
+  const picked = d.pick?.kind === 'status' ? d.pick.key : null;
+  const shownN = picked ? d.st.find((x) => x[0] === picked)[1] : d.total;
+  const narrow = !desk && w <= 320;
+  const tail = filteredC(d) && narrow ? `<span class="cshown"><span><b>${fmt(shownN)}</b> of ${fmt(BASE.total)} shown</span></span>` : '';
+  const sw = switchF('guests', d, w, desk);
+  const r1 = desk
+    ? `<div class="c-r1 d">${sw}<span class="sbx grow ctx">${ic('search')}Search guests</span><span class="rd">${ic('squarecheck')}</span>${sortRound(applied(d))}<span class="dsep"></span>${gearF('guests')}</div>`
+    : `<div class="c-r1 d">${sw}${gearF('guests')}</div>`;
+  if (d.fail === 'all') return `<div class="cblk">${r1}<div class="cfail"><span><b>Couldn’t read your guest list.</b> Nothing was changed.</span><a class="ab c" href="#">${ic('retry')}<span>Try again</span></a></div></div>`;
+  const r2 = d.total
+    ? `<div class="c-r2">${bar(d).replace('class="bar"', 'class="bar cbar"')}<div class="ccount">${d.st.map(([k, n, w2]) => `<button class="cd" data-s="${k}" aria-pressed="${picked === k}"><b>${fmt(n)}</b> ${w2}${picked === k ? ic('x', 'cdx') : ''}</button>`).join('')}${tail}</div></div>`
+    : `<div class="c-r2 c0"><b>No guests yet</b></div>`;
+  const r3 = rowC3(d, desk ? 1440 - 256 - 64 + 32 : w, look === 'march' ? [marchChip, textW('Shown as March') + 46] : null).html;
+  return `<div class="cblk">${r1}${r2}${r3}</div>`;
+}
+// The March, as live (the shipped march maker, drawn whole), faded: its order and its own Preview.
+const marchCtx = `<div class="fmarch"><div class="fmh"><b>The march</b><span class="ab">${ic('play')}<span>Preview</span></span></div><div class="ctx">${['Officiant', 'The groom with his parents', 'Principal sponsors · 6 pairs', 'Secondary sponsors · candle, veil, cord', 'Ring, coin and Bible bearers', 'Flower girls', 'The bride with her parents'].map((x, i) => `<div class="mrow"><i>${i + 1}</i><span>${x}</span></div>`).join('')}</div></div>`;
+const phoneF = (d, theme, w, extra = '', look = 'list') => `<div class="ph t-${theme}${w <= 320 ? ' w320' : ''}${extra ? ' tall' : ''}" style="width:${w}px"><div class="ctx shell"><span class="bk">${ic('back')}</span><b>Cale &amp; Ice</b><span class="av"></span></div>${blockF(d, w, false, look)}${look === 'march' ? marchCtx : underC(d)}${extra ? listCtx : ''}${thumbD(d)}${extra}</div>`;
+const railF = `<aside class="ctx rail"><b class="wm">SETNAYAN</b>${['Home', 'Guests', 'Budget', 'Suppliers', 'Event Hub', 'Memories'].map((x) => `<span${x === 'Guests' ? ' class="on"' : ''}>${x}</span>`).join('')}</aside>`;
+const deskF = (d, theme, look = 'list') => `<div class="dk t-${theme}">${railF}<main class="dmain c">${blockF(d, 1440, true, look)}<div class="dlist ctx"><div>${look === 'march' ? marchCtx.replace('class="fmarch"', 'class="fmarch dkm"') : underC(d).replace('ctx ', '')}</div><div class="gcard"></div></div></main></div>`;
+
+// The Show & sort sheet with "Show as" on top (the live sheet's own rows below it, unchanged).
+const showAsSheet = (look = 'list', marchOk = true) => `<div class="scrim"></div><div class="sheet ss"><span class="grab"></span><p class="sh lv">Show &amp; sort</p>
+<div class="ssrow top"><span class="ssn">Show as</span><span class="fpill big">${['list', 'map', ...(marchOk ? ['march'] : [])].map((k) => `<span class="${k === look ? 'on' : ''}">${k === 'list' ? 'List' : k === 'map' ? 'Map' : 'March'}</span>`).join('')}</span></div>
+<p class="sstopic">Who you see</p>
+<div class="ssrow"><span class="ssn">Show</span><span class="pick">Everyone · 34${ic('down')}</span></div>
+<div class="ssrow"><span class="ssn">+1s</span><span class="pick">All guests${ic('down')}</span></div>
+<p class="sstopic">How it is laid out</p>
+<div class="ssrow"><span class="ssn">Group by</span><span class="pick">Family${ic('down')}</span></div>
+<div class="ssrow"><span class="ssn">Sort</span><span class="pick">Importance${ic('down')}</span></div>
+<div class="ssfoot"><span class="ab quiet">Clear all</span><span class="ab main grow1">Show 34 guests</span></div></div>`;
+
+// ── The Plan. View: nothing moves by accident. Edit: Room · Tables, the live tools, the changes chip, Done.
+const F_TABLES = [[22, 40, 8], [38, 40, 10], [54, 40, 6], [70, 40, 10], [22, 70, 9], [38, 70, 4], [54, 70, 10], [70, 70, 8], [86, 55, 0]];
+const planF = (mode, desk = false) => {
+  const view = mode !== 'edit';
+  const dots = F_TABLES.map(([x, y, n], i) => `<span class="etb${mode === 'edit' && i === 2 ? ' wait' : ''}${mode === 'table' && i === 2 ? ' lit' : ''}" style="left:${x}%;top:${y}%">${view && mode !== '3d' ? `<i>${n}</i>` : ''}</span>`).join('');
+  const tog = view ? `<span class="fsm"><span class="${mode === '3d' ? '' : 'on'}">2D</span><span class="${mode === '3d' ? 'on' : ''}">3D</span></span><a class="fnot fl" href="#">4 not seated${ic('right')}</a>` : '';
+  const pan = mode === 'table' && !desk ? ' style="transform:translateY(-26%)"' : '';
+  return `<div class="eplan fpl${mode === '3d' ? ' e3d' : ''}${desk ? ' dkp' : ''}">${tog}<div class="eroom"${pan}><span class="estage">Stage</span><span class="edance">Dance floor</span>${dots}<span class="edoor">Entrance</span></div></div>`;
+};
+function planBlockF(mode, d, w, desk = false) {
+  const sw = switchF('plan', d, w, desk);
+  const edit = mode === 'edit';
+  const status = mode === '3d' ? '<b>For the Reception</b> · 28 seated · 9 tables' : '<b>For the Reception</b> · 9 tables · 90 seats';
+  const editBtn = `<span class="ab">${ic('pencil')}<span>Edit</span></span>`;
+  const steps = `<span class="fpill"><span>Room</span><span class="on">Tables</span></span>`;
+  const chip = `<span class="echg">3 changes</span>`;
+  const done = `<span class="ab main">${ic('check')}<span>Done</span></span>`;
+  const tools = edit
+    ? `<div class="etools"><span class="rd" title="Search tables">${ic('search')}</span><span class="grow1"></span><span class="ezoom"><span>${ic('fit')}</span><span>${ic('minus')}</span><span>${ic('plus')}</span></span>${sortRound(0)}<span class="rd" title="Add a table">${ic('plus')}</span></div>`
+    : `<div class="etools"><span class="rd" title="${mode === '3d' ? 'Search guests' : 'Search tables and guests'}">${ic('search')}</span><span class="grow1"></span>${mode === '3d' ? '' : `<span class="ezoom"><span>${ic('fit')}</span><span>${ic('minus')}</span><span>${ic('plus')}</span></span>`}${sortRound(0)}</div>`;
+  if (desk) {
+    const mid = edit ? `${steps}${chip}<span class="estl dk1">9 tables · 90 seats for 32</span>${done}` : `<span class="estl dk1">${status}</span>${editBtn}`;
+    return `<div class="cblk es"><div class="c-r1 d">${sw}${mid}<span class="dsep"></span>${gearF('plan')}</div>${tools}</div>`;
+  }
+  const r2 = edit ? `<div class="est">${steps}${chip}<span class="grow1"></span>${done}</div>` : `<div class="est"><span class="estl">${status}</span>${editBtn}</div>`;
+  return `<div class="cblk es"><div class="c-r1 d">${sw}${gearF('plan')}</div>${r2}${tools}</div>`;
+}
+// 2b's open table, as live, over the plan: its chairs down two columns, the two pictures; an empty chair seats someone.
+const CHAIRS = [['Ana Reyes', 0], ['Ben Cruz', '+1'], ['Carla Santos', 'meal'], ['Dina Lopez', 0], [null], ['Ed Tan', 0], ['Fe Cruz', 0], [null], [null], [null]];
+const openTableF = (sheet = true) => `${sheet ? '<div class="scrim"></div>' : ''}<div class="${sheet ? 'sheet ot' : 'otpane'}">${sheet ? '<span class="grab"></span>' : ''}<div class="oth"><b>Table 3</b><span>6 of 10 seated</span><span class="dgear sm">${ic('x')}</span></div>
+<div class="otc">${CHAIRS.map(([n, t], i) => `<div class="ch${n ? '' : ' empty'}"><i class="n">${i + 1}</i><span class="face"></span>${n ? `<span class="nm">${n}${t === '+1' ? ' <em>+1</em>' : ''}</span>` : `<a class="seatit" href="#">${ic('plus')}Seat<span class="lg"> a guest</span></a>`}</div>`).join('')}</div>
+<div class="otp ctx"><span>Guests’ map</span><span>See it in 3D</span></div></div>`;
+const phonePlanF = (mode, theme, w, extra = '') => { const d = STATES.find((x) => x.id === 'full').d; return `<div class="ph t-${theme}${w <= 320 ? ' w320' : ''} tall" style="width:${w}px">${planBlockF(mode === 'table' ? 'view' : mode, d, w)}${planF(mode)}${mode === 'table' ? openTableF() : ''}${extra}</div>`; };
+const deskPlanF = (mode, theme) => { const d = STATES.find((x) => x.id === 'full').d; return `<div class="dk t-${theme}">${railF}<main class="dmain c">${planBlockF(mode === 'table' ? 'view' : mode, d, 1440, true)}${mode === 'table' ? `<div class="dkt">${planF('table', true)}${openTableF(false)}</div>` : planF(mode, true)}</main></div>`; };
+
+const F_SAY = {
+  full: 'Row 1 is the page: <b>Guests 34 | Plan</b>, two halves (who, and where), and ⚙ alone at the far right. ⚙ holds settings only, never a view. Rows 2–3 and the thumb row (☑ · Search · Show &amp; sort) are D/E’s, unchanged. Seating still happens here, in the list (the table bar, as live).',
+  showas: '<b>Show &amp; sort, opened from the thumb.</b> New at its top: <b>Show as: List · Map · March</b>, one choice for three ways of looking at the same people. It extends the live “Look: List · Map” row (which sat under “How it is laid out”) and moves it to the top; March appears only where the event prints a march, as live (<code>guestsViews</code>). The rest of the sheet is the live one, unchanged.',
+  march: '<b>Guests shown as March.</b> The same headline, the same counts and filters; under it the shipped March, whole, with its own Preview. The chip line starts with a ringed <b>“Shown as March ✕”</b>: ✕ goes back to the List (so March has a way back without opening ⚙ or the sheet). Map shows the same way.',
+  view: '<b>The Plan, in view.</b> Nothing can move by accident: no ＋, no dragging. Row 2: the plan’s live one-line status and <b>Edit</b>; under it the ruled door <b>“4 not seated ›”</b> (Guests narrowed by <code>noseat</code>). Row 3: search (an icon until tapped) · fit − + · Show. The small <b>2D | 3D</b> sits on the plan itself, because 3D is a way of looking, not a place. Each table shows how many sit there; tap one to open it.',
+  '3d': '<b>The Plan in 3D.</b> The same toggle, flipped. Only search and Show, as live; fit − + leave (you walk the 3D room). The status says who is seated.',
+  edit: '<b>Edit.</b> Row 2 becomes the small <b>Room · Tables</b> choice (so walls never shift while you place tables, the reason for the 2 Dec steps), the live “3 changes” chip and <b>Done</b>, the one main button. Row 3 is the live tools (#8920): search · fit − + · Show · ＋ Add a table (“＋ The room” on Room). The 2D | 3D toggle steps away while editing: edits are 2D. Edit opens on the first step not done, else Tables.',
+  table: '<b>A table tapped</b> (in view or edit): 2b’s open table, as live, over the plan at half height. Its chairs down two columns, a +1 tag, a meal mark; then the two pictures (the guests’ map, See it in 3D). The table is lit on the plan behind. <b>The delta:</b> an empty chair says “＋ Seat a guest”, which opens the same picker as the list’s table bar; the seat is a waiting change, so the changes chip and Done appear on row 2, as when seating in the list.',
+};
+const F_STATES = STATES.filter((s) => ['full', 'status', 'part', 'new', 'fail'].includes(s.id));
+const F_GUEST_SAY = {
+  status: 'A status picked: the ring and ✕ on the count; the switch says “Guests 6 of 34” (at 320, “6 of 34 shown” ends the counts line).',
+  part: 'A part picked: the part chip wears the ring; the switch says “Guests 26 of 34”.',
+  new: 'A new event: “Guests 0 | Plan”, and “No guests yet”.',
+  fail: 'A failed read: Guests drops its number, row 2 says what broke with Try again, ☑ and Show &amp; sort grey out.',
+};
+function optionBoardF() {
+  const full = STATES.find((x) => x.id === 'full').d;
+  const sec = (id, title, say, mk, desk) => `<section class="st"><h3>${title}</h3><p class="say">${say}</p>
+    <div class="pair">${[390, 320].flatMap((w) => ['light', 'dark'].map((t) => fig(`F-${id}-${w}-${t}`, `${w} · ${t}`, mk(t, w)))).join('')}</div>
+    ${desk ? `<div class="dz">${fig(`F-${id}-1440-light`, '1440 · light', desk('light'))}${fig(`F-${id}-1440-dark`, '1440 · dark', desk('dark'))}</div>` : ''}
+  </section>`;
+  return [
+    sec('full', '1 · Guests, full', F_SAY.full, (t, w) => phoneF(full, t, w), (t) => deskF(full, t)),
+    sec('showas', '2 · Show &amp; sort open: “Show as”', F_SAY.showas, (t, w) => phoneF(full, t, w, showAsSheet('list')), null),
+    sec('march', '3 · Guests shown as March', F_SAY.march, (t, w) => phoneF(full, t, w, '', 'march'), (t) => deskF(full, t, 'march')),
+    sec('view', '4 · Plan, view, 2D', F_SAY.view, (t, w) => phonePlanF('view', t, w), (t) => deskPlanF('view', t)),
+    sec('3d', '5 · Plan, view, 3D', F_SAY['3d'], (t, w) => phonePlanF('3d', t, w), (t) => deskPlanF('3d', t)),
+    sec('edit', '6 · Plan, editing', F_SAY.edit, (t, w) => phonePlanF('edit', t, w), (t) => deskPlanF('edit', t)),
+    sec('table', '7 · A table tapped on the Plan', F_SAY.table, (t, w) => phonePlanF('table', t, w), (t) => deskPlanF('table', t)),
+    ...F_STATES.filter((s) => s.id !== 'full').map((s) => sec(`g-${s.id}`, `Guests · ${s.title}`, F_GUEST_SAY[s.id], (t, w) => phoneF(s.d, t, w), (t) => deskF(s.d, t))),
+  ].join('');
 }
 function nowCard(d) {
   // Live #9001 at rest: Send and Asking to join are in Needs you (`sendInNeedsYou`, `!needsYouOn`); with a filter on they
@@ -551,8 +671,8 @@ h1{font-size:22px;line-height:1.15;letter-spacing:-.01em}
 .tabs label{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:999px;background:rgb(44 42 41/.06);font-size:14px;font-weight:600;cursor:pointer}
 input[name=tab]{position:absolute;opacity:0;pointer-events:none}
 .pane{display:none}
-#t-e:checked~.tabs label[for=t-e],#t-d:checked~.tabs label[for=t-d],#t-c:checked~.tabs label[for=t-c],#t-a:checked~.tabs label[for=t-a],#t-b:checked~.tabs label[for=t-b],#t-now:checked~.tabs label[for=t-now],#t-notes:checked~.tabs label[for=t-notes]{background:#2c2a29;color:#fff}
-#t-e:checked~#p-e,#t-d:checked~#p-d,#t-c:checked~#p-c,#t-a:checked~#p-a,#t-b:checked~#p-b,#t-now:checked~#p-now,#t-notes:checked~#p-notes{display:block}
+#t-f:checked~.tabs label[for=t-f],#t-e:checked~.tabs label[for=t-e],#t-d:checked~.tabs label[for=t-d],#t-c:checked~.tabs label[for=t-c],#t-a:checked~.tabs label[for=t-a],#t-b:checked~.tabs label[for=t-b],#t-now:checked~.tabs label[for=t-now],#t-notes:checked~.tabs label[for=t-notes]{background:#2c2a29;color:#fff}
+#t-f:checked~#p-f,#t-e:checked~#p-e,#t-d:checked~#p-d,#t-c:checked~#p-c,#t-a:checked~#p-a,#t-b:checked~#p-b,#t-now:checked~#p-now,#t-notes:checked~#p-notes{display:block}
 .st{margin:0 0 28px}
 .st h3{font-size:17px;margin:0 0 4px}
 .say{font-size:14px;color:#55524b;max-width:70ch;margin-bottom:10px}
@@ -825,6 +945,64 @@ input[name=tab]{position:absolute;opacity:0;pointer-events:none}
 .nwait,.nwait b{color:rgb(var(--warn))}
 .nshown{text-align:center;font-size:13px;color:rgb(var(--ink)/.6)}
 .nshown span{color:rgb(var(--ink));font-weight:600;margin-left:6px}
+
+/* ── F · who and where */
+.fpl .etb{display:grid;place-items:center}.fpl .etb i{font-style:normal;font-size:11px;font-weight:700;color:rgb(var(--ink2))}
+.etb.lit{border:3px solid rgb(var(--link));background:rgb(var(--link)/.14)}
+.fsm{position:absolute;left:10px;top:10px;z-index:2;display:inline-flex;height:36px;padding:3px;border-radius:999px;background:rgb(var(--raised));border:1px solid var(--line);font-size:13px;font-weight:600}
+.fsm span{display:grid;place-items:center;padding:0 12px;border-radius:999px;color:rgb(var(--ink2))}
+.fsm .on{background:rgb(var(--ink)/.1);color:rgb(var(--ink))}
+.fpill{display:inline-flex;height:36px;padding:3px;border-radius:999px;background:rgb(var(--ink)/.07);font-size:13px;font-weight:600;flex:0 0 auto}
+.fpill span{display:grid;place-items:center;padding:0 10px;border-radius:999px;color:rgb(var(--ink2))}
+.fpill .on{background:rgb(var(--raised));color:rgb(var(--ink));box-shadow:0 0 0 1px var(--line)}
+.t-dark .fpill .on{background:rgb(var(--ink)/.16);box-shadow:none}
+.fpill.big{height:40px;font-size:14px}.fpill.big span{padding:0 14px}
+.w320 .fpill span{padding:0 7px}.w320 .fpill.big span{padding:0 10px}
+.w320 .echg{padding:0 9px}.w320 .est .ab.main{padding:0 11px}
+.ph.tall{min-height:844px;display:flex;flex-direction:column}.ph.tall .eplan{flex:1;height:auto}.ph.tall .thumb{margin-top:auto}
+.fnot.fl{position:absolute;right:10px;top:10px;z-index:2;min-height:36px;padding:0 10px 0 12px;border-radius:999px;background:rgb(var(--raised));border:1px solid var(--line)}
+.sheet.ot{max-height:50%;overflow:hidden}
+.w320 .seatit .lg{display:none}
+.fpl.e3d .eroom{transform:perspective(900px) rotateX(40deg) scale(.88);transform-origin:50% 45%}
+.w320 .est{gap:6px}.w320 .fpill span{padding:0 6px}.w320 .echg{padding:0 8px}.w320 .est .ab.main{padding:0 10px;gap:4px}
+.fnot{display:inline-flex;align-items:center;gap:2px;min-height:44px;font-size:13px;font-weight:600;color:rgb(var(--link));text-decoration:none;white-space:nowrap}
+.fnot .ic{width:14px;height:14px}
+.est .ab{flex:0 0 auto}
+.grow1{flex:1}
+.eplan.fpl{opacity:1}.fpl .eroom{opacity:.8}
+.ss .sh{margin-bottom:8px}
+.ssrow{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;border-bottom:1px solid var(--line)}
+.ssrow.top{border-bottom:0}
+.ssn{font-size:15px;font-weight:600}
+.pick{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 12px;border:1px solid rgb(var(--ink)/.16);border-radius:8px;font-size:14px;color:rgb(var(--ink2))}
+.pick .ic{width:15px;height:15px}
+.sstopic{font-size:13px;font-weight:600;color:rgb(var(--ink3));margin:20px 0 0}
+.ssfoot{display:flex;gap:8px;margin-top:16px}.ssfoot .ab{height:44px;justify-content:center}
+.fmarch{padding:12px 16px 0}.fmarch.dkm{padding:16px 0 0}
+.fmh{display:flex;align-items:center;justify-content:space-between;min-height:44px}
+.fmh b{font-size:15px}
+.mrow{display:flex;align-items:center;gap:12px;min-height:44px;border-bottom:1px solid var(--line);font-size:14px}
+.mrow i{font-style:normal;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:rgb(var(--ink)/.08);font-size:12px;font-weight:700}
+.scrim.lite{background:rgb(44 42 41/.22);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
+.t-dark .scrim.lite{background:rgb(0 0 0/.35)}
+.sheet.ot{padding-bottom:12px}
+.oth{display:flex;align-items:center;gap:8px;min-height:44px}
+.oth b{font-size:17px}.oth span{font-size:13px;color:rgb(var(--ink3))}.oth .dgear{margin-left:auto}
+.dgear.sm .ic{width:18px;height:18px}
+.otc{display:grid;grid-template-columns:1fr 1fr;column-gap:12px;grid-auto-flow:column;grid-template-rows:repeat(5,auto)}
+.ch{display:flex;align-items:center;gap:8px;min-height:44px;font-size:14px;min-width:0;border-bottom:1px solid var(--line)}
+.ch .n{font-style:normal;width:16px;font-size:12px;color:rgb(var(--ink3));flex:0 0 auto;text-align:right}
+.ch .face{width:28px;height:28px;border-radius:50%;background:color-mix(in srgb,rgb(var(--gild)) 45%,rgb(var(--raised)));flex:0 0 auto}
+.ch.empty .face{background:none;border:1.5px dashed rgb(var(--ink)/.35)}
+.ch .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ch em{font-style:normal;font-size:11px;font-weight:700;padding:1px 5px;border-radius:4px;background:rgb(var(--ink)/.08)}
+.seatit{display:inline-flex;align-items:center;gap:3px;color:rgb(var(--link));font-weight:600;font-size:13px;text-decoration:none;white-space:nowrap}
+.seatit .ic{width:14px;height:14px}
+.otp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.otp span{display:grid;place-items:end start;height:72px;padding:8px;border-radius:8px;background:rgb(var(--ink)/.06);font-size:12px;color:rgb(var(--ink2))}
+.dkt{display:flex;gap:16px;align-items:flex-start}.dkt .eplan{flex:1}
+.otpane{flex:0 0 380px;margin-top:8px;padding:12px 16px 16px;border:1px solid var(--line);border-radius:12px;background:rgb(var(--raised))}
+.otpane .otc{grid-auto-flow:row;grid-template-rows:none}
 `;
 
 const html = `<!DOCTYPE html>
@@ -834,9 +1012,10 @@ const html = `<!DOCTYPE html>
 <body>
 <h1>Guests headline, one card</h1>
 <p class="lede">Drawing only, 12 Dec 2026. Nothing here is built and nothing goes live today. Sample names and numbers. The faded parts around the card are the page as it ships (#9001: Guests | Seats · Select · Show &amp; sort · ⚙ on top, only the search at the thumb) and do not change.</p>
-<input type="radio" name="tab" id="t-e" checked><input type="radio" name="tab" id="t-d"><input type="radio" name="tab" id="t-c"><input type="radio" name="tab" id="t-a"><input type="radio" name="tab" id="t-b"><input type="radio" name="tab" id="t-now"><input type="radio" name="tab" id="t-notes">
-<nav class="tabs"><label for="t-e">E · Guests · Room · Tables · 3D (recommended)</label><label for="t-d">D · placed by job</label><label for="t-c">C · three rows</label><label for="t-a">A · tiles</label><label for="t-b">B · pills</label><label for="t-now">Now</label><label for="t-notes">Notes</label></nav>
-<div class="pane" id="p-e"><p class="legend">E: the page’s one switch is Guests · Room · Tables · 3D (People is the Guests list). Under it, only what the picked segment needs.</p>${optionBoardE()}</div>
+<input type="radio" name="tab" id="t-f" checked><input type="radio" name="tab" id="t-e"><input type="radio" name="tab" id="t-d"><input type="radio" name="tab" id="t-c"><input type="radio" name="tab" id="t-a"><input type="radio" name="tab" id="t-b"><input type="radio" name="tab" id="t-now"><input type="radio" name="tab" id="t-notes">
+<nav class="tabs"><label for="t-f">F · Guests | Plan</label><label for="t-e">E · Guests · Room · Tables · 3D</label><label for="t-d">D · placed by job</label><label for="t-c">C · three rows</label><label for="t-a">A · tiles</label><label for="t-b">B · pills</label><label for="t-now">Now</label><label for="t-notes">Notes</label></nav>
+<div class="pane" id="p-f"><p class="legend">F: who and where. Guests | Plan on top, ⚙ holds settings only. List · Map · March are one “Show as” choice in Show &amp; sort; the Plan opens to look, with a 2D | 3D toggle, and Edit starts changes. <b>Owner to choose between E and F.</b></p>${optionBoardF()}</div>
+<div class="pane" id="p-e"><p class="legend"><b>Owner to choose between E and F.</b></p><p class="legend">E: the page’s one switch is Guests · Room · Tables · 3D (People is the Guests list). Under it, only what the picked segment needs.</p>${optionBoardE()}</div>
 <div class="pane" id="p-d"><p class="legend">D: C’s three rows with each thing where a first-time host looks: the page’s switch and settings on top, the list’s tools at the thumb.</p>${optionBoardD()}</div>
 <div class="pane" id="p-c"><p class="legend">C: A made compact after the owner’s “still taking up too much space”. Same doors, same colours, about two thirds of the height.</p>${optionBoardC()}</div>
 <div class="pane" id="p-a"><p class="legend">A: the counts are one row of equal buttons right under the bar, same order, same colours.</p>${optionBoard('A')}</div>

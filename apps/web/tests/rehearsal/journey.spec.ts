@@ -465,8 +465,12 @@ test('the launch-critical journey', async ({ browser }) => {
       await popup.getByRole('button', { name: 'Close' }).first().click();
     }
     await expect(guest.locator('[data-landing-done]:visible').first()).toBeVisible();
-    await expect(guest.locator('[data-landing-heading]:visible').first()).toContainText('You replied');
-    check('the page answers "You replied — see you there"');
+    // The thank-you's own words (the couple may rewrite them): today's default is "You're on the list."
+    const said = guest.locator('[data-landing-heading]:visible').first();
+    await expect(said).toContainText(/on the list|You replied/);
+    check(`the page answers "${(await said.innerText()).trim()}"`);
+    await expect(guest.getByRole('button', { name: /Save my ticket/ }).first()).toBeVisible();
+    check('the ticket is handed over ("Save my ticket")');
   }, ['A · Host']);
 
   await walk.step('C · Guests', 'The host sees the guest is coming', () => host, async (check) => {

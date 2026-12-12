@@ -24,6 +24,7 @@ import {
   DOOR_AREA,
   DOOR_LEVEL,
   DOOR_NOTICE,
+  DOOR_RESTORE_PARAM,
   DOOR_TOAST_PARAM,
   cleanDoorFind,
   cleanReason,
@@ -246,7 +247,8 @@ export async function setEventFaceMode(formData: FormData): Promise<void> {
 
     let outcome: string;
     if (intent === 'guest_check_in') {
-      outcome = await adminCheckInGuest(eventId, guestId, adminUserId);
+      // ↩ The toast's Undo of an undo puts the check-in back as it was (lib/admin-guest-door.ts · checkInToRestore).
+      outcome = await adminCheckInGuest(eventId, guestId, adminUserId, { restore: formData.get(DOOR_RESTORE_PARAM) === '1' });
     } else if (intent === 'guest_undo_check_in') {
       outcome = await adminUndoCheckIn(eventId, guestId, adminUserId);
     } else {

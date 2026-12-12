@@ -123,6 +123,7 @@ import { QrCard } from '@/app/_components/qr-card';
 import { renderUrlQrSvg } from '@/lib/qr';
 import { ShareReferral } from '@/app/dashboard/[eventId]/refer/_components/share-referral';
 import { referralShareLink } from '@/lib/referrals';
+import MemoriesLoading from '@/app/dashboard/[eventId]/memories/loading';
 import { LabPathname } from './lab-pathname';
 import EventSectionLoading from '@/app/dashboard/[eventId]/loading';
 import { HomeCoverWordsProvider } from '@/app/dashboard/[eventId]/_components/home-loading-cover';
@@ -473,6 +474,14 @@ export default async function HomeLab({
     ? { guide: null, hasDate: true, guests: { total: 14, unsent: 3 }, noun: 'wedding' as const, papicReady: false, aiOffer: false }
     : STATES[q.next ?? 'guide'] ?? STATES.guide!;
   const E = '00000000-0000-4000-8000-000000000000';
+  // 👻 `?view=memories-loading` — Memories' loading file in the event's shell (Phase 8 · Host 2, board 5 "Memories · Loading").
+  if (q.view === 'memories-loading') {
+    return (
+      <LabShell eventId={E}>
+        <MemoriesLoading />
+      </LabShell>
+    );
+  }
   // 👻 `?view=loading` — the event's loading file as Today draws it at the tap (Phase 8 · Host 3, board 8 "Event Today ·
   // Loading"): the real cover band from the layout's words, "Needs you today", grey rows. `&on=child` draws it as a child
   // route inherits it. The lab's path is not Today's, so the path the screen asks is answered here.

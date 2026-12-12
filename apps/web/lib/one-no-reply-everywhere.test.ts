@@ -164,7 +164,7 @@ test('3 · every "No reply" surface reads the one count', () => {
   assert.match(read('lib/activity.ts'), /awaitsReply\(facts\) \? 'awaiting RSVP' : isToInvite\(facts\) \? 'to invite'/);
   assert.match(read('app/dashboard/[eventId]/guests/share/route.ts'), /replyFilterMatches\(g, 'none'\)\)\.length/);
   // The Show & sort option and the Map's ? door are the 'none' key.
-  assert.match(read('lib/guests-filter.ts'), /\{ key: 'none', label: RSVP_ROW_WORDS\.pending \}/);
+  assert.match(read('lib/guests-filter.ts'), /\{ key: 'none', label: guestStatusOption\('none'\) \}/);
   assert.match(read('app/dashboard/[eventId]/guests/_components/guests-screen.tsx'), /pinDoor\('none', shownStats\.none,/);
 });
 

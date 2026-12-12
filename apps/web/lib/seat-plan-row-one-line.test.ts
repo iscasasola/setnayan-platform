@@ -24,7 +24,7 @@ test('the plan tells the Guests row it is being edited, and the ⓘ and Guests �
   assert.match(gs, /setSeatEditing\(api\.editing === true\);/);
   assert.match(gs, /if \(!api\) \{\s*setSeatEditing\(false\);/, 'leaving the plan would keep them hidden');
   assert.match(gs, /const editingSeats = gview === 'seats' && seatEditing;/, 'another view would lose its ⓘ and ⚙');
-  assert.match(gs, /\{props\.info && !selectMode && !editingSeats \?/);
+  assert.match(gs, /\{props\.info && !setup && !selectMode && !editingSeats \?/);
   assert.match(gs, /\{setup && !editingSeats \? \(/);
 });
 

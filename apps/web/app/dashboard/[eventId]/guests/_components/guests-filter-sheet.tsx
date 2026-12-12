@@ -3,9 +3,10 @@
 import { useState } from 'react';
 import dynamic from 'next/dynamic';
 import type { PlusOneFilter } from '@/lib/guest-roster-view';
-import { guestsFilterIsOn, type GuestsFilter } from '@/lib/guests-filter';
-import type { PaxListService, PaxPick } from '@/lib/guest-pax-filter';
-import { SortFace, sortLabel } from '@/components/sort-face';
+import { SlidersHorizontal } from 'lucide-react';
+import { ActionButton } from '@/components/action-button';
+import { guestsFilterApplied, guestsFilterIsOn, type GuestsFilter } from '@/lib/guests-filter';
+import { sortLabel } from '@/components/sort-face';
 
 /**
  * guests-filter-sheet.tsx — THE LIST'S ≡ AS A "SHOW & SORT" SHEET (owner approved 2026-11-03, prototype
@@ -35,20 +36,8 @@ export type GuestsFilterSheetProps = {
   hasSides: boolean;
   /** 🪑 The List's own +1 narrowing — null when the list has no +1s (the dropdown is not drawn). */
   plus: { value: PlusOneFilter | null; onPick: (next: PlusOneFilter | null) => void } | null;
-  /** 🎉 The people a pick of "Invited to" shows — null = every part. Follows the Show and +1s picks. */
-  invited: { options: { key: string; label: string }[]; line: (part: string | null) => string } | null;
   /** 📥 "Asking to join · N" inside Show (the couple, R4 slice 11) — null when it is not offered. */
   asking: { label: string; on: boolean; onPick: () => void } | null;
-  /** 🍽 One row per PER-HEAD service — "Catering ▾ Everyone · Counted · Not counted" (owner 2026-11-12,
-      `lib/guest-pax-filter.ts`). With no services the topic is drawn GREYED (owner 2026-11-13), never hidden — the 8 Dec
-      simpler pop-ups do not reach it; `refused` = the read failed, said as such. `count` = the guests a pick shows. */
-  pax: {
-    services: readonly PaxListService[];
-    refused?: boolean;
-    value: PaxPick | null;
-    count: (pick: PaxPick) => number;
-    onPick: (next: PaxPick | null) => void;
-  } | null;
   /** How many guests the list shows now — "Show N guests". */
   shown: number;
   /** ✕ Clear all — every choice back to the plain list. */
@@ -60,6 +49,9 @@ export type GuestsFilterSheetProps = {
   look?: { value: 'list' | 'map'; onPick: (next: 'list' | 'map') => void } | null;
   /** 🪑 The event has tables — Show offers "No seat yet" (seat plan part 2a). */
   seats?: boolean;
+  /** 🔢 How many guests each Show option leaves ("Coming · 116", seat plan 2a item 7) — the headline's own counts, keyed
+      by the Show key (`all` = Everyone). An option without one shows its word alone. */
+  showCounts?: Partial<Record<string, number>>;
 };
 
 export function GuestsFilterSheet({
@@ -72,22 +64,35 @@ export function GuestsFilterSheet({
   tour?: string;
 }) {
   const [open, setOpen] = useState(false);
-  // The dot only — the count ("· N applied") is the panel's, so it loads with it.
-  const on = guestsFilterIsOn(props.filter, 'list') || Boolean(props.plus?.value) || Boolean(props.asking?.on) || Boolean(props.pax?.value);
+  const on = guestsFilterIsOn(props.filter, 'list') || Boolean(props.plus?.value) || Boolean(props.asking?.on);
+  /* 🔢 ONE ROUND, A SMALL COUNT WHEN A FILTER IS ON (seat plan 2a, item 5; drawing `toprow` frame 3): the grey 44 px round
+     every tool in the top row wears (`ActionButton` neutral, icon only), and the SAME count the sheet's title says
+     ("· N applied" — `guestsFilterApplied`), so the badge and the sheet never disagree. */
+  const applied = guestsFilterApplied(props.filter, { plus: Boolean(props.plus?.value), asking: Boolean(props.asking?.on) });
   return (
     <>
-      <button
-        type="button"
-        aria-label={sortLabel(on)}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        onClick={() => setOpen(true)}
-        className="inline-flex h-11 w-11 items-center justify-center rounded-full text-ink"
-        data-tour={tour}
-        {...{ [mark]: '' }}
-      >
-        <SortFace on={on} />
-      </button>
+      <span className="relative inline-flex shrink-0" data-tour={tour} {...{ [mark]: '' }}>
+        <ActionButton
+          tone="neutral"
+          iconOnly
+          icon={SlidersHorizontal}
+          label={sortLabel(on)}
+          name={applied > 0 ? `Show and sort · ${applied} applied` : undefined}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          onClick={() => setOpen(true)}
+          data-guests-show-sort=""
+        />
+        {applied > 0 ? (
+          <span
+            aria-hidden
+            className="pointer-events-none absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-mulberry px-1 text-sn-11 font-semibold tabular-nums text-cream"
+            data-sort-count=""
+          >
+            {applied}
+          </span>
+        ) : null}
+      </span>
       {open ? <GuestsFilterPanel {...props} onClose={() => setOpen(false)} /> : null}
     </>
   );

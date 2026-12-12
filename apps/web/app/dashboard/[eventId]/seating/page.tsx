@@ -82,6 +82,8 @@ export default async function SeatingPage({ params, searchParams }: Props) {
      habit — lands there for everyone, carrying its List view, decided by the address alone before any read. Guests ›
      Seats draws this same page (`host=guests`), so nothing here is lost; the seat rules below still decide who sees it.
      🔒 lib/r4-seats-march-forwards.test.ts */
+  // 📐 F (owner 12 Dec 2026): `seat=list` lands on Guests, as List (`guestsLandingView` on the Guests page); the plain
+  // `/seating` opens the Plan.
   if (!inMaker) redirect(guestsViewHref(eventId, 'seats', { seat: viewParam === 'list' ? 'list' : null }));
   const user = await getCurrentUser();
   if (!user) redirect('/login');
@@ -471,6 +473,7 @@ export default async function SeatingPage({ params, searchParams }: Props) {
     lab,
     sides,
     part: seatParam === 'map' ? 'map' : null,
+    seat: seatParam ?? null,
     host: inGuests ? 'guests' : 'maker',
     open3d: seatParam === '3d',
   });

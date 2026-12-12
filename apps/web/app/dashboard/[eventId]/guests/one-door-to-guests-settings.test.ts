@@ -26,7 +26,7 @@ import { fileURLToPath } from 'node:url';
 import { stripComments } from '@/lib/strip-comments';
 import { guestRow, renderGuestsScreen } from './_components/render-guests-screen';
 import { renderSetup } from '../_components/guest-setup/render-setup';
-import { GUESTS_SETTINGS_CLUSTERS } from '@/lib/event-settings-record';
+import { GUESTS_SETTINGS_CLUSTERS, SETTINGS_ROWS } from '@/lib/event-settings-record';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const code = (rel: string) => stripComments(readFileSync(join(HERE, rel), 'utf8'));
@@ -55,14 +55,15 @@ const ROWS = React.createElement('div', { 'data-guest-setup-marker': '' }, 'the 
 /* 🎚 1 Dec 2026 (simpler event dashboard, G1 · G4): the `View ▾` retired — the row names its place in words (Guests ·
    Seats, or just "Guests" where nobody is seated) and List · Map moved to Show & sort's "Look". The property is
    unchanged: Settings is never a view (it is the ⚙), and List and Map are both still reachable. */
-test('1 · the row names where you are (Guests) — List · Map in Show & sort — no Settings view', async () => {
+test('1 · the row names where you are (Guests) — List · Map · March in Show & sort — no Settings view', async () => {
   const html = await renderGuestsScreen({ guests: [guestRow()], setup: ROWS });
   assert.doesNotMatch(html, /data-guests-seg=/, 'the segmented pill is back');
   assert.doesNotMatch(html, /gview=share/, 'a link still opens the old Settings segment');
   assert.match(html, /data-guests-place-word="">Guests<|data-pill-selector="guests-places"[^]*?>Guests</, 'the row does not say where you are');
   const screen = code('_components/guests-screen.tsx');
-  assert.match(screen, /const guestModes: PickOption\[\] = guestsViews\.filter\(\(v\) => v === 'list' \|\| v === 'map'\)/, 'Guests no longer offers List · Map');
-  assert.match(screen, /look=\{guestModes\.length > 1 \?/, 'List · Map are no longer reachable from the List');
+  // 📐 F (owner 12 Dec 2026, "Approve F"): List · Map · March are one "Show as" (`GUESTS_SHOW_AS`), March where it prints.
+  assert.match(screen, /const showAs: GuestsShowAs\[\] = GUESTS_SHOW_AS\.filter\(\(v\) => guestsViews\.includes\(v\)\);/, 'Guests no longer offers List · Map');
+  assert.match(screen, /look=\{showAs\.length > 1 \?/, 'List · Map are no longer reachable from the List');
 });
 
 test('2 · one ⚙, last in the first row; the rows only behind it', async () => {
@@ -102,19 +103,17 @@ test('4 · Event Details no longer draws the four guest rows', () => {
   }
 });
 
-test('5 · the rows sit under Getting in · Replies · Closing the list, in order', async () => {
+test('5 · the lock card leads, and each row sits in its own group', async () => {
   const html = await renderSetup({ getIn: 'list' });
   const heads = [...html.matchAll(/data-settings-cluster="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(heads, [...GUESTS_SETTINGS_CLUSTERS], `the clusters read ${heads.join(' · ')}`);
-  const at = (k: string) => html.indexOf(`data-setup-row="${k}"`);
-  const head = (n: string) => html.indexOf(`data-settings-cluster="${n}"`);
-  for (const [k, cluster, next] of [
-    ['get-in', 'Getting in', 'Replies'],
-    ['asks', 'Replies', 'Closing the list'],
-    ['reply-by', 'Replies', 'Closing the list'],
-    ['requests', 'Replies', 'Closing the list'],
-  ] as const) {
-    assert.ok(at(k) > head(cluster) && at(k) < head(next), `"${k}" is not under ${cluster}`);
+  assert.deepEqual([...heads].sort(), [...GUESTS_SETTINGS_CLUSTERS].sort(), `the clusters read ${heads.join(' · ')}`);
+  /* The group a row is drawn in = the last head before it, and it is the group the record names. */
+  const headOf = (k: string) => [...html.slice(0, html.indexOf(`data-setup-row="${k}"`)).matchAll(/data-settings-cluster="([^"]+)"/g)].at(-1)?.[1];
+  for (const k of ['get-in', 'requests', 'asks', 'answer', 'reply-by', 'replies-window'] as const) {
+    assert.equal(headOf(k), SETTINGS_ROWS[k].cluster, `"${k}" is not under ${SETTINGS_ROWS[k].cluster}`);
   }
-  assert.ok(at('finalize') > head('Closing the list'), '"finalize" is not under Closing the list');
+  assert.equal(headOf('finalize'), undefined, 'the lock card does not lead the sheet');
+  /* On a phone the two columns dissolve: `order` makes the one stack. */
+  const order = (n: string) => Number(html.match(new RegExp(`\\border-([0-9])\\b[^"]*"><p data-settings-cluster="${n}"`))?.[1]);
+  assert.deepEqual(GUESTS_SETTINGS_CLUSTERS.map(order), [2, 3, 4], 'the phone stack is out of order');
 });

@@ -8,7 +8,7 @@ import {
   detectDemoModeUrlFlag,
   isAdminProfile,
   stripDemoModeQueryParam,
-} from '@/lib/demo-mode-constants';
+} from '@/lib/demo-mode';
 import {
   isSetnayanHost,
   isLocalOrPreviewHost,

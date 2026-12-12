@@ -90,19 +90,25 @@ const resolveRequestClient = cache(async () => {
   const sealed = cookieStore.get(VIEW_AS_HOST_COOKIE)?.value;
   if (!sealed) return mine;
   // Loaded only now: it is `server-only`, and this file is imported by code that runs outside the server bundle (tests).
-  const { hostSessionClient, openViewAsHostGrant } = await import('@/lib/view-as-host-session.server');
-  const grant = openViewAsHostGrant(sealed);
-  if (!grant) return mine;
-  const {
-    data: { user: signedIn },
-  } = await own.auth.getUser();
-  const verdict = viewAsHostVerdict({
-    grant,
-    signedInUserId: signedIn?.id ?? null,
-    path: (await headers()).get(REQUEST_PATH_HEADER),
-    nowMs: Date.now(),
-  });
-  if (verdict !== 'apply') return mine;
-  const asHost = await hostSessionClient(grant, createLoggingFetch('anon'));
-  return asHost ? { client: asHost, viewingAsHost: true, grant } : mine;
+  // NEXT_RUNTIME is a build-time constant, so the edge build (middleware reaches this file through lib/demo-mode.ts and
+  // lib/guest-session.ts) drops this whole branch: it reaches node-only modules (encryption) the edge cannot compile.
+  // Middleware never views as host; it keeps the admin's own client.
+  if (process.env.NEXT_RUNTIME !== 'edge') {
+    const { hostSessionClient, openViewAsHostGrant } = await import('@/lib/view-as-host-session.server');
+    const grant = openViewAsHostGrant(sealed);
+    if (!grant) return mine;
+    const {
+      data: { user: signedIn },
+    } = await own.auth.getUser();
+    const verdict = viewAsHostVerdict({
+      grant,
+      signedInUserId: signedIn?.id ?? null,
+      path: (await headers()).get(REQUEST_PATH_HEADER),
+      nowMs: Date.now(),
+    });
+    if (verdict !== 'apply') return mine;
+    const asHost = await hostSessionClient(grant, createLoggingFetch('anon'));
+    return asHost ? { client: asHost, viewingAsHost: true, grant } : mine;
+  }
+  return mine;
 });

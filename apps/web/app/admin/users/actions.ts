@@ -7,7 +7,7 @@ import { cookies } from 'next/headers';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { revokeAllSessions } from '@/lib/force-logout';
-import { isAdminProfile } from '@/lib/admin/require-admin';
+import { isAdminProfile } from '@/lib/admin/admin-predicate';
 import { emailTwoStepReset, resetTwoStepFor } from '@/lib/auth/two-step-reset.server';
 import { RESET_ADMIN_TWO_STEP_ACTION, TWO_STEP_RESET_REASON_MIN, twoStepResetNeedsTwoAdmins } from '@/lib/two-admin-promise';
 import { revokeHeldAppleSignIn } from '@/lib/apple-sign-in-store';

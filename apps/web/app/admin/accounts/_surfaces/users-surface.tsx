@@ -1,7 +1,7 @@
 import { sanitizeIlikeTerm } from '@/lib/ugat/data-pure';
 import Link from 'next/link';
 import { ERASURE_WORDS } from '@/lib/erasure/erasure-words';
-import { Search, Sparkle, MailCheck, Trash2, Ban, KeyRound, Undo2, Gift, ChevronRight, XCircle, LogOut, ShieldOff } from 'lucide-react';
+import { Search, Sparkle, MailCheck, Trash2, Ban, KeyRound, Undo2, Gift, ChevronRight, XCircle, LogOut } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { after } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -48,7 +48,7 @@ import {
 } from '@/app/_components/template-rows';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { PersonMore } from '../_components/person-more';
-import { ResetReasonRow } from '../_components/reset-reason-row';
+import { ResetTwoStepFields } from '../_components/reset-two-step-fields';
 import { isAdminProfile } from '@/lib/admin/require-admin';
 import { PeopleFilterChips } from '../_components/people-filter-chips';
 import { PageMasthead } from '@/app/_components/page-masthead';
@@ -610,16 +610,7 @@ function PersonActions({
             message={`Remove ${u.email ?? 'this user'}'s authenticator and backup codes, and sign them out everywhere? They set it up again after signing in. ${isAdminProfile(u) ? 'They are an admin, so a second admin must approve it first.' : 'They get an email saying so.'}`}
           >
             <input type="hidden" name="user_id" value={u.user_id} />
-            <ResetReasonRow />
-            <SubmitButton
-              title="Remove their authenticator after a lost phone. Audit-logged; an admin's reset takes two admins."
-              className={`${MENU_ROW} border-t-0`}
-              style={{ color: 'rgb(var(--color-danger))' }}
-              pendingLabel="Resetting…"
-            >
-              <ShieldOff aria-hidden className="h-4 w-4 flex-none" strokeWidth={2} />
-              Reset two-step sign-in
-            </SubmitButton>
+            <ResetTwoStepFields />
           </ConfirmForm>
           <ConfirmForm
             action={deleteUser}

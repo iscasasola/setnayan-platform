@@ -2143,6 +2143,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
           carryOver={carryOver}
           giftBasis={giftBasis}
           askPieces={askPieces}
+          valueBeside
         />
       ) : askOutcome ? (
         <BookingAskOutcomeLine outcome={askOutcome} />

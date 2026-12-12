@@ -7,6 +7,9 @@ import { cookies } from 'next/headers';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { revokeAllSessions } from '@/lib/force-logout';
+import { isAdminProfile } from '@/lib/admin/require-admin';
+import { emailTwoStepReset, resetTwoStepFor } from '@/lib/auth/two-step-reset.server';
+import { RESET_ADMIN_TWO_STEP_ACTION, twoStepResetNeedsTwoAdmins } from '@/lib/two-admin-promise';
 import { revokeHeldAppleSignIn } from '@/lib/apple-sign-in-store';
 import { executeCleanupDelete } from '@/lib/cleanup-delete';
 import { CleanupDeleteRefused, planCleanupDelete } from '@/lib/cleanup-delete-scope';
@@ -273,6 +276,103 @@ export async function forceSignOutUser(formData: FormData) {
 
   revalidatePath('/admin/users');
   redirect('/admin/users?signed_out=1');
+}
+
+/**
+ * 🔑 RESET TWO-STEP SIGN-IN — a lost phone (plan #8879 § 4.1, PR 2b; owner GO 12 Dec 2026).
+ *
+ * From Admin › Accounts › the person ⋯. The admin types what they checked (plan Q6: the message came from the account
+ * email; for a supplier, the name matches the verification ID on file).
+ *   · never the admin's OWN account (they would be removing the step that protects this very console);
+ *   · the person holds an admin role → a `reset_admin_two_step` approval; a SECOND admin runs it in Approvals
+ *     (`twoStepResetNeedsTwoAdmins`, lib/two-admin-promise.ts). Nothing is removed here;
+ *   · anyone else → removed at once by `resetTwoStepFor` (every authenticator, then signed out everywhere), one
+ *     `mfa_reset` audit row, and an email to the person.
+ */
+export async function resetTwoStepSignIn(formData: FormData) {
+  const { adminUserId } = await requireAdmin();
+  await requireAdminCan('fraud', 'escalated');
+  const targetUserId = formData.get('user_id');
+  const reasonRaw = formData.get('reason');
+  if (typeof targetUserId !== 'string' || targetUserId.length === 0) throw new Error('Invalid input');
+  const reason = typeof reasonRaw === 'string' ? reasonRaw.trim().slice(0, 500) : '';
+  if (reason.length < 8) {
+    redirect(`/admin/users?error=${encodeURIComponent('Write what you checked before resetting two-step sign-in. Nothing was changed.')}`);
+  }
+  if (targetUserId === adminUserId) {
+    redirect(`/admin/users?error=${encodeURIComponent('You cannot reset your own two-step sign-in. Ask another admin. Nothing was changed.')}`);
+  }
+
+  const admin = createAdminClient();
+  const { data: target, error: readErr } = await admin
+    .from('users')
+    .select('user_id, email, is_internal, is_team_member, account_type')
+    .eq('user_id', targetUserId)
+    .maybeSingle();
+  if (readErr) throw new Error(`Could not read that account: ${readErr.message}`);
+  if (!target) throw new Error('No Setnayan account with that id');
+  const who = target.email ?? 'That account';
+
+  if (twoStepResetNeedsTwoAdmins(isAdminProfile(target))) {
+    const { data: pending, error: pendingErr } = await admin
+      .from('admin_approval_requests')
+      .select('approval_id')
+      .eq('action_type', RESET_ADMIN_TWO_STEP_ACTION)
+      .eq('target_user_id', targetUserId)
+      .eq('status', 'pending')
+      .gt('expires_at', new Date().toISOString())
+      .limit(1)
+      .maybeSingle();
+    if (pendingErr) throw new Error(`Could not check for an open request: ${pendingErr.message}`);
+    if (!pending) {
+      const { error: insErr } = await admin.from('admin_approval_requests').insert({
+        action_type: 'reset_admin_two_step',
+        target_user_id: targetUserId,
+        rationale: reason,
+        initiated_by: adminUserId,
+      });
+      if (insErr) throw new Error(`Could not open the approval: ${insErr.message}`);
+      const { error: auditErr } = await admin.from('admin_audit_log').insert({
+        action: 'mfa_reset_requested',
+        target_id: targetUserId,
+        actor_user_id: adminUserId,
+        reason,
+        metadata: { target_email: target.email ?? null, status: 'pending_second_admin' },
+      });
+      if (auditErr) console.error('[resetTwoStepSignIn] request audit insert failed', auditErr.message);
+    }
+    revalidatePath('/admin/approvals');
+    revalidatePath('/admin/accounts');
+    redirect(
+      `/admin/users?grant_banner=${encodeURIComponent(`${who} is an admin, so a second admin must approve this reset in Approvals. Nothing was removed yet.`)}`,
+    );
+  }
+
+  const result = await resetTwoStepFor(admin, targetUserId);
+  if (!result.ok) {
+    const words =
+      result.reason === 'none'
+        ? `${who} has no two-step sign-in, so there was nothing to reset.`
+        : `Two-step sign-in was not reset. ${result.error}`;
+    redirect(`/admin/users?error=${encodeURIComponent(words)}`);
+  }
+  const { error: auditErr } = await admin.from('admin_audit_log').insert({
+    action: 'mfa_reset',
+    target_id: targetUserId,
+    actor_user_id: adminUserId,
+    reason,
+    metadata: {
+      target_email: target.email ?? null,
+      factors_removed: result.factorsRemoved,
+      sessions_revoked: result.sessionsRevoked,
+      sign_out_error: result.signOutError,
+    },
+  });
+  if (auditErr) console.error('[resetTwoStepSignIn] audit log insert failed', auditErr.message);
+  await emailTwoStepReset(target.email ?? null);
+  revalidatePath('/admin/accounts');
+  const signedOut = result.signOutError ? ` Signing them out failed (${result.signOutError}); use Sign out everywhere.` : '';
+  redirect(`/admin/users?grant_banner=${encodeURIComponent(`Two-step sign-in reset for ${who}. They can set it up again.${signedOut}`)}`);
 }
 
 /**

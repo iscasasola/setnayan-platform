@@ -97,6 +97,7 @@ export const APPROVAL_ACTION_AREA = {
   approve_payment_account_change: 'receiving_accounts',
   approve_retail_price_change: 'prices_promos',
   approve_plan_contents_change: 'prices_promos', // "like a price change" (owner 2026-11-13)
+  reset_admin_two_step: 'team', // it changes how an admin signs in (plan #8879 § 4.1)
 } as const satisfies Record<string, AdminArea>;
 
 export function areaForApprovalAction(actionType: string): AdminArea | null {

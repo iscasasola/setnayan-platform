@@ -161,3 +161,21 @@ export function unimplementedPromises(): readonly TwoAdminPromise[] {
 export function enforcedPromises(): readonly TwoAdminPromise[] {
   return TWO_ADMIN_PROMISES.filter((p) => p.actionType !== null);
 }
+
+/**
+ * ── BESIDE THE TABLE, NOT IN IT: RESETTING AN ADMIN'S TWO-STEP SIGN-IN ────────
+ * Two-step sign-in plan #8879 § 4.1 (owner GO 12 Dec 2026): a lost-phone reset of an ADMIN's two-step sign-in takes
+ * two admins; a non-admin's is one admin. It runs through the SAME two-admin flow as the rows above
+ * (`admin_approval_requests`, the approvals dispatcher, four-eyes claim, the owner's typed + 24 h path).
+ *
+ * WHY NOT A ROW OF `TWO_ADMIN_PROMISES`: that list is § 9.1 of the Vendor Agreement transcribed, and
+ * `the-two-admin-promise-is-tracked.test.ts` holds it word for word against the published help copy. The contract does
+ * not name this act, so a row would either fail that guard or put words in the contract. The controller's ruling
+ * (12 Dec): keep it in this file and reuse this file's shape, so the rule still has one home.
+ */
+export const RESET_ADMIN_TWO_STEP_ACTION = 'reset_admin_two_step' as const;
+
+/** Does resetting this person's two-step sign-in need a second admin? Only when the person holds an admin role. */
+export function twoStepResetNeedsTwoAdmins(targetIsAdmin: boolean): boolean {
+  return targetIsAdmin;
+}

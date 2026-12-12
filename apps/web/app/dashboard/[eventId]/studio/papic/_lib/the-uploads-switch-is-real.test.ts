@@ -214,6 +214,11 @@ test('8 · exactly three things record a capture — a fourth must answer for th
     // The route is thin now: its record lives in the seat lane, which the route and
     // the background-send landing (`/api/papic/landed`) both call — one path, not two.
     'lib/papic-upload/seat-lane.server.ts',
+    // ⏳ THE COUNTDOWN VIDEO (8 Dec 2026): adds photos BY HAND — and through the SAME gate. It records on the host's own
+    // camera (the seat Add photos uses), through the same `/api/upload` seat presign and the same `recordSeatCapture`,
+    // both of which ask `papicManualUploadsClosed` on that seat before anything is written; switched off, it is refused
+    // with `uploads_closed` and says so (`readable`, shared with Add photos). The OFF copy stays true.
+    'app/dashboard/[eventId]/memories/countdown/_components/countdown-upload.tsx',
   ];
 
   const found = execFileSync(

@@ -53,9 +53,9 @@ test('1 · the sheet: a GuestPopup mounted only while open, two topics, four dro
   for (const name of ['Show', '+1s', 'Group by', 'Sort']) {
     assert.match(SHEET, new RegExp(`<ChosenRow[\\s\\S]{0,80}name="${name.replace('+', '\\+')}"[\\s\\S]{0,60}line=\\{`), `${name} is not ONE dropdown with its one line`);
   }
-  // Five fixed dropdowns (Show, +1s, Invited to — 30 Nov, Group by, Sort) + the per-head services' one row shape (2026-11-12, drawn once per service)
-  // + the Look row (List · Map — 1 Dec 2026, simpler event dashboard G2) — each with its ⓘ.
-  assert.equal((SHEET.match(/about=\{\{ words: /g) ?? []).length, 7, 'a dropdown lost its ⓘ');
+  // Four fixed dropdowns (Show, +1s, Group by, Sort) + the Look row (List · Map — 1 Dec 2026, simpler event dashboard G2),
+  // each with its ⓘ. 🪑 Seat plan 2a (item 6): "Invited to" and the per-head services left for the Guests headline.
+  assert.equal((SHEET.match(/about=\{\{ words: /g) ?? []).length, 5, 'a dropdown lost its ⓘ');
   assert.match(SHEET, /<FormRow data="filter-look" name="Look" line=\{LOOK_LINE\} about=\{\{ words: LOOK_ABOUT \}\}/, 'the Look row (List · Map) left Show & sort');
   assert.match(SHEET, /Show &amp; sort/);
   assert.match(SHEET, /· \{applied\} applied/, 'the title does not say how many choices are applied');
@@ -63,7 +63,10 @@ test('1 · the sheet: a GuestPopup mounted only while open, two topics, four dro
   assert.match(PANEL, /showLabel=\{`Show \$\{formatCount\(shown\)\} \$\{shown === 1 \? 'guest' : 'guests'\}`\}/, '"Show N guests" is missing');
   assert.match(FRAME, /label=\{showLabel\} onClick=\{onClose\}/, 'the frame does not draw the "Show N" it is given');
   // 🎚 1 Dec 2026 (simpler event dashboard, G2): the look round moved INTO the sheet ("Look"), so the sheet is the row's round.
-  assert.match(SCREEN, /right=\{\[\{ node: filterSheet \}\]\}/, 'the List’s thumb row does not seat the sheet');
+  // 🔘 11 Dec 2026 (seat plan 2a, item 5): the sheet is the TOP row's round on the List; the thumb seats it only inside the
+  // seat plan's People step (whose top row is the plan's own).
+  assert.match(SCREEN, /\{gview === 'list' && !seatingPeople \? filterSheet : null\}/, 'the List’s top row does not seat the sheet');
+  assert.match(SCREEN, /right=\{seatingPeople \? \[\{ node: filterSheet \}\] : \[\]\}/, 'the People step’s thumb row does not seat the sheet');
 });
 
 test('2 · it only filters — no action inside', () => {
@@ -72,11 +75,14 @@ test('2 · it only filters — no action inside', () => {
 });
 
 test('3 · every option the old ≡ held is still offered', () => {
-  const list = guestsFilterOptions('list', NO_GUESTS_FILTER, { hasSides: true });
+  const list = guestsFilterOptions('list', NO_GUESTS_FILTER, { hasSides: true, seats: true });
   assert.deepEqual(list.filter((o) => o.group === 'Show').map((o) => o.label), GUESTS_SHOW.map((s) => s.label));
+  // 🪑 Seat plan 2a: "No seat yet" is offered only once the event has tables — with none it would always be everyone.
+  const noTables = guestsFilterOptions('list', NO_GUESTS_FILTER, { hasSides: true });
+  assert.deepEqual(noTables.filter((o) => o.group === 'Show').map((o) => o.label), GUESTS_SHOW.filter((s) => s.key !== 'noseat').map((s) => s.label));
   assert.deepEqual(list.filter((o) => o.group === 'Group by').map((o) => o.label), ROSTER_VIEWS.map((v) => v.label));
   assert.deepEqual(list.filter((o) => o.group === 'Sort').map((o) => o.label), GUESTS_SORTS.map((s) => s.label));
-  assert.match(SHEET, /of\('Show'\)\.concat\(asking \? \[\{ key: 'asking', label: asking\.label \}\] : \[\]\)/, '“Asking to join” left Show');
+  assert.match(SHEET, /of\('Show'\)\.map\(withCount\)\.concat\(asking \? \[\{ key: 'asking', label: asking\.label \}\] : \[\]\)/, '“Asking to join” left Show');
   assert.match(SHEET, /PLUS_ONE_FILTERS\.map\(/, 'the +1s choices are not the shipped ones');
   assert.equal(PLUS_ONE_FILTERS.length, 2);
   // A new Group by still clears the +1 narrowing: the sheet hands its picks to the screen's `pickFilter`.
@@ -90,7 +96,8 @@ test('4 · each action in its new home', () => {
   assert.match(SCREEN, /onAdd: writesOff \|\| gview !== 'list' \? undefined : addTypedOrSheet,/, 'the field is not the add');
   assert.match(SCREEN, /data-empty-ways=""[^>]*>\s*<TypedWays eventId=\{eventId\}/, 'the empty field lost From your people · Import a file');
   assert.doesNotMatch(SCREEN, /action=\{addMenu\}/, '＋ Add ▾ is back beside the field that adds');
-  assert.match(SCREEN, /label="Select" onClick=\{\(\) => setSelectMode\(true\)\} data-testid="guests-select"/, '☑ Select is not on the top row');
+  // 🔘 11 Dec 2026 (item 5): ☑ Select is the top row's grey round, and it FILLS while selecting (a second press leaves).
+  assert.match(SCREEN, /iconOnly\s+filled=\{selectMode\}\s+icon=\{SquareCheck\}\s+label="Select"[\s\S]{0,200}onClick=\{\(\) => \(selectMode \? leaveSelect\(\) : setSelectMode\(true\)\)\}\s+data-testid="guests-select"/, '☑ Select is not on the top row');
   assert.match(ROWS, /<DownloadExcelRow \/>/, 'Guests ⚙ has no Download as Excel');
 });
 

@@ -84,7 +84,7 @@ test('3 · the bottom nav shrinks to a pill — it is not slid away — and the 
   assert.match(rest, /visibility:\s*hidden;/, 'at rest the pill can take a tap or the focus');
   const nav = code('app/_components/nav/bottom-nav.tsx');
   assert.match(nav, /<button\s+type="button"\s+data-tuck-pill=""\s+aria-label="Show the menu bar"/);
-  assert.match(nav, /<NavShell current=\{activeIndex >= 0 \? items\[activeIndex\]!\.icon : undefined\}>/, 'the pill does not wear the lit tab’s icon');
+  assert.match(nav, /<NavShell current=\{litIndex >= 0 \? items\[litIndex\]!\.icon : undefined\}>/, 'the pill does not wear the lit tab’s icon (the address’s, or the one just pressed: a-tap-answers-at-once)');
   assert.match(nav, /<TuckPill Icon=\{current\} \/>/);
   assert.match(nav, /root\.setProperty\('--sn-tuck-k', \(h \/ w\)\.toFixed\(4\)\)/, 'the bar does not know how far to shrink');
 });

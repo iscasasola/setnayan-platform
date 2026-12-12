@@ -82,6 +82,7 @@ const jar = new Map<string, string>();
 // ── The small world: one public wedding, today, one seated guest ───────────
 const EVENT_ID = '00000000-0000-4000-8000-0000000000e1';
 const GUEST_ID = '00000000-0000-4000-8000-0000000000a1';
+const PLUS_ONE_ID = '00000000-0000-4000-8000-0000000000b2';
 const SLUG = 'maria-and-jose';
 const TOKEN = 'qr0harness0token00000000000000aa';
 const today = new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10); // Manila
@@ -120,6 +121,27 @@ const STORE: Record<string, Row[]> = {
       scan_tracking_opt_out: false,
       meal_preference: 'beef',
       mobile: '09170000000',
+      plus_one_allowed: false,
+      role: 'guest',
+    },
+    /* Ana brings Ben — a named plus-one seat row who is coming (lib/extra-seats.ts `companionNames`), so the pass's
+       "party of N" line has someone to count (find-seat's party line, held by lib/guest-hub-speed.test.ts). */
+    {
+      guest_id: PLUS_ONE_ID,
+      event_id: EVENT_ID,
+      qr_token: 'qr0harness0token00000000000000bb',
+      first_name: 'Ben',
+      last_name: 'Cruz',
+      display_name: 'Ben Cruz',
+      rsvp_status: 'attending',
+      plus_one_of_guest_id: GUEST_ID,
+      plus_one_name_confirmed_at: '2026-01-01T00:00:00Z',
+      created_at: '2026-01-01T00:00:00Z',
+      deleted_at: null,
+      custom_tags: [],
+      scan_tracking_opt_out: false,
+      meal_preference: null,
+      mobile: null,
       plus_one_allowed: false,
       role: 'guest',
     },
@@ -189,8 +211,33 @@ function outcomeOf(r: unknown): string {
   return `sha:${createHash('sha256').update(json).digest('hex').slice(0, 12)}`;
 }
 
-type ViewReport = { depth: number; calls: number; ms: number; outcome: string };
-async function view(run: () => Promise<unknown>): Promise<ViewReport> {
+/** The first value a prop named `key` holds anywhere in a rendered tree — what a page HANDED a component. */
+function propIn(node: unknown, key: string, seen = new WeakSet<object>()): unknown {
+  if (!node || typeof node !== 'object') return undefined;
+  if (seen.has(node)) return undefined;
+  seen.add(node);
+  if (Array.isArray(node)) {
+    for (const n of node) {
+      const hit = propIn(n, key, seen);
+      if (hit !== undefined) return hit;
+    }
+    return undefined;
+  }
+  const props = (node as { props?: Record<string, unknown> }).props;
+  if (!props || typeof props !== 'object') return undefined;
+  if (key in props && props[key] !== undefined) return props[key];
+  for (const v of Object.values(props)) {
+    const hit = propIn(v, key, seen);
+    if (hit !== undefined) return hit;
+  }
+  return undefined;
+}
+
+type ViewReport = { depth: number; calls: number; ms: number; outcome: string; facts?: Record<string, unknown> };
+async function view(
+  run: () => Promise<unknown>,
+  facts?: (returned: unknown) => Record<string, unknown>,
+): Promise<ViewReport> {
   let report: ViewReport = { depth: 0, calls: 0, ms: 0, outcome: '' };
   for (let round = 0; round < 2; round++) {
     viewMemo = new Map();
@@ -198,13 +245,17 @@ async function view(run: () => Promise<unknown>): Promise<ViewReport> {
     returned = 0;
     const t0 = performance.now();
     let outcome: string;
+    let seen: Record<string, unknown> | undefined;
     try {
-      outcome = outcomeOf(await run());
+      const returnedValue = await run();
+      outcome = outcomeOf(returnedValue);
+      seen = facts?.(returnedValue);
     } catch (error) {
       const e = error as { digest?: string; message?: string };
       outcome = `threw ${e.digest ?? e.message}`;
     }
-    report = { depth: Math.max(0, ...sent), calls: sent.length, ms: Math.round(performance.now() - t0), outcome };
+    const ms = Math.round(performance.now() - t0);
+    report = { depth: Math.max(0, ...sent), calls: sent.length, ms, outcome, ...(seen ? { facts: seen } : {}) };
   }
   return report;
 }
@@ -259,10 +310,14 @@ async function main() {
         }),
       );
     }),
-    findSeat: await view(async () => {
-      holdingThePass();
-      return findSeat({ params: Promise.resolve({ slug: SLUG }), searchParams: Promise.resolve({}) });
-    }),
+    findSeat: await view(
+      async () => {
+        holdingThePass();
+        return findSeat({ params: Promise.resolve({ slug: SLUG }), searchParams: Promise.resolve({}) });
+      },
+      // What the seated guest's door pass prints as their party (`pass.partyLine`).
+      (page) => ({ party: (propIn(page, 'pass') as { partyLine?: string | null } | undefined)?.partyLine ?? null }),
+    ),
     findSeatStranger: await view(async () => {
       jar.clear();
       return findSeat({ params: Promise.resolve({ slug: SLUG }), searchParams: Promise.resolve({}) });

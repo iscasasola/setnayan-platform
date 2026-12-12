@@ -39,7 +39,7 @@ const SP_FRAME_BOX = 'h-full min-h-0 px-[10px] [&>*]:h-full [&>*]:min-h-0 [&>*]:
  */
 export const STAGE_STYLE_GROUPS = ['Layout', 'Background', 'Words', 'Extras ◆'] as const;
 /** The key to the ◆ beside a look, Colour, Size or Width: Event Pro, tried free here, asked for at ✓ Apply. */
-export const STAGE_PRO_KEY = '◆ Event Pro · try it here, asked for at ✓ Apply';
+export const STAGE_PRO_KEY = '◆ Event Pro · try it here, asked for at ✓ Done';
 const STAGE_STYLE_GROUP_HEAD = 'flex-none px-[12px] pb-1 pt-2 text-[13px] font-semibold text-[var(--sp-ink)]';
 
 export function StageStyle({ look, background, rows = false, frame = false }: { look: ReactNode; background: ReactNode; arrange?: ReactNode; rows?: boolean; frame?: boolean }) {

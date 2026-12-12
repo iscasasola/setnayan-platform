@@ -15,7 +15,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import type { PGlite } from '@electric-sql/pglite';
 import { createReplayedDb, setAuthUid, type ReplayResult } from './replay-migrations';
-import { giveShopARegistrationNumber } from './shop-registration-fixture';
+import { acceptBranchForTest, giveShopARegistrationNumber } from './shop-registration-fixture';
 import { insertLiveCard } from './live-card-fixture';
 
 let replay: ReplayResult;
@@ -96,6 +96,8 @@ before(async () => {
       [F.shop],
     )
   ).rows[0]!.b;
+  // One request at a time (owner 8 Dec 2026): Makati is accepted, so the shop may open Quezon City later.
+  await acceptBranchForTest(db, F.makati);
   F.elsewhereBranch = (
     await db.query<{ b: string }>(
       `INSERT INTO public.vendor_branches (parent_vendor_profile_id, branch_label, branch_city, branch_radius_km)

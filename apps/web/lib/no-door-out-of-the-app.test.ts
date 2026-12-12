@@ -133,6 +133,14 @@ const STAFF_OR_SHOP_OWN_TREES: ReadonlyArray<{ prefix: string; why: string }> = 
       'by app/dev/open-shop-lab/the-lab-never-ships.test.ts). Never a couple\'s or the public\'s page.',
   },
   {
+    prefix: 'app/dev/branch-requests-lab/',
+    why:
+      "The branch requests' dev lab (owner 8 Dec 2026, papers first) — it draws the shop's OWN Where you work card and " +
+      "the admin's OWN Branch requests (from /admin/verify, whose actions reach a shop's papers) from fixtures, and " +
+      'refuses to render in production (`notFound()`, pinned by app/dev/branch-requests-lab/the-lab-never-ships.test.ts). ' +
+      'Never a couple\'s or the public\'s page.',
+  },
+  {
     prefix: 'app/dev/spotlight-lab/',
     why:
       "The spotlight tours' dev lab — it draws the supplier's OWN Today and Customers through " +

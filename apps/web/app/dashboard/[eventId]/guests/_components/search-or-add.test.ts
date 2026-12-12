@@ -133,8 +133,9 @@ test('the same ways — ONE list, the imported openers — at the List’s empty
   // List's ＋ Add ▾ is gone. Type a name = the field (🔍 → ＋, `field.onAdd`); the other ways stand above the EMPTY field
   // while it has the cursor (`data-empty-ways`, the same `TypedWays` → `AddDoors`) and in the typed results.
   // 🎚 20 Nov (Guests redesign § 8): nothing ever after Show & sort. Since 1 Dec 2026 (simpler event dashboard, G2) the
-  // look round left the List's row for Show & sort's "Look", so Show & sort is the row's one round.
-  assert.match(SCREEN, /name="guests"\s+field=\{field\}\s+right=\{\[\{ node: filterSheet \}\]\}\s*\/>/, 'the List’s thumb row seats something after Show & sort');
+  // look round left the List's row for Show & sort's "Look", so Show & sort is the row's one round. 🪑 Seat plan 2a (item 5):
+  // Show & sort moved up to the ONE tool row; it stays here, alone after the field, only inside the plan's People step.
+  assert.match(SCREEN, /name="guests"\s+field=\{field\}\s+right=\{seatingPeople \? \[\{ node: filterSheet \}\] : \[\]\}\s*\/>/, 'the List’s thumb row seats something after Show & sort');
   assert.match(SCREEN, /onAdd: writesOff \|\| gview !== 'list' \? undefined : addTypedOrSheet,/, 'the field is not the add');
   assert.match(SCREEN, /\{fieldOn && !waysAway && !q && gview === 'list' && !selectMode && !writesOff \? \(\s*<div className=\{styles\.emptyWays\} data-empty-ways="" onPointerDown=\{holdFocus\} onMouseDown=\{holdFocus\}>\s*<TypedWays eventId=\{eventId\}/, 'the empty field does not offer the other ways');
   assert.match(SCREEN, /<AddDoors eventId=\{eventId\} rows \/>/, 'the ways are not the shipped doors');

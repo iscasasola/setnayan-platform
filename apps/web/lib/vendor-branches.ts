@@ -113,10 +113,34 @@ export function branchAutoRadiusKm(): number {
   return BRANCH_RADIUS_MAX_KM;
 }
 
-export type BranchStatus = 'active' | 'pending_payment' | 'expired' | 'cancelled';
+/**
+ * 🏬 THE BRANCH'S REVIEW (owner 8 Dec 2026, "papers first, one at a time"; specs DECISION_LOG 98710c0d + 3d7a9e9b).
+ * A branch is born a `draft` (the supplier adds its own Business Permit and BIR 2303), is `waiting` once sent,
+ * comes back `sent_back` with a reason, and is `accepted` only by a Setnayan admin — the ONLY review state in which
+ * it is live. The SQL column `vendor_branches.review_state` holds the same four words (migration 20271381219862).
+ */
+export const BRANCH_REVIEW_STATES = ['draft', 'waiting', 'sent_back', 'accepted'] as const;
+export type BranchReviewState = (typeof BRANCH_REVIEW_STATES)[number];
+
+/** A stored word that is not one of the four reads as a draft — never as accepted. */
+export function parseBranchReviewState(v: unknown): BranchReviewState {
+  return (BRANCH_REVIEW_STATES as readonly unknown[]).includes(v) ? (v as BranchReviewState) : 'draft';
+}
+
+export type BranchStatus =
+  | 'active'
+  | 'draft'
+  | 'waiting'
+  | 'sent_back'
+  | 'pending_payment'
+  | 'expired'
+  | 'cancelled';
 
 /**
  * The ONE question every branch surface asks: may this branch be USED?
+ *
+ * 🏬 Owner 8 Dec 2026: only an ACCEPTED branch is `active` — `deriveBranchStatus` never answers `active` for a
+ * draft, a waiting or a sent-back branch, so this one test holds the papers rule everywhere it is asked.
  *
  * Owner-ruled 2026-08-28, one word — **"paid"**. A branch is a paid add-on, so
  * nothing it unlocks happens before the fee is in and the 28-day window is
@@ -136,7 +160,7 @@ export function branchIsUsable(status: BranchStatus): boolean {
 
 /** The refusal a vendor reads when they try to file a card under an unpaid branch. */
 export const BRANCH_NOT_ACTIVE_MESSAGE =
-  'That branch is not active yet. Pay its fee and we will switch it on \u2014 until then, file this under your main location.';
+  'That branch is not active yet \u2014 until then, file this under your main location.';
 
 export type BranchAssignment =
   | { ok: true; branchId: string | null }
@@ -198,7 +222,8 @@ export type VendorBranchRow = {
   branch_id: string;
   parent_vendor_profile_id: string;
   branch_label: string;
-  branch_city: string;
+  /** Null while the branch is a draft: the city comes from its own permit (owner 8 Dec 2026). */
+  branch_city: string | null;
   branch_radius_km: number;
   branch_latitude: number | null;
   branch_longitude: number | null;
@@ -208,6 +233,12 @@ export type VendorBranchRow = {
   included_in_plan: boolean;
   created_at: string;
   cancelled_at: string | null;
+  /** 🏬 The review (owner 8 Dec 2026): draft · waiting · sent_back · accepted. */
+  review_state: BranchReviewState;
+  review_submitted_at: string | null;
+  reviewed_at: string | null;
+  /** The send-back reason the supplier reads; null otherwise. */
+  review_reason: string | null;
 };
 
 export type VendorBranchView = VendorBranchRow & {
@@ -231,11 +262,15 @@ type LatestOrder = {
  * (no cron / no sweep needed). `nowMs` is the comparison clock.
  */
 export function deriveBranchStatus(
-  branch: Pick<VendorBranchRow, 'cancelled_at'> & { included_in_plan?: boolean | null },
+  branch: Pick<VendorBranchRow, 'cancelled_at'> & { included_in_plan?: boolean | null; review_state: unknown },
   order: LatestOrder | undefined,
   nowMs: number,
 ): BranchStatus {
   if (branch.cancelled_at) return 'cancelled';
+  // 🏬 Papers first (owner 8 Dec 2026): a branch Setnayan has not accepted is its review state — never live, whatever
+  // its plan or its order says. An unknown word reads as a draft (`parseBranchReviewState`), never as accepted.
+  const review = parseBranchReviewState(branch.review_state);
+  if (review !== 'accepted') return review;
   // 📐 An INCLUDED branch (owner 2026-11-04, "branches 0,0,3,10") is live with no order — it is part of the plan, and
   // it stays live after a downgrade (a shop keeps what it has). `=== true` so a row read without the column is paid.
   if (branch.included_in_plan === true) return 'active';
@@ -311,12 +346,15 @@ export async function fetchVendorBranches(
   const { data, error } = await supabase
     .from('vendor_branches')
     .select(
-      'branch_id,parent_vendor_profile_id,branch_label,branch_city,branch_radius_km,branch_latitude,branch_longitude,branch_address,branch_subscription_active,included_in_plan,created_at,cancelled_at',
+      'branch_id,parent_vendor_profile_id,branch_label,branch_city,branch_radius_km,branch_latitude,branch_longitude,branch_address,branch_subscription_active,included_in_plan,created_at,cancelled_at,review_state,review_submitted_at,reviewed_at,review_reason',
     )
     .eq('parent_vendor_profile_id', vendorProfileId)
     .order('created_at', { ascending: true });
   if (error) throw new Error(`fetchVendorBranches failed: ${error.message}`);
-  const branches = (data ?? []) as VendorBranchRow[];
+  const branches = ((data ?? []) as unknown as VendorBranchRow[]).map((b) => ({
+    ...b,
+    review_state: parseBranchReviewState(b.review_state),
+  }));
   if (branches.length === 0) return [];
 
   // Direction on a read error: KEEP LISTING THE BRANCHES. This is the shop's
@@ -355,9 +393,11 @@ export type PublicVendorBranch = {
  *
  * 🔒 THREE DELIBERATE NARROWINGS, all of them the point of this function:
  *
- * 1. **PAID AND LIVE ONLY.** `branchIsUsable` is the gate, so an unpaid,
- *    lapsed or cancelled branch is not a public claim about where this shop
- *    works.
+ * 1. **ACCEPTED AND LIVE ONLY.** `branchIsUsable` is the gate, so a branch
+ *    whose papers Setnayan has not accepted (owner 8 Dec 2026), an unpaid,
+ *    lapsed or cancelled one is not a public claim about where this shop works.
+ *    The read itself asks for accepted rows only, so a request never leaves
+ *    the database for a public page.
  * 2. **NAME AND CITY ONLY.** The street address, the pin, the service radius,
  *    the parent id and the internal `branch_subscription_active` flag are
  *    never projected. A customer needs to know the shop is in their city; the
@@ -379,8 +419,9 @@ export async function fetchPublicVendorBranches(
 ): Promise<PublicVendorBranch[]> {
   const { data, error } = await reader
     .from('vendor_branches')
-    .select('branch_id,branch_label,branch_city,included_in_plan,cancelled_at,created_at')
+    .select('branch_id,branch_label,branch_city,included_in_plan,cancelled_at,created_at,review_state')
     .eq('parent_vendor_profile_id', vendorProfileId)
+    .eq('review_state', 'accepted')
     .is('cancelled_at', null)
     .order('created_at', { ascending: true });
   if (error || !data) {
@@ -388,7 +429,7 @@ export async function fetchPublicVendorBranches(
     return [];
   }
   const rows = data as unknown as Array<
-    Pick<VendorBranchRow, 'branch_id' | 'branch_label' | 'branch_city' | 'cancelled_at' | 'included_in_plan'>
+    Pick<VendorBranchRow, 'branch_id' | 'branch_label' | 'branch_city' | 'cancelled_at' | 'included_in_plan' | 'review_state'>
   >;
   if (rows.length === 0) return [];
 
@@ -405,10 +446,19 @@ export async function fetchPublicVendorBranches(
   }
 
   return rows
-    .filter((r) => branchIsUsable(deriveBranchStatus(r, latest.get(r.branch_id), nowMs)))
+    .filter((r) => branchIsUsable(deriveBranchStatus(r, latest.get(r.branch_id), nowMs)) && Boolean(r.branch_city))
     .map((r) => ({
       branchId: r.branch_id,
       branchLabel: r.branch_label,
-      branchCity: r.branch_city,
+      branchCity: r.branch_city as string,
     }));
+}
+
+/**
+ * 🏬 ONE BRANCH AT A TIME (owner 8 Dec 2026: "they cannot open another branch until that branch has been accepted").
+ * The shop's one branch that is neither cancelled nor accepted — its request — or null. The database holds the same
+ * rule (`vendor_branches_one_request_at_a_time`); this is the screen's answer to "may I add one?".
+ */
+export function branchRequestOf<B extends Pick<VendorBranchRow, 'cancelled_at' | 'review_state'>>(branches: readonly B[]): B | null {
+  return branches.find((b) => !b.cancelled_at && parseBranchReviewState(b.review_state) !== 'accepted') ?? null;
 }

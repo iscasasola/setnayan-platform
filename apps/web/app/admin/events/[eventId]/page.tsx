@@ -1,8 +1,21 @@
 import { FACE_MODE_ERROR, FACE_MODE_NOTICE } from '@/lib/admin/face-mode-notices';
 import { readEventTypeNames, type EventTypeName } from '@/lib/admin/event-type-names.server';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { after } from 'next/server';
-import { QrCode, ScanFace, Undo2, UserCheck } from 'lucide-react';
+import {
+  Archive,
+  ArchiveRestore,
+  Eye,
+  Pencil,
+  QrCode,
+  RotateCw,
+  ScanFace,
+  Send,
+  Trash2,
+  Undo2,
+  UserCheck,
+} from 'lucide-react';
 import { Badge } from '@/app/_components/badge';
 import { ActionButton } from '@/components/action-button';
 import {
@@ -19,7 +32,26 @@ import {
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { ConfirmForm } from '@/app/_components/confirm-form';
 import { ConsoleTable } from '@/app/admin/_components/console-table';
-import { setEventFaceMode } from '@/app/admin/events/actions';
+import { deleteEvent, setEventFaceMode } from '@/app/admin/events/actions';
+import { adminFindAndHelp } from '@/app/admin/find-and-help-actions';
+import { ViewAsControl } from '@/app/admin/_components/view-as-control';
+import { ActSheet } from './_components/act-sheet';
+import { GuestSheet } from './_components/guest-sheet';
+import { TypedField } from './_components/typed-field';
+import { logGuestSheetOpened, readEventHelp } from '@/lib/admin-help/event.server';
+import {
+  DELETE_REASONS,
+  EVENT_DELETE_ERROR,
+  EVENT_HELP_ERROR,
+  EVENT_HELP_NOTICE,
+  GUEST_FIX_REASONS,
+  REPLY_WORDS,
+  SETTINGS_REASONS,
+  deleteConsequence,
+  foldOfCode,
+  gbWords,
+} from '@/lib/admin-help/event';
+import { WHO_CAN_VIEW, whoCanViewLabel } from '@/lib/event-visibility';
 import { requireAdmin } from '@/lib/admin/require-admin';
 import { logAdminDataAccess } from '@/lib/admin-data-access';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -35,9 +67,20 @@ import { readAdminEventScans } from '@/lib/supplier-scan.server';
 import { SupplierScansAdmin } from './_components/supplier-scans-admin';
 import { CopyButton } from '@/app/_components/copy-button';
 import { SearchBox } from '@/app/_components/search-box';
-import { DOOR_ERROR, DOOR_NOTICE, REISSUE_REASONS, cleanDoorFind, isDoorToastOutcome } from '@/lib/admin-guest-door';
+import {
+  DOOR_AREA,
+  DOOR_ERROR,
+  DOOR_LEVEL,
+  DOOR_NOTICE,
+  REISSUE_REASONS,
+  cleanDoorFind,
+  doorNameFilter,
+  doorSearchWords,
+  isDoorToastOutcome,
+} from '@/lib/admin-guest-door';
+import { adminCanRefusal } from '@/lib/admin/can.server';
 import { DoorToast } from './_components/door-toast';
-import { readGuestInvitationLink } from '@/lib/admin-guest-door.server';
+import { LINK_NOT_YOURS, readGuestInvitationLink } from '@/lib/admin-guest-door.server';
 import { NOT_TAKING_CHANGES, SCHEDULE_MARK_COLUMNS, marksByShop, markDay, timesMarkOf } from '@/lib/supplier-schedule-marks';
 import { adminWhereLine, whereChaptersFrom, type WhereBlockRow, type WhereRequestRow } from '@/lib/supplier-where';
 
@@ -61,8 +104,15 @@ export const dynamic = 'force-dynamic';
  *
  * 📇 THE EVENT RECORD (owner 14 Nov 2026, "Yes, queue the builds" — the approved 13 Nov drawing
  * `Setnayan-specs/prototypes/admin_pub/people.html`, screen `event`): the head, the facts, the hosts, then one fold
- * each — Guest list (Reopen) · Face tagging · Suppliers (who each counts · schedule · scans). Force-delete stays on the
- * Events list, where its paid-supplier and money reads word the consequence.
+ * each — Guest list (Reopen) · Face tagging · Suppliers (who each counts · schedule · scans).
+ *
+ * 🧰 FIND AND HELP ANYONE (owner 11 Dec 2026, rulings 19–26; drawing board 4 `record-event.html`): View as host in
+ * the head; Check in and Undo at once (the status line is the toast and carries the opposite act); a guest opens as a
+ * sheet (`?guest=`), contact shown there only and every opening logged; send the invite again, fix a name, group or
+ * reply, restore removed guests; Settings (address · who can see the Event Hub · archive · subdomain order); Photos
+ * and jobs (photo space today · Drive copies · recap video); and Danger: Delete event, moved here from the Events list
+ * with a reason and the typed name. Every new write posts to `adminFindAndHelp` (`lib/admin-help/event.server.ts`),
+ * except Delete, which stays the one `deleteEvent`. The new reads are ONE parallel reader, `readEventHelp`.
  *
  * PRIVACY WALL: face data here is a yes/no per guest, read as `guest_id` only.
  * No descriptor, no selfie asset, no quality score ever leaves the database.
@@ -81,6 +131,7 @@ const NOTICE: Record<string, string> = {
     'Guest list reopened. The hosts can add, remove and change replies again; it stays open until a host presses Finalize.',
   ...FACE_MODE_NOTICE,
   ...DOOR_NOTICE,
+  ...EVENT_HELP_NOTICE,
 };
 const ERROR: Record<string, string> = {
   missing_event: 'No event was named, so nothing changed.',
@@ -91,6 +142,8 @@ const ERROR: Record<string, string> = {
     'The reopen did not land — the row came back still finalized. Reload and check before trying again.',
   ...FACE_MODE_ERROR,
   ...DOOR_ERROR,
+  ...EVENT_HELP_ERROR,
+  ...EVENT_DELETE_ERROR,
 };
 
 /** Door rows shown for one search — a name search, never the whole list with buttons. */
@@ -105,7 +158,18 @@ function fmtDate(v: string | null | undefined): string {
 
 type Props = {
   params: Promise<{ eventId: string }>;
-  searchParams: Promise<{ saved?: string; error?: string; find?: string; guest?: string; door?: string }>;
+  searchParams: Promise<{
+    saved?: string;
+    error?: string;
+    find?: string;
+    guest?: string;
+    /** Drive copies · Try again: what landed, what failed, what still waits. */
+    up?: string;
+    down?: string;
+    left?: string;
+    /** The Door's toast outcome (check in / undo / already). */
+    door?: string;
+  }>;
 };
 
 type FaceRow = {
@@ -130,7 +194,7 @@ export default async function AdminEventPage({ params, searchParams }: Props) {
   const eventRead = await admin
     .from('events')
     .select(
-      'event_id, public_id, display_name, event_type, event_date, archived, papic_face_mode, face_tagging_declined_by_couple, guest_count_locked_at, final_pax, guest_list_edit_deadline',
+      'event_id, public_id, display_name, event_type, event_date, archived, slug, landing_page_visibility, papic_face_mode, face_tagging_declined_by_couple, guest_count_locked_at, final_pax, guest_list_edit_deadline',
     )
     .eq(byPublicId ? 'public_id' : 'event_id', id)
     .maybeSingle();
@@ -151,6 +215,13 @@ export default async function AdminEventPage({ params, searchParams }: Props) {
   const eventId = ev.event_id as string;
   // 🧮 Leaves now, read below — it needs no other answer.
   const serviceCountsRead = readEventServiceCounts(admin, eventId);
+  // 👤 The guest sheet opens on `?guest=<id>` — but not on a Door landing, whose status line already names the guest.
+  const sheetGuestId =
+    sp.guest && UUID_RE.test(sp.guest) && !(sp.saved && sp.saved in DOOR_NOTICE) && !(sp.error && sp.error in DOOR_ERROR)
+      ? sp.guest
+      : null;
+  // 🧰 Every read the help parts of the record need, in parallel, each with its own honest null (readEventHelp).
+  const helpRead = readEventHelp(admin, eventId, sheetGuestId);
 
   // ── hosts ───────────────────────────────────────────────────────────────
   const membersRead = await admin
@@ -231,15 +302,15 @@ export default async function AdminEventPage({ params, searchParams }: Props) {
       : new Set(enrolRows.map((r) => r.guest_id as string));
 
   // ── 🚪 the door: who is checked in (lib/admin-guest-door.ts) ──────────────
-  const checkinsRead = await admin
+  // The summary is a COUNT (head only), so an event past any row cap still says the true number. The per-guest times
+  // are read below, only for the guests a search found (an unranged read went dead past 1,000 check-ins).
+  const checkinsCountRead = await admin
     .from('guest_checkins')
-    .select('guest_id, checked_in_at', { count: 'exact' })
+    .select('guest_id', { count: 'exact', head: true })
     .eq('event_id', eventId);
-  if (checkinsRead.error) logQueryError('admin/events/[eventId]:checkins', checkinsRead.error);
-  const checkedInAt: Map<string, string> | null =
-    checkinsRead.error || !checkinsRead.data || (checkinsRead.count ?? -1) !== checkinsRead.data.length
-      ? null
-      : new Map(checkinsRead.data.map((r) => [r.guest_id as string, r.checked_in_at as string]));
+  if (checkinsCountRead.error) logQueryError('admin/events/[eventId]:checkins count', checkinsCountRead.error);
+  const checkedInCount: number | null =
+    checkinsCountRead.error || checkinsCountRead.count === null ? null : checkinsCountRead.count;
 
   // ── booked suppliers and their schedule marks (🔒 CHANGE LOCK, audit D7) ─────
   // Read-only: which booked shop LOCKED their part (a host's change is refused), confirmed their times, or saw a
@@ -351,18 +422,88 @@ export default async function AdminEventPage({ params, searchParams }: Props) {
   // 🚪 The door: a name search narrows the guests to act on; the new link is shown only right after a reissue.
   const find = cleanDoorFind(sp.find);
   const findLower = find.toLowerCase();
-  const doorMatches =
-    find.length >= 2 && faceRows !== null ? faceRows.filter((g) => g.name.toLowerCase().includes(findLower)) : null;
+  // The search runs on the SERVER over every guest of the event — never over the first GUEST_CAP rows the face list
+  // reads, which said "no guest matches" for a guest who was on a big list. Every word must be in some part of the name.
+  const doorWords = find.length >= 2 ? doorSearchWords(find) : [];
+  const doorRead = doorWords.length
+    ? await admin
+        .from('guests')
+        .select('guest_id, display_name, name_prefix, first_name, middle_name, last_name, name_suffix', { count: 'exact' })
+        .eq('event_id', eventId)
+        .is('deleted_at', null)
+        .or(doorNameFilter(doorWords))
+        .order('created_at', { ascending: true })
+        .limit(DOOR_MATCH_CAP)
+    : null;
+  if (doorRead?.error) logQueryError('admin/events/[eventId]:door search', doorRead.error);
+  // null = no search typed; 'unread' = the search was refused (said so, never "no guest matches").
+  const doorMatches: { rows: Array<{ guest_id: string; name: string }>; total: number } | 'unread' | null =
+    doorRead === null
+      ? null
+      : doorRead.error || doorRead.count === null
+        ? 'unread'
+        : {
+            rows: (doorRead.data ?? []).map((g) => ({
+              guest_id: g.guest_id as string,
+              name: guestFullName(g, 'full') ?? 'Unnamed guest',
+            })),
+            total: doorRead.count,
+          };
+  // Check-in times for the guests found — the rows the Door acts on. A refused read hides the buttons (unknown ≠ no).
+  const doorIds = doorMatches && doorMatches !== 'unread' ? doorMatches.rows.map((g) => g.guest_id) : [];
+  const rowCheckinsRead = doorIds.length
+    ? await admin.from('guest_checkins').select('guest_id, checked_in_at').eq('event_id', eventId).in('guest_id', doorIds)
+    : { data: [] as Array<{ guest_id: string; checked_in_at: string }>, error: null };
+  if (rowCheckinsRead.error) logQueryError('admin/events/[eventId]:checkins of the found guests', rowCheckinsRead.error);
+  const checkedInAt: Map<string, string> | null = rowCheckinsRead.error
+    ? null
+    : new Map((rowCheckinsRead.data ?? []).map((r) => [r.guest_id as string, r.checked_in_at as string]));
+  // 🔒 The Door's buttons draw only for an admin who may press them — the action's own check, failing closed.
+  const doorRefused = await adminCanRefusal(DOOR_AREA, DOOR_LEVEL).then(
+    (refusal) => refusal !== null,
+    () => true,
+  );
   const reissuedGuestId =
     sp.saved === 'guest_qr_reissued' && sp.guest && UUID_RE.test(sp.guest) ? sp.guest : null;
   const reissuedName = reissuedGuestId ? (faceRows?.find((g) => g.guest_id === reissuedGuestId)?.name ?? 'this guest') : null;
-  const newLink = reissuedGuestId ? await readGuestInvitationLink(eventId, reissuedGuestId) : null;
+  /* 🔒 The new link shows only to an admin with the Door's own area (help · basic, the same gate as the reissue action)
+     AND only right after THEIR OWN reissue (`readGuestInvitationLink` checks guest_qr_rotations). The address alone is
+     a hint anyone can type (post-merge review of #8982, 12 Dec 2026). 🔒 lib/admin-door-link-only-after-own-reissue.test.ts */
+  const doorLinkAllowed = reissuedGuestId || sheetGuestId ? (await adminCanRefusal(DOOR_AREA, DOOR_LEVEL)) === null : false;
+  const linkRead =
+    reissuedGuestId && doorLinkAllowed ? await readGuestInvitationLink(eventId, reissuedGuestId, adminUserId) : LINK_NOT_YOURS;
+  const newLink = linkRead === LINK_NOT_YOURS ? null : linkRead;
+  const showReissuedLink = reissuedGuestId !== null && linkRead !== LINK_NOT_YOURS;
+  // The guest sheet's link obeys the same lock: the gate, then THIS admin's own reissue (#9017).
+  const sheetLinkRead =
+    sheetGuestId && doorLinkAllowed ? await readGuestInvitationLink(eventId, sheetGuestId, adminUserId) : LINK_NOT_YOURS;
+  const sheetLink = sheetLinkRead === LINK_NOT_YOURS ? null : sheetLinkRead;
+  const help = await helpRead;
+  // Ruling 20: the guest sheet shows an email and a mobile — every opening is one audit row, after the response.
+  const sheet = sheetGuestId ? help.guest : undefined;
+  if (sheetGuestId && sheet && sheet !== 'missing') {
+    after(() => logGuestSheetOpened(admin, { adminUserId, eventId, guestId: sheetGuestId }));
+  }
+  const openFold = foldOfCode(sp.saved ?? sp.error);
+  const helpHidden = { event_id: eventId };
+  const sheetClose = `/admin/events/${encodeURIComponent(eventId)}${find ? `?find=${encodeURIComponent(find)}` : ''}#door`;
+  const doorHref = (guestId: string) =>
+    `/admin/events/${encodeURIComponent(eventId)}?${new URLSearchParams({ ...(find ? { find } : {}), guest: guestId }).toString()}#door`;
+  const slug = (ev.slug as string | null) ?? null;
+  const visibility = (ev.landing_page_visibility as string | null) ?? 'private';
+  const deleteWords = deleteConsequence({ paidSuppliers: help.paidSuppliers, setnayanMoney: help.setnayanMoney });
+  const driveLine =
+    sp.saved === 'help_drive_retried'
+      ? ` ${sp.up ?? '0'} landed · ${sp.down ?? '0'} failed · ${sp.left ?? '0'} still waiting.`
+      : '';
   const doorSummary =
-    checkedInAt === null ? `${COULD_NOT_LOAD} check-ins` : `${formatCount(checkedInAt.size)} checked in`;
+    checkedInCount === null ? `${COULD_NOT_LOAD} check-ins` : `${formatCount(checkedInCount)} checked in`;
   // ⚡ Check in / undo landed: the Door's toast says it, with Undo (lib/admin-guest-door.ts · DOOR_TOAST).
   const doorToastOutcome = isDoorToastOutcome(sp.door) && sp.guest && UUID_RE.test(sp.guest) ? sp.door : null;
   const doorToastName = doorToastOutcome
-    ? (faceRows?.find((g) => g.guest_id === sp.guest)?.name ?? 'The guest')
+    ? ((doorMatches && doorMatches !== 'unread' ? doorMatches.rows.find((g) => g.guest_id === sp.guest)?.name : undefined) ??
+      faceRows?.find((g) => g.guest_id === sp.guest)?.name ??
+      'The guest')
     : null;
   const fmtTime = (iso: string) =>
     new Date(iso).toLocaleString('en-PH', { timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short' });
@@ -371,6 +512,39 @@ export default async function AdminEventPage({ params, searchParams }: Props) {
   const guestSummary = `${closed ? 'Finalized' : 'Open'} · ${countCell(totalRead)} guests`;
   const supplierSummary =
     supplierLocks === null ? COULD_NOT_LOAD : `${formatCount(supplierLocks.length)} booked`;
+
+  /** Replace QR keeps its confirm and its tapped reason (it cannot be undone). The reasons join the form by `form=`
+   *  because the dialog renders outside it. Tapped, not typed; the first is picked so a reason always goes. */
+  // No Help & messages scope: no Replace QR, on the Door row or the guest sheet (the action refuses it too).
+  const replaceQrForm = (guestId: string, guestName: string, prefix: string, findBack = '') =>
+    doorRefused ? null : (
+    <ConfirmForm
+      action={setEventFaceMode}
+      formId={`${prefix}-${guestId}`}
+      title="Replace this guest's QR?"
+      confirmLabel="Replace QR"
+      message={
+        <>
+          <p>{guestName}&rsquo;s old code and links stop working at once. Their reply and seat do not change. You send them the new link.</p>
+          <fieldset className="mt-3">
+            <legend className="text-sm text-ink">Why</legend>
+            {REISSUE_REASONS.map((r, i) => (
+              <label key={r} className="flex min-h-11 items-center gap-2 text-sm text-ink">
+                <input type="radio" form={`${prefix}-${guestId}`} name="reason" value={r} defaultChecked={i === 0} />
+                {r}
+              </label>
+            ))}
+          </fieldset>
+        </>
+      }
+    >
+      <input type="hidden" name="event_id" value={eventId} />
+      <input type="hidden" name="intent" value="guest_reissue_qr" />
+      <input type="hidden" name="guest_id" value={guestId} />
+      <input type="hidden" name="find" value={findBack} />
+      <ActionButton tone="danger" icon={<QrCode aria-hidden strokeWidth={1.9} />} label="Replace QR" type="submit" />
+    </ConfirmForm>
+  );
 
   return (
     <main className="mx-auto w-full max-w-[760px] px-4 py-6 sm:px-6">
@@ -381,10 +555,13 @@ export default async function AdminEventPage({ params, searchParams }: Props) {
         name={name}
         badges={<Badge tone={ev.archived ? 'quiet' : 'ok'}>{ev.archived ? 'Archived' : 'Active'}</Badge>}
       />
+      {/* 👁 View as host (ruling 26) — built by the view-as half of this build; mounted here, where the drawing puts it. */}
+      <ViewAsControl kind="host" targetId={eventId} name={name} />
 
       {notice ? (
         <p role="status" className="my-2 rounded-lg bg-success-100 p-3 text-sm text-success-800">
           {notice}
+          {driveLine}
         </p>
       ) : null}
       {failure ? (
@@ -425,7 +602,7 @@ export default async function AdminEventPage({ params, searchParams }: Props) {
       </RecordSection>
 
       <RecordFolds>
-        <RecordFold title="Guest list" anchor="guests" summary={guestSummary}>
+        <RecordFold title="Guest list" anchor="guests" summary={guestSummary} defaultOpen={openFold === 'guests'}>
           <RecordFacts
             items={[
               ['Guests', countCell(totalRead)],
@@ -452,6 +629,54 @@ export default async function AdminEventPage({ params, searchParams }: Props) {
             <ActionButton tone="warn" icon={<Undo2 aria-hidden strokeWidth={1.9} />} label="Reopen guest list" type="submit" />
           </ConfirmForm>
         ) : null}
+
+          {/* ↩ Removed guests · Restore (ruling 22) — through the host's own restore (`restore_deleted_guests`). */}
+          <RecordSection label="Removed guests">
+            {help.removed === null ? (
+              <p role="alert" className="text-sm text-mulberry">
+                {COULD_NOT_LOAD} the removed guests — the read was refused, so this is not &ldquo;none&rdquo;.
+              </p>
+            ) : help.removed.total === 0 ? (
+              <RecordEmpty>Verified: no guest has been removed from this list.</RecordEmpty>
+            ) : (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-sm text-ink/70">
+                  {formatCount(help.removed.total)} can come back
+                  {help.removed.total > help.removed.rows.length ? ` · the newest ${formatCount(help.removed.rows.length)} are listed` : ''}
+                </span>
+                {closed ? (
+                  <span className="text-xs text-ink/60">Reopen the guest list first. A finalized list takes nobody back.</span>
+                ) : (
+                  <ActSheet
+                    action={adminFindAndHelp}
+                    label="Restore"
+                    tone="neutral"
+                    icon={<ArchiveRestore aria-hidden strokeWidth={1.9} />}
+                    title="Restore removed guests?"
+                    hidden={{ ...helpHidden, op: 'event.restore_guests' }}
+                    reasons={GUEST_FIX_REASONS}
+                    happens={['The guests you tick are back on the list, as they were.', 'A song one of them asked for comes back too, unless someone else asked for it meanwhile.']}
+                    notChanged={['Seats they had are not given back. The hosts seat them again.']}
+                    told="Both hosts get one email: who came back, and why."
+                    submitLabel="Restore"
+                    submitTone="ok"
+                    submitIcon={<ArchiveRestore aria-hidden strokeWidth={1.9} />}
+                  >
+                    <fieldset className="flex flex-col">
+                      <legend className="pb-1 text-sm text-ink/70">Who comes back</legend>
+                      {help.removed.rows.map((r) => (
+                        <label key={r.guest_id} className="flex min-h-11 items-center gap-2 text-sm text-ink">
+                          <input type="checkbox" name="guest_ids" value={r.guest_id} />
+                          <span className="min-w-0 flex-1">{r.name}</span>
+                          <span className="text-xs text-ink/60">removed {fmtDate(r.deleted_at)}</span>
+                        </label>
+                      ))}
+                    </fieldset>
+                  </ActSheet>
+                )}
+              </div>
+            )}
+          </RecordSection>
         </RecordFold>
 
         <RecordFold title="Door" anchor="door" summary={doorSummary} defaultOpen={Boolean(find || sp.guest || sp.door || (sp.error ?? '').startsWith('door_'))}>
@@ -465,7 +690,7 @@ export default async function AdminEventPage({ params, searchParams }: Props) {
               find={find}
             />
           ) : null}
-          {reissuedGuestId ? (
+          {showReissuedLink ? (
             <div data-admin-door-new-link="" className="mb-3">
               <p className="text-sm text-ink">New invitation link for {reissuedName}</p>
               {newLink ? (
@@ -483,28 +708,38 @@ export default async function AdminEventPage({ params, searchParams }: Props) {
 
           <SearchBox placeholder="Search a guest" name="find" defaultValue={find} hash="door" />
 
-          {checkedInAt === null ? (
+          {doorRefused ? (
+            <p className="mt-3 text-sm text-ink/60">
+              Checking in and replacing a QR need Help &amp; messages. You can search, but not act here.
+            </p>
+          ) : null}
+
+          {doorIds.length > 0 && checkedInAt === null ? (
             <p role="alert" className="mt-3 text-sm text-mulberry">
               {COULD_NOT_LOAD} the check-ins — the &ldquo;Checked in&rdquo; column is unknown, not &ldquo;no&rdquo;.
             </p>
           ) : null}
 
-          {doorMatches === null ? null : doorMatches.length === 0 ? (
+          {doorMatches === null ? null : doorMatches === 'unread' ? (
+            <p role="alert" className="mt-3 text-sm text-mulberry">
+              {COULD_NOT_LOAD} the guests for &ldquo;{find}&rdquo; — the search was refused, so this is not &ldquo;no match&rdquo;.
+            </p>
+          ) : doorMatches.rows.length === 0 ? (
             <p className="mt-3 text-sm text-ink/60">No guest on this list matches &ldquo;{find}&rdquo;.</p>
           ) : (
             <ul data-admin-door-rows="" className="mt-3 divide-y divide-[color:var(--m-line)]">
-              {doorMatches.slice(0, DOOR_MATCH_CAP).map((g) => {
+              {doorMatches.rows.map((g) => {
                 const at = checkedInAt?.get(g.guest_id) ?? null;
                 return (
                   <li key={g.guest_id} className="flex flex-wrap items-center gap-2 py-2">
-                    <span className="min-w-0 flex-1 text-sm text-ink">
-                      {g.name}
+                    <Link href={doorHref(g.guest_id)} scroll={false} className="min-w-0 flex-1 text-sm text-ink sn-press">
+                      <span className="font-medium underline-offset-2 hover:underline">{g.name}</span>
                       <span className="block text-xs text-ink/60">
                         {checkedInAt === null ? COULD_NOT_LOAD : at ? `Checked in ${fmtTime(at)}` : 'Not checked in'}
                       </span>
-                    </span>
+                    </Link>
                     {/* ⚡ One tap, no dialog: both can be undone, and the toast offers Undo (ruling 19). */}
-                    {checkedInAt === null ? null : (
+                    {doorRefused || checkedInAt === null ? null : (
                       <form action={setEventFaceMode}>
                         <input type="hidden" name="event_id" value={eventId} />
                         <input type="hidden" name="intent" value={at ? 'guest_undo_check_in' : 'guest_check_in'} />
@@ -517,42 +752,13 @@ export default async function AdminEventPage({ params, searchParams }: Props) {
                         )}
                       </form>
                     )}
-                    {/* The reason choices sit in the dialog and join this form by `form=` (the dialog renders
-                        outside the form). Tapped, not typed; the first is picked so a reason always goes. */}
-                    <ConfirmForm
-                      action={setEventFaceMode}
-                      formId={`door-qr-${g.guest_id}`}
-                      title="Replace this guest's QR?"
-                      confirmLabel="Replace QR"
-                      message={
-                        <>
-                          <p>
-                            {g.name}&rsquo;s old code and links stop working at once. You send them the new link.
-                          </p>
-                          <fieldset className="mt-3">
-                            <legend className="text-sm text-ink">Why</legend>
-                            {REISSUE_REASONS.map((r, i) => (
-                              <label key={r} className="flex min-h-11 items-center gap-2 text-sm text-ink">
-                                <input type="radio" form={`door-qr-${g.guest_id}`} name="reason" value={r} defaultChecked={i === 0} />
-                                {r}
-                              </label>
-                            ))}
-                          </fieldset>
-                        </>
-                      }
-                    >
-                      <input type="hidden" name="event_id" value={eventId} />
-                      <input type="hidden" name="intent" value="guest_reissue_qr" />
-                      <input type="hidden" name="guest_id" value={g.guest_id} />
-                      <input type="hidden" name="find" value={find} />
-                      <ActionButton tone="danger" icon={<QrCode aria-hidden strokeWidth={1.9} />} label="Replace QR" type="submit" />
-                    </ConfirmForm>
+                    {replaceQrForm(g.guest_id, g.name, 'door-qr', find)}
                   </li>
                 );
               })}
-              {doorMatches.length > DOOR_MATCH_CAP ? (
+              {doorMatches.total > doorMatches.rows.length ? (
                 <li className="py-2 text-xs text-ink/60">
-                  Showing {formatCount(DOOR_MATCH_CAP)} of {formatCount(doorMatches.length)} matches — type more of the name.
+                  Showing {formatCount(doorMatches.rows.length)} of {formatCount(doorMatches.total)} matches — type more of the name.
                 </li>
               ) : null}
             </ul>
@@ -686,7 +892,394 @@ export default async function AdminEventPage({ params, searchParams }: Props) {
       </div>
 
         </RecordFold>
+
+        {/* ⚙ Settings (ruling 23) — each change asks a reason and tells both hosts by one email. */}
+        <RecordFold title="Settings" anchor="settings" summary={`/${slug ?? '—'} · ${whoCanViewLabel(visibility)} · ${ev.archived ? 'Archived' : 'Active'}`} defaultOpen={openFold === 'settings'}>
+          <RecordRows label="Settings">
+            <RecordRow
+              title="Address"
+              line={slug ? `setnayan.com/${slug}` : 'No address yet'}
+              right={
+                <ActSheet
+                  action={adminFindAndHelp}
+                  label="Change"
+                  tone="neutral"
+                  icon={<Pencil aria-hidden strokeWidth={1.9} />}
+                  title="Change this event’s address?"
+                  hidden={{ ...helpHidden, op: 'event.change_address' }}
+                  reasons={SETTINGS_REASONS}
+                  happens={[
+                    'The Event Hub moves to the new address at once.',
+                    slug ? `setnayan.com/${slug} keeps forwarding to it.` : 'There was no old address to forward.',
+                    'If the event has a subdomain, it follows the new address.',
+                  ]}
+                  notChanged={['Guests’ own invitation links keep working. Nothing is charged.']}
+                  told="Both hosts get one email with the new address and why."
+                  submitLabel="Change address"
+                  submitTone="brand"
+                  submitIcon={<Pencil aria-hidden strokeWidth={1.9} />}
+                >
+                  <TypedField
+                    label="New address (3 to 32 small letters, numbers or hyphens)"
+                    fieldName="slug"
+                    initial={slug ?? ''}
+                    maxLength={32}
+                    required
+                    rule="slug"
+                  />
+                </ActSheet>
+              }
+            />
+            <RecordRow
+              title="Who can see the Event Hub"
+              line={whoCanViewLabel(visibility)}
+              right={
+                <ActSheet
+                  action={adminFindAndHelp}
+                  label="Change"
+                  tone="neutral"
+                  icon={<Eye aria-hidden strokeWidth={1.9} />}
+                  title="Change who can see the Event Hub?"
+                  hidden={{ ...helpHidden, op: 'event.set_visibility' }}
+                  reasons={SETTINGS_REASONS}
+                  happens={['The Event Hub opens to the people you pick, at once.', 'Choosing Public turns on Ask to join, as it does for the hosts.']}
+                  notChanged={['Guests keep their own invitation links and passes.']}
+                  told="Both hosts get one email saying who can see it now, and why."
+                  submitLabel="Save"
+                  submitTone="brand"
+                  submitIcon={<Eye aria-hidden strokeWidth={1.9} />}
+                >
+                  <fieldset className="flex flex-col">
+                    <legend className="pb-1 text-sm text-ink/70">Who can see it</legend>
+                    {WHO_CAN_VIEW.map((w) => (
+                      <label key={w.key} className="flex min-h-11 items-center gap-2 text-sm text-ink">
+                        <input type="radio" name="visibility" value={w.key} defaultChecked={w.key === visibility} />
+                        <span>
+                          {w.label} <span className="text-ink/60">· {w.hint}</span>
+                        </span>
+                      </label>
+                    ))}
+                  </fieldset>
+                </ActSheet>
+              }
+            />
+            <RecordRow
+              title="Archived"
+              line={ev.archived ? 'Yes · put away, kept' : 'No'}
+              right={
+                <ActSheet
+                  action={adminFindAndHelp}
+                  label={ev.archived ? 'Bring back' : 'Archive'}
+                  tone="neutral"
+                  icon={ev.archived ? <ArchiveRestore aria-hidden strokeWidth={1.9} /> : <Archive aria-hidden strokeWidth={1.9} />}
+                  title={ev.archived ? 'Bring this event back from the archive?' : 'Archive this event?'}
+                  hidden={{ ...helpHidden, op: 'event.set_archived', archived: ev.archived ? '0' : '1' }}
+                  reasons={SETTINGS_REASONS}
+                  happens={ev.archived ? ['The event is back on the hosts’ list of events.'] : ['The event is put away from the hosts’ list of events.']}
+                  notChanged={['Nothing is deleted. Guests, photos and money stay as they are.']}
+                  told="Both hosts get one email saying so, and why."
+                  submitLabel={ev.archived ? 'Bring back' : 'Archive'}
+                  submitTone="brand"
+                  submitIcon={ev.archived ? <ArchiveRestore aria-hidden strokeWidth={1.9} /> : <Archive aria-hidden strokeWidth={1.9} />}
+                />
+              }
+            />
+            <RecordRow
+              title="Subdomain order"
+              line={
+                help.subdomain === null
+                  ? `${COULD_NOT_LOAD} the subdomain order`
+                  : help.subdomain === 'none'
+                    ? 'Verified: no subdomain was ordered'
+                    : `${help.subdomain.status} · ${help.subdomain.expires_at ? `ends ${fmtDate(help.subdomain.expires_at)}` : 'no end date'}`
+              }
+            />
+          </RecordRows>
+        </RecordFold>
+
+        {/* 📸 Photos and jobs — photo space today (read-only: no cap exists to raise), Drive copies, the recap video. */}
+        <RecordFold
+          title="Photos and jobs"
+          anchor="jobs"
+          summary={
+            help.drive === null
+              ? `${COULD_NOT_LOAD} Drive copies`
+              : `${formatCount(help.drive.waiting)} Drive ${help.drive.waiting === 1 ? 'copy' : 'copies'} waiting`
+          }
+          defaultOpen={openFold === 'jobs'}
+        >
+          <RecordRows label="Photos and jobs">
+            {/* 🔎 Ruling 25 asked to raise a photo-space cap for a day. No such cap exists: Papic stores every photo,
+                and the 40 GB web-copy ceiling (`lib/papic-storage-telemetry.ts`) is a measurement nothing enforces. So
+                this row shows today's usage, read-only, and says so — it does not invent a cap to raise. */}
+            <RecordRow
+              title="Photo space today"
+              line={
+                help.photosToday === null
+                  ? `${COULD_NOT_LOAD} today’s photo space`
+                  : `${gbWords(help.photosToday.bytes)} added today · ${formatCount(help.photosToday.captures)} photos and clips · no daily cap is set, so there is nothing to raise`
+              }
+            />
+            <RecordRow
+              title="Drive copies"
+              line={
+                help.drive === null
+                  ? `${COULD_NOT_LOAD} the Drive copies`
+                  : help.drive.waiting === 0
+                    ? 'Verified: no copy to the hosts’ Google Drive is waiting'
+                    : `${formatCount(help.drive.waiting)} waiting · ${formatCount(help.drive.stranded)} past the automatic retries`
+              }
+              right={
+                help.drive && help.drive.waiting > 0 ? (
+                  <form action={adminFindAndHelp}>
+                    <input type="hidden" name="op" value="event.drive_retry" />
+                    <input type="hidden" name="event_id" value={eventId} />
+                    <ActionButton tone="neutral" icon={<RotateCw aria-hidden strokeWidth={1.9} />} label="Try again" type="submit" />
+                  </form>
+                ) : null
+              }
+            />
+            {/* The recap video is made in the hosts' own browser (lib/thank-you-video.ts: "the rails are the browser").
+                No server render exists to run again, so this row is the honest status, read-only. */}
+            <RecordRow
+              title="Recap video"
+              line={
+                help.recap === null
+                  ? `${COULD_NOT_LOAD} the recap video`
+                  : help.recap === 'none'
+                    ? 'Verified: none made yet'
+                    : `${help.recap.status}${help.recap.failure_reason ? ` · ${help.recap.failure_reason}` : ''}${help.recap.at ? ` · ${fmtDate(help.recap.at)}` : ''} · made on the hosts’ phone, so only they can run it again`
+              }
+            />
+          </RecordRows>
+        </RecordFold>
+
+        {/* 🗑 Danger (ruling 24) — Delete event, moved here from the Events list: a reason and the typed name. */}
+        <RecordFold title="Danger" anchor="danger" summary="Delete event" danger defaultOpen={openFold === 'danger'}>
+          <ul className="flex flex-col gap-1 text-sm text-ink/80" data-admin-delete-consequence="">
+            {deleteWords.map((w) => (
+              <li key={w}>{w}</li>
+            ))}
+          </ul>
+          <div className="mt-3">
+            <ActSheet
+              action={deleteEvent}
+              label="Delete event"
+              tone="danger"
+              icon={<Trash2 aria-hidden strokeWidth={1.9} />}
+              title={`Delete ${name} for good?`}
+              hidden={{ event_id: eventId }}
+              reasons={DELETE_REASONS}
+              happens={deleteWords}
+              notChanged={['Nothing comes back. If the hosts might want it again, archive it instead (Settings).']}
+              told="Nobody is emailed. The delete is recorded in the admin audit log."
+              submitLabel="Delete for good"
+              submitTone="danger"
+              submitIcon={<Trash2 aria-hidden strokeWidth={1.9} />}
+            >
+              <TypedField label={`Type the event’s name: ${name}`} fieldName="typed_name" required />
+            </ActSheet>
+          </div>
+        </RecordFold>
       </RecordFolds>
+
+      {sheetGuestId ? (
+        <GuestSheet
+          name={sheet && sheet !== 'missing' ? sheet.name : 'Guest'}
+          closeHref={sheetClose}
+        >
+          {failure && openFold === 'sheet' ? (
+            <p role="alert" className="rounded-lg bg-mulberry/10 p-3 text-sm text-mulberry">
+              {failure}
+            </p>
+          ) : null}
+          {notice && openFold === 'sheet' ? (
+            <p role="status" className="rounded-lg bg-ink/5 p-3 text-sm text-ink">
+              {notice}
+            </p>
+          ) : null}
+          {sheet === null || sheet === undefined ? (
+            <p role="alert" className="text-sm text-mulberry">
+              {COULD_NOT_LOAD} this guest — the read was refused. Nothing about them is shown.
+            </p>
+          ) : sheet === 'missing' ? (
+            <RecordEmpty>That guest is not on this event&rsquo;s list (or was removed).</RecordEmpty>
+          ) : (
+            <>
+              <p className="text-sm text-ink/60">Guest · {name}</p>
+              <RecordFacts
+                label="The guest"
+                items={[
+                  ['Reply', REPLY_WORDS[sheet.rsvp_status as keyof typeof REPLY_WORDS] ?? 'Maybe'],
+                  ['Group', sheet.groups === null ? COULD_NOT_LOAD : sheet.groups.length ? sheet.groups.join(', ') : 'None'],
+                  ['Email', sheet.email ?? 'Not given'],
+                  ['Mobile', sheet.mobile ?? 'Not given'],
+                  ['Invite sent', sheet.invite_sent_at ? fmtTime(sheet.invite_sent_at) : 'Not marked yet'],
+                  [
+                    'Last opened',
+                    sheet.last_opened === 'unread'
+                      ? COULD_NOT_LOAD
+                      : sheet.last_opened
+                        ? fmtTime(sheet.last_opened)
+                        : 'Not in the last day (only the last day is kept)',
+                  ],
+                  [
+                    'Checked in',
+                    checkedInAt === null ? COULD_NOT_LOAD : checkedInAt.get(sheet.guest_id) ? fmtTime(checkedInAt.get(sheet.guest_id) as string) : 'Not yet',
+                  ],
+                ]}
+              />
+              <p className="text-xs text-ink/60">Their email and mobile show here only. This opening is recorded in the admin audit log.</p>
+              <RecordRows label="What you can do">
+                <RecordRow title="Replace QR" right={replaceQrForm(sheet.guest_id, sheet.name, 'sheet-qr')} />
+                <RecordRow
+                  title="Send the invite again"
+                  line={
+                    sheetLink
+                      ? 'Copy their link, send it where they wrote to you, then mark it sent.'
+                      : doorRefused
+                        ? 'Sending the invite again needs Help & messages.'
+                        : sheetLinkRead === LINK_NOT_YOURS
+                          ? 'Replace their QR first. Their new link then shows here for you to copy.'
+                        : `${COULD_NOT_LOAD} their link.`
+                  }
+                  right={
+                    sheetLink ? (
+                      <>
+                        <CopyButton value={sheetLink} label="Copy link" />
+                        <ActSheet
+                          action={adminFindAndHelp}
+                          label="Mark sent"
+                          tone="neutral"
+                          icon={<Send aria-hidden strokeWidth={1.9} />}
+                          title="Mark the invite as sent again?"
+                          hidden={{ ...helpHidden, op: 'event.resend_invite', guest_id: sheet.guest_id }}
+                          reasons={GUEST_FIX_REASONS}
+                          happens={['Their invite shows as sent, now, on the hosts’ list.']}
+                          notChanged={['Setnayan sends nothing to the guest. You send the link you copied.', 'Their QR and link stay the same.']}
+                          told="Both hosts get one email: whose invite was sent again, and why."
+                          submitLabel="Mark sent"
+                          submitTone="brand"
+                          submitIcon={<Send aria-hidden strokeWidth={1.9} />}
+                        />
+                      </>
+                    ) : null
+                  }
+                />
+                <RecordRow
+                  title="Fix the name"
+                  right={
+                    <ActSheet
+                      action={adminFindAndHelp}
+                      label="Edit"
+                      tone="neutral"
+                      icon={<Pencil aria-hidden strokeWidth={1.9} />}
+                      title="Fix this guest’s name?"
+                      hidden={{ ...helpHidden, op: 'event.fix_guest_name', guest_id: sheet.guest_id }}
+                      reasons={GUEST_FIX_REASONS}
+                      happens={['The name changes on the list, the seat plan and the prints.']}
+                      notChanged={['Their reply, seat, QR and link stay the same.']}
+                      told="Both hosts get one email with the new name and why."
+                      submitLabel="Save name"
+                      submitTone="brand"
+                      submitIcon={<Pencil aria-hidden strokeWidth={1.9} />}
+                    >
+                      <TypedField label="First name" fieldName="first_name" initial={sheet.first_name} maxLength={80} />
+                      <TypedField label="Last name" fieldName="last_name" initial={sheet.last_name} maxLength={80} />
+                    </ActSheet>
+                  }
+                />
+                <RecordRow
+                  title="Fix the group"
+                  line={help.groups === null ? `${COULD_NOT_LOAD} this event’s groups` : help.groups.length === 0 ? 'This event has no groups.' : undefined}
+                  right={
+                    help.groups && help.groups.length > 0 ? (
+                      <ActSheet
+                        action={adminFindAndHelp}
+                        label="Edit"
+                        tone="neutral"
+                        icon={<Pencil aria-hidden strokeWidth={1.9} />}
+                        title="Move this guest to another group?"
+                        hidden={{ ...helpHidden, op: 'event.fix_guest_group', guest_id: sheet.guest_id }}
+                        reasons={GUEST_FIX_REASONS}
+                        happens={['The guest is in the group you pick, and in no other group of this event.']}
+                        notChanged={['Their reply, seat, QR and link stay the same.']}
+                        told="Both hosts get one email with the new group and why."
+                        submitLabel="Save group"
+                        submitTone="brand"
+                        submitIcon={<Pencil aria-hidden strokeWidth={1.9} />}
+                      >
+                        <fieldset className="flex flex-col">
+                          <legend className="pb-1 text-sm text-ink/70">Group</legend>
+                          {help.groups.map((gr, i) => (
+                            <label key={gr.group_id} className="flex min-h-11 items-center gap-2 text-sm text-ink">
+                              <input
+                                type="radio"
+                                name="group_id"
+                                value={gr.group_id}
+                                defaultChecked={sheet.group_ids?.includes(gr.group_id) ?? i === 0}
+                              />
+                              {gr.label}
+                            </label>
+                          ))}
+                          <label className="flex min-h-11 items-center gap-2 text-sm text-ink">
+                            <input type="radio" name="group_id" value="none" defaultChecked={sheet.group_ids?.length === 0} />
+                            No group
+                          </label>
+                        </fieldset>
+                      </ActSheet>
+                    ) : null
+                  }
+                />
+                <RecordRow
+                  title="Fix the reply"
+                  line={closed ? 'The guest list is finalized. Reopen it first (Guest list) to change a reply.' : undefined}
+                  right={
+                    closed ? null : (
+                      <ActSheet
+                        action={adminFindAndHelp}
+                        label="Edit"
+                        tone="neutral"
+                        icon={<Pencil aria-hidden strokeWidth={1.9} />}
+                        title="Fix this guest’s reply?"
+                        hidden={{ ...helpHidden, op: 'event.fix_guest_reply', guest_id: sheet.guest_id }}
+                        reasons={GUEST_FIX_REASONS}
+                        happens={[
+                          'The reply changes as if the hosts set it, marked as set by the hosts.',
+                          'Can’t come frees their seat and their unnamed plus-one seats, as it does for the hosts.',
+                        ]}
+                        notChanged={['The couple and the honoree always attend; their reply cannot change.']}
+                        told="Both hosts get one email with the new reply and why."
+                        submitLabel="Save reply"
+                        submitTone="brand"
+                        submitIcon={<Pencil aria-hidden strokeWidth={1.9} />}
+                      >
+                        <fieldset className="flex flex-col">
+                          <legend className="pb-1 text-sm text-ink/70">Reply</legend>
+                          {(Object.keys(REPLY_WORDS) as Array<keyof typeof REPLY_WORDS>).map((k) => (
+                            <label key={k} className="flex min-h-11 items-center gap-2 text-sm text-ink">
+                              <input type="radio" name="reply" value={k} defaultChecked={k === sheet.rsvp_status} />
+                              {REPLY_WORDS[k]}
+                            </label>
+                          ))}
+                        </fieldset>
+                      </ActSheet>
+                    )
+                  }
+                />
+              </RecordRows>
+              {checkedInAt !== null && !checkedInAt.get(sheet.guest_id) ? (
+                <form action={setEventFaceMode} className="flex justify-end">
+                  <input type="hidden" name="event_id" value={eventId} />
+                  <input type="hidden" name="intent" value="guest_check_in" />
+                  <input type="hidden" name="guest_id" value={sheet.guest_id} />
+                  <ActionButton tone="ok" main icon={<UserCheck aria-hidden strokeWidth={1.9} />} label="Check in" type="submit" />
+                </form>
+              ) : null}
+            </>
+          )}
+        </GuestSheet>
+      ) : null}
     </main>
   );
 }

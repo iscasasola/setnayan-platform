@@ -119,11 +119,22 @@ export function owesCode(a: Assurance): boolean {
  */
 export async function requireStrongSession(next: string): Promise<Assurance> {
   const a = await readAssurance();
-  if (isStrongSession(a)) return a;
+  const owed = secondStepOwed(a);
+  if (owed === null) return a;
   const back = safeNext(next);
   if (!a.signedIn) redirect(`/login?next=${encodeURIComponent(back)}`);
-  const setup = a.factors === 'read' && a.next === 'aal1';
-  redirect(routes.loginCode(back, setup));
+  redirect(routes.loginCode(back, owed === 'setup'));
+}
+
+/**
+ * Pure: what a session must still do before a page or action that needs a strong session (admin pages, supplier money
+ * settings). `null` = nothing, it is strong. `setup` = the account has no authenticator yet (a READ list that is
+ * empty, never a failed read). `code` = enter the code; a failed read is `code` too, and the code step says it
+ * couldn't check (fail closed).
+ */
+export function secondStepOwed(a: Assurance): null | 'code' | 'setup' {
+  if (isStrongSession(a)) return null;
+  return a.factors === 'read' && a.next === 'aal1' ? 'setup' : 'code';
 }
 
 /** Thrown by `requireStrongSessionAction`; the caller's UI turns it into the code sheet (PR 3). */
@@ -139,6 +150,7 @@ export class NeedsSecondStep extends Error {
 /** For a server action that needs a strong session. Throws `NeedsSecondStep`; a failed read throws too (fail closed). */
 export async function requireStrongSessionAction(): Promise<Assurance> {
   const a = await readAssurance();
-  if (isStrongSession(a)) return a;
-  throw new NeedsSecondStep(a.factors === 'read' && a.next === 'aal1');
+  const owed = secondStepOwed(a);
+  if (owed === null) return a;
+  throw new NeedsSecondStep(owed === 'setup');
 }

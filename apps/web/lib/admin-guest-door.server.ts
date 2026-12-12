@@ -7,7 +7,14 @@ import { doorVerdict } from '@/lib/request-key';
 import { sendEmail } from '@/lib/email';
 import { buildInvitationUrl } from '@/lib/qr';
 import { resolveEventOwnerSlug } from '@/lib/public-event-url';
-import { DOOR_AREA, DOOR_AUDIT_ACTION, reissueOutcome, type DoorIntent } from '@/lib/admin-guest-door';
+import {
+  DOOR_AREA,
+  DOOR_AUDIT_ACTION,
+  checkInToRestore,
+  reissueOutcome,
+  type DoorAuditRow,
+  type DoorIntent,
+} from '@/lib/admin-guest-door';
 
 /**
  * The writes behind the admin's door buttons (see `admin-guest-door.ts` for why they exist).
@@ -58,8 +65,37 @@ async function audit(
   }
 }
 
-/** Check a guest in for the hosts, the same row the desk writes (`method` = manual_search, by = the admin). */
-export async function adminCheckInGuest(eventId: string, guestId: string, adminUserId: string): Promise<string> {
+/**
+ * ↩ The check-in an Undo just took away, when THIS admin's latest Door row for the guest is that undo, minutes ago
+ * (`checkInToRestore`). null = stamp now. A refused read is also null: the guest is still checked in, only at now.
+ */
+async function undoneCheckIn(admin: Admin, guestId: string, adminUserId: string) {
+  const { data, error } = await admin
+    .from('admin_audit_log')
+    .select('action, actor_user_id, created_at, before_json')
+    .eq('target_table', 'guests')
+    .eq('target_id', guestId)
+    .in('action', [DOOR_AUDIT_ACTION.guest_check_in, DOOR_AUDIT_ACTION.guest_undo_check_in])
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) {
+    logQueryError('admin-guest-door:latest door row', error);
+    return null;
+  }
+  return checkInToRestore(data as DoorAuditRow | null, adminUserId, Date.now());
+}
+
+/**
+ * Check a guest in for the hosts, the same row the desk writes (`method` = manual_search, by = the admin). With
+ * `restore` (the toast's Undo of an undo), the row the undo deleted comes back with its own time, method and checker.
+ */
+export async function adminCheckInGuest(
+  eventId: string,
+  guestId: string,
+  adminUserId: string,
+  opts: { restore?: boolean } = {},
+): Promise<string> {
   const admin = createAdminClient();
   const guest = await readGuestOnEvent(admin, eventId, guestId);
   if (guest === 'unread') return 'door_guest_read_failed';
@@ -67,9 +103,16 @@ export async function adminCheckInGuest(eventId: string, guestId: string, adminU
   // The door's own rule: a request the couple has not accepted admits nobody — support does not get round it.
   if (doorVerdict(guest as never).kind !== 'valid') return 'door_not_confirmed';
 
+  const was = opts.restore ? await undoneCheckIn(admin, guestId, adminUserId) : null;
   const { data: inserted, error } = await admin
     .from('guest_checkins')
-    .insert({ event_id: eventId, guest_id: guestId, checked_in_by_user_id: adminUserId, method: 'manual_search' })
+    .insert({
+      event_id: eventId,
+      guest_id: guestId,
+      checked_in_by_user_id: was ? was.checked_in_by_user_id : adminUserId,
+      method: was?.method ?? 'manual_search',
+      ...(was ? { checked_in_at: was.checked_in_at } : {}),
+    })
     .select('checked_in_at')
     .single();
   if (error) {
@@ -78,7 +121,7 @@ export async function adminCheckInGuest(eventId: string, guestId: string, adminU
     logQueryError('admin-guest-door:check-in', error);
     return 'door_check_in_failed';
   }
-  await audit(admin, 'guest_check_in', { eventId, guestId, adminUserId, after: inserted });
+  await audit(admin, 'guest_check_in', { eventId, guestId, adminUserId, after: was ? { ...inserted, restored_after_undo: true } : inserted });
   return 'guest_checked_in';
 }
 
@@ -171,12 +214,43 @@ export async function sendQrReplacedBySupportNotice(eventId: string, guestId: st
   }
 }
 
+/** How long after their own reissue an admin may see the new link on the event page (it lands there by redirect). */
+export const REISSUED_LINK_WINDOW_MINUTES = 10;
+/** The reader's "not this admin's reissue" answer (not a door outcome, so not a toast). */
+export const LINK_NOT_YOURS = 'not_yours' as const;
+
 /**
- * The guest's CURRENT invitation link, for the admin to hand over right after a reissue. Read only for the one guest
- * the page was sent back for; null when it cannot be built (the page then says so instead of showing a dead link).
+ * The guest's NEW invitation link, shown once to the admin who just reissued it (the hosts share it from then on).
+ *
+ * 🔒 Only right after THIS admin's own reissue: a `guest_qr_rotations` row for this guest, by `actorUserId` as
+ * `actor_kind = 'admin'`, in the last REISSUED_LINK_WINDOW_MINUTES. The page's `?saved=guest_qr_reissued&guest=` is
+ * only a redirect hint anyone can type, so it never decides by itself (post-merge review of #8982, 12 Dec 2026: any
+ * admin could read any guest's live link, unaudited, by editing the address). The caller also checks the help area.
+ *
+ * Answers the link · 'not_yours' (no recent own reissue — show no link) · null (a read failed).
  */
-export async function readGuestInvitationLink(eventId: string, guestId: string): Promise<string | null> {
+export async function readGuestInvitationLink(
+  eventId: string,
+  guestId: string,
+  actorUserId: string,
+): Promise<string | typeof LINK_NOT_YOURS | null> {
   const admin = createAdminClient();
+  const since = new Date(Date.now() - REISSUED_LINK_WINDOW_MINUTES * 60_000).toISOString();
+  const { data: rotation, error: rErr } = await admin
+    .from('guest_qr_rotations')
+    .select('rotation_id')
+    .eq('event_id', eventId)
+    .eq('guest_id', guestId)
+    .eq('actor_kind', 'admin')
+    .eq('actor_user_id', actorUserId)
+    .gte('created_at', since)
+    .limit(1)
+    .maybeSingle();
+  if (rErr) {
+    logQueryError('admin-guest-door:link rotation', rErr);
+    return null;
+  }
+  if (!rotation) return LINK_NOT_YOURS;
   const [{ data: guest, error: gErr }, { data: event, error: eErr }] = await Promise.all([
     admin.from('guests').select('qr_token').eq('guest_id', guestId).eq('event_id', eventId).is('deleted_at', null).maybeSingle(),
     admin.from('events').select('slug').eq('event_id', eventId).maybeSingle(),

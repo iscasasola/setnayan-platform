@@ -40,3 +40,5 @@ the admin access log) and pinned as a known export gap pending the DPO.
 
 SPEC IMPACT: None new. Builds the 2026-12-11 DECISION_LOG rows as ruled. One gap goes back to the owner: ruling 25
 assumed a per-event photo-space cap, and none exists.
+
+- The guest sheet's "Send the invite again" follows #9017's lock: it shows the link only to an admin with the Door's area, right after their own Replace QR. Otherwise it says to replace the QR first, and a failed read says so.

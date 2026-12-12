@@ -67,9 +67,10 @@ import { readAdminEventScans } from '@/lib/supplier-scan.server';
 import { SupplierScansAdmin } from './_components/supplier-scans-admin';
 import { CopyButton } from '@/app/_components/copy-button';
 import { SearchBox } from '@/app/_components/search-box';
-import { DOOR_ERROR, DOOR_NOTICE, REISSUE_REASONS, cleanDoorFind, isDoorToastOutcome } from '@/lib/admin-guest-door';
+import { DOOR_AREA, DOOR_ERROR, DOOR_LEVEL, DOOR_NOTICE, REISSUE_REASONS, cleanDoorFind, isDoorToastOutcome } from '@/lib/admin-guest-door';
+import { adminCanRefusal } from '@/lib/admin/can.server';
 import { DoorToast } from './_components/door-toast';
-import { readGuestInvitationLink } from '@/lib/admin-guest-door.server';
+import { LINK_NOT_YOURS, readGuestInvitationLink } from '@/lib/admin-guest-door.server';
 import { NOT_TAKING_CHANGES, SCHEDULE_MARK_COLUMNS, marksByShop, markDay, timesMarkOf } from '@/lib/supplier-schedule-marks';
 import { adminWhereLine, whereChaptersFrom, type WhereBlockRow, type WhereRequestRow } from '@/lib/supplier-where';
 
@@ -416,11 +417,19 @@ export default async function AdminEventPage({ params, searchParams }: Props) {
   const reissuedGuestId =
     sp.saved === 'guest_qr_reissued' && sp.guest && UUID_RE.test(sp.guest) ? sp.guest : null;
   const reissuedName = reissuedGuestId ? (faceRows?.find((g) => g.guest_id === reissuedGuestId)?.name ?? 'this guest') : null;
-  const [newLink, help, sheetLink] = await Promise.all([
-    reissuedGuestId ? readGuestInvitationLink(eventId, reissuedGuestId) : Promise.resolve(null),
-    helpRead,
-    sheetGuestId ? readGuestInvitationLink(eventId, sheetGuestId) : Promise.resolve(null),
-  ]);
+  /* 🔒 The new link shows only to an admin with the Door's own area (help · basic, the same gate as the reissue action)
+     AND only right after THEIR OWN reissue (`readGuestInvitationLink` checks guest_qr_rotations). The address alone is
+     a hint anyone can type (post-merge review of #8982, 12 Dec 2026). 🔒 lib/admin-door-link-only-after-own-reissue.test.ts */
+  const doorLinkAllowed = reissuedGuestId || sheetGuestId ? (await adminCanRefusal(DOOR_AREA, DOOR_LEVEL)) === null : false;
+  const linkRead =
+    reissuedGuestId && doorLinkAllowed ? await readGuestInvitationLink(eventId, reissuedGuestId, adminUserId) : LINK_NOT_YOURS;
+  const newLink = linkRead === LINK_NOT_YOURS ? null : linkRead;
+  const showReissuedLink = reissuedGuestId !== null && linkRead !== LINK_NOT_YOURS;
+  // The guest sheet's link obeys the same lock: the gate, then THIS admin's own reissue (#9017).
+  const sheetLinkRead =
+    sheetGuestId && doorLinkAllowed ? await readGuestInvitationLink(eventId, sheetGuestId, adminUserId) : LINK_NOT_YOURS;
+  const sheetLink = sheetLinkRead === LINK_NOT_YOURS ? null : sheetLinkRead;
+  const help = await helpRead;
   // Ruling 20: the guest sheet shows an email and a mobile — every opening is one audit row, after the response.
   const sheet = sheetGuestId ? help.guest : undefined;
   if (sheetGuestId && sheet && sheet !== 'missing') {
@@ -628,7 +637,7 @@ export default async function AdminEventPage({ params, searchParams }: Props) {
               find={find}
             />
           ) : null}
-          {reissuedGuestId ? (
+          {showReissuedLink ? (
             <div data-admin-door-new-link="" className="mb-3">
               <p className="text-sm text-ink">New invitation link for {reissuedName}</p>
               {newLink ? (
@@ -1062,7 +1071,13 @@ export default async function AdminEventPage({ params, searchParams }: Props) {
                 <RecordRow title="Replace QR" right={replaceQrForm(sheet.guest_id, sheet.name, 'sheet-qr')} />
                 <RecordRow
                   title="Send the invite again"
-                  line={sheetLink ? 'Copy their link, send it where they wrote to you, then mark it sent.' : 'No invitation link yet.'}
+                  line={
+                    sheetLink
+                      ? 'Copy their link, send it where they wrote to you, then mark it sent.'
+                      : sheetLinkRead === LINK_NOT_YOURS
+                        ? 'Replace their QR first. Their new link then shows here for you to copy.'
+                        : `${COULD_NOT_LOAD} their link.`
+                  }
                   right={
                     sheetLink ? (
                       <>

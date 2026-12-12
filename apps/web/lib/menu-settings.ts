@@ -83,13 +83,13 @@ export const SETTINGS_ENTRY: Record<SettingsMenu, SettingsEntry> = {
   },
   /**
    * 👥 GUESTS ⚙ (owner 1 Dec 2026, simpler event dashboard, drawing `event_dashboard_simpler_2026-12-01` frame G3: the
-   * sheet's line reads "March, how guests get in, replies" — March joined its top when the view picker left the row).
+   * sheet's line named March, which joined it when the view picker left the row). Owner 11 Dec 2026: the lock card is first, March last.
    * An event with no march reads `GUESTS_SHEET_NO_MARCH` instead (frame G4), so the line never names a row it lacks.
    */
   guests: {
     door: 'first-row-gear',
     sheet: 'Guests settings',
-    line: 'March, how guests get in, replies.',
+    line: 'Guest list, replies, March.',
     live: true,
   },
   /**
@@ -259,7 +259,7 @@ export const SETTINGS_ENTRY: Record<SettingsMenu, SettingsEntry> = {
 /** 👥 Guests ⚙ on an event with no march (drawing G4: "⚙ still holds March at the top only where the event type has a
  *  march") — the same line without the row it does not have. */
 export const GUESTS_SHEET_NO_MARCH = {
-  line: 'How guests get in, replies.',
+  line: 'Guest list, replies.',
   tip: MENU_SETTINGS_TIP,
 } as const;
 

@@ -13,6 +13,7 @@
 import { useEffect, useState, useTransition } from 'react';
 import { createPortal } from 'react-dom';
 import { PeekToast } from '@/app/_components/toast/peek-toast';
+import { usePageArrived } from '@/lib/page-arrival';
 import { setEventFaceMode } from '../../actions';
 import { DOOR_TOAST, DOOR_TOAST_PARAM, type DoorToastOutcome } from '@/lib/admin-guest-door';
 
@@ -32,6 +33,8 @@ export function DoorToast({
   const [body, setBody] = useState<HTMLElement | null>(null);
   const [gone, setGone] = useState(false);
   const [undoing, startUndo] = useTransition();
+  // It rides in on a redirect: wait for the page to arrive, so it never draws over a page still coming in.
+  const arrived = usePageArrived();
 
   useEffect(() => {
     setBody(document.body);
@@ -42,7 +45,7 @@ export function DoorToast({
   }, []);
 
   const say = DOOR_TOAST[outcome];
-  if (!body || gone) return null;
+  if (!body || gone || !arrived) return null;
 
   const undoIntent = say.undo;
   const action = undoIntent

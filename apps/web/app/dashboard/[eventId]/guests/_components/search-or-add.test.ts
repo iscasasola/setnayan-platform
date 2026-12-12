@@ -135,7 +135,9 @@ test('the same ways — ONE list, the imported openers — at the List’s empty
   // 🎚 20 Nov (Guests redesign § 8): nothing ever after Show & sort. Since 1 Dec 2026 (simpler event dashboard, G2) the
   // look round left the List's row for Show & sort's "Look", so Show & sort is the row's one round. 🪑 Seat plan 2a (item 5):
   // Show & sort moved up to the ONE tool row; it stays here, alone after the field, only inside the plan's People step.
-  assert.match(SCREEN, /name="guests"\s+field=\{field\}\s+right=\{seatingPeople \? \[\{ node: filterSheet \}\] : \[\]\}\s*\/>/, 'the List’s thumb row seats something after Show & sort');
+  // 📐 F (owner 12 Dec 2026, "Approve F"; drawing PR #9007 frame 1): row 1 is only Guests | Plan · ⚙, so ☑ Select and
+  // Show & sort came back to the thumb — ☑ before the field, Show & sort after it, and still nothing after Show & sort.
+  assert.match(SCREEN, /name="guests"\s+field=\{field\}\s+(?:\/\*[\s\S]*?\*\/\s+)?left=\{selectRound \? \[\{ node: selectRound \}\] : \[\]\}\s+right=\{\[\{ node: filterSheet \}\]\}\s*\/>/, 'the List’s thumb row seats something after Show & sort');
   assert.match(SCREEN, /onAdd: writesOff \|\| gview !== 'list' \? undefined : addTypedOrSheet,/, 'the field is not the add');
   assert.match(SCREEN, /\{fieldOn && !waysAway && !q && gview === 'list' && !selectMode && !writesOff \? \(\s*<div className=\{styles\.emptyWays\} data-empty-ways="" onPointerDown=\{holdFocus\} onMouseDown=\{holdFocus\}>\s*<TypedWays eventId=\{eventId\}/, 'the empty field does not offer the other ways');
   assert.match(SCREEN, /<AddDoors eventId=\{eventId\} rows \/>/, 'the ways are not the shipped doors');

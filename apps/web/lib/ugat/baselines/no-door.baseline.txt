@@ -141,3 +141,4 @@
 /dev/arrival-lab/memories	# 2026-12-10 · internal (dev lab, 404 in production) · the arrival lab's Memories tab, a skeleton-to-page swap (#8969), for the shots; reached by typing its address or from the lab's own bar
 /dev/arrival-lab/suppliers	# 2026-12-10 · internal (dev lab, 404 in production) · the arrival lab's Suppliers tab, a kept copy swapped in place (#8969), for the shots; reached by typing its address or from the lab's own bar
 /dev/home-arrival-lab	# 2026-12-10 · internal (dev lab, 404 in production) · the account home's ?seg= tabs taking the event tabs' slide, and a tap answering at once, on sample sections (PR B after #8969), for the shots; reached by typing its address
+/dev/branch-requests-lab	# 2026-12-08 · internal (dev lab, 404 in production) · branches: papers first, one at a time, supplier and admin views on fixtures (#8866), for the shots; reached by typing its address

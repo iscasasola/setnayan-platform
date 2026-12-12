@@ -58,7 +58,7 @@ test('2 · the dark behind a guest sheet is the app\'s ONE pop-up dark — no wa
   }
 });
 
-test('4 · the doors are ONE row — Guests · Seats in words (March while open), one word each, then the view’s counts, rounds and the ⚙ (owner 2026-10-27 ⚙; R4 2026-10-28; ONE row 2026-10-30; View ▾ retired 1 Dec 2026)', () => {
+test('4 · the doors are ONE row — Guests | Plan (F, 12 Dec 2026), one word each, then the view’s counts, rounds and the ⚙ (owner 2026-10-27 ⚙; R4 2026-10-28; ONE row 2026-10-30; View ▾ retired 1 Dec 2026)', () => {
   // ⤷ 2026-10-30 (owner, iPhone app: *"The menu does not work properly"*): the segmented `Guests | Seats ▾ | March` pill is
   // gone from every view — the doors are the ONE shared dropdown (`PickMenu`, "any set of choices is a dropdown").
   assert.doesNotMatch(SCREEN, /aria-label="Guest list views"|data-guests-segmented|<PillThumb \/>/, 'the segmented pill is back beside the ▾');
@@ -73,11 +73,12 @@ test('4 · the doors are ONE row — Guests · Seats in words (March while open)
   // Its groups are the TOPS this event has, each in its one word (`lib/guests-views.ts`).
   // ⚠ AMENDED 20 Nov 2026 (Guests redesign § 8, owner "Yes, your picks"): the ▾ lists the three PLACES as lines (no group
   // headings); the looks moved to the thumb row's look round (guests/the-view-menu-is-places-and-looks.test.ts).
-  assert.match(SCREEN, /key: 'guests', label: GUESTS_TOP_LABEL\.guests/);
-  assert.match(SCREEN, /key: 'seats' as const, label: GUESTS_TOP_LABEL\.seats/);
-  assert.match(SCREEN, /key: 'march' as const, label: GUESTS_TOP_LABEL\.march/);
+  // 📐 AMENDED 12 Dec 2026 (F, owner "Approve F"; drawing PR #9007): the row is Guests | Plan — two halves, who and where,
+  // each with its icon; March is a "Show as" in Show & sort (guests/the-top-row-is-guests-and-plan.test.ts).
+  assert.match(SCREEN, /key: 'guests', label: guestsWord, ariaLabel:/);
+  assert.match(SCREEN, /key: 'plan' as const,\s*ariaLabel: GUESTS_TOP_LABEL\.plan,/);
   const words = Object.values(GUESTS_TOP_LABEL);
-  assert.deepEqual(words, ['Guests', 'Seats', 'March'], `the groups read ${words.join(' · ')}`);
+  assert.deepEqual(words, ['Guests', 'Plan'], `the groups read ${words.join(' · ')}`);
   assert.ok(words.every((w) => !/\s/.test(w)), 'a group says more than one word');
   assert.deepEqual(Object.values(GUESTS_VIEW_LABEL), ['List', 'Map', 'Seats', 'March'], 'a view lost its one word');
   // The ⚙ ends the first row after the face (menu · counts), the view's own rounds (Seats' Edit · ⋯) and the page's ⓘ
@@ -90,7 +91,9 @@ test('4 · the doors are ONE row — Guests · Seats in words (March while open)
     // the ⚙ (drawn in the row only for a viewer with no ⚙).
     // ☑ 3 Nov: the view's rounds slot holds the List's ☑ Select (it left the ≡); Seats still portals its rounds into it.
     // (🖥 1 Dec 2026: from 1024 the List's search and Show & sort sit between the face and the rounds — `thumbOnTop`.)
-    /^[\s\S]*?<PinnedSummary[\s\S]*?\/>\s*(?:\{\s*\}\s*)*\{thumbOnTop \? \([\s\S]*?data-guests-top-thumb=""[\s\S]*?\) : null\}\s*(?:\{\s*\}\s*)*<span ref=\{setToolsSlot\}[^>]*data-guests-view-rounds="">\s*(?:\{\s*\}\s*)*\{gview === 'list' && !writesOff[\s\S]*?data-testid="guests-select"\s*\/>\s*\) : null\}\s*\{gview === 'list' && !seatingPeople \? filterSheet : null\}\s*<\/span>\s*(?:\{\s*\}\s*)*\{props\.info && !setup && !selectMode && !editingSeats \? <span className="flex shrink-0" data-guests-info="">\{props\.info\}<\/span> : null\}\s*\{setup && !editingSeats \? \(\s*<MenuSettingsButton menu="guests"/,
+    // 📐 F (12 Dec 2026): ☑ Select and Show & sort went back to the thumb row, so the rounds slot is the Plan's own
+    // (its ⚙, portalled in); the Guests ⚙ steps aside on the Plan.
+    /^[\s\S]*?<PinnedSummary[\s\S]*?\/>\s*(?:\{\s*\}\s*)*\{thumbOnTop \? \([\s\S]*?data-guests-top-thumb=""[\s\S]*?\) : null\}\s*(?:\{\s*\}\s*)*<span ref=\{setToolsSlot\}[^>]*data-guests-view-rounds="" \/>\s*(?:\{\s*\}\s*)*\{props\.info && !setup && !selectMode && !editingSeats \? <span className="flex shrink-0" data-guests-info="">\{props\.info\}<\/span> : null\}\s*(?:\{\s*\}\s*)*\{setup && !editingSeats && !onPlan \? \(\s*<MenuSettingsButton menu="guests"/,
     'the ⚙ does not end the first row after the menu and the rounds',
   );
 });

@@ -3,13 +3,10 @@
  * exists (owner 2026-09-22, prototype `one_door_FINAL_2026-09-22.html`, approved).
  *
  * A first-run SUBSET of Profile & settings › Profile, in the same greige card
- * /signup and /login wear: photo (optional), display name (required), the
- * @account name with a live availability check (only while the account has
- * none), the formal name folded away (the five parts of the 2026-09-21 ruling:
- * self-declared, never verified, for guest lists and invitations), and a phone.
- * Done saves and continues to `next`; Later continues without saving. Every
- * field here also lives on the profile page, where it can be changed later —
- * this card exists so a brand-new person is not sent to Settings to be named.
+ * /signup and /login wear. Since the guided first login (DECISION_LOG
+ * 2026-12-07) it is Step 1 of the run and asks the display name ONLY; the
+ * photo, @account name, formal name and phone are asked later on the profile
+ * page. Continue saves and goes on to `next`; Later goes on without saving.
  *
  * Reached from `signUp` (couples) and from the OAuth callback for a brand-new
  * customer account (`lib/signup-landing.ts`). Vendors skip it: /open-shop step 3
@@ -27,7 +24,6 @@ import { signInDestination } from '@/lib/sign-in-landing';
 import { youCardOnward, YOU_ERRORS } from '@/lib/signup-landing';
 import { SLUG_CONFLICT_MESSAGE } from '@/lib/slug-availability';
 import { ownMessageFromParam } from '@/lib/human-auth-error';
-import { displayUrlForStoredAsset } from '@/lib/uploads';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { saveYou } from './actions';
 import { YouCard, type YouCardMe } from './_components/you-card';
@@ -37,7 +33,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-type SearchParams = Promise<{ next?: string; error?: string }>;
+type SearchParams = Promise<{ next?: string; error?: string; pickup?: string }>;
 
 export default async function YouPage({ searchParams }: { searchParams: SearchParams }) {
   const params = await searchParams;
@@ -60,7 +56,9 @@ export default async function YouPage({ searchParams }: { searchParams: SearchPa
   const { data: profile, error: profileError } = await supabase
     .from('users')
     .select(
-      'display_name, slug, name_prefix, first_name, middle_name, last_name, name_suffix, phone, profile_photo_url, profile_focal_x, profile_focal_y, profile_zoom, account_type, public_summary_consent_at',
+      // 🧭 The card asks the name only (guided first login, 7 Dec 2026): the photo, @name, full name and phone moved
+      // to Profile, the Discover tick to the Event Hub's privacy settings.
+      'display_name',
     )
     .eq('user_id', user.id)
     .maybeSingle();
@@ -89,30 +87,14 @@ export default async function YouPage({ searchParams }: { searchParams: SearchPa
   if (eventsError) logQueryError('YouPage.eventCount', eventsError, { user_id: user.id }, 'graceful_degrade');
   const onward = youCardOnward(next, eventsError ? null : (eventCount ?? 0) > 0);
 
-  const storedPhoto = me.profile_photo_url ?? null;
-  // A brand-new account has no photo; a returning one may. The try/catch is
-  // load-bearing (the presign throws when R2 is unset) — a thumbnail is
-  // decoration, the card is the product.
-  const photoDisplayMap: Record<string, string> = {};
-  if (storedPhoto?.startsWith('r2://')) {
-    try {
-      const url = await displayUrlForStoredAsset(storedPhoto);
-      if (url) photoDisplayMap[storedPhoto] = url;
-    } catch {
-      /* no thumbnail */
-    }
-  }
-
   return (
     <YouCard
       action={saveYou}
       next={onward}
       errorMessage={errorMessage}
-      userId={user.id}
-      email={user.email ?? null}
       me={me}
-      photoDisplayMap={photoDisplayMap}
       recordSteps
+      pickup={params.pickup === '1'}
     />
   );
 }

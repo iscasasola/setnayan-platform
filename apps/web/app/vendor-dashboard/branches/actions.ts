@@ -7,6 +7,7 @@ import { isPayChannel, PAYMENTS_PAUSED_MESSAGE, type PayChannel } from '@/lib/pa
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient, createMoneyWriterClient } from '@/lib/supabase/admin';
+import { logQueryError } from '@/lib/supabase/error-detect';
 import { orderRowFor, paymentRowFor } from '@/lib/order-mint-identity';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { resolveVendorRoleForProfile, canManageVendor } from '@/lib/vendor-role';
@@ -17,14 +18,26 @@ import {
   branchServiceKey,
   branchAutoRadiusKm,
   fetchBranchFeePhp,
+  parseBranchReviewState,
 } from '@/lib/vendor-branches';
+import {
+  BRANCH_PAPER_SLOTS,
+  BRANCH_PAPER_TITLE,
+  branchPaperKeys,
+  branchPapersComplete,
+  isBranchPaperSlot,
+} from '@/lib/vendor-branch-papers';
+import { casMerge, fileTypedValues, filedFingerprints, openSealedSlot, removeFiledPaper } from '@/lib/paper-intake';
+import { MAX_FILES_PER_INTAKE, deletePaperFile, intakePapers, paperSealKey } from '@/lib/paper-intake.server';
+import { haversineKm } from '@/lib/geo';
+import { notifyAdminsBranchSubmitted } from '@/lib/vendor-status-notify';
+
 import { vendorPaywallApplies } from '@/lib/vendor-feature-gate';
 import { TIER_LABEL, canBuyExtraBranches, planHasBranches } from '@/lib/vendor-tier-caps';
 import { fetchLiveTierCaps } from '@/lib/vendor-plan-contents';
-import { reverseGeocodeNominatim } from '@/lib/geo';
 import { formatCount } from '@/lib/format-number';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { BranchActionState } from './branch-types';
+import type { BranchActionState, BranchRequestResult } from './branch-types';
 import { parseCoordPair } from '@/lib/parse-coord';
 import { revalidateShopPage } from '@/lib/shop-page-cache';
 import { branchNeedsRegistrationRefusal } from '@/lib/one-registered-business.server';
@@ -197,23 +210,51 @@ async function startBranchPayment(
 function revalidateBranchSurfaces() {
   revalidatePath('/vendor-dashboard/branches');
   revalidatePath('/vendor-dashboard/shop');
+  revalidatePath('/vendor-dashboard/profile');
+  // 🏬 A branch request is in the admin's review queue (owner 8 Dec 2026).
+  revalidatePath('/admin/verify');
 }
 
-/**
- * Reverse-geocode a dropped pin to a city + address line for the branch form.
- * Plain server action called directly from the client (args, not FormData) so
- * the "detect city automatically" chip updates as the vendor moves the pin.
- * Best-effort: returns nulls on a geocode miss and the vendor can type the city.
- * Gated to a branch manager so it isn't an open geocoding proxy.
- */
-export async function detectBranchLocation(
-  lat: number,
-  lng: number,
-): Promise<{ city: string; address: string }> {
-  const ctx = await requireBranchManager();
-  if ('error' in ctx) return { city: '', address: '' };
-  const r = await reverseGeocodeNominatim(lat, lng);
-  return { city: r?.city ?? '', address: r?.displayName ?? '' };
+// ⛔ `detectBranchLocation` (reverse-geocoding a dragged pin into the add form's city box) is RETIRED with that box:
+// a branch's address now comes from ITS OWN permit, confirmed on the shipped pin card (owner 8 Dec 2026; specs
+// prototypes/supplier_branch_verification_2026-11-14_fable.html §1, "The map you drag and the city box are gone from
+// this step"). Its export slot is the one `branchRequest` below takes (lint:server-action-budget holds the ceiling).
+
+/** The shop's verification state, read on the server (a trust column). Null when unread — never "verified". */
+async function shopVerificationState(vendorProfileId: string): Promise<string | null> {
+  const { data, error } = await createAdminClient()
+    .from('vendor_profiles')
+    .select('verification_state')
+    .eq('vendor_profile_id', vendorProfileId)
+    .maybeSingle();
+  if (error) {
+    logQueryError('branches.shopVerificationState', error, { vendorProfileId });
+    return null;
+  }
+  if (!data) return null;
+  return String((data as { verification_state: string | null }).verification_state ?? '') || null;
+}
+
+/** The refusal before the main shop is verified (owner 8 Dec 2026: "we need to accept one first"). */
+const SHOP_NOT_VERIFIED = 'Your shop’s own papers are accepted first. Then you can add a branch.';
+
+/** The shop's one branch that is not accepted yet, as the session reads it. `undefined` = the read failed. */
+async function openRequestOf(
+  supabase: SupabaseClient,
+  vendorProfileId: string,
+): Promise<{ branch_id: string; branch_label: string } | null | undefined> {
+  const { data, error } = await supabase
+    .from('vendor_branches')
+    .select('branch_id,branch_label')
+    .eq('parent_vendor_profile_id', vendorProfileId)
+    .neq('review_state', 'accepted')
+    .is('cancelled_at', null)
+    .limit(1);
+  if (error) {
+    logQueryError('branches.openRequestOf', error, { vendorProfileId });
+    return undefined;
+  }
+  return ((data ?? []) as Array<{ branch_id: string; branch_label: string }>)[0] ?? null;
 }
 
 export async function createBranch(
@@ -225,7 +266,6 @@ export async function createBranch(
   const { supabase, userId, vendorProfileId, tier } = ctx;
 
   const label = String(formData.get('branch_label') ?? '').trim();
-  const city = String(formData.get('branch_city') ?? '').trim();
   const address = String(formData.get('branch_address') ?? '')
     .trim()
     .slice(0, BRANCH_ADDRESS_MAX);
@@ -243,9 +283,6 @@ export async function createBranch(
   if (!label || label.length > BRANCH_LABEL_MAX) {
     return err('Enter a branch name (1–120 characters).');
   }
-  if (!city || city.length > BRANCH_CITY_MAX) {
-    return err('Drop a pin on the map (or type the branch city).');
-  }
   // Coords are stored as a pair or not at all (a lone axis is meaningless).
   const hasCoords = lat !== null && lng !== null;
 
@@ -254,6 +291,16 @@ export async function createBranch(
   // (`vendor_branches_carry_shop_registration`); this is the plain answer first.
   const needsNumber = await branchNeedsRegistrationRefusal(vendorProfileId);
   if (needsNumber) return err(needsNumber);
+
+  // 🏬 PAPERS FIRST, ONE AT A TIME (owner 8 Dec 2026). The main shop is verified before any branch, and a shop holds
+  // ONE branch that is not accepted yet. The database refuses both (`vendor_branches_need_verified_shop`,
+  // `vendor_branches_one_request_at_a_time`); these are the plain answers first. An unread state is said as such.
+  const verification = await shopVerificationState(vendorProfileId);
+  if (verification === null) return err('We couldn’t check your shop just now. Please try again in a moment.');
+  if (verification !== 'verified') return err(SHOP_NOT_VERIFIED);
+  const waiting = await openRequestOf(supabase, vendorProfileId);
+  if (waiting === undefined) return err('We couldn’t check your branches just now. Please try again in a moment.');
+  if (waiting) return err(`${waiting.branch_label} is waiting. Add the next branch once it is accepted, or delete its request.`);
 
   // ── 📐 INCLUDED IN THE PLAN (owner 2026-11-04, "branches 0,0,3,10") ─────────────────────────────────────────────
   // Pro includes 3 branches and Ultra 6 (trimmed the same day), fee-free. Counted from the shop's own LIVE included branches (a cancelled
@@ -271,22 +318,23 @@ export async function createBranch(
   // database gate reads through vendor_tier_limit(); the code value when unread.
   const planCaps = await fetchLiveTierCaps(supabase, tier);
   if (Math.max(0, planCaps.branchesIncluded - Math.max(0, includedInUse ?? 0)) > 0) {
+    // 🏬 Born a DRAFT (the column's default): no city and no pin yet — both come from its own permit, confirmed on
+    // the pin card — and not live until Setnayan accepts its papers. The bookkeeping flag turns true on that accept.
     const { error: incErr } = await supabase.from('vendor_branches').insert({
       parent_vendor_profile_id: vendorProfileId,
       branch_label: label,
-      branch_city: city,
       branch_radius_km: branchAutoRadiusKm(),
-      branch_latitude: hasCoords ? lat : null,
-      branch_longitude: hasCoords ? lng : null,
-      branch_address: address || null,
       included_in_plan: true,
-      // Bookkeeping only (see the column's comment) — an included branch is live, so it reads as live there too.
-      branch_subscription_active: true,
+      branch_subscription_active: false,
     });
-    if (incErr) return err('Could not add the branch. Please try again.');
-    revalidateShopPage(vendorProfileId);
+    if (incErr) {
+      // The two gates, raced past the friendly reads above: said in words, never as a generic failure.
+      if (incErr.code === '23505') return err('One branch at a time. Add the next one once the first is accepted.');
+      if (incErr.message?.includes('once the main shop is verified')) return err(SHOP_NOT_VERIFIED);
+      return err('Could not add the branch. Please try again.');
+    }
     revalidateBranchSurfaces();
-    return { status: 'success', kind: 'created', message: `${label} added — included in your plan.` };
+    return { status: 'success', kind: 'created', message: `${label} added. Upload its papers next.` };
   }
   // ⚖ Past the included ones nothing is bought any more (owner 2026-11-22 "FINAL LADDER": no add-ons — Pro and Ultra
   // have no branch limit). `canBuyExtraBranches` answers no on every plan; the buy path below stays for a future ruling.
@@ -299,6 +347,11 @@ export async function createBranch(
     );
   }
 
+  // ⚖ INERT (no plan buys a branch since 2026-11-22). Were it reopened, a bought branch still names its city here.
+  const city = String(formData.get('branch_city') ?? '').trim();
+  if (!city || city.length > BRANCH_CITY_MAX) {
+    return err('Drop a pin on the map (or type the branch city).');
+  }
   // Any account id the admin's list can hold — NOT just the two the list
   // replaced. `railForNewOrder` below is what decides whether it is OPEN.
   if (!isPayChannel(channelRaw)) {
@@ -422,14 +475,287 @@ export async function cancelBranch(
   const branchId = String(formData.get('branch_id') ?? '').trim();
   if (!branchId) return err('Missing branch.');
 
-  const { error: uErr } = await supabase
+  // 🏬 Cancel is for an ACCEPTED branch (owner 8 Dec 2026). A request is deleted, papers and all (`branchRequest`,
+  // intent `delete`) — never left behind as a cancelled draft holding its files.
+  const { data: updated, error: uErr } = await supabase
     .from('vendor_branches')
     .update({ cancelled_at: new Date().toISOString(), branch_subscription_active: false })
     .eq('branch_id', branchId)
-    .eq('parent_vendor_profile_id', vendorProfileId);
+    .eq('parent_vendor_profile_id', vendorProfileId)
+    .eq('review_state', 'accepted')
+    .select('branch_id');
   if (uErr) return err('Could not cancel the branch.');
+  if (!Array.isArray(updated) || updated.length !== 1) return err('That branch is still a request — delete the request instead.');
 
   revalidateShopPage(vendorProfileId);
   revalidateBranchSurfaces();
   return { status: 'success', kind: 'cancelled', message: 'Branch cancelled.' };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+// 🏬 THE BRANCH REQUEST (owner 8 Dec 2026, "papers first, one at a time"; specs DECISION_LOG 98710c0d + 3d7a9e9b)
+//
+// ONE export, six intents — the server-action ceiling has no headroom (lint:server-action-budget), so this takes the
+// slot `detectBranchLocation` gave back:
+//   intake       · r2_refs (JSON)          → the one upload place files this branch's Business Permit and BIR 2303
+//   typed        · slot_key, typed_json    → after the third unclear try, what the paper says (a person checks it)
+//   remove_paper · slot_key                → takes a filed paper back; its file is deleted for good
+//   confirm_pin  · the pin card's fields   → the permit's address becomes the branch's address, city and pin
+//   send         ·                         → both papers in and the pin set: the request goes to Setnayan (`waiting`)
+//   delete       ·                         → Delete request: the request and its papers go, freeing the next branch
+//
+// Every intent is the signed-in owner/admin's OWN shop's ONE request (draft or sent back; `delete` also while waiting),
+// resolved from the session — never a branch id trusted on its own. The papers and the review columns are written
+// through the service role AFTER that check (the database refuses both from a supplier's session).
+// ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** A nudge further than this from the permit's address is a different place, not a nudge (the shop pin's own rule). */
+const BRANCH_PIN_NUDGE_MAX_KM = 2;
+
+type BranchRequestRow = {
+  branch_id: string;
+  branch_label: string;
+  branch_city: string | null;
+  review_state: string;
+};
+
+async function ownRequest(
+  supabase: SupabaseClient,
+  vendorProfileId: string,
+  branchId: string,
+): Promise<BranchRequestRow | null | undefined> {
+  const { data, error } = await supabase
+    .from('vendor_branches')
+    .select('branch_id,branch_label,branch_city,review_state')
+    .eq('branch_id', branchId)
+    .eq('parent_vendor_profile_id', vendorProfileId)
+    .is('cancelled_at', null)
+    .maybeSingle();
+  if (error) {
+    logQueryError('branches.ownRequest', error, { vendorProfileId, branchId });
+    return undefined;
+  }
+  return (data as BranchRequestRow | null) ?? null;
+}
+
+/** The branch's papers row (service role, after the ownership check). `undefined` = the read failed. */
+async function readBranchPapers(branchId: string): Promise<{ docUploads: Record<string, unknown>; version: string | null } | undefined> {
+  const { data, error } = await createAdminClient()
+    .from('vendor_branch_papers')
+    .select('doc_uploads,updated_at')
+    .eq('branch_id', branchId)
+    .maybeSingle();
+  if (error) {
+    logQueryError('branches.readBranchPapers', error, { branchId });
+    return undefined;
+  }
+  const row = data as { doc_uploads: Record<string, unknown> | null; updated_at: string } | null;
+  return row ? { docUploads: row.doc_uploads ?? {}, version: row.updated_at } : { docUploads: {}, version: null };
+}
+
+/**
+ * The main shop's OWN Business Permit and BIR 2303, by fingerprint — so a branch sent the shop's paper is told so by
+ * name (specs prototypes/supplier_branch_verification_2026-11-14_fable.html §2). Read from the shop's latest accepted
+ * application; an unread one gives an empty map (the file is simply read, and the admin compares).
+ */
+async function mainShopPaperPrints(vendorProfileId: string): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const { data } = await createAdminClient()
+    .from('vendor_verification_applications')
+    .select('doc_uploads')
+    .eq('vendor_profile_id', vendorProfileId)
+    .eq('status', 'approved')
+    .order('created_at', { ascending: false })
+    .limit(1);
+  const docs = ((data ?? []) as Array<{ doc_uploads: unknown }>)[0]?.doc_uploads;
+  for (const [print, slot] of filedFingerprints(docs)) {
+    if (isBranchPaperSlot(slot)) out.set(print, BRANCH_PAPER_TITLE[slot]);
+  }
+  return out;
+}
+
+async function saveBranchPapers(
+  branchId: string,
+  vendorProfileId: string,
+  next: Record<string, unknown>,
+  version: string | null,
+): Promise<boolean> {
+  const admin = createAdminClient();
+  if (version === null) {
+    // The row's shop is the branch's own — the database derives it again (`vendor_branch_papers_follow_branch`).
+    const { data, error } = await admin
+      .from('vendor_branch_papers')
+      .upsert({ branch_id: branchId, vendor_profile_id: vendorProfileId, doc_uploads: next }, { onConflict: 'branch_id', ignoreDuplicates: true })
+      .select('branch_id');
+    return !error && Array.isArray(data) && data.length === 1;
+  }
+  const { data, error } = await admin
+    .from('vendor_branch_papers')
+    .update({ doc_uploads: next })
+    .eq('branch_id', branchId)
+    .eq('updated_at', version)
+    .select('branch_id');
+  return !error && Array.isArray(data) && data.length === 1;
+}
+
+function done(): BranchRequestResult {
+  revalidateBranchSurfaces();
+  return { ok: true };
+}
+
+export async function branchRequest(
+  _prev: BranchRequestResult | null,
+  formData: FormData,
+): Promise<BranchRequestResult> {
+  const intent = String(formData.get('intent') ?? '').trim();
+  // Deleting a request is not a purchase (the plan question is asked when a branch is ADDED).
+  const ctx = await requireBranchManager({ buying: intent !== 'delete' });
+  if ('error' in ctx) return { ok: false, error: ctx.error.status === 'error' ? ctx.error.message : 'Please try again.' };
+  const { supabase, vendorProfileId } = ctx;
+
+  const branchId = String(formData.get('branch_id') ?? '').trim();
+  if (!branchId) return { ok: false, error: 'Missing branch.' };
+  const request = await ownRequest(supabase, vendorProfileId, branchId);
+  if (request === undefined) return { ok: false, error: 'We couldn’t read that branch just now. Please try again.' };
+  if (!request) return { ok: false, error: 'Branch not found.' };
+  const review = parseBranchReviewState(request.review_state);
+  if (review === 'accepted') return { ok: false, error: 'This branch is already accepted.' };
+
+  // ── Delete request: the request and its papers go; the next branch is free ──────────────────────────────────────
+  if (intent === 'delete') {
+    const papers = await readBranchPapers(branchId);
+    if (papers === undefined) return { ok: false, error: 'We couldn’t read this request just now. Please try again.' };
+    const { data: gone, error } = await createAdminClient()
+      .from('vendor_branches')
+      .delete()
+      .eq('branch_id', branchId)
+      .eq('parent_vendor_profile_id', vendorProfileId)
+      .neq('review_state', 'accepted')
+      .select('branch_id');
+    if (error || !Array.isArray(gone) || gone.length !== 1) return { ok: false, error: 'The request couldn’t be deleted just now. Please try again.' };
+    // The files go the way a removed shop paper's do: deleted for good from the shop's own folder (best effort by
+    // contract — an orphan is the bucket's lifecycle rule's).
+    await Promise.all(branchPaperKeys(papers.docUploads).map((k) => deletePaperFile(k, vendorProfileId)));
+    return done();
+  }
+
+  // Everything below edits the request, which is the supplier's while it is a draft or sent back — never while waiting.
+  if (review === 'waiting') return { ok: false, error: 'Setnayan is reviewing this branch. Delete the request to change it.' };
+
+  if (intent === 'intake') {
+    let refs: string[] = [];
+    try {
+      const parsed = JSON.parse(String(formData.get('r2_refs') ?? '[]'));
+      if (Array.isArray(parsed)) refs = parsed.filter((r): r is string => typeof r === 'string' && r.trim().length > 0);
+    } catch {
+      refs = [];
+    }
+    if (refs.length === 0) return { ok: false, error: 'Choose a paper to upload.' };
+    if (refs.length > MAX_FILES_PER_INTAKE) return { ok: false, error: 'Upload up to four papers at a time.' };
+    const res = await intakePapers({
+      admin: createAdminClient(),
+      branch: { branchId, shopFiled: await mainShopPaperPrints(vendorProfileId) },
+      vendorProfileId,
+      r2Refs: refs,
+    });
+    if (!res.ok) return { ok: false, error: res.error };
+    revalidateBranchSurfaces();
+    return { ok: true, reports: res.reports };
+  }
+
+  if (intent === 'typed' || intent === 'remove_paper') {
+    const slot = String(formData.get('slot_key') ?? '').trim();
+    if (!isBranchPaperSlot(slot)) return { ok: false, error: 'Unknown paper.' };
+    if (intent === 'typed') {
+      const key = paperSealKey();
+      if (!key) return { ok: false, error: 'This can’t be saved just now. Try again in a minute.' };
+      let typed: Record<string, string> = {};
+      try {
+        const parsed = JSON.parse(String(formData.get('typed_json') ?? '{}'));
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) typed = parsed as Record<string, string>;
+      } catch {
+        typed = {};
+      }
+      let refused: string | null = null;
+      const out = await casMerge({
+        load: () => readBranchPapers(branchId).then((r) => r ?? null),
+        save: (next, version) => saveBranchPapers(branchId, vendorProfileId, next, version),
+        merge: (cur) => {
+          const r = fileTypedValues(cur, slot, typed, key);
+          if (!r.ok) {
+            refused = r.error;
+            return { next: (cur ?? {}) as Record<string, unknown> };
+          }
+          return { next: r.next };
+        },
+      });
+      if (refused) return { ok: false, error: refused };
+      if (!out) return { ok: false, error: 'Your details could not be saved — try again.' };
+      return done();
+    }
+    const out = await casMerge({
+      load: () => readBranchPapers(branchId).then((r) => r ?? null),
+      save: (next, version) => saveBranchPapers(branchId, vendorProfileId, next, version),
+      merge: (cur) => removeFiledPaper(cur, slot),
+    });
+    if (!out) return { ok: false, error: 'That paper couldn’t be removed just now — try again.' };
+    if (out.removed) await deletePaperFile(out.r2Key, vendorProfileId);
+    return done();
+  }
+
+  if (intent === 'confirm_pin') {
+    // The shipped pin card posts `location_confirmed=yes` once "Yes, that's right" is pressed.
+    if (String(formData.get('location_confirmed') ?? '') !== 'yes') return { ok: false, error: 'Confirm the pin first.' };
+    const key = paperSealKey();
+    if (!key) return { ok: false, error: 'This can’t be saved just now. Try again in a minute.' };
+    const papers = await readBranchPapers(branchId);
+    if (papers === undefined) return { ok: false, error: 'We couldn’t read this branch’s papers just now. Please try again.' };
+    const raw = papers.docUploads.mayors_permit as { pin_proposal?: { lat: number; lng: number; address: string; city: string | null } | null } | undefined;
+    const permit = openSealedSlot('mayors_permit', papers.docUploads.mayors_permit, key);
+    const proposal = raw?.pin_proposal ?? null;
+    if (!permit || !proposal) return { ok: false, error: 'There is no address from this branch’s permit to confirm.' };
+    const lat = Number(formData.get('hq_latitude') ?? proposal.lat);
+    const lng = Number(formData.get('hq_longitude') ?? proposal.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+      return { ok: false, error: 'That pin is not a place.' };
+    }
+    if (haversineKm(proposal.lat, proposal.lng, lat, lng) > BRANCH_PIN_NUDGE_MAX_KM) {
+      return { ok: false, error: 'That is far from the address on this branch’s permit — move the pin closer.' };
+    }
+    const city = (String(formData.get('location_city') ?? '').trim() || proposal.city || '').slice(0, BRANCH_CITY_MAX);
+    if (!city) return { ok: false, error: 'We couldn’t tell the city from this permit — upload a clearer copy.' };
+    const { error } = await supabase
+      .from('vendor_branches')
+      .update({
+        branch_address: (permit.evidence?.model?.address ?? proposal.address).slice(0, BRANCH_ADDRESS_MAX),
+        branch_city: city,
+        branch_latitude: lat,
+        branch_longitude: lng,
+      })
+      .eq('branch_id', branchId)
+      .eq('parent_vendor_profile_id', vendorProfileId);
+    if (error) return { ok: false, error: 'The branch’s place could not be saved — try again.' };
+    return done();
+  }
+
+  if (intent === 'send') {
+    const papers = await readBranchPapers(branchId);
+    if (papers === undefined) return { ok: false, error: 'We couldn’t read this branch’s papers just now. Please try again.' };
+    if (!branchPapersComplete(papers.docUploads)) {
+      return { ok: false, error: `Upload this branch’s ${BRANCH_PAPER_SLOTS.map((k) => BRANCH_PAPER_TITLE[k]).join(' and ')} first.` };
+    }
+    if (!request.branch_city) return { ok: false, error: 'Confirm the address from this branch’s permit first.' };
+    const { data: sent, error } = await createAdminClient()
+      .from('vendor_branches')
+      .update({ review_state: 'waiting', review_submitted_at: new Date().toISOString(), review_reason: null })
+      .eq('branch_id', branchId)
+      .eq('parent_vendor_profile_id', vendorProfileId)
+      .in('review_state', ['draft', 'sent_back'])
+      .select('branch_id');
+    if (error || !Array.isArray(sent) || sent.length !== 1) return { ok: false, error: 'This branch couldn’t be sent just now. Please try again.' };
+    await notifyAdminsBranchSubmitted({ vendorProfileId, branchLabel: request.branch_label });
+    return done();
+  }
+
+  return { ok: false, error: 'Unknown request.' };
 }

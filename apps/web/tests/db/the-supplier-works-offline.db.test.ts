@@ -620,3 +620,48 @@ test('11 · a booked booking with no seat still takes the day — counted the wa
   const open = await write({ op: 'add_client', vendor_profile_id: s.vpid, member_user_id: ana, item_id: uuid(), pool_id: pool, start_date: await day(62), client_name: 'Walk-in' });
   assert.equal(open.status, 'applied');
 });
+
+test('12 · the holder says yes to an ask on their held day through the shipped door; a teammate and a write naming nobody cannot', async () => {
+  // The supplier's yes (`vendorAgreeToLock` → `vendor_agree_to_lock`, SECURITY DEFINER) runs on the SIGNED-IN client, so
+  // the trigger sees the holder's auth.uid(). The admin client has none: the door refuses it before any write
+  // (`not_your_booking`), and a raw write naming nobody is refused by the hold (test 7). The offline engine replays
+  // the holder's queued yes through that same action inside the holder's request, never with the admin client.
+  const s = await bookableShop('expo-yes-shop');
+  await onTeam(s.vpid, ana);
+  await onTeam(s.vpid, ben);
+  const pool = await poolOf(s.vpid, 5);
+  const card = await cardOn(s.vpid, pool);
+  const couple = await newUser('expo-yes-couple@example.com', 'customer');
+  const held = await day(70);
+  const h = await hold({ op: 'claim', vendor_profile_id: s.vpid, member_user_id: ana, pool_id: pool, start_date: held, end_date: held });
+  assert.equal(h.status, 'applied');
+
+  const asked = async (): Promise<string> => {
+    const row = await asking(await eventOn(held, 'day', couple), s.vpid, card);
+    await db.query(
+      `UPDATE public.event_vendors SET lock_request_state = 'pending', lock_requested_at = NOW(),
+              lock_request_expires_at = NOW() + INTERVAL '2 days' WHERE vendor_id = $1`,
+      [row],
+    );
+    return row;
+  };
+  const yesAs = async (who: string | null, row: string): Promise<string> => {
+    await setAuthUid(db, who);
+    try {
+      const r = await db.query<{ v: { status?: string } }>(`SELECT public.vendor_agree_to_lock($1) AS v`, [row]);
+      return r.rows[0]?.v?.status ?? 'none';
+    } catch (e) {
+      return e instanceof Error ? e.message : String(e);
+    } finally {
+      await setAuthUid(db, null);
+    }
+  };
+
+  const hers = await asked();
+  assert.equal(await yesAs(ana, hers), 'ok', 'the holder could not say yes on her own held day');
+  const st = await one<string>(`SELECT status::text AS v FROM public.event_vendors WHERE vendor_id = $1`, [hers]);
+  assert.ok(['contracted', 'deposit_paid', 'delivered', 'complete'].includes(st), `the holder's yes did not book (status ${st})`);
+
+  assert.match(await yesAs(ben, await asked()), /date_held/, 'a teammate said yes on another’s held day');
+  assert.match(await yesAs(null, await asked()), /not_your_booking/, 'a caller with no session reached the yes door');
+});

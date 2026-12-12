@@ -94,7 +94,10 @@ test('3 · Done saves the list, then the layout, then gives the plan back; a par
   assert.match(save, /if \(r\.failed > 0\) \{[\s\S]*?const tally = doneTally\(guestsSaved, tablesSaved, r\.list, r\.sent, unsavedCount\);\s*const said = doneWords\(tally\.total, tally\.left, r\.reason\);\s*setDoneSay\(\{ text: said, onUndo: again, actionLabel: 'Try again', bad: true, lasting: true/);
   assert.match(save, /localStorage\.removeItem\(seatDraftKey\(eventId\)\)/, 'a saved list stays kept on the device');
   assert.match(body('doneEditing'), /saveAll\(\{ release: true \}\);/);
-  assert.match(ED, /label="Done" waiting=\{saving\} onClick=\{doneEditing\} data-seat-plan-done=""/);
+  // 📐 F (owner 12 Dec 2026, "Approve F"): the Plan's Done is the same save — the list, the layout, then the plan given
+  // back — and then the Plan returns to view (`lookPlan`), where nothing moves.
+  assert.match(ED, /const doneAndLook = \(\) => \{\s*if \(!canEdit\) return lookPlan\(\);\s*clearSelection\(\);\s*setAddingTable\(false\);\s*saveAll\(\{ release: true, then: lookPlan \}\);/);
+  assert.match(ED, /label="Done" waiting=\{saving\} onClick=\{doneAndLook\} data-seat-plan-done=""/);
   // ⌘S saves everything and keeps editing.
   assert.match(ED, /if \(canEdit && \(waiting\.length > 0 \|\| layoutDirty\)\) saveAll\(\{ release: false \}\);/);
   assert.doesNotMatch(ED, /releaseAfterSave/, 'the old layout-only Done is back');
@@ -111,16 +114,16 @@ test('4 · no Undo is left on the seat plan', () => {
   assert.equal((ED.match(/setMoveNote\(\{[^}]*undo: (?!null)/g) ?? []).length, 0, 'a move line carries an Undo again');
 });
 
-test('5 · the X sits beside Done, leaving with changes asks Save · Discard · Keep editing, and Done stays', () => {
+test('5 · the way out is the Guests | Plan switch, leaving with changes asks Save · Discard · Keep editing, and Done stays', () => {
   const LEAVE = code(join(WEB, 'components', 'leave-ask.tsx'));
-  // The X (owner 10 Dec 2026: "an X button instead of back button"), from the shared piece, beside Done.
-  assert.match(ED, /import \{ LeaveAskSheet, LeaveClose, useLeaveAsk \} from '@\/components\/leave-ask';/, 'the seat plan has its own leave piece again');
-  assert.match(ED, /\{lens\?\.leaveSeats \? <LeaveClose onClick=\{lens\.leaveSeats\} \/> : null\}/);
-  const x = ED.indexOf('<LeaveClose ');
-  const done = ED.indexOf('data-seat-plan-done');
-  // ✕ first, then the changes chip's held seat, then Done — one block (owner 10 Dec 2026: ✕ is always there, Done only while editing).
-  assert.ok(x > 0 && done > x && done - x < 1600, 'the X is not beside Done');
-  assert.match(ED.slice(x, done), /data-seat-changes-seat=""/, 'the chip no longer sits between the X and Done');
+  // 📐 F (owner 12 Dec 2026, "Approve F"; drawing PR #9007): the 10 Dec ✕ retired — row 1's Guests | Plan switch is on
+  // every view and width, and it is the way out. The shared leave piece still asks.
+  assert.match(ED, /import \{ LeaveAskSheet, useLeaveAsk \} from '@\/components\/leave-ask';/, 'the seat plan has its own leave piece again');
+  assert.doesNotMatch(ED, /<LeaveClose /, 'a second way out (✕) is back beside the switch');
+  // The changes chip's held seat, then Done — one block.
+  const seat = ED.indexOf('data-seat-changes-seat=""');
+  const done = ED.indexOf('data-seat-plan-done', seat);
+  assert.ok(seat > 0 && done > seat && done - seat < 400, 'the chip no longer sits right before Done');
   assert.doesNotMatch(ED, /label="Back"|icon=\{ArrowLeft\}/, 'the ← Back is back (the owner asked for an X)');
   assert.match(LEAVE, /icon=\{X\} label=\{label\}/);
   // The shared question: those words, never "Cancel"; nothing unsaved → it goes at once.
@@ -139,8 +142,12 @@ test('5 · the X sits beside Done, leaving with changes asks Save · Discard · 
   // A link to another page asks too (the shared piece's `links`).
   assert.match(ED, /links: !isVenue,/);
   assert.match(LEAVE, /if \(ask\(\(\) => router\.push\(to\)\)\) \{/);
-  // Done saves and STAYS (owner 10 Dec 2026: "Done will not leave the screen"): no navigation, no `then`, no way out.
+  // Done saves and STAYS (owner 10 Dec 2026: "Done will not leave the screen"): no navigation, no way out. (F's Done
+  // returns the Plan to view, `lookPlan` — the same screen.)
   const doneBody = body('doneEditing');
+  const look = ED.slice(ED.indexOf('const lookPlan = () => {'), ED.indexOf('const startEdit = () => {'));
+  assert.ok(look.length > 0, 'lookPlan was not found');
+  assert.doesNotMatch(look, /router\.(push|replace|back)|leaveSeats|openGuests|window\.location|pickView/, 'Done leaves the screen');
   assert.match(doneBody, /saveAll\(\{ release: true \}\);/);
   const save = ED.slice(ED.indexOf('const saveAll = '), ED.indexOf('const doneEditing = '));
   for (const nav of [doneBody, save]) {
@@ -179,7 +186,10 @@ test('8 · ONE COUNT: the chip, the sheet, the leave question and Done’s line 
   assert.match(ED, /<b className="font-semibold text-ink">\{formatCount\(seatedComing\)\}<\/b> seated · <b className="font-semibold text-ink">\{formatCount\(unseatedComing\)\}<\/b> to seat/, 'the line under the plan (without the steps)');
   assert.match(ED, /dot="seated"\s*value=\{seatedComing\}/, 'the top row');
   assert.match(ED, /dot="unseated"\s*value=\{unseatedComing\}/, 'the top row');
-  assert.match(ED, /status=\{`\$\{stepStatus\}\$\{canEdit \? ' · editing' : /, 'the summary says “not saved yet” beside the chip again');
+  // 📐 F (12 Dec 2026): while editing, the Edit row is Room | Tables · chip · Done and says nothing more; only a person
+  // who cannot edit yet is told why (one line, never "not saved yet" beside the chip).
+  assert.match(ED, /status=\{canEdit \? null : statusLine\(`\$\{stepStatus\}\$\{lockLine\}`\)\}/, 'the summary says “not saved yet” beside the chip again');
+  assert.doesNotMatch(ED.slice(ED.indexOf('const stepsStrip ='), ED.indexOf('const planCorners =')), /not saved yet/, 'the summary says “not saved yet” beside the chip again');
   // ONE count line, whole (controller review, shot 03): with the steps on, the line under the plan says no count — the step
   // line and the top row do — and the floor can't be scrolled sideways under what is pinned on it.
   assert.match(ED, /const legendCounts = !stepsOn;/, 'the line under the plan repeats the step line’s count');

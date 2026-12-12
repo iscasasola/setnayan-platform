@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { reviewState, type CompletionFields, type ReviewState } from '@/lib/completion-handshake';
+import { withSupplierPart } from '@/lib/supplier-took-part';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { myPagePath, OWN_LINK_SRC } from '@/lib/supplier-qr-codes';
 import { materialViaOf, VIA_PARAM } from '@/lib/material-tags';
@@ -89,7 +90,7 @@ export function pickReviewBooking(
 type Clients = {
   /** The signed-in person's client — event membership and bookings are read under THEIR RLS. */
   supabase: SupabaseClient;
-  /** Service role — only to resolve the shop's slug, exactly as `/v/[slug]` does (`fetchVendor`). */
+  /** Service role — the shop's slug, exactly as `/v/[slug]` does (`fetchVendor`), and the supplier's part in the person's own bookings. */
   admin: SupabaseClient;
 };
 
@@ -161,7 +162,13 @@ export async function readReviewDoor(
       return { kind: 'read', slug: shopSlug, reason: 'read_failed' };
     }
 
-    const pick = pickReviewBooking((bookings ?? []) as ReviewBookingRow[], eventDates, now);
+    const { rows } = await withSupplierPart(
+      admin,
+      (bookings ?? []) as Array<Omit<ReviewBookingRow, 'supplier_took_part'>>,
+      (r) => eventDates.get(r.event_id),
+      now,
+    );
+    const pick = pickReviewBooking(rows, eventDates, now);
     if (!pick) return { kind: 'read', slug: shopSlug, reason: 'no_booking' };
     return { kind: 'review', eventId: pick.event_id, vendorId: pick.vendor_id };
   } catch (err) {

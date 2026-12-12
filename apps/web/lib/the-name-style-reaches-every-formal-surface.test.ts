@@ -278,7 +278,7 @@ test('the Guest list and the profile type a Prefix in the guest side’s dropdow
     'app/dashboard/[eventId]/guests/_components/guest-card-body.tsx',
     'app/dashboard/[eventId]/guests/_components/guest-name-fields.tsx',
     'app/dashboard/(account)/profile/page.tsx',
-    'app/signup/you/_components/you-card.tsx',
+    // (The You card left this list on 7 Dec 2026: the guided first login asks the name only — the Prefix is Profile's.)
   ];
   for (const rel of screens) {
     const src = readFileSync(join(APP, rel), 'utf8');

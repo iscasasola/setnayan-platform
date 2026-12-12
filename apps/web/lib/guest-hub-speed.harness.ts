@@ -15,13 +15,75 @@
  * per view, and `fetch` answering like PostgREST from the small world below after `GUEST_HUB_SPEED_LAT_MS` (default
  * 2 ms; the depth does not depend on it). Each view runs twice and reports the second (warm) run.
  *
+ * HOW DEPTH IS COUNTED (2026-12-12): by cause, not by clock. Each request's depth is one more than the deepest
+ * response the code that sent it had waited on — followed through every await, `.then`, resolve and `Promise.all`
+ * (see "Causal depth" below). Until 2026-12-12 it was `returned + 1` off one global counter, so on a loaded CI runner
+ * a request that really runs beside a sibling, sent a moment after the sibling's timer fired, counted one deeper
+ * (#8974 failed findSeatStranger 7, #8933 hub and Me 9; re-runs passed).
+ *
  * Run it yourself with a real round trip for timings: `GUEST_HUB_SPEED_LAT_MS=30 tsx lib/guest-hub-speed.harness.ts`.
+ * Prove the depth ignores timing: `GUEST_HUB_SPEED_JITTER_MS=6` adds 0–6 ms at random to each round trip; every
+ * depth, call count and fingerprint must come out the same.
  */
 import Module from 'node:module';
+import { AsyncResource, createHook, executionAsyncId } from 'node:async_hooks';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 
 const LAT = Number(process.env.GUEST_HUB_SPEED_LAT_MS ?? 2);
+const JITTER = Number(process.env.GUEST_HUB_SPEED_JITTER_MS ?? 0);
+
+// ── Causal depth: how many responses, one after another, each piece of running code has waited on ─────────────
+/* Every async resource (promise, timer, immediate, …) knows the deepest response that caused it:
+ *   · made   → what the code making it knew, and what its trigger (the promise it chains from) knows;
+ *   · run    → a reaction runs knowing what the promise it waited on knew when it settled;
+ *   · settle → a promise resolved by some code learns what that code knew (deferreds, thenables, async returns).
+ * Knowledge only flows along these edges, never along the clock, so siblings started together stay level however
+ * the runner schedules their timers. `Promise.all`/`allSettled` settle from whichever input finished last, which
+ * would forget the others; they are wrapped to learn every input's depth. `race`/`any` settle from the winner,
+ * which is what the code waited on. */
+const knows = new Map<number, number>();
+const triggerOf = new Map<number, number>();
+const idOfPromise = new WeakMap<object, number>();
+const known = (id: number) => knows.get(id) ?? 0;
+const learn = (id: number, depth: number) => {
+  if (depth > known(id)) knows.set(id, depth);
+};
+createHook({
+  init(id, _type, trigger, resource) {
+    triggerOf.set(id, trigger);
+    if (resource instanceof Promise) idOfPromise.set(resource, id);
+    knows.set(id, Math.max(known(executionAsyncId()), known(trigger)));
+  },
+  before(id) {
+    learn(id, known(triggerOf.get(id) ?? 0));
+  },
+  promiseResolve(id) {
+    learn(id, known(executionAsyncId()));
+  },
+  destroy(id) {
+    knows.delete(id);
+    triggerOf.delete(id);
+  },
+}).enable();
+/** A context that has waited on nothing: each view starts from it, so one view's depth never leaks into the next. */
+const NOTHING = new AsyncResource('guest-hub-speed.nothing').asyncId();
+for (const name of ['all', 'allSettled'] as const) {
+  const combine = Promise[name] as (items: Iterable<unknown>) => Promise<unknown>;
+  (Promise as unknown as Record<string, unknown>)[name] = function (items: Iterable<unknown>) {
+    const inputs = Array.from(items, (x) => Promise.resolve(x));
+    const learnAll = () => {
+      for (const p of inputs) learn(executionAsyncId(), known(idOfPromise.get(p) ?? 0));
+    };
+    return combine.call(Promise, inputs).then(
+      (value) => (learnAll(), value),
+      (error: unknown) => {
+        learnAll();
+        throw error;
+      },
+    );
+  };
+}
 
 type Resolve = (request: string, ...rest: unknown[]) => string;
 const moduleInternals = Module as unknown as {
@@ -151,7 +213,6 @@ const STORE: Record<string, Row[]> = {
 };
 
 let sent: number[] = [];
-let returned = 0;
 
 function project(row: Row, select: string): Row {
   if (!select || select === '*') return { ...row };
@@ -174,10 +235,10 @@ function matches(row: Row, params: URLSearchParams): boolean {
 
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = new URL(typeof input === 'string' || input instanceof URL ? String(input) : input.url);
-  const step = returned + 1;
+  const step = known(executionAsyncId()) + 1;
   sent.push(step);
-  await new Promise((r) => setTimeout(r, LAT));
-  returned = Math.max(returned, step);
+  await new Promise((r) => setTimeout(r, LAT + Math.random() * JITTER));
+  learn(executionAsyncId(), step); // the Response this returns carries its depth to whoever awaits it
   const path = url.pathname.replace(/^\/rest\/v1\//, '');
   const method = (init?.method ?? 'GET').toUpperCase();
   if (url.pathname.startsWith('/auth/')) return new Response(JSON.stringify({ message: 'no session' }), { status: 401 });
@@ -242,12 +303,13 @@ async function view(
   for (let round = 0; round < 2; round++) {
     viewMemo = new Map();
     sent = [];
-    returned = 0;
+    const fresh = new AsyncResource('guest-hub-speed.view', { triggerAsyncId: NOTHING });
+    knows.set(fresh.asyncId(), 0);
     const t0 = performance.now();
     let outcome: string;
     let seen: Record<string, unknown> | undefined;
     try {
-      const returnedValue = await run();
+      const returnedValue = await fresh.runInAsyncScope(run);
       outcome = outcomeOf(returnedValue);
       seen = facts?.(returnedValue);
     } catch (error) {

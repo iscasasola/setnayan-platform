@@ -49,6 +49,7 @@ import { AppRailShell } from '@/app/_components/frontdoor/app-rail-shell';
 import { AdminRailContext } from './_components/admin-rail-context';
 import { AdminCommandPalette } from './_components/admin-command-palette';
 import { AdminSearchBox } from './_components/admin-search-box';
+import { ViewAsBar } from './_components/view-as-bar';
 import { fetchAdminRows } from '@/lib/admin-map/admin-row-index';
 import { fetchLearnedPicks } from '@/lib/admin-search-memory';
 import { AdminBottomNav } from './_components/admin-bottom-nav';
@@ -462,6 +463,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     // root; the rail sits inside it and paints its own cream, exactly as on the
     // launcher. Dropping it would have left the console on plain white.
     <div className="app-surface sn-ambient min-h-dvh">
+      {/* 👁 View as is running (owner 11 Dec 2026, rulings 8 · 14 · 26): the dark bar, in the flow above everything, on
+          every admin page until End or the time runs out. Draws nothing when no session is open. */}
+      <ViewAsBar adminUserId={user.id} />
       {/* ⌘K / Ctrl-K anywhere in the admin. Mounted ONCE at the shell rather
           than per page, so the shortcut works on all 108 of them and there is
           only ever one overlay in the tree. It renders null until opened, so

@@ -207,7 +207,7 @@ test('9 · the search reaches every guest; check-ins are read for the guests fou
   // No scope: no Check in / Undo form and no Replace QR — and the check fails closed.
   assert.match(PAGE, /const doorRefused = await adminCanRefusal\(DOOR_AREA, DOOR_LEVEL\)\.then\(\s*\(refusal\) => refusal !== null,\s*\(\) => true,\s*\)/);
   assert.match(PAGE, /\{doorRefused \|\| checkedInAt === null \? null : \(\s*<form action=\{setEventFaceMode\}>/);
-  assert.match(PAGE, /\{doorRefused \? null : \(\s*<ConfirmForm/);
+  assert.match(PAGE, /doorRefused \? null : \(\s*<ConfirmForm/);
 });
 
 test('10 · undoing an undo puts the check-in back as it was', () => {

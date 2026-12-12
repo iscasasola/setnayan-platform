@@ -262,6 +262,8 @@ export async function updateEventDate(formData: FormData): Promise<EventDateSave
       payload_snapshot: { eventId, eventDate, newPrecision },
     });
     // RLS lets only the couple write the date — a write that reached no row is said, never answered "saved".
+    // The database's own date rule (events_with_a_shop_keep_their_date_out_of_the_past) says why in plain words.
+    if (error?.message.startsWith('Your event date can')) return { ok: false, error: error.message };
     return { ok: false, error: error ? DATE_NOT_SAVED : 'Only the couple can change the date.' };
   }
 

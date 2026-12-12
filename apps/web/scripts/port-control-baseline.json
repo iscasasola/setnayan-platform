@@ -9289,7 +9289,6 @@
         "InfoTip",
         "PageMasthead",
         "RegenerateResult",
-        "SaveFileLink",
         "SubmitButton"
       ]
     },
@@ -12507,9 +12506,7 @@
       ],
       "actions": [],
       "blocks": [
-        "CopyButton",
         "GridPageSkeleton",
-        "InfoTip",
         "Link",
         "PageMasthead"
       ]

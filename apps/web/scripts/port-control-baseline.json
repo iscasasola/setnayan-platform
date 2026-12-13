@@ -12183,8 +12183,6 @@
         "dashboard/[eventId]/studio/live-studio-control/page.tsx"
       ],
       "destinations": [
-        "/api/oauth/youtube/start?event_id=[seg]",
-        "/privacy"
       ],
       "actions": [
         "routes.dashboard.eventServices"
@@ -12192,15 +12190,9 @@
       "blocks": [
         "ActionButton",
         "AddOnStateCta",
-        "AppStoreLayout",
-        "ChoosePlanSheet",
-        "HostedChannelUpsell",
-        "InfoTip",
         "Link",
         "ReadRefusedNotice",
-        "SubmitButton",
-        "TryAgain",
-        "YoutubeChannelPanel"
+        "TryAgain"
       ]
     },
     "/dashboard/[eventId]/studio/live-studio-control/setup": {

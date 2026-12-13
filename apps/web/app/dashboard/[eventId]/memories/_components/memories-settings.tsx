@@ -131,7 +131,7 @@ export async function MemoriesSettings({
               triggerClassName="inline-flex shrink-0 items-center justify-center gap-2 rounded-full border border-terracotta/40 px-3.5 py-2 text-[13px] font-medium text-terracotta hover:bg-terracotta/5"
             />
           ) : priceUnread ? (
-            <span role="status" className="shrink-0 text-sn-12 text-ink/70">
+            <span role="status" className="shrink-0 text-sn-sm text-ink/70">
               {PRICE_UNREAD}
             </span>
           ) : (
@@ -144,8 +144,8 @@ export async function MemoriesSettings({
         {doors.map((d) => (
           <Link key={d.key} href={d.href} className="flex min-h-14 items-center justify-between gap-3 py-2" data-memories-more={d.key}>
             <span className="min-w-0">
-              <span className="block text-sn-15 font-semibold text-ink">{d.name}</span>
-              <span className="block text-sn-12 text-ink/70">{d.line}</span>
+              <span className="block text-sn-lg font-semibold text-ink">{d.name}</span>
+              <span className="block text-sn-sm text-ink/70">{d.line}</span>
             </span>
             <ChevronRight aria-hidden className="h-5 w-5 shrink-0 text-ink/50" strokeWidth={2} />
           </Link>

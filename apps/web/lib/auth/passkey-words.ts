@@ -48,6 +48,12 @@ export const PASSKEY_WORDS = {
   // Sign-in outcomes (never success-shaped).
   cancelled: (c: DeviceCheck) => `${c} didn't finish. Try again, or sign in another way.`,
   failed: "Couldn't sign in that way. Try again, or sign in another way.",
+  // On a phone with no Face ID sign-in saved for Setnayan, the phone's own sheet finds nothing and closes: the same
+  // "didn't finish" as a cancel. Say what to do (owner's iPhone test, 13 Dec 2026).
+  signInCancelled: (c: DeviceCheck) =>
+    `${c} didn't finish. If ${c} isn't on for this account on this phone yet, sign in another way, then turn it on in Profile › Sign-in & security.`,
+  /** The small line under a failure: what the step refused with, to read back to us. */
+  details: (code: string) => `Details: ${code}`,
   // Profile › Sign-in & security › Quick sign-in (P1 / P1b).
   rowTitle: 'Quick sign-in',
   rowOff: (c: DeviceCheck) => `Off · ${c} on ${thisDevice(c)}`,
@@ -66,6 +72,10 @@ export const PASSKEY_WORDS = {
   confirmAddLead: 'To add a quick sign-in, enter the code from your authenticator app.',
   confirmRemoveLead: 'To remove a quick sign-in, enter the code from your authenticator app.',
   unnamed: 'Saved sign-in',
+  // "Sign in faster next time?" — once, right after a sign-in (owner, 13 Dec 2026; drawing P6o).
+  offerTitle: (c: DeviceCheck) => `Sign in faster next time with ${c}?`,
+  offerLead: (c: DeviceCheck) => `Use ${c} on ${thisDevice(c)} instead of typing your password.`,
+  notNow: 'Not now',
 } as const;
 
 /** "Added 2 Dec · last used 5 Dec" (P1b). `day` formats an ISO time as "5 Dec"; a time it can't read is left out. */

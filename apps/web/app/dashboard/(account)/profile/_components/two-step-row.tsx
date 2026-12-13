@@ -17,23 +17,26 @@
  */
 import { useCallback, useEffect, useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { KeyRound, RotateCw, ShieldCheck, Smartphone, Trash2 } from 'lucide-react';
+import { KeyRound, Plus, RotateCw, ShieldCheck, Smartphone, Trash2 } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { Sk } from '@/components/skeletons';
 import { RISE_MS } from '@/lib/rise-motion';
 import { Sheet } from '@/app/_components/sheet';
 import { useToast } from '@/app/_components/toast/toast-provider';
 import { supabaseTwoStep, type Enrolment, type TwoStepApi } from '@/lib/auth/two-step-client';
+import { deviceOs } from '@/lib/apple-device';
 import type { RecoveryCodesStatus } from '@/lib/auth/recovery-codes';
 import type { RemoveRule } from '@/lib/auth/two-step-remove';
-import { backupsLeftWords, factorName, TWO_STEP_WORDS as W, type CodeOutcome } from '@/lib/auth/two-step-words';
+import { backupsLeftWords, factorLabel, suggestDeviceName, TWO_STEP_WORDS as W, type CodeOutcome } from '@/lib/auth/two-step-words';
 import { TwoStepEnrol } from './two-step-enrol';
 import { TwoStepBackupCodes } from './two-step-backup-codes';
 import { TwoStepConfirm } from './two-step-confirm';
+import { TwoStepName } from './two-step-name';
 
-export type TwoStepFactorRow = { id: string; added: string };
+/** One verified authenticator. `name` is what the person called the device (null on one made before names were asked). */
+export type TwoStepFactorRow = { id: string; added: string; name: string | null };
 
-type View = null | 'enrol' | 'codes' | 'confirm-remove' | 'confirm-codes';
+type View = null | 'name' | 'enrol' | 'codes' | 'confirm-remove' | 'confirm-codes' | 'confirm-add';
 
 export function TwoStepRow({
   email,
@@ -78,9 +81,14 @@ export function TwoStepRow({
   const [after, setAfter] = useState<'on' | 'new'>('on');
   const [strong, setStrong] = useState(strongAtLoad);
   const [backups, setBackups] = useState<RecoveryCodesStatus | 'loading'>('loading');
-  const [working, setWorking] = useState<null | 'remove' | 'codes'>(null);
+  const [working, setWorking] = useState<null | string>(null);
+  /** Which authenticator Remove is for (several are allowed: controller, 13 Dec 2026). */
+  const [removing, setRemoving] = useState<string | null>(null);
+  const [nameRefusal, setNameRefusal] = useState<string | null>(null);
+  const [suggested, setSuggested] = useState('');
   const on = Boolean(factors && factors.length > 0);
-  const first = factors?.[0] ?? null;
+  const ids = (factors ?? []).map((f) => f.id);
+  const takenNames = (factors ?? []).map((f) => factorLabel(f.name, email));
 
   const readBackups = useCallback(() => {
     setBackups('loading');
@@ -96,10 +104,34 @@ export function TwoStepRow({
     setView(null);
   }, [api, enrolment, view]);
 
-  function startEnrol() {
+  /** First the name ("Name this device"), then the QR. A second one needs the code first (Supabase: aal2). */
+  function askName() {
+    if (on && !strong) {
+      setView('confirm-add');
+      return;
+    }
+    askNameStrong();
+  }
+  /** The name view, once the session is strong enough (or for the first authenticator). */
+  function askNameStrong() {
+    setNameRefusal(null);
+    setSuggested(suggestDeviceName(deviceOs(navigator.userAgent, navigator.maxTouchPoints), takenNames));
+    setView('name');
+  }
+
+  const [deviceName, setDeviceName] = useState('');
+  function startEnrol(name: string = deviceName) {
+    setDeviceName(name);
     setEnrolment(null);
     setView('enrol');
-    void api.enrol(email).then((r) => setEnrolment(r.ok ? r.enrolment : 'failed'));
+    void api.enrol(email, name).then((r) => {
+      if (r.ok) setEnrolment(r.enrolment);
+      else if (r.why === 'taken') {
+        setNameRefusal(W.nameTaken);
+        setView('name');
+      } else if (r.why === 'needs-code') setView('confirm-add');
+      else setEnrolment('failed');
+    });
   }
 
   function finish(toastWords: string) {
@@ -114,6 +146,14 @@ export function TwoStepRow({
     const r = await api.verify(enrolment.factorId, code);
     if (r !== 'ok') return r;
     setStrong(true);
+    if (on) {
+      // A second (or third) device: the backup itself. No backup-codes screen for it.
+      setView(null);
+      toast.success(W.addedAnother);
+      // one-render: keep (client-write) — the new authenticator was verified by the browser's auth client, no server action rendered; re-read the row.
+      router.refresh();
+      return 'ok';
+    }
     const made = await api.makeBackups(false);
     if (made.kind === 'made') {
       setCodes(made.codes);
@@ -124,18 +164,20 @@ export function TwoStepRow({
       setView(null);
       toast.success(W.turnedOn);
       if (made.kind === 'failed') toast.error(W.backupMakeFailed);
+      else if (made.kind === 'off') toast.info(W.backupOff);
       // one-render: keep (client-write) — the code was verified by the browser's auth client, no server action rendered; re-read the row.
       router.refresh();
     }
     return 'ok';
   }
 
-  async function removeNow() {
-    if (!first) return;
-    setWorking('remove');
-    const r = await api.remove(first.id);
+  async function removeNow(id: string | null = removing) {
+    if (!id) return;
+    setRemoving(id);
+    setWorking(id);
+    const r = await api.remove(id);
     setWorking(null);
-    if (r === 'ok') finish(W.turnedOff);
+    if (r === 'ok') finish(ids.length > 1 ? W.removedOne : W.turnedOff);
     else if (r === 'needs-code') setView('confirm-remove');
     else toast.error(W.removeFailed);
   }
@@ -155,9 +197,9 @@ export function TwoStepRow({
     }
   }
 
-  async function confirmThen(code: string, then: () => Promise<void>): Promise<CodeOutcome> {
-    if (!first) return 'failed';
-    const r = await api.verify(first.id, code);
+  async function confirmThen(code: string, then: () => Promise<void> | void): Promise<CodeOutcome> {
+    // A code from ANY of the account's devices works.
+    const r = await api.verifyAny(ids, code);
     if (r !== 'ok') return r;
     setStrong(true);
     await then();
@@ -200,7 +242,7 @@ export function TwoStepRow({
           }}
         />
       ) : on ? null : (
-        <ActionButton type="button" tone="brand" filled icon={ShieldCheck} label={W.turnOn} onClick={startEnrol} />
+        <ActionButton type="button" tone="brand" filled icon={ShieldCheck} label={W.turnOn} onClick={askName} />
       )}
     </div>
   );
@@ -208,29 +250,41 @@ export function TwoStepRow({
   return (
     <div className="sn-row p-4" data-two-step={factors === null ? 'unread' : on ? 'on' : 'off'}>
       {head}
-      {on && first ? (
+      {on && factors ? (
         <ul className="mt-sn-3 divide-y divide-ink/10 border-t border-ink/10">
-          <li className="flex items-center gap-sn-3 py-sn-3">
-            <Smartphone aria-hidden className="h-5 w-5 shrink-0 text-ink/60" strokeWidth={1.9} />
-            <span className="min-w-0 flex-1">
-              <span className="block text-sn-base font-medium text-ink">{W.authenticator}</span>
-              <span className="block break-words text-sn-sm text-ink/60">
-                {factorName(email)} · added {first.added}
+          {factors.map((f) => (
+            <li key={f.id} className="flex items-center gap-sn-3 py-sn-3" data-two-step-factor={f.id}>
+              <Smartphone aria-hidden className="h-5 w-5 shrink-0 text-ink/60" strokeWidth={1.9} />
+              <span className="min-w-0 flex-1">
+                <span className="block break-words text-sn-base font-medium text-ink">{factorLabel(f.name, email)}</span>
+                <span className="block text-sn-sm text-ink/60">added {f.added}</span>
               </span>
+              {removeRule.allowed ? (
+                <ActionButton
+                  type="button"
+                  tone="danger"
+                  quiet
+                  icon={Trash2}
+                  label={W.remove}
+                  busy={working === f.id ? 'Removing…' : null}
+                  onClick={() => {
+                    setRemoving(f.id);
+                    if (strong) void removeNow(f.id);
+                    else setView('confirm-remove');
+                  }}
+                />
+              ) : (
+                <span className="text-sn-sm text-ink/60">{removeRule.words}</span>
+              )}
+            </li>
+          ))}
+          {/* 📱 A second device is the backup (our project gives no backup codes: owner's set-up, 13 Dec 2026). */}
+          <li className="flex items-center gap-sn-3 py-sn-3" data-two-step-add="">
+            <Plus aria-hidden className="h-5 w-5 shrink-0 text-ink/60" strokeWidth={1.9} />
+            <span className="min-w-0 flex-1 text-sn-sm text-ink/60">
+              {factors.length > 1 ? W.secondDeviceHave : W.secondDeviceLead}
             </span>
-            {removeRule.allowed ? (
-              <ActionButton
-                type="button"
-                tone="danger"
-                quiet
-                icon={Trash2}
-                label={W.remove}
-                busy={working === 'remove' ? 'Removing…' : null}
-                onClick={() => (strong ? void removeNow() : setView('confirm-remove'))}
-              />
-            ) : (
-              <span className="text-sn-sm text-ink/60">{removeRule.words}</span>
-            )}
+            <ActionButton type="button" tone="neutral" quiet icon={Plus} label={W.addAnother} onClick={askName} />
           </li>
           {backups !== 'loading' && backups.kind === 'off' ? null : (
             <li className="flex items-center gap-sn-3 py-sn-3" data-two-step-backups={backups === 'loading' ? 'loading' : backups.kind}>
@@ -268,8 +322,16 @@ export function TwoStepRow({
       ) : null}
 
       <Sheet open={view !== null} onClose={close} labelledById={titleId}>
-        {view === 'enrol' ? (
-          <TwoStepEnrol titleId={titleId} enrolment={enrolment} onVerify={verifyNew} onRetry={startEnrol} />
+        {view === 'name' ? (
+          <TwoStepName titleId={titleId} suggested={suggested} taken={takenNames} refusal={nameRefusal} onNext={(n) => startEnrol(n)} />
+        ) : view === 'enrol' ? (
+          <TwoStepEnrol
+            titleId={titleId}
+            enrolment={enrolment}
+            onVerify={verifyNew}
+            onRetry={() => startEnrol()}
+            submitLabel={on ? W.addIt : W.turnOn}
+          />
         ) : view === 'codes' ? (
           <TwoStepBackupCodes
             titleId={titleId}
@@ -281,9 +343,11 @@ export function TwoStepRow({
             }}
           />
         ) : view === 'confirm-remove' ? (
-          <TwoStepConfirm titleId={titleId} lead={W.confirmRemoveLead} onVerify={(c) => confirmThen(c, removeNow)} />
+          <TwoStepConfirm titleId={titleId} lead={W.confirmRemoveLead} onVerify={(c) => confirmThen(c, () => removeNow())} />
         ) : view === 'confirm-codes' ? (
           <TwoStepConfirm titleId={titleId} lead={W.confirmNewCodesLead} onVerify={(c) => confirmThen(c, newCodesNow)} />
+        ) : view === 'confirm-add' ? (
+          <TwoStepConfirm titleId={titleId} lead={W.confirmAddLead} onVerify={(c) => confirmThen(c, () => askNameStrong())} />
         ) : null}
       </Sheet>
     </div>

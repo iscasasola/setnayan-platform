@@ -48,39 +48,47 @@ The switch is a server setting, **`TWO_STEP_SIGN_IN_ENABLED`**. It is off by def
   up. That includes you, so do Part C straight away. You are **not** locked out: the set-up page opens your Profile.
 - A supplier who changes where couples pay them is asked to set it up first, then it saves.
 
-## Part C: set up YOUR authenticator and save your backup codes (5 minutes)
+## Part C: set up YOUR authenticator, then a second device as your backup (5 minutes)
 
-Do this on your computer, with your phone next to you.
+> **Updated 13 Dec, after the owner's set-up:** our Supabase project gives **no backup codes**, so a **second device
+> is your backup**. Profile can now add a second (or third) authenticator, each with its own name.
+
+Do this on your computer, with your phone and a second device (an iPad, or 1Password on a laptop) next to you.
 
 1. Sign in at <https://www.setnayan.com/login> as usual.
 2. Open <https://www.setnayan.com/dashboard/profile?tab=security> (Profile → **Sign-in & security**).
    - If you opened an admin page first, you'll see **Turn on two-step sign-in** → **Set it up**, which brings you here.
 3. Find the row **Two-step sign-in · Off · a 6-digit code from an authenticator app** and press **Turn on**.
-4. A sheet opens: **Add Setnayan to your authenticator**.
-   - **On your phone's authenticator:** add a new code and scan the QR on the computer screen.
+   (Already on? Skip to step 7.)
+4. **Name this device**: type the device the codes will live on (for example `iPhone`) and press **Continue**.
+5. The sheet shows **Add Setnayan to your authenticator**.
+   - **On that device's authenticator:** add a new code and scan the QR on the computer screen.
      (On the iPhone: Camera, or Settings → Passwords → the account → **Set Up Verification Code**.)
    - No camera? Under **Or type this key**, press **Copy** and paste the key into the app instead.
-   - The entry is named `Setnayan`, with your email.
-5. Type the **6-digit code** the app shows. It sends itself at the 6th digit. Your other devices are signed out
-   (this is normal: sign in again there, with the code).
-6. **Backup codes:** if the next screen shows 10 codes, press **Copy** or **Download**, save them somewhere safe that
-   is NOT your phone (a password manager on another device, or printed), then press **I saved them**. They are shown
-   only once. Each one works once.
-   - **If no backup-codes screen appears** and you see *"Backup codes aren't switched on for Setnayan yet…"*, backup
-     codes are switched off on our Supabase project (the auth server's setting, not ours). Then do step 7 instead; it
-     is your backup.
-7. **Strongly recommended: add a second authenticator** on another device (for example 1Password on your laptop, or
-   a tablet), from the same QR or key, at step 4. If your phone is lost, the other device still gives codes.
-8. A small message says **Two-step sign-in is on.** The row now reads **On · since 13 Dec** (today's date), with
-   **Authenticator** and **Remove** under it. As an admin you see *"Admins keep two-step sign-in on."* instead of
-   Remove.
-9. Open <https://www.setnayan.com/admin>. It should open with no extra step (this session already has the code).
+6. Type the **6-digit code** the app shows. It sends itself at the 6th digit. Your other devices are signed out
+   (normal: sign in again there, with the code). A message says **Two-step sign-in is on.**, then
+   **Add a second device as your backup.**
+7. **Your backup, now:** under your first device, press **Add another authenticator**.
+   - If Setnayan asks **Enter your code** first, type a code from the device you just added.
+   - **Name this device**: for example `iPad` (each name must be different) → **Continue**.
+   - Scan the new QR with the SECOND device's authenticator, type its 6-digit code, press **Add it**.
+   - A message says **Added. A code from either device works.**
+8. The row now reads **On · since 13 Dec**, with one line per device (**iPhone**, **iPad**, each "added 13 Dec") and
+   **Remove** on each. As an admin you can remove one while another remains; the last one says
+   *"Admins keep at least one."*
+9. Open <https://www.setnayan.com/admin>. It opens with no extra step (this session already has the code).
 
-**Your account is internal, so the Admin › Accounts reset row is not shown for it.** If you ever lose every code:
+**When you sign in later,** the code from **either** device works.
+
+**Lost one device?** Sign in with a code from the other, then remove the lost one in Profile → **Sign-in & security**,
+and add its replacement with **Add another authenticator**.
+
+**Your account is internal, so the Admin › Accounts reset row is not shown for it.** If you ever lose EVERY device:
 Supabase dashboard → **Authentication** → **Users** → your user → **Multi-Factor Authentication / Factors** → delete the
-factor. Then sign in and set it up again. This is the break-glass; it is not in the app on purpose.
+factors. Then sign in and set it up again. This is the break-glass; it is not in the app on purpose.
 
-**Other admins:** each one opens `/admin` after Part B and is walked to set-up the same way (steps 3–8).
+**Other admins:** each one opens `/admin` after Part B and is walked to set-up the same way (steps 3–8). Ask each to
+add a second device too.
 
 ## Part D: switch Face ID sign-in on (only after #8941 is merged and live)
 
@@ -132,12 +140,12 @@ locked out: password, Google and Apple sign-in are never behind this switch.
 |---|---|---|
 | A · check the deploy | anyone | `https://setnayan.com/api/health` |
 | B · `TWO_STEP_SIGN_IN_ENABLED=true` + redeploy | **owner** | Vercel → Settings → Environment Variables |
-| C · your authenticator + backup codes | **owner** (then each admin) | `https://www.setnayan.com/dashboard/profile?tab=security` |
+| C · your authenticator + a second device as backup | **owner** (then each admin) | `https://www.setnayan.com/dashboard/profile?tab=security` |
 | D1 · passkey settings (RP ID `www.setnayan.com`) | **owner** | Supabase → Authentication → Passkeys |
 | D2 · `NEXT_PUBLIC_PASSKEYS_ENABLED=true` + redeploy | **owner**, after #8941 is live | Vercel → Settings → Environment Variables |
 
 ## Not checked (said plainly)
 
-- Whether backup codes are switched on for our Supabase project (Part C step 6 shows it either way).
+- Backup codes: confirmed OFF on our Supabase project (owner's set-up, 13 Dec); a second device is the backup.
 - The exact menu names in today's Vercel and Supabase dashboards (the values above are exact).
 - Face ID inside the iPhone app (build 11) has not been tried on a device yet.

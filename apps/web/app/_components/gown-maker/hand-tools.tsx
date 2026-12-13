@@ -113,19 +113,19 @@ export function GownHandTools({ design, hand, onHand, onInput }: {
 
   return (
     <section className="grid gap-3" aria-label="Place by hand" data-gown-hand>
-      <p className="text-sn-13">Pick a tool and draw on the gown; tap once to place a single piece. Everything you place goes to the designer.</p>
+      <p className="text-sn-md">Pick a tool and draw on the gown; tap once to place a single piece. Everything you place goes to the designer.</p>
       <div className="flex flex-wrap gap-2" role="group" aria-label="Hand tool">
         {GOWN_HAND_TOOLS.map((x) => (
           <ActionButton key={x.id} tone="brand" icon={x.icon} label={x.label} aria-pressed={t === x.id} filled={t === x.id} onClick={() => { setNote(''); setBrush((b) => ({ ...b, tool: b.tool === x.id ? null : x.id })); }} data-gown-hand-tool={x.id} />
         ))}
       </div>
       <div className="flex items-center justify-between gap-2">
-        <p className="text-sn-12" aria-live="polite" data-gown-hand-how>{!t ? 'Pick a tool, then draw on the gown.' : phone ? 'One finger draws · two fingers turn her' : 'Drag on the gown to draw · right-drag turns her'}</p>
+        <p className="text-sn-sm" aria-live="polite" data-gown-hand-how>{!t ? 'Pick a tool, then draw on the gown.' : phone ? 'One finger draws · two fingers turn her' : 'Drag on the gown to draw · right-drag turns her'}</p>
         {t ? <ActionButton tone="ok" icon={Check} label="Done" onClick={() => setBrush((b) => ({ ...b, tool: null }))} data-gown-hand-done="" /> : null}
       </div>
       {t ? (
         <div className="grid gap-3" data-gown-hand-settings>
-          <p className="text-sn-12">{tip}</p>
+          <p className="text-sn-sm">{tip}</p>
           {t === 'beads' || t === 'lace' ? (
             <PillSelector label="How to place" value={brush.stroke} options={[{ key: 'line', label: 'Line' }, { key: 'scatter', label: 'Scatter' }]} onPick={(k) => set({ stroke: k })} data="gown-hand-stroke" />
           ) : null}
@@ -133,20 +133,20 @@ export function GownHandTools({ design, hand, onHand, onInput }: {
             <PickMenu label="What the eraser removes" value={brush.what} options={ERASES.map((o) => ({ key: o.key, label: o.label }))} onPick={(k) => set({ what: k as GownHandBrush['what'] })} dataAttr="data-gown-hand-what" className="w-full !min-h-11" />
           ) : null}
           {drawsLine ? (
-            <label className="flex items-center gap-3 text-sn-13">
+            <label className="flex items-center gap-3 text-sn-md">
               <span className="w-28 shrink-0">Spacing</span>
               <Slider label="Spacing" value={brush.gap} min={0} max={5} step={0.1} onChange={(v) => set({ gap: v })} valueText={`${Math.round(brush.gap * 10)} mm`} data="gown-hand-gap" />
               <output className={SLIDER_VALUE}>{Math.round(brush.gap * 10)} mm</output>
             </label>
           ) : (
-            <label className="flex items-center gap-3 text-sn-13">
+            <label className="flex items-center gap-3 text-sn-md">
               <span className="w-28 shrink-0">{t === 'eraser' ? 'Eraser width' : t === 'cut' ? 'Hole size' : 'Brush width'}</span>
               <Slider label={t === 'eraser' ? 'Eraser width' : t === 'cut' ? 'Hole size' : 'Brush width'} value={brush.cm} min={1} max={15} step={0.5} onChange={(v) => set({ cm: v })} valueText={`${brush.cm} cm`} data="gown-hand-size" />
               <output className={SLIDER_VALUE}>{brush.cm} cm</output>
             </label>
           )}
           {(t === 'beads' || t === 'lace') && brush.stroke === 'scatter' ? (
-            <label className="flex items-center gap-3 text-sn-13">
+            <label className="flex items-center gap-3 text-sn-md">
               <span className="w-28 shrink-0">Amount</span>
               <Slider label="Amount" value={brush.qty} min={1} max={30} step={1} onChange={(v) => set({ qty: v })} valueText={`${brush.qty} per dab`} data="gown-hand-qty" />
               <output className={SLIDER_VALUE}>{brush.qty} per dab</output>
@@ -155,7 +155,7 @@ export function GownHandTools({ design, hand, onHand, onInput }: {
         </div>
       ) : null}
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" role="switch" aria-checked={brush.mirror} className={`${SWITCH_BUTTON} gap-3 px-1 text-sn-13`} onClick={() => set({ mirror: !brush.mirror })} data-gown-hand-mirror="">
+        <button type="button" role="switch" aria-checked={brush.mirror} className={`${SWITCH_BUTTON} gap-3 px-1 text-sn-md`} onClick={() => set({ mirror: !brush.mirror })} data-gown-hand-mirror="">
           <span>Mirror both sides</span>
           <SwitchTrack on={brush.mirror} />
         </button>
@@ -164,7 +164,7 @@ export function GownHandTools({ design, hand, onHand, onInput }: {
       {placed ? (
         asking ? (
           <div className="grid gap-2" data-gown-hand-ask>
-            <p className="text-sn-13">Remove every bead, lace piece and cut you placed by hand?</p>
+            <p className="text-sn-md">Remove every bead, lace piece and cut you placed by hand?</p>
             <div className="flex flex-wrap gap-2">
               <ActionButton tone="danger" icon={Trash2} label="Yes, clear all" onClick={() => { remember(handOf(hand)); onHand(handOf(gownHandClear(work))); setAsking(false); setNote('Hand work cleared. Undo brings it back.'); }} data-gown-hand-clear-yes="" />
               <ActionButton tone="neutral" icon={Check} label="Keep it" onClick={() => setAsking(false)} data-gown-hand-clear-no="" />
@@ -174,8 +174,8 @@ export function GownHandTools({ design, hand, onHand, onInput }: {
           <ActionButton tone="neutral" quiet icon={Trash2} label="Clear all hand work" onClick={() => setAsking(true)} data-gown-hand-clear="" />
         )
       ) : null}
-      <p className="text-sn-12" aria-live="polite" data-gown-hand-note>{note}</p>
-      <p className="text-sn-12" data-gown-hand-count>
+      <p className="text-sn-sm" aria-live="polite" data-gown-hand-note>{note}</p>
+      <p className="text-sn-sm" data-gown-hand-count>
         {hand.handBeads.length || hand.handLace.length || hand.handCuts.length
           ? `Placed by hand: ${hand.handBeads.length} beads, ${hand.handLace.length * 2} lace motifs, ${hand.handCuts.length} cuts. Added to the designer's count.`
           : ''}

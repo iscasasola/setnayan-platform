@@ -13,8 +13,8 @@ export function FirstRunResumeStrip({ where }: { where: string }) {
         <Heart className="h-4 w-4" strokeWidth={2} style={{ color: 'var(--m-mulberry)' }} />
       </span>
       <span className="min-w-0">
-        <span className="block text-sn-14 font-semibold text-ink">Pick up where you left off</span>
-        <span className="block truncate text-sn-12 text-ink/70">{where}</span>
+        <span className="block text-sn-base font-semibold text-ink">Pick up where you left off</span>
+        <span className="block truncate text-sn-sm text-ink/70">{where}</span>
       </span>
     </div>
   );

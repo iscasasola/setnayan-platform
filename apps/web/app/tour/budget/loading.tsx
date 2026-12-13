@@ -34,7 +34,7 @@ export default function TourBudgetLoading() {
       <div className="mx-auto mt-12 grid max-w-3xl gap-3 sm:grid-cols-3">
         {['Committed', 'Paid so far', 'Left to pay'].map((label) => (
           <div key={label} className="sn-frame p-5 text-center">
-            <Ghost known={label} textClassName="font-mono text-sn-11 uppercase tracking-widest text-ink/60" />
+            <Ghost known={label} textClassName="font-mono text-sn-xs uppercase tracking-widest text-ink/60" />
             <Sk className="mx-auto mt-2 h-9 w-32 rounded" />
             <Sk className="mx-auto mt-2 h-3 w-36 rounded" />
           </div>

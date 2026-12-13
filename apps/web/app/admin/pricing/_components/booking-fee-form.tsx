@@ -152,7 +152,7 @@ export function BookingFeeForm({
       <label className={row}>
         <span className={name}>Minimum fee</span>
         <span className="relative w-36 flex-none">
-          <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-sn-13 text-ink/50">₱</span>
+          <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-sn-md text-ink/50">₱</span>
           <input
             name="booking_fee_min_php"
             type="number"

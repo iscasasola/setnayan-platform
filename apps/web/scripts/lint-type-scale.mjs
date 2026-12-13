@@ -2,7 +2,8 @@
 /**
  * lint-type-scale.mjs — NO NEW HAND-TYPED FONT SIZE.
  *
- * The house type scale is `text-sn-*`: 9 · 10 · 11 · 12 · 13 · 14 · 15 · 17 · 19 · 22 · 30 (corpus
+ * The house type scale is NAMED: `text-sn-3xs` 9 · `2xs` 10 · `xs` 11 · `sm` 12 · `md` 13 · `base` 14 · `lg` 15 ·
+ * `xl` 17 · `2xl` 19 · `3xl` 22 · `title` 30; a numeric `text-sn-13` is no class (corpus
  * HOUSE_DESIGN_STANDARD_2026-11-20.md; CLAUDE.md § 3 "Type": never `text-[Npx]`, never half pixels). An arbitrary
  * Tailwind size — `text-[13px]`, `md:text-[10.5px]` — is a size one token edit can no longer reach.
  *
@@ -48,9 +49,10 @@ export const guard = fileRatchet({
     return `(lines holding a half-pixel size: ${half})`;
   },
   annotation:
-    'A hand-typed font size. Use the house scale text-sn-9 … text-sn-30 (9 · 10 · 11 · 12 · 13 · 14 · 15 · 17 · 19 · 22 · 30), never text-[Npx] and never a half pixel.',
+    'A hand-typed font size. Use the named house scale: text-sn-3xs 9 · 2xs 10 · xs 11 · sm 12 · md 13 · base 14 · lg 15 · xl 17 · 2xl 19 · 3xl 22 · title 30 (never text-sn-13, never text-[Npx], never a half pixel).',
   fix: [
-    '1. Use the house type scale: `text-sn-9` · 10 · 11 · 12 · 13 · 14 · 15 · 17 · 19 · 22 · 30',
+    '1. Use the named house type scale: `text-sn-3xs` 9 · `2xs` 10 · `xs` 11 · `sm` 12 · `md` 13 · `base` 14 ·',
+    '   `lg` 15 · `xl` 17 · `2xl` 19 · `3xl` 22 · `title` 30. A numeric `text-sn-13` is no class: it draws nothing.',
     '   (tailwind.config.ts; values in corpus HOUSE_DESIGN_STANDARD_2026-11-20.md). Never a half pixel.',
     '2. A size the scale lacks is a design question for the corpus standard, not a new `text-[Npx]`.',
   ],

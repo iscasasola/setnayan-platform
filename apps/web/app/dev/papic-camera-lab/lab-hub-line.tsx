@@ -38,8 +38,8 @@ export function LabHubLine({ shots }: { shots: number }) {
   }, [shots]);
   return (
     <div className="min-h-dvh bg-page px-4 py-6 text-ink">
-      <p className="text-sn-19 font-semibold">Lab Event</p>
-      <p className="text-sn-13 text-ink/60">The Event Hub, with this phone&rsquo;s shots still to send.</p>
+      <p className="text-sn-2xl font-semibold">Lab Event</p>
+      <p className="text-sn-md text-ink/60">The Event Hub, with this phone&rsquo;s shots still to send.</p>
       <PapicSendLine eventId={LAB_EVENT_ID} />
     </div>
   );

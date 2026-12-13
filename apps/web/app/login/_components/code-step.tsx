@@ -18,6 +18,7 @@
  *
  * Runs on the browser Supabase client (`supabaseTwoStep`); `api` is the dev lab's stand-in.
  */
+import { clearCodeStepMark, markCodeStepShown } from '@/lib/auth/code-step-trail';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { ChevronLeft, KeyRound, LifeBuoy, RotateCw } from 'lucide-react';
 import { CodeBoxes } from '@/app/_components/auth/code-boxes';
@@ -37,7 +38,7 @@ export const LOST_PHONE_HELP_HREF = `${routes.help.index()}?topic=other&subject=
 const PASSKEYS_ON = passkeysOn();
 const UseFaceIdInstead = dynamic(() => import('./use-face-id-instead').then((m) => m.UseFaceIdInstead), { ssr: false });
 
-type Load = { state: 'loading' } | { state: 'failed' } | { state: 'ready'; factorId: string };
+type Load = { state: 'loading' } | { state: 'failed' } | { state: 'ready'; factorIds: string[] };
 type Backups = 'unknown' | 'some' | 'none';
 
 export function CodeStep({
@@ -61,7 +62,10 @@ export function CodeStep({
   const [lostOpen, setLostOpen] = useState(false);
   // The caller's `onDone` may be a fresh function every render; the reads below must not re-run because of it.
   const done = useRef(onDone);
-  done.current = onDone;
+  done.current = () => {
+    clearCodeStepMark();
+    onDone();
+  };
 
   const readFactors = useCallback(async () => {
     setLoad({ state: 'loading' });
@@ -73,24 +77,30 @@ export function CodeStep({
     }
     // A list that WAS read and holds no authenticator: nothing is owed (the server's own check had failed, and this
     // one answered). Go on rather than hold a person at a code they could never type.
-    const factor = f.totp[0];
-    if (!factor) {
+    if (f.totp.length === 0) {
       done.current();
       return;
     }
-    setLoad({ state: 'ready', factorId: factor.id });
+    // Every authenticator of the account: a code from the iPad works as well as one from the iPhone.
+    setLoad({ state: 'ready', factorIds: f.totp.map((t) => t.id) });
   }, [api]);
 
   useEffect(() => {
     if (!unread) void readFactors();
   }, [readFactors, unread]);
 
+  // 🔎 Leave a trail: if this step is ever left for /login before the code is accepted, /login reports it
+  // (lib/auth/code-step-trail.ts; owner's iPhone test, 13 Dec 2026).
+  useEffect(() => {
+    markCodeStepShown(`${window.location.pathname}${window.location.search}`);
+  }, []);
+
   const send = useCallback(
     async (digits: string) => {
       if (load.state !== 'ready' || busy || !isSixDigits(digits)) return;
       setBusy(true);
       setOutcome(null);
-      const r = await api.verify(load.factorId, digits);
+      const r = await api.verifyAny(load.factorIds, digits);
       setBusy(false);
       if (r === 'ok') done.current();
       else setOutcome(r);

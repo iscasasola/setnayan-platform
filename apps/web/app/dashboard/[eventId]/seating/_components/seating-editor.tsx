@@ -10947,7 +10947,7 @@ export function SeatingEditor({
     const { off } = clearTableFacts(tableId);
     return (
       <div className="flex min-w-0 flex-col gap-1.5" data-seat-clear-table={tableId}>
-        <p className="text-sn-13 text-ink/70">{clearTableLine(tableId)}</p>
+        <p className="text-sn-md text-ink/70">{clearTableLine(tableId)}</p>
         {off.length > 0 ? (
           <ActionButton
             tone="danger"
@@ -12585,7 +12585,7 @@ export function SeatingEditor({
         </StatusLine>
       ) : null}
       <div className="flex min-w-0 flex-wrap items-center gap-1.5 px-1" data-seat-serpentine={u.key}>
-        <span className="text-sn-12 text-ink/70">
+        <span className="text-sn-sm text-ink/70">
           {formatCount(u.members.length)} {u.members.length === 1 ? 'piece' : 'pieces'} · grows every {formatCount(sides === 'both' ? 6 : 5)} seats
         </span>
         {bend ? (
@@ -12908,7 +12908,7 @@ export function SeatingEditor({
   const boothPicker = boothPickRow ? (
     <Sheet open onClose={closeBoothPick} labelledById="seat-booth-pick-title">
       <div className="flex min-w-0 flex-col gap-2 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3" data-seat-booth-picker="">
-        <h2 id="seat-booth-pick-title" className="flex min-h-11 items-center gap-1.5 pr-10 text-sn-17 font-semibold leading-snug text-ink">
+        <h2 id="seat-booth-pick-title" className="flex min-h-11 items-center gap-1.5 pr-10 text-sn-xl font-semibold leading-snug text-ink">
           <BoothIcon type={boothPickRow.booth_type} className="h-4 w-4 shrink-0 text-terracotta-700" />
           <span className="min-w-0 truncate">{boothPickRow.booth_type === 'unassigned' ? 'Pick type' : boothPresenceLabel(boothPickRow)}</span>
         </h2>
@@ -13232,22 +13232,22 @@ export function SeatingEditor({
            unsaved moves as one row; Discard changes (asks once) and Done. */
         <Sheet open onClose={() => setChangesOpen(false)} labelledById="seat-changes-title" rise>
           <div className="flex min-w-0 flex-col gap-3 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4" data-seat-changes-sheet="">
-            <h2 id="seat-changes-title" className="pr-10 text-sn-17 font-semibold leading-snug text-ink">
+            <h2 id="seat-changes-title" className="pr-10 text-sn-xl font-semibold leading-snug text-ink">
               {changeCount > 0 ? `${changesWords(changeCount, formatCount)}, not saved yet` : 'Everything is saved'}
             </h2>
-            <p className="text-sn-14 text-ink/70">Done saves them. Guests see them only after that.</p>
+            <p className="text-sn-base text-ink/70">Done saves them. Guests see them only after that.</p>
             {changeCount > 0 ? (
               <ul className="flex max-h-[50vh] min-w-0 flex-col overflow-y-auto" data-seat-changes-list="">
                 {[...waiting].reverse().map((c) => (
                   <li key={c.id} className="sn-row flex min-h-11 min-w-0 flex-col justify-center py-1.5" data-seat-change="">
-                    <span className="truncate text-sn-14 font-semibold text-ink">{c.label}</span>
-                    <span className="truncate text-sn-13 tabular-nums text-ink/70">{c.detail}</span>
+                    <span className="truncate text-sn-base font-semibold text-ink">{c.label}</span>
+                    <span className="truncate text-sn-md tabular-nums text-ink/70">{c.detail}</span>
                   </li>
                 ))}
                 {unsavedCount > 0 ? (
                   <li className="sn-row flex min-h-11 min-w-0 flex-col justify-center py-1.5" data-seat-change="layout">
-                    <span className="truncate text-sn-14 font-semibold text-ink">Tables and room</span>
-                    <span className="truncate text-sn-13 tabular-nums text-ink/70">
+                    <span className="truncate text-sn-base font-semibold text-ink">Tables and room</span>
+                    <span className="truncate text-sn-md tabular-nums text-ink/70">
                       {formatCount(unsavedCount)} {unsavedCount === 1 ? 'move' : 'moves'} on the floor
                     </span>
                   </li>
@@ -13264,10 +13264,10 @@ export function SeatingEditor({
       {askDiscard ? (
         <Sheet open onClose={() => setAskDiscard(false)} labelledById="seat-discard-ask-title" rise>
           <div className="flex min-w-0 flex-col gap-3 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4" data-seat-discard-ask="">
-            <h2 id="seat-discard-ask-title" className="pr-10 text-sn-17 font-semibold leading-snug text-ink">
+            <h2 id="seat-discard-ask-title" className="pr-10 text-sn-xl font-semibold leading-snug text-ink">
               Discard {changesWords(changeCount, formatCount)}?
             </h2>
-            <p className="text-sn-14 text-ink/70">The plan goes back to how it was last saved. This can’t be taken back.</p>
+            <p className="text-sn-base text-ink/70">The plan goes back to how it was last saved. This can’t be taken back.</p>
             <div className="flex justify-end gap-2 pt-1">
               <ActionButton tone="neutral" icon={Pencil} label="Keep editing" onClick={() => setAskDiscard(false)} />
               <ActionButton tone="danger" main icon={Trash2} label="Discard" onClick={discardAll} data-seat-discard-go="" />
@@ -13300,7 +13300,7 @@ export function SeatingEditor({
         return (
           <Sheet open onClose={() => setStyleSheetFor(null)} labelledById="seat-style-title" rise>
             <div className="flex min-w-0 flex-col gap-2 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4" data-seat-style-sheet="">
-              <h2 id="seat-style-title" className="pr-10 text-sn-17 font-semibold leading-snug text-ink">
+              <h2 id="seat-style-title" className="pr-10 text-sn-xl font-semibold leading-snug text-ink">
                 Table style · {nameOf(st)}
               </h2>
               <ShapePicker

@@ -83,7 +83,7 @@ test('1 · the ONE claim address is the door', () => {
 test('1 · the claim page’s "Claim & sign up" opens the door on EVERY source — /signup?as=vendor is gone from the page', () => {
   const auto = CLAIM_PAGE.slice(CLAIM_PAGE.indexOf("if (invite.source === 'auto_share_link') {"), CLAIM_PAGE.indexOf("if (invite.source === 'admin') {"));
   const admin = CLAIM_PAGE.slice(CLAIM_PAGE.indexOf("if (invite.source === 'admin') {"), CLAIM_PAGE.indexOf('if (existingVendor) {'));
-  const couple = CLAIM_PAGE.slice(CLAIM_PAGE.lastIndexOf('const signupUrl'), CLAIM_PAGE.indexOf('function TerminalCard('));
+  const couple = CLAIM_PAGE.slice(CLAIM_PAGE.lastIndexOf('const signupUrl'), CLAIM_PAGE.indexOf('function DeclineForm('));
   for (const [name, part] of [['auto_share_link', auto], ['admin', admin], ['couple', couple]] as const) {
     assert.ok(part.length > 40, `${name}: its branch could not be found`);
     assert.match(part, /const signupUrl = claimDoorHref\(invite\.claim_token\);/, `${name}: "Claim & sign up" no longer opens the door`);
@@ -99,12 +99,14 @@ test('1 · the claim page’s "Claim & sign up" opens the door on EVERY source �
 
 test('2 · the door reads the record through the SHIPPED token check, and the page hands it over', () => {
   const read = src('lib/claim-door.server.ts');
-  assert.match(read, /fetchClaimLandingByToken\(admin, token\)/, 'the door grew its own token check');
+  assert.match(read, /fetchClaimLandingByToken\(admin, token, \{ viewerUserId: opts\?\.viewerUserId \?\? null \}\)/, 'the door grew its own token check');
+  // 👀 13 Dec: the host side opening its own link is not walked through the supplier's slides.
+  assert.match(read, /if \(data\.viewerIsHost\) return \{ open: false \};/);
   assert.match(read, /if \(!data \|\| data\.invite\.status !== 'pending'\) return \{ open: false \};/);
   assert.match(read, /if \(data\.invite\.source === 'admin'\) return \{ open: true, record: await readSetnayanInvite\(admin, token, data\) \};/);
   assert.match(read, /if \(!isCoupleMadeInvite\(data\.invite\.source\) \|\| !data\.parentVendor\) \{/);
   const page = src('app/open-shop/page.tsx');
-  assert.match(page, /const claimDoor = claimToken \? await readClaimDoor\(claimToken\) : null;/);
+  assert.match(page, /const claimDoor = claimToken \? await readClaimDoor\(claimToken, \{ viewerUserId: user\?\.id \?\? null \}\) : null;/);
   assert.match(page, /if \(claimToken && !claimDoor\?\.open\) redirect\(`\/vendor\/claim\/\$\{encodeURIComponent\(claimToken\)\}`\);/);
   assert.match(page, /<ClaimDoor\s+record=\{claimDoor\.record\}/);
 });

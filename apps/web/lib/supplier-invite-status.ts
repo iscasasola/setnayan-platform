@@ -138,3 +138,37 @@ export function ownRecordLine(booked: boolean): string {
 export function joinedLine(hasOwnCard: boolean): string {
   return hasOwnCard ? 'Now on Setnayan — their own card' : 'Joined through your link · their card is not up yet';
 }
+
+/**
+ * 👀 THE HOST OPENING THEIR OWN LINK (supplier growth walk, 13 Dec 2026) — what the claim page says to the couple who
+ * made the link (or a couple member of its event), by where the link stands. The supplier's door is never drawn for
+ * them: every press on it would be the supplier's, and their finish refuses a couple's account anyway.
+ */
+export type OwnLinkWords = { eyebrow: string; title: string; sub: string; button: string };
+
+export function ownLinkWords(status: StoredInviteStatus, businessName: string): OwnLinkWords {
+  const who = businessName.trim() || 'your supplier';
+  switch (status) {
+    case 'claimed':
+      return {
+        eyebrow: 'Your link',
+        title: `${who} joined from your link.`,
+        sub: 'Approve them to let them into your event. Nothing of your event is open to them before you do.',
+        button: 'Review and approve',
+      };
+    case 'pending':
+      return {
+        eyebrow: 'Your link',
+        title: `This is the link you made for ${who}.`,
+        sub: 'Send it to them. It opens a free supplier account joined to your event. Opening it yourself does not use it.',
+        button: 'Back to your suppliers',
+      };
+    default:
+      return {
+        eyebrow: 'Your link',
+        title: `This link for ${who} is closed.`,
+        sub: 'Their card in your suppliers has a fresh link to send.',
+        button: 'Back to your suppliers',
+      };
+  }
+}

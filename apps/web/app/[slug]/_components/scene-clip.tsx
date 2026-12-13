@@ -162,6 +162,26 @@ export function SceneClip({
           {...(failed || (refused && !framed) ? { 'data-clip-failed': '' } : {})}
           {...(!framed && !failed ? { 'data-clip-waiting': '' } : {})}
           onLoadedData={() => setFramed(true)}
+          /* 📱 iOS AND THE VEIL'S HOLD (owner's iPhone, cale-ice, 13 Dec 2026: the cover went solid black behind the
+             veil). The hold pauses the clip the instant it starts (`lib/hub-veil.ts`), and WebKit then never fetches a
+             frame — `loadeddata` never comes, so the clip stayed transparent over a dark ground. A SEEK is what makes a
+             paused WebKit video decode and present a frame: with the metadata in and no frame yet, ask for frame one
+             again; `seeked` / `canplay` then count as framed, like `loadeddata`. Chromium already has its frame and
+             never takes the seek. */
+          onLoadedMetadata={(e) => {
+            const v = e.currentTarget;
+            if (v.readyState < 2 && v.paused) {
+              try {
+                v.currentTime = 0.001;
+              } catch {
+                /* a seek refused is no worse than before */
+              }
+            }
+          }}
+          onSeeked={(e) => {
+            if (e.currentTarget.readyState >= 2) setFramed(true);
+          }}
+          onCanPlay={() => setFramed(true)}
           onError={() => setFailed(true)}
           onPlaying={() => (setRefused(false), setFramed(true))}
           style={{

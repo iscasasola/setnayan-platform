@@ -8,6 +8,14 @@ import { safeNext } from '@/lib/auth';
 import { signInDestination } from '@/lib/sign-in-landing';
 import { firstRunResumeLanding } from '@/lib/first-run-resume.server';
 import { markJustSignedIn, stampLastLogin } from '@/lib/login-activity';
+import {
+  OAUTH_ERROR_CODE_PARAM,
+  OAUTH_FAILED_PARAM,
+  OAUTH_PROVIDER_COOKIE,
+  OAUTH_PROVIDER_COOKIE_PATH,
+  oauthFailureDetail,
+  parseFailedProvider,
+} from '@/lib/oauth-failure';
 import { writeSessionAsServerCookies } from '@/lib/native-session-cookies';
 import { appleWasJustUsed } from '@/lib/apple-sign-in';
 import { holdAppleRefreshToken } from '@/lib/apple-sign-in-store';
@@ -101,6 +109,39 @@ export async function GET(request: NextRequest) {
     return res;
   };
 
+  // 🍎 WHICH DOOR, IF IT FAILS (lib/oauth-failure.ts): the web OAuth start stamped the provider. A failure goes to
+  // /login with `failed=<provider>` and Supabase's machine `error_code`, so the card says "Apple sign-in didn't go
+  // through" (never "check your email and password"), and the provider's full words go to the server log.
+  const failedProvider = parseFailedProvider(request.cookies.get(OAUTH_PROVIDER_COOKIE)?.value);
+  const forgetProvider = (res: NextResponse): NextResponse => {
+    if (request.cookies.get(OAUTH_PROVIDER_COOKIE)) res.cookies.set(OAUTH_PROVIDER_COOKIE, '', { path: OAUTH_PROVIDER_COOKIE_PATH, maxAge: 0 });
+    return res;
+  };
+  const failedSignIn = (message: string, errorCode: string | null | undefined, keepNext: boolean): NextResponse => {
+    console.error('[auth/callback] sign-in failed', { provider: failedProvider, error_code: errorCode ?? null, message: message.slice(0, 500) });
+    const back = new URL('/login', url.origin);
+    back.searchParams.set('error', message);
+    if (failedProvider) back.searchParams.set(OAUTH_FAILED_PARAM, failedProvider);
+    const detail = oauthFailureDetail(errorCode ?? null);
+    if (detail) back.searchParams.set(OAUTH_ERROR_CODE_PARAM, detail);
+    if (keepNext) back.searchParams.set('next', fallbackNext);
+    return forgetProvider(NextResponse.redirect(back));
+  };
+  /**
+   * 🔁 THE SIGN-IN ALREADY WORKED (owner, 13 Dec 2026: "maybe it signed in, yet the error shows"): a second visit of
+   * the same callback (a spent code) fails the exchange while the FIRST already made the session. Only a sign-in from
+   * the last few minutes counts, so a different account already on this device is never taken for this one.
+   */
+  const justSignedIn = async (supabase: Awaited<ReturnType<typeof createClient>>): Promise<boolean> => {
+    try {
+      const { data } = await supabase.auth.getUser();
+      const at = data.user?.last_sign_in_at ? Date.parse(data.user.last_sign_in_at) : NaN;
+      return Boolean(data.user && !data.user.is_anonymous && Date.now() - at < NATIVE_SESSION_FRESH_MS);
+    } catch {
+      return false;
+    }
+  };
+
   if (code || nativeSession) {
     const supabase = await createClient();
     const { error, data } = code
@@ -117,9 +158,8 @@ export async function GET(request: NextRequest) {
       return NextResponse.redirect(new URL(deadLinkLanding(fallbackNext), url.origin));
     }
     if (error) {
-      return NextResponse.redirect(
-        new URL(`/login?error=${encodeURIComponent(error.message)}`, url.origin),
-      );
+      if (await justSignedIn(supabase)) return forgetProvider(NextResponse.redirect(new URL(fallbackNext, url.origin)));
+      return failedSignIn(error.message, (error as { code?: string }).code, false);
     }
     // 🍎 The Apple sheet's session lives only in cookies the page wrote; the page this redirect lands on was rendered
     // signed out in the phone app (9 Dec). Write it again as server cookies on this redirect, as the code exchange
@@ -300,13 +340,11 @@ export async function GET(request: NextRequest) {
     return spend(NextResponse.redirect(new URL(deadLinkLanding(fallbackNext), url.origin)));
   }
   if (oauthError) {
-    const back = new URL('/login', url.origin);
-    back.searchParams.set('error', oauthError);
+    if (await justSignedIn(await createClient())) return spend(forgetProvider(NextResponse.redirect(new URL(fallbackNext, url.origin))));
     // Keep where they were headed, so signing in the other way still lands
     // them where they meant to go rather than on the account board.
-    back.searchParams.set('next', fallbackNext);
-    return spend(NextResponse.redirect(back));
+    return spend(failedSignIn(oauthError, url.searchParams.get('error_code'), true));
   }
 
-  return spendSignupTerms(spend(NextResponse.redirect(new URL(landing, url.origin))));
+  return forgetProvider(spendSignupTerms(spend(NextResponse.redirect(new URL(landing, url.origin)))));
 }

@@ -19,7 +19,8 @@ import { getOAuthGate } from '@/lib/request-platform';
 import { safeNext } from '@/lib/auth';
 import { OAUTH_FLAGS } from '@/app/_components/oauth-button-row';
 import { parseProviderParam, type KnownProvider } from '@/lib/sign-in-door';
-import { emailFromParam, loginErrorFromParam } from '@/lib/human-auth-error';
+import { emailFromParam, GENERIC_SIGN_IN_ERROR, loginErrorFromParam } from '@/lib/human-auth-error';
+import { oauthFailedWords, oauthFailureDetail, parseFailedProvider } from '@/lib/oauth-failure';
 import { LINK_EXPIRED_VALUE } from '@/lib/auth-confirm-link';
 import { eventSlugFromNext } from '@/lib/sign-in-for-a-guest';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -39,6 +40,10 @@ export type LoginSearchParams = {
   as?: string;
   /** Set by the sign-in action after a failed password attempt on a Google/Apple-only account. */
   provider?: string;
+  /** 🍎 Set by /auth/callback: the provider whose sign-in just failed (lib/oauth-failure.ts). */
+  failed?: string;
+  /** Supabase's machine code for that failure, shown only as a code. */
+  error_code?: string;
   /** W1-B24 — `link=expired`: an email link that can no longer finish (expired, spent, or opened on another device). */
   link?: string;
   /** 🚪 `door=supplier|coordinator` — the card opened from a business door (lib/doors.ts). */
@@ -47,6 +52,8 @@ export type LoginSearchParams = {
 
 export type LoginView = {
   errorMessage: string | null;
+  /** A machine code under the banner (`Details: unexpected_failure`); only for a provider that failed. */
+  errorDetail: string | null;
   /** The door the account actually uses (only with an errorMessage). */
   provider: KnownProvider | null;
   justSignedUpEmail: string | null;
@@ -94,6 +101,13 @@ export async function getLoginView(params: LoginSearchParams): Promise<LoginView
      0917…" rendered a phishing line inside OUR sign-in card. It is mapped to
      one of a FIXED set of sentences here, before it reaches the render. */
   const errorMessage = loginErrorFromParam(params.error);
+  // 🍎 A Google / Apple sign-in that failed says WHICH door failed, never "check your email and password"
+  // (lib/oauth-failure.ts): another FIXED sentence, in place of the generic one only. A message we can name (rate
+  // limit, provider off) keeps its own words.
+  const failedProvider = errorMessage ? parseFailedProvider(params.failed) : null;
+  const shownErrorMessage =
+    failedProvider && errorMessage === GENERIC_SIGN_IN_ERROR ? oauthFailedWords(failedProvider) : errorMessage;
+  const errorDetail = failedProvider ? oauthFailureDetail(params.error_code) : null;
   const provider = errorMessage ? parseProviderParam(params.provider) : null;
   // 🔒 These banners print the address back ("We sent a confirmation link to …"), so only a real email address is
   // shown and a stray "%" never throws (final check A1-058: `/login?ready=100%25` answered HTTP 500, and any text in
@@ -128,7 +142,8 @@ export async function getLoginView(params: LoginSearchParams): Promise<LoginView
   return {
     linkExpired: params.link === LINK_EXPIRED_VALUE,
     door,
-    errorMessage,
+    errorMessage: shownErrorMessage,
+    errorDetail,
     provider,
     justSignedUpEmail,
     readyEmail,

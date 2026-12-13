@@ -50,9 +50,9 @@ type Props = {
   onName: (v: string) => void;
   where: string;
   onWhere: (v: string) => void;
-  /** When (optional) — drawn only on the Simple shape; the other presets ask the date on its own screen. */
+  /** When — optional on the Simple shape; `required` where the flow has no date screen of its own (Phase 8 Q16). */
   /** `dateExempt` — 💍 the founders' (is_internal) account: any date; everyone else from December 19, 2026. */
-  when?: { value: string; onChange: (v: string) => void; dateExempt?: boolean } | null;
+  when?: { value: string; onChange: (v: string) => void; dateExempt?: boolean; required?: boolean } | null;
   preset: NeedPreset;
   onPreset: (p: NeedPreset) => void;
   needs: EventNeeds;
@@ -138,13 +138,14 @@ export function NeedsStep({
       {when ? (
         <label className="block">
           <span className={LABEL}>
-            When <span className="font-medium normal-case tracking-normal">(optional)</span>
+            When{when.required ? null : <span className="font-medium normal-case tracking-normal"> (optional)</span>}
           </span>
           <input
             type="date"
             name={fieldNames?.when}
             value={when.value}
             onChange={(e) => when.onChange(e.target.value)}
+            required={when.required === true}
             min={eventDateMinFor(new Date().toISOString().slice(0, 10), when.dateExempt === true)}
             className={INPUT}
             data-needs-when=""

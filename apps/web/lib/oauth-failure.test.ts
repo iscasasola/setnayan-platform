@@ -74,8 +74,10 @@ test('neutralisation: dropping the freshness rule fails the guard', () => {
 test('the owner can make Apple\'s client secret locally (ES256, at most 180 days)', () => {
   const s = readFileSync(join(process.cwd(), '../../scripts/apple-client-secret.mjs'), 'utf8');
   assert.match(s, /alg: 'ES256'/);
-  assert.match(s, /aud: 'https:\/\/appleid\.apple\.com'/);
-  assert.match(s, /Math\.min\(180,/);
+  assert.match(s, /export const APPLE_AUDIENCE = 'https:\/\/appleid\.apple\.com';/);
+  assert.match(s, /aud: APPLE_AUDIENCE/);
+  assert.match(s, /export const APPLE_MAX_DAYS = 180;/);
+  assert.match(s, /Math\.min\(APPLE_MAX_DAYS,/);
   assert.match(s, /dsaEncoding: 'ieee-p1363'/);
-  assert.doesNotMatch(s, /fetch\(|https\.request|http\.request/, 'nothing is sent anywhere');
+  assert.doesNotMatch(s, /fetch\(|https\.request|http\.request/, 'the minter sends nothing anywhere (the renewal script does the sending)');
 });

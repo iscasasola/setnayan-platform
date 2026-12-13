@@ -237,27 +237,27 @@ test('4 · waiving an event that already has a pending charge (the admin switch)
   assert.equal((await gate(W.plainMinted!)).stage, 'unlocked');
 });
 
-test('5 · the waiver is service role only: a host can neither read it nor waive their own event', async () => {
-  await asUser(F.host);
-  const read = await db.query(`SELECT 1 FROM public.booking_fee_event_waivers`).then(
-    (r) => `read ${r.rows.length}`,
-    () => 'refused',
-  );
-  const write = await db.query(`INSERT INTO public.booking_fee_event_waivers (event_id) VALUES ($1)`, [F.plain]).then(
-    () => 'written',
-    () => 'refused',
-  );
-  const waive = await db.query(`SELECT public.booking_fee_event_waive($1, $2, 'mine')`, [F.plain, F.host]).then(
-    () => 'waived',
-    () => 'refused',
-  );
-  const call = await db.query(`SELECT public.booking_fee_event_is_waived($1)`, [F.plain]).then(
-    () => 'called',
-    () => 'refused',
-  );
+test('5 · only an admin or a migration can waive: the event’s host and a supplier on it are both refused, every way', async () => {
+  // Owner 13 Dec 2026: "it comes from ADMIN only, never from the user". Both try on an event that is NOT waived yet.
+  const target = await mkEvent('Not waived (sample)', null);
+  for (const [who, uid] of [
+    ['the host', F.host],
+    ['a supplier on it', F.truck],
+  ] as const) {
+    await asUser(uid);
+    const tries = {
+      read: await db.query(`SELECT 1 FROM public.booking_fee_event_waivers`).then(() => 'allowed', () => 'refused'),
+      insert: await db.query(`INSERT INTO public.booking_fee_event_waivers (event_id) VALUES ($1)`, [target]).then(() => 'allowed', () => 'refused'),
+      waive: await db.query(`SELECT public.booking_fee_event_waive($1, $2, 'mine')`, [target, uid]).then(() => 'allowed', () => 'refused'),
+      unwaive: await db.query(`SELECT public.booking_fee_event_unwaive($1)`, [F.cale]).then(() => 'allowed', () => 'refused'),
+      ask: await db.query(`SELECT public.booking_fee_event_is_waived($1)`, [target]).then(() => 'allowed', () => 'refused'),
+    };
+    await asOwner();
+    assert.deepEqual(tries, { read: 'refused', insert: 'refused', waive: 'refused', unwaive: 'refused', ask: 'refused' }, `${who} reached the waiver`);
+  }
+  // And nothing changed: the target is still charged, Cale-Ice still waived.
+  await asServer();
+  const rows = (await db.query<{ e: string }>(`SELECT event_id AS e FROM public.booking_fee_event_waivers WHERE event_id IN ($1, $2)`, [target, F.cale])).rows.map((r) => r.e);
   await asOwner();
-  assert.equal(read, 'refused');
-  assert.equal(write, 'refused');
-  assert.equal(waive, 'refused', 'a host waived their own event');
-  assert.equal(call, 'refused');
+  assert.deepEqual(rows, [F.cale]);
 });

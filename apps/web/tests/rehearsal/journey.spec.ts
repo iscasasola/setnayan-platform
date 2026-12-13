@@ -360,18 +360,22 @@ test('the launch-critical journey', async ({ browser }) => {
   }, ['A · Host']);
 
   await walk.step('B · Event Hub', 'Change the draft — a new note to guests', () => host, async (check) => {
-    // The Maker's Details item for the note (`detailsItemHref(…, 'special-message')`): the ONE special-message editor,
-    // drafted, saving as it is typed.
-    await host.goto(`${BASE}${eventUrl}/launch?tool=details&item=special-message`);
+    // The note is a row of the Maker's "Your event" form (`DETAILS_ITEM_GROUPS`, the Info editor `item=names` opens):
+    // a typed row — tap its pill, type, and leaving the field keeps it to the draft (no Save button, `exitKeeps`).
+    await host.goto(`${BASE}${eventUrl}/launch?tool=details&item=names`);
     await expect(host.locator('[data-maker-shell]:visible').first()).toBeVisible({ timeout: 45_000 });
     await skipTour(host);
-    const box = host.locator('textarea[data-same-field="special_message"]:visible').first();
-    await expect(box).toBeVisible({ timeout: 30_000 });
-    await box.scrollIntoViewIfNeeded();
-    await expect(box).toHaveAttribute('aria-label', 'Special message — your closing words to guests');
+    const row = host.locator('[data-form-row="special_message"][data-form-row-kind="typed"]:visible').first();
+    await expect(row).toBeVisible({ timeout: 30_000 });
+    await row.scrollIntoViewIfNeeded();
+    await row.locator('[data-form-row-pill]').first().click();
+    const box = row.locator('textarea:visible, input:not([type="hidden"]):visible').first();
+    await expect(box).toBeVisible();
     await box.fill(note);
-    await expect(host.locator('[data-special-save-state="saved"]').first()).toBeAttached({ timeout: 20_000 });
-    check('typing saves to the draft (no Save button)');
+    await box.press('Tab');
+    await expect(row.locator('[data-form-row-words]').first()).toContainText(note.slice(0, 24), { timeout: 20_000 });
+    await expect(host.locator('[data-form-row="special_message"] [data-form-row-unsaved]')).toHaveCount(0);
+    check('the note is typed in its row and kept to the draft (no Save button)');
     // A draft is the host's alone until Done.
     await stranger.goto(`${BASE}/${FIXTURE.slug}`);
     await expect(stranger.locator('h1[data-motion="arrive-names"]:visible').first()).toBeVisible();

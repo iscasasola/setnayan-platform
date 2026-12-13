@@ -50,7 +50,8 @@ test('the yes freezes the plan — on `ok`, and on nothing else', () => {
   // ONLY that one condition may silence it; `undefined` is the real emitter.
   assert.match(
     fn,
-    /await freezePaymentPlanAfterSupplierAgreed\(\s*createAdminClient\(\),\s*\{ eventId, eventVendorId \},\s*feeBilledUnpaid \? \{ emit: async \(\) => \{\} \} : undefined,\s*\);/,
+    // ⏳ 9 Dec 2026, decision 4 (option B): the couple hears the yes at once, so NOTHING silences the notice now.
+    /await freezePaymentPlanAfterSupplierAgreed\(\s*createAdminClient\(\),\s*\{ eventId, eventVendorId \},\s*\);/,
     'the yes path overrides the emitter (or changed its arguments) — the notice may never be sent',
   );
   // After the function ran, never before.

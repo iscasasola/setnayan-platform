@@ -354,10 +354,8 @@ function tsxFiles(dir: string): string[] {
  * styled code that sits on no plate at all.
  */
 const NOT_A_STYLED_CODE_ON_A_PLATE: Record<string, string> = {
-  'app/dashboard/[eventId]/studio/papic/crew/page.tsx': 'crew seat-claim links — renderUrlQrSvg',
   'app/dashboard/[eventId]/studio/papic/crew/poster/page.tsx': 'crew poster — renderUrlQrSvg',
   'app/dashboard/[eventId]/studio/panood/cameras/page.tsx': 'camera claim links — renderUrlQrSvg',
-  'app/dashboard/[eventId]/event-qr/page.tsx': 'the plain printable event QR — QRCode.toString',
   'app/dashboard/[eventId]/_components/supplier-connect-panel.tsx': 'a supplier invite — renderUrlQrSvg (vendors/actions.ts)',
   'app/_components/home/panood-demo-overlay.tsx': 'the marketing demo — not an event’s code',
   'app/_components/home/plan3d-demo-overlay.tsx': 'the marketing demo — not an event’s code',

@@ -15,6 +15,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { YES_LANDS_PARAM, YES_LANDS_WORDS, payLaterHref, yesLandsOnPayHref } from './yes-lands-on-pay';
+import { lockAgreePayHref } from './lock-answer-notice';
 import { stripComments } from './strip-comments';
 
 const WEB = join(import.meta.dirname, '..');
@@ -34,6 +35,11 @@ test('1 · the fee’s own pay page, and a way back that stays on the supplier�
     '/vendor-dashboard/messages/T-9?lock_agree=ok&fee=held',
     'Pay later must land with the answer the card has always drawn for a billed yes',
   );
+  // 💳 The way back names THIS fee, so the card's Pay opens its pay page again (plan #8939 § 8 item 1).
+  assert.equal(payLaterHref('/vendor-dashboard/messages/T-9', 'SN4K7P2M9Q'), '/vendor-dashboard/messages/T-9?lock_agree=ok&fee=held&ref=SN4K7P2M9Q');
+  assert.equal(lockAgreePayHref('SN4K7P2M9Q'), '/pay/SN4K7P2M9Q');
+  assert.equal(lockAgreePayHref('https://evil.example'), '/vendor-dashboard/booking-fees', 'only a plain reference becomes a link');
+  assert.equal(lockAgreePayHref(undefined), '/vendor-dashboard/booking-fees');
   assert.equal(payLaterHref(undefined), null);
   assert.equal(payLaterHref(''), null);
   assert.equal(YES_LANDS_PARAM, 'yes');
@@ -54,7 +60,7 @@ test('2 · vendorAgreeToLock lands on the pay page only for a fresh, billed, unp
 
 test('3 · the pay page: the note and "Pay later" only for a booking fee awaiting payment, reached from the yes', () => {
   const page = read('app/pay/[reference]/page.tsx');
-  assert.match(page, /payable\.isBookingFee && payable\.status === 'awaiting_payment' \? payLaterHref\(search\.yes\) : null/);
+  assert.match(page, /payable\.isBookingFee && payable\.status === 'awaiting_payment' \? payLaterHref\(search\.yes, payable\.reference\) : null/);
   assert.match(page, /YES_LANDS_WORDS\.took/);
   assert.match(page, /YES_LANDS_WORDS\.stands/);
   assert.match(page, /href=\{payLater\}/);

@@ -116,7 +116,8 @@ test('₱0 — a code that covers the whole price: "nothing to pay" + ONE button
   const freeBlock = PAGE.slice(early, PAGE.indexOf('const mayaOpen = '));
   assert.match(freeBlock, /return \(\s*<main [^>]*data-pay-free-page="">\s*<PayFreeConfirm [^>]*\/>\s*<\/main>\s*\);/);
   assert.doesNotMatch(freeBlock, /MayaPayStage|PayPanel|summaryFor|PayCodeBox/);
-  assert.match(read('app/pay/[reference]/maya-return.ts'), /if \(phase === 'busy'\) return false;[\s\S]{0,200}if \(!\(amountPhp > 0\)\) return false;/, 'the Maya rail reads as open for a ₱0 bill');
+  assert.match(read('app/pay/[reference]/maya-return.ts'), /if \(phase === 'busy'\) return false;[\s\S]{0,200}mayaRailOpen\(\{ amountPhp/, 'the pay page no longer asks the one Maya answer');
+  assert.match(read('lib/maya-rail-open.server.ts'), /if \(!\(args\.amountPhp > 0\)\) return false;/, 'the Maya rail reads as open for a ₱0 bill');
   const MAYA_START = read('app/pay/[reference]/maya-start.ts');
   const zeroStop = MAYA_START.indexOf('if (!(payable.amountPhp > 0)) redirect(`/pay/${encodeURIComponent(reference)}`);');
   assert.ok(zeroStop > 0, 'the Maya start no longer refuses a ₱0 bill');

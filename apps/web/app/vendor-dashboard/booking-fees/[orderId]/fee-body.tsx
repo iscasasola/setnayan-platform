@@ -42,6 +42,9 @@ export function BookingFeeReadFailed({ orderId }: { orderId: string }) {
  * page, the main button in the thumb zone; the dispute's button inside its own box; the payment log. Drawn from the
  * page's reads (the lab draws it from fixtures). READ-ONLY on the fee.
  */
+/** 💳 The bill's one line about paying while Maya is the route (plan #8939 § 8 item 4; drawing C's "QR Ph · Card"). */
+export const MAYA_ROUTE_LINE = 'Pay it on the payment page with QR Ph or a card. It moves to paid by itself.';
+
 export function BookingFeeBody({
   orderId,
   order,
@@ -58,6 +61,7 @@ export function BookingFeeBody({
   loggedPayments,
   screenshots,
   search,
+  mayaOpen = false,
 }: {
   orderId: string;
   order: OrderRow;
@@ -75,12 +79,22 @@ export function BookingFeeBody({
   loggedPayments: readonly PaymentRow[];
   screenshots: Readonly<Record<string, string>>;
   search: { logged?: string; error?: string; dispute?: string };
+  /**
+   * 💳 Maya is the route for this fee (`mayaRailOpen`, the pay page's own answer). Then the bill says nothing about a
+   * transfer note, a reference to copy or a 24-hour check: Maya answers by itself (plan #8939 § 8 item 4). Absent or
+   * false → today's backup-route words, unchanged.
+   */
+  mayaOpen?: boolean;
 }) {
   const totals = { headlineTotal };
   const feeWords = { pointer };
   const dispute = { decision_note: decisionNote };
   const paymentScreenshotMap = screenshots;
-  const sendLabel = topUp ? topUpPayLabel(topUp.dueOn, manilaToday()) : 'Send your payment';
+  const sendLabel = topUp
+    ? topUpPayLabel(topUp.dueOn, manilaToday())
+    : mayaOpen
+      ? `Pay ${formatPhp(totals.headlineTotal)}`
+      : 'Send your payment';
 
   return (
     <PartPage column={COLUMN} mark="booking-fee">
@@ -108,7 +122,7 @@ export function BookingFeeBody({
       <div className={setTwo.twoCol}>
         <div className={setTwo.col}>
           <PartTop kicker={<>Order {order.public_id}</>}>
-            <p className="mt-1 whitespace-pre-wrap">{feeOrderDescriptionNow(order.description, order.status)}</p>
+            <p className="mt-1 whitespace-pre-wrap">{feeOrderDescriptionNow(order.description, order.status, { mayaOpen })}</p>
             {foundLine ? (
               <p data-found-you="" className="mt-1.5 font-bold !text-sn-accent">
                 ★ {foundLine}
@@ -118,7 +132,7 @@ export function BookingFeeBody({
               <span className={setTwo.kicker}>Amount to send</span>
               <div className={setTwo.big}>{formatPhp(totals.headlineTotal)}</div>
             </div>
-            {payable ? (
+            {payable && !mayaOpen ? (
               <p className="mt-1.5">
                 Up for verification — once you pay and we confirm it (within 24 hours), this fee moves to paid
                 automatically.
@@ -149,7 +163,7 @@ export function BookingFeeBody({
             </PartCard>
           ) : null}
 
-          {payable ? (
+          {payable && !mayaOpen ? (
             <section>
               <PartSec>Payment instructions</PartSec>
               <PartList>
@@ -184,10 +198,15 @@ export function BookingFeeBody({
           {payable ? (
             <section>
               <PartSec>Paying this fee</PartSec>
-              <PartText>
-                {feeWords.pointer} Have your {namesPhrase(openAccounts(settings).map((a) => a.label), 'bank or e-wallet')}{' '}
-                confirmation to hand — we need its reference number to match your payment.
-              </PartText>
+              {mayaOpen ? (
+                // 💳 Maya is the route (plan #8939 § 8 item 4, drawing C): QR Ph first, card second; Maya answers by itself.
+                <PartText>{MAYA_ROUTE_LINE}</PartText>
+              ) : (
+                <PartText>
+                  {feeWords.pointer} Have your {namesPhrase(openAccounts(settings).map((a) => a.label), 'bank or e-wallet')}{' '}
+                  confirmation to hand — we need its reference number to match your payment.
+                </PartText>
+              )}
               <PartFoot mark="booking-fee-pay" label="Pay this fee">
                 <ActionButton
                   href={payPath(order.reference_code)}

@@ -71,6 +71,8 @@ import { FEE_FREE_RULE, feeFreeRuleInApp } from '@/lib/booking-fee-who-words';
  */
 export type BookingFeeStanding =
   | { kind: 'silent' }
+  /** 🎉 An admin waived the booking fee for every shop on this event (owner 13 Dec 2026, migration 20271386054196). */
+  | { kind: 'event_waived' }
   /**
    * `newClientFreeMonths` — the new-client window's length (`platform_settings.booking_fee_new_client_free_months`),
    * so the notice before Agree can name it in the supplier's own app. Absent = not read: the words name no months.
@@ -166,7 +168,25 @@ export type FeeDisclosure = {
    * (owner 2026-11-12, top-up rule 2). Absent → the surface's shipped label.
    */
   payLabel?: string;
+  /**
+   * ⓘ THE RULE, BEHIND THE INFO TIP (plan #8939 § 8 item 3, drawing A). At the yes the fee is one sentence; where this
+   * booking stands in the count, the bands and the total move here. Absent → nothing behind ⓘ.
+   */
+  more?: string;
 };
+
+/**
+ * 💬 THE ONE SENTENCE AT THE YES (owner 9 Dec 2026, DECISION_LOG cb0e43d2; plan #8939 § 8 item 3, drawing A, word for
+ * word): the amount, when, and who never pays. It names no payment route (§ 8 item 4: the words follow the route that
+ * is on, and the pay page says it).
+ */
+export const BILLABLE_AT_THE_YES = 'You pay it once, after you agree. Your couple never pays it.';
+
+/** 🎉 The words on a waived event (owner 13 Dec 2026: "All suppliers for Cale-Ice will have no booking fee"). */
+export const EVENT_WAIVED_WORDS = {
+  headline: 'No booking fee for this event.',
+  detail: 'Setnayan is not charging a booking fee on this event. Nothing to pay.',
+} as const;
 
 /** How many free bookings are left AFTER the one at `ordinal`. Pure. */
 export function freeBookingsLeftAfter(ordinal: number): number {
@@ -300,6 +320,10 @@ export function bookingFeeForecast(
     case 'silent':
       return null;
 
+    case 'event_waived':
+      // 🎉 Owner 13 Dec 2026: no supplier on this event pays a booking fee. Said plainly, no amount, no rule.
+      return { tone: 'good', headline: EVENT_WAIVED_WORDS.headline, detail: EVENT_WAIVED_WORDS.detail };
+
     case 'not_sourced':
       return {
         tone: 'good',
@@ -406,14 +430,19 @@ export function bookingFeeForecast(
             `so this one costs you nothing. ${position}`,
         };
       }
+      if (free) {
+        return {
+          tone: 'good',
+          headline: `Booking fee ${feePesos(fee)} — waived.`,
+          detail: `${position} ${summary} of the agreed total of ${feePesos(total)} — you are not billed for this one.`,
+        };
+      }
+      // 💬 Drawing A: one line — the amount, when, who never pays. The rule moves behind ⓘ; no route is named.
       return {
-        tone: free ? 'good' : 'info',
-        headline: free
-          ? `Booking fee ${feePesos(fee)} — waived.`
-          : `Booking fee ${feePesos(fee)}${rate ? ` (${rate})` : ''} — payable if they book.`,
-        detail: free
-          ? `${position} ${summary} of the agreed total of ${feePesos(total)} — you are not billed for this one.`
-          : `${position} ${summary}, on the agreed total of ${feePesos(total)}. You are billed when the booking is agreed, and you pay it the same way your couples pay — into our receiving accounts, by QR or transfer.`,
+        tone: 'info',
+        headline: `Booking fee ${feePesos(fee)}`,
+        detail: BILLABLE_AT_THE_YES,
+        more: `${position} ${summary}${rate ? ` (${rate} here)` : ''}, on the agreed total of ${feePesos(total)}.`,
       };
     }
 

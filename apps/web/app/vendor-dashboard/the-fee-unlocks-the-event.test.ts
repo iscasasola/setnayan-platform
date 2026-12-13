@@ -154,7 +154,8 @@ test('the locked screen carries the mount marker exactly once', () => {
       `exactly once; found ${n}`,
   );
   // And it must offer BOTH ways out the ruling promises.
-  assert.ok(src.includes('vendorBookingFeePayPath'), 'no route to pay the bill');
+  // 💳 Straight to the fee's own pay page (plan #8939 § 8 item 1), the list when no bill is known.
+  assert.ok(src.includes('feePayHref(access.owed)'), 'no route to pay the bill');
   // 🚪 The way back is the client's Chat (`supplierChatHref`, owner 17 Nov — every way in lands there); its tab is
   // never gated (`gated()` wraps files · schedule · script · activity only — test below).
   assert.ok(

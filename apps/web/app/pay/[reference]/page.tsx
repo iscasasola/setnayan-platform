@@ -500,7 +500,7 @@ export default async function PayPage({ params, searchParams }: Props) {
   // 💳 THE YES LANDS HERE (owner 9 Dec 2026, DECISION_LOG cb0e43d2 decision 5; drawing C): a booking fee reached straight
   // from the supplier's yes says one line on top and offers "Pay later" back to where the yes was pressed. Only a booking
   // fee still awaiting payment; the way back is re-validated (`payLaterHref` → `lockAnswerReturnTo`), never trusted.
-  const payLater = payable.isBookingFee && payable.status === 'awaiting_payment' ? payLaterHref(search.yes) : null;
+  const payLater = payable.isBookingFee && payable.status === 'awaiting_payment' ? payLaterHref(search.yes, payable.reference) : null;
   const meta = (user.user_metadata ?? {}) as { full_name?: unknown; name?: unknown };
   const billedToName =
     typeof meta.full_name === 'string' && meta.full_name.trim()

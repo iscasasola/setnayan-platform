@@ -1701,15 +1701,11 @@ export async function vendorAgreeToLock(formData: FormData) {
   // to booked. Its own try: a fee hiccup must never undo the booking, and the
   // render-time catch-up re-makes a fee that failed here.
   //
-  // ⚖ AND IT DECIDES WHAT THE COUPLE IS TOLD (owner 2026-10-07: "no handshake,
-  // no confirmation of the event being booked to them · meaning. no booking fee
-  // paid to us"; audit F6, build item 13). A BILLED fee the supplier has not
-  // paid means the booking is not confirmed to the couple yet: they are not
-  // sent "said yes" or "your booking is confirmed" now — they are told when the
-  // fee settles (`tellCoupleTheBookingIsConfirmed`, from the payment approval).
-  // The couple is never told why (R12): to them the supplier simply has not
-  // finished. A failed or unknown mint tells them now, as before — a fee
-  // hiccup must not silence a real yes.
+  // ⏳ THE COUPLE HEARS THE YES AT ONCE (owner 9 Dec 2026, specs DECISION_LOG cb0e43d2 decision 4, option B — replaces
+  // 2026-10-07's "no confirmation to the couple until the fee is paid"). The fee is made here and falls due 7 days
+  // after the couple's first payment (`booking_fee_due_at`); until it is paid the EVENT stays locked for the supplier,
+  // never the couple's news. `feeBilledUnpaid` now decides only where the supplier lands (the fee's pay page) and what
+  // their card says. The couple is never told about the fee (R12).
   let feeBilledUnpaid = false;
   // 💳 The bill the yes just left, kept so the yes can land on ITS pay page (step 4 below).
   let feeOutcome: BookingFeeMintOutcome['fee'] = null;
@@ -1776,21 +1772,7 @@ export async function vendorAgreeToLock(formData: FormData) {
         .eq('member_type', 'couple');
       for (const m of members ?? []) {
         if (!m.user_id) continue;
-        if (feeBilledUnpaid) {
-          // 🗣 A DATE MUST NEVER APPEAR ON A COUPLE'S SCREEN WITHOUT THEM BEING
-          // TOLD IT WAS SET — even while the yes waits on the supplier's side.
-          // So the date is said, and the booking is not.
-          if (narrowedDate) {
-            await emitNotification({
-              userId: m.user_id,
-              type: 'lock_request_agreed',
-              title: 'Your date is set',
-              body: `That leaves one day everyone you are booking can make, so your date is now ${formatCandidateDate(narrowedDate)}.`,
-              relatedUrl: routes.dashboard.vendors.index(eventId),
-            });
-          }
-          continue;
-        }
+        // ⏳ Told at once, billed fee or not (decision 4, option B).
         await emitNotification({
           userId: m.user_id,
           type: 'lock_request_agreed',
@@ -1815,16 +1797,13 @@ export async function vendorAgreeToLock(formData: FormData) {
 
   // ── 4 · THE YES MADE A BOOKING — FREEZE ITS PAYMENT PLAN. The SAME function
   // the direct path calls, on `ok` ONLY, so the plan is written once. Its notice
-  // ("your booking is confirmed") follows step 2's rule: held back while the
-  // fee is billed and unpaid, and replaced by the confirmation sent when it
-  // settles. The PLAN itself is always written — it is the couple's record of
-  // what they will pay, whatever the supplier owes us.
+  // ("your booking is confirmed") goes now, billed fee or not (decision 4,
+  // option B): the couple's first payment is what starts the fee's clock.
   if (!error && env.status === 'ok' && eventId) {
     try {
       await freezePaymentPlanAfterSupplierAgreed(
         createAdminClient(),
         { eventId, eventVendorId },
-        feeBilledUnpaid ? { emit: async () => {} } : undefined,
       );
     } catch (e) {
       console.error(
@@ -1873,8 +1852,8 @@ export async function vendorAgreeToLock(formData: FormData) {
     env.status === 'resolve_others_first' && typeof env.competing === 'number'
       ? `&competing=${env.competing}`
       : '';
-  // 🔑 ONE ANSWER: the SAME `feeBilledUnpaid` that held the couple's news back above tells the supplier so — and
-  // that paying the fee is what lets the couple know (`lockAgreeNotice` · `ok` with `feeHeld`). Batch-5 audit F9.
+  // 🔑 ONE ANSWER: the SAME `feeBilledUnpaid` tells the supplier their fee is due (`lockAgreeNotice` · `ok` with
+  // `feeHeld`, which since 9 Dec means "billed, unpaid" — the couple has already been told).
   const feeHeld = flag === 'ok' && feeBilledUnpaid ? `&fee=${LOCK_AGREE_FEE_HELD}` : '';
   const gift = giftStatus && giftStatus !== 'none' ? `&gift=${encodeURIComponent(giftStatus)}` : '';
   // ── 4 · 💳 THE YES LANDS ON THE PAY PAGE (owner 9 Dec 2026, DECISION_LOG cb0e43d2 decision 5; plan #8939 § 8 item 2,

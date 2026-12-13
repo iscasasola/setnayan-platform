@@ -11,6 +11,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   coupleBookingStanding,
+  coupleHeardTheYes,
   decidingCoupleFee,
   type CoupleBookingFacts,
 } from './couple-booked-and-settled';
@@ -64,4 +65,23 @@ test('the deciding fee: an unsettled primary wins; a void row is ignored', () =>
   assert.deepEqual(decidingCoupleFee(['cancelled_unbilled']), { kind: 'none' });
   assert.deepEqual(decidingCoupleFee(['paid', 'pending']), { kind: 'charge', status: 'pending' });
   assert.deepEqual(decidingCoupleFee(['cancelled_unbilled', 'waived_free5']), { kind: 'charge', status: 'waived_free5' });
+});
+
+test('⏳ 9 Dec 2026, decision 4 (option B): the couple hears a yes at once — the fee keeps only the supplier side locked', () => {
+  // The shop said yes and its fee is billed, unpaid: the couple sees it and may pay it…
+  for (const status of ['pending', 'failed', 'expired']) {
+    const facts = { ...base, fee: { kind: 'charge', status } } as const;
+    assert.equal(coupleHeardTheYes(facts, true), true, status);
+    // …while the supplier-side answer (may the event be shared with them) still waits for the fee.
+    assert.equal(coupleBookingStanding(facts, true), 'awaiting_supplier', status);
+  }
+  // Settled, waived, unreadable, off-platform: heard, as before.
+  assert.equal(coupleHeardTheYes({ ...base, fee: { kind: 'charge', status: 'paid' } }, true), true);
+  assert.equal(coupleHeardTheYes({ ...base, fee: { kind: 'unreadable' } }, true), true);
+  assert.equal(coupleHeardTheYes({ ...base, onPlatform: false, handshaken: false, fee: { kind: 'none' } }, true), true);
+  // A row the couple marked booked themselves, with no yes from the shop: not heard.
+  assert.equal(coupleHeardTheYes({ ...base, handshaken: false, fee: { kind: 'none' } }, true), false);
+  assert.equal(coupleHeardTheYes({ ...base, handshaken: false, fee: { kind: 'charge', status: 'pending' } }, true), false);
+  // Not a confirmed booking: never.
+  assert.equal(coupleHeardTheYes({ ...base, status: 'considering' }, true), false);
 });

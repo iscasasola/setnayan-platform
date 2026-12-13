@@ -1,11 +1,9 @@
 import 'server-only';
 
-import { readMayaGate, hasOpenMayaCheckout, isInternalUser } from '@/lib/maya-checkout.server';
-import { MAYA_BUSY_LINE, MAYA_NOT_FINISHED_LINE, mayaEnvironment, mayaReturnLine } from '@/lib/maya-checkout';
-import { getMaxPaymentPhp } from '@/lib/max-payment.server';
-import { paymentWithinCeiling } from '@/lib/payment-ceiling';
-import { createAdminClient } from '@/lib/supabase/admin';
+import { hasOpenMayaCheckout } from '@/lib/maya-checkout.server';
+import { MAYA_BUSY_LINE, MAYA_NOT_FINISHED_LINE, mayaReturnLine } from '@/lib/maya-checkout';
 import { settleMaya } from '@/app/admin/payments/maya';
+import { mayaRailOpen } from '@/lib/maya-rail-open.server';
 
 /**
  * 💳 What /pay/[reference] needs from Maya, in one call (v3 drawing, `prototypes/pay_maya_2026-11-21`). Called only
@@ -59,16 +57,10 @@ export async function mayaPayState(args: {
     line,
     settledNow,
     // Maya is the pay stage only while the switch is on with both keys, within the one-payment ceiling, and not busy.
+    // The rest is the ONE answer the booking-fee bill asks too (`mayaRailOpen`, plan #8939 § 8 item 4).
     railOpenFor: async (amountPhp: number) => {
       if (phase === 'busy') return false;
-      // 🎟 ₱0 — a code covered the whole price: nothing for Maya to collect (the page's own ₱0 stage handles it).
-      if (!(amountPhp > 0)) return false;
-      const { state, config } = await readMayaGate();
-      if (!state.open) return false;
-      // 🔒 SANDBOX KEYS ARE FOR THE OWNER'S TESTS (ship review @019beef4a, HIGH): payers never see a test checkout.
-      if (mayaEnvironment(config.checkoutEndpoint) === 'sandbox' && !(await isInternalUser(args.viewerId))) return false;
-      // The admin setting `max_payment_php` (owner 2026-11-17: nothing above ₱100,000), the same read the buy action makes.
-      return paymentWithinCeiling(amountPhp, await getMaxPaymentPhp(createAdminClient()));
+      return mayaRailOpen({ amountPhp, viewerId: args.viewerId });
     },
   };
 }

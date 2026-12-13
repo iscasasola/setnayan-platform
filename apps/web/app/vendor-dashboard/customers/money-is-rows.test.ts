@@ -88,7 +88,8 @@ test('2 · ONE main on Money: Log a payment; the fee row’s Pay is not one, and
   const bill = compactBranch(NOTICE, 'BookingFeeBillRow');
   assert.match(bill, /<ActionButton\s+tone="neutral"/, 'the compact fee row’s Pay must be neutral — the screen has one main');
   assert.doesNotMatch(bill, /\bmain\b/, 'the compact fee row’s Pay became a second main');
-  assert.match(bill, /href=\{vendorBookingFeePayPath\(bill\.orderId\)\}/, 'the compact fee row lost its door to the pay page');
+  // 💳 Straight to THIS fee's pay page (plan #8939 § 8 item 1).
+  assert.match(bill, /href=\{feePayHref\(bill\)\}/, 'the compact fee row lost its door to the pay page');
   // The waived row has nothing to pay, so nothing to press.
   assert.doesNotMatch(compactBranch(NOTICE, 'WaivedFeeRows'), /<ActionButton\b|<Link\b|<button\b/);
   // Exactly one SupplierThumbRow on Money, holding the log.

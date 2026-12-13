@@ -11,7 +11,7 @@
  * so `?yes=` can never send anybody off the site.
  */
 import { payPath } from './pay-path';
-import { LOCK_AGREE_FEE_HELD, lockAnswerReturnTo } from './lock-answer-notice';
+import { LOCK_AGREE_FEE_HELD, LOCK_AGREE_REF_PARAM, lockAnswerReturnTo } from './lock-answer-notice';
 
 /** The pay page's search param that says "you arrived from your yes" and carries the way back. */
 export const YES_LANDS_PARAM = 'yes';
@@ -25,9 +25,12 @@ export function yesLandsOnPayHref(referenceCode: string, returnTo: string): stri
  * "Pay later": back to where the yes was pressed, with the answer the card has always drawn for a billed yes
  * (`lock_agree=ok` + `fee=held`). Null when the param is absent, so the page draws nothing new.
  */
-export function payLaterHref(raw: unknown): string | null {
+export function payLaterHref(raw: unknown, referenceCode?: string | null): string | null {
   if (typeof raw !== 'string' || raw === '') return null;
-  return `${lockAnswerReturnTo(raw)}?lock_agree=ok&fee=${LOCK_AGREE_FEE_HELD}`;
+  // 💳 The way back carries this fee's reference, so the card's "Pay the booking fee" opens THIS fee's pay page again
+  // (plan #8939 § 8 item 1), never the list. Read back by `lockAgreePayHref`, which re-checks its shape.
+  const ref = referenceCode?.trim() ? `&${LOCK_AGREE_REF_PARAM}=${encodeURIComponent(referenceCode.trim())}` : '';
+  return `${lockAnswerReturnTo(raw)}?lock_agree=ok&fee=${LOCK_AGREE_FEE_HELD}${ref}`;
 }
 
 /** The words on the pay page reached from the yes (drawing C, word for word). */

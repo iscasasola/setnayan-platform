@@ -83,6 +83,24 @@ export function coupleBookingStanding(
 }
 
 /**
+ * ⏳ DID THE COUPLE HEAR THE YES? (owner 9 Dec 2026, specs DECISION_LOG cb0e43d2 decision 4, option B: "The couple hears
+ * the yes at once; the event stays locked for the supplier until the fee is paid; the couple's own record of that
+ * payment starts the same clock.") A confirmed booking the SHOP said yes to (`handshaken`) is the couple's to see and
+ * to pay, whatever the supplier owes Setnayan. `coupleBookingStanding` keeps answering the SUPPLIER-SIDE question
+ * ("booked and settled": may the event be shared with them), which is still the fee's.
+ *
+ *   · not confirmed                  → false
+ *   · booked by `coupleBookingStanding` (settled, no fee, unreadable, off-platform) → true
+ *   · confirmed and the shop said yes (an unsettled charge included) → true
+ *   · confirmed, no yes from the shop (a row the couple marked booked themselves) → false
+ */
+export function coupleHeardTheYes(facts: CoupleBookingFacts, feeMinting: boolean): boolean {
+  if (!facts.status || !CONFIRMED_BOOKING_STATUSES.has(facts.status)) return false;
+  if (coupleBookingStanding(facts, feeMinting) === 'booked') return true;
+  return facts.handshaken;
+}
+
+/**
  * The deciding fee status for one booking among its charges: an unsettled
  * primary wins over a settled one (the same order the supplier gate uses); a
  * void row is ignored. Returns `none` when nothing live is left.
@@ -97,10 +115,10 @@ export function decidingCoupleFee(statuses: readonly string[]): CoupleFeeFact {
 /**
  * Did the mint at the supplier's yes leave a bill the supplier has not paid?
  * (`CollectBookingFeeResult.status` — restated structurally: that type lives in
- * a `server-only` module.) A billed booking is not confirmed to the couple
- * until it settles. Every other answer — waived (`free` / `zero_fee`), the fee
- * system off, an error — is NOT a held-back confirmation: a failure to bill
- * must never silence a real yes.
+ * a `server-only` module.) Since 9 Dec 2026 (decision 4, option B) this no longer
+ * holds the couple's news back: the couple hears the yes at once. It decides only
+ * where the SUPPLIER lands (the fee's pay page, `yesLandsOnPayHref`) and what the
+ * supplier's card says.
  */
 export function mintLeftAnUnpaidBill(status: string | null | undefined): boolean {
   return (

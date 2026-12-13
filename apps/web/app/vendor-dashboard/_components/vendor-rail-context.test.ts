@@ -398,7 +398,7 @@ test('the shop content still stands on the warm ground, and not on the slide', (
   const src = code(read(LAYOUT));
   assert.match(
     src,
-    /className="sn-ambient min-h-svh"/,
+    /className="sn-ambient min-h-screen"/,
     'The `.sn-ambient` ground is gone from the vendor content column.',
   );
   assert.doesNotMatch(

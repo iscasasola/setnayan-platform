@@ -124,7 +124,7 @@
   background: var(--fd-cream);
   color: var(--fd-ink);
   font-family: var(--fd-sys);
-  min-height: 100dvh;
+  min-height: 100vh;
 }
 /* 🌗 The shell in dark — each token keeps its job (see the header). Measured on the page #17160F:
  * ink 17.4 · gold 8.0 (and the page-coloured label on the gold button 8.0) · link 8.4 · m1 8.2 · m2 6.1. */
@@ -558,7 +558,7 @@ html.dark .fd {
   overflow-y: auto;
   position: sticky;
   top: var(--fd-bar);
-  max-height: calc(100dvh - var(--fd-bar));
+  max-height: calc(100vh - var(--fd-bar));
 }
 
 /* A rail row. `min-height:44px` is the locked tap target. */
@@ -2080,15 +2080,15 @@ button.fd-ask.quiet {
      One without the other only ever clamps in one direction: `max-height`
      stopped the rail on a LONG page, and nothing stopped the row collapsing on
      a SHORT one. Same expression on purpose — a rail that is exactly
-     `100dvh - var(--fd-bar)` fills its column at every page length.
+     `100vh - var(--fd-bar)` fills its column at every page length.
 
      ⚠ IT CANNOT INTRODUCE A SCROLLBAR, and that was checked rather than
      assumed: `.fd` has exactly two children (`.fd-topwrap` 61px + `.fd-body`)
      with nothing after them at any level, and `.app-surface` already carries
-     `min-height: 100dvh`. So 61 + (100dvh - 61) lands exactly on the height the
+     `min-height: 100dvh`. So 61 + (100vh - 61) lands exactly on the height the
      surface was already reserving. Re-measure with
      `document.querySelector('.fd').children` before changing this. */
-  min-height: calc(100dvh - var(--fd-bar));
+  min-height: calc(100vh - var(--fd-bar));
   /* ⚠ THE `top: 0; max-height: 100vh` OVERRIDE THAT SAT HERE IS GONE
      (2026-08-14). It existed because "there is no top bar in this variant",
      and there is one now — the shared bar. Left in place the rail would slide
@@ -2662,7 +2662,7 @@ html.dark .fd[data-chrome='app']:has([data-papic-top-glow]) .fd-topwrap {
        purpose."*
 
        Above this breakpoint the rail is a grid item that must fill its COLUMN,
-       so its floor is `100dvh - var(--fd-bar)` — it starts below the bar. Here
+       so its floor is `100vh - var(--fd-bar)` — it starts below the bar. Here
        it is an off-canvas drawer pinned `top: 0; bottom: 0`, so it starts at
        the top of the screen and its floor is the FULL viewport. Carrying the
        desktop expression down would leave the drawer one bar-height short of
@@ -2785,8 +2785,8 @@ html.dark .fd[data-chrome='app']:has([data-papic-top-glow]) .fd-topwrap {
     left: auto;
     bottom: auto;
     width: auto;
-    max-height: calc(100dvh - var(--fd-bar));
-    min-height: calc(100dvh - var(--fd-bar));
+    max-height: calc(100vh - var(--fd-bar));
+    min-height: calc(100vh - var(--fd-bar));
     z-index: auto;
     padding: 10px 4px 40px;
     border-right: 1px solid var(--fd-line);
@@ -3149,8 +3149,8 @@ html.dark .fd {
     position: sticky;
     top: 0;
     margin-top: calc(-1 * var(--fd-bar));
-    max-height: 100dvh;
-    min-height: 100dvh;
+    max-height: 100vh;
+    min-height: 100vh;
   }
   /* A page's own sticky rows ride UNDER the bar (it never hides from 701), never behind it. */
   .fd[data-chrome='app'][data-pinned-bar] main [data-pinned-row] {

@@ -49,7 +49,7 @@ test('2 · from 701 the bar sits over the content column, the rail runs the wind
   const wide = block.slice(block.indexOf('@media (min-width: 701px)'));
   assert.match(wide, /\[data-pinned-bar\] \.fd-topwrap \{\s*margin-left: var\(--fd-rail\);/, 'the bar no longer stops at the rail');
   assert.match(wide, /\[data-pinned-bar\] \.fd-topleft,\s*\.fd\[data-chrome='app'\]\[data-pinned-bar\] \.fd-searchwrap \{\s*display: none;/, 'the wordmark / shared search came back over the page menu');
-  assert.match(wide, /\[data-pinned-bar\] \.fd-rail\[data-open\] \{[^}]*top: 0;[^}]*margin-top: calc\(-1 \* var\(--fd-bar\)\);[^}]*max-height: 100dvh;/, 'the rail no longer rises to the top of the window');
+  assert.match(wide, /\[data-pinned-bar\] \.fd-rail\[data-open\] \{[^}]*top: 0;[^}]*margin-top: calc\(-1 \* var\(--fd-bar\)\);[^}]*max-height: 100vh;/, 'the rail no longer rises to the top of the window');
   assert.match(block, /@media \(min-width: 1100px\) and \(max-width: 1279\.98px\) \{\s*\.fd\[data-pinned-bar\] \{\s*--fd-rail: 240px;/, 'the full rail no longer starts at 1100');
   assert.match(block, /^\.fd-pinlead,\s*\.fd-pintools \{\s*display: none;/m, 'the seats must be hidden below 701 (the phone is untouched)');
   // Nothing of the block may reach a phone: every rule that names the opt-in sits inside a ≥701 query.

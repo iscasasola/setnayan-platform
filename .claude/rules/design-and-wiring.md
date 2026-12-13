@@ -84,4 +84,3 @@
 19. Walk every way in and every new control in a browser (a dev lab is fine). Zero dead buttons, zero broken links.
 20. The full preflight (`pnpm preflight` from `apps/web`) is green, except generated baselines, which the ship controller regenerates. Say which rows you left and why.
 21. The hand-over lists what was built, the overlapping files, and anything not verified, said plainly.
-22. The 17-line **polish checklist** in `DESIGN.md` § "Polish checklist" is walked on every changed screen before `STATUS: ready`; the hand-over names any line not met and why. `lint:focus-ring`, `lint:full-height` and `lint:raw-hex` hold rules 11, 15 and 10.

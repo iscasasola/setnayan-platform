@@ -73,7 +73,7 @@ export function MaintenanceRow({
           ) : null}
 
           <section aria-label="How to do this">
-            <h3 className="pb-1 text-sn-15 font-semibold text-ink">How to do this</h3>
+            <h3 className="pb-1 text-sn-lg font-semibold text-ink">How to do this</h3>
             {guide ? <MaintenanceGuide read={guide} /> : null}
           </section>
 

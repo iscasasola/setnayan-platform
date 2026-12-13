@@ -29,7 +29,6 @@ import { CLAIM_FREE_HEAD, claimFreePerks, claimInvitedByLine } from './supplier-
     return load.call(this, request, ...rest);
   };
 }
-// eslint-disable-next-line @typescript-eslint/no-require-imports
 const invites = require('./vendor-invites') as typeof import('./vendor-invites');
 
 const WEB = join(__dirname, '..');

@@ -31,7 +31,5 @@ supplier_event_wrap_ups.photos_shared	# first run 2026-10-02 · host app · a co
 vendor_bot_replies.compat_score	# first run 2026-10-02 · shared code · a column the app writes and nothing reads
 vendor_bot_replies.was_llm	# first run 2026-10-02 · shared code · a column the app writes and nothing reads
 vendor_inquiry_split_cuts.adjusted_by	# first run 2026-10-02 · shared code · a column the app writes and nothing reads
-vendor_offline_devices.stopped_by	# first run 2026-10-02 · shared code · a column the app writes and nothing reads
-vendor_payment_cards.link_rrn	# first run 2026-10-02 · shared code · a column the app writes and nothing reads
 vendor_service_time_slots.capRaw	# first run 2026-10-02 · internal (dev, prototypes) · a column the app writes and nothing reads
 vendor_service_time_slots.orderRaw	# first run 2026-10-02 · internal (dev, prototypes) · a column the app writes and nothing reads

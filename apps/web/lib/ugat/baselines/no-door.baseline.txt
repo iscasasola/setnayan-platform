@@ -12,24 +12,19 @@
 /dev/admin-people-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/admin-shell-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/admin-supplier-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
-/dev/apple-plan-door-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
-/dev/arrival-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
-/dev/arrival-lab/memories	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
-/dev/arrival-lab/suppliers	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
+/dev/apple-plan-door-lab	# 2026-11-22 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/art-kit-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/articles-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/avatar-sheet-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/award-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/bar-lab/[[...path]]	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/billing-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
-/dev/book-both-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
-/dev/booked-coordinator-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
+/dev/booked-coordinator-lab	# 2026-11-21 · internal (dev lab, 404 in production) · the booked coordinator's new parts (Events you run buttons, Payments due, Suppliers line, Memories shut) on fixtures; reached by typing its address
 /dev/booking-ask-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/booth-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
-/dev/branch-requests-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/budget-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/bundle-maker-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
-/dev/busy-and-back-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
+/dev/busy-and-back-lab	# 2026-11-27 · internal (dev lab, 404 in production) · final check B18 · B19 proof frames on sample data; reached by typing its address
 /dev/cake-maker-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/card-maker-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/card-moderation-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
@@ -42,34 +37,29 @@
 /dev/checkin-desk-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/clients-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/collapsing-top-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
-/dev/countdown-maker-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
-/dev/countdown-video-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/create-for-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/customer-money-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/date-sheet-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
-/dev/day-poster-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
-/dev/desktop-split-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
+/dev/day-poster-lab	# 2026-11-23 · internal (dev lab, 404 in production) · the Our Day poster and its full-screen builder on fixtures (#8215); reached by typing its address
+/dev/desktop-split-lab	# 2026-11-23 · internal (dev lab, 404 in production) · desktop split view + one editor per part on fixtures (#8210); reached by typing its address
 /dev/details-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
-/dev/drive-copy-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/event-group-chat-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
-/dev/face-id-offer-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
-/dev/facebook-ad-group-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
+/dev/face-id-offer-lab	# 2026-12-13 · internal (dev lab, 404 in production) · the "Sign in faster next time with Face ID?" offer on fixtures (#9047), for the shots; reached by typing its address
+/dev/facebook-ad-group-lab	# 2026-12-02 · internal (dev lab, 404 in production) · ad groups (several ads in one ad set, carousel + video) on sample data; reached by typing its address
 /dev/favorites-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/fee-rulings-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/files-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/find-lock-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/for-suppliers-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/forms-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
-/dev/gown-maker-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
-/dev/gown-shop-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
+/dev/gown-maker-lab	# 2026-11-27 · internal (dev lab, 404 in production) · the gown maker stage, body and dress on fixtures (#8438, #8447); reached by typing its address
+/dev/gown-shop-lab	# 2026-11-27 · internal (dev lab, 404 in production) · the gown shop panel, fabrics and looks on fixtures (#8458, #8464); reached by typing its address
 /dev/group-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
-/dev/guest-venue-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/guests-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
-/dev/help-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
+/dev/help-lab	# 2026-11-23 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/hero-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
-/dev/home-arrival-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/home-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
-/dev/hub-exit-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
+/dev/hub-exit-lab	# 2026-12-04 · internal (dev lab, 404 in production) · the Event Hub way out + Leave this event on fixtures (#8724), for the shots; reached by typing its address
 /dev/iap-doors-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/inquire-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/maker-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
@@ -100,8 +90,8 @@
 /dev/rise-route-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/schedule-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/search-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
-/dev/seat-people-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
-/dev/seat-plan-3d-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
+/dev/seat-people-lab	# 2026-12-03 · internal (dev, prototypes) · seat plan People step lab (#8695), a page nobody can reach without typing its address
+/dev/seat-plan-3d-lab	# 2026-12-02 · internal (dev lab, 404 in production) · seat plan step E: the Carmina room and the look sheet on sample data (#8698), for the shots; reached by typing its address
 /dev/selfie-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/service-card-row-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/service-requests-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
@@ -113,12 +103,12 @@
 /dev/shop-plan-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/shop-preview-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/signature-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
-/dev/social-queue-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
-/dev/spaces-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
+/dev/social-queue-lab	# 2026-11-29 · internal (dev lab, 404 in production) · Studio › Social queue one-post view on fixtures (#8556), for the 375/1280 shots; reached by typing its address
+/dev/spaces-lab	# 2026-11-24 · internal (dev lab, 404 in production) · the one seat-plan editor in venue mode on fixtures (#8223), for the §4 shots; reached by typing its address
 /dev/spotlight-lab/[[...page]]	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/story-suppliers-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/supplier-chat-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
-/dev/supplier-hub-tools-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
+/dev/supplier-hub-tools-lab	# 2026-11-24 · internal (dev lab, 404 in production) · the hub tools (#8211 + #8212) on fixtures, for the §4 shots; reached by typing its address
 /dev/supplier-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/supplier-plan-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/supplier-print-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
@@ -132,14 +122,24 @@
 /dev/swipe-rows-lab/repertoire	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/swipe-rows-lab/sponsors	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/swipe-rows-lab/suppliers	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
-/dev/their-event-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
+/dev/their-event-lab	# 2026-11-21 · internal (dev lab, 404 in production) · a booked supplier's Their event list, one part alone, Numbers on fixtures; reached by typing its address
 /dev/thumb-row-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/unichat-a-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
-/dev/unichat-f-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
-/dev/unihome-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
+/dev/unichat-f-lab	# 2026-11-21 · internal (dev lab, 404 in production) · Unichat F: the time-change card and the risen Schedule list on fixtures, for the §4 shots; reached by typing its address
+/dev/unihome-lab	# 2026-11-24 · internal (dev lab, 404 in production) · Unihome v5 on sample data inside the signed-in shell (#8239), for the §4 shots; reached by typing its address
 /dev/venue-check-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/verify-desk-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/visits-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/you-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /onboarding/simple	# first run 2026-10-02 · sign-in & onboarding · a page nobody can reach without typing its address
 /sample/[...rest]	# first run 2026-10-02 · public site · a page nobody can reach without typing its address
+/dev/drive-copy-lab	# 2026-11-22 · internal (dev lab, 404 in production) · Copy to Google Drive per event on fixtures (#8170); reached by typing its address
+/dev/guest-venue-lab	# 2026-12-04 · internal (dev lab, 404 in production) · the guests' 3D venue on sample data with a both-sides serpentine (#8733), for the shots; reached by typing its address
+/dev/book-both-lab	# 2026-12-04 · internal (dev lab, 404 in production) · "Book both?" at Lock on fixtures (#8712, Suppliers PR 2 S10), for the shots; reached by typing its address
+/dev/countdown-video-lab	# 2026-12-07 · internal (dev lab, 404 in production) · the Event Ultra countdown video renderer on 60 drawn sample photos (#8841), for the shots; reached by typing its address
+/dev/countdown-maker-lab	# 2026-12-07 · internal (dev lab, 404 in production) · the Event Ultra countdown video page (photos, order, line, shape) on sample data (#8845), for the shots; reached by typing its address
+/dev/arrival-lab	# 2026-12-10 · internal (dev lab, 404 in production) · a page arriving once from its kept copy, and the tab's ink following the pill, on sample pages (#8969), for the shots; reached by typing its address
+/dev/arrival-lab/memories	# 2026-12-10 · internal (dev lab, 404 in production) · the arrival lab's Memories tab, a skeleton-to-page swap (#8969), for the shots; reached by typing its address or from the lab's own bar
+/dev/arrival-lab/suppliers	# 2026-12-10 · internal (dev lab, 404 in production) · the arrival lab's Suppliers tab, a kept copy swapped in place (#8969), for the shots; reached by typing its address or from the lab's own bar
+/dev/home-arrival-lab	# 2026-12-10 · internal (dev lab, 404 in production) · the account home's ?seg= tabs taking the event tabs' slide, and a tap answering at once, on sample sections (PR B after #8969), for the shots; reached by typing its address
+/dev/branch-requests-lab	# 2026-12-08 · internal (dev lab, 404 in production) · branches: papers first, one at a time, supplier and admin views on fixtures (#8866), for the shots; reached by typing its address

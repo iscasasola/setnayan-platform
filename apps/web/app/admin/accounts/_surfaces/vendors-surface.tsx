@@ -20,6 +20,8 @@ import {
 import { ConfirmForm } from '@/app/_components/confirm-form';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { InviteVendorForm } from '@/app/admin/vendors/_components/invite-vendor-form';
+import { AdminInviteList } from '@/app/admin/vendors/_components/admin-invite-list';
+import { ADMIN_INVITE_ROW_LIMIT, readAdminInvites } from '@/lib/admin-vendor-invites.server';
 import { revokeAdminVendorInvite } from '@/app/admin/vendors/actions';
 import { ConsoleTable } from '@/app/admin/_components/console-table';
 import { PageMasthead } from '@/app/_components/page-masthead';
@@ -295,7 +297,11 @@ export async function VendorsSurface({
   ).replace(/\/$/, '');
   // 🎁 The personal invite's plan dropdown reads the catalogue's prices (owner 2026-10-23) — never a typed number.
   // A8·D-6: a refused read is said above the form, so a plan listed with no price is not read as "no price".
-  const { prices: invitePrices, ok: invitePricesRead } = await readPersonalInvitePlanPricesRead();
+  // 📋 Your invites (owner GO 13 Dec 2026): every admin invite with its status, read beside the prices in one batch.
+  const [{ prices: invitePrices, ok: invitePricesRead }, adminInvites] = await Promise.all([
+    readPersonalInvitePlanPricesRead(),
+    readAdminInvites(admin, siteUrl, Date.now()),
+  ]);
   const inviteCategories = VENDOR_CATEGORIES.map((key) => ({ key, label: displayServiceLabel(key) }));
   // 🔏 The photo-mark dry run (owner 2026-12-04) — read-only: how many supplier photos still wear an old mark.
   const photoMarks = await countPendingRemarks().catch((e: unknown): RemarkCount => ({ ok: false, error: e instanceof Error ? e.message : String(e) }));
@@ -308,6 +314,7 @@ export async function VendorsSurface({
 
       {invitePricesRead ? null : <ReadFailed what="the plan prices for the invite" />}
       <InviteVendorForm prices={invitePrices} categories={inviteCategories} />
+      <AdminInviteList list={adminInvites} limit={ADMIN_INVITE_ROW_LIMIT} />
 
       {photoMarks.ok ? <PhotoMarksButton pending={photoMarks.pending} /> : <ReadFailed what="which supplier photos still wear an old mark" />}
 

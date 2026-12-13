@@ -17,8 +17,8 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { resolveProfileByEvent, resolveRoleSetKeyForEvent, surfaceEnabled } from '@/lib/event-type-profile';
 import { getCurrentUser, loginRedirectPath } from '@/lib/auth';
 import { isLiveSessionCookie } from '@/lib/appearance';
-import { publicEventPath, resolveEventOwnerSlug } from '@/lib/public-event-url';
-import { sharedJoinLinkState } from '@/lib/shared-join-link';
+import { resolveEventOwnerSlug } from '@/lib/public-event-url';
+import { sharedJoinLinkState, sharedJoinUrl } from '@/lib/shared-join-link';
 import {
   countsTowardEvent,
   fetchGroupMembershipsByEventMeasured,
@@ -1654,7 +1654,7 @@ async function fetchJoinUrl(
   if (slug) {
     // Nested /u/ under the cutover flag, bare root otherwise (self-noops OFF).
     const ownerSlug = await resolveEventOwnerSlug(createAdminClient(), eventId);
-    return `${appUrl}${publicEventPath(slug, ownerSlug)}/invite`;
+    return sharedJoinUrl(appUrl, slug, ownerSlug);
   }
   if (!data?.token) return null;
   return `${appUrl}/join/${eventId}?token=${data.token}`;

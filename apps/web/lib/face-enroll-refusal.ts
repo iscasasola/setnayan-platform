@@ -58,6 +58,5 @@ export function faceStepFailureLine(code: string | null | undefined): string {
 export const FACE_STEP_SAVED = 'You’re set — erased when you sign out or Papic closes.';
 /** The screen (frames A/B). */
 export const FACE_STEP_TITLE = 'Find you in photos?';
-export const FACE_STEP_SUB = 'Papic tags you whenever you’re in a photo.';
-export const FACE_STEP_TICK = 'I’m 18+ and agree to face tagging';
-export const FACE_STEP_TICK_HINT = 'Tick to continue';
+/** The one button before the camera: pressing it IS the 18+ yes (owner 13 Dec 2026 — the tick and its hint are gone). */
+export const FACE_STEP_START = 'I’m 18+ · Start camera';

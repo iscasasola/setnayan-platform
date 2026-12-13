@@ -47,11 +47,12 @@ test('mode_a keeps the full disclosure it was widened to carry', () => {
   assert.match(CODE, /so those photos can be delivered to me/);
 });
 
-test('the 18+ affirmation is still required in BOTH modes — carried by the one tick', () => {
-  // Owner 2026-09-30 (final face step): ONE tick, "I'm 18+ and agree to face
-  // tagging", posts BOTH attestations; neither input is conditional on the mode.
-  const { FACE_STEP_TICK } = require('./face-enroll-refusal') as typeof import('./face-enroll-refusal');
-  assert.match(FACE_STEP_TICK, /18\+/, 'the one tick no longer states the age');
+test('the 18+ affirmation is still required in BOTH modes — carried by the one yes', () => {
+  // Owner 2026-09-30 (final face step): ONE yes posts BOTH attestations; neither input is conditional on the mode.
+  // Since 13 Dec 2026 the yes is the button "I'm 18+ · Start camera" (the tick is gone), and the ⓘ says so.
+  const { FACE_STEP_START } = require('./face-enroll-refusal') as typeof import('./face-enroll-refusal');
+  assert.match(FACE_STEP_START, /18\+/, 'the one yes no longer states the age');
+  assert.match(CODE, /Starting the camera is your yes\./, 'the details no longer say the press is the consent');
   const posted = CODE.slice(CODE.indexOf('{agreed ? ('), CODE.indexOf(') : null}', CODE.indexOf('{agreed ? (')));
   assert.match(posted, /name="biometric_consent" value="1"/, 'the tick no longer posts the consent');
   assert.match(posted, /name="age_affirmation" value="1"/, 'the tick no longer posts the 18+ attestation');

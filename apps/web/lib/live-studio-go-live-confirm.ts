@@ -17,3 +17,18 @@ export const GO_LIVE_CONFIRM = {
   confirmLabel: 'Go live',
   cancelLabel: 'Not yet',
 } as const;
+
+/**
+ * ⏹ ENDING ASKS ONCE TOO (Phase 8, board `layout-lock-card.html`, owner question 41, 8 Dec 2026: "Is ending a live
+ * final? Should “End broadcast” ask first? … Yes, ask once" — this replaces the 5 Nov "ending never asks"). Ending closes
+ * that video and deletes its stream key; Go live can start again, but as a NEW video and link, so "cannot be undone"
+ * would be untrue. The board's words, verbatim. Every End control reads this one object.
+ * 🔒 lib/ending-a-live-asks-once.test.ts
+ */
+export const END_BROADCAST_CONFIRM = {
+  title: 'End the broadcast?',
+  body: 'Guests stop watching now. You can go live again later; it starts a new video.',
+  confirmLabel: 'End broadcast',
+  cancelLabel: 'Keep streaming',
+  destructive: true,
+} as const;

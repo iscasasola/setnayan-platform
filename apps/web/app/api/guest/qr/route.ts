@@ -115,6 +115,33 @@ export function decideGuestQrAccess(
   return { allow: true };
 }
 
+/**
+ * The event this code belongs to, with the look columns. The look columns join this read for ONE reason: the file the
+ * guest saves must carry the event's mark (Setnayan's for a free event, the couple's own for Event Pro — lib/qr-look.ts),
+ * and for most of them that saved picture IS the invitation (owner decision #19, 2026-09-16). Taken from the CANONICAL
+ * list, not hand-typed — a hand-typed near-copy that silently drops a column is the trap `pnpm lint:dup-rule` exists to
+ * catch, and it caught exactly that here.
+ */
+async function readQrEvent(admin: ReturnType<typeof createAdminClient>, eventId: string) {
+  const { data, error } = await admin
+    .from('events')
+    .select(`event_id, slug, ${QR_LOOK_COLUMNS}`)
+    .eq('event_id', eventId)
+    .maybeSingle();
+  return { data, error };
+}
+
+/** The signed-in guest's own row (by the session's id alone; see the header for why there is no token check). */
+async function readQrGuest(admin: ReturnType<typeof createAdminClient>, session: { guest_id: string }) {
+  const { data, error } = await admin
+    .from('guests')
+    .select('guest_id, event_id, qr_token, first_name, display_name')
+    .eq('guest_id', session.guest_id)
+    .is('deleted_at', null)
+    .maybeSingle();
+  return { data, error };
+}
+
 export async function GET(req: Request) {
   // 🔑 A4-B11: `?event=` lets a signed-in account that holds the seat save its own code (its own seat only). Loaded
   // here, not at the top, so this file's pure `decideGuestQrAccess` stays importable outside a server (its tests).
@@ -123,14 +150,12 @@ export async function GET(req: Request) {
 
   const admin = createAdminClient();
 
-  const { data: guest, error: guestErr } = session
-    ? await admin
-        .from('guests')
-        .select('guest_id, event_id, qr_token, first_name, display_name')
-        .eq('guest_id', session.guest_id)
-        .is('deleted_at', null)
-        .maybeSingle()
-    : { data: null, error: null };
+  // ⚡ The event read STARTS beside the guest read (day-of hardening, 13 Dec 2026): the session already names the event,
+  // and `decideGuestQrAccess` refuses any row whose event is not the session's, so nothing from it is used before the
+  // gate says yes. One round trip fewer on every save, at the door where signal is thinnest.
+  const [{ data: guest, error: guestErr }, eventRead] = session
+    ? await Promise.all([readQrGuest(admin, session), readQrEvent(admin, session.event_id)])
+    : [{ data: null, error: null }, null];
 
   const verdict = decideGuestQrAccess(session, guest, Boolean(guestErr));
   if (!verdict.allow) {
@@ -146,18 +171,8 @@ export async function GET(req: Request) {
   // `{ data: null, error }` rather than throwing, so discarding `error` turned a
   // transient database blip into "Event not found." for a guest whose event is
   // perfectly fine — a permanent-sounding refusal for a temporary condition.
-  const { data: event, error: eventErr } = await admin
-    .from('events')
-    // The look columns join this read for ONE reason: the file the guest saves
-    // must carry the event's mark (Setnayan's for a free event, the couple's
-    // own for Event Pro — lib/qr-look.ts), and for most of them that saved
-    // picture IS the invitation (owner decision #19, 2026-09-16). Taken from the
-    // CANONICAL list, not hand-typed — a hand-typed near-copy that silently drops
-    // a column is the trap `pnpm lint:dup-rule` exists to catch, and it caught
-    // exactly that here.
-    .select(`event_id, slug, ${QR_LOOK_COLUMNS}`)
-    .eq('event_id', guest.event_id)
-    .maybeSingle();
+  // (Read above, beside the guest; the gate has now said the event is this guest's own.)
+  const { data: event, error: eventErr } = eventRead ?? { data: null, error: null };
   if (eventErr) {
     return new NextResponse('Could not reach your invitation. Try again.', { status: 503 });
   }
@@ -167,9 +182,12 @@ export async function GET(req: Request) {
 
   const appUrl =
     process.env.NEXT_PUBLIC_APP_URL ?? 'https://setnayan-platform-web.vercel.app';
-  const ownerSlug = await resolveEventOwnerSlug(admin, event.event_id);
-  // The event's look — free (Setnayan mark) or Event Pro (the couple's).
-  const look = await resolveEventQrLook(admin, event.event_id, event);
+  // The owner's address and the event's look — free (Setnayan mark) or Event Pro (the couple's) — do not depend on
+  // each other, so they are asked together.
+  const [ownerSlug, look] = await Promise.all([
+    resolveEventOwnerSlug(admin, event.event_id),
+    resolveEventQrLook(admin, event.event_id, event),
+  ]);
 
   // A badge that cannot be drawn must not cost the guest their code — the
   // renderer falls back to the plain QR — but it must not be invisible either,

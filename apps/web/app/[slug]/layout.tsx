@@ -14,6 +14,7 @@ import { forwardOldSubPage } from './_lib/forward-old-sub-page';
 import '@/app/papic/guest/_components/papic-challenges.css';
 // 🎟 The claim stubs as tickets (owner 2026-12-08) — the Hub's own sheet, house tokens only.
 import './_components/claim-stubs.css';
+import './_components/hub-bars-in-app.css';
 import { PapicSender } from '@/app/papic/_components/papic-sender';
 
 /**

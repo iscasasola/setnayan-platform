@@ -72,6 +72,7 @@ import {
 } from '@/lib/auspicious-date';
 import { isChineseWedding } from '@/lib/chinese-wedding';
 import { buildClaimUrl, ensureAutoShareInvite, fetchActiveAutoShareInvite } from '@/lib/vendor-invites';
+import { supplierInviteStatus, type SupplierInviteStatus } from '@/lib/supplier-invite-status';
 import {
   SUPPLIER_ALREADY_HAS_ACCOUNT_MESSAGE,
   canInviteSupplier,
@@ -3807,8 +3808,22 @@ export type ManualVendorInviteResult =
        * and their digital card, built from this link (`supplierSharePayload`). Null = their details could not be read.
        */
       share?: SupplierSharePayload | null;
+      /**
+       * 📶 Where this link stands — "Link sent today · not opened yet" / "They opened your link · not joined yet"
+       * (`supplierInviteStatus`, the one sentence the My list row says too). Absent when it could not be read.
+       */
+      status?: SupplierInviteStatus | null;
     }
-  | { ok: false; error: string };
+  | {
+      ok: false;
+      error: string;
+      /**
+       * 🤝 THEY ALREADY JOINED (supplier growth walk, 13 Dec 2026): a claimed link waits for the couple's Approve, so
+       * no second link is made — and that is not a failure. The record card draws the way to Access requests instead
+       * of a red "Their link is not ready yet".
+       */
+      joined?: true;
+    };
 
 export async function createManualVendorInvite(input: {
   eventId: string;
@@ -3862,8 +3877,18 @@ export async function createManualVendorInvite(input: {
     serviceCategory: typeof row.category === 'string' ? row.category : null,
   });
   if (!invite) {
+    // No live link was made — either the write failed, or the supplier already joined from the last one (a claimed
+    // link waits for the couple's Approve and is never replaced). Ask which, so a joined supplier is not called an error.
+    const latest = await fetchActiveAutoShareInvite(supabase, input.vendorId).catch(() => null);
+    if (latest?.status === 'claimed') {
+      return { ok: false, joined: true, error: `${typeof row.vendor_name === 'string' && row.vendor_name.trim() ? row.vendor_name.trim() : 'Your supplier'} joined from your link. Approve them to let them into your event.` };
+    }
     return { ok: false, error: 'Could not create the invite link. Try again.' };
   }
+  const status = supplierInviteStatus(
+    { status: invite.status, sentAt: invite.sent_at, expiresAt: invite.expires_at, openedAt: invite.first_opened_at ?? null },
+    Date.now(),
+  );
   // The couple shows this QR to the off-platform vendor — scanning it opens
   // the claim/login page on the vendor's phone (owner 2026-07-01: "Add
   // manually will create a QR code for the vendor to log in from"). Rendered
@@ -3871,9 +3896,9 @@ export async function createManualVendorInvite(input: {
   const url = buildClaimUrl(invite.claim_token);
   if (input.withShare) {
     // The Share needs the message and the card, not the QR picture.
-    return { ok: true, url, qrSvg: '', share: await supplierSharePayload(supabase, input.eventId, input.vendorId, url) };
+    return { ok: true, url, qrSvg: '', status, share: await supplierSharePayload(supabase, input.eventId, input.vendorId, url) };
   }
-  return { ok: true, url, qrSvg: await renderUrlQrSvg(url) };
+  return { ok: true, url, qrSvg: await renderUrlQrSvg(url), status };
 }
 
 // ============================================================================
@@ -6310,7 +6335,12 @@ export async function updateSelfAddedSupplier(
   return warning ? { status: 'ok', warning } : { status: 'ok' };
 }
 
-export type SupplierInviteView = { url: string; qrSvg: string } | null;
+export type SupplierInviteView = {
+  url: string;
+  qrSvg: string;
+  /** 📶 Where the link stands, when the writer read it (`ManualVendorInviteResult.status`). */
+  status?: SupplierInviteStatus | null;
+} | null;
 
 /**
  * The supplier's existing claim link, if there is one — READ ONLY.

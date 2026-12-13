@@ -19,6 +19,12 @@ import {
 } from '@/lib/admin-reopen-guest-list';
 import { clearHomeShelf } from '@/lib/home-shelf-clear';
 import { adminCanRefusal, requireAdminCan } from '@/lib/admin/can.server';
+import {
+  EVENT_FEE_WAIVE_INTENT,
+  EVENT_FEE_WAIVER_AREA,
+  EVENT_FEE_WAIVER_LEVEL,
+  isEventFeeWaiverIntent,
+} from '@/lib/admin/event-fee-waiver';
 import { after } from 'next/server';
 import {
   DOOR_AREA,
@@ -283,6 +289,35 @@ export async function setEventFaceMode(formData: FormData): Promise<void> {
     revalidatePath(`/dashboard/${eventId}/guests/checkin`);
     revalidatePath(`/dashboard/${eventId}/guests`);
     backToDoor(outcome, guestId);
+  }
+
+  /*
+    🎉 THE BOOKING FEE FOR THIS EVENT (owner 13 Dec 2026; lib/admin/event-fee-waiver.ts). Another intent here for the
+    same budget reason. Gated like every booking-fee switch (Prices & promos · escalated), done by the one SQL writer
+    (`booking_fee_event_waive` / `_unwaive`), audited, and said back on the event page with the true outcome.
+  */
+  if (isEventFeeWaiverIntent(intent)) {
+    if (await adminCanRefusal(EVENT_FEE_WAIVER_AREA, EVENT_FEE_WAIVER_LEVEL)) redirectBack('error', 'fee_waiver_not_allowed');
+    const feeAdmin = createAdminClient();
+    const waive = intent === EVENT_FEE_WAIVE_INTENT;
+    const { data: answer, error: feeErr } = waive
+      ? await feeAdmin.rpc('booking_fee_event_waive', { p_event_id: eventId, p_by: adminUserId, p_reason: 'Waived by an admin' })
+      : await feeAdmin.rpc('booking_fee_event_unwaive', { p_event_id: eventId });
+    if (feeErr) {
+      logQueryError('admin/events.setEventFaceMode.feeWaiver', feeErr, { event_id: eventId, intent });
+      redirectBack('error', 'fee_waiver_failed');
+    }
+    const { error: auditErr } = await feeAdmin.from('admin_audit_log').insert({
+      action: waive ? 'event_booking_fee_waive' : 'event_booking_fee_charge',
+      target_id: eventId,
+      actor_user_id: adminUserId,
+      metadata: { table: 'booking_fee_event_waivers', result: answer ?? null },
+    });
+    // The change is saved; a missing audit row is logged, never a silent gap.
+    if (auditErr) logQueryError('admin/events.setEventFaceMode.feeWaiver.audit', auditErr);
+    // The supplier's pages read the gate per request (readEventFeeCharges); only the admin record is cached here.
+    revalidatePath(`/admin/events/${eventId}`);
+    redirectBack('saved', waive ? 'fee_waived' : 'fee_charged');
   }
 
   const admin = createAdminClient();

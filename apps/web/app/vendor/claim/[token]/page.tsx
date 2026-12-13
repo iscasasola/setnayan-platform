@@ -1,8 +1,8 @@
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { LogIn, Mail, Phone, UserPlus, X } from 'lucide-react';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getBookingFeeSchedule } from '@/lib/booking-fee-settings.server';
-import { fetchClaimLandingByToken, readInviteOffer } from '@/lib/vendor-invites';
+import { fetchClaimLandingByToken, isCoupleMadeInvite, readInviteOffer } from '@/lib/vendor-invites';
 import { doorOffer, offerFromInvite } from '@/lib/personal-invite-offer';
 import { declineVendorInviteByToken } from '@/lib/vendor-invite-actions';
 import { VENDOR_CATEGORY_LABEL, displayServiceLabel, type VendorCategory } from '@/lib/vendors';
@@ -15,7 +15,8 @@ import { supplierCommissionShort } from '@/lib/commission-promise';
 import { claimDatePhrase } from '@/lib/claim-invite-words';
 import { claimDoorHref } from '@/lib/claim-door';
 import { routes } from '@/lib/routes';
-import { CoupleLinkDoor, Perk, SnapshotField, TeamInviteDoor } from './_components/claim-parts';
+import { getCurrentUser } from '@/lib/auth';
+import { TerminalCard, CoupleLinkDoor, OwnLinkDoor, Perk, SnapshotField, TeamInviteDoor } from './_components/claim-parts';
 
 export const metadata = {
   title: 'Claim your Setnayan profile',
@@ -31,7 +32,10 @@ const capitalise = (s: string) => `${s.charAt(0).toUpperCase()}${s.slice(1)}`;
 export default async function VendorClaimPage({ params }: Props) {
   const { token } = await params;
   const admin = createAdminClient();
-  const data = await fetchClaimLandingByToken(admin, token);
+  // The viewer, when signed in: the couple checking their own link is told so (and stamps no "opened"), and the
+  // supplier who already joined from it is sent on to their console instead of a dead end.
+  const viewer = await getCurrentUser();
+  const data = await fetchClaimLandingByToken(admin, token, { viewerUserId: viewer?.id ?? null });
   // The LIVE booking-fee schedule for the perk below (audit 2026-10-12, item 5).
   const feeSchedule = await getBookingFeeSchedule(admin);
   if (!data) notFound();
@@ -81,13 +85,31 @@ export default async function VendorClaimPage({ params }: Props) {
   // ------------------------------------------------------------------
   // Terminal-state surfaces (status !== 'pending')
   // ------------------------------------------------------------------
+  // ------------------------------------------------------------------
+  // 👀 THE HOST'S OWN LINK (supplier growth walk, 13 Dec 2026). The couple who made the link — or a couple member of
+  // its event — opening it meets neither the supplier's door (nothing on it is theirs to press) nor a dead end: one
+  // card that says whose link this is, where it stands, and the way back to their suppliers.
+  // ------------------------------------------------------------------
+  if (data.viewerIsHost && isCoupleMadeInvite(invite.source) && event) {
+    return (
+      <OwnLinkDoor
+        businessName={parentVendor?.vendor_name ?? invite.business_name}
+        status={invite.status}
+        backHref={invite.status === 'claimed' ? routes.dashboard.accessRequests(event.event_id) : routes.dashboard.vendors.myList(event.event_id)}
+      />
+    );
+  }
+
   if (invite.status === 'claimed') {
+    // The supplier who joined with it, tapping the link again from their chat, goes on to their console.
+    if (viewer && invite.claimed_by_user_id === viewer.id) redirect(routes.vendorDashboard.index());
     return (
       <TerminalCard
         eyebrow="Already claimed"
         title="This invite has already been claimed."
-        body="If this wasn't you, tell us and we'll look into it."
+        body="Joined with it already? Sign in to your supplier account. If this wasn't you, tell us and we'll look into it."
         help
+        signIn
       />
     );
   }
@@ -96,7 +118,8 @@ export default async function VendorClaimPage({ params }: Props) {
       <TerminalCard
         eyebrow="Expired"
         title="This invite link has expired."
-        body={`Ask ${inviterName} to send you a new one.`}
+        body={`Ask ${inviterName} to send you a new one. You can still open your free shop now.`}
+        openShop
       />
     );
   }
@@ -115,7 +138,8 @@ export default async function VendorClaimPage({ params }: Props) {
       <TerminalCard
         eyebrow="Declined"
         title="This invite was previously declined."
-        body={`If you'd like to reconsider, please ask ${inviterName} to send a new invite.`}
+        body={`If you'd like to reconsider, please ask ${inviterName} to send a new invite. You can still open your free shop now.`}
+        openShop
       />
     );
   }
@@ -323,39 +347,6 @@ export default async function VendorClaimPage({ params }: Props) {
 // ============================================================================
 // Sub-components
 // ============================================================================
-
-/**
- * The four terminal states (already claimed · expired · revoked · not found).
- *
- * Ported onto the shared <DoorShell> in `dead_end` tone (2026-08-17) so a
- * supplier who reaches the end of this link meets the same screen a guest meets
- * at the end of theirs. DoorShell renders the page frame itself, which is why
- * the local wrapper this file used to declare is gone rather than wrapped
- * around it — two nested page frames is what that would have produced.
- */
-function TerminalCard({
-  eyebrow,
-  title,
-  body,
-  help = false,
-}: {
-  eyebrow: string;
-  title: string;
-  body: string;
-  /** 🪪 A dead end that asks the person to reach us carries the one door to do it (final check A5-G1-11). */
-  help?: boolean;
-}) {
-  return (
-    <DoorShell tone="dead_end" eyebrow={eyebrow} title={title} sub={body} width="lg">
-      {help ? (
-        <Link href={`${routes.help.index()}?for=shop#contact`} className={actionButtonClass('brand', { main: true })} data-tone="brand" data-main="">
-          <Mail aria-hidden className="h-4 w-4" strokeWidth={1.9} />
-          Message us
-        </Link>
-      ) : null}
-    </DoorShell>
-  );
-}
 
 function DeclineForm({ token }: { token: string }) {
   return (

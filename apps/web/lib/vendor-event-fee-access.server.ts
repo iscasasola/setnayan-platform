@@ -164,13 +164,18 @@ export async function readEventFeeCharges(
   const admin = createAdminClient();
   const unique = [...new Set(eventIds)];
 
-  const { rows, error } = await readInChunks<ChargeRow>(unique, (chunk) =>
-    admin
-      .from('booking_fee_charges')
-      .select(CHARGE_SELECT)
-      .eq('vendor_profile_id', vendorProfileId)
-      .in('event_id', chunk),
-  );
+  // 🎉 An event whose fee an admin waived (owner 13 Dec 2026, migration 20271386054196) owes nothing for ANY shop: read
+  // beside the charges, never after them. A refused waiver read waives nothing (the charges decide, as before).
+  const [{ rows, error }, waived] = await Promise.all([
+    readInChunks<ChargeRow>(unique, (chunk) =>
+      admin
+        .from('booking_fee_charges')
+        .select(CHARGE_SELECT)
+        .eq('vendor_profile_id', vendorProfileId)
+        .in('event_id', chunk),
+    ),
+    readWaivedEventIds(admin, unique),
+  ]);
 
   if (error) {
     logQueryError('readEventFeeCharges.booking_fee_charges', error, {
@@ -215,9 +220,37 @@ export async function readEventFeeCharges(
   const orderByCharge = await readFeeOrderIds(admin, [...best.values()].map((r) => r.charge_id));
 
   for (const id of unique) {
+    // 🎉 A waived event is settled, with no bill, whatever its charges say (even none: the "no handshake" lock is about
+    // a fee that is owed, and nothing is owed here). The SQL gate answers the same (`booking_fee_event_is_waived`).
+    if (waived.has(id)) {
+      out.set(id, WAIVED_EVENT_FACTS);
+      continue;
+    }
     const row = best.get(id);
     out.set(id, row ? chargeFacts(row, orderByCharge.get(row.charge_id) ?? null) : { kind: 'none' });
   }
+  return out;
+}
+
+/** 🎉 How a waived event's fee reads to the gate: settled, ₱0, no bill (the status the SQL backfill writes). */
+const WAIVED_EVENT_FACTS: BookingFeeChargeFacts = { kind: 'charge', status: 'waived_import', amountPhp: 0, dueAt: null, orderId: null };
+
+/**
+ * The events in `eventIds` whose booking fee an admin waived (`booking_fee_event_waivers`, service role only; owner
+ * 13 Dec 2026). The ONE TS reader of that table; the SQL reader is `booking_fee_event_is_waived`. A refused read is
+ * logged and waives nothing.
+ */
+export async function readWaivedEventIds(admin: SupabaseClient, eventIds: readonly string[]): Promise<Set<string>> {
+  const out = new Set<string>();
+  if (eventIds.length === 0) return out;
+  const { rows, error } = await readInChunks<{ event_id: string }>([...new Set(eventIds)], (chunk) =>
+    admin.from('booking_fee_event_waivers').select('event_id').in('event_id', chunk),
+  );
+  if (error) {
+    logQueryError('readWaivedEventIds.booking_fee_event_waivers', error);
+    return out;
+  }
+  for (const r of rows) out.add(r.event_id);
   return out;
 }
 

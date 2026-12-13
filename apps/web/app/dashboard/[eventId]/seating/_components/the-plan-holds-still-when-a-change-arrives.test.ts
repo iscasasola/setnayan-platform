@@ -20,7 +20,9 @@ const ED = stripComments(readFileSync(join(here, 'seating-editor.tsx'), 'utf8'))
 const STEPS = stripComments(readFileSync(join(here, 'seat-plan-steps.tsx'), 'utf8'));
 
 test('the chip’s seat is held while editing — a change only fills it', () => {
-  const rounds = ED.slice(ED.indexOf('const seatToolRounds ='), ED.indexOf('const partsOnFloor ='));
+  // 📐 F (owner 12 Dec 2026, "Approve F"): the chip and Done moved from row 1 to the Plan's row 2 (`doneSeat`).
+  const rounds = ED.slice(ED.indexOf('const doneSeat ='), ED.indexOf('const statusLine ='));
+  assert.ok(rounds.length > 0, 'the chip’s block was not found');
   assert.match(
     rounds,
     /<span data-seat-changes-seat="" className="inline-flex min-w-28 shrink-0 justify-end">\s*\{saveState !== 'saved' \? changesChip : null\}\s*<\/span>/,
@@ -33,6 +35,10 @@ test('the chip’s seat is held while editing — a change only fills it', () =>
 });
 
 test('the step line is one line, never wrapped', () => {
-  assert.match(STEPS, /<p data-seat-plan-step-status="" className="min-w-0 truncate whitespace-nowrap text-sn-sm leading-snug text-ink\/70">/);
-  assert.doesNotMatch(STEPS, /overflow-wrap:anywhere/, 'the step line wraps again');
+  // 📐 F: one `statusLine` draws the line on every Plan row (view, Edit, People), so it is the editor's.
+  assert.match(ED, /<p data-seat-plan-step-status="" className="min-w-0 flex-1 truncate whitespace-nowrap text-sn-sm leading-snug text-ink\/70">/);
+  assert.doesNotMatch(STEPS, /data-seat-plan-step-status/, 'a second step line is drawn by the steps row');
+  const line = ED.slice(ED.indexOf('const statusLine ='), ED.indexOf('const stepsStrip ='));
+  assert.ok(line.length > 0, 'the step line was not found');
+  assert.doesNotMatch(line + STEPS, /overflow-wrap:anywhere/, 'the step line wraps again');
 });

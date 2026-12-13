@@ -194,8 +194,8 @@ test('every surface in BOOKING_FEE_BILL_SURFACES really mounts the bill', () => 
     // original defect with better wording.
     assert.match(
       read('app/_components/booking-fee-notice.tsx'),
-      /vendorBookingFeePayPath\(bill\.orderId\)/,
-      'the bill row lost its Pay now link',
+      /feePayHref\(bill\)/,
+      'the bill row lost its Pay now link (to the fee’s own pay page, plan #8939 § 8 item 1)',
     );
   }
 });
@@ -359,7 +359,8 @@ test('every printed fee comes from bookingFeePhp — no surface types a rate', (
   assert.ok(billable);
   assert.equal(bookingFeePhp(16_750, BOOKING_FEE), 837.5);
   assert.match(billable.headline, /₱837\.50/);
-  assert.match(billable.headline, /5\.0%/);
+  // ⓘ The rate sits behind the info tip now (plan #8939 § 8 item 3) — still the computed one, never typed.
+  assert.match(billable.more ?? '', /5\.0%/);
 });
 
 // SABOTAGE: return `null` for the 'unreadable' arm → RED. A failed read that
@@ -432,7 +433,8 @@ test('a waived booking names the amount it would have cost, and why it is free',
   for (const line of [free.headline, payable.headline]) {
     assert.match(line, /^Booking fee ₱508\.50/, `"${line}" broke the shared line shape`);
   }
-  assert.match(payable.headline, /payable/i);
+  // 💬 The verdict is the one sentence at the yes (plan #8939 § 8 item 3, drawing A).
+  assert.match(payable.detail, /You pay it once, after you agree/);
 
   // A projection is worded as one — before the booking is agreed there is no
   // ledger row, so "this is your first booking" would be stating a fact we do not have.
@@ -445,7 +447,7 @@ test('a waived booking names the amount it would have cost, and why it is free',
     { kind: 'billable', ordinal: 3, ordinalIsFrozen: false, schedule: BOOKING_FEE },
     10_170,
   )!;
-  assert.match(projectedBill.detail, /would be booking 3/);
+  assert.match(projectedBill.more ?? '', /would be booking 3/);
 
   // No amount ⇒ no number, and still no bare "Free".
   const noTotal = bookingFeeForecast(

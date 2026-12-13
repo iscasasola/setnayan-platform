@@ -61,6 +61,8 @@ export const routes = {
     // Taxonomy Studio's Vocabularies → Event types rail; the standalone page
     // redirects to /admin/taxonomy?view=vocab-event. Helper was unused.
     events: () => `/admin/events`,
+    /** One event's admin record (find-and-help, owner 11 Dec 2026). Takes the public id or the event uuid. */
+    eventRecord: (eventRef: string) => `/admin/events/${encodeURIComponent(eventRef)}`,
     forceMajeure: {
       index: () => `/admin/force-majeure`,
       detail: (flagId: string) => `/admin/force-majeure/${flagId}`,
@@ -115,6 +117,8 @@ export const routes = {
       index: () => `/admin/vendors`,
       edit: (vendorProfileId: string) => `/admin/vendors/${vendorProfileId}/edit`,
       plan: (vendorProfileId: string) => `/admin/vendors/${vendorProfileId}/plan`,
+      /** The shop's admin record (find-and-help, owner 11 Dec 2026). */
+      record: (vendorProfileId: string) => `/admin/vendors/${encodeURIComponent(vendorProfileId)}`,
     },
     venues: {
       index: () => `/admin/venues`,
@@ -370,6 +374,8 @@ export const routes = {
       claims: (eventId: string) => `/dashboard/${eventId}/guests/claims`,
       detail: (eventId: string, guestId: string) => `/dashboard/${eventId}/guests/${guestId}`,
       'import': (eventId: string) => `/dashboard/${eventId}/guests/import`,
+      /** Invite your guests: the one shared join link and its reset (Phase 8 · Host 1). */
+      invite: (eventId: string) => `/dashboard/${eventId}/guests/invite`,
       new: (eventId: string) => `/dashboard/${eventId}/guests/new`,
     },
     hosts: (eventId: string) => `/dashboard/${eventId}/hosts`,

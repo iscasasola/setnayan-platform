@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { after } from 'next/server';
-import { Building2, Layers, Pencil, ShieldCheck, Users, Wallet } from 'lucide-react';
+import { Building2, FileSearch, Layers, Pencil, RotateCw, ShieldCheck, Undo2, Users, Wallet } from 'lucide-react';
 import { Badge } from '@/app/_components/badge';
 import { ActionButton } from '@/components/action-button';
 import {
@@ -13,9 +13,26 @@ import {
   RecordFolds,
   RecordHead,
   RecordNote,
+  RecordRow,
+  RecordRows,
   RecordSection,
   RECORD_LINK,
 } from '@/app/admin/_components/record-kit';
+import { ViewAsControl } from '@/app/admin/_components/view-as-control';
+import { adminFindAndHelp } from '@/app/admin/find-and-help-actions';
+import { SEAL_LABEL } from '@/lib/shop-seals';
+import {
+  CATEGORY_CHOICES,
+  HAND_SET_MAX_DAYS,
+  HAND_SET_SEAL_CHOICES,
+  SUPPLIER_AUDIT_ACTION,
+  SUPPLIER_ERROR,
+  SUPPLIER_NOTICE,
+  SUSPEND_OTHER,
+  SUSPEND_REASONS,
+  isHandSetSeal,
+} from '@/lib/admin-help/supplier';
+import { BadgeSheet, EditDetailsSheet, EndBadgeSheet, PutBackSheet, SuspendSheet } from './_components/shop-action-sheets';
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { ConsoleTable } from '@/app/admin/_components/console-table';
 import { requireAdmin } from '@/lib/admin/require-admin';
@@ -113,7 +130,7 @@ function fmtDate(v: string | null | undefined): string {
 
 type Props = {
   params: Promise<{ vendorProfileId: string }>;
-  searchParams?: Promise<{ card?: string; card_error?: string }>;
+  searchParams?: Promise<{ card?: string; card_error?: string; saved?: string; error?: string }>;
 };
 
 /** What the last card action did — the result line above "Service cards". */
@@ -174,7 +191,7 @@ export default async function AdminSupplierPage({ params, searchParams }: Props)
   const shopRead = await admin
     .from('vendor_profiles')
     .select(
-      'vendor_profile_id, public_id, user_id, business_name, business_slug, location_city, public_visibility, verification_state, tier_state, tier_expires_at, is_demo, created_at, next_renewal_due_at, papers_lapsed_at, last_verified_at, registration_number_raw, registration_number_needs_review',
+      'vendor_profile_id, public_id, user_id, business_name, business_slug, location_city, contact_email, contact_phone, services, public_visibility, verification_state, tier_state, tier_expires_at, is_demo, created_at, next_renewal_due_at, papers_lapsed_at, last_verified_at, registration_number_raw, registration_number_needs_review, fraud_suspended_at, fraud_banned_at',
     )
     .eq(byPublicId ? 'public_id' : 'vendor_profile_id', id)
     .maybeSingle();
@@ -228,6 +245,58 @@ export default async function AdminSupplierPage({ params, searchParams }: Props)
         {numberHolder.holderName?.trim() || 'A shop without a name'} ›
       </Link>
     ) : null;
+
+  // ── 🧰 Shop actions (owner 11 Dec 2026, rulings 15–17; drawing PR #8983 board 3) ───────────────────────
+  // Three reads, together: the badges set by hand still running, the shop's own web addresses, and — only while the
+  // shop is suspended — the newest manual suspend row, which says whether THIS record's door made the suspension
+  // (then it may be put back here) or the fraud desk did. Each refused read says so in its own row.
+  const nowIso = new Date().toISOString();
+  const suspendedAt = (shop.fraud_suspended_at as string | null) ?? null;
+  const [overrideRead, domainRead, suspendRead] = await Promise.all([
+    admin
+      .from('shop_seal_overrides')
+      .select('seal_override_id, seal, reason, starts_at, ends_at')
+      .eq('vendor_profile_id', shopId)
+      .is('ended_at', null)
+      .gt('ends_at', nowIso)
+      .order('ends_at', { ascending: true }),
+    admin
+      .from('custom_domains')
+      .select('domain_id, domain, verified_at, created_at')
+      .eq('owner_type', 'vendor')
+      .eq('owner_id', shopId)
+      .order('created_at', { ascending: true }),
+    suspendedAt
+      ? admin
+          .from('admin_audit_log')
+          .select('metadata')
+          .eq('action', SUPPLIER_AUDIT_ACTION['supplier.suspend'])
+          .eq('target_id', shopId)
+          .order('created_at', { ascending: false })
+          .limit(1)
+      : Promise.resolve({ data: [] as Array<{ metadata: unknown }>, error: null }),
+  ]);
+  if (overrideRead.error) logQueryError('admin/vendors/[vendorProfileId]:seal-overrides', overrideRead.error);
+  if (domainRead.error) logQueryError('admin/vendors/[vendorProfileId]:custom-domains', domainRead.error);
+  if (suspendRead.error) logQueryError('admin/vendors/[vendorProfileId]:suspend-audit', suspendRead.error);
+  const handBadges = overrideRead.error
+    ? null
+    : ((overrideRead.data ?? []) as Array<{ seal_override_id: string; seal: string; reason: string; starts_at: string; ends_at: string }>);
+  const domains = domainRead.error
+    ? null
+    : ((domainRead.data ?? []) as Array<{ domain_id: string; domain: string; verified_at: string | null; created_at: string }>);
+  const lastSuspendStamp = ((suspendRead.data ?? [])[0]?.metadata as { suspended_at?: unknown } | null | undefined)?.suspended_at;
+  /** 'manual' = this record's door suspended it (it may be put back here) · 'fraud' = the fraud desk did · null = unread. */
+  const suspendedBy: 'manual' | 'fraud' | null = !suspendedAt
+    ? null
+    : suspendRead.error
+      ? null
+      : typeof lastSuspendStamp === 'string' && new Date(lastSuspendStamp).getTime() === new Date(suspendedAt).getTime()
+        ? 'manual'
+        : 'fraud';
+  const manilaDay = (ms: number) => new Date(ms).toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
+  const badgeMinDate = manilaDay(Date.now() + 86_400_000);
+  const badgeMaxDate = manilaDay(Date.now() + (HAND_SET_MAX_DAYS - 1) * 86_400_000);
 
   // ── who runs it ─────────────────────────────────────────────────────────
   const ownerRead = ownerId
@@ -349,6 +418,26 @@ export default async function AdminSupplierPage({ params, searchParams }: Props)
   const tier = asVendorTier(shop.tier_state as string | null);
   const verification = parseVerificationState(shop.verification_state);
   const name = (shop.business_name as string | null)?.trim() || 'Supplier without a name';
+  // 🧰 What the last help act did — the sentence for its code, never the code itself.
+  const helpNotice = sp.saved ? (SUPPLIER_NOTICE[sp.saved] ?? null) : null;
+  const helpFailure = sp.error ? (SUPPLIER_ERROR[sp.error] ?? 'That did not go through. Nothing changed.') : null;
+  const bannedAt = (shop.fraud_banned_at as string | null) ?? null;
+  const suspensionLine = bannedAt
+    ? 'Banned by the fraud desk'
+    : !suspendedAt
+      ? 'Not suspended'
+      : suspendedBy === 'manual'
+        ? `Suspended ${fmtDate(suspendedAt)} from this page`
+        : suspendedBy === 'fraud'
+          ? `Suspended ${fmtDate(suspendedAt)} by the fraud desk`
+          : `Suspended ${fmtDate(suspendedAt)} · ${COULD_NOT_LOAD} who suspended it`;
+  const domainLine =
+    domains === null
+      ? COULD_NOT_LOAD
+      : domains.length === 0
+        ? 'None of its own'
+        : domains.map((d) => `${d.domain} · ${d.verified_at ? `verified since ${fmtDate(d.verified_at)}` : `not verified yet · added ${fmtDate(d.created_at)}`}`).join(' · ');
+  const shopActionsSummary = bannedAt ? 'Banned' : suspendedAt ? 'Suspended' : 'edit · suspend · badge · web address';
 
   const runBy: ReactNode =
     ownerId && !ownerRead?.error ? (
@@ -382,9 +471,33 @@ export default async function AdminSupplierPage({ params, searchParams }: Props)
           <>
             <Badge tone={verification === 'verified' ? 'ok' : 'quiet'}>{VERIFICATION_STATE_LABEL[verification]}</Badge>
             <Badge tone={shopIsLive ? 'ok' : 'quiet'}>{shopIsLive ? 'Shows in search' : 'Not in search'}</Badge>
+            {bannedAt || suspendedAt ? <Badge tone="quiet">{bannedAt ? 'Banned' : 'Suspended'}</Badge> : null}
           </>
         }
       />
+
+      {/* 👁 View as (ruling 14) — the control is the view-as builder's; this page only mounts it where the drawing puts it. */}
+      <ViewAsControl kind="supplier" targetId={shopId} name={name} />
+
+      {helpNotice ? (
+        <div role="status" className="my-3 flex flex-wrap items-center gap-2 text-sn-base font-semibold text-ink">
+          <span className="min-w-0 flex-1">{helpNotice}</span>
+          {/* ↩ Suspend can be undone (drawing: "the toast offers Undo") — offered while the suspension is still this door's. */}
+          {sp.saved === 'help_shop_suspended' && suspendedBy === 'manual' ? (
+            <form action={adminFindAndHelp}>
+              <input type="hidden" name="op" value="supplier.unsuspend" />
+              <input type="hidden" name="vendor_profile_id" value={shopId} />
+              <input type="hidden" name="reason" value="Undone right after the suspend." />
+              <ActionButton tone="neutral" icon={<Undo2 aria-hidden strokeWidth={1.9} />} label="Undo" type="submit" />
+            </form>
+          ) : null}
+        </div>
+      ) : null}
+      {helpFailure ? (
+        <p role="alert" className="my-2 rounded-lg bg-mulberry/10 p-3 text-sn-base text-mulberry">
+          {helpFailure}
+        </p>
+      ) : null}
 
       <RecordFacts
         label="Shop"
@@ -427,6 +540,31 @@ export default async function AdminSupplierPage({ params, searchParams }: Props)
           <div className="mt-3">
             <ActionButton tone="brand" icon={<ShieldCheck aria-hidden strokeWidth={1.9} />} label="Verification queue" href="/admin/verify" />
           </div>
+          {/* 🔁 Ruling 18: both re-runs refresh the evidence on the verify desk. Neither ever approves; a person decides. */}
+          <RecordRows label="Check again">
+            <RecordRow
+              title="Run the checks again"
+              line="The automatic checks run on the latest papers. The result waits on the verification desk."
+              right={
+                <form action={adminFindAndHelp}>
+                  <input type="hidden" name="op" value="supplier.rerun_checks" />
+                  <input type="hidden" name="vendor_profile_id" value={shopId} />
+                  <ActionButton tone="neutral" icon={<RotateCw aria-hidden strokeWidth={1.9} />} label="Run" name="Run the checks again" type="submit" />
+                </form>
+              }
+            />
+            <RecordRow
+              title="Read the papers again"
+              line="Each paper is read again. The new reads show on the verification desk."
+              right={
+                <form action={adminFindAndHelp}>
+                  <input type="hidden" name="op" value="supplier.reread_papers" />
+                  <input type="hidden" name="vendor_profile_id" value={shopId} />
+                  <ActionButton tone="neutral" icon={<FileSearch aria-hidden strokeWidth={1.9} />} label="Read" name="Read the papers again" type="submit" />
+                </form>
+              }
+            />
+          </RecordRows>
         </RecordFold>
 
         {renewalAt && renewal ? (
@@ -577,6 +715,71 @@ export default async function AdminSupplierPage({ params, searchParams }: Props)
           <div className="mt-3">
             <ActionButton tone="neutral" icon={<Users aria-hidden strokeWidth={1.9} />} label="See team" href={`/admin/vendors/${shopId}/team`} />
           </div>
+        </RecordFold>
+
+        {/* 🧰 Shop actions (owner 11 Dec 2026, rulings 15–17; drawing PR #8983 board 3) — the one fold the drawing adds. */}
+        <RecordFold title="Shop actions" anchor="shop-actions" summary={shopActionsSummary}>
+          <RecordRows label="Shop actions">
+            <RecordRow
+              title="Edit shop details"
+              line={ownerId ? 'Name, city, contact details and categories. The owner is told.' : 'Nobody has claimed this shop yet. Use “Edit this unclaimed shop” above.'}
+              right={
+                ownerId ? (
+                  <EditDetailsSheet
+                    shopId={shopId}
+                    shopName={name}
+                    categories={CATEGORY_CHOICES}
+                    initial={{
+                      business_name: (shop.business_name as string | null) ?? '',
+                      location_city: (shop.location_city as string | null) ?? '',
+                      contact_email: (shop.contact_email as string | null) ?? '',
+                      contact_phone: (shop.contact_phone as string | null) ?? '',
+                      services: (shop.services as string[] | null) ?? [],
+                    }}
+                  />
+                ) : null
+              }
+            />
+            <RecordRow
+              title="Suspend shop"
+              line={suspensionLine}
+              right={
+                bannedAt ? null : !suspendedAt ? (
+                  <SuspendSheet shopId={shopId} shopName={name} reasons={SUSPEND_REASONS} other={SUSPEND_OTHER} />
+                ) : suspendedBy === 'manual' ? (
+                  <PutBackSheet shopId={shopId} shopName={name} />
+                ) : suspendedBy === 'fraud' ? (
+                  <Link href="/admin/fraud" className={RECORD_LINK}>
+                    Fraud desk ›
+                  </Link>
+                ) : null
+              }
+            />
+            <RecordRow
+              title="Set a badge by hand"
+              line={
+                handBadges === null
+                  ? `${COULD_NOT_LOAD} the badges set by hand`
+                  : handBadges.length === 0
+                    ? 'None set by hand. A reason and an end date, always.'
+                    : `${formatCount(handBadges.length)} set by hand, running`
+              }
+              right={<BadgeSheet shopId={shopId} shopName={name} seals={HAND_SET_SEAL_CHOICES} minDate={badgeMinDate} maxDate={badgeMaxDate} />}
+            />
+            {(handBadges ?? []).map((b) => {
+              const label = isHandSetSeal(b.seal) ? SEAL_LABEL[b.seal] : 'A badge';
+              return (
+                <RecordRow
+                  key={b.seal_override_id}
+                  title={label}
+                  line={`Until ${fmtDate(b.ends_at)} · ${b.reason}`}
+                  right={<EndBadgeSheet shopId={shopId} shopName={name} overrideId={b.seal_override_id} sealLabel={label} />}
+                />
+              );
+            })}
+            <RecordRow title="Own web address" line={domainLine} />
+          </RecordRows>
+          <RecordNote>Prices and service cards are never changed here. Every act asks why and is kept in the admin log.</RecordNote>
         </RecordFold>
       </RecordFolds>
     </main>

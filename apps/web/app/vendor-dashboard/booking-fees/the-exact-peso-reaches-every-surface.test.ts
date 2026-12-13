@@ -164,8 +164,9 @@ test('the fee detail page names the amount three times, all through the shared f
   // A count, not a presence: the owner saw it TWICE, so one fixed mount and one
   // missed mount is the exact failure this has to catch.
   // SABOTAGE: revert either headline to a private `₱${Math.round(...)}` → 2 or 1.
+  // 💳 Plus the Maya route's main button, "Pay ₱838" (plan #8939 § 8 item 4) — through the same formatter.
   const headline = src.match(/formatPhp\(totals\.headlineTotal\)/g) ?? [];
-  assert.equal(headline.length, 2, `expected 2 headline mounts, found ${headline.length}`);
+  assert.equal(headline.length, 3, `expected 3 headline mounts, found ${headline.length}`);
 
   const logRow = src.match(/formatPhp\(p\.amount_php\)/g) ?? [];
   assert.equal(logRow.length, 1, `expected 1 payment-log mount, found ${logRow.length}`);

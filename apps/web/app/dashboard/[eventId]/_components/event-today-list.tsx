@@ -210,7 +210,7 @@ export function EventTodayRowItem({ row, children }: { row: EventTodayRow; child
               data-tour={row.tour}
             >
               <span className="grid min-w-0 flex-1">
-                <span className="text-sn-15 font-semibold leading-snug text-ink [overflow-wrap:anywhere]">{row.title}</span>
+                <span className="text-sn-lg font-semibold leading-snug text-ink [overflow-wrap:anywhere]">{row.title}</span>
                 <LevelLine row={row} />
               </span>
               <ChevronRight aria-hidden className="h-5 w-5 shrink-0 text-sn-accent" strokeWidth={2} />

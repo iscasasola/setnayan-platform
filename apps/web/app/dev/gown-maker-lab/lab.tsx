@@ -198,7 +198,7 @@ export default function GownMakerLab({ view, scene: sceneIn, guides, body: bodyI
         {(['aline', 'ball', 'mermaid', 'sheath'] as const).map((sil) => (
           <figure key={sil}>
             <GownView vals={v} fine={fine} scene={scene} design={{ ...startingGownConfig(), sil }} />
-            <figcaption className="text-sn-12">{GOWN_SILHOUETTES.find((x) => x.id === sil)?.label}</figcaption>
+            <figcaption className="text-sn-sm">{GOWN_SILHOUETTES.find((x) => x.id === sil)?.label}</figcaption>
           </figure>
         ))}
       </main>
@@ -216,7 +216,7 @@ export default function GownMakerLab({ view, scene: sceneIn, guides, body: bodyI
         {LAB_FABRIC_GOWNS.map(([name, d]) => (
           <figure key={name} data-lab-fabric={name}>
             <GownView vals={v} fine={fine} scene={scene} design={{ ...startingGownConfig(), ...d }} />
-            <figcaption className="text-sn-12">{name}</figcaption>
+            <figcaption className="text-sn-sm">{name}</figcaption>
           </figure>
         ))}
       </main>
@@ -232,7 +232,7 @@ export default function GownMakerLab({ view, scene: sceneIn, guides, body: bodyI
           <figure key={o.key} data-lab-outfit={o.key}>
             {/* Each figure in the next colour its outfit offers, so the sheet shows the role's range. */}
             <GownView vals={v} fine={fine} scene={scene} design={gownRoleDesign(role, o.key, o.colours[i % o.colours.length])} />
-            <figcaption className="text-sn-12">{SEAT_ROLES[role].name} · {o.name}</figcaption>
+            <figcaption className="text-sn-sm">{SEAT_ROLES[role].name} · {o.name}</figcaption>
           </figure>
         ))}
       </main>
@@ -247,7 +247,7 @@ export default function GownMakerLab({ view, scene: sceneIn, guides, body: bodyI
         {(['side', 'back', 'capelet'] as const).map((cape) => (
           <figure key={cape}>
             <GownView vals={v} fine={fine} scene={scene} turn={2.4} design={{ ...startingGownConfig(), cape }} />
-            <figcaption className="text-sn-12">{GOWN_CAPES.find((x) => x.id === cape)?.label}</figcaption>
+            <figcaption className="text-sn-sm">{GOWN_CAPES.find((x) => x.id === cape)?.label}</figcaption>
           </figure>
         ))}
       </main>
@@ -262,7 +262,7 @@ export default function GownMakerLab({ view, scene: sceneIn, guides, body: bodyI
         {LAB_PARTS.map(({ label, turn, look }) => (
           <figure key={label}>
             <GownView vals={v} fine={fine} scene={scene} turn={turn} design={{ ...startingGownConfig(), ...look }} />
-            <figcaption className="text-sn-12">{label}</figcaption>
+            <figcaption className="text-sn-sm">{label}</figcaption>
           </figure>
         ))}
       </main>
@@ -277,7 +277,7 @@ export default function GownMakerLab({ view, scene: sceneIn, guides, body: bodyI
         {LAB_INSIDE_STAGES.map((stage) => (
           <figure key={stage}>
             <GownView vals={v} fine={fine} scene={scene} turn={0.5} design={LAB_INSIDE} inside={{ stage, off: [] }} />
-            <figcaption className="text-sn-12">{stage}</figcaption>
+            <figcaption className="text-sn-sm">{stage}</figcaption>
           </figure>
         ))}
       </main>
@@ -297,7 +297,7 @@ export default function GownMakerLab({ view, scene: sceneIn, guides, body: bodyI
         {GOWN_SCENE_IDS.map((id) => (
           <figure key={id}>
             <GownView vals={vals} fine={fine} scene={id} />
-            <figcaption className="text-sn-12">{GOWN_SCENES[id].label}</figcaption>
+            <figcaption className="text-sn-sm">{GOWN_SCENES[id].label}</figcaption>
           </figure>
         ))}
       </main>
@@ -331,7 +331,7 @@ export default function GownMakerLab({ view, scene: sceneIn, guides, body: bodyI
         {SLIDERS.map((k) => {
           const [lo, hi] = k === 'height' ? GOWN_BODY_RANGE.height : gownLimit(vals, k);
           return (
-            <label key={k} className="grid gap-1 text-sn-13">
+            <label key={k} className="grid gap-1 text-sn-md">
               <span className="flex justify-between">
                 <span>{GOWN_STEP_LABELS[k]}</span>
                 <output data-lab-val={k}>
@@ -342,12 +342,12 @@ export default function GownMakerLab({ view, scene: sceneIn, guides, body: bodyI
             </label>
           );
         })}
-        <label className="grid gap-1 text-sn-13">
+        <label className="grid gap-1 text-sn-md">
           <span>{GOWN_STEP_LABELS.bustPos}</span>
           <input type="range" min={-1} max={1} step={0.02} value={bustT} onChange={(e) => setBustT(gownSnapBustT(Number(e.target.value)))} aria-label={GOWN_STEP_LABELS.bustPos} />
         </label>
         {view === 'dress' ? (
-          <div className="grid grid-cols-2 gap-2 text-sn-13" aria-label="The gown">
+          <div className="grid grid-cols-2 gap-2 text-sn-md" aria-label="The gown">
             {(
               [
                 ['sil', 'Silhouette', GOWN_SILHOUETTES],
@@ -484,18 +484,18 @@ export default function GownMakerLab({ view, scene: sceneIn, guides, body: bodyI
             <div className="col-span-2">
               <GownHandTools design={design} hand={handWork} onHand={setHandWork} onInput={setHand} />
             </div>
-            <p className="col-span-2 text-sn-12" data-lab-note aria-live="polite">
+            <p className="col-span-2 text-sn-sm" data-lab-note aria-live="polite">
               {note}
             </p>
             {hidden.sleeveWhy ? (
-              <p className="col-span-2 text-sn-12" data-lab-sleeve-why aria-live="polite">
+              <p className="col-span-2 text-sn-sm" data-lab-sleeve-why aria-live="polite">
                 {hidden.sleeveWhy}
               </p>
             ) : null}
           </div>
         ) : null}
-        <p className="text-sn-12" data-lab-bra>{gownBraNote(vals, given)}</p>
-        <p className="text-sn-12" data-lab-tape>
+        <p className="text-sn-sm" data-lab-bra>{gownBraNote(vals, given)}</p>
+        <p className="text-sn-sm" data-lab-tape>
           {solved
             ? `The tape reads: bust ${solved.got.bust.toFixed(1)} · underbust ${solved.got.underbust.toFixed(1)} · waist ${solved.got.waist.toFixed(1)} · hips ${solved.got.hips.toFixed(1)} cm · ${solved.kg} kg`
             : view === 'fallback'
@@ -592,7 +592,7 @@ function LabSurface({ fx, body, scene }: { fx: (typeof LAB_SURFACE_FX)[number]; 
           <figure key={b} className="grid gap-1">
             <GownView vals={{ ...startingGownBody().vals, ...LAB_BODIES[b] }} fine={fine} scene={scene} design={design} />
             <GownView vals={{ ...startingGownBody().vals, ...LAB_BODIES[b] }} fine={fine} scene={scene} design={design} focus={close} />
-            <figcaption className="text-sn-12">{b}</figcaption>
+            <figcaption className="text-sn-sm">{b}</figcaption>
           </figure>
         ))}
       </main>
@@ -614,7 +614,7 @@ function LabSurface({ fx, body, scene }: { fx: (typeof LAB_SURFACE_FX)[number]; 
         {(['auto', 'saver'] as const).map((q) => (
           <figure key={q} className="grid gap-1">
             <GownView vals={v} fine={fine} scene={scene} design={design} quality={q} focus={weave} />
-            <figcaption className="text-sn-12">{q}</figcaption>
+            <figcaption className="text-sn-sm">{q}</figcaption>
           </figure>
         ))}
       </main>
@@ -623,8 +623,8 @@ function LabSurface({ fx, body, scene }: { fx: (typeof LAB_SURFACE_FX)[number]; 
   if (fx === 'still') {
     return (
       <main className="grid grid-cols-2 gap-2 p-2" data-lab-view="surface" data-lab-fx={fx}>
-        <figure className="grid gap-1"><GownStill design={design} alt="Sample ball gown" vals={v} fine={fine} /><figcaption className="text-sn-12">Design card</figcaption></figure>
-        <figure className="grid gap-1"><GownView vals={v} fine={fine} scene={scene} design={design} /><figcaption className="text-sn-12">Live stage</figcaption></figure>
+        <figure className="grid gap-1"><GownStill design={design} alt="Sample ball gown" vals={v} fine={fine} /><figcaption className="text-sn-sm">Design card</figcaption></figure>
+        <figure className="grid gap-1"><GownView vals={v} fine={fine} scene={scene} design={design} /><figcaption className="text-sn-sm">Live stage</figcaption></figure>
       </main>
     );
   }
@@ -634,8 +634,8 @@ function LabSurface({ fx, body, scene }: { fx: (typeof LAB_SURFACE_FX)[number]; 
     const ask = body === 'fail' ? { url: '/dev/gown-maker-lab/no-such-tile.webp', cm: 8 } : gownShopTileOf({ tileUrl, tileCm: 8 });
     return (
       <main className="grid grid-cols-1 gap-2 p-2 sm:grid-cols-2" data-lab-view="surface" data-lab-fx={fx}>
-        <figure className="grid gap-1" data-lab-tile="plain"><GownView vals={v} fine={fine} scene={scene} design={design} focus={tileFocus} /><figcaption className="text-sn-12">Plain cloth</figcaption></figure>
-        <figure className="grid gap-1" data-lab-tile="shop"><GownView vals={v} fine={fine} scene={scene} design={design} fabricTile={ask} focus={tileFocus} /><figcaption className="text-sn-12">{body === 'fail' ? 'Tile did not arrive' : 'Shop tile'}</figcaption></figure>
+        <figure className="grid gap-1" data-lab-tile="plain"><GownView vals={v} fine={fine} scene={scene} design={design} focus={tileFocus} /><figcaption className="text-sn-sm">Plain cloth</figcaption></figure>
+        <figure className="grid gap-1" data-lab-tile="shop"><GownView vals={v} fine={fine} scene={scene} design={design} fabricTile={ask} focus={tileFocus} /><figcaption className="text-sn-sm">{body === 'fail' ? 'Tile did not arrive' : 'Shop tile'}</figcaption></figure>
       </main>
     );
   }
@@ -643,9 +643,9 @@ function LabSurface({ fx, body, scene }: { fx: (typeof LAB_SURFACE_FX)[number]; 
   const strapped = { ...startingGownConfig(), neck: 'v', straps: 'wide', strapCol: 'accent', accentHex: GOWN_COLOURS.find((c) => c.id === 'champagne')!.hex, accentFabric: 'taffeta', colour: 'blush' } as GownConfig;
   return (
     <main className={`grid ${fx === 'others' ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-2'} gap-2 p-2`} data-lab-view="surface" data-lab-fx={fx}>
-      {fx === 'others' ? <figure className="grid gap-1"><GownView vals={v} fine={fine} scene={scene} design={strapped} focus={close} /><figcaption className="text-sn-12">Accent straps</figcaption></figure> : null}
-      <figure className="grid gap-1"><GownView vals={v} fine={fine} scene={scene} design={design} fabricPhoto={photo} /><figcaption className="text-sn-12">Whole</figcaption></figure>
-      <figure className="grid gap-1"><GownView vals={v} fine={fine} scene={scene} design={design} fabricPhoto={photo} focus={fx === 'photo' ? weave : close} /><figcaption className="text-sn-12">Close</figcaption></figure>
+      {fx === 'others' ? <figure className="grid gap-1"><GownView vals={v} fine={fine} scene={scene} design={strapped} focus={close} /><figcaption className="text-sn-sm">Accent straps</figcaption></figure> : null}
+      <figure className="grid gap-1"><GownView vals={v} fine={fine} scene={scene} design={design} fabricPhoto={photo} /><figcaption className="text-sn-sm">Whole</figcaption></figure>
+      <figure className="grid gap-1"><GownView vals={v} fine={fine} scene={scene} design={design} fabricPhoto={photo} focus={fx === 'photo' ? weave : close} /><figcaption className="text-sn-sm">Close</figcaption></figure>
     </main>
   );
 }

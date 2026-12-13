@@ -26,7 +26,7 @@ import {
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { ActionButton } from '@/components/action-button';
 import { shortDay, type SupplierNextTarget, type TodayRowIcon } from '@/lib/supplier-today';
-import { vendorBookingFeePayPath } from '@/lib/vendor-booking-fees';
+import { feePayHref } from '@/lib/vendor-booking-fees';
 import { customerLandingHref } from '@/app/vendor-dashboard/customers/anchors';
 import { routes } from '@/lib/routes';
 import { customerCardHref, supplierChatHref } from '@/lib/upcoming-schedule-door';
@@ -71,7 +71,7 @@ export function nextHref(t: SupplierNextTarget): string {
       return href;
     }
     case 'fee':
-      return vendorBookingFeePayPath(t.orderId);
+      return feePayHref(t);
     case 'payday': {
       const href = customerLandingHref('payday');
       return href;
@@ -230,8 +230,8 @@ export function TodayDoneRow({ label, line, marker }: { label: string; line: str
         <Check className="h-[18px] w-[18px]" strokeWidth={1.8} />
       </span>
       <span className="min-w-0">
-        <span className="block text-sn-15 leading-tight text-ink/40">{label}</span>
-        <span className="block text-sn-13 text-ink/40">{line}</span>
+        <span className="block text-sn-lg leading-tight text-ink/40">{label}</span>
+        <span className="block text-sn-md text-ink/40">{line}</span>
       </span>
     </div>
   );
@@ -268,7 +268,7 @@ export function SupplierTodayFirstScreen({ title, todayIso, rows, outcome = null
       {/* The date · the day's one sentence ("5 things to do") on ONE line — no title row (owner 11 Dec 2026, his 21 Aug
           rule: *"they take up a row with no function"*). The page's h1 stays, screen-reader-only. */}
       <PageMasthead title="Today" />
-      <p className="text-sn-14 text-[color:var(--m-slate-2)]" data-today-date="">
+      <p className="text-sn-base text-[color:var(--m-slate-2)]" data-today-date="">
         {shortDay(todayIso)} · <span className="font-semibold text-ink" data-today-title="">{title}</span>
       </p>
       {/* THE ANSWER'S STATUS LINE — the whole sentence of an answer that redirected here, with the door it asks for. */}
@@ -276,7 +276,7 @@ export function SupplierTodayFirstScreen({ title, todayIso, rows, outcome = null
         <div
           role="status"
           data-supplier-outcome={outcome.tone}
-          className={`mt-2 flex items-center gap-3 py-2.5 text-sn-14 leading-snug ${outcome.tone === 'bad' ? 'text-[rgb(var(--color-danger))]' : 'text-ink'}`}
+          className={`mt-2 flex items-center gap-3 py-2.5 text-sn-base leading-snug ${outcome.tone === 'bad' ? 'text-[rgb(var(--color-danger))]' : 'text-ink'}`}
         >
           <span className="min-w-0 flex-1">{outcome.text}</span>
           {outcome.door ? (

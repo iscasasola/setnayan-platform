@@ -8,7 +8,11 @@
  * modal's add path and this edit path never draw a field twice in one file (one writer per fact).
  */
 
+import Link from 'next/link';
+import { Check } from 'lucide-react';
 import { FormRows, TypedRow } from '@/app/_components/form-row';
+import { actionButtonClass } from '@/components/action-button-class';
+import { routes } from '@/lib/routes';
 import { Fold } from '@/app/_components/fold';
 import { formatPhp } from '@/lib/php';
 import type { CoverCatalogFolder } from '@/lib/shortlist-taxonomy';
@@ -222,6 +226,21 @@ export function RecordCardFolds({
               onLine: onPlanLine,
             }}
           />
+          {/* 💸 MONEY ALREADY PAID (dec18 walk, 13 Dec 2026). The walk's contract hands "already booked?" to this sheet
+              (`add-your-own-walk.tsx`), and a hand-added supplier with a recorded payment IS booked (DECISION_LOG
+              2026-10-20) — the claim's Approve books it then, and only then the supplier reaches their day and their
+              scanner. This sheet had no way to record one, and the add sheet that did is behind a kill switch, so a
+              couple who paid a reservation fee could never say so. The door opens the shipped writer (the workspace's
+              Log a payment, `logPayment`); nothing new writes money. */}
+          <Link
+            href={`${routes.dashboard.vendors.workspace(eventId, edit.vendorId)}?tab=payments`}
+            className={actionButtonClass('neutral', { extra: 'mt-2' })}
+            data-tone="neutral"
+            data-record-pay-door=""
+          >
+            <Check aria-hidden className="h-4 w-4" strokeWidth={1.9} />
+            <span className="lbl">Record a payment</span>
+          </Link>
         </div>
       </Fold>
 

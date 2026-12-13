@@ -80,7 +80,12 @@ test("5 · the wrong step's piece wears one quiet button; a supplier spot can be
   const wrong = run.indexOf('if (roomOnly && stepsOn && wrongStepWords(seatStep, pressKind)');
   assert.ok(wrong > 0, 'a wrong-step tap in 2D no longer picks its piece');
   assert.ok(wrong < run.indexOf('if (!stepLets(pressKind)) return;'), 'the "moves in step N" line answers before the pick');
-  assert.ok(wrong < run.indexOf('setBoothCardId(tap.id)'), "a booth in the wrong step opens its card, not its menu");
+  // 📐 F (owner 12 Dec 2026): in VIEW (`planLook`) nothing is picked — a booth a supplier runs opens its card, as live —
+  // and that branch returns before any step rule; in Edit the wrong step's booth still wears its menu first.
+  const look = run.indexOf('if (planLook) {');
+  assert.ok(look > 0 && look < wrong, 'the view’s tap reaches the edit rules');
+  assert.match(run.slice(look, wrong), /setBoothCardId\(tap\.id\);\s*\}\s*return;\s*\}/, 'the view’s tap does not stop at its own branch');
+  assert.ok(wrong < run.lastIndexOf('setBoothCardId(tap.id)'), "a booth in the wrong step opens its card, not its menu");
   for (const k of ["return onTapDown(kind, kind)(e);", "return onTapDown('booth', boothId)(e);", "return onTapDown('sign', signId)(e);", "return onTapDown('vpart', key)(e);"])
     assert.ok(ED.includes(k), `a computer's press on a part in the wrong step is lost: ${k}`);
   assert.match(SPOTS, /data-pick=\{pick\}/, 'the supplier spot drops its pick key: the menu has nothing to stand on');

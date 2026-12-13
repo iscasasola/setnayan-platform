@@ -14,7 +14,7 @@ import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stripComments } from '@/lib/strip-comments';
-import { FINALIZE_TIP, FINALIZE_TITLE } from '@/lib/headcount-row';
+import { FINALIZE_NOW_LABEL, headcountOpenLine } from '@/lib/headcount-row';
 import { renderSetup } from './render-setup';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -45,19 +45,18 @@ test('the guests page renders no finalize above the switcher', () => {
   assert.doesNotMatch(page, /FinalizeGuestListControl|Guests can reply until you finalize|data-guest-list-finalize/);
 });
 
-test('rendered: exactly one finalize row in Setup, for every choice, with its ⓘ', async () => {
+test('rendered: exactly one lock card in Setup, for every choice, saying how long the list stays open', async () => {
   for (const getIn of ['list', 'personal', 'requests', 'one_qr_approve', 'one_qr'] as const) {
     const html = await renderSetup({ getIn });
     const n = (html.match(/data-setup-row="finalize"/g) ?? []).length;
     assert.equal(n, 1, `${getIn}: ${n} finalize rows`);
-    assert.ok(html.includes(FINALIZE_TITLE), `${getIn}: the row is not titled "${FINALIZE_TITLE}"`);
-    assert.ok(html.includes(FINALIZE_TIP.replace(/\.$/, '')) || /aria-label="[^"]*Finalize guest list/.test(html), `${getIn}: no ⓘ`);
-    assert.match(html, /aria-label="Finalize now"/);
+    assert.ok(html.includes(headcountOpenLine()), `${getIn}: the card does not say the list stays open`);
+    assert.ok(html.includes(`aria-label="${FINALIZE_NOW_LABEL}"`), `${getIn}: no lock button`);
+    /* The reply facts belong to a list that takes replies. */
+    assert.equal(html.includes('data-lock-facts'), getIn === 'list' || getIn === 'requests', `${getIn}: reply facts`);
   }
   const reply = await renderSetup({ getIn: 'list' });
   const order = [...reply.matchAll(/data-setup-row="([^"]+)"/g)].map((m) => m[1]);
-  // ⚙ Guests ⚙ (owner 2026-10-27, settings per menu): Finalize is the "Closing the list" cluster, the sheet's LAST row
-  // — after Replies (asks · Reply by · Requests to join).
-  assert.equal(order[order.length - 1], 'finalize', `finalize is not the sheet's last row (Closing the list): ${order.join(' · ')}`);
-  assert.ok(order.indexOf('reply-by') < order.indexOf('finalize'), `finalize comes before Reply by: ${order.join(' · ')}`);
+  // 🔒 Guests settings redesign (owner 11 Dec 2026: *"The Primary button here is the lock Guestlist"*): it LEADS the sheet.
+  assert.equal(order[0], 'finalize', `the lock card does not lead the sheet: ${order.join(' · ')}`);
 });

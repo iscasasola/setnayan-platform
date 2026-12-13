@@ -24,6 +24,8 @@
 
 import { BOOKINGS_CLOSED_SUPPLIER_MESSAGE } from './bookings-open';
 import { HOLD_WORDS } from './service-plan-hold';
+import { payPath } from './pay-path';
+import { OVERDUE_FEE_STOPS_NEW_BOOKINGS } from './booking-fee-lock';
 
 /** Whether the notice is good news, a refusal, or a nothing-changed. */
 export type LockAnswerTone = 'ok' | 'refused' | 'noop';
@@ -46,9 +48,9 @@ export type LockAnswerContext = {
   /** `resolve_others_first` — how many other couples are waiting on this date. */
   competing?: number | null;
   /**
-   * `ok` — the yes left a BILLED, UNPAID booking fee, so the couple's "said yes" / "your booking is confirmed" is
-   * HELD BACK until the fee settles (`vendorAgreeToLock`'s `feeBilledUnpaid` — the SAME value that holds the news
-   * back; it rides the redirect as `&fee=held`, read by `lockAgreeFeeHeld`). Batch-5 needs audit F9, 2026-10-14.
+   * `ok` — the yes left a BILLED, UNPAID booking fee (`vendorAgreeToLock`'s `feeBilledUnpaid`; it rides the redirect
+   * as `&fee=held`, read by `lockAgreeFeeHeld`). Since 9 Dec 2026 the couple is told at the yes all the same
+   * (decision 4, option B); this only says the supplier's fee is due.
    */
   feeHeld?: boolean;
   /**
@@ -57,6 +59,8 @@ export type LockAnswerContext = {
    * never assumed; absent = not gating, and the notice then claims no gate.
    */
   feeLocksEvent?: boolean;
+  /** 💳 Where "Pay the booking fee" goes: that fee's pay page when known (`lockAgreePayHref`), else the list. */
+  payHref?: string;
   /**
    * `hall_taken` (owner 2026-10-14 🏛, prototype "A + B asked, A taken") — which of the card's halls are already taken
    * that day, and which of the shop's halls are free to offer instead (`vendor_card_halls_on`, read before the yes).
@@ -96,7 +100,7 @@ export function lockAgreeHalls(taken: unknown, free: unknown): { taken: string[]
 const andList = (a: string[]) => (a.length <= 1 ? (a[0] ?? '') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`);
 const orList = (a: string[]) => (a.length <= 1 ? (a[0] ?? '') : `${a.slice(0, -1).join(', ')} or ${a[a.length - 1]}`);
 
-/** The redirect's `fee` value when the couple's news waits on the fee — the one spelling, written and read here. */
+/** The redirect's `fee` value when the yes left a billed, unpaid fee — the one spelling, written and read here. */
 export const LOCK_AGREE_FEE_HELD = 'held';
 /** Read `?fee=` back: true only for the one spelling `vendorAgreeToLock` writes. */
 export function lockAgreeFeeHeld(raw: unknown): boolean {
@@ -106,27 +110,37 @@ export function lockAgreeFeeHeld(raw: unknown): boolean {
 export const BOOKING_STANDS = 'You took the booking — it stands for the couple whatever happens.';
 /** RW-38: what is owed, plainly. */
 export const FEE_DUE = 'Your Setnayan booking fee for it is due.';
-/** RW-38: true to the code today — the couple's "your booking is confirmed" waits for the fee. */
-export const COUPLE_TOLD_ONCE_PAID = 'We tell the couple their booking is confirmed once it is paid.';
-/** Where the supplier pays — the shipped booking-fee hub (each due bill has its Pay there). */
+/** ⏳ True since 9 Dec 2026 (decision 4, option B): the couple hears the yes at once, billed fee or not. */
+export const COUPLE_TOLD_AT_THE_YES = 'The couple has been told.';
+/** ⏳ When it falls due (decision 4 + d6c0c64f (a)): 7 days after the couple's first payment. */
+export const FEE_DUE_AFTER_FIRST_PAYMENT = 'It falls due 7 days after the couple’s first payment.';
+/** Where the supplier pays when no one fee is known — the shipped booking-fee hub (each due bill has its Pay there). */
 const PAY_THE_FEE_HREF = '/vendor-dashboard/booking-fees';
+/** The redirect's search param that names the fee the yes just left (`payLaterHref` writes it). */
+export const LOCK_AGREE_REF_PARAM = 'ref';
+/** An order reference as the pay page takes it: letters, digits and dashes, nothing that could leave the site. */
+const ORDER_REFERENCE = /^[A-Za-z0-9][A-Za-z0-9-]{3,63}$/;
+/**
+ * 💳 "Pay the booking fee" opens THAT fee's pay page when the redirect names it (`?ref=`, plan #8939 § 8 item 1), else
+ * the list. The value is never trusted as posted: only a plain order reference becomes a link.
+ */
+export function lockAgreePayHref(raw: unknown): string {
+  return typeof raw === 'string' && ORDER_REFERENCE.test(raw.trim()) ? payPath(raw.trim()) : PAY_THE_FEE_HREF;
+}
 
 const AGREE: Record<string, (ctx: LockAnswerContext) => LockAnswerNotice> = {
-  // The couple is told ONLY when their news is not held back (`ctx.feeHeld`). With a billed, unpaid fee the yes is
-  // real but the couple hears nothing until the fee settles — so the supplier is told THAT, and given the Pay door.
+  // ⏳ The couple is told at the yes, billed fee or not (decision 4, option B). `ctx.feeHeld` now means only "the yes
+  // left a billed, unpaid fee" — so the supplier is told it is due, when, and given the Pay door to THAT fee.
   ok: (ctx) =>
     ctx.feeHeld
       ? {
           tone: 'ok',
           // RW-38 (walk 13 Nov 2026): the couple is never hurt by the supplier's fee (DECISION_LOG 2026-11-12) — the
           // booking stands; what the unpaid fee gates is the SUPPLIER's side, said only when the live gate is on.
-          // ⚠ The couple's "confirmed" message IS still held until the fee settles (`vendorAgreeToLock`'s
-          // `feeBilledUnpaid`) — so the supplier is told that too, truthfully (the conflict with the 2026-11-12
-          // ruling is flagged to the owner in the PR, not hidden by the words).
           text: ctx.feeLocksEvent
-            ? `${BOOKING_STANDS} ${FEE_DUE} ${COUPLE_TOLD_ONCE_PAID} Paying it also opens this event’s details and day-of tools.`
-            : `${BOOKING_STANDS} ${FEE_DUE} ${COUPLE_TOLD_ONCE_PAID}`,
-          door: { label: 'Pay the booking fee', href: PAY_THE_FEE_HREF },
+            ? `${BOOKING_STANDS} ${COUPLE_TOLD_AT_THE_YES} ${FEE_DUE} ${FEE_DUE_AFTER_FIRST_PAYMENT} Paying it opens this event’s details and day-of tools.`
+            : `${BOOKING_STANDS} ${COUPLE_TOLD_AT_THE_YES} ${FEE_DUE} ${FEE_DUE_AFTER_FIRST_PAYMENT}`,
+          door: { label: 'Pay the booking fee', href: ctx.payHref ?? PAY_THE_FEE_HREF },
         }
       : {
           tone: 'ok',
@@ -195,6 +209,14 @@ const AGREE: Record<string, (ctx: LockAnswerContext) => LockAnswerNotice> = {
     tone: 'refused',
     text: 'A booking fee top-up from a past event is still unsettled, so a new booking cannot be accepted yet. Settle it and this booking can go through — your conversation with the couple stays open.',
     door: { label: 'Booking fees', href: '/vendor-dashboard/booking-fees' },
+  }),
+  // ⛔ ONE OF THIS SHOP'S BOOKING FEES IS OVERDUE (owner 9 Dec 2026, DECISION_LOG d6c0c64f (b): "cannot say yes to a new
+  // booking until it is paid"). Said by the app before the RPC (`bookingShopHasOverdueFee`), and by the trigger
+  // `event_vendors_refuse_yes_while_fee_overdue` if anything reaches it anyway. The door is the bills, where each has Pay.
+  fee_overdue: () => ({
+    tone: 'refused',
+    text: `A booking fee is overdue, so this booking cannot be accepted yet. ${OVERDUE_FEE_STOPS_NEW_BOOKINGS} Pay it and this booking can go through — your conversation with the couple stays open.`,
+    door: { label: 'Pay the booking fee', href: PAY_THE_FEE_HREF },
   }),
   // ⬜ The ask's day is one the shop CLOSED on its calendar (owner 2026-11-14, "Grey: no ask, no book") — said by the
   // app before the RPC (`closedDayOfAsk`). The ask may predate the closure; the couple is not booked.

@@ -26,7 +26,7 @@ import type { FeeDisclosure, DueFeeBill, WaivedFeeCharge } from '@/lib/booking-f
 import { feeIntroducedLine, waivedFeeCopy } from '@/lib/booking-fee-disclosure';
 import { Badge } from '@/app/_components/badge';
 import { InfoTip } from '@/app/_components/info-tip';
-import { VENDOR_BOOKING_FEES_PATH, vendorBookingFeePayPath } from '@/lib/vendor-booking-fees';
+import { VENDOR_BOOKING_FEES_PATH, feePayHref } from '@/lib/vendor-booking-fees';
 
 /** Border / accent per tone. `good` is the free-booking and no-fee case. */
 const TONE = {
@@ -95,7 +95,14 @@ export function BookingFeeNotice({
         of pushing the right cell off the row.
       */}
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-sm font-semibold text-ink">{disclosure.headline}</span>
+        {disclosure.more ? (
+          // ⓘ The rule, behind the one info tip (plan #8939 § 8 item 3, drawing A): the sentence stays one line.
+          <InfoTip label={disclosure.headline} labelClassName="text-sm font-semibold text-ink tabular-nums" align="start">
+            {disclosure.more}
+          </InfoTip>
+        ) : (
+          <span className="text-sm font-semibold text-ink">{disclosure.headline}</span>
+        )}
         <span className="text-xs text-ink/70">{disclosure.detail}</span>
       </span>
       {/*
@@ -195,7 +202,7 @@ export function BookingFeeBillRow({
           icon={<Wallet aria-hidden strokeWidth={1.9} />}
           label={copy.payLabel ?? 'Pay'}
           name={`${copy.payLabel ?? 'Pay'} — ${copy.headline}`}
-          href={vendorBookingFeePayPath(bill.orderId)}
+          href={feePayHref(bill)}
           className="min-h-11 shrink-0"
         />
       </div>
@@ -211,7 +218,7 @@ export function BookingFeeBillRow({
           icon={<Wallet aria-hidden strokeWidth={1.9} />}
           label={copy.payLabel ?? 'Pay'}
           name={`${copy.payLabel ?? 'Pay'} — ${copy.headline}`}
-          href={vendorBookingFeePayPath(bill.orderId)}
+          href={feePayHref(bill)}
           className="min-h-11 shrink-0"
         />
       </div>
@@ -237,7 +244,7 @@ export function BookingFeeBillRow({
               main
               icon={<Wallet aria-hidden strokeWidth={1.9} />}
               label={copy.payLabel ?? 'Pay now'}
-              href={vendorBookingFeePayPath(bill.orderId)}
+              href={feePayHref(bill)}
               className="min-h-11"
             />
             <Link href={VENDOR_BOOKING_FEES_PATH} className="inline-flex min-h-11 items-center gap-0.5 text-[13px] font-medium text-sn-accent">
@@ -277,7 +284,7 @@ export function BookingFeeBillRow({
             payDoor(accent)
           ) : (
             <Link
-              href={vendorBookingFeePayPath(bill.orderId)}
+              href={feePayHref(bill)}
               className="inline-flex h-9 items-center rounded-full px-4 text-sm font-semibold text-white"
               style={{ background: accent }}
             >

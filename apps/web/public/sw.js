@@ -1594,8 +1594,9 @@ async function offlineCopyResponse(path) {
   }
 }
 
-// One kept-shape navigation. NETWORK-FIRST: the network's answer is returned whenever there is one; the copy only when
-// the request failed (or the browser says it is offline). A kept page's successful answer refreshes its copy.
+// One kept-shape navigation. NETWORK-FIRST: the network's answer is returned whenever there is one in time; the copy
+// when the request failed, the browser says it is offline, or the network is silent past OFFLINE_SLOW_NAV_MS (lie-fi).
+// A kept page's successful answer — even a late one — refreshes its copy.
 async function offlineCopyNavigation(request, url, after, clientId = null) {
   // 📶 Either address form of a guest page opens the ONE copy kept under its bare form (`offlineCopyKey`).
   const address = url.pathname + url.search;
@@ -1613,9 +1614,27 @@ async function offlineCopyNavigation(request, url, after, clientId = null) {
     const copy = opened(await offlineCopyResponse(path));
     if (copy) return copy;
   }
+  // 📶 LIE-FI AT THE VENUE (day-of hardening, 13 Dec 2026). Venue Wi-Fi often says "connected" while nothing gets
+  // through: `navigator.onLine` is true and the fetch neither answers nor fails — for a minute or more. Waiting on it
+  // left a guest at the door staring at a blank page while their saved copy sat in the cache. So the network gets
+  // OFFLINE_SLOW_NAV_MS; after that, if this viewer keeps a copy of the page, the copy opens (marked as a saved copy,
+  // as offline), and the network's late answer still refreshes it — or, unsealed, ends it — in the background.
+  // With no copy kept, nothing changes: the navigation waits on the network as before.
+  const net = fetch(request);
+  net.catch(() => undefined); // a late failure after the copy opened is not an unhandled rejection
   let response;
   try {
-    response = await fetch(request);
+    const first = await settleWithin(net, OFFLINE_SLOW_NAV_MS);
+    if (first === SLOW_NETWORK) {
+      const copy = opened(await offlineCopyResponse(path));
+      if (copy) {
+        after.push(net.then((late) => keepFreshCopy(late)).catch(() => undefined));
+        return copy;
+      }
+      response = await net;
+    } else {
+      response = first;
+    }
   } catch (err) {
     const copy = opened(await offlineCopyResponse(path));
     if (copy) return copy;
@@ -1623,32 +1642,56 @@ async function offlineCopyNavigation(request, url, after, clientId = null) {
     if (shell) return shell;
     throw err;
   }
-  if (exact !== null && isKeepablePage(response)) {
-    const copy = response.clone();
-    after.push(
-      withOfflineLock(async () => {
-        const reg = await loadOfflineRegistry();
-        const now = Date.now();
-        if (offlineCopySavedAt(reg, path, now) === null) return; // not a page this viewer keeps
-        // 🔒 A guest's hub page must still name the viewer who keeps it; one that does not (a rotated QR, a removed
-        // guest) ends that event's copy. A room rides on the event's sealed hub page, as it did when it was saved.
-        const seal = guest && isGuestHubPage(guest) ? reg.viewer : null;
-        const kept = await keepOfflinePage(path, copy, now, seal);
-        if (kept === 'unsealed') {
-          await forgetOfflineEvent(guest.event);
-          return;
-        }
-        if (!kept) return; // 🧾 a page that could not read its schedule: the older copy stays
-        if (seal) rememberOfflineClient(clientId, seal); // 🎟 drawn for this viewer, and sealed so
-        for (const id of Object.keys(reg.events)) {
-          const ev = reg.events[id];
-          if (ev && ev.until > now && ev.pages && typeof ev.pages[path] === 'number') recordOfflinePage(ev, path, now, kept);
-        }
-        await writeOfflineRegistry();
-      }).catch(() => undefined),
-    );
-  }
+  const kept = keepFreshCopy(response);
+  if (kept) after.push(kept);
   return response;
+
+  // A kept page's successful answer refreshes its copy. Returns the work (for the caller's `after`), or null.
+  function keepFreshCopy(answer) {
+    if (exact === null || !isKeepablePage(answer)) return null;
+    const copy = answer.clone();
+    return withOfflineLock(async () => {
+      const reg = await loadOfflineRegistry();
+      const now = Date.now();
+      if (offlineCopySavedAt(reg, path, now) === null) return; // not a page this viewer keeps
+      // 🔒 A guest's hub page must still name the viewer who keeps it; one that does not (a rotated QR, a removed
+      // guest) ends that event's copy. A room rides on the event's sealed hub page, as it did when it was saved.
+      const seal = guest && isGuestHubPage(guest) ? reg.viewer : null;
+      const kept = await keepOfflinePage(path, copy, now, seal);
+      if (kept === 'unsealed') {
+        await forgetOfflineEvent(guest.event);
+        return;
+      }
+      if (!kept) return; // 🧾 a page that could not read its schedule: the older copy stays
+      if (seal) rememberOfflineClient(clientId, seal); // 🎟 drawn for this viewer, and sealed so
+      for (const id of Object.keys(reg.events)) {
+        const ev = reg.events[id];
+        if (ev && ev.until > now && ev.pages && typeof ev.pages[path] === 'number') recordOfflinePage(ev, path, now, kept);
+      }
+      await writeOfflineRegistry();
+    }).catch(() => undefined);
+  }
+}
+
+/** How long a kept page's navigation waits on the network before its saved copy opens (lie-fi, above). */
+const OFFLINE_SLOW_NAV_MS = 6000;
+const SLOW_NETWORK = Symbol('slow-network');
+
+/** `promise`'s own outcome if it settles within `ms`; otherwise SLOW_NETWORK (the promise keeps running). */
+function settleWithin(promise, ms) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => resolve(SLOW_NETWORK), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      },
+    );
+  });
 }
 
 // 📣 THE ANNOUNCEMENT'S ANSWER — R18 "home with the latest announcement". The card asks `/<event>/announcement` on
@@ -1769,18 +1812,38 @@ async function offlinePassFetch(request, address, clientId, after) {
     const copy = await kept();
     if (copy) return copy;
   }
+  // 📶 Lie-fi (see `offlineCopyNavigation`): the network gets OFFLINE_SLOW_NAV_MS, then the kept ticket answers — to
+  // the viewer's own page only, as offline — and the late answer still refreshes or erases it.
+  const net = fetch(request);
+  net.catch(() => undefined);
   let response;
   try {
-    response = await fetch(request);
+    const first = await settleWithin(net, OFFLINE_SLOW_NAV_MS);
+    if (first === SLOW_NETWORK) {
+      const copy = await kept();
+      if (copy) {
+        after.push(net.then((late) => keepFreshPass(late)).catch(() => undefined));
+        return copy;
+      }
+      response = await net;
+    } else {
+      response = first;
+    }
   } catch (err) {
     const copy = await kept();
     if (copy) return copy;
     throw err;
   }
-  const answer = passAnswerOf(response);
-  if (answer !== 'failed') {
+  const fresh = keepFreshPass(response);
+  if (fresh) after.push(fresh);
+  return response;
+
+  // The network's answer, to the viewer's own page, refreshes the kept picture (or, a refusal, erases it).
+  function keepFreshPass(response) {
+    const answer = passAnswerOf(response);
+    if (answer === 'failed') return null;
     const copy = answer === 'keep' ? response.clone() : null;
-    after.push(
+    return (
       withOfflineLock(async () => {
         const reg = await loadOfflineRegistry();
         // 🔒 Only the viewer's own page speaks for the viewer's ticket: a stranger's answer is never kept, and a
@@ -1798,10 +1861,9 @@ async function offlinePassFetch(request, address, clientId, after) {
           if (ev && ev.until > now && ev.passes && typeof ev.passes[address] === 'number') ev.passes[address] = now;
         }
         await writeOfflineRegistry();
-      }).catch(() => undefined),
+      }).catch(() => undefined)
     );
   }
-  return response;
 }
 
 function maybeServeOfflinePass(event, request, url) {

@@ -149,6 +149,22 @@ export default async function VendorPartnershipsPage({ searchParams }: Props) {
     for (const v of (others ?? []) as { vendor_profile_id: string; business_name: string }[]) {
       nameMap.set(v.vendor_profile_id, v.business_name);
     }
+    // 🪪 A PARTNER THAT IS NOT LIVE YET IS STILL NAMED (dec18 walk, 13 Dec 2026). A shop made through this shop's invite
+    // link starts hidden until it is verified, and `vendor_profiles` RLS hides a hidden shop from every other shop —
+    // so each new invited partner read "Couldn't read this shop's name". The NAME ONLY is asked service-side, and only
+    // for ids this shop's own partnership rows (read above under its session and RLS) already name: no other column,
+    // no other shop, and no policy changes. A refused read still says "Couldn't read".
+    const unnamed = othersError ? [] : otherIds.filter((id) => !nameMap.has(id));
+    if (unnamed.length > 0) {
+      const { data: hidden, error: hiddenError } = await createAdminClient()
+        .from('vendor_profiles')
+        .select('vendor_profile_id, business_name')
+        .in('vendor_profile_id', unnamed);
+      if (hiddenError) logQueryError('VendorPartnershipsPage.partnerNames', hiddenError, { myId }, 'graceful_degrade');
+      for (const v of (hidden ?? []) as { vendor_profile_id: string; business_name: string | null }[]) {
+        if (v.business_name) nameMap.set(v.vendor_profile_id, v.business_name);
+      }
+    }
   }
   const otherName = (p: PartnershipRow) => {
     const id = p.recommending_vendor_id === myId ? p.recommended_vendor_id : p.recommending_vendor_id;

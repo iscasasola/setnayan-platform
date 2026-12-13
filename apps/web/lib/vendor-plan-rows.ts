@@ -167,6 +167,9 @@ export function bookingFeeRow(
       return due ? { line: 'Bills waiting', badge: due } : null;
     case 'not_sourced':
       return { line: 'Free when you bring the event first · every other booking carries the fee', badge: due };
+    // 🎉 An event whose fee an admin waived (owner 13 Dec 2026). Said only with an event in hand; the plan screen has none.
+    case 'event_waived':
+      return { line: 'No booking fee for this event', badge: due ?? { tone: 'ok', word: 'Waived' } };
     case 'unreadable':
       return { line: 'Couldn’t check your fee just now — nothing changed', badge: due };
     case 'launch_offer':

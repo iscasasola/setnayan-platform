@@ -65,8 +65,10 @@ import {
 
 const read = (rel: string) => stripComments(readFileSync(join(process.cwd(), rel), 'utf8'));
 
-test('(1) three tops over the four addresses — and every old address still lands on its view and mode', () => {
-  assert.deepEqual(GUESTS_VIEWS.map(topOfView), ['guests', 'guests', 'seats', 'march']);
+// 📐 F (owner 12 Dec 2026, "Approve F"; drawing PR #9007): TWO tops — Guests (who: List · Map · March, the "Show as"
+// of Show & sort) and the Plan (where). The address stays `gview=seats`.
+test('(1) two tops over the four addresses — and every old address still lands on its view and mode', () => {
+  assert.deepEqual(GUESTS_VIEWS.map(topOfView), ['guests', 'guests', 'plan', 'guests']);
   for (const m of SEAT_MODES) assert.equal(seatModeOf(seatOfMode(m)), m, `Seats › ${m} does not survive its own address`);
   assert.equal(guestsViewHref('E', 'seats', { seat: seatOfMode('2d') }), '/dashboard/E/guests?gview=seats');
   assert.equal(guestsViewHref('E', 'seats', { seat: seatOfMode('3d') }), '/dashboard/E/guests?gview=seats&seat=3d');
@@ -78,8 +80,8 @@ test('(1) three tops over the four addresses — and every old address still lan
   assert.equal(seatModeOf(parseSeatView('nonsense')), '2d');
   assert.equal(pinnedMenuWords('list', '2d'), 'Guests · List');
   assert.equal(pinnedMenuWords('map', '2d'), 'Guests · Map');
-  assert.equal(pinnedMenuWords('seats', '3d'), 'Seats · 3D');
-  assert.equal(pinnedMenuWords('march', '2d'), 'March');
+  assert.equal(pinnedMenuWords('seats', '3d'), 'Plan · 3D');
+  assert.equal(pinnedMenuWords('march', '2d'), 'Guests · March');
 });
 
 test('(2) Map, Seats › 2D and Seats › 3D are full screen; the lists are not — and the root says which', async () => {
@@ -152,13 +154,15 @@ test('(5) every view wears the SAME one row — Guests · Seats naming the place
   // ⚠ AMENDED 1 Dec 2026 (simpler event dashboard, owner "Approve it", frames G1–G4): the `View ▾` part of the 30 Oct row
   // is RETIRED — the row names its PLACE as two words, `Guests · Seats` (Seats only where the event seats anyone; March is
   // named only while it is open, from ⚙). The looks are Show & sort's (Guests: List · Map) or the thumb row's (Seats).
-  const views: { name: string; gview: 'list' | 'map' | 'seats' | 'march'; seat: '3d' | 'list' | null; place: 'guests' | 'seats' | 'march'; replies: boolean }[] = [
+  // 📐 F (12 Dec 2026): the two words are `Guests | Plan` on every view; March is a "Show as" of Guests, never on the row;
+  // ⚙ is the screen's on Guests and the plan's own on the Plan (drawn into the rounds — lib/the-plan-opens-to-look.test.ts).
+  const views: { name: string; gview: 'list' | 'map' | 'seats' | 'march'; seat: '3d' | 'list' | null; place: 'guests' | 'plan'; replies: boolean }[] = [
     { name: 'Guests › List', gview: 'list', seat: null, place: 'guests', replies: false }, // 👥 20 Nov: the List says its counts in words under the row (Guests redesign §1)
     { name: 'Guests › Map', gview: 'map', seat: null, place: 'guests', replies: true },
-    { name: 'Seats › List', gview: 'seats', seat: 'list', place: 'seats', replies: false },
-    { name: 'Seats › 2D', gview: 'seats', seat: null, place: 'seats', replies: false },
-    { name: 'Seats › 3D', gview: 'seats', seat: '3d', place: 'seats', replies: false },
-    { name: 'March', gview: 'march', seat: null, place: 'march', replies: false },
+    { name: 'People (seating in the list)', gview: 'seats', seat: 'list', place: 'guests', replies: false }, // F: People is Guests
+    { name: 'Plan › 2D', gview: 'seats', seat: null, place: 'plan', replies: false },
+    { name: 'Plan › 3D', gview: 'seats', seat: '3d', place: 'plan', replies: false },
+    { name: 'Guests › March', gview: 'march', seat: null, place: 'guests', replies: false },
   ];
   for (const v of views) {
     const html = await renderGuestsScreen({ guests, views: GUESTS_VIEWS, gview: v.gview, seat: v.seat, bodies: { seats: null, march: null }, setup: 'rows' });
@@ -169,20 +173,21 @@ test('(5) every view wears the SAME one row — Guests · Seats naming the place
     assert.equal(count(row, /data-guests-pin-menu=""/g), 0, `${v.name}: the retired View ▾ is back`);
     assert.equal(count(row, /data-pill-selector="guests-places"/g), 1, `${v.name}: the row has no Guests · Seats (or two)`);
     assert.match(row, new RegExp(`aria-pressed="true"[^>]*data-seg="${v.place}"`), `${v.name}: the row does not say it is on ${v.place}`);
-    assert.match(row, v.place === 'march' ? /data-seg="guests"[^]*data-seg="march"/ : /data-seg="guests"[^]*data-seg="seats"/, `${v.name}: the row's two words are wrong`);
-    assert.equal(/data-seg="march"/.test(row), v.place === 'march', `${v.name}: March is ${v.place === 'march' ? 'not named while open' : 'on the row'}`);
+    assert.match(row, /data-seg="guests"[^]*data-seg="plan"/, `${v.name}: the row's two words are wrong`);
+    assert.doesNotMatch(row, /data-seg="(march|seats)"/, `${v.name}: March or the old Seats is on the row`);
     assert.match(row, /data-guests-view-counts=""/, `${v.name}: the row has no seat for its counts`);
     const replies = count(row, /data-reply-filter="(attending|declined|none)"/g);
     assert.equal(replies, v.replies ? 3 : 0, `${v.name}: ✓ ✕ ? ${v.replies ? 'missing from' : 'drawn in'} the row`);
     const after = html.slice(html.indexOf('data-guests-view-rounds', at));
-    assert.ok(after.indexOf('data-menu-settings') > -1, `${v.name}: the ⚙ does not end the row`);
+    if (v.place === 'guests') assert.ok(after.indexOf('data-menu-settings') > -1, `${v.name}: the ⚙ does not end the row`);
+    else assert.equal(after.indexOf('data-menu-settings'), -1, `${v.name}: the Guests ⚙ stands on the Plan beside the plan's own`);
   }
   // An event that seats nobody (frame G4): one word, "Guests", no pill.
   const sideless = await renderGuestsScreen({ guests, views: ['list', 'map', 'march'], gview: 'list', seat: null, bodies: { seats: null, march: null }, setup: 'rows' });
   assert.doesNotMatch(sideless, /data-pill-selector="guests-places"/, 'an event with no seats still wears Guests · Seats');
   assert.match(sideless, /data-guests-place-word="">Guests</, 'an event with no seats does not say Guests');
   const screen = read('app/dashboard/[eventId]/guests/_components/guests-screen.tsx');
-  assert.match(screen, /if \(k === 'march'\) pickView\('march'\);\s*else if \(k === 'seats'\) chooseSeat\(seatMode\);\s*else openGuests\(\);/, 'a pick does not switch place');
+  assert.match(screen, /if \(k === 'plan'\) chooseSeat\(seatMode === 'list' \? '2d' : seatMode\);\s*else if \(gview === 'seats' \|\| gview === 'list' \|\| gview === 'map'\) openGuests\(\);\s*else pickView\('list'\);/, 'a pick does not switch place');
   assert.deepEqual([...SEAT_MODES], ['list', '2d', '3d']);
 });
 
@@ -192,7 +197,10 @@ test('(6) Seats\' counts ride the one row on every mode, each a door where its t
   const at = ed.indexOf('const seatCountsSlot =');
   assert.ok(at > -1, 'Seats draws no counts into the row');
   const body = ed.slice(at, ed.indexOf('lens.countsSlot,', at) + 20);
-  assert.match(body, /inGuests && lens\?\.countsSlot\s*\?\s*createPortal\(/, 'the counts are not drawn into the row’s count seat');
+  // 📐 F (12 Dec 2026): on the steps plan (every Guests plan but a venue's) row 1 is the switch alone — the counts are
+  // said on the Plan's row 2 (`viewStatus`) and "N not seated ›" is the door on the plan's corner.
+  assert.match(body, /inGuests && lens\?\.countsSlot && !stepsOn\s*\?\s*createPortal\(/, 'the counts are not drawn into the row’s count seat');
+  assert.match(ed, /const viewStatus =\s*in3d \|\| peopleOn\s*\? `\$\{formatCount\(seatedComing\)\} seated · \$\{formatCount\(unseatedComing\)\} not seated · \$\{formatCount\(displayUnits\.length\)\}/, 'the steps plan no longer says its counts');
   assert.equal(count(body, /<PinCountDoor\b/g), 3, 'not three count doors (seated · unseated · tables)');
   assert.match(body, /value=\{seatedComing\}[^]*?onPress=\{\(\) => onSelectView\('list'\)\}/, 'seated is not the shipped count, or opens nothing');
   assert.match(body, /value=\{unseatedComing\}[^]*?onSelectView\('list'\);\s*openUnseated\(\);/, 'unseated does not open who is left');

@@ -157,7 +157,7 @@ export default async function BranchRequestsLabPage({ searchParams }: { searchPa
   return (
     <main className="mx-auto w-full max-w-xl px-4 py-8">
       <PageMasthead title="Where you work" />
-      <p className="mb-3 text-sn-12 text-ink/55">Lab · {scene.title}</p>
+      <p className="mb-3 text-sn-sm text-ink/55">Lab · {scene.title}</p>
       <BranchManager
         branches={scene.branches}
         feePhp={null}

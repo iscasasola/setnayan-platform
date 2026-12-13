@@ -253,7 +253,7 @@ export function GownDesigner({ seed, fabrics, onChange, onDone, send, start = 'm
       case 'fineAsk':
         return (
           <div className="grid gap-3">
-            <p className="text-sn-14">Fine-tune her proportions? Bust position, underbust, shoulders, arms, legs and shoes.</p>
+            <p className="text-sn-base">Fine-tune her proportions? Bust position, underbust, shoulders, arms, legs and shoes.</p>
             <div className={css.row}>
               <ActionButton tone="brand" main icon={ChevronRight} label="Yes, fine-tune" onClick={() => { setFineOn(true); setMi(gownMeasSteps(true).findIndex((s) => s.fine)); }} />
               <ActionButton tone="neutral" quiet icon={SkipForward} label="No, go to the design" onClick={() => setTab('design')} />
@@ -296,7 +296,7 @@ export function GownDesigner({ seed, fabrics, onChange, onDone, send, start = 'm
           <GownClothPick step={clothStep} shopName={shopName ?? send?.shopName ?? 'the shop'} typeName={fabrics.find((f) => f.id === config.fabric)?.label ?? 'Fabric'} tile={tileState}
             onPick={(id) => { remember(); setConfig({ ...config, fabricRef: id }); setTileTry(0); focusN.current++; setFocus({ key: 'weave', n: focusN.current, stay: true }); }}
             onRetryRead={shopCloths?.onRetry} onRetryTile={() => setTileTry((n) => n + 1)} />
-          <p className="text-sn-13 text-ink/75" data-gown-fabric-line>{gownFabricLine(config.fabric, config.lining !== 'none')}</p>
+          <p className="text-sn-md text-ink/75" data-gown-fabric-line>{gownFabricLine(config.fabric, config.lining !== 'none')}</p>
         </>
       );
     }
@@ -344,7 +344,7 @@ export function GownDesigner({ seed, fabrics, onChange, onDone, send, start = 'm
             </div>
           ) : check && check !== shut ? (
             <div className={`sn-frame ${css.check}`} role="status" data-gown-check>
-              <p className="text-sn-13">{check}</p>
+              <p className="text-sn-md">{check}</p>
               <ActionButton tone="neutral" quiet iconOnly icon={X} label="Close the note" onClick={() => setShut(check)} />
             </div>
           ) : null}
@@ -372,14 +372,14 @@ export function GownDesigner({ seed, fabrics, onChange, onDone, send, start = 'm
           <PillSelector label="Part of the maker" value={tab} options={[{ key: 'meas', label: 'Measurements' }, { key: 'design', label: 'Design' }]} onPick={(k: Tab) => setTab(k)} data="gown-tab" />
           {onUndo ? null : <ActionButton tone="neutral" quiet icon={Undo2} label="Undo" onClick={doUndo} disabled={!undo.length} />}
         </div>
-        {tab === 'send' ? null : <p className="text-sn-12 text-ink/70" data-gown-count>{`${tab === 'meas' ? 'Measurements' : 'Design'} · ${formatCount(at + 1)} of ${formatCount(steps.length)}`}</p>}
-        <h2 id="gown-step-name" className={`text-sn-19 ${css.stepName}`}>{tab === 'meas' ? ms.label : tab === 'send' ? 'Review and send' : ds.label}</h2>
+        {tab === 'send' ? null : <p className="text-sn-sm text-ink/70" data-gown-count>{`${tab === 'meas' ? 'Measurements' : 'Design'} · ${formatCount(at + 1)} of ${formatCount(steps.length)}`}</p>}
+        <h2 id="gown-step-name" className={`text-sn-2xl ${css.stepName}`}>{tab === 'meas' ? ms.label : tab === 'send' ? 'Review and send' : ds.label}</h2>
         {tab === 'send' && send ? (
           <GownSend threadId={send.threadId} shopName={send.shopName} config={config} body={body} hand={send.hand ?? emptyGownHand()} fabrics={fabrics} units={units} measured={measured} onSent={send.onSent} anon={send.anon} />
         ) : (
           <div className="grid gap-3" data-gown-step={tab === 'meas' ? ms.id : ds.id}>{tab === 'meas' ? measBody() : designBody()}</div>
         )}
-        {note ? <p className="text-sn-13 text-ink/75" role="status">{note}</p> : null}
+        {note ? <p className="text-sn-md text-ink/75" role="status">{note}</p> : null}
         {tab === 'meas' ? (
           <PillSelector label="Units" grow={false} value={units.len} options={[{ key: 'cm', label: 'cm · kg' }, { key: 'in', label: 'in · lb' }]} onPick={(k: 'cm' | 'in') => setUnits(k === 'cm' ? { len: 'cm', mass: 'kg' } : { len: 'in', mass: 'lb' })} data="gown-units" />
         ) : null}

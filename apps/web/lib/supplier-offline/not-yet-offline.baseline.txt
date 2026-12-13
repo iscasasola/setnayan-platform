@@ -31,7 +31,6 @@ app/vendor-dashboard/bookings/actions.ts › vendorAddPreparationItem
 app/vendor-dashboard/bookings/actions.ts › vendorDeletePreparationItem
 app/vendor-dashboard/branches/actions.ts › cancelBranch
 app/vendor-dashboard/branches/actions.ts › createBranch
-app/vendor-dashboard/branches/actions.ts › detectBranchLocation
 app/vendor-dashboard/branches/actions.ts › renewBranch
 app/vendor-dashboard/calendar/actions.ts › createCalendar
 app/vendor-dashboard/calendar/actions.ts › editCalendar

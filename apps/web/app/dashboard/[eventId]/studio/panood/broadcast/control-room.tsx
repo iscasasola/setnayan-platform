@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import { useToast } from '@/app/_components/toast/toast-provider';
 import { useConfirm } from '@/app/_components/confirm-dialog';
-import { GO_LIVE_CONFIRM } from '@/lib/live-studio-go-live-confirm';
+import { END_BROADCAST_CONFIRM, GO_LIVE_CONFIRM } from '@/lib/live-studio-go-live-confirm';
 import {
   setProgramSource,
   setLive,
@@ -476,10 +476,11 @@ export function PanoodControlRoom({
     );
   }
 
-  // Owner 2026-11-05 (item 11): going on air asks once first (lib/live-studio-go-live-confirm.ts); ending never asks.
+  // Owner 2026-11-05 (item 11): going on air asks once first. Owner 8 Dec 2026 (Phase 8 question 41): ending asks once
+  // too (lib/live-studio-go-live-confirm.ts END_BROADCAST_CONFIRM) — it closes that video for good.
   async function handleToggleLive(): Promise<void> {
     const next = !live;
-    if (next && !(await confirm(GO_LIVE_CONFIRM))) return;
+    if (next ? !(await confirm(GO_LIVE_CONFIRM)) : !(await confirm(END_BROADCAST_CONFIRM))) return;
     setLiveLocal(next); // optimistic
     run(
       () => setLive(eventId, next),

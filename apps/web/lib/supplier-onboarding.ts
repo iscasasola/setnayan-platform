@@ -128,6 +128,26 @@ export function logoAndCoverPath(next: string): string {
 export const ACCEPT_LABEL = 'Accept';
 /** P1's line over the button — what Accept does, and that it is free. */
 export const ACCEPT_LINE = 'Accept to run this booking on Setnayan. Free.';
+/**
+ * 🎁 P1's "What you get" — SHOWN, not tucked behind an ⓘ (supplier growth walk, 13 Dec 2026: the owner's goal is that
+ * the landing "says plainly what the supplier gets for free, and that the couple invited them"). The same four lines
+ * the ⓘ held (19 Nov fix: no "free marketplace listing" — an unverified Free shop is found by its own link and QR).
+ * Nothing here is a price or a fee: the booking-fee words are `bookingFeeJoinDisclosure`'s, not this list's.
+ */
+export const CLAIM_FREE_HEAD = 'Free for you';
+export function claimFreePerks(inviterName: string | null): readonly string[] {
+  return [
+    'A free supplier page, found by your own link and QR',
+    inviterName ? `Chat with ${inviterName} in-app` : 'Chat with couples in-app',
+    'Calendar, payments and contracts in one place',
+    'No upfront cost · no card needed',
+  ];
+}
+/** The line under the shop card on a couple's link: who sent it. */
+export function claimInvitedByLine(inviterName: string): string {
+  return `${inviterName} invited you to join their event on Setnayan.`;
+}
+
 /** P1's quiet decline link (was the grey pill "I'm not this supplier"). */
 export const NOT_MY_BUSINESS = 'Not my business';
 

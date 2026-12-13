@@ -121,7 +121,7 @@ export function SeatLookSheet({
       foot={
         <>
         {error ? (
-          <p role="alert" className="px-4 pt-2 text-sn-13 font-semibold text-danger-700" data-seat-look-error="">
+          <p role="alert" className="px-4 pt-2 text-sn-md font-semibold text-danger-700" data-seat-look-error="">
             {error}
           </p>
         ) : null}
@@ -134,18 +134,18 @@ export function SeatLookSheet({
     >
       <div className="px-4 pb-5 pt-1">
         <div className="flex items-baseline gap-2 pb-2">
-          <h2 id="seat-look-title" className="text-sn-17 font-bold text-ink">Your look</h2>
-          <span className="text-sn-14 text-ink/60">{SEAT_ROLES[draft.role].name}</span>
+          <h2 id="seat-look-title" className="text-sn-xl font-bold text-ink">Your look</h2>
+          <span className="text-sn-base text-ink/60">{SEAT_ROLES[draft.role].name}</span>
         </div>
         {failed ? (
-          <p role="status" className="sn-frame p-4 text-sn-14 text-ink/70">Couldn’t load your figure. Your look is still saved as you pick it.</p>
+          <p role="status" className="sn-frame p-4 text-sn-base text-ink/70">Couldn’t load your figure. Your look is still saved as you pick it.</p>
         ) : (
           <canvas ref={canvas} aria-label="Your look, seated at your table" className="block aspect-[16/10] w-full rounded-lg bg-ink/5" data-seat-look-preview />
         )}
 
         <section className="pt-3" aria-labelledby="seat-look-outfit">
-          <h3 id="seat-look-outfit" className="flex items-baseline gap-2 pb-2 text-sn-15 font-bold text-ink">
-            Outfit <span className="text-sn-14 font-medium text-ink/70">{codeLabel ? `${codeLabel} · the dress code` : 'Any style'}</span>
+          <h3 id="seat-look-outfit" className="flex items-baseline gap-2 pb-2 text-sn-lg font-bold text-ink">
+            Outfit <span className="text-sn-base font-medium text-ink/70">{codeLabel ? `${codeLabel} · the dress code` : 'Any style'}</span>
           </h3>
           <div role="listbox" aria-labelledby="seat-look-outfit" className="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-1">
             {outfits.map((o) => (
@@ -163,15 +163,15 @@ export function SeatLookSheet({
                 ) : (
                   <span aria-hidden className="block aspect-square w-full rounded-md bg-ink/5" />
                 )}
-                <span className="mt-1 block px-0.5 text-sn-12 font-semibold leading-tight text-ink/70">{o.name}</span>
+                <span className="mt-1 block px-0.5 text-sn-sm font-semibold leading-tight text-ink/70">{o.name}</span>
               </button>
             ))}
           </div>
         </section>
 
         <section className="pt-3" aria-labelledby="seat-look-colour">
-          <h3 id="seat-look-colour" className="flex items-baseline gap-2 pb-2 text-sn-15 font-bold text-ink">
-            Colour <span className="text-sn-14 font-medium text-ink/70">{SEAT_COLOUR_NAME[draft.colour] ?? ''}</span>
+          <h3 id="seat-look-colour" className="flex items-baseline gap-2 pb-2 text-sn-lg font-bold text-ink">
+            Colour <span className="text-sn-base font-medium text-ink/70">{SEAT_COLOUR_NAME[draft.colour] ?? ''}</span>
           </h3>
           <div role="listbox" aria-labelledby="seat-look-colour" className="flex flex-wrap gap-1">
             {colours.map((hex) => (
@@ -181,8 +181,8 @@ export function SeatLookSheet({
         </section>
 
         <section className="pt-3" aria-labelledby="seat-look-skin">
-          <h3 id="seat-look-skin" className="flex items-baseline gap-2 pb-2 text-sn-15 font-bold text-ink">
-            Skin <span className="text-sn-14 font-medium text-ink/70">{draft.skin ? `${SEAT_SKIN_DEPTHS[draft.skin.d]} · ${draft.skin.u}` : 'Mannequin'}</span>
+          <h3 id="seat-look-skin" className="flex items-baseline gap-2 pb-2 text-sn-lg font-bold text-ink">
+            Skin <span className="text-sn-base font-medium text-ink/70">{draft.skin ? `${SEAT_SKIN_DEPTHS[draft.skin.d]} · ${draft.skin.u}` : 'Mannequin'}</span>
           </h3>
           <div className="flex flex-wrap gap-2 pb-2">
             <Chip on={!draft.skin} onClick={() => pick({ skin: null })}>Mannequin</Chip>
@@ -200,7 +200,7 @@ export function SeatLookSheet({
         </section>
 
         <section className="pt-3" aria-labelledby="seat-look-hair">
-          <h3 id="seat-look-hair" className="pb-2 text-sn-15 font-bold text-ink">Hair</h3>
+          <h3 id="seat-look-hair" className="pb-2 text-sn-lg font-bold text-ink">Hair</h3>
           <div className="flex flex-wrap gap-2" role="group" aria-labelledby="seat-look-hair">
             {hairs.map((h) => (
               <Chip key={h} on={h === draft.hair} onClick={() => pick(SEAT_HAIR_OWN_FRINGE.includes(h) ? { hair: h, bangs: 'None' } : { hair: h })}>{h}</Chip>
@@ -211,7 +211,7 @@ export function SeatLookSheet({
         {/* a cut that carries its own fringe (the men's modern cuts) has no Bangs pick: a second fringe would not show */}
         {SEAT_HAIR_OWN_FRINGE.includes(draft.hair) ? null : (
           <section className="pt-3" aria-labelledby="seat-look-bangs">
-            <h3 id="seat-look-bangs" className="pb-2 text-sn-15 font-bold text-ink">Bangs</h3>
+            <h3 id="seat-look-bangs" className="pb-2 text-sn-lg font-bold text-ink">Bangs</h3>
             <div className="flex flex-wrap gap-2" role="group" aria-labelledby="seat-look-bangs">
               {bangs.map(([n]) => (
                 <Chip key={n} on={n === draft.bangs} onClick={() => pick({ bangs: n })}>{n}</Chip>
@@ -232,7 +232,7 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
       type="button"
       aria-pressed={on}
       onClick={onClick}
-      className={`min-h-11 rounded-full border px-4 text-sn-14 font-semibold transition-colors ${on ? 'border-ink bg-ink text-cream' : 'border-ink/25 text-ink/75'}`}
+      className={`min-h-11 rounded-full border px-4 text-sn-base font-semibold transition-colors ${on ? 'border-ink bg-ink text-cream' : 'border-ink/25 text-ink/75'}`}
     >
       {children}
     </button>

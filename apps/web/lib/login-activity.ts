@@ -1,6 +1,8 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { cookies } from 'next/headers';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { JUST_SIGNED_IN_COOKIE, JUST_SIGNED_IN_MAX_AGE_S } from '@/lib/auth/face-id-offer';
 
 /**
  * Stamp users.last_login_at = now() at the moment a login completes.
@@ -33,5 +35,25 @@ export async function stampLastLogin(authedClient: SupabaseClient): Promise<void
   } catch (e) {
     // Never block login on a telemetry write.
     console.error('[login] stampLastLogin failed:', e);
+  }
+}
+
+/**
+ * 🫆 A sign-in just completed: the first page after it may offer Face ID once (lib/auth/face-id-offer.ts). Called
+ * beside `stampLastLogin` on every server path that completes a sign-in. Best-effort: a cookie that could not be set
+ * only means the question is not asked this time.
+ */
+export async function markJustSignedIn(): Promise<void> {
+  try {
+    const jar = await cookies();
+    jar.set(JUST_SIGNED_IN_COOKIE, '1', {
+      path: '/',
+      maxAge: JUST_SIGNED_IN_MAX_AGE_S,
+      sameSite: 'lax',
+      secure: process.env.NODE_ENV === 'production',
+      httpOnly: false,
+    });
+  } catch (e) {
+    console.error('[login] markJustSignedIn failed:', e);
   }
 }

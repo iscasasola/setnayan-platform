@@ -61,6 +61,10 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const src = (rel: string) => stripComments(readFileSync(join(HERE, rel), 'utf8'));
 
 const BUY_PAGE = '../app/dashboard/[eventId]/studio/live-studio-control/page.tsx';
+// 🧭 Phase 8 (owner Q35, 8 Dec 2026): the hosted-channel add-on and the channel step's warning moved from the Live
+// Watch page into the control room, so the page that sells Live Watch has ONE button.
+const HOSTED_CHANNEL_UPSELL = '../app/_components/live-studio/hosted-channel-upsell.tsx';
+const CONTROL_ROOM = '../app/panood/control/[eventId]/page.tsx';
 const PUBLIC_PAGE = '../app/(shell)/panood/page.tsx';
 const ADMIN_BOARD = '../app/admin/live-studio-channels/page.tsx';
 const SETUP_PAGE = '../app/dashboard/[eventId]/studio/panood/setup/page.tsx';
@@ -195,7 +199,7 @@ test('⭐ the shared-strike sentence names the OTHER couples and the termination
 test('⭐ the hosted-channel BUYER is told before they add it', () => {
   // Inside the add-on section, not the footnote: this is the one thing about the
   // option a buyer cannot work out for themselves.
-  const page = src(BUY_PAGE);
+  const page = src(HOSTED_CHANNEL_UPSELL);
   // ⚠ MATCHED AS A JSX RENDER `{NAME}`, never as the bare symbol. The bare symbol is
   // satisfied by the IMPORT LINE ALONE, so a version of this guard that matched it
   // would stay green with the paragraph deleted — the constant present, imported,
@@ -266,12 +270,15 @@ test('⭐ the warning renders on a surface NOT gated on the hosted-channel add-o
   //   · SETUP_PAGE binds it to `const sharedChannelWarning`, so `{NOTICE}` matches
   //     the BINDING even when the value is mounted nowhere. Deleting either mount
   //     left this green. Counted instead — one mount per exit.
-  const ctrl = src(BUY_PAGE);
-  const panel = ctrl.slice(ctrl.indexOf('function YoutubeChannelPanel'));
+  // Scoped to the control room's channel step (`<section id="connect">`), where every host connects.
+  const ctrl = src(CONTROL_ROOM);
+  const at = ctrl.indexOf('id="connect"');
+  assert.notEqual(at, -1, 'the control room has no channel step — re-derive where the warning must sit');
+  const panel = ctrl.slice(at, ctrl.indexOf('</section>', at));
   assert.match(
     panel,
     /\{POOL_CHANNEL_SHARED_STRIKE_NOTICE\}/,
-    'the channel panel — the surface every host sees — never renders the warning',
+    'the channel step — the surface every host sees — never renders the warning',
   );
   assert.match(
     panel,

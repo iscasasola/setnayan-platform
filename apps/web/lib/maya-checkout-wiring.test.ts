@@ -41,8 +41,11 @@ test('the page offers Maya only when the gate says open, within the ceiling, not
   assert.match(page, /\{!waiting && !overCeiling && mayaOpen && \(\s*<MayaPayStage/);
   const ret = code('app/pay/[reference]/maya-return.ts');
   assert.match(ret, /if \(phase === 'busy'\) return false;/);
-  assert.match(ret, /if \(!state\.open\) return false;/);
-  assert.match(ret, /paymentWithinCeiling\(amountPhp, await getMaxPaymentPhp\(/);
+  // The switch and the ceiling live in the ONE shared answer the bill asks too (plan #8939 § 8 item 4).
+  assert.match(ret, /return mayaRailOpen\(\{ amountPhp, viewerId: args\.viewerId \}\);/);
+  const rail = code('lib/maya-rail-open.server.ts');
+  assert.match(rail, /if \(!state\.open\) return false;/);
+  assert.match(rail, /paymentWithinCeiling\(args\.amountPhp, await getMaxPaymentPhp\(/);
 });
 
 test('back from Maya, not confirmed: "Checking…" and no pay controls at all', () => {
@@ -127,7 +130,9 @@ test('Maya is asked only after the order is proven theirs, and an open checkout 
   const ret = code('app/pay/[reference]/maya-return.ts');
   assert.match(ret, /await hasOpenMayaCheckout\(orderId\)/, 'an open Maya checkout no longer forces a re-check');
   // The open-checkout re-check does not depend on the switch: it is decided before railOpenFor is ever asked.
-  assert.ok(ret.indexOf('hasOpenMayaCheckout(') < ret.indexOf('readMayaGate()'));
+  // (The switch is read inside the one shared answer, `mayaRailOpen` — plan #8939 § 8 item 4.)
+  assert.ok(ret.indexOf('hasOpenMayaCheckout(') < ret.indexOf('mayaRailOpen('));
+  assert.match(code('lib/maya-rail-open.server.ts'), /await readMayaGate\(\)/, 'the shared Maya answer no longer reads the switch');
 });
 
 test('"Payment not finished" is drawn ONLY when the settle answers "none" — never for paid, pending or queued', () => {

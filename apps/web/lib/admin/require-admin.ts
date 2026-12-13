@@ -2,6 +2,9 @@ import { cache } from 'react';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { loginRedirectPath } from '@/lib/auth';
+import { readAssurance, secondStepOwed } from '@/lib/auth/assurance';
+import { twoStepSignInOn } from '@/lib/auth/two-step-flag';
+import { routes } from '@/lib/routes';
 import { isAdminProfile } from './admin-predicate';
 
 /**
@@ -69,7 +72,34 @@ export async function requireAdmin(): Promise<{ userId: string }> {
   const gate = await getAdminGate();
   if (!gate.userId) redirect(loginRedirectPath('/admin'));
   if (!gate.isAdmin) redirect(NOT_ADMIN_LANDING);
+  await requireAdminSecondStep();
   return { userId: gate.userId };
+}
+
+/**
+ * 🔐 ADMINS MUST USE TWO-STEP SIGN-IN (plan #8879 § 3.1 / § 3.3, PR 2; owner Q3, 8 Dec 2026: required, no opt-out).
+ *
+ * Runs AFTER the admin check, so only an account that holds an admin role is ever asked here; its host and supplier
+ * pages never are (the step belongs to the account, the role decides only WHEN it is asked). One session, one level:
+ * a code entered here also covers that account's supplier money settings on the same device, and the reverse.
+ *
+ *  · strong (a code was entered, `aal2`, or a Face ID / passkey sign-in, Q4) → through;
+ *  · an authenticator but no code yet, OR a level that could not be read → the code step (it says "Couldn't check"
+ *    on a failed read: fail closed, never the admin page);
+ *  · no authenticator yet → the set-up step, which leads to Profile › Sign-in & security.
+ *
+ * A REDIRECT for pages AND actions. `requireAdminAction` is called by ~230 actions and also by render-time readers
+ * (`getMyAdminPowers`), so a thrown error would surface as a crash page; a redirect is honoured in both. An action
+ * whose own try/catch swallows the redirect still never runs its write: it fails, closed.
+ *
+ * Only while two-step sign-in is ON (`TWO_STEP_SIGN_IN_ENABLED`). With it off nobody can set an authenticator up in
+ * the app, so requiring one would lock every admin out. The owner sets theirs up before the flag goes on (Q3).
+ */
+async function requireAdminSecondStep(): Promise<void> {
+  if (!twoStepSignInOn()) return;
+  const owed = secondStepOwed(await readAssurance());
+  if (owed === null) return;
+  redirect(routes.loginCode('/admin', owed === 'setup'));
 }
 
 /**
@@ -81,5 +111,6 @@ export async function requireAdminAction(): Promise<{ userId: string }> {
   const gate = await getAdminGate();
   if (!gate.userId) redirect('/login');
   if (!gate.isAdmin) throw new Error('Forbidden');
+  await requireAdminSecondStep();
   return { userId: gate.userId };
 }

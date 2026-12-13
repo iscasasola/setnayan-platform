@@ -120,7 +120,7 @@ import type { PapicChapter } from '@/lib/papic-chapter';
 import type { PapicCardInput } from '@/app/dashboard/[eventId]/_components/home-first-screen';
 import { LabShell } from '@/app/dev/_components/lab-shell';
 import { QrCard } from '@/app/_components/qr-card';
-import { renderUrlQrSvg } from '@/lib/qr';
+import { renderStyledUrlQrSvg, renderUrlQrSvg } from '@/lib/qr';
 import { ShareReferral } from '@/app/dashboard/[eventId]/refer/_components/share-referral';
 import { referralShareLink } from '@/lib/referrals';
 import MemoriesLoading from '@/app/dashboard/[eventId]/memories/loading';
@@ -501,12 +501,16 @@ export default async function HomeLab({
   if (q.view === 'qr') {
     const pairing = 'setnayan://crew-pair?event_id=lab&token=lab-sample';
     const join = 'https://setnayan.com/carmina/maria-jose/invite';
-    const [crewSvg, joinSvg] = await Promise.all([renderUrlQrSvg(pairing, 320), renderUrlQrSvg(join, 200)]);
+    const [crewSvg, joinSvg, inviteSvg] = await Promise.all([renderUrlQrSvg(pairing, 320), renderUrlQrSvg(join, 200), renderStyledUrlQrSvg(join, undefined, 320)]);
     return (
       <LabShell eventId={E}>
         <div className="mx-auto max-w-xl space-y-6">
           <div className="sn-frame">
             <QrCard svg={crewSvg} url={pairing} title="Crew pairing code" line="Your crew scans this in the Setnayan app to pair a camera to your event." filename="lab-crew.svg" saveOnly />
+          </div>
+          {/* Invite your guests: the guest's STYLED code on the card (`styled`: no extra mark, the round-capable slot). */}
+          <div className="sn-frame">
+            <QrCard svg={inviteSvg} url={join} title="Your invite link" note={<span className="max-w-[24rem] break-all text-sn-13 text-ink/60">{join}</span>} filename="lab-invite.svg" styled />
           </div>
           <div className="sn-frame">
             <QrCard svg={joinSvg} url={join} title="Print it, or show it at the door" line="Anyone who scans it gets a camera and shoots from your shared credits. No app, no sign-up." filename="lab-one-code.svg" />

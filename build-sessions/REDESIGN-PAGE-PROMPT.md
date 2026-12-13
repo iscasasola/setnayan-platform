@@ -112,6 +112,7 @@ controls — but not its bordered-card look (see step 0). Do not start from scra
 - Optional: also publish it as a Design canvas (see `canvas-version/` for the file shape).
 
 ## 8 · Check the order, then report
+Check DESIGN.md > Polish checklist before STATUS: ready.
 Before replying, ask yourself: does any block depend on a choice made below it? Is anything the
 user needs right now buried under something they already finished? Fix it.
 

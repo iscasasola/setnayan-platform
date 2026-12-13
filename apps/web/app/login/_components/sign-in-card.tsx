@@ -98,6 +98,8 @@ export type SignInCardProps = {
   nativeOAuth?: boolean;
   /** Route-only status banners; null/absent on the marketing overlay. */
   errorMessage?: string | null;
+  /** 🍎 A machine code under the banner for a Google / Apple sign-in that failed (lib/oauth-failure.ts). */
+  errorDetail?: string | null;
   /** Route-only: the door the account uses, from ?provider= (the in-place action carries its own). */
   provider?: KnownProvider | null;
   justSignedUpEmail?: string | null;
@@ -148,6 +150,7 @@ export function SignInCard({
   desktopOAuth,
   nativeOAuth = false,
   errorMessage = null,
+  errorDetail = null,
   provider = null,
   justSignedUpEmail = null,
   readyEmail = null,
@@ -305,6 +308,11 @@ export function SignInCard({
               name the button — and, on the phone shell where the buttons are
               hidden, where to find one. Never "wrong password". */}
           {shownProvider ? <> {providerNextStep(shownProvider, showOAuth)}</> : null}
+          {!inPlace && errorDetail ? (
+            <small className="mt-1 block opacity-70" data-sign-in-detail="">
+              Details: {errorDetail}
+            </small>
+          ) : null}
         </p>
       ) : null}
 

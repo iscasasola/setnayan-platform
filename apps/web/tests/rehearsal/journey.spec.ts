@@ -330,6 +330,13 @@ test('the launch-critical journey', async ({ browser }) => {
     const skip = page.getByRole('button', { name: 'Skip', exact: true }).first();
     if (await skip.isVisible().catch(() => false)) await skip.click();
   };
+  /* A first visit also opens with Look's editor risen; its own "Done — back to Look on the page" lowers it, and only
+     then does the toolbar show ✓ Done (the bar hides it while an editor is up). */
+  const lowerEditor = async (page: Page) => {
+    const close = page.locator('[data-stage-editor-close]:visible').first();
+    if (await close.isVisible().catch(() => false)) await close.click();
+    await expect(page.locator('[data-maker-apply] button:visible').first()).toBeVisible({ timeout: 30_000 });
+  };
 
   await walk.step('B · Event Hub', 'Open the Event Hub Maker', () => host, async (check) => {
     await host.goto(`${BASE}${eventUrl}/launch`);
@@ -342,6 +349,7 @@ test('the launch-critical journey', async ({ browser }) => {
     await expect(names).toBeVisible({ timeout: 45_000 });
     for (const name of FIXTURE.hostNames) await expect(names).toContainText(name);
     check(`its preview shows ${FIXTURE.hostNames.join(' & ')}`);
+    await lowerEditor(host);
     await expect(host.locator('[data-maker-apply] button:visible').first()).toBeDisabled();
     check('✓ Done is off — nothing is waiting');
   }, ['A · Host']);
@@ -365,6 +373,7 @@ test('the launch-critical journey', async ({ browser }) => {
     await host.goto(`${BASE}${eventUrl}/launch`);
     await expect(host.locator('[data-maker-shell]:visible').first()).toBeVisible({ timeout: 45_000 });
     await skipTour(host);
+    await lowerEditor(host);
     await expect(host.locator('[data-maker-apply-count]:visible').first()).toBeVisible({ timeout: 30_000 });
     await expect(host.locator('[data-maker-apply] button:visible').first()).toBeEnabled();
     check('✓ Done now shows a change waiting');

@@ -62,6 +62,7 @@ function bothOpen(over: Partial<DoorwayInput> = {}): DoorwayInput {
     guestToken: null,
     seatingSurfaceEnabled: true,
     seatingPublished: true,
+    venueRoomPosted: true,
     pabuyaRouteEnabled: true,
     enabledEgiftCount: 2,
     // The money-gift page's OWN visibility gate, which is not the one the

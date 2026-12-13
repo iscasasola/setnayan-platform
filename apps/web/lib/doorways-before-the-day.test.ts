@@ -85,6 +85,7 @@ function allOpen(over: Partial<DoorwayInput> = {}): DoorwayInput {
     guestToken: null,
     seatingSurfaceEnabled: true,
     seatingPublished: true,
+    venueRoomPosted: true,
     pabuyaRouteEnabled: true,
     enabledEgiftCount: 2,
     pabuyaViewerAllowed: true,

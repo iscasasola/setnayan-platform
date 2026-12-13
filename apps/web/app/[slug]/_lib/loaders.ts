@@ -1400,6 +1400,9 @@ export const loadDoorwayFacts = cache(
   ): Promise<{
     seatingSurfaceEnabled: boolean;
     seatingPublished: boolean;
+    /** 🏛 A room plan is posted (`event_floor_plan` has the event's row): `public_venue_scene` reads its seat rule through
+     *  that row, so without it the 3D room answers `{published:false}` even on the day. */
+    venueRoomPosted: boolean;
     pabuyaRouteEnabled: boolean;
     enabledEgiftCount: number;
     openWishCount: number;
@@ -1417,6 +1420,16 @@ export const loadDoorwayFacts = cache(
         ? fetchEgiftMethodsRead(admin, eventId, { enabledOnly: true })
         : Promise.resolve({ methods: [], read: true }),
     ]);
+    /* 🏛 THE 3D ROOM'S OWN SECOND QUESTION (walkthrough #9046 C4): `public_venue_scene` asks the seat rule THROUGH the
+       event's `event_floor_plan` row (`SELECT guests_may_see_seats(…) FROM event_floor_plan`), so a couple who only
+       added tables — no room plan row — gets "No 3D room for this event" behind a door that said "Walk the room in 3D".
+       Asked only when the seat rule already opens the room; a read that fails offers no door (never a dead end). */
+    let venueRoomPosted = false;
+    if (seatingPublished) {
+      const plan = await admin.from('event_floor_plan').select('event_id').eq('event_id', eventId).maybeSingle();
+      if (plan.error) logQueryError('loadDoorwayFacts.venueRoomPosted', plan.error, { event_id: eventId }, 'graceful_degrade');
+      venueRoomPosted = !plan.error && plan.data !== null;
+    }
     const enabledEgiftCount = egifts.methods.length;
     /* 🎁 The wish list's open wishes (owner 2026-10-08) — ONE count, event-level, asked at most
        once per render (`readOpenWishCount`), and SKIPPED ENTIRELY when a guest could not be
@@ -1429,6 +1442,7 @@ export const loadDoorwayFacts = cache(
     return {
       seatingSurfaceEnabled,
       seatingPublished,
+      venueRoomPosted,
       pabuyaRouteEnabled,
       enabledEgiftCount,
       openWishCount: openWishes ?? 0,

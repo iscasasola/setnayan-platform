@@ -73,6 +73,7 @@ export async function loadRoomLinks(input: {
     guestToken: input.guestToken ?? null,
     seatingSurfaceEnabled: facts.seatingSurfaceEnabled,
     seatingPublished: facts.seatingPublished && !partsOff.has('seat'),
+    venueRoomPosted: facts.venueRoomPosted,
     pabuyaRouteEnabled: facts.pabuyaRouteEnabled,
     enabledEgiftCount: partsOff.has('gifts') ? 0 : facts.enabledEgiftCount,
     pabuyaViewerAllowed: input.pabuyaViewerAllowed,

@@ -114,7 +114,7 @@ import {
   forecastForBooking,
   resolveBookingFeeStanding,
 } from '@/lib/booking-fee-disclosure.server';
-import { lockAgreeFeeHeld, lockAgreeGiftBuy, lockAgreeHalls, lockAgreeNotice, lockDeclineNotice } from '@/lib/lock-answer-notice';
+import { lockAgreeFeeHeld, lockAgreeGiftBuy, lockAgreeHalls, lockAgreeNotice, lockAgreePayHref, lockDeclineNotice } from '@/lib/lock-answer-notice';
 import { parseThreadView } from '@/lib/thread-view';
 import { VendorPaymentLive } from './_components/vendor-payment-live';
 import { customerCardHref, supplierThreadForward, supplierThreadNoticeSearch, supplierThreadPageHref } from '@/lib/upcoming-schedule-door';
@@ -213,6 +213,8 @@ type Props = {
     lock_agree?: string;
     /** `held` — the couple's news waits on the booking fee (`vendorAgreeToLock`). */
     fee?: string;
+    /** 💳 The fee the yes left (`payLaterHref`), so its Pay opens that fee's pay page. */
+    ref?: string;
     /** 🎁 What happened to the gift picked with the yes (`vendorAgreeToLock` → `booking_gift_pick`). */
     gift?: string;
     /** 🎁 `gift_needed` — the store door with the way back (`lockAgreeGiftBuy`). */
@@ -333,6 +335,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
     lockAgreeNotice(sp?.lock_agree, {
       competing: Number.isFinite(lockCompeting) ? lockCompeting : null,
       feeHeld: lockAgreeFeeHeld(sp?.fee),
+      payHref: lockAgreePayHref(sp?.ref),
       // RW-38: the live gate, so the notice claims a gate only when there is one.
       feeLocksEvent: lockAgreeFeeHeld(sp?.fee) ? await resolveFeeEnforcement() : false,
       halls: lockAgreeHalls(sp?.taken, sp?.free), giftBuy: lockAgreeGiftBuy(sp?.gift_buy), storeShell: await isStoreShellRequest(),

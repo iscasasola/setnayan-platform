@@ -5,7 +5,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { fetchDueFeeBills, FEE_BILLS_UNREADABLE } from '@/lib/booking-fee-disclosure.server';
 import { overdueTopUps } from '@/lib/booking-fee-top-up';
-import { vendorBookingFeePayPath } from '@/lib/vendor-booking-fees';
+import { feePayHref } from '@/lib/vendor-booking-fees';
 import { manilaToday } from '@/lib/std-views';
 import type { VendorProfileRow } from '@/lib/vendor-profile';
 import { MICROSITE_COLUMNS, micrositeFromRow } from '@/lib/vendor-microsite';
@@ -483,7 +483,7 @@ export async function loadCollectionsData(
     .then((bills) => {
       const out = new Map<string, string>();
       if (bills === FEE_BILLS_UNREADABLE) return out;
-      for (const b of overdueTopUps(bills, manilaToday())) if (b.eventId && !out.has(b.eventId)) out.set(b.eventId, vendorBookingFeePayPath(b.orderId));
+      for (const b of overdueTopUps(bills, manilaToday())) if (b.eventId && !out.has(b.eventId)) out.set(b.eventId, feePayHref(b));
       return out;
     })
     .catch((err) => {

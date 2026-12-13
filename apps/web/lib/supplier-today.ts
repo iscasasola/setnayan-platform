@@ -78,7 +78,7 @@ export type SupplierNextTarget =
   | { to: 'proposals' }
   | { to: 'contracts' }
   | { to: 'event-hub' }
-  | { to: 'fee'; orderId: string }
+  | { to: 'fee'; orderId: string; referenceCode?: string | null }
   | { to: 'payday' }
   | { to: 'customers' }
   | { to: 'dates' }
@@ -344,7 +344,7 @@ export function pickSupplierNext(input: SupplierNextInput): SupplierNext {
       title: input.fee.copy.headline,
       body: input.fee.copy.detail,
       action: 'Pay the fee',
-      target: { to: 'fee', orderId: input.fee.bill.orderId },
+      target: { to: 'fee', orderId: input.fee.bill.orderId, referenceCode: input.fee.bill.referenceCode ?? null },
     };
   }
   if (input.owedPhp !== null && input.owedPhp > 0) {

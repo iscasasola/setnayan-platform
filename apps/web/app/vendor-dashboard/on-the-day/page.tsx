@@ -100,7 +100,7 @@ import { ShopEmpty } from '../_components/kit';
 import { InfoTip } from '@/app/_components/info-tip';
 import { resolveEventFeeGates, type EventFeeGate } from '@/lib/vendor-event-fee-access.server';
 import { feeLockCopy } from '@/lib/event-access-stage';
-import { VENDOR_BOOKING_FEES_PATH, vendorBookingFeePayPath } from '@/lib/vendor-booking-fees';
+import { VENDOR_BOOKING_FEES_PATH, feePayHref } from '@/lib/vendor-booking-fees';
 import { formatCount } from '@/lib/format-number';
 import { isStoreShellRequest } from '@/lib/request-platform';
 import { ActionButton } from '@/components/action-button';
@@ -263,7 +263,7 @@ export default async function VendorOnTheDayPage({
     [...gates].flatMap(([eventId, gate]) => {
       if (gate.stage === 'unlocked') return [];
       const copy = feeLockCopy({ stage: gate.stage, owed: gate.access.owed, withheld: [], reason: gate.access.reason });
-      const payHref = gate.access.owed?.orderId ? vendorBookingFeePayPath(gate.access.owed.orderId) : VENDOR_BOOKING_FEES_PATH;
+      const payHref = gate.access.owed ? feePayHref(gate.access.owed) : VENDOR_BOOKING_FEES_PATH;
       return [[eventId, { headline: copy.headline, cta: copy.cta, payHref }]];
     }),
   );

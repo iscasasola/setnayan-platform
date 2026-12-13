@@ -100,11 +100,13 @@ export async function getLoginView(params: LoginSearchParams): Promise<LoginView
      sentence — so a link reading "/login?error=Your account is locked, call
      0917…" rendered a phishing line inside OUR sign-in card. It is mapped to
      one of a FIXED set of sentences here, before it reaches the render. */
-  const mapped = loginErrorFromParam(params.error);
+  const errorMessage = loginErrorFromParam(params.error);
   // 🍎 A Google / Apple sign-in that failed says WHICH door failed, never "check your email and password"
-  // (lib/oauth-failure.ts). A message we can name (rate limit, provider off) keeps its own words.
-  const failedProvider = mapped ? parseFailedProvider(params.failed) : null;
-  const errorMessage = failedProvider && mapped === GENERIC_SIGN_IN_ERROR ? oauthFailedWords(failedProvider) : mapped;
+  // (lib/oauth-failure.ts): another FIXED sentence, in place of the generic one only. A message we can name (rate
+  // limit, provider off) keeps its own words.
+  const failedProvider = errorMessage ? parseFailedProvider(params.failed) : null;
+  const shownErrorMessage =
+    failedProvider && errorMessage === GENERIC_SIGN_IN_ERROR ? oauthFailedWords(failedProvider) : errorMessage;
   const errorDetail = failedProvider ? oauthFailureDetail(params.error_code) : null;
   const provider = errorMessage ? parseProviderParam(params.provider) : null;
   // 🔒 These banners print the address back ("We sent a confirmation link to …"), so only a real email address is
@@ -140,7 +142,7 @@ export async function getLoginView(params: LoginSearchParams): Promise<LoginView
   return {
     linkExpired: params.link === LINK_EXPIRED_VALUE,
     door,
-    errorMessage,
+    errorMessage: shownErrorMessage,
     errorDetail,
     provider,
     justSignedUpEmail,

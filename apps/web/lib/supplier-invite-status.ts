@@ -172,3 +172,14 @@ export function ownLinkWords(status: StoredInviteStatus, businessName: string): 
       };
   }
 }
+
+/**
+ * 🔁 The record card's Send press, in words, by where the link stands (owner 13 Dec 2026: *"if I have sent the
+ * invitation and they have not clicked it, there is no way for me to send again"*). Every UNCLAIMED state can send:
+ * a link already out (sent · opened · declined · expired — the last two get a fresh link from the writer) says
+ * "Send again"; a link whose state could not be read says "Send invite". A joined supplier has no link on the card —
+ * it shows Review and approve instead.
+ */
+export function sendWord(key: SupplierInviteStatusKey | undefined | null): string {
+  return key === 'sent' || key === 'opened' || key === 'declined' || key === 'expired' ? 'Send again' : 'Send invite';
+}

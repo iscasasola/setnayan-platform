@@ -538,10 +538,10 @@ export function ClaimDoor({
           </p>
         )}
         <section data-claim-door-free="">
-          <p className="text-sn-13 font-semibold" style={{ color: 'var(--m-ink)' }}>
+          <p className="text-sn-md font-semibold" style={{ color: 'var(--m-ink)' }}>
             {CLAIM_FREE_HEAD}
           </p>
-          <ul className="mt-1.5 divide-y border-y text-sn-14" style={{ borderColor: 'var(--m-line)', color: 'var(--m-ink)' }}>
+          <ul className="mt-1.5 divide-y border-y text-sn-base" style={{ borderColor: 'var(--m-line)', color: 'var(--m-ink)' }}>
             {claimFreePerks(team ? null : record.inviterName).map((perk) => (
               <li key={perk} className="flex items-start gap-2 py-2" style={{ borderColor: 'var(--m-line)' }}>
                 <Check aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={2.25} style={{ color: 'var(--m-slate)' }} />

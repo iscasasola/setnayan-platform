@@ -128,7 +128,7 @@ export function HubSavedMarkView({
         <SavedMarkLine mark={mark} busy={busy} />
         {onUpdate ? <ActionButton tone="neutral" quiet icon={RefreshCw} label="Update now" onClick={onUpdate} /> : null}
         {note ? (
-          <p data-offline-note="" className="w-full text-center text-sn-13 font-semibold text-ink/60">
+          <p data-offline-note="" className="w-full text-center text-sn-md font-semibold text-ink/60">
             {note}
           </p>
         ) : null}

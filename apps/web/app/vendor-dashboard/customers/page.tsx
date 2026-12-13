@@ -1000,7 +1000,7 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
           {k === 'booked' ? <BookedMonthScope thisMonth={monthScoped} /> : null}
           {k === 'all' && unreadOnTop ? <ClientsUnreadRows rows={unreadClientRows} /> : null}
           {k === 'all' && !clientsUnread.measured ? (
-            <p role="status" className="pt-3 text-sn-13 text-warn" data-clients-unread-unread="">
+            <p role="status" className="pt-3 text-sn-md text-warn" data-clients-unread-unread="">
               Couldn&rsquo;t read which chats are unread. Reload the page to try again.
             </p>
           ) : null}
@@ -1145,13 +1145,13 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
       />
     ),
     unread: !clientsUnread.measured ? (
-      <p role="status" className="py-4 text-sn-13 text-warn" data-clients-unread-unread="">
+      <p role="status" className="py-4 text-sn-md text-warn" data-clients-unread-unread="">
         Couldn&rsquo;t read which chats are unread. Reload the page to try again.
       </p>
     ) : unreadClientRows.length > 0 ? (
       <ClientsUnreadRows rows={unreadClientRows} />
     ) : (
-      <p className="py-4 text-sn-14 text-[color:var(--m-slate-2)]" data-clients-unread-none="">
+      <p className="py-4 text-sn-base text-[color:var(--m-slate-2)]" data-clients-unread-none="">
         Every chat is read.
       </p>
     ),
@@ -1166,24 +1166,24 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
           incomplete={!threadsRead.complete}
         />
       ) : (
-        <p role="status" className="py-4 text-sn-13 text-warn">
+        <p role="status" className="py-4 text-sn-md text-warn">
           Couldn&rsquo;t read your archived chats. Reload the page to try again.
         </p>
       ),
     // A refused read says so; a read that found none says that, never an empty fold.
     notes: !keptNotesMeasured ? (
-      <p role="status" className="py-4 text-sn-13 text-warn">
+      <p role="status" className="py-4 text-sn-md text-warn">
         Couldn&rsquo;t read your kept notes. Reload the page to try again.
       </p>
     ) : keptNotes.length > 0 ? (
       <KeptNotesFold notes={keptNotes.map((n) => ({ noteId: n.note_id, body: n.body, createdAt: n.created_at }))} />
     ) : (
-      <p className="py-4 text-sn-14 text-[color:var(--m-slate-2)]" data-clients-notes-none="">
+      <p className="py-4 text-sn-base text-[color:var(--m-slate-2)]" data-clients-notes-none="">
         No notes kept. A note stays here when its event is deleted.
       </p>
     ),
     coordinating: !coordinating.measured ? (
-      <p role="status" className="py-4 text-sn-13 text-warn">
+      <p role="status" className="py-4 text-sn-md text-warn">
         Couldn&rsquo;t read the events you run. Reload the page to try again.
       </p>
     ) : coordinating.events.length > 0 ? (
@@ -1191,7 +1191,7 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
         <EventsYouRunRows events={coordinating.events} where="events" />
       </div>
     ) : (
-      <p className="py-4 text-sn-14 text-[color:var(--m-slate-2)]" data-clients-coordinating-none="">
+      <p className="py-4 text-sn-base text-[color:var(--m-slate-2)]" data-clients-coordinating-none="">
         No events you run. When a couple makes you their coordinator, the event shows here.
       </p>
     ),
@@ -1225,7 +1225,7 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
           columns={{ rest: 'No clients here yet. New inquiries and bookings show here, by date.' }}
           between={
             paydayIncomplete ? (
-              <p role="status" className="mb-2 text-sn-13 text-[color:var(--m-slate-2)]">
+              <p role="status" className="mb-2 text-sn-md text-[color:var(--m-slate-2)]">
                 Some payments couldn&rsquo;t load, so a client may show Booked while a payment is due. Reload the page to try
                 again.
               </p>

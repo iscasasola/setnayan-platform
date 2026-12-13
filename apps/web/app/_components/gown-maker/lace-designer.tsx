@@ -50,7 +50,7 @@ export function GownLaceDesigner({ design, onChoose, onWidth }: {
             type="button"
             aria-pressed={design.lace === l.id}
             onClick={() => onChoose('lace', l.id)}
-            className="sn-tile grid min-h-11 justify-items-center gap-1 p-2 text-sn-12 aria-pressed:ring-2 aria-pressed:ring-sn-accent"
+            className="sn-tile grid min-h-11 justify-items-center gap-1 p-2 text-sn-sm aria-pressed:ring-2 aria-pressed:ring-sn-accent"
             data-gown-lace-pick={l.id}
           >
             {l.id === 'none' ? <span className="grid aspect-square w-full place-items-center">None</span> : pics[l.id] ? <img src={pics[l.id]} alt="" className="aspect-square w-full rounded-md" /> : <span className="aspect-square w-full" />}
@@ -66,19 +66,19 @@ export function GownLaceDesigner({ design, onChoose, onWidth }: {
             ['laceBeads', 'Beads on the lace', GOWN_LACE_BEADS],
             ['laceFinish', 'Lace finish', GOWN_LACE_FINISHES],
           ] as const).map(([k, label, list]) => (
-            <div key={k} className="grid gap-1 text-sn-13">
+            <div key={k} className="grid gap-1 text-sn-md">
               <span>{label}</span>
               <PickMenu label={label} value={design[k] as string} options={list.map((o) => ({ key: o.id, label: o.label }))} onPick={(v) => onChoose(k, v)} dataAttr={`data-gown-lace-${k.toLowerCase()}`} className="w-full !min-h-11" />
             </div>
           ))}
-          <label className="flex items-center gap-3 text-sn-13">
+          <label className="flex items-center gap-3 text-sn-md">
             <span className="w-28 shrink-0">Motif width</span>
             <Slider label="Motif width" value={design.laceCm} min={lo} max={hi} step={step} onChange={onWidth} valueText={`${design.laceCm} cm`} data="gown-lace-cm" />
             <output className={SLIDER_VALUE}>{design.laceCm} cm</output>
           </label>
         </div>
       ) : null}
-      <p className="text-sn-12">You can also place motifs one by one: Place by hand, then Lace.</p>
+      <p className="text-sn-sm">You can also place motifs one by one: Place by hand, then Lace.</p>
     </section>
   );
 }

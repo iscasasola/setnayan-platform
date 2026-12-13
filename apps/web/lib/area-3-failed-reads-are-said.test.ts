@@ -50,11 +50,14 @@ test('L-08 · /live: refused counts draw "—"; an unread event row hides the mo
   assert.match(src, /\{eventError \? null : <FlashAutoWallToggle /);
 });
 
-test('L-08 · Live Watch: stats say "Couldn\'t read"; a refused grant read never offers Connect again', () => {
+test('L-08 · Live Watch: the price says "Couldn\'t read"; a refused grant read never offers Connect again', () => {
   const lib = read('lib/add-on-stats.ts');
   assert.match(lib, /readFailed: Boolean\(orderRes\.error \|\| totalRes\.error \|\| reviewRes\.error\),/);
   const src = read(`${D}/studio/live-studio-control/page.tsx`);
-  assert.equal((src.match(/caption: stats\.readFailed\s*\? 'Couldn’t read'/g) ?? []).length, 2);
+  // Phase 8 (the 16 Nov card): the rating and purchased tiles left with the App Store layout; the one number left is
+  // the price, and an unread price says so.
+  assert.doesNotMatch(src, /fetchAddOnStats/, 'the stats tiles came back without their honest captions');
+  assert.match(src, /const priceLabel = sku \? formatPhp\(sku\.price_php\) : 'Couldn’t read';/);
   assert.match(src, /\{grantUnread \? \(\s*<ReadRefusedNotice /);
 });
 

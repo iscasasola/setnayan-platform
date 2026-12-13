@@ -162,7 +162,7 @@ export default async function PapicCrewPage({ params }: Props) {
             <Link href={papicCrewPosterHref(eventId)} target="_blank" rel="noopener" className="flex min-h-14 items-center justify-between gap-3 py-2" data-papic-crew-poster="">
               <span className="flex items-center gap-3">
                 <Printer aria-hidden className="h-5 w-5 text-ink/60" strokeWidth={1.75} />
-                <span className="text-sn-15 font-semibold text-ink">Print the poster</span>
+                <span className="text-sn-lg font-semibold text-ink">Print the poster</span>
               </span>
               <ChevronRight aria-hidden className="h-5 w-5 text-ink/50" strokeWidth={2} />
             </Link>
@@ -170,8 +170,8 @@ export default async function PapicCrewPage({ params }: Props) {
                 resetting it there stops this poster too. The row says so, and opens it. */}
             <Link href={routes.dashboard.guests.invite(eventId)} className="flex min-h-14 items-center justify-between gap-3 py-2" data-papic-crew-reset="">
               <span className="min-w-0">
-                <span className="block text-sn-15 font-semibold text-ink">Reset this code</span>
-                <span className="block text-sn-12 text-ink/70">It is your invite link. Reset it in Invite your guests; a printed poster stops working.</span>
+                <span className="block text-sn-lg font-semibold text-ink">Reset this code</span>
+                <span className="block text-sn-sm text-ink/70">It is your invite link. Reset it in Invite your guests; a printed poster stops working.</span>
               </span>
               <ChevronRight aria-hidden className="h-5 w-5 shrink-0 text-ink/50" strokeWidth={2} />
             </Link>

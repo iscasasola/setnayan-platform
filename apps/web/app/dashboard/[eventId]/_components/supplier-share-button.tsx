@@ -75,6 +75,7 @@ export function SupplierShareButton({
   vendorName,
   iconOnly = false,
   prepareOnMount = false,
+  label,
 }: {
   eventId: string;
   vendorId: string;
@@ -83,6 +84,12 @@ export function SupplierShareButton({
   iconOnly?: boolean;
   /** Ask for the message and the card as soon as it is drawn (an opened record card). */
   prepareOnMount?: boolean;
+  /**
+   * 🔁 The word on the press, when the caller knows where the link stands — "Send again" for a link already sent
+   * (owner 13 Dec: *"if I have sent the invitation and they have not clicked it, there is no way for me to send
+   * again"*). The press is the same either way: the SAME live link, through the one writer.
+   */
+  label?: string;
 }) {
   const standIn = useContext(SupplierShareStandInCtx);
   const [ready, setReady] = useState<Ready | null>(null);
@@ -166,7 +173,7 @@ export function SupplierShareButton({
           // Download, which wears `Share` (save to the phone) — two identical icons, and the couple could not tell which
           // one sends the invite. It wears the guest card's own Send now, and it is also the resend: same link, again.
           icon={Send}
-          label={busy ? 'Getting it ready…' : iconOnly ? `Send ${vendorName} their invite` : 'Send invite'}
+          label={busy ? 'Getting it ready…' : (label ?? (iconOnly ? `Send ${vendorName} their invite` : 'Send invite'))}
           onClick={() => void press()}
           disabled={busy}
         />

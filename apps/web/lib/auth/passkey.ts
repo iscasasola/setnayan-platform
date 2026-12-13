@@ -82,6 +82,26 @@ async function deviceCanCheck(): Promise<boolean> {
   }
 }
 
+/**
+ * 🔎 WHAT THE LAST PASSKEY STEP REFUSED WITH (owner's iPhone test, 13 Dec 2026: "faceid login did not work", no words).
+ * A short code a person can read back to us ("auth: passkey_not_found", "browser: NotAllowedError"), shown in a small
+ * Details line under the plain words. Never a token or a key: only the auth server's error code / the browser's error
+ * name. `null` after a success.
+ */
+let lastDetail: string | null = null;
+export function lastPasskeyDetail(): string | null {
+  return lastDetail;
+}
+function noteAuth(error: unknown): void {
+  const e = error as { code?: unknown; status?: unknown; name?: unknown } | null;
+  const code = typeof e?.code === 'string' ? e.code : typeof e?.name === 'string' ? e.name : 'unknown';
+  lastDetail = `auth: ${code}${typeof e?.status === 'number' ? ` (${e.status})` : ''}`;
+}
+function noteBrowser(error: unknown): void {
+  const name = typeof error === 'object' && error !== null ? (error as { name?: unknown }).name : undefined;
+  lastDetail = `browser: ${typeof name === 'string' ? name : 'unknown'}`;
+}
+
 export const supabasePasskeys: PasskeyApi = {
   async available() {
     return passkeysOn() && (await deviceCanCheck());
@@ -89,49 +109,74 @@ export const supabasePasskeys: PasskeyApi = {
 
   async signIn() {
     try {
+      lastDetail = null;
       const auth = passkeyClient().auth;
       const start = await auth.passkey.startAuthentication();
-      if (start.error || !start.data) return 'failed';
+      if (start.error || !start.data) {
+        noteAuth(start.error ?? { code: 'no_options' });
+        return 'failed';
+      }
       let credential: Credential | null;
       try {
         credential = await navigator.credentials.get({
           publicKey: withFaceCheck(start.data.options as unknown as RequestOptionsJSON),
         });
       } catch (e) {
+        noteBrowser(e);
         const r = browserRefusal(e);
         return r === 'cancelled' ? 'cancelled' : 'failed';
       }
       const json = credential ? assertionJSON(credential as unknown as BrowserCredential) : null;
-      if (!json) return 'failed';
+      if (!json) {
+        lastDetail = 'browser: no_credential';
+        return 'failed';
+      }
       const done = await auth.passkey.verifyAuthentication({
         challengeId: start.data.challenge_id,
         credential: json as never,
       });
-      return !done.error && done.data?.session ? 'ok' : 'failed';
-    } catch {
+      if (done.error || !done.data?.session) {
+        noteAuth(done.error ?? { code: 'no_session' });
+        return 'failed';
+      }
+      return 'ok';
+    } catch (e) {
+      noteBrowser(e);
       return 'failed';
     }
   },
 
   async add() {
     try {
+      lastDetail = null;
       const auth = passkeyClient().auth;
       const start = await auth.passkey.startRegistration();
-      if (start.error || !start.data) return refusedUntilTheCode(start.error) ? 'needs-code' : 'failed';
+      if (start.error || !start.data) {
+        noteAuth(start.error ?? { code: 'no_options' });
+        return refusedUntilTheCode(start.error) ? 'needs-code' : 'failed';
+      }
       let credential: Credential | null;
       try {
         credential = await navigator.credentials.create({
           publicKey: forThisDevice(start.data.options as unknown as CreationOptionsJSON),
         });
       } catch (e) {
+        noteBrowser(e);
         return browserRefusal(e);
       }
       const json = credential ? registrationJSON(credential as unknown as BrowserCredential) : null;
-      if (!json) return 'failed';
+      if (!json) {
+        lastDetail = 'browser: no_credential';
+        return 'failed';
+      }
       const done = await auth.passkey.verifyRegistration({ challengeId: start.data.challenge_id, credential: json as never });
-      if (done.error) return refusedUntilTheCode(done.error) ? 'needs-code' : 'failed';
+      if (done.error) {
+        noteAuth(done.error);
+        return refusedUntilTheCode(done.error) ? 'needs-code' : 'failed';
+      }
       return 'ok';
-    } catch {
+    } catch (e) {
+      noteBrowser(e);
       return 'failed';
     }
   },

@@ -22,24 +22,22 @@
  */
 import { useEffect, useState } from 'react';
 import { Fingerprint, ScanFace } from 'lucide-react';
-import { supabasePasskeys, type PasskeyApi } from '@/lib/auth/passkey';
+import { lastPasskeyDetail, supabasePasskeys, type PasskeyApi } from '@/lib/auth/passkey';
 import { deviceCheckOf, PASSKEY_WORDS as W, type DeviceCheck } from '@/lib/auth/passkey-words';
 import { landingForAccount } from '@/lib/auth-confirm-link';
 import { safeNext } from '@/lib/safe-next';
 
 export function FaceIdSignIn({
   next,
-  onSignedIn,
   api = supabasePasskeys,
 }: {
   next: string;
-  /** In place: the card's own success seam (the same one a password sign-in uses). Absent: whole page. */
-  onSignedIn?: (landing: string | null) => void;
   api?: PasskeyApi;
 }) {
   const [check, setCheck] = useState<DeviceCheck | null>(null);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
+  const [detail, setDetail] = useState<string | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -60,17 +58,16 @@ export function FaceIdSignIn({
     const r = await api.signIn();
     if (r !== 'ok') {
       setBusy(false);
-      setSaid(r === 'cancelled' ? W.cancelled(check) : W.failed);
+      setSaid(r === 'cancelled' ? W.signInCancelled(check) : W.failed);
+      setDetail(lastPasskeyDetail());
       return;
     }
-    const to = landingForAccount(safeNext(next), null);
-    if (onSignedIn) {
-      setBusy(false);
-      onSignedIn(next === '/' ? to : null);
-    } else {
-      // Busy stays on: the page is leaving.
-      window.location.assign(to);
-    }
+    // 🔁 ALWAYS A WHOLE-PAGE LOAD, in place too (owner's iPhone test, 13 Dec 2026: the in-place sheet closed on the new
+    // session while the middleware's two-step gate redirected, and the two fought). The passkey client wrote the new
+    // session's cookies; the next request carries them, and the server (the gate, then the page) decides where it lands:
+    // a Face ID sign-in counts as the second step (Q4), and anything still owed goes to the code step, never a race.
+    // Busy stays on: the page is leaving.
+    window.location.assign(landingForAccount(safeNext(next), null));
   }
 
   const Icon = check === 'Face ID' || check === 'Face ID or fingerprint' ? ScanFace : Fingerprint;
@@ -79,6 +76,11 @@ export function FaceIdSignIn({
       {said ? (
         <p role="alert" className="hr-si-banner hr-si-banner--error" data-face-id-says="">
           {said}
+          {detail ? (
+            <small className="mt-sn-1 block opacity-70" data-face-id-detail="">
+              {W.details(detail)}
+            </small>
+          ) : null}
         </p>
       ) : null}
       <button type="button" className="hr-si-submit" onClick={() => void signIn()} disabled={busy} aria-busy={busy || undefined}>

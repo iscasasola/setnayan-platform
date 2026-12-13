@@ -178,6 +178,7 @@ export default async function VendorClaimPage({ params }: Props) {
         commissionPerk={supplierCommissionShort(feeSchedule)}
         claimHref={existingVendor ? signInUrl : signupUrl}
         claimLabel={existingVendor ? 'Sign in & claim' : 'Claim & sign up'}
+        existingHref={existingVendor ? null : signInUrl}
         decline={<DeclineForm token={invite.claim_token} />}
       />
     );

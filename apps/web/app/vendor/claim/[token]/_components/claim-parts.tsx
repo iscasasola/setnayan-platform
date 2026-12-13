@@ -169,6 +169,7 @@ export function TeamInviteDoor({
   commissionPerk,
   claimHref,
   claimLabel,
+  existingHref = null,
   decline,
 }: {
   businessName: string;
@@ -190,6 +191,12 @@ export function TeamInviteDoor({
   claimHref: string;
   /** "Claim & sign up", or "Sign in & claim" for an email that already runs a shop. */
   claimLabel: string;
+  /**
+   * 🔗 "I already have a shop" — sign in and fold this invite into the shop you run (`claim_ready_the_invited_shop`
+   * keeps the real shop). Shown whenever the invite's email did not already find the shop: an invite made with no
+   * email, or another address (owner GO 13 Dec 2026). null when the main button is already "Sign in & claim".
+   */
+  existingHref?: string | null;
   decline: ReactNode;
 }) {
   return (
@@ -260,6 +267,14 @@ export function TeamInviteDoor({
             label={claimLabel}
             href={claimHref}
           />
+          {existingHref ? (
+            <ActionButton
+              tone="neutral"
+              icon={<LogIn aria-hidden className="h-4 w-4" strokeWidth={1.9} />}
+              label="I already have a shop"
+              href={existingHref}
+            />
+          ) : null}
           {decline}
         </div>
         <p className="text-[13px] text-[color:var(--m-slate-2)]">

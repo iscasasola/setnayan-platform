@@ -24,17 +24,17 @@ export default function Loading() {
       <Screen label="Loading your memories" className="space-y-3 pb-24">
         {/* 📷 The Papic block. */}
         <div className="sn-frame space-y-3" data-memories-ghost-papic="">
-          <Ghost known="Papic" textClassName="text-sn-17 font-semibold text-ink" />
+          <Ghost known="Papic" textClassName="text-sn-xl font-semibold text-ink" />
           <Sk className="h-3.5 w-48 max-w-full rounded" />
           <div className="flex items-baseline gap-2">
             <Sk className="h-6 w-14 rounded" />
-            <Ghost known="credits left" textClassName="text-sn-13 text-ink/70" />
+            <Ghost known="credits left" textClassName="text-sn-md text-ink/70" />
           </div>
           <div className="flex flex-wrap gap-2" aria-hidden>
             {BUTTON_WORDS.map((word) => (
               <span
                 key={word}
-                className="inline-flex h-10 items-center rounded-full border border-[color:var(--sn-line)] px-4 text-sn-14 font-medium text-ink/60"
+                className="inline-flex h-10 items-center rounded-full border border-[color:var(--sn-line)] px-4 text-sn-base font-medium text-ink/60"
               >
                 {word}
               </span>
@@ -44,7 +44,7 @@ export default function Loading() {
 
         {/* The top row: Albums ▾ (it opens on All) · the count · ⚙. */}
         <div className="flex min-h-12 items-center gap-2" data-memories-ghost-top="">
-          <Ghost known="All" textClassName="min-w-0 text-sn-14 font-medium text-ink" />
+          <Ghost known="All" textClassName="min-w-0 text-sn-base font-medium text-ink" />
           <span className="flex min-w-0 flex-1 justify-center">
             <Sk className="h-3.5 w-24 rounded" />
           </span>

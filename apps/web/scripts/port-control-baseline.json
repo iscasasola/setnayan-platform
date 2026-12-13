@@ -9964,7 +9964,6 @@
     },
     "/dashboard/[eventId]/guests/invite": {
       "files": [
-        "dashboard/[eventId]/guests/invite/_components/invite-link.tsx",
         "dashboard/[eventId]/guests/invite/_components/invite-panel.tsx",
         "dashboard/[eventId]/guests/invite/_components/regenerate-qr-button.tsx",
         "dashboard/[eventId]/guests/invite/_components/share-link-panel.tsx",
@@ -9985,9 +9984,7 @@
         "ActionButton",
         "CopyButton",
         "GuestSetupRows",
-        "InviteLink",
         "Link",
-        "QrActions",
         "RegenerateInviteQrResult",
         "RegenerateQrButton",
         "ShareLinkPanel"
@@ -12183,8 +12180,6 @@
         "dashboard/[eventId]/studio/live-studio-control/page.tsx"
       ],
       "destinations": [
-        "/api/oauth/youtube/start?event_id=[seg]",
-        "/privacy"
       ],
       "actions": [
         "routes.dashboard.eventServices"
@@ -12192,15 +12187,9 @@
       "blocks": [
         "ActionButton",
         "AddOnStateCta",
-        "AppStoreLayout",
-        "ChoosePlanSheet",
-        "HostedChannelUpsell",
-        "InfoTip",
         "Link",
         "ReadRefusedNotice",
-        "SubmitButton",
-        "TryAgain",
-        "YoutubeChannelPanel"
+        "TryAgain"
       ]
     },
     "/dashboard/[eventId]/studio/live-studio-control/setup": {

@@ -184,6 +184,9 @@ function exportedTables(routeSrc: string): Set<string> {
  * exporting the row is itself unsafe. These are answers, not debt.
  */
 const DELIBERATE_EXCLUSIONS: Record<string, string> = {
+  // ── added 2026-12-13 (per-event booking-fee waiver, migration 20271386054196) ──
+  booking_fee_event_waivers:
+    'An admin decision about an EVENT (no booking fee on it). waived_by_user_id is the ADMIN who set it, an actor stamp, not the subject of the row; nothing here was typed by or is about the exporting person. The same change is in admin_audit_log.',
   // ── added 2026-12-01 (maker card on file, migration 20271374141552) ──
   vendor_payment_cards:
     'A SHOP’s saved card for maker auto-renew (the shop’s, not the person’s): Maya’s ids, the last four and the type — never a card number. added_by is the actor who saved it. The shop sees it on the maker’s Toolkit page.',

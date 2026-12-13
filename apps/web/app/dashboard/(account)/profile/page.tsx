@@ -87,6 +87,8 @@ import { PasswordField } from '@/app/_components/password-field';
 import { LEAKED_PASSWORD_MESSAGE } from '@/lib/password-strength';
 import { StayForm } from '@/app/_components/stay-form';
 import { TwoStepRow, type TwoStepFactorRow } from './_components/two-step-row';
+import { QuickSignInRow } from './_components/quick-sign-in-row';
+import { passkeysOn } from '@/lib/auth/passkey-flag';
 import { isStrongSession, readAssurance } from '@/lib/auth/assurance';
 import { twoStepSignInOn } from '@/lib/auth/two-step-flag';
 import { whoMayRemoveTwoStep } from '@/lib/auth/two-step-remove';
@@ -269,7 +271,7 @@ export default async function ProfilePage({ searchParams }: Props) {
   const twoStepFactors: TwoStepFactorRow[] = (user.factors ?? [])
     .filter((f) => f.factor_type === 'totp' && f.status === 'verified')
     .sort((a, b) => a.created_at.localeCompare(b.created_at))
-    .map((f) => ({ id: f.id, added: dayMonth(manilaDayOf(f.created_at)) ?? '' }));
+    .map((f) => ({ id: f.id, added: dayMonth(manilaDayOf(f.created_at)) ?? '', name: f.friendly_name ?? null }));
   // The row shows only when two-step sign-in is on, or this account already has an authenticator; otherwise the level
   // is not read at all (flag off = no extra auth-server read, review 4 › B3).
   const showTwoStep = twoStepSignInOn() || twoStepFactors.length > 0;
@@ -1248,9 +1250,13 @@ export default async function ProfilePage({ searchParams }: Props) {
                 factors={twoStepRead ? twoStepFactors : null}
                 since={twoStepFactors[0]?.added || null}
                 strong={twoStepStrong}
-                removeRule={whoMayRemoveTwoStep({ isAdmin: Boolean(isAdmin), holdsShopMoney: false })}
+                removeRule={whoMayRemoveTwoStep({ isAdmin: Boolean(isAdmin), holdsShopMoney: false, factorCount: twoStepFactors.length })}
               />
             ) : null}
+
+            {/* 🫆 Quick sign-in (Face ID / fingerprint passkeys; P1 / P1b): every account that signs in (Q5), behind the
+                passkey switch. The authenticator is handed down for the code Supabase asks before a change. */}
+            {passkeysOn() && !isAnon ? <QuickSignInRow factorIds={twoStepFactors.map((f) => f.id)} /> : null}
 
             <div className="sn-tile flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">

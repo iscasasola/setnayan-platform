@@ -122,7 +122,7 @@ export function DayOfModeBanner({ eventId, blocks, failed = false }: Props) {
       titleNode={
         <>
           Event day mode is active
-          {failed ? <ScheduleUnread /> : subdued === null ? null : <span className="block text-sn-13 font-normal text-ink/70">{subdued}</span>}
+          {failed ? <ScheduleUnread /> : subdued === null ? null : <span className="block text-sn-md font-normal text-ink/70">{subdued}</span>}
         </>
       }
     />

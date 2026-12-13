@@ -458,7 +458,11 @@ function ToolBody({ tool, scanners, booked }: { tool: SpecializedTool; scanners:
             Couldn&rsquo;t load your scanners just now. Close and open this again.
           </p>
         ) : scanners.length === 0 ? (
-          <p className="py-3 text-[13.5px] text-ink/70">Add a service first — each service has its own scanner.</p>
+          <div className="grid gap-3 py-3" data-scanner-no-service="">
+            <p className="text-[13.5px] text-ink/70">Add a service first — each service has its own scanner.</p>
+            {/* 🍩 The way to add one (day-of stubs walk, 13 Dec 2026) — the same door as the panel's off state above. */}
+            <ActionButton tone="info" icon={Layers} label="Your services" href={routes.vendorDashboard.services()} />
+          </div>
         ) : (
           <ul className="divide-y divide-ink/10">
             {scanners.map((s) => (

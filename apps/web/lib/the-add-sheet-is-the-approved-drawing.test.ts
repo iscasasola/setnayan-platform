@@ -52,7 +52,8 @@ describe('1 · the thumb row is the drawing’s `.bbar`', () => {
   // cannot see the classes it is meant to hold (measured: the first draft of this guard stayed green on `grid-cols-2`).
   const at = MODAL.indexOf('data-add-manual-thumb-row=""');
   assert.ok(at > 0, 'thumb row: anchor "data-add-manual-thumb-row" is gone — re-point this guard');
-  const row = MODAL.slice(MODAL.lastIndexOf('<div', at), MODAL.indexOf('</form>', at));
+  // The row now lives in the Sheet's `foot` (13 Dec: pinned outside the scroll), so it ends at the footer's own close.
+  const row = MODAL.slice(MODAL.lastIndexOf('<div', at), MODAL.indexOf('const recordFooter', 0) < 0 ? MODAL.indexOf('</form>', at) : MODAL.indexOf('\n  );', at));
 
   it('the pills keep their own width — no grid halves, nothing stretched', () => {
     assert.doesNotMatch(row, /grid-cols-2/, 'the thumb row is split into equal halves again');
@@ -68,9 +69,9 @@ describe('1 · the thumb row is the drawing’s `.bbar`', () => {
     assert.doesNotMatch(row, /tone="ok"/, 'green in the thumb row — green is only the Done that closes the dropdown');
   });
 
-  it('the row is frosted, full width', () => {
+  it('the row is frosted, full width — the Sheet’s own foot, outside the scroll (owner’s iPhone, 13 Dec)', () => {
     const foot = between(MODAL, 'data-record-sheet-footer=""', '>', 'footer');
-    assert.match(foot, /-mx-5/);
+    assert.match(MODAL, /foot=\{created \? undefined : recordFooter\}/, 'the action bar is back inside the scrolling body');
     assert.match(foot, /bg-cream\/\[0\.84\]/, 'the footer is opaque again');
     assert.match(MODAL, /backdropFilter: 'blur\(16px\) saturate\(1\.3\)'/);
   });

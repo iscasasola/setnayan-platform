@@ -43,6 +43,7 @@ const LAYOUTS = ['app/layout.tsx', 'app/dashboard/layout.tsx', 'app/dashboard/[e
  * would accept; a panel the couple taps belongs in MAKER_TOOLS instead.
  */
 const NOT_A_TOOL: Record<string, string> = {
+  'app/_components/face-id-offer-sheet.tsx': '"Sign in faster next time with Face ID?" (owner, 13 Dec 2026): fetched by the root layout\'s gate only on the first page after a sign-in, never by a tap in the Maker; nothing waits on it',
   'app/_components/date-sheet.tsx': "the one shared date sheet (Build 3 · Lane D part 1, 2026-11-09) — not a Maker panel YET: `DateRow` reaches its lazy door (`date-sheet-lazy.tsx`) but opens it only when a screen passes the opt-in `sheet` prop, and no Maker date row does — every Maker date still opens the bare calendar, so nothing in the Maker ever fetches it. When a Maker row adopts `sheet` (Lane D part 2), this line goes and the sheet joins MAKER_TOOLS, so its first tap never waits",
   'app/_components/guest-seat-map.tsx':"a guest card's \"As they'll see it\" seat preview (Seats S1d, owner 2026-11-01) — not a Maker panel: `guest-seat-preview.tsx` import()s it only when a SEATED guest's card draws its Seat Plan fold, and shows \"Reading their seat…\" until the seat read answers anyway; preloading it would put the map and the supplier card in the Maker's first load for every couple",
   'app/_components/wayfinding-map.tsx': "the same guest-card seat preview's inline map (Seats S1d) — loaded with the preview, only for a seated guest's card, behind its own \"Reading their seat…\" line; not a Maker panel",
@@ -116,6 +117,8 @@ const NOT_A_TOOL: Record<string, string> = {
   'app/_components/native-oauth-buttons.tsx': 'the sign-in card\'s Google/Apple buttons for the PHONE app only (lazy since 2026-10-18, `rd/google-login-same`) — rendered only in that shell and only on a signed-out card; the Maker is signed in',
   'lib/native-oauth.ts': 'the phone app’s Apple/Google sign-in (Capacitor bridge, Turnstile) — loaded on the sign-in tap inside the app only, never in the Maker; a web visitor must not download it (train 2026-10-04 e)',
   'lib/last-seen/client.ts': 'the last-seen store (a host’s kept Home/Guests/Suppliers/Schedule/Details pages) — warmed on idle by the event layout itself, not a Maker panel',
+  'app/login/_components/face-id-sign-in.tsx': "the sign-in card's Face ID / fingerprint button (passkeys, plan #8879 § 5, PR 4) — import()ed only when NEXT_PUBLIC_PASSKEYS_ENABLED is on and a signed-out card mounts; the Maker is signed in, nobody opens a sign-in card there, and preloading it would put it in every couple's first load; not a panel",
+  'app/login/_components/use-face-id-instead.tsx': "the code step's \"Use Face ID instead\" button (passkeys, plan #8879 § 5, PR 4) — import()ed only by the code step above, only when NEXT_PUBLIC_PASSKEYS_ENABLED is on; same reason as the code step: nothing in the Maker opens it; not a panel",
   'app/login/_components/code-step.tsx': "the two-step sign-in's six-digit code step (plan #8879 § 3.5, #8896) — the sign-in card the Maker's save door reaches import()s it only after a password sign-in on an account that has an authenticator, and draws the card's own wait until it answers; nothing in the Maker opens it, and preloading it would put it in every couple's first load; not a panel",
 };
 

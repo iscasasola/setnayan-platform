@@ -3596,6 +3596,11 @@ html.dark .home-reskin-ov.sn-signin-simple .hr-ov-card.sn-signin-terra,
 .home-reskin-ov.sn-signin-simple .hr-si-oauth :is(form, button) + :is(form, button) {
   margin-top: 8px;
 }
+/* 🫆 Face ID sits in its own row above Google · Apple (sign-in-card.tsx): the same 8 px between the two rows as
+   between the buttons inside one (owner, iPhone, 13 Dec 2026: it sat flush against "Continue with Apple"). */
+.home-reskin-ov.sn-signin-simple .hr-si-oauth + .hr-si-oauth {
+  margin-top: 8px;
+}
 .home-reskin-ov.sn-signin-simple .hr-si-oauth button {
   min-height: 48px;
   border-radius: var(--m-r-md);

@@ -240,7 +240,10 @@ describe('5 · a refusal says what did not save, then why — in view', () => {
     const save = src.indexOf("'Save changes'");
     assert.ok(footer > 0 && said > 0 && save > 0, 're-point this guard: footer / answer / Save not found');
     assert.ok(footer < said && said < save, 'the save answer left the pinned footer — on a phone it scrolls out of view again');
-    assert.match(src.slice(footer, footer + 160), /sticky bottom-0/, "the footer is no longer pinned");
+    // 📌 Pinned as the Sheet's own foot (outside the scroll, safe-area padded) — never `sticky` inside the body, which
+    // let the fields scroll beneath it on the owner's iPhone (13 Dec 2026).
+    assert.match(src, /foot=\{created \? undefined : recordFooter\}/, 'the footer is no longer pinned');
+    assert.doesNotMatch(src.slice(footer, footer + 200), /sticky bottom-0/, 'the footer is sticky inside the scroll again');
     assert.equal(src.split('role="alert"').length - 1 >= 1, true);
     // Only one place answers the save; a second copy above the footer is the old bug.
     assert.equal(src.split('{errorMsg}').length - 1, 1, 'the save answer is drawn in more than one place');

@@ -22,12 +22,15 @@ export function TwoStepEnrol({
   enrolment,
   onVerify,
   onRetry,
+  submitLabel = W.turnOn,
 }: {
   titleId: string;
   /** `null` while it starts; `'failed'` when Supabase would not start it. */
   enrolment: Enrolment | null | 'failed';
   onVerify: (code: string) => Promise<CodeOutcome>;
   onRetry: () => void;
+  /** "Turn on" for the first authenticator; "Add it" for another one. */
+  submitLabel?: string;
 }) {
   const ids = useId();
   const toast = useToast();
@@ -149,7 +152,7 @@ export function TwoStepEnrol({
             tone="brand"
             main
             icon={ShieldCheck}
-            label={W.turnOn}
+            label={submitLabel}
             waiting={!isSixDigits(code)}
             busy={busy ? W.checking : null}
             className="w-full"

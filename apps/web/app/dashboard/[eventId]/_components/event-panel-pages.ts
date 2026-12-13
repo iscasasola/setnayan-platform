@@ -46,7 +46,7 @@ export const EVENT_PANEL_PAGES: Partial<Record<EventPanelKey, PanelModules>> = {
   'studio/website-pro': { page: () => import('@/app/dashboard/[eventId]/studio/website-pro/page') },
   'studio/about/[addon]': { page: () => import('@/app/dashboard/[eventId]/studio/about/[addon]/page') },
   'orders/[orderId]': { page: () => import('@/app/dashboard/[eventId]/orders/[orderId]/page'), loading: () => import('@/app/dashboard/[eventId]/orders/[orderId]/loading') },
-  'studio/live-studio-control': { page: () => import('@/app/dashboard/[eventId]/studio/live-studio-control/page') },
+  'studio/live-studio-control': { page: () => import('@/app/dashboard/[eventId]/studio/live-studio-control/page'), loading: () => import('@/app/dashboard/[eventId]/studio/live-studio-control/loading') },
   'alaala/assignments': { page: () => import('@/app/dashboard/[eventId]/alaala/assignments/page'), loading: () => import('@/app/dashboard/[eventId]/alaala/assignments/loading') },
   'memories/download-all': { page: () => import('@/app/dashboard/[eventId]/memories/download-all/page') },
   'studio/photo-delivery': { page: () => import('@/app/dashboard/[eventId]/studio/photo-delivery/page'), loading: () => import('@/app/dashboard/[eventId]/studio/photo-delivery/loading') },

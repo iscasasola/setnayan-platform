@@ -69,3 +69,28 @@ rules. **Nothing here is a ruling.**
 | 9 | `HOUSE_TEMPLATES.md` (10 Nov) is stale against motion, Part I and K1–K5, and has no template for confirm, toast, skeleton, form rows, settings, print or admin. | The 25 house-template boards of 6 Dec (corpus, not yet approved). |
 | 10 | Long-press hold: the token is 350 ms; the 3 Dec multi-select drawing says "about 0.5 s". | 350 ms (`--sn-m-hold`, `duration.hold`). |
 | 11 | "Shop v10" (`spaces_final_screens_2026-11-19.html`) is cited as the public shop page but draws the supplier's own Shop tab. Which drawing is the public shop page? | None named. |
+
+## Polish checklist: check it before `STATUS: ready`
+
+Owner, 13 Dec 2026: these 17 rules are part of the template, and every page follows them. One rule per line, with
+how it reads in this system. A builder checks every changed screen at 375 px and 1440 px before the hand-over.
+
+| # | Rule | How it applies here |
+|---|---|---|
+| 1 | Fewer alignment lines: one stray edge is what looks off | Within a card, the icon, title, subtitle, list and button share **one left edge**; list items may add one inner text edge (2 lines, never 5). Spacing only from the 4 · 8 · 12 · 16 · 24 scale (`p-sn-*`, `gap-sn-*`), never a nudge like `ml-[3px]`. |
+| 2 | Meta tags + a preview image: it's what Google and group chats show | Every public page (`/`, the Event Hub `/[slug]`, the shop `app/v/[slug]`, invites `/i/[slug]`) exports `metadata` / `generateMetadata` with a real title ("Setnayan: one-line promise", or the event's own name), a real description, `openGraph.images` and `twitter.card: 'summary_large_image'`. An Event Hub uses the hosts' own photo and title where they have one. The root layout's brand card is a fallback, never the answer. |
+| 3 | Animate at 24 fps or more | Move only `transform` and `opacity`, timed by the `--sn-m-*` tokens. No JS loop that writes `width`, `height`, `top` or `left` each frame; no `transition-all`. |
+| 4 | All shades of one colour share its hue | A tint is the same token at a lower alpha (`bg-mulberry/10`, `rgb(var(--color-mulberry) / 0.12)`), a `color-mix` of it, or its numbered step (`--color-mulberry-600`, `-700`). Never a nearby hex picked by eye. |
+| 5 | Buttons on one line | `ActionButton` (`.ab`) holds `white-space: nowrap`. Labels are one or two words; when a row runs out of room, shorten the word or let `useFitRow` drop to the icon. Never let a button wrap. |
+| 6 | Eased gradients | DESIGN rule 1 still bans decorative gradients. A working fade (a scrim over a photo, a scroll edge) uses `--sn-scrim` or three or more eased stops to the same colour at alpha 0 (`rgb(var(--color-page) / 0)`), never a two-stop ramp across a large area. |
+| 7 | Slashed zeros where 0 vs O matters | Codes, refs and IDs (`S89…`, payment references, promo codes) are set in DM Mono (`--font-editorial-mono`), the one shipped face with a slashed zero, with `slashed-zero tabular-nums`. Space Mono (`font-mono`) and Hanken draw 0 and O alike: never for an ID. Every amount and count is `tabular-nums`. |
+| 8 | Fade overlapping things as a group | Put `opacity` and its transition on the parent of an avatar stack, photo pile or icon-on-badge, never on each child, so overlaps never show through. |
+| 9 | Highlights stick out | A selected or active item changes two things: the accent fill or ink (`--color-mulberry` / `--color-toggle`) and the weight or a check mark, plus `aria-current` / `aria-pressed` / `aria-selected`. A faint wash alone is not a highlight. `PillSelector`, `PickMenu` and the switch already do this. |
+| 10 | Use our design system | Tokens only: `--color-*` by job, `text-sn-*`, `--m-r-*`, `--sn-m-*`, the space scale. No hex, no `text-[Npx]`, no one-off radius (`lint:type-scale`, `lint:radius`, `lint:no-card`). |
+| 11 | Keep the focus ring | `app/globals.css` (A11Y-1) draws the house ring on every `:focus-visible`. Never `outline-none` unless the same class string puts a visible ring back (`focus-visible:ring-2 focus-visible:ring-mulberry`). |
+| 12 | Nothing scrolls sideways at 375 px | Flex and grid children holding text get `min-w-0`; widths are `max-w-*`, never a fixed `w-[Npx]` wider than 343 px; long words `break-words`. Check that `document.documentElement.scrollWidth` is 375. |
+| 13 | No thin small text: thin strokes vanish at small sizes | No weight under 400 below about 20 px (`font-light`, `font-thin`, `font-extralight` only from `text-sn-3xl` up), and never a thin weight on a photo or texture. `text-sn-3xs` / `text-sn-2xs` are for badges and micro-labels only. |
+| 14 | Urgency in words, not only colour: not everyone can see red | State it in words plus an icon ("⚠ Past due", "Due in 2 days", "1 seat left") and promote the action (a filled `ActionButton`, "Pay now"). A red date or a dot alone fails; colour is the second signal. |
+| 15 | Full screens in `svh`: hiding the address bar moves nothing | Full-height heroes and screens use `svh` (`min-h-svh`, `100svh`), which stays still while the iOS bar hides. `dvh` only where the content must track the bar. Never `h-screen`, `min-h-screen` or `100vh`. |
+| 16 | Tint shadows on colour: grey shadows look dirty on colour | Shadows stay on floating layers (DESIGN rule 4). On a coloured surface the shadow takes that surface's hue (a darker shade of it, lower alpha), never grey or black. |
+| 17 | Hang the quote marks, so every line starts on one edge | In a pull quote the opening “ sits outside the text column: `hanging-punctuation: first`, with a negative `text-indent` of about -0.4em (tuned to the face) where it is not supported. |

@@ -307,3 +307,9 @@ ac8fe3716e5d1597f18ceef498b2e1a92a20df2a:apps/web/lib/auth/signed-out-elsewhere-
 # hex string to draw the save-only QR card, never a real pairing token. The next commit replaced it with
 # `token=lab-sample`; this pins the introducing commit, since gitleaks-action scans every commit in the PR range.
 79e4fcde00b6027666edf851cdb4ce632b79c60d:apps/web/app/dev/home-lab/page.lab.tsx:generic-api-key:493
+#
+# The rehearsal fixture's written-out tour key list (`apps/web/tests/rehearsal/fixture.ts`, PR #9046): names such as
+# 'guest_papic_camera_v2' are onboarding tour keys held equal to TOUR_KEYS by lib/rehearsal-sees-every-tour.test.ts,
+# not credentials. Pinned to the introducing commit.
+47b364ab5e477f1f9cc747062b5331c45050709a:apps/web/tests/rehearsal/fixture.ts:generic-api-key:40
+47b364ab5e477f1f9cc747062b5331c45050709a:apps/web/tests/rehearsal/fixture.ts:generic-api-key:53

@@ -61,6 +61,10 @@ const LIVE_STUDIO_PAGE = 'app/dashboard/[eventId]/studio/live-studio-control/pag
 const LEGACY_SETUP = 'app/dashboard/[eventId]/studio/panood/setup/page.tsx';
 const DISCONNECT_ROUTE = 'app/api/oauth/youtube/disconnect/route.ts';
 const DISCONNECT_ENDPOINT = '/api/oauth/youtube/disconnect';
+// 🧭 Phase 8 (owner Q35, 8 Dec 2026): the disconnect form is one shared piece, mounted on the Live Watch page (where
+// /privacy says it is) and in the control room's channel step, where Connect lives now.
+const YOUTUBE_DISCONNECT = 'app/_components/live-studio/youtube-disconnect.tsx';
+const CONTROL_ROOM = 'app/panood/control/[eventId]/page.tsx';
 
 /* ── 0 · NON-VACUITY ──────────────────────────────────────────────────────────
    Every assertion below is a `match` against file text. If a path stops resolving
@@ -75,6 +79,8 @@ test('NON-VACUITY — every file these assertions rest on exists and has content
     LIVE_STUDIO_PAGE,
     LEGACY_SETUP,
     DISCONNECT_ROUTE,
+    YOUTUBE_DISCONNECT,
+    CONTROL_ROOM,
   ]) {
     assert.ok(existsSync(abs(p)), `${p} is missing — this suite would pass by reading nothing`);
     assert.ok(repoFile(p).length > 400, `${p} is a stub — assertions against it prove nothing`);
@@ -201,24 +207,28 @@ test('⭐ THE HOST CAN STILL REVOKE THEIR OWN GOOGLE ACCOUNT', () => {
 
   // And something a couple can actually reach posts to it. The Live Studio detail
   // page is the surface the surviving Studio card opens, so that is where it lives.
-  const page = repoFile(LIVE_STUDIO_PAGE);
+  const form = repoFile(YOUTUBE_DISCONNECT);
   assert.match(
-    page,
+    form,
     new RegExp(DISCONNECT_ENDPOINT.replace(/\//g, '\\/')),
-    'Live Studio offers no way to disconnect the connected Google account',
+    'the shared disconnect piece does not post to the disconnect route',
   );
   assert.match(
-    page,
+    form,
     /name="event_id"/,
     'the disconnect form posts no event_id — the route 400s without it',
   );
+  // And it is MOUNTED where a couple can reach it: the Live Watch page (/privacy names it) and the channel step.
+  for (const p of [LIVE_STUDIO_PAGE, CONTROL_ROOM]) {
+    assert.match(repoFile(p), /<YoutubeDisconnect eventId=\{eventId\} \/>/, `${p} no longer mounts the way out`);
+  }
 });
 
 test('the revoke control does not depend on the retired page to be reachable', () => {
   // The whole failure this file guards: the ONLY disconnect form used to be on the
   // legacy Cast setup screen. Prove at least one surface OUTSIDE that tree carries
   // it, so retiring the Cast tree later cannot silently take it away again.
-  const outside = [LIVE_STUDIO_PAGE].filter((p) =>
+  const outside = [YOUTUBE_DISCONNECT].filter((p) =>
     repoFile(p).includes(DISCONNECT_ENDPOINT),
   );
   assert.ok(
@@ -231,8 +241,9 @@ test('the new connect door respects pool-only, exactly as the old ones do', () =
   // Same compliance boundary lib/live-studio-pool-only.test.ts pins on the legacy
   // setup page and the controller: when Setnayan supplies the channel there is
   // nothing for the couple to connect, and /api/oauth/youtube/start answers 409. A
-  // Connect button here without that check would be a third fake door.
-  const page = repoFile(LIVE_STUDIO_PAGE);
+  // Connect button here without that check would be a third fake door. Connect lives in the control room's channel
+  // step since Phase 8 (owner Q35), so that is the door held here.
+  const page = repoFile(CONTROL_ROOM);
   assert.match(page, /liveStudioPoolOnly\(\)/, 'the new Connect button ignores pool-only');
   // 2026-09-02: the wording now depends on hosted-channel ownership (see
   // the-hosted-channel-is-an-add-on.test.ts) — every surface routes through the

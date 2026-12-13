@@ -290,7 +290,7 @@ export function ThemeSetCards({
                   </span>
                 ) : null}
               </button>
-              <span className={`mt-1 flex items-center gap-1 text-sn-12 ${on ? 'font-semibold text-terracotta' : 'text-ink/70'}`}>
+              <span className={`mt-1 flex items-center gap-1 text-sn-sm ${on ? 'font-semibold text-terracotta' : 'text-ink/70'}`}>
                 <span className="truncate">{t.name}</span>
                 <ProMark tier={t.tier} ownsPro={ownsPro} storeShell={storeShell} />
               </span>
@@ -301,7 +301,7 @@ export function ThemeSetCards({
       <div className="flex flex-wrap items-center gap-2">
         <ActionButton tone="neutral" icon={RotateCcw} label="Play again" onClick={set.replay} data-theme-set-replay="" />
         {isTheirs ? (
-          <span className="inline-flex min-h-11 items-center gap-1.5 text-sn-13 font-semibold text-ink/70" data-theme-set-theirs="">
+          <span className="inline-flex min-h-11 items-center gap-1.5 text-sn-md font-semibold text-ink/70" data-theme-set-theirs="">
             <Check aria-hidden className="h-4 w-4" strokeWidth={2} />
             Your theme
           </span>
@@ -318,7 +318,7 @@ export function ThemeSetCards({
         ) : null}
       </div>
       {pick.error ? (
-        <p role="alert" className="text-sn-12 text-danger-700">
+        <p role="alert" className="text-sn-sm text-danger-700">
           {pick.error}
         </p>
       ) : null}

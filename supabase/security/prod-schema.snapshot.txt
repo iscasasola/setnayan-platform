@@ -7,10 +7,10 @@
 # migrations in [ledger] below and asserts the result matches [columns]
 # AND that the same columns are NOT NULL on both sides ([notnull]).
 #
-# ledger: 2103
-# tables: 574
-# columns: 6937
-# notnull: 4168
+# ledger: 2107
+# tables: 575
+# columns: 6941
+# notnull: 4170
 [ledger]
 20260512000000
 20260513000000
@@ -2114,7 +2114,11 @@
 20271384865798
 20271385222100
 20271385482513
+20271385637423
 20271386004415
+20271386054196
+20271386057593
+20271386296117
 [columns]
 account_deletion_requests.admin_note
 account_deletion_requests.created_at
@@ -2396,6 +2400,10 @@ booking_fee_event_import_slots.created_at
 booking_fee_event_import_slots.event_id
 booking_fee_event_import_slots.imported_at
 booking_fee_event_import_slots.vendor_profile_id
+booking_fee_event_waivers.created_at
+booking_fee_event_waivers.event_id
+booking_fee_event_waivers.reason
+booking_fee_event_waivers.waived_by_user_id
 booking_fee_ledger.attribution
 booking_fee_ledger.attribution_frozen_at
 booking_fee_ledger.attribution_thread_id
@@ -9211,6 +9219,8 @@ booking_fee_event_import_slots.created_at
 booking_fee_event_import_slots.event_id
 booking_fee_event_import_slots.imported_at
 booking_fee_event_import_slots.vendor_profile_id
+booking_fee_event_waivers.created_at
+booking_fee_event_waivers.event_id
 booking_fee_ledger.attribution
 booking_fee_ledger.created_at
 booking_fee_ledger.fee_paid_total_centavos

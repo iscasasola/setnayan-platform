@@ -37,7 +37,7 @@ export const ADMIN_1_TOPICS: AdminHelpTopic[] = [
         // lib/admin/admin-tabs.ts ADMIN_TABS, ADMIN_AVATAR_ROWS; app/admin/admin-routes-all-have-a-tab.test.ts; lib/admin/admin-predicate.ts isAdminProfile; lib/admin/require-admin.ts
         slug: 'admin-five-tabs',
         title: 'How is the console laid out today?',
-        body: 'Five tabs — Work, Money, People, Catalogue and Insights — each with a page picker (Page · View ▾), plus the avatar menu (Secrets & integrations, Email delivery, Switches, Business & compliance). Team & permissions and Admin log are listed but not built yet. Anyone who is internal, a team member or an admin account gets in; everyone else gets a 404.',
+        body: 'Five tabs — Work, Money, People, Catalogue and Insights — each with a page picker (Page · View ▾), plus the avatar menu (Maintenance & integrations, Email delivery, Switches, Business & compliance). Team & permissions and Admin log are listed but not built yet. Anyone who is internal, a team member or an admin account gets in; everyone else gets a 404.',
       },
       {
         // app/admin/work/page.tsx (AdminWorkLanding); lib/admin/queue-counts.ts ADMIN_QUEUE_META slaHours; admin-tab-rows.tsx COUNT_REFUSED

@@ -121,7 +121,7 @@ export const ADMIN_2_TOPICS: AdminHelpTopic[] = [
         // app/admin/secrets ("Save key", "Mark rotated", "Redeploy production"); /admin/integrations
         slug: 'admin-rotate-a-key',
         title: 'How do I rotate a key or turn on an integration?',
-        body: 'Avatar › Secrets & integrations: save the new key, Mark rotated, then Redeploy production — no key is ever shown back. Integrations holds email, AI, payments and sign-in providers.',
+        body: 'Avatar › Maintenance & integrations: save the new key, Mark rotated, then Redeploy production — no key is ever shown back. Renewals (the Apple membership and certificates, the domain) each have a due date, a How to do this guide and Mark done. Integrations holds email, AI, payments and sign-in providers.',
       },
       {
         // Catalogue › Website (/admin/studio?tab=website; is_enabled, order)

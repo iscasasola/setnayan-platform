@@ -1,9 +1,10 @@
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { InfoTip } from '@/app/_components/info-tip';
+import { formatCount } from '@/lib/format-number';
 import { TemplateFail, TemplateRow, TemplateRows, TemplateSection, TEMPLATE_SUBLINE } from '@/app/_components/template-rows';
 import { AvatarScreen, ConfirmLines } from '../_components/avatar-screen';
 import { ConfirmButton } from '../_components/avatar-confirm';
-import { AppleSecretReminder } from '../_apple-secret-reminder';
+import { Fold } from '@/app/_components/fold';
 import { requireAdmin } from '@/lib/admin/require-admin';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { encryptionKeyStatus } from '@/lib/encryption';
@@ -15,22 +16,22 @@ import {
   consoleColumnsForSecret,
   type SecretDef,
 } from '@/lib/secrets/rotation-registry';
-import {
-  computeStatus,
-  formatAge,
-  isAlarming,
-  resolveLastRotated,
-  type SecretStatus,
-} from '@/lib/secrets/status';
-import { envUpdatedAtMap, listProjectEnvMeta, vercelEnvConfigured } from '@/lib/vercel-env';
+import { buildMaintenanceRows, dueLabel, isAlarming, type MaintenanceRow as Computed } from '@/lib/secrets/status';
+import { readMaintenanceInputs } from '@/lib/secrets/maintenance.server';
+import { readMaintenanceGuide } from '@/lib/maintenance-guide.server';
+import { envUpdatedAtMap } from '@/lib/vercel-env';
 import { SecretRow } from './_components/secret-row';
+import { MaintenanceRow } from './_components/maintenance-row';
+import { MaintenanceGuide } from './_components/maintenance-guide';
 import { EncryptionKeyCard } from './_components/encryption-key-card';
 import { redeployProduction } from './actions';
 
-// Secrets & Rotation board.
+// Admin › Maintenance (was "Secrets & Rotation"; owner 13 Dec 2026: "one place for all maintenance").
 //
-// One place to answer: what secrets does Setnayan hold, where does each live,
-// how old is it, and how do I replace it — without opening Vercel. Vercel-stored
+// One list of everything that runs out or renews. The secrets: what Setnayan holds, where each lives,
+// how old it is, and how do I replace it — without opening Vercel. The renewals (group 'renewals'): the Apple
+// sign-in secret the monthly job renews, the Apple membership and certificates, the domain, one-time clean-ups —
+// each a name, a status dot, a due date and its plain-words guide (docs/maintenance/). Vercel-stored
 // secrets are written through the REST API (write-only: the value goes out, and
 // the API can never hand it back); DB-stored secrets are pasted inline and saved
 // through the Integrations console's own write layer (lib/integrations/write.ts
@@ -47,7 +48,7 @@ import { redeployProduction } from './actions';
 // edit that adds "just show the first 4 characters" breaks it.
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Secrets & rotation · Admin' };
+export const metadata = { title: 'Maintenance · Admin' };
 
 const ENCRYPTION_KEY_ID = 'encryption_key';
 
@@ -75,15 +76,12 @@ export default async function AdminSecretsPage({
   const savedKeyCount = keys === '2' ? 2 : 1;
 
   const now = new Date();
-  const vercelWritable = vercelEnvConfigured();
 
   const admin = createAdminClient();
-  const [rotationRes, envRes, presence, resendRes] = await Promise.all([
-    admin.from('platform_secret_rotations').select('secret_id, last_rotated_at, note'),
-    // Metadata only — listProjectEnvMeta() strips every value before returning.
-    vercelWritable
-      ? listProjectEnvMeta()
-      : Promise.resolve({ ok: false as const, status: 0, error: 'vercel_not_configured' }),
+  const guideSlugs = [...new Set(SECRET_REGISTRY.flatMap((d) => (d.guide ? [d.guide] : [])))];
+  const [{ rotationRes, envRes, vercelWritable }, presence, resendRes, guideReads] = await Promise.all([
+    // The rotation log + the Vercel env listing (metadata only) — the SAME read the admin-home line uses.
+    readMaintenanceInputs(),
     // { [column]: boolean } — presence only; the ciphertext never enters this
     // render tree (same defence the Integrations console uses).
     getSecretPresenceMapMeasured(),
@@ -96,7 +94,10 @@ export default async function AdminSecretsPage({
       .select('resend_api_key_enc')
       .eq('id', 1)
       .maybeSingle(),
+    // Each row's plain-words guide (docs/maintenance/<guide>.md), read once per file.
+    Promise.all(guideSlugs.map(async (slug) => [slug, await readMaintenanceGuide(slug)] as const)),
   ]);
+  const guideBySlug = new Map(guideReads);
 
   /* 🚨 A REFUSED READ SAID EVERY SECRET WAS UNSET AND NEVER ROTATED (admin
      audit 2026-09-30, row 35). Presence that couldn't be read now answers
@@ -112,18 +113,6 @@ export default async function AdminSecretsPage({
         ...presence.map,
         resend_api_key_enc: Boolean(resendRes.data?.resend_api_key_enc),
       };
-
-  const rotationBySecretId = new Map<string, { at: Date; note: string | null }>();
-  for (const row of (rotationRes.data ?? []) as {
-    secret_id: string;
-    last_rotated_at: string;
-    note: string | null;
-  }[]) {
-    const at = new Date(row.last_rotated_at);
-    if (!Number.isNaN(at.getTime())) {
-      rotationBySecretId.set(row.secret_id, { at, note: row.note });
-    }
-  }
 
   const envUpdatedAt = envRes.ok ? envUpdatedAtMap(envRes.data) : {};
 
@@ -151,25 +140,16 @@ export default async function AdminSecretsPage({
     return null;
   }
 
-  type Row = {
-    def: SecretDef;
-    status: SecretStatus;
-    ageLabel: string;
-    configured: boolean | null;
-  };
-  const rows: Row[] = SECRET_REGISTRY.map((def) => {
-    const lastRotatedAt = resolveLastRotated(
-      def,
-      rotationBySecretId.get(def.id)?.at ?? null,
-      envUpdatedAt,
-    );
-    return {
-      def,
-      status: computeStatus(def, lastRotatedAt, now),
-      ageLabel: formatAge(lastRotatedAt, now),
-      configured: isConfigured(def),
-    };
-  });
+  // THE ONE STATUS COMPUTATION (lib/secrets/status.ts) — the admin-home line counts the very same rows.
+  const rows: (Computed & { configured: boolean | null })[] = buildMaintenanceRows(
+    SECRET_REGISTRY,
+    (rotationRes.data ?? []) as { secret_id: string; last_rotated_at: string | null; note: string | null }[],
+    envUpdatedAt,
+    now,
+  ).map((r) => ({ ...r, configured: isConfigured(r.def) }));
+
+  /** A row's guide, drawn inside it. */
+  const guideFor = (def: SecretDef) => (def.guide ? (guideBySlug.get(def.guide) ?? null) : null);
 
   const alarming = rows.filter((r) => isAlarming(r.status));
   const dueSoon = rows.filter((r) => r.status === 'due-soon');
@@ -211,10 +191,12 @@ export default async function AdminSecretsPage({
       {/* The page starts at its content. ⚖ The sentence survives inside the ⓘ: values here are WRITE-ONLY. Somebody
           hunting for a key they already hold needs to be told this screen can never show it to them, rather than
           concluding the page is broken. */}
-      <PageMasthead title="Secrets & rotation" />
+      <PageMasthead title="Maintenance" />
       <p className={`flex min-h-11 items-center ${TEMPLATE_SUBLINE}`}>
-        <InfoTip label="Write-only" align="start" labelClassName="text-[14px] font-semibold text-ink">
-          Every key Setnayan holds — where it lives, how old it is, and how to replace it. Values are write-only: you can
+        <InfoTip label="Secrets and renewals" align="start" labelClassName="text-[14px] font-semibold text-ink">
+          Everything that runs out or renews, in one list: every key Setnayan holds — where it lives, how old it is, and
+          how to replace it — and the renewals (the Apple sign-in secret, the Apple membership and certificates, the
+          domain), each with its due date and a plain-words guide under &ldquo;How to do this&rdquo;. Values are write-only: you can
           set a new one here, but nothing on this page can ever show you the current one. A value you paste goes
           straight to Vercel’s encrypted store (or to Setnayan’s encrypted secrets table) and is never read back, logged,
           or shown again — so if you lose a value, mint a new one at the provider rather than looking for it here.
@@ -224,13 +206,13 @@ export default async function AdminSecretsPage({
       {/* ── Alarm line ───────────────────────────────────────────────────── */}
       {rotationsUnread ? (
         <TemplateFail retryHref="/admin/secrets" data="rotations-unread">
-          Couldn&rsquo;t load this — refresh to try again. The rotation dates below are not known, so no secret is shown
-          as overdue or as fine.
+          Couldn&rsquo;t load this — refresh to try again. The dates below are not known, so nothing is shown as
+          overdue or as fine.
         </TemplateFail>
       ) : alarming.length > 0 ? (
         <div role="alert" data-secrets-alarm="" className="py-2 text-[14px] text-[rgb(var(--color-danger))]">
           <b>
-            {alarming.length} secret{alarming.length === 1 ? '' : 's'} need{alarming.length === 1 ? 's' : ''} attention
+            {formatCount(alarming.length)} item{alarming.length === 1 ? '' : 's'} need{alarming.length === 1 ? 's' : ''} attention
           </b>{' '}
           ·{' '}
           {alarming.map((r, i) => (
@@ -239,13 +221,18 @@ export default async function AdminSecretsPage({
               <a href={`#${r.def.id}`} className="underline underline-offset-2">
                 {r.def.label}
               </a>{' '}
-              — {r.status === 'overdue' ? 'past its rotation window' : 'never recorded'}
+              —{' '}
+              {r.status === 'overdue'
+                ? 'past its window'
+                : r.status === 'failed'
+                  ? 'the last run failed'
+                  : 'never recorded'}
             </span>
           ))}
         </div>
       ) : (
         <p role="status" className="py-2 text-[14px] text-[rgb(var(--color-ok))]">
-          Every scheduled secret is inside its rotation window.
+          Everything scheduled is inside its window.
         </p>
       )}
 
@@ -299,9 +286,6 @@ export default async function AdminSecretsPage({
         ) : null}
       </TemplateSection>
 
-      {/* ── Waiting: the dated Apple renewal, from Dec 8 (renders nothing before) ── */}
-      <AppleSecretReminder />
-
       {/* ── Integrations: the feature setup around a key ─────────────────── */}
       <TemplateSection label="Integrations" tip="The console keeps the feature setup around a key — redirect URIs, Page/IG ids, the AI paywall card, Verify buttons. Every key is still pasted here or there through the same encrypted write.">
         <TemplateRows>
@@ -326,16 +310,39 @@ export default async function AdminSecretsPage({
         return (
           <TemplateSection key={group} label={GROUP_LABEL[group]} right={String(groupRows.length)}>
             <TemplateRows>
-              {groupRows.map((r) => (
-                <SecretRow
-                  key={r.def.id}
-                  def={r.def}
-                  status={r.status}
-                  ageLabel={r.ageLabel}
-                  vercelWritable={vercelWritable}
-                  configured={r.configured}
-                />
-              ))}
+              {groupRows.map((r) => {
+                const guide = guideFor(r.def);
+                // Renewals: name · dot · due date · "How to do this" (owner 13 Dec 2026, "as simple as possible").
+                if (group === 'renewals') {
+                  return (
+                    <MaintenanceRow
+                      key={r.def.id}
+                      def={r.def}
+                      status={r.status}
+                      due={dueLabel(r.def, r.lastRotatedAt)}
+                      note={r.note}
+                      guide={guide}
+                    />
+                  );
+                }
+                return (
+                  <SecretRow
+                    key={r.def.id}
+                    def={r.def}
+                    status={r.status}
+                    ageLabel={r.ageLabel}
+                    vercelWritable={vercelWritable}
+                    configured={r.configured}
+                    guide={
+                      guide ? (
+                        <Fold title="How to do this" data={`guide-${r.def.id}`}>
+                          <MaintenanceGuide read={guide} />
+                        </Fold>
+                      ) : null
+                    }
+                  />
+                );
+              })}
             </TemplateRows>
           </TemplateSection>
         );

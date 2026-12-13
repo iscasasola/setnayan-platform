@@ -140,7 +140,8 @@ test('the callback records the carried tick, never over an earlier one, and spen
     'an agreement on record is never rewritten',
   );
   assert.match(cb, /res\.cookies\.set\(SIGNUP_TERMS_COOKIE, '', \{ path: SIGNUP_TERMS_COOKIE_PATH, maxAge: 0 \}\)/, 'the tick is one round trip — spent');
-  assert.match(cb, /return spendSignupTerms\(spend\(NextResponse\.redirect\(new URL\(landing, url\.origin\)\)\)\);/);
+  // 13 Dec 2026: the landing also forgets the OAuth provider stamp (lib/oauth-failure.ts) — an outer wrapper; the tick is still spent.
+  assert.match(cb, /return (?:forgetProvider\()?spendSignupTerms\(spend\(NextResponse\.redirect\(new URL\(landing, url\.origin\)\)\)\)\)?;/);
   assert.doesNotMatch(cb, /searchParams\.get\('(terms|state)'\)/, 'a URL parameter is a claim, not a tick');
 });
 

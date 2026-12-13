@@ -14,3 +14,12 @@ Owner, iPhone, 13 Dec 2026, after #9045. Google with the code now works, but "Co
 **If it was Safari, not the app:** the web Apple path is the same as Google's in our code, so the cause would be Apple's or Supabase's set-up. The PR lists the dashboard checks.
 
 SPEC IMPACT: None.
+
+### Also (owner, 13 Dec 2026: Apple failed on a Mac too, with "Check your email and password")
+- **A Google or Apple sign-in that fails says which door failed:** "Apple sign-in didn't go through. Try again, or sign in with Google or your email." It never mentions a password.
+  - The web OAuth start stamps the provider in a 15-minute httpOnly cookie (`sn-oauth-provider`, path `/auth/callback`). The callback carries it to /login as `?failed=apple`, together with Supabase's `error_code` (`lib/oauth-failure.ts`).
+  - A **Details** line shows only that machine code. It never shows the URL's free text (the 2026-09-30 phishing rule).
+  - The provider's full words go to the server log (`[auth/callback] sign-in failed`).
+- **A sign-in that already worked goes on instead of showing an error.** For example, the callback visited twice with a spent code. Only a sign-in from the last few minutes counts, so a different account already on the device is never taken for this one.
+- **`scripts/apple-client-secret.mjs`:** the owner makes Apple's client secret locally from the `.p8` key (ES256 JWT, at most 180 days; nothing is sent anywhere). The owner doc gains **Part E**: the exact Apple Developer and Supabase steps, and a calendar reminder.
+- 🔒 `lib/oauth-failure.test.ts` (with neutralisation cases).

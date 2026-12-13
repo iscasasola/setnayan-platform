@@ -113,6 +113,7 @@ export default async function LoginPage({
         desktopOAuth={view.desktopOAuth}
         nativeOAuth={view.nativeOAuth}
         errorMessage={view.errorMessage}
+        errorDetail={view.errorDetail}
         provider={view.provider}
         justSignedUpEmail={view.justSignedUpEmail}
         readyEmail={view.readyEmail}

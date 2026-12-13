@@ -126,6 +126,41 @@ locked out: password, Google and Apple sign-in are never behind this switch.
 
 ---
 
+## Part E: when "Continue with Apple" fails on the web (you, in Apple Developer and Supabase: 10 minutes)
+
+> Added 13 Dec, after the owner's test: Apple came back to /login on a Mac and in the app. The app's part is fixed in
+> code (#9054). On the web, our code treats Apple exactly like Google, so a web-only Apple failure is set-up. After
+> #9054 the sign-in card says **"Apple sign-in didn't go through…"** with a **Details** code; send the controller that code.
+
+**The usual cause: Apple's client secret ran out.** Supabase signs in with Apple on the web using a "secret key" that
+is really a short token Apple lets live **at most 6 months**. When it runs out, web Apple sign-in fails and the iPhone
+app's own Apple sheet keeps working.
+
+1. **Apple Developer** (<https://developer.apple.com/account>) → **Certificates, IDs & Profiles** → **Keys**. Find the
+   key with **Sign in with Apple** enabled. Note its **Key ID**. You need its `.p8` file: it can be downloaded only
+   once, so use the saved copy; if it is lost, make a new key (**+**, tick Sign in with Apple, Configure → the app's
+   Primary App ID) and download the new `.p8`.
+2. Note your **Team ID** (top right of the Apple Developer page) and the **Services ID** used for web sign-in
+   (**Identifiers** → filter **Services IDs**; it looks like `com.setnayan.…`, not the app's `com.setnayan.app`).
+3. On your computer, in this repo, run (it reads the key locally and sends nothing anywhere):
+
+   ```
+   node scripts/apple-client-secret.mjs --p8 ~/Downloads/AuthKey_XXXXXXXXXX.p8 --team-id XXXXXXXXXX --key-id XXXXXXXXXX --client-id <the Services ID>
+   ```
+
+   It prints the new secret and the date it runs out (180 days from today).
+4. **Supabase** (<https://supabase.com/dashboard>) → the Setnayan project → **Authentication** → **Sign In / Providers**
+   → **Apple**:
+   - **Secret Key (for OAuth):** paste the new secret.
+   - **Client IDs:** must list BOTH the Services ID (web) and `com.setnayan.app` (the iPhone app's sheet), comma-separated.
+   - **Save**.
+5. Put a reminder in your calendar **a week before** the date the script printed. Repeat steps 3–4 then.
+6. While you are in Apple Developer, check the Services ID → **Sign in with Apple** → **Configure**: the domain
+   `njrupjnvkjkitfctetvi.supabase.co` and the Return URL `https://njrupjnvkjkitfctetvi.supabase.co/auth/v1/callback`.
+7. And in Supabase → **Authentication** → **URL Configuration** → **Redirect URLs**: `https://www.setnayan.com/auth/callback**`
+   is listed.
+8. Try **Continue with Apple** on a computer. If it still fails, send the controller the **Details** code it shows.
+
 ## Who does what, in one table
 
 | Step | Who | Where |

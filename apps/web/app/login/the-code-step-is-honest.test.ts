@@ -120,7 +120,8 @@ test('the code step moves on only after the server said ok', () => {
   // The fourth is Face ID (PR 4): a passkey sign-in counts as the second step (owner Q4), and it finishes only on ok.
   assert.match(src, /<UseFaceIdInstead onDone=\{\(\) => done\.current\(\)\} \/>/);
   const faceId = read('app/login/_components/use-face-id-instead.tsx');
-  assert.match(faceId, /if \(r === 'ok'\) onDone\(\);\s*else setSaid\(/, 'Face ID finishes the code step only after Supabase said ok');
+  // 13 Dec 2026: the failure branch also keeps the Details line (lastPasskeyDetail), so it is a block now.
+  assert.match(faceId, /if \(r === 'ok'\) onDone\(\);\s*else \{\s*setSaid\(/, 'Face ID finishes the code step only after Supabase said ok');
   assert.equal((faceId.match(/onDone\(\)/g) ?? []).length, 1, 'a second way for Face ID to finish the step appeared');
   assert.match(src, /if \(!f\.ok\) \{\s*setLoad\(\{ state: 'failed' \}\)/, 'a failed factor read must draw as failed');
 });

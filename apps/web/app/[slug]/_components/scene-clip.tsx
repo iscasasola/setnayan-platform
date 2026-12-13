@@ -25,6 +25,10 @@ import { canRequestElementFullscreen } from '@/lib/capacitor';
  * ⛔ NO SOUND WITHOUT A TAP. A loop is muted and has no controls; only the
  * guest's own tap ever unmutes anything.
  */
+/** 📱 How long a cover clip with its metadata but no frame signal waits before it is shown anyway (WebKit paints the
+ *  `#t=0.001` frame without always saying so). One beat past the house's slowest move. */
+export const COVER_FRAME_GRACE_MS = 1200;
+
 export function SceneClip({
   src,
   play,
@@ -87,6 +91,17 @@ export function SceneClip({
    *  ground under it — the still, else the event's own look — shows instead of an empty grey box. */
   const [framed, setFramed] = useState(false);
   const [failed, setFailed] = useState(false);
+
+  /* 📱 THE SAFETY NET (owner, 13 Dec 2026: "the first photo is important"). With the metadata in, WebKit draws a
+     `#t=0.001` clip's first frame even when it never reports one (how the cover looked on the owner's iPhone before
+     9 Dec). If no frame signal has come this long after the metadata, show the clip anyway: at worst the same dark box
+     the guest saw without it. */
+  const [hasMeta, setHasMeta] = useState(false);
+  useEffect(() => {
+    if (!firstFrame || !hasMeta || framed || failed) return;
+    const t = window.setTimeout(() => setFramed(true), COVER_FRAME_GRACE_MS);
+    return () => window.clearTimeout(t);
+  }, [firstFrame, hasMeta, framed, failed]);
 
   /* 🖼 A cover clip the browser already holds (a back press, the cache) may have loaded before this page was live, so
      its `loadeddata` was missed: a frame in hand counts as framed. */
@@ -162,6 +177,27 @@ export function SceneClip({
           {...(failed || (refused && !framed) ? { 'data-clip-failed': '' } : {})}
           {...(!framed && !failed ? { 'data-clip-waiting': '' } : {})}
           onLoadedData={() => setFramed(true)}
+          /* 📱 iOS AND THE VEIL'S HOLD (owner's iPhone, cale-ice, 13 Dec 2026: the cover went solid black behind the
+             veil). The hold pauses the clip the instant it starts (`lib/hub-veil.ts`), and WebKit then never fetches a
+             frame — `loadeddata` never comes, so the clip stayed transparent over a dark ground. A SEEK is what makes a
+             paused WebKit video decode and present a frame: with the metadata in and no frame yet, ask for frame one
+             again; `seeked` / `canplay` then count as framed, like `loadeddata`. Chromium already has its frame and
+             never takes the seek. */
+          onLoadedMetadata={(e) => {
+            const v = e.currentTarget;
+            setHasMeta(true);
+            if (v.readyState < 2 && v.paused) {
+              try {
+                v.currentTime = 0.001;
+              } catch {
+                /* a seek refused is no worse than before */
+              }
+            }
+          }}
+          onSeeked={(e) => {
+            if (e.currentTarget.readyState >= 2) setFramed(true);
+          }}
+          onCanPlay={() => setFramed(true)}
           onError={() => setFailed(true)}
           onPlaying={() => (setRefused(false), setFramed(true))}
           style={{

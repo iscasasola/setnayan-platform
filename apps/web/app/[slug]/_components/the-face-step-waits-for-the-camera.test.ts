@@ -54,22 +54,26 @@ test('no guest page mounts the face card as a static block', () => {
   assert.match(read(ROW), /\{camera \? \(\s*<DayOfFaceEnroll/, 'Me’s face row mounts the face screen without a tap');
 });
 
-test('accepting the terms opens the camera — the face step does not pop in between', () => {
+test('accepting the terms is followed by the face step ONCE — only for a guest who needs it and has not closed it (owner 13 Dec 2026)', () => {
   const src = read(CAMERA);
   const start = src.indexOf('const acceptTerms = useCallback(');
   assert.ok(start > 0, 'precondition: found the terms acceptance');
   const body = src.slice(start, src.indexOf('}, [acceptBusy', start));
   assert.match(body, /setAccepted\(true\)/, 'precondition: the press records the terms');
-  assert.doesNotMatch(body, /setEnrolling\(true\)/, 'the face step pops again between the press and the camera');
+  assert.match(
+    body,
+    /if \(needsFaceEnroll && !enrolled && !promptDismissed\) setEnrolling\(true\)/,
+    'the face step pops for a guest who does not need it, or who closed it on this phone',
+  );
 });
 
-test('the face step opens only from the in-camera chip, for a guest who still needs it; its ✕ is remembered', () => {
+test('the face step opens from the terms press or the in-camera chip — nowhere else; its ✕ is remembered', () => {
   const src = read(CAMERA);
-  const opens = [...src.matchAll(/setEnrolling\(true\)/g)].map((m) => m.index!);
-  assert.equal(opens.length, 1, 'the face step opens from somewhere other than the chip');
-  const open = opens[0] ?? -1;
-  const chip = src.lastIndexOf('{needsFaceEnroll && !enrolled && !promptDismissed ? (', open);
-  assert.ok(chip > 0 && open - chip < 600, 'the one way into the face step is not the chip');
+  const opens = [...src.matchAll(/setEnrolling\(true\)/g)].map((m) => m.index ?? -1);
+  assert.equal(opens.length, 2, 'the face step opens from somewhere other than the terms press and the chip');
+  const chipOpen = opens[1] ?? -1;
+  const chip = src.lastIndexOf('{needsFaceEnroll && !enrolled && !promptDismissed ? (', chipOpen);
+  assert.ok(chip > 0 && chipOpen - chip < 600, 'the second way into the face step is not the chip');
   assert.match(src, /papic:face-chip-dismissed:\$\{eventId\}/, 'the chip’s ✕ is not remembered per event');
   assert.match(src, /localStorage\.setItem\(faceChipDismissedKey\(eventId\), '1'\)/, 'the chip’s ✕ is forgotten on the next visit');
   assert.match(src, /onClick=\{dismissFaceChip\}/, 'the chip’s ✕ does not use the remembered dismissal');

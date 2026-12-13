@@ -916,8 +916,7 @@ export function PapicGuestCapture({
 
   // ONE PRESS TO THE CAMERA (owner 13 Dec 2026, "too many buttons to press"): "Agree & open camera" IS the agreement
   // (no tickbox) — it records the terms exactly as before, and saves the share switch beside it (a guest camera only).
-  // ⚖ The face step no longer pops here: it starts only from the in-camera chip or Me → Face tagging, so nothing
-  // stands between this press and the viewfinder.
+  // The face step follows it once (skippable), then the viewfinder; later it starts from the in-camera chip or Me.
   const acceptTerms = useCallback(async () => {
     if (acceptBusy) return;
     setAcceptBusy(true);
@@ -938,12 +937,17 @@ export function PapicGuestCapture({
       setAccepted(true);
       // Shots kept for the terms send now (re-review 2026-10-24: terms keep, not drop).
       papicUploader().wake();
+      // ⚖ Owner 13 Dec 2026 ("1 button + register face and we are on the camera right away"): the face step follows
+      // this press ONCE, for a guest who still needs it and has not closed it on this phone. It is SEPARATE from the
+      // terms and SKIPPABLE (✕ lands on the camera): biometric consent under RA 10173 must be freely given, so
+      // declining it never costs the guest the camera. A saved selfie lands straight on the camera too (onDone).
+      if (needsFaceEnroll && !enrolled && !promptDismissed) setEnrolling(true);
     } catch {
       setAcceptError('Could not save that — check your signal and try again.');
     } finally {
       setAcceptBusy(false);
     }
-  }, [acceptBusy, featureOn, seat]);
+  }, [acceptBusy, featureOn, seat, needsFaceEnroll, enrolled, promptDismissed]);
 
   // Stop any in-flight recording + clear its timers when the component unmounts.
   useEffect(() => {

@@ -330,7 +330,6 @@ test('the launch-critical journey', async ({ browser }) => {
     const skip = page.getByRole('button', { name: 'Skip', exact: true }).first();
     if (await skip.isVisible().catch(() => false)) await skip.click();
   };
-  const MAKER_PAGE = 'iframe[data-maker-page-frame], iframe[data-maker-canvas-frame="shown"]';
 
   await walk.step('B · Event Hub', 'Open the Event Hub Maker', () => host, async (check) => {
     await host.goto(`${BASE}${eventUrl}/launch`);
@@ -338,12 +337,11 @@ test('the launch-critical journey', async ({ browser }) => {
     await expect(host.locator('[data-maker-toolbar]:visible').first()).toBeVisible();
     await skipTour(host);
     check('the Maker opens with its one toolbar');
-    const canvas = host.frameLocator(MAKER_PAGE).first();
-    for (const name of FIXTURE.hostNames) {
-      // The page carries hidden copies of the names too (titles, the warm frame's layers): the one on screen counts.
-      await expect(canvas.getByText(name, { exact: false }).filter({ visible: true }).first()).toBeVisible({ timeout: 45_000 });
-    }
-    check(`it shows the guest page itself, with ${FIXTURE.hostNames.join(' & ')} on it`);
+    // It opens on Look, whose preview draws the hub's names (`data-hub-names`) above the look's tools.
+    const names = host.locator('[data-hub-names]:visible').first();
+    await expect(names).toBeVisible({ timeout: 45_000 });
+    for (const name of FIXTURE.hostNames) await expect(names).toContainText(name);
+    check(`its preview shows ${FIXTURE.hostNames.join(' & ')}`);
     await expect(host.locator('[data-maker-apply] button:visible').first()).toBeDisabled();
     check('✓ Done is off — nothing is waiting');
   }, ['A · Host']);

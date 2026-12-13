@@ -67,8 +67,9 @@ test('the face step opens only from the in-camera chip, for a guest who still ne
   const src = read(CAMERA);
   const opens = [...src.matchAll(/setEnrolling\(true\)/g)].map((m) => m.index!);
   assert.equal(opens.length, 1, 'the face step opens from somewhere other than the chip');
-  const chip = src.lastIndexOf('{needsFaceEnroll && !enrolled && !promptDismissed ? (', opens[0]);
-  assert.ok(chip > 0 && opens[0] - chip < 600, 'the one way into the face step is not the chip');
+  const open = opens[0] ?? -1;
+  const chip = src.lastIndexOf('{needsFaceEnroll && !enrolled && !promptDismissed ? (', open);
+  assert.ok(chip > 0 && open - chip < 600, 'the one way into the face step is not the chip');
   assert.match(src, /papic:face-chip-dismissed:\$\{eventId\}/, 'the chip’s ✕ is not remembered per event');
   assert.match(src, /localStorage\.setItem\(faceChipDismissedKey\(eventId\), '1'\)/, 'the chip’s ✕ is forgotten on the next visit');
   assert.match(src, /onClick=\{dismissFaceChip\}/, 'the chip’s ✕ does not use the remembered dismissal');

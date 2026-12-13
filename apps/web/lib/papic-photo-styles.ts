@@ -133,6 +133,12 @@ export const DEFAULT_PAPIC_STYLE: PapicStyle = 'ORIG';
 
 const STYLE_IDS = new Set<PapicStyle>(ALL_PAPIC_STYLES.map((s) => s.id));
 
+/** True only for a known look id — the live-look refresh (lib/papic-live-look.ts) accepts nothing else, so a garbled
+ *  answer is a failed read (keep the last look), never a quiet fall back to ORIG. */
+export function isPapicStyle(value: unknown): value is PapicStyle {
+  return typeof value === 'string' && STYLE_IDS.has(value as PapicStyle);
+}
+
 /** Narrow an arbitrary string to a known style (falls back to the default). */
 export function asPapicStyle(value: string | null | undefined): PapicStyle {
   return value && STYLE_IDS.has(value as PapicStyle)

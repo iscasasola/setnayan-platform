@@ -31,6 +31,7 @@ import { isCaptureTier, refHoldsTier, type CaptureTier } from '@/lib/papic-uploa
 import { judgedShotInstant } from '@/lib/papic-upload/shot-time';
 import { ownerTagMatches } from '@/lib/papic-upload/owner-tag.server';
 import { maybeRunPapicUploadSweep } from '@/lib/papic-upload-sweep';
+import { maybeRunPapicNsfwRescreen } from '@/lib/papic-nsfw-rescreen-sweep';
 
 // 10-SECOND CLIP CAP — owner override 2026-07-22 · §0. Mirrors the guest route;
 // the DB CHECK on vendor_papic_captures was relaxed to 10000 in the same PR.
@@ -342,6 +343,9 @@ export async function runVendorCaptureOp(actor: VendorActor, body: Body, opts: V
   if (op === 'record') {
     // 🧹 Keep the upload sweep moving from the camera itself (at most hourly).
     after(() => maybeRunPapicUploadSweep());
+    // 🔁 And the stuck-screen heal (at most every ~20 min, claimed): a shot whose first screen dropped stays hidden
+    // from the live wall and the couple until it is re-screened, and on the day no one opens /admin.
+    after(() => maybeRunPapicNsfwRescreen().catch(() => {}));
     if (prior) {
       // 🔁 THIS SHUTTER ALREADY LANDED — answer with the first row, count nothing.
       return json({

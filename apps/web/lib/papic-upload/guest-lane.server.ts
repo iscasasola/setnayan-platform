@@ -42,6 +42,7 @@ import { judgedShotInstant } from '@/lib/papic-upload/shot-time';
 import { recordedClipNeedsRaw, webCopyPlayable } from '@/lib/papic-upload/mp4';
 import { ownerTagMatches } from '@/lib/papic-upload/owner-tag.server';
 import { maybeRunPapicUploadSweep } from '@/lib/papic-upload-sweep';
+import { maybeRunPapicNsfwRescreen } from '@/lib/papic-nsfw-rescreen-sweep';
 import { papicChapterCaptureDecision, readChapterId } from '@/lib/papic-chapter';
 import { linkCaptureToChapter, papicChapterRefusal } from '@/lib/papic-chapter.server';
 import { eventDaysOf, phoneShotOnEventDay } from '@/lib/papic-phone-uploads';
@@ -416,6 +417,9 @@ async function handleRecord(
   // 🧹 Keep the upload sweep moving from the camera itself (at most hourly —
   // a claimed window), so a quiet admin console cannot stall it.
   after(() => maybeRunPapicUploadSweep());
+  // 🔁 And the stuck-screen heal (at most every ~20 min, claimed): a shot whose first screen dropped stays hidden
+  // from the live wall and the couple until it is re-screened, and on the day no one opens /admin.
+  after(() => maybeRunPapicNsfwRescreen().catch(() => {}));
   // 🔁 THIS SHUTTER ALREADY LANDED. The phone never heard "saved" (the answer
   // was lost on bad signal) and sent the record again. Answer with the first
   // row — asked of the RPC with the same id, which replies `duplicate` with the

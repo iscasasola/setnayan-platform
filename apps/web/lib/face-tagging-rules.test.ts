@@ -447,20 +447,18 @@ test('R5 · the wiring: a registered job on admin + public traffic; the server e
 
 // ═══ THE FACE SCREEN — the approved design (face_registration_2026-09-30_fable) ═
 
-test('SCREEN A · never pre-ticked; "Take selfie" is grey and says why; nothing is posted without the tick', async () => {
+test('SCREEN A · never pre-agreed; the one button is the 18+ yes, "Take selfie" comes after it; nothing is posted without it', async () => {
+  // ⚖ 13 Dec 2026 (owner: "Too many buttons to press"): the tick + "Take selfie" pair is ONE button.
   const { renderToStaticMarkup } = await import('react-dom/server');
   const { SelfieCapture } = await import('../app/[slug]/_components/selfie-capture');
   const html = renderToStaticMarkup(
     React.createElement(SelfieCapture, { faceMode: 'mode_a', onShot: () => {}, onFail: () => {}, onClose: () => {} }),
   );
-  const tick = html.match(/<input[^>]*name="face_step_agree"[^>]*>/)?.[0] ?? '';
-  assert.notEqual(tick, '', 'the one tick is gone');
-  assert.doesNotMatch(tick, /checked/, 'the consent arrives pre-ticked');
-  assert.match(html, /I’m 18\+ and agree to face tagging/);
-  const button = html.match(/<button[^>]*>(?:(?!<\/button>).)*Take selfie<\/button>/)?.[0] ?? '';
-  assert.notEqual(button, '', 'the "Take selfie" button is gone');
-  assert.match(button, /\sdisabled=""/, '"Take selfie" works without the tick');
-  assert.match(html, /Tick to continue/, 'a grey button with no reason is a silent nothing');
+  const yes = html.match(/<button[^>]*name="face_step_agree"[^>]*>(?:(?!<\/button>).)*<\/button>/)?.[0] ?? '';
+  assert.notEqual(yes, '', 'the one yes is gone');
+  assert.match(yes, /I’m 18\+ · Start camera/);
+  assert.doesNotMatch(html, /Take selfie/, '"Take selfie" is offered before the yes');
+  assert.doesNotMatch(html, /type="checkbox"/, 'a tick is back');
   assert.doesNotMatch(html, /name="biometric_consent"|name="age_affirmation"/, 'a consent is posted without the tick');
   // ONE SCREEN, NO SCROLL: the camera fills a fixed, clipped screen; the sheet sits over it.
   assert.match(html, /data-face-screen="true" class="fixed inset-0[^"]*overflow-hidden/, 'the face screen can scroll');

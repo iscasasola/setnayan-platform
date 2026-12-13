@@ -184,7 +184,7 @@ export async function AddOnDetailView({
         <ArrowRight aria-hidden className="h-4 w-4" strokeWidth={2} />
       </Link>
       {includedPack ? (
-        <span className="text-sn-12 text-ink/70" data-addon-included-in={includedPack}>
+        <span className="text-sn-sm text-ink/70" data-addon-included-in={includedPack}>
           Included in {EVENT_PLAN_NAMES[includedPack]}
         </span>
       ) : null}

@@ -510,7 +510,7 @@ export default async function HomeLab({
           </div>
           {/* Invite your guests: the guest's STYLED code on the card (`styled`: no extra mark, the round-capable slot). */}
           <div className="sn-frame">
-            <QrCard svg={inviteSvg} url={join} title="Your invite link" note={<span className="max-w-[24rem] break-all text-sn-13 text-ink/60">{join}</span>} filename="lab-invite.svg" styled />
+            <QrCard svg={inviteSvg} url={join} title="Your invite link" note={<span className="max-w-[24rem] break-all text-sn-md text-ink/60">{join}</span>} filename="lab-invite.svg" styled />
           </div>
           <div className="sn-frame">
             <QrCard svg={joinSvg} url={join} title="Print it, or show it at the door" line="Anyone who scans it gets a camera and shoots from your shared credits. No app, no sign-up." filename="lab-one-code.svg" />

@@ -35,6 +35,7 @@ import { makeQrDetector } from '@/lib/qr-scan';
 import { usePapicCamera } from '@/lib/use-papic-camera';
 import type { PapicFaceMode } from '@/lib/papic-face-mode';
 import { liveViewFilter, retroStampLabel, type PapicStyle } from '@/lib/papic-photo-styles';
+import { createLookRefresher, fetchEventLook, watchLook, type LookRefresher } from '@/lib/papic-live-look';
 import type { SmallPlane } from '@/lib/papic-upscale';
 import { GuestFocusSquare, GuestGridLines, GuestZoomPills } from './guest-camera-tools';
 import { TagScannerOverlay } from './tag-scanner-overlay';
@@ -281,8 +282,9 @@ type Props = {
    *  REQUIRED, like `capApplies`: the camera has two mounts, and an optional
    *  prop is how one of them quietly forgets it. */
   sponsorShare: boolean;
-  /** The event-wide look (set once by the couple at Papic setup). LOCKED — the
-   *  guest can't change it; it's baked into every photo they capture. */
+  /** The event-wide look as the page read it. LOCKED for the guest — they can't change it; it's baked into every
+   *  photo they capture. The HOST can change it any time (owner 13 Dec 2026), so the open camera keeps it current
+   *  from the next shot on (lib/papic-live-look.ts). */
   eventStyle: PapicStyle;
   /** Resolved per-event face-tag mode (One-Pool spec §3.4). mode_b (default) →
    *  the on-device embedder is NEVER called: no face descriptor is computed or
@@ -487,11 +489,32 @@ export function PapicGuestCapture({
   // THEIRS — the server's on arrival, then each new shot as it saves.
   const [added, setAdded] = useState(0);
   const [thumb, setThumb] = useState<string | null>(lastShotUrl);
-  // The event-wide look is LOCKED (couple-set at setup) — baked into every photo.
+  // The event-wide look is LOCKED for the guest — baked into every photo. 📸 The host can change it any time, mid-event
+  // too (owner 13 Dec 2026: "everybody gets that filter"), so an open camera keeps it current from the next shot on:
+  // a jittered poll, a read on coming back, and a read at the shutter when stale (lib/papic-live-look.ts). A failed
+  // read keeps the last look. The live view follows `liveStyle`; shots develop with the refresher's answer.
   const styleRef = useRef<PapicStyle>(eventStyle);
+  const [liveStyle, setLiveStyle] = useState<PapicStyle>(eventStyle);
+  const seatToken = seat?.token ?? null;
+  const lookRef = useRef<LookRefresher | null>(null);
+  if (!lookRef.current) {
+    lookRef.current = createLookRefresher({
+      initial: eventStyle,
+      read: () => fetchEventLook(seatToken),
+      onChange: (next) => {
+        styleRef.current = next;
+        setLiveStyle(next);
+      },
+    });
+  }
   useEffect(() => {
-    styleRef.current = eventStyle;
+    lookRef.current?.adopt(eventStyle);
   }, [eventStyle]);
+  useEffect(() => {
+    const look = lookRef.current;
+    if (!look) return;
+    return watchLook(look, { doc: document });
+  }, []);
   // 📸 The person-outline model downloads while the camera opens, so the first shot never waits for it
   // (lib/papic-look-sight.ts). A download only — no frame is read until a photo is taken.
   useEffect(() => {
@@ -1067,7 +1090,8 @@ export function PapicGuestCapture({
         clientCaptureId: string;
         capturedAtMs: number;
         sharePublicly: boolean;
-        style: PapicStyle;
+        /** The look this shot develops with — the event's latest (a stale copy is re-read, briefly, here). */
+        style: Promise<PapicStyle>;
         faceMode: PapicFaceMode;
         /** Retro's drag — the brightest of the live frames after the press, half size, or null (lib/papic-look-sight.ts). */
         trail: Promise<SmallPlane<Uint8ClampedArray> | null>;
@@ -1093,12 +1117,13 @@ export function PapicGuestCapture({
       // 📸 What the look decides with (owner 2026-12-05, "PAPIC LOOKS PLAY THEIR TRUE ROLES"): the
       // outline of the people, read from the CLEAN frame (shape only — no face is recognised, nothing is
       // kept), and Retro's trail of live frames. Each is best-effort: null → the look's fallback.
-      const [mask, trail] = await Promise.all([
+      const [mask, trail, style] = await Promise.all([
         personMaskFor(canvas).catch(() => null),
         meta.trail.catch(() => null),
+        meta.style.catch(() => styleRef.current),
       ]);
       // Retro always carries its date stamp (owner 2026-12-05: no switch).
-      await developCanvas(canvas, meta.style, {
+      await developCanvas(canvas, style, {
         inputs: { mask, trail, seed: meta.capturedAtMs & 0xffff },
         stamp: { label: retroStampLabel(eventName), capturedAtMs: meta.capturedAtMs },
       });
@@ -1213,12 +1238,15 @@ export function PapicGuestCapture({
     const releaseShutter = papicUploader().shutterBusy();
     // 🎞 Retro's shutter DRAGS in a dark room: the next live frames, while the guest is already free
     // to shoot again. By day there is nothing to trail, so nothing is pumped (no heat for nothing).
+    // 📸 The shot's look is asked for HERE (a stale copy starts its re-read now, beside the frame's other work) and
+    // waited on in the develop step — never on the shutter. Retro's trail is decided on the look in hand.
     const style = styleRef.current;
+    const shotLook = lookRef.current ? lookRef.current.forShot() : Promise.resolve(style);
     const trail =
       style === 'RETRO' && frameBrightness(canvas) < TRAIL_DARK_BELOW
         ? shutterTrail(video, { sx, sy, sw, sh })
         : Promise.resolve(null);
-    const meta = { clientCaptureId, capturedAtMs, sharePublicly, style, faceMode, trail };
+    const meta = { clientCaptureId, capturedAtMs, sharePublicly, style: shotLook, faceMode, trail };
     developChainRef.current = developChainRef.current
       .then(() => developPhoto(canvas, meta))
       .catch(() => {})
@@ -2154,7 +2182,7 @@ export function PapicGuestCapture({
             transform: [mirrored ? 'scaleX(-1)' : '', crop > 1 && !recording ? `scale(${crop})` : '']
               .filter(Boolean)
               .join(' ') || undefined,
-            filter: liveViewFilter(eventStyle),
+            filter: liveViewFilter(liveStyle),
           }}
         />
         {grid && !tagging && !exhausted ? <GuestGridLines /> : null}

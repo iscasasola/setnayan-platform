@@ -11,7 +11,8 @@ import {
   type ChangeEvent,
   type FormEvent,
 } from 'react';
-import { X, Check, Camera, AlertCircle, Upload, ArrowLeft, MapPin, RotateCw, Plus } from 'lucide-react';
+import { X, Check, Camera, AlertCircle, Upload, ArrowLeft, MapPin, RotateCw, Plus, UserCheck } from 'lucide-react';
+import { routes } from '@/lib/routes';
 import {
   addManualSupplier,
   createManualVendorInvite,
@@ -1041,7 +1042,12 @@ function RecordLinkBlock({
   vendorName: string;
   makeLink?: typeof createManualVendorInvite;
 }) {
-  const [state, setState] = useState<{ kind: 'making' } | { kind: 'ready'; invite: NonNullable<SupplierInviteView> } | { kind: 'failed'; error: string }>({
+  const [state, setState] = useState<
+    | { kind: 'making' }
+    | { kind: 'ready'; invite: NonNullable<SupplierInviteView> }
+    | { kind: 'joined'; line: string }
+    | { kind: 'failed'; error: string }
+  >({
     kind: 'making',
   });
   const [attempt, setAttempt] = useState(0);
@@ -1051,7 +1057,13 @@ function RecordLinkBlock({
     makeLink({ eventId, vendorId })
       .then((r) => {
         if (!live) return;
-        setState(r.ok ? { kind: 'ready', invite: { url: r.url, qrSvg: r.qrSvg } } : { kind: 'failed', error: r.error });
+        setState(
+          r.ok
+            ? { kind: 'ready', invite: { url: r.url, qrSvg: r.qrSvg, status: r.status ?? null } }
+            : r.joined
+              ? { kind: 'joined', line: r.error }
+              : { kind: 'failed', error: r.error },
+        );
       })
       .catch(() => {
         if (live) setState({ kind: 'failed', error: 'We could not make their link just now.' });
@@ -1065,6 +1077,16 @@ function RecordLinkBlock({
       <p className="py-2 text-xs text-ink/70" aria-live="polite" data-record-link="making">
         Getting their link ready…
       </p>
+    );
+  }
+  if (state.kind === 'joined') {
+    // 🤝 They already joined from the link (supplier growth walk, 13 Dec 2026) — the couple's Approve is the next step,
+    // so the card says so and opens Access requests. Not an error, and no second link.
+    return (
+      <div data-record-link="joined" className="flex flex-col items-start gap-2 py-1">
+        <p className="text-sn-13 font-medium text-ink">{state.line}</p>
+        <ActionButton tone="brand" icon={UserCheck} label="Review and approve" href={routes.dashboard.accessRequests(eventId)} />
+      </div>
     );
   }
   if (state.kind === 'failed') {

@@ -14781,6 +14781,7 @@
         "open-shop/_components/claim-door.tsx",
         "open-shop/_components/first-card-draft.tsx",
         "open-shop/_components/name-hold.tsx",
+        "open-shop/_components/open-shop-ghost.tsx",
         "open-shop/_components/open-shop-layer.tsx",
         "open-shop/_components/open-shop-wizard.tsx",
         "open-shop/_components/phone-field.tsx",
@@ -14792,6 +14793,7 @@
         "open-shop/address-actions.ts",
         "open-shop/city-actions.ts",
         "open-shop/claim-actions.ts",
+        "open-shop/error.tsx",
         "open-shop/layout.tsx",
         "open-shop/page.tsx"
       ],
@@ -14814,17 +14816,19 @@
         "CardPricing",
         "CityPin",
         "ClaimDoor",
+        "CopyButton",
         "Count",
         "CoverageMeter",
         "DesktopOAuthButtons",
         "DetectedCity",
         "Draft",
+        "ErrorState",
         "FairNote",
         "Fill",
         "FirstCardDraft",
         "FirstCardMade",
         "FirstRunBrand",
-        "FormPageSkeleton",
+        "Ghost",
         "HTMLDivElement",
         "HTMLElement",
         "HTMLFormElement",
@@ -14840,6 +14844,7 @@
         "NameHold",
         "NativeOAuthButtons",
         "OAuthButtonRow",
+        "OpenShopGhost",
         "OpenShopHead",
         "OpenShopLayer",
         "OpenShopStreamed",
@@ -14859,6 +14864,7 @@
         "ShopDoorScreen",
         "ShopRole",
         "SignInHereLink",
+        "Sk",
         "Specialties",
         "SpecialtiesBar",
         "Step",
@@ -16348,6 +16354,7 @@
         "vendor-dashboard/_components/today-welcome.tsx",
         "vendor-dashboard/_components/today-wrap-up.tsx",
         "vendor-dashboard/_components/tool-add-sheet.tsx",
+        "vendor-dashboard/_components/tool-page-ghost.tsx",
         "vendor-dashboard/_components/tool-page.tsx",
         "vendor-dashboard/_components/undoable-answers.tsx",
         "vendor-dashboard/_components/use-hero-pin.ts",
@@ -16478,6 +16485,7 @@
         "FormRow",
         "FormRows",
         "Fragment",
+        "Ghost",
         "GiftMoment",
         "GiftMoments",
         "GiftReturnBanner",
@@ -19542,6 +19550,7 @@
         "vendor-dashboard/shop/_components/voice-match-section.tsx",
         "vendor-dashboard/shop/autoreply-actions.ts",
         "vendor-dashboard/shop/inline-docs-actions.ts",
+        "vendor-dashboard/shop/loading.tsx",
         "vendor-dashboard/shop/page.tsx",
         "vendor-dashboard/shop/public-line-actions.ts",
         "vendor-dashboard/shop/radius-actions.ts",
@@ -19650,6 +19659,7 @@
         "FormRows",
         "GalleryForm",
         "GetVerifiedLine",
+        "Ghost",
         "GownMakerEditor",
         "GownMakerPanel",
         "GownSeamAllowRows",
@@ -19749,6 +19759,7 @@
         "SaveFileLink",
         "ScanPage",
         "ScannerChoice",
+        "Screen",
         "SeeRow",
         "ServesInput",
         "ServiceCardFace",
@@ -19778,6 +19789,7 @@
         "ShopTemplates",
         "ShopTemplatesBody",
         "Sk",
+        "SkCircle",
         "Slot",
         "SocialLinksBox",
         "SpecializedToolKey",
@@ -19836,6 +19848,7 @@
     },
     "/vendor-dashboard/shop/badges": {
       "files": [
+        "vendor-dashboard/shop/badges/loading.tsx",
         "vendor-dashboard/shop/badges/page.tsx"
       ],
       "destinations": [],
@@ -19848,6 +19861,7 @@
     },
     "/vendor-dashboard/shop/business": {
       "files": [
+        "vendor-dashboard/shop/business/loading.tsx",
         "vendor-dashboard/shop/business/page.tsx"
       ],
       "destinations": [],
@@ -19859,13 +19873,17 @@
       "blocks": [
         "AnalyticsPlaceholder",
         "DatesRow",
+        "Ghost",
         "OneAnalyticsSection",
         "RowIcon",
         "Sk",
         "Suspense",
         "ToolFail",
         "ToolPage",
-        "ToolPin"
+        "ToolPageGhost",
+        "ToolPin",
+        "ToolPinGhost",
+        "ToolRowsGhost"
       ]
     },
     "/vendor-dashboard/shop/promote": {
@@ -19884,6 +19902,7 @@
         "vendor-dashboard/shop/promote/_components/shop-gifts-section.tsx",
         "vendor-dashboard/shop/promote/_components/shop-prints-section.tsx",
         "vendor-dashboard/shop/promote/_components/story-note-form.tsx",
+        "vendor-dashboard/shop/promote/loading.tsx",
         "vendor-dashboard/shop/promote/page.tsx"
       ],
       "destinations": [],
@@ -19974,6 +19993,7 @@
         "vendor-dashboard/shop/qrs/_components/my-qr-code.tsx",
         "vendor-dashboard/shop/qrs/_components/my-qrs-data.ts",
         "vendor-dashboard/shop/qrs/_components/my-qrs-list.tsx",
+        "vendor-dashboard/shop/qrs/loading.tsx",
         "vendor-dashboard/shop/qrs/page.tsx"
       ],
       "destinations": [],
@@ -19994,15 +20014,20 @@
     },
     "/vendor-dashboard/shop/qrs/[code]": {
       "files": [
+        "vendor-dashboard/shop/qrs/[code]/loading.tsx",
         "vendor-dashboard/shop/qrs/[code]/page.tsx"
       ],
       "destinations": [],
       "actions": [],
       "blocks": [
         "MyQrCode",
+        "Sk",
         "ToolFail",
         "ToolPage",
-        "ToolPin"
+        "ToolPageGhost",
+        "ToolPin",
+        "ToolPinGhost",
+        "ToolRowsGhost"
       ]
     },
     "/vendor-dashboard/shop/store": {
@@ -20016,6 +20041,7 @@
         "vendor-dashboard/shop/store/_components/template-client.tsx",
         "vendor-dashboard/shop/store/_components/template-views.tsx",
         "vendor-dashboard/shop/store/_components/widget-guide.tsx",
+        "vendor-dashboard/shop/store/loading.tsx",
         "vendor-dashboard/shop/store/page.tsx",
         "vendor-dashboard/shop/store/store-actions.ts"
       ],

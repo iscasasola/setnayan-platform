@@ -31,13 +31,16 @@ export function ToolPinRow({
   whole,
   className,
   style,
+  ghost = false,
   children,
 }: {
   title: string;
   /** The row holds only the back and the title. */
   whole: boolean;
   className: string;
-  style: CSSProperties;
+  style?: CSSProperties;
+  /** The row's Ghost while the page reads (`tool-page-ghost.tsx`), so it steps aside exactly as the row will. */
+  ghost?: boolean;
   children: ReactNode;
 }) {
   const same = repeatsThePanelsName(useContext(PanelName), title);
@@ -45,7 +48,8 @@ export function ToolPinRow({
     <div
       className={className}
       style={style}
-      data-tool-pin=""
+      data-tool-pin={ghost ? undefined : ''}
+      data-tool-pin-ghost={ghost ? '' : undefined}
       data-page-name={same && whole ? '' : undefined}
       data-names-the-panel={same && !whole ? '' : undefined}
     >

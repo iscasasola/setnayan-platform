@@ -1,6 +1,6 @@
 ## 2026-12-09 · feat(sign-in): Face ID and fingerprint sign-in, behind a switch (PR 4 of #8879)
 
-Owner, 8 Dec: *"Face recognition, finger, for quick log in."* Q4, Q5, Q7 and Q8 approved; drawing frames P1, P1b, P4, P6 and P6s. Plan: `build-sessions/auth-mfa-biometric-2026-12-08/PLAN.md` § 5 (PR #8879). Stacked on #9020 (PR 2b), which is stacked on #9012 (PR 2a).
+Owner, 8 Dec: *"Face recognition, finger, for quick log in."* Q4, Q5, Q7 and Q8 approved; drawing frames P1, P1b, P4, P6 and P6s. Plan: `build-sessions/auth-mfa-biometric-2026-12-08/PLAN.md` § 5 (PR #8879). Built on #9012 (PR 2a) and #9020 (PR 2b), both on main.
 
 - **The switch** `NEXT_PUBLIC_PASSKEYS_ENABLED` (`lib/auth/passkey-flag.ts`) is **off by default**. Off means nothing of this exists for anyone: no button, no row, and the code is never fetched. Password, Google and Apple are never behind it (Q7).
 - **One door to Supabase's experimental passkey API:** `lib/auth/passkey.ts`. It is the only file that sets `experimental: { passkey: true }` or calls `auth.passkey.*`. It uses its own browser client (`isSingleton: false`), because the app's singleton ignores options passed later. It reads and writes the same session cookies.

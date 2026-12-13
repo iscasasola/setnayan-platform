@@ -118,14 +118,15 @@ test('3 · the picture is the 9:16 box between the top bar and the two rows unde
   assert.match(read('app/papic/guest/_components/papic-challenges.css'), /\.pc-vf \{ position: relative; flex: 1 1 auto;/);
 });
 
-test('4 · the guest camera: a first-open line says how the shutter works; the consent lives in settings — still off — and the rows keep clear of Add credits', async () => {
+test('4 · the guest camera: no first-open line (owner 13 Dec 2026: one overlay on the first frame); the consent lives in settings — still off — and the rows keep clear of Add credits', async () => {
   const html = await guestCamera();
   assert.doesNotMatch(html, /data-camera-hint=""/, 'the old hint line under the shutter is back');
-  assert.match(html, /Tap for a photo · hold for a clip · double-tap the view to flip/, 'no first-open line');
-  assert.match(GUEST, /localStorage\.getItem\(PAPIC_HINT_STORAGE_KEY\) === '1'/, 'the first-open line shows on every open');
-  // Featuring your shots: the guest's SAVED answer (asked once, owner 5 Dec 2026), changed in the camera's settings —
-  // on only when the guest said yes; an unread answer is private.
-  assert.match(GUEST, /shareChoice === true \? true : shareChoice === null && !seat \? null : false/, 'the consent default changed');
+  assert.doesNotMatch(html, /Tap for a photo · hold for a clip · double-tap the view to flip/, 'the guest camera’s first frame carries the hint line again');
+  // The seat camera keeps its once-per-device line; the guest camera does not run it.
+  assert.match(GUEST, /if \(!seat\) return;\s*try \{\s*if \(window\.localStorage\.getItem\(PAPIC_HINT_STORAGE_KEY\) === '1'\) return;/, 'the first-open line shows on every open, or on the guest camera');
+  // Featuring your shots: the guest's SAVED answer, changed in the camera's settings — on only when the guest said
+  // yes; never answered or unread is private (owner 13 Dec 2026: no question before the camera).
+  assert.match(GUEST, /useState<boolean>\(shareChoice === true\)/, 'the consent default changed');
   assert.match(GUEST, /feature=\{seat \? null : \{ hosts: eventName, share: sharePublicly,/);
   const sheet = read('app/papic/guest/_components/share-ask.tsx');
   assert.match(sheet, /role="switch"\s*aria-checked=\{share\}/);

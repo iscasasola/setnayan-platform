@@ -7,13 +7,7 @@ import { Loader2, X } from 'lucide-react';
 import type { FaceGateReason, FaceGateResult } from '@/lib/face-gate';
 import type { PapicFaceMode } from '@/lib/papic-face-mode';
 import { isFaceModelConfigured } from '@/lib/face-embed-core';
-import {
-  FACE_STEP_SUB,
-  FACE_STEP_TICK,
-  FACE_STEP_TICK_HINT,
-  FACE_STEP_TITLE,
-  faceStepFailureWords,
-} from '@/lib/face-enroll-refusal';
+import { FACE_STEP_START, FACE_STEP_TITLE, faceStepFailureWords } from '@/lib/face-enroll-refusal';
 import { FaceReceiptCard } from './face-receipt-card';
 import { useModalA11y } from '@/lib/use-modal-a11y';
 import { PAPIC_CAPTURE_GRACE_HOURS } from '@/lib/papic-window';
@@ -41,6 +35,11 @@ import { useCameraThatComesBack } from '@/lib/use-camera-that-comes-back';
  *   E · a failure keeps them here, tick kept, with the reason in the toast
  *       (drawn by the parent into `toast`).
  *
+ * ⚖ Owner 13 Dec 2026, after a real bridal shower: *"Too many buttons to press. Too many texts."* → the tick and
+ * "Take selfie" are ONE button: "I'm 18+ · Start camera" (pressing it IS the yes — it sets the same `agreed` the
+ * tick set, so the camera still waits for it), which becomes "Take selfie" once the camera is live. No sub line under
+ * the title; the ⓘ sheet is two lines plus the full wording.
+ *
  * 🔒 THE EMBEDDER RUNS ONLY ON A mode_a EVENT (One-Pool spec §3.4); the server
  * nulls any vector off mode_a regardless — this is the first line.
  */
@@ -49,8 +48,8 @@ import { useCameraThatComesBack } from '@/lib/use-camera-that-comes-back';
 export const SELFIE_MAX_SIDE = 720;
 
 /**
- * MAY THE CAMERA BE ASKED FOR? Only once the guest has ticked "I'm 18+ and
- * agree to face tagging" — the one fact, as a rule a test can run.
+ * MAY THE CAMERA BE ASKED FOR? Only once the guest has pressed "I'm 18+ · Start
+ * camera" (their yes) — the one fact, as a rule a test can run.
  */
 export function cameraMayStart(agreed: boolean): boolean {
   return agreed === true;
@@ -339,7 +338,6 @@ export function SelfieCapture({
         </button>
         <div className="min-w-0 pr-10 text-center">
           <h2 className="font-serif text-[1.75rem] leading-tight">{FACE_STEP_TITLE}</h2>
-          <p className="mt-0.5 text-xs text-cream/80">{FACE_STEP_SUB}</p>
         </div>
       </header>
 
@@ -348,21 +346,40 @@ export function SelfieCapture({
         {toast}
         <div className="rounded-t-3xl bg-cream px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3 text-ink">
           <div aria-hidden className="mx-auto mb-3 h-1 w-9 rounded-full bg-ink/15" />
+          {/* Both inputs the enrolment reads, posted only after the yes. */}
+          {agreed ? (
+            <>
+              <input type="hidden" name="biometric_consent" value="1" />
+              <input type="hidden" name="age_affirmation" value="1" />
+            </>
+          ) : null}
           <div className="flex items-center gap-3">
-            <label className="flex min-h-11 flex-1 cursor-pointer items-center gap-3 text-sm">
-              <input
-                type="checkbox"
+            {/* ONE button (owner 13 Dec 2026): before the yes it IS the yes — "I'm 18+ · Start camera" sets `agreed`,
+                which starts the camera; once agreed it takes the selfie, and waits while the camera starts. */}
+            {agreed ? (
+              <button
+                type="button"
+                disabled={!ready}
+                onClick={() => void takeSelfie()}
+                className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full bg-ink px-5 text-sn-base font-medium text-cream transition disabled:bg-ink/10 disabled:text-ink/45"
+              >
+                {working ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" strokeWidth={2} /> : null}
+                Take selfie
+              </button>
+            ) : (
+              <button
+                type="button"
                 name="face_step_agree"
-                checked={agreed}
-                onChange={(e) => {
-                  // A fresh tick is a fresh ask of the camera: a refusal from before is not carried over.
-                  if (e.target.checked) setBlocked(false);
-                  setAgreed(e.target.checked);
+                onClick={() => {
+                  // A fresh yes is a fresh ask of the camera: a refusal from before is not carried over.
+                  setBlocked(false);
+                  setAgreed(true);
                 }}
-                className="h-5 w-5 shrink-0 rounded border-ink/40 text-ink focus:ring-ink"
-              />
-              <span>{FACE_STEP_TICK}</span>
-            </label>
+                className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full bg-ink px-5 text-sn-base font-medium text-cream transition"
+              >
+                {FACE_STEP_START}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setDetails(true)}
@@ -380,28 +397,6 @@ export function SelfieCapture({
               </span>
             </button>
           </div>
-          {/* Both inputs the enrolment reads, posted only with the tick. */}
-          {agreed ? (
-            <>
-              <input type="hidden" name="biometric_consent" value="1" />
-              <input type="hidden" name="age_affirmation" value="1" />
-            </>
-          ) : null}
-          <button
-            type="button"
-            disabled={!ready}
-            aria-describedby={agreed ? undefined : 'face-step-hint'}
-            onClick={() => void takeSelfie()}
-            className="mt-2 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-ink px-5 text-base font-medium text-cream transition disabled:bg-ink/10 disabled:text-ink/45"
-          >
-            {working ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" strokeWidth={2} /> : null}
-            Take selfie
-          </button>
-          {agreed ? null : (
-            <p id="face-step-hint" className="mt-2 text-center text-xs text-ink/70">
-              {FACE_STEP_TICK_HINT}
-            </p>
-          )}
         </div>
       </div>
 
@@ -418,15 +413,12 @@ export function SelfieCapture({
           <div className="max-h-[85%] overflow-y-auto rounded-t-3xl bg-cream px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3 text-ink">
             <div aria-hidden className="mx-auto mb-3 h-1 w-9 rounded-full bg-ink/15" />
             <p className="text-center text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-ink/70">Face tagging</p>
-            <p className="mt-1 text-center font-serif text-lg leading-snug">
-              One selfie, so Papic can spot you in {w.theOrganizerPossessive} photos.
-            </p>
-            <ul className="mt-3 divide-y divide-ink/10 text-sm text-ink/80">
-              <li className="py-2"><b className="text-ink">This event only.</b> Your face data is never used anywhere else.</li>
-              <li className="py-2"><b className="text-ink">Erased</b> when you sign out, or when Papic closes — {PAPIC_CAPTURE_GRACE_HOURS} hours after the event.</li>
-              <li className="py-2"><b className="text-ink">Tags already made stay</b> on those photos.</li>
-              <li className="py-2">Photo helpers for {w.theOrganizerPossessive} event see your tags, not your face data.</li>
-              <li className="py-2"><b className="text-ink">Say no anytime</b> — untick here, or turn it off in Me → Face tagging.</li>
+            {/* Two lines (owner 13 Dec 2026, "too many texts"); the whole consent stays in "Full wording" below. */}
+            <ul className="mt-2 divide-y divide-ink/10 text-sn-base text-ink/80">
+              <li className="py-2">
+                <b className="text-ink">One selfie, {w.theOrganizerPossessive} {w.eventWord} only.</b> Erased when you sign out, or when Papic closes — {PAPIC_CAPTURE_GRACE_HOURS} hours after the event.
+              </li>
+              <li className="py-2"><b className="text-ink">Starting the camera is your yes.</b> Turn it off anytime in Me → Face tagging.</li>
             </ul>
             <details className="mt-2 text-xs text-ink/65">
               <summary className="cursor-pointer py-1 font-medium">Full wording</summary>

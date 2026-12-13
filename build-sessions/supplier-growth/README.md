@@ -19,6 +19,19 @@ The "3 Issues" pill is Next's dev overlay complaining about the dummy Supabase. 
 | 7 | Supplier taps a used link again | Dead end: "already claimed" and Message us only. | The supplier who joined goes to their console. Anyone else sees **Sign in** next to Message us. | `after-dead-end-used-*` |
 | 8 | Expired or declined link | Dead end: "ask them for a new one". | Same words, plus **Open my free shop** (joins no event). | `after-dead-end-expired-*` |
 
+## Follow-up: the record card's Cancel / Save bar (owner's iPhone, prod, 13 Dec)
+
+The bar rendered mid-sheet over "Supplier name", and "Contact number" scrolled visibly below it. The bar was
+`sticky bottom-0` inside the sheet's scrolling body, and that body carries the safe-area padding, so the bar stuck above
+the padding and fields showed beneath it. The bar is now the house `Sheet`'s `foot`: a row outside the scroll area,
+padded for the safe area. Save still submits the form through `form={formId}`, and its answer shows beside the button.
+
+`tests/e2e/the-record-card-bar-is-pinned.spec.ts` checks this at 375 px, light and dark, at the half and max snaps,
+with the body scrolled to the top, middle and end. In each position it checks three things: the bar's bottom is the
+sheet's bottom, the scroll area ends above the bar, and over the bar's whole area a tap hits the bar, never a field. It
+fails on the old code ("the bar is not at the sheet's bottom") and passes on the fix. Its shots are
+`record-card-bar-{half,max}-{top,middle,end}-375-{light,dark}.png`.
+
 ## What was checked and is unchanged
 
 - **The share text** (Messenger · Viber · WhatsApp · SMS · copy). It is the owner-approved text, word for word

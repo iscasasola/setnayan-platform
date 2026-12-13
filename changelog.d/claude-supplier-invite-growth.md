@@ -15,6 +15,9 @@ friction point found is fixed below.
   Send (`Send <name> their invite`). Pressing it again is the resend. Copy link says where to paste it.
 - **No dead links handed out.** A link past its 90 days stayed `pending` until someone opened it, so Send kept sending
   a link that opened on "expired". `ensureAutoShareInvite` now closes it and makes a fresh link.
+- **The Cancel / Save bar stays at the bottom** (owner's iPhone, prod 13 Dec). It was `sticky` inside the scrolling
+  body and showed mid-sheet, with fields under it. It is now the `Sheet`'s own `foot`, outside the scroll and padded
+  for the safe area. Covered by the 375 px e2e test `the-record-card-bar-is-pinned.spec.ts`.
 
 **The supplier's side:**
 - **The landing says what is free, and who invited them.** On the claim door's first screen, "<couple> invited you to

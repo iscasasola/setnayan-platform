@@ -342,3 +342,119 @@ test('5b · residual, measured: can a couple ALSO re-point the ask\'s own record
   console.log(`# residual · a couple reading a shop owner's account id: ${readOwner}`);
 });
 
+
+test('6 · APPROVED FIRST, NEVER PAID: the couple’s Approve books a hand-added record, and the day works (13 Dec)', async () => {
+  // A second hand-added supplier, an ice-cream cart: the couple approves before recording any payment.
+  const cart = await signUp('cart@donut-walk.test', 'vendor');
+  await asUser(F.host);
+  const card = await db.query<{ id: string }>(
+    `INSERT INTO public.event_manual_vendors (event_id, business_name, contact_person, contact_number)
+     VALUES ($1, 'Sample Ice Cream Cart', 'Tito Ben', '09170000001') RETURNING manual_vendor_id AS id`,
+    [F.eventId],
+  );
+  const rowId = (
+    await db.query<{ id: string }>(
+      `INSERT INTO public.event_vendors (event_id, category, vendor_name, manual_vendor_id, status, source)
+       VALUES ($1, 'catering', 'Sample Ice Cream Cart', $2, 'considering', 'host_manual') RETURNING vendor_id AS id`,
+      [F.eventId, card.rows[0]!.id],
+    )
+  ).rows[0]!.id;
+  const token = `cart-${Math.random().toString(36).slice(2)}`;
+  await db.query(
+    `INSERT INTO public.vendor_invites (vendor_id, invited_by_user_id, business_name, service_category, claim_token, status, source, expires_at)
+     VALUES ($1, $2, 'Sample Ice Cream Cart', 'catering', $3, 'pending', 'auto_share_link', now() + interval '90 days')`,
+    [rowId, F.host, token],
+  );
+  await asServer();
+  const shop = (await db.query<{ s: string }>(`SELECT public.claim_ready_the_shop($1, $2) AS s`, [cart, token])).rows[0]!.s;
+  const won = await db.query(
+    `UPDATE public.vendor_invites SET status = 'claimed', claimed_at = now(), claimed_by_user_id = $2, claimed_vendor_profile_id = $3
+      WHERE claim_token = $1 AND status = 'pending' RETURNING invite_id`,
+    [token, cart, shop],
+  );
+  assert.equal(won.rows.length, 1);
+  const ask = (await db.query<{ a: string }>(`SELECT public.claim_ask_for_access($1, $2, $3) AS a`, [rowId, shop, cart])).rows[0]!.a;
+  const paid = await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM public.event_vendor_payments WHERE vendor_id = $1`, [rowId]);
+  assert.equal(paid.rows[0]!.n, 0, 'this case is about a record with NO payment');
+  await asOwner();
+  await asUser(cart);
+  await db.query(`SELECT public.unlock_vendor_event_free($1, $2)`, [shop, F.eventId]);
+  await asOwner();
+
+  await asServer();
+  const ans = (
+    await db.query<{ r: { granted: boolean; booked: boolean; booking_vendor_id: string } }>(
+      `SELECT public.answer_claim_access_request($1, $2, TRUE, '{}'::jsonb) AS r`,
+      [ask, F.host],
+    )
+  ).rows[0]!.r;
+  assert.equal(ans.granted, true);
+  assert.equal(ans.booked, true, 'an unpaid hand-added record is not booked at Approve — the day waits on a payment');
+  const row = await db.query<{ status: string; m: string | null }>(
+    `SELECT status::text AS status, marketplace_vendor_id AS m FROM public.event_vendors WHERE vendor_id = $1`,
+    [rowId],
+  );
+  assert.deepEqual(row.rows[0], { status: 'contracted', m: shop });
+  await asOwner();
+  assert.deepEqual(await arm4Rows(shop), [rowId], 'the day-of room does not admit the approved, unpaid cart');
+
+  // The cart turns its scanner on and serves a guest; a repeat is "already".
+  const cov = Number(
+    (await db.query<{ id: string }>(`INSERT INTO public.vendor_coverages (vendor_profile_id, canonical_service) VALUES ($1, 'food_cart') RETURNING id`, [shop]))
+      .rows[0]!.id,
+  );
+  await asUser(cart);
+  await db.query(`INSERT INTO public.supplier_scan_settings (coverage_id, enabled, mode) VALUES ($1, TRUE, 'once')`, [cov]);
+  const first = (await db.query<{ a: { outcome: string; number: number } }>(`SELECT public.supplier_scan_claim($1, $2, $3, 'supplier_qr') AS a`, [F.eventId, cov, F.tokens[2]!]))
+    .rows[0]!.a;
+  const again = (await db.query<{ a: { outcome: string } }>(`SELECT public.supplier_scan_claim($1, $2, $3, 'supplier_qr') AS a`, [F.eventId, cov, F.tokens[2]!]))
+    .rows[0]!.a;
+  await asOwner();
+  assert.equal(first.outcome, 'claimed');
+  assert.equal(again.outcome, 'already');
+
+  // ⛔ A DECLINE still books nothing (a fresh ask on a fresh record, declined).
+  await asUser(F.host);
+  const r2 = (
+    await db.query<{ id: string }>(
+      `INSERT INTO public.event_vendors (event_id, category, vendor_name, manual_vendor_id, status, source)
+       VALUES ($1, 'photobooth', 'Sample Declined Booth', $2, 'considering', 'host_manual') RETURNING vendor_id AS id`,
+      [F.eventId, card.rows[0]!.id],
+    )
+  ).rows[0]!.id;
+  await db.query(
+    `INSERT INTO public.vendor_invites (vendor_id, invited_by_user_id, business_name, claim_token, status, source, expires_at, claimed_by_user_id, claimed_vendor_profile_id, claimed_at)
+     VALUES ($1, $2, 'Sample Declined Booth', $3, 'claimed', 'auto_share_link', now() + interval '1 day', $4, $5, now())`,
+    [r2, F.host, `dec-${Math.random().toString(36).slice(2)}`, cart, shop],
+  );
+  await asServer();
+  const ask2 = (await db.query<{ a: string }>(`SELECT public.claim_ask_for_access($1, $2, $3) AS a`, [r2, shop, cart])).rows[0]!.a;
+  const no = (await db.query<{ r: { granted: boolean } }>(`SELECT public.answer_claim_access_request($1, $2, FALSE, '{}'::jsonb) AS r`, [ask2, F.host]))
+    .rows[0]!.r;
+  const r2row = await db.query<{ status: string; m: string | null }>(`SELECT status::text AS status, marketplace_vendor_id AS m FROM public.event_vendors WHERE vendor_id = $1`, [r2]);
+  await asOwner();
+  assert.equal(no.granted, false);
+  assert.deepEqual(r2row.rows[0], { status: 'considering', m: null }, 'a declined claim booked or bonded the record');
+});
+
+test('7 · an approved claimer’s unlock is never dropped by a lead-hold release: no live function deletes unlocks', async () => {
+  // The lead-token holds are retired: their only creator (unlock_vendor_event) and all three releases
+  // (release_lead_token_hold, release_event_lead_holds, sweep_ghosted_lead_holds) were dropped. Measured here, on the
+  // replayed schema, so a function that brings the delete back fails this test.
+  await asOwner();
+  const gone = await db.query<{ proname: string }>(
+    `SELECT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace AND n.nspname = 'public'
+      WHERE p.proname IN ('unlock_vendor_event', 'release_lead_token_hold', 'release_event_lead_holds', 'sweep_ghosted_lead_holds')`,
+  );
+  assert.deepEqual(gone.rows, [], 'a retired lead-hold function is back');
+  const deleters = await db.query<{ proname: string }>(
+    `SELECT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace AND n.nspname = 'public'
+      WHERE p.prosrc ~* 'delete\\s+from\\s+(public\\.)?vendor_event_unlocks'`,
+  );
+  assert.deepEqual(deleters.rows, [], `a live function deletes vendor_event_unlocks: ${deleters.rows.map((r) => r.proname).join(', ')}`);
+  // And the claim's own unlock creates no hold.
+  const holds = await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM public.lead_token_holds WHERE event_id = $1`, [F.eventId]).catch(() => ({
+    rows: [{ n: 0 }],
+  }));
+  assert.equal(holds.rows[0]!.n, 0);
+});

@@ -81,6 +81,7 @@ import { resolveFaceTagging } from '@/lib/face-tagging-gate';
 import { guestCaptureGate, GUEST_CAPTURE_GATE_COLUMNS } from '@/lib/papic-guest-window';
 import { guestReusesAccountFace } from '@/lib/account-face-profile';
 import { dayOfFaceCatchShows, type FaceTaggingWish } from '@/lib/face-tagging-wish';
+import { selfieUpdatePromptShows, type FaceReferenceSlot } from '@/lib/face-selfie-update';
 import { resolveGuestCamera } from '@/lib/papic-limited';
 import { seatRuleAndRoomFor } from '@/lib/guests-may-see-seats';
 import { resolveProfile, surfaceEnabled } from '@/lib/event-type-profile';
@@ -1965,11 +1966,16 @@ export const loadGuestContext = cache(
         ? null
         : ((wishRow as { face_tagging_wanted?: boolean | null } | null)?.face_tagging_wanted ?? null);
       let needsFaceEnroll = false;
+      // How many live selfies this guest holds (Me's row says "two selfies"), and the event-day update prompt.
+      let faceSelfieCount = 0;
+      let selfieUpdatePrompt = false;
       // 📸 IS THE FACE SCREEN OPEN RIGHT NOW (owner 2026-09-30 — the selfie is
       // taken ON THE DAY): askable, and the guest capture window open — the same
       // resolver the guest camera and the upload route close on. Me's "Face
       // tagging" row offers the selfie only then. A failed read keeps it shut.
       let faceStepOpen = false;
+      // The event's first day, from the same gate row (the "Update your selfie" prompt shows on that day only).
+      let gateEventDate: string | null = null;
       if (faceTagging.askable) {
         const { data: gateRow, error: gateErr } = await eventRowOnce(admin, event.event_id, GUEST_CAPTURE_GATE_COLUMNS, () =>
           admin
@@ -1980,6 +1986,7 @@ export const loadGuestContext = cache(
         );
         if (gateErr) console.error('[supabase-error] app/[slug]/_lib/loaders.ts · from:events.select(capture gate)', gateErr);
         const g = gateRow as { event_date?: string | null; papic_guest_capture_early?: boolean | null; papic_window_start?: string | null; papic_window_end?: string | null } | null;
+        gateEventDate = gateErr ? null : (g?.event_date ?? null);
         faceStepOpen =
           !gateErr &&
           Boolean(g) &&
@@ -1992,13 +1999,19 @@ export const loadGuestContext = cache(
       }
       if (await faceEnrollmentOnAhead) {
         if (guest.rsvp_status !== 'declined') {
-          const { data: liveEnrollment, error: enrollError } = await admin
+          // Every LIVE reference, by slot: a guest may hold one early and one event-day selfie (owner 13 Dec 2026).
+          const { data: liveRows, error: enrollError } = await admin
             .from('guest_face_enrollments')
-            .select('id')
+            .select('slot')
             .eq('event_id', event.event_id)
             .eq('guest_id', guest.guest_id)
-            .is('revoked_at', null)
-            .maybeSingle();
+            .is('revoked_at', null);
+          const liveSlots = enrollError
+            ? null
+            : ((liveRows ?? []) as Array<{ slot?: string | null }>).map((r): FaceReferenceSlot =>
+                r.slot === 'event_day' ? 'event_day' : 'early',
+              );
+          const liveEnrollment = Boolean(liveSlots && liveSlots.length > 0);
           if (enrollError) console.error('[supabase-error] app/[slug]/_lib/loaders.ts · from:guest_face_enrollments.select', enrollError);
           // A FAILED READ MUST NOT ASK FOR A FACE SCAN AGAIN.
           //
@@ -2022,9 +2035,36 @@ export const loadGuestContext = cache(
                 enrolled: Boolean(liveEnrollment) || (await guestReusesAccountFace(admin, event.event_id, guest.guest_id)),
                 wish: faceTaggingWish,
               });
+          faceSelfieCount = liveSlots?.length ?? 0;
+          // 📸 "LOOKING DIFFERENT TODAY?" (owner 13 Dec 2026, lib/face-selfie-update.ts) — asked once, on the first
+          // event day, of a guest with an early selfie and none from today. The answer is read ONLY on that day, for
+          // that guest, so every other render pays nothing. 🔒 A failed read is silence, never a re-ask.
+          const promptInput = {
+            askable: faceTagging.askable && !wishError,
+            faceStepOpen,
+            eventDate: gateEventDate,
+            liveSlots,
+            wish: faceTaggingWish,
+          };
+          if (selfieUpdatePromptShows({ ...promptInput, answered: false })) {
+            const { data: answerRow, error: answerErr } = await admin
+              .from('guests')
+              .select('face_selfie_update_answered_at')
+              .eq('event_id', event.event_id)
+              .eq('guest_id', guest.guest_id)
+              .maybeSingle();
+            if (answerErr) console.error('[supabase-error] app/[slug]/_lib/loaders.ts · from:guests.select(face_selfie_update_answered_at)', answerErr);
+            selfieUpdatePrompt = selfieUpdatePromptShows({
+              ...promptInput,
+              answered:
+                answerErr || !answerRow
+                  ? null
+                  : (answerRow as { face_selfie_update_answered_at?: string | null }).face_selfie_update_answered_at != null,
+            });
+          }
         }
       }
-      return { faceTagging, faceTaggingWish, needsFaceEnroll, faceStepOpen };
+      return { faceTagging, faceTaggingWish, needsFaceEnroll, faceStepOpen, faceSelfieCount, selfieUpdatePrompt };
     })());
 
     const papicAhead = startAhead((async () => {
@@ -2103,7 +2143,7 @@ export const loadGuestContext = cache(
     })());
 
     const { earlyOwnShots, guestOwnShots, poolGalleryOpen } = await shotsAhead;
-    const { faceTagging, faceTaggingWish, needsFaceEnroll, faceStepOpen } = await faceAhead;
+    const { faceTagging, faceTaggingWish, needsFaceEnroll, faceStepOpen, faceSelfieCount, selfieUpdatePrompt } = await faceAhead;
     const papicGuest = await papicAhead;
     const { guestTableLabel, guestSeatUnreadable, seatMap } = await seatAhead;
 
@@ -2247,6 +2287,8 @@ export const loadGuestContext = cache(
       rsvpFaceMode,
       faceTaggingAskable: faceTagging.askable,
       faceStepOpen,
+      faceSelfieCount,
+      selfieUpdatePrompt,
       eventVendorCredits,
     };
   },

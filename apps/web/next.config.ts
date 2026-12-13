@@ -443,6 +443,10 @@ const nextConfig: NextConfig = {
     '/api/vendor/door-sticker': ['./public/badges/v84/*.webp'],
     // 🎴 The shop share card wears the shop's earned badges (lib/social/vendor-card.tsx → the same art resolver).
     '/api/og/v/[slug]': ['./public/badges/v84/*.webp'],
+    // 🔧 Admin › Maintenance reads each row's plain-words guide from the repo (lib/maintenance-guide.server.ts) by a
+    // registry-chosen name, so nft cannot see them. The page answers at /admin/secrets and inside /admin/business.
+    '/admin/secrets': ['../../docs/maintenance/*.md'],
+    '/admin/business': ['../../docs/maintenance/*.md'],
   },
   // `sharp` (native) is loaded server-side to decode uploaded vendor QR images
   // (lib/vendor-payment-methods.server.ts). Keep it external so it's required

@@ -72,7 +72,7 @@ export const ADMIN_SEARCH_WORDS: ReadonlyMap<string, AdminSearchWords> = new Map
   ['/admin/business#compliance', { name: 'Compliance', about: 'The RA 10173 / NPC registration facts — PIC identity, DPO designation, breach plan, and sub-processors. Sensitive IDs stay in the database.', aliases: 'npc bir legal privacy dpo' }],
   ['/admin/email-delivery', { name: 'Notifications', about: 'Cross-actor signal reader — customer→supplier and admin signals in one inbox.', aliases: '' }],
   ['/admin/integrations', { name: 'Integrations', about: 'Turn external services on — email, AI, social publishing, payments — without a redeploy.', aliases: 'connect services resend openai gcash maya switches' }],
-  ['/admin/secrets', { name: 'Secrets & Rotation', about: 'Every API key and password: how old it is, when to replace it, and a paste box to do it here.', aliases: 'keys api credentials rotate env' }],
+  ['/admin/secrets', { name: 'Maintenance', about: 'Everything that runs out or renews: every API key and password, the Apple sign-in secret, the Apple membership and certificates, the domain — each with its due date and how to do it.', aliases: 'secrets keys api credentials rotate env renewals renew expiry domain apple certificate maintenance' }],
   ['/admin/budget-planner', { name: 'Budget Planner', about: 'The couple budget-planner reference table and defaults.', aliases: '' }],
   ['/admin/papic-storage', { name: 'Papic storage', about: '', aliases: '' }],
   ['/dashboard/profile', { name: 'My account', about: 'Your personal account — display name, change password, and sign out other devices.', aliases: '' }],

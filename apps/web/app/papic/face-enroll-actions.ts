@@ -8,6 +8,7 @@ import { FACE_CONSENT_COPY_VERSION, faceVectorForMode } from '@/lib/papic-face-m
 import { resolveFaceTagging } from '@/lib/face-tagging-gate';
 import { isKnownMinorGuest } from '@/lib/face-enrolment-age';
 import { everyCopyIsNowStale } from '@/lib/a-withdrawal-reaches-every-copy.server';
+import { faceReferenceSlot } from '@/lib/face-selfie-update';
 
 // Day-of / camera face enrollment — THE ONLY PATH A FACE-TAGGING SELFIE IS
 // TAKEN (owner 2026-09-30: the question is asked at RSVP, the selfie on the
@@ -76,7 +77,7 @@ export async function enrollGuestFace(
 
     // Minor safeguard (DPIA BV-8, 2026-07-05): never enrol a guest the host has
     // excluded from face recognition (typically a minor), regardless of consent.
-    const [{ data: fx, error: fxErr }, faceTagging] = await Promise.all([
+    const [{ data: fx, error: fxErr }, faceTagging, { data: dayRow, error: dayErr }] = await Promise.all([
       admin
         .from('guests')
         .select('face_recognition_excluded, face_tagging_wanted')
@@ -84,7 +85,10 @@ export async function enrollGuestFace(
         .eq('event_id', eventId)
         .maybeSingle(),
       resolveFaceTagging(admin, eventId),
+      // Which reference this selfie is (lib/face-selfie-update.ts): taken on an event day, or before it.
+      admin.from('events').select('event_date, event_end_date').eq('event_id', eventId).maybeSingle(),
     ]);
+    if (dayErr) console.error('[supabase-error] app/papic/face-enroll-actions.ts · from:events.select(event days)', dayErr);
     if (fxErr) console.error('[supabase-error] app/papic/face-enroll-actions.ts · from:guests.select', fxErr);
     const guestRow = fx as { face_recognition_excluded: boolean; face_tagging_wanted: boolean | null } | null;
     if (fxErr || !guestRow) return { ok: false, reason: 'save' };
@@ -246,15 +250,24 @@ export async function enrollGuestFace(
       .eq('guest_id', guestId)
       .eq('event_id', eventId);
 
-    // One non-revoked enrollment per (event, guest): retire the live row first
-    // (a fresh day-of selfie supersedes a stale one). The unique index
-    // `guest_face_enrollments_one_active_per_guest` forces retire-THEN-insert, so
-    // the retired ids are kept: if the insert below fails, they are put back.
+    // ONE LIVE REFERENCE PER SLOT (owner 13 Dec 2026, "Build the Update your selfie prompt" — lib/face-selfie-update.ts):
+    // a selfie taken on an event day is the 'event_day' reference, one taken before it the 'early' one. A Retake
+    // replaces only the reference of its OWN slot, so the event-day update keeps the early selfie and the matcher
+    // compares a photo against both. 🔒 An unreadable event date is 'early' — today's single-reference behaviour.
+    // The unique index `guest_face_enrollments_one_live_per_slot` forces retire-THEN-insert within the slot, so the
+    // retired ids are kept: if the insert below fails, they are put back.
+    const slot = dayErr
+      ? 'early'
+      : faceReferenceSlot({
+          eventDate: (dayRow as { event_date?: string | null } | null)?.event_date,
+          eventEndDate: (dayRow as { event_end_date?: string | null } | null)?.event_end_date,
+        });
     const { data: retiredRows, error: retireErr } = await admin
       .from('guest_face_enrollments')
       .update({ revoked_at: new Date().toISOString() })
       .eq('event_id', eventId)
       .eq('guest_id', guestId)
+      .eq('slot', slot)
       .is('revoked_at', null)
       .select('id');
     // A retire that failed left the old row live: the insert below then meets the one-live-row index and answers
@@ -279,6 +292,7 @@ export async function enrollGuestFace(
           event_id: eventId,
           guest_id: guestId,
           asset_url: s.ref,
+          slot,
           source: 'guest_portal',
           quality_score: s.quality,
           quality_meta: s.meta,
@@ -332,14 +346,24 @@ export async function enrollGuestFace(
  * ⚠ NOT CONSENT. Storing "yes" enrols nothing — the selfie's own two ticks
  * (biometric consent + 18+) still gate `enrollGuestFace`.
  */
-export async function recordFaceTaggingWish(wantsTagging: boolean): Promise<{ ok: boolean }> {
+export async function recordFaceTaggingWish(
+  wantsTagging: boolean,
+  answeredSelfieUpdate: boolean = false,
+): Promise<{ ok: boolean }> {
   try {
     if (typeof wantsTagging !== 'boolean') return { ok: false };
     const session = await readGuestSession();
     if (!session) return { ok: false };
+    // 📸 "LOOKING DIFFERENT TODAY?" (owner 13 Dec 2026, lib/face-selfie-update.ts): "Update selfie" and "Not now"
+    // are both an answer — stored here so the prompt never shows again. Folded into this action (the server-action
+    // budget, lint-server-action-budget.mjs): the guest who answers it is a guest who still wants to be tagged.
     const { error } = await createAdminClient()
       .from('guests')
-      .update({ face_tagging_wanted: wantsTagging })
+      .update(
+        answeredSelfieUpdate === true
+          ? { face_tagging_wanted: wantsTagging, face_selfie_update_answered_at: new Date().toISOString() }
+          : { face_tagging_wanted: wantsTagging },
+      )
       .eq('guest_id', session.guest_id)
       .eq('event_id', session.event_id);
     if (error) console.error('[supabase-error] app/papic/face-enroll-actions.ts · from:guests.update(face_tagging_wanted)', error);

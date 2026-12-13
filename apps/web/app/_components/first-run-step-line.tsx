@@ -15,7 +15,7 @@ export function FirstRunStepLine({ step, total, className }: { step: number; tot
   return (
     <div className={className} data-first-run-step={step} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
       <span
-        className="text-sn-11 font-semibold uppercase"
+        className="text-sn-xs font-semibold uppercase"
         style={{ letterSpacing: '0.1em', color: 'var(--m-orange)', whiteSpace: 'nowrap' }}
       >
         {words}

@@ -77,6 +77,8 @@ function writes(src: string): string[] {
  * the notice memory's. (Measured 14 Nov 2026 on the one-notice-system branch.)
  */
 const STORES_THAT_ARE_NOT_NOTICES: Record<string, string> = {
+  'app/_components/face-id-offer-sheet.tsx':
+    '"Sign in faster next time with Face ID?" after a sign-in (owner, 13 Dec 2026): its Not now is kept on THIS DEVICE for 30 days, as the owner asked ("don\'t ask again on that device"), because a passkey belongs to a device. The notice memory follows the account to every device, so it would silence the question on a new phone that has no Face ID yet',
   'app/papic/guest/_components/papic-guest-capture.tsx':
     'the camera\'s first-open coach line under the shutter (approved prototype 2026-12-05) — shown once per device for 6 s and gone on its own; nothing closes it, so it is not a notice',
   'app/vendor-dashboard/_components/badge-earned-line.tsx':

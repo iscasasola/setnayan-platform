@@ -1093,7 +1093,7 @@ function RecordLinkBlock({
     // so the card says so and opens Access requests. Not an error, and no second link.
     return (
       <div data-record-link="joined" className="flex flex-col items-start gap-2 py-1">
-        <p className="text-sn-13 font-medium text-ink">{state.line}</p>
+        <p className="text-sn-md font-medium text-ink">{state.line}</p>
         <ActionButton tone="brand" icon={UserCheck} label="Review and approve" href={routes.dashboard.accessRequests(eventId)} />
       </div>
     );

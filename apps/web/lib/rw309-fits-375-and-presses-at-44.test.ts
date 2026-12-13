@@ -37,7 +37,11 @@ test('1 · every ActionButton label on the Live Studio page fits a 375 phone', (
   const ab = css.match(/(?:^|\n)\.ab \{([^}]*)\}/)?.[1] ?? '';
   assert.match(ab, /white-space: nowrap;/, 'the .ab rule changed — re-measure this guard');
   assert.match(ab, /font-size: 13px;/, 'the .ab rule changed — re-measure this guard');
-  const labels = [...page.matchAll(/<Link[^>]*className="ab\b[^"]*"[^>]*>\s*([^<{]+?)\s*</g)].map((m) => m[1]!.trim());
+  const labels = [
+    ...[...page.matchAll(/<Link[^>]*className="ab\b[^"]*"[^>]*>\s*([^<{]+?)\s*</g)].map((m) => m[1]!.trim()),
+    // Phase 8 (the 16 Nov card): the one button is an ActionButton.
+    ...[...page.matchAll(/<ActionButton\b[\s\S]{0,400}?\blabel="([^"]+)"/g)].map((m) => m[1]!.trim()),
+  ];
   assert.ok(labels.length >= 1, 'no .ab link found on the page — did the doorway move?');
   for (const label of labels) {
     const width = label.length * PX_PER_CHAR + AB_CHROME;

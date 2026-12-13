@@ -60,7 +60,8 @@ test('a self-added row on My list really opens the record card (regression of 3 
 
 test('the record card’s head and the panel draw the same Share', () => {
   const top = bodyOf(PANEL, 'ConnectTop');
-  assert.match(top, /<SupplierShareButton eventId=\{eventId\} vendorId=\{vendorId\} vendorName=\{vendorName\} iconOnly prepareOnMount \/>/);
+  // 🔁 13 Dec: the head's Send is a WORDED press ("Send again" once the link is out), not a third bare icon.
+  assert.match(top, /<SupplierShareButton\s+eventId=\{eventId\}\s+vendorId=\{vendorId\}\s+vendorName=\{vendorName\}\s+prepareOnMount\s+label=\{sendWord\(invite\.status\?\.key\)\}\s*\/>/);
   const panel = bodyOf(PANEL, 'SupplierConnectPanel');
   assert.match(panel, /<SupplierShareButton eventId=\{eventId\} vendorId=\{vendorId\} vendorName=\{vendorName\} prepareOnMount \/>/);
   assert.doesNotMatch(PANEL, /navigator\s*\.share\s*\(/, 'the panel shares the bare link again — a second share');

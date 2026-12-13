@@ -1,0 +1,4 @@
+### Fixed
+- **A cover or scene clip's still is never black.** cale-ice's stored still came out pure black (mean brightness 0): it was grabbed by drawing the clip onto a canvas the moment it reported `seeked`, and WebKit can hand back an empty frame then. `extractPosterFrame` now tries ~1 s in, then 2 s, 3 s, a quarter and half way. It waits for a painted frame (`requestVideoFrameCallback`) and keeps the first frame that is not near-black (`lib/still-frame.ts`, mean luma under 12). The cover and scene backgrounds (`refuseBlack`) keep no still rather than a black one. Other callers (the Main background, the Save the Date film, which needs a poster to be screened) still get the first frame when every moment is dark, as before.
+
+SPEC IMPACT: None. The 13 Dec owner ruling ("the selected frame is the photo behind the veil") is recorded by the controller; this PR is only its invisible first half.

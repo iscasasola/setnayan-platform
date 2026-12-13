@@ -17,6 +17,8 @@ import type { MemoriesManagerRole } from '@/lib/memories-rules';
 import { resolveAddOnState } from '@/lib/add-on-state';
 import { isStoreShellRequest } from '@/lib/request-platform';
 import { memoriesMoreDoors } from '@/lib/memories-more-doors';
+import { readOriginalsKeptMonths } from '@/lib/papic-originals-kept.server';
+import { originalsKeptWords } from '@/lib/papic-originals-kept';
 
 /**
  * ⚙ GALLERY SETTINGS — the sheet behind Memories' gear (owner 2026-10-23, verbatim: *"Gallery holds: follow moments in
@@ -58,7 +60,7 @@ export async function MemoriesSettings({
   const supabase = await createClient();
   const admin = createAdminClient();
   const ent = await eventEntitlementClient(eventId);
-  const [grantRes, driveConfig, owns, priceRes, platform, liveWatch, storeShell] = await Promise.all([
+  const [grantRes, driveConfig, owns, priceRes, platform, liveWatch, storeShell, keptMonths] = await Promise.all([
     supabase
       .from('oauth_grants')
       .select('grant_id, external_account_display, granted_at, connection_health, metadata')
@@ -73,7 +75,10 @@ export async function MemoriesSettings({
     // The Galleries page's own read (`live-studio-roam` is the live LIVE_STUDIO SKU); a failed read hides the row.
     resolveAddOnState(ent, eventId, 'live-studio-roam', 'couple').catch(() => null),
     isStoreShellRequest(),
+    // 📸 How long THIS event's originals are kept, from the sweep's own term (owner question 30); null = unread.
+    readOriginalsKeptMonths(eventId),
   ]);
+  const kept = originalsKeptWords(keptMonths);
   const doors = memoriesMoreDoors(eventId, { ownsLiveWatch: liveWatch?.state === 'launch', storeShell });
   const price = priceRes.data?.is_active ? Number(priceRes.data.retail_price_php) : null;
   // M-02 (final check): a failed catalogue read is never drawn as "not on sale" (a bare icon, no door).
@@ -110,12 +115,18 @@ export async function MemoriesSettings({
         <section className="flex items-center justify-between gap-3 py-3" data-memories-setting="keep-full-res">
           <span className="min-w-0">
             <InfoTip label="Keep full resolution" labelAs="h3" labelClassName="text-[15px] font-semibold text-ink" align="start">
-              Your Memories are kept for life. Originals are kept until 3 months after the event’s last day; then we
-              keep the 720p copy. Keep full resolution keeps every original too. A yearly service, priced from the
+              Your Memories are kept for life.{' '}
+              {keptMonths === null
+                ? 'We couldn’t read how long this event’s originals are kept just now; reload to see it.'
+                : `Originals are kept until ${kept} after the event’s last day; then we keep the 720p copy.`} Keep full resolution keeps every original too. A yearly service, priced from the
               catalogue.
             </InfoTip>
             <span className="block text-[12.5px] text-ink/70">
-              {owns ? 'Active · every original kept' : 'Off · 3 months after the event we keep the 720p copy'}
+              {owns
+                ? 'Active · every original kept'
+                : keptMonths === null
+                  ? 'Off · couldn’t read how long originals are kept'
+                  : `Off · ${kept} after the event we keep the 720p copy`}
             </span>
           </span>
           {owns ? (
@@ -131,7 +142,7 @@ export async function MemoriesSettings({
               triggerClassName="inline-flex shrink-0 items-center justify-center gap-2 rounded-full border border-terracotta/40 px-3.5 py-2 text-[13px] font-medium text-terracotta hover:bg-terracotta/5"
             />
           ) : priceUnread ? (
-            <span role="status" className="shrink-0 text-sn-12 text-ink/70">
+            <span role="status" className="shrink-0 text-sn-sm text-ink/70">
               {PRICE_UNREAD}
             </span>
           ) : (
@@ -144,8 +155,8 @@ export async function MemoriesSettings({
         {doors.map((d) => (
           <Link key={d.key} href={d.href} className="flex min-h-14 items-center justify-between gap-3 py-2" data-memories-more={d.key}>
             <span className="min-w-0">
-              <span className="block text-sn-15 font-semibold text-ink">{d.name}</span>
-              <span className="block text-sn-12 text-ink/70">{d.line}</span>
+              <span className="block text-sn-lg font-semibold text-ink">{d.name}</span>
+              <span className="block text-sn-sm text-ink/70">{d.line}</span>
             </span>
             <ChevronRight aria-hidden className="h-5 w-5 shrink-0 text-ink/50" strokeWidth={2} />
           </Link>

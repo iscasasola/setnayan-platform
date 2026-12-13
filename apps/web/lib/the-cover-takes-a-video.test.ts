@@ -98,7 +98,7 @@ test('(2) a finished upload becomes the cover at once — a clip with its still 
   assert.doesNotMatch(toSave, /\breturn\b/, 'a landed upload can end before it is saved (a clip thrown away again)');
   assert.match(rows, /uploadDone=\{uploadDone\}/);
   /* The still: grabbed from the picked file and uploaded beside the clip, into the event's own folder. */
-  assert.match(rows, /const still = await extractPosterFrame\(file\);\s*const poster = still \? await uploadStill\(still, eventId, SCENE_BACKGROUND_FOLDER\) : null;/);
+  assert.match(rows, /const still = await extractPosterFrame\(file, \{ refuseBlack: true \}\);\s*const poster = still \? await uploadStill\(still, eventId, SCENE_BACKGROUND_FOLDER\) : null;/);
   /* The always-on grey line that said a video would not play is gone (the owner: remove it). */
   assert.doesNotMatch(rows, /don’t play for guests on the cover/);
   /* …and the sheet really closes on a new count (`StageBackground`), for the cover and every stage alike. */

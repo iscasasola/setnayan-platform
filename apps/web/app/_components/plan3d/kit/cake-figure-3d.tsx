@@ -144,12 +144,12 @@ export default function CakeFigure3D({
             <circle cx="24" cy="24" r="20" className={css.ringTrack} />
             <circle cx="24" cy="24" r="20" className={css.ringFill} style={{ strokeDashoffset: 125.66 * (1 - phase.p) }} />
           </svg>
-          <p className="text-sn-13 text-ink/70">Setting out the cake · {pct}%</p>
+          <p className="text-sn-md text-ink/70">Setting out the cake · {pct}%</p>
         </div>
       ) : null}
       {phase.kind === 'failed' ? (
         <div className={css.overlay} role="alert">
-          <p className="max-w-xs text-center text-sn-14 text-ink">{phase.why} Check the connection and try again.</p>
+          <p className="max-w-xs text-center text-sn-base text-ink">{phase.why} Check the connection and try again.</p>
           <div className="flex flex-wrap justify-center gap-2">
             <ActionButton tone="brand" main icon={RotateCcw} label="Try again" onClick={retry} />
             <ActionButton tone="neutral" icon={Shapes} label="Show 2D" onClick={onShow2d} />

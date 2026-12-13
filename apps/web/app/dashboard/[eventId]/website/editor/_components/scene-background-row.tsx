@@ -462,7 +462,7 @@ function SceneBackgroundRows({
     setReading(true);
     picked.current = (async () => {
       try {
-        const still = await extractPosterFrame(file);
+        const still = await extractPosterFrame(file, { refuseBlack: true });
         const poster = still ? await uploadStill(still, eventId, SCENE_BACKGROUND_FOLDER) : null;
         return { kind, local, poster, posterUrl: still && poster ? URL.createObjectURL(still) : null };
       } catch {

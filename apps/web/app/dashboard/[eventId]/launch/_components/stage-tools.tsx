@@ -2002,7 +2002,7 @@ export function StageTools({
           hint sits one line above them (the drawing's note). */}
       {resting ? (
         <div data-stage-rest="" className="flex shrink-0 flex-col items-center px-1">
-          <span className="h-5 min-w-0 max-w-full truncate text-sn-13 leading-5 text-[var(--sp-ink2)]">{STAGE_REST_WORDS}</span>
+          <span className="h-5 min-w-0 max-w-full truncate text-sn-md leading-5 text-[var(--sp-ink2)]">{STAGE_REST_WORDS}</span>
           <span className="flex h-11 shrink-0 items-center gap-1.5">
             <ActionButton tone="neutral" icon={Palette} label="Look" onClick={openLook} data-stage-rest-look="" />
             <ActionButton tone="neutral" icon={List} label="Pages" onClick={openPages} aria-haspopup="dialog" data-stage-rest-pages="" />

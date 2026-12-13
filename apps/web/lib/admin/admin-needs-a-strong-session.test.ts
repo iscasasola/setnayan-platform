@@ -69,15 +69,17 @@ test('neutralisation: a gate without the step check fails the guard', () => {
   assert.throws(() => assertWired(open));
 });
 
-test('an admin cannot remove two-step sign-in; anyone else may (Supabase still asks for a code)', () => {
-  assert.deepEqual(whoMayRemoveTwoStep({ isAdmin: true, holdsShopMoney: false }), { allowed: false, words: ADMINS_KEEP_TWO_STEP });
-  assert.deepEqual(whoMayRemoveTwoStep({ isAdmin: true, holdsShopMoney: true }), { allowed: false, words: ADMINS_KEEP_TWO_STEP });
-  assert.deepEqual(whoMayRemoveTwoStep({ isAdmin: false, holdsShopMoney: true }), { allowed: true });
-  assert.deepEqual(whoMayRemoveTwoStep({ isAdmin: false, holdsShopMoney: false }), { allowed: true });
+test('an admin keeps at least one authenticator; anyone else may remove theirs (Supabase still asks for a code)', () => {
+  const no = { allowed: false, words: ADMINS_KEEP_TWO_STEP };
+  assert.deepEqual(whoMayRemoveTwoStep({ isAdmin: true, holdsShopMoney: false, factorCount: 1 }), no, 'the last one stays');
+  assert.deepEqual(whoMayRemoveTwoStep({ isAdmin: true, holdsShopMoney: true, factorCount: 0 }), no);
+  assert.deepEqual(whoMayRemoveTwoStep({ isAdmin: true, holdsShopMoney: false, factorCount: 2 }), { allowed: true }, 'one of two may go');
+  assert.deepEqual(whoMayRemoveTwoStep({ isAdmin: false, holdsShopMoney: true, factorCount: 1 }), { allowed: true });
+  assert.deepEqual(whoMayRemoveTwoStep({ isAdmin: false, holdsShopMoney: false, factorCount: 1 }), { allowed: true });
 });
 
 test('Profile decides "admin" with THE admin predicate, the same one the gate uses', () => {
   const profile = read('app/dashboard/(account)/profile/page.tsx');
   assert.match(profile, /const isAdmin = isAdminProfile\(profile\);/);
-  assert.match(profile, /whoMayRemoveTwoStep\(\{ isAdmin: Boolean\(isAdmin\)/);
+  assert.match(profile, /whoMayRemoveTwoStep\(\{ isAdmin: Boolean\(isAdmin\), holdsShopMoney: false, factorCount: twoStepFactors\.length \}\)/);
 });

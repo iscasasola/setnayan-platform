@@ -71,7 +71,22 @@ export const TWO_STEP_WORDS = {
   download: 'Download',
   savedThem: 'I saved them',
   codesCopied: 'Backup codes copied.',
-  backupOff: "Backup codes aren't switched on for Setnayan yet. If you lose your phone, message us and we'll reset it.",
+  // Our Supabase project gives no backup codes (owner's set-up, 13 Dec 2026): a second device IS the backup.
+  backupOff: 'Add a second device as your backup.',
+  // ── A second authenticator (controller, 13 Dec 2026) ──
+  addAnother: 'Add another authenticator',
+  secondDeviceLead: 'Add a second device as your backup.',
+  secondDeviceHave: 'Either device gives a code that works.',
+  nameTitle: 'Name this device',
+  nameLead: 'So you can tell your authenticators apart.',
+  nameLabel: 'Device name',
+  nameEmpty: 'Write a name',
+  nameTaken: 'You already have one with that name. Pick another.',
+  nameNext: 'Continue',
+  addIt: 'Add it',
+  addedAnother: 'Added. A code from either device works.',
+  removedOne: 'Removed. Your other device still works.',
+  confirmAddLead: 'To add another authenticator, enter the code from one you already have.',
   backupMakeFailed: "Couldn't make backup codes. Try again from Sign-in & security.",
   backupNone: 'None yet',
   makeCodes: 'Make codes',
@@ -117,6 +132,36 @@ export function isSixDigits(code: string): boolean {
 /** The authenticator's key in groups of four, as the drawing shows it (`JBSW Y3DP EHPK 3PXP`). */
 export function groupKey(secret: string): string {
   return secret.replace(/\s+/g, '').replace(/(.{4})(?=.)/g, '$1 ');
+}
+
+/**
+ * What the row calls one authenticator: the name the person gave it ("iPhone"), or "Authenticator" for one made
+ * before names were asked (its stored name is the old default, `factorName`).
+ */
+export function factorLabel(name: string | null | undefined, email: string | null | undefined): string {
+  const n = (name ?? '').trim();
+  if (!n || n === factorName(email) || n.startsWith('Setnayan')) return TWO_STEP_WORDS.authenticator;
+  return n;
+}
+
+/** The longest device name (the auth server keeps a short friendly name). */
+export const DEVICE_NAME_MAX = 40;
+
+/**
+ * A first guess at the device's name, from the device this page is open on (`deviceOs` in lib/apple-device.ts).
+ * Blank when the guess is already one of the account's names, or on a computer (the code app is usually on a phone).
+ */
+export function suggestDeviceName(os: string, taken: readonly string[]): string {
+  const guess = os === 'iphone' ? 'iPhone' : os === 'ipad' ? 'iPad' : os === 'android' ? 'Android phone' : '';
+  return guess && !taken.some((t) => t.trim().toLowerCase() === guess.toLowerCase()) ? guess : '';
+}
+
+/** Pure: is this name usable? `null` = yes; otherwise the words to show. */
+export function deviceNameProblem(name: string, taken: readonly string[]): string | null {
+  const n = name.trim();
+  if (!n) return TWO_STEP_WORDS.nameEmpty;
+  if (taken.some((t) => t.trim().toLowerCase() === n.toLowerCase())) return TWO_STEP_WORDS.nameTaken;
+  return null;
 }
 
 /** The factor's name in the person's authenticator: `Setnayan · bea@example.com` (plan § 3.4). */

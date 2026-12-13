@@ -329,7 +329,7 @@ export default async function VendorOverviewPage({
     // 🪪 Drawing frame today-fail: the date, "Today", and "Couldn't read your list" + Try again — never "done".
     return (
       <div className="mx-auto w-full max-w-xl px-4 py-4 sm:px-6 sm:py-10" data-today-read="failed">
-        <p className="text-sn-14 text-[color:var(--m-slate-2)]">{shortDay(todayIso)}</p>
+        <p className="text-sn-base text-[color:var(--m-slate-2)]">{shortDay(todayIso)}</p>
         <PageMasthead title="Today" />
         <div className="sn-frame mt-3 p-4">
           <ErrorState

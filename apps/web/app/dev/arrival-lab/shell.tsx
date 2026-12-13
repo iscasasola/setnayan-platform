@@ -75,15 +75,15 @@ function Rows({ note }: { note: string }) {
   return (
     <div className="space-y-4 px-4 pb-28 pt-3">
       <div className="flex items-center gap-2">
-        <span className="rounded-full bg-[rgb(var(--sn-accent))] px-3 py-2 text-sn-14 font-semibold text-[rgb(var(--sn-on-accent))]">Guests</span>
-        <span className="rounded-full px-3 py-2 text-sn-14">Seats</span>
+        <span className="rounded-full bg-[rgb(var(--sn-accent))] px-3 py-2 text-sn-base font-semibold text-[rgb(var(--sn-on-accent))]">Guests</span>
+        <span className="rounded-full px-3 py-2 text-sn-base">Seats</span>
       </div>
-      <p className="text-sn-13 text-ink/60" data-lab-note="">{note}</p>
-      <p className="text-sn-22 font-semibold">12 guests</p>
+      <p className="text-sn-md text-ink/60" data-lab-note="">{note}</p>
+      <p className="text-sn-3xl font-semibold">12 guests</p>
       {NAMES.map((n) => (
         <div key={n} className="flex items-center gap-3 border-t border-ink/10 py-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-ink/10 text-sn-13">{n.split(' ').map((w) => w[0]).join('')}</span>
-          <span className="text-sn-15 font-semibold">{n}</span>
+          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-ink/10 text-sn-md">{n.split(' ').map((w) => w[0]).join('')}</span>
+          <span className="text-sn-lg font-semibold">{n}</span>
         </div>
       ))}
     </div>
@@ -143,9 +143,9 @@ export function LabSuppliersLoading() {
 export function LabPlainPage({ title }: { title: string }) {
   return (
     <div className="space-y-3 px-4 pb-28 pt-3">
-      <h1 className="text-sn-22 font-semibold">{title}</h1>
+      <h1 className="text-sn-3xl font-semibold">{title}</h1>
       {/* Desktop has no bottom bar: the same doors as plain links, so the walk runs at 1280 too. */}
-      <nav className="flex gap-3 text-sn-14 underline" aria-label="Lab doors">
+      <nav className="flex gap-3 text-sn-base underline" aria-label="Lab doors">
         {TABS.map((t) => (
           <Link key={t.key} href={t.href} data-lab-go={t.href.slice(BASE.length) || '/'}>
             {t.label}
@@ -153,7 +153,7 @@ export function LabPlainPage({ title }: { title: string }) {
         ))}
       </nav>
       {Array.from({ length: 10 }, (_, i) => (
-        <div key={i} className="sn-frame px-3 py-4 text-sn-15">
+        <div key={i} className="sn-frame px-3 py-4 text-sn-lg">
           {title} · row {i + 1}
         </div>
       ))}
@@ -171,14 +171,14 @@ export function LabHomePage({ seg }: { seg: HomeSeg }) {
   return (
     <>
       <div className="px-4 pt-4">
-        <p className="text-sn-22 font-semibold">Ana Reyes</p>
-        <p className="text-sn-13 text-ink/60">@anareyes</p>
+        <p className="text-sn-3xl font-semibold">Ana Reyes</p>
+        <p className="text-sn-md text-ink/60">@anareyes</p>
       </div>
       <HomeSegBody seg={seg}>
         <div className="space-y-3 px-4 pb-28 pt-3">
-          <h1 className="text-sn-19 font-semibold">{title}</h1>
+          <h1 className="text-sn-2xl font-semibold">{title}</h1>
           {/* Desktop has no bottom bar: the same doors as plain links, so the walk runs at 1280 too. */}
-          <nav className="flex gap-3 text-sn-14 underline" aria-label="Lab doors">
+          <nav className="flex gap-3 text-sn-base underline" aria-label="Lab doors">
             {homeTabs(seg).map((t) => (
               <Link key={t.key} href={t.href} data-lab-go={t.href.slice(HOME_BASE.length)}>
                 {t.label}
@@ -186,7 +186,7 @@ export function LabHomePage({ seg }: { seg: HomeSeg }) {
             ))}
           </nav>
           {Array.from({ length: 10 }, (_, i) => (
-            <div key={i} className="sn-frame px-3 py-4 text-sn-15">
+            <div key={i} className="sn-frame px-3 py-4 text-sn-lg">
               {title} · row {i + 1}
             </div>
           ))}

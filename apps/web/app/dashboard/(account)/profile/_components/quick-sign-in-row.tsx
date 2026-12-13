@@ -38,12 +38,13 @@ type Pending = null | { kind: 'add' } | { kind: 'remove'; id: string };
 const day = (iso: string) => dayMonth(manilaDayOf(iso));
 
 export function QuickSignInRow({
-  factorId,
+  factorIds,
   api = supabasePasskeys,
   twoStep = supabaseTwoStep,
 }: {
   /** The account's verified authenticator, for the code Supabase asks before a change; null when it has none. */
-  factorId: string | null;
+  /** The account's authenticators: a code from any of them works. Empty = none. */
+  factorIds: string[];
   api?: PasskeyApi;
   twoStep?: TwoStepApi;
 }) {
@@ -93,7 +94,7 @@ export function QuickSignInRow({
 
   function askCode(p: Exclude<Pending, null>) {
     // `needs-code` comes only for an account with an authenticator; without one there is no code to ask for.
-    if (!factorId) {
+    if (factorIds.length === 0) {
       toast.error(p.kind === 'add' ? W.addFailed(check) : W.removeFailed);
       return;
     }
@@ -101,8 +102,8 @@ export function QuickSignInRow({
   }
 
   async function codeThen(code: string): Promise<CodeOutcome> {
-    if (!factorId || !pending) return 'failed';
-    const r = await twoStep.verify(factorId, code);
+    if (factorIds.length === 0 || !pending) return 'failed';
+    const r = await twoStep.verifyAny(factorIds, code);
     if (r !== 'ok') return r;
     const was = pending;
     setPending(null);

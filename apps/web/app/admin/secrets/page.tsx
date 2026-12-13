@@ -1,5 +1,6 @@
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { InfoTip } from '@/app/_components/info-tip';
+import { formatCount } from '@/lib/format-number';
 import { TemplateFail, TemplateRow, TemplateRows, TemplateSection, TEMPLATE_SUBLINE } from '@/app/_components/template-rows';
 import { AvatarScreen, ConfirmLines } from '../_components/avatar-screen';
 import { ConfirmButton } from '../_components/avatar-confirm';
@@ -211,7 +212,7 @@ export default async function AdminSecretsPage({
       ) : alarming.length > 0 ? (
         <div role="alert" data-secrets-alarm="" className="py-2 text-[14px] text-[rgb(var(--color-danger))]">
           <b>
-            {alarming.length} item{alarming.length === 1 ? '' : 's'} need{alarming.length === 1 ? 's' : ''} attention
+            {formatCount(alarming.length)} item{alarming.length === 1 ? '' : 's'} need{alarming.length === 1 ? 's' : ''} attention
           </b>{' '}
           ·{' '}
           {alarming.map((r, i) => (

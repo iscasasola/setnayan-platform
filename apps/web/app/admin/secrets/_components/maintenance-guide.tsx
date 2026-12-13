@@ -10,7 +10,7 @@ function Runs({ runs }: { runs: GuideRun[] }) {
     <>
       {runs.map((r, i) =>
         r.kind === 'code' ? (
-          <code key={i} className="break-words rounded-md bg-ink/5 px-1 font-mono text-sn-13">
+          <code key={i} className="break-words rounded-md bg-ink/5 px-1 font-mono text-sn-md">
             {r.text}
           </code>
         ) : r.kind === 'bold' ? (
@@ -45,7 +45,7 @@ export function MaintenanceGuide({
         if (b.kind === 'heading') return <h3 key={i} className="pt-2 text-sn-15 font-semibold">{b.text}</h3>;
         if (b.kind === 'code') {
           return (
-            <pre key={i} className="overflow-x-auto whitespace-pre rounded-md bg-ink/5 p-sn-3 font-mono text-sn-13">
+            <pre key={i} className="overflow-x-auto whitespace-pre rounded-md bg-ink/5 p-sn-3 font-mono text-sn-md">
               <code>{b.text}</code>
             </pre>
           );

@@ -19,7 +19,7 @@ const CAMERA = readFileSync(join(WEB, 'app', 'papic', 'guest', '_components', 'p
 test('the outline is read before the look develops the frame', () => {
   const develop = CAMERA.slice(CAMERA.indexOf('const developPhoto = useCallback('));
   const mask = develop.indexOf('personMaskFor(canvas)');
-  const look = develop.indexOf('await developCanvas(canvas, meta.style');
+  const look = develop.indexOf('await developCanvas(canvas, style,'); // the shot's look, resolved by lib/papic-live-look.ts
   assert.ok(mask > 0, 'the camera no longer reads the person outline');
   assert.ok(look > mask, 'the outline is read AFTER the look — it would see Mono grey or Flash-lit pixels');
   assert.match(develop.slice(mask, look + 200), /inputs:\s*\{\s*mask,\s*trail/, 'the outline and trail are not handed to the look');

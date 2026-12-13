@@ -240,14 +240,18 @@ test('6 · the Apple sheet mints the marker AFTER the sign-in and puts it on the
 
   const src = stripComments(readFileSync(join(WEB, 'lib/native-oauth.ts'), 'utf8'));
   const signIn = src.indexOf('signInWithIdToken(');
-  // `issueNativeLandingMarker(` with or without its argument (the sheet's Apple
-  // authorization code rides on the same call — native-marker-action.ts).
-  const mint = src.indexOf('issueNativeLandingMarker(');
+  // The marker comes from POST /auth/native-session (a route under /auth since 13 Dec 2026: the two-step gate refused
+  // the old server action for a session that owes its code). The sheet's Apple authorization code rides on the same call.
+  const mint = src.indexOf('await mintNativeMarker(');
   const land = src.indexOf('nativeSessionLandingPath(next, accountType, marker)');
   assert.ok(signIn > -1 && mint > signIn && land > mint, 'the marker is not minted after the sign-in and carried to the landing');
+  assert.match(src, /fetch\(NATIVE_SESSION_ROUTE, \{\s*method: 'POST',\s*credentials: 'same-origin'/);
 
-  const action = stripComments(readFileSync(join(WEB, 'app/auth/native-marker-action.ts'), 'utf8'));
-  assert.match(action, /^'use server';/, 'the minter must be a server action (same-origin POST only)');
+  const route = stripComments(readFileSync(join(WEB, 'app/auth/native-session/route.ts'), 'utf8'));
+  assert.match(route, /if \(\s*!isSameSiteRequest\(/, 'the minter refuses a cross-site post (a server action had this from Next)');
+  assert.ok(route.indexOf('isSameSiteRequest(') < route.indexOf('mintNativeLanding('), 'the check runs before anything is minted');
+  const action = stripComments(readFileSync(join(WEB, 'lib/native-landing.server.ts'), 'utf8'));
+  assert.match(action, /^import 'server-only';/);
   assert.match(action, /httpOnly: true/);
   assert.match(action, /path: '\/auth\/callback'/);
   assert.match(action, /randomBytes\(32\)/);

@@ -10,6 +10,9 @@ import { ADD_ONS, addOnHref } from '@/lib/add-ons-catalog';
 import { addOnDetail } from '@/lib/add-ons-detail';
 import { readV2Sku } from '@/lib/v2/sku-catalog-v2';
 import { PRICE_UNREAD } from '@/lib/php';
+import { firstPackHolding, singleForServiceCode } from '@/lib/event-services';
+import { EVENT_PLAN_NAMES } from '@/lib/event-plans';
+import { routes } from '@/lib/routes';
 import {
   AppStoreLayout,
   type PlanRow,
@@ -126,6 +129,14 @@ export async function AddOnDetailView({
   const isPending = status === 'submitted' || status === 'awaiting_payment';
 
   const surfaceHref = addOnHref(addon, eventId);
+  // 🍎 Read here (it was read further down): the buy door below differs in the iPhone app.
+  const storeShell = await isStoreShellRequest();
+  // 🛒 ONE WAY TO BUY (Phase 8, owner question 34, 8 Dec 2026: "the button opens Event services, then the pay page"):
+  // an add-on Event services sells as a single opens it there, ready; any other add-on keeps its own page, and the
+  // iPhone app keeps its own path (Apple sells there). 🏷 INCLUDED IN (question 38): the ONE plan that holds it.
+  const single = singleForServiceCode(entry.serviceKey);
+  const buyHref = single && !storeShell ? routes.dashboard.eventServices(eventId, single) : surfaceHref;
+  const includedPack = single && !storeShell ? firstPackHolding(single) : null;
 
   // App Store "GET / OPEN" CTA — hands off to the feature's own surface, which
   // owns the buy/launch flow. Label + tone reflect the resolved state.
@@ -163,13 +174,21 @@ export async function AddOnDetailView({
       Open
     </Link>
   ) : (
-    <Link
-      href={surfaceHref}
-      className="ab ab-brand ab-main"
-    >
-      {priceLabel ? `Get · ${priceLabel}` : 'Get'}
-      <ArrowRight aria-hidden className="h-4 w-4" strokeWidth={2} />
-    </Link>
+    <span className="flex flex-col items-start gap-1.5">
+      <Link
+        href={buyHref}
+        className="ab ab-brand ab-main"
+        data-addon-buy={single ? 'event-services' : 'own-page'}
+      >
+        {priceLabel ? `Get · ${priceLabel}` : 'Get'}
+        <ArrowRight aria-hidden className="h-4 w-4" strokeWidth={2} />
+      </Link>
+      {includedPack ? (
+        <span className="text-sn-sm text-ink/70" data-addon-included-in={includedPack}>
+          Included in {EVENT_PLAN_NAMES[includedPack]}
+        </span>
+      ) : null}
+    </span>
   );
 
   const statusPill = isActive
@@ -213,8 +232,7 @@ export async function AddOnDetailView({
   const isInspector = variant === 'inspector';
   // 🍎 The back link goes to the More menu, which the iPhone app does not have
   // (#6725) — there it only re-opened Home. The app draws no back link here;
-  // its own bar is the way out (`lib/the-app-names-no-paid-service.test.ts`).
-  const storeShell = await isStoreShellRequest();
+  // its own bar is the way out (`lib/the-app-names-no-paid-service.test.ts`). `storeShell` is read above.
 
   const body = (
     <AppStoreLayout

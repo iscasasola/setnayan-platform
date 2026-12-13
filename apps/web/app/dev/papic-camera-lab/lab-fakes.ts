@@ -163,6 +163,12 @@ function install() {
     const path = url.startsWith('http') ? new URL(url).pathname : url.split('?')[0]!;
     if (path === '/api/papic/guest-missions') return json({ missions: MISSIONS, paused: PAUSED });
     if (path === '/api/papic/guest-complete-mission' || path === '/api/papic/guest-mission-consent') return json({ ok: true });
+    // 📸 The host's current look (lib/papic-live-look.ts). `?look=` sets the answer, and `window.__labLook` changes it
+    // mid-session (the walk's "host changed the look"); `?look=fail` answers 500 (a failed read keeps the last look).
+    if (path === '/api/papic/event-look') {
+      const look = (window as unknown as { __labLook?: string }).__labLook ?? q?.get('look') ?? 'ORIG';
+      return look === 'fail' ? json({ error: 'unreadable' }, 500) : json({ style: look });
+    }
     if (path === '/api/papic/guest-share-choice') {
       const b = JSON.parse(String(init?.body ?? '{}')) as { share?: boolean };
       return json({ ok: true, share: b.share === true, takenDown: b.share ? 0 : 2 });

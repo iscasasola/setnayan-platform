@@ -18,7 +18,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { stripComments } from './strip-comments';
-import { ownLinkWords, supplierInviteStatus } from './supplier-invite-status';
+import { ownLinkWords, sendWord, supplierInviteStatus } from './supplier-invite-status';
 import { CLAIM_FREE_HEAD, claimFreePerks, claimInvitedByLine } from './supplier-onboarding';
 
 {
@@ -272,4 +272,19 @@ test('6 · the finish still refuses a couple account before any write, and appro
   // The host check only ever CLOSES the door (open: false) — it never opens one.
   const door = read('lib/claim-door.server.ts');
   assert.doesNotMatch(door, /viewerIsHost\)[^;]*open: true/);
+});
+
+// ── 7 · every unclaimed state can send again (owner 13 Dec: "there is no way for me to send again") ──────────────
+test('7 · the record card says Send again for every link already out, in words', () => {
+  for (const key of ['sent', 'opened', 'declined', 'expired'] as const) assert.equal(sendWord(key), 'Send again', key);
+  assert.equal(sendWord(undefined), 'Send invite');
+  assert.equal(sendWord(null), 'Send invite');
+  const panel = read('app/dashboard/[eventId]/_components/supplier-connect-panel.tsx');
+  const top = panel.slice(panel.indexOf('function ConnectTop('));
+  // A worded press, not a third bare icon beside Download and Copy.
+  assert.match(top, /<SupplierShareButton[^>]*label=\{sendWord\(invite\.status\?\.key\)\}/);
+  assert.doesNotMatch(top, /<SupplierShareButton[^>]*\biconOnly\b/);
+  // The same live link: the Share asks the one writer, which renews only a link past its days.
+  const btn = read('app/dashboard/[eventId]/_components/supplier-share-button.tsx');
+  assert.match(btn, /createManualVendorInvite\(\{ eventId, vendorId, withShare: true \}\)/);
 });

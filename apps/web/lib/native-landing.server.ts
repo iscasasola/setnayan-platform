@@ -1,16 +1,21 @@
-'use server';
+import 'server-only';
 
 /**
- * Mint the ONE-TIME marker that lets `/auth/callback?native=1` run the sign-in
- * landing (vendor promotion, RSVP terms stamp) after the phone app's Apple
- * sheet. The design and why it exists: lib/native-oauth-plan.ts, "THE NATIVE
- * LANDING MARKER".
+ * Mint the ONE-TIME marker that lets `/auth/callback?native=1` run the sign-in landing (vendor promotion, RSVP terms
+ * stamp) after the phone app's Apple sheet, and write the sheet's session as real server cookies. The design and why
+ * it exists: lib/native-oauth-plan.ts, "THE NATIVE LANDING MARKER". Called only by `POST /auth/native-session`
+ * (app/auth/native-session/route.ts), which checks the request came from this site.
  *
- * A server action, not a route: Next refuses a server-action POST whose Origin
- * is not this site, so another site cannot mint a marker into a visitor's jar.
- * The value goes back ONLY to the caller that asked (lib/native-oauth.ts), which
- * puts it on the callback URL; the cookie copy is httpOnly and scoped to the
- * callback path, and the callback spends it on its first native visit.
+ * 🔐 WHY A ROUTE UNDER /auth AND NO LONGER A SERVER ACTION (owner's iPhone, 13 Dec 2026: "Continue with Apple" went to
+ * an error and back to /login once two-step sign-in was on). The sheet's session already exists when this runs, and
+ * for an account with an authenticator it still owes its code. The two-step gate answers a server action from such a
+ * session with a 401 on any page that is not open to it (and runs it signed out on one that is), so the marker was
+ * never minted from most pages and the session never reached the server. `/auth` is open to an owed session and a
+ * route is not a server action, so the gate lets this through with the session; the code step then follows the
+ * landing as it does for Google.
+ *
+ * The value goes back ONLY to the caller that asked (lib/native-oauth.ts), which puts it on the callback URL; the
+ * cookie copy is httpOnly and scoped to the callback path, and the callback spends it on its first native visit.
  */
 
 import { randomBytes } from 'node:crypto';
@@ -40,7 +45,7 @@ const MAX_APPLE_CODE_LENGTH = 2048;
  * (lib/apple-sign-in-store.ts · holdNativeAppleAuthorization). Best-effort: the
  * marker is returned whatever happens to the code.
  */
-export async function issueNativeLandingMarker(
+export async function mintNativeLanding(
   input?: { appleAuthorizationCode?: unknown; session?: unknown },
 ): Promise<{ marker: string }> {
   // 🍎 The sheet's session, written by THE SERVER as cookies on this response (lib/native-session-cookies.ts): in the

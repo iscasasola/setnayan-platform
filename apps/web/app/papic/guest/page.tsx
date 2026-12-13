@@ -29,8 +29,6 @@ import { PapicGuestBuyPanel } from '@/app/papic/_components/papic-guest-buy-pane
 import { isStoreShellRequest } from '@/lib/request-platform';
 import { resolveGuestOwnCamera } from '@/lib/papic-guest-own-camera';
 import { papicGuestBuyEnabled } from '@/lib/papic-guest-buy-flag';
-import { GuestSpotlight } from '@/app/_components/guest-spotlight';
-import { TOURS } from '@/lib/tours';
 import { GuestColumnCard } from '@/app/[slug]/_components/guest-column-card';
 import { guestColumnsActive } from '@/lib/guest-columns-gate';
 import { WRITE_A_COLUMN_SHOWN_IN_APP } from '@/lib/hidden-guest-extras';
@@ -233,8 +231,8 @@ export default async function PapicGuestPage({
     access === 'on',
   );
 
-  // The face step now opens HERE, after the photo rules, on the guest's first
-  // camera tap. So this is the one place it is asked, and it must be gated on
+  // The face step is offered HERE, from the camera's "add your face" chip (since
+  // 13 Dec 2026 it no longer pops on the first open). So this is where it is asked, and it must be gated on
   // the SAME data-privacy control the matcher enforces: a DPO switch-off
   // retires the ask instead of collecting a selfie nothing can use. Pinned by
   // `papic-face-mode-gate.test.ts`.
@@ -368,7 +366,7 @@ export default async function PapicGuestPage({
         .select('papic_style')
         .eq('event_id', session.event_id)
         .maybeSingle(),
-      // 🔒 "Can the hosts feature your shots?" — asked once, before the camera opens (owner 5 Dec 2026).
+      // 🔒 "Can the hosts feature your shots?" — the switch on the terms card (owner 13 Dec 2026); none saved = private.
       readGuestShareChoice(admin, session.guest_id),
     ]);
 
@@ -522,10 +520,8 @@ export default async function PapicGuestPage({
       )}
       eventEndDate={(ev as { event_end_date?: string | null } | null)?.event_end_date ?? null}
     />
-    {/* First visit only — the shipped tour registry (owner 2026-09-25: every
-        feature gets a first-visit tour). A guest here has no account, so the
-        "seen" mark lives on their phone (GuestSpotlight — the SPOTLIGHT since 2026-10-25), not in `users`. */}
-    <GuestSpotlight tourKey="guest_papic_camera_v2" script={TOURS.guest_papic_camera_v2.spotlight!} />
+    {/* ✂ No first-visit spotlight on the camera (owner 13 Dec 2026, a real bridal shower: "too many buttons to press.
+        Too many texts"): the first frame carries one overlay, the face chip. The tour itself stays in lib/tours.ts. */}
     {/* Guest "Add credits" doorway (owner-locked 2026-07-29), flag-dark behind
         NEXT_PUBLIC_PAPIC_GUEST_BUY — self-gates to null when off, so this page
         is byte-identical today. No seat token: this surface's identity is the

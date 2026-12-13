@@ -15,8 +15,9 @@
  * answer from the same rows — one decision, not 25 edits that can drift.
  * The stored value is kept on the row as `stored_status` for anyone who must
  * write against it. (The one write: when the couple APPROVES a claimed
- * supplier's access, `answer_claim_access_request` lets the stored status
- * catch up, so the server's booked-supplier reads serve its category.)
+ * supplier's access, `answer_claim_access_request` books the hand-added
+ * record — paid or not since 13 Dec 2026, migration 20271386296117 — so the
+ * server's booked-supplier reads serve its category and the day works.)
  *
  * ── WHO COUNTS AS "ADDED BY HAND" ─────────────────────────────────────────
  * A row with no shop (`marketplace_vendor_id` null), or a row carrying the

@@ -16297,6 +16297,7 @@
         "vendor-dashboard/_components/list-pager.tsx",
         "vendor-dashboard/_components/open-fold-button.tsx",
         "vendor-dashboard/_components/overview-sections.tsx",
+        "vendor-dashboard/_components/panel-name.tsx",
         "vendor-dashboard/_components/papers-renewal-line.tsx",
         "vendor-dashboard/_components/payments-paused-note.tsx",
         "vendor-dashboard/_components/payout-method-nudge.tsx",
@@ -16321,6 +16322,11 @@
         "vendor-dashboard/_components/supplier-avatar-rows.ts",
         "vendor-dashboard/_components/supplier-columns.tsx",
         "vendor-dashboard/_components/supplier-open-row.tsx",
+        "vendor-dashboard/_components/supplier-panel-doors.tsx",
+        "vendor-dashboard/_components/supplier-panel-from-query.tsx",
+        "vendor-dashboard/_components/supplier-panel-listen.ts",
+        "vendor-dashboard/_components/supplier-panel-pages.ts",
+        "vendor-dashboard/_components/supplier-panel.tsx",
         "vendor-dashboard/_components/supplier-setup-folds.tsx",
         "vendor-dashboard/_components/supplier-setup-screen.tsx",
         "vendor-dashboard/_components/supplier-submit.tsx",
@@ -16519,6 +16525,10 @@
         "PaidMark",
         "PaneBody",
         "PanelBox",
+        "PanelFrame",
+        "PanelName.Provider",
+        "PanelNameProvider",
+        "PanelPage",
         "PaperUploadPlace",
         "PapersRenewalLine",
         "PapersRenewalLineView",
@@ -16593,6 +16603,8 @@
         "SubmitButton",
         "SupplierColumns",
         "SupplierOpenRow",
+        "SupplierPanel",
+        "SupplierPanelDoors",
         "SupplierSetupFolds",
         "SupplierSubmit",
         "SupplierThumbRow",
@@ -16622,6 +16634,7 @@
         "TodayWrapUpBody",
         "ToolChip",
         "ToolLead",
+        "ToolPinRow",
         "ToolRow",
         "ToolSection",
         "TrackRecordRow",
@@ -16648,7 +16661,45 @@
       ],
       "destinations": [],
       "actions": [],
-      "blocks": []
+      "blocks": [
+        "SupplierPanelFromQuery"
+      ]
+    },
+    "/vendor-dashboard/@rise/(.)creators": {
+      "files": [
+        "vendor-dashboard/@rise/(.)creators/layout.tsx",
+        "vendor-dashboard/@rise/(.)creators/loading.tsx",
+        "vendor-dashboard/@rise/(.)creators/page.tsx"
+      ],
+      "destinations": [],
+      "actions": [],
+      "blocks": [
+        "SupplierPanel"
+      ]
+    },
+    "/vendor-dashboard/@rise/(.)packages/(panel)": {
+      "files": [
+        "vendor-dashboard/@rise/(.)packages/(panel)/layout.tsx",
+        "vendor-dashboard/@rise/(.)packages/(panel)/loading.tsx",
+        "vendor-dashboard/@rise/(.)packages/(panel)/page.tsx"
+      ],
+      "destinations": [],
+      "actions": [],
+      "blocks": [
+        "SupplierPanel"
+      ]
+    },
+    "/vendor-dashboard/@rise/(.)packages/[packageId]": {
+      "files": [
+        "vendor-dashboard/@rise/(.)packages/[packageId]/layout.tsx",
+        "vendor-dashboard/@rise/(.)packages/[packageId]/loading.tsx",
+        "vendor-dashboard/@rise/(.)packages/[packageId]/page.tsx"
+      ],
+      "destinations": [],
+      "actions": [],
+      "blocks": [
+        "SupplierPanel"
+      ]
     },
     "/vendor-dashboard/@rise/(.)profile": {
       "files": [
@@ -16771,7 +16822,9 @@
       ],
       "destinations": [],
       "actions": [],
-      "blocks": []
+      "blocks": [
+        "SupplierPanelFromQuery"
+      ]
     },
     "/vendor-dashboard/activities": {
       "files": [

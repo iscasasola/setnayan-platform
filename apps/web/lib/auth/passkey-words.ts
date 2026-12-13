@@ -72,6 +72,10 @@ export const PASSKEY_WORDS = {
   confirmAddLead: 'To add a quick sign-in, enter the code from your authenticator app.',
   confirmRemoveLead: 'To remove a quick sign-in, enter the code from your authenticator app.',
   unnamed: 'Saved sign-in',
+  // "Sign in faster next time?" — once, right after a sign-in (owner, 13 Dec 2026; drawing P6o).
+  offerTitle: (c: DeviceCheck) => `Sign in faster next time with ${c}?`,
+  offerLead: (c: DeviceCheck) => `Use ${c} on ${thisDevice(c)} instead of typing your password.`,
+  notNow: 'Not now',
 } as const;
 
 /** "Added 2 Dec · last used 5 Dec" (P1b). `day` formats an ISO time as "5 Dec"; a time it can't read is left out. */

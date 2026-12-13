@@ -7,7 +7,7 @@ import { recordFirstRunStepAfter } from '@/lib/first-run-steps.server';
 import { safeNext } from '@/lib/auth';
 import { signInDestination } from '@/lib/sign-in-landing';
 import { firstRunResumeLanding } from '@/lib/first-run-resume.server';
-import { stampLastLogin } from '@/lib/login-activity';
+import { markJustSignedIn, stampLastLogin } from '@/lib/login-activity';
 import { writeSessionAsServerCookies } from '@/lib/native-session-cookies';
 import { appleWasJustUsed } from '@/lib/apple-sign-in';
 import { holdAppleRefreshToken } from '@/lib/apple-sign-in-store';
@@ -127,6 +127,7 @@ export async function GET(request: NextRequest) {
     if (nativeSession) await writeSessionAsServerCookies(supabase.auth);
     // Magic-link / OAuth login completed — stamp last_login_at.
     await stampLastLogin(supabase);
+    await markJustSignedIn();
 
     // 🍎 HOLD APPLE'S REFRESH TOKEN (App Store 5.1.1(v)). Supabase hands it
     // over ONCE, here, and keeps no copy we can read later — without it, the

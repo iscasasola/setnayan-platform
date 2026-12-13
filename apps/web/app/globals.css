@@ -11722,6 +11722,17 @@ html:has(> head > style[data-cover-menu='wait']):has(header[data-cover-scene]) n
   opacity: 0;
   visibility: hidden;
 }
+/* 📱 IN THE APP THE HUB'S TWO BARS DRAW NO BACKDROP BLUR (guest Hub bar lag, 13 Dec 2026: the owner's lag was in the
+   iOS app, a WKWebView). A `backdrop-filter` re-reads and re-blurs everything under a fixed bar on every frame that
+   moves under it, and every tab jump moves a whole screen under both bars; WKWebView pays that on the main path.
+   Both bars are already 95 % cream (`bg-cream/95`), so the blur showed almost nothing: in the app they are simply
+   that cream. The app is told apart by the one existing mark, `html[data-store-shell]` (lib/store-shell.ts).
+   Held by lib/no-has-rule-watches-every-class.test.ts. */
+html[data-store-shell] nav[aria-label='Site sections'],
+html[data-store-shell] [data-sticky-top] {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
 /* 👁 THE MAKER'S ▶ WHOLE-PAGE PREVIEW IS THE GUEST'S PAGE (owner 2026-10-16, on cale-ice's preview: "full screen?" — a
    white band above the cover, the page inset in a rounded card, and the Maker's own guest bar drawn under the cover from
    the first frame). While previewing (`[data-stage-previewing]`, the Maker's top bar already slid away) the shown canvas

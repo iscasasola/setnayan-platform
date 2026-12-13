@@ -92,6 +92,21 @@ test('(1) the pill thumb under an accent face still finds its faces — by their
   for (const face of [R.STAGE_TOOL_BUTTON, R.SP_PHASE]) assert.ok(face.split(/\s+/).includes('aria-pressed:bg-sn-accent'), 'the faces the rule names moved');
 });
 
+test('(3) in the iOS app (WKWebView) the Hub’s two fixed bars draw no backdrop blur — they are already 95 % cream', async () => {
+  const css = read('app/globals.css');
+  assert.match(
+    css,
+    /html\[data-store-shell\] nav\[aria-label='Site sections'\],\s*html\[data-store-shell\] \[data-sticky-top\] \{\s*-webkit-backdrop-filter: none;\s*backdrop-filter: none;\s*\}/,
+    'the app’s bars blur what is under them again',
+  );
+  const S = await import('./store-shell');
+  assert.equal(S.STORE_SHELL_HTML_ATTR, 'data-store-shell', 'the app’s mark moved');
+  // Anti-vacuity: the bars this names still carry those marks and that 95 % ground.
+  const bar = read('app/[slug]/_components/site-menu-bar.tsx');
+  assert.match(bar, /aria-label="Site sections"\s+className="fixed inset-x-0 bottom-0 z-30 border-t border-ink\/10 bg-cream\/95 backdrop-blur/);
+  assert.match(read('app/[slug]/_components/invitation-shell.tsx'), /<header data-sticky-top className="[^"]*bg-cream\/95[^"]*backdrop-blur/);
+});
+
 test('(2) a tab switch on the Event Hub never asks the server — the History API, the tab already on the page', () => {
   const shell = read('app/[slug]/_components/hub/hub-shell.tsx');
   assert.match(shell, /window\.history\.pushState\(/, 'the frame no longer writes the address itself');

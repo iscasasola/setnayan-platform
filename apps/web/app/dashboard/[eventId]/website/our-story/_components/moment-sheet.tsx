@@ -464,7 +464,7 @@ export function MomentSheet({
                   the chapter fold under "More details" — one tap, nothing lost: a closed <details> still posts. */}
               {run ? (
                 <details className="rounded-md" data-moment-more="">
-                  <summary className="sn-hit inline-flex min-h-11 cursor-pointer items-center text-sn-14 font-semibold">More details</summary>
+                  <summary className="sn-hit inline-flex min-h-11 cursor-pointer items-center text-sn-base font-semibold">More details</summary>
                   <div className="mt-3 space-y-5">
                     {titleField}
                     {detailFields}

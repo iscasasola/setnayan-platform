@@ -81,13 +81,13 @@ export function GownSend({ threadId, shopName, config, body, hand, fabrics, unit
       <div className={css.stillBox}>
         <GownStill design={config} alt={lines.slice(0, 3).join(', ')} vals={v} fine={{ athletic: body.athletic, bustT: body.bustT, given: body.given }} />
       </div>
-      <ul className="grid gap-1 text-sn-13" data-gown-summary>
+      <ul className="grid gap-1 text-sn-md" data-gown-summary>
         {lines.map((l) => <li key={l}>{l}</li>)}
       </ul>
-      <p className="text-sn-13" data-gown-body-line>
+      <p className="text-sn-md" data-gown-body-line>
         {`Height ${gownSayHeight(v.height, units)} · bust ${gownSayLength(v.bust, units)} · waist ${gownSayLength(v.waist, units)} · hips ${gownSayLength(v.hips, units)} · ${config.heel ? `${gownSayLength(config.heel, units)} heels` : 'flat shoes'}`}
       </p>
-      <p className="text-sn-13 text-ink/75" data-gown-privacy>{gownSendPrivacy(shopName)}</p>
+      <p className="text-sn-md text-ink/75" data-gown-privacy>{gownSendPrivacy(shopName)}</p>
       {anon ? (
         // The house field: its name above, the box under it (`TypedRow boxed`), never a name squeezed beside a box.
         <TypedRow
@@ -104,7 +104,7 @@ export function GownSend({ threadId, shopName, config, body, hand, fabrics, unit
           data="gown-send-email"
         />
       ) : null}
-      {typeof state === 'object' ? <p className="text-sn-13" role="alert">{state.error}</p> : null}
+      {typeof state === 'object' ? <p className="text-sn-md" role="alert">{state.error}</p> : null}
       <ActionButton
         tone="brand"
         main

@@ -658,7 +658,7 @@ export function TodayEasyLab({ sup: supKey, moment, v2: drawV2 = false, cards = 
           <SupplierSetupScreen
             d={labSetupDetails(docs, rail || logoNext ? 'details' : 'fresh')}
             rail={firstSteps}
-            maker={<p className="py-6 text-center text-sn-13 text-ink/65" data-lab-maker="">The service maker opens here on the old screen.</p>}
+            maker={<p className="py-6 text-center text-sn-md text-ink/65" data-lab-maker="">The service maker opens here on the old screen.</p>}
             qr={{ svg: qrSvg, url: LAB_SHOP_QR_URL }}
             tour={tourScript ? { script: tourScript, seen: false, lab: true } : null}
             paperPayload={labPaperPayload(docs)}

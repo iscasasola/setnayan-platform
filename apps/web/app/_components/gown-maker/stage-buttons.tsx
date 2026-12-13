@@ -125,7 +125,7 @@ export function GownStageButtons(p: GownStageButtonsProps) {
       ) : null}
       <Sheet open={open !== null} onClose={() => setOpen(null)} labelledById={titleId} rise>
         <div className="grid gap-3 p-4">
-          <h3 id={titleId} className="text-sn-17">{title}</h3>
+          <h3 id={titleId} className="text-sn-xl">{title}</h3>
           {open === 'pose' ? (
             <>
               <PickMenu label="Stance" value={p.pose} options={GOWN_STANCES.map((x) => ({ key: x.id, label: x.label }))} onPick={(v) => { p.onMotion('stop'); p.onPose(v as GownPoseName); setOpen(null); }} dataAttr="data-gown-pick-stance" className="w-full !min-h-11" />
@@ -142,8 +142,8 @@ export function GownStageButtons(p: GownStageButtonsProps) {
               <PickMenu label="Depth" value={skin ? String(skin.d) : null} buttonText={skin ? undefined : 'Pick a depth'}
                 options={GOWN_SKIN_DEPTHS.map((d, i) => ({ key: String(i), label: `${d} · ${skinU}`, icon: <span aria-hidden className="inline-block size-5 shrink-0 rounded-full ring-1 ring-ink/15" style={{ background: GOWN_SKIN_HEX[skinU][i] }} /> }))}
                 onPick={(v) => p.onSkin!({ u: skinU, d: Number(v) })} dataAttr="data-gown-pick-depth" className="w-full !min-h-11" />
-              <p className="text-sn-13" aria-live="polite" data-gown-skin-name>{gownSkinName(skin)}</p>
-              <p className="text-sn-12 text-ink/70">{GOWN_SKIN_HELP}</p>
+              <p className="text-sn-md" aria-live="polite" data-gown-skin-name>{gownSkinName(skin)}</p>
+              <p className="text-sn-sm text-ink/70">{GOWN_SKIN_HELP}</p>
             </>
           ) : open === 'turn' ? (
             <>

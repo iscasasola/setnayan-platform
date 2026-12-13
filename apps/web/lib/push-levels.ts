@@ -58,6 +58,7 @@ export const PUSH_LEVEL: Record<NotificationType, PushLevel> = {
   schedule_ask_answered: 'normal', // the supplier said yes or no to that ask
   supplier_where_asked: 'normal', // a booked supplier asks to serve these chapters — the host OKs it
   papic_originals_reminder: 'normal', // day 60 · 80 · 89 of the 3 months a host's originals are kept (photo rule)
+  countdown_video_expiring: 'normal', // the countdown video is deleted after the event day — download your copy (7 Dec 2026)
   supplier_questions_sent: 'normal', // a supplier sent their questions into the event from the chat ＋ (every supplier)
   supplier_report: 'normal', // a supplier filed a Report from a picked client into /admin/help (admins)
   service_card_shared: 'normal', // a supplier posted one of their service cards into the client's chat (Share)
@@ -71,6 +72,7 @@ export const PUSH_LEVEL: Record<NotificationType, PushLevel> = {
   schedule_released: 'normal', // a guest's own full schedule and call time are on Me (Release)
   chat_message: 'normal',
   chat_message_in_app: 'normal', // the same message, to a shop's team · another co-host · a coordinator (8 Nov 2026)
+  guest_day_message: 'urgent', // a guest at the event, on the day, writing to the coordinator or the hosts (8 Dec 2026)
   vendor_inquiry_received: 'normal',
   inquiry_accepted: 'normal',
   inquiry_declined: 'normal',

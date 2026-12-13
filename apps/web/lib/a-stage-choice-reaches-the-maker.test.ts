@@ -136,20 +136,19 @@ test('3 · added to a stage: listed after the stage’s own scenes; refused wher
   assert.equal(foldOf(own, 'event_details')!.reason, "Only on each guest's own link.");
 });
 
-test('4 · "Our story" (the prose’s tile): gone where the love story is hidden, and aside where the scene was added', () => {
-  assert.ok(fixedKeys(list(rows(), 'event')).includes('story'), 'anti-vacuity: The Day lists the prose');
-  assert.ok(!fixedKeys(list(rows({ our_love_story: { show: { event: false } } }), 'event')).includes('story'), 'the prose is listed on a stage the story is hidden on');
-  // Hidden on ANOTHER stage: The Day keeps it.
-  assert.ok(fixedKeys(list(rows({ our_love_story: { show: { rsvp: false } } }), 'event')).includes('story'));
+test('4 · "Our story" (the prose’s tile): gone where the love story is hidden, never on The Day, and aside where the scene was added', () => {
+  assert.ok(fixedKeys(list(rows(), 'editorial')).length > 0, 'anti-vacuity: Post Event lists fixed tiles');
+  // 🧭 The Day tells no love story (owner, the day template, 8 Dec 2026: `SCENES_OFF_THE_DAY`) — whatever is stored.
+  for (const patch of [{}, { our_love_story: { show: { event: true } } }, { our_love_story: { show: { rsvp: false } } }] as const) {
+    const day = list(rows(patch as Partial<Record<WidgetType, Patch>>), 'event');
+    assert.ok(!fixedKeys(day).includes('story') && !scenes(day).includes('our_love_story'), `no love story on The Day: ${JSON.stringify(patch)}`);
+  }
   // On the Invitation: no scene, no prose tile.
   const invite = list(rows({ our_love_story: { show: { rsvp: false } } }), 'rsvp');
   assert.ok(!scenes(invite).includes('our_love_story') && !fixedKeys(invite).includes('story'));
   // Today's eye, kept: the scene folds, the prose tile stands in.
   const eye = list(rows({ our_love_story: { is_visible: false } }), 'rsvp');
   assert.ok(!scenes(eye).includes('our_love_story') && fixedKeys(eye).includes('story'));
-  // Added to The Day: the scene is listed and the prose tile is not (the story once).
-  const added = list(rows({ our_love_story: { show: { event: true } } }), 'event');
-  assert.ok(scenes(added).includes('our_love_story') && !fixedKeys(added).includes('story'));
 });
 
 test('5 · the navigator’s data: its stage lists and its full orders carry a hidden and an added scene', async () => {

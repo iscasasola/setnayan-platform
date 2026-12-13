@@ -1,3 +1,4 @@
+import { routes } from '@/lib/routes';
 // Secrets & Rotation board — the registry.
 //
 // The single source of truth for "every platform secret Setnayan holds": where
@@ -227,7 +228,7 @@ export const SECRET_REGISTRY: readonly SecretDef[] = [
     store: 'db',
     envVars: ['RESEND_API_KEY'],
     editable: 'db-paste',
-    consoleHref: '/admin/integrations',
+    consoleHref: routes.admin.integrations(),
     policyDays: 90,
     providerUrl: 'https://resend.com/api-keys',
     steps: [
@@ -249,7 +250,7 @@ export const SECRET_REGISTRY: readonly SecretDef[] = [
     store: 'db',
     envVars: ['OPENAI_API_KEY'],
     editable: 'db-paste',
-    consoleHref: '/admin/integrations',
+    consoleHref: routes.admin.integrations(),
     policyDays: 90,
     providerUrl: 'https://platform.openai.com/api-keys',
     steps: [
@@ -286,7 +287,7 @@ export const SECRET_REGISTRY: readonly SecretDef[] = [
     store: 'db',
     envVars: ['META_PAGE_ACCESS_TOKEN'],
     editable: 'db-paste',
-    consoleHref: '/admin/integrations',
+    consoleHref: routes.admin.integrations(),
     policyDays: 60,
     providerUrl: 'https://business.facebook.com/settings/system-users',
     steps: [
@@ -320,7 +321,7 @@ export const SECRET_REGISTRY: readonly SecretDef[] = [
     store: 'db',
     envVars: ['YOUTUBE_OAUTH_CLIENT_SECRET'],
     editable: 'db-paste',
-    consoleHref: '/admin/integrations',
+    consoleHref: routes.admin.integrations(),
     policyDays: 180,
     providerUrl: GOOGLE_CREDENTIALS,
     steps: [
@@ -339,7 +340,7 @@ export const SECRET_REGISTRY: readonly SecretDef[] = [
     store: 'db',
     envVars: ['GOOGLE_DRIVE_OAUTH_CLIENT_SECRET'],
     editable: 'db-paste',
-    consoleHref: '/admin/integrations',
+    consoleHref: routes.admin.integrations(),
     policyDays: 180,
     providerUrl: GOOGLE_CREDENTIALS,
     steps: [
@@ -375,7 +376,7 @@ export const SECRET_REGISTRY: readonly SecretDef[] = [
     store: 'db',
     envVars: ['TIKTOK_CLIENT_SECRET'],
     editable: 'db-paste',
-    consoleHref: '/admin/integrations',
+    consoleHref: routes.admin.integrations(),
     policyDays: 180,
     providerUrl: 'https://developers.tiktok.com/',
     steps: [
@@ -392,7 +393,7 @@ export const SECRET_REGISTRY: readonly SecretDef[] = [
     store: 'db',
     envVars: ['TIKTOK_ACCESS_TOKEN'],
     editable: 'db-paste',
-    consoleHref: '/admin/integrations',
+    consoleHref: routes.admin.integrations(),
     policyDays: 180,
     providerUrl: 'https://developers.tiktok.com/',
     steps: [
@@ -411,7 +412,7 @@ export const SECRET_REGISTRY: readonly SecretDef[] = [
     store: 'db',
     envVars: ['MAYA_PUBLIC_API_KEY', 'MAYA_SECRET_API_KEY'],
     editable: 'db-paste',
-    consoleHref: '/admin/integrations',
+    consoleHref: routes.admin.integrations(),
     policyDays: 180,
     providerUrl: 'https://developers.maya.ph/',
     steps: [
@@ -431,7 +432,7 @@ export const SECRET_REGISTRY: readonly SecretDef[] = [
     store: 'db',
     envVars: ['MAYA_VAULT_PUBLIC_KEY', 'MAYA_VAULT_SECRET_KEY'],
     editable: 'db-paste',
-    consoleHref: '/admin/integrations',
+    consoleHref: routes.admin.integrations(),
     policyDays: 180,
     providerUrl: 'https://developers.maya.ph/docs/maya-vault',
     steps: [

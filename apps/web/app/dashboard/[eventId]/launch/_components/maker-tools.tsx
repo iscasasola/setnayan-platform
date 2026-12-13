@@ -116,6 +116,12 @@ export const MAKER_TOOLS: readonly MakerTool[] = [
      own chunk so the many screens with an ⓘ do not carry it in their first load; warmed here so the first ⓘ tap on the
      Maker never waits for it. */
   { key: 'maker:explain', label: 'ⓘ popup', load: () => import('@/app/_components/explain-lazy').then(warmDynamicExports) },
+  /* 🖼 The shared uploader (`file-upload-lazy.tsx`, 2026-12-08): Love Story's Add a moment draws it inside its sheet, after
+     a tap — its own chunk, out of the Maker's first load; warmed here so the sheet's first open never waits for it. */
+  { key: 'maker:file-upload', label: 'Photo upload', load: () => import('@/app/_components/file-upload-lazy').then(warmDynamicExports) },
+  /* 🔑 The sign-in panel (`sign-in-here.tsx`, 2026-12-08): a host who started with no account signs in from the shell's
+     Sign in — its own chunk, out of the Maker's first load; warmed here so that press never waits for it. */
+  { key: 'maker:sign-in', label: 'Sign in', load: () => import('@/app/_components/auth/sign-in-here').then(warmDynamicExports) },
   { key: 'maker:guest-card', label: 'Guest card', load: () => import('../../guests/_components/guest-card-in-place').then(warmDynamicExports) },
   /* ✍️ One editor per part (2026-11-21): the "<Name> is editing" bar and the kept / waiting-change cards the part gate
      draws (`part-edit-bar-lazy.tsx`) — their own chunk, out of the Maker's first load (it embeds Schedule); warmed here
@@ -123,5 +129,5 @@ export const MAKER_TOOLS: readonly MakerTool[] = [
   { key: 'maker:part-edit-bar', label: 'Who is editing', load: () => import('@/app/_components/part-edit/part-edit-bar-lazy').then(warmDynamicExports) },
   /* ✅ The Apply sheet (`apply-pro-sheet-lazy.tsx`, #8712): only an Apply press opens it, so it left the Maker's first
      load; warmed here so the press never waits for it. */
-  { key: 'maker:apply-sheet', label: 'Apply sheet', load: () => import('../../website/_components/apply-pro-sheet-lazy').then(warmDynamicExports) },
+  { key: 'maker:apply-sheet', label: 'Done sheet', load: () => import('../../website/_components/apply-pro-sheet-lazy').then(warmDynamicExports) },
 ];

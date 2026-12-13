@@ -95,7 +95,7 @@ test('4 · the done words', () => {
   assert.equal(seatMoveDoneWords(move, ana, null, 'Table 5', 7, ['Jun Lim']), 'Ana → Table 5 · seat 8 (was Table 2) · moved Jun too');
 });
 
-test('5 · in Guests the editor asks first, applies the ticks, and says it done with Undo', () => {
+test('5 · in Guests the editor asks first, applies the ticks, and says it done (no Undo since 10 Dec 2026)', () => {
   const ed = stripComments(readFileSync(join(WEB, 'app/dashboard/[eventId]/seating/_components/seating-editor.tsx'), 'utf8'));
   const tap = ed.slice(ed.indexOf('const tapFace = (guestId: string) => {'), ed.indexOf('const tapBlank = '));
   assert.match(tap, /if \(g\.seated_table_id && askBefore\(pickedId, g\.seated_table_id, g\.seat_number, guestId\)\) return;\s*tradeSeats\(pickedId, guestId\);/, 'a swap no longer asks');
@@ -111,7 +111,9 @@ test('5 · in Guests the editor asks first, applies the ticks, and says it done 
      so its Undo swapped nobody (the-seat-plan-drags-on-a-phone.test.ts 4). */
   /* 2026-11-18 (#7906 follow-up): the Undo is `undoMove` — the swap again AND every +1 who came along put back
      (lib/an-undo-puts-the-plus-one-back.test.ts). */
-  assert.match(go, /const undo = \(\) => undoMove\(mover\.guest_id, other\?\.guest_id \?\? null, before\);/, 'Undo of a swap is not the swap again');
-  assert.match(ed, /const seatToast = moveNote\s*\? \{ text: moveNote\.text, onUndo: moveNote\.undo,/);
+  /* 10 Dec 2026 (owner: seat changes wait for Done, Undo removed): the line says what moved, with no Undo; Discard
+     changes puts it back (seating/_components/a-seat-change-writes-nothing-before-done.test.ts). */
+  assert.match(go, /setMoveNote\(\{\s*text: seatMoveDoneWords\(ask\.a,[\s\S]*?undo: null,\s*\}\);/, 'the asked move’s line is gone or has an Undo again');
+  assert.match(ed, /: moveNote\s*\? \{ text: moveNote\.text, onUndo: moveNote\.undo,/);
   assert.match(ed, /\{faceCardSheet\}\s*\{askMoveSheet\}/);
 });

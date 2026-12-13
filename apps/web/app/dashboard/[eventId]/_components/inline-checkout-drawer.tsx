@@ -100,6 +100,7 @@ import { computeVatFromBase } from '@/lib/receipts';
 import { ultraUpgradeLine, type UltraUpgradeFrom } from '@/lib/event-ultra';
 import { OverlayBackdrop } from '@/app/_components/overlay-backdrop';
 import { ActionButton } from '@/components/action-button';
+import { SHEET_LABEL } from '@/app/_components/sheet-groups';
 
 /** 📵 The voucher check never answered. The action's own words for "could not check" — nothing is redeemed by a check. */
 const VOUCHER_NOT_CHECKED = 'We couldn’t check that code. Please try again.';
@@ -1038,7 +1039,7 @@ function SubmitSuccess({
       </span>
       <div className="flex items-center justify-between gap-3 rounded-xl border border-ink/10 bg-ink/[0.02] px-4 py-3 text-left">
         <div className="min-w-0">
-          <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink/45">
+          <p className={SHEET_LABEL}>
             Reference code
           </p>
           <p className="truncate font-mono text-base text-ink">{referenceCode}</p>

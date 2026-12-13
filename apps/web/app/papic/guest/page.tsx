@@ -4,6 +4,7 @@ import { guestReusesAccountFace } from '@/lib/account-face-profile';
 import { guestGateWords } from '@/lib/papic-guest-gate-words';
 import { Camera, Images, MailOpen } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
+import { OpenMyInvitation } from '@/app/_components/door/open-my-invitation';
 import { DoorShell } from '@/app/_components/door/door-shell';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -21,14 +22,13 @@ import { resolveFaceMode } from '@/lib/papic-face-mode';
 import { dayOfFaceCatchShows } from '@/lib/face-tagging-wish';
 import { isDataPrivacyControlActive } from '@/lib/data-privacy-controls';
 import { PapicGuestCapture } from './_components/papic-guest-capture';
+import { readGuestShareChoice } from '@/lib/papic-share-choice';
 import { getGuestOwnShots, OWN_SHOTS_SHOWN } from '@/lib/guest-live-gallery';
 import { cameraBackTab } from '@/app/[slug]/_lib/hub-tabs';
 import { PapicGuestBuyPanel } from '@/app/papic/_components/papic-guest-buy-panel';
 import { isStoreShellRequest } from '@/lib/request-platform';
 import { resolveGuestOwnCamera } from '@/lib/papic-guest-own-camera';
 import { papicGuestBuyEnabled } from '@/lib/papic-guest-buy-flag';
-import { GuestSpotlight } from '@/app/_components/guest-spotlight';
-import { TOURS } from '@/lib/tours';
 import { GuestColumnCard } from '@/app/[slug]/_components/guest-column-card';
 import { guestColumnsActive } from '@/lib/guest-columns-gate';
 import { WRITE_A_COLUMN_SHOWN_IN_APP } from '@/lib/hidden-guest-extras';
@@ -39,6 +39,7 @@ import { photoMarkOfEvent } from '@/lib/papic-photo-mark-of-event';
 import { EventMonogram } from '@/app/_components/event-monogram';
 import { HERO_MONOGRAM_COLUMNS } from '@/lib/hero-monogram-data';
 import { papicCameraChapter } from '@/lib/papic-chapter.server';
+import '@/app/papic/guest/_components/papic-challenges.css';
 
 // Papic · guest camera (PAPIC_GUEST — "Every guest's phone, a candid camera").
 // This is the shared "Papic Pool" pass: unlimited guest phones draw from one
@@ -180,9 +181,7 @@ export default async function PapicGuestPage({
             on. A bare visit that names no event draws no back (lib/page-home.ts, owner 2026-10-28:
             a guest page never sends anyone to the marketing front page). */}
         {backSlug ? (
-          <Link href={`/${backSlug}`} className="button-secondary">
-            Back to the invitation
-          </Link>
+          <OpenMyInvitation slug={backSlug} />
         ) : null}
       </DoorShell>
     );
@@ -232,8 +231,8 @@ export default async function PapicGuestPage({
     access === 'on',
   );
 
-  // The face step now opens HERE, after the photo rules, on the guest's first
-  // camera tap. So this is the one place it is asked, and it must be gated on
+  // The face step is offered HERE, from the camera's "add your face" chip (since
+  // 13 Dec 2026 it no longer pops on the first open). So this is where it is asked, and it must be gated on
   // the SAME data-privacy control the matcher enforces: a DPO switch-off
   // retires the ask instead of collecting a selfie nothing can use. Pinned by
   // `papic-face-mode-gate.test.ts`.
@@ -265,9 +264,7 @@ export default async function PapicGuestPage({
         }
       >
         {exitSlug ? (
-          <Link href={`/${exitSlug}`} className="button-secondary">
-            Back to the invitation
-          </Link>
+          <OpenMyInvitation slug={exitSlug} />
         ) : null}
       </DoorShell>
     );
@@ -323,9 +320,7 @@ export default async function PapicGuestPage({
           </Link>
         ) : null}
         {exitSlug ? (
-          <Link href={`/${exitSlug}`} className="button-secondary">
-            Back to the invitation
-          </Link>
+          <OpenMyInvitation slug={exitSlug} />
         ) : null}
       </DoorShell>
     );
@@ -337,6 +332,7 @@ export default async function PapicGuestPage({
     { data: liveEnrollment },
     canKwento,
     { data: styleRow },
+    shareChoice,
   ] = await Promise.all([
       admin
         .from('guests')
@@ -370,6 +366,8 @@ export default async function PapicGuestPage({
         .select('papic_style')
         .eq('event_id', session.event_id)
         .maybeSingle(),
+      // 🔒 "Can the hosts feature your shots?" — the switch on the terms card (owner 13 Dec 2026); none saved = private.
+      readGuestShareChoice(admin, session.guest_id),
     ]);
 
   const guestName =
@@ -429,9 +427,7 @@ export default async function PapicGuestPage({
         }
       >
         {exitSlug ? (
-          <Link href={`/${exitSlug}`} className="button-secondary">
-            Back to the invitation
-          </Link>
+          <OpenMyInvitation slug={exitSlug} />
         ) : null}
       </DoorShell>
     );
@@ -507,6 +503,7 @@ export default async function PapicGuestPage({
       myShotsUnread={ownShots === null}
       softStopPct={softStopPct}
       chapter={chapter}
+      shareChoice={shareChoice}
     />
     {/* ✍ "WRITE A COLUMN" ON THE DAY LIVES IN THE CAMERA (owner 2026-10-04,
         DECISION_LOG "STORY-TAB PLACEMENT CORRECTED AND APPROVED"), under the
@@ -523,10 +520,8 @@ export default async function PapicGuestPage({
       )}
       eventEndDate={(ev as { event_end_date?: string | null } | null)?.event_end_date ?? null}
     />
-    {/* First visit only — the shipped tour registry (owner 2026-09-25: every
-        feature gets a first-visit tour). A guest here has no account, so the
-        "seen" mark lives on their phone (GuestSpotlight — the SPOTLIGHT since 2026-10-25), not in `users`. */}
-    <GuestSpotlight tourKey="guest_papic_camera_v2" script={TOURS.guest_papic_camera_v2.spotlight!} />
+    {/* ✂ No first-visit spotlight on the camera (owner 13 Dec 2026, a real bridal shower: "too many buttons to press.
+        Too many texts"): the first frame carries one overlay, the face chip. The tour itself stays in lib/tours.ts. */}
     {/* Guest "Add credits" doorway (owner-locked 2026-07-29), flag-dark behind
         NEXT_PUBLIC_PAPIC_GUEST_BUY — self-gates to null when off, so this page
         is byte-identical today. No seat token: this surface's identity is the

@@ -20,6 +20,7 @@ import {
   type SupplierDateAnswer,
 } from '@/lib/date-change';
 import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
+import { routes } from '@/lib/routes';
 
 /**
  * date-change.server.ts — THE CLASHING-DATE FLOW, SERVER HALF (owner 2026-10-01;
@@ -140,7 +141,7 @@ async function tellAdminsOfMoneyCases(admin: Client, flagIds: readonly string[])
         type: 'force_majeure_filed',
         title: 'Date change · a booking with money logged was released',
         body: 'Settle the payment by the cancellation terms on the booking — the case carries them.',
-        relatedUrl: `/admin/force-majeure/${flagId}`,
+        relatedUrl: routes.admin.forceMajeure.detail(flagId),
       });
     }
   }
@@ -369,7 +370,7 @@ export async function answerDateChange({
             : 'They confirmed they can do the new date.',
           env.ready ? `Every supplier has answered — use ${when} on Today and it saves at once.` : 'Others are still deciding.',
         ].join(' '),
-        relatedUrl: `/dashboard/${eventId}`,
+        relatedUrl: routes.dashboard.detail(eventId),
       });
     }
   });
@@ -495,7 +496,7 @@ export async function afterDateApplied({
         type: 'date_moved',
         title: dateMovedNotice(next.date, next.precision),
         body: `${who} moved their event to ${dateChangeWhen(next.date, next.precision)}. Your calendar moved with it.`,
-        relatedUrl: `/vendor-dashboard/clients/${eventId}`,
+        relatedUrl: routes.vendorDashboard.clients.detail(eventId),
         eventId,
       });
     }

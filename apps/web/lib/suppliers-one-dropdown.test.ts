@@ -54,8 +54,9 @@ test('1 · the pinned row is the ONE switch, Find | My list — no steps, no dro
   assert.match(row, /<PillSelector[\s\S]*?options=\{switchOptions\}/, 'the switch is not drawn from SUPPLIERS_SWITCH');
   assert.match(shell, /const switchOptions = SUPPLIERS_SWITCH\.map\(/, 'the switch is not drawn from SUPPLIERS_SWITCH');
   assert.doesNotMatch(row, /data-sup-back=""|onSwitch/, 'a way back (or a row that is sometimes not the switch) is back');
-  // The title row holds the title and its ⚙ (2 Dec 2026, "a lone ⚙ floats on its own row").
-  assert.match(shell, /data-sup-title="">\s*<div className="min-w-0 flex-1">\s*<PageMasthead title="Suppliers" shown \/>/, 'the title row is not "Suppliers ⚙"');
+  // No title row (owner 11 Dec 2026): the ⚙ ends the date · place line — never a lone ⚙ on its own row (2 Dec 2026).
+  assert.match(shell, /<PageMasthead title="Suppliers" \/>\s*\{factsSlot \|\| waitsLine \|\| gear \? \(\s*<div className="flex items-center gap-2" data-suppliers-facts-row="">/, 'the ⚙ does not share the date · place line');
+  assert.doesNotMatch(shell, /data-sup-title=""/, 'the "Suppliers ⚙" title row is back');
   for (const f of ['services-takeover.tsx', 'booked-body.tsx', 'my-list.tsx', 'find-grid.tsx']) {
     const src = read(V, '_components', f);
     assert.equal(count(src, /<ISegmented\b|<ISeg\b|I_SEGMENTED_CLASS|<PillTrack\b|role="tablist"|data-sup-face/g), 0, `${f} draws a segmented row`);

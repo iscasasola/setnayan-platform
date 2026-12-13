@@ -28,6 +28,7 @@ import {
   expiryTone,
   readEventPaperwork,
   formatLongDate,
+  paperworkDocAnchor,
   resolveCeremonyType,
   summarize,
   type DeadlineTone,
@@ -278,7 +279,8 @@ export default async function PaperworkPage({ params }: Props) {
           {expectedDocs.map((docType) => {
             const row = rowByDocument.get(docType);
             return (
-              <li key={docType}>
+              // 🔗 A checklist task opens THIS card (`paperworkDocAnchor`, lib/checklist.ts CHECKLIST_TASK_DOORS).
+              <li key={docType} id={paperworkDocAnchor(docType)} className="scroll-mt-24">
                 <DocumentCard
                   eventId={eventId}
                   eventDate={event.event_date}

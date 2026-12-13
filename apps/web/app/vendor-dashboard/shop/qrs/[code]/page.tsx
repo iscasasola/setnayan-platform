@@ -3,7 +3,7 @@ import { shownAddress } from '@/lib/shop-address';
 import { getCurrentUser } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
-import { MY_QRS_HREF, MY_QR_WORDS, myQrCodeOf, myQrHref } from '@/lib/supplier-qr-codes';
+import { MY_QRS_HOME, MY_QRS_HREF, MY_QR_WORDS, myQrCodeOf, myQrHref } from '@/lib/supplier-qr-codes';
 import { ToolFail, ToolPage, ToolPin } from '../../../_components/tool-page';
 import { MyQrCode } from '../_components/my-qr-code';
 import { loadMyQrCode, type MyQrCodeData } from '../_components/my-qrs-data';
@@ -37,7 +37,7 @@ export default async function MyQrCodePage({
   const here = myQrHref(code, search);
   const slug = profile === 'unread' ? null : ((profile as { business_slug?: string | null }).business_slug ?? null);
   // No web address yet: every code is built on it — My QRs says "Name your shop first".
-  if (profile !== 'unread' && !slug) redirect(MY_QRS_HREF);
+  if (profile !== 'unread' && !slug) redirect(MY_QRS_HOME);
 
   let d: MyQrCodeData | 'unread' = 'unread';
   if (profile !== 'unread' && slug) {

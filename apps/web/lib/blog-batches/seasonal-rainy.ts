@@ -18,11 +18,11 @@ export const ARTICLES_SEASON: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Why couples choose the rainy months on purpose',
+        text: 'Is the rainy season a good time to get married?',
       },
       {
         type: 'p',
-        text: 'There is a quiet advantage to marrying off-peak that rarely gets talked about. When the calendar empties, demand eases, and the suppliers and venues that are impossible to book in December suddenly have room to say yes. The light through the clouds is gentler for photographs, gardens are at their most lush and alive, and the whole season carries a cooler, more intimate mood than the hot, crowded peak. For couples who care more about choice and atmosphere than about a guaranteed blue sky, the wet months can be the smartest booking of the year.',
+        text: 'It can be: dates are easier to book, the light is gentler, and gardens are at their greenest. There is a quiet advantage to marrying off-peak that rarely gets talked about. When the calendar empties, demand eases, and the suppliers and venues that are impossible to book in December suddenly have room to say yes. The light through the clouds is gentler for photographs, gardens are at their most lush and alive, and the whole season carries a cooler, more intimate mood than the hot, crowded peak. For couples who care more about choice and atmosphere than about a guaranteed blue sky, the wet months can be the smartest booking of the year.',
       },
       {
         type: 'ul',
@@ -39,11 +39,11 @@ export const ARTICLES_SEASON: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Build the day around a covered plan',
+        text: 'How do you plan a wedding around the rain?',
       },
       {
         type: 'p',
-        text: 'The heart of rainy-season planning is one decision, and everything else flows from it: where does everyone go the moment it pours? Answer that before you choose your colours, your flowers, or anything else, and most of the worry simply dissolves. An indoor ceremony space, a tented reception with proper sidewalls, or a venue with a genuine covered alternative already on-site turns weather from a threat into a footnote your guests will barely notice.',
+        text: 'Decide first where everyone goes the moment it pours; everything else flows from that one decision. Answer it before you choose your colours, your flowers, or anything else, and most of the worry simply dissolves. An indoor ceremony space, a tented reception with proper sidewalls, or a venue with a genuine covered alternative already on-site turns weather from a threat into a footnote your guests will barely notice.',
       },
       {
         type: 'ul',
@@ -56,21 +56,26 @@ export const ARTICLES_SEASON: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Tell your guests and let your suppliers in on the plan',
+        text: 'What should your guests and suppliers know?',
       },
       {
         type: 'p',
-        text: 'Comfort is half the battle, and most of it is won with a few small courtesies. Note on the invitation that the wedding goes on rain or shine, gently suggest closed shoes for a garden setting, and make sure your coordinator and every single supplier know the wet-weather sequence by heart. A rehearsed team moves guests under cover before most people register the first drops. It helps, too, to think of the rain as part of the story rather than its enemy — some of the most-loved wedding photographs ever taken are of couples laughing under a shared umbrella, of clear domes catching the light, of a reception glowing warm against a grey sky. Brief your photographer to be ready for it, and a shower becomes a scene instead of a setback.',
+        text: 'That the wedding goes on rain or shine, and exactly what happens if it pours. Comfort is half the battle, and most of it is won with a few small courtesies: say rain or shine on the invitation, gently suggest closed shoes for a garden setting, and make sure your coordinator and every single supplier know the wet-weather sequence by heart. A rehearsed team moves guests under cover before most people register the first drops. It helps, too, to think of the rain as part of the story rather than its enemy — some of the most-loved wedding photographs ever taken are of couples laughing under a shared umbrella, of clear domes catching the light, of a reception glowing warm against a grey sky. Brief your photographer to be ready for it, and a shower becomes a scene instead of a setback. A coordinator who has walked the rain plan in advance is worth more than any forecast app on the morning of your wedding.',
+      },
+      {
+        type: 'h2',
+        text: 'What if a storm forces a change of date?',
       },
       {
         type: 'p',
-        text: 'A coordinator who has walked the rain plan in advance is worth more than any forecast app on the morning of your wedding. And because the wet season carries a real, if small, chance of a storm serious enough to force a change of date, it pays to plan with a workspace that can move with you. When your timeline is set against the season, a checklist that re-dates every deadline around the wedding keeps everything honest — and if weather ever forces a reschedule, the whole countdown shifts in one step instead of leaving you to recalculate by hand. A rainy-season wedding asks for a little extra foresight, and rewards it generously: calmer suppliers, gentler light, lower competition, and a date you could actually secure. Plan for the downpour, hope for the sun, and either way, it will be set na.',
+        text: 'Move the date and let the plan move with it. The wet season carries a real, if small, chance of a storm serious enough to force a change of date, so it pays to plan with a workspace that can move with you. When your timeline is set against the season, a checklist that re-dates every deadline around the wedding keeps everything honest — and if weather ever forces a reschedule, the whole countdown shifts in one step instead of leaving you to recalculate by hand. A rainy-season wedding asks for a little extra foresight, and rewards it generously: calmer suppliers, gentler light, lower competition, and a date you could actually secure. Plan for the downpour, hope for the sun, and either way, it will be set na.',
       },
+      // Restructured 2026-12-05: a move carries every later part — lib/change-the-schedule.ts.
       {
         type: 'cta',
-        text: 'Keep your timeline, guest list, and budget in one place that adjusts when your date moves — free with every Setnayan account.',
-        href: '/signup',
-        label: 'Start planning free',
+        text: 'See how the Schedule keeps your day in order, and moves every later moment when one runs late.',
+        href: '/features/schedule',
+        label: 'See the schedule',
       },
     ],
   },
@@ -91,19 +96,19 @@ export const ARTICLES_SEASON: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Step one: name the trigger and the decision-maker',
+        text: 'Step one: who calls the switch to the rain plan, and when?',
       },
       {
         type: 'p',
-        text: 'A backup plan only works if someone is clearly empowered to pull it. Decide, well in advance, who calls the switch to the wet-weather setup and at exactly what point. Usually that is your coordinator, working from the morning forecast and the look of the sky an hour or two before the ceremony. Agree on a cut-off time, so the call is made early enough for the team to physically move tables, chairs, and sound — not in a scramble when guests are already pulling into the car park.',
+        text: 'Usually your coordinator, at a cut-off time you agree in advance. A backup plan only works if someone is clearly empowered to pull it, so decide well ahead who calls the switch and at exactly what point. Your coordinator will usually work from the morning forecast and the look of the sky an hour or two before the ceremony. The cut-off means the call is made early enough for the team to physically move tables, chairs, and sound — not in a scramble when guests are already pulling into the car park.',
       },
       {
         type: 'h2',
-        text: 'Step two: map the dry route',
+        text: 'Step two: where does everyone go when it rains?',
       },
       {
         type: 'p',
-        text: 'Walk the venue in person and trace where every single person goes the moment rain starts. The goal is simple and absolute: no guest, no member of the entourage, and no supplier should ever have to cross open ground in a downpour. Standing in the space and tracing those paths out loud will surface gaps a floor plan never will.',
+        text: 'Under cover, the whole way: no guest, no member of the entourage, and no supplier should ever have to cross open ground in a downpour. Walk the venue in person and trace where every single person goes the moment rain starts. Standing in the space and tracing those paths out loud will surface gaps a floor plan never will.',
       },
       {
         type: 'ul',
@@ -120,11 +125,11 @@ export const ARTICLES_SEASON: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Step three: stock the small things',
+        text: 'Step three: what goes in the rain kit?',
       },
       {
         type: 'p',
-        text: 'Rain days are won and lost on details, and most of them cost almost nothing. A small kit, assigned to your coordinator or a trusted member of the party, covers the gaps the venue will not think of for you. Pack it the week before and hand it over with the plan.',
+        text: 'Umbrellas, towels, spare shoes, and a dry spot for anything electrical. Rain days are won and lost on details, and most of them cost almost nothing. A small kit, assigned to your coordinator or a trusted member of the party, covers the gaps the venue will not think of for you. Pack it the week before and hand it over with the plan.',
       },
       {
         type: 'ul',
@@ -136,8 +141,20 @@ export const ARTICLES_SEASON: BlogArticle[] = [
         ],
       },
       {
+        type: 'h2',
+        text: 'Step four: who needs to see the plan?',
+      },
+      {
         type: 'p',
-        text: 'Finally, share the plan with every supplier — venue, caterer, photo-and-video, host, florist, stylist — so that call times and positions hold cleanly under either scenario. The most common failure is not a bad plan; it is a good plan that lived only in the couple\'s heads. Once it is written down and properly briefed, your job is to stop watching the radar — the plan exists precisely so you do not spend your wedding morning refreshing a weather app with your stomach in knots. One scenario is worth a separate thought: a storm serious enough to consider moving the date entirely. That is rare, but if it happens you want the change to be painless, and a planning workspace that re-dates every deadline around the wedding makes a reschedule a single adjustment rather than a week of recalculating supplier deadlines, the marriage-licence window, and your countdown by hand. A written wet-weather plan is simply the cheapest insurance at any Filipino wedding: build it once, brief it well, pack the kit, and then let the clouds do whatever they like. You will be the calmest couple in the venue, rain or shine.',
+        text: 'Every supplier — venue, caterer, photo-and-video, host, florist, stylist — so that call times and positions hold cleanly under either scenario. The most common failure is not a bad plan; it is a good plan that lived only in the couple\'s heads. Once it is written down and properly briefed, your job is to stop watching the radar — the plan exists precisely so you do not spend your wedding morning refreshing a weather app with your stomach in knots.',
+      },
+      {
+        type: 'h2',
+        text: 'What if a storm means moving the date?',
+      },
+      {
+        type: 'p',
+        text: 'Make the change as painless as you can. A storm serious enough to consider moving the date entirely is rare, but if it happens you want the change to be painless, and a planning workspace that re-dates every deadline around the wedding makes a reschedule a single adjustment rather than a week of recalculating supplier deadlines, the marriage-licence window, and your countdown by hand. A written wet-weather plan is simply the cheapest insurance at any Filipino wedding: build it once, brief it well, pack the kit, and then let the clouds do whatever they like. You will be the calmest couple in the venue, rain or shine.',
       },
       {
         type: 'cta',
@@ -165,11 +182,11 @@ export const ARTICLES_SEASON: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Ask the venue the power questions early',
+        text: 'What should you ask the venue about power?',
       },
       {
         type: 'p',
-        text: 'Most of this is solved at the booking stage, long before the day itself, and it costs nothing but a few good questions. The venue\'s answers tell you whether you need to arrange anything at all, or whether their setup already has you covered. Treat a vague or evasive answer as information in itself.',
+        text: 'Whether there is a generator, how fast it takes over, and who runs it — asked at booking, long before the day itself. It costs nothing but a few good questions. The venue\'s answers tell you whether you need to arrange anything at all, or whether their setup already has you covered. Treat a vague or evasive answer as information in itself.',
       },
       {
         type: 'ul',
@@ -186,11 +203,11 @@ export const ARTICLES_SEASON: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Cover the three things that matter most',
+        text: 'What needs a backup if the power goes?',
       },
       {
         type: 'p',
-        text: 'If power is genuinely uncertain, protect the parts of the day that simply cannot run on enthusiasm alone. The reassuring truth is that most outages at events are short, so the goal is not to power an entire reception off-grid — it is to bridge the gap gracefully until the lights return. Three things carry the moment.',
+        text: 'Sound, light, and the catering — the parts of the day that simply cannot run on enthusiasm alone. The reassuring truth is that most outages at events are short, so the goal is not to power an entire reception off-grid — it is to bridge the gap gracefully until the lights return.',
       },
       {
         type: 'ul',
@@ -202,11 +219,11 @@ export const ARTICLES_SEASON: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Plan a graceful pause',
+        text: 'What should happen the moment the lights go out?',
       },
       {
         type: 'p',
-        text: 'Brief your host and coordinator on exactly what to do the instant the lights go. A calm, warm line to guests, a smooth switch to acoustic music, and a few candles lit on a pre-agreed cue can make a short outage feel like a planned, romantic interlude rather than a fault. Guests take their emotional cue from the couple and the team in the room — if you stay easy and even a little delighted, so will everyone else. Practise the line once with your host so it lands naturally. It also helps to know your venue\'s neighbourhood: a coordinator who asks around about how often the local grid drops, and whether outages tend to be minutes or hours, can size the backup sensibly instead of over-preparing for a problem that may never come.',
+        text: 'A calm, warm line to guests, a smooth switch to acoustic music, and a few candles lit on a pre-agreed cue. Brief your host and coordinator on exactly that, and you can make a short outage feel like a planned, romantic interlude rather than a fault. Guests take their emotional cue from the couple and the team in the room — if you stay easy and even a little delighted, so will everyone else. Practise the line once with your host so it lands naturally. It also helps to know your venue\'s neighbourhood: a coordinator who asks around about how often the local grid drops, and whether outages tend to be minutes or hours, can size the backup sensibly instead of over-preparing for a problem that may never come.',
       },
       {
         type: 'p',
@@ -237,11 +254,11 @@ export const ARTICLES_SEASON: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Peak season: December to May',
+        text: 'When is peak wedding season in the Philippines?',
       },
       {
         type: 'p',
-        text: 'The cool, dry stretch from December through February, running into the warmer but still dry months of March to May, is the classic Philippine wedding season. The weather is at its most dependable, December carries a festive, holiday glow, and almost every couple wants these exact dates — which is precisely the catch. What you gain in certainty, you pay for in competition and price.',
+        text: 'December to May: the cool, dry stretch from December through February, running into the warmer but still dry months of March to May, is the classic Philippine wedding season. The weather is at its most dependable, December carries a festive, holiday glow, and almost every couple wants these exact dates — which is precisely the catch. What you gain in certainty, you pay for in competition and price.',
       },
       {
         type: 'ul',
@@ -257,11 +274,11 @@ export const ARTICLES_SEASON: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Rainy season: June to November',
+        text: 'Is the rainy season a bad time to marry?',
       },
       {
         type: 'p',
-        text: 'The wet season, the habagat, runs roughly June through November and brings the year\'s afternoon downpours and most of its typhoons. It is the stretch couples instinctively avoid — which is exactly why it can be the smart, value-rich choice for those willing to plan around the weather. The rain is real, but so is the freedom: open calendars, gentler prices, and settings at their greenest.',
+        text: 'Not if you plan for the weather. The wet season, the habagat, runs roughly June through November and brings the year\'s afternoon downpours and most of its typhoons. It is the stretch couples instinctively avoid — which is exactly why it can be the smart, value-rich choice for those willing to plan around the weather. The rain is real, but so is the freedom: open calendars, gentler prices, and settings at their greenest.',
       },
       {
         type: 'ul',
@@ -273,21 +290,30 @@ export const ARTICLES_SEASON: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'The shoulder weeks worth eyeing',
+        text: 'What about the weeks between seasons?',
       },
       {
         type: 'p',
-        text: 'The edges of each season often offer a clever middle path. Late November, as the rains taper off, or the very start of June, before they fully set in, can give you better odds of fair weather than the deep wet season while the calendars are not yet as jammed as the December rush. Forecasts are never promises — the Philippine climate does not read schedules — but these shoulder weeks tend to reward couples who book early and keep a light weather plan tucked in reserve just in case. One more factor quietly shapes the "best" month for you: your guests. Holiday-season weddings catch families already gathered and off work, while a deep-rainy-season or weekday date may ask out-of-town guests to travel through less certain weather. Weigh who you most want in the room alongside the weather and the budget, and the right window usually becomes obvious.',
+        text: 'They often offer a clever middle path. Late November, as the rains taper off, or the very start of June, before they fully set in, can give you better odds of fair weather than the deep wet season while the calendars are not yet as jammed as the December rush. Forecasts are never promises — the Philippine climate does not read schedules — but these shoulder weeks tend to reward couples who book early and keep a light weather plan tucked in reserve just in case.',
+      },
+      {
+        type: 'h2',
+        text: 'How do your guests change the best month?',
       },
       {
         type: 'p',
-        text: 'Whatever month you land on, the suppliers that take only one event a day are the ones to lock first, because they run out fastest in every season. A planning workspace that builds each deadline backward from your chosen date keeps the whole countdown honest from the very start. The best month, in the end, is the one that fits your budget, your tolerance for weather risk, and the date your most-wanted suppliers can actually take. Decide which of those three matters most to you as a couple, and the calendar will quietly tell you the rest.',
+        text: 'They may matter more than the weather. Holiday-season weddings catch families already gathered and off work, while a deep-rainy-season or weekday date may ask out-of-town guests to travel through less certain weather. Weigh who you most want in the room alongside the weather and the budget, and the right window usually becomes obvious.',
+      },
+      // Restructured 2026-12-05: candidate dates ranked by shortlist availability + long weekend — app/dashboard/[eventId]/date-selection/page.tsx, spanTouchesWeekend in lib/long-weekend.ts.
+      {
+        type: 'p',
+        text: 'Whatever month you land on, the suppliers that take only one event a day are the ones to lock first, because they run out fastest in every season. On Setnayan, the date picker compares your candidate dates by how many of your shortlisted suppliers are free, and marks a date that makes a holiday long weekend. A planning workspace that builds each deadline backward from your chosen date keeps the whole countdown honest from the very start. The best month, in the end, is the one that fits your budget, your tolerance for weather risk, and the date your most-wanted suppliers can actually take. Decide which of those three matters most to you as a couple, and the calendar will quietly tell you the rest.',
       },
       {
         type: 'cta',
-        text: 'Set your date and let a free, self-updating checklist work out every deadline around it.',
-        href: '/signup',
-        label: 'Start planning free',
+        text: 'See how the date picker compares your dates by which of your suppliers are free.',
+        href: '/features/date-picker',
+        label: 'See the date picker',
       },
     ],
   },
@@ -309,11 +335,11 @@ export const ARTICLES_SEASON: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Why everything tightens in the ber-months',
+        text: 'Why are the ber-months so busy for weddings?',
       },
       {
         type: 'p',
-        text: 'Several currents all meet at once in this part of the year, and together they make demand climb steeply. The holiday spirit makes December almost irresistible for weddings, the cool, dry weather is arriving, and families gather over the season anyway — so guest attendance tends to be high. Add the surge of holiday proposals feeding a fresh wave of newly engaged couples into the market, and competition for the best venues and suppliers becomes intense.',
+        text: 'Holiday spirit, cooler weather, gathered families, and a wave of new engagements all arrive together. Several currents meet at once in this part of the year, and together they make demand climb steeply. The holiday spirit makes December almost irresistible for weddings, the cool, dry weather is arriving, and families gather over the season anyway — so guest attendance tends to be high. Add the surge of holiday proposals feeding a fresh wave of newly engaged couples into the market, and competition for the best venues and suppliers becomes intense.',
       },
       {
         type: 'ul',
@@ -330,11 +356,11 @@ export const ARTICLES_SEASON: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'What booking early actually protects',
+        text: 'What does booking early protect?',
       },
       {
         type: 'p',
-        text: 'Moving first is not about anxiety or panic; it is about keeping your options open while you still genuinely have them. The couples who book ahead simply end up with more to choose from and far more room to plan calmly, while those who wait find the field narrowing around them. Every week you delay in this season, a few more doors quietly close, and the gap between what you wanted and what is left grows a little wider. Booking early protects four things in particular.',
+        text: 'Your date, your first-choice suppliers, your budget, and your peace of mind. Moving first is not about anxiety or panic; it is about keeping your options open while you still genuinely have them. The couples who book ahead simply end up with more to choose from and far more room to plan calmly, while those who wait find the field narrowing around them. Every week you delay in this season, a few more doors quietly close, and the gap between what you wanted and what is left grows a little wider.',
       },
       {
         type: 'ul',
@@ -347,15 +373,19 @@ export const ARTICLES_SEASON: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Book in the right order',
+        text: 'What should you book first?',
       },
       {
         type: 'p',
-        text: 'If you are racing the rush, the order you book in matters as much as the speed. Lock the truly irreplaceable things first — your date, the ceremony venue, the reception venue, the caterer, and the single-event-a-day suppliers — then build the look and the smaller details around them once those anchors are secure. A working checklist keeps that sequence in front of you, so nothing critical sits waiting while you agonise over napkin colours.',
+        text: 'The truly irreplaceable things: your date, the ceremony venue, the reception venue, the caterer, and the single-event-a-day suppliers. If you are racing the rush, the order you book in matters as much as the speed, so lock those first, then build the look and the smaller details around them once those anchors are secure. A working checklist keeps that sequence in front of you, so nothing critical sits waiting while you agonise over napkin colours.',
+      },
+      {
+        type: 'h2',
+        text: 'Do the ber-months still need a rain plan?',
       },
       {
         type: 'p',
-        text: 'It is worth remembering that the ber-months still brush the tail of the rainy season, especially in September and October. So even as you chase a festive December date, keep a light weather plan in mind for an earlier ber-month wedding — a covered backup costs little to arrange and removes the one variable you cannot book your way around. The ber-months are, in the end, a wonderful time to marry: joyful, festive, and beautifully timed for a country that loves to celebrate. They simply reward the couples who move early. Settle your date, lock the suppliers who run out first, keep a small weather plan in your back pocket, and you will glide into the season instead of forever chasing it.',
+        text: 'Yes, especially in September and October, which still brush the tail of the rainy season. So even as you chase a festive December date, keep a light weather plan in mind for an earlier ber-month wedding — a covered backup costs little to arrange and removes the one variable you cannot book your way around. The ber-months are, in the end, a wonderful time to marry: joyful, festive, and beautifully timed for a country that loves to celebrate. They simply reward the couples who move early. Settle your date, lock the suppliers who run out first, keep a small weather plan in your back pocket, and you will glide into the season instead of forever chasing it.',
       },
       {
         type: 'cta',
@@ -382,11 +412,11 @@ export const ARTICLES_SEASON: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Make the family part of the moment',
+        text: 'How do you propose with the whole family there?',
       },
       {
         type: 'p',
-        text: 'In Filipino culture, a proposal is rarely just about two people — it is the opening of a story between two families. The holidays put everyone in one room, which is a real gift if you want your loved ones woven into the moment rather than hearing about it secondhand. Done thoughtfully, a family proposal becomes a memory the whole clan shares.',
+        text: 'Let the holidays do the gathering. In Filipino culture, a proposal is rarely just about two people — it is the opening of a story between two families. The holidays put everyone in one room, which is a real gift if you want your loved ones woven into the moment rather than hearing about it secondhand. Done thoughtfully, a family proposal becomes a memory the whole clan shares.',
       },
       {
         type: 'ul',
@@ -403,7 +433,7 @@ export const ARTICLES_SEASON: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Quieter, more intimate ideas',
+        text: 'What are quieter holiday proposal ideas?',
       },
       {
         type: 'p',
@@ -420,11 +450,11 @@ export const ARTICLES_SEASON: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'A gentle word on timing',
+        text: 'Should you start planning right after a holiday proposal?',
       },
       {
         type: 'p',
-        text: 'Propose at the holidays and you join a very happy crowd: the New Year reliably brings a wave of newly engaged couples all reaching for the same dates and suppliers at once. There is absolutely no rush to plan a wedding the morning after — the engagement deserves to be savoured on its own. But it is worth knowing, in the back of your mind, that the calendars you will eventually want do fill quickly once January arrives.',
+        text: 'There is no rush, but know that the calendars fill quickly once January arrives. Propose at the holidays and you join a very happy crowd: the New Year reliably brings a wave of newly engaged couples all reaching for the same dates and suppliers at once. The engagement deserves to be savoured on its own, and there is absolutely no need to plan a wedding the morning after. Just keep the January rush in the back of your mind.',
       },
       {
         type: 'p',
@@ -432,9 +462,9 @@ export const ARTICLES_SEASON: BlogArticle[] = [
       },
       {
         type: 'cta',
-        text: 'Said yes already? Start a free planning workspace whenever you are ready — no rush, no commitment, no pressure.',
-        href: '/signup',
-        label: 'Start planning free',
+        text: 'Said yes already? Read your first five steps, whenever you are ready.',
+        href: '/articles/engaged-over-christmas-first-steps',
+        label: 'Read the first steps',
       },
     ],
   },
@@ -455,11 +485,11 @@ export const ARTICLES_SEASON: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'First, celebrate and settle the two big numbers',
+        text: 'What should you do first after getting engaged?',
       },
       {
         type: 'p',
-        text: 'Before any spreadsheet or supplier search, simply savour it. Share the news with both families in the way that suits your culture — a visit, a call, a gathering over the holidays. In many Filipino families this is also where the real conversation about a wedding genuinely begins, so let the people who matter most share the moment first. Then, when you are ready, settle two figures: roughly how many guests, and roughly how much you can comfortably spend. Neither needs to be exact yet. A sensible range for each is more than enough to keep you from falling for a venue you cannot fill or a budget you cannot sustain, and almost everything downstream flows from those two numbers.',
+        text: 'Celebrate with both families, then settle two rough numbers: your guest count and your budget. Before any spreadsheet or supplier search, simply savour it. Share the news with both families in the way that suits your culture — a visit, a call, a gathering over the holidays. In many Filipino families this is also where the real conversation about a wedding genuinely begins, so let the people who matter most share the moment first. Then, when you are ready, settle those two figures: roughly how many guests, and roughly how much you can comfortably spend. Neither needs to be exact yet. A sensible range for each is more than enough to keep you from falling for a venue you cannot fill or a budget you cannot sustain, and almost everything downstream flows from those two numbers.',
       },
       {
         type: 'quote',
@@ -467,11 +497,11 @@ export const ARTICLES_SEASON: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Next, pick a season and start a working list',
+        text: 'Do you need an exact date yet?',
       },
       {
         type: 'p',
-        text: 'Decide which broad part of the year you are aiming for — the cool, dry peak season or the quieter, value-friendly rainy months — before you fix an exact day. The season you choose shapes your weather plan, your budget, and how early you must move to secure the suppliers you want, and it quietly turns a hundred possible dates into a manageable handful you can actually reason about. With a season in mind, start a simple, ordered list. Capturing the tasks, the budget, and the guest list in one place from the very start is what keeps anything important from hiding in a group chat, a notes app, or a half-remembered conversation, and it means the two of you are always looking at the same plan rather than two slightly different ones.',
+        text: 'No — pick a season first. Decide which broad part of the year you are aiming for — the cool, dry peak season or the quieter, value-friendly rainy months — before you fix an exact day. The season you choose shapes your weather plan, your budget, and how early you must move to secure the suppliers you want, and it quietly turns a hundred possible dates into a manageable handful you can actually reason about. With a season in mind, start a simple, ordered list. Capturing the tasks, the budget, and the guest list in one place from the very start is what keeps anything important from hiding in a group chat, a notes app, or a half-remembered conversation, and it means the two of you are always looking at the same plan rather than two slightly different ones.',
       },
       {
         type: 'ul',
@@ -483,17 +513,17 @@ export const ARTICLES_SEASON: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Finally, shortlist before the crowd does',
+        text: 'Should you book suppliers right away?',
       },
       {
         type: 'p',
-        text: 'You are not booking yet — you are simply looking. Browse venues and the single-event-a-day suppliers now, while you can still see who is actually free, so that when you are ready to commit in a week or two, you already know your top choices by name. The couples who shortlist early in January are the ones still choosing calmly in February, rather than settling for whatever remains. None of these moves is urgent on its own, yet all of them are quietly powerful when taken early. Make them while the engagement glow is still bright, and you will begin the new year a comfortable step ahead of the crowd instead of forever catching up to it.',
+        text: 'Not yet: shortlist them before the crowd does. You are not booking yet — you are simply looking. Browse venues and the single-event-a-day suppliers now, while you can still see who is actually free, so that when you are ready to commit in a week or two, you already know your top choices by name. The couples who shortlist early in January are the ones still choosing calmly in February, rather than settling for whatever remains. None of these moves is urgent on its own, yet all of them are quietly powerful when taken early. Make them while the engagement glow is still bright, and you will begin the new year a comfortable step ahead of the crowd instead of forever catching up to it.',
       },
       {
         type: 'cta',
-        text: 'Start a free planning workspace and keep your checklist, guest list, and budget in one place from day one.',
-        href: '/signup',
-        label: 'Start planning free',
+        text: 'See the planning tools for your guest list, budget, and day, all in one place.',
+        href: '/features',
+        label: 'See the features',
       },
     ],
   },
@@ -514,11 +544,11 @@ export const ARTICLES_SEASON: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Begin with a single page, not a hundred tabs',
+        text: 'What should you decide first?',
       },
       {
         type: 'p',
-        text: 'The most common New Year mistake is opening twenty browser tabs and saving fifty inspiration photos before deciding a single real thing. It feels productive and it is not. Start instead with one page that holds just three things: your rough guest count, your budget range, and your target season. Everything else — every venue, every supplier, every Pinterest board — hangs off those three answers, so settle them first.',
+        text: 'Three things: your rough guest count, your budget range, and your target season. The most common New Year mistake is opening twenty browser tabs and saving fifty inspiration photos before deciding a single real thing. It feels productive and it is not. Start instead with one page that holds just those three answers. Everything else — every venue, every supplier, every Pinterest board — hangs off those three answers, so settle them first.',
       },
       {
         type: 'ul',
@@ -534,11 +564,11 @@ export const ARTICLES_SEASON: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Sequence the first bookings',
+        text: 'What should you book first?',
       },
       {
         type: 'p',
-        text: 'With the new year comes a fresh surge of competition for the best dates, so the order you book in genuinely matters as much as the choices themselves. Lock the things that run out first, then layer the rest on top once your anchors are firmly set. Trying to choose flowers before you have a venue is how couples end up overwhelmed and out of order, redoing decisions because an earlier one finally landed. A clear sequence spares you all of that doubling back, and it keeps your budget honest: when the big commitments come first, you always know how much room is left for everything that follows.',
+        text: 'The things that run out first: your date and venues, then the caterer and the photo-and-video team. With the new year comes a fresh surge of competition for the best dates, so the order you book in genuinely matters as much as the choices themselves. Layer the rest on top once your anchors are firmly set. Trying to choose flowers before you have a venue is how couples end up overwhelmed and out of order, redoing decisions because an earlier one finally landed. A clear sequence spares you all of that doubling back, and it keeps your budget honest: when the big commitments come first, you always know how much room is left for everything that follows.',
       },
       {
         type: 'ul',
@@ -551,17 +581,17 @@ export const ARTICLES_SEASON: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Let the checklist carry the dates',
+        text: 'How do you keep track of every deadline?',
       },
       {
         type: 'p',
-        text: 'Once your wedding date is set, the entire Philippine legal timeline and every supplier deadline can be worked out backward from it — the marriage-licence window, the church requirements, the final headcount, all of it. A checklist that re-dates itself around your wedding does that arithmetic for you automatically. And if you ever shift the date, which happens more often than couples expect, the whole countdown moves with it in one step instead of leaving you to redo every calculation by hand. If you like the feel of paper alongside your digital plan, keep both — there is a real satisfaction in pinning a countdown to the fridge and physically crossing tasks off, and nothing says your first week has to be screens-only. Use the New Year energy to start, not to sprint: one clear page, the right first bookings in the right order, and a checklist that keeps your dates honest is how a genuinely calm year of planning begins.',
+        text: 'Work them backward from your wedding date. Once it is set, the entire Philippine legal timeline and every supplier deadline can be worked out from it — the marriage-licence window, the church requirements, the final headcount, all of it. A checklist that re-dates itself around your wedding does that arithmetic for you automatically. And if you ever shift the date, which happens more often than couples expect, the whole countdown moves with it in one step instead of leaving you to redo every calculation by hand. If you like the feel of paper alongside your digital plan, keep both — there is a real satisfaction in pinning a countdown to the fridge and physically crossing tasks off, and nothing says your first week has to be screens-only. Use the New Year energy to start, not to sprint: one clear page, the right first bookings in the right order, and a checklist that keeps your dates honest is how a genuinely calm year of planning begins.',
       },
       {
         type: 'cta',
-        text: 'Let a free, self-updating checklist carry every date.',
-        href: '/signup',
-        label: 'Start planning free',
+        text: 'Read what to do in your first twelve months, step by step.',
+        href: '/articles/what-to-do-12-months-before-your-philippine-wedding',
+        label: 'Read the 12-month countdown',
       },
     ],
   },
@@ -582,11 +612,11 @@ export const ARTICLES_SEASON: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'The case for off-peak',
+        text: 'Why choose an off-peak or weekday wedding?',
       },
       {
         type: 'p',
-        text: 'The appeal is immediate and very real. When demand drops, choice rises and prices ease — and the suppliers who are completely unbookable on a peak Saturday suddenly have the room, and the willingness, to talk. For couples watching the budget, the savings can be the difference between a wishlist and an actual booking, and the difference between settling and choosing the team you truly wanted. Here is what off-peak puts back within reach.',
+        text: 'For choice and budget: when demand drops, choice rises and prices ease. The appeal is immediate and very real — and the suppliers who are completely unbookable on a peak Saturday suddenly have the room, and the willingness, to talk. For couples watching the budget, the savings can be the difference between a wishlist and an actual booking, and the difference between settling and choosing the team you truly wanted. Here is what off-peak puts back within reach.',
       },
       {
         type: 'ul',
@@ -603,11 +633,11 @@ export const ARTICLES_SEASON: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'The case against — and how to soften it',
+        text: 'What are the downsides of a weekday wedding?',
       },
       {
         type: 'p',
-        text: 'The cost of going off-peak is mostly borne by your guests rather than by you. A weekday means leave from work and school-night logistics for families; an off-season date may bring weather questions or travel through the rains. None of this is a dealbreaker, but all of it deserves a plan, and a little thoughtfulness goes a long way toward keeping attendance high.',
+        text: 'Your guests carry most of them, not you. A weekday means leave from work and school-night logistics for families; an off-season date may bring weather questions or travel through the rains. None of this is a dealbreaker, but all of it deserves a plan, and a little thoughtfulness goes a long way toward keeping attendance high.',
       },
       {
         type: 'ul',
@@ -620,11 +650,19 @@ export const ARTICLES_SEASON: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Who it suits best',
+        text: 'Who should choose an off-peak wedding?',
       },
       {
         type: 'p',
-        text: 'Off-peak rewards couples who value choice and budget over a marquee Saturday, who have a guest list flexible enough to travel midweek, and who are happy to plan a light weather contingency for an off-season date. If that sounds like the two of you, the savings and the calmer, less rushed experience can be very well worth a little extra coordination on the front end. A useful middle path is to keep the guests you most want at the centre of the decision: if your closest people are flexible and local, a weekday is easy, and if your dream entourage is scattered across the country or abroad, a long-weekend off-peak date can capture most of the savings while still making travel realistic for everyone you love. Either way, a weekday or off-season wedding is not a lesser wedding — it is the very same wedding on a smarter calendar. Weigh the guest trade-offs honestly, give generous notice, plan for the weather if you must, and you may well find that your dream suppliers were free all along.',
+        text: 'Off-peak rewards couples who value choice and budget over a marquee Saturday, who have a guest list flexible enough to travel midweek, and who are happy to plan a light weather contingency for an off-season date. If that sounds like the two of you, the savings and the calmer, less rushed experience can be very well worth a little extra coordination on the front end.',
+      },
+      {
+        type: 'h2',
+        text: 'Is there a middle path?',
+      },
+      {
+        type: 'p',
+        text: 'A long-weekend off-peak date often is. Keep the guests you most want at the centre of the decision: if your closest people are flexible and local, a weekday is easy, and if your dream entourage is scattered across the country or abroad, a long-weekend off-peak date can capture most of the savings while still making travel realistic for everyone you love. Either way, a weekday or off-season wedding is not a lesser wedding — it is the very same wedding on a smarter calendar. Weigh the guest trade-offs honestly, give generous notice, plan for the weather if you must, and you may well find that your dream suppliers were free all along.',
       },
       {
         type: 'cta',
@@ -651,7 +689,7 @@ export const ARTICLES_SEASON: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Ask the venue',
+        text: 'What should you ask the venue about typhoons?',
       },
       {
         type: 'p',
@@ -667,8 +705,12 @@ export const ARTICLES_SEASON: BlogArticle[] = [
         ],
       },
       {
+        type: 'h2',
+        text: 'What should you ask caterers, florists, and stylists?',
+      },
+      {
         type: 'p',
-        text: 'Then ask the suppliers who set up outdoors. Caterers, florists, and stylists work with open arrangements that rain and wind can disrupt in minutes, so their answers tell you whether your reception holds up if the lawn becomes unusable an hour before service, or whether you are quietly relying on luck.',
+        text: 'Ask whether their setup holds up in rain and wind. Caterers, florists, and stylists work with open arrangements that rain and wind can disrupt in minutes, so their answers tell you whether your reception holds up if the lawn becomes unusable an hour before service, or whether you are quietly relying on luck.',
       },
       {
         type: 'ul',
@@ -684,11 +726,11 @@ export const ARTICLES_SEASON: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Ask about the contract and the worst case',
+        text: 'What happens if a typhoon forces a reschedule?',
       },
       {
         type: 'p',
-        text: 'The hardest questions are about the rare but serious scenario — a signalled typhoon that genuinely forces a change of plan or a change of date. These are precisely the things to settle calmly in writing before you book, never in a panicked phone call three days out when emotions and stakes are both high.',
+        text: 'It depends on each contract, so settle it in writing before you book. The hardest questions are about the rare but serious scenario — a signalled typhoon that genuinely forces a change of plan or a change of date. These are precisely the things to settle calmly in writing before you book, never in a panicked phone call three days out when emotions and stakes are both high.',
       },
       {
         type: 'ul',
@@ -700,8 +742,12 @@ export const ARTICLES_SEASON: BlogArticle[] = [
         ],
       },
       {
+        type: 'h2',
+        text: 'Where should you keep the answers?',
+      },
+      {
         type: 'p',
-        text: 'Once you have asked, the last step is to keep what you learn. Asking is only half the job — capturing the answers cleanly is the other half, and the half couples most often skip. Note each supplier\'s wet-weather plan and reschedule terms alongside their booking, so that if a date ever has to move, you already know in an instant who needs what and by when. A planning workspace that re-dates every deadline around your wedding turns a reschedule from a frantic scramble into a single, calm adjustment. Done well, this whole exercise also does something beyond logistics: it tells you which suppliers you actually want. A supplier who answers thoughtfully, has a real plan, and writes it into the contract has just shown you exactly how they will treat you when something goes wrong — and that is worth as much as any portfolio. Typhoon season, in the end, is not a reason to fear your date; it is a reason to choose suppliers who plan well. Ask the questions, write down the answers, keep them where you can reach them, and you will have built the only kind of weather insurance that genuinely works.',
+        text: 'Beside each supplier\'s booking. Asking is only half the job — capturing the answers cleanly is the other half, and the half couples most often skip. Note each supplier\'s wet-weather plan and reschedule terms alongside their booking, so that if a date ever has to move, you already know in an instant who needs what and by when. A planning workspace that re-dates every deadline around your wedding turns a reschedule from a frantic scramble into a single, calm adjustment. Done well, this whole exercise also does something beyond logistics: it tells you which suppliers you actually want. A supplier who answers thoughtfully, has a real plan, and writes it into the contract has just shown you exactly how they will treat you when something goes wrong — and that is worth as much as any portfolio. Typhoon season, in the end, is not a reason to fear your date; it is a reason to choose suppliers who plan well. Ask the questions, write down the answers, keep them where you can reach them, and you will have built the only kind of weather insurance that genuinely works.',
       },
       {
         type: 'cta',

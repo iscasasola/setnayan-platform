@@ -73,7 +73,8 @@ test('2 · a mixed wedding keeps both rites', () => {
   for (const f of ['app/[slug]/_components/public-hideable-widget.tsx', 'app/[slug]/_components/hideable-widget-render.tsx']) {
     assert.match(read(f), /<DressCodeWidget[^>]*ceremonyType=\{dressRiteOf\(event\)\}/, `${f} reads one rite`);
   }
-  assert.equal((read('app/[slug]/_components/site-body.tsx').match(/ceremonyType: dressRiteOf\(event\)/g) ?? []).length, 2);
+  // 3: the two dress-code mounts, plus the day's "What to wear" door asking whether the guide draws (walk L1, 9 Dec).
+  assert.equal((read('app/[slug]/_components/site-body.tsx').match(/ceremonyType: dressRiteOf\(event\)/g) ?? []).length, 3);
   assert.match(read('app/dashboard/[eventId]/checklist-actions.ts'), /buildChecklistSeed\(eventId, ceremonyType, secondaryCeremonyType\)/);
 });
 

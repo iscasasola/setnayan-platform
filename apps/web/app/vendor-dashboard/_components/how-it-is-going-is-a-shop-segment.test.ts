@@ -23,7 +23,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { SHOP_SEGMENT_HREF, type ShopSegment } from '../shop/_components/shop-sections';
+import { ONE_ANALYTICS_HREF, SHOP_SEGMENT_HREF, type ShopSegment } from '../shop/_components/shop-sections';
+import { legacyRedirectTarget } from '@/lib/legacy-redirects';
 import { bottomNavItemMatches } from '@/app/_components/nav/bottom-nav';
 import { activeRailKey } from '@/app/_components/frontdoor/rail-active';
 import { VENDOR_BOTTOM_NAV_ITEMS } from './vendor-bottom-nav';
@@ -109,6 +110,6 @@ test('How it is going is the Shop tab’s own Analytics carousel — the old pag
   assert.equal(SHOP_SEGMENT_HREF.insights, '/vendor-dashboard/shop/business', 'How it is going no longer opens the carousel');
   const shop = stripComments(readFileSync(join(VD, 'shop', 'business', 'page.tsx'), 'utf8'));
   assert.match(shop, /<OneAnalyticsSection\b/, 'Shop › Business lost its Analytics section');
-  const old = stripComments(readFileSync(join(VD, 'performance', 'page.tsx'), 'utf8'));
-  assert.match(old, /redirect\(ONE_ANALYTICS_HREF\)/, 'the old address no longer lands on the carousel');
+  // The old address is a row of the one redirect list since consolidation Phase 3 (8 Dec 2026), not a stub page.
+  assert.equal(legacyRedirectTarget('/vendor-dashboard/performance'), ONE_ANALYTICS_HREF, 'the old address no longer lands on the carousel');
 });

@@ -74,6 +74,12 @@ const JOBS = [
     what: 'the nightly measure of what every supplier’s records weigh (the storage meter)',
   },
   {
+    // ⏳ Owner 7 Dec 2026: the Event Ultra countdown video is kept only until the event day ends — public traffic
+    // carries the hourly claim so a quiet admin console cannot keep a family's file past its day.
+    fn: 'maybeRunCountdownVideoSweep',
+    what: 'the countdown video deleted once the event day ends, and the reminder the day before',
+  },
+  {
     fn: 'maybeRunOwnerApprovals',
     what:
       "the owner's own two-admin requests, which run 24 hours after he types " +

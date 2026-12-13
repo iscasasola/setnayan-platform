@@ -375,7 +375,13 @@ export function chipState(input: {
   /** Is a piece of this shot on its way right now? */
   inFlight?: (shot: QueuedShot) => boolean;
 }): ChipState {
-  const { shots, online, doneThisVisit, refused } = input;
+  const { online, refused } = input;
+  /* 📸 SAVED MEANS ON SETNAYAN (walk M4, 9 Dec 2026): a shot whose record and display copies have landed is in the
+     event's photos — the chip said "Sending 1 of 1" for seconds after that (and, on mobile data, until Wi-Fi: the
+     full-size original waits for Wi-Fi by design). Such a shot counts as done here; only its original is still on
+     its way, quietly, and nothing about it is dropped — it stays in the queue until `finish`. */
+  const shots = input.shots.filter((s) => !shotLandedForTheChip(s));
+  const doneThisVisit = input.doneThisVisit + (input.shots.length - shots.length);
   const canSend = input.canSend ?? (() => true);
   const waiting = shots.length;
   if (refused && refused.count > 0 && waiting === 0) {
@@ -395,6 +401,11 @@ export function chipState(input: {
   if (stuck) return { kind: 'stuck', waiting, reason: stuck };
   const of = doneThisVisit + waiting;
   return { kind: 'sending', n: Math.min(of, doneThisVisit + 1), of };
+}
+
+/** The photo is on Setnayan: its record and display phases are done (only a full-size original may be left). */
+export function shotLandedForTheChip(shot: QueuedShot): boolean {
+  return phaseDone(shot, 'record') && phaseDone(shot, 'display');
 }
 
 /**
@@ -452,6 +463,17 @@ export function stuckWords(reason: string): string {
   }
 }
 
+/**
+ * A shot whose photo reached the event (record and web copy landed) but whose full-quality original could not be
+ * sent within SHOT_TTL_MS. Not a lost photo: the chip says only the original was not sent (owner ruling 9 Dec 2026).
+ */
+export const ORIGINAL_EXPIRED = 'original_expired';
+
+/** When shots end for different reasons, the chip names the one that matters most: a lost photo beats a lost original. */
+export function worseRefusal(had: string | null, next: string): string {
+  return had && had !== ORIGINAL_EXPIRED ? had : next;
+}
+
 export function chipLabel(state: ChipState): string | null {
   switch (state.kind) {
     case 'idle':
@@ -469,6 +491,8 @@ export function chipLabel(state: ChipState): string | null {
     case 'memory':
       return 'Keep this page open · not saved on the phone';
     case 'refused':
+      // The photos are saved; only their originals were not sent. Never imply the photo is gone.
+      if (state.reason === ORIGINAL_EXPIRED) return `Full quality not sent · ${formatCount(state.count)}`;
       // A failure says so in words ("couldn't"), never in a shape that reads as done.
       return `Couldn’t save ${formatCount(state.count)}`;
     case 'stuck':

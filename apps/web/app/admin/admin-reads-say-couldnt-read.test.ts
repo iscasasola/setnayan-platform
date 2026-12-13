@@ -284,7 +284,7 @@ test('Developer text is gone from the screens the audit named', () => {
   assert.doesNotMatch(src('app/admin/accounts/_surfaces/demo-vendors-surface.tsx'), /PR 1 of 3/);
   assert.doesNotMatch(src('app/admin/categories/_components/category-panels.tsx'), /pnpm -F/);
   assert.doesNotMatch(src('app/admin/app-performance/_surfaces/operations-surface.tsx'), /operations-hiring\/time-log|REFRESH MATERIALIZED/);
-  assert.doesNotMatch(src('app/admin/_components/mobile-landing-grid.tsx'), /Search settings & insights/);
+  // (`_components/mobile-landing-grid.tsx` left 6 Dec 2026 with the legacy shadow menu.)
   assert.doesNotMatch(src('app/admin/studio/_surfaces/website-surface.tsx'), /V1 ships the home page only/);
 });
 
@@ -303,8 +303,8 @@ test('"Ugat" is not a word a person reads in the admin console', () => {
 
 test('the map is called "Root map" everywhere a person reads its name — never "Set up"', () => {
   // DECISION_LOG 2026-10-02 "'UGAT MAP' IS NOW CALLED THE 'ROOT MAP'".
-  const groups = src('app/admin/_components/admin-nav-groups.tsx');
-  assert.match(groups, /key: 'ugat',\s*label: 'Root map',/, 'the menu group lost its name');
+  // (The legacy menu group `ugat` · 'Root map' left 6 Dec 2026 with `admin-nav-groups.tsx`; the live menu is
+  // lib/admin/admin-pages.ts.)
   // The rail's 'Root map' caption left with the six-group rail (owner 13 Nov 2026: five tabs); the map is
   // Catalogue ⚙ › Root map now, named in the one source.
   assert.match(src('lib/admin/admin-tabs.ts'), /label: 'Root map'/, 'Catalogue ⚙ lost the Root map row');
@@ -313,7 +313,6 @@ test('the map is called "Root map" everywhere a person reads its name — never 
   assert.match(studio, /aria-label="Root map sections"/);
   assert.match(studio, /· Root map · Admin/);
   for (const f of [
-    'app/admin/_components/admin-nav-groups.tsx',
     'app/admin/_components/admin-rail-context.tsx',
     'app/admin/ugat/page.tsx',
     'app/admin/ugat/map/page.tsx',
@@ -323,5 +322,5 @@ test('the map is called "Root map" everywhere a person reads its name — never 
     assert.doesNotMatch(src(f), /['"`>](?:Set up|Setup)\b/, `${f} still shows "Set up"`);
   }
   // Old habits still find it: the words live on as search aliases.
-  assert.match(src('app/admin/_components/admin-nav-descriptions.ts'), /ugat: 'ugat setup set up root map/);
+  assert.match(src('app/admin/_components/admin-search-words.ts'), /ugat setup set up root map/);
 });

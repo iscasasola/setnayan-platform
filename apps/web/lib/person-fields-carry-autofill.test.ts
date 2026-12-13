@@ -151,7 +151,6 @@ const OWN: [file: string, field: string, token: string][] = [
   ['app/signup/page.tsx', 'email', 'email'],
   ['app/login/_components/sign-in-card.tsx', 'email', 'email'],
   ['app/forgot-password/page.tsx', 'email', 'email'],
-  ['app/signup/you/_components/you-card.tsx', 'phone', 'tel'],
   ['app/open-shop/_components/open-shop-wizard.tsx', 'contact_name', 'name'],
   ['app/open-shop/_components/open-shop-wizard.tsx', 'contact_email', 'email'],
   ['app/open-shop/_components/city-pin.tsx', 'hq_address', 'street-address'],

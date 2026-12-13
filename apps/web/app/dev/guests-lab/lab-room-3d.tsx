@@ -1,6 +1,53 @@
 import { SeatingLabLoader } from '@/app/dashboard/[eventId]/seating/lab/_components/seating-lab-loader';
 import { defaultPriorityOrder } from '@/lib/seating';
-import type { Lab3DGuest, Lab3DTable } from '@/lib/seating-3d';
+import { shapeHintFor, type Lab3DGuest, type Lab3DTable } from '@/lib/seating-3d';
+import { defaultTablePosition } from '@/lib/seat-plan-engine/geometry';
+import type { EventTableRow } from '@/lib/seating';
+
+/** 🪑 Seat plan 2b: the room drawn from the lab PLAN's own tables and seats (`?…&gview=seats`), so "See it in 3D" at a
+ *  table stands at that table. Sample data only — the same fixture the 2D plan and the list draw. */
+export type LabRoomPlan = {
+  tables: readonly EventTableRow[];
+  guests: ReadonlyArray<{ guest_id: string; name: string; seated_table_id: string | null; seat_number: number | null; rsvp_status: string }>;
+};
+
+function planRoom(plan: LabRoomPlan): { tables: Lab3DTable[]; guests: Lab3DGuest[] } {
+  const n = plan.tables.length;
+  const tables: Lab3DTable[] = plan.tables.map((t, i) => {
+    const d = defaultTablePosition(i, n, false);
+    return {
+      id: t.table_id,
+      label: t.table_label,
+      type: t.table_type,
+      shape: shapeHintFor(t.table_type),
+      capacity: t.capacity,
+      removedSeats: t.removed_seats ?? [],
+      xPct: t.x_pos ?? d.x,
+      yPct: t.y_pos ?? d.y,
+      rotationDeg: t.rotation_deg ?? 0,
+      linkGroupId: t.link_group_id ?? null,
+    };
+  });
+  const guests: Lab3DGuest[] = plan.guests.map((g, i) => ({
+    id: g.guest_id,
+    name: g.name,
+    seatedTableId: g.seated_table_id,
+    seatNumber: g.seat_number,
+    tier: (((i % 4) + 1) as 1 | 2 | 3 | 4),
+    seatingPriority: null,
+    groupId: null,
+    rsvp: g.rsvp_status === 'pending' ? 'pending' : 'attending',
+    side: (['bride', 'groom', 'both'] as const)[i % 3]!,
+    plusOneAllowed: false,
+    plusOneOfGuestId: null,
+    photoUrl: null,
+    attire: i % 2 ? 'suit' : 'gown',
+    outfit: null,
+    attireColor: null,
+    mealChosen: i % 2 === 0,
+  }));
+  return { tables, guests };
+}
 
 /**
  * 🧊 THE LAB'S 3D ROOM — the SHIPPED room (`SeatingLabLoader` → `seating-lab-3d.tsx`), drawn where Guests › Seats › 3D
@@ -63,8 +110,8 @@ function labRoom(big: boolean): { tables: Lab3DTable[]; guests: Lab3DGuest[] } {
   return { tables, guests };
 }
 
-export function LabRoom3D({ big }: { big: boolean }) {
-  const { tables, guests } = labRoom(big);
+export function LabRoom3D({ big, plan }: { big: boolean; plan?: LabRoomPlan }) {
+  const { tables, guests } = plan && !big ? planRoom(plan) : labRoom(big);
   return (
     <section className="relative h-full">
       <SeatingLabLoader

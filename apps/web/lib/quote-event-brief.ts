@@ -38,6 +38,7 @@ import {
   type EventAccessStage,
 } from '@/lib/event-access-stage';
 import { formatPhpRounded } from '@/lib/php';
+import { routes } from '@/lib/routes';
 
 export type QuoteBriefRow = { label: string; value: string; unknown?: boolean; note?: string | null };
 
@@ -116,6 +117,6 @@ export function briefForQuote(input: QuoteEventBriefInput): QuoteEventBrief {
     eventLine: line || null,
     rows,
     withheld,
-    fullBriefHref: `/vendor-dashboard/clients/${input.eventId}`,
+    fullBriefHref: routes.vendorDashboard.clients.detail(input.eventId),
   };
 }

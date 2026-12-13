@@ -176,7 +176,12 @@ function bootWorker(world: World, version: string, edit?: (src: string) => strin
     URL,
     Date: { now: () => world.clock.now },
     // The index flush waits 1s in the browser; here, the next turn.
-    setTimeout: (fn: () => void) => setImmediate(fn),
+    // Short waits run at once; the worker's long ones (the 6 s lie-fi wait) are real timers it clears when the
+    // network answers first — so a test's instant answer is the network's, never the saved copy's.
+    setTimeout: (fn: () => void, ms?: number) => (ms && ms >= 5000 ? setTimeout(fn, ms).unref() : setImmediate(fn)),
+    clearTimeout: (h: unknown) => {
+      if (h && typeof h === 'object' && 'hasRef' in h) clearTimeout(h as ReturnType<typeof setTimeout>);
+    },
     console,
   });
   vm.runInContext(src, context, { filename: 'sw.js' });

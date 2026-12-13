@@ -2,7 +2,7 @@
  * Shared vendor-verification status presentation primitives.
  *
  * Extracted 2026-06-14 for the dashboard-consolidation dedup (Track A6).
- * The vendor submit surface (`app/vendor-dashboard/verify/page.tsx`) and the
+ * The vendor submit surface (Your details › Your documents; the old `/vendor-dashboard/verify` forwards there) and the
  * admin review surface (`app/admin/verify/page.tsx`) both render a vendor's
  * `verification_state` keyed off the same `VERIFICATION_STATE_LABEL` map, with
  * a state→tone map and (vendor side) a state→icon map. That presentation logic

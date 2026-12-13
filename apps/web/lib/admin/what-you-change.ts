@@ -24,8 +24,8 @@ import { logQueryError } from '@/lib/supabase/error-detect';
 export const WHAT_YOU_CHANGE_WINDOW_DAYS = 90;
 
 /**
- * `admin_audit_log.action` prefixes per tile, keyed by the ADMIN_NAV_GROUPS key
- * the tile links to. Matched with SQL `LIKE '<prefix>%'`.
+ * `admin_audit_log.action` prefixes per tile, keyed by the tile's own key (`WHAT_YOU_CHANGE` in
+ * app/admin/_components/what-you-change.tsx). Matched with SQL `LIKE '<prefix>%'`.
  */
 export const WHAT_YOU_CHANGE_PREFIXES: Readonly<Record<string, readonly string[]>> = {
   // Prices & what we sell

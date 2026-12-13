@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { callerEventFeeBlocksAction } from '@/lib/caller-event-fee-gate.server';
 import { blockRelevance } from '@/lib/vendor-timeline';
 import { DEFAULT_EVENT_TZ } from '@/lib/schedule';
 import { icsDocument } from '@/lib/ics-text';
@@ -50,6 +51,15 @@ export async function GET(req: Request, { params }: Params) {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return new NextResponse('Unauthorized', { status: 401 });
+  // The booking fee unlocks the event (owner, 2026-09-20). Hiding the link is not a gate: the timeline is an operating
+  // detail, so a booked shop with its fee unsettled gets the fee's words, never the file.
+  const feeBlocked = await callerEventFeeBlocksAction(supabase, eventId);
+  if (feeBlocked) {
+    return new NextResponse(feeBlocked, {
+      status: 403,
+      headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' },
+    });
+  }
 
   const { data, error } = await supabase
     .from('event_schedule_blocks')
@@ -69,9 +79,11 @@ export async function GET(req: Request, { params }: Params) {
   let blocks = (data ?? []) as (TimelineIcsBlock & { block_type: string })[];
 
   if (new URL(req.url).searchParams.get('mine') === '1' && blocks.length > 0) {
-    const { data: brief } = await supabase.rpc('get_vendor_event_brief', {
+    // Refused, the lens is skipped and the WHOLE timeline is written — more than "mine", never less (no item dropped).
+    const { data: brief, error: briefError } = await supabase.rpc('get_vendor_event_brief', {
       p_event_id: eventId,
     });
+    if (briefError) console.error('[calendar.ics] brief refused; writing the whole timeline:', briefError.message);
     const categories = ((brief as { booked_categories?: string[] } | null)?.booked_categories ??
       []) as string[];
     if (categories.length > 0) {

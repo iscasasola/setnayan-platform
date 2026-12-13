@@ -279,8 +279,9 @@ test('the files show up in Website media, backed by a real read of the table', (
 });
 
 test('the page is in the admin menu, with its description', () => {
-  assert.match(code('app/admin/_components/admin-nav-groups.tsx'), /key: 'hub-music',\s*label: 'Event Hub music',\s*href: '\/admin\/hub-music'/);
-  assert.match(code('app/admin/_components/admin-nav-descriptions.ts'), /'hub-music':/);
+  // 6 Dec 2026: the live menu (lib/admin/admin-pages.ts) — Studio's Hub music view — and its ⌘K words by address.
+  assert.match(code('lib/admin/admin-pages.ts'), /v\('hub-music', 'Hub music', '\/admin\/studio\?tab=hub-music', \{[^}]*olds: \['\/admin\/hub-music'\]/);
+  assert.match(code('app/admin/_components/admin-search-words.ts'), /\['\/admin\/hub-music', \{ name: 'Event Hub music'/);
   assert.match(code('lib/nav-registry-defaults.ts'), /key: "admin\.sidebar\.hub-music"/);
   assert.ok(readdirSync(join(WEB, 'app/admin/hub-music')).includes('page.tsx'));
 });

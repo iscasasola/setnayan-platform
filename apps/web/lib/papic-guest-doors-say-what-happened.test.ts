@@ -99,7 +99,11 @@ test('A4-70 · offline, the camera ✕ finds the saved Hub whatever its query', 
         throw new TypeError('Failed to fetch');
       },
       URL, Request, Response, Headers, console,
-      setTimeout: (fn: () => void) => setImmediate(fn),
+      // Short waits run at once; the worker's long ones (the 6 s lie-fi wait) are real timers it clears.
+      setTimeout: (fn: () => void, ms?: number) => (ms && ms >= 5000 ? setTimeout(fn, ms).unref() : setImmediate(fn)),
+      clearTimeout: (h: unknown) => {
+        if (h && typeof h === 'object' && 'hasRef' in h) clearTimeout(h as ReturnType<typeof setTimeout>);
+      },
     });
     vm.runInContext(readFileSync(join(WEB, 'public/sw.js'), 'utf8'), ctx, { filename: 'sw.js' });
     return ctx as unknown as {
@@ -111,7 +115,11 @@ test('A4-70 · offline, the camera ✕ finds the saved Hub whatever its query', 
   const cases: Array<[string, string]> = [
     [cameraExitHref('ana-ben', 'live', 3), '/ana-ben?tab=live'],
     [`/ana${cameraExitHref('ana-ben', 'live', 3)}`, '/ana-ben?tab=live'],
-    ['/ana-ben?tab=gallery&added=2', '/ana-ben'],
+    // The Gallery tab is a kept page since 8 Dec 2026 (lib/offline-copies.ts GUEST_HUB_TABS_KEPT): the way back from
+    // an upload opens the saved Gallery itself, not the bare Hub.
+    ['/ana-ben?tab=gallery&added=2', '/ana-ben?tab=gallery'],
+    // A tab that is not kept still falls back to the saved Hub.
+    ['/ana-ben?tab=nope&added=2', '/ana-ben'],
   ];
   for (const [address, saved] of cases) {
     const sw = boot();

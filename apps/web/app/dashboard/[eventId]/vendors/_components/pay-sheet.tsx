@@ -43,8 +43,8 @@ import { loadPaySheet } from '../_actions/pay-sheet';
 import { BookedStandInCtx } from './booked-stand-ins';
 import { OwnPayWays } from './own-pay-ways';
 import { formatPhp } from '@/lib/php';
+import { SHEET_LABEL } from '@/app/_components/sheet-groups';
 
-const K2 = 'text-xs uppercase tracking-[0.06em] text-ink/70';
 const MUTE = 'text-[13px] leading-snug text-ink/70';
 
 type Load = { kind: 'loading' } | { kind: 'failed' } | { kind: 'not_booked' } | { kind: 'ok'; data: PaySheetData };
@@ -120,7 +120,7 @@ export function PaySheet({
         {state.kind === 'ok' ? (
           <>
             <section className="space-y-1.5" data-pay-section="plan" data-pay-plan={state.data.scheduleSource}>
-              <p className={K2}>
+              <p className={SHEET_LABEL}>
                 Payment plan
                 {state.data.scheduleSource === 'plan' && state.data.plan !== 'unreadable' && state.data.plan.isDefaultSeeded
                   ? ' (estimated)'

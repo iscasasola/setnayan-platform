@@ -33,6 +33,7 @@ import { requireAdminCan } from '@/lib/admin/can.server';
 import { SELF_APPROVAL_WORD, typedWordMatches } from '@/lib/admin/self-approval';
 import { startOwnerWait } from '@/lib/admin/self-approval.server';
 import { emailOwnerRan } from '@/lib/admin/self-approval-email';
+import { emailTwoStepReset, resetTwoStepFor } from '@/lib/auth/two-step-reset.server';
 
 // Shared admin gate (require-admin.ts) — identical contract to the local
 // requireAdmin this file used to duplicate (login redirect · Forbidden throw).
@@ -221,6 +222,20 @@ async function executeApproved(
   // computed HERE, at execution, so a comp approved two days later still stacks
   // from the expiry as it is then.
   if (row.action_type === 'approve_comp_grant') {
+    // Owner 2026-12-11 (ruling 13): a large CUSTOMER comp waits here too. It targets a person, carries
+    // `kind: 'customer_comp'` and its whole grant in the payload, and is granted only now.
+    if ((row.payload as { kind?: unknown } | null | undefined)?.kind === 'customer_comp') {
+      if (!row.decided_by) throw new Error('Comp approval has no confirming admin');
+      if (!row.initiated_by) throw new Error('Comp approval has no initiating admin');
+      const { executeCustomerCompGrant } = await import('@/lib/admin-help/person.server');
+      await executeCustomerCompGrant(admin, {
+        payload: row.payload,
+        initiatedByAdminId: row.initiated_by,
+        confirmingAdminId: row.decided_by,
+        approvalId: row.approval_id ?? null,
+      });
+      return;
+    }
     if (!row.target_id) throw new Error('Comp approval has no target supplier');
     if (!row.decided_by) throw new Error('Comp approval has no confirming admin');
     if (!row.initiated_by) throw new Error('Comp approval has no initiating admin');
@@ -330,6 +345,23 @@ async function executeApproved(
     return;
   }
 
+  // Owner 2026-12-11 (ruling 11) — merge a duplicate person account. Filed on the person record
+  // (lib/admin-help/person.server.ts); the duplicate rides in target_user_id, the account kept in the payload.
+  if (row.action_type === 'approve_account_merge') {
+    if (!row.target_user_id) throw new Error('Merge request has no duplicate account');
+    if (!row.decided_by) throw new Error('Merge request has no confirming admin');
+    if (!row.initiated_by) throw new Error('Merge request has no initiating admin');
+    const { executeAccountMerge } = await import('@/lib/admin-help/person.server');
+    await executeAccountMerge(admin, {
+      duplicateUserId: row.target_user_id,
+      payload: row.payload,
+      initiatedByAdminId: row.initiated_by,
+      confirmingAdminId: row.decided_by,
+      approvalId: row.approval_id ?? null,
+    });
+    return;
+  }
+
   if (!row.target_user_id) throw new Error('Request has no target user');
   const t = row.target_user_id;
 
@@ -368,6 +400,33 @@ async function executeApproved(
       .update({ account_type: 'admin' })
       .eq('user_id', t);
     if (error) throw new Error(`Promote to admin failed: ${error.message}`);
+  } else if (row.action_type === 'reset_admin_two_step') {
+    // Plan #8879 § 4.1 — an ADMIN's two-step sign-in, reset after a second admin (or the owner, typed + 24 h) agreed.
+    // The shared executor removes every authenticator and signs them out; a failure throws, so the claim rolls back
+    // to pending and nothing reads as done. The approval itself is audit-logged by the caller.
+    if (!row.decided_by) throw new Error('Reset approval has no deciding admin');
+    // Nobody approves the reset of their own two-step sign-in (the person it protects cannot be the second pair of eyes).
+    if (row.decided_by === t) throw new Error('You cannot approve the reset of your own two-step sign-in.');
+    const result = await resetTwoStepFor(admin, t);
+    if (!result.ok) {
+      throw new Error(result.reason === 'none' ? 'They have no two-step sign-in or Face ID sign-in, so there was nothing to reset.' : result.error);
+    }
+    await audit(admin, {
+      action: 'mfa_reset',
+      area: 'team',
+      target_id: t,
+      actor_user_id: row.decided_by,
+      reason: row.rationale ?? null,
+      after_json: {
+        factors_removed: result.factorsRemoved,
+        passkeys_removed: result.passkeysRemoved,
+        sessions_revoked: result.sessionsRevoked,
+        sign_out_error: result.signOutError,
+        initiated_by: row.initiated_by,
+      },
+    });
+    const { data: who } = await admin.from('users').select('email').eq('user_id', t).maybeSingle();
+    await emailTwoStepReset((who?.email as string | null | undefined) ?? null);
   } else {
     // A `grant_team_pool` request opened before its retirement (owner 2026-11-05) lands here and is refused,
     // never executed — reject it from the queue.

@@ -8,9 +8,9 @@
  * submission does not carry (Apple 2.1: every in-app purchase the app offers is submitted with it). So:
  *
  *   1 · the door and the server both key on `iapSubscriptions` — `SetnayanIAP/4` or higher — never on plain `iap`;
- *   2 · the build on main (1.0 build 9) announces `/3`, which is NOT enough. The build that ships the plans with its
- *       version bumps apps/mobile/capacitor.config.ts to `/4` and changes test 2 and
- *       lib/the-app-opens-what-apple-sells.test.ts together.
+ *   2 · 1.0 and 1.0.1 (builds 9–11) announce `/3`, which is NOT enough, and never see the plans. 1.1 (build 12, owner
+ *       8 Dec 2026) is the version that carries the "Supplier plans" group, so the build on main now announces `/4`
+ *       (apps/mobile/capacitor.config.ts), changed together with lib/the-app-opens-what-apple-sells.test.ts.
  *
  * 🛡 Sabotaged 2026-11-24, each red then restored (PR body): the Shop ⚙ read keyed on `gate.iap` again turns 1 red;
  * the action's plan branch without the `iapSubscriptions` refusal turns 1 red; `hasStoreSubscriptions` matching `/3`
@@ -42,7 +42,7 @@ test('1 · the plan door and the plan purchase key on iapSubscriptions, never on
   assert.match(gate, /if \(!signals\) return \{ storeShell: false, iap: false, iapQuantity: false, iapSubscriptions: false \};/);
 });
 
-test('2 · the build on main (1.0 build 9, /3) sells couple products and gifts, but not the plans', () => {
+test('2 · 1.1 (build 12, /4) sells the plans; 1.0 and 1.0.1 (/1–/3) never do', () => {
   assert.equal(NATIVE_STORE_SUBSCRIPTION_UA_MARKER, 'SetnayanIAP/4');
   for (const ua of ['', 'Mozilla SetnayanApp', 'Mozilla SetnayanApp SetnayanIAP/1', 'Mozilla SetnayanApp SetnayanIAP/2', 'Mozilla SetnayanApp SetnayanIAP/3']) {
     assert.equal(hasStoreSubscriptions(ua), false, `${ua || '(none)'} may sell the supplier plans`);
@@ -57,7 +57,7 @@ test('2 · the build on main (1.0 build 9, /3) sells couple products and gifts, 
   assert.equal(hasStoreQuantity(ua), true, 'the build on main cannot sell gifts');
   assert.equal(
     hasStoreSubscriptions(ua),
-    false,
-    'the build on main would show the supplier plans: only the app version that carries them in App Store Connect bumps to /4',
+    true,
+    'the build on main (1.1, build 12) carries the Supplier plans group but would not show the plans: it must announce /4',
   );
 });

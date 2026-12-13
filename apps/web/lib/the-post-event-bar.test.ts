@@ -92,11 +92,12 @@ test('E2 · after the day a stranger has NO camera, a guest none while Papic is 
   assert.equal(couple[0]?.label, 'Recap');
 });
 
-test('E2 · before the day and on the day NOTHING changed — a guest’s closed camera is still drawn locked', () => {
+test('E2 · before the day and on the day — a guest’s closed camera is not there (owner 8 Dec 2026: never a locked slot)', () => {
   for (const phase of ['before', 'day'] as const) {
+    // ⚖ Ruling 2's locked slot was retired by the day template (question 3: "camera off means no Camera page (not a
+    // locked slot)"); an open camera is still drawn live (`site-nav.test.ts`).
     const shut = resolveSiteNav({ ...base, phase, stageSlots: undefined, hostAllowsCamera: false }).find((s) => s.key === 'camera');
-    assert.ok(shut, `${phase}: the guest camera vanished — ruling 2 still holds before the day`);
-    assert.equal(shut.state, 'locked');
+    assert.equal(shut, undefined, `${phase}: a guest still sees a camera the host has not opened`);
     // …and Film / Suppliers are after-the-day doors only.
     const keys = resolveSiteNav({ ...base, phase, stageSlots: undefined }).map((s) => s.key);
     assert.ok(!keys.includes('film') && !keys.includes('suppliers'), `${phase}: an after-the-day door appeared`);

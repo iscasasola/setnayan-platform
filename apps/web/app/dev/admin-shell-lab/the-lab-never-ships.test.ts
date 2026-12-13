@@ -20,7 +20,7 @@ test('the admin shell lab calls notFound() in production, before anything else',
 });
 
 test('the lab draws the REAL pieces', () => {
-  for (const piece of ['<QueuesTriageFeed', '<AdminPinnedRow', '<AdminBottomNav', '<AdminThumbRow', '<AdminRailContext']) {
+  for (const piece of ['<QueuesTriageFeed', '<FunnelTable', '<AdminPinnedRow', '<AdminBottomNav', '<AdminThumbRow', '<AdminRailContext']) {
     assert.ok(LAB.includes(piece), `the lab no longer draws ${piece}`);
   }
 });

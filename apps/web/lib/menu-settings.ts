@@ -82,14 +82,14 @@ export const SETTINGS_ENTRY: Record<SettingsMenu, SettingsEntry> = {
     tip: 'The event’s own facts. Each menu — Guests, Suppliers, Memories — keeps its own settings under its own ⚙.',
   },
   /**
-   * 👥 GUESTS ⚙ (owner 1 Dec 2026, simpler event dashboard, drawing `event_dashboard_simpler_2026-12-01` frame G3: the
-   * sheet's line reads "March, how guests get in, replies" — March joined its top when the view picker left the row).
-   * An event with no march reads `GUESTS_SHEET_NO_MARCH` instead (frame G4), so the line never names a row it lacks.
+   * 👥 GUESTS ⚙ (owner 1 Dec 2026, simpler event dashboard, drawing `event_dashboard_simpler_2026-12-01` frame G3).
+   * 📐 F (owner 12 Dec 2026, "Approve F"; drawing PR #9007 Notes): ⚙ holds settings only, never a view — March left it
+   * for Show & sort's "Show as". So the line the no-march events read is now every event's, and the two fold into one.
    */
   guests: {
     door: 'first-row-gear',
     sheet: 'Guests settings',
-    line: 'March, how guests get in, replies.',
+    line: 'Guest list, replies.',
     live: true,
   },
   /**
@@ -255,13 +255,6 @@ export const SETTINGS_ENTRY: Record<SettingsMenu, SettingsEntry> = {
     tip: 'Billing, Appearance, Help and switching accounts are behind your photo at the top right.',
   },
 };
-
-/** 👥 Guests ⚙ on an event with no march (drawing G4: "⚙ still holds March at the top only where the event type has a
- *  march") — the same line without the row it does not have. */
-export const GUESTS_SHEET_NO_MARCH = {
-  line: 'How guests get in, replies.',
-  tip: MENU_SETTINGS_TIP,
-} as const;
 
 export const SETTINGS_MENUS = Object.keys(SETTINGS_ENTRY) as SettingsMenu[];
 

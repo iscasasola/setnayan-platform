@@ -1,0 +1,11 @@
+## 2026-12-09 · feat(supplier plans): Pro holds 250 GB and Ultra 750 GB, prices unchanged
+
+Owner, 8 Dec: *"Ultra same price. make it 750Gb"*. Owner, 9 Dec: *"make pro 250Gb and ultra 750Gb"*. Cloudflare raises R2 Standard storage to $0.0185 per GB-month (for us from 15 Mar 2027). At that rate a full 1 TB Ultra breaks the owner's 30% worst-case cost rule (31.2%). At 750 GB it passes (27.1%). Pro goes to a round 250 GB (22.3%). Plus stays 50 GB. No price changes.
+
+- **Database:** migration `20271382936752_supplier_pro_250_gb_ultra_750_gb_2026_12_09.sql` redefines `vendor_tier_limit()`. The body is copied verbatim from `20271361280498_supplier_sizes_fixed_2026_11_23.sql`, with two values changed: 'storage_mb' pro 256000 → 250000 and enterprise 1000000 → 750000. `enforce_supplier_storage_allowance` reads that key, so it refuses past the new sizes, and its words print "250 GB" and "750 GB". Nothing stored is touched. No Pro or Ultra shop exists in prod today.
+- **TS twin:** `TIER_CAPS.pro.storageBytes` = 250 GB, `TIER_CAPS.enterprise.storageBytes` = 750 GB (`lib/vendor-tier-caps.ts`). Every surface that shows a plan's size reads it through `storageWords`: the Plan page rows, the /for-suppliers table and stair, the storage-full message, the open-shop ladder and the client estimate. So the copy moves with no typed size.
+- **Client estimate:** Ultra's card now reads "Keeps hundreds of thousands of clients*", the same words as Pro, instead of "over a million". The words are computed (`clientsKeptWords`, about 980,000 at 750 GB).
+- **Tests:** the parity test `supplier-storage-allowance.db.test.ts` now checks that the refusal names "250 GB" and "750 GB". `supplier-storage.test.ts` fails if Pro is 256 GB or Ultra is 1 TB. The other ladder tests move to the new sizes.
+- **Owner action (Apple):** in App Store Connect, change the Pro display name to "Supplier Pro 250 GB" and "Supplier Ultra 1 TB" to "Supplier Ultra 750 GB". No Apple product name lives in this repo.
+
+SPEC IMPACT: none new. This builds Setnayan-specs `DECISION_LOG.md` 2026-12-08 "SUPPLIER ULTRA = 750 GB" and 2026-12-09 "SUPPLIER PRO = 250 GB, ULTRA = 750 GB" (specs commit b43928ef). Those rows already record the sizes.

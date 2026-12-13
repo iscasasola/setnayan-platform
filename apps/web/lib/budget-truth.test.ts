@@ -663,8 +663,11 @@ test('PROD · every captured event satisfies the invariant', () => {
 test('PROD prod-A · the ₱810,000 the checklist card currently drops', () => {
   const m = resolveFixture('prod-A');
   assert.equal(m.committed, 810000);
-  assert.equal(m.paid, 111500, 'the three deposits are counted ONCE, not twice');
-  assert.equal(m.stillOwed, 698500);
+  // ✅ Owner 6 Dec 2026: a host-logged payment to a supplier ON Setnayan is Paid only once that supplier confirms it.
+  //    This capture predates the confirm stamp, so its one on-Setnayan deposit (₱20,000) reads as still waiting —
+  //    the other two (suppliers the hosts added: nobody to confirm) count, each ONCE, never twice.
+  assert.equal(m.paid, 91500, 'the deposits are counted ONCE; the unconfirmed one waits');
+  assert.equal(m.stillOwed, 718500);
   assert.equal(m.overpaid, 0);
   assert.equal(m.estimated, 0);
   assert.equal(m.isOverBudget, false, 'target ₱930,000');

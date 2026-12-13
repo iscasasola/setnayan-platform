@@ -32,8 +32,6 @@ app/admin/website-media/clear-folder-button.tsx :: count :: IDENTIFIER — the s
 app/dashboard/[eventId]/checkout/actions.ts :: regularTotal.toString() :: IDENTIFIER — an integrity-log error_message recording the raw centavos for a mismatch investigation; never shown to a customer
 lib/package-credit.ts :: String(pkg.total_price_centavos) :: IDENTIFIER — a validation failure quoting the malformed stored value verbatim; grouping would misreport it
 lib/package-credit.ts :: String(option.per_pax_delta_centavos) :: IDENTIFIER — a validation failure quoting the malformed stored value verbatim
-lib/iap/products.ts :: credits :: IDENTIFIER — the App Store product name "Papic 1000", the owner's name with no thousands comma (2026-11-04); it must match the name set in App Store Connect exactly
-lib/iap/products.ts :: credits :: IDENTIFIER — the supplier gift product's App Store name "Gift · Papic 1000", the same owner name, matched exactly in App Store Connect
 
 # ── BOUNDED: cannot reach 1,000 ──
 app/_components/chat/chat-step-card.tsx :: s + 1 :: BOUNDED — the one-step card's "2 of 4" counter; the step index of a (+) card whose steps are a fixed list in code (the Meeting card has 4), so it cannot reach 1,000
@@ -53,7 +51,10 @@ app/receipts/_components/receipt-slip.tsx :: amount :: TEXT — the slip receive
 app/receipts/_components/receipt-slip.tsx :: total :: TEXT — the total arrives pre-formatted (formatPhp) from the receipt page
 app/receipts/_components/receipt-slip.tsx :: line.amount :: TEXT — each line amount arrives pre-formatted from the receipt page
 lib/guests-views.ts :: GUESTS_TOP_LABEL.guests :: TEXT — the word "Guests" (the top row's segment label in the pinned menu's words), a label, never a quantity
+lib/guests-views.ts :: GUESTS_TOP_LABEL.guests :: TEXT — the same word "Guests" in "Guests · March" (F, 12 Dec 2026: March is a Show as of Guests), a label, never a quantity
 app/dashboard/[eventId]/guests/_components/guests-screen.tsx :: GUESTS_TOP_LABEL.guests :: TEXT — the same word "Guests", drawn as the top row's place word where the event seats nobody (drawing G4, 1 Dec 2026), a label, never a quantity
+app/dashboard/[eventId]/guests/_components/guests-screen.tsx :: GUESTS_TOP_LABEL.guests :: TEXT — the word "Guests" on the Guests half of the F switch `Guests 34 | Plan` (12 Dec 2026); its count beside it goes through formatCount
+app/dashboard/[eventId]/guests/_components/guests-screen.tsx :: GUESTS_TOP_LABEL.guests :: TEXT — the same word "Guests" in that half's spoken name ("Guests, 34"); the number in it goes through formatCount
 lib/quote-versions.ts :: amount :: TEXT — quotePlanText's installment share, already a string from pct() ("30%") or peso() (toLocaleString, grouped); one row per use in the plan line
 lib/quote-versions.ts :: amount :: TEXT — quotePlanText's installment share, already a string from pct() ("30%") or peso() (toLocaleString, grouped); one row per use in the plan line
 lib/quote-versions.ts :: amount :: TEXT — quotePlanText's installment share, already a string from pct() ("30%") or peso() (toLocaleString, grouped); one row per use in the plan line

@@ -20,6 +20,7 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { emitNotification } from '@/lib/notification-emit';
 import { isUuid } from '@/lib/is-uuid';
+import { routes } from '@/lib/routes';
 
 const PANEL_PATH = '/dashboard/creator';
 
@@ -96,7 +97,7 @@ async function respond(formData: FormData, response: 'accepted' | 'declined') {
           response === 'accepted'
             ? 'They’ll credit your shop in a published chapter. See it under My Shop → Creators.'
             : 'No charge — sending an offer is free. See it under My Shop → Creators.',
-        relatedUrl: '/vendor-dashboard/creators',
+        relatedUrl: routes.vendorDashboard.creators(),
       });
     }
   }
@@ -151,7 +152,7 @@ export async function linkCreatorOfferDeliverable(formData: FormData) {
           type: 'creator_offer_responded',
           title: 'A creator fulfilled your collab',
           body: 'They linked the published chapter crediting your shop. See it under My Shop → Creators.',
-          relatedUrl: '/vendor-dashboard/creators',
+          relatedUrl: routes.vendorDashboard.creators(),
         });
       }
     }

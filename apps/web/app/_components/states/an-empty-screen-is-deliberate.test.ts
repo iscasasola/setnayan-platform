@@ -15,9 +15,11 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import { legacyRedirectTarget } from '../../../lib/legacy-redirects';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WEB = join(HERE, '..', '..', '..');
@@ -55,15 +57,13 @@ test('⛔ it never grows the admin register’s audit line', () => {
 
 test('🚪 the old Groups index keeps no inline copy of the card', () => {
   // 2026-10-28: the page that invented this pattern now FORWARDS to People › Groups (owner: "it did not return to
-  // people"), so it draws nothing. What still holds: no inline copy of the card lives there (one home — QuietStart).
-  const samahan = strip(
-    readFileSync(join(WEB, 'app/dashboard/(account)/samahan/page.tsx'), 'utf8'),
-  );
-  assert.match(samahan, /redirect\(/, 'the old Groups index draws a page again — it forwards to People › Groups');
+  // people"), so it draws nothing. Since consolidation Phase 3 (8 Dec 2026) it is no page at all: the one redirect list
+  // forwards it, so no inline copy of the card can live there (one home — QuietStart).
   assert.ok(
-    !/sn-tile p-8 text-center/.test(samahan),
-    'the samahan page kept an inline copy of the card — one home, or the two drift apart',
+    !existsSync(join(WEB, 'app/dashboard/(account)/samahan/page.tsx')),
+    'the old Groups index draws a page again — it forwards to People › Groups',
   );
+  assert.equal(legacyRedirectTarget('/dashboard/samahan'), '/dashboard?seg=people&view=samahan');
 });
 
 test('📈 adoption only ever grows', () => {

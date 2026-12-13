@@ -43,7 +43,7 @@ import { anonymousIdentity } from '@/app/[slug]/_lib/site-identity';
   const Mod = require('node:module');
   const load = Mod._load;
   Mod._load = function (request: string, ...rest: unknown[]) {
-    if (request === 'server-only' || request === 'client-only') return {};
+    if (request === 'server-only' || request === 'client-only' || request.endsWith('.css')) return {};
     return load.call(this, request, ...rest);
   };
 }
@@ -222,7 +222,14 @@ test('4 · MY camera: a refused read reaches the guest error page, never "This l
 test('5 · check-in: a refused read is "couldn’t check — try again", never "not on this event’s list"', () => {
   const live = src('app/dashboard/[eventId]/guests/checkin/actions.ts');
   const fn = live.slice(live.indexOf('export async function checkInGuest'), live.indexOf('async function undoCheckIn'));
-  assert.match(fn, /const \{ data: guest, error: guestError \} = await supabase\s*\.from\('guests'\)/, 'the guest read drops its error');
+  // The guest read starts early (`readDoorGuest`, beside the helper gate) and hands its error back; a THROWN read is
+  // an error too, never a missing guest.
+  assert.match(fn, /const \{ data, error \} = await supabase\s*\.from\('guests'\)[\s\S]*?return \{ data, error \};/, 'the guest read drops its error');
+  assert.match(
+    fn,
+    /const \{ data: guest, error: guestError \} = await ahead\.guest\.catch\(\s*\(\): DoorGuestRead => \(\{ data: null, error: 'unread' \}\),?\s*\);/,
+    'a thrown guest read must read as an error',
+  );
   before(fn, 'if (guestError) return { ok: false, error: COULD_NOT_CHECK };', 'if (!guest) return', 'a refused read is said before "not on the list"');
   // Not `refused`: a refusal is a permanent NO the offline queue files and stops sending.
   assert.doesNotMatch(fn, /if \(guestError\)[^\n]*refused/);
@@ -230,7 +237,8 @@ test('5 · check-in: a refused read is "couldn’t check — try again", never "
   // The crew check itself: a refused membership read is not "only the couple or a coordinator".
   const crew = live.slice(live.indexOf('async function assertDoorCrew'));
   assert.match(crew, /const \{ data, error \} = await supabase\s*\.from\('event_members'\)/);
-  before(crew, 'if (error) throw new DoorCrewUnread();', "if (!data) throw new Error('forbidden');", 'a refused crew read is "forbidden"');
+  assert.match(crew, /return \{ user, data, error \};/, 'the crew read drops its error');
+  before(crew, "if (read === 'unread' || (read && read.error)) throw new DoorCrewUnread();", "if (!data) throw new Error('forbidden');", 'a refused crew read is "forbidden"');
   before(fn, 'if (e instanceof DoorCrewUnread) return { ok: false, error: COULD_NOT_CHECK };', 'onlyOrganizerOrCoordinator(eventId', 'the couple is told they are not door crew');
 });
 

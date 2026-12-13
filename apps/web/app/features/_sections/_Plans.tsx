@@ -1,5 +1,5 @@
 import type { MarketingLocale } from '@/lib/marketing-i18n';
-import { readFeatureCatalogue } from '../_feature-price';
+import { readFeatureCatalogue } from '@/lib/v2-catalog';
 import { PlansCompare } from '../_plans-view';
 
 /**

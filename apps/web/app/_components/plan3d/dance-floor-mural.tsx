@@ -36,6 +36,7 @@ export function DanceFloorMural({
   rolePalette = null,
   monogram = null,
   y = 0.02,
+  platformColor,
 }: {
   /** Only `.dance` is read — structural, so any Lab3DFloor-shaped scene fits. */
   floor: Pick<Lab3DFloor, 'dance'>;
@@ -46,6 +47,8 @@ export function DanceFloorMural({
   monogram?: Lab3DMonogram;
   /** Height above the floor plane — callers slot it under their monogram decal. */
   y?: number;
+  /** 💃 The platform's colour when the couple raised the dance floor (venue part 4); absent = the mural is lifted alone. */
+  platformColor?: string;
 }) {
   const enabled = floor.dance.enabled;
   // Hook order is render-stable (enabled only gates the work inside); the
@@ -60,10 +63,24 @@ export function DanceFloorMural({
   const danceW = Math.max(1.5, (floor.dance.wPct / 100) * room.w);
   const danceD = Math.max(1.5, (floor.dance.hPct / 100) * room.d);
 
-  return (
-    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[dance.x, y, dance.z]} raycast={() => null}>
-      <planeGeometry args={[danceW, danceD]} />
+  // 💃 Venue part 4 (5 Dec 2026): Round draws a disc "Across" the shorter side; Raised stands the mural on a platform.
+  const round = floor.dance.shape === 'round';
+  const across = Math.min(danceW, danceD);
+  const raise = floor.dance.raiseM ?? 0;
+  const mural = (
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[dance.x, raise + y, dance.z]} raycast={() => null}>
+      {round ? <circleGeometry args={[across / 2, 64]} /> : <planeGeometry args={[danceW, danceD]} />}
       <meshBasicMaterial map={tex} transparent alphaTest={0.01} depthWrite={false} toneMapped={false} />
     </mesh>
+  );
+  if (raise <= 0 || !platformColor) return mural;
+  return (
+    <>
+      <mesh position={[dance.x, raise / 2, dance.z]} raycast={() => null} castShadow receiveShadow data-dance-platform="">
+        {round ? <cylinderGeometry args={[across / 2, across / 2, raise, 64]} /> : <boxGeometry args={[danceW, raise, danceD]} />}
+        <meshStandardMaterial color={platformColor} roughness={0.55} />
+      </mesh>
+      {mural}
+    </>
   );
 }

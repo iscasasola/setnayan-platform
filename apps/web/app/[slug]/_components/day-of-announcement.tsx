@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Megaphone } from 'lucide-react';
 import { InlineNotice } from '@/app/_components/notices/inline-notice';
 import { jittered } from '@/lib/live-day-timing';
+import { announcementFromOf, announcementLabel, type AnnouncementFrom } from '@/lib/coordinator-broadcasts';
 import { AnnouncementLine, AnnouncementNotice } from './announcement-styles';
 
 /**
@@ -23,7 +24,7 @@ import { AnnouncementLine, AnnouncementNotice } from './announcement-styles';
  *
  * TWO LOOKS, ONE CARD (owner 2026-09-28: *"an announcement shows to guests as
  * soon as it is sent"*). `stage='live'` is the day-of look above — terracotta,
- * "From the coordinator". `stage='before'` is the same card in the calm
+ * "From the coordinator" / "From the hosts" (who sent it, `announcementLabel`). `stage='before'` is the same card in the calm
  * Invitation-stage register — ink-toned, labelled "Announcement" — because a
  * week out the words are "the ceremony moved to 3pm", not "phones down", and
  * they sit over the couple's invitation rather than over a seat card. Same
@@ -64,6 +65,7 @@ const ANNOUNCEMENT_BACKOFF_MAX_MS = 5 * 60_000;
 export function DayOfAnnouncement({
   slug,
   body = null,
+  from: fromIn = null,
   stage = 'live',
   sceneStyle = null,
   look = null,
@@ -72,6 +74,8 @@ export function DayOfAnnouncement({
   slug?: string;
   /** Words already in hand (a lab, a test). The layout passes none: it reads no viewer, so it cannot know them. */
   body?: string | null;
+  /** Who sent `body` (a lab, a test) — the answer's own `from` replaces it (walk M1). */
+  from?: AnnouncementFrom | null;
   /** 'live' = the day-of look (default); 'before' = the calm Invitation-stage look. The layout resolves it. */
   stage?: 'before' | 'live';
   /** 🎨 `banner` (the default) · `notice` · `line` — `announcement-styles.tsx`. Same words, same tones. */
@@ -79,7 +83,9 @@ export function DayOfAnnouncement({
   /** 🧱 The block's own look (`AnnouncementLook`), drawn right before the card — only when there is a card. */
   look?: ReactNode;
 }) {
-  const [text, setText] = useState<string | null>(body);
+  // ONE piece of state — the current announcement: its words and who sent them (walk M1), replaced together.
+  const [said, setSaid] = useState<{ text: string | null; from: AnnouncementFrom | null }>({ text: body, from: fromIn });
+  const { text, from } = said;
 
   useEffect(() => {
     if (!slug) return;
@@ -93,9 +99,9 @@ export function DayOfAnnouncement({
         // No request cache directive — see lib/live-day-cache.ts `liveEdgeHeaders`.
         const res = await fetch(`/${encodeURIComponent(slug)}/announcement`);
         if (!res.ok) throw new Error(String(res.status));
-        const answer = (await res.json()) as { body?: string | null };
+        const answer = (await res.json()) as { body?: string | null; from?: unknown };
         failures = 0;
-        if (alive && typeof answer.body === 'string' && answer.body.trim()) setText(answer.body);
+        if (alive && typeof answer.body === 'string' && answer.body.trim()) setSaid({ text: answer.body, from: announcementFromOf(answer.from) });
       } catch {
         failures += 1; // Venue Wi-Fi — the next ask, a little later, covers it.
       }
@@ -128,11 +134,11 @@ export function DayOfAnnouncement({
   if (!text) return null;
   const card =
     sceneStyle === 'notice' ? (
-      <AnnouncementNotice body={text} stage={stage} />
+      <AnnouncementNotice body={text} stage={stage} from={from} />
     ) : sceneStyle === 'line' ? (
-      <AnnouncementLine body={text} stage={stage} />
+      <AnnouncementLine body={text} stage={stage} from={from} />
     ) : (
-      <AnnouncementCard body={text} stage={stage} />
+      <AnnouncementCard body={text} stage={stage} from={from} />
     );
   /* On the day it is sticky so it follows the reader down a long page — the guest who needs "phones down" is the one
      already scrolled into their seat card. Before the day it sits at the top, in flow. */
@@ -153,8 +159,9 @@ export function DayOfAnnouncement({
  * the coordinator's own words in full, and it can't be hidden — it affects everyone at the event. The Maker's other two
  * looks (`notice`, `line`) are the Event Hub's own designs and stay in announcement-styles.tsx.
  */
-function AnnouncementCard({ body, stage }: { body: string; stage: 'before' | 'live' }) {
+function AnnouncementCard({ body, stage, from }: { body: string; stage: 'before' | 'live'; from: AnnouncementFrom | null }) {
   const live = stage === 'live';
+  const said = announcementLabel(stage, from);
   return (
     <aside role="status" aria-live="polite" className="mx-auto mt-4 w-full max-w-3xl px-4">
       <InlineNotice
@@ -163,11 +170,11 @@ function AnnouncementCard({ body, stage }: { body: string; stage: 'before' | 'li
         closable={false}
         noticeKey="coordinator-announcement"
         mark={<Megaphone aria-hidden className="h-4 w-4 shrink-0 text-terracotta-700" strokeWidth={1.75} />}
-        title={live ? `From the coordinator: ${body}` : `Announcement: ${body}`}
+        title={`${said}: ${body}`}
         // The coordinator's own words, rendered as text. Never markdown, never HTML.
         titleNode={
           <>
-            <span className="block font-mono text-xs font-bold uppercase tracking-[0.14em]">{live ? 'From the coordinator' : 'Announcement'}</span>
+            <span className="block font-mono text-xs font-bold uppercase tracking-[0.14em]">{said}</span>
             <span className="mt-1 block whitespace-pre-line text-[15px] leading-snug">{body}</span>
           </>
         }

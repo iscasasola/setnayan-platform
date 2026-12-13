@@ -25,7 +25,7 @@
  *   5 · the event day leads with the same mast and list (T4) — its asks are rows, Go live / Open booth too; after the
  *       day keeps its lines; the first screen is handed what was done today.
  *
- * SABOTAGE (each seen red once, 2026-11-20, then reverted): `orderByUrgency(rows)` → `rows` in the lib (1) ·
+ * SABOTAGE (each seen red once, 2026-11-20, then reverted): `orderByUrgency(rows)` → `rows` in the lib (1; since 10 Dec the reds and the rest both walk that one `ordered`) ·
  * `useTodayDrag` swapped for a bare object in the row (1) · `need={…}` dropped from the band (2) · `level={…}` dropped
  * from the strip (2) · `row.putOff && canPutOff(level)` → `row.putOff` with the lib's red rule off (3) ·
  * `scope: 'event'` → `scope: 'admin'` in the list (4) · `user_id: user.id` dropped from the upsert (4).
@@ -57,7 +57,9 @@ function lateTask() {
 
 test('1 · ONE list under the card, by urgency, on the shared parts — never a third shape', () => {
   const lib = src('lib', 'event-today.ts');
-  assert.match(lib, /for \(const raw of orderByUrgency\(rows\)\)/, 'the list is no longer ordered by the shared orderByUrgency');
+  // Red rows first, then the guided first login's rows, then the rest — every level from the one shared order.
+  assert.match(lib, /const ordered = orderByUrgency\(rows\);/, 'the list is no longer ordered by the shared orderByUrgency');
+  assert.match(lib, /for \(const raw of ordered\) if \(isRed\(raw\)\) place\(raw\);[\s\S]*?for \(const raw of ordered\) if \(!isRed\(raw\)\) place\(raw\);/, 'a level is placed outside the shared order');
   assert.match(lib, /import \{ orderByUrgency, type TodayUrgency \} from '@\/lib\/supplier-today-v2'/, 'the urgency order is a private copy');
   const list = src('app', 'dashboard', '[eventId]', '_components', 'event-today-list.tsx');
   assert.match(list, /import \{ TwoWayPanes, useTodayDrag \} from '@\/app\/_components\/two-way-drag'/, 'the row no longer uses the shared two-way drag');

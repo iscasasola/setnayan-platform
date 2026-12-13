@@ -937,6 +937,11 @@ export const AUTHOR_UUID_NULLS: ReadonlyArray<{
     why: 'Which partner pressed "Ask them to move or unlock?" (the clashing-date flow, 2026-10-01). The REQUEST belongs to the EVENT and is answered by its booked suppliers: a still-open one is what their Move / Unlock card and the couple\u2019s Home card stand on, so deleting it because one partner left would silently withdraw an ask other people are mid-way through answering. The uuid is a stamp read by no screen and no RLS policy (the gate is current_couple_event_ids()). Nullable with ON DELETE SET NULL from the day it shipped.',
   },
   {
+    table: 'papic_guest_share_choices',
+    column: 'answered_by_user_id',
+    why: 'Which signed-in account pressed an answer to \u201cCan the hosts feature your shots?\u201d (Papic, 2026-12-05). The ANSWER is the GUEST\u2019s consent record (keyed to guest_id, which goes with the guest) and is what keeps that guest\u2019s shots private or featurable, so the row stays and the stamp goes. The table is append-only, and its trigger allows exactly this one change (the stamp to NULL). Nullable with ON DELETE SET NULL from the day it shipped.',
+  },
+  {
     table: 'event_date_change_answers',
     column: 'answered_by_user_id',
     why: 'Which person pressed Move / Unlock (a supplier\u2019s team member) or Drop (a partner) on a date change. An actor stamp on a row that is the BOOKING\u2019s record of what was decided — and an Unlock or Drop may point at an open admin money case (money_flag_id) that is settled from it — so the row stays and the stamp goes. Nullable with ON DELETE SET NULL from the day it shipped.',
@@ -1511,6 +1516,11 @@ export const OWN_ROW_DELETES: ReadonlyArray<{
     table: 'signup_sources',
     column: 'user_id',
     why: '🎯 Which ad (utm words; a Facebook click id as present-or-not only) brought the subject’s sign-up (30 Nov 2026, migration 20271371953179) — one row about this person and nobody else; CASCADE on auth.users covers a hard delete, this is the erasure half. The admin count of sign-ups per ad simply drops by one.',
+  },
+  {
+    table: 'first_run_steps',
+    column: 'user_id',
+    why: '👣 Which first-run screens the subject reached, and when (owner 7 Dec 2026, migration 20271380719864) — rows about this person and nobody else; CASCADE on auth.users covers a hard delete, this is the erasure half. The admin first-run funnel simply drops by one account.',
   },
   {
     table: 'notifications',

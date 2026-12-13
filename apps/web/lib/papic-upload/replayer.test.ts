@@ -123,10 +123,15 @@ function fakeServer() {
   return { st, call, transport };
 }
 
-function harness(prepareOverride: Partial<UploaderDeps['prepare']> = {}) {
+function harness(
+  prepareOverride: Partial<UploaderDeps['prepare']> = {},
+  opts: { camera?: boolean; timers?: boolean } = {},
+) {
   const store = memoryStore();
   const server = fakeServer();
   let clock = 1_000_000;
+  // Fake timers (opt-in): a timer fires once the fake clock passes it (`runTimers`). Off, a timer never fires.
+  const timers: Array<{ at: number; fn: () => void }> = [];
   const deps: UploaderDeps = {
     store,
     transport: () => server.transport,
@@ -148,12 +153,30 @@ function harness(prepareOverride: Partial<UploaderDeps['prepare']> = {}) {
     random: () => 0.5,
     fullAllowed: () => true,
     online: () => server.st.online,
-    setTimer: () => null,
-    clearTimer: () => {},
+    setTimer: opts.timers
+      ? (fn: () => void, ms: number) => {
+          const t = { at: clock + ms, fn };
+          timers.push(t);
+          return t;
+        }
+      : () => null,
+    clearTimer: opts.timers
+      ? (t: unknown) => {
+          const i = timers.indexOf(t as (typeof timers)[number]);
+          if (i >= 0) timers.splice(i, 1);
+        }
+      : () => {},
   };
   const u = new PapicUploader(deps);
-  // The guest camera for ev-1 is open on this page.
-  u.register({ lane: 'guest', eventId: 'ev-1', ownerTag: null });
+  // The guest camera for ev-1 is open on this page (or, `camera: false`, only the Event Hub's sender).
+  u.register({ lane: 'guest', eventId: 'ev-1', ownerTag: null, ...(opts.camera === false ? { camera: false } : {}) });
+  const runTimers = async () => {
+    for (const t of timers.filter((x) => x.at <= clock)) {
+      timers.splice(timers.indexOf(t), 1);
+      t.fn();
+    }
+    for (let k = 0; k < 20; k++) await new Promise((r) => setImmediate(r));
+  };
   const settle = async (rounds = 400) => {
     for (let i = 0; i < rounds; i++) {
       clock += 10_000;
@@ -162,7 +185,7 @@ function harness(prepareOverride: Partial<UploaderDeps['prepare']> = {}) {
       if (u.pending() === 0) return;
     }
   };
-  return { u, store, server, settle, tick: () => clock, advance: (ms: number) => { clock += ms; } };
+  return { u, store, server, settle, runTimers, tick: () => clock, advance: (ms: number) => { clock += ms; } };
 }
 
 const photo = (n: number): NewShot => ({
@@ -471,4 +494,116 @@ test('🎬 one clip and two photos reach "All saved" — on the page that sent t
   assert.equal(sending.u.pending(), 0, 'the other tab landed the clip and both photos');
   await shooting.reload();
   assert.equal(chipLabel(shooting.snapshot().chip), 'All saved');
+});
+
+// ── ⏳ live fault 6 Dec 2026 (the owner's iPhone: "Not sent · 4 on this phone", the ✕ dead after each shot) ──────────
+
+const flush = async () => {
+  for (let k = 0; k < 40; k++) await new Promise((r) => setImmediate(r));
+};
+
+test('⏳ one slow shot holds nobody up — a shot already prepared sends its display copy and original', async () => {
+  // Shot 2's copies never finish (a frozen decode): shot 1 is prepared and must not wait behind it.
+  let calls = 0;
+  const { u, server, advance } = harness({
+    photoPieces: async () => {
+      calls += 1;
+      if (calls >= 2) return new Promise(() => {}); // never settles
+      return {
+        thumb: new Blob([new Uint8Array(30)], { type: 'image/webp' }),
+        tile: new Blob([new Uint8Array(80)], { type: 'image/webp' }),
+        display: new Blob([new Uint8Array(300)], { type: 'image/webp' }),
+      };
+    },
+  });
+  await u.addShot(photo(1));
+  await u.addShot(photo(2));
+  server.st.online = true;
+  for (let i = 0; i < 12; i++) {
+    advance(10_000);
+    u.wake();
+    await flush();
+  }
+  const row = server.st.rows.get(CCID(1));
+  assert.ok(row, 'shot 1 was never recorded');
+  assert.ok(row.tiers.has('display') && row.tiers.has('original'), `shot 1 held behind shot 2: ${[...row.tiers].join(',')}`);
+  assert.equal(u.pending(), 1, 'only the slow shot still waits');
+  assert.ok(u.snapshot().shots.every((s) => s.id === CCID(2)));
+});
+
+test('⏳ …while a quick prepare still keeps every thumbnail ahead of any display copy', async () => {
+  const { u, server, settle } = harness();
+  for (let i = 1; i <= 4; i++) await u.addShot(photo(i));
+  server.st.online = true;
+  await settle();
+  const log = server.st.putLog;
+  assert.ok(log.lastIndexOf('thumb') < Math.min(log.indexOf('display'), log.indexOf('tile')), log.join(','));
+});
+
+const facePhoto = (n: number): NewShot => ({ ...photo(n), faceSource: new Blob([new Uint8Array(100)], { type: 'image/jpeg' }) });
+
+test('🧊 the Event Hub (a sender, no camera) never runs the face pass — the shot still sends', async () => {
+  let faces = 0;
+  const { u, server, settle } = harness(
+    {
+      faceVectors: async () => {
+        faces += 1;
+        return { vectors: [[0.1]], subjectCenter: null };
+      },
+    },
+    { camera: false },
+  );
+  await u.addShot(facePhoto(1));
+  server.st.online = true;
+  await settle();
+  assert.equal(faces, 0, 'the face reader ran on a page with no camera');
+  assert.equal(u.pending(), 0);
+  assert.equal(server.st.rowsCreated, 1, 'the shot was held back for a face pass that cannot run here');
+});
+
+test('🧊 the face pass waits while a shot is being taken, and runs once the camera is quiet', async () => {
+  let faces = 0;
+  const { u, server, advance, runTimers } = harness(
+    {
+      faceVectors: async () => {
+        faces += 1;
+        return { vectors: [[0.1]], subjectCenter: null };
+      },
+    },
+    { timers: true },
+  );
+  const release = u.shutterBusy(); // a press still being developed
+  await u.addShot(facePhoto(1));
+  server.st.online = true;
+  advance(5_000); // past the prepare's own defer, still shooting
+  u.wake();
+  await runTimers();
+  assert.equal(faces, 0, 'the face pass ran while a shot was being taken');
+  release();
+  advance(1_000); // quiet
+  await runTimers();
+  assert.equal(faces, 1, 'the face pass never ran once the camera went quiet');
+});
+
+test('🧊 a camera that never goes quiet costs the tag, never the shot', async () => {
+  let faces = 0;
+  const { u, server, advance, runTimers } = harness(
+    {
+      faceVectors: async () => {
+        faces += 1;
+        return { vectors: [[0.1]], subjectCenter: null };
+      },
+    },
+    { timers: true },
+  );
+  u.shutterBusy(); // never released
+  await u.addShot(facePhoto(1));
+  server.st.online = true;
+  for (let i = 0; i < 20; i++) {
+    advance(1_000);
+    u.wake();
+    await runTimers();
+  }
+  assert.equal(faces, 0);
+  assert.equal(server.st.rowsCreated, 1, 'the shot waited for a face pass past its budget');
 });

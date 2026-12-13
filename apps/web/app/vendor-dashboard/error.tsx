@@ -1,11 +1,12 @@
 'use client';
 
 import { useEffect } from 'react';
-import { AlertTriangle, ArrowLeftRight, RotateCcw } from 'lucide-react';
+import { ArrowLeftRight } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
-import { InfoTip } from '@/app/_components/info-tip';
 import { recoverStaleTab } from '@/lib/stale-bundle';
 import { CopyButton } from '@/app/_components/copy-button';
+import { ErrorState } from '@/app/_components/states/error-state';
+import { TryAgain } from '@/app/_components/states/try-again';
 
 /**
  * /vendor-dashboard route-segment error boundary.
@@ -62,6 +63,12 @@ import { CopyButton } from '@/app/_components/copy-button';
  *   - Sentry digest 1341067551 (this fix's root cause coverage)
  *
  * Must be a Client Component (Next.js requirement for error boundaries).
+ *
+ * 🧱 Phase 5 (8 Dec 2026, specs prototypes/house_templates_2026-12-06/piece-states.html "Error"): the hand-made
+ * full-screen card is gone. The ONE ErrorState says what broke, what survived ("Your bookings and chats are safe.")
+ * and what to do, inside the supplier shell, with the ONE Try again (`states/try-again.tsx`: a fresh read, then the
+ * segment redrawn) as the main button and the customer view as the neutral way out.
+ * 🔒 app/_components/states/one-error-state.test.ts
  */
 
 type Props = {
@@ -90,44 +97,27 @@ export default function VendorDashboardError({ error, reset }: Props) {
   }, [error]);
 
   return (
-    <div className="min-h-screen bg-page text-ink flex items-center justify-center px-6 py-16">
-      <div className="max-w-xl w-full text-center">
-        <p className="text-[11.5px] font-bold uppercase tracking-[0.1em] text-[color:var(--m-slate-2)] mb-6">
-          Setnayan · Shop console
-        </p>
-        <div className="flex justify-center mb-6">
-          <AlertTriangle
-            aria-hidden
-            className="h-10 w-10 text-terracotta"
-            strokeWidth={1.5}
-          />
-        </div>
-        <h1 className="font-display italic text-3xl sm:text-4xl leading-tight text-ink mb-6">
-          Your shop console is temporarily unavailable.
-        </h1>
-        <div className="mb-10 flex justify-center">
-          <InfoTip
-            label="We hit a transient error loading your supplier dashboard."
-            labelClassName="text-base text-[color:var(--m-slate-2)]"
-          >
-            Try again in a moment — fresh deploys sometimes need a beat to settle. If it keeps happening, switch to
-            your customer view and we&rsquo;ll dig in on our end.
-          </InfoTip>
-        </div>
-        <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 items-stretch sm:items-center justify-center">
-          <ActionButton tone="brand" main onClick={() => reset()} icon={RotateCcw} label="Try again" />
-          <ActionButton tone="neutral" href="/dashboard" icon={ArrowLeftRight} label="Switch to customer view" />
-        </div>
-        {error?.digest && (
-          <div className="mt-10 flex flex-col items-center gap-2">
-            <p className="text-xs text-[color:var(--m-slate-2)]">
-              Reference: {error.digest}
-            </p>
+    <div className="mx-auto w-full max-w-xl" data-error-boundary="">
+      <ErrorState
+        title="Couldn’t open your shop console"
+        broke="This page did not load just now."
+        survived="Your shop, cards, bookings and chats are safe."
+        todo="Try again. If it keeps happening, switch to your customer view."
+        actions={
+          <>
+            <TryAgain main reset={reset} />
+            <ActionButton tone="neutral" href="/dashboard" icon={ArrowLeftRight} label="Switch to customer view" />
+          </>
+        }
+      >
+        {error?.digest ? (
+          <div className="flex flex-wrap items-center gap-2 text-sn-sm text-ink/70">
+            <span>Reference: {error.digest}</span>
             {/* 📋 Text is not selectable (owner 27 Nov 2026, R1): the reference is copied with a button. */}
             <CopyButton value={error.digest} label="Copy reference" />
           </div>
-        )}
-      </div>
+        ) : null}
+      </ErrorState>
     </div>
   );
 }

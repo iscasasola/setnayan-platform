@@ -4,7 +4,6 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   PHONE_CLIP_MAX_MS,
@@ -21,6 +20,7 @@ import {
   takenAtFromMs,
 } from './papic-phone-uploads';
 import { papicCaptureCost } from './papic-cameras-pure';
+import { readCaptureSource } from '@/lib/papic-upload/capture-route-source.test-helper';
 
 /** A minimal JPEG with an APP1 Exif segment: IFD0 → ExifIFD → DateTimeOriginal (+ optional OffsetTimeOriginal). */
 function jpegWithExif(dateTime: string, offset: string | null, littleEndian = true): Uint8Array {
@@ -120,7 +120,7 @@ test('the server judges the shot instant in Manila, across a multi-day event', (
 });
 
 test('the route charges a phone upload at the upload price and gates it before anything else', () => {
-  const src = readFileSync(join(process.cwd(), 'app/api/papic/guest-capture/route.ts'), 'utf8');
+  const src = readCaptureSource(process.cwd(), 'app/api/papic/guest-capture/route.ts');
   assert.match(src, /isPhoneUpload\(body\) \? 'upload' : 'camera'/);
   assert.match(src, /papic_uploads_open === false\) return \{ res: json\(\{ error: 'uploads_closed' \}/);
   assert.match(src, /if \(held\) patch\.hidden_at = /, 'a held upload is born hidden in the first write');

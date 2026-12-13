@@ -118,7 +118,7 @@ const lines = (
   alsoOffer: (o.offer ?? []).map(([name, from], i) => ({ serviceId: `${id}-o${i}`, name, from })),
   alsoBooked: (o.booked ?? []).map(([name, service]) => ({ name, service })),
   forYou: forYourServicePages({ eventId: id, stage: 'asking', shopServices: o.services, eventTiles: null }),
-  firstEvent: o.first ? { title: o.first, href: `/vendor-dashboard/messages/t-${id}-first` } : null,
+  firstEvent: o.first ? { title: o.first, href: `/vendor-dashboard/messages/t-${id}-first`, nth: 2 } : null,
 });
 export const LAB_EVENT_LINES: Readonly<Record<string, EventLines>> = {
   am: lines('am', {
@@ -658,7 +658,7 @@ export function TodayEasyLab({ sup: supKey, moment, v2: drawV2 = false, cards = 
           <SupplierSetupScreen
             d={labSetupDetails(docs, rail || logoNext ? 'details' : 'fresh')}
             rail={firstSteps}
-            maker={<p className="py-6 text-center text-sn-13 text-ink/65" data-lab-maker="">The service maker opens here on the old screen.</p>}
+            maker={<p className="py-6 text-center text-sn-md text-ink/65" data-lab-maker="">The service maker opens here on the old screen.</p>}
             qr={{ svg: qrSvg, url: LAB_SHOP_QR_URL }}
             tour={tourScript ? { script: tourScript, seen: false, lab: true } : null}
             paperPayload={labPaperPayload(docs)}

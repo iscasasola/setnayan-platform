@@ -47,7 +47,9 @@ export function GuestsLastCopy({ children }: { children: ReactNode }) {
   return (
     <RoleNamesProvider names={list.roleNames}>
       {/* The page's own frame (InspectorLayout › master › section), so the copy sits where the list lands. */}
-      <div className="sn-inspector-shell sn-inspector-shell--card" data-open="false">
+      {/* `data-page-copy`: this IS the page, so the fresh list replaces it in place — never a second fade
+          (lib/page-arrival.ts § 3, owner 10 Dec 2026). */}
+      <div className="sn-inspector-shell sn-inspector-shell--card" data-open="false" data-page-copy="">
         <div className="sn-inspector-master">
           <section className="sn-col max-w-none flex flex-col gap-6" data-roster-full-width="">
             <div className="contents" data-guests-title-group="">

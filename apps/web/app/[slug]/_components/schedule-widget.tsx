@@ -2,20 +2,19 @@
 
 import { useEffect, useMemo, useState } from 'react';
 
-import { eventDateToEpoch } from '@/lib/day-of-mode';
 import { MapPin } from 'lucide-react';
 import {
   formatBlockTimeRange,
   viewerTimeLine,
   zoneName,
-  wallClockToInstant,
   type ScheduleBlockRow,
   scheduleKickerFor,
   viewerSharesEventClock,
   isOnEventDay,
 } from '@/lib/schedule';
 import { RunOfShowHeader } from '@/app/_components/run-of-show-header';
-import { pickTriggerNowNext, type RunOfShowBlock } from '@/lib/run-of-show';
+import { type RunOfShowBlock } from '@/lib/run-of-show';
+import { dayNowNext, programLeftFrom } from '@/lib/day-moment';
 import { ProgressRing } from '@/app/_components/progress-ring';
 import { formatCount } from '@/lib/format-number';
 import { ScheduleClockFace, ScheduleOneChapter, type ScheduleMomentView } from './schedule-styles';
@@ -59,6 +58,12 @@ type Props = {
    * none given) → the public moments exactly as before.
    */
   chapters?: readonly InvitationChapter[] | null;
+  /**
+   * 📋 LIVE LISTS WHAT IS LEFT (the day template, owner-approved 8 Dec 2026 — PR #8894 PLAN §6 "Moments that have ended,
+   * from the program on Live"): the moment on now and every moment after it. After the last moment nothing is left,
+   * and the program draws nothing. Live on The Day only; every other page lists the whole day.
+   */
+  leftOnly?: boolean;
 };
 
 /**
@@ -81,6 +86,7 @@ export function ScheduleWidget({
   compact = false,
   sceneStyle = null,
   chapters,
+  leftOnly = false,
 }: Props) {
   // 🎭 Backstage (a chapter's Ingress · Egress) never reaches a guest, on either path — by chapter or the plain list.
   const blocks = useMemo(() => withoutBackstage(givenBlocks), [givenBlocks]);
@@ -100,106 +106,25 @@ export function ScheduleWidget({
 
   if ((byChapter ?? blocks).length === 0) return null;
 
-  // The stored value is the naive event-local wall-clock; its TRUE instant is
-  // that wall-clock interpreted in the event timezone. "Happening now" / "up
-  // next" compare real instants to real now (falling back to the raw value if
-  // tz math is unavailable).
-  const toInstant = (iso: string): number => {
-    const d = new Date(iso);
-    const inst = wallClockToInstant(
-      d.getUTCFullYear(),
-      d.getUTCMonth(),
-      d.getUTCDate(),
-      d.getUTCHours(),
-      d.getUTCMinutes(),
-      eventTz,
-    );
-    return inst ?? d.getTime();
-  };
-
-  // Build a virtual end time for each block — explicit end_at when set,
-  // otherwise the start_at of the next block (so "happening now" doesn't
-  // require couples to fill in end times).
+  // ⏱ NOW AND NEXT COME FROM THE ONE READER (`lib/day-moment.ts` `dayNowNext`, the day template 8 Dec 2026): the day's
+  // Now · Next block under the ticket asks the same function, so the two can never disagree about what is on. The
+  // logic is this widget's own, moved there unchanged (the last moment's end, the hosts' pointer over the clock,
+  // Time-TBA chapters that are never now).
   // ✉ By chapter, the order is the chapters' own (a Time-TBA chapter after the timed ones — its 00:00 is a placeholder).
-  const ordered: GuestScheduleRow[] = byChapter ?? [...blocks].sort((a, b) => toInstant(a.start_at) - toInstant(b.start_at));
-  /** A Time-TBA chapter has no clock: it is never "now", never "next", never an end for the row before it. */
-  const timed = (b: GuestScheduleRow | undefined) => Boolean(b) && b!.time_tba !== true;
-  // 🔴 THE LAST BLOCK USED TO NEVER END. A block's virtual end is its own
-  // `end_at`, else the next block's start — and for the FINAL block there is no
-  // next, so this returned `null`, which the loop below reads as "still
-  // running" (`end === null || nowMs < end`). If a couple left the last item's
-  // end time blank, their page said "Happening now · Send-off" with a pulsing
-  // dot FOR THE REST OF THE SITE'S LIFE — weeks and months after the wedding,
-  // to every guest who ever opened it again.
-  //
-  // An open-ended block is capped at the end of its own day in the VENUE's
-  // clock. That is not an arbitrary duration: a send-off does not continue into
-  // next week, and the couple's own calendar day is the only boundary the data
-  // actually gives us. A block that genuinely runs past midnight has an
-  // `end_at` — that is what the field is for, and it still wins here.
-  const endOfEventDay = (startMs: number): number => {
-    const dayStart = new Date(startMs);
-    // The venue's own date for that instant, then midnight of the NEXT day.
-    const parts = new Intl.DateTimeFormat('en-CA', {
-      timeZone: eventTz,
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    }).format(dayStart);
-    return eventDateToEpoch(parts, eventTz) + 86_400_000;
-  };
-
-  const ends: (number | null)[] = ordered.map((b, i) => {
-    if (b.end_at) return toInstant(b.end_at);
-    // A chapter heading runs until the next CHAPTER (its own moments sit inside it); a moment until the next row.
-    const next = ordered.slice(i + 1).find((n) => timed(n) && (!b.chapter_heading || n.chapter_heading));
-    if (next) return toInstant(next.start_at);
-    return endOfEventDay(toInstant(b.start_at));
-  });
-
   const nowMs = now?.getTime() ?? 0;
-  let currentIndex = -1;
-  let upNextIndex = -1;
-  // Run-state trigger read (owner directive 2026-07-23): once the host /
-  // coordinator has started the show, the pointer wins over the wall clock.
-  // pickTriggerNowNext returns null while everything is 'upcoming' (or a
-  // private live block hides the pointer AND nothing visible is done) — then
-  // the wall-clock inference below runs exactly as before.
-  const triggerPick = nowTrigger ? pickTriggerNowNext(ordered) : null;
-  if (triggerPick) {
-    currentIndex = triggerPick.current
-      ? ordered.findIndex((b) => b.block_id === triggerPick.current!.block_id)
-      : -1;
-    upNextIndex = triggerPick.next
-      ? ordered.findIndex((b) => b.block_id === triggerPick.next!.block_id)
-      : -1;
-  } else if (now) {
-    for (let i = 0; i < ordered.length; i++) {
-      const block = ordered[i];
-      if (!block || !timed(block)) continue;
-      const start = toInstant(block.start_at);
-      const end = ends[i] ?? null;
-      if (start <= nowMs && (end === null || nowMs < end)) {
-        currentIndex = i;
-      } else if (currentIndex === -1 && start > nowMs && upNextIndex === -1) {
-        upNextIndex = i;
-      }
-    }
-  }
+  const nn = dayNowNext<GuestScheduleRow>({ blocks, ordered: byChapter, eventTz, nowMs: now ? nowMs : null, nowTrigger });
+  const { ordered, currentIndex, upNextIndex } = nn;
+  const triggerPick = nn.triggered ? true : null;
+  /** Live on The Day: the rows from the one on now (or the next) onwards. Before mount the whole list (no clock yet). */
+  const leftFrom = leftOnly && (now !== null || nn.triggered) ? programLeftFrom(nn) : 0;
+  if (leftOnly && leftFrom >= ordered.length) return null;
 
   // Program progress ("Energy, not skin" density read) — how far through the
   // day's run of show we are, from data already on the page: a block counts as
   // done once its virtual end (explicit or the next block's start) has passed.
   // Only surfaced once the program has actually begun so it's a live pulse, not
   // a pre-event 0%. Palette-driven ring (couple accent), never dashboard wine.
-  const completed = triggerPick
-    ? ordered.filter((b) => b.run_state === 'done').length
-    : now
-      ? ordered.reduce((n, _b, i) => {
-          const end = ends[i];
-          return end !== null && end !== undefined && end <= nowMs ? n + 1 : n;
-        }, 0)
-      : 0;
+  const completed = nn.completed;
   const total = ordered.length;
   const programBegun =
     triggerPick !== null || (now !== null && (currentIndex >= 0 || completed > 0));
@@ -348,6 +273,7 @@ export function ScheduleWidget({
           else — no staggered scene, no motion, the list as it always was. */}
       <ol className="border-t border-ink/12" data-hub-rows="">
         {(compact && !showAll ? ordered.slice(0, COMPACT_MOMENTS) : ordered).map((b, i) => {
+          if (i < leftFrom) return null;
           const isNow = i === currentIndex;
           const isNext = showUpNext && i === upNextIndex;
           const kicker = b.chapter_heading ? null : kindOf(b);

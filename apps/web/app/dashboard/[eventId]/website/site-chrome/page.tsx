@@ -131,7 +131,7 @@ export default async function SiteChromeEditorPage({
             eventId={eventId}
             variant="inline"
             featureName="Background music"
-            description="Add a soft looping song guests can play while they browse your Event Hub. It's part of Event Pro."
+            description="Add a soft looping song guests can play while they browse your Event Hub."
           />
         ) : (
           // 📐 DESIGN TEMPLATE (14 Nov 2026, rules 2 · 7 · 13): grey capitals with the explaining lines behind the ⓘ; no tiles.
@@ -175,7 +175,7 @@ export default async function SiteChromeEditorPage({
             eventId={eventId}
             variant="inline"
             featureName="Video hero"
-            description="A short clip of the two of you looping at the top of your Event Hub, in place of our photo. It's part of Event Pro."
+            description="A short clip of the two of you looping at the top of your Event Hub, in place of our photo."
           />
         ) : (
         <fieldset className="space-y-3 border-t border-ink/10 pt-5">

@@ -14,7 +14,7 @@
  *     bought from Setnayan directly.
  *   · **Booking fees** — `booking_fee_charges` at `paid`. What suppliers were
  *     billed for an introduction. A *different* revenue line with a different
- *     payer, which is exactly the distinction the 0% commission ruling turns on.
+ *     payer, which is exactly the distinction the off-platform money ruling turns on.
  *   · **Refunds** — `order_refunds`, SUBTRACTED. Money given back is not
  *     revenue, and a statement that omits it overstates every period.
  *

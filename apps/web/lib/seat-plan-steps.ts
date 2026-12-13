@@ -7,6 +7,8 @@
  * go, with one button that goes there. Pure: no React, no Supabase. The editor (`seating-editor.tsx`) holds the step.
  */
 
+import { formatCount } from './format-number';
+
 export type SeatStep = 'room' | 'tables' | 'people';
 
 export const SEAT_STEPS: ReadonlyArray<{ key: SeatStep; n: 1 | 2 | 3; label: string }> = [
@@ -54,38 +56,124 @@ export const SEAT_EDITING_STARTED = 'Editing. Others see the plan read-only unti
 export const SEAT_PLAN_VIEW_ONLY_DENIED = 'You can view this seat plan. Changing it needs edit access from the couple.';
 
 /**
+ * 🪟 This same person is editing the plan in another window — another tab, or their phone beside the computer
+ * (7 Dec 2026). This window only looks, and follows that one live; a touch here takes the edit back.
+ */
+export const SEAT_EDITING_ELSEWHERE = 'You’re editing the seat plan in another window.';
+
+/**
+ * 🛌 …and this window heard it LATE — it was asleep, frozen or offline while the other window edited and saved. What it
+ * had not saved is older than those saves, so it is dropped, never written over them; this says so (a count the
+ * person can check against the "N unsaved" they last saw here).
+ */
+export function seatUnsavedDroppedElsewhere(n: number): string {
+  return n === 1
+    ? 'This window was away while you edited there, so its 1 unsaved change was not kept.'
+    : `This window was away while you edited there, so its ${n} unsaved changes were not kept.`;
+}
+
+/**
  * 🔎 WHY THE PLAN IS NOT EDITABLE, on the steps' status line (walkthrough 4 Dec 2026, setnayan.com: it opened view-only
  * and nothing on screen said so). `held` names who has it; `failed` says a touch tries again (the editor's
- * `touchTakes` asks for the lock again in that case); `denied` says view only. Nothing while editing, idle or opening.
+ * `touchTakes` asks for the lock again in that case); `denied` says view only; `elsewhere` says this person has it open
+ * for editing in another window (a touch here takes it back). Nothing while editing, idle or opening.
  */
-export function seatLockWords(why: 'held' | 'failed' | 'denied' | null, holder: string | null): string {
-  if (why === 'held') return ` · ${holder ?? 'Someone else'} is editing`;
+export function seatLockWords(why: 'held' | 'failed' | 'denied' | 'elsewhere' | null, holder: string | null): string {
+  // 10 Dec 2026 (drawing PR #8958 board 6): the other person's changes wait for their Done — said in words with no pronoun.
+  if (why === 'held') return ` · ${holder ?? 'Someone else'} is editing · their changes show here after Done`;
+  if (why === 'elsewhere') return ' · you’re editing in another window';
   if (why === 'failed') return ' · couldn’t open for editing — tap the plan to try again';
   if (why === 'denied') return ' · view only';
   return '';
 }
 
 /**
- * The step the plan opens on: Room while the room has no size yet, then Tables while there are none, else Tables
- * (where the plan is most often changed). People is a press away.
+ * The step the plan opens on: the FIRST STEP NOT DONE, Room → Tables → People (owner 10 Dec 2026, one switch
+ * "Room · Tables · People · 3D"): Room while the room has no size, Tables while there are none, else People (who sits
+ * where is the work left; with everyone seated it is still where the plan is read).
  */
 export function openingStep(input: { roomSet: boolean; tables: number }): SeatStep {
   if (!input.roomSet) return 'room';
-  return 'tables';
+  if (input.tables === 0) return 'tables';
+  return 'people';
 }
 
 /**
- * Which steps show a ✓: Room once the room has its size, Tables once there is a table, People once everyone coming is
- * seated (and there is at least one table). The step on screen never shows its ✓.
+ * 🎚 THE ONE SWITCH (owner 10 Dec 2026: the two switches "List · 2D · 3D" and "Room · Tables · People" become ONE,
+ * Room · Tables · People · 3D). Room and Tables are the 2D plan on that step; People is the List; 3D is for looking.
+ * There is no ✓ on it: the picked one is the white thumb (the house `PillSelector`).
  */
-export function stepDone(step: SeatStep, input: { roomSet: boolean; tables: number; toSeat: number }): boolean {
-  if (step === 'room') return input.roomSet;
-  if (step === 'tables') return input.tables > 0;
-  return input.tables > 0 && input.toSeat === 0;
+export type SeatStop = SeatStep | '3d';
+
+export const SEAT_STOPS: ReadonlyArray<{ key: SeatStop; label: string }> = [
+  { key: 'room', label: 'Room' },
+  { key: 'tables', label: 'Tables' },
+  { key: 'people', label: 'People' },
+  { key: '3d', label: '3D' },
+];
+
+/** 📐 F · the Plan's Edit choice (owner 12 Dec 2026): Room · Tables only — People is Guests, 3D the view's toggle. */
+export const SEAT_EDIT_STOPS: ReadonlyArray<{ key: PlanEditStep; label: string }> = [
+  { key: 'room', label: 'Room' },
+  { key: 'tables', label: 'Tables' },
+];
+
+/** Which stop is on screen: the 3D room, else the List (People), else the 2D plan's step (never People on 2D). */
+export function seatStopOf(input: { in3d: boolean; list: boolean; step: SeatStep }): SeatStop {
+  if (input.in3d) return '3d';
+  if (input.list) return 'people';
+  return input.step === 'people' ? 'tables' : input.step;
+}
+
+/**
+ * Where an address lands (old links keep working): `seat=3d` → 3D, `seat=list` → People, the bare Seats address → the
+ * first step not done. There is no `seat=2d` and no step in any address.
+ */
+export function seatStopFromLink(seat: string | null | undefined, facts: { roomSet: boolean; tables: number }): SeatStop {
+  if (seat === '3d') return '3d';
+  if (seat === 'list') return 'people';
+  return openingStep(facts);
 }
 
 /** "For the Reception": the chapter the seat plan is for (ruling (1)). Null when no chapter is named. */
 export function chapterLine(chapterName: string | null | undefined): string | null {
   const n = chapterName?.trim();
   return n ? `For the ${n}` : null;
+}
+
+/**
+ * 📐 F · THE PLAN OPENS TO LOOK (owner 12 Dec 2026, "Approve F"; drawing PR #9007 frames 4–6 and its Notes). The Plan
+ * has two modes: VIEW, where nothing moves by accident (no ＋, no dragging, a table tap opens its people), with a 2D | 3D
+ * toggle on the plan; and EDIT, the Room · Tables choice with the changes chip and Done. Edit opens on the first step
+ * not done, otherwise Tables (E's ruling 1 carries over).
+ */
+export type PlanEditStep = Extract<SeatStep, 'room' | 'tables'>;
+
+export function editOpensOn(facts: { roomSet: boolean; tables: number }): PlanEditStep {
+  return facts.roomSet ? 'tables' : 'room';
+}
+
+/** Where the Plan opens: in view on 2D or 3D, or in Edit on a step. */
+export type PlanLanding = { mode: 'view'; look: '2d' | '3d' } | { mode: 'edit'; step: PlanEditStep };
+
+/**
+ * 🔗 EVERY OLD LINK STILL LANDS (drawing PR #9007, Notes "F · old links"):
+ *   · `seat=3d` (and `/plan3d`)                           → view, 3D;
+ *   · `seat=map` (and `/studio/indoor-blueprint`)        → view, 2D;
+ *   · `seat=room` · `seat=tables`                         → Edit on that step;
+ *   · the plain Plan address (and `/seating`, the Maker's `item=seating`) → view, 2D, when the room and the tables are
+ *     both done; otherwise Edit on the first step not done (Room, then Tables).
+ * `seat=list` never reaches the Plan: it opens Guests, as List (`guestsLandingView`).
+ */
+export function planLanding(seat: string | null | undefined, facts: { roomSet: boolean; tables: number }): PlanLanding {
+  if (seat === '3d') return { mode: 'view', look: '3d' };
+  if (seat === 'map') return { mode: 'view', look: '2d' };
+  if (seat === 'room' || seat === 'tables') return { mode: 'edit', step: seat };
+  if (!facts.roomSet || facts.tables === 0) return { mode: 'edit', step: editOpensOn(facts) };
+  return { mode: 'view', look: '2d' };
+}
+
+/** "4 not seated" — the door on the plan (top right) to Guests narrowed to who has no seat. Null when nobody waits. */
+export function notSeatedWords(n: number): string | null {
+  return n > 0 ? `${formatCount(n)} not seated` : null;
 }

@@ -1,7 +1,7 @@
 import { Info } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { PartFoot, PartNote, PartText } from './parts';
-import { TryAgain } from './try-again';
+import { TryAgain } from '@/app/_components/states/try-again';
 
 /**
  * read-failed.tsx — WHEN A READ FAILS, THE PAGE STAYS, AND SAYS SO (supplier pages set two, 21 Nov 2026, the shared

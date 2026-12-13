@@ -32,8 +32,12 @@
 .perf-play .perf-bar-grow :: perf-bar-grow
 .perf-play .perf-bar-grow-y :: perf-bar-grow-y
 .perf-reanim.perf-play :: perf-fade-rise
-.sd-loader[data-done] .sd-glow :: sd-bloom
-.sd-loader[data-done] .sd-lg :: sd-pop
+# .sd-fill — the loader's 2 px progress fill (owner 2026-12-08 new look): a
+# CHILDLESS <div> (sd-face.tsx renders it empty, so nothing position:fixed can
+# live inside), scaleX only. It MUST hold its last scale: the bar never runs
+# back, and finishBar() reads the held transform to finish from where it is.
+# (The old Gather look's .sd-glow/sd-bloom and .sd-lg/sd-pop were retired.)
+.sd-fill :: sd-creep
 .sn-arrival-bloom :: sn-arrival-bloom
 .sn-arrival-ring :: sn-arrival-ring
 .sn-bloom :: sn-bloom

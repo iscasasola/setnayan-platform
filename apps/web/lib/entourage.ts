@@ -1662,16 +1662,21 @@ function pairUp(people: readonly EntouragePerson[], sides: GroupSpec['sides']): 
  */
 export function guestsWhoSaidYes<
   T extends {
+    guest_id?: string | null;
     rsvp_status?: string | null;
     entry_source?: string | null;
     passed_away?: boolean | null;
     represented_by_guest_id?: string | null;
   },
->(rows: readonly T[]): T[] {
+>(rows: readonly T[], viewerGuestId: string | null = null): T[] {
+  // 👤 THE READER IS NOT "ALSO COMING" TO THEIR OWN EVENT (walk M6, 9 Dec 2026): a guest saw their own name in the list.
+  // `viewerGuestId` is the guest reading the page (their pass); their own row leaves it.
   // 🔌 A4-30 (final check, 25 Nov): a Yes counts only from someone who COUNTS TOWARD THE EVENT — the one rule
   // (`countsTowardEvent`). A join request is stored with the asker's own answer, so without this a stranger's pending
   // Yes printed under "Also coming" before the hosts pressed Keep.
-  return rows.filter((r) => r.rsvp_status === 'attending' && countsTowardEvent(r));
+  return rows.filter(
+    (r) => r.rsvp_status === 'attending' && countsTowardEvent(r) && !(viewerGuestId && r.guest_id === viewerGuestId),
+  );
 }
 
 /**

@@ -38,6 +38,7 @@ import { guestMePath } from '@/lib/offline-copy-addresses';
 import { offlineSavingOpen } from '@/lib/offline-copies';
 import { QUIET_MAX_COPIES, type QuietCopy } from '@/lib/quiet-schedule-refresh';
 import { IncomingRequests } from '@/app/dashboard/(launcher)/_components/incoming-requests';
+import { RateAfterEvent } from './_components/rate-after-event';
 import { createClient } from '@/lib/supabase/server';
 import { publicEventPath } from '@/lib/public-event-url';
 import { routes } from '@/lib/routes';
@@ -458,6 +459,20 @@ async function UnihomeHome({
   return (
     <>
       {quietCopies.length > 0 ? <QuietScheduleRefresh viewer={userId} copies={quietCopies} /> : null}
+      {/* ⭐ Apple's rating sheet, once per finished event (1.1, lib/native-review.ts). The Finished shelf Home already
+          built, in its own order (most recent first); a refused read mounts nothing, so it asks nothing. Renders
+          nothing; inert outside a `SetnayanReview/1` build. */}
+      {!refusedAny ? (
+        <RateAfterEvent
+          events={celebrated.map((e) => ({
+            public_id: e.public_id,
+            member_type: e.member_type,
+            event_date: e.event_date ?? null,
+            event_end_date: e.event_end_date ?? null,
+            archived: e.archived ?? null,
+          }))}
+        />
+      ) : null}
       <Spotlight tourKey="customer_account_bar_v2" after="host_spotlight_v1" />
       <Unihome
         me={{ name }}

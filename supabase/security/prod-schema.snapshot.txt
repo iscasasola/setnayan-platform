@@ -7,10 +7,10 @@
 # migrations in [ledger] below and asserts the result matches [columns]
 # AND that the same columns are NOT NULL on both sides ([notnull]).
 #
-# ledger: 2068
-# tables: 567
-# columns: 6844
-# notnull: 4115
+# ledger: 2109
+# tables: 575
+# columns: 6943
+# notnull: 4170
 [ledger]
 20260512000000
 20260513000000
@@ -2079,7 +2079,48 @@
 20271376771995
 20271377385347
 20271377622517
+20271377659809
 20271378359155
+20271378568432
+20271378600414
+20271378739449
+20271378832196
+20271378836744
+20271380142805
+20271380389594
+20271380512189
+20271380719864
+20271381126554
+20271381157723
+20271381219862
+20271381303764
+20271381387520
+20271381479617
+20271381536499
+20271381590094
+20271382259175
+20271382547823
+20271382929087
+20271382936752
+20271382963784
+20271383235140
+20271383856043
+20271383915451
+20271384044129
+20271384371144
+20271384396618
+20271384437958
+20271384778543
+20271384865798
+20271385222100
+20271385482513
+20271385637423
+20271386004415
+20271386054196
+20271386057593
+20271386296117
+20271386531396
+20271386716742
 [columns]
 account_deletion_requests.admin_note
 account_deletion_requests.created_at
@@ -2157,6 +2198,18 @@ admin_search_phrases.last_used_at
 admin_search_phrases.learned_from
 admin_search_phrases.phrase
 admin_search_phrases.times_used
+admin_view_as_sessions.admin_user_id
+admin_view_as_sessions.ended_at
+admin_view_as_sessions.ended_how
+admin_view_as_sessions.ends_at
+admin_view_as_sessions.kind
+admin_view_as_sessions.moderator_id
+admin_view_as_sessions.reason
+admin_view_as_sessions.session_id
+admin_view_as_sessions.started_at
+admin_view_as_sessions.target_event_id
+admin_view_as_sessions.target_user_id
+admin_view_as_sessions.target_vendor_profile_id
 anniversary_email_log.anniversary_year
 anniversary_email_log.event_id
 anniversary_email_log.resend_id
@@ -2349,6 +2402,10 @@ booking_fee_event_import_slots.created_at
 booking_fee_event_import_slots.event_id
 booking_fee_event_import_slots.imported_at
 booking_fee_event_import_slots.vendor_profile_id
+booking_fee_event_waivers.created_at
+booking_fee_event_waivers.event_id
+booking_fee_event_waivers.reason
+booking_fee_event_waivers.waived_by_user_id
 booking_fee_ledger.attribution
 booking_fee_ledger.attribution_frozen_at
 booking_fee_ledger.attribution_thread_id
@@ -3201,6 +3258,21 @@ event_costs.note
 event_costs.paid_php
 event_costs.plan_group_id
 event_costs.updated_at
+event_countdown_videos.caption
+event_countdown_videos.created_at
+event_countdown_videos.event_id
+event_countdown_videos.ordered_by_hand
+event_countdown_videos.photos
+event_countdown_videos.reminder_sent_at
+event_countdown_videos.rendered_at
+event_countdown_videos.sent_to
+event_countdown_videos.shape
+event_countdown_videos.updated_at
+event_countdown_videos.updated_by
+event_countdown_videos.video_bytes
+event_countdown_videos.video_deleted_at
+event_countdown_videos.video_r2_key
+event_countdown_videos.video_shape
 event_date_change_answers.answer
 event_date_change_answers.answered_at
 event_date_change_answers.answered_by_user_id
@@ -3222,6 +3294,8 @@ event_date_change_requests.proposed_precision
 event_date_change_requests.request_id
 event_date_change_requests.state
 event_date_change_requests.updated_at
+event_day_requests.author_guest_id
+event_day_requests.author_guest_name
 event_day_requests.author_user_id
 event_day_requests.author_vendor_profile_id
 event_day_requests.body
@@ -3311,6 +3385,7 @@ event_floor_booths.id
 event_floor_booths.label
 event_floor_booths.length_m
 event_floor_booths.offerings
+event_floor_booths.shape
 event_floor_booths.sort_order
 event_floor_booths.updated_at
 event_floor_booths.width_m
@@ -3331,9 +3406,13 @@ event_floor_plan.cocktail_x
 event_floor_plan.cocktail_y
 event_floor_plan.dance_enabled
 event_floor_plan.dance_h
+event_floor_plan.dance_height_m
+event_floor_plan.dance_raised
+event_floor_plan.dance_shape
 event_floor_plan.dance_w
 event_floor_plan.dance_x
 event_floor_plan.dance_y
+event_floor_plan.doors
 event_floor_plan.entrance_depth_m
 event_floor_plan.entrance_enabled
 event_floor_plan.entrance_kind
@@ -3344,6 +3423,7 @@ event_floor_plan.event_id
 event_floor_plan.ghost_booths_dismissed
 event_floor_plan.ghost_booths_enabled
 event_floor_plan.guest_seat_view
+event_floor_plan.hall_sections
 event_floor_plan.priority_order
 event_floor_plan.published_at
 event_floor_plan.role_seating
@@ -3361,6 +3441,9 @@ event_floor_plan.stage_h
 event_floor_plan.stage_w
 event_floor_plan.stage_x
 event_floor_plan.stage_y
+event_floor_plan.standing_tables
+event_floor_plan.trusses
+event_floor_plan.tunnels
 event_floor_plan.updated_at
 event_floor_plan.venue_length_m
 event_floor_plan.venue_photo_visibility
@@ -4429,6 +4512,12 @@ feature_reviews.public_id
 feature_reviews.rating
 feature_reviews.review_id
 feature_reviews.updated_at
+first_run_steps.detail
+first_run_steps.event_id
+first_run_steps.event_type
+first_run_steps.reached_at
+first_run_steps.step
+first_run_steps.user_id
 force_majeure_flags.admin_handler_user_id
 force_majeure_flags.auto_resolve_at
 force_majeure_flags.couple_user_id
@@ -5512,6 +5601,7 @@ paparazzi_seats.valid_from
 paparazzi_seats.valid_until
 papic_challenge_library.capture_kind
 papic_challenge_library.category
+papic_challenge_library.clip_seconds
 papic_challenge_library.event_types
 papic_challenge_library.is_active
 papic_challenge_library.library_id
@@ -5626,6 +5716,14 @@ papic_guest_orders.points
 papic_guest_orders.purchase_kind
 papic_guest_orders.seat_id
 papic_guest_orders.service_code
+papic_guest_share_choices.answered_at
+papic_guest_share_choices.answered_by_user_id
+papic_guest_share_choices.asked_via
+papic_guest_share_choices.choice_id
+papic_guest_share_choices.event_id
+papic_guest_share_choices.guest_id
+papic_guest_share_choices.share_publicly
+papic_guest_share_choices.taken_down
 papic_guest_spend_ceilings.ceiling_points
 papic_guest_spend_ceilings.event_id
 papic_guest_spend_ceilings.guest_id
@@ -5660,6 +5758,7 @@ papic_missions.armed_at
 papic_missions.armed_duration_minutes
 papic_missions.board_slot
 papic_missions.capture_kind
+papic_missions.clip_seconds
 papic_missions.closed_at
 papic_missions.created_at
 papic_missions.event_id
@@ -5674,6 +5773,7 @@ papic_missions.removed_at
 papic_missions.source
 papic_missions.target_guest_id
 papic_missions.target_role
+papic_missions.title
 papic_missions.updated_at
 papic_missions.vendor_id
 papic_one_orders.created_at
@@ -5694,6 +5794,20 @@ papic_pass_tiers.points
 papic_pass_tiers.service_code
 papic_pass_tiers.sort_order
 papic_pass_tiers.updated_at
+papic_pending_records.actor_user_id
+papic_pending_records.client_capture_id
+papic_pending_records.event_id
+papic_pending_records.land_token_hash
+papic_pending_records.lane
+papic_pending_records.owner_id
+papic_pending_records.payload
+papic_pending_records.pending_id
+papic_pending_records.phase
+papic_pending_records.pieces
+papic_pending_records.recorded_at
+papic_pending_records.staged_at
+papic_pending_records.token_used_at
+papic_pending_records.tried_at
 papic_photos.captured_at
 papic_photos.captured_by_person_id
 papic_photos.clip_web_bytes
@@ -6138,6 +6252,7 @@ platform_secret_rotations.secret_id
 platform_secret_rotations.updated_at
 platform_settings.admin_digest_enabled
 platform_settings.admin_digest_last_sent_at
+platform_settings.admin_view_as_minutes
 platform_settings.ai_signup_discount_pct
 platform_settings.app_colours
 platform_settings.bdo_account_name
@@ -6158,6 +6273,7 @@ platform_settings.booking_fee_cap_php
 platform_settings.booking_fee_free_every_nth
 platform_settings.booking_fee_free_from
 platform_settings.booking_fee_free_until
+platform_settings.booking_fee_min_php
 platform_settings.booking_fee_minting_live
 platform_settings.booking_fee_new_client_free_months
 platform_settings.booking_fee_rate_pct
@@ -6689,6 +6805,17 @@ shop_papic_wallet_entries.order_id
 shop_papic_wallet_entries.photos
 shop_papic_wallet_entries.spend_ref
 shop_papic_wallet_entries.vendor_profile_id
+shop_seal_overrides.created_at
+shop_seal_overrides.ended_at
+shop_seal_overrides.ended_by
+shop_seal_overrides.ended_reason
+shop_seal_overrides.ends_at
+shop_seal_overrides.reason
+shop_seal_overrides.seal
+shop_seal_overrides.seal_override_id
+shop_seal_overrides.set_by
+shop_seal_overrides.starts_at
+shop_seal_overrides.vendor_profile_id
 shop_seals.award_year
 shop_seals.awarded_at
 shop_seals.awarded_by
@@ -6909,6 +7036,7 @@ supplier_scan_settings.coverage_id
 supplier_scan_settings.created_at
 supplier_scan_settings.enabled
 supplier_scan_settings.mode
+supplier_scan_settings.stub_line
 supplier_scan_settings.updated_at
 supplier_scan_settings.updated_by_user_id
 supplier_scan_settings.vendor_profile_id
@@ -7271,6 +7399,11 @@ vendor_bot_replies.message_id
 vendor_bot_replies.thread_id
 vendor_bot_replies.vendor_profile_id
 vendor_bot_replies.was_llm
+vendor_branch_papers.branch_id
+vendor_branch_papers.created_at
+vendor_branch_papers.doc_uploads
+vendor_branch_papers.updated_at
+vendor_branch_papers.vendor_profile_id
 vendor_branches.branch_address
 vendor_branches.branch_city
 vendor_branches.branch_id
@@ -7283,6 +7416,11 @@ vendor_branches.cancelled_at
 vendor_branches.created_at
 vendor_branches.included_in_plan
 vendor_branches.parent_vendor_profile_id
+vendor_branches.review_reason
+vendor_branches.review_state
+vendor_branches.review_submitted_at
+vendor_branches.reviewed_at
+vendor_branches.reviewed_by
 vendor_cake_makers.options
 vendor_cake_makers.updated_at
 vendor_cake_makers.updated_by
@@ -7692,9 +7830,11 @@ vendor_invites.claim_token
 vendor_invites.claimed_at
 vendor_invites.claimed_by_user_id
 vendor_invites.claimed_vendor_profile_id
+vendor_invites.contact_phone
 vendor_invites.created_at
 vendor_invites.declined_at
 vendor_invites.email
+vendor_invites.event_id
 vendor_invites.expires_at
 vendor_invites.first_opened_at
 vendor_invites.invite_id
@@ -8966,6 +9106,12 @@ admin_search_phrases.label
 admin_search_phrases.learned_from
 admin_search_phrases.phrase
 admin_search_phrases.times_used
+admin_view_as_sessions.admin_user_id
+admin_view_as_sessions.ends_at
+admin_view_as_sessions.kind
+admin_view_as_sessions.reason
+admin_view_as_sessions.session_id
+admin_view_as_sessions.started_at
 anniversary_email_log.anniversary_year
 anniversary_email_log.event_id
 anniversary_email_log.sent_at
@@ -9077,6 +9223,8 @@ booking_fee_event_import_slots.created_at
 booking_fee_event_import_slots.event_id
 booking_fee_event_import_slots.imported_at
 booking_fee_event_import_slots.vendor_profile_id
+booking_fee_event_waivers.created_at
+booking_fee_event_waivers.event_id
 booking_fee_ledger.attribution
 booking_fee_ledger.created_at
 booking_fee_ledger.fee_paid_total_centavos
@@ -9617,6 +9765,13 @@ event_costs.label
 event_costs.paid_php
 event_costs.plan_group_id
 event_costs.updated_at
+event_countdown_videos.created_at
+event_countdown_videos.event_id
+event_countdown_videos.ordered_by_hand
+event_countdown_videos.photos
+event_countdown_videos.sent_to
+event_countdown_videos.shape
+event_countdown_videos.updated_at
 event_date_change_answers.answer
 event_date_change_answers.created_at
 event_date_change_answers.due_at
@@ -9685,6 +9840,7 @@ event_floor_booths.created_at
 event_floor_booths.event_id
 event_floor_booths.id
 event_floor_booths.label
+event_floor_booths.shape
 event_floor_booths.sort_order
 event_floor_booths.updated_at
 event_floor_booths.x_pos
@@ -9701,6 +9857,8 @@ event_floor_plan.cocktail_x
 event_floor_plan.cocktail_y
 event_floor_plan.dance_enabled
 event_floor_plan.dance_h
+event_floor_plan.dance_raised
+event_floor_plan.dance_shape
 event_floor_plan.dance_w
 event_floor_plan.dance_x
 event_floor_plan.dance_y
@@ -9724,6 +9882,8 @@ event_floor_plan.stage_h
 event_floor_plan.stage_w
 event_floor_plan.stage_x
 event_floor_plan.stage_y
+event_floor_plan.standing_tables
+event_floor_plan.trusses
 event_floor_plan.updated_at
 event_floor_plan.venue_photo_visibility
 event_floor_plan.vip_plus_ones
@@ -10261,6 +10421,10 @@ feature_reviews.public_id
 feature_reviews.rating
 feature_reviews.review_id
 feature_reviews.updated_at
+first_run_steps.detail
+first_run_steps.reached_at
+first_run_steps.step
+first_run_steps.user_id
 force_majeure_flags.auto_resolve_at
 force_majeure_flags.created_at
 force_majeure_flags.description
@@ -11039,6 +11203,13 @@ papic_guest_orders.order_id
 papic_guest_orders.points
 papic_guest_orders.purchase_kind
 papic_guest_orders.service_code
+papic_guest_share_choices.answered_at
+papic_guest_share_choices.asked_via
+papic_guest_share_choices.choice_id
+papic_guest_share_choices.event_id
+papic_guest_share_choices.guest_id
+papic_guest_share_choices.share_publicly
+papic_guest_share_choices.taken_down
 papic_guest_spend_ceilings.ceiling_points
 papic_guest_spend_ceilings.event_id
 papic_guest_spend_ceilings.guest_id
@@ -11092,6 +11263,16 @@ papic_pass_tiers.points
 papic_pass_tiers.service_code
 papic_pass_tiers.sort_order
 papic_pass_tiers.updated_at
+papic_pending_records.client_capture_id
+papic_pending_records.event_id
+papic_pending_records.land_token_hash
+papic_pending_records.lane
+papic_pending_records.owner_id
+papic_pending_records.payload
+papic_pending_records.pending_id
+papic_pending_records.phase
+papic_pending_records.pieces
+papic_pending_records.staged_at
 papic_photos.captured_at
 papic_photos.consent_to_public
 papic_photos.couple_approved_for_showcase
@@ -11321,10 +11502,12 @@ platform_secret_rotations.last_rotated_at
 platform_secret_rotations.secret_id
 platform_secret_rotations.updated_at
 platform_settings.admin_digest_enabled
+platform_settings.admin_view_as_minutes
 platform_settings.ai_signup_discount_pct
 platform_settings.bdo_enabled
 platform_settings.booking_fee_cap_php
 platform_settings.booking_fee_free_every_nth
+platform_settings.booking_fee_min_php
 platform_settings.booking_fee_new_client_free_months
 platform_settings.booking_fee_rate_pct
 platform_settings.booking_fee_tail_rate_pct
@@ -11656,6 +11839,13 @@ shop_papic_wallet_entries.delta
 shop_papic_wallet_entries.entry_id
 shop_papic_wallet_entries.kind
 shop_papic_wallet_entries.vendor_profile_id
+shop_seal_overrides.created_at
+shop_seal_overrides.ends_at
+shop_seal_overrides.reason
+shop_seal_overrides.seal
+shop_seal_overrides.seal_override_id
+shop_seal_overrides.starts_at
+shop_seal_overrides.vendor_profile_id
 shop_seals.award_year
 shop_seals.awarded_at
 shop_seals.awarded_by
@@ -12040,7 +12230,11 @@ vendor_bot_replies.id
 vendor_bot_replies.thread_id
 vendor_bot_replies.vendor_profile_id
 vendor_bot_replies.was_llm
-vendor_branches.branch_city
+vendor_branch_papers.branch_id
+vendor_branch_papers.created_at
+vendor_branch_papers.doc_uploads
+vendor_branch_papers.updated_at
+vendor_branch_papers.vendor_profile_id
 vendor_branches.branch_id
 vendor_branches.branch_label
 vendor_branches.branch_radius_km
@@ -12048,6 +12242,7 @@ vendor_branches.branch_subscription_active
 vendor_branches.created_at
 vendor_branches.included_in_plan
 vendor_branches.parent_vendor_profile_id
+vendor_branches.review_state
 vendor_cake_makers.options
 vendor_cake_makers.updated_at
 vendor_cake_makers.vendor_profile_id

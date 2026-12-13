@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
-import { PAPIC_STYLES } from '@/lib/papic-photo-styles';
+import { asPapicStyle, papicStyleMeta } from '@/lib/papic-photo-styles';
 import { PAPIC_UNTIL_WORDS, SEAT_CAMERAS_WHO } from '@/lib/papic-glance';
 import { papicDayWords, papicSpanWords } from '@/lib/papic-home-card';
 import { GuestContributionsCard } from './guest-contributions-card';
@@ -104,7 +104,7 @@ export async function PapicCameraSettings({
   const spanWords = win.startDate ? papicSpanWords(`${win.startDate}T00:00:00+08:00`, win.endIso) : null;
   const papicStyle = ((ev.papic_style as string | null) ?? 'ORIG') as string;
   // The look's human name for the row — DERIVED from the style table, never a second copy of the five words.
-  const styleLabel = PAPIC_STYLES.find((st) => st.id === papicStyle)?.label ?? 'Orig';
+  const styleLabel = papicStyleMeta(asPapicStyle(papicStyle)).label;
   // "Original" spelled out (the approved controller) — the table's short "Orig" is the camera's chip.
   const papicStyleLabel = styleLabel === 'Orig' ? 'Original' : styleLabel;
   const total = credits?.total ?? null;
@@ -138,7 +138,7 @@ export async function PapicCameraSettings({
             <InfoTip label="" align="end">
               The dropdown beside the card&rsquo;s ⌄ is Papic: Off — nothing can be captured and your credits stay; On —
               every guest&rsquo;s invite QR is a camera and the one code works. Turning Papic on or off takes effect when
-              you Apply your Event Hub (it is also in Event Details › Photos from guests).{' '}
+              you tap Done in your Event Hub Maker (it is also in Event Details › Photos from guests).{' '}
               {head.detail ? `${head.detail} ` : null}
               These dates fill in by themselves — up to 6 months before your day, then 12 hours after it ends. Tap them to
               open the cameras earlier or later.

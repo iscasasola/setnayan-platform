@@ -1,6 +1,7 @@
 'use server';
 
 import { supplierThreadPageHref } from '@/lib/upcoming-schedule-door';
+import { routes } from '@/lib/routes';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
@@ -112,6 +113,9 @@ export async function sendProposalFromChat(formData: FormData) {
   }
 
   revalidatePath(back);
+  // ✍ Live walk M12 (9 Dec 2026): the supplier is LOOKING AT the client page (this thread forwards there) — its header
+  // ("QUOTE · Not sent yet") and the inquiry card ("Reply with an offer") are drawn from it, so it is refreshed too.
+  if (result.eventId) revalidatePath(routes.vendorDashboard.clients.detail(result.eventId), 'layout');
   redirect(`${back}?notice=${result.cardPosted ? 'proposal_sent' : 'proposal_sent_no_card'}`);
 }
 
@@ -590,5 +594,8 @@ export async function sendCustomProposalFromChat(formData: FormData) {
   }
 
   revalidatePath(back);
+  // ✍ Live walk M12 (9 Dec 2026): the supplier is LOOKING AT the client page (this thread forwards there) — its header
+  // ("QUOTE · Not sent yet") and the inquiry card ("Reply with an offer") are drawn from it, so it is refreshed too.
+  if (result.eventId) revalidatePath(routes.vendorDashboard.clients.detail(result.eventId), 'layout');
   redirect(`${back}?notice=${result.cardPosted ? 'proposal_sent' : 'proposal_sent_no_card'}`);
 }

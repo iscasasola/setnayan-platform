@@ -6,6 +6,10 @@
  * `prototypes/face_registration_2026-09-30_fable.html`). Owner, 2026-10-11 ("ok all", relayed by the controller):
  * the same one screen, but the camera starts only when the box is ticked; until then the camera area is still.
  *
+ * ⚖ AMENDED 13 Dec 2026 (owner, after a real bridal shower: "Too many buttons to press. Too many texts."): the tick and
+ * "Take selfie" are ONE button. Before the yes it reads "I'm 18+ · Start camera" and pressing it IS the yes (it sets
+ * the same `agreed` the tick set); once agreed it becomes "Take selfie". The rule below is unchanged: no yes, no camera.
+ *
  * WHAT IS HELD:
  *   (1) THE RULE: no tick, no camera.
  *   (2) THE ONE PLACE THE CAMERA IS ASKED FOR is behind that rule: the file asks for it once, inside an effect whose
@@ -58,25 +62,25 @@ test('(2) the one place the camera is asked for is behind the rule, follows the 
   // reopen still passes through the cameraMayStart(agreed) gate above.
   assert.match(body, /\}, \[agreed, onFail, stopStream(?:, revival)?\]\);/, 'the camera does not follow the tick');
   assert.match(body, /return \(\) => \{\s*cancelled = true;\s*stopStream\(\);\s*\};/, 'unticking (or leaving) does not release the camera');
-  // `agreed` is the tick itself, never pre-set.
-  assert.match(CODE, /const \[agreed, setAgreed\] = useState\(false\);/, 'the box starts ticked');
-  assert.match(CODE, /checked=\{agreed\}/);
+  // `agreed` is the yes itself, never pre-set; only the "I'm 18+ · Start camera" press sets it.
+  assert.match(CODE, /const \[agreed, setAgreed\] = useState\(false\);/, 'the yes starts given');
+  assert.equal((CODE.match(/setAgreed\(/g) ?? []).length, 1, 'something other than the yes button sets the consent');
+  const yes = CODE.slice(CODE.lastIndexOf('<button', CODE.indexOf('{FACE_STEP_START}')), CODE.indexOf('{FACE_STEP_START}'));
+  assert.match(yes, /onClick=\{\(\) => \{[\s\S]*setAgreed\(true\);/, 'the "I’m 18+ · Start camera" press is not the yes');
 });
 
-test('(3) as drawn before any tick: not ticked, the button waits with its reason, nothing is starting', async () => {
+test('(3) as drawn before the yes: one "I’m 18+ · Start camera" button, no "Take selfie", nothing is starting', async () => {
   const { renderToStaticMarkup } = await import('react-dom/server');
   const { SelfieCapture } = await import('./selfie-capture');
   const html = renderToStaticMarkup(
     React.createElement(SelfieCapture, { faceMode: 'mode_a', onShot: () => {}, onFail: () => {}, onClose: () => {} }),
   );
-  const box = html.match(/<input[^>]*name="face_step_agree"[^>]*>/)?.[0] ?? '';
-  assert.ok(box.includes('type="checkbox"'), 'the consent box was not drawn');
-  assert.doesNotMatch(box, /\bchecked/, 'the box is drawn ticked');
-  const button = html.match(/<button[^>]*>(?:<svg[\s\S]*?<\/svg>)?Take selfie<\/button>/)?.[0] ?? '';
-  assert.ok(button, '"Take selfie" was not drawn');
-  assert.match(button, /\bdisabled=""/, '"Take selfie" can be pressed before the tick');
-  assert.match(button, /aria-describedby="face-step-hint"/, 'the disabled button no longer points at its reason');
-  assert.match(html, /id="face-step-hint"/, 'the reason under the button is gone');
+  const yes = html.match(/<button[^>]*name="face_step_agree"[^>]*>([^<]*)<\/button>/);
+  assert.ok(yes, 'the consent button was not drawn');
+  assert.equal(yes[1], 'I’m 18+ · Start camera', 'the consent button does not say what it agrees to');
+  assert.doesNotMatch(yes[0], /\bdisabled/, 'the yes cannot be given');
+  assert.doesNotMatch(html, /Take selfie/, '"Take selfie" is offered before the yes');
+  assert.doesNotMatch(html, /type="checkbox"/, 'the tick is back beside the button');
   assert.doesNotMatch(html, /animate-spin/, 'the screen shows something starting before the guest agreed');
   assert.doesNotMatch(html, /name="biometric_consent"|name="age_affirmation"/, 'an attestation is in the form before the tick');
   // The still camera area: the element is there (nothing to move when it starts), with no source.

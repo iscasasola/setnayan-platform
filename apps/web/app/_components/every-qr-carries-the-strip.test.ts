@@ -23,6 +23,8 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { legacyRedirectTarget } from '../../lib/legacy-redirects';
+
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WEB = join(HERE, '..', '..');
 const read = (rel: string) => readFileSync(join(WEB, rel), 'utf8');
@@ -38,9 +40,8 @@ const STRIP_MOUNTS: Record<string, number> = {
   'app/vendor-dashboard/on-the-day/_components/guest-review-qr.tsx': 1, // review QR
   // Couple side
   'app/dashboard/[eventId]/invitation/page.tsx': 2, // per-guest rows, table + list
-  // The join-link QR — lives in the panel both the invite page and the
-  // guest list's Share tab render, so it is ONE mount, not two.
-  'app/dashboard/[eventId]/guests/invite/_components/share-link-panel.tsx': 1,
+  // The join-link QR (the panel both the invite page and the guest list's Share tab render) is on the one QR card since
+  // Phase 8 · Host 1 (owner question 45, 13 Dec 2026): its strip is the card's ONE mount above, not a second one here.
   'app/dashboard/[eventId]/website/editor/_components/scan-qr-strip.tsx': 1, // scan-to-view's strip (the ⋯ sheet; out of editor-shell.tsx 2026-10-18 so it loads lazily)
   // ⤷ 2026-09-30: the guest's own card NO LONGER draws a QR (owner, the Fable
   // guest card: "QR look leaves the card"). It draws their Digital ticket — the
@@ -107,9 +108,14 @@ test('the supplier’s codes are drawn by the QR card (kind 24), so each carries
   assert.equal(count(list, 'dangerouslySetInnerHTML'), 1, 'the list draws a code other than the row thumb');
   assert.match(list, /data-qr-thumb/);
   assert.equal(count(list, '<QrActions'), 0, 'the row thumb carries its own strip — the sheet’s QR card already does');
-  for (const gone of ['app/vendor-dashboard/invite/page.tsx', 'app/vendor-dashboard/locked-qr/page.tsx']) {
-    assert.equal(count(read(gone), 'dangerouslySetInnerHTML'), 0, `${gone} draws a code outside the QR card`);
-  }
+  assert.equal(count(read('app/vendor-dashboard/invite/page.tsx'), 'dangerouslySetInnerHTML'), 0, '/invite draws a code outside the QR card');
+  // `/locked-qr` is no page at all since consolidation Phase 3 (8 Dec 2026): the one redirect list forwards it, so it
+  // can draw no code.
+  assert.equal(
+    legacyRedirectTarget('/vendor-dashboard/locked-qr'),
+    '/vendor-dashboard/invite?mode=locked&ledger=1#issued',
+    '/locked-qr no longer forwards to the issued ledger',
+  );
 });
 
 test('a QR that is not a link carries none of the strip', () => {

@@ -41,9 +41,13 @@ test.describe('Signup routing', () => {
     // caught by `app/[slug]/page.tsx` (the personal-invitation handler
     // from iteration 0002), which in test/dev environments without
     // Supabase credentials throws 500 instead of `notFound()` — that's
-    // an env-dependent path, not a 404 surface. The nested-dashboard
-    // path is unambiguous: no route matches, Next routes to not-found.
-    const res = await page.goto('/dashboard/__no_such_event__/__no_such_section__/__no_such_leaf__');
+    // an env-dependent path, not a 404 surface. Nor is a path under
+    // `/dashboard/<event>/`: since #8833 the event's `@panel/[...rest]`
+    // slot matches every address there, so the event layout runs and a
+    // signed-out visitor is sent to sign-in, as for `/dashboard/<event>`.
+    // Three top-level segments are unambiguous: no route matches, Next
+    // routes to not-found.
+    const res = await page.goto('/__no_such_page__/__no_such_section__/__no_such_leaf__');
     expect(res?.status()).toBe(404);
     // Copy from `apps/web/app/not-found.tsx` line 14 — the editorial
     // model that supersedes "skeleton placeholder" dev jargon.

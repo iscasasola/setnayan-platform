@@ -20,6 +20,7 @@
 import { formatCount } from '@/lib/format-number';
 import { formatPhp } from '@/lib/php';
 import { signedAmount, type AmendmentItemKind } from '@/lib/proposal-amendments';
+import { routes } from '@/lib/routes';
 
 /** One service the couple recorded under this supplier (`ClaimDoorService`, read on the server — never the post). */
 export type RecordedService = { category: string; label: string };
@@ -127,7 +128,7 @@ export function purchaseChangeNotice(args: { eventId: string; threadId: string; 
   return {
     title: `${who} asks to change your booking`.slice(0, 120),
     body: 'Open the chat to accept or decline. Your booking stays as it is until you do.',
-    relatedUrl: `/dashboard/${args.eventId}/messages/${args.threadId}`,
+    relatedUrl: routes.dashboard.messages.detail(args.eventId, args.threadId),
   };
 }
 

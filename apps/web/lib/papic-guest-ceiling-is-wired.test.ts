@@ -15,16 +15,14 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readCaptureSource } from '@/lib/papic-upload/capture-route-source.test-helper';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { classifyAnswer } from './papic-upload/schedule';
 import { papicCaptureCost, PAPIC_POINTS_PER_SNIPPET } from './papic-cameras';
 
-const ROUTE = readFileSync(
-  join(import.meta.dirname, '..', 'app', 'api', 'papic', 'guest-capture', 'route.ts'),
-  'utf8',
-);
+const ROUTE = readCaptureSource(join(import.meta.dirname, '..'), 'app/api/papic/guest-capture/route.ts');
 
 test('the route hands the RPC the cost it already computed — not a literal, not nothing', () => {
   assert.match(

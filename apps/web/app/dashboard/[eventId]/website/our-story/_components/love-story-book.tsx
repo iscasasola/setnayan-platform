@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { EVENT_HUB_PLAN_NAME, EVENT_HUB_PLAN_WORD } from '@/lib/event-plans';
 import { Eye, EyeOff, Pencil, Trash2 } from 'lucide-react';
 import { InfoTip } from '@/app/_components/info-tip';
 import {
@@ -45,6 +46,9 @@ import { actionButtonClass } from '@/components/action-button-class';
  * render it. The one action is passed in bound.
  */
 export type LoveStoryBookProps = {
+  /** 🧭 The guided first login's Love Story (`?run=1`): the moment sheet's run shape, and the dock's add button carries
+      the run's step-8 anchor (`story-add`). */
+  run?: boolean;
   eventId: string;
   names: string;
   partners: readonly string[];
@@ -119,6 +123,7 @@ export function LoveStoryBook(p: LoveStoryBookProps) {
     planUnread: p.planUnread,
     eventId: p.eventId,
     mediaUrls: p.mediaUrls,
+    run: p.run === true,
   };
   const proLine = <LoveStoryProLine storeShell={p.storeShell} href={p.proHref} price={p.proPrice} planUnread={p.planUnread} />;
   /* `opensFor="add"` on ONE of the two add buttons (the foot's) — the Maker's
@@ -129,6 +134,8 @@ export function LoveStoryBook(p: LoveStoryBookProps) {
       trigger={<AddMomentLabel />}
       triggerClassName={actionButtonClass('brand', { main: true })}
       opensFor={opensFor}
+      /* 🧭 The guided first login's "Add a moment" stop (step 8) rings the dock's add, never the chapter's. */
+      {...(opensFor ? {} : { tour: 'story-add' })}
     />
   ) : (
     <div data-love-story-cap="reached">
@@ -375,7 +382,7 @@ export function LoveStoryBook(p: LoveStoryBookProps) {
               {p.tryingPro && (!p.storeShell || p.appleIap) ? (
                 <span className="inline-flex flex-wrap items-center gap-1.5">
                   {`Up to ${FREE_MOMENT_CAP} stories, in your words, are free. More, and photos:`}
-                  <PaidMark state="try" word="PLUS" label={paidMarkLabel('try', 'Event Plus')} size="xs" />
+                  <PaidMark state="try" word={EVENT_HUB_PLAN_WORD} label={paidMarkLabel('try', EVENT_HUB_PLAN_NAME)} size="xs" />
                 </span>
               ) : p.ownsPro
                 ? 'Add as many moments as you like, with your photos.'

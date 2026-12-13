@@ -169,7 +169,7 @@ export function ClientsShowSort({
             }}
             data-clients-see-month=""
           >
-            <span className="flex-1 text-sn-15 font-semibold text-ink">See the month</span>
+            <span className="flex-1 text-sn-lg font-semibold text-ink">See the month</span>
             <ChevronRight aria-hidden className="h-4 w-4 text-ink/60" strokeWidth={2} />
           </button>
           {offerSchedules ? (

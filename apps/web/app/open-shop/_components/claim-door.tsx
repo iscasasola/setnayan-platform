@@ -43,7 +43,7 @@ import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/p
 import { ServicePicker, type PickerParentView } from '@/app/_components/service-picker';
 import { PLAN_AGREE_ERROR, PlanAgree, PlanOnLastScreen } from './plan-sheet';
 import { Sheet } from '@/app/_components/sheet';
-import { ACCEPT_LABEL, ACCEPT_LINE, CHECK_FACT_LABEL, FIRST_CARD_PRICED_LINE, CLAIM_CARDS_MADE_AS, CLAIM_CHECK_HEAD, CLAIM_CHECK_LABEL, CLAIM_CHECK_NOTES, DONE_FREE_LINE, LOOKS_RIGHT, claimCheckLine, type ClaimCheckRow, DONE_FREE_ROW, NOT_MY_BUSINESS, ONBOARDING_STEP_NAMES, ONBOARDING_HEADS, ONBOARDING_SCREENS, OPEN_YOUR_SHOP_HEAD, type CheckFact, type FirstCardChoice } from '@/lib/supplier-onboarding';
+import { ACCEPT_LABEL, ACCEPT_LINE, CLAIM_FREE_HEAD, claimFreePerks, claimInvitedByLine, CHECK_FACT_LABEL, FIRST_CARD_PRICED_LINE, CLAIM_CARDS_MADE_AS, CLAIM_CHECK_HEAD, CLAIM_CHECK_LABEL, CLAIM_CHECK_NOTES, DONE_FREE_LINE, LOOKS_RIGHT, claimCheckLine, type ClaimCheckRow, DONE_FREE_ROW, NOT_MY_BUSINESS, ONBOARDING_STEP_NAMES, ONBOARDING_HEADS, ONBOARDING_SCREENS, OPEN_YOUR_SHOP_HEAD, type CheckFact, type FirstCardChoice } from '@/lib/supplier-onboarding';
 // 🔵 The supplier blue look (owner 19 Nov) — the dashboard's own token scope, re-used.
 import '@/app/vendor-dashboard/_components/supplier-look.css';
 import { useOpenShopHead } from './open-shop-layer';
@@ -530,26 +530,34 @@ export function ClaimDoor({
             </dl>
           </section>
         )}
-        <p className="flex items-center gap-1 text-sm" style={{ color: 'var(--m-slate)' }}>
-          <span>
-            {team ? (
-              <>
-                Claim <b style={{ color: 'var(--m-ink)' }}>{record.business}</b> to add your photos, services and prices.
-              </>
-            ) : (
-              ACCEPT_LINE
-            )}
-          </span>
-          <InfoTip label="" ariaLabel="What you get" align="start">
-            <span className="block space-y-1">
-              <b className="block">What you get</b>
-              {/* 19 Nov fix: no "free marketplace listing" — an unverified Free shop is found by its own link and QR. */}
-              <span className="block">A free supplier page, found by your own link and QR</span>
-              <span className="block">{team ? 'Chat with couples in-app' : `Chat with ${record.inviterName} in-app`}</span>
-              <span className="block">Calendar, payments and contracts in one place</span>
-              <span className="block">No upfront cost · no card needed</span>
-            </span>
-          </InfoTip>
+        {/* 🎁 WHAT THEY GET, SHOWN (supplier growth walk, 13 Dec 2026): who invited them, then the four free lines the ⓘ
+            used to hide, as rows on the page — nothing boxed. Then what Accept does. */}
+        {team ? null : (
+          <p className="text-sm" style={{ color: 'var(--m-ink)' }} data-claim-door-invited-by="">
+            {claimInvitedByLine(record.inviterName)}
+          </p>
+        )}
+        <section data-claim-door-free="">
+          <p className="text-sn-md font-semibold" style={{ color: 'var(--m-ink)' }}>
+            {CLAIM_FREE_HEAD}
+          </p>
+          <ul className="mt-1.5 divide-y border-y text-sn-base" style={{ borderColor: 'var(--m-line)', color: 'var(--m-ink)' }}>
+            {claimFreePerks(team ? null : record.inviterName).map((perk) => (
+              <li key={perk} className="flex items-start gap-2 py-2" style={{ borderColor: 'var(--m-line)' }}>
+                <Check aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={2.25} style={{ color: 'var(--m-slate)' }} />
+                <span>{perk}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+        <p className="text-sm" style={{ color: 'var(--m-slate)' }}>
+          {team ? (
+            <>
+              Claim <b style={{ color: 'var(--m-ink)' }}>{record.business}</b> to add your photos, services and prices.
+            </>
+          ) : (
+            ACCEPT_LINE
+          )}
         </p>
         {/* 🔘 P1 (19 Nov): "the two grey pills → two quiet links" — I have an account · Not my business. Accept is the
             bar's one filled button. */}

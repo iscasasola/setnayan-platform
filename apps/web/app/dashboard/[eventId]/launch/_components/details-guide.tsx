@@ -163,11 +163,11 @@ export function GuideReady({
           <p className="text-[14px] text-ink/75" data-details-guide-ready-line="">
             {left ? (
               <>
-                {formatCount(left)} {left === 1 ? 'thing is' : 'things are'} still to do — or ✓ Apply what is set now.
+                {formatCount(left)} {left === 1 ? 'thing is' : 'things are'} still to do — or tap ✓ Done for what is set now.
               </>
             ) : (
               <>
-                <b className="font-semibold text-ink">{plan.roundWords[round].ready}.</b> Apply puts it live.
+                <b className="font-semibold text-ink">{plan.roundWords[round].ready}.</b> Done puts it live.
               </>
             )}
           </p>

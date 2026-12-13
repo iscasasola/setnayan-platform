@@ -11,6 +11,7 @@ import {
   APP_STORE_CHANNEL_KEY,
   appStorePriceMatchesWeb,
   iapPriceRowFor,
+  iapProductLabel,
   isIapSupplierGiftProduct,
   type IapProduct,
 } from './products';
@@ -19,6 +20,7 @@ import { computeVatFromBase } from '@/lib/receipts';
 import { chargedPhp, type AppleTransaction } from './apple-transaction';
 import { appleGiftDeliveryFor, appleGiftOrderKey, appleGiftPurchaseRow } from './supplier-gift.server';
 import { isRetiredIapProduct } from './products-delivery';
+import { appleTransactionMayGrant } from './sandbox-grant';
 
 /**
  * 🍎 APPLE SAID YES → THE SAME ORDER, THE SAME ACTIVATION.
@@ -67,6 +69,12 @@ export type FulfilOutcome =
    * lets the phone FINISH it so it stops replaying on every Home open and Restore.
    */
   | { status: 'retired' }
+  /**
+   * 🧪 An App Store SANDBOX purchase (no money moved) by an account that is not internal, on a deployed build
+   * (lib/iap/sandbox-grant.ts). The intent row records it with `environment = 'Sandbox'`; no order, nothing granted.
+   * Settled, so the phone finishes it.
+   */
+  | { status: 'test' }
   | {
       status: 'refused';
       reason: 'unknown_token' | 'not_yours' | 'token_reused' | 'product_mismatch' | 'no_event' | 'no_shop';
@@ -279,6 +287,17 @@ export async function fulfilAppleTransaction(
     if (error) return { status: 'refused', reason: 'token_reused' };
   }
 
+  // 1b · 🧪 A Sandbox purchase moved no money: on a deployed build it grants only for an internal account. Anyone
+  // else's is recorded on the intent (step 1 stamped `environment`) and stops here — no order, no payment, no feature.
+  const mayGrant = await appleTransactionMayGrant(admin, tx.environment, [row.user_id]);
+  if (mayGrant === 'error') return { status: 'error', where: 'read_internal' };
+  if (!mayGrant) {
+    console.info(
+      `[iap] Sandbox transaction ${tx.transactionId} (${tx.product.productId}, via ${opts.via ?? 'unknown'}) recorded as a test purchase — the account is not internal, nothing granted`,
+    );
+    return { status: 'test' };
+  }
+
   // 2 · The order — unique by reference, so a racing second delivery lands on the same row.
   const referenceCode = appStoreReferenceCode(tx.transactionId);
   const amount = await orderAmountPhp(admin, tx);
@@ -299,8 +318,8 @@ export async function fulfilAppleTransaction(
             service_key: orderKey,
             description:
               gift && giftDelivery
-                ? `Gifts for your couples — ${giftDelivery.bundleCode ? `${tx.quantity} + ${giftDelivery.packsEach - tx.quantity} free` : tx.quantity} × ${gift.appStoreName.replace(/^Gift · /, '')} · App Store`
-                : `${tx.product.appStoreName} · App Store`,
+                ? `Gifts for your couples — ${giftDelivery.bundleCode ? `${tx.quantity} + ${giftDelivery.packsEach - tx.quantity} free` : tx.quantity} × ${iapProductLabel(gift).replace(/^Gift · /, '')} · App Store`
+                : `${iapProductLabel(tx.product)} · App Store`,
             requested_total_php: amount.amount,
             reference_code: referenceCode,
             platform: 'ios',

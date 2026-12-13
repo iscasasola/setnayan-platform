@@ -34,6 +34,9 @@
  * If the build turns on PPR / cacheComponents / clientSegmentCache, or moves
  * off Next 15, the per-route shape changes and this formula is no longer
  * calibrated — the guard FAILS and says so rather than print a wrong number.
+ *
+ * Its early twin, lint-route-budget.mjs (guards job, drafts included), estimates this same sum from source before
+ * any build and fails at the same CEILING.
  * Re-measure with `vercel build` (build-sessions/CONTROLLER.md §9) and update
  * the constants above in the same PR.
  *
@@ -50,7 +53,10 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const VERCEL_LIMIT = 2048;
-export const CEILING = 2000;
+// 2000 → 1950 (8 Dec 2026, consolidation plan Phase 4 "route-budget"): the 6 Dec event-dashboard preview was refused
+// at 2,051, and a draft never reaches this job. lint-route-budget.mjs now estimates the same sum from source on every
+// PR (drafts too) and fails at 1,950; this exact count fails at the same line. main measured 1,838 here (bd9af9dd8).
+export const CEILING = 1950;
 export const BUILDER_FIXED = 20;
 export const NEXT_DATA_FIXED = 10;
 export const PLATFORM_OVERHEAD = 3;

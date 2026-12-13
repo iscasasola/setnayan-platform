@@ -17,7 +17,7 @@ import { holdCanvasRedraw } from '@/lib/maker-refresh';
 import { tellFilmLoad } from '@/lib/pick-load';
 import { isStdLibrarySrc } from '@/lib/std-backgrounds';
 import { LoopPicture } from '../../website/editor/_components/background-cards';
-import { StillOverSwatch } from '../../website/editor/_components/main-background-panel';
+import { StillOverSwatch } from '@/components/still-over-swatch';
 import { useMaker } from './maker-context';
 
 /**

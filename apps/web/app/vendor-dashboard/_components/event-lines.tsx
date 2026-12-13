@@ -5,9 +5,10 @@ import type { ReactNode } from 'react';
 import { Check, ChevronRight, MessageSquare, X } from 'lucide-react';
 import { Badge, type BadgeTone } from '@/app/_components/badge';
 import { InfoTip } from '@/app/_components/info-tip';
-import type { EventLines, EventStage } from '@/lib/supplier-event-lines';
+import { nthEventWords, type EventLines, type EventStage } from '@/lib/supplier-event-lines';
 import { formatCount } from '@/lib/format-number';
 import { SupplierSubmit } from './supplier-submit';
+import { SHEET_LABEL } from '@/app/_components/sheet-label';
 
 type Act = (formData: FormData) => void | Promise<void>;
 
@@ -31,7 +32,7 @@ export function EventLinesBody({ lines }: { lines: EventLines }) {
     <div data-event-lines={lines.stage} className="text-ink">
       {lines.firstEvent ? (
         <p className="border-b border-ink/10 py-2.5 text-[13.5px] text-ink/70" data-event-lines-first="">
-          Their 2nd event ·{' '}
+          {nthEventWords(lines.firstEvent.nth)} ·{' '}
           <Link href={lines.firstEvent.href} className="font-medium text-sn-accent">
             see their first · {lines.firstEvent.title}
           </Link>
@@ -255,7 +256,7 @@ function Facts({ cells }: { cells: Array<{ k: string; v: string | null; wide?: b
     <dl className="grid grid-cols-2 gap-x-4 border-t border-ink/10 py-2.5 first:border-t-0" data-event-lines-facts="">
       {cells.map((c) => (
         <div key={c.k} className={`min-w-0 py-1 ${c.wide ? 'col-span-2' : ''}`}>
-          <dt className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink/55">{c.k}</dt>
+          <dt className={SHEET_LABEL}>{c.k}</dt>
           <dd className={`text-[15px] leading-snug ${c.v === null ? 'text-ink/55' : 'text-ink'}`}>{c.v ?? 'couldn’t load'}</dd>
         </div>
       ))}

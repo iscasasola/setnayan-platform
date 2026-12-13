@@ -31,6 +31,8 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stripComments } from '@/lib/strip-comments';
 import { teamPicksForMessages, type TeamProfile } from './messages-team-picker';
+import { legacyRedirectTarget } from './legacy-redirects';
+import { MORE_SERVICES_PARAM, MORE_SERVICES_VALUE } from './studio-hub';
 
 const WEB = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const code = (p: string) => stripComments(readFileSync(resolve(WEB, p), 'utf8'));
@@ -120,12 +122,15 @@ test('the unowned Thank-You Video is made free and paid for at Save — no loop 
 
 /* ══ 3 · UNREACHABLE PAGES ══════════════════════════════════════════════ */
 
-test('Memories and Photo Delivery each have a doorway — on Galleries', () => {
-  const galleries = code(`${EV}/galleries/page.tsx`);
-  assert.match(galleries, /\$\{base\}\/studio\/photo-delivery/, 'Photo Delivery has no way in again');
-  assert.match(galleries, /\$\{base\}\/alaala/, 'Memories has no way in again');
-  // …and the doorway section actually renders its list.
-  assert.match(galleries, /DOORWAYS\(base\)\.map\(/, 'the doorways are declared but not drawn');
+test('Memories and Photo Delivery each have a doorway — on Galleries and in the Memories ⚙', () => {
+  // The doorways are ONE list since Phase 8 · Host 2 (owner question 27, 8 Dec): `lib/memories-more-doors.ts`, drawn
+  // by Galleries ("More from your day") and by the Memories ⚙ sheet.
+  const doors = code('lib/memories-more-doors.ts');
+  assert.match(doors, /\$\{base\}\/studio\/photo-delivery/, 'Photo Delivery has no way in again');
+  assert.match(doors, /\$\{base\}\/alaala/, 'Memories has no way in again');
+  // …and both places actually render the list.
+  assert.match(code(`${EV}/galleries/page.tsx`), /galleriesDoorways\(base\)\.map\(/, 'the doorways are declared but not drawn on Galleries');
+  assert.match(code(`${EV}/memories/_components/memories-settings.tsx`), /doors\.map\(\(d\) =>/, 'the doorways are not drawn in the Memories ⚙');
 });
 
 test('Paprint is retired to a redirect, never a 404; the placeholder shows no developer notes', () => {
@@ -133,12 +138,16 @@ test('Paprint is retired to a redirect, never a 404; the placeholder shows no de
     !existsSync(resolve(WEB, `${EV}/studio/supplies-marketplace/page.tsx`)),
     'the Paprint cart over mock products is back',
   );
-  const addon = code(`${EV}/studio/[addon]/page.tsx`);
-  assert.match(addon, /'supplies-marketplace':\s*'studio'/, 'an old Paprint link would 404');
-  assert.match(addon, /orders:\s*'orders'/, '/studio/orders shows a placeholder instead of the orders');
-  for (const dev of [/Cloudflare/, /RTMP/, /\bSFU\b/, /FFmpeg/, /Iteration \d{4}/, /IterationPlaceholder/]) {
-    assert.ok(!dev.test(addon), `developer text is back on a couple's page: ${dev}`);
-  }
+  // The add-on forwards are rows of the one redirect list since consolidation Phase 3 (8 Dec 2026): no page, so no
+  // placeholder can draw developer notes on a couple's screen.
+  assert.ok(!existsSync(resolve(WEB, `${EV}/studio/[addon]/page.tsx`)), 'the add-on placeholder page is back');
+  // 6 Dec 2026: straight to where `studio` lands (the More menu), one hop.
+  assert.equal(
+    legacyRedirectTarget('/dashboard/E1/studio/supplies-marketplace'),
+    `/dashboard/E1?${MORE_SERVICES_PARAM}=${MORE_SERVICES_VALUE}`,
+    'an old Paprint link would 404',
+  );
+  assert.equal(legacyRedirectTarget('/dashboard/E1/studio/orders'), '/dashboard/E1/orders', '/studio/orders shows a placeholder instead of the orders');
 });
 
 /* ══ 4 · PAPIC GUEST PAGES ══════════════════════════════════════════════ */

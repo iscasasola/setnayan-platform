@@ -92,7 +92,8 @@ test('3 · the counters’ own rule: the pair is one person, counted with the pr
 
 test('4 · the Guest List draws BOTH rows, linked, and the holder row is not counted (owner 2026-10-27 "B")', () => {
   // Owner: "Cannot find her on the list anymore. Seems like she fused with the original guest" → B: her own row again.
-  const src = read('app/dashboard/[eventId]/guests/_components/guests-screen.tsx');
+  // Seat plan 2a (10 Dec 2026): the row lives in its own file (`GuestRowLine`, shared by Guests and the plan’s People step).
+  const src = read('app/dashboard/[eventId]/guests/_components/guests-screen.tsx') + read('app/dashboard/[eventId]/guests/_components/guest-row-line.tsx');
   assert.match(src, /const \{ rows: roster, pairs: standIns, standingIn \} = useMemo\(\(\) => withStandIns\(projected\), \[projected\]\);/);
   assert.doesNotMatch(src, /asOnePair\(/, 'the List folds the proxy into the holder again — she cannot be found or invited');
   // The holder row says who stands in and that it is not counted; the proxy row says whom they stand in for.

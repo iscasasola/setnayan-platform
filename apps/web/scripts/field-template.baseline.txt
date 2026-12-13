@@ -3,7 +3,7 @@
 # GENERATED — never hand-edit, never hand-merge (on a conflict take either side, then):
 #   node apps/web/scripts/lint-field-template.mjs --update-baseline
 # A RATCHET BOTH WAYS: a count may not rise, and a fall must be written here in the same PR.
-# 288 files · 678 boxes
+# 286 files · 675 boxes
 2 apps/web/app/_components/amendment-builder.tsx
 3 apps/web/app/_components/appointments-section.tsx
 1 apps/web/app/_components/chat-send-form.tsx
@@ -140,7 +140,6 @@
 1 apps/web/app/dashboard/[eventId]/guests/_components/title-picker.tsx
 1 apps/web/app/dashboard/[eventId]/guests/claims/keep-quick-add.tsx
 1 apps/web/app/dashboard/[eventId]/guests/claims/link-picker.tsx
-1 apps/web/app/dashboard/[eventId]/guests/invite/_components/invite-link.tsx
 3 apps/web/app/dashboard/[eventId]/guests/new/page.tsx
 1 apps/web/app/dashboard/[eventId]/guests/send/_components/send-run.tsx
 1 apps/web/app/dashboard/[eventId]/invitation/_components/guest-invite-modal.tsx
@@ -193,7 +192,6 @@
 2 apps/web/app/dashboard/[eventId]/studio/pakanta/_components/pakanta-music-form.tsx
 1 apps/web/app/dashboard/[eventId]/studio/panood/_components/copy-link.tsx
 1 apps/web/app/dashboard/[eventId]/studio/panood/setup/page.tsx
-1 apps/web/app/dashboard/[eventId]/studio/papic/_components/challenge-add-sheet.tsx
 1 apps/web/app/dashboard/[eventId]/studio/patiktok/_components/tag-sheet.tsx
 3 apps/web/app/dashboard/[eventId]/studio/playlist/_components/playlist-pick-row.tsx
 3 apps/web/app/dashboard/[eventId]/studio/playlist/_components/playlist-slot-section.tsx
@@ -241,11 +239,9 @@
 1 apps/web/app/papic/guest/_components/papic-guest-capture.tsx
 2 apps/web/app/papic/order/[token]/page.tsx
 1 apps/web/app/signup/page.tsx
-2 apps/web/app/signup/you/_components/you-card.tsx
 1 apps/web/app/tour/_components/tour-chat-thread.tsx
 1 apps/web/app/tour/budget/_components/tour-budget-planner.tsx
 1 apps/web/app/tour/seating/_components/find-your-seat.tsx
-2 apps/web/app/vendor-dashboard/_components/branch-manager.tsx
 2 apps/web/app/vendor-dashboard/_components/overview-sections.tsx
 1 apps/web/app/vendor-dashboard/_components/video-links-editor.tsx
 4 apps/web/app/vendor-dashboard/activities/questions-section.tsx

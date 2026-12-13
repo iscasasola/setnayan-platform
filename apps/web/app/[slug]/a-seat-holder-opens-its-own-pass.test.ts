@@ -44,7 +44,6 @@ test('a signed-in account with NO seat here still gets the invite-link message',
   assert.equal(resolveGuestViewer({ eventId: EVENT, cookie: elsewhere, seat: null }).kind, 'anonymous');
 
   for (const [rel, words] of [
-    ['app/[slug]/find-my-table/page.tsx', 'Find your table is part of your personal invitation.'],
     ['app/[slug]/seat/page.tsx', 'Your seat pass is part of your personal invitation.'],
   ] as const) {
     const src = code(rel);

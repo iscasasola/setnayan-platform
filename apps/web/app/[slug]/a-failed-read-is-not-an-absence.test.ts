@@ -95,8 +95,6 @@ const SOFT: Record<string, string> = {
   //  "Couldn’t load your seat", never "Not yet assigned"; app/dashboard/[eventId]/dashboard-reads-are-honest.test.ts #34.)
   'welcome/page.tsx · guests · primary':
     'the inviting guest\'s NAME for one line of copy; unread, the line says "the inviting guest" — a plainer word, not a claim that nobody invited them',
-  'seat/page.tsx · guest_checkins · checkin':
-    'the "arrived" flourish on the pass; unread, the pass draws as not-yet-arrived, which changes no fact the guest acts on',
   'everyone/page.tsx · event_members · data':
     'whether the reader is a host: an absence DENIES here (the rest of the guest list stays hidden) — failing closed is correct',
 };

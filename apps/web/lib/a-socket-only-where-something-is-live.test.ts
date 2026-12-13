@@ -93,11 +93,8 @@ const LAYOUT_MAY_REACH: Record<string, { why: string; gateFile: string; gate: Re
     gateFile: 'lib/unread-polls.ts',
     gate: /if \(!live\) return pollEnvelope\(\{ supabase, onValue \}\);/,
   },
-  'app/_components/demo-session/use-demo-channel.ts': {
-    why: "the home page's Papic demo overlay — a channel only while the overlay is open with a paired session",
-    gateFile: 'app/_components/home/papic-demo-overlay.tsx',
-    gate: /useDemoChannel\(\s*current === 'papic-demo' && pair \? pair\.sessionId : ''/,
-  },
+  // ('app/_components/demo-session/use-demo-channel.ts' left 6 Dec 2026: the Papic demo pop-up the chrome mounted is
+  // retired — owner "remove pop-up"; the channel now opens only on /papic and /papic/try, which are pages.)
   'lib/demo-webrtc.ts': {
     why: "the home page's Panood demo overlay — cameras only while the overlay is open with a minted session",
     gateFile: 'app/_components/home/panood-demo-overlay.tsx',

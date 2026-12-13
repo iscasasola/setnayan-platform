@@ -146,10 +146,10 @@ describe('the one table is the ruling', () => {
     for (const k of ['papic', 'event_plus', 'event_pro', 'event_ultra', 'fee_waiver'] as const) assert.ok(GRANTABLE_KINDS.has(k), k);
   });
 
-  it('Papic 1000 / 3000 are named by the catalogue CODES the app already sells under those names — never a size', () => {
+  it('the Gold / Ruby packs are named by the catalogue CODES the app sells as Papic Medium / Papic Large — never a size', () => {
     const byName = (n: string) => IAP_PRODUCTS.find((p) => p.appStoreName === n)?.serviceKey;
-    assert.equal(byName('Papic 1000'), PAPIC_PACK_CODE.papic_1000);
-    assert.equal(byName('Papic 3000'), PAPIC_PACK_CODE.papic_3000);
+    assert.equal(byName('Papic Medium'), PAPIC_PACK_CODE.papic_1000);
+    assert.equal(byName('Papic Large'), PAPIC_PACK_CODE.papic_3000);
   });
 
   it('the monthly awards, Verified, and every shop ladder counted (Invites since #7891)', () => {

@@ -32,6 +32,7 @@
 import { cardRecordRatingFromTrusted, milestonesFor } from '@/lib/service-card-record';
 import { yearsInBusiness } from '@/lib/vendor-experience';
 import { stepGlyph, tierForStep, type TierKey } from '@/lib/badge-tiers';
+import { routes } from '@/lib/routes';
 
 /** `reward` = a tracker row for a badge that pays a reward but wears no pill yet (`lib/badge-rewards.ts`). */
 export type ShopBadgeKind = 'verified' | 'milestone' | 'rating' | 'years' | 'award' | 'reward';
@@ -222,7 +223,7 @@ export const TRACKER_DOORS = {
   asking: '/vendor-dashboard/customers?lane=waiting#customers',
   /** Customers › People filtered to "Done" — the couples whose day is finished, each with their chat. */
   finished: '/vendor-dashboard/customers?lane=finished#customers',
-  verify: '/vendor-dashboard/verify',
+  verify: routes.vendorDashboard.verify(),
   details: '/vendor-dashboard/profile',
 } as const;
 

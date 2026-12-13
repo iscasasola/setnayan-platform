@@ -43,7 +43,7 @@ export type PrintSettingsSection = { key: string; title: string; line?: string; 
 /** The prototype's group heading (`.gh`) — small capitals on the warm page, its line at the right. */
 function SettingsHead({ title, line }: { title: string; line?: string }) {
   return (
-    <p className="flex items-baseline gap-2 border-b border-ink/10 bg-[color-mix(in_srgb,rgb(var(--color-gild))_9%,rgb(var(--color-cream)))] px-[22px] pb-2 pt-[18px] text-[10px] font-semibold uppercase tracking-[0.2em] text-ink/55">
+    <p className="flex items-baseline gap-2 border-b border-ink/10 bg-[color-mix(in_srgb,rgb(var(--color-gild))_9%,rgb(var(--color-cream)))] px-[22px] pb-2 pt-[18px] text-sn-sm font-semibold text-ink/60">
       {title}
       {line ? <small className="ml-auto text-[11px] font-medium normal-case tracking-normal text-ink/50">{line}</small> : null}
     </p>

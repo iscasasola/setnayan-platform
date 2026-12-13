@@ -80,7 +80,9 @@ test('A2-B2: Home’s Shop part is "couldn’t read" for a refused shops read �
   assert.equal(unihomeShopBeforeRead({ shopsMeasured: true, context: ctx([{ name: 'Lola’s Kakanin', logoUrl: null }]) })?.kind, 'helper');
   // …and the measurement reaches it: the switcher's normal return carries the roles read's own answer.
   assert.match(src('app/_components/account-switcher/get-switcher-data.ts'), /shopsMeasured: roles\.shopsMeasured,/);
-  assert.match(src('app/_components/account-switcher/get-switcher-data.ts'), /shopsMeasured: false,/, 'and the throw path');
+  // The throw path's answer is built in its own file since the My Home walk (8 Dec 2026, F1): `switcherReadFailed`.
+  assert.match(src('app/_components/account-switcher/get-switcher-data.ts'), /return switcherReadFailed\(userId,/, 'and the throw path');
+  assert.match(src('app/_components/account-switcher/switcher-read-failed.ts'), /shopsMeasured: false,/, 'and the throw path');
   assert.match(src('lib/unihome.server.ts'), /const early = unihomeShopBeforeRead\(switcher\);/);
 });
 

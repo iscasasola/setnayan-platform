@@ -9,6 +9,7 @@ import { decideSuggestion, NOTHING_CHANGED } from './schedule-suggestion-decide.
 import { answerNote, askedAsFor, askNote } from './schedule-ask';
 import { postThreadSystemLine } from './chat-system-line.server';
 import { timeAskLine } from './schedule-time-ask';
+import { routes } from '@/lib/routes';
 
 /**
  * 🗓 THE HOST — OR THE COORDINATOR — ASKS A BOOKED SUPPLIER TO CHANGE THEIR TIMES; THE SUPPLIER ANSWERS (owner
@@ -108,7 +109,7 @@ export async function askSupplierToChange(
         type: 'schedule_ask',
         title: `${askedAs === 'coordinator' ? 'The coordinator' : 'The host'} asks you to move “${moment}” to ${clock}`,
         body: askNote(String(fd.get('note') ?? ''), clock).slice(0, 200),
-        relatedUrl: `/vendor-dashboard/clients/${eventId}?tab=schedule`,
+        relatedUrl: `${routes.vendorDashboard.clients.detail(eventId)}?tab=schedule`,
       });
     }
   } catch (e) {

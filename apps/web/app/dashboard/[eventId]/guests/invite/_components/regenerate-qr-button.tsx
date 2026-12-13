@@ -17,7 +17,7 @@ import { regenerateInviteQr } from '../actions';
  *
  * Local to the Invite stage (kept out of a shared module to avoid a
  * cross-feature import per [[project_setnayan_app_linking_contract]]); mirrors
- * the InviteLink co-location. After a successful rotation the server component
+ * the invite card co-location (the one QrCard since Phase 8 · Host 1). After a successful rotation the server component
  * re-renders the new QR + link from the rotated token — in the action's own
  * answer (`regenerateInviteQr` revalidates this page), so nothing refreshes here.
  */

@@ -44,6 +44,9 @@ import { inviteReplyPath } from '@/lib/invite-arrival';
  */
 export const PASS_ANCHOR = 'site-pass';
 
+/** 🎫 The day's one button when the guest has a pass (owner 2026-12-07, drawing C2). */
+export const DAY_OF_PASS_LABEL = 'Show my QR';
+
 /**
  * The reply SHEET's anchor (`RSVP_SHEET_ANCHORS` in rsvp-sheet-state.ts pins that it opens).
  *
@@ -86,6 +89,26 @@ export type ArrivalActionInput = {
    * OPTIONAL and absent = open, so every caller written before it is unchanged.
    */
   replyOpen?: boolean;
+  /**
+   * 📸 Where "See the photos" lands after the day. Absent: the page's Memories anchor, as shipped. NULL: the page
+   * draws no photos for this reader (a recap not yet published to them, or with no photos), so there is no
+   * "See the photos" — never a button to an anchor that is not on the page (walk fault F2, 8 Dec 2026).
+   */
+  photosHref?: string | null;
+  /**
+   * 🗓 Where "Today's programme" goes for a guest with no pass, on the day. `null`: nowhere — the tabbed day draws its
+   * programme as Now · Next right under this spot (the day template, 8 Dec 2026), and `#site-details` is not on that
+   * page (a dead press, found in the build's own render). Absent: the one-page `#site-details`, as before.
+   */
+  programmeHref?: string | null;
+  /**
+   * 🗓 IS THE PAGE ON THE DAY? The page's own answer (`pageStage === 'event'`, the one clock — or a test event's forced
+   * `?phase=event`), which outranks the calendar compare below when given: the ticket strip then shows whenever the
+   * page draws the day, and never otherwise (#8907 review 2). Without it a forced day on a test event drew no ticket
+   * (its date is not today, or unset), and the second day of a multi-day event read as "after". Absent = the dates
+   * decide, as before.
+   */
+  onTheDay?: boolean;
 };
 
 function isIsoDay(v: string | null | undefined): v is string {
@@ -113,7 +136,7 @@ export function actionOpensReply(action: ArrivalAction | null): boolean {
  * True only when the page's one action is the ASK (a reply still owed, before
  * the day) AND the reply sheet is on the page to open (`replyOpen` =
  * `plan.rsvpShouldRender`), so the button can never point at nothing. On the
- * day the action is "Show your ticket", so an unreplied guest who turns up
+ * day the action is "Show my QR", so an unreplied guest who turns up
  * keeps their ticket at the door. A plus-one keeps theirs too: their bringer
  * holds the seat, exactly as the landing shows it full (`landingTicketOf`).
  */
@@ -147,29 +170,34 @@ function arrivalActionOf(input: ArrivalActionInput): ArrivalAction | null {
   const today = isIsoDay(input.today) ? input.today.slice(0, 10) : null;
 
   // String comparison, both sides YYYY-MM-DD in Manila. See the file note.
-  const isToday = day !== null && today !== null && today === day;
-  const isAfter = day !== null && today !== null && today > day;
+  const isToday = input.onTheDay ?? (day !== null && today !== null && today === day);
+  const isAfter = !isToday && day !== null && today !== null && today > day;
 
   if (isToday && rsvp !== 'declined') {
     return input.hasPass
       ? {
-          label: 'Show your ticket',
+          // 🎫 "Show my QR" (owner 2026-12-07, the approved day-of drawing C2): the
+          // button on Live's ticket strip — the guest's own words, the code they show.
+          label: DAY_OF_PASS_LABEL,
           href: `/${input.slug}#${PASS_ANCHOR}`,
           // ✂ No explainer under it (owner 2026-10-03, "too much going on";
           // BUILD_PROMPTS rule 13: no small grey explainer captions).
           note: null,
           kind: 'day-of',
         }
-      : {
+      : input.programmeHref === null
+        ? null
+        : {
           label: 'Today’s programme',
-          href: `/${input.slug}#${SITE_MENU_ANCHORS.details}`,
+          href: input.programmeHref ?? `/${input.slug}#${SITE_MENU_ANCHORS.details}`,
           note: null,
           kind: 'day-of',
         };
   }
 
   if (isAfter) {
-    return { label: 'See the photos', href: `/${input.slug}#${SITE_MENU_ANCHORS.gallery}`, note: null, kind: 'after' };
+    if (input.photosHref === null) return null;
+    return { label: 'See the photos', href: input.photosHref ?? `/${input.slug}#${SITE_MENU_ANCHORS.gallery}`, note: null, kind: 'after' };
   }
 
   /* ☝ ONE CONTROL, NOT TWO TO ONE PLACE (owner 2026-10-03, on the live hub:

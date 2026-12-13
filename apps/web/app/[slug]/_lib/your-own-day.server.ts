@@ -29,9 +29,9 @@ import { readShownTableNames } from '@/lib/table-auto-name.server';
  * ── A REFUSED QUERY IS AN ABSENCE ──────────────────────────────────────────
  * PostgREST answers a phantom column, a stale enum or a missing grant with
  * `{ data: null, error }` and never throws. Every read below therefore checks
- * `error` as well as catching — and every failure arm returns the EMPTY shape,
- * so a broken read shows a guest less of their own day and never somebody
- * else's.
+ * `error` as well as catching — and every failure arm returns null, so a
+ * broken read shows a guest less of their own day and never somebody else's,
+ * and `unread` tells the panel to say it could not read rather than "nothing".
  */
 
 import { guestsMaySeeSeatsFor } from '@/lib/guests-may-see-seats';
@@ -83,6 +83,11 @@ export type YourOwnDay = {
    * `entourage-you.tsx`). Shown back only to them, like their table. Absent / null for everyone else.
    */
   guestId?: string | null;
+  /**
+   * 🧾 A read of theirs was REFUSED (not "nothing of yours"): the panel says it could not read their day and offers
+   * Try again, instead of telling a guest who was there that nothing of theirs reached the event.
+   */
+  unread?: boolean;
 };
 
 const EMPTY: YourOwnDay = {
@@ -124,7 +129,15 @@ export async function loadYourOwnDay(eventId: string): Promise<YourOwnDay> {
     loadTable(admin, eventId, guestId),
   ]);
 
-  return { signedIn: true, appearsIn, shot, said, tableLabel, guestId };
+  return {
+    signedIn: true,
+    appearsIn: appearsIn ?? [],
+    shot: shot ?? [],
+    said: said ?? [],
+    tableLabel,
+    guestId,
+    unread: appearsIn === null || shot === null || said === null,
+  };
 }
 
 /**
@@ -136,10 +149,10 @@ export async function loadYourOwnDay(eventId: string): Promise<YourOwnDay> {
  * again here would be a second opinion about the same question, and the two
  * would disagree the first time either was fixed.
  */
-async function loadAppearsIn(eventId: string, guestId: string): Promise<OwnDayItem[]> {
+async function loadAppearsIn(eventId: string, guestId: string): Promise<OwnDayItem[] | null> {
   try {
     const gallery = await getGuestLiveGallery(eventId, guestId, 24, { prefer: 'display' });
-    if (!gallery) return []; // the read FAILED — show less, never more
+    if (!gallery) return null; // the read FAILED — show less, never more, and say so
     return gallery.photos.map((p) => ({
       key: `${p.sourceTable}:${p.id}`,
       sourceTable: p.sourceTable,
@@ -148,7 +161,7 @@ async function loadAppearsIn(eventId: string, guestId: string): Promise<OwnDayIt
       url: p.url,
     }));
   } catch {
-    return [];
+    return null;
   }
 }
 
@@ -157,7 +170,7 @@ async function loadShot(
   admin: ReturnType<typeof createAdminClient>,
   eventId: string,
   guestId: string,
-): Promise<OwnDayItem[]> {
+): Promise<OwnDayItem[] | null> {
   try {
     const { data, error } = await admin
       .from('papic_guest_captures')
@@ -169,7 +182,7 @@ async function loadShot(
       .order('captured_at', { ascending: true })
       .limit(60);
     if (error) console.error('[supabase-error] app/[slug]/_lib/your-own-day.server.ts · from:papic_guest_captures.select', error);
-    if (error || !data) return [];
+    if (error || !data) return null;
     return data.map((r) => ({
       key: `papic_guest_captures:${r.capture_id as string}`,
       sourceTable: 'papic_guest_captures' as const,
@@ -184,7 +197,7 @@ async function loadShot(
       url: null,
     }));
   } catch {
-    return [];
+    return null;
   }
 }
 
@@ -201,7 +214,7 @@ async function loadSaid(
   admin: ReturnType<typeof createAdminClient>,
   eventId: string,
   guestId: string,
-): Promise<Array<{ key: string; id: string; body: string; atMs: number | null; namedPublicly: boolean }>> {
+): Promise<Array<{ key: string; id: string; body: string; atMs: number | null; namedPublicly: boolean }> | null> {
   try {
     const { data, error } = await admin
       .from('photo_messages')
@@ -215,7 +228,7 @@ async function loadSaid(
       .order('submitted_at', { ascending: true })
       .limit(20);
     if (error) console.error('[supabase-error] app/[slug]/_lib/your-own-day.server.ts · from:photo_messages.select', error);
-    if (error || !data) return [];
+    if (error || !data) return null;
     return data
       .map((r) => ({
         key: `msg:${String(r.message_id)}`,
@@ -226,7 +239,7 @@ async function loadSaid(
       }))
       .filter((r) => r.body.length > 0);
   } catch {
-    return [];
+    return null;
   }
 }
 

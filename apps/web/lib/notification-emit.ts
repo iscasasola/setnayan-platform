@@ -18,6 +18,7 @@ import { eventIdFromRelatedUrl } from '@/lib/notification-event-id';
 import { coupleSupplierEventSections } from '@/lib/couple-supplier-notices';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { REPLAY_GROUP_WINDOW_MS, alreadyRangForReplay, offlineReplayNow } from '@/lib/supplier-offline/replay-notices';
+import { routes } from '@/lib/routes';
 
 // 📱 WHICH NOTICE REACHES A PHONE, AND WHEN, IS NOT DECIDED HERE: every type has one
 // level in lib/push-levels.ts (owner 2026-10-31, "Yes, add them" — Urgent · Normal ·
@@ -635,7 +636,7 @@ export async function emitNotification(args: EmitNotificationArgs): Promise<void
             : [
                 // The type's OWN reason — never another mail's (lib/notification-email-reason.ts).
                 notificationEmailReason(type),
-                `Manage notifications: ${appUrl}/dashboard/profile`,
+                `Manage notifications: ${appUrl}${routes.dashboard.profile.index()}`,
               ]),
         ]
           .filter((line) => line !== null && line !== undefined)
@@ -682,15 +683,37 @@ export async function emitNotification(args: EmitNotificationArgs): Promise<void
     }
   }
 
+  // `args` carries `silent` (a muted chat) through; the defaults above are the ones the bell row got.
+  await pushForBellRow({ ...args, body, relatedUrl, eventId });
+}
+
+/**
+ * THE PHONE TWIN OF A BELL ROW ALREADY WRITTEN — the one push gate. `emitNotification` above calls it after its own
+ * insert; a SQL RPC that writes its bell rows itself in one transaction (`guest_send_day_message`, migration
+ * 20271382547823: a guest has no account, so the row is written by the RPC) hands its rows here, so the phone notice
+ * still asks the level and still goes through the one template. Never throws: a push failure never affects the row.
+ */
+export async function pushForBellRow(args: {
+  userId: string;
+  type: NotificationType;
+  title: string;
+  body: string | null;
+  relatedUrl: string | null;
+  eventId: string | null;
+  silent?: boolean;
+}): Promise<void> {
+  const { userId, type, title, body, relatedUrl, eventId } = args;
   // The phone notice: its level decides (lib/push-levels.ts) and the ONE template
   // writes it (lib/push-message.ts). A held notice is not lost — its bell row just
   // landed, and the 7 am release or the evening summary reads it
   // (lib/push-schedule.server.ts). A push failure never affects the bell row or
   // the email that already landed.
-  if (isAnyPushConfigured() && pushDecision(type, Date.now()) === 'send') {
-    // 🔕 A muted chat (lib/chat-mutes.ts): the bell row above has landed; the phone stays quiet.
-    if (args.silent === true) return;
-    try {
+  // 🛡 The level check sits INSIDE the try too (9 Dec 2026): this runs after a row is written, so nothing here may
+  // throw to the caller — a guest's message answered 500 after it landed would be sent again on their retry.
+  try {
+    if (isAnyPushConfigured() && pushDecision(type, Date.now()) === 'send') {
+      // 🔕 A muted chat (lib/chat-mutes.ts): the bell row above has landed; the phone stays quiet.
+      if (args.silent === true) return;
       // A reply counts the host's unread replies for its event and replaces the
       // last one on the lock screen; everything else is the bell row's twin.
       if (type === 'rsvp_received' && eventId) {
@@ -698,9 +721,9 @@ export async function emitNotification(args: EmitNotificationArgs): Promise<void
       } else {
         await sendPushForNotice({ userId, type, title, body, relatedUrl, eventId });
       }
-    } catch (e) {
-      console.error('[notifications] push-on-emit failed:', e);
     }
+  } catch (e) {
+    console.error('[notifications] push-on-emit failed:', e);
   }
 }
 

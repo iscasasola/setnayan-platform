@@ -62,6 +62,9 @@ export interface SignTierInput {
   tier: CaptureTier;
   contentType: string;
   sizeBytes: number;
+  /** How long the URL lives. Omitted (every web sign) = CAPTURE_PUT_TTL_SECONDS; only a background stage
+   *  (lib/papic-upload/stage.server.ts) passes APP_BACKGROUND_PUT_TTL_SECONDS. */
+  ttlSeconds?: number;
 }
 
 export type SignTierResult =
@@ -112,15 +115,16 @@ export async function signCaptureTierPut(
     return { ok: false, error: 'sign_failed' };
   }
 
+  const ttlSeconds = input.ttlSeconds ?? CAPTURE_PUT_TTL_SECONDS;
   try {
     const uploadUrl = await presignUploadUrl({
       bucket: BUCKET,
       key: stagingKey,
       contentType,
       sizeBytes: input.sizeBytes,
-      ttlSeconds: CAPTURE_PUT_TTL_SECONDS,
+      ttlSeconds,
     });
-    return { ok: true, uploadUrl, ref, expiresInSeconds: CAPTURE_PUT_TTL_SECONDS };
+    return { ok: true, uploadUrl, ref, expiresInSeconds: ttlSeconds };
   } catch (err) {
     console.error('[papic-upload] presign failed', err instanceof Error ? err.message : err);
     return { ok: false, error: 'sign_failed' };

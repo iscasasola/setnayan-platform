@@ -251,6 +251,7 @@ import { isRelationshipWorkspaceEnabled } from '@/lib/relationship-workspace-fla
 // "confirm received" + review prompt inside the shell (flag-ON only). Reuses the
 // same actions + review-state logic the standalone /review page uses.
 import { reviewState, type ReviewState } from '@/lib/completion-handshake';
+import { withSupplierPart } from '@/lib/supplier-took-part';
 import { coupleConfirmReceived, coupleReportNonDelivery } from '../review/actions';
 import { DEPOSIT_DISPUTE_COLUMNS } from '@/lib/payment-refusal';
 import { resolveBudgetVisibility } from '@/lib/budget-visibility';
@@ -1278,7 +1279,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   // never a bare read of the column (DEPOSIT-TRUTH, 2026-09-19).
   const paidSoFarPhp = vendorBudgetSummary
     ? vendorBudgetSummary.paidTotal
-    : paidToVendorPhp([], ev.deposit_paid_php);
+    : paidToVendorPhp([], ev.deposit_paid_php, ev.marketplace_vendor_id != null);
   const paidSoFarFormatted = paidSoFarPhp > 0 ? formatPHP(paidSoFarPhp) : null;
 
   // 3-line total = Service + Transport + Food allowance (the Costing form).
@@ -2826,15 +2827,13 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
       customer_confirmed_received_at: string | null;
     } | null;
     if (compl) {
-      coupleHandshake = reviewState(
-        {
-          status: ev.status,
-          completion_status: compl.completion_status,
-          service_marked_complete_at: compl.service_marked_complete_at,
-          customer_confirmed_received_at: compl.customer_confirmed_received_at,
-        },
-        (evtRow as { event_date?: string | null } | null)?.event_date ?? null,
+      const handshakeDate = (evtRow as { event_date?: string | null } | null)?.event_date ?? null;
+      const { rows: handshakeRows } = await withSupplierPart(
+        createAdminClient(),
+        [{ vendor_id: ev.vendor_id, status: ev.status, ...compl }],
+        () => handshakeDate,
       );
+      coupleHandshake = reviewState(handshakeRows[0]!, handshakeDate);
     }
   }
 

@@ -2,6 +2,7 @@
  * Final check, area 1, batch a1-a6-doors: buttons that landed a stranger in the wrong place, and search hygiene for
  * utility pages. Every source check strips comments first.
  */
+import { legacyRedirectTarget } from './legacy-redirects';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
@@ -95,9 +96,8 @@ test('A1-160 · sign-in pages and the API reference stay out of search', () => {
   }
   assert.match(src('app/signup/you/page.tsx'), /robots: \{ index: false/);
   assert.match(src('app/reset-password/page.tsx'), /robots: \{ index: false/);
-  const api = src('app/api/v1/page.tsx');
-  assert.match(api, /robots: \{ index: false, follow: false \}/);
-  assert.match(api, /canonical: '\/api\/v1'/);
+  // 6 Dec 2026 (B4): /api/v1 never renders — it is a 308 from the one middleware list, so there is no page to index.
+  assert.equal(legacyRedirectTarget('/api/v1'), '/dashboard');
   const sitemap = src('app/sitemap-static.xml/route.ts');
   assert.doesNotMatch(sitemap, /path: '\/(login|signup)'/, 'a noindex page is not in the sitemap');
 });

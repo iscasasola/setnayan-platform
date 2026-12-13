@@ -103,7 +103,18 @@ async function candidates(): Promise<Candidate[]> {
  * the same way lib/gate-writers.ts strips comments before looking: a guard in
  * this repo has been satisfied by prose about the column four separate times.
  */
-async function writtenBySqlFunction(): Promise<Set<string>> {
+async function writtenBySqlFunction(opts: { tableAware?: boolean } = {}): Promise<Set<string>> {
+  // The bare assignment match is TABLE-BLIND: `consent_to_public = false` in an UPDATE of papic_guest_captures
+  // also credits papic_photos.consent_to_public, which no function writes (measured 6 Dec 2026, when
+  // papic_set_guest_share_choice landed). `tableAware` also requires the function to name the table, or to be a
+  // trigger's `NEW.col :=` stamp (a trigger body never names its table). Only the STALE-LINE check uses it: a
+  // baseline line is deleted only when its own table is written. The unreachable check keeps the table-blind
+  // match, because the table-aware one drops 43 columns at once (re-measure before switching it over).
+  const assign = opts.tableAware
+    ? `(fn.prosrc ~ ('(?n)^[^-]*\\m' || cand.col || '\\M\\s*:?=(?:[^=]|$)')
+          AND (fn.prosrc ~* ('\\m' || cand.tbl || '\\M')
+               OR fn.prosrc ~ ('(?n)^[^-]*\\mNEW\\.' || cand.col || '\\M\\s*:?=')))`
+    : `fn.prosrc ~ ('(?n)^[^-]*\\m' || cand.col || '\\M\\s*:?=(?:[^=]|$)')`;
   const { rows } = await db.query<{ k: string }>(`
     WITH cand AS (
       SELECT c.relname AS tbl, a.attname AS col
@@ -122,7 +133,7 @@ async function writtenBySqlFunction(): Promise<Set<string>> {
       FROM cand
      WHERE EXISTS (
        SELECT 1 FROM fn
-        WHERE fn.prosrc ~ ('(?n)^[^-]*\\m' || cand.col || '\\M\\s*:?=(?:[^=]|$)')
+        WHERE ${assign}
            OR fn.prosrc ~* ('insert\\s+into\\s+(public\\.)?' || cand.tbl || '\\M[^;]*\\m' || cand.col || '\\M')
      )
   `);
@@ -215,7 +226,7 @@ test('the baseline does not accumulate lines for columns that are now fine', asy
   // otherwise the file grows into a list nobody reads and the next real finding
   // hides among the stale entries.
   const cands = await candidates();
-  const sqlWritten = await writtenBySqlFunction();
+  const sqlWritten = await writtenBySqlFunction({ tableAware: true });
   const live = new Set(cands.map(({ tbl, col }) => `${tbl}.${col}`));
   const baseline = readBaseline();
 

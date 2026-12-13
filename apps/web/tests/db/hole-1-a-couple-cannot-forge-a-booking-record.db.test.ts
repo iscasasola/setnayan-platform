@@ -209,7 +209,15 @@ test('STILL WORKS · save from Find → book it yourself → hand-over → rever
   const id = ins.rows[0]!.vendor_id;
   // finalizeVendor / chat "book" (lock handshake flag off): contracted + linked to its own shop.
   await db.query(`UPDATE public.event_vendors SET status = 'contracted', linked_vendor_profile_id = $2 WHERE vendor_id = $1`, [id, shop]);
-  // acknowledgeHandover → delivered.
+  // acknowledgeHandover → delivered. The real flow acknowledges a hand-over
+  // the supplier sent (a booking_handovers row, written server-side), and only
+  // then advances the status — 20271384371144 requires the supplier's part.
+  await reset();
+  await db.query(
+    `INSERT INTO public.booking_handovers (event_vendor_id, event_id, vendor_profile_id, kind, payload) VALUES ($1, $2, $3, 'signoff', 'All done')`,
+    [id, eventId, shop],
+  );
+  await asCouple(couple);
   await db.query(`UPDATE public.event_vendors SET status = 'delivered' WHERE vendor_id = $1`, [id]);
   // revertVendorToConsidering: clears the link.
   await db.query(`UPDATE public.event_vendors SET status = 'considering', linked_vendor_profile_id = NULL WHERE vendor_id = $1`, [id]);

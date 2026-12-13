@@ -50,6 +50,7 @@ import { forwardTile } from '@/lib/taxonomy';
 import { COUPLE_COMMISSION_PROMISE } from '@/lib/commission-promise';
 import { formatCount } from '@/lib/format-number';
 import { BRAND_OG_IMAGES } from '@/lib/brand-og';
+import { jsonLdText } from '@/lib/json-ld';
 
 const SITE_URL = (process.env.NEXT_PUBLIC_APP_URL ?? 'https://www.setnayan.com').replace(/\/$/, '');
 
@@ -283,7 +284,7 @@ export async function SupplierLanding({ params }: { params: LandingParams }) {
 
   return (
     <main className="min-h-dvh bg-page">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(jsonLd) }} />
       <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
         <nav aria-label="Breadcrumb" className="text-sm text-ink/60">
           <Link href="/suppliers" className="underline-offset-4 hover:underline">Suppliers</Link>

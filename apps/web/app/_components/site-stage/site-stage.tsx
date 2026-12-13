@@ -465,7 +465,11 @@ function InfoTip({ label, children }: { label: string; children: ReactNode }) {
         aria-expanded={open}
         aria-describedby={id}
         onClick={() => setOpen((v) => !v)}
-        onMouseEnter={() => setOpen(true)}
+        // 👆 Hover opens it for a MOUSE only: a finger's tap also fires an enter, which opened the tip and the click
+        // that followed closed it again (a dead tap) — or, on iOS, the tap was spent on the hover.
+        onPointerEnter={(e) => {
+          if (e.pointerType === 'mouse') setOpen(true);
+        }}
         onBlur={() => setOpen(false)}
         className="sn-press sn-press-ring sn-dot-btn inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-white/25 text-[10px] font-semibold leading-none text-[#B6B9BE] transition-all duration-sn-control ease-sn hover:border-[#CBA766] hover:text-[#CBA766] aria-expanded:border-[#CBA766] aria-expanded:text-[#CBA766]"
       >

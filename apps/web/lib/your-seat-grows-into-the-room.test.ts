@@ -143,10 +143,13 @@ test('8 · both views walk them to their seat; the 3D view follows from behind t
   assert.match(read('app/[slug]/find-seat/_components/your-seat.tsx'), /walk=\{1\} \/>/);
   assert.equal((read('app/[slug]/seat/page.tsx').match(/<WayfindingMap [^>]*walk=\{1\} \/>/g) ?? []).length, 2, 'the seat pass’s maps do not walk');
   const venue = read('app/[slug]/venue/_components/guest-venue-3d.tsx');
-  assert.match(venue, /rest=\{\(\) =>\s*chase \? chaseEye\(entrance, chase\.dir, room, entrance\)/, 'the glide does not land behind them at the door');
-  assert.match(venue, /restTarget=\{chase \? \(\) => chaseAim\(entrance, chase\.dir\) : undefined\}/);
-  assert.match(venue, /<ChaseCam key=\{walkFrom\} posRef=\{walkerPosRef\} door=\{entrance\}/, 'the camera does not follow the walk');
-  assert.match(venue, /embedded && !reduced && seatTarget \? \{ dir: chaseDirFrom\(entrance, seatTarget\) \}/, 'the chase runs on /venue or under reduced motion');
+  // The door they walk in by: the entrance — or, past a closed section airwall, a door on their seat's side (`walkInFrom`).
+  assert.match(venue, /const parts3D = useMemo\(\(\) => venueParts3D\(floor\.venueParts, room\), \[floor\.venueParts, room\]\);/);
+  assert.match(venue, /const walkDoor = useMemo\(\s*\(\) => \(seatTarget \? walkInFrom\(parts3D, entrance, seatTarget\) : entrance\)/, 'the walk does not start at the entrance');
+  assert.match(venue, /rest=\{\(\) =>\s*chase \? chaseEye\(walkDoor, chase\.dir, room, walkDoor\)/, 'the glide does not land behind them at the door');
+  assert.match(venue, /restTarget=\{chase \? \(\) => chaseAim\(walkDoor, chase\.dir\) : undefined\}/);
+  assert.match(venue, /<ChaseCam key=\{walkFrom\} posRef=\{walkerPosRef\} door=\{walkDoor\}/, 'the camera does not follow the walk');
+  assert.match(venue, /embedded && !reduced && seatTarget \? \{ dir: chaseDirFrom\(walkDoor, seatTarget\) \}/, 'the chase runs on /venue or under reduced motion');
   // Owner, 5 Dec 2026: "the camera must move with the avatar" — every walk, and no touch stops it.
   assert.doesNotMatch(venue, /addEventListener\('pointerdown'/, 'a touch stops the camera following the walk');
   assert.match(venue, /const walking = still\.current < CHASE\.stillS;/, 'the camera follows only the first walk');
@@ -185,4 +188,20 @@ test('10 · the YOU pin never sits on another table’s name; a short table’s 
   assert.match(map, /data-you-pin=\{pin\}/);
   assert.match(map, /return youPinSide\(q, others, room \? room\.w \/ room\.d : 4 \/ 3\);/);
   assert.match(map, /\[overflow-wrap:anywhere\] \[hyphens:auto\] \$\{shape === 'sweetheart' \? 'text-\[0\.625rem\]' : 'text-xs'\}/, '"Sweetheart" is cut to "Sweetl" again');
+});
+
+test('11 · the seat picture reads every column the map draws — the hall’s sections and the truss among them', () => {
+  // Drawing `seat_plan_venue_parts_2026-12-05`: sections and the truss are drawn on "the guest's map". The map's room
+  // (`roomShapeOf`) is fed by ONE select, shared by /find-seat and the hub's Your table: a column it reads that the select
+  // does not name arrives undefined, and the map silently draws no section and no truss — no error anywhere.
+  const select = /const SEAT_VIEW_AND_ROOM = '([^']+)';/.exec(read('lib/your-seat-picture.server.ts'))?.[1];
+  assert.ok(select, 'the seat picture no longer names its columns in SEAT_VIEW_AND_ROOM');
+  const named = new Set(select.split(',').map((c) => c.trim()));
+  for (const c of ['hall_sections', 'trusses']) assert.ok(named.has(c), `the seat picture does not read ${c}`);
+  const room = read('lib/your-seat-room.ts');
+  const body = room.slice(room.indexOf('export function roomShapeOf'), room.indexOf('export function venueSceneUrl'));
+  const reads = [...new Set([...body.matchAll(/\brow\.([a-z_]+)/g)].map((m) => m[1]!))];
+  assert.ok(reads.includes('hall_sections') && reads.includes('trusses'), 'the map no longer reads the sections or the truss');
+  const missing = reads.filter((c) => !named.has(c));
+  assert.deepEqual(missing, [], `the map reads columns the seat picture never selects: ${missing.join(', ')}`);
 });

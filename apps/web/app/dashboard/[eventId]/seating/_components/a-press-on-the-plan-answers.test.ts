@@ -69,5 +69,7 @@ test('2 · a joined set’s seat count moves at the press, and its signs wait wh
 test('3 · before editing, a tap on the Stage (or any part) asks for the lock — never nothing', () => {
   const run = editor.slice(editor.indexOf('const runTap = ('), editor.indexOf('const runTap = (') + 4000);
   assert.doesNotMatch(run, /if \(tap\.kind === 'table'\) touchTakes\(\);/, 'only a table’s first touch takes the lock again');
-  assert.match(run, /if \(!canEdit\) \{\s*if \(!\(roomOnly && tap\.kind === 'booth'\)\) touchTakes\(\);\s*return;\s*\}/);
+  // Every part's first tap asks for the lock (a 2D supplier spot is tapped to look at, so it alone does not); while the
+  // lock is on its way the tap also picks what it touched (owner 8 Dec 2026, "inconsistency when tapping an element").
+  assert.match(run, /if \(!canEdit\) \{\s*if \(roomOnly && tap\.kind === 'booth'\) return;[\s\S]{0,600}?const coming = lockTakeable\(\);\s*touchTakes\(\);\s*if \(!coming \|\| pickedId \|\| pickedGroupId \|\| linkFrom \|\| swapFrom\) return;\s*if \(tap\.kind === 'table'\) return selectTable\(tap\.id\);/);
 });

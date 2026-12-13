@@ -13,6 +13,7 @@ import {
 // Shared admin gate (require-admin.ts) — identical contract to the local
 // requireAdmin this file used to duplicate (login redirect · Forbidden throw).
 import { requireAdminAction as requireAdmin } from '@/lib/admin/require-admin';
+import { routes } from '@/lib/routes';
 function nullIfBlank(raw: FormDataEntryValue | null): string | null {
   if (typeof raw !== 'string') return null;
   const t = raw.trim();
@@ -121,7 +122,7 @@ export async function resolveFlag(formData: FormData) {
         body:
           notes ??
           `An admin reviewed your flag and applied the following resolution: ${FLAG_STATUS_LABEL[newStatus]}.`,
-        relatedUrl: `/dashboard/${updated.event_id as string}/disputes`,
+        relatedUrl: routes.dashboard.disputes(updated.event_id as string),
       });
     } catch (e) {
       console.error('[force-majeure] couple notification failed:', e);

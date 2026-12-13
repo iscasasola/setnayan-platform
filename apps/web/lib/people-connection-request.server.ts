@@ -6,6 +6,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { emitNotification } from '@/lib/notification-emit';
 import { layerForRelation, type ConnectionRelation } from '@/lib/people-connections';
 import { connectionRequestSentence, firstNameOf, normalizeEmail } from '@/lib/people-add';
+import { routes } from '@/lib/routes';
 
 type SupabaseServer = Awaited<ReturnType<typeof createClient>>;
 
@@ -91,7 +92,7 @@ export async function requestConnection(input: {
       fromEvent ? { name: fromEvent.name, type: fromEvent.type } : null,
     ),
     body: 'Open your people to accept or decline. Nothing connects until you say so.',
-    relatedUrl: '/dashboard?seg=people',
+    relatedUrl: `${routes.dashboard.index()}?seg=people`,
     // 📍 A request sent FROM an event says that event on the bell row (owner 2026-11-13, the notification place).
     // The link stays the People page; the event rides `event_id`, since `/dashboard?seg=people` names none.
     eventId: fromEvent?.eventId ?? null,

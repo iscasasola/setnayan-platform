@@ -56,6 +56,7 @@ import {
   type SendPhotoShareInput,
   type ShareResult,
 } from '@/lib/couple-photo-share';
+import { routes } from '@/lib/routes';
 
 export async function couplePhotoShare(req: CouplePhotoShareRequest): Promise<CouplePhotoShareReply> {
   switch (req.op) {
@@ -309,7 +310,7 @@ async function answerCouplePhoto(shareId: string, approve: boolean): Promise<Ans
       type: 'couple_photo_answered',
       title: answeredNoticeTitle(name, approve),
       body: approve ? 'It shows there with your credit line. You can take it back at any time.' : null,
-      relatedUrl: `/dashboard/${r.event_id}/studio/mood-board`,
+      relatedUrl: routes.dashboard.addOns.moodBoard.index(r.event_id),
     });
   }
   revalidatePath('/vendor-dashboard/shop');

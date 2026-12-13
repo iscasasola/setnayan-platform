@@ -82,7 +82,7 @@ test('3 · the detector flags a carried read that is not wrapped, and passes a w
 
 test('3 · every [eventId] page asks the dashboard\'s one event read for the columns it already carries', () => {
   const files = walk(join(ROOT, 'app/dashboard/[eventId]'));
-  assert.ok(files.length > 100, `anti-vacuity: walked ${files.length} pages`);
+  assert.ok(files.length > 90, `anti-vacuity: walked ${files.length} pages`);
   const offenders = files
     .map((f) => relative(ROOT, f))
     .filter((f) => !WAITING.has(f))

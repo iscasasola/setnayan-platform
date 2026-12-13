@@ -25,6 +25,8 @@
  *       Maker or no Maker; the `pa3d` key survives; the seat plan still opens
  *       its 3D view, and `/plan3d` forwards there.
  */
+import { guestsViewHref } from './guests-views';
+import { legacyRedirectTarget } from './legacy-redirects';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -374,5 +376,6 @@ test('the seat plan still opens the 3D view, and /plan3d forwards to it (R4)', (
   assert.match(editor, /<SeatingViewSegment\b/, 'the 2D seat plan lost its List · 2D · 3D segment');
   assert.match(frame, /key:\s*'3d',\s*label:\s*'3D'/, 'the segment lost its 3D option');
   assert.doesNotMatch(lab, /\/plan3d`/, 'the 3D view still links the retired control centre — it forwards to Seats’ 3D room');
-  assert.match(src('app/dashboard/[eventId]/plan3d/page.tsx'), /redirect\(guestsViewHref\(eventId, 'seats', \{ seat: '3d' \}\)\)/);
+  // 6 Dec 2026 (B4): /plan3d is a row of the middleware list, landing exactly where guestsViewHref says.
+  assert.equal(legacyRedirectTarget('/dashboard/E1/plan3d'), guestsViewHref('E1', 'seats', { seat: '3d' }));
 });

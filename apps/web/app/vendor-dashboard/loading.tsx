@@ -14,10 +14,9 @@ export default function VendorLoading() {
   return (
     <div className="mx-auto w-full max-w-xl px-4 py-4 sm:px-6 sm:py-10">
       <Screen label="Loading Today" className="space-y-0">
-        {/* The date · the title ("5 things to do"). */}
-        <div className="space-y-2 pt-1">
-          <Sk className="h-3 w-20 rounded" />
-          <Sk className="h-7 w-48 max-w-full rounded-md" />
+        {/* The date · the day's sentence ("5 things to do"), one line — no title row (owner 11 Dec 2026). */}
+        <div className="pt-1">
+          <Sk className="h-4 w-48 max-w-full rounded" />
         </div>
         {/* The one list, in its one frame: icon · two lines · the chevron, per row. */}
         <div className="sn-frame mt-3 px-4">

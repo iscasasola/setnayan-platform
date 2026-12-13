@@ -23,6 +23,7 @@ import { guestRoleLabel, ROLE_LABELS, type GuestRole } from '@/lib/guests';
 import { isHonoreeRole } from '@/lib/role-groups';
 import { realNameOrNull } from '@/lib/no-name';
 import type { RoleNames } from '@/lib/role-names';
+import { formatCount } from '@/lib/format-number';
 
 /** Where the event stands with THIS shop (the roster's lanes, folded to the four words a row says). */
 export type EventStage = 'asking' | 'talking' | 'booked' | 'done';
@@ -119,8 +120,12 @@ export type EventLines = {
   alsoBooked: Array<{ name: string; service: string }> | null;
   /** The event's own pages for this shop's service (mood board, seat plan, production sheet, run of show). */
   forYou: EventLineDoor[];
-  /** A returning customer's EARLIER event with this shop — "Their 2nd event · see their first". */
-  firstEvent: { title: string; href: string } | null;
+  /**
+   * A returning customer's EARLIER event with this shop — "Their 3rd event with you · see their first". `nth` is THIS
+   * event's place among the asker's events with this shop (their chats with it, oldest first; live walk, 9 Dec 2026: a
+   * hard-typed "2nd" on a host with many).
+   */
+  firstEvent: { title: string; href: string; nth: number } | null;
 };
 
 /** What "Hosted by" calls a host whose account has no name yet — the word `hostFirstName` falls back to in the chat. */
@@ -385,4 +390,23 @@ export function eventDayWords(iso: string | null, precision: string | null = nul
   const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
   if (precision === 'month') return d.toLocaleDateString('en-PH', { month: 'short', year: 'numeric' });
   return d.toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+/**
+ * This event's place among one asker's events with this shop — their chats with it, oldest first (one per event). An
+ * event not in the list (its chat not read) comes after every one that is.
+ */
+export function nthEventWithShop(threads: readonly { event_id: string; created_by_user_id: string | null }[], asker: string, eventId: string): number {
+  const ids: string[] = [];
+  for (const t of threads) if (t.created_by_user_id === asker && !ids.includes(t.event_id)) ids.push(t.event_id);
+  const at = ids.indexOf(eventId);
+  return at >= 0 ? at + 1 : ids.length + 1;
+}
+
+/** "Their 2nd event with you" — said from the count, never typed. */
+export function nthEventWords(nth: number): string {
+  const v = nth % 100;
+  const suffix = (['th', 'st', 'nd', 'rd'] as const)[(v - 20) % 10] ?? (['th', 'st', 'nd', 'rd'] as const)[v] ?? 'th';
+  const place = `${formatCount(nth)}${suffix}`;
+  return `Their ${place} event with you`;
 }

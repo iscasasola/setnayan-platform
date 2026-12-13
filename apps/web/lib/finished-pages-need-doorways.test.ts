@@ -201,7 +201,7 @@ test('WIRING — the money-gift door is gated on the switch AND on enabled rows'
   const loaders = code(LOADERS);
   assert.ok(loaders.includes('isPabuyaPublicRouteEnabled('), 'the rollout switch is not consulted');
   assert.ok(
-    /fetchEgiftMethods\(\s*admin,\s*eventId,\s*\{\s*enabledOnly:\s*true\s*\}\s*\)/.test(loaders),
+    /fetchEgiftMethods(?:Read)?\(\s*admin,\s*eventId,\s*\{\s*enabledOnly:\s*true\s*\}\s*\)/.test(loaders),
     'the count must come from the SAME reader + filter the public page uses',
   );
 });

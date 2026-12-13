@@ -43,14 +43,31 @@ export type LoggedPayment = {
   /**
    * 🚫 THE SUPPLIER SAID IT NEVER ARRIVED (owner 3 Dec 2026, SIMPLEST BUDGET answer 2). A refused row stays in the log
    * (it is still the hosts' record, and it still means "the log has rows", so the legacy field does not stand in) but
-   * it is not money handed over: it counts ₱0 toward Paid. A row still WAITING for the supplier counts.
+   * it is not money handed over: it counts ₱0 toward Paid.
    */
   payment_refused_at?: string | null;
+  /**
+   * ✅ THE SUPPLIER CONFIRMED IT ARRIVED (`confirm_vendor_payment`). Owner 6 Dec 2026: a payment the host LOGS is not
+   * paid until the supplier confirms it — until then the host reads "Logged · waiting for <supplier> to confirm", and
+   * both sides read Paid only after the confirm. A supplier with no shop on Setnayan (one the host added) has nobody
+   * to confirm, so the host's own log is the record there.
+   */
+  vendor_confirmed_at?: string | null;
 };
 
-/** A row the supplier refused is not money handed over. */
-export function paymentCounts(p: Pick<LoggedPayment, 'payment_refused_at'>): boolean {
-  return !p.payment_refused_at;
+/**
+ * Is this logged row money handed over? Never when the supplier refused it. When the supplier has a shop on Setnayan
+ * (`supplierConfirms`: the booking has a `marketplace_vendor_id`), only once they CONFIRMED it (owner 6 Dec 2026).
+ * A supplier the host added themselves cannot confirm, so the host's log counts.
+ */
+export function paymentCounts(p: Pick<LoggedPayment, 'payment_refused_at' | 'vendor_confirmed_at'>, supplierConfirms: boolean): boolean {
+  if (p.payment_refused_at) return false;
+  return supplierConfirms ? Boolean(p.vendor_confirmed_at) : true;
+}
+
+/** Logged by the host and still waiting for the supplier's confirm — said "Logged · waiting for … to confirm". */
+export function paymentWaitsForConfirm(p: Pick<LoggedPayment, 'payment_refused_at' | 'vendor_confirmed_at'>, supplierConfirms: boolean): boolean {
+  return supplierConfirms && !p.payment_refused_at && !p.vendor_confirmed_at;
 }
 
 const centavosOf = (v: number | string | null | undefined): number => {
@@ -67,9 +84,10 @@ const centavosOf = (v: number | string | null | undefined): number => {
 export function paidToVendorCentavos(
   payments: readonly LoggedPayment[],
   legacyDepositPhp: number | string | null | undefined,
+  supplierConfirms: boolean,
 ): number {
   if (payments.length > 0) {
-    return payments.reduce((acc, p) => acc + (paymentCounts(p) ? centavosOf(p.amount_php) : 0), 0);
+    return payments.reduce((acc, p) => acc + (paymentCounts(p, supplierConfirms) ? centavosOf(p.amount_php) : 0), 0);
   }
   return Math.max(0, centavosOf(legacyDepositPhp));
 }
@@ -78,8 +96,9 @@ export function paidToVendorCentavos(
 export function paidToVendorPhp(
   payments: readonly LoggedPayment[],
   legacyDepositPhp: number | string | null | undefined,
+  supplierConfirms: boolean,
 ): number {
-  return paidToVendorCentavos(payments, legacyDepositPhp) / 100;
+  return paidToVendorCentavos(payments, legacyDepositPhp, supplierConfirms) / 100;
 }
 
 /**

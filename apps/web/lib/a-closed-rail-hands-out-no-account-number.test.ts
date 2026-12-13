@@ -202,7 +202,11 @@ test('every supplier "Pay with" choice offers only the open rails', () => {
   assert.deepEqual(offenders, [], 'These offer a rail the owner switched off:\n  ' + offenders.join('\n  '));
   // 5 since 2026-11-14: the AI chatbot, 3D booth and Papic Challenges add-on cards (three pickers) were deleted when
   // those add-ons folded into the plans ("SIMPLER SUPPLIER PLANS"). The count measured 6 that day; 5 keeps a margin.
-  assert.ok(pickers.length >= 5, `only ${pickers.length} pickers found — the sweep went blind`);
+  // 4 since 2026-12-08: the branch add form's "Pay with" was DELETED (owner "BRANCHES: PAPERS FIRST, ONE AT A TIME,
+  // NO LIMIT" — a branch asks for its papers, not a fee; no plan has bought a branch since 2026-11-22, so `createBranch`
+  // refused before it ever read the channel). One fewer picker exists, not one fewer is seen: the 4 left are the
+  // wallet sheet, portfolio credits, the gift store and the shop's gifts.
+  assert.ok(pickers.length >= 4, `only ${pickers.length} pickers found — the sweep went blind`);
 });
 
 test('no page copies an account number out of settings without the switch', () => {

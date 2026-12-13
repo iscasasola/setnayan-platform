@@ -1,6 +1,7 @@
 import 'server-only';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { emitNotification } from '@/lib/notification-emit';
+import { routes } from '@/lib/routes';
 
 /**
  * Creator Economy PR-C — chapter→inquiry ATTRIBUTION + inquiry provenance.
@@ -457,7 +458,7 @@ export async function notifyChapterDroveInquiry(thread: {
       title: 'Your chapter drove an inquiry',
       // Names the chapter + the fact of the unlock — never the couple.
       body: `A supplier unlocked an inquiry that came through “${title}”. Your inquiries-driven count just went up.`,
-      relatedUrl: '/dashboard/creator',
+      relatedUrl: routes.dashboard.creator(),
     });
   } catch {
     /* fail-soft — never blocks the accept */

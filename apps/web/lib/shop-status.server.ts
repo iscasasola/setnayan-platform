@@ -22,6 +22,7 @@ import {
   type ShopStatus,
   type ShopStatusRefusal,
 } from '@/lib/shop-status';
+import { routes } from '@/lib/routes';
 
 export type ApplyShopStatusResult =
   | { ok: true; status: ShopStatus }
@@ -118,7 +119,7 @@ export async function applyShopStatus(input: {
               : after === 'closed'
                 ? 'Your shop is closed and hidden. Your page, reviews and photos are kept. Message Setnayan if you think this is a mistake.'
                 : 'Your shop takes new bookings again.',
-          relatedUrl: '/vendor-dashboard',
+          relatedUrl: routes.vendorDashboard.index(),
         });
       } catch (e) {
         console.error('[applyShopStatus] notify failed:', e);

@@ -23,6 +23,7 @@ import { fetchVendorPools } from '@/lib/vendor-schedule';
 import { outsideClientPoolOf } from '@/lib/outside-client-pool';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { daySheetHref } from '@/lib/vendor-dates';
 import { after } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -120,10 +121,11 @@ function backToCalendar(formData: FormData, notice: string, block: string | null
   if (returnTo === 'day') {
     const date = str(formData, 'return_date');
     if (DATE_RE.test(date)) {
+      // Straight to the day's sheet on Customers › Dates (where `/calendar/[date]` forwards), never via the stub.
       const params = new URLSearchParams();
       if (pool) params.set('pool', pool);
       params.set('notice', notice);
-      redirect(`/vendor-dashboard/calendar/${date}?${params.toString()}`);
+      redirect(`${daySheetHref(date)}&${params.toString()}`);
     }
   }
 

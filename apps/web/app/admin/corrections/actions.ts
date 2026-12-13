@@ -24,6 +24,7 @@ import {
 import { requireAdminAction as requireAdmin } from '@/lib/admin/require-admin';
 import { SHOP_NAME_MAX, SHOP_NAME_TOO_LONG } from '@/lib/business-slug';
 import { revalidateShopPage } from '@/lib/shop-page-cache';
+import { routes } from '@/lib/routes';
 // /admin/corrections actions — resolution path for the request-a-correction
 // queue (verified vendors' locked identity fields, owner 2026-07-02).
 //
@@ -278,7 +279,7 @@ export async function applyCorrectionRequest(formData: FormData) {
       request.field_key === 'business_slug'
         ? `Your page is now setnayan.com/${String(value)}. The old address forwards to it, so printed cards keep working.`
         : `Setnayan approved your change${request.requested_value ? ` to “${request.requested_value}”` : ''}.`,
-    relatedUrl: '/vendor-dashboard/shop',
+    relatedUrl: routes.vendorDashboard.shop.index(),
   });
 
   revalidateShopPage(request.vendor_profile_id);
@@ -418,7 +419,7 @@ export async function declineCorrectionRequest(formData: FormData) {
           ? 'Your shop name change was declined'
           : 'Your correction was declined',
     body: reason ?? 'Setnayan declined this request.',
-    relatedUrl: '/vendor-dashboard/shop',
+    relatedUrl: routes.vendorDashboard.shop.index(),
   });
 
   revalidatePath('/admin/corrections');

@@ -85,6 +85,7 @@ import { LAB_EDITORIAL_COOKIE, labEditorialDraft, labPostEventRead } from '../la
 import { LAB_SCRUB_CHAIN, LAB_SCRUB_NAME, labScrubCanvases, labScrubLabel, labWidgetsCookie, type LabScrubScene } from '../lab-scrub';
 import { LabScrubBadge } from './scrub-badge';
 import { LabDayPages } from './lab-day';
+import { DayHubLab } from './day-hub-lab';
 import { LAB_SAMPLE, labEntourage, labDressConfig, labRolePalette, labCaleDressConfig, labCaleRolePalette, labCaleRoleDressConfig, labCaleRoleRolePalette, labSharedAttireDressConfig, labRolesDressConfig, labRolesRolePalette, labCaleIceDressConfig, labCaleIceRolePalette, LAB_CALE_ICE_ROLE_NAMES, labDesignsDressConfig, labDesignsRolePalette } from './lab-sample';
 import { previewRoleOf } from '@/lib/preview-role';
 import { WEDDING_ROLE_SET } from '@/lib/role-sets';
@@ -323,6 +324,8 @@ export default async function MakerLabGuestPage({ searchParams }: { searchParams
   if (typeof sp.wish === 'string') {
     return <WishLab state={sp.wish} look={typeof sp.look === 'string' ? sp.look : undefined} known={sp.known !== '0'} named={sp.name !== '0'} mine={sp.mine === '1'} blocked={sp.blocked === '1'} />;
   }
+  /* 🎫 `?dayhub=live|details|eve` — the day's Event Hub, drawing C1–C3 (`./day-hub-lab.tsx`), on the real pieces. */
+  if (typeof sp.dayhub === 'string') return <DayHubLab frame={sp.dayhub} sp={sp} />;
   /* 📬 `?replycard=open|going|not_yet|closed` — the Event Hub's Welcome Reply card (`ReplyCardRow` from
      `replyCardOf`, the page's own two) in each state of the couple's reply window, on the lab's house ground. */
   if (typeof sp.replycard === 'string') {

@@ -26,7 +26,7 @@ function block(marker: string): string {
   return SCREEN.slice(at, SCREEN.indexOf('\n      </div>\n    );', at));
 }
 
-test('List: ⇕ · Search guests · ≡ (Show & sort) · ＋ Add ▾ — the ONE thumb row; ☑ Select on the top row', () => {
+test('List: ☑ · Search guests · ≡ (Show & sort) — the ONE thumb row (F, 12 Dec 2026)', () => {
   // Owner 2026-10-22 ("Yes to all", question 1): the fifth round (☑) folded into ≡ so "Search guests" reads whole at
   // 320. Owner 2026-10-25: "remove the +" — and 3 Nov, "so fix their locations" (the filter only filters): the ≡ is the
   // Show & sort sheet, the ways in are ＋ Add ▾ (a menu, never the bare add round), and ☑ Select sits on the top row.
@@ -41,7 +41,10 @@ test('List: ⇕ · Search guests · ≡ (Show & sort) · ＋ Add ▾ — the ONE
   assert.doesNotMatch(row, /left=\{\[|thumb-expand/, '⇕ is back on the thumb row — it is the last line of Show and sort');
   // 🎚 20 Nov (§ 8): nothing after Show and sort. 1 Dec 2026 (simpler event dashboard, G2): the look round (List · Map)
   // left this row for Show & sort's "Look", so the row is 🔍 · ≡.
-  const order = ['field={field}', 'right={[{ node: filterSheet }]}'].map((m) => row.indexOf(m));
+  // 🔘 11 Dec 2026 (seat plan 2a, item 5): Show & sort left this row for the top row — here only in the People step.
+  // 📐 F (owner 12 Dec 2026, "Approve F"; drawing PR #9007 frame 1): row 1 is only Guests | Plan · ⚙, so ☑ Select and
+  // Show & sort came back to the thumb: ☑ in the left seat (the shared row draws it before the field), ≡ after it.
+  const order = ['field={field}', 'left={selectRound ? [{ node: selectRound }] : []}', 'right={[{ node: filterSheet }]}'].map((m) => row.indexOf(m));
   assert.doesNotMatch(row, /\baction=/, 'the List row seats a ＋ Add beside the field that adds');
   assert.ok(order.every((i) => i > -1), `a control is missing from the thumb row: ${order.join(',')}`);
   assert.deepEqual([...order].sort((a, b) => a - b), order, 'the thumb row is out of order');
@@ -55,8 +58,8 @@ test('List: ⇕ · Search guests · ≡ (Show & sort) · ＋ Add ▾ — the ONE
   );
   assert.match(
     SCREEN,
-    /\{gview === 'list' && !selectMode && !writesOff && !asking \? \(\s*<ActionButton tone="neutral" icon=\{SquareCheck\} label="Select" onClick=\{\(\) => setSelectMode\(true\)\}/,
-    '☑ Select is not on the List’s top row',
+    /const selectRound =\s*gview === 'list' && !writesOff && !asking && !seatingPeople \? \(\s*<ActionButton\s+tone="neutral"\s+iconOnly\s+filled=\{selectMode\}\s+icon=\{SquareCheck\}\s+label="Select"/,
+    '☑ Select is not the List’s thumb round',
   );
 });
 

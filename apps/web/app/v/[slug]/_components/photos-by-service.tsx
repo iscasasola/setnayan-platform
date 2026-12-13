@@ -131,8 +131,8 @@ export function PhotosByServiceSheet({
 
         {total === 0 && !view.unread ? (
           <div data-photos-by-service-state="empty">
-            <p className="px-4 pt-3 text-[12px] font-semibold uppercase tracking-wide text-ink/50">No photos yet</p>
-            <p className="px-4 pt-1 text-[14px] text-ink/70">No event photos for {view.label} yet.</p>
+            {/* 🪟 One line, not a tracked-capitals "No photos yet" over the same words (owner 8 Dec 2026, simpler pop-ups). */}
+            <p className="px-4 pt-3 text-sn-base text-ink/70">No event photos for {view.label} yet.</p>
             {cards.map((c) => (
               <CardLink key={c.cardId} title={c.title} anchorId={c.anchorId} onClose={onClose} line="See the card" />
             ))}

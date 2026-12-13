@@ -21,6 +21,11 @@
 // `NotificationsList` the page draws), and "View all" to `href` — the one prop that differs between the couple,
 // supplier and admin bells. The rows are read when it OPENS (`fetchOwnNotifications`, limit 8), never on page load.
 //
+// 🎞 STILL, THEN MOVED BY THE TABLE (Phase 5, 8 Dec 2026; specs template-host.html draws the bar still — its one loop is
+// the skeleton's sheen): the badge is a number, never an endless pulse or gold ring (the `pulse` prop that put them on
+// every host page is gone), and the pop-over opens in Move on Settle (`--sn-m-move`, `--sn-m-settle`), transform and
+// opacity only. 🔒 app/_components/the-top-bar-moves-by-the-standard.test.ts
+//
 // 🔒 A FAILED READ CHANGES NOTHING. `readUnreadNotificationCount` answers `null`
 // when it could not read, and the poll never hands `null` on — so a refused or
 // dropped read leaves the drawn count standing instead of a false 0.
@@ -88,11 +93,6 @@ type Props = {
   href: string;
   ariaBaseLabel: string;
   ariaUnreadSuffix: string;
-  /** OPT-IN live pulse + expanding gold ring on the unread badge (home-launcher
-   *  pixel pass 2026-07-15; proto bell dot pulse/ringGold). Off by default so
-   *  the component's other mounts are unchanged. The global reduced-motion
-   *  freeze caps both animations to a single instant run. */
-  pulse?: boolean;
   /** DEV LABS ONLY (`/dev/notifications-lab`, no sign-in): the rows the pop-over draws instead of reading them. */
   labRows?: NotificationRow[];
   /** DEV LABS ONLY: the rows' events, instead of reading them. */
@@ -111,7 +111,6 @@ export function UnreadBellBadge({
   href,
   ariaBaseLabel,
   ariaUnreadSuffix,
-  pulse = false,
   labRows,
   labEvents,
   who = null,
@@ -264,7 +263,7 @@ export function UnreadBellBadge({
           // account-switcher.tsx (without them the panel lands 2,213px down the page).
           'lg:inset-x-auto lg:bottom-auto lg:right-[max(0.75rem,var(--sn-safe-r))] lg:pl-0 lg:pr-0 lg:top-[calc(var(--fd-bar,56px)_+_8px)] lg:w-80 lg:max-h-[min(80vh,34rem)] lg:rounded-2xl lg:border lg:border-ink/10 lg:pb-0', // no-card-ok: the pop-over's own surface, copied from the account menu
         ].join(' ')}
-        style={{ animation: 'sn-bell-in 0.3s ease' }}
+        style={{ animation: 'sn-bell-in var(--sn-m-move) var(--sn-m-settle)' }}
       >
         <style>{`
           .sn-sheet{background:var(--m-paper-2)}
@@ -339,11 +338,6 @@ export function UnreadBellBadge({
           <span
             aria-hidden
             className="absolute -right-1 -top-1 inline-flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-terracotta-700 px-1 font-mono text-[9px] font-semibold text-cream"
-            style={
-              pulse
-                ? { animation: 'sn-pulse 1.7s infinite, sn-ring 2.6s infinite' }
-                : undefined
-            }
           >
             {unread > 9 ? '9+' : unread}
           </span>

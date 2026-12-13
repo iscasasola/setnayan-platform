@@ -36,13 +36,14 @@ test('L3 · BOTH auto-confirm doors are gated, not just the obvious one', () => 
   );
   assert.equal(
     count(src, /isEmailVerificationRequired\(\)/),
-    2,
-    'a bypass left on EITHER door confirms the address just as completely — the one that is missed becomes the way in',
+    3,
+    'a bypass left on EITHER door confirms the address just as completely — the one that is missed becomes the way in ' +
+      '(the third read keeps a verification-required sign-up off the sign-in-now path)',
   );
 });
 
-// SABOTAGE: default the flag to true → RED.
-test('L3 · it ships OFF, so merging changes nothing', () => {
+// SABOTAGE: default the flag to true → RED. (Off a deployed build only — see the next test.)
+test('L3 · off a deployed build it defaults OFF, so local sign-up needs no inbox', () => {
   assert.equal(
     isEmailVerificationRequired(),
     false,

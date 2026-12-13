@@ -22,7 +22,7 @@ import { WEDDING_ROLE_SET } from '@/lib/role-sets';
 const LAB_ROLE_ROWS = previewRoleOptions(WEDDING_ROLE_SET.offeredRoles);
 /* 🧰 Hub › Tools' four services, as a sample: one owned (its card a stand-in), one waiting, two not added. */
 const LAB_HUB_TOOL_SERVICES = [
-  { key: 'live', name: 'Live stream', brand: 'Live Watch', line: 'On', href: '/dev/maker-lab', state: 'owned', card: <p className="py-6 text-sn-13 text-ink/60">Live stream — Today’s own card is drawn here (sample)</p> },
+  { key: 'live', name: 'Live stream', brand: 'Live Watch', line: 'On', href: '/dev/maker-lab', state: 'owned', card: <p className="py-6 text-sn-md text-ink/60">Live stream — Today’s own card is drawn here (sample)</p> },
   { key: 'music', name: 'Music', brand: 'Music Maker', line: 'Waiting for approval', href: '/dev/maker-lab', state: 'pending', card: null },
   { key: 'booth', name: 'Video booth', brand: 'Patiktok', line: 'Not added', href: '/dev/maker-lab', state: 'add', card: null },
   { key: 'ai', name: 'Planner', brand: 'Setnayan AI', line: 'Not added · Try it', href: '/dev/maker-lab', state: 'add', card: null },

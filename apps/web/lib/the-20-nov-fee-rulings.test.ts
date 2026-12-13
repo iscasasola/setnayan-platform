@@ -32,12 +32,12 @@ test('1 · the forecast prices the worked examples exactly as the bill', () => {
   for (const [total, fee] of cases) {
     const f = bookingFeeForecast(billable(), total)!;
     assert.ok(f.headline.startsWith(`Booking fee ${fee}`), `₱${total}: ${f.headline}`);
-    assert.match(f.headline, /payable/);
+    assert.match(f.detail, /You pay it once, after you agree/, 'the one sentence at the yes (plan #8939 § 8 item 3)');
     assert.doesNotMatch(f.detail, /first booking .* on us/i, 'a billed booking claimed a free first booking');
   }
   const flat = bookingFeeForecast(billable({ unverified: true }), 250_000)!;
   assert.ok(flat.headline.startsWith('Booking fee ₱12,500.00'), flat.headline);
-  assert.match(flat.detail, /5% of the whole booking, minimum ₱50, never more than ₱100,000/);
+  assert.match(flat.more ?? '', /5% of the whole booking, minimum ₱50, never more than ₱100,000/);
 });
 
 test('2 · a ticket pays by itself; Setnayan’s every-Nth fee is named on the forecast and the receipt', () => {

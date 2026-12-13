@@ -13,7 +13,9 @@
  * FIRST before (each inverse drawn newest first), its put-back forward again.
  *
  * Each entry keeps the save's ANSWER, whose `stamp` names the state the server was left in (`lib/hub-draft-stamp.ts`).
- * The ↺ (`lib/maker-undo-run.ts`, lazy) sends that stamp as `expect`: a mismatch is the truth path, never a guess.
+ * The ↺ runner (`lib/maker-undo-run.ts`) was deleted with the Maker's Undo (owner, 10 Dec 2026, PR #8962): nothing
+ * steps back through this journal now; the draft bar only clears it after Done or Discard. Removing the journal and its
+ * callers is a named follow-up.
  *
  * The core is pure (`createUndoJournal`, tested bare); `undoJournal` is the one shared instance. Tiny on purpose — the
  * draft bar and `maker-refresh.ts` are in the Maker's first load. No imports.

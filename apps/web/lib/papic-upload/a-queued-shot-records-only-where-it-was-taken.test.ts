@@ -18,16 +18,16 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { stripComments } from '@/lib/strip-comments';
 import { classifyAnswer, DROP_REFUSALS } from '@/lib/papic-upload/schedule';
 import { ownerTagMatchesWith, ownerTagWith } from '@/lib/papic-upload/owner-tag-core';
 import type { CaptureLane as Lane } from '@/lib/papic-upload/tiers';
+import { readCaptureSource } from '@/lib/papic-upload/capture-route-source.test-helper';
 
 const WEB = process.cwd().endsWith('/apps/web') ? process.cwd() : join(process.cwd(), 'apps', 'web');
-const read = (rel: string) => stripComments(readFileSync(join(WEB, rel), 'utf8'));
+const read = (rel: string) => stripComments(readCaptureSource(WEB, rel));
 
 const KEY = 'test-only-guest-session-secret-for-owner-tags-0123456789';
 

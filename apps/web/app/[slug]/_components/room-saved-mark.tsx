@@ -1,5 +1,6 @@
 import { HubSavedMark } from '@/app/_components/offline-ready/hub-saved-mark';
 import { OfflineViewerScript } from '@/app/_components/offline-ready/offline-viewer-script';
+import { CopySeal } from '@/app/_components/offline-ready/copy-seal';
 import { guestHubBase } from '@/lib/offline-copy-addresses';
 
 import { loadEventShell } from '../_lib/loaders';
@@ -29,6 +30,8 @@ export async function RoomSavedMark({ slug }: { slug: string }) {
     <>
       {/* 🔑 ONE VIEWER: on a shared phone, this guest's room erases the copies somebody else saved here. */}
       <OfflineViewerScript viewer={viewer} />
+      {/* 🔒 B3: the seal from the server itself (`CopySeal`). */}
+      <CopySeal viewer={viewer} />
       <HubSavedMark
         viewer={viewer}
         base={base}

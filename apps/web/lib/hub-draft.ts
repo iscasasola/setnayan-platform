@@ -3201,11 +3201,6 @@ export type HubDraftSummary = {
    * loader (`hubDraftChangeLines`); absent = not read, never "nothing".
    */
   changes?: HubDraftChangeLine[];
-  /**
-   * ↺ THE HISTORY LIST's rows, newest first (`lib/hub-draft-history.ts` `hubDraftHistoryRows`). Filled by the bar's
-   * loader and the after-save read; absent = not read, never "no edits".
-   */
-  history?: HubDraftHistoryRow[];
 };
 
 /** ↺ One row of the History list (owner 2026-11-09 / 2026-11-10, frame M9). Built on the server; the client only draws it. */
@@ -3345,11 +3340,12 @@ export function summarizeHubDraft(draft: HubDraft | null, live: HubLiveState, ow
  * live page — the date goes live only through `apply`.
  */
 /**
- * `history` (owner 2026-11-09, ↺ BECOMES A HISTORY LIST): return the draft to one row of the list — `to` (its index) and
- * `stamp` (the state it names), `lib/hub-draft-history.ts` `jumpHubDraft`. Draft only, never the live page.
+ * ✓ NO `undo`, NO `history` (owner 10 Dec 2026, "Yes, build both" — drawing PR #8962, the seat plan's concept): Undo
+ * and the History list left the Maker, so their two intents are retired; `restore` (Discard changes) is the way back.
+ * No new intent — the server-action cap only goes down.
  */
 /** `peek` — 🎁 the couple's "Peek now" (owner 2026-11-13, "SIX CALLS SETTLED" (6)): written at once, never drafted. */
-export const HUB_DRAFT_INTENTS = ['save', 'apply', 'restore', 'reset', 'undo', 'drop', 'date_change', 'history', 'peek'] as const;
+export const HUB_DRAFT_INTENTS = ['save', 'apply', 'restore', 'reset', 'drop', 'date_change', 'peek'] as const;
 export type HubDraftIntent = (typeof HUB_DRAFT_INTENTS)[number];
 
 export function isHubDraftIntent(v: unknown): v is HubDraftIntent {

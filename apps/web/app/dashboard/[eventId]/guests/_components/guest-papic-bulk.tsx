@@ -3,7 +3,7 @@
 import { useId, useState } from 'react';
 import { Camera, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
-import { FORM_PICK_CLASS, FormRow, FormRows } from '@/app/_components/form-row';
+import { FORM_PICK_CLASS, FormRow, FormRows, FormRowsInSheet } from '@/app/_components/form-row';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { formatCount } from '@/lib/format-number';
 import { allotmentChunks } from '@/lib/papic-guest-allotments';
@@ -130,37 +130,39 @@ export function GuestPapicBulkSheet({
           </h2>
           <p className="mt-0.5 truncate text-sm text-ink/60">{who}</p>
         </div>
-        <FormRows data="papic-bulk">
-          <FormRow name="Their camera" about={{ words: GUEST_CAMERA_ABOUT }} line={GUEST_CAMERA_LINES[camera]} data="papic-bulk-camera">
-            <PickMenu
-              label="Their camera"
-              value={camera}
-              options={GUEST_CAMERA_CHOICES.map((c) => ({ key: c, label: GUEST_CAMERA_WORDS[c] }))}
-              onPick={(k) => {
-                setCamera(k as GuestCamera);
-                setProblem(null);
-              }}
-              className={FORM_PICK_CLASS}
-            />
-          </FormRow>
-          {camera === 'set' ? (
-            <FormRow name="Credits each" line="The most each may take" data="papic-bulk-credits" problem={typed !== '' ? creditsWrong : null}>
-              <input
-                id={creditsId}
-                aria-label="Credits each"
-                inputMode="numeric"
-                autoComplete="off"
-                maxLength={6}
-                value={credits}
-                onChange={(e) => setCredits(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') void apply();
+        <FormRowsInSheet.Provider value>
+          <FormRows data="papic-bulk">
+            <FormRow name="Their camera" about={{ words: GUEST_CAMERA_ABOUT }} line={GUEST_CAMERA_LINES[camera]} data="papic-bulk-camera">
+              <PickMenu
+                label="Their camera"
+                value={camera}
+                options={GUEST_CAMERA_CHOICES.map((c) => ({ key: c, label: GUEST_CAMERA_WORDS[c] }))}
+                onPick={(k) => {
+                  setCamera(k as GuestCamera);
+                  setProblem(null);
                 }}
-                className="input-field w-24 text-right"
+                className={FORM_PICK_CLASS}
               />
             </FormRow>
-          ) : null}
-        </FormRows>
+            {camera === 'set' ? (
+              <FormRow name="Credits each" line="The most each may take" data="papic-bulk-credits" problem={typed !== '' ? creditsWrong : null}>
+                <input
+                  id={creditsId}
+                  aria-label="Credits each"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  maxLength={6}
+                  value={credits}
+                  onChange={(e) => setCredits(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') void apply();
+                  }}
+                  className="input-field w-24 text-right"
+                />
+              </FormRow>
+            ) : null}
+          </FormRows>
+        </FormRowsInSheet.Provider>
         {progress !== null ? (
           <p role="status" className="text-sm text-ink/60" data-papic-bulk-progress="">
             {formatCount(progress)} of {formatCount(n)} set…

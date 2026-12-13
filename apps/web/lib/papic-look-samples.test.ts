@@ -4,7 +4,7 @@
  * on disk and current (owner 2026-10-25: *"the filters should have a sample
  * photo. which should be our photo"*). See `papic-look-samples.ts`.
  *
- *   1. every look in PAPIC_STYLES has `public/papic/looks/<STYLE>.webp`, a real
+ *   1. every look the engine can develop (ALL_PAPIC_STYLES — the picker's five and a retired Lomo still drawn for events that hold it) has `public/papic/looks/<STYLE>.webp`, a real
  *      WebP, and the manifest names exactly the looks there are;
  *   2. the picker draws an <img> of that picture in EVERY tile of BOTH variants
  *      — counted per variant, so one tile slipping back to a swatch is caught —
@@ -16,7 +16,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { PAPIC_STYLES } from './papic-photo-styles';
+import { ALL_PAPIC_STYLES as PAPIC_STYLES } from './papic-photo-styles';
 import { PAPIC_LOOK_SAMPLES, PAPIC_LOOK_RENDER_COMMAND, papicLookSampleSrc } from './papic-look-samples';
 import { PAPIC_LOOK_SOURCE, currentPapicLookHash, papicLookHash, pixelHalfOf } from './papic-look-samples-hash';
 
@@ -76,7 +76,7 @@ test('the check is not vacuous: a missing picture is caught', () => {
 test('every tile of both variants draws the picture, and no gradient swatch is left', () => {
   const [strip, cards] = variants(PICKER);
   for (const [name, block] of [['strip', strip], ['cards', cards]] as const) {
-    assert.ok(/PAPIC_STYLES\.map\(\(s\)/.test(block), `the ${name} variant no longer maps PAPIC_STYLES`);
+    assert.ok(/looks\.map\(\(s\)/.test(block), `the ${name} variant no longer maps the picker's looks`);
     const n = picturesIn(block);
     console.log(`[papic looks] ${name}: ${n} picture per tile`);
     assert.equal(n, 1, `the ${name} variant's tile draws ${n} sample pictures (want exactly 1)`);

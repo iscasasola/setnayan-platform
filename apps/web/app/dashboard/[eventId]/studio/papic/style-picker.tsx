@@ -3,8 +3,8 @@
 import { useEffect, useState, useTransition } from 'react';
 import { Check, Lock } from 'lucide-react';
 import {
-  PAPIC_STYLES,
   asPapicStyle,
+  papicPickerStyles,
   type PapicStyle,
 } from '@/lib/papic-photo-styles';
 import { papicLookSampleSrc } from '@/lib/papic-look-samples';
@@ -58,6 +58,8 @@ export default function StylePicker({
   const [, start] = useTransition();
   useEffect(() => setPicked(null), [saved]);
   const active: PapicStyle = picked ?? saved;
+  /* The five looks — plus a retired look (Lomo) this event still holds, so the couple sees their pick (owner 2026-12-05). */
+  const looks = papicPickerStyles(saved);
   const pick = (id: PapicStyle) => {
     if (id === active) return;
     const was = active;
@@ -74,8 +76,8 @@ export default function StylePicker({
   if (variant === 'strip') {
     return (
       <>
-      <div className="grid grid-cols-5 gap-2" data-papic-filter-strip="">
-        {PAPIC_STYLES.map((s) => {
+      <div className={`grid ${looks.length > 5 ? 'grid-cols-6' : 'grid-cols-5'} gap-2`} data-papic-filter-strip="">
+        {looks.map((s) => {
           const isActive = s.id === active;
           const label = s.label === 'Orig' ? 'Original' : s.label;
           const ring = isActive ? 'border-mulberry ring-2 ring-mulberry/30' : 'border-ink/10';
@@ -121,7 +123,7 @@ export default function StylePicker({
 
   return (
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-      {PAPIC_STYLES.map((s) => {
+      {looks.map((s) => {
         const isActive = s.id === active;
         return (
           <form key={s.id} action={setPapicStyle}>

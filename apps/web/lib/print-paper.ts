@@ -102,8 +102,11 @@ export const PAPER_HOW = {
       : null,
   caterer: (coming: number, pages: number) =>
     coming > 0 ? `${pagesWord(pages)} for ${formatCount(coming)} confirmed guest${coming === 1 ? '' : 's'} — meals per table and every dietary note` : null,
-  seatPlan: (tables: number, seated: number) =>
-    tables > 0 ? `1 A3 page — ${formatCount(tables)} table${tables === 1 ? '' : 's'}, ${formatCount(seated)} seated` : null,
+  /** `seated` null: printed by a helper not given the guest list — the sheet shows no one seated, so neither does this. */
+  seatPlan: (tables: number, seated: number | null) =>
+    tables > 0
+      ? `1 A3 page — ${formatCount(tables)} table${tables === 1 ? '' : 's'}, ${seated === null ? 'guest names not shown' : `${formatCount(seated)} seated`}`
+      : null,
   chart: (names: number, unseated: number) =>
     names > 0
       ? `1 sheet · ${formatCount(names)} name${names === 1 ? '' : 's'}${unseated > 0 ? ` · ${formatCount(unseated)} guest${unseated === 1 ? ' has' : 's have'} no seat yet and ${unseated === 1 ? 'is' : 'are'} not on it` : ''}`

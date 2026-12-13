@@ -52,6 +52,7 @@ import {
 import { useRegisterSlide, type PrintSlide } from './prints-view-store';
 import { PrintPreview } from './print-preview';
 import { PrintSaveButton } from './print-save-button';
+import { SHEET_LABEL } from '@/app/_components/sheet-groups';
 
 /**
  * 🖼 THE OUR DAY POSTER BUILDER (owner 2026-11-13, DECISION_LOG "OUR DAY POSTER — DRAWING APPROVED … IT GETS ITS OWN
@@ -701,7 +702,7 @@ function TemplatesSheet({ value, style, onPick, onClose }: { value: DayPosterTem
               >
                 <span className="flex items-center gap-2 text-sn-base font-semibold text-ink">
                   {tt.name}
-                  {k === DEFAULT_DAY_POSTER_TEMPLATE.photo ? <span className="text-sn-2xs font-semibold uppercase tracking-[0.14em] text-sn-accent">Default</span> : null}
+                  {k === DEFAULT_DAY_POSTER_TEMPLATE.photo ? <span className="text-sn-2xs font-semibold text-sn-accent">Default</span> : null}
                 </span>
                 <span className="text-sn-md text-ink/70">{tt.line}</span>
                 <span className="text-sn-sm text-ink/55">
@@ -783,7 +784,7 @@ function PhotosSheet({
           label="From your phone"
         />
         {uploaded.length ? <p className="text-sn-sm text-success-700">{uploaded.length === 1 ? 'Your photo is added.' : `${formatCount(uploaded.length)} photos added.`}</p> : null}
-        <p className="text-sn-xs font-semibold uppercase tracking-[0.14em] text-ink/55">
+        <p className={SHEET_LABEL}>
           <Upload aria-hidden className="mr-1 inline h-3.5 w-3.5" strokeWidth={1.9} />
           From your Memories
         </p>

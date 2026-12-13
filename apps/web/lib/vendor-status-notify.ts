@@ -1,6 +1,7 @@
 import 'server-only';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { emitAdminNotice, emitNotification } from '@/lib/notification-emit';
+import { routes } from '@/lib/routes';
 
 /**
  * Cross-account notification helpers for the vendor VERIFICATION + ACCOUNT
@@ -62,12 +63,47 @@ export async function notifyAdminsApplicationSubmitted(args: {
           type: 'vendor_status_change',
           title: `Verification submitted · ${name}`,
           body: `${name} submitted a verification application${typeLabel}. The 5-business-day review SLA has started — review it in the queue.`,
-          relatedUrl: '/admin/verify',
+          relatedUrl: routes.admin.verify(),
         }),
       ),
     );
   } catch (e) {
     console.error('[vendor-status] admin submit notify failed:', e);
+  }
+}
+
+/**
+ * 🏬 A supplier sent a branch's papers (owner 8 Dec 2026: "the branches will only be approved if it has the
+ * appropriate documents"). Same fan-out and same queue as a shop's papers: every admin is told, and the request is in
+ * `/admin/verify` with Accept and Send back. Fail-soft.
+ */
+export async function notifyAdminsBranchSubmitted(args: { vendorProfileId: string; branchLabel: string }): Promise<void> {
+  try {
+    const admin = createAdminClient();
+    const { data: v } = await admin
+      .from('vendor_profiles')
+      .select('business_name')
+      .eq('vendor_profile_id', args.vendorProfileId)
+      .maybeSingle();
+    const name = v?.business_name ?? 'A supplier';
+    const { data: admins } = await admin
+      .from('users')
+      .select('user_id')
+      .or('is_internal.eq.true,is_team_member.eq.true,account_type.eq.admin');
+    if (!admins?.length) return;
+    await Promise.all(
+      admins.map((row) =>
+        emitAdminNotice({
+          userId: row.user_id as string,
+          type: 'vendor_status_change',
+          title: `Branch papers sent · ${name}`,
+          body: `${name} sent the papers for its branch “${args.branchLabel}”. Accept or send it back in the queue.`,
+          relatedUrl: routes.admin.verify(),
+        }),
+      ),
+    );
+  } catch (e) {
+    console.error('[vendor-status] admin branch notify failed:', e);
   }
 }
 
@@ -95,8 +131,13 @@ export async function notifyVendorStatusChange(args: {
     and its allowlist entry are two halves of one mechanism, and having one is
     indistinguishable from having neither.
   */
-  decision: 'approved' | 'rejected' | 'demoted' | 'listed' | 'hidden' | 'unpublished';
+  decision: 'approved' | 'rejected' | 'demoted' | 'listed' | 'hidden' | 'unpublished' | 'branch_accepted' | 'branch_sent_back';
   reason?: string | null;
+  /**
+   * 🏬 Branch decisions only (owner 8 Dec 2026, "papers first, one at a time"): the branch's name. Same type
+   * (`vendor_status_change` — on the email AND push allowlists), so the result reaches the supplier both ways.
+   */
+  branchLabel?: string;
   /**
    * Send-back only (owner 2026-11-14, "Only the named one"): the labels of the papers that need a new copy. When
    * given, the notice names them and says the rest are kept; absent (a send-back made before the rule), it reads as
@@ -115,8 +156,19 @@ export async function notifyVendorStatusChange(args: {
     if (!vendorUserId) return; // unclaimed vendor — no account to notify yet
 
     const reasonSuffix = args.reason ? ` Reason: ${args.reason}.` : '';
+    const branch = args.branchLabel?.trim() || 'Your branch';
     const copy =
-      args.decision === 'approved'
+      args.decision === 'branch_accepted'
+        ? {
+            title: `${branch} is accepted`,
+            body: `Setnayan accepted ${branch}'s papers. Couples can see it on your shop now, and you can add your next branch.${reasonSuffix}`,
+          }
+        : args.decision === 'branch_sent_back'
+          ? {
+              title: `${branch} needs another look`,
+              body: `Setnayan sent ${branch}'s papers back.${reasonSuffix} Upload a new copy and send it again, or delete the request.`,
+            }
+          : args.decision === 'approved'
         ? {
             title: 'Your verification was approved',
             body: `You're now a verified Setnayan supplier — your profile is live in the marketplace.${reasonSuffix}`,
@@ -158,17 +210,18 @@ export async function notifyVendorStatusChange(args: {
       body: copy.body,
       /*
         A listing decision sends them to My Shop, where the listing state and
-        its controls actually live. The verification decisions keep
-        `/vendor-dashboard/verify` — which is itself now a redirect to
-        `/vendor-dashboard/profile#docs` (Your details › Your documents, step 5),
-        so the verification ones land on the papers, open.
+        its controls actually live. The verification decisions land straight on
+        Your details › Your documents (`routes.vendorDashboard.verify()`), the
+        papers, open: no hop through the retired `/verify` stub.
       */
       relatedUrl:
         args.decision === 'listed' ||
         args.decision === 'hidden' ||
         args.decision === 'unpublished'
           ? '/vendor-dashboard/shop'
-          : '/vendor-dashboard/verify',
+          : args.decision === 'branch_accepted' || args.decision === 'branch_sent_back'
+            ? routes.vendorDashboard.branches()
+            : routes.vendorDashboard.verify(),
     });
   } catch (e) {
     console.error('[vendor-status] vendor status-change notify failed:', e);

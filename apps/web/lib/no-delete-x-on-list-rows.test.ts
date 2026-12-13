@@ -38,6 +38,7 @@ const BASELINE = join(HERE, 'no-delete-x-on-list-rows.baseline.txt');
 /** Kept kinds — tile · chip · editor field · confirm — never a list row. Path (from apps/web) → why. */
 export const ALLOWED: ReadonlyMap<string, string> = new Map([
   ['app/dashboard/[eventId]/monogram/upload-mark.tsx', 'tile — the uploaded mark’s ✕'],
+  ['app/vendor-dashboard/_components/branch-manager.tsx', 'editor — the ONE open branch request’s own Delete request beside Send for review (owner 8 Dec 2026: “they can delete that request”); a shop has at most one request, so it is never a list row, and it asks first (useConfirm)'],
   ['app/dashboard/(launcher)/_components/event-card-menu.tsx', 'tile — Home’s event card (Unihome v5, owner-approved 23 Nov 2026): a small grey trash icon at the far end of the card’s button row that only OPENS the two-screen remove sheet (Put this away first, then type the name) — never removes on tap'],
   ['app/vendor-dashboard/clients/[eventId]/_components/booth-poster-card.tsx', 'tile — the booth poster preview’s Remove in the booth editor (one poster, not a list)'],
   ['app/vendor-dashboard/clients/[eventId]/_components/booth-studio-card.tsx', 'editor field — the booth words’ Remove in the booth editor (one set of words, not a list)'],
@@ -56,6 +57,7 @@ export const ALLOWED: ReadonlyMap<string, string> = new Map([
   ['app/dashboard/[eventId]/website/our-story/milestones-field.tsx', 'editor field — a milestone’s year / date / title inputs inside the Our Story form'],
   ['app/dashboard/[eventId]/website/photo-moments/_components/photo-moments-editor.tsx', 'editor field — a photo moment’s card of inputs inside its editor'],
   ['app/dashboard/[eventId]/story/_components/editorial-editor.tsx', 'editor field — a custom column’s name + body and a wish’s fields inside the editorial editor'],
+  ['app/dashboard/[eventId]/memories/countdown/_components/countdown-maker.tsx', 'tile — a photo tile’s own ✕ in the countdown video’s 60-photo grid (a grid of square photos, not a list row; a swipe would fight the drag that orders them)'],
   ['app/_components/file-upload.tsx', 'tile — every ✕ / Remove is a photo or file tile’s own (a staged, failed or uploaded tile, and the round logo’s [Remove] pill under its one picture, A3)'],
   ['app/open-shop/_components/claim-door.tsx', 'editor field — an inclusion line’s input and a picked service inside the claim door’s edit slide, written only on “Claim it” (A6)'],
   ['app/vendor-dashboard/shop/_components/gown-swatch-scan.tsx', 'editor — a page photo’s own Remove inside the swatch-book scan editor (one picked photo, held in the browser, nothing saved yet)'],

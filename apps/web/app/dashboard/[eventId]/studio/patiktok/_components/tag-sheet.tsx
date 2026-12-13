@@ -33,6 +33,7 @@ import { makeQrDetector } from '@/lib/qr-scan';
 import { useModalA11y } from '@/lib/use-modal-a11y';
 import { useCameraThatComesBack } from '@/lib/use-camera-that-comes-back';
 import { OverlayBackdrop } from '@/app/_components/overlay-backdrop';
+import { SHEET_LABEL } from '@/app/_components/sheet-groups';
 
 export type BoothGuest = {
   guestId: string;
@@ -355,7 +356,7 @@ export function TagSheet({
         {/* Just a name */}
         <section>
           <label className="block" htmlFor={manualId}>
-            <span className="text-[12px] uppercase tracking-[0.2em] text-ink/70">
+            <span className={SHEET_LABEL}>
               Or just a name
             </span>
             <div className="mt-1 flex gap-2">

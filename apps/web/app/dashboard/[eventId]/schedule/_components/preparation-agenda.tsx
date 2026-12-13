@@ -244,7 +244,12 @@ function PreparationRow({
   const text = (
     <div className="min-w-0 flex-1">
       <p className={`truncate text-sm font-medium ${done ? 'text-ink/70 line-through' : 'text-ink'}`}>{item.title}</p>
-      <p className="truncate text-xs text-ink/70">{item.subtitle}</p>
+      {/* 📝 A task done outside the app says what to do here, in full — no extra screen (owner 9 Dec 2026). */}
+      {item.note && !item.href ? (
+        <p className="text-xs text-ink/70" data-plan-task-note="">{item.note}</p>
+      ) : (
+        <p className="truncate text-xs text-ink/70">{item.subtitle}</p>
+      )}
     </div>
   );
 

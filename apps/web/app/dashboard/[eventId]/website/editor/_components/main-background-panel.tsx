@@ -11,6 +11,7 @@ import { CALMER_CLIP_SCRIM, adaptiveThemeVars, measureFrame, resolveAdaptiveThem
 import { hubThemePageTokens } from '@/lib/hub-theme-tokens';
 import { INVITE_THEMES, type InviteTheme, type InviteThemeId } from '@/lib/invite-themes';
 import { PaidMark } from '@/app/_components/paid-mark';
+import { StillOverSwatch } from '@/components/still-over-swatch';
 import { makerProMark, paidMarkLabel, type PaidMarkState } from '@/lib/paid-mark';
 import {
   HUB_MAIN_FOCUSES,
@@ -1633,44 +1634,6 @@ export function MainBackgroundPanel({
   );
 }
 
-
-/**
- * 🖼 A picture that can never show as broken (owner 2026-10-08, studio round 3: *"Modern gallery
- * walls" (and the next one) rendered as BROKEN images — "never show a broken image, and fall back
- * to a drawn swatch"*). The still is drawn over its swatch; until it loads it is invisible, and if
- * it fails (`onError`, or an address that answered with nothing) it is removed — the swatch stays.
- * Eager, not lazy: a lazy image in a sideways carousel that is hidden on mount can be skipped and
- * left as the browser's broken glyph, and there are only ten small stills.
- */
-export function StillOverSwatch({
-  src,
-  swatch,
-  position,
-}: {
-  src: string | null | undefined;
-  swatch: string;
-  /** 🎯 Where the picture is held when it is cropped — the guest page's own rule (`mainGroundPosition`). Absent = its centre. */
-  position?: string;
-}) {
-  const [state, setState] = useState<'loading' | 'shown' | 'failed'>('loading');
-  useEffect(() => setState('loading'), [src]);
-  return (
-    <span aria-hidden data-still-over-swatch={state} className="absolute inset-0 block" style={{ background: swatch }}>
-      {src && state !== 'failed' ? (
-        /* eslint-disable-next-line @next/next/no-img-element -- a loop's public still / the couple's own picture, already signed */
-        <img
-          src={src}
-          alt=""
-          decoding="async"
-          onLoad={(e) => setState(e.currentTarget.naturalWidth > 0 ? 'shown' : 'failed')}
-          onError={() => setState('failed')}
-          className={`h-full w-full object-cover transition-opacity duration-sn-control ease-sn ${state === 'shown' ? 'opacity-100' : 'opacity-0'}`}
-          {...(position && position !== 'center' ? { style: { objectPosition: position } } : {})}
-        />
-      ) : null}
-    </span>
-  );
-}
 
 /** A moving background's drawn swatch — its own two sampled colours (`media.samples`), never a guess. */
 export function loopSwatch(id: string, plain: string): string {

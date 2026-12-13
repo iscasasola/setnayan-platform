@@ -114,6 +114,10 @@ final class SetnayanBridgeViewController: CAPBridgeViewController {
         // when this build's user-agent carries `SetnayanIAP/2` or higher (1.1+;
         // capacitor.config.ts). 1.0 (build 5) announces `/1` and is never sold to.
         bridge?.registerPluginInstance(SetnayanStorePlugin())
+        // `SetnayanBackgroundSend` is Papic's background sender (1.1, build 12): a shot's phase keeps uploading
+        // after the person leaves the app. The web hands a phase over only when this build's user-agent carries
+        // `SetnayanBackgroundSend/1` (capacitor.config.ts; apps/web/lib/papic-upload/native-send.ts).
+        bridge?.registerPluginInstance(SetnayanBackgroundSendPlugin())
     }
 
     override func viewDidLoad() {

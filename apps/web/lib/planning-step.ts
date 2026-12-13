@@ -28,6 +28,8 @@ export type PlanningStep = {
   from: string;
   /** Its own page, when it has one. */
   href: string | null;
+  /** A task done outside the app: the one line on what to do (null when it has a page). */
+  note: string | null;
   /** A row of the To do filter (a task or a hand-added row). */
   todo: boolean;
 };
@@ -65,6 +67,7 @@ export function planningStepsOf(items: ReadonlyArray<PreparationItem>): Planning
           : null,
       from: it.source === 'manual' ? (it.sourceLabel ?? STEP_FROM.manual) : STEP_FROM[it.source],
       href: it.href ?? null,
+      note: it.href ? null : (it.note ?? null),
       todo,
     };
   });

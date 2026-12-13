@@ -59,11 +59,28 @@ export const FREE_BOOKING_LIMIT = 0;
  */
 
 /**
- * 💳 WHEN THE FEE IS CHARGED — the lock's rule in one sentence (the fee TRIGGER is the lock: a couple Setnayan brought
- * agrees to book). Said by the fee bill and the Money tour alike, never retyped (walk RW-20, 13 Nov 2026: the tour said
- * "due after the day", which no code does).
+ * ⏳ HOW MANY DAYS AFTER THE COUPLE'S FIRST PAYMENT A BOOKING FEE IS DUE (owner 9 Dec 2026, specs DECISION_LOG d6c0c64f:
+ * "due 7 days after the couple's first payment is confirmed"). The SQL twin is `booking_fee_due_at` (migration
+ * 20271384044129), which writes the date onto the charge; `the-fee-is-due-after-the-first-payment.test.ts` holds the two
+ * to the same number. Words only read it; no TypeScript computes a due date.
  */
-export const BOOKING_FEE_CHARGED_WHEN = 'Setnayan charges this once a couple we brought you agrees to book.';
+export const BOOKING_FEE_DUE_DAYS_AFTER_FIRST_PAYMENT = 7;
+
+/**
+ * 💳 WHEN THE FEE IS MADE AND WHEN IT IS DUE — the rule in one sentence (owner 9 Dec 2026, DECISION_LOG cb0e43d2 #4:
+ * made at the supplier's yes, due once the couple's first payment is confirmed, plus 7 days — d6c0c64f). Said by the
+ * fee bill, never retyped (walk RW-20, 13 Nov 2026: the tour said "due after the day", which no code does). It used to
+ * say "once a couple we brought you agrees to book", which named the wrong moment (plan #8939 § 7.2).
+ */
+export const BOOKING_FEE_CHARGED_WHEN = `Setnayan makes this fee when you say yes to a booking. It is due ${BOOKING_FEE_DUE_DAYS_AFTER_FIRST_PAYMENT} days after your couple’s first payment.`;
+
+/**
+ * ⛔ WHAT AN OVERDUE FEE STOPS (owner 9 Dec 2026, DECISION_LOG d6c0c64f (b)): a NEW yes, server-side
+ * (`vendorAgreeToLock` + the trigger `event_vendors_refuse_yes_while_fee_overdue`). Bookings already agreed keep working.
+ * One sentence, said by the overdue bill and by the refused yes.
+ */
+export const OVERDUE_FEE_STOPS_NEW_BOOKINGS =
+  'Until it is paid, you can’t say yes to a new booking. Bookings you already have keep working.';
 
 /** Build the order service_key for a lock booking-fee charge. */
 export function bookingFeeLockServiceKey(chargeId: string): string {

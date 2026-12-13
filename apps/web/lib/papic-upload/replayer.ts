@@ -36,8 +36,10 @@ import {
   currentPhase,
   jobKey,
   nextJobs,
+  ORIGINAL_EXPIRED,
   shotFinished,
   tiersInPhase,
+  worseRefusal,
   type ChipState,
   type QueuedShot,
   type UploadJob,
@@ -45,7 +47,7 @@ import {
 import type { CaptureLane, CapturePhase, CaptureTier } from './tiers';
 import type { LocalPiece } from './store';
 import type { LaneAnswer } from './lanes';
-import { putTimeoutMs, type PapicTransport } from './transport';
+import { isPhasePending, isPhaseRefused, putTimeoutMs, type PapicTransport, type PhaseResult, type PhaseSender } from './transport';
 
 /** How long a saved shot may wait before the phone gives up on it (= the old queue's TTL). */
 export const SHOT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -58,6 +60,13 @@ export const PARALLEL_PUTS = 2;
 export const PREPARE_QUIET_MS = 800;
 /** …but never deferred longer than this, so a guest who never stops shooting still uploads. */
 export const PREPARE_MAX_DEFER_MS = 3000;
+/**
+ * ⏳ ONE SLOW SHOT HOLDS NOBODY UP (live fault 6 Dec 2026, the owner's seat camera: "Not sent · 4 on this phone", the
+ * shots crawling). While a photo is being prepared its thumbnail is a moment away, so no display copy or original jumps
+ * ahead of it — but only while that prepare is quick. A prepare running longer than this (a face pass waiting for the
+ * camera to go quiet, a slow decode) no longer holds back the shots that are already prepared.
+ */
+export const PREPARE_HOLD_MS = 3000;
 
 /*
  * ⏱ EVERY WAIT ON THE WAY UP HAS AN END (live fault 1 Dec 2026). The owner's seat camera on a mode_a event said
@@ -76,6 +85,29 @@ export const PIECES_BUDGET_MS = 20_000;
 export const CLIP_WEB_BUDGET_MS = 180_000;
 /** One sign / record / attach call. Its answer is idempotent, so giving up and asking again is safe. */
 export const LANE_CALL_BUDGET_MS = 30_000;
+/**
+ * 📤 A phase handed to the iPhone app's background sender (app 1.1): on top of its bytes' own PUT budget, the time to
+ * copy them across the bridge into the app's files. Past it the page stops waiting (iOS keeps sending); the next try
+ * asks iOS for that phase's answer before anything is staged again.
+ */
+export const PHASE_HANDOFF_EXTRA_MS = 30_000;
+/**
+ * 📶 THE ORIGINAL NEVER HOLDS A SLOT (review 1 of PR 3). Once its bytes are in the app's files, iOS owns the `full`
+ * phase: the page waits only this long for iOS to say how it is going, then frees the slot, so a new shot's web copy
+ * never queues behind an original. The original sends on any connection, mobile data too (owner, 9 Dec 2026).
+ */
+export const FULL_PHASE_HOLD_MS = 2_000;
+/** iOS still sending a phase it was handed: ask it again in this long. Not a failure, not an attempt. */
+export const HANDED_RECHECK_MS = 60_000;
+
+/** A shot phase the replayer hands to the native sender as ONE job (its PUTs + the landed ping). */
+type PhaseHandoff = { kind: 'phase'; shotId: string; phase: CapturePhase };
+/**
+ * A `stage` answered with these did not refuse the SHOT: the lane does not know `stage` (a server without app 1.1's
+ * server half answers an unknown op `bad_request`) or could not read it. The phase goes the web's way instead —
+ * where the same words from `sign` keep the shot by today's rules — never kept on the strength of a stage alone.
+ */
+const STAGE_NOT_UNDERSTOOD: ReadonlySet<string> = new Set(['bad_request', 'bad_tier']);
 
 /** Wait for `p`, but no longer than `ms` — then settle with `fallback` (the late answer is dropped). */
 export function withinMs<T>(
@@ -173,12 +205,20 @@ export interface UploadContext {
   eventId: string;
   /** The server-stamped owner tag of the person holding this camera. */
   ownerTag: string | null;
+  /**
+   * 📤 false = no camera on this page, only the sender (the Event Hub — live fault 6 Dec 2026: sending stopped when the
+   * guest tapped ✕). Such a page sends and makes the small copies, but never loads the face reader: a shot whose face
+   * pass has not run yet sends without its face tags (a tag is a nicety — see FACE_PASS_BUDGET_MS). Absent = a camera.
+   */
+  camera?: boolean;
 }
 
 export interface UploaderSnapshot {
   shots: QueuedShot[];
   chip: ChipState;
   online: boolean;
+  /** A camera is open on this page (it draws its own chip) — not only the Event Hub's sender. */
+  camera: boolean;
 }
 
 /** What the shutter hands over. Bytes are written before the shutter is freed. */
@@ -227,12 +267,22 @@ export class PapicUploader {
   private listeners = new Set<(s: UploaderSnapshot) => void>();
   private eventListeners = new Set<(e: UploaderEvent) => void>();
   private preparing = false;
+  /** 📤 Lanes whose `stage` was not understood this visit: they send the web's way (see STAGE_NOT_UNDERSTOOD). */
+  private noStageLanes = new Set<CaptureLane>();
+  /** 📤 Shots the phone refused to take a hand-off for this visit: they send the web's way (review 2 of PR 3). */
+  private noNativeShots = new Set<string>();
+  /** The phone is out of space: no hand-off at all this visit — every shot sends the web's way. */
+  private nativeOff = false;
   private pumping = false;
   private pumpAgain = false;
   private timer: unknown = null;
   private netFailedAt = 0;
   private lastShotAtMs = 0;
   private prepareTimer: unknown = null;
+  /** When the prepare now running began (null = none running) — see PREPARE_HOLD_MS. */
+  private preparingSince: number | null = null;
+  /** Shutter presses still being developed on this page (see `shutterBusy`). */
+  private shutterBusyCount = 0;
   private contexts: UploadContext[] = [];
   private loaded: Promise<void> | null = null;
   /** False in a tab that is not the elected sender — it saves, never sends. */
@@ -277,6 +327,7 @@ export class PapicUploader {
         } catch {
           // IndexedDB unavailable (private mode): the live session still works.
         }
+        await this.applyFinishedPhases();
         this.notify();
       })();
     }
@@ -323,7 +374,9 @@ export class PapicUploader {
       this.shots.delete(s.id);
       const outcome = this.deps.outcomes?.read(s.id) ?? null;
       if (outcome?.kind === 'done') this.doneThisVisit += 1;
-      else if (outcome?.kind === 'refused') this.refused = { count: (this.refused?.count ?? 0) + 1, reason: outcome.code };
+      else if (outcome?.kind === 'refused') {
+        this.refused = { count: (this.refused?.count ?? 0) + 1, reason: worseRefusal(this.refused?.reason ?? null, outcome.code) };
+      }
     }
   }
 
@@ -373,6 +426,7 @@ export class PapicUploader {
     return {
       shots,
       online,
+      camera: this.cameraOpen(),
       chip: chipState({
         shots,
         online,
@@ -391,13 +445,14 @@ export class PapicUploader {
   }
 
   /** For the lab and the diagnostic page: what the loop is doing right now. */
-  debugState(): { sender: boolean; inFlight: string[]; pumping: boolean; preparing: boolean; netFailedAt: number } {
+  debugState(): { sender: boolean; inFlight: string[]; pumping: boolean; preparing: boolean; netFailedAt: number; camera: boolean } {
     return {
       sender: this.sender,
       inFlight: [...this.inFlight],
       pumping: this.pumping,
       preparing: this.preparing,
       netFailedAt: this.netFailedAt,
+      camera: this.cameraOpen(),
     };
   }
 
@@ -410,6 +465,8 @@ export class PapicUploader {
   }
 
   private notify(): void {
+    // 📤 Level 1 (app 1.1): while shots wait, iOS is asked to keep the app awake a little when it is left.
+    this.deps.transport().phases?.busy(this.shots.size > 0);
     const snap = this.snapshot();
     for (const fn of this.listeners) fn(snap);
   }
@@ -526,6 +583,56 @@ export class PapicUploader {
     this.wake();
   }
 
+  /**
+   * 📷 A shutter press on this page: until the returned release is called (the shot is developed and saved), and for
+   * PREPARE_QUIET_MS after, the face pass waits — it is the heaviest thing on the page's thread, and it must never run
+   * while a shot is being taken (live fault 6 Dec 2026). Never holds a SEND: sending is network only.
+   */
+  shutterBusy(): () => void {
+    this.shutterBusyCount += 1;
+    this.lastShotAtMs = this.deps.now();
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      this.shutterBusyCount = Math.max(0, this.shutterBusyCount - 1);
+      this.lastShotAtMs = this.deps.now();
+    };
+  }
+
+  /** Is a camera (not only a sender) open on this page? Only then may the face pass run here. */
+  private cameraOpen(): boolean {
+    return this.contexts.some((c) => c.camera !== false);
+  }
+
+  /** The camera is quiet: no press being developed, none in the last PREPARE_QUIET_MS. */
+  private shutterQuiet(): boolean {
+    return this.shutterBusyCount === 0 && this.deps.now() - this.lastShotAtMs >= PREPARE_QUIET_MS;
+  }
+
+  /** Wait until the camera is quiet, but never past `deadlineMs`. True when it went quiet in time. */
+  private async untilQuiet(deadlineMs: number): Promise<boolean> {
+    for (;;) {
+      if (this.shutterQuiet()) return true;
+      const nowMs = this.deps.now();
+      if (nowMs >= deadlineMs) return false;
+      const wait = Math.max(50, Math.min(PREPARE_QUIET_MS - (nowMs - this.lastShotAtMs), deadlineMs - nowMs));
+      await new Promise<void>((resolve) => {
+        this.deps.setTimer(resolve, Math.max(50, wait));
+      });
+    }
+  }
+
+  /**
+   * Do the later phases (display copies, originals) wait for a photo still being prepared? Only while its prepare is
+   * quick (PREPARE_HOLD_MS) — one slow shot never holds back shots that are already prepared.
+   */
+  private holdsLaterPhases(nowMs: number): boolean {
+    const waiting = [...this.shots.values()].some((s) => !s.prepared && s.media === 'photo' && !s.hold && this.canSend(s));
+    if (!waiting) return false;
+    return this.preparingSince === null || nowMs - this.preparingSince < PREPARE_HOLD_MS;
+  }
+
   kick(): void {
     if (!this.sender) return;
     void this.prepareNext();
@@ -543,13 +650,15 @@ export class PapicUploader {
         const oldestWaiting = Math.min(
           ...[...this.shots.values()].filter((s) => !s.prepared).map((s) => s.queuedAtMs),
         );
-        if (quietFor < PREPARE_QUIET_MS && nowMs - oldestWaiting < PREPARE_MAX_DEFER_MS) {
+        // A press still being developed counts as shooting (see `shutterBusy`).
+        const shooting = quietFor < PREPARE_QUIET_MS || this.shutterBusyCount > 0;
+        if (shooting && nowMs - oldestWaiting < PREPARE_MAX_DEFER_MS) {
           if (!this.prepareTimer) {
             const wait = Math.min(PREPARE_QUIET_MS - quietFor, PREPARE_MAX_DEFER_MS - (nowMs - oldestWaiting));
             this.prepareTimer = this.deps.setTimer(() => {
               this.prepareTimer = null;
               void this.prepareNext();
-            }, Math.max(20, wait + 20));
+            }, Math.max(100, wait + 20));
           }
           break;
         }
@@ -560,7 +669,12 @@ export class PapicUploader {
           .filter((s) => !s.prepared && (s.media === 'photo' || s.lane !== 'guest' || this.deps.online()))
           .sort((a, b) => a.capturedAtMs - b.capturedAtMs)[0];
         if (!next) break;
-        await this.prepareShot(next);
+        this.preparingSince = this.deps.now();
+        try {
+          await this.prepareShot(next);
+        } finally {
+          this.preparingSince = null;
+        }
         this.notify();
         void this.pump();
       }
@@ -607,10 +721,14 @@ export class PapicUploader {
           }
         }
       }
+      // 🧊 THE FACE PASS NEVER RUNS WHILE A SHOT IS BEING TAKEN (live fault 6 Dec 2026: face-api's read froze the
+      // owner's camera after each shot). It waits for the camera to go quiet — never past the shot's own budget — and
+      // runs only where a camera is open: the Event Hub and the dashboard send, it does not load the face reader. A pass that cannot
+      // run in time is a missed tag, never a shot held back (see FACE_PASS_BUDGET_MS).
       if (shot.wantsFaceVectors) {
         const clean = await this.getBlob(shot.id, 'face');
-        if (clean) {
-          // ⏱ A face pass that does not finish in time is a missed tag — never a shot held back (see FACE_PASS_BUDGET_MS).
+        const quiet = clean && this.cameraOpen() ? await this.untilQuiet(shot.queuedAtMs + FACE_PASS_BUDGET_MS) : false;
+        if (clean && quiet) {
           const fe = await within(prepare.faceVectors(clean), FACE_PASS_BUDGET_MS, { vectors: [], subjectCenter: null });
           shot.faceVectors = fe.vectors;
           shot.subjectCenter = fe.subjectCenter;
@@ -644,16 +762,17 @@ export class PapicUploader {
           fullAllowed: this.deps.fullAllowed(),
           canSend: (s) => this.canSend(s),
           // A PHOTO still being prepared has its thumbnail in a moment (~0.1 s
-          // a shot) — hold the later phases for it. A clip is not waited for:
-          // its web copy can take a minute to make, and nothing should stall
-          // behind that.
-          preparing: [...this.shots.values()].some((s) => !s.prepared && s.media === 'photo'),
+          // a shot) — hold the later phases for it, but only while that prepare
+          // is quick (PREPARE_HOLD_MS). A clip is not waited for: its web copy
+          // can take a minute to make, and nothing should stall behind that.
+          preparing: this.holdsLaterPhases(this.deps.now()),
         });
-        for (const job of jobs) {
-          const key = jobKey(job);
-          this.inFlight.add(key);
-          void this.run(job).finally(() => {
-            this.inFlight.delete(key);
+        const phases = this.deps.transport().phases;
+        for (const { job, keys } of phases ? this.byPhase(jobs) : jobs.map((j) => ({ job: j, keys: [jobKey(j)] }))) {
+          for (const k of keys) this.inFlight.add(k);
+          const running = job.kind === 'phase' && phases ? this.runPhase(job, phases) : this.run(job as UploadJob);
+          void running.finally(() => {
+            for (const k of keys) this.inFlight.delete(k);
             this.notify();
             void this.pump();
           });
@@ -673,6 +792,8 @@ export class PapicUploader {
     const waits = [...this.shots.values()]
       .filter((s) => s.prepared && s.hold !== 'context' && s.nextAttemptAtMs > nowMs)
       .map((s) => s.nextAttemptAtMs - nowMs);
+    // A slow prepare stops holding the later phases at PREPARE_HOLD_MS: be awake then to send them.
+    if (this.preparingSince !== null && this.holdsLaterPhases(nowMs)) waits.push(this.preparingSince + PREPARE_HOLD_MS - nowMs);
     if (waits.length === 0) return;
     this.timer = this.deps.setTimer(() => {
       this.timer = null;
@@ -686,8 +807,205 @@ export class PapicUploader {
       // A shot KEPT for a refusal (the window, put-away) or waiting for its own
       // camera is never aged out — "kept on this phone" means kept.
       if (s.hold === 'kept' || s.hold === 'context' || s.keptReason || s.adopted) continue;
-      if (nowMs - s.queuedAtMs > SHOT_TTL_MS) void this.drop(s, 'expired', null);
+      // Only the original left: the photo itself reached the event, so say just that the original was not sent.
+      if (nowMs - s.queuedAtMs > SHOT_TTL_MS) void this.drop(s, currentPhase(s) === 'full' ? ORIGINAL_EXPIRED : 'expired', null);
     }
+  }
+
+  /**
+   * 📤 ONE JOB PER SHOT PHASE (app 1.1 — PLAN § 2.1, § 2.3). The scheduler still decides WHAT goes next, piece by
+   * piece; with a background sender those pieces are grouped into their phase, and every piece of the phase is held
+   * in flight while it runs, so the scheduler never offers a second hand-off of the same phase. Settles are unchanged.
+   */
+  private byPhase(jobs: readonly UploadJob[]): Array<{ job: UploadJob | PhaseHandoff; keys: string[] }> {
+    const out: Array<{ job: UploadJob | PhaseHandoff; keys: string[] }> = [];
+    const seen = new Set<string>();
+    for (const job of jobs) {
+      if (job.kind !== 'put') {
+        out.push({ job, keys: [jobKey(job)] });
+        continue;
+      }
+      const shot = this.shots.get(job.shotId);
+      const phase = shot ? currentPhase(shot) : null;
+      if (!shot || !phase) continue;
+      if (this.noStageLanes.has(shot.lane) || this.noNativeShots.has(shot.id) || this.nativeOff) {
+        out.push({ job, keys: [jobKey(job)] });
+        continue;
+      }
+      const id = `${shot.id}:${phase}`;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const keys = tiersInPhase(shot, phase)
+        .filter((t) => !shot.tiers[t]!.uploaded)
+        .map((tier) => jobKey({ kind: 'put', shotId: shot.id, tier }));
+      out.push({ job: { kind: 'phase', shotId: shot.id, phase }, keys });
+    }
+    return out;
+  }
+
+  /**
+   * 📤 Hand one shot phase to the iPhone app's background sender (lib/papic-upload/native-send.ts):
+   *   1 · ask iOS first — a phase it already sent (or is still sending) is never staged twice;
+   *   2 · `stage` on the shot's own lane (PR 2's op: the lane's sign checks, a longer URL life, a one-time token);
+   *   3 · iOS PUTs the bytes and pings /api/papic/landed — the server records the shot even if the page never opens
+   *       again. Back here, the pieces are marked sent and today's `record` / `attach` settle runs as it always did:
+   *       it is idempotent (`duplicate` / `already`), so it is the last fallback, never a second row.
+   * A lane that cannot stage (no `stage` yet, `stage_failed`, a fault) sends this phase the web's way instead.
+   */
+  private async runPhase(job: PhaseHandoff, sender: PhaseSender): Promise<void> {
+    const shot = this.shots.get(job.shotId);
+    if (!shot || currentPhase(shot) !== job.phase) return;
+    const { phase } = job;
+    const missing = tiersInPhase(shot, phase).filter((t) => !shot.tiers[t]!.uploaded);
+    if (missing.length === 0) return;
+    const bytes = missing.reduce((n, t) => n + (shot.tiers[t]?.size ?? 0), 0);
+    // iOS answers by itself once `hold` ends (sent · failed · still pending), so no waiter is left behind on its
+    // side. The budgets are only the page's give-up for a bridge that never answers at all. A send also copies the
+    // bytes across the bridge first, so its budget grows with their size (review 2: a large original's copy no longer
+    // outlives a fixed budget and loops re-staging).
+    const hold = phase === 'full' ? FULL_PHASE_HOLD_MS : putTimeoutMs(bytes);
+    const askBudget = hold + PHASE_HANDOFF_EXTRA_MS;
+    const sendBudget = putTimeoutMs(bytes) + hold + PHASE_HANDOFF_EXTRA_MS;
+    const gaveUp = 'gave_up' as const;
+    // A sender that throws instead of answering: the phone refused, never the network.
+    const refusedBy = (e: unknown): PhaseResult => ({ sent: false, refused: e instanceof Error ? e.message : 'bridge' });
+
+    const before = await withinMs<PhaseResult | null | typeof gaveUp>(
+      sender.handedOver(shot.id, phase, hold).catch(refusedBy),
+      askBudget,
+      gaveUp,
+      this.deps,
+    );
+    if (before === gaveUp) return this.netFail(shot, 'put_timeout');
+    if (before && isPhaseRefused(before)) return this.sendItself(shot, missing, before.refused);
+    if (before && isPhasePending(before)) return this.stillWithIos(shot, phase);
+    if (before && before.sent) return this.markPhaseUploaded(shot, missing);
+
+    const pieces: Array<{ tier: CaptureTier; blob: Blob }> = [];
+    for (const tier of missing) {
+      const blob = await this.getBlob(shot.id, tier);
+      // A piece gone from this phone: the web path knows what that means for the shot.
+      if (!blob) return this.runPut(shot, tier);
+      pieces.push({ tier, blob });
+    }
+
+    const base = phase === 'record' ? this.deps.bodies.record(shot) : this.deps.bodies.attach(shot, missing);
+    const answer = await this.callLane(shot.lane, {
+      ...base,
+      op: 'stage',
+      phase,
+      ...(shot.durationMs ? { duration_ms: shot.durationMs } : {}),
+      pieces: missing.map((tier) => ({ tier, content_type: shot.tiers[tier]!.contentType, size_bytes: shot.tiers[tier]!.size })),
+    });
+    if (answer.httpStatus === 0) return this.netFail(shot, answer.body?.error === 'timeout' ? 'timeout' : 'network');
+    const verdict = classifyAnswer(answer.httpStatus, answer.body);
+    const notUnderstood = verdict.verdict === 'kept' && STAGE_NOT_UNDERSTOOD.has(verdict.error);
+    if (notUnderstood) this.noStageLanes.add(shot.lane);
+    if (verdict.verdict === 'retry' || notUnderstood) {
+      // Not staged, and not a refusal of the shot: this phase goes up the web's way, piece by piece, this time.
+      return this.putTheWebWay(shot, missing);
+    }
+    if (verdict.verdict !== 'ok') return this.applyVerdict(shot, verdict, answer);
+    if (answer.body?.already === true) return this.markPhaseUploaded(shot, missing);
+
+    const token = typeof answer.body?.landToken === 'string' ? answer.body.landToken : null;
+    const signed = new Map<CaptureTier, string>();
+    for (const u of Array.isArray(answer.body?.uploads) ? (answer.body.uploads as unknown[]) : []) {
+      const o = u as { tier?: unknown; uploadUrl?: unknown } | null;
+      const tier = o?.tier as CaptureTier;
+      if (missing.includes(tier) && typeof o?.uploadUrl === 'string') signed.set(tier, o.uploadUrl);
+    }
+    if (!token || signed.size === 0) return this.retry(shot, 'no_url');
+    // A piece the stage did not sign is already on the row (its `already`).
+    for (const tier of missing) if (!signed.has(tier)) shot.tiers[tier]!.uploaded = true;
+
+    const sending = pieces.filter((p) => signed.has(p.tier));
+    const result = await withinMs<PhaseResult | typeof gaveUp>(
+      sender.send({
+        clientCaptureId: shot.id,
+        phase,
+        landToken: token,
+        holdMs: hold,
+        pieces: sending.map((p) => ({
+          tier: p.tier,
+          url: signed.get(p.tier)!,
+          contentType: shot.tiers[p.tier]!.contentType.split(';')[0]!,
+          body: p.blob,
+        })),
+      }).catch(refusedBy),
+      sendBudget,
+      gaveUp,
+      this.deps,
+    );
+    // Still sending (iOS carries on) or the bridge never answered: the next try asks iOS first.
+    if (result === gaveUp) return this.netFail(shot, 'put_timeout');
+    if (isPhaseRefused(result)) return this.sendItself(shot, sending.map((p) => p.tier), result.refused);
+    if (isPhasePending(result)) return this.stillWithIos(shot, phase);
+    if (result.sent) return this.markPhaseUploaded(shot, sending.map((p) => p.tier));
+    if (result.status === null) return this.netFail(shot, 'put_network');
+    return this.retry(shot, `put_${result.status}`);
+  }
+
+  /**
+   * 📵 THE PHONE REFUSED THE HAND-OFF (review 2 of PR 3): no space, a chunk or job it would not take, a bridge error.
+   * That is never a network failure, and the shot must not wait on it for a week: this shot sends the web's way for
+   * the rest of this visit, starting with this phase now. Out of space, no shot is handed over this visit.
+   */
+  private async sendItself(shot: QueuedShot, tiers: readonly CaptureTier[], word: string): Promise<void> {
+    this.noNativeShots.add(shot.id);
+    if (word === 'no_space') this.nativeOff = true;
+    return this.putTheWebWay(shot, tiers.filter((t) => !shot.tiers[t]!.uploaded));
+  }
+
+  /** This phase's pieces up the web's way (sign + PUT), one by one, until one of them stops the shot. */
+  private async putTheWebWay(shot: QueuedShot, tiers: readonly CaptureTier[]): Promise<void> {
+    for (const tier of tiers) {
+      await this.runPut(shot, tier);
+      if (!this.shots.has(shot.id) || shot.nextAttemptAtMs > this.deps.now() || shot.hold) return;
+    }
+  }
+
+  /**
+   * iOS still has this phase after the hold. The ORIGINAL is iOS's to finish: on its way, or waiting for any connection
+   * to come back — that is neither a failure nor an attempt, the chip never says offline for it, and the page only asks again later. A
+   * record or display phase still sending after its whole PUT budget is slow like any PUT: a network failure, as on
+   * the web path (the next try asks iOS first, so it is never staged twice).
+   */
+  private async stillWithIos(shot: QueuedShot, phase: CapturePhase): Promise<void> {
+    if (phase !== 'full') return this.netFail(shot, 'put_timeout');
+    shot.nextAttemptAtMs = this.deps.now() + HANDED_RECHECK_MS;
+    await this.persist(shot);
+  }
+
+  private async markPhaseUploaded(shot: QueuedShot, tiers: readonly CaptureTier[]): Promise<void> {
+    for (const t of tiers) if (shot.tiers[t]) shot.tiers[t]!.uploaded = true;
+    this.netFailedAt = 0;
+    await this.persist(shot);
+  }
+
+  /**
+   * 📤 What iOS finished while the page was away (app 1.1): a phase it sent is marked sent here, so the page settles it
+   * instead of sending it again; a phase it could not send is simply sent again. Both are then forgotten by iOS.
+   */
+  private async applyFinishedPhases(): Promise<void> {
+    const sender = this.deps.transport().phases;
+    if (!sender) return;
+    let finished;
+    try {
+      finished = await sender.finished();
+    } catch {
+      return;
+    }
+    const applied: string[] = [];
+    for (const f of finished) {
+      const shot = this.shots.get(f.clientCaptureId);
+      if (shot && f.result.sent) {
+        const tiers = tiersInPhase(shot, f.phase).filter((t) => !shot.tiers[t]!.uploaded);
+        if (tiers.length > 0) await this.markPhaseUploaded(shot, tiers);
+      }
+      applied.push(f.key);
+    }
+    await sender.forget(applied).catch(() => {});
   }
 
   private async run(job: UploadJob): Promise<void> {
@@ -861,7 +1179,7 @@ export class PapicUploader {
   private async drop(shot: QueuedShot, code: string, body: Record<string, unknown> | null): Promise<void> {
     if (!this.shots.has(shot.id)) return;
     this.shots.delete(shot.id);
-    this.refused = { count: (this.refused?.count ?? 0) + 1, reason: code };
+    this.refused = { count: (this.refused?.count ?? 0) + 1, reason: worseRefusal(this.refused?.reason ?? null, code) };
     this.deps.outcomes?.note(shot.id, { kind: 'refused', code });
     for (const p of ALL_PIECES) this.memBlobs.delete(`${shot.id}:${p}`);
     await this.deps.store.deleteShot(shot, ALL_PIECES).catch(() => {});

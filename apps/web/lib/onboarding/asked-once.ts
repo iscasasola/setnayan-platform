@@ -48,3 +48,17 @@ export function eventNameExample(input: { eventType: string; name?: string | nul
   if (!name) return BIRTHDAY_NAME_EXAMPLE;
   return input.age != null && input.age > 0 ? `${name} turns ${input.age}` : `${name}’s birthday`;
 }
+
+/**
+ * The event's name when the run asked WHO and not WHAT — written from the name they gave, never a guess: a birthday
+ * the way its own name field suggests ("Lola Rosa turns 80", `eventNameExample`), any other type "Maria’s Debut".
+ * Null for a blank name: the caller keeps its shipped fallback. Renamed any time in Event Details.
+ *
+ * Lives here, not in `lib/first-run-path.ts`: that file rides in every dashboard page through `spotlight-mount`, and
+ * the Maker's first-load budget (`check-maker-js-budget.mjs`) has no room for this module.
+ */
+export function otherRunEventName(i: { eventType: string; label: string; who: string | null | undefined; age?: number | null }): string | null {
+  const who = (i.who ?? '').trim();
+  if (!who) return null;
+  return eventNameExample({ eventType: i.eventType, name: who, age: i.age ?? null }) ?? `${who}’s ${i.label}`;
+}

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Play } from 'lucide-react';
 import { HUB_VEIL_RELEASED_EVENT } from '@/lib/hub-veil';
+import { canRequestElementFullscreen } from '@/lib/capacitor';
 
 /**
  * A CLIP IN A SCENE — short ones loop, longer ones wait for a tap.
@@ -24,6 +25,10 @@ import { HUB_VEIL_RELEASED_EVENT } from '@/lib/hub-veil';
  * ⛔ NO SOUND WITHOUT A TAP. A loop is muted and has no controls; only the
  * guest's own tap ever unmutes anything.
  */
+/** 📱 How long a cover clip with its metadata but no frame signal waits before it is shown anyway (WebKit paints the
+ *  `#t=0.001` frame without always saying so). One beat past the house's slowest move. */
+export const COVER_FRAME_GRACE_MS = 1200;
+
 export function SceneClip({
   src,
   play,
@@ -63,6 +68,11 @@ export function SceneClip({
    * (a stored poster is a separately grabbed JPEG — cale-ice's is all black), asking for its first frame
    * (`#t=0.001`, which is also what makes Safari paint it before a play) — so behind the veil the guest sees frame 0
    * and the unveil starts the film from exactly that frame, with no jump.
+   * 🌅 NOTHING UNTIL IT HAS A FRAME (cale-ice, owner's iPhone, 9 Dec 2026: *"lost its photo"*): WebKit paints a
+   * <video> with no frame yet as an opaque dark box, so the cover was black for seconds on Wi-Fi and far longer on
+   * mobile data. The video stays transparent (`data-clip-waiting`, opacity only — no layout moves) until it HAS a frame
+   * (`loadeddata`, `playing`, or one already in hand), then fades in at the house speed. Meanwhile the ground under the
+   * cover shows — the Main background's photo (`CoverSceneGround` draws no stored poster over it while the clip loads).
    * ▶ AND A REFUSED PLAY IS NEVER A DEAD STILL: when the browser refuses `play()` (`NotAllowedError` — iOS Low Power
    * Mode, a "never auto-play" site setting), a ▶ shows on the frame and the guest's next tap anywhere plays it.
    * Reduced motion and Save-Data keep the frame and show no ▶ (the guest asked for stillness).
@@ -81,6 +91,23 @@ export function SceneClip({
    *  ground under it — the still, else the event's own look — shows instead of an empty grey box. */
   const [framed, setFramed] = useState(false);
   const [failed, setFailed] = useState(false);
+
+  /* 📱 THE SAFETY NET (owner, 13 Dec 2026: "the first photo is important"). With the metadata in, WebKit draws a
+     `#t=0.001` clip's first frame even when it never reports one (how the cover looked on the owner's iPhone before
+     9 Dec). If no frame signal has come this long after the metadata, show the clip anyway: at worst the same dark box
+     the guest saw without it. */
+  const [hasMeta, setHasMeta] = useState(false);
+  useEffect(() => {
+    if (!firstFrame || !hasMeta || framed || failed) return;
+    const t = window.setTimeout(() => setFramed(true), COVER_FRAME_GRACE_MS);
+    return () => window.clearTimeout(t);
+  }, [firstFrame, hasMeta, framed, failed]);
+
+  /* 🖼 A cover clip the browser already holds (a back press, the cache) may have loaded before this page was live, so
+     its `loadeddata` was missed: a frame in hand counts as framed. */
+  useEffect(() => {
+    if (firstFrame && (ref.current?.readyState ?? 0) >= 2) setFramed(true);
+  }, [firstFrame]);
 
   // LOOP: play only while on screen and while the tab is in front; never under
   // reduced motion, never when the guest asked their phone to save data.
@@ -139,6 +166,7 @@ export function SceneClip({
   }, [refused]);
 
   if (play === 'loop' && firstFrame) {
+    const shown = framed && !failed;
     return (
       <>
         <video
@@ -147,10 +175,36 @@ export function SceneClip({
           src={`${src}#t=0.001`}
           data-first-frame=""
           {...(failed || (refused && !framed) ? { 'data-clip-failed': '' } : {})}
+          {...(!framed && !failed ? { 'data-clip-waiting': '' } : {})}
           onLoadedData={() => setFramed(true)}
+          /* 📱 iOS AND THE VEIL'S HOLD (owner's iPhone, cale-ice, 13 Dec 2026: the cover went solid black behind the
+             veil). The hold pauses the clip the instant it starts (`lib/hub-veil.ts`), and WebKit then never fetches a
+             frame — `loadeddata` never comes, so the clip stayed transparent over a dark ground. A SEEK is what makes a
+             paused WebKit video decode and present a frame: with the metadata in and no frame yet, ask for frame one
+             again; `seeked` / `canplay` then count as framed, like `loadeddata`. Chromium already has its frame and
+             never takes the seek. */
+          onLoadedMetadata={(e) => {
+            const v = e.currentTarget;
+            setHasMeta(true);
+            if (v.readyState < 2 && v.paused) {
+              try {
+                v.currentTime = 0.001;
+              } catch {
+                /* a seek refused is no worse than before */
+              }
+            }
+          }}
+          onSeeked={(e) => {
+            if (e.currentTarget.readyState >= 2) setFramed(true);
+          }}
+          onCanPlay={() => setFramed(true)}
           onError={() => setFailed(true)}
           onPlaying={() => (setRefused(false), setFramed(true))}
-          {...(position && position !== 'center' ? { style: { objectPosition: position } } : {})}
+          style={{
+            opacity: shown ? 1 : 0,
+            transition: 'opacity var(--sn-dur-elem) var(--sn-ease)',
+            ...(position && position !== 'center' ? { objectPosition: position } : {}),
+          }}
           muted
           loop
           playsInline
@@ -202,8 +256,11 @@ export function SceneClip({
     void v.play().catch(() => undefined);
     if (open === 'fullscreen') {
       const el = v as HTMLVideoElement & { webkitEnterFullscreen?: () => void };
-      if (typeof v.requestFullscreen === 'function') void v.requestFullscreen().catch(() => undefined);
-      else el.webkitEnterFullscreen?.();
+      // Inside the iPhone app, element fullscreen closes the whole app (lib/capacitor.ts canRequestElementFullscreen):
+      // there, iOS's own video player (webkitEnterFullscreen) plays it full screen instead.
+      if (canRequestElementFullscreen() && typeof v.requestFullscreen === 'function') {
+        void v.requestFullscreen().catch(() => undefined);
+      } else el.webkitEnterFullscreen?.();
     }
   };
 

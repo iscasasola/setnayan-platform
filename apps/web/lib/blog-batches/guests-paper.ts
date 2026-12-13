@@ -18,11 +18,11 @@ export const ARTICLES_GUESTS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Start with the number, not the names',
+        text: 'Where do you start a wedding guest list?',
       },
       {
         type: 'p',
-        text: 'It is tempting to open a blank sheet and start typing names as they come to mind. Resist that. Decide your target headcount first, because that single number drives the two biggest costs of the entire wedding. Catering scales almost exactly with the count — every additional guest is another plate, another chair, another centrepiece — and your venue has to seat everyone comfortably with room for the program and the dance floor. So agree on a range you can genuinely afford and want to host, then build the list to fit it. Working in this order means the list serves the budget, rather than the budget scrambling to chase an ever-growing list. It is far kinder to set the ceiling once than to keep apologising for it later.',
+        text: 'With a target headcount, not the names. It is tempting to open a blank sheet and start typing names as they come to mind; resist that, because that single number drives the two biggest costs of the entire wedding. Catering scales almost exactly with the count — every additional guest is another plate, another chair, another centrepiece — and your venue has to seat everyone comfortably with room for the program and the dance floor. So agree on a range you can genuinely afford and want to host, then build the list to fit it. Working in this order means the list serves the budget, rather than the budget scrambling to chase an ever-growing list. It is far kinder to set the ceiling once than to keep apologising for it later.',
       },
       {
         type: 'quote',
@@ -30,11 +30,11 @@ export const ARTICLES_GUESTS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Divide the slots before anyone suggests a name',
+        text: 'How do you split the guest list between families?',
       },
       {
         type: 'p',
-        text: 'In a Filipino wedding, the list rarely belongs to the couple alone. Parents often contribute financially and emotionally, and they will have people they genuinely expect to invite — old friends, business contacts, relatives you have never met. The kindest way to handle this is to agree on a split before any names come up. Give a clear share to the bride\'s side, the groom\'s side, and the couple. When everyone knows their allocation, the conversation changes completely. Instead of you having to veto a specific tita, each side simply chooses who fits within their own slots. That shift — from rejecting people to prioritising them — is what keeps the peace at home.',
+        text: 'Agree on a split before any names come up: a clear share for the bride\'s side, the groom\'s side, and the couple. In a Filipino wedding, the list rarely belongs to the couple alone. Parents often contribute financially and emotionally, and they will have people they genuinely expect to invite — old friends, business contacts, relatives you have never met. When everyone knows their allocation, the conversation changes completely. Instead of you having to veto a specific tita, each side simply chooses who fits within their own slots. That shift — from rejecting people to prioritising them — is what keeps the peace at home.',
       },
       {
         type: 'ul',
@@ -47,25 +47,25 @@ export const ARTICLES_GUESTS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Sort everyone into tiers',
+        text: 'How do you decide who matters most?',
       },
       {
         type: 'p',
-        text: 'Not every guest carries the same weight, and admitting that openly is what makes later decisions painless. A simple tier system does the hard thinking up front. Tier one is the people you cannot imagine the day without — immediate family, the entourage, your closest friends. Tier two is the warm circle you would genuinely love to have there. Tier three is the wider net: colleagues, extended relatives, your parents\' acquaintances, and lola\'s friends. If your numbers run over, or if you hold the venue back to something more intimate, you trim from the bottom up — and because the hardest choices were already made when you built the tiers, the cutting is calm rather than agonising.',
+        text: 'Sort everyone into three tiers, from the people you cannot imagine the day without to the wider net. Not every guest carries the same weight, and admitting that openly is what makes later decisions painless. Tier one is the people you cannot imagine the day without — immediate family, the entourage, your closest friends. Tier two is the warm circle you would genuinely love to have there. Tier three is the wider net: colleagues, extended relatives, your parents\' acquaintances, and lola\'s friends. If your numbers run over, or if you hold the venue back to something more intimate, you trim from the bottom up — and because the hardest choices were already made when you built the tiers, the cutting is calm rather than agonising.',
       },
       {
         type: 'h2',
-        text: 'Keep one master list, shared between you',
+        text: 'Where should you keep the guest list?',
       },
       {
         type: 'p',
-        text: 'The fastest way to lose your sanity is to track guests across three different chat threads, a notes app, and a printout taped to the fridge. Keep a single master list that both partners can see and update, with each guest\'s side, tier, and reply status in one place. When the list lives in one spot, the final headcount your caterer needs is a glance away rather than a frantic recount the week before. It also keeps both of you honest with each other — no surprise additions, no duplicate invitations, no awkward moment when two relatives realise they were each promised the same plus-one. One list, shared, is the quiet backbone of a guest list that never spirals.',
+        text: 'In one master list that both partners can see and update, with each guest\'s side, tier, and reply status in one place. The fastest way to lose your sanity is to track guests across three different chat threads, a notes app, and a printout taped to the fridge. When the list lives in one spot, the final headcount your caterer needs is a glance away rather than a frantic recount the week before. It also keeps both of you honest with each other — no surprise additions, no duplicate invitations, no awkward moment when two relatives realise they were each promised the same plus-one. One list, shared, is the quiet backbone of a guest list that never spirals.',
       },
       {
         type: 'cta',
-        text: 'Build one shared guest list — sorted by side and tier, with RSVP status tracked for you — free with every Setnayan account.',
-        href: '/signup',
-        label: 'Start planning free',
+        text: 'See how one guest list keeps every guest\'s side, role and reply in one place.',
+        href: '/features/guest-list',
+        label: 'See the guest list',
       },
     ],
   },
@@ -86,11 +86,11 @@ export const ARTICLES_GUESTS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Cut by rule, never by name',
+        text: 'How do you cut a guest list without offending anyone?',
       },
       {
         type: 'p',
-        text: 'The moment you start crossing out specific people, each cut becomes a judgement on that person — and a potential argument with whoever invited them. A rule sidesteps all of that. Set one clear boundary that applies to everyone equally, then let the boundary do the cutting for you. When someone asks why their cousin was not included, the answer is not "we did not want them" but "we kept the reception adults-only" or "we only invited partners we had met" — a policy, not a snub. A few rules tend to do the heaviest lifting:',
+        text: 'Set one clear rule that applies to everyone equally, and let the rule do the cutting for you. The moment you start crossing out specific people, each cut becomes a judgement on that person — and a potential argument with whoever invited them. A rule sidesteps all of that. When someone asks why their cousin was not included, the answer is not "we did not want them" but "we kept the reception adults-only" or "we only invited partners we had met" — a policy, not a snub. A few rules tend to do the heaviest lifting:',
       },
       {
         type: 'ul',
@@ -107,33 +107,33 @@ export const ARTICLES_GUESTS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Handle the parents with real respect',
+        text: 'What if your parents want to invite more people?',
       },
       {
         type: 'p',
-        text: 'If your parents are contributing to the wedding, their guests deserve genuine consideration — but the list still has a ceiling, and someone has to hold it. Rather than vetoing their choices outright, give each side a fixed allocation and let them prioritise within it. A line like, "We have room for forty from your side — can you help us choose the most important ones?" turns you from the villain into a partner in a shared puzzle. The decision becomes theirs to make, inside a number you can actually afford. It preserves their dignity and your budget at the same time, which is the whole point. The only thing worse than a firm boundary is a fuzzy one that quietly breaks and lets the count balloon again.',
+        text: 'Give each side a fixed allocation and let them prioritise within it. If your parents are contributing to the wedding, their guests deserve genuine consideration — but the list still has a ceiling, and someone has to hold it, so ask rather than veto. A line like, "We have room for forty from your side — can you help us choose the most important ones?" turns you from the villain into a partner in a shared puzzle. The decision becomes theirs to make, inside a number you can actually afford. It preserves their dignity and your budget at the same time, which is the whole point. The only thing worse than a firm boundary is a fuzzy one that quietly breaks and lets the count balloon again.',
       },
       {
         type: 'h2',
-        text: 'Lean on the tiers, and keep a quiet B-list',
+        text: 'Who do you cut first?',
       },
       {
         type: 'p',
-        text: 'If you sorted your guests into tiers when you first built the list, this stage is nearly done for you. Trim from the bottom tier first, and only move up if you truly must. There is also a practical, well-kept secret worth using: a quiet B-list. As your firm declines arrive — and in any Filipino wedding, some always will — you can extend warm, genuine invitations to the next tier, with enough lead time that no one ever suspects there was an order to it. Done thoughtfully and early, no guest is the wiser, and your most-wanted people still get their chance to come.',
+        text: 'The bottom tier, and only move up if you truly must. If you sorted your guests into tiers when you first built the list, this stage is nearly done for you. There is also a practical, well-kept secret worth using: a quiet B-list. As your firm declines arrive — and in any Filipino wedding, some always will — you can extend warm, genuine invitations to the next tier, with enough lead time that no one ever suspects there was an order to it. Done thoughtfully and early, no guest is the wiser, and your most-wanted people still get their chance to come.',
       },
       {
         type: 'h2',
-        text: 'A few moves to avoid',
+        text: 'What should you never do when trimming?',
       },
       {
         type: 'p',
-        text: 'Some shortcuts cause more hurt than they save. Do not invite someone to the church but pointedly leave them off the reception, unless your families clearly understand these as two separate gatherings — otherwise it reads as a deliberate slight. Do not announce on social media that the wedding is "intimate" and then be seen inviting half the office. And above all, never promise an invitation you are not certain you can keep. An un-invite stings far more than a never-invite ever could. Trimming is uncomfortable, but a wedding you can genuinely afford and enjoy is worth a few awkward conversations. The people who love you will understand a smaller wedding; the ones who would hold it against you were almost certainly tier three to begin with.',
+        text: 'Never promise an invitation you are not certain you can keep: an un-invite stings far more than a never-invite ever could. Other shortcuts cause more hurt than they save too. Do not invite someone to the church but pointedly leave them off the reception, unless your families clearly understand these as two separate gatherings — otherwise it reads as a deliberate slight. Do not announce on social media that the wedding is "intimate" and then be seen inviting half the office. Trimming is uncomfortable, but a wedding you can genuinely afford and enjoy is worth a few awkward conversations. The people who love you will understand a smaller wedding; the ones who would hold it against you were almost certainly tier three to begin with.',
       },
       {
         type: 'cta',
-        text: 'Sort guests by side and tier so trimming is a quiet adjustment, not a battle — free with your Setnayan workspace.',
-        href: '/signup',
-        label: 'Start planning free',
+        text: 'See how the guest list keeps every name, side and reply in one place while you trim.',
+        href: '/features/guest-list',
+        label: 'See the guest list',
       },
     ],
   },
@@ -155,11 +155,11 @@ export const ARTICLES_GUESTS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'When to send it',
+        text: 'When should you send save-the-dates?',
       },
       {
         type: 'p',
-        text: 'Timing depends almost entirely on how far your guests have to travel. For a wedding where most people are local, six to eight months ahead is comfortable and generous. But if you have many guests flying in from abroad — and most Filipino weddings do — give yourself eight months to a full year. Overseas family need time to book flights while they are still affordable, file for leave, and save up for the trip home. For a destination wedding within the Philippines, the same logic applies: travel and accommodation around peak season fill up fast, so the earlier the heads-up, the better the chance your people can actually make it.',
+        text: 'Six to eight months ahead when most guests are local, and eight months to a full year when many fly in from abroad — as they do at most Filipino weddings. Timing depends almost entirely on how far your guests have to travel. Overseas family need time to book flights while they are still affordable, file for leave, and save up for the trip home. For a destination wedding within the Philippines, the same logic applies: travel and accommodation around peak season fill up fast, so the earlier the heads-up, the better the chance your people can actually make it.',
       },
       {
         type: 'quote',
@@ -167,19 +167,19 @@ export const ARTICLES_GUESTS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Who should get one',
+        text: 'Who should get a save-the-date?',
       },
       {
         type: 'p',
-        text: 'Here is the one firm rule of save-the-dates, and it matters: anyone who receives one must also receive a formal invitation later. A save-the-date is a promise, and breaking it — inviting someone to "save the date" and then never sending the actual invitation — is a wound that gets remembered. So send them only to the guests you are genuinely certain about: your tier-one people and most of tier two. Hold off entirely on the maybes. If your list is still shifting and you are not sure your numbers will hold, it is far better to send fewer save-the-dates now than to imply an invitation you might not be able to honour when the final count comes in.',
+        text: 'Only the guests you are certain will get a formal invitation later. That is the one firm rule of save-the-dates, and it matters: anyone who receives one must also receive the invitation. A save-the-date is a promise, and breaking it — inviting someone to "save the date" and then never sending the actual invitation — is a wound that gets remembered. So send them only to the guests you are genuinely certain about: your tier-one people and most of tier two. Hold off entirely on the maybes. If your list is still shifting and you are not sure your numbers will hold, it is far better to send fewer save-the-dates now than to imply an invitation you might not be able to honour when the final count comes in.',
       },
       {
         type: 'h2',
-        text: 'What to include — and what to leave out',
+        text: 'What should a save-the-date say?',
       },
       {
         type: 'p',
-        text: 'A save-the-date is deliberately minimal. It is not the invitation; it is the placeholder that holds the day until the invitation arrives. Keep it to the essentials so guests know precisely what to block off, and resist the urge to cram in details that are not settled yet.',
+        text: 'Your names, the date, the city, and a line that a formal invitation will follow — nothing more. A save-the-date is deliberately minimal. It is not the invitation; it is the placeholder that holds the day until the invitation arrives. Keep it to the essentials so guests know precisely what to block off, and resist the urge to cram in details that are not settled yet.',
       },
       {
         type: 'ul',
@@ -192,13 +192,21 @@ export const ARTICLES_GUESTS: BlogArticle[] = [
       },
       {
         type: 'p',
-        text: 'Notice what is deliberately absent: the dress code, the exact ceremony time, RSVP instructions, the registry. All of that belongs on the formal invitation, once it is locked down. Overloading a save-the-date only invites a flood of questions you are not ready to answer. On the format — printed cards make lovely keepsakes, but they are slow and add cost, and speed is exactly what a save-the-date is for. A digital version reaches everyone in a day, costs nothing, and can point straight to your Event Hub, where details fill in over time. Many couples do both: a printed card for the grandparents, a digital one for everyone else.',
+        text: 'Notice what is deliberately absent: the dress code, the exact ceremony time, RSVP instructions, the registry. All of that belongs on the formal invitation, once it is locked down. Overloading a save-the-date only invites a flood of questions you are not ready to answer.',
+      },
+      {
+        type: 'h2',
+        text: 'Should save-the-dates be printed or digital?',
+      },
+      {
+        type: 'p',
+        text: 'Many couples do both: a printed card for the grandparents, a digital one for everyone else. Printed cards make lovely keepsakes, but they are slow and add cost, and speed is exactly what a save-the-date is for. A digital version reaches everyone in a day, costs nothing, and can point straight to your Event Hub, where details fill in over time.',
       },
       {
         type: 'cta',
-        text: 'Your free Setnayan Event Hub can hold the date and the details guests keep checking, long before the invitations go out.',
-        href: '/signup',
-        label: 'Start planning free',
+        text: 'See how an Event Hub holds the date and the details guests keep checking, long before the invitations go out.',
+        href: '/features/event-hub',
+        label: 'See the Event Hub',
       },
     ],
   },
@@ -220,11 +228,11 @@ export const ARTICLES_GUESTS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Who is doing the inviting',
+        text: 'Whose names go first on a Filipino wedding invitation?',
       },
       {
         type: 'p',
-        text: 'Traditionally, the invitation is issued in the parents\' names, since they have often hosted and shouldered the wedding. A classic line reads that the parents of both the bride and the groom "request the honour of your presence" at the marriage of their children. Today, many Filipino couples host their own weddings and word the invitation in their own names, sometimes with a gracious nod to their parents. There is no wrong choice here — the most gracious invitation simply tells the truth about who is actually hosting, and finds a way to honour the parents regardless. Pick the version that reflects your situation and how your families feel.',
+        text: 'Whoever is actually hosting — traditionally the parents, today often the couple. By tradition, the invitation is issued in the parents\' names, since they have often hosted and shouldered the wedding. A classic line reads that the parents of both the bride and the groom "request the honour of your presence" at the marriage of their children. Today, many Filipino couples host their own weddings and word the invitation in their own names, sometimes with a gracious nod to their parents. There is no wrong choice here — the most gracious invitation simply tells the truth about who is actually hosting, and finds a way to honour the parents regardless. Pick the version that reflects your situation and how your families feel.',
       },
       {
         type: 'ul',
@@ -240,11 +248,11 @@ export const ARTICLES_GUESTS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'The details that must be unmistakable',
+        text: 'What must every wedding invitation include?',
       },
       {
         type: 'p',
-        text: 'Beautiful wording counts for nothing if a guest cannot work out where to be and when. Every invitation needs a handful of facts stated with absolute clarity, and you should double-check each one against your suppliers before anything goes to print — a wrong ceremony time on a few hundred cards is an expensive, embarrassing mistake to undo.',
+        text: 'The names, the date and time, the venues, how to reply and the dress code, each stated with absolute clarity. Beautiful wording counts for nothing if a guest cannot work out where to be and when, and you should double-check each one against your suppliers before anything goes to print — a wrong ceremony time on a few hundred cards is an expensive, embarrassing mistake to undo.',
       },
       {
         type: 'ul',
@@ -258,11 +266,19 @@ export const ARTICLES_GUESTS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Handling the delicate bits gracefully',
+        text: 'How do you say adults-only or cash gifts politely?',
       },
       {
         type: 'p',
-        text: 'A few topics call for a gentle touch, and these are the ones that quietly cause the most hurt when handled carelessly. If your reception is adults-only, the cleanest way to convey it is on your Event Hub or a small separate insert, and by addressing the envelope only to the invited adults — pointedly naming whose children are excluded on the card itself reads as cold and is remembered. If you would rather receive cash than gifts, never state it directly on the formal invitation; a softly worded note on your Event Hub, or quiet word of mouth through the family, is the Filipino way to make wishes known without ever appearing grabbing. And always address envelopes by name, never with a vague "and family", so each guest knows exactly who, and how many, are actually invited — that single courtesy heads off most of the day-of confusion at the door. Finally, let the tone of the whole thing match the tone of the wedding: a grand church wedding can carry formal, traditional language, while an intimate garden wedding can be warmer and more conversational. The wording should read like a true preview of the day, not a template borrowed from someone else\'s. Read it aloud before you print — if it sounds like the two of you, it is ready.',
+        text: 'Never on the formal card itself: use your Event Hub, a small insert, or a quiet word through the family. These topics quietly cause the most hurt when handled carelessly. If your reception is adults-only, the cleanest way to convey it is on your Event Hub or a small separate insert, and by addressing the envelope only to the invited adults — pointedly naming whose children are excluded on the card itself reads as cold and is remembered. If you would rather receive cash than gifts, never state it directly on the formal invitation; a softly worded note on your Event Hub, or quiet word of mouth through the family, is the Filipino way to make wishes known without ever appearing grabbing. And always address envelopes by name, never with a vague "and family", so each guest knows exactly who, and how many, are actually invited — that single courtesy heads off most of the day-of confusion at the door.',
+      },
+      {
+        type: 'h2',
+        text: 'How formal should the wording be?',
+      },
+      {
+        type: 'p',
+        text: 'As formal as the wedding itself. A grand church wedding can carry formal, traditional language, while an intimate garden wedding can be warmer and more conversational. The wording should read like a true preview of the day, not a template borrowed from someone else\'s. Read it aloud before you print — if it sounds like the two of you, it is ready.',
       },
       {
         type: 'cta',
@@ -290,11 +306,11 @@ export const ARTICLES_GUESTS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'What you actually gain',
+        text: 'Why send digital wedding invitations?',
       },
       {
         type: 'p',
-        text: 'The appeal goes well beyond saved postage. A digital invitation reaches every guest at one link, updates itself when a detail changes, and — most valuable of all — gathers every reply into one tidy, living list instead of scattering them across a dozen chat threads. The guest taps "yes" or "no", and your headcount updates on its own, no manual tallying required.',
+        text: 'For the replies: a digital invitation gathers every one into one tidy, living list instead of scattering them across a dozen chat threads. The appeal goes well beyond saved postage. It reaches every guest at one link and updates itself when a detail changes. The guest taps "yes" or "no", and your headcount updates on its own, no manual tallying required.',
       },
       {
         type: 'ul',
@@ -311,25 +327,26 @@ export const ARTICLES_GUESTS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Make the RSVP genuinely effortless',
+        text: 'What should an online RSVP ask?',
       },
       {
         type: 'p',
-        text: 'A digital RSVP only works if guests can actually use it without friction, so keep the form ruthlessly simple. The fastest way to lose replies is a clunky, overlong questionnaire that asks for things you do not really need. Limit it to the essentials: are you coming, how many are in your party if you allow plus-ones, and any meal or accessibility note you genuinely require. Every extra field you add is another reason for a busy guest to close the tab and tell themselves they will finish it later — and "later" is where RSVPs go to die. The fewer taps between "I will attend" and done, the more replies you collect, and the sooner your headcount settles. It is also the kindest design choice for your older guests: a short, clear form is one your titos and lolas can manage on their own, without phoning a grandchild for help, which spares them the small embarrassment of feeling left behind by the technology. Simplicity here is not just convenient — it is what makes the whole system reliable enough to trust with your caterer\'s final number.',
+        text: 'Only the essentials: are you coming, how many are in your party if you allow plus-ones, and any meal or accessibility note you genuinely require. A digital RSVP only works if guests can actually use it without friction, so keep the form ruthlessly simple. The fastest way to lose replies is a clunky, overlong questionnaire that asks for things you do not really need. Every extra field you add is another reason for a busy guest to close the tab and tell themselves they will finish it later — and "later" is where RSVPs go to die. The fewer taps between "I will attend" and done, the more replies you collect, and the sooner your headcount settles. It is also the kindest design choice for your older guests: a short, clear form is one your titos and lolas can manage on their own, without phoning a grandchild for help, which spares them the small embarrassment of feeling left behind by the technology. Simplicity here is not just convenient — it is what makes the whole system reliable enough to trust with your caterer\'s final number.',
       },
       {
         type: 'h2',
-        text: 'Where paper still belongs',
+        text: 'Should you still print some invitations?',
       },
+      // Restructured 2026-12-05: the host records a reply themselves — rsvp_set_by 'host' in lib/guests.ts.
       {
         type: 'p',
-        text: 'Going digital does not have to mean going entirely without paper, and at a Filipino wedding it usually should not. Many couples land on a thoughtful hybrid that respects everyone. Grandparents and the most honoured guests — your principal sponsors above all — genuinely appreciate a printed invitation they can hold, frame, or set out at home. Everyone else receives the polished digital version. You get the warmth and ceremony of paper exactly where it matters, and the speed and accuracy of digital everywhere else. One more courtesy worth building in: give a clear backup for the not-so-online, a name and number to call or text, and a gentle personal message guiding your lolas and titos through the link. They will remember that you thought of them.',
+        text: 'Yes, for the grandparents and your principal sponsors. Going digital does not have to mean going entirely without paper, and at a Filipino wedding it usually should not. Many couples land on a thoughtful hybrid that respects everyone. Grandparents and the most honoured guests — your principal sponsors above all — genuinely appreciate a printed invitation they can hold, frame, or set out at home. Everyone else receives the polished digital version. You get the warmth and ceremony of paper exactly where it matters, and the speed and accuracy of digital everywhere else. One more courtesy worth building in: give a clear backup for the not-so-online, a name and number to call or text, and a gentle personal message guiding your lolas and titos through the link. On Setnayan, when a lola phones her answer in, you can record her reply yourself. They will remember that you thought of them.',
       },
       {
         type: 'cta',
-        text: 'Every Setnayan account includes a free Event Hub with built-in online RSVP — your headcount, kept current for you.',
-        href: '/signup',
-        label: 'Start planning free',
+        text: 'See how replies on your Event Hub land straight in your guest list.',
+        href: '/features/event-hub',
+        label: 'See the Event Hub',
       },
     ],
   },
@@ -351,11 +368,11 @@ export const ARTICLES_GUESTS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Set a deadline that gives you room',
+        text: 'When should the RSVP deadline be?',
       },
       {
         type: 'p',
-        text: 'Your caterer needs a final headcount, usually one to two weeks before the wedding, and your seating plan depends on the same number. Work backwards from that date rather than guessing. Set your RSVP deadline about three to four weeks before the day — early enough that you have real time to chase the silent ones and still comfortably hit your supplier deadlines, but not so early that guests reply, forget they ever replied, and quietly assume they never did. A deadline with genuine breathing room behind it is the single best thing you can do for your own peace of mind in the final stretch. It turns what could be a last-minute, late-night panic into a manageable, predictable task you can work through calmly.',
+        text: 'Set it about three to four weeks before the wedding. Your caterer needs a final headcount, usually one to two weeks before the day, and your seating plan depends on the same number, so work backwards from that date rather than guessing. Three to four weeks out is early enough that you have real time to chase the silent ones and still comfortably hit your supplier deadlines, but not so early that guests reply, forget they ever replied, and quietly assume they never did. A deadline with genuine breathing room behind it is the single best thing you can do for your own peace of mind in the final stretch. It turns what could be a last-minute, late-night panic into a manageable, predictable task you can work through calmly.',
       },
       {
         type: 'quote',
@@ -363,11 +380,11 @@ export const ARTICLES_GUESTS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Remove the friction, then chase in waves',
+        text: 'How do you chase guests who have not replied?',
       },
       {
         type: 'p',
-        text: 'Many non-replies are not rudeness at all — they are friction. A guest who has to dig out the paper invitation, find the right number, and compose a careful message will put it off and then forget. An online RSVP that takes two taps removes that excuse entirely and keeps your tally accurate without you lifting a finger. When the deadline passes and some are still quiet, do not panic and do not nag everyone at once. Work through it gently, in stages, and most people will respond warmly to a personal nudge.',
+        text: 'Make replying take two taps, then follow up in waves rather than nagging everyone at once. Many non-replies are not rudeness at all — they are friction. A guest who has to dig out the paper invitation, find the right number, and compose a careful message will put it off and then forget. An online RSVP that takes two taps removes that excuse entirely and keeps your tally accurate without you lifting a finger. When the deadline passes and some are still quiet, do not panic and do not nag everyone at once. Work through it gently, in stages, and most people will respond warmly to a personal nudge.',
       },
       {
         type: 'ul',
@@ -380,17 +397,25 @@ export const ARTICLES_GUESTS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Plan for the no-shows and the surprises',
+        text: 'What about no-shows and guests you did not invite?',
       },
       {
         type: 'p',
-        text: 'Even with a clean, well-chased list, Filipino weddings are famous for two opposing surprises: confirmed guests who never turn up, and uninvited ones who happily do. The way to stay calm is to plan for both in advance. Talk to your caterer about a small buffer — a handful of extra meals is far cheaper than a guest left standing without a seat — and build a little slack into your seating plan, so a surprise plus-one becomes an easy shuffle rather than a crisis at the door. The goal is not a flawless 100-percent reply rate, which almost never happens anyway. It is a number you trust enough to confidently hand your caterer, with a sensible cushion for the unpredictable. Reach that number a comfortable week early, and the whole final stretch feels dramatically calmer.',
+        text: 'Plan a small buffer for both, agreed with your caterer before the day. Even with a clean, well-chased list, Filipino weddings are famous for two opposing surprises: confirmed guests who never turn up, and uninvited ones who happily do. A handful of extra meals is far cheaper than a guest left standing without a seat, and a little slack in your seating plan means a surprise plus-one becomes an easy shuffle rather than a crisis at the door. The goal is not a flawless 100-percent reply rate, which almost never happens anyway. It is a number you trust enough to confidently hand your caterer, with a sensible cushion for the unpredictable. Reach that number a comfortable week early, and the whole final stretch feels dramatically calmer.',
+      },
+      {
+        type: 'h2',
+        text: 'How do you track replies on Setnayan?',
+      },
+      {
+        type: 'p',
+        text: 'Every guest replies from their own link or QR, and the answer lands on your guest list as it comes in. If you ask, the same reply carries plus-ones, meal choices and dietary notes. You set when replies close and can reopen them any time, and for the lola who calls you instead of tapping a link, you can record her reply yourself.',
       },
       {
         type: 'cta',
-        text: 'Track every reply in one place and watch your headcount update itself — free online RSVP on every Setnayan Event Hub.',
-        href: '/signup',
-        label: 'Start planning free',
+        text: 'See how replies land on your guest list as they come in.',
+        href: '/features/guest-list',
+        label: 'See the guest list',
       },
     ],
   },
@@ -411,19 +436,19 @@ export const ARTICLES_GUESTS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Why assign seats at all',
+        text: 'Should you assign seats at a Filipino wedding?',
       },
       {
         type: 'p',
-        text: 'Free seating sounds easy and relaxed, but in practice it tends to create awkward gaps, leaves shy guests hovering at the edges, and can accidentally send the wrong message about who belongs where. It also has a habit of going wrong in exactly the ways you would not want: a half-empty table near the front, a cluster of strangers in the back, an elderly guest left standing while a group of friends saves seats. An assigned plan quietly looks after all of that for you. Everyone arrives already knowing they have a place, the honoured guests are clearly and visibly honoured, and nobody is left circling the room hoping a seat opens up before the program starts. The effort you spend arranging it now is comfort you hand to every single guest on the night — and at a Filipino wedding, where seating itself carries so much meaning, that trade is almost always worth making.',
+        text: 'Yes, for almost every reception: assigned seats keep the front tables full, honour the right people and keep the elderly from standing. Free seating sounds easy and relaxed, but in practice it tends to create awkward gaps, leaves shy guests hovering at the edges, and can accidentally send the wrong message about who belongs where. It also has a habit of going wrong in exactly the ways you would not want: a half-empty table near the front, a cluster of strangers in the back, an elderly guest left standing while a group of friends saves seats. An assigned plan quietly looks after all of that for you. Everyone arrives already knowing they have a place, the honoured guests are clearly and visibly honoured, and nobody is left circling the room hoping a seat opens up before the program starts. The effort you spend arranging it now is comfort you hand to every single guest on the night — and at a Filipino wedding, where seating itself carries so much meaning, that trade is almost always worth making.',
       },
       {
         type: 'h2',
-        text: 'Place the honoured guests first',
+        text: 'Who sits closest to the couple?',
       },
       {
         type: 'p',
-        text: 'In a Filipino reception, certain seats carry real meaning, so you fill those before anything else and work outward from the centre. Get the places of honour right first, and the rest of the room tends to fall into place around them almost on its own. Get them wrong, and no amount of clever arranging elsewhere will quite undo the slight.',
+        text: 'Both sets of parents first, then the principal sponsors and the entourage. In a Filipino reception, certain seats carry real meaning, so you fill those before anything else and work outward from the centre. Get the places of honour right first, and the rest of the room tends to fall into place around them almost on its own. Get them wrong, and no amount of clever arranging elsewhere will quite undo the slight.',
       },
       {
         type: 'ul',
@@ -441,17 +466,33 @@ export const ARTICLES_GUESTS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Group by comfort, and keep it flexible',
+        text: 'How do you group everyone else?',
       },
       {
         type: 'p',
-        text: 'The instinct is to seat everyone strictly by family line, but the better question is always who will actually enjoy sitting together. Cluster guests who already know one another or share something in common — college friends at one table, workmates at another, the titos who follow the same teleserye together. A guest surrounded by familiar faces relaxes and stays late; one stranded among strangers watches the clock. Handle the known tensions quietly too: keep estranged relatives at a comfortable distance, with no drama and no announcement. And do not finalise anything until your RSVPs are in and your headcount is firm — late confirmations and surprise plus-ones will rearrange your careful work, so build the plan somewhere you can reshuffle easily rather than redraw by hand. Once it is set, place cards or a clear seating display at the entrance let guests find their tables without a bottleneck at the door.',
+        text: 'Seat people with the faces they already know. The instinct is to seat everyone strictly by family line, but the better question is always who will actually enjoy sitting together. Cluster guests who already know one another or share something in common — college friends at one table, workmates at another, the titos who follow the same teleserye together. A guest surrounded by familiar faces relaxes and stays late; one stranded among strangers watches the clock. Handle the known tensions quietly too: keep estranged relatives at a comfortable distance, with no drama and no announcement.',
+      },
+      {
+        type: 'h2',
+        text: 'When should you finalise the seating plan?',
+      },
+      {
+        type: 'p',
+        text: 'Only once your RSVPs are in and your headcount is firm. Late confirmations and surprise plus-ones will rearrange your careful work, so build the plan somewhere you can reshuffle easily rather than redraw by hand. On Setnayan, a guest who declines frees their seat, Auto Arrange seats everyone who has not declined while leaving the guests you placed yourself where they are, and you can tell it to keep two guests at different tables.',
+      },
+      {
+        type: 'h2',
+        text: 'How do guests find their table on the day?',
+      },
+      {
+        type: 'p',
+        text: 'Give them two ways: something printed at the entrance and something on their phone. Place cards or a clear seating display let guests find their tables without a bottleneck at the door, and on Setnayan each guest’s ticket shows their table on the day. The same plan prints table signs, place cards and a meal count per table for your caterer.',
       },
       {
         type: 'cta',
-        text: 'Arrange your tables visually and reshuffle as RSVPs change — the seating planner is free with every Setnayan account.',
-        href: '/signup',
-        label: 'Start planning free',
+        text: 'Arrange your tables visually and reshuffle as replies change.',
+        href: '/features/seat-plan',
+        label: 'See the seat plan',
       },
     ],
   },
@@ -472,11 +513,11 @@ export const ARTICLES_GUESTS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'What the role really means',
+        text: 'What does a ninong or ninang actually do?',
       },
       {
         type: 'p',
-        text: 'Before you ask anyone, it helps to be clear in your own mind about what you are actually asking of them. Principal sponsors serve as the official witnesses to your marriage and, in the deeper Filipino sense, as mentors and second parents to the couple for years to come. Traditionally they are respected married couples — godparents, mentors, or close family friends whose own marriage and character you sincerely admire. The honour lies in being chosen as a guide for your life together, which is precisely why a heartfelt, personal ask matters so much more than a quick, offhand one. Understanding the weight of the role is the first step to choosing the right people for it.',
+        text: 'Principal sponsors serve as the official witnesses to your marriage and, in the deeper Filipino sense, as mentors and second parents to the couple for years to come. Before you ask anyone, it helps to be clear in your own mind about what you are actually asking of them. Traditionally they are respected married couples — godparents, mentors, or close family friends whose own marriage and character you sincerely admire. The honour lies in being chosen as a guide for your life together, which is precisely why a heartfelt, personal ask matters so much more than a quick, offhand one. Understanding the weight of the role is the first step to choosing the right people for it.',
       },
       {
         type: 'quote',
@@ -484,11 +525,11 @@ export const ARTICLES_GUESTS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Choose for the relationship, not the optics',
+        text: 'Who should you choose as principal sponsors?',
       },
       {
         type: 'p',
-        text: 'There can be real pressure — from family, from custom, from your own ambition — to choose ninong and ninang for status: a boss, a politician, a wealthy relative who might give a generous gift. Sometimes family politics genuinely does call for a name or two. But the most meaningful sponsors are almost always the people who actually know you and will still be present in your life twenty years from now. A few honest considerations help you choose with both your heart and your head:',
+        text: 'Choose for the relationship, not the optics. There can be real pressure — from family, from custom, from your own ambition — to choose ninong and ninang for status: a boss, a politician, a wealthy relative who might give a generous gift. Sometimes family politics genuinely does call for a name or two. But the most meaningful sponsors are almost always the people who actually know you and will still be present in your life twenty years from now. A few honest considerations help you choose with both your heart and your head:',
       },
       {
         type: 'ul',
@@ -501,11 +542,19 @@ export const ARTICLES_GUESTS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'How and when to make the ask',
+        text: 'How should you ask someone to be your ninong or ninang?',
       },
       {
         type: 'p',
-        text: 'The how matters every bit as much as the who. A principal sponsor invitation should never feel like an afterthought tacked onto a group chat. Ask in person wherever you can, or with a warm, unhurried call if distance makes that impossible. Tell them plainly why you chose them — what you admire in them, what their place in your life has meant. Many couples follow up with a small, thoughtful invitation card or token the sponsor can keep, a gesture that says this was considered, not casual. Ask early, too: sponsors are often the busiest people on your entire list, so reach out many months ahead so they can truly commit and arrange their schedules. And hold the ask lightly — someone may decline for reasons that have nothing to do with you, from health to travel to a clash of dates. Receive a no with the same grace you offered the invitation, because the relationship was always the point; the role is only one expression of it.',
+        text: 'In person wherever you can, or with a warm, unhurried call if distance makes that impossible. The how matters every bit as much as the who: a principal sponsor invitation should never feel like an afterthought tacked onto a group chat. Tell them plainly why you chose them — what you admire in them, what their place in your life has meant. Many couples follow up with a small, thoughtful invitation card or token the sponsor can keep, a gesture that says this was considered, not casual.',
+      },
+      {
+        type: 'h2',
+        text: 'When should you ask, and what if they say no?',
+      },
+      {
+        type: 'p',
+        text: 'Ask many months ahead: sponsors are often the busiest people on your entire list, so reach out early enough that they can truly commit and arrange their schedules. And hold the ask lightly — someone may decline for reasons that have nothing to do with you, from health to travel to a clash of dates. Receive a no with the same grace you offered the invitation, because the relationship was always the point; the role is only one expression of it.',
       },
       {
         type: 'cta',
@@ -532,11 +581,11 @@ export const ARTICLES_GUESTS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Know what each role actually gives',
+        text: 'What does each member of the entourage give?',
       },
       {
         type: 'p',
-        text: 'A fitting thank-you starts with truly appreciating what each person contributes — in time, in effort, and very often in their own money. The closer their role, the more they have usually given.',
+        text: 'Time, effort, and very often their own money — and the closer their role, the more they have usually given. A fitting thank-you starts with truly appreciating what each person contributes.',
       },
       {
         type: 'ul',
@@ -553,11 +602,11 @@ export const ARTICLES_GUESTS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Gifts that actually land',
+        text: 'What are good thank-you gifts for the entourage?',
       },
       {
         type: 'p',
-        text: 'The best entourage gifts are personal and useful, not expensive. The thought is what gets remembered, long after the price is forgotten — and a modest, well-chosen gift beats a costly generic one every time. A few directions that consistently delight without straining the budget:',
+        text: 'Personal and useful ones, not expensive ones. The thought is what gets remembered, long after the price is forgotten — and a modest, well-chosen gift beats a costly generic one every time. A few directions that consistently delight without straining the budget:',
       },
       {
         type: 'ul',
@@ -570,17 +619,25 @@ export const ARTICLES_GUESTS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'The gift that costs nothing — and a note on fairness',
+        text: 'What thank-you costs nothing?',
       },
       {
         type: 'p',
-        text: 'Some of the most treasured thank-yous are not bought at all. A handwritten note telling each person exactly what their presence meant to you is something people keep for years and quietly reread on hard days. A warm, specific shout-out during the reception program, naming the entourage and what each of them did, costs nothing and lands far deeper than any token — it tells the whole room these people mattered. And following up afterward, actually sending them the photos they appear in rather than letting the request languish, is a simple kindness that many couples forget in the post-wedding blur. One final note of fairness is worth sitting with. If you asked your entourage to shoulder a real expense — matching gowns, professional hair and makeup, travel to a far venue — let that shape your thank-you, and weigh whether the kinder move is to ease that burden yourself rather than add a gift on top of it. The gift should always feel like genuine appreciation, never an awkward attempt to settle accounts. They said yes because they love you; a thoughtful thank-you simply tells them you saw, and valued, exactly what that yes cost.',
+        text: 'A handwritten note telling each person exactly what their presence meant to you — some of the most treasured thank-yous are not bought at all. A note like that is something people keep for years and quietly reread on hard days. A warm, specific shout-out during the reception program, naming the entourage and what each of them did, costs nothing and lands far deeper than any token — it tells the whole room these people mattered. And following up afterward, actually sending them the photos they appear in rather than letting the request languish, is a simple kindness that many couples forget in the post-wedding blur.',
+      },
+      {
+        type: 'h2',
+        text: 'Should the thank-you reflect what they spent?',
+      },
+      {
+        type: 'p',
+        text: 'Yes, when they spent real money for you. If you asked your entourage to shoulder a real expense — matching gowns, professional hair and makeup, travel to a far venue — let that shape your thank-you, and weigh whether the kinder move is to ease that burden yourself rather than add a gift on top of it. The gift should always feel like genuine appreciation, never an awkward attempt to settle accounts. They said yes because they love you; a thoughtful thank-you simply tells them you saw, and valued, exactly what that yes cost.',
       },
       {
         type: 'cta',
-        text: 'Keep your entourage, their roles, and your thank-you list organised in one place — free with your Setnayan workspace.',
-        href: '/signup',
-        label: 'Start planning free',
+        text: 'See how your guest list gives each member of the entourage their role, beside their name.',
+        href: '/features/guest-list',
+        label: 'See the guest list',
       },
     ],
   },
@@ -601,11 +658,12 @@ export const ARTICLES_GUESTS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'The plus-one question',
+        text: 'Does every guest need a plus-one?',
       },
+      // Restructured 2026-12-05: extra seats per guest, 0–4 — plus_one_count in lib/guests.ts.
       {
         type: 'p',
-        text: 'Every plus-one is another meal, another chair, and often a complete stranger seated at a table meant for people who know and love each other. You are entirely within your rights to limit them — the key is a rule that applies evenly, so no individual guest feels singled out or judged. The most widely accepted line is to extend a plus-one only to guests whose partners are genuinely established in their lives, and to invite single guests warmly on their own.',
+        text: 'No. Every plus-one is another meal, another chair, and often a complete stranger seated at a table meant for people who know and love each other. You are entirely within your rights to limit them — the key is a rule that applies evenly, so no individual guest feels singled out or judged. The most widely accepted line is to extend a plus-one only to guests whose partners are genuinely established in their lives, and to invite single guests warmly on their own. On Setnayan you set, guest by guest, how many extra seats each may bring, from none up to four.',
       },
       {
         type: 'ul',
@@ -622,19 +680,27 @@ export const ARTICLES_GUESTS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'The children question',
+        text: 'Can a Filipino wedding be adults-only?',
       },
       {
         type: 'p',
-        text: 'This one is especially delicate in the Philippines, where family is everything and leaving the children at home is far from the cultural norm. An adults-only reception is a completely valid choice — for the ambience you want, for the budget, or simply so the evening can run a particular way. But it must be communicated with real care, because for some relatives it will genuinely sting, and a clumsy delivery can turn an entirely reasonable decision into a lasting family rift. The decision itself is rarely the problem; how you convey it almost always is.',
+        text: 'Yes — an adults-only reception is a completely valid choice, as long as you say it with care. This one is especially delicate in the Philippines, where family is everything and leaving the children at home is far from the cultural norm. You may choose it for the ambience you want, for the budget, or simply so the evening can run a particular way. But it must be communicated with real care, because for some relatives it will genuinely sting, and a clumsy delivery can turn an entirely reasonable decision into a lasting family rift. The decision itself is rarely the problem; how you convey it almost always is.',
       },
       {
         type: 'h2',
-        text: 'How to say it gracefully — and a middle path',
+        text: 'How do you tell guests who is invited?',
       },
       {
         type: 'p',
-        text: 'However you decide, clarity delivered with warmth is everything. Vagueness is what breeds the misunderstandings, and the surprise extra guests at the door. Address each invitation to the specific people invited, so guests see at a glance who is included. Put any adults-only note on your Event Hub or a small separate insert, worded gently rather than as a scold on the main card. Make the sensible exceptions clear — the entourage children and infants in arms are almost always welcome. And tell your close family directly and early, so they hear it from you, warmly, instead of reading it off a card. If a hard line feels too cold for your family, there are gentler options worth weighing: some couples welcome children to the church ceremony but keep the reception for adults; others arrange a small supervised kids\' corner or a separate children\'s table so parents can relax and the little ones stay happy. These compromises cost a little more, but for some families they buy a great deal of goodwill.',
+        text: 'By name: address each invitation to the specific people invited, so guests see at a glance who is included. However you decide, clarity delivered with warmth is everything. Vagueness is what breeds the misunderstandings, and the surprise extra guests at the door. Put any adults-only note on your Event Hub or a small separate insert, worded gently rather than as a scold on the main card. Make the sensible exceptions clear — the entourage children and infants in arms are almost always welcome. And tell your close family directly and early, so they hear it from you, warmly, instead of reading it off a card.',
+      },
+      {
+        type: 'h2',
+        text: 'Is there a middle path for children?',
+      },
+      {
+        type: 'p',
+        text: 'Yes, if a hard line feels too cold for your family: some couples welcome children to the church ceremony but keep the reception for adults; others arrange a small supervised kids\' corner or a separate children\'s table so parents can relax and the little ones stay happy. These compromises cost a little more, but for some families they buy a great deal of goodwill.',
       },
       {
         type: 'p',
@@ -642,9 +708,9 @@ export const ARTICLES_GUESTS: BlogArticle[] = [
       },
       {
         type: 'cta',
-        text: 'Track plus-ones, children, and final headcounts on one shared guest list — free with every Setnayan account.',
-        href: '/signup',
-        label: 'Start planning free',
+        text: 'See how the guest list tracks plus-ones, replies and your final headcount.',
+        href: '/features/guest-list',
+        label: 'See the guest list',
       },
     ],
   },

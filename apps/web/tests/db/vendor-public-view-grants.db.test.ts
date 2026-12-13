@@ -213,7 +213,18 @@ test('authenticated may NOT read it either — the "documented reader" never exi
 
 test('the PUBLIC count stays public — the shop page needs it', async () => {
   assert.equal(await hasSelect('anon', PUBLIC_COUNT), true, 'anon lost the public count');
-  assert.equal(await hasSelect('anon', LIST), true, 'anon lost the public dated list');
+  // The dated list is public through its four shown columns; its event and booking ids are service-role
+  // only (20271384396618). Every page that needs those ids reads with the service role.
+  for (const role of ['anon', 'authenticated']) {
+    for (const col of ['vendor_profile_id', 'event_type', 'event_date', 'completed_at']) {
+      const r = await db.query<{ ok: boolean }>(`SELECT has_column_privilege($1, $2, $3, 'SELECT') AS ok`, [role, LIST, col]);
+      assert.equal(r.rows[0]!.ok, true, `${role} lost ${col} of the public dated list`);
+    }
+    for (const col of ['event_id', 'vendor_id']) {
+      const r = await db.query<{ ok: boolean }>(`SELECT has_column_privilege($1, $2, $3, 'SELECT') AS ok`, [role, LIST, col]);
+      assert.equal(r.rows[0]!.ok, false, `${role} can read ${col} of the public dated list — it names a private event`);
+    }
+  }
 });
 
 test('BEHAVIOURAL: an anon session is actually refused, not merely un-granted', async () => {

@@ -10,6 +10,7 @@ import type {
   SponsorSide,
   SponsorTier,
 } from '@/lib/event-sponsors';
+import { SHEET_LABEL } from '@/app/_components/sheet-groups';
 
 type Props = {
   eventId: string;
@@ -92,7 +93,7 @@ export function AddSponsorModal({
               ) : null}
 
               <label className="flex flex-col gap-1">
-                <span className="text-xs font-semibold uppercase tracking-[0.06em] text-ink/70">
+                <span className={SHEET_LABEL}>
                   Full name
                 </span>
                 <input
@@ -107,7 +108,7 @@ export function AddSponsorModal({
               </label>
 
               <label className="flex flex-col gap-1">
-                <span className="text-xs font-semibold uppercase tracking-[0.06em] text-ink/70">
+                <span className={SHEET_LABEL}>
                   Relationship (optional)
                 </span>
                 <input
@@ -123,7 +124,7 @@ export function AddSponsorModal({
               </label>
 
               <label className="flex flex-col gap-1">
-                <span className="text-xs font-semibold uppercase tracking-[0.06em] text-ink/70">
+                <span className={SHEET_LABEL}>
                   Email (optional)
                 </span>
                 <input
@@ -140,7 +141,7 @@ export function AddSponsorModal({
               </label>
 
               <label className="flex flex-col gap-1">
-                <span className="text-xs font-semibold uppercase tracking-[0.06em] text-ink/70">
+                <span className={SHEET_LABEL}>
                   Phone (optional)
                 </span>
                 <input

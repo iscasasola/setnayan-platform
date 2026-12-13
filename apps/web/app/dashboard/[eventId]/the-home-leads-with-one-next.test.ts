@@ -35,6 +35,7 @@ import { fileURLToPath } from 'node:url';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { stripComments } from '@/lib/strip-comments';
+import { legacyRedirectTarget } from '@/lib/legacy-redirects';
 import { nikahTrackedDone } from '@/lib/nikah-essentials';
 import {
   HOME_NEXT_ORDER,
@@ -372,7 +373,11 @@ const read = (route: string) => stripComments(readFileSync(page(route), 'utf8'))
 
 test('e · a calm Today carries no strip — and the list’s plan line opens Planning Stage’s To do', () => {
   // The Checklist merged into Planning Stage (owner 2026-11-01); its old address forwards there.
-  assert.ok(exists('checklist'), 'the old checklist address still exists (it forwards)');
+  assert.equal(
+    legacyRedirectTarget('/dashboard/e1/checklist'),
+    '/dashboard/e1/schedule?view=preparation&filter=todo',
+    'the old checklist address forwards to Planning Stage’s To do (the middleware list)',
+  );
   const html = draw({ control: calmControl(NOTHING) }, NOTHING);
   assert.equal(count(html, 'data-home-today='), 0, 'a Now strip is back on the card');
   assert.match(html, /data-home-todo=""[\s\S]*?href="\/dashboard\/e1\/schedule\?view=preparation&amp;filter=todo"/, 'the To do list does not open Planning Stage’s To do filter');
@@ -388,7 +393,7 @@ test('e · each removed tile\'s content is reachable at its home', () => {
     ['Needs you this week → the list, and the suppliers\' own book / pick steps', 'vendors', 'vendors/_components/my-list.tsx', /title=\{LIST_WORDS\.booked\}/],
     ['Hosts card · who holds access + what a helper did → the guest list\'s Access column and the helper\'s guest card', 'guests', 'guests/_components/guest-helper-access.tsx', /./],
     ['Meanwhile · a supplier delivered something → a notification (existing) opening the supplier\'s workspace', 'vendors/[vendorId]/workspace', null, null],
-    ['Decisions list + Coming up → the list on Today', 'checklist', null, null],
+    ['Decisions list + Coming up → the list on Today (Planning Stage, where /checklist forwards)', 'schedule', null, null],
     ['Budget · committed → "to pay", whose page is the budget', 'budget', null, null],
     ['Guests · coming / no reply → "coming", whose page is the roster', 'guests', null, null],
   ];
@@ -494,7 +499,7 @@ test('f · a supplier delivery reaches the couple as the ONE existing notificati
   assert.match(after, /emitNotification\(\{[\s\S]*?type: 'schedule_suggestion'[\s\S]*?delivered your handover/, 'the delivery notification is emitted after the insert');
   assert.equal(count(after, 'emitNotification('), 1, 'a second notification for the same delivery');
   // The handover inbox is on the picked supplier's Files page since F-W1-71 (walk 13 Nov 2026); a bare address opens Chat.
-  assert.ok(after.includes('/vendors/${eventVendorId}/workspace?tab=files`'), 'it opens the supplier\'s workspace on the page with the handover');
+  assert.ok(after.includes('routes.dashboard.vendors.workspace(eventId, eventVendorId)}?tab=files`'), 'it opens the supplier\'s workspace on the page with the handover');
 });
 
 test('f · the guests: "Add your guests" on an empty list, "Send N invitations" from the real unsent count', async () => {

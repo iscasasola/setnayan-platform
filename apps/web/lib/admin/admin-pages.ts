@@ -142,6 +142,9 @@ export const ADMIN_MERGED_PAGES: readonly AdminMergedPage[] = [
         olds: ['/admin/demo-vendors/inquiries'],
         match: ['/admin/help?view=demo-inquiries', '/admin/demo-vendors/inquiries'],
       }),
+      // ❓ The team's own help (owner 13 Nov "Three helps"): its only door was the account sheet's Help tile. A view here
+      // gives it one in the menu before the legacy shadow list (and ⌘K's copy of it) retires — consolidation audit § 2.7.
+      v('team-help', 'Team help', '/admin/help/guides'),
     ],
     openOne: ['/admin/demo-vendors/inquiries/[threadId]'],
   },
@@ -332,6 +335,10 @@ export const ADMIN_MERGED_PAGES: readonly AdminMergedPage[] = [
       v('website-media', 'Website media', '/admin/studio?tab=website-media', { kindGroup: 'Templates & media', olds: ['/admin/website-media'] }),
       v('hub-music', 'Hub music', '/admin/studio?tab=hub-music', { kindGroup: 'Templates & media', olds: ['/admin/hub-music'] }),
       v('songs', 'Songs', '/admin/studio?tab=songs', { kindGroup: 'Templates & media', match: ['/admin/studio?tab=songs', '/admin/songs'] }),
+      // 👗🛡 Two Studio tools whose only door was the Studio rail (consolidation audit § 2.7): the Attire Maker's fabric
+      // types (gown maker B5b) and the Cake, Gown and Shoe makers an admin may open any time (owner 30 Nov).
+      v('fabric-types', 'Fabric types', '/admin/studio?tab=fabric-types', { kindGroup: 'Templates & media' }),
+      v('makers', 'Makers', '/admin/studio?tab=makers', { kindGroup: 'Templates & media' }),
       // L7 · D4: only the public /realstories hub retired (16 Nov, it forwards to Discover). Featuring here still feeds
       // the front door (`lib/front-door-editorials.ts`), so the tool keeps its plain name (owner 27 Nov).
       v('real-stories', 'Real Stories', '/admin/studio?tab=real-stories', {
@@ -500,6 +507,13 @@ const BAR: Record<AdminBarKey, BarMeta> = {
 
 export const ADMIN_BAR_ORDER: readonly AdminBarKey[] = ['work', 'money', 'people', 'catalogue', 'insights'];
 
+/** Each place's own word, as the rail and the phone bar say it (Focus and Setup sit outside the bar). */
+export const ADMIN_PLACE_LABEL: Record<AdminPlaceKey, string> = {
+  focus: 'Focus',
+  setup: 'Setup',
+  ...(Object.fromEntries(Object.entries(BAR).map(([k, m]) => [k, m.label])) as Record<AdminBarKey, string>),
+};
+
 /** The tab landings — each tab's own address, before a page is picked. Lit by its tab, owned by no page. */
 export const ADMIN_TAB_LANDING: Record<AdminBarKey, string | null> = {
   work: '/admin/work',
@@ -616,6 +630,31 @@ export function adminMergedForward(path: string, search = ''): string | null {
   const base = q === -1 ? target : target.slice(0, q);
   const qs = out.toString();
   return qs ? `${base}?${qs}` : base;
+}
+
+/**
+ * The address of one view of the live menu, by `page:view` key (e.g. `studio:website`) — for a door that names a
+ * menu place instead of typing its URL. Throws on an unknown key: a tile pointing nowhere is a dead tap.
+ */
+export function adminViewHref(key: string): string {
+  const [pageKey, viewKey] = key.split(':');
+  const page = ADMIN_MERGED_PAGES.find((p) => p.key === pageKey);
+  const view = page?.views.find((x) => x.key === viewKey);
+  if (!view) throw new Error(`adminViewHref: no view "${key}" in ADMIN_MERGED_PAGES (lib/admin/admin-pages.ts).`);
+  return view.href;
+}
+
+/**
+ * The live-menu view an address names — its own `href`, or one its `match` / `olds` list claims — else `null`.
+ * Two spellings of one view (an old studio tab, a pre-merge page) resolve to the same `href`.
+ */
+export function adminViewForAddress(href: string): string | null {
+  for (const page of ADMIN_MERGED_PAGES) {
+    for (const view of page.views) {
+      if (view.href === href || (view.match ?? []).includes(href) || (view.olds ?? []).includes(href)) return view.href;
+    }
+  }
+  return null;
 }
 
 /** The `?view=` a merged page was opened on (first value), or `undefined`. */

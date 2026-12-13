@@ -115,3 +115,21 @@ test('4 · the 13 Nov alias names are RETIRED (Phase 6, 19 Nov 2026) — nothing
   for (const f of files) if (use.test(stripComments(readFileSync(f, 'utf8')))) readers.push(f.slice(WEB.length + 1));
   assert.deepEqual(readers, [], 'a retired motion alias is read again — say --sn-m-tap / --sn-m-move / --sn-m-settle, EASE_SETTLE …');
 });
+
+test('5 · the pre-standard names are ALIASES of the standard (Phase 5, 8 Dec 2026) — no number or curve of their own', () => {
+  // MOTION_STANDARD § 2, the "Replaces" column: each old name reads the ONE table, so what still says it keeps working.
+  // Seen RED (2026-12-08) with `--sn-pill-dur: 700ms;` put back, then restored.
+  const ALIASES: Array<[string, string]> = [
+    ['--sn-ease', '--sn-m-settle'],
+    ['--sn-ease-out', '--sn-m-settle'],
+    ['--sn-dur-control', '--sn-m-quick'],
+    ['--sn-dur-elem', '--sn-m-move'],
+    ['--sn-dur-enter', '--sn-m-rise'],
+    ['--sn-pill-dur', '--sn-m-rise'],
+    ['--sn-pill-spring', '--sn-m-spring'],
+    ['--sn-scrim-fade', '--sn-m-quick'],
+    ['--sn-dur-rise', '--sn-m-move'],
+    ['--sn-ease-rise', '--sn-m-settle'],
+  ];
+  for (const [old, standard] of ALIASES) assert.equal(norm(once(old)), `var(${standard})`, `${old} keeps a value of its own — make it var(${standard})`);
+});

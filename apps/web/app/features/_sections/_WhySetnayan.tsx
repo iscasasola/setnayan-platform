@@ -19,8 +19,8 @@ import { featuresFaqAnswers } from '@/lib/seo/ai-answers';
 //    (planning app + photo app + vendor directory), NOT a competitor scorecard.
 //    Names NO competitor and makes no blanket claim about a named rival
 //    (public-surface hygiene + legal safety).
-//  - Benefits only; NO hardcoded prices. "0% commission" and "free to start"
-//    are stated facts, not SKU amounts — amounts live on /pricing and in
+//  - Benefits only; NO hardcoded prices, and no commission line (owner 6 Dec 2026). "Free to start"
+//    is a stated fact, not an SKU amount — amounts live on /pricing and in
 //    `platform_retail_catalog_v2`, never in marketing copy.
 //
 // ⚠ THE WEDDING FRAMING IS DELIBERATE AND WAS LEFT ALONE. Seventeen celebration

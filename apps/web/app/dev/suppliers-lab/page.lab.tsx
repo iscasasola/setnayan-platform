@@ -441,7 +441,7 @@ export default async function SuppliersLabPage({
             />
           }
           listCount={listView.count}
-          waitsLine={listWaitsWords(listView)}
+          waitsLine={listWaitsWords(listView, { paid: 0, owing: 45000 })}
           listSlot={
             <MyList
               eventId={LAB_EVENT}

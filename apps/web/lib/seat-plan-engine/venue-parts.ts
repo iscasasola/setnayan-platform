@@ -10,6 +10,12 @@
  *                       second room, a point along it — today's Entrance + Service
  *                       door are its first two (read, never rewritten)
  *   (3) standing table  round 0.8 m, no chairs: never a seat, never auto-seated        `standingTablesOf`
+ *                       — and, the same part (owner 6 Dec 2026, "allow to add … chairs, stand tables, coffee
+ *                       table (for hotels)"), a COFFEE TABLE 1.2 × 0.6 m or a loose CHAIR 0.5 m: never a seat
+ *                       either (a lounge, not the seat plan's count)                    `floorPieceOf`
+ *                       — a coffee table turns a quarter (7 Dec 2026), stored `rot: 90` `turnFloorPiece`
+ *                       and slid in off a wall so it stays inside its room            `turnFloorPieceInRoom`
+ *                       — and a dragged piece stays inside the room it is let go in   `keepFloorPieceInRoom`
  *   (4) round shapes    a booth or the dance floor is Rectangle or Round ("Across");    `partShapeOf`, `danceRaiseOf`
  *                       the dance floor can be Raised, 0.1–1 m
  *   (5) tunnel          Width 1.5–6 m, Length 2 m up to the room's depth, joined to a  `floorTunnelsOf`, `tunnelRect`
@@ -45,6 +51,23 @@ export const TRUSS_STANDARD_M = { w: 6, l: 6 } as const;
 /** How many of each a plan may hold (the migration's CHECKs). */
 export const VENUE_PART_MAX = { doors: 40, tunnels: 40, standing: 200, trusses: 20, dividers: 12 } as const;
 
+/**
+ * 🏪 How many booths and signs one plan holds: ONE number each, read by the editor's ＋ (`addBooth`, `addSign`), the
+ * save (`saveBooths`, `saveSigns`, via `parseBoothsPayload`) and the venue's bars (`landHallBars`), so the screen can
+ * never make more than the save takes (8 Dec 2026: Cale-Ice's 21 booths met a hidden 12, and every save was lost).
+ * 40 booths = the doors' cap: a 43 m hall's walls (~115 m) take 40 booths of a few metres each. Signs stay 24.
+ * No table CHECK holds these; the supplier's cocktail RPCs cap the foyer alone at 16, inside this.
+ */
+export const FLOOR_BOOTHS_MAX = 40;
+export const FLOOR_SIGNS_MAX = 24;
+/** The plan's own words when the ＋ is pressed at the cap, and when a save carries too many (a co-host added too). */
+export const BOOTHS_AT_CAP_WORDS = `A plan holds up to ${FLOOR_BOOTHS_MAX} booths. Remove one to add another.`;
+export const BOOTHS_OVER_CAP_WORDS = `This plan has more than ${FLOOR_BOOTHS_MAX} booths. Remove one, then save again.`;
+export const SIGNS_AT_CAP_WORDS = `A plan holds up to ${FLOOR_SIGNS_MAX} signs. Remove one to add another.`;
+export const SIGNS_OVER_CAP_WORDS = `This plan has more than ${FLOOR_SIGNS_MAX} signs. Remove one, then save again.`;
+/** A save the server refused for a reason the host can act on; `message` is the plan's own words, said as a failure. */
+export class FloorSaveRefused extends Error {}
+
 // ── Types ───────────────────────────────────────────────────────────────────
 
 /** The hall, or the second room (the shipped "Cocktail area", named by the couple — the Foyer at Cale-Ice). */
@@ -66,11 +89,128 @@ export type HallDivider = { id: string; /** percent across the hall, left → ri
 /** Names run left to right, one more than the dividers. */
 export type HallSections = { dividers: HallDivider[]; names: string[] };
 
-export type StandingTable = { id: string; x: number; y: number };
+/** 🛋 What a free-standing piece is (owner 6 Dec 2026): a standing (cocktail) table, a coffee table, or a loose chair.
+ *  All three are the one stored list (`standing_tables`); a piece with no kind is a standing table (every one saved
+ *  before 6 Dec). None is ever a seat: the plan's seats are its tables' chairs. */
+export type FloorPieceKind = 'standing' | 'coffee' | 'chair';
+/** 🔄 How a piece stands: 0 = as `FLOOR_PIECES` draws it (a coffee table the long way across), 90 = a quarter turn
+ *  (the long way down the room). Stored only when 90, so an unturned piece is stored exactly as before. */
+export type FloorPieceTurn = 0 | 90;
+export type StandingTable = { id: string; x: number; y: number; kind?: FloorPieceKind; rot?: FloorPieceTurn };
+
+/** Each piece's size in metres and its shape, unturned. A coffee table is the long way across. */
+export const FLOOR_PIECES: Readonly<Record<FloorPieceKind, { label: string; w: number; l: number; shape: PartShape; hint: string }>> = {
+  standing: { label: 'Standing table', w: STANDING_TABLE_M, l: STANDING_TABLE_M, shape: 'round', hint: 'm across · no chairs' },
+  coffee: { label: 'Coffee table', w: 1.2, l: 0.6, shape: 'rect', hint: 'm · for a lounge' },
+  chair: { label: 'Chair', w: 0.5, l: 0.5, shape: 'rect', hint: 'm · a loose chair' },
+};
+const FLOOR_PIECE_KINDS: readonly FloorPieceKind[] = ['standing', 'coffee', 'chair'];
+export const isFloorPieceKind = (v: unknown): v is FloorPieceKind => FLOOR_PIECE_KINDS.includes(v as FloorPieceKind);
+const kindOf = (v: unknown): FloorPieceKind => (isFloorPieceKind(v) ? v : 'standing');
+/** 🔄 A piece turns when a quarter turn changes the floor it takes: a rectangle longer one way (the coffee table, owner
+ *  6 Dec 2026 "Still open: turning a coffee table"). A round standing table never; a chair is square and has one way
+ *  to face in every view (its back to the stage), so it stays as it is. */
+export function floorPieceTurns(t: Pick<StandingTable, 'kind'>): boolean {
+  const p = FLOOR_PIECES[kindOf(t.kind)];
+  return p.shape === 'rect' && p.w !== p.l;
+}
+/**
+ * A piece's kind, its size and its shape — a piece saved with no kind (or an unknown one) is a standing table. `w` is
+ * across the room and `l` down it AS IT STANDS: a turned coffee table is 0.6 × 1.2 m. Every reader of a piece's floor
+ * (the 2D layer, the no-overlap check, Auto arrange, the 3D and the A3 print) takes its size from here, so a turn is
+ * one fact read everywhere.
+ */
+export function floorPieceOf(
+  t: Pick<StandingTable, 'kind' | 'rot'>,
+): { kind: FloorPieceKind; rot: FloorPieceTurn } & (typeof FLOOR_PIECES)[FloorPieceKind] {
+  const kind = kindOf(t.kind);
+  const p = FLOOR_PIECES[kind];
+  return t.rot === 90 && floorPieceTurns({ kind }) ? { kind, rot: 90, ...p, w: p.l, l: p.w } : { kind, rot: 0, ...p };
+}
+/** The piece a quarter turn later (a turned one turns back). A piece that does not turn comes back as it was. */
+export function turnFloorPiece(t: StandingTable): StandingTable {
+  if (!floorPieceTurns(t)) return t;
+  if (t.rot !== 90) return { ...t, rot: 90 };
+  const back: StandingTable = { id: t.id, x: t.x, y: t.y };
+  if (t.kind) back.kind = t.kind;
+  return back;
+}
+/**
+ * 🔄 The turn as the dock makes it: a quarter turn, with the piece slid just enough that its turned floor stays inside
+ * the room it stands in (the hall, or the second room when its centre is there), the way a booth slides inward as it
+ * grows (`keepPartInRoom`). Without it a coffee table against the back wall, turned 0.6 × 1.2 m, pokes 0.3 m through
+ * the wall. A piece well inside turns exactly where it stands; one standing in neither room turns where it stands.
+ */
+export function turnFloorPieceInRoom(rooms: VenueRooms, t: StandingTable): StandingTable {
+  const next = turnFloorPiece(t);
+  const { w: W, d: D } = rooms.box;
+  if (next === t || !(W > 0 && D > 0)) return next;
+  const R = roomHoldingPiece(rooms, t);
+  return R ? slidePieceInto(rooms, next, R) : next;
+}
+/**
+ * 🧱 A DRAGGED PIECE NEVER LEAVES ITS ROOM (7 Dec 2026, the seat-plan audit's U16: the drag only held a piece to the
+ * board's -80..180 % band, so a standing table, a coffee table or a chair could be let go half through a wall, or in
+ * the gap beside a foyer narrower than the hall — in no room at all). The room it is dropped in is the one its centre
+ * is in, the hall or the second room; a centre in neither goes to the nearer of the two. Then it slides in just enough
+ * that its floor as it stands (`floorPieceOf`, turned or not) is inside that room's walls — the turn's own slide
+ * (`turnFloorPieceInRoom`), so a piece crosses from the hall to the foyer whole and never stops astride the wall.
+ * A piece well inside keeps its place to the last digit. 🔒 lib/seat-plan-engine/the-venue-layout-comes-back.test.ts
+ */
+export function keepFloorPieceInRoom(rooms: VenueRooms, t: StandingTable): StandingTable {
+  const { w: W, d: D } = rooms.box;
+  if (!(W > 0 && D > 0)) return t;
+  return slidePieceInto(rooms, t, roomHoldingPiece(rooms, t) ?? nearerRoom(rooms, t));
+}
+/** The room a piece's centre stands in — the hall first (a shared wall belongs to it), then the second room — or null. */
+function roomHoldingPiece(rooms: VenueRooms, t: Pick<StandingTable, 'x' | 'y'>): RectM | null {
+  const xm = (t.x / 100) * rooms.box.w;
+  const ym = (t.y / 100) * rooms.box.d;
+  const holds = (R: RectM | null): R is RectM => R !== null && xm >= R.x && xm <= R.x + R.w && ym >= R.y && ym <= R.y + R.h;
+  return holds(rooms.hall) ? rooms.hall : holds(rooms.second) ? rooms.second : null;
+}
+/** For a centre in no room: the room whose walls are nearer (the hall on a tie). */
+function nearerRoom(rooms: VenueRooms, t: Pick<StandingTable, 'x' | 'y'>): RectM {
+  const xm = (t.x / 100) * rooms.box.w;
+  const ym = (t.y / 100) * rooms.box.d;
+  const off = (R: RectM) => Math.hypot(Math.max(R.x - xm, 0, xm - (R.x + R.w)), Math.max(R.y - ym, 0, ym - (R.y + R.h)));
+  return rooms.second && off(rooms.second) < off(rooms.hall) ? rooms.second : rooms.hall;
+}
+/** Slide a piece just enough that its floor is inside `R` (centred in it when the room is narrower than the piece). */
+function slidePieceInto(rooms: VenueRooms, t: StandingTable, R: RectM): StandingTable {
+  const { w: W, d: D } = rooms.box;
+  const xm = (t.x / 100) * W;
+  const ym = (t.y / 100) * D;
+  const p = floorPieceOf(t);
+  const slide = (at: number, lo: number, span: number, half: number) =>
+    span < 2 * half ? lo + span / 2 : Math.min(lo + span - half, Math.max(lo + half, at));
+  const nx = slide(xm, R.x, R.w, p.w / 2);
+  const ny = slide(ym, R.y, R.h, p.l / 2);
+  // Only a side that moved is rewritten, so a piece well inside keeps its stored place to the last digit.
+  return nx === xm && ny === ym ? t : { ...t, ...(nx !== xm ? { x: (nx / W) * 100 } : {}), ...(ny !== ym ? { y: (ny / D) * 100 } : {}) };
+}
+/** The same piece on the same floor: one place and one turn (a turned piece takes other floor, even unmoved). */
+export function floorPieceUnmoved(was: StandingTable, now: StandingTable): boolean {
+  return was.id === now.id && was.x === now.x && was.y === now.y && floorPieceOf(was).rot === floorPieceOf(now).rot;
+}
 
 /** 'in' = inside its door's room; 'out' = outside it (a door the hall shares with the second room: in that room). */
 export type TunnelSide = 'in' | 'out';
-export type Tunnel = { id: string; doorId: string; side: TunnelSide; widthM: number; lengthM: number };
+/** The way a tunnel is walked: down the page ('y', from a top / bottom wall) or across it ('x', from a side wall). */
+export type TunnelAlong = 'x' | 'y';
+/**
+ * 🚇 A tunnel stands on a Main door (`doorId`), or — dragged off every door (owner 8 Dec 2026: *"the tunnel doesn't
+ * move … or free move to a space"*) — FREE: `doorId` null and `free` its centre (canvas percent, like a standing
+ * table) and the way it is walked. A free tunnel keeps its `side`, so it stands the same way again on the next door.
+ */
+export type Tunnel = {
+  id: string;
+  doorId: string | null;
+  side: TunnelSide;
+  widthM: number;
+  lengthM: number;
+  free?: { x: number; y: number; along: TunnelAlong };
+};
 
 export type TrussFrom = 'standard' | 'stylist';
 export type Truss = { id: string; x: number; y: number; widthM: number; lengthM: number; from: TrussFrom };
@@ -106,6 +246,11 @@ function listOf(raw: unknown): unknown[] | null {
 }
 /** Canvas percent for a part's place: the second room may sit outside the hall (the cocktail_x band). */
 const pctPlace = (v: unknown, fallback: number) => clamp(num(v) ?? fallback, -80, 180);
+/** A stored turn in degrees that is an odd quarter (90, 270, -90 …): the piece stands the other way. */
+const isQuarterTurn = (v: unknown) => {
+  const n = num(v);
+  return n !== null && Math.abs(((n % 180) + 180) % 180 - 90) < 1e-9;
+};
 
 // ── (4) Round shapes + the raised dance floor ───────────────────────────────
 
@@ -301,6 +446,28 @@ export function addVenueDoor(rooms: VenueRooms, doors: readonly VenueDoor[], new
 }
 
 /**
+ * 🚇 EVERY FREE SPOT FOR A NEW HALL DOOR — each wall, half a metre at a time, from its middle outward (the order
+ * `addVenueDoor` tries them). A tunnel added where no door is free stands its door at the spot with the most clear floor
+ * (owner 6 Dec 2026: *"if there are no doors add a tunnel on an open space"*), so the caller weighs them all.
+ */
+export function freeDoorSpots(rooms: VenueRooms, doors: readonly VenueDoor[], newId: string): VenueDoor[] {
+  const out: VenueDoor[] = [];
+  for (const wall of ['bottom', 'top', 'left', 'right'] as const) {
+    const len = wallLengthM(rooms, { room: 'hall', wall });
+    if (len < DOOR_WIDTH_M.standard) continue;
+    const mid = len / 2;
+    for (let k = 0; k <= len * 2; k++) {
+      const off = (k % 2 === 0 ? 1 : -1) * Math.ceil(k / 2) * 0.5;
+      const at = ((mid + off) / len) * 100;
+      if (at < 0 || at > 100) continue;
+      const d: VenueDoor = { id: newId, kind: 'main', room: 'hall', wall, at: Math.round(at * 10) / 10, widthM: DOOR_WIDTH_M.standard };
+      if (!doorsClash(rooms, doors, d)) out.push(d);
+    }
+  }
+  return out;
+}
+
+/**
  * A hall door on the wall the second room is docked against opens into that room (the Foyer's doors at Cale-Ice).
  * Such a door's tunnel may stand on either side.
  */
@@ -358,16 +525,43 @@ export function legacyDoorColumns(
 function parseTunnel(raw: unknown, i: number): Tunnel | null {
   if (!isObj(raw)) return null;
   const doorId = raw.door_id ?? raw.doorId;
-  if (typeof doorId !== 'string' || doorId.length === 0) return null;
-  return {
+  const joined = typeof doorId === 'string' && doorId.length > 0;
+  // 🚇 A free tunnel (no door) says where it stands; one with neither a door nor a place is nonsense and is dropped.
+  const fx = num(raw.x);
+  const fy = num(raw.y);
+  if (!joined && (fx === null || fy === null)) return null;
+  const t: Tunnel = {
     id: id(raw.id, `tunnel-${i + 1}`),
-    doorId,
+    doorId: joined ? doorId : null,
     side: raw.side === 'out' ? 'out' : 'in',
     widthM: clamp(halfM(num(raw.width_m ?? raw.widthM) ?? TUNNEL_M.standardWidth), TUNNEL_M.minWidth, TUNNEL_M.maxWidth),
     // Stored ≥ 1.5 m: a carried-over Walk-through of 1.5 m keeps its depth when the plan is saved. A NEW length
     // below 2 m is refused by the editor's rule (`tunnelSizeProblem`), not rewritten here.
     lengthM: Math.max(LEGACY_WALKTHROUGH_WIDTH_M, halfM(num(raw.length_m ?? raw.lengthM) ?? TUNNEL_M.standardLength)),
   };
+  if (!joined) t.free = { x: pctPlace(fx, 50), y: pctPlace(fy, 50), along: raw.along === 'x' ? 'x' : 'y' };
+  return t;
+}
+
+/**
+ * A tunnel as the floor row stores it — one shape for the editor's post, the write side and the hall's landing. A
+ * tunnel on a door is stored exactly as it always was; a free one adds its place (`x`, `y`, canvas percent) and `along`.
+ */
+export type StoredTunnel = {
+  id: string;
+  door_id: string | null;
+  side: TunnelSide;
+  width_m: number;
+  length_m: number;
+  x?: number;
+  y?: number;
+  along?: TunnelAlong;
+};
+export function storedTunnelOf(t: Tunnel): StoredTunnel {
+  const base: StoredTunnel = { id: t.id, door_id: t.doorId, side: t.side, width_m: t.widthM, length_m: t.lengthM };
+  if (t.doorId !== null || !t.free) return base;
+  const at = (v: number) => Math.round(v * 100) / 100;
+  return { ...base, door_id: null, x: at(t.free.x), y: at(t.free.y), along: t.free.along };
 }
 
 export function parseTunnels(raw: unknown): Tunnel[] | null {
@@ -416,8 +610,14 @@ export function tunnelMaxLengthM(rooms: VenueRooms, door: VenueDoor, t: Pick<Tun
   return Math.floor(((horizontal(door.wall) ? R.h : R.w) - 0.5) * 2) / 2;
 }
 
-/** Why a tunnel's size is refused, in the editor's words; null when it fits. */
+/** Why a tunnel's size is refused, in the editor's words; null when it fits. A free tunnel fits inside one room. */
 export function tunnelSizeProblem(rooms: VenueRooms, door: VenueDoor | undefined, t: Tunnel): string | null {
+  if (t.doorId === null && t.free) {
+    if (t.widthM < TUNNEL_M.minWidth) return `A tunnel is at least ${TUNNEL_M.minWidth} m wide.`;
+    if (t.widthM > TUNNEL_M.maxWidth) return `A tunnel is up to ${TUNNEL_M.maxWidth} m wide.`;
+    if (t.lengthM < TUNNEL_M.minLength) return `A tunnel is at least ${TUNNEL_M.minLength} m long. Shorter than that is a door.`;
+    return roomHoldingRect(rooms, freeTunnelRect(rooms, t)) ? null : 'It stops at the wall: a tunnel stands inside one room.';
+  }
   if (!door) return 'A tunnel leads to a Main door. Add a door first.';
   if (door.kind !== 'main') return 'A tunnel leads to a Main door.';
   if (t.widthM < TUNNEL_M.minWidth) return `A tunnel is at least ${TUNNEL_M.minWidth} m wide.`;
@@ -440,6 +640,56 @@ export function tunnelRect(rooms: VenueRooms, door: VenueDoor, t: Tunnel): RectM
   }
   const right = (door.wall === 'left') !== outward;
   return { x: right ? c.x : c.x - t.lengthM, y: c.y - t.widthM / 2, w: t.lengthM, h: t.widthM };
+}
+
+/** The way a tunnel on this door is walked: across the page from a side wall, down it from a top / bottom wall. */
+export function tunnelAlongOf(door: Pick<VenueDoor, 'wall'>): TunnelAlong {
+  return door.wall === 'left' || door.wall === 'right' ? 'x' : 'y';
+}
+
+/** A free tunnel's footprint in metres: centred on its place, its length along the way it is walked. */
+export function freeTunnelRect(rooms: VenueRooms, t: Pick<Tunnel, 'widthM' | 'lengthM'> & { free?: Tunnel['free'] }): RectM {
+  const f = t.free ?? { x: 50, y: 50, along: 'y' as const };
+  const cx = (f.x / 100) * rooms.box.w;
+  const cy = (f.y / 100) * rooms.box.d;
+  const w = f.along === 'x' ? t.lengthM : t.widthM;
+  const h = f.along === 'x' ? t.widthM : t.lengthM;
+  return { x: cx - w / 2, y: cy - h / 2, w, h };
+}
+
+/** The room (the hall first, then the second room) that holds a whole rectangle, or null: it pokes through a wall. */
+export function roomHoldingRect(rooms: VenueRooms, r: RectM): RectM | null {
+  const e = 0.01;
+  const holds = (R: RectM | null): R is RectM => R !== null && r.x >= R.x - e && r.y >= R.y - e && r.x + r.w <= R.x + R.w + e && r.y + r.h <= R.y + R.h + e;
+  return holds(rooms.hall) ? rooms.hall : holds(rooms.second) ? rooms.second : null;
+}
+
+/** The longest a free tunnel may be where it stands: up to the nearer wall of its room on each side, both ways. */
+export function freeTunnelMaxLengthM(rooms: VenueRooms, t: Tunnel): number {
+  const r = freeTunnelRect(rooms, t);
+  const R = roomHoldingRect(rooms, r) ?? rooms.hall;
+  const along = t.free?.along ?? 'y';
+  const c = along === 'x' ? r.x + r.w / 2 : r.y + r.h / 2;
+  const lo = along === 'x' ? R.x : R.y;
+  const hi = along === 'x' ? R.x + R.w : R.y + R.h;
+  return Math.max(0, Math.floor(2 * Math.min(c - lo, hi - c) * 2) / 2);
+}
+
+/**
+ * 🚇 THE ONE READER OF WHERE A TUNNEL STANDS (owner 8 Dec 2026): on its door (`tunnelRect`, walked away from the
+ * door), or free (`freeTunnelRect`). Every surface that draws or keeps clear of a tunnel reads it here — the 2D
+ * editor, the no-table zones and Auto arrange, the 3D, the A3 print, the supplier's seat plan and the hall's landing —
+ * so a dragged tunnel is the same tunnel everywhere. Null: its door is gone (it is not drawn).
+ */
+export function tunnelPlaceOf(
+  rooms: VenueRooms,
+  doors: readonly VenueDoor[],
+  t: Tunnel,
+): { rect: RectM; along: TunnelAlong; door: VenueDoor | null } | null {
+  if (t.doorId === null) return t.free ? { rect: freeTunnelRect(rooms, t), along: t.free.along, door: null } : null;
+  const door = doors.find((d) => d.id === t.doorId);
+  const rect = door ? tunnelRect(rooms, door, t) : null;
+  return door && rect ? { rect, along: tunnelAlongOf(door), door } : null;
 }
 
 // ── (1) Hall sections ───────────────────────────────────────────────────────
@@ -532,7 +782,20 @@ export function standingTablesOf(raw: unknown): StandingTable[] {
   const list = listOf(raw) ?? [];
   return list
     .slice(0, VENUE_PART_MAX.standing)
-    .map((r, i): StandingTable | null => (isObj(r) ? { id: id(r.id, `standing-${i + 1}`), x: pctPlace(r.x, 50), y: pctPlace(r.y, 50) } : null))
+    .map((r, i): StandingTable | null =>
+      isObj(r)
+        ? {
+            id: id(r.id, `standing-${i + 1}`),
+            x: pctPlace(r.x, 50),
+            y: pctPlace(r.y, 50),
+            // Only a coffee table or a chair says what it is; a standing table stays exactly as it was stored.
+            ...(r.kind === 'coffee' || r.kind === 'chair' ? { kind: r.kind } : {}),
+            // 🔄 A quarter turn (any odd quarter: 90, 270, -90) is kept on a piece that turns; 0 or a half turn takes
+            // the same floor as unturned and is not stored.
+            ...(floorPieceTurns({ kind: kindOf(r.kind) }) && isQuarterTurn(r.rot) ? { rot: 90 as const } : {}),
+          }
+        : null,
+    )
     .filter((t): t is StandingTable => t !== null);
 }
 
@@ -621,12 +884,11 @@ export function venuePartObstaclesM(
 ): Array<{ kind: VenuePartKind; id: string; shape: ShapeM }> {
   const out: Array<{ kind: VenuePartKind; id: string; shape: ShapeM }> = [];
   for (const s of parts.standing) {
-    out.push({ kind: 'standing', id: s.id, shape: shapeAtPct(rooms.box, s.x, s.y, STANDING_TABLE_M, STANDING_TABLE_M, 'round') });
+    const p = floorPieceOf(s);
+    out.push({ kind: 'standing', id: s.id, shape: shapeAtPct(rooms.box, s.x, s.y, p.w, p.l, p.shape) });
   }
-  const byId = new Map(parts.doors.map((d) => [d.id, d]));
   for (const t of parts.tunnels) {
-    const door = byId.get(t.doorId);
-    const r = door ? tunnelRect(rooms, door, t) : null;
+    const r = tunnelPlaceOf(rooms, parts.doors, t)?.rect;
     if (r) out.push({ kind: 'tunnel', id: t.id, shape: { kind: 'rect', ...r } });
   }
   for (const d of parts.doors) {
@@ -659,7 +921,7 @@ export type VenuePartsFloor = LegacyDoorFields & {
  * scaled to px (the 2D drop check `zonesFor` and Auto arrange `solveAutoLayout` both push these). A round standing
  * table rides as its bounding box (the oracle's zones are boxes). Never the truss.
  */
-export function venuePartZonesPct(fp: VenuePartsFloor): Array<{ id: string; x: number; y: number; w: number; h: number }> {
+export function venuePartZonesPct(fp: VenuePartsFloor): Array<{ id: string; x: number; y: number; w: number; h: number; round?: boolean }> {
   const rooms = venueRoomsOf(fp);
   const obstacles = venuePartObstaclesM(rooms, {
     doors: floorDoorsOf(fp),
@@ -672,7 +934,9 @@ export function venuePartZonesPct(fp: VenuePartsFloor): Array<{ id: string; x: n
       o.shape.kind === 'circle'
         ? { x: o.shape.cx - o.shape.r, y: o.shape.cy - o.shape.r, w: o.shape.r * 2, h: o.shape.r * 2 }
         : o.shape;
-    return { id: `${o.kind}-${o.id}`, x: ((r.x + r.w / 2) / W) * 100, y: ((r.y + r.h / 2) / D) * 100, w: (r.w / W) * 100, h: (r.h / D) * 100 };
+    const zone = { id: `${o.kind}-${o.id}`, x: ((r.x + r.w / 2) / W) * 100, y: ((r.y + r.h / 2) / D) * 100, w: (r.w / W) * 100, h: (r.h / D) * 100 };
+    // A round part is checked as a circle (drawing § 4), never its box.
+    return o.shape.kind === 'circle' ? { ...zone, round: true } : zone;
   });
 }
 
@@ -714,7 +978,7 @@ export function venuePartsStateOf(
 export function venuePartsPostFields(s: VenuePartsState): Record<string, string> {
   return {
     doors: JSON.stringify(s.doors.map((d) => ({ id: d.id, kind: d.kind, room: d.room, wall: d.wall, at: d.at, width_m: d.widthM }))),
-    tunnels: JSON.stringify(s.tunnels.map((t) => ({ id: t.id, door_id: t.doorId, side: t.side, width_m: t.widthM, length_m: t.lengthM }))),
+    tunnels: JSON.stringify(s.tunnels.map(storedTunnelOf)),
     hall_sections: JSON.stringify(s.sections),
     standing_tables: JSON.stringify(s.standing),
     trusses: JSON.stringify(s.trusses.map((t) => ({ id: t.id, x: t.x, y: t.y, width_m: t.widthM, length_m: t.lengthM, from: t.from }))),
@@ -763,9 +1027,10 @@ export function venuePartsFrom(get: Get): Record<string, unknown> {
   }
   if (sent('tunnels')) {
     const ids = doors ? new Set(doors.filter((d) => d.kind === 'main').map((d) => d.id)) : null;
-    // A tunnel stays joined to a Main door: one whose door is gone (or turned Service) goes with it.
-    tunnels = (parseTunnels(get('tunnels')) ?? []).filter((t) => !ids || ids.has(t.doorId));
-    out.tunnels = tunnels.map((t) => ({ id: t.id, door_id: t.doorId, side: t.side, width_m: t.widthM, length_m: t.lengthM }));
+    // A tunnel stays joined to a Main door: one whose door is gone (or turned Service) goes with it. A free tunnel
+    // (dragged off every door) has no door to lose and stays.
+    tunnels = (parseTunnels(get('tunnels')) ?? []).filter((t) => !ids || t.doorId === null || ids.has(t.doorId));
+    out.tunnels = tunnels.map(storedTunnelOf);
   }
   if (doors) Object.assign(out, legacyDoorColumns(doors, tunnels ?? []));
   if (sent('hall_sections')) {

@@ -84,3 +84,12 @@ test('Alaala: the LED backdrop chip specifically stays gone', () => {
       'come back as a chip on the memories page.',
   );
 });
+
+test('Alaala: the retired Music Maker chip stays gone', () => {
+  // Owner, 8 Dec 2026 (Phase 8 Q40): Music Maker is retired and no longer sold, so the
+  // page that tells a couple what keeps their day alive must not offer it.
+  const keys = chipsInArc(readFileSync(PAGE, 'utf8')).map((c) => c.key);
+  for (const retired of ['pakanta', 'music-creator']) {
+    assert.equal(keys.includes(retired), false, `the Alaala arc offers the retired Music Maker (${retired})`);
+  }
+});

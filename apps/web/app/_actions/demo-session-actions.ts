@@ -17,8 +17,8 @@ import { renderUrlQrSvg } from '@/lib/qr';
 import { mintTurnIceServers } from '@/lib/turn';
 
 /**
- * Server actions behind the homepage dock-tile live demos (Papic today —
- * `PapicDemoOverlay`). Kept in `app/_actions/` (not `app/papic/actions.ts`)
+ * Server actions behind the live demos (Papic's two codes on /papic and /papic/try — `PapicScan`; the pop-up
+ * retired 6 Dec 2026 — plus the Live Watch and 3D Plan overlays). Kept in `app/_actions/` (not `app/papic/actions.ts`)
  * because this is homepage-owned plumbing, not part of the real Papic
  * product surface — a demo session is never a real event, seat, or guest.
  */

@@ -15,6 +15,7 @@
  * Never a price, a status or a payment — the whitelist names none of them.
  */
 import type { DelegateArea } from './delegate-areas';
+import { routes } from '@/lib/routes';
 
 export type ChangeArea = Extract<DelegateArea, 'guest_list' | 'seat_plan' | 'vendors'>;
 export type ChangeOp = 'guest_add' | 'guest_edit' | 'guest_remove' | 'seat_move' | 'supplier_edit';
@@ -178,7 +179,7 @@ export function changeRequestedNotice(input: { eventId: string; supplierName: st
   return {
     title: `${who} proposed a change`.slice(0, 160),
     body: input.summary.slice(0, 200),
-    relatedUrl: `/dashboard/${input.eventId}/schedule`,
+    relatedUrl: routes.dashboard.schedule(input.eventId),
   };
 }
 
@@ -188,7 +189,7 @@ export function changeAnsweredNotice(input: { eventId: string; accepted: boolean
   return {
     title: (input.accepted ? `${who} accepted your change` : `${who} declined your change`).slice(0, 160),
     body: input.summary.slice(0, 200),
-    relatedUrl: `/vendor-dashboard/clients/${input.eventId}`,
+    relatedUrl: routes.vendorDashboard.clients.detail(input.eventId),
   };
 }
 

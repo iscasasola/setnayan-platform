@@ -38,7 +38,8 @@ import { fileURLToPath } from 'node:url';
 import { stripComments } from '@/lib/strip-comments';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const CARD = stripComments(readFileSync(join(HERE, 'guest-card-body.tsx'), 'utf8'));
+// 🪑 The card's Seat (Table · Priority) is drawn by its own piece, guest-card-seat.tsx (seat plan 2a) — part of the card.
+const CARD = stripComments(readFileSync(join(HERE, 'guest-card-body.tsx'), 'utf8') + readFileSync(join(HERE, 'guest-card-seat.tsx'), 'utf8'));
 const ACTIONS = stripComments(
   readFileSync(resolve(HERE, '..', '[guestId]', 'actions.ts'), 'utf8'),
 );

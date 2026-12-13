@@ -27,7 +27,6 @@ const PLAN_COPY = [
   'lib/features-page.ts',
   'app/_components/frontdoor/front-door-landing-data.ts',
   'app/(shell)/pricing/page.tsx',
-  'app/(shell)/pricing/plan/_plan-steps.ts',
 ] as const;
 
 /** The code without its comments — a comment may cite the ruling ("Plus 500 MB · Pro 1 GB"); copy may not type it. */

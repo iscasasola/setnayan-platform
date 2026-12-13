@@ -30,7 +30,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { regionLabel as resolveRegionLabel } from '@/lib/region-source';
 import { logQueryError } from '@/lib/supabase/error-detect';
-import { PAPIC_STYLES, type PapicStyle } from '@/lib/papic-photo-styles';
+import { ALL_PAPIC_STYLES, type PapicStyle } from '@/lib/papic-photo-styles';
 
 // ---------------------------------------------------------------------------
 // Row shapes (mirror the SQL RETURNS TABLE of the two read RPCs)
@@ -129,7 +129,7 @@ export function radarRegionLabel(slug: string): string {
 }
 
 const STYLE_LABELS: Record<string, string> = Object.fromEntries(
-  PAPIC_STYLES.map((s) => [s.id, s.label]),
+  ALL_PAPIC_STYLES.map((s) => [s.id, s.label]),
 );
 
 /** Friendly Papic-look label ('Cine'); unknown codes pass through. */

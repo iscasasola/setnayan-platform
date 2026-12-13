@@ -49,15 +49,25 @@ const VENDOR_COLUMNS = ['vendor_profile_id', 'method_type', 'label', 'account_nu
 async function setAuthRole(role: string | null): Promise<void> {
   await db.query(`SELECT set_config('request.jwt.claim.role', $1, false)`, [role ?? '']);
 }
+/**
+ * The vendor here entered their two-step code (`aal2`): since M1
+ * (20271382929087_mfa_strong_session_guards_supplier_money) every write to this
+ * table needs it, and this suite is about moderation, not that lock
+ * (supplier-payment-options-need-two-step.db.test.ts holds the lock).
+ */
 async function asVendor(): Promise<void> {
   await setAuthUid(db, F.uid);
   await setAuthRole('authenticated');
+  await db.query(`SELECT set_config('request.jwt.claims', $1, false)`, [
+    JSON.stringify({ sub: F.uid, role: 'authenticated', aal: 'aal2' }),
+  ]);
   await db.exec(`SET ROLE authenticated`);
 }
 async function reset(): Promise<void> {
   await db.exec(`RESET ROLE`).catch(() => {});
   await setAuthUid(db, null).catch(() => {});
   await setAuthRole(null).catch(() => {});
+  await db.query(`SELECT set_config('request.jwt.claims', '', false)`).catch(() => {});
 }
 async function rollbackAndReset(): Promise<void> {
   await db.exec(`ROLLBACK`).catch(() => {});
@@ -151,8 +161,10 @@ test('META: the pin trigger exists and fires BEFORE both verbs', async () => {
 });
 
 test('META: the owner policies are still FOR ALL — the reason a policy cannot save us', async () => {
+  // Permissive only: M1's three RESTRICTIVE per-command policies (two-step for
+  // writes) narrow these, they do not grant, so they are not what this asks about.
   const r = await db.query<{ polname: string; cmd: string }>(
-    `SELECT polname, polcmd::text AS cmd FROM pg_policy WHERE polrelid = $1::regclass`,
+    `SELECT polname, polcmd::text AS cmd FROM pg_policy WHERE polrelid = $1::regclass AND polpermissive`,
     [TABLE],
   );
   assert.ok(r.rows.length >= 2, 'the owner policies are missing');

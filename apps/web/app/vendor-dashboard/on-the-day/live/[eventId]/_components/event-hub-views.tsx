@@ -1,3 +1,4 @@
+import type { ComponentProps } from 'react';
 import { ScanLine } from 'lucide-react';
 import { AnnounceButton } from '@/app/dashboard/[eventId]/schedule/_components/announce-button';
 import { CheckinDeskRows, checkinDeskHref } from '../../../../_components/events-you-run-rows';
@@ -6,6 +7,7 @@ import { HubDoorRow, HubEyebrow } from '../../../_components/hub-screen';
 import type { EventYouRun } from '@/lib/events-you-run';
 import type { CoordinatorBroadcastItem } from '@/lib/coordinator-broadcasts';
 import { eventHubViewHref } from '@/lib/event-hub-views';
+import { widgetOwnHref } from '@/lib/supplier-store';
 import type { EventScanService } from '@/lib/supplier-scan.server';
 import type { ScanAnswer, ScanNumberRow } from '@/lib/supplier-scan';
 import { SupplierClaimScanner } from './supplier-scan/supplier-scanner';
@@ -28,8 +30,14 @@ export function EventHubScanner({
   scan = [],
   scanAnswer = null,
   scanNumbers = null,
+  scanLab = null,
   deskDoorParts = [],
+  viewer = null,
 }: {
+  /** The dev lab's camera frames (its frames only). */
+  scanLab?: ComponentProps<typeof SupplierClaimScanner>['lab'];
+  /** The signed-in account — the claim scanner keeps this account's no-signal scans on the phone (the dev lab: none). */
+  viewer?: string | null;
   /** 🛂 The parts the hosts gave this person as the supplier at the Check-in desk's door (owner 16 Nov) — or none. */
   deskDoorParts?: readonly DeskPart[];
   /** The dev lab's "Your numbers" (its frames only). */
@@ -51,7 +59,7 @@ export function EventHubScanner({
       <HubEyebrow about="A guest's invitation QR, scanned at the door or on the floor. Each scan asks Setnayan for one answer — never the guest list.">
         Scanner
       </HubEyebrow>
-      {claims ? <SupplierClaimScanner eventId={eventId} services={scan} initialAnswer={scanAnswer} labNumbers={scanNumbers} /> : null}
+      {claims ? <SupplierClaimScanner eventId={eventId} services={scan} viewer={viewer} initialAnswer={scanAnswer} labNumbers={scanNumbers} lab={scanLab} /> : null}
       {scan === 'unreadable' ? (
         <p role="alert" className="py-3 text-sm text-[color:var(--m-slate-2)]" data-event-hub-scan-unread="">
           <strong className="text-ink">We couldn&rsquo;t load your scanner just now.</strong> Reload to try again.
@@ -65,12 +73,17 @@ export function EventHubScanner({
         <HubDoorRow href={checkinDeskHref(eventId)} label="Check-in desk" line={`The hosts gave you ${partsWords(deskDoorParts)}`} data="checkin-door" />
       ) : null}
       {any || scan === 'unreadable' ? null : (
-        <div className="flex items-start gap-3 py-3" data-event-hub-no-scanner="">
-          <ScanLine aria-hidden className="mt-0.5 h-5 w-5 flex-none text-[color:var(--m-slate-2)]" strokeWidth={1.8} />
-          <p className="text-sm text-[color:var(--m-slate-2)]">
-            No scanner on your service for this event. A scanner is set once per service, under Shop › Services.
-          </p>
-        </div>
+        <>
+          <div className="flex items-start gap-3 py-3" data-event-hub-no-scanner="">
+            <ScanLine aria-hidden className="mt-0.5 h-5 w-5 flex-none text-[color:var(--m-slate-2)]" strokeWidth={1.8} />
+            <p className="text-sm text-[color:var(--m-slate-2)]">
+              No scanner on your service for this event. A scanner is set once per service.
+            </p>
+          </div>
+          {/* 🍩 The way to fix it, not just its name (day-of stubs walk, 13 Dec 2026): the one Scanner door every other
+              place uses (`widgetOwnHref('scanner')`, held by the-scanner-door-opens-the-scanner.test.ts). */}
+          <HubDoorRow href={widgetOwnHref('scanner')} label="Turn on your scanner" line="Shop › Scanner · pick Once for one per guest" data="scanner-setup" />
+        </>
       )}
     </div>
   );

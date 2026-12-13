@@ -78,6 +78,9 @@ export function resolveWatchLinks(input: {
 export async function readEventWatchUrls(
   client: SupabaseClient,
   eventId: string,
+  /** Told when the read FAILED (#8907 review 1), so a page can say "Couldn't load the stream" instead of drawing the
+   *  no-broadcast page — the returned value stays the same empty pair every caller already handles. */
+  opts: { onUnreadable?: () => void } = {},
 ): Promise<{ youtubeWatchUrl: string | null; facebookWatchUrl: string | null }> {
   // From the row the render already holds when there is one (`lib/event-row-once.ts`); else this read, as before.
   const both = await eventRowOnce(client, eventId, 'panood_watch_url, panood_watch_url_facebook', () =>
@@ -105,7 +108,13 @@ export async function readEventWatchUrls(
     .eq('event_id', eventId)
     .maybeSingle();
   if (legacy.error) console.error('[supabase-error] lib/watch-live-links.ts · from:events.select', legacy.error);
-  if (legacy.error) return { youtubeWatchUrl: null, facebookWatchUrl: null };
+  if (legacy.error) {
+    opts.onUnreadable?.();
+    return { youtubeWatchUrl: null, facebookWatchUrl: null };
+  }
   const row = (legacy.data ?? null) as { panood_watch_url?: string | null } | null;
   return { youtubeWatchUrl: row?.panood_watch_url ?? null, facebookWatchUrl: null };
 }
+
+/** 📺 The stream's read FAILED — said where the player would stand, never drawn as "no broadcast" (#8907 review 1). */
+export const WATCH_LIVE_UNREADABLE_LINE = 'Couldn’t load the stream';

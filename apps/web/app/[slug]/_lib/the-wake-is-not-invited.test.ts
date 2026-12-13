@@ -83,7 +83,8 @@ test('every site-body masthead mount resolves its eyebrow from the event’s wor
     readFileSync(join(__dirname, '..', '_components', 'site-body.tsx'), 'utf8'),
   );
   const mounts = body.split('<PahinaMasthead').length - 1;
-  const wired = body.split('eyebrow={mastheadEyebrow(clientWords)}').length - 1;
+  // On The Day the eyebrow reads "Today" (day template, 8 Dec 2026) — still from the event's words, so a wake keeps its own.
+  const wired = body.split("eyebrow={mastheadEyebrow(clientWords, pageStage === 'event')}").length - 1;
   assert.ok(mounts > 0, 'site-body.tsx no longer mounts PahinaMasthead — has it moved?');
   assert.equal(
     wired,

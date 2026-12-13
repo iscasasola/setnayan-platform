@@ -66,7 +66,7 @@ test('the person card says "See … page" near the top', () => {
   assert.match(body, /const href = personPageHref\(p\)/);
   assert.match(body, /data-card-page-link/);
   assert.match(body, /See \{first\}’s page/);
-  assert.ok(body.indexOf('data-card-page-link') < body.indexOf('What {first} is to you'), 'the page link sank below the label rows');
+  assert.ok(body.indexOf('data-card-page-link') < body.search(/What \$?\{first\} is to you/), 'the page link sank below the label rows');
 });
 
 test('the rows carry the slug, from the same reads', () => {

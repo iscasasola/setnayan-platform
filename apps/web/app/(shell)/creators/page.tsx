@@ -44,6 +44,7 @@ import {
   CreatorStoryStyles,
 } from '@/app/creators/_components/creator-story-sections';
 import { RevealOnView } from '@/app/creators/_components/creators-motion';
+import { jsonLdText } from '@/lib/json-ld';
 
 // Short enough to show whole, and the brand once: the template adds "· Setnayan" (final check A1-161).
 const TITLE = 'For storytellers: publish your events as Chapters';
@@ -135,7 +136,7 @@ export default function ForCreatorsPage() {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(creatorsJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdText(creatorsJsonLd) }}
       />
       <main className="m-surface min-h-dvh">
         <CreatorStoryHero />

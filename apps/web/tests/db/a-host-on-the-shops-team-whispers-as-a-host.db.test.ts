@@ -110,7 +110,7 @@ async function newWorld(): Promise<World> {
   const eventId = (
     await db.query<{ e: string }>(
       `INSERT INTO public.events (display_name, event_type, event_date, event_date_precision)
-       VALUES ('A celebration', 'birthday', DATE '2026-12-12', 'day') RETURNING event_id AS e`,
+       VALUES ('A celebration', 'birthday', (NOW() AT TIME ZONE 'Asia/Manila')::date + 60, 'day') RETURNING event_id AS e`,
     )
   ).rows[0]!.e;
   await db.query(

@@ -19,6 +19,7 @@ import { useEffect, useId, useState, useTransition, type ReactNode } from 'react
 import { createPortal } from 'react-dom';
 import { Check, FolderPlus, Plus, Trash2, X } from 'lucide-react';
 import { Sheet } from '@/app/_components/sheet';
+import { SheetGroup, SheetGroups } from '@/app/_components/sheet-groups';
 import { ActionButton } from '@/components/action-button';
 import { memoriesPhotoTags } from '@/app/dashboard/[eventId]/memories/photo-tag-actions';
 import { bulkAddCandidates, type BulkTagAnswer, type BulkTagState } from '@/lib/memories-photo-tags';
@@ -36,7 +37,6 @@ function OnBody({ children }: { children: ReactNode }) {
 }
 
 const photosWord = (n: number) => `${formatCount(n)} ${n === 1 ? 'photo' : 'photos'}`;
-const EYE = 'pt-3 pb-1 font-mono text-sn-xs uppercase tracking-[0.12em] text-ink/60';
 
 /** What a many-photo op did, as one toast line — counted, never pretended. */
 export function bulkTagWords(verb: string, a: BulkTagAnswer): { text: string; bad: boolean } {
@@ -108,7 +108,8 @@ export function BulkTagSheet({
   return (
     <OnBody>
       <Sheet open onClose={onClose} labelledById={heading} title={`Tag ${photosWord(photos.length)}`}>
-        <div className="px-4 pb-4" data-select-tag-sheet="">
+        {/* 🪟 Two groups, told apart by space — no letter-spaced capitals (owner 8 Dec 2026, simpler pop-ups). */}
+        <SheetGroups className="px-4 pb-4" attrs={{ 'data-select-tag-sheet': '' }}>
           <h2 id={heading} className="sr-only">
             Tag {photosWord(photos.length)}
           </h2>
@@ -126,7 +127,7 @@ export function BulkTagSheet({
             <p className="py-3 text-sn-base text-ink/65">{error ? '' : 'Loading who is tagged…'}</p>
           ) : (
             <>
-              <p className={EYE}>On these photos</p>
+              <SheetGroup name="On these photos" first />
               {state.people.length === 0 ? <p className="pb-2 text-sn-base text-ink/65">No one is tagged on these yet.</p> : null}
               <ul className="divide-y divide-ink/10">
                 {state.people.map((p) => (
@@ -145,7 +146,7 @@ export function BulkTagSheet({
                   </li>
                 ))}
               </ul>
-              <p className={EYE}>Add someone</p>
+              <SheetGroup name="Add someone" />
               <input
                 type="search"
                 value={q}
@@ -205,7 +206,7 @@ export function BulkTagSheet({
               </div>
             </>
           )}
-        </div>
+        </SheetGroups>
       </Sheet>
     </OnBody>
   );

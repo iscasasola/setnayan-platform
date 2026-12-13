@@ -13,6 +13,25 @@
 /** The service codes the plan cards read. 💎 Event Ultra: owner 2026-11-13 (#7601). */
 export const PLAN_PRICE_CODES = { plus: 'EVENT_PLUS', pro: 'COUPLE_WEBSITE_PRO', ultra: 'EVENT_ULTRA' } as const;
 
+/** The plan's own words on a door or a lock ("Event Ultra") — the one copy; `lib/plan-buy-doors.ts` re-exports it. */
+export const EVENT_PLAN_NAMES: Readonly<Record<keyof typeof PLAN_PRICE_CODES, string>> = {
+  plus: 'Event Plus',
+  pro: 'Event Pro',
+  ultra: 'Event Ultra',
+};
+
+/**
+ * 🏛 THE PLAN THAT HOLDS THE WHOLE EVENT HUB (owner 20 Nov 2026, DECISION_LOG "EVENT PLUS = 1,000 PAPIC CREDITS + THE
+ * WHOLE EVENT HUB"; `eventHubOwnership` in lib/couple-website-pro.ts reads it). Every Hub lock — the Maker's marks and
+ * its side pages (hero photo, our photos, music and video, widgets) — names this plan from here, so no two locks on one
+ * part can disagree (consolidation audit 6 Dec: a side page's card read "Part of Event Plus … It's part of Event Pro").
+ * `word` is the short mark ◆ wears (`PaidMark`).
+ * 🔒 lib/event-plans.test.ts
+ */
+export const EVENT_HUB_PLAN = 'plus' as const satisfies keyof typeof PLAN_PRICE_CODES;
+export const EVENT_HUB_PLAN_NAME: string = EVENT_PLAN_NAMES[EVENT_HUB_PLAN];
+export const EVENT_HUB_PLAN_WORD: string = EVENT_HUB_PLAN.toUpperCase();
+
 /**
  * 🏷 THE FREE LEVEL'S NAME (owner 3 Dec 2026, DECISION_LOG "OWNER — TODAY, PLANNED SIMPLY": *"Free Event if they have not
  * purchased an event Plan"*). The couples' levels read Free Event · Event Plus · Event Pro · Event Ultra — on Today's

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { PageEnter } from '@/components/page-enter';
 import './_components/supplier-look.css';
 
 /**
@@ -14,14 +15,14 @@ import './_components/supplier-look.css';
  * screen — `_components/supplier-look.css` re-points the colour tokens on <html> for as long as it is present.
  *
  * → PUSH (motion standard 18 Nov 2026, § 5 #30): a page DEEPER in its section arrives from the right and its Back from
- * the left — `NavSlideController` marks `html[data-sn-push]`, and `.sn-page-enter` reads it (globals.css). A first load
+ * the left — `NavSlideController` notes it, and `PageEnter` takes it on its first render (lib/page-arrival.ts). A first load
  * and a sideways link keep Enter. Fill is `backwards`, never `both`.
  * 🔒 app/_components/nav/the-screens-move-by-the-standard.test.ts
  */
 export default function VendorShellTemplate({ children }: { children: ReactNode }) {
   return (
-    <div className="sn-page-enter" data-supplier-look="">
+    <PageEnter data-supplier-look="">
       {children}
-    </div>
+    </PageEnter>
   );
 }

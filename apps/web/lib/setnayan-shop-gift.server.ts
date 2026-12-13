@@ -19,6 +19,7 @@ import {
   type ShopGiftStockKind,
   type ShopGiftView,
 } from '@/lib/setnayan-shop-gift';
+import { routes } from '@/lib/routes';
 
 /**
  * 🎁 SETNAYAN GIFTS TO A SHOP — the I/O half of `lib/setnayan-shop-gift.ts` (owner 14 Nov 2026).
@@ -371,7 +372,7 @@ export async function maybeSweepPlanGiftEndingNotices(): Promise<void> {
         type: 'vendor_plan_gift_ending',
         title: w.title,
         body: w.body,
-        relatedUrl: '/vendor-dashboard/subscription',
+        relatedUrl: routes.vendorDashboard.subscription(),
         email: { ctaLabel: w.stay },
       });
     }

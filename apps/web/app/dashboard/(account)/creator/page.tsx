@@ -24,6 +24,7 @@ import {
 } from '@/lib/creator-chapters';
 import { displayUrlForStoredAsset } from '@/lib/uploads';
 import { fetchCreatorInbox, type CreatorInboxOffer } from '@/lib/creator-offers';
+import { ReadFailedLine } from '@/app/_components/states/read-failed-line';
 import { chronicleDay, groupChronicleByYear } from '@/lib/creator-chronicle';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { FormFlash } from '@/app/_components/forms/form-flash';
@@ -209,7 +210,14 @@ async function CreatorBody({
 
   return (
     <>
-      <OfferInbox offers={inbox} publishedChapters={publishedChapters} />
+      {/* F3 (walk 8 Dec 2026): a refused offers read is said, not an inbox that silently is not there. */}
+      {!inbox.measured ? (
+        <section className="mb-8">
+          <ReadFailedLine what="the offers suppliers sent you" mark="creator-offers" />
+        </section>
+      ) : (
+        <OfferInbox offers={inbox.offers} publishedChapters={publishedChapters} />
+      )}
 
       <section className="mb-8 space-y-4">
         <h2 className="sn-sec">New chapter</h2>
@@ -236,7 +244,10 @@ async function CreatorBody({
         <h2 className="sn-sec">
           {chaptersMeasured ? `Your chapters (${chapters.length})` : 'Your chapters'}
         </h2>
-        {chapters.length === 0 ? (
+        {/* F3 (walk 8 Dec 2026): a failed read is not "No chapters yet" — said to an author who has some. */}
+        {!chaptersMeasured ? (
+          <ReadFailedLine what="your chapters" mark="creator-chapters" />
+        ) : chapters.length === 0 ? (
           <p className="flex items-center gap-2 py-3 text-sm text-ink/70">
             <Clapperboard aria-hidden className="h-4 w-4 flex-none" strokeWidth={1.75} />
             No chapters yet. Create one above, write your story, then publish.

@@ -9,6 +9,7 @@ import { sweepShopBadgesAfter } from '@/lib/badge-earned.server';
 // Shared admin gate (require-admin.ts) — identical contract to the local
 // requireAdmin this file used to duplicate (login redirect · Forbidden throw).
 import { requireAdminAction as requireAdmin } from '@/lib/admin/require-admin';
+import { routes } from '@/lib/routes';
 /**
  * /admin/completions actions — the human backstop for the per-vendor completion
  * handshake (Event Lifecycle Menu §6.1). Two outcomes on a stuck/disputed row:
@@ -250,7 +251,7 @@ export async function forceCompleteVendor(formData: FormData) {
           type: 'booking_confirmed',
           title: 'Service marked complete',
           body: `The Setnayan team confirmed ${vendorName}'s service as delivered. You can now leave a review.`,
-          relatedUrl: `/dashboard/${eventId}/vendors/${vendorId}/review`,
+          relatedUrl: routes.dashboard.vendors.review(eventId, vendorId),
         }),
       ),
     );
@@ -267,7 +268,7 @@ export async function forceCompleteVendor(formData: FormData) {
         type: 'booking_confirmed',
         title: 'Service marked complete',
         body: 'The Setnayan team confirmed this booking as delivered.',
-        relatedUrl: `/vendor-dashboard/clients/${eventId}`,
+        relatedUrl: routes.vendorDashboard.clients.detail(eventId),
       });
     }
   } catch (e) {
@@ -358,7 +359,7 @@ export async function upholdNonDelivery(formData: FormData) {
           type: 'dispute_filed',
           title: 'Your non-delivery report was upheld',
           body: `The Setnayan team reviewed your report about ${vendorName} and upheld it. No review will be requested for this service.`,
-          relatedUrl: `/dashboard/${eventId}/vendors/${vendorId}/review`,
+          relatedUrl: routes.dashboard.vendors.review(eventId, vendorId),
         }),
       ),
     );

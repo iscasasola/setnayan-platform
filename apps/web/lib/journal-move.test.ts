@@ -31,8 +31,10 @@ import {
   ARTICLE_TAGS_MAX,
   JOURNAL_SLUGS,
   JOURNAL_SLUG_RENAMES,
+  JOURNAL_SLUG_RENAMES_AFTER_IMPORT,
   ONBOARDING_ARTICLE_TAGS,
   journalArticleSlug,
+  journalImportedSlug,
   journalBodyFromBlocks,
   journalLinkText,
   journalTags,
@@ -54,6 +56,12 @@ test('2 · a renamed slug is gone from the source and still forwards; no slug sa
     assert.ok(!sourceSlugs.includes(oldSlug), `${oldSlug} is still a slug in the source`);
     assert.ok(sourceSlugs.includes(newSlug), `${newSlug} is not a slug in the source`);
     assert.equal(journalArticleSlug(oldSlug), newSlug);
+  }
+  for (const [oldSlug, r] of Object.entries(JOURNAL_SLUG_RENAMES_AFTER_IMPORT)) {
+    assert.ok(!sourceSlugs.includes(oldSlug), `${oldSlug} is still a slug in the source`);
+    assert.ok(sourceSlugs.includes(r.to), `${r.to} is not a slug in the source`);
+    assert.equal(journalArticleSlug(oldSlug), r.to);
+    assert.equal(journalImportedSlug(r.to), oldSlug);
   }
   for (const s of sourceSlugs) {
     assert.doesNotMatch(s, /vendor|website/, `${s} carries a retired word`);
@@ -113,7 +121,10 @@ test('6 · the committed import migration is exactly what the corrected source g
   );
   assert.equal(
     fs.readFileSync(file, 'utf8'),
-    journalImportSql(ALL_BLOG_ARTICLES, asImported),
+    journalImportSql(
+      ALL_BLOG_ARTICLES.map((a) => ({ ...a, slug: journalImportedSlug(a.slug) })),
+      asImported,
+    ),
     'a post changed and the import did not. Before it reaches production: (cd apps/web && npx tsx ' +
       'scripts/gen-journal-import.ts --write). AFTER it has been applied in production, write a NEW migration ' +
       '(an UPDATE) instead — an applied migration is never edited — and list the edit in JOURNAL_EDITS_AFTER_IMPORT.',
@@ -140,8 +151,9 @@ test('6b · the edits after the import replay forward onto the import, end at th
   assert.ok(JOURNAL_EDITS_AFTER_IMPORT.length > 0);
   const slugs = new Set(JOURNAL_EDITS_AFTER_IMPORT.map((e) => e.slug));
   for (const slug of slugs) {
-    const article = ALL_BLOG_ARTICLES.find((a) => a.slug === slug);
-    assert.ok(article, `${slug}: no such post in the source`);
+    const found = ALL_BLOG_ARTICLES.find((a) => journalImportedSlug(a.slug) === slug);
+    assert.ok(found, `${slug}: no such post in the source`);
+    const article = { ...found!, slug };
     // Forward, in order, from what the import wrote: each old text is there exactly once when its turn comes.
     const text = asImported(article);
     for (const e of JOURNAL_EDITS_AFTER_IMPORT.filter((x) => x.slug === slug)) {
@@ -149,7 +161,7 @@ test('6b · the edits after the import replay forward onto the import, end at th
       assert.equal(text[f].split(e.from).length - 1, 1, `${slug} ${f}: the old text is not there exactly once`);
       text[f] = text[f].split(e.from).join(e.to);
     }
-    assert.deepEqual(text, journalRowText(article), `${slug}: the edits do not end at the source`);
+    assert.deepEqual(text, journalRowText(found!), `${slug}: the edits do not end at the source`);
   }
   for (const e of JOURNAL_EDITS_AFTER_IMPORT) {
     const sql = fs.readFileSync(path.resolve(__dirname, '../../../supabase/migrations', e.migration), 'utf8');

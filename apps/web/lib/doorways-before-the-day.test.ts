@@ -359,7 +359,8 @@ test('the money-gift door asks the RAW visibility column, not the effective one'
 test('the doorway facts come from the destinations own readers', () => {
   assert.match(
     LOADERS,
-    /fetchEgiftMethods\(admin, eventId, \{ enabledOnly: true \}\)/,
+    // `fetchEgiftMethodsRead` is `fetchEgiftMethods` saying whether it was read — the one question per render (#8907).
+    /fetchEgiftMethods(?:Read)?\(admin, eventId, \{ enabledOnly: true \}\)/,
     '"is anything behind this door" must be answered by the reader that will ' +
       'stand there — the same function, client and filter /pabuya uses',
   );

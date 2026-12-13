@@ -282,3 +282,30 @@ export function appearanceCookieAssignment(appearance: Appearance, secure: boole
     (secure ? '; Secure' : '')
   );
 }
+
+/**
+ * 🗂 A PAGE OPEN ON TOP OF A TAB WEARS THE TAB'S LOOK (owner 6 Dec 2026, #8833 "Fix, preview, hold"). The event
+ * dashboard's panels (`lib/event-panels.ts`) change the address while the tab stays on screen under them, so the
+ * theme is decided by the tab's address, not the panel's, for as long as a panel is up: Dark stays Dark where the tab
+ * is dark-ready, Light where it is not. A panel marks the root while it is mounted (`PANEL_OVER_ATTR`) and announces
+ * itself (`PANEL_OVER_EVENT`); a hard load of the same address is not a panel and keeps its own rule.
+ */
+export const PANEL_OVER_ATTR = 'data-sn-panel-over';
+export const PANEL_OVER_EVENT = 'sn:panel-over';
+
+/**
+ * Which address decides the theme (pure — `the-panel-wears-its-tabs-look.test.ts`). `before` is the address of the
+ * previous screen, `held` the tab address already held for the open panel (null when none is open), `overAt` the tab's
+ * address when the panel names it (a panel opened by query sits on the tab's own address).
+ */
+export function themeAddress(
+  pathname: string,
+  before: string | null,
+  held: string | null,
+  panelOver: boolean,
+  overAt: string | null = null,
+): { at: string; held: string | null } {
+  if (!panelOver) return { at: pathname, held: null };
+  const tab = overAt ?? held ?? before ?? pathname;
+  return { at: tab, held: tab };
+}

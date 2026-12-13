@@ -650,12 +650,17 @@ test('5 · every group in both trees is filed by one of these — a new group ca
     ['seatTab', 2, 'their table and the seat line (`readerAt(f:find_your_seat)`), for a reader whose bar has no Me'],
     /* (2026-10-24, the Me redraw — "one place for everything": the Welcome's salutation left; the guest's name, role,
        date and venues are the top of Me, which `group('me', …)` files. The Maker's canvas keeps its stand-in.) */
-    ["'live'", 6, 'directions · the stream · the day’s programme · the wall · the song request · the camera card'],
+    // 🔁 8 Dec 2026 (the day template): the camera card left (the Camera page is its one home); the "What to wear" door and
+    // the "Now serving" door joined — neither is a part (the menu part files on Details, below).
+    // 💬 8 Dec 2026 (PR B): 7 → 8 — the Message the coordinator door, last on Live.
+    ["'live'", 8, 'directions · the stream · the day’s programme · the wall · the song request · the What to wear door · the Now serving door · the Message the coordinator door'],
     ["pageStage === 'event' ? 'live' : 'details'", 1, 'the tea ceremony card (no part names it)'],
     ["'gallery'", 1, 'Photos of you · your shots (f:photos_of_you — the prototype’s Gallery)'],
     // 🔁 2026-10-11: 8 → 7 — the scan-trail switch left the page body; it is one element drawn directly above the
     // sign-out now (on Me on a tabbed page), since the reply sheet that carried it is no longer drawn for a guest.
-    ["'home'", 7, 'the checklist · the supplier pitch · the reply lines · the Welcome (its own parts) · the day’s Welcome · the face-data notice (a page that is one scroll) · the +1 note — none a part names, but the two Welcomes, asserted below'],
+    // 🔁 8 Dec 2026 (the day template): 7 → 10 — the Details heading, the full dress code and the menu are Details' own on
+    // The Day (the menu part's canvas is null, so no Maker page claims it: the literal is the one answer).
+    ["'home'", 10, 'the checklist · the supplier pitch · the reply lines · the Welcome (its own parts) · the day’s Welcome · the face-data notice (a page that is one scroll) · the +1 note · the day’s Details heading · the day’s full dress code · the day’s menu — none a part names, but the two Welcomes, asserted below'],
     ['scenesTab', 1, 'the scenes that stay with the page’s sections (`hereScenes`), the walking order with them'],
     ['marchTab', 1, 'the walking order when its tab is another (`readerAt(f:entourage)`)'],
     ["'story'", 1, 'Our Love Story (w:our_love_story — the prototype’s own page)'],
@@ -709,7 +714,8 @@ test('5 · WIRING: the guest’s look and their table are drawn INSIDE Me, once 
   // The scenes ask the one filing, in both trees.
   assert.match(GUEST, /const sceneTab = \(w: \{ widget_type: string \}\) => readerAt\(`w:\$\{w\.widget_type\}`, scenesTab\);/);
   assert.match(ANON, /const sceneTab = \(w: \{ widget_type: string \}\) => at\(`w:\$\{w\.widget_type\}`, scenesTab\);/);
-  assert.equal(BODY.match(/= fileScenes\(\{\s*scenes: detailsSceneList,/g)?.length, 2, 'both trees file their scenes through the one function');
+  // (The guest tree hands it the same list, less Live's Photo moments and Your photos on the day template.)
+  assert.equal(BODY.match(/= fileScenes\(\{\s*scenes: (?:dayTemplate\s*\?\s*detailsSceneList\.filter\([^\n]*\)\s*:\s*)?detailsSceneList,/g)?.length, 2, 'both trees file their scenes through the one function');
   assert.match(BODY, /const readerAt = \(key: string, want: string\): string =>\s*makerPages && pageTabs\.on \? readerPageOf\(pageStage, key, want, pageTabs\.inPage, makerPages\) : want;/);
   // The Welcome's own scenes, in the prototype's order (countdown · message) — with no salutation between them since
   // 2026-10-24 (owner, the Me redraw): the guest's name, role, date and venues are the top of Me.

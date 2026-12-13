@@ -134,6 +134,14 @@ export function clockPartOpen(clock: Pick<EventClock, 'automatic'>, part: ClockP
   return (STAGE_CLOCK_PARTS[clock.automatic] as readonly ClockPart[]).includes(part);
 }
 
+/**
+ * Has The Day closed? — 06:00 the morning after the LAST day, venue time (`closesMs`). False for an event with no day.
+ * For "is it over" words and nudges ("This day is over", no "Event day soon" after it); never a second window.
+ */
+export function theDayClosed(clock: Pick<EventClock, 'nowMs' | 'closesMs'>): boolean {
+  return Number.isFinite(clock.closesMs) && clock.nowMs >= clock.closesMs;
+}
+
 /** One letter per stage, for keys (the Event Hub's cache key, `lib/hub-view-key.ts`). */
 export const STAGE_CODE: Readonly<Record<LifecyclePhase, string>> = {
   save_the_date: 's',

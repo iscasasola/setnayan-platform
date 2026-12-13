@@ -146,7 +146,9 @@ test('Event Hub privacy: the in-sentence "Discover" link presses at 44 without g
 
 test('the toast’s own buttons (Undo, Try again) press at 44 inside the 48-px pill', () => {
   const src = stripComments(read('app/_components/toast/peek-toast.tsx'));
-  const buttons = [...src.matchAll(/<button\b[^>]*className="([^"]+)"/g)].map((m) => m[1]!);
+  // A button names its classes inline, or wears the toast's one action pill (`PEEK_TOAST_ACTION_PILL`).
+  const pill = src.match(/PEEK_TOAST_ACTION_PILL =\s*'([^']+)'/)?.[1] ?? '';
+  const buttons = [...src.matchAll(/<button\b[^>]*className=(?:"([^"]+)"|\{PEEK_TOAST_ACTION_PILL\})/g)].map((m) => m[1] ?? pill);
   assert.ok(buttons.length >= 2, `the toast draws ${buttons.length} button(s) — Undo and Try again are expected`);
   for (const cls of buttons) {
     const p = press(cls);

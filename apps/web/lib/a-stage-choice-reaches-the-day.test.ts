@@ -117,5 +117,10 @@ test('5 · shown on The Day never draws the dress code or the reminders twice (t
   const both = await page(at('event'), { dress_code: show({ event: true }), what_to_bring: show({ event: true }) }, true);
   assert.equal(both, plain, 'a true on a scene the Day’s Welcome already draws changed the page');
   assert.equal(times(both, STAGE_WORDS.reminder), 1);
-  assert.equal(times(both, LOOK_NOTE), 1);
+  /* 👗 The day template (owner-approved 8 Dec 2026, PLAN §3): the guest's own look on the Welcome, and the FULL guide
+     (every role) once, under it, on Details (`data-day-dress-guide`) — the guest's own line is in each, and nowhere else. */
+  const guideAt = both.indexOf('data-day-dress-guide');
+  assert.ok(guideAt > 0, 'anti-vacuity: the full dress code is drawn on The Day');
+  assert.equal(times(both.slice(0, guideAt), LOOK_NOTE), 1, 'the guest’s own look, once');
+  assert.equal(times(both.slice(guideAt), LOOK_NOTE), 1, 'the full guide, once');
 });

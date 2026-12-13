@@ -47,6 +47,15 @@ import StoreKit
  *       transaction this Apple ID holds for the app. Consumables are included
  *       because Info.plist sets SKIncludeConsumableInAppPurchaseHistory (iOS 18+).
  *
+ *   requestReview()  → { asked: true } | { asked: false, reason }
+ *       ⭐ Apple's OWN rating sheet (1.1 build 12, owner 8 Dec 2026 "Yes, add it"; the web asks only through
+ *       apps/web/lib/native-review.ts, once per finished event or completed booking, and only for a build announcing
+ *       `SetnayanReview/1`). `asked: true` means StoreKit was asked, NEVER that a sheet appeared or what was rated:
+ *       Apple decides (at most 3 times in 365 days, never again for someone who turned it off) and tells us nothing.
+ *       At most ONCE per app session (an in-memory flag): a second call resolves
+ *       { asked: false, reason: "already_this_session" } and never reaches StoreKit. No foreground scene →
+ *       { asked: false, reason: "no_scene" }, never a rejection. App Review 5.6.1: no pre-prompt of ours, ever.
+ *
  * Event "transaction" { jws, transactionId } — Transaction.updates, retained
  * until a page listens.
  *
@@ -66,7 +75,8 @@ public class SetnayanStorePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "purchase", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "finish", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "pendingTransactions", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "restore", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "restore", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "requestReview", returnType: CAPPluginReturnPromise)
     ]
 
     /// Only our own products, ever — the same ids as apps/web/lib/iap/products.ts.
@@ -77,6 +87,8 @@ public class SetnayanStorePlugin: CAPPlugin, CAPBridgedPlugin {
     /// Verified transactions the server has not yet confirmed, by id.
     private var unfinished: [UInt64: Transaction] = [:]
     private var purchasing = false
+    /// Apple's rating sheet was asked for in this app session (memory only — never stored, never sent).
+    private var reviewAskedThisSession = false
 
     override public func load() {
         updatesTask = Task.detached { [weak self] in
@@ -252,6 +264,31 @@ public class SetnayanStorePlugin: CAPPlugin, CAPBridgedPlugin {
                 out.append(result.jwsRepresentation)
             }
             call.resolve(["transactions": out])
+        }
+    }
+
+    // MARK: - Rating (Apple's own sheet; at most once per app session)
+
+    @objc func requestReview(_ call: CAPPluginCall) {
+        Task { @MainActor in
+            guard !self.reviewAskedThisSession else {
+                call.resolve(["asked": false, "reason": "already_this_session"])
+                return
+            }
+            let scene = UIApplication.shared.connectedScenes
+                .compactMap { $0 as? UIWindowScene }
+                .first { $0.activationState == .foregroundActive }
+            guard let scene else {
+                call.resolve(["asked": false, "reason": "no_scene"])
+                return
+            }
+            self.reviewAskedThisSession = true
+            if #available(iOS 16.0, *) {
+                AppStore.requestReview(in: scene)
+            } else {
+                SKStoreReviewController.requestReview(in: scene)
+            }
+            call.resolve(["asked": true])
         }
     }
 }

@@ -18,9 +18,9 @@
  * of the Overview is deliberate and is left exactly as it is.
  *
  * ⚠ NOTHING HERE IS A NEW DESTINATION. Every tile resolves its href from the
- * canonical ADMIN_NAV_GROUPS by key, so a nav change carries the tile with it and
- * the two can never drift. A key that stops existing throws at build time rather
- * than shipping a dead tile — see `hrefFor`.
+ * live menu (`ADMIN_MERGED_PAGES`, lib/admin/admin-pages.ts — the legacy shadow list
+ * retired 6 Dec 2026) by `page:view` key, so a menu change carries the tile with it.
+ * A key that stops existing throws at render rather than shipping a dead tile.
  *
  * 🔑 THE NUMBERS ARE LIVE, NEVER TYPED. The tiles used to print the snapshot above
  * ("34 changes · 52%") as if it were current. They now read `admin_audit_log`
@@ -39,7 +39,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
-import { ADMIN_NAV_GROUPS } from './admin-nav-groups';
+import { adminViewHref } from '@/lib/admin/admin-pages';
 import { formatCount } from '@/lib/format-number';
 import {
   WHAT_YOU_CHANGE_WINDOW_DAYS,
@@ -47,35 +47,26 @@ import {
 } from '@/lib/admin/what-you-change';
 import { ADMIN_FRAME } from '@/app/admin/_components/admin-frame';
 
-/** Every nav item, flattened once, so a tile can find its own destination. */
-function hrefFor(key: string): string {
-  for (const group of ADMIN_NAV_GROUPS) {
-    for (const item of group.items) {
-      if (item.key === key) return item.href;
-    }
-  }
-  // A tile pointing nowhere is a dead tap. Fail loudly at render, not silently.
-  throw new Error(
-    `what-you-change: no nav item with key "${key}". The six tiles derive their ` +
-      'destinations from ADMIN_NAV_GROUPS — if a key was renamed there, rename it here too.',
-  );
-}
+/** A tile's destination is the live menu's own view (`lib/admin/admin-pages.ts`); an unknown key throws at render. */
+const hrefFor = adminViewHref;
 
 type Job = {
-  /** Nav key — the destination is DERIVED from it, never typed twice. */
+  /** The tile's key — `WHAT_YOU_CHANGE_PREFIXES` (lib/admin/what-you-change.ts) counts its changes under it. */
   key: string;
+  /** `page:view` in the live menu (`ADMIN_MERGED_PAGES`) — the destination is DERIVED from it, never typed. */
+  view: string;
   /** What the owner calls the job, which is not always what the page is called. */
   label: string;
   Icon: LucideIcon;
 };
 
 export const WHAT_YOU_CHANGE: readonly Job[] = [
-  { key: 'pricing',      label: 'Prices & what we sell', Icon: Tag },
-  { key: 'taxonomy',     label: 'Categories',            Icon: Shapes },
-  { key: 'demo-vendors', label: 'Test data',             Icon: FlaskConical },
-  { key: 'verify',       label: 'Shops',                 Icon: Store },
-  { key: 'website',      label: 'The website',           Icon: Globe },
-  { key: 'users',        label: 'Your team',             Icon: UserCog },
+  { key: 'pricing',      view: 'prices:prices',       label: 'Prices & what we sell', Icon: Tag },
+  { key: 'taxonomy',     view: 'services:categories', label: 'Categories',            Icon: Shapes },
+  { key: 'demo-vendors', view: 'look-up:demo-shops',  label: 'Test data',             Icon: FlaskConical },
+  { key: 'verify',       view: 'papers:three-papers', label: 'Shops',                 Icon: Store },
+  { key: 'website',      view: 'studio:website',      label: 'The website',           Icon: Globe },
+  { key: 'users',        view: 'look-up:people',      label: 'Your team',             Icon: UserCog },
 ];
 
 /** "4 changes · 6%" — or nothing at all when the count could not be read. */
@@ -103,14 +94,14 @@ export function WhatYouChange({ counts }: { counts: WhatYouChangeCounts }) {
         Your admin changes over the last {WHAT_YOU_CHANGE_WINDOW_DAYS} days.
       </p>
       <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
-        {WHAT_YOU_CHANGE.map(({ key, label, Icon }) => {
+        {WHAT_YOU_CHANGE.map(({ key, view, label, Icon }) => {
           const c = counts.byKey[key];
           const note = noteFor(c?.count ?? null, c?.percent ?? null);
           const share = busiest > 0 && c?.count ? Math.round((c.count / busiest) * 100) : 0;
           return (
           <Link
             key={key}
-            href={hrefFor(key)}
+            href={hrefFor(view)}
             className={`${ADMIN_FRAME} group flex min-h-[92px] flex-col gap-1 p-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mulberry`}
           >
             <Icon

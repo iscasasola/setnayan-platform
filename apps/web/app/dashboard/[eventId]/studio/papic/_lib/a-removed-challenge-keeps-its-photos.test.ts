@@ -75,7 +75,10 @@ test('🎚 the card is TEN SLOTS: each row its name (a press that changes it) ·
   assert.doesNotMatch(row, /deleteCoupleChallengeAction|data-papic-challenge-remove/, 'a ✕ is back on the row');
   const sheet = stripComments(readFileSync(join(PAPIC, '_components', 'challenge-add-sheet.tsx'), 'utf8'));
   assert.equal((sheet.match(/name="replace_mission_id"/g) ?? []).length, 1, 'the sheet does not tell the server which slot it changes');
-  assert.match(sheet, /className="flex min-h-11 min-w-0 flex-1 items-center text-left"/, 'the row press is smaller than 44 px');
+  // 🏆 Owner 2026-12-05 (prototype v10): each slot is a board tile — the whole tile is the press (≥ 150 px tall).
+  assert.match(sheet, /className=\{`pc-tile pc-k-\$\{m\.mission_type \?\? 'prompt'\}`\}/, 'the slot is not drawn as a board tile');
+  assert.match(sheet, /className="pc-tile pc-addtile"/, 'an empty slot is not the dashed "Choose a challenge" tile');
+  assert.match(readFileSync(join(PAPIC, '..', '..', '..', '..', 'papic', 'guest', '_components', 'papic-challenges.css'), 'utf8'), /\.pc-tile \{[^}]*min-height: 150px;/);
   // SABOTAGE — a ✕ put back on the row is caught.
   assert.match(row + '<PapicStayForm door="deleteCoupleChallengeAction"', /deleteCoupleChallengeAction/);
 });

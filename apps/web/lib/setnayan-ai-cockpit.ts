@@ -32,6 +32,7 @@ import {
 } from './wedding-plan-groups';
 import { hasOutstandingAsk, type ResolvedTask } from './todays-one-thing';
 import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
+import { routes } from '@/lib/routes';
 
 /**
  * The event_vendors statuses that count as "locked" — mirrors
@@ -164,7 +165,7 @@ export function buildCockpitModel(
     lockHandshakeEnabled = false,
   } = input;
 
-  const vendorsHref = `/dashboard/${eventId}/vendors`;
+  const vendorsHref = routes.dashboard.vendors.index(eventId);
 
   // ---- Decisions ---------------------------------------------------------
   const decisions: CockpitDecision[] = [];

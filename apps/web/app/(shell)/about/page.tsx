@@ -21,6 +21,7 @@ import {
 import { LOCALE_SWITCH_CLASS } from '@/lib/marketing-i18n';
 import { BRAND_OG_IMAGES, BRAND_TWITTER_IMAGES } from '@/lib/brand-og';
 import { actionButtonClass } from '@/components/action-button-class';
+import { jsonLdText } from '@/lib/json-ld';
 
 // /about — the canonical brand/entity page. Fully static: brand facts, no DB,
 // no session. This is the surface SEO + GEO engines (ChatGPT-User, Perplexity,
@@ -37,7 +38,7 @@ const PAGE_TITLE = 'About Setnayan — plan it, live it, keep it';
 // (Description carries no free-claims — clean under the 2026-06-13 reprice
 // scrub of Pricing.md § 00.D, which retired "free RSVP / free website" copy.)
 const PAGE_DESCRIPTION =
-  "Setnayan is one place for the whole Filipino event: plan it, hire verified local suppliers, and capture the day so every guest can find the photos they're in.";
+  "Setnayan is one place for the whole Filipino event: plan it, hire verified local suppliers, and capture the day so every guest gets the photos they're tagged in.";
 
 /*
   ⚠ `dynamic` IS DECLARED ONCE, ON `app/(shell)/layout.tsx`, NOT HERE.
@@ -167,15 +168,15 @@ export default async function AboutPage() {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdText(breadcrumbJsonLd) }}
       />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(aboutPageJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdText(aboutPageJsonLd) }}
       />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdText(faqJsonLd) }}
       />
 
 

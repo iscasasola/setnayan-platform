@@ -152,7 +152,7 @@ export function MakerPagesSheet({ ask, onClose }: { ask: MakerPagesAsk; onClose:
                     {p.label}
                     {built ? <span className="block text-[12px] font-normal text-ink/55" data-maker-pages-built="">{built}</span> : null}
                   </span>
-                  {p.key === ask.page ? <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-sn-accent">On show</span> : null}
+                  {p.key === ask.page ? <span className="text-sn-xs font-semibold text-sn-accent">On show</span> : null}
                 </button>
                 <span data-maker-pages-eye={p.key} className="shrink-0">
                   <ActionButton

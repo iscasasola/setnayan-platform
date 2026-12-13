@@ -41,10 +41,7 @@ test('A1-086 · A1-107 · house words in help, privacy and the Logo Maker page',
   assert.doesNotMatch(src('lib/feature-pages/invite.ts'), /title: \{ en: '[^']*Monogram/);
 });
 
-test('A1-066 · /waitlist says the ruled commission line and asks no supplier to pre-register', () => {
-  noHostCommissionLine('app/(shell)/waitlist/page.tsx');
-  assert.doesNotMatch(src('app/(shell)/waitlist/page.tsx'), /Pre-register|Zero commission|no commission on bookings/);
-});
+// (A1-066 left 6 Dec 2026: /waitlist forwards to /start — lib/legacy-redirects.ts; its page is gone.)
 
 test('A1-069 · the invite card and the /i page say one rule about partners', () => {
   assert.equal(INVITE_PARTNERS_AT_ONCE, 'Joining makes you partners at once');

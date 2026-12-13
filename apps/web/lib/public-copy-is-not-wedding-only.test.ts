@@ -263,9 +263,8 @@ test('the fixture describes the catalogue in the words the catalogue uses', () =
 });
 
 test('the booking fee is never called a commission', () => {
-  // The word "commission" is load-bearing brand copy — "0% commission" appears
-  // many times and must stay. What is forbidden is the word being attached to
-  // the booking fee. So the assertion is SENTENCE-SCOPED, not file-scoped: a
+  // ⛔ Owner 6 Dec 2026: "never use those lines" — /llms.txt no longer says "0% commission" at all. What is
+  // also forbidden is the word being attached to the booking fee. So the assertion is SENTENCE-SCOPED, not file-scoped: a
   // file-wide ban would be red on arrival and would have to be deleted.
   for (const sentence of body.split(/(?<=[.!?])\s+/)) {
     const both = /booking fee/i.test(sentence) && /commission/i.test(sentence);
@@ -274,7 +273,7 @@ test('the booking fee is never called a commission', () => {
       `a sentence names the booking fee and calls it a commission: ${JSON.stringify(sentence)}`,
     );
   }
-  assert.ok(/0% commission/.test(body), 'the 0%-commission claim is the brand promise and must still be here');
+  assert.doesNotMatch(body, /0\s?% commission|zero commission/i, '/llms.txt says a commission line again (retired 6 Dec 2026)');
 });
 
 test('the out-of-scope section still exists and now carries the list', () => {

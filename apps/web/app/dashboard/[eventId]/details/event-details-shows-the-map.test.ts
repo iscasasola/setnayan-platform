@@ -18,6 +18,7 @@
  * 🔑 A COUNT, NOT A SAMPLE. Every MAP row is checked and the number checked is
  * asserted, so shrinking the list cannot make this pass while proving less.
  */
+import { legacyRedirectTarget } from '@/lib/legacy-redirects';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -144,8 +145,8 @@ test('Event settings open in place from their rows — and are never mounted in 
   // area, the estimate, the list's closing day, how costs are shown) open them
   // in place; the page's address lands there.
   // The old address lands on the record with that field open — one editor, one home.
-  const page = read('app/dashboard/[eventId]/details/change/page.tsx');
-  assert.match(page, /redirect\(`\/dashboard\/\$\{eventId\}\/details\/field\/area`\)/);
+  // 6 Dec 2026 (B4): the old address is a row of the one middleware list.
+  assert.equal(legacyRedirectTarget('/dashboard/E1/details/change'), '/dashboard/E1/details/field/area');
   const editor = read('app/dashboard/[eventId]/details/_components/record-editor.tsx');
   assert.match(editor, /case 'settings': \{[\s\S]{0,300}?<EventSettingsEditor\b/);
   const settings = read('app/dashboard/[eventId]/details/_components/event-settings-editor.tsx');
@@ -164,7 +165,8 @@ test('Event settings open in place from their rows — and are never mounted in 
       `${rel} mounts a live-saving Event settings editor in the Maker`,
     );
   }
-  assert.doesNotMatch(read('lib/legacy-redirects.ts'), /\['details\/change',/, 'the Event settings page is redirected away again');
+  // (The old address's ONE forward is to the record's own field — asserted above; never to the Maker.)
+  assert.doesNotMatch(read('lib/legacy-redirects.ts'), /\['details\/change', '(?!details\/field\/area')/, 'the Event settings page is redirected away again');
 });
 
 test('empty, failed and hidden are three different words, and the page uses all three', () => {

@@ -267,9 +267,21 @@ async function pinned<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
+/**
+ * 🧭 THE APP ROUTER, MOUNTED AND INERT. A client control that asks for the router (`useRouter`, e.g. the Reload beside
+ * an honest "Couldn't load …" line) needs one mounted, as Next mounts it around every page; without it the render
+ * throws, so such a line could only ever be checked by its source. Every method does nothing — no client code runs
+ * in this render, and a provider writes no byte, so no page's HTML changes by it (#8907 review 2).
+ */
+const INERT_ROUTER = { back() {}, forward() {}, refresh() {}, push() {}, replace() {}, prefetch() {} };
+
 /** React's HTML renderer, waited to the end: every `await` in the tree has answered before a byte is taken. */
-async function htmlOf(node: React.ReactElement): Promise<string> {
+async function htmlOf(page: React.ReactElement): Promise<string> {
   const { renderToPipeableStream } = require('react-dom/server') as typeof import('react-dom/server');
+  const { AppRouterContext } = require('next/dist/shared/lib/app-router-context.shared-runtime') as {
+    AppRouterContext: React.Context<unknown>;
+  };
+  const node = React.createElement(AppRouterContext.Provider, { value: INERT_ROUTER }, page);
   return new Promise<string>((resolve, reject) => {
     const chunks: Buffer[] = [];
     const sink = new Writable({

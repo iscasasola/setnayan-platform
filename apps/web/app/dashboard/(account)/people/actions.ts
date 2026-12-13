@@ -38,6 +38,7 @@ import { confirmedByName, type AccountNameParts } from '@/lib/person-page-facts'
 import { celebrantAccountsFor } from '@/lib/event-celebrants.server';
 import { requestConnection } from '@/lib/people-connection-request.server';
 import { removalWriteResult, removableConnectionFilter } from '@/lib/people-remove';
+import { routes } from '@/lib/routes';
 
 /**
  * Person-spine · Phase 2 · connection flow server actions (STAGED).
@@ -246,7 +247,7 @@ export async function addPersonConnection(input: {
       // The owner's sentence (2026-09-28) — the same one their People row says.
       title: connectionRequestSentence(myDisplayName || 'Someone', null),
       body: 'Open your people to accept or decline. Nothing connects until you say so.',
-      relatedUrl: '/dashboard?seg=people',
+      relatedUrl: `${routes.dashboard.index()}?seg=people`,
     });
   }
 
@@ -532,7 +533,7 @@ export async function setConnectionLabel(
       // The bare People page: every request (a label ask included) is pinned at
       // its top, and `connection-notifications.test.ts` holds every connection
       // notice to this one destination.
-      relatedUrl: '/dashboard?seg=people',
+      relatedUrl: `${routes.dashboard.index()}?seg=people`,
     });
   }
 
@@ -628,7 +629,7 @@ async function confirmLabel(
           asked === 'partner'
             ? 'You’re a couple on Setnayan now. Plan an event together whenever you’re ready.'
             : 'It’s on your people now.',
-        relatedUrl: '/dashboard?seg=people',
+        relatedUrl: `${routes.dashboard.index()}?seg=people`,
       });
     }
   }
@@ -832,7 +833,7 @@ export async function confirmConnection(
         type: 'connection_confirmed',
         title: `${myName} confirmed your connection`,
         body: 'They’re on your people now — set what they are to you whenever you like.',
-        relatedUrl: '/dashboard?seg=people',
+        relatedUrl: `${routes.dashboard.index()}?seg=people`,
       });
     }
   }

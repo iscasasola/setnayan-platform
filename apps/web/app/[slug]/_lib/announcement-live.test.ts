@@ -65,7 +65,8 @@ test('a failed read never blanks a standing announcement', () => {
   // one is safety-adjacent.
   assert.match(
     CARD,
-    /if \(alive && typeof answer\.body === 'string' && answer\.body\.trim\(\)\) setText\(answer\.body\)/,
+    // Walk M1 (9 Dec 2026): the words and who sent them are replaced together, by a real answer only.
+    /if \(alive && typeof answer\.body === 'string' && answer\.body\.trim\(\)\) setSaid\(\{ text: answer\.body, from: /,
     'The card now writes whatever came back, including nothing. Only ever ' +
       'replace a standing announcement with a real one.',
   );

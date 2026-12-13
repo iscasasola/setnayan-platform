@@ -56,6 +56,18 @@ export function lockPageScroll(): void {
   document.documentElement.dataset.overlayLocked = '';
 }
 
+/**
+ * ↕ The page under the lock is to come back to `y`, not to the place it stood at the instant the lock fell (pure of
+ * side effects when nothing is locked). A page opened on top by query re-renders the tab under it, which can be
+ * shorter for a moment (Today 273 → 195): the browser clamps the scroll without a scroll event, the lock saves the
+ * clamped place, and ✕ lands short. The panel hands the place it was pressed at (`panel-frame.tsx`).
+ */
+export function holdPlaceAt(y: number): void {
+  if (!saved || typeof document === 'undefined') return;
+  saved.scrollY = y;
+  document.body.style.top = `-${y}px`;
+}
+
 export function unlockPageScroll(): void {
   if (typeof document === 'undefined' || lockCount === 0) return;
   lockCount -= 1;

@@ -39,6 +39,7 @@ import {
 import { gownAction } from '@/app/_components/gown-maker/gown-call';
 import { GownSwatchScan, GownSwatchScanDoor } from './gown-swatch-scan';
 import { GownShareSheet } from './gown-share-sheet';
+import { SheetGroup } from '@/app/_components/sheet-groups';
 
 type Stock = { shop: string; fabrics: ShopGownStockFabric[]; looks: ShopGownStockLook[]; types: GownFabricTypeOption[]; locked: boolean };
 /** The lab only: swatch-book pages already drawn, so the scan opens on them. */
@@ -305,7 +306,7 @@ function FabricSheet({ stock, start, onClose, onSaved }: { stock: Stock; start: 
         </FormRows>
 
         <section className="space-y-2">
-          <h3 className="text-sn-sm font-semibold uppercase tracking-wide text-ink/70">Photo</h3>
+          <SheetGroup name="Photo" />
           <div className="flex items-center gap-3">
             <Swatch url={d.thumbUrl} />
             <label className={actionButtonClass('neutral')}>
@@ -329,7 +330,7 @@ function FabricSheet({ stock, start, onClose, onSaved }: { stock: Stock; start: 
         </section>
 
         <section className="space-y-2">
-          <h3 className="text-sn-sm font-semibold uppercase tracking-wide text-ink/70">How it looks on the mannequin</h3>
+          <SheetGroup name="How it looks on the mannequin" />
           <p className="text-sn-base text-ink/70">Each starts at the cloth’s own value. Move it to match your photo.</p>
           {GOWN_FABRIC_TUNE.map((t) => (
             <TuneSlider key={t.key} k={t.key} label={t.label} base={baseOf(type, t.key)} offset={d.tune[t.key] ?? 0} onChange={(v) => set({ tune: { ...d.tune, [t.key]: v } })} />

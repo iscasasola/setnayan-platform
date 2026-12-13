@@ -21,6 +21,7 @@ import { maybeRunVendorDossierRetention } from '@/lib/vendor-dossier-retention';
 import { maybeRunFaceDataRetention } from '@/lib/face-data-retention';
 import { maybeRunChatFileExpiry } from '@/lib/chat-file-expiry-sweep';
 import { maybeRunPapicCloseSelfieErase } from '@/lib/face-selfie-erase';
+import { maybeRunCountdownVideoSweep } from '@/lib/countdown-video-sweep';
 import { maybeRunFaceRescan } from '@/lib/face-rescan';
 import { maybeRunVendorIdentityRetention } from '@/lib/vendor-identity-retention';
 import { maybeRunPapicFullResDrop } from '@/lib/papic-fullres-drop';
@@ -48,6 +49,7 @@ import { AppRailShell } from '@/app/_components/frontdoor/app-rail-shell';
 import { AdminRailContext } from './_components/admin-rail-context';
 import { AdminCommandPalette } from './_components/admin-command-palette';
 import { AdminSearchBox } from './_components/admin-search-box';
+import { ViewAsBar } from './_components/view-as-bar';
 import { fetchAdminRows } from '@/lib/admin-map/admin-row-index';
 import { fetchLearnedPicks } from '@/lib/admin-search-memory';
 import { AdminBottomNav } from './_components/admin-bottom-nav';
@@ -139,6 +141,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     // This literal exists BECAUSE a read failed — it measured nothing, and
     // saying so is what stops the library reporting that you host no events.
     eventsMeasured: false,
+    accountMeasured: false,
     context: { hasVendor: false, vendorName: null, isAdmin: true, canOpenShop: false, shops: [] },
   };
 
@@ -240,6 +243,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   // Chat files 90 days after the event (owner 2026-10-28). OFF until
   // CHAT_FILE_EXPIRY_ENABLED=true — a dry run until then; see the module.
   after(() => maybeRunChatFileExpiry().catch(() => {}));
+  // ⏳ The Event Ultra countdown video is kept only until the event day ends (owner, 7 Dec 2026) — an hourly claim,
+  // also carried by the home page; the couple is reminded in the app the day before. Never throws.
+  after(() => maybeRunCountdownVideoSweep().catch(() => {}));
   // 🧽 The face-tagging selfie ends when the event's Papic closes, twelve hours
   // after the event (owner 2026-09-30) — tags stay. CRON-FREE: a ~30-min DB
   // claim, carried by admin AND public traffic so a quiet console cannot hold a
@@ -457,6 +463,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     // root; the rail sits inside it and paints its own cream, exactly as on the
     // launcher. Dropping it would have left the console on plain white.
     <div className="app-surface sn-ambient min-h-dvh">
+      {/* 👁 View as is running (owner 11 Dec 2026, rulings 8 · 14 · 26): the dark bar, in the flow above everything, on
+          every admin page until End or the time runs out. Draws nothing when no session is open. */}
+      <ViewAsBar adminUserId={user.id} />
       {/* ⌘K / Ctrl-K anywhere in the admin. Mounted ONCE at the shell rather
           than per page, so the shortcut works on all 108 of them and there is
           only ever one overlay in the tree. It renders null until opened, so

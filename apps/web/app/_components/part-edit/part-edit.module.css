@@ -51,8 +51,11 @@
   color: rgb(var(--color-warn));
 }
 
-/* The part while somebody else holds it: read-only, quieter (drawing `.ro`). */
-.readOnly {
+/* The part while somebody else holds it: read-only, quieter (drawing `.ro`). The marks are written by
+   `read-only-around.ts` — the whole body, or every branch around what the part keeps free (Guests' pinned row). */
+.readOnly,
+.body[data-part-edit-readonly],
+.body :global([data-part-edit-readonly]) {
   opacity: 0.6;
 }
 

@@ -87,12 +87,11 @@ test('SABOTAGE-PROVEN: every surface reads the plan — the Hub, its pages, prin
     ['app/[slug]/_components/invitation-shell.tsx', 'markOrLegacy(setnayanMark, hideWatermark)'],
     ['app/[slug]/_components/kit-piece.tsx', 'markOrLegacy(setnayanMark, hideWatermark)'],
     ['app/[slug]/seat/page.tsx', '<EventSetnayanMarkLine eventId={eventId}'],
-    ['app/[slug]/find-my-table/page.tsx', '<EventSetnayanMarkLine eventId={eventId}'],
   ] as const) {
     assert.ok(code(file).includes(comp), `${file} no longer draws the plan's mark`);
   }
   // The seat / find-my-table headers carry the Setnayan logo on Free only.
-  for (const file of ['app/[slug]/seat/page.tsx', 'app/[slug]/find-my-table/page.tsx']) {
+  for (const file of ['app/[slug]/seat/page.tsx']) {
     assert.match(code(file), /<EventHubHeaderBrand eventId=\{eventId\} \/>/);
     assert.doesNotMatch(code(file), /<Logo\b/, `${file} draws the Setnayan logo whatever the plan`);
   }

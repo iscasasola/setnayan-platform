@@ -448,9 +448,9 @@ test('the sign-in panel wears the locked terracotta, not the front door gold', (
 
 test('the sign-in never enters the shared client bundle', () => {
   /*
-    🚨 THE SHARED BUNDLE IS FULL. `main` measures 199.8 KB gzipped against the
-    200 KB ceiling locked in DECISION_LOG 2026-05-22 — 0.2 KB of headroom for
-    the entire product. A revision of this change mounted a context provider in
+    🚨 THE SHARED BUNDLE IS EVERY PAGE'S COST. When this was written `main`
+    measured 199.8 KB gzipped against a 200 KB ceiling (DECISION_LOG
+    2026-05-22). A revision of this change mounted a context provider in
     the ROOT LAYOUT and measured 200.4 KB: OVER BUDGET, on a feature most
     visitors never use, because everything the root layout's client tree
     touches lands in that chunk.
@@ -465,19 +465,29 @@ test('the sign-in never enters the shared client bundle', () => {
   );
 
   /*
-    ⚠ AND NO NEW ASYNC CHUNK EITHER. Removing the provider was not enough: with
-    the panel behind a lazy `import()` the build STILL measured 200.4 KB, and
-    diffing the per-chunk breakdown against a passing run put the whole overage
-    in `webpack-*.js` — the runtime carrying the CHUNK MANIFEST — which grew
-    3.2 → 3.8 KB gz because a new async chunk existed to be indexed. Splitting
-    is not free. Every consumer here is already a route chunk or the
-    already-lazy HomeOverlays chunk, so the panel needs no chunk of its own.
+    ⚠ ONE NAMED CHUNK, NEVER MORE. In 2026-08, with the provider gone, a lazy
+    `import()` of the panel STILL measured 200.4 KB: the runtime carrying the
+    CHUNK MANIFEST (`webpack-*.js`) grew 3.2 → 3.8 KB gz because a new async
+    chunk existed to be indexed. Splitting is not free, so the import was
+    static then.
+    On 2026-12-08 the shared bundle measured ~105 KB against its 202.3 KB
+    ceiling, while that static import put the whole sign-in card (password
+    field, strength meter, Turnstile, the forming mark) in the MAKER's first
+    load, which sat ~0.4 KB under its own ceiling. So the panel is its own
+    chunk now — through exactly ONE `import()`, NAMED, so the runtime carries
+    one entry for it (measured: see `sign-in-here.tsx`).
   */
-  const hook = code(read('_components/auth/sign-in-here.tsx'));
-  assert.doesNotMatch(
-    hook,
-    /import\(/,
-    'The panel must NOT get its own async chunk — the chunk manifest it adds to webpack-*.js costs more shared bytes than the budget has.',
+  const rawHook = read('_components/auth/sign-in-here.tsx');
+  const hook = code(rawHook);
+  assert.equal(
+    [...hook.matchAll(/import\(/g)].length,
+    1,
+    'The panel loads through ONE import() — each more is another chunk-manifest entry in the runtime every page downloads.',
+  );
+  assert.match(
+    rawHook,
+    /import\(\s*\/\*\s*webpackChunkName:\s*"sign-in-panel"\s*\*\/\s*'\.\/sign-in-here-panel'\s*\)/,
+    'The panel\'s import() names its chunk ("sign-in-panel") — unnamed, its dependencies scatter into chunks the runtime must each index.',
   );
 
   /*

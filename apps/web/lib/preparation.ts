@@ -90,6 +90,7 @@ import {
   checklistAnchorDateFor,
   checklistItemAllowedForProfile,
   checklistItemHref,
+  checklistItemNote,
   checklistRunwayFor,
   dueDateForItem,
   readChecklistItems,
@@ -169,6 +170,11 @@ export type PreparationItem = {
   amountPhp?: number;
   /** On-platform deep-link for tap-through. */
   href?: string;
+  /**
+   * Task rows done outside the app (no `href`): the one line on what to do (`checklistItemNote`), drawn under the title
+   * in place of the area (owner 9 Dec 2026: every task opens its place or says what to do).
+   */
+  note?: string;
   /**
    * Per-row chip label override. Autofill rows leave this undefined and
    * fall back to PREPARATION_SOURCE_LABEL[source]. Manual rows set it to
@@ -807,6 +813,7 @@ export function taskItemsFrom(
       subtitle: category,
       sourceLabel: category,
       href: checklistItemHref(opts.eventId, r.template_key, r.category) ?? undefined,
+      note: checklistItemNote(r.template_key) ?? undefined,
       done: r.status === 'done',
       taskItemId: r.item_id,
       templateKey: r.template_key,

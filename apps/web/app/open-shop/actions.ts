@@ -39,6 +39,7 @@ import {
 } from '@/lib/shop-name-hold';
 import { parseCoordPair } from '@/lib/parse-coord';
 import { openShopLocationError } from '@/lib/open-shop-location-gate';
+import { regionByPsgc } from '@/lib/region-source';
 import { parseVendorPhone } from '@/lib/phone-rules';
 import { VENDOR_SLUG_RE } from '@/lib/vendor-slug';
 import { vendorCategoryForLeaf } from '@/lib/vendor-packages';
@@ -94,6 +95,7 @@ import {
   parseCardPrice,
   parseFirstCardChoice,
 } from '@/lib/supplier-onboarding';
+import { reportToMeta } from '@/lib/meta-conversions.server';
 
 /**
  * Vendor onboarding submit (owner 2026-07-03: "create a vendor onboarding. we
@@ -623,6 +625,8 @@ export async function becomeVendor(formData: FormData): Promise<void> {
       );
     }
     vendorProfileId = (inserted as { vendor_profile_id: string }).vendor_profile_id;
+    // 🎯 Tell Meta an ad brought a new shop — only a brand-new shop, a Meta-ad arrival, web only (lib/meta-conversions.ts).
+    await reportToMeta('shop_opened', { userId: user.id, email: user.email, key: vendorProfileId });
   }
 
   // Founding admin seat ('owner' → 'admin' per 20270401574089). Idempotent.
@@ -785,6 +789,9 @@ export async function becomeVendor(formData: FormData): Promise<void> {
     // because this is a server action reachable by direct POST.
     const country = (clean(formData.get('hq_country'), 2) ?? '').toUpperCase();
     if (/^[A-Z]{2}$/.test(country)) patch.hq_country = country;
+    // 📍 Its region (owner 8 Dec 2026, "Where are you located?"): a PSGC code the canonical table knows, or nothing.
+    const region = clean(formData.get('hq_region'), 8);
+    if (region && regionByPsgc(region)?.psgc_code === region) patch.hq_region = region;
   }
   const { error: updErr } = await admin
     .from('vendor_profiles')

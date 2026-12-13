@@ -10,12 +10,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stripComments } from '@/lib/strip-comments';
+import { legacyRedirectTarget } from '@/lib/legacy-redirects';
 
 const WEB = join(import.meta.dirname, '..');
 const code = (rel: string) => stripComments(readFileSync(join(WEB, rel), 'utf8'));
 
 test('F-W1-64 · /vendor-dashboard/portfolio goes to the Portfolio', () => {
-  assert.match(code('next.config.ts'), /\{ source: '\/vendor-dashboard\/portfolio', destination: '\/vendor-dashboard\/collections', permanent: false \}/);
+  assert.equal(legacyRedirectTarget('/vendor-dashboard/portfolio', ''), '/vendor-dashboard/collections'); // one hop, in the middleware list since 6 Dec 2026
 });
 
 test('F-W1-72 · "Also mark this supplier delivered" starts unticked and waits for the day', () => {
@@ -46,7 +47,7 @@ test('F-W1-71 · the handover sits in Files, once, and its notice opens Files', 
   assert.doesNotMatch(status, /<HandoverInbox/, 'the handover is no longer under Payment');
   const send = code('app/vendor-dashboard/clients/[eventId]/actions.ts');
   // The notice's link (its `related` URL) opens Files.
-  assert.match(send, /title: `\$\{vendorName\} delivered your handover`,[\s\S]{0,200}\/vendors\/\$\{eventVendorId\}\/workspace\?tab=files`/);
+  assert.match(send, /title: `\$\{vendorName\} delivered your handover`,[\s\S]{0,200}routes\.dashboard\.vendors\.workspace\(eventId, eventVendorId\)\}\?tab=files`/);
   assert.match(code('app/dashboard/[eventId]/_components/event-dashboard.tsx'), /\/vendors\/\$\{latestHandover\.event_vendor_id\}\/workspace\?tab=files`/);
 });
 

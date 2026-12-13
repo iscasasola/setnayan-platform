@@ -83,7 +83,9 @@ export function pickHomeSpotlight(
   identity: SiteIdentityKind,
   phase: LifecyclePhase,
   stdFilm: boolean,
-): HomeSpotlight {
+  /** 📺 A stream is set for this viewer (`readWatchLive` found one). */
+  streamOn = false,
+): HomeSpotlight | null {
   switch (phase) {
     case 'save_the_date':
       // No launched film / null-date events must NOT get a dead "Watch the
@@ -93,7 +95,9 @@ export function pickHomeSpotlight(
       // Identity-aware: anonymous → find-mode, never an RSVP imperative.
       return { kind: identity === 'guest' ? 'rsvp' : 'find_invite' };
     case 'event':
-      return { kind: 'watch_live' };
+      // 📺 NO "WATCH THE EVENT LIVE" WITHOUT A STREAM (walk fault F1, 8 Dec 2026) — the same guard the Save the Date's
+      // film door has above: with no `panood_watch_url(_facebook)` the card promised a player that is not there.
+      return streamOn ? { kind: 'watch_live' } : null;
     case 'editorial':
       return { kind: 'editorial_cover' };
   }
@@ -278,6 +282,8 @@ export function resolveSiteBodyPlan(input: {
   lifecyclePhase: LifecyclePhase;
   /** PR4 P1 — the auto-playing STD film (`?film=0` disables). */
   stdFilm: boolean;
+  /** 📺 A stream is set for this viewer — the day's "Watch the event live" card asks it (F1). Absent: none. */
+  streamOn?: boolean;
   /** `Boolean(event.is_sample)` — sample events never beacon. */
   isSample: boolean;
   /** `Boolean(heroVideoUrl || heroPhotoUrl)` — resolved media, not intent. */
@@ -419,7 +425,15 @@ export function resolveSiteBodyPlan(input: {
       phase: lifecyclePhase,
       content,
     }).filter((w) => cap.canRenderType(w.widget_type));
-    spotlight = pickHomeSpotlight(identity, lifecyclePhase, stdFilm);
+    // 📺 THE CARD FOLLOWS THE PLAYER (#8907 review 1, 8 Dec 2026): the "Watch live" card points at the player, so it
+    // is drawn on exactly the condition the player is — a stream AND live media this viewer may see. An anonymous
+    // viewer of a couple who kept live media to guests got a card whose door led nowhere.
+    spotlight = pickHomeSpotlight(
+      identity,
+      lifecyclePhase,
+      stdFilm,
+      Boolean(input.streamOn) && (identity === 'guest' || liveMediaPublic),
+    );
     // The terminal-state seam for PR8: every guest-visible hideable widget +
     // rsvp, mapped to its state for this phase (even non-`active` ones, which
     // PR7 excludes above but PR8 renders as archive/closed copy).

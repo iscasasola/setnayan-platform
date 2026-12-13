@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { PageEnter } from '@/components/page-enter';
 import './_components/admin-look.css';
 import './_components/work-section.css';
 
@@ -12,7 +13,7 @@ import './_components/work-section.css';
  * prefers-reduced-motion freeze (globals.css) snaps it to the end state.
  *
  * → PUSH (motion standard 18 Nov 2026, § 5 #30): a page DEEPER in its section arrives from the right and its Back from
- * the left — `NavSlideController` marks `html[data-sn-push]`, and `.sn-page-enter` reads it (globals.css). A first load
+ * the left — `NavSlideController` notes it, and `PageEnter` takes it on its first render (lib/page-arrival.ts). A first load
  * and a sideways link keep Enter. Fill is `backwards`, never `both`.
  * 🔒 app/_components/nav/the-screens-move-by-the-standard.test.ts
  *
@@ -22,8 +23,8 @@ import './_components/work-section.css';
  */
 export default function AdminShellTemplate({ children }: { children: ReactNode }) {
   return (
-    <div className="sn-page-enter" data-admin-look="">
+    <PageEnter data-admin-look="">
       {children}
-    </div>
+    </PageEnter>
   );
 }

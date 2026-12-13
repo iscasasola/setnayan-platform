@@ -212,7 +212,7 @@ test('CHECKLIST_PHASES: contiguous, non-overlapping coverage', () => {
   }
 });
 
-test('checklistItemHref: booking tasks deep-link to their vendor category', () => {
+test('checklistItemHref: booking tasks deep-link to their supplier category', () => {
   assert.equal(
     checklistItemHref('e1', 'book_caterer'),
     '/dashboard/e1/vendors?tab=shortlist&open=catering',
@@ -221,12 +221,13 @@ test('checklistItemHref: booking tasks deep-link to their vendor category', () =
     checklistItemHref('e1', 'book_photo'),
     '/dashboard/e1/vendors?tab=shortlist&open=photo_video',
   );
-  // A vendor task with no specific tile falls back to the plain vendors surface.
-  assert.equal(checklistItemHref('e1', 'menu_tasting'), '/dashboard/e1/vendors');
-  // Non-vendor tasks keep their own destinations.
+  // A task with the booked suppliers opens My list, where their chat and page are (owner 9 Dec 2026).
+  assert.equal(checklistItemHref('e1', 'menu_tasting'), '/dashboard/e1/vendors?tab=budget');
+  // Non-supplier tasks keep their own destinations.
   assert.equal(checklistItemHref('e1', 'set_budget'), '/dashboard/e1/budget');
-  assert.equal(checklistItemHref('e1', 'seating'), '/dashboard/e1/seating');
-  // Tasks with no destination return null (no jump arrow).
+  // Seating opens Guests' seat view straight (bare /seating only forwards there).
+  assert.equal(checklistItemHref('e1', 'seating'), '/dashboard/e1/guests?gview=seats');
+  // A task done outside the app has no door — it has a note instead (every-checklist-task-opens-or-says.test.ts).
   assert.equal(checklistItemHref('e1', 'write_vows'), null);
   assert.equal(checklistItemHref('e1', null), null);
 });
@@ -298,19 +299,18 @@ test('checklistChrome: non-wedding types get event-aware copy + suppressed blurb
   assert.equal(checklistChrome('travel').eyebrow, 'Your trip');
 });
 
-test('checklistItemHref: per-type keys get a category fallback link; wedding hrefs unchanged', () => {
-  // per-type keys were previously null → now clickable via category fallback
-  assert.equal(checklistItemHref('e', 'bday_venue', 'vendors'), '/dashboard/e/vendors?tab=shortlist');
-  assert.equal(checklistItemHref('e', 'debut_catering', 'vendors'), '/dashboard/e/vendors?tab=shortlist');
+test('checklistItemHref: per-type keys open their own place, by name', () => {
+  assert.equal(checklistItemHref('e', 'bday_venue', 'vendors'), '/dashboard/e/vendors?tab=shortlist&open=reception');
+  assert.equal(checklistItemHref('e', 'debut_catering', 'vendors'), '/dashboard/e/vendors?tab=shortlist&open=catering');
   assert.equal(checklistItemHref('e', 'bday_guest_list', 'guests'), '/dashboard/e/guests');
   assert.equal(checklistItemHref('e', 'bday_budget', 'foundations'), '/dashboard/e/budget');
-  assert.equal(checklistItemHref('e', 'christ_parish', 'paperwork'), '/dashboard/e/paperwork');
-  // a per-type foundations task with no budget/date → still null
-  assert.equal(checklistItemHref('e', 'debut_theme', 'foundations'), null);
-  // WEDDING keys unchanged whether or not category is passed (no regression)
+  assert.equal(checklistItemHref('e', 'debut_theme', 'foundations'), '/dashboard/e/studio/mood-board');
+  // A christening's parish is the parish office, not the wedding Paperwork page: a note, no door.
+  assert.equal(checklistItemHref('e', 'christ_parish', 'paperwork'), null);
+  // WEDDING keys the same whether or not category is passed
   assert.equal(checklistItemHref('e', 'book_caterer'), '/dashboard/e/vendors?tab=shortlist&open=catering');
   assert.equal(checklistItemHref('e', 'book_caterer', 'vendors'), '/dashboard/e/vendors?tab=shortlist&open=catering');
   assert.equal(checklistItemHref('e', 'write_vows', 'foundations'), null);
-  // a NON-per-type unknown key never triggers the fallback even with a category
+  // an unknown key never opens anything, whatever its category
   assert.equal(checklistItemHref('e', 'some_unknown_key', 'vendors'), null);
 });

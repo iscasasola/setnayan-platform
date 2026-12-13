@@ -9,9 +9,9 @@
  * A failed read says so; an article that is not public (draft, taken down, no such address) is a 404.
  */
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 import { articleBySlug, writerState } from '@/lib/articles.server';
-import { articleHref } from '@/lib/journal-move';
+import { articleHref, JOURNAL_SLUG_RENAMES_AFTER_IMPORT } from '@/lib/journal-move';
 import { articleMetaDescription, articleStructuredData, jsonLdText } from '@/lib/articles-index';
 import { BRAND_OG_IMAGES, BRAND_TWITTER_IMAGES } from '@/lib/brand-og';
 import { ArticleView } from './article-view';
@@ -54,6 +54,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function ArticlePage({ params }: Props) {
   const { slug } = await params;
+  // A Journal post renamed after the import (owner 6 Dec 2026: no "zero commission" in an address): the old
+  // address, saved or indexed, lands on the new one.
+  const moved = JOURNAL_SLUG_RENAMES_AFTER_IMPORT[slug];
+  if (moved) permanentRedirect(articleHref(moved.to));
   const [res, writer] = await Promise.all([articleBySlug(slug), writerState()]);
   if (res.ok && !res.data) notFound();
   const a = res.ok ? res.data! : null;

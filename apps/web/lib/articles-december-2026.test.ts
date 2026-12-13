@@ -3,7 +3,8 @@
  * (owner 2026-11-24: "supplier posts to december appoved"; rewritten 4 Dec 2026 to the 27/28 Nov and 2–3 Dec
  * rulings).
  *
- *   1. The committed migration is exactly what the source generates (so the approved text is what ships).
+ *   1. The committed migration is exactly what the source generates (so the approved text is what ships), with every
+ *      later edit undone; 1b. each later edit is a NEW UPDATE migration that carries exactly that text (5 Dec 2026).
  *   2. The 17 Nov article rulings (`articles-follow-the-rulings.test.ts`): text and links only, every link is ours
  *      and none is /signup, tags stored the way the database checks them, and the Journal byline.
  *   3. The house words and money rule: no typed peso figure, no "vendor", "website", "down payment" or Pabuya; no
@@ -30,7 +31,10 @@ import {
   DECEMBER_ARTICLES_MIGRATION,
   FIRST_PUBLISH_DAY,
   decemberArticlesSql,
+  decemberRowText,
+  type ScheduledArticle,
 } from '@/lib/articles-december-2026';
+import { DECEMBER_EDITS_AFTER_APPLY } from '@/lib/articles-december-2026-edits';
 import { cardTarget, findPostLinks, normalizeTags } from '@/lib/article-links';
 import { bylineFor } from '@/lib/article-byline';
 import { ARTICLE_TAGS_MAX, JOURNAL_BYLINE, JOURNAL_SLUGS, journalBodyFromBlocks } from '@/lib/journal-move';
@@ -41,14 +45,50 @@ const MIGRATION = path.resolve(__dirname, '../../../supabase/migrations', DECEMB
 const words = (s: string) => s.split(/\s+/).filter(Boolean).length;
 const body = (a: (typeof DECEMBER_2026_ARTICLES)[number]) => journalBodyFromBlocks(a.blocks);
 
-test('1 · the committed migration is exactly what the approved source generates', () => {
+const D = '$';
+const fieldOf = (e: (typeof DECEMBER_EDITS_AFTER_APPLY)[number]) => e.field ?? 'body';
+/** A post's title and body as the applied migration wrote them: every later edit undone, newest first. */
+function asApplied(a: ScheduledArticle): { title: string; body: string } {
+  const text = decemberRowText(a);
+  for (const e of [...DECEMBER_EDITS_AFTER_APPLY].reverse()) {
+    if (e.slug !== a.slug) continue;
+    const f = fieldOf(e);
+    assert.equal(text[f].split(e.to).length - 1, 1, `${e.slug} ${f}: the edit's new text must appear exactly once`);
+    text[f] = text[f].split(e.to).join(e.from);
+  }
+  return text;
+}
+
+test('1 · the committed migration is exactly what the approved source generates, with the later edits undone', () => {
   assert.ok(fs.existsSync(MIGRATION), `${DECEMBER_ARTICLES_MIGRATION} is missing`);
   assert.equal(
     fs.readFileSync(MIGRATION, 'utf8'),
-    decemberArticlesSql(),
-    'Regenerate: (cd apps/web && npx tsx scripts/gen-december-articles.ts --write). Once applied in production, ' +
-      'a change is a NEW UPDATE migration instead.',
+    decemberArticlesSql(DECEMBER_2026_ARTICLES, asApplied),
+    'A post changed and the applied migration did not. It is applied in production, so the change is a NEW UPDATE ' +
+      'migration, listed in DECEMBER_EDITS_AFTER_APPLY (lib/articles-december-2026-edits.ts) — never a rewrite of ' +
+      'the applied file.',
   );
+});
+
+test('1b · the edits after the apply replay forward, end at the source, and each NEW migration makes the same edit', () => {
+  for (const slug of new Set(DECEMBER_EDITS_AFTER_APPLY.map((e) => e.slug))) {
+    const a = DECEMBER_2026_ARTICLES.find((x) => x.slug === slug);
+    assert.ok(a, `${slug}: no such December post`);
+    const text = asApplied(a);
+    for (const e of DECEMBER_EDITS_AFTER_APPLY.filter((x) => x.slug === slug)) {
+      const f = fieldOf(e);
+      assert.equal(text[f].split(e.from).length - 1, 1, `${slug} ${f}: the old text is not there exactly once`);
+      text[f] = text[f].split(e.from).join(e.to);
+    }
+    assert.deepEqual(text, decemberRowText(a), `${slug}: the edits do not end at the source`);
+  }
+  for (const e of DECEMBER_EDITS_AFTER_APPLY) {
+    assert.notEqual(e.migration, DECEMBER_ARTICLES_MIGRATION, 'an edit is never made in the applied file');
+    const sql = fs.readFileSync(path.resolve(__dirname, '../../../supabase/migrations', e.migration), 'utf8');
+    assert.ok(sql.includes(`${D}old${D}${e.from}${D}old${D}`), `${e.migration}: does not replace exactly the old text`);
+    assert.ok(sql.includes(`${D}new${D}${e.to}${D}new${D}`), `${e.migration}: does not write exactly the new text`);
+    assert.ok(sql.includes(`slug = '${e.slug}'`), `${e.migration}: is not scoped to ${e.slug}`);
+  }
 });
 
 test('2 · the article rulings: text and links only, every link ours, tags as the database checks them', () => {

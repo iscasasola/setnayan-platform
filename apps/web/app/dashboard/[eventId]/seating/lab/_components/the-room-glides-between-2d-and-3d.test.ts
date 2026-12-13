@@ -61,7 +61,7 @@ test('2 · the room rises in four layers', () => {
   assert.match(LAB, /<Rise layer=\{3\}>\s*<InstancedSeatedCrowd/, 'the seated guests are not the last layer');
   assert.match(
     LAB,
-    /<RoomGlide room=\{room\} reduced=\{reduced\} glidingRef=\{glidingRef\} rest=\{\(aspect\) => restCameraPosition\(mode, room, aspect\)\} \/>/,
+    /<RoomGlide room=\{room\} planBox=\{board\.box\} reduced=\{reduced\} glidingRef=\{glidingRef\} rest=\{\(aspect\) => restCameraPosition\(mode, room, aspect\)\} \/>/,
     'the seat plan no longer glides, or no longer lands on its own room view',
   );
   assert.match(LAB, /import \{ Rise, RoomGlide \} from '@\/app\/_components\/plan3d\/room-glide';/, 'a second copy of the glide');

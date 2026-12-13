@@ -13,7 +13,13 @@ import { logQueryError } from '@/lib/supabase/error-detect';
 import { ALLOTMENT_BATCH_MAX, ALLOTMENT_RPC, ALLOTMENT_STORAGE } from '@/lib/papic-guest-allotments';
 import { reviewVendorChallenge } from '@/lib/papic-games';
 import { papicGamesEnabled } from '@/lib/papic-games-flag';
-import { activationRefused, coupleSlots } from '@/lib/papic-missions';
+import {
+  activationRefused,
+  CHALLENGE_PROMPT_MAX,
+  CHALLENGE_TITLE_MAX,
+  coupleSlots,
+  type ChallengeClipSeconds,
+} from '@/lib/papic-missions';
 import { isKwentoMomentKey } from '@/lib/papic-ceremony-sequence';
 import {
   CHALLENGE_DURATION_CHOICES,
@@ -196,6 +202,22 @@ async function retireReplaced(supabase: Awaited<ReturnType<typeof createClient>>
   if (error) logQueryError('retireReplaced', error, { event_id: eventId }, 'graceful_degrade');
 }
 
+/**
+ * The "Write a challenge" fields, read and bounded on the server (the form's own limits are a courtesy). Null when
+ * the form carries no title — an older form, which writes the prompt alone.
+ */
+function writtenChallengeFields(
+  formData: FormData,
+): { title: string; capture_kind: 'photo' | 'clip'; clip_seconds: ChallengeClipSeconds | null } | null {
+  const rawTitle = formData.get('title');
+  const title = typeof rawTitle === 'string' ? rawTitle.trim().slice(0, CHALLENGE_TITLE_MAX) : '';
+  if (!title) return null;
+  const need = formData.get('need');
+  if (need === 'clip5') return { title, capture_kind: 'clip', clip_seconds: 5 };
+  if (need === 'clip10') return { title, capture_kind: 'clip', clip_seconds: 10 };
+  return { title, capture_kind: 'photo', clip_seconds: null };
+}
+
 export async function createCoupleChallengeAction(formData: FormData) {
   await refuseLimitedHelper(formData.get('event_id'), 'photos');
   const rawEventId = formData.get('event_id');
@@ -211,6 +233,11 @@ export async function createCoupleChallengeAction(formData: FormData) {
     redirect(challengeReturnPath(eventId, formData.get('return_to')));
   }
 
+  // ✍ "Write a challenge" (owner 2026-12-05, approved prototype `papic_challenges_fun_2026-12-05_fable.html`): a TITLE
+  // for the guest's board tile (≤ 30), the challenge itself for the camera banner (≤ 90) and what it Needs — a photo,
+  // or a 5- or 10-second clip, which the guest's camera is locked to while it is live. A form without the new fields
+  // (an older page still open) keeps writing the prompt alone, as before.
+  const written = writtenChallengeFields(formData);
   const supabase = await createClient();
   // 🎚 Choosing a slot's challenge (2026-10-27): the new one takes the old one's place.
   const replacing = await slotBeingReplaced(supabase, eventId, formData.get('replace_mission_id'));
@@ -220,7 +247,8 @@ export async function createCoupleChallengeAction(formData: FormData) {
     event_id: eventId,
     mission_type: 'prompt',
     source: 'couple',
-    prompt: prompt.trim().slice(0, 280),
+    prompt: prompt.trim().slice(0, written ? CHALLENGE_PROMPT_MAX : 280),
+    ...(written ?? {}),
     approved: true,
     is_active: room,
     // 🎚 In the replaced one's place — the card lists the ten oldest first, so the row does not move.
@@ -794,10 +822,11 @@ export async function deleteCoupleChallengeAction(formData: FormData) {
   redirect(challengeReturnPath(eventId, formData.get('return_to')));
 }
 
-/** The five event-wide Papic looks (mirrors the CHECK on events.papic_style and
+/** The event-wide Papic looks a couple may set (mirrors the CHECK on events.papic_style and
  *  PapicStyle in lib/papic-photo-styles.ts). Validated server-side so a tampered
- *  form can't write an off-list value. */
-const PAPIC_STYLE_VALUES = ['ORIG', 'RETRO', 'MONO', 'CINE', 'LOMO'] as const;
+ *  form can't write an off-list value. LOMO stays settable: it left the picker
+ *  (owner 2026-12-05, "Flash replaces Lomo") but an event that holds it keeps it. */
+const PAPIC_STYLE_VALUES = ['ORIG', 'RETRO', 'MONO', 'CINE', 'FLASH', 'LOMO'] as const;
 
 /**
  * Set the event-wide Papic capture look. Couple-only (getCoupleEventId), the

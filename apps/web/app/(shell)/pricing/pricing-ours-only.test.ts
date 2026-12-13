@@ -1,5 +1,6 @@
 /**
- * pricing-ours-only.test.ts — /pricing is OURS ONLY and quality-led; /pricing/plan is the questionnaire.
+ * pricing-ours-only.test.ts — /pricing is OURS ONLY and quality-led. (/pricing/plan, the questionnaire, was removed
+ * 6 Dec 2026 — owner: "remove pricing quiz"; it forwards to /pricing. Test 6 holds that.)
  *
  * Owner 2026-10-25, verbatim: "Yes, build this pricing page and the questionnaire into the app." Earlier the same day:
  * "I was told never to compare so i do not look cheap" · "Just focus on our free and prices and do not compare" ·
@@ -14,8 +15,7 @@
  *   4. The five parts, in order, and nothing below them (no add-ons grid, no estimator, no old free list).
  *   5. The included group is there (the eleven, six shown, "See all included ↓"), and Event Pro's line says the
  *      included design stays.
- *   6. The questionnaire: a paid question with no price is not asked; included answers say "Included"; "about 9 hours"
- *      only on a yes to the guest list; "Start your event" goes to /start.
+ *   6. The questionnaire is gone: no door to it on /pricing, and its address forwards.
  *
  * SABOTAGES (each run red, then restored — see the PR):
  *   · "Elsewhere, about" typed into a Why tip                                  → 1 RED
@@ -28,18 +28,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stripComments } from '@/lib/strip-comments';
-import { questionsFor, resultFor, stepsFor, type PlanPrices, type PlanState } from './plan/_plan-steps';
+import { legacyRedirectTarget } from '@/lib/legacy-redirects';
 
 (globalThis as unknown as { React: unknown }).React = React;
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 /** Comment-stripped, import lines dropped (a module path like `papic-free-credit-promise` is not copy). */
 const read = (rel: string) => stripComments(readFileSync(join(HERE, rel), 'utf8')).replace(/^import .*$/gm, '');
-const FILES = ['page.tsx', '_pricing-pickers.tsx', '_pricing-reads.ts', 'plan/page.tsx', 'plan/_plan-quiz.tsx', 'plan/_plan-steps.ts'] as const;
+const FILES = ['page.tsx', '_pricing-pickers.tsx', '_pricing-reads.ts'] as const;
 const SRC = Object.fromEntries(FILES.map((f) => [f, read(f)])) as Record<(typeof FILES)[number], string>;
 const page = SRC['page.tsx'];
 
@@ -78,8 +78,6 @@ test('2 · no giveaway pitch — no visible "free", no "₱0"; included things s
   assert.doesNotMatch(SRC['page.tsx']!, /'No fee'/, 'the Free supplier plan says "No fee" again (L9 P25)');
   assert.match(SRC['page.tsx']!, /key: 'entry', name: TIER_LABEL\.free, php: 0,/, 'the Free supplier plan no longer reads its zero (L9 P25)');
   assert.match(SRC['_pricing-pickers.tsx'], /figure="Included"/, 'the included rows no longer say "Included"');
-  assert.match(SRC['plan/_plan-quiz.tsx'], /q\.php != null \? peso\(q\.php\) : 'Included'/, 'an included answer no longer says "Included"');
-  assert.match(SRC['plan/_plan-quiz.tsx'], /r\.total > 0 \? peso\(r\.total\) : 'Included'/, 'a nothing-paid total would read ₱0');
 });
 
 test('3 · every peso is read from the catalogue — none is typed', () => {
@@ -97,7 +95,6 @@ test('3 · every peso is read from the catalogue — none is typed', () => {
   }
   // The pages take their prices from that one read — never a second, hand-made source.
   assert.match(page, /readOurPrices\(\)/);
-  assert.match(SRC['plan/page.tsx'], /readOurPrices\(\)/);
   // A missing row draws no figure: each paid row is behind its price.
   for (const guard of ['prices.pro ?', 'prices.liveWatch ?', 'prices.thankYou ?', 'prices.musicMaker ?', 'aiFrom != null ?', 'papicFrom ?']) {
     assert.ok(page.includes(`{${guard}`), `a paid row is drawn without its price (${guard})`);
@@ -115,12 +112,11 @@ test('4 · the five parts, in order, and nothing else', () => {
   assert.match(page, /Make it even more yours\./);
   assert.match(page, /Paid once, for this event and everyone on it\./);
   assert.match(page, /href="\/features"[^>]*>\s*See everything Setnayan does →/);
-  assert.match(page, /href="\/pricing\/plan"[^>]*data-tour="pricing-quiz"[^>]*>\s*See what Setnayan does for you →/);
   assert.equal((page.match(/href="\/start"/g) ?? []).length, 2, 'the hero and the close each start an event at /start');
   for (const shot of ['event-hub-0', '3d-plan-0', 'papic-0']) assert.ok(page.includes(`/feature-shots/${shot}.jpg`), `the ${shot} picture is gone`);
   assert.doesNotMatch(page, /id="(?:addons|free|plans|add)"|PapicEstimator|ADDON_GROUPS|FREE_COLUMNS|Everything you get/);
-  // The three tour stops are drawn.
-  for (const t of ['pricing-why', 'pricing-prices', 'pricing-quiz']) assert.ok(page.includes(`data-tour="${t}"`), `tour stop ${t} is not drawn`);
+  // The two tour stops are drawn (the quiz's third left with the quiz, 6 Dec 2026).
+  for (const t of ['pricing-why', 'pricing-prices']) assert.ok(page.includes(`data-tour="${t}"`), `tour stop ${t} is not drawn`);
   assert.match(page, /<GuestSpotlight tourKey="pricing_page_v1"/);
 });
 
@@ -162,75 +158,9 @@ test('5 · the included group is there, and Event Pro keeps the included design'
   assert.doesNotMatch(hub, />PARTS</, 'the parts show before they are picked');
 });
 
-const PRICES: PlanPrices = {
-  pro: { regular: 5, signup: 3 },
-  partsFrom: 1,
-  papicFrom: 7,
-  liveWatch: 25,
-  ai: { A: { regular: 24, signup: 14 }, D: { regular: 2, signup: null } },
-};
-const fmt = (n: number) => n.toLocaleString('en-PH');
-const state = (answers: PlanState['answers'], over: Partial<PlanState> = {}): PlanState => ({ type: 'A', count: 150, setup: true, answers, ...over });
-
-test('6 · the questionnaire asks only what it can price, and claims only what is sourced', () => {
-  // Every paid price unread → no paid question is asked.
-  const none: PlanPrices = { pro: null, partsFrom: null, papicFrom: null, liveWatch: null, ai: {} };
-  const asked = questionsFor(state({ live: true }), none, fmt).map((q) => q.k);
-  assert.deepEqual(asked, ['guests', 'seating', 'hub', 'checkin', 'prints', 'papic', 'live', 'together']);
-  // Live Watch is a follow-up: asked only after a yes to "watch from home".
-  const qs = questionsFor(state({}), PRICES, fmt);
-  assert.ok(!stepsFor(state({ live: false }), qs).includes('livewatch'));
-  assert.ok(stepsFor(state({ live: true }), qs).includes('livewatch'));
-  assert.deepEqual(stepsFor(state({}), qs).slice(0, 2), ['type', 'count']);
-  // A band with no row → no Setnayan AI question for that event type.
-  assert.ok(!questionsFor(state({}, { type: 'B' }), PRICES, fmt).some((q) => q.k === 'ai'));
-
-  // The result: set-up prices while the switch is on, regular when off.
-  const all = state({ guests: true, prints: true, pro: true, ai: true });
-  let r = resultFor(all, questionsFor(all, PRICES, fmt), PRICES);
-  assert.equal(r.total, 3 + 14);
-  assert.equal(r.includedCount, 2);
-  assert.equal(r.showSetupSwitch, true);
-  const off = { ...all, setup: false };
-  r = resultFor(off, questionsFor(off, PRICES, fmt), PRICES);
-  assert.equal(r.total, 5 + 24);
-  // Money kept: 75 households × 89 + 150 place cards × 10 + 15 tables × 20 + one sign 1,100 (lib/old-way-costs.ts).
-  assert.equal(r.money.total, 75 * 89 + 150 * 10 + 15 * 20 + 1100);
-  // About 9 hours — only on a yes to the guest list.
-  assert.equal(r.hoursBack, 9);
-  const noList = state({ prints: true });
-  assert.equal(resultFor(noList, questionsFor(noList, PRICES, fmt), PRICES).hoursBack, null);
-
-  const quiz = SRC['plan/_plan-quiz.tsx'];
-  assert.match(quiz, /r\.hoursBack != null \?/, 'the hours line no longer waits for the guest-list yes');
-  assert.match(quiz, /href="\/start"[^>]*>\s*Start your event/);
-  assert.match(quiz, /Your event, built with Setnayan\./);
-  assert.match(quiz, /included with every event/);
-  assert.match(quiz, /What Setnayan does for you/);
-  assert.match(quiz, /min=\{10\}\s+max=\{500\}/, 'the guest slider is 10–500');
-});
-
-test('6b · "Want a nicer look?" offers Event Plus (owner 19 Nov, call 9) — and Pro, which includes Plus, is never billed twice', () => {
-  const withPlus: PlanPrices = { ...PRICES, plus: 4 };
-  const qs = questionsFor(state({}), withPlus, fmt);
-  const plus = qs.find((q) => q.k === 'plus');
-  assert.ok(plus, 'Event Plus is not offered in the quiz');
-  assert.equal(plus.q, 'Want a nicer look?');
-  assert.equal(plus.item, 'Event Plus');
-  assert.equal(plus.php, 4);
-  assert.match(plus.tip, /with or without suppliers/);
-  assert.doesNotMatch(plus.tip, /Setnayan AI/, 'Event Plus no longer carries Setnayan AI (18 Nov re-cut)');
-  assert.ok(stepsFor(state({}), qs).includes('plus'));
-  assert.ok(qs.findIndex((q) => q.k === 'plus') < qs.findIndex((q) => q.k === 'pro'), 'Plus is asked before Pro');
-  // Its price unread → not asked.
-  assert.ok(!questionsFor(state({}), PRICES, fmt).some((q) => q.k === 'plus'));
-  // A yes to Plus alone is Plus; a yes to both is Pro once (Pro includes everything in Plus).
-  const plusOnly = state({ plus: true }, { setup: false });
-  let r = resultFor(plusOnly, questionsFor(plusOnly, withPlus, fmt), withPlus);
-  assert.deepEqual(r.paid.map((q) => q.k), ['plus']);
-  assert.equal(r.total, 4);
-  const both = state({ plus: true, pro: true }, { setup: false });
-  r = resultFor(both, questionsFor(both, withPlus, fmt), withPlus);
-  assert.deepEqual(r.paid.map((q) => q.k), ['pro']);
-  assert.equal(r.total, 5);
+test('6 · the questionnaire is gone (owner 6 Dec 2026: "remove pricing quiz") — /pricing has no door to it, and its address forwards', () => {
+  assert.doesNotMatch(page, /\/pricing\/plan/, '/pricing links the removed questionnaire again');
+  assert.doesNotMatch(page, /pricing-quiz/, 'the removed tour anchor is back');
+  assert.ok(!existsSync(join(HERE, 'plan')), 'app/(shell)/pricing/plan/ is back');
+  assert.equal(legacyRedirectTarget('/pricing/plan'), '/pricing');
 });

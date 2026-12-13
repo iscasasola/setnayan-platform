@@ -35,6 +35,26 @@ completing.)
 
 **13 Apple products:** 7 couple + 6 gifts (no `gift_live_watch`).
 
+## Display names: no number in a name (owner, 9 Dec 2026)
+
+Product names must stay true when a size, count or price changes, so no number goes in a name. **Product ids never
+change**; only the display names in App Store Connect move. ⚠ **Owner action:** rename each product below in App Store
+Connect (every localisation's Display Name). The app already shows the new names, with each Papic pack's size beside
+the name (`iapProductLabel`, e.g. "Papic Small · 150 credits"), and the website catalogue gets the same titles by the
+migration `papic_packs_are_small_medium_large`.
+
+| Was | Now | Product ids (unchanged) |
+|---|---|---|
+| Papic 150 · Papic 1000 · Papic 3000 | **Papic Small · Papic Medium · Papic Large** | `papic_pack_150` · `papic_pack_1000` · `papic_pack_3000` |
+| Gift · Papic 150 · 1000 · 3000 | **Gift · Papic Small · Gift · Papic Medium · Gift · Papic Large** | `gift_papic_pack_150` · `_1000` · `_3000` |
+| Event Plus · Event Pro · Event Ultra | **Event Plus · Event Pro · Event Ultra** (unchanged) | `event_plus` · `event_pro` · `event_ultra` |
+| Gift · Event Plus · Pro · Ultra | unchanged | `gift_event_plus` · `gift_event_pro` · `gift_event_ultra` |
+| Plus · Pro · Ultra (supplier plans) | **Supplier Plus · Supplier Pro · Supplier Ultra** | `supplier_plus_monthly` · `supplier_pro_monthly` · `supplier_ultra_monthly` |
+
+The 10 + 1 bundles have no Apple product (see below); on the website they read "Papic Small · 10 + 1" etc.
+A plan's size (storage, members, cards) is never in its name: it is a separate line read from `TIER_CAPS`
+(`apps/web/lib/vendor-tier-caps.ts`), and the supplier plan prices are read from `vendor_billing_catalog`.
+
 ## Submit order
 
 1. This PR merges (its migration: Ship's SHIP, then the controller's GO).
@@ -53,9 +73,9 @@ completing.)
 | `com.setnayan.app.event_pro` | Event Pro | `COUPLE_WEBSITE_PRO` | **₱5,490** (21 Nov; catalogue reads ₱5,690 until #8004 deploys) |
 | `com.setnayan.app.event_ultra` | Event Ultra | `EVENT_ULTRA` | ₱9,990 |
 | `com.setnayan.app.live_watch` | Live Watch | `LIVE_STUDIO` | ₱1,990 |
-| `com.setnayan.app.papic_pack_150` | Papic 150 | `PAPIC_GUEST_150` | ₱99 |
-| `com.setnayan.app.papic_pack_1000` | Papic 1000 | `PAPIC_GUEST_1K` | ₱499 |
-| `com.setnayan.app.papic_pack_3000` | Papic 3000 | `PAPIC_GUEST` | ₱999 |
+| `com.setnayan.app.papic_pack_150` | Papic Small | `PAPIC_GUEST_150` | ₱99 |
+| `com.setnayan.app.papic_pack_1000` | Papic Medium | `PAPIC_GUEST_1K` | ₱499 |
+| `com.setnayan.app.papic_pack_3000` | Papic Large | `PAPIC_GUEST` | ₱999 |
 
 ## Supplier gift products (on sale in this build: a shop buys gift stock in the app)
 
@@ -64,9 +84,9 @@ completing.)
 | `com.setnayan.app.gift_event_plus` | Gift · Event Plus | `EVENT_PLUS` | ₱2,990 |
 | `com.setnayan.app.gift_event_pro` | Gift · Event Pro | `COUPLE_WEBSITE_PRO` | **₱5,490** (as Event Pro) |
 | `com.setnayan.app.gift_event_ultra` | Gift · Event Ultra | `EVENT_ULTRA` | ₱9,990 |
-| `com.setnayan.app.gift_papic_pack_150` | Gift · Papic 150 | `PAPIC_GUEST_150` | ₱99 |
-| `com.setnayan.app.gift_papic_pack_1000` | Gift · Papic 1000 | `PAPIC_GUEST_1K` | ₱499 |
-| `com.setnayan.app.gift_papic_pack_3000` | Gift · Papic 3000 | `PAPIC_GUEST` | ₱999 |
+| `com.setnayan.app.gift_papic_pack_150` | Gift · Papic Small | `PAPIC_GUEST_150` | ₱99 |
+| `com.setnayan.app.gift_papic_pack_1000` | Gift · Papic Medium | `PAPIC_GUEST_1K` | ₱499 |
+| `com.setnayan.app.gift_papic_pack_3000` | Gift · Papic Large | `PAPIC_GUEST` | ₱999 |
 
 ⚠ **Owner action: re-point the gift prices.** On 4 Nov the gift price points were set from the old gift price
 (₱90 · ₱449 · ₱899 · ₱1,790 · ₱2,690 · ₱5,190). Since 14 Nov a gift costs the list price, so each gift product's

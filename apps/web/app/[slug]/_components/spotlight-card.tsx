@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import type { HomeSpotlight } from '@/lib/site-body-plan';
-import { SITE_MENU_ANCHORS } from '../_lib/site-menu';
+import { SITE_MENU_ANCHORS, SITE_WATCH_LIVE_ANCHOR } from '../_lib/site-menu';
 import { watchLiveOccasion } from '@/lib/watch-live-occasion';
 
 /**
@@ -79,7 +79,8 @@ function spotlightContent(
         eyebrow: 'Happening now',
         // "event", never "celebration" (owner 2026-10-05); a funeral keeps its own word.
         title: `Watch the ${watchLiveOccasion(occasion)} live`,
-        href: `#${SITE_MENU_ANCHORS.gallery}`,
+        // 📺 Lands on the player itself (F1) — `#site-gallery` was the hidden Memories page.
+        href: `#${SITE_WATCH_LIVE_ANCHOR}`,
       };
     // std_film / countdown / editorial_cover are full-body moments — no card.
     default:

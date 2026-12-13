@@ -84,6 +84,31 @@ export async function copyTicketImage(
 }
 
 /**
+ * 🎟 How long the card's Send invite waits, inside the tap, for a ticket still on its way before it opens the share
+ * sheet anyway (owner 2026-12-08). Measured in the iOS app's web view (build 9, 2026-12-08): a share called 3 s after
+ * the tap still opens the sheet. WebKit and Chrome both keep a tap's activation for 5 s, so 3 s leaves margin.
+ */
+export const TICKET_WAIT_MS = 3000;
+
+/**
+ * The ticket as soon as it is here, or `null` once `ms` pass without it. `read` returns the file as it is NOW
+ * (`undefined` = still on its way, `null` = there is none).
+ */
+export async function ticketWithin(
+  read: () => File | null | undefined,
+  ms: number = TICKET_WAIT_MS,
+  step = 100,
+): Promise<File | null> {
+  const until = Date.now() + ms;
+  for (;;) {
+    const got = read();
+    if (got !== undefined) return got;
+    if (Date.now() >= until) return null;
+    await new Promise((r) => setTimeout(r, step));
+  }
+}
+
+/**
  * INVITE · ⋯ + THE STATUS LINE — one pair, drawn the same on the guest card, a
  * desktop row and a phone row (owner 2026-09-30, the approved Fable designs:
  * `guest_card_invite_simple` · `guest_list_rows`). Before this the card had its
@@ -117,8 +142,10 @@ export async function copyTicketImage(
  * 🪤 THE TICKET IS FETCHED ONLY FOR A ROW ON SCREEN, AND ONLY ON A PHONE. The
  * card is one row; a list of 180 rows asking the server to draw 180 tickets on
  * arrival is a cost nobody asked for. A row that has been seen keeps its file,
- * so a tap never waits on the network (iOS spends the tap's activation on any
- * `await` before `navigator.share`).
+ * so a tap rarely waits on the network. When it must (the card's ticket still
+ * drawing), it waits at most `TICKET_WAIT_MS` — see `cardSend`. An older iOS that
+ * spends the tap's activation on that wait refuses the share, which falls to our
+ * menu exactly as before: never worse than the old behaviour.
  */
 export function GuestInviteCell({
   eventId,
@@ -219,6 +246,14 @@ export function GuestInviteCell({
     ((open && touch) || cardShares) && Boolean(guest.inviteUrl) && guest.hasTicket !== false,
     guest.ticketVersion,
   );
+  // 🎟 The ticket as it is NOW, for a tap that is waiting on it (`cardSend` → `ticketWithin`) — state read inside an
+  // async handler is the value from the render that made the handler, so the wait reads this instead.
+  const fileNow = useRef(file);
+  useEffect(() => {
+    fileNow.current = file;
+  }, [file]);
+  // The card's Send invite while its sheet is on the way (a ticket still drawing, then iOS's 1–3 s to present it).
+  const [opening, setOpening] = useState<string | null>(null);
 
   const sentDay = sentAt
     ? new Date(sentAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'Asia/Manila' })
@@ -351,17 +386,32 @@ export function GuestInviteCell({
   /*
     📲 THE CARD'S SEND INVITE (owner 2026-11-26 — see `cardShares` above). Any device with a share sheet: that sheet at once,
     the message + their ticket (`shareInvite`, the one share); the host picks the app and the person there. An app
-    taking it stamps Sent ✓; closing the sheet is nothing. A sheet that refuses (a webview without sharing) or a ticket
-    still on its way opens this cell's own menu instead — never a dead tap, never the message without its ticket.
-    A device with no share sheet at all (Firefox on a computer) gets the menu (`rowShare`).
+    taking it stamps Sent ✓; closing the sheet is nothing. A sheet that refuses opens this cell's own menu instead —
+    never a dead tap. A device with no share sheet at all (Firefox on a computer) gets the menu (`rowShare`).
+    🎟 A TICKET STILL ON ITS WAY WAITS, IT DOES NOT FALL TO THE MENU (owner, live iPad 2026-12-08, Send invite on a
+    card he had just opened showed "Invite Elvie" — WhatsApp · Viber · Messenger: *"Still not a share button"*). The
+    ticket is drawn by the server when the card opens, which can take seconds; this used to send that tap to the menu.
+    Now the tap waits for it up to `TICKET_WAIT_MS` and then opens the sheet — with the ticket, or, if it is still not
+    here, with the message alone (it carries their link, which holds the ticket). Measured in the iOS app's own web view
+    (build 9, simulator, 2026-12-08): a share called 3 s after the tap still opens the sheet with its PNG.
+    ⏳ `opening` keeps the button pressed with its step in words until the sheet closes: iOS takes 1–3 s to present
+    the sheet, the first tap looked dead, and a second tap CANCELLED the first sheet (AbortError) — now it does nothing.
   */
   async function cardSend(at: 'body' | 'head') {
-    if (typeof navigator.share !== 'function' || file === undefined) return rowShare(at);
+    if (typeof navigator.share !== 'function') return rowShare(at);
+    if (opening) return;
     setSaid(null);
-    const out = await shareInvite(file, message);
-    if (out === 'shared') return mark(true);
-    if (out === 'closed') return;
-    rowShare(at);
+    setOpening(file === undefined ? 'Getting ticket…' : 'Opening…');
+    try {
+      const ticket = file === undefined ? await ticketWithin(() => fileNow.current) : file;
+      if (file === undefined) setOpening('Opening…');
+      const out = await shareInvite(ticket, message);
+      if (out === 'shared') return mark(true);
+      if (out === 'closed') return;
+      rowShare(at);
+    } finally {
+      setOpening(null);
+    }
   }
 
   /*
@@ -626,6 +676,7 @@ export function GuestInviteCell({
               name={shareName}
               onClick={() => cardSend('body')}
               disabled={pending}
+              busy={opening}
               aria-haspopup="dialog"
               data-testid="guest-card-share"
             />
@@ -646,6 +697,7 @@ export function GuestInviteCell({
                   name={shareName}
                   onClick={() => cardSend('head')}
                   disabled={pending}
+                  busy={opening}
                 />
               </span>,
               pin.slot,

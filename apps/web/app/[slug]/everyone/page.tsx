@@ -1,9 +1,9 @@
 import { getCurrentUser } from '@/lib/auth';
+import { OpenMyInvitation } from '@/app/_components/door/open-my-invitation';
 import { cache } from 'react';
 import { entourageWithProxies } from '@/lib/guest-proxy';
 import { entourageProxyNames } from '@/lib/guest-proxy.server';
 import { notFound, redirect } from 'next/navigation';
-import Link from 'next/link';
 
 import { createAdminClient } from '@/lib/supabase/admin';
 import { GuestReadError, guestRead } from '@/lib/guest-read';
@@ -106,6 +106,12 @@ async function eventRecognisesViewer(eventId: string): Promise<boolean> {
   return isHostMemberType((data as { member_type?: string | null } | null)?.member_type);
 }
 
+/** 👤 The guest reading the page, by their pass for this event — they leave their own "Also coming" (walk M6). */
+async function viewerGuestIdFor(eventId: string): Promise<string | null> {
+  const session = await readGuestSession();
+  return session?.event_id === eventId ? session.guest_id : null;
+}
+
 /** 🔌 A4-30: the columns `countsTowardEvent` reads (asked for by the guest-list read below). */
 type CountsTowardEventFields = {
   entry_source?: string | null;
@@ -184,6 +190,7 @@ export default async function EveryonePage({ params }: { params: Promise<{ slug:
   */
   let guests: string[] = [];
   if (recognised) {
+    const viewerGuestId = await viewerGuestIdFor(event.event_id);
     // 🔌 The same for "No one else has said yes yet." — said of a list that
     // was read, never of one that could not be. (Kept a plain statement under
     // `if (recognised)`: the gate above must stay visible to a source guard.)
@@ -202,6 +209,7 @@ export default async function EveryonePage({ params }: { params: Promise<{ slug:
     guests = plainGuestNames(
       guestsWhoSaidYes(
         (guestRows ?? []) as Array<EntourageGuestRow & { rsvp_status?: string | null } & CountsTowardEventFields>,
+        viewerGuestId,
       ),
       nameStyle,
     );
@@ -271,12 +279,7 @@ export default async function EveryonePage({ params }: { params: Promise<{ slug:
         {/* min-h-[44px] + matching negative margin (mobile audit item 3:
             measured 18px; a guest's walk 2026-10-11: still under 44) — grows
             the hit area without shifting the text. */}
-        <Link
-          href={`/${slug}`}
-          className="inline-flex min-h-[44px] items-center py-3 -my-3 text-sm text-ink/70 underline underline-offset-4"
-        >
-          Back to the invitation
-        </Link>
+        <OpenMyInvitation slug={slug} />
       </footer>
     </main>
   );

@@ -42,8 +42,12 @@ Elevate the Philippine events industry:
 ## Claims never made in UI or marketing copy
 
 1. **A hand-typed price.** Always read the live price table.
-2. **The booking fee, shown to hosts or guests.** The only allowed line is the exact
-   sentence "Hosts pay 0% commission." (DECISION_LOG 20 Nov). No other 0% wording.
+2. **The booking fee, shown to hosts or guests, and ANY commission line.** Owner, 6 Dec 2026:
+   "saying 0% commission for hosts is wrong" and "never use those lines". This retires the old
+   exception "Hosts pay 0% commission." (DECISION_LOG 20 Nov) too: other sites charge hosts
+   nothing either, and hosts pay for event plans. No "0% commission", "zero commission", "no
+   commission" or "commission-free", anywhere. Say "You pay your suppliers directly" instead.
+   Held by `apps/web/lib/no-commission-line-anywhere.test.ts`.
 3. **Price promises.** Never "free for life", "always free", "first booking free" or free
    months.
    - "Every photo kept for life" about Memories is product truth and allowed.

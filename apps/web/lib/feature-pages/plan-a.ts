@@ -340,7 +340,7 @@ export const PLAN_A_FEATURES: readonly FeaturePageEntry[] = [
     price: { kind: 'free' },
     tryHref: '/pa3d/try',
     moreHref: '/pa3d',
-    evidence: ['app/(shell)/pa3d/page.tsx', 'app/(shell)/pa3d/try/page.tsx', 'lib/seating-3d.ts', 'app/dashboard/[eventId]/plan3d/page.tsx'],
+    evidence: ['app/(shell)/pa3d/page.tsx', 'app/(shell)/pa3d/try/page.tsx', 'lib/seating-3d.ts', 'app/dashboard/[eventId]/seating/lab/_components/seating-lab-3d.tsx'],
   },
   {
     slug: 'schedule',

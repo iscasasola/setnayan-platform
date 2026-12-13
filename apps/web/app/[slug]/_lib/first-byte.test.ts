@@ -98,7 +98,7 @@ test('no route-level loading.tsx comes back', () => {
   // lookups (no R2 presigns — the round-trips that made the invitation page
   // need streaming at all). If either ever needs one back, the boundary goes
   // INSIDE page.tsx after the routing decisions, exactly as the docblock says.
-  for (const sub of ['welcome', 'find-my-table']) {
+  for (const sub of ['welcome']) {
     assert.ok(
       !existsSync(join(ROUTE, sub, 'loading.tsx')),
       `${sub}/loading.tsx is back. It commits HTTP 200 before the body runs, ` +

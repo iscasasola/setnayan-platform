@@ -19,13 +19,11 @@ import { PortfolioCreditsCard } from '../_components/portfolio-credits-card';
 import { PortfolioAlbumSection } from '../_components/portfolio-album-section';
 import { resolveEventFeeGate } from '@/lib/vendor-event-fee-access.server';
 import { EventLockedPage } from '@/app/vendor-dashboard/_components/event-locked-by-fee';
+import { EVENT_CLOCK_COLUMNS, clockPartOpen } from '@/lib/event-clock';
+import { eventClockOf } from '@/lib/event-clock.server';
+import { logQueryError } from '@/lib/supabase/error-detect';
 
 export const metadata = { title: 'Papic capture · Hub' };
-
-/** PH wall-clock today (UTC+8) as 'YYYY-MM-DD'. */
-function phToday(): string {
-  return new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
-}
 
 export default async function VendorPapicCapturePage({
   params,
@@ -102,9 +100,28 @@ export default async function VendorPapicCapturePage({
   // date condition anywhere in it. The photos have always been theirs on any
   // day; only this screen disagreed.
   //
-  // So the gate splits. Capture is still today-only (a camera on the wrong day
+  // So the gate splits. Capture is still day-only (a camera on the wrong day
   // is a mis-tagged photo in someone's album). The gallery is not.
-  const isEventDay = booking.bookedDate === phToday();
+  //
+  // 🕰 THE DAY ON THE ONE CLOCK (9 Dec 2026, after B1 #8929). "The day" is the event's The Day, asked exactly as the
+  // console above this page asks it: `clockPartOpen(eventClockOf(row), 'supplier_today')` — 06:00 on the day to 06:00
+  // the morning after the LAST day, venue time. It used to compare the booked date with a midnight-Manila "today", so
+  // the shutter shut at 00:00 mid-reception and day 2 of a two-day event never opened. The booking above is the proof,
+  // so the clock's columns are read with the service role, for this one event. A refused read is said (Try again) —
+  // never a camera that quietly reads as "not today".
+  const { data: clockRow, error: clockError } = await createAdminClient()
+    .from('events')
+    .select(EVENT_CLOCK_COLUMNS)
+    .eq('event_id', eventId)
+    .maybeSingle();
+  if (clockError) {
+    logQueryError('vendorPapicCapture.eventClock', clockError, { eventId }, 'graceful_degrade');
+    return <PapicReadFailed eventId={eventId} />;
+  }
+  const clock = clockRow ? eventClockOf(clockRow) : null;
+  const isEventDay = clock !== null && clockPartOpen(clock, 'supplier_today');
+  // The event is over once its The Day has closed (06:00 after the last day) — not at midnight on the first.
+  const eventEnded = clock !== null && Number.isFinite(clock.closesMs) && clock.nowMs >= clock.closesMs;
 
   // 📸 The plan's event limit + what this shop has taken here (service-role reads; owner 2026-11-23). Only the shutter
   // needs it, so it is not read on a look-back visit.
@@ -179,7 +196,7 @@ export default async function VendorPapicCapturePage({
           creditsLeft={portfolioCredits.credits === null ? null : portfolioCredits.left}
           canPutOnPage={canPutOnPage}
           vendorProfileId={profile.vendor_profile_id}
-          eventEnded={Boolean(booking.bookedDate) && String(booking.bookedDate) < phToday()}
+          eventEnded={eventEnded}
           coupleName={booking.eventName ?? 'the couple'}
         />
       }

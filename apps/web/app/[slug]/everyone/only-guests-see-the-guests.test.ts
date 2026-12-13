@@ -145,3 +145,15 @@ test('✅ the page lists "Also coming" from the guests who said yes — read wit
   assert.equal(src.split('plainGuestNames(').length - 1, 1, 'the page builds a second guest list');
 });
 
+
+test('M6 · the reader is not listed under "Also coming" on their own page (walk, 9 Dec 2026)', () => {
+  const rows = [
+    { guest_id: 'me', first_name: 'Run', last_name: 'One', rsvp_status: 'attending' },
+    { guest_id: 'other', first_name: 'Lea', last_name: 'Cruz', rsvp_status: 'attending' },
+    { guest_id: 'quiet', first_name: 'No', last_name: 'Reply', rsvp_status: 'pending' },
+  ] as unknown as Array<EntourageGuestRow & { rsvp_status?: string | null }>;
+  assert.deepEqual(guestsWhoSaidYes(rows, 'me').map((r) => r.guest_id), ['other']);
+  // A host (no pass) and a passer-by still see everyone who said yes.
+  assert.deepEqual(guestsWhoSaidYes(rows, null).map((r) => r.guest_id), ['me', 'other']);
+  assert.match(pageSource(), /viewerGuestId,\s*\)/, 'the page no longer hands the reader to the list');
+});

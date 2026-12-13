@@ -539,7 +539,11 @@ test('6 · 💎 Event Ultra: a fourth kind; full Ultra on a Pro event, with what
   );
   assert.ok(keep > 0, 'the Ultra row keeps originals longer');
   const clockSrc = await one<string>(`SELECT pg_get_functiondef('public.papic_events_past_fullres_clock(integer,integer)'::regprocedure) AS v`);
-  assert.match(clockSrc, /shop_gift_stock_entries/, 'the originals clock does not read a gifted plan');
+  // Since Phase 8 Q30 (13 Dec 2026) the clock's extra-hold term is ONE function, papic_event_fullres_extra_keep_days,
+  // which Memories also reads: the clock must call it, and it must read the gift.
+  assert.match(clockSrc, /papic_event_fullres_extra_keep_days\(e\.event_id\)/, 'the originals clock no longer reads the extra-hold term');
+  const termSrc = await one<string>(`SELECT pg_get_functiondef('public.papic_event_fullres_extra_keep_days(uuid)'::regprocedure) AS v`);
+  assert.match(termSrc, /shop_gift_stock_entries/, 'the originals clock does not read a gifted plan');
 });
 
 test('7 · 🔢 Papic counted in packs: held and given per pack; a short pack refuses even when the credits would cover it', async () => {

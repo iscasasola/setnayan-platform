@@ -155,14 +155,12 @@ export const MAKER_DESK_CSS =
   /* ── the top nav: the phone's four controls with their words (the old desktop's Page ▾ and Event Details are
         deleted from the shell, 2026-10-25 — nothing left to hide) ── */
   `${D} [data-maker-tool="side"]{display:flex!important;flex:0 1 380px;min-width:300px}` +
-  `${D} [data-maker-draft-actions] [data-bar-item="Undo"]{${BAR_PILL};background:rgba(44,42,41,.06)}` +
-  `${D} [data-maker-draft-actions] [data-bar-item="Undo"]::after{content:"Undo";${WORD}}` +
   `${D} [data-maker-tool="preview"]{${BAR_PILL};background:rgba(44,42,41,.06);margin-left:8px}` +
   `${D} [data-maker-tool="preview"]::after{content:"Preview";${WORD}}` +
   `${D} [data-maker-apply] button[data-bar-item]{${BAR_PILL};background:rgb(var(--ramp-success-600));color:#FFF}` +
   `${D} [data-maker-apply] button[data-bar-item]:hover{background:rgb(var(--ramp-success-700))}` +
   `${D} [data-maker-apply] button[data-bar-item]:disabled{background:rgba(44,42,41,.1);color:rgba(44,42,41,.4)}` +
-  `${D} [data-maker-apply] button[data-bar-item]::after{content:"Apply";${WORD}}` +
+  /* ✓ Done says its own word (owner 10 Dec 2026) — no word added here. */
   `${D} [data-icon-pill]{gap:8px}` +
   /* 👁 PREVIEW ▾ DESKTOP IS A GUEST'S REAL DESKTOP PAGE (answer 4, "Real"): the page column is narrower than a
      desktop, so the page is drawn at a guest's desktop width and scaled into it (`useDeskGuestDesktop`) — the

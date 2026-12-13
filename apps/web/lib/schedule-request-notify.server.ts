@@ -14,6 +14,7 @@ import {
   type ScheduleRequestKind,
   type ScheduleRequestSeat,
 } from '@/lib/schedule-request-recipients';
+import { routes } from '@/lib/routes';
 
 /**
  * Tell the people who can APPROVE a supplier's schedule request that it is
@@ -72,7 +73,7 @@ export async function notifyScheduleRequest(input: {
       type: 'schedule_change_requested',
       title,
       body: input.note.trim().slice(0, 200),
-      relatedUrl: `/dashboard/${input.eventId}/schedule`,
+      relatedUrl: routes.dashboard.schedule(input.eventId),
     });
   }
 }
@@ -92,7 +93,7 @@ export async function notifySupplierTimes(input: { eventId: string; title: strin
       eventId: input.eventId,
       title: input.title,
       body: input.body,
-      relatedUrl: `/dashboard/${input.eventId}/vendors`,
+      relatedUrl: routes.dashboard.vendors.index(input.eventId),
     });
   }
 }

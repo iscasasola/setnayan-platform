@@ -125,7 +125,7 @@ const PAPIC_SCENES: RichFrame[] = [
     ),
   },
   {
-    caption: 'Each guest finds the photos they’re in.',
+    caption: 'Each guest gets the photos they’re tagged in.',
     hint: '“Memories of you” fills through the day — theirs to keep.',
     scene: (
       <div className="absolute inset-0 flex flex-col justify-center bg-cream text-ink">
@@ -479,7 +479,7 @@ const PHOTO_DELIVERY_SCENES: RichFrame[] = [
           <button type="button" className="mt-2 inline-flex items-center gap-1.5 rounded-md bg-emerald-600 px-3 py-1.5 text-[10px] font-medium text-white">Open in Drive</button>
         </div>
         <div className="mt-2 rounded-lg border border-ink/10 bg-white p-2.5 text-[9px] text-ink/65" style={{ borderLeftColor: GOLD, borderLeftWidth: 3 }}>
-          Your guests get the photos they’re in — shared automatically.
+          Your guests get the photos they’re tagged in.
         </div>
       </div>
     ),

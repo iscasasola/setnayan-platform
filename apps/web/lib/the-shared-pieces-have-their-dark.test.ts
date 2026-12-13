@@ -97,7 +97,8 @@ test('the pieces wear the approved card in dark — named, so a "fix" to some ot
   assert.ok(has(PEEK_TOAST_TONE.note, 'dark:bg-raised'), 'the note toast is white in dark');
   assert.ok(has(PEEK_TOAST_TONE.bad, 'dark:text-ink'), "the failure toast's words are cream (dark) on dark red");
   const toast = read('app/_components/toast/peek-toast.tsx');
-  const buttons = [...toast.matchAll(/<button\b[^>]*className="([^"]+)"/g)].map((m) => m[1]!);
+  const pill = toast.match(/PEEK_TOAST_ACTION_PILL =\s*'([^']+)'/)?.[1] ?? '';
+  const buttons = [...toast.matchAll(/<button\b[^>]*className=(?:"([^"]+)"|\{PEEK_TOAST_ACTION_PILL\})/g)].map((m) => m[1] ?? pill);
   assert.ok(buttons.length >= 2);
   for (const b of buttons) assert.ok(has(b, 'dark:bg-raised'), `a toast pill is white in dark: ${b}`);
   assert.match(read('app/_components/confirm-dialog.tsx'), /data-confirm-box=""[\s\S]{0,200}dark:bg-raised/, 'the confirm box is not the card in dark');

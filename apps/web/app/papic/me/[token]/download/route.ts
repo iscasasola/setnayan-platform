@@ -3,6 +3,7 @@ import { Readable } from 'node:stream';
 import { GetObjectCommand } from '@aws-sdk/client-s3';
 import archiver from 'archiver';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { didNotLoadAnswer } from '@/lib/guest-did-not-load';
 import { getR2Client } from '@/lib/r2';
 import { parseStoredAsset } from '@/lib/uploads';
 import { stripPhotoMetadata } from '@/lib/papic-derivatives';
@@ -34,12 +35,18 @@ export async function GET(_req: Request, ctx: { params: Promise<{ token: string 
   const admin = createAdminClient();
 
   // Resolve the guest by their personal QR token (mirrors the page's read).
-  const { data: guest } = await admin
+  // 🧾 A refused read is not a dead link: it answers "didn't load" in place, with Try again re-running this download.
+  const tryAgain = `/papic/me/${encodeURIComponent(cleanToken)}/download`;
+  const { data: guest, error: guestErr } = await admin
     .from('guests')
     .select('guest_id, event_id')
     .eq('qr_token', cleanToken)
     .is('deleted_at', null)
     .maybeSingle();
+  if (guestErr) {
+    console.error('[supabase-error] app/papic/me/[token]/download/route.ts · from:guests.select', guestErr);
+    return didNotLoadAnswer(tryAgain);
+  }
   if (!guest) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   const guestId = guest.guest_id as string;
   const eventId = guest.event_id as string;
@@ -48,7 +55,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ token: string 
   if (!client) return NextResponse.json({ error: 'storage_unavailable' }, { status: 503 });
 
   // The guest's tagged captures — dropped-tag aware, newest first.
-  const { data: tags } = await admin
+  const { data: tags, error: tagsErr } = await admin
     .from('photo_tags')
     .select('source_table, source_id, created_at')
     .eq('event_id', eventId)
@@ -56,6 +63,10 @@ export async function GET(_req: Request, ctx: { params: Promise<{ token: string 
     .is('removed_at', null)
     .order('created_at', { ascending: false })
     .limit(MAX_ITEMS);
+  if (tagsErr) {
+    console.error('[supabase-error] app/papic/me/[token]/download/route.ts · from:photo_tags.select', tagsErr);
+    return didNotLoadAnswer(tryAgain);
+  }
   if (!tags || tags.length === 0) {
     return NextResponse.json({ error: 'no_photos' }, { status: 404 });
   }
@@ -105,6 +116,12 @@ export async function GET(_req: Request, ctx: { params: Promise<{ token: string 
           }>,
         }),
   ]);
+  // A half-read zip is a quiet lie about what they have: refuse it whole.
+  const partErr = ('error' in photosRes ? photosRes.error : null) ?? ('error' in capturesRes ? capturesRes.error : null);
+  if (partErr) {
+    console.error('[supabase-error] app/papic/me/[token]/download/route.ts · from:papic_photos|papic_guest_captures.select', partErr);
+    return didNotLoadAnswer(tryAgain);
+  }
 
   type Item = {
     id: string;

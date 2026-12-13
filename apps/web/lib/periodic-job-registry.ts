@@ -25,6 +25,13 @@
 /** ~once per day (the first eligible request after this gap wins the day). */
 export const DAILY_GAP_MS = 20 * 60 * 60 * 1000;
 
+/**
+ * ⏳ The Event Ultra countdown video's sweep (owner, planning session 7 Dec 2026): at most once an hour, so a file is gone
+ * within about an hour of its event day ending (Manila), and the "download your copy" notice goes the day before.
+ * Every door to the file also checks the day itself, so a link never outlives the day even between runs.
+ */
+export const COUNTDOWN_VIDEO_GAP_MS = 60 * 60 * 1000;
+
 /** 🔁 Maker card renewals: at most one run per 50 minutes (the workflow fires hourly at :05; traffic fills a gap). */
 export const MAKER_RENEWALS_GAP_MS = 50 * 60 * 1000;
 
@@ -292,6 +299,16 @@ export const PERIODIC_JOBS: readonly PeriodicJob[] = [
     kind: 'retention',
     gapMs: DAILY_GAP_MS,
     what: 'Chat files deleted 90 days after the event (contracts, payment proofs and anything pinned to Decisions are kept) — off until switched on',
+    reportsCount: true,
+  },
+  {
+    // ⏳ THE COUNTDOWN VIDEO (owner, planning session 7 Dec 2026): the Event Ultra countdown MP4 is kept only until the
+    // event day ends, then deleted through the pinned executor; the couple is told in the app the day before.
+    // rows_affected = files R2 confirmed gone (HEAD 404), never "attempted".
+    key: 'countdown-video-sweep',
+    kind: 'retention',
+    gapMs: COUNTDOWN_VIDEO_GAP_MS,
+    what: 'Countdown videos deleted once the event day ends (the couple is reminded the day before to download a copy)',
     reportsCount: true,
   },
   {

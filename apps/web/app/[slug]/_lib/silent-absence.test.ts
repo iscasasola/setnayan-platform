@@ -239,7 +239,7 @@ test('a slug that matches no event 404s, on every sub-route that answers for one
 // ─────────────────────────────────────────────────────────────────────────────
 
 const SEAT = readFileSync(join(HERE, '..', 'seat', 'page.tsx'), 'utf8');
-const FIND_TABLE = readFileSync(join(HERE, '..', 'find-my-table', 'page.tsx'), 'utf8');
+// (find-my-table left 6 Dec 2026: its page is gone, the address forwards to find-seat — lib/legacy-redirects.ts.)
 const EMPTY_STATES = readFileSync(join(HERE, '..', '_components', 'empty-states.tsx'), 'utf8');
 
 test('the seat pass never blames the guest for a read that failed', () => {
@@ -276,18 +276,12 @@ test('a failed read never renders as "the floor plan is on its way"', () => {
     /try \{\s*return \{ rows: await guestTablesWithShownNames\(admin, eventId, await fetchPublicTables\(admin, eventId\)\), failed: false \};\s*\} catch \{\s*return \{ rows: \[\], failed: true \};/,
     'seat: the tables read discards its error',
   );
-  assert.match(FIND_TABLE, /\} catch \(e\) \{\s*tablesErr = e;/, 'find-my-table: the tables read discards its error');
-  assert.match(
-    FIND_TABLE,
-    /if \(assignmentErr \|\| tablesErr\)/,
-    'find-my-table: a failed read still falls through to the empty-plan plate',
-  );
 });
 
 test('a failed event read is never rendered as "no such celebration"', () => {
   // notFound() tells a guest holding a printed QR that their wedding is not a
   // real page, and returns an indexable 200-shaped 404 for a transient blip.
-  for (const [name, src] of [['seat', SEAT], ['find-my-table', FIND_TABLE]] as const) {
+  for (const [name, src] of [['seat', SEAT]] as const) {
     assert.match(src, /error: eventErr/, `${name}: the event read discards its error`);
     assert.match(
       src,

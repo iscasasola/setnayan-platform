@@ -42,13 +42,12 @@ function intentBody(src: string, intent: string, next: string): string {
   return src.slice(a, b);
 }
 
-test('hubDraftAction: save · reset · undo · restore revalidate nothing; Apply revalidates the guest page it changed', () => {
+test('hubDraftAction: save · reset · restore revalidate nothing; Done (✓ Apply) revalidates the guest page it changed', () => {
   const src = read('app/dashboard/[eventId]/website/hub-draft-actions.ts');
   const bodies: Array<[string, string]> = [
     ['restore', intentBody(src, 'restore', 'const current = ')],
     ['save', intentBody(src, 'save', "if (intent === 'reset')")],
-    ['reset', intentBody(src, 'reset', "if (intent === 'undo')")],
-    ['undo', intentBody(src, 'undo', 'const live = await readHubLiveState(')],
+    ['reset', intentBody(src, 'reset', "if (intent === 'drop')")],
   ];
   for (const [intent, body] of bodies) {
     assert.doesNotMatch(body, REVALIDATES, `${intent}: a draft-only write re-rendered the whole Maker in its response`);
@@ -59,9 +58,11 @@ test('hubDraftAction: save · reset · undo · restore revalidate nothing; Apply
   const withBar = src.slice(src.indexOf('const answerWithBar = '), src.indexOf("if (intent === 'save')"));
   /* RE-AIMED 2026-10-18 (two hosts never overwrite): every draft write goes through `updateHubDraft` — the compare-and-set that builds again on the draft as it is when the write lands. Same property, new shape. */
   /* RE-AIMED 2026-10-18 round 3 (owner rulings A + B): every step now carries who made it (`by`, handed to the builder by `updateHubDraft`) and ↺ takes back only the host's own step. Same property, new shape. */
-  assert.match(withBar, /updateHubDraft\(supabase, eventId, \(cur, by\) => \{/, 'anti-vacuity: the one answer Undo and Reset share was not found');
-  assert.doesNotMatch(withBar, REVALIDATES, 'undo · reset: a draft-only write re-rendered the whole Maker in its response');
-  const apply = src.slice(src.indexOf('const live = await readHubLiveState('));
+  assert.match(withBar, /updateHubDraft\(supabase, eventId, \(cur, by\) => \{/, 'anti-vacuity: the one answer Reset uses was not found');
+  assert.doesNotMatch(withBar, REVALIDATES, 'reset: a draft-only write re-rendered the whole Maker in its response');
+  /* (The server's undo branch went with the Maker's Undo, owner 10 Dec 2026.) */
+  assert.ok(src.indexOf("if (intent === 'undo')") < 0, 'the server’s undo is back');
+  const apply = src.slice(src.indexOf('const iapGate = await getIapGate();'));
   assert.match(apply, /revalidateGuestSite\(/, 'Apply changes the live page — its guest page must be revalidated');
 });
 

@@ -1,0 +1,51 @@
+# lint:one-state baseline — per file, a local empty or failure state (`…Empty…`, `…ReadFailed`, an error.tsx without ErrorState)
+# Phase 4 of the consolidation plan (owner, 8 Dec 2026): a ratchet at the day it was switched on.
+# GENERATED — never hand-edit:
+#   node apps/web/scripts/lint-one-state.mjs --update-baseline
+# A RATCHET: a count may fall, never rise; a file not listed may hold none.
+# 45 files · 49 uses
+1 apps/web/app/_components/chat/cards/card-bits.tsx
+1 apps/web/app/_components/collection-card.tsx
+1 apps/web/app/_components/contracts/contract-card.tsx
+1 apps/web/app/_components/event-monogram.tsx
+1 apps/web/app/_components/frontdoor/empty-shelf.tsx
+1 apps/web/app/_components/template-rows.tsx
+1 apps/web/app/_components/timeline-row.tsx
+1 apps/web/app/(shell)/explore/_lib/marketplace-view.tsx
+1 apps/web/app/[slug]/_components/empty-states.tsx
+1 apps/web/app/[slug]/_components/maker-empty-scene.tsx
+1 apps/web/app/[slug]/_components/maker-guest-scenes.tsx
+1 apps/web/app/[slug]/error.tsx
+1 apps/web/app/admin/_components/record-kit.tsx
+1 apps/web/app/admin/categories/_components/event-type-panel.tsx
+1 apps/web/app/admin/connection-logs/connection-logs-client.tsx
+1 apps/web/app/admin/error.tsx
+1 apps/web/app/admin/payments/_components/desk.tsx
+1 apps/web/app/admin/pricing/_components/catalog-editor.tsx
+1 apps/web/app/admin/studio/_surfaces/journal-spotlights-surface.tsx
+1 apps/web/app/admin/studio/_surfaces/website-surface.tsx
+1 apps/web/app/dashboard/(launcher)/_components/unihome.tsx
+2 apps/web/app/dashboard/[eventId]/documents/page.tsx
+1 apps/web/app/dashboard/[eventId]/guests/page.tsx
+1 apps/web/app/dashboard/[eventId]/guests/tea-ceremony/page.tsx
+1 apps/web/app/dashboard/[eventId]/messages/_components/couple-chats-empty.tsx
+2 apps/web/app/dashboard/[eventId]/schedule/_components/day-rail.tsx
+1 apps/web/app/dashboard/[eventId]/schedule/_components/preparation-agenda.tsx
+1 apps/web/app/dashboard/[eventId]/seating/error.tsx
+1 apps/web/app/dashboard/[eventId]/vendors/[vendorId]/workspace/_components/picked-supplier-empty.tsx
+1 apps/web/app/error.tsx
+1 apps/web/app/papic/me/[token]/error.tsx
+1 apps/web/app/vendor-dashboard/_components/kit.tsx
+2 apps/web/app/vendor-dashboard/_components/set-two/read-failed.tsx
+1 apps/web/app/vendor-dashboard/_components/tool-page.tsx
+1 apps/web/app/vendor-dashboard/booking-fees/[orderId]/fee-body.tsx
+1 apps/web/app/vendor-dashboard/clients/[eventId]/cocktail/cocktail-body.tsx
+1 apps/web/app/vendor-dashboard/clients/[eventId]/production-sheet/production-sheet-body.tsx
+1 apps/web/app/vendor-dashboard/clients/[eventId]/seat-plan/seat-plan-body.tsx
+1 apps/web/app/vendor-dashboard/collections/_components/portfolio-sections.tsx
+1 apps/web/app/vendor-dashboard/contracts/[contractId]/contract-body.tsx
+1 apps/web/app/vendor-dashboard/customers/_components/clients-search.tsx
+1 apps/web/app/vendor-dashboard/error.tsx
+2 apps/web/app/vendor-dashboard/on-the-day/live/[eventId]/_components/papic-desk-body.tsx
+1 apps/web/app/vendor-dashboard/shop/_components/services-empty-card.tsx
+1 apps/web/app/vendor-invite/[slug]/_components/gown-look-landing.tsx

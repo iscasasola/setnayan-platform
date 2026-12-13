@@ -11,11 +11,24 @@
  * same 0–100 grid over the same metres (`roomBoxM`, `pctToWorldM`).
  */
 import { roomBoxM } from '@/lib/seat-plan-engine/geometry';
+import { hallSectionsOf, sectionBounds, trussesOf } from '@/lib/seat-plan-engine/venue-parts';
+
+/**
+ * 🏛 The venue parts the guest's map draws (drawing `seat_plan_venue_parts_2026-12-05`: sections "drawn in … the guest's
+ * map", the truss "drawn as a frame in … the guest's map"). Percent of the hall, like everything else on the map.
+ */
+export type YourSeatRoomParts = {
+  dividers: { at: number; open: boolean }[];
+  sections: { name: string; x0: number; x1: number }[];
+  trusses: { xPct: number; yPct: number; wPct: number; hPct: number }[];
+};
 
 export type YourSeatRoomShape = {
   w: number;
   d: number;
   stage: { xPct: number; yPct: number; wPct: number; hPct: number };
+  /** Absent or empty = the map as before. */
+  parts?: YourSeatRoomParts;
 };
 
 const num = (v: unknown): number | null => {
@@ -35,7 +48,17 @@ export function roomShapeOf(row: Record<string, unknown> | null | undefined): Yo
   const h = num(row.stage_h);
   if (x === null || y === null || w === null || h === null || w <= 0 || h <= 0) return null;
   const box = roomBoxM({ venue_width_m: num(row.venue_width_m), venue_length_m: num(row.venue_length_m) });
-  return { w: box.w, d: box.d, stage: { xPct: x, yPct: y, wPct: w, hPct: h } };
+  const sections = hallSectionsOf(row.hall_sections);
+  const trusses = trussesOf(row.trusses);
+  const parts: YourSeatRoomParts | undefined =
+    sections.dividers.length > 0 || trusses.length > 0
+      ? {
+          dividers: sections.dividers.map((dv) => ({ at: dv.at, open: dv.open })),
+          sections: sectionBounds(sections),
+          trusses: trusses.map((t) => ({ xPct: t.x, yPct: t.y, wPct: (t.widthM / box.w) * 100, hPct: (t.lengthM / box.d) * 100 })),
+        }
+      : undefined;
+  return { w: box.w, d: box.d, stage: { xPct: x, yPct: y, wPct: w, hPct: h }, ...(parts ? { parts } : {}) };
 }
 
 /** The 3D room's data, asked from the page — the endpoint `/venue` already polls, with the guest's own key. */

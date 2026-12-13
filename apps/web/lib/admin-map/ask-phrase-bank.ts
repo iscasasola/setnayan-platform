@@ -20,9 +20,10 @@
  * own address (`samePlace`).
  */
 
+import { adminMergedForward, adminViewForAddress } from '@/lib/admin/admin-pages';
 import type { AdminJob } from './scan-admin-jobs';
 import type { AdminRoute } from './scan-admin-routes';
-import { ASK_PLACES, ASK_VERBS, type AskDest, type AskIntent } from './ask-keywords';
+import { ASK_PLACES, ASK_VERBS, contentWords, type AskDest, type AskIntent } from './ask-keywords';
 
 export type BankEntry = {
   phrase: string;
@@ -65,9 +66,38 @@ export function samePlace(a: string, b: string, routes: readonly AdminRoute[]): 
   const follow = (href: string) => {
     const path = href.split(/[?#]/)[0] ?? href;
     const stub = routes.find((r) => r.kind === 'redirect' && r.path === path && r.redirectsTo);
-    return placeKey(stub && !href.includes('?') ? stub.redirectsTo! : href);
+    const hop = stub && !href.includes('?') ? stub.redirectsTo! : href;
+    // An old admin address the middleware forwards to its merged view (ADMIN REORG v7) IS that view — ⌘K opens the
+    // view itself since 6 Dec 2026 (it reads the live menu), so both spellings name one place.
+    const hopPath = hop.split(/[?#]/)[0] ?? hop;
+    const merged = adminMergedForward(hopPath, hop.slice(hopPath.length).split('#')[0] ?? '');
+    const at = merged ?? hop;
+    const hash = at.includes('#') ? at.slice(at.indexOf('#')) : '';
+    const bare = hash ? at.slice(0, at.length - hash.length) : at;
+    const view = adminViewForAddress(bare);
+    return placeKey(view ? `${view}${hash}` : at);
   };
   return follow(a) === follow(b);
+}
+
+/**
+ * The place a job opens: the view, on the job's own page, whose name its words say ("create free window" → Free
+ * windows, not the page's first view, Prices); else the place at the job's address. A page holds several views since
+ * ⌘K reads the live menu (6 Dec 2026). The ranker and the phrase bank both ask this, so they cannot disagree.
+ */
+export function jobHome<D extends AskDest>(job: AdminJob, dests: readonly D[], routes: readonly AdminRoute[]): D | undefined {
+  const home = dests.find((d) => d.source !== 'row' && samePlace(d.href, job.resolvedPath, routes));
+  if (!home) return undefined;
+  const homePath = home.href.split(/[?#]/)[0];
+  const one = (w: string) => w.replace(/s$/, '');
+  const jobWords = contentWords(job.phrase).map(one);
+  return (
+    dests.find((d) => {
+      if (d.source === 'row' || d.href.split(/[?#]/)[0] !== homePath) return false;
+      const lw = contentWords(d.label).map(one);
+      return lw.length > 0 && lw.every((w) => jobWords.includes(w));
+    }) ?? home
+  );
 }
 
 const CREATE_VERBS = Object.entries(ASK_VERBS).filter(([, i]) => i === 'create').map(([v]) => v);
@@ -110,7 +140,7 @@ export function buildPhraseBank<D extends AskDest>(
 
   // 2 · Jobs — every form-driven job, by its own phrase and with each synonym of a create verb.
   for (const job of jobs.filter((j) => j.fields.length > 0)) {
-    const host = dests.find((d) => d.source !== 'row' && samePlace(d.href, job.resolvedPath, routes));
+    const host = jobHome(job, dests, routes);
     if (!host) continue; // a job with no page the box offers cannot be expected anywhere
     add(job.phrase, host.href, 'job');
     const parts = jobObject(job);

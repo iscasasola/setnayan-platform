@@ -9,6 +9,7 @@
  */
 import type { EventTypeProfile, ProfileSetup } from '@/lib/event-type-profile';
 import { SETUP_CARD_IDS, type SetupCardId, type SetupView } from './setup-answers';
+import { otherRunScreens } from '@/lib/first-run-path';
 
 /**
  * Ordered screen ids for the generic onboarding flow. The 5 `EXP_AXES` (the
@@ -228,7 +229,15 @@ export function genericFlowScreens(input: {
    * guests" card. Absent = yesterday's engine list (a caller that never drew the screen).
    */
   needs?: { only: boolean; guestList: boolean } | null;
+  /**
+   * 🧭 THE GUIDED FIRST LOGIN (DECISION_LOG 2026-12-07; drawing `guided_first_login_2026-12-07` § Other types): a
+   * brand-new account's first event of any type but a wedding asks three questions — who or what · when · where —
+   * and its last one makes the event (`otherRunScreens`). Nothing else is walked: the needs screen, the setup cards,
+   * the quiz and the services step keep their defaults, each answered later where it is used.
+   */
+  run?: boolean;
 }): string[] {
+  if (input.run) return [...otherRunScreens(input.asksHonoree)];
   const typeSteps = [
     ...(input.asksHonoree ? ['honoree'] : []),
     ...(input.isAnniversary ? ['anchor'] : []),

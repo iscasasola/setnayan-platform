@@ -184,6 +184,9 @@ function exportedTables(routeSrc: string): Set<string> {
  * exporting the row is itself unsafe. These are answers, not debt.
  */
 const DELIBERATE_EXCLUSIONS: Record<string, string> = {
+  // ── added 2026-12-13 (per-event booking-fee waiver, migration 20271386054196) ──
+  booking_fee_event_waivers:
+    'An admin decision about an EVENT (no booking fee on it). waived_by_user_id is the ADMIN who set it, an actor stamp, not the subject of the row; nothing here was typed by or is about the exporting person. The same change is in admin_audit_log.',
   // ── added 2026-12-01 (maker card on file, migration 20271374141552) ──
   vendor_payment_cards:
     'A SHOP’s saved card for maker auto-renew (the shop’s, not the person’s): Maya’s ids, the last four and the type — never a card number. added_by is the actor who saved it. The shop sees it on the maker’s Toolkit page.',
@@ -245,6 +248,13 @@ const DELIBERATE_EXCLUSIONS: Record<string, string> = {
     'about the event’s shared list, not about that person: every host sees ' +
     'it in full in Studio › E-Gifts and guests see it on the gift page. ' +
     'Erasure nulls the stamp (AUTHOR_UUID_NULLS).',
+  // ── added 2026-12-05 with the table itself (Papic: featuring your shots, asked once) ──
+  papic_guest_share_choices:
+    'A GUEST\u2019s answer to \u201cCan the hosts feature your shots on their ' +
+    'event page?\u201d, keyed to the guest. Its only user column is ' +
+    '`answered_by_user_id` \u2014 which signed-in account pressed it, an actor ' +
+    'stamp. The answer itself is shown to the guest, and changed by them, in ' +
+    'the camera\u2019s settings. Erasure nulls the stamp (AUTHOR_UUID_NULLS).',
   // ── added 2026-10-02 with the tables themselves (the clashing-date flow) ──
   event_date_change_requests:
     'An EVENT\u2019s ask to its booked suppliers to move the date. Its only ' +
@@ -511,6 +521,8 @@ const KNOWN_GAPS: Record<string, string> = {
     'TODO(RA10173-backlog): target_user_id is the SUBJECT the two-admin motion is ABOUT — a decision record concerning them, which they are entitled to know exists.',
   vendor_admin_motions:
     'TODO(RA10173-backlog): target_user_id is the SUBJECT the vendor motion is ABOUT — same reasoning as admin_approval_requests.',
+  admin_view_as_sessions:
+    'TODO(RA10173-backlog): target_user_id is the SUBJECT an admin viewed as (View as, owner 11 Dec 2026). The person is emailed at each start, so they already know; the file does not yet list the sessions because the table is service-role only (no browser grant) and each row names the admin who looked — the same disclosure shape as admin_data_access_log, pending DPO review.',
   blocked_users: 'TODO(RA10173-backlog): the subject’s own block list — their stated preference.',
   chat_threads:
     'TODO(RA10173-backlog): thread metadata (counterparty, timestamps); message BODIES are already exported.',
@@ -676,7 +688,7 @@ const KNOWN_GAPS: Record<string, string> = {
 // Raised 68 → 69 on 2026-11-21, deliberately: vendor_push_tokens gained `user_id` (Mute this chat — whose phone a shop
 // device is), which makes it a subject table. Same decision as its twin push_subscriptions: device tokens are
 // credentials, export shape pending.
-const KNOWN_GAP_CEILING = 69;
+const KNOWN_GAP_CEILING = 70; // 70: admin_view_as_sessions (11 Dec 2026), raised deliberately — see its entry.
 
 // ── Tests ────────────────────────────────────────────────────────────────────
 

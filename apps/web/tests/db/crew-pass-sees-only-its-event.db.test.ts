@@ -4,7 +4,8 @@
  * "CREW JOIN THE SUPPLIER'S EVENT HUB BY QR — AND SEE ONLY THE EVENT HUB":
  *
  *   1. the shop's admin makes ONE crew QR for an event the shop is booked on — never a stranger's, never an event with
- *      no date — and its end is DERIVED (the midnight after the event's last day, Manila), whatever the client sends;
+ *      no date — and its end is DERIVED (06:00 the morning after the event's last day, Manila — The Day's close on the
+ *      one clock; B5, 9 Dec 2026, was the midnight before), whatever the client sends;
  *   2. a phone that scans it WAITS: it holds a pass that opens nothing until the admin Allows it, and it cannot Allow
  *      itself, write a pass directly, or read the crew QR;
  *   3. 🔒 AN ALLOWED CREW MEMBER READS NOTHING ELSE — not the event, its schedule, its guests, the shop's grants, other
@@ -167,10 +168,10 @@ test('1 · the admin makes ONE crew QR for a booked event; its end is derived, n
   F.token = r.rows[0]!.token;
   assert.match(F.token, /^[0-9a-f]{32}$/);
   const end = await db.query<{ ok: boolean }>(
-    `SELECT ends_at = (DATE '2099-12-19')::timestamp AT TIME ZONE 'Asia/Manila' AS ok FROM public.vendor_crew_codes WHERE token = $1`,
+    `SELECT ends_at = ((DATE '2099-12-19')::timestamp + interval '6 hours') AT TIME ZONE 'Asia/Manila' AS ok FROM public.vendor_crew_codes WHERE token = $1`,
     [F.token],
   );
-  assert.equal(end.rows[0]!.ok, true, 'the pass does not end at the midnight after the event (Manila)');
+  assert.equal(end.rows[0]!.ok, true, 'the pass does not end at 06:00 the morning after the event (Manila) — B5');
   // A second QR for the same (shop, event) is refused — ONE per event per shop.
   const again = await asUser(F.admin, () => db.query(`INSERT INTO public.vendor_crew_codes (vendor_profile_id, event_id) VALUES ($1, $2)`, [F.shop, F.event]));
   assert.ok('err' in again, 'a second crew QR was made for the same event');

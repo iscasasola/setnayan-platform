@@ -37,7 +37,7 @@
  * that holds the mark, then scrolls to it.
  */
 
-import { useCallback, useEffect, useRef } from 'react';
+import { Suspense, useCallback, useEffect, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
 import type { NavSlot } from '../../_lib/site-nav';
 import {
@@ -70,7 +70,15 @@ type HubPageProps = {
 
 /** THE ONE SHELL — the event page's tabs (`frame="page"`). */
 export function HubShell(props: HubPageProps) {
-  return <HubPageFrame {...props} />;
+  /* ⚡ Its own Suspense (walk fault B3, 9 Dec 2026): the frame reads the address (`useSearchParams`), which on the
+     statically rendered cached hub bails out to the nearest boundary — without this one, the page body's, so the whole
+     hub was drawn only in the browser. The frame draws nothing, so its fallback is nothing.
+     🛡 the-hub-body-never-bails-out.test.ts */
+  return (
+    <Suspense fallback={null}>
+      <HubPageFrame {...props} />
+    </Suspense>
+  );
 }
 
 /**

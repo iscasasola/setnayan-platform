@@ -1,11 +1,12 @@
 import { RoomFooter } from '../_components/room-footer';
+import { OpenMyInvitation } from '@/app/_components/door/open-my-invitation';
 import { EventHubHeaderBrand, EventSetnayanMarkLine } from '../_components/event-setnayan-mark';
 import { loadRoomLinks } from '../_lib/room-links.server';
 import { partDoorHidden } from '../_lib/part-door.server';
 import type { RoomLink } from '../_lib/room-links';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
-import { ArrowLeft, DoorOpen, MapPin, Users } from 'lucide-react';
+import { DoorOpen, MapPin, Users } from 'lucide-react';
 import { guestAvatarsEnabled } from '@/lib/venue-avatars';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { withSchemaRetry } from '@/lib/read-retry';
@@ -14,6 +15,8 @@ import { resolveProfile, surfaceEnabled } from '@/lib/event-type-profile';
 import { eventWordsFor } from '../_lib/event-words';
 import { eventNoun } from '@/lib/event-noun';
 import { fetchEntrance, type EntrancePos } from '@/lib/indoor-blueprint';
+import { readRoomShape } from '@/lib/your-seat-picture.server';
+import type { YourSeatRoomShape } from '@/lib/your-seat-room';
 import {
   eventOwnsCustomQrGuest,
   eventOwnsPakanta,
@@ -234,7 +237,8 @@ export default async function SeatPassPage({ params, searchParams }: Props) {
 
     // Table hit → stateless public table view (publication-gated below).
     const { rows: tables, failed: tablesFailed } = await readTables(admin, event.event_id);
-    const entrance = await fetchEntrance(admin, event.event_id);
+    // 🧊 The room's real shape with the entrance: the map draws the hall as it is, its tables to scale.
+    const [entrance, room] = await Promise.all([fetchEntrance(admin, event.event_id), readRoomShape(admin, event.event_id)]);
     if (tablesFailed) return <SeatCouldNotLoad event={event} slug={slug} roomLinks={roomLinks} />;
     const published = await guestsMaySeeSeatsFor(admin, event.event_id, { throwOnReadError: true });
 
@@ -255,6 +259,7 @@ export default async function SeatPassPage({ params, searchParams }: Props) {
         table={{ table_id: tableRow!.table_id, table_label: tables.find((x) => x.table_id === tableRow!.table_id)?.table_label ?? tableRow!.table_label }}
         tables={tables}
         entrance={entrance}
+        room={room}
       />
     );
   }
@@ -307,7 +312,7 @@ export default async function SeatPassPage({ params, searchParams }: Props) {
   }
 
   const { rows: tables, failed: tablesFailed } = await readTables(admin, event.event_id);
-  const entrance = await fetchEntrance(admin, event.event_id);
+  const [entrance, room] = await Promise.all([fetchEntrance(admin, event.event_id), readRoomShape(admin, event.event_id)]);
   // 🔌 A4-50: a failed table read is not "the floor plan is on its way" — same exit as the table view above.
   if (tablesFailed) return <SeatCouldNotLoad event={event} slug={slug} roomLinks={roomLinks} />;
 
@@ -319,6 +324,7 @@ export default async function SeatPassPage({ params, searchParams }: Props) {
       guest={guestRow}
       tables={tables}
       entrance={entrance}
+      room={room}
     />
   );
 }
@@ -404,6 +410,7 @@ async function PersonalPass({
   guest,
   tables,
   entrance,
+  room,
 }: {
   admin: ReturnType<typeof createAdminClient>;
   event: EventRow;
@@ -411,6 +418,8 @@ async function PersonalPass({
   guest: { guest_id: string; first_name: string | null; last_name: string | null };
   tables: EventTableRow[];
   entrance: EntrancePos;
+  /** 🧊 The room's real shape (`readRoomShape`); null = the plain 4:3 map. */
+  room: YourSeatRoomShape | null;
 }) {
   const firstName = (guest.first_name?.trim() || 'there') as string;
   // Who is throwing this event, in this event type's own word. Wedding →
@@ -456,12 +465,14 @@ async function PersonalPass({
 
   // Arrival signal — guest_checkins (RLS = couple/coordinator/admin) read via
   // the admin client. checked_in_at non-null ⇒ "arrived" copy in the bloom.
-  const { data: checkin } = await admin
+  // A refused read draws the plain "You're at <table>" line, which claims nothing.
+  const { data: checkin, error: checkinErr } = await admin
     .from('guest_checkins')
     .select('checked_in_at')
     .eq('event_id', event.event_id)
     .eq('guest_id', guest.guest_id)
     .maybeSingle();
+  if (checkinErr) console.error('[supabase-error] app/[slug]/seat/page.tsx · from:guest_checkins.select', checkinErr);
   const arrived = Boolean(checkin?.checked_in_at);
 
   const targetTableId = (assignment?.table_id as string | null) ?? null;
@@ -529,7 +540,7 @@ async function PersonalPass({
           ) : null}
         </header>
 
-        <WayfindingMap tables={tables} entrance={entrance} targetTableId={targetTableId} walk={1} />
+        <WayfindingMap tables={tables} entrance={entrance} targetTableId={targetTableId} room={room ?? undefined} walk={1} />
 
         {targetTable ? (
           <p className="flex items-center justify-center gap-2 text-center text-sm text-ink/65">
@@ -561,6 +572,7 @@ async function PublicTableView({
   table,
   tables,
   entrance,
+  room,
 }: {
   admin: ReturnType<typeof createAdminClient>;
   event: EventRow;
@@ -568,6 +580,8 @@ async function PublicTableView({
   table: { table_id: string; table_label: string };
   tables: EventTableRow[];
   entrance: EntrancePos;
+  /** 🧊 The room's real shape (`readRoomShape`); null = the plain 4:3 map. */
+  room: YourSeatRoomShape | null;
 }) {
   // Same earned gate as the personal pass above.
   const roomLinks = await loadRoomLinks({
@@ -650,7 +664,7 @@ async function PublicTableView({
           ) : null}
         </header>
 
-        <WayfindingMap tables={tables} entrance={entrance} targetTableId={table.table_id} walk={1} />
+        <WayfindingMap tables={tables} entrance={entrance} targetTableId={table.table_id} room={room ?? undefined} walk={1} />
 
         {occupants.length > 0 ? (
           <section className="rounded-2xl border border-ink/10 bg-cream p-5 sm:p-6">
@@ -798,13 +812,7 @@ function BackLink({ slug }: { slug: string }) {
   // cookie when the QR was scanned through it; this is just navigation.
   return (
     <div className="text-center">
-      <Link
-        href={`/${slug}`}
-        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md bg-ink/5 px-3 py-1.5 text-xs font-medium text-ink/70 hover:bg-ink/10 hover:text-ink"
-      >
-        <ArrowLeft aria-hidden className="h-3.5 w-3.5" strokeWidth={2} />
-        Back to your invitation
-      </Link>
+      <OpenMyInvitation slug={slug} />
     </div>
   );
 }

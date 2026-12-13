@@ -17,6 +17,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { Bell } from 'lucide-react';
 import { whenPageSettles } from '@/lib/when-page-settles';
+import { usePageArrived } from '@/lib/page-arrival';
 import { arranged, getServerSnapshot, getSnapshot, subscribe } from './notice-store';
 import { NoticeLine } from './notices';
 import { BY_ITS_OWN_WIDTH } from './notice-styles';
@@ -34,7 +35,9 @@ function usePageSettled(): boolean {
       setSettled(true);
     });
   }, [settled]);
-  return settled;
+  // …and the page it belongs to has ARRIVED (lib/page-arrival.ts): a question never lands over a page still entering.
+  const arrived = usePageArrived();
+  return settled && arrived;
 }
 
 export default function FloatingAskCard({ id }: { id: string }) {

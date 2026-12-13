@@ -34,7 +34,9 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const APP = join(HERE, '..', 'app');
 
 const SEAT_CAPTURE = join(APP, 'papic', 'actions.ts');
-const GUEST_CAPTURE = join(APP, 'api', 'papic', 'guest-capture', 'route.ts');
+// The guest route is thin now: its sign and record checks live in the guest lane, which
+// the route and the background-send landing (/api/papic/landed) both run.
+const GUEST_CAPTURE = join(HERE, 'papic-upload', 'guest-lane.server.ts');
 const WALL = join(HERE, 'live-wall.ts');
 
 const code = (p: string) => stripComments(readFileSync(p, 'utf8'));

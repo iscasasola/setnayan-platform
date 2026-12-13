@@ -79,8 +79,9 @@ function carriesItsEvent(call: string, file: string, allowShop: boolean): boolea
     if (!def) return false;
     expr = def[1]!;
   }
-  if (/`\/dashboard\/\$\{/.test(expr)) return true;
-  return allowShop && /supplierChatHref\(|['"`]\/vendor-dashboard/.test(expr);
+  // …or a lib/routes.ts builder that takes the event (A3, 6 Dec 2026: every message link is built).
+  if (/`\/dashboard\/\$\{/.test(expr) || /\broutes\.dashboard\.[\w.]+\(\s*[^)\s]/.test(expr)) return true;
+  return allowShop && /supplierChatHref\(|['"`]\/vendor-dashboard|\broutes\.vendorDashboard\./.test(expr);
 }
 
 const FILES = walk(join(WEB, 'app')).concat(walk(join(WEB, 'lib')));

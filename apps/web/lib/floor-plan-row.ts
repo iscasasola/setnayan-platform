@@ -17,6 +17,23 @@ function clampPct(v: unknown): number | null {
   return Math.max(0, Math.min(100, n));
 }
 
+/**
+ * 🚪 WHERE A PART IN EITHER ROOM MAY STAND, in percent of the hall canvas: -80..180. The second room (the cocktail
+ * area, the Foyer at Cale-Ice) can sit OUTSIDE the hall, below it at y past 100, and the owner (6 Dec 2026) wants *"the
+ * elements on a room can be dragged freely to another room"*. The cocktail room's centre, a cocktail booth, every venue
+ * part (`pctPlace` in seat-plan-engine/venue-parts.ts), a sign (`event_floor_signs` CHECK) and the speakers all keep to
+ * this one band. The stage, the dance floor and the entrance/service columns still clamp to the hall here (`clampPct`).
+ */
+export const PLACE_PCT = { min: -80, max: 180 } as const;
+export function clampPlacePct(n: number): number {
+  return Math.max(PLACE_PCT.min, Math.min(PLACE_PCT.max, n));
+}
+function placePct(v: unknown): number | null {
+  if (typeof v !== 'string' || v.length === 0) return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? clampPlacePct(n) : null;
+}
+
 /** Every column `saveFloorPlan` writes (but `updated_at`), from the posted fields — absent ones take their defaults. */
 export function floorPlanRowFrom(get: Get) {
   const stageX = clampPct(get('stage_x'));
@@ -57,15 +74,9 @@ export function floorPlanRowFrom(get: Get) {
   // Cocktail / waiting-area room — a second room on the same canvas. Its centre
   // clamps to a WIDER band than 0–100 so the room can dock just OUTSIDE a
   // reception wall (at the entrance door) without being snapped back on-canvas.
-  const clampCocktailCoord = (v: unknown): number | null => {
-    if (typeof v !== 'string' || v.length === 0) return null;
-    const n = Number(v);
-    if (!Number.isFinite(n)) return null;
-    return Math.max(-80, Math.min(180, n));
-  };
   const cocktailEnabled = get('cocktail_enabled') === 'true';
-  const cocktailX = clampCocktailCoord(get('cocktail_x'));
-  const cocktailY = clampCocktailCoord(get('cocktail_y'));
+  const cocktailX = placePct(get('cocktail_x'));
+  const cocktailY = placePct(get('cocktail_y'));
   const cocktailW = clampSize(get('cocktail_w'));
   const cocktailH = clampSize(get('cocktail_h'));
   const cocktailLabelRaw = get('cocktail_label');
@@ -165,8 +176,10 @@ export function seatPlanSettingsFrom(get: Get): Partial<{
   };
   const sp = flag('speakers_enabled');
   if (sp !== undefined) out.speakers_enabled = sp;
-  const sx = clampPct(get('speakers_x'));
-  const sy = clampPct(get('speakers_y'));
+  // 🔊 The speakers may stand in the second room (a foyer below the hall): the room band, never the hall's 0–100, or a
+  // speaker dragged into the foyer jumped back to the hall's wall on Save (7 Dec 2026).
+  const sx = placePct(get('speakers_x'));
+  const sy = placePct(get('speakers_y'));
   if (sx !== null && sy !== null) {
     out.speakers_x = sx;
     out.speakers_y = sy;

@@ -1,7 +1,7 @@
 /**
  * lib/hub-draft-stamp.ts — ONE NAME FOR ONE DRAFT STATE, so the Maker can prove its ↺ is the server's.
  *
- * ↺ AT ONCE (`lib/maker-drawn-undo.ts`, `lib/maker-undo-run.ts`): the Maker keeps a short list of the steps it DREW
+ * ↺ AT ONCE (`lib/maker-drawn-undo.ts`; its runner was deleted with the Maker's Undo, 10 Dec 2026): the Maker keeps a short list of the steps it DREW
  * itself, each with how to draw it backwards. A ↺ draws the top one at the press and sends a HELD undo — no whole-Maker
  * render, no new canvas page. That is only true while the server's newest step IS that step. Every draft answer carries
  * the stamp of the state it left (`stamp`), and the undo carries the stamp the Maker expects to find (`expect`); the

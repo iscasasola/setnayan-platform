@@ -106,7 +106,7 @@ export function planGivesLines(tierRaw: string | null | undefined, paywallOn: bo
       line: clientsKeptWords(tier) ?? 'Couldn’t read',
     },
     {
-      // 💾 Owner 2026-11-22 "FINAL LADDER": the plans ARE storage sizes — 50 MB · 1 GB · 50 GB · 256 GB · 1 TB (fixed 23 Nov), in the words
+      // 💾 Owner 2026-11-22 "FINAL LADDER": the plans ARE storage sizes — 50 MB · 1 GB · 50 GB · 250 GB · 750 GB (fixed 23 Nov; Pro 250 GB · Ultra 750 GB 8–9 Dec), in the words
       // `storageWords` prints everywhere else (decimal GB / TB).
       key: 'storage',
       title: 'Storage for your files',
@@ -167,6 +167,9 @@ export function bookingFeeRow(
       return due ? { line: 'Bills waiting', badge: due } : null;
     case 'not_sourced':
       return { line: 'Free when you bring the event first · every other booking carries the fee', badge: due };
+    // 🎉 An event whose fee an admin waived (owner 13 Dec 2026). Said only with an event in hand; the plan screen has none.
+    case 'event_waived':
+      return { line: 'No booking fee for this event', badge: due ?? { tone: 'ok', word: 'Waived' } };
     case 'unreadable':
       return { line: 'Couldn’t check your fee just now — nothing changed', badge: due };
     case 'launch_offer':

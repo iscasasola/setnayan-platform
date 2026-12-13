@@ -77,7 +77,7 @@ export const SUPPLIERS_B_FEATURES: readonly FeaturePageEntry[] = [
       'lib/supplier-qr-codes.ts',
       'app/vendor-dashboard/shop/promote/page.tsx',
       'app/vendor-dashboard/invite/page.tsx',
-      'app/vendor-dashboard/locked-qr/page.tsx',
+      'lib/legacy-redirects.ts', // the old /locked-qr address forwards to the issued ledger (consolidation Phase 3)
       'lib/booking-fee-gate.ts',
     ],
   },
@@ -143,7 +143,7 @@ export const SUPPLIERS_B_FEATURES: readonly FeaturePageEntry[] = [
     evidence: [
       'app/vendor-dashboard/shop/_components/verify-section.tsx',
       'app/vendor-dashboard/shop/_components/paper-upload-place.tsx',
-      'app/vendor-dashboard/verify/page.tsx',
+      'lib/legacy-redirects.ts', // the old /verify address forwards to Your details › Your documents (consolidation Phase 3)
       'lib/vendor-tier-caps.ts',
     ],
   },

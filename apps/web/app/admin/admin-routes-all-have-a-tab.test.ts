@@ -74,8 +74,9 @@ function opensARealPage(href: string): boolean {
 }
 
 test('ANCHOR — the walk found the admin tree', () => {
-  // A walk that finds nothing passes every assertion below.
-  assert.ok(ROUTES.length >= 110, `found only ${ROUTES.length} admin routes — the walk is wrong`);
+  // A walk that finds nothing passes every assertion below. The floor fell from 110 when consolidation Phase 3 (8 Dec
+  // 2026) moved 32 forwarding-only admin stubs into the one redirect list (`lib/legacy-redirects.ts`).
+  assert.ok(ROUTES.length >= 80, `found only ${ROUTES.length} admin routes — the walk is wrong`);
   assert.ok(URLS.has('/admin'), 'the /admin landing itself was not found');
   assert.ok(
     ROUTES.some((r) => r.file.endsWith('route.ts')),

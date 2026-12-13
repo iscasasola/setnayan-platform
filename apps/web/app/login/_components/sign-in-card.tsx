@@ -48,6 +48,7 @@ import { earlyGoogleFold, EARLY_FOLD_GIVE_BACK_MS } from '@/lib/google-address';
 import { envFlagEnabled } from '@/lib/env-flag';
 import { FormingMark } from '@/app/_components/auth/forming-mark';
 import { UseEmailFold } from '@/app/_components/auth/use-email-fold';
+import { passkeysOn } from '@/lib/auth/passkey-flag';
 
 const GOOGLE_DOOR_ON = envFlagEnabled(process.env.NEXT_PUBLIC_OAUTH_GOOGLE_ENABLED);
 
@@ -73,6 +74,18 @@ const DesktopOAuthButtons = dynamic(() =>
 const NativeOAuthButtons = dynamic(() =>
   import('@/app/_components/native-oauth-buttons').then((m) => m.NativeOAuthButtons),
 );
+/*
+  🔐 THE CODE STEP (two-step sign-in, plan #8879 § 3.5; drawing P4): only an account with an authenticator ever sees it,
+  so it is fetched only then — never on the first load of the pages this card rides on.
+*/
+const CodeStep = dynamic(() => import('./code-step').then((m) => m.CodeStep), { ssr: false });
+/*
+  🫆 SIGN IN WITH FACE ID (passkeys, plan #8879 § 5.3; drawing P6): behind its switch (`NEXT_PUBLIC_PASSKEYS_ENABLED`,
+  default off). Off, it is never fetched; on, it is fetched after the card and draws itself only on a device with
+  Face ID / a fingerprint. The desktop app's card never draws it (its web view has no passkey entitlement).
+*/
+const PASSKEYS_ON = passkeysOn();
+const FaceIdSignIn = dynamic(() => import('./face-id-sign-in').then((m) => m.FaceIdSignIn), { ssr: false });
 
 export type SignInCardProps = {
   /** Post-sign-in destination. '/' lets the action route by account_type. */
@@ -85,6 +98,8 @@ export type SignInCardProps = {
   nativeOAuth?: boolean;
   /** Route-only status banners; null/absent on the marketing overlay. */
   errorMessage?: string | null;
+  /** 🍎 A machine code under the banner for a Google / Apple sign-in that failed (lib/oauth-failure.ts). */
+  errorDetail?: string | null;
   /** Route-only: the door the account uses, from ?provider= (the in-place action carries its own). */
   provider?: KnownProvider | null;
   justSignedUpEmail?: string | null;
@@ -135,6 +150,7 @@ export function SignInCard({
   desktopOAuth,
   nativeOAuth = false,
   errorMessage = null,
+  errorDetail = null,
   provider = null,
   justSignedUpEmail = null,
   readyEmail = null,
@@ -187,11 +203,13 @@ export function SignInCard({
 
   // Success is reported by the ACTION, not by the click — a submit that never
   // reached the server must never look like a sign-in.
+  // 🔐 An account with an authenticator is not signed in yet: the card turns into "Enter your code" first.
+  const owesCode = inPlace && state.attempt > 0 && state.ok && Boolean(state.secondStep);
   useEffect(() => {
-    if (state.attempt > 0 && state.ok && onSignedIn) {
+    if (state.attempt > 0 && state.ok && !state.secondStep && onSignedIn) {
       onSignedIn(state.landing ?? null);
     }
-  }, [state.attempt, state.ok, state.landing, onSignedIn]);
+  }, [state.attempt, state.ok, state.secondStep, state.landing, onSignedIn]);
 
   // One banner slot, two sources: the /login route's `?error=` and the in-place
   // action's returned message. They can never both apply — the route surface
@@ -211,6 +229,9 @@ export function SignInCard({
   const shownError = humanAuthError(inPlace ? state.error : errorMessage);
   // Only meaningful beside a refusal; a stale ?provider= without an error is ignored.
   const shownProvider: KnownProvider | null = shownError ? (inPlace ? state.provider : provider) : null;
+
+  // The code step replaces the whole card, in place (P4). Its success is the sign-in's success.
+  if (owesCode && onSignedIn) return <CodeStep onDone={() => onSignedIn(state.landing ?? null)} />;
 
   return (
     <>
@@ -287,6 +308,11 @@ export function SignInCard({
               name the button — and, on the phone shell where the buttons are
               hidden, where to find one. Never "wrong password". */}
           {shownProvider ? <> {providerNextStep(shownProvider, showOAuth)}</> : null}
+          {!inPlace && errorDetail ? (
+            <small className="mt-1 block opacity-70" data-sign-in-detail="">
+              Details: {errorDetail}
+            </small>
+          ) : null}
         </p>
       ) : null}
 
@@ -331,6 +357,9 @@ export function SignInCard({
           <span className="hr-si-banner-em">{readyEmail}</span>.
         </p>
       ) : null}
+
+      {/* 🫆 Face ID on top, above Google · Apple · Use email (P6). Only where it can work. */}
+      {PASSKEYS_ON && !desktopOAuth ? <FaceIdSignIn next={next} /> : null}
 
       {/* OAuth above the email form — same placement + components as before.
           Shell-gated by the caller; desktop gets the loopback variant, the

@@ -307,6 +307,13 @@ export function seatPlanHeadline(input: {
 }
 
 /**
+ * 👆 THE ONE PICK HINT (owner 10 Dec 2026, *"i picked miguel cruz and then tapped table 1, it did not move"*): while a
+ * guest is picked, a press on a table seats them at its next free chair and a press on a chair seats them there — and
+ * every place that says so says it in these same words (the dock's line, the pill over the thumb row, the picked row).
+ */
+export const SEAT_PICK_HINT = 'tap a table or a chair';
+
+/**
  * NO DRAG ON A PHONE (owner 2026-10-01: "tap → one dropdown → done; drag stays
  * on desktop"). Below 768 px a press on a table, an element, a booth or a sign
  * is a TAP — it selects (or seats the picked guest) — and never moves anything;
@@ -314,6 +321,23 @@ export function seatPlanHeadline(input: {
  */
 export function planPress(isPhone: boolean): 'tap' | 'drag' {
   return isPhone ? 'tap' : 'drag';
+}
+
+/**
+ * 📐 A ROOM PART'S ↘ GRIP RESIZES, ON A PHONE TOO (owner 10 Dec 2026, *"dance floor and stage can be resized"* → *"look at
+ * the browser. try to resize it"*: on a phone the grip was drawn but dead — `planPress` said 'tap' — so the press fell
+ * through to the body and MOVED the floor). The grip is the exception to "no drag on a phone": it changes the size and
+ * never the place. Positions are the part's CENTRE in % of the room, so the centre moves by half the change and the
+ * top-left corner stays exactly where it was. Width 4–96 %, depth 3–96 %.
+ */
+export function resizeFromCorner(
+  start: { x: number; y: number; w: number; h: number },
+  dW: number,
+  dH: number,
+): { x: number; y: number; w: number; h: number } {
+  const w = Math.max(4, Math.min(96, start.w + dW));
+  const h = Math.max(3, Math.min(96, start.h + dH));
+  return { x: start.x + (w - start.w) / 2, y: start.y + (h - start.h) / 2, w, h };
 }
 
 /**

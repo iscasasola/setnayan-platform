@@ -39,6 +39,7 @@ import {
 import { DISCOVER_HREF } from '@/lib/discover-href';
 import { PEOPLE_GROUPS_HREF, peopleViewHref, pickedPeopleHref } from '@/lib/people-views';
 import { personHref } from '@/lib/people-person-link';
+import { legacyRedirectTarget } from './legacy-redirects';
 
 (globalThis as unknown as { React: unknown }).React = React;
 
@@ -101,13 +102,11 @@ test('3 · the old pages forward to Home\'s sections, every parameter kept', () 
   );
   assert.equal(forwardToHome('memories', { tab: 'vendors' }), '/dashboard?seg=memories&tab=vendors');
   assert.equal(forwardToHome('people', { seg: 'shop', view: 'alaga' }), '/dashboard?seg=people&view=alaga', 'a stray seg= hijacked the forward');
-  for (const [file, seg] of [
-    ['app/dashboard/(account)/people/page.tsx', 'people'],
-    ['app/dashboard/(account)/library/page.tsx', 'memories'],
-  ] as const) {
-    assert.match(src(file), new RegExp(`redirect\\(forwardToHome\\('${seg}', await searchParams\\)\\)`), `${file} no longer forwards to Home`);
-  }
-  assert.match(src('app/dashboard/(account)/samahan/page.tsx'), /redirect\(`\/dashboard\?seg=people&view=samahan/, '/dashboard/samahan no longer goes straight to Home › People › Groups');
+  // The three old pages are rows of the one redirect list since consolidation Phase 3 (8 Dec 2026), not stub pages;
+  // the list forwards through the same `forwardToHome`.
+  assert.equal(legacyRedirectTarget('/dashboard/people', '?view=requests&error=fence&person=S89U-ABCDEFGHJK&person=x'), '/dashboard?seg=people&view=requests&error=fence&person=S89U-ABCDEFGHJK', '/dashboard/people no longer forwards to Home');
+  assert.equal(legacyRedirectTarget('/dashboard/library', '?tab=vendors'), '/dashboard?seg=memories&tab=vendors', '/dashboard/library no longer forwards to Home');
+  assert.match(legacyRedirectTarget('/dashboard/samahan') ?? '', /^\/dashboard\?seg=people&view=samahan/, '/dashboard/samahan no longer goes straight to Home › People › Groups');
   // The People addresses every People door asks for.
   const g = { showConnections: true, showDependents: true };
   assert.equal(PEOPLE_GROUPS_HREF, '/dashboard?seg=people&view=samahan');
@@ -124,6 +123,8 @@ const MAY_NAME_OLD = new Set([
   'lib/appearance.ts',
   'lib/stay-ratchet.navigation.ts',
   'app/dev/bar-lab/[[...path]]/page.lab.tsx',
+  // The one redirect list: since consolidation Phase 3 (8 Dec 2026) it holds the old People / Memories forwards.
+  'lib/legacy-redirects.ts',
 ]);
 
 test('3b · no code links the old People or Memories address — every door lands on Home', () => {

@@ -42,7 +42,6 @@ export type Screen = { route: string; area: string; redirectsTo: string | null }
 export const AREA_RULES: ReadonlyArray<{ to: Bucket; area?: string; re: RegExp; why: string }> = [
   { to: 'labs', area: 'internal', re: /^\/(dev|demo-capture)(\/|$)/, why: 'builder labs: sample data, not a person’s page' },
   { to: 7, re: /^\/vendor-dashboard\/spaces(\/|$)/, why: 'Spaces (halls, rooms, rentables)' },
-  { to: 7, re: /^\/dashboard\/\[eventId\]\/plan3d(\/|$)/, why: 'the 3D plan' },
   { to: 7, re: /^\/\[slug\]\/venue(\/|$)/, why: 'the guest’s venue walk (map)' },
   { to: 7, re: /^\/(pa3d|3d_plan)(\/|$)/, why: 'the 3D plan’s public doors' },
   { to: 7, re: /^\/for-coordinators(\/|$)/, why: 'the coordinator front door' },

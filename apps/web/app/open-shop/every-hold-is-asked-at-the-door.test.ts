@@ -177,8 +177,11 @@ test('a venue opened before this fix — only its room missing — is held, and 
 
 test('the pin left the door — and a shop opened without it is never a dead end', () => {
   // The door: the city is asked and written; the pin is not asked, and no address is made up from the city.
-  assert.doesNotMatch(WIZARD, /<CityPin\b|name="hq_address"|hq_latitude/, 'the map pin is back on the sign-up door');
-  assert.match(WIZARD, /name="location_city"/, 'the door no longer asks the city');
+  // 🔁 8 Dec 2026 (DECISION_LOG 2026-12-08, “WHERE ARE YOU LOCATED?”): the located CityPin asks the place at the door; the wizard posts none of its fields itself,
+  // and CityPin posts the city only once confirmed — and an address only for an address or a pin, never an area's words.
+  assert.match(WIZARD, /<CityPin\s+key=\{restoredPlace \?\? 'typed'\}\s+located\b/, 'the door no longer asks the place');
+  assert.doesNotMatch(WIZARD, /name="(?:location_city|hq_address|hq_latitude)"/, 'the wizard posts a place field of its own');
+  assert.match(read('app/open-shop/_components/city-pin.tsx'), /located && confirmed && !areaAsk && address\.trim\(\) \? <input type="hidden" name="hq_address"/);
   assert.match(ACTIONS, /formData\.get\('location_city'\)/);
   assert.match(ACTIONS, /if \(locationCity\) patch\.location_city = locationCity;/);
   assert.doesNotMatch(ACTIONS, /hq_address[^;]*locationCity|locationCity[^;]*hq_address/, 'an address is made up from the city');

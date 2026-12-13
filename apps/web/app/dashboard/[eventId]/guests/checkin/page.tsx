@@ -330,7 +330,7 @@ export default async function CheckinDeskPage({ params }: Props) {
       <header className="mt-3 space-y-1">
         {/* The door crew's own page again (F2): the Guest list's parts row is
             gone, so the desk is never drawn inside it and keeps its <h1>. */}
-        <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
+        <h1 data-page-name="" className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
           <QrCode className="h-6 w-6 text-terracotta" /> Check-in desk
         </h1>
         <p className="text-sm text-ink/60">

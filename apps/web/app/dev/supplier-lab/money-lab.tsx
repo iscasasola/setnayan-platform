@@ -67,9 +67,9 @@ function labWallet(state: string | undefined): ShopWallet {
 /** Lab fixture (dev-only route): the couple's three Papic packs as the shop sheet reads them. A real page reads
  *  `platform_retail_catalog_v2` + `papic_pass_tiers` — these mirror the 2026-11-04 sheet and are never charged. */
 const LAB_SHOP_PACKS: readonly ShopPapicPack[] = [
-  { code: 'PAPIC_GUEST_150', title: 'Papic 150', credits: 150, pricePhp: 99 },
-  { code: 'PAPIC_GUEST_1K', title: 'Papic 1000', credits: 1000, pricePhp: 499 }, // gitleaks:allow — catalog service_code
-  { code: 'PAPIC_GUEST', title: 'Papic 3000', credits: 3000, pricePhp: 999 },
+  { code: 'PAPIC_GUEST_150', title: 'Papic Small', credits: 150, pricePhp: 99 },
+  { code: 'PAPIC_GUEST_1K', title: 'Papic Medium', credits: 1000, pricePhp: 499 }, // gitleaks:allow — catalog service_code
+  { code: 'PAPIC_GUEST', title: 'Papic Large', credits: 3000, pricePhp: 999 },
 ];
 
 function labSheet(open: string, wallet: ShopWallet): ShopWalletSheetData {

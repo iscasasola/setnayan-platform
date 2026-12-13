@@ -42,6 +42,7 @@ import { loveStoryPartners } from '@/lib/love-story-moments';
 import type { ArtKitView } from '@/lib/art-kits';
 import { KitSlot } from './kit-piece';
 import { DetailsBigDate, DetailsCard } from './event-details-styles';
+import { ProgramUnreadableLine } from './program-unreadable-line';
 
 /**
  * Dispatch on widget_type to render the right widget. Owns the per-widget
@@ -70,6 +71,8 @@ type HideableWidgetProps = {
   /** Null on an event type without sides — no side is rendered at all. */
   sideLabel: string | null;
   scheduleBlocks: ScheduleBlockRow[];
+  /** The program read FAILED (`readPublicSchedule`): the schedule says so instead of drawing nothing. */
+  scheduleUnreadable?: boolean;
   /**
    * ✉ The invitation's chapters (plan §11c, Step 5) — Details › Schedule lists them, each with its time and venue or
    * "Venue TBA", and only the moments inside them marked Visible to guests. `null`/empty = the public moments as before.
@@ -127,6 +130,7 @@ function HideableWidgetBody({
   guest,
   sideLabel,
   scheduleBlocks,
+  scheduleUnreadable = false,
   invitationChapters = null,
   isLive,
   scheduleEstimated = false,
@@ -249,6 +253,8 @@ function HideableWidgetBody({
       // Event Hub shows every moment; the truncate-to-3 + "All N moments"
       // toggle stays available in `ScheduleWidget` for surfaces that still
       // want it, this one just no longer asks for it.
+      // 📋 A failed program read says so on Details › Schedule (#8907 review 2) — never "nothing planned".
+      if (!isLive && scheduleUnreadable) return <ProgramUnreadableLine />;
       return !isLive && (scheduleBlocks.length > 0 || (invitationChapters?.length ?? 0) > 0) ? (
         <ScheduleWidget
           blocks={scheduleBlocks}

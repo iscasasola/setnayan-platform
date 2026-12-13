@@ -62,7 +62,7 @@ test('🕐 THE DAY IS MANILA’S DAY, and the boundary is not off by eight hours
   // The wedding day itself.
   const day = resolveArrivalAction({ ...BASE, rsvpStatus: 'attending', today: '2026-12-18', hasPass: true });
   assert.equal(day?.kind, 'day-of');
-  assert.equal(day?.label, 'Show your ticket'); // 🎫 owner 2026-09-29: it is a ticket
+  assert.equal(day?.label, 'Show my QR'); // 🎫 owner 2026-12-07 (drawing C2): the strip's button says what it shows
   // After.
   assert.equal(resolveArrivalAction({ ...BASE, rsvpStatus: 'attending', today: '2026-12-19' })?.kind, 'after');
 

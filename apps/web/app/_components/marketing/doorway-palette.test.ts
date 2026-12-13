@@ -60,7 +60,7 @@ const SHELLED = join(APP, '(shell)');
 
 const CSS = readFileSync(resolve(APP, 'globals.css'), 'utf8');
 
-/** Same eight as `doorway-invariants.test.ts`, plus the kit they share. */
+/** The doorways of `doorway-invariants.test.ts`, plus the kit they share. */
 const DOORWAYS = [
   'papic',
   'panood',
@@ -68,7 +68,6 @@ const DOORWAYS = [
   'pa3d',
   'palogo',
   'alaala',
-  'patiktok',
   'setnayan-ai',
 ] as const;
 

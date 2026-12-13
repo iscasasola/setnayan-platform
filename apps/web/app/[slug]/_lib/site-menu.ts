@@ -32,6 +32,9 @@ export const SITE_MENU_ANCHORS = {
   me: 'site-me',
 } as const;
 
+/** 📺 Where the stream stands on Live — the "Watch the event live" card's one landing (walk fault F1, 8 Dec 2026). */
+export const SITE_WATCH_LIVE_ANCHOR = 'site-watch-live';
+
 export type SiteMenuTabKey = keyof typeof SITE_MENU_ANCHORS;
 
 /**

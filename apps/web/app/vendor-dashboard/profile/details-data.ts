@@ -26,7 +26,9 @@ import {
   verificationSubmitMissing,
   type DocUploadMap,
 } from '@/lib/vendor-verification';
-import { fetchVendorBranches, fetchBranchFeePhp, branchAutoRadiusKm, type VendorBranchView } from '@/lib/vendor-branches';
+import { fetchVendorBranches, fetchBranchFeePhp, branchRequestOf, type VendorBranchView } from '@/lib/vendor-branches';
+import { BRANCH_PAPER_SLOTS, branchPapersComplete } from '@/lib/vendor-branch-papers';
+import type { InlineDocsPayload } from '../shop/inline-docs-actions';
 import { fetchPlatformSettings } from '@/lib/platform-settings';
 import { openRailDetails } from '@/lib/payment-channels';
 import { isTierAtLeast, canBuyExtraBranches } from '@/lib/vendor-tier-caps';
@@ -137,11 +139,16 @@ export type DetailsData = {
     reachKm: number;
     innerRadiusKm: number | null;
     outerRadiusKm: number | null;
-    branches: VendorBranchView[];
+    /** Null when the branches could not be read — said as such, never as "no branches". */
+    branches: VendorBranchView[] | null;
     /** The live `vendor_additional_branch` price; null when unread or not sold to this shop — no figure shown. */
     branchFeePhp: number | null;
-    branchAutoRadius: number;
     branchPay: PayInfo;
+    /** 🏬 The main shop is verified (`verification_state`), so a branch may be added (owner 8 Dec 2026); null when unread. */
+    shopVerified: boolean | null;
+    vendorProfileId: string;
+    /** The open branch request's own papers, in the upload place's shape; undefined when unread, null when none. */
+    branchRequestPapers: InlineDocsPayload | null | undefined;
     /** Verified — an unverified shop's 0 km says why. */
     isVerified?: boolean;
     /** The plan was read (false → Where you work says so, never a false 0 km). */
@@ -240,9 +247,13 @@ export async function loadDetailsData(
     return null;
   });
   const branchesRead = fetchVendorBranches(supabase, vendorId, createAdminClient()).catch((err) => {
+    // Refused, the manager says it could not read them — never "no extra branches yet".
     logQueryError('VendorDetails.branches', err, { vendorId });
-    return [] as VendorBranchView[];
+    return null;
   });
+  // 🏬 The ONE open branch request's own papers (owner 8 Dec 2026), read through the shop's own RLS read of
+  // `vendor_branch_papers` once the branches are in — the upload place draws them in branch mode.
+  const branchRequestPapersRead = branchesRead.then((bs) => (bs ? readBranchRequestPapers(supabase, bs) : undefined));
   const branchPayRead = (async () => {
     const own = await ownRead;
     let branchFeePhp: number | null = null;
@@ -296,7 +307,7 @@ export async function loadDetailsData(
   // Never throws: an unread list is logged where it is read and comes back `null` (the notes then wait for the save).
   const fairWordsRead = loadClaimWordsFor(vendorId);
 
-  const [own, businessStartDate, app, logo, vocab, openCorrections, suggestion, branches, { branchFeePhp, branchPay }, pay, deepSearch, lastDeepSearch, fairWords] =
+  const [own, businessStartDate, app, logo, vocab, openCorrections, suggestion, branches, { branchFeePhp, branchPay }, pay, deepSearch, lastDeepSearch, fairWords, branchRequestPapers] =
     await Promise.all([
       ownRead,
       startDateRead,
@@ -311,6 +322,7 @@ export async function loadDetailsData(
       deepSearchRead,
       lastDeepSearchRead,
       fairWordsRead,
+      branchRequestPapersRead,
     ]);
   const fromInvite = (await inviteRead) !== null;
   const canonicalLabels = await serviceLabelsRead;
@@ -414,7 +426,7 @@ export async function loadDetailsData(
     docsTotal: REQUIRED_DOC_SLOT_KEYS.size,
     branch: {
       city: profile.location_city ?? null,
-      branchLocations: 1 + branches.filter((b) => b.status === 'active').length,
+      branchLocations: 1 + (branches ?? []).filter((b) => b.status === 'active').length,
       tier,
       hqLat: profile.hq_latitude ?? null,
       hqLng: profile.hq_longitude ?? null,
@@ -424,10 +436,12 @@ export async function loadDetailsData(
       outerRadiusKm: own.outer_radius_km ?? null,
       branches,
       branchFeePhp,
-      branchAutoRadius: branchAutoRadiusKm(),
       branchPay,
       isVerified,
       tierMeasured: ownMeasured,
+      shopVerified: ownMeasured ? own.verification_state === 'verified' : null,
+      vendorProfileId: vendorId,
+      branchRequestPapers,
     },
     pay,
     deepSearch,
@@ -437,5 +451,42 @@ export async function loadDetailsData(
     progress,
     fromInvite,
     hasLogo: Boolean(profile.logo_url),
+  };
+}
+
+/**
+ * 🏬 The open branch request's papers, in the ONE upload place's shape (`PaperUploadPlace`, branch mode). Its two
+ * slots only; editable while a draft or sent back; the branch's confirmed address rides as `registered_address`, so
+ * the pin card closes once the permit's address is the branch's. `undefined` = the read failed (said as such).
+ */
+async function readBranchRequestPapers(
+  supabase: SupabaseClient,
+  branches: VendorBranchView[],
+): Promise<InlineDocsPayload | null | undefined> {
+  const request = branchRequestOf(branches);
+  if (!request) return null;
+  const { data, error } = await supabase
+    .from('vendor_branch_papers')
+    .select('doc_uploads')
+    .eq('branch_id', request.branch_id)
+    .maybeSingle();
+  if (error) {
+    logQueryError('VendorDetails.branchPapers', error, { branchId: request.branch_id });
+    return undefined;
+  }
+  const docMap = (((data as { doc_uploads?: unknown } | null)?.doc_uploads ?? {}) as DocUploadMap) ?? {};
+  const waiting = request.review_state === 'waiting';
+  return {
+    applicationId: null,
+    status: waiting ? 'pending_review' : 'draft',
+    editable: !waiting,
+    docMap,
+    seedDisplayUrls: {},
+    vendorComplete: BRANCH_PAPER_SLOTS.filter((k) => Boolean((docMap as Record<string, { r2_key?: unknown } | undefined>)[k]?.r2_key)).length,
+    vendorTotal: BRANCH_PAPER_SLOTS.length,
+    allComplete: branchPapersComplete(docMap),
+    registrationNumberRaw: null,
+    registrationNumberNeedsReview: false,
+    identityValues: { registered_address: request.branch_address ?? null },
   };
 }

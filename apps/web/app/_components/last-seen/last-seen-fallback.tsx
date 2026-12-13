@@ -88,7 +88,8 @@ export function LastSeenView({
   phase: LastSeenPhase;
 }) {
   return (
-    <div data-last-seen-view={phase}>
+    // `data-page-copy`: the kept page — the fresh one replaces it in place, never a second fade (lib/page-arrival.ts § 3).
+    <div data-last-seen-view={phase} data-page-copy="">
       <LastSeenMark phase={phase} savedAt={savedAt} />
       <div
         inert

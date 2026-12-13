@@ -40,6 +40,7 @@ import { Sheet } from '@/app/_components/sheet';
 import { SwitchRow } from '@/app/_components/form-row';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { saveReceptionDesign, dismissRoomSuggestion } from '../../actions';
+import { SheetGroup } from '@/app/_components/sheet-groups';
 
 /**
  * The accents the ROOM DRAWS — the reception attributes `VenueDecor` reads (`sel` / `selAll` over these pairs). A zone
@@ -318,9 +319,9 @@ export function AccentsSheet({
             </button>
           </div>
         ))}
-        <h3 className="pt-2 text-xs font-semibold uppercase tracking-wide text-ink/50">In the 3D room</h3>
+        <SheetGroup name="In the 3D room" first />
         {ROOM_ACCENTS.filter(([part]) => venueZoneApplies(venueSetting, part)).map(([p, a]) => row(p, a, true))}
-        <h3 className="pt-5 text-xs font-semibold uppercase tracking-wide text-ink/50">For your concept and suppliers</h3>
+        <SheetGroup name="For your concept and suppliers" />
         <p className="pb-1 text-xs text-ink/55">Not drawn in 3D — they shape your concept image and what your suppliers see.</p>
         {CONCEPT_CHOICES.filter(([part]) => venueZoneApplies(venueSetting, part)).map(([p, a]) => row(p, a, false))}
         {elsewhere ? <p className="pt-2 text-xs text-ink/60">{elsewhere}</p> : null}

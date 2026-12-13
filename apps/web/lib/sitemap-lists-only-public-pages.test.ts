@@ -193,9 +193,11 @@ test('every page the sitemap advertises is a page, not a redirect', async () => 
       `${mwPaths.length} middleware equality redirect(s) [${mwPaths.join(', ')}], and the legacy map`,
   );
   // Prove each reader can see what it is reading — a blind reader passes silently.
-  assert.ok(configSources.length >= 8, `only ${configSources.length} next.config redirect sources read`);
+  // 6 Dec 2026 (B4): next.config keeps one admin redirect; every public forward is in the legacy map, read below.
+  assert.ok(configSources.length >= 1, `only ${configSources.length} next.config redirect sources read`);
+  assert.equal(legacyRedirectTarget('/how-it-works', ''), '/features', 'the legacy map no longer forwards /how-it-works');
   assert.ok(mwPaths.includes('/explore/compare'), 'the middleware reader no longer sees the bare /explore/compare 307');
-  assert.ok(configSources.some((r) => r.test('/how-it-works')), 'the next.config reader no longer matches /how-it-works');
+  assert.ok(configSources.some((r) => r.test('/admin/vendors/verification')), 'the next.config reader no longer matches its one row');
 
   const bad: string[] = [];
   for (const p of paths) {

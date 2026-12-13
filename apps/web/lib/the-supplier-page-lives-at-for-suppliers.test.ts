@@ -18,6 +18,7 @@
  * RED — `permanent: false`; destination '/vendors'; restoring a
  * `href="/vendors"` in reskin-footer.tsx; the sitemap path; the canonical.
  */
+import { legacyRedirectTarget } from './legacy-redirects';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -27,12 +28,10 @@ const WEB = join(__dirname, '..');
 const read = (rel: string) => readFileSync(join(WEB, rel), 'utf8');
 
 test('/vendors and /for-vendors are PERMANENT redirects straight to /for-suppliers', () => {
+  // 6 Dec 2026 (B4): both are rows of the one middleware list (308, permanent), not next.config rules.
   const config = read('next.config.ts');
   for (const source of ['/vendors', '/for-vendors']) {
-    const rule = new RegExp(
-      `\\{\\s*source:\\s*'${source}',\\s*destination:\\s*'/for-suppliers',\\s*permanent:\\s*true\\s*\\}`,
-    );
-    assert.match(config, rule, `${source} must be a permanent redirect to /for-suppliers`);
+    assert.equal(legacyRedirectTarget(source), '/for-suppliers', `${source} must be a permanent redirect to /for-suppliers`);
   }
   assert.doesNotMatch(
     config,

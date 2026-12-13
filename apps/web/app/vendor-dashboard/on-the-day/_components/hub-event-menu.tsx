@@ -32,6 +32,16 @@ const HUB_SEGMENT_HINT: Readonly<Record<HubSegment, string>> = {
   crew: 'Phones on the day · the crew QR',
   pages: 'Guests · seats · schedule — the hosts’ own',
 };
+/**
+ * ✍ Live walk M10 (9 Dec 2026): the Pages hint says what opens. Guests · seats · schedule open only to a shop that RUNS
+ * the event (`runHref`, `pagesBody`'s "run" rows); a booked-only shop sees its event card and its own service's pages
+ * (`forYourServicePages`), so the hint says that — never a promise of pages it does not draw.
+ */
+export const HUB_PAGES_HINT_BOOKED = 'Their event card and your service’s pages · view only';
+export function hubSegmentHint(seg: HubSegment, selected: Pick<HubEvent, 'runHref'> | null): string {
+  if (seg === 'pages' && !selected?.runHref) return HUB_PAGES_HINT_BOOKED;
+  return HUB_SEGMENT_HINT[seg];
+}
 
 /** Past this many events the open list gets its search row (the prototype's "Find an event"). */
 const SEARCH_FROM = 8;
@@ -85,7 +95,7 @@ export function HubEventMenu({
     const needle = q.trim().toLowerCase();
     const views: PickOption[] = needle
       ? []
-      : HUB_SEGMENTS.map((s) => ({ key: `${VIEW}${s}`, label: HUB_SEGMENT_LABEL[s], group: 'Show', hint: HUB_SEGMENT_HINT[s] }));
+      : HUB_SEGMENTS.map((s) => ({ key: `${VIEW}${s}`, label: HUB_SEGMENT_LABEL[s], group: 'Show', hint: hubSegmentHint(s, selected) }));
     return [
       ...views,
       ...events
@@ -97,7 +107,7 @@ export function HubEventMenu({
           hint: [hubDayWords(e.date) ?? 'Date not set yet', hubRoleWords(e)].join(' · '),
         })),
     ];
-  }, [events, q, today]);
+  }, [events, q, today, selected]);
 
   if (events.length === 0) return null;
   // `Hub · <view> · <event>` — the page word never truncates; the event's name gives first (the date is in the ⓘ).

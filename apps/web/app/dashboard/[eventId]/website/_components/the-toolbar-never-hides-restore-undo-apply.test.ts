@@ -1,4 +1,7 @@
 /**
+ * 🔁 10 Dec 2026 (owner, drawing PR #8962): Apply is now ✓ Done, Undo and History left the Maker, Restore is
+ * "Discard changes". The history below is kept as it was written.
+ *
  * the-toolbar-never-hides-restore-undo-apply.test.ts
  *
  * Owner, 2026-09-25, on the live Maker: *"i thought there will be an action
@@ -61,7 +64,7 @@ async function paintButton(opts: { disabled: boolean; primary?: boolean }) {
   const { DraftButton } = await import('./hub-draft-button');
   return renderToStaticMarkup(
     React.createElement(DraftButton as never, {
-      label: 'Apply',
+      label: 'Done',
       icon: React.createElement('span', { 'aria-hidden': true }, '✓'),
       primary: opts.primary ?? false,
       disabled: opts.disabled,
@@ -75,7 +78,7 @@ test('a DraftButton renders — enabled AND disabled, never absent', async () =>
   const enabled = await paintButton({ disabled: false });
   const disabled = await paintButton({ disabled: true });
   for (const html of [enabled, disabled]) {
-    assert.match(html, /<button[^>]*aria-label="Apply"/, 'the button itself must be in the markup');
+    assert.match(html, /<button[^>]*aria-label="Done"/, 'the button itself must be in the markup');
   }
   assert.doesNotMatch(enabled, /\bdisabled=""/, 'an enabled button must not carry the disabled attribute');
   assert.match(disabled, /\bdisabled=""/, 'a disabled button must actually be disabled');
@@ -84,12 +87,12 @@ test('a DraftButton renders — enabled AND disabled, never absent', async () =>
 test('only a disabled DraftButton grows an InfoTip, and it carries the reason', async () => {
   const enabled = await paintButton({ disabled: false });
   const disabled = await paintButton({ disabled: true });
-  assert.doesNotMatch(enabled, /aria-label="Why Apply is off"/, 'an enabled button explains nothing — there is nothing to explain');
-  assert.match(disabled, /aria-label="Why Apply is off"/, 'a disabled button must be able to say why');
+  assert.doesNotMatch(enabled, /aria-label="Why Done is off"/, 'an enabled button explains nothing — there is nothing to explain');
+  assert.match(disabled, /aria-label="Why Done is off"/, 'a disabled button must be able to say why');
   assert.match(disabled, /No changes to apply/, 'the actual reason must be in the popover, not just referenced');
 });
 
-test('Apply (primary) reads through the shared button’s main look (`actionButtonClass`), like every other Maker CTA', async () => {
+test('Done (primary) reads through the shared button’s main look (`actionButtonClass`), like every other Maker CTA', async () => {
   const html = await paintButton({ disabled: false, primary: true });
   assert.match(html, /class="[^"]*\bab ab-brand ab-main\b/);
   assert.doesNotMatch(html, /\bbutton-primary\b/, 'the legacy .button-primary is back');
@@ -104,21 +107,23 @@ test('Apply (primary) reads through the shared button’s main look (`actionButt
  * ⋯ — registered from this bar (`MakerState.draft`) and still switched off, with
  * its reason, on the same field. This bar's own ⋯ button went (one ⋯ per bar).
  */
-test('HubDraftToolbar renders exactly Apply as a DraftButton — unconditionally — registers Restore for Page ▾, and hands ⚙ History', () => {
+/*
+ * ✓ DONE + 🗑 DISCARD CHANGES (owner 10 Dec 2026, "Yes, build both", drawing PR #8962): Apply is renamed Done and keeps
+ * its place, never hidden; Undo and the History list left the whole Maker; Restore is "Discard changes" — ⚙'s row,
+ * registered from this bar (`MakerState.draft`) and switched off on the same field, and the Done sheet's foot.
+ */
+test('HubDraftToolbar renders exactly Done as a DraftButton — unconditionally — and registers Discard changes; no History, no Undo', () => {
   const fn = body('HubDraftToolbar');
   const calls = [...fn.matchAll(/<DraftButton\b/g)];
-  /* ↺ HISTORY LEFT THE BAR (owner 20 Nov 2026, DECISION_LOG "EVENT HUB MAKER — ONE TOOLBAR, FULL SCREEN, APPROVED" (5)):
-     it is ⚙'s first group, with "Undo last change". The bar keeps ONE DraftButton — ✓ Apply. */
   assert.equal(calls.length, 1, `expected 1 <DraftButton>, found ${calls.length}`);
-  assert.doesNotMatch(fn, /label="Restore"/, 'Restore is back on the bar — it is ⋯’s row (the Maker in 4)');
-  assert.doesNotMatch(fn, /label="History"/, '↺ History is back on the bar — it is ⚙’s first group');
-  const applyAt = fn.indexOf('label="Apply"');
-  assert.ok(applyAt > 0, "Apply's DraftButton is missing");
-  const beforeApply = fn.slice(Math.max(0, applyAt - 160), applyAt);
-  assert.doesNotMatch(beforeApply, /summary\.hasChanges\s*&&\s*!onlyPro|onlyPro\s*\?/, 'Apply must not be hidden when every change is Pro-gated — disabled + InfoTip instead');
-  // Restore: registered with the shell unconditionally, running this bar's own act — and History beside it, for ⚙.
-  assert.match(fn, /setDraftDoor\(\{\s*canRestore,\s*restore: \(\) => actRef\.current\(\{ intent: 'restore' \}\),/);
-  assert.match(fn, /history: \{\s*recent: historyRecent,/, 'the bar does not hand ⚙ its History');
+  assert.doesNotMatch(fn, /label="Restore"|label="Discard changes"/, 'Discard changes is on the bar — it is ⚙’s row and the Done sheet’s foot');
+  assert.doesNotMatch(fn, /label="History"|label="Undo"|intent: 'undo'|history: \{/, 'Undo or History is back in the draft bar');
+  const doneAt = fn.indexOf('label="Done"');
+  assert.ok(doneAt > 0, "Done's DraftButton is missing");
+  const beforeDone = fn.slice(Math.max(0, doneAt - 160), doneAt);
+  assert.doesNotMatch(beforeDone, /summary\.hasChanges\s*&&\s*!onlyPro|onlyPro\s*\?/, 'Done must not be hidden when every change is Pro-gated — disabled + InfoTip instead');
+  // Discard changes: registered with the shell unconditionally; ⚙'s row opens the Done sheet on its one question.
+  assert.match(fn, /setDraftDoor\(\{\s*canRestore,\s*restore: \(\) => setSheetOpenTo\('discard'\),\s*discard: \(\) => actRef\.current\(\{ intent: 'restore' \}\)/);
 });
 
 test('each control disables off the field that actually means "nothing to do", not off pending alone', () => {
@@ -128,42 +133,37 @@ test('each control disables off the field that actually means "nothing to do", n
     assert.ok(at > 0, `${label} not found`);
     return fn.slice(at, at + 420);
   };
-  assert.match(fn, /const canRestore = !pending && summary\.hasChanges;/, 'Restore: nothing to restore once the draft matches live');
-  /* ⚙'s "Undo last change": off while a press is on its way, or when there is no step of your own to take back. */
-  assert.match(fn, /const canUndo = !pending && summary\.canUndo;/, 'Undo last change: off only when nothing of yours can be taken back');
-  /* …and its list says it could not be read rather than drawing none (`recent: null`). */
-  assert.match(fn, /summary\.history \? summary\.history\.filter\([\s\S]{0,120}\) : null/, 'an unread history would read as "nothing waiting"');
-  assert.match(block('label="Apply"'), /disabled=\{pending \|\| !summary\.hasChanges\}/, 'Apply: nothing to apply once the draft matches live');
+  assert.match(fn, /const canRestore = !pending && summary\.hasChanges;/, 'Discard changes: nothing to discard once the draft matches live');
+  assert.match(block('label="Done"'), /disabled=\{pending \|\| !summary\.hasChanges\}/, 'Done: nothing to put live once the draft matches live');
 });
 
-test('Apply is the one primary (filled) button, and it wears the count of changes waiting', () => {
+test('Done is the one primary (filled) button, and it wears its word and the count of changes waiting', () => {
   const fn = body('HubDraftToolbar');
-  const before = fn.slice(fn.indexOf('<IconPill label="Preview">'), fn.indexOf('label="Apply"'));
-  const apply = fn.slice(fn.indexOf('label="Apply"'), fn.indexOf('label="Apply"') + 900);
+  const before = fn.slice(fn.indexOf('<IconPill label="Preview">'), fn.indexOf('label="Done"'));
+  const done = fn.slice(fn.indexOf('label="Done"'), fn.indexOf('label="Done"') + 900);
   assert.doesNotMatch(before, /\bprimary\b/, 'Preview must not be the primary button');
-  assert.match(apply, /\bprimary\b/, 'Apply must be the primary button');
-  assert.match(apply, /data-maker-apply-count=""/, 'Apply lost its count (design: "Apply 3")');
-  // The bar's Preview menu sits before Apply (20 Nov: ‹ · stage · 👁 · ✓N · ⚙).
+  assert.match(done, /\bprimary\b/, 'Done must be the primary button');
+  assert.match(done, /phone=\{\{ width: MAKER_BAR_PHONE\.applyTop, word: true \}\}/, 'Done lost its word on the bar');
+  assert.match(done, /data-maker-apply-count=""/, 'Done lost its count (drawing: "Done 3")');
+  // The bar's Preview menu sits before Done (✕ · stage · 👁 · ✓ Done · ⚙).
   assert.match(before, /\{maker\?\.previewMenu \?\? null\}/);
 });
 
 /*
- * ✓ A MIS-TAP NEVER PUBLISHES (owner 2026-10-04, *"apply icon"*): the bar's Apply
- * is a 44 px ✓ circle, so its FIRST tap opens the Apply sheet — with or without
- * Pro effects — and only the sheet's labelled Apply writes.
+ * ✓ A MIS-TAP NEVER PUBLISHES (owner 2026-10-04): the bar's Done opens the Done sheet first (pick 5), with or without
+ * Pro effects — and only the sheet's labelled Done writes. Done never leaves the screen (the-maker-is-done-and-close).
  */
-test('✓ Apply’s first tap OPENS THE SHEET and does not publish; the sheet’s labelled Apply is the only write', async () => {
+test('✓ Done’s first tap OPENS THE SHEET and does not publish; the sheet’s labelled Done is the only write', async () => {
   const fn = body('HubDraftToolbar');
-  const apply = fn.slice(fn.indexOf('label="Apply"'), fn.indexOf('label="Apply"') + 600);
-  const click = /onClick=\{([^}]*\}?)\}/.exec(apply)?.[1] ?? '';
-  assert.equal(click.trim(), '() => setSheetOpen(true)', `Apply's tap does something besides opening the sheet: ${click}`);
-  assert.doesNotMatch(click, /act\(|intent|run\(/, 'the first tap on Apply writes');
-  assert.match(apply, /name=\{applyName\}/, 'Apply is not named with its count ("Apply 3 changes")');
-  assert.match(fn, /const applyName = `Apply \$\{formatCount\(applyCount\)\} \$\{applyCount === 1 \? 'change' : 'changes'\}`;/);
-  // The sheet opens without Pro effects too (it was gated on a Pro link), and its Apply is the write.
+  const done = fn.slice(fn.indexOf('label="Done"'), fn.indexOf('label="Done"') + 600);
+  const click = /onClick=\{([^}]*\}?)\}/.exec(done)?.[1] ?? '';
+  assert.equal(click.trim(), '() => setSheetOpen(true)', `Done's tap does something besides opening the sheet: ${click}`);
+  assert.doesNotMatch(click, /act\(|intent|run\(/, 'the first tap on Done writes');
+  assert.match(done, /name=\{applyName\}/, 'Done is not named with its count ("Done, 3 changes")');
+  assert.match(fn, /const applyName = `Done, \$\{formatCount\(applyCount\)\} \$\{applyCount === 1 \? 'change' : 'changes'\}`;/);
   assert.match(fn, /\{sheetOpen && typeof document !== 'undefined' \? createPortal\(/, 'the sheet only opens when Pro is asked for');
-  assert.match(fn, /onApplyFree=\{\(\) => \{\s*setSheetOpen\(false\);\s*act\(\{ intent: 'apply' \}\);/, 'the sheet’s Apply does not apply');
-  // Mounted: with nothing Pro, the sheet says how many changes wait and offers ONE labelled Apply.
+  assert.match(fn, /onApplyFree=\{\(\) => \{\s*setSheetOpen\(false\);\s*act\(\{ intent: 'apply' \}\);/, 'the sheet’s Done does not put the changes live');
+  // Mounted: with nothing Pro, the sheet says how many changes wait and offers ONE labelled Done.
   const { renderToStaticMarkup } = await import('react-dom/server');
   const { ApplyProSheet } = await import('./apply-pro-sheet');
   let applied = 0;
@@ -180,13 +180,14 @@ test('✓ Apply’s first tap OPENS THE SHEET and does not publish; the sheet’
       onClose: () => {},
     }),
   );
-  assert.match(html, /Ready to apply/);
+  assert.match(html, /Ready for guests/);
   assert.match(html, /3 changes guests do not see yet/, 'the sheet does not say what is waiting');
-  assert.equal((html.match(/>Apply</g) ?? []).length, 1, 'the sheet has no single labelled Apply');
-  assert.equal(applied, 0, 'opening the sheet applied something');
+  assert.equal((html.match(/>Done</g) ?? []).length, 1, 'the sheet has no single labelled Done');
+  assert.doesNotMatch(html, />Apply</, 'the sheet still says Apply');
+  assert.equal(applied, 0, 'opening the sheet put something live');
 });
 
-test('Reset stays in the draft panel — opened by Page ▾ › Reset, never promoted beside Undo/Apply', () => {
+test('Reset stays in the draft panel — opened by Page ▾ › Reset, never promoted beside Done', () => {
   const fn = body('HubDraftToolbar');
   const panelAt = fn.indexOf('data-maker-draft-panel=""');
   assert.ok(panelAt > 0, 'the draft panel is gone');
@@ -200,18 +201,18 @@ test('Reset stays in the draft panel — opened by Page ▾ › Reset, never pro
 
 test('the rest of the Phase 2 dock survives the redesign: Pro line, store-shell line, outcome report', () => {
   const fn = body('HubDraftToolbar');
-  assert.match(fn, /Apply needs the full Event Hub/, 'the try-then-pay line must still render'); // 20 Nov "MAKER PAYWALL": ◆ is the full Event Hub
+  assert.match(fn, /Done needs the full Event Hub/, 'the try-then-pay line must still render'); // 20 Nov "MAKER PAYWALL": ◆ is the full Event Hub
   assert.match(fn, /waiting for Plus/, 'the store-shell line must still render — no price, no pay path, no web in the shell');
   assert.match(fn, /<ResultLine result=\{result\}\s*\/>/, 'the outcome of the last action must still be reported');
-  assert.match(fn, /Reset in your draft\. Guests still see the old page until you Apply\./, "Reset's own confirmation copy must still render");
+  assert.match(fn, /Reset in your draft\. Guests still see the old page until you tap Done\./, "Reset's own confirmation copy must still render");
 });
 
-test('the draft panel NEVER opens by itself — what an action reports is said beside Apply', () => {
+test('the draft panel NEVER opens by itself — what an action reports is said beside Done', () => {
   const fn = body('HubDraftToolbar');
   // Superseded 2026-10-02 (owner, live phone test: the "Reset Save the Date…"
   // box came back after every Apply and would not close). The answer is said in
   // the status line (`hubDraftOutcome` → `OutcomeLine`), and the panel opens
   // only from ⋯ › "Reset this stage…" — held by lib/the-draft-panel-never-pops-up.test.ts.
   assert.match(fn, /useEffect\(\(\) => \{\s*if \(result\) setOpen\(false\);\s*\}, \[result\]\);/);
-  assert.match(fn, /<OutcomeLine key=\{outcomeN\} outcome=\{outcome\} \/>/, 'the outcome is no longer said beside Apply');
+  assert.match(fn, /<OutcomeLine key=\{outcomeN\} outcome=\{outcome\} \/>/, 'the outcome is no longer said beside Done');
 });

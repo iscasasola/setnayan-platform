@@ -87,8 +87,8 @@ test('it keeps up: unsettled and settled rows are queried SEPARATELY, in batches
 
 test('it waits longer than the phone does — never a piece a phone is about to record', () => {
   assert.match(SRC, /UNSETTLED_SWEEP_AFTER_MS = SHOT_TTL_MS \+ 24 \* 60 \* 60 \* 1000/);
-  // a settled row outlives its presigned URL (5 min) before it is forgotten
-  assert.match(SRC, /SETTLED_FORGET_AFTER_MS = 15 \* 60 \* 1000/);
+  // a settled row outlives the LONGEST presigned URL (the app's background stage) before it is forgotten
+  assert.match(SRC, /SETTLED_FORGET_AFTER_MS = APP_BACKGROUND_PUT_TTL_SECONDS \* 1000 \+ 15 \* 60 \* 1000/);
 });
 
 test('🛡 Guard A: the staging delete can only ever touch a STAGING key, through the pinned executor', () => {
@@ -102,7 +102,8 @@ test('🛡 Guard A: the staging delete can only ever touch a STAGING key, throug
 });
 
 test('the capture routes fire the sweep too — a quiet admin console cannot stall it', () => {
-  for (const route of ['app/api/papic/guest-capture/route.ts', 'app/api/vendor/papic-capture/route.ts']) {
+  // The record step moved into each lane's ONE record function (app 1.1, PR 2), which the routes call.
+  for (const route of ['lib/papic-upload/guest-lane.server.ts', 'lib/papic-upload/vendor-lane.server.ts']) {
     const src = stripComments(readFileSync(join(process.cwd(), route), 'utf8'));
     assert.match(src, /after\(\(\) => maybeRunPapicUploadSweep\(\)\)/, `${route} does not fire the sweep`);
   }

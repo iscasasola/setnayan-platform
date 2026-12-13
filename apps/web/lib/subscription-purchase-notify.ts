@@ -2,6 +2,7 @@ import 'server-only';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { emitAdminNotice, emitNotification } from '@/lib/notification-emit';
 import { planWord } from '@/lib/vendor-plan-change-words';
+import { routes } from '@/lib/routes';
 
 /**
  * Notification helpers for the vendor SUBSCRIPTION (Pro/Enterprise) checkout
@@ -73,7 +74,7 @@ export async function notifyAdminsSubscriptionPending(
           body: `${name} started a ${tier} (${p.billing_cycle}) subscription (${peso(
             Number(p.amount_php),
           )}). Confirm payment once it lands. Ref ${p.reference_code}.`,
-          relatedUrl: '/admin/subscriptions',
+          relatedUrl: routes.admin.subscriptions(),
         }),
       ),
     );
@@ -118,7 +119,7 @@ export async function notifyVendorSubscriptionActivated(
       body: `We confirmed your ${peso(
         Number(p.amount_php),
       )} payment. Your ${tier} (${p.billing_cycle}) plan is live.`,
-      relatedUrl: '/vendor-dashboard/subscription',
+      relatedUrl: routes.vendorDashboard.subscription(),
     });
   } catch (e) {
     console.error('[subscription] vendor activated notify failed:', e);
@@ -162,7 +163,7 @@ export async function notifyVendorSubscriptionRejected(
       body: `Your ${tier} (${p.billing_cycle}) subscription (${peso(
         Number(p.amount_php),
       )}) was not confirmed. Reason: ${reason}. You can start a new upgrade or re-upload your payment proof from your subscription page.`,
-      relatedUrl: '/vendor-dashboard/subscription',
+      relatedUrl: routes.vendorDashboard.subscription(),
     });
   } catch (e) {
     console.error('[subscription] vendor rejected notify failed:', e);

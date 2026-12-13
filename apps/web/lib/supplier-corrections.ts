@@ -32,6 +32,7 @@
  * Pure: no imports besides the phone rule, so the action, the page and the tests share one rule.
  */
 import { parseVendorPhone } from '@/lib/phone-rules';
+import { routes } from '@/lib/routes';
 
 /** The contact details a supplier can correct — and nothing else. */
 export const CORRECTABLE_FIELDS = ['name', 'person', 'phone', 'address'] as const;
@@ -201,6 +202,6 @@ export function correctionsNotice(args: {
     title: `${who} updated their ${joinWords(fields.map((f) => FIELD_WORD[f]))}`,
     body: `${correctionsDetail(args.corrections).join(' · ')}. Your Suppliers list shows their details now.`,
     // `?tab=budget` opens Booked (`suppliersModeOfTab`) and `?team=` opens their row in it.
-    relatedUrl: `/dashboard/${args.eventId}/vendors?tab=budget&team=${encodeURIComponent(args.eventVendorId)}`,
+    relatedUrl: `${routes.dashboard.vendors.index(args.eventId)}?tab=budget&team=${encodeURIComponent(args.eventVendorId)}`,
   };
 }

@@ -91,7 +91,9 @@ test('controller follow-ups on #8340 · the rejecting cases are said too', () =>
   // A1-070: a refused profile read lands on the page's own boundary, with Try again.
   const boundary = read('app/u/error.tsx');
   assert.match(boundary, /Couldn’t read this profile/);
-  assert.match(boundary, /router\.refresh\(\);\s*reset\(\);/);
+  // Phase 5 (8 Dec 2026): the ONE Try again (states/try-again.tsx) refreshes the read, then redraws the boundary.
+  assert.match(boundary, /<TryAgain reset=\{reset\} \/>/);
+  assert.match(read('app/_components/states/try-again.tsx'), /router\.refresh\(\);\s*reset\?\.\(\);/);
   // A1-072: a thrown follow action (a dropped connection) is a refusal.
   assert.match(read('app/u/_components/follow-button.tsx'), /\.catch\(\s*\(\) => \(\{ ok: false, following: wasFollowing \}\)/);
   // A1-005: a rejoin refused as data is a refusal.

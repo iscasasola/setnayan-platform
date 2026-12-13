@@ -91,7 +91,7 @@ test('the notification prefix still ends ready for the message that follows', ()
 test('no RENDERED admin string sells token-free inquiries as a seat benefit', () => {
   for (const rel of [
     '../app/admin/founder-seats/page.tsx',
-    '../app/admin/_components/admin-nav-descriptions.ts',
+    '../app/admin/_components/admin-search-words.ts',
   ]) {
     const src = stripComments(readFileSync(resolve(HERE, rel), 'utf8'));
     assert.ok(

@@ -212,22 +212,22 @@ export function PapicScan() {
           </div>
           <p className="mt-2.5 text-xs text-[var(--m-slate-2)]">
             {remaining !== null && remaining > 0
-              ? `${remaining} demo shot${remaining === 1 ? '' : 's'} left.`
-              : 'That is the demo roll. A real event puts no limit on how many phones shoot.'}
+              ? `${remaining} demo credit${remaining === 1 ? '' : 's'} left.`
+              : 'Those are the demo credits. A real event puts no limit on how many phones shoot.'}
           </p>
         </>
       ) : (
         <p className="mt-3.5 text-xs text-[var(--m-slate-2)]">
           {presence.a.joined && presence.b.joined
-            ? 'You are both in. Shots from your phones appear here, live.'
+            ? 'You are both in. Photos from your phones appear here, live.'
             : 'These codes are new every time this page loads, and they expire in twenty minutes.'}
         </p>
       )}
 
       <p className="mt-4 text-sm text-[var(--m-slate-2)]">
-        <b className="font-semibold text-[var(--m-ink)]">Nothing here is kept.</b> The photos exist
-        only while this page is open, and your face is read on your own phone — the screen that
-        asks for it is the same screen that deletes it.
+        <b className="font-semibold text-[var(--m-ink)]">Setnayan keeps nothing.</b> Each photo goes
+        straight to the phone that took it and shows here only while this page is open, and your face
+        is read on your own phone — the screen that asks for it is the same screen that deletes it.
       </p>
     </div>
   );

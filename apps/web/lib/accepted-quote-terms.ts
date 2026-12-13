@@ -816,9 +816,12 @@ export function moneyStepLine(
           ? `${otherName} says your first payment hasn't reached them. Your record is kept — send it again.`
           : `You said the first payment hasn't reached you. Waiting for the couple to send it again.`;
       }
+      // ✍ Live walk M9 (9 Dec 2026): with no amount read, "Waiting for the the payment first payment". The amount sits
+      // in the line only when there is one.
+      if (step.amountCentavos === null) return couple ? 'First payment — due now' : 'Waiting for the first payment';
       return couple
-        ? `First payment ${amt(step.amountCentavos)} — due now`
-        : `Waiting for the ${amt(step.amountCentavos)} first payment`;
+        ? `First payment ${pesoFromCentavos(step.amountCentavos)} — due now`
+        : `Waiting for the ${pesoFromCentavos(step.amountCentavos)} first payment`;
     case 'first_payment_sent':
       return couple
         ? `${amt(step.recordedCentavos)} recorded — waiting for ${otherName} to confirm`

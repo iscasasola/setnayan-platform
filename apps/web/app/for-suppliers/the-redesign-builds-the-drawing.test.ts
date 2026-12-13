@@ -64,7 +64,7 @@ test('the parts are the drawing’s, in its order', () => {
   for (const [i, n] of at.entries()) assert.ok(n > 0, `${order[i]} is not drawn`);
   for (let i = 1; i < at.length; i++) assert.ok(at[i]! > at[i - 1]!, `${order[i]} is out of the drawing’s order`);
   assert.equal(FRONT_MEDIA.beats.length, 3, 'the drawing has three beats');
-  assert.match(PAGE, /<OpenShopFollow href=\{OPEN_SHOP\} label=\{CTA\} watch=\{\[HERO_CTA_ID, CLOSE_CTA_ID\]\} \/>/);
+  assert.match(PAGE, /<OpenShopFollow href=\{door\.href\} label=\{door\.cta\} watch=\{\[HERO_CTA_ID, CLOSE_CTA_ID\]\} \/>/);
   assert.match(PAGE, /\{FEE_FIRST_SUPPLIER_LINE\}/);
   assert.equal(FEE_FIRST_SUPPLIER_LINE, 'Free only for the supplier who brings the couple in first.');
 });
@@ -112,7 +112,7 @@ test('the gifts are the packs the catalogue sells — titles and prices read, un
   assert.match(ROUTE, /fetchShopGiftPacks\(admin\)/);
   assert.match(ROUTE, /fetchShopGiftBundles\(admin, packs\)/);
   assert.match(ROUTE, /planCreditsFrom\(catalog\)/);
-  assert.match(ROUTE, /const \[p, fee, giftRead, catalog, papicCapture, cardTemplates\] = await Promise\.all\(\[/, 'the page reads in more than one batch');
+  assert.match(ROUTE, /const \[p, fee, giftRead, catalog, papicCapture, cardTemplates, hasShop\] = await Promise\.all\(\[/, 'the page reads in more than one batch');
   assert.match(ROUTE, /isVendorPapicCaptureEnabled\(\)\.catch\(\(\) => false\)/, 'a refused privacy-switch read lists the Papic camera');
   assert.match(ROUTE, /papicCapture=\{papicCapture\}/);
 });

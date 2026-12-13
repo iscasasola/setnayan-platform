@@ -125,3 +125,24 @@ test('counts only — no guest name reaches the supplier\'s drawing', () => {
   assert.match(BODY, /seated=\{seatedById\}/, 'the chairs are filled from the seated COUNT');
   assert.doesNotMatch(BODY, /names=\{/, 'a names list reached the supplier map');
 });
+
+/**
+ * 🏛 U12 (8 Dec 2026): the hosts' drawing includes the six venue parts and the foyer. The map is framed on the hall AND
+ * the cocktail room (`supplierMapOf`'s frame, the supplier foyer's own), never the hall alone; every place on it goes
+ * through that frame; and each part is drawn. The numbers are proved on Cale-Ice in
+ * `lib/the-supplier-seat-plan-draws-the-venue-parts.test.ts` (rendered).
+ */
+test('the map is the hall AND the foyer, and draws every venue part the hosts drew', () => {
+  assert.match(BODY, /supplierMapOf\(plan\)/, 'the map does not read the parts and the frame');
+  assert.match(BODY, /aspectRatio: `\$\{f\.aspect\}`/, 'the map is not framed on the hall and the foyer');
+  assert.doesNotMatch(BODY, /aspectRatio: `\$\{planAspect\(/, 'the map is framed on the hall alone again');
+  assert.match(BODY, /data-seat-plan-hall=""/, 'the poster is not drawn in the hall\'s own box on the frame');
+  for (const part of ['section', 'divider', 'door', 'tunnel', 'piece', 'truss']) {
+    assert.match(BODY, new RegExp(`data-seat-plan-part="${part}"`), `the ${part} is not drawn`);
+  }
+  assert.match(BODY, /data-dance-shape=/, 'the dance floor\'s shape is not drawn');
+  assert.match(BODY, /data-seat-plan-booth-shape=/, 'a booth\'s footprint is not drawn');
+  // Every place is put on the frame, never straight from hall percent (a foyer booth at 145 % fell off the map).
+  assert.doesNotMatch(BODY, /left: `\$\{o\.x\}%`|top: `\$\{o\.y\}%`/, 'a booth is placed in hall percent, off the frame');
+  assert.doesNotMatch(BODY, /left: `\$\{plan\.stage\.x/, 'the stage is placed in hall percent, off the frame');
+});

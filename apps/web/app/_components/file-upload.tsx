@@ -137,6 +137,14 @@ type FileUploadBaseProps = {
    */
   onFilePicked?: (file: File) => void;
   /**
+   * ⏳ THE HOST KEEPS THE PHOTOS (the Event Ultra countdown video, owner 7 Dec 2026): each file that LANDS is handed to
+   * the host — the raw file as picked (its EXIF intact, so the host can read when it was taken) and its `r2://` ref —
+   * and does NOT join this widget's list. The host draws the photos in its own grid (the countdown's drag-to-order
+   * grid), so this widget draws only the drop box, the in-flight tiles and any refusal. The host passes the ROOM it has
+   * left as `maxFiles`. A marked upload (`mark`) is not handed off. Optional; existing callers are unaffected.
+   */
+  handOff?: (rawFile: File, r2Ref: string) => void;
+  /**
    * 📂 Files the person ALREADY chose through a door outside this widget — a hero's "Upload", Shop's Cover / Logo
    * menus' "Upload photo" (owner 9 Nov: *"Upload is upload on files not go to a page"*). Fed ONCE, on mount, through
    * the same `handleFiles` door a pick here uses (its checks, its room, the watermark, the QR guard, compression).
@@ -320,6 +328,11 @@ type FileUploadBaseProps = {
    * callers unaffected. Mirrors the client-side `compressVideo` pass.
    */
   compressImage?: boolean;
+  /**
+   * The longest edge, in pixels, `compressImage` shrinks to — the compressor's own default when unset. The countdown
+   * video asks for about 1600: a print is never wider than that on a 1920 screen.
+   */
+  compressMaxEdge?: number;
   /**
    * Hard duration cap (seconds) enforced by the `compressVideo` ffmpeg pass
    * (`-t` output trim). The BACKSTOP behind a duration `validateFile`: the
@@ -603,6 +616,7 @@ export function FileUpload({
   initialDisplayUrls,
   onChange,
   onFilePicked,
+  handOff,
   pickedFiles = null,
   validateFile,
   label,
@@ -619,6 +633,7 @@ export function FileUpload({
   previews,
   compressVideo = false,
   compressImage = false,
+  compressMaxEdge,
   maxVideoDurationS,
   videoCompressProfile,
   videoSilent = false,
@@ -696,6 +711,9 @@ export function FileUpload({
   // surfaces a labelled progress bar while it works. null = not optimising.
   const [optimizing, setOptimizing] = useState<{ label: string; pct: number } | null>(null);
   const isMountedRef = useRef(true);
+  // The host's hand-off, read at landing time so an upload started before a re-render still reaches today's host.
+  const handOffRef = useRef(handOff);
+  handOffRef.current = handOff;
   // TRUE for the whole synchronous+async critical section of a handleFiles
   // batch — validation (validateFile / qrGuard) AND video compression AND
   // presign, i.e. everything BEFORE each file is registered in `inFlight`
@@ -996,6 +1014,7 @@ export function FileUpload({
     [
       acceptedTypes,
       compressImage,
+      compressMaxEdge,
       compressVideo,
       disabled,
       effectiveMaxFiles,
@@ -1115,7 +1134,7 @@ export function FileUpload({
       try {
         const { compressImageForWeb } = await import('@/lib/image-compress');
         setOptimizing({ label: 'Optimizing image…', pct: 0 });
-        file = await compressImageForWeb(file);
+        file = await compressImageForWeb(file, compressMaxEdge ? { maxEdge: compressMaxEdge } : undefined);
       } catch (err) {
         console.warn('image compression failed; uploading original', err);
       } finally {
@@ -1233,6 +1252,11 @@ export function FileUpload({
       setInFlight((prev) => prev.filter((i) => i.id !== id));
       const ending = lib ? lib.uploadEnding(out, keepsFailed) : keepsFailed ? 'tile' : 'line';
       if (out.ok && ending === 'landed') {
+        // ⏳ Handed to the host's own grid — it never joins this widget's list (`handOff`).
+        if (handOffRef.current && !originalRef) {
+          handOffRef.current(rawFile, out.r2Ref);
+          return;
+        }
         const completed: UploadedItem = {
           id,
           r2Ref: out.r2Ref,

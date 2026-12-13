@@ -50,9 +50,10 @@ test('🚨 the strip IS the shipped picker, never a copy of it', () => {
   const picker = readFileSync(join(PAPIC, 'style-picker.tsx'), 'utf8');
   const strip = picker.slice(picker.indexOf("if (variant === 'strip')"), picker.indexOf('grid-cols-2', picker.indexOf("if (variant === 'strip')")));
   assert.ok(strip.length > 100, 'premise: the strip branch');
-  assert.match(strip, /PAPIC_STYLES\.map/, 'the strip no longer draws from the style table');
+  assert.match(strip, /looks\.map/, 'the strip no longer draws from the style table');
+  assert.match(picker, /papicPickerStyles\(saved\)/, 'the picker no longer reads its looks from the style table');
   assert.match(strip, /action=\{setPapicStyle\}/, 'the strip saves through something other than the shipped action');
-  for (const look of ['Retro', 'Mono', 'Cine', 'Lomo']) {
+  for (const look of ['Retro', 'Mono', 'Cine', 'Flash', 'Lomo']) {
     assert.ok(
       !new RegExp(`>\\s*${look}\\s*<`).test(PAGE),
       `"${look}" is being drawn in the settings — the picker is being reproduced instead of rendered`,
@@ -66,7 +67,7 @@ test('🚨 the current answer is shown, DERIVED not re-typed', () => {
     'the line no longer says the current look — a picker without its answer read in words is worse than the card it replaced',
   );
   assert.ok(
-    /PAPIC_STYLES\.find/.test(PAGE),
+    /papicStyleMeta\(/.test(PAGE),
     'the label is no longer derived from the style table — a second copy of those five words will drift from the picker',
   );
 });

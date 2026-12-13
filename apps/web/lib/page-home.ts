@@ -172,9 +172,8 @@ export const HOMES: Readonly<Record<string, Entry>> = {
   '/explore/compare': { home: '/?browse=1', label: 'Suppliers' },
   /* ── account ─────────────────────────────────────────────────────────────────────────────────────── */
   // L6 (R8): API keys retired at launch — the address forwards to the dashboard, so its home is the dashboard.
-  '/dashboard/api-keys': { home: '/dashboard' },
-  // Groups live in People since the People & Groups merge — `/dashboard/samahan` is the retired index.
-  '/dashboard/samahan': { home: '/dashboard?seg=people&view=samahan' },
+  // Groups live in People since the People & Groups merge — `/dashboard/samahan` is the retired index (no page since
+  // consolidation Phase 3, 8 Dec 2026: `lib/legacy-redirects.ts` forwards it), so only the group pages under it need a home.
   '/dashboard/samahan/**': { home: '/dashboard?seg=people&view=samahan' },
   // 🏠 An alaga's page belongs to Home › People › Loved ones (its URL parent only forwards there).
   '/dashboard/people/[dependentId]': { home: '/dashboard?seg=people&view=alaga' },
@@ -260,7 +259,6 @@ export const HOMES: Readonly<Record<string, Entry>> = {
   '/suppliers/[event]/[category]': { home: '/suppliers' },
   '/tl/*': { home: '/' },
   // L6 (R8): the API reference retired with API keys — the address forwards to the dashboard.
-  '/api/v1': { home: '/dashboard' },
   // Each works out its back per visit — who sent you (`lib/pay-back-link.ts`, `lib/proposal-back.ts`).
   '/pay/[reference]': { none: 'computed', by: 'lib/pay-back-link.ts' },
   '/proposals/[publicId]': { none: 'computed', by: 'lib/proposal-back.ts' },
@@ -300,7 +298,6 @@ export const HOMES: Readonly<Record<string, Entry>> = {
   // its URL parent is Today.
   '/vendor-dashboard/messages/[threadId]': { home: '/vendor-dashboard/messages', label: 'Chats' },
   '/vendor-dashboard/contracts/*': { home: CUSTOMERS_CONTRACTS, label: 'Contracts' },
-  '/vendor-dashboard/calendar/[date]': { home: '/vendor-dashboard/customers?seg=dates', label: 'Dates' },
   // 🏷 A card's maker and editor go back to the Service cards tab (five tabs, owner 1 Dec 2026 — `/services` is a page
   // again, no longer a redirect into the Shop).
   '/vendor-dashboard/services/*': { home: '/vendor-dashboard/services', label: 'Service cards' },
@@ -343,6 +340,8 @@ export const HOMES: Readonly<Record<string, Entry>> = {
   '/admin/secrets': { home: '/admin/ugat' },
   // The old lists are tabs now; their routes are redirect stubs (audit ✅ for the first three).
   '/admin/compliance/data-sheet': { home: '/admin/business#compliance', label: 'Business & compliance' },
+  // Its URL parent `/admin/settings` is no page since consolidation Phase 3 (8 Dec 2026); the list forwards it here.
+  '/admin/settings/payment-methods': { home: '/admin/business', label: 'Business & compliance' },
   '/admin/events/[eventId]': { home: ADMIN_ACCOUNTS('events'), label: 'Events' },
   '/admin/vendors/[vendorProfileId]': { home: ADMIN_ACCOUNTS('vendors'), label: 'Shops' },
   '/admin/users/[userId]': { home: ADMIN_ACCOUNTS('users'), label: 'Users' },

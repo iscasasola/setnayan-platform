@@ -1,4 +1,5 @@
 import { theDayCalendarDay, VENUE_TZ_FALLBACK } from './day-of-mode';
+import { clockPartOpen, type EventClock } from './event-clock';
 /**
  * ONE ROW PER DAY YOU ARE ON — the Event Hub's day list, decided once.
  *
@@ -106,20 +107,22 @@ export function phTodayIso(now: number = Date.now()): string {
 /**
  * WHEN THE EVENT HUB IS OPEN, IN PLAIN WORDS — read off the gate, not invented.
  *
- * The Hub's live console is shown when a booking's date equals `phTodayIso()`
- * (see `hasDayToday` below and `/vendor-dashboard/on-the-day`): The Day of that
- * booked date on the one clock — 06:00 on it to 06:00 the next morning,
- * Philippine time. If the gate ever changes hours, this sentence must change
+ * The Hub's live console is shown while the event's The Day is open on the one
+ * clock (see `hasDayToday` below and `/vendor-dashboard/on-the-day`) — 06:00 on
+ * the day to 06:00 the next morning (after the last day), Philippine time. If the gate ever changes hours, this sentence must change
  * with it — the guard `the-app-says-event-in-plain-words.test.ts` reads both.
  */
 export const HUB_OPEN_WINDOW_PLAIN = '6am to 6am the next morning, Philippine time';
 
 /**
- * Is one of this shop's days TODAY — the Event Hub's own "an event is on" rule
- * (`/vendor-dashboard/on-the-day` shows the live console exactly then). The
- * layout asks it for a helper's bar: a teammate gets the Hub tab on that day
- * only (owner "Yes to all", 2026-10-21, item 6).
+ * Is one of these events' days TODAY — the Event Hub's own "an event is on" rule (`/vendor-dashboard/on-the-day` shows
+ * the event as today, with its live console, exactly then; the console and its Papic camera open on the same part).
+ *
+ * 🕰 ON THE ONE CLOCK (9 Dec 2026). It is asked of each event's clock (`eventClockOf(row)`), never of a booked date:
+ * the part is `supplier_today` (lib/stage-scenes.ts), open from 06:00 on the first day to 06:00 the morning after the
+ * LAST day (`event_end_date`), venue time. It used to compare one booked date with "today", so day 2 of a two-day
+ * event was never today while the guests' Hub and the supplier's console (B1 #8929) were on it.
  */
-export function hasDayToday(days: readonly Pick<VendorDay, 'bookedDate'>[], today: string): boolean {
-  return days.some((d) => d.bookedDate === today);
+export function hasDayToday(clocks: readonly Pick<EventClock, 'automatic'>[]): boolean {
+  return clocks.some((c) => clockPartOpen(c, 'supplier_today'));
 }

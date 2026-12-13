@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { nextPeers, type PresenceMeta, type PresencePeer } from './seating-presence-peers';
+import { NO_WINDOWS, otherWindowsOnPresence, type WindowClaim } from './seating-other-windows';
 
 /**
  * Live presence for the seat-plan editor — who's here, which table each person
@@ -24,6 +25,9 @@ export type LockBroadcast = {
   lockHolderId: string | null;
   lockHolderLabel: string | null;
   lockHeartbeatAt: string | null;
+  /** 🪟 This open of the plan (`lock.window.id`) and when it claimed the edit — this person's other windows read it. */
+  window?: string | null;
+  editSince?: string | null;
 };
 
 export function useSeatingPresence(
@@ -34,6 +38,11 @@ export function useSeatingPresence(
   lock: LockBroadcast = { lockHolderId: null, lockHolderLabel: null, lockHeartbeatAt: null },
   /** False: join no channel (a venue's own plan in Spaces has no event to share). */
   enabled = true,
+  /**
+   * 🪟 This person's OTHER windows on this plan (another device, another tab) — the entries under their own presence
+   * key that are not this window (`otherWindowsOnPresence`). Called only when that list changed.
+   */
+  onOtherWindows?: (windows: readonly WindowClaim[]) => void,
 ) {
   const [peers, setPeersState] = useState<Map<string, PresencePeer>>(() => new Map());
   // 🔂 The list as last drawn, read OUTSIDE a state updater: an unchanged sync must not even call setState — React
@@ -47,6 +56,9 @@ export function useSeatingPresence(
   // Same for the lock snapshot (read inside subscribe + track without re-join).
   const lockRef = useRef<LockBroadcast>(lock);
   lockRef.current = lock;
+  const windowsRef = useRef<readonly WindowClaim[]>(NO_WINDOWS);
+  const onWindowsRef = useRef(onOtherWindows);
+  onWindowsRef.current = onOtherWindows;
 
   useEffect(() => {
     if (!enabled) return;
@@ -61,8 +73,15 @@ export function useSeatingPresence(
     });
     channel
       .on('presence', { event: 'sync' }, () => {
+        const state = channel.presenceState<PresenceMeta>();
         // 🔂 The same Map back when the others are unchanged (my own join / re-track) — no editor render for nothing.
-        setPeers(nextPeers(peersRef.current, channel.presenceState<PresenceMeta>(), me.id));
+        setPeers(nextPeers(peersRef.current, state, me.id));
+        // 🪟 …and the same list back when this person's other windows are unchanged — no call at all.
+        const windows = otherWindowsOnPresence(windowsRef.current, state, me.id, lockRef.current.window ?? null);
+        if (windows !== windowsRef.current) {
+          windowsRef.current = windows;
+          onWindowsRef.current?.(windows);
+        }
       })
       .on('broadcast', { event: 'cursor' }, ({ payload }) => {
         const p = payload as { id?: string; x?: number; y?: number } | null;
@@ -82,6 +101,8 @@ export function useSeatingPresence(
             lockHolderId: lockRef.current.lockHolderId,
             lockHolderLabel: lockRef.current.lockHolderLabel,
             lockHeartbeatAt: lockRef.current.lockHeartbeatAt,
+            window: lockRef.current.window ?? null,
+            editSince: lockRef.current.editSince ?? null,
           });
         }
       });
@@ -103,9 +124,11 @@ export function useSeatingPresence(
         lockHolderId: lock.lockHolderId,
         lockHolderLabel: lock.lockHolderLabel,
         lockHeartbeatAt: lock.lockHeartbeatAt,
+        window: lock.window ?? null,
+        editSince: lock.editSince ?? null,
       });
     }
-  }, [selectedTableId, me.name, lock.lockHolderId, lock.lockHolderLabel, lock.lockHeartbeatAt]);
+  }, [selectedTableId, me.name, lock.lockHolderId, lock.lockHolderLabel, lock.lockHeartbeatAt, lock.window, lock.editSince]);
 
   // Throttled live cursor (canvas-percent coords; ~12 msgs/s ceiling).
   const sendCursor = (x: number, y: number) => {

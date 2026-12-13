@@ -1,52 +1,52 @@
 'use client';
 
 /**
- * BranchManager — the ONE shared branch add + manage surface, rendered both
- * inline in My Shop (owner 2026-07-02 "no more jumping to a new page, just
- * expand it there") and on the /vendor-dashboard/branches page.
+ * BranchManager — the ONE branch add + manage surface, inline in Your details › Where you work (owner 2026-07-02
+ * "no more jumping to a new page, just expand it there"; /vendor-dashboard/branches redirects there).
  *
- * Add flow: name → drop a pin (BranchPinMap) → city auto-detected via reverse
- * geocode → range is automatic (Enterprise tier reach) → pick BDO/GCash →
- * Purchase ₱999/28 days (apply-then-pay; a Setnayan admin confirms the payment
- * and the branch activates). Manage: pay reference, renew (when expired),
- * cancel — all in place via useActionState, no page jump.
+ * 🏬 PAPERS FIRST, ONE AT A TIME (owner 8 Dec 2026; drawing specs prototypes/supplier_branch_verification_2026-11-14_fable.html):
+ *   · no branch is added until the main shop is verified — one line links to the shop's own papers;
+ *   · Add takes the NAME only. The branch's own Business Permit and BIR 2303 go into the ONE upload place
+ *     (`PaperUploadPlace`, branch mode); the permit's address gives the pin ("Is this your address?");
+ *   · "Send for review" is the request's one main button; a person at Setnayan accepts or sends it back;
+ *   · while that request is open, Add waits, with one line naming the branch — Delete request frees it;
+ *   · an accepted branch keeps Cancel (and Renew, for a bought one). No count limit on Pro and Ultra.
  */
 
-import { useActionState, useCallback, useEffect, useRef, useState } from 'react';
-import { Building2, MapPin, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { useActionState, useEffect, useRef, useState, useTransition } from 'react';
+import Link from 'next/link';
+import { Building2, Plus, RefreshCw, Send, Trash2 } from 'lucide-react';
 import { useToast } from '@/app/_components/toast/toast-provider';
-import { SubmitButton } from '@/app/_components/submit-button';
-import { formatCount } from '@/lib/format-number';
-import { type OpenRail, type OpenRailDetails } from '@/lib/payment-channels';
+import { useConfirm } from '@/app/_components/confirm-dialog';
+import { ActionButton } from '@/components/action-button';
+import { FormRows, TypedRow, nudgeFormRows } from '@/app/_components/form-row';
+import { routes } from '@/lib/routes';
+import { type OpenRailDetails } from '@/lib/payment-channels';
 import { PaymentsPausedNote } from './payments-paused-note';
 import { Collapsible } from './collapsible';
-import { BranchPinMap, type LatLng } from './branch-pin-map';
-import { lookUpBranchPlace } from './branch-place-cache';
-import {
-  createBranch,
-  renewBranch,
-  cancelBranch,
-  detectBranchLocation,
-} from '../branches/actions';
+import { createBranch, renewBranch, cancelBranch, branchRequest } from '../branches/actions';
 import { BRANCH_IDLE, type BranchActionState } from '../branches/branch-types';
-import {
-  BRANCH_LABEL_MAX,
-  BRANCH_CITY_MAX,
-  type BranchStatus,
-  type VendorBranchView,
-} from '@/lib/vendor-branches';
+import { PaperUploadPlace } from '../shop/_components/paper-upload-place';
+import type { InlineDocsPayload } from '../shop/inline-docs-actions';
+import { BRANCH_LABEL_MAX, branchRequestOf, type BranchStatus, type VendorBranchView } from '@/lib/vendor-branches';
 
 const STATUS_TONE: Record<BranchStatus, string> = {
   active: 'bg-success-100 text-success-800',
   pending_payment: 'bg-warn-100 text-warn-800',
   expired: 'bg-danger-100 text-danger-800',
   cancelled: 'bg-ink/10 text-ink/55',
+  draft: 'bg-ink/10 text-ink/70',
+  waiting: 'bg-warn-100 text-warn-800',
+  sent_back: 'bg-danger-100 text-danger-800',
 };
 const STATUS_LABEL: Record<BranchStatus, string> = {
   active: 'Active',
   pending_payment: 'Pending payment',
   expired: 'Expired',
   cancelled: 'Cancelled',
+  draft: 'Not verified yet',
+  waiting: 'Waiting for Setnayan',
+  sent_back: 'Sent back',
 };
 
 const peso = (n: number) => '₱' + n.toLocaleString('en-PH');
@@ -56,81 +56,94 @@ const peso = (n: number) => '₱' + n.toLocaleString('en-PH');
 export type PayInfo = OpenRailDetails;
 
 type Props = {
-  branches: VendorBranchView[];
+  /** The shop's branches; null when the read failed — said as such, never as "no branches". */
+  branches: VendorBranchView[] | null;
   /** The live branch fee; null when unread — no figure is shown and the server refuses the sale. */
   feePhp: number | null;
-  autoRadiusKm: number;
-  /** Where the pin map opens before the vendor pans (HQ, or a PH fallback). */
-  initialCenter: LatLng;
   pay: PayInfo;
-  /**
-   * Fee-free branches the plan still includes (owner 2026-11-04, "branches 0,0,3,10", Ultra trimmed to 6 — read from TIER_CAPS), read by the
-   * server from `TIER_CAPS` and the shop's own included branches. > 0 → Add needs no payment.
-   */
+  /** Fee-free branches the plan includes (`TIER_CAPS`: none below Pro, no limit on Pro and Ultra). */
   includedLeft?: number;
-  /** The plan's included total, for the line under Add. */
-  includedTotal?: number;
-  /**
-   * May the paid flow sell one more? ULTRA ONLY, ALWAYS (owner 2026-11-05, "Ultra only, always") — the plan switch
-   * does not open it. Off → the form says more branches are Ultra's; the server refuses it too (`branches/actions.ts`).
-   */
-  canBuyMore?: boolean;
+  /** The main shop is verified (`vendor_profiles.verification_state`); null when unread. */
+  shopVerified: boolean | null;
+  vendorProfileId: string;
+  /** The open request's own papers, in the upload place's shape; undefined when they could not be read. */
+  requestPapers: InlineDocsPayload | null | undefined;
 };
 
 export function BranchManager({
   branches,
   feePhp,
-  autoRadiusKm,
-  initialCenter,
   pay,
   includedLeft = 0,
-  includedTotal = 0,
-  canBuyMore = false,
+  shopVerified,
+  vendorProfileId,
+  requestPapers,
 }: Props) {
   const toast = useToast();
   const [adding, setAdding] = useState(false);
-  // Bumped after a successful add so the form remounts fresh (pin back to the
-  // HQ centre, city cleared, manual-edit flag reset) for the next branch.
+  // Bumped after a successful add so the form remounts empty.
   const [formKey, setFormKey] = useState(0);
 
-  const live = branches.filter((b) => b.status !== 'cancelled');
-  const hasPending = branches.some((b) => b.status === 'pending_payment');
+  if (branches === null) {
+    return (
+      <p role="alert" className="rounded-lg px-3 py-2 text-sm" style={{ background: 'var(--m-orange-4)', color: 'var(--m-ink)' }}>
+        Couldn’t read your branches — that is not the same as none. Refresh to try again.
+      </p>
+    );
+  }
+
+  const request = branchRequestOf(branches);
+  const accepted = branches.filter((b) => b.status !== 'cancelled' && b.branch_id !== request?.branch_id);
+  const hasPending = accepted.some((b) => b.status === 'pending_payment');
 
   return (
     <div className="space-y-4">
-      {/* Add-branch trigger + inline expander — the form itself says when the plan has no branch left to add. */}
-      <div>
-        <button
-          type="button"
-          onClick={() => setAdding((v) => !v)}
-          aria-expanded={adding}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-terracotta-700 px-3.5 py-2 text-sm font-medium text-cream hover:bg-terracotta-800"
-        >
-          <Plus className="h-4 w-4" strokeWidth={2} aria-hidden />
-          Add a branch
-        </button>
-        <Collapsible open={adding} className="mt-3">
-          <AddBranchForm
-            key={formKey}
-            feePhp={feePhp}
-            autoRadiusKm={autoRadiusKm}
-            initialCenter={initialCenter}
-            openRails={pay.open}
-            includedLeft={includedLeft}
-            includedTotal={includedTotal}
-            canBuyMore={canBuyMore}
-            onDone={() => {
-              setAdding(false);
-              setFormKey((k) => k + 1);
-              // ⚡ `createBranch` revalidates: its own answer drew the new branch — no second render.
-            }}
-            toastSuccess={(m) => toast.success(m)}
-            toastError={(m) => toast.error(m)}
+      {shopVerified === false ? (
+        <p className="text-sm" style={{ color: 'var(--m-ink)' }} data-branch-needs-shop="">
+          Your shop’s own papers are accepted first.{' '}
+          <Link href={routes.vendorDashboard.verify()} className="font-medium underline underline-offset-2">
+            Your papers
+          </Link>
+        </p>
+      ) : shopVerified === null ? (
+        <p role="alert" className="text-sm" style={{ color: 'var(--m-ink)' }}>
+          Couldn’t check your shop’s papers just now. Refresh to try again.
+        </p>
+      ) : request ? (
+        <div className="space-y-2">
+          <ActionButton tone="brand" icon={Plus} label="Add a branch" waiting />
+          <p className="text-sm" style={{ color: 'var(--m-ink)' }} data-branch-open-request="">
+            {request.branch_label} comes first. Add the next branch once it is accepted.
+          </p>
+        </div>
+      ) : (
+        <div>
+          <ActionButton
+            tone="brand"
+            icon={Plus}
+            label="Add a branch"
+            onClick={() => setAdding((v) => !v)}
+            aria-expanded={adding}
           />
-        </Collapsible>
-      </div>
+          <Collapsible open={adding} className="mt-3">
+            <AddBranchForm
+              key={formKey}
+              includedLeft={includedLeft}
+              onDone={() => {
+                setAdding(false);
+                setFormKey((k) => k + 1);
+                // ⚡ `createBranch` revalidates: its own answer drew the new request — no second render.
+              }}
+              toastSuccess={(m) => toast.success(m)}
+              toastError={(m) => toast.error(m)}
+            />
+          </Collapsible>
+        </div>
+      )}
 
-      {/* How to pay — shown whenever a branch is awaiting payment */}
+      {request ? <BranchRequestCard branch={request} papers={requestPapers} vendorProfileId={vendorProfileId} /> : null}
+
+      {/* How to pay — shown whenever a bought branch is awaiting payment */}
       {hasPending ? (
         <section
           className="space-y-2 rounded-xl border p-4"
@@ -165,7 +178,7 @@ export function BranchManager({
       ) : null}
 
       {/* Branch list */}
-      {live.length === 0 ? (
+      {accepted.length === 0 && !request ? (
         <div
           className="rounded-xl border border-dashed p-6 text-center"
           style={{ borderColor: 'var(--m-line)' }}
@@ -174,9 +187,9 @@ export function BranchManager({
           <p className="text-sm font-medium text-ink">No extra branches yet.</p>
           <p className="mt-1 text-xs text-ink/55">Your headquarters is always your first location.</p>
         </div>
-      ) : (
+      ) : accepted.length > 0 ? (
         <ul className="space-y-2">
-          {live.map((b) => (
+          {accepted.map((b) => (
             <BranchRow
               key={b.branch_id}
               branch={b}
@@ -186,78 +199,26 @@ export function BranchManager({
             />
           ))}
         </ul>
-      )}
+      ) : null}
     </div>
   );
 }
 
+/** Add a branch: its NAME only — the place comes from its own permit, once its papers are in. */
 function AddBranchForm({
-  feePhp,
-  autoRadiusKm,
-  initialCenter,
-  openRails,
   includedLeft,
-  includedTotal,
-  canBuyMore,
   onDone,
   toastSuccess,
   toastError,
 }: {
-  /** The live branch fee; null when unread — no figure is shown and the server refuses the sale. */
-  feePhp: number | null;
-  autoRadiusKm: number;
-  initialCenter: LatLng;
-  openRails: readonly OpenRail[];
   includedLeft: number;
-  includedTotal: number;
-  canBuyMore: boolean;
   onDone: () => void;
   toastSuccess: (m: string) => void;
   toastError: (m: string) => void;
 }) {
-  const [state, formAction] = useActionState<BranchActionState, FormData>(
-    createBranch,
-    BRANCH_IDLE,
-  );
-  const [pin, setPin] = useState<LatLng>(initialCenter);
-  const [city, setCity] = useState('');
-  const [address, setAddress] = useState('');
-  const [detecting, setDetecting] = useState(false);
-  const detectSeq = useRef(0);
-  // Once the vendor types in the city field, stop auto-overwriting it — a
-  // later pin fine-tune must not clobber a manual edit (the rule is the vendor
-  // MAY edit the auto-detected city). The address hidden field still tracks the
-  // pin since it isn't user-editable.
-  const cityTouched = useRef(false);
+  const [state, formAction, pending] = useActionState<BranchActionState, FormData>(createBranch, BRANCH_IDLE);
+  const [label, setLabel] = useState('');
   const handled = useRef<BranchActionState | null>(null);
-
-  const detect = useCallback((v: LatLng) => {
-    const seq = ++detectSeq.current;
-    setDetecting(true);
-    lookUpBranchPlace(v, detectBranchLocation)
-      .then((res) => {
-        if (seq !== detectSeq.current) return; // ignore stale pan responses
-        if (!cityTouched.current) setCity(res.city);
-        setAddress(res.address);
-      })
-      .catch(() => {
-        if (seq !== detectSeq.current) return;
-      })
-      .finally(() => {
-        if (seq === detectSeq.current) setDetecting(false);
-      });
-  }, []);
-
-  // 🔍 NO LOOKUP UNTIL THE PIN MOVES (QA 2026-10-22, F9). This form used to
-  // reverse-geocode its opening centre in a mount effect — and it MOUNTS WITH
-  // THE PAGE, folded shut inside <Collapsible>, so every open of Your details
-  // cost one server action + one Nominatim call before anyone pressed
-  // "Add a branch" (and a lab with no session was bounced to /login by it).
-  // The opening centre is the HQ — a branch is by definition somewhere else,
-  // so its city was the one answer the supplier would always have to replace.
-  // The city is looked up when the supplier moves the pin (onPinChange), and a
-  // spot already looked up is answered from `lookUpBranchPlace`'s cache.
-  // Held by `branch-place-is-looked-up-on-a-move.test.ts`.
 
   // Settle each submission once.
   useEffect(() => {
@@ -272,118 +233,147 @@ function AddBranchForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state]);
 
-  const onPinChange = (v: LatLng) => {
-    setPin(v);
-    detect(v);
-  };
-
   return (
     <form
       action={formAction}
-      className="space-y-3 bg-[rgb(var(--sn-frame-bg))] rounded-[var(--sn-frame-radius)] shadow-sn-frame p-4"
+      className="sn-frame space-y-3 p-4"
+      onSubmit={(event) => {
+        if (nudgeFormRows(event.currentTarget) > 0) event.preventDefault();
+      }}
     >
-      <label className="block space-y-1">
-        <span className="block text-xs font-medium text-ink/70">Branch name</span>
-        <input
-          name="branch_label"
+      <FormRows width="wide">
+        <TypedRow
+          name="Branch name"
+          value={label}
           required
+          boxed
+          empty="Name this branch"
           maxLength={BRANCH_LABEL_MAX}
-          className="input-field"
+          fieldName="branch_label"
+          onKeep={(t) => setLabel(t)}
+          data="branch-name"
         />
-      </label>
-
-      <div className="space-y-1">
-        <span className="block text-xs font-medium text-ink/70">
-          Location <span className="font-normal text-ink/45">— drag the map to drop your pin</span>
-        </span>
-        <BranchPinMap value={pin} onChange={onPinChange} initialCenter={initialCenter} />
-      </div>
-
-      <label className="block space-y-1">
-        <span className="flex items-center gap-1.5 text-xs font-medium text-ink/70">
-          <MapPin className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden />
-          City {detecting ? <span className="font-normal text-ink/45">· detecting…</span> : <span className="font-normal text-ink/45">· auto-detected, edit if needed</span>}
-        </span>
-        <input
-          autoComplete="address-level2"
-          name="branch_city"
-          required
-          maxLength={BRANCH_CITY_MAX}
-          value={city}
-          onChange={(e) => {
-            setCity(e.target.value);
-            cityTouched.current = true;
-          }}
-          placeholder="Drop a pin to detect the city"
-          className="input-field"
-        />
-      </label>
-
-      {/* Coords + resolved address ride along as hidden fields. */}
-      <input type="hidden" name="branch_latitude" value={pin.lat} />
-      <input type="hidden" name="branch_longitude" value={pin.lng} />
-      <input type="hidden" name="branch_address" value={address} />
-
-      <div
-        className="flex items-center gap-2 rounded-lg border px-3 py-2 text-xs text-ink/70"
-        style={{ borderColor: 'var(--m-line)', background: 'white' }}
-      >
-        <MapPin className="h-3.5 w-3.5 text-terracotta" strokeWidth={1.75} aria-hidden />
-        Coverage area <span className="font-medium text-ink">~{autoRadiusKm} km</span> around this pin — set automatically for your plan.
-      </div>
-
-      {includedLeft > 0 ? (
-        <>
-          {/* 📐 Included in the plan (owner 2026-11-04, "branches 0,0,3,10") — no fee, no order, live once added. */}
-          <SubmitButton className="button-primary w-full" pendingLabel="Adding…">
-            Add branch · included in your plan
-          </SubmitButton>
-          <p className="text-center text-[11px] text-ink/45">
-            {formatCount(includedLeft)} of {formatCount(includedTotal)} included {includedTotal === 1 ? 'branch' : 'branches'} left · no fee — it is live once added.
-          </p>
-        </>
-      ) : !canBuyMore ? (
-        <>
-          <SubmitButton className="button-primary w-full" pendingLabel="Checking…">
-            Add branch
-          </SubmitButton>
-          <p className="text-center text-[11px] text-ink/45">
-            {includedTotal > 0
-              ? `Your plan’s ${formatCount(includedTotal)} included branches are in use — more branches are part of Ultra.`
-              : 'Branches come with Pro and Ultra.'}
-          </p>
-        </>
-      ) : openRails.length > 0 ? (
-        <label className="block space-y-1">
-          <span className="block text-xs font-medium text-ink/70">Pay with</span>
-          <select name="channel" className="input-field cursor-pointer">
-            {/* Only the rails the owner has left open (lib/payment-channels.ts). */}
-            {openRails.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.label}
-              </option>
-            ))}
-          </select>
-        </label>
-      ) : (
-        <PaymentsPausedNote />
-      )}
-
-      {includedLeft > 0 || !canBuyMore ? null : (
-        <>
-          <SubmitButton
-            className="button-primary w-full"
-            pendingLabel="Starting…"
-            disabled={openRails.length === 0}
-          >
-            {feePhp !== null ? `Purchase · ${peso(feePhp)} / 28 days` : 'Purchase · 28 days'}
-          </SubmitButton>
-          <p className="text-center text-[11px] text-ink/45">
-            Apply-then-pay — the branch activates once our team confirms your payment.
-          </p>
-        </>
+      </FormRows>
+      <ActionButton tone="brand" main type="submit" icon={Plus} label="Add branch" busy={pending ? 'Adding…' : false} />
+      {includedLeft > 0 ? null : (
+        <p className="text-xs text-ink/55">Branches come with Pro and Ultra.</p>
       )}
     </form>
+  );
+}
+
+/**
+ * THE ONE OPEN REQUEST — a branch Setnayan has not accepted yet. Its papers go in the one upload place; "Send for
+ * review" is the card's one main button; Delete request takes the request and its papers away and frees the next.
+ */
+function BranchRequestCard({
+  branch,
+  papers,
+  vendorProfileId,
+}: {
+  branch: VendorBranchView;
+  papers: InlineDocsPayload | null | undefined;
+  vendorProfileId: string;
+}) {
+  const toast = useToast();
+  const { confirm, dialog } = useConfirm();
+  const [sending, startSend] = useTransition();
+  const [deleting, startDelete] = useTransition();
+  const waiting = branch.status === 'waiting';
+  const ready = Boolean(papers?.allComplete) && Boolean(branch.branch_city);
+
+  const post = (intent: 'send' | 'delete') => {
+    const fd = new FormData();
+    fd.set('intent', intent);
+    fd.set('branch_id', branch.branch_id);
+    return branchRequest(null, fd);
+  };
+
+  const send = () =>
+    startSend(async () => {
+      const res = await post('send');
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      toast.success(`${branch.branch_label} is sent to Setnayan.`);
+    });
+
+  const remove = async () => {
+    const yes = await confirm({
+      title: `Delete the request for ${branch.branch_label}?`,
+      body: 'Its papers are deleted for good. You can add a branch again right away.',
+      confirmLabel: 'Delete request',
+      destructive: true,
+    });
+    if (!yes) return;
+    startDelete(async () => {
+      const res = await post('delete');
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      toast.success('Request deleted.');
+    });
+  };
+
+  return (
+    <section className="sn-frame space-y-3 p-4" data-branch-request={branch.status}>
+      {dialog}
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 space-y-1">
+          <p className="truncate text-sm font-semibold text-ink">{branch.branch_label}</p>
+          {branch.branch_city ? <p className="text-xs text-ink/65">{branch.branch_city}</p> : null}
+        </div>
+        <span
+          className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.15em] ${STATUS_TONE[branch.status]}`}
+        >
+          {STATUS_LABEL[branch.status]}
+        </span>
+      </div>
+
+      {branch.status === 'sent_back' && branch.review_reason ? (
+        <p role="alert" className="text-sm font-medium text-danger-700">
+          {branch.review_reason}
+        </p>
+      ) : null}
+
+      {waiting ? null : papers === undefined ? (
+        <p role="alert" className="text-sm" style={{ color: 'var(--m-ink)' }}>
+          Couldn’t read this branch’s papers just now. Refresh to try again.
+        </p>
+      ) : papers ? (
+        <PaperUploadPlace
+          payload={papers}
+          vendorProfileId={vendorProfileId}
+          isVerified={false}
+          // Every branch-mode save is `branchRequest`, which revalidates: its answer already carries the redraw.
+          onSaved={() => undefined}
+          branch={{ branchId: branch.branch_id }}
+        />
+      ) : null}
+
+      <div className="flex flex-wrap items-center gap-2">
+        {waiting ? null : (
+          <ActionButton
+            tone="brand"
+            main
+            icon={Send}
+            label="Send for review"
+            waiting={!ready}
+            busy={sending ? 'Sending…' : false}
+            onClick={ready ? send : undefined}
+          />
+        )}
+        <ActionButton
+          tone="danger"
+          icon={Trash2}
+          label="Delete request"
+          busy={deleting ? 'Deleting…' : false}
+          onClick={() => void remove()}
+        />
+      </div>
+    </section>
   );
 }
 

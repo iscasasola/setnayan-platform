@@ -69,7 +69,9 @@ function reachesATitle(file: string, seen = new Set<string>(), depth = 0): boole
 const ALL = pages(ADMIN);
 
 test('1 · every admin page reaches a title', () => {
-  assert.ok(ALL.length > 100, `expected the admin pages, found ${ALL.length}`);
+  // The floor fell from 100 when consolidation Phase 3 (8 Dec 2026) moved 32 forwarding-only admin stubs into the one
+  // redirect list (`lib/legacy-redirects.ts`); a forward draws no page and needs no title.
+  assert.ok(ALL.length > 75, `expected the admin pages, found ${ALL.length}`);
   const missing = ALL.filter((p) => {
     const src = read(p);
     if (FORWARDS_ONLY.test(src) && !/return \(/.test(src)) return false;

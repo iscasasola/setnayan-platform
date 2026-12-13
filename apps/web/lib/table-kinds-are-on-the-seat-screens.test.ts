@@ -61,7 +61,8 @@ test('an existing table changes kind from its ⋯ and This table ▾, through th
   const setter = ed.slice(ed.indexOf('const setTableKind = '), ed.indexOf('const kindPick = '));
   assert.match(setter, /fd\.set\('table_kind', kind\);/);
   assert.match(setter, /runGated\(\(\) => updateTableLabel\(fd\)\)/, 'the kind rides updateTableLabel’s route (no new action)');
-  assert.match(ed, /group: 'Kind',/);
+  // 9 Dec 2026 (drawing #8920): the 2D table's More holds the same one kind pick the List's table tools use.
+  assert.match(ed, /\{kindPick\(st, 'data-seat-table-kind'\)\}/);
   assert.match(ed, /\{kindPick\(m, 'data-seat-list-kind'\)\}/);
 });
 

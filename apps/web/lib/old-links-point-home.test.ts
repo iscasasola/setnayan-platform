@@ -98,7 +98,13 @@ export function linkPath(raw: string): string | null {
  * Home), not a place anybody is sent. Pointing it at the stub's target would stop
  * a group's room lighting its row.
  */
-const NOT_A_LINK = new Set(['app/_components/frontdoor/rail-active.ts  /dashboard/samahan']);
+const NOT_A_LINK = new Set([
+  'app/_components/frontdoor/rail-active.ts  /dashboard/samahan',
+  // The same table's People and Memories prefixes (`/dashboard/people/<alaga>` lights Home). Their stub pages became
+  // rows of the one redirect list in consolidation Phase 3 (8 Dec 2026), so the list now names them retired.
+  'app/_components/frontdoor/rail-active.ts  /dashboard/people',
+  'app/_components/frontdoor/rail-active.ts  /dashboard/library',
+]);
 
 const LINK_RES: RegExp[] = [
   /\bhref=\{?\s*["'`]([^"'`]+)["'`]/g,

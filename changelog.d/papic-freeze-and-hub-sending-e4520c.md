@@ -1,0 +1,13 @@
+## 2026-12-06 · fix(papic): the camera stays pressable, sending goes on from the Event Hub and the dashboard, My shots counts a seat's shots
+
+The owner's own event (cale-ice), iPhone Safari: the chip said "Not sent · 4 on this phone", shots crawled, the ✕ lagged after each shot, two clips waited ~100 minutes until the camera was opened again, and My shots said "0 from this phone" on a seat camera that had shot. Nothing was lost; the server side was fine.
+
+- **No full-size pixel work after a shot.** `personMaskFor` hands over the segmenter's 256 px mask and `shutterTrail` its half-size trail; the develop worker scales both (`upscaleMask` / `upscaleRgba`, `lib/papic-photo-styles.ts`). The page no longer reads back the full frame or loops over every pixel.
+- **The face pass never runs while a shot is taken.** The queue waits for the camera to go quiet (`shutterBusy` from the shutter and the recorder, `untilQuiet`), never past the shot's own budget, and then for an idle moment (`idleMoment`, with a fallback for Safari). A pass that cannot run in time is a missed tag, never a held shot.
+- **One slow shot holds nobody up.** Display copies and originals wait for a photo being prepared only while that prepare is quick (`PREPARE_HOLD_MS`). The budgets and each shot's prepare-then-send order are kept.
+- **The ✕ is a plain link.** It had no handler; it lagged because the page was busy. Guarded now.
+- **Sending goes on off the camera.** `PapicSender` (`app/papic/_components/`) is mounted once in the guest Event Hub's layout and once in the couple's dashboard layout (a host who shot from a seat camera). It peeks at the phone's queue and, only when shots for the event wait, asks `GET /api/papic/senders` whose they are (this guest's pass, the account's claimed seats: the cameras' own two identities). It then registers them as a sender (`camera: false`), so neither page loads face-api or MediaPipe. One line, made from the house toast's pieces (the retry pill and mark now shared from `peek-toast.tsx`), says "Sending N of M", then "All saved" (which leaves), or the stuck words with Try again.
+- **My shots counts a seat's shots.** One reader, `readOwnShots`, reads `papic_guest_captures` and `papic_photos` (`paparazzi_seat_id`) with the same filters and blur gate. The seat camera page now passes My shots; a failed read says so, never 0.
+- **Tests:** `lib/my-shots-count-the-seat.test.ts`, `lib/papic-upload/the-camera-stays-pressable.test.ts`, five new replayer cases. No migration, no new server action, no email.
+
+SPEC IMPACT: Low. The Event Hub and the couple's dashboard now send waiting Papic shots. A shot whose face pass had not run before the guest left the camera sends without face tags. Corpus `0012_papic` offline note.

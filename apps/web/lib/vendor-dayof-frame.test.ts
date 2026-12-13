@@ -184,7 +184,7 @@ test('🆓 an UNVERIFIED free coordinator → locked, and the door is Verify, ne
   assert.equal(model.specialization?.state, 'locked');
   assert.equal(model.upsell?.needsVerified, true);
   assert.equal(model.upsell?.lapsed, false);
-  assert.equal(model.upsell?.href, '/vendor-dashboard/verify');
+  assert.equal(model.upsell?.href, '/vendor-dashboard/profile#docs'); // straight to Your documents, never via the /verify stub
 });
 
 test('LAPSED mid-event → locked + a renew-flavoured upsell, kit intact', () => {

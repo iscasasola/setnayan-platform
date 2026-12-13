@@ -189,14 +189,31 @@ function loadApiRoutes() {
   return apiRoutes;
 }
 
+let adminRoutes = null;
+/** The admin console is outside the Ugat screens map (it maps the couple, guest and supplier apps): an `/admin/…`
+ *  address is real when `app/admin/**\/page.tsx` draws it (A3, 6 Dec 2026: admin notification links are built too). */
+function loadAdminRoutes() {
+  if (adminRoutes) return adminRoutes;
+  adminRoutes = [];
+  const walk = (dir, rel) => {
+    for (const name of readdirSync(dir)) {
+      const abs = join(dir, name);
+      if (statSync(abs).isDirectory()) walk(abs, name.startsWith('(') ? rel : `${rel}/${name}`);
+      else if (name === 'page.tsx') adminRoutes.push(rel);
+    }
+  };
+  walk(join(WEB, 'app', 'admin'), '/admin');
+  return adminRoutes;
+}
+
 /**
  * Does this address (query and hash ignored) name a real place? A screen in screens.generated.json — or, for an
- * `/api/…` address, a route handler.
+ * `/api/…` address, a route handler; for an `/admin/…` address, an admin page.
  */
 export function routeExists(url) {
   const path = url.split('#')[0].split('?')[0].replace(/\/+$/, '') || '/';
   const segs = path.split('/');
-  for (const route of path.startsWith('/api/') ? loadApiRoutes() : loadScreenRoutes()) {
+  for (const route of path.startsWith('/api/') ? loadApiRoutes() : path === '/admin' || path.startsWith('/admin/') ? loadAdminRoutes() : loadScreenRoutes()) {
     const r = route.split('/');
     if (r.length !== segs.length) continue;
     let ok = true;

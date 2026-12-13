@@ -7,10 +7,39 @@
  */
 import { INVITE_PARTNERS_AT_ONCE } from '@/lib/supplier-invite';
 import type { ReactNode } from 'react';
-import { LogIn, Phone, Sparkles, UserPlus } from 'lucide-react';
+import Link from 'next/link';
+import { ArrowRight, LogIn, Mail, Phone, Sparkles, Store, UserPlus } from 'lucide-react';
+import { actionButtonClass } from '@/components/action-button-class';
+import { routes } from '@/lib/routes';
+import { doorOpenShopHref } from '@/lib/door-map';
+import { ownLinkWords, type StoredInviteStatus } from '@/lib/supplier-invite-status';
 import { ActionButton } from '@/components/action-button';
 import { formatCount } from '@/lib/format-number';
 import { DoorShell } from '@/app/_components/door/door-shell';
+
+/**
+ * 👀 The couple's OWN link, opened by the couple (supplier growth walk, 13 Dec 2026) — whose link this is, where it
+ * stands, and one way back (their suppliers, or Access requests once the supplier has joined). No data of its own:
+ * the page passes the business name and the status, so the dev lab draws the same card on fixtures.
+ */
+export function OwnLinkDoor({
+  businessName,
+  status,
+  backHref,
+}: {
+  businessName: string;
+  status: StoredInviteStatus;
+  backHref: string;
+}) {
+  const w = ownLinkWords(status, businessName);
+  return (
+    <DoorShell width="lg" eyebrow={w.eyebrow} title={w.title} sub={w.sub}>
+      <div className="flex flex-wrap gap-3" data-claim-door="host-own-link" data-claim-own-status={status}>
+        <ActionButton tone="brand" main icon={<ArrowRight aria-hidden className="h-4 w-4" strokeWidth={1.9} />} label={w.button} href={backHref} />
+      </div>
+    </DoorShell>
+  );
+}
 
 /**
  * The door on a couple's own link (`vendor_invites.source = 'auto_share_link'`
@@ -169,6 +198,7 @@ export function TeamInviteDoor({
   commissionPerk,
   claimHref,
   claimLabel,
+  existingHref = null,
   decline,
 }: {
   businessName: string;
@@ -190,6 +220,12 @@ export function TeamInviteDoor({
   claimHref: string;
   /** "Claim & sign up", or "Sign in & claim" for an email that already runs a shop. */
   claimLabel: string;
+  /**
+   * 🔗 "I already have a shop" — sign in and fold this invite into the shop you run (`claim_ready_the_invited_shop`
+   * keeps the real shop). Shown whenever the invite's email did not already find the shop: an invite made with no
+   * email, or another address (owner GO 13 Dec 2026). null when the main button is already "Sign in & claim".
+   */
+  existingHref?: string | null;
   decline: ReactNode;
 }) {
   return (
@@ -260,6 +296,14 @@ export function TeamInviteDoor({
             label={claimLabel}
             href={claimHref}
           />
+          {existingHref ? (
+            <ActionButton
+              tone="neutral"
+              icon={<LogIn aria-hidden className="h-4 w-4" strokeWidth={1.9} />}
+              label="I already have a shop"
+              href={existingHref}
+            />
+          ) : null}
           {decline}
         </div>
         <p className="text-[13px] text-[color:var(--m-slate-2)]">
@@ -371,5 +415,68 @@ export function Perk({
       <Sparkles aria-hidden className="h-4 w-4 flex-shrink-0 text-sn-accent" strokeWidth={1.75} />
       <span>{children}</span>
     </li>
+  );
+}
+
+/**
+ * The four terminal states (already claimed · expired · revoked · not found).
+ *
+ * Ported onto the shared <DoorShell> in `dead_end` tone (2026-08-17) so a
+ * supplier who reaches the end of this link meets the same screen a guest meets
+ * at the end of theirs. DoorShell renders the page frame itself, which is why
+ * the local wrapper this file used to declare is gone rather than wrapped
+ * around it — two nested page frames is what that would have produced.
+ */
+export function TerminalCard({
+  eyebrow,
+  title,
+  body,
+  help = false,
+  signIn = false,
+  openShop = false,
+}: {
+  eyebrow: string;
+  title: string;
+  body: string;
+  /** 🪪 A dead end that asks the person to reach us carries the one door to do it (final check A5-G1-11). */
+  help?: boolean;
+  /** 🔑 A used link: the supplier who joined with it signs in (their console), never stuck on "already claimed". */
+  signIn?: boolean;
+  /**
+   * 🏪 A closed link is not the end of the supplier's way in (supplier growth walk, 13 Dec 2026): the plain door to
+   * open a free shop on their own. It joins them to no event — only a fresh link from the couple does that.
+   */
+  openShop?: boolean;
+}) {
+  return (
+    <DoorShell tone="dead_end" eyebrow={eyebrow} title={title} sub={body} width="lg">
+      {signIn || openShop || help ? (
+        <div className="flex flex-wrap gap-3" data-claim-dead-end-doors="">
+          {signIn ? (
+            <Link href={`${routes.login()}?next=${encodeURIComponent(routes.vendorDashboard.index())}&as=vendor`} className={actionButtonClass('brand', { main: true })} data-tone="brand" data-main="">
+              <LogIn aria-hidden className="h-4 w-4" strokeWidth={1.9} />
+              Sign in
+            </Link>
+          ) : null}
+          {openShop ? (
+            <Link href={doorOpenShopHref('supplier')} className={actionButtonClass('brand', { main: true })} data-tone="brand" data-main="">
+              <Store aria-hidden className="h-4 w-4" strokeWidth={1.9} />
+              Open my free shop
+            </Link>
+          ) : null}
+          {help ? (
+            <Link
+              href={`${routes.help.index()}?for=shop#contact`}
+              className={signIn ? actionButtonClass('neutral') : actionButtonClass('brand', { main: true })}
+              data-tone={signIn ? 'neutral' : 'brand'}
+              {...(signIn ? {} : { 'data-main': '' })}
+            >
+              <Mail aria-hidden className="h-4 w-4" strokeWidth={1.9} />
+              Message us
+            </Link>
+          ) : null}
+        </div>
+      ) : null}
+    </DoorShell>
   );
 }

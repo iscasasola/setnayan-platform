@@ -8,6 +8,7 @@
  *
  * 🛡 Mutation-checked by occurrence count, each confirmed RED.
  */
+import { legacyRedirectTarget } from './legacy-redirects';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -86,9 +87,9 @@ test('Your year and Your Story are retired as MENUS, not as places', () => {
   );
 
   // The old page must not serve content any more, or there are two years again.
-  const yearPage = read('app/dashboard/(account)/year/page.tsx');
+  // 6 Dec 2026 (B4): the stub page is a row of the middleware list now.
   assert.ok(
-    /redirect\('\/dashboard\?seg=events#worth-planning'\)/.test(yearPage),
+    legacyRedirectTarget('/dashboard/year') === '/dashboard?seg=events#worth-planning',
     '/dashboard/year no longer redirects to the shelf. It is linked from the ' +
       'daily digest email and from anybody who bookmarked it — deleting the ' +
       'route 404s them, and restoring the page brings back the duplicate.',

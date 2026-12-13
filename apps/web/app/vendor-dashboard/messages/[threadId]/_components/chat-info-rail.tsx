@@ -6,6 +6,7 @@ import { Sheet } from '@/app/_components/sheet';
 import { Badge } from '@/app/_components/badge';
 import { ActionButton, actionButtonClass } from '@/components/action-button';
 import type { CustomerEventSummary } from '@/lib/customer-event-summary';
+import { SHEET_LABEL } from '@/app/_components/sheet-groups';
 
 /**
  * Customer info rail beside the vendor⇆couple conversation (PR-3 of the
@@ -180,7 +181,7 @@ function RailBody({
               NAMES stay behind the booked-stage `vendor_roster`. */}
           {summary.lockedCategories.length > 0 ? (
             <div className="border-b border-[color:var(--m-line)] px-4 py-4">
-              <p className="text-[11.5px] font-bold uppercase tracking-[0.1em] text-[color:var(--m-slate-2)]">
+              <p className={SHEET_LABEL}>
                 Already locked
               </p>
               {/* Facts, not statuses — one dark-grey line joined by a middot (rule 5). */}
@@ -240,7 +241,7 @@ function SnapRow({
 }) {
   return (
     <div className="flex flex-col gap-0.5">
-      <dt className="text-[12px] font-semibold uppercase tracking-[0.08em] text-[color:var(--m-slate-2)]">{label}</dt>
+      <dt className={SHEET_LABEL}>{label}</dt>
       <dd className="text-sm font-medium text-ink">
         {value}
         {note ? (

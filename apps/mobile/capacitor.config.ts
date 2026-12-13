@@ -74,7 +74,19 @@ const config: CapacitorConfig = {
     // 💝 `SetnayanIAP/3` (1.0 build 9, owner 2026-11-22): this build's plugin passes a QUANTITY (1–10) to StoreKit, so a
     // shop's gift cart pays line by line — one Apple purchase per line. `/2` builds still sell couple products; only `/3`+
     // is shown the gift store (apps/web/lib/iap/iap-gate.ts `hasStoreQuantity`).
-    appendUserAgent: 'SetnayanApp SetnayanSignIn/1 SetnayanIAP/3 SetnayanPush/1',
+    // 🏪 `SetnayanIAP/4` (1.1 build 12, owner 8 Dec 2026): this app VERSION carries the "Supplier plans" subscription
+    // group in App Store Connect, so the web may draw the supplier plan door (apps/web/lib/iap/iap-gate.ts
+    // `hasStoreSubscriptions`). The plugin itself is unchanged: auto-renewables buy through the same `purchase`.
+    // ⭐ `SetnayanReview/1` (1.1 build 12, owner 8 Dec 2026, "Yes, add it"): this build's SetnayanStorePlugin carries
+    // `requestReview` (Apple's own rating sheet), so the web may ask it once per finished event or completed booking
+    // (apps/web/lib/native-review.ts). An older build lacks the token and is never called. iOS ONLY.
+    // 📤 `SetnayanBackgroundSend/1` (1.1 build 12, owner 8 Dec 2026): this build carries the Papic background sender
+    // (ios/App/App/SetnayanBackgroundSendPlugin.swift), so the web hands each shot phase to iOS, which keeps sending
+    // after the app is left (apps/web/lib/papic-upload/native-send.ts), and the capture routes may `stage` for it
+    // (apps/web/lib/papic-upload/background-send.ts). An older build lacks the token and sends from the page. iOS ONLY:
+    // the Android twin (WorkManager) comes after the Play app is live.
+    // A later capability token goes AFTER `SetnayanBackgroundSend/1`, with its own line above.
+    appendUserAgent: 'SetnayanApp SetnayanSignIn/1 SetnayanIAP/4 SetnayanPush/1 SetnayanReview/1 SetnayanBackgroundSend/1',
   },
   android: {
     // ☀ Android half of the iOS N3 fix above (2026-12-01): the WebView's colour before

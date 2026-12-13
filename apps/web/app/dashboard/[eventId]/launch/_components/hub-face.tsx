@@ -34,7 +34,7 @@ import { StudioQrActions } from './studio-tools';
 
 /** The words of the View sheet (drawing H4). */
 export const HUB_VIEW_ROWS = {
-  preview: { name: 'Preview as a guest', line: 'Your edits, before ✓ Apply' },
+  preview: { name: 'Preview as a guest', line: 'Your edits, before ✓ Done' },
   live: { name: 'Open the live page', line: 'What guests see now' },
 } as const;
 
@@ -63,7 +63,7 @@ export function HubViewButton({ livePath, storeShell = false }: { livePath: stri
       </button>
       <Sheet open={open} onClose={() => setOpen(false)} labelledById={titleId} rise>
         <div className="px-4 pb-4 pt-4" data-hub-view-sheet="">
-          <h2 id={titleId} className="pb-2 pr-10 text-sn-17 font-semibold text-ink">
+          <h2 id={titleId} className="pb-2 pr-10 text-sn-xl font-semibold text-ink">
             View
           </h2>
           <FormRows data="hub-view">
@@ -115,10 +115,10 @@ export function HubShareButton({ slug, livePath, desk = false }: { slug: string 
       )}
       <Sheet open={open} onClose={() => setOpen(false)} labelledById={titleId} rise>
         <div className="px-4 pb-4 pt-4" data-hub-share-sheet="">
-          <h2 id={titleId} className="pr-10 text-sn-17 font-semibold text-ink">
+          <h2 id={titleId} className="pr-10 text-sn-xl font-semibold text-ink">
             Share
           </h2>
-          {address ? <p className="truncate pb-1 text-sn-13 text-ink/60" data-hub-share-address="">{address}</p> : null}
+          {address ? <p className="truncate pb-1 text-sn-md text-ink/60" data-hub-share-address="">{address}</p> : null}
           <StudioQrActions slug={slug} path={livePath} />
         </div>
       </Sheet>
@@ -166,11 +166,11 @@ function ToolTile({ icon: Icon, name, line, href, onPress, mark }: { icon: Lucid
       {/* 🧱 NOTHING CROSSES A TILE (owner screenshot 2 Dec 2026, #77: "Mark · fonts · animation" ran into the next tile and
           "Palette + Dress Code" wrapped over its own line): the name takes at most two lines, the line one, each as wide
           as the tile and cut with … — never wider. */}
-      <span data-hub-tool-name="" className="line-clamp-2 w-full min-w-0 text-sn-13 font-semibold leading-snug text-ink [overflow-wrap:anywhere]">
+      <span data-hub-tool-name="" className="line-clamp-2 w-full min-w-0 text-sn-md font-semibold leading-snug text-ink [overflow-wrap:anywhere]">
         {name}
       </span>
       {line ? (
-        <span data-hub-tool-line="" className="block w-full min-w-0 truncate text-sn-11 leading-snug text-ink/70">
+        <span data-hub-tool-line="" className="block w-full min-w-0 truncate text-sn-xs leading-snug text-ink/70">
           {line}
         </span>
       ) : null}
@@ -218,7 +218,7 @@ export function HubToolsSheet({ tools }: { tools: HubToolsInput }) {
            ✕ share one row under the handle — the sheet's own `head`, so nothing is laid over the body. */
         head={
           <div className="flex items-center justify-between gap-3 pl-4 pr-2" data-hub-tools-head="">
-            <h2 id={titleId} className="min-w-0 truncate text-sn-19 font-semibold text-ink">
+            <h2 id={titleId} className="min-w-0 truncate text-sn-2xl font-semibold text-ink">
               {HUB_TOOLS_LABEL}
             </h2>
             <ActionButton tone="neutral" quiet iconOnly icon={X} label="Close" onClick={() => setOpen(false)} data-hub-tools-close="" />
@@ -242,11 +242,11 @@ export function HubToolsSheet({ tools }: { tools: HubToolsInput }) {
             {tools.eventServicesHref ? <ToolTile icon={Gem} name="Event services" href={tools.eventServicesHref} mark={{ 'data-hub-tool': 'event-services' }} /> : null}
           </div>
           {tools.services === 'pending' ? (
-            <p role="status" className="pt-3 text-sn-12 text-ink/55" data-hub-tools-services="pending">
+            <p role="status" className="pt-3 text-sn-sm text-ink/55" data-hub-tools-services="pending">
               Loading your services…
             </p>
           ) : tools.services === 'unread' ? (
-            <p role="alert" className="pt-3 text-sn-12 text-danger-700" data-hub-tools-services="unread">
+            <p role="alert" className="pt-3 text-sn-sm text-danger-700" data-hub-tools-services="unread">
               Your services couldn’t be read just now. Nothing was changed — please reopen Tools in a moment.
             </p>
           ) : null}

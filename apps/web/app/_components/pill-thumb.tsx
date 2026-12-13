@@ -1,6 +1,7 @@
 'use client';
 
 import { useLayoutEffect, useRef } from 'react';
+import { PILL_PICKED_CLASS } from './pill-classes';
 
 /**
  * THE PILL SELECTOR'S TRAVELLING THUMB — the one moving part of `pill-selector.tsx` (read its docblock for when a
@@ -9,16 +10,20 @@ import { useLayoutEffect, useRef } from 'react';
  * Owner, 2026-10-08 (DECISION_LOG "SELECTORS ARE PILLS THAT SLIDE"): *"i like this pill type instead of the rounded
  * edges selector"* · *"and make them animate"* · *"adjust all pill selectors to this if possible"* · *"let's add a
  * bit of bounce and a pulse to imitate it has been pressed"*. Rule (`BACKGROUND_SOURCES_AMEND_2026-10-08_fable.md`
- * § 2.E): ONE terracotta thumb travels from the old choice to the new and resizes to the label it lands on, landing
- * with a small overshoot and pulsing once on a pick; the family's one speed is `--sn-pill-dur`; instant, with no
- * pulse, under "reduce motion".
+ * § 2.E): ONE thumb travels from the old choice to the new and resizes to the label it lands on, landing with a small
+ * overshoot and pulsing once on a pick; the family's one speed is `--sn-pill-dur`; instant, with no pulse, under
+ * "reduce motion". The thumb is WHITE (owner 10 Dec 2026, DECISION_LOG "ONE ORANGE PER SCREEN": *"too many similar
+ * colored buttons. hard to differenatiate from each other."* — the accent fill is the one main button on a screen).
  *
  * ── ANY TRACK CAN WEAR IT ───────────────────────────────────────────────────
  * Put `<PillThumb />` FIRST inside a `position: relative` track (`PILL_TRACK_CLASS`) whose choices are its direct
  * children — buttons or links. Nothing is passed in: the picked choice is whichever child says so the way it
  * already does (`aria-pressed="true"`, `aria-current="page"`, `aria-selected="true"`, or — a radio group's choice —
- * `aria-checked="true"`). The thumb is ONE colour for
- * every selector — the terracotta — so no choice names a fill. A choice may add:
+ * `aria-checked="true"`). The thumb is ONE look for
+ * every selector — `PILL_PICKED_CLASS`, the white thumb — so no choice names a fill. (A track whose choices still paint
+ * their OWN accent face — `aria-pressed:bg-sn-accent`, the Maker's Stages tools and Phases in `lib/maker-stage-room.ts`
+ * until they move — keeps an accent thumb under them, so their words never sit on white: one rule beside
+ * `.sn-pill-thumb` in `globals.css`.) A choice may add:
  *   · a child marked `data-seg-face` — the thumb lies on THAT box (an icon's 38-px face inside a 44-px button);
  *     the choice itself is then `position: relative`, as every choice wearing `pillSegClass` already is;
  *   · `data-seg-inset="<px>"` — the thumb lies that far INSIDE the choice's box (a 44-px button whose pill is
@@ -158,13 +163,12 @@ export function PillThumb() {
 }
 
 /**
- * The thumb's look: ONE accent pill under the choices (`bg-sn-accent`, the fill a picked choice wears —
- * `PILL_ON_CLASS`), travelling on transform and size at the family's one speed (`duration-sn-pill`) and landing with
- * a small overshoot (`ease-sn-spring`). `sn-pill-thumb` is its pulse (`globals.css`). Nothing moves under "reduce
- * motion".
+ * The thumb's look: ONE white pill under the choices (`PILL_PICKED_CLASS`, the look a picked choice wears before the
+ * thumb is laid — so the hand-over is in place), lifted a little (`shadow-sm`), travelling on transform and size at
+ * the family's one speed (`duration-sn-pill`) and landing with a small overshoot (`ease-sn-spring`). `sn-pill-thumb`
+ * is its pulse (`globals.css`). Nothing moves under "reduce motion".
  */
-export const PILL_THUMB_CLASS =
-  'sn-pill-thumb pointer-events-none absolute left-0 top-0 z-0 rounded-full bg-sn-accent opacity-0 shadow-sm transition-[transform,width,height] duration-sn-pill ease-sn-spring motion-reduce:transition-none';
+export const PILL_THUMB_CLASS = `sn-pill-thumb pointer-events-none absolute left-0 top-0 z-0 rounded-full ${PILL_PICKED_CLASS} opacity-0 shadow-sm transition-[transform,width,height] duration-sn-pill ease-sn-spring motion-reduce:transition-none`;
 
 /**
  * Where the thumb lies for the choices that say they are picked — or null when the track is not an either-or right

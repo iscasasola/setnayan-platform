@@ -7,6 +7,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { claimPanoodCamera } from '@/app/panood/actions';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { TurnstileField } from '@/app/_components/auth/turnstile-field';
+import { LinkNotActive } from '@/app/_components/door/link-not-active';
 import { DoorShell, DoorNotice } from '@/app/_components/door/door-shell';
 import { VENUE_DOOR_STATE, VENUE_DOOR_THROTTLED_MESSAGE } from '@/lib/venue-door-throttle';
 import {
@@ -124,18 +125,12 @@ export default async function PanoodCameraJoinPage({ params, searchParams }: Pro
   // Invalid / expired / revoked.
   if (state === 'invalid' || arrival === 'invalid') {
     return (
-      <DoorShell
-        tone="dead_end"
-        eyebrow={
-          <>
-            <CircleAlert aria-hidden className="h-3.5 w-3.5" strokeWidth={1.75} />
-            Live camera
-          </>
-        }
+      <LinkNotActive
         title="This link isn't active."
-        sub="The host may have reissued this camera. Ask them for your latest camera link and try again."
-      >
-      </DoorShell>
+        broke="The host may have reissued this camera."
+        survived="The live stream itself is unchanged."
+        todo="Ask the host for your latest camera link, then open it."
+      />
     );
   }
 

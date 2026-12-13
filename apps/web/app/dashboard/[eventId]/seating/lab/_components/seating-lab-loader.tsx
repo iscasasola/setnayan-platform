@@ -9,7 +9,8 @@
  */
 
 import dynamic from 'next/dynamic';
-import { useCallback, useState } from 'react';
+import { useCallback, useContext, useState } from 'react';
+import { SeatRoomLinkContext } from '@/app/dashboard/[eventId]/seating/_components/seat-room-link';
 import { PlanPoster } from '@/app/_components/plan-poster';
 import { isCoupleTableType, snapDoor, type Plan } from '@/lib/seat-plan-engine';
 import { DEFAULT_ROOM_M } from '@/lib/seating';
@@ -101,16 +102,19 @@ type Props = {
 export function SeatingLabLoader(props: Props) {
   const [ready, setReady] = useState(false);
   const onRoomReady = useCallback(() => setReady(true), []);
+  // 🪑 The open table's small 3D picture (seat plan 2b): the poster alone, no words — the picture is too small for them.
+  const view = useContext(SeatRoomLinkContext)?.view;
+  const small = view?.kind === 'table' && view.preview;
   return (
     <>
       <SeatingLab3D {...props} onRoomReady={onRoomReady} />
-      {ready ? null : <RoomBuilding tables={props.tables} floor={props.floor} guests={props.guests} />}
+      {ready ? null : <RoomBuilding tables={props.tables} floor={props.floor} guests={props.guests} small={small} />}
     </>
   );
 }
 
 /** The plan as a poster while the 3D room builds — the shared core's drawing (`PlanPoster`), nothing of its own. */
-export function RoomBuilding({ tables, floor, guests }: Pick<Props, 'tables' | 'floor' | 'guests'>) {
+export function RoomBuilding({ tables, floor, guests, small = false }: Pick<Props, 'tables' | 'floor' | 'guests'> & { small?: boolean }) {
   const plan: Plan = {
     room: { widthM: floor.venueWidthM, depthM: floor.venueLengthM },
     doors: floor.entrance.enabled ? [{ id: 'entrance', kind: 'main', ...snapDoor(floor.entrance.xPct, floor.entrance.yPct) }] : [],
@@ -130,8 +134,9 @@ export function RoomBuilding({ tables, floor, guests }: Pick<Props, 'tables' | '
   if (plan.room.widthM === null || plan.room.depthM === null) plan.room = { widthM: DEFAULT_ROOM_M.w, depthM: DEFAULT_ROOM_M.d };
   const seated = guests.filter((g) => g.seatedTableId).length;
   return (
-    <div data-room-building="" role="status" aria-live="polite" className="absolute inset-0 z-40 flex items-center justify-center bg-black p-6 text-white">
+    <div data-room-building="" role="status" aria-live="polite" className={`absolute inset-0 z-40 flex items-center justify-center bg-black text-white ${small ? 'p-1' : 'p-6'}`}>
       <PlanPoster plan={plan} className="max-h-full max-w-full opacity-40" />
+      {small ? null : (
       <div className="sn-frame absolute left-1/2 top-1/2 w-[min(18rem,80%)] -translate-x-1/2 -translate-y-1/2 p-4 text-ink">
         <p className="text-[15px] font-semibold">Building your room…</p>
         <div className="mt-2 h-1 overflow-hidden rounded-full bg-ink/10" aria-hidden>
@@ -141,6 +146,7 @@ export function RoomBuilding({ tables, floor, guests }: Pick<Props, 'tables' | '
           {formatCount(tables.length)} {tables.length === 1 ? 'table' : 'tables'}, {formatCount(seated)} of {formatCount(guests.length)} guests seated. Your floor plan shows meanwhile.
         </p>
       </div>
+      )}
     </div>
   );
 }

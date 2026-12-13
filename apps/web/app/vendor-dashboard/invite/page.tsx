@@ -24,7 +24,7 @@ import { manilaTodayIso } from '@/lib/vendor-cashflow';
 import { siteOrigin } from '@/lib/site-origin';
 import { fetchVendorRoomEvents } from '@/lib/vendor-room-access';
 import { hubDayWords, hubHref } from '@/lib/hub-events';
-import { crewJoinPath } from '@/lib/crew-pass';
+import { crewJoinPath, crewQrEndsWords } from '@/lib/crew-pass';
 import { canManageVendor, resolveVendorRole } from '@/lib/vendor-role';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { gownLookIdOf, withGownLook } from '@/lib/gown-maker';
@@ -435,7 +435,6 @@ async function readCrewQr(
   const row = codeRes.data as { token: string; ends_at: string } | null;
   if (!row) return { eventPick, eventName, code: { state: 'none' }, hubHref: hub };
   const url = `${siteOrigin()}${crewJoinPath(row.token)}`;
-  const ends = new Date(row.ends_at).toLocaleString('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   return {
     eventPick,
     eventName,
@@ -443,7 +442,8 @@ async function readCrewQr(
       state: 'ready',
       url,
       svg: await renderUrlQrSvg(url, 220).catch(() => null),
-      endsWords: `ends ${ends}`,
+      // 🕰 B5: the code's real end — "ended …" once it has passed.
+      endsWords: crewQrEndsWords(row.ends_at) ?? 'its end couldn’t be read',
       waiting: waitRes.error ? null : (waitRes.count ?? null),
     },
     hubHref: hub,

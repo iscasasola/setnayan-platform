@@ -9,6 +9,7 @@ import { InfoTip } from '@/app/_components/info-tip';
 import { DEFAULT_MOMENT_MINUTES, clockWords, minutesBetween, momentStartFrom, shiftWall, wallTime, type Chapter } from '@/lib/schedule-chapters';
 import { askStateWords, asksOnMoment, shopNameOf, type HostAsk } from '@/lib/schedule-ask';
 import type { ChapterMoment } from './chapters-host';
+import { SHEET_LABEL } from '@/app/_components/sheet-groups';
 
 /**
  * 🗓 ASK A SUPPLIER TO CHANGE THEIR TIMES — on the moment sheet (owner 2026-11-02, DECISION_LOG "A SUPPLIER'S SCHEDULE
@@ -120,7 +121,7 @@ export function AskSupplierSection({
   return (
     <section data-moment-asks={mine.length} aria-label="Asked of suppliers" className={bare ? '' : 'mt-2 border-t border-ink/10 pt-3'}>
       {bare && mine.length === 0 ? null : (
-      <InfoTip label="Asked of suppliers" labelAs="h4" labelClassName="font-mono text-xs uppercase tracking-[0.06em] text-ink/70" align="start">
+      <InfoTip label="Asked of suppliers" labelAs="h4" labelClassName={SHEET_LABEL} align="start">
         Ask a booked supplier to change their times on this moment. They answer Accept or Decline on their schedule; a
         Yes moves the moment for you, and either way you get a notice here in the app.
       </InfoTip>

@@ -41,8 +41,8 @@
  */
 
 /** The overlay ids that are a live product demo. */
+// 'papic-demo' left 6 Dec 2026 (owner: "remove pop-up") — /papic and /papic/try show the two codes on the page.
 export type DemoOverlayId =
-  | 'papic-demo'
   | 'panood-demo'
   | 'plan3d-demo';
 

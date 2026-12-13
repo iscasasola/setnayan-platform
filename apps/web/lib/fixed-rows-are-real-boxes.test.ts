@@ -153,7 +153,7 @@ const STAGE_DATE: Record<LifecyclePhase, string> = { save_the_date: '2027-06-12'
 /** The part's own words / link on the page — gone when it is hidden. Null: told by the page changing (the ticket's picture). */
 const OWN: Record<FixedPart, readonly string[] | null> = {
   gifts: ['/pabuya'], entourage: [PART_WORDS.sponsor], seat: [PART_WORDS.table, '/venue'], live: ['fxtr-stream'], camera: ['/papic/guest'], photosofyou: ['Memories of you'],
-  pass: null, reply: null, announce: null,
+  pass: null, reply: null, announce: null, menu: [PART_WORDS.dish],
 };
 
 test('4 · ONLY BOXES THAT WORK: every box of every fixed row is flipped on the real page of its stage', async () => {

@@ -4,7 +4,7 @@
  * Owner, 2026-10-08, verbatim: *"adjust all pill selectors to this if possible"* · *"we want the whole app to be
  * adaptive to the same feel"* · *"the only part that does not follow our rules is their customized event hub"*.
  * `INTERACTION_RULES.md` § 9: one source per kind of control — the pill selector's is
- * `app/_components/pill-selector.tsx` (a full pill; the terracotta thumb slides; grey when off).
+ * `app/_components/pill-selector.tsx` (a full pill; the white thumb slides — owner 10 Dec 2026, "ONE ORANGE PER SCREEN"; grey when off).
  *
  * `selectors-are-pills-that-slide.test.ts` holds the template itself and the watch for hand-drawn tracks. THIS file
  * holds the selectors that were converted OUTSIDE the Maker, one line each in `CONVERTED`:
@@ -171,7 +171,8 @@ test('(1) pill-track.tsx — the template, as three elements a server page can w
   const nav = paint(h(T.PillTrack as never, { as: 'nav', grow: true, 'aria-label': 'Views' } as never, h(T.PillLink as never, { on: true, href: '/x?tab=a', 'aria-current': 'page' } as never, 'A')));
   assert.match(nav, /^<nav aria-label="Views" data-pill-track="" class="[^"]*\bflex-1\b[^"]*">/);
   assert.match(nav, /<a [^>]*aria-current="page"[^>]*href="\/x\?tab=a"|<a [^>]*href="\/x\?tab=a"[^>]*aria-current="page"/);
-  assert.match(nav, /<a [^>]*class="[^"]*\bbg-sn-accent\b[^"]*\brounded-full\b|<a [^>]*class="[^"]*\brounded-full\b[^"]*\bbg-sn-accent\b/);
+  assert.match(nav, /<a [^>]*class="[^"]*\brounded-full\b[^"]*\bbg-frame\b/, 'the picked link is not the white thumb');
+  assert.doesNotMatch(nav, /\bbg-sn-accent\b/, 'the picked link wears the accent (owner 10 Dec 2026, "ONE ORANGE PER SCREEN")');
   const form = paint(h(T.PillTrack as never, { as: 'form', role: 'group', 'aria-label': 'Mode' } as never, h(T.PillButton as never, { on: false, type: 'submit', name: 'mode', value: 'diy', 'aria-pressed': false } as never, 'DIY')));
   assert.match(form, /^<form role="group" aria-label="Mode" data-pill-track=""/);
   const submit = /<button [^>]*>/.exec(form)?.[0] ?? '';

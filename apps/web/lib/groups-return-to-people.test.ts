@@ -36,6 +36,7 @@ import { stripComments } from './strip-comments';
 import { PEOPLE_GROUPS_HREF, resolvePeopleView } from './people-views';
 import { pageBackLink } from './page-home';
 import { cameFromAList } from '../app/_components/chat/chat-back';
+import { legacyRedirectTarget } from './legacy-redirects';
 
 const WEB = join(__dirname, '..');
 const read = (rel: string) => stripComments(readFileSync(join(WEB, rel), 'utf8'));
@@ -79,11 +80,9 @@ test('1 · nothing in the app sends anyone to the old /dashboard/samahan index',
 });
 
 test('2 · the old index forwards to People › Groups, with the note', () => {
-  const page = read('app/dashboard/(account)/samahan/page.tsx');
-  const fwd = /redirect\(`([^`$]+)\$\{note\}`\)/.exec(page);
-  assert.ok(fwd, 'the old Groups index no longer forwards to People');
-  assert.equal(fwd[1], PEOPLE_GROUPS_HREF, 'the old Groups index forwards somewhere other than People › Groups');
-  assert.match(page, /sp\.left === '1' \? '&left=1'/);
+  // A row of the one redirect list since consolidation Phase 3 (8 Dec 2026), not a stub page.
+  assert.equal(legacyRedirectTarget('/dashboard/samahan'), PEOPLE_GROUPS_HREF, 'the old Groups index forwards somewhere other than People › Groups');
+  assert.equal(legacyRedirectTarget('/dashboard/samahan', '?left=1'), `${PEOPLE_GROUPS_HREF}&left=1`, 'the old Groups index drops the note');
   assert.equal(PEOPLE_GROUPS_HREF, '/dashboard?seg=people&view=samahan'); // People is Home's section since 11 Nov 2026
   // The address really opens Groups whenever Groups is a view the person has.
   const view = new URL(PEOPLE_GROUPS_HREF, 'https://x').searchParams.get('view');
@@ -105,7 +104,10 @@ test('4 · every ‹ on the group page returns in place, and falls back to the m
   // Both ‹s — the group's own and a one-tap view's — are GroupBack; none is drawn by hand beside it.
   // Since the chatroom (#7009, 2026-10-28) the group itself is GroupChatroom, which draws its own ‹ People; the page's
   // one GroupBack is a one-tap view's ‹ to its group. Both must return in place.
-  assert.equal((page.match(/<GroupBack\b/g) ?? []).length, 1, 'the group page draws a ‹ that is not GroupBack');
+  // A second GroupBack is the refused-read page (walk 8 Dec 2026, F6): it has no group to return to, so it falls back to
+  // the map's home. Any ‹ drawn by hand is caught by the ArrowLeft check below.
+  assert.equal((page.match(/<GroupBack\b/g) ?? []).length, 2, 'the group page draws a ‹ that is not GroupBack');
+  assert.match(page, /<GroupBack href=\{GROUP_HOME\.href\} label=\{GROUP_HOME\.label\} \/>/, 'the refused-read page lost its way back');
   const room = read(GROUP_ROOM);
   assert.match(room, /<ReturnInPlace>\s*<Link\b[^>]*href=\{backHref\}[\s\S]*?<\/Link>\s*<\/ReturnInPlace>/, 'the chatroom ‹ People lost ReturnInPlace — it jumps to People › Groups again');
   assert.match(page, /backHref=\{GROUP_HOME\.href\}/, 'the chatroom ‹ no longer falls back to the map\'s home');

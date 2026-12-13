@@ -14,6 +14,7 @@ import {
 import { lockMayOverwritePlan, redateOnLockInstalments } from '@/lib/self-added-payment-plan';
 import { manilaTodayIso } from '@/lib/vendor-cashflow';
 import { scheduleRowsFromAcceptedQuote } from '@/lib/accepted-quote-plan';
+import { routes } from '@/lib/routes';
 
 /**
  * lib/booking-payment-plan.server.ts — THE PAYMENT PLAN OF A BOOKING IS FROZEN
@@ -308,7 +309,7 @@ export async function freezePaymentPlanAtBooking(
         : instances.length > 0
           ? `Your booking is confirmed. We've prepared the payment plan for ${vendorName} — open the workspace to see each payment and how to pay.`
           : `Your booking with ${vendorName} is confirmed. Open the workspace to see how to pay them directly.`,
-      relatedUrl: `/dashboard/${eventId}/vendors/${vendorId}/workspace?tab=payments`,
+      relatedUrl: `${routes.dashboard.vendors.workspace(eventId, vendorId)}?tab=payments`,
     });
     told = true;
   } else {

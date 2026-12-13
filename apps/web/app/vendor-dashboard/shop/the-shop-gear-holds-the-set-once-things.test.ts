@@ -27,6 +27,7 @@ import { fileURLToPath } from 'node:url';
 import { stripComments } from '@/lib/strip-comments';
 import { SETTINGS_ENTRY } from '@/lib/menu-settings';
 import { SHOP_GEAR_SECTIONS, SHOP_GEAR_TITLE } from './_components/shop-gear-sections';
+import { legacyRedirectTarget } from '@/lib/legacy-redirects';
 
 (globalThis as unknown as { React: unknown }).React = React;
 {
@@ -142,7 +143,8 @@ test('4 · every old link still lands', () => {
   assert.match(src('subscription', 'page.tsx'), /<PlanScreen search=\{await searchParams\} \/>/, '/subscription no longer draws the Plan screen');
   // B13 · B14: the page reads its search once (it also opens Roles / Who gets new inquiries in place); Team is still its body.
   assert.match(src('team', 'page.tsx'), /<TeamScreen search=\{search\} \/>/, '/team no longer draws the Helpers screen');
-  assert.match(src('verify', 'page.tsx'), /redirect\(`\/vendor-dashboard\/profile\$\{query \? `\?\$\{query\}` : ''\}#docs`\)/, '/verify no longer lands on #docs');
+  // A row of the one redirect list since consolidation Phase 3 (8 Dec 2026), not a stub page.
+  assert.equal(legacyRedirectTarget('/vendor-dashboard/verify', '?submitted=1'), '/vendor-dashboard/profile?submitted=1#docs', '/verify no longer lands on #docs');
   const door = src('shop', '_components', 'shop-settings.tsx');
   assert.match(door, /SHOP_GEAR_SECTIONS as readonly string\[\]\)\.includes\(at\)\) go\(true, at\)/, 'an old #docs link no longer opens the ⚙');
   assert.match(door, /addEventListener\('hashchange', check\)/, 'a same-page #docs link no longer opens the ⚙');

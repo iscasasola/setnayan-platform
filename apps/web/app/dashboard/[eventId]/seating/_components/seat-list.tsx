@@ -36,6 +36,8 @@ import { CardSuggestion, SeatCheckLine } from './seat-check';
 import type { SeatCheckState, SeatSuggestion } from '@/lib/seat-check';
 import { RiseScreen, WithRiseClose } from '@/app/_components/rise/rise-screen';
 import { dropGhost, ghostAt, liftGhost } from '@/lib/lift';
+import { SheetGroup } from '@/app/_components/sheet-groups';
+import { SEAT_PICK_HINT } from '@/lib/seat-plan-details';
 
 /**
  * 🪑 GUESTS › SEATS › LIST — EVERY TABLE AS A CARD (owner 20 Nov 2026, Guests redesign pick 5, drawing
@@ -119,9 +121,11 @@ export function SeatList({
   onPick,
   onRemove,
   onSeatHere,
+  onFull,
   headTools,
   renaming,
   tableTools,
+  clearTable,
   onDrop,
   dim = () => false,
   cardLook = 'faces',
@@ -129,6 +133,7 @@ export function SeatList({
   onTakeSuggestion,
   check = null,
   onSeatAll,
+  seatedTotal,
 }: {
   units: SeatListUnit[];
   /** The coming guests with no seat. */
@@ -148,6 +153,8 @@ export function SeatList({
   onRemove: (guestId: string) => void;
   /** An empty seat tapped while someone is picked: they sit here. */
   onSeatHere: (tableId: string, seat: number) => void;
+  /** A FULL table's card pressed while someone is picked: say so in one line ("Table 1 is full"); the pick stays. */
+  onFull?: (table: string) => void;
   /** An empty seat's Add ▾ (who comes and has no seat) — the shared dropdown, drawn by the editor. */
   addMenu: (tableId: string, seat: number) => ReactNode;
   /** ✎ on the picked table's header (null = none for this table). */
@@ -156,6 +163,8 @@ export function SeatList({
   renaming: (key: string) => ReactNode;
   /** Type ▾ · seats − N + — under the picked table's header. */
   tableTools: (key: string) => ReactNode;
+  /** 🧹 Clear this table (owner 10 Dec 2026) — its line and button, drawn by the editor at the sheet's foot. */
+  clearTable?: (key: string) => ReactNode;
   /** A guest let go on a seat (or on "To seat"). */
   onDrop: (guestId: string, target: SeatDropTarget) => void;
   /** ⇅ A guest the shared Show or the search leaves out — drawn faint, their seat still taken. */
@@ -170,6 +179,8 @@ export function SeatList({
   /** 🪑 People step · Seat all here: the planned whole units per table (`planSeatAll`), the table's name, and the names
    *  of who did not fit. The editor writes it (the shipped `assignGroup`) with one Undo. Absent = no Seat all. */
   onSeatAll?: (plan: SeatAllPlan, table: string, leftNames: string[]) => void;
+  /** 🪑 The headline's seated total — THE one reader's (`countSeated`, handed in by the editor), never a sum of the cards. */
+  seatedTotal: number;
 }) {
   const listRef = useRef<HTMLDivElement>(null);
   /* ⇔ ONE state for every row's buttons (Swap · Remove), the Guests list's own fit (BUTTON_RULE 3a). */
@@ -383,7 +394,7 @@ export function SeatList({
             <span aria-hidden className={`${gs.dot} ${sideClass(g.side)}`} />
             <span className={gs.nmt}>{g.name}</span>
           </div>
-          <div className={gs.meta}>{picked ? 'Moving — tap a seat' : g.locked ? `${meta} · Locked` : meta}</div>
+          <div className={gs.meta}>{picked ? `Moving — ${SEAT_PICK_HINT}` : g.locked ? `${meta} · Locked` : meta}</div>
         </button>
         {canEdit ? (
           <span className={gs.acts} data-fit-row="" data-row-acts="">
@@ -430,7 +441,7 @@ export function SeatList({
      seats · Add a guest" row, and Shape · Seats · VIP at the bottom"; round two pick 5 — "the list stays open so names are
      tapped one after another"). Drawing `prototypes/guests_redesign_2026-11-20/` §4. The rows, the drag, Move (the
      shipped "tap · move"), the swipe off a seat and every write are the ones above — only where they are drawn changed. */
-  const seatedAll = units.reduce((n, u) => n + u.seated, 0);
+  const seatedAll = seatedTotal;
   const emptyAll = units.reduce((n, u) => n + Math.max(0, u.capacity - u.seated), 0);
   /** The table (or "To seat") risen full screen — null = the cards. */
   const [sheet, setSheet] = useState<string | null>(null);
@@ -647,8 +658,12 @@ export function SeatList({
       // While someone is picked ("Move"), the card is where they go: the table's next free seat.
       pickedId ? (free ? `Move here — ${u.label}, seat ${free.seat + 1}` : `${u.label} is full`) : `${u.label}, ${seatTallyWords(u.seated, u.capacity, formatCount)} — open`,
       () => {
+        /* 👆 While someone is picked, a press ANYWHERE on the card seats them at its next free chair — the lowest free
+           seat; a full table says so and keeps the pick (owner 10 Dec 2026, *"i picked miguel cruz and then tapped
+           table 1, it did not move"*). 🔒 seating/_components/one-floating-thing-at-a-time.test.ts */
         if (pickedId) {
           if (free) onSeatHere(free.tableId, free.seat);
+          else onFull?.(u.label);
           return;
         }
         setSheet(u.key);
@@ -731,10 +746,11 @@ export function SeatList({
               />
             ) : null}
             {/* 🛠 THIS TABLE — Shape ▾ · Seats − N + · VIP ▾ (the editor's own tools), then Rename and Done (thumb zone). */}
-            <p className="mt-6 text-[11.5px] font-bold uppercase tracking-[0.1em] text-ink/60">This table</p>
+            <SheetGroup name="This table" />
             <div className="flex min-w-0 flex-wrap items-center gap-2 border-t border-ink/10 py-3" data-seat-table-tools={unit.key}>
               {tableTools(unit.key)}
             </div>
+            {canEdit && clearTable ? clearTable(unit.key) : null}
             <div className="flex min-w-0 items-center gap-2 pt-2">
               {canEdit ? <span className="inline-flex shrink-0">{headTools(unit.key)}</span> : null}
               <WithRiseClose fallback={close}>{(shut) => <ActionButton tone="brand" main icon={Check} label="Done" onClick={shut} className="ml-auto" data-testid="seat-sheet-done" />}</WithRiseClose>
@@ -862,7 +878,7 @@ function AddPeople({
     : [];
   return (
     <div className="min-w-0 pb-2" data-seat-add-people="">
-      <p className="pt-4 text-sn-xs font-bold uppercase tracking-[0.1em] text-ink/60">Add people</p>
+      <SheetGroup name="Add people" />
       <label htmlFor={searchId} className="input-field mt-2 flex min-w-0 items-center gap-2" data-seat-add-search="">
         <Search aria-hidden className="h-4 w-4 shrink-0 text-ink/60" strokeWidth={2} />
         <input // field-ok: the sheet's own search — it filters who is listed to seat, it is never an answer that is kept

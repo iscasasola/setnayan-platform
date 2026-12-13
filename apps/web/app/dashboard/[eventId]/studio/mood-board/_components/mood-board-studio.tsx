@@ -73,6 +73,7 @@ import { KeepFullSheet, SuggestionsNotice } from './suggestion-parts';
 import { SharePhotoSheet } from './share-photo-sheet';
 import type { InspirationItem } from './inspiration-board';
 import type { InspirationPartsSnapshot } from '@/lib/inspiration-parts';
+import { SHEET_LABEL } from '@/app/_components/sheet-groups';
 
 /**
  * 🎨👗 STUDIO › MOOD BOARD & DRESS CODE — the new Maker's tool (owner
@@ -1281,7 +1282,7 @@ export function MoodBoardStudio(props: MoodBoardStudioProps) {
                         {dots.map((d, i) => zoneDot(i, d.hex, d.word))}
                       </span>
                     ) : (
-                      <span className="flex flex-wrap items-center" data-mood-board-swatches={pick.who}>
+                      <span className="flex flex-wrap items-center" data-mood-board-swatches={pick.who} data-press-tight="">
                         {pickDots(pick.style, colours, role).map((d, i) => (
                           <span key={i} className="flex flex-col items-center">
                             <RoleColourDot
@@ -1859,7 +1860,7 @@ function RowSheet({
       {sub ? <p className="text-[13px] text-ink/70">{sub}</p> : null}
       {note ? (
         <div className="flex flex-col gap-1.5 border-t border-ink/10 pt-3" data-mood-board-role-note={rowKey}>
-          <label htmlFor={id} className={ROW_KEY}>
+          <label htmlFor={id} className={`flex-none ${SHEET_LABEL}`}>
             Note
           </label>
           <input
@@ -1875,7 +1876,7 @@ function RowSheet({
       ) : null}
       {photosHead ? (
         <div className="flex flex-col gap-1 border-t border-ink/10 pt-3">
-          <span className={ROW_KEY}>{photosHead}</span>
+          <span className={`flex-none ${SHEET_LABEL}`}>{photosHead}</span>
           {children}
         </div>
       ) : null}

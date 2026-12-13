@@ -43,7 +43,7 @@ import {
 import { CLOCK_PARTS, STAGE_CLOCK_PARTS, stagesOfClockPart } from './stage-scenes';
 import { resolveWallMode } from './live-wall-logic';
 import { isDayOfOpen } from './guest-journey';
-import { phTodayIso, hasDayToday } from './vendor-day-picker';
+import { hasDayToday } from './vendor-day-picker';
 import { formatHubViewKey, parseHubViewKey } from './hub-view-key';
 
 const MANILA = 'Asia/Manila';
@@ -146,8 +146,8 @@ test('§2 · every reader answers from the same two instants', () => {
     assert.equal(theDayIsOpenAt(theDayInstantsOf(c), now), c.theDayOpen, `client instants @ ${iso}`);
     assert.equal(isDayOfOpen(theDayInstantsOf(c), new Date(now)), c.theDayOpen, `isDayOfOpen @ ${iso}`);
     assert.equal(theDayIsOpenAt(DAY, now), c.theDayOpen, `a bare date is read on Manila @ ${iso}`);
-    // The supplier's "today" desk: the booked day is today exactly while its The Day is open.
-    assert.equal(hasDayToday([{ bookedDate: DAY }], phTodayIso(now)), c.theDayOpen, `supplier today @ ${iso}`);
+    // The supplier's "today" desk asks the clock itself (9 Dec 2026): today exactly while its The Day is open.
+    assert.equal(hasDayToday([c]), c.theDayOpen, `supplier today @ ${iso}`);
     assert.equal(theDayCalendarDay(MANILA, now) === DAY, c.theDayOpen, `theDayCalendarDay @ ${iso}`);
   }
 });

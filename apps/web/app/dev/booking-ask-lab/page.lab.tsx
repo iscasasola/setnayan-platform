@@ -18,6 +18,7 @@
  *   &fee=unverified|ticket|platform|import   the 20 Nov fee notice above Agree (default: a verified shop, billed)
  *   &fee=import&months=unread                 …a couple you brought, with the window's length unread (no months named)
  *
+ *   &beside=1      the customer card on a computer: "What booking here gets you" drawn open in the right column (#8939 B)
  *   &gift=stock|empty|sent  the Agree step's gift (#7823): in stock · none left ("0 left · Buy more ›") · a store
  *                   payment sent, waiting for approval. &gift=needed draws an AGREED booking whose gift was cleared.
  *                   SAMPLE prices — fixtures for the drawing, never the catalogue.
@@ -43,9 +44,9 @@ import { GiftNeededRow } from '@/app/vendor-dashboard/clients/[eventId]/_compone
 
 /** SAMPLE packs for the drawing only (#7823) — the real ones are read from the catalogue. */
 const LAB_PACKS: ShopGiftPack[] = [
-  { code: 'PAPIC_GUEST_150', title: 'Papic 150', kind: 'papic', credits: 150, srpCentavos: 9_900 },
-  { code: 'PAPIC_GUEST_1K', title: 'Papic 1000', kind: 'papic', credits: 1_000, srpCentavos: 49_900 },
-  { code: 'PAPIC_GUEST', title: 'Papic 3000', kind: 'papic', credits: 3_000, srpCentavos: 99_900 },
+  { code: 'PAPIC_GUEST_150', title: 'Papic Small · 150 credits', kind: 'papic', credits: 150, srpCentavos: 9_900 },
+  { code: 'PAPIC_GUEST_1K', title: 'Papic Medium · 1,000 credits', kind: 'papic', credits: 1_000, srpCentavos: 49_900 },
+  { code: 'PAPIC_GUEST', title: 'Papic Large · 3,000 credits', kind: 'papic', credits: 3_000, srpCentavos: 99_900 },
   { code: 'EVENT_PLUS', title: 'Event Plus', kind: 'event_plus', credits: 1, srpCentavos: 299_000 },
 ];
 function labGift(key: string | undefined): AgreeGiftBasis | null {
@@ -179,6 +180,7 @@ export default async function BookingAskLabPage({
           heldService={s === 'on_hold' ? LAB_HELD_SERVICE : null}
           giftBasis={typeof sp.gift === 'string' && sp.gift !== 'needed' ? labGift(sp.gift) : null}
           now={NOW}
+          valueBeside={sp.beside === '1'}
         />
       ) : ended ? (
         <BookingAskOutcomeLine outcome={ended} />

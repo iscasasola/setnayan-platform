@@ -344,6 +344,17 @@ export function stdSealedScope(eventId: unknown): CleanupScope {
   return mintScope(`std_sealed:${e}`, [stdSealedPolicy(e)]);
 }
 
+/**
+ * ⏳ The Event Ultra countdown video's finished MP4 (owner, planning session 7 Dec 2026): kept only until the event day
+ * ends, then swept by `lib/countdown-video-sweep.ts`. The upload door mints `events/<event_id>/countdown-video/<uuid>.mp4`
+ * in thread-files (lib/countdown-video-file.ts); the event's own folder and nothing wider.
+ */
+export function countdownVideoScope(eventId: unknown): CleanupScope {
+  const e = safeId(eventId);
+  if (!e) return emptyScope('event_countdown_videos');
+  return mintScope(`event_countdown_videos:${e}`, [{ bucket: THREAD_FILES, prefixes: [`events/${e}/countdown-video/`] }]);
+}
+
 /** A civil-registry scan on `event_paperwork` — `paperworkScanPolicy`. */
 export function paperworkScope(eventId: unknown): CleanupScope {
   const e = safeId(eventId);

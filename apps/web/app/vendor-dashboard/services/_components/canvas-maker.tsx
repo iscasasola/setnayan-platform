@@ -144,6 +144,7 @@ import {
   type MakerCheckRules,
   type PhotoCheckAsk,
 } from './card-checks';
+import { SHEET_LABEL } from '@/app/_components/sheet-label';
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -2783,7 +2784,7 @@ function SlotRows({ existing }: { existing: VendorServiceTimeSlot[] }) {
 function KindGroup({ heading, note, children }: { heading: string; note?: string; children: ReactNode }) {
   return (
     <div className="space-y-1">
-      <p className="pt-3 text-[12px] font-semibold uppercase tracking-[0.12em] text-ink/55">{heading}</p>
+      <p className={`pt-3 ${SHEET_LABEL}`}>{heading}</p>
       {note ? <p className="text-[13px] text-ink/55">{note}</p> : null}
       <div className="divide-y" style={{ borderColor: line }}>{children}</div>
     </div>

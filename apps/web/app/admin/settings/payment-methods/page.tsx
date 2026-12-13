@@ -211,7 +211,7 @@ export default async function PaymentMethodsAdminPage({ searchParams }: Props) {
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6 lg:px-8">
-      <BackButton href="/admin/settings" label="Back to settings" />
+      <BackButton href="/admin/business" label="Back to settings" />
 
       {/* The page starts at its content — the Back to settings link above is
           untouched, because on a phone it is the only way up a level.
@@ -448,7 +448,7 @@ export default async function PaymentMethodsAdminPage({ searchParams }: Props) {
             read-only historical view.</span> Setnayan Pay is no longer the
             checkout rail. Setnayan is now a software publisher — customer SKUs
             sell at sticker price with no convenience fee, and supplier bookings
-            settle directly off-platform with 0% commission. The rows below stay
+            settle directly off-platform. The rows below stay
             for audit only; new V2 orders don&apos;t consult this table.
           </p>
         </header>

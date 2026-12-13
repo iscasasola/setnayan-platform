@@ -57,12 +57,14 @@ test('3 · one Add a service card on the tab; New bundle stays reachable; the ol
   assert.doesNotMatch(MANAGER, />\s*Add a service\s*</, 'the "+ Add a service" link is back in the list');
 });
 
-test('4 · the list’s head is the house masthead and ⚙ in ONE first row — no hand-made sticky head', () => {
-  // RE-AIMED (five tabs): the compressing sticky head was the Shop's way to title a list mid-page; on its own tab the list
-  // is titled by the house masthead (which carries its own pinned row), with the ⚙ at its right end.
-  const first = TAB.slice(TAB.indexOf('data-first-row=""'), TAB.indexOf('<VendorServicesManager'));
-  assert.ok(first.length > 0, 're-anchor: the tab’s first row moved');
-  assert.match(first, /<PageMasthead title=\{metadata\.title\} shown \/>[\s\S]*<ServiceCardsGear rows=\{gearRows\} \/>/, 'the title and the ⚙ are not one first row');
+test('4 · the list has no title row and no hand-made sticky head — the ⚙ rides the thumb row', () => {
+  // RE-AIMED (five tabs): the compressing sticky head was the Shop's way to title a list mid-page. RE-AIMED again (owner
+  // 11 Dec 2026, his 21 Aug rule): no title row at all — the h1 is screen-reader-only and the ⚙ rides the tab's one
+  // control row, the thumb row.
+  const head = TAB.slice(0, TAB.indexOf('<VendorServicesManager'));
+  assert.match(head, /<PageMasthead title=\{metadata\.title\} \/>/, 'the tab lost its (screen-reader) h1');
+  assert.doesNotMatch(head, /data-first-row=""/, 'a title row is back');
+  assert.match(TAB, /<ServiceCardsThumb\s+gear=\{<ServiceCardsGear rows=\{gearRows\} \/>\}/, 'the ⚙ does not ride the thumb row');
   assert.doesNotMatch(TAB + MANAGER, /data-shop-services-head|sticky top-11/, 'a hand-made sticky services head is back');
   assert.doesNotMatch(TAB, /\b\d{3,4}ms\b/, 'a hand-typed duration');
 });

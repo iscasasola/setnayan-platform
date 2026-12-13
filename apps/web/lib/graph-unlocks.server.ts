@@ -5,6 +5,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/vendor-funnel';
 import { GIFT_POINT_EXAMPLES, type GiftsToBookings } from '@/lib/graph-unlocks';
+import { fetchShopGiftPacks } from '@/lib/shop-gifts.server';
 import { giftPointsForPrice } from '@/lib/gift-points';
 
 /**
@@ -60,24 +61,19 @@ export async function readGiftsToBookings(admin: SupabaseClient, vendorProfileId
 }
 
 /**
- * The drawing's worked examples ("a Papic 1000 is 50 points, an Event Plus 300"), each from its catalog price
- * (`platform_retail_catalog_v2` — the only price) through `giftPointsForPrice`. null = unread: the line leaves them out.
+ * The drawing's worked examples ("a Papic Medium · 1,000 credits is 50 points, an Event Plus 300"), each NAMED and
+ * PRICED from the live catalogue (`fetchShopGiftPacks` — its title with the pack's size beside it, and its list price,
+ * the only price) through `giftPointsForPrice`. null = unread: the line leaves them out.
  */
 export async function readGiftPointExamples(admin: SupabaseClient): Promise<Array<{ name: string; points: number }> | null> {
-  const { data, error } = await admin
-    .from('platform_retail_catalog_v2')
-    .select('service_code, retail_price_php')
-    .in('service_code', GIFT_POINT_EXAMPLES.map((e) => e.code));
-  if (error) {
-    logQueryError('graphUnlocks.giftExamples', error, {}, 'graceful_degrade');
-    return null;
-  }
-  const priceOf = new Map(((data ?? []) as Array<{ service_code: string; retail_price_php: number | string | null }>).map((r) => [r.service_code, Number(r.retail_price_php)]));
+  const packs = await fetchShopGiftPacks(admin);
+  if (!packs) return null;
   const out: Array<{ name: string; points: number }> = [];
   for (const e of GIFT_POINT_EXAMPLES) {
-    const points = giftPointsForPrice(priceOf.get(e.code));
-    if (points === null) return null;
-    out.push({ name: e.name, points });
+    const pack = packs.find((p) => p.code === e.code);
+    const points = pack ? giftPointsForPrice(pack.srpCentavos / 100) : null;
+    if (!pack || points === null) return null;
+    out.push({ name: `${e.article} ${pack.title}`, points });
   }
   return out;
 }

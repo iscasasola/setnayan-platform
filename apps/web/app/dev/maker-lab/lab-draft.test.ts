@@ -42,31 +42,22 @@ const SERIF = { fixedStyles: { hero_eyebrow: 'serif' } };
 const TITLE = { widgets: { hero: { canvas: { elements: { eyebrow: { word: 'With joy, we invite you' } } } } } };
 const FADE = { widgets: { countdown: { canvas: { inFx: { fade: true } } } } };
 
-test('P01 — three changes, then ↺ three times: each is undone, newest first, and the ✓ count goes 3 → 2 → 1 → 0', () => {
+test('P01 — three changes count 3; Discard changes takes all three back, and the page is handed nothing (no Undo since 10 Dec 2026)', () => {
   let d = emptyHubDraft();
   for (const patch of [SERIF, TITLE, FADE]) d = save(d, patch).draft;
   assert.equal(count(d).changeCount, 3);
-  assert.equal(count(d).canUndo, true);
-
-  const cookiesAt = [labDraftCookies(d, false)];
-  const seen: number[] = [];
-  for (let i = 0; i < 3; i++) {
-    const step = labDraftStep(d, { intent: 'undo' }, false);
-    assert.equal(step.result.ok, true);
-    d = step.draft;
-    seen.push(count(d).changeCount);
-    cookiesAt.push(labDraftCookies(d, false));
-  }
-  assert.deepEqual(seen, [2, 1, 0], 'the count did not step back one change at a time');
-  /* The page follows: ↺ 1 takes the Fade off the Countdown, ↺ 2 the typed Title, ↺ 3 the Serif. */
-  assert.match(decodeURIComponent(cookiesAt[0]!.lab_widgets ?? ''), /countdown/);
-  assert.doesNotMatch(decodeURIComponent(cookiesAt[1]!.lab_widgets ?? ''), /countdown/);
-  assert.match(decodeURIComponent(cookiesAt[1]!.lab_widgets ?? ''), /With joy, we invite you/);
-  assert.equal(cookiesAt[2]!.lab_widgets, null, 'the typed Title is still handed to the page after its undo');
-  assert.match(decodeURIComponent(cookiesAt[2]!.lab_styles ?? ''), /serif/);
-  assert.equal(cookiesAt[3]!.lab_styles, null);
-  assert.equal(count(d).canUndo, false, '↺ is still offered with nothing left to undo');
-  assert.equal(cookiesAt[3]![LAB_BAR_COOKIE], null);
+  const before = labDraftCookies(d, false);
+  assert.match(decodeURIComponent(before.lab_widgets ?? ''), /countdown/);
+  assert.match(decodeURIComponent(before.lab_widgets ?? ''), /With joy, we invite you/);
+  assert.match(decodeURIComponent(before.lab_styles ?? ''), /serif/);
+  const discarded = labDraftStep(d, { intent: 'restore' }, false);
+  assert.equal(discarded.result.ok, true);
+  assert.deepEqual(discarded.draft, emptyHubDraft());
+  assert.ok(Object.values(labDraftCookies(discarded.draft, false)).every((v) => v === null), 'a change outlived Discard changes');
+  /* ↺ is retired (owner, 10 Dec 2026): the lab's door refuses that intent, as the real action does. */
+  const undo = labDraftStep(d, { intent: 'undo' }, false);
+  assert.equal(undo.result.ok, false, 'the lab still steps back');
+  assert.equal(undo.draft, d);
 });
 
 test('P05 — the count is the changes that differ from what guests see, never the taps', () => {
@@ -75,7 +66,6 @@ test('P05 — the count is the changes that differ from what guests see, never t
   /* Un-picking Fade puts the scene back as guests have it: no change is waiting. */
   d = save(d, { widgets: { countdown: { canvas: {} } } }).draft;
   assert.equal(count(d).changeCount, 0, 'a change made and unmade still counts');
-  assert.equal(count(d).canUndo, true, 'the two steps can still be undone');
 });
 
 test('P05 — a save answers with the bar only when it asks for it, as the real save does', () => {
@@ -101,8 +91,6 @@ test('P02 — Later moves the Message one place down on the page, Earlier moves 
   assert.equal(count(later).changeCount > 0, true);
   const back = move(later, start);
   assert.deepEqual(invitation(back), start);
-  /* ↺ after the two moves: the page is where Later left it. */
-  assert.deepEqual(invitation(labDraftStep(back, { intent: 'undo' }, false).draft), invitation(later));
 });
 
 test('P02 — Remove takes the Message off the page; ＋ (the eye again) brings it back in place', () => {
@@ -222,15 +210,13 @@ test('M08 — before any tap, every box agrees with the canvas — or its row sa
   /* THE RE-WALK'S THREE (2026-10-11, M08) — pale-ticked, and nothing on their canvas. Each is now what it can be:
        · Our photos × Save the Date — a dash: the film leads that stage and carries the gallery (`stdShows`);
        · What to bring × The Day    — a dash: the Day's Welcome draws it for a guest, never the Maker's canvas;
-       · Love Story × The Day       — an EMPTY box: a tick adds the scene to The Day, and its prompt is drawn there. */
+       · Love Story × The Day       — a dash since the day template (owner, 8 Dec 2026: "Our love story leaves the
+                                      day's pages", `SCENES_OFF_THE_DAY`): no tick can put it on The Day's canvas. */
   const kind = (type: string, stage: LifecyclePhase) => at.box(type, stage).cell as unknown as { kind: string; why?: string; on?: boolean };
   assert.deepEqual([kind('our_photos', 'save_the_date').kind, kind('our_photos', 'save_the_date').why], ['dash', 'Nothing written yet — guests will not see it.']);
   assert.deepEqual([kind('what_to_bring', 'event').kind, kind('what_to_bring', 'event').why], ['dash', 'Nothing written yet — guests will not see it.']);
-  assert.deepEqual([kind('our_love_story', 'event').kind, kind('our_love_story', 'event').on], ['box', false]);
-  const story = tick(emptyHubDraft(), ['our_love_story', 'event']);
-  assert.deepEqual(story.widgets.our_love_story?.stage_show, { event: true });
-  assert.ok(labPages(story).canvas('event').includes('our_love_story'), 'a ticked Love Story is not on The Day’s canvas');
-  assert.equal(labPages(story).box('our_love_story', 'event').cell.on, true);
+  assert.deepEqual([kind('our_love_story', 'event').kind, kind('our_love_story', 'event').why], ['dash', 'On the day, guests see what is happening now.']);
+  assert.ok(!at.canvas('event').includes('our_love_story'), 'the Love Story is drawn on The Day’s canvas');
   /* Every pale tick left is on a stage whose canvas draws the part (its prompt). */
   for (const row of at.nav.guestsSee.groups.flatMap((g) => g.rows).filter((r) => r.empty)) {
     row.cells.forEach((cell, i) => {
@@ -280,7 +266,7 @@ test('the lab’s pages are handed EVERY key of a scene’s draft — the list o
 
 /* ── R01 of the re-walk (2026-10-11): the Apply sheet named no changes after a Style pick, after any ↺ and after
    reopening the Maker — every time the bar came from a RENDER, because the lab's render knew the count alone. ── */
-test('R01 — the bar a render brings lists exactly as many changes as it counts: after a Style pick, after each ↺, after reopening', () => {
+test('R01 — the bar a render brings lists exactly as many changes as it counts: after a Style pick, after Discard changes, after reopening', () => {
   const rendered = (d: HubDraft) => labRenderedSummary(labDraftFrom(JSON.stringify(d)), false); // the draft as the browser kept it
   const check = (d: HubDraft, when: string) => {
     const bar = rendered(d);
@@ -297,12 +283,8 @@ test('R01 — the bar a render brings lists exactly as many changes as it counts
   d = save(d, { widgets: { special_message: { canvas: { kind: 'color', color: '#A9834B' } } } }).draft;
   d = save(d, FADE).draft;
   assert.equal(check(d, 'after four edits').changeCount, 4);
-  const seen: number[] = [];
-  while (d.history.length > 0) {
-    d = labDraftStep(d, { intent: 'undo' }, false).draft;
-    seen.push(check(d, `after ↺ ${seen.length + 1}`).changeCount);
-  }
-  assert.deepEqual(seen, [3, 2, 1, 0]);
+  d = labDraftStep(d, { intent: 'restore' }, false).draft;
+  assert.equal(check(d, 'after Discard changes').changeCount, 0);
   assert.deepEqual(rendered(d).changes, [], 'nothing waiting, and something is still listed');
   /* …and the shell hands the bar THIS, not the cookie's count alone. */
   const shell = read('maker-lab-shell.tsx');
@@ -315,19 +297,18 @@ test('R01 — the bar a render brings lists exactly as many changes as it counts
   assert.match(store, /summary = summarizeHubDraft\(draft, live, forPlan, me\);[\s\S]{0,400}summary\.changes = hubDraftChangeLines\(draft, live, forPlan\);/);
 });
 
-test('leaving and coming back keeps the draft — its count, its history and what the page draws', () => {
+test('leaving and coming back keeps the draft — its count and what the page draws', () => {
   let d = emptyHubDraft();
   for (const patch of [SERIF, TITLE]) d = save(d, patch).draft;
   const kept = labDraftFrom(JSON.stringify(d));
   assert.deepEqual(labDraftCookies(kept, false), labDraftCookies(d, false));
   assert.equal(count(kept).changeCount, 2);
-  assert.equal(labDraftStep(kept, { intent: 'undo' }, false).draft.history.length, 1);
   /* Nothing stored, or something unreadable, is no draft — never a throw. */
   assert.deepEqual(labDraftFrom(null), emptyHubDraft());
   assert.deepEqual(labDraftFrom('{not json'), emptyHubDraft());
 });
 
-test('Restore throws the draft away; Reset goes into it and can be undone; what the sample cannot do is said', () => {
+test('Discard changes throws the draft away; Reset goes into it and Discard changes takes it back; what the sample cannot do is said', () => {
   const d = save(emptyHubDraft(), FADE).draft;
   const restored = labDraftStep(d, { intent: 'restore' }, false);
   assert.deepEqual(restored.draft, emptyHubDraft());
@@ -335,7 +316,8 @@ test('Restore throws the draft away; Reset goes into it and can be undone; what 
 
   const reset = labDraftStep(d, { intent: 'reset', stage: 'rsvp' }, false);
   assert.equal(reset.result.ok, true);
-  assert.deepEqual(labDraftStep(reset.draft, { intent: 'undo' }, false).draft.widgets, d.widgets);
+  assert.notDeepEqual(reset.draft.widgets, d.widgets, 'Reset wrote nothing into the draft');
+  assert.deepEqual(labDraftStep(reset.draft, { intent: 'restore' }, false).draft, emptyHubDraft());
   assert.equal(labDraftStep(d, { intent: 'reset', stage: 'nowhere' }, false).result.ok, false);
 
   const drop = labDraftStep(d, { intent: 'drop' }, false);
@@ -349,20 +331,20 @@ test('Restore throws the draft away; Reset goes into it and can be undone; what 
 const rowsCookie = (d: HubDraft, published: ReturnType<typeof labDraftStep>['published']) => labDraftCookies(d, false, published)[LAB_ROWS_COOKIE] ?? undefined;
 const venueOnInvitation = (d: HubDraft, published: ReturnType<typeof labDraftStep>['published']) => labStageTiles(labDraftedRows(rowsCookie(d, published)), 'rsvp').includes('w:venue_map');
 
-test('✓ Apply PUBLISHES in the lab: the planner’s changes go live, the draft is left empty with no Undo history', () => {
+test('✓ Done PUBLISHES in the lab: the planner’s changes go live, the draft is left empty', () => {
   /* The Venue hidden on the Invitation (the eye / a tick), then Applied. */
   const hidden = save(emptyHubDraft(), { widgets: { venue_map: { stage_show: { rsvp: false } } } }).draft;
   assert.equal(count(hidden).changeCount, 1);
   const applied = labDraftStep(hidden, { intent: 'apply' }, false, null);
   assert.deepEqual(applied.result, { ok: true, intent: 'apply', applied: 1, held: [] });
-  /* ↺ …and records the Apply it is (owner 2026-11-09): the History list's "Published <time>" row. */
+  /* …and records when it went live (`pub`). */
   const { pub, ...rest } = applied.draft;
-  assert.deepEqual(rest, emptyHubDraft(), 'the draft kept what went live — or its Undo history');
-  assert.ok(pub && !Number.isNaN(Date.parse(pub)), 'Apply left no "Published" time for the History list');
+  assert.deepEqual(rest, emptyHubDraft(), 'the draft kept what went live');
+  assert.ok(pub && !Number.isNaN(Date.parse(pub)), 'Done left no "Published" time');
   assert.deepEqual(applied.published, { events: {}, widgets: { venue_map: { stage_show: { rsvp: false } } } });
-  /* Nothing is waiting, ↺ has nothing — and the page STILL draws the hide: it is published now. */
+  /* Nothing is waiting — and the page STILL draws the hide: it is published now. */
   const bar = labBarFromCookie(labDraftCookies(applied.draft, false, applied.published)[LAB_BAR_COOKIE] ?? undefined);
-  assert.deepEqual([bar.changeCount, bar.canUndo], [0, false]);
+  assert.equal(bar.changeCount, 0);
   assert.equal(venueOnInvitation(applied.draft, applied.published), false, 'the published hide is not drawn');
   /* Stored and read back whole. */
   assert.deepEqual(labPublishedFrom(JSON.stringify(applied.published)), applied.published);
@@ -370,7 +352,7 @@ test('✓ Apply PUBLISHES in the lab: the planner’s changes go live, the draft
   assert.equal(labPublishedFrom('{not json'), null);
 });
 
-test('THE OWNER’S CASE: a PUBLISHED hide, then ＋ — one Undo step, drawn at once, and one ↺ takes it all back', () => {
+test('THE OWNER’S CASE: a PUBLISHED hide, then ＋ — drawn at once, and Discard changes takes it all back', () => {
   const published = labDraftStep(save(emptyHubDraft(), { widgets: { venue_map: { stage_show: { rsvp: false } } } }).draft, { intent: 'apply' }, false, null).published;
   assert.equal(venueOnInvitation(emptyHubDraft(), published), false);
   /* ＋ → Venue, as the Maker sends it now: its place and its showing in ONE patch (the eye stores `null` — the
@@ -378,19 +360,15 @@ test('THE OWNER’S CASE: a PUBLISHED hide, then ＋ — one Undo step, drawn at
   const order = ['countdown', 'special_message', 'venue_map', 'our_love_story', 'event_details', 'schedule', 'dress_code', 'what_to_bring'];
   const patch = stageAddPatch(order.map((t) => `w-${t}`), (id) => id.slice(2), 'rsvp', 'venue_map', null)!;
   const step = labDraftStep(emptyHubDraft(), { intent: 'save', patch: JSON.stringify(patch) }, false, published);
-  assert.equal(step.draft.history.length, 1, 'one press, more than one Undo step');
   assert.equal(venueOnInvitation(step.draft, published), true, 'the draft’s `null` did not take the published hide back');
   const tiles = labStageTiles(labDraftedRows(rowsCookie(step.draft, published)), 'rsvp').filter((k) => k.startsWith('w:'));
   assert.equal(tiles[tiles.indexOf('w:special_message') + 1], 'w:venue_map', 'not in the place it was added');
   /* It counts against what is PUBLISHED: the hide taken back, and the new order. */
   assert.ok(labBarFromCookie(labDraftCookies(step.draft, false, published)[LAB_BAR_COOKIE] ?? undefined).changeCount >= 1);
-  /* One ↺: the draft is empty again and the page is the published one — the Venue off the Invitation. */
-  const undone = labDraftStep(step.draft, { intent: 'undo' }, false, published);
-  /* ↺ …with the step it took back kept AHEAD, greyed, for the History list's redo (owner 2026-11-10). */
-  const { ahead, ...back } = undone.draft;
-  assert.deepEqual(back, emptyHubDraft());
-  assert.equal(ahead?.length, 1, 'the step taken back is not kept greyed for redo');
-  assert.equal(venueOnInvitation(undone.draft, published), false);
+  /* Discard changes: the draft is empty again and the page is the published one — the Venue off the Invitation. */
+  const discarded = labDraftStep(step.draft, { intent: 'restore' }, false, published);
+  assert.deepEqual(discarded.draft, emptyHubDraft());
+  assert.equal(venueOnInvitation(discarded.draft, published), false);
   /* Applied: the hide is gone from what is published, and guests of the sample would see the Venue. */
   const live = labDraftStep(step.draft, { intent: 'apply' }, false, published);
   assert.equal(live.result.ok, true);
@@ -407,25 +385,18 @@ test('the Scrub chain is its own draft: its start is what guests "see", so openi
   assert.equal(c.lab_widgets, undefined);
 });
 
-test('↺ answers with its own count: asked, Undo and Reset return the bar of the draft they just wrote', () => {
+test('Reset answers with its own count when asked; Discard changes leaves nothing waiting', () => {
   const save = (d: ReturnType<typeof emptyHubDraft>, patch: unknown) => labDraftStep(d, { intent: 'save', patch: JSON.stringify(patch) }, false).draft;
   let d = save(emptyHubDraft(), { widgets: { countdown: { stage_show: { rsvp: false } } } });
   d = save(d, { widgets: { special_message: { stage_show: { rsvp: false } } } });
   assert.equal(labRenderedSummary(d, false).changeCount, 2);
-  const undo = labDraftStep(d, { intent: 'undo', bar: '1' }, false);
-  assert.ok(undo.result.ok && undo.result.bar, 'the answer carries no bar');
-  assert.deepEqual(undo.result.bar.free, labDraftBar(undo.draft, false).free, 'the bar is not the written draft’s');
-  assert.equal(undo.result.bar.free.changeCount, 1);
-  assert.equal(undo.result.bar.free.canUndo, true);
-  const last = labDraftStep(undo.draft, { intent: 'undo', bar: '1' }, false);
-  assert.ok(last.result.ok && last.result.bar);
-  assert.equal(last.result.bar.free.changeCount, 0);
-  assert.equal(last.result.bar.free.canUndo, false, '↺ is still offered with nothing left to take back');
   const reset = labDraftStep(d, { intent: 'reset', stage: 'rsvp', bar: '1' }, false);
-  assert.ok(reset.result.ok && reset.result.bar);
-  assert.deepEqual(reset.result.bar.free, labDraftBar(reset.draft, false).free);
+  assert.ok(reset.result.ok && reset.result.bar, 'the answer carries no bar');
+  assert.deepEqual(reset.result.bar.free, labDraftBar(reset.draft, false).free, 'the bar is not the written draft’s');
+  const discarded = labDraftStep(d, { intent: 'restore' }, false);
+  assert.equal(labRenderedSummary(discarded.draft, false).changeCount, 0);
   /* Not asked: no bar, as before. */
-  const quiet = labDraftStep(d, { intent: 'undo' }, false);
+  const quiet = labDraftStep(d, { intent: 'reset', stage: 'rsvp' }, false);
   assert.ok(quiet.result.ok && quiet.result.bar === undefined);
 });
 
@@ -435,7 +406,7 @@ test('the lab’s cover draws the DRAFTED names — and the sample’s again onc
   assert.equal(labNamesFrom(c[LAB_NAMES_COOKIE] ?? undefined, 'Maria & Jose'), 'Bolognese');
   const two = labDraftStep(typed, { intent: 'save', patch: JSON.stringify({ events: { display_name: 'Bolognese & Pasta' } }) }, false).draft;
   assert.equal(labNamesFrom(labDraftCookies(two, false)[LAB_NAMES_COOKIE] ?? undefined, 'Maria & Jose'), 'Bolognese & Pasta');
-  const back = labDraftStep(labDraftStep(two, { intent: 'undo' }, false).draft, { intent: 'undo' }, false).draft;
+  const back = labDraftStep(two, { intent: 'restore' }, false).draft;
   assert.equal(labDraftCookies(back, false)[LAB_NAMES_COOKIE], null);
   assert.equal(labNamesFrom(undefined, 'Maria & Jose'), 'Maria & Jose');
   assert.equal(labNamesFrom('%E0%A4%A', 'Maria & Jose'), 'Maria & Jose', 'a cookie that cannot be read is drawn');

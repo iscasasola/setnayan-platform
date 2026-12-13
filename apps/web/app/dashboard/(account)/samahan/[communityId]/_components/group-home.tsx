@@ -88,6 +88,7 @@ export function GroupHome({
   isOrganizer,
   memberCount,
   events,
+  eventsUnreadable = false,
   viewerMemberships,
   stories,
   storiesUnreadable,
@@ -107,6 +108,8 @@ export function GroupHome({
   /** null = the count was refused — never printed as a number the reader can disprove. */
   memberCount: number | null;
   events: ChatEvent[];
+  /** The events read was REFUSED (F6, walk 8 Dec 2026) — `events` is then empty and means nothing. */
+  eventsUnreadable?: boolean;
   viewerMemberships: Map<string, EventMemberType>;
   stories: SamahanStory[];
   /** The stories read was REFUSED — the strip must not say "Nothing yet" (S41b). */
@@ -135,6 +138,7 @@ export function GroupHome({
         memberCount={memberCount}
         eventCount={events.length}
         events={events}
+        eventsUnreadable={eventsUnreadable}
         doors={doors}
         pinned={pinned}
         stories={stories}

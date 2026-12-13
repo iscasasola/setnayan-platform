@@ -40,6 +40,8 @@ export type UploadJob = {
       papicSeatToken: string;
       /** 📤 Added by hand (the Add-photos door) — the route prices its gate at the upload rate on a host camera. */
       papicAdded?: boolean;
+      /** ⏳ A photo added FOR THE COUNTDOWN VIDEO — the route checks it and prices it (`PAPIC_COUNTDOWN_PHOTO_COST`). */
+      papicFor?: 'countdown';
       bucket?: undefined;
       pathPrefix?: undefined;
     }
@@ -110,6 +112,7 @@ export const sendToStorage: UploadSend = (job, hooks, env = {}) => {
       ? {
           papicSeatToken: job.papicSeatToken,
           ...(job.papicAdded === true ? { papicAdded: true } : {}),
+          ...(job.papicFor === 'countdown' ? { papicFor: 'countdown' } : {}),
           filename: file.name,
           contentType,
           sizeBytes: file.size,

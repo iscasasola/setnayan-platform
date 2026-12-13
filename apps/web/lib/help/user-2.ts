@@ -58,7 +58,7 @@ export const USER_2_TOPICS: HelpTopic[] = [
         // seating-editor.tsx MenuRow label="Dance floor", "Room size & scale…"
         slug: 'seat-plan-room-elements',
         title: 'How do I add the dance floor, stage, entrance or signs?',
-        body: 'The same Add a table or element menu adds an entrance, a service door, a dance floor, a cocktail area (a second room with booths only), signs, and booths for your booked suppliers. Room size & scale sets the room in metres.',
+        body: 'From ⋯ › Add a table or element. It adds an entrance, a service door, a dance floor, a cocktail area (a second room with booths only), signs, and booths for your booked suppliers. Room size & scale sets the room in metres.',
       },
       {
         // seating-editor.tsx "Pick a guest in the panel above, then tap Seat here"
@@ -150,20 +150,20 @@ export const USER_2_TOPICS: HelpTopic[] = [
         // launch/_components/studio-tools.tsx STUDIO_LIVE_LINE
         slug: 'why-guests-dont-see-changes',
         title: 'Why don’t guests see my changes yet?',
-        body: 'Changes wait in your draft until you tap ✓ Apply. A few settings change at once: the address, Go live, who can view, which version guests see, and the Event Bar.',
+        body: 'Changes wait in your draft until you tap ✓ Done. A few settings change at once: the address, Go live, who can view, which version guests see, and the Event Bar.',
       },
       {
-        // website/_components/hub-history-sheet.tsx; launch/_components/maker-shell.tsx 'Restore what guests see'
+        // website/_components/apply-pro-sheet.tsx "Discard changes"; launch/_components/maker-shell.tsx 'Discard changes'
         slug: 'undo-in-the-maker',
-        title: 'How do I undo in the Maker?',
-        body: 'Tap ↺ to open History, then tap a row to return to that point — Redo brings it back. Restore what guests see drops your whole draft.',
+        title: 'How do I take back a change in the Maker?',
+        body: 'Edit it again, or tap ✓ Done and then Discard changes: your Event Hub goes back to what guests see now. There is no Undo; nothing reaches guests until you tap Done.',
       },
       {
-        // website/_components/apply-pro-sheet.tsx "Unlock Plus and Apply", "Apply without the Plus effects"
+        // website/_components/apply-pro-sheet.tsx "Get the full Event Hub and finish", "Done without the ◆"
         slug: 'apply-with-pro-effects',
-        title: 'What happens when I Apply with ◆ effects in my draft?',
-        body: 'The Apply sheet lists each ◆ effect. Unlock Plus and Apply puts everything live with Event Plus; Apply without the Plus effects puts the rest live and keeps the ◆ effects waiting in your draft.',
-        appBody: 'The Apply sheet lists each ◆ effect. You can put the rest live and keep the ◆ effects waiting in your draft.',
+        title: 'What happens when I tap Done with ◆ effects in my draft?',
+        body: 'The Done sheet lists each ◆ effect. Get the full Event Hub and finish puts everything live with Event Plus; Done without the ◆ puts the rest live and keeps the ◆ effects waiting in your draft.',
+        appBody: 'The Done sheet lists each ◆ effect. You can put the rest live and keep the ◆ effects waiting in your draft.',
       },
       {
         // launch/_components/hub-settings.tsx LOOK_SECTION_LINE; main-background-panel.tsx
@@ -176,7 +176,7 @@ export const USER_2_TOPICS: HelpTopic[] = [
         // launch/_components/hub-go-live-row.tsx "Make your Event Hub public now?"; lib/event-visibility.ts WHO_CAN_VIEW
         slug: 'go-live',
         title: 'How do I make my Event Hub public?',
-        body: 'Open ⚙ › Go live and choose Yes, launch, Schedule for later (Manila time) or Not yet. A live Event Hub has no off switch; to close it, set Who can view to Private (or Unlisted).',
+        body: 'Open ⚙ › Go live and choose Yes, launch, Schedule for later (Manila time) or Not yet.\nCan I take it down again? A live Event Hub has no off switch; to close it, set Who can view to Private (or Unlisted).',
       },
       {
         // lib/guests-see-table.ts GUESTS_SEE_WORDS
@@ -198,10 +198,10 @@ export const USER_2_TOPICS: HelpTopic[] = [
     roles: ['couple'],
     articles: [
       {
-        // lib/event-details-record.ts RECORD_GROUPS; details/page.tsx "Not set yet", "Waiting for Apply"
+        // lib/event-details-record.ts RECORD_GROUPS; details/page.tsx "Not set yet", "Waiting for Done"
         slug: 'what-is-on-event-details',
         title: 'What is on Event Details?',
-        body: 'Everything about your event in one place, in five groups: how it looks, how it works, your event, guests and money, and event access. It holds your names, date, venues, love story, dress code, gifts, your Event Hub address and more. A row with nothing yet says Not set yet; a change still waiting for Apply says so.',
+        body: 'Everything about your event in one place, in five groups: how it looks, how it works, your event, guests and money, and event access. It holds your names, date, venues, love story, dress code, gifts, your Event Hub address and more. A row with nothing yet says Not set yet; a change still waiting for Done says so.',
       },
       {
         // _components/details-guide-home-card.tsx; lib/details-guided-flow.ts
@@ -260,7 +260,7 @@ export const USER_2_TOPICS: HelpTopic[] = [
         // story/page.tsx title 'Story Maker'; story/_components/editorial-editor.tsx railSteps
         slug: 'story-maker',
         title: 'What is the Story Maker?',
-        body: 'Your after-event story, made in steps: the desk, the story, the look, the cover, what is next, and publish. You choose who reads it — keep it a draft, show it to your guests only, or publish it.',
+        body: 'Your after-event story, made in steps: the desk, the story, the look, the cover, what is next, and publish.\nWho can read it? You choose — keep it a draft, show it to your guests only, or publish it.',
       },
     ],
   },

@@ -35,8 +35,8 @@ test('1 · /vendor-dashboard/services is the Service cards page — not a forwar
   assert.ok(SUPPLIER_CONSOLE_SEGMENTS.has('services'), 'the console would 404 its own tab');
   const page = read('app/vendor-dashboard/services/page.tsx');
   assert.match(page, /export const metadata = \{ title: 'Service cards' \}/);
-  assert.match(page, /<PageMasthead title=\{metadata\.title\} shown \/>/, 'the tab lost its title');
-  assert.match(page, /<ServiceCardsGear rows=\{gearRows\} \/>/, 'the tab lost its ⚙');
+  assert.match(page, /<PageMasthead title=\{metadata\.title\} \/>/, 'the tab lost its (screen-reader) h1');
+  assert.match(page, /gear=\{<ServiceCardsGear rows=\{gearRows\} \/>\}/, 'the tab lost its ⚙');
   assert.match(page, /<VendorServicesManager search=\{search\} face="list" \/>/, 'the tab does not draw the shipped manager as its list');
   assert.equal((page.match(/<ActionButton\b/g) ?? []).length, 1, 'the tab draws more than its one Add');
   assert.match(page, /label="Add a service card"[\s\S]*?href=\{SERVICE_MAKER_HREF\}/, 'Add does not open the shipped maker');
@@ -101,7 +101,8 @@ test('4 · search, Show and Sort came with the list — behind the tab’s ONE S
   // Show/Sort were carried over, not lost — search in the thumb row's field; Show (All · Live · Hidden) and Sort (As listed
   // · Name) in the house Show & sort sheet, the Clients pattern. Narrowing stays in place: no request.
   const page = read('app/vendor-dashboard/services/page.tsx');
-  assert.match(page, /<SupplierThumbRow[\s\S]*?row=\{\s*<ServiceCardsThumb\s+add=\{\s*<ActionButton[\s\S]*?label="Add a service card"/, 'the tab’s thumb row is not search · Show & sort · Add');
+  // + the tab's ⚙ (owner 11 Dec 2026: no title row, so the ⚙ rides this, the tab's one control row).
+  assert.match(page, /<SupplierThumbRow[\s\S]*?row=\{\s*<ServiceCardsThumb\s+gear=\{<ServiceCardsGear rows=\{gearRows\} \/>\}\s+add=\{\s*<ActionButton[\s\S]*?label="Add a service card"/, 'the tab’s thumb row is not search · Show & sort · ⚙ · Add');
   assert.match(page, /data-shop-cards-none=""/, 'a search that finds nothing says nothing');
   const t = read('app/vendor-dashboard/services/_components/service-cards-thumb.tsx');
   assert.match(t, /field=\{\{\s*placeholder: 'Search services'/, 'the search left the tab');

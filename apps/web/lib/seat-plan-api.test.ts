@@ -151,7 +151,8 @@ test('the three calls ride the one autoArrange action: dry-run, preview, accept 
   assert.match(calls, /fd\.set\('intent', 'preview'\)/);
   assert.match(calls, /fd\.set\('plan_id', planId\)/);
   const act = readFileSync(join(__dirname, '..', 'app', 'dashboard', '[eventId]', 'seating', 'actions.ts'), 'utf8');
-  assert.match(act, /formData\.get\('intent'\) === 'dry-run'\) \{\s*return dryRunSeatPlan\(eventId\);/);
+  // 10 Dec 2026: the dry run can read the plan as drawn (the waiting seat changes, `seats`) — still nothing written.
+  assert.match(act, /formData\.get\('intent'\) === 'dry-run'\) \{\s*return dryRunSeatPlan\(eventId, formData\);/);
   const dry = act.slice(act.indexOf('async function dryRunSeatPlan('), act.indexOf('async function acceptAutoArrange('));
   assert.doesNotMatch(dry, /\.insert\(|\.update\(|\.upsert\(|\.delete\(|\.rpc\(/, 'the dry run writes nothing');
   assert.match(dry, /dryRun: \{ status: 'failed', line: 'Couldn’t check seats · Try again' \}/, 'a refused read is said');
@@ -171,7 +172,7 @@ test('the seating page passes the dry run to the editor from its own reads: no n
   assert.match(editor, /dryRun\?: SeatDryRunFeed \| null;/);
   assert.equal(editor.match(/^  dryRun\?:/gm)?.length, 1, 'the editor has two dryRun props again');
   assert.match(editor, /import \{[^}]*\bdryRun as askDryRun\b[^}]*\} from '\.\.\/seat-plan-calls';/, 'the editor is not wired to the engine');
-  assert.match(editor, /const loadDryRun = useMemo\(\(\) => \(hasDryRun \? \(feedLoad \?\? \(\(\) => askDryRun\(eventId\)\)\) : null\), \[hasDryRun, feedLoad, eventId\]\);/, 'the loader is disconnected');
+  assert.match(editor, /const loadDryRun = useMemo\(\s*\(\) => \(hasDryRun \? \(feedLoad \?\? \(\(\) => askDryRun\(eventId, waitingRef\.current\.length > 0 \? overlaySeats\(guestsNowRef\.current\) : null\)\)\) : null\),\s*\[hasDryRun, feedLoad, eventId\],\s*\);/, 'the loader is disconnected');
   assert.match(editor, /loadDryRun\(\)\s*\.then\(\(view\) => \{\s*if \(n === checkRun\.current\) setSeatCheck\(seatCheckFromView\(view\)\);/, 'a reloaded view is not drawn');
   assert.match(editor, /useState<SeatCheckState>\(\(\) => \(dryRun\?\.first \? seatCheckFromView\(dryRun\.first\) : \{ status: 'idle' \}\)\)/, 'the first paint ignores the page\'s read');
 });

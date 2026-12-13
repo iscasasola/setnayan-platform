@@ -96,7 +96,7 @@ export function PostEventStoryControls({
           name="Reads as"
           about={{
             words:
-              'Story shows one scene per screen, with bars on top — guests swipe or scroll to the next. Page is one long scroll. Saved to your draft; guests see it when you Apply.',
+              'Story shows one scene per screen, with bars on top — guests swipe or scroll to the next. Page is one long scroll. Saved to your draft; guests see it when you tap Done.',
           }}
         >
           <PickMenu

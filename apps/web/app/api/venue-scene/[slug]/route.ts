@@ -5,7 +5,7 @@ import { resolveBoothStudioContent } from '@/lib/booth-studio';
 import { withYourTableName } from '@/lib/venue-your-table';
 import type { VenueSceneTable } from '@/lib/seating-3d';
 import { sanitizeRolePalette } from '@/lib/mood-board';
-import { withBoothShopFacts, withSerpentineSides } from '@/app/[slug]/venue/_lib/venue-scene-joins.server';
+import { withBoothShopFacts, withSerpentineSides, withVenueParts } from '@/app/[slug]/venue/_lib/venue-scene-joins.server';
 import { readShownTableNames } from '@/lib/table-auto-name.server';
 
 // Guest photos in the payload (present only for a token holder + a host setting
@@ -153,5 +153,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
     withShops as typeof withShops & { tables?: VenueSceneTable[] | null },
     row?.event_id ?? null,
   );
-  return NextResponse.json({ ...withSides, rolePalette: sanitizeRolePalette(row?.role_palette ?? null) });
+  // 🏛 The venue parts: the page's own join, so a refresh never drops a door or the truss.
+  const withParts = await withVenueParts(admin, withSides as typeof withSides & { floor?: Record<string, unknown> | null }, row?.event_id ?? null);
+  return NextResponse.json({ ...withParts, rolePalette: sanitizeRolePalette(row?.role_palette ?? null) });
 }

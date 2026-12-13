@@ -656,7 +656,7 @@ export async function fetchVendorBudgetSummary(
   // the log wins, the legacy `deposit_paid_php` counts only for a booking with
   // no logged payment. Only when the log was actually READ — a refused read
   // must stay 0 + `paymentsMeasured: false`, never a partial figure.
-  const paidTotal = paymentsMeasured ? paidToVendorPhp(myPayments, vendor.deposit_paid_php) : 0;
+  const paidTotal = paymentsMeasured ? paidToVendorPhp(myPayments, vendor.deposit_paid_php, vendor.marketplace_vendor_id != null) : 0;
 
   return {
     vendor,
@@ -810,7 +810,7 @@ export async function fetchBudgetSnapshot(
     });
     const itemizedTotal = agreed.agreed;
 
-    const paidTotal = paidToVendorPhp(myPayments, vendor.deposit_paid_php);
+    const paidTotal = paidToVendorPhp(myPayments, vendor.deposit_paid_php, vendor.marketplace_vendor_id != null);
     return {
       vendor,
       lineItems: myLineItems,

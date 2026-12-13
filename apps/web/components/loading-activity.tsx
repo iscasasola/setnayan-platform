@@ -17,8 +17,9 @@
  * SEQUENCE: on the first paint of a route transition only the (SSR) skeleton
  * shows — instant page-shaped structure. Once this client island hydrates, the
  * branded overlay fades in (`.sd-overlay`, reused from the blocking loader) and
- * <SDLoader> narrates the section-specific work. It waits 150 ms first (the load
- * rule, `lib/load-rules.ts`), so quick loads never flash a heavy loader.
+ * <SDLoader> narrates the section-specific work. It waits `COVER_WAIT_MS` (0.7 s) first
+ * (owner 2026-12-08, `lib/load-rules.ts`): an everyday page change is the page's own Ghost skeleton + the top line,
+ * and the full brand screen covers only a page change that is STILL waiting after 0.7 s.
  *
  * REPLACES: the prior interactive "play while you wait" overlay (Tap Burst /
  * Wedding Wisdom / Quick Pick), retired 2026-07-05 in favour of the unified
@@ -28,7 +29,7 @@
 import { useEffect, useState } from 'react';
 import { SDLoader } from '@/components/sd-loader/sd-loader';
 import { ROUTE_STEPS } from '@/components/sd-loader/loader-steps';
-import { createLoadGate } from '@/lib/load-rules';
+import { COVER_WAIT_MS, createLoadGate } from '@/lib/load-rules';
 
 /**
  * Resolve the current URL to a ROUTE_STEPS key. Order matters — more specific
@@ -66,10 +67,12 @@ export function LoadingActivity() {
   const [ctx, setCtx] = useState<{ steps: readonly string[]; hint: string } | null>(null);
 
   useEffect(() => {
-    // ⏱ LOAD RULE 1 (motion standard 18 Nov 2026, `lib/load-rules.ts`): the veil waits 150 ms before it shows, so
-    // a route that answers sooner never flashes it. It is never held up afterwards — React takes this whole
-    // loading screen away the moment the page is ready, and nothing here delays that.
+    // ⏱ THE COVER'S WAIT (owner 2026-12-08, `lib/load-rules.ts` COVER_WAIT_MS): the brand cover shows only if the
+    // page is still waiting after 0.7 s — below that the skeleton + top line ARE the loading state (it was the 150 ms
+    // load rule until then). It is never held up afterwards — React takes this whole loading screen away the moment
+    // the page is ready, and nothing here delays that.
     const gate = createLoadGate({
+      wait: COVER_WAIT_MS,
       show: () => {
         // 👻 THE SUPPLIER CONSOLE SHOWS ITS GHOST, NOT A VEIL (Walkthrough 5 S2, 1 Dec 2026): every tab change washed the
         // page white with "Opening your dashboard ••• DASHBOARD" over the destination's own skeleton — the wrong words
@@ -91,7 +94,7 @@ export function LoadingActivity() {
   if (!ctx) return null;
 
   return (
-    <div className="sd-overlay" aria-hidden="true">
+    <div className="sd-overlay">
       <SDLoader steps={ctx.steps} hint={ctx.hint} />
     </div>
   );

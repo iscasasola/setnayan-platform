@@ -12,6 +12,7 @@ import { anchorForType } from '@/lib/event-anchor';
 import { NEVER_OFFERED_AS_NEXT, NOTHING_YET, writeAnnouncement } from '@/lib/whats-next';
 import { hostUserId } from './_lib/host-authority';
 import { limitedHelperRefusal } from '@/lib/host-gate';
+import { reportToMeta } from '@/lib/meta-conversions.server';
 
 /**
  * WHAT'S NEXT — the two actions, and the difference between them (`02` §7).
@@ -234,6 +235,9 @@ export async function startTheNextCelebration(
     await admin.from('events').delete().eq('event_id', inserted.event_id);
     return { ok: false, error: 'Could not start it. Please try again.' };
   }
+
+  // 🎯 Tell Meta an ad brought a new event — Meta-ad arrivals on the web only, hashed (lib/meta-conversions.ts).
+  await reportToMeta('event_started', { userId: user.id, email: user.email, key: inserted.event_id });
 
   // 🎁 No free first-event Papic grant (owner 16 Nov 2026, DECISION_LOG "Free 50 Papic credits REMOVED"):
   // every booking carries a Setnayan gift instead, so nothing is armed here. Credits already granted stay.

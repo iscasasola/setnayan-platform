@@ -240,7 +240,7 @@ export function ExploreSearchHero({
             href="/tour"
             className="font-medium text-[color:var(--m-mulberry)] underline decoration-[color:var(--m-mulberry)]/30 underline-offset-2 transition-colors hover:decoration-[color:var(--m-mulberry)]"
           >
-            Walk through a real wedding →
+            Walk through a sample wedding →
           </Link>
         </p>
       </div>

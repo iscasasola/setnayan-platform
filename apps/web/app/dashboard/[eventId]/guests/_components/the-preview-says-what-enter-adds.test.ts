@@ -86,7 +86,13 @@ test('both add boxes draw the preview from the same draft their add sends', () =
   assert.match(bar, /<AddPreviewLine text=/, 'the add sheet’s box does not draw the preview');
   const screen = read('guests-screen.tsx');
   assert.match(screen, /<SearchAddRow [^>]*preview=\{typedPreview\}/, 'the search box’s Add does not carry the preview');
-  assert.match(screen, /<AddPreviewLine text=\{typedPreview\}/, 'the no-match Add does not carry the preview');
+  // 10 Dec 2026 (the word bar): the box's Add while it adds is the word bar's — its preview is read from the same picks
+  // and side the screen's add sends (`picksForAdd` over the sticky picks, `addPicks.side`).
+  const card = read('search-add-card.tsx');
+  assert.match(card, /const sent = picksForAdd\(picks, groups, roleNames, offeredRoles\);/, 'the word bar reads other picks than the add sends');
+  assert.match(card, /const preview = typedGuestPreview\(line, picks\.side, \{ \.\.\.sent, sayTheSide: hasSides \}\);/, 'the word bar does not carry the preview');
+  assert.match(screen, /queueTypedGuest\(eventId, v, addPicks\.side, addSingleGuest, guestAdds, picksForAdd\(addPicks, allGroups, roleNames, offeredRoles\)\)/, 'the screen’s add is not sent with the word bar’s picks');
+  assert.match(screen, /<AddWordChips[\s\S]{0,400}groups=\{allGroups\}[\s\S]{0,200}picks=\{addPicks\}/, 'the word bar is handed other picks than the add sends');
   assert.match(screen, /typedGuestPreview\(q, addPicks\.side, picksForAdd\(addPicks, allGroups, roleNames, offeredRoles\)\)/);
   assert.match(screen, /queueTypedGuest\(eventId, v, addPicks\.side, addSingleGuest, guestAdds, picksForAdd\(addPicks, allGroups, roleNames, offeredRoles\)\)/, 'Enter is not sent with the roles the preview read');
   const queue = read('guest-add-queue.ts');

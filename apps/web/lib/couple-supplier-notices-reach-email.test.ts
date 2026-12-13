@@ -301,7 +301,10 @@ function emitSites(): EmitSite[] {
       // (`relatedUrl: args.relatedUrl`): the links are the ones its callers,
       // in the same file, wrote out.
       if (links.length === 0 && /^[A-Za-z_$][\w$]*\.relatedUrl$/.test(linkExpr)) {
-        links = [...src.matchAll(/\brelatedUrl\s*:\s*(`[^`]*`|'[^']*')/g)].flatMap((m) => pathLiterals(m[1]!));
+        // …written out, or built by a lib/routes.ts builder (A3, 6 Dec 2026: every message link is built).
+        links = [...src.matchAll(/\brelatedUrl\s*:\s*(`[^`]*`|'[^']*'|routes\.[\w.]+\([^)]*\))/g)].flatMap((m) =>
+          pathLiterals(inlineBuilderCalls(m[1]!, appRoutes, (u: string) => built.push(u)).split('[seg]').join('${seg}')),
+        );
       }
       sites.push({
         file,

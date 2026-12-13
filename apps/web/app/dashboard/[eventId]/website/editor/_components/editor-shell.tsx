@@ -1,5 +1,6 @@
 'use client';
 
+import { EVENT_HUB_PLAN_NAME, EVENT_HUB_PLAN_WORD } from '@/lib/event-plans';
 import type { EventMediaPlan } from '@/lib/event-plans';
 import { MERGE_BASE_FIELD } from '@/lib/merge-base-field';
 import { MakerHalfSheet } from '../../../launch/_components/maker-sheet';
@@ -3823,7 +3824,7 @@ function MoreExtras({
       {showProCta ? (
         <section className="rounded-md bg-ink px-4 py-3.5 text-cream">
           <p className="text-[13px] font-semibold text-cream">
-            <PaidMark state="try" word="PLUS" label={paidMarkLabel('try', 'Event Plus')} text="Event Pro" size="md" tone="current" />
+            <PaidMark state="try" word={EVENT_HUB_PLAN_WORD} label={paidMarkLabel('try', EVENT_HUB_PLAN_NAME)} text={EVENT_HUB_PLAN_NAME} size="md" tone="current" />
           </p>
           <p className="mt-0.5 text-[12px] leading-relaxed text-cream/80">
             One unlock for every stage — the look, the reveal, your own photos and film, music and the

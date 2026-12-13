@@ -4,6 +4,7 @@ import { emitNotification } from '@/lib/notification-emit';
 import { sendVendorGhostWarningEmail } from '@/lib/vendor-email-triggers';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { formatCount } from '@/lib/format-number';
+import { routes } from '@/lib/routes';
 
 /**
  * Login-driven ghosting check (owner directive 2026-06-07 — NO cron).
@@ -79,7 +80,7 @@ export async function runLoginGhostingCheck(
                 ? 'A supplier hasn’t replied yet'
                 : `${n} of your inquiries haven’t been answered`,
             body: 'Some inquiries are still waiting on a supplier reply. Find similar suppliers in Suppliers › Find so your plans keep moving.',
-            relatedUrl: '/dashboard',
+            relatedUrl: routes.dashboard.index(),
           });
         }
       }
@@ -106,7 +107,7 @@ export async function runLoginGhostingCheck(
                 ? 'An inquiry is awaiting your reply'
                 : `${formatCount(n)} inquiries are awaiting your reply`,
             body: 'Couples are waiting to hear from you. Answering keeps your response rate high — one answer covers all your services for that wedding.',
-            relatedUrl: '/vendor-dashboard/messages',
+            relatedUrl: routes.vendorDashboard.messages.index(),
           });
         }
 

@@ -8,6 +8,7 @@ import { editsOwnItem, settleSupplierRequest, type SettleOutcome } from './suppl
 import { directionOf, proposedPatch, sideMayDecide } from './schedule-ask';
 import { whereAskRefusalWords } from './supplier-where';
 import { changeTheSchedule } from './change-the-schedule.server';
+import { routes } from '@/lib/routes';
 
 /**
  * ✅ THE ONE ACCEPT PATH for a supplier's schedule request (`event_schedule_suggestions`) — shared by the host's Approve,
@@ -307,7 +308,7 @@ export async function decideSuggestion(
             : chaptersAsked !== null
               ? `You asked for ${chaptersAsked}. Talk it through in your chat if it should change.`
               : 'Your proposed change was not applied.',
-          relatedUrl: `/vendor-dashboard/clients/${eventId}?tab=schedule`,
+          relatedUrl: `${routes.vendorDashboard.clients.detail(eventId)}?tab=schedule`,
         });
       }
     } catch (e) {
@@ -339,7 +340,7 @@ async function tellTheAsker(eventId: string, s: SuggestionRow, decision: 'accept
         type: 'schedule_ask_answered',
         title: yes ? `${shop} agreed to work ${names}` : `${shop} kept their chapters`,
         body: yes ? 'Their chapters on your schedule changed.' : reason ? `Their reason: ${reason}` : 'Their chapters stay as they were.',
-        relatedUrl: `/dashboard/${eventId}/schedule`,
+        relatedUrl: routes.dashboard.schedule(eventId),
       });
       return;
     }
@@ -348,7 +349,7 @@ async function tellTheAsker(eventId: string, s: SuggestionRow, decision: 'accept
       type: 'schedule_ask_answered',
       title: yes ? `${shop} agreed to change “${moment}”` : `${shop} can’t change “${moment}”`,
       body: yes ? 'The new time is on your schedule.' : reason ? `Their reason: ${reason}` : 'Nothing on your schedule moved.',
-      relatedUrl: `/dashboard/${eventId}/schedule`,
+      relatedUrl: routes.dashboard.schedule(eventId),
     });
   } catch (e) {
     console.error('[decideSuggestion] asker notify failed:', e);

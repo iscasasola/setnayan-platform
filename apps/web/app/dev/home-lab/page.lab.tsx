@@ -36,6 +36,7 @@
  *   ?view=papic&apple=1              🍎 the Papic page's band in that app — Buy more is Apple's sheet
  *   ?view=papic&need=1               the sheet reads its sizes on the tap, as the page does
  *                                    (`papicBuySizes`) — against whatever the lab's Supabase URL answers (a walk's stub)
+ *   ?run=1|kept|fail                🧭 the guided first login's Needs-you rows (Love Story pinned first, the setup rows)
  *   ?moved=1|unread                  🏠 the lines for what moved: Guests' "N without a seat" (→ Guests › Seats) and
  *                                    Suppliers' "N looks on your board" (→ Find's board) — or both reads refused
  *   ?view=guests-see[&page=save_the_date|rsvp|event|editorial]  🗓 Home's "Parts of the page" switches (the REAL
@@ -56,6 +57,10 @@
  *                                    `as`, the hosts' sheet with the helper's row saying what they asked for;
  *                                    `&row=access&person=00000000-0000-4000-8000-0000000b0002` lands on that row
  *   ?coord=1                         🗂 the coordinator's line on top (owner 2026-10-28) — the REAL `CoordinatingLine`
+ *   ?dayban=none|tba|ended|on        🔔 the REAL "Event day mode is active" live notice (`DayOfModeBanner`) on Today:
+ *                                    no schedule (title only), Time-TBA only (title only), every block ended ("wrapped"),
+ *                                    a block now. It draws in Today's own top slot UNDER the band (owner's screenshot,
+ *                                    10 Dec 2026). Use with `&shell=1&isday=1`.
  *   ?view=offline[&state=ok|amber|nosignal|failed|saving|none|unsupported][&browser=1][&desk=notes|sent]
  *                                    📶 EV3 (owner 2026-10-28): the REAL "Ready for no signal" card, the supplier's saved
  *                                    mark on the event card and the REAL Check-in desk with a stand-in queue (offline-lab.tsx)
@@ -100,6 +105,7 @@ import { CoordinatingLine } from '@/app/dashboard/[eventId]/_components/coordina
 // 🌐 Today's website look — the event layout's own sheet, so the lab shows what the page shows.
 import '@/app/dashboard/[eventId]/_components/today-website.css';
 import { eventTodayAsks } from '@/app/dashboard/[eventId]/_components/event-today-asks';
+import { firstRunHomeRows } from '@/lib/first-run-home';
 import { manilaToday } from '@/lib/chat-cards';
 import { labEventSettingsRows, labYourAccessRows } from './lab-event-settings';
 import { PapicBuySheet } from '@/app/dashboard/[eventId]/studio/papic/_components/papic-buy-sheet';
@@ -113,6 +119,14 @@ import { PapicChapterRow } from '@/app/dashboard/[eventId]/_components/papic-cha
 import type { PapicChapter } from '@/lib/papic-chapter';
 import type { PapicCardInput } from '@/app/dashboard/[eventId]/_components/home-first-screen';
 import { LabShell } from '@/app/dev/_components/lab-shell';
+import { QrCard } from '@/app/_components/qr-card';
+import { renderStyledUrlQrSvg, renderUrlQrSvg } from '@/lib/qr';
+import { ShareReferral } from '@/app/dashboard/[eventId]/refer/_components/share-referral';
+import { referralShareLink } from '@/lib/referrals';
+import MemoriesLoading from '@/app/dashboard/[eventId]/memories/loading';
+import { LabPathname } from './lab-pathname';
+import EventSectionLoading from '@/app/dashboard/[eventId]/loading';
+import { HomeCoverWordsProvider } from '@/app/dashboard/[eventId]/_components/home-loading-cover';
 import { labEventBar } from '@/app/dev/bar-lab/lab-event';
 import { DayOfModeGrid } from '@/app/dashboard/[eventId]/_components/day-of-mode/grid';
 import { LabSpotlight } from './lab-spotlight';
@@ -134,6 +148,8 @@ import { cookies } from 'next/headers';
 import type { HomeHubPickRead } from '@/app/dashboard/[eventId]/_components/home-cards/hub-pick-types';
 import { NEED_PRESETS, needsColumns, needsForPreset, readEventNeeds, switchOnRows, type NeedPreset } from '@/lib/event-needs';
 import { DayPapicRow, HomeFirstScreen, PapicCard, YourServices } from '@/app/dashboard/[eventId]/_components/home-first-screen';
+import { DayOfModeBanner } from '@/app/dashboard/[eventId]/_components/day-of-mode/banner';
+import { venueNowMs } from '@/lib/schedule';
 import { LabLogoSheetReadProvider } from '@/app/dashboard/[eventId]/_components/logo-sheet';
 import { logoTileFace } from '@/lib/logo-tile';
 import type { LogoSheetRead } from '@/lib/logo-share-types';
@@ -396,7 +412,7 @@ const LAB_HUB_PICK: HomeHubPickRead = { ok: true, pinned: null, byDate: 'rsvp' }
 export default async function HomeLab({
   searchParams,
 }: {
-  searchParams: Promise<{ stage?: string; photos?: string; bought?: string; v11?: string; proto?: string; next?: string; unread?: string; fail?: string; hidden?: string; store?: string; papic?: string; view?: string; early?: string; shots?: string; needs?: string; apple?: string; live?: string; screen?: string; shell?: string; paid?: string; order?: string; spot?: string; face?: string; before?: string; type?: string; phase?: string; for?: string; one?: string; coord?: string; level?: string; shop?: string; card?: string; cardphase?: string; head?: string; save?: string; challenges?: string; open?: string; need?: string; state?: string; browser?: string; desk?: string; prints?: string; settings?: string; row?: string; date?: string; nodate?: string; picked?: string; as?: string; asked?: string; person?: string; whos?: string; chapter?: string; sched?: string; plan?: string; times?: string; schedule?: string; moved?: string; page?: string; empty?: string; tomorrow?: string; es?: string; done?: string; isday?: string; board?: string; hubvis?: string; pays?: string; held?: string; photo?: string; logo?: string; ground?: string }>;
+  searchParams: Promise<{ on?: string; stage?: string; photos?: string; bought?: string; v11?: string; proto?: string; next?: string; unread?: string; fail?: string; hidden?: string; store?: string; papic?: string; view?: string; early?: string; shots?: string; needs?: string; apple?: string; live?: string; screen?: string; shell?: string; paid?: string; order?: string; spot?: string; face?: string; before?: string; type?: string; phase?: string; for?: string; one?: string; coord?: string; level?: string; shop?: string; card?: string; cardphase?: string; head?: string; save?: string; challenges?: string; open?: string; need?: string; state?: string; browser?: string; desk?: string; prints?: string; settings?: string; row?: string; date?: string; nodate?: string; picked?: string; as?: string; asked?: string; person?: string; whos?: string; chapter?: string; sched?: string; plan?: string; times?: string; schedule?: string; moved?: string; page?: string; empty?: string; tomorrow?: string; es?: string; done?: string; isday?: string; board?: string; hubvis?: string; pays?: string; held?: string; photo?: string; logo?: string; ground?: string; run?: string; dayban?: string }>;
 }) {
   if (process.env.NODE_ENV === 'production') notFound();
   const q = await searchParams;
@@ -458,6 +474,56 @@ export default async function HomeLab({
     ? { guide: null, hasDate: true, guests: { total: 14, unsent: 3 }, noun: 'wedding' as const, papicReady: false, aiOffer: false }
     : STATES[q.next ?? 'guide'] ?? STATES.guide!;
   const E = '00000000-0000-4000-8000-000000000000';
+  // 👻 `?view=memories-loading` — Memories' loading file in the event's shell (Phase 8 · Host 2, board 5 "Memories · Loading").
+  if (q.view === 'memories-loading') {
+    return (
+      <LabShell eventId={E}>
+        <MemoriesLoading />
+      </LabShell>
+    );
+  }
+  // 👻 `?view=loading` — the event's loading file as Today draws it at the tap (Phase 8 · Host 3, board 8 "Event Today ·
+  // Loading"): the real cover band from the layout's words, "Needs you today", grey rows. `&on=child` draws it as a child
+  // route inherits it. The lab's path is not Today's, so the path the screen asks is answered here.
+  if (q.view === 'loading') {
+    return (
+      <LabShell eventId={E}>
+        <LabPathname path={`/dashboard/${E}`} child={q.on === 'child'}>
+          <HomeCoverWordsProvider eventId={E} words={homeCoverWords({ event_type: 'wedding', event_date: '2027-03-14', display_name: 'Carmina & Paolo' })}>
+            <EventSectionLoading />
+          </HomeCoverWordsProvider>
+        </LabPathname>
+      </LabShell>
+    );
+  }
+  // 📇 `?view=qr` — Phase 8 · Host 1's three cards with sample links: the crew pairing code (save only), Papic's one code
+  // (Share · Copy link · Download, the poster row and the reset row) and Refer's link-only card.
+  if (q.view === 'qr') {
+    const pairing = 'setnayan://crew-pair?event_id=lab&token=lab-sample';
+    const join = 'https://setnayan.com/carmina/maria-jose/invite';
+    const [crewSvg, joinSvg, inviteSvg] = await Promise.all([renderUrlQrSvg(pairing, 320), renderUrlQrSvg(join, 200), renderStyledUrlQrSvg(join, undefined, 320)]);
+    return (
+      <LabShell eventId={E}>
+        <div className="mx-auto max-w-xl space-y-6">
+          <div className="sn-frame">
+            <QrCard svg={crewSvg} url={pairing} title="Crew pairing code" line="Your crew scans this in the Setnayan app to pair a camera to your event." filename="lab-crew.svg" saveOnly />
+          </div>
+          {/* Invite your guests: the guest's STYLED code on the card (`styled`: no extra mark, the round-capable slot). */}
+          <div className="sn-frame">
+            <QrCard svg={inviteSvg} url={join} title="Your invite link" note={<span className="max-w-[24rem] break-all text-sn-md text-ink/60">{join}</span>} filename="lab-invite.svg" styled />
+          </div>
+          <div className="sn-frame">
+            <QrCard svg={joinSvg} url={join} title="Print it, or show it at the door" line="Anyone who scans it gets a camera and shoots from your shared credits. No app, no sign-up." filename="lab-one-code.svg" />
+          </div>
+          <section className="sn-frame space-y-4">
+            <p className="font-mono text-lg font-semibold text-ink">CARMINA-7Q2</p>
+            <p className="break-all border-t border-ink/10 pt-3 text-sm text-ink/80">{referralShareLink('CARMINA-7Q2')}</p>
+            <ShareReferral url={referralShareLink('CARMINA-7Q2')} title="Plan your event on Setnayan" />
+          </section>
+        </div>
+      </LabShell>
+    );
+  }
   // 🗓 Home's "Parts of the page" switches over the real What-guests-see table — "The day's program" row (2026-11-06).
   if (q.view === 'guests-see') return <LabGuestsSee page={q.page} eventId={E} />;
   // 💎 Host 5 — far from the lab's Papic ladder seed, whose figures are not Event Pro's.
@@ -770,6 +836,8 @@ export default async function HomeLab({
     {/* 📅 The Countdown's Date Finder answers from the Suppliers lab's date fixtures (no database) — the SAME sheet. */}
     <LabFactSheets options={{ help: 'ok', notSet: false, change: false, venues: 'none' }} open={null} landDateCookie="lab_home_date">
     <div className="mx-auto min-h-screen w-full bg-page px-4 pb-6 pt-3 sm:px-6 sm:pt-6 lg:px-8">
+      {/* `&dayban=` — 🔔 the REAL event-day live notice; it registers, and Today's own top slot draws it under the band. */}
+      {q.dayban ? <DayOfModeBanner eventId={E} blocks={labDayBlocks(q.dayban)} /> : null}
       <HomeFirstScreen
         eventId={E}
         logo={labLogo ? logoTileFace({ display_name: F.name, monogram_custom_svg: labLogo === '1' ? LAB_EVENT_MARK : null, logo_wanted: true }) : null}
@@ -789,6 +857,17 @@ export default async function HomeLab({
           /* ✓ `&done=1` — two rows finished today, greyed at the end (answer 7, 1 Dec 2026); `&done=unread` — the read
              failed and the list says so. */
           done: q.done === 'unread' ? null : q.done === '1' ? LAB_DONE : [],
+          /* 🧭 `&run=1` — the guided first login's rows (`firstRunHomeRows`): the pinned Love Story row, then the setup
+             rows for what the wedding no longer asks; `&run=kept` once a moment is kept and the rest answered;
+             `&run=fail` the one read refused. */
+          firstRun:
+            q.run === '1'
+              ? firstRunHomeRows({ eventId: E, read: { ok: true, runOn: true, loveStoryKept: false, ceremonyLocked: false, partnerJoined: false, partnerName: 'Marco' }, pax: null, budgetTargetPhp: null, guide: { hero: 'left', theme: 'left' } })
+              : q.run === 'kept'
+                ? firstRunHomeRows({ eventId: E, read: { ok: true, runOn: false, loveStoryKept: true, ceremonyLocked: true, partnerJoined: true, partnerName: 'Marco' }, pax: 120, budgetTargetPhp: 1, guide: null })
+                : q.run === 'fail'
+                  ? firstRunHomeRows({ eventId: E, read: { ok: false }, pax: null, budgetTargetPhp: null, guide: null })
+                  : undefined,
         }}
         /* 📅 `&isday=1` — the event day itself: Go live and Open the video booth are rows (answer 5, 1 Dec 2026). */
         isDay={q.isday === '1'}
@@ -899,6 +978,21 @@ export default async function HomeLab({
   ) : (
     lit
   );
+}
+
+/** `&dayban=` — the day's schedule blocks, on the venue's clock (as `start_at` holds it). */
+function labDayBlocks(kind: string) {
+  const now = venueNowMs();
+  const at = (minutes: number) => new Date(now + minutes * 60_000).toISOString();
+  if (kind === 'tba') return [{ block_id: 'tba', label: 'Ceremony', start_at: at(0), end_at: null, time_tba: true }];
+  if (kind === 'ended') return [{ block_id: 'lunch', label: 'Lunch', start_at: at(-180), end_at: at(-120) }];
+  if (kind === 'on') {
+    return [
+      { block_id: 'cer', label: 'Ceremony', start_at: at(-20), end_at: at(40) },
+      { block_id: 'rec', label: 'Reception', start_at: at(90), end_at: at(240) },
+    ];
+  }
+  return [];
 }
 
 /* 🪪 The couple's logo on the lab event — a ring and a diamond, drawn as plain shapes so it can be made into a file. */

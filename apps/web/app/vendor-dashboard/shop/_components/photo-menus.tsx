@@ -59,24 +59,16 @@ function RowWord({ children, quiet = false, line = null }: { children: ReactNode
   );
 }
 
-/** "See … photo": the viewer, or — with nothing to see — a quiet row that says why. */
-function SeeRow({ word, url, none, album, data }: { word: string; url: string | null; none: string; album: string; data: string }) {
+/** "See … photo": the viewer. With nothing to see the row isn't drawn until there is (simpler pop-ups, 8 Dec 2026). */
+function SeeRow({ word, url, album, data }: { word: string; url: string | null; album: string; data: string }) {
   const [open, setOpen] = useState(false);
+  if (!url) return null;
   return (
     <li data-photo-menu-row={data}>
-      {url ? (
-        <button type="button" className={`sn-press ${ROW}`} onClick={() => setOpen(true)}>
-          <RowLead icon={Eye} />
-          <RowWord>{word}</RowWord>
-        </button>
-      ) : (
-        <span role="button" aria-disabled="true" tabIndex={0} className={ROW}>
-          <RowLead icon={Eye} quiet />
-          <RowWord quiet line={none}>
-            {word}
-          </RowWord>
-        </span>
-      )}
+      <button type="button" className={`sn-press ${ROW}`} onClick={() => setOpen(true)}>
+        <RowLead icon={Eye} />
+        <RowWord>{word}</RowWord>
+      </button>
       {open && url ? (
         <PhotoViewer photo={{ src: url, kind: 'photo', label: album }} at={0} total={1} album={album} onMove={() => {}} onClose={() => setOpen(false)} actions={[]} />
       ) : null}
@@ -101,7 +93,7 @@ export function CoverPhotoMenu({ coverUrl, facts, chooseHref }: { coverUrl: stri
   return (
     <div data-photo-menu="cover">
       <ul>
-        <SeeRow word="See cover photo" url={coverUrl} none="No cover yet — your first Portfolio photo becomes it" album="Cover photo" data="cover-see" />
+        <SeeRow word="See cover photo" url={coverUrl} album="Cover photo" data="cover-see" />
         <UploadRow onPick={setFiles} data="cover-upload" />
         <li data-photo-menu-row="cover-choose">
           <Link href={chooseHref} className={`sn-press ${ROW}`}>
@@ -136,7 +128,7 @@ export function LogoPhotoMenu({
     return (
       <div data-photo-menu="logo" data-photo-menu-locked="">
         <ul>
-          <SeeRow word="See profile photo" url={logoUrl} none="No logo yet" album="Your logo" data="logo-see" />
+          <SeeRow word="See profile photo" url={logoUrl} album="Your logo" data="logo-see" />
         </ul>
         <p className="pt-2 text-[12.5px] text-ink/70">Your shop is verified, so your logo changes by request.</p>
         <RequestOnlyRow item={logoItem} data={logoFields} field={ADMIN_SET_UP_ROW_FIELD.logo} pending={false} flat />
@@ -156,7 +148,7 @@ export function LogoPhotoMenu({
   return (
     <div data-photo-menu="logo">
       <ul>
-        {logoUrl ? <SeeRow word="See profile photo" url={logoUrl} none="No logo yet" album="Your logo" data="logo-see" /> : null}
+        {logoUrl ? <SeeRow word="See profile photo" url={logoUrl} album="Your logo" data="logo-see" /> : null}
         {logoItem ? <UploadRow onPick={setFiles} data="logo-upload" /> : null}
         {logoItem && logoUrl ? (
           <li data-photo-menu-row="logo-adjust">

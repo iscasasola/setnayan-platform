@@ -1,0 +1,5 @@
+## 2026-12-06 · fix(fraud): a ban-and-wipe refreshes the raw review stats
+
+Migration `20271378739449_a_fraud_wipe_refreshes_the_review_stats.sql` adds the callable `refresh_vendor_review_stats_now()` (RETURNS void, SECURITY DEFINER, service_role only) holding the four review-view refreshes (identity_clusters · vendor_proof_events · vendor_review_stats · vendor_trusted_review_stats); the shipped trigger function `refresh_vendor_review_stats()` now PERFORMs it, so the list lives once. The admin fraud wipe calls it in place of `booking_fee_top_up_refresh_stars()` (the two `_now()` calls together cover every view that one refreshed), so the star breakdown no longer keeps voided reviews until the next review write. `lib/fraud-detection-runner.ts` now reads `{ error }` from both `refresh_vendor_fraud_scores` calls and sends a failure to Sentry instead of dropping it. Guards: `tests/db/a-fraud-wipe-refreshes-the-review-stats.db.test.ts` and two new cases in `lib/no-rpc-calls-a-trigger-function.test.ts`.
+
+SPEC IMPACT: None.

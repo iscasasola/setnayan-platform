@@ -38,6 +38,7 @@
  */
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { afterPageArrives } from '@/lib/page-arrival';
 import { ChevronsDownUp, ChevronsUpDown, Plus } from 'lucide-react';
 import { ThumbRow, type ThumbMenu } from '@/components/thumb-row';
 import { holdFocus } from '@/components/clear-field';
@@ -115,17 +116,11 @@ export function FindThumbRow({
       setUp(false);
       return;
     }
-    let inner = 0;
-    const outer = requestAnimationFrame(() => {
-      inner = requestAnimationFrame(() => {
-        thumbUp.current = true;
-        setUp(true);
-      });
+    // Up once the page has arrived (lib/page-arrival.ts), never over a page still entering.
+    return afterPageArrives(() => {
+      thumbUp.current = true;
+      setUp(true);
     });
-    return () => {
-      cancelAnimationFrame(outer);
-      cancelAnimationFrame(inner);
-    };
   }, [wanted, thumbUp]);
   useEffect(
     () => () => {

@@ -29,7 +29,7 @@ const SITE_URL = (process.env.NEXT_PUBLIC_APP_URL ?? 'https://www.setnayan.com')
 
 const PAGE_TITLE = 'Try Papic with a friend — right now, no sign-up';
 const PAGE_DESCRIPTION =
-  'Two codes, two phones. Scan one each, your phone reads your own face, and the photos you take of each other come back knowing who is in them. Nothing is kept.';
+  'Two codes, two phones. Scan one each, your phone reads your own face, and the photos you take of each other come back knowing who is in them, straight to your phone. Setnayan keeps nothing.';
 
 export const metadata = {
   title: PAGE_TITLE,

@@ -289,8 +289,8 @@ test('4 · the four answers, by example', () => {
   // The Day's own schedule block and directions: a guest's, and not the eye's.
   assert.deepEqual([at(rows({ schedule: { is_visible: false } }), 'event', 'schedule').drawn, at(rows({ schedule: { is_visible: false } }), 'event', 'schedule').offList], [true, 'day']);
   assert.equal(at(rows({ venue_map: show({ event: false }) }), 'event', 'venue_map').drawn, false);
-  // The love story as prose on The Day; the gallery inside the film.
-  assert.deepEqual([at(rows(), 'event', 'our_love_story').offList, at(rows(), 'event', 'our_love_story').ourPick], ['prose', true]);
+  // The love story is not on The Day at all (owner 8 Dec 2026, the day template) — no prose stand-in; the gallery inside the film.
+  assert.deepEqual([at(rows(), 'event', 'our_love_story').offList, at(rows(), 'event', 'our_love_story').drawn, at(rows(), 'event', 'our_love_story').notPossible?.rule], [null, false, 'SCENES_OFF_THE_DAY']);
   assert.deepEqual([at(rows(), 'save_the_date', 'our_photos').offList, at(rows(), 'save_the_date', 'our_photos').inList], ['film', false]);
   assert.deepEqual([at(rows({ our_photos: { config: { std_lead: 'photos' } } }), 'save_the_date', 'our_photos').offList, at(rows({ our_photos: { config: { std_lead: 'photos' } } }), 'save_the_date', 'our_photos').inList], [null, true]);
 
@@ -321,7 +321,7 @@ test('5 · SCENE × STAGE: where a "shown" is honoured and where it is refused �
     event_details:   ['no:OFF_THE_PAGE',            'no:OFF_THE_PAGE', 'no:OFF_THE_PAGE', 'no:OFF_THE_PAGE'],
     countdown:       ['ours',                       'ours',      'no:SCENES_RETIRED_ON_THE_DAY', 'no:resolveWidgetTerminalState'],
     special_message: ['added',                      'ours',      'added',         'ours'],
-    our_love_story:  ['ours',                       'ours',      'ours:prose',    'ours'],
+    our_love_story:  ['ours',                       'ours',      'no:SCENES_OFF_THE_DAY', 'ours'], // 8 Dec 2026: the story left the day
     our_photos:      ['ours',                       'added',     'added',         'ours'],
     schedule:        ['added',                      'ours',      'ours',          'added'],
     venue_map:       ['added',                      'ours',      'ours',          'added'],

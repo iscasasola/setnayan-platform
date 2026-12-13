@@ -32,7 +32,7 @@ import {
 } from './payment-channels';
 import { ugatRecordHref } from './ugat/record-href';
 import { buildPaymentLoggedAlert, type AdminOrderAlertFacts } from './admin-order-alert';
-import { ADMIN_NAV_ALIASES } from '@/app/admin/_components/admin-nav-descriptions';
+import { ADMIN_SEARCH_WORDS } from '@/app/admin/_components/admin-search-words';
 import { PaymentChannelName } from '@/app/_components/payment/payment-channel-name';
 import { PaymentDetailsBlock, QR_PH_LINE } from '@/app/_components/payment/payment-rails';
 import { ConsoleTable } from '@/app/admin/_components/console-table';
@@ -142,7 +142,7 @@ test('no customer or supplier surface hard-codes "BDO or GCash" any more', () =>
     'lib/booking-fee-disclosure.ts',
     'lib/vendor-booking-fees.ts',
     'app/admin/settings/_surfaces/settings-surface.tsx',
-    'app/admin/_components/admin-nav-descriptions.ts',
+    'app/admin/_components/admin-search-words.ts',
     // Batch-3 audit (2026-10-02): the admin Action Center now reads the receiving-accounts list too.
     // (The Custom plan composer + surface that also did were deleted 2026-11-06 with the plan.)
     'app/admin/app-performance/_components/action-center.tsx',
@@ -151,7 +151,7 @@ test('no customer or supplier surface hard-codes "BDO or GCash" any more', () =>
   const offenders = files.filter((f) => {
     const s = src(f);
     // Strip the stored-vocabulary alias line (search words, not copy).
-    return hard.test(f.endsWith('admin-nav-descriptions.ts') ? s.replace(/payments:.*\n/, '') : s);
+    return hard.test(f.endsWith('admin-search-words.ts') ? s.replace(/aliases: '[^'\n]*'/g, '') : s);
   });
   assert.deepEqual(offenders, [], `hard-coded account names remain in: ${offenders}`);
 });
@@ -266,8 +266,9 @@ test('BOTH the claimed and the unclaimed list render that title', () => {
 // ── 6. admin search words ───────────────────────────────────────────────────
 
 test('admin search: payments ← record/received/arrived · payment-methods ← bank/e-wallet/receiving account', () => {
-  const words = (k: string) => (ADMIN_NAV_ALIASES[k] ?? '').split(/\s+/);
-  for (const w of ['record', 'received', 'arrived']) assert.ok(words('payments').includes(w), `payments lacks "${w}"`);
-  const pm = ADMIN_NAV_ALIASES['payment-methods'] ?? '';
+  // 6 Dec 2026: the words are filed by address (admin-search-words.ts), the legacy nav keys retired.
+  const words = (href: string) => (ADMIN_SEARCH_WORDS.get(href)?.aliases ?? '').split(/\s+/);
+  for (const w of ['record', 'received', 'arrived']) assert.ok(words('/admin/payments').includes(w), `payments lacks "${w}"`);
+  const pm = ADMIN_SEARCH_WORDS.get('/admin/settings/payment-methods')?.aliases ?? '';
   for (const w of ['bank', 'e-wallet', 'receiving account']) assert.ok(pm.includes(w), `payment-methods lacks "${w}"`);
 });

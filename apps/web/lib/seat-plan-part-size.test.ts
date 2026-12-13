@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { canStepPartSize, keepPartInRoom, partHasLength, partSizeOf, partSizeWords, stepPartSize, PART_DEFAULT_M } from './seat-plan-part-size';
+import { boxSizeWords, canStepPartSize, keepPartInRoom, metresWord, partHasLength, partSizeOf, partSizeWords, stepPartSize, PART_DEFAULT_M } from './seat-plan-part-size';
 import { partSizeM, seatPlanSettingsFrom } from './floor-plan-row';
 import { BOOTH_FOOTPRINT_M } from './seating-3d';
 
@@ -54,7 +54,10 @@ test('booths and signs carry their size through the read, the screen and the sav
   assert.match(lib, /'booth_id,event_id,booth_type,label,x_pos,y_pos,sort_order,width_m,length_m,/);
   assert.match(lib, /\.select\('sign_id,event_id,label,x_pos,y_pos,rotation_deg,sort_order,width_m,length_m'\)/);
   assert.match(lib, /speakers_width_m,speakers_length_m,entrance_width_m,service_entrance_width_m/);
-  const act = readFileSync(new URL('../app/dashboard/[eventId]/seating/actions.ts', import.meta.url), 'utf8');
+  // The booths' parse (and `sizeFieldsOf`) moved beside the cap they share with the editor (`lib/floor-booths-payload.ts`).
+  const act =
+    readFileSync(new URL('../app/dashboard/[eventId]/seating/actions.ts', import.meta.url), 'utf8') +
+    readFileSync(new URL('./floor-booths-payload.ts', import.meta.url), 'utf8');
   assert.match(act, /\.\.\.sizeFieldsOf\(o\)/);
   assert.match(act, /\.\.\.\('width_m' in o \? \{ width_m: partSizeM\(o\.width_m\) \} : \{\}\)/, 'an older page never wipes a size');
 });
@@ -66,4 +69,14 @@ test('a grown part slides inside the walls, and a part bigger than the room is r
   const atWall = keepPartInRoom({ x: 50, y: 97 }, { w: 15, l: 9 }, room)!;
   assert.equal(atWall.y, 75, 'its far edge is the wall');
   assert.equal(keepPartInRoom({ x: 50, y: 50 }, { w: 25, l: 1 }, room), null);
+});
+
+test('📐 a boxed part says its size on the floor — to 10 cm, no trailing ".0", across for a round one', () => {
+  assert.equal(metresWord(8), '8');
+  assert.equal(metresWord(7.98), '8');
+  assert.equal(metresWord(8.37), '8.4');
+  assert.equal(metresWord(0.5), '0.5');
+  assert.equal(boxSizeWords(8.37, 4), '8.4 × 4 m');
+  assert.equal(boxSizeWords(6, 6, true), '6 m across');
+  assert.equal(partSizeWords('booth', { w: 2.5, l: 1 }), boxSizeWords(2.5, 1), 'the row and the floor say it the same way');
 });

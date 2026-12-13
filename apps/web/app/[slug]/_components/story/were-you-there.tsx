@@ -27,6 +27,7 @@ import type { IndexAnchor } from '@/lib/story-index';
 import type { YourOwnDay } from '../../_lib/your-own-day.server';
 import { YourOwnConsent } from './your-own-consent';
 import { SaveAllOwnPhotos } from './save-all-own-photos';
+import { TryAgain } from '@/app/vendor-dashboard/_components/set-two/try-again';
 
 /** The nearest written minute to an instant, within a window. */
 function anchorFor(
@@ -92,7 +93,9 @@ export function WereYouThere({
     new Set([...own.appearsIn, ...own.shot].map((i) => i.url).filter((u): u is string => typeof u === 'string' && u.length > 0)),
   );
 
+  // 🧾 A refused read is not "nothing of yours": that line would tell a guest who was there that they were not.
   const nothingYet =
+    !own.unread &&
     own.appearsIn.length === 0 &&
     own.shot.length === 0 &&
     own.said.length === 0 &&
@@ -142,6 +145,15 @@ export function WereYouThere({
               {keptUntil ? (
                 <span className="text-xs leading-snug text-ink/70">After that date, the smaller copies stay.</span>
               ) : null}
+            </div>
+          ) : null}
+
+          {own.unread ? (
+            <div role="alert" className="mt-4 flex flex-wrap items-center gap-3">
+              <p className="font-serif text-lg italic text-ink/70">
+                Couldn&rsquo;t read your part of the day just now. That is not the same as nothing.
+              </p>
+              <TryAgain />
             </div>
           ) : null}
 

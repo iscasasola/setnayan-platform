@@ -298,7 +298,7 @@ const PAINTS: Record<string, [number, string]> = {
   /* 2026-10-14 (owner, Maker test item 4: "return the type name to show color as well"): a type row's swatch beside
      its name — the colour the sample screen's words of that type are drawn in, READ off them. No colour is picked. */
   'website/editor/_components/fonts-look-rows.tsx': [1, 'the swatch beside a type row’s name (Names · Headings · Text · Labels & buttons) — says the colour it wears; no colour is picked'],
-  'website/editor/_components/main-background-panel.tsx': [2, 'labels (Buttons · Accents · Ornaments) and a still’s fallback — no colour is picked'],
+  'website/editor/_components/main-background-panel.tsx': [1, 'labels (Buttons · Accents · Ornaments) — no colour is picked (a still’s fallback moved to `components/still-over-swatch.tsx`, 11 Dec 2026)'],
   'website/editor/_components/sections-panel.tsx': [1, 'the older editor’s scene colour row, from the couple’s own palette (server forms)'],
 };
 

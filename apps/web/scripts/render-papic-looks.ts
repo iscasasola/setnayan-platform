@@ -19,14 +19,15 @@
  * (see `applyCine`), exactly as it treats a portrait candid. That is the real
  * behaviour, not an omission.
  *
- * RETRO's grain is random (Box–Muller over `Math.random`), so re-running
- * changes RETRO's bytes but never its hash — the hash is of the code and photo.
+ * Every look runs with seed 7, so a re-render is byte-stable. No person mask is
+ * available in Node, so MONO and FLASH tiles show their no-person versions until
+ * the on-phone person model lands (part 2 of the 2026-12-05 build).
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import sharp from 'sharp';
 
-import { PAPIC_STYLES, applyPapicStylePixels } from '../lib/papic-photo-styles';
+import { ALL_PAPIC_STYLES as PAPIC_STYLES, applyPapicStylePixels } from '../lib/papic-photo-styles';
 import { PAPIC_LOOK_SOURCE, currentPapicLookHash } from '../lib/papic-look-samples-hash';
 import type { PapicLookSampleManifest } from '../lib/papic-look-samples';
 
@@ -53,7 +54,7 @@ async function main() {
   mkdirSync(OUT, { recursive: true });
   for (const s of PAPIC_STYLES) {
     const px = new Uint8ClampedArray(data); // a fresh copy per look — the engine mutates in place
-    applyPapicStylePixels(px, info.width, info.height, s.id);
+    applyPapicStylePixels(px, info.width, info.height, s.id, { seed: 7 });
     const out = join(OUT, `${s.id}.webp`);
     await sharp(Buffer.from(px.buffer), { raw: { width: info.width, height: info.height, channels: 4 } })
       .removeAlpha()

@@ -11,6 +11,8 @@ import { GUEST_SEAT_VIEW_LABEL, seatViewParts } from '@/lib/guest-seat-view';
 import { formatCount } from '@/lib/format-number';
 import { guestSeatView, type GuestSeatPreview as Preview } from '../seat-view-actions';
 import { actionButtonClass } from '@/components/action-button';
+import { useOneOpenTakeover } from '@/lib/one-open';
+import { useCardMapShown } from '@/lib/seat-plan-room-host';
 
 /* The map and the supplier card load only when a seated guest's card draws this — never with the card itself. */
 const GuestSeatMap = dynamic(() => import('@/app/_components/guest-seat-map').then((m) => m.GuestSeatMap), { ssr: false });
@@ -49,6 +51,11 @@ export function GuestSeatPreview({
   useEffect(() => {
     read();
   }, [read]);
+  /* 🪑 ONE OPEN AT A TIME, the seat plan too (part 2b, owner 11 Dec 2026): the card's map opening closes the seat plan's
+     open table (phone) and pauses its small 3D picture (computer). 🔒 lib/one-open-table-one-3d.test.ts */
+  const mapShown = p !== null && p.ok;
+  useOneOpenTakeover([mapShown && `guest-seat-map:${guestId}`]);
+  useCardMapShown(mapShown);
 
   if (p === null) {
     return (
@@ -95,7 +102,7 @@ export function GuestSeatPreview({
           className="relative block w-full text-left"
         >
           {/* Lit: their table (the guest's own YOU pin). Not pressable here — the full screen is. */}
-          <WayfindingMap look="theme" tables={p.tables} entrance={p.entrance} targetTableId={table.table_id} booths={p.booths.map((b) => ({ id: b.id, label: b.vendor?.name ?? b.label, x: b.xPct, y: b.yPct }))} />
+          <WayfindingMap look="theme" tables={p.tables} entrance={p.entrance} targetTableId={table.table_id} room={p.room ?? undefined} booths={p.booths.map((b) => ({ id: b.id, label: b.vendor?.name ?? b.label, x: b.xPct, y: b.yPct }))} />
           <span aria-hidden className="absolute right-2 top-2 inline-flex h-8 w-8 items-center justify-center rounded-full bg-cream/90 text-ink/70 shadow-sm">
             <Maximize2 className="h-4 w-4" />
           </span>
@@ -112,7 +119,7 @@ export function GuestSeatPreview({
           <h2 id={headId} className="text-base font-semibold text-ink">
             {seatWords}
           </h2>
-          <GuestSeatMap look="theme" tables={p.tables} entrance={p.entrance} targetTableId={table.table_id} booths={p.booths} />
+          <GuestSeatMap look="theme" tables={p.tables} entrance={p.entrance} targetTableId={table.table_id} booths={p.booths} room={p.room ?? undefined} />
           {parts.walk !== 'none' ? walk : null}
         </div>
       </Sheet>

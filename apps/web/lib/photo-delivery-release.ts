@@ -13,6 +13,7 @@ import { readR2Object, uploadFileToDrive } from '@/lib/drive-upload';
 import { emitNotification } from '@/lib/notification-emit';
 import { formatCount } from '@/lib/format-number';
 import { pointsAtAPreview } from '@/lib/papic-upload/tiers';
+import { routes } from '@/lib/routes';
 
 // 0009 Photo Delivery — release + tick business logic.
 //
@@ -452,7 +453,7 @@ async function fanOutFinalizationNotice(input: {
     .eq('member_type', 'couple');
   const recipients = (couples ?? []).map((r) => r.user_id as string);
 
-  const relatedUrl = `/dashboard/${input.eventId}/studio/photo-delivery`;
+  const relatedUrl = routes.dashboard.addOns.photoDelivery(input.eventId);
 
   if (input.finalStatus === 'complete') {
     const uploaded = (jobRow.uploaded_files as number) ?? 0;

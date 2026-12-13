@@ -466,6 +466,10 @@ export function shapeProblems({ ci, others = {}, webPackage = {} }) {
  * So every workflow that runs on `pull_request` (or `pull_request_target`) must have at least one job with no
  * job-level `if:` and no `needs:` — a job that runs on every event and cannot be skipped by a failed dependency.
  * The convention is a do-nothing job named NEVER_SKIPPED_JOB; any unconditional job satisfies the rule.
+ *
+ * 📝 2026-12-08: the nine names are commit statuses now (no suite to be filed into — see strandableCheckProblems),
+ * so this rule no longer protects them. It stays for the gate's API-created "typecheck + lint" holds, which still
+ * land in the first suite, and because a skipped suite is never a state worth leaving on a PR.
  */
 export const NEVER_SKIPPED_JOB = 'suite-is-never-skipped';
 export function neverSkippedProblems(file, text) {
@@ -482,9 +486,10 @@ export function neverSkippedProblems(file, text) {
  * 2026-11-18 — GitHub Pro runs 40 jobs at once on this account, so seconds-long
  * jobs that were each a REQUIRED check are steps of the `guards` job now, and
  * one step of that job posts each of them back under its exact required name
- * through the Checks API (scripts/ci-report-checks.mjs). A check run created
- * with the job's GITHUB_TOKEN belongs to the GitHub Actions app — the same app
- * branch protection pins those names to — so branch protection is unchanged.
+ * as a COMMIT STATUS (scripts/ci-report-checks.mjs). A status created with the
+ * job's GITHUB_TOKEN is the GitHub Actions app's — the same app branch
+ * protection pins those names to — so branch protection is unchanged.
+ * (Statuses, not check runs, since 2026-12-08: see strandableCheckProblems.)
  *
  * The step's `REPORT: |` env block has one line per check:
  *     <exact required name>=${{ steps.<id>.outcome }}[,${{ steps.<id>.outcome }}…]
@@ -530,7 +535,7 @@ function reportProblems(ci, jobs) {
     }
     if (!/^ {10}GITHUB_TOKEN:\s*\$\{\{\s*secrets\.GITHUB_TOKEN\s*\}\}/m.test(step)) problems.push(`job "${r0.job}": the report step must be given GITHUB_TOKEN — a check run from any other token is not the GitHub Actions app branch protection pins the names to`);
     if (!/^ {10}HEAD_SHA:\s*\$\{\{\s*github\.event\.pull_request\.head\.sha \|\| github\.sha\s*\}\}/m.test(step)) problems.push(`job "${r0.job}": the report step must post to \`github.event.pull_request.head.sha || github.sha\` — on a pull request github.sha is the MERGE commit, which branch protection never reads`);
-    if (job && !/^ {6}checks:\s*write\s*$/m.test(job.body)) problems.push(`job "${r0.job}" reports checks by name but has no \`permissions: checks: write\` — every post would be refused and the names would never report`);
+    if (job && !/^ {6}statuses:\s*write\s*$/m.test(job.body)) problems.push(`job "${r0.job}" reports checks by name but has no \`permissions: statuses: write\` — every post would be refused and the names would never report`);
     if (r0.name === '' && r0.stepIds.length === 0) problems.push(`job "${r0.job}": the report step has no \`REPORT: |\` block — it reports nothing`);
   }
   for (const r of reported) {
@@ -564,6 +569,58 @@ export function reportConclusions(report) {
     out.push({ name, conclusion: ok ? 'success' : 'failure', outcomes: outcomes.map((o) => o || 'missing') });
   }
   return out;
+}
+
+/** The commit status one REPORT line becomes. `description` is capped at GitHub's 140 characters. */
+export function reportStatusBody(check, runUrl = '') {
+  const ok = check.conclusion === 'success';
+  const description = (ok ? `Passed (${check.outcomes.join(', ')})` : `FAILED: ${check.outcomes.join(', ')}. Open the job for the step's message.`).slice(0, 140);
+  return { state: ok ? 'success' : 'failure', context: check.name, description, ...(runUrl ? { target_url: runUrl } : {}) };
+}
+
+/* ── 2c. no required check can be stranded by a newer check suite ───────────*/
+
+/**
+ * 🚨 2026-12-08, PR #8881 (head 4d33e4f7ec): "9 of 13 required status checks are expected" with the rollup SUCCESS.
+ * A check run created through the API (POST /check-runs) with GITHUB_TOKEN is filed into the commit's FIRST
+ * github-actions check suite — whichever workflow that was (there: auto-merge.yml). A second `pull_request` event on
+ * the same commit (`labeled`, `ready_for_review`) starts a newer run of that workflow; its newer suite supersedes the
+ * old one and branch protection stops reading EVERY check run in the old one. A job's own check run is safe — the
+ * newer run of its workflow runs the job again — but an API-posted one is not re-posted by anyone, so it is stranded
+ * and the PR is BLOCKED until a new commit.
+ *
+ * So a required name may be reported only (1) as the `name:` of a job, or (2) as a commit status (no suite at all;
+ * scripts/ci-report-checks.mjs). Creating check runs through the API is allowed only where a real job of the same
+ * name stands behind every one, so that losing it can never be the thing that blocks a PR — listed here with why.
+ *
+ * Detection: a create call is the bare collection path …/check-runs, then a quote, a space or the line end. The
+ * update path (…/check-runs/<id>) and the list paths (…/check-runs?…) are not creates.
+ */
+export const CHECK_RUN_WRITERS = {
+  'scripts/ci-gate.mjs':
+    `holds "${GATE_NAME}" PENDING (deferredCheckBody / draftHoldCheckBody). The "${GATE_NAME}" JOB of every ci.yml run reports the same name in that run's own suite, so a stranded hold can only be ignored, never block.`,
+};
+const CHECK_RUN_CREATE = /\/check-runs(?=[`'"\s]|$)/m;
+/**
+ * @param {Record<string,string>} files repo-relative path → text (scripts, workflows; tests excluded by the caller)
+ * @returns {string[]}
+ */
+/** Which repo-relative paths the scan reads: scripts and workflows, never a test (tests stub the endpoint). */
+export function checkWriterCandidates(rel) {
+  return /\.(?:mjs|cjs|js|ts|sh|ya?ml)$/.test(rel) && !/\.test\.[a-z]+$/.test(rel);
+}
+export function strandableCheckProblems(files) {
+  const problems = [];
+  for (const [file, text] of Object.entries(files)) {
+    if (!CHECK_RUN_CREATE.test(text)) continue;
+    if (Object.hasOwn(CHECK_RUN_WRITERS, file)) continue;
+    problems.push(`${file} creates check runs through the API (…/check-runs). GitHub files those into the commit's FIRST github-actions check suite, and a later \`labeled\` or \`ready_for_review\` run of that workflow supersedes the suite — branch protection then ignores the run and the PR sits BLOCKED with everything green (#8881). Post a commit status instead (POST /statuses/<sha>, see ${REPORT_SCRIPT}), or make it a job's \`name:\`.`);
+  }
+  for (const file of Object.keys(CHECK_RUN_WRITERS)) {
+    if (file in files && !CHECK_RUN_CREATE.test(files[file])) problems.push(`${file} is listed in CHECK_RUN_WRITERS but no longer creates check runs — remove it from the list so the exception cannot be reused`);
+  }
+  if (REPORT_SCRIPT in files && !/\/statuses\/\$\{/.test(files[REPORT_SCRIPT])) problems.push(`${REPORT_SCRIPT} no longer posts commit statuses (POST /statuses/<sha>) — the required names it carries would not report`);
+  return problems;
 }
 
 /* ── 3. a test shard's log ──────────────────────────────────────────────────*/

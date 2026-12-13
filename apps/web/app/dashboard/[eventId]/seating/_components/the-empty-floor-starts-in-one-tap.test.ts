@@ -86,7 +86,10 @@ test('3 · the buttons are not on the floor in Guests; elsewhere they sit at its
   const thumb = ed.slice(ed.indexOf('const seatThumb ='), ed.indexOf('const askMoveSheet'));
   assert.match(thumb, /createPortal\(/);
   assert.match(thumb, /\{overThumb\}/);
-  assert.match(ed, /const overThumb = seatPop \?\? \(addBar \? <>\{seatTray\}\{addBar\}<\/> : tableBar \?\? startCard \?\? seatTray\);/, 'the first step is not what shows over the thumb row');
+  // 📐 F (owner 12 Dec 2026): in view (`planLook`) nothing floats over the thumb — but an empty floor never opens in view
+  // (`planLanding`: no tables → Edit), so the first step still shows the moment there is something to start.
+  assert.match(ed, /const overThumb = (?:in3d \? null : )?(?:peopleOn \? seatBar : )?(?:planLook \? null : )?seatPop \?\? \(addBar \? <>\{seatTray\}\{addBar\}<\/> : startCard \?\? seatTray\);/, 'the first step is not what shows over the thumb row');
+  assert.match(code('../../../../../lib/seat-plan-steps.ts'), /if \(!facts\.roomSet \|\| facts\.tables === 0\) return \{ mode: 'edit', step: editOpensOn\(facts\) \};/, 'an empty floor opens in view, where its first step cannot show');
   assert.match(ed, /onSeatEveryone: buildDraft,\s*onAddTable: \(\) => addTable\(\),/, 'the two buttons are not the shipped actions');
 });
 
@@ -106,8 +109,16 @@ test('4 · only the lab stands in for the floor’s writes', () => {
   walk(root);
   // The app never provides the stand-ins: only developer labs (app/dev, never shipped) do — the empty floor's lab, and
   // since seat plan D the dry-run lab, whose preview needs the plan editable to be walked, and since seat plan PR 5 the
-  // joined-tables lab (`&joins=1`), whose sets and serpentine are written locally by the engine's own plan.
-  assert.deepEqual(providers.sort(), ['dev/guests-lab/lab-dry-run.tsx', 'dev/guests-lab/lab-seat-floor.tsx', 'dev/guests-lab/lab-seat-joins.tsx']);
+  // joined-tables lab (`&joins=1`), whose sets and serpentine are written locally by the engine's own plan; and since
+  // the six venue parts (5 Dec) the venue-parts lab (`&parts=`), whose part docks need the plan editable to be walked;
+  // and since seat changes wait for Done (10 Dec) the Done lab (`&done=`), whose Done lands in its own state.
+  assert.deepEqual(providers.sort(), [
+    'dev/guests-lab/lab-dry-run.tsx',
+    'dev/guests-lab/lab-seat-done.tsx',
+    'dev/guests-lab/lab-seat-floor.tsx',
+    'dev/guests-lab/lab-seat-joins.tsx',
+    'dev/guests-lab/lab-venue-parts-editor.tsx',
+  ]);
   const ed = code('seating-editor.tsx');
   for (const w of ['createTable', 'buildSeatingDraft', 'deleteTable', 'updateTablePosition']) {
     assert.match(ed, new RegExp(`floorWrites\\?\\.${w} \\?\\? ${w}\\)`), `${w}: the shipped action is not the default`);

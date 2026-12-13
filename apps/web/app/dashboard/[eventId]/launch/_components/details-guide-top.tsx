@@ -94,7 +94,7 @@ export function GuideTop({
           (s): PickOption => ({ key: `step:${r}:${s.key}`, label: s.optional ? `${s.title} · optional` : s.title, group, trail: MARK[s.state] }),
         ),
         ...stageLinks(plan, r).map((l): PickOption => ({ key: `link:${r}:${l.key}`, label: l.title, group, trail: MARK[l.state] })),
-        { key: `ready:${r}`, label: `Apply · ${plan.roundWords[r].ready}`, group },
+        { key: `ready:${r}`, label: `Done · ${plan.roundWords[r].ready}`, group },
       ];
     }),
     ...(inSheet ? [{ key: ALL_ITEMS, label: 'All items' }] : []),

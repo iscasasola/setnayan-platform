@@ -8,9 +8,12 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { openTheCoordinatorsSeatForBooking } from '@/lib/coordinator-grant';
 import { runDepositAcknowledgedEffects } from '@/lib/deposit-acknowledged-effects.server';
 import { areBookingsOpen } from '@/lib/bookings-open.server';
-import { mintBookingFeeForBooking } from '@/lib/booking-fee-mint.server';
+import { mintBookingFeeForBooking, type BookingFeeMintOutcome } from '@/lib/booking-fee-mint.server';
+import { referenceOfTheYesBill } from '@/lib/yes-lands-on-pay.server';
+import { yesLandsOnPayHref } from '@/lib/yes-lands-on-pay';
 import { fetchDueFeeBills, FEE_BILLS_UNREADABLE } from '@/lib/booking-fee-disclosure.server';
 import { overdueTopUps } from '@/lib/booking-fee-top-up';
+import { bookingShopHasOverdueFee } from '@/lib/booking-fee-overdue.server';
 import { manilaToday as manilaTodayYmd } from '@/lib/std-views';
 import { mintLeftAnUnpaidBill } from '@/lib/couple-booked-and-settled';
 import { emitNotification } from '@/lib/notification-emit';
@@ -39,6 +42,7 @@ import { isRelationshipWorkspaceEnabled } from '@/lib/relationship-workspace-fla
 import { uploadPublicAsset } from '@/lib/storage';
 import { recordServerShopUpload } from '@/lib/supplier-storage.server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
+import { callerEventFeeBlocksAction } from '@/lib/caller-event-fee-gate.server';
 import { isSupplierDateAnswer } from '@/lib/date-change';
 import { answerDateChange } from '@/lib/date-change.server';
 import { createVendorChallenge } from '@/lib/papic-games';
@@ -54,6 +58,7 @@ import { logQueryError } from '@/lib/supabase/error-detect';
 import { shopPlusGate } from '@/lib/shop-plus-gate.server';
 import { agreeGiftCodesOrPrefill, recordAgreeGifts } from '@/lib/agree-gifts.server';
 import { giftStoreHref } from '@/lib/agree-gifts';
+import { routes } from '@/lib/routes';
 
 /**
  * Vendor Suggest flow on the shared day-of timeline — feature-access program
@@ -145,7 +150,7 @@ export async function vendorMarkServiceComplete(formData: FormData) {
         type: 'review_request',
         title: `${ev.vendor_name ?? 'Your supplier'} marked their service complete`,
         body: 'Confirm you received everything to unlock your review and photos.',
-        relatedUrl: `/dashboard/${eventId}/vendors/${ev.vendor_id}/review`,
+        relatedUrl: routes.dashboard.vendors.review(eventId, ev.vendor_id),
       });
     }
   }
@@ -215,7 +220,7 @@ export async function vendorAcknowledgeDeposit(formData: FormData) {
           type: 'payment_confirmed',
           title: `${vendorName} confirmed your payment`,
           body: 'Your date is locked in — the supplier confirmed they received your payment.',
-          relatedUrl: `/dashboard/${eventId}/vendors/${eventVendorId}/workspace?tab=files`,
+          relatedUrl: `${routes.dashboard.vendors.workspace(eventId, eventVendorId)}?tab=files`,
         });
       }
     } catch (e) {
@@ -346,7 +351,7 @@ export async function vendorRejectDeposit(formData: FormData) {
           body: reason
             ? `Reason: “${reason}” — re-submit your first payment proof from the supplier workspace.`
             : 'They couldn’t confirm the payment — re-submit your first payment proof from the supplier workspace.',
-          relatedUrl: `/dashboard/${eventId}/vendors/${eventVendorId}/workspace?tab=files`,
+          relatedUrl: `${routes.dashboard.vendors.workspace(eventId, eventVendorId)}?tab=files`,
         });
       }
     } catch (e) {
@@ -583,6 +588,11 @@ export async function suggestScheduleChange(formData: FormData): Promise<Supplie
     if (error || data !== true) return { ok: false, error: 'It was already answered, so it can’t be taken back.' };
     return done({ ok: true, outcome: 'done' });
   }
+  // The booking fee unlocks the event (owner, 2026-09-20 · item 1: actual updates of the event). The Schedule tab is
+  // gated, so is every write behind it — an answer from the chat's time-ask card included. Taking back your own
+  // request (above) never is.
+  const feeBlocked = await callerEventFeeBlocksAction(supabase, eventId);
+  if (feeBlocked) return { ok: false, error: feeBlocked };
   // ── Answer a host's or the coordinator's ask — the database says whether this supplier was asked ────────────────
   if (request === 'answer') {
     const decision = formData.get('decision');
@@ -1015,6 +1025,9 @@ export async function createVendorChallengeAction(formData: FormData) {
   if (!user) redirect('/login');
   const profile = await fetchOwnVendorProfile(supabase, user.id);
   if (!profile) redirect('/vendor-dashboard');
+  // The booking fee unlocks the event (owner, 2026-09-20 · item 3: Papic for that event). The client page draws the lock.
+  const feeBlocked = await callerEventFeeBlocksAction(supabase, eventId);
+  if (feeBlocked) redirect(vendorClientSurfaceHref(eventId, 'brief', { shellOn: isRelationshipWorkspaceEnabled() }));
 
   // The RPC is the authoritative gate (booked + Pro-and-up + copy bounds). On a
   // gate failure it no-ops and the challenge simply doesn't appear in the list;
@@ -1208,7 +1221,7 @@ export async function vendorPostHandover(formData: FormData) {
           type: 'schedule_suggestion',
           title: `${vendorName} delivered your handover`,
           body: `${label ? `${label.slice(0, 100)} — ` : ''}open the supplier to confirm receipt.`,
-          relatedUrl: `/dashboard/${eventId}/vendors/${eventVendorId}/workspace?tab=files`,
+          relatedUrl: `${routes.dashboard.vendors.workspace(eventId, eventVendorId)}?tab=files`,
         });
       }
     } catch (e) {
@@ -1235,7 +1248,7 @@ export async function vendorPostHandover(formData: FormData) {
 // COUPLE-raised order via the single-winner accept/decline RPCs (which also
 // enforce ownership and, on accept, settle the delta into the budget ledger).
 //
-// OFF-PLATFORM MONEY / 0% COMMISSION: delta_amount_php is a vendor-entered PHP
+// OFF-PLATFORM MONEY: delta_amount_php is a vendor-entered PHP
 // figure (signed: +add-on / −removal). No money moves through Setnayan.
 // ==========================================================================
 
@@ -1344,7 +1357,7 @@ export async function vendorRaiseChangeOrder(formData: FormData) {
           type: 'change_order_proposed',
           title: notice.title,
           body: notice.body,
-          relatedUrl: `/dashboard/${eventId}/vendors/${eventVendorId}/workspace?tab=files`,
+          relatedUrl: `${routes.dashboard.vendors.workspace(eventId, eventVendorId)}?tab=files`,
         });
       }
     } catch (e) {
@@ -1591,6 +1604,15 @@ export async function vendorAgreeToLock(formData: FormData) {
     }
   }
 
+  // ⛔ AN OVERDUE BOOKING FEE STOPS THE NEXT YES (owner 9 Dec 2026, DECISION_LOG d6c0c64f (b): "while any of a shop's
+  // booking fees is overdue, that shop cannot say yes to a new booking until it is paid"). A fee is due 7 days after the
+  // couple's first payment (`booking_fee_due_at`); "Pay later" stays unlimited until one passes that day. The ONE answer
+  // is SQL (`booking_fee_shop_overdue`); the trigger `event_vendors_refuse_yes_while_fee_overdue` refuses the same yes if
+  // anything reaches the RPC anyway. Before the RPC: nothing booked, no fee minted. Fails open on a read error.
+  if (await bookingShopHasOverdueFee(createAdminClient(), eventVendorId)) {
+    redirect(`${lockAnswerReturnTo(formData.get('return_to'))}?lock_agree=fee_overdue`);
+  }
+
   // 📊 RENTED BY THE PIECE (Availability plan step 4; owner Q2, 20 Nov: "No, keep the ruling — remove the picker" — a
   // couple's ask carries no number, the SUPPLIER says how many they can give here). The number typed at the yes is
   // written FIRST, all or nothing, by the one definer (`set_booked_quantity`), which refuses when the card's own "How
@@ -1679,16 +1701,14 @@ export async function vendorAgreeToLock(formData: FormData) {
   // to booked. Its own try: a fee hiccup must never undo the booking, and the
   // render-time catch-up re-makes a fee that failed here.
   //
-  // ⚖ AND IT DECIDES WHAT THE COUPLE IS TOLD (owner 2026-10-07: "no handshake,
-  // no confirmation of the event being booked to them · meaning. no booking fee
-  // paid to us"; audit F6, build item 13). A BILLED fee the supplier has not
-  // paid means the booking is not confirmed to the couple yet: they are not
-  // sent "said yes" or "your booking is confirmed" now — they are told when the
-  // fee settles (`tellCoupleTheBookingIsConfirmed`, from the payment approval).
-  // The couple is never told why (R12): to them the supplier simply has not
-  // finished. A failed or unknown mint tells them now, as before — a fee
-  // hiccup must not silence a real yes.
+  // ⏳ THE COUPLE HEARS THE YES AT ONCE (owner 9 Dec 2026, specs DECISION_LOG cb0e43d2 decision 4, option B — replaces
+  // 2026-10-07's "no confirmation to the couple until the fee is paid"). The fee is made here and falls due 7 days
+  // after the couple's first payment (`booking_fee_due_at`); until it is paid the EVENT stays locked for the supplier,
+  // never the couple's news. `feeBilledUnpaid` now decides only where the supplier lands (the fee's pay page) and what
+  // their card says. The couple is never told about the fee (R12).
   let feeBilledUnpaid = false;
+  // 💳 The bill the yes just left, kept so the yes can land on ITS pay page (step 4 below).
+  let feeOutcome: BookingFeeMintOutcome['fee'] = null;
   if (!error && env.status === 'ok' && eventId) {
     try {
       const mint = await mintBookingFeeForBooking(createAdminClient(), {
@@ -1696,6 +1716,7 @@ export async function vendorAgreeToLock(formData: FormData) {
         door: 'supplier_yes',
       });
       feeBilledUnpaid = mintLeftAnUnpaidBill(mint.fee?.status);
+      feeOutcome = mint.fee;
     } catch (e) {
       console.error(`[vendorAgreeToLock] booking fee mint failed for vendor_id=${eventVendorId}:`, e);
     }
@@ -1751,21 +1772,7 @@ export async function vendorAgreeToLock(formData: FormData) {
         .eq('member_type', 'couple');
       for (const m of members ?? []) {
         if (!m.user_id) continue;
-        if (feeBilledUnpaid) {
-          // 🗣 A DATE MUST NEVER APPEAR ON A COUPLE'S SCREEN WITHOUT THEM BEING
-          // TOLD IT WAS SET — even while the yes waits on the supplier's side.
-          // So the date is said, and the booking is not.
-          if (narrowedDate) {
-            await emitNotification({
-              userId: m.user_id,
-              type: 'lock_request_agreed',
-              title: 'Your date is set',
-              body: `That leaves one day everyone you are booking can make, so your date is now ${formatCandidateDate(narrowedDate)}.`,
-              relatedUrl: `/dashboard/${eventId}/vendors`,
-            });
-          }
-          continue;
-        }
+        // ⏳ Told at once, billed fee or not (decision 4, option B).
         await emitNotification({
           userId: m.user_id,
           type: 'lock_request_agreed',
@@ -1777,7 +1784,7 @@ export async function vendorAgreeToLock(formData: FormData) {
           body: narrowedDate
             ? `${vendorName} agreed to your booking. That leaves one day everyone you have booked can make, so your date is now ${formatCandidateDate(narrowedDate)}. They will send you their payment details next.`
             : `${vendorName} agreed to your booking. They will send you their payment details next.`,
-          relatedUrl: `/dashboard/${eventId}/vendors/${eventVendorId}/workspace?tab=files`,
+          relatedUrl: `${routes.dashboard.vendors.workspace(eventId, eventVendorId)}?tab=files`,
         });
       }
     } catch (e) {
@@ -1790,16 +1797,13 @@ export async function vendorAgreeToLock(formData: FormData) {
 
   // ── 4 · THE YES MADE A BOOKING — FREEZE ITS PAYMENT PLAN. The SAME function
   // the direct path calls, on `ok` ONLY, so the plan is written once. Its notice
-  // ("your booking is confirmed") follows step 2's rule: held back while the
-  // fee is billed and unpaid, and replaced by the confirmation sent when it
-  // settles. The PLAN itself is always written — it is the couple's record of
-  // what they will pay, whatever the supplier owes us.
+  // ("your booking is confirmed") goes now, billed fee or not (decision 4,
+  // option B): the couple's first payment is what starts the fee's clock.
   if (!error && env.status === 'ok' && eventId) {
     try {
       await freezePaymentPlanAfterSupplierAgreed(
         createAdminClient(),
         { eventId, eventVendorId },
-        feeBilledUnpaid ? { emit: async () => {} } : undefined,
       );
     } catch (e) {
       console.error(
@@ -1833,9 +1837,12 @@ export async function vendorAgreeToLock(formData: FormData) {
   const back = lockAnswerReturnTo(formData.get('return_to'));
   revalidatePath('/vendor-dashboard');
   if (back !== '/vendor-dashboard') revalidatePath(back);
+  // 🤝 Live walk M15 (9 Dec 2026): the thread forwards to the client page, where the "They asked to book you" layer is
+  // drawn — refreshed too, so the answer closes it (the layer closes only when the page says the ask is no longer open).
+  if (eventId) revalidatePath(routes.vendorDashboard.clients.detail(eventId), 'layout');
   // 📶 A teammate holds this day for expo mode (`event_vendors_respect_offline_holds`): only they can take it.
   const flag = error
-    ? /service_on_hold/.test(error.message ?? '') ? 'service_on_hold' : /date_held/.test(error.message ?? '') ? 'date_held' : 'error'
+    ? /service_on_hold/.test(error.message ?? '') ? 'service_on_hold' : /date_held/.test(error.message ?? '') ? 'date_held' : /booking_fee_overdue/.test(error.message ?? '') ? 'fee_overdue' : 'error'
     : (env.status ?? 'ok');
   // `competing` rides along because the refusal it belongs to — "answer the
   // other couples waiting on you for that date first" — is only actionable if
@@ -1845,10 +1852,19 @@ export async function vendorAgreeToLock(formData: FormData) {
     env.status === 'resolve_others_first' && typeof env.competing === 'number'
       ? `&competing=${env.competing}`
       : '';
-  // 🔑 ONE ANSWER: the SAME `feeBilledUnpaid` that held the couple's news back above tells the supplier so — and
-  // that paying the fee is what lets the couple know (`lockAgreeNotice` · `ok` with `feeHeld`). Batch-5 audit F9.
+  // 🔑 ONE ANSWER: the SAME `feeBilledUnpaid` tells the supplier their fee is due (`lockAgreeNotice` · `ok` with
+  // `feeHeld`, which since 9 Dec means "billed, unpaid" — the couple has already been told).
   const feeHeld = flag === 'ok' && feeBilledUnpaid ? `&fee=${LOCK_AGREE_FEE_HELD}` : '';
   const gift = giftStatus && giftStatus !== 'none' ? `&gift=${encodeURIComponent(giftStatus)}` : '';
+  // ── 4 · 💳 THE YES LANDS ON THE PAY PAGE (owner 9 Dec 2026, DECISION_LOG cb0e43d2 decision 5; plan #8939 § 8 item 2,
+  // drawing C). A fresh yes that left a BILLED, UNPAID fee goes straight to that fee's pay page — no stop at the card's
+  // note, the fee list or the bill. The page says "You took the booking …" and offers "Pay later", which comes back here
+  // with the same answer (`lock_agree=ok&fee=held`). A free yes, a refusal, a gift that still needs the card
+  // (`gift` other than ok/none), or a bill whose reference cannot be read keep today's landing below.
+  if (flag === 'ok' && feeBilledUnpaid && (!giftStatus || giftStatus === 'none' || giftStatus === 'ok')) {
+    const reference = await referenceOfTheYesBill(createAdminClient(), feeOutcome);
+    if (reference) redirect(yesLandsOnPayHref(reference, back));
+  }
   redirect(`${back}?lock_agree=${flag}${competing}${feeHeld}${gift}`);
 }
 
@@ -1903,7 +1919,7 @@ export async function vendorDeclineLock(formData: FormData) {
           body: reason
             ? `${vendorName} said: "${reason}" — you can pick someone else for this.`
             : `${vendorName} turned down this booking. You can pick someone else for this.`,
-          relatedUrl: `/dashboard/${eventId}/vendors`,
+          relatedUrl: routes.dashboard.vendors.index(eventId),
         });
       }
     } catch (e) {
@@ -1931,6 +1947,8 @@ export async function vendorDeclineLock(formData: FormData) {
   const back = lockAnswerReturnTo(formData.get('return_to'));
   revalidatePath('/vendor-dashboard');
   if (back !== '/vendor-dashboard') revalidatePath(back);
+  // 🤝 Live walk M15: the no closes the "They asked to book you" layer on the client page too.
+  if (eventId) revalidatePath(routes.vendorDashboard.clients.detail(eventId), 'layout');
   const flag = error ? 'error' : (env.status ?? 'ok');
   redirect(`${back}?lock_decline=${flag}`);
 }
@@ -2038,7 +2056,7 @@ async function answerDeletionRequest(formData: FormData, agree: boolean) {
           body: agree
             ? 'You can remove this event now.'
             : reason ?? 'They did not give a reason.',
-          relatedUrl: '/dashboard',
+          relatedUrl: routes.dashboard.index(),
           // Which event: the link is account-level, so the email is told here.
           eventId,
         });
@@ -2253,7 +2271,7 @@ async function askForPaymentCore(formData: FormData): Promise<PaymentAskOutcome>
           // out what, which is the shape this repo already fixed once on the
           // Papic studio banner that named no figure.
           body: note ? `${formatPhp(amount)} — ${note}` : formatPhp(amount),
-          relatedUrl: `/dashboard/${eventId}/vendors/${eventVendorId}/workspace?tab=files`,
+          relatedUrl: `${routes.dashboard.vendors.workspace(eventId, eventVendorId)}?tab=files`,
         });
       }
     } catch (e) {

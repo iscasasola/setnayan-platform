@@ -390,6 +390,15 @@ export function giftShotPolicy(eventId: string, guestId: string): ClientRefPolic
   return { bucket: 'setnayan-thread-files', prefixes: [`gift-shots/${eventId}/${guestId}/`] };
 }
 
+/**
+ * ⏳ The Event Ultra countdown video's finished MP4 (owner, planning session 7 Dec 2026): PRIVATE, under the event's own
+ * folder in the thread-files bucket, read only through the guarded door (a host, or the booked lights-and-sounds
+ * supplier it was sent to) and only until the event day ends (lib/countdown-video-file.server.ts).
+ */
+export function countdownVideoPolicy(eventId: string): ClientRefPolicy {
+  return { bucket: 'setnayan-thread-files', prefixes: [`events/${eventId}/countdown-video/`] };
+}
+
 export function giftShotEventPolicy(eventId: string): ClientRefPolicy {
   return { bucket: 'setnayan-thread-files', prefixes: [`gift-shots/${eventId}/`] };
 }

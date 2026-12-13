@@ -7,6 +7,7 @@ import { StayForm } from '@/app/_components/stay-form';
 import { Sheet } from '@/app/_components/sheet';
 import { InfoTip } from '@/app/_components/info-tip';
 import { ActionButton, actionButtonClass } from '@/components/action-button';
+import { SHEET_LABEL } from '@/app/_components/sheet-groups';
 
 type Props = {
   eventId: string;
@@ -96,7 +97,7 @@ export function EditSponsorModal({
               <input type="hidden" name="sponsor_id" value={sponsorId} />
 
               <label className="flex flex-col gap-1">
-                <span className="text-xs font-semibold uppercase tracking-[0.06em] text-ink/70">
+                <span className={SHEET_LABEL}>
                   Full name
                 </span>
                 <input
@@ -111,7 +112,7 @@ export function EditSponsorModal({
               </label>
 
               <label className="flex flex-col gap-1">
-                <span className="text-xs font-semibold uppercase tracking-[0.06em] text-ink/70">
+                <span className={SHEET_LABEL}>
                   Relationship (optional)
                 </span>
                 <input
@@ -125,7 +126,7 @@ export function EditSponsorModal({
               </label>
 
               <label className="flex flex-col gap-1">
-                <span className="text-xs font-semibold uppercase tracking-[0.06em] text-ink/70">
+                <span className={SHEET_LABEL}>
                   Email (optional)
                 </span>
                 <input
@@ -140,7 +141,7 @@ export function EditSponsorModal({
               </label>
 
               <label className="flex flex-col gap-1">
-                <span className="text-xs font-semibold uppercase tracking-[0.06em] text-ink/70">
+                <span className={SHEET_LABEL}>
                   Phone (optional)
                 </span>
                 <input

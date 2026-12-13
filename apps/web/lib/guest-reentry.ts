@@ -54,20 +54,27 @@ export async function mintReentryCode(
   try {
     // Housekeeping: a failed clear-out only leaves dead rows (each still
     // refused by its own expiry), so it is logged and the mint goes on.
-    const { error: clearError } = await admin
-      .from('guest_reentry_codes')
-      .delete()
-      .eq('guest_id', input.guestId)
-      .lt('expires_at', now.toISOString());
+    // ⚡ BESIDE the insert, not before it (2026-12-08, walk F7: the personal link's redeem asked its reads in single
+    // file). The clear-out takes only rows ALREADY expired (`expires_at < now`); the new row expires after `now`, so
+    // the two can never touch the same row, and neither waits for the other.
+    const [{ error: clearError }, { error }] = await Promise.all([
+      Promise.resolve(
+        admin
+          .from('guest_reentry_codes')
+          .delete()
+          .eq('guest_id', input.guestId)
+          .lt('expires_at', now.toISOString()),
+      ),
+      admin.from('guest_reentry_codes').insert({
+        code_hash: hashReentryCode(code),
+        event_id: input.eventId,
+        guest_id: input.guestId,
+        purpose: input.purpose,
+        created_at: now.toISOString(),
+        expires_at: new Date(now.getTime() + REENTRY_TTL_SECONDS[input.purpose] * 1000).toISOString(),
+      }),
+    ]);
     if (clearError) console.error('[supabase-error] lib/guest-reentry.ts · from:guest_reentry_codes.delete', clearError);
-    const { error } = await admin.from('guest_reentry_codes').insert({
-      code_hash: hashReentryCode(code),
-      event_id: input.eventId,
-      guest_id: input.guestId,
-      purpose: input.purpose,
-      created_at: now.toISOString(),
-      expires_at: new Date(now.getTime() + REENTRY_TTL_SECONDS[input.purpose] * 1000).toISOString(),
-    });
     if (error) {
       console.error('[supabase-error] lib/guest-reentry.server.ts · from:guest_reentry_codes.insert', error);
       return null;

@@ -136,11 +136,12 @@ test('an unknown key throws rather than shipping a page with no description', ()
 /* ── 2 · NO ROW OFFERS A DEMO THAT DOES NOT EXIST ──────────────────────── */
 
 /** The demo overlays `HomeOverlays` actually renders. */
-const MOUNTED_DEMOS = new Set(['papic-demo', 'panood-demo', 'plan3d-demo']);
+// 'papic-demo' left 6 Dec 2026 (owner: "remove pop-up") — Papic's demo is the codes on /papic and /papic/try.
+const MOUNTED_DEMOS = new Set(['panood-demo', 'plan3d-demo']);
 
 test('only products with a real overlay carry a demo', () => {
   const withDemo = STUDIO_APPS.filter((a) => a.demo);
-  assert.equal(withDemo.length, 3, 'exactly three Studio products have a demo');
+  assert.equal(withDemo.length, 2, 'exactly two Studio products have a demo pop-up');
   for (const a of withDemo) {
     assert.ok(
       MOUNTED_DEMOS.has(a.demo!.id),

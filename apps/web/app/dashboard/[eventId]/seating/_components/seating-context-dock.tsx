@@ -163,10 +163,14 @@ export function ContextDock({
     );
   }
 
+  /* 🧰 THE BAR HOLDS ITS OWN STEPS (owner 6 Dec 2026: *"look at the inconsistent toolbar of the item selected"*). It was
+     capped at 32 rem, so a booth's shape, W, L, Remove and Done ran PAST its right edge — Remove half outside, Done
+     outside, the part's name squeezed to nothing. It now grows to the plan's width, and on a plan narrower than its
+     steps it scrolls sideways inside its own edge rather than spilling over it. */
   const barBlock = (
     <div
       ref={barRef}
-      className={`pointer-events-auto flex max-w-[min(92vw,32rem)] items-center gap-1.5 rounded-full border bg-cream/95 px-1.5 py-1 shadow-lg backdrop-blur-sm ${TONE_RING[tone]}`}
+      className={`pointer-events-auto flex max-w-full items-center gap-1.5 overflow-x-auto rounded-full border bg-cream/95 px-1.5 py-1 shadow-lg backdrop-blur-sm [scrollbar-width:none] ${TONE_RING[tone]}`}
     >
       {glyph !== undefined || name !== undefined ? (
         <span className="ml-1 flex min-w-0 max-w-[8rem] shrink items-center gap-1 text-ink/70">
@@ -180,9 +184,12 @@ export function ContextDock({
     </div>
   );
 
+  /* The attached panel is a CARD of its own (the bar's ground, edge and shadow). The pickers are drawn for the phone
+     sheet, where the sheet is their ground — floated over the plan with none, a booth's supplier list was text lying on
+     the tables. Their sheet-divider top line is dropped here, where the card's edge already draws it. */
   const panelBlock = panel ? (
     <div
-      className="pointer-events-auto w-[min(92vw,22rem)] overflow-y-auto rounded-xl"
+      className="pointer-events-auto w-[min(92vw,22rem)] overflow-y-auto rounded-xl border border-ink/10 bg-cream/95 shadow-lg backdrop-blur-sm [&>*:first-child]:border-t-0"
       style={panelMax !== null ? { maxHeight: `${panelMax}px` } : undefined}
     >
       {panel}
@@ -485,8 +492,8 @@ export function ShapePicker({
               }`}
             >
               <TablePicture shape={fam.shape} seats={capacityOf(pictured)} className="h-14 w-full max-w-24" />
-              <span className="text-sn-13 font-semibold leading-tight text-ink">{fam.label}</span>
-              <span className="text-sn-11 leading-tight text-ink/70">{range}</span>
+              <span className="text-sn-md font-semibold leading-tight text-ink">{fam.label}</span>
+              <span className="text-sn-xs leading-tight text-ink/70">{range}</span>
             </button>
           );
         })}
@@ -509,7 +516,7 @@ export function ShapePicker({
                     onClick={() => choose(t.type)}
                     aria-pressed={on}
                     aria-label={t.label}
-                    className={`min-h-11 min-w-11 rounded-full px-3 text-sn-14 font-semibold tabular-nums transition ${
+                    className={`min-h-11 min-w-11 rounded-full px-3 text-sn-base font-semibold tabular-nums transition ${
                       on ? 'bg-ink text-cream' : 'bg-ink/[0.05] text-ink hover:bg-ink/[0.09]'
                     }`}
                   >

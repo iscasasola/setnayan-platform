@@ -3,7 +3,8 @@
 import type { ReactNode } from 'react';
 import { Check, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
-import { FormRows } from '@/app/_components/form-row';
+import { FormRows, FormRowsInSheet } from '@/app/_components/form-row';
+import { SHEET_HEADS_FROM, SheetGroup, SheetGroups } from '@/app/_components/sheet-groups';
 import { GuestPopup } from '@/app/dashboard/[eventId]/guests/_components/guest-popup';
 
 /**
@@ -14,17 +15,20 @@ import { GuestPopup } from '@/app/dashboard/[eventId]/guests/_components/guest-p
  * 🔑 The Guests sheet re-mounts on this with byte-identical output — its filter logic stays in `lib/guests-filter`.
  * The rows are the caller's (`ChosenRow`s under `ShowSortTopic` heads).
  *
- * 🔒 app/vendor-dashboard/customers/the-clients-list-is-v113.test.ts (test 7)
+ * 🪟 SIMPLER POP-UPS (owner 8 Dec 2026: *"this pop up is not simplified?"* · *"start with this one"*; the controller's look
+ * rules): (1) the rows are IN A POP-UP (`FormRowsInSheet`) — a row with its ⓘ drops the grey line under its name;
+ * (2) a group is told by SPACE, not by letter-spaced capitals — the shared pop-up groups (`sheet-groups.tsx`): with 3
+ * groups or fewer a topic is a 24 px gap (its name kept for a screen reader); with 4 or more a small normal-case heading.
+ *
+ * 🔒 app/vendor-dashboard/customers/the-clients-list-is-v113.test.ts (test 7) · app/_components/a-row-in-a-pop-up-explains-once.test.ts
  */
+
+/** From this many groups in one sheet, a group's name is SHOWN — the shared pop-up rule (`sheet-groups.tsx`). */
+export const SHOW_SORT_HEADS_FROM = SHEET_HEADS_FROM;
+
+/** A topic of the sheet: the shared pop-up group (`SheetGroup`), with Show & sort's own `data-filter-topic` mark. */
 export function ShowSortTopic({ name, first = false }: { name: string; first?: boolean }) {
-  return (
-    <p
-      data-filter-topic={name}
-      className={`${first ? 'pt-1' : 'pt-5'} pb-1 font-mono text-[11px] uppercase tracking-[0.14em] text-ink/55 [&+*]:!border-t-0`}
-    >
-      {name}
-    </p>
-  );
+  return <SheetGroup name={name} first={first} attrs={{ 'data-filter-topic': name }} />;
 }
 
 export function ShowSortSheet({
@@ -69,9 +73,11 @@ export function ShowSortSheet({
           </span>
         ) : null}
       </h2>
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5">
-        <FormRows data={rows}>{children}</FormRows>
-      </div>
+      <SheetGroups className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5">
+        <FormRowsInSheet.Provider value>
+          <FormRows data={rows}>{children}</FormRows>
+        </FormRowsInSheet.Provider>
+      </SheetGroups>
       <div className="flex shrink-0 items-stretch gap-2.5 border-t border-ink/10 px-5 pb-[calc(14px+env(safe-area-inset-bottom))] pt-3 [&_.ab]:w-full">
         <div className="shrink-0">
           <ActionButton tone="neutral" icon={X} label="Clear all" disabled={applied === 0} onClick={onClearAll} data-testid="filter-clear-all" />

@@ -6,7 +6,7 @@
  * pattern as `lib/r2-client-ref.ts` and `lib/self-comp-authority.ts`.
  *
  * WHY THE SPLIT EXISTS: `sku-activation.ts` cannot be imported by a test. It
- * pulls `@/app/dashboard/(account)/profile/concierge/actions` →
+ * pulls `@/lib/concierge-activation.server` (`server-only`) and
  * `lib/notification-emit` → `server-only`, which throws under `tsx --test`. So
  * the gate's wiring is provable only by source scan, and its *rule* was provable
  * not at all. Everything below is pure — no I/O, no SDK, no `server-only` — so

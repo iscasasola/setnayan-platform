@@ -52,7 +52,8 @@ const ARC: ReadonlyArray<Stage> = [
     eyebrow: 'The moment',
     title: 'What the day actually was',
     line: 'Candid capture by the people right beside you — the reactions and laughter the one camera up front will always miss.',
-    chips: [{ key: 'papic' }, { key: 'patiktok' }],
+    // Patiktok left 6 Dec 2026 — a retired name (consolidation audit § 2.8: "alaala still says Patiktok").
+    chips: [{ key: 'papic' }],
   },
   {
     eyebrow: 'The people',
@@ -69,11 +70,11 @@ const ARC: ReadonlyArray<Stage> = [
   {
     eyebrow: 'The look & the sound',
     title: 'Unmistakably yours',
-    line: 'Your palette, your monogram, and your wedding’s own song — woven through every piece so it could only be yours.',
+    line: 'Your palette, your logo, and your wedding’s own song — woven through every piece so it could only be yours.',
     chips: [
       { key: 'mood-board' },
       { key: 'animated-monogram' },
-      { key: 'pakanta' },
+      // Music Maker (pakanta) left 8 Dec 2026: retired, no longer sold (owner, Phase 8 Q40).
       { key: 'playlist' },
     ],
   },

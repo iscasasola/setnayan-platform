@@ -31,6 +31,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { VENDOR_BOTTOM_NAV_ITEMS } from './vendor-bottom-nav';
+import { legacyRedirectTarget } from '../../../lib/legacy-redirects';
 
 const HERE = import.meta.dirname;
 const WEB_ROOT = join(HERE, '..', '..', '..');
@@ -209,13 +210,13 @@ test('the phone bar is Today · Clients · Service cards · Shop · Portfolio �
   assert.deepEqual(VENDOR_BOTTOM_NAV_ITEMS.map((i) => i.key), ['profile', 'customers', 'services', 'shop', 'portfolio']);
 });
 
-test('More is gone — the bar opens no sheet, and /more is a redirect stub to Settings', () => {
+test('More is gone — the bar opens no sheet, and /more forwards to Settings', () => {
   // Was: "More’s rows are written ONCE" + "the More sheet is imported statically".
   // Both guarded a sheet that no longer exists (2026-10-21); what must hold now
   // is that it does not come back by the side door, and that a bookmark lands.
   const bar = code(read(join(HERE, 'vendor-bottom-nav.tsx')));
   assert.doesNotMatch(bar, /more-services-sheet|MoreServicesSheet/, 'the supplier bar opens a More sheet again');
   assert.doesNotMatch(bar, /key: 'more'/, 'the supplier bar has a More tab again');
-  const page = code(read(join(HERE, '..', 'more', 'page.tsx')));
-  assert.match(page, /redirect\('\/vendor-dashboard\/settings'\)/, '/vendor-dashboard/more no longer lands on Settings');
+  // A row of the one redirect list since consolidation Phase 3 (8 Dec 2026), not a stub page.
+  assert.equal(legacyRedirectTarget('/vendor-dashboard/more'), '/vendor-dashboard/settings', '/vendor-dashboard/more no longer lands on Settings');
 });

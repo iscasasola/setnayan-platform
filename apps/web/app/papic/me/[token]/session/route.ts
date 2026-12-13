@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { setGuestSession } from '@/lib/guest-session';
+import { didNotLoadAnswer } from '@/lib/guest-did-not-load';
 import { CAMERA_BACK_PARAM, cameraBackTab } from '@/app/[slug]/_lib/hub-tabs';
 
 // Mint a guest session from the personal QR token, then land on the decorator.
@@ -52,12 +53,23 @@ export async function GET(req: Request, ctx: { params: Promise<{ token: string }
   if (!cleanToken) return NextResponse.redirect(decorate);
 
   const admin = createAdminClient();
-  const { data: guest } = await admin
+  const { data: guest, error: guestErr } = await admin
     .from('guests')
     .select('guest_id, event_id, qr_token')
     .eq('qr_token', cleanToken)
     .is('deleted_at', null)
     .maybeSingle();
+  // 🧾 A refused read is not a reissued QR: answer "didn't load" in place. Try again re-runs this hop, rebuilt from
+  // the token and the allowlisted values only (the `next` key that matched, and the re-checked `from` / tab).
+  if (guestErr) {
+    console.error('[supabase-error] app/papic/me/[token]/session/route.ts · from:guests.select', guestErr);
+    const again = new URLSearchParams();
+    const nextKey = url.searchParams.get('next') ?? '';
+    if (Object.hasOwn(NEXT_DESTINATIONS, nextKey)) again.set('next', nextKey);
+    decorate.searchParams.forEach((v, k) => again.set(k, v));
+    const q = again.toString();
+    return didNotLoadAnswer(`/papic/me/${encodeURIComponent(cleanToken)}/session${q ? `?${q}` : ''}`);
+  }
 
   if (guest) {
     await setGuestSession({

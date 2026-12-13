@@ -16,8 +16,8 @@ import { ActionButton, actionButtonClass } from '@/components/action-button';
 import { SaveFileLink } from '@/app/_components/save-file-link';
 import { GuestPopup } from '../../guests/_components/guest-popup';
 import { payWayLabel, type PayWayView } from '@/lib/self-added-pay-ways';
+import { SheetGroup } from '@/app/_components/sheet-groups';
 
-const K2 = 'text-xs uppercase tracking-[0.06em] text-ink/70';
 
 export function OwnPayWays({ vendorName, ways }: { vendorName: string; ways: PayWayView[] | 'unreadable' }) {
   const [big, setBig] = useState<PayWayView | null>(null);
@@ -36,7 +36,7 @@ export function OwnPayWays({ vendorName, ways }: { vendorName: string; ways: Pay
 
   return (
     <section className="space-y-1.5" data-pay-section="ways">
-      <p className={K2}>How to pay them</p>
+      <SheetGroup name="How to pay them" />
       {ways === 'unreadable' ? (
         <p role="alert" className="text-[13px] text-danger-800">
           We couldn&apos;t load how to pay {vendorName} just now. Refresh to try again.

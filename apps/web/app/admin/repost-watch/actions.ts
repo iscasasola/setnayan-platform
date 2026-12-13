@@ -12,6 +12,7 @@ import { scanAllVendorMediaForQr } from '@/lib/vendor-qr-media-guard';
 // Shared admin gate (require-admin.ts) — identical contract to the local
 // requireAdmin this file used to duplicate (login redirect · Forbidden throw).
 import { requireAdminAction as requireAdmin } from '@/lib/admin/require-admin';
+import { routes } from '@/lib/routes';
 // /admin/repost-watch actions — moderator resolution path for the cross-vendor
 // reverse-image repost-detection queue. A flag can be:
 //   · dismiss         — no theft (stock/shared imagery, or the same vendor
@@ -101,7 +102,7 @@ export async function resolveRepostFlag(formData: FormData) {
       vendorProfileId: settled.flagged_vendor_id,
       title: 'A photo on your service card needs a fix',
       body: reason,
-      relatedUrl: '/vendor-dashboard/shop',
+      relatedUrl: routes.vendorDashboard.shop.index(),
     });
   }
 

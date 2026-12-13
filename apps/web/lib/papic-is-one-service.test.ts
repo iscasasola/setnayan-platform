@@ -128,7 +128,7 @@ test('🚨 no customer-facing string names a retired Papic product', () => {
 // The /pricing estimator this used to read was deleted 2026-10-25 (prototype pricing_ours_only revision 5: /pricing is
 // five parts, no estimator). The promise moves to the surfaces that now price Papic: the page and the questionnaire.
 test('🚨 /pricing and its questionnaire offer no choice BETWEEN two Papics', () => {
-  for (const rel of ['app/(shell)/pricing/page.tsx', 'app/(shell)/pricing/plan/_plan-steps.ts']) {
+  for (const rel of ['app/(shell)/pricing/page.tsx']) {
     const est = stripComments(readFileSync(join(WEB_ROOT, rel), 'utf8'));
     for (const shape of ["'one' | 'pool'", "Mode>", 'setMode', 'effectiveMode']) {
       assert.ok(

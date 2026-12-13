@@ -8,8 +8,10 @@
  *
  *   (1) SHAPE AND COLOUR — the app's selector (`app/_components/pill-selector.tsx`) is a full pill: a 44-px track
  *       with 3 px of padding, each choice a pill inside it, the finger's target the whole height. ONE colour for
- *       every selector (owner: *"pill selector should have a consistent color"* · *"Terracota is our color? and
- *       greyed out when off?"*): the terracotta with white words when on, grey words when off.
+ *       every selector (owner: *"pill selector should have a consistent color"*): grey words when off and, when on,
+ *       a WHITE thumb with the first ink (re-aimed by the owner 10 Dec 2026, DECISION_LOG "ONE ORANGE PER SCREEN":
+ *       *"too many similar colored buttons. hard to differenatiate from each other."* — it was the terracotta with
+ *       white words; the accent fill is now the one main button on a screen and nothing else).
  *   (2) ONE THUMB — RUN against a stand-in track: it lies exactly on the picked choice on FIRST paint with no
  *       slide-in, moves when the pick changes, re-measures at a new width, lies on an icon's face, wears the
  *       choice's own fill, and steps aside when the row is not an either-or.
@@ -46,16 +48,17 @@ const L = 'app/dashboard/[eventId]/launch/_components';
 const has = (classes: string, c: string) => classes.split(/\s+/).includes(c);
 const noRect = (classes: string, what: string) => assert.doesNotMatch(classes, /(?:^|\s)rounded-(?:sm|md|lg|xl|2xl|\[)/, `${what} is a rounded rectangle`);
 
-test('(1) the app’s selector is a full pill in ONE colour — terracotta with white words when on, grey words when off', async () => {
+test('(1) the app’s selector is a full pill in ONE look — a white thumb with the first ink when on, grey words when off', async () => {
   const P = await import('../app/_components/pill-selector');
   const K = await import(`../${E}/inspector-kit`);
   for (const [what, track] of [['the app’s track', `${P.PILL_TRACK_CLASS} ${P.PILL_TRACK_GROUND}`], ['the Maker’s ISegmented', K.I_SEGMENTED_CLASS as string]] as const) {
     for (const c of ['rounded-full', 'relative', 'p-[3px]', 'group/seg', 'flex']) assert.ok(has(track, c), `${what} lost ${c}`);
     noRect(track, what);
   }
-  // ONE colour: the app's accent with the ink that reads on it; off = grey words, no fill. (Re-aimed 2026-10-08, owner:
-  // "if we change our color to blue, it will be easy to change the button colors" — the template names the accent by
-  // its JOB (`--sn-accent`), which holds the terracotta today; `the-accent-is-one-token.test.ts` holds the rest.)
+  // ONE look: the white thumb with the first ink (owner 10 Dec 2026, "ONE ORANGE PER SCREEN"); off = grey words, no
+  // fill. The accent look (`PILL_ON_CLASS`) is still the one token — it is the lit chip's and the picked day's, not a
+  // selector's (`a-picked-pill-is-not-the-accent.test.ts` holds the rest).
+  assert.equal(P.PILL_PICKED_CLASS, 'bg-frame text-ink dark:bg-surface-soft');
   assert.equal(P.PILL_ON_CLASS, 'bg-sn-accent text-sn-on-accent');
   // `--sn-accent` → `--color-toggle` → `--color-mulberry` (the one colour set, 18 Nov 2026: toggles wear the decision colour).
   assert.match(raw('app/globals.css'), /--sn-accent: var\(--color-toggle\);/, 'the accent no longer points at the toggle token');
@@ -79,8 +82,9 @@ test('(1) the app’s selector is a full pill in ONE colour — terracotta with 
         for (const c of ['transition-colors', 'duration-sn-pill', 'ease-sn', 'motion-reduce:transition-none']) assert.ok(has(cls, c), `a choice lost ${c}`);
       }
     }
-    assert.ok(has(seg(true), 'bg-sn-accent') && has(seg(true), 'text-sn-on-accent'), 'the picked choice is not the accent');
-    assert.ok(!has(seg(true), 'bg-white') && !has(seg(true), 'text-ink'), 'a white selector is back');
+    for (const c of ['bg-frame', 'text-ink', 'dark:bg-surface-soft', 'font-semibold', 'shadow-sm']) assert.ok(has(seg(true), c), `the picked choice lost ${c}`);
+    assert.ok(!has(seg(true), 'bg-sn-accent') && !has(seg(true), 'text-sn-on-accent'), 'the picked choice is the accent again');
+    assert.ok(!has(seg(true), 'bg-white'), 'the picked choice writes white instead of the card token');
     // The picked choice hands its fill to the thumb once the thumb is laid — and only the picked one does.
     assert.ok(has(seg(true), 'group-data-[seg-thumb]/seg:bg-transparent'), 'two pills would be drawn (the choice and the thumb)');
     assert.ok(!seg(false).includes('seg-thumb') && !/(?:^|\s)bg-/.test(seg(false)), 'an unpicked choice is filled');
@@ -269,11 +273,11 @@ test('(2) the thumb, RUN: on the picked choice at first paint with no slide-in, 
 });
 
 test('(3) it lands with a bounce and pulses once on a pick — transform, size, scale and opacity only, at ONE speed; nothing under “reduce motion”', () => {
-  for (const c of ['sn-pill-thumb', 'absolute', 'rounded-full', 'pointer-events-none', 'bg-sn-accent', 'transition-[transform,width,height]', 'duration-sn-pill', 'ease-sn-spring', 'motion-reduce:transition-none']) {
+  for (const c of ['sn-pill-thumb', 'absolute', 'rounded-full', 'pointer-events-none', 'bg-frame', 'dark:bg-surface-soft', 'shadow-sm', 'transition-[transform,width,height]', 'duration-sn-pill', 'ease-sn-spring', 'motion-reduce:transition-none']) {
     assert.ok(has(PILL_THUMB_CLASS, c), `the thumb lost ${c}`);
   }
   assert.doesNotMatch(PILL_THUMB_CLASS, /transition-all|transition-\[[^\]]*(?:left|top|margin|padding|background)/, 'the thumb animates layout or paint');
-  assert.doesNotMatch(PILL_THUMB_CLASS, /bg-white|data-\[tone/, 'the thumb has a second colour');
+  assert.doesNotMatch(PILL_THUMB_CLASS, /bg-white|bg-sn-accent|data-\[tone/, 'the thumb has a second colour');
   const src = read('app/_components/pill-thumb.tsx');
   assert.match(src, /className=\{PILL_THUMB_CLASS\}/);
   assert.doesNotMatch(src, /setTimeout|setInterval|requestAnimationFrame|framer-motion|@radix-ui/, 'a timer or an animation library');
@@ -282,14 +286,20 @@ test('(3) it lands with a bounce and pulses once on a pick — transform, size, 
   // ONE SPEED for the family, in ONE place: the thumb's travel, the words, the pulse; the ring is a multiple of it.
   const css = raw('app/globals.css');
   assert.equal((css.match(/--sn-pill-dur:/g) ?? []).length, 1, 'the family’s speed is declared more than once');
-  const ms = Number(/--sn-pill-dur:\s*(\d+)ms;/.exec(css)?.[1]);
+  // Phase 5 (8 Dec 2026): the family's speed is an alias of the standard's Rise (700 ms) — follow it to the number.
+  assert.match(css, /--sn-pill-dur:\s*var\(--sn-m-rise\);/, 'the family speed keeps a number of its own');
+  const ms = Number(/--sn-m-rise:\s*(\d+)ms;/.exec(css)?.[1]);
   assert.equal(ms, 700, `the speed (${ms} ms) is not the owner’s “0.7 seconds” (after trying normal · in between · slow on the gallery)`);
   const tw = raw('tailwind.config.ts');
   assert.match(tw, /'sn-pill': 'var\(--sn-pill-dur\)'/, '`duration-sn-pill` does not read the token');
   assert.match(tw, /'sn-spring': 'var\(--sn-pill-spring\)'/);
   // The landing overshoots (a control point above 1) — a bounce.
-  const spring = (/--sn-pill-spring:\s*cubic-bezier\(([^)]+)\);/.exec(css)?.[1] ?? '').split(',').map(Number);
+  // Phase 5: the family's spring is the table's Spring (a real linear() spring; its cubic fallback under @supports not).
+  assert.match(css, /--sn-pill-spring:\s*var\(--sn-m-spring\);/, 'the family keeps a spring of its own');
+  const spring = (/--sn-m-spring:\s*cubic-bezier\(([^)]+)\);/.exec(css)?.[1] ?? '').split(',').map(Number);
   assert.ok(spring.length === 4 && spring[1]! > 1, `the thumb's landing does not overshoot (${spring.join(', ')})`);
+  const stops = (/--sn-m-spring:\s*linear\(([^)]+)\);/.exec(css)?.[1] ?? '').split(',').map(Number);
+  assert.ok(stops.length > 4 && Math.max(...stops) > 1, 'the real spring does not overshoot');
   // ⚠ Never an arbitrary `duration-[…]`: with tailwindcss-animate loaded Tailwind emits NOTHING for it (seen in the
   //   review copy: the thumb ran at the 150 ms default while its class said 220).
   // (Any plugin may follow it — tailwind.config.ts adds the gold-icon rule after it, 2026-10-13.)
@@ -358,8 +368,9 @@ test('(5) the four Maker selectors wear the ONE thumb — Stages | Studio, Look�
   assert.match(html, /<button type="button" aria-pressed="false"[^>]*data-seg="elements"/);
   assert.doesNotMatch(html, /role="tab/);
   // The server's paint: the picked choice paints the pill itself, and nothing says a thumb is laid — nothing to jump.
-  assert.match(html, /aria-pressed="true"[^>]*class="[^"]*\bbg-sn-accent\b/);
-  // …and Look's bar is the SAME terracotta as Stages | Studio — no white selector.
+  assert.match(html, /aria-pressed="true"[^>]*class="[^"]*\bbg-frame\b/);
+  // …in the ONE white thumb (owner 10 Dec 2026, "ONE ORANGE PER SCREEN") — never the accent, never a written white.
+  assert.doesNotMatch(html, /\bbg-sn-accent\b/);
   assert.doesNotMatch(html, /\bbg-white\b|data-seg-tone|data-seg-fill/);
   assert.doesNotMatch(html, /data-seg-thumb=""/);
 
@@ -375,7 +386,10 @@ test('(5) the four Maker selectors wear the ONE thumb — Stages | Studio, Look�
   const sw = side.slice(side.indexOf('export function StageSwitch('), side.indexOf('/**\n * ▁ THE ONE BOTTOM SHEET'));
   assert.ok(sw.length > 1500, 'anti-vacuity: the stage pill was not found');
   assert.doesNotMatch(sw, /<ISegmented\b|StudioHalf|<PillThumb/, 'the stage pill is still a track of halves');
-  assert.match(sw, /data-stage-pill=""[\s\S]*?className="sn-press [^"]*rounded-full bg-sn-accent [^"]*text-sn-on-accent"/, 'the stage pill is not the accent pill');
+  /* 🔁 UPDATED ON PURPOSE 10 Dec 2026 (drawing PR #8962 pick 10): ✓ Done is the bar's one accent button, so the stage
+     pill is the quiet wash with ink words — still one pill, still no thumb. */
+  assert.match(sw, /data-stage-pill=""[\s\S]*?className="sn-press [^"]*rounded-full bg-ink\/\[0\.06\] [^"]*text-ink"/, 'the stage pill is not the quiet pill');
+  assert.doesNotMatch(sw.slice(sw.indexOf('data-stage-pill=""'), sw.indexOf('data-stage-pill=""') + 900), /bg-sn-accent/, 'the stage pill is the accent again — Done is the one accent');
   // RE-AIMED 23 Nov (Maker parts 4–6): Look's bar is Theme · Background · Elements · Music (`STUDIO_LOOK_TABS`) — still ONE thumb.
   assert.match(read(`${L}/studio-tools.tsx`), /<ISegmented label="Look">\s*(?:\{\s*\}\s*)?\{STUDIO_LOOK_TABS\.map\(\(k\) => \(\s*<ISeg /);
 
@@ -442,17 +456,17 @@ test('(6) PillSelector — buttons or links, an icon-only variant, a row of togg
   const buttons = paint({ label: 'Look', value: 'elements', options: [{ key: 'background', label: 'Background' }, { key: 'elements', label: 'Elements' }, { key: 'music', label: 'Music', disabled: true }], onPick: () => {} });
   assert.match(buttons, /^<div role="group" aria-label="Look" data-pill-selector="" class="[^"]*\brounded-full\b[^"]*\bbg-ink\/\[0\.06\]/);
   assert.equal((buttons.match(/<button /g) ?? []).length, 3);
-  assert.match(buttons, /<button type="button" aria-pressed="true"[^>]*class="[^"]*\bbg-sn-accent\b[^"]*"[^>]*data-seg="elements"/);
+  assert.match(buttons, /<button type="button" aria-pressed="true"[^>]*class="[^"]*\bbg-frame\b[^"]*"[^>]*data-seg="elements"/);
   assert.match(buttons, /<button type="button" aria-pressed="false" disabled=""[^>]*data-seg="music"/);
-  // Links: each view has its own address — the picked one is aria-current, in the wine.
+  // Links: each view has its own address — the picked one is aria-current, in the white thumb.
   const links = paint({ label: 'Schedule view', value: 'day', options: [{ key: 'day', label: 'Day', href: '/s?view=day' }, { key: 'prep', label: 'Preparation', href: '/s?view=prep' }] });
-  assert.match(links, /<a href="\/s\?view=day" class="[^"]*\bbg-sn-accent\b[^"]*"[^>]*data-seg="day" aria-current="page">Day<\/a>/);
+  assert.match(links, /<a href="\/s\?view=day" class="[^"]*\bbg-frame\b[^"]*"[^>]*data-seg="day" aria-current="page">Day<\/a>/);
   assert.match(links, /<a href="\/s\?view=prep" class="[^"]*"[^>]*>Preparation<\/a>/);
   assert.doesNotMatch(links, /<button/);
   assert.equal((links.match(/aria-current/g) ?? []).length, 1);
-  // Icon-only: fixed faces, each named for a screen reader — in the same one colour.
+  // Icon-only: fixed faces, each named for a screen reader — in the same one look.
   const icons = paint({ label: 'Edit with', value: 'style', icon: true, grow: false, options: [{ key: 'style', label: '🖌', ariaLabel: 'Style' }, { key: 'text', label: 'Aa', ariaLabel: 'Text' }] });
-  assert.match(icons, /class="[^"]*\bbg-sn-accent\b[^"]*\bw-\[46px\] flex-none px-0"[^>]*data-seg="style" aria-label="Style"/);
+  assert.match(icons, /class="[^"]*\bbg-frame\b[^"]*\bw-\[46px\] flex-none px-0"[^>]*data-seg="style" aria-label="Style"/);
   // No caller chooses a colour: the selector takes no tone and no fill.
   assert.doesNotMatch(read('app/_components/pill-selector.tsx'), /\bfill\?:|tone = '|data-seg-fill|data-seg-tone/, 'a pill selector can be recoloured per use');
   assert.match(icons, /class="[^"]*\binline-flex\b[^"]*"/);
@@ -467,7 +481,8 @@ test('(6) PillSelector — buttons or links, an icon-only variant, a row of togg
   const imports = (f: string) => [...read(f).matchAll(/from '([^']+)'/g)].map((m) => m[1]);
   /* RE-AIMED 2026-10-09: + its own sibling `./pill-classes` (the accent look, a module with no 'use client' so a server file can build a class from it) — still nothing of any one screen. */
   assert.deepEqual(imports('app/_components/pill-selector.tsx').sort(), ['./pill-classes', 'next/dynamic', 'react']);
-  assert.deepEqual(imports('app/_components/pill-thumb.tsx'), ['react']);
+  /* RE-AIMED 2026-12-10 ("ONE ORANGE PER SCREEN"): the thumb reads its white look from the same sibling (`PILL_PICKED_CLASS`). */
+  assert.deepEqual(imports('app/_components/pill-thumb.tsx'), ['react', './pill-classes']);
   for (const f of ['app/_components/pill-selector.tsx', 'app/_components/pill-thumb.tsx']) assert.doesNotMatch(read(f), /--sp-|\/dashboard\/|maker/i, `${f} knows the Maker`);
   // It says when NOT to use it, in the house rule's own words.
   const doc = raw('app/_components/pill-selector.tsx');

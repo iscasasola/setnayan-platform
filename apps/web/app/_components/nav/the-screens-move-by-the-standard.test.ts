@@ -59,20 +59,22 @@ test('2 · Enter: Move on Settle, fill backwards — never both — on all four 
   assert.match(enter, /animation:\s*sn-rise-soft var\(--sn-m-move\) backwards var\(--sn-m-settle\);/);
   assert.doesNotMatch(enter, /\bboth\b|\bforwards\b/, 'a held transform on the page wrapper unpins every fixed child');
   for (const t of ['app/admin/template.tsx', 'app/dashboard/[eventId]/template.tsx', 'app/dashboard/(account)/template.tsx', 'app/vendor-dashboard/template.tsx']) {
-    assert.match(code(t), /<div className="sn-page-enter"/, `${t} no longer wears the one page entrance`);
+    assert.match(code(t), /<PageEnter\b/, `${t} no longer wears the one page entrance`);
   }
+  assert.match(code('components/page-enter.tsx'), /className="sn-page-enter" data-enter=\{entrance\}/);
 });
 
 test('3 · Push: deeper from the right, Back from the left; the tab slide and an open chat thread still win', () => {
   assert.match(frames('sn-push-fwd'), /from \{ opacity: 0; transform: translateX\(clamp\(24px, 30%, 96px\)\); \}/);
   assert.match(frames('sn-push-back'), /from \{ opacity: 0; transform: translateX\(calc\(-1 \* clamp\(24px, 30%, 96px\)\)\); \}/, 'Back is not the reverse of forward');
-  // Only the NAME changes — Move, Settle and `backwards` stay the template's own.
-  const fwd = CSS.indexOf(":where(html[data-sn-push='fwd']) .sn-page-enter { animation-name: sn-push-fwd; }");
-  const back = CSS.indexOf(":where(html[data-sn-push='back']) .sn-page-enter { animation-name: sn-push-back; }");
+  // Only the NAME changes — Move, Settle and `backwards` stay the template's own. The ARRIVING page carries its
+  // entrance on itself (`data-enter`, written once by `PageEnter`), never an html mark (a-page-arrives-in-one-piece).
+  const fwd = CSS.indexOf(".sn-page-enter[data-enter='push-fwd'] { animation-name: sn-push-fwd; }");
+  const back = CSS.indexOf(".sn-page-enter[data-enter='push-back'] { animation-name: sn-push-back; }");
   assert.ok(fwd > 0 && back > 0, 'the push rules are gone, or carry a timing of their own');
-  // `:where()` holds them at the class's own weight, and they sit BEFORE the two `animation: none` rules.
+  // They sit BEFORE the two `animation: none` rules (a tab's own slide, an open chat thread), so those still win.
   const base = CSS.indexOf('.sn-page-enter { animation: sn-rise-soft');
-  const tab = CSS.indexOf('html:active-view-transition .sn-page-enter { animation: none; }');
+  const tab = CSS.indexOf(".sn-page-enter[data-enter='slide'] { animation: none; }");
   const chat = CSS.indexOf('.sn-page-enter:has([data-chat-takeover]) { animation: none; }');
   assert.ok(base < fwd && back < tab && tab < chat, 'a push would now play inside a tab’s slide, or under an open chat thread');
   assert.match(CSS, /@media \(prefers-reduced-motion: reduce\) \{\s*\.sn-page-enter, \.sn-live-dot \{ animation: none !important; \}/);
@@ -102,7 +104,8 @@ test('5 · the listener only notes a push — it never stops a link — and stan
   assert.match(push, /window\.addEventListener\('popstate', onPop\)/, 'the phone’s Back no longer arrives from the left');
   assert.match(push, /if \(anchor\.closest\(NAV_SEL\)\) return mark\(null\);/, 'a tab press would be pushed as well as slid');
   assert.doesNotMatch(push, /preventDefault|router\.push|startViewTransition/, 'the push listener takes over a link — it may only note it');
-  assert.match(push, /window\.setTimeout\(\(\) => delete root\.dataset\.snPush, MOVE_MS \+ PUSH_SETTLE_MS\)/, 'the mark outlives the page it was for');
+  assert.match(push, /const mark = notePush;/, 'the push note goes somewhere other than the page that arrives');
+  assert.doesNotMatch(push, /dataset\.snPush/, 'the push is marked on <html> again — it re-times the page already on screen');
 });
 
 test('6 · no var() inside a keyframe; only transform and opacity move', () => {

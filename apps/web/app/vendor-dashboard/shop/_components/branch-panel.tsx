@@ -6,6 +6,7 @@ import { canBuyExtraBranches, includedBranchesLeft, planHasBranches, tierCaps } 
 import { vendorPaywallApplies } from '@/lib/vendor-feature-gate';
 import { isVendorSearchGateEnabled } from '@/lib/vendor-search-gate';
 import type { VendorBranchView } from '@/lib/vendor-branches';
+import type { InlineDocsPayload } from '../inline-docs-actions';
 import { PaidMark } from '@/app/_components/paid-mark';
 import { BranchManager, type PayInfo } from '../../_components/branch-manager';
 import { ServiceRadiusFields } from './service-radius-fields';
@@ -26,10 +27,12 @@ export async function BranchPanel({
   outerRadiusKm,
   branches,
   branchFeePhp,
-  branchAutoRadius,
   branchPay,
   isVerified = true,
   tierMeasured = true,
+  shopVerified,
+  vendorProfileId,
+  branchRequestPapers,
 }: {
   city: string | null;
   branchLocations: number;
@@ -39,18 +42,23 @@ export async function BranchPanel({
   reachKm: number;
   innerRadiusKm: number | null;
   outerRadiusKm: number | null;
-  branches: VendorBranchView[];
+  /** null when the branches could not be read — the manager says so, never "no branches". */
+  branches: VendorBranchView[] | null;
   branchFeePhp: number | null;
-  branchAutoRadius: number;
   branchPay: PayInfo;
   /** The shop is verified — an unverified shop's 0 km says why (`GetVerifiedLine`). */
   isVerified?: boolean;
   /** The plan was read. False → Where you work says so instead of drawing a plan's reach nobody read. */
   tierMeasured?: boolean;
+  /** 🏬 The main shop's `verification_state` is `verified` (owner 8 Dec 2026: no branch before it); null when unread. */
+  shopVerified: boolean | null;
+  vendorProfileId: string;
+  /** The open branch request's papers for the one upload place; undefined when unread. */
+  branchRequestPapers: InlineDocsPayload | null | undefined;
 }) {
   // 📐 BRANCHES PER PLAN (owner 2026-11-04, "branches 0,0,3,10"): Pro includes 3, Ultra 6 (trimmed the same day), fee-free; only Ultra buys
   // more. Counted from the shop's own live included branches — a shop over a lowered allowance keeps them (0 left).
-  const includedInUse = branches.filter((b) => b.included_in_plan && b.status !== 'cancelled').length;
+  const includedInUse = (branches ?? []).filter((b) => b.included_in_plan && b.status !== 'cancelled').length;
   const includedLeft = includedBranchesLeft(tier, includedInUse);
   const includedTotal = tierCaps(tier).branchesIncluded;
   // 🔒 A branch is a paid add-on (₱ per 28 days), bought AND managed in the
@@ -68,9 +76,6 @@ export async function BranchPanel({
   // The plan ask: a plan with no branches at all (Free · Verified · Solo) while the switch is on. A Pro shop at its
   // included three is told the same — more is Ultra's.
   const branchPaywall = vendorPaywallApplies(planHasBranches(tier) && (includedLeft > 0 || canBuyExtraBranches(tier)));
-  // ⚖ May the paid flow sell one more? ULTRA ONLY, ALWAYS (owner 2026-11-05, "Ultra only, always") — a price rule,
-  // not a try-first paywall, so the switch does not open it.
-  const canBuyMore = canBuyExtraBranches(tier);
   const from = city ?? 'your headquarters';
   // The shipped sentence, word for word — now the ⓘ of How far you go (house rule: one line visible, the rest in ⓘ).
   // 🔓 Reach is not a plan allowance (owner 2026-11-19): `reachKm` is the verification ceiling — ∞ for a verified shop
@@ -80,12 +85,6 @@ export async function BranchPanel({
     : reachHidden
       ? 'Your shop isn’t shown in couples’ searches yet.'
       : 'Couples searching anywhere can find you — no plan sets a distance limit.';
-  // Where the branch pin map opens: the vendor's HQ, or Metro Manila as a
-  // sensible national fallback when the HQ hasn't been geocoded yet.
-  const branchMapCenter =
-    hqLat !== null && hqLng !== null
-      ? { lat: hqLat, lng: hqLng }
-      : { lat: 14.5995, lng: 120.9842 };
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-3">
@@ -148,12 +147,11 @@ export async function BranchPanel({
           <BranchManager
             branches={branches}
             feePhp={branchFeePhp}
-            autoRadiusKm={branchAutoRadius}
-            initialCenter={branchMapCenter}
             pay={branchPay}
             includedLeft={includedLeft}
-            includedTotal={includedTotal}
-            canBuyMore={canBuyMore}
+            shopVerified={shopVerified}
+            vendorProfileId={vendorProfileId}
+            requestPapers={branchRequestPapers}
           />
         </>
       )}

@@ -9,10 +9,8 @@ import {
   collectEventMediaRefs,
   sweepEventMedia,
 } from '@/lib/event-media-sweep';
-import {
-  buildEventDeleteAuditRow,
-  type EventDeleteSnapshot,
-} from '@/lib/admin-event-delete-audit';
+import { buildEventDeleteAuditRow } from '@/lib/admin-event-delete-audit';
+import { snapshotEventForAudit } from '@/lib/admin-event-delete-audit.server';
 import type { PapicFaceMode } from '@/lib/papic-face-mode';
 import {
   GUEST_LIST_REOPEN_ACTION,
@@ -20,7 +18,32 @@ import {
   reopenLanded,
 } from '@/lib/admin-reopen-guest-list';
 import { clearHomeShelf } from '@/lib/home-shelf-clear';
-import { requireAdminCan } from '@/lib/admin/can.server';
+import { adminCanRefusal, requireAdminCan } from '@/lib/admin/can.server';
+import {
+  EVENT_FEE_WAIVE_INTENT,
+  EVENT_FEE_WAIVER_AREA,
+  EVENT_FEE_WAIVER_LEVEL,
+  isEventFeeWaiverIntent,
+} from '@/lib/admin/event-fee-waiver';
+import { after } from 'next/server';
+import {
+  DOOR_AREA,
+  DOOR_LEVEL,
+  DOOR_NOTICE,
+  DOOR_RESTORE_PARAM,
+  DOOR_TOAST_PARAM,
+  cleanDoorFind,
+  cleanReason,
+  isDoorIntent,
+  isDoorToastOutcome,
+} from '@/lib/admin-guest-door';
+import { eventActReason, typedNameMatches } from '@/lib/admin-help/event';
+import {
+  adminCheckInGuest,
+  adminReissueGuestQr,
+  adminUndoCheckIn,
+  sendQrReplacedBySupportNotice,
+} from '@/lib/admin-guest-door.server';
 
 async function requireAdmin() {
   const supabase = await createClient();
@@ -54,12 +77,23 @@ async function requireAdmin() {
  */
 export async function deleteEvent(formData: FormData) {
   const { adminUserId } = await requireAdmin();
-  // A8·D-3: "remove an event" is Deletions · Escalated (lib/admin/areas.ts).
-  await requireAdminCan('deletions', 'escalated');
-  const eventId = formData.get('event_id');
-  if (typeof eventId !== 'string' || eventId.length === 0) {
+  const eventIdRaw = String(formData.get('event_id') ?? '').trim();
+  if (!/^[0-9a-f-]{36}$/i.test(eventIdRaw)) {
     throw new Error('Invalid event_id');
   }
+  const eventId = eventIdRaw;
+  /*
+    🗑 DELETE MOVED ONTO THE EVENT'S OWN RECORD (owner 11 Dec 2026, "ADMIN FIND AND HELP ANYONE" ruling 24): it left
+    the Events list, where a Delete sat on every row, and now sits in the record's Danger fold with a reason and the
+    event's name typed out. Both are checked HERE, on the server, against the row this action reads — a crafted post
+    without them deletes nothing. A refusal lands back on the record with its sentence (EVENT_DELETE_ERROR).
+  */
+  const refuse = (code: string): never => redirect(`/admin/events/${encodeURIComponent(eventId)}?error=${code}#danger`);
+  // A8·D-3: "remove an event" is Deletions · Escalated (lib/admin/areas.ts).
+  if (await adminCanRefusal('deletions', 'escalated')) refuse('delete_not_allowed');
+  await requireAdminCan('deletions', 'escalated');
+  const reason = eventActReason('event.delete', formData.get('reason'), formData.get('reason_note'));
+  if (!reason) refuse('delete_reason_missing');
 
   const admin = createAdminClient();
 
@@ -78,6 +112,10 @@ export async function deleteEvent(formData: FormData) {
     them is true.
   */
   const snapshot = await snapshotEventForAudit(admin, eventId);
+  // The typed name is checked against the row read HERE (the snapshot), never a posted copy. No snapshot = the
+  // event could not be read, and an unread event is never deleted.
+  if (!snapshot) refuse('delete_event_unread');
+  if (!typedNameMatches(formData.get('typed_name'), snapshot?.display_name ?? null)) refuse('delete_name_mismatch');
 
   // 🔒 THE ADDRESS IS HELD BY THE DATABASE, NOT HERE.
   //
@@ -108,10 +146,14 @@ export async function deleteEvent(formData: FormData) {
   */
   const mediaRefs = await collectEventMediaRefs(eventId);
 
-  const { error } = await admin.from('events').delete().eq('event_id', eventId);
+  const { data: deleted, error } = await admin.from('events').delete().eq('event_id', eventId).select('event_id');
   // The home page remembers this for 60 s — forget it now (lib/home-shelf-clear.ts).
   clearHomeShelf('events');
-  if (error) throw new Error(error.message);
+  if (error) {
+    logQueryError('deleteEvent', error);
+    refuse('delete_failed');
+  }
+  if (!deleted || deleted.length === 0) refuse('delete_event_unread');
 
   let media = { collected: mediaRefs?.length ?? 0, swept: 0, failed: 0 };
   if (mediaRefs && mediaRefs.length > 0) {
@@ -140,7 +182,7 @@ export async function deleteEvent(formData: FormData) {
     const { error: auditError } = await admin
       .from('admin_audit_log')
       .insert(
-        buildEventDeleteAuditRow({ eventId, adminUserId, snapshot, media }),
+        buildEventDeleteAuditRow({ eventId, adminUserId, snapshot, media, reason }),
       );
     if (auditError) {
       console.error(
@@ -155,59 +197,8 @@ export async function deleteEvent(formData: FormData) {
   }
 
   revalidatePath('/admin/events');
-}
-
-/**
- * Read the few facts worth keeping about a celebration before it stops
- * existing. Never throws and never blocks the deletion: an unreadable count
- * comes back as null, which the audit row carries as "could not establish"
- * rather than as zero.
- */
-async function snapshotEventForAudit(
-  admin: ReturnType<typeof createAdminClient>,
-  eventId: string,
-): Promise<EventDeleteSnapshot | null> {
-  try {
-    const { data: row, error } = await admin
-      .from('events')
-      .select('public_id, display_name, event_date, event_type, slug, archived, created_at')
-      .eq('event_id', eventId)
-      .maybeSingle();
-    if (error || !row) {
-      if (error) logQueryError('snapshotEventForAudit', error);
-      return null;
-    }
-
-    // Two explicit queries rather than one helper over a union of table names:
-    // supabase-js resolves its row types from the literal passed to .from(),
-    // and a union widens them into an error that only shows up in CI.
-    const guests = await admin
-      .from('guests')
-      .select('*', { count: 'exact', head: true })
-      .eq('event_id', eventId);
-    if (guests.error) logQueryError('snapshotEventForAudit:guests', guests.error);
-
-    const vendors = await admin
-      .from('event_vendors')
-      .select('*', { count: 'exact', head: true })
-      .eq('event_id', eventId);
-    if (vendors.error) logQueryError('snapshotEventForAudit:event_vendors', vendors.error);
-
-    return {
-      public_id: row.public_id ?? null,
-      display_name: row.display_name ?? null,
-      event_date: row.event_date ?? null,
-      event_type: row.event_type ?? null,
-      slug: row.slug ?? null,
-      archived: row.archived ?? null,
-      created_at: row.created_at ?? null,
-      guest_count: guests.error ? null : (guests.count ?? null),
-      vendor_count: vendors.error ? null : (vendors.count ?? null),
-    };
-  } catch (e) {
-    console.error('[admin-delete-event] snapshot threw (non-fatal):', e);
-    return null;
-  }
+  revalidatePath('/admin/accounts');
+  redirect('/admin/accounts?tab=events&saved=event_deleted');
 }
 
 /**
@@ -256,6 +247,78 @@ export async function setEventFaceMode(formData: FormData): Promise<void> {
         : `/admin/accounts?tab=events&${outcome}=${code}`,
     );
   if (!eventId) redirectBack('error', 'missing_event');
+
+  /*
+    🚪 THE ADMIN AT THE DOOR — check in · undo a check-in · reissue a guest's QR (lib/admin-guest-door.ts). Three
+    more intents on this action for the same budget reason as the reopen below. Gated Help & messages · basic, and
+    each lands on the event page's Door fold with the true outcome.
+  */
+  const intent = formData.get('intent');
+  if (isDoorIntent(intent)) {
+    // The search typed in the Door rides back, so the rows the admin was working on stay on screen.
+    const find = cleanDoorFind(formData.get('find'));
+    const findQs = find ? `&find=${encodeURIComponent(find)}` : '';
+    const backToDoor = (outcome: string, guestId?: string): never => {
+      const base = `/admin/events/${encodeURIComponent(eventId)}`;
+      // ⚡ Check in / undo / already: the Door's own toast (with Undo) says it — lib/admin-guest-door.ts · DOOR_TOAST.
+      if (guestId && isDoorToastOutcome(outcome)) {
+        redirect(`${base}?${DOOR_TOAST_PARAM}=${outcome}&guest=${encodeURIComponent(guestId)}${findQs}#door`);
+      }
+      const kind = outcome in DOOR_NOTICE ? 'saved' : 'error';
+      const guest = guestId && kind === 'saved' && intent === 'guest_reissue_qr' ? `&guest=${encodeURIComponent(guestId)}` : '';
+      redirect(`${base}?${kind}=${outcome}${guest}${findQs}#door`);
+    };
+    const refusal = await adminCanRefusal(DOOR_AREA, DOOR_LEVEL);
+    if (refusal) backToDoor('door_not_allowed');
+    const guestId = String(formData.get('guest_id') ?? '').trim();
+    if (!/^[0-9a-f-]{36}$/i.test(guestId)) backToDoor('door_missing_guest');
+
+    let outcome: string;
+    if (intent === 'guest_check_in') {
+      // ↩ The toast's Undo of an undo puts the check-in back as it was (lib/admin-guest-door.ts · checkInToRestore).
+      outcome = await adminCheckInGuest(eventId, guestId, adminUserId, { restore: formData.get(DOOR_RESTORE_PARAM) === '1' });
+    } else if (intent === 'guest_undo_check_in') {
+      outcome = await adminUndoCheckIn(eventId, guestId, adminUserId);
+    } else {
+      const reason = cleanReason(formData.get('reason'));
+      if (!reason) backToDoor('door_reason_missing');
+      outcome = await adminReissueGuestQr(eventId, guestId, adminUserId, reason as string);
+      if (outcome === 'guest_qr_reissued') after(() => sendQrReplacedBySupportNotice(eventId, guestId));
+    }
+    revalidatePath(`/admin/events/${eventId}`);
+    revalidatePath(`/dashboard/${eventId}/guests/checkin`);
+    revalidatePath(`/dashboard/${eventId}/guests`);
+    backToDoor(outcome, guestId);
+  }
+
+  /*
+    🎉 THE BOOKING FEE FOR THIS EVENT (owner 13 Dec 2026; lib/admin/event-fee-waiver.ts). Another intent here for the
+    same budget reason. Gated like every booking-fee switch (Prices & promos · escalated), done by the one SQL writer
+    (`booking_fee_event_waive` / `_unwaive`), audited, and said back on the event page with the true outcome.
+  */
+  if (isEventFeeWaiverIntent(intent)) {
+    if (await adminCanRefusal(EVENT_FEE_WAIVER_AREA, EVENT_FEE_WAIVER_LEVEL)) redirectBack('error', 'fee_waiver_not_allowed');
+    const feeAdmin = createAdminClient();
+    const waive = intent === EVENT_FEE_WAIVE_INTENT;
+    const { data: answer, error: feeErr } = waive
+      ? await feeAdmin.rpc('booking_fee_event_waive', { p_event_id: eventId, p_by: adminUserId, p_reason: 'Waived by an admin' })
+      : await feeAdmin.rpc('booking_fee_event_unwaive', { p_event_id: eventId });
+    if (feeErr) {
+      logQueryError('admin/events.setEventFaceMode.feeWaiver', feeErr, { event_id: eventId, intent });
+      redirectBack('error', 'fee_waiver_failed');
+    }
+    const { error: auditErr } = await feeAdmin.from('admin_audit_log').insert({
+      action: waive ? 'event_booking_fee_waive' : 'event_booking_fee_charge',
+      target_id: eventId,
+      actor_user_id: adminUserId,
+      metadata: { table: 'booking_fee_event_waivers', result: answer ?? null },
+    });
+    // The change is saved; a missing audit row is logged, never a silent gap.
+    if (auditErr) logQueryError('admin/events.setEventFaceMode.feeWaiver.audit', auditErr);
+    // The supplier's pages read the gate per request (readEventFeeCharges); only the admin record is cached here.
+    revalidatePath(`/admin/events/${eventId}`);
+    redirectBack('saved', waive ? 'fee_waived' : 'fee_charged');
+  }
 
   const admin = createAdminClient();
 

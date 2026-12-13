@@ -62,6 +62,7 @@ async function seededDays(rites: Rites): Promise<Array<{ template: string; label
 
     if (template.id === FAITH_TEMPLATE_ID) {
       // The same two passes `loadScheduleTemplate` runs.
+      // 📅 The day only places block times; these events carry no event_date and only labels/types are asserted.
       const seed = buildScheduleSeed(rites.ceremony_type as SeedCeremonyType, '2026-12-12', rites);
       const ids: Record<string, string> = {};
       for (const { key, ...b } of seed.topLevel) {
@@ -82,7 +83,7 @@ async function seededDays(rites: Rites): Promise<Array<{ template: string; label
         );
       }
     } else {
-      for (const r of buildTemplateInsertRows(template, '2026-12-12')) {
+      for (const r of buildTemplateInsertRows(template, '2026-12-12')) { // 📅 day only places times; labels are asserted
         await db.query(
           `INSERT INTO public.event_schedule_blocks (event_id, label, block_type, start_at, end_at, sort_order, is_public)
            VALUES ($1,$2,$3,$4,$5,$6,$7)`,

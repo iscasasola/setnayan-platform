@@ -99,7 +99,6 @@ test('the retired published-only reader is gone, not merely uncalled', () => {
 const READERS = [
   'app/[slug]/find-seat/page.tsx',
   'app/[slug]/seat/page.tsx',
-  'app/[slug]/find-my-table/page.tsx',
   // (No `hub/page.tsx`: one bar per stage, 20 Nov 2026 — /hub draws nothing, it redirects to the event page's tab
   //  (`dayHubLanding`), so it reads no seat. The event page's seat readers — `loaders.ts`, `your-own-day.server.ts` — stay.)
   'app/[slug]/_lib/loaders.ts',

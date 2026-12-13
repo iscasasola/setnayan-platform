@@ -73,7 +73,8 @@ test('the accents sheet writes accents only — switched, never placed', () => {
 });
 
 test('every edit the room lost has its home in 2D', () => {
-  assert.match(EDITOR, /swapTableOccupants\(fd\)/, '2D swaps two tables');
+  // 10 Dec 2026: the swap waits for Done in the list, sent by the same action.
+  assert.match(EDITOR, /calls: \[\{ call: 'swapTableOccupants', fd \}\]/, '2D swaps two tables');
   assert.match(EDITOR, /Swap with another table…/, 'the table menu offers the swap');
   assert.match(EDITOR, /<form action=\{setGhostBoothsEnabled\}/, 'the ghost booths have their switch in the seat settings');
   assert.match(EDITOR, /label="Accents…"/, 'the ⋯ opens the Accents sheet');

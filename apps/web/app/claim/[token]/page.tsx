@@ -22,6 +22,9 @@ import { SubmitButton } from '@/app/_components/submit-button';
 import { DoorShell, DoorActions } from '@/app/_components/door/door-shell';
 import { claimAlaga } from './actions';
 import { actionButtonClass } from '@/components/action-button-class';
+import { ActionButton } from '@/components/action-button';
+import { LinkNotActive } from '@/app/_components/door/link-not-active';
+import { Home } from 'lucide-react';
 
 export const metadata = { title: 'Claim your profile' };
 
@@ -84,16 +87,13 @@ export default async function ClaimAlagaPage({ params, searchParams }: Props) {
 
   if (!valid || search.error === 'invalid') {
     return (
-      <DoorShell
-        tone="dead_end"
-        eyebrow="Loved ones"
+      <LinkNotActive
         title="This link isn't active."
-        sub="It may have expired, been revoked, or already been used. Ask the person who sent it to create a fresh one from their People page."
-      >
-        <Link className={actionButtonClass('neutral', { extra: '!h-11' })} href="/">
-          Back home
-        </Link>
-      </DoorShell>
+        broke="It may have expired, been turned off, or already been used."
+        survived="Nothing on the profile changed."
+        todo="Ask the person who sent it for a fresh link from their People page."
+        action={<ActionButton tone="neutral" icon={<Home aria-hidden strokeWidth={1.9} />} label="Back home" href="/" />}
+      />
     );
   }
 

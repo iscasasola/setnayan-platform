@@ -25,11 +25,13 @@ import {
   papicCaptureCost,
   papicSeatCaptureSource,
   papicClipCostFloor,
+  PAPIC_COUNTDOWN_FOLDER,
   resolvePointsGate,
   type PointsGateVerdict,
 } from '@/lib/papic-cameras';
 import { papicManualUploadsClosed } from '@/lib/papic-uploads-open';
 import { combinePointsGates } from '@/lib/papic-event-pool';
+import { countdownPricedUploadAllowed } from '@/lib/countdown-video-upload.server';
 import {
   PAPIC_POOL_NOT_BINDING,
   exhaustionDetail,
@@ -98,6 +100,12 @@ type RequestBody = {
    * (`papicSeatCaptureSource`; owner 2026-11-22: a host's live shot costs the camera price).
    */
   papicAdded?: boolean;
+  /**
+   * ⏳ With `papicSeatToken` + `papicAdded`: this photo is uploaded FOR THE COUNTDOWN VIDEO (owner 8 Dec 2026: 1 credit,
+   * `PAPIC_COUNTDOWN_PHOTO_COST`). Taken only for a host camera's hand-added PHOTO while the event's countdown is open
+   * (`countdownUploadsOpen`); the file then goes in the seat's `countdown/` folder, which is what the record prices by.
+   */
+  papicFor?: 'countdown';
 };
 
 // Papic seat captures are images (photo / clip poster) + short clips only. A
@@ -308,6 +316,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     unreadable.
   */
   let seatOwnCamera: boolean | null = null;
+  /** ⏳ A countdown upload that passed its checks — its file goes in the seat's `countdown/` folder. */
+  let countdownUpload = false;
 
   const papicSeatToken =
     typeof body.papicSeatToken === 'string' ? body.papicSeatToken.trim() : '';
@@ -473,10 +483,34 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         // 📤 ADDED BY HAND (the Uploads camera) = the camera price × PAPIC_UPLOAD_MULTIPLIER (owner 2026-10-26) — the
         // source is the seat this route resolved from the token, the same answer the record step charges with.
         const captureSource = papicSeatCaptureSource(seat.seat_index as number | null, body.papicAdded === true);
-        const cost =
+        let cost =
           cameraKind === 'clip'
             ? papicClipCostFloor(captureSource)
             : papicCaptureCost(cameraKind, null, captureSource);
+        // ⏳ FOR THE COUNTDOWN VIDEO: a host camera's hand-added PHOTO, while the countdown is open → its own price
+        // (owner 8 Dec 2026, "1 credit"). Anything else that asks is refused with a code, never quietly priced ×3.
+        if (body.papicFor === 'countdown') {
+          if (captureSource !== 'upload' || cameraKind !== 'photo') {
+            return NextResponse.json(
+              { error: 'Only photos you add yourself can go in the countdown video.', code: 'countdown_photos_only' },
+              { status: 400 },
+            );
+          }
+          // Open AND room left at the countdown price (≤ COUNTDOWN_PHOTOS_ASKED per event, counted from what was charged).
+          const open = await countdownPricedUploadAllowed(seat.event_id as string);
+          if (open !== 'open') {
+            return NextResponse.json(
+              open === 'unread'
+                ? { error: 'We couldn’t check your countdown video just now. Nothing was used. Try again.', code: 'countdown_unread' }
+                : open === 'full'
+                  ? { error: 'Your countdown already has all its photos at the countdown price. Nothing was used.', code: 'countdown_full' }
+                  : { error: 'The countdown video isn’t open for this event right now.', code: 'countdown_closed' },
+              { status: open === 'unread' ? 503 : 403 },
+            );
+          }
+          countdownUpload = true;
+          cost = papicCaptureCost(cameraKind, null, 'countdown');
+        }
         let seatGate: PointsGateVerdict = 'allow';
         {
           try {
@@ -623,7 +657,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     // Seat captures are permanent — written under the `papic/` prefix.
     // event-/seat-scoped, server-derived (sanitized — UUIDs only, but defensive).
     pathPrefix = sanitizePathPrefix(
-      `papic/event-${seat.event_id}/seat-${seat.seat_id}`,
+      `papic/event-${seat.event_id}/seat-${seat.seat_id}${countdownUpload ? `/${PAPIC_COUNTDOWN_FOLDER}` : ''}`,
     );
     seatMode = true;
   } else {

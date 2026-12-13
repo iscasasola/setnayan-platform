@@ -107,3 +107,26 @@ export function crewRoleGets(role: CrewRole, coordinator: boolean): { opens: str
   if (opens.length === 0) opens.push('The event’s day and place, and their pass — no tools on this event.');
   return { opens, never: 'Never Today, Clients, Shop or money — and only this event. The pass ends after the event.' };
 }
+
+const CREW_END_FMT = new Intl.DateTimeFormat('en-PH', {
+  timeZone: 'Asia/Manila',
+  month: 'short',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+});
+
+/**
+ * 🕰 B5 (live walk, 9 Dec 2026): when a crew QR (and every pass under it) stops letting phones in — the code's REAL
+ * `ends_at`, derived by the database as The Day's close on the one clock (06:00 the morning after the last day, Manila;
+ * migration `…_crew_qr_ends_with_the_day.sql`). "ends Dec 13, 6:00 AM" while it is ahead; "ended Dec 9, 6:00 AM" once it
+ * has passed, so a dead code never reads as a live one. Null for an end that cannot be read.
+ */
+export function crewQrEndsWords(endsAt: string | null | undefined, nowMs: number = Date.now()): string | null {
+  const at = endsAt ? Date.parse(endsAt) : NaN;
+  if (!Number.isFinite(at)) return null;
+  return `${at <= nowMs ? 'ended' : 'ends'} ${CREW_END_FMT.format(at)}`;
+}
+
+/** B5: the database refuses a crew QR made (or replaced) after The Day closed — this is what the shop is told. */
+export const CREW_QR_DAY_OVER_WORDS = 'This event’s day is over, so a new crew QR would let nobody in.';

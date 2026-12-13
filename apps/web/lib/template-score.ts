@@ -76,7 +76,6 @@ export const TEMPLATE_EXEMPT: ReadonlyArray<{ match: string; reason: string }> =
   { match: 'sample/', reason: 'demo — a sample Event Hub' },
   { match: 'demo-capture/', reason: 'demo — renders still/video captures for marketing' },
   { match: 'dev/', reason: 'developer lab pages' },
-  { match: 'dashboard/[eventId]/seating/lab', reason: 'developer lab page for the seat planner' },
 ];
 
 export function exemptReason(page: string): string | null {

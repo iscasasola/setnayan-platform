@@ -247,7 +247,7 @@ function TileFace({ name, sub, photo, icon }: { name: string; sub?: string | nul
       <span aria-hidden className="absolute inset-x-0 bottom-0 h-[62%] bg-[linear-gradient(to_top,rgba(20,18,14,.72),rgba(20,18,14,0))]" />
       <span className="absolute inset-x-3 bottom-2.5 block text-[14px] font-semibold leading-[1.15] text-white [text-shadow:0_1px_2px_rgba(0,0,0,.35)]">
         <span className="line-clamp-2">{name}</span>
-        {sub ? <small className="mt-0.5 block truncate font-mono text-[11px] font-normal uppercase tracking-[0.04em] opacity-90">{sub}</small> : null}
+        {sub ? <small className="mt-0.5 block truncate text-[11px] font-normal opacity-90">{sub}</small> : null}
       </span>
     </>
   );

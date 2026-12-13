@@ -12,7 +12,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { stripComments } from '@/lib/strip-comments';
-import { customerLandingHref } from './customers/anchors';
+import { legacyRedirectTarget } from '@/lib/legacy-redirects';
+import { customerLandingAnchor, customerLandingHref } from './customers/anchors';
 
 const WEB = join(import.meta.dirname, '..', '..');
 const src = (rel: string) => stripComments(readFileSync(join(WEB, rel), 'utf8'));
@@ -34,13 +35,17 @@ test('the named doors no longer point at a forwarding stub', () => {
 });
 
 test('each door is the stub’s OWN target', () => {
-  // The stubs forward through the same anchors table — so the door and the stub can never disagree.
-  for (const stub of ['proposals', 'contracts'] as const) {
-    const page = src(`app/vendor-dashboard/${stub}/page.tsx`);
-    assert.match(page, new RegExp(`customerLandingAnchor\\('${stub}'\\)`), `the ${stub} stub no longer forwards through the anchors table`);
-  }
+  // The stubs forward through the same anchors table — so the door and the stub can never disagree. `/proposals` and
+  // `/verify` are rows of the one redirect list since consolidation Phase 3 (8 Dec 2026); `/contracts` is still a page.
+  const contracts = src('app/vendor-dashboard/contracts/page.tsx');
+  assert.match(contracts, /customerLandingAnchor\('contracts'\)/, 'the contracts stub no longer forwards through the anchors table');
+  assert.ok(
+    legacyRedirectTarget('/vendor-dashboard/proposals')?.endsWith(customerLandingAnchor('proposals')),
+    'the old proposals address no longer forwards through the anchors table',
+  );
   assert.equal(customerLandingHref('proposals'), '/vendor-dashboard/customers?seg=money&open=proposals#customer-tools');
-  assert.match(src('app/vendor-dashboard/verify/page.tsx'), /\/vendor-dashboard\/profile\$\{query \? `\?\$\{query\}` : ''\}#docs/);
+  assert.equal(legacyRedirectTarget('/vendor-dashboard/verify'), '/vendor-dashboard/profile#docs');
+  assert.equal(legacyRedirectTarget('/vendor-dashboard/verify', '?submitted=1'), '/vendor-dashboard/profile?submitted=1#docs');
 });
 
 test('the slow-reply email lands on the Shop ⚙ › Notifications, a fold that exists', () => {
@@ -49,7 +54,7 @@ test('the slow-reply email lands on the Shop ⚙ › Notifications, a fold that 
   const email = src('lib/vendor-email-triggers.ts');
   assert.doesNotMatch(email, /\/vendor-dashboard\/settings\/notifications/, 'a door to nowhere');
   assert.doesNotMatch(email, /\/vendor-dashboard\/settings#notifications/, 'the email still names Settings’ old Notifications fold');
-  assert.match(email, /\/vendor-dashboard\/profile#notifications/, 'the email no longer lands on the Shop ⚙ › Notifications');
+  assert.match(email, /\$\{routes\.vendorDashboard\.profile\(\)\}#notifications/, 'the email no longer lands on the Shop ⚙ › Notifications');
   // …and that address opens it: Shop › Details mounts the ⚙, the ⚙ opens on a hash naming one of its folds, and that fold
   // is the Notifications one, holding the push switch.
   assert.match(src('app/vendor-dashboard/profile/page.tsx'), /gearBody=\{shopGearBody\(/, 'Shop › Details does not hand its row the ⚙');

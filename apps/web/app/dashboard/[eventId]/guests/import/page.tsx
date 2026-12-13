@@ -32,7 +32,7 @@ export default async function ImportGuestsPage({ params }: Props) {
         >
           ‹ Back to guest list
         </Link>
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Import guests from a file</h1>
+        <h1 data-page-name="" className="text-3xl font-semibold tracking-tight sm:text-4xl">Import guests from a file</h1>
         {notYet ? null : (
           <p className="text-sm text-ink/60">
             Get the guest list file, fill it in, and upload it. You&rsquo;ll see everyone before anything is added.

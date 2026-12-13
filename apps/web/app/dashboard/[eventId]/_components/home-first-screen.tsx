@@ -15,6 +15,7 @@ import { aiStatus, dayPapicView, type DayPapicFace, type HomeNext, type HomeServ
 import type { HomeCover } from '@/lib/home-cover';
 import type { HomeCoverWords } from '@/lib/home-cover-words';
 import { HomeCoverBand, type HomeSettingsLink } from './home-cover-band';
+import { TodayNoticeTop } from './event-notice-top';
 import type { LogoTileFace } from '@/lib/logo-tile';
 import { HomeDateFinder } from './home-date-finder';
 import type { HomeControlInput } from './home-control-faces';
@@ -120,7 +121,7 @@ export type HomeFirstScreenProps = {
    * off), Manila's day, and ✓ what was finished today (`done`; null = it could not be read — said). Absent = no asks,
    * no records (a lab).
    */
-  todayList?: { asks?: readonly EventTodayAsk[]; bodies?: Record<string, ReactNode>; putOffs: readonly PutOffRecord[] | null; todayIso: string; inviteNames?: readonly string[]; done?: readonly EventTodayDone[] | null };
+  todayList?: { asks?: readonly EventTodayAsk[]; bodies?: Record<string, ReactNode>; putOffs: readonly PutOffRecord[] | null; todayIso: string; inviteNames?: readonly string[]; done?: readonly EventTodayDone[] | null; firstRun?: readonly EventTodayAsk[] };
   /** The event's services (`homeServices`) — read here only for the event day's two rows (Go live · Open the video booth). */
   services: HomeService[];
   /** 📅 Today is the event day: Go live and Open the video booth become rows (answer 5). */
@@ -206,6 +207,7 @@ export function HomeFirstScreen({
     inviteNames: todayList?.inviteNames,
     day: eventDayRows({ eventId, services, isDay, liveController: liveStudioRoamEnabled() }),
     done: todayList ? todayList.done : undefined,
+    firstRun: todayList?.firstRun,
   });
   return (
     /* 🖥 ONE COLUMN AT EVERY WIDTH (drawing, desktop: "Today is one 720 px column: the mast and the list") — the
@@ -218,6 +220,12 @@ export function HomeFirstScreen({
         numbers={eventTodayNumbers(control)}
         logo={logo ? { eventId, face: logo } : null}
       />
+
+      {/* 🔔 TODAY'S TOP NOTICES, UNDER THE BAND (owner's screenshot, 10 Dec 2026): the layout's slot stands down on
+          Today and they draw here, in the page column — never above the full-bleed band, which cut them. */}
+      <div data-home-notice-top="" className="contents">
+        <TodayNoticeTop />
+      </div>
 
       <div data-home-column className="flex w-full flex-col gap-3">
         {/* ☀ NEEDS YOU TODAY — the one list: urgency order, tap opens in place, drag right its page, drag left "Do it

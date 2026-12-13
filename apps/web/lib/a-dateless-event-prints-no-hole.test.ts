@@ -206,7 +206,7 @@ test('(4) the waiting states that say "on the day" each complete it for an event
   }
   /* The three seat pages share ONE waiting state (2026-10-11, N20) — it is handed the event's date, and its one
      sentence goes through the same `withDayNote` (`seats-show-on-the-day.test.ts` holds the rest). */
-  for (const rel of ['app/[slug]/find-seat/page.tsx', 'app/[slug]/find-my-table/page.tsx', 'app/[slug]/seat/page.tsx']) {
+  for (const rel of ['app/[slug]/find-seat/page.tsx', 'app/[slug]/seat/page.tsx']) {
     const src = stripComments(readFileSync(join(WEB, rel), 'utf8'));
     assert.match(src, /<SeatsShowOnTheDay eventDate=\{[^}]*(?:event_date|eventDate)[^}]*\}/, `${rel} does not hand the waiting state the event’s date`);
   }

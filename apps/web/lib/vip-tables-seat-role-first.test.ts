@@ -240,7 +240,7 @@ test('7 · wired: the VIP column + the +1 pick are read, marked in List / 2D / 3
   // 🪑 Seat plan § 4.7 · E: "Make it a VIP table" folded into the table's Kind (Regular · VIP · Elders · Spare).
   assert.equal((ed.match(/<KindMark kind=\{kindOf\(t\)\} \/>/g) ?? []).length, 2, 'the 2D plan draws the kind (VIP) mark on both hub kinds');
   assert.match(read('app/dashboard/[eventId]/seating/_components/vip-mark.tsx'), /if \(kind === 'vip'\) return <VipMark \/>;/, 'a VIP table lost its mark');
-  assert.match(ed, /else if \(kindFromRowKey\(k\)\) setTableKind\(st, kindFromRowKey\(k\)!\);/, 'the 2D table ⋯ cannot mark VIP');
+  assert.match(ed, /\{kindPick\(st, 'data-seat-table-kind'\)\}/, 'the 2D table\'s More cannot mark VIP');
   assert.match(ed, /\{kindPick\(m, 'data-seat-list-kind'\)\}/, 'the List table tools cannot mark VIP');
   assert.equal((ed.match(/options=\{VIP_PLUS_ONE_OPTIONS\}/g) ?? []).length, 1, 'the +1 pick is not ONE dropdown');
   // 👥 Guests redesign pick 5 (20 Nov): a table is a CARD — its VIP mark sits beside its name, on the card and on the risen table.

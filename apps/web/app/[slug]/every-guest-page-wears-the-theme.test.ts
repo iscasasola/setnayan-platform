@@ -151,7 +151,6 @@ test('3 · every page is worn, or its segment provably dresses itself', async ()
   for (const must of [
     'page.tsx',
     'everyone/page.tsx',
-    'find-my-table/page.tsx',
     'find-seat/page.tsx',
     'hub/page.tsx',
     'print/page.tsx',

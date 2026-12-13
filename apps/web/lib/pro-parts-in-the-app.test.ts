@@ -81,8 +81,8 @@ test('the app hands the Apply sheet no part pricing — it is the one-unlock she
   assert.equal(applySheetButtons(null, null), null);
   const sheet = code('app/dashboard/[eventId]/website/_components/apply-pro-sheet.tsx');
   assert.doesNotMatch(sheet, /appleStore|everythingOffered/, 'the sheet still has an Apple parts branch');
-  // 20 Nov 2026 ("MAKER PAYWALL"): the one unlock reads "◆ Get the full Event Hub and apply".
-  assert.match(sheet, /◆ Get the full Event Hub and apply/);
+  // 20 Nov 2026 ("MAKER PAYWALL"): the one unlock reads "◆ Get the full Event Hub and finish" ("…and apply" until ✓ Done, 10 Dec 2026).
+  assert.match(sheet, /◆ Get the full Event Hub and finish/);
 });
 
 /* ── 3 · the server refuses ─────────────────────────────────────────────── */
@@ -107,7 +107,10 @@ test('Apple’s page sells Event Pro alone, and not to an event that holds a par
 
 test('Apple’s page prices Event Pro from StoreKit — no part, no typed ₱', () => {
   const screen = code('app/_components/iap/apple-pro-screen.tsx');
-  assert.match(screen, /iapProductForServiceKey\('EVENT_PLUS'\)/);
+  // Since Phase 8 (question 39, 13 Dec 2026) the product is read from ONE plan key (its name comes from the same key):
+  // still EVENT_PLUS — the plan key is `plus`, and PLAN_PRICE_CODES.plus is EVENT_PLUS.
+  assert.match(screen, /const APPLE_HUB_PLAN = 'plus' as const/);
+  assert.match(screen, /iapProductForServiceKey\(PLAN_PRICE_CODES\[APPLE_HUB_PLAN\]\)/);
   assert.match(screen, /map\?\.get\(PRO\.productId\)\?\.displayPrice/);
   assert.doesNotMatch(screen, /AppleProParts|parts\.map/, 'Apple’s page still sells parts');
   assert.doesNotMatch(screen, /₱\s*\d/, 'a typed price in the Apple page');

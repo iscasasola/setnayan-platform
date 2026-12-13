@@ -46,7 +46,6 @@ app/(shell)/explore/compare/page.tsx "View full profile →" → /v/[slug]	# fir
 app/(shell)/marketplace/page.tsx "Browse the marketplace" → /	# first run 2026-10-02 · public site · a "Messages" row that opens the roster
 app/(shell)/papic/page.tsx "See every amount →" → /pricing	# first run 2026-10-02 · public site · a "Messages" row that opens the roster
 app/(shell)/pricing/page.tsx "See everything Setnayan does →" → /features	# first run 2026-10-02 · public site · a "Messages" row that opens the roster
-app/(shell)/pricing/plan/_plan-quiz.tsx "What each one does" → /pricing	# first run 2026-10-02 · public site · a "Messages" row that opens the roster
 app/(shell)/suppliers/(index)/page.tsx "Browse every verified supplier" → /	# first run 2026-10-02 · public site · a "Messages" row that opens the roster
 app/(shell)/tl/about/page.tsx "Browse suppliers" → /	# first run 2026-10-02 · public site · a "Messages" row that opens the roster
 app/(shell)/waitlist/page.tsx "Browse suppliers first" → /	# first run 2026-10-02 · public site · a "Messages" row that opens the roster

@@ -113,14 +113,15 @@ test('(2) the rows, rendered: name · one quiet line · the action at the right 
   const rows = [...html.matchAll(/data-studio-quiet-row="([a-z]+)" data-form-row="[a-z]+"[\s\S]*?(?=<div data-studio-quiet-row|$)/g)].map((m) => ({ key: m[1], html: m[0] }));
   assert.deepEqual(rows.map((r) => r.key), ['restore', 'reset', 'about']);
   const words = (r: { html: string }) => [/class="block text-\[15px\][^"]*">([^<]+)</.exec(r.html)?.[1], /data-form-row-line=""[^>]*>([^<]+)</.exec(r.html)?.[1]];
-  assert.deepEqual(rows.map(words), [['Restore', 'Back to what guests see now'], ['Reset', 'Start this stage over'], ['About', 'Made with Setnayan']]);
+  /* 🗑 Restore is "Discard changes" (owner 10 Dec 2026, drawing PR #8962 pick 4): its button says Discard. */
+  assert.deepEqual(rows.map(words), [['Discard changes', 'Back to what guests see now'], ['Reset', 'Start this stage over'], ['About', 'Made with Setnayan']]);
   // The actions, through the house button: Restore = neutral, Reset… = danger — the SAME width (and the button's one
   // 40-px height), each the row's last thing (its right edge).
   const btn = (r: { html: string }) => /<button type="button"[^>]*class="(ab [^"]*)" data-tone="([a-z]+)"[^>]*>[\s\S]*?<span class="lbl">([^<]+)<\/span><\/button><\/div>/.exec(r.html);
   const restore = btn(rows[0]!);
   const reset = btn(rows[1]!);
   assert.ok(restore && reset, 'anti-vacuity: the two buttons were not found at their rows’ right end');
-  assert.deepEqual([restore[2], restore[3]], ['neutral', 'Restore']);
+  assert.deepEqual([restore[2], restore[3]], ['neutral', 'Discard']);
   assert.deepEqual([reset[2], reset[3]], ['danger', 'Reset…'], 'Reset… is not the danger tone, or lost its "…" (it opens a confirm)');
   const size = (c: string) => c.split(' ').filter((x) => /^!?(w-|h-|min-|px-)/.test(x)).sort().join(' ');
   assert.equal(size(restore[1]!), size(reset[1]!), 'Restore and Reset… are not the same size');
@@ -132,7 +133,7 @@ test('(2) the rows, rendered: name · one quiet line · the action at the right 
   assert.doesNotMatch(html, /aria-disabled|data-waiting/, 'Restore waits although there is something to restore');
   // With nothing to restore: the WAITING button — announced, still a button, never the native disabled.
   const none = await drawRows({ canRestore: false });
-  assert.match(none, /<button type="button" aria-disabled="true" data-waiting="" aria-label="Restore" title="Restore" class="ab ab-neutral w-\[104px\] !px-0" data-tone="neutral">/);
+  assert.match(none, /<button type="button" aria-disabled="true" data-waiting="" aria-label="Discard" title="Discard" class="ab ab-neutral w-\[104px\] !px-0" data-tone="neutral">/);
   assert.doesNotMatch(none, /opacity-40| disabled=""/);
   // Outside a Maker that holds a draft there is nothing to restore or reset: only About.
   const bare = await drawRows(null);

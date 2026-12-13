@@ -302,15 +302,19 @@ test('11 · the four picks ride with a typed name; what was TYPED wins, picked g
   assert.equal(withPicks({ ...drafts[0]!, roleHint: null }, { role: 'guest' }).roleHint, null, 'a plain Guest pick became a role hint');
 });
 
-test('12 · the card\'s words: Plus is the card\'s "Extra seats" (None · +1 … +4); Group is one multi list with ＋ New group…', () => {
+test('12 · the word bar: Side · Plus (+1 … +4) · Groups · ＋ Group · Roles as chips; ＋ Group is the one New group strip', () => {
+  /* ⤷ 10 Dec 2026 (owner, the Guests word bar; picks P1 = A, P2 = yes): the four dropdowns became one row of chips that
+     stay lit for the next names — `lib/guest-word-chips.ts` (held by `lib/guest-word-chips.test.ts`). */
   const card = read('search-add-card.tsx');
-  assert.match(card, /PLUS_ONE_CHOICES\.map\(\(n\) => \(\{ key: String\(n\), label: n === 0 \? 'None' : `\+\$\{n\}` \}\)\)/, 'Plus does not offer the card’s None · +1 … +4');
-  assert.match(card, /label="Group"[\s\S]{0,200}picked=\{/, 'Group is not a ticked (multi) list');
-  /* ⤷ 2026-10-20 (#6698): the card's Group IS the guest card's one Group picker — its ＋ New group… is the picker's. */
-  assert.match(card, /<GuestGroupPicker\b/, 'the add card does not draw THE one Group picker');
-  assert.match(read('guest-group-picker.tsx'), /New group…/, 'Group cannot make a new group in place');
-  for (const w of ['Side', 'Role', 'Group', 'Plus']) assert.match(card, new RegExp(`>${w}</span>`), `the card has no ${w}`);
-  assert.match(card, /All four stay as picked for the next names\./);
+  assert.match(card, /const chips = addWordChips\(picks, draft, ctx\);/, 'the word bar does not draw the one chip model');
+  assert.match(card, /className=\{`\$\{chipClass\(c\.on\)\}/, 'the chips are not the one chip look');
+  const chips = stripComments(readFileSync(join(HERE, '..', '..', '..', '..', '..', 'lib', 'guest-word-chips.ts'), 'utf8'));
+  assert.match(chips, /export const PLUS_CHIPS: readonly number\[\] = \[1, 2, 3, 4\];/, 'Plus does not offer +1 … +4');
+  /* ＋ Group makes the group with THE strip the one Group list uses (`editGuestGroupInPlace`), never a second writer. */
+  assert.match(card, /<NewGroupStrip\b/, 'the word bar does not make a group with the one New group strip');
+  assert.match(read('guest-group-picker.tsx'), /<NewGroupStrip\b/, 'the Group list no longer makes groups with the same strip');
+  assert.match(read('guest-group-picker.tsx'), /export function NewGroupStrip\([\s\S]{0,2400}editGuestGroupInPlace\(eventId, '', \{ op: 'create'/, 'the strip is not the shipped writer');
+  assert.doesNotMatch(card, /All four stay as picked|<PickMenu\b|<GuestGroupPicker\b/, 'the four dropdowns are back in the add flow');
   const roleNames = null;
   const said = picksForAdd({ side: 'bride', role: 'guest', category: 'friends', groupIds: ['g1'], plus: 1 }, [{ group_id: 'g1', label: 'Out of town' }], roleNames);
   assert.equal(said.detail, 'Guest · Friends · Out of town · +1', 'the row’s words differ from the prototype’s');
@@ -329,7 +333,8 @@ test('13 · a People match not on the list: Enter adds the FIRST one, through th
   assert.match(add, /addGuestsFromPeople\(eventId, \[\{ key: p\.key \}\], addPicks\.side, \{[\s\S]*refresh: false/, 'a People add is not the shipped add, with the picks and no redraw');
   assert.match(src, /listPeopleYouCanInvite\(eventId\)/, 'the box does not read the SAME People the sheet reads');
   assert.match(read('search-add-card.tsx'), /From your People · not on this list yet/);
-  assert.match(src, /`Not them\? Add “\$\{q\}” as new`/);
+  // With a People hit, the rows sit in the list and the word bar still adds the typed name as new (no title line).
+  assert.match(src, /<PeopleHits hits=\{peopleHits\} onAdd=\{addPerson\} \/>/);
 });
 
 test('14 · the People add with picks goes through the typed-name orchestration, with the address People holds', () => {

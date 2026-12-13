@@ -123,6 +123,7 @@ export default async function HubLayout({ children }: { children: React.ReactNod
     // This literal exists BECAUSE a read failed — it measured nothing, and
     // saying so is what stops the library reporting that you host no events.
     eventsMeasured: false,
+    accountMeasured: false,
     context: { hasVendor: false, vendorName: null, isAdmin: false, canOpenShop: false, shops: [] },
   };
   const [shellRes, switcherData, discoverOpen, asking, navSlots, dependentsControlOn] = await Promise.all([
@@ -173,7 +174,6 @@ export default async function HubLayout({ children }: { children: React.ReactNod
               href="/dashboard/notifications"
               ariaBaseLabel="Notifications"
               ariaUnreadSuffix="unread"
-              pulse
               who={placeWhoFromSwitcher(switcherData)}
             />
             <AccountSwitcher data={switcherData} />

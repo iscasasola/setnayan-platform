@@ -49,6 +49,7 @@ import type { SceneDragSubject } from './scene-canvas-drag';
 import { heldRedrawWatch, heldSaveWatch, redrawnWatch, stageStill, useSceneDrag } from './scene-drag';
 import { PUBLIC_STAGE_LABELS } from '@/lib/public-site-stage-labels';
 import { useMaker } from './maker-context';
+import { SHEET_LABEL } from '@/app/_components/sheet-groups';
 
 /**
  * ＋ ↕ 🗑 🎭 THE PARTS OF A PAGE — ADD, MOVE, TAKE OFF; AND THE REVEAL AS A PART
@@ -1213,7 +1214,7 @@ function AddPartSheet({
         {groups.length === 0 ? <p className="px-3 py-2 text-[13.5px] text-ink/60">Every part is already on this page.</p> : null}
         {groups.map((g) => (
           <section key={g.label} data-add-part-group={g.label}>
-            <p className="px-3 pb-1 pt-3 text-[11px] font-bold uppercase tracking-[0.12em] text-ink/45">{g.label}</p>
+            <p className={`px-3 pb-1 pt-3 ${SHEET_LABEL}`}>{g.label}</p>
             <ul className="flex flex-col gap-0.5">
               {g.parts.map((p) => (
                 <li key={p.key}>
@@ -1240,7 +1241,7 @@ function AddPartSheet({
         ))}
         {own ? (
           <section data-add-part-own="">
-            <p className="flex items-center gap-1.5 px-3 pb-1 pt-3 text-[11px] font-bold uppercase tracking-[0.12em] text-ink/45">
+            <p className={`flex items-center gap-1.5 px-3 pb-1 pt-3 ${SHEET_LABEL}`}>
               A scene of your own
               {proMark ? <PaidMark state={proMark} word="PLUS" label={paidMarkLabel(proMark, 'the full Event Hub')} tone="auto" /> : null}
               <span className="font-semibold normal-case tracking-normal" data-own-left={left}>· {makerOwnScenesLine(used)}</span>

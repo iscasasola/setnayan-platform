@@ -27,11 +27,11 @@
  */
 
 import { useEffect, useId, useMemo, useRef, useState, useTransition, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { ChevronRight, MoreHorizontal, Plus, Search, X } from 'lucide-react';
 import { ActionButton, useFitRow } from '@/components/action-button';
+import { PageLayer } from '@/components/page-layer';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { PillSelector } from '@/app/_components/pill-selector';
 import { Sheet } from '@/app/_components/sheet';
@@ -401,14 +401,13 @@ export function BudgetScreen({
 }
 
 /**
- * Portals its children to `<body>` once the page is in the browser (a server render has no `document`).
- * 🔂 The "am I mounted yet?" flag lives HERE, so only this host renders twice, never the whole screen
+ * Portals its children to `<body>` once the page has ARRIVED (`PageLayer`: after its entrance, then a Quick fade —
+ * never on the first frame while the page is still entering; a server render has no `document`).
+ * 🔂 The "am I mounted yet?" flag lives in that host, so only it renders twice, never the whole screen
  * (`lib/budget-and-seating-render-once.test.ts`).
  */
 function BodyPortal({ children }: { children: ReactNode }) {
-  const [host, setHost] = useState<HTMLElement | null>(null);
-  useEffect(() => setHost(document.body), []);
-  return host ? createPortal(children, host) : null;
+  return <PageLayer>{children}</PageLayer>;
 }
 
 // ── Due next ────────────────────────────────────────────────────────────────

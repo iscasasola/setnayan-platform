@@ -45,6 +45,7 @@ import {
 } from '@/lib/supplier-prints';
 import type { PrintMember } from '@/lib/supplier-prints-svg';
 import { formatCount } from '@/lib/format-number';
+import { SHEET_LABEL } from '@/app/_components/sheet-groups';
 
 /**
  * 🖨 PRINTS — Shop › Promote part 3 (owner APPROVED the 15 looks, 5 Nov 2026: "perfect"; prototype
@@ -333,13 +334,14 @@ function PrintsSheet({
               <FactRow k="Shop name" first>
                 <span className="min-w-0 text-right font-medium text-ink [overflow-wrap:anywhere]">{facts?.name ?? '—'}</span>
               </FactRow>
-              <FactRow k="Line">
-                {facts?.line ? (
-                  <span className="min-w-0 text-right font-medium text-ink [overflow-wrap:anywhere]">{facts.line}</span>
-                ) : (
-                  <span className="text-[color:var(--m-slate-2)]">None yet</span>
-                )}
-              </FactRow>
+              {/* A fact the shop doesn't have yet isn't drawn until it does (simpler pop-ups, 8 Dec 2026): no "None yet"
+                  line, no switch that can't move. A read that failed still says so (`FactPending`). */}
+              {facts && !facts.line ? null : (
+                <FactRow k="Line">
+                  <span className="min-w-0 text-right font-medium text-ink [overflow-wrap:anywhere]">{facts?.line ?? '—'}</span>
+                </FactRow>
+              )}
+              {badgeRead.k === 'ok' && !badgeRead.verified ? null : (
               <FactRow k="Verified seal" small="If you have it">
                 {/* No block switches the seal off (the 6 Nov block table has none): it prints when the shop is verified. */}
                 {badgeRead.k === 'ok' ? (
@@ -348,8 +350,10 @@ function PrintsSheet({
                   <FactPending k={badgeRead.k} />
                 )}
               </FactRow>
+              )}
               {/* The prototype's rule: each prints only if you have it — so a shop with no rating (or no badge) sees the switch
                   off and still, never "on" for a fact no print can carry. Where it has one, the switch hides it everywhere. */}
+              {badgeRead.k === 'ok' && !badgeRead.rated ? null : (
               <FactRow k="Rating" small="If you have one">
                 {badgeRead.k === 'ok' ? (
                   <FactSwitch
@@ -363,6 +367,8 @@ function PrintsSheet({
                   <FactPending k={badgeRead.k} />
                 )}
               </FactRow>
+              )}
+              {badgeRead.k === 'ok' && badgeRead.badges.length === 0 ? null : (
               <FactRow k="Badges" small="If you have them">
                 {badgeRead.k === 'ok' ? (
                   <FactSwitch
@@ -376,6 +382,7 @@ function PrintsSheet({
                   <FactPending k={badgeRead.k} />
                 )}
               </FactRow>
+              )}
               <div className="flex items-center justify-between gap-3 border-t border-ink/10 px-4 py-2" data-prints-blocks="">
                 <span className="text-[color:var(--m-slate-2)]">
                   <InfoTip label="On your prints" labelClassName="text-[14px] text-[color:var(--m-slate-2)]" ariaLabel="About On your prints" align="start">
@@ -471,7 +478,7 @@ function DockFace({ small, value }: { small: string; value: string }) {
 /** A section head: small capitals, an optional pill, the ⓘ at the row's end (the prototype's `.sec-l`). */
 function SecHead({ label, tip, badge }: { label: string; tip: string; badge?: string }) {
   return (
-    <div className="flex items-center gap-2 px-4 pb-1 pt-4 text-xs uppercase tracking-[0.08em] text-[color:var(--m-slate-2)]" data-prints-sec={label.split(' ·')[0]!.toLowerCase()}>
+    <div className={`flex items-center gap-2 px-4 pb-1 pt-4 ${SHEET_LABEL}`} data-prints-sec={label.split(' ·')[0]!.toLowerCase()}>
       <span className="min-w-0 truncate">{label}</span>
       {badge ? <span className="flex-none whitespace-nowrap rounded-full bg-ink/[0.06] px-[9px] py-1 text-[12px] font-medium text-[color:var(--m-slate-2)]">{badge}</span> : null}
       <span className="ml-auto flex-none normal-case tracking-normal">
@@ -625,9 +632,9 @@ function BigPiece({ piece, d, qr, member = null }: { piece: PrintPiece; d: Print
       <div className="grid gap-3">
         {piece.sides === 2 ? (
           <>
-            <p className="-mb-1.5 text-[12px] uppercase tracking-[0.06em] text-[color:var(--m-slate-2)]">Front</p>
+            <p className={`-mb-1.5 ${SHEET_LABEL}`}>Front</p>
             <Art piece={piece} side="f" d={d} qr={qr} member={member} />
-            <p className="-mb-1.5 text-[12px] uppercase tracking-[0.06em] text-[color:var(--m-slate-2)]">Back</p>
+            <p className={`-mb-1.5 ${SHEET_LABEL}`}>Back</p>
             <Art piece={piece} side="b" d={d} qr={qr} />
           </>
         ) : (
@@ -794,10 +801,12 @@ function BadgesPiece({ open, factsUrl }: { open: boolean; factsUrl: string }) {
       : read.k === 'unread'
         ? 'Couldn’t load your badges just now.'
         : read.badges.length === 0
-          ? 'None yet — they show here by themselves as you earn them.'
+          ? ''
           : read.partial
             ? 'Some of your badges couldn’t load just now — these are ready to print.'
             : 'Every badge your shop wears today, ready to print.';
+  // No badge yet: the piece isn't drawn until there is one to print (simpler pop-ups, 8 Dec 2026). A failed read still says so.
+  if (read.k === 'ok' && read.badges.length === 0) return null;
   return (
     <div className="border-b border-ink/10 px-4 pb-4 pt-2" data-prints-piece="badges" data-prints-badges={read.k === 'ok' ? read.badges.length : read.k}>
       <div className="flex items-center gap-2.5">

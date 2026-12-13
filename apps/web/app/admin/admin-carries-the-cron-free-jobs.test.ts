@@ -64,6 +64,8 @@ const JOBS = [
   { fn: 'maybeRunFaceDataRetention', what: 'face data deleted 3 months after the event ends' },
   // 🗂 Owner 2026-10-28 (CHAT FILES). Ships OFF — a dry run until CHAT_FILE_EXPIRY_ENABLED=true.
   { fn: 'maybeRunChatFileExpiry', what: 'chat files deleted 90 days after the event (kept-forever files excepted)' },
+  // ⏳ Owner 7 Dec 2026: the Event Ultra countdown video is kept only until the event day ends. Also on the home page.
+  { fn: 'maybeRunCountdownVideoSweep', what: 'the countdown video deleted once the event day ends, and its reminder the day before' },
   // 🧽 Owner 2026-09-30: the face-tagging selfie ends when the event's Papic
   // closes (12 h after the event). Also carried by the public home page.
   { fn: 'maybeRunPapicCloseSelfieErase', what: "a guest's face-tagging selfie erased when the event's Papic closes" },

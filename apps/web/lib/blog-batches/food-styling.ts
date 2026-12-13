@@ -19,23 +19,27 @@ export const ARTICLES_STYLING: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Start with your headcount and your venue, not the menu',
+        text: 'What should you decide before you talk to caterers?',
       },
       {
         type: 'p',
-        text: 'Catering is priced per person, so your guest count drives everything. Before you talk to anyone, settle on a realistic range — not your dream list, but the number you can actually feed. Many caterers also tie their rate to whether they are working in their own function space or coming to an outside venue, because an off-site setup means hauling equipment, staff, and sometimes a mobile kitchen.',
-      },
-      {
-        type: 'p',
-        text: 'Full-service wedding catering is priced per head, with Metro Manila and premium plated service at the higher end and provincial buffets at the lower. Ask 3 suppliers for a quote, and treat a figure far below the others with healthy curiosity — it usually means something has been left out of the quote, and that the missing pieces will reappear as add-ons later. Settle your guest range and venue first, then ask each caterer to quote against the same numbers, so you are comparing genuinely like for like rather than guessing where the gaps are.',
+        text: 'Your headcount and your venue — not the menu. Catering is priced per person, so your guest count drives everything. Before you talk to anyone, settle on a realistic range — not your dream list, but the number you can actually feed. Many caterers also tie their rate to whether they are working in their own function space or coming to an outside venue, because an off-site setup means hauling equipment, staff, and sometimes a mobile kitchen.',
       },
       {
         type: 'h2',
-        text: 'Read the inclusions before you read the price',
+        text: 'How much does wedding catering cost?',
       },
       {
         type: 'p',
-        text: 'Two caterers can quote the same per-head rate and deliver completely different weddings. The price only means something once you know exactly what sits underneath it. Ask for a written, itemised inclusions list, and check it line by line.',
+        text: 'It is priced per head, with Metro Manila and premium plated service at the higher end and provincial buffets at the lower — so ask 3 suppliers for a quote against the same guest range and venue. Treat a figure far below the others with healthy curiosity: it usually means something has been left out of the quote, and that the missing pieces will reappear as add-ons later. Quoting against the same numbers means you are comparing genuinely like for like rather than guessing where the gaps are.',
+      },
+      {
+        type: 'h2',
+        text: 'What should a catering quote include?',
+      },
+      {
+        type: 'p',
+        text: 'A written, itemised inclusions list — read it line by line before you read the price. Two caterers can quote the same per-head rate and deliver completely different weddings. The price only means something once you know exactly what sits underneath it.',
       },
       {
         type: 'ul',
@@ -54,15 +58,19 @@ export const ARTICLES_STYLING: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Taste before you trust, and watch the corkage',
+        text: 'Should you taste the food before booking?',
       },
       {
         type: 'p',
-        text: 'Never book a caterer you have not tasted. A food tasting tells you about seasoning, portion size, and how dishes hold up after sitting on a buffet line — things no brochure can promise. Ask early whether tastings are free, paid, or credited back when you book; policies vary widely.',
+        text: 'Yes — never book a caterer you have not tasted. A food tasting tells you about seasoning, portion size, and how dishes hold up after sitting on a buffet line — things no brochure can promise. Ask early whether tastings are free, paid, or credited back when you book; policies vary widely.',
+      },
+      {
+        type: 'h2',
+        text: 'Which contract clauses cause the most arguments?',
       },
       {
         type: 'p',
-        text: 'Two clauses cause more day-of arguments than any others: corkage and overtime. If you plan to bring your own lechon, cake, or alcohol, confirm the corkage fee in writing now. And ask what happens if the program runs long — most contracts bill extra hours past an agreed end time, so know the rate before you sign, not at midnight. While you are at it, ask how the final headcount works: most caterers lock numbers one to two weeks out, and you pay for guaranteed guests whether or not they show. Pad it sensibly, but do not over-guarantee, and you will keep the per-head price you were promised at the start.',
+        text: 'Corkage and overtime cause more day-of arguments than any others. If you plan to bring your own lechon, cake, or alcohol, confirm the corkage fee in writing now. And ask what happens if the program runs long — most contracts bill extra hours past an agreed end time, so know the rate before you sign, not at midnight. While you are at it, ask how the final headcount works: most caterers lock numbers one to two weeks out, and you pay for guaranteed guests whether or not they show. Pad it sensibly, but do not over-guarantee, and you will keep the per-head price you were promised at the start.',
       },
       {
         type: 'cta',
@@ -89,23 +97,27 @@ export const ARTICLES_STYLING: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Buffet: the Filipino default, for good reason',
+        text: 'Why is the buffet the Filipino default?',
       },
       {
         type: 'p',
-        text: 'The buffet is the most common reception format in the Philippines, and it earns its place. It usually offers the widest variety of dishes per peso, lets guests choose what and how much they eat, and tends to be the most budget-friendly of the three. It also suits the warmth of a Filipino reception — people get up, move around, and bump into family between trips to the line. The trade-offs are real, though. Buffets need space for the stations and enough staff to keep them stocked, or the line crawls. With a large guest list and a single station, you can end up with a long queue and a cold first table; the fix is usually more stations or a second serving line, so ask your caterer how they handle a crowd your size.',
+        text: 'Because it usually offers the widest variety of dishes per peso and tends to be the most budget-friendly of the three. The buffet is the most common reception format in the Philippines, and it earns its place: it lets guests choose what and how much they eat, and it suits the warmth of a Filipino reception — people get up, move around, and bump into family between trips to the line. The trade-offs are real, though. Buffets need space for the stations and enough staff to keep them stocked, or the line crawls. With a large guest list and a single station, you can end up with a long queue and a cold first table; the fix is usually more stations or a second serving line, so ask your caterer how they handle a crowd your size.',
       },
       {
         type: 'h2',
-        text: 'Plated: the most formal, the most controlled',
+        text: 'When does a plated dinner make sense?',
       },
       {
         type: 'p',
-        text: 'A plated dinner is served course by course to seated guests. It is the most elegant and the most predictable: everyone is fed at roughly the same time, portions are controlled, and the room stays composed for the program. It photographs beautifully and feels distinctly upscale, which is why it suits formal ballroom weddings and couples who want a calm, sit-down rhythm to the evening.',
+        text: 'When you want a formal, calm, sit-down rhythm to the evening. A plated dinner is served course by course to seated guests. It is the most elegant and the most predictable: everyone is fed at roughly the same time, portions are controlled, and the room stays composed for the program. It photographs beautifully and feels distinctly upscale, which is why it suits formal ballroom weddings.',
+      },
+      {
+        type: 'h2',
+        text: 'Why does plated service cost more?',
       },
       {
         type: 'p',
-        text: 'It is also usually the most expensive, because it needs the most service staff — a healthy waiter-to-guest ratio is non-negotiable, or the courses lag and the food arrives cold. Choice is limited, too; guests typically pre-select a main, so you will need to collect those preferences ahead of time and account for vegetarian, no-pork, and allergy needs. If you love the look but not the cost, ask whether a partial plated service — plated appetiser and dessert with a buffet main — gives you the polish at a gentler price.',
+        text: 'Because it needs the most service staff — a healthy waiter-to-guest ratio is non-negotiable, or the courses lag and the food arrives cold — so it is usually the most expensive of the three. Choice is limited, too; guests typically pre-select a main, so you will need to collect those preferences ahead of time and account for vegetarian, no-pork, and allergy needs. If you love the look but not the cost, ask whether a partial plated service — plated appetiser and dessert with a buffet main — gives you the polish at a gentler price.',
       },
       {
         type: 'quote',
@@ -113,11 +125,11 @@ export const ARTICLES_STYLING: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Family-style: the lauriat, brought to the table',
+        text: 'What is family-style service?',
       },
       {
         type: 'p',
-        text: 'Family-style — large shared platters set down for each table — is the heart of the Filipino-Chinese lauriat and a growing favourite at intimate weddings. Dishes arrive in courses, but everyone at a table shares from the same bowls, the way a family eats at home. It is generous, communal, and avoids the buffet queue entirely.',
+        text: 'Large shared platters set down for each table — the heart of the Filipino-Chinese lauriat and a growing favourite at intimate weddings. Dishes arrive in courses, but everyone at a table shares from the same bowls, the way a family eats at home. It is generous, communal, and avoids the buffet queue entirely.',
       },
       {
         type: 'ul',
@@ -134,9 +146,9 @@ export const ARTICLES_STYLING: BlogArticle[] = [
       },
       {
         type: 'cta',
-        text: 'Plan your reception from the food outward — start your free wedding workspace and keep every quote in one place.',
-        href: '/signup',
-        label: 'Start planning free',
+        text: 'Going plated? See how each guest’s reply can carry their meal choice and dietary notes.',
+        href: '/features/guest-list',
+        label: 'See the guest list',
       },
     ],
   },
@@ -157,7 +169,7 @@ export const ARTICLES_STYLING: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Before you go: set the stage',
+        text: 'How do you prepare for a food tasting?',
       },
       {
         type: 'ul',
@@ -171,11 +183,11 @@ export const ARTICLES_STYLING: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'At the table: what to actually taste for',
+        text: 'What should you taste for?',
       },
       {
         type: 'p',
-        text: 'Do not just ask "is it nice?" — almost everything tastes nice when it is freshly cooked for two people. The real test is how the food will behave on your wedding day, served to a full room. Taste with that in mind.',
+        text: 'Taste for how the food will behave on your wedding day, served to a full room — not just whether it is nice. Almost everything tastes nice when it is freshly cooked for two people, so do not stop at "is it nice?" and taste with the full room in mind.',
       },
       {
         type: 'ul',
@@ -193,11 +205,11 @@ export const ARTICLES_STYLING: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'The questions that protect your wedding day',
+        text: 'What should you ask the caterer at the tasting?',
       },
       {
         type: 'p',
-        text: 'The tasting is also the right moment to nail down the things that are easy to forget when you are happily full. Ask these plainly, and ask for the answers in writing.',
+        text: 'Ask about the things that are easy to forget when you are happily full, and ask for the answers in writing. The tasting is the right moment to nail them down.',
       },
       {
         type: 'ul',
@@ -210,14 +222,18 @@ export const ARTICLES_STYLING: BlogArticle[] = [
         ],
       },
       {
+        type: 'h2',
+        text: 'Should you sign at the tasting?',
+      },
+      {
         type: 'p',
-        text: 'Finally, sleep on it. Do not sign at the table while the dessert is still in front of you and the room smells wonderful — that is exactly when judgement softens. Compare your notes and photos against your other tastings, weigh the price against the itemised inclusions, and decide with a clear head a day or two later. A good caterer will not pressure you to commit on the spot, and the best ones welcome the questions, because they are confident the food and the service will hold up to scrutiny.',
+        text: 'No — sleep on it. Do not sign at the table while the dessert is still in front of you and the room smells wonderful — that is exactly when judgement softens. Compare your notes and photos against your other tastings, weigh the price against the itemised inclusions, and decide with a clear head a day or two later. A good caterer will not pressure you to commit on the spot, and the best ones welcome the questions, because they are confident the food and the service will hold up to scrutiny.',
       },
       {
         type: 'cta',
-        text: 'Keep every tasting note, quote, and contract in one tidy place with a free planning workspace.',
-        href: '/signup',
-        label: 'Start planning free',
+        text: 'See how every caterer and supplier at your event sits on one screen, with what you agreed beside each.',
+        href: '/features/suppliers',
+        label: 'See how Suppliers works',
       },
     ],
   },
@@ -239,11 +255,11 @@ export const ARTICLES_STYLING: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Understand what a mobile bar package actually covers',
+        text: 'What does a mobile bar package include?',
       },
       {
         type: 'p',
-        text: 'Mobile bar packages vary enormously, so the first job is to read past the pretty photos and into the inclusions. The headline price often covers the bar setup, a bartender or two, glassware, ice, and a set menu of cocktails or mocktails for a fixed number of hours. What is in the menu — and what is not — is where the real cost lives.',
+        text: 'Usually the bar setup, a bartender or two, glassware, ice, and a set menu of cocktails or mocktails for a fixed number of hours. Packages vary enormously, though, so read past the pretty photos and into the inclusions. What is in the menu — and what is not — is where the real cost lives.',
       },
       {
         type: 'ul',
@@ -257,11 +273,11 @@ export const ARTICLES_STYLING: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Alcoholic, non-alcoholic, or both?',
+        text: 'Do you have to serve alcohol at your wedding?',
       },
       {
         type: 'p',
-        text: 'Not every wedding needs a full bar, and there is no obligation to serve alcohol at all — many beautiful Filipino receptions pour only mocktails, fresh juices, and specialty coffee. If your circle drinks, a mix is the usual middle ground: a couple of cocktails or beers alongside generous non-alcoholic options, so no one feels left out. Match the bar to your guests and your values, not to what you think a wedding is "supposed" to have.',
+        text: 'No — there is no obligation to serve alcohol at all, and not every wedding needs a full bar. Many beautiful Filipino receptions pour only mocktails, fresh juices, and specialty coffee. If your circle drinks, a mix is the usual middle ground: a couple of cocktails or beers alongside generous non-alcoholic options, so no one feels left out. Match the bar to your guests and your values, not to what you think a wedding is "supposed" to have.',
       },
       {
         type: 'quote',
@@ -269,11 +285,11 @@ export const ARTICLES_STYLING: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Budget, corkage, and the questions that save money',
+        text: 'How much does a mobile bar cost?',
       },
       {
         type: 'p',
-        text: 'Mobile bar packages cost far less for a few hours of mocktails than for a full open bar with premium spirits and longer hours, so ask 3 suppliers for a quote on the same hours and menu. The bigger trap is corkage. If you want to supply your own alcohol — a case of beer, a bottle of something special, leftover stock from the family — check whether your venue or caterer charges corkage on it. Sometimes bringing your own plus corkage costs more than the bar package.',
+        text: 'It depends on the hours and the menu: a few hours of mocktails costs far less than a full open bar with premium spirits and longer hours, so ask 3 suppliers for a quote on the same hours and menu. The bigger trap is corkage. If you want to supply your own alcohol — a case of beer, a bottle of something special, leftover stock from the family — check whether your venue or caterer charges corkage on it. Sometimes bringing your own plus corkage costs more than the bar package.',
       },
       {
         type: 'ul',
@@ -314,19 +330,23 @@ export const ARTICLES_STYLING: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Why a second wave of food works so well',
+        text: 'Why add a food cart after dinner?',
       },
       {
         type: 'p',
-        text: 'A reception has a natural lull after the main meal. A food cart fills it with energy and a reason to get up. It also signals abundance and care — the sense that the party is not over yet. Practically, carts are interactive: guests choose, watch, and chat while their order is made, which keeps the floor lively when the formal program ends.',
-      },
-      {
-        type: 'p',
-        text: 'They are also forgiving on the budget. Carts are usually priced as a flat package for a set number of hours or servings, so you can add a single crowd-pleaser without committing to a full second meal. That makes them one of the easiest ways to add a memorable, personal flourish for a fixed, predictable cost — you know exactly what you are spending, and you can choose the snack that means something to you as a couple rather than whatever is on offer.',
+        text: 'Because it fills the natural lull after the main meal with energy and a reason to get up. A cart also signals abundance and care — the sense that the party is not over yet. Practically, carts are interactive: guests choose, watch, and chat while their order is made, which keeps the floor lively when the formal program ends.',
       },
       {
         type: 'h2',
-        text: 'The classic carts, and when to use them',
+        text: 'How are food carts priced?',
+      },
+      {
+        type: 'p',
+        text: 'Usually as a flat package for a set number of hours or servings, so you can add a single crowd-pleaser without committing to a full second meal. That makes them forgiving on the budget, and one of the easiest ways to add a memorable, personal flourish for a fixed, predictable cost — you know exactly what you are spending, and you can choose the snack that means something to you as a couple rather than whatever is on offer.',
+      },
+      {
+        type: 'h2',
+        text: 'Which food carts work best at a wedding?',
       },
       {
         type: 'ul',
@@ -344,11 +364,11 @@ export const ARTICLES_STYLING: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Plan the timing, the count, and the placement',
+        text: 'When should the food cart open?',
       },
       {
         type: 'p',
-        text: 'A cart only works if it arrives at the right moment. Brief the supplier and your coordinator on exactly when it should open — usually after dinner and the main program, as the party shifts to dancing. Open it too early and it competes with the buffet; too late and half the guests have gone home.',
+        text: 'Usually after dinner and the main program, as the party shifts to dancing. A cart only works if it arrives at the right moment, so brief the supplier and your coordinator on exactly when it should open. Open it too early and it competes with the buffet; too late and half the guests have gone home.',
       },
       {
         type: 'ul',
@@ -389,11 +409,11 @@ export const ARTICLES_STYLING: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Real tiers, fake tiers, and what you are paying for',
+        text: 'Does every tier of the cake have to be real?',
       },
       {
         type: 'p',
-        text: 'A towering multi-tier cake looks magnificent, but you rarely need all of it to be real. Many couples choose a display cake — one or two genuine tiers for the cutting ceremony, with the upper tiers styled from foam or dummy forms that look identical in photos. The kitchen then serves guests from a separate sheet or back-up cake. This is standard practice, not a trick, and it can cut cost dramatically.',
+        text: 'No — a towering multi-tier cake looks magnificent, but you rarely need all of it to be real. Many couples choose a display cake — one or two genuine tiers for the cutting ceremony, with the upper tiers styled from foam or dummy forms that look identical in photos. The kitchen then serves guests from a separate sheet or back-up cake. This is standard practice, not a trick, and it can cut cost dramatically.',
       },
       {
         type: 'ul',
@@ -406,11 +426,11 @@ export const ARTICLES_STYLING: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Flavour, fondant, and the Philippine heat',
+        text: 'Buttercream or fondant in the Philippine heat?',
       },
       {
         type: 'p',
-        text: 'Taste matters as much as looks, so include the cake in a tasting if you can. The bigger, often-overlooked factor is the weather. Buttercream is delicious but softens fast in a warm, un-airconditioned venue, while fondant holds its shape and a crisp finish in the heat — at the cost of a firmer bite. Talk through your venue and the time of year with your baker, because a cake that looks perfect at noon can slump by the reception.',
+        text: 'Fondant holds its shape and a crisp finish in the heat — at the cost of a firmer bite — while buttercream is delicious but softens fast in a warm, un-airconditioned venue. The weather is the often-overlooked factor, so talk through your venue and the time of year with your baker, because a cake that looks perfect at noon can slump by the reception. Taste matters as much as looks, too, so include the cake in a tasting if you can.',
       },
       {
         type: 'quote',
@@ -418,11 +438,11 @@ export const ARTICLES_STYLING: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'The cake pull, and the questions to settle early',
+        text: 'What is the cake pull?',
       },
       {
         type: 'p',
-        text: 'Many Filipino weddings include the cake-pull or ribbon-pull tradition: charms or ribbons tucked into the lower tier, drawn by single guests, each one a small fortune for the year ahead. If you want it, tell your baker so the cake is built to hold the charms safely. It is a charming, inclusive moment that brings the entourage into the spotlight.',
+        text: 'A Filipino tradition: charms or ribbons tucked into the lower tier, drawn by single guests, each one a small fortune for the year ahead. Many Filipino weddings include the cake pull or ribbon pull; if you want it, tell your baker so the cake is built to hold the charms safely. It is a charming, inclusive moment that brings the entourage into the spotlight, and a good prompt to settle the practical questions early.',
       },
       {
         type: 'ul',
@@ -434,8 +454,12 @@ export const ARTICLES_STYLING: BlogArticle[] = [
         ],
       },
       {
+        type: 'h2',
+        text: 'How much does a wedding cake cost?',
+      },
+      {
         type: 'p',
-        text: 'A simple styled display costs far less than an elaborate custom design with multiple real tiers, sugar flowers and hand-painted detail, so ask 3 suppliers for a quote on the same design. Spend where it shows — the cutting tier, the silhouette, and the design that lands in your photos — and save quietly where it does not, on the upper tiers no one will taste. The best wedding cake is not the tallest or the most expensive; it is the one that looks like you, tastes good to the people who actually eat it, and is still standing, beautiful and upright, by the time you cut it.',
+        text: 'It depends on the design: a simple styled display costs far less than an elaborate custom design with multiple real tiers, sugar flowers and hand-painted detail, so ask 3 suppliers for a quote on the same design. Spend where it shows — the cutting tier, the silhouette, and the design that lands in your photos — and save quietly where it does not, on the upper tiers no one will taste. The best wedding cake is not the tallest or the most expensive; it is the one that looks like you, tastes good to the people who actually eat it, and is still standing, beautiful and upright, by the time you cut it.',
       },
       {
         type: 'cta',
@@ -480,11 +504,11 @@ export const ARTICLES_STYLING: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Spend on impact, save on the rest',
+        text: 'Where should the flower budget go?',
       },
       {
         type: 'p',
-        text: 'Flowers reward strategy. A few statement moments — the ceremony backdrop, the couple’s table, the bridal bouquet — carry most of the visual weight and most of the photos. Pour your budget there and keep the rest simple, and the room still feels lush; spreading the same money thinly across every table often reads as underwhelming everywhere. Two levers make a big difference here. First, lean on in-season and locally grown blooms — they cost far less than imported flowers flown in cold, and they hold up better in the heat, and a good florist will steer you toward what looks best on your date. Second, be honest about fresh versus faux: high-quality silk or dried elements can stretch a budget and survive a humid afternoon, and mixing them with a few fresh focal blooms is a common, sensible move that no guest will ever notice.',
+        text: 'Into a few statement moments — the ceremony backdrop, the couple’s table, the bridal bouquet — which carry most of the visual weight and most of the photos. Flowers reward strategy: pour your budget there and keep the rest simple, and the room still feels lush; spreading the same money thinly across every table often reads as underwhelming everywhere. Two levers make a big difference here. First, lean on in-season and locally grown blooms — they cost far less than imported flowers flown in cold, and they hold up better in the heat, and a good florist will steer you toward what looks best on your date. Second, be honest about fresh versus faux: high-quality silk or dried elements can stretch a budget and survive a humid afternoon, and mixing them with a few fresh focal blooms is a common, sensible move that no guest will ever notice.',
       },
       {
         type: 'quote',
@@ -492,11 +516,11 @@ export const ARTICLES_STYLING: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Bring a clear vision, and read the contract',
+        text: 'What should you bring to the first meeting?',
       },
       {
         type: 'p',
-        text: 'The best meetings start with a mood board. Bring images of arrangements, colours, and rooms you love — and a few you do not — so the supplier can quote against something real. Share your palette, your venue, and your guest count, then ask for an itemised proposal so you can see where the money goes.',
+        text: 'A mood board. Bring images of arrangements, colours, and rooms you love — and a few you do not — so the supplier can quote against something real. Share your palette, your venue, and your guest count, then ask for an itemised proposal so you can see where the money goes.',
       },
       {
         type: 'ul',
@@ -508,8 +532,12 @@ export const ARTICLES_STYLING: BlogArticle[] = [
         ],
       },
       {
+        type: 'h2',
+        text: 'How much do wedding florals cost?',
+      },
+      {
         type: 'p',
-        text: 'Wedding florals and styling in the Philippines span a wide range — modest packages for an intimate wedding through to substantial figures for full ballroom transformations. The number that matters is not the total but the fit: a supplier who understands your mood board, respects your budget, and tells you honestly what is achievable on your date.',
+        text: 'It depends on the scale: florals and styling span a wide range — modest packages for an intimate wedding through to substantial figures for full ballroom transformations — so ask suppliers for a quote against your mood board. The number that matters is not the total but the fit: a supplier who understands your mood board, respects your budget, and tells you honestly what is achievable on your date.',
       },
       {
         type: 'cta',
@@ -537,11 +565,11 @@ export const ARTICLES_STYLING: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'What lights and sounds actually covers',
+        text: 'What does a lights-and-sounds supplier cover?',
       },
       {
         type: 'p',
-        text: 'In the Philippines, "lights and sounds" is usually one combined supplier handling both the audio and the lighting design — and often the technician who runs it live throughout the reception. Understanding the pieces helps you ask the right questions, and tells you quickly whether a quote is complete or quietly missing something you will need on the night.',
+        text: 'Both the audio and the lighting design — and often the technician who runs it live throughout the reception. In the Philippines, "lights and sounds" is usually one combined supplier. Understanding the pieces helps you ask the right questions, and tells you quickly whether a quote is complete or quietly missing something you will need on the night.',
       },
       {
         type: 'ul',
@@ -554,11 +582,11 @@ export const ARTICLES_STYLING: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Match the setup to your venue and program',
+        text: 'Why does the venue change the setup?',
       },
       {
         type: 'p',
-        text: 'There is no universal package, because every room is different. A garden or open-air venue needs more power, weather contingencies, and speakers that carry without echoing into the night. A ballroom needs sound tuned so it fills the space without booming. The single most important step is a venue ocular — the supplier visiting your actual location to plan placement, power, and coverage. Booking lights and sound without one is how couples end up with thin audio in half the room.',
+        text: 'Because every room is different, there is no universal package — and the single most important step is a venue ocular, the supplier visiting your actual location to plan placement, power, and coverage. A garden or open-air venue needs more power, weather contingencies, and speakers that carry without echoing into the night. A ballroom needs sound tuned so it fills the space without booming. Booking lights and sound without an ocular is how couples end up with thin audio in half the room.',
       },
       {
         type: 'quote',
@@ -566,7 +594,7 @@ export const ARTICLES_STYLING: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'The questions that prevent disasters',
+        text: 'What should you ask before you sign?',
       },
       {
         type: 'p',
@@ -583,8 +611,12 @@ export const ARTICLES_STYLING: BlogArticle[] = [
         ],
       },
       {
+        type: 'h2',
+        text: 'Where should the AV budget go first?',
+      },
+      {
         type: 'p',
-        text: 'Coordinate the lights and sounds team with your host and music early, ideally at the same planning meeting, so the entrance music, the dimming for the first dance, and the spotlight cues all land together rather than fighting each other on the night. Lights-and-sounds packages in the Philippines range widely with room size, gear quality, the length of the event, and whether LED screens are included. The order of spending matters more than the total: put your money first into clear, reliable sound and a live operator who stays for the whole program. The lighting flourishes — the uplights, your initials in light, the warm wash on the walls — are genuinely worth it, but only once the room can hear you say "I do."',
+        text: 'Into clear, reliable sound and a live operator who stays for the whole program. Lights-and-sounds packages in the Philippines range widely with room size, gear quality, the length of the event, and whether LED screens are included, but the order of spending matters more than the total. The lighting flourishes — the uplights, your initials in light, the warm wash on the walls — are genuinely worth it, but only once the room can hear you say "I do." Then coordinate the lights and sounds team with your host and music early, ideally at the same planning meeting, so the entrance music, the dimming for the first dance, and the spotlight cues all land together rather than fighting each other on the night.',
       },
       {
         type: 'cta',
@@ -611,11 +643,11 @@ export const ARTICLES_STYLING: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'On-the-day coordination: a calm hand for the wedding itself',
+        text: 'What does an on-the-day coordinator do?',
       },
       {
         type: 'p',
-        text: 'On-the-day coordination — sometimes called month-of coordination, because the work really begins a few weeks out — is for couples who happily plan their own wedding but do not want to be running it while they are getting married. The coordinator steps in near the end to take the reins: confirming suppliers, building the day-of timeline, and running the actual event so you and your families can simply be present. It is the option most couples picture when they say "I think we need a coordinator," and for good reason — it gives you back your own wedding day without asking you to surrender the planning you have enjoyed doing.',
+        text: 'They step in near the end to confirm suppliers, build the day-of timeline, and run the actual event so you and your families can simply be present. On-the-day coordination — sometimes called month-of coordination, because the work really begins a few weeks out — is for couples who happily plan their own wedding but do not want to be running it while they are getting married. It is the option most couples picture when they say "I think we need a coordinator," and for good reason — it gives you back your own wedding day without asking you to surrender the planning you have enjoyed doing.',
       },
       {
         type: 'ul',
@@ -629,11 +661,11 @@ export const ARTICLES_STYLING: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Full coordination: a partner for the whole journey',
+        text: 'What is full coordination?',
       },
       {
         type: 'p',
-        text: 'Full coordination — closer to wedding planning — is for couples who want help from early on: building the budget, recommending and vetting suppliers, managing payments and timelines across months, and overseeing the design. It is the most hands-on and the most expensive, and it suits couples who are time-poor, planning a large or destination wedding, or simply want an experienced professional carrying the load from the start.',
+        text: 'Help from early on, closer to wedding planning: building the budget, recommending and vetting suppliers, managing payments and timelines across months, and overseeing the design. It is the most hands-on and the most expensive, and it suits couples who are time-poor, planning a large or destination wedding, or simply want an experienced professional carrying the load from the start.',
       },
       {
         type: 'quote',
@@ -641,7 +673,7 @@ export const ARTICLES_STYLING: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'How to choose, honestly',
+        text: 'Which kind of coordinator do you need?',
       },
       {
         type: 'p',
@@ -657,14 +689,18 @@ export const ARTICLES_STYLING: BlogArticle[] = [
         ],
       },
       {
+        type: 'h2',
+        text: 'How much does a wedding coordinator cost?',
+      },
+      {
         type: 'p',
-        text: 'On-the-day coordination in the Philippines typically costs a good deal less than full planning, which scales with the size and complexity of the wedding. If the budget is tight, on-the-day coordination is often the single highest-value supplier you can add — it protects every other peso you have already spent. With a free planning workspace doing the organising, many couples comfortably handle the rest themselves.',
+        text: 'On-the-day coordination typically costs a good deal less than full planning, which scales with the size and complexity of the wedding — ask suppliers for a quote on your date and scope. If the budget is tight, on-the-day coordination is often the single highest-value supplier you can add — it protects every other peso you have already spent. With a planning workspace doing the organising, many couples comfortably handle the rest themselves.',
       },
       {
         type: 'cta',
-        text: 'Plan it yourself with a free workspace, then add a coordinator for the day.',
-        href: '/signup',
-        label: 'Start planning free',
+        text: 'See how one shared schedule keeps every supplier on the same timeline for the day.',
+        href: '/features/schedule',
+        label: 'See the schedule',
       },
     ],
   },
@@ -685,11 +721,11 @@ export const ARTICLES_STYLING: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'What a host actually does',
+        text: 'What does a wedding host do?',
       },
       {
         type: 'p',
-        text: 'A wedding host or emcee is more than a voice on the microphone. They are the conductor of the reception, steering it from the grand entrance through the toasts, the games, the cake, and the first dance — keeping it moving without rushing, filling the small gaps gracefully, and reading the room the whole time so the energy never sags.',
+        text: 'A wedding host or emcee is the conductor of the reception — more than a voice on the microphone. They steer it from the grand entrance through the toasts, the games, the cake, and the first dance, keeping it moving without rushing, filling the small gaps gracefully, and reading the room the whole time so the energy never sags.',
       },
       {
         type: 'ul',
@@ -703,11 +739,11 @@ export const ARTICLES_STYLING: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Professional host or a trusted friend?',
+        text: 'Should you hire a professional host or ask a friend?',
       },
       {
         type: 'p',
-        text: 'There is real charm in asking a beloved, naturally funny friend or relative to host — and for small, casual weddings it can be perfect. But it is a genuine skill. A friend who is hilarious at a dinner table can freeze with a microphone in front of two hundred people, run long, or miss a cue that throws off the suppliers. If you go this route, choose someone who is comfortable on a mic, and brief them thoroughly. For larger or more formal receptions, a professional usually earns their fee in smoothness alone.',
+        text: 'For a small, casual wedding, a naturally funny friend can be perfect; for larger or more formal receptions, a professional usually earns their fee in smoothness alone. There is real charm in asking a beloved friend or relative to host, but it is a genuine skill. A friend who is hilarious at a dinner table can freeze with a microphone in front of two hundred people, run long, or miss a cue that throws off the suppliers. If you go this route, choose someone who is comfortable on a mic, and brief them thoroughly.',
       },
       {
         type: 'quote',
@@ -715,11 +751,11 @@ export const ARTICLES_STYLING: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'How to choose, and what to ask',
+        text: 'How do you choose a wedding host?',
       },
       {
         type: 'p',
-        text: 'Hosting is a personality fit as much as a skill, so watch them work before you decide. Ask for clips or recordings of real weddings, not a polished reel, so you can see how they handle a live room. Then have a conversation — you want someone whose humour and warmth feel like yours.',
+        text: 'Watch them work before you decide, because hosting is a personality fit as much as a skill. Ask for clips or recordings of real weddings, not a polished reel, so you can see how they handle a live room. Then have a conversation — you want someone whose humour and warmth feel like yours.',
       },
       {
         type: 'ul',
@@ -732,8 +768,12 @@ export const ARTICLES_STYLING: BlogArticle[] = [
         ],
       },
       {
+        type: 'h2',
+        text: 'How much does a wedding host cost?',
+      },
+      {
         type: 'p',
-        text: 'A newer host costs less than a sought-after personality or a celebrity host, so ask 3 suppliers for a quote on the same program length. Whatever you spend, the brief matters as much as the budget: give your host your love story, the correct pronunciations, the order of the program, and the moments that matter most to you. The better they know your wedding, the more it will feel like it was hosted by someone who truly knew you.',
+        text: 'It depends on experience: a newer host costs less than a sought-after personality or a celebrity host, so ask 3 suppliers for a quote on the same program length. Whatever you spend, the brief matters as much as the budget: give your host your love story, the correct pronunciations, the order of the program, and the moments that matter most to you. The better they know your wedding, the more it will feel like it was hosted by someone who truly knew you.',
       },
       {
         type: 'cta',

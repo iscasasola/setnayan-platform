@@ -66,7 +66,7 @@ async function refusedDeposit(reason = 'nothing landed in our GCash'): Promise<B
   const couple = await newUser();
   const e = await db.query<{ event_id: string }>(
     `INSERT INTO public.events (display_name, event_type, event_date)
-     VALUES ('A celebration', 'birthday', DATE '2026-12-12') RETURNING event_id`,
+     VALUES ('A celebration', 'birthday', (NOW() AT TIME ZONE 'Asia/Manila')::date + 60) RETURNING event_id`,
   );
   const eventId = e.rows[0]!.event_id;
   await db.query(`INSERT INTO public.event_members (event_id, user_id, member_type) VALUES ($1,$2,'couple')`, [

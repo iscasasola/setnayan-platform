@@ -9,7 +9,7 @@
  * The page, top to bottom: hero · #cards (three beats, each a 4:3 pick beside a 3:4 card clip, then the badges row) ·
  * #shop · #fees (the timed steps, the two fee rows, the cap line, the first-supplier rule) · #verified (Today / Verified
  * and "Try it. No risk.") · #tools (two stills, the Toolkit count and its sheet) · #gift · #plans (Verified picked) ·
- * the close · the following "Open your shop".
+ * the close · the following "Open your shop" ("Go to your shop" for a signed-in owner — `frontDoor`).
  *
  * WHERE EVERY NUMBER COMES FROM (nothing is typed):
  *   · the fee steps, fee rows and cap line → `feeSteps` / `feeRowWords` on `fee.schedule`, the LIVE schedule;
@@ -38,6 +38,7 @@ import { SPECIALIZED_TOOLS } from '@/lib/specialized-tools';
 import { OPEN_SHOP_VERIFIED_HREF, openShopWithPlanHref } from '@/lib/supplier-plan-offer';
 import { doorOpenShopHref, onSiteHref } from '@/lib/doors';
 import { siteOrigin } from '@/lib/site-origin';
+import { shopConsolePath } from '@/lib/shop-console-path';
 import { formatPhpRounded } from '@/lib/php';
 import { formatCount } from '@/lib/format-number';
 import type { PlanCredits } from '@/lib/event-plans';
@@ -55,6 +56,7 @@ import {
   STAIR_TIERS,
   feeRowWords,
   feeSteps,
+  frontDoor,
   giftBundleLine,
   giftFromPrice,
   giftRows,
@@ -90,8 +92,8 @@ export type SupplierFrontGifts = {
 // Absolute: this page is also the supplier door's front page, where a relative link is a 308 hop first (`onSiteHref`).
 const SITE = siteOrigin();
 const OPEN_SHOP = onSiteHref(doorOpenShopHref('supplier'), SITE);
-const CTA = 'Open your shop';
-const FREE_LINE = 'No card needed.'; // L9 P4 + L4b (brand.md claim 3): no "free to start" or "free to stay" promise
+/** An owner's way in: their Shop console (Today), absolute for the same reason. */
+const SHOP_CONSOLE = onSiteHref(shopConsolePath(null), SITE);
 const HERO_CTA_ID = 'sf-hero-cta';
 const CLOSE_CTA_ID = 'sf-close-cta';
 /** The plan the cards open on (as drawn). */
@@ -124,6 +126,7 @@ export function SupplierFrontPage({
   afterPlans,
   papicCapture = false,
   cardTemplates = null,
+  hasShop = false,
 }: {
   prices: SupplierFrontPrices;
   fee: SupplierFrontFee;
@@ -137,7 +140,11 @@ export function SupplierFrontPage({
   papicCapture?: boolean;
   /** The starting card templates the admin keeps (`readCardTemplateCount`) — the one live part of the Toolkit count; null = unread. */
   cardTemplates?: number | null;
+  /** The signed-in viewer owns a named shop (`readViewerHasShop`). Only a read that SAW one is true; then every button
+   *  reads "Go to your shop" and goes to the console. Absent or false = the page as drawn. */
+  hasShop?: boolean;
 }) {
+  const door = frontDoor(hasShop, { openShop: OPEN_SHOP, console: SHOP_CONSOLE });
   const schedule = fee.enabled ? fee.schedule : null;
   const giftFrom = giftFromPrice(gifts.packs);
   const giftList = giftRows(gifts.packs, gifts.credits);
@@ -157,7 +164,7 @@ export function SupplierFrontPage({
     const tools = { ok: step.tools, text: step.tools ? PLAN_PAID_TOOLS_OK : PLAN_PAID_TOOLS_LOCKED };
     const base = { tier: t, name: step.name, keep: step.clients ?? step.role, size: step.sizeLine ?? `${step.size} storage`, share: railShare(t), tools };
     if (!isGrowTier(t)) {
-      return { ...base, price: 'Free', per: null, cta: t === 'free' ? CTA : 'Get verified', href: t === 'free' ? OPEN_SHOP : onSiteHref(OPEN_SHOP_VERIFIED_HREF, SITE) };
+      return { ...base, price: 'Free', per: null, cta: t === 'free' ? door.cta : 'Get verified', href: t === 'free' ? door.href : onSiteHref(OPEN_SHOP_VERIFIED_HREF, SITE) };
     }
     return { ...base, price: growPrice(t), per: PLAN_PERIOD.per, cta: `Start on ${step.name}`, href: onSiteHref(openShopWithPlanHref(t), SITE) };
   });
@@ -180,11 +187,11 @@ export function SupplierFrontPage({
           </figcaption>
         </figure>
         <p className={s.cta}>
-          <Link id={HERO_CTA_ID} className={`fd-btn-terra ${s.btn}`} href={OPEN_SHOP} data-sf-cta="">
-            {CTA}
+          <Link id={HERO_CTA_ID} className={`fd-btn-terra ${s.btn}`} href={door.href} data-sf-cta="">
+            {door.cta}
           </Link>
         </p>
-        <p className={`${s.fine} ${s.c}`}>{FREE_LINE}</p>
+        {door.freeLine ? <p className={`${s.fine} ${s.c}`}>{door.freeLine}</p> : null}
         <p className={`${s.fine} ${s.c} ${s.tight}`}>
           No fee on clients you bring. Every booking includes a Setnayan gift for your couple{giftFrom ? `, from ${giftFrom}` : ''}.
         </p>
@@ -285,7 +292,7 @@ export function SupplierFrontPage({
                 Free
               </span>
             </div>
-            <p>Open your shop. Bring your clients.</p>
+            <p>{door.todayLine}</p>
           </li>
           <li>
             <div className={s.hd}>
@@ -376,14 +383,14 @@ export function SupplierFrontPage({
 
       {/* CLOSE */}
       <section className={s.close} id="start" aria-labelledby="sf-h-close">
-        <h2 id="sf-h-close">Open your shop.</h2>
-        <p className={s.lede}>Then make your first service card. Free.</p>
-        <Link id={CLOSE_CTA_ID} className={`fd-btn-terra ${s.btn}`} href={OPEN_SHOP}>
-          {CTA}
+        <h2 id="sf-h-close">{door.closeTitle}</h2>
+        {door.closeLede ? <p className={s.lede}>{door.closeLede}</p> : null}
+        <Link id={CLOSE_CTA_ID} className={`fd-btn-terra ${s.btn}`} href={door.href}>
+          {door.cta}
         </Link>
       </section>
 
-      <OpenShopFollow href={OPEN_SHOP} label={CTA} watch={[HERO_CTA_ID, CLOSE_CTA_ID]} />
+      <OpenShopFollow href={door.href} label={door.cta} watch={[HERO_CTA_ID, CLOSE_CTA_ID]} />
     </div>
   );
 }

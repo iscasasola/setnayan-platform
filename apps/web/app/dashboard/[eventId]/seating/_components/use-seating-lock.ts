@@ -1,7 +1,23 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import {
+  NO_WINDOWS,
+  aWindowLetGo,
+  firstNewerClaim,
+  heardLate,
+  mergeWindows,
+  newWindowId,
+  readWindowMessage,
+  sameWindows,
+  serverClockOffset,
+  windowChannelName,
+  windowStep,
+  windowsAfterMessage,
+  type WindowClaim,
+  type WindowMessage,
+} from './seating-other-windows';
 
 /**
  * Exclusive seating-editor lock (PR 2 · owner lock 2026-06-13) — ONE editor at
@@ -32,6 +48,17 @@ import { createClient } from '@/lib/supabase/client';
  *
  * Server clock is authoritative for staleness — the client never decides
  * expiry locally (clock skew would corrupt the single-editor invariant).
+ *
+ * 🪟 ONE EDITABLE WINDOW PER PERSON (7 Dec 2026). The lock row is per PERSON, so the same person's second tab or
+ * second device hears `refreshed` and used to go to editing too — two editable copies, neither following the other.
+ * Each open of the plan now has its own id and publishes WHEN it claimed the edit (the acquire envelope's server
+ * time) on presence and on this browser's own channel (`seating-other-windows.ts`). The newest claim keeps the edit;
+ * an older window writes what it had not saved (`beforeRelease`, still under the person's lock) and drops to
+ * view-only — `why: 'elsewhere'` — WITHOUT releasing the row the newer window holds. A touch there claims it back.
+ * When a window lets the edit go, the others read the plan once (`windowsLetGo`).
+ * 🛌 An older window that hears the newer claim LATE (asleep, frozen, offline meanwhile — `heardLate`) writes nothing:
+ * its unsaved moves would overwrite what the newer window saved since. It drops them and reads once (`steppedBackLate`).
+ * A window that loses the lock any other way (heartbeat `lost`, a refused write, `held_by_other`) withdraws its claim.
  */
 
 const HEARTBEAT_MS = 30_000;
@@ -75,12 +102,24 @@ export type SeatingLock = {
    * 🔎 WHY IT IS NOT EDITABLE, when the lock said view-only (walkthrough 4 Dec 2026, setnayan.com: the plan opened
    * view-only with no word on screen and no way back but a reload). `held` — a peer holds it (their name is
    * `holderLabel`); `failed` — the lock could not be reached (a touch asks again); `denied` — this account may only
-   * view. null while editing, idle or opening.
+   * view; `elsewhere` — this same person is editing it in another window (a touch here takes it back). null while
+   * editing, idle or opening.
    */
   why: SeatingViewOnlyWhy;
+  /** 🪟 This open of the plan, and when it claimed the edit (null while it does not) — published on presence. */
+  window: WindowClaim;
+  /** Presence hands this person's OTHER windows here (`otherWindowsOnPresence`). Stable. */
+  seeWindows: (windows: readonly WindowClaim[]) => void;
+  /** Counts the times another window of this person let the edit go — the live refresh reads the plan once on each. */
+  windowsLetGo: number;
+  /**
+   * 🛌 Counts the times THIS window stepped back having heard the newer claim late: it wrote nothing, so the editor
+   * drops what it had not saved and says so, and the live refresh reads the plan once.
+   */
+  steppedBackLate: number;
 };
 
-export type SeatingViewOnlyWhy = 'held' | 'failed' | 'denied' | null;
+export type SeatingViewOnlyWhy = 'held' | 'failed' | 'denied' | 'elsewhere' | null;
 
 /**
  * Is this surface DECIDED view-only — a peer holds the lock (or held it and went quiet)?
@@ -125,6 +164,8 @@ export function useSeatingLock(
      *  BEFORE the lock is given back, on Done and on leaving. Released first, the server refused the delete and the
      *  table came back (walkthrough PR #8695, 3 Dec: deleted, left after ~3 s, not saved). */
     beforeRelease?: () => Promise<unknown>;
+    /** 🪟 This person's id: their other TABS of this plan are told on this browser's own channel (no network). */
+    personId?: string;
   },
 ): SeatingLock {
   const releaseOnUnmountRef = useRef(opts?.releaseOnUnmount ?? true);
@@ -134,7 +175,7 @@ export function useSeatingLock(
   /** Give the lock back once the waiting writes have answered (never blocked by one that fails). */
   const giveBack = (lid: string) => {
     const settle = beforeReleaseRef.current?.() ?? Promise.resolve();
-    void Promise.resolve(settle)
+    return Promise.resolve(settle)
       .catch(() => undefined)
       .then(() => createClient().rpc('release_seating_editor_lock', { p_lock_id: lid }));
   };
@@ -143,6 +184,14 @@ export function useSeatingLock(
   const [holderLabel, setHolderLabel] = useState<string | null>(null);
   const [holderHeartbeatAt, setHolderHeartbeatAt] = useState<string | null>(null);
   const [why, setWhy] = useState<SeatingViewOnlyWhy>(null);
+  // 🪟 This open of the plan (never sessionStorage — a duplicated tab copies it) and when it claimed the edit.
+  const [windowId] = useState(newWindowId);
+  const [claimSince, setClaimSince] = useState<string | null>(null);
+  const claimRef = useRef<string | null>(null);
+  claimRef.current = claimSince;
+  // 🛌 How far the server's clock is ahead of this device's (from the last lock answer) — a claim's age is read on the
+  // server's clock, the one it was stamped on (`heardLate`).
+  const serverOffsetRef = useRef(0);
 
   // Mirror lockId in a ref so the heartbeat interval + unmount cleanup read the
   // live value without re-subscribing.
@@ -185,6 +234,8 @@ export function useSeatingLock(
         // A clean round-trip re-arms the one-shot auto-retry for the next blip.
         autoRetriedRef.current = false;
         const env = data as AcquireEnvelope;
+        const offset = serverClockOffset(env.last_heartbeat_at, Date.now());
+        if (offset !== null) serverOffsetRef.current = offset;
         switch (env.status) {
           case 'acquired':
           case 'refreshed':
@@ -194,6 +245,8 @@ export function useSeatingLock(
             setHolderHeartbeatAt(env.last_heartbeat_at ?? null);
             setWhy(null);
             setStatus('editing');
+            // 🪟 This window's claim, on the SERVER's clock (a phone and a laptop that disagree still agree on order).
+            setClaimSince(env.last_heartbeat_at ?? new Date().toISOString());
             break;
           case 'held_by_other':
             setLockId(null);
@@ -201,12 +254,15 @@ export function useSeatingLock(
             setHolderHeartbeatAt(env.last_heartbeat_at ?? null);
             setWhy('held');
             setStatus('view_only');
+            // 🪟 Not editing here, so nothing is claimed here (a re-ask from an editing window can land on this too).
+            setClaimSince(null);
             break;
           default:
             // not_authorized or anything unexpected → view-only.
             setLockId(null);
             setWhy(env.status === 'not_authorized' ? 'denied' : 'failed');
             setStatus('view_only');
+            setClaimSince(null);
         }
       });
   }, [eventId]);
@@ -226,15 +282,24 @@ export function useSeatingLock(
         .rpc('refresh_seating_editor_lock', { p_lock_id: lid })
         .then(({ data, error }: { data: unknown; error: unknown }) => {
           if (error) return; // best-effort; transient errors don't evict us.
+          // An answer about a lock this window no longer holds (it stepped back, tapped Done, took another) changes nothing.
+          if (lockIdRef.current !== lid) return;
           const env = data as { status?: string; last_heartbeat_at?: string };
           if (env?.status === 'lost') {
             setLockId(null);
+            // Not this person's name: whoever holds it now is someone else (presence names them, or "Someone else").
+            setHolderLabel(null);
             setHolderHeartbeatAt(null);
             // A peer holds it now; offer takeover after the next stale window.
             setWhy('held');
             setStatus('view_only');
+            // 🪟 …and this window's claim goes with the lock: kept, its person's other windows would say "you're editing
+            // in another window" while a co-planner holds it, and never show their name or the stale "Take over".
+            setClaimSince(null);
           } else if (env?.last_heartbeat_at) {
             setHolderHeartbeatAt(env.last_heartbeat_at);
+            const offset = serverClockOffset(env.last_heartbeat_at, Date.now());
+            if (offset !== null) serverOffsetRef.current = offset;
           }
         });
     }, HEARTBEAT_MS);
@@ -257,7 +322,7 @@ export function useSeatingLock(
       if (!lid) return;
       // Best-effort release; no keepalive (see note above) — the 90s server
       // stale-takeover is the real backstop if this is dropped during unload.
-      giveBack(lid);
+      void giveBack(lid);
       lockIdRef.current = null;
     };
     const onPageHide = () => releaseNow();
@@ -285,6 +350,8 @@ export function useSeatingLock(
   // for >90s (no fresh presence beat) crosses the stale line.
   useEffect(() => {
     if (status !== 'view_only' && status !== 'stale_takeover_available') return;
+    // 🪟 This person's own other window holds it: nobody to wait out, a touch takes it back.
+    if (why === 'elsewhere') return;
     const tick = () => {
       // Newest of the frozen envelope value and the live presence value.
       const frozenMs = holderHeartbeatAt ? new Date(holderHeartbeatAt).getTime() : NaN;
@@ -303,7 +370,7 @@ export function useSeatingLock(
     tick();
     const id = setInterval(tick, 10_000);
     return () => clearInterval(id);
-  }, [status, holderHeartbeatAt, liveHolderHeartbeatAt]);
+  }, [status, why, holderHeartbeatAt, liveHolderHeartbeatAt]);
 
   // Drop to view-only on a server-reported lock loss (see SeatingLock.notifyLost).
   // We clear our lock id and flip out of 'editing'; the view-only freshness poll
@@ -312,20 +379,155 @@ export function useSeatingLock(
     setStatus((s) => (s === 'editing' || s === 'acquiring' ? 'view_only' : s));
     setWhy('held');
     setLockId(null);
+    setHolderLabel(null);
     lockIdRef.current = null;
+    // 🪟 The server refused this window's lock: it claims nothing now (see the heartbeat's `lost`).
+    setClaimSince(null);
   }, []);
 
   const release = useCallback(() => {
     const lid = lockIdRef.current;
     if (!lid) return;
+    const stamp = claimRef.current;
     lockIdRef.current = null;
     setLockId(null);
+    // This person no longer holds it: a holder named from here would be their own name ("Ice is editing · Take over").
+    setHolderLabel(null);
     setHolderHeartbeatAt(null);
     setWhy(null);
     setStatus('idle');
-    giveBack(lid);
+    // 🪟 The claim goes only once the writes have landed and the row is gone, so another window of this person that is
+    // following live keeps following until then. It does NOT stop a touch there from re-taking the row while this
+    // release is in flight (that window is `elsewhere`, and a touch asks at once): the release then deletes the row the
+    // touch refreshed, and that window's next write or heartbeat drops it to view-only and withdraws its claim.
+    void giveBack(lid)
+      .catch(() => undefined)
+      .then(() => setClaimSince((s) => (s === stamp ? null : s)));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- giveBack reads refs only
   }, []);
 
-  return { status, lockId, holderLabel, holderHeartbeatAt, acquire, notifyLost, release, why };
+  // ── 🪟 This person's other windows ───────────────────────────────────────────────────────────────────────────────
+  // Two ears: presence (another DEVICE — `seeWindows`, fed by the editor's presence hook) and this browser's own
+  // channel (another TAB — instant, and it works with no socket at all). Each list is set only when it changed.
+  const [seenWindows, setSeenWindows] = useState<readonly WindowClaim[]>(NO_WINDOWS);
+  const seenRef = useRef(seenWindows);
+  const seeWindows = useCallback((next: readonly WindowClaim[]) => {
+    if (sameWindows(seenRef.current, next)) return;
+    seenRef.current = next;
+    setSeenWindows(next);
+  }, []);
+  const [heardWindows, setHeardWindows] = useState<readonly WindowClaim[]>(NO_WINDOWS);
+  const heardRef = useRef(heardWindows);
+  const tabsRef = useRef<BroadcastChannel | null>(null);
+  const personId = opts?.personId ?? null;
+  useEffect(() => {
+    if (!personId || typeof BroadcastChannel === 'undefined') return;
+    let tabs: BroadcastChannel;
+    try {
+      tabs = new BroadcastChannel(windowChannelName(eventId, personId));
+    } catch {
+      return;
+    }
+    const say = (m: WindowMessage) => {
+      try {
+        tabs.postMessage(m);
+      } catch {
+        // closed while unloading — presence still carries the claim
+      }
+    };
+    tabs.onmessage = (e: MessageEvent) => {
+      const m = readWindowMessage(e.data);
+      if (!m || m.id === windowId) return;
+      if (m.kind === 'hello') say({ kind: 'claim', id: windowId, since: claimRef.current });
+      const next = windowsAfterMessage(heardRef.current, m);
+      if (next === heardRef.current) return;
+      heardRef.current = next;
+      setHeardWindows(next);
+    };
+    tabsRef.current = tabs;
+    say({ kind: 'hello', id: windowId });
+    const onPageHide = () => say({ kind: 'gone', id: windowId });
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      window.removeEventListener('pagehide', onPageHide);
+      say({ kind: 'gone', id: windowId });
+      tabsRef.current = null;
+      tabs.close();
+    };
+  }, [eventId, personId, windowId]);
+  // Every change of this window's claim is told to this browser's other tabs.
+  useEffect(() => {
+    try {
+      tabsRef.current?.postMessage({ kind: 'claim', id: windowId, since: claimSince } satisfies WindowMessage);
+    } catch {
+      // closed while unloading
+    }
+  }, [claimSince, windowId]);
+
+  const otherWindows = useMemo(() => mergeWindows(seenWindows, heardWindows), [seenWindows, heardWindows]);
+  // A window that held the edit let it go → the live refresh reads the plan once (what it wrote on the way out landed
+  // while this window was editing, or idle — not listening).
+  const [windowsLetGo, setWindowsLetGo] = useState(0);
+  const lastWindowsRef = useRef<readonly WindowClaim[]>(NO_WINDOWS);
+  useEffect(() => {
+    const prev = lastWindowsRef.current;
+    lastWindowsRef.current = otherWindows;
+    if (aWindowLetGo(prev, otherWindows)) setWindowsLetGo((n) => n + 1);
+  }, [otherWindows]);
+
+  // 🛌 The times this window stepped back having heard the newer claim late (it wrote nothing — see below).
+  const [steppedBackLate, setSteppedBackLate] = useState(0);
+
+  // The newest claim keeps the edit (`windowStep`).
+  useEffect(() => {
+    const mine: WindowClaim = { id: windowId, since: claimSince };
+    const step = windowStep({ status, why, claim: mine }, otherWindows);
+    if (step === 'step_back') {
+      // What this window had not saved is written first — still this person's lock, so the server takes it — and
+      // the row is NOT released: the newer window holds it. The claim stays out until those writes have answered,
+      // so the newer window reads the plan once after them (`windowsLetGo`).
+      // 🛌 …unless this window heard the newer claim LATE (the lid was shut, the tab frozen, the socket gone while the
+      // other window edited and saved): then its unsaved moves are older than those saves, and writing them would put
+      // the plan back with nobody told. Nothing is written; the editor drops them and says so (`steppedBackLate`).
+      const stamp = claimRef.current;
+      const late = heardLate(firstNewerClaim(mine, otherWindows), Date.now() + serverOffsetRef.current);
+      const settle = late ? Promise.resolve() : beforeReleaseRef.current?.() ?? Promise.resolve();
+      lockIdRef.current = null;
+      setLockId(null);
+      setHolderLabel(null);
+      setHolderHeartbeatAt(null);
+      setWhy('elsewhere');
+      setStatus('view_only');
+      if (late) setSteppedBackLate((n) => n + 1);
+      void Promise.resolve(settle)
+        .catch(() => undefined)
+        .then(() => setClaimSince((s) => (s === stamp ? null : s)));
+    } else if (step === 'look_only') {
+      setHolderLabel(null);
+      setWhy('elsewhere');
+      setStatus('view_only');
+    } else if (step === 'free') {
+      // This person's own name is never "the holder" here (the 3D room would say "<own name> is editing · Take over").
+      setHolderLabel(null);
+      setWhy(null);
+      setStatus('idle');
+    }
+  }, [status, why, claimSince, otherWindows, windowId]);
+
+  const windowClaim = useMemo<WindowClaim>(() => ({ id: windowId, since: claimSince }), [windowId, claimSince]);
+
+  return {
+    status,
+    lockId,
+    holderLabel,
+    holderHeartbeatAt,
+    acquire,
+    notifyLost,
+    release,
+    why,
+    window: windowClaim,
+    seeWindows,
+    windowsLetGo,
+    steppedBackLate,
+  };
 }

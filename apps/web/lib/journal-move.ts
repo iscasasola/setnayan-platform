@@ -43,6 +43,22 @@ export const JOURNAL_SLUG_RENAMES: Readonly<Record<string, string>> = {
 };
 
 /**
+ * Slugs renamed AFTER the import was applied in production: the source carries the new slug, the import file keeps
+ * the old one (an applied migration is never edited), and the named migration renames the row. Both the old
+ * `/blog/{slug}` and the old `/articles/{slug}` forward to the new address.
+ */
+export const JOURNAL_SLUG_RENAMES_AFTER_IMPORT: Readonly<Record<string, { to: string; migration: string }>> = {
+  // Owner 6 Dec 2026: "never use those lines" — the old address said it too; it only forwards now.
+  'what-zero-commission-means-for-couples': { to: 'how-setnayan-pricing-works-for-hosts', migration: '20271380512189_articles_drop_the_hosts_pay_0_commission_line.sql' },
+};
+
+/** The slug a post had when the import wrote it (the source slug, unless it was renamed after the import). */
+export function journalImportedSlug(slug: string): string {
+  for (const [from, r] of Object.entries(JOURNAL_SLUG_RENAMES_AFTER_IMPORT)) if (r.to === slug) return from;
+  return slug;
+}
+
+/**
  * Every Journal slug as it stands in the source AFTER the 2026-11-17 fixes. Held equal to
  * `ALL_BLOG_ARTICLES.map(a => a.slug)` by `lib/journal-move.test.ts` — add a post there and this list must
  * follow, or the test names the missing slug.
@@ -81,6 +97,7 @@ export const JOURNAL_SLUGS: ReadonlySet<string> = new Set([
   'holiday-proposal-ideas-philippines',
   'holiday-season-supplier-booking-crunch',
   'how-much-do-wedding-suppliers-cost-philippines',
+  'how-setnayan-pricing-works-for-hosts',
   'how-to-ask-someone-to-be-ninong-ninang',
   'how-to-budget-a-philippine-wedding-step-by-step',
   'how-to-choose-a-wedding-caterer-philippines',
@@ -136,7 +153,6 @@ export const JOURNAL_SLUGS: ReadonlySet<string> = new Set([
   'wedding-wet-weather-contingency-plan',
   'what-is-a-same-day-edit-sde-wedding',
   'what-to-do-12-months-before-your-philippine-wedding',
-  'what-zero-commission-means-for-couples',
   'who-pays-for-what-filipino-wedding',
   'why-wedding-planning-should-be-free',
 ]);
@@ -147,7 +163,7 @@ export const JOURNAL_SLUGS: ReadonlySet<string> = new Set([
  * than to a page that would 404.
  */
 export function journalArticleSlug(oldSlug: string): string | null {
-  const renamed = JOURNAL_SLUG_RENAMES[oldSlug];
+  const renamed = JOURNAL_SLUG_RENAMES[oldSlug] ?? JOURNAL_SLUG_RENAMES_AFTER_IMPORT[oldSlug]?.to;
   if (renamed) return renamed;
   return JOURNAL_SLUGS.has(oldSlug) ? oldSlug : null;
 }

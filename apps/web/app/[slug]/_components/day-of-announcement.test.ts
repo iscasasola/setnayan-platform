@@ -31,7 +31,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { announcementStage } from '@/lib/coordinator-broadcasts';
+import { announcementFromOf, announcementLabel, announcementStage } from '@/lib/coordinator-broadcasts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CARD = readFileSync(join(HERE, 'day-of-announcement.tsx'), 'utf8');
@@ -164,9 +164,9 @@ test('announcement · not dismissible, and announced politely', () => {
   );
   assert.match(
     code,
-    /const \[text, setText\] = useState<string \| null>\(body\)/,
-    'The one permitted state is the announcement text itself, as the route ' +
-      'last answered it (EV1: no longer server-rendered — the layout reads no viewer).',
+    /const \[said, setSaid\] = useState<\{ text: string \| null; from: AnnouncementFrom \| null \}>\(\{ text: body, from: fromIn \}\)/,
+    'The one permitted state is the announcement itself — its text and who sent it (walk M1, 9 Dec 2026), as the ' +
+      'route last answered it (EV1: no longer server-rendered — the layout reads no viewer).',
   );
   // role=status + polite: announced without seizing focus. `alert` would
   // interrupt whatever the guest is reading, and this is not an error.
@@ -183,4 +183,19 @@ test('announcement · the coordinator’s words render as TEXT, never as markup'
     'the announcement body is rendered as HTML — it is untrusted human input',
   );
   assert.match(CARD, /\{body\}/);
+});
+
+test('announcement · the card names who sent it — a line the hosts sent is never "From the coordinator" (walk M1)', () => {
+  assert.equal(announcementLabel('live', 'couple'), 'From the hosts');
+  assert.equal(announcementLabel('live', 'coordinator'), 'From the coordinator');
+  assert.equal(announcementLabel('live', 'supplier'), 'For you');
+  assert.equal(announcementLabel('live', null), 'Announcement');
+  assert.equal(announcementLabel('before', 'couple'), 'Announcement');
+  assert.equal(announcementFromOf('couple'), 'couple');
+  assert.equal(announcementFromOf('vendor'), null);
+  // The sender travels from the row to the card: both readers carry it, the card reads it from the answer.
+  assert.match(READ, /from: announcementFromOf\(latest\.senderRole\)/);
+  assert.match(READ, /select\('body, created_at, sender_role'\)/);
+  assert.match(CARD, /announcementFromOf\(answer\.from\)/);
+  assert.ok(!/'From the coordinator'/.test(CARD), 'the card types the coordinator label itself again');
 });

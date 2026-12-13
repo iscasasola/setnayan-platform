@@ -11,6 +11,7 @@ import { runDepositAcknowledgedEffects } from '@/lib/deposit-acknowledged-effect
 // Shared admin gate (require-admin.ts) — identical contract to the local
 // requireAdmin this file used to duplicate (login redirect · Forbidden throw).
 import { requireAdminAction as requireAdmin } from '@/lib/admin/require-admin';
+import { routes } from '@/lib/routes';
 /**
  * /admin/disputes resolution actions (cross-actor audit 2026-06-07).
  *
@@ -486,7 +487,7 @@ export async function settlePaymentDispute(formData: FormData) {
             outcome === 'not_received'
               ? `${body} Your record of it is still on file — send it to ${supplierName} again.`
               : body,
-          relatedUrl: `/dashboard/${eventId}/vendors/${eventVendorId}/workspace?tab=payments`,
+          relatedUrl: `${routes.dashboard.vendors.workspace(eventId, eventVendorId)}?tab=payments`,
         });
       }
     }

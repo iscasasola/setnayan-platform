@@ -17,6 +17,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { legacyRedirectTarget } from '@/lib/legacy-redirects';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const read = (rel: string) => fs.readFileSync(path.join(HERE, rel), 'utf8');
@@ -27,7 +28,8 @@ test('1 · the Booked QR ledger keeps its door — the QR codes page opens it �
   // old /locked-qr address still lands there.
   const gear = read('customers/_components/customers-settings-body.tsx');
   assert.doesNotMatch(gear, /data="customers-gear-booked-qrs"|BOOKED_QRS_HREF/, 'Booked QRs is back in the Clients ⚙');
-  assert.match(read('locked-qr/page.tsx'), /redirect\('\/vendor-dashboard\/invite\?mode=locked&ledger=1#issued'\)/, 'the old Booked QRs address lost the ledger');
+  // The old address is a row of the one redirect list since consolidation Phase 3 (8 Dec 2026), not a stub page.
+  assert.equal(legacyRedirectTarget('/vendor-dashboard/locked-qr'), '/vendor-dashboard/invite?mode=locked&ledger=1#issued', 'the old Booked QRs address lost the ledger');
   const invite = read('invite/page.tsx');
   assert.match(invite, /search\.ledger/, 'the QR codes page no longer opens its ledger on ?ledger=');
 });

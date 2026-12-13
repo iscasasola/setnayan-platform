@@ -84,11 +84,12 @@ test('(1) the record is real pages: each stage draws what it is known to draw to
   assert.equal(noFilm.split(STAGE_WORDS.howWeMet).length - 1, 2, 'the stand-in’s love story and the scene’s');
 
   /* 🧭 THE DAY: the dress code and the reminders are NOT in the day's list, and a guest still meets the reminders
-     (the Day's Welcome) — and the love story's PROSE, because the day's list has no love story scene to stand for it. */
+     (the Day's Welcome). The love story — scene AND prose — leaves the day (owner, the day template, 8 Dec 2026:
+     "Our love story leaves the day's pages"; `SCENES_OFF_THE_DAY`). */
   const day = await of('event', 'guest');
   for (const b of FIXTURE_BLOCKS) assert.ok(day.includes(b.label.replace('&', '&amp;')), `the day’s run of show: ${b.label}`);
   assert.ok(day.includes(STAGE_WORDS.reminder), 'the Day’s Welcome carries the reminders');
-  assert.ok(day.includes(STAGE_WORDS.proseOpening), 'the prose love story is drawn on the day');
+  assert.ok(!day.includes(STAGE_WORDS.proseOpening) && !day.includes(STAGE_WORDS.howWeMet), 'no love story on the day');
   assert.ok(!day.includes(FIXTURE_WORDS.message), 'the note is not the day’s');
 
   /* Post Event: the story, the photos, the note — no dress code, no countdown. */

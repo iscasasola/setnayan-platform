@@ -42,7 +42,7 @@ test('1 · the layout draws the bottom bar outside the content that swaps', () =
 test('2 · the template — what remounts on each tab — wraps only the content and draws no bar', () => {
   const t = read('template.tsx');
   for (const b of BARS) assert.ok(!t.includes(b), `template.tsx draws ${b}: it would remount on every tab press`);
-  assert.match(t, /return <div className="sn-page-enter">\{children\}<\/div>;/, 'the template does more than wrap the content');
+  assert.match(t, /return <PageEnter>\{children\}<\/PageEnter>;/, 'the template does more than wrap the content');
 });
 
 test('3 · the 1280 board adds no read, no bar and no reload', () => {

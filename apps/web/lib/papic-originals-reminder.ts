@@ -11,6 +11,7 @@ import {
   originalsReminderBody,
   originalsReminderTitle,
 } from '@/lib/papic-originals-reminder-core';
+import { routes } from '@/lib/routes';
 
 /**
  * 📸 The photo rule's in-app reminders (owner 2026-11-03): day 60 / 80 / 89 after the event's last day, to every host
@@ -112,7 +113,7 @@ export async function runPapicOriginalsReminders(nowMs: number = Date.now()): Pr
           type: 'papic_originals_reminder',
           title: originalsReminderTitle(due),
           body: originalsReminderBody(name),
-          relatedUrl: `/dashboard/${ev.event_id}/memories`,
+          relatedUrl: routes.dashboard.memories(ev.event_id),
           eventId: ev.event_id,
         });
         sent += 1;

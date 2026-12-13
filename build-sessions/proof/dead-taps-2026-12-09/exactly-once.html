@@ -1,0 +1,187 @@
+<!doctype html><html><head><meta name="viewport" content="width=device-width"><style>
+body{margin:0;font:16px sans-serif} main{view-transition-name:pg;min-height:100vh;padding:10px;box-sizing:border-box}
+.t{display:block;box-sizing:border-box;width:300px;height:70px;margin:10px 0;border:1px solid #888;line-height:70px;text-align:center}
+::view-transition-old(pg){animation:800ms both so} ::view-transition-new(pg){animation:800ms both si}
+@keyframes so{to{transform:translateX(-100%)}} @keyframes si{from{transform:translateX(100%)}}
+</style></head><body><main>
+<a class="t" id="link" href="#x">link</a>
+<form id="f"><button class="t" id="submit" type="submit">submit</button></form>
+<label class="t" id="tog"><input type="checkbox" id="cb"> toggle</label>
+<button class="t" id="sheet" type="button">open sheet</button>
+<dialog id="dlg">sheet <button id="close">close</button></dialog>
+</main>
+<script>
+/* Bundled copy of apps/web/lib/press-cuts-through-a-slide.ts (esbuild, 9 Dec 2026). */
+"use strict";
+"use strict";
+var PressCut = (() => {
+  var __defProp = Object.defineProperty;
+  var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+  var __getOwnPropNames = Object.getOwnPropertyNames;
+  var __hasOwnProp = Object.prototype.hasOwnProperty;
+  var __export = (target, all) => {
+    for (var name in all)
+      __defProp(target, name, { get: all[name], enumerable: true });
+  };
+  var __copyProps = (to, from, except, desc) => {
+    if (from && typeof from === "object" || typeof from === "function") {
+      for (let key of __getOwnPropNames(from))
+        if (!__hasOwnProp.call(to, key) && key !== except)
+          __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+    }
+    return to;
+  };
+  var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
+
+  // ../../../../../../../Users/icecasasola/Documents/Claude/Projects/setnayan-platform/.claude/worktrees/xenodochial-cohen-971bc1/apps/web/lib/press-cuts-through-a-slide.ts
+  var press_cuts_through_a_slide_exports = {};
+  __export(press_cuts_through_a_slide_exports, {
+    RETARGET_WAIT_MS: () => RETARGET_WAIT_MS,
+    SKIP_NOISE_MS: () => SKIP_NOISE_MS,
+    TAP_HOLD_MS: () => TAP_HOLD_MS,
+    TAP_SLOP_PX: () => TAP_SLOP_PX,
+    installPressCutsThroughSlides: () => installPressCutsThroughSlides,
+    isReaimedClick: () => isReaimedClick,
+    isSkippedSlideRejection: () => isSkippedSlideRejection,
+    rememberSlides: () => rememberSlides,
+    retargetFor: () => retargetFor,
+    skipRunningSlide: () => skipRunningSlide,
+    slideRunning: () => slideRunning,
+    wasATap: () => wasATap
+  });
+  var RETARGET_WAIT_MS = 1500;
+  var TAP_HOLD_MS = 500;
+  var TAP_SLOP_PX = 10;
+  var SKIP_NOISE_MS = 3e3;
+  function isSkippedSlideRejection(reason) {
+    if (!reason || typeof reason !== "object") return false;
+    const r = reason;
+    return r.name === "AbortError" && typeof r.message === "string" && /skip/i.test(r.message);
+  }
+  function slideRunning(doc) {
+    if (doc.activeViewTransition) return true;
+    try {
+      return doc.documentElement.matches(":active-view-transition");
+    } catch {
+      return false;
+    }
+  }
+  function skipRunningSlide(doc, remembered = null) {
+    const running = doc.activeViewTransition ?? remembered;
+    if (!running) return false;
+    running.skipTransition();
+    return true;
+  }
+  function rememberSlides(doc) {
+    const own = doc.startViewTransition;
+    if ("activeViewTransition" in doc || typeof own !== "function") return { running: () => null, undo: () => {
+    } };
+    let last = null;
+    const passThrough = function(...args) {
+      const t = own.apply(this, args);
+      last = t;
+      const drop = () => {
+        if (last === t) last = null;
+      };
+      t.finished.then(drop, drop);
+      return t;
+    };
+    doc.startViewTransition = passThrough;
+    return {
+      running: () => last,
+      undo: () => {
+        if (doc.startViewTransition === passThrough) doc.startViewTransition = own;
+      }
+    };
+  }
+  function retargetFor(hit, doc) {
+    if (!hit || hit === doc.documentElement || hit === doc.body) return null;
+    return hit;
+  }
+  var REAIMED = /* @__PURE__ */ new WeakSet();
+  function isReaimedClick(e) {
+    return REAIMED.has(e);
+  }
+  function reaimClick(win, el, init) {
+    el.closest('input, textarea, select, [contenteditable="true"]')?.focus();
+    const click = new win.MouseEvent("click", init);
+    REAIMED.add(click);
+    el.dispatchEvent(click);
+  }
+  function wasATap(press, click) {
+    return click.at - press.at <= TAP_HOLD_MS && Math.hypot(click.x - press.x, click.y - press.y) <= TAP_SLOP_PX;
+  }
+  function installPressCutsThroughSlides(win) {
+    const doc = win.document;
+    if (typeof doc.startViewTransition !== "function") return () => {
+    };
+    const slides = rememberSlides(doc);
+    let cut = null;
+    let skippedAt = -Infinity;
+    const onPointerDown = (e) => {
+      if (!slideRunning(doc) && !slides.running()) return;
+      skippedAt = win.performance.now();
+      skipRunningSlide(doc, slides.running());
+      cut = { x: e.clientX, y: e.clientY, at: e.timeStamp };
+    };
+    const onRejection = (e) => {
+      if (win.performance.now() - skippedAt > SKIP_NOISE_MS || !isSkippedSlideRejection(e.reason)) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    };
+    const onClick = (e) => {
+      const c = cut;
+      if (!c) return;
+      cut = null;
+      if (e.target !== doc.documentElement && e.target !== doc.body) return;
+      if (!e.isTrusted || e.detail === 0 || REAIMED.has(e)) return;
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      if (!wasATap(c, { x: e.clientX, y: e.clientY, at: e.timeStamp })) return;
+      const init = {
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+        view: win,
+        clientX: e.clientX,
+        clientY: e.clientY,
+        screenX: e.screenX,
+        screenY: e.screenY,
+        button: 0,
+        detail: e.detail
+      };
+      const started = win.performance.now();
+      const give = () => {
+        if (slideRunning(doc) && win.performance.now() - started < RETARGET_WAIT_MS) {
+          win.requestAnimationFrame(give);
+          return;
+        }
+        const el = retargetFor(doc.elementFromPoint(c.x, c.y), doc);
+        if (el) reaimClick(win, el, init);
+      };
+      win.requestAnimationFrame(give);
+    };
+    win.addEventListener("pointerdown", onPointerDown, true);
+    win.addEventListener("click", onClick, true);
+    win.addEventListener("unhandledrejection", onRejection, true);
+    return () => {
+      win.removeEventListener("pointerdown", onPointerDown, true);
+      win.removeEventListener("click", onClick, true);
+      win.removeEventListener("unhandledrejection", onRejection, true);
+      slides.undo();
+    };
+  }
+  return __toCommonJS(press_cuts_through_a_slide_exports);
+})();
+
+</script>
+<script>
+window.counts={};const inc=k=>window.counts[k]=(window.counts[k]||0)+1;
+addEventListener('hashchange',()=>inc('link'));
+document.getElementById('f').addEventListener('submit',e=>{e.preventDefault();inc('submit')});
+document.getElementById('cb').addEventListener('change',()=>inc('toggle'));
+document.getElementById('sheet').addEventListener('click',()=>{inc('sheet');document.getElementById('dlg').show();});
+window.reset=()=>{window.counts={};history.replaceState(null,'',location.pathname);document.getElementById('cb').checked=false;document.getElementById('dlg').close();};
+window.slide=(hold)=>{ if(matchMedia('(prefers-reduced-motion: reduce)').matches) return 'reduced: no slide'; document.startViewTransition(()=>new Promise(r=>setTimeout(r,hold))); return 'sliding'; };
+window.fixOn=()=>{ if(!window.__u) window.__u=PressCut.installPressCutsThroughSlides(window); };
+</script></body></html>

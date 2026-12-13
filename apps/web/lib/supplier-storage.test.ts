@@ -51,13 +51,15 @@ const GB = 1_000_000_000;
 const MB = 1_000_000;
 
 // ── 1 · the numbers ────────────────────────────────────────────────────────
-test('the owner’s numbers (2026-11-23 SUPPLIER SIZES FIXED): Free 50 MB · Verified 1 GB · Plus 50 GB · Pro 256 GB · Ultra 1 TB', () => {
+test('the owner’s numbers (2026-11-23 SUPPLIER SIZES FIXED; 2026-12-09 SUPPLIER PRO = 250 GB, ULTRA = 750 GB): Free 50 MB · Verified 1 GB · Plus 50 GB · Pro 250 GB · Ultra 750 GB', () => {
   assert.equal(STORAGE_GB, GB, 'a storage GB is the decimal GB the supplier reads');
   assert.equal(TIER_CAPS.free.storageBytes, 50 * MB, 'owner 23 Nov: "free should only be 50 clients compressed photos"');
   assert.equal(TIER_CAPS.verified.storageBytes, 1 * GB, 'owner 23 Nov: Verified 1 GB');
   assert.equal(TIER_CAPS.solo.storageBytes, 50 * GB, 'owner 23 Nov: Plus 50 GB');
-  assert.equal(TIER_CAPS.pro.storageBytes, 256 * GB, 'owner 23 Nov: "Pro is 256Gb"');
-  assert.equal(TIER_CAPS.enterprise.storageBytes, 1000 * GB);
+  assert.equal(TIER_CAPS.pro.storageBytes, 250 * GB, 'owner 9 Dec: "make pro 250Gb"');
+  assert.notEqual(TIER_CAPS.pro.storageBytes, 256 * GB, 'Pro is no longer 256 GB');
+  assert.equal(TIER_CAPS.enterprise.storageBytes, 750 * GB, 'owner 8 Dec: "Ultra same price. make it 750Gb"');
+  assert.notEqual(TIER_CAPS.enterprise.storageBytes, 1000 * GB, 'Ultra is no longer 1 TB (R2 price rise breaks the 30% rule at 1 TB)');
 });
 
 test('storageAllowanceBytes reads TIER_CAPS for every plan — and an unknown plan reads as Free', () => {
@@ -81,8 +83,8 @@ test('“What <plan> gives you” names each plan’s storage from the table', (
   assert.equal(line('free'), '50 MB');
   assert.equal(line('verified'), '1 GB');
   assert.equal(line('solo'), '50 GB');
-  assert.equal(line('pro'), '256 GB');
-  assert.equal(line('enterprise'), '1 TB');
+  assert.equal(line('pro'), '250 GB');
+  assert.equal(line('enterprise'), '750 GB');
 });
 
 // ── 2 · the refusal ────────────────────────────────────────────────────────
@@ -90,7 +92,8 @@ test('storageFits: up to the allowance fits, one byte past does not — on every
   assert.equal(storageFits('solo', 49 * GB, GB), true, 'exactly 50 GB fits');
   assert.equal(storageFits('solo', 49 * GB, GB + 1), false);
   assert.equal(storageFits('pro', 255.9 * GB, 0.2 * GB), false);
-  assert.equal(storageFits('enterprise', 999 * GB, GB), true);
+  assert.equal(storageFits('enterprise', 749 * GB, GB), true, 'exactly 750 GB fits');
+  assert.equal(storageFits('enterprise', 749 * GB, GB + 1), false, 'one byte past 750 GB does not');
   assert.equal(storageFits('free', 25 * MB, 25 * MB), true, 'exactly 50 MB fits');
   assert.equal(storageFits('free', 25 * MB, 25 * MB + 1), false);
   assert.equal(storageFits('verified', 1 * GB, 1), false);
@@ -99,14 +102,14 @@ test('storageFits: up to the allowance fits, one byte past does not — on every
 test('the refusal names the plan, what is left, the way to make room and the next plan up — and touches nothing', () => {
   const m = storageFullMessage('solo', 49.9 * GB, 200_000_000);
   assert.match(m, /This file is 200 MB, and your Plus plan has 100 MB of its 50 GB left\./);
-  assert.match(m, /Remove files from an event to make room or move to Pro: every business tool, no limit on services, people or branches, and 256 GB\./);
+  assert.match(m, /Remove files from an event to make room or move to Pro: every business tool, no limit on services, people or branches, and 250 GB\./);
   assert.match(m, /Nothing you stored was changed\./);
-  const full = storageFullMessage('pro', 256 * GB, 1_000_000);
-  assert.match(full, /Your Pro plan’s 256 GB of storage is full\./);
-  assert.match(full, /move to Ultra: every business tool, no limit on services, people or branches, and 1 TB/);
+  const full = storageFullMessage('pro', 250 * GB, 1_000_000);
+  assert.match(full, /Your Pro plan’s 250 GB of storage is full\./);
+  assert.match(full, /move to Ultra: every business tool, no limit on services, people or branches, and 750 GB/);
   // Ultra has no plan above it, and there are no packs: no "move to", never an invented offer.
-  const ultra = storageFullMessage('enterprise', 1000 * GB, 1_000_000);
-  assert.match(ultra, /Your Ultra plan’s 1 TB of storage is full\. Remove files from an event to make room\./);
+  const ultra = storageFullMessage('enterprise', 750 * GB, 1_000_000);
+  assert.match(ultra, /Your Ultra plan’s 750 GB of storage is full\. Remove files from an event to make room\./);
   assert.doesNotMatch(ultra, /move to/);
   // A full FREE shop is offered Get verified, not a paid plan (DECISION_LOG "SUPPLIER SIZES FIXED (FINAL)": "Full Free →
   // Get verified"). Its next PAID size is still Plus — Verified is earned by verifying, never "moved to".
@@ -259,8 +262,8 @@ test('a failed read refuses the upload (fail closed) — a cap that waves files 
 
 test('the Plan’s Storage row: “X of Y used”, full, over — and a failed read says so instead of 0', () => {
   assert.equal(storageRowLine('solo', { status: 'ok', bytes: 1_240_000_000 }), '1.2 GB of 50 GB used');
-  assert.equal(storageRowLine('pro', { status: 'ok', bytes: 0 }), '0 MB of 256 GB used');
-  assert.equal(storageRowLine('pro', { status: 'ok', bytes: 800_000_000 }), '800 MB of 256 GB used');
+  assert.equal(storageRowLine('pro', { status: 'ok', bytes: 0 }), '0 MB of 250 GB used');
+  assert.equal(storageRowLine('pro', { status: 'ok', bytes: 800_000_000 }), '800 MB of 250 GB used');
   assert.equal(storageRowLine('verified', { status: 'ok', bytes: 1 * GB }), '1 GB of 1 GB used · full');
   assert.equal(storageRowLine('free', { status: 'ok', bytes: 1.5 * GB }), '1.5 GB of 50 MB used · over — new files wait for room');
   assert.equal(storageRowLine('enterprise', { status: 'unread' }), STORAGE_UNREAD);
@@ -304,8 +307,8 @@ test('a plan reads its account features WITH its size — never the size alone',
   assert.equal(planSummaryWords('free'), 'run your own clients, 1 live service, just you, main shop only, and 50 MB');
   assert.equal(planSummaryWords('verified'), 'on the marketplace with the basics, 3 live services, just you, main shop only, and 1 GB');
   assert.equal(planSummaryWords('solo'), `every business tool, ${TIER_CAPS.solo.serviceCardsTotal} live services, you and ${TIER_CAPS.solo.agentAccounts} more, main shop only, and 50 GB`);
-  assert.equal(planSummaryWords('pro'), 'every business tool, no limit on services, people or branches, and 256 GB');
-  assert.equal(planSummaryWords('enterprise'), 'every business tool, no limit on services, people or branches, and 1 TB');
+  assert.equal(planSummaryWords('pro'), 'every business tool, no limit on services, people or branches, and 250 GB');
+  assert.equal(planSummaryWords('enterprise'), 'every business tool, no limit on services, people or branches, and 750 GB');
   for (const p of VENDOR_TIERS) assert.doesNotMatch(planSummaryWords(p), /Infinity|—|NaN/, p);
   assert.deepEqual(VENDOR_TIERS.map(planRole), ['Free', 'Verified', 'The starter business', 'The growing business', 'The big studio']);
   // Every surface that shows a paid plan reads the one line — none prints its size alone.

@@ -11,6 +11,7 @@ import { useLastSeenScope } from '@/app/_components/last-seen/last-seen-scope';
 import { PickSheetContext, pickOpensAsSheet } from '../../../website/editor/_components/pick-menu-place';
 import { OverlayBackdrop } from '@/app/_components/overlay-backdrop';
 import { usePopupBehind } from '@/lib/use-popup-behind';
+import { SHEET_LABEL } from '@/app/_components/sheet-groups';
 
 /**
  * 🎨 THE COLOUR PICKER — THE ONE (owner 2026-10-06, DECISION_LOG "AUTO PALETTE BESIDE SAVED — AND A
@@ -183,7 +184,7 @@ export function ColourPickerBody({
       {job ? <p className="-mt-1 text-[12px] text-ink/70">{job}</p> : null}
       {read ? (
         <div className="flex flex-col gap-1">
-          <p className={SHELF}>Against the background</p>
+          <p className={SHEET_LABEL}>Against the background</p>
           <div className="flex min-h-9 items-center gap-3 px-1" role="status" data-picker-against={read.grade}>
             <span aria-hidden className="h-7 w-7 shrink-0 rounded-full ring-1 ring-inset ring-ink/15" style={{ background: readsOn ?? undefined }} />
             <small className="min-w-0 flex-1 text-[12.5px] text-ink/70">{read.words}</small>
@@ -199,7 +200,7 @@ export function ColourPickerBody({
       ) : null}
       {suggest.board.length > 0 ? (
         <div className="flex flex-col gap-1">
-          <p className={SHELF}>Your Mood Board</p>
+          <p className={SHEET_LABEL}>Your Mood Board</p>
           <div className="grid grid-cols-5 gap-1" data-picker-palette="">
             {suggest.board.map(dot)}
           </div>
@@ -207,14 +208,14 @@ export function ColourPickerBody({
       ) : null}
       {suggest.recent.length > 0 ? (
         <div className="flex flex-col gap-1">
-          <p className={SHELF}>Recently used</p>
+          <p className={SHEET_LABEL}>Recently used</p>
           <div className="grid grid-cols-5 gap-1" data-picker-recent="">
             {suggest.recent.map(dot)}
           </div>
         </div>
       ) : null}
       <div className="flex flex-col gap-1.5">
-        <p className={SHELF}>Custom</p>
+        <p className={SHEET_LABEL}>Custom</p>
         <div className="flex items-center gap-2" data-picker-custom="">
           {/* 📱 THE WHEEL IS THE INPUT ITSELF — the 44 px tap target, never an invisible input inside a label, so
               iPhone Safari opens its own colour picker on the tap. The ring is the wheel; the dot in it is the colour picked. */}
@@ -295,7 +296,6 @@ export function ColourPickerBody({
 }
 
 /** A shelf's heading. */
-const SHELF = 'text-[12px] font-semibold uppercase tracking-[0.08em] text-ink/70';
 
 /**
  * ▁ Studio's pop-ups — the new Maker's ONE bottom sheet on a phone (the shell's

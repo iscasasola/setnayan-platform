@@ -170,7 +170,7 @@ test('(1) one source, two doors: Studio › RSVP and the stage’s form draw the
 /* ── (2) each row is its kind ─────────────────────────────────────────── */
 
 test('(2) each row is its kind: a pill selector, typed pills with Start from ▾ and the quiet reset — no box, no native field, no switch, no Save', async () => {
-  const { PILL_ON_CLASS } = await import(`../${PILL}`);
+  const { PILL_PICKED_CLASS } = await import(`../${PILL}`);
   const { FORM_PILL_WIDTH } = await import(`../${ROW}`);
   const empty = await panel({ studio: true });
   // HOW GUESTS ANSWER — the pill selector: two named things, the stored one in the "on" look, its ⓘ beside the name.
@@ -178,7 +178,9 @@ test('(2) each row is its kind: a pill selector, typed pills with Start from ▾
   assert.match(answer, /aria-label="About How guests answer"/);
   assert.match(answer, /<div role="group" aria-label="How guests answer" data-pill-selector="rsvp-answer"/);
   const onClass = (/<button type="button" aria-pressed="true" class="([^"]*)" data-seg="all"/.exec(answer)?.[1] ?? '').split(' ');
-  for (const cls of PILL_ON_CLASS.split(' ')) assert.ok(onClass.includes(cls), `the picked answer is not in the "on" look (${cls})`);
+  /* 🔁 RE-AIMED 2026-12-10 (owner, "ONE ORANGE PER SCREEN"): the picked look is the white thumb, never the accent. */
+  for (const cls of PILL_PICKED_CLASS.split(' ')) assert.ok(onClass.includes(cls), `the picked answer is not in the "on" look (${cls})`);
+  assert.ok(!onClass.includes('bg-sn-accent'), 'the picked answer wears the accent');
   // THE WORDS, none written yet — each pill reads the words the page uses by itself, in grey; nothing to reset.
   assert.match(empty, /data-rsvp-word-field="attending" data-form-row="word-attending" data-form-row-kind="typed"/);
   assert.match(empty, /data-form-row-pill="typed" aria-label="Yes answer: not set yet\. Tap to change"[^>]*>(?:<span[^>]*text-ink\/45[^>]*>)<span>Joyfully accepts<\/span>/, 'an unwritten answer does not read the page’s own words');

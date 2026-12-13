@@ -967,7 +967,7 @@ function ChapterTimeline({
 
 // Creator "influence" — partnered vendors (accepted discount collabs), an
 // aggregate social-proof strip. Public + terms-free: it shows WHO the creator
-// has partnered with (name/logo → the vendor's 0%-commission public page), never
+// has partnered with (name/logo → the vendor's public page), never
 // the discount terms or the offer graph. Bookings-driven ROI is P2/P3.
 function CreatorInfluence({ vendors }: { vendors: CreatorInfluenceVendor[] }) {
   return (

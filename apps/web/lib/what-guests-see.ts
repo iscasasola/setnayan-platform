@@ -146,6 +146,14 @@ export const DAY_WELCOME_SCENES: readonly WidgetType[] = ['dress_code', 'what_to
 export const SCENES_RETIRED_ON_THE_DAY: readonly WidgetType[] = ['countdown'];
 
 /**
+ * 💌 THE SCENES THAT LEAVE THE DAY'S PAGES (owner 8 Dec 2026, the day template — answer "Our love story leaves the
+ * day's pages"). On The Day a guest reads what is happening now; the love story is the invitation's. Refused on The
+ * Day whatever the couple stores — no list entry and no prose stand-in — so the Maker shows a dash, never a box that
+ * draws nothing. It is back after the day (Post Event keeps its own rule).
+ */
+export const SCENES_OFF_THE_DAY: readonly WidgetType[] = ['our_love_story'];
+
+/**
  * 🪪 SCENES NO READER'S PAGE DRAWS ANY MORE — on any stage, whatever the couple stores (owner 2026-10-24, on cale-ice ›
  * Details as a guest: "why do we have this details… isn't this a dupe?"). The Event Details card repeated facts that
  * each have ONE home: the guest's role and side are Me's, the date and the venues are the Venues scene's and Me's
@@ -184,6 +192,7 @@ export function whyNotInStageList(row: ChoiceRow, facts: Pick<StageFacts, 'stage
   if (!sceneMeetsGuestsOn(row, facts.stage)) return 'sceneMeetsGuestsOn';
   if (!isTerminalRenderable(resolveWidgetTerminalState(t, facts.stage))) return 'resolveWidgetTerminalState';
   if (facts.stage === 'event' && SCENES_RETIRED_ON_THE_DAY.includes(t)) return 'SCENES_RETIRED_ON_THE_DAY';
+  if (facts.stage === 'event' && SCENES_OFF_THE_DAY.includes(t)) return 'SCENES_OFF_THE_DAY';
   if (facts.stage === 'event' && DAY_WELCOME_SCENES.includes(t)) return 'DAY_WELCOME_SCENES';
   if (facts.film && t === 'our_photos') return 'stdShows';
   if (facts.reader === 'anonymous' && !PUBLIC_WIDGET_ALLOWLIST.includes(t)) return 'PUBLIC_WIDGET_ALLOWLIST';
@@ -208,6 +217,7 @@ export function sceneInStageList(row: InvitationWidgetRow, shownToday: boolean, 
     if (facts.openBrowse && !hasContent(row.widget_type, facts.content)) return false;
     return true;
   }
+  if (facts.stage === 'event' && SCENES_OFF_THE_DAY.includes(row.widget_type)) return false;
   return shownToday && widgetInPhase(row.widget_type, facts.stage) && !(facts.film && row.widget_type === 'our_photos');
 }
 
@@ -323,6 +333,7 @@ const NOT_POSSIBLE_WHY: Record<string, string> = {
   sceneMeetsGuestsOn: 'A Post Event scene — it can only be on Post Event.',
   resolveWidgetTerminalState: 'Retired after the day.',
   SCENES_RETIRED_ON_THE_DAY: 'The countdown ends on the day.',
+  SCENES_OFF_THE_DAY: 'On the day, guests see what is happening now.',
   PUBLIC_WIDGET_ALLOWLIST: "Only on each guest's own link.",
   'weddingOnlyParts.love_story': 'Not part of this kind of event.',
   solemn: 'Not shown for this kind of event.',
@@ -368,7 +379,7 @@ function verdictFor(row: InvitationWidgetRow, input: GuestsSeeInput): Omit<Scene
     if (choice !== false && content[type] !== false) offList = 'day';
   } else if (type === 'our_photos' && film) {
     if (choice !== false && content[type] !== false) offList = 'film';
-  } else if (type === 'our_love_story' && !inList && refusal === null) {
+  } else if (type === 'our_love_story' && !inList && refusal === null && !(stage === 'event' && SCENES_OFF_THE_DAY.includes(type))) {
     if (choice !== false && content[type] !== false) offList = 'prose';
   }
 

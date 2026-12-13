@@ -95,7 +95,9 @@ test('premise: the resolver finds the doorway and the shell where they are', () 
   // 🔄 18 Nov 2026 (owner "unify home and discover"): `/` sits under the (hub) layout, which draws the account bar and the
   // app top bar for a member (and nothing for a stranger — the front door is drawn by the page then). So `/` is in it.
   assert.equal(landsInShell('/').ok, true, landsInShell('/').why);
-  assert.equal(landsInShell('/dashboard/people').ok, true, landsInShell('/dashboard/people').why);
+  // 🔄 8 Dec 2026: probed on /dashboard/notifications — /dashboard/people is no longer a page (it is a row in
+  // lib/legacy-redirects.ts that forwards to Home), so it would resolve to the [eventId] page instead.
+  assert.equal(landsInShell('/dashboard/notifications').ok, true, landsInShell('/dashboard/notifications').why);
 });
 
 test('1 · the shell results page is a page of the account shell', () => {

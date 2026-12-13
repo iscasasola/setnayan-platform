@@ -2,6 +2,7 @@ import 'server-only';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { runClaimedJob, DAILY_GAP_MS } from '@/lib/periodic-jobs';
 import { emitNotification } from '@/lib/notification-emit';
+import { routes } from '@/lib/routes';
 
 /**
  * THE 3-DAY DELETION-REQUEST REMINDER — one pass, cron-free.
@@ -83,7 +84,7 @@ export async function runDeletionRequestNudgeSweep(): Promise<{ nudged: number }
           type: 'deletion_request_nudge',
           title: `${who} is still waiting on your answer`,
           body: `${who} asked whether you agree to removing their event and has not heard back from you. Nothing is removed until you answer.`,
-          relatedUrl: '/vendor-dashboard',
+          relatedUrl: routes.vendorDashboard.index(),
           eventId: r.event_id,
         });
       } catch (e) {

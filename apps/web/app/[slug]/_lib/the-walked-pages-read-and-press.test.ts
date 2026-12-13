@@ -95,9 +95,7 @@ const READ: Array<[string, string]> = [
   ['everyone/page.tsx', 'The entourage hasn&rsquo;t been shared yet.'],
   ['everyone/page.tsx', 'No one else has said yes yet.'],
   ['everyone/page.tsx', 'The rest of the guest list is for invited guests.'],
-  ['everyone/page.tsx', 'Back to the invitation'],
   ['seat/page.tsx', '{body}</p>'],
-  ['find-my-table/page.tsx', '{body}</p>'],
   // (`hub/page.tsx`'s seat line left 20 Nov 2026 — one bar per stage: /hub draws nothing, it redirects to the event
   // page's tab, `dayHubLanding`.)
   // 2026-10-12 · the rest of N22 as the live re-walk of d2e38b7 listed it (and what the 375×812 sweep found beside it).
@@ -113,15 +111,13 @@ const READ: Array<[string, string]> = [
   ['_components/event-setnayan-mark.tsx', '>Setnayan</span>'],
   ['seat/page.tsx', 'Scanning your'],
   ['seat/page.tsx', 'See you soon.</p>'],
-  ['find-my-table/page.tsx', ' />\n      </footer>\n      <RoomFooter'],
   ['pabuya/page.tsx', 'Shared on Setnayan'],
   ['_components/save-to-account.tsx', 'Use my email instead'],
 ];
 
 const PRESS: Array<[string, string]> = [
-  ['everyone/page.tsx', 'Back to the invitation'],
-  ['seat/page.tsx', 'Back to your invitation'],
-  ['find-my-table/page.tsx', 'Back to your invitation'],
+  // (everyone's and seat's way back left 6 Dec 2026: both are now the shared `OpenMyInvitation` ActionButton, 44px by
+  // construction; find-my-table's page is gone — it forwards to find-seat, lib/legacy-redirects.ts.)
   ['find-seat/page.tsx', 'Back to the invitation\n      </SeatBackLink>'],
   ['venue/page.tsx', '← Back to the invitation'],
   // 2026-10-12 · the rest of N23 as the live re-walk of d2e38b7 listed it.

@@ -1,3 +1,4 @@
+import { routes } from '@/lib/routes';
 /**
  * 🔗 A SUPPLIER WHO JOINED FROM A COUPLE'S LINK IS TOLD THE COUPLE MUST APPROVE — AND WHEN THEY DO
  * (supplier gate audit G3, 2026-11-02; owner "THE MINIMUM TO LET SUPPLIERS IN" — "Onboarding via QR/link created by a
@@ -41,11 +42,11 @@ export function claimAnswerNotice(args: {
     ? {
         title: `${who} let you in`,
         body: 'You are on their event now. Open it to see your day.',
-        relatedUrl: `/vendor-dashboard/clients/${args.eventId}`,
+        relatedUrl: routes.vendorDashboard.clients.detail(args.eventId),
       }
     : {
         title: `${who} did not let you in`,
         body: 'They declined the link you joined from. If that was a mistake, ask them to send it again.',
-        relatedUrl: '/vendor-dashboard',
+        relatedUrl: routes.vendorDashboard.index(),
       };
 }

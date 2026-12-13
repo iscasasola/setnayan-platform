@@ -50,6 +50,7 @@ import type { EventDecisionSummary } from './event-decisions';
 import { formatCount } from './format-number';
 import { FULL_COHOST_SEAT_KINDS, seatIsFullCohost } from './guest-access';
 import { levelOf, type LevelledPermissions } from './coordinator-access-level';
+import { routes } from '@/lib/routes';
 
 /** The coordinator's seat — the one role this door is for (owner 2026-10-07: "Same as User Host of the event"). */
 export const COORDINATOR_SEAT_ROLE = 'wedding_planner_external';
@@ -264,8 +265,8 @@ export function eventYouRunOf(row: CoordinatorSeatRow, todayIso: string): EventY
       created_at: ev.created_at ?? null,
     },
     href: `/dashboard/${ev.event_id}`,
-    chatsHref: `/vendor-dashboard/clients/${ev.event_id}?tab=chat`,
-    hubHref: `/dashboard/${ev.event_id}/launch`,
+    chatsHref: `${routes.vendorDashboard.clients.detail(ev.event_id)}?tab=chat`,
+    hubHref: routes.dashboard.launch(ev.event_id),
     rank,
     date: ev.event_date,
   };

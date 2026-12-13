@@ -41,6 +41,7 @@ import {
 import { DEFAULT_EVENT_TZ } from '@/lib/schedule';
 import { formatCount } from '@/lib/format-number';
 import { Tip } from './day-ui';
+import { SheetGroup } from '@/app/_components/sheet-groups';
 
 const SENDER: Record<BroadcastSenderRole, string> = {
   couple: 'The couple',
@@ -87,15 +88,19 @@ export function AnnounceButton({
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
-  const [pending, startTransition] = useTransition();
+  // 📣 M5 (walk #8925, 9 Dec): the press follows the send's own answer, not a transition — a transition's pending
+  // waits for the schedule page Next re-draws in the same response, so "Announcing…" outlived the saved row by seconds.
+  const [announcing, setAnnouncing] = useState(false);
   const whenLine = isEventDay
     ? 'Guests see it at the top of their Event Hub right away.'
     : 'Guests see your latest announcement at the top of their Event Hub right away, and it stays there through the day.';
 
   function send() {
+    if (announcing) return;
     setError(null);
     setSent(false);
-    startTransition(async () => {
+    setAnnouncing(true);
+    void (async () => {
       const fd = new FormData();
       fd.set('event_id', eventId);
       fd.set('body', text);
@@ -107,18 +112,20 @@ export function AnnounceButton({
       try {
         result = await sendCoordinatorBroadcast(fd);
       } catch {
+        setAnnouncing(false);
         setError(ANNOUNCE_NOT_CONFIRMED);
         // one-render: keep (after-failure) — a send that never answered revalidated nothing here; re-read whether it went.
         router.refresh();
         return;
       }
+      setAnnouncing(false);
       if (result.ok) {
         setText('');
         setSent(true);
       } else {
         setError(result.error);
       }
-    });
+    })();
   }
 
   return (
@@ -178,23 +185,23 @@ export function AnnounceButton({
               tone="brand"
               main
               icon={Send}
-              label={pending ? 'Announcing…' : 'Announce'}
+              label={announcing ? 'Announcing…' : 'Announce'}
               onClick={send}
-              waiting={pending}
-              disabled={!pending && text.trim().length === 0}
+              waiting={announcing}
+              disabled={!announcing && text.trim().length === 0}
             />
           </div>
 
           {release ? <ReleaseRow eventId={eventId} release={release} /> : null}
 
-          <div className="pt-2">
-            <p className="text-xs font-semibold uppercase tracking-wide text-[color:var(--m-slate-2)]">Latest</p>
+          <div>
+            <SheetGroup name="Latest" />
             {recent === null ? (
               <p className="mt-2 text-sm text-[color:var(--m-slate-2)]">
                 We couldn’t load your recent announcements right now. Refresh in a moment.
               </p>
             ) : recent.length === 0 ? (
-              <p className="mt-2 text-sm text-[color:var(--m-slate-2)]">Nothing announced yet.</p>
+              null
             ) : (
               <ul className="mt-1 divide-y divide-[color:var(--m-line)]">
                 {recent.map((b) => (

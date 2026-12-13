@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { usePageArrived } from '@/lib/page-arrival';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { Notice } from '@/app/_components/notices/notices';
@@ -47,6 +48,8 @@ export function GiftMoments({ url }: { url: string }) {
   const [queueIndex, setQueueIndex] = useState(0);
   const [queueTotal, setQueueTotal] = useState(0);
   const [showing, setShowing] = useState<Showing | null>(null);
+  // A moment that plays by itself waits for the page to have ARRIVED (lib/page-arrival.ts) — never over its entrance.
+  const arrived = usePageArrived();
 
   // 1 · the gifts, after the page has drawn.
   useEffect(() => {
@@ -93,11 +96,11 @@ export function GiftMoments({ url }: { url: string }) {
 
   // Show the next in the queue when nothing is up.
   useEffect(() => {
-    if (showing || queueIndex >= queue.length) return;
+    if (!arrived || showing || queueIndex >= queue.length) return;
     const v = queue[queueIndex]!;
     setShowing({ view: v, counter: queueCounter(queueIndex, queueTotal), startOpen: opened.has(v.key), fromQueue: true });
     markSeen(v);
-  }, [showing, queue, queueIndex, queueTotal, opened, markSeen]);
+  }, [arrived, showing, queue, queueIndex, queueTotal, opened, markSeen]);
 
   const later = useCallback(() => {
     setShowing((cur) => {

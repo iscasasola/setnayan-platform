@@ -62,8 +62,12 @@ test('a reply dropdown\'s every answer is picked, even the ones that read like a
 test('every error boundary heading in the app is recognised as the error screen', () => {
   for (const file of ['app/error.tsx', 'app/global-error.tsx', 'app/vendor-dashboard/error.tsx', 'app/dashboard/[eventId]/seating/error.tsx']) {
     const src = readFileSync(join(process.cwd(), file), 'utf8').replace(/&rsquo;/g, '’');
-    const heading = /<h1[^>]*>\s*([^<{]+?)\s*<\/h1>/.exec(src)?.[1]?.replace(/\s+/g, ' ');
-    assert.ok(heading, `${file} has an <h1>`);
+    // Phase 5 (8 Dec 2026): a boundary that draws the ONE ErrorState puts its title in the sweep's
+    // `[data-error-boundary] h3` (ERROR_SCREEN_HEADINGS); the others keep their <h1>.
+    const errorState = /<ErrorState\b/.test(src);
+    if (errorState) assert.match(src, /data-error-boundary=""/, `${file}: the sweep cannot find the error screen`);
+    const heading = (errorState ? /\btitle="([^"]+)"/ : /<h1[^>]*>\s*([^<{]+?)\s*<\/h1>/).exec(src)?.[1]?.replace(/\s+/g, ' ');
+    assert.ok(heading, `${file} has a heading`);
     assert.match(heading!, ERROR_SCREEN_TEXT, `${file}: "${heading}" is not recognised as an error screen`);
   }
 });

@@ -79,5 +79,4 @@ export const DOORWAY_BLEED_PATHS = [
   '/creators',
   '/our-story',
   '/tl/about',
-  '/waitlist',
 ] as const;

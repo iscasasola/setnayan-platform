@@ -9,7 +9,9 @@
  * overwritten by a later one, and lives 7 days. A visit with none of them sets nothing (organic stays cookie-free).
  */
 export const FIRST_TOUCH_COOKIE = 'sn_first_touch';
-export const FIRST_TOUCH_MAX_AGE_SECONDS = 60 * 60 * 24 * 7;
+/** How long the first-touch cookie lives. /privacy and /cookies read it, so the policy cannot drift from the cookie. */
+export const FIRST_TOUCH_DAYS = 7;
+export const FIRST_TOUCH_MAX_AGE_SECONDS = 60 * 60 * 24 * FIRST_TOUCH_DAYS;
 
 export type FirstTouch = {
   utmSource: string | null;

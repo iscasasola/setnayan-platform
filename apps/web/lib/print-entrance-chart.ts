@@ -40,6 +40,7 @@ import { guestDisplayName, guestPrintName, type GuestRow } from '@/lib/guests';
 import { PLACEHOLDER_FIRST_NAME } from '@/lib/extra-seats';
 import { registryKeyCompare, surnameFirst } from '@/lib/print-guest-registry';
 import { formatCount } from '@/lib/format-number';
+import { GUEST_NAMES_NOT_GIVEN } from '@/lib/guest-names-not-given';
 import type { EventTableRow, SeatAssignmentRow } from '@/lib/seating';
 import { countStillToSeat } from '@/lib/seating';
 
@@ -266,6 +267,11 @@ export type EntranceChartInput = {
   size: EntranceChartSize;
   units: readonly ChartUnit[];
   entries: readonly AzEntry[];
+  /**
+   * 🙈 The person printing was NOT given the guest list (`guestNamesWithheld`, lib/guest-names-not-given.ts): the sheet says
+   * so — never "No one is seated yet", which tells a helper the couple seated nobody. No name prints, whatever is handed in.
+   */
+  namesWithheld?: boolean;
 };
 
 export type EntranceChartResult =
@@ -635,6 +641,10 @@ export function layoutEntranceChart(input: EntranceChartInput): EntranceChartRes
       drawText(doc.ops, l, sheet.W / 2, sheet.bodyTop + sheet.bodyH * 0.3 + i * size * 1.6, { font: 'poppins', size, color: REPORT_MUTED, align: 'center', maxWidth: sheet.innerW }),
     );
   };
+  if (input.namesWithheld) {
+    message([GUEST_NAMES_NOT_GIVEN]);
+    return { ok: true, doc: brandUtilityPage(doc), size: input.size, nameSize: 0, columns: 0, placed: [], seated: 0 };
+  }
   if (seated === 0) {
     message(['No one is seated yet.', 'Seat your guests in the Seat plan, then print this chart.']);
     return { ok: true, doc: brandUtilityPage(doc), size: input.size, nameSize: 0, columns: 0, placed: [], seated };

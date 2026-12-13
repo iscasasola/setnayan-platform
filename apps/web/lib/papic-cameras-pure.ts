@@ -55,8 +55,42 @@ export const PAPIC_POINTS_PER_SNIPPET = 8;
  */
 export const PAPIC_UPLOAD_MULTIPLIER = 3;
 
-/** Where a capture came from: a camera in the app, or a file added by hand (the Uploads camera). */
-export type PapicCaptureSource = 'camera' | 'upload';
+/**
+ * ⏳ A PHOTO UPLOADED FOR THE EVENT ULTRA COUNTDOWN VIDEO COSTS 1 CREDIT — A NAMED EXCEPTION TO THE ×3 RULE ABOVE
+ * (owner, 8 Dec 2026, asked "1 credit or 3": *"1 credit"*; DECISION_LOG "COUNTDOWN VIDEO" → "1 credit, not 3").
+ * Countdown photos only: every other hand upload (Memories' Add photos) keeps × `PAPIC_UPLOAD_MULTIPLIER`, and a clip is
+ * never a countdown upload. The source `'countdown'` prices ONLY a hand-added photo whose key the upload route put in
+ * the seat's `countdown/` folder (it checks the countdown is open first) — `papicCountdownPrice`, at the record step.
+ */
+export const PAPIC_COUNTDOWN_PHOTO_COST = 1;
+
+/**
+ * Where a capture came from: a camera in the app, a file added by hand (the Uploads camera), or a photo added by hand
+ * FOR THE COUNTDOWN VIDEO (`PAPIC_COUNTDOWN_PHOTO_COST`).
+ */
+export type PapicCaptureSource = 'camera' | 'upload' | 'countdown';
+
+/** The seat sub-folder a countdown upload lands in — chosen by the upload route, never by the client. */
+export const PAPIC_COUNTDOWN_FOLDER = 'countdown';
+
+/** Is this stored key (or `r2://` ref) a countdown upload — directly in a seat's `countdown/` folder? */
+export function isPapicCountdownKey(key: string): boolean {
+  const k = key.replace(/^r2:\/\/[^/]+\//, '');
+  return new RegExp(`^papic/event-[^/]+/seat-[^/]+/${PAPIC_COUNTDOWN_FOLDER}/[^/]+$`).test(k);
+}
+
+/**
+ * The record step's countdown price, applied to the price the shipped host split already gave (`papicSeatCaptureSource`
+ * → `papicCaptureCost`, untouched): a PHOTO added by hand whose key is in a seat's `countdown/` folder costs
+ * `papicCaptureCost('photo', null, 'countdown')` — and never MORE than it already did (`Math.min`). So a host's
+ * countdown upload drops from ×3 to 1, a library upload keeps ×3, a clip and a live shot keep their price, and no
+ * seat can ever be made dearer by the folder its key names. The `countdown/` folder is granted only by `/api/upload`,
+ * after it checked the seat's split is `'upload'`, Event Ultra and the open countdown.
+ */
+export function papicCountdownPrice(cost: number, kind: 'photo' | 'clip', addedByHand: boolean, key: string): number {
+  if (!addedByHand || kind !== 'photo' || !isPapicCountdownKey(key)) return cost;
+  return Math.min(cost, papicCaptureCost('photo', null, 'countdown'));
+}
 
 /**
  * A VIDEO NOW COSTS WHAT ITS LENGTH COSTS (owner-locked 2026-08-11).
@@ -148,13 +182,15 @@ export function papicCaptureCost(
   /** 'upload' = added by hand (the Uploads camera): the camera price × PAPIC_UPLOAD_MULTIPLIER. Absent = a camera shot. */
   source: PapicCaptureSource = 'camera',
 ): number {
+  // ⏳ The countdown's named exception: a photo, never a clip (a clip on that source stays × the multiplier).
+  if (source === 'countdown' && kind === 'photo') return PAPIC_COUNTDOWN_PHOTO_COST;
   const camera = kind === 'clip' ? papicSnippetCost(durationMs) : PAPIC_POINTS_PER_PHOTO;
   return camera * papicSourceMultiplier(source);
 }
 
 /** ×1 for a camera shot, ×`PAPIC_UPLOAD_MULTIPLIER` for anything added by hand — "multiply it by 3 always". */
 export function papicSourceMultiplier(source: PapicCaptureSource): number {
-  return source === 'upload' ? PAPIC_UPLOAD_MULTIPLIER : 1;
+  return source === 'camera' ? 1 : PAPIC_UPLOAD_MULTIPLIER;
 }
 
 /** The cheapest clip from this source — the presign's floor (no file exists yet, so no length; see app/api/upload). */

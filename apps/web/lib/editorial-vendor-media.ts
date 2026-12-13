@@ -6,7 +6,8 @@
 
 import { logQueryError } from '@/lib/supabase/error-detect';
 import type { createAdminClient } from '@/lib/supabase/admin';
-import { isReviewable, type CompletionFields } from '@/lib/completion-handshake';
+import { isReviewable } from '@/lib/completion-handshake';
+import { withSupplierPart } from '@/lib/supplier-took-part';
 
 type Admin = ReturnType<typeof createAdminClient>;
 
@@ -153,13 +154,10 @@ export async function getEditorialEligibility(
     .maybeSingle();
   const eventDate = (eventRow as { event_date: string | null } | null)?.event_date ?? null;
 
-  const completion: CompletionFields = {
-    status: match.status,
-    completion_status: match.completion_status,
-    service_marked_complete_at: match.service_marked_complete_at,
-    customer_confirmed_received_at: match.customer_confirmed_received_at,
-  };
-  const completionConfirmed = isReviewable(completion, eventDate);
+  // No database gate sits behind this one, so a refused read answers "couldn't read", never "confirmed".
+  const { rows: withPart, unread } = await withSupplierPart(admin, [match], () => eventDate);
+  if (unread) return { ...none, unread: true };
+  const completionConfirmed = isReviewable(withPart[0]!, eventDate);
 
   return {
     isRecommendedPick: true,

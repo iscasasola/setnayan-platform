@@ -429,6 +429,8 @@ export type PaymentMoneyRow = {
   amount_php: number | string | null;
   paid_at: string;
   payment_refused_at?: string | null;
+  /** Set once the supplier confirmed it arrived; a host-logged row with a supplier on Setnayan counts only then. */
+  vendor_confirmed_at?: string | null;
 };
 
 /**
@@ -1027,10 +1029,13 @@ export function computeEventMoney(inputs: MoneyInputs): EventMoney {
     //   question this does instead of re-deriving it.
     // 🚫 A payment the supplier refused (`payment_refused_at`) is not money handed over (owner 3 Dec 2026, SIMPLEST
     //    BUDGET answer 2). It stays in the log, so the legacy field still does not stand in; it counts ₱0.
-    const countedPayments = myPayments.filter(paymentCounts);
+    // ✅ …and a payment the host LOGGED with a supplier on Setnayan is not paid until that supplier confirms it (owner
+    //    6 Dec 2026). A supplier the host added (no `marketplace_vendor_id`) has nobody to confirm: the log counts.
+    const supplierConfirms = Boolean(v.marketplace_vendor_id);
+    const countedPayments = myPayments.filter((p) => paymentCounts(p, supplierConfirms));
     const paymentsC = countedPayments.reduce((acc, p) => acc + toCentavos(p.amount_php), 0);
     const depositC = toCentavos(v.deposit_paid_php);
-    const vendorPaidC = paidToVendorCentavos(myPayments, v.deposit_paid_php);
+    const vendorPaidC = paidToVendorCentavos(myPayments, v.deposit_paid_php, supplierConfirms);
     if (myPayments.length > 0 && depositC > paymentsC) {
       warnings.push({
         code: 'unreconciled_deposit',
@@ -1763,7 +1768,7 @@ export async function resolveEventMoney(
         .order('created_at', { ascending: true }),
       supabase
         .from('event_vendor_payments')
-        .select('payment_id,vendor_id,line_item_id,amount_php,paid_at,payment_refused_at')
+        .select('payment_id,vendor_id,line_item_id,amount_php,paid_at,payment_refused_at,vendor_confirmed_at')
         .eq('event_id', eventId)
         .order('paid_at', { ascending: false }),
       // R7 — the "booked with us" half. Today this reaches exactly one stat on
@@ -2003,4 +2008,14 @@ export function knownMoneyTotals(money: EventMoney): KnownMoneyTotals {
     owedAtLeastPhp: money.stillOwed,
     partial,
   };
+}
+
+/**
+ * 🔢 The bookings with money still owed, from the one resolved ledger: committed lines only (an estimate owes nothing),
+ * the same lines `stillOwed` sums. The Suppliers tab marks these "to pay" (owner 6 Dec 2026).
+ */
+export function owedVendorIdsOf(money: EventMoney | null): ReadonlySet<string> {
+  const ids = new Set<string>();
+  for (const l of money?.lines ?? []) if (l.kind === 'committed' && l.vendorId && l.stillOwedPhp > 0) ids.add(l.vendorId);
+  return ids;
 }

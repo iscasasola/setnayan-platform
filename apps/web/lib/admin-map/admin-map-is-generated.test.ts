@@ -77,7 +77,8 @@ test('most stubs keep the tab they forward to', () => {
   // forward to a bare page (addons · marketing · queues · refinements), so this
   // is a floor on the rest, not a demand that every stub carry one.
   const stubs = ADMIN_ROUTES.filter((r) => r.kind === 'redirect');
-  const withTab = stubs.filter((r) => (r.redirectsTo ?? '').includes('?tab='));
+  // `?view=` is the merged pages' tab (ADMIN REORG v7): a stub that lands on one keeps its place exactly as `?tab=` does.
+  const withTab = stubs.filter((r) => /[?&](?:tab|view)=/.test(r.redirectsTo ?? ''));
   // 6 → 7 (2026-11-14): the old Settings studio's tabs became the avatar's own PAGES — /admin/compliance ·
   // /admin/notifications · /admin/settings/demo-mode · /admin/settings now forward to /admin/business ·
   // /admin/email-delivery · /admin/switches, which have no tabs to keep.

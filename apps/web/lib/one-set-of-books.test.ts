@@ -575,10 +575,12 @@ test('the Overview rail resolves money only when the viewer may read the budget'
   );
   // …and the money it is handed was resolved by the PAGE only after the same visibility check — never before it.
   // (The read is the event's one Today reader's — the page awaits it; My Home's "N need you" runs the same one.)
-  const page = code('lib/event-today-read.server.ts');
+  // 🔢 6 Dec 2026: the check and the read live in the one "to pay" reader (`readEventToPay`), which Home awaits.
+  assert.match(code('lib/event-today-read.server.ts'), /readEventToPay\(supabase, eventId, userId/);
+  const page = code('lib/event-to-pay.server.ts');
   assert.match(
     page,
-    /if \(!access\?\.mayRead\) return \{ now: 'hidden', guard: null \};[\s\S]{0,800}?readBudgetLiveSummary\(/,
+    /if \(!access\?\.mayRead\) return \{ now: 'hidden', money: null \};[\s\S]{0,800}?readBudgetLiveSummary\(/,
     'Home must check who may read the budget BEFORE it resolves any money.',
   );
 });

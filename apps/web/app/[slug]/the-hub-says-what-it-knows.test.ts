@@ -56,11 +56,7 @@ test('A4-30 · "Also coming" is a Yes from someone who counts toward the event',
   assert.match(code('app/[slug]/everyone/page.tsx'), /rsvp_status, entry_source, passed_away, represented_by_guest_id/);
 });
 
-test('A4-33 · /find-my-table draws the door through the one entrance reader', () => {
-  const src = code('app/[slug]/find-my-table/page.tsx');
-  assert.match(src, /await fetchEntrance\(admin, event\.event_id\)/);
-  assert.doesNotMatch(src, /function resolveEntrance\(/);
-});
+// (A4-33 left 6 Dec 2026: /find-my-table's page is gone — the address forwards to /find-seat, lib/legacy-redirects.ts.)
 
 test('A4-35 · /find-seat’s door reads "Open your invitation"', () => {
   const src = code('app/[slug]/find-seat/_components/seat-frame.tsx');
@@ -78,7 +74,7 @@ test('A4-52 · a failed alerts subscribe keeps the ask and says so', () => {
 
 test('A4-34 · the three seat pages read tables through lib/seating.ts fetchPublicTables, never their own copy', () => {
   // find-seat reads through `lib/your-seat-picture.server.ts` (the one seat-picture reader, shared with the hub).
-  for (const rel of ['app/[slug]/seat/page.tsx', 'lib/your-seat-picture.server.ts', 'app/[slug]/find-my-table/page.tsx']) {
+  for (const rel of ['app/[slug]/seat/page.tsx', 'lib/your-seat-picture.server.ts']) {
     const src = code(rel);
     // A list read of the event's tables (the seat plan) — `/seat`'s one-table lookup by a QR token is not one.
     assert.doesNotMatch(src, /\.from\('event_tables'\)[^;]{0,300}?\.order\(/, `${rel} reads the event's tables in its own order`);

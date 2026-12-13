@@ -182,6 +182,9 @@ function filesUnder(dir: string, out: string[] = []): string[] {
  * prose would "find" call sites that do not exist while missing real ones.
  */
 function buildsThePublicDoor(code: string): boolean {
+  // Since Phase 8 · Host 1 (13 Dec 2026) the address is built by ONE builder, `sharedJoinUrl` (lib/shared-join-link.ts):
+  // a call to it builds the public door exactly as a hand-typed `…/invite` did, and is held to the same rule.
+  if (/\bsharedJoinUrl\s*\(/.test(code)) return true;
   // Every quoted/templated chunk that ends in `/invite`, with what precedes it.
   for (const m of code.matchAll(/[`'"][^`'"\n]*\/invite[`'"]/g)) {
     const literal = m[0];
@@ -229,7 +232,7 @@ test('🚨 every screen that builds the shared link asks whether it works', () =
     const gatesEarly = /if\s*\(\s*!\s*[\w.]*\bsharedJoinLinkState[\s\S]{0,400}?\)\s*\{?\s*(return|redirect)/.test(f.code)
       || /if\s*\(\s*!\s*\w+\.usable\s*\)\s*(\{\s*)?(return|redirect)/.test(f.code);
     // The statement that produces the public-door URL, with its condition.
-    const urlStatements = [...f.code.matchAll(/const\s+\w+\s*=[\s\S]{0,600}?\/invite`[\s\S]{0,200}?;/g)].map(
+    const urlStatements = [...f.code.matchAll(/const\s+\w+\s*=[\s\S]{0,600}?(?:\/invite`|\bsharedJoinUrl\s*\()[\s\S]{0,200}?;/g)].map(
       (m) => m[0],
     );
     const everyUrlGated =

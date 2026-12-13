@@ -107,6 +107,38 @@ export function topViewDistance(room: { w: number; d: number }, width: number, h
   return height / 2 / px / Math.tan((fovDeg * Math.PI) / 360);
 }
 
+/**
+ * The room box the 2D plan draws (`[data-seat-room-wall]`), in the 3D world: its size in metres and where its centre
+ * stands. Usually the whole 3D room, centred. On a free board whose 3D room grew to hold tables past 0–100 %
+ * (`freeBoard3D`), the 2D box is only part of that room and sits off its centre.
+ */
+export type GlidePlanBox = { w: number; d: number; centre: { x: number; z: number } };
+type ScreenRect = { left: number; top: number; width: number; height: number };
+
+/**
+ * 📐 The straight-down view that lands the 3D room ON the 2D plan (owner walk, 4 Dec 2026: a fitted guess drew the room
+ * ~25 % bigger than the plan, so the cross-fade jumped). The 2D room box's width on screen over its width in metres is
+ * the scale; its centre's offset from the canvas centre is the pan, read from the box's own centre in the world, never
+ * the world origin. So a grown free board, whose world origin is the grown room's centre, still lands on the plan at
+ * the plan's scale. Null when no box can be measured (then the room is fitted to the canvas).
+ */
+export function topPoseOnPlan(
+  b: ScreenRect,
+  c: ScreenRect,
+  box: GlidePlanBox,
+  fovDeg: number,
+): { dist: number; target: { x: number; z: number } } | null {
+  if (!(c.height > 0) || !(b.height > 0) || !(box.w > 0)) return null;
+  const px = b.width / box.w;
+  if (!(px > 0.5)) return null;
+  const dx = b.left + b.width / 2 - (c.left + c.width / 2);
+  const dy = b.top + b.height / 2 - (c.top + c.height / 2);
+  return {
+    dist: c.height / 2 / px / Math.tan((fovDeg * Math.PI) / 360),
+    target: { x: box.centre.x - dx / px, z: box.centre.z - dy / px },
+  };
+}
+
 /* ── The one shared state ─────────────────────────────────────────────────────────────────────────────────────── */
 
 export type SeatGlideDir = 'in' | 'out';

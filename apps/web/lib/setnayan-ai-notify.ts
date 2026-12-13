@@ -21,6 +21,7 @@ import {
   GUARD_SWEEP_MIN_INTERVAL_HOURS,
   GUARD_SWEEP_THROTTLE_KEY,
 } from '@/lib/setnayan-ai-guard-plan';
+import { routes } from '@/lib/routes';
 
 /**
  * setnayan-ai-notify.ts — the DELIVERY layer that makes the guards notify
@@ -264,7 +265,7 @@ export async function sweepGuardNotifications(eventId: string): Promise<void> {
             );
           }
           if (claimError || !claimed || claimed.length === 0) continue; // already scheduled
-          const link = `${appUrl}/dashboard/${eventId}/budget`;
+          const link = `${appUrl}${routes.dashboard.budget(eventId)}`;
           const html = renderBrandedEmail({
             heading: reminder.subject,
             paragraphs: reminder.bodyText.split('\n').filter(Boolean),
@@ -278,7 +279,7 @@ export async function sweepGuardNotifications(eventId: string): Promise<void> {
               sendEmail({
                 to,
                 subject: reminder.subject,
-                text: `${reminder.bodyText}\n\nOpen your budget: ${link}\n\n—\nYou're receiving this because Setnayan AI watches payment deadlines on your event.\nManage notifications: ${appUrl}/dashboard/profile`,
+                text: `${reminder.bodyText}\n\nOpen your budget: ${link}\n\n—\nYou're receiving this because Setnayan AI watches payment deadlines on your event.\nManage notifications: ${appUrl}${routes.dashboard.profile.index()}`,
                 html,
                 scheduledAt: reminder.scheduledAtIso,
               }),

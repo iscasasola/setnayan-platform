@@ -50,6 +50,7 @@ import {
   renderPartLabel,
 } from '@/lib/moodboard-finalization';
 import { refuseLimitedHelper } from '@/lib/host-gate';
+import { routes } from '@/lib/routes';
 
 export type FinalizationActionResult =
   | { status: 'ok' }
@@ -146,7 +147,7 @@ export async function requestPartFinalization(
       `${eventDisplay(eventRow.display_name)} has asked you to agree to their ` +
       `${renderPartLabel(partId)}. You have 48 hours to agree or turn it down — ` +
       `once you agree, that part stops changing.`,
-    relatedUrl: `/vendor-dashboard/clients/${eventId}/mood-board`,
+    relatedUrl: routes.vendorDashboard.clients.moodBoard(eventId),
     tag: 'requestPartFinalization',
     eventId,
   });
@@ -208,7 +209,7 @@ export async function requestPartReopen(
           `They would like to re-open the ${renderPartLabel((row as { part_id: string } | null)?.part_id ?? '')} ` +
           `you signed off on. Nothing changes until you say yes — if you do not answer within ` +
           `48 hours it stays exactly as agreed.`,
-        relatedUrl: `/vendor-dashboard/clients/${eventId}/mood-board`,
+        relatedUrl: routes.vendorDashboard.clients.moodBoard(eventId),
         tag: 'requestPartReopen',
         eventId,
       },

@@ -36,7 +36,7 @@ import {
 } from '@/lib/panood-broadcast';
 import { PRICE_UNREAD } from '@/lib/php';
 import { ReadRefusedNotice } from '@/app/dashboard/[eventId]/_components/read-refused-notice';
-import { TryAgain } from '@/app/vendor-dashboard/_components/set-two/try-again';
+import { TryAgain } from '@/app/_components/states/try-again';
 import {
   fetchEventRecordings,
   type RoamRecording,

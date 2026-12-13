@@ -19,7 +19,14 @@ import { ADMIN_JOBS } from '@/lib/admin-map/admin-jobs.generated';
 import { ADMIN_ROUTES } from '@/lib/admin-map/admin-routes.generated';
 
 import { buildDestinations, labelFromPath } from './admin-destinations';
-import { ADMIN_NAV_GROUPS } from './admin-nav-groups';
+import { ADMIN_MERGED_PAGES } from '@/lib/admin/admin-pages';
+
+/** Every view the live menu offers (the legacy shadow list `admin-nav-groups.tsx` retired 6 Dec 2026). */
+const MENU_HREFS: readonly string[] = ADMIN_MERGED_PAGES.flatMap((p) => (p.href ? p.views.filter((v) => !v.notInMenus).map((v) => v.href) : []));
+/** …and every address those views answer to (their own, `match`, `olds`). */
+const MENU_ADDRESSES: readonly string[] = ADMIN_MERGED_PAGES.flatMap((p) =>
+  p.href ? p.views.filter((v) => !v.notInMenus).flatMap((v) => [v.href, ...(v.match ?? []), ...(v.olds ?? [])]) : [],
+);
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -27,20 +34,19 @@ test('every menu item is still a destination — the map costs nothing', () => {
   const dests = buildDestinations();
   const hrefs = new Set(dests.map((d) => d.href));
   const missing: string[] = [];
-  for (const g of ADMIN_NAV_GROUPS) {
-    for (const item of g.items) {
-      if (item.href && !hrefs.has(item.href)) missing.push(item.href);
-    }
-  }
+  for (const href of MENU_HREFS) if (!hrefs.has(href)) missing.push(href);
   assert.deepEqual(missing, [], 'the join dropped a curated menu item');
 });
 
-test('the map adds pages the menu never listed', () => {
-  const added = buildDestinations().filter((d) => d.source === 'map');
-  // A floor, not a fixed list: pages come and go, but if this reaches zero the
-  // join has quietly become a no-op and the palette is back to menu-only.
-  assert.ok(added.length >= 3, `the map added ${added.length} destinations`);
-  for (const d of added) {
+test('every admin page is somewhere ⌘K can open — the live menu, or the map for what it never listed', () => {
+  // 6 Dec 2026: the live menu names nearly every page (its views' `match` / `olds`), so the map now adds only what no
+  // menu lists. The property is the one the map was for: no admin page is findable only by typing its URL.
+  const dests = buildDestinations();
+  const paths = new Set([...dests.map((d) => d.href.split(/[?#]/)[0]), ...MENU_ADDRESSES.map((h) => h.split(/[?#]/)[0])]);
+  const hidden = new Set(ADMIN_MERGED_PAGES.flatMap((p) => p.views.filter((v) => v.notInMenus).flatMap((v) => [v.href, ...(v.olds ?? [])].map((h) => h.split(/[?#]/)[0]))));
+  const lost = ADMIN_ROUTES.filter((r) => r.kind === 'page' && !paths.has(r.path) && !hidden.has(r.path)).map((r) => r.path);
+  assert.deepEqual(lost, [], 'an admin page is in no menu and not on the map');
+  for (const d of dests.filter((x) => x.source === 'map')) {
     assert.ok(d.href.startsWith('/admin'), `${d.href} is not an admin address`);
     assert.ok(d.label.trim().length > 0, `${d.href} has no name`);
   }
@@ -75,11 +81,12 @@ test('a menu entry hidden by a flag is not resurrected by the map', () => {
   const route = ADMIN_ROUTES.find((r) => r.path === '/admin/live-studio-channels');
   assert.ok(route, 'the flagged route is gone — pick another example');
   assert.equal(route.inMenuSource, true, 'the menu file no longer mentions it');
-  const inMenu = ADMIN_NAV_GROUPS.some((g) =>
-    g.items.some((i) => i.href === '/admin/live-studio-channels'),
-  );
+  // The live menu names the old address only as its view's `olds`; the view itself is offered only with the flag on.
   const offered = buildDestinations().filter((d) => d.href === '/admin/live-studio-channels');
-  assert.equal(offered.length, inMenu ? 1 : 0, 'the map overrode a deliberate flag');
+  assert.equal(offered.length, 0, 'the map overrode a deliberate flag');
+  const view = ADMIN_MERGED_PAGES.flatMap((p) => p.views).find((v) => (v.olds ?? []).includes('/admin/live-studio-channels'));
+  assert.ok(view, 'the live menu no longer names the Live Watch channels view — re-pin this');
+  assert.equal(buildDestinations().some((d) => d.href === view.href), !view.notInMenus, 'the flag-dark view is offered (or the lit one is not)');
 });
 
 test('an unlisted page is named by its whole path, not its last word', () => {
@@ -112,19 +119,17 @@ test('every job puts its words on a destination — none are dropped', () => {
   // is the far smaller set that the menu file mentions and the RUNTIME menu does
   // not: a page a feature flag is holding back. Measured by mutation: dropping
   // 27 real job phrases from the haystack passed the old version.
-  const inRuntimeMenu = new Set(
-    ADMIN_NAV_GROUPS.flatMap((g) => g.items.map((i) => i.href).filter(Boolean) as string[]).map(
-      (h) => h.split('?')[0],
-    ),
-  );
+  const inRuntimeMenu = new Set(MENU_ADDRESSES.map((h) => h.split(/[?#]/)[0]));
   // …and a REDIRECT STUB is never hidden — it resolves to its target, so its
   // jobs land there. Only a real page the menu file names and the runtime menu
   // omits is being held back by a flag. That is one page today, not 252.
+  // 6 Dec 2026: "held back by a flag" is now said by the live menu itself — a view marked `notInMenus`.
   const hiddenPaths = new Set(
-    ADMIN_ROUTES.filter(
-      (r) => r.kind === 'page' && r.inMenuSource && !inRuntimeMenu.has(r.path),
-    ).map((r) => r.path),
+    ADMIN_MERGED_PAGES.flatMap((p) =>
+      p.views.filter((v) => v.notInMenus).flatMap((v) => [v.href, ...(v.match ?? []), ...(v.olds ?? [])].map((h) => h.split(/[?#]/)[0]!)),
+    ),
   );
+  void inRuntimeMenu;
   assert.ok(
     hiddenPaths.size <= 3,
     `${hiddenPaths.size} pages are exempt — the exemption is the flag-hidden few, not the menu`,

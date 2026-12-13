@@ -29,7 +29,24 @@ export type FloorHall = {
   name?: string | null;
   /** How many tables the venue placed in that hall. */
   tables: number;
+  /** The hall brings a built-in stage (its floor plan read one, `plan.fixed`) — said only when it does. */
+  stage?: boolean;
+  /** The hall brings doors (the venue drew any) — said only when it does. */
+  doors?: boolean;
 };
+
+/**
+ * "Stage, doors and 6 tables are already placed." — built from what "Start from this hall" will actually bring
+ * (`hallFloorForEvent`): a hall drawn in Spaces' base layout has no stage, and one may have no doors, so the card never
+ * promises a stage or doors that do not arrive.
+ */
+export function hallPlacedWords(hall: Pick<FloorHall, 'tables' | 'stage' | 'doors'>): string {
+  const tables = `${formatCount(hall.tables)} ${hall.tables === 1 ? 'table' : 'tables'}`;
+  const things = [hall.stage ? 'stage' : null, hall.doors ? 'doors' : null, tables].filter((t): t is string => t !== null);
+  const list = things.length === 1 ? things[0]! : `${things.slice(0, -1).join(', ')} and ${things[things.length - 1]}`;
+  const verb = things.length === 1 && hall.tables === 1 ? 'is' : 'are';
+  return `${list.charAt(0).toUpperCase()}${list.slice(1)} ${verb} already placed.`;
+}
 
 export function FloorStartButtons({
   toSeat,
@@ -70,9 +87,7 @@ export function FloorStartButtons({
   if (hall && onStartFromHall) {
     return (
       <div data-floor-start="hall" className="flex min-w-0 flex-col gap-2">
-        <p className="text-[13px] text-ink/70">
-          Stage, doors and {formatCount(hall.tables)} {hall.tables === 1 ? 'table is' : 'tables are'} already placed.
-        </p>
+        <p className="text-[13px] text-ink/70">{hallPlacedWords(hall)}</p>
         <div className="grid grid-cols-2 gap-2">
           <ActionButton tone="brand" main icon={DoorOpen} label="Start from this hall" onClick={onStartFromHall} disabled={!canEdit || busy} title={off ?? undefined} data-floor-start-hall="" className="w-full" />
           <ActionButton tone="neutral" icon={Square} label="Start empty" onClick={onStartEmpty} disabled={!canEdit || busy} title={off ?? undefined} data-floor-start-empty="" className="w-full" />

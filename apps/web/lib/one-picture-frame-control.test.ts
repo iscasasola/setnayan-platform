@@ -52,10 +52,10 @@ test('the profile picture draws through PictureFrameControl, once — and holds 
   assert.match(strip(read('app/_components/file-upload.tsx')), /\{rowMode && !\(pillMode && items\.length > 0\) \? photoRow : null\}/, 'the You card row still draws its 72 px picture beside the circle');
   // …and both places the profile picture is SET mount that field (the profile page through its identity tile).
   assert.match(strip(read('app/dashboard/(account)/profile/page.tsx')), /<ProfileIdentityTile\b/);
-  for (const f of ['app/dashboard/(account)/profile/_components/profile-identity-tile.tsx', 'app/signup/you/_components/you-card.tsx']) {
+  for (const f of ['app/dashboard/(account)/profile/_components/profile-identity-tile.tsx']) {
     assert.match(strip(read(f)), /<ProfilePhotoField\b/, `${f} sets the profile picture without its frame control`);
   }
-  for (const f of ['app/dashboard/(account)/profile/page.tsx', 'app/signup/you/_components/you-card.tsx']) {
+  for (const f of ['app/dashboard/(account)/profile/page.tsx']) {
     const src = strip(read(f));
     assert.doesNotMatch(src, /<FileUpload\b[^>]*pathPrefix=\{`profile-photo\//, `${f} mounts a bare profile-photo upload beside the field`);
   }

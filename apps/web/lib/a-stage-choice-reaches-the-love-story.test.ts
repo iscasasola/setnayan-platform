@@ -11,10 +11,10 @@
  *     film switched off by the link — a plain stand-in that draws a love story AND a countdown of its own.
  * None of these reads the stage's list. Each is asked here, on the REAL page (`lib/stage-pages-fixture.ts`).
  *
- *   1. the prose on The Day (both trees) obeys The Day's choice;
+ *   1. The Day tells no love story at all — no scene, no prose, whatever is stored (owner 8 Dec 2026, the day template);
  *   2. hidden on the Invitation: no scene, no prose, no tab — while a scene hidden by the EYE still falls back to
  *      the prose, as it did;
- *   3. shown on The Day: the scene is drawn there, and the prose stands down (the story once, never twice);
+ *   (3, "shown on The Day draws the scene once", retired 8 Dec 2026 with the story's place on The Day — see 1.)
  *   4. the Save the Date's plain stand-in: its love story and its countdown obey the Save the Date's choice;
  *   5. the Save the Date's film: its gallery obeys the Save the Date's choice. (The film is handed a story line and
  *      prints it nowhere on a guest's page today — measured, and pinned so the day it does, this file says so.)
@@ -53,15 +53,19 @@ const PROSE = STAGE_WORDS.proseOpening; // the prose only
 const TAB = '>Story</span></a>'; // the TAB's word is "Story" (owner 2026-10-14), the title stays "Our Love Story"
 const COUNTDOWN = 'Until we say';
 
-test('1 · the prose on The Day obeys The Day’s choice — a listed guest and a reader with no key', async () => {
+test('1 · The Day tells no love story — no scene, no prose, whatever the couple stores (owner 8 Dec 2026)', async () => {
+  // 💌 The day template (answer "Our love story leaves the day's pages"): on The Day a guest reads what is happening
+  // now. `SCENES_OFF_THE_DAY` refuses the scene there, and the prose stand-in stands down with it.
   for (const reader of READERS) {
     const c: StageCase = { stage: 'event', reader, arrangement: 'plain' };
-    assert.equal(times(await page(c), PROSE), 1, `anti-vacuity: the Day tells the story as prose (${reader})`);
-    const off = await page(c, { our_love_story: show({ event: false }) });
-    assert.equal(times(off, TOLD), 0, `the love story hidden on The Day is told on The Day (${reader})`);
-    assert.equal(times(off, 'Our story'), 0, 'its heading stayed');
-    // A choice for another stage is not The Day's.
-    assert.equal(times(await page(c, { our_love_story: show({ rsvp: false }) }), PROSE), 1);
+    for (const patch of [{}, { our_love_story: show({ event: true }) }, { our_love_story: show({ event: false }) }, { our_love_story: { is_visible: false } }] as const) {
+      const html = await page(c, patch as Partial<Record<WidgetType, RowPatch>>);
+      assert.equal(times(html, TOLD), 0, `the love story is told on The Day (${reader}, ${JSON.stringify(patch)})`);
+      assert.equal(times(html, PROSE), 0, `the prose stand-in is drawn on The Day (${reader})`);
+      assert.equal(times(html, 'Our story'), 0, 'its heading stayed');
+    }
+    // …and it is told again after the day (anti-vacuity: the fixture tells it where it may).
+    assert.equal(times(await page({ stage: 'editorial', reader, arrangement: 'plain' }), TOLD), 1, `anti-vacuity: Post Event tells the story (${reader})`);
   }
 });
 
@@ -83,16 +87,6 @@ test('2 · hidden on the Invitation: no scene, no prose, no tab — and the EYE 
     }
     // Post Event still tells it.
     assert.equal(times(await page({ stage: 'editorial', reader, arrangement: 'plain' }, { our_love_story: show({ rsvp: false }) }), TOLD), 1);
-  }
-});
-
-test('3 · shown on The Day: the scene is drawn there and the prose stands down — the story once', async () => {
-  for (const reader of READERS) {
-    const c: StageCase = { stage: 'event', reader, arrangement: 'plain' };
-    const added = await page(c, { our_love_story: show({ event: true }) });
-    assert.equal(times(added, TOLD), 1, `the story is told once (${reader})`);
-    assert.equal(times(added, PROSE), 0, 'the prose is drawn beside the scene');
-    assert.notEqual(added, await page(c), 'the scene replaced nothing');
   }
 });
 

@@ -93,8 +93,8 @@ test('the People page is where both signals point', () => {
   // and turns a healthy guard red. It found this file twice before this shape.
   const field = ['related', 'Url:'].join('');
   // People is a section of Home since 11 Nov 2026 (DECISION_LOG "HOME PAGE v3 APPROVED").
-  const path = ['/dashboard', '?seg=people'].join('');
-  const needle = `${field} '${path}'`;
+  // Built by lib/routes.ts since A3 (6 Dec 2026): Home's builder, then the People section.
+  const needle = `${field} \`\${routes.dashboard.index()}?seg=people\``;
   assert.equal(
     src.split(needle).length - 1,
     emits.length,

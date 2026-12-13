@@ -122,9 +122,22 @@ export function ledgerInsertSql(file: string, statements: readonly string[]): st
 // 3 · THE OWNER PRECONDITION — the same one the replay and the rehearsal seed (migration-order.ts `OWNER_*`)
 // ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
+/** The auth.users text columns GoTrue scans as strings; the stand-in row carries '' in each, as a real sign-up does. */
+export const OWNER_TOKEN_COLUMNS = [
+  'confirmation_token',
+  'recovery_token',
+  'email_change_token_new',
+  'email_change_token_current',
+  'email_change',
+  'phone_change',
+  'phone_change_token',
+  'reauthentication_token',
+] as const;
+
 /** A stand-in owner sign-in, so `OWNER_FILE` (which RAISEs without one) applies as it did in production. Idempotent. */
 export const OWNER_PRECONDITION_SQL = `
 DO $owner$
+DECLARE c text;
 BEGIN
   IF EXISTS (SELECT 1 FROM information_schema.columns
               WHERE table_schema = 'auth' AND table_name = 'users' AND column_name = 'instance_id') THEN
@@ -134,8 +147,39 @@ BEGIN
   ELSE
     INSERT INTO auth.users (id, email) VALUES (${sqlLiteral(OWNER_UUID)}, ${sqlLiteral(OWNER_EMAIL)}) ON CONFLICT DO NOTHING;
   END IF;
+  -- GoTrue reads these as strings: one NULL among them and the branch's auth admin API answers every user listing
+  -- with "Database error finding users" (measured 6 Dec 2026 on the final-check branch). A real sign-up writes ''.
+  FOR c IN SELECT column_name FROM information_schema.columns
+            WHERE table_schema = 'auth' AND table_name = 'users' AND column_name IN (${OWNER_TOKEN_COLUMNS.map(sqlLiteral).join(', ')})
+  LOOP
+    EXECUTE format('UPDATE auth.users SET %1$I = '''' WHERE id = $1 AND %1$I IS NULL', c) USING ${sqlLiteral(OWNER_UUID)}::uuid;
+  END LOOP;
 END
 $owner$`;
+
+// ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+// 3b · LIVE'S DEFAULT PRIVILEGES — before the first file
+// ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Production's default privileges for what `postgres` creates in `public` (pg_default_acl, read on production 25 Nov
+ * and again 6 Dec 2026): tables `arwdDxtm` and sequences `rwU` to anon, authenticated and service_role; functions
+ * EXECUTE to service_role only. A NEW Supabase project (every preview branch) ships stricter ones — tables only
+ * `Dxtm`, sequences nothing — so each grant post-condition migration (the column lockdowns, the anon revokes)
+ * failed on the final-check copy, and every file needing their tables failed behind them. The migrations were
+ * written against production's defaults, so the copy gets those defaults BEFORE the first file. Idempotent;
+ * skipped where the Supabase roles do not exist (a bare local Postgres).
+ */
+export const LIVE_DEFAULT_PRIVILEGES_SQL = `
+DO $acl$
+BEGIN
+  IF (SELECT count(*) FROM pg_roles WHERE rolname IN ('postgres', 'anon', 'authenticated', 'service_role')) = 4 THEN
+    ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated, service_role;
+    ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO anon, authenticated, service_role;
+    ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO service_role;
+  END IF;
+END
+$acl$`;
 
 /** Run just before `OWNER_FILE`, in its transaction: re-insert him so the real trigger provisions his profile row. */
 export const OWNER_REINSERT_SQL = `DELETE FROM auth.users WHERE email = ${sqlLiteral(OWNER_EMAIL)};\n${OWNER_PRECONDITION_SQL}`;
@@ -386,6 +430,7 @@ export async function applyPendingMigrations(input: ApplyRunInput): Promise<Appl
   const plan = planMigrations(input.files, await readLedger(client));
   const empty: ApplyReport = { plan, applied: [], bare: [], stillFailing: [], skipped: [], outOfOrder: [], unexpectedOutOfOrder: [], cron: null };
   if (plan.pending.length === 0) return { ...empty, cron: await readCron(client) };
+  await client.query(LIVE_DEFAULT_PRIVILEGES_SQL);
   if (plan.ownerPrecondition) await client.query(OWNER_PRECONDITION_SQL);
 
   const applied: string[] = [];
@@ -537,6 +582,7 @@ export function formatPlan(plan: MigrationPlan, ownerPresent: boolean | null): s
       `  owner precondition: a stand-in owner sign-in goes into auth.users first (${ownerPresent === true ? 'already there' : ownerPresent === false ? 'not there yet' : 'auth.users not found'}), as in the replay`,
     );
   }
+  if (plan.pending.length) lines.push("  default privileges: production's (LIVE_DEFAULT_PRIVILEGES_SQL), set before the first file");
   if (plan.ledgerOnly.length) lines.push(`  ⚠ in the ledger but not in this checkout: ${plan.ledgerOnly.join(', ')}`);
   for (const m of plan.nameMismatch) lines.push(`  ⚠ ${m.file}: the ledger calls it "${m.ledgerName}"`);
   return lines.join('\n');

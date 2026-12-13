@@ -42,7 +42,8 @@ import { eventAnimatedMonogramActive } from '@/lib/animated-monogram';
 import { markAnimationSwitchedOff } from '@/lib/monogram-studio-shared';
 import { plusOneSeatsFor } from '../../_lib/plus-one-seats.server';
 import { EDITOR_CANVAS_HIDES_APP_CHROME, asksForHostCanvas } from '../../_lib/editor-canvas';
-import { loadEventShell, loadGuestLook, loadHostMembership, loadHostPreviewDraft, loadWidgets } from '../../_lib/loaders';
+import { linkedNamesOnce, loadEventShell, loadGuestLook, loadHostMembership, loadHostPreviewDraft, loadWidgets } from '../../_lib/loaders';
+import { wearProfileNames } from '@/lib/formal-name';
 import { ArrivalLoading } from '../_components/arrival-loading';
 import { wearTheHub } from '../_lib/wear-the-hub';
 import { RsvpLookStyle } from '../../_components/rsvp-look-style';
@@ -182,6 +183,10 @@ async function inviteReplyPage({ params, searchParams }: Props) {
   /* 🖼 The reply card's picture lines, signed once (a file that is gone is not drawn — `signRsvpPictures`). */
   const rsvpPictures = await signRsvpPictures(event.rsvp_ask_config);
 
+  /* 🪪 F5 (walk PR #8891): a seat its own person has linked wears their PROFILE's name here too, as it does on the Event
+     Hub ("Not Indalecio?", never the couple's "Fred Perry"). Started beside the guest read — a `cache()`d read that
+     never rejects (a failed read is `{}`, the row's own name, as before). */
+  const linkedAhead = canvas ? null : linkedNamesOnce(admin, event.event_id as string);
   const { data: guest, error: guestError } = canvas
     ? {
         data: {
@@ -372,12 +377,13 @@ async function inviteReplyPage({ params, searchParams }: Props) {
   // 🪪 RW-64 (walk 13 Nov 2026): the guest's compact name (`guestDisplayName` — it drops a stored dash part), and never a
   // stand-in ("Someone —") printed as a name. No real name → no name line at all: it used to read "Your reply", right
   // above the form's own "Your reply" eyebrow — the same words twice (owner walk 2026-11-27, MASTER-PLAN B8).
+  const named = linkedAhead ? wearProfileNames([guest], await linkedAhead)[0]! : guest;
   const guestName =
     realNameOrNull(
       guestDisplayName({
-        display_name: (guest.display_name as string | null) ?? null,
-        first_name: (guest.first_name as string | null) ?? '',
-        last_name: (guest.last_name as string | null) ?? '',
+        display_name: (named.display_name as string | null) ?? null,
+        first_name: (named.first_name as string | null) ?? '',
+        last_name: (named.last_name as string | null) ?? '',
       } as Parameters<typeof guestDisplayName>[0]),
     );
 
@@ -465,7 +471,8 @@ async function inviteReplyPage({ params, searchParams }: Props) {
                 className="font-medium text-link underline-offset-2 hover:underline"
                 href={inviteEnterPath(home)}
               >
-                Open your invitation and your QR
+                {/* 🚫 After a No there is no QR to open (walk fault F6, 8 Dec 2026). */}
+                {(guest.rsvp_status as string | null) === 'declined' ? 'Open your invitation' : 'Open your invitation and your QR'}
               </Link>
               {replyLocked || repliesShut ? null : <> &mdash; or change your answer below.</>}
             </DoorNotice>

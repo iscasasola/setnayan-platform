@@ -46,7 +46,6 @@ const times = (haystack: string, needle: string) => haystack.split(needle).lengt
 const READERS: ReadonlyArray<[string, string]> = [
   ['the seat pass', 'app/[slug]/seat/page.tsx'],
   ['find-my-seat', 'app/[slug]/find-seat/page.tsx'],
-  ['the table map', 'app/[slug]/find-my-table/page.tsx'],
   ['the 3D venue walk', 'app/[slug]/venue/page.tsx'],
 ];
 

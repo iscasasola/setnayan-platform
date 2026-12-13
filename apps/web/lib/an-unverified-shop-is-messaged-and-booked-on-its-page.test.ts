@@ -75,7 +75,8 @@ test('the one booking rule books an undecided shop that is open, and refuses the
 test('the ⓘ says an unverified shop can be booked — never that booking waits for verification', () => {
   assert.doesNotMatch(NOT_YET_VERIFIED_INFO, /booking opens once|once Setnayan verifies them|can.t be booked/i);
   assert.match(NOT_YET_VERIFIED_INFO, /book/i);
-  assert.match(NOT_YET_VERIFIED_INFO, /booking fee/i);
+  // docs/brand.md claim 2 (DECISION_LOG 20 Nov): couples never see the booking fee — the ⓘ is couple-facing.
+  assert.doesNotMatch(NOT_YET_VERIFIED_INFO, /booking fee|commission/i);
 });
 
 test('threadShowsNotYetVerified: only a read, non-demo, not-verified row draws the line', () => {

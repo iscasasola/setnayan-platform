@@ -5,6 +5,7 @@
  */
 import { FLOOR_AREA_LABEL, GRANT_WORDS, type AreaVerdict } from './floor-command';
 import type { DelegateArea } from './delegate-areas';
+import { routes } from '@/lib/routes';
 
 export function accessAnswerNotice(input: {
   eventId: string;
@@ -27,7 +28,7 @@ export function accessAnswerNotice(input: {
   return {
     title: title.slice(0, 160),
     body: parts.join(' ').slice(0, 200),
-    relatedUrl: `/vendor-dashboard/clients/${input.eventId}`,
+    relatedUrl: routes.vendorDashboard.clients.detail(input.eventId),
   };
 }
 

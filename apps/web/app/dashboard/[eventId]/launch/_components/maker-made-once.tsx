@@ -26,7 +26,9 @@ import { resolveRevealStages, type RevealStage } from '@/lib/reveal-stages';
 import { resolveRevealEffects, revealTuneHouse } from '@/lib/std-reveal-effects';
 import { REVEAL_LIBRARY } from '@/app/[slug]/_components/reveal/reveal-templates';
 import { EventPoster } from '@/app/_components/event-poster';
-import { FileUpload } from '@/app/_components/file-upload';
+/* ⚡ The Maker never draws the hero's own uploader (it hands in the Cover Scene's rows) — the lazy door keeps it out of
+   the Maker's first load (`file-upload-lazy.tsx`). */
+import { FileUpload } from '@/app/_components/file-upload-lazy';
 import { PaidMark } from '@/app/_components/paid-mark';
 import { makerProMark, paidMarkLabel } from '@/lib/paid-mark';
 import { HubDraftField } from '../../website/_components/hub-draft-bar';

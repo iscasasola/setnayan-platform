@@ -1,5 +1,6 @@
 /**
- * commission-promise.ts — the ONE place Setnayan says "0% commission".
+ * commission-promise.ts — the ONE place Setnayan says who pays whom. ⛔ Owner 6 Dec 2026: no commission line
+ * is ever shown (not "0% commission", not "no commission") — the history below explains how it got here.
  *
  * ── THE OWNER'S RULING ─────────────────────────────────────────────────────
  * 2026-08-06, recorded in `/pricing`'s own source: *"No commission on vendor
@@ -20,8 +21,8 @@
  * promised **"0% commission while we launch"** with no gate at all, while
  * production has already charged and collected **₱837.50**.
  *
- * 🔑 A COUPLE-FACING "0% commission" NEEDS NO SECOND SENTENCE. It is true
- * without qualification: a couple pays no commission and never will. The
+ * 🔑 (SUPERSEDED 6 Dec 2026: couples are told no commission line at all, only "You pay your suppliers
+ * directly".) A couple needs no second sentence: they pay suppliers directly. The
  * second sentence is owed wherever a SUPPLIER reads the claim, because for
  * them the whole truth includes a bill. That distinction is the ruling, and it
  * is why this module exports two different things rather than one.

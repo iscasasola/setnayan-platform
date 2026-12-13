@@ -20,14 +20,20 @@ export type CropRect = { sx: number; sy: number; sw: number; sh: number };
 /** Width ÷ height of the one Papic photo: 9:16 portrait. */
 export const PAPIC_PHOTO_ASPECT = 9 / 16;
 
-/** The shape kept for a camera frame of this size: 9:16, or 16:9 when the phone is held sideways. */
-export function papicFrameAspect(video: { width: number; height: number }): number {
-  return video.width > video.height ? 1 / PAPIC_PHOTO_ASPECT : PAPIC_PHOTO_ASPECT;
+/**
+ * The shape kept for a camera frame of this size: 9:16, or 16:9 when the phone is held sideways. `sideways` is how the
+ * phone is HELD (the screen's orientation) when the caller knows it: a front camera can deliver a landscape frame to a
+ * phone held upright (owner's film, 6 Dec 2026), and that frame is still kept — and shown — 9:16. Without it, the
+ * frame's own shape decides, as before.
+ */
+export function papicFrameAspect(video: { width: number; height: number }, sideways?: boolean): number {
+  const wide = typeof sideways === 'boolean' ? sideways : video.width > video.height;
+  return wide ? 1 / PAPIC_PHOTO_ASPECT : PAPIC_PHOTO_ASPECT;
 }
 
-export function papicFrameCrop(video: { width: number; height: number }, zoom = 1): CropRect {
+export function papicFrameCrop(video: { width: number; height: number }, zoom = 1, sideways?: boolean): CropRect {
   const { width: vw, height: vh } = video;
-  const ar = papicFrameAspect(video);
+  const ar = papicFrameAspect(video, sideways);
   // The largest centred rectangle of shape `ar` inside the frame: trim the sides of a frame wider than it, the top and
   // bottom of a frame taller than it.
   let w = vw;

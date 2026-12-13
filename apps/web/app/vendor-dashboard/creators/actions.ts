@@ -24,6 +24,7 @@ import { createClient } from '@/lib/supabase/server';
 import { CREATOR_SEND_PLAN_LINE } from '@/lib/creator-send-plan';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { emitNotification } from '@/lib/notification-emit';
+import { routes } from '@/lib/routes';
 
 const PANEL_PATH = '/vendor-dashboard/creators';
 
@@ -115,7 +116,7 @@ export async function sendCreatorOffer(formData: FormData) {
       type: 'creator_offer_received',
       title: 'A supplier sent you a discount offer',
       body: 'Open your Creator dashboard to review the creator + audience rates and accept or decline.',
-      relatedUrl: '/dashboard/creator?tab=offers',
+      relatedUrl: `${routes.dashboard.creator()}?tab=offers`,
     });
   }
 

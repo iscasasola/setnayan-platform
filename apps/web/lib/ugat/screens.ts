@@ -151,11 +151,6 @@ export interface DeclaredScreenNodes {
 }
 
 export const DECLARED_SCREEN_NODES: Readonly<Record<string, DeclaredScreenNodes>> = {
-  '/vendor-dashboard/calendar/[date]': {
-    nodes: ['TYPE-AVAILABILITY'],
-    anchor: 'daySheetHref(',
-    why: 'The old one-day calendar address: it forwards to daySheetHref(date), the day sheet on Customers › Dates, where the day is blocked, a hold reopened and the waiting list told (vendor_calendar_blocks · vendor_calendar_day_states).',
-  },
 };
 
 export interface UgatScreensMap {

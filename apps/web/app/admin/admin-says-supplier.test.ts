@@ -37,7 +37,7 @@ const NOT_READ_BY_PEOPLE = [
 /** Search keywords the palette matches on and nobody reads — kept so that typing
  *  the OLD word ("vendor") still finds the page. Lowercase words only, and only
  *  in the one file that holds them. */
-const SEARCH_KEYWORD_FILE = 'app/admin/_components/admin-nav-descriptions.ts';
+const SEARCH_KEYWORD_FILE = 'app/admin/_components/admin-search-words.ts';
 const SEARCH_KEYWORDS = /^'[a-z ]+(?:'$|$)/; // hits are cut at 120 chars
 
 const WORD = /\b[Vv]endors?\b/g;

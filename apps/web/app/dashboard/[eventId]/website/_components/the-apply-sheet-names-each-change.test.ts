@@ -177,7 +177,7 @@ async function mount(changes: HubDraftChangeLine[] | undefined, calls: string[])
 test('mounted: at most eight named lines, then "+ N more"; a Pro line keeps its ◆; opening writes nothing', async () => {
   const calls: string[] = [];
   const html = await mount(LINES, calls);
-  assert.match(html, /Ready to apply/);
+  assert.match(html, /Ready for guests/); // ✓ Apply became ✓ Done (owner 10 Dec 2026)
   assert.match(html, /11 changes guests do not see yet/);
   const { APPLY_SHEET_MAX_LINES } = await import('./apply-pro-sheet');
   assert.equal(APPLY_SHEET_MAX_LINES, 8, 'the owner asked for a short list (~8 lines)');

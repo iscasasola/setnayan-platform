@@ -3,8 +3,8 @@
 import { useEffect, useRef } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { usePrefersReducedMotion, useIsMobile } from '@/lib/use-responsive';
-import { activeTabIndex, pushDir, tabSlideDir } from '@/lib/nav-slide';
-import { MOVE_MS } from '@/lib/motion-table';
+import { activeTabIndex, pushDir, tabMove, tabSlideDir } from '@/lib/nav-slide';
+import { SHAPE_BUDGET_MS, holdArrival, notePush, noteTabArrival, whenNextPageMounts } from '@/lib/page-arrival';
 
 /**
  * NavSlideController — the mobile bottom-nav "carousel" page slide (owner 2026-06-21).
@@ -51,23 +51,35 @@ import { MOVE_MS } from '@/lib/motion-table';
  *
  * ── → PUSH: A PAGE DEEPER IN ITS SECTION, AND ITS BACK (motion standard 18 Nov 2026, § 5 #30) ──
  * The same listener also NOTES — it never stops or redirects — a tap on a link that goes deeper into the section you
- * are in (or back up out of it), and the phone's / browser's Back: it writes `html[data-sn-push="fwd" | "back"]`
- * (`pushDir`, lib/nav-slide.ts) and the four shell templates' `.sn-page-enter` then arrives from the right, or from
- * the left for a Back, instead of the plain Enter (globals.css). The mark is cleared once the page has landed. Nothing
- * is intercepted: a link whose own handler cancels the navigation, or that opens a risen page over this one, simply
- * leaves a mark nobody reads. Every width; never under reduced motion (the page then keeps its 120 ms fade / freeze).
- * 🔒 app/_components/nav/the-screens-move-by-the-standard.test.ts
+ * are in (or back up out of it), and the phone's / browser's Back (`pushDir`, lib/nav-slide.ts). The note goes to the
+ * page that ARRIVES (`notePush` → `PageEnter` takes it on its first render), never onto <html>: an html mark re-timed
+ * the page already on screen — it replayed the LEAVING page's entrance at the tap, and its timed clear played a
+ * second one on the page that had just landed (owner 9 Dec 2026, measured in the motion lab). Nothing is
+ * intercepted: a link whose own handler cancels the navigation leaves a note nobody takes, dropped after
+ * `PUSH_STALE_MS`. Every width; never under reduced motion.
+ * 🔒 app/_components/nav/the-screens-move-by-the-standard.test.ts · a-page-arrives-in-one-piece.test.ts
+ *
+ * ── 🏠 THE ACCOUNT HOME's TABS TOO (owner 10 Dec 2026) ──
+ * *"on user home dashboard, the pages did not make the same transition as the events dashboard"*. Home's Events ·
+ * People · Memories are ONE page at `/dashboard?seg=…`, and a press that kept the path used to be let through as a
+ * plain link: the bar's pill moved, the page did its own 28 px slide. Now a tab that changes only the query
+ * (`tabMove` → 'query') takes the same slide, held until the section's own `PageEnter` mounts (`whenNextPageMounts`),
+ * under the same hold. 🔒 app/_components/nav/home-tabs-move-like-event-tabs.test.ts
+ *
+ * ── ⏱ EVERY SLIDE IS THE ARRIVAL (owner 9 Dec 2026) ──
+ * Each View Transition started here registers its `finished` (`holdArrival`), so a layer the new page draws into
+ * <body> waits for the slide before it shows (lib/page-arrival.ts). A route that has not committed within the shape
+ * budget is NOT faked with the old page sliding into itself: the transition is skipped and the page slides in from
+ * the tab's side when it lands (10 Dec 2026; it used to rise after a 600 ms freeze).
  */
 
 type VTDocument = Document & {
-  startViewTransition?: (cb: () => unknown) => { finished: Promise<unknown> };
+  startViewTransition?: (cb: () => unknown) => { finished: Promise<unknown>; ready: Promise<unknown>; skipTransition: () => void };
 };
 
 const NAV_SEL = 'nav[aria-label="Primary navigation"]';
-/** After the page lands, the mark stays for the Push's own length plus this, then goes. */
-const PUSH_SETTLE_MS = 80;
-/** A mark nobody answered (the tap did not navigate) is dropped after this long. */
-const PUSH_STALE_MS = 4000;
+/** The card → its page hold (Picture leads, § 5 #33) — not a tab; unchanged here. A WAIT, not a speed. */
+const PICTURE_HOLD_MS = 600;
 
 export function NavSlideController() {
   const router = useRouter();
@@ -86,29 +98,14 @@ export function NavSlideController() {
     }
   }, [pathname]);
 
-  // → PUSH — note which way the next page arrives; clear the note once it has landed.
+  // → PUSH — note which way the NEXT page arrives; the page that arrives takes the note (`PageEnter`).
   const lastPath = useRef<string | null>(null);
   useEffect(() => {
     lastPath.current = pathname;
-    const root = document.documentElement;
-    if (!root.dataset.snPush) return;
-    const t = window.setTimeout(() => delete root.dataset.snPush, MOVE_MS + PUSH_SETTLE_MS);
-    return () => window.clearTimeout(t);
   }, [pathname]);
   useEffect(() => {
     if (reduced) return;
-    const root = document.documentElement;
-    let stale = 0;
-    const mark = (dir: 'fwd' | 'back' | null) => {
-      window.clearTimeout(stale);
-      if (!dir) {
-        delete root.dataset.snPush;
-        return;
-      }
-      root.dataset.snPush = dir;
-      // A tap that never navigated (its own handler said no) must not colour a later, unrelated arrival.
-      stale = window.setTimeout(() => delete root.dataset.snPush, PUSH_STALE_MS);
-    };
+    const mark = notePush;
     function onClick(e: MouseEvent) {
       if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       const anchor = (e.target as HTMLElement | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
@@ -129,10 +126,9 @@ export function NavSlideController() {
     document.addEventListener('click', onClick, true);
     window.addEventListener('popstate', onPop);
     return () => {
-      window.clearTimeout(stale);
       document.removeEventListener('click', onClick, true);
       window.removeEventListener('popstate', onPop);
-      delete root.dataset.snPush;
+      notePush(null);
     };
   }, [reduced]);
 
@@ -161,7 +157,9 @@ export function NavSlideController() {
         return;
       }
       if (url.origin !== location.origin) return;
-      if (url.pathname === location.pathname) return;
+      // A new page, or the same page at another section (Home's `?seg=` tabs): both slide. The address you are on: not.
+      const move = tabMove(location, url);
+      if (!move) return;
 
       const tabs = Array.from(nav.querySelectorAll('a[href]')) as HTMLAnchorElement[];
       // The lit tab is the BAR's own answer (`aria-current`), so a shop page lit
@@ -188,22 +186,44 @@ export function NavSlideController() {
       document.documentElement.dataset.snNavDir = dir;
 
       const dest = url.pathname + url.search;
+      let tooSlow = false;
       const navDone = new Promise<void>((resolve) => {
         pending.current = { path: url.pathname, resolve };
-        // Safety valve: never hold the frozen old frame longer than ~600ms (slow
-        // route / redirect) — slide with whatever rendered.
+        // 🏠 The same page at another section commits no new pathname: it has landed when its own `PageEnter` mounts.
+        if (move === 'query') {
+          void whenNextPageMounts().then(() => {
+            if (pending.current && pending.current.resolve === resolve) {
+              pending.current = null;
+              resolve();
+            }
+          });
+        }
+        // Never hold the old frame past the shape budget: the slide is skipped (the old page sliding into itself is
+        // not an arrival), the old page stays live, and the page slides in from the tab's side when it lands.
         window.setTimeout(() => {
           if (pending.current && pending.current.resolve === resolve) {
             pending.current = null;
+            tooSlow = true;
+            // The page has not landed yet: drop the slide mark now (else it would take the no-motion slide entrance —
+            // seen on iPhone Safari, a skipped slide swapped in one frame) and leave the side it comes from.
+            if (token.current === myToken) {
+              delete document.documentElement.dataset.snNavDir;
+              noteTabArrival(dir);
+            }
             resolve();
           }
-        }, 600);
+        }, SHAPE_BUDGET_MS);
       });
 
       const vt = doc.startViewTransition!(() => {
         router.push(dest);
-        return navDone;
+        return navDone.then(() => {
+          if (tooSlow) vt.skipTransition();
+        });
       });
+      // A skipped slide rejects `ready` ("Transition was skipped") — expected, never an error on the page.
+      vt.ready.catch(() => undefined);
+      holdArrival(vt.finished);
       vt.finished.finally(() => {
         // Clear only if no newer slide superseded us (fast double-taps).
         if (token.current === myToken) delete document.documentElement.dataset.snNavDir;
@@ -247,12 +267,13 @@ export function NavSlideController() {
             pending.current = null;
             resolve();
           }
-        }, 600);
+        }, PICTURE_HOLD_MS);
       });
       const vt = doc.startViewTransition!(() => {
         router.push(url.pathname + url.search);
         return navDone;
       });
+      holdArrival(vt.finished);
       vt.finished.finally(() => {
         photo.style.removeProperty('view-transition-name');
         if (token.current === myToken) delete root.dataset.snNavDir;

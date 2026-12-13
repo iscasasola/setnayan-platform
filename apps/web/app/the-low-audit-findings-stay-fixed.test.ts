@@ -45,8 +45,10 @@ test('C-8 · the picked client\'s "Event brief" back links and the cocktail resi
   const css = read('app/vendor-dashboard/_components/set-two/set-two.module.css');
   assert.match(css, /\.lineClose \{[^}]*min-height: 44px;/, 'C-8: the dark line\'s Close lost its 44-px press');
   assert.match(css, /\.round \{[^}]*width: 44px;[^}]*height: 44px;/, 'C-8: the round back lost its 44-px press');
+  // The cocktail room's 20-px resize handle (C-8's third press) is RETIRED, not shrunk: owner 6 Dec 2026, "rooms are
+  // locked by venue" — a supplier no longer resizes the room at all (lib/the-supplier-sees-the-foyer-it-cannot-move.test.ts).
   const cocktail = read('app/vendor-dashboard/clients/[eventId]/cocktail/cocktail-editor.tsx');
-  assert.match(cocktail, /aria-label="Resize cocktail area"\s*className="sn-hit-2d /, 'C-8: the 20-px resize handle lost its both-ways halo');
+  assert.doesNotMatch(cocktail, /aria-label="Resize cocktail area"/, 'C-8: the cocktail room grew a resize handle again');
 });
 
 test('V-11 · an unresolved shop says every photo is unchecked — never [] ("no photo problems")', () => {

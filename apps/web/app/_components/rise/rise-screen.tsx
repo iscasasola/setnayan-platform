@@ -109,6 +109,13 @@ export type RiseScreenProps = {
   back?: { label: string; onBack: () => void };
   /** The body FILLS the screen (the shop as couples see it): no scroll of its own, the child scrolls itself. */
   fill?: boolean;
+  /**
+   * 📷 A WHOLE TOOL THAT DRAWS ITS OWN HEAD (the supplier's scanner camera, drawing `supplier_scan_camera_2026-12-07_fable.html`):
+   * no ✕ bar — the body fills the screen and draws its own way out, which steps out through `useRiseClose()` (the same
+   * reverse, the same Back entry). The value is the screen's name for a screen reader. Everything else is this screen's:
+   * the pop layer, the bars away, the house modal contract, Back, the rise. Absent: the head, as shipped.
+   */
+  bare?: string;
   /** Called once the close has played (the caller unmounts the screen). */
   onClose: () => void;
   /** While true (a purchase in flight) ✕, Esc, Back and an inner close all wait — the screen stays up. */
@@ -125,7 +132,8 @@ export type RiseScreenProps = {
   children: ReactNode;
 };
 
-export function RiseScreen({ title, line, info, labelledById, actions, thumb, fill = false, onClose, busy = false, data, kind = 'grow', back, children }: RiseScreenProps) {
+export function RiseScreen({ title, line, info, labelledById, actions, thumb, fill: fillProp = false, bare, onClose, busy = false, data, kind = 'grow', back, children }: RiseScreenProps) {
+  const fill = fillProp || Boolean(bare);
   const host = usePortalHost();
   // Opened from inside a Sheet (a hall's floor plan, from its Spaces sheet): the sheet is on the modal layer, so the
   // full screen rises on that layer too — drawn on <body> after the sheet, it stands over the sheet that opened it.
@@ -221,7 +229,8 @@ export function RiseScreen({ title, line, info, labelledById, actions, thumb, fi
       ref={rootRef}
       role="dialog"
       aria-modal="true"
-      aria-labelledby={labelled}
+      aria-labelledby={bare ? undefined : labelled}
+      aria-label={bare}
       data-rise-screen={data}
       data-rise-kind={kind}
       className="fixed inset-0 z-sn-pop flex h-[100dvh] flex-col bg-cream text-ink outline-none"
@@ -231,42 +240,45 @@ export function RiseScreen({ title, line, info, labelledById, actions, thumb, fi
       // Opened from a sheet: globals.css lifts it to `--sn-z-modal` (`[data-rise-screen][data-rise-over-sheet]`).
       data-rise-over-sheet={overSheet ? '' : undefined}
     >
-      {/* 📌 The head: ✕ · the title over its one line · the screen's own action · ⓘ (settings prototype `.fs-head`). */}
-      <div className="shrink-0 border-b border-ink/10 bg-cream pt-[env(safe-area-inset-top)]" data-rise-head="">
-        <div className="mx-auto flex min-h-[60px] w-full max-w-3xl items-center gap-2.5 px-4 py-2">
-          <span className="inline-flex shrink-0" data-rise-close="">
-            {back ? (
-              <ActionButton tone="neutral" iconOnly icon={ChevronLeft} label={back.label} onClick={back.onBack} />
-            ) : (
-              <ActionButton tone="neutral" iconOnly icon={X} label="Close" onClick={close} />
-            )}
-          </span>
-          <span className="min-w-0 flex-1" data-rise-title="">
-            {title ? (
-              <>
-                <b id={headingId} className="block truncate text-[17px] font-bold leading-tight text-ink">
-                  {title}
-                </b>
-                {line ? <small className="block truncate text-[12.5px] text-ink/60">{line}</small> : null}
-              </>
-            ) : null}
-          </span>
-          {actions ? <span className="flex shrink-0 items-center gap-1.5">{actions}</span> : null}
-          {info ? (
-            <span className="inline-flex shrink-0" data-rise-info-button="">
-              <ActionButton tone="neutral" iconOnly icon={Info} label="About this screen" onClick={() => {
-                intendInfo();
-                setInfoOpen((v) => !v);
-              }} aria-expanded={infoOpen} />
+      {/* 📌 The head: ✕ · the title over its one line · the screen's own action · ⓘ (settings prototype `.fs-head`). A `bare`
+          tool draws its own. */}
+      {bare ? null : (
+        <div className="shrink-0 border-b border-ink/10 bg-cream pt-[env(safe-area-inset-top)]" data-rise-head="">
+          <div className="mx-auto flex min-h-[60px] w-full max-w-3xl items-center gap-2.5 px-4 py-2">
+            <span className="inline-flex shrink-0" data-rise-close="">
+              {back ? (
+                <ActionButton tone="neutral" iconOnly icon={ChevronLeft} label={back.label} onClick={back.onBack} />
+              ) : (
+                <ActionButton tone="neutral" iconOnly icon={X} label="Close" onClick={close} />
+              )}
             </span>
+            <span className="min-w-0 flex-1" data-rise-title="">
+              {title ? (
+                <>
+                  <b id={headingId} className="block truncate text-[17px] font-bold leading-tight text-ink">
+                    {title}
+                  </b>
+                  {line ? <small className="block truncate text-[12.5px] text-ink/60">{line}</small> : null}
+                </>
+              ) : null}
+            </span>
+            {actions ? <span className="flex shrink-0 items-center gap-1.5">{actions}</span> : null}
+            {info ? (
+              <span className="inline-flex shrink-0" data-rise-info-button="">
+                <ActionButton tone="neutral" iconOnly icon={Info} label="About this screen" onClick={() => {
+                  intendInfo();
+                  setInfoOpen((v) => !v);
+                }} aria-expanded={infoOpen} />
+              </span>
+            ) : null}
+          </div>
+          {info && infoOpen ? (
+            <div ref={infoRef} id={infoId} role="note" className="border-t border-ink/10 bg-raised" data-rise-info="">
+              <div className="mx-auto w-full max-w-3xl px-4 py-2.5 text-[13.5px] leading-relaxed text-ink/75">{info}</div>
+            </div>
           ) : null}
         </div>
-        {info && infoOpen ? (
-          <div ref={infoRef} id={infoId} role="note" className="border-t border-ink/10 bg-raised" data-rise-info="">
-            <div className="mx-auto w-full max-w-3xl px-4 py-2.5 text-[13.5px] leading-relaxed text-ink/75">{info}</div>
-          </div>
-        ) : null}
-      </div>
+      )}
       <div
         className={`min-h-0 flex-1 overscroll-contain ${fill ? 'flex flex-col overflow-hidden' : 'overflow-y-auto'}`}
         data-rise-body=""

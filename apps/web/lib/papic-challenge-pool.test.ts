@@ -25,6 +25,7 @@ import {
   slugifyTitle,
   fitsEventType,
   ID_BLOCKS,
+  RETITLED_SLUGS,
 } from './papic-challenge-pool';
 import { CATEGORY_LABELS, CATEGORY_ORDER } from './papic-challenge-categories';
 import { emitChallengeSeedSql } from './papic-challenge-sql';
@@ -68,14 +69,22 @@ test('a slug is derived from its title and stays derived', () => {
   // it — which is fine for a row nobody has picked and a live-board re-point for
   // a row somebody has. The 60 shipped rows carry explicit slugs from
   // production and are exempt by construction: their ids are below 100.
+  //
+  // ⚠ THE 2026-12-05 COPY PASS RETITLED ROWS THAT HAD ALREADY SHIPPED. Those
+  // keep their OLD slug on purpose (a slug is what boards and picks point at),
+  // and each is listed in RETITLED_SLUGS. The list is held in both directions:
+  // an unlisted mismatch fails, and so does a listed row that now matches.
   for (const row of CHALLENGE_POOL) {
     if (row.libraryId < ID_BLOCKS.selfie!) continue;
-    assert.equal(
-      row.slug,
-      slugifyTitle(row.title),
-      `${row.slug} is not the slug of "${row.title}"`,
-    );
+    const derived = slugifyTitle(row.title);
+    if (RETITLED_SLUGS.has(row.slug)) {
+      assert.notEqual(row.slug, derived, `${row.slug} is listed in RETITLED_SLUGS but matches its title`);
+      continue;
+    }
+    assert.equal(row.slug, derived, `${row.slug} is not the slug of "${row.title}"`);
   }
+  const slugs = new Set(CHALLENGE_POOL.map((r) => r.slug));
+  for (const s of RETITLED_SLUGS) assert.ok(slugs.has(s), `RETITLED_SLUGS names "${s}", which is not in the pool`);
 });
 
 test('priority_rank is unique and inside 1..20 — a rank is a board POSITION', () => {
@@ -151,6 +160,57 @@ test('the prompt fits the column', () => {
   }
 });
 
+// ── A tile and a banner (owner, 2026-12-05) ────────────────────────────────
+//
+// The board is tiles that show only the TITLE; the PROMPT shows only on the
+// live camera banner; the camera locks to the row's own clip length and shows
+// it. These are the four guards that direction needs.
+
+/** Each token at the LONGEST thing it can resolve to, per the pool header. */
+const TOKEN_WORST_CASE: Record<string, number> = {
+  '{host}': 20,
+  '{who}': 20,
+  '{hosts}': 24,
+  '{event}': 15,
+};
+
+test('a title fits a tile: at most 30 characters', () => {
+  for (const row of CHALLENGE_POOL) {
+    assert.ok(row.title.length >= 1 && row.title.length <= 30,
+      `${row.slug}: title "${row.title}" is ${row.title.length} chars; a tile holds 30`);
+  }
+});
+
+test('a prompt fits the banner: at most 90 characters with every token at its longest', () => {
+  for (const row of CHALLENGE_POOL) {
+    const worst = row.prompt.replace(/\{(host|hosts|who|event)\}/g, (t) => 'x'.repeat(TOKEN_WORST_CASE[t]!));
+    assert.ok(worst.length <= 90,
+      `${row.slug}: prompt is ${worst.length} chars at worst-case token length; the banner holds 90: ${row.prompt}`);
+  }
+});
+
+test('every clip has a length of 5 or 10 seconds, and a photo has none', () => {
+  for (const row of CHALLENGE_POOL) {
+    if (row.captureKind === 'clip') {
+      assert.ok(row.clipSeconds === 5 || row.clipSeconds === 10, `${row.slug} is a clip with no length`);
+    } else {
+      assert.equal(row.clipSeconds, null, `${row.slug} is a ${row.captureKind} and carries a clip length`);
+    }
+  }
+});
+
+test('no prompt states a length in seconds — the camera shows it', () => {
+  // ⛔ This replaces the retired rule "every clip that asks a guest to speak
+  // names the ten seconds" (owner, 2026-12-05). The live camera is locked to
+  // the row's clipSeconds and shows it; a sentence that also says a length is
+  // a second answer that can disagree (a "ten seconds" prompt on a 5 s clip).
+  const STATES_LENGTH =
+    /\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|thirty)[\s-]+seconds?\b|\b\d+\s?(s|secs?)\b/i;
+  for (const row of CHALLENGE_POOL) {
+    assert.ok(!STATES_LENGTH.test(row.prompt), `${row.slug} states a length: ${row.prompt}`);
+  }
+});
+
 // ── The wording lock ───────────────────────────────────────────────────────
 
 /**
@@ -195,10 +255,10 @@ test('a story asks for nothing the older, stricter guard would refuse', () => {
     for (const bad of BANNED_IN_STORIES) {
       assert.ok(!bad.test(row.prompt), `${row.slug} invites an unsafe answer (${bad}): ${row.prompt}`);
     }
-    // The shipped guard also pins these two, and a story that misses either
-    // reaches a guest as a question with no way to answer it.
+    // A story is answered to camera. (It used to have to SAY "ten seconds"
+    // too; retired 2026-12-05 — the locked camera shows the length.)
     assert.equal(row.captureKind, 'clip', `${row.slug} must be answered to camera`);
-    assert.match(row.prompt, /[Tt]en seconds/, `${row.slug} must state the length`);
+    assert.ok(row.clipSeconds !== null, `${row.slug} must carry a clip length`);
   }
 });
 
@@ -208,20 +268,6 @@ test('no prompt asks for the answer nobody wants played back', () => {
     for (const word of BANNED) {
       assert.ok(!lower.includes(word), `"${word}" in ${row.slug}: ${row.prompt}`);
     }
-  }
-});
-
-test('every clip that asks a guest to SPEAK names the ten seconds', () => {
-  // ⚠ A CLIP IS CUT AT 10 000 ms AND THE GUEST IS TOLD THEY SUCCEEDED. A story
-  // prompt that does not name the length gets somebody cut off mid-sentence and
-  // shown a tick. There is no text-answer path and none was invented.
-  const SPEAKS =
-    /\b(say|says|tell|share|describe|name|sing|review|introduce|interview|teach|toast|brag|promise|narrate|explain|ask|answer|welcome|thank|congratulat|guess)/i;
-  const NAMES_LENGTH = /\bten seconds\b|\b10[- ]second/i;
-  for (const row of CHALLENGE_POOL) {
-    if (row.captureKind !== 'clip') continue;
-    if (!SPEAKS.test(row.prompt) && !row.prompt.includes('?')) continue;
-    assert.ok(NAMES_LENGTH.test(row.prompt), `${row.slug} asks for words with no length: ${row.prompt}`);
   }
 });
 

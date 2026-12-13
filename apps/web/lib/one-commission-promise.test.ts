@@ -137,7 +137,6 @@ test('a COUPLE-facing surface is left alone — the zero is unqualified for them
     'app/(shell)/marketplace/page.tsx',
     'app/(shell)/explore/_lib/marketplace-view.tsx', // 2026-11-12: the marketplace pipeline moved from explore/page.tsx to _lib/marketplace-view.tsx (shared with Discover)
     // Owner 2026-10-12 #14 ("couple-facing pages do not mention the supplier fee").
-    'app/(shell)/waitlist/page.tsx',
     // Owner 2026-11-27 (L9 P11): the hosts' pricing page names no supplier fee.
     'app/(shell)/pricing/page.tsx',
   ]) {

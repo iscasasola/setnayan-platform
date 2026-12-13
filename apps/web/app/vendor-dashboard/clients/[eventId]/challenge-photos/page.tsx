@@ -14,6 +14,7 @@ import { resolveEventFeeGate } from '@/lib/vendor-event-fee-access.server';
 import { EventLockedPage } from '@/app/vendor-dashboard/_components/event-locked-by-fee';
 import { vendorClientSurfaceHref } from '@/lib/vendor-client-return';
 import { isRelationshipWorkspaceEnabled } from '@/lib/relationship-workspace-flag';
+import { routes } from '@/lib/routes';
 
 export const metadata = { title: 'Challenge photos · Supplier' };
 export const dynamic = 'force-dynamic';
@@ -61,7 +62,7 @@ export default async function VendorChallengePhotosPage({
     logQueryError('VendorChallengePhotos.brief', briefErr!, { eventId }, 'graceful_degrade');
     return <ChallengePhotosBody eventId={eventId} eventName={eventName} sections={null} />;
   }
-  if (briefRead === 'gate') redirect('/vendor-dashboard/clients');
+  if (briefRead === 'gate') redirect(routes.vendorDashboard.customersList());
 
   // C-4: null = REFUSED (or thrown) — said, never "No shared photos yet".
   const photosRead = await fetchVendorChallengePhotos(supabase, eventId).catch(() => null);

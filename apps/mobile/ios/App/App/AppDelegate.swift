@@ -14,7 +14,21 @@ import Capacitor
 class AppDelegate: UIResponder, UIApplicationDelegate {
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        // 📤 Papic's background sends (1.1): re-attach to the upload sessions an earlier launch started, so iOS can
+        // deliver what finished while the app was away (SetnayanBackgroundSendPlugin.swift).
+        PapicBackgroundSender.shared.reconnect()
         return true
+    }
+
+    /// 📤 iOS relaunched (or woke) the app because a Papic background upload session has events. They are delivered
+    /// to `PapicBackgroundSender.shared`, which calls `completionHandler` once all of them are handled — the page may
+    /// not exist at all here (no scene is connected for a background relaunch).
+    func application(
+        _ application: UIApplication,
+        handleEventsForBackgroundURLSession identifier: String,
+        completionHandler: @escaping () -> Void
+    ) {
+        PapicBackgroundSender.shared.handleEvents(identifier: identifier, completion: completionHandler)
     }
 
     // 📱 APNs (owner 2026-10-31, "The notification on the phone not on the app").

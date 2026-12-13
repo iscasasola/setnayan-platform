@@ -1,9 +1,11 @@
 /**
  * 💾 THE PLAN HOLDS STORAGE — covers 20271342883073_supplier_plan_storage_allowance and the numbers of
- * 20271361280498_supplier_sizes_fixed_2026_11_23 (on top of 20271360033501_supplier_final_ladder_2026_11_22).
+ * 20271361280498_supplier_sizes_fixed_2026_11_23 (on top of 20271360033501_supplier_final_ladder_2026_11_22), with Pro cut to
+ * 250 GB and Ultra to 750 GB by 20271382936752_supplier_pro_250_gb_ultra_750_gb_2026_12_09.
  *
  * Owner 2026-11-22 "FINAL LADDER": the plans ARE storage sizes; sizes fixed by owner 2026-11-23 "SUPPLIER SIZES FIXED":
- * Free 50 MB · Verified 1 GB · Plus 50 GB · Pro 256 GB · Ultra 1 TB (no chat & documents room: "Yes, drop it"). Every plan has an allowance (Free and Verified had none before).
+ * Free 50 MB · Verified 1 GB · Plus 50 GB · Pro 256 GB · Ultra 1 TB (no chat & documents room: "Yes, drop it"); Pro cut to 250 GB and Ultra to 750 GB by owner
+ * 2026-12-08/09 "SUPPLIER PRO = 250 GB, ULTRA = 750 GB" ("make pro 250Gb and ultra 750Gb"). Every plan has an allowance (Free and Verified had none before).
  *
  *   · PARITY derives from the TypeScript side (`TIER_CAPS[t].storageBytes`), so editing one side alone turns CI red;
  *   · the database refuses NEW photo and video bytes past the allowance, as the shop itself under RLS — a document
@@ -139,11 +141,14 @@ test('Verified: files up to exactly 1 GB, and the next new byte is refused with 
   assert.equal(await used(s.shop), 1 * GB, 'the refused file was counted');
 });
 
-test('Plus holds 50 GB, Pro 256 GB and Ultra (enterprise) 1 TB — owner 2026-11-23', async () => {
-  for (const [tier, gb] of [['solo', 50], ['pro', 256], ['enterprise', 1000]] as const) {
+test('Plus holds 50 GB, Pro 250 GB and Ultra (enterprise) 750 GB — owner 2026-11-23, Pro and Ultra 2026-12-09', async () => {
+  for (const [tier, gb] of [['solo', 50], ['pro', 250], ['enterprise', 750]] as const) {
     const s = await newShop(tier);
     assert.equal((await file(s, await store(s, gb * GB))).error, null, `${tier}: exactly ${gb} GB must fit`);
-    assert.match((await file(s, await store(s, 1))).error ?? '', /storage_allowance/, `${tier}: a byte past ${gb} GB was let in`);
+    const over = await file(s, await store(s, 1));
+    assert.match(over.error ?? '', /storage_allowance/, `${tier}: a byte past ${gb} GB was let in`);
+    // The refusal speaks the size in the supplier's words — 750,000 MB reads "750 GB", never "0.75 TB" or "1 TB".
+    assert.match(over.error ?? '', new RegExp(`does not fit the ${gb} GB your plan holds`), `${tier}: the refusal named the wrong size`);
   }
 });
 

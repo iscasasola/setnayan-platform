@@ -52,6 +52,18 @@ export function activeTabIndex(tabs: readonly SlideTab[], pathname: string): num
 }
 
 /**
+ * 🏠 WHAT A BAR PRESS MOVES (owner 10 Dec 2026: *"on user home dashboard, the pages did not make the same transition as
+ * the events dashboard"*). A tab is a new page (`'path'`), or the SAME page at another section (`'query'`: the account
+ * home's Events · People · Memories all live at `/dashboard?seg=…`), or nothing (the address you are on: null). Both
+ * moves take the one slide; they differ only in how the listener knows the new page has landed.
+ */
+export type TabMove = 'path' | 'query';
+export function tabMove(here: { pathname: string; search: string }, to: { pathname: string; search: string }): TabMove | null {
+  if (to.pathname !== here.pathname) return 'path';
+  return to.search !== here.search ? 'query' : null;
+}
+
+/**
  * The slide for pressing tab `pressed` while tab `active` is lit: 'fwd' (the
  * page leaves to the LEFT, the new one arrives from the RIGHT) for a tab to the
  * right, 'back' for one to the left, null for the lit tab itself or when either

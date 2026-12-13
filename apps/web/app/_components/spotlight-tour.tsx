@@ -9,6 +9,8 @@ import { Wordmark } from './brand-marks';
 import { Celebrate } from './celebrate';
 import { freeBandFrom, ringFor, ringWhileUnlit, skipEnds, tipFor, type Bar, type Box, type Rect } from '@/lib/spotlight-geometry';
 import { markSpotlightLaterThisVisit } from '@/lib/spotlight-later';
+import { FIRST_RUN_TOUR_KEY } from '@/lib/first-run-steps';
+import { sendFirstRunStep } from './first-run-beacon';
 
 /**
  * 🔦 THE SPOTLIGHT TOUR — the approved look, copied from the corpus sample
@@ -155,6 +157,24 @@ function rectOf(el: Element): Rect {
   return { left: r.left, top: r.top, width: r.width, height: r.height };
 }
 
+/** 🔲 The one box around EVERY drawn element carrying the anchor (a `span` stop: the setup rows). */
+function spanOf(anchor: string, first: HTMLElement): Rect {
+  const all = candidates(anchor).filter(isDrawn);
+  if (all.length === 0) return rectOf(first);
+  let left = Infinity;
+  let top = Infinity;
+  let right = -Infinity;
+  let bottom = -Infinity;
+  for (const el of all) {
+    const r = el.getBoundingClientRect();
+    left = Math.min(left, r.left);
+    top = Math.min(top, r.top);
+    right = Math.max(right, r.right);
+    bottom = Math.max(bottom, r.bottom);
+  }
+  return { left, top, width: right - left, height: bottom - top };
+}
+
 function candidates(anchor: string): HTMLElement[] {
   return Array.from(document.querySelectorAll<HTMLElement>(`[data-tour~="${CSS.escape(anchor)}"]`));
 }
@@ -250,7 +270,13 @@ export function SpotlightTour({
   completeAction,
   onClose,
   inMaker = false,
+  lead = 0,
 }: {
+  /**
+   * 🧭 The steps already walked before this tour starts (the guided first login's You · type · three questions = 5):
+   * "Step N of M" counts on from them, so Home's first stop reads "Step 6 of 9". 0 everywhere else.
+   */
+  lead?: number;
   tourKey: TourKey;
   steps: ReadonlyArray<SpotlightStep>;
   /** Mounted INSIDE the Maker (its own tour, or a page drawn in it): the Maker pause is not for this one. */
@@ -270,6 +296,10 @@ export function SpotlightTour({
   const [tipAt, setTipAt] = useState<{ left: number; top: number; width: number }>({ left: 16, top: 0, width: 0 });
   const [finger, setFinger] = useState<{ x: number; y: number; on: boolean; tap: boolean }>({ x: 0, y: 0, on: false, tap: false });
   const [done, setDone] = useState(false);
+  /** 🧭 The run ended on an `until` stop whose marker carried an address ("See your Event Hub"). */
+  const [finaleHref, setFinaleHref] = useState<string | null>(null);
+  /** The page on screen says a part of it did not load (`[data-spot-failed]`) and the step's element is not there. */
+  const [failed, setFailed] = useState(false);
   /* ☑ SHOWS UNTIL TICKED (owner 12 Nov 2026): a first run whose last card has a tick box is recorded only by a ticked
      Done — Skip leads to that card too, and closing it unticked waits for the next visit (`lib/spotlight-later.ts`). */
   const untilTicked = record && Boolean(finale.tick);
@@ -309,10 +339,15 @@ export function SpotlightTour({
     return () => document.documentElement.removeAttribute('data-tour-running');
   }, [lit]);
 
+  /* 👣 First-run step record (lib/first-run-steps.ts): the host tour's first run only — each step lit, then Done or
+     Skip. Fire-and-forget beacons; the tour never waits for one. */
+  const recordsFirstRun = record && tourKey === FIRST_RUN_TOUR_KEY;
+  const skippedRef = useRef(false);
   const finish = useCallback(() => {
     setBox(null);
     setDone(true);
     writeProgress(tourKey, null);
+    if (recordsFirstRun && !skippedRef.current) sendFirstRunStep({ step: 'spotlight_done' });
     if (record && !untilTicked) {
       /* 📵 The tour is already ending: a record that could not be written (no signal, a 5xx) must not take
          the page with it. It is simply offered once more on the next visit. */
@@ -325,6 +360,10 @@ export function SpotlightTour({
      closes. The one exception is the tick-box card (owner 12 Nov, "shows until ticked"): it is the only place the tour
      can be ticked away, so Skip still leads there (`skipEnds`, lib/spotlight-geometry.ts). */
   const skip = useCallback(() => {
+    if (recordsFirstRun) {
+      skippedRef.current = true;
+      sendFirstRunStep({ step: 'spotlight_skipped' });
+    }
     if (skipEnds(untilTicked) === 'card') {
       finish();
       return;
@@ -333,7 +372,7 @@ export function SpotlightTour({
     writeProgress(tourKey, null);
     if (record) completeAction(tourKey).catch(() => {});
     onClose();
-  }, [completeAction, finish, onClose, record, tourKey, untilTicked]);
+  }, [completeAction, finish, onClose, record, tourKey, untilTicked, recordsFirstRun]);
 
   /** The last card's button (and Escape on it): a ticked box records the tour; an unticked one waits for next visit. */
   const closeDone = useCallback(() => {
@@ -393,6 +432,34 @@ export function SpotlightTour({
     }
     navPending.current = null;
 
+    /* ⏳ AN `until` STOP (the guided first login's "In your words"): the run ends the moment its marker is on screen —
+       the kept moment WITH WORDS coming back, never the press. Its element gone without the marker (the sheet was
+       closed) steps the run back one stop, once the page has settled. Never dropped, never skipped ahead of. */
+    if (step.until) {
+      const marker = drawn(step.until);
+      if (marker) {
+        const href = marker.getAttribute('data-spot-href');
+        setFinaleHref(href && href.startsWith('/') ? href : null);
+        finish();
+        return;
+      }
+      if (!drawn(step.anchor)) {
+        targetRef.current = null;
+        setLitFor(-1);
+        setBox(null);
+        const now = Date.now();
+        if (missingSince.current == null) missingSince.current = now;
+        if (now - missingSince.current > DROP_GRACE_MS) {
+          let back = iRef.current - 1;
+          while (back > 0 && (droppedRef.current.has(back) || steps[back]!.welcome)) back--;
+          missingSince.current = null;
+          writeProgress(tourKey, Math.max(0, back));
+          setI(Math.max(0, back));
+        }
+        return;
+      }
+    }
+
     /* 🚪 The page on screen is missing a step — or a doorway, and so the page behind it: drop them, once each has
        stayed away DROP_GRACE_MS, and count from what is left. */
     {
@@ -448,12 +515,19 @@ export function SpotlightTour({
        Nothing left to light (a line under a bar) is a MISSING step — it waits or is skipped, never an empty ring. */
     const vw = document.documentElement.clientWidth || window.innerWidth;
     const band = el ? freeBand(el, insets.current) : null;
-    const ring = el && band ? ringFor(rectOf(el), vw, band) : null;
+    const ring = el && band ? ringFor(step.span ? spanOf(step.anchor, el) : rectOf(el), vw, band) : null;
     if (!ring) el = null;
 
     if (!el || !ring || !band) {
       targetRef.current = null;
       setLitFor(-1);
+      /* ⚠ A page that says a part of it failed (`data-spot-failed`, e.g. the Love Story's "We could not load…") never
+         gets an empty ring: the card says the step did not load, with Skip (drawing § Failed). */
+      if (document.querySelector('[data-spot-failed]')) {
+        setBox(null);
+        setFailed(true);
+        return;
+      }
       const now = Date.now();
       if (missingSince.current == null) missingSince.current = now;
       /* Within the grace the ring HOLDS where it was (the next page is still arriving), so it glides on
@@ -477,6 +551,7 @@ export function SpotlightTour({
       return;
     }
     missingSince.current = null;
+    setFailed(false);
     targetRef.current = el;
     setLitFor(iRef.current);
     setBox((b) => (b && b.x === ring.x && b.y === ring.y && b.w === ring.w && b.h === ring.h ? b : ring));
@@ -519,6 +594,9 @@ export function SpotlightTour({
   const boxRef = useRef(box);
   boxRef.current = box;
   useEffect(() => {
+    if (recordsFirstRun && litFor >= 0) sendFirstRunStep({ step: 'spotlight_step', detail: litFor + 1 });
+  }, [recordsFirstRun, litFor]);
+  useEffect(() => {
     const box = boxRef.current;
     if (litFor < 0 || !box) return;
     const tip = tipRef.current;
@@ -548,6 +626,8 @@ export function SpotlightTour({
     const onTap = (e: MouseEvent) => {
       const el = targetRef.current;
       if (busyRef.current || !el || !(e.target instanceof Node) || !el.contains(e.target)) return;
+      // ⏳ An `until` stop moves on only when its marker arrives (the `place` loop), never on a tap.
+      if (steps[iRef.current]?.until) return;
       if (linkTarget(el)) navPending.current = { from: location.href, at: Date.now() };
       // Record where they are first — a tap that navigates must still resume on the next step.
       writeProgress(tourKey, nextKept(steps, iRef.current, droppedRef.current) ?? iRef.current);
@@ -593,7 +673,10 @@ export function SpotlightTour({
   const step = steps[i];
   const style = <style>{CSS_TEXT}</style>;
   /* 👋 A welcome step is not one of the steps, nor is a dropped one: "Step N of M" counts what is left. */
-  const { n: shownN, of: counted } = spotlightCount(steps, i, dropped);
+  const { n: rawN, of: rawOf } = spotlightCount(steps, i, dropped);
+  // 🧭 Counted on from the steps walked before the tour (`lead`) — only while there is a counted stop left.
+  const shownN = rawOf > 0 ? rawN + lead : rawN;
+  const counted = rawOf > 0 ? rawOf + lead : rawOf;
   const last = nextKept(steps, i, dropped) === null;
   const title = step?.welcome
     ? name?.trim()
@@ -620,23 +703,43 @@ export function SpotlightTour({
                 <span>{finale.tick}</span>
               </label>
             ) : null}
-            <button type="button" className="sn-spot-go" onClick={closeDone} autoFocus>
-              {finale.button}
-            </button>
+            {finale.link && finaleHref ? (
+              /* 🧭 The guided first login's end: ONE main button, "See your Event Hub"; Done is quiet (drawing § Kept). */
+              <div className="sn-spot-row" style={{ justifyContent: 'center', gap: 8 }}>
+                <button type="button" className="sn-spot-skip" onClick={closeDone}>
+                  {finale.button}
+                </button>
+                <a href={finaleHref} className="sn-spot-go" onClick={closeDone} autoFocus data-spot-finale-link="">
+                  {finale.link}
+                </a>
+              </div>
+            ) : (
+              <button type="button" className="sn-spot-go" onClick={closeDone} autoFocus>
+                {finale.button}
+              </button>
+            )}
           </div>
         </div>
       </div>,
     );
   }
 
-  if (!box || !step) return null;
+  /* ⚠ THE STEP DID NOT LOAD (drawing § Failed): what broke, said on the card; the page's own Try again is the one
+     main button, so this card carries no Next — Skip only. The step line stays, so they still know where they are.
+     It is the SAME tip below (one hand-built pop-up per state, `lint:one-pop-up`), drawn with no ring and no blockers. */
+  const failedCard = failed && Boolean(step);
+  if (!step || (!box && !failedCard)) return null;
 
-  const blocks: CSSProperties[] = [
-    { left: 0, top: 0, right: 0, height: box.y },
-    { left: 0, top: box.y + box.h, right: 0, bottom: 0 },
-    { left: 0, top: box.y, width: box.x, height: box.h },
-    { left: box.x + box.w, top: box.y, right: 0, height: box.h },
-  ];
+  const blocks: CSSProperties[] =
+    box && !failedCard && !step.until
+      ? [
+          { left: 0, top: 0, right: 0, height: box.y },
+          { left: 0, top: box.y + box.h, right: 0, bottom: 0 },
+          { left: 0, top: box.y, width: box.x, height: box.h },
+          { left: box.x + box.w, top: box.y, right: 0, height: box.h },
+        ]
+      : [];
+  const stepLine = step.welcome ? 'Welcome' : `Step ${formatCount(shownN)} of ${formatCount(counted)}`;
 
   return toBody(
     <div data-sn-spot="">
@@ -644,52 +747,76 @@ export function SpotlightTour({
       {blocks.map((b, n) => (
         <div key={n} className="sn-spot-block" style={b} aria-hidden onClick={(e) => e.stopPropagation()} />
       ))}
+      {box && !failedCard ? (
+        <>
+          <div
+            className="sn-spot-ring"
+            aria-hidden
+            data-coach-ring=""
+            style={{ translate: `${box.x}px ${box.y}px`, width: box.w, height: box.h, borderRadius: box.r }}
+          />
+          <svg
+            className={`sn-spot-finger${finger.tap ? ' tap' : ''}`}
+            viewBox="0 0 24 24"
+            aria-hidden
+            style={{ translate: `${finger.x}px ${finger.y}px`, opacity: finger.on && !busy && litFor === i ? 1 : 0 }}
+          >
+            <path fill="#fff" stroke="#1e2229" strokeWidth="1.2" d={HAND} />
+          </svg>
+        </>
+      ) : null}
       <div
-        className="sn-spot-ring"
-        aria-hidden
-        data-coach-ring=""
-        style={{ translate: `${box.x}px ${box.y}px`, width: box.w, height: box.h, borderRadius: box.r }}
-      />
-      <svg
-        className={`sn-spot-finger${finger.tap ? ' tap' : ''}`}
-        viewBox="0 0 24 24"
-        aria-hidden
-        style={{ translate: `${finger.x}px ${finger.y}px`, opacity: finger.on && !busy && litFor === i ? 1 : 0 }}
-      >
-        <path fill="#fff" stroke="#1e2229" strokeWidth="1.2" d={HAND} />
-      </svg>
-      <div
-        ref={tipRef}
-        className="sn-spot-tip"
+        ref={failedCard ? undefined : tipRef}
+        className={failedCard ? 'sn-spot-tip pop' : 'sn-spot-tip'}
         role="dialog"
-        aria-live="polite"
-        aria-labelledby="sn-spot-title"
-        data-off={busy || litFor !== i ? '' : undefined}
-        style={{ top: tipAt.top, left: tipAt.left, width: tipAt.width || undefined, opacity: busy || litFor !== i ? 0 : 1 }}
+        aria-live={failedCard ? undefined : 'polite'}
+        aria-labelledby={failedCard ? 'sn-spot-failed-title' : 'sn-spot-title'}
+        data-spot-failed-card={failedCard ? '' : undefined}
+        data-off={!failedCard && (busy || litFor !== i) ? '' : undefined}
+        style={
+          failedCard
+            ? { bottom: 16, top: 'auto' }
+            : { top: tipAt.top, left: tipAt.left, width: tipAt.width || undefined, opacity: busy || litFor !== i ? 0 : 1 }
+        }
       >
-        {step.welcome ? (
-          /* The mark, larger — this once (prototype P4). */
-          <div className="sn-spot-brand" data-spot-welcome="">
-            <Wordmark size={18} color="var(--m-ink)" />
-          </div>
-        ) : null}
-        <div className="sn-spot-step">
-          {step.welcome ? 'Welcome' : `Step ${formatCount(shownN)} of ${formatCount(counted)}`}
-        </div>
-        <h4 id="sn-spot-title">{title}</h4>
-        <p>{step.body}</p>
-        {step.welcome ? null : <div className="sn-spot-hint">{step.hint ?? 'Tap it yourself — or press Next'}</div>}
-        <div className="sn-spot-row">
-          <button type="button" className="sn-spot-skip" onClick={skip}>
-            Skip
-          </button>
-          <div className="sn-spot-prog" aria-hidden>
-            <i style={{ transform: `scaleX(${Math.max(1, shownN) / Math.max(1, counted)})` }} />
-          </div>
-          <button ref={goRef} type="button" className="sn-spot-go" onClick={onNext} disabled={busy}>
-            {last ? 'Finish' : 'Next'}
-          </button>
-        </div>
+        {failedCard ? (
+          <>
+            <div className="sn-spot-step">{stepLine}</div>
+            <h4 id="sn-spot-failed-title">This step didn’t load</h4>
+            <div className="sn-spot-row">
+              <button type="button" className="sn-spot-skip" onClick={skip}>
+                Skip
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            {step.welcome ? (
+              /* The mark, larger — this once (prototype P4). */
+              <div className="sn-spot-brand" data-spot-welcome="">
+                <Wordmark size={18} color="var(--m-ink)" />
+              </div>
+            ) : null}
+            <div className="sn-spot-step">{stepLine}</div>
+            <h4 id="sn-spot-title">{title}</h4>
+            {step.body ? <p>{step.body}</p> : null}
+            {step.welcome || step.until || step.hint === '' ? null : <div className="sn-spot-hint">{step.hint ?? 'Tap it yourself — or press Next'}</div>}
+            <div className="sn-spot-row">
+              <button type="button" className="sn-spot-skip" onClick={skip}>
+                Skip
+              </button>
+              <div className="sn-spot-prog" aria-hidden>
+                <i style={{ transform: `scaleX(${Math.max(1, shownN) / Math.max(1, counted)})` }} />
+              </div>
+              {/* ⏳ An `until` stop has no Next: the page's own button is the one way on. */}
+              {step.until ? null : (
+                <button ref={goRef} type="button" className="sn-spot-go" onClick={onNext} disabled={busy}>
+                  {last ? 'Finish' : 'Next'}
+                </button>
+              )}
+            </div>
+          </>
+        )}
       </div>
     </div>,
   );

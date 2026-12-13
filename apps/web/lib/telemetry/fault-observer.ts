@@ -92,7 +92,12 @@ export function isDeadTap(s: TapSignals): boolean {
 }
 
 /** A stepper or a carousel arrow is MEANT to be tapped fast. */
-const REPEATABLE_LABEL = /^(?:\+|-|−|＋|plus|minus|increase|decrease|add one|remove one|next|previous|prev|more|less|›|‹|>|<)$/i;
+/* …and so is a stepper that names what it steps (live, Admin › Problems, Dec 2026: "Next month" 11 times, "More guests",
+   "Previous month", "Zoom in" / "Zoom out" — a person paging a calendar to a date a year away taps Next month a dozen
+   times, and each tap DID answer). Only these step words, each followed by one of these nouns — a slow "Next step" or
+   "More options" is still a rage tap. 🔒 lib/telemetry/a-stepper-is-not-a-rage-tap.test.ts */
+const REPEATABLE_LABEL =
+  /^(?:\+|-|−|＋|plus|minus|increase|decrease|add one|remove one|next|previous|prev|more|less|›|‹|>|<|zoom in|zoom out|(?:next|previous|prev) (?:month|year|week|day|photo|page)|(?:more|fewer|less) (?:guests?|seats?|tables?|days?))$/i;
 export function isRepeatableLabel(label: string): boolean {
   return REPEATABLE_LABEL.test(label.trim());
 }
@@ -557,11 +562,19 @@ export function installFaultObserver(win: Win = window as Win): void {
   // ── taps ──
   const isRage = createRageCounter();
   let watching: (() => void) | null = null;
+  let lastPickerAt = 0;
   doc.addEventListener(
     'click',
     (e) => {
       const target = e.target instanceof Element ? e.target : null;
       if (!target) return;
+      /* 📷 A button that opens a HIDDEN file input (`input.click()`) answers with the phone's photo picker, which this
+         page cannot see (live: "Upload a photo — tap did nothing" on create-an-event). The input's own click comes
+         through here first; note it, so the tap that caused it is never called dead. 🔒 a-stepper-is-not-a-rage-tap */
+      if (target instanceof HTMLInputElement && target.type === 'file') {
+        lastPickerAt = Date.now();
+        return;
+      }
       eventSteps('tap', target);
       win.setTimeout(scanFlows, 900);
       const el = target.closest(TAPPABLE);
@@ -605,6 +618,7 @@ export function installFaultObserver(win: Win = window as Win): void {
 
       // Dead tap: did ANYTHING answer within the window?
       watching?.();
+      const tapAt = Date.now();
       const before = { href: loc.href, net: netCount, dialogs: doc.querySelectorAll(DIALOGS).length, active: doc.activeElement };
       const s: TapSignals = { navigated: false, requested: false, dialogOpened: false, mutatedNearby: false, scrolled: false, focusMoved: false, leftPage: false };
       let near: Element = el;
@@ -647,6 +661,7 @@ export function installFaultObserver(win: Win = window as Win): void {
         s.requested = netCount !== before.net;
         s.dialogOpened = doc.querySelectorAll(DIALOGS).length !== before.dialogs;
         s.focusMoved = doc.activeElement !== before.active && doc.activeElement !== el;
+        if (lastPickerAt >= tapAt) s.leftPage = true; // the photo picker opened: the answer is outside this page
         const connected = el.isConnected;
         stop();
         if (connected && isDeadTap(s)) {

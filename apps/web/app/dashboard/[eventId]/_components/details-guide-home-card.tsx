@@ -76,5 +76,9 @@ export async function readHomeGuide({ eventId, memberType }: { eventId: string; 
     stageDone: stage.done,
     stageTotal: stage.total,
     offer,
+    steps: {
+      hero: plan.steps.find((s) => s.key === 'hero')?.state ?? null,
+      theme: plan.steps.find((s) => s.key === 'theme')?.state ?? null,
+    },
   };
 }

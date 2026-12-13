@@ -8,9 +8,10 @@
  * supplier's first run is walked on the real `/open-shop` itself (signed out, it is a guest's page): a shop's own
  * form, which no couple-reachable tree may import (`lib/no-door-out-of-the-app.test.ts`).
  *
- *   ?state=new        a brand-new account: no photo, no @name, consent unanswered (default)
- *   ?state=returning  a returning account: photo on file, @name set, formal name filled (folded open)
+ *   ?state=new        a brand-new account, its name filled from Google / Apple (default)
+ *   ?state=returning  a returning account
  *   ?state=long       a brand-new account with a long display name
+ *   ?state=empty      no name yet (Continue holds until one is typed)
  *   ?door=picker      the couple's next screen after Done: the REAL event-type picker in the REAL app bar, for an
  *                     account with no event yet (no "Back to events" — `&behind=1` draws the way back);
  *                     `&loved=1` gives the account one loved one on file, which draws the "For · You ▾" dropdown;
@@ -36,47 +37,12 @@ import { manilaToday } from '@/lib/std-views';
 
 export const dynamic = 'force-dynamic';
 
-const LAB_PHOTO_REF = 'r2://media/profile-photo/lab-user/isabel.avif';
-// One real photo, never a collage: every /portraits/*.avif is a three-panel strip, which reads as seams in the circle.
-const LAB_PHOTO_URL = '/event-types/gala_night.webp';
-
-const STATES: Record<string, { me: YouCardMe; email: string; photos: Record<string, string> }> = {
-  new: { me: { display_name: 'Isabel', account_type: 'customer' }, email: 'isabel@example.com', photos: {} },
-  long: {
-    me: { display_name: 'Maria Isabel Concepcion Dela Cruz-Santos', account_type: 'customer' },
-    email: 'maria.isabel.concepcion@example.com',
-    photos: {},
-  },
-  returning: {
-    me: {
-      display_name: 'Isabel Santos',
-      slug: 'isabel-santos',
-      phone: '+63 917 555 0142',
-      profile_photo_url: LAB_PHOTO_REF,
-      account_type: 'customer',
-      public_summary_consent_at: '2026-09-30T08:00:00Z',
-      name_prefix: 'Ms.',
-      first_name: 'Isabel',
-      last_name: 'Santos',
-    },
-    email: 'isabel@example.com',
-    photos: { [LAB_PHOTO_REF]: LAB_PHOTO_URL },
-  },
-  // 🖼 A returning photo with its align + zoom set (owner 2026-11-06: "yes, use the same control").
-  framed: {
-    me: {
-      display_name: 'Isabel Santos',
-      slug: 'isabel-santos',
-      profile_photo_url: LAB_PHOTO_REF,
-      profile_focal_x: 35,
-      profile_focal_y: 20,
-      profile_zoom: 150,
-      account_type: 'customer',
-      public_summary_consent_at: '2026-09-30T08:00:00Z',
-    },
-    email: 'isabel@example.com',
-    photos: { [LAB_PHOTO_REF]: LAB_PHOTO_URL },
-  },
+// 🧭 The card asks the name only (guided first login, 7 Dec 2026): a state is just the name it is filled with.
+const STATES: Record<string, { me: YouCardMe }> = {
+  new: { me: { display_name: 'Isabel' } },
+  long: { me: { display_name: 'Maria Isabel Concepcion Dela Cruz-Santos' } },
+  returning: { me: { display_name: 'Isabel Santos' } },
+  empty: { me: { display_name: '' } },
 };
 
 export default async function YouLabPage({ searchParams }: { searchParams: Promise<{ state?: string; door?: string; behind?: string; loved?: string }> }) {
@@ -98,6 +64,7 @@ export default async function YouLabPage({ searchParams }: { searchParams: Promi
         <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 lg:px-8" data-you-lab="picker">
           <NewEventHead nothingBehind={sp.behind !== '1'} samahan={null} />
           <EventTypePicker
+            firstRun={sp.behind !== '1'}
             types={types}
             budgetBands={budgetBands}
             subjects={[
@@ -135,10 +102,7 @@ export default async function YouLabPage({ searchParams }: { searchParams: Promi
         action="/dev/you-lab"
         next="/dashboard"
         errorMessage={null}
-        userId="lab-user"
-        email={s.email}
         me={s.me}
-        photoDisplayMap={s.photos}
       />
     </div>
   );

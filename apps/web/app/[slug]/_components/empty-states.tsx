@@ -20,11 +20,13 @@ import { DetailsBigDate, DetailsCard } from './event-details-styles';
  */
 
 /** Which browsable section an empty plate stands in for. */
-export type EmptySectionKind = 'details' | 'story';
+/** (`day_details`: The Day's Details page with nothing filed on it — walk fault F3, 8 Dec 2026.) */
+export type EmptySectionKind = 'details' | 'story' | 'day_details';
 
 const PRESENT_COPY: Record<EmptySectionKind, string> = {
   details: 'The program is being written.',
   story: 'Their story is being written.',
+  day_details: 'The hosts haven’t added the day’s details yet.',
   // 🗑 A `photos` PLATE USED TO LIVE HERE AND NO GUEST COULD EVER REACH IT.
   // `SectionEmptyPlate` has exactly two call sites — site-body's `details` and
   // `story` plates — and nothing anywhere passed kind="photos". It had been
@@ -41,6 +43,7 @@ const PRESENT_COPY: Record<EmptySectionKind, string> = {
 const PAST_COPY: Record<EmptySectionKind, (occasion: string) => string> = {
   details: (o) => `No program was published for this ${o}.`,
   story: (o) => `No story was shared for this ${o}.`,
+  day_details: (o) => `No details were added for this ${o}.`,
 };
 
 /**

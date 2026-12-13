@@ -33,7 +33,13 @@ export type ServiceCode =
   | 'live_wall'
   // 🎫 EV3 (owner 2026-10-28, "scans … QUEUE offline and sync later; double claims surfaced, never lost"): a check-in
   // made at the door with no signal. Not a media service — the same bus, so the scanner has ONE queue, not a second.
-  | 'checkin';
+  | 'checkin'
+  // 🎟 The supplier's claim scanner (owner 2026-10-28 EV3 + 2026-11-23 "Scanner … must work offline"): a guest scanned
+  // for a supplier's item (a souvenir, a drink, a print) with no signal. The same bus — the supplier scanner's ONE queue.
+  | 'supplier_scan'
+  // 📶 The supplier dashboard offline (owner 2026-11-24): every supplier action made with no signal — the same bus, so
+  // the supplier side has ONE queue, not a second engine (`lib/offline/supplier-queue.ts`).
+  | 'supplier';
 
 /**
  * Canonical ordered list of ServiceCode values. Use this when iterating
@@ -51,6 +57,8 @@ export const SERVICE_CODES: readonly ServiceCode[] = [
   'camera_bridge',
   'live_wall',
   'checkin',
+  'supplier_scan',
+  'supplier',
 ] as const;
 
 /**
@@ -67,6 +75,8 @@ export const SERVICE_LABELS: Record<ServiceCode, string> = {
   camera_bridge: 'Camera Bridge — DSLR transit',
   live_wall: 'Memory lane — Memories cache',
   checkin: 'Check-in desk — arrivals scanned with no signal',
+  supplier_scan: 'Supplier scanner — items handed out with no signal',
+  supplier: 'Supplier dashboard — changes made with no signal',
 };
 
 /**
@@ -118,7 +128,11 @@ export interface OfflineQueueStat {
  * dequeue. `ok: false` keeps the item in the queue; `error` is stored
  * on the IDB row's `last_error` for the diagnostic page to show.
  */
-export type SyncResult = { ok: true } | { ok: false; error: string };
+export type SyncResult =
+  | { ok: true }
+  /** `waiting` (supplier offline, controller review #2 item 3): nothing was really sent — no signal, another account,
+   *  another shop, an older payload. It never counts as a try, so a waiting item is never given up on for waiting. */
+  | { ok: false; error: string; waiting?: true };
 
 /**
  * Aggregate result of `triggerSyncNow()` — one row per service with

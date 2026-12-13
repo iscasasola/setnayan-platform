@@ -178,7 +178,7 @@ test('offline, every needs-internet control is aria-disabled, greyed and says "N
   const p = page();
   p.fire('offline');
   assert.equal(p.html.hasAttribute('data-sn-offline'), true, 'the page does not know it is offline');
-  for (const [name, e] of [['the reply', p.reply], ['the reply, nested address', p.nestedReply], ['the Gallery', p.gallery], ['the 3D walk', p.walk], ['the Maker', p.maker], ['Live Watch’s play', p.play], ['a privacy request', p.hide], ['the song request’s send', p.submit]] as const) {
+  for (const [name, e] of [['the reply', p.reply], ['the reply, nested address', p.nestedReply], ['the Maker', p.maker], ['Live Watch’s play', p.play], ['a privacy request', p.hide], ['the song request’s send', p.submit]] as const) {
     assert.equal(greyed(e), true, `${name} is not aria-disabled offline`);
   }
   assert.equal(p.reply.getAttribute('data-sn-ni-word'), NEEDS_INTERNET_WORD);
@@ -188,8 +188,9 @@ test('offline, every needs-internet control is aria-disabled, greyed and says "N
   assert.equal(p.lbl.getAttribute('data-sn-ni-word'), NEEDS_INTERNET_WORD, 'the Maker button’s word does not say "Needs internet"');
   // A block (Live Watch) gets its label above it.
   assert.equal(p.watch.hasAttribute('data-sn-ni-block'), true);
-  // What works offline is never greyed: a saved room, the phone's own map app, the arrival tabs.
-  for (const [name, e] of [['find-my-table', p.table], ['Open in Maps', p.maps], ['the Live tab', p.live]] as const) {
+  // What works offline is never greyed: a saved room, the phone's own map app, the arrival tabs — and since 8 Dec 2026
+  // the Gallery's shell and the 3D walk, which the guest's saved copy keeps.
+  for (const [name, e] of [['find-my-table', p.table], ['Open in Maps', p.maps], ['the Live tab', p.live], ['the Gallery', p.gallery], ['the 3D walk', p.walk]] as const) {
     assert.equal(greyed(e), false, `${name} was greyed — it works with no signal`);
   }
 });
@@ -231,13 +232,15 @@ test('back online it turns normal by itself — and only what the guard wrote is
 
 test('no address that needs internet is a page the guest’s saved copy keeps — the two lists never overlap', () => {
   for (const base of ['/ana-ben', '/ana/ana-ben']) {
-    for (const p of guestHubSavePaths('/ana-ben', ['live', 'home', 'details', 'story'])) {
+    for (const p of guestHubSavePaths('/ana-ben', ['live', 'home', 'details', 'story', 'gallery'])) {
       const real = base === '/ana-ben' ? p : p.replace('/ana-ben', base);
       assert.ok(guestHubAddress(real), `${real} is not a kept address`);
       assert.equal(needsInternetHref(real, 'https://www.setnayan.com/'), false, `${real} is kept AND greyed`);
     }
   }
-  assert.ok(NEEDS_INTERNET_ADDRESSES.length >= 7);
+  assert.ok(NEEDS_INTERNET_ADDRESSES.length >= 6);
+  // The 3D walk opened by its tokened link is the kept room too (the worker opens the bare copy for `/venue?t=…`).
+  assert.equal(needsInternetHref('/ana-ben/venue?t=abc', 'https://www.setnayan.com/'), false, 'the 3D walk is greyed although it is kept');
   // An app page whose second word looks like an event page's is not a guest door.
   assert.equal(needsInternetHref('/dashboard/0e0e0e0e-0000-4000-8000-000000000001/invite', 'https://www.setnayan.com/'), false);
   assert.equal(needsInternetHref('https://elsewhere.example/ana-ben/invite', 'https://www.setnayan.com/'), false, 'another site’s address was greyed');
@@ -247,7 +250,7 @@ test('no address that needs internet is a page the guest’s saved copy keeps �
 test('the guard is mounted on the guest Event Hub and on the couple’s offline pages — never in the dashboard layout', () => {
   const app = path.join(import.meta.dirname, '..', 'app');
   const read = (p: string) => readFileSync(path.join(app, p), 'utf8');
-  for (const p of ['[slug]/layout.tsx', 'dashboard/[eventId]/page.tsx', 'dashboard/[eventId]/schedule/layout.tsx', 'dashboard/[eventId]/guests/checkin/page.tsx']) {
+  for (const p of ['[slug]/layout.tsx', 'dashboard/[eventId]/page.tsx', 'dashboard/[eventId]/schedule/layout.tsx', 'dashboard/[eventId]/guests/checkin/page.tsx', 'vendor-dashboard/on-the-day/live/[eventId]/page.tsx']) {
     assert.match(read(p), /<NeedsInternetGuard \/>/, `${p} does not mount the guard`);
   }
   // The Maker draws schedule/page.tsx whole and loads the dashboard layouts: the guard stays out of all three.

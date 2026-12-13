@@ -180,6 +180,11 @@ export type NavSlot = {
    * destination the rules never sanctioned.
    */
   href: string;
+  /**
+   * 📋 The topic the slot's icon is, when it is not its key (owner 2026-12-07, Q6: the day's `home` reads "Details",
+   * so it wears Details' one icon — one icon per topic). Absent: the key's own.
+   */
+  icon?: NavSlotKey;
 };
 
 export type NavInput = {
@@ -208,6 +213,12 @@ export type NavInput = {
    * rules decide exactly as before; a refused read is never a confident zero.
    */
   memoriesHasPhotos?: boolean | null;
+  /**
+   * 🖼 Does this page draw the Memories section it would point at? FALSE (the after-day recap draws no photos for this
+   * reader — not published to them, or none) → no Memories tab: a tab only when its section is drawn (walk fault F2,
+   * 8 Dec 2026). Absent = drawn, every caller written before it unchanged.
+   */
+  galleryDrawn?: boolean;
   /** Did the couple write a story section? */
   hasStory?: boolean;
   /** Is a details section actually on the page? Without this the Details tab
@@ -289,6 +300,9 @@ const KIT_SLOT_LABEL: Record<VendorKit, string> = {
  * viewer cannot use is simply not returned, so the remaining slots widen rather
  * than leaving a hole or a dead button.
  */
+/** 📋 The day's second tab's word (owner 2026-12-07, Q6). Its key stays `home`. */
+export const DAY_DETAILS_TAB_LABEL = 'Details';
+
 export function resolveSiteNav(input: NavInput): NavSlot[] {
   const { viewer, phase, hostAllowsCamera, anyChapterPublic } = input;
   const dest = input.destinations ?? {};
@@ -316,10 +330,17 @@ export function resolveSiteNav(input: NavInput): NavSlot[] {
   //     six-tab early bar must fit a 320 px phone. Only the TAB's word moved: the
   //     page and section titles that say Welcome stay, the key stays `home`, and
   //     after the day it is still "Recap".
+  //
+  // 📋 ON THE DAY THE SECOND TAB IS "Details" (owner 2026-12-07, "OK all" on
+  //     `qr_ticket_and_event_day_2026-12-07_fable.html` frame C3, Q6: *"'Details'
+  //     replaces the day's Home tab. Bar stays five."*). On the day Live is what
+  //     a guest can do now; this tab holds everything from the invitation, in one
+  //     page (where, the look, what to bring, E-Gifts). Only the WORD moved: the
+  //     key stays `home`, so `?tab=home` and every old link still land.
   if (phase === 'day') {
     slots.push({ key: 'live', label: 'Live', state: 'live', href: ANCHOR.home });
     if (!isVendor && (input.hasWelcome ?? true)) {
-      slots.push({ key: 'home', label: 'Home', state: 'live', href: ANCHOR.welcome });
+      slots.push({ key: 'home', label: DAY_DETAILS_TAB_LABEL, state: 'live', href: ANCHOR.welcome, icon: 'details' });
     }
   } else {
     slots.push({
@@ -410,17 +431,12 @@ export function resolveSiteNav(input: NavInput): NavSlot[] {
     // whose only way out left the event entirely. Fixed there instead — the
     // camera link now carries the event so the refusal can send them back to
     // the invitation rather than to Setnayan's homepage.
-    slots.push(
-      hostAllowsCamera && dest.camera
-        ? { key: 'camera', label: 'Camera', state: 'live', href: dest.camera }
-        : {
-            key: 'camera',
-            label: 'Camera',
-            state: 'locked',
-            href: '#',
-            lockedReason: 'The host has not opened the camera',
-          },
-    );
+    // 🚫 A CAMERA THAT IS OFF IS NOT THERE (owner 8 Dec 2026, day template PLAN §6 + question 3: *"camera off
+    // means no Camera page (not a locked slot)"*). A guest whose host has not opened the camera gets no Camera slot;
+    // the bar closes up. The couple keeps their locked stand-in above — it is theirs to open.
+    if (hostAllowsCamera && dest.camera) {
+      slots.push({ key: 'camera', label: 'Camera', state: 'live', href: dest.camera });
+    }
   }
   // Suppliers get no camera slot: they shoot on their own gear, and Papic is a
   // guest product (owner, 2026-08-03: "papic is not used by photographers").
@@ -446,7 +462,7 @@ export function resolveSiteNav(input: NavInput): NavSlot[] {
     viewer.kind === 'guest' &&
     hostAllowsCamera &&
     (phase === 'day' || (phase === 'before' && input.earlyOwnShots === true));
-  const noMemories = input.memoriesHasPhotos === false && !anyChapterPublic && !papicOpensMemories;
+  const noMemories = input.galleryDrawn === false || (input.memoriesHasPhotos === false && !anyChapterPublic && !papicOpensMemories);
   if (noMemories) {
     // Nothing to open.
   } else if (!isVendor && (phase === 'after' || (phase === 'day' && !isStranger))) {
@@ -642,7 +658,10 @@ export type DoorwayFacts = Pick<
   | 'enabledEgiftCount'
   | 'pabuyaViewerAllowed'
   | 'openWishCount'
->;
+> & {
+  /** 🎁 The ways to give could not be read (#8907 review 1): the day row says so instead of dropping the tile. */
+  egiftsUnreadable?: boolean;
+};
 
 export type GuestDoorways = {
   /** `/[slug]/venue`, with the personal token when we have one. */

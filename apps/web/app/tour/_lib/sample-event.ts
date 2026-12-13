@@ -3,6 +3,7 @@ import { cache } from 'react';
 import { notFound } from 'next/navigation';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
+import { sampleEventDate } from '@/lib/sample-event/date';
 
 /**
  * THE single trust boundary for the public, no-login Maria & Jose tour.
@@ -51,7 +52,11 @@ const readSample = cache(async () => {
     return null;
   }
   if (!data || data.is_sample !== true || data.slug !== SAMPLE_SLUG) return null;
-  return data;
+  // 📅 The tour's day ROLLS, like /sample's (owner, Phase 8 Q23, 8 Dec 2026): the row's
+  // stored `event_date` is a fixed day that slides into the past, so it is never shown.
+  // ONE rule for both samples: `sampleEventDate` (always about three months away, on a
+  // Saturday, on Manila's clock). Read-time only; the database row is never written.
+  return { ...data, event_date: sampleEventDate(new Date()) };
 });
 
 export const getSampleEvent = cache(async () => {

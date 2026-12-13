@@ -1,6 +1,7 @@
 import { after } from 'next/server';
-import { CircleAlert } from 'lucide-react';
-import { DoorShell } from '@/app/_components/door/door-shell';
+import { RotateCcw } from 'lucide-react';
+import { LinkNotActive } from '@/app/_components/door/link-not-active';
+import { ActionButton } from '@/components/action-button';
 import { DEMO_SHOT_CAP, markDemoSessionJoined, purgeExpiredDemoSessions, resolveDemoToken } from '@/lib/demo-sessions';
 import { DemoJoinFlow } from './_components/demo-join-flow';
 
@@ -49,18 +50,13 @@ export default async function PapicDemoJoinPage({ params }: Props) {
 
   if (!resolved || resolved.demoKind !== 'papic') {
     return (
-      <DoorShell
-        tone="dead_end"
-        eyebrow={
-          <>
-            <CircleAlert aria-hidden className="h-3.5 w-3.5" strokeWidth={1.75} />
-            Papic demo
-          </>
-        }
+      <LinkNotActive
         title="This demo link expired."
-        sub="Demo codes are fresh every time — open a new one from the Papic tile on the Setnayan homepage."
-      >
-      </DoorShell>
+        broke="Demo codes are fresh every time, so an old one stops working."
+        survived="Nothing was kept from the old demo."
+        todo="Open a new demo from the Papic page."
+        action={<ActionButton tone="brand" main icon={<RotateCcw aria-hidden strokeWidth={1.9} />} label="Try it again" href="/papic/try" />}
+      />
     );
   }
 

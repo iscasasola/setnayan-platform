@@ -7,13 +7,14 @@
  *
  *   1. CAMERA — while Papic is on (`hostAllowsCamera`, the same `eventPapicGuestActive` answer the camera button
  *      follows) an invited guest's bar carries a LIVE Camera on Save the Date, the Invitation, The Day and Post
- *      Event, going to the same address the camera button goes to. Papic off → no Camera before the day or after it;
- *      on the day ruling 2's locked camera stands. A stranger and a supplier: never a Camera, on or off.
+ *      Event, going to the same address the camera button goes to. Papic off → no Camera on any stage: since the day
+ *      template (owner 8 Dec 2026, "camera off means no Camera page (not a locked slot)") the day's locked camera is
+ *      gone too. A stranger and a supplier: never a Camera, on or off.
  *   2. MEMORIES — at least one Papic shot or upload (`countGalleryFrames` > 0) opens a guest's Memories on the day
  *      and after it, public chapter or not; none, with nothing else drawn there, means NO Memories tab for anyone on
  *      any stage — never an empty page. Not known (not asked / refused) → the rules as before.
  *   3. THE PAGE TELLS THE BAR — both bars are handed the one count, asked with the grid's own filters, and a
- *      stranger never asks it. The day's consent card still mounts only where the stage lists the Camera.
+ *      stranger never asks it. The consent card is the Camera page's alone (the hub mounts none since 8 Dec 2026).
  *
  * Executed against the resolver; the page's wiring read with comments stripped (`stripComments`).
  */
@@ -76,12 +77,10 @@ test('1 · Papic ON: a guest\'s bar carries a LIVE Camera on EVERY stage, to the
   assert.equal(barOn('rsvp', { tabbed: 'one-page' }).find((s) => s.key === 'camera')?.href, CAMERA);
 });
 
-test('1 · Papic OFF: no Camera before the day or after it — on the day ruling 2\'s LOCKED camera stands', () => {
-  for (const stage of ['save_the_date', 'rsvp', 'editorial'] as const) {
+test('1 · Papic OFF: no Camera on any stage — The Day included (owner 8 Dec 2026: off means not there, never locked)', () => {
+  for (const stage of ['save_the_date', 'rsvp', 'event', 'editorial'] as const) {
     assert.ok(!keys(barOn(stage, { hostAllowsCamera: false })).includes('camera'), `${stage}: a Camera with Papic off`);
   }
-  const day = barOn('event', { hostAllowsCamera: false }).find((s) => s.key === 'camera');
-  assert.equal(day?.state, 'locked', 'The Day: a closed camera is drawn LOCKED (ruling 2, unchanged)');
   // No address built → never a live Camera pointing nowhere, on any stage.
   for (const stage of ['save_the_date', 'rsvp', 'editorial'] as const) {
     assert.ok(!keys(barOn(stage, { destinations: { camera: null } })).includes('camera'), `${stage}: a Camera with no address`);
@@ -159,8 +158,8 @@ test('3 · the page hands BOTH bars the one count — grid-filtered, never asked
   assert.match(BODY, /camera: guestCameraHref,/);
 });
 
-test('3 · the day\'s consent card still mounts only where the stage LISTS the Camera — never on the Invitation', () => {
-  assert.match(BODY, /papicGuest && STAGE_BAR\[pageStage\]\.slots\.includes\('camera'\)/);
+test('3 · the consent card is the Camera page\'s alone — the hub mounts none, and the Invitation lists no Camera', () => {
+  assert.equal(BODY.indexOf('<PapicGuestCapture'), -1, 'the hub mounts the consent card again (day template PLAN §6: the Camera page is its one home)');
   for (const stage of ['save_the_date', 'rsvp'] as const) {
     assert.ok(!(STAGE_BAR[stage].slots as readonly string[]).includes('camera'), `${stage} lists the Camera — the inline camera would mount there`);
   }

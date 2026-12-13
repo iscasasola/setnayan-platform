@@ -42,7 +42,7 @@ function Shell({ children }: { children: ReactNode }) {
         <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-terracotta/10 text-terracotta">
           <CalendarSearch aria-hidden className="h-5 w-5" strokeWidth={1.75} />
         </span>
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Find your date</h1>
+        <h1 data-page-name="" className="text-3xl font-semibold tracking-tight sm:text-4xl">Find your date</h1>
         <p className="max-w-prose text-base text-ink/65">
           We check the dates you&apos;re considering against your shortlisted suppliers, so you can
           pick the date that keeps the most of them — and see who works together on each.

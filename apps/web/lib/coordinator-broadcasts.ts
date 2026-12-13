@@ -35,6 +35,28 @@ export const BROADCAST_MAX_LENGTH = 500;
 
 export type BroadcastSenderRole = 'couple' | 'coordinator';
 
+/** Who a guest's announcement card is from: the room's line (couple · coordinator) or a supplier's one-guest notice. */
+export type AnnouncementFrom = BroadcastSenderRole | 'supplier';
+
+/** `coordinator_broadcasts.sender_role` as a guest's card reads it — an unknown value is said as nobody in particular. */
+export function announcementFromOf(senderRole: unknown): AnnouncementFrom | null {
+  return senderRole === 'couple' || senderRole === 'coordinator' || senderRole === 'supplier' ? senderRole : null;
+}
+
+/**
+ * 📣 WHO SAID IT, ON THE GUEST'S CARD (walk M1, 9 Dec 2026): a line the hosts sent read "From the coordinator". The
+ * label names the sender the row records. Before the day every card reads "Announcement" (the calm look), and a
+ * sender this card cannot name reads the same.
+ * 🔒 app/[slug]/_components/day-of-announcement.test.ts
+ */
+export function announcementLabel(stage: 'before' | 'live', from: AnnouncementFrom | null): string {
+  if (stage !== 'live') return 'Announcement';
+  if (from === 'couple') return 'From the hosts';
+  if (from === 'coordinator') return 'From the coordinator';
+  if (from === 'supplier') return 'For you';
+  return 'Announcement';
+}
+
 /**
  * WHEN A GUEST SEES THE ANNOUNCEMENT — owner ruling 2026-09-28 (DECISION_LOG
  * "OWNER ANSWERS — ANNOUNCEMENTS, PRINT COLUMNS…", item 1): *"an announcement

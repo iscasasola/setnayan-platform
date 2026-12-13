@@ -25,7 +25,7 @@
  *   · Memories ⓘ: the drawing says "six with Event Pro"; only Event Ultra keeps originals longer today (the
  *     `fullres_extra_keep_days` row), so it says twelve with Event Ultra and no Pro term.
  *   · Patiktok and Music Maker are retired (owner 20 Nov): neither is named here, not even on Ultra.
- *   · Hosts see "0% commission" only; the supplier fee is never on this page.
+ *   · No commission line (owner 6 Dec 2026); the supplier fee is never on this page.
  *
  * NO SAMPLE OR DEMO BUTTONS (owner, CLOUD_BOARD 5 Nov). The sample is pictures only, "Sample wedding" under them.
  * NO PRICE IS TYPED HERE. ₱0 is the free tier, not a price.

@@ -38,7 +38,9 @@ test('a person who already has a shop is sent to Today too (or to the console pa
   const page = strip(read('app/open-shop/page.tsx'));
   assert.match(page, /const landing = shopConsolePath\(next\);/);
   // W1-B21: a supplier who came for a plan is offered it; anyone else goes to `landing`.
-  assert.match(page, /if \(row\?\.business_name\?\.trim\(\)\) redirect\(planOfferPath\(plan\) \?\? landing\);/);
+  // The "has a shop" rule is the ONE shared predicate (`lib/viewer-has-shop.ts`, a named shop), also read by /for-suppliers.
+  assert.match(page, /if \(hasNamedShop\(row\)\) redirect\(planOfferPath\(plan\) \?\? landing\);/);
+  assert.match(strip(read('lib/viewer-has-shop.ts')), /return Boolean\(row\?\.business_name\?\.trim\(\)\);/);
   // The default — no `next`, or one that is not a console page — is still Today.
   const lib = strip(read('lib/shop-console-path.ts'));
   assert.match(lib, /SHOP_CONSOLE_HOME = '\/vendor-dashboard'/);

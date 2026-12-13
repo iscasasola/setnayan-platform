@@ -80,7 +80,7 @@ test('2 · the shell takes no choice — no prop, and its context says `stagesSt
     shell,
     /* ‹ leads the bar since 20 Nov (DECISION_LOG "EVENT HUB MAKER — ONE TOOLBAR, FULL SCREEN" (6)) — the stage pill is
        the first item after it, still unconditional. */
-    /<header\b[^>]*>[\s{}]*<span data-maker-tool="leave"[^>]*>\s*<MakerLeave eventId=\{eventId\} \/>\s*<\/span>\s*(?:\{printsPage \? \([\s\S]{0,600}?data-prints-page-title[\s\S]{0,500}?\) : \(\s*)?<div data-maker-tool="side"[^>]*>\s*<StageSwitch\b/,
+    /<header\b[^>]*>[\s{}]*<span data-maker-tool="leave"[^>]*>\s*<MakerLeave eventId=\{eventId\} draft=\{draft\} \/>\s*<\/span>\s*(?:\{printsPage \? \([\s\S]{0,600}?data-prints-page-title[\s\S]{0,500}?\) : \(\s*)?<div data-maker-tool="side"[^>]*>\s*<StageSwitch\b/,
     'the stage pill is no longer drawn unconditionally, first in the bar after ‹',
   );
   assert.match(shell, /<PickSheetContext\.Provider value=\{makerPickSheet\}>/, 'the one bottom sheet became conditional');

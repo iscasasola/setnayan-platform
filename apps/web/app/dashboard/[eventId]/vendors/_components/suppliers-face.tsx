@@ -17,6 +17,7 @@
  */
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { afterPageArrives } from '@/lib/page-arrival';
 import { useRouter } from 'next/navigation';
 import { CheckCircle2, Search, SlidersHorizontal, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
@@ -187,17 +188,11 @@ function FaceThumbRow({
       setUp(false);
       return;
     }
-    let inner = 0;
-    const outer = requestAnimationFrame(() => {
-      inner = requestAnimationFrame(() => {
-        thumbUp.current = true;
-        setUp(true);
-      });
+    // Up once the page has arrived (lib/page-arrival.ts), never over a page still entering.
+    return afterPageArrives(() => {
+      thumbUp.current = true;
+      setUp(true);
     });
-    return () => {
-      cancelAnimationFrame(outer);
-      cancelAnimationFrame(inner);
-    };
   }, [wanted, thumbUp]);
 
   // The box keeps its own text; the list hears it 250 ms later (Find's rule 4).

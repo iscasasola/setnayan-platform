@@ -192,6 +192,9 @@ export const INTAKE_MESSAGE = {
   differentName: 'This paper is for a different shop name than your other papers — upload the one for your shop. Not counted as a try.',
   readerDown: 'We couldn’t read papers just now. Try again in a minute.',
   barangayClearance: 'This is a barangay clearance — we need the Mayor’s / Business Permit from city hall.',
+  /** 🏬 A branch sends its own two papers only (owner 8 Dec 2026, Q2); the DTI/SEC and the owner's ID are the shop's. */
+  branchUnknown: 'We couldn’t tell which paper this is. Upload this branch’s Business Permit or BIR 2303.',
+  notABranchPaper: 'This branch needs only its own Business Permit and BIR 2303 — your DTI or SEC and the owner’s ID come from your main shop. Not counted as a try.',
 } as const;
 
 
@@ -393,7 +396,17 @@ export type IntakeResult = {
 export function mergeIntake(
   current: unknown,
   pages: readonly PageRead[],
-  ctx: { nowIso: string; todayManila: string; key: Uint8Array | string },
+  ctx: {
+    nowIso: string;
+    todayManila: string;
+    key: Uint8Array | string;
+    /**
+     * 🏬 The papers this upload place takes — unset for the shop (all four). A BRANCH takes only its own Business
+     * Permit and BIR 2303 (owner 8 Dec 2026, Q2): any other paper it is sent is refused here, not a try, and its file
+     * is not kept.
+     */
+    onlySlots?: readonly ReadableSlotKey[];
+  },
 ): IntakeResult {
   const base: Record<string, unknown> =
     current && typeof current === 'object' && !Array.isArray(current) ? { ...(current as Record<string, unknown>) } : {};
@@ -435,7 +448,7 @@ export function mergeIntake(
     // 🔎 What the reader thought it was, shown back on a page we could not place (owner 2 Dec 2026).
     const saw = p.model.readAs ?? null;
     if (kind === 'unknown') {
-      say({ outcome: 'unknown', slot: null, message: INTAKE_MESSAGE.unknown, saw });
+      say({ outcome: 'unknown', slot: null, message: ctx.onlySlots ? INTAKE_MESSAGE.branchUnknown : INTAKE_MESSAGE.unknown, saw });
       continue;
     }
     // 🏘 A barangay clearance is never filed as the permit — even when the reader called it `lgu` (owner 2 Dec 2026).
@@ -448,6 +461,10 @@ export function mergeIntake(
       continue;
     }
     const slot = SLOT_OF[kind];
+    if (ctx.onlySlots && !ctx.onlySlots.includes(slot)) {
+      say({ outcome: 'other', slot: null, message: INTAKE_MESSAGE.notABranchPaper, saw });
+      continue;
+    }
     const cur = slotNow(slot);
 
     // 🪪 THE OWNER'S ID — only a National ID, a Driver's License or a Passport (owner 2 Dec 2026). Any other ID is

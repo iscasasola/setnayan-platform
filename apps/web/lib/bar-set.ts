@@ -38,7 +38,6 @@ const ORDER: Record<BarSet, number> = { event: 0, account: 1, shop: 2 };
  * `bar-set.test.ts`, so a new spoke cannot be mistaken for an event.
  */
 export const ACCOUNT_SPOKES: readonly string[] = [
-  'api-keys',
   'billing',
   'create-event',
   'creator',
@@ -49,7 +48,6 @@ export const ACCOUNT_SPOKES: readonly string[] = [
   'profile',
   'samahan',
   'search',
-  'year',
 ];
 
 /** `/dev/bar-lab` draws all three sets on fixtures (dev-only; production 404s it). */

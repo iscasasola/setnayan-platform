@@ -18,6 +18,9 @@
  * 🔁 UPDATED ON PURPOSE 2026-11-20 (owner, "memories approved" — DECISION_LOG "EVENT › MEMORIES — PAPIC ON TOP + FIVE
  * OPENED PAGES, APPROVED" (1) and (4)): each card is handed `seat="sheet"` (the sheet's head says its title once), and
  * the row sits under the Papic block, ABOVE the top row (it was directly under it). Same cards, same one read.
+ *
+ * 🔁 UPDATED ON PURPOSE (owner, planning session 7 Dec 2026 — the Event Ultra countdown video): a fifth door, Countdown,
+ * after Thank You. It is never dimmed and draws for every host: its page answers the Ultra lock and the dates itself.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -44,11 +47,11 @@ const ALL_READY: KeepsakeReads = {
   thankYou: true,
 };
 
-test('1 · the four doors, in the owner’s order: Magazine · Recap · Flash · Thank You', () => {
-  assert.deepEqual([...KEEPSAKE_ORDER], ['magazine', 'recap', 'flash', 'thank-you']);
+test('1 · the five doors, in the owner’s order: Magazine · Recap · Flash · Thank You · Countdown', () => {
+  assert.deepEqual([...KEEPSAKE_ORDER], ['magazine', 'recap', 'flash', 'thank-you', 'countdown']);
   const doors = keepsakeDoors(ALL_READY);
-  assert.deepEqual(doors.map((d) => d.key), ['magazine', 'recap', 'flash', 'thank-you']);
-  assert.deepEqual(doors.map((d) => d.word), ['Magazine', 'Recap', 'Flash', 'Thank You']);
+  assert.deepEqual(doors.map((d) => d.key), ['magazine', 'recap', 'flash', 'thank-you', 'countdown']);
+  assert.deepEqual(doors.map((d) => d.word), ['Magazine', 'Recap', 'Flash', 'Thank You', 'Countdown']);
   assert.ok(doors.every((d) => d.ready && d.reason === null), 'a door with something to open is dimmed');
 });
 
@@ -60,7 +63,7 @@ test('1 · nothing YET is a dimmed door with its reason — never silently missi
     flashMin: 3,
     thankYou: true,
   });
-  assert.deepEqual(doors.map((d) => d.key), ['magazine', 'recap', 'flash', 'thank-you'], 'a door with nothing yet went missing');
+  assert.deepEqual(doors.map((d) => d.key), ['magazine', 'recap', 'flash', 'thank-you', 'countdown'], 'a door with nothing yet went missing');
   for (const d of doors.slice(0, 3)) {
     assert.equal(d.ready, false, `${d.key} opens onto a card that renders nothing`);
     assert.ok(d.reason && d.reason.length > 20, `${d.key} is dimmed with no reason for its ⓘ`);
@@ -73,8 +76,8 @@ test('1 · nothing YET is a dimmed door with its reason — never silently missi
 });
 
 test('1 · a card whose own rule says NOTHING draws no door (Flash flag off / not the couple · Thank You not offered)', () => {
-  assert.deepEqual(keepsakeDoors({ ...ALL_READY, flash: null }).map((d) => d.key), ['magazine', 'recap', 'thank-you']);
-  assert.deepEqual(keepsakeDoors({ ...ALL_READY, thankYou: false }).map((d) => d.key), ['magazine', 'recap', 'flash']);
+  assert.deepEqual(keepsakeDoors({ ...ALL_READY, flash: null }).map((d) => d.key), ['magazine', 'recap', 'thank-you', 'countdown']);
+  assert.deepEqual(keepsakeDoors({ ...ALL_READY, thankYou: false }).map((d) => d.key), ['magazine', 'recap', 'flash', 'countdown']);
 });
 
 test('2 · each door opens the SHIPPED card, handed the page’s one read — in the house sheet', () => {
@@ -83,6 +86,7 @@ test('2 · each door opens the SHIPPED card, handed the page’s one read — in
     ['recap', /recap:\s*<RecapCard eventId=\{eventId\} state=\{recap\} seat="sheet" \/>/],
     ['flash', /flash:\s*<LifeFlashCard eventId=\{eventId\} state=\{flash\} seat="sheet" \/>/],
     ['thank-you', /'thank-you':\s*<ServiceParts eventId=\{eventId\} service="papic" door=\{thankYou\} seat="sheet" \/>/],
+    ['countdown', /countdown:\s*<CountdownDoorCard eventId=\{eventId\} \/>/],
   ] as const) {
     assert.match(PAGE, re, `the ${key} door no longer opens its shipped card with the page's read`);
   }

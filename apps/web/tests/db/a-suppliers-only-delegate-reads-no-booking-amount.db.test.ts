@@ -62,7 +62,7 @@ async function newWorld(): Promise<World> {
   const [host, suppliersOnly, withBudget, stranger] = [await newUser(), await newUser(), await newUser(), await newUser()];
   const eventId = (await q<{ e: string }>(
     `INSERT INTO public.events (display_name, event_type, event_date, event_date_precision)
-     VALUES ('A celebration', 'birthday', DATE '2026-12-12', 'day') RETURNING event_id AS e`))[0]!.e;
+     VALUES ('A celebration', 'birthday', (NOW() AT TIME ZONE 'Asia/Manila')::date + 60, 'day') RETURNING event_id AS e`))[0]!.e;
   await q(`INSERT INTO public.event_members (event_id, user_id, member_type) VALUES ($1, $2, 'couple')`, [eventId, host]);
   await q(`INSERT INTO public.event_moderators (event_id, user_id, role_subtype, permissions_json, accepted_at)
            VALUES ($1, $2, 'wedding_planner_external', $4::jsonb, NOW()),

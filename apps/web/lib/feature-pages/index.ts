@@ -12,7 +12,7 @@
  * `/llms.txt`. A second list anywhere is a defect — it is how the sidebar,
  * the old catalogue sections and the product pages drifted apart before.
  *
- * PURE. The catalogue read lives in `app/features/_feature-price.ts`; the
+ * PURE. The catalogue read lives in `lib/v2-catalog.ts` (`readFeatureCatalogue`); the
  * pure label rules live in `./price.ts` so a node test can run them.
  *
  * ⚠ ONLY WHAT SHIPS. Every entry names the code that makes it true

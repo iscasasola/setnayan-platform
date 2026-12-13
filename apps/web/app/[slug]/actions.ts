@@ -960,7 +960,7 @@ export async function submitRsvp(
               type: 'rsvp_received',
               title,
               body: parts.length ? parts.join(' ') : null,
-              relatedUrl: `/dashboard/${eventId}/guests/${guestId}`,
+              relatedUrl: routes.dashboard.guests.detail(eventId, guestId),
             });
           } catch (e) {
             console.error('[rsvp] notifying a host failed:', e);

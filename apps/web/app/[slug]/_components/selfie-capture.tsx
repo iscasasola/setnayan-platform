@@ -140,7 +140,10 @@ export function SelfieCapture({
     (async () => {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: 'user' }, width: { ideal: 1280 }, height: { ideal: 1280 } },
+          // 📷 THE WHOLE FRONT CAMERA, NOT A CROP (owner, 13 Dec 2026, at the bridal shower: *"the zoom of the camera
+          // is too near. It is difficult to register"*). A square or 16:9 ask makes iOS hand over a cropped mode; 4:3
+          // is the sensor's own shape, so the guest's face sits smaller at arm's length.
+          video: { facingMode: { ideal: 'user' }, width: { ideal: 1280 }, height: { ideal: 960 }, aspectRatio: { ideal: 4 / 3 } },
           audio: false,
         });
         if (cancelled) {
@@ -148,10 +151,21 @@ export function SelfieCapture({
           return;
         }
         streamRef.current = stream;
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          await videoRef.current.play().catch(() => {});
+        const video = videoRef.current;
+        if (video) {
+          video.srcObject = stream;
+          // The button opens as soon as the first frame has a size — never held on play(), which a web view can leave
+          // pending (the press then read as "not working", 13 Dec 2026).
+          if (!video.videoWidth) {
+            await Promise.race([
+              new Promise<void>((resolve) => video.addEventListener('loadedmetadata', () => resolve(), { once: true })),
+              video.play().then(() => undefined, () => undefined),
+              new Promise<void>((resolve) => setTimeout(resolve, 2500)),
+            ]);
+          }
+          void video.play().catch(() => {});
         }
+        if (cancelled) return;
         setLive(true);
       } catch {
         if (!cancelled) {
@@ -300,7 +314,7 @@ export function SelfieCapture({
         playsInline
         muted
         autoPlay
-        className="absolute inset-0 h-full w-full -scale-x-100 object-cover"
+        className="absolute inset-0 h-full w-full -scale-x-100 object-contain" /* the whole frame that is saved, uncropped (13 Dec 2026) */
       />
       {/* Starting — only once ticked; before the tick there is nothing to wait for. */}
       {agreed && !live && !blocked ? (

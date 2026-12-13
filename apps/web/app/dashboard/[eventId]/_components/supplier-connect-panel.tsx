@@ -88,7 +88,7 @@ export function SupplierConnectPanel({
         steps: ['Creating their link'],
         hint: 'Saving',
       });
-      if (res.ok) setInvite({ url: res.url, qrSvg: res.qrSvg });
+      if (res.ok) setInvite({ url: res.url, qrSvg: res.qrSvg, status: res.status ?? null });
       else setErr(res.error);
     });
   }
@@ -268,7 +268,13 @@ function ConnectTop({
               <ActionButton tone="neutral" iconOnly icon={copied ? Check : Copy} label={copied ? 'Copied' : 'Copy link'} onClick={onCopy} />
               <SupplierShareButton eventId={eventId} vendorId={vendorId} vendorName={vendorName} iconOnly prepareOnMount />
             </div>
-            <p className="mt-1 text-xs text-ink/70">{copied ? 'Link copied' : 'Not joined yet'}</p>
+            {/* 📶 WHERE THE LINK STANDS (supplier growth walk, 13 Dec 2026) — the writer's own read of the link
+                (`supplierInviteStatus`, the sentence the My list row says), never a fixed "Not joined yet" that stayed
+                the same after the supplier opened it. Share again is the resend; a link past its days is renewed by
+                the writer, so what is copied is always live. */}
+            <p className="mt-1 text-xs text-ink/70" data-record-link-status={invite.status?.key ?? 'unread'}>
+              {copied ? 'Link copied — paste it to them in Messenger or Viber' : (invite.status?.line ?? 'Not joined yet')}
+            </p>
             <p className="select-all break-all text-xs text-ink/70" aria-label="Their claim link" data-claim-link-url="">
               {invite.url.replace(/^https?:\/\//, '')}
             </p>

@@ -249,7 +249,9 @@ after(async () => {
   await db?.close();
 });
 
-test('1 · the couple approves first, with no payment yet: not booked, so the truck cannot scan (honest)', async () => {
+test('1 · the couple approves first, with no payment yet: Approve alone books it (migration 20271386296117, 13 Dec)', async () => {
+  // Owner, via the controller (13 Dec): Approve must be enough for the day to work. The approval books a hand-added
+  // record paid or not; the payment catch-up below stays for records approved before that change.
   await asServer();
   const ans = (
     await db.query<{ r: { granted: boolean; booked: boolean } }>(`SELECT public.answer_claim_access_request($1, $2, TRUE, '{}'::jsonb) AS r`, [
@@ -259,10 +261,10 @@ test('1 · the couple approves first, with no payment yet: not booked, so the tr
   ).rows[0]!.r;
   await asOwner();
   assert.equal(ans.granted, true);
-  assert.equal(ans.booked, false, 'no payment, no booking');
-  assert.equal(await storedStatus(), 'considering');
-  assert.match(outcome(await scan(F.truck, F.guests[0]!.token)), /not_your_booking/);
-  assert.deepEqual(await stubCoverages(), [], 'a guest saw a stub for a supplier who is not booked');
+  assert.equal(ans.booked, true, 'Approve alone must book a hand-added record');
+  assert.equal(await storedStatus(), 'contracted');
+  assert.deepEqual(await arm4Rows(F.shop), [F.rowId], 'the day-of room does not admit the approved truck');
+  assert.deepEqual(await stubCoverages(), [F.cov], 'the guests have no stub for the approved truck');
 });
 
 test('2 · the couple records the payment AFTER approving: booked everywhere, the room opens and the truck scans', async () => {

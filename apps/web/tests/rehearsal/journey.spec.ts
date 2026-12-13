@@ -360,8 +360,11 @@ test('the launch-critical journey', async ({ browser }) => {
   }, ['A · Host']);
 
   await walk.step('B · Event Hub', 'Change the draft — a new note to guests', () => host, async (check) => {
-    // The special message is one of the event record's rows (`recordFieldHref(…, 'special-message')`), drafted.
-    await host.goto(`${BASE}${eventUrl}/details/field/special-message`);
+    // The Maker's own door to the note (`launch?open=special-message`, the forward the old website/special-message
+    // page took): the ONE special-message editor, drafted, saving as it is typed.
+    await host.goto(`${BASE}${eventUrl}/launch?open=special-message`);
+    await expect(host.locator('[data-maker-shell]:visible').first()).toBeVisible({ timeout: 45_000 });
+    await skipTour(host);
     const box = host.locator('textarea[data-same-field="special_message"]:visible').first();
     await expect(box).toBeVisible({ timeout: 30_000 });
     await box.scrollIntoViewIfNeeded();
@@ -375,9 +378,6 @@ test('the launch-critical journey', async ({ browser }) => {
     await expect(stranger.getByText(note)).toHaveCount(0);
     check('the guest page does NOT show the draft yet');
     await rest(stranger);
-    await host.goto(`${BASE}${eventUrl}/launch`);
-    await expect(host.locator('[data-maker-shell]:visible').first()).toBeVisible({ timeout: 45_000 });
-    await skipTour(host);
     await lowerEditor(host);
     await expect(host.locator('[data-maker-apply-count]:visible').first()).toBeVisible({ timeout: 30_000 });
     await expect(host.locator('[data-maker-apply] button:visible').first()).toBeEnabled();

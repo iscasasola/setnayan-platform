@@ -443,7 +443,8 @@ test('the plain look previews with no filter; every other look keeps its preview
 });
 
 test('the guest live <video> reads liveViewFilter, and the ORIG photo pass still runs', () => {
-  assert.match(GUEST, /filter: liveViewFilter\(eventStyle\)/);
+  // The live view follows the host's CURRENT look (lib/papic-live-look.ts, owner 13 Dec 2026), not the load-time prop.
+  assert.match(GUEST, /filter: liveViewFilter\(liveStyle\)/);
   assert.doesNotMatch(GUEST, /filter: cssPreviewFilter\(/);
   const styles = src('lib/papic-photo-styles.ts');
   assert.match(styles, /case 'ORIG':/, 'the captured photo still runs the exact ORIG pipeline');

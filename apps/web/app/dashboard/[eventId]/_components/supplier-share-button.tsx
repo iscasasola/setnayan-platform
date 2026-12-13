@@ -24,13 +24,13 @@
  * who has none: no "create link" step — with the approved message and the card drawn from it) — on open for the
  * record card (`prepareOnMount`), on the first touch or focus for the service card (so a page of cards asks for
  * nothing until one is reached for). If a tap still arrives first, it waits, tries, and — when the phone refuses —
- * says "Ready — tap Share again".
+ * says "Ready — tap Send again".
  *
  * ⛔ WE SEND NOTHING. No email, no SMS — every message leaves from the couple's own phone.
  */
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { Check, Share } from 'lucide-react';
+import { Check, Send, Share } from 'lucide-react';
 import { ActionButton, actionButtonClass } from '@/components/action-button';
 import { SaveFileLink } from '@/app/_components/save-file-link';
 import { shareInvite } from '../guests/_components/send-invite';
@@ -162,8 +162,11 @@ export function SupplierShareButton({
         <ActionButton
           tone="neutral"
           iconOnly={iconOnly}
-          icon={Share}
-          label={busy ? 'Getting it ready…' : iconOnly ? `Share ${vendorName}'s invite` : 'Share'}
+          // ✉ SEND, NOT A SECOND "SHARE" ICON (supplier growth walk, 13 Dec 2026): on the record card's head it sat beside
+          // Download, which wears `Share` (save to the phone) — two identical icons, and the couple could not tell which
+          // one sends the invite. It wears the guest card's own Send now, and it is also the resend: same link, again.
+          icon={Send}
+          label={busy ? 'Getting it ready…' : iconOnly ? `Send ${vendorName} their invite` : 'Send invite'}
           onClick={() => void press()}
           disabled={busy}
         />
@@ -188,7 +191,7 @@ export function SupplierShareButton({
               ) : null}
             </span>
           ) : said.kind === 'again' ? (
-            'Ready — tap Share again to send it.'
+            'Ready — tap Send again to send it.'
           ) : said.kind === 'manual' ? (
             <span className="block space-y-1.5">
               <span className="block">Your phone blocked the copy — select the message below and copy it.</span>

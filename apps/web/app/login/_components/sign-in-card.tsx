@@ -351,7 +351,7 @@ export function SignInCard({
       ) : null}
 
       {/* 🫆 Face ID on top, above Google · Apple · Use email (P6). Only where it can work. */}
-      {PASSKEYS_ON && !desktopOAuth ? <FaceIdSignIn next={next} onSignedIn={onSignedIn} /> : null}
+      {PASSKEYS_ON && !desktopOAuth ? <FaceIdSignIn next={next} /> : null}
 
       {/* OAuth above the email form — same placement + components as before.
           Shell-gated by the caller; desktop gets the loopback variant, the

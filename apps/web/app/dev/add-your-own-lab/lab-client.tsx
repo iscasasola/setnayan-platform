@@ -22,6 +22,7 @@ import {
 import type { CoverCatalogFolder } from '@/lib/shortlist-taxonomy';
 import { ShellBoundaryProvider } from '@/app/_components/shell-boundary';
 import { SupplierShareStandInCtx } from '@/app/dashboard/[eventId]/_components/supplier-share-button';
+import type { SupplierInviteStatus } from '@/lib/supplier-invite-status';
 import type { SupplierSharePayload } from '@/lib/supplier-share';
 
 export function LabCard({ initial }: { initial: CanvasInitial | null }) {
@@ -45,12 +46,15 @@ export function LabRecord({
   coverCatalog,
   link,
   share,
+  joined,
 }: {
   eventId: string;
   /** The lab's stand-in for the Share's one request — the real message and card, on the sample facts. */
   share?: SupplierSharePayload;
   /** The lab's stand-in claim link (a sample URL and its QR, drawn by the page) — no session here to make a real one. */
-  link?: { url: string; qrSvg: string };
+  link?: { url: string; qrSvg: string; status?: SupplierInviteStatus | null };
+  /** `&link=joined` — the writer's "they already joined" answer, as its sentence. */
+  joined?: string;
   edit: SelfAddedSupplierPrefill;
   categoryLabel?: string;
   /** The Suppliers page's rows for a wedding, built by the page's own call (no database here). */
@@ -70,7 +74,13 @@ export function LabRecord({
       coverCatalog={coverCatalog}
       edit={edit}
       saveRecord={labSaveRecord}
-      makeLink={async () => (link ? { ok: true as const, ...link } : { ok: false as const, error: 'We could not make their link just now.' })}
+      makeLink={async () =>
+        joined
+          ? { ok: false as const, joined: true as const, error: joined }
+          : link
+            ? { ok: true as const, ...link }
+            : { ok: false as const, error: 'We could not make their link just now.' }
+      }
       onClose={() => {}}
       onCreated={() => {}}
     />

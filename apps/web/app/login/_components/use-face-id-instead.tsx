@@ -13,13 +13,14 @@
 import { useEffect, useState } from 'react';
 import { Fingerprint, ScanFace } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
-import { supabasePasskeys, type PasskeyApi } from '@/lib/auth/passkey';
+import { lastPasskeyDetail, supabasePasskeys, type PasskeyApi } from '@/lib/auth/passkey';
 import { deviceCheckOf, PASSKEY_WORDS as W, type DeviceCheck } from '@/lib/auth/passkey-words';
 
 export function UseFaceIdInstead({ onDone, api = supabasePasskeys }: { onDone: () => void; api?: PasskeyApi }) {
   const [check, setCheck] = useState<DeviceCheck | null>(null);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
+  const [detail, setDetail] = useState<string | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -42,7 +43,10 @@ export function UseFaceIdInstead({ onDone, api = supabasePasskeys }: { onDone: (
     const r = await api.signIn();
     setBusy(false);
     if (r === 'ok') onDone();
-    else setSaid(r === 'cancelled' ? W.cancelled(check) : W.failed);
+    else {
+      setSaid(r === 'cancelled' ? W.cancelled(check) : W.failed);
+      setDetail(lastPasskeyDetail());
+    }
   }
 
   return (
@@ -50,6 +54,11 @@ export function UseFaceIdInstead({ onDone, api = supabasePasskeys }: { onDone: (
       {said ? (
         <p role="alert" className="hr-si-banner hr-si-banner--error" data-face-id-says="">
           {said}
+          {detail ? (
+            <small className="mt-sn-1 block opacity-70" data-face-id-detail="">
+              {W.details(detail)}
+            </small>
+          ) : null}
         </p>
       ) : null}
       <ActionButton

@@ -71,13 +71,12 @@ test('a room plan alone never opens the door before the seat rule does', () => {
   assert.ok(!resolveRoomLinks(rooms({ seatingPublished: false })).some((l) => l.key === 'venue'));
 });
 
-test('the loader asks the RPC\'s own question: the event\'s event_floor_plan row, only past the seat rule, failing closed', () => {
+test('the loader asks the RPC\'s own question: the event\'s event_floor_plan row, beside the seat rule, failing closed', () => {
   const src = readFileSync(join(HERE, 'loaders.ts'), 'utf8');
   const at = src.indexOf('export const loadDoorwayFacts');
   const body = src.slice(at, src.indexOf('\n);', at));
-  assert.match(body, /if \(seatingPublished\) \{/, 'the plan row is asked even when the seat rule is shut');
   assert.match(body, /\.from\('event_floor_plan'\)\.select\('event_id'\)\.eq\('event_id', eventId\)/);
-  assert.match(body, /venueRoomPosted = !plan\.error && plan\.data !== null;/, 'a failed read must offer no door');
+  assert.match(body, /const venueRoomPosted = seatingPublished && !roomPlan\.error && roomPlan\.data !== null;/, 'the door needs the seat rule AND the plan row, and a failed read must offer no door');
   // The rooms menu carries the same fact the Welcome does.
   const server = readFileSync(join(HERE, 'room-links.server.ts'), 'utf8');
   assert.match(server, /venueRoomPosted: facts\.venueRoomPosted,/);

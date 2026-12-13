@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { Unlink2 } from 'lucide-react';
 import { SubmitButton } from '@/app/_components/submit-button';
-import { actionButtonClass } from '@/components/action-button';
+import { actionButtonClass } from '@/components/action-button-class';
 
 /**
  * ⭐ THE ONE CONTROL THAT MUST NOT DISAPPEAR: a host revoking their own Google account (guarded by

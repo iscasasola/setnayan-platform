@@ -2,13 +2,13 @@
  * Admin › Suppliers › Invite a supplier (owner GO 13 Dec 2026, via the controller) — the rules and the wiring.
  *
  *   1–3 · the pure rules: optional contact, the event reference, the status (the couple's one rule, the admin's words).
- *   4   · every invite action asks `requireAdmin` first, and the create and resend each write one audit line.
+ *   4   · resend and card ride the one invite action, after its `requireAdmin`; create and resend each write one audit line.
  *   5   · the claim page offers "I already have a shop" on Setnayan's own invite whenever the email did not find one.
  *   6   · the list is on the Suppliers page, under the form, read in the same batch as the prices.
  *
  * The database half (email optional, phone/event admin-only, an existing shop links, a non-admin refused) is
  * tests/db/an-admin-invites-a-supplier-by-hand.db.test.ts.
- * SABOTAGE (seen red, restored): drop `await requireAdmin()` from `resendAdminVendorInvite` → 4 fails · drop
+ * SABOTAGE (seen red, restored): move the `act` dispatch above `await requireAdmin()` → 4 fails · drop
  * `existingHref` from the claim page → 5 fails.
  */
 import { test } from 'node:test';
@@ -63,23 +63,26 @@ test('3 · the status is the couple\'s one rule: sent · opened · joined · ran
   assert.match(read('lib/admin-vendor-invites.ts'), /supplierInviteStatus\(row, nowMs\)/, 'the status is decided twice');
 });
 
-/** The body of one exported async function in a source file. */
+/** The body of one async function (exported or not) in a source file. */
 function bodyOf(src: string, name: string): string {
-  const at = src.indexOf(`export async function ${name}(`);
+  const at = src.search(new RegExp(`(?:export )?async function ${name}\\(`));
   assert.ok(at >= 0, `${name} not found`);
-  const next = src.indexOf('\nexport ', at + 10);
-  return src.slice(at, next < 0 ? undefined : next);
+  const next = src.slice(at + 10).search(/\n(?:export )?(?:async )?function /);
+  return src.slice(at, next < 0 ? undefined : at + 10 + next);
 }
 
-test('4 · every invite action asks requireAdmin first; create and resend each write one audit line', () => {
+test('4 · one admin-gated action: resend and card ride createAdminVendorInvite, after its requireAdmin; audit lines', () => {
   const actions = read('app/admin/vendors/actions.ts');
-  for (const name of ['createAdminVendorInvite', 'resendAdminVendorInvite', 'adminVendorInviteCard']) {
-    const body = bodyOf(actions, name);
-    const gate = body.indexOf('await requireAdmin()');
-    assert.ok(gate >= 0, `${name} does not ask requireAdmin`);
-    assert.ok(gate < body.indexOf('createAdminClient()'), `${name} reads before it checks the admin`);
-  }
-  assert.match(bodyOf(actions, 'createAdminVendorInvite'), /auditAdminInvite\(admin, ADMIN_INVITE_AUDIT\.created,/);
+  const create = bodyOf(actions, 'createAdminVendorInvite');
+  const gate = create.indexOf('await requireAdmin()');
+  assert.ok(gate >= 0, 'createAdminVendorInvite does not ask requireAdmin');
+  const resendAt = create.indexOf("if (act === 'resend') return resendAdminVendorInvite(");
+  const cardAt = create.indexOf("if (act === 'card') return adminVendorInviteCard(");
+  assert.ok(resendAt > gate && cardAt > gate, 'an act on an invite runs before the admin check');
+  // Neither inner act is a server action of its own (the budget is folded, never raised) — so neither can be called
+  // from the browser without the gate above.
+  assert.doesNotMatch(actions, /export async function (resendAdminVendorInvite|adminVendorInviteCard)\(/);
+  assert.match(create, /auditAdminInvite\(admin, ADMIN_INVITE_AUDIT\.created,/);
   assert.match(bodyOf(actions, 'resendAdminVendorInvite'), /auditAdminInvite\(admin, ADMIN_INVITE_AUDIT\.resent,/);
   assert.doesNotMatch(bodyOf(actions, 'adminVendorInviteCard'), /auditAdminInvite|\.update\(|\.insert\(/, 'the card writes');
   assert.match(actions, /target_table: 'vendor_invites'/);

@@ -2,7 +2,7 @@
 // Regenerate with: pnpm --filter @setnayan/web admin:jobs
 //
 // Every job the admin can perform and what it asks for, read out of the action
-// that performs it. 344 jobs, 217 of them form-driven, as of 2ceeb1921.
+// that performs it. 342 jobs, 217 of them form-driven, as of 158f878ae.
 // admin-jobs-are-generated.test.ts fails if this drifts from the code.
 
 import type { AdminJob } from './scan-admin-jobs';
@@ -196,15 +196,6 @@ export const ADMIN_JOBS: readonly AdminJob[] = [
     "fields": [
       "op"
     ],
-    "refusedWhenEmpty": [],
-    "destructive": false
-  },
-  {
-    "name": "adminVendorInviteCard",
-    "phrase": "admin vendor invite card",
-    "ownerPath": "/admin/vendors",
-    "resolvedPath": "/admin/vendors",
-    "fields": [],
     "refusedWhenEmpty": [],
     "destructive": false
   },
@@ -626,6 +617,8 @@ export const ADMIN_JOBS: readonly AdminJob[] = [
     "ownerPath": "/admin/vendors",
     "resolvedPath": "/admin/vendors",
     "fields": [
+      "act",
+      "invite_id",
       "business_name",
       "service_category",
       "email",
@@ -2088,15 +2081,6 @@ export const ADMIN_JOBS: readonly AdminJob[] = [
     "phrase": "rescan under declared locks",
     "ownerPath": "/admin/integrity-watch",
     "resolvedPath": "/admin/integrity-watch",
-    "fields": [],
-    "refusedWhenEmpty": [],
-    "destructive": false
-  },
-  {
-    "name": "resendAdminVendorInvite",
-    "phrase": "resend admin vendor invite",
-    "ownerPath": "/admin/vendors",
-    "resolvedPath": "/admin/vendors",
     "fields": [],
     "refusedWhenEmpty": [],
     "destructive": false

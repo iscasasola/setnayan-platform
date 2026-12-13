@@ -171,6 +171,11 @@ export async function createAdminVendorInvite(
   formData: FormData,
 ): Promise<AdminInviteResult> {
   const { adminUserId } = await requireAdmin();
+  // 📋 The list's two acts on an invite that already exists ride this one action (the server-action budget is folded,
+  // never raised): `act=resend` renews the link, `act=card` only reads it. Both after the same admin check.
+  const act = String(formData.get('act') ?? '');
+  if (act === 'resend') return resendAdminVendorInvite(String(formData.get('invite_id') ?? ''), adminUserId);
+  if (act === 'card') return adminVendorInviteCard(String(formData.get('invite_id') ?? ''));
 
   const rawBusinessName = String(formData.get('business_name') ?? '').trim();
   const rawServiceCategory = String(formData.get('service_category') ?? '').trim();
@@ -352,10 +357,10 @@ async function readOneAdminInvite(admin: ReturnType<typeof createAdminClient>, i
  * Resend an admin invite (owner GO 13 Dec 2026): the same link, open for another 90 days from now, answered with its
  * link, card (QR) and message to send again. Setnayan sends nothing by itself (owner 2026-05-21). Only a link still
  * waiting — sent, opened, or run out — can be resent; a joined, declined or revoked one cannot. One
- * `vendor_invite_resent` audit line.
+ * `vendor_invite_resent` audit line. Reached only through `createAdminVendorInvite` (`act=resend`), after its
+ * `requireAdmin`.
  */
-export async function resendAdminVendorInvite(inviteId: string): Promise<AdminInviteResult> {
-  const { adminUserId } = await requireAdmin();
+async function resendAdminVendorInvite(inviteId: string, adminUserId: string): Promise<AdminInviteResult> {
   const id = String(inviteId ?? '').trim();
   if (!id) return { status: 'error', message: 'That invite could not be found.' };
 
@@ -405,10 +410,10 @@ export async function resendAdminVendorInvite(inviteId: string): Promise<AdminIn
 
 /**
  * The card for one admin invite — its link, QR card and message — without changing anything (the list's "Card & QR").
- * Read only, so it writes no audit line. A link that can no longer be used shows no card.
+ * Read only, so it writes no audit line. A link that can no longer be used shows no card. Reached only through
+ * `createAdminVendorInvite` (`act=card`), after its `requireAdmin`.
  */
-export async function adminVendorInviteCard(inviteId: string): Promise<AdminInviteResult> {
-  await requireAdmin();
+async function adminVendorInviteCard(inviteId: string): Promise<AdminInviteResult> {
   const id = String(inviteId ?? '').trim();
   if (!id) return { status: 'error', message: 'That invite could not be found.' };
   const admin = createAdminClient();

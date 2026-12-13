@@ -14,7 +14,7 @@ import { formatCount } from '@/lib/format-number';
 import { displayServiceLabel } from '@/lib/vendors';
 import { canResend, type AdminInviteStatus } from '@/lib/admin-vendor-invites';
 import type { AdminInviteList, AdminInviteRow } from '@/lib/admin-vendor-invites.server';
-import { adminVendorInviteCard, resendAdminVendorInvite, type AdminInviteResult } from '../actions';
+import { createAdminVendorInvite, type AdminInviteResult } from '../actions';
 import { InviteResult } from './invite-vendor-form';
 
 const TONE: Record<AdminInviteStatus['tone'], BadgeTone> = { ok: 'ok', warn: 'wait', danger: 'no', neutral: 'quiet' };
@@ -65,10 +65,13 @@ function InviteRow({ row }: { row: AdminInviteRow }) {
 
   function run(kind: 'card' | 'resend') {
     startTransition(async () => {
-      const result =
+      const fd = new FormData();
+      fd.set('act', kind);
+      fd.set('invite_id', row.inviteId);
+      const result: AdminInviteResult =
         kind === 'resend'
-          ? await save.run(() => resendAdminVendorInvite(row.inviteId), { steps: ['Resending the invite'], hint: 'Saving' })
-          : await adminVendorInviteCard(row.inviteId);
+          ? await save.run(() => createAdminVendorInvite(fd), { steps: ['Resending the invite'], hint: 'Saving' })
+          : await createAdminVendorInvite(fd);
       setShown(result);
     });
   }

@@ -45,6 +45,7 @@ import { DayCheckLine } from './day-check-line';
 import { WaitlistForm } from './waitlist-form';
 import { TopUpCarryOver, type CarryOverTopUp } from './top-up-carry-over';
 import { AgreeGiftPicker } from './agree-gift-picker';
+import { BookingValueList, BookingValueRow } from './booking-value-panel';
 import type { AgreeGiftBasis } from '@/lib/agree-gifts';
 import type { PiecesAsk } from '@/lib/pieces-ask.server';
 import { shopInputClass } from '@/app/vendor-dashboard/_components/kit';
@@ -82,6 +83,7 @@ export function LockRequestAnswer({
   carryOver = null,
   giftBasis = null,
   askPieces = null,
+  valueBeside = false,
 }: {
   eventVendorId: string;
   expiresAt: string | null;
@@ -135,6 +137,12 @@ export function LockRequestAnswer({
    * or nothing by `set_booked_quantity`. Null → Agree as always. Set → the panel layout, so the field is beside Agree.
    */
   askPieces?: PiecesAsk | null;
+  /**
+   * 🧾 WHAT BOOKING HERE GETS YOU (owner 2026-12-09, plan #8939 § 8 item 6): the row under the fee and the gift opens the
+   * panel in the shared Sheet. `valueBeside` (the customer card): from `lg` up the panel is drawn open in a right column
+   * beside the ask instead (drawing "A on a computer"). Off (the chat): the row and its sheet at every width.
+   */
+  valueBeside?: boolean;
 }) {
   // The deadline is the one the DATABASE stamped and the sweep enforces —
   // never a window recomputed here.
@@ -147,8 +155,16 @@ export function LockRequestAnswer({
         : `${left} — after that the request closes and they will look elsewhere.`;
   // Full = the RPC's own `slot_full || daily_full` for THIS ask (never recounted here). A failed read is not full.
   const dayFull = dayCheck?.kind === 'ok' && dayCheck.check.full;
+  // A free booking (the shipped forecast's free arms) reads "Open now" on the panel; a billed one "When the fee is paid".
+  const valueFree = feeForecast?.tone === 'good';
+  const valueHeadingId = `booking-value-${eventVendorId}`;
   return (
-    <section className="mt-3 border-y py-3.5" style={{ borderColor: 'var(--sn-line)' }} data-booking-ask="requested">
+    <section
+      className={`mt-3 border-y py-3.5 ${valueBeside ? 'lg:grid lg:grid-cols-2 lg:gap-sn-5' : ''}`}
+      style={{ borderColor: 'var(--sn-line)' }}
+      data-booking-ask="requested"
+    >
+    <div className="min-w-0">
       <p className="text-sm font-semibold text-ink">{askLine('requested', 'supplier')}</p>
       <p className="mt-0.5 text-sm text-ink/70">{fuse}</p>
       {/* Saying WHY the page is thin is part of the answer: the venue address
@@ -165,6 +181,8 @@ export function LockRequestAnswer({
       <BookingFeeNotice disclosure={feeForecast} />
       {/* The day under the ask — ABOVE the button, like the fee: a full day is known before the tap, never after. */}
       <DayCheckLine read={dayCheck} />
+      {/* 🧾 What the booking opens, named where the supplier decides (drawing A, the fourth row). */}
+      <BookingValueRow free={valueFree} beside={valueBeside} />
       {layout === 'blocker' && !askPieces && !heldService && !(dayFull && waitlistAsk) && !carryOver ? (
         <BlockerAskRow eventVendorId={eventVendorId} returnTo={returnTo} agreeLock={agreeLock} declineLock={declineLock} />
       ) : (
@@ -242,6 +260,12 @@ export function LockRequestAnswer({
       </details>
         </>
       )}
+    </div>
+      {valueBeside ? (
+        <aside className="hidden lg:block" data-booking-value-beside="">
+          <BookingValueList free={valueFree} headingId={valueHeadingId} />
+        </aside>
+      ) : null}
     </section>
   );
 }

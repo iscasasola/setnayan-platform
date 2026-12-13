@@ -5913,8 +5913,12 @@ html.dark [data-art='candlelight'] {
   pointer-events: none;
 }
 /* The thumb is white (owner 10 Dec 2026, "ONE ORANGE PER SCREEN"). A track whose choices still paint their OWN accent
-   face (lib/maker-stage-room.ts, until they move) keeps an accent thumb, so its words never sit on white. */
-.group\/seg:has(> [class~='aria-pressed:bg-sn-accent']) > .sn-pill-thumb {
+   face (lib/maker-stage-room.ts, until they move) keeps an accent thumb, so its words never sit on white.
+   ⚡ THE FACE IS NAMED AS A CLASS, NEVER AS `[class~=…]` (guest Hub bar lag, 13 Dec 2026). Inside `:has()` an attribute
+   selector on `class` makes EVERY class change on EVERY element re-check every ancestor up to <html> — measured on the
+   live Event Hub at 4× CPU: 115–130 ms of whole-page style recalc (1,148 elements) per bar tap, against 0–3 ms with
+   this class selector, which matches the same faces. Held by lib/no-has-rule-watches-every-class.test.ts. */
+.group\/seg:has(> .aria-pressed\:bg-sn-accent) > .sn-pill-thumb {
   background-color: rgb(var(--sn-accent));
 }
 .sn-pill-thumb[data-pulse] {

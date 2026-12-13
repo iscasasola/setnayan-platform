@@ -114,14 +114,19 @@ test('🔒 ONE function: the helper prices with papicCaptureCost, from the modul
   // 💰 …and both seams charge by the SOURCE they read off the seat (2026-10-26) — dropping it bills an upload as 1.
   assert.match(
     RECORD,
-    /meterCost = papicCaptureCost\(\s*kind === 'clip' \? 'clip' : 'photo',\s*durationMs,\s*papicSeatCaptureSource\(/,
+    // 📅 13 Dec 2026: the source is read ONCE (`captureSource`, the window gate reads it too) — held to the split below.
+    /meterCost = papicCaptureCost\(\s*kind === 'clip' \? 'clip' : 'photo',\s*durationMs,\s*(?:papicSeatCaptureSource\(|captureSource,)/,
     'the record step no longer charges an added photo by its source',
   );
+  assert.match(RECORD, /const captureSource = papicSeatCaptureSource\(/, 'the record step\'s source no longer comes from the one split');
   assert.match(
     PRESIGN,
-    /const captureSource = papicSeatCaptureSource\(seat\.seat_index[\s\S]{0,160}\? papicClipCostFloor\(captureSource\)\s*: papicCaptureCost\(cameraKind, null, captureSource\)/,
+    // 📅 13 Dec 2026: read once, above the window gate (a hand-added file is not held by the window start), so the
+    // price sits further below it — same one source, no second read between (held by the count below).
+    /const captureSource = papicSeatCaptureSource\(seat\.seat_index[\s\S]*?\? papicClipCostFloor\(captureSource\)\s*: papicCaptureCost\(cameraKind, null, captureSource\)/,
     'the presign no longer gates an added photo AND an added clip by its source',
   );
+  assert.equal((PRESIGN.match(/papicSeatCaptureSource\(/g) ?? []).length, 1, 'the presign reads the source twice');
   assert.match(HELPER, /papicCaptureCost\([^;]*'upload'\)/, 'the sheet no longer prices its files as added ones');
   assert.match(PRESIGN, VIA, 'the presign no longer gates with the shared papicCaptureCost');
   assert.match(SHEET, /from '\.\.\/_lib\/upload-credits'/, 'the sheet no longer reads its prices from the shared helper');

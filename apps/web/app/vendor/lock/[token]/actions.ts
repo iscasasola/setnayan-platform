@@ -18,6 +18,7 @@ import { areBookingsOpen } from '@/lib/bookings-open.server';
 import { gownLookIdOf } from '@/lib/gown-maker';
 import { postGownLookCard } from '@/lib/gown-maker.server';
 import { routes } from '@/lib/routes';
+import { isDateHeldRefusal } from '@/lib/closed-day';
 
 function backToLock(token: string, status: string): never {
   redirect(`/vendor/lock/${encodeURIComponent(token)}?status=${status}`);
@@ -92,6 +93,9 @@ export async function claimLockedQr(formData: FormData): Promise<void> {
   });
   // ✅ A shop that is not verified cannot be booked (`enforce_booking_requires_verified_vendor` raises
   // `vendor_not_verified`) — said by name, not as "something went wrong" (audit G8).
+  // 📶 A day one of the shop's team holds for expo mode (`event_vendors_respect_offline_holds` raises `date_held`) reads
+  // as the closed-day sentence, as on every other couple door — never who or why, never "something went wrong".
+  if (error && isDateHeldRefusal(error.message)) backToLock(token, 'date_held');
   if (error) backToLock(token, /vendor_not_verified/.test(error.message ?? '') ? 'not_verified' : 'error');
 
   const result = data as { status?: string; event_vendor_id?: string } | null;

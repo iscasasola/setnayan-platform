@@ -40,8 +40,8 @@ test('1 · the tray publishes its own room, and the zoom is a seat of the thumb 
   // The row is built once (`seatThumbRow`); the Guests seat draws what rides over it first, then the row.
   const row = ed.slice(ed.indexOf('const seatThumbRow ='), ed.indexOf('const seatThumb ='));
   const host = ed.slice(ed.indexOf('const seatThumb ='), ed.indexOf('const askMoveSheet ='));
-  assert.ok(host.indexOf('{overThumb}') > 0 && host.indexOf('{overThumb}') < host.indexOf('{toolsOnTop ? null : seatThumbRow}'), 'the tray is not drawn above the row');
-  assert.match(row.slice(row.indexOf('right={[')), /^right=\{\[\s*\.\.\.\(roomOnly \? \[\{ node: <SeatZoomPill /, 'the zoom is not a seat of the thumb row');
+  assert.ok(host.indexOf('{overThumb}') > 0 && host.indexOf('{overThumb}') < host.indexOf('{toolsOnTop || peopleOn ? null : seatThumbRow}'), 'the tray is not drawn above the row');
+  assert.match(row.slice(row.indexOf('right={in3d ? [] : [')), /^right=\{in3d \? \[\] : \[\s*\.\.\.\(roomOnly \? \[\{ node: <SeatZoomPill /, 'the zoom is not a seat of the thumb row');
   // …and nothing of the zoom stands on Guests' plan, where the tray could lie over it.
   assert.match(ed, /\{inGuests \? null : zoomStack\}/);
   assert.doesNotMatch(ed, /\{inGuests && view === 'plan' \? zoomStack : null\}/, 'the zoom stack is back on Guests’ plan, under the tray');

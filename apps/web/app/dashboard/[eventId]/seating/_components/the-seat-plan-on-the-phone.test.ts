@@ -68,7 +68,7 @@ test('1 · no drag on a phone: a press is a tap below 768 px, and every plan pre
   // No drag handler may be bound to the plan without the phone check.
   assert.doesNotMatch(
     ed,
-    /onPointerDown=\{on(Hub|Marker|Booth|Sign|RectGrip|WallGrip)(PointerDown|GripDown|Down)\(/,
+    /onPointerDown=\{on(Hub|Marker|Booth|Sign)(PointerDown|Down)\(/,
     'a plan element binds a DRAG handler with no planPress check — it would drag on a phone',
   );
   for (const kind of ['Marker', 'Booth', 'Sign']) {
@@ -83,8 +83,16 @@ test('1 · no drag on a phone: a press is a tap below 768 px, and every plan pre
      Seats › 2D the PICKED table drags on a phone too. Every other table still asks planPress (`tablePress`). */
   assert.match(ed, /tablePress\(t\) === 'drag' \? onHubPointerDown\(/, 'Hub: the drag handler is not behind planPress / the picked-table rule');
   assert.match(ed, /const tablePress = \(t: EventTableRow\): 'tap' \| 'drag' => \(roomOnly && highlightId === t\.table_id \? 'drag' : press\);/);
-  assert.match(ed, /press === 'drag' \? onRectGripDown\('stage'\) : undefined/, 'the resize grips mount on a phone');
-  assert.match(ed, /press === 'drag' \? onWallGripDown\('se'\) : undefined/, 'the wall grips mount on a phone');
+  /* 📐 THE GRIPS ARE THE EXCEPTION (owner 10 Dec 2026, *"dance floor and stage can be resized"*): a ↘ grip changes a size
+     and never a place, so it resizes on a phone too — gated by planPress it was drawn but dead, and the press fell through
+     to the body and MOVED the dance floor. 🔒 seating/_components/one-floating-thing-at-a-time.test.ts */
+  for (const kind of ['stage', 'dance', 'cocktail']) {
+    assert.match(ed, new RegExp(`onPointerDown=\\{onRectGripDown\\('${kind}'\\)\\}`), `the ${kind} grip is dead on a phone`);
+  }
+  for (const edge of ['e', 's', 'se']) {
+    assert.match(ed, new RegExp(`onPointerDown=\\{onWallGripDown\\('${edge}'\\)\\}`), `the ${edge} wall grip is dead on a phone`);
+  }
+  assert.doesNotMatch(ed, /press === 'drag' \? on(Rect|Wall)GripDown\(/, 'a grip asks planPress again — dead on a phone');
   // The phone tap never moves anything: it selects, seats, or links.
   const run = ed.slice(ed.indexOf('const runTap = '), ed.indexOf('const onHubPointerDown = '));
   assert.ok(run.length > 0, 'runTap is gone');
@@ -165,7 +173,8 @@ test('4 · "Move … to…" lists only tables with room for the party (a linked 
   const ed = editor();
   assert.match(ed, /<MoveGuestSheet/);
   assert.match(ed, /label: '\+ New table'/);
-  assert.match(ed, /fd\.set\('seat_guest_ids', JSON\.stringify\(party\.map/);
+  // 🪑 10 Dec 2026 (controller review of #8967): the new table is made now; its party waits in the list for Done.
+  assert.match(ed, /setSeatWhenMade\(\{ tableId, ids: party\.map\(\(g\) => g\.guest_id\)/);
 });
 
 function tbl(over: Partial<EventTableRow> & Pick<EventTableRow, 'table_id'>): EventTableRow {
@@ -219,14 +228,17 @@ test('5 · Auto arrange places new tables only in free space — every placed ta
   assert.match(editor(), /keepPlaced,\s*floorPlan:/);
 });
 
-test('6 · Undo is an intent of autoArrange — no new server action', () => {
+test('6 · the server’s Undo is an intent of autoArrange — no new server action; the editor rings the changed tables', () => {
   const actions = code('actions.ts');
   assert.match(actions, /formData\.get\('intent'\) === 'undo'/);
   assert.doesNotMatch(actions, /export async function undoAutoArrange/, 'Undo became its own exported server action');
   assert.match(actions, /seatedGuestIds: rows\.map\(\(r\) => r\.guest_id\)/, 'Undo would not know who this run seated');
+  /* 10 Dec 2026 (owner: seat changes wait for Done, no Undo on the seat plan): the editor no longer calls the server's
+     undo intent (it stays for the action's own callers); a table a waiting change touches wears the dashed ring. */
   const ed = editor();
-  assert.match(ed, /fd\.set\('intent', 'undo'\)/);
-  assert.match(ed, /data-auto-changed=\{t\.table_id\}/, 'the gold ring on changed tables is gone');
+  assert.doesNotMatch(ed, /fd\.set\('intent', 'undo'\)/, 'the seat plan has an Undo again');
+  assert.match(ed, /waitingTables\.has\(t\.table_id\)/, 'the ring on changed tables is gone');
+  assert.match(ed, /data-seat-waiting=\{t\.table_id\}/);
 });
 
 test('7 · REACHABLE: Guests › Seats → the editor → on a phone the head, ⋯ → Share & print → the A3', () => {

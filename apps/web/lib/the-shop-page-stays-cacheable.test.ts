@@ -324,6 +324,8 @@ test('§4 · the live render counts with after(); a cached copy counts each open
  * with the reason. Everything else that writes one MUST reach `revalidateShopPage`.
  */
 const NOT_A_SHOP_SAVE: Record<string, string> = {
+  'app/vendor-dashboard/branches/actions.ts :: branchRequest':
+    "a branch REQUEST (draft · waiting · sent back) — it refuses an accepted branch, and the shop page draws accepted branches only (`fetchPublicVendorBranches` asks `review_state = 'accepted'`); Accept clears the shop's copy (`settleBranchRequest` → `revalidateShopPage`)",
   'app/admin/vendor-partnerships/actions.ts :: createPartnershipHq':
     "a PROPOSAL (status 'proposed') — no shop shows it until the recommended shop accepts (`respondToPartnership`, which revalidates)",
   'app/admin/spotlight-awards/actions.ts :: toggleHomepageFeatured':

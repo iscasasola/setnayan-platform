@@ -4,7 +4,7 @@ import { venuePartZonesPct } from './seat-plan-engine/venue-parts';
 import { parseGuestSeatView, type GuestSeatView } from './guest-seat-view';
 import { compareTables, sortTables } from './table-order';
 import { rosterRoleRank } from './role-groups';
-import type { GuestRole } from './guests';
+import { countsTowardEvent, type GuestRole } from './guests';
 import { isBookable, isPubliclyVisible, parseVisibility } from './vendor-visibility';
 import { isBookedStatus } from './booked-status';
 import { isVendor3dBoothActive } from './vendor-3d-booth-pricing';
@@ -4789,7 +4789,27 @@ export function solveAutoLayout(input: SolveLayoutInput): SolveLayoutResult {
  * (requests, and "after party only" guests from `readNoSeatGuestIds`, already off the list).
  */
 export function countStillToSeat(
-  guests: readonly { rsvp_status?: string | null; seated_table_id?: string | null }[],
+  guests: readonly SeatCountGuest[],
 ): number {
-  return guests.filter((g) => g.rsvp_status !== 'declined' && !g.seated_table_id).length;
+  return guests.filter((g) => g.rsvp_status !== 'declined' && !g.seated_table_id && countsTowardEvent(g)).length;
+}
+
+/** The fields the two seat counts read — a seat-plan guest, a Guests row or a test fixture all fit. */
+export type SeatCountGuest = {
+  rsvp_status?: string | null;
+  seated_table_id?: string | null;
+  entry_source?: string | null;
+  passed_away?: boolean | null;
+  represented_by_guest_id?: string | null;
+};
+
+/**
+ * 🪑 HOW MANY GUESTS ARE SEATED — THE ONE READER (seat plan part 2a, owner 10 Dec 2026: the step line said "19 seated"
+ * while the People headline said "22"; each counted its own way). Seated = counted toward the event
+ * (`countsTowardEvent`), not declined, and at a table. A declined guest still in a chair is NOT seated anywhere on
+ * screen; it pairs with `countStillToSeat`, so seated + still to seat = everyone the plan offers a seat to.
+ * 🔒 lib/seated-count-has-one-reader.test.ts
+ */
+export function countSeated(guests: readonly SeatCountGuest[]): number {
+  return guests.filter((g) => g.rsvp_status !== 'declined' && Boolean(g.seated_table_id) && countsTowardEvent(g)).length;
 }

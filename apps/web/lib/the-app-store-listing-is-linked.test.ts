@@ -57,7 +57,7 @@ test('2 · the homepage and /download tell Google the store page is this app (on
   assert.doesNotMatch(home, /'@id': `\$\{SITE_URL\}\/#software`/, 'the homepage types its own app node again');
   const page = src('app/(shell)/download/page.tsx');
   assert.match(page, /const APP_JSON_LD = \{ '@context': 'https:\/\/schema\.org', \.\.\.setnayanAppJsonLd\(siteOrigin\(\)\) \};/);
-  assert.equal(page.split('JSON.stringify(APP_JSON_LD)').length - 1, 1, '/download must render the app node exactly once');
+  assert.equal(page.split('jsonLdText(APP_JSON_LD)').length - 1, 1, '/download must render the app node exactly once');
 });
 
 test('3 · /download names the iPhone and its phone line leads with the store', () => {

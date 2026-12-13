@@ -29,7 +29,7 @@ export function LoveStoryProLine({
 }) {
   if (planUnread) {
     return (
-      <p role="status" data-love-story-pro-line="unread" className="mt-1 text-sn-14 text-[color:var(--ls-muted)]">
+      <p role="status" data-love-story-pro-line="unread" className="mt-1 text-sn-base text-[color:var(--ls-muted)]">
         {PLAN_UNREAD}
       </p>
     );

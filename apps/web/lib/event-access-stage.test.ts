@@ -189,11 +189,10 @@ test('the no-charge lock asks for no payment — it says what is missing', () =>
   assert.match(copy.headline, /not confirmed on Setnayan yet/);
   assert.match(copy.detail, /accept this booking on Setnayan/);
   assert.doesNotMatch(`${copy.headline} ${copy.detail}`, /₱|Pay /);
-  // A real bill keeps its words.
-  assert.match(
-    feeLockCopy({ stage: 'booked_fee_due', owed: { amountPhp: 837.5, dueAt: null, orderId: 'o' }, withheld: [] })
-      .headline,
-    /Pay ₱837\.50/,
+  // A real bill keeps its words: the amount on the one button (plan #8939 § 8 item 5, drawing E).
+  assert.equal(
+    feeLockCopy({ stage: 'booked_fee_due', owed: { amountPhp: 837.5, dueAt: null, orderId: 'o' }, withheld: [] }).cta,
+    'Pay ₱837.50',
   );
 });
 
@@ -380,10 +379,14 @@ test('a locked screen names the amount, the due date and the way out', () => {
     owed: { amountPhp: 837.5, dueAt: '2026-10-05', orderId: 'o1' },
     withheld: ['venue', 'timeline'],
   });
-  assert.match(copy.headline, /₱837\.50/, 'the amount is in the headline');
-  assert.match(copy.headline, /unlock this event/i);
+  // 🔒 Drawing E (plan #8939 § 8 item 5): what is LEFT leads, not "Pay to unlock"; one amount; one button.
+  assert.equal(copy.headline, 'One step left');
+  assert.equal(copy.amountLine, 'Booking fee ₱837.50', 'the amount is named once, from the bill');
+  assert.equal(copy.cta, 'Pay ₱837.50');
+  assert.match(copy.lead ?? '', /2026/, 'the due date is stated');
+  assert.deepEqual(copy.opens, ['The exact venue and address', 'The day-of timeline', 'Your day-of screen'], 'what opens, one per row');
+  assert.match(copy.openNow ?? '', /chat with the couple/);
   assert.match(copy.detail, /2026/, 'the due date is stated');
-  assert.equal(copy.cta, 'Pay the booking fee');
   // The always-open promise is made on the screen itself, not only in a docblock.
   assert.match(copy.detail, /conversation with the couple/i);
   assert.match(copy.detail, /money page/i);

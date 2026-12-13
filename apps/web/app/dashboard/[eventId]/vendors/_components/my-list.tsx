@@ -21,6 +21,7 @@
  */
 import { useEffect, useState, useTransition, type ReactNode } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { ChevronRight, Clock, Columns2, List, Lock, Send, Star, Store } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { Fold } from '@/app/_components/fold';
@@ -45,6 +46,8 @@ import {
 } from '@/lib/my-list';
 import { removeBuildPick, setBuildPick } from '../build-pick-actions';
 import { contactShortlistVendor } from '../_actions/contact-shortlist-vendor';
+import { loadSelfAddedSupplier, type SelfAddedSupplierPrefill } from '../actions';
+import { NewManualVendorModal } from '@/app/dashboard/[eventId]/_components/new-manual-vendor-modal';
 
 /** The drawing's colour by job: orange = pay now · green = a quote is in · amber = waiting · grey = not asked. */
 const TONE_CLASS: Record<(typeof LIST_STATE_TONE)[keyof typeof LIST_STATE_TONE], string> = {
@@ -111,6 +114,23 @@ export function MyList({
   const [bookedSeen, setBookedSeen] = useState(false);
   const [toast, setToast] = useState<{ tone: 'ok' | 'bad'; words: string; undo?: () => void; retry?: () => void } | null>(null);
   const [, startTransition] = useTransition();
+  // A supplier the couple added by hand opens THEIR RECORD here (`NewManualVendorModal`, edit), whose head
+  // (`RecordLinkBlock` → `SupplierConnectPanel layout="top"`) shares the claim link — the invite door the old bench's
+  // card carried (DECISION_LOG 2026-10-30; regression fix 12 Dec 2026: since 3 Dec the row went to the workspace,
+  // which has no Share, so a self-added supplier could not be invited again).
+  const router = useRouter();
+  const [record, setRecord] = useState<{ prefill: SelfAddedSupplierPrefill; label: string } | null>(null);
+  const [opening, startOpening] = useTransition();
+  const opensRecord = (r: ListRow) => r.marketplaceVendorId == null && r.state !== 'booked' && r.state !== 'to_pay';
+  const openRecord = (r: ListRow, label: string) => {
+    if (opening) return;
+    startOpening(async () => {
+      const res = await loadSelfAddedSupplier(eventId, r.vendorId);
+      if (res.status === 'ok') setRecord({ prefill: res.prefill, label });
+      // Could not load it here — the full page still holds the record.
+      else router.push(r.href);
+    });
+  };
   // S8: the category open in Compare, by its tile.
   const [comparing, setComparing] = useState<string | null>(() =>
     compareAtFirst && categoryCanCompare(view.groups.find((g) => g.tile === compareAtFirst)?.rows ?? []) ? compareAtFirst : null,
@@ -121,6 +141,45 @@ export function MyList({
   useEffect(() => {
     if (comparing) setNowMs(Date.now());
   }, [comparing]);
+
+  const rowBody = (r: ListRow) => (
+    <>
+                    {r.photoUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element -- a stored display URL, the bench's own thumbnails
+                      <img src={r.photoUrl} alt="" className="h-11 w-11 shrink-0 rounded-[var(--m-r-8)] object-cover" />
+                    ) : (
+                      <span className="h-11 w-11 shrink-0 rounded-[var(--m-r-8)] bg-ink/[0.06]" aria-hidden />
+                    )}
+                    <span className="min-w-0">
+                      <span className="flex min-w-0 items-center gap-1.5">
+                        <span className="truncate text-sn-base font-semibold text-ink">{r.name}</span>
+                        <ListUnread n={cardUnread(benchUnread, r.threadId)} />
+                      </span>
+                      <span className={`flex items-center gap-1 truncate text-sn-sm ${TONE_CLASS[LIST_STATE_TONE[r.state]]}`}>
+                        {r.state === 'to_pay' ? <Lock className="h-3 w-3 shrink-0" strokeWidth={2} aria-hidden /> : r.state === 'asked' ? <Clock className="h-3 w-3 shrink-0" strokeWidth={2} aria-hidden /> : null}
+                        {r.line}
+                      </span>
+                      {r.ownRecord ? (
+                        <span className="block truncate text-sn-sm text-ink/60" data-own-record="">
+                          {r.ownRecord}
+                        </span>
+                      ) : null}
+                      {r.link ? (
+                        <span
+                          className={`block truncate text-sn-sm ${r.link === 'unread' ? 'text-ink/70' : LINK_TONE_CLASS[r.link.tone]}`}
+                          data-invite-status={r.link === 'unread' ? 'unread' : r.link.key}
+                        >
+                          {r.link === 'unread' ? INVITE_STATUS_UNREAD_LINE : r.link.line}
+                        </span>
+                      ) : null}
+                      {r.takenOn ? (
+                        <span className="block truncate text-sn-sm text-ink/70" data-list-taken="">
+                          {r.takenOn}
+                        </span>
+                      ) : null}
+                    </span>
+    </>
+  );
 
   const starredNow = (r: ListRow) => stars[r.vendorId] ?? r.starred;
 
@@ -243,42 +302,22 @@ export function MyList({
               const on = starredNow(r);
               return (
                 <li key={r.vendorId} className="flex items-center gap-2 border-t border-ink/10 pl-4 pr-2" data-list-row={r.state}>
-                  <Link href={r.href} className="flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2">
-                    {r.photoUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element -- a stored display URL, the bench's own thumbnails
-                      <img src={r.photoUrl} alt="" className="h-11 w-11 shrink-0 rounded-[var(--m-r-8)] object-cover" />
-                    ) : (
-                      <span className="h-11 w-11 shrink-0 rounded-[var(--m-r-8)] bg-ink/[0.06]" aria-hidden />
-                    )}
-                    <span className="min-w-0">
-                      <span className="flex min-w-0 items-center gap-1.5">
-                        <span className="truncate text-sn-base font-semibold text-ink">{r.name}</span>
-                        <ListUnread n={cardUnread(benchUnread, r.threadId)} />
-                      </span>
-                      <span className={`flex items-center gap-1 truncate text-sn-sm ${TONE_CLASS[LIST_STATE_TONE[r.state]]}`}>
-                        {r.state === 'to_pay' ? <Lock className="h-3 w-3 shrink-0" strokeWidth={2} aria-hidden /> : r.state === 'asked' ? <Clock className="h-3 w-3 shrink-0" strokeWidth={2} aria-hidden /> : null}
-                        {r.line}
-                      </span>
-                      {r.ownRecord ? (
-                        <span className="block truncate text-sn-sm text-ink/60" data-own-record="">
-                          {r.ownRecord}
-                        </span>
-                      ) : null}
-                      {r.link ? (
-                        <span
-                          className={`block truncate text-sn-sm ${r.link === 'unread' ? 'text-ink/70' : LINK_TONE_CLASS[r.link.tone]}`}
-                          data-invite-status={r.link === 'unread' ? 'unread' : r.link.key}
-                        >
-                          {r.link === 'unread' ? INVITE_STATUS_UNREAD_LINE : r.link.line}
-                        </span>
-                      ) : null}
-                      {r.takenOn ? (
-                        <span className="block truncate text-sn-sm text-ink/70" data-list-taken="">
-                          {r.takenOn}
-                        </span>
-                      ) : null}
-                    </span>
-                  </Link>
+                  {opensRecord(r) ? (
+                    <button
+                      type="button"
+                      className="flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2 text-left disabled:cursor-wait"
+                      data-list-own-record=""
+                      aria-label={`Open your record of ${r.name} and send them their link`}
+                      disabled={opening}
+                      onClick={() => openRecord(r, g.label)}
+                    >
+                      {rowBody(r)}
+                    </button>
+                  ) : (
+                    <Link href={r.href} className="flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2">
+                      {rowBody(r)}
+                    </Link>
+                  )}
                   {r.planGroupId ? (
                     <button
                       type="button"
@@ -355,6 +394,18 @@ export function MyList({
           />
         ) : null;
       })()}
+      {record ? (
+        <NewManualVendorModal
+          eventId={eventId}
+          category={record.prefill.category}
+          categoryLabel={record.label}
+          edit={record.prefill}
+          onClose={() => setRecord(null)}
+          onCreated={() => {
+            setRecord(null);
+          }}
+        />
+      ) : null}
       {toast ? (
         <PeekToast
           tone={toast.tone}

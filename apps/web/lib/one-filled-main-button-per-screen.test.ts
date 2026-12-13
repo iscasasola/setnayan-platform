@@ -86,7 +86,8 @@ test('2c · Memories: the Papic block\'s "Add photos" is the one fill; no Add ce
 
 test('2d · Suppliers: Find draws no fill, My list’s one fill is Ask; the face’s one fill is Find suppliers; Unlock is a text link; a title', () => {
   const takeover = read('app/dashboard/[eventId]/vendors/_components/services-takeover.tsx');
-  assert.match(takeover, /<PageMasthead title="Suppliers" shown \/>/, 'the page has no drawn title');
+  // No drawn title since 11 Dec 2026 (owner, his 21 Aug rule): the one h1 is screen-reader-only.
+  assert.match(takeover, /<PageMasthead title="Suppliers" \/>/, 'the page lost its h1');
   // 🧭 The face's ONE main button is "Find suppliers"; the shell's pinned row is the Find | My list switch and draws no
   // fill (Builds and its ‹ Suppliers way back retired 3 Dec 2026, drawing S11/S12).
   const stick = takeover.slice(takeover.indexOf('data-suppliers-stick=""'), takeover.indexOf('</div>', takeover.indexOf('data-suppliers-stick=""')));

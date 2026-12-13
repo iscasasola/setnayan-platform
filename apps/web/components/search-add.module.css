@@ -1,12 +1,15 @@
-/* 🔍 → ＋ SEARCH OR ADD — THE MORPH (owner 18–19 Nov 2026, "tap the magnifying glass to convert it to add" · "search to
-   add OK"; the drawing `prototypes/search-to-add-morph`, ported stroke for stroke). ONE svg, three strokes, switched by
-   `data-mode`:
-     ① the circle grows into the button outline        Quick
-     ② the handle grows through the centre and a second line crosses it — an X   Quick
-     ③ the X turns 45° into ＋                          Move
-   all on Settle; back is the exact reverse (③ ② ①). Played with TRANSITIONS, so it never plays on the first drawing
-   and turns around from where it is when the mode flips mid-move. Transform (the individual `translate` · `rotate` ·
-   `scale` properties, so each step has its own delay), opacity, and the stroke's dash on this one small svg.
+/* 🔍＋ → ＋ SEARCH OR ADD — THE MORPH (owner 18–19 Nov 2026, "tap the magnifying glass to convert it to add" · "search to
+   add OK"; the drawing `prototypes/search-to-add-morph`, ported stroke for stroke). ONE svg, four strokes, switched by
+   `data-mode`.
+   AT REST IT SHOWS BOTH (owner 10 Dec 2026, verbatim: *"On the guests when we are searching or adding a guest. It should
+   not just show search icon, but a combination of search and add"*): the glass carries a small ＋ inside it (bar2 · bar3),
+   so a search that adds reads as search AND add before anything is typed. A search with no `onAdd` never wears this
+   icon — it keeps its plain magnifier (owner 19 Nov: "not all search bar converts to add").
+     ① the circle grows into the button outline, the handle draws back into it, the small ＋ moves with the glass   Quick
+     ② the small ＋ grows into the ＋                                                                                Move
+   all on Settle; back is the exact reverse (② ①). Played with TRANSITIONS, so it never plays on the first drawing and
+   turns around from where it is when the mode flips mid-move. Transform (the individual `translate` · `rotate` · `scale`
+   properties, so each step has its own delay), opacity, and the stroke's dash on this one small svg.
    COLOUR (owner 19 Nov: "if we are adding the text goes red as well / search is black"): search = ink; add = the app's
    CTA red (`--color-mulberry`), the icon AND the typed words. 🔒 lib/a-search-that-adds-shows-add.test.ts */
 .icon {
@@ -15,10 +18,10 @@
   color: rgb(var(--color-ink));
   transition: color var(--sn-m-move) var(--sn-m-settle);
 }
-.icon[data-mode='add'] { color: rgb(var(--color-mulberry)); transition: color var(--sn-m-move) var(--sn-m-settle) calc(var(--sn-m-quick) * 2); }
+.icon[data-mode='add'] { color: rgb(var(--color-mulberry)); transition: color var(--sn-m-move) var(--sn-m-settle) var(--sn-m-quick); }
 /* The typed words follow the icon — red while it adds, ink while it searches. */
 .icon ~ input { transition: color var(--sn-m-move) var(--sn-m-settle); }
-.icon[data-mode='add'] ~ input { color: rgb(var(--color-mulberry)); caret-color: rgb(var(--color-mulberry)); transition: color var(--sn-m-move) var(--sn-m-settle) calc(var(--sn-m-quick) * 2); }
+.icon[data-mode='add'] ~ input { color: rgb(var(--color-mulberry)); caret-color: rgb(var(--color-mulberry)); transition: color var(--sn-m-move) var(--sn-m-settle) var(--sn-m-quick); }
 .icon[data-mode='search'] ~ input { color: rgb(var(--color-ink)); }
 
 .mg { display: block; width: 22px; height: 22px; overflow: visible; }
@@ -28,51 +31,46 @@
 .ring {
   transform-origin: 12px 12px; translate: -1.5px -1.5px; scale: 1;
   transition:
-    translate var(--sn-m-quick) var(--sn-m-settle) calc(var(--sn-m-move) + var(--sn-m-quick)),
-    scale var(--sn-m-quick) var(--sn-m-settle) calc(var(--sn-m-move) + var(--sn-m-quick)),
-    stroke-width var(--sn-m-quick) var(--sn-m-settle) calc(var(--sn-m-move) + var(--sn-m-quick));
+    translate var(--sn-m-quick) var(--sn-m-settle) var(--sn-m-move),
+    scale var(--sn-m-quick) var(--sn-m-settle) var(--sn-m-move),
+    stroke-width var(--sn-m-quick) var(--sn-m-settle) var(--sn-m-move);
 }
 .icon[data-mode='add'] .ring {
   translate: 0px 0px; scale: 1.615; stroke-width: 1.24;
   transition: translate var(--sn-m-quick) var(--sn-m-settle), scale var(--sn-m-quick) var(--sn-m-settle), stroke-width var(--sn-m-quick) var(--sn-m-settle);
 }
-/* bar1: the handle (10 long about 0,0; the dash shortens it to 6.9) → through the centre → one arm of the X → the
-   upright of the ＋. */
+/* bar1: the handle (10 long about 0,0; the dash shortens it to 6.9, from the glass's edge out) draws back into the glass
+   and is gone in ＋. Back, it draws out again, LAST, with the ring. */
 .bar1 {
-  transform-origin: 0 0; translate: 17.55px 17.55px; rotate: -45deg; stroke-dasharray: 6.9 20; stroke-dashoffset: -1.55;
+  transform-origin: 0 0; translate: 17.55px 17.55px; rotate: -45deg; opacity: 1; stroke-dasharray: 6.9 20; stroke-dashoffset: -1.55;
   transition:
-    rotate var(--sn-m-move) var(--sn-m-settle),
-    translate var(--sn-m-quick) var(--sn-m-settle) var(--sn-m-move),
-    stroke-dasharray var(--sn-m-quick) var(--sn-m-settle) var(--sn-m-move),
-    stroke-dashoffset var(--sn-m-quick) var(--sn-m-settle) var(--sn-m-move);
+    opacity var(--sn-m-quick) var(--sn-m-settle) var(--sn-m-move),
+    stroke-dasharray var(--sn-m-quick) var(--sn-m-settle) var(--sn-m-move);
 }
 .icon[data-mode='add'] .bar1 {
-  translate: 12px 12px; rotate: 0deg; stroke-dasharray: 10 20; stroke-dashoffset: 0;
-  transition:
-    rotate var(--sn-m-move) var(--sn-m-settle) calc(var(--sn-m-quick) * 2),
-    translate var(--sn-m-quick) var(--sn-m-settle) var(--sn-m-quick),
-    stroke-dasharray var(--sn-m-quick) var(--sn-m-settle) var(--sn-m-quick),
-    stroke-dashoffset var(--sn-m-quick) var(--sn-m-settle) var(--sn-m-quick);
+  opacity: 0; stroke-dasharray: 0 20;
+  transition: opacity var(--sn-m-quick) var(--sn-m-settle), stroke-dasharray var(--sn-m-quick) var(--sn-m-settle);
 }
-/* bar2: draws in across it to make the X, then turns with it into the cross bar. */
-.bar2 {
-  transform-origin: 0 0; opacity: 0; translate: 12px 12px; rotate: 45deg; stroke-dasharray: 0 20; stroke-dashoffset: -5;
+/* bar2 · bar3: the small ＋ in the glass (4.5 long, centred on the glass at 10.5) → the ＋ (10 long, centred at 12).
+   bar2 is the cross bar, bar3 the upright. ① it moves with the glass (Quick), ② it grows (Move); back, ② then ①. */
+.bar2, .bar3 {
+  transform-origin: 0 0; translate: 10.5px 10.5px; stroke-dasharray: 4.5 20; stroke-dashoffset: -2.75;
   transition:
-    rotate var(--sn-m-move) var(--sn-m-settle),
-    opacity var(--sn-m-quick) var(--sn-m-settle) var(--sn-m-move),
-    stroke-dasharray var(--sn-m-quick) var(--sn-m-settle) var(--sn-m-move),
-    stroke-dashoffset var(--sn-m-quick) var(--sn-m-settle) var(--sn-m-move);
+    stroke-dasharray var(--sn-m-move) var(--sn-m-settle),
+    stroke-dashoffset var(--sn-m-move) var(--sn-m-settle),
+    translate var(--sn-m-quick) var(--sn-m-settle) var(--sn-m-move);
 }
-.icon[data-mode='add'] .bar2 {
-  opacity: 1; rotate: 90deg; stroke-dasharray: 10 20; stroke-dashoffset: 0;
+.bar2 { rotate: 90deg; }
+.bar3 { rotate: 0deg; }
+.icon[data-mode='add'] .bar2, .icon[data-mode='add'] .bar3 {
+  translate: 12px 12px; stroke-dasharray: 10 20; stroke-dashoffset: 0;
   transition:
-    rotate var(--sn-m-move) var(--sn-m-settle) calc(var(--sn-m-quick) * 2),
-    opacity var(--sn-m-quick) var(--sn-m-settle) var(--sn-m-quick),
-    stroke-dasharray var(--sn-m-quick) var(--sn-m-settle) var(--sn-m-quick),
-    stroke-dashoffset var(--sn-m-quick) var(--sn-m-settle) var(--sn-m-quick);
+    translate var(--sn-m-quick) var(--sn-m-settle),
+    stroke-dasharray var(--sn-m-move) var(--sn-m-settle) var(--sn-m-quick),
+    stroke-dashoffset var(--sn-m-move) var(--sn-m-settle) var(--sn-m-quick);
 }
 /* Reduced motion: it swaps at once. */
 @media (prefers-reduced-motion: reduce) {
-  .icon, .icon ~ input, .icon .ring, .icon .bar1, .icon .bar2,
-  .icon[data-mode='add'], .icon[data-mode='add'] ~ input, .icon[data-mode='add'] .ring, .icon[data-mode='add'] .bar1, .icon[data-mode='add'] .bar2 { transition: none; }
+  .icon, .icon ~ input, .icon .ring, .icon .bar1, .icon .bar2, .icon .bar3,
+  .icon[data-mode='add'], .icon[data-mode='add'] ~ input, .icon[data-mode='add'] .ring, .icon[data-mode='add'] .bar1, .icon[data-mode='add'] .bar2, .icon[data-mode='add'] .bar3 { transition: none; }
 }

@@ -9,10 +9,8 @@
  * availability answer every address in the product uses (`findSlugConflict`),
  * so this card can never disagree with Profile & settings about a value.
  *
- * `checkAccountName` is the live availability call the card makes while the
- * person types — the sibling of `checkShopAddress` on /open-shop, delegating
- * to the same `findSlugConflict`, and failing CLOSED (`unknown`) when the probe
- * errors, so a network hiccup never reads as "available".
+ * 🧭 Since the guided first login (7 Dec 2026) the card asks the name only: the @account name is chosen on Profile
+ * (its own availability check), so the card's live `checkAccountName` call left with its field.
  */
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
@@ -21,8 +19,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { safeNext } from '@/lib/auth';
 import { signInDestination } from '@/lib/sign-in-landing';
-import { findSlugConflict, SLUG_CONFLICT_MESSAGE, SLUG_FORMAT } from '@/lib/slug-availability';
-import { isReservedSlug } from '@/lib/reserved-slugs';
+import { findSlugConflict, SLUG_CONFLICT_MESSAGE } from '@/lib/slug-availability';
 import { insertFaultLog } from '@/lib/telemetry/fault-log';
 import { planYouCard, youHref, YOU_ERRORS } from '@/lib/signup-landing';
 import { formReadRefusal } from '@/lib/form-read';
@@ -92,27 +89,3 @@ export async function saveYou(formData: FormData): Promise<void> {
   redirect(next);
 }
 
-export type AccountNameCheck =
-  | { state: 'empty' }
-  | { state: 'invalid' }
-  | { state: 'reserved' }
-  | { state: 'free'; slug: string }
-  | { state: 'taken'; slug: string; message: string }
-  | { state: 'unknown'; slug: string };
-
-export async function checkAccountName(raw: string): Promise<AccountNameCheck> {
-  const slug = String(raw ?? '')
-    .trim()
-    .toLowerCase();
-  if (!slug) return { state: 'empty' };
-  if (!SLUG_FORMAT.test(slug)) return { state: 'invalid' };
-  if (isReservedSlug(slug)) return { state: 'reserved' };
-  try {
-    const conflict = await findSlugConflict(createAdminClient(), slug);
-    if (conflict === null) return { state: 'free', slug };
-    if (conflict === 'unverified') return { state: 'unknown', slug };
-    return { state: 'taken', slug, message: SLUG_CONFLICT_MESSAGE[conflict] };
-  } catch {
-    return { state: 'unknown', slug };
-  }
-}

@@ -122,7 +122,7 @@ export const metadata = { title: 'Event Details' };
  *     nothing and the record stays as it is.
  *   · DRAFTED — what the Event Hub draws saves into the Event Hub draft; this
  *     page carries the Maker's own Undo · Apply (`HubDraftDock`), and a row
- *     shows the drafted value with "Waiting for Apply" until it is applied.
+ *     shows the drafted value with "Waiting for Done" until it is applied.
  *     Event settings keep their own Save (they are not Hub publications).
  *   · READ-ONLY, WITH ONE QUIET LINK — Budget, Suppliers, Services, Purchases
  *     and the guest names (the Guest list owns them). The studios (the media
@@ -1094,7 +1094,7 @@ function Row({
         {hint ? <span className="block text-[11.5px] text-ink/60">{hint}</span> : null}
         {waiting ? (
           <span className="block text-[11.5px] font-semibold text-ink/60" data-record-waiting="">
-            Waiting for Apply
+            Waiting for Done
           </span>
         ) : null}
       </span>

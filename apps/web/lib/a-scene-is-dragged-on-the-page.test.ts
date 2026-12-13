@@ -18,7 +18,6 @@ import {
   SCENE_MOUSE_LIFT_PX,
   SCENE_SCROLL_PX,
   SCENE_STATUS_MS,
-  SCENE_UNDO_BUTTON,
   sceneDropSlot,
   sceneDropTarget,
   sceneEdgeScroll,
@@ -139,17 +138,14 @@ test('(1) the numbers and the words are the approved prototype’s — exactly',
     [350, 8, 56, 6, 280, 'cubic-bezier(.4,0,.2,1)', 200, 26, 14, 3200],
   );
   assert.deepEqual(
-    /* (2026-10-12, `rd/maker-moves-instant`: ↺ of a part ＋ added says "<Part> taken off" — `addUndone`.) */
-    { ...SCENE_DRAG_WORDS, removed: SCENE_DRAG_WORDS.removed('Message'), back: SCENE_DRAG_WORDS.back('Message'), tag: SCENE_DRAG_WORDS.tag('Message'), addUndone: SCENE_DRAG_WORDS.addUndone('Message') },
+    /* (10 Dec 2026, drawing PR #8962 frame 10: no Undo — the line says what happened and that it waits for Done.) */
+    { ...SCENE_DRAG_WORDS, removed: SCENE_DRAG_WORDS.removed('Message'), moved: SCENE_DRAG_WORDS.moved('Message'), tag: SCENE_DRAG_WORDS.tag('Message') },
     {
       bin: 'Drop here to remove',
       saving: 'Saving…',
       failed: 'That did not save. Nothing changed — please try again.',
-      removed: 'Message removed',
-      undo: 'Undo',
-      back: 'Message is back',
-      moveUndone: 'Move undone',
-      addUndone: 'Message taken off',
+      removed: 'Message removed. Guests see it after Done.',
+      moved: 'Message moved. Guests see it after Done.',
       up: 'Move up',
       down: 'Move down',
       remove: 'Remove',
@@ -163,8 +159,8 @@ test('(1) the numbers and the words are the approved prototype’s — exactly',
   const jsx = side.slice(side.indexOf('const node ='));
   assert.ok(jsx.length > 1500, 'anti-vacuity: the Maker’s side of the drag was not found');
   assert.deepEqual([...jsx.matchAll(/>\s*([A-Z][^<>{}\n]{3,})\s*</g)].map((m) => m[1]), [], 'a line of its own is drawn beside the prototype’s words');
-  assert.deepEqual([...jsx.matchAll(/SCENE_DRAG_WORDS\.(\w+)/g)].map((m) => m[1]).sort(), ['bin', 'removed', 'saving', 'undo']);
-  assert.deepEqual([...side.slice(0, side.indexOf('const node =')).matchAll(/SCENE_DRAG_WORDS\.(\w+)/g)].map((m) => m[1]).sort(), ['addUndone', 'back', 'failed', 'moveUndone']);
+  assert.deepEqual([...jsx.matchAll(/SCENE_DRAG_WORDS\.(\w+)/g)].map((m) => m[1]).sort(), ['bin', 'saving']);
+  assert.deepEqual([...side.slice(0, side.indexOf('const node =')).matchAll(/SCENE_DRAG_WORDS\.(\w+)/g)].map((m) => m[1]).sort(), ['failed', 'moved', 'removed']);
   /* The hold is not a number typed twice: the canvas's hands import theirs. */
   const hands = src(`${L}/scene-canvas-drag.ts`);
   assert.match(hands, /win\.setTimeout\(\(\) => lift\([^)]*\), SCENE_HOLD_MS\)/);
@@ -511,7 +507,7 @@ test('(7) a refused save slides the scene back BEFORE the line speaks; nothing i
   assert.doesNotMatch(hands.replace(/doc\.body\.appendChild\((?:gap|tag)\)|doc\.head\.appendChild\(style\)/g, ''), /appendChild|insertBefore|\.before\(|\.after\(|replaceWith|\.append\(/, 'the drag re-parents part of the page');
 });
 
-test('(7) a scene of the couple’s own is never taken silently; ↺ is the Maker’s own Undo; the frame steps aside', () => {
+test('(7) a scene of the couple’s own is never taken silently; the line has no Undo; the frame steps aside', () => {
   const sheet = src(`${L}/add-part-sheet.tsx`);
   const take = sheet.slice(sheet.indexOf('const takeOff = '), sheet.indexOf('const pickAfter = '));
   /* Its "Delete this scene?" sheet opens — before anything is written. */
@@ -521,23 +517,9 @@ test('(7) a scene of the couple’s own is never taken silently; ↺ is the Make
   const side = src(`${L}/scene-drag.tsx`);
   /* …and on the page it is put back where it was while they decide. */
   assert.match(side, /if \(!done \|\| done === 'asking'\) return drop\.restore\(\);/);
-  /* ↺: the line's Undo PRESSES the Maker's own button — never a second door to the draft — from inside its own press. */
-  assert.match(side, /const UNDO_BUTTON = SCENE_UNDO_BUTTON;/);
-  assert.match(side, /const button = document\.querySelector<HTMLButtonElement>\(UNDO_BUTTON\);[\s\S]{0,600}?button\.click\(\);\s*\};\s*press\(\);\s*\};/);
-  /* (2026-10-13, `rd/maker-undo-instant`) The Maker's ↺ reaches this drag ONLY through the journal's drawer — any scene
-     step of the journal, the 2nd ↺ of a run too (`lib/an-older-undo-is-drawn-at-once.test.ts`); no listener on the
-     button any more, so no second door to it. */
-  assert.match(side, /setSceneUndrawer\(\(data\) => \{/);
-  assert.doesNotMatch(side, /addEventListener\('click', onUndo, true\)/, 'a capture listener on ↺ is back — one press must be heard by one door');
+  /* No Undo on the line (owner 10 Dec 2026): it says what happened and that it waits for Done; nothing presses a ↺. */
+  assert.doesNotMatch(side, /SCENE_UNDO_BUTTON|UNDO_BUTTON|pressUndo|setSceneUndrawer|Undo2|data-scene-undo/, 'the line’s Undo is back');
   assert.equal((side.match(/aria-label/g) ?? []).length, 0, 'the drag names a button by its aria-label');
-  /* ↺ (2026-11-09, "↺ BECOMES A HISTORY LIST") ↺ opens the list; the ONE step back it used to take is the bar's own
-     not-drawn button, the line's door — the same act. */
-  assert.match(raw('app/dashboard/[eventId]/website/_components/hub-draft-bar.tsx'), /data-bar-item="Undo"\s*data-maker-step-back=""[\s\S]{0,200}?onClick=\{\(\) => act\(\{ intent: 'undo' \}\)\}/, 'anti-vacuity: the Maker’s Undo is no longer that button');
-  assert.match(raw('app/dashboard/[eventId]/website/_components/hub-draft-button.tsx'), /aria-label=\{said\}[\s\S]{0,200}?data-bar-item=\{phone \? label : undefined\}/, 'anti-vacuity: the button no longer names itself');
-  /* What it says of an undo is only said of the step this drawer DREW (the journal's own — a step with any other save
-     after it is not on top, so it is never drawn here), once the page shows it. */
-  assert.match(side, /const drawn = now\.current\.undraw\?\.\(step, data\) \?\? null;\s*if \(!drawn\) return null;/);
-  assert.match(side, /void drawn\.settle\.then\(\(how\) => \{\s*if \(how !== 'shown'\) return;\s*say\(step\.type === 'remove' \? SCENE_DRAG_WORDS\.back\(step\.label\) : step\.type === 'add' \? SCENE_DRAG_WORDS\.addUndone\(step\.label\) : SCENE_DRAG_WORDS\.moveUndone\);/);
   /* A HELD SCENE IS PICKED AS A TAP PICKS — the page's own tap, so the Maker hears exactly what a finger's tap tells
      it and moves the page for no pick the page itself made; and it is picked WHERE IT IS (`stageStill`): the page is
      never brought to the picked part's middle under the finger that holds it, nor after the drop. */
@@ -575,44 +557,12 @@ test('(7) a scene of the couple’s own is never taken silently; ↺ is the Make
   assert.equal(face, tag, 'the lifted scene’s name tag is not the picked part’s');
 });
 
-test('(7) the line’s Undo is never mistaken for the Maker’s own ↺ — one press, one step back, “<Scene> is back”', async () => {
-  /* THE FAULT (walked 2026-10-11, "the line clears, nothing comes back"): ↺ was found by `aria-label="Undo"` too —
-     and the line's own Undo is an ActionButton, whose aria-label is its word. Its own press was heard as ↺: the step
-     was forgotten and the line cleared before the draft was asked for anything, so nothing was ever said to be back.
-     The selector now names what ONLY the top bar's button carries; held here on the buttons as they are drawn. */
-  assert.equal(SCENE_UNDO_BUTTON, '[data-maker-shell] [data-maker-draft-actions] button[data-bar-item="Undo"]');
-  assert.ok(!SCENE_UNDO_BUTTON.includes(','), 'the Maker’s Undo has a second spelling');
-  const need = [...SCENE_UNDO_BUTTON.matchAll(/\[([a-z-]+)(?:="([^"]*)")?\]/g)].map((m) => ({ attr: m[1]!, value: m[2] ?? null }));
-  const onButton = need.filter((n) => SCENE_UNDO_BUTTON.includes(`button[${n.attr}`));
-  assert.deepEqual(onButton, [{ attr: 'data-bar-item', value: 'Undo' }], 'the button is named by something other than its bar item');
-  const { renderToStaticMarkup } = await import('react-dom/server');
-  const React = (await import('react')).default;
-  /* (a component file's JSX asks for `React` by name under a bare `tsx --test` run) */
-  (globalThis as unknown as { React: unknown }).React = React;
-  const { ActionButton } = await import('../components/action-button');
-  const { Undo2 } = await import('lucide-react');
-  /* The line's button, as `scene-drag.tsx` draws it. */
+test('(7) after a drop the line says what happened and that it waits for Done — never an Undo', () => {
   const side = src(`${L}/scene-drag.tsx`);
-  assert.match(side, /<span className="contents" data-scene-undo="">\s*<ActionButton tone="neutral" icon=\{Undo2\} label=\{SCENE_DRAG_WORDS\.undo\} onClick=\{pressUndo\}/);
-  const lineButton = renderToStaticMarkup(React.createElement(ActionButton, { tone: 'neutral', icon: Undo2, label: SCENE_DRAG_WORDS.undo, onClick: () => {} }));
-  const tagOf = (html: string) => /^<button\b[^>]*>/.exec(html)?.[0] ?? '';
-  assert.match(tagOf(lineButton), /aria-label="Undo"/, 'anti-vacuity: the line’s Undo no longer shares the word — by its label it WOULD be taken for ↺');
-  for (const n of onButton) assert.ok(!tagOf(lineButton).includes(`${n.attr}=`), `the line’s own Undo carries ${n.attr} — it is the Maker’s ↺ to this selector`);
-  /* …and the Maker's own is the one that does: named so by `DraftButton`, inside the draft bar's own actions. */
-  /* ↺ (2026-11-09) the Maker's own one step back is the draft bar's not-drawn button — ↺ opens the History list. */
-  const bar = raw('app/dashboard/[eventId]/website/_components/hub-draft-bar.tsx');
-  const actions = bar.slice(bar.indexOf('data-maker-draft-actions=""'));
-  assert.ok(bar.includes('data-maker-draft-actions=""') && /<button\s+type="button"\s+hidden[\s\S]{0,120}?data-bar-item="Undo"/.test(actions), 'the Maker’s Undo is not drawn inside the draft bar’s own actions');
-  /* …and the scene ↺ put back is the picked part again (the prototype's `undo`: `pick(step.k)`) — and STAYS picked:
-     a part only just picked is let go of only when the work area's list, asked now, still says it was taken off
-     (the list a render holds is from before the pick — walked 2026-10-12: the toolbar was left on nothing). */
-  const sheet = src(`${L}/add-part-sheet.tsx`);
-  assert.match(sheet, /undone: \(step\) => \{\s*const part = step\.type === 'remove' && step\.key \? makerPartOfCanvas\(stage, step\.key\) : null;\s*if \(part\) onPick\?\.\(part\);/);
-  assert.match(sheet, /if \(gone && partTakenOff\(askPartOps\(\), canvas\)\) onGoneRef\.current\?\.\(\);/);
-  assert.doesNotMatch(sheet, /if \(gone\) onGoneRef\.current\?\.\(\);/, 'a part is let go of on the word of a list from before it was picked');
-  /* Pressed, the Maker's ↺ is heard ONCE by the listener that says what came back — for the step made here only. */
-  assert.match(side, /if \(!drawn\) return null;\s*put\(null\);/, 'heard once — the drawer the journal calls, for the step it draws');
-  assert.match(side, /say\(step\.type === 'remove' \? SCENE_DRAG_WORDS\.back\(step\.label\) : step\.type === 'add' \? SCENE_DRAG_WORDS\.addUndone\(step\.label\) : SCENE_DRAG_WORDS\.moveUndone\);/);
+  assert.match(side, /SCENE_DRAG_WORDS\.removed\(/, 'a scene dropped on the bin is not said');
+  assert.match(side, /SCENE_DRAG_WORDS\.moved\(/, 'a moved scene is not said');
+  assert.doesNotMatch(side, /label=\{SCENE_DRAG_WORDS\.undo\}|icon=\{Undo2\}/, 'the line draws an Undo button');
+  assert.ok(!('undo' in SCENE_DRAG_WORDS), 'the line still has an Undo word');
 });
 
 test('(7) the Reveal, held, says its own line — it is read before any marked part, and never lifts', () => {

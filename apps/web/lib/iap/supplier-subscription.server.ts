@@ -15,6 +15,7 @@ import {
 import { supplierPlanSkuCode } from './supplier-plans';
 import type { IapConfirmResult } from './iap-outcome';
 import { insertFaultLog } from '@/lib/telemetry/fault-log';
+import { appleTransactionMayGrant, isDeployedBuild } from './sandbox-grant';
 
 /**
  * 🏪 A SHOP'S PLAN, BILLED BY APPLE — the server half (spec item D, owner-locked 22 Nov 2026).
@@ -110,6 +111,16 @@ export async function issueSupplierPlanToken(
   return { ok: true, token: token.toLowerCase() };
 }
 
+/** The refusal a non-internal shop's Sandbox (test) purchase answers — the phone shows "test purchase". */
+export const SANDBOX_TEST_REASON = 'sandbox_test';
+
+/** The shop's owner (`vendor_profiles.user_id`) — null when there is none, 'error' when the read failed. */
+async function shopOwner(admin: SupabaseClient, vendorId: string): Promise<string | null | 'error'> {
+  const { data, error } = await admin.from('vendor_profiles').select('user_id').eq('vendor_profile_id', vendorId).maybeSingle();
+  if (error) return 'error';
+  return (data as { user_id?: string | null } | null)?.user_id ?? null;
+}
+
 export type ApplyOutcome =
   | { status: 'on' | 'already' | 'stale'; vendorId: string }
   | { status: 'refused'; reason: string; vendorId: string | null }
@@ -166,6 +177,21 @@ export async function applySupplierPlanPeriod(
       mappedShop: mapped,
       tokenShop: paired,
     });
+  }
+
+  // 🧪 A Sandbox purchase moved no money (lib/iap/sandbox-grant.ts): on a deployed build the plan switches on only
+  // when the shop's owner is an internal account. Anyone else's is a test purchase and grants nothing.
+  if (tx.environment === 'Sandbox' && isDeployedBuild()) {
+    const owner = await shopOwner(admin, vendorId);
+    if (owner === 'error') return { status: 'error', where: 'owner_read' };
+    const mayGrant = await appleTransactionMayGrant(admin, tx.environment, owner ? [owner] : []);
+    if (mayGrant === 'error') return { status: 'error', where: 'internal_read' };
+    if (!mayGrant) {
+      console.info(
+        `[iap] Sandbox plan transaction ${tx.transactionId} (${tx.product.productId}, ${notification}) recorded as a test purchase — the shop's owner is not internal, nothing granted`,
+      );
+      return { status: 'refused', reason: SANDBOX_TEST_REASON, vendorId };
+    }
   }
 
   const { data, error } = await admin.rpc('app_store_supplier_plan_apply', {
@@ -314,6 +340,7 @@ export async function confirmSupplierPlanJws(
     case 'refused':
       // Apple took this transaction's money back before it reached us: the phone says so plainly.
       if (o.reason === 'reversed') return { result: { status: 'refunded' }, vendorId: null };
+      if (o.reason === SANDBOX_TEST_REASON) return { result: { status: 'test' }, vendorId: null };
       return { result: { status: 'refused', reason: o.reason }, vendorId: o.vendorId };
     default:
       return { result: { status: 'pending' }, vendorId: null };

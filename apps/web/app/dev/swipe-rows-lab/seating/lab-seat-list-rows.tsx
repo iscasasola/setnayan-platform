@@ -39,6 +39,7 @@ export function LabSeatListRows() {
     <main className="mx-auto min-h-screen max-w-md bg-cream" data-lab-seatlist="">
       <SeatList
         units={units}
+        seatedTotal={units.reduce((n, u) => n + u.seated, 0)}
         unseated={unseated}
         pickedId={null}
         canEdit

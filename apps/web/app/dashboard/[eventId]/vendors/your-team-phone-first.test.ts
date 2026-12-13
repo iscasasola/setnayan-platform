@@ -90,7 +90,11 @@ test('(a) the order: the date · place line, the ONE pinned row (Find | My list)
   assert.equal((row.match(/<PickMenu\b|data-sup-steps=""|data-sup-back=""/g) ?? []).length, 0, 'a second navigator');
   assert.equal((row.match(/<PillSelector\b/g) ?? []).length, 1, 'not ONE switch');
   // One h1, at every width (walkthrough 5 § 2d) — no Jump bar, no desktop-only name row.
-  assert.match(body, /<PageMasthead title="Suppliers" shown \/>/, 'the Suppliers title is not drawn');
+  // No title row (owner 11 Dec 2026): the one h1 is the masthead's screen-reader-only one; the ⚙ ends the date · place line.
+  assert.match(body, /<PageMasthead title="Suppliers" \/>/, 'the Suppliers h1 is gone (or drawn as a big title again)');
+  assert.doesNotMatch(body, /data-sup-title=""/, 'the Suppliers title row is back');
+  const factsRow = body.slice(body.indexOf('data-suppliers-facts-row=""'), stick);
+  assert.match(factsRow, /data-suppliers-facts=""[\s\S]*\{gear\}/, 'the ⚙ is not at the right end of the date · place line');
   assert.doesNotMatch(body, /<p aria-hidden[^>]*>\s*Suppliers\s*<\/p>/, 'a second, desktop-only name row is back');
   assert.doesNotMatch(body, /Jump to|<select\b/);
 });

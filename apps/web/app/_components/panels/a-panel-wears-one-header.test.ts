@@ -52,8 +52,8 @@ test('3 · panel-body.css stops drawing the page’s own way back and drawn titl
     assert.ok(css.includes(`[data-panel-body] a:not([data-step-back]):has(> .lucide-${icon}:first-child),`), `${icon} back link`);
     assert.ok(css.includes(`[data-panel-body] :is(div, nav, p):has(> a:only-child:not([data-step-back]) > .lucide-${icon}:first-child)`), `${icon} box`);
   }
-  assert.match(css, /\[data-panel-body\] :is\(\[data-masthead-shown\], \[data-page-name\]\) \{\s*position: absolute;\s*width: 1px;\s*height: 1px;/, 'the drawn title stays for a screen reader');
-  assert.match(css, /\[data-panel-body\] :is\(\[data-masthead-shown\], \[data-page-name\]\):not\(\[hidden\]\) \+ :not\(\[hidden\]\) \{\s*margin-top: 0;/);
+  assert.match(css, /\[data-panel-body\] \[data-page-name\] \{\s*position: absolute;\s*width: 1px;\s*height: 1px;/, 'the drawn title stays for a screen reader');
+  assert.match(css, /\[data-panel-body\] \[data-page-name\]:not\(\[hidden\]\) \+ :not\(\[hidden\]\) \{\s*margin-top: 0;/);
   assert.match(css, /\[data-panel-body\] > :not\(\[hidden\]\) \{\s*padding-left: 0;\s*padding-right: 0;\s*\}/, 'one side margin, not the page column’s again');
   assert.match(css, /\[data-panel-body\] > :not\(\[hidden\]\):first-child \{\s*padding-top: 0;\s*margin-top: 0;\s*\}/, 'the 12 px gap is the frame’s');
   // The pages whose own h1 only says the panel's name again carry the mark.
@@ -65,8 +65,9 @@ test('3 · panel-body.css stops drawing the page’s own way back and drawn titl
   const selectors = block.split('{').slice(0, -1).map((s) => s.split('}').pop()!.trim());
   assert.ok(selectors.length >= 5, `found ${selectors.length} rules in the block`);
   for (const list of selectors) for (const one of list.split(/,\s*\n/)) assert.match(one.trim(), /^\[data-panel-body\] /, one);
+  // The house masthead draws no title at all since 11 Dec 2026 (`no-page-draws-a-big-title.test.ts`) — nothing to hide.
   const masthead = src(join(web, 'app/_components/page-masthead.tsx'));
-  assert.match(masthead, /data-masthead-shown=""/);
+  assert.doesNotMatch(masthead, /data-masthead-shown/);
 });
 
 /** The page files a panel draws: the query map's imports and each intercept's shipped page. */

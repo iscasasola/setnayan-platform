@@ -69,6 +69,9 @@ export type HomeGuide = {
   stageTotal: number;
   /** …and it is still to be offered once, right after onboarding (Start / Later). */
   offer?: boolean;
+  /** 🧭 The cover photo's and the look's own steps (the guided first login's "Add a cover photo" · "Choose your look"
+      rows, `lib/first-run-home.ts`); null where this event's plan has no such step. */
+  steps?: { hero: 'done' | 'left' | 'check' | null; theme: 'done' | 'left' | 'check' | null };
 } | null;
 
 export type HomeNext = {

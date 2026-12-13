@@ -15,6 +15,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { AccessRequestsDoorway } from './_components/access-requests-doorway';
 import { MoodBoardAsksDoorway } from './_components/mood-board-asks-doorway';
+import { TodayNoticeTop } from './_components/event-notice-top';
 import { composeEventToday, readEventTodayRow, startEventTodayEarly, startEventTodayReads } from '@/lib/event-today-read.server';
 import { notFound, redirect } from 'next/navigation';
 import { ArrowRight, Sparkles, CalendarPlus } from 'lucide-react';
@@ -1044,6 +1045,8 @@ export default async function EventHomePage({
         <div data-home-day="after" className="contents tab:mx-auto tab:flex tab:w-full tab:max-w-5xl tab:flex-col tab:gap-4 lg:grid lg:grid-cols-2 lg:items-start">
           <div data-home-day-now="" className="contents tab:flex tab:min-w-0 tab:flex-col tab:gap-4">
             {todayAsks}
+            {/* 🔔 Today's own top slot — the layout's stands down on Today (`event-notice-top.tsx`). No band here. */}
+            <TodayNoticeTop className="mb-4 tab:mb-0" />
             <AutoPreloadOnEventDay eventId={eventId} eventDate={event.event_date} finished={afterActive} />
             <FinishedEventSummary
               eventId={eventId}

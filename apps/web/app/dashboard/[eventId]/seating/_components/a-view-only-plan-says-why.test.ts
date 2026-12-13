@@ -24,17 +24,21 @@ const HOOK = stripComments(readFileSync(join(__dirname, 'use-seating-lock.ts'), 
 const ED = stripComments(readFileSync(join(__dirname, 'seating-editor.tsx'), 'utf8'));
 
 test('1 · the status line says why the plan is not editable', () => {
-  assert.equal(seatLockWords('held', 'Ana'), ' · Ana is editing');
-  assert.equal(seatLockWords('held', null), ' · Someone else is editing');
+  assert.equal(seatLockWords('held', 'Ana'), ' · Ana is editing · their changes show here after Done');
+  assert.equal(seatLockWords('held', null), ' · Someone else is editing · their changes show here after Done');
   assert.match(seatLockWords('failed', null), /couldn’t open for editing — tap the plan to try again/);
   assert.equal(seatLockWords('denied', null), ' · view only');
   assert.equal(seatLockWords(null, 'Ana'), '', 'editing / idle / opening say nothing more');
   assert.match(SEAT_PLAN_VIEW_ONLY_DENIED, /edit access/);
+  // 📐 F (owner 12 Dec 2026, "Approve F"): one `lockLine`, said on every row of the Plan — view, Edit and People — after
+  // that row's own status, whenever this person cannot edit.
   assert.match(
     ED,
-    /status=\{`\$\{stepStatus\}\$\{canEdit \? ' · editing' : lock\.status === 'acquiring' \? ' · opening…' : seatLockWords\(lock\.why, roomHolder\)\}`\}/,
+    /const lockLine = canEdit \? '' : lock\.status === 'acquiring' \? ' · opening…' : seatLockWords\(lock\.why, roomHolder\);/,
     'the steps status line no longer says why the plan is read-only',
   );
+  const strip = ED.slice(ED.indexOf('const stepsStrip ='), ED.indexOf('const planCorners ='));
+  assert.equal((strip.match(/statusLine\(`\$\{(?:viewStatus|stepStatus)\}\$\{lockLine\}`\)/g) ?? []).length, 3, 'a Plan row does not say why it is read-only');
 });
 
 test('2 · the hook names the reason on every way into view-only', () => {
@@ -52,6 +56,7 @@ test('3 · a touch after a failed open asks for the lock again', () => {
   assert.match(touch, /lock\.acquire\(\);/);
 });
 
-test('4 · opening a table sheet in People is a touch', () => {
-  assert.match(ED, /if \(stepsOn && seatStep === 'people' && tap\.kind === 'table'\) \{\s*if \(!canEdit\) touchTakes\(\);\s*setSelMarker\(null\);\s*setHighlightId\(tap\.id\);\s*requestAnimationFrame\(\(\) => zoomToTable\(tap\.id\)\);\s*return;\s*\}/);
+test('4 · People left the 2D plan (owner 10 Dec 2026): no table tap opens a People sheet there', () => {
+  // People is the List now (the one switch); the plan's table tap only picks. 🔒 people-is-the-list.test.ts
+  assert.doesNotMatch(ED, /if \(stepsOn && seatStep === 'people' && tap\.kind === 'table'\)/);
 });

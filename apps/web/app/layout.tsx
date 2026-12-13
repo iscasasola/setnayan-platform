@@ -27,6 +27,7 @@ import { NativeBridge } from './_components/native-bridge';
 import { NativePushRouter } from './_components/native-push-router';
 import { NfcTestSwitch } from './_components/use-nfc-enabled';
 import { StaleTabNotice } from './_components/stale-tab-notice';
+import { FaceIdOfferGate } from './_components/face-id-offer-gate';
 import { DemoModeBanner } from './_components/demo-mode-banner';
 import { OfflineDaemonMount } from './_components/offline-daemon-mount';
 import { NavProgress } from './_components/nav-progress';
@@ -65,6 +66,7 @@ import { scheduleBookingFeeMintingStamp } from '@/lib/booking-fee-minting-stamp.
 import { orgSameAs } from '@/lib/seo/org-same-as';
 import { envFlagEnabled } from '@/lib/env-flag';
 import { siteOrigin } from '@/lib/site-origin';
+import { jsonLdText } from '@/lib/json-ld';
 
 /**
  * App cold-start ("initialization") splash gate — owner 2026-06-07.
@@ -705,7 +707,7 @@ export default async function RootLayout({
         */}
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd) }}
+          dangerouslySetInnerHTML={{ __html: jsonLdText(organizationJsonLd) }}
         />
         {supabaseOrigin ? (
           <>
@@ -818,6 +820,10 @@ export default async function RootLayout({
               bottom sheet until a top-nav press slides it away (owner
               2026-07-03). */}
           <SiteFooterChrome />
+          {/* 🫆 "Sign in faster next time with Face ID?" once, right after a sign-in (owner, 13 Dec 2026). A cookie
+              check here; the sheet is its own chunk, fetched only then (lib/auth/face-id-offer.ts). Inside
+              <Providers> for the toast. */}
+          <FaceIdOfferGate />
         </Providers>
         <ClientTypeDetector />
         {/* App Store / Play Store shell only: hides links to web-only routes (lib/store-shell.ts). */}

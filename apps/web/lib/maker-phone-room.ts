@@ -104,7 +104,9 @@ export const MAKER_BAR_PHONE = {
   /* top — ‹ leads the row (20 Nov 2026: the app's bars step away, so the Maker leads out itself); ↺ left the row for ⚙. */
   leave: 'max-md:w-11',
   preview: 'max-md:w-11',
-  applyTop: 'max-md:w-11',
+  /** ✓ Done with its word (owner 10 Dec 2026; was the bare ✓ Apply circle): 56 px — under 390 px the ✓ steps aside and
+   *  the word stays, so the stage pill keeps its 110 px at 375 (drawing PR #8962 § 4). */
+  applyTop: 'max-md:w-14',
   /** ⚙ Event Hub settings — the row's right end (`MenuSettingsButton`, the house 44 px icon-only button). */
   settings: 'max-md:w-11',
   /** The stage pill — it takes what is left of the row (110 px since ⇪ Share joined it, 1 Dec 2026: ‹ · pill · 👁 · ⇪ · ✓ · ⚙). */
@@ -124,6 +126,12 @@ export const MAKER_BAR_ICON =
  */
 export const MAKER_BAR_APPLY =
   'sn-press inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-mulberry text-cream transition-colors duration-sn-control ease-sn hover:bg-mulberry-600 max-lg:bg-success-600 max-lg:hover:bg-success-700 disabled:cursor-not-allowed disabled:bg-ink/10 disabled:text-ink/60 disabled:hover:bg-ink/10';
+/**
+ * ✓ Done (owner 10 Dec 2026, the seat plan's word): the same filled button as `MAKER_BAR_APPLY`, grown to carry its
+ * word beside ✓ — a stadium, never a bare circle. Phone width from `MAKER_BAR_PHONE.applyTop`.
+ */
+export const MAKER_BAR_DONE =
+  'sn-press inline-flex h-11 shrink-0 items-center justify-center gap-1 rounded-full bg-mulberry px-3 text-sn-base font-semibold text-cream transition-colors duration-sn-control ease-sn hover:bg-mulberry-600 max-lg:bg-success-600 max-lg:hover:bg-success-700 max-md:px-0 disabled:cursor-not-allowed disabled:bg-ink/10 disabled:text-ink/60 disabled:hover:bg-ink/10';
 /** Each bar's gap between items, and its side padding, on a phone. */
 export const MAKER_BAR_PHONE_GAP_PX = 4;
 export const MAKER_BAR_PHONE_SIDE_PX = 8;

@@ -15,13 +15,75 @@
  * per view, and `fetch` answering like PostgREST from the small world below after `GUEST_HUB_SPEED_LAT_MS` (default
  * 2 ms; the depth does not depend on it). Each view runs twice and reports the second (warm) run.
  *
+ * HOW DEPTH IS COUNTED (2026-12-12): by cause, not by clock. Each request's depth is one more than the deepest
+ * response the code that sent it had waited on — followed through every await, `.then`, resolve and `Promise.all`
+ * (see "Causal depth" below). Until 2026-12-12 it was `returned + 1` off one global counter, so on a loaded CI runner
+ * a request that really runs beside a sibling, sent a moment after the sibling's timer fired, counted one deeper
+ * (#8974 failed findSeatStranger 7, #8933 hub and Me 9; re-runs passed).
+ *
  * Run it yourself with a real round trip for timings: `GUEST_HUB_SPEED_LAT_MS=30 tsx lib/guest-hub-speed.harness.ts`.
+ * Prove the depth ignores timing: `GUEST_HUB_SPEED_JITTER_MS=6` adds 0–6 ms at random to each round trip; every
+ * depth, call count and fingerprint must come out the same.
  */
 import Module from 'node:module';
+import { AsyncResource, createHook, executionAsyncId } from 'node:async_hooks';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 
 const LAT = Number(process.env.GUEST_HUB_SPEED_LAT_MS ?? 2);
+const JITTER = Number(process.env.GUEST_HUB_SPEED_JITTER_MS ?? 0);
+
+// ── Causal depth: how many responses, one after another, each piece of running code has waited on ─────────────
+/* Every async resource (promise, timer, immediate, …) knows the deepest response that caused it:
+ *   · made   → what the code making it knew, and what its trigger (the promise it chains from) knows;
+ *   · run    → a reaction runs knowing what the promise it waited on knew when it settled;
+ *   · settle → a promise resolved by some code learns what that code knew (deferreds, thenables, async returns).
+ * Knowledge only flows along these edges, never along the clock, so siblings started together stay level however
+ * the runner schedules their timers. `Promise.all`/`allSettled` settle from whichever input finished last, which
+ * would forget the others; they are wrapped to learn every input's depth. `race`/`any` settle from the winner,
+ * which is what the code waited on. */
+const knows = new Map<number, number>();
+const triggerOf = new Map<number, number>();
+const idOfPromise = new WeakMap<object, number>();
+const known = (id: number) => knows.get(id) ?? 0;
+const learn = (id: number, depth: number) => {
+  if (depth > known(id)) knows.set(id, depth);
+};
+createHook({
+  init(id, _type, trigger, resource) {
+    triggerOf.set(id, trigger);
+    if (resource instanceof Promise) idOfPromise.set(resource, id);
+    knows.set(id, Math.max(known(executionAsyncId()), known(trigger)));
+  },
+  before(id) {
+    learn(id, known(triggerOf.get(id) ?? 0));
+  },
+  promiseResolve(id) {
+    learn(id, known(executionAsyncId()));
+  },
+  destroy(id) {
+    knows.delete(id);
+    triggerOf.delete(id);
+  },
+}).enable();
+/** A context that has waited on nothing: each view starts from it, so one view's depth never leaks into the next. */
+const NOTHING = new AsyncResource('guest-hub-speed.nothing').asyncId();
+for (const name of ['all', 'allSettled'] as const) {
+  const combine = Promise[name] as (items: Iterable<unknown>) => Promise<unknown>;
+  (Promise as unknown as Record<string, unknown>)[name] = function (items: Iterable<unknown>) {
+    const inputs = Array.from(items, (x) => Promise.resolve(x));
+    const learnAll = () => {
+      for (const p of inputs) learn(executionAsyncId(), known(idOfPromise.get(p) ?? 0));
+    };
+    return combine.call(Promise, inputs).then(
+      (value) => (learnAll(), value),
+      (error: unknown) => {
+        learnAll();
+        throw error;
+      },
+    );
+  };
+}
 
 type Resolve = (request: string, ...rest: unknown[]) => string;
 const moduleInternals = Module as unknown as {
@@ -82,6 +144,7 @@ const jar = new Map<string, string>();
 // ── The small world: one public wedding, today, one seated guest ───────────
 const EVENT_ID = '00000000-0000-4000-8000-0000000000e1';
 const GUEST_ID = '00000000-0000-4000-8000-0000000000a1';
+const PLUS_ONE_ID = '00000000-0000-4000-8000-0000000000b2';
 const SLUG = 'maria-and-jose';
 const TOKEN = 'qr0harness0token00000000000000aa';
 const today = new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10); // Manila
@@ -123,13 +186,33 @@ const STORE: Record<string, Row[]> = {
       plus_one_allowed: false,
       role: 'guest',
     },
+    /* Ana brings Ben — a named plus-one seat row who is coming (lib/extra-seats.ts `companionNames`), so the pass's
+       "party of N" line has someone to count (find-seat's party line, held by lib/guest-hub-speed.test.ts). */
+    {
+      guest_id: PLUS_ONE_ID,
+      event_id: EVENT_ID,
+      qr_token: 'qr0harness0token00000000000000bb',
+      first_name: 'Ben',
+      last_name: 'Cruz',
+      display_name: 'Ben Cruz',
+      rsvp_status: 'attending',
+      plus_one_of_guest_id: GUEST_ID,
+      plus_one_name_confirmed_at: '2026-01-01T00:00:00Z',
+      created_at: '2026-01-01T00:00:00Z',
+      deleted_at: null,
+      custom_tags: [],
+      scan_tracking_opt_out: false,
+      meal_preference: null,
+      mobile: null,
+      plus_one_allowed: false,
+      role: 'guest',
+    },
   ],
   event_seat_assignments: [{ event_id: EVENT_ID, guest_id: GUEST_ID, table_id: 't1', seat_number: 1 }],
   event_tables: [{ table_id: 't1', event_id: EVENT_ID, table_label: 'Table 1', capacity: 8, shape: 'round', pos_x: 0, pos_y: 0 }],
 };
 
 let sent: number[] = [];
-let returned = 0;
 
 function project(row: Row, select: string): Row {
   if (!select || select === '*') return { ...row };
@@ -152,10 +235,10 @@ function matches(row: Row, params: URLSearchParams): boolean {
 
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = new URL(typeof input === 'string' || input instanceof URL ? String(input) : input.url);
-  const step = returned + 1;
+  const step = known(executionAsyncId()) + 1;
   sent.push(step);
-  await new Promise((r) => setTimeout(r, LAT));
-  returned = Math.max(returned, step);
+  await new Promise((r) => setTimeout(r, LAT + Math.random() * JITTER));
+  learn(executionAsyncId(), step); // the Response this returns carries its depth to whoever awaits it
   const path = url.pathname.replace(/^\/rest\/v1\//, '');
   const method = (init?.method ?? 'GET').toUpperCase();
   if (url.pathname.startsWith('/auth/')) return new Response(JSON.stringify({ message: 'no session' }), { status: 401 });
@@ -189,22 +272,52 @@ function outcomeOf(r: unknown): string {
   return `sha:${createHash('sha256').update(json).digest('hex').slice(0, 12)}`;
 }
 
-type ViewReport = { depth: number; calls: number; ms: number; outcome: string };
-async function view(run: () => Promise<unknown>): Promise<ViewReport> {
+/** The first value a prop named `key` holds anywhere in a rendered tree — what a page HANDED a component. */
+function propIn(node: unknown, key: string, seen = new WeakSet<object>()): unknown {
+  if (!node || typeof node !== 'object') return undefined;
+  if (seen.has(node)) return undefined;
+  seen.add(node);
+  if (Array.isArray(node)) {
+    for (const n of node) {
+      const hit = propIn(n, key, seen);
+      if (hit !== undefined) return hit;
+    }
+    return undefined;
+  }
+  const props = (node as { props?: Record<string, unknown> }).props;
+  if (!props || typeof props !== 'object') return undefined;
+  if (key in props && props[key] !== undefined) return props[key];
+  for (const v of Object.values(props)) {
+    const hit = propIn(v, key, seen);
+    if (hit !== undefined) return hit;
+  }
+  return undefined;
+}
+
+type ViewReport = { depth: number; calls: number; ms: number; outcome: string; facts?: Record<string, unknown> };
+async function view(
+  run: () => Promise<unknown>,
+  facts?: (returned: unknown) => Record<string, unknown>,
+): Promise<ViewReport> {
   let report: ViewReport = { depth: 0, calls: 0, ms: 0, outcome: '' };
   for (let round = 0; round < 2; round++) {
     viewMemo = new Map();
     sent = [];
-    returned = 0;
+    const fresh = new AsyncResource('guest-hub-speed.view', { triggerAsyncId: NOTHING });
+    knows.set(fresh.asyncId(), 0);
     const t0 = performance.now();
     let outcome: string;
+    let seen: Record<string, unknown> | undefined;
     try {
-      outcome = outcomeOf(await run());
+      const returnedValue = await fresh.runInAsyncScope(run);
+      outcome = outcomeOf(returnedValue);
+      seen = facts?.(returnedValue);
     } catch (error) {
       const e = error as { digest?: string; message?: string };
       outcome = `threw ${e.digest ?? e.message}`;
     }
-    report = { depth: Math.max(0, ...sent), calls: sent.length, ms: Math.round(performance.now() - t0), outcome };
+    const ms = Math.round(performance.now() - t0);
+    report = { depth: Math.max(0, ...sent), calls: sent.length, ms, outcome, ...(seen ? { facts: seen } : {}) };
   }
   return report;
 }
@@ -259,10 +372,14 @@ async function main() {
         }),
       );
     }),
-    findSeat: await view(async () => {
-      holdingThePass();
-      return findSeat({ params: Promise.resolve({ slug: SLUG }), searchParams: Promise.resolve({}) });
-    }),
+    findSeat: await view(
+      async () => {
+        holdingThePass();
+        return findSeat({ params: Promise.resolve({ slug: SLUG }), searchParams: Promise.resolve({}) });
+      },
+      // What the seated guest's door pass prints as their party (`pass.partyLine`).
+      (page) => ({ party: (propIn(page, 'pass') as { partyLine?: string | null } | undefined)?.partyLine ?? null }),
+    ),
     findSeatStranger: await view(async () => {
       jar.clear();
       return findSeat({ params: Promise.resolve({ slug: SLUG }), searchParams: Promise.resolve({}) });

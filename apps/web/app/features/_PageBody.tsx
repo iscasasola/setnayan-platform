@@ -15,6 +15,7 @@ import {
   type LocalePaths,
   type MarketingLocale,
 } from '@/lib/marketing-i18n';
+import { jsonLdText } from '@/lib/json-ld';
 
 // Shared body for the /features page — rendered by BOTH the English route
 // (/features) and the Taglish route (/tl/features). The only difference
@@ -108,7 +109,7 @@ export function FeaturesPageBody({
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(featuresJsonLd(locale)) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdText(featuresJsonLd(locale)) }}
       />
       <main className={roomForRow ? 'min-h-dvh pb-24 lg:pb-16' : 'min-h-dvh pb-16'}>
         {/* 2026-11-11 — v3, THE STORY (DECISION_LOG "FEATURES PAGE v3 — APPROVED; BUILD THE LIVE /features FROM IT").

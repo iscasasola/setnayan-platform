@@ -2,7 +2,7 @@
  * Per-vendor completion handshake — shared state logic (Event Lifecycle Menu §6.1).
  *
  * Mirrors the read-side review-gate RLS shipped in migration
- * 20270101000000 so the UI and the database agree on when a review unlocks:
+ * 20270101000000 (today: `host_review_booking_is_complete`, 20271384371144) so the UI and the database agree on when a review unlocks:
  *   vendor marks complete → couple confirms received → review unlocks,
  * with M=7d customer auto-confirm, N=30d vendor auto-complete (anti-gaming),
  * and an open dispute freezing the gate — all evaluated against `now()` (no cron).
@@ -23,6 +23,11 @@ export type CompletionFields = {
   completion_status: CompletionStatus | string | null;
   service_marked_complete_at: string | null;
   customer_confirmed_received_at: string | null;
+  /**
+   * The supplier took part in this booking (or it has no shop at all) — what lets the event date alone complete it.
+   * Filled by `withSupplierPart` (lib/supplier-took-part.ts); required so no caller can leave it out.
+   */
+  supplier_took_part: boolean;
 };
 
 /** Where the handshake stands, from the COUPLE's point of view. */
@@ -46,9 +51,15 @@ function olderThan(iso: string | null, days: number, now: number): boolean {
   return Number.isFinite(t) && now >= t + days * DAY_MS;
 }
 
+/** The event is N=30 days past, so the date alone may complete a booking (once the supplier took part). */
+export function eventDateCompletes(eventDate: string | null | undefined, now: number = Date.now()): boolean {
+  return eventDate ? olderThan(eventDate, N_COMPLETE_DAYS, now) : false;
+}
+
 /**
  * Resolve the couple-facing handshake state. `eventDate` (events.event_date)
- * drives the N=30d auto-complete; `now` is injected for determinism/testability.
+ * drives the N=30d auto-complete, which counts only once the supplier took
+ * part; `now` is injected for determinism/testability.
  */
 export function reviewState(
   c: CompletionFields,
@@ -64,7 +75,7 @@ export function reviewState(
     c.status === 'delivered' ||
     c.status === 'complete' ||
     olderThan(c.service_marked_complete_at, M_CONFIRM_DAYS, now) ||
-    (eventDate ? olderThan(eventDate, N_COMPLETE_DAYS, now) : false);
+    (c.supplier_took_part && eventDateCompletes(eventDate, now));
   if (confirmed) return 'reviewable';
 
   // Vendor has marked complete, the couple hasn't confirmed yet, and it's < M days.

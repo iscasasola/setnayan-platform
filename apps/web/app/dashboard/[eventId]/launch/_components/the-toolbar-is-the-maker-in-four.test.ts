@@ -183,14 +183,14 @@ test('a viewer with no work (a coordinator): the same one Maker’s bar, without
   assert.doesNotMatch(headerOf(html), /Only the host can open this part of the Event Hub Maker\.|data-maker-page-menu/, 'the old Maker’s shut door or Page ▾ is back');
 });
 
-test('by SOURCE: the real draft bar draws Preview · Apply in that order, no ↺, and no Restore button', () => {
+test('by SOURCE: the real draft bar draws Preview · Done in that order, no ↺, and no Restore button', () => {
   const bar = stripComments(readFileSync(join(HERE, '../../website/_components/hub-draft-bar.tsx'), 'utf8'));
   const view = bar.indexOf('{maker?.previewMenu ?? null}');
-  const apply = bar.indexOf('label="Apply"');
-  assert.ok(view > 0 && apply > view, 'the draft bar is not Preview · Apply');
-  /* ↺ left the bar (20 Nov) — it is ⚙'s first group: the bar registers the list and its one step back instead. */
-  assert.doesNotMatch(bar, /label="History"/, '↺ History is back on the bar — it is ⚙’s first group');
-  assert.match(bar, /history: \{\s*recent: historyRecent,\s*open: \(\) => openHistoryRef\.current\(null\),\s*canUndo,\s*undo: \(\) => actRef\.current\(\{ intent: 'undo' \}\)/, 'the bar no longer hands ⚙ the History list and Undo last change');
+  const done = bar.indexOf('label="Done"');
+  assert.ok(view > 0 && done > view, 'the draft bar is not Preview · Done');
+  /* ↺ left the Maker (owner 10 Dec 2026, drawing PR #8962): no History on the bar, and none handed to ⚙. */
+  assert.doesNotMatch(bar, /label="History"/, '↺ History is back on the bar');
+  assert.doesNotMatch(bar, /history: \{|intent: 'undo'/, 'the bar hands ⚙ a History list or an Undo again');
   assert.doesNotMatch(bar, /label="Restore"/, 'Restore is back on the bar — it is Page ▾’s');
   assert.doesNotMatch(bar, /<summary\b/, 'the draft bar grew a second menu');
   // …and the shell hands it the Preview menu through the context; no ⋯ on the bar.
@@ -220,7 +220,7 @@ test('👁 Preview holds how the page is SEEN: See as · Phone / Desktop · Play
   assert.ok(menu.includes('<ViewAsFreeRow'), 'the internal "view as a free couple" row is lost');
 });
 
-test('📄 Page ▾ holds the rest: Add a scene + Reset at the end of the stage on screen; Restore · address · who can view · About after Post Event', () => {
+test('📄 Page ▾ holds the rest: Add a scene + Reset at the end of the stage on screen; Discard changes · address · who can view · About after Post Event', () => {
   const base = makerPageMenu({ stage: 'rsvp', rsvpOpen: false, liveStage: null, pagesOf, shownPage: null, hasWork: true }).options;
   const all = makerPageActions(base, { stage: 'rsvp', addScene: { kind: 'ready', tried: true }, hasWork: true, canRestore: false });
   const keys = all.map((o) => o.key);
@@ -232,9 +232,9 @@ test('📄 Page ▾ holds the rest: Add a scene + Reset at the end of the stage 
   // After Post Event, the "Your Event Hub" line.
   const hub = all.filter((o) => o.group === MAKER_PAGE_HUB_GROUP).map((o) => o.label);
   /* 🖨 No Prints row (R8, owner 2026-10-27 "PRINTS LEAVES STUDIO"): Prints is its own page, opened from Home. */
-  assert.deepEqual(hub, ['Restore what guests see', 'Your Event Hub address', 'Who can view', 'About the Maker']);
+  assert.deepEqual(hub, ['Discard changes', 'Your Event Hub address', 'Who can view', 'About the Maker']);
   assert.ok(!all.some((o) => o.label === 'Prints'), 'Prints is a row of Page ▾ again — it has its own page');
-  assert.ok(keys.indexOf(MAKER_PAGE_ACTIONS.restore) > Math.max(...all.map((o, i) => (o.group === 'Post Event' ? i : -1))), 'Restore is not after Post Event');
+  assert.ok(keys.indexOf(MAKER_PAGE_ACTIONS.restore) > Math.max(...all.map((o, i) => (o.group === 'Post Event' ? i : -1))), 'Discard changes is not after Post Event');
   assert.equal(all.find((o) => o.key === MAKER_PAGE_ACTIONS.restore)?.disabledNote, 'Guests already see this.');
   // A refused Add a scene says why; a viewer with no draft has no Reset, Prints or Restore.
   const refused = makerPageActions(base, { stage: 'rsvp', addScene: { kind: 'refused', note: 'Up to 6' }, hasWork: false, canRestore: null });

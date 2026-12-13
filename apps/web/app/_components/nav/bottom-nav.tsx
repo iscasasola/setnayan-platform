@@ -89,7 +89,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode } from 'react';
+import type { CSSProperties, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 import type { BottomNavItem, BottomNavMenu, NavBadgeTone } from './types';
 import { isStoreShellWebOnlyPath } from '@/lib/store-shell';
 import { useIsStoreShell } from '@/lib/use-store-shell';
@@ -235,20 +235,45 @@ function BottomNavFlat({ items }: { items: BottomNavItem[] }) {
   const activeIndex = items.findIndex((it) => isActive(it));
   const memory = useTabMemory(items, activeIndex >= 0 ? items[activeIndex]!.key : null, pathname);
 
+  /*
+   * 👆 THE TAB LIGHTS UNDER THE FINGER (owner 10 Dec 2026, on his phone: *"pressing a button is not realtime. there is
+   * like a 1 second delay"* · *"facebook's buttons responds instantaneously"*). The pill and the ink used to move only
+   * when the next page had landed, so on a phone nothing moved for the whole round trip. Now the press of another tab
+   * lights it at once (`going`): the pill travels and the ink follows it from the pointerdown, while the page is
+   * still on its way. Only the LOOK moves: `aria-current` and the tap's meaning stay the address's (the slide reads the
+   * lit tab from `aria-current`), and the bar's own answer takes over again the moment the address moves.
+   * A press taken back (the finger slides off, the browser cancels) or one that never became a tap gives the look back;
+   * a tap whose page never lands gives it back after `GOING_GIVES_UP_MS`. 🔒 app/_components/nav/a-tap-answers-at-once.test.ts
+   */
+  const [going, setGoing] = useState<number | null>(null);
+  const goingTimer = useRef(0);
+  /** The lit press became a tap: a pointer leaving afterwards (a mouse) must not give the look back. */
+  const goingTapped = useRef(false);
+  useEffect(() => {
+    window.clearTimeout(goingTimer.current);
+    setGoing(null);
+  }, [pathname, activeIndex]);
+  useEffect(() => () => window.clearTimeout(goingTimer.current), []);
+  const giveBack = (ms: number) => {
+    window.clearTimeout(goingTimer.current);
+    goingTimer.current = window.setTimeout(() => setGoing(null), ms);
+  };
+  const litIndex = going ?? activeIndex;
+
   if (items.length < 1) return null;
 
   const n = Math.min(items.length, 6);
   const colW = 100 / n;
 
   return (
-    <NavShell current={activeIndex >= 0 ? items[activeIndex]!.icon : undefined}>
+    <NavShell current={litIndex >= 0 ? items[litIndex]!.icon : undefined}>
       <div className="relative overflow-hidden">
         {/* Active pill — travels on release. Outer track carries the
             horizontal position (transitioned); inner span carries the
             stretch keyframe (re-keyed per active index). Hidden when no
             tab matches the current route. */}
-        {activeIndex >= 0 ? (
-          <TravelPill index={activeIndex} colW={colW} />
+        {litIndex >= 0 ? (
+          <TravelPill index={litIndex} colW={colW} />
         ) : null}
 
         {/* Press light — a one-shot WHITE bloom under the finger on
@@ -266,16 +291,35 @@ function BottomNavFlat({ items }: { items: BottomNavItem[] }) {
               key={item.key}
               item={item}
               active={i === activeIndex}
+              lit={i === litIndex}
               pressed={pressed === i}
               compact={compact}
               door={memory.door(item)}
-              onGo={() => memory.go(item)}
+              onGo={() => {
+                memory.go(item);
+                goingTapped.current = true;
+                giveBack(GOING_GIVES_UP_MS);
+              }}
               onReselect={(e) => memory.reselect(item, e)}
-              onPressStart={() => {
+              onPressStart={(e) => {
                 setPressed(i);
                 setFlash((f) => ({ index: i, id: f ? f.id + 1 : 1 }));
+                if (i !== activeIndex && !item.onSelect && e.button === 0) {
+                  window.clearTimeout(goingTimer.current);
+                  goingTapped.current = false;
+                  setGoing(i);
+                }
               }}
-              onPressEnd={() => setPressed(null)}
+              onPressEnd={() => {
+                setPressed(null);
+                // A release that is not followed by its tap (the finger slid off) gives the look back.
+                if (going === i && !goingTapped.current) giveBack(GOING_UNTAPPED_MS);
+              }}
+              onPressCancel={() => {
+                setPressed(null);
+                window.clearTimeout(goingTimer.current);
+                setGoing(null);
+              }}
             />
           ))}
         </ul>
@@ -931,6 +975,24 @@ function TuckPill({ Icon }: { Icon?: BottomNavItem['icon'] }) {
   );
 }
 
+/**
+ * 🎨 A TAB'S INK FOLLOWS THE PILL (owner 10 Dec 2026, Today → Guests: the new tab turned white on the white bar while
+ * the pill was still on Today). The motion standard's Highlight (§ 5 #36): the thumb moves on the Spring and the labels
+ * CROSS-FADE — colour on Settle, never overshooting (§ 3 rule 1) — over the pill's own `--bn-dur`, so the word and icon
+ * reach their lit colour as the pill reaches them. Reduced motion: the global freeze makes it instant.
+ * 🔒 app/_components/nav/the-tab-ink-follows-the-pill.test.ts
+ */
+const TAB_INK_FOLLOWS_PILL = 'color var(--bn-dur) var(--sn-m-settle)';
+
+/** A press lit but never tapped (the finger slid off) goes back after this — a WAIT, not a speed. */
+const GOING_UNTAPPED_MS = 400;
+/**
+ * A tap whose page never lands gives the bar back its own answer after this — a WAIT, and a safety net only. It is
+ * long on purpose: a slow phone network can take many seconds, and a light given back too early moves the pill back,
+ * then forward again when the page lands (seen in the lab at 10 s). A failed soft navigation reloads the page anyway.
+ */
+const GOING_GIVES_UP_MS = 30_000;
+
 /** The traveling dark stadium pill (--m-ink @ 15%) — travels on release with
  *  the spring + the .nav-pill-stretch liquid stretch keyframe (re-keyed per
  *  index). The single active-indicator for BOTH render paths. */
@@ -1164,6 +1226,7 @@ function useTabMemory(items: BottomNavItem[], activeKey: string | null, pathname
 function BottomNavTab({
   item,
   active,
+  lit,
   pressed,
   compact,
   door,
@@ -1171,9 +1234,12 @@ function BottomNavTab({
   onReselect,
   onPressStart,
   onPressEnd,
+  onPressCancel,
 }: {
   item: BottomNavItem;
   active: boolean;
+  /** Drawn lit: the address's tab, or the one just pressed (`going`). Paint only; `active` keeps the meaning. */
+  lit: boolean;
   pressed: boolean;
   /** Where a tap opens: the tab's last view (`useTabMemory`), else its own address. */
   door: string;
@@ -1182,8 +1248,9 @@ function BottomNavTab({
   /** Icons-only mode — a <SubNav> is docked, so collapse the label row. The
    *  icon size is unchanged (owner 2026-06-16: "do not shrink the icon"). */
   compact: boolean;
-  onPressStart: () => void;
+  onPressStart: (e: ReactPointerEvent) => void;
   onPressEnd: () => void;
+  onPressCancel: () => void;
 }) {
   const Icon = item.icon;
 
@@ -1214,10 +1281,10 @@ function BottomNavTab({
         onPointerDown={onPressStart}
         onPointerUp={onPressEnd}
         onPointerLeave={onPressEnd}
-        onPointerCancel={onPressEnd}
+        onPointerCancel={onPressCancel}
         className="flex min-h-[56px] min-h-[44pt] select-none flex-col items-center justify-center gap-0.5 px-1 py-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
         style={{
-          color: active ? 'var(--sn-dock-on-pill)' : 'var(--m-slate)',
+          color: lit ? 'var(--sn-dock-on-pill)' : 'var(--m-slate)',
           outlineColor: 'var(--m-nav-active)',
           WebkitTapHighlightColor: 'transparent',
           touchAction: 'manipulation',
@@ -1225,7 +1292,7 @@ function BottomNavTab({
           // the bar shorter (inline wins over the min-h-[…] classes). Stays a
           // ≥44px tap target. Transitioned so the collapse reads as motion.
           minHeight: compact ? 48 : undefined,
-          transition: 'min-height 200ms ease',
+          transition: `min-height 200ms ease, ${TAB_INK_FOLLOWS_PILL}`,
         }}
       >
         <span className="relative inline-flex">
@@ -1234,9 +1301,9 @@ function BottomNavTab({
             className="h-[22px] w-[22px]"
             strokeWidth={1.75}
             style={{
-              color: active ? 'var(--sn-dock-on-pill)' : 'var(--m-slate)',
+              color: lit ? 'var(--sn-dock-on-pill)' : 'var(--m-slate)',
               transform: `scale(${pressed ? 'var(--bn-grow)' : '1'})`,
-              transition: 'transform 175ms cubic-bezier(0.34, 1.56, 0.64, 1)',
+              transition: `transform 175ms cubic-bezier(0.34, 1.56, 0.64, 1), ${TAB_INK_FOLLOWS_PILL}`,
             }}
           />
           {item.badge && (item.badge.count > 0 || item.badge.text) ? (
@@ -1257,7 +1324,7 @@ function BottomNavTab({
         <span
           className="line-clamp-2 max-w-full break-words text-center text-[10px] leading-[1.1] tracking-wide"
           style={{
-            fontWeight: active ? 600 : 400,
+            fontWeight: lit ? 600 : 400,
             maxHeight: compact ? 0 : 24,
             opacity: compact ? 0 : 1,
             overflow: 'hidden',
@@ -1339,7 +1406,7 @@ function AccordionCell({
                   ? 'var(--sn-dock-on-pill)'
                   : 'var(--m-slate)',
             transform: `scale(${pressed ? 'var(--bn-grow)' : '1'})`,
-            transition: 'transform 175ms cubic-bezier(0.34, 1.56, 0.64, 1)',
+            transition: `transform 175ms cubic-bezier(0.34, 1.56, 0.64, 1), ${TAB_INK_FOLLOWS_PILL}`,
           }}
         />
         {item.badge && (item.badge.count > 0 || item.badge.text) ? (
@@ -1379,6 +1446,7 @@ function AccordionCell({
     'flex min-h-[56px] min-h-[44pt] h-full w-full select-none flex-col items-center justify-center gap-0.5 px-1 py-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2';
   const contentStyle: CSSProperties = {
     color: active ? 'var(--sn-dock-on-pill)' : 'var(--m-slate)',
+    transition: TAB_INK_FOLLOWS_PILL,
     outlineColor: 'var(--m-nav-active)',
     WebkitTapHighlightColor: 'transparent',
     touchAction: 'manipulation',

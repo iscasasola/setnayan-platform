@@ -61,6 +61,8 @@ export function InviteVendorForm({
     kind: 'idle',
   });
   const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [eventRef, setEventRef] = useState('');
   const [business, setBusiness] = useState('');
   const [category, setCategory] = useState<string>('');
   const [plan, setPlan] = useState<string>('free');
@@ -78,8 +80,8 @@ export function InviteVendorForm({
         Invite a supplier
       </h2>
       <p className="mt-1 text-sm text-ink/65">
-        Pre-create a supplier account. The supplier uses your link to sign up and
-        continues filling in their profile — no setup work needed on your end.
+        Pre-create a free supplier shop. Only the name is needed; you copy the link or show the QR. A supplier who
+        already has a shop links it instead.
       </p>
 
       {/* The fields share the row only while each keeps room for its whole placeholder: three columns by the WINDOW
@@ -103,19 +105,17 @@ export function InviteVendorForm({
               setState({ kind: 'success', ...result });
               form.reset();
               setEmail('');
+              setPhone('');
+              setEventRef('');
               setBusiness('');
               setCategory('');
               setPlan('free');
               return;
             }
-            if (result.status === 'invalid_email') {
-              setState({ kind: 'error', message: 'Please enter a valid email address.' });
-              return;
-            }
             if (result.status === 'duplicate_pending') {
               setState({
                 kind: 'error',
-                message: 'There is already a pending invite for this email. Revoke it first if you need to re-send.',
+                message: 'There is already a waiting invite for this email. Resend it from Your invites below.',
               });
               return;
             }
@@ -130,20 +130,6 @@ export function InviteVendorForm({
         <div className="col-span-full">
           <FormRows width="wide">
             <TypedRow
-              name="Supplier email"
-              value={email}
-              required
-              empty="Their email"
-              placeholder="hello@vendorbusiness.ph"
-              inputMode="email"
-              autoCapitalize="off"
-              maxLength={254}
-              check={(t) => (EMAIL_SHAPE.test(t) ? null : 'Please enter a valid email address.')}
-              fieldName="email"
-              onKeep={(t) => setEmail(t)}
-              data="invite-email"
-            />
-            <TypedRow
               name="Business name"
               value={business}
               required
@@ -154,6 +140,41 @@ export function InviteVendorForm({
               fieldName="business_name"
               onKeep={(t) => setBusiness(t)}
               data="invite-business"
+            />
+            <TypedRow
+              name="Supplier email"
+              value={email}
+              empty="Optional"
+              placeholder="hello@vendorbusiness.ph"
+              inputMode="email"
+              autoCapitalize="off"
+              maxLength={254}
+              check={(t) => (t === '' || EMAIL_SHAPE.test(t) ? null : 'Please enter a valid email address.')}
+              fieldName="email"
+              onKeep={(t) => setEmail(t)}
+              data="invite-email"
+            />
+            <TypedRow
+              name="Mobile"
+              value={phone}
+              empty="Optional"
+              placeholder="0917 123 4567"
+              inputMode="tel"
+              maxLength={20}
+              fieldName="phone"
+              onKeep={(t) => setPhone(t)}
+              data="invite-phone"
+            />
+            <TypedRow
+              name="For an event"
+              value={eventRef}
+              empty="Optional"
+              placeholder="S89E-…"
+              autoCapitalize="off"
+              maxLength={40}
+              fieldName="event_ref"
+              onKeep={(t) => setEventRef(t)}
+              data="invite-event"
             />
           </FormRows>
         </div>
@@ -268,7 +289,8 @@ export function InviteResult({ result }: { result: Ok }) {
             />
           </div>
           <p className="mt-2 text-xs text-ink/60">
-            Expires in 90 days.
+            Open until{' '}
+            {new Date(result.expiresAt).toLocaleDateString('en-PH', { timeZone: 'Asia/Manila', day: 'numeric', month: 'short', year: 'numeric' })}.
             {result.offerLine ? ` ${result.offerLine}` : ' The supplier signs up via this link, and their shop is created automatically with the business name you entered.'}
           </p>
 

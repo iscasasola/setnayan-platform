@@ -23,7 +23,7 @@ import {
   type VendorTier,
 } from '../../lib/vendor-tier-caps';
 import { createReplayedDb, type ReplayResult } from './replay-migrations';
-import { giveShopARegistrationNumber } from './shop-registration-fixture';
+import { acceptBranchForTest, giveShopARegistrationNumber } from './shop-registration-fixture';
 
 let replay: ReplayResult;
 let db: ReplayResult['db'];
@@ -72,6 +72,8 @@ async function addBranch(vendor: string, included: boolean): Promise<{ id: strin
        VALUES ($1, $2, 'Cebu', 100, $3) RETURNING branch_id`,
       [vendor, uniq('branch'), included],
     );
+    // One request at a time (owner 8 Dec 2026): each branch is accepted before the next one opens.
+    await acceptBranchForTest(db, r.rows[0]!.branch_id);
     return { id: r.rows[0]!.branch_id, error: null };
   } catch (e) {
     return { id: null, error: String((e as Error).message) };

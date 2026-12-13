@@ -64,6 +64,7 @@ export type DoorwayVersus = readonly [string, string];
 
 import { TryTheDemoButton } from './try-the-demo-button';
 import type { DemoOverlayId } from '@/lib/demo-overlay-bus';
+import { jsonLdText } from '@/lib/json-ld';
 
 export type DoorwayProps = {
   /**
@@ -233,7 +234,7 @@ export function DoorwayPage({
         <script
           key={i}
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(ld) }}
+          dangerouslySetInnerHTML={{ __html: jsonLdText(ld) }}
         />
       ))}
       <main className="mx-auto w-full max-w-6xl px-5 pb-20 pt-10 sm:pt-14">

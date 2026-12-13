@@ -37,6 +37,7 @@ import { shortDay } from '@/lib/supplier-today';
 import { PageMasthead } from '@/app/_components/page-masthead';
 import {
   lockAgreeFeeHeld,
+  lockAgreePayHref,
   lockAgreeGiftBuy,
   lockAgreeHalls,
   lockAgreeNotice,
@@ -160,6 +161,8 @@ export default async function VendorOverviewPage({
     lock_agree?: string;
     /** `held` — the yes left an unpaid booking fee, so the couple's news waits on it (`vendorAgreeToLock`). */
     fee?: string;
+    /** 💳 The fee the yes left (`payLaterHref`), so its Pay opens that fee's pay page. */
+    ref?: string;
     lock_decline?: string;
     /** `hall_taken` — the card's taken halls and the free ones to offer (`lockAgreeHallsParam`). */
     taken?: string;
@@ -209,6 +212,7 @@ export default async function VendorOverviewPage({
     lockAgreeNotice(search.lock_agree, {
       competing: Number.isFinite(competing) ? competing : null,
       feeHeld: lockAgreeFeeHeld(search.fee),
+      payHref: lockAgreePayHref(search.ref),
       // RW-38: the live gate, so the notice claims a gate only when there is one.
       feeLocksEvent: lockAgreeFeeHeld(search.fee) ? await resolveFeeEnforcement() : false,
       halls: lockAgreeHalls(search.taken, search.free), giftBuy: lockAgreeGiftBuy(search.gift_buy), storeShell: await isStoreShellRequest(),
@@ -325,8 +329,8 @@ export default async function VendorOverviewPage({
     // 🪪 Drawing frame today-fail: the date, "Today", and "Couldn't read your list" + Try again — never "done".
     return (
       <div className="mx-auto w-full max-w-xl px-4 py-4 sm:px-6 sm:py-10" data-today-read="failed">
-        <p className="text-sn-14 text-[color:var(--m-slate-2)]">{shortDay(todayIso)}</p>
-        <PageMasthead title="Today" shown />
+        <p className="text-sn-base text-[color:var(--m-slate-2)]">{shortDay(todayIso)}</p>
+        <PageMasthead title="Today" />
         <div className="sn-frame mt-3 p-4">
           <ErrorState
             title="Couldn’t read your list"

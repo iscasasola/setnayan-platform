@@ -206,11 +206,12 @@ test('the 2D ↔ 3D glide lands on the 2D plan on a grown board: the plan’s sc
   assert.doesNotMatch(glide, /b\.width \/ r\.w/, 'a second scale read off the room');
 });
 
-test('the shared room speaks the 2D box’s world on a grown board — a host and a guest stand where each really is', () => {
+test('the shared room speaks the 2D box’s world on a grown board — a guest stands where they really are', () => {
   const lab = stripComments(readFileSync(join(__dirname, '../app/dashboard/[eventId]/seating/lab/_components/seating-lab-3d.tsx'), 'utf8'));
   assert.match(lab, /const boxCentre = board\.box\.centre;/);
-  assert.match(lab, /sendShared\(x - boxCentre\.x, z - boxCentre\.z, vx, vz, heading, moving\)/, 'a position goes out in the grown room’s world');
-  assert.match(lab, /<CameraMoveBroadcaster sendMove=\{sendMoveInBox\} \/>/, 'the broadcaster sends the grown room’s world');
+  // 🔄 The host's 3D only turns (owner 10 Dec 2026, DECISION_LOG 13cee0bf): nobody walks there, so no position goes out
+  // from it (the walk's broadcaster left with the walk). A guest's position still lands in the grown room's world.
+  assert.doesNotMatch(lab, /CameraMoveBroadcaster|sendShared\(/, 'the host’s look-only room sends a walk position again');
   assert.match(lab, /<group position=\{\[boxCentre\.x, 0, boxCentre\.z\]\}>\s*<RemotePlayers /, 'a peer is drawn off the box’s centre');
   assert.equal(lab.match(/<RemotePlayers /g)?.length, 1);
 });

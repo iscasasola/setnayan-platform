@@ -17,8 +17,12 @@ import { inFirstRunWindow, parseFirstRunStep, type FirstRunStep } from '@/lib/fi
  * Two doors call it, never a third:
  *   · the beacon route (`app/api/first-run/step/route.ts`) with the person's OWN session client — RLS lets an
  *     account insert only its own rows;
- *   · server code that already knows the step happened (sign-up, Done on the You card, the Terms agreement, the event
- *     commit, the first Love Story save) through `recordFirstRunStepAfter`, on the service role, after the response.
+ *   · server code that already knows the step happened (sign-up, Done on the You card, the Terms agreement, the first
+ *     Love Story save) through `recordFirstRunStepAfter`, on the service role, after the response;
+ *   · the EVENT COMMIT through `recordFirstRunStepNow`, awaited before the commit answers: Home reads `event_created`
+ *     to know the event was made through the guided run (`lib/first-run-home.server.ts`), and the wizard sends the
+ *     person to Home the moment the commit answers. Written after the response, Home could read before the row
+ *     landed — no setup rows, so the spotlight dropped steps 6–9 and marked the tour seen (controller review, 8 Dec).
  */
 
 type Inserter = {
@@ -79,6 +83,28 @@ export async function writeFirstRunStep(
   }
 }
 
+/** The service-role writer both server doors share. Never throws: a client that cannot be made is logged, false. */
+async function writeOnServiceRole(account: FirstRunAccount, input: FirstRunStepInput): Promise<boolean> {
+  let admin: ReturnType<typeof createAdminClient>;
+  try {
+    admin = createAdminClient();
+  } catch (caught) {
+    console.error('[supabase-error] lib/first-run-steps.server.ts · createAdminClient threw', caught);
+    return false;
+  }
+  return writeFirstRunStep(admin as unknown as Inserter, account, input);
+}
+
+/**
+ * For a step something READS on the very next page (`event_created`): written NOW, on the service role, and awaited by
+ * the caller, so the row is there before the response leaves. Still never throws and never fails the caller — a step
+ * that could not be written is logged and the commit goes on (`true` = the row is there).
+ */
+export async function recordFirstRunStepNow(account: FirstRunAccount | null | undefined, input: FirstRunStepInput): Promise<boolean> {
+  if (!account?.id) return false;
+  return writeOnServiceRole(account, input);
+}
+
 /**
  * For server code: records the step AFTER the response has gone (`after()`), on the service role. The caller's own
  * work never waits for it. Outside a request (a script, a test) it simply runs unawaited.
@@ -86,14 +112,7 @@ export async function writeFirstRunStep(
 export function recordFirstRunStepAfter(account: FirstRunAccount | null | undefined, input: FirstRunStepInput): void {
   if (!account?.id) return;
   const run = async () => {
-    let admin: ReturnType<typeof createAdminClient>;
-    try {
-      admin = createAdminClient();
-    } catch (caught) {
-      console.error('[supabase-error] lib/first-run-steps.server.ts · createAdminClient threw', caught);
-      return;
-    }
-    await writeFirstRunStep(admin as unknown as Inserter, account, input);
+    await writeOnServiceRole(account, input);
   };
   try {
     after(run);

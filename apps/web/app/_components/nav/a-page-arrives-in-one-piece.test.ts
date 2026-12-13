@@ -80,7 +80,8 @@ test('2 · every shell template wears PageEnter, and it decides the entrance onc
   assert.match(enter, /useState<Entrance>\(takeEntrance\)/, 'the entrance is no longer taken once, on the first render');
   assert.match(enter, /data-enter=\{entrance\}/);
   assert.match(enter, /useEffect\(\(\) => \{\s*clearPush\(\);/, 'the push note outlives the page it was for');
-  assert.match(enter, /fadeIn\(n\)/, 'content streaming in after the page mounted pops in again');
+  // Content streaming in after the page mounted: one rule decides it (a-swap-is-not-a-second-arrival.test.ts).
+  assert.match(enter, /settleStreamedSwap\(el, records, seen\)/, 'content streaming in after the page mounted pops in again');
 });
 
 test('3 · every slide is the arrival, and a slow route is never faked with the old page', () => {
@@ -96,8 +97,8 @@ test('3 · every slide is the arrival, and a slow route is never faked with the 
   assert.doesNotMatch(ctl, /dataset\.snPush/, 'the push is marked on <html> again');
   assert.match(
     ctl,
-    /tooSlow = true;[\s\S]{0,400}?delete document\.documentElement\.dataset\.snNavDir;[\s\S]{0,40}?resolve\(\);/,
-    'a skipped slide keeps its slide mark, so the late page lands with no entrance at all',
+    /tooSlow = true;[\s\S]{0,400}?delete document\.documentElement\.dataset\.snNavDir;[\s\S]{0,40}?noteTabArrival\(dir\);[\s\S]{0,40}?resolve\(\);/,
+    'a skipped slide keeps its slide mark (or leaves no side to come from), so the late page lands with no entrance of its own',
   );
 });
 
@@ -186,7 +187,6 @@ const OPENS_ON_PRESS = new Set([
   'app/dashboard/[eventId]/vendors/_components/pay-sheet.tsx',
   'app/dashboard/[eventId]/vendors/_components/sets-sheet.tsx',
   'app/dashboard/[eventId]/website/_components/hub-draft-bar.tsx',
-  'app/dashboard/[eventId]/website/_components/hub-history-sheet.tsx',
   'app/dashboard/[eventId]/website/_components/maker-go-live.tsx',
   'app/dashboard/[eventId]/website/editor/_components/pick-menu-scrim.tsx',
   'app/dashboard/[eventId]/website/editor/_components/pick-menu.tsx',

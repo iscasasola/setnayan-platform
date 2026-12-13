@@ -6,6 +6,7 @@ import { readInChunks } from '@/lib/read-all-pages';
 import {
   COUPLE_MONEY_NOT_YET,
   coupleBookingStanding,
+  coupleHeardTheYes,
   decidingCoupleFee,
   type CoupleBookingStanding,
   type CoupleFeeFact,
@@ -29,7 +30,10 @@ import {
  * booked supplier is not booked because a query failed.
  */
 export type CoupleBookingRead = {
+  /** The SUPPLIER-SIDE answer: booked and settled (may the event be shared with them). */
   standing: CoupleBookingStanding;
+  /** ⏳ The COUPLE-SIDE answer (decision 4, option B): the shop said yes, so the couple sees it and may pay it. */
+  heardYes: boolean;
   /** `marketplace_vendor_id` is set. NULL when the booking row itself was unreadable. */
   onPlatform: boolean | null;
 };
@@ -57,7 +61,7 @@ export async function readCoupleBookingStandings(
   );
   if (rows.error) {
     logQueryError('couple-booked-and-settled.bookings', rows.error);
-    for (const id of ids) out.set(id, { standing: 'booked', onPlatform: null });
+    for (const id of ids) out.set(id, { standing: 'booked', heardYes: true, onPlatform: null });
     return out;
   }
 
@@ -95,18 +99,16 @@ export async function readCoupleBookingStandings(
     const fee: CoupleFeeFact = feeUnreadable
       ? { kind: 'unreadable' }
       : decidingCoupleFee(fees.get(r.vendor_id) ?? []);
+    const facts = {
+      status: r.status,
+      onPlatform: !!r.marketplace_vendor_id,
+      handshaken: r.lock_request_state === 'agreed' || !!r.deposit_acknowledged_at || claimed.has(r.vendor_id),
+      fee,
+    };
     out.set(r.vendor_id, {
       onPlatform: !!r.marketplace_vendor_id,
-      standing: coupleBookingStanding(
-        {
-          status: r.status,
-          onPlatform: !!r.marketplace_vendor_id,
-          handshaken:
-            r.lock_request_state === 'agreed' || !!r.deposit_acknowledged_at || claimed.has(r.vendor_id),
-          fee,
-        },
-        feeMinting,
-      ),
+      standing: coupleBookingStanding(facts, feeMinting),
+      heardYes: coupleHeardTheYes(facts, feeMinting),
     });
   }
   return out;
@@ -134,6 +136,8 @@ export async function coupleMoneyNotYet(
   const read = (await readCoupleBookingStandings(admin, [eventVendorId])).get(eventVendorId);
   // A row the read could not find is the caller's own "not found" to say; an
   // unreadable one fails open; a manual supplier is the couple's own record.
-  if (!read || read.onPlatform !== true || read.standing === 'booked') return null;
+  // ⏳ The couple's own record starts the fee's clock (decision 4, option B): a booking the shop said yes to takes the
+  // couple's payment at once, settled fee or not. Only a row the shop never said yes to is refused.
+  if (!read || read.onPlatform !== true || read.standing === 'booked' || read.heardYes) return null;
   return COUPLE_MONEY_NOT_YET[read.standing];
 }

@@ -217,14 +217,14 @@ test('Undo takes back exactly the last move — the march’s own Undo and the t
   assert.equal(hubDraftHasChanges(mergeHubDraft(one, { marchUndo: true })), false);
 });
 
-test('opening the march writes nothing — the draft is saved only from a drop or its Undo', () => {
+test('opening the march writes nothing — the draft is saved only from a drop (its Undo left 10 Dec 2026)', () => {
   const maker = stripComments(readFileSync(join(process.cwd(), 'app', 'dashboard', '[eventId]', 'launch', '_components', 'details-march.tsx'), 'utf8'));
   // ONE server door, used in ONE place…
   assert.equal((maker.match(/hubDraftAction\(/g) ?? []).length, 1, 'the maker calls the draft action from somewhere new');
   assert.equal((maker.match(/draftStep\(/g) ?? []).length, 2, 'the draft save is reached from somewhere new (its definition + the commit)');
-  // …and `commit` is reached only from a drop (`run`) or the toast's Undo — never from a mount or an effect.
+  // …and `commit` is reached only from a drop (`run`) — never from a mount or an effect.
   const calls = [...maker.matchAll(/\bcommit\(/g)].map((m) => m.index!);
-  assert.equal(calls.length, 2, `commit is called from ${calls.length} places`);
+  assert.equal(calls.length, 1, `commit is called from ${calls.length} places`);
   for (const at of calls) {
     const before = maker.slice(0, at);
     const owner = Math.max(before.lastIndexOf('const run = useCallback('), before.lastIndexOf('const undo = () =>'), before.lastIndexOf('useEffect('), before.lastIndexOf('useLayoutEffect('));

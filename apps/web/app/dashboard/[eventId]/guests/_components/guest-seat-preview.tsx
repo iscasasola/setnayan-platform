@@ -11,6 +11,8 @@ import { GUEST_SEAT_VIEW_LABEL, seatViewParts } from '@/lib/guest-seat-view';
 import { formatCount } from '@/lib/format-number';
 import { guestSeatView, type GuestSeatPreview as Preview } from '../seat-view-actions';
 import { actionButtonClass } from '@/components/action-button';
+import { useOneOpenTakeover } from '@/lib/one-open';
+import { useCardMapShown } from '@/lib/seat-plan-room-host';
 
 /* The map and the supplier card load only when a seated guest's card draws this — never with the card itself. */
 const GuestSeatMap = dynamic(() => import('@/app/_components/guest-seat-map').then((m) => m.GuestSeatMap), { ssr: false });
@@ -49,6 +51,11 @@ export function GuestSeatPreview({
   useEffect(() => {
     read();
   }, [read]);
+  /* 🪑 ONE OPEN AT A TIME, the seat plan too (part 2b, owner 11 Dec 2026): the card's map opening closes the seat plan's
+     open table (phone) and pauses its small 3D picture (computer). 🔒 lib/one-open-table-one-3d.test.ts */
+  const mapShown = p !== null && p.ok;
+  useOneOpenTakeover([mapShown && `guest-seat-map:${guestId}`]);
+  useCardMapShown(mapShown);
 
   if (p === null) {
     return (

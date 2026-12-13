@@ -853,7 +853,7 @@ function TicketStylePick({ style, look, className }: { style: NonNullable<PrintS
       className={className}
       head={
         <li role="none" data-prints-ticket-style-line="" className="px-3 pb-1.5 pt-1 text-[12px] text-ink/60">
-          What each guest saves · waits for Apply
+          What each guest saves · waits for Done
         </li>
       }
       trigger={

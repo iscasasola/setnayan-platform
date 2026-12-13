@@ -1015,6 +1015,33 @@ export async function buildVerificationDocsReportWith(
  * byte-identical to "nothing points at this", the exact defect this page exists
  * to kill. See `readAllReferenceSources`, whose bare `await` says the same.
  */
+/** The action value for a deleted verification document. Never inline the string. */
+export const VERIFICATION_DOC_DELETED_ACTION = 'verification_doc_deleted';
+
+/**
+ * The append-only row a verification-document delete leaves. The object is
+ * gone from an unversioned bucket, so this row is the only thing left saying
+ * whose paper it was, which slot, and who removed it.
+ */
+export function buildVerificationDeleteAuditRow(input: {
+  key: string;
+  adminUserId: string | null;
+}) {
+  const { vendorProfileId, slot } = parseVerificationKey(input.key);
+  return {
+    action: VERIFICATION_DOC_DELETED_ACTION,
+    target_table: 'r2:vendor-verification',
+    target_id: input.key,
+    actor_user_id: input.adminUserId,
+    area: 'verification',
+    metadata: {
+      vendor_profile_id: vendorProfileId,
+      slot,
+      actor_resolved: input.adminUserId !== null,
+    },
+  };
+}
+
 export type VerificationDeleteOutcome = 'deleted' | 'refs' | 'inuse' | 'delete';
 
 export async function performVerificationDelete(deps: {
@@ -1025,6 +1052,13 @@ export async function performVerificationDelete(deps: {
     complete: boolean;
   }>;
   deleteObject: (key: string) => Promise<void>;
+  /**
+   * Writes the permanent record of a deletion that HAPPENED. Called once, only
+   * after the object is gone, and never allowed to change the outcome: the file
+   * is already unrecoverable, so a failed record is logged, not reported as a
+   * failed delete. Until 2026-12-11 this delete wrote no record at all.
+   */
+  recordDeleted?: (key: string) => Promise<void>;
 }): Promise<VerificationDeleteOutcome> {
   // Gate 2 of the action's docblock: the reference set is re-read HERE, at press
   // time, never trusted from the page. A listing in front of a person may be
@@ -1042,6 +1076,13 @@ export async function performVerificationDelete(deps: {
     await deps.deleteObject(deps.key);
   } catch {
     return 'delete';
+  }
+  if (deps.recordDeleted) {
+    try {
+      await deps.recordDeleted(deps.key);
+    } catch (e) {
+      console.error(`[verification-docs] deleted ${deps.key} but could not record it:`, e);
+    }
   }
   return 'deleted';
 }

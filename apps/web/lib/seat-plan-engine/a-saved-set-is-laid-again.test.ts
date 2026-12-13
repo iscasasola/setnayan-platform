@@ -82,7 +82,8 @@ test('4 · the editor draws the healed spots and marks them unsaved like a drag;
   assert.match(ed, /relaidIdsRef\.current = Object\.keys\(relaid\);\s*return \{ \.\.\.saved, \.\.\.relaid \};/, 'the first paint does not draw the healed spots');
   assert.match(ed, /if \(!canEdit \|\| relaidIdsRef\.current\.length === 0\) return;\s*setDirty\(\(d\) => new Set\(\[\.\.\.d, \.\.\.relaidIdsRef\.current\]\)\);/, 'the healed pieces are not marked unsaved for Save, Done or leaving');
   // the auto-place pass keeps them, and reads the rows again, so a saved set needs nothing
-  assert.match(ed, /const relaid = relayJoinedSets\(tables, roomM\);\s*setPositions\(\(prev\) => \{[\s\S]{0,600}placed\[t\.table_id\] = kept \?\? relaid\[t\.table_id\] \?\? \{ x: Number\(t\.x_pos\), y: Number\(t\.y_pos\) \};/);
+  // (it reads the set as drawn, in the room as it is now — a-serpentine-stays-welded-when-the-room-changes.test.ts)
+  assert.match(ed, /const relaid = relayJoinedSets\(drawnRows, roomM, venueScaled\);[\s\S]{0,400}setPositions\(\(prev\) => \{[\s\S]{0,600}placed\[t\.table_id\] = relaid\[t\.table_id\] \?\? kept \?\? \{ x: Number\(t\.x_pos\), y: Number\(t\.y_pos\) \};/);
   // nothing is written on load: the only writer is the unsaved path
   const load = ed.slice(ed.indexOf('const relaidIdsRef'), ed.indexOf('const [dragId, setDragId]'));
   assert.doesNotMatch(load, /updateTablePosition|commitWeld|FormData/, 'the load writes');

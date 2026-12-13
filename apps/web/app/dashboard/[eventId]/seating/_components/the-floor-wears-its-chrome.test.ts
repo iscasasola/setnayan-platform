@@ -73,7 +73,8 @@ test('1 · the zoom is a pill in the thumb row: search · zoom · Show and sort,
   assert.match(raw('seat-floor-zoom.module.css'), /:global\(\[data-thumb-seat\]\):has\(> \.pill\) \{ margin-right: auto; \}/);
 
   // The editor: on Guests › Seats › 2D the pill is FIRST in `right` (before Show and sort), on the plan's own handlers.
-  const right = ed.slice(ed.indexOf('right={['), ed.indexOf('guestsFilterMenu({', ed.indexOf('right={[')));
+  // 🔄 3D keeps only the search (owner 10 Dec 2026): `right={in3d ? [] : [` — the 2D row is the list after it.
+  const right = ed.slice(ed.indexOf('right={in3d ? [] : ['), ed.indexOf('guestsFilterMenu({', ed.indexOf('right={in3d ? [] : [')));
   assert.match(right, /\.\.\.\(roomOnly \? \[\{ node: <SeatZoomPill onFit=\{fitView\} onOut=\{\(\) => zoomAround\(0\.8\)\} onIn=\{\(\) => zoomAround\(1\.25\)\} atClosest=\{zoomAtClosest\} atFarthest=\{zoomAtFarthest\} \/> \}\] : \[\]\),/, 'the pill is not first in the row, or zooms its own way (or no longer greys at its limits — a-press-on-the-plan-answers.test.ts)');
   // Nothing of the zoom stands on Guests' plan; outside Guests the shipped stack stays.
   assert.deepEqual([...ed.matchAll(/\{[^{}]*\bzoomStack\}/g)].map((m) => m[0]), ['{inGuests ? null : zoomStack}'], 'the zoom stack is drawn on Guests’ plan again');
@@ -117,7 +118,8 @@ test('2 · supplier spots: numbered chips on the floor, their name on a tap, "Su
   assert.match(ed, /if \(d && !d\.moved && roomOnly && d\.kind === 'booth'\) nameSpot\(d\.id\);/, 'a press on a chip does not name it (computer)');
   const legendSrc = ed.slice(ed.indexOf('const seatLegend ='), ed.indexOf('const overThumb ='));
   // 🏪 Owner 6 Dec 2026, "tables are for tables only, room will be the other elements": the list shows in Room only.
-  assert.match(legendSrc, /\{floorSpots\.length > 0 && \(!stepsOn \|\| seatStep === 'room'\) \? <span className=\"pointer-events-auto ml-auto shrink-0\"><SupplierSpotsLegend spots=\{floorSpots\} onPick=\{setSpotNamed\} \/><\/span> : null\}/, 'the supplier list shows outside the Room step again');
+  assert.match(ed, /const legendSpots = floorSpots\.length > 0 && \(!stepsOn \|\| seatStep === 'room'\);/, 'the supplier list shows outside the Room step again');
+  assert.match(legendSrc, /\{legendSpots \? <span className=\"pointer-events-auto ml-auto shrink-0\"><SupplierSpotsLegend spots=\{floorSpots\} onPick=\{setSpotNamed\} \/><\/span> : null\}/, 'the supplier list left the legend');
   assert.match(ed, /const floorSpots = supplierSpots\(booths, venueScaled \? roomM : undefined\);/);
 });
 

@@ -614,6 +614,26 @@ export const RSVP_LIST_WORDS: Record<RsvpStatus, string> = {
   maybe: RSVP_ROW_WORDS.maybe,
 };
 
+/**
+ * 🗣 ONE SET OF WORDS FOR A GUEST'S STATUS, EVERYWHERE ON GUESTS (seat plan 2a, item 7): coming · can’t come · to invite ·
+ * no reply — never "going", "not replied" or "invited". The headline's counts, the bar and the Show filter's options
+ * all say these (a Show option is the word with a capital: `guestStatusOption`). Keyed by the Show filter's own key,
+ * so a word and the guests its door shows can never come apart. 🔒 lib/one-set-of-guest-words.test.ts
+ */
+export const GUEST_STATUS_WORDS = {
+  attending: RSVP_LIST_WORDS.attending.toLowerCase(),
+  declined: RSVP_LIST_WORDS.declined.toLowerCase(),
+  toinvite: 'to invite',
+  none: RSVP_LIST_WORDS.pending.toLowerCase(),
+  maybe: RSVP_LIST_WORDS.maybe.toLowerCase(),
+} as const;
+
+/** A status word as a Show option reads it — "Coming", "Can’t come", "To invite", "No reply". */
+export const guestStatusOption = (key: keyof typeof GUEST_STATUS_WORDS): string => {
+  const w = GUEST_STATUS_WORDS[key];
+  return w.charAt(0).toUpperCase() + w.slice(1);
+};
+
 export type GuestStats = {
   total: number;
   attending: number;

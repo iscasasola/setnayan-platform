@@ -63,7 +63,7 @@ test('3 · a numbered line: a step circle per walk, no box around the walk, no "
   assert.match(MARCH, /\{guests \? null : \(\s*<small[^>]*>\s*\{sec\.rows\.length\} walk\{sec\.rows\.length === 1 \? '' : 's'\}\s*<\/small>\s*\)\}/, 'the "N walks" count is beside a heading in Guests again');
   // The role is a small caption under the name, in sentence case.
   assert.match(MARCH, /data-march-role="" className=\{guests \? 'mt-0\.5 text-\[12px\] leading-tight text-ink\/70' :/);
-  // Kept: Undo and "Put the sections back in their usual order".
-  assert.match(MARCH, /action=\{toast\.undo \? \{ label: 'Undo', onPress: undo \} : undefined\}/);
+  // Kept: "Put the sections back in their usual order". (The toast's Undo left with the Maker's Undo, owner 10 Dec 2026.)
+  assert.doesNotMatch(MARCH, /label: 'Undo'/);
   assert.match(MARCH, /label="Put the sections back in their usual order"/);
 });

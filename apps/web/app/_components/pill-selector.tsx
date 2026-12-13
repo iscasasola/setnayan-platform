@@ -1,7 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { PILL_ON_CLASS } from './pill-classes';
+import { PILL_ON_CLASS, PILL_PICKED_CLASS } from './pill-classes';
 import type { ComponentType, ReactNode } from 'react';
 
 /**
@@ -25,10 +25,13 @@ import type { ComponentType, ReactNode } from 'react';
  * ── THE RULE (`BACKGROUND_SOURCES_AMEND_2026-10-08_fable.md` § 2.E) ──────────
  *   · SHAPE: a full pill track with 3 px of padding, 44 px tall on a phone; each choice a pill inside it (38 px),
  *     the finger's target the track's whole height.
- *   · ONE COLOUR (owner 2026-10-08: *"pill selector should have a consistent color"* · *"Terracota is our color? and
- *     greyed out when off?"*): the picked choice is the app's accent (`bg-sn-accent`, `--sn-accent` — today the
- *     terracotta) with the ink that reads on it (`text-sn-on-accent`); a choice that is off is grey words on the grey track. Every pill selector — there is no other
- *     tone to choose.
+ *   · ONE LOOK (owner 2026-10-08: *"pill selector should have a consistent color"*; re-aimed by the owner 10 Dec 2026,
+ *     DECISION_LOG "ONE ORANGE PER SCREEN": *"too many similar colored buttons. hard to differenatiate from each
+ *     other."*): the picked choice is a WHITE thumb (`PILL_PICKED_CLASS`: the card surface `bg-frame`, the surface one
+ *     step above the frame in dark) with the first ink in semibold (`text-ink`) and a small lift (`shadow-sm`); a
+ *     choice that is off is grey words on the grey track. The accent fill is the ONE main button on a screen and
+ *     nothing else (lit chips and a picked calendar day keep it — they wear `PILL_ON_CLASS`, not this). Every pill
+ *     selector — there is no other tone to choose.
  *   · SLIDE, BOUNCE, PULSE (*"and make them animate"* · *"a bit of bounce and a pulse to imitate it has been
  *     pressed"*): one thumb, moving on transform and resizing to the label it lands on, landing with a small
  *     overshoot (`ease-sn-spring`); on a pick it pulses once (a dip in scale, one soft ring). The words cross-fade
@@ -55,17 +58,21 @@ export const PILL_TRACK_GROUND = 'bg-ink/[0.06]';
 
 /**
  * @deprecated There is ONE tone now (owner 2026-10-08, "pill selector should have a consistent color"). The name is
- * kept so the callers that still pass one compile; whatever is passed, the selector is terracotta when on and grey
- * when off.
+ * kept so the callers that still pass one compile; whatever is passed, the selector is a white thumb when on and grey
+ * words when off.
  */
 export type PillTone = 'plain' | 'wine';
 
 /**
- * The picked choice: the app's accent, and the ink that reads on it. The ONE fill of every pill selector (and of its
- * thumb) — and of anything else that is "on". Both come from ONE setting (`--sn-accent` / `--sn-on-accent`,
- * `globals.css`): never a colour written here (`lib/the-accent-is-one-token.test.ts`).
+ * The ACCENT look (lit chips, a picked calendar day, the ticker's pill) — no longer a pill selector's picked choice
+ * (owner 10 Dec 2026, "ONE ORANGE PER SCREEN"). Re-exported so every existing import keeps working.
  */
 export { PILL_ON_CLASS };
+/**
+ * A pill selector's picked choice (and its thumb): the white thumb with the first ink — `pill-classes.ts`. Never the
+ * accent (`lib/a-picked-pill-is-not-the-accent.test.ts`).
+ */
+export { PILL_PICKED_CLASS };
 /** A choice that is off: grey words on the grey track. */
 export const PILL_OFF_CLASS = 'text-ink/55 hover:text-ink';
 
@@ -76,7 +83,7 @@ export const PILL_OFF_CLASS = 'text-ink/55 hover:text-ink';
  */
 export function pillSegClass(on: boolean, _tone?: PillTone): string {
   return `sn-press relative z-[1] inline-flex min-h-[38px] flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[12.5px] font-semibold transition-colors duration-sn-pill ease-sn sn-hit motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-40 ${
-    on ? `${PILL_ON_CLASS} shadow-sm group-data-[seg-thumb]/seg:bg-transparent group-data-[seg-thumb]/seg:shadow-none` : PILL_OFF_CLASS
+    on ? `${PILL_PICKED_CLASS} shadow-sm group-data-[seg-thumb]/seg:bg-transparent group-data-[seg-thumb]/seg:shadow-none` : PILL_OFF_CLASS
   }`;
 }
 

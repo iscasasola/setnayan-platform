@@ -7,14 +7,12 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getCurrentUser } from '@/lib/auth';
 import { logQueryError } from '@/lib/supabase/error-detect';
-import { publicEventPath, resolveEventOwnerSlug } from '@/lib/public-event-url';
-import { sharedJoinLinkState } from '@/lib/shared-join-link';
+import { resolveEventOwnerSlug } from '@/lib/public-event-url';
+import { sharedJoinLinkState, sharedJoinUrl } from '@/lib/shared-join-link';
+import { QrCard } from '@/app/_components/qr-card';
 import { eventHubOwnership } from '@/lib/couple-website-pro';
 import { INVITE_THEMES, resolveInviteTheme } from '@/lib/invite-themes';
 import { resolveProfile } from '@/lib/event-type-profile';
-import { QrActions } from '@/app/_components/qr-actions';
-import { svgDataUri } from '@/lib/qr-download';
-import { InviteLink } from './invite-link';
 import { CopyButton } from '@/app/_components/copy-button';
 import { buildGroupInviteMessage } from '@/lib/guest-invite-message';
 import { RegenerateQrButton } from './regenerate-qr-button';
@@ -169,7 +167,7 @@ export async function ShareLinkPanel({
   const joinUrl = !inviteLink.usable
     ? null
     : slug
-      ? `${appUrl}${publicEventPath(slug, ownerSlug)}/invite`
+      ? sharedJoinUrl(appUrl, slug, ownerSlug)
       : tokenRes.data?.token
         ? `${appUrl}/join/${eventId}?token=${tokenRes.data.token}`
         : null;
@@ -230,29 +228,20 @@ export async function ShareLinkPanel({
       </Link>
 
       {joinUrl && inviteLink.usable ? (
-        <div className="mt-6 rounded-xl border border-ink/10 bg-raised p-5 shadow-sm [container-type:inline-size] sm:p-6">
-          {/* The QR and the link sit side by side only when the CARD is wide enough (480 px inside), not when the
-              screen is: in the 440 px panel drawer a screen-wide `sm:` row pushed the link column off the right edge. */}
-          <div className="flex flex-col items-center gap-6 [@container(min-width:480px)]:flex-row [@container(min-width:480px)]:items-start [@container(min-width:480px)]:gap-8">
-            {qrSvg ? (
-              <div
-                className="qr-slot shrink-0 rounded-xl bg-cream p-3 shadow-inner [&>svg]:h-40 [&>svg]:w-40"
-                dangerouslySetInnerHTML={{ __html: qrSvg }}
-              />
-            ) : null}
-            <div className="w-full min-w-0 flex-1 space-y-3">
-              <div className="space-y-1">
-                <p className="text-xs font-medium uppercase tracking-[0.16em] text-ink/50">
-                  Your invite link
-                </p>
-                <InviteLink url={joinUrl} />
-                <QrActions
-                  hideCopy
-                  url={joinUrl}
-                  download={qrSvg ? { href: svgDataUri(qrSvg), filename: 'setnayan-guest-invite-qr.svg' } : null}
-                  className="mt-2 flex flex-wrap items-center gap-2"
-                />
-              </div>
+        <div className="sn-frame mt-6 space-y-4" data-invite-card="">
+          {/* 📇 THE ONE QR CARD (Phase 8 · Host 1, owner question 45: "A host sends the link far more often than they print
+              it"): Share · Copy link · Download, and the code opens big for a scanner. The guest's STYLED code keeps its
+              look (`styled`: no extra mark, the round-capable slot). The link itself stays readable under it. */}
+          <QrCard
+            svg={qrSvg}
+            url={joinUrl}
+            title="Your invite link"
+            note={<span className="max-w-[24rem] break-all text-sn-md text-ink/60" data-invite-link-text="">{joinUrl}</span>}
+            filename="setnayan-guest-invite-qr.svg"
+            data="guest-invite"
+            styled
+          />
+            <div className="w-full min-w-0 space-y-3">
               <p className="text-xs leading-relaxed text-ink/55">
                 Send it by text, email, or your group chat — or let guests scan the QR on a
                 printed invite. The same link works for everyone.
@@ -272,7 +261,6 @@ export async function ShareLinkPanel({
                 </p>
               </div>
             </div>
-          </div>
         </div>
       ) : (
         /* ⚠ "TRY AGAIN IN A MOMENT" WAS THE WRONG ADVICE FOR THE COMMONEST CASE.

@@ -122,6 +122,9 @@
     "plus_one_count": [
       "2"
     ],
+    "priority_posted": [
+      "1"
+    ],
     "quiet": [
       "1"
     ],
@@ -136,6 +139,9 @@
     ],
     "rsvp_status": [
       "maybe"
+    ],
+    "seating_priority": [
+      ""
     ],
     "seniority_rank": [
       ""
@@ -776,6 +782,9 @@
     "plus_one_count": [
       "0"
     ],
+    "priority_posted": [
+      "1"
+    ],
     "quiet": [
       "1"
     ],
@@ -790,6 +799,9 @@
     ],
     "rsvp_status": [
       "attending"
+    ],
+    "seating_priority": [
+      ""
     ],
     "seniority_rank": [
       "7"

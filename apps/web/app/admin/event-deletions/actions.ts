@@ -11,6 +11,8 @@ import {
 import { emitNotification } from '@/lib/notification-emit';
 import { clearHomeShelf } from '@/lib/home-shelf-clear';
 import { requireAdminCan } from '@/lib/admin/can.server';
+import { buildEventDeleteAuditRow } from '@/lib/admin-event-delete-audit';
+import { snapshotEventForAudit } from '@/lib/admin-event-delete-audit.server';
 import { routes } from '@/lib/routes';
 
 /**
@@ -116,6 +118,8 @@ export async function approveEventDeletion(formData: FormData) {
   const req = await loadPending(requestId);
   const admin = createAdminClient();
 
+  // Read what the celebration holds while it still exists: afterwards nothing can name it.
+  const snapshot = await snapshotEventForAudit(admin, req.event_id);
   const mediaRefs = await collectEventMediaRefs(req.event_id);
 
   /*
@@ -175,11 +179,47 @@ export async function approveEventDeletion(formData: FormData) {
     );
   }
 
-  if (deleted && deleted.length > 0 && mediaRefs && mediaRefs.length > 0) {
+  const removedHere = Boolean(deleted && deleted.length > 0);
+  let media = { collected: mediaRefs?.length ?? 0, swept: 0, failed: 0 };
+  if (removedHere && mediaRefs && mediaRefs.length > 0) {
     const swept = await sweepEventMedia(mediaRefs);
+    media = { collected: mediaRefs.length, swept: swept.deleted, failed: swept.failed };
     if (swept.failed > 0) {
       console.error(
         `[event-deletions] ${swept.failed} of ${mediaRefs.length} files could not be removed`,
+      );
+    }
+  }
+
+  /*
+    📓 THE SAME PERMANENT RECORD THE DIRECT DELETE LEAVES. Until 2026-12-11 this
+    path wrote none: the request row kept who answered, but it is deleted with
+    the couple's account (user_id ON DELETE CASCADE), and `admin_audit_log` is
+    append-only. Written only when THIS press removed the celebration, so a
+    request answered after someone else removed it records no wipe. Non-fatal
+    and shouted, by the contract in app/admin/events/actions.ts.
+  */
+  if (removedHere) {
+    try {
+      const { error: auditError } = await admin.from('admin_audit_log').insert(
+        buildEventDeleteAuditRow({
+          eventId: req.event_id,
+          adminUserId,
+          snapshot,
+          media,
+          reason: note,
+          deletionRequestId: req.id,
+        }),
+      );
+      if (auditError) {
+        console.error(
+          `[event-deletions] AUDIT WRITE FAILED for ${req.event_id}: the celebration is deleted and unrecorded: ${auditError.message}`,
+        );
+      }
+    } catch (e) {
+      console.error(
+        `[event-deletions] AUDIT WRITE THREW for ${req.event_id}: the celebration is deleted and unrecorded:`,
+        e,
       );
     }
   }

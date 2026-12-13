@@ -88,7 +88,7 @@ export function MakerHeroDesignPicker({
       </p>
       {shown !== live ? (
         <p className="text-[12px] font-semibold text-terracotta-700" data-made-once-drafted="">
-          In your draft — guests see it after you Apply.
+          In your draft — guests see it after you tap Done.
         </p>
       ) : null}
       {error ? (

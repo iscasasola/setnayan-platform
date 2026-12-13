@@ -16,6 +16,7 @@ import { featurePriceLabel, resolveFeaturePrice } from '@/lib/feature-pages/pric
 import { featureJsonLd } from '@/lib/feature-pages/seo';
 import { readFeatureCatalogue } from '@/lib/v2-catalog';
 import { featureIcon } from './_icons';
+import { jsonLdText } from '@/lib/json-ld';
 
 /**
  * ONE FEATURE, ONE PAGE — /features/<slug> and /tl/features/<slug>
@@ -111,7 +112,7 @@ export async function FeaturePageView({ feature: f, locale }: { feature: Feature
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(featureJsonLd(f, locale, price)) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdText(featureJsonLd(f, locale, price)) }}
       />
       <main className="mx-auto w-full max-w-3xl px-4 pb-20 pt-6 sm:px-6 sm:pt-10" lang={locale === 'tl' ? 'tl' : 'en'}>
         <nav aria-label="Breadcrumb" className="flex items-center justify-between gap-3 text-sm">

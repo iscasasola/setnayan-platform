@@ -93,6 +93,8 @@ export function buildEventDeleteAuditRow(input: {
   snapshot: EventDeleteSnapshot | null;
   media: EventDeleteMediaOutcome | null;
   reason?: string | null;
+  /** Set when the couple asked first (/admin/event-deletions), so the row names the request. */
+  deletionRequestId?: string | null;
 }): AdminAuditRow {
   const reason =
     typeof input.reason === 'string' && input.reason.trim().length > 0
@@ -119,6 +121,9 @@ export function buildEventDeleteAuditRow(input: {
       // so whether it fully succeeded belongs in the permanent record.
       media_fully_swept:
         input.media === null ? null : input.media.failed === 0,
+      // Which door it went through: null is the direct admin delete, an id is
+      // a removal the couple asked for and an admin approved.
+      deletion_request_id: input.deletionRequestId ?? null,
     },
   };
 }

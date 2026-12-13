@@ -22,7 +22,7 @@ test('a hand-typed size counts, through variants and !, one per use', () => {
 });
 
 test('tokens, formulas and prose are not counted', () => {
-  assert.equal(n('<p className="text-sn-13 text-ink">'), 0);
+  assert.equal(n('<p className="text-sn-md text-ink">'), 0);
   assert.equal(n('<p className="text-[var(--hub-size)]">'), 0);
   assert.equal(n('<p className="text-[length:var(--x)] text-[clamp(1rem,2vw,2rem)] text-[1.2rem]">'), 0);
   assert.equal(n('<p className="context-[13px]">'), 0, 'a longer word ending in text');

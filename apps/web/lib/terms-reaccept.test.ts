@@ -111,7 +111,8 @@ test('each layout reads the version, asks the predicate, and mounts the sheet ov
       assert.match(read('lib/user-row.ts'), /export const USER_ROW_CARRIES =\s*'[^']*\bterms_version\b[^']*'/, `${m} reads through getUserRow, which must select terms_version`);
     }
     assert.match(src, /const termsAsk = needsTermsAgreement\(profile, \{ isAnonymous: !!user\.is_anonymous \}\);/, m);
-    assert.match(src, /\{termsAsk \? <TermsReacceptSheet \/> : null\}/, `${m} must mount the sheet only when asked`);
+    // The couple's layout hands the never-agreed words to a brand-new account (guided first login, 7 Dec 2026).
+    assert.match(src, /\{termsAsk \? <TermsReacceptSheet(?:Lazy)?(?: neverAgreed=\{neverAgreedToTerms\(profile\)\})? \/> : null\}/, `${m} must mount the sheet only when asked`);
     assert.doesNotMatch(src, /redirect\([^)]*terms/i, `${m}: a redirect can loop`);
   }
 });

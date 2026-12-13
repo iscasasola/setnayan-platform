@@ -41,7 +41,7 @@ import {
 } from '@/lib/march-drag';
 import type { MarchResult } from '@/lib/march-result';
 import type { HubDraftPatch } from '@/lib/hub-draft';
-import { ChevronRight, ChevronsDownUp, ChevronsUpDown, GripVertical, Play, RotateCcw, Square } from 'lucide-react';
+import { ChevronsDownUp, ChevronsUpDown, GripVertical, Play, RotateCcw, Square } from 'lucide-react';
 import { AddKindPick } from '../../guests/_components/add-kind-pick';
 import { useRoleNames } from '../../guests/_components/role-names-context';
 import { marchCaption } from '@/lib/march-sections';
@@ -92,8 +92,9 @@ import type { GuestCardResult } from '../../guests/_components/guest-card';
  * Guests see nothing until ✓ Apply, which replays every drafted step through
  * the shipped march actions (`guests/march-step.ts`). The march drawn here is
  * the live one with the drafted moves laid on (`replayMarch`, in the loader).
- * Opening the march writes nothing. Undo on the toast takes the last drafted
- * move back off (`marchUndo`); the toolbar's ↺ Undo steps the draft back too.
+ * Opening the march writes nothing. No Undo on the toast (owner 10 Dec 2026, the
+ * seat plan's concept — drawing PR #8962): a wrong move is moved again, and the
+ * Done sheet's Discard changes takes the whole draft back.
  */
 
 export type MarchSectionData = MarchSection;
@@ -142,7 +143,7 @@ const NEW_GROUP = 'new-group';
 const MARCH_FOLD_ALL = 'march:fold-all';
 
 /** What one drop puts in the draft: its steps, after the drafted ones — or the last drafted move back off. */
-type MarchDraftPatch = Pick<HubDraftPatch, 'march' | 'marchUndo'>;
+type MarchDraftPatch = Pick<HubDraftPatch, 'march'>;
 
 /**
  * The ONE door to the server from this maker: the Event Hub draft's own save
@@ -177,7 +178,7 @@ type Drag = {
 
 /** What the maker shows: the walks, the printed sections' saved order (what a header drag steps through), the tray. */
 type Shown = { sections: MarchSection[]; printed: string[]; out: MarchOut[] };
-type Toast = { said: string; undo: boolean; before: Shown | null; refused?: boolean; /** Which toast this is — a new one restarts the toast's own life. */ id?: number };
+type Toast = { said: string; refused?: boolean; /** Which toast this is — a new one restarts the toast's own life. */ id?: number };
 
 const reduced = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
@@ -317,8 +318,8 @@ function MarchMakerBody({
   /* 🏷 A group of the couple's own, just made (＋ Group): its toolbar opens with the name box up (prototype v13). */
   const [renameNow, setRenameNow] = useState<string | null>(null);
   const [marchQ, setMarchQ] = useState('');
-  /* 👉 The box searches or adds a walk (Guests redesign § 2 + § 7, 20 Nov: "Orange ＋ (New group) → drag the search box
-     right; 'Walk ▾'") — told by the shared row (`field.onMode`). */
+  /* ➕ The box searches or adds a walk (Guests redesign § 2 + § 7, 20 Nov: the orange ＋ (New group) became the box's
+     "Walk ▾") — told by the shared row (`field.onMode`). ＋ by itself when the words find nobody walking, or a tap on 🔍. */
   const [marchAdding, setMarchAdding] = useState(false);
   const marchInput = useRef<HTMLInputElement | null>(null);
   const marchQTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -401,7 +402,7 @@ function MarchMakerBody({
               era.current += 1;
               flip.current = measure();
               setMine(null);
-              say({ said: r.reason, undo: false, before: null, refused: true });
+              say({ said: r.reason, refused: true });
             }
           } finally {
             inFlight.current -= 1;
@@ -417,24 +418,16 @@ function MarchMakerBody({
     (plan: MarchMove | null) => {
       if (!plan) return;
       if (!plan.ok) {
-        say({ said: plan.reason, undo: false, before: null, refused: true });
+        say({ said: plan.reason, refused: true });
         return;
       }
       commit({ sections: plan.sections, printed: plan.printed, out: plan.out ?? shownOut }, { march: [plan.steps] }, {
         said: plan.said,
-        undo: true,
-        before: { sections: shown, printed: shownPrinted, out: shownOut },
       });
     },
-    [commit, say, shown, shownPrinted, shownOut],
+    [commit, say, shownOut],
   );
 
-  /* Undo: the last drafted move comes back off the draft — nothing is sent to the
-     march guests see, so there is nothing to reverse there. */
-  const undo = () => {
-    if (!toast?.undo || !toast.before) return;
-    commit(toast.before, { marchUndo: true }, { said: 'Put back', undo: false, before: null });
-  };
 
   /* ── the re-flow (FLIP) and the ghost's landing, after the drop is drawn ── */
   useLayoutEffect(() => {
@@ -837,12 +830,13 @@ function MarchMakerBody({
   /* ⇅ R4 slice 1 · GUESTS › MARCH'S THUMB ROW — THE shared `ThumbRow` (prototype v12 `renderThumb`), drawn into the
      Guests screen's seat while March is the view (`guests-lens.tsx`): ⇕ (every section folded to its header, or open) ·
      Search guests (dims who it leaves out; Enter goes to the first found) · ⇅ (the shared Show — a name it leaves out is
-     drawn faint) · ＋ Add a walk ▾ — the "Not walking" names: one picked walks alone at the end of their own section,
-     the SAME move as dragging them out of the tray (`planMove` → `run`), Undo and all. Nothing new is written. */
+     drawn faint). While the box adds, its "Walk ▾" holds the "Not walking" names (the orange ＋ ▾ menu was removed
+     22 Nov, `drawing-v4-delta-holds.test.ts` case 4): one picked walks alone at the end of their own section, the SAME
+     move as dragging them out of the tray (`planMove` → `run`), Undo and all. Nothing new is written. */
   // While the box ADDS, its words name someone not walking — they never dim the march.
   const marchDim = (id: string): boolean =>
     Boolean(lens) && Boolean(id) && (!lens!.shows(id) || (!marchAdding && marchFound !== null && !marchFound.has(id)));
-  /* 👉 ADD A WALK FROM THE BOX (§ 2 "March · Search a name · drag right adds a walk"): the typed words find the "Not
+  /* ➕ ADD A WALK FROM THE BOX (§ 2 "March · Search a name"; its drag was removed by the owner, 10 Dec 2026): the typed words find the "Not
      walking" names (every word starts a word of their name); Enter or ＋ adds the first — the SAME move as picking them in
      "Walk ▾" or dragging them out of the tray (`planMove` → `run`), Undo and all. Nothing new is written. */
   const outFor = (v: string): MarchOut[] => {
@@ -864,7 +858,7 @@ function MarchMakerBody({
     if (!v) return;
     const hit = outFor(v)[0];
     if (!hit) {
-      say({ said: outUnread ? 'The Not walking names couldn’t load — Retry' : `Nobody called “${v}” is out of the march`, undo: false, before: null, refused: true });
+      say({ said: outUnread ? 'The Not walking names couldn’t load — Retry' : `Nobody called “${v}” is out of the march`, refused: true });
       return;
     }
     addWalkOf(hit.id);
@@ -899,28 +893,27 @@ function MarchMakerBody({
             field={{
               placeholder: 'Search a name',
               inputRef: marchInput,
-              /* 👉 DRAG THE BOX RIGHT TO ADD A WALK (§ 2 + § 7): Enter or ＋ adds the first "Not walking" name the words
-                 find; "Walk ▾" at the box's right end holds what the orange ＋ ▾ held — New group, then the names. The
-                 shipped tap 🔍 → ＋ is the second way in (the shared row's own). */
+              /* ➕ ADD A WALK FROM THE BOX (§ 2 + § 7): Enter or ＋ adds the first "Not walking" name the words find;
+                 "Walk ▾" at the box's right end holds what the orange ＋ ▾ held — New group, then the names. ＋ comes by
+                 itself when the words find nobody walking, or with a tap on 🔍 (the shared row's own). The box is never
+                 dragged (owner 10 Dec 2026, ruling R1 + controller C5); dragging a name out of the tray stays. */
               ...(guests
                 ? {
                     onAdd: addTypedWalk,
                     query: marchQ,
                     matches: marchFound === null || marchFound.size > 0,
                     onMode: (m: 'search' | 'add') => setMarchAdding(m === 'add'),
-                    dragAdd: {
-                      kind: (
-                        <AddKindPick
-                          word="Walk"
-                          options={[
-                            { key: NEW_GROUP, label: 'New group', group: 'Groups' },
-                            ...(outUnread ? [] : shownOut.map((o) => ({ key: o.id, label: o.name, group: o.sectionLabel }))),
-                          ]}
-                          onPick={(id) => (id === NEW_GROUP ? addGroup(marchSel) : addWalkOf(id))}
-                          dataAttr="data-march-add-kind"
-                        />
-                      ),
-                    },
+                    addKind: (
+                      <AddKindPick
+                        word="Walk"
+                        options={[
+                          { key: NEW_GROUP, label: 'New group', group: 'Groups' },
+                          ...(outUnread ? [] : shownOut.map((o) => ({ key: o.id, label: o.name, group: o.sectionLabel }))),
+                        ]}
+                        onPick={(id) => (id === NEW_GROUP ? addGroup(marchSel) : addWalkOf(id))}
+                        dataAttr="data-march-add-kind"
+                      />
+                    ),
                   }
                 : {}),
               input: {
@@ -978,30 +971,24 @@ function MarchMakerBody({
                 },
               }),
             ]}
-            /* 🟠 The orange ＋ ▾ is gone (§ 7: "Orange ＋ (New group) → drag the search box right; 'Walk ▾'") — its New
-               group and "Not walking" names live in the box's "Walk ▾", above. */
+            /* 🟠 The orange ＋ ▾ is gone (§ 7: "Orange ＋ (New group) → 'Walk ▾'") — its New group and "Not walking" names
+               live in the box's "Walk ▾", above. */
           />,
           lens.slot,
         )
       : null;
-  /* 💬 One line above the box (§ 2): searching with words → "Drag the box right to add a walk"; adding → what Enter will
-     add ("→ Gabriel Castillo · end of Groomsmen"), or — in the danger colour — that nobody by those words is out. Drawn
+  /* 💬 One line above the box (§ 2) while it adds: what Enter will add ("→ Gabriel Castillo · end of Groomsmen"), or — in
+     the danger colour — that nobody by those words is out. While it searches there is no line (the drag hint went with the
+     drag, owner 10 Dec 2026: the 🔍＋ icon already says the box adds). Drawn
      in the thumb row's seat like the group toolbar: an UNFRAMED line (it is not pressable) on a band of the page colour,
      gutter to gutter, so the march never shows through; it wraps, never cut to "…" (Fable review, 22 Nov). */
   const marchBoxLine =
-    guests && lens?.slot && !marchSel && marchQ
+    guests && lens?.slot && !marchSel && marchQ && marchAdding
       ? createPortal(
           <div className="order-first mx-4 bg-[var(--gs-paper,rgb(var(--color-cream)))] px-1 py-1.5" data-march-box-line="">
-            {marchAdding ? (
-              <p aria-live="polite" className={`text-sn-sm [overflow-wrap:anywhere] ${walkPreview ? 'text-mulberry' : 'text-danger-700'}`} data-add-preview="">
-                {walkPreview ?? `Nobody called “${marchQ}” is out of the march`}
-              </p>
-            ) : (
-              <p className="flex items-center gap-1.5 text-sn-sm text-ink/65" data-search-add-hint="">
-                <ChevronRight aria-hidden className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
-                Drag the box right to add a walk
-              </p>
-            )}
+            <p aria-live="polite" className={`text-sn-sm [overflow-wrap:anywhere] ${walkPreview ? 'text-mulberry' : 'text-danger-700'}`} data-add-preview="">
+              {walkPreview ?? `Nobody called “${marchQ}” is out of the march`}
+            </p>
           </div>,
           lens.slot,
         )
@@ -1219,7 +1206,12 @@ function MarchMakerBody({
           Drag a name here from Not walking.
         </div>
       ) : null}
-      {shown.map((sec) => {
+      {shown.map((sec, secIndex) => {
+        /* 🪗 A FOLDED HEADING ABOVE CANNOT BE STEPPED INTO (owner, live, 10 Dec 2026: "When march folds" — every heading
+           but the last lost its lower half). The heading's -mt-3 tucks it under the walks above; with the section above
+           folded there are no walks, so it slid over that heading and its paper covered the words. Only tuck when the
+           section above is open. 🔒 a-folded-march-heading-is-whole.test.ts */
+        const tuck = secIndex === 0 || !folded.has(shown[secIndex - 1]!.key);
         /* 🚶 A section moves by dragging its HEADER — every one but the groom's
            side (always first) and the bride's (always last). */
         const fixed = isMarchOnlyGroup(sec.key);
@@ -1260,7 +1252,7 @@ function MarchMakerBody({
                 : guests
                   ? 'text-mulberry'
                   : 'text-ink/70'
-            } ${guests ? '-mt-3 items-end pb-1 text-sn-xs tracking-[0.12em]' : 'mt-3 items-baseline pt-1 text-[12px] tracking-[0.18em]'} flex min-h-11 gap-2 rounded-lg px-1 uppercase ${
+            } ${guests ? `${tuck ? '-mt-3' : 'mt-0'} items-end pb-1 text-sn-xs tracking-[0.12em]` : 'mt-3 items-baseline pt-1 text-[12px] tracking-[0.18em]'} flex min-h-11 gap-2 rounded-lg px-1 uppercase ${
               fixed ? '' : 'cursor-grab touch-pan-y [-webkit-touch-callout:none]'
             }${carried?.key === sectionKey ? ' ring-2 ring-ink' : ''}${ring(`section|${sec.key}`)}`}
           >
@@ -1430,7 +1422,7 @@ function MarchMakerBody({
         );
       })}
       {sectionsMoved(shownPrinted) ? (
-        /* One line, not a toolbar: the built-in section order back (Undo puts yours back). */
+        /* One line, not a toolbar: the built-in section order back. */
         <span data-march-sections-default="" className="mt-3 inline-flex self-start">
           <ActionButton tone="neutral" quiet icon={RotateCcw} label="Put the sections back in their usual order" onClick={() => run(planSectionsDefault(shown, shownPrinted))} />
         </span>
@@ -1460,7 +1452,6 @@ function MarchMakerBody({
           tone={toast.refused ? 'bad' : 'ok'}
           data={toast.refused ? 'march-refused' : 'march-done'}
           onGone={() => setToast((t) => (t && t.id === toast.id ? null : t))}
-          action={toast.undo ? { label: 'Undo', onPress: undo } : undefined}
         >
           {toast.said}
         </PeekToast>

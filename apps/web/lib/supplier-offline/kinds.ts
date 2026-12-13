@@ -105,6 +105,9 @@ export const KIND_COVERS: Readonly<Record<SupplierOfflineKind, readonly string[]
  * lookups, marketplace races) as they take each area off `not-yet-offline.baseline.txt`.
  */
 export const NEEDS_INTERNET_ACTIONS: readonly string[] = [
+  // 🏬 Asking for a branch is a purchase (the plan question is asked when a branch is added) and uploads its permit and
+  // BIR 2303 — buying, so it needs internet (R15; owner 8 Dec 2026, branches: papers first).
+  'app/vendor-dashboard/branches/actions.ts › branchRequest',
   'app/vendor-dashboard/subscription/ultra-addon-actions.ts › buyUltraAddOn',
 ];
 

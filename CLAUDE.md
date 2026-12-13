@@ -95,7 +95,7 @@ Full values: corpus `HOUSE_DESIGN_STANDARD_2026-11-20.md` (it outranks anything 
 | Toast | `app/_components/toast` | Success is a small toast; failure gives a plain reason plus Try again. |
 | Icons | `lucide-react` only; topics via `lib/topic-icons.ts` | One icon per topic. Sort is `SlidersHorizontal`. |
 | Colour | `--color-*` "ONE COLOUR SET, BY JOB" in `app/globals.css` | Never a hex, `rgb(`, `bg-white`, or a numbered palette class in a component. Light and dark are paired. |
-| Type | `text-sn-*` scale: 9 · 10 · 11 · 12 · 13 · 14 · 15 · 17 · 19 · 22 · 30 | Never `text-[Npx]`, never half pixels. |
+| Type | Named `text-sn-*` steps: `text-sn-3xs` (9) · `text-sn-2xs` (10) · `text-sn-xs` (11) · `text-sn-sm` (12) · `text-sn-md` (13) · `text-sn-base` (14) · `text-sn-lg` (15) · `text-sn-xl` (17) · `text-sn-2xl` (19) · `text-sn-3xl` (22) · `text-sn-title` (30) | Never `text-[Npx]`, never half pixels. A numeric `text-sn-13` is no class and draws nothing (`the-type-scale-names-are-real.test.ts`). |
 | Spacing / radius | 4 · 8 · 12 · 16 · 24 / `--m-r-*`: 4 · 8 · 14 · 22 · 999 | `--sn-r-*`, `rounded-tile`, `rounded-card` and `rounded-[..]` are legacy. |
 | Motion | 5 speeds (100 · 200 · 280 · 320 · 700 ms) + one 1400 ms loop, 2 easings | Transform and opacity only. Controls don't dance. |
 

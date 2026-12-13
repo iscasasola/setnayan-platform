@@ -6,6 +6,7 @@ import { SeatFloorWritesContext, type SeatFloorWrites } from '@/app/dashboard/[e
 import type { SeatingGuest } from '@/app/dashboard/[eventId]/seating/_components/seating-editor';
 import { parseTableKind, recommendTableSet, shapeHintFor, type EventTableRow, type TableType } from '@/lib/seating';
 import { seatingFloorOf, seatingGridLayout } from '@/lib/seat-plan-engine';
+import { readPlanId, writePlanId } from '@/lib/seat-plan-pending';
 
 /**
  * 🧪 `&floor=empty` — THE SEAT PLAN'S FLOOR, STARTED FROM NOTHING, ON FIXTURE DATA (owner 2026-11-20 build, "the
@@ -85,22 +86,41 @@ export function LabSeatFloor({ editorProps }: { editorProps: EditorProps }) {
         // The lab's stand-in seating: everyone coming, in order, at the guest tables (the server runs `computeAutoSeat`).
         const rounds = placed.filter((t) => shapeHintFor(t.table_type) !== 'sweetheart');
         let k = 0;
-        const seatedGuests = guests.map((g) => {
-          if (g.rsvp_status === 'declined' || rounds.length === 0) return g;
+        const rows: Array<{ guest_id: string; table: string; seat_number: number }> = [];
+        for (const g of guests) {
+          if (g.rsvp_status === 'declined' || rounds.length === 0) continue;
           const t = rounds[Math.floor(k / 10) % rounds.length]!;
-          const seat = k % 10;
+          rows.push({ guest_id: g.guest_id, table: t.table_id, seat_number: k % 10 });
           k += 1;
-          return { ...g, seated_table_id: t.table_id, seat_number: seat };
-        });
+        }
         setTables(placed);
-        setGuests(seatedGuests);
+        // 🪑 Seat later (the seat plan always asks): the seats come back as a plan for the waiting list, written on Done.
+        if (fd.get('seat_later') === '1') {
+          const planId = writePlanId({ base: '', clear: [], newTables: [], positions: {}, rows, unseated: 0 });
+          return { tables: placed.length, seated: 0, planId, toSeat: rows.length };
+        }
+        const at2 = new Map(rows.map((r) => [r.guest_id, r]));
+        setGuests((gs) => gs.map((g) => (at2.has(g.guest_id) ? { ...g, seated_table_id: at2.get(g.guest_id)!.table, seat_number: at2.get(g.guest_id)!.seat_number } : g)));
         return { tables: placed.length, seated: k };
       },
     };
   }, [guests, editorProps.floorPlan]);
+  /** Done's stand-in for `acceptArrange`: the queued draft's seats land in the lab's own list. */
+  const arrangeCalls = useMemo(
+    (): NonNullable<ComponentProps<typeof SeatingEditor>['arrangeCalls']> => ({
+      accept: async (_eventId, planId) => {
+        const plan = readPlanId(planId);
+        const at = new Map((plan?.rows ?? []).map((r) => [r.guest_id, r]));
+        setGuests((gs) => gs.map((g) => (at.has(g.guest_id) ? { ...g, seated_table_id: at.get(g.guest_id)!.table, seat_number: at.get(g.guest_id)!.seat_number } : g)));
+        const ids = [...at.keys()];
+        return { seated: ids.length, tablesAdded: 0, unseated: 0, totalRules: 0, satisfiedRules: 0, unsatisfiedRules: 0, addedTableIds: [], seatedGuestIds: ids, changedTableIds: [...new Set([...at.values()].map((r) => r.table))] };
+      },
+    }),
+    [],
+  );
   return (
     <SeatFloorWritesContext.Provider value={writes}>
-      <SeatingEditor {...editorProps} tables={tables} guests={guests} />
+      <SeatingEditor {...editorProps} tables={tables} guests={guests} arrangeCalls={arrangeCalls} />
     </SeatFloorWritesContext.Provider>
   );
 }

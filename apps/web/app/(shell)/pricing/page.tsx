@@ -19,6 +19,7 @@ import { readOurPrices, papicRungWords } from './_pricing-reads';
 import { HubProWays, IncludedGroup, PriceRowShell, type IncludedRow } from './_pricing-pickers';
 import { PLAN_PERIOD } from '@/lib/vendor-plan-change-words';
 import { MAKER_PAGE_STAGES, makerStageLabel } from '@/app/dashboard/[eventId]/launch/_components/maker-bar';
+import { jsonLdText } from '@/lib/json-ld';
 
 /**
  * /pricing — OURS ONLY, QUALITY-LED (owner 2026-10-25, verbatim: "Yes, build this pricing page and the questionnaire
@@ -319,7 +320,7 @@ export default async function PricingPage() {
       landmark to the host, so the wrapper below becomes one.
     */
     <main className="min-h-screen bg-page text-ink">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(pricingJsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(pricingJsonLd) }} />
 
       {/* 1 · HERO */}
       <section className="border-b border-ink/5 pb-[30px] pt-7" data-pricing-hero="">

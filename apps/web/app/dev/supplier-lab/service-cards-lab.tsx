@@ -40,7 +40,7 @@ export function ServiceCardsLab({ empty }: { empty: boolean }) {
   return (
     <div className="mx-auto w-full max-w-3xl space-y-4 px-4 pb-32 pt-2 sm:px-6" data-service-cards-tab="">
       <div className="flex items-center justify-between gap-3" data-first-row="">
-        <PageMasthead title="Service cards" shown />
+        <PageMasthead title="Service cards" />
         <ServiceCardsGear rows={gearRows} />
       </div>
       {empty ? (

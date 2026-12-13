@@ -154,14 +154,14 @@ test('3 · THE WORDS MATCH: "waits for Apply" is said only by a part whose write
   let said = 0;
   for (const rel of PARTS) {
     const src = read(rel);
-    if (!/waits for Apply/.test(src)) continue;
+    if (!/waits for Done/.test(src)) continue; // ✓ Apply became ✓ Done (owner 10 Dec 2026)
     said += 1;
     /* A part may write the draft itself, or through the ONE ticket-style pick (`usePassLookPick`), which writes it — never a pick of its own. */
     const viaPick = /usePassLookPick\(/.test(src) && /export function usePassLookPick\([\s\S]*?hubDraftAction\(eventId, fd\)[\s\S]*?export function PassCardDesignPicker/.test(read(`${L}/pass-card-design-picker.tsx`));
-    assert.ok(/hubDraftAction\(/.test(src) || viaPick, `${rel} says "waits for Apply" but does not write the draft`);
-    assert.doesNotMatch(src, /\/api\/hub-print\/pass-design/, `${rel} says "waits for Apply" but writes the live row`);
+    assert.ok(/hubDraftAction\(/.test(src) || viaPick, `${rel} says "waits for Done" but does not write the draft`);
+    assert.doesNotMatch(src, /\/api\/hub-print\/pass-design/, `${rel} says "waits for Done" but writes the live row`);
   }
-  assert.ok(said >= 1, 'no part says "waits for Apply" — the ticket style lost its honest line');
+  assert.ok(said >= 1, 'no part says "waits for Done" — the ticket style lost its honest line');
 });
 
 test('4 · ONE HOME PER FACT: print_details keeps only print-only keys; the route reads only print-only fields; the print reads the Hub’s own', async () => {

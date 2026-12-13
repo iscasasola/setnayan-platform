@@ -38,6 +38,7 @@ import {
   type VenueRooms,
 } from '@/lib/seat-plan-engine';
 import type { VenuePartSel } from './venue-parts-layer';
+import { centreOfShape, resizePartInside } from '@/lib/room-parts-stay-inside';
 
 const WALL_WORD: Record<'front' | 'back' | 'left' | 'right', string> = { front: 'Front', back: 'Back', left: 'Left', right: 'Right' };
 const wallWord = (w: PlanWall) => WALL_WORD[PLAN_WALL_TO_SHOP[w]];
@@ -373,7 +374,18 @@ export function VenuePartsDock({
     const l = tr.lengthM + dl;
     if (w < 0.5 || l < 0.5) return onRefuse('Already the smallest (0.5 m).');
     if (w > 60 || l > 60) return onRefuse('Already the largest (60 m).');
-    onChange({ ...parts, trusses: parts.trusses.map((x) => (x.id === tr.id ? { ...x, widthM: w, lengthM: l } : x)) });
+    /* 🧱 The truss hangs overhead, so it grows over the other parts, but it stops at the walls like every room part
+       (`resizePartInside`, walls only): it slides off a wall as it grows, and a step past the room is not taken. */
+    const { w: W, d: D } = rooms.box;
+    let at = { x: tr.x, y: tr.y };
+    if (W > 0 && D > 0 && (dw > 0 || dl > 0)) {
+      const shape = { kind: 'rect' as const, x: (tr.x / 100) * W - tr.widthM / 2, y: (tr.y / 100) * D - tr.lengthM / 2, w: tr.widthM, h: tr.lengthM };
+      const r = resizePartInside(rooms, [], shape, { w, l });
+      if (r.stop === 'wall') return onRefuse('The truss is as big as the room here. Make the room bigger or the truss smaller.');
+      const c = centreOfShape(r.shape);
+      at = { x: (c.x / W) * 100, y: (c.y / D) * 100 };
+    }
+    onChange({ ...parts, trusses: parts.trusses.map((x) => (x.id === tr.id ? { ...x, ...at, widthM: w, lengthM: l } : x)) });
   };
   return (
     <>

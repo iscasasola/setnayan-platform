@@ -127,7 +127,8 @@ test('(4) the Apply sheet’s own backdrop wears the one dark from the STYLESHEE
   assert.deepEqual(
     [...src.matchAll(/from '([^']+)'/g)].map((m) => m[1]).sort(),
     // 💎 + the parts' grouping and the one peso formatter (2026-10-22, part by part) — pure, small; the bundle check holds the budget.
-    ['@/app/_components/info-tip', '@/app/_components/paid-mark', '@/lib/apply-sheet-parts', '@/lib/format-number', '@/lib/hub-draft', '@/lib/hub-pro-effect-view', '@/lib/php', '@/lib/use-modal-a11y', 'lucide-react', 'next/link', 'react'],
+    // ✓ Done (owner 10 Dec 2026): the sheet's Done and Discard are the house button, already in the bar's first load.
+    ['@/app/_components/info-tip', '@/app/_components/paid-mark', '@/components/action-button', '@/lib/apply-sheet-parts', '@/lib/format-number', '@/lib/hub-draft', '@/lib/hub-pro-effect-view', '@/lib/php', '@/lib/use-modal-a11y', 'lucide-react', 'next/link', 'react'],
     'the Apply sheet imports something new — it rides the Maker’s first load',
   );
 });

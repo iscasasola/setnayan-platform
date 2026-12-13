@@ -13,7 +13,7 @@ import { createContext, useContext } from 'react';
  */
 export type SeatFloorWrites = {
   createTable: (fd: FormData) => Promise<{ tableId: string | null }>;
-  buildSeatingDraft: (fd: FormData) => Promise<{ tables: number; seated: number }>;
+  buildSeatingDraft: (fd: FormData) => Promise<{ tables: number; seated: number; kept?: true; planId?: string; toSeat?: number }>;
   deleteTable: (fd: FormData) => Promise<unknown>;
   updateTablePosition: (fd: FormData) => Promise<unknown>;
 };

@@ -44,6 +44,7 @@
 /dev/desktop-split-lab	# 2026-11-23 · internal (dev lab, 404 in production) · desktop split view + one editor per part on fixtures (#8210); reached by typing its address
 /dev/details-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/event-group-chat-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
+/dev/face-id-offer-lab	# 2026-12-13 · internal (dev lab, 404 in production) · the "Sign in faster next time with Face ID?" offer on fixtures (#9047), for the shots; reached by typing its address
 /dev/facebook-ad-group-lab	# 2026-12-02 · internal (dev lab, 404 in production) · ad groups (several ads in one ad set, carousel + video) on sample data; reached by typing its address
 /dev/favorites-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/fee-rulings-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
@@ -61,6 +62,7 @@
 /dev/hub-exit-lab	# 2026-12-04 · internal (dev lab, 404 in production) · the Event Hub way out + Leave this event on fixtures (#8724), for the shots; reached by typing its address
 /dev/iap-doors-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/inquire-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
+/dev/lock-card-lab	# first run 2026-12-13 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/maker-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/maker-lab/guest	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/maker-lab/guest/scrub	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
@@ -137,3 +139,8 @@
 /dev/book-both-lab	# 2026-12-04 · internal (dev lab, 404 in production) · "Book both?" at Lock on fixtures (#8712, Suppliers PR 2 S10), for the shots; reached by typing its address
 /dev/countdown-video-lab	# 2026-12-07 · internal (dev lab, 404 in production) · the Event Ultra countdown video renderer on 60 drawn sample photos (#8841), for the shots; reached by typing its address
 /dev/countdown-maker-lab	# 2026-12-07 · internal (dev lab, 404 in production) · the Event Ultra countdown video page (photos, order, line, shape) on sample data (#8845), for the shots; reached by typing its address
+/dev/arrival-lab	# 2026-12-10 · internal (dev lab, 404 in production) · a page arriving once from its kept copy, and the tab's ink following the pill, on sample pages (#8969), for the shots; reached by typing its address
+/dev/arrival-lab/memories	# 2026-12-10 · internal (dev lab, 404 in production) · the arrival lab's Memories tab, a skeleton-to-page swap (#8969), for the shots; reached by typing its address or from the lab's own bar
+/dev/arrival-lab/suppliers	# 2026-12-10 · internal (dev lab, 404 in production) · the arrival lab's Suppliers tab, a kept copy swapped in place (#8969), for the shots; reached by typing its address or from the lab's own bar
+/dev/home-arrival-lab	# 2026-12-10 · internal (dev lab, 404 in production) · the account home's ?seg= tabs taking the event tabs' slide, and a tap answering at once, on sample sections (PR B after #8969), for the shots; reached by typing its address
+/dev/branch-requests-lab	# 2026-12-08 · internal (dev lab, 404 in production) · branches: papers first, one at a time, supplier and admin views on fixtures (#8866), for the shots; reached by typing its address

@@ -73,6 +73,7 @@ import { CLIENTS_FOOTNOTE } from '@/lib/supplier-client-room';
 import { FcInfo } from './_fc-info';
 
 import './_for-coordinators.css';
+import { jsonLdText } from '@/lib/json-ld';
 
 const SITE_URL = (process.env.NEXT_PUBLIC_APP_URL ?? 'https://www.setnayan.com').replace(/\/$/, '');
 
@@ -232,7 +233,7 @@ export default async function ForCoordinatorsPage() {
 
   return (
     <div className="fc" id="fc-root">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(PAGE_LD) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(PAGE_LD) }} />
       <main className="fc-pg">
         {/* ── FIRST SCREEN ── */}
         <section className="fc-hero" id="top" aria-labelledby="h-top">

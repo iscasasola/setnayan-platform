@@ -69,7 +69,8 @@ test('2 · <GuestNick> is muted, in quotes, never cut — and nothing without a 
 test('3 · the List row, the guest card head and the March chip in Guests draw the full name + nickname', () => {
   const screen = src('app/dashboard/[eventId]/guests/_components/guests-screen.tsx');
   assert.match(screen, /const named = plusWords\?\.name \? null : guestNameWithNick\(g\);/, 'the List row does not read the full name + nickname');
-  assert.match(screen, /\{name\}\s*<GuestNick nick=\{nick\} \/>/, 'the List row does not draw the nickname beside the name');
+  const row = src('app/dashboard/[eventId]/guests/_components/guest-row-line.tsx');
+  assert.match(row, /\{name\}\s*<GuestNick nick=\{nick\} \/>/, 'the List row does not draw the nickname beside the name');
 
   const body = src('app/dashboard/[eventId]/guests/_components/guest-card-body.tsx');
   // The card's title words live in the card head's own module (guest card opens fast: the list draws the head at the tap).

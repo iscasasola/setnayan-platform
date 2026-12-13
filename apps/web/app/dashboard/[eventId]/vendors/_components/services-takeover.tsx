@@ -372,12 +372,15 @@ export function ServicesTakeover({
     };
   });
 
-  // ⚙ ONE mount (`every-menu-has-one-settings-button.test.ts`): on the title row beside "Suppliers".
+  // ⚙ ONE mount (`every-menu-has-one-settings-button.test.ts`): at the right end of the date · place line (owner 11 Dec
+  // 2026: the title row is gone). The page always hands that line (`DatePlaceLine`, or its "Couldn't load" line), so the
+  // ⚙ never needs a row of its own.
   const gear = settingsSlot ? (
     <MenuSettingsButton menu="suppliers" open={settingsOpen} onOpenChange={setSettingsOpen}>
       {settingsSlot}
     </MenuSettingsButton>
   ) : null;
+
 
   return (
     /* 🔴 THE APP'S TOP BAR STAYS ON SUPPLIERS (owner 2026-10-05). This section
@@ -388,29 +391,29 @@ export function ServicesTakeover({
     <section ref={rootRef} data-budget-build-takeover="" data-suppliers-mode={mode} className="mx-auto w-full max-w-5xl lg:max-w-none">
       <style>{LANDING_CSS}</style>
 
-      {/* 🛒 FIND · MY LIST (owner 3 Dec 2026, drawing `suppliers_simplest_2026-12-02` S1): "Suppliers ⚙" is the title
-          row, the date · place line under it (with what waits on them — a press opens My list), then the ONE switch,
-          `Find | My list`, which pins. One h1 — `<PageMasthead shown>`, the shipped component. */}
-      <div className="flex min-h-[44px] items-center gap-2" data-sup-title="">
-        <div className="min-w-0 flex-1">
-          <PageMasthead title="Suppliers" shown />
-        </div>
-        {gear}
-      </div>
+      {/* 🛒 FIND · MY LIST (owner 3 Dec 2026, drawing `suppliers_simplest_2026-12-02` S1): the date · place line (with
+          what waits on them — a press opens My list) and the ⚙ at its right end, then the ONE switch, `Find | My list`,
+          which pins. NO TITLE ROW (owner 11 Dec 2026, pointing at "Suppliers": *"These Title/Headers are not needed
+          anymore. they take up a row with no function?"* — his 21 Aug rule, `page-masthead.tsx`): the one h1 is the
+          house masthead's screen-reader-only one. */}
+      <PageMasthead title="Suppliers" />
 
-      {factsSlot || waitsLine ? (
-        <div className="flex flex-wrap items-baseline gap-x-1.5 pt-1" data-suppliers-facts="">
-          {factsSlot}
-          {waitsLine ? (
-            <button
-              type="button"
-              className="text-sn-sm text-ink/80 underline decoration-dotted underline-offset-4"
-              data-suppliers-waits=""
-              onClick={() => goToBuildTab(SUPPLIERS_MODE_TAB.list)}
-            >
-              · {waitsLine}
-            </button>
-          ) : null}
+      {factsSlot || waitsLine || gear ? (
+        <div className="flex items-center gap-2" data-suppliers-facts-row="">
+          <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-1.5 pt-1" data-suppliers-facts="">
+            {factsSlot}
+            {waitsLine ? (
+              <button
+                type="button"
+                className="text-sn-sm text-ink/80 underline decoration-dotted underline-offset-4"
+                data-suppliers-waits=""
+                onClick={() => goToBuildTab(SUPPLIERS_MODE_TAB.list)}
+              >
+                · {waitsLine}
+              </button>
+            ) : null}
+          </div>
+          {gear}
         </div>
       ) : null}
 

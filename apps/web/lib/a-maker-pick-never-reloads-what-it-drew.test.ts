@@ -272,15 +272,11 @@ test('only saves the bridge drew are marked held; the shell announces every form
     'app/dashboard/[eventId]/launch/_components/maker-reveal.tsx',
   ]) {
     let src = read(f);
-    /* ↺ (2026-10-13, `rd/maker-undo-instant`) the bar's ONE held save is the undo of a step the Maker DREW back at the
-       press (`drawnIo`, sent by `lib/maker-undo-run.ts` after `undraw()` — `lib/an-older-undo-is-drawn-at-once.test.ts`
-       G3). Every other intent of the bar is judged here as before. */
+    /* The bar's ONE held save is Done (the drawn ↺ went with the Maker's Undo, owner 10 Dec 2026). Every other intent of
+       the bar is judged here as before. */
     if (f.endsWith('hub-draft-bar.tsx')) {
-      const io = src.slice(src.indexOf('const drawnIo = () =>'), src.indexOf('const drawnUndo = '));
-      assert.equal((io.match(/held: true/g) ?? []).length, 1, 'the drawn ↺ is the bar’s one held save');
-      assert.match(src.slice(src.indexOf('const drawnUndo = ')), /runner\.runDrawnUndo\(drawnIo\(\)\)/, '…sent only through the runner, which draws first');
-      src = src.replace(io, '');
-      /* ✓ (2026-10-15, rd/maker-fast-edits) Apply is held too: it changes nothing the canvas draws (the draft it shows is
+      assert.ok(!src.includes('const drawnIo = '), 'the drawn ↺ is back in the bar');
+      /* ✓ (2026-10-15, rd/maker-fast-edits) Done (✓ Apply until 10 Dec 2026) is held: it changes nothing the canvas draws (the draft it shows is
          now live) — so the canvas keeps its page, and the Maker's own render is still asked for, behind it. */
       const apply = src.slice(src.indexOf('const applyHeld = '), src.indexOf('const slow = '));
       assert.match(apply, /held: true, undo: 'noted'/, 'Apply is held');

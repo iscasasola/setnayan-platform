@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import type { LastSeenPage } from '@/lib/last-seen/store';
 import { useLastSeenScope } from './last-seen-scope';
-import { LastSeenMark, lastSeenPath, takeLastSeenShown } from './last-seen-mark';
+import { lastSeenPath, takeLastSeenShown } from './last-seen-mark';
 
 /**
  * 💾 LAST-SEEN DATA — the keeping half (owner 2026-10-02, DECISION_LOG
@@ -51,14 +51,14 @@ export function LastSeenCapture({
 }) {
   const scope = useLastSeenScope();
   const ref = useRef<HTMLDivElement>(null);
-  const [justUpdated, setJustUpdated] = useState(false);
-
-  // The loading screen showed old data for this page → say it is now current.
+  /* 🤫 NO "UPDATED JUST NOW" PILL (controller, 10 Dec 2026, from the owner's walk standard: "only what a person needs";
+     the walk kit found the floating pill sitting over the page's own heading — "Suppliers" lost its last letters, and
+     Today's date line was covered — pinned under the top bar, no scroll frees them). The fresh page replacing the old
+     copy IS the news; nothing to act on, so nothing to say. The pill stays on the loading screen's stand-in copy only
+     (`last-seen-fallback.tsx`), where it says what is on screen. The note is still taken here, so it never leaks.
+     🔒 app/_components/last-seen/the-last-seen-mark-never-covers-a-heading.test.ts */
   useEffect(() => {
-    if (!showMark || !takeLastSeenShown(page)) return;
-    setJustUpdated(true);
-    const t = window.setTimeout(() => setJustUpdated(false), 2500);
-    return () => window.clearTimeout(t);
+    if (showMark) takeLastSeenShown(page);
   }, [page, showMark]);
 
   useEffect(() => {
@@ -116,7 +116,6 @@ export function LastSeenCapture({
 
   return (
     <div ref={ref} data-last-seen-root={page} style={{ display: 'contents' }}>
-      {justUpdated ? <LastSeenMark phase="updated" /> : null}
       {children}
     </div>
   );

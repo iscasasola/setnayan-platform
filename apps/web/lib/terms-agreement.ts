@@ -117,6 +117,16 @@ export function agreedToCurrentTerms(version: string | null | undefined): boolea
   return typeof version === 'string' && version >= TERMS_VERSION;
 }
 
+/**
+ * 🧭 Has this account NEVER agreed to any Terms? (the guided first login's "One quick thing", drawing
+ * `guided_first_login_2026-12-07` § Terms, vs "Our Terms have changed"). Read from `terms_accepted_at` — the moment
+ * of agreement — not from the version string (controller review of #8863, 8 Dec). Only a row that was read and holds
+ * NO agreement says never: a column not read (a `SELECT *` fallback before the migration) is not a "never".
+ */
+export function neverAgreedToTerms(profile: { terms_accepted_at?: string | null } | null): boolean {
+  return profile !== null && profile.terms_accepted_at === null;
+}
+
 export function needsTermsAgreement(
   profile: { terms_version?: string | null } | null,
   opts: { isAnonymous?: boolean } = {},

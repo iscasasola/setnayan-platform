@@ -5,7 +5,7 @@ import { useState, useTransition } from 'react';
 import { Radio, Square, AlertCircle, Link2 } from 'lucide-react';
 import { useSaveLoader } from '@/components/sd-loader';
 import { useConfirm } from '@/app/_components/confirm-dialog';
-import { GO_LIVE_CONFIRM } from '@/lib/live-studio-go-live-confirm';
+import { END_BROADCAST_CONFIRM, GO_LIVE_CONFIRM } from '@/lib/live-studio-go-live-confirm';
 import { automaticGoLiveAvailable, endOnAirTarget } from '@/lib/live-studio-manual-air';
 import { liveStudioPoolOnly, ownChannelNoRouteNotice } from '@/lib/live-studio-pool-only';
 import {
@@ -167,12 +167,14 @@ export function TransportRow({
           return (
             <button
               type="button"
-              onClick={() =>
+              onClick={async () => {
+                // ⏹ Ending asks once (owner question 41, END_BROADCAST_CONFIRM).
+                if (!(await confirm(END_BROADCAST_CONFIRM))) return;
                 run(
                   () => (manualOnly ? endManualOnAir(eventId) : endPanoodBroadcast(eventId)),
                   manualOnly ? 'Turning off the on-air light' : 'Ending the broadcast',
-                )
-              }
+                );
+              }}
               disabled={pending}
               className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-danger-600 px-4 font-mono text-sm font-bold uppercase tracking-[0.08em] text-cream transition-colors hover:bg-danger-700 disabled:cursor-not-allowed disabled:opacity-60"
             >

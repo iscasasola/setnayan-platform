@@ -105,12 +105,15 @@ describe('the sheet can be reached on a short screen', () => {
   });
 
   it('keeps Save & add pinned so the primary action never scrolls away', () => {
+    // 📌 Pinned as the house Sheet's own `foot` — a row OUTSIDE the scrolling body (owner's iPhone, 13 Dec 2026: a
+    // `sticky bottom-0` bar inside the body stuck above its safe-area padding, mid-sheet, with fields under it).
     assert.match(
       modal,
-      /className="sticky bottom-0[^"]*"/,
-      'the footer holding "Save & add" is no longer sticky — on an eight-field ' +
-        'sheet the primary action would scroll out of reach.',
+      /foot=\{created \? undefined : recordFooter\}/,
+      'the footer holding "Save & add" is no longer the Sheet\'s foot — on an eight-field ' +
+        'sheet the primary action would scroll out of reach, or sit mid-sheet over the fields.',
     );
+    assert.match(sheet, /data-sheet-foot="" className="shrink-0 pb-\[env\(safe-area-inset-bottom\)\]"/, 'the Sheet foot is not safe-area aware');
   });
 });
 

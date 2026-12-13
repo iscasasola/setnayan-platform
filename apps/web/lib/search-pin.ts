@@ -175,11 +175,12 @@ export function stickyHeadsFoot(target: Element, scroller: Element | null = null
 }
 
 /** The top of the band and the riding row (the band is drawn above the row, outside its layer's box), else the
- *  keyboard's top, else the bottom bar's — whichever is highest. */
+ *  keyboard's top, else the bottom bar's — whichever is highest. What rides ON the row (`[data-thumb-above]`, Guests'
+ *  word bar) is drawn outside the row's box too, so it is a floor of its own. */
 function bandTop(): number {
   const k = readKeyboard();
   let floor = k.present ? Math.min(window.innerHeight, k.offsetTop + k.height) : window.innerHeight;
-  for (const el of document.querySelectorAll('[data-ride-band], [data-ride-row], [data-bottom-dock], [data-thumb-row]')) {
+  for (const el of document.querySelectorAll('[data-ride-band], [data-ride-row], [data-bottom-dock], [data-thumb-row], [data-thumb-above]')) {
     if (!drawn(el)) continue;
     const r = el.getBoundingClientRect();
     // Only what stands at the foot (a top-pinned desktop bar is chrome, not a floor).

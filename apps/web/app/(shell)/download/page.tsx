@@ -15,6 +15,7 @@ import { formatLongDate } from '@/lib/format-date';
 import { BRAND_OG_IMAGES } from '@/lib/brand-og';
 import { iosAppStoreUrl, setnayanAppJsonLd } from '@/lib/where-setnayan-runs';
 import { siteOrigin } from '@/lib/site-origin';
+import { jsonLdText } from '@/lib/json-ld';
 
 // GEO Phase G5 (2026-05-28) — canonical URL + openGraph block added.
 // SEO/GEO Bucket 8 (CLAUDE.md 2026-05-29 SEO/GEO Sprint row) — 1hr Vercel
@@ -81,7 +82,7 @@ export default async function DownloadPage() {
     <main className="min-h-dvh overflow-x-clip bg-page text-ink">
       {/* 🍎 The same app node the homepage emits (one `@id`, one helper): the page people reach by searching
           "Setnayan app download" tells search engines where the app is installed. */}
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(APP_JSON_LD) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(APP_JSON_LD) }} />
 
       {/* ───────────────────────── Hero ─────────────────────────
           Airy two-column editorial split. Copy leads with a hairline eyebrow + a

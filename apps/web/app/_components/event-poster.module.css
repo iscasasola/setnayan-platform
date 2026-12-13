@@ -324,7 +324,15 @@
    ground, exactly as the Event Hub lays it over the loop; the card's words
    take the theme's inks instead of the paper's. */
 .themeGround {
-  background: var(--sn-ink-900);
+  /* The theme's own paper (`--hub-paper`, from the registry) — what shows if its still does not arrive. */
+  background: var(--hub-paper, var(--sn-ink-900));
+}
+.themeStill {
+  position: absolute;
+  inset: 0;
+  display: block;
+  background-size: cover;
+  background-position: center;
 }
 .themeScrim {
   position: absolute;

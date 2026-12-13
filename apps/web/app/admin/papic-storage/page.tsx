@@ -17,6 +17,8 @@ import { listOldPhotos, type OldPhotoList } from '@/lib/old-photo-copies.server'
 import { OVERSIZED_BYTES, WEB_LONG_EDGE, formatBytes } from '@/lib/old-photo-copies';
 import { listStrandedDriveCopies } from '@/lib/papic-drive-copy-retry';
 import { DRIVE_COPY_RETRY_CEILING } from '@/lib/papic-drive-copy-retry-core';
+import { strandedByEvent } from '@/lib/papic-drive-copy-admin-retry';
+import { DriveRetryRow } from './drive-retry-button';
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { Facts, Sec } from '@/app/admin/app-performance/_components/insights-parts';
 import { ConsoleTable } from '@/app/admin/_components/console-table';
@@ -355,12 +357,18 @@ export default async function PapicStoragePage() {
         <MoveShotsForm />
       </section>
 
-      <section data-papic-stranded="">
+      <section data-papic-stranded="" id="stranded">
         <Sec
           title="Stranded Drive copies"
           count={stranded ? stranded.total : null}
-          about={`Full-res originals that never reached the couple’s Google Drive after ${DRIVE_COPY_RETRY_CEILING}+ retries. The retry sweep has given up (no hot loop), and the full-res drop is deferring each one’s raw indefinitely. Reconnect the couple’s Drive or hand off the originals to clear them.`}
+          about={`Full-res originals that never reached the couple’s Google Drive after ${DRIVE_COPY_RETRY_CEILING}+ retries. The retry sweep has given up (no hot loop), and the full-res drop is deferring each one’s raw indefinitely. Once the couple’s Drive is reconnected, press Retry now on their event.`}
         />
+
+        {stranded
+          ? strandedByEvent(stranded.rows).map((e) => (
+              <DriveRetryRow key={e.eventId} eventId={e.eventId} count={e.count} />
+            ))
+          : null}
 
         <ConsoleTable
           rows={stranded ? stranded.rows : null}

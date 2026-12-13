@@ -56,6 +56,7 @@ import { PapicFilm } from './_papic-film';
 import { PapicDial, type PapicRung } from './_papic-dial';
 import { PapicFeatures, PapicHub } from './_papic-sections';
 import { formatCount } from '@/lib/format-number';
+import { jsonLdText } from '@/lib/json-ld';
 
 /*
  * ⛔ NO `force-static` HERE, AND NO `revalidate`. This page sits inside
@@ -385,11 +386,11 @@ export default async function PapicLandingPage() {
     <main className="px-5 pb-24 pt-10 sm:pt-14">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(APP_LD) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdText(APP_LD) }}
       />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(FAQ_LD) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdText(FAQ_LD) }}
       />
 
       {/* ── HERO ────────────────────────────────────────────────────────────

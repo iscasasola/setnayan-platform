@@ -104,7 +104,8 @@ test('2 · no second "no reply" definition can be written', () => {
   assert.match(LIB, /if \(NO_REPLY_WORDS\.includes\(q\)\) return replyFilterMatches\(g, 'none'\);/, 'the typed words do not read the filter');
   // ONE no-reply key: the union, exactly.
   const union = /export type ReplyFilter = ([^;]+);/.exec(LIB)?.[1]?.split('|').map((s) => s.trim().replace(/'/g, '')).sort();
-  assert.deepEqual(union, ['attending', 'declined', 'maybe', 'none', 'toinvite'], 'ReplyFilter grew a second no-reply key');
+  // 🪑 'noseat' (seat plan 2a, "No seat yet") is a seat door, not a reply: coming guests with no table.
+  assert.deepEqual(union, ['attending', 'declined', 'maybe', 'none', 'noseat', 'toinvite'], 'ReplyFilter grew a second no-reply key');
 
   // Across the whole app: no file defines the old rule again, and none counts raw 'pending' rows beside "no reply" words.
   const COPY = /no reply|not replied|n(?:'|’|&rsquo;)t replied|still to reply|awaiting RSVP|still quiet/i;
@@ -163,7 +164,7 @@ test('3 · every "No reply" surface reads the one count', () => {
   assert.match(read('lib/activity.ts'), /awaitsReply\(facts\) \? 'awaiting RSVP' : isToInvite\(facts\) \? 'to invite'/);
   assert.match(read('app/dashboard/[eventId]/guests/share/route.ts'), /replyFilterMatches\(g, 'none'\)\)\.length/);
   // The Show & sort option and the Map's ? door are the 'none' key.
-  assert.match(read('lib/guests-filter.ts'), /\{ key: 'none', label: RSVP_ROW_WORDS\.pending \}/);
+  assert.match(read('lib/guests-filter.ts'), /\{ key: 'none', label: guestStatusOption\('none'\) \}/);
   assert.match(read('app/dashboard/[eventId]/guests/_components/guests-screen.tsx'), /pinDoor\('none', shownStats\.none,/);
 });
 

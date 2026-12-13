@@ -34,6 +34,7 @@ import type { ParsedGuestDraft } from '@/lib/guest-parse';
 import { parseGuestInput } from '@/lib/guest-parse';
 import { normalizeGuestName } from '@/lib/guest-name';
 import { takeGenderMark } from '@/lib/guest-title';
+import { standardGroupNamed } from '@/lib/guest-word-chips';
 import { GROUP_CATEGORY_LABELS, guestRoleLabel, type GuestGroupCategory, type GuestRole, type GuestSide } from '@/lib/guests';
 import type { RoleNames } from '@/lib/role-names';
 import { hearAction } from './hear-action';
@@ -228,7 +229,23 @@ export function queueTypedGuest(
  */
 export function typedDraft(raw: string, defaultSide: GuestSide, picks: TypedPicks = {}): ParsedGuestDraft {
   const parsed = parseGuestInput(raw, { defaultSide, offeredRoles: picks.offeredRoles, roleNames: picks.roleNames });
-  return withPicks(keepTheHonorific(raw, parsed), picks);
+  return withPicks(standardGroupWord(keepTheHonorific(raw, parsed)), picks);
+}
+
+/**
+ * 🔤 "#Family" IS THE STANDARD GROUP (Guests word bar, drawing `guests-add-box-2026-12-10` § 3 step 2): a typed group word
+ * that is a standard group's name (Family · Friends · Work · School · Officiant · Other) sets the standard group, never
+ * an own group of that name — `groupNameClash` already refuses an own group with a standard name. The first one wins.
+ */
+function standardGroupWord(d: ParsedGuestDraft): ParsedGuestDraft {
+  let category: GuestGroupCategory | null = null;
+  const groups: string[] = [];
+  for (const g of d.groups) {
+    const c = standardGroupNamed(g);
+    if (c) category ??= c;
+    else groups.push(g);
+  }
+  return category ? { ...d, groups, groupCategory: category } : d;
 }
 
 const SIDE_WORDS: Record<GuestSide, string> = { bride: 'Bride’s side', groom: 'Groom’s side', both: 'Both sides' };
@@ -252,7 +269,7 @@ export function typedGuestPreview(raw: string, defaultSide: GuestSide, picks: Ty
     `→ ${name}`,
     ...(d.plusOnes > 0 ? [`+${d.plusOnes}`] : []),
     ...(role ? [guestRoleLabel(role, picks.roleNames)] : []),
-    ...(d.side !== defaultSide ? [SIDE_WORDS[d.side]] : []),
+    ...(d.side !== defaultSide || picks.sayTheSide ? [SIDE_WORDS[d.side]] : []),
     ...(d.groupCategory ? [GROUP_CATEGORY_LABELS[d.groupCategory]] : []),
     ...d.groups.map((g) => `#${g}`),
   ].join(' · ');
@@ -274,7 +291,7 @@ function keepTheHonorific(raw: string, d: ParsedGuestDraft): ParsedGuestDraft {
 /**
  * The add card's four sticky picks (owner 2026-10-20: *"they can set the Role, Group, Side, and Plus"*). The SIDE is the
  * `defaultSide` already; these are the other three, plus the row's words. What the host TYPED wins over a pick
- * ("Ana Cruz vip +2 #Choir" keeps VIP, +2 and Choir), and the picked own groups join any typed ones.
+ * ("Ana Cruz vip +2 #Choir #Work" keeps VIP, +2, Choir and Work), and the picked own groups join any typed ones.
  */
 export type TypedPicks = {
   role?: GuestRole | null;
@@ -290,6 +307,8 @@ export type TypedPicks = {
   offeredRoles?: readonly GuestRole[];
   /** The couple's own role words, so `+GroomsCrew` and the preview read their word. */
   roleNames?: RoleNames | null;
+  /** 👁 The preview always names the side (the event has sides): a lit side chip may be scrolled out of sight. */
+  sayTheSide?: boolean;
 };
 
 export function withPicks(draft: ParsedGuestDraft, picks: TypedPicks): ParsedGuestDraft {
@@ -300,7 +319,8 @@ export function withPicks(draft: ParsedGuestDraft, picks: TypedPicks): ParsedGue
     roleHint: draft.roleHint ?? (picks.role && picks.role !== 'guest' ? picks.role : null),
     groups,
     plusOnes: draft.plusOnes || Math.min(4, Math.max(0, picks.plusOnes ?? 0)),
-    groupCategory: picks.groupCategory ?? draft.groupCategory ?? null,
+    // What the host TYPED wins, as for the role and the +N: "#Work" over a picked Family.
+    groupCategory: draft.groupCategory ?? picks.groupCategory ?? null,
   };
 }
 

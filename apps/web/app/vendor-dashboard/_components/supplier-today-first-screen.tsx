@@ -26,7 +26,7 @@ import {
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { ActionButton } from '@/components/action-button';
 import { shortDay, type SupplierNextTarget, type TodayRowIcon } from '@/lib/supplier-today';
-import { vendorBookingFeePayPath } from '@/lib/vendor-booking-fees';
+import { feePayHref } from '@/lib/vendor-booking-fees';
 import { customerLandingHref } from '@/app/vendor-dashboard/customers/anchors';
 import { routes } from '@/lib/routes';
 import { customerCardHref, supplierChatHref } from '@/lib/upcoming-schedule-door';
@@ -71,7 +71,7 @@ export function nextHref(t: SupplierNextTarget): string {
       return href;
     }
     case 'fee':
-      return vendorBookingFeePayPath(t.orderId);
+      return feePayHref(t);
     case 'payday': {
       const href = customerLandingHref('payday');
       return href;
@@ -230,8 +230,8 @@ export function TodayDoneRow({ label, line, marker }: { label: string; line: str
         <Check className="h-[18px] w-[18px]" strokeWidth={1.8} />
       </span>
       <span className="min-w-0">
-        <span className="block text-sn-15 leading-tight text-ink/40">{label}</span>
-        <span className="block text-sn-13 text-ink/40">{line}</span>
+        <span className="block text-sn-lg leading-tight text-ink/40">{label}</span>
+        <span className="block text-sn-md text-ink/40">{line}</span>
       </span>
     </div>
   );
@@ -255,7 +255,7 @@ export type SupplierTodayFirstScreenProps = {
  * 📱 THE SUPPLIER'S TODAY — FIVE TABS (owner 1 Dec 2026; corpus `prototypes/supplier_five_tabs_2026-12-01`, frames
  * today-work · today-new · today-done · today-fail; brief `SUPPLIER_DASHBOARD_SIMPLER_BRIEF_2026-12-01.md` § 4.1):
  *
- *   the date · ONE title ("5 things to do" / "You're done for today") · ONE list in one frame.
+ *   the date · the day's sentence ("5 things to do" / "You're done for today") on one line · ONE list in one frame.
  *
  * Nothing else. Each thing that used to sit here has one home now: the cover's ⚙ and the stats → Shop › Settings and
  * Shop › Business; the Next badge → Shop › Badges; Next events, Coming up and Events you run → Clients; the Shop row →
@@ -265,16 +265,18 @@ export type SupplierTodayFirstScreenProps = {
 export function SupplierTodayFirstScreen({ title, todayIso, rows, outcome = null }: SupplierTodayFirstScreenProps) {
   return (
     <section data-today-first-screen aria-label="Today" className="mx-auto flex w-full max-w-xl flex-col">
-      <p className="text-sn-14 text-[color:var(--m-slate-2)]" data-today-date="">
-        {shortDay(todayIso)}
+      {/* The date · the day's one sentence ("5 things to do") on ONE line — no title row (owner 11 Dec 2026, his 21 Aug
+          rule: *"they take up a row with no function"*). The page's h1 stays, screen-reader-only. */}
+      <PageMasthead title="Today" />
+      <p className="text-sn-base text-[color:var(--m-slate-2)]" data-today-date="">
+        {shortDay(todayIso)} · <span className="font-semibold text-ink" data-today-title="">{title}</span>
       </p>
-      <PageMasthead titleNode={<span data-today-title="">{title}</span>} shown />
       {/* THE ANSWER'S STATUS LINE — the whole sentence of an answer that redirected here, with the door it asks for. */}
       {outcome ? (
         <div
           role="status"
           data-supplier-outcome={outcome.tone}
-          className={`mt-2 flex items-center gap-3 py-2.5 text-sn-14 leading-snug ${outcome.tone === 'bad' ? 'text-[rgb(var(--color-danger))]' : 'text-ink'}`}
+          className={`mt-2 flex items-center gap-3 py-2.5 text-sn-base leading-snug ${outcome.tone === 'bad' ? 'text-[rgb(var(--color-danger))]' : 'text-ink'}`}
         >
           <span className="min-w-0 flex-1">{outcome.text}</span>
           {outcome.door ? (

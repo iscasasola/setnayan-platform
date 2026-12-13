@@ -43,15 +43,18 @@ function bar(): string {
   return SHELL.slice(at, end);
 }
 
-test('1 · one way out — ‹ (the house BackButton) to the event’s Today; no ✕ Exit pill', () => {
+test('1 · one way out — ✕ (the seat plan’s shared close, 10 Dec 2026) to the event’s Today; no ✕ Exit pill', () => {
   const row = bar();
   assert.doesNotMatch(row, /<IconPill tone="exit">|data-maker-tool="exit"|aria-label="Exit"|ICON_PILL_EXIT/, 'the ✕ Exit pill is back on the Hub’s pinned row');
-  assert.doesNotMatch(row, /<Link\b|href=\{`\/dashboard/, 'the bar draws a way out by hand — it is the house BackButton (`MakerLeave`)');
-  assert.match(row, /<span data-maker-tool="leave" data-bar-item="Leave"[^>]*>\s*<MakerLeave eventId=\{eventId\} \/>\s*<\/span>/, '‹ is not on the bar');
-  assert.ok(row.indexOf('data-maker-tool="leave"') < row.indexOf('data-maker-tool="side"'), '‹ is not before the Stage pill');
-  // ‹ is the house back, and the page map answers where the Hub tab goes now that it hides its bar (20 Nov).
-  assert.match(src(`${LAUNCH}/stages-studio-parts.tsx`), /export function MakerLeave\(\{ eventId \}: \{ eventId: string \}\) \{\s*return <BackButton route="\/dashboard\/\[eventId\]\/launch" params=\{\{ eventId \}\} variant="chat" \/>;/);
-  assert.deepEqual(pageBackLink('/dashboard/[eventId]/launch', { eventId: 'e1' }), { href: '/dashboard/e1', label: 'Today' }, '‹ does not go to the event’s Today');
+  assert.doesNotMatch(row, /<Link\b|href=\{`\/dashboard/, 'the bar draws a way out by hand — it is `MakerLeave` (the shared ✕)');
+  assert.match(row, /<span data-maker-tool="leave" data-bar-item="Leave"[^>]*>\s*<MakerLeave eventId=\{eventId\} draft=\{draft\} \/>\s*<\/span>/, '✕ is not on the bar');
+  assert.ok(row.indexOf('data-maker-tool="leave"') < row.indexOf('data-maker-tool="side"'), '✕ is not before the Stage pill');
+  // ✕ is the shared close; the page map answers where it goes now that the Hub hides its bar (20 Nov). Its asking is
+  // held by `launch/_components/the-maker-is-done-and-close.test.ts`.
+  const leave = src(`${LAUNCH}/stages-studio-parts.tsx`);
+  assert.match(leave, /const home = pageBackLink\('\/dashboard\/\[eventId\]\/launch', \{ eventId \}\);/);
+  assert.match(leave, /<LeaveClose\b/);
+  assert.deepEqual(pageBackLink('/dashboard/[eventId]/launch', { eventId: 'e1' }), { href: '/dashboard/e1', label: 'Today' }, '✕ does not go to the event’s Today');
 });
 
 test('2 · the app’s chrome steps away (useChromeAway) — the shell fills the room it leaves; Home is the event’s dashboard', () => {

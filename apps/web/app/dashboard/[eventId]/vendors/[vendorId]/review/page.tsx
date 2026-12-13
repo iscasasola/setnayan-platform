@@ -27,7 +27,8 @@ import {
   type SelfReviewSignal,
 } from '@/lib/self-review-gate';
 import { submitCoupleReview, submitReviewAppeal, coupleConfirmReceived, coupleReportNonDelivery } from './actions';
-import { reviewState, type CompletionFields } from '@/lib/completion-handshake';
+import { reviewState } from '@/lib/completion-handshake';
+import { withSupplierPart } from '@/lib/supplier-took-part';
 import { RecommendVendorCard } from './_components/recommend-vendor-card';
 import { ReviewRequestCard, type ReviewRequestCardItem } from './_components/review-request-card';
 import { CoordinatorRefusedState } from './_components/coordinator-refused-state';
@@ -108,8 +109,8 @@ export default async function CoupleReviewVendorPage({ params, searchParams }: P
 
   // Completion handshake (Event Lifecycle Menu §6.1): a review unlocks only
   // after the vendor marks the service complete AND the couple confirms (or the
-  // M=7d/N=30d/legacy paths). Mirrors the review-gate RLS (migration
-  // 20270101000000) so the page and the DB agree.
+  // M=7d/N=30d/legacy paths). Mirrors the review-gate RLS
+  // (`host_review_booking_is_complete`) so the page and the DB agree.
   const { data: evtRow, error: evtRowError } = await eventRowOnce(supabase, eventId, 'event_date, display_name, event_type', () =>
       supabase
     .from('events')
@@ -126,13 +127,9 @@ export default async function CoupleReviewVendorPage({ params, searchParams }: P
   }
   const evt = evtRow as { event_date?: string | null; display_name?: string | null; event_type?: string | null } | null;
   const eventDate = evt?.event_date ?? null;
-  const completion: CompletionFields = {
-    status: eventVendor.status,
-    completion_status: eventVendor.completion_status,
-    service_marked_complete_at: eventVendor.service_marked_complete_at,
-    customer_confirmed_received_at: eventVendor.customer_confirmed_received_at,
-  };
-  const handshake = reviewState(completion, eventDate);
+  const admin = createAdminClient();
+  const { rows: completionRows } = await withSupplierPart(admin, [eventVendor], () => eventDate);
+  const handshake = reviewState(completionRows[0]!, eventDate);
 
   if (handshake === 'awaiting_confirm') {
     return (
@@ -167,7 +164,6 @@ export default async function CoupleReviewVendorPage({ params, searchParams }: P
     business_name: string;
     business_slug: string | null;
   };
-  const admin = createAdminClient();
   let vendorProfile: VendorProfileLookup | null = null;
   if (eventVendor.marketplace_vendor_id) {
     const { data: vp, error: vpError } = await admin
@@ -205,6 +201,23 @@ export default async function CoupleReviewVendorPage({ params, searchParams }: P
       );
     }
     vendorProfile = (vp ?? null) as VendorProfileLookup | null;
+
+    // A supplier typed by hand speaks for a shop only when the event has no booking WITH that shop
+    // (`host_review_booking_is_complete`). When it has one, that booking's own page is where the review is written.
+    if (vendorProfile && !eventVendor.marketplace_vendor_id) {
+      const { data: shopBooking, error: shopBookingError } = await supabase
+        .from('event_vendors')
+        .select('vendor_id')
+        .eq('event_id', eventId)
+        .eq('marketplace_vendor_id', vendorProfile.vendor_profile_id)
+        .limit(1)
+        .maybeSingle();
+      if (shopBookingError) {
+        logQueryError('VendorReviewPage.shopBooking', shopBookingError, { event_id: eventId, vendor_id: vendorId }, 'graceful_degrade');
+      }
+      const own = shopBooking as { vendor_id: string } | null;
+      if (own) redirect(`/dashboard/${eventId}/vendors/${own.vendor_id}/review`);
+    }
   }
 
   if (!vendorProfile) {

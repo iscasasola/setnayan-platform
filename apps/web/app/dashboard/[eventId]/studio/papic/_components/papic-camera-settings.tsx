@@ -138,7 +138,7 @@ export async function PapicCameraSettings({
             <InfoTip label="" align="end">
               The dropdown beside the card&rsquo;s ⌄ is Papic: Off — nothing can be captured and your credits stay; On —
               every guest&rsquo;s invite QR is a camera and the one code works. Turning Papic on or off takes effect when
-              you Apply your Event Hub (it is also in Event Details › Photos from guests).{' '}
+              you tap Done in your Event Hub Maker (it is also in Event Details › Photos from guests).{' '}
               {head.detail ? `${head.detail} ` : null}
               These dates fill in by themselves — up to 6 months before your day, then 12 hours after it ends. Tap them to
               open the cameras earlier or later.

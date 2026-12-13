@@ -85,7 +85,7 @@ export function AccentRow({
             key: o.id,
             label: o.label,
             thumb: PIECE_THUMB[o.pieces[0] ?? ''],
-            ...(tryPro ? { hint: 'Event Pro — try it here, it is asked for at ✓ Apply' } : {}),
+            ...(tryPro ? { hint: 'Event Pro — try it here, it is asked for at ✓ Done' } : {}),
           })),
         ]}
         onPick={(id) => {

@@ -25,7 +25,8 @@ import { QUICK_MS } from '@/lib/motion-table';
  *
  *   · WHERE: the top centre of the screen, under the safe area — its words centred, and READ IN FULL: one line, or
  *     two when one does not hold them (owner's approved prototype `maker_rsvp_add_drag_group_2026-10-09.html`, `#say`:
- *     a pill of up to 86 % of the screen whose sentence wraps). Never taller than two lines: a third is cut with "…".
+ *     a pill of up to 86 % of the screen whose sentence wraps). Never taller than two lines: a third is cut with "…" —
+ *     except a FAILURE, whose words are never cut (`PEEK_TOAST_WORDS_ALL`, 10 Dec 2026).
  *     It was one line, cut — and the half that says what to DO was the half that was lost ("A screen takes up to 4
  *     added lines. Remov…", the walk of 2026-10-11, M13 · M14);
  *   · NEVER OVER THE TOP BAR'S BUTTONS: where the screen has a bar of its own at the very top (the Maker's
@@ -58,10 +59,10 @@ import { QUICK_MS } from '@/lib/motion-table';
  * No request, no timer but its own leaving. Guard: `lib/the-toast-rises-from-the-bottom.test.ts`.
  */
 
-export type PeekToastTone = 'ok' | 'bad' | 'note';
+export type PeekToastTone = 'ok' | 'bad' | 'note' | 'ink';
 
 /** How long a toast stays before it leaves — the approved gallery's own figures. */
-export const PEEK_TOAST_MS: Readonly<Record<PeekToastTone, number>> = { ok: 2200, bad: 4200, note: 3200 };
+export const PEEK_TOAST_MS: Readonly<Record<PeekToastTone, number>> = { ok: 2200, bad: 4200, note: 3200, ink: 2200 };
 /** How long a toast that carries an ACTION stays — the removal's undo window, and the time to reach the pill. */
 export const PEEK_TOAST_ACTION_MS = 6000;
 /** 🧹 How long an Undo for a BULK change stays (`lasting`: Clear all seats · Seat everyone again · an accepted Auto arrange —
@@ -82,7 +83,7 @@ export const PEEK_TOAST_LAYER = 'pointer-events-none fixed inset-x-0 z-[100] fle
  *  `--sn-thumb-room` (lib/thumb-room.ts: the row, the tray, the cards over it), so the toast stands on the higher of the two.
  *  From 1024 the foot is 1.5 rem over the safe area, again unless something floats higher. Its own classes, not a rule in
  *  globals.css (the stylesheet's byte ceiling, lib/the-stylesheet-stays-in-budget.test.ts).
- *  🔒 seating/_components/the-bulk-undo-stays-and-clears-the-tray.test.ts */
+ *  🔒 seating/_components/the-bulk-line-stays-and-clears-the-tray.test.ts */
 export const PEEK_TOAST_BOTTOM =
   'bottom-[max(var(--sn-thumb-clear),var(--sn-thumb-room,0px))] lg:bottom-[max(calc(1.5rem+env(safe-area-inset-bottom)),var(--sn-thumb-room,0px))]';
 export const PEEK_TOAST_PLACE = `${PEEK_TOAST_BOTTOM} ${PEEK_TOAST_LAYER}`;
@@ -91,6 +92,11 @@ export const PEEK_TOAST_PILL =
   'flex min-h-12 max-w-full items-center justify-center gap-3 rounded-full px-[22px] py-1.5 text-center text-[14px] font-medium leading-[1.25] shadow-[0_14px_30px_-12px_rgba(0,0,0,.5)]';
 /** The words: the whole sentence on one line or two (balanced, so two lines are two halves); a third line is cut. */
 export const PEEK_TOAST_WORDS = 'min-w-0 line-clamp-2 [text-wrap:balance]';
+/** A FAILURE's words are never cut (owner rule: every word shows — controller review of #8967, 10 Dec 2026: "1 couldn't
+ *  be saved: Choir has n…" lost the reason). It wraps to as many lines as it needs; "Try again" stays at the right. */
+export const PEEK_TOAST_WORDS_ALL = 'min-w-0 [text-wrap:balance]';
+/** The words' class for a tone: a failure in full, the rest on one line or two. */
+export const peekToastWords = (tone: PeekToastTone): string => (tone === 'bad' ? PEEK_TOAST_WORDS_ALL : PEEK_TOAST_WORDS);
 /** The two looks — the accent for a good result; the danger token, darkened, for a failure. In dark (PR 4, 2026-10-13) the
  *  note and the small pills are the approved card (`dark:bg-raised`, the template's `--surf`) — white with dark-mode ink
  *  was white on white — and the failure's words are the page's ink (cream turns dark there). */
@@ -98,6 +104,9 @@ export const PEEK_TOAST_TONE: Readonly<Record<PeekToastTone, string>> = {
   ok: 'bg-sn-accent text-sn-on-accent',
   bad: 'bg-[color-mix(in_srgb,rgb(var(--color-danger))_68%,black)] !pl-[18px] !pr-2 text-cream dark:text-ink',
   note: 'bg-white text-ink ring-1 ring-inset ring-ink/15 dark:bg-raised',
+  /* ✓ A good result on a screen whose one terracotta fill is its main button (owner 10 Dec 2026, the seat plan: "too many
+     similar colored buttons"): the ink pill, cream words (paired: cream turns dark where ink turns light), never the accent. */
+  ink: 'bg-ink text-cream',
 };
 
 /** The toast's mark, and the small pill its one action ("Undo", "Try again") is drawn as. */
@@ -164,7 +173,7 @@ export function PeekToast({
         className={`${PEEK_TOAST_MOTION} ${PEEK_TOAST_PILL} ${PEEK_TOAST_TONE[tone]}${action ? ' !pl-[18px] !pr-2' : ''}`}
       >
         <Mark aria-hidden className={PEEK_TOAST_MARK} strokeWidth={2.4} />
-        <span className={PEEK_TOAST_WORDS}>{children}</span>
+        <span className={peekToastWords(tone)}>{children}</span>
         {action ? (
           <button type="button" onClick={action.onPress} {...hold} data-peek-toast-action="" className={PEEK_TOAST_ACTION_PILL}>
             {action.label}

@@ -18,6 +18,7 @@ import { TOP_UP_CHARGE_KIND, topUpStage, type TopUpStage } from '@/lib/booking-f
 import { manilaToday } from '@/lib/std-views';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { batchOrUnread } from '@/lib/booking-fees-page-reads';
+import { mayaRailOpen } from '@/lib/maya-rail-open.server';
 
 export const metadata = { title: 'Booking fee · Supplier' };
 
@@ -92,6 +93,11 @@ export default async function VendorBookingFeeDetailPage({ params, searchParams 
   const totals = computeOrderTotals(order, payments, 0);
   const loggedPayments = payments.filter(paymentWasLogged);
   const payable = isFeeOrderPayable(order.status);
+  // 💳 THE WORDS FOLLOW THE ROUTE THAT IS ON (plan #8939 § 8 item 4): the ONE answer the pay page uses. Started here,
+  // read beside the screenshots below; a failed read keeps today's backup-route words (never the reverse).
+  const mayaOpenP = payable
+    ? mayaRailOpen({ amountPhp: totals.headlineTotal, viewerId: user.id }).catch(() => false)
+    : Promise.resolve(false);
 
   /**
    * 🔑 WHAT THE CODES ON THIS SCREEN — AND ON /pay — ACTUALLY CARRY.
@@ -175,8 +181,9 @@ export default async function VendorBookingFeeDetailPage({ params, searchParams 
   const canDispute = payable && Boolean(chargeId) && dispute === null;
 
   const paymentScreenshotMap: Record<string, string> = {};
-  await Promise.all(
-    payments.map(async (p) => {
+  const [mayaOpen] = await Promise.all([
+    mayaOpenP,
+    ...payments.map(async (p) => {
       if (!p.screenshot_url) return;
       // 🔒 Scoped to this fee order's own proof folders (the generic signer is
       // public-bucket-only); the order was matched to this vendor above.
@@ -186,7 +193,7 @@ export default async function VendorBookingFeeDetailPage({ params, searchParams 
       );
       if (url) paymentScreenshotMap[p.payment_id] = url;
     }),
-  );
+  ]);
 
   return (
     <BookingFeeBody
@@ -205,6 +212,7 @@ export default async function VendorBookingFeeDetailPage({ params, searchParams 
       loggedPayments={loggedPayments}
       screenshots={paymentScreenshotMap}
       search={search}
+      mayaOpen={mayaOpen === true}
     />
   );
 }

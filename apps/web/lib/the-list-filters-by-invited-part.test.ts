@@ -79,12 +79,12 @@ test('a chapter holds the guest parts the owner approved; Prep and added chapter
   assert.equal(invitedHeadcount(ROWS, ['cocktails', 'reception']), 3, 'each person once');
 });
 
-test('the sheet draws the row, and the count reads Show and +1s', () => {
+test('the headline draws the part as "All parts ▾"; each part says who it holds; the list narrows by it', () => {
+  // 🎉 Seat plan 2a (item 6): "Invited to" left Show & sort for a chip on the headline.
   const panel = readFileSync(join(HERE, '..', 'app', 'dashboard', '[eventId]', 'guests', '_components', 'guests-filter-panel.tsx'), 'utf8');
-  assert.match(panel, /name="Invited to"/);
-  assert.match(panel, /invited\.line\(p\.key\)/);
+  assert.doesNotMatch(panel, /Invited to/, 'the part is back in Show & sort');
   const screen = readFileSync(join(HERE, '..', 'app', 'dashboard', '[eventId]', 'guests', '_components', 'guests-screen.tsx'), 'utf8');
-  assert.match(screen, /roster\.filter\(\(g\) => replyFilterMatches\(g, replyFilter\) && plusOneFilterMatches\(g, plusFilter\)\),\s*key,\s*invitedModel/);
+  assert.match(screen, /<PickMenu\s+label="Invited to"\s+value=\{invitedKey \?\? ''\}\s+options=\{partChoices\}\s+onPick=\{\(k\) => pickFilter\(\{ \.\.\.filter, invited: k \|\| null \}\)\}/);
   assert.match(screen, /invitedKeyMatches\(g, invitedKey, invitedModel\)/);
 });
 

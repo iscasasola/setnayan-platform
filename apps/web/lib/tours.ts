@@ -111,6 +111,21 @@ export type SpotlightStep = {
    * (`spotlightSteps`).
    */
   welcome?: boolean;
+  /**
+   * 🧭 THE GUIDED FIRST LOGIN (DECISION_LOG 2026-12-07; drawing `guided_first_login_2026-12-07`). `'first'`: walked on
+   * the first run only (the setup rows, the Love Story). `'replay'`: walked by "Show me around" only — Guests and
+   * Suppliers left the first run but stay in the replay and in each page's own tour. Absent: both. `spotlightSteps`
+   * picks.
+   */
+  run?: 'first' | 'replay';
+  /** 🔲 Ring EVERY element that carries the anchor, as one box (the setup rows of "Needs you today", step 6). */
+  span?: boolean;
+  /**
+   * ⏳ A stop with no Next: the person does the thing on the page (taps pass through the ring), and the run ends —
+   * the finale — the moment `[data-tour~="<until>"]` is on screen (a moment kept WITH WORDS, step 9). If the lit
+   * element goes away without it (the sheet closed), the run steps back one stop. Never dropped.
+   */
+  until?: string;
 };
 
 /* The steps a run walks (the welcome on the first run only) — `lib/spotlight-steps.ts`, a file of its own so the
@@ -121,6 +136,11 @@ export type SpotlightFinale = {
   title: string;
   body: string;
   button: string;
+  /**
+   * 🧭 The finale's one main button when the run ended on an `until` stop whose marker carries `data-spot-href` ("See
+   * your Event Hub", the guided first login). `button` is then the quiet one. Absent marker → `button` alone.
+   */
+  link?: string;
   /**
    * ☑ SHOWS UNTIL TICKED (owner 12 Nov 2026, the supplier's first-login tour). When set, this card carries a tick box
    * with these words, and ONLY a ticked Done records the tour (`completeTour`). Skip leads here too; closing it
@@ -1442,70 +1462,105 @@ export const TOURS: Record<TourKey, TourDefinition> = {
   host_spotlight_v1: {
     key: 'host_spotlight_v1',
     label: 'Host — spotlight tour',
-    blurb: 'Create the event, make the Event Hub, add guests, find suppliers.',
+    blurb: 'The first run: the setup rows, then your first Love Story moment. Show me around: Today, the Event Hub, guests, suppliers.',
     slides: [],
     spotlight: {
       steps: [
         {
-          anchor: 'create-event',
-          title: 'Start with your event',
-          body: 'Tap here and pick what kind of event it is. It takes a minute.',
-          go: true,
-        },
-        {
-          // 👋 The once-only welcome — rings the same list the step after it explains (P4 → P5). The control row of
-          // tiles it rang left Today on 1 Dec 2026 (simpler event dashboard): "Needs you today" took over its job — each
-          // row opens its page at the exact thing, the first row is the one to start with. A page tour never repeats a
-          // journey stop (`the-host-page-tours-land.test.ts`), so Today's own tour no longer rings the list.
+          // 👋 The once-only welcome — rings the same list the stops after it walk (P4 → P5). The wizard's congrats
+          // screen is gone (guided first login, 7 Dec 2026): this is the welcome. Not counted.
           anchor: 'home-today',
           title: 'Welcome, {name}',
           body: 'Your first event is made. What it needs from you is listed here.',
           welcome: true,
         },
         {
+          /* 🧭 GUIDED FIRST LOGIN, Step 6 of 9 — the wizard's leftovers are "Needs you today" rows; one ring spans them. */
+          anchor: 'home-setup',
+          title: 'The rest of your setup',
+          body: 'Each row opens at the exact thing to do. Answer them any time.',
+          hint: '',
+          span: true,
+          run: 'first',
+        },
+        {
+          /* Step 7 — the pinned Love Story row, a doorway into the Love Story page. */
+          anchor: 'home-love-story',
+          title: 'Your first story',
+          body: 'Tell your guests how you met. It goes on your Event Hub.',
+          go: true,
+          run: 'first',
+        },
+        {
+          /* Step 8 — Chapter 1's shipped "Add a moment", which opens the moment sheet. */
+          anchor: 'story-add',
+          title: 'How you met',
+          body: 'Start with one moment. A year and a line is enough.',
+          go: true,
+          run: 'first',
+        },
+        {
+          /* Step 9 — the two voices; the sheet's own "Keep this moment" is the one way on. "You're set" waits for the
+             kept moment WITH WORDS to come back (`story-kept`), never the press. */
+          anchor: 'story-words',
+          title: 'In your words',
+          body: '',
+          until: 'story-kept',
+          run: 'first',
+        },
+        {
+          // "Show me around" keeps the list's own stop (the welcome rings it on the first run).
           anchor: 'home-today',
           title: 'Start here, every time',
           body: 'Each row opens its page at the exact thing to do. The first row is the one to start with.',
+          run: 'replay',
         },
         {
           // The Event Hub door left Home with the three pills (owner 2026-10-23); the bar's Event Hub tab is the way in.
           anchor: 'tab-launch',
           title: 'Your Event Hub',
           body: 'Tap words on the page to type over them. Your guests see nothing until you press Apply.',
+          run: 'replay',
         },
         {
           anchor: 'tab-guests',
           title: 'Your guests',
           body: 'Your guests, your hosts and, on the day, check-in.',
           go: true,
+          run: 'replay',
         },
         {
           anchor: 'guests-add',
           title: 'Search or add',
           body: 'Type a name to find a guest — or, if they are not on your list yet, to add them. Each guest gets their own invitation and QR.',
+          run: 'replay',
         },
         {
           anchor: 'guests-setup',
           /* 🗂 R4 slice 11: the ⚙ no longer sends invitations (the To invite count and Select › Invite N do). */
           title: 'Your RSVP settings',
           body: 'What guests are asked when they reply, and the reply-by date — behind the ⚙. Send invitations from the To invite count.',
+          run: 'replay',
         },
         {
           anchor: 'tab-vendors',
           title: 'Suppliers',
           body: 'The suppliers you book and your budget, in one place.',
           go: true,
+          run: 'replay',
         },
         {
           anchor: 'suppliers-find',
           title: 'Find a supplier',
           body: 'Type what you need. Chat with them here — every message, quote and booking stays with your event.',
+          run: 'replay',
         },
       ],
       finale: {
         title: 'You’re set 🎉',
         body: 'Whenever you’re unsure, Today shows the one thing to do. To see this again, open your account menu and tap Show me around.',
         button: 'Done',
+        link: 'See your Event Hub',
       },
     },
   },

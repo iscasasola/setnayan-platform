@@ -27,7 +27,7 @@ import {
   type OracleZone,
   type WorldPose,
 } from '@/lib/seating';
-import { M_PER_PX, effectiveCapacity, parseSerpentineSides, serpentineSeatsPerPiece, shapeHintFor, tableGeometry, type SerpentineSides, type TableType } from './geometry';
+import { CHAIR_PX, M_PER_PX, effectiveCapacity, parseSerpentineSides, serpentineSeatsPerPiece, shapeHintFor, tableGeometry, type SerpentineSides, type TableType } from './geometry';
 
 /** A table, or a set of joined tables, seats up to 20 (owner, 2 Dec 2026). A serpentine counts as one table. */
 export const SET_SEAT_CAP = 20;
@@ -509,6 +509,7 @@ export type RelayRow = {
   y_pos: number | string | null;
   rotation_deg?: number | null;
   plan_shape?: string | null;
+  serpentine_sides?: string | null;
 };
 
 /** Below this a joined set already sits right (metres): it is never moved. */
@@ -518,13 +519,27 @@ const RELAY_EPS_M = 0.01;
  * 📏 THE JOINED SETS SAVED BEFORE THE ONE SCALE, LAID AGAIN (owner 5 Dec 2026). Before `M_PER_PX` every table type drew at
  * its own scale, and a joined set saved each piece's own spot — so at the one scale an old serpentine (its pieces ×1.42)
  * or banquet run (×~1.23) runs into itself. This lays such a set again with the engine's OWN joins, never a second
- * rule: a serpentine piece by piece off its first (`nextPiece`, each joint read from the stored pair), a run of long
+ * rule: a serpentine piece by piece off its first (`nextPiece`, each joint read from the pieces' turns), a run of long
  * tables flush end to end (`rectChainSnap`, the weld's maths) about the run's middle. A set that already sits right at
  * the one scale is never moved, and only spots move (never a turn). Returns the new spots, percent of the room, of the
  * pieces that moved; nothing for a plan that needs nothing. Pure: the editor draws them and marks them unsaved like a
  * drag, so Save, Done or leaving writes them; nothing is written on load. 🔒 lib/seat-plan-engine/a-saved-set-is-laid-again.test.ts
+ *
+ * 🐍 A SERPENTINE STAYS WELDED WHEN THE ROOM CHANGES SIZE (owner 11 Dec 2026: *"the seat still keeps disconnecting on
+ * the serpentine and it still doesn't accurately adjust to the space"*). A spot is saved as a percent of the room, but a
+ * piece is its real size in metres. So when the room's walls move (a wall dragged, a size typed in the room panel, a
+ * venue's hall laid on the floor), every piece's centre stretched with the room while the pieces did not, and every
+ * joint opened, unevenly (a 20 × 30 m room set to 15 × 25 m opened joints 0.31–0.56 m). The old lay read the chain by
+ * where its ends touched, which is exactly what a stretch breaks, so it gave up and left the set apart. A room change
+ * never changes a piece's TURN, so the chain is read from the turns (`serpentineChainFromTurns`), and its first piece
+ * keeps its spot. `walls` (a room with real walls, not the free board): a set laid again that would now pass a wall is
+ * slid back inside, whole. 🔒 lib/seat-plan-engine/a-serpentine-stays-welded-when-the-room-changes.test.ts
  */
-export function relayJoinedSets(rows: ReadonlyArray<RelayRow>, room: { w: number; d: number }): Record<string, { x: number; y: number }> {
+export function relayJoinedSets(
+  rows: ReadonlyArray<RelayRow>,
+  room: { w: number; d: number },
+  walls = false,
+): Record<string, { x: number; y: number }> {
   const groups = new Map<string, RelayRow[]>();
   for (const r of rows) {
     if (!r.link_group_id || r.plan_shape || r.x_pos == null || r.y_pos == null) continue;
@@ -542,7 +557,7 @@ export function relayJoinedSets(rows: ReadonlyArray<RelayRow>, room: { w: number
       rot: norm360(m.rotation_deg ?? 0),
       m,
     }));
-    const moved = unitKindOf(members) === 'serpentine' ? relaySerpentine(poses) : relayRun(poses);
+    const moved = unitKindOf(members) === 'serpentine' ? relaySerpentine(poses, walls ? room : null) : relayRun(poses);
     for (const [id, p] of Object.entries(moved)) out[id] = { x: (p.x / room.w) * 100, y: (p.y / room.d) * 100 };
   }
   return out;
@@ -550,42 +565,104 @@ export function relayJoinedSets(rows: ReadonlyArray<RelayRow>, room: { w: number
 
 type RelayPose = { id: string; x: number; y: number; rot: number; m: RelayRow };
 
-/** A serpentine, piece by piece off its first, each joint as it was stored. Every piece is one shape, so a stored chain
- *  is a whole chain at the scale it was saved at: that scale is read from the first two pieces, the chain is ordered
- *  and read at it, then laid again at the one scale. */
-function relaySerpentine(poses: RelayPose[]): Record<string, { x: number; y: number }> {
-  const f = serpentineFrame();
-  // local (px) distance between two joined centres: an S turns 180° about the end, a curve turns the sweep about the arc centre
-  const sLocal = 2 * Math.hypot(f.endPlus.x, f.endPlus.y);
-  const cLocal = 2 * Math.hypot(f.centre.x, f.centre.y) * Math.sin(((SERPENTINE_SWEEP_DEG / 2) * Math.PI) / 180);
-  // the closest pair of centres is a joint; its turn says which
-  let a = 0, b = 1, best = Infinity;
-  for (let i = 0; i < poses.length; i++) for (let j = i + 1; j < poses.length; j++) {
-    const d = dist(poses[i]!, poses[j]!);
-    if (d < best) (best = d), (a = i), (b = j);
-  }
-  const turn = Math.abs(((poses[b]!.rot - poses[a]!.rot + 540) % 360) - 180);
-  const savedScale = best / (Math.abs(turn - 180) < Math.abs(turn - SERPENTINE_SWEEP_DEG) ? sLocal : cLocal);
-  if (!(savedScale > 0) || Math.abs(savedScale - M_PER_PX) * sLocal < RELAY_EPS_M) return {};
-  const ordered = orderSerpentineChain(poses.map((p) => ({ ...p, scale: savedScale })));
-  if (ordered.length !== poses.length) return {};
-  const laid: PiecePose[] = [{ x: ordered[0]!.x, y: ordered[0]!.y, rot: ordered[0]!.rot, scale: M_PER_PX }];
-  for (let k = 1; k < ordered.length; k++) {
-    const prev = ordered[k - 1]!;
-    const next = ordered[k]!;
-    // the end of the piece before that meets this one, and the joint they make
-    const [plus, minus] = pieceEnds(prev);
-    const near = (e: { x: number; y: number }) => Math.min(...pieceEnds(next).map((q) => dist(q, e)));
-    const free: FreeEnd = near(plus) <= near(minus) ? 1 : -1;
-    if (Math.min(near(plus), near(minus)) > meetTol(prev)) return {}; // not one simple chain: leave it as it is
-    const t = Math.abs(((next.rot - prev.rot + 540) % 360) - 180);
-    const joint = Math.abs(t - 180) < Math.abs(t - SERPENTINE_SWEEP_DEG) ? 's' : 'curve';
-    const pose = nextPiece(laid[k - 1]!, free, joint).pose;
-    if (Math.abs(((pose.rot - next.rot + 540) % 360) - 180) > 1) return {}; // a turn we would not keep: leave it
-    laid.push(pose);
+/** How far a turn may be from a joint's (degrees) and still be read as that joint: a saved turn is rounded to a degree. */
+const JOINT_TURN_TOL_DEG = 2;
+const turnGap = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180);
+/** The most pieces the chain is searched for in every order (a serpentine is 4 at the 20-seat cap). */
+const CHAIN_SEARCH_MAX = 7;
+
+/**
+ * 🐍 A serpentine's chain read from its pieces' TURNS — never from where their ends touch, so a chain whose spots were
+ * stretched (the room changed size) is still read whole. Every order of the pieces is tried; an order is a chain when
+ * each piece is laid off the one before at a joint its turn allows (a curve: the sweep, 104°; an S: 180°), off the end
+ * the chain has not used yet. Of those, the one whose laid pieces land nearest their saved spots wins (the end stored
+ * first leads on a tie). Returns the order and each piece laid at the one scale off the first, or null when no order is a
+ * chain (the set is left as it is, and the editor offers "Join them").
+ */
+export function serpentineChainFromTurns<T extends { x: number; y: number; rot: number }>(
+  pieces: ReadonlyArray<T>,
+  scale: number,
+): { ordered: T[]; laid: PiecePose[] } | null {
+  const n = pieces.length;
+  if (n < 2 || n > CHAIN_SEARCH_MAX) return null;
+  let best: { ordered: T[]; laid: PiecePose[]; cost: number } | null = null;
+  const lay = (order: number[]) => {
+    const ordered = order.map((i) => pieces[i]!);
+    // the first joint may leave either end of the first piece; after it, the chain's free end is fixed
+    for (const firstEnd of [1, -1] as const) {
+      const laid: PiecePose[] = [{ x: ordered[0]!.x, y: ordered[0]!.y, rot: ordered[0]!.rot, scale }];
+      let free: FreeEnd = firstEnd;
+      let cost = 0;
+      let ok = true;
+      for (let k = 1; k < n && ok; k++) {
+        const want = ordered[k]!;
+        let pick: { pose: PiecePose; free: FreeEnd; d: number } | null = null;
+        for (const joint of ['curve', 's'] as const) {
+          const nx = nextPiece(laid[k - 1]!, free, joint);
+          if (turnGap(nx.pose.rot, want.rot) > JOINT_TURN_TOL_DEG) continue;
+          const d = dist(nx.pose, want);
+          if (!pick || d < pick.d) pick = { ...nx, d };
+        }
+        if (!pick) ok = false;
+        else {
+          laid.push({ ...pick.pose, rot: want.rot });
+          free = pick.free;
+          cost += pick.d;
+        }
+      }
+      if (ok && (!best || cost < best.cost - 1e-9)) best = { ordered, laid, cost };
+    }
+  };
+  const perm = (prefix: number[], rest: number[]) => {
+    if (rest.length === 0) {
+      // a chain and its reverse are one chain: the end stored first leads
+      if (prefix[0]! < prefix[prefix.length - 1]!) lay(prefix);
+      return;
+    }
+    rest.forEach((r, i) => perm([...prefix, r], [...rest.slice(0, i), ...rest.slice(i + 1)]));
+  };
+  perm([], pieces.map((_, i) => i));
+  // `best` is only written inside `lay`, so TypeScript reads it as null here: say its type
+  const found = best as { ordered: T[]; laid: PiecePose[]; cost: number } | null;
+  return found ? { ordered: found.ordered, laid: found.laid } : null;
+}
+
+/** The box a laid serpentine covers, chairs in, in the poses' units (`tableGeometry`'s outline and seats, a chair's half
+ *  around each seat). */
+function serpentineExtent(laid: ReadonlyArray<PiecePose>, rows: ReadonlyArray<RelayRow>) {
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  laid.forEach((p, i) => {
+    const r = rows[i]!;
+    const g = tableGeometry('serpentine', Math.max(1, r.capacity), true, parseSerpentineSides(r.serpentine_sides));
+    const pts = [...(g.outline ?? []).map((q) => ({ q, pad: 0 })), ...g.seats.map((q) => ({ q, pad: CHAIR_PX / 2 }))];
+    for (const { q, pad } of pts) {
+      const w = at(p, q);
+      const e = pad * p.scale;
+      minX = Math.min(minX, w.x - e); maxX = Math.max(maxX, w.x + e);
+      minY = Math.min(minY, w.y - e); maxY = Math.max(maxY, w.y + e);
+    }
+  });
+  return { minX, minY, maxX, maxY };
+}
+
+/** A serpentine, piece by piece off its first, each joint read from the pieces' turns (`serpentineChainFromTurns`),
+ *  laid at the one scale; slid back inside `walls` when it would now pass one. */
+function relaySerpentine(poses: RelayPose[], walls: { w: number; d: number } | null): Record<string, { x: number; y: number }> {
+  const chain = serpentineChainFromTurns(poses, M_PER_PX);
+  if (!chain) return {};
+  // a serpentine that is already whole is never moved
+  if (chain.ordered.every((p, i) => dist(p, chain.laid[i]!) <= RELAY_EPS_M)) return {};
+  let laid = chain.laid;
+  if (walls) {
+    // laid again, it fits the room: a side that now passes a wall slides back inside, the set whole
+    const box = serpentineExtent(laid, chain.ordered.map((p) => p.m));
+    const slide = (lo: number, hi: number, size: number) => (hi - lo > size ? 0 : lo < 0 ? -lo : hi > size ? size - hi : 0);
+    const dx = slide(box.minX, box.maxX, walls.w);
+    const dy = slide(box.minY, box.maxY, walls.d);
+    if (dx || dy) laid = laid.map((p) => ({ ...p, x: p.x + dx, y: p.y + dy }));
   }
   const out: Record<string, { x: number; y: number }> = {};
-  ordered.forEach((p, i) => {
+  chain.ordered.forEach((p, i) => {
     if (dist(p, laid[i]!) > RELAY_EPS_M) out[p.id] = { x: laid[i]!.x, y: laid[i]!.y };
   });
   return out;

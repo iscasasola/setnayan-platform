@@ -13,7 +13,7 @@ import { resolveAddOnState } from '@/lib/add-on-state';
 import { liveStudioControllerHref } from '@/lib/live-studio-control';
 import { RevealList } from '@/app/_components/reveal-list';
 import { formatCount } from '@/lib/format-number';
-import { addOnHeroCopy } from '@/lib/add-ons-catalog';
+import { galleriesDoorways, LIVE_RECORDING_WORDS } from '@/lib/memories-more-doors';
 import { MiniTour } from '@/app/_components/mini-tour';
 import { isStoreShellRequest } from '@/lib/request-platform';
 
@@ -192,11 +192,11 @@ export default async function GalleriesHubPage({ params }: Props) {
     // The livestream recording lands on the broadcast archive after the event.
     sources.push({
       key: 'panood',
-      name: 'Live Watch — livestream',
-      blurb: 'Re-watch the day and share the recording with everyone who tuned in.',
+      name: LIVE_RECORDING_WORDS.name,
+      blurb: LIVE_RECORDING_WORDS.line,
       state: 'ready',
       count: null,
-      viewLabel: 'Watch the recording',
+      viewLabel: LIVE_RECORDING_WORDS.open,
       // ONE CONTROLLER (Wave 6): resolves to the unified Live Studio controller
       // once the flag is on, the legacy Cast control room until then. Never a
       // hardcoded path — see lib/live-studio-control.ts.
@@ -301,8 +301,8 @@ export default async function GalleriesHubPage({ params }: Props) {
           "collecting" state this page has not measured. */}
       <section aria-label="More from your day" className="mt-8 space-y-3" data-galleries-more>
         <h2 className="sn-eye">More from your day</h2>
-        {DOORWAYS(base).map((d) => {
-          const Icon = d.Icon;
+        {galleriesDoorways(base).map((d) => {
+          const Icon = DOOR_ICON[d.key] ?? ArrowRight;
           return (
             <Link
               key={d.key}
@@ -330,30 +330,5 @@ export default async function GalleriesHubPage({ params }: Props) {
   );
 }
 
-/** The two doorways under the sources. Photo Delivery's words come from its
- *  catalogue record (the one every Studio row reads), never a second copy. */
-const PHOTO_DELIVERY = addOnHeroCopy('photo-delivery');
-function DOORWAYS(base: string): {
-  key: string;
-  name: string;
-  line: string;
-  href: string;
-  Icon: LucideIcon;
-}[] {
-  return [
-    {
-      key: 'photo-delivery',
-      name: PHOTO_DELIVERY.label,
-      line: PHOTO_DELIVERY.blurb,
-      href: `${base}/studio/photo-delivery`,
-      Icon: ImageDown,
-    },
-    {
-      key: 'memories',
-      name: 'Guest Stories',
-      line: 'The stories your guests left, and who tells each moment.',
-      href: `${base}/alaala`,
-      Icon: BookHeart,
-    },
-  ];
-}
+/** Each doorway's icon (the words, addresses and rules are `lib/memories-more-doors.ts`). */
+const DOOR_ICON: Record<string, LucideIcon> = { 'photo-delivery': ImageDown, memories: BookHeart };

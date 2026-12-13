@@ -1936,11 +1936,9 @@ function InAppServiceCard({
       <div aria-hidden className="svc-scrim" />
       <div className="svc-top">
         <span className="svc-badge">✦ Setnayan</span>
-        {soon ? (
-          <span className="svc-pill" data-coming-soon>Coming soon</span>
-        ) : addon.status === 'web_v1' ? (
-          <span className="svc-pill">Web V1</span>
-        ) : null}
+        {/* No build-state pill on a service that works (owner 10 Dec 2026, as Live Watch lost it in Q36, #8898):
+            only a service that is not out yet says so. */}
+        {soon ? <span className="svc-pill" data-coming-soon>Coming soon</span> : null}
       </div>
       <div className="svc-body">
         <div className="svc-name">{addon.label}</div>

@@ -41,7 +41,14 @@ function closedThisVisit(): boolean {
   }
 }
 
-export function TermsReacceptSheet() {
+/**
+ * 🧭 `neverAgreed` (guided first login, drawing `guided_first_login_2026-12-07` § Terms): a brand-new account that
+ * skipped the tick at sign-up has never agreed to anything, so it is not told the Terms "have changed". It reads
+ * "One quick thing · Agree to the Terms to start." and the no-refund line moves into the ⓘ. Everything else — the
+ * one affirmative "I agree", Retry, close-for-this-visit — is the same sheet. The run waits under it: it is not a
+ * counted step.
+ */
+export function TermsReacceptSheet({ neverAgreed = false }: { neverAgreed?: boolean } = {}) {
   const titleId = useId();
   // Opened on mount, never in the initial state: the server render has no sessionStorage, and opening first then
   // closing would flash a sheet the person already closed this visit.
@@ -87,16 +94,19 @@ export function TermsReacceptSheet() {
     <Sheet open={open} onClose={close} labelledById={titleId} rise>
       <div className="px-5 pb-4 pt-7" data-terms-reaccept="">
         <InfoTip
-          label="Our Terms have changed"
+          label={neverAgreed ? 'One quick thing' : 'Our Terms have changed'}
           labelAs="h2"
           labelId={titleId}
           labelClassName="font-serif text-2xl leading-tight text-ink"
           align="start"
         >
-          From 23 October 2026. If you paid for a service and can&rsquo;t use it, we turn what you paid into Papic
-          credits for your event. Supplier bookings keep each supplier&rsquo;s own terms.
+          {neverAgreed ? <>What you buy from Setnayan is not refunded. </> : <>From 23 October 2026. </>}
+          If you paid for a service and can&rsquo;t use it, we turn what you paid into Papic credits for your event.
+          Supplier bookings keep each supplier&rsquo;s own terms.
         </InfoTip>
-        <p className="mt-2 text-base text-ink/70">What you buy from Setnayan is no longer refunded.</p>
+        <p className="mt-2 text-base text-ink/70">
+          {neverAgreed ? 'Agree to the Terms to start.' : 'What you buy from Setnayan is no longer refunded.'}
+        </p>
         <Link
           href="/terms"
           className="mt-3 inline-flex min-h-[44px] items-center text-sm font-medium text-link underline underline-offset-2"

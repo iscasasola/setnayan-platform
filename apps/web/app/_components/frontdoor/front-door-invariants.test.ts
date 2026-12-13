@@ -348,8 +348,8 @@ test('the homepage still emits both JSON-LD nodes', () => {
 
     So count the SERIALISATIONS: each node must be stringified exactly once.
   */
-  const website = src.split('JSON.stringify(websiteJsonLd)').length - 1;
-  const software = src.split('JSON.stringify(softwareAppJsonLd)').length - 1;
+  const website = src.split('jsonLdText(websiteJsonLd)').length - 1;
+  const software = src.split('jsonLdText(softwareAppJsonLd)').length - 1;
   assert.equal(website, 1, `WebSite JSON-LD must render exactly once, saw ${website}`);
   assert.equal(
     software,

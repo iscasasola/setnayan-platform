@@ -178,6 +178,22 @@ export async function fetchCommunity(
   communityId: string,
   userId: string,
 ): Promise<CommunityWithRole | null> {
+  const read = await fetchCommunityMeasured(supabase, communityId, userId);
+  return read.measured ? read.community : null;
+}
+
+/**
+ * The ONE group read, telling a refusal from an answer (walk 8 Dec 2026, F6). `fetchCommunity` folds both into `null`,
+ * which is right where an absence DENIES (create-event's `?samahan=`); the group page needs the difference, or a read
+ * that failed is drawn as "this group does not exist" (`notFound()`).
+ *   · `{ measured: false }` — a query was refused: say so, with Try again;
+ *   · `{ measured: true, community: null }` — it answered: not a member, a bad id, or hidden (a real not-found).
+ */
+export async function fetchCommunityMeasured(
+  supabase: SupabaseClient,
+  communityId: string,
+  userId: string,
+): Promise<{ measured: false } | { measured: true; community: CommunityWithRole | null }> {
   const [{ data: community, error }, { data: selfRow, error: selfError }] =
     await Promise.all([
       supabase
@@ -202,9 +218,9 @@ export async function fetchCommunity(
       { community_id: communityId },
       'graceful_degrade',
     );
-    return null;
+    return { measured: false };
   }
-  if (!community || !selfRow) return null;
+  if (!community || !selfRow) return { measured: true, community: null };
 
   const { count, error: countError } = await supabase
     .from('community_members')
@@ -214,7 +230,7 @@ export async function fetchCommunity(
     logQueryError('fetchCommunity.memberCount', countError, { community_id: communityId }, 'graceful_degrade');
   }
 
-  return {
+  const found: CommunityWithRole = {
     ...(community as CommunityRow),
     role: (selfRow as { role: CommunityRole }).role,
     member_count: count ?? 0,
@@ -228,6 +244,7 @@ export async function fetchCommunity(
     // members" is a number they can personally disprove.
     member_count_measured: !countError,
   };
+  return { measured: true, community: found };
 }
 
 /**

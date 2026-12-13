@@ -179,6 +179,7 @@ import { formatCount } from '@/lib/format-number';
 import { fetchTrustSearchSteps, TRUSTED_BY_UNREADABLE } from '@/lib/vendor-trusted-by';
 import { compareTrust } from '@/lib/trust-rank';
 import { DISCOVER_HREF } from '@/lib/discover-href';
+import { jsonLdText } from '@/lib/json-ld';
 
 /** Where the view is drawn — see `MarketplaceView`. */
 export type MarketplaceSurface = 'explore' | 'discover';
@@ -1703,7 +1704,7 @@ export async function MarketplaceView({
       <>
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(vendorsItemListJsonLd) }}
+          dangerouslySetInnerHTML={{ __html: jsonLdText(vendorsItemListJsonLd) }}
         />
         {/* Said on the page, not only in the logs, because both of these are
             FALSE STATEMENTS to the person reading rather than missing decoration:
@@ -3576,7 +3577,7 @@ export async function MarketplaceView({
           12-folder taxonomy hierarchy for AI engines + Google extraction. */}
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(vendorsItemListJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdText(vendorsItemListJsonLd) }}
       />
       {/* Shared marketing top nav (same as every other public page, owner
           2026-06-14 "keep this top nav the same on Explore + For vendors").

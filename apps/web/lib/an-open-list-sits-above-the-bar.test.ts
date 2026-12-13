@@ -113,7 +113,16 @@ test('4 · the wiring: PickMenu floors at the bar, the Group picker reveals its 
   assert.match(picker, /const frame = requestAnimationFrame\(show\);/, 'the reveal is never run when the list opens');
   assert.match(picker, /querySelector\('\[data-group-rename\],\[data-group-delete\]'\) \?\? box\?\.querySelector\('\[data-group-new\]'\)\?\.closest\('li'\)/, 'the open editor is not the thing revealed');
   // The keyboard moving the screen's edge — the one keyboard reading (`lib/keyboard-ride.ts`), its RESIZE only.
-  assert.match(picker, /subscribeKeyboard\(\(_k, cause\) => \(cause === 'resize' && editor\(\) \? show\(\) : undefined\)\)/, 'a keyboard move does not re-reveal the editor');
+  assert.match(picker, /subscribeKeyboard\(\(_k, cause\) => \(cause === 'resize' \? \(editor\(\) \? show\(\) : cap\(\)\) : undefined\)\)/, 'a keyboard move does not re-reveal the editor (or re-cap the list)');
+  // ✅ DONE IS PINNED (Guests word bar, owner 10 Dec 2026): the list's Done sits in its sticky head row, beside the
+  // label, never in a foot row the keyboard covers; the body below it scrolls, capped to the band the bars and the
+  // keyboard leave (`clearBand`), so with ten groups and the keyboard up, Done is still in reach.
+  const head = picker.match(/<div className="sticky top-0[^"]*" data-group-head="">[\s\S]*?<\/div>/)?.[0] ?? '';
+  assert.match(head, /<ActionButton tone="brand" main icon=\{Check\} label="Done" onClick=\{done\} data-pick-done="" \/>/, 'Done is not in the Group list’s pinned head');
+  assert.equal((picker.match(/data-pick-done=""/g) ?? []).length, 1, 'a second Done is drawn (the old foot row is back)');
+  assert.doesNotMatch(picker.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, ''), /Tick as many as apply/, 'the old foot row’s words are back');
+  assert.match(picker, /data-group-body=""/, 'the list has no scrolling body under its head');
+  assert.match(picker, /const band = clearBand\(box\);[\s\S]{0,300}body\.style\.maxHeight = /, 'the body is not capped to the band the bars and keyboard leave');
   assert.match(picker, /el\?\.focus\(\{ preventScroll: true \}\)/, 'the name box’s focus scrolls on its own, fighting the reveal');
 
   const dom = read('lib/reveal-above-chrome.ts');

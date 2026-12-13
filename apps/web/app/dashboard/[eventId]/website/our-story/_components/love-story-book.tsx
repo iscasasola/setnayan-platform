@@ -46,6 +46,9 @@ import { actionButtonClass } from '@/components/action-button-class';
  * render it. The one action is passed in bound.
  */
 export type LoveStoryBookProps = {
+  /** 🧭 The guided first login's Love Story (`?run=1`): the moment sheet's run shape, and the dock's add button carries
+      the run's step-8 anchor (`story-add`). */
+  run?: boolean;
   eventId: string;
   names: string;
   partners: readonly string[];
@@ -120,6 +123,7 @@ export function LoveStoryBook(p: LoveStoryBookProps) {
     planUnread: p.planUnread,
     eventId: p.eventId,
     mediaUrls: p.mediaUrls,
+    run: p.run === true,
   };
   const proLine = <LoveStoryProLine storeShell={p.storeShell} href={p.proHref} price={p.proPrice} planUnread={p.planUnread} />;
   /* `opensFor="add"` on ONE of the two add buttons (the foot's) — the Maker's
@@ -130,6 +134,8 @@ export function LoveStoryBook(p: LoveStoryBookProps) {
       trigger={<AddMomentLabel />}
       triggerClassName={actionButtonClass('brand', { main: true })}
       opensFor={opensFor}
+      /* 🧭 The guided first login's "Add a moment" stop (step 8) rings the dock's add, never the chapter's. */
+      {...(opensFor ? {} : { tour: 'story-add' })}
     />
   ) : (
     <div data-love-story-cap="reached">

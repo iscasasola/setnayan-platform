@@ -19,7 +19,8 @@ import { stripComments } from '@/lib/strip-comments';
 import { rowVerbsFor } from '@/lib/guest-roster-view';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const SCREEN = stripComments(readFileSync(join(HERE, 'guests-screen.tsx'), 'utf8'));
+// Seat plan 2a (10 Dec 2026): the row lives in its own file (`GuestRowLine`, shared by Guests and the plan’s People step).
+const SCREEN = stripComments(readFileSync(join(HERE, 'guests-screen.tsx'), 'utf8') + readFileSync(join(HERE, 'guest-row-line.tsx'), 'utf8'));
 
 test('the verbs are Share · Delete (or Release seat) — never a nudge, never a second invite (executed, every case)', () => {
   // ⤷ 2026-10-27 (owner, DECISION_LOG "GUEST ROW = SHARE + DELETE"): the row's Share IS the one Send button — the same

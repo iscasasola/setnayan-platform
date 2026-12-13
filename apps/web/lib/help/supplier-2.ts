@@ -311,10 +311,10 @@ export const SUPPLIER_2_TOPICS: HelpTopic[] = [
         body: 'An Admin runs the shop with you — team, plan and everything else. A Team member works the services you give them and sees only their own work. A Helper sees the schedule and bookings and changes nothing. Changing who is an admin needs two admins to agree.',
       },
       {
-        // _components/branch-manager.tsx "included in your plan", "Branches come with Supplier Pro and Supplier Ultra." (plan-dependent — not typed)
+        // _components/branch-manager.tsx (owner 8 Dec 2026, papers first, one at a time): "Branches come with Pro and Ultra.", "Send for review", "Delete request"
         slug: 'supplier-branches',
         title: 'Suppliers: can I add branches?',
-        body: 'Yes, on a plan that includes them. Branches are added in Your details › Where you work, which shows how many branches your plan includes and what to do when they are all in use.',
+        body: 'Yes, on Pro and Ultra, once your shop is verified. Add a branch in Your details › Where you work, upload its own Business Permit and BIR 2303, then send it for review. It goes live once Setnayan accepts it. One branch waits at a time — delete its request to start another.',
       },
       {
         // subscription/_components/storage-meter.tsx StorageMeter; lib/supplier-storage.ts STORAGE_KINDS (owner 23 Nov: the meter counts everything; one number per plan)

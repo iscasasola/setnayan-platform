@@ -5,7 +5,7 @@ import {
   orderMayProvisionVendorTarget,
   vendorTargetRefusalMessage,
 } from '@/lib/vendor-target-ownership';
-import { activateConcierge } from '@/app/dashboard/(account)/profile/concierge/actions';
+import { activateConciergeForPaidOrder } from '@/lib/concierge-activation.server';
 import { branchIdFromServiceKey } from '@/lib/vendor-branches';
 import { chargeIdFromBookingFeeLockServiceKey } from '@/lib/booking-fee-lock';
 import { purchaseIdFromVendorSubscriptionServiceKey } from '@/lib/vendor-subscription-service-key';
@@ -1719,7 +1719,7 @@ const EXACT_HOOKS: Readonly<Record<string, ActivationHook>> = Object.freeze({
   // 'concierge_complete' (TODAYS_FOCUS) → wedding-anchored concierge state machine.
   concierge_complete: async (ctx) => {
     if (!ctx.eventId) return;
-    const result = await activateConcierge({
+    const result = await activateConciergeForPaidOrder(ctx.admin, {
       eventId: ctx.eventId,
       orderId: ctx.orderId,
     });
@@ -1736,7 +1736,7 @@ const EXACT_HOOKS: Readonly<Record<string, ActivationHook>> = Object.freeze({
         },
       });
     } else {
-      console.warn('[sku-activation] concierge activation blocked by enforcement:', {
+      console.warn(`[sku-activation] concierge activation not applied (${result.status}):`, {
         order_id: ctx.orderId,
         event_id: ctx.eventId,
       });
@@ -2218,7 +2218,7 @@ async function assertOrderOwnsVendorTarget(
 
   // The RULE lives in lib/vendor-target-ownership.ts — pure, and unit-tested
   // there. This module cannot be imported by a test (it reaches `server-only`
-  // transitively via the concierge actions), so keeping the decision here would
+  // via lib/concierge-activation.server), so keeping the decision here would
   // leave it provable only by reading it.
   if (!orderMayProvisionVendorTarget(orderVendorId, targetVendorProfileId)) {
     throw new Error(

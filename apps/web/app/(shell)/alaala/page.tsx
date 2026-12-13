@@ -53,6 +53,7 @@ import {
   RevealList,
   HowItWorksPanel,
 } from '@/app/_components/marketing/_pa-motion';
+import { jsonLdText } from '@/lib/json-ld';
 
 
 const SITE_URL = (process.env.NEXT_PUBLIC_APP_URL ?? 'https://www.setnayan.com').replace(/\/$/, '');
@@ -222,8 +223,8 @@ export default function AlaalaLandingPage() {
         links off all five pillar cards (`DoorwayStep` has no href). That is
         redrawing. Guarded by `doorway-shell.test.ts`.
       */}
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(APP_LD) }} />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(FAQ_LD) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(APP_LD) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(FAQ_LD) }} />
       <main className="mx-auto w-full max-w-6xl overflow-x-clip px-5 pb-20 pt-10 sm:pt-14">
         {/* Hero — text-led; line-reveal headline + quiet rise. */}
         <header className="mx-auto max-w-2xl text-center">

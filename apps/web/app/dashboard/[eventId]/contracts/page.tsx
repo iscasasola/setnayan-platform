@@ -53,7 +53,6 @@ export default async function EventContractsPage({ params }: Props) {
       <BackButton route="/dashboard/[eventId]/contracts" params={{ eventId }} className="!mb-0" />
       <PageMasthead
         title="Supplier contracts"
-        shown
         actions={
           /* YOUR PLAN consolidation 2026-05-22 — vendor contracts also
            *  appear in the consolidated /documents view alongside

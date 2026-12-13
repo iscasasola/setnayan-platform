@@ -68,16 +68,19 @@ test('3 · the supplier reads why — and never "was on us; this would be number
     50_000,
   );
   assert.ok(projected);
-  assert.match(projected.detail, /already used its free first booking from Setnayan under another account/);
-  assert.doesNotMatch(projected.detail, /this would be number 1/);
-  assert.match(projected.headline, /payable if they book/);
+  // ⓘ Where this booking stands in the count moved behind the info tip (plan #8939 § 8 item 3).
+  assert.match(projected.more ?? '', /already used its free first booking from Setnayan under another account/);
+  assert.doesNotMatch(`${projected.detail} ${projected.more ?? ''}`, /this would be number 1/);
+  // 💬 Drawing A (plan #8939 § 8 item 3): the amount, then one sentence; the rule sits behind ⓘ.
+  assert.match(projected.headline, /^Booking fee ₱/);
+  assert.match(projected.detail, /You pay it once, after you agree\. Your couple never pays it\./);
 
   const failedClosed = bookingFeeForecast(
     { kind: 'billable', ordinal: 1, ordinalIsFrozen: true, schedule: BOOKING_FEE, freeHeldBack: 'business_check_unreadable' },
     50_000,
   );
   assert.ok(failedClosed);
-  assert.match(failedClosed.detail, /could not confirm this is your business.s first booking/);
+  assert.match(failedClosed.more ?? '', /could not confirm this is your business.s first booking/);
 
   // During a promotion the booking is free anyway — the line must not say it carries the fee.
   const promo = bookingFeeForecast(

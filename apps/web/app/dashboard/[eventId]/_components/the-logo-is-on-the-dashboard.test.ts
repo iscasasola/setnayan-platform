@@ -168,7 +168,7 @@ test('"Use it as your whole logo?" asks only over other layers, and takes them o
   const { LogoUploadAsk } = await import('../launch/_components/logo-layer-cards');
   const html = renderToStaticMarkup(createElement(LogoUploadAsk, { others: 3, onWhole: () => {}, onKeep: () => {} }));
   assert.ok(html.includes('Use it as your whole logo?'));
-  assert.ok(html.includes('Your logo has 3 layers now. Nothing changes for guests until you Apply.'));
+  assert.ok(html.includes('Your logo has 3 layers now. Nothing changes for guests until you tap Done.')); // ✓ Apply became ✓ Done (owner 10 Dec 2026)
   assert.ok(html.includes('Use it as my logo') && html.includes('Add it to this logo'));
   assert.ok(!/data-main/.test(html), 'an answer became a main button (Apply is the screen’s)');
   assert.ok(renderToStaticMarkup(createElement(LogoUploadAsk, { others: 1, onWhole: () => {}, onKeep: () => {} })).includes('has 1 layer now'));

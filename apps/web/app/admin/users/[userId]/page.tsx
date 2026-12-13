@@ -14,7 +14,6 @@ import {
   Lock,
   LogOut,
   MailCheck,
-  Trash2,
   UserMinus,
   UserPlus,
   XCircle,
@@ -64,6 +63,10 @@ import {
 
 import { requireAdmin } from '@/lib/admin/require-admin';
 import { AccountHoldSection } from './_components/account-hold-section';
+import { PersonActSheet } from './_components/person-act-sheet';
+import { ViewAsControl } from '../../_components/view-as-control';
+import { adminFindAndHelp } from '../../find-and-help-actions';
+import { ERASE_WORD, PERSON_REASONS, personErrorWords, personSavedWords } from '@/lib/admin-help/person';
 import { formatCount } from '@/lib/format-number';
 import { readLastFirstRunStep } from '@/lib/admin/first-run';
 
@@ -175,6 +178,9 @@ type Props = {
     undo_reason?: string;
     undo_until?: string;
     suspend_error?: string;
+    // 🧰 Find and help anyone (owner 11 Dec 2026): the outcome code of the last help act (lib/admin-help/person.ts).
+    saved?: string;
+    error?: string;
   }>;
 };
 
@@ -446,6 +452,9 @@ export default async function AdminAccountCardPage({ params, searchParams }: Pro
   const unpaidOrders = (orders ?? []).filter((o) => o.status === 'awaiting_payment').length;
   const lastReached = [...lifecycle].reverse().find((s) => s.reached);
   const lastFirstRunStep = await lastFirstRunStepP;
+  // A code with no sentence prints nothing — never the raw code.
+  const helpSaved = personSavedWords(sp.saved);
+  const helpErrorWords = personErrorWords(sp.error);
   const reachedLine = !lastFirstRunStep.ok
     ? 'Couldn’t read'
     : lastFirstRunStep.last
@@ -498,6 +507,24 @@ export default async function AdminAccountCardPage({ params, searchParams }: Pro
             service. Locked (internal): no delete, no blacklist, no per-SKU comps, no suspend.
           </span>
         </p>
+      ) : null}
+
+      {helpSaved ? (
+        <p role="status" className="mt-2 rounded-lg bg-ink/[0.04] px-3 py-2 text-sm text-ink">
+          {helpSaved}
+        </p>
+      ) : null}
+      {helpErrorWords ? (
+        <p role="alert" className="mt-2 rounded-lg bg-[var(--sn-warning-soft)] px-3 py-2 text-sm text-ink">
+          {helpErrorWords}
+        </p>
+      ) : null}
+
+      {/* 👁 View as (owner 11 Dec 2026, ruling 8; drawing board 2): under the head, before the hold. */}
+      {!isDeleted ? (
+        <div className="mt-3">
+          <ViewAsControl kind="person" targetId={userId} name={displayName} />
+        </div>
       ) : null}
 
       {/* ⏸ Account hold (owner 2026-11-13 — prototype people.html cfm-suspend-person · cfm-unsuspend-person) */}
@@ -853,6 +880,26 @@ export default async function AdminAccountCardPage({ params, searchParams }: Pro
                     </ConfirmForm>
                   }
                 />
+                {/* Ruling 10: a sign-in link to their OWN inbox, beside the temporary password. */}
+                <RecordRow
+                  title="Send sign-in link"
+                  line="A one-time link to their own email · works on any device"
+                  right={
+                    <PersonActSheet
+                      action={adminFindAndHelp}
+                      op="person.send_sign_in_link"
+                      userId={userId}
+                      trigger={{ label: 'Send', icon: 'send' }}
+                      title="Send a sign-in link?"
+                      subject={displayName}
+                      reasons={PERSON_REASONS['person.send_sign_in_link']}
+                      happens={['A one-time sign-in link goes to their own email.']}
+                      doesNot={['Their password does not change.', 'You never see the link.']}
+                      told="Only them, at their own email."
+                      submit={{ label: 'Send link', icon: 'send' }}
+                    />
+                  }
+                />
                 <RecordRow
                   title="Sign out everywhere"
                   line="Every device · data untouched · for compromised accounts"
@@ -886,6 +933,57 @@ export default async function AdminAccountCardPage({ params, searchParams }: Pro
                 </a>
               }
             />
+            {!isInternal && !isDeleted ? (
+              <>
+                {/* Ruling 9: the NEW address confirms first; the OLD address is told. */}
+                <RecordRow
+                  title="Change email"
+                  line="They sign in with the new email once they confirm it"
+                  right={
+                    <PersonActSheet
+                      action={adminFindAndHelp}
+                      op="person.change_email"
+                      userId={userId}
+                      trigger={{ label: 'Change', icon: 'at-sign' }}
+                      title="Change email"
+                      subject={displayName}
+                      field={{ kind: 'email', label: 'New email', name: 'new_email' }}
+                      reasons={PERSON_REASONS['person.change_email']}
+                      happens={[
+                        'A confirmation link goes to the new email.',
+                        'They sign in with the new email once they confirm it.',
+                      ]}
+                      doesNot={['Their events, orders and receipts do not change.']}
+                      told="The old email is told, with no link in it."
+                      submit={{ label: 'Send confirmation', icon: 'send' }}
+                    />
+                  }
+                />
+                {/* Ruling 11: Help & messages · escalated. */}
+                <RecordRow
+                  title="Reset two-step sign-in"
+                  line="Removes every two-step sign-in method · for a lost phone"
+                  right={
+                    <PersonActSheet
+                      action={adminFindAndHelp}
+                      op="person.reset_two_step"
+                      userId={userId}
+                      trigger={{ label: 'Reset', icon: 'shield-off' }}
+                      title="Reset two-step sign-in?"
+                      subject={displayName}
+                      reasons={PERSON_REASONS['person.reset_two_step']}
+                      happens={[
+                        'Every two-step sign-in method on the account is removed.',
+                        'They sign in with their password and can set it up again.',
+                      ]}
+                      doesNot={['Their password, events and orders do not change.']}
+                      told="They are emailed that it was reset."
+                      submit={{ label: 'Reset', icon: 'shield-off' }}
+                    />
+                  }
+                />
+              </>
+            ) : null}
           </RecordRows>
 
           <RecordSection label="Who viewed this account">
@@ -909,11 +1007,6 @@ export default async function AdminAccountCardPage({ params, searchParams }: Pro
               </RecordRows>
             )}
           </RecordSection>
-          <RecordNote>
-            Consent-to-fix &amp; account takeover: a logged, user-notified takeover (and the consent-to-fix handshake)
-            land with Phases 2&ndash;3 of the account-access model. When live, those sessions will appear here alongside
-            the read trail above.
-          </RecordNote>
         </RecordFold>
 
         <RecordFold title="Flags" anchor="flags" summary="internal · team member · blacklist · delete">
@@ -970,15 +1063,44 @@ export default async function AdminAccountCardPage({ params, searchParams }: Pro
                   title="Delete account"
                   line="Erased, not deleted: orders and payments are kept without their name · the email is freed · not reversible from here"
                   right={
-                    <ConfirmForm
+                    <PersonActSheet
                       action={deleteUser}
+                      userId={userId}
+                      trigger={{ label: 'Delete', icon: 'trash', danger: true }}
                       title="Erase this account?"
-                      confirmLabel="Delete permanently"
-                      message={`Erase ${email ?? 'this user'}? ${ERASURE_WORDS} Their email is freed, so they can sign up again. Not reversible from this page.`}
-                    >
-                      <input type="hidden" name="user_id" value={userId} />
-                      <ActionButton tone="danger" icon={<Trash2 aria-hidden strokeWidth={1.9} />} label="Delete" type="submit" />
-                    </ConfirmForm>
+                      subject={email ? `${displayName} · ${email}` : displayName}
+                      typedWord={ERASE_WORD}
+                      happens={[ERASURE_WORDS, 'The email is free to sign up again.']}
+                      doesNot={['Receipts and orders are kept as the law asks.', 'It cannot be undone from here.']}
+                      submit={{ label: 'Erase account', icon: 'trash', danger: true }}
+                    />
+                  }
+                />
+                {/* Ruling 11: two admins. This account is the one KEPT; a second admin approves before anything moves. */}
+                <RecordRow
+                  title="Merge a duplicate account"
+                  line="This account keeps everything · a second admin approves first"
+                  right={
+                    <PersonActSheet
+                      action={adminFindAndHelp}
+                      op="person.request_merge"
+                      userId={userId}
+                      trigger={{ label: 'Merge', icon: 'merge' }}
+                      title="Merge a duplicate into this account?"
+                      subject={displayName}
+                      field={{ kind: 'account', label: 'The duplicate — its email or ID (S89U-…)', name: 'other_account' }}
+                      reasons={PERSON_REASONS['person.request_merge']}
+                      happens={[
+                        'A second admin approves it on Approvals before anything moves.',
+                        'Then the duplicate’s host and co-host seats move to this account, and the duplicate is put on hold.',
+                      ]}
+                      doesNot={[
+                        'Orders, payments and receipts stay with the person who paid.',
+                        'An event this account already belongs to keeps this account’s own seat.',
+                      ]}
+                      told="The duplicate’s email is told once the merge runs."
+                      submit={{ label: 'Ask a second admin', icon: 'merge' }}
+                    />
                   }
                 />
               </>

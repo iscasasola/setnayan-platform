@@ -47,13 +47,19 @@ import type { ReactNode } from 'react';
  * editor's sub-pages, admin and vendor-dashboard spokes — the chevron walked you UP ONE LEVEL
  * and nothing else does; those climb one extra tap now. Putting a small arrow back on exactly
  * those pages is one prop, if the owner wants it.
+ *
+ * ── NO `shown` (owner 11 Dec 2026, again) ───────────────────────────────────────────────────
+ * A `shown` prop drew the h1 as a 30 px screen title (walkthrough 29 Nov). Six pages had turned it back on — Suppliers,
+ * Supplier contracts, Countdown Video, the supplier's Today and Service cards. The owner, pointing at "Suppliers":
+ * *"These Title/Headers are not needed anymore. they take up a row with no function?"* The prop is deleted, not
+ * defaulted: the h1 is screen-reader-only on every page, and whatever sat on the title row moved onto the next row
+ * that already existed. 🔒 app/_components/no-page-draws-a-big-title.test.ts
  */
 export function PageMasthead({
   title,
   titleNode,
   actions,
   id,
-  shown = false,
   className = '',
 }: {
   /** The page name. Prefer the page's own `metadata.title` string so the two cannot drift. */
@@ -66,18 +72,8 @@ export function PageMasthead({
   id?: string;
   /** Spacing for the strip. Ignored when there is no strip — an invisible h1 needs no margin. */
   className?: string;
-  /**
-   * 👁 DRAW THE TITLE (walkthrough 29 Nov 2026, pass 2 #14 — `/dashboard/[eventId]/contracts` had no visible name). For
-   * a page that is reached by a back row and carries no other heading, the same h1 is drawn as the ONE screen title
-   * (`text-sn-title`, 30 px / 700) instead of screen-reader-only. One h1 either way, never two.
-   */
-  shown?: boolean;
 }) {
-  const heading = shown ? (
-    <h1 id={id} className="text-sn-title text-ink" data-masthead-shown="">
-      {titleNode ?? title}
-    </h1>
-  ) : (
+  const heading = (
     <h1 id={id} className="sr-only">
       {titleNode ?? title}
     </h1>

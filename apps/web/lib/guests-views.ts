@@ -37,8 +37,12 @@ export function isGuestsMakerView(v: GuestsView): v is GuestsMakerView {
 /**
  * The Seat plan's own views inside Seats, carried as `seat=` — the 3D room (`3d`), the list of tables (`list`), and
  * the guests' map to their table (`map`, the Indoor Blueprint). Absent: the 2D plan.
+ *
+ * 📐 F · GUESTS | PLAN (owner 12 Dec 2026, "Approve F"; drawing PR #9007): `room` and `tables` open the Plan in Edit on
+ * that step. Where each one lands now is `planLanding` (`lib/seat-plan-steps.ts`); `list` is Guests, as List
+ * (`guestsLandingView` below).
  */
-export const SEAT_VIEWS = ['3d', 'list', 'map'] as const;
+export const SEAT_VIEWS = ['3d', 'list', 'map', 'room', 'tables'] as const;
 export type SeatView = (typeof SEAT_VIEWS)[number];
 
 export function parseSeatView(raw: string | null | undefined): SeatView | null {
@@ -52,6 +56,14 @@ export function parseSeatView(raw: string | null | undefined): SeatView | null {
 export function parseGuestsView(raw: string | null | undefined): GuestsView {
   if (raw === 'walk') return 'march';
   return raw && (GUESTS_VIEWS as readonly string[]).includes(raw) ? (raw as GuestsView) : 'list';
+}
+
+/**
+ * 📐 F (owner 12 Dec 2026, drawing PR #9007 Notes, "old links: every one still lands"): `?gview=seats&seat=list` and
+ * `/seating?view=list` open Guests, as List — the Plan's People look is Guests itself. Every other address keeps its view.
+ */
+export function guestsLandingView(view: GuestsView, seat: string | null | undefined): GuestsView {
+  return view === 'seats' && seat === 'list' ? 'list' : view;
 }
 
 /** A view of Guests — the List is the page's bare address; `seat` rides along on Seats only. */
@@ -92,18 +104,24 @@ export const SEAT_PAGES_MOVED_TO_SEATS = {
 } as const satisfies Record<string, SeatView | null>;
 
 /**
- * 🎚 THE TOP ROW — ONE MENU FOR THE PAGE AND ITS MODE (owner 2026-10-29, slice 2, confirmed ~18:35: *"Guests ▾ List·Map ·
- * Seats ▾ List·2D·3D · March"*; prototype v14 `renderTop` / `viewMenu`). Three segments; the SELECTED one (Guests or
- * Seats) carries a small ▾ that opens its modes. The four views above stay the addresses — this only groups them.
+ * 🎚 THE TOP ROW — GUESTS | PLAN (owner 12 Dec 2026, "Approve F", then "Can you place Guests icon and Plan icon";
+ * drawing PR #9007, `build-sessions/guests-headline-one-card-2026-12-12/`). Two equal halves: who (Guests, with its
+ * count) and where (the Plan). The word is "Plan", the address stays `gview=seats`. List · Map · March are one "Show as"
+ * choice in Show & sort, so March is no longer a place on this row; ⚙ holds settings only.
+ * 🔒 guests/the-top-row-is-guests-and-plan.test.ts
  */
-export const GUESTS_TOPS = ['guests', 'seats', 'march'] as const;
+export const GUESTS_TOPS = ['guests', 'plan'] as const;
 export type GuestsTop = (typeof GUESTS_TOPS)[number];
-export const GUESTS_TOP_LABEL: Readonly<Record<GuestsTop, string>> = { guests: 'Guests', seats: 'Seats', march: 'March' };
+export const GUESTS_TOP_LABEL: Readonly<Record<GuestsTop, string>> = { guests: 'Guests', plan: 'Plan' };
 
-/** Which segment a view sits under — List and Map are both Guests. */
+/** Which half a view sits under — List, Map and March are all Guests (who); Seats is the Plan (where). */
 export function topOfView(v: GuestsView): GuestsTop {
-  return v === 'seats' ? 'seats' : v === 'march' ? 'march' : 'guests';
+  return v === 'seats' ? 'plan' : 'guests';
 }
+
+/** 📐 F · "Show as": the three ways of looking at the same people, in Show & sort's top row. */
+export const GUESTS_SHOW_AS = ['list', 'map', 'march'] as const satisfies readonly GuestsView[];
+export type GuestsShowAs = (typeof GUESTS_SHOW_AS)[number];
 
 /** Seats' three modes in the menu (List · 2D · 3D). The guests' map to their table (`seat=map`) is the 2D family. */
 export const SEAT_MODES = ['list', '2d', '3d'] as const;
@@ -145,7 +163,7 @@ export function startsUnderTheRow(view: GuestsView, seatMode: SeatMode): boolean
 
 /** The pinned row's one menu: its words ("Guests · List", "Seats · 3D", "March"). */
 export function pinnedMenuWords(view: GuestsView, seatMode: SeatMode): string {
-  if (view === 'march') return GUESTS_TOP_LABEL.march;
-  if (view === 'seats') return `${GUESTS_TOP_LABEL.seats} · ${SEAT_MODE_LABEL[seatMode]}`;
+  if (view === 'march') return `${GUESTS_TOP_LABEL.guests} · ${GUESTS_VIEW_LABEL.march}`;
+  if (view === 'seats') return `${GUESTS_TOP_LABEL.plan} · ${SEAT_MODE_LABEL[seatMode]}`;
   return `${GUESTS_TOP_LABEL.guests} · ${GUESTS_VIEW_LABEL[view]}`;
 }

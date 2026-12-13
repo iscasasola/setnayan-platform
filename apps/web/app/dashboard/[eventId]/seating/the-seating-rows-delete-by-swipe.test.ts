@@ -32,7 +32,10 @@ test('1 · a seated guest: no red Remove — the row is the swipe, the same onRe
   assert.match(list, /const HOLD_MS = SEAT_HOLD_MS;/, 'the drag holds for a time of its own');
   assert.ok(SWIPE_HOLD_MS <= SEAT_HOLD_MS, 'the row would lift while the swipe still holds the finger');
   const ed = read('_components/seating-editor.tsx');
-  assert.match(ed, /const unseat = [\s\S]*?pushUndo\(\{[\s\S]*?back\.set\('table_id', tableId\);[\s\S]*?assignGuest\(back\)/, 'unseat has no Undo back to the chair');
+  // 10 Dec 2026 (owner: seat changes wait for Done, no Undo): the swipe's removal waits in the list; Discard puts it back.
+  const unseat = ed.slice(ed.indexOf('const unseat = '), ed.indexOf('const removeTables = '));
+  assert.match(unseat, /queueSeat\(\{/, 'a swiped removal writes before Done');
+  assert.doesNotMatch(unseat, /pushUndo\(|runGated\(/, 'a swiped removal writes at once, or has an Undo again');
 });
 
 test('2 · a table and a rule: their rows are the swipe — the same ask, then Undo', () => {

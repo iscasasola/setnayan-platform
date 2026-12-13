@@ -10,7 +10,9 @@
  *   4 · the spend and the photo row stay one atomic RPC: the countdown door records through `recordSeatCapture` and
  *       never writes `papic_photos` or reserves credits itself;
  *   5 · a gallery / library pick spends 0: the countdown never uploads a photo already in its list or on Setnayan;
- *   6 · the spend is said before anything is sent; an unreadable balance is an error line, never "0" and never "free".
+ *   6 · the spend is said before anything is sent; an unreadable balance is an error line, never "0" and never "free";
+ *   7 · the price cap holds at 60 when two uploads land together at photo 59 (controller follow-up, 10 Dec 2026):
+ *       ranked after the write, exactly one of them pays the difference to the price without the countdown.
  *
  * Each property was sabotaged once and seen red before this shipped.
  */
@@ -28,7 +30,8 @@ import {
   papicCountdownPrice,
 } from './papic-cameras-pure';
 import { PAPIC_UPLOADS_CAMERA_INDEX, papicSeatCaptureSource } from './papic-cameras';
-import { countdownCreditsLine, countdownPhotoCost, countdownSpend } from './countdown-video-credits';
+import { countdownCreditsLine, countdownOverflowCharge, countdownPhotoCost, countdownSpend } from './countdown-video-credits';
+import { COUNTDOWN_PHOTOS_ASKED } from './countdown-video';
 import { countdownRefAllowed } from './countdown-video-photos';
 
 const WEB = join(__dirname, '..');
@@ -90,7 +93,7 @@ test('3 · the record prices through the one countdown step; the presign checks 
   // price is one step after it, on the price it gave.
   assert.match(
     record,
-    /papicSeatCaptureSource\(typeof seat\.seat_index === 'number' \? seat\.seat_index : null, addedByHand === true\),\s*\);\s*meterCost = papicCountdownPrice\(meterCost, kind === 'clip' \? 'clip' : 'photo', addedByHand === true, cleanKey\);/,
+    /papicSeatCaptureSource\(typeof seat\.seat_index === 'number' \? seat\.seat_index : null, addedByHand === true\),\s*\);\s*const priceWithoutCountdown = meterCost;\s*meterCost = papicCountdownPrice\(meterCost, kind === 'clip' \? 'clip' : 'photo', addedByHand === true, cleanKey\);/,
     'the record step no longer prices a countdown photo through papicCountdownPrice',
   );
   const presign = strip(code('app/api/upload/route.ts'));
@@ -147,4 +150,57 @@ test('6 · the spend is said first; a balance that could not be read is never 0 
   assert.doesNotMatch(countdownSpend(12, null).line, /free/i, 'an unread balance read as free');
   assert.ok(countdownSpend(12, null).ok, 'an unread balance blocks the couple — the server still decides each photo');
   assert.match(countdownCreditsLine(0), /You have 0\./, 'a real zero is said as zero');
+});
+
+test('7 · two uploads landing together at photo 59: exactly one pays the difference, never both, never none', () => {
+  const full = papicCaptureCost('photo', null, papicSeatCaptureSource(HOST_SEAT_INDEX, true));
+  const cheap = countdownPhotoCost();
+  assert.ok(full > cheap, 'the countdown price is no longer below the hand-upload price — nothing to cap');
+  // Inside the cap nothing more is charged; past it, the difference; a rank that could not be read charges nothing.
+  assert.equal(countdownOverflowCharge({ rank: COUNTDOWN_PHOTOS_ASKED, fullCost: full, chargedCost: cheap }), 0);
+  assert.equal(countdownOverflowCharge({ rank: COUNTDOWN_PHOTOS_ASKED + 1, fullCost: full, chargedCost: cheap }), full - cheap);
+  assert.equal(countdownOverflowCharge({ rank: null, fullCost: full, chargedCost: cheap }), 0);
+
+  // THE RACE, played out. 59 photos are recorded; two more both passed the before-the-spend count (59 < 60) and both
+  // wrote their rows at the countdown price. Each then ranks ITSELF (oldest first by created_at, ties by photo id) — the
+  // same rule `countdownPricedRank` asks of the database — and pays what `countdownOverflowCharge` says.
+  type Row = { id: string; at: number };
+  const earlier: Row[] = Array.from({ length: COUNTDOWN_PHOTOS_ASKED - 1 }, (_, i) => ({ id: `p${String(i).padStart(3, '0')}`, at: i }));
+  const rankOf = (rows: Row[], me: Row) => rows.filter((r) => r.at < me.at || (r.at === me.at && r.id <= me.id)).length;
+  for (const [a, b] of [
+    [{ id: 'xa', at: 100 }, { id: 'xb', at: 101 }],
+    [{ id: 'xb', at: 100 }, { id: 'xa', at: 100 }], // written in the same instant: the photo id decides
+  ] as [Row, Row][]) {
+    const all = [...earlier, a, b];
+    const paid = [a, b].map((me) => countdownOverflowCharge({ rank: rankOf(all, me), fullCost: full, chargedCost: cheap }));
+    assert.equal(paid.filter((x) => x > 0).length, 1, 'both or neither crossed the cap at the countdown price');
+    assert.equal(paid.reduce((n, x) => n + x, 0), full - cheap);
+  }
+  // And a rank only grows as rows become visible: one that saw fewer rows never charges more than the truth.
+  const a = { id: 'xa', at: 100 };
+  assert.ok(rankOf([...earlier, a], a) <= rankOf([...earlier, a, { id: 'xb', at: 99 }], a));
+});
+
+test('7 · the record step asks the cap again AFTER the row exists, and books the difference through the one reserve', () => {
+  const record = strip(code('app/papic/actions.ts'));
+  // Set only for a countdown-priced photo, to the price it would have paid without the countdown.
+  assert.match(record, /const priceWithoutCountdown = meterCost;\s*meterCost = papicCountdownPrice\(/);
+  assert.match(record, /if \(room !== 'open'\) \{[\s\S]{0,200}?\}\s*if \(priceWithoutCountdown > meterCost\) countdownFullCost = priceWithoutCountdown;/);
+  // After the record answered ok (the row exists), never before the spend.
+  const after = record.indexOf('await settleCountdownOverflow({');
+  assert.ok(after > record.indexOf("'papic_record_seat_capture'"), 'the cap is asked before the row exists');
+  assert.ok(after > record.indexOf('insertedPhotoId = result.photo_id ?? null;'), 'the cap is asked before the row exists');
+  assert.match(record, /if \(countdownFullCost !== null && insertedPhotoId\) \{\s*await settleCountdownOverflow\(\{\s*seatId: seat\.seat_id as string,\s*eventId: seat\.event_id as string,\s*photoId: insertedPhotoId,\s*fullCost: countdownFullCost,\s*chargedCost: meterCost,/);
+
+  const server = strip(code('lib/countdown-video-upload.server.ts'));
+  const settle = server.slice(server.indexOf('export async function settleCountdownOverflow('));
+  assert.match(settle, /const rank = await countdownPricedRank\(args\.eventId, args\.photoId\);/);
+  assert.match(settle, /countdownOverflowCharge\(\{ rank, fullCost: args\.fullCost, chargedCost: args\.chargedCost \}\)/);
+  assert.match(settle, /createAdminClient\(\)\.rpc\('papic_reserve_capture_split', \{\s*p_seat_id: args\.seatId,\s*p_event_id: args\.eventId,\s*p_cost: extra,/);
+  // The rank is the rule the race test above plays: oldest first by created_at, ties broken by photo id, counts only.
+  const rank = server.slice(server.indexOf('export async function countdownPricedRank('), server.indexOf('export type CountdownOverflowOutcome'));
+  assert.match(rank, /priced\(\)\.lt\('created_at', at\)/);
+  assert.match(rank, /priced\(\)\.eq\('created_at', at\)\.lte\('photo_id', photoId\)/);
+  assert.match(rank, /\.select\('photo_id', \{ count: 'exact', head: true \}\)/);
+  assert.match(rank, /return before\.count \+ tied\.count;/);
 });

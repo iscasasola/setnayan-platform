@@ -7,8 +7,9 @@ import { pinOf, type LatLng } from '@/lib/mall-card';
  * (`lib/mall-card.ts` `nearestKm`). The HQ pin (`vendor_profiles.hq_latitude/longitude`) is already read by every
  * surface that draws the card; this adds the shop's branches (`vendor_branches.branch_latitude/longitude`).
  *
- * A branch counts while it is not cancelled AND is either included in the plan or has a live paid subscription — the
- * same two ways `lib/vendor-branches.ts` says a branch is open. Only the pin crosses: no label, no address.
+ * A branch counts while it is ACCEPTED (owner 8 Dec 2026: papers first), not cancelled, AND is either included in the
+ * plan or has a live paid subscription — the ways `lib/vendor-branches.ts` says a branch is open. Only the pin
+ * crosses: no label, no address.
  *
  * Fails SOFT to "no branches": the HQ still gives a distance, and a missing branch only ever makes the number larger,
  * never invents one.
@@ -24,6 +25,7 @@ export async function readBranchPins(
     .from('vendor_branches')
     .select('parent_vendor_profile_id, branch_latitude, branch_longitude, included_in_plan, branch_subscription_active')
     .in('parent_vendor_profile_id', ids)
+    .eq('review_state', 'accepted')
     .is('cancelled_at', null)
     .not('branch_latitude', 'is', null);
   if (error || !Array.isArray(data)) {

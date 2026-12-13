@@ -104,7 +104,10 @@ test('4 · every ‹ on the group page returns in place, and falls back to the m
   // Both ‹s — the group's own and a one-tap view's — are GroupBack; none is drawn by hand beside it.
   // Since the chatroom (#7009, 2026-10-28) the group itself is GroupChatroom, which draws its own ‹ People; the page's
   // one GroupBack is a one-tap view's ‹ to its group. Both must return in place.
-  assert.equal((page.match(/<GroupBack\b/g) ?? []).length, 1, 'the group page draws a ‹ that is not GroupBack');
+  // A second GroupBack is the refused-read page (walk 8 Dec 2026, F6): it has no group to return to, so it falls back to
+  // the map's home. Any ‹ drawn by hand is caught by the ArrowLeft check below.
+  assert.equal((page.match(/<GroupBack\b/g) ?? []).length, 2, 'the group page draws a ‹ that is not GroupBack');
+  assert.match(page, /<GroupBack href=\{GROUP_HOME\.href\} label=\{GROUP_HOME\.label\} \/>/, 'the refused-read page lost its way back');
   const room = read(GROUP_ROOM);
   assert.match(room, /<ReturnInPlace>\s*<Link\b[^>]*href=\{backHref\}[\s\S]*?<\/Link>\s*<\/ReturnInPlace>/, 'the chatroom ‹ People lost ReturnInPlace — it jumps to People › Groups again');
   assert.match(page, /backHref=\{GROUP_HOME\.href\}/, 'the chatroom ‹ no longer falls back to the map\'s home');

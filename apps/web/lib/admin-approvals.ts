@@ -63,7 +63,17 @@ export type ApprovalActionType =
   // Owner 2026-11-13 ("Yes, add both") — what a supplier plan INCLUDES (vendor_plan_contents), changed "like a price".
   // Initiated from /admin/pricing?tab=plan-contents, confirmed by a second admin. Never in the picker. target_id
   // carries `<plan>:<key>`; the new number rides in the payload.
-  | 'approve_plan_contents_change';
+  | 'approve_plan_contents_change'
+  // Two-step sign-in plan #8879 § 4.1 (owner GO 12 Dec 2026) — resetting an ADMIN's two-step sign-in (a lost
+  // phone). Opened from Admin › Accounts › the person ⋯ › Reset two-step sign-in when the person is an admin; a
+  // non-admin is reset by one admin at once. Never in the picker. target_user_id = the admin; the rationale is what
+  // was checked (plan Q6). The dispatcher removes the factors and signs them out (lib/auth/two-step-reset.server.ts).
+  | 'reset_admin_two_step'
+  // Owner 2026-12-11 (ADMIN FIND AND HELP ANYONE, ruling 11) — merge a duplicate person account into the one kept.
+  // Filed from the person record (`person.request_merge`, lib/admin-help/person.server.ts), approved by a DIFFERENT
+  // admin here. Never in the picker. target_user_id = the duplicate (it is put on hold); payload.keeper_user_id = the
+  // account that keeps the seats.
+  | 'approve_account_merge';
 
 /**
  * Display labels for action types that are NOT in the manual picker
@@ -81,6 +91,8 @@ const NON_PICKER_ACTION_LABEL: Record<string, string> = {
   approve_retail_price_change: 'Change what a customer pays for a SKU (money)',
   grant_admin_escalated: 'Give an admin the Escalated level',
   approve_plan_contents_change: 'Change what a supplier plan includes',
+  reset_admin_two_step: "Reset an admin's two-step sign-in",
+  approve_account_merge: 'Merge a duplicate account',
 };
 
 export type ApprovalActionMeta = {

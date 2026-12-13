@@ -356,7 +356,7 @@ export function MakerRevealPicker({
       How your Event Hub opens for a guest — once, before the page. Your {themeName} theme dresses it
       {dressing ? `: ${dressing.charAt(0).toLowerCase()}${dressing.slice(1)}.` : '.'}
       {!ownsPro && !storeShell && openings.length > 0
-        ? ' Every opening is part of Event Pro — try one here; guests see it after you Apply with Pro.'
+        ? ' Every opening is part of Event Pro — try one here; guests see it after you tap Done with Pro.'
         : null}
     </InfoTip>
   );
@@ -404,7 +404,7 @@ export function MakerRevealPicker({
       {part === 'all' ? choices : null}
       {drafted ? (
         <p className="text-[12px] font-semibold text-terracotta-700" data-made-once-drafted="">
-          In your draft — guests see it after you Apply.
+          In your draft — guests see it after you tap Done.
         </p>
       ) : null}
       {effective !== 'none' ? (
@@ -452,7 +452,7 @@ export function MakerRevealPicker({
         </div>
         {stagesDrafted ? (
           <p className="text-[12px] font-semibold text-terracotta-700" data-made-once-drafted="">
-            In your draft — guests see it after you Apply.
+            In your draft — guests see it after you tap Done.
           </p>
         ) : null}
       </fieldset>
@@ -539,7 +539,7 @@ function FineTune({
       />
       {drafted ? (
         <p className="text-[12px] font-semibold text-terracotta-700" data-made-once-drafted="">
-          In your draft — guests see it after you Apply.
+          In your draft — guests see it after you tap Done.
         </p>
       ) : null}
     </fieldset>

@@ -48,6 +48,7 @@ import {
 import { mergeStoryWords, storyStr as str } from '@/lib/love-story-words';
 import { applyMomentIntent } from '@/lib/love-story-moment-intent';
 import { recordFirstRunStepAfter } from '@/lib/first-run-steps.server';
+import { momentHasWords } from '@/lib/first-run-path';
 
 /* The questions' caps, the timeline rows and the merge live in
    `lib/love-story-words.ts` — ONE reading, shared with the Maker's instant
@@ -167,7 +168,10 @@ export async function loveStoryMomentAction(eventId: string, formData: FormData)
   const user = await getCurrentUser();
   if (!user) redirect('/login');
   const back = `/dashboard/${eventId}/website/our-story`;
-  const fail = (msg: string): never => redirect(`${back}?error=${encodeURIComponent(msg)}`);
+  /* 🧭 The guided first login's Love Story (`?run=1`) comes back to the same page — never through the Maker's door,
+     where the run's last stop could not see the kept moment. */
+  const runQ = formData.get('run') === '1' ? 'run=1&' : '';
+  const fail = (msg: string): never => redirect(`${back}?${runQ}error=${encodeURIComponent(msg)}`);
 
   const intentRaw = String(formData.get('intent') ?? '');
   if (!(MOMENT_INTENTS as readonly string[]).includes(intentRaw)) fail('That did not save. Please try again.');
@@ -244,7 +248,7 @@ export async function loveStoryMomentAction(eventId: string, formData: FormData)
     drafting || (await eventHubPartActive(await eventEntitlementClient(eventId), eventId, 'photos'));
   const refusal = momentCapRefusal({ before, after, ownsPro });
   if (refusal === 'max') return fail('Your story holds 100 moments — the most one Event Hub can show.');
-  if (refusal) redirect(`${back}?pro=${refusal === 'photos_pro' ? 'photos' : 'stories'}`);
+  if (refusal) redirect(`${back}?${runQ}pro=${refusal === 'photos_pro' ? 'photos' : 'stories'}`);
 
   // ── NEW PHOTOS ARE SCREENED BEFORE THEY ARE WRITTEN (fail-closed) ─────────
   const held = new Set(before.flatMap((m) => m.media ?? []));
@@ -266,13 +270,17 @@ export async function loveStoryMomentAction(eventId: string, formData: FormData)
 
   // The ONE place the moments are written — the draft and the live row get the same value.
   const nextStory = { ...existing, moments: storableMoments(after) };
+  /* 👣 First-run step record (lib/first-run-steps.ts): the first moment kept WITH WORDS (a year alone is not one —
+     `momentHasWords`). After the response, never in the way of the save. */
+  const keptWithWords = Boolean(touched && (intent === 'add' || intent === 'edit') && momentHasWords(touched));
 
   if (drafting) {
+    if (keptWithWords) recordFirstRunStepAfter(user, { step: 'love_story_saved', eventId });
     return draftEventsAndReturn(
       eventId,
       { love_story: nextStory },
       formData,
-      `${back}?saved=1&drafted=1${slotted}`,
+      `${back}?${runQ}saved=1&drafted=1${slotted}`,
     );
   }
 
@@ -288,6 +296,7 @@ export async function loveStoryMomentAction(eventId: string, formData: FormData)
   revalidatePath(back);
   revalidatePath(`/dashboard/${eventId}/website`);
   revalidateGuestSite(saved.slug);
+  if (keptWithWords) recordFirstRunStepAfter(user, { step: 'love_story_saved', eventId });
 
-  redirect(`${back}?saved=1${slotted}`);
+  redirect(`${back}?${runQ}saved=1${slotted}`);
 }

@@ -33,7 +33,7 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Check, Info, TriangleAlert, X } from 'lucide-react';
 import { QUICK_MS } from '@/lib/motion-table';
-import { PEEK_TOAST_MOTION, PEEK_TOAST_PILL, PEEK_TOAST_TONE, PEEK_TOAST_WORDS, type PeekToastTone } from './peek-toast';
+import { PEEK_TOAST_MOTION, PEEK_TOAST_PILL, PEEK_TOAST_TONE, peekToastWords, type PeekToastTone } from './peek-toast';
 
 type ToastVariant = 'success' | 'error' | 'info';
 type ToastItem = { id: number; variant: ToastVariant; message: string; leaving?: boolean };
@@ -114,7 +114,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               className={`${PEEK_TOAST_MOTION} ${PEEK_TOAST_PILL} ${PEEK_TOAST_TONE[tone]} pointer-events-auto !pl-[18px] !pr-1`}
             >
               <Icon aria-hidden className="h-[18px] w-[18px] flex-none" strokeWidth={2.4} />
-              <span className={PEEK_TOAST_WORDS}>{message}</span>
+              <span className={peekToastWords(tone)}>{message}</span>
               <button
                 type="button"
                 onClick={() => dismiss(id)}

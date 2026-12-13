@@ -11,6 +11,7 @@ import { tilesShown, type ThemeTile } from '@/lib/maker-theme-tiles';
 import { themeColours } from '@/lib/theme-colours';
 import { THEME_SET_PIECES, THEME_SET_PIECE_LABEL, liveThemeSetSources, themeUseLabel, type ThemeSetLabDoors, type ThemeSetPiece, type ThemeSetSources } from '@/lib/theme-set';
 import { MOVE_MS, RISE_MS_STANDARD } from '@/lib/motion-table';
+import { StillOverSwatch } from '@/components/still-over-swatch';
 import { ThemePickContext } from './theme-pick-context';
 
 /**
@@ -216,6 +217,9 @@ export function ThemeSetBody() {
   );
 }
 
+/** A theme card is `w-24` (96 px) wide — its picture is fetched at that width. */
+const CARD_SIZES = '96px';
+
 /** ◆ on a Pro theme a couple may still try and pick (information, never a lock); nothing in the app-store shell. */
 function ProMark({ tier, ownsPro, storeShell }: { tier: ThemeTile['tier']; ownsPro: boolean; storeShell: boolean }) {
   if (tier !== 'pro') return null;
@@ -252,7 +256,7 @@ export function ThemeSetCards({
         <InfoTip label="Theme" align="start">
           One theme dresses your whole Event Hub — every stage, page and guest bar — and the RSVP sheet, the digital
           ticket and every print. Tap a theme to see it on all of them; nothing changes until you use it. It goes into your
-          draft: Undo steps it back, Apply puts it live.
+          draft: Done puts it live, and Discard changes takes it back.
         </InfoTip>
       </div>
       <ul aria-label="Themes" className="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-1">
@@ -273,9 +277,12 @@ export function ThemeSetCards({
                 /* The theme's own paper — product data from the one registry, shown until its picture draws. */
                 style={paper ? { backgroundColor: paper } : undefined}
               >
+                {/* 🖼 Never a broken picture (owner 11 Dec 2026: *"no broken images please"*): the picture is laid over the
+                    theme's own paper and is removed if it fails — the paper stays. Fetched at the card's drawn width
+                    (`CARD_SIZES`), never the whole-page still; the tried and the picked load first, the rest as they
+                    scroll in. */}
                 {poster ? (
-                  // eslint-disable-next-line @next/next/no-img-element -- the theme's own picture, already on the public media bucket
-                  <img src={poster} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
+                  <StillOverSwatch src={poster} swatch={paper ?? 'transparent'} sizes={CARD_SIZES} loading={on || t.id === pick.picked ? 'eager' : 'lazy'} />
                 ) : null}
                 {t.id === pick.picked ? (
                   <span className="absolute left-1 top-1 inline-flex h-5 w-5 items-center justify-center rounded-full bg-ink text-cream">
@@ -283,7 +290,7 @@ export function ThemeSetCards({
                   </span>
                 ) : null}
               </button>
-              <span className={`mt-1 flex items-center gap-1 text-sn-12 ${on ? 'font-semibold text-terracotta' : 'text-ink/70'}`}>
+              <span className={`mt-1 flex items-center gap-1 text-sn-sm ${on ? 'font-semibold text-terracotta' : 'text-ink/70'}`}>
                 <span className="truncate">{t.name}</span>
                 <ProMark tier={t.tier} ownsPro={ownsPro} storeShell={storeShell} />
               </span>
@@ -294,7 +301,7 @@ export function ThemeSetCards({
       <div className="flex flex-wrap items-center gap-2">
         <ActionButton tone="neutral" icon={RotateCcw} label="Play again" onClick={set.replay} data-theme-set-replay="" />
         {isTheirs ? (
-          <span className="inline-flex min-h-11 items-center gap-1.5 text-sn-13 font-semibold text-ink/70" data-theme-set-theirs="">
+          <span className="inline-flex min-h-11 items-center gap-1.5 text-sn-md font-semibold text-ink/70" data-theme-set-theirs="">
             <Check aria-hidden className="h-4 w-4" strokeWidth={2} />
             Your theme
           </span>
@@ -311,7 +318,7 @@ export function ThemeSetCards({
         ) : null}
       </div>
       {pick.error ? (
-        <p role="alert" className="text-sn-12 text-danger-700">
+        <p role="alert" className="text-sn-sm text-danger-700">
           {pick.error}
         </p>
       ) : null}

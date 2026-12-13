@@ -133,6 +133,14 @@ const STAFF_OR_SHOP_OWN_TREES: ReadonlyArray<{ prefix: string; why: string }> = 
       'by app/dev/open-shop-lab/the-lab-never-ships.test.ts). Never a couple\'s or the public\'s page.',
   },
   {
+    prefix: 'app/dev/branch-requests-lab/',
+    why:
+      "The branch requests' dev lab (owner 8 Dec 2026, papers first) — it draws the shop's OWN Where you work card and " +
+      "the admin's OWN Branch requests (from /admin/verify, whose actions reach a shop's papers) from fixtures, and " +
+      'refuses to render in production (`notFound()`, pinned by app/dev/branch-requests-lab/the-lab-never-ships.test.ts). ' +
+      'Never a couple\'s or the public\'s page.',
+  },
+  {
     prefix: 'app/dev/spotlight-lab/',
     why:
       "The spotlight tours' dev lab — it draws the supplier's OWN Today and Customers through " +
@@ -337,6 +345,28 @@ const BOOKED_HANDOFF_BILL: ReadonlyMap<string, { count: number; why: string; gat
 ]);
 
 const SHOP_CONTACT_READ_BILL: ReadonlyMap<string, { count: number; why: string }> = new Map([
+  [
+    'lib/admin-help/supplier.server.ts',
+    {
+      count: 2,
+      why:
+        'Staff only. It is in the scanned set because the admin View-as bar (owner 11 Dec 2026, ruling 26), drawn on the ' +
+        'event dashboard ONLY for an admin\'s own support seat, posts its End to the admin find-and-help dispatcher ' +
+        '(app/admin/find-and-help-actions.ts), which also routes the supplier ops. The reads are the shop\'s email/phone ' +
+        'for the admin supplier record\'s Edit details (ruling 15), server-side behind requireAdminAction, never returned ' +
+        'to a couple or public page.',
+    },
+  ],
+  [
+    'lib/verification-checks-server.ts',
+    {
+      count: 1,
+      why:
+        'Staff only, reached by the same edge as lib/admin-help/supplier.server.ts above: that file\'s "Run the checks ' +
+        'again" (ruling 18) runs lib/auto-verify.server.ts, whose duplicate check compares the shop\'s contact with other ' +
+        'shops server-side. Nothing it reads is returned to a couple or public page.',
+    },
+  ],
   [
     'app/admin/fraud/actions.ts',
     {

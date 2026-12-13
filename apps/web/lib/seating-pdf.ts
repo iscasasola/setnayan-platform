@@ -25,6 +25,7 @@ import {
   doorCentreM,
   doorWidthM,
   floorPieceOf,
+  relayJoinedSets,
   sectionBounds,
   tunnelPlaceOf,
   venueRoomsOf,
@@ -369,10 +370,13 @@ export async function buildSeatingPdf(input: SeatingPdfInput): Promise<Uint8Arra
   const room = roomBoxM(floorPlan);
   const sized = !room.isDefault;
   const pct = (xPct: number, yPct: number) => ({ x: (xPct / 100) * room.w, y: (yPct / 100) * room.d });
+  // 🐍 A serpentine saved apart (its room changed size after it was laid) prints welded, as the editor draws it.
+  const relaid = relayJoinedSets(tables, room, sized);
   const tablePct = (t: EventTableRow, i: number) =>
-    t.x_pos !== null && t.y_pos !== null
+    relaid[t.table_id] ??
+    (t.x_pos !== null && t.y_pos !== null
       ? { x: Number(t.x_pos), y: Number(t.y_pos) }
-      : defaultTablePosition(i, tables.length, !sized);
+      : defaultTablePosition(i, tables.length, !sized));
   const geos = tables.map((t) => {
     const g = tableGeometry(shapeHintFor(t.table_type), t.capacity, t.link_group_id != null, parseSerpentineSides(t.serpentine_sides));
     const mPerPx = M_PER_PX; // 📏 the one scale: a chair prints one size at every table

@@ -931,150 +931,159 @@ function ToolItem({ d, toolKey }: { d: StoreData; toolKey: string }) {
       <div data-store-item-tags="">
         <TagChips tags={tags} max={6} />
       </div>
-      <Card data="tool-head">
-        <div className="flex items-start gap-3">
-          <ToolArt toolKey={tool.key} />
-          <div className="min-w-0">{head}</div>
-        </div>
-      </Card>
-      {sub ? (
-        // 💳 The card row (frames 7, 8): which card, what happens next, and Change (renewing) or Remove (renewal off).
-        <div className="sn-frame mt-3 flex items-center gap-3 px-4 py-3" data-store-card="">
-          <span className="min-w-0 flex-1">
-            <b className="block text-sn-lg font-semibold leading-tight text-ink">{sub.card}</b>
-            <span className="block text-sn-md text-[color:var(--m-slate-2)]">{sub.autoRenew ? `Next charge ${runsTo}` : 'Not charged again'}</span>
-          </span>
-          {sub.autoRenew ? (
-            <MakerCardChange tool={tool.key} rail={rail} label="Change" />
-          ) : (
-            <StoreOp op="card" fields={{ act: 'remove', tool: tool.key }} tone="neutral" quiet icon={<MinusCircle aria-hidden strokeWidth={1.8} />} label="Remove" data="maker-card-remove" />
-          )}
-        </div>
-      ) : null}
-      <div className="mt-4 flex [&>*]:w-full" data-store-buy="">
-        {declined && cardSub ? (
-          // 🔁 Three ways, at any point in grace or pause (frames 9, 10). 🍎 Web-only like every Toolkit price.
-          <span className="flex flex-wrap items-center gap-3" data-web-only="" data-store-declined-ways="">
-            <StoreOp op="card" fields={{ act: 'retry', tool: tool.key }} tone="brand" main icon={<ReceiptText aria-hidden strokeWidth={1.8} />} label="Try again" data="maker-renewal-retry" />
-            <MakerCardChange tool={tool.key} rail={rail} label="Use another card" />
-            <MakerKeepIt
-              tool={tool.key}
-              title={tool.title}
-              month={makerCatalogPriceWords(tool.key as MakerStoreTool, d.tools, php, false)}
-              year={typeof d.tools.yearPrices?.[tool.key as MakerStoreTool] === 'number' ? perPeriodWords(d.tools.yearPrices![tool.key as MakerStoreTool] as number, 'year', php) : null}
-              label="Pay another way"
-              quiet
-            />
-          </span>
-        ) : sub ? (
-          // One tap, no confirm (scope §4: reversible until the period end, so the house rule asks for none).
-          <span className="contents" data-web-only="">
-            {sub.autoRenew ? (
-              <StoreOp op="card" fields={{ act: 'off', tool: tool.key }} tone="neutral" quiet icon={<MinusCircle aria-hidden strokeWidth={1.8} />} label={TURN_OFF_RENEWAL_WORDS} data="maker-renewal-off" />
-            ) : (
-              <StoreOp op="card" fields={{ act: 'on', tool: tool.key }} tone="brand" main icon={<ReceiptText aria-hidden strokeWidth={1.8} />} label={TURN_ON_RENEWAL_WORDS} data="maker-renewal-on" />
-            )}
-          </span>
-        ) : (
-          button
-        )}
-      </div>
-      {/* 🛠 A maker in a paid term: pay the next month or year here (it starts when this one ends). No auto-renew. */}
-      {maker && s.kind === 'owned' && !s.trial && !sub && !declined ? (
-        <div className="mt-3" data-store-renew="">
-          {s.renewing ? (
-            <ToolChip tone="wait">Next period in review</ToolChip>
-          ) : (
-            <span className="flex flex-wrap items-center gap-3" data-web-only="">
-              {MAKER_PERIODS.map((period) => (
-                <StoreOp key={period} op="buy" fields={{ tool: tool.key, period }} tone="neutral" icon={<ReceiptText aria-hidden strokeWidth={1.8} />} label={MAKER_RENEW_WORDS[period]} />
-              ))}
-            </span>
-          )}
-        </div>
-      ) : null}
-      <ItemStrip cells={[{ k: 'Price', v: isMakerStoreTool(tool.key) ? makerCatalogPriceWords(tool.key, d.tools, php, false) : priceWord(s) }, { k: 'Works in', v: tool.shelves.map((p) => WIDGET_SHELF_WORD[p]).join(' · ') }, { k: 'For', v: forWord(tags) }]} />
-      <ToolSection label="What it adds to your shop" data="store-adds">
-        <ul className="sn-frame px-4 py-1">
-          {addsOf(tool.key, tool.line).map((x) => (
-            <Line key={x.title} {...x} />
-          ))}
-          {/* ⚖ Backed: DECISION_LOG 2026-11-23 "APP STORE FREE LIST — APPROVED" ("LOCKED: free forever = …"). */}
-          {!paid ? <Line icon={<Plus aria-hidden className="h-4 w-4" strokeWidth={2} />} title="Free forever" line="Every free widget is yours to keep." /> : null}
-        </ul>
-      </ToolSection>
-      {/* 📍 Where it works (v19): each place with an Open to its home, in every state. */}
-      <ToolSection label="Where it works" data="store-where">
-        <ul className="sn-frame px-4 py-1">
-          {widgetPlaces(tool).map((p) => (
-            <li key={p.key} className="flex items-center gap-3 py-2.5" data-store-place={p.key}>
+      {/* 🃏 From 640 px the card sits at 400 px and the rest beside it (board 6, "Rail, the card at 400 px, the rest beside it"). */}
+      <div className="sm:grid sm:grid-cols-[400px_minmax(0,1fr)] sm:items-start sm:gap-sn-5" data-store-item-cols="">
+        <div className="min-w-0">
+          <Card data="tool-head">
+            <div className="flex items-start gap-3">
+              <ToolArt toolKey={tool.key} />
+              <div className="min-w-0">{head}</div>
+            </div>
+            {/* 🃏 Phase 8, board 6 ("The same card in the supplier colours: the art, the price words, the button"): the one
+                way to pay sits INSIDE the card, under its price words. */}
+            <div className="mt-4 flex [&>*]:w-full" data-store-buy="">
+              {declined && cardSub ? (
+                // 🔁 Three ways, at any point in grace or pause (frames 9, 10). 🍎 Web-only like every Toolkit price.
+                <span className="flex flex-wrap items-center gap-3" data-web-only="" data-store-declined-ways="">
+                  <StoreOp op="card" fields={{ act: 'retry', tool: tool.key }} tone="brand" main icon={<ReceiptText aria-hidden strokeWidth={1.8} />} label="Try again" data="maker-renewal-retry" />
+                  <MakerCardChange tool={tool.key} rail={rail} label="Use another card" />
+                  <MakerKeepIt
+                    tool={tool.key}
+                    title={tool.title}
+                    month={makerCatalogPriceWords(tool.key as MakerStoreTool, d.tools, php, false)}
+                    year={typeof d.tools.yearPrices?.[tool.key as MakerStoreTool] === 'number' ? perPeriodWords(d.tools.yearPrices![tool.key as MakerStoreTool] as number, 'year', php) : null}
+                    label="Pay another way"
+                    quiet
+                  />
+                </span>
+              ) : sub ? (
+                // One tap, no confirm (scope §4: reversible until the period end, so the house rule asks for none).
+                <span className="contents" data-web-only="">
+                  {sub.autoRenew ? (
+                    <StoreOp op="card" fields={{ act: 'off', tool: tool.key }} tone="neutral" quiet icon={<MinusCircle aria-hidden strokeWidth={1.8} />} label={TURN_OFF_RENEWAL_WORDS} data="maker-renewal-off" />
+                  ) : (
+                    <StoreOp op="card" fields={{ act: 'on', tool: tool.key }} tone="brand" main icon={<ReceiptText aria-hidden strokeWidth={1.8} />} label={TURN_ON_RENEWAL_WORDS} data="maker-renewal-on" />
+                  )}
+                </span>
+              ) : (
+                button
+              )}
+            </div>
+            {/* 🛠 A maker in a paid term: pay the next month or year here (it starts when this one ends). No auto-renew. */}
+            {maker && s.kind === 'owned' && !s.trial && !sub && !declined ? (
+              <div className="mt-3" data-store-renew="">
+                {s.renewing ? (
+                  <ToolChip tone="wait">Next period in review</ToolChip>
+                ) : (
+                  <span className="flex flex-wrap items-center gap-3" data-web-only="">
+                    {MAKER_PERIODS.map((period) => (
+                      <StoreOp key={period} op="buy" fields={{ tool: tool.key, period }} tone="neutral" icon={<ReceiptText aria-hidden strokeWidth={1.8} />} label={MAKER_RENEW_WORDS[period]} />
+                    ))}
+                  </span>
+                )}
+              </div>
+            ) : null}
+          </Card>
+          {sub ? (
+            // 💳 The card row (frames 7, 8): which card, what happens next, and Change (renewing) or Remove (renewal off).
+            <div className="sn-frame mt-3 flex items-center gap-3 px-4 py-3" data-store-card="">
               <span className="min-w-0 flex-1">
-                <b className="block text-sn-lg font-semibold leading-tight text-ink">{p.place}</b>
-                <span className="block text-sn-md leading-snug text-[color:var(--m-slate-2)]">{p.line}</span>
+                <b className="block text-sn-lg font-semibold leading-tight text-ink">{sub.card}</b>
+                <span className="block text-sn-md text-[color:var(--m-slate-2)]">{sub.autoRenew ? `Next charge ${runsTo}` : 'Not charged again'}</span>
               </span>
-              <Link href={p.href} className="sn-press inline-flex min-h-11 flex-none items-center gap-0.5 text-sn-base font-semibold text-[rgb(var(--color-link))]" data-store-place-open={p.key}>
-                Open
-                <ChevronRight aria-hidden className="h-4 w-4" strokeWidth={2} />
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </ToolSection>
-      {/* 📘 How to use it — the widget's guide (owner 23 Nov, "guides only"). `#guide` is its address: the tool's panel
-          in Your tools opens it here. */}
-      <div id="guide" className="scroll-mt-20">
-        <ToolSection label="How to use it" data="store-guide">
-          <WidgetGuideSteps guide={WIDGET_GUIDES[tool.key]} />
-        </ToolSection>
+              {sub.autoRenew ? (
+                <MakerCardChange tool={tool.key} rail={rail} label="Change" />
+              ) : (
+                <StoreOp op="card" fields={{ act: 'remove', tool: tool.key }} tone="neutral" quiet icon={<MinusCircle aria-hidden strokeWidth={1.8} />} label="Remove" data="maker-card-remove" />
+              )}
+            </div>
+          ) : null}
+          <ItemStrip cells={[{ k: 'Price', v: isMakerStoreTool(tool.key) ? makerCatalogPriceWords(tool.key, d.tools, php, false) : priceWord(s) }, { k: 'Works in', v: tool.shelves.map((p) => WIDGET_SHELF_WORD[p]).join(' · ') }, { k: 'For', v: forWord(tags) }]} />
+        </div>
+        <div className="min-w-0">
+          <ToolSection label="What it adds to your shop" data="store-adds">
+            <ul className="sn-frame px-4 py-1">
+              {addsOf(tool.key, tool.line).map((x) => (
+                <Line key={x.title} {...x} />
+              ))}
+              {/* ⚖ Backed: DECISION_LOG 2026-11-23 "APP STORE FREE LIST — APPROVED" ("LOCKED: free forever = …"). */}
+              {!paid ? <Line icon={<Plus aria-hidden className="h-4 w-4" strokeWidth={2} />} title="Free forever" line="Every free widget is yours to keep." /> : null}
+            </ul>
+          </ToolSection>
+          <ToolSection label="Information" data="store-info">
+            <InfoTable
+              rows={[
+                { k: 'Price', v: isMakerStoreTool(tool.key) ? withTrialWords(trialOpen && !declined, makerCatalogPriceWords(tool.key, d.tools, php, true)) : s.kind === 'buy' ? `${php(s.price)} one-time` : priceWord(s) },
+                ...(trialRuns ? [{ k: 'Status', v: `Free trial to ${trialDayWords(trialRuns)}` }] : []),
+                ...(declined && cardSub
+                  ? [
+                      { k: 'Status', v: grace ? `Open to ${manilaDayWords(grace)}, payment needed` : cardSub.renewingFrom ? `Paused since ${manilaDayWords(new Date(Date.parse(cardSub.renewingFrom) + MAKER_GRACE_DAYS * 86_400_000).toISOString())}` : 'Paused' },
+                      { k: 'Renewal', v: tries.length > 1 ? `${cardSub.card}, declined ${tries.length} times` : `${cardSub.card}, declined ${lastTry}` },
+                    ]
+                  : []),
+                ...(sub
+                  ? [
+                      { k: 'Status', v: sub.autoRenew ? `Paid to ${runsTo}` : `Paid to ${runsTo}, renewal off` },
+                      {
+                        k: 'Renewal',
+                        v: sub.autoRenew
+                          ? `${sub.card}, ${sub.period === 'year' ? 'yearly' : 'monthly'}. ${RENEWAL_POLICY_WORDS}`
+                          : sub.renewalOffAt
+                            ? `Off since ${manilaDayWords(sub.renewalOffAt)}`
+                            : 'Off',
+                      },
+                    ]
+                  : []),
+                ...(trialEnded && !declined ? [{ k: 'Status', v: `Paused since ${trialDayWords(trialEnded)}` }, { k: 'Free trial', v: `Used ${trialSpanWords(trialEnded)}` }] : []),
+                ...(sub || declined
+                  ? []
+                  : [
+                      {
+                        k: trialOpen || trialRuns ? 'After' : 'Renewal',
+                        v:
+                          trialOpen || trialRuns
+                            ? rail.open
+                              ? 'Pay by card (renews by itself) or by GCash or BDO (you pay each time)'
+                              : 'Pay monthly or yearly to keep it, by GCash or BDO'
+                            : maker
+                              ? 'You pay each month or year; nothing renews by itself'
+                              : paid
+                                ? 'None — paid once'
+                                : 'None — free',
+                      },
+                    ]),
+                { k: 'Suggested for', v: tags.length ? tags.map((t) => t.label).join(', ') : forWord(tags) },
+                ...(statusWord(a) && !trialRuns && !sub && !declined ? [{ k: 'Status', v: statusWord(a)! }] : []),
+              ]}
+            />
+          </ToolSection>
+          {/* 📍 Where it works (v19): each place with an Open to its home, in every state. */}
+          <ToolSection label="Where it works" data="store-where">
+            <ul className="sn-frame px-4 py-1">
+              {widgetPlaces(tool).map((p) => (
+                <li key={p.key} className="flex items-center gap-3 py-2.5" data-store-place={p.key}>
+                  <span className="min-w-0 flex-1">
+                    <b className="block text-sn-lg font-semibold leading-tight text-ink">{p.place}</b>
+                    <span className="block text-sn-md leading-snug text-[color:var(--m-slate-2)]">{p.line}</span>
+                  </span>
+                  <Link href={p.href} className="sn-press inline-flex min-h-11 flex-none items-center gap-0.5 text-sn-base font-semibold text-[rgb(var(--color-link))]" data-store-place-open={p.key}>
+                    Open
+                    <ChevronRight aria-hidden className="h-4 w-4" strokeWidth={2} />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </ToolSection>
+          {/* 📘 How to use it — the widget's guide (owner 23 Nov, "guides only"). `#guide` is its address: the tool's panel
+              in Your tools opens it here. */}
+          <div id="guide" className="scroll-mt-20">
+            <ToolSection label="How to use it" data="store-guide">
+              <WidgetGuideSteps guide={WIDGET_GUIDES[tool.key]} />
+            </ToolSection>
+          </div>
+          {maker ? <MakerReceipts receipts={d.tools.receipts?.[tool.key as MakerStoreTool] ?? []} /> : null}
+        </div>
       </div>
-      <ToolSection label="Information" data="store-info">
-        <InfoTable
-          rows={[
-            { k: 'Price', v: isMakerStoreTool(tool.key) ? withTrialWords(trialOpen && !declined, makerCatalogPriceWords(tool.key, d.tools, php, true)) : s.kind === 'buy' ? `${php(s.price)} one-time` : priceWord(s) },
-            ...(trialRuns ? [{ k: 'Status', v: `Free trial to ${trialDayWords(trialRuns)}` }] : []),
-            ...(declined && cardSub
-              ? [
-                  { k: 'Status', v: grace ? `Open to ${manilaDayWords(grace)}, payment needed` : cardSub.renewingFrom ? `Paused since ${manilaDayWords(new Date(Date.parse(cardSub.renewingFrom) + MAKER_GRACE_DAYS * 86_400_000).toISOString())}` : 'Paused' },
-                  { k: 'Renewal', v: tries.length > 1 ? `${cardSub.card}, declined ${tries.length} times` : `${cardSub.card}, declined ${lastTry}` },
-                ]
-              : []),
-            ...(sub
-              ? [
-                  { k: 'Status', v: sub.autoRenew ? `Paid to ${runsTo}` : `Paid to ${runsTo}, renewal off` },
-                  {
-                    k: 'Renewal',
-                    v: sub.autoRenew
-                      ? `${sub.card}, ${sub.period === 'year' ? 'yearly' : 'monthly'}. ${RENEWAL_POLICY_WORDS}`
-                      : sub.renewalOffAt
-                        ? `Off since ${manilaDayWords(sub.renewalOffAt)}`
-                        : 'Off',
-                  },
-                ]
-              : []),
-            ...(trialEnded && !declined ? [{ k: 'Status', v: `Paused since ${trialDayWords(trialEnded)}` }, { k: 'Free trial', v: `Used ${trialSpanWords(trialEnded)}` }] : []),
-            ...(sub || declined
-              ? []
-              : [
-                  {
-                    k: trialOpen || trialRuns ? 'After' : 'Renewal',
-                    v:
-                      trialOpen || trialRuns
-                        ? rail.open
-                          ? 'Pay by card (renews by itself) or by GCash or BDO (you pay each time)'
-                          : 'Pay monthly or yearly to keep it, by GCash or BDO'
-                        : maker
-                          ? 'You pay each month or year; nothing renews by itself'
-                          : paid
-                            ? 'None — paid once'
-                            : 'None — free',
-                  },
-                ]),
-            { k: 'Suggested for', v: tags.length ? tags.map((t) => t.label).join(', ') : forWord(tags) },
-            ...(statusWord(a) && !trialRuns && !sub && !declined ? [{ k: 'Status', v: statusWord(a)! }] : []),
-          ]}
-        />
-      </ToolSection>
-      {maker ? <MakerReceipts receipts={d.tools.receipts?.[tool.key as MakerStoreTool] ?? []} /> : null}
     </>
   );
 }

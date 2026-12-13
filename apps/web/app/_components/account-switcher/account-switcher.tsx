@@ -30,6 +30,7 @@ import {
 import type { SwitcherData } from './get-switcher-data';
 import { pictureFrameStyle } from '@/lib/picture-frame';
 import { useModalA11y } from '@/lib/use-modal-a11y';
+import { ReadFailedLine } from '@/app/_components/states/read-failed-line';
 import { newLabel, readSheetUnreadUrls, splitSheetUnread, type SheetUnread } from '@/lib/avatar-sheet-counts';
 // ⚡ Not from lib/account-jars: that module names `Buffer`, which ships the buffer polyfill to the browser.
 import { signOutAllAction } from '@/lib/account-sign-out-path';
@@ -396,6 +397,12 @@ export function SwitcherPanelBody({
           </span>
           <Tag>You</Tag>
         </Link>
+        {/* F1 (walk 8 Dec 2026): the account read failed — the cover above is the verified user's, and says no more. */}
+        {data.accountMeasured === false ? (
+          <div className="mt-2">
+            <ReadFailedLine what="your account" mark="account" />
+          </div>
+        ) : null}
       </div>
 
       {/* ── 2 · Switch to — every place this login can be, one card ── */}

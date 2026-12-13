@@ -32,39 +32,16 @@
  * typographic initials mark. Rejecting degrades the design; it never blanks a
  * page, and it never lets an untrusted mark render.
  *
- * ── HOW THIS LIST DIFFERS FROM THE WRITE-TIME ONE ──────────────────────────
- * The write-time list was authored against a *semi-trusted* producer (our own
- * vector engine / a vector API), so a few HTML-parser subtleties did not
- * matter there. They matter here, where the producer is an attacker:
- *
- *   1. EVENT-HANDLER SEPARATOR. The write-time rule is /\son[a-z]+\s*=/i —
- *      whitespace only. The HTML tokenizer re-enters "before attribute name"
- *      after `/` AND after a quoted attribute value, so BOTH of these parse
- *      `onload` as a live handler while sailing past a \s-only rule:
- *          <circle/onload=alert(1)>
- *          <circle fill="x"onload=alert(1)>
- *      The separator class here is [\s/"'] for exactly that reason.
- *
- *   2. NAMESPACED SPELLINGS. /<script/i does not match `<svg:script`. Every
- *      element rule here carries an optional `ns:` prefix.
- *
- *   3. HTML INTEGRATION POINTS. <desc>, <title> and <foreignObject> are the
- *      three points where the HTML parser resumes *HTML* parsing inside SVG.
- *      <foreignObject> was already blocked; <desc>/<title> were not, and they
- *      let an attacker reach plain-HTML sinks like <img onerror> — note
- *      /<image/i does NOT match `<img `. <desc>/<title> are left ALLOWED
- *      (a11y text; existing stored marks legitimately carry them) and the
- *      HTML sinks reachable through them are blocked individually instead:
- *      <img>, <a>, src=, formaction=, plus rules 1 and 2 above.
- *
- *   4. NUMERIC CHARACTER REFERENCES. `&#106;avascript:` style obfuscation.
- *      Neither engine emits `&#`, so it is rejected outright. Named entities
- *      (&amp; in a <text> mark) still pass.
- *
- *   5. DOCTYPE / ENTITY. sanitizeStudioSvg() tolerates a subset-free DOCTYPE
- *      because Illustrator exports one. That is a *write*-time affordance; a
- *      stored value has already been normalized, so a DOCTYPE surviving to
- *      read time means someone wrote around the server action. Rejected.
+ * ── AN ALLOWLIST, NOT A DENYLIST (11 Dec 2026) ─────────────────────────────
+ * Until 11 Dec this gate was a list of patterns to refuse. A list of bad things
+ * can always miss one, and two kinds of markup it did not name were found to
+ * pass. The gate is now `monogramSvgMarkupAllowed()` below: every element,
+ * attribute, character reference and inline-style property must be on a fixed
+ * list, tags must nest, and there is exactly one root <svg>. Both write-time
+ * sanitizers call the same function, so write and read agree by construction.
+ * Comments, CDATA, DOCTYPEs and processing instructions are not markup a mark
+ * needs; the write paths strip the inert ones (XML prolog, simple DOCTYPE,
+ * comments) and the read gate rejects any that remain.
  *
  * ── THE ONE LEGITIMATE EXCEPTION: RASTER MARKS ─────────────────────────────
  * uploadMonogram() (dashboard/[eventId]/monogram/actions.ts) accepts PNG/JPEG/
@@ -108,91 +85,164 @@ const MAX_SVG_BYTES = 400_000;
 const RASTER_MARK =
   /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 \d{1,5} \d{1,5}"><image width="\d{1,5}" height="\d{1,5}" href="data:image\/(?:webp|png|jpeg);base64,[A-Za-z0-9+/]+={0,2}"\/><\/svg>$/;
 
-/**
- * Optional XML namespace prefix, e.g. the `svg:` in `<svg:script>`. The HTML
- * tokenizer has no namespace handling, so `svg:script` is an unknown element
- * there — but the real XML parsers on our PDF / social-card paths treat it as
- * a script element.
- */
-const NS = '(?:[a-z0-9_.-]+:)?';
-
-/** An element name is terminated by whitespace, `/` or `>`. */
-const END = '[\\s/>]';
-
-function el(name: string): RegExp {
-  return new RegExp(`<\\/?${NS}${name}${END}`, 'i');
-}
-
-/** Prefix match — covers <animate>, <animateTransform>, <animateMotion>. */
-function elPrefix(name: string): RegExp {
-  return new RegExp(`<\\/?${NS}${name}`, 'i');
-}
-
-/**
- * `javascript:` with any run of C0/space between the letters — the classic
- * `java&#9;script:` / `java\nscript:` obfuscation. Defence in depth: href= and
- * src= are already rejected outright, so there is no attribute left to carry
- * a scheme.
- */
-const GAP = '[\\s\\u0000-\\u0020]*';
-const SCRIPT_URI = new RegExp(`j${GAP}a${GAP}v${GAP}a${GAP}s${GAP}c${GAP}r${GAP}i${GAP}p${GAP}t${GAP}:`, 'i');
-
-/**
- * The security-critical rule set, exported so the two WRITE-time sanitizers
- * enforce exactly the same thing.
+/* ──────────────────────────────────────────────────────────────────────────
+ * THE ALLOWLIST (11 Dec 2026). Replaces the earlier pattern denylist: a list of
+ * bad things can always miss one, so the gate now names the GOOD things and
+ * rejects everything else. The markup is scanned token by token; every element,
+ * every attribute, every character reference and every inline-style property
+ * must be on a list below, the tags must nest, and there must be exactly one
+ * root <svg>. Nothing is repaired — one miss rejects the whole mark.
  *
- * They must agree. If write accepted something read rejects, a couple would
- * save a monogram and it would silently never appear anywhere — an invisible
- * bug that looks like data loss. And the write lists were genuinely weaker:
- * `<circle/onload=…>`, `<circle fill="x"onload=…>`, `<svg:script>` and
- * `<desc><img/onerror=…>` are all ACCEPTED by both sanitizeBespokeSvg() and
- * sanitizeStudioSvg() as shipped, so the stored-XSS did not even require the
- * PostgREST bypass the audit described — a crafted .svg through the normal
- * upload button was enough.
+ * The lists are what the repo's own producers emit (bespoke vector engine,
+ * Logo editor layers, the studio's paper.js export, ornaments, ink policy) plus
+ * the plain presentation attributes an Illustrator / Inkscape export carries.
+ * Widen them only for legitimate generator output, and add the fixture to
+ * monogram-svg-safe.test.ts in the same change.
+ * ──────────────────────────────────────────────────────────────────────── */
+
+/** Elements a mark may contain (compared lower-case). */
+export const MONOGRAM_SVG_ELEMENTS: ReadonlySet<string> = new Set([
+  'svg', 'g', 'path', 'circle', 'ellipse', 'rect', 'line', 'polyline', 'polygon',
+  'text', 'tspan', 'defs', 'lineargradient', 'radialgradient', 'stop', 'clippath', 'mask',
+  'title', 'desc',
+]);
+
+/** Attributes a mark may carry (compared lower-case), besides `data-*`. */
+export const MONOGRAM_SVG_ATTRIBUTES: ReadonlySet<string> = new Set([
+  // structure and geometry
+  'id', 'viewbox', 'xmlns', 'xmlns:xlink', 'xml:space', 'version', 'preserveaspectratio',
+  'x', 'y', 'x1', 'y1', 'x2', 'y2', 'cx', 'cy', 'r', 'rx', 'ry', 'fx', 'fy', 'fr',
+  'width', 'height', 'd', 'points', 'pathlength', 'transform', 'transform-origin', 'enable-background',
+  // presentation
+  'fill', 'fill-rule', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin',
+  'stroke-miterlimit', 'stroke-dasharray', 'stroke-dashoffset', 'stroke-opacity', 'opacity',
+  'clip-path', 'clip-rule', 'mask', 'color', 'display', 'visibility', 'vector-effect', 'paint-order',
+  'mix-blend-mode', 'isolation', 'shape-rendering', 'style',
+  // text
+  'font-family', 'font-size', 'font-weight', 'font-style', 'font-variant', 'font-stretch',
+  'letter-spacing', 'word-spacing', 'text-anchor', 'dominant-baseline', 'alignment-baseline',
+  'baseline-shift', 'text-decoration', 'writing-mode', 'dx', 'dy', 'rotate', 'textlength', 'lengthadjust',
+  // gradients, clips and masks
+  'gradientunits', 'gradienttransform', 'spreadmethod', 'offset', 'stop-color', 'stop-opacity',
+  'clippathunits', 'maskunits', 'maskcontentunits',
+  // accessibility
+  'role', 'aria-label', 'aria-hidden', 'aria-labelledby', 'aria-describedby', 'focusable', 'lang',
+]);
+
+/** Properties an inline `style="…"` may set (compared lower-case). */
+const MONOGRAM_STYLE_PROPERTIES: ReadonlySet<string> = new Set([
+  'fill', 'fill-rule', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin',
+  'stroke-miterlimit', 'stroke-dasharray', 'stroke-dashoffset', 'stroke-opacity', 'opacity',
+  'clip-path', 'clip-rule', 'mask', 'color', 'display', 'visibility', 'vector-effect', 'paint-order',
+  'mix-blend-mode', 'isolation', 'shape-rendering', 'stop-color', 'stop-opacity',
+  'font-family', 'font-size', 'font-weight', 'font-style', 'font-variant', 'font-stretch',
+  'letter-spacing', 'word-spacing', 'text-anchor', 'dominant-baseline', 'alignment-baseline',
+  'baseline-shift', 'text-decoration', 'writing-mode', 'transform', 'transform-origin', 'transform-box',
+  'enable-background',
+]);
+
+/** Only the five XML entities; no numeric references, no HTML named ones. */
+const ENTITY = /&(?:amp|lt|gt|quot|apos);/y;
+
+// Whitespace is the HTML parser's own set (space, tab, LF, CR, FF), never JS `\s`, which also matches
+// characters the browser treats as part of a name.
+const OPEN_TAG = /<([A-Za-z][A-Za-z0-9]*)((?:[ \t\n\r\f]+[A-Za-z_][-A-Za-z0-9_:.]*[ \t\n\r\f]*=[ \t\n\r\f]*(?:"[^"<]*"|'[^'<]*'))*)[ \t\n\r\f]*(\/?)>/y;
+const CLOSE_TAG = /<\/([A-Za-z][A-Za-z0-9]*)[ \t\n\r\f]*>/y;
+const ATTR = /[ \t\n\r\f]+([A-Za-z_][-A-Za-z0-9_:.]*)[ \t\n\r\f]*=[ \t\n\r\f]*(?:"([^"<]*)"|'([^'<]*)')/g;
+
+/** Entities in a value: only the five, so nothing can be spelled out of sight. */
+function entitiesAllowed(text: string): boolean {
+  for (let i = text.indexOf('&'); i !== -1; i = text.indexOf('&', i + 1)) {
+    ENTITY.lastIndex = i;
+    if (!ENTITY.test(text)) return false;
+  }
+  return true;
+}
+
+/** A value may point only inside the document: `url(#id)`. No escapes, no schemes. */
+function valueAllowed(value: string): boolean {
+  if (!entitiesAllowed(value)) return false;
+  if (/[\\<>`]/.test(value)) return false;
+  const v = value.replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+  const outside = v.replace(/url\(\s*(['"]?)#[A-Za-z0-9_.:-]+\1\s*\)/gi, '');
+  if (/url\s*\(|expression\s*\(|image-set|@|javascript|vbscript|data\s*:|\/\*/i.test(outside)) return false;
+  return true;
+}
+
+function styleAllowed(value: string): boolean {
+  if (!valueAllowed(value)) return false;
+  if (/[{}]/.test(value)) return false;
+  for (const decl of value.split(';')) {
+    if (!decl.trim()) continue;
+    const colon = decl.indexOf(':');
+    if (colon < 1) return false;
+    const prop = decl.slice(0, colon).trim().toLowerCase();
+    if (!MONOGRAM_STYLE_PROPERTIES.has(prop)) return false;
+  }
+  return true;
+}
+
+function attributeAllowed(name: string, value: string): boolean {
+  const n = name.toLowerCase();
+  if (/^data-[a-z0-9-]+$/.test(n)) return valueAllowed(value);
+  if (!MONOGRAM_SVG_ATTRIBUTES.has(n)) return false;
+  if (n === 'style') return styleAllowed(value);
+  return valueAllowed(value);
+}
+
+/**
+ * The one markup rule. Every write path (sanitizeBespokeSvg, sanitizeStudioSvg)
+ * and the read gate (safeMonogramSvg) call this, so what is stored and what is
+ * drawn always agree. True only when the whole string is one <svg> element made
+ * of allowlisted elements and attributes.
  */
-export const HOSTILE_SVG_PATTERNS: RegExp[] = [
-  // ── executable / embedding elements ──────────────────────────────────────
-  elPrefix('script'),
-  elPrefix('foreignobject'),
-  el('iframe'),
-  el('embed'),
-  el('object'),
-  el('image'),
-  el('img'), // reachable via the <desc>/<title> HTML integration points
-  el('use'),
-  el('style'),
-  el('a'), // no monogram needs a link; closes <a href> and <a onclick> at once
-  el('handler'),
-  el('listener'),
-  elPrefix('animate'),
-  el('set'),
-
-  // ── event handlers ───────────────────────────────────────────────────────
-  // Separator class is [\s/"'] — see note 1 in the header. A tag name is
-  // always followed by whitespace or `/`, so the first attribute of a tag is
-  // covered by the same class.
-  /[\s/"']on[a-z]+\s*=/i,
-
-  // ── URL-bearing attributes ───────────────────────────────────────────────
-  /href\s*=/i, // catches xlink:href= too
-  /\bsrc\s*=/i,
-  /\bformaction\s*=/i,
-
-  // ── script URIs ──────────────────────────────────────────────────────────
-  SCRIPT_URI,
-  /vbscript\s*:/i,
-
-  // ── external references ──────────────────────────────────────────────────
-  // url(...) is allowed ONLY as a same-document fragment (fill="url(#grad)").
-  /url\s*\(\s*(?!#)/i,
-  /data:/i,
-
-  // ── obfuscation / parser tricks ──────────────────────────────────────────
-  /&#/, // numeric character references — see note 4
-  /<!\s*doctype/i,
-  /<!\s*entity/i,
-  /<!\[cdata\[/i,
-];
+export function monogramSvgMarkupAllowed(svg: string): boolean {
+  const stack: string[] = [];
+  let rootDone = false;
+  let i = 0;
+  const n = svg.length;
+  while (i < n) {
+    const c = svg[i];
+    if (c === '<') {
+      if (rootDone) return false;
+      if (svg[i + 1] === '/') {
+        CLOSE_TAG.lastIndex = i;
+        const m = CLOSE_TAG.exec(svg);
+        if (!m) return false;
+        if (stack.pop() !== m[1]!.toLowerCase()) return false;
+        if (stack.length === 0) rootDone = true;
+        i = CLOSE_TAG.lastIndex;
+        continue;
+      }
+      OPEN_TAG.lastIndex = i;
+      const m = OPEN_TAG.exec(svg);
+      if (!m) return false;
+      const name = m[1]!.toLowerCase();
+      if (!MONOGRAM_SVG_ELEMENTS.has(name)) return false;
+      if (stack.length === 0 && name !== 'svg') return false;
+      for (const a of m[2]!.matchAll(ATTR)) {
+        if (!attributeAllowed(a[1]!, a[2] ?? a[3] ?? '')) return false;
+      }
+      if (m[3] === '/') {
+        if (stack.length === 0) rootDone = true;
+      } else {
+        stack.push(name);
+      }
+      i = OPEN_TAG.lastIndex;
+      continue;
+    }
+    if (c === '&') {
+      ENTITY.lastIndex = i;
+      if (!ENTITY.test(svg)) return false;
+      i = ENTITY.lastIndex;
+      continue;
+    }
+    // Text: only whitespace outside the root element.
+    if (stack.length === 0 && !/[ \t\n\r\f]/.test(c!)) return false;
+    i += 1;
+  }
+  return rootDone && stack.length === 0;
+}
 
 /**
  * Gate a stored monogram SVG for rendering. Returns the markup unchanged when
@@ -210,13 +260,7 @@ export function safeMonogramSvg(raw: unknown): string | null {
   // The machine-built raster wrapper is the single admitted exception.
   if (RASTER_MARK.test(svg)) return svg;
 
-  const lower = svg.toLowerCase();
-  if (!lower.startsWith('<svg')) return null;
-  if (!lower.endsWith('</svg>')) return null;
-
-  for (const re of HOSTILE_SVG_PATTERNS) {
-    if (re.test(svg)) return null;
-  }
+  if (!monogramSvgMarkupAllowed(svg)) return null;
 
   // A viewBox is required — every legitimate producer emits one, and its
   // absence means the markup did not come from our engines.

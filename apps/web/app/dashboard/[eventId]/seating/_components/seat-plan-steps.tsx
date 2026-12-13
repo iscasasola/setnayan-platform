@@ -1,73 +1,42 @@
 'use client';
 
-import { Check } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { PillSelector, type PillOption } from '@/app/_components/pill-selector';
-import { SEAT_STEPS, type SeatStep } from '@/lib/seat-plan-steps';
+import { SEAT_EDIT_STOPS, type SeatStop } from '@/lib/seat-plan-steps';
 
 /**
- * 🪜 THE SEAT PLAN'S STEPS STRIP (owner, 2 Dec 2026, "i approve the seatplan design"; drawing
- * `prototypes/seat_plan_simple_2026-12-02/index.html`, the `.top` band: eyebrow · steps · status row).
+ * 🎚 THE PLAN'S EDIT ROW: Room · Tables, the changes chip and Done (owner 12 Dec 2026, "Approve F"; drawing PR #9007
+ * frame 6). The 10 Dec one switch "Room · Tables · People · 3D" split up under F: People is Guests (the page's own
+ * Guests | Plan switch), 3D is the small 2D | 3D toggle on the plan in view, and Room · Tables is this choice, shown only
+ * while editing — so walls never shift while tables are placed (the reason for the 2 Dec steps). No ✓ ticks: the picked
+ * one is the house pill's thumb.
  *
- * PRESENTATIONAL ONLY. The editor (`seating-editor.tsx`) keeps the step, the lock and every count, and hands this its
- * words. Drawn in Guests › Seats under the one pinned top row (the seat plan's only couple surface; `/seating`
- * redirects there).
- *
- *   · "For the Reception": the chapter the plan is for (ruling (1)).
- *   · Room · Tables · People: the house pill selector; a finished step wears a ✓.
- *   · The status line: what is happening, never a control. Editing starts on the first touch (ruling (3)); the ONE
- *     edit control is the top row's Done, drawn only while editing (controller, 3 Dec). List · 2D · 3D stay on the
- *     row's View ▾ — the only door for the view.
+ * PRESENTATIONAL ONLY. The editor (`seating-editor.tsx`) keeps the stop, the lock and every count, and hands this its
+ * words and the chip and Done (`trailing`, in their held seat). `status` is one line under the row, drawn only when
+ * there is something to say while this person cannot edit yet (who holds the plan, "opening…") — one line, cut with an
+ * ellipsis, never wrapped (owner, 10 Dec: the 22 px jump).
  */
 export function SeatPlanSteps({
-  chapter,
-  step,
-  onStep,
-  done,
-  status,
+  stop,
+  onStop,
+  trailing,
+  status = null,
 }: {
-  /** "For the Reception" — null when no chapter is named. */
-  chapter: string | null;
-  step: SeatStep;
-  onStep: (s: SeatStep) => void;
-  /** Which steps show a ✓ (never the one on screen). */
-  done: (s: SeatStep) => boolean;
-  /** The step's one line, counted by the editor ("12 tables · 120 seats for 118"). */
-  status: string;
+  stop: SeatStop;
+  onStop: (s: SeatStop) => void;
+  /** The changes chip and Done, right of the choice. */
+  trailing?: ReactNode;
+  /** One line under the row, or nothing. */
+  status?: ReactNode;
 }) {
-  const options: PillOption<SeatStep>[] = SEAT_STEPS.map((s) => {
-    const tick = s.key !== step && done(s.key);
-    return {
-      key: s.key,
-      ariaLabel: `Step ${s.n}, ${s.label}${tick ? ', done' : ''}`,
-      label: (
-        <span className="inline-flex items-center gap-1.5">
-          <span
-            aria-hidden
-            className={`inline-flex h-5 w-5 items-center justify-center rounded-full text-sn-xs ${tick ? 'bg-success-600 text-sn-on-accent' : 'ring-[1.25px] ring-current'}`}
-          >
-            {tick ? <Check className="h-3 w-3" strokeWidth={2.5} /> : s.n}
-          </span>
-          {s.label}
-        </span>
-      ),
-    };
-  });
+  const options: PillOption<SeatStop>[] = SEAT_EDIT_STOPS.map((s) => ({ key: s.key, label: s.label, ariaLabel: s.label }));
   return (
-    <div data-seat-plan-steps="" data-seat-step={step} className="flex shrink-0 flex-col gap-1.5 px-4 pb-2 pt-1">
-      <PillSelector label="Seat plan steps" value={step} options={options} onPick={onStep} data="data-seat-plan-step" />
-      {/* 📏 ONE line under the steps — the chapter, then the step's count (Ship's review of #8735: three rows over the
-          floor left a 375 phone's plan a third of the screen). */}
-      <p data-seat-plan-step-status="" className="min-w-0 text-sn-sm leading-snug text-ink/70 [overflow-wrap:anywhere]">
-        {chapter ? (
-          <>
-            <span data-seat-plan-chapter="" className="font-semibold">
-              {chapter}
-            </span>
-            {' · '}
-          </>
-        ) : null}
-        {status}
-      </p>
+    <div data-seat-plan-steps="" data-seat-step={stop} data-plan-mode="edit" className="flex shrink-0 flex-col gap-1.5 px-4 pb-2 pt-1">
+      <div className="flex min-h-11 min-w-0 items-center gap-2">
+        <PillSelector label="Edit the plan" grow={false} value={stop} options={options} onPick={onStop} data="data-seat-plan-step" />
+        <span className="ml-auto flex min-w-0 shrink-0 items-center gap-2">{trailing}</span>
+      </div>
+      {status}
     </div>
   );
 }

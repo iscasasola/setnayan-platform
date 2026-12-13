@@ -7,8 +7,6 @@
  * rehearsal run starts and discards. No real person, no real address, no real
  * account.
  */
-import { TOUR_KEYS } from '../../lib/tours';
-
 /**
  * One guest per way a reply can stand (rsvp_status × who set it, plus the two
  * "no reply yet" shapes and a plus-one). The control sweep opens each one's
@@ -32,11 +30,28 @@ const ATTENDING_REPLY_STATES = REPLY_STATE_GUESTS.filter((g) => g.rsvp === 'atte
 /**
  * Every guided-tour key the app ships, marked seen for both accounts — a
  * welcome tour drawn over a screen would cover the controls the sweep presses.
- * Read from the app's own registry (`TOUR_KEYS`), so a new tour is seen too: the
- * hand-kept copy this replaced had fallen 22 keys behind (walk of 13 Dec 2026 —
- * the Home widgets tour covered the couple's first screen).
+ * Written out (the staging seed imports this file from the repo root, where the
+ * app's `@/` imports do not resolve), and held EQUAL to the app's `TOUR_KEYS` by
+ * `lib/rehearsal-sees-every-tour.test.ts`: the copy this replaced had fallen 22
+ * keys behind (walk of 13 Dec 2026 — the Home widgets tour covered the couple's
+ * first screen).
  */
-export const TOURS_SEEN: ReadonlyArray<string> = TOUR_KEYS;
+export const TOURS_SEEN = [
+  'couple_welcome_v1', 'admin_welcome_v1', 'guest_welcome_v1', 'vendor_welcome_v1', 'guest_papic_camera_v1',
+  'guest_papic_me_v1', 'customer_guest_list_v1', 'customer_budget_v1', 'customer_galleries_v1',
+  'customer_seat_plan_v1', 'customer_papic_v1', 'customer_love_story_v1', 'customer_event_hub_maker_v1',
+  'customer_adaptive_theme_v1', 'customer_post_event_v1', 'customer_ombre_background_v1',
+  'customer_details_bound_v1', 'customer_pro_qr_v1', 'customer_theme_picker_v1', 'customer_print_menu_v1',
+  'customer_details_guided_v1', 'customer_print_story_poster_v1', 'customer_schedule_v1', 'customer_add_scene_v1',
+  'customer_hero_designs_v1', 'customer_people_v1', 'customer_account_bar_v1', 'customer_people_v2',
+  'customer_guest_invite_v1', 'customer_apply_pro_v1', 'customer_event_menu_v1', 'customer_wish_list_v1',
+  'discover_upcoming_v1', 'admin_users_v1', 'admin_force_majeure_v1', 'vendor_today_v1', 'vendor_customers_v1',
+  'host_spotlight_v1', 'host_day_spotlight_v1', 'supplier_spotlight_v1', 'customer_event_hub_maker_v2',
+  'customer_budget_v2', 'customer_seat_plan_v2', 'customer_mood_board_v1', 'customer_memories_v1',
+  'customer_home_widgets_v1', 'customer_memories_v2', 'customer_people_v3', 'customer_account_bar_v2',
+  'customer_guest_list_v2', 'customer_suppliers_v1', 'customer_library_v1', 'vendor_today_v2',
+  'vendor_setup_tour_v1', 'guest_papic_camera_v2', 'guest_papic_me_v2', 'pricing_page_v1',
+] as const;
 
 export const FIXTURE = {
   hostEmail: 'host@rehearsal.test',

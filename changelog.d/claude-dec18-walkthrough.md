@@ -15,7 +15,7 @@ harness, at 375 px and 1280 px. Screenshots and the full pass/fail table: `build
   "Number · Add", and the new shop then failed basic setup for a number the couple had given. (`lib/vendor-invites.ts`)
 - **The claim door and the couple's approve card name the service the couple picked.** Food Carts is stored as the enum
   `misc` with the tile in `category_key`; the door said "Covers · Miscellaneous" and the approve card "Approve to give
-  them what a booked miscellaneous sees". Both now read the tile (`pickedTileLabel`, `lib/claim-ask-category-label.ts`;
+  them what a booked miscellaneous sees". Both now read the tile, named by the ONE taxonomy (`getTaxonomy().tileLabel`; `pickedTileLabel`, `lib/claim-ask-category-label.ts`;
   `lib/claim-door.server.ts`, `lib/claim-access-asks.server.ts`). A row with no `category_key` reads as before.
 - **A shop names the partner its invite link just created.** A new shop is hidden until verified, and
   `vendor_profiles` RLS hides it from other shops, so Shop › Partnerships said "Couldn't read this shop's name" for every
@@ -25,13 +25,13 @@ harness, at 375 px and 1280 px. Screenshots and the full pass/fail table: `build
 **Test drift (the rehearsal harness, not the app):**
 - `tests/rehearsal/journey.spec.ts`: the sign-in sheet's heading is "Sign in"; Home's "coming" figure moved to the
   cover band (`data-count="home-coming"`); the Event Hub door is the bottom nav's Hub cell.
-- `tests/rehearsal/fixture.ts`: the tours marked seen are read from `TOUR_KEYS` (the hand-kept list was 22 behind, and
-  the Home widgets tour covered the couple's first screen).
+- `tests/rehearsal/fixture.ts`: the tours marked seen are complete again (the list was 22 behind, and the Home widgets
+  tour covered the couple's first screen); `lib/rehearsal-sees-every-tour.test.ts` holds it equal to `TOUR_KEYS`.
 - `tests/rehearsal/flags.env`: `NEXT_PUBLIC_BUDGET_TRUTH_ENABLED=true`, as production has run since 2026-09-02; without
   it every Home said "Your payments couldn't load".
 
 Guards: `lib/the-claim-door-carries-what-the-couple-typed.test.ts`, `lib/claim-ask-category-label.test.ts`,
-`lib/a-self-added-record-can-record-a-payment.test.ts`, `lib/an-invited-partner-is-named.test.ts`.
+`lib/a-self-added-record-can-record-a-payment.test.ts`, `lib/an-invited-partner-is-named.test.ts`, `lib/rehearsal-sees-every-tour.test.ts`.
 
 SPEC IMPACT: None. Puts shipped rulings into effect (DECISION_LOG 2026-10-20 "A CLAIMED SUPPLIER ARRIVES BOOKED IF PAID";
 2026-10-10 add-your-own walk contract). Open items for the controller are listed in the PR.

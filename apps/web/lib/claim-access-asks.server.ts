@@ -5,6 +5,7 @@ import type { VendorCategory } from '@/lib/vendors';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import type { ClaimAccessAsk } from '@/lib/claim-access-asks';
 import { claimAskCategoryLabel } from '@/lib/claim-ask-category-label';
+import { getTaxonomy } from '@/lib/taxonomy-db';
 
 export type { ClaimAccessAsk };
 
@@ -48,12 +49,14 @@ export async function readClaimAccessAsks(
     shop: { business_name: string | null } | null;
     record: { vendor_name: string | null; category: string | null; category_key?: string | null } | null;
   };
+  // The ONE taxonomy's tile names (Admin › Categories); cached per request, and it falls back to the seed itself.
+  const { tileLabel } = await getTaxonomy();
   const asks = ((data ?? []) as unknown as Row[]).map((r) => {
     const category = (r.record?.category ?? null) as VendorCategory | null;
     return {
       requestId: r.request_id,
       name: (r.shop?.business_name ?? '').trim() || (r.record?.vendor_name ?? '').trim() || 'Your supplier',
-      categoryLabel: claimAskCategoryLabel(category, r.record?.category_key ?? null),
+      categoryLabel: claimAskCategoryLabel(category, r.record?.category_key ?? null, tileLabel),
       coordinator: category ? isCoordinatorTrade([category]) : false,
       createdAt: r.created_at,
     };

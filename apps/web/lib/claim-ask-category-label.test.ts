@@ -14,23 +14,28 @@ import { join } from 'node:path';
 import { claimAskCategoryLabel } from './claim-ask-category-label';
 import { claimAskLine } from './claim-access-asks';
 
+/** The taxonomy's tile names as `getTaxonomy().tileLabel` hands them in (one row is enough here). */
+const TILES = { food_cart: 'Food Carts' } as const;
+
 test('1 · a Food Carts record stored as misc reads "Food Carts", never "Miscellaneous"', () => {
-  const label = claimAskCategoryLabel('misc', 'food_cart');
+  const label = claimAskCategoryLabel('misc', 'food_cart', TILES);
   assert.equal(label, 'Food Carts');
   assert.equal(claimAskLine({ coordinator: false, categoryLabel: label }), 'Approve to give them what a booked food carts sees.');
 });
 
 test('2 · a row with no category_key reads exactly as before', () => {
-  assert.equal(claimAskCategoryLabel('photographer', null), 'Photographer');
-  assert.equal(claimAskCategoryLabel(null, null), 'Supplier');
+  assert.equal(claimAskCategoryLabel('photographer', null, TILES), 'Photographer');
+  assert.equal(claimAskCategoryLabel(null, null, TILES), 'Supplier');
 });
 
 test("3 · a category_key that is not this row's tile is ignored (the enum label stands)", () => {
-  assert.equal(claimAskCategoryLabel('photographer', 'food_cart'), 'Photographer');
+  assert.equal(claimAskCategoryLabel('photographer', 'food_cart', TILES), 'Photographer');
 });
 
 test('4 · the read asks for category_key and names each ask through the function', () => {
   const src = readFileSync(join(__dirname, 'claim-access-asks.server.ts'), 'utf8');
   assert.match(src, /event_vendors!event_access_requests_event_vendor_id_fkey\(vendor_name, category, category_key\)/);
-  assert.match(src, /categoryLabel: claimAskCategoryLabel\(category, r\.record\?\.category_key \?\? null\)/);
+  assert.match(src, /categoryLabel: claimAskCategoryLabel\(category, r\.record\?\.category_key \?\? null, tileLabel\)/);
+  // The names are the ONE taxonomy's (Admin › Categories), never a seed copy in this file.
+  assert.match(src, /const \{ tileLabel \} = await getTaxonomy\(\);/);
 });

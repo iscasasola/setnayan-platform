@@ -34,7 +34,8 @@ test("1 · the claim reader reads the card's number and falls back to it when th
 
 test('2 · the door names a recorded service by the tile the couple picked, the enum label only as a fallback', () => {
   const src = read('lib', 'claim-door.server.ts');
-  assert.match(src, /label: pickedTileLabel\(category, r\.category_key\) \?\? displayServiceLabel\(category\),/);
+  assert.match(src, /label: pickedTileLabel\(category, r\.category_key, tileLabel\) \?\? displayServiceLabel\(category\),/);
+  assert.match(src, /const \{ tileLabel \} = await getTaxonomy\(\);/);
   // Named on the SERVER, so the door's record and its draft agree (a label changed only on the door drew "Changed"
   // beside Covers — a change the couple would be asked to approve that nobody made).
   assert.doesNotMatch(read('app', 'open-shop', '_components', 'claim-door.tsx'), /tileLabelOf/);
@@ -42,7 +43,8 @@ test('2 · the door names a recorded service by the tile the couple picked, the 
 
 test('3 · pickedTileLabel: Food Carts stored as misc reads Food Carts; no key or a foreign key reads nothing', async () => {
   const { pickedTileLabel } = await import('./claim-ask-category-label');
-  assert.equal(pickedTileLabel('misc', 'food_cart'), 'Food Carts');
-  assert.equal(pickedTileLabel('misc', null), null);
-  assert.equal(pickedTileLabel('photographer', 'food_cart'), null);
+  const tiles = { food_cart: 'Food Carts' };
+  assert.equal(pickedTileLabel('misc', 'food_cart', tiles), 'Food Carts');
+  assert.equal(pickedTileLabel('misc', null, tiles), null);
+  assert.equal(pickedTileLabel('photographer', 'food_cart', tiles), null);
 });

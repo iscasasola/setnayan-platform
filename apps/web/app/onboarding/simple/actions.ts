@@ -22,9 +22,21 @@ import { resolveEventHonoree } from '@/lib/honoree-dependent-link';
 import { forWhomToStore } from '@/lib/event-for-whom';
 import { setupColumns } from '@/lib/onboarding/event-insert';
 import { SIMPLE_NEEDS_FIELD, SIMPLE_SETUP_FIELD } from './_components/simple-setup-field';
-import { defaultNeedsFor, needsColumns, sanitizeNeeds, applyNeedsToSetup } from '@/lib/event-needs';
+import { defaultNeedsFor, needsAreTheWholeOnboarding, needsColumns, sanitizeNeeds, applyNeedsToSetup } from '@/lib/event-needs';
 import { setnayanAiOffered } from '@/lib/setnayan-ai';
 import { recordFirstRunStepNow } from '@/lib/first-run-steps.server';
+
+/** 📅 Q16: the posted rows are the Simple shape (the needs screen is the whole form), so "When" may stay empty. */
+function simpleShapePosted(raw: FormDataEntryValue | null): boolean {
+  const scope = { marketplace: false };
+  let parsed: unknown = null;
+  try {
+    parsed = JSON.parse(String(raw ?? 'null'));
+  } catch {
+    parsed = null;
+  }
+  return needsAreTheWholeOnboarding(sanitizeNeeds(parsed, defaultNeedsFor('simple_event', scope), scope));
+}
 
 /**
  * commitSimpleEvent — the create commit for a SIMPLE EVENT (owner 2026-06-27).
@@ -53,9 +65,14 @@ export async function commitSimpleEvent(formData: FormData) {
   // 🚪 With "What do you need?" posted (owner 2026-10-08, Level 1) the date is
   // "When (optional)" — frame 3 — so an EMPTY date is an answer; anything else
   // that is not a date is still refused.
+  // 📅 ONLY ON THE SIMPLE SHAPE (Phase 8 Q16, owner 8 Dec 2026: "Ask When is it? for every type. Only the simple
+  // shape may skip it"). Any other preset (a guest list or Event Hub details on) must carry a date: an event with no
+  // date shows nothing on Today, the countdown or the calendar. Read from the same rows the commit keeps below
+  // (`sanitizeNeeds`); the Suppliers row never decides the shape, so its scope does not matter here.
   const needsPosted = formData.get(SIMPLE_NEEDS_FIELD) !== null;
   const dated = /^\d{4}-\d{2}-\d{2}$/.test(event_date);
-  if (!dated && !(needsPosted && event_date === '')) {
+  const undatedAllowed = needsPosted && event_date === '' && simpleShapePosted(formData.get(SIMPLE_NEEDS_FIELD));
+  if (!dated && !undatedAllowed) {
     return redirect('/onboarding/simple?error=missing_date');
   }
 

@@ -1,3 +1,5 @@
+import { readOriginalsKeptMonths } from '@/lib/papic-originals-kept.server';
+import { originalsKeptWords } from '@/lib/papic-originals-kept';
 import { notFound, redirect } from 'next/navigation';
 import { getCurrentUser } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
@@ -33,7 +35,8 @@ export default async function DownloadAllPage({ params }: { params: Promise<{ ev
     .maybeSingle();
   if (!membership || membership.member_type !== 'couple') notFound();
 
-  const read = await readDownloadPlan(supabase, eventId);
+  // 📸 How long this event's originals are kept (owner question 30), read beside the plan; null = unread.
+  const [read, keptMonths] = await Promise.all([readDownloadPlan(supabase, eventId), readOriginalsKeptMonths(eventId)]);
 
   if (!read.ok) {
     return (
@@ -67,8 +70,9 @@ export default async function DownloadAllPage({ params }: { params: Promise<{ ev
           Download all
           <InfoTip label="About these zips" align="start">
             One zip set per chapter, then Unsorted (photos in no chapter). A chapter bigger than about 2 GB comes in numbered
-            parts. Photos are the originals while we keep them — 3 months after your event&rsquo;s last day — then the 720p
-            copies; location data is removed. A photo in two chapters is in both. Each zip is made when you press it and is
+            parts. Photos are the originals while we keep them —{' '}
+            {keptMonths === null ? 'for the time your plan keeps them' : `${originalsKeptWords(keptMonths)} after your event’s last day`}
+            {' '}— then the 720p copies; location data is removed. A photo in two chapters is in both. Each zip is made when you press it and is
             deleted from our side after {ZIP_KEEP_HOURS} hours; the ✓ is kept on this device.
           </InfoTip>
         </p>

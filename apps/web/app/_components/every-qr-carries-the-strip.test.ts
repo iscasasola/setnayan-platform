@@ -40,9 +40,8 @@ const STRIP_MOUNTS: Record<string, number> = {
   'app/vendor-dashboard/on-the-day/_components/guest-review-qr.tsx': 1, // review QR
   // Couple side
   'app/dashboard/[eventId]/invitation/page.tsx': 2, // per-guest rows, table + list
-  // The join-link QR — lives in the panel both the invite page and the
-  // guest list's Share tab render, so it is ONE mount, not two.
-  'app/dashboard/[eventId]/guests/invite/_components/share-link-panel.tsx': 1,
+  // The join-link QR (the panel both the invite page and the guest list's Share tab render) is on the one QR card since
+  // Phase 8 · Host 1 (owner question 45, 13 Dec 2026): its strip is the card's ONE mount above, not a second one here.
   'app/dashboard/[eventId]/website/editor/_components/scan-qr-strip.tsx': 1, // scan-to-view's strip (the ⋯ sheet; out of editor-shell.tsx 2026-10-18 so it loads lazily)
   // ⤷ 2026-09-30: the guest's own card NO LONGER draws a QR (owner, the Fable
   // guest card: "QR look leaves the card"). It draws their Digital ticket — the

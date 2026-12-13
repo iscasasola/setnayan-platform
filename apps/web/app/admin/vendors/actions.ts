@@ -14,10 +14,22 @@ import {
   offerPill,
   offerResultLine,
   offerUntilInstant,
+  offerFromInvite,
   parsePersonalInviteOffer,
   personalInviteMessage,
   type PersonalInviteOffer,
 } from '@/lib/personal-invite-offer';
+import {
+  ADMIN_INVITE_AUDIT,
+  ADMIN_INVITE_TTL_DAYS,
+  EVENT_REF_BAD,
+  EVENT_REF_NOT_FOUND,
+  adminInviteStatus,
+  canResend,
+  parseAdminInviteContact,
+  parseEventRef,
+} from '@/lib/admin-vendor-invites';
+import type { StoredInviteStatus } from '@/lib/supplier-invite-status';
 import { personalInviteCardSvg } from '@/lib/personal-invite-card';
 import { displayServiceLabel } from '@/lib/vendors';
 import { readPersonalInvitePlanPrices as readPlanPrices } from '@/lib/personal-invite-prices.server';
@@ -51,8 +63,6 @@ async function requireAdmin() {
   return { adminUserId: user.id };
 }
 
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const INVITE_TTL_DAYS = 90;
 const SITE_URL = (
   process.env.NEXT_PUBLIC_APP_URL ?? 'https://www.setnayan.com'
 ).replace(/\/$/, '');
@@ -78,32 +88,100 @@ export type AdminInviteResult =
       cardSvg: string;
       /** The message to send, as text the admin copies (no automated send — owner 2026-05-21). */
       message: string;
+      /** When the link stops working (ISO): 90 days from its making or its last resend. */
+      expiresAt: string;
     }
-  | { status: 'invalid_email' }
   | { status: 'duplicate_pending' }
   | { status: 'error'; message: string };
 
 /**
- * Create an admin-initiated vendor invite (2026-05-21). The vendor receives
- * the claim URL out-of-band (Messenger, SMS, email) and lands on the
- * existing /vendor/claim/[token] flow when they tap it. On claim, the
- * existing finalize page creates a vendor_profiles row for them with the
- * business_name we stamped here — no event_vendors hook (source='admin').
+ * The link, the card (with its QR) and the message for one admin invite — the ONE builder the new invite, the resend
+ * and the list's "Card & QR" all answer with, so the three can never draw a different card for the same link.
+ */
+async function adminInviteResult(inv: {
+  invite_id: string;
+  claim_token: string;
+  business_name: string;
+  service_category: string | null;
+  expires_at: string;
+  offer_tier?: string | null;
+  offer_until?: string | null;
+  offer_photo_allowance?: number | null;
+}): Promise<Extract<AdminInviteResult, { status: 'ok' }>> {
+  const offer = offerFromInvite(inv);
+  const claimUrl = `${SITE_URL}/vendor/claim/${inv.claim_token}`;
+  const [prices, launch] = await Promise.all([readPlanPrices(), getLaunchOffer()]);
+  return {
+    status: 'ok',
+    inviteId: inv.invite_id,
+    claimUrl,
+    businessName: inv.business_name,
+    offer: hasOffer(offer) ? offer : NO_OFFER,
+    offerLine: offerResultLine(offer),
+    cardSvg: personalInviteCardSvg({
+      businessName: inv.business_name,
+      categoryLabel: inv.service_category ? displayServiceLabel(inv.service_category) : null,
+      claimUrl,
+      pill: offerPill(offer),
+    }),
+    message: personalInviteMessage({
+      businessName: inv.business_name,
+      offer,
+      prices,
+      // Said only while the launch offer runs — never from a default (a null read says nothing).
+      launchCapWords: launch && launchOfferIsOpen(launch, Date.now()) && launch.cap ? formatLaunchCap(launch.cap) : null,
+      claimUrl,
+    }),
+    expiresAt: inv.expires_at,
+  };
+}
+
+/** The columns `adminInviteResult` needs, read back for a resend or a card. */
+const ADMIN_INVITE_RESULT_COLUMNS: string =
+  'invite_id, claim_token, business_name, service_category, expires_at, status, sent_at, first_opened_at, offer_tier, offer_until, offer_photo_allowance, email, contact_phone, event_id';
+
+/** One admin audit line for an invite; a refused write is logged, never thrown (the invite itself already stands). */
+async function auditAdminInvite(
+  admin: ReturnType<typeof createAdminClient>,
+  action: (typeof ADMIN_INVITE_AUDIT)[keyof typeof ADMIN_INVITE_AUDIT],
+  inviteId: string,
+  adminUserId: string,
+  metadata: Record<string, unknown>,
+): Promise<void> {
+  const { error } = await admin.from('admin_audit_log').insert({
+    action,
+    target_table: 'vendor_invites',
+    target_id: inviteId,
+    actor_user_id: adminUserId,
+    metadata,
+  });
+  if (error) console.error(`[${action}] audit log insert failed`, error.message);
+}
+
+/**
+ * Create an admin-initiated supplier invite (2026-05-21; email optional since 13 Dec 2026). The supplier gets the
+ * claim URL out-of-band (the admin copies it, shows the QR, or sends the message) and lands on the existing
+ * /vendor/claim/[token] flow. On claim, `claim_ready_the_invited_shop` hands them the staged shop — or folds it into
+ * the shop they already run. Admin only (`requireAdmin`); a plan gift also asks Plans · Escalated. Every invite is one
+ * `vendor_invite_created` audit line.
  *
- * Returns the claim URL so the admin can copy + share it from the UI.
+ * Only the business name is required. Email, mobile and event are each optional (owner GO 13 Dec 2026).
  */
 export async function createAdminVendorInvite(
   formData: FormData,
 ): Promise<AdminInviteResult> {
   const { adminUserId } = await requireAdmin();
+  // 📋 The list's two acts on an invite that already exists ride this one action (the server-action budget is folded,
+  // never raised): `act=resend` renews the link, `act=card` only reads it. Both after the same admin check.
+  const act = String(formData.get('act') ?? '');
+  if (act === 'resend') return resendAdminVendorInvite(String(formData.get('invite_id') ?? ''), adminUserId);
+  if (act === 'card') return adminVendorInviteCard(String(formData.get('invite_id') ?? ''));
 
-  const rawEmail = String(formData.get('email') ?? '').trim();
   const rawBusinessName = String(formData.get('business_name') ?? '').trim();
   const rawServiceCategory = String(formData.get('service_category') ?? '').trim();
+  const contact = parseAdminInviteContact(String(formData.get('email') ?? ''), String(formData.get('phone') ?? ''));
+  const eventRef = parseEventRef(String(formData.get('event_ref') ?? ''));
 
-  if (!EMAIL_REGEX.test(rawEmail)) {
-    return { status: 'invalid_email' };
-  }
   if (rawBusinessName.length === 0) {
     return { status: 'error', message: 'Add the business name.' };
   }
@@ -111,6 +189,8 @@ export async function createAdminVendorInvite(
   if (rawBusinessName.length > SHOP_NAME_MAX) {
     return { status: 'error', message: SHOP_NAME_TOO_LONG };
   }
+  if (!contact.ok) return { status: 'error', message: contact.message };
+  if (eventRef.kind === 'bad') return { status: 'error', message: EVENT_REF_BAD };
 
   // 🎁 THE OFFER (owner 2026-10-23, prototype supplier_personal_invite_2026-10-23 frame A2): a plan free until a
   // day, and optionally 100 portfolio photos to keep. Written on the invite, applied when the supplier claims
@@ -139,32 +219,43 @@ export async function createAdminVendorInvite(
 
   const admin = createAdminClient();
 
+  // The event, when one was named: found by its Setnayan ID (or id), never guessed. A refused read says so.
+  type InviteEvent = { event_id: string; public_id: string | null; display_name: string | null };
+  let event: InviteEvent | null = null;
+  if (eventRef.kind !== 'none') {
+    const { data: ev, error: evErr } = await admin
+      .from('events')
+      .select('event_id, public_id, display_name')
+      .eq(eventRef.kind, eventRef.value)
+      .maybeSingle();
+    if (evErr) return { status: 'error', message: 'Couldn’t check that event just now. Nothing was made — try again.' };
+    if (!ev) return { status: 'error', message: EVENT_REF_NOT_FOUND };
+    event = ev as InviteEvent;
+  }
+
   // The partial unique index on (LOWER(email)) WHERE status='pending' AND
   // source='admin' enforces one-live-admin-invite-per-email at the DB
   // level. Check up-front so we can return a clean error rather than
-  // surfacing a Postgres duplicate-key message.
-  const { data: existing } = await admin
-    .from('vendor_invites')
-    .select('invite_id, claim_token')
-    .ilike('email', rawEmail)
-    .eq('source', 'admin')
-    .eq('status', 'pending')
-    .maybeSingle();
-  if (existing) {
-    return { status: 'duplicate_pending' };
+  // surfacing a Postgres duplicate-key message. An invite with no email has
+  // nothing to collide on.
+  if (contact.email) {
+    const { data: existing, error: existingErr } = await admin
+      .from('vendor_invites')
+      .select('invite_id')
+      .ilike('email', contact.email)
+      .eq('source', 'admin')
+      .eq('status', 'pending')
+      .maybeSingle();
+    if (existingErr) return { status: 'error', message: 'Couldn’t check for an earlier invite. Nothing was made — try again.' };
+    if (existing) return { status: 'duplicate_pending' };
   }
 
   // ──────────────────────────────────────────────────────────────────
   // 2026-05-21 admin-owned-unclaimed model: pre-create the
   // vendor_profiles row NOW (user_id=NULL, created_by_admin set) so
   // the admin can edit it from /admin/vendors/[id]/edit before the
-  // vendor claims. On claim, the finalize page UPDATEs user_id to
-  // the claimant — no new row created.
-  //
-  // RLS is bypassed here because we hold the service-role admin
-  // client, but the column constraints (CHECK constraints + the
-  // partial-unique index on (LOWER(email)) for admin invites in
-  // 20260527000000) still apply.
+  // vendor claims. On claim, `claim_ready_the_invited_shop` hands it
+  // over, or folds it into the shop the claimant already runs.
   // ──────────────────────────────────────────────────────────────────
   const services =
     rawServiceCategory.length > 0 ? [rawServiceCategory] : [];
@@ -175,14 +266,12 @@ export async function createAdminVendorInvite(
       user_id: null,
       created_by_admin_user_id: adminUserId,
       business_name: rawBusinessName,
-      contact_email: rawEmail.toLowerCase(),
+      contact_email: contact.email,
+      contact_phone: contact.phone,
       services,
       is_published: false,
       // 🔒 Owner 2026-07-27 — an admin-STAGED vendor (no user_id yet, invited
       // but unclaimed) is by definition not ready, so it rests in `hidden`.
-      // Staging previously wrote `coming_soon`, which was publicly readable —
-      // meaning a vendor who had never even claimed their account had their
-      // business name and contact email exposed via the anon key.
       public_visibility: 'hidden',
     })
     .select('vendor_profile_id')
@@ -197,14 +286,16 @@ export async function createAdminVendorInvite(
   const claimToken = generateClaimToken();
   const sentAt = new Date();
   const expiresAt = new Date(sentAt);
-  expiresAt.setDate(expiresAt.getDate() + INVITE_TTL_DAYS);
+  expiresAt.setDate(expiresAt.getDate() + ADMIN_INVITE_TTL_DAYS);
 
   const { data: inserted, error } = await admin
     .from('vendor_invites')
     .insert({
       vendor_id: null,
       invited_by_user_id: adminUserId,
-      email: rawEmail.toLowerCase(),
+      email: contact.email,
+      contact_phone: contact.phone,
+      event_id: event?.event_id ?? null,
       business_name: rawBusinessName,
       service_category: rawServiceCategory.length > 0 ? rawServiceCategory : null,
       claim_token: claimToken,
@@ -223,7 +314,7 @@ export async function createAdminVendorInvite(
           }
         : {}),
     })
-    .select('invite_id')
+    .select(ADMIN_INVITE_RESULT_COLUMNS)
     .single();
 
   if (error || !inserted) {
@@ -235,32 +326,114 @@ export async function createAdminVendorInvite(
     return { status: 'error', message: error?.message ?? 'Insert failed' };
   }
 
+  await auditAdminInvite(admin, ADMIN_INVITE_AUDIT.created, (inserted as unknown as { invite_id: string }).invite_id, adminUserId, {
+    business_name: rawBusinessName,
+    service_category: rawServiceCategory || null,
+    has_email: contact.email !== null,
+    has_phone: contact.phone !== null,
+    event_id: event?.event_id ?? null,
+    event_public_id: event?.public_id ?? null,
+    offer_tier: offer.tier,
+    vendor_profile_id: stagedProfile.vendor_profile_id,
+  });
+
   revalidateShopPage(stagedProfile.vendor_profile_id);
   revalidatePath('/admin/vendors');
-  const claimUrl = `${SITE_URL}/vendor/claim/${claimToken}`;
-  const [prices, launch] = await Promise.all([readPlanPrices(), getLaunchOffer()]);
-  return {
-    status: 'ok',
-    inviteId: inserted.invite_id,
-    claimUrl,
-    businessName: rawBusinessName,
-    offer: hasOffer(offer) ? offer : NO_OFFER,
-    offerLine: offerResultLine(offer),
-    cardSvg: personalInviteCardSvg({
-      businessName: rawBusinessName,
-      categoryLabel: rawServiceCategory ? displayServiceLabel(rawServiceCategory) : null,
-      claimUrl,
-      pill: offerPill(offer),
-    }),
-    message: personalInviteMessage({
-      businessName: rawBusinessName,
-      offer,
-      prices,
-      // Said only while the launch offer runs — never from a default (a null read says nothing).
-      launchCapWords: launch && launchOfferIsOpen(launch, Date.now()) && launch.cap ? formatLaunchCap(launch.cap) : null,
-      claimUrl,
-    }),
+  revalidatePath('/admin/accounts');
+  return adminInviteResult(inserted as unknown as Parameters<typeof adminInviteResult>[0]);
+}
+
+/** One admin invite, read back for a resend or its card. */
+async function readOneAdminInvite(admin: ReturnType<typeof createAdminClient>, inviteId: string) {
+  return admin
+    .from('vendor_invites')
+    .select(ADMIN_INVITE_RESULT_COLUMNS)
+    .eq('invite_id', inviteId)
+    .eq('source', 'admin')
+    .maybeSingle();
+}
+
+/**
+ * Resend an admin invite (owner GO 13 Dec 2026): the same link, open for another 90 days from now, answered with its
+ * link, card (QR) and message to send again. Setnayan sends nothing by itself (owner 2026-05-21). Only a link still
+ * waiting — sent, opened, or run out — can be resent; a joined, declined or revoked one cannot. One
+ * `vendor_invite_resent` audit line. Reached only through `createAdminVendorInvite` (`act=resend`), after its
+ * `requireAdmin`.
+ */
+async function resendAdminVendorInvite(inviteId: string, adminUserId: string): Promise<AdminInviteResult> {
+  const id = String(inviteId ?? '').trim();
+  if (!id) return { status: 'error', message: 'That invite could not be found.' };
+
+  const admin = createAdminClient();
+  const { data: inv, error: readErr } = await readOneAdminInvite(admin, id);
+  if (readErr) return { status: 'error', message: 'Couldn’t read that invite just now. Nothing changed — try again.' };
+  if (!inv) return { status: 'error', message: 'That invite could not be found.' };
+  const row = inv as unknown as {
+    status: StoredInviteStatus;
+    sent_at: string | null;
+    expires_at: string;
+    first_opened_at: string | null;
   };
+  const was = adminInviteStatus(
+    { status: row.status, sentAt: row.sent_at, expiresAt: row.expires_at, openedAt: row.first_opened_at },
+    Date.now(),
+  );
+  if (!canResend(was.key)) {
+    return { status: 'error', message: `This invite can’t be resent: ${was.word.toLowerCase()}.` };
+  }
+
+  const sentAt = new Date();
+  const expiresAt = new Date(sentAt);
+  expiresAt.setDate(expiresAt.getDate() + ADMIN_INVITE_TTL_DAYS);
+  // A link the claim page already flipped to 'expired' comes back to 'pending' for its new term.
+  const { data: updated, error: updErr } = await admin
+    .from('vendor_invites')
+    .update({ status: 'pending', sent_at: sentAt.toISOString(), expires_at: expiresAt.toISOString() })
+    .eq('invite_id', id)
+    .eq('source', 'admin')
+    .in('status', ['pending', 'expired'])
+    .select(ADMIN_INVITE_RESULT_COLUMNS)
+    .maybeSingle();
+  if (updErr) return { status: 'error', message: 'Couldn’t resend it just now. Nothing changed — try again.' };
+  if (!updated) return { status: 'error', message: 'This invite changed while you were looking. Refresh and try again.' };
+
+  await auditAdminInvite(admin, ADMIN_INVITE_AUDIT.resent, id, adminUserId, {
+    was: was.key,
+    from_expires_at: row.expires_at,
+    to_expires_at: expiresAt.toISOString(),
+  });
+
+  revalidatePath('/admin/vendors');
+  revalidatePath('/admin/accounts');
+  return adminInviteResult(updated as unknown as Parameters<typeof adminInviteResult>[0]);
+}
+
+/**
+ * The card for one admin invite — its link, QR card and message — without changing anything (the list's "Card & QR").
+ * Read only, so it writes no audit line. A link that can no longer be used shows no card. Reached only through
+ * `createAdminVendorInvite` (`act=card`), after its `requireAdmin`.
+ */
+async function adminVendorInviteCard(inviteId: string): Promise<AdminInviteResult> {
+  const id = String(inviteId ?? '').trim();
+  if (!id) return { status: 'error', message: 'That invite could not be found.' };
+  const admin = createAdminClient();
+  const { data: inv, error } = await readOneAdminInvite(admin, id);
+  if (error) return { status: 'error', message: 'Couldn’t read that invite just now. Try again.' };
+  if (!inv) return { status: 'error', message: 'That invite could not be found.' };
+  const row = inv as unknown as {
+    status: StoredInviteStatus;
+    sent_at: string | null;
+    expires_at: string;
+    first_opened_at: string | null;
+  };
+  const now = adminInviteStatus(
+    { status: row.status, sentAt: row.sent_at, expiresAt: row.expires_at, openedAt: row.first_opened_at },
+    Date.now(),
+  );
+  if (now.key !== 'sent' && now.key !== 'opened') {
+    return { status: 'error', message: `No card: this invite is ${now.word.toLowerCase()}.` };
+  }
+  return adminInviteResult(inv as unknown as Parameters<typeof adminInviteResult>[0]);
 }
 
 

@@ -1,9 +1,10 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { isCoordinatorTrade } from '@/lib/coordinator-trade';
-import { VENDOR_CATEGORY_LABEL, type VendorCategory } from '@/lib/vendors';
+import type { VendorCategory } from '@/lib/vendors';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import type { ClaimAccessAsk } from '@/lib/claim-access-asks';
+import { claimAskCategoryLabel } from '@/lib/claim-ask-category-label';
 
 export type { ClaimAccessAsk };
 
@@ -31,7 +32,7 @@ export async function readClaimAccessAsks(
     .from('event_access_requests')
     .select(
       'request_id, created_at, vendor_profile_id, event_vendor_id, ' +
-        'shop:vendor_profiles(business_name), record:event_vendors!event_access_requests_event_vendor_id_fkey(vendor_name, category)',
+        'shop:vendor_profiles(business_name), record:event_vendors!event_access_requests_event_vendor_id_fkey(vendor_name, category, category_key)',
     )
     .eq('event_id', eventId)
     .eq('kind', 'claim')
@@ -45,14 +46,14 @@ export async function readClaimAccessAsks(
     request_id: string;
     created_at: string;
     shop: { business_name: string | null } | null;
-    record: { vendor_name: string | null; category: string | null } | null;
+    record: { vendor_name: string | null; category: string | null; category_key?: string | null } | null;
   };
   const asks = ((data ?? []) as unknown as Row[]).map((r) => {
     const category = (r.record?.category ?? null) as VendorCategory | null;
     return {
       requestId: r.request_id,
       name: (r.shop?.business_name ?? '').trim() || (r.record?.vendor_name ?? '').trim() || 'Your supplier',
-      categoryLabel: (category && VENDOR_CATEGORY_LABEL[category]) || 'Supplier',
+      categoryLabel: claimAskCategoryLabel(category, r.record?.category_key ?? null),
       coordinator: category ? isCoordinatorTrade([category]) : false,
       createdAt: r.created_at,
     };

@@ -292,7 +292,7 @@ test('the launch-critical journey', async ({ browser }) => {
   // ── A · THE HOST ────────────────────────────────────────────────────────
   await walk.step('A · Host', 'Sign in as the host', () => host, async (check) => {
     await host.goto(`${BASE}/login?next=${encodeURIComponent(eventUrl)}`);
-    await expect(host.getByRole('heading', { name: 'Sign in to Setnayan.' }).first()).toBeVisible();
+    await expect(host.getByRole('heading', { name: 'Sign in', exact: true }).first()).toBeVisible();
     await host.locator('#hr-si-email:visible').first().fill(FIXTURE.hostEmail);
     await host.locator('#hr-si-password:visible').first().fill(PASSWORD);
     await host.getByRole('button', { name: 'Continue', exact: true }).first().click();
@@ -312,14 +312,17 @@ test('the launch-critical journey', async ({ browser }) => {
     await expect(host.locator('[data-home-guests-unread]')).toHaveCount(0);
     // The Guests widget's "coming" figure (owner-approved 2026-10-24: one Guests widget — the phone's tile face, the
     // md+ card's figure; whichever this width draws).
-    const coming = host.locator('[data-count^="home-guests-coming"]:visible').first();
+    // 13 Dec 2026: the figure moved to the cover band's glance row (`data-count="home-coming"`); the older control-row
+    // hook is kept so either face counts.
+    const coming = host.locator('[data-count="home-coming"]:visible, [data-count^="home-guests-coming"]:visible').first();
     await expect(coming).toBeVisible();
     comingBefore = await settledNumber(coming);
     // The seed made this many say yes; the couple's own two rows may count too.
     expect(comingBefore).toBeGreaterThanOrEqual(FIXTURE.comingAtStart);
     expect(comingBefore).toBeLessThanOrEqual(FIXTURE.comingAtStart + 2);
     check(`the "coming" tile reads ${comingBefore} (the fixture has ${FIXTURE.comingAtStart} guests who said yes)`);
-    await expect(host.getByRole('link', { name: 'Event Hub', exact: true }).first()).toBeVisible();
+    // The bottom nav's Hub cell is the Event Hub door (its word is "Hub" since the five-cell nav).
+    await expect(host.locator(`a[href="${eventUrl}/launch"]:visible`).first()).toBeVisible();
     check('the Event Hub door is on the Home');
   });
 
@@ -410,12 +413,13 @@ test('the launch-critical journey', async ({ browser }) => {
     await rest(stranger);
     await host.goto(`${BASE}${eventUrl}/guests?gview=share`);
     await expect(host.locator('[data-guest-setup]:visible').first()).toBeVisible({ timeout: 45_000 });
-    await expect(host.locator('a[data-guests-seg="share"]:visible').first()).toHaveAttribute('aria-current', 'page');
-    check('Setup is the open view of the guest list');
-    const send = host.locator('[data-testid="setup-send"]:visible').first();
+    // 13 Dec 2026: Setup is no longer a segment of the list — `?gview=share` opens the Guests settings sheet
+    // (`?settings=1`), which draws the same setup rows; the list's own "Send N invites" link is the send.
+    await expect(host).toHaveURL(/[?&]settings=1/);
+    check('Setup opens as the Guests settings sheet');
+    const send = host.locator('a[data-roster-to-invite]:visible').first();
     await expect(send).toBeVisible();
-    await expect(send).toContainText(/Send to \d+/);
-    check(`Invitations offers "${(await send.innerText()).trim().replace(/\s+/g, ' ')}"`);
+    check(`the list offers "${(await send.innerText()).trim().replace(/\s+/g, ' ')}"`);
   }, ['A · Host']);
 
   await walk.step('C · Guests', 'Send to one guest — copy their invitation link', () => host, async (check) => {
@@ -477,7 +481,7 @@ test('the launch-critical journey', async ({ browser }) => {
     await expect(row).toContainText('Attending');
     check(`${invited.fullName} is marked Attending in the guest list`);
     await host.goto(`${BASE}${eventUrl}`);
-    await expect(host.locator('[data-count^="home-guests-coming"]:visible').first()).toContainText(String(comingBefore + 1), { timeout: 20_000 });
+    await expect(host.locator('[data-count="home-coming"]:visible, [data-count^="home-guests-coming"]:visible').first()).toContainText(String(comingBefore + 1), { timeout: 20_000 });
     check(`the Home's "coming" count went ${comingBefore} → ${comingBefore + 1}`);
   }, ['A · Host']);
 

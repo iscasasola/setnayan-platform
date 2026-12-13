@@ -316,21 +316,26 @@ export async function fetchClaimLandingByToken(
     // "Who they talk to" — the supplier's own name as the couple typed it. A
     // missing or unreadable contact card is simply not shown.
     let contactPerson: string | null = null;
+    // 📱 The number the couple typed lives on the same card (`contact_number`): "Add your own" never writes
+    // `event_vendors.contact_phone`, so the door read only that and showed "Number · Add" for a number the couple had
+    // given (dec18 walk, 13 Dec 2026). The row's own phone still wins when it has one.
+    let cardNumber: string | null = null;
     const manualVendorId = (parentRow as { manual_vendor_id?: string | null }).manual_vendor_id ?? null;
     if (manualVendorId) {
       const { data: card } = await admin
         .from('event_manual_vendors')
-        .select('contact_person')
+        .select('contact_person, contact_number')
         .eq('manual_vendor_id', manualVendorId)
         .maybeSingle();
       contactPerson = ((card?.contact_person as string | null) ?? '').trim() || null;
+      cardNumber = ((card?.contact_number as string | null) ?? '').trim() || null;
     }
     parent = {
       vendor_id: parentRow.vendor_id as string,
       event_id: parentRow.event_id as string,
       vendor_name: parentRow.vendor_name as string,
       contact_email: (parentRow.contact_email as string | null) ?? null,
-      contact_phone: (parentRow.contact_phone as string | null) ?? null,
+      contact_phone: ((parentRow.contact_phone as string | null) ?? '').trim() || cardNumber,
       category: parentRow.category as string,
       contact_person: contactPerson,
     };

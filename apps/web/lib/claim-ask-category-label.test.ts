@@ -1,0 +1,36 @@
+/**
+ * GUARD — THE APPROVE CARD NAMES THE SERVICE THE COUPLE PICKED (dec18 walk, 13 Dec 2026).
+ *
+ * The couple added "Donut Truck PH" under Food Carts; it is stored as the enum `misc` with the tile in `category_key`.
+ * When the truck claimed the link, the couple's approve card said "Miscellaneous · Approve to give them what a booked
+ * miscellaneous sees". `readClaimAccessAsks` now reads `category_key` and names the row through this function.
+ *
+ * Sabotage (13 Dec, reverted, red): `claimAskCategoryLabel` returning the enum label only (1).
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { claimAskCategoryLabel } from './claim-ask-category-label';
+import { claimAskLine } from './claim-access-asks';
+
+test('1 · a Food Carts record stored as misc reads "Food Carts", never "Miscellaneous"', () => {
+  const label = claimAskCategoryLabel('misc', 'food_cart');
+  assert.equal(label, 'Food Carts');
+  assert.equal(claimAskLine({ coordinator: false, categoryLabel: label }), 'Approve to give them what a booked food carts sees.');
+});
+
+test('2 · a row with no category_key reads exactly as before', () => {
+  assert.equal(claimAskCategoryLabel('photographer', null), 'Photographer');
+  assert.equal(claimAskCategoryLabel(null, null), 'Supplier');
+});
+
+test("3 · a category_key that is not this row's tile is ignored (the enum label stands)", () => {
+  assert.equal(claimAskCategoryLabel('photographer', 'food_cart'), 'Photographer');
+});
+
+test('4 · the read asks for category_key and names each ask through the function', () => {
+  const src = readFileSync(join(__dirname, 'claim-access-asks.server.ts'), 'utf8');
+  assert.match(src, /event_vendors!event_access_requests_event_vendor_id_fkey\(vendor_name, category, category_key\)/);
+  assert.match(src, /categoryLabel: claimAskCategoryLabel\(category, r\.record\?\.category_key \?\? null\)/);
+});

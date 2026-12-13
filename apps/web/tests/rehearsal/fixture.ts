@@ -7,6 +7,7 @@
  * rehearsal run starts and discards. No real person, no real address, no real
  * account.
  */
+import { TOUR_KEYS } from '../../lib/tours';
 
 /**
  * One guest per way a reply can stand (rsvp_status × who set it, plus the two
@@ -31,19 +32,11 @@ const ATTENDING_REPLY_STATES = REPLY_STATE_GUESTS.filter((g) => g.rsvp === 'atte
 /**
  * Every guided-tour key the app ships, marked seen for both accounts — a
  * welcome tour drawn over a screen would cover the controls the sweep presses.
- * A NEW tour key that is not here shows up in the sweep as "could not press".
+ * Read from the app's own registry (`TOUR_KEYS`), so a new tour is seen too: the
+ * hand-kept copy this replaced had fallen 22 keys behind (walk of 13 Dec 2026 —
+ * the Home widgets tour covered the couple's first screen).
  */
-export const TOURS_SEEN = [
-  'couple_welcome_v1', 'customer_account_bar_v2', 'customer_adaptive_theme_v1', 'customer_add_scene_v1',
-  'customer_apply_pro_v1', 'customer_budget_v1', 'customer_details_bound_v1', 'customer_details_guided_v1',
-  'customer_event_menu_v1', 'customer_galleries_v1', 'customer_guest_invite_v1', 'customer_guest_list_v1',
-  'customer_guest_list_v2', 'customer_hero_designs_v1', 'customer_library_v1', 'customer_love_story_v1',
-  'customer_ombre_background_v1', 'customer_papic_v1', 'customer_people_v1', 'customer_people_v3',
-  'customer_post_event_v1', 'customer_print_menu_v1', 'customer_print_story_poster_v1', 'customer_pro_qr_v1',
-  'customer_schedule_v1', 'customer_seat_plan_v1', 'customer_vendors_v1', 'customer_wish_list_v1',
-  'discover_upcoming_v1', 'host_day_spotlight_v1', 'host_spotlight_v1',
-  'supplier_spotlight_v1', 'vendor_customers_v1', 'vendor_setup_tour_v1', 'vendor_welcome_v1',
-] as const;
+export const TOURS_SEEN: ReadonlyArray<string> = TOUR_KEYS;
 
 export const FIXTURE = {
   hostEmail: 'host@rehearsal.test',

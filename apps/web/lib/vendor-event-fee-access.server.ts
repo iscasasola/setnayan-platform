@@ -164,13 +164,18 @@ export async function readEventFeeCharges(
   const admin = createAdminClient();
   const unique = [...new Set(eventIds)];
 
-  const { rows, error } = await readInChunks<ChargeRow>(unique, (chunk) =>
-    admin
-      .from('booking_fee_charges')
-      .select(CHARGE_SELECT)
-      .eq('vendor_profile_id', vendorProfileId)
-      .in('event_id', chunk),
-  );
+  // 🎉 An event whose fee an admin waived (owner 13 Dec 2026, migration 20271386054196) owes nothing for ANY shop: read
+  // beside the charges, never after them. A refused waiver read waives nothing (the charges decide, as before).
+  const [{ rows, error }, waived] = await Promise.all([
+    readInChunks<ChargeRow>(unique, (chunk) =>
+      admin
+        .from('booking_fee_charges')
+        .select(CHARGE_SELECT)
+        .eq('vendor_profile_id', vendorProfileId)
+        .in('event_id', chunk),
+    ),
+    readWaivedEventIds(admin, unique),
+  ]);
 
   if (error) {
     logQueryError('readEventFeeCharges.booking_fee_charges', error, {
@@ -215,35 +220,66 @@ export async function readEventFeeCharges(
   const orderByCharge = await readFeeOrderIds(admin, [...best.values()].map((r) => r.charge_id));
 
   for (const id of unique) {
+    // 🎉 A waived event is settled, with no bill, whatever its charges say (even none: the "no handshake" lock is about
+    // a fee that is owed, and nothing is owed here). The SQL gate answers the same (`booking_fee_event_is_waived`).
+    if (waived.has(id)) {
+      out.set(id, WAIVED_EVENT_FACTS);
+      continue;
+    }
     const row = best.get(id);
     out.set(id, row ? chargeFacts(row, orderByCharge.get(row.charge_id) ?? null) : { kind: 'none' });
   }
   return out;
 }
 
-function chargeFacts(row: ChargeRow, orderId: string | null): BookingFeeChargeFacts {
+/** 🎉 How a waived event's fee reads to the gate: settled, ₱0, no bill (the status the SQL backfill writes). */
+const WAIVED_EVENT_FACTS: BookingFeeChargeFacts = { kind: 'charge', status: 'waived_import', amountPhp: 0, dueAt: null, orderId: null };
+
+/**
+ * The events in `eventIds` whose booking fee an admin waived (`booking_fee_event_waivers`, service role only; owner
+ * 13 Dec 2026). The ONE TS reader of that table; the SQL reader is `booking_fee_event_is_waived`. A refused read is
+ * logged and waives nothing.
+ */
+export async function readWaivedEventIds(admin: SupabaseClient, eventIds: readonly string[]): Promise<Set<string>> {
+  const out = new Set<string>();
+  if (eventIds.length === 0) return out;
+  const { rows, error } = await readInChunks<{ event_id: string }>([...new Set(eventIds)], (chunk) =>
+    admin.from('booking_fee_event_waivers').select('event_id').in('event_id', chunk),
+  );
+  if (error) {
+    logQueryError('readWaivedEventIds.booking_fee_event_waivers', error);
+    return out;
+  }
+  for (const r of rows) out.add(r.event_id);
+  return out;
+}
+
+function chargeFacts(row: ChargeRow, order: FeeOrder | null): BookingFeeChargeFacts {
   return {
     kind: 'charge',
     status: row.status ?? '',
     amountPhp: Math.max(0, Number(row.amount_charged_centavos ?? 0)) / 100,
     dueAt: row.expires_at,
-    orderId,
+    orderId: order?.orderId ?? null,
+    referenceCode: order?.referenceCode ?? null,
     // 💸 A top-up (`amendment_delta`) is HELD through the event day (owner 2026-11-12) — the rule reads the kind.
     chargeKind: row.kind ?? null,
   };
 }
 
+type FeeOrder = { orderId: string; referenceCode: string | null };
+
 async function readFeeOrderIds(
   admin: SupabaseClient,
   chargeIds: readonly string[],
-): Promise<Map<string, string>> {
-  const out = new Map<string, string>();
+): Promise<Map<string, FeeOrder>> {
+  const out = new Map<string, FeeOrder>();
   if (chargeIds.length === 0) return out;
   const keys = chargeIds.map((id) => bookingFeeLockServiceKey(id));
   const byKey = new Map(chargeIds.map((id) => [bookingFeeLockServiceKey(id), id]));
-  const { rows, error } = await readInChunks<{ order_id: string; service_key: string }>(
+  const { rows, error } = await readInChunks<{ order_id: string; service_key: string; reference_code: string | null }>(
     keys,
-    (chunk) => admin.from('orders').select('order_id, service_key').in('service_key', chunk),
+    (chunk) => admin.from('orders').select('order_id, service_key, reference_code').in('service_key', chunk),
   );
   // A refused read leaves every orderId null: the locked screen's button falls
   // back to the fees hub instead of the exact bill. Logged, never swallowed —
@@ -252,7 +288,7 @@ async function readFeeOrderIds(
   if (error) logQueryError('readEventFeeCharges.orders', error);
   for (const o of rows) {
     const chargeId = byKey.get(o.service_key);
-    if (chargeId) out.set(chargeId, o.order_id);
+    if (chargeId) out.set(chargeId, { orderId: o.order_id, referenceCode: o.reference_code ?? null });
   }
   return out;
 }

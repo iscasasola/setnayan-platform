@@ -43,7 +43,8 @@ const SAVE: Record<string, RegExp[]> = {
   'app/_components/gallery/photo-viewer.tsx': [/const ownSave = photo\.kind === 'photo' && !actions\.some\(\(a\) => a\.key === 'share' \|\| a\.key === 'save'\);/, /saveImageToDevice\(photo\.src,/],
   'app/papic/guest/_components/my-shots-sheet.tsx': [/<LightboxSaveButton url=\{viewing\.url\}/],
   // QR codes that are pictures, not links.
-  'app/dashboard/[eventId]/event-qr/page.tsx': [/<SaveFileLink[\s\S]{0,200}filename="setnayan-crew-qr\.svg"/],
+  // The crew code is on the one QR card's save-only variant since Phase 8 · Host 1 (owner question 45, 8 Dec 2026).
+  'app/dashboard/[eventId]/event-qr/page.tsx': [/<QrCard\b[\s\S]{0,400}filename="setnayan-crew-qr\.svg"[\s\S]{0,200}saveOnly/],
   'app/proposals/[publicId]/page.tsx': [/<SaveFileLink href=\{m\.qr_display_url\}/],
   'app/dashboard/[eventId]/_components/vendor-direct-pay.tsx': [/<SaveFileLink href=\{shownUrl\}/],
   'app/dashboard/[eventId]/vendors/_components/own-pay-ways.tsx': [/<SaveFileLink href=\{big\.qrUrl\}/],

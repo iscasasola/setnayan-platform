@@ -18,6 +18,7 @@ import {
   chargeIdFromBookingFeeLockServiceKey,
 } from '@/lib/booking-fee-lock';
 import type { OrderStatus } from '@/lib/orders';
+import { payPath } from './pay-path';
 
 /** Re-export so callers import the fee prefix from one surfacing entry point. */
 export { BOOKING_FEE_LOCK_SERVICE_PREFIX };
@@ -46,6 +47,18 @@ export const VENDOR_BOOKING_FEE_SERVICE_KEY_LIKE = `${BOOKING_FEE_LOCK_SERVICE_P
  */
 export function vendorBookingFeePayPath(orderId: string): string {
   return `/vendor-dashboard/booking-fees/${orderId}`;
+}
+
+/**
+ * 💳 EVERY "PAY" FOR ONE FEE OPENS THAT FEE'S PAY PAGE (owner 9 Dec 2026, specs DECISION_LOG cb0e43d2 decision 5; plan
+ * platform #8939 § 8 item 1). With the order's reference the door is the one pay page (`payPath`), skipping the list
+ * and the bill, which stay as the record (reached from Money and the receipt). Without a reference (a refused read)
+ * the shipped door to the bill stands, and without an order at all, the list.
+ */
+export function feePayHref(bill: { orderId: string | null; referenceCode?: string | null }): string {
+  const ref = bill.referenceCode?.trim();
+  if (ref) return payPath(ref);
+  return bill.orderId ? vendorBookingFeePayPath(bill.orderId) : VENDOR_BOOKING_FEES_PATH;
 }
 
 /** The list hub itself (the doorway target). */
@@ -260,7 +273,12 @@ export function bookingFeeErrorCopy(code: string | undefined): string | null {
  * the bill is no longer due (the status pill beside it says what it is now).
  */
 const WAITING_CLAUSE = /\s*—\s*up for verification, confirmation within 24 hrs\s*$/;
-export function feeOrderDescriptionNow(description: string | null | undefined, status: OrderStatus): string {
+export function feeOrderDescriptionNow(
+  description: string | null | undefined,
+  status: OrderStatus,
+  /** 💳 With Maya the route, no hand check follows, so the 24-hour clause goes too (plan #8939 § 8 item 4). */
+  opts: { mayaOpen?: boolean } = {},
+): string {
   const d = (description ?? '').trim();
-  return isFeeOrderPayable(status) ? d : d.replace(WAITING_CLAUSE, '');
+  return isFeeOrderPayable(status) && !opts.mayaOpen ? d : d.replace(WAITING_CLAUSE, '');
 }

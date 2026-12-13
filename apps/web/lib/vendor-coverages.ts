@@ -48,7 +48,7 @@ export type CoverageLeaf = {
 export type CoverageBranch = { tileId: string; label: string; leaves: CoverageLeaf[] };
 export type CoverageParent = { folderId: string; label: string; branches: CoverageBranch[] };
 
-type CategoryRow = {
+export type CategoryRow = {
   id: string;
   parent_id: string | null;
   tier: number;
@@ -58,14 +58,14 @@ type CategoryRow = {
   marketplace_hidden: boolean | null;
   applicable_event_types: string[] | null;
 };
-type CanonRow = {
+export type CanonRow = {
   canonical_service: string;
   folder_id: string;
   tile_id: string | null;
   marketplace_hidden: boolean | null;
   applicable_event_types: string[] | null;
 };
-type SchemaRow = { canonical_service: string; display_name_en: string | null };
+export type SchemaRow = { canonical_service: string; display_name_en: string | null };
 
 function humanize(slug: string): string {
   return slug.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
@@ -91,9 +91,18 @@ export const getCoverageTaxonomy = cache(async (): Promise<CoverageParent[]> => 
       .select('canonical_service,folder_id,tile_id,marketplace_hidden,applicable_event_types'),
     supabase.from('canonical_service_schemas').select('canonical_service,display_name_en'),
   ]);
-  const cats = (catsRes.data ?? []) as CategoryRow[];
-  const canon = (canonRes.data ?? []) as CanonRow[];
-  const schemas = (schemaRes.data ?? []) as SchemaRow[];
+  return coverageTreeFromRows(
+    (catsRes.data ?? []) as CategoryRow[],
+    (canonRes.data ?? []) as CanonRow[],
+    (schemaRes.data ?? []) as SchemaRow[],
+  );
+});
+
+/**
+ * The tree, from the three tables' rows — the whole rule of `getCoverageTaxonomy`, with no I/O, so a db test can run
+ * it on the replayed taxonomy instead of re-stating it (`tests/db/a-claim-files-its-scanner-service.db.test.ts`).
+ */
+export function coverageTreeFromRows(cats: CategoryRow[], canon: CanonRow[], schemas: SchemaRow[]): CoverageParent[] {
   if (!cats.length) return [];
 
   const isActive = (c: { status: string | null; marketplace_hidden: boolean | null }) =>
@@ -135,7 +144,7 @@ export const getCoverageTaxonomy = cache(async (): Promise<CoverageParent[]> => 
     out.push({ folderId: p.id, label: p.label_en, branches });
   }
   return out;
-});
+}
 
 /** Flat lookup of a canonical_service → its labels + parent/branch path. */
 export type CoverageLabels = {

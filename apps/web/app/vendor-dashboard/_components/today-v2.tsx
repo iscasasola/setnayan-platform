@@ -37,7 +37,7 @@ import {
   type TodayUrgency,
 } from '@/lib/supplier-today-v2';
 import { shortDay, type TodayNeed } from '@/lib/supplier-today';
-import { vendorBookingFeePayPath } from '@/lib/vendor-booking-fees';
+import { feePayHref } from '@/lib/vendor-booking-fees';
 
 import type { WhatsNewCard } from '@/lib/vendor-overview';
 import { feeIntroducedLine, type DueFeeBill, type FeeDisclosure } from '@/lib/booking-fee-disclosure';
@@ -189,7 +189,7 @@ function TaskRow({ r, a, todayIso, onDesk }: { r: TodayTaskRow; a: TodayV2Answer
  */
 function BillRow({ bill, urgency, copy, todayIso, lockLine }: { bill: DueFeeBill; urgency: TodayUrgency; copy: FeeDisclosure; todayIso: string; lockLine: string | null }) {
   const introduced = feeIntroducedLine(bill);
-  const pay = vendorBookingFeePayPath(bill.orderId);
+  const pay = feePayHref(bill);
   return (
     <div data-today-need-bills="" data-today-need-kind="payments" className="contents">
       <TodayQuickRow

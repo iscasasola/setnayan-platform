@@ -26,7 +26,7 @@ export function BranchRequestsView({ requests }: { requests: WaitingBranchReques
   if (requests.length === 0) return null;
   return (
     <section className="mb-6 space-y-2" aria-labelledby="branch-requests-h" data-branch-requests="">
-      <h2 id="branch-requests-h" className="text-sn-15 font-semibold text-ink">
+      <h2 id="branch-requests-h" className="text-sn-lg font-semibold text-ink">
         Branch requests
       </h2>
       <ul className="grid gap-3">
@@ -45,12 +45,12 @@ function BranchRequestCard({ request: r }: { request: WaitingBranchRequest }) {
   return (
     <article className="sn-frame space-y-3 p-4">
       <div className="space-y-0.5">
-        <p className="text-sn-15 font-semibold text-ink">{r.label}</p>
-        <p className="text-sn-13 text-ink/70">
+        <p className="text-sn-lg font-semibold text-ink">{r.label}</p>
+        <p className="text-sn-md text-ink/70">
           {r.shopName ?? 'A shop'}
           {r.address || r.city ? ` · ${r.address ?? r.city}` : ''}
         </p>
-        {r.submittedAt ? <p className="text-sn-12 text-ink/55">Sent {formatLongDate(r.submittedAt)}</p> : null}
+        {r.submittedAt ? <p className="text-sn-sm text-ink/55">Sent {formatLongDate(r.submittedAt)}</p> : null}
       </div>
 
       <ul className="space-y-1.5">
@@ -58,7 +58,7 @@ function BranchRequestCard({ request: r }: { request: WaitingBranchRequest }) {
           const key = r.paperKeys[slot];
           return (
             <li key={slot} className="flex min-h-11 items-center justify-between gap-3">
-              <span className="text-sn-13 text-ink">{BRANCH_PAPER_TITLE[slot]}</span>
+              <span className="text-sn-md text-ink">{BRANCH_PAPER_TITLE[slot]}</span>
               {key ? (
                 <form action={openApplicationDocument}>
                   <input type="hidden" name="branch_id" value={r.branchId} />
@@ -67,7 +67,7 @@ function BranchRequestCard({ request: r }: { request: WaitingBranchRequest }) {
                   <ActionButton tone="neutral" type="submit" icon={<FileText />} label="Open" name={`Open the ${BRANCH_PAPER_TITLE[slot]}`} />
                 </form>
               ) : (
-                <span className="text-sn-12 text-ink/55">Not in</span>
+                <span className="text-sn-sm text-ink/55">Not in</span>
               )}
             </li>
           );
@@ -80,7 +80,7 @@ function BranchRequestCard({ request: r }: { request: WaitingBranchRequest }) {
           <ActionButton tone="ok" main type="submit" icon={<Check />} label="Accept" waiting={!complete} />
         </form>
         <details className="min-w-0 flex-1">
-          <summary className="inline-flex min-h-11 cursor-pointer items-center text-sn-13 text-ink/75">Send back…</summary>
+          <summary className="inline-flex min-h-11 cursor-pointer items-center text-sn-md text-ink/75">Send back…</summary>
           <BranchSendBack branchId={r.branchId} />
         </details>
       </div>

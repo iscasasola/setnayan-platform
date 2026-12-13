@@ -102,7 +102,7 @@ export default async function OpenShopPage({
   // The token is checked by the shipped read (`readClaimDoor` → `fetchClaimLandingByToken`); a link that is not a
   // pending couple-made invite goes back to `/vendor/claim/<token>`, whose dead ends already say why. A supplier who
   // ALREADY has a shop connects through the shipped finalize — no door to walk, no second shop.
-  const claimDoor = claimToken ? await readClaimDoor(claimToken) : null;
+  const claimDoor = claimToken ? await readClaimDoor(claimToken, { viewerUserId: user?.id ?? null }) : null;
   if (claimToken && !claimDoor?.open) redirect(`/vendor/claim/${encodeURIComponent(claimToken)}`);
   if (claimToken && hasNamedShop(row)) redirect(`/vendor/claim/${encodeURIComponent(claimToken)}/finalize`);
   // W1-B21: a supplier who already has a shop and came for a plan is offered it straight away.

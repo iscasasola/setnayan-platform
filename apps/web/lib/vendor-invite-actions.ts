@@ -401,10 +401,11 @@ export async function applyClaimAutoLink(args: {
     };
   }
   if (new Date(invite.expires_at as string).getTime() <= Date.now()) {
-    await admin
+    const { error: expireErr } = await admin
       .from('vendor_invites')
       .update({ status: 'expired' })
       .eq('invite_id', invite.invite_id);
+    if (expireErr) console.error('[vendor-invite-actions] marking an expired invite failed:', expireErr);
     return { ok: false, code: 'INVITE_EXPIRED', message: 'This invite link has expired.' };
   }
 
@@ -422,16 +423,13 @@ export async function applyClaimAutoLink(args: {
   //    seat — inside `answer_claim_access_request`. Nothing before that.
   //    The ask refuses a record already bonded to a DIFFERENT shop (the shipped
   //    re-point guard), so a second claimer is still turned away here.
-  const { data: askId, error: askErr } = await admin.rpc('claim_ask_for_access', {
-    p_record_vendor_id: invite.vendor_id,
-    p_vendor_profile_id: args.claimedVendorProfileId,
-    p_user_id: args.claimedByUserId,
-  });
-  if (askErr) return { ok: false, code: 'ASK_FAILED', message: askErr.message };
-  const accessRequestId = typeof askId === 'string' && askId ? askId : null;
-
-  // 3. Mark the invite claimed.
-  const { error: inviteErr } = await admin
+  //
+  // 2a. 🔒 THE LINK IS SPENT ONCE, AND FIRST (supplier-invite walk, 12 Dec 2026). The pending check above is a
+  //     read; two people opening a forwarded link at the same moment both passed it, both raised the ask (the
+  //     second got the FIRST one's ask back), and the last unconditional write won `claimed_by_user_id`. The
+  //     couple's Approve then refused ("no claim stands behind this ask") and nobody got in. The claim is now one
+  //     conditional write — only a row still `pending` flips — so exactly one person wins, before any ask exists.
+  const { data: spent, error: inviteErr } = await admin
     .from('vendor_invites')
     .update({
       status: 'claimed',
@@ -439,8 +437,44 @@ export async function applyClaimAutoLink(args: {
       claimed_by_user_id: args.claimedByUserId,
       claimed_vendor_profile_id: args.claimedVendorProfileId,
     })
-    .eq('invite_id', invite.invite_id);
+    .eq('invite_id', invite.invite_id)
+    .eq('status', 'pending')
+    .select('invite_id');
   if (inviteErr) return { ok: false, code: 'MARK_CLAIMED_FAILED', message: inviteErr.message };
+  if (!spent || spent.length === 0) {
+    return { ok: false, code: 'INVITE_NOT_PENDING', message: 'This link was already used.' };
+  }
+
+  // 2b. The ask, for the one claimer who won. If it is refused (the record is bonded to another shop), the link is
+  //     handed back — still pending, still theirs to retry — rather than left spent with no ask behind it.
+  const { data: askId, error: askErr } = await admin.rpc('claim_ask_for_access', {
+    p_record_vendor_id: invite.vendor_id,
+    p_vendor_profile_id: args.claimedVendorProfileId,
+    p_user_id: args.claimedByUserId,
+  });
+  if (askErr) {
+    // The ask may have committed even though the reply failed. Hand the link back ONLY when no ask from this
+    // claimer stands on the record — else a second claimer could inherit the first one's ask. (Controller, #9022.)
+    const { data: standing, error: standingErr } = await admin
+      .from('event_access_requests')
+      .select('request_id')
+      .eq('event_vendor_id', invite.vendor_id)
+      .eq('kind', 'claim')
+      .eq('requester_user_id', args.claimedByUserId)
+      .limit(1);
+    if (standingErr || (standing ?? []).length > 0) {
+      return { ok: false, code: 'ASK_FAILED', message: askErr.message };
+    }
+    const { error: handBackErr } = await admin
+      .from('vendor_invites')
+      .update({ status: 'pending', claimed_at: null, claimed_by_user_id: null, claimed_vendor_profile_id: null })
+      .eq('invite_id', invite.invite_id)
+      .eq('status', 'claimed')
+      .eq('claimed_by_user_id', args.claimedByUserId);
+    if (handBackErr) console.error('[vendor-invite-actions] handing the invite back failed:', handBackErr);
+    return { ok: false, code: 'ASK_FAILED', message: askErr.message };
+  }
+  const accessRequestId = typeof askId === 'string' && askId ? askId : null;
 
   // 4. Auto-insert vendor_follows for EVERY couple member of this event
   // (per 0019 § Booking-implies-follow auto-insert). Both partners get

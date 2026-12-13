@@ -16,7 +16,7 @@ import { forgetStreamKey } from '@/lib/desktop-stream-key';
 import { goLivePanood, endPanoodBroadcast } from './actions';
 import { useSaveLoader } from '@/components/sd-loader';
 import { useConfirm } from '@/app/_components/confirm-dialog';
-import { GO_LIVE_CONFIRM } from '@/lib/live-studio-go-live-confirm';
+import { END_BROADCAST_CONFIRM, GO_LIVE_CONFIRM } from '@/lib/live-studio-go-live-confirm';
 import { formatCount } from '@/lib/format-number';
 
 import { InfoTip } from '@/app/_components/info-tip';
@@ -111,7 +111,9 @@ export function GoLiveCard({
     });
   }
 
-  function handleEnd() {
+  async function handleEnd() {
+    // ⏹ Ending asks once (owner question 41, END_BROADCAST_CONFIRM).
+    if (!(await confirm(END_BROADCAST_CONFIRM))) return;
     setError(null);
     setNotice(null);
     startTransition(async () => {

@@ -13,8 +13,8 @@ import { MiniTour } from '@/app/_components/mini-tour';
 import {
   blacklistUser,
   confirmUserEmail,
-  deleteUser,
   forceSignOutUser,
+  resetTwoStepSignIn,
   issueCompGrant,
   resetUserPassword,
   revokeCompGrant,
@@ -47,6 +47,8 @@ import {
 } from '@/app/_components/template-rows';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { PersonMore } from '../_components/person-more';
+import { ResetTwoStepFields } from '../_components/reset-two-step-fields';
+import { isAdminProfile } from '@/lib/admin/require-admin';
 import { PeopleFilterChips } from '../_components/people-filter-chips';
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { COMP_GRANT_CO_REVIEW_PESOS } from '@/lib/rule-constants';
@@ -599,23 +601,27 @@ function PersonActions({
               Sign out everywhere
             </SubmitButton>
           </ConfirmForm>
+          {/* 🔑 Lost phone (plan #8879 § 4.1): what was checked is typed first; an admin's reset waits for a second admin. */}
           <ConfirmForm
-            action={deleteUser}
-            title="Erase this account?"
-            confirmLabel="Delete permanently"
-            message={`Erase ${u.email ?? 'this user'}? ${ERASURE_WORDS} Their email is freed, so they can sign up again. Not reversible from this page.`}
+            action={resetTwoStepSignIn}
+            title="Reset two-step sign-in?"
+            confirmLabel="Reset two-step sign-in"
+            message={`Remove ${u.email ?? 'this user'}'s authenticator, backup codes and Face ID sign-in, and sign them out everywhere? They set it up again after signing in. ${isAdminProfile(u) ? 'They are an admin, so a second admin must approve it first.' : 'They get an email saying so.'}`}
           >
             <input type="hidden" name="user_id" value={u.user_id} />
-            <SubmitButton
-              title="Delete the user. The email is freed for re-signup."
-              className={MENU_ROW}
-              style={{ color: 'rgb(var(--color-danger))' }}
-              pendingLabel="Deleting…"
-            >
-              <Trash2 aria-hidden className="h-4 w-4 flex-none" strokeWidth={2} />
-              Delete account
-            </SubmitButton>
+            <ResetTwoStepFields />
           </ConfirmForm>
+          {/* Erasing asks for a typed word now (owner 11 Dec 2026, ADMIN FIND AND HELP ANYONE) — the one confirm sheet
+              lives on the person record's Flags fold, so this row opens it there. */}
+          <Link
+            href={`/admin/users/${u.user_id}#flags`}
+            title="Erase this account — on the person record, with the typed word."
+            className={MENU_ROW}
+            style={{ color: 'rgb(var(--color-danger))' }}
+          >
+            <Trash2 aria-hidden className="h-4 w-4 flex-none" strokeWidth={2} />
+            Delete account
+          </Link>
           <ConfirmForm
             action={blacklistUser}
             title="Blacklist this email?"
@@ -1022,8 +1028,8 @@ function CompGrantsPanel({
                 className="input-field"
               />
               <p className="mt-1 text-xs text-ink/55">
-                Optional but recommended for audit. A grant worth more than ₱{formatCount(COMP_GRANT_CO_REVIEW_PESOS)} still
-                goes through at once. Nobody else checks a customer comp yet, so tell the owner you gave it.
+                Optional but recommended for audit. A grant worth more than ₱{formatCount(COMP_GRANT_CO_REVIEW_PESOS)} waits
+                for a second admin on Approvals. Nothing is granted until another admin approves it.
               </p>
             </div>
             <div>

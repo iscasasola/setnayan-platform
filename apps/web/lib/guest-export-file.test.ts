@@ -118,7 +118,7 @@ test('6 · the route never sends an empty file for a refused read, and keeps the
   const row = rows.slice(rows.indexOf('function DownloadExcelRow('));
   assert.match(row, /name="Download as Excel"/, 'Guests ⚙ has no Download as Excel');
   assert.match(row, /icon=\{Share\}[^/]*onClick=\{excel\.save\}/, 'Download as Excel does not wear the share icon and save the file');
-  assert.match(rows, /<FinalizeRow [^/]*\/>\s*<DownloadExcelRow \/>/, 'Download as Excel is not in the ⚙ sheet');
+  assert.match(rows, /<RequestsRow [^/]*\/>\}\s*<DownloadExcelRow \/>/, 'Download as Excel is not in the ⚙ sheet');
   // 🐞 Owner 27 Oct (iPhone app): the bare `<a download>` RENDERED the CSV in the app's only view, no close button,
   // nothing saved. The pick must be SAVED (share sheet / download) through the shared save — never a link at all.
   const button = stripComments(readFileSync(join(WEB, 'app', 'dashboard', '[eventId]', 'guests', '_components', 'guests-excel-button.tsx'), 'utf8'));

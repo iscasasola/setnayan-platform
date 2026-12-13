@@ -29,6 +29,7 @@ import {
   type DelegateArea,
   type ModeratorPermissions,
 } from './delegate-areas';
+import { SUPPORT_SEAT_LABEL } from './admin-help/view-as';
 import { delegateAccessHasExpired, delegateAccessLastDay } from './delegate-access-window';
 import { ACCESS_LEVEL_LABEL, CREATOR_WORD, guestAccessState, seatIsFullCohost, type GuestAccessState } from './guest-access';
 
@@ -125,6 +126,9 @@ export function areaCells(permissions: ModeratorPermissions | null): AreaCell[] 
 }
 
 function seatName(seat: SeatInput, guest: SeatGuestInput | undefined, userNames: ReadonlyMap<string, string>): string {
+  // 👁 A Setnayan support "View as host" seat (lib/admin-help/view-as.ts) reads as support, never as the admin's own
+  // name dressed as one of the hosts' helpers — the hosts were emailed that support is looking, and this is that line.
+  if (seat.roleSubtype === 'viewer' && seat.displayLabel === SUPPORT_SEAT_LABEL) return SUPPORT_SEAT_LABEL;
   return (
     guest?.name ||
     (seat.userId ? userNames.get(seat.userId) : undefined) ||

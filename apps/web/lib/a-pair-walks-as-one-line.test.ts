@@ -330,10 +330,11 @@ test('🔑 there is a LABELLED way in — the march is an item of Details › St
   // land there (lib/r4-seats-march-forwards.test.ts holds every door); the Guest list's view row offers it.
   assert.equal(makerItemMovedToViewHref('E', 'march'), '/dashboard/E/guests?gview=march');
   assert.match(stripComments(PAGE), /if \(search\.gview === 'walk' \|\| search\.view === 'march'\) \{\s*redirect\(guestsViewHref\(eventId, 'march'\)\);/);
-  // 👣 1 Dec 2026 (simpler event dashboard, frame G3): the View ▾ retired — March is the first row of Guests ⚙, handed
-  // to the ⚙ rows only where the event has a march (lib/guests-views.ts says which).
-  assert.match(stripComments(SWITCHER), /<OpenMarchContext\.Provider value=\{guestsViews\.includes\('march'\) \? openMarch : null\}>/);
-  assert.match(stripComments(SWITCHER), /const tops = GUESTS_TOPS\.filter\(\(t\) => t === 'guests' \|\| guestsViews\.includes\(t\)\);/);
+  // 👣 1 Dec 2026 (simpler event dashboard, frame G3): the View ▾ retired — March was the first row of Guests ⚙.
+  // 📐 12 Dec 2026 (F, owner "Approve F"): March is a "Show as" in Show & sort, offered only where the event has a march
+  // (lib/guests-views.ts says which), with "Shown as March ✕" as its way back.
+  assert.match(stripComments(SWITCHER), /const showAs: GuestsShowAs\[\] = GUESTS_SHOW_AS\.filter\(\(v\) => guestsViews\.includes\(v\)\);/);
+  assert.match(stripComments(SWITCHER), /data-guests-shown-as="march"/);
 });
 
 test('🚶 the Wedding March is ONE item whose page is the drag maker — never a list of its names (owner 2026-10-06)', () => {

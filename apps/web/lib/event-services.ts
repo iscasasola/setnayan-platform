@@ -335,3 +335,20 @@ export function eventServicesTodayLine(plan: { key: HeldPlan; name: string } | n
   const photos = photosLeft === null ? 'credits left: couldn’t read' : `${countNoun(photosLeft, 'credit', 'credits')} left`;
   return `${planWords} · ${photos}`;
 }
+
+/**
+ * 🛒 THE ADD-ON PAGE'S TWO ANSWERS (Phase 8, board `layout-lock-card.html`, owner questions 34 and 38, 8 Dec 2026):
+ *   · which single Event services sells for a catalogue code, so the add-on page's one button opens Event services with
+ *     it ready ("One way to buy every host add-on: the button opens Event services, then the pay page");
+ *   · the ONE plan that includes it — the first pack, in the order they are sold, that holds it ("Included in" and the
+ *     ONE plan, Decision E6). Null = no single for that code, or no plan holds it.
+ * Both read `SINGLE_CODES` and `PACK_HOLDS` above, never a second list. 🔒 lib/event-services.test.ts
+ */
+export function singleForServiceCode(code: string | null | undefined): SingleKey | null {
+  if (!code) return null;
+  return SINGLE_KEYS.find((k) => SINGLE_CODES[k] === code) ?? null;
+}
+
+export function firstPackHolding(single: SingleKey): PackKey | null {
+  return PACK_KEYS.find((p) => PACK_HOLDS[p].includes(single)) ?? null;
+}

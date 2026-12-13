@@ -5,7 +5,9 @@
  * Held here, from source:
  *   1 · the answer is SAVED per guest per event (an append-only consent record), server-only — no API grant;
  *   2 · the camera reads it with the page, before it mounts, on both mounts (/papic/guest and the hub's inline camera);
- *   3 · never answered → the question comes first and the camera does not start; the two answers are equal;
+ *   3 · ⚖ AMENDED 13 Dec 2026 (owner, "so many steps before we can access the camera"): no question in front of the
+ *       camera — a first-time guest sets it with the switch on the one terms card (off = private), saved with the
+ *       same writer as the terms press; never answered → private, and the camera opens;
  *   4 · it is changed in the camera's settings, never on a seat camera; the old per-open tickbox is gone;
  *   5 · turning it off takes down the guest's featured shots at once; turning it on touches no earlier shot;
  *   6 · the write is pinned to the cookie session's guest, never an id from the client;
@@ -64,19 +66,25 @@ test('2 · the camera mount reads the saved answer with its batched read (the hu
   assert.match(read('lib/papic-share-choice.ts'), /if \(error\) \{[\s\S]{0,200}return 'unread';/);
 });
 
-test('3 · never answered → the question first, and no camera until it is answered', () => {
+test('3 · no question before the camera: the terms card carries the switch, off by default; never answered → private', () => {
   const cam = read('app/papic/guest/_components/papic-guest-capture.tsx');
-  assert.match(cam, /const asking = !seat && share === null;/);
-  assert.match(cam, /enabled: accepted && !blocked && !enrolling && !asking,/);
-  assert.match(cam, /if \(asking\) \{[\s\S]{0,1400}<ShareAskSheet/);
-  const ask = read('app/papic/guest/_components/share-ask.tsx');
-  assert.match(ask, /Can \{hosts\} feature your shots on their event page\?/);
-  assert.match(ask, /They still pick each one\. Your photos reach them either way\./);
-  // Two equal answers: the same class (one ink ring, one size), side by side.
-  assert.match(ask, /className="pc-even"[\s\S]{0,260}onClick=\{\(\) => void answer\(false\)\}\s*>\s*Keep them private/);
-  assert.match(ask, /className="pc-even"[\s\S]{0,260}onClick=\{\(\) => void answer\(true\)\}\s*>\s*Yes, they can/);
-  assert.match(ask, /Asked once for this event\. Change it anytime from the camera\./);
-  assert.match(ask, /aria-label="Go back without answering"/);
+  // Never answered (or unread) is private — nothing waits on an answer.
+  assert.match(cam, /const \[share, setShare\] = useState<boolean>\(shareChoice === true\);/);
+  assert.match(cam, /const \[featureOn, setFeatureOn\] = useState<boolean>\(shareChoice === true\);/, 'the switch is not off by default');
+  assert.match(cam, /enabled: accepted && !blocked && !enrolling,/);
+  assert.doesNotMatch(cam, /ShareAskSheet|\basking\b/, 'the question in front of the camera is back');
+  // The one press saves the switch with the existing writer, beside the terms.
+  assert.match(
+    cam,
+    /fetch\('\/api\/papic\/accept-terms', \{ method: 'POST' \}\),\s*seat \? Promise\.resolve\(null\) : saveShareChoice\(featureOn, 'ask'\),/,
+    'the terms press no longer saves the share switch',
+  );
+  // A "yes" that did not save is said; the shots are never quietly private.
+  assert.match(cam, /if \(shared && !shared\.ok && featureOn\) \{\s*setAcceptError\(/);
+  // The switch is the house switch, on the terms card, not on a seat.
+  const card = cam.slice(cam.indexOf('data-camera-terms=""'), cam.indexOf('</CardFrame>', cam.indexOf('data-camera-terms=""')));
+  assert.match(card, /\{seat \? null : \([\s\S]*role="switch"\s*aria-checked=\{featureOn\}[\s\S]*<SwitchTrack on=\{featureOn\} \/>/);
+  assert.doesNotMatch(read('app/papic/guest/_components/share-ask.tsx'), /export function ShareAskSheet/, 'the share question sheet is back');
 });
 
 test('4 · changed in settings, not on a seat; the per-open tickbox is gone', () => {

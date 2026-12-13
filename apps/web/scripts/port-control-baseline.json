@@ -280,6 +280,8 @@
         "_components/explain-lazy.tsx",
         "_components/explain-open.tsx",
         "_components/explain.tsx",
+        "_components/face-id-offer-gate.tsx",
+        "_components/face-id-offer-sheet.tsx",
         "_components/facebook-dual-stream-card.tsx",
         "_components/fair-note.tsx",
         "_components/favorite-heart.tsx",
@@ -433,11 +435,14 @@
         "_components/live-refresher.tsx",
         "_components/live-studio-recordings-card.tsx",
         "_components/live-studio/broadcast-readiness.tsx",
+        "_components/live-studio/hosted-channel-upsell.tsx",
+        "_components/live-studio/youtube-disconnect.tsx",
         "_components/load-whole.tsx",
         "_components/loader-config-provider.tsx",
         "_components/lock-answer-forms.tsx",
         "_components/lock-deal-button.tsx",
         "_components/lock/limit-sheet.tsx",
+        "_components/lock/lock-card.tsx",
         "_components/lock/locked-feature.tsx",
         "_components/logo.tsx",
         "_components/maker-media-meter.tsx",
@@ -1164,6 +1169,7 @@
         "DesktopUpdaterListener",
         "Device",
         "DeviceCapture",
+        "DeviceCheck",
         "DisabledChip",
         "DiscoverAddOwn",
         "DiscoverAddOwnSlot",
@@ -1221,6 +1227,8 @@
         "ExplainNote",
         "ExplainPopup",
         "Face",
+        "FaceIdOfferGate",
+        "FaceIdOfferSheet",
         "FacebookIcon",
         "Fact",
         "FairHit",
@@ -1829,6 +1837,7 @@
         "ScheduleTimeAskCard",
         "Scheduler",
         "Scope.Provider",
+        "Screen",
         "Script",
         "SdFace",
         "Seal",
@@ -2109,6 +2118,7 @@
         "Spotlight",
         "TermsReacceptSheetLazy",
         "Unihome",
+        "UnihomeGhost",
         "UnihomeHome"
       ]
     },
@@ -4613,10 +4623,14 @@
         "admin/_components/record-kit.tsx",
         "admin/_components/record-search.ts",
         "admin/_components/tab-landing.tsx",
+        "admin/_components/view-as-bar.tsx",
+        "admin/_components/view-as-control.tsx",
+        "admin/_components/view-as-sheet.tsx",
         "admin/_components/what-you-change.tsx",
         "admin/_components/work-section-link.tsx",
         "admin/_email-delivery-strip.tsx",
         "admin/error.tsx",
+        "admin/find-and-help-actions.ts",
         "admin/layout.tsx",
         "admin/loading.tsx",
         "admin/page.tsx",
@@ -4636,7 +4650,8 @@
         "/dashboard/profile"
       ],
       "actions": [
-        "action"
+        "action",
+        "adminFindAndHelp"
       ],
       "blocks": [
         "AccountSwitcher",
@@ -4659,6 +4674,7 @@
         "CopyButton",
         "CountUp",
         "EmptyState",
+        "EqualRow",
         "ErrorState",
         "FocusCardSheet",
         "FocusHome",
@@ -4668,6 +4684,7 @@
         "FocusRecents",
         "FocusRow",
         "Fold",
+        "FormRows",
         "Fragment",
         "GuidedTour",
         "HTMLAnchorElement",
@@ -4702,6 +4719,9 @@
         "TwoWayPanes",
         "TypedRow",
         "UnreadBellBadge",
+        "ViewAsBar",
+        "ViewAsSheet",
+        "WhatRow",
         "WorkSectionLink"
       ]
     },
@@ -4733,7 +4753,9 @@
     "/admin/accounts": {
       "files": [
         "admin/accounts/_components/people-filter-chips.tsx",
+        "admin/accounts/_components/people-search.tsx",
         "admin/accounts/_components/person-more.tsx",
+        "admin/accounts/_components/reset-two-step-fields.tsx",
         "admin/accounts/_surfaces/demo-vendors-surface.tsx",
         "admin/accounts/_surfaces/events-surface.tsx",
         "admin/accounts/_surfaces/photo-marks-actions.ts",
@@ -4768,10 +4790,9 @@
       "actions": [
         "blacklistUser",
         "confirmUserEmail",
-        "deleteEvent",
-        "deleteUser",
         "forceSignOutUser",
         "issueCompGrant",
+        "resetTwoStepSignIn",
         "resetUserPassword",
         "revokeAdminVendorInvite",
         "revokeCompGrant",
@@ -4781,6 +4802,8 @@
       ],
       "blocks": [
         "ActionButton",
+        "AdminInviteList",
+        "AdminRecordPageResult",
         "Avatar",
         "Badge",
         "BlacklistTable",
@@ -4790,8 +4813,11 @@
         "CopyButton",
         "DemoVendorActions",
         "DemoVendorsSurface",
+        "EmptyState",
+        "ErrorState",
         "EventsSurface",
         "FormFlash",
+        "GhostRows",
         "GrantCard",
         "Image",
         "InviteVendorForm",
@@ -4800,14 +4826,23 @@
         "MiniTour",
         "PageMasthead",
         "PeopleFilterChips",
+        "PeopleSearch",
         "PersonActions",
         "PersonMore",
+        "Phase",
         "PhotoMarksButton",
         "ReadFailed",
+        "RecordRow",
+        "RecordRows",
+        "RecordSection",
         "RemarkRun",
         "RenewalsList",
         "RenewalsTable",
+        "ResetTwoStepFields",
+        "SearchBox",
+        "SearchGroup",
         "Sheet",
+        "Sk",
         "SubmitButton",
         "T",
         "TemplateEmpty",
@@ -4815,6 +4850,7 @@
         "TemplateRow",
         "TemplateRows",
         "TemplateSection",
+        "TypedRow",
         "UsersSurface",
         "UsersTable",
         "VendorCardTitle",
@@ -5853,7 +5889,11 @@
     },
     "/admin/events/[eventId]": {
       "files": [
+        "admin/events/[eventId]/_components/act-sheet.tsx",
+        "admin/events/[eventId]/_components/door-toast.tsx",
+        "admin/events/[eventId]/_components/guest-sheet.tsx",
         "admin/events/[eventId]/_components/supplier-scans-admin.tsx",
+        "admin/events/[eventId]/_components/typed-field.tsx",
         "admin/events/[eventId]/page.tsx"
       ],
       "destinations": [
@@ -5861,14 +5901,25 @@
         "/admin/users/[seg]"
       ],
       "actions": [
+        "action",
+        "adminFindAndHelp",
+        "deleteEvent",
         "setEventFaceMode"
       ],
       "blocks": [
+        "ActSheet",
         "ActionButton",
         "Badge",
         "ConfirmForm",
         "ConsoleTable",
+        "CopyButton",
+        "DoorToast",
+        "FormRows",
+        "GuestSheet",
+        "HTMLElement",
+        "Link",
         "PageMasthead",
+        "PeekToast",
         "RecordBack",
         "RecordEmpty",
         "RecordFacts",
@@ -5878,7 +5929,12 @@
         "RecordRow",
         "RecordRows",
         "RecordSection",
-        "SupplierScansAdmin"
+        "SearchBox",
+        "Sheet",
+        "SupplierScansAdmin",
+        "TypedField",
+        "TypedRow",
+        "ViewAsControl"
       ]
     },
     "/admin/force-majeure": {
@@ -6338,6 +6394,8 @@
       "files": [
         "admin/papic-storage/actions.ts",
         "admin/papic-storage/backfill-tiles-button.tsx",
+        "admin/papic-storage/drive-retry-actions.ts",
+        "admin/papic-storage/drive-retry-button.tsx",
         "admin/papic-storage/move-shots-actions.ts",
         "admin/papic-storage/move-shots-form.tsx",
         "admin/papic-storage/old-photos-actions.ts",
@@ -6352,6 +6410,8 @@
         "BackfillTilesButton",
         "ConsoleTable",
         "CopyRun",
+        "DriveRetryRow",
+        "DriveRetryRun",
         "Facts",
         "Group",
         "HTMLFormElement",
@@ -7269,6 +7329,7 @@
       "files": [
         "admin/users/[userId]/_components/account-card-nav.tsx",
         "admin/users/[userId]/_components/account-hold-section.tsx",
+        "admin/users/[userId]/_components/person-act-sheet.tsx",
         "admin/users/[userId]/page.tsx"
       ],
       "destinations": [
@@ -7284,6 +7345,7 @@
       ],
       "actions": [
         "accountHold",
+        "adminFindAndHelp",
         "blacklistUser",
         "confirmUserEmail",
         "deleteUser",
@@ -7299,8 +7361,11 @@
         "Badge",
         "ConfirmForm",
         "CopyButton",
+        "EqualRow",
+        "FormRows",
         "Link",
         "PageMasthead",
+        "PersonActSheet",
         "PostedFieldRow",
         "ReadFailed",
         "RecordBack",
@@ -7314,7 +7379,31 @@
         "RecordRow",
         "RecordRows",
         "RecordSection",
-        "SupportSection"
+        "Sheet",
+        "SupportSection",
+        "TypedRow",
+        "ViewAsControl"
+      ]
+    },
+    "/admin/users/[userId]/view-as": {
+      "files": [
+        "admin/users/[userId]/view-as/page.tsx"
+      ],
+      "destinations": [],
+      "actions": [],
+      "blocks": [
+        "ActionButton",
+        "NoSuchRecord",
+        "PageMasthead",
+        "ReadFailed",
+        "RecordBack",
+        "RecordEmpty",
+        "RecordFacts",
+        "RecordHead",
+        "RecordNote",
+        "RecordRow",
+        "RecordRows",
+        "RecordSection"
       ]
     },
     "/admin/vendor-partnerships": {
@@ -7377,14 +7466,17 @@
     "/admin/vendors/[vendorProfileId]": {
       "files": [
         "admin/vendors/[vendorProfileId]/_components/card-reason-form.tsx",
+        "admin/vendors/[vendorProfileId]/_components/help-sheet.tsx",
         "admin/vendors/[vendorProfileId]/_components/renewal-record.tsx",
         "admin/vendors/[vendorProfileId]/_components/sample-shop-switch.tsx",
         "admin/vendors/[vendorProfileId]/_components/service-cards-section.tsx",
+        "admin/vendors/[vendorProfileId]/_components/shop-action-sheets.tsx",
         "admin/vendors/[vendorProfileId]/card-actions.ts",
         "admin/vendors/[vendorProfileId]/page.tsx"
       ],
       "destinations": [
         "/admin/accounts?tab=vendors",
+        "/admin/fraud",
         "/admin/payouts?filter=all&vendor=[seg]",
         "/admin/users/[seg]",
         "/admin/vendors/[seg]",
@@ -7394,31 +7486,47 @@
         "/admin/verify"
       ],
       "actions": [
+        "adminFindAndHelp",
         "moderateServiceCard"
       ],
       "blocks": [
         "ActionButton",
         "Badge",
+        "BadgeSheet",
         "CardReasonForm",
         "ConsoleTable",
+        "DateRow",
+        "EditDetailsSheet",
+        "EndBadgeSheet",
+        "EqualRow",
         "FormRows",
+        "HelpSheet",
         "Link",
         "PageMasthead",
+        "PutBackSheet",
         "ReadFailed",
+        "ReasonBox",
         "RecordBack",
         "RecordFacts",
         "RecordFold",
         "RecordFolds",
         "RecordHead",
         "RecordNote",
+        "RecordRow",
+        "RecordRows",
         "RecordSection",
         "RemovePhoto",
         "RenewalRecordFacts",
         "SampleShopSwitch",
         "ServiceCardsSection",
+        "Sheet",
+        "SuspendSheet",
         "SwitchRow",
         "Thumb",
-        "TypedRow"
+        "Typed",
+        "TypedRow",
+        "ViewAsControl",
+        "WhatRow"
       ]
     },
     "/admin/vendors/[vendorProfileId]/edit": {
@@ -7467,6 +7575,27 @@
       "blocks": [
         "Link",
         "PageMasthead"
+      ]
+    },
+    "/admin/vendors/[vendorProfileId]/view-as": {
+      "files": [
+        "admin/vendors/[vendorProfileId]/view-as/page.tsx"
+      ],
+      "destinations": [],
+      "actions": [],
+      "blocks": [
+        "ActionButton",
+        "NoSuchRecord",
+        "PageMasthead",
+        "ReadFailed",
+        "RecordBack",
+        "RecordEmpty",
+        "RecordFacts",
+        "RecordHead",
+        "RecordNote",
+        "RecordRow",
+        "RecordRows",
+        "RecordSection"
       ]
     },
     "/admin/venues/[id]": {
@@ -7534,6 +7663,8 @@
     },
     "/admin/verify": {
       "files": [
+        "admin/verify/_components/branch-requests.tsx",
+        "admin/verify/_components/branch-send-back.tsx",
         "admin/verify/_components/deep-search-chat.tsx",
         "admin/verify/_components/find-line.tsx",
         "admin/verify/_components/free-booking-match-note.tsx",
@@ -7575,6 +7706,10 @@
         "AutoCheckBlock",
         "Avatar",
         "BadgeDeadlineLine",
+        "BranchRequestCard",
+        "BranchRequests",
+        "BranchRequestsView",
+        "BranchSendBack",
         "CategoryMatchBadge",
         "CheckLine",
         "CheckResultsBlock",
@@ -7587,6 +7722,7 @@
         "FindLine",
         "FlashBanner",
         "FormFlash",
+        "FormRows",
         "FreeBookingMatchNote",
         "Image",
         "InfoTip",
@@ -7603,6 +7739,7 @@
         "StatusBadge",
         "SubmitButton",
         "SurfaceTabs",
+        "TypedRow",
         "VerificationStateBadge",
         "VerifyCard",
         "VisibilityBadge",
@@ -7924,10 +8061,12 @@
       "files": [
         "dashboard/(account)/profile/_components/haptics-toggle.tsx",
         "dashboard/(account)/profile/_components/profile-identity-tile.tsx",
+        "dashboard/(account)/profile/_components/quick-sign-in-row.tsx",
         "dashboard/(account)/profile/_components/settings-shell.tsx",
         "dashboard/(account)/profile/_components/two-step-backup-codes.tsx",
         "dashboard/(account)/profile/_components/two-step-confirm.tsx",
         "dashboard/(account)/profile/_components/two-step-enrol.tsx",
+        "dashboard/(account)/profile/_components/two-step-name.tsx",
         "dashboard/(account)/profile/_components/two-step-row.tsx",
         "dashboard/(account)/profile/actions.ts",
         "dashboard/(account)/profile/face-profile-actions.ts",
@@ -7966,6 +8105,7 @@
         "CodeBoxes",
         "CodeOutcome",
         "ConfirmForm",
+        "DeviceCheck",
         "Enrolment",
         "Field",
         "FormFlash",
@@ -7974,8 +8114,10 @@
         "HapticsToggle",
         "Icon",
         "Link",
+        "Listed",
         "PageMasthead",
         "PasswordField",
+        "Pending",
         "PillButton",
         "PillTrack",
         "PrefixSelect",
@@ -7983,6 +8125,7 @@
         "ProfilePhotoField",
         "ProfileShareButton",
         "PushToggle",
+        "QuickSignInRow",
         "ReadFailedLine",
         "ReadRefusedNotice",
         "RecoveryCodesStatus",
@@ -8002,7 +8145,9 @@
         "TwoStepBackupCodes",
         "TwoStepConfirm",
         "TwoStepEnrol",
+        "TwoStepName",
         "TwoStepRow",
+        "TypedRow",
         "View"
       ]
     },
@@ -8299,6 +8444,7 @@
         "routes.dashboard.addOns.moodBoard.index",
         "routes.dashboard.eventServices",
         "routes.dashboard.vendors.index",
+        "routes.dashboard.vendors.workspace",
         "routes.vendorDashboard.index",
         "savePatiktokBoothTemplates",
         "updatePaxSettings",
@@ -8341,7 +8487,7 @@
         "ChannelToggle",
         "ChosenProofField",
         "ChosenRow",
-        "ClusterHead",
+        "Cluster",
         "CohostWelcome",
         "CohostWelcomeNotice",
         "ColorRow",
@@ -8415,7 +8561,6 @@
         "Figure",
         "File",
         "FileUpload",
-        "FinalizeRow",
         "FinishedEventSummary",
         "FirstRunStepSeen",
         "FoilGlint",
@@ -8465,6 +8610,7 @@
         "HomeFirstScreen",
         "HomeFirstScreenProps",
         "HomeForLine",
+        "HomeGlanceGhost",
         "HomeGlancePanel",
         "HomeGlancePinFacts",
         "HomeGuide",
@@ -8523,6 +8669,8 @@
         "LivePhotoWallCard",
         "LiveScheduleCard",
         "LiveStudioRecordingsCard",
+        "LockCard",
+        "LockMoveIcon",
         "LogoFace",
         "LogoFileInk",
         "LogoFileKind",
@@ -8530,7 +8678,6 @@
         "LogoSheetRead",
         "LogoTile",
         "ManualVenuePinResult",
-        "MarchRow",
         "MarketplaceAutocomplete",
         "MarketplaceContact",
         "MarketplaceReviewsData",
@@ -8684,6 +8831,8 @@
         "TileCountKey.Provider",
         "TinyAction",
         "TodayFold.Provider",
+        "TodayNoticeTop",
+        "TodayRowsGhost",
         "TodaySheetItem",
         "TwoWayPanes",
         "TypedRow",
@@ -8698,6 +8847,7 @@
         "VeilReveal",
         "VendorDirectPay",
         "VendorLogo",
+        "ViewAsBar",
         "ViewOnlyLine",
         "VoucherBlock",
         "WatchFold",
@@ -9266,17 +9416,22 @@
     },
     "/dashboard/[eventId]/event-qr": {
       "files": [
+        "dashboard/[eventId]/event-qr/_components/regenerate-crew-qr.tsx",
         "dashboard/[eventId]/event-qr/actions.ts",
         "dashboard/[eventId]/event-qr/loading.tsx",
         "dashboard/[eventId]/event-qr/page.tsx"
       ],
       "destinations": [],
-      "actions": [],
+      "actions": [
+        "action"
+      ],
       "blocks": [
+        "HTMLFormElement",
         "InfoTip",
         "PageMasthead",
+        "QrCard",
+        "RegenerateCrewQr",
         "RegenerateResult",
-        "SaveFileLink",
         "SubmitButton"
       ]
     },
@@ -9468,6 +9623,7 @@
         "AutosaveOutcome",
         "AwayCarriers",
         "Badge",
+        "BlueprintIcon",
         "CaptureBar",
         "CardBoxProps",
         "CardDoorProps",
@@ -9510,6 +9666,7 @@
         "FormRow",
         "FormRows",
         "FormRowsInSheet.Provider",
+        "Fragment",
         "G",
         "Ghost",
         "GroupCountResult",
@@ -9633,7 +9790,6 @@
         "OpenAddFromPeopleButton",
         "OpenAddGuestTextButton",
         "OpenDeleteGuestSheet",
-        "OpenMarchContext.Provider",
         "OpenRequestsContext.Provider",
         "OutcomeContext.Provider",
         "OverlayBackdrop",
@@ -9764,6 +9920,8 @@
         "DeskPart",
         "DeskParts",
         "DeskSavedMark",
+        "DoorCrewRead",
+        "DoorGuestRead",
         "GuestAvatar",
         "HTMLVideoElement",
         "InfoTip",
@@ -9844,7 +10002,6 @@
     },
     "/dashboard/[eventId]/guests/invite": {
       "files": [
-        "dashboard/[eventId]/guests/invite/_components/invite-link.tsx",
         "dashboard/[eventId]/guests/invite/_components/invite-panel.tsx",
         "dashboard/[eventId]/guests/invite/_components/regenerate-qr-button.tsx",
         "dashboard/[eventId]/guests/invite/_components/share-link-panel.tsx",
@@ -9865,9 +10022,8 @@
         "ActionButton",
         "CopyButton",
         "GuestSetupRows",
-        "InviteLink",
         "Link",
-        "QrActions",
+        "QrCard",
         "RegenerateInviteQrResult",
         "RegenerateQrButton",
         "ShareLinkPanel"
@@ -10860,6 +11016,7 @@
         "CountdownDoorCard",
         "DriveCopyCard",
         "EventMemoriesGallery",
+        "Ghost",
         "HostAddToLibrary",
         "HostsKeepThis",
         "IapPapicSheet",
@@ -10868,7 +11025,6 @@
         "KeepsakeRowRead",
         "LifeFlashCard",
         "Link",
-        "ListPageSkeleton",
         "LiveWallCard",
         "MagazineCard",
         "MemoriesAddPhotosButton",
@@ -10888,6 +11044,7 @@
         "PhotoTagState",
         "PoolGalleryCard",
         "RecapCard",
+        "Screen",
         "ServiceParts",
         "Sk",
         "Spotlight",
@@ -11322,15 +11479,18 @@
     },
     "/dashboard/[eventId]/refer": {
       "files": [
+        "dashboard/[eventId]/refer/_components/share-referral.tsx",
         "dashboard/[eventId]/refer/page.tsx"
       ],
       "destinations": [],
       "actions": [],
       "blocks": [
+        "ActionButton",
         "CopyButton",
         "Icon",
         "PageMasthead",
-        "ReadRefusedNotice"
+        "ReadRefusedNotice",
+        "ShareReferral"
       ]
     },
     "/dashboard/[eventId]/schedule": {
@@ -11607,6 +11767,7 @@
         "dashboard/[eventId]/seating/_components/seat-floor-zoom.tsx",
         "dashboard/[eventId]/seating/_components/seat-list.tsx",
         "dashboard/[eventId]/seating/_components/seat-mini-map.tsx",
+        "dashboard/[eventId]/seating/_components/seat-open-table.tsx",
         "dashboard/[eventId]/seating/_components/seat-plan-facts.tsx",
         "dashboard/[eventId]/seating/_components/seat-plan-in-guests.tsx",
         "dashboard/[eventId]/seating/_components/seat-plan-phone.tsx",
@@ -11614,6 +11775,7 @@
         "dashboard/[eventId]/seating/_components/seat-plan-steps.tsx",
         "dashboard/[eventId]/seating/_components/seat-room-link.ts",
         "dashboard/[eventId]/seating/_components/seat-table-bar.tsx",
+        "dashboard/[eventId]/seating/_components/seat-table-picker.tsx",
         "dashboard/[eventId]/seating/_components/seat-tap-menu.tsx",
         "dashboard/[eventId]/seating/_components/seating-context-dock.tsx",
         "dashboard/[eventId]/seating/_components/seating-editor.tsx",
@@ -11703,6 +11865,8 @@
         "HTMLButtonElement",
         "HTMLDivElement",
         "HTMLElement",
+        "HTMLInputElement",
+        "HTMLLIElement",
         "HTMLSpanElement",
         "HallStartAnswer",
         "HoldButton",
@@ -11712,7 +11876,6 @@
         "KindMark",
         "LayoutBackAsk",
         "LeaveAskSheet",
-        "LeaveClose",
         "LockBroadcast",
         "MemberRow",
         "MenuCaption",
@@ -11725,6 +11888,7 @@
         "NotSharedWithYou",
         "Notice",
         "OneOpenScope",
+        "OpenTableMapPicture",
         "OverThumbRow",
         "OverlaySeat",
         "PeekToast",
@@ -11734,6 +11898,7 @@
         "PhoneSeatPlanHead",
         "PhoneTableDock",
         "PickMenu",
+        "PickerLine",
         "PillButton",
         "PillSelector",
         "PillTrack",
@@ -11762,6 +11927,7 @@
         "SeatFloorWrites",
         "SeatLockedRefusal",
         "SeatMiniMap",
+        "SeatOpenTable",
         "SeatPeoplePanel",
         "SeatPickMenu",
         "SeatPlanFacts",
@@ -11772,9 +11938,11 @@
         "SeatPlanToolRounds",
         "SeatRoomLink",
         "SeatRoomLinkContext.Provider",
+        "SeatRoomView",
         "SeatStep",
         "SeatStop",
         "SeatTableBar",
+        "SeatTablePicker",
         "SeatTapMenu",
         "SeatToast",
         "SeatToastSay",
@@ -12054,27 +12222,24 @@
     "/dashboard/[eventId]/studio/live-studio-control": {
       "files": [
         "dashboard/[eventId]/studio/live-studio-control/actions.ts",
+        "dashboard/[eventId]/studio/live-studio-control/loading.tsx",
         "dashboard/[eventId]/studio/live-studio-control/page.tsx"
       ],
-      "destinations": [
-        "/api/oauth/youtube/start?event_id=[seg]",
-        "/privacy"
-      ],
+      "destinations": [],
       "actions": [
+        "action",
         "routes.dashboard.eventServices"
       ],
       "blocks": [
         "ActionButton",
         "AddOnStateCta",
-        "AppStoreLayout",
-        "ChoosePlanSheet",
-        "HostedChannelUpsell",
-        "InfoTip",
         "Link",
+        "LockCard",
+        "LockCardGhost",
         "ReadRefusedNotice",
-        "SubmitButton",
         "TryAgain",
-        "YoutubeChannelPanel"
+        "YoutubeConnected",
+        "YoutubeDisconnect"
       ]
     },
     "/dashboard/[eventId]/studio/live-studio-control/setup": {
@@ -12484,13 +12649,14 @@
       "destinations": [
         "/dashboard/[seg]/launch"
       ],
-      "actions": [],
+      "actions": [
+        "routes.dashboard.guests.invite"
+      ],
       "blocks": [
-        "CopyButton",
         "GridPageSkeleton",
-        "InfoTip",
         "Link",
-        "PageMasthead"
+        "PageMasthead",
+        "QrCard"
       ]
     },
     "/dashboard/[eventId]/studio/papic/crew/poster": {
@@ -14342,11 +14508,14 @@
     },
     "/login": {
       "files": [
+        "login/_components/code-step-bounce-report.tsx",
         "login/_components/code-step.tsx",
+        "login/_components/face-id-sign-in.tsx",
         "login/_components/login-data.ts",
         "login/_components/sign-in-card-modal.tsx",
         "login/_components/sign-in-card.tsx",
         "login/_components/sign-in-state.ts",
+        "login/_components/use-face-id-instead.tsx",
         "login/actions.ts",
         "login/page.tsx"
       ],
@@ -14354,6 +14523,7 @@
         "/forgot-password"
       ],
       "actions": [
+        "routes.dashboard.profile.index",
         "routes.help.index",
         "routes.loginCode",
         "sendRelink",
@@ -14366,11 +14536,16 @@
         "Backups",
         "CodeBoxes",
         "CodeStep",
+        "CodeStepBounceReport",
+        "CodeStepCard",
         "DesktopOAuthButtons",
+        "DeviceCheck",
+        "FaceIdSignIn",
         "FormingMark",
         "GoogleAddressDoor",
         "HTMLDivElement",
         "HTMLFormElement",
+        "Icon",
         "LastSeenSignedOutWipe",
         "Link",
         "Load",
@@ -14386,7 +14561,8 @@
         "SignInInPlaceState",
         "SubmitButton",
         "TurnstileField",
-        "UseEmailFold"
+        "UseEmailFold",
+        "UseFaceIdInstead"
       ]
     },
     "/login/code": {
@@ -14599,6 +14775,7 @@
         "open-shop/_components/claim-door.tsx",
         "open-shop/_components/first-card-draft.tsx",
         "open-shop/_components/name-hold.tsx",
+        "open-shop/_components/open-shop-ghost.tsx",
         "open-shop/_components/open-shop-layer.tsx",
         "open-shop/_components/open-shop-wizard.tsx",
         "open-shop/_components/phone-field.tsx",
@@ -14610,6 +14787,7 @@
         "open-shop/address-actions.ts",
         "open-shop/city-actions.ts",
         "open-shop/claim-actions.ts",
+        "open-shop/error.tsx",
         "open-shop/layout.tsx",
         "open-shop/page.tsx"
       ],
@@ -14632,16 +14810,19 @@
         "CardPricing",
         "CityPin",
         "ClaimDoor",
+        "CopyButton",
         "Count",
         "CoverageMeter",
         "DesktopOAuthButtons",
         "DetectedCity",
         "Draft",
+        "ErrorState",
         "FairNote",
         "Fill",
         "FirstCardDraft",
         "FirstCardMade",
         "FirstRunBrand",
+        "Ghost",
         "HTMLDivElement",
         "HTMLElement",
         "HTMLFormElement",
@@ -14657,6 +14838,7 @@
         "NameHold",
         "NativeOAuthButtons",
         "OAuthButtonRow",
+        "OpenShopGhost",
         "OpenShopHead",
         "OpenShopLayer",
         "OpenShopStreamed",
@@ -14676,6 +14858,7 @@
         "ShopDoorScreen",
         "ShopRole",
         "SignInHereLink",
+        "Sk",
         "Specialties",
         "SpecialtiesBar",
         "Step",
@@ -14832,6 +15015,7 @@
         "HTMLDivElement",
         "HTMLElement",
         "HTMLVideoElement",
+        "HostedChannelUpsell",
         "Icon",
         "IngestHealthState",
         "IngestHealthStrip",
@@ -14854,7 +15038,8 @@
         "TransportRow",
         "VenueScreensSection",
         "ViewportLock",
-        "Window"
+        "Window",
+        "YoutubeDisconnect"
       ]
     },
     "/panood/demo/[token]": {
@@ -15053,7 +15238,6 @@
         "GuestColumnCard",
         "GuestFocusSquare",
         "GuestGridLines",
-        "GuestSpotlight",
         "GuestZoomPills",
         "HTMLButtonElement",
         "HTMLCanvasElement",
@@ -15067,6 +15251,7 @@
         "KwentoInviteMemory",
         "LightboxSaveButton",
         "Link",
+        "LookRefresher",
         "Medal",
         "MediaRecorder",
         "MediaStreamTrack",
@@ -15083,7 +15268,6 @@
         "Phase",
         "PickMenu",
         "ScanWindow",
-        "ShareAskSheet",
         "Sheet",
         "ShutterIris",
         "Stamps",
@@ -16113,6 +16297,7 @@
         "vendor-dashboard/_components/list-pager.tsx",
         "vendor-dashboard/_components/open-fold-button.tsx",
         "vendor-dashboard/_components/overview-sections.tsx",
+        "vendor-dashboard/_components/panel-name.tsx",
         "vendor-dashboard/_components/papers-renewal-line.tsx",
         "vendor-dashboard/_components/payments-paused-note.tsx",
         "vendor-dashboard/_components/payout-method-nudge.tsx",
@@ -16137,6 +16322,11 @@
         "vendor-dashboard/_components/supplier-avatar-rows.ts",
         "vendor-dashboard/_components/supplier-columns.tsx",
         "vendor-dashboard/_components/supplier-open-row.tsx",
+        "vendor-dashboard/_components/supplier-panel-doors.tsx",
+        "vendor-dashboard/_components/supplier-panel-from-query.tsx",
+        "vendor-dashboard/_components/supplier-panel-listen.ts",
+        "vendor-dashboard/_components/supplier-panel-pages.ts",
+        "vendor-dashboard/_components/supplier-panel.tsx",
         "vendor-dashboard/_components/supplier-setup-folds.tsx",
         "vendor-dashboard/_components/supplier-setup-screen.tsx",
         "vendor-dashboard/_components/supplier-submit.tsx",
@@ -16158,6 +16348,7 @@
         "vendor-dashboard/_components/today-welcome.tsx",
         "vendor-dashboard/_components/today-wrap-up.tsx",
         "vendor-dashboard/_components/tool-add-sheet.tsx",
+        "vendor-dashboard/_components/tool-page-ghost.tsx",
         "vendor-dashboard/_components/tool-page.tsx",
         "vendor-dashboard/_components/undoable-answers.tsx",
         "vendor-dashboard/_components/use-hero-pin.ts",
@@ -16224,6 +16415,7 @@
         "routes.api.vendor.driveCopy",
         "routes.vendorDashboard.customers",
         "routes.vendorDashboard.services",
+        "routes.vendorDashboard.verify",
         "toggleInstagramMediaVisibility"
       ],
       "blocks": [
@@ -16245,6 +16437,7 @@
         "BottomDock",
         "BottomNav",
         "BranchActionState",
+        "BranchRequestCard",
         "BranchRow",
         "CardBadgeCongrats",
         "CardBadgeCongratsLink",
@@ -16286,6 +16479,7 @@
         "FormRow",
         "FormRows",
         "Fragment",
+        "Ghost",
         "GiftMoment",
         "GiftMoments",
         "GiftReturnBanner",
@@ -16333,6 +16527,10 @@
         "PaidMark",
         "PaneBody",
         "PanelBox",
+        "PanelFrame",
+        "PanelName.Provider",
+        "PanelNameProvider",
+        "PanelPage",
         "PaperUploadPlace",
         "PapersRenewalLine",
         "PapersRenewalLineView",
@@ -16407,6 +16605,8 @@
         "SubmitButton",
         "SupplierColumns",
         "SupplierOpenRow",
+        "SupplierPanel",
+        "SupplierPanelDoors",
         "SupplierSetupFolds",
         "SupplierSubmit",
         "SupplierThumbRow",
@@ -16436,6 +16636,7 @@
         "TodayWrapUpBody",
         "ToolChip",
         "ToolLead",
+        "ToolPinRow",
         "ToolRow",
         "ToolSection",
         "TrackRecordRow",
@@ -16462,7 +16663,45 @@
       ],
       "destinations": [],
       "actions": [],
-      "blocks": []
+      "blocks": [
+        "SupplierPanelFromQuery"
+      ]
+    },
+    "/vendor-dashboard/@rise/(.)creators": {
+      "files": [
+        "vendor-dashboard/@rise/(.)creators/layout.tsx",
+        "vendor-dashboard/@rise/(.)creators/loading.tsx",
+        "vendor-dashboard/@rise/(.)creators/page.tsx"
+      ],
+      "destinations": [],
+      "actions": [],
+      "blocks": [
+        "SupplierPanel"
+      ]
+    },
+    "/vendor-dashboard/@rise/(.)packages/(panel)": {
+      "files": [
+        "vendor-dashboard/@rise/(.)packages/(panel)/layout.tsx",
+        "vendor-dashboard/@rise/(.)packages/(panel)/loading.tsx",
+        "vendor-dashboard/@rise/(.)packages/(panel)/page.tsx"
+      ],
+      "destinations": [],
+      "actions": [],
+      "blocks": [
+        "SupplierPanel"
+      ]
+    },
+    "/vendor-dashboard/@rise/(.)packages/[packageId]": {
+      "files": [
+        "vendor-dashboard/@rise/(.)packages/[packageId]/layout.tsx",
+        "vendor-dashboard/@rise/(.)packages/[packageId]/loading.tsx",
+        "vendor-dashboard/@rise/(.)packages/[packageId]/page.tsx"
+      ],
+      "destinations": [],
+      "actions": [],
+      "blocks": [
+        "SupplierPanel"
+      ]
     },
     "/vendor-dashboard/@rise/(.)profile": {
       "files": [
@@ -16585,7 +16824,9 @@
       ],
       "destinations": [],
       "actions": [],
-      "blocks": []
+      "blocks": [
+        "SupplierPanelFromQuery"
+      ]
     },
     "/vendor-dashboard/activities": {
       "files": [
@@ -16757,6 +16998,7 @@
         "vendor-dashboard/clients/[eventId]/_components/agree-gift-picker.tsx",
         "vendor-dashboard/clients/[eventId]/_components/booking-ask-panel.tsx",
         "vendor-dashboard/clients/[eventId]/_components/booking-money-summary.tsx",
+        "vendor-dashboard/clients/[eventId]/_components/booking-value-panel.tsx",
         "vendor-dashboard/clients/[eventId]/_components/booth-event-section.tsx",
         "vendor-dashboard/clients/[eventId]/_components/booth-poster-card.tsx",
         "vendor-dashboard/clients/[eventId]/_components/booth-studio-card.tsx",
@@ -16908,6 +17150,8 @@
         "BookingFeeBills",
         "BookingFeeNotice",
         "BookingMoneySummary",
+        "BookingValueList",
+        "BookingValueRow",
         "BoothEventActionState",
         "BoothEventSection",
         "BoothPosterCard",
@@ -18704,6 +18948,7 @@
         "Fold",
         "GetVerifiedLine",
         "InfoTip",
+        "InlineDocsPayload",
         "LastDeepSearch",
         "Link",
         "OpenFoldButton",
@@ -19299,6 +19544,7 @@
         "vendor-dashboard/shop/_components/voice-match-section.tsx",
         "vendor-dashboard/shop/autoreply-actions.ts",
         "vendor-dashboard/shop/inline-docs-actions.ts",
+        "vendor-dashboard/shop/loading.tsx",
         "vendor-dashboard/shop/page.tsx",
         "vendor-dashboard/shop/public-line-actions.ts",
         "vendor-dashboard/shop/radius-actions.ts",
@@ -19407,6 +19653,7 @@
         "FormRows",
         "GalleryForm",
         "GetVerifiedLine",
+        "Ghost",
         "GownMakerEditor",
         "GownMakerPanel",
         "GownSeamAllowRows",
@@ -19481,6 +19728,7 @@
         "PillSelector",
         "Pin",
         "PinFigures",
+        "PlaceResult",
         "PlainInput",
         "PlanList",
         "PlanScreen",
@@ -19505,6 +19753,7 @@
         "SaveFileLink",
         "ScanPage",
         "ScannerChoice",
+        "Screen",
         "SeeRow",
         "ServesInput",
         "ServiceCardFace",
@@ -19534,6 +19783,7 @@
         "ShopTemplates",
         "ShopTemplatesBody",
         "Sk",
+        "SkCircle",
         "Slot",
         "SocialLinksBox",
         "SpecializedToolKey",
@@ -19592,6 +19842,7 @@
     },
     "/vendor-dashboard/shop/badges": {
       "files": [
+        "vendor-dashboard/shop/badges/loading.tsx",
         "vendor-dashboard/shop/badges/page.tsx"
       ],
       "destinations": [],
@@ -19604,6 +19855,7 @@
     },
     "/vendor-dashboard/shop/business": {
       "files": [
+        "vendor-dashboard/shop/business/loading.tsx",
         "vendor-dashboard/shop/business/page.tsx"
       ],
       "destinations": [],
@@ -19615,13 +19867,17 @@
       "blocks": [
         "AnalyticsPlaceholder",
         "DatesRow",
+        "Ghost",
         "OneAnalyticsSection",
         "RowIcon",
         "Sk",
         "Suspense",
         "ToolFail",
         "ToolPage",
-        "ToolPin"
+        "ToolPageGhost",
+        "ToolPin",
+        "ToolPinGhost",
+        "ToolRowsGhost"
       ]
     },
     "/vendor-dashboard/shop/promote": {
@@ -19640,6 +19896,7 @@
         "vendor-dashboard/shop/promote/_components/shop-gifts-section.tsx",
         "vendor-dashboard/shop/promote/_components/shop-prints-section.tsx",
         "vendor-dashboard/shop/promote/_components/story-note-form.tsx",
+        "vendor-dashboard/shop/promote/loading.tsx",
         "vendor-dashboard/shop/promote/page.tsx"
       ],
       "destinations": [],
@@ -19730,6 +19987,7 @@
         "vendor-dashboard/shop/qrs/_components/my-qr-code.tsx",
         "vendor-dashboard/shop/qrs/_components/my-qrs-data.ts",
         "vendor-dashboard/shop/qrs/_components/my-qrs-list.tsx",
+        "vendor-dashboard/shop/qrs/loading.tsx",
         "vendor-dashboard/shop/qrs/page.tsx"
       ],
       "destinations": [],
@@ -19750,15 +20008,20 @@
     },
     "/vendor-dashboard/shop/qrs/[code]": {
       "files": [
+        "vendor-dashboard/shop/qrs/[code]/loading.tsx",
         "vendor-dashboard/shop/qrs/[code]/page.tsx"
       ],
       "destinations": [],
       "actions": [],
       "blocks": [
         "MyQrCode",
+        "Sk",
         "ToolFail",
         "ToolPage",
-        "ToolPin"
+        "ToolPageGhost",
+        "ToolPin",
+        "ToolPinGhost",
+        "ToolRowsGhost"
       ]
     },
     "/vendor-dashboard/shop/store": {
@@ -19772,6 +20035,7 @@
         "vendor-dashboard/shop/store/_components/template-client.tsx",
         "vendor-dashboard/shop/store/_components/template-views.tsx",
         "vendor-dashboard/shop/store/_components/widget-guide.tsx",
+        "vendor-dashboard/shop/store/loading.tsx",
         "vendor-dashboard/shop/store/page.tsx",
         "vendor-dashboard/shop/store/store-actions.ts"
       ],
@@ -20302,7 +20566,11 @@
       "destinations": [],
       "actions": [
         "declineVendorInviteByToken",
-        "routes.help.index"
+        "routes.dashboard.accessRequests",
+        "routes.dashboard.vendors.myList",
+        "routes.help.index",
+        "routes.login",
+        "routes.vendorDashboard.index"
       ],
       "blocks": [
         "ActionButton",
@@ -20311,6 +20579,7 @@
         "DoorShell",
         "FormPageSkeleton",
         "Link",
+        "OwnLinkDoor",
         "Perk",
         "SnapshotField",
         "TeamInviteDoor",

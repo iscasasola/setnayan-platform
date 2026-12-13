@@ -31,6 +31,7 @@ import { ChallengePhotosBody } from '@/app/vendor-dashboard/clients/[eventId]/ch
 import { SeatPlanBody, SeatPlanReadFailed, type Plan } from '@/app/vendor-dashboard/clients/[eventId]/seat-plan/seat-plan-body';
 import { ProductionSheetBody, ProductionSheetReadFailed } from '@/app/vendor-dashboard/clients/[eventId]/production-sheet/production-sheet-body';
 import type { Metrics, PortionRule } from '@/app/vendor-dashboard/clients/[eventId]/production-sheet/production-sheet-model';
+import { EventLockedByFee } from '@/app/vendor-dashboard/_components/event-locked-by-fee';
 
 /** The labs' sample of the new-client window setting (as #8086's labs) — a fixture, never a price. */
 const LAB_FREE_MONTHS = 12;
@@ -239,6 +240,22 @@ const STATES: Record<string, { label: string; draw: () => ReactNode }> = {
     draw: () => <BookingFeesBody orders={[FEE_DUE, FEE_PAID]} due={[FEE_DUE]} settled={[FEE_PAID]} closed={[]} totalDue={837.5} waived={null} schedule={BOOKING_FEE} launchLine={null} />,
   },
   fee: { label: 'Booking fee · one fee to pay', draw: () => feeView(FEE_DUE) },
+  'fee-maya': {
+    label: 'Booking fee · Maya is the route (plan #8939 § 8 item 4 · new)',
+    draw: () => feeView(FEE_DUE, { mayaOpen: true }),
+  },
+  'fee-lock': {
+    label: 'An event waiting on its fee · One step left (plan #8939 § 8 item 5, drawing E · new)',
+    draw: () => (
+      <EventLockedByFee
+        stage="booked_fee_due"
+        access={{ unlocked: false, reason: 'fee_due', owed: { amountPhp: 837.5, dueAt: null, orderId: FEE_DUE.order_id, referenceCode: FEE_DUE.reference_code } }}
+        withheld={['venue', 'timeline', 'seat_plan', 'dietary']}
+        threadId="lab-thread"
+        eventId="lab-event"
+      />
+    ),
+  },
   'fee-top-up': {
     label: 'Booking fee · a top-up, before the event day',
     draw: () => feeView(FEE_DUE, { topUp: { stage: 'held', dueOn: '2026-12-12' } }),

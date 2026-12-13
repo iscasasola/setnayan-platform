@@ -65,7 +65,7 @@ export default async function ServiceCardsPage({ searchParams }: { searchParams:
 
       <VendorServicesManager search={search} face="list" />
       {/* 🔎 Said when the thumb row's search or Show leaves no card showing (`service-cards-thumb.tsx` un-hides it). */}
-      <p hidden className="py-3 text-sn-14 text-[color:var(--m-slate-2)]" data-shop-cards-none="">
+      <p hidden className="py-3 text-sn-base text-[color:var(--m-slate-2)]" data-shop-cards-none="">
         No cards match that search.
       </p>
 

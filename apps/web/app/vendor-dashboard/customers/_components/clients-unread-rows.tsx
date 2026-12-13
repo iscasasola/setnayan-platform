@@ -27,7 +27,7 @@ export function ClientsUnreadRows({ rows }: { rows: readonly UnreadClientRow[] }
   if (rows.length === 0) return null;
   return (
     <section data-customers-group="Unread" data-clients-unread={rows.length}>
-      <p className="px-1 pb-2 pt-4 text-sn-13 font-semibold text-[color:var(--m-slate-2)]" data-customers-group-heading="Unread">
+      <p className="px-1 pb-2 pt-4 text-sn-md font-semibold text-[color:var(--m-slate-2)]" data-customers-group-heading="Unread">
         Unread
       </p>
       <ul className="sn-frame px-4">
@@ -36,10 +36,10 @@ export function ClientsUnreadRows({ rows }: { rows: readonly UnreadClientRow[] }
             <Link href={r.href} className="sn-press flex min-h-16 items-center gap-3 py-3" data-clients-unread-row={r.threadId}>
               <ClientDateLead date={r.date} />
               <span className="min-w-0 flex-1">
-                <b className="block truncate text-sn-15 font-semibold text-ink">{r.name}</b>
-                {r.line ? <span className="block truncate text-sn-13 text-[color:var(--m-slate-2)]">{r.line}</span> : null}
+                <b className="block truncate text-sn-lg font-semibold text-ink">{r.name}</b>
+                {r.line ? <span className="block truncate text-sn-md text-[color:var(--m-slate-2)]">{r.line}</span> : null}
                 {r.preview ? (
-                  <span className="block truncate text-sn-13 text-ink" data-clients-unread-preview="">
+                  <span className="block truncate text-sn-md text-ink" data-clients-unread-preview="">
                     {r.preview}
                   </span>
                 ) : null}

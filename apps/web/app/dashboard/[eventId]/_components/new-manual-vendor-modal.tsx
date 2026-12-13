@@ -4,6 +4,7 @@ import Image from 'next/image';
 import {
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -11,7 +12,8 @@ import {
   type ChangeEvent,
   type FormEvent,
 } from 'react';
-import { X, Check, Camera, AlertCircle, Upload, ArrowLeft, MapPin, RotateCw, Plus } from 'lucide-react';
+import { X, Check, Camera, AlertCircle, Upload, ArrowLeft, MapPin, RotateCw, Plus, UserCheck } from 'lucide-react';
+import { routes } from '@/lib/routes';
 import {
   addManualSupplier,
   createManualVendorInvite,
@@ -215,6 +217,7 @@ export function NewManualVendorModal({
   const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const formRef = useRef<HTMLFormElement | null>(null);
+  const formId = useId();
   // ── THE RECORD CARD'S FOLD LINES (Booked prototype v4: "the closed rows never lie") ──
   // Each closed fold says in one line what is inside, following what is typed: read from the form itself, so the
   // line is the posted answer and never a second copy of it.
@@ -523,11 +526,67 @@ export function NewManualVendorModal({
   // sat over the walk's footer). Every sheet on this page goes to <body> — once
   // mounted, so a server render (the dev lab draws the record sheet at once)
   // never reaches for a `document` it does not have.
+  /* PINNED FOOTER — the primary action never scrolls away on a long
+              sheet (the sheet scrolls inside itself; this is its foot).
+              🔴 THE ANSWER TO A SAVE LIVES IN HERE, beside the button that asked
+              (2026-10-29). It was a paragraph ABOVE this footer, at the very end
+              of the form — under the heads-up note and the claim-link panel —
+              so a couple who pressed Save from the payment plan, on a phone,
+              saw the button go "Saving…" and back, and nothing else: the
+              sentence naming why their plan was refused sat a screen below
+              (owner: "did not save properly"). Pinned with the button, it is in
+              view wherever the sheet is scrolled. */
+  /* 📌 THE ACTION BAR LIVES IN THE SHEET'S OWN FOOT (owner's iPhone, prod 13 Dec 2026): it was `sticky bottom-0` INSIDE
+     the scrolling body, which carries the safe-area padding — so it stuck above that padding and the fields scrolled
+     visibly BELOW it ("Contact number" under Cancel / Save), and in the half-open sheet it sat mid-sheet over the name.
+     The house `Sheet`'s `foot` is a row OUTSIDE the scroll area (shrink-0, safe-area padded): the scroll ends above it
+     and nothing renders beneath. The save still submits this form, by `form={formId}`. */
+  const recordFooter = (
+          <div
+            data-record-sheet-footer=""
+            className="border-t border-ink/10 bg-cream/[0.84] px-4 pb-3 pt-2.5 sm:px-5"
+            style={{ WebkitBackdropFilter: 'blur(16px) saturate(1.3)', backdropFilter: 'blur(16px) saturate(1.3)' }}
+          >
+          {errorMsg ? (
+            <p role="alert" data-record-sheet-said="" className="flex items-start gap-1.5 pb-2.5 text-[12.5px] font-medium leading-snug text-danger-800 dark:text-danger-200">
+              <AlertCircle aria-hidden className="mt-px h-3.5 w-3.5 shrink-0" strokeWidth={2} />
+              <span className="min-w-0">{errorMsg}</span>
+            </p>
+          ) : null}
+          {/* The thumb row (makers-match § 1, `.bbar`): the shipped ActionButton AS DRAWN — 44px pills at their own word
+              width (`.ab` is `flex: 0 0 auto`, never stretched), side by side from the start of the row: Cancel neutral
+              grey, then the save, brand terracotta and filled (`main`). Green is only the Done that closes the
+              Services dropdown. */}
+          <div className="flex items-center gap-2.5" data-add-manual-thumb-row="">
+            <ActionButton tone="neutral" icon={X} label="Cancel" onClick={moved ? onCreated : onClose} disabled={pending} />
+            <ActionButton
+              tone="brand"
+              main
+              type="submit"
+              form={formId}
+              icon={Check}
+              label={
+                pending
+                  ? mode.kind === 'linked'
+                    ? 'Adding…'
+                    : 'Saving…'
+                  : mode.kind === 'linked'
+                    ? 'Add to plan'
+                    : edit
+                      ? 'Save changes'
+                      : 'Save & add'
+              }
+              disabled={pending}
+            />
+          </div>
+          </div>
+  );
+
   if (!portalHost) return null;
   return createPortal(
     /* 📄 Add manually is a FORM PAGE on a tablet and a computer (makers-match § 1, 2026-11-07): centred and wide, not
        the 440 drawer — `page`. The record card (edit) keeps the drawer. */
-    <Sheet open onClose={dismiss} labelledById="new-manual-vendor-heading" rise page={!edit}>
+    <Sheet open onClose={dismiss} labelledById="new-manual-vendor-heading" rise page={!edit} foot={created ? undefined : recordFooter}>
       <div className="px-5 pt-5" data-add-manual-sheet="">
         {edit && !created ? (
           /* ── THE RECORD CARD'S HEAD (Booked prototype v4, owner-approved 2026-10-29) — like the guest card's top:
@@ -588,7 +647,7 @@ export function NewManualVendorModal({
             onDone={onCreated}
           />
         ) : (
-        <form ref={formRef} onSubmit={handleSubmit} onInput={readLines} onChange={readLines} className="mt-3" encType="multipart/form-data">
+        <form id={formId} ref={formRef} onSubmit={handleSubmit} onInput={readLines} onChange={readLines} className="mt-3" encType="multipart/form-data">
           <input type="hidden" name="event_id" value={eventId} />
           {/* The category rides along so `createManualVendor` can re-ask the
               address rule server-side. The modal is always opened FROM a
@@ -865,55 +924,6 @@ export function NewManualVendorModal({
               link; making one is the panel's own button. */}
           {/* THEIR CLAIM LINK moved to the record card's HEAD (Booked prototype v4) — see `RecordLinkBlock` above. */}
 
-          {/* PINNED FOOTER — the primary action never scrolls away on a long
-              sheet (the sheet scrolls inside itself; this sticks to its foot).
-              🔴 THE ANSWER TO A SAVE LIVES IN HERE, beside the button that asked
-              (2026-10-29). It was a paragraph ABOVE this footer, at the very end
-              of the form — under the heads-up note and the claim-link panel —
-              so a couple who pressed Save from the payment plan, on a phone,
-              saw the button go "Saving…" and back, and nothing else: the
-              sentence naming why their plan was refused sat a screen below
-              (owner: "did not save properly"). Pinned with the button, it is in
-              view wherever the sheet is scrolled. */}
-          {/* 🧊 FROSTED, FULL WIDTH (makers-match § 1 `.bbar`): the sheet's paper at 84% over a 16px blur, a hairline on
-              top — the fields scroll visibly under it, the way every thumb row in the house reads. */}
-          <div
-            data-record-sheet-footer=""
-            className="sticky bottom-0 z-10 -mx-5 border-t border-ink/10 bg-cream/[0.84] px-4 pb-6 pt-2.5 sm:px-5 sm:pb-4"
-            style={{ WebkitBackdropFilter: 'blur(16px) saturate(1.3)', backdropFilter: 'blur(16px) saturate(1.3)' }}
-          >
-          {errorMsg ? (
-            <p role="alert" data-record-sheet-said="" className="flex items-start gap-1.5 pb-2.5 text-[12.5px] font-medium leading-snug text-danger-800 dark:text-danger-200">
-              <AlertCircle aria-hidden className="mt-px h-3.5 w-3.5 shrink-0" strokeWidth={2} />
-              <span className="min-w-0">{errorMsg}</span>
-            </p>
-          ) : null}
-          {/* The thumb row (makers-match § 1, `.bbar`): the shipped ActionButton AS DRAWN — 44px pills at their own word
-              width (`.ab` is `flex: 0 0 auto`, never stretched), side by side from the start of the row: Cancel neutral
-              grey, then the save, brand terracotta and filled (`main`). Green is only the Done that closes the
-              Services dropdown. */}
-          <div className="flex items-center gap-2.5" data-add-manual-thumb-row="">
-            <ActionButton tone="neutral" icon={X} label="Cancel" onClick={moved ? onCreated : onClose} disabled={pending} />
-            <ActionButton
-              tone="brand"
-              main
-              type="submit"
-              icon={Check}
-              label={
-                pending
-                  ? mode.kind === 'linked'
-                    ? 'Adding…'
-                    : 'Saving…'
-                  : mode.kind === 'linked'
-                    ? 'Add to plan'
-                    : edit
-                      ? 'Save changes'
-                      : 'Save & add'
-              }
-              disabled={pending}
-            />
-          </div>
-          </div>
         </form>
         )}
       </div>
@@ -1041,7 +1051,12 @@ function RecordLinkBlock({
   vendorName: string;
   makeLink?: typeof createManualVendorInvite;
 }) {
-  const [state, setState] = useState<{ kind: 'making' } | { kind: 'ready'; invite: NonNullable<SupplierInviteView> } | { kind: 'failed'; error: string }>({
+  const [state, setState] = useState<
+    | { kind: 'making' }
+    | { kind: 'ready'; invite: NonNullable<SupplierInviteView> }
+    | { kind: 'joined'; line: string }
+    | { kind: 'failed'; error: string }
+  >({
     kind: 'making',
   });
   const [attempt, setAttempt] = useState(0);
@@ -1051,7 +1066,13 @@ function RecordLinkBlock({
     makeLink({ eventId, vendorId })
       .then((r) => {
         if (!live) return;
-        setState(r.ok ? { kind: 'ready', invite: { url: r.url, qrSvg: r.qrSvg } } : { kind: 'failed', error: r.error });
+        setState(
+          r.ok
+            ? { kind: 'ready', invite: { url: r.url, qrSvg: r.qrSvg, status: r.status ?? null } }
+            : r.joined
+              ? { kind: 'joined', line: r.error }
+              : { kind: 'failed', error: r.error },
+        );
       })
       .catch(() => {
         if (live) setState({ kind: 'failed', error: 'We could not make their link just now.' });
@@ -1065,6 +1086,16 @@ function RecordLinkBlock({
       <p className="py-2 text-xs text-ink/70" aria-live="polite" data-record-link="making">
         Getting their link ready…
       </p>
+    );
+  }
+  if (state.kind === 'joined') {
+    // 🤝 They already joined from the link (supplier growth walk, 13 Dec 2026) — the couple's Approve is the next step,
+    // so the card says so and opens Access requests. Not an error, and no second link.
+    return (
+      <div data-record-link="joined" className="flex flex-col items-start gap-2 py-1">
+        <p className="text-sn-md font-medium text-ink">{state.line}</p>
+        <ActionButton tone="brand" icon={UserCheck} label="Review and approve" href={routes.dashboard.accessRequests(eventId)} />
+      </div>
     );
   }
   if (state.kind === 'failed') {

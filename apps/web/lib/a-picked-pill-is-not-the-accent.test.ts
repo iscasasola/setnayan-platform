@@ -128,7 +128,7 @@ test('(4) the accent stays where the owner kept it: lit chips, a picked calendar
 test('(5) a track whose faces still paint their own accent keeps an accent thumb — their words never sit on white', async () => {
   const R = await import('./maker-stage-room');
   const css = raw('app/globals.css');
-  assert.match(css, /\.group\\\/seg:has\(> \[class~='aria-pressed:bg-sn-accent'\]\) > \.sn-pill-thumb \{\s*background-color: rgb\(var\(--sn-accent\)\);\s*\}/, 'the thumb under an accent face is white');
+  assert.match(css, /\.group\\\/seg:has\(> \.aria-pressed\\:bg-sn-accent\) > \.sn-pill-thumb \{\s*background-color: rgb\(var\(--sn-accent\)\);\s*\}/, 'the thumb under an accent face is white');
   // Anti-vacuity: the faces the rule is for still say so in the very class the selector matches.
   for (const face of [R.STAGE_TOOL_BUTTON, R.SP_PHASE]) {
     assert.ok(has(face, 'aria-pressed:bg-sn-accent') && has(face, 'aria-pressed:text-sn-on-accent'), 'the Maker’s faces moved: drop the bridge rule with them');

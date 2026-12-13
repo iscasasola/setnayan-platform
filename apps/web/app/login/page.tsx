@@ -26,6 +26,12 @@ import { siteOrigin } from '@/lib/site-origin';
 import { DISCOVER_FROM_SIGN_IN_HREF } from '@/lib/app-login-first';
 import { cookies } from 'next/headers';
 import { ACCOUNTS_LIST_COOKIE, decodeParkedList } from '@/lib/account-jars';
+import { isLiveSessionCookie } from '@/lib/appearance';
+import { owesCode, readAssurance } from '@/lib/auth/assurance';
+import { twoStepSignInOn } from '@/lib/auth/two-step-flag';
+import { routes } from '@/lib/routes';
+import { CodeStepCard } from './code/code-step-card';
+import { CodeStepBounceReport } from './_components/code-step-bounce-report';
 
 export const metadata: Metadata = {
   title: 'Sign in',
@@ -49,6 +55,24 @@ export default async function LoginPage({
   // 🚪 FROM A BUSINESS DOOR, ALREADY SIGNED IN (owner 24 Nov 2026): no card — straight on, by the same landing rule
   // (`/auth/door` → `landingForAccount` with the door). An anonymous session (a host with no account yet) is not
   // signed in. Read only when a door asked, so every other /login pays nothing.
+  // 🔐 SIGNED IN, BUT THE CODE IS STILL OWED (owner's iPhone test, 13 Dec 2026: after Google, Apple or Face ID the code
+  // step "jumped back to the login page"). /login is open to such a session (so a session signed out elsewhere never
+  // loops), and it used to show the sign-in form, which let him in by no door. Now it shows the code step itself, the
+  // same card /login/code draws, in place: no redirect, so no loop. Only when the account's factors were READ (a
+  // failed read shows the form, as before) and only with two-step sign-in on and a session cookie present, so every
+  // other visitor pays nothing.
+  if (twoStepSignInOn() && cookieStore.getAll().some(isLiveSessionCookie)) {
+    const a = await readAssurance();
+    if (a.signedIn && a.factors === 'read' && owesCode(a)) {
+      return (
+        <CodeStepCard
+          mode="code"
+          next={view.next}
+          setupHref={`${routes.dashboard.profile.index()}?tab=security`}
+        />
+      );
+    }
+  }
   const user = view.door ? await getCurrentUser() : null;
   const signedIn = Boolean(user && !user.is_anonymous);
   if (view.door && signedIn) redirect(doorLandingHref(view.door));
@@ -77,6 +101,8 @@ export default async function LoginPage({
       {/* 💾 An expired session lands here: no auth cookie → the last-seen store
           (a host's kept pages) is emptied before anything else runs. */}
       <LastSeenSignedOutWipe />
+      {/* 🔎 Sent back here from the code step? Report it once (lib/auth/code-step-trail.ts). */}
+      <CodeStepBounceReport />
       <SignInCardModal
         // 🚪 From a business door the ✕ goes back to that door, never to Discover (drawing v7).
         dismissHref={view.door ? doorFrontHref(view.door, siteOrigin()) : view.forGuest ? view.next : DISCOVER_FROM_SIGN_IN_HREF}
@@ -87,6 +113,7 @@ export default async function LoginPage({
         desktopOAuth={view.desktopOAuth}
         nativeOAuth={view.nativeOAuth}
         errorMessage={view.errorMessage}
+        errorDetail={view.errorDetail}
         provider={view.provider}
         justSignedUpEmail={view.justSignedUpEmail}
         readyEmail={view.readyEmail}

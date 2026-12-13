@@ -59,18 +59,29 @@ test('no handshake, no access — the event is shared only with booked-and-settl
   }
 });
 
-test('no handshake, no confirmation — a billed yes is told when the fee settles, not before', () => {
+test('⏳ the couple hears the yes at once (9 Dec 2026, decision 4, option B); the settle notice reaches only the never-told', () => {
   const agree = bodyOf(read('app/vendor-dashboard/clients/[eventId]/actions.ts'), 'vendorAgreeToLock');
   const mintAt = agree.indexOf('mintBookingFeeForBooking(');
   const saidYesAt = agree.indexOf('said yes');
   assert.ok(mintAt > 0 && saidYesAt > 0, 'the mint or the notice moved — re-point this guard');
-  assert.ok(mintAt < saidYesAt, 'the couple is told "said yes" before the fee is made — a billed booking would be confirmed to them');
+  // The fee is still made first (the supplier lands on its pay page), but it no longer holds the couple's news.
+  assert.ok(mintAt < saidYesAt, 'the fee is no longer made at the yes');
   assert.match(agree, /feeBilledUnpaid = mintLeftAnUnpaidBill\(/);
-  assert.match(agree, /if \(feeBilledUnpaid\) \{/, 'the "said yes" notice is not held back for a billed fee');
-  assert.match(agree, /feeBilledUnpaid \? \{ emit: async \(\) => \{\} \} : undefined/, 'the "your booking is confirmed" plan notice is not held back');
+  assert.doesNotMatch(agree, /if \(feeBilledUnpaid\) \{/, 'the "said yes" notice is held back for a billed fee again');
+  assert.doesNotMatch(agree, /feeBilledUnpaid \? \{ emit: async \(\) => \{\} \} : undefined/, 'the plan notice is held back again');
 
+  // A yes held back BEFORE the ruling is still told when its fee settles — once, never twice.
   const sku = read('lib/sku-activation.ts');
-  assert.match(sku, /if \(settled\) await tellCoupleTheBookingIsConfirmed\(ctx\.admin, chargeId\)/, 'nothing tells the couple when the fee settles');
+  assert.match(sku, /if \(settled\) await tellCoupleTheBookingIsConfirmed\(ctx\.admin, chargeId\)/, 'nothing tells a never-told couple when the fee settles');
+  const settle = read('lib/couple-booking-confirmed.server.ts');
+  assert.match(settle, /\.eq\('type', 'lock_request_agreed'\)/, 'the settle notice no longer asks whether the couple was already told');
+  assert.match(settle, /else if \(\(told \?\? \[\]\)\.length > 0\) continue;/, 'a couple already told is told twice');
+});
+
+test('⏳ the couple may pay a supplier who said yes, fee settled or not — the clock starts with their payment', () => {
+  const server = read('lib/couple-booked-and-settled.server.ts');
+  assert.match(server, /read\.standing === 'booked' \|\| read\.heardYes\) return null;/, 'a yes with an unpaid fee still refuses the couple’s payment');
+  // …but the SUPPLIER-side doors still need booked AND settled (the shares test above): the fee keeps the event locked.
 });
 
 test('the couple is never told about a fee', () => {

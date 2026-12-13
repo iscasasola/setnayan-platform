@@ -16,7 +16,7 @@
  *     2. SetnayanAuth.signInWithApple → the identity token
  *     3. supabase.auth.signInWithIdToken({ provider: 'apple', token, nonce }) —
  *        the session lands in THIS web view's cookies
- *     4. a one-time landing marker from the server (issueNativeLandingMarker)
+ *     4. a one-time landing marker from the server (POST /auth/native-session)
  *     5. → /auth/callback?native=1&native_marker=…&next=… — the same landing as
  *        every other door (terms on the RSVP page, vendor intent, the You
  *        card), never a copy; without the marker it writes nothing
@@ -44,13 +44,13 @@
 
 import { googleQueryParams } from '@/lib/google-address';
 import { createClient } from '@/lib/supabase/client';
-import { issueNativeLandingMarker } from '@/app/auth/native-marker-action';
 import { mintTurnstileToken } from '@/lib/turnstile-client';
 import { frontDoorAuthorizeUrl } from '@/lib/oauth-front-door';
 import type { OAuthIntentAccountType } from '@/lib/oauth-signup';
 import {
   NATIVE_AUTH_PLUGIN,
   NATIVE_CALLBACK_SCHEME,
+  NATIVE_SESSION_ROUTE,
   nativeCallbackPath,
   nativeOAuthPlan,
   nativeRedirectTo,
@@ -93,6 +93,23 @@ function wasCancelled(err: unknown): boolean {
 
 function fail(message: string, next: string): void {
   window.location.assign(`/login?error=${encodeURIComponent(message)}&next=${encodeURIComponent(next)}`);
+}
+
+/** The one-time landing marker, from POST /auth/native-session. A refusal or a network failure is null (never thrown). */
+async function mintNativeMarker(body: { appleAuthorizationCode?: string; session?: { access_token: string; refresh_token: string } }): Promise<string | null> {
+  try {
+    const res = await fetch(NATIVE_SESSION_ROUTE, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { marker?: unknown };
+    return typeof data.marker === 'string' ? data.marker : null;
+  } catch {
+    return null;
+  }
 }
 
 function randomNonce(): string {
@@ -160,9 +177,9 @@ async function appleSheet(next: string, accountType: OAuthIntentAccountType): Pr
   const session = signedIn?.session
     ? { access_token: signedIn.session.access_token, refresh_token: signedIn.session.refresh_token }
     : undefined;
-  const marker = await issueNativeLandingMarker({ appleAuthorizationCode, session })
-    .then((r) => r.marker)
-    .catch(() => null);
+  // 🔐 A same-site POST under /auth, not a server action: the two-step gate refused a server action from a session that
+  // still owes its code, so the marker was never minted and the sign-in came back signed out (lib/native-landing.server.ts).
+  const marker = await mintNativeMarker({ appleAuthorizationCode, session });
   window.location.assign(nativeSessionLandingPath(next, accountType, marker));
   return true;
 }

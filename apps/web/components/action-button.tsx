@@ -75,7 +75,13 @@ type Common = {
    * ＋ circle on a phone). One source for what pages forced with `!bg-…` overrides. Ignored on `main`.
    */
   filled?: boolean;
-  /** Start icon-only (a toolbar of icons that are still buttons). */
+  /**
+   * Start icon-only (a toolbar of icons that are still buttons). It paints a 40 × 40 circle and PRESSES at 46 × 46:
+   * an invisible halo reaches across as well as down (`.ab.icon-only:not([data-fit-seen])::after`, globals.css; cloud
+   * brief 5, 10 Dec 2026). Inside a `useFitRow` row the halo stays vertical (a sideways bleed would read as overflow),
+   * and in a group whose buttons sit < 4 px apart mark the group `data-press-tight`.
+   * 🛡 tests/e2e/an-icon-only-button-presses-at-44.spec.ts
+   */
   iconOnly?: boolean;
   disabled?: boolean;
   /**

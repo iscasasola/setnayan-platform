@@ -30,9 +30,12 @@ export const NATIVE_SESSION_PARAM = 'native';
  * signed in. So the landing is bound to a ONE-TIME marker that only the app's
  * own Apple-sheet call can produce:
  *
- *   1. after `signInWithIdToken` succeeds, lib/native-oauth.ts asks the server
- *      action `issueNativeLandingMarker` (app/auth/native-marker-action.ts —
- *      a server action, so Next's same-origin check refuses a cross-site post);
+ *   1. after `signInWithIdToken` succeeds, lib/native-oauth.ts POSTs to
+ *      `/auth/native-session` (app/auth/native-session/route.ts →
+ *      lib/native-landing.server.ts · mintNativeLanding), which refuses any
+ *      request not from this site (`isSameSiteRequest`). A route under /auth,
+ *      not a server action, since 13 Dec 2026: the two-step gate refused the
+ *      action for a session that still owes its code;
  *   2. the server mints 32 random bytes, sets them in an httpOnly cookie scoped
  *      to `/auth/callback` for five minutes, and hands the SAME value back;
  *   3. the web view opens `/auth/callback?native=1&native_marker=<value>`;
@@ -100,4 +103,23 @@ export function nativeSessionLandingPath(
 ): string {
   const base = `${buildOAuthCallbackUrl({ appUrl: '', rawNext, accountType }).url}&${NATIVE_SESSION_PARAM}=1`;
   return marker ? `${base}&${NATIVE_MARKER_PARAM}=${encodeURIComponent(marker)}` : base;
+}
+
+/** Where the Apple sheet hands over its session and gets its marker (app/auth/native-session/route.ts). */
+export const NATIVE_SESSION_ROUTE = '/auth/native-session';
+
+/**
+ * Pure: did this POST come from this site? `Origin` must equal this site's origin exactly; `Sec-Fetch-Site`, when
+ * sent, must be `same-origin`. A missing Origin is refused (every browser sends it on a POST fetch).
+ */
+export function isSameSiteRequest(h: {
+  origin: string | null;
+  fetchSite: string | null;
+  /** This site's origin as the server sees it (`nextUrl.origin`), and as the browser addressed it (`https://` + Host). */
+  self: string | readonly string[];
+}): boolean {
+  const selves = typeof h.self === 'string' ? [h.self] : h.self;
+  if (!h.origin || !selves.includes(h.origin)) return false;
+  if (h.fetchSite !== null && h.fetchSite !== 'same-origin') return false;
+  return true;
 }

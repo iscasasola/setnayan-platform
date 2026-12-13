@@ -14,7 +14,7 @@
 | `src-tauri/` | The desktop shell (`.dmg`, `.msi`), built by `.github/workflows/build-desktop.yml`. |
 | `supabase/` | `migrations/` (applied only by the pipeline; allocate with `pnpm migration:new`), `seed/`, `security/`, `templates/` (auth emails). |
 | `design/` | `design-tokens.json`: the design values, master copy (see [`DESIGN.md`](../DESIGN.md)). |
-| `docs/` | Living docs: this map, [`adr/`](adr/) (decision records), `brand.md`, `HISTORY.md`, `CONTROLLER_BRAIN.md`, `ARCHITECTURE.md`, `design-token-map.md`. |
+| `docs/` | Living docs: this map, [`adr/`](adr/) (decision records), `brand.md`, `HISTORY.md`, `CONTROLLER_BRAIN.md`, `ARCHITECTURE.md`, `design-token-map.md`, `maintenance/` (the plain-words guides Admin › Maintenance shows under "How to do this"). |
 | `changelog.d/` | One fragment per PR (`<branch-slug>.md`, with a `SPEC IMPACT:` line). `CHANGELOG.md` is generated from them. |
 | `build-sessions/` | Plans, handovers and screenshots from build sessions. History, not instructions. |
 | `audits/` | Read-only audits and their findings. |

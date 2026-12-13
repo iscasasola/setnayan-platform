@@ -74,6 +74,8 @@ export const routes = {
     },
     help: () => `/admin/help`,
     integrations: () => `/admin/integrations`,
+    /** Admin › Maintenance — secrets and renewals (owner 13 Dec 2026). The page still answers at /admin/secrets. */
+    maintenance: () => `/admin/secrets`,
     corrections: () => `/admin/corrections`,
     chatFlags: () => `/admin/chat-flags`,
     insights: () => `/admin/insights`,

@@ -94,6 +94,20 @@ export async function guestsMaySeeSeatsFor(
   eventId: string,
   opts: { now?: Date; throwOnReadError?: boolean; /** The ticket's half: the day only (`ticketShowsTable`). */ ticket?: boolean } = {},
 ): Promise<boolean> {
+  return (await seatRuleAndRoomFor(supabase, eventId, opts)).seats;
+}
+
+/**
+ * 🏛 THE SEAT RULE AND THE ROOM PLAN, FROM THE ONE READ (walkthrough #9046 C4). `public_venue_scene` reads the seat rule
+ * THROUGH the event's `event_floor_plan` row, so the 3D room opens only when that row exists too. This reader already asks
+ * for the row (its `published_at` is the show-early switch), so whether it exists rides the same request: no extra read.
+ * `room` is false when the row could not be read — a door is never offered on a read that failed.
+ */
+export async function seatRuleAndRoomFor(
+  supabase: SupabaseClient,
+  eventId: string,
+  opts: { now?: Date; throwOnReadError?: boolean; ticket?: boolean } = {},
+): Promise<{ seats: boolean; room: boolean }> {
   const [plan, event] = await Promise.all([
     supabase.from('event_floor_plan').select('published_at').eq('event_id', eventId).maybeSingle(),
     // The stored date — from the row the render already holds when there is one (`lib/event-row-once.ts`).
@@ -111,11 +125,15 @@ export async function guestsMaySeeSeatsFor(
   }
   const shownEarlyAt = plan.error ? null : ((plan.data as { published_at?: string | null } | null)?.published_at ?? null);
   const row = event.error ? null : (event.data as { event_date?: string | null; event_date_precision?: string | null } | null);
+  const room = !plan.error && plan.data !== null;
   if (opts.ticket) {
-    return ticketShowsTable({ eventDate: row?.event_date ?? null, eventDatePrecision: row?.event_date_precision ?? null }, opts.now ?? new Date());
+    return { seats: ticketShowsTable({ eventDate: row?.event_date ?? null, eventDatePrecision: row?.event_date_precision ?? null }, opts.now ?? new Date()), room };
   }
-  return guestsMaySeeSeats(
-    { shownEarlyAt, eventDate: row?.event_date ?? null, eventDatePrecision: row?.event_date_precision ?? null },
-    opts.now ?? new Date(),
-  );
+  return {
+    seats: guestsMaySeeSeats(
+      { shownEarlyAt, eventDate: row?.event_date ?? null, eventDatePrecision: row?.event_date_precision ?? null },
+      opts.now ?? new Date(),
+    ),
+    room,
+  };
 }

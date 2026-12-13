@@ -82,7 +82,7 @@ import { guestCaptureGate, GUEST_CAPTURE_GATE_COLUMNS } from '@/lib/papic-guest-
 import { guestReusesAccountFace } from '@/lib/account-face-profile';
 import { dayOfFaceCatchShows, type FaceTaggingWish } from '@/lib/face-tagging-wish';
 import { resolveGuestCamera } from '@/lib/papic-limited';
-import { guestsMaySeeSeatsFor } from '@/lib/guests-may-see-seats';
+import { seatRuleAndRoomFor } from '@/lib/guests-may-see-seats';
 import { resolveProfile, surfaceEnabled } from '@/lib/event-type-profile';
 import { fetchEgiftMethodsRead, isPabuyaPublicRouteEnabled } from '@/lib/egift';
 import { readOpenWishCount } from '@/lib/wish-list.server';
@@ -1400,6 +1400,9 @@ export const loadDoorwayFacts = cache(
   ): Promise<{
     seatingSurfaceEnabled: boolean;
     seatingPublished: boolean;
+    /** 🏛 A room plan is posted (`event_floor_plan` has the event's row): `public_venue_scene` reads its seat rule through
+     *  that row, so without it the 3D room answers `{published:false}` even on the day. */
+    venueRoomPosted: boolean;
     pabuyaRouteEnabled: boolean;
     enabledEgiftCount: number;
     openWishCount: number;
@@ -1411,12 +1414,19 @@ export const loadDoorwayFacts = cache(
       'seating',
     );
     const pabuyaRouteEnabled = isPabuyaPublicRouteEnabled();
-    const [seatingPublished, egifts] = await Promise.all([
-      seatingSurfaceEnabled ? guestsMaySeeSeatsFor(admin, eventId) : Promise.resolve(false),
+    /* 🏛 THE 3D ROOM'S OWN SECOND QUESTION (walkthrough #9046 C4): `public_venue_scene` asks the seat rule THROUGH the
+       event's `event_floor_plan` row (`SELECT guests_may_see_seats(…) FROM event_floor_plan`), so a couple who only
+       added tables — no room plan row — got "No 3D room for this event" behind a door that said "Walk the room in 3D".
+       The seat rule's own read already fetches that row (`seatRuleAndRoomFor`): no extra request, no extra depth; a read
+       that fails offers no door (never a dead end). */
+    const [seatRule, egifts] = await Promise.all([
+      seatingSurfaceEnabled ? seatRuleAndRoomFor(admin, eventId) : Promise.resolve({ seats: false, room: false }),
       pabuyaRouteEnabled
         ? fetchEgiftMethodsRead(admin, eventId, { enabledOnly: true })
         : Promise.resolve({ methods: [], read: true }),
     ]);
+    const seatingPublished = seatRule.seats;
+    const venueRoomPosted = seatRule.seats && seatRule.room;
     const enabledEgiftCount = egifts.methods.length;
     /* 🎁 The wish list's open wishes (owner 2026-10-08) — ONE count, event-level, asked at most
        once per render (`readOpenWishCount`), and SKIPPED ENTIRELY when a guest could not be
@@ -1429,6 +1439,7 @@ export const loadDoorwayFacts = cache(
     return {
       seatingSurfaceEnabled,
       seatingPublished,
+      venueRoomPosted,
       pabuyaRouteEnabled,
       enabledEgiftCount,
       openWishCount: openWishes ?? 0,

@@ -30,7 +30,7 @@ export function MaintenanceGuide({
 }) {
   if (!read.ok) {
     return (
-      <p role="alert" className="text-sn-14 text-danger-700" data-guide-unread="">
+      <p role="alert" className="text-sn-base text-danger-700" data-guide-unread="">
         Couldn&rsquo;t read this guide here.{' '}
         <a href={`${REPO_FILE}${read.file}`} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
           Open {read.file} on GitHub
@@ -40,9 +40,9 @@ export function MaintenanceGuide({
     );
   }
   return (
-    <div className="space-y-2 text-sn-14 text-ink" data-maintenance-guide="">
+    <div className="space-y-2 text-sn-base text-ink" data-maintenance-guide="">
       {read.blocks.map((b, i) => {
-        if (b.kind === 'heading') return <h3 key={i} className="pt-2 text-sn-15 font-semibold">{b.text}</h3>;
+        if (b.kind === 'heading') return <h3 key={i} className="pt-2 text-sn-lg font-semibold">{b.text}</h3>;
         if (b.kind === 'code') {
           return (
             <pre key={i} className="overflow-x-auto whitespace-pre rounded-md bg-ink/5 p-sn-3 font-mono text-sn-md">

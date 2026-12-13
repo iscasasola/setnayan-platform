@@ -46,7 +46,7 @@ export function MaintenanceRow({
         title={def.label}
         summary={due}
         aside={
-          <span className="inline-flex items-center gap-sn-1 text-sn-12 text-ink">
+          <span className="inline-flex items-center gap-sn-1 text-sn-sm text-ink">
             <span aria-hidden className={`inline-block h-2 w-2 shrink-0 rounded-full ${DOT[status]}`} />
             {STATUS_LABEL[status]}
           </span>
@@ -54,7 +54,7 @@ export function MaintenanceRow({
       >
         <div className="space-y-3 pb-3">
           {status === 'failed' && note ? (
-            <p role="alert" className="text-sn-14 text-danger-700">
+            <p role="alert" className="text-sn-base text-danger-700">
               {note}
             </p>
           ) : null}

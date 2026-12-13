@@ -70,8 +70,8 @@ export function VipTablesLine({ fold }: { fold: SlideFold }) {
   return (
     <div data-prints-vip-line="" className="flex w-full max-w-full items-center justify-between gap-2 text-left">
       <span className="flex min-w-0 flex-col">
-        <span className="text-sn-13 font-semibold text-ink">VIP tables</span>
-        <small className="text-sn-12 text-ink/65">{line}</small>
+        <span className="text-sn-md font-semibold text-ink">VIP tables</span>
+        <small className="text-sn-sm text-ink/65">{line}</small>
       </span>
       <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center">
         <InfoTip label="VIP tables" labelClassName="sr-only" ariaLabel="About VIP tables">

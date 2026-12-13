@@ -46,7 +46,7 @@ export function GownClothPick({ step, shopName, typeName, tile, onPick, onRetryR
   if (step.view === 'unread') {
     return (
       <div className="sn-tile flex items-center justify-between gap-2 p-3" role="status" data-gown-cloths="unread">
-        <p className="text-sn-13"><span className="font-semibold text-ink">{GOWN_CLOTHS_UNREAD}</span> You can still pick a fabric type.</p>
+        <p className="text-sn-md"><span className="font-semibold text-ink">{GOWN_CLOTHS_UNREAD}</span> You can still pick a fabric type.</p>
         {onRetryRead ? <ActionButton tone="neutral" icon={RotateCw} label="Try again" onClick={onRetryRead} data-gown-cloths-retry="" /> : null}
       </div>
     );
@@ -55,25 +55,25 @@ export function GownClothPick({ step, shopName, typeName, tile, onPick, onRetryR
   const rows: { id: string; cloth: GownShopCloth | null }[] = [{ id: GOWN_CLOTH_ANY, cloth: null }, ...step.cloths.map((cloth) => ({ id: cloth.id, cloth }))];
   return (
     <div className="grid gap-2" data-gown-cloths="pick">
-      <span id={labelId} className="text-sn-12 font-semibold text-ink/70">{`Cloth from ${shopName}`}</span>
+      <span id={labelId} className="text-sn-sm font-semibold text-ink/70">{`Cloth from ${shopName}`}</span>
       <button type="button" aria-labelledby={labelId} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}
         className="input-field sn-press flex min-h-11 w-full items-center gap-3 py-1.5 text-left" data-gown-cloth-open="">
         <Thumb cloth={picked} />
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-sn-14 font-semibold">{picked ? picked.name : any}</span>
-          <span className="block truncate text-sn-12 text-ink/70">{picked ? (picked.code ?? 'From the shop’s stock') : 'The shop chooses the bolt'}</span>
+          <span className="block truncate text-sn-base font-semibold">{picked ? picked.name : any}</span>
+          <span className="block truncate text-sn-sm text-ink/70">{picked ? (picked.code ?? 'From the shop’s stock') : 'The shop chooses the bolt'}</span>
         </span>
         <ChevronDown aria-hidden className="h-4 w-4 flex-none text-ink/60" />
       </button>
       {note?.kind === 'loading' ? (
         <div className="grid gap-2" role="status" data-gown-cloth-tile="loading">
           <Sk className="h-3 w-3/5" />
-          <p className="text-sn-13 text-ink/60">{note.words}</p>
+          <p className="text-sn-md text-ink/60">{note.words}</p>
         </div>
       ) : null}
       {note?.kind === 'failed' ? (
         <div className="sn-tile flex items-center justify-between gap-2 p-3" role="status" data-gown-cloth-tile="failed">
-          <p className="text-sn-13"><span className="font-semibold text-ink">{note.words}</span> Showing the plain weave.</p>
+          <p className="text-sn-md"><span className="font-semibold text-ink">{note.words}</span> Showing the plain weave.</p>
           <ActionButton tone="neutral" icon={RotateCw} label="Try again" onClick={onRetryTile} data-gown-cloth-tile-retry="" />
         </div>
       ) : null}
@@ -87,15 +87,15 @@ export function GownClothPick({ step, shopName, typeName, tile, onPick, onRetryR
                 className={`sn-tile sn-press flex min-h-14 w-full items-center gap-3 p-3 text-left ${on ? 'ring-2 ring-ink' : ''}`}>
                 <Thumb cloth={cloth} />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sn-14 font-semibold">{cloth ? cloth.name : any}</span>
-                  <span className="block truncate text-sn-12 text-ink/70">{cloth ? (cloth.code ?? 'From the shop’s stock') : 'The shop chooses the bolt'}</span>
+                  <span className="block truncate text-sn-base font-semibold">{cloth ? cloth.name : any}</span>
+                  <span className="block truncate text-sn-sm text-ink/70">{cloth ? (cloth.code ?? 'From the shop’s stock') : 'The shop chooses the bolt'}</span>
                   {cloth && cloth.colours.length ? (
                     <span className="mt-1 flex gap-1" aria-label={`${cloth.colours.length === 1 ? 'One colour' : 'Colours'}: ${cloth.colours.map((c) => c.name ?? 'unnamed').join(', ')}`}>
                       {cloth.colours.map((c, i) => <span key={`${c.hex}-${i}`} aria-hidden className="h-2.5 w-2.5 rounded-full border border-ink/15" style={{ backgroundColor: c.hex }} />)}
                     </span>
                   ) : null}
                 </span>
-                {cloth && gownClothPatterned(cloth) ? <span className="flex-none rounded-full bg-ink/10 px-2 py-0.5 text-sn-11 font-semibold text-ink/80">Pattern</span> : null}
+                {cloth && gownClothPatterned(cloth) ? <span className="flex-none rounded-full bg-ink/10 px-2 py-0.5 text-sn-xs font-semibold text-ink/80">Pattern</span> : null}
               </button>
             );
           })}

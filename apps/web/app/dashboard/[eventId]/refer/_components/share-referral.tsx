@@ -45,7 +45,7 @@ export function ShareReferral({ url, title }: { url: string; title: string }) {
         data-refer-share=""
       />
       {said === 'failed' ? (
-        <p role="status" className="text-sn-12 text-ink/70">
+        <p role="status" className="text-sn-sm text-ink/70">
           Couldn&rsquo;t copy the link on this device. Hold the link above to copy it.
         </p>
       ) : null}

@@ -119,7 +119,7 @@ function Swatch({ colour }: { colour: string }) {
 
 function Avatar({ initials }: { initials: string }) {
   return (
-    <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-[var(--m-r-sm)] bg-terracotta/10 text-sn-11 font-semibold text-terracotta-700">
+    <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-[var(--m-r-sm)] bg-terracotta/10 text-sn-xs font-semibold text-terracotta-700">
       {initials}
     </span>
   );
@@ -278,14 +278,14 @@ export function LogoSheet({
           </div>
         ) : read.status === 'unreadable' ? (
           <div className="flex flex-col items-start gap-2" role="alert">
-            <p className="text-sn-15 font-semibold text-ink">Couldn&rsquo;t read your logo</p>
-            <p className="text-sn-13 text-ink/70">Nothing was changed. Try again in a moment.</p>
+            <p className="text-sn-lg font-semibold text-ink">Couldn&rsquo;t read your logo</p>
+            <p className="text-sn-md text-ink/70">Nothing was changed. Try again in a moment.</p>
             <ActionButton tone="neutral" icon={Check} label="Try again" onClick={load} />
           </div>
         ) : !read.mark || !read.fileable ? (
           <div className="flex flex-col items-start gap-2" data-logo-sheet-empty="">
-            <p className="text-sn-15 font-semibold text-ink">{read.mark ? 'This logo cannot be made into a file' : 'No logo yet'}</p>
-            <p className="text-sn-13 text-ink/70">
+            <p className="text-sn-lg font-semibold text-ink">{read.mark ? 'This logo cannot be made into a file' : 'No logo yet'}</p>
+            <p className="text-sn-md text-ink/70">
               {read.mark
                 ? 'It uses a part a file cannot draw. Change it in the Maker and Apply it, then download it here.'
                 : 'Your guests see no logo yet. Make one in the Maker, or upload the one your designer made. Apply it, then you can download it and send it to your suppliers.'}
@@ -309,9 +309,9 @@ export function LogoSheet({
                 {previewSrc ? <img src={previewSrc} alt="" className="h-full w-full object-contain" /> : null}
               </div>
               <div className="min-w-0 flex-1">
-                {read.names ? <p className="truncate text-sn-15 font-semibold text-ink">{read.names}</p> : null}
-                {read.dateLabel ? <p className="text-sn-12 text-ink/60">{read.dateLabel}</p> : null}
-                <p className="text-sn-12 text-ink/60">The logo your guests see</p>
+                {read.names ? <p className="truncate text-sn-lg font-semibold text-ink">{read.names}</p> : null}
+                {read.dateLabel ? <p className="text-sn-sm text-ink/60">{read.dateLabel}</p> : null}
+                <p className="text-sn-sm text-ink/60">The logo your guests see</p>
               </div>
             </div>
             {maker && upload ? (
@@ -321,12 +321,12 @@ export function LogoSheet({
               </div>
             ) : null}
             {read.draftDiffers ? (
-              <p className="mt-3 text-sn-13 text-ink/70" data-logo-draft-line="">
+              <p className="mt-3 text-sn-md text-ink/70" data-logo-draft-line="">
                 Your unapplied changes are not in these files. Apply them to share the new logo.
               </p>
             ) : null}
 
-            <h2 className="mb-2 mt-6 text-sn-13 font-semibold text-ink">Download</h2>
+            <h2 className="mb-2 mt-6 text-sn-md font-semibold text-ink">Download</h2>
             <FormRows data="logo-download">
               <ChosenRow
                 name="File"
@@ -348,12 +348,12 @@ export function LogoSheet({
               />
             </FormRows>
             {whiteOnWhite ? (
-              <p role="status" className="mt-2 text-sn-13 text-danger">
+              <p role="status" className="mt-2 text-sn-md text-danger">
                 {WHITE_ON_WHITE}
               </p>
             ) : null}
             <div className="mt-2 flex items-center gap-3">
-              <span className="min-w-0 flex-1 break-all text-sn-12 text-ink/60">{fileName}</span>
+              <span className="min-w-0 flex-1 break-all text-sn-sm text-ink/60">{fileName}</span>
               <ActionButton
                 tone="neutral"
                 icon={Share}
@@ -364,21 +364,21 @@ export function LogoSheet({
               />
             </div>
 
-            <h2 className="mb-2 mt-6 text-sn-13 font-semibold text-ink">Send to suppliers</h2>
+            <h2 className="mb-2 mt-6 text-sn-md font-semibold text-ink">Send to suppliers</h2>
             {read.chats.status === 'unreadable' ? (
               <div className="flex flex-col items-start gap-2" role="alert">
-                <p className="text-sn-13 text-ink/70">Couldn&rsquo;t read your supplier chats. Nothing was sent.</p>
+                <p className="text-sn-md text-ink/70">Couldn&rsquo;t read your supplier chats. Nothing was sent.</p>
                 <ActionButton tone="neutral" icon={Check} label="Try again" onClick={load} />
               </div>
             ) : chats.length === 0 ? (
               <div className="flex flex-col items-start gap-1" data-logo-send-empty="">
-                <p className="text-sn-15 font-semibold text-ink">No supplier chats yet</p>
-                <p className="text-sn-13 text-ink/70">Message a supplier from Suppliers. Once they accept, you can send your logo here.</p>
+                <p className="text-sn-lg font-semibold text-ink">No supplier chats yet</p>
+                <p className="text-sn-md text-ink/70">Message a supplier from Suppliers. Once they accept, you can send your logo here.</p>
                 <ActionButton tone="neutral" icon={Store} label="Open Suppliers" href={`/dashboard/${eventId}/vendors`} className="mt-1" />
               </div>
             ) : (
               <>
-                <p className="mb-2 text-sn-13 text-ink/70">Posts your logo into each chat. They get a notice.</p>
+                <p className="mb-2 text-sn-md text-ink/70">Posts your logo into each chat. They get a notice.</p>
                 <ul className="sn-frame overflow-hidden" data-logo-send-list="">
                   {chats.map((c) => {
                     const st = rows[c.threadId];
@@ -388,11 +388,11 @@ export function LogoSheet({
                         <label className="flex min-h-14 cursor-pointer items-center gap-2.5 px-3 py-2">
                           <Avatar initials={c.initials} />
                           <span className="min-w-0 flex-1">
-                            <span className="block truncate text-sn-15 font-semibold text-ink">{c.name}</span>
-                            <span className="mt-0.5 flex items-center gap-2 text-sn-12 text-ink/60">
+                            <span className="block truncate text-sn-lg font-semibold text-ink">{c.name}</span>
+                            <span className="mt-0.5 flex items-center gap-2 text-sn-sm text-ink/60">
                               {c.category ? <span className="truncate">{c.category}</span> : null}
                               {c.booked ? (
-                                <span className="inline-flex shrink-0 items-center gap-1 rounded-[var(--m-r-xs)] bg-success-700/10 px-1.5 text-sn-11 font-semibold text-success-700">
+                                <span className="inline-flex shrink-0 items-center gap-1 rounded-[var(--m-r-xs)] bg-success-700/10 px-1.5 text-sn-xs font-semibold text-success-700">
                                   <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-current" />
                                   Booked
                                 </span>
@@ -400,14 +400,14 @@ export function LogoSheet({
                             </span>
                           </span>
                           {st?.kind === 'sending' ? (
-                            <span className="shrink-0 text-sn-13 text-ink/60">Sending…</span>
+                            <span className="shrink-0 text-sn-md text-ink/60">Sending…</span>
                           ) : st?.kind === 'sent' ? (
-                            <span className="inline-flex shrink-0 items-center gap-1 text-sn-13 font-semibold text-success-700">
+                            <span className="inline-flex shrink-0 items-center gap-1 text-sn-md font-semibold text-success-700">
                               <Check aria-hidden className="h-3.5 w-3.5" strokeWidth={2.5} />
                               Sent
                             </span>
                           ) : st?.kind === 'failed' ? (
-                            <span className="shrink-0 text-sn-13 font-semibold text-danger">Not sent</span>
+                            <span className="shrink-0 text-sn-md font-semibold text-danger">Not sent</span>
                           ) : null}
                           {st?.kind === 'sending' || st?.kind === 'sent' ? null : (
                             <input
@@ -432,7 +432,7 @@ export function LogoSheet({
                   })}
                 </ul>
                 {failedIds.length > 0 ? (
-                  <p role="alert" className="mt-2 text-sn-13 text-danger">
+                  <p role="alert" className="mt-2 text-sn-md text-danger">
                     {failedLine}
                   </p>
                 ) : null}
@@ -477,14 +477,14 @@ export function LogoSheet({
 
             {read.manual.status === 'ok' && read.manual.rows.length > 0 ? (
               <div className="mt-6" data-logo-manual="">
-                <p className="mb-2 text-sn-13 text-ink/60">Added by you, not on Setnayan, so there is no chat. Share the file from your phone.</p>
+                <p className="mb-2 text-sn-md text-ink/60">Added by you, not on Setnayan, so there is no chat. Share the file from your phone.</p>
                 <ul className="sn-frame overflow-hidden">
                   {read.manual.rows.map((m) => (
                     <li key={m.id} className="flex min-h-14 items-center gap-2.5 border-t border-ink/10 px-3 py-2 first:border-t-0">
                       <Avatar initials={m.initials} />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sn-15 font-semibold text-ink">{m.name}</span>
-                        {m.category ? <span className="mt-0.5 block text-sn-12 text-ink/60">{m.category}</span> : null}
+                        <span className="block truncate text-sn-lg font-semibold text-ink">{m.name}</span>
+                        {m.category ? <span className="mt-0.5 block text-sn-sm text-ink/60">{m.category}</span> : null}
                       </span>
                       <ActionButton tone="neutral" icon={Share} label="Share…" onClick={shareOut} />
                     </li>

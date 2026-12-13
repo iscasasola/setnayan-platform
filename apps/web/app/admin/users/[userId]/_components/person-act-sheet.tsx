@@ -75,12 +75,12 @@ export function PersonActSheet(props: {
           {props.op ? <input type="hidden" name="op" value={props.op} /> : null}
           <input type="hidden" name="user_id" value={props.userId} />
           <div className="flex items-center gap-2">
-            <h2 id={titleId} className="flex-1 text-sn-19 font-extrabold text-ink">
+            <h2 id={titleId} className="flex-1 text-sn-2xl font-extrabold text-ink">
               {props.title}
             </h2>
             <ActionButton tone="neutral" icon={X} label="Close" iconOnly type="button" onClick={close} />
           </div>
-          {props.subject ? <p className="text-sn-15 text-ink">{props.subject}</p> : null}
+          {props.subject ? <p className="text-sn-lg text-ink">{props.subject}</p> : null}
 
           {props.field ? (
             <div className="mt-3">
@@ -107,12 +107,12 @@ export function PersonActSheet(props: {
 
           {props.reasons ? (
             <fieldset className="mt-3">
-              <legend className="mb-1 text-sn-13 text-[color:var(--m-slate-2)]">Reason</legend>
+              <legend className="mb-1 text-sn-md text-[color:var(--m-slate-2)]">Reason</legend>
               <div className="flex flex-wrap gap-1.5">
                 {props.reasons.map((r) => (
                   <label
                     key={r}
-                    className="inline-flex min-h-11 cursor-pointer items-center rounded-full bg-ink/[0.05] px-3 text-sn-13 has-[:checked]:bg-ink has-[:checked]:text-cream"
+                    className="inline-flex min-h-11 cursor-pointer items-center rounded-full bg-ink/[0.05] px-3 text-sn-md has-[:checked]:bg-ink has-[:checked]:text-cream"
                   >
                     <input
                       type="radio"
@@ -150,25 +150,25 @@ export function PersonActSheet(props: {
 
           <dl className="mt-3 [&>div+div]:border-t [&>div+div]:border-[color:var(--m-line)]">
             <div className="py-2">
-              <dt className="text-sn-15 font-semibold text-ink">What happens</dt>
+              <dt className="text-sn-lg font-semibold text-ink">What happens</dt>
               {props.happens.map((h) => (
-                <dd key={h} className="text-sn-13 text-[color:var(--m-slate-2)]">
+                <dd key={h} className="text-sn-md text-[color:var(--m-slate-2)]">
                   {h}
                 </dd>
               ))}
             </div>
             <div className="py-2">
-              <dt className="text-sn-15 font-semibold text-ink">What does not</dt>
+              <dt className="text-sn-lg font-semibold text-ink">What does not</dt>
               {props.doesNot.map((h) => (
-                <dd key={h} className="text-sn-13 text-[color:var(--m-slate-2)]">
+                <dd key={h} className="text-sn-md text-[color:var(--m-slate-2)]">
                   {h}
                 </dd>
               ))}
             </div>
             {props.told ? (
               <div className="py-2">
-                <dt className="text-sn-15 font-semibold text-ink">Who is told</dt>
-                <dd className="text-sn-13 text-[color:var(--m-slate-2)]">{props.told}</dd>
+                <dt className="text-sn-lg font-semibold text-ink">Who is told</dt>
+                <dd className="text-sn-md text-[color:var(--m-slate-2)]">{props.told}</dd>
               </div>
             ) : null}
           </dl>
@@ -204,7 +204,7 @@ export function PersonActSheet(props: {
               disabled={!ready}
             />
           </EqualRow>
-          <p className="mt-2 text-sn-12 text-[color:var(--m-slate-2)]">Recorded in the admin log.</p>
+          <p className="mt-2 text-sn-sm text-[color:var(--m-slate-2)]">Recorded in the admin log.</p>
         </form>
       </Sheet>
     </>

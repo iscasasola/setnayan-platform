@@ -133,8 +133,8 @@ export function SeatPlan3dLab({ big, dark }: { big: boolean; dark: boolean }) {
     <main className="flex h-dvh flex-col bg-page">
       <div className="flex items-center gap-3 border-b border-ink/10 px-4 py-2">
         <div className="min-w-0 flex-1">
-          <p className="text-sn-15 font-bold text-ink">Carla · Guest</p>
-          <p className="truncate text-sn-13 text-ink/70" data-seat-look-words>{seatLookWords(you)}</p>
+          <p className="text-sn-lg font-bold text-ink">Carla · Guest</p>
+          <p className="truncate text-sn-md text-ink/70" data-seat-look-words>{seatLookWords(you)}</p>
         </div>
         <ActionButton tone="brand" main icon={Shirt} label={you.picked ? 'Change your look' : 'Choose your look'} onClick={() => setOpen(true)} />
       </div>

@@ -492,8 +492,8 @@ export function ShapePicker({
               }`}
             >
               <TablePicture shape={fam.shape} seats={capacityOf(pictured)} className="h-14 w-full max-w-24" />
-              <span className="text-sn-13 font-semibold leading-tight text-ink">{fam.label}</span>
-              <span className="text-sn-11 leading-tight text-ink/70">{range}</span>
+              <span className="text-sn-md font-semibold leading-tight text-ink">{fam.label}</span>
+              <span className="text-sn-xs leading-tight text-ink/70">{range}</span>
             </button>
           );
         })}
@@ -516,7 +516,7 @@ export function ShapePicker({
                     onClick={() => choose(t.type)}
                     aria-pressed={on}
                     aria-label={t.label}
-                    className={`min-h-11 min-w-11 rounded-full px-3 text-sn-14 font-semibold tabular-nums transition ${
+                    className={`min-h-11 min-w-11 rounded-full px-3 text-sn-base font-semibold tabular-nums transition ${
                       on ? 'bg-ink text-cream' : 'bg-ink/[0.05] text-ink hover:bg-ink/[0.09]'
                     }`}
                   >

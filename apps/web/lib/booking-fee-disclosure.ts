@@ -43,6 +43,7 @@ import {
   FREE_BOOKING_LIMIT,
   freeHeldBackSentence,
   isFreeBooking,
+  OVERDUE_FEE_STOPS_NEW_BOOKINGS,
   type FreeHeldBack,
 } from '@/lib/booking-fee-lock';
 import { monthDay } from '@/lib/format-date';
@@ -165,7 +166,19 @@ export type FeeDisclosure = {
    * (owner 2026-11-12, top-up rule 2). Absent → the surface's shipped label.
    */
   payLabel?: string;
+  /**
+   * ⓘ THE RULE, BEHIND THE INFO TIP (plan #8939 § 8 item 3, drawing A). At the yes the fee is one sentence; where this
+   * booking stands in the count, the bands and the total move here. Absent → nothing behind ⓘ.
+   */
+  more?: string;
 };
+
+/**
+ * 💬 THE ONE SENTENCE AT THE YES (owner 9 Dec 2026, DECISION_LOG cb0e43d2; plan #8939 § 8 item 3, drawing A, word for
+ * word): the amount, when, and who never pays. It names no payment route (§ 8 item 4: the words follow the route that
+ * is on, and the pay page says it).
+ */
+export const BILLABLE_AT_THE_YES = 'You pay it once, after you agree. Your couple never pays it.';
 
 /** How many free bookings are left AFTER the one at `ordinal`. Pure. */
 export function freeBookingsLeftAfter(ordinal: number): number {
@@ -405,14 +418,19 @@ export function bookingFeeForecast(
             `so this one costs you nothing. ${position}`,
         };
       }
+      if (free) {
+        return {
+          tone: 'good',
+          headline: `Booking fee ${feePesos(fee)} — waived.`,
+          detail: `${position} ${summary} of the agreed total of ${feePesos(total)} — you are not billed for this one.`,
+        };
+      }
+      // 💬 Drawing A: one line — the amount, when, who never pays. The rule moves behind ⓘ; no route is named.
       return {
-        tone: free ? 'good' : 'info',
-        headline: free
-          ? `Booking fee ${feePesos(fee)} — waived.`
-          : `Booking fee ${feePesos(fee)}${rate ? ` (${rate})` : ''} — payable if they book.`,
-        detail: free
-          ? `${position} ${summary} of the agreed total of ${feePesos(total)} — you are not billed for this one.`
-          : `${position} ${summary}, on the agreed total of ${feePesos(total)}. You are billed when the booking is agreed, and you pay it the same way your couples pay — into our receiving accounts, by QR or transfer.`,
+        tone: 'info',
+        headline: `Booking fee ${feePesos(fee)}`,
+        detail: BILLABLE_AT_THE_YES,
+        more: `${position} ${summary}${rate ? ` (${rate} here)` : ''}, on the agreed total of ${feePesos(total)}.`,
       };
     }
 
@@ -774,6 +792,12 @@ export function feeDueStage(dueOn: string | null, todayPh: string): FeeDueStage 
 /**
  * THE OVERDUE SENTENCE — and why it promises what is actually true.
  *
+ * ⏳ SINCE 9 DEC 2026 (owner, DECISION_LOG cb0e43d2 #4 + d6c0c64f; migration 20271384044129) the due date is REAL:
+ * `booking_fee_due_at` writes `expires_at` = 7 days after the couple's first payment (null until then — "not due
+ * yet"), and `booking_fee_shop_overdue` reads it: while any fee is overdue the shop's next yes is refused
+ * (`vendorAgreeToLock`, trigger `event_vendors_refuse_yes_while_fee_overdue`). The paragraph below is the 20 Sep
+ * measurement, kept as history.
+ *
  * 🔑 MEASURED 2026-09-20, NOT ASSUMED. `booking_fee_charges.expires_at` is
  * WRITTEN (`NOW() + INTERVAL '7 days'`) and READ BY NOTHING:
  *   · `cron.job` on production is EMPTY — this repo has no scheduler, by design;
@@ -821,8 +845,9 @@ export function feeDueCopy(
         // The consequence clause is `feeEnforcementSentence`, handed the SAME
         // answer the lock gate uses (`resolveFeeEnforcement`), so this promise
         // and the actual lock cannot disagree (batch-5 walk F).
+        // ⛔ The stop (owner 9 Dec 2026, d6c0c64f (b)) is said beside the lock: an overdue fee refuses the next yes.
         detail:
-          `This was due${by ? by.replace(' by ', ' on ') : ''}. ${feeEnforcementSentence({ enforced })} ` +
+          `This was due${by ? by.replace(' by ', ' on ') : ''}. ${feeEnforcementSentence({ enforced })} ${OVERDUE_FEE_STOPS_NEW_BOOKINGS} ` +
           'Pay it the same way your couples pay; it clears within 24 hours of our team confirming it.',
       };
     case 'last_day':
@@ -842,7 +867,9 @@ export function feeDueCopy(
     case 'due':
       return {
         tone: 'due',
-        headline: `Booking fee due${by} — ${amount}${who}`,
+        // ⏳ No due date yet = the couple has not paid yet (owner 9 Dec 2026: due 7 days after their first payment), so
+        // the headline does not say "due"; the detail says when it will be.
+        headline: bill.dueOn ? `Booking fee due${by} — ${amount}${who}` : `Booking fee — ${amount}${who}`,
         detail:
           `${BOOKING_FEE_CHARGED_WHEN} Pay it the same way your couples pay — it clears within 24 hours of our team confirming it.`,
       };

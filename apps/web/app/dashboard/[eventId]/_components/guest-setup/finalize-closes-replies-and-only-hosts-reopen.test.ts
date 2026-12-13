@@ -9,7 +9,7 @@
  *   2 · Reopen is ALLOWED for a host (`couple` member — the couple and co-hosts)
  *       and REFUSED for a supplier, the coordinator or a helper — on the server,
  *       before anything is written (a hidden button is not a fence);
- *   3 · the confirm never says "cannot be undone"; the locked row offers Reopen.
+ *   3 · the confirm never says "cannot be undone"; the locked card offers Unlock.
  *
  * 🛡 Sabotage: let `callerHostsEvent` accept any member (drop the
  * `member_type = 'couple'` filter) → red.
@@ -88,12 +88,12 @@ test('2 · Reopen: allowed for a host, refused for a supplier, the coordinator o
   assert.match(read('app/dashboard/[eventId]/guests/finalize-actions.ts'), /: await reopenGuestList\(supabase, eventId, user\.id\)/);
 });
 
-test('3 · the confirm never says "cannot be undone"; the locked row offers Reopen', async () => {
-  assert.equal(FINALIZE_SHEET.body(), 'Guests can’t reply after this. You can reopen it any time.');
+test('3 · the confirm never says "cannot be undone"; the locked card offers Unlock', async () => {
+  assert.equal(FINALIZE_SHEET.body(), 'Guests can’t reply after this. You can unlock it any time.');
   assert.doesNotMatch(`${FINALIZE_SHEET.title(7)} ${FINALIZE_SHEET.body()} ${headcountLockedLine(7)}`, /cannot be undone|stays locked/i);
   const html = await renderSetup({ headcount: { locked: true, heads: 120 } });
   const at = html.indexOf('data-setup-row="finalize"');
-  const row = html.slice(at, html.indexOf('</section>', at));
-  assert.match(row, /Guest list finalized/);
-  assert.ok(row.includes(`aria-label="${REOPEN_LABEL}"`), 'the locked row has no Reopen');
+  const row = html.slice(at, html.indexOf('data-settings-cluster', at));
+  assert.match(row, /Guest list locked/);
+  assert.ok(row.includes(`aria-label="${REOPEN_LABEL}"`), 'the locked card has no Unlock');
 });

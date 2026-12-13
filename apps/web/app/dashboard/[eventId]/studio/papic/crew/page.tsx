@@ -5,14 +5,16 @@ import Link from 'next/link';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { ArrowLeft, Camera, CircleAlert, Printer } from 'lucide-react';
+import { ArrowLeft, Camera, ChevronRight, CircleAlert, Printer } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { renderUrlQrSvg } from '@/lib/qr';
-import { sharedJoinLinkState } from '@/lib/shared-join-link';
-import { CopyButton } from './_components/copy-button';
+import { sharedJoinLinkState, sharedJoinUrl } from '@/lib/shared-join-link';
+import { resolveEventOwnerSlug } from '@/lib/public-event-url';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { QrCard } from '@/app/_components/qr-card';
+import { routes } from '@/lib/routes';
 import { PageMasthead } from '@/app/_components/page-masthead';
 
-import { InfoTip } from '@/app/_components/info-tip';
 // Papic · One code for everyone (couple-side).
 //
 // ⛔ THE PER-SEAT CARDS ARE GONE (owner 2026-10-23, of "Free camera 1 / 2 / 3 / Free camera / Free camera
@@ -118,7 +120,10 @@ export default async function PapicCrewPage({ params }: Props) {
   //
   // Requires a slug (the site's address). No slug ⇒ no poster, rather than a QR
   // pointing nowhere.
-  const posterUrl = posterLink.usable ? `${appUrl}/${eventSlug}/invite` : null;
+  // 🔗 The ONE builder (`sharedJoinUrl`, Phase 8 · Host 1): the same address Invite your guests hands out, nested under
+  // the host's username where the address move applies — this page used to build its own and drop the username.
+  const ownerSlug = eventSlug ? await resolveEventOwnerSlug(createAdminClient(), eventId).catch(() => null) : null;
+  const posterUrl = posterLink.usable && eventSlug ? sharedJoinUrl(appUrl, eventSlug, ownerSlug) : null;
   const poolJoinUrl = posterUrl;
   const poolQrSvg = poolJoinUrl ? await renderUrlQrSvg(poolJoinUrl, 200) : null;
 
@@ -142,36 +147,34 @@ export default async function PapicCrewPage({ params }: Props) {
       />
 
       {poolJoinUrl && poolQrSvg ? (
-        <div className="rounded-2xl border-2 border-terracotta/40 bg-terracotta/[0.04] p-5 sm:p-6">
-          <div className="flex flex-wrap items-start gap-5">
-            <div
-              aria-hidden
-              className="shrink-0 rounded-xl bg-raised p-2 [&>svg]:h-32 [&>svg]:w-32"
-              dangerouslySetInnerHTML={{ __html: poolQrSvg }}
-            />
-            <div className="min-w-0 flex-1 space-y-2">
-              <h2 className="text-lg font-semibold tracking-tight text-ink">Print it, or show it at the door</h2>
-              <InfoTip labelAs="p" label="Anyone who scans it gets a camera and shoots from your shared credits" labelClassName="text-sm text-ink/70" className="max-w-prose" align="start">
-                no app, no
-                sign-up. Each guest&rsquo;s own invite QR is their camera too.
-              </InfoTip>
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                <CopyButton value={poolJoinUrl} />
-                <Link
-                  href={papicCrewPosterHref(eventId)}
-                  target="_blank"
-                  rel="noopener"
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md bg-ink/5 px-3 py-1.5 text-xs font-medium text-ink/70 transition hover:bg-ink/10 hover:text-ink"
-                >
-                  <Printer aria-hidden className="h-3.5 w-3.5" strokeWidth={2} />
-                  Print the poster
-                </Link>
-              </div>
-              <InfoTip labelAs="p" label="Anyone holding this code can shoot." labelClassName="pt-1 text-xs text-ink/70" align="start">
-                Reprint from a fresh code if it ends up somewhere you
-                didn&rsquo;t intend.
-              </InfoTip>
-            </div>
+        /* 📇 THE ONE QR CARD (Phase 8 · Host 1, owner question 45): Share · Copy link · Download, and the code opens big
+           for a scanner — the plate the supplier card already had. Then the poster, and the reset's honest home. */
+        <div className="sn-frame space-y-4" data-papic-crew-card="">
+          <QrCard
+            svg={poolQrSvg}
+            url={poolJoinUrl}
+            title="Print it, or show it at the door"
+            line="Anyone who scans it gets a camera and shoots from your shared credits. No app, no sign-up."
+            filename="setnayan-one-code.svg"
+            data="papic-one-code"
+          />
+          <div className="divide-y divide-ink/10 border-t border-ink/10">
+            <Link href={papicCrewPosterHref(eventId)} target="_blank" rel="noopener" className="flex min-h-14 items-center justify-between gap-3 py-2" data-papic-crew-poster="">
+              <span className="flex items-center gap-3">
+                <Printer aria-hidden className="h-5 w-5 text-ink/60" strokeWidth={1.75} />
+                <span className="text-sn-15 font-semibold text-ink">Print the poster</span>
+              </span>
+              <ChevronRight aria-hidden className="h-5 w-5 text-ink/50" strokeWidth={2} />
+            </Link>
+            {/* 🔁 RESET THIS CODE (owner question 49): it IS the invite link, so its reset lives on Invite your guests — and
+                resetting it there stops this poster too. The row says so, and opens it. */}
+            <Link href={routes.dashboard.guests.invite(eventId)} className="flex min-h-14 items-center justify-between gap-3 py-2" data-papic-crew-reset="">
+              <span className="min-w-0">
+                <span className="block text-sn-15 font-semibold text-ink">Reset this code</span>
+                <span className="block text-sn-12 text-ink/70">It is your invite link. Reset it in Invite your guests; a printed poster stops working.</span>
+              </span>
+              <ChevronRight aria-hidden className="h-5 w-5 shrink-0 text-ink/50" strokeWidth={2} />
+            </Link>
           </div>
         </div>
       ) : (

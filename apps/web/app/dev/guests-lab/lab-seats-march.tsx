@@ -295,6 +295,7 @@ export function LabSeats({ guests, seat, big = false, cale = null, vip = null, f
             { side: 'both', label: 'Both sides' },
           ],
           part: view === 'map' ? 'map' : null,
+          seat: view,
           host: 'guests',
         },
     me: { id: 'lab-user', name: 'Maria' },

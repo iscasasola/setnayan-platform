@@ -41,6 +41,7 @@ export function QrCard({
   primary = 'share',
   note,
   onDownloaded,
+  saveOnly = false,
 }: {
   /** The code, drawn on the server (`renderUrlQrSvg`). */
   svg: string | null;
@@ -67,6 +68,13 @@ export function QrCard({
   note?: ReactNode;
   /** The file was handed over (`SaveFileLink` `onSaved`). */
   onDownloaded?: () => void;
+  /**
+   * 💾 A CODE THAT IS NOT A LINK (Phase 8 · Host 1, board `layout-qr-share-card.html`, owner question 45, 8 Dec: "The
+   * crew pairing code gets Save only, because it is not a link"). No Share, no Copy link, no Write to NFC: there is no
+   * page to send. The plate still opens big for a scanner, and Save is the row's one filled button. `url` is then only
+   * what the code holds, never offered to a person.
+   */
+  saveOnly?: boolean;
 }) {
   const [big, setBig] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
@@ -149,6 +157,23 @@ export function QrCard({
         <>
           {/* T19: the three are equal-weight doors on one code — ONE row, EQUAL widths (owner 9 Nov "buttons uniform,
               rows balanced"; Build 5 · Lane A slice 2). The row fits as one: icon + word → word → icons. */}
+          {saveOnly ? (
+            <SaveFileLink
+              href={dataUri}
+              filename={filename}
+              className={actionButtonClass('brand', { main: true, extra: 'mt-1 !h-11' })}
+              onSaved={onDownloaded}
+              data-qr-save-only=""
+            >
+              {(s) => (
+                <>
+                  <Share aria-hidden strokeWidth={1.9} />
+                  <span className="lbl">{s === 'saving' ? 'Saving…' : 'Save QR'}</span>
+                </>
+              )}
+            </SaveFileLink>
+          ) : (
+          <>
           <EqualRow className="mt-1 w-full max-w-[24rem] [&_.ab]:!h-11" data="qr-card">
             <button type="button" onClick={share} className={actionButtonClass(primary === 'share' ? 'brand' : 'neutral', { main: primary === 'share' })} data-qr-share="">
               <Share aria-hidden strokeWidth={1.9} />
@@ -180,6 +205,8 @@ export function QrCard({
           ) : null}
           {/* The one strip under every link-QR — here Write to NFC only: Copy link and Download are the buttons above. */}
           <QrActions url={url} hideCopy className="flex flex-wrap items-center justify-center gap-2" />
+          </>
+          )}
         </>
       ) : null}
       {big && mounted

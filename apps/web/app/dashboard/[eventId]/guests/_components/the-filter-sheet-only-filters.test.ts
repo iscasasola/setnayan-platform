@@ -49,14 +49,17 @@ test('1 · the sheet: a GuestPopup mounted only while open, two topics, four dro
   const topics = (PANEL.match(/<ShowSortTopic /g) ?? []).length;
   assert.ok(topics > 0 && topics < headsFrom, 'the sheet grew to 4+ groups — its topics would show as headings; check the drawing');
   assert.match(FRAME, /<FormRowsInSheet\.Provider value>/, 'the Show & sort rows are not in the in-sheet mode');
-  assert.match(PANEL, /<ShowSortTopic name=\{FILTER_SHEET_TOPICS\[0\]\} first \/>[\s\S]*<ShowSortTopic name=\{FILTER_SHEET_TOPICS\[1\]\} \/>/, 'a topic left the sheet');
+  // 📐 F (12 Dec 2026): "Show as" leads the sheet when there is a choice, so the first topic is first only without it.
+  assert.match(PANEL, /<ShowSortTopic name=\{FILTER_SHEET_TOPICS\[0\]\} first=\{!look\} \/>[\s\S]*<ShowSortTopic name=\{FILTER_SHEET_TOPICS\[1\]\} \/>/, 'a topic left the sheet');
   for (const name of ['Show', '+1s', 'Group by', 'Sort']) {
     assert.match(SHEET, new RegExp(`<ChosenRow[\\s\\S]{0,80}name="${name.replace('+', '\\+')}"[\\s\\S]{0,60}line=\\{`), `${name} is not ONE dropdown with its one line`);
   }
   // Four fixed dropdowns (Show, +1s, Group by, Sort) + the Look row (List · Map — 1 Dec 2026, simpler event dashboard G2),
   // each with its ⓘ. 🪑 Seat plan 2a (item 6): "Invited to" and the per-head services left for the Guests headline.
   assert.equal((SHEET.match(/about=\{\{ words: /g) ?? []).length, 5, 'a dropdown lost its ⓘ');
-  assert.match(SHEET, /<FormRow data="filter-look" name="Look" line=\{LOOK_LINE\} about=\{\{ words: LOOK_ABOUT \}\}/, 'the Look row (List · Map) left Show & sort');
+  // 📐 F (owner 12 Dec 2026, "Approve F"): the Look row became "Show as: List · Map · March", the sheet's first row.
+  assert.match(SHEET, /<FormRow data="filter-look" name="Show as" line=\{LOOK_LINE\} about=\{\{ words: LOOK_ABOUT \}\}/, 'the Show as row (List · Map · March) left Show & sort');
+  assert.ok(SHEET.indexOf('data="filter-look"') < SHEET.indexOf('<ShowSortTopic name={FILTER_SHEET_TOPICS[0]}'), 'Show as is not the sheet’s first row');
   assert.match(SHEET, /Show &amp; sort/);
   assert.match(SHEET, /· \{applied\} applied/, 'the title does not say how many choices are applied');
   assert.match(SHEET, /label="Clear all" disabled=\{applied === 0\} onClick=\{onClearAll\}/, 'Clear all is missing (or live with nothing applied)');
@@ -65,8 +68,11 @@ test('1 · the sheet: a GuestPopup mounted only while open, two topics, four dro
   // 🎚 1 Dec 2026 (simpler event dashboard, G2): the look round moved INTO the sheet ("Look"), so the sheet is the row's round.
   // 🔘 11 Dec 2026 (seat plan 2a, item 5): the sheet is the TOP row's round on the List; the thumb seats it only inside the
   // seat plan's People step (whose top row is the plan's own).
-  assert.match(SCREEN, /\{gview === 'list' && !seatingPeople \? filterSheet : null\}/, 'the List’s top row does not seat the sheet');
-  assert.match(SCREEN, /right=\{seatingPeople \? \[\{ node: filterSheet \}\] : \[\]\}/, 'the People step’s thumb row does not seat the sheet');
+  // 📐 F (owner 12 Dec 2026, "Approve F"; drawing PR #9007 frame 1): row 1 is only Guests | Plan · ⚙, so the sheet is the
+  // List's thumb round again — on the List and in the People step alike (from 1024 that thumb row stands in row 1).
+  assert.match(SCREEN, /name="guests"\s+field=\{field\}[\s\S]{0,600}?right=\{\[\{ node: filterSheet \}\]\}/, 'the List’s thumb row does not seat the sheet');
+  const rowAt = SCREEN.indexOf('data-first-row="" data-guests-top-row=""');
+  assert.doesNotMatch(SCREEN.slice(rowAt, SCREEN.indexOf('</MenuSettingsButton>', rowAt)), /filterSheet/, 'the sheet is seated twice (row 1 and the thumb)');
 });
 
 test('2 · it only filters — no action inside', () => {

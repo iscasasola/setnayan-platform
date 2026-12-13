@@ -50,7 +50,7 @@ import {
 } from '@/app/_components/plan3d/kit/booth-templates';
 import { CHASSIS_SPECS } from '@/app/_components/plan3d/kit/booth-chassis';
 import type { FigureQuality } from '@/app/_components/plan3d/kit/figure';
-import { SETNAYAN_BOOTH_PROMO_LABEL } from '@/lib/seating';
+import { boothPresenceLabel, SETNAYAN_BOOTH_PROMO_LABEL } from '@/lib/seating';
 import { boothStudioEnabled } from '@/lib/booth-studio-flag';
 import {
   BOOTH_STUDIO_CANVAS,
@@ -475,10 +475,12 @@ function promoRoundRect(
   ctx.closePath();
 }
 
-// Lazy, cached singleton — the promo placard is identical for every slot.
-let promoSignTex: THREE.CanvasTexture | null = null;
-function setnayanPromoTexture(): THREE.CanvasTexture {
-  if (promoSignTex) return promoSignTex;
+// Lazy, cached per word — the promo placard is identical for every open slot; a custom booth's own name has its own.
+const promoSignTex = new Map<string, THREE.CanvasTexture>();
+function setnayanPromoTexture(word: string = SETNAYAN_BOOTH_PROMO_LABEL): THREE.CanvasTexture {
+  const cached = promoSignTex.get(word);
+  if (cached) return cached;
+  const promo = word === SETNAYAN_BOOTH_PROMO_LABEL;
   const W = 512;
   const H = 160;
   const canvas = document.createElement('canvas');
@@ -496,26 +498,37 @@ function setnayanPromoTexture(): THREE.CanvasTexture {
   ctx.fillStyle = KIT_GOLD;
   ctx.font = '700 62px "Space Mono", ui-monospace, monospace';
   ctx.letterSpacing = '10px';
-  ctx.fillText(SETNAYAN_BOOTH_PROMO_LABEL, W / 2, 66);
-  // Quiet subline so the empty slot reads as invitational inventory.
-  ctx.fillStyle = 'rgba(197,160,89,0.62)';
-  ctx.font = '400 22px system-ui, -apple-system, sans-serif';
-  ctx.letterSpacing = '4px';
-  ctx.fillText('YOUR SUPPLIER HERE', W / 2, 118);
+  // 🏷 A custom booth's own name (decision 3) can be long: it shrinks to fit inside the frame, never past it.
+  const room = W - 56;
+  const wide = ctx.measureText(word).width;
+  if (wide > room) {
+    ctx.font = `700 ${Math.max(24, Math.floor((62 * room) / wide))}px "Space Mono", ui-monospace, monospace`;
+    ctx.letterSpacing = '4px';
+  }
+  ctx.fillText(word, W / 2, promo ? 66 : H / 2);
+  // Quiet subline so the empty slot reads as invitational inventory. A custom booth links to no one, so it has none.
+  if (promo) {
+    ctx.fillStyle = 'rgba(197,160,89,0.62)';
+    ctx.font = '400 22px system-ui, -apple-system, sans-serif';
+    ctx.letterSpacing = '4px';
+    ctx.fillText('YOUR SUPPLIER HERE', W / 2, 118);
+  }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
   tex.needsUpdate = true;
-  promoSignTex = tex;
+  promoSignTex.set(word, tex);
   return tex;
 }
 
 /** The Setnayan-promotion backdrop for an OPEN booth slot (no finalized vendor):
  *  a kit-gold-framed board carrying the SETNAYAN wordmark. Mirrors BoothSign's
  *  geometry so a slot reads consistently whether a vendor claims it or not — the
- *  data-driven default the owner directive requires. Purely presentational. */
-export function SetnayanBoothSign({ w }: { w: number }) {
-  const tex = useMemo(() => setnayanPromoTexture(), []);
+ *  data-driven default the owner directive requires. Purely presentational.
+ *  🏷 A CUSTOM BOOTH PRINTS ITS OWN NAME (owner, 9 Dec 2026, decision 3 of drawing #8920): `word` is the booth's
+ *  `boothPresenceLabel` — the 2D plan's and the A3 print's one rule — so the 3D board says what they say. */
+export function SetnayanBoothSign({ w, word = SETNAYAN_BOOTH_PROMO_LABEL }: { w: number; word?: string }) {
+  const tex = useMemo(() => setnayanPromoTexture(word), [word]);
   return (
     <group position={[0, 0, -0.62]}>
       {/* Backdrop board */}
@@ -609,6 +622,8 @@ export function BoothMesh({
   // A booked-but-unbrandable vendor (solo/verified) keeps the generic booth — it
   // is still a real vendor's slot, so it is NOT overwritten with the promo.
   const openSlot = !booth.vendor;
+  // 🏷 The open slot's board: SETNAYAN, or a custom booth's own name — the one rule the plan and the print use.
+  const signWord = boothPresenceLabel({ event_vendor_id: null, label: booth.label, booth_type: booth.kind }).toUpperCase();
   const template = boothTemplateFor(booth);
   if (template) {
     const spec = CHASSIS_SPECS[template.chassis];
@@ -628,7 +643,7 @@ export function BoothMesh({
           </group>
         ) : openSlot ? (
           <group position={[pos.x + sr.x, anchor[1], pos.z + sr.z]} rotation={[0, facingY, 0]}>
-            <SetnayanBoothSign w={w} />
+            <SetnayanBoothSign w={w} word={signWord} />
           </group>
         ) : null}
         {studioResolved || posterUrl ? (
@@ -654,7 +669,7 @@ export function BoothMesh({
       {branded ? (
         <BoothSign url={booth.vendor!.logoUrl!} w={w} palette={palette} />
       ) : openSlot ? (
-        <SetnayanBoothSign w={w} />
+        <SetnayanBoothSign w={w} word={signWord} />
       ) : null}
       {studioResolved || posterUrl ? (
         // Booth-LOCAL coords on purpose: this group is already a child of the

@@ -3,16 +3,14 @@ import Link from 'next/link';
 import { ArrowLeft, Lock, MessageSquare, Wallet } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import {
+  FEE_LOCK_WORDS,
   feeLockCopy,
   VENDOR_FEE_LOCK_TESTID,
   type EventAccessDecision,
   type EventAccessStage,
   type WithheldBriefField,
 } from '@/lib/event-access-stage';
-import {
-  VENDOR_BOOKING_FEES_PATH,
-  vendorBookingFeePayPath,
-} from '@/lib/vendor-booking-fees';
+import { VENDOR_BOOKING_FEES_PATH, feePayHref } from '@/lib/vendor-booking-fees';
 
 /**
  * WHAT A LOCKED SCREEN SAYS — never a blank page, never a 404, never a silent
@@ -47,21 +45,67 @@ export function EventLockedByFee({
   className?: string;
 }) {
   if (stage === 'unlocked') return null;
-  const { headline, detail, cta } = feeLockCopy({
+  const copy = feeLockCopy({
     stage,
     owed: access.owed,
     withheld,
     reason: access.reason,
   });
-  const payHref = access.owed?.orderId
-    ? vendorBookingFeePayPath(access.owed.orderId)
-    : VENDOR_BOOKING_FEES_PATH;
+  const { headline, detail, cta } = copy;
+  // 💳 Straight to this fee's pay page (plan #8939 § 8 item 1), not the list, then the bill.
+  const payHref = access.owed ? feePayHref(access.owed) : VENDOR_BOOKING_FEES_PATH;
+
+  // 🔒 A BILLED LOCK (plan #8939 § 8 item 5, drawing E): what is left, one amount, one button straight to the pay page,
+  // then a plain list of what opens, then what is open now. One frame with hairline rows; the shipped pieces only.
+  // The SAME one section (and one mount marker) as every other lock: only its inside differs.
+  const billedCta = copy.lead && cta ? cta : null;
+  const billed = billedCta !== null;
+  const billedInner = billedCta ? (
+    <>
+      <div className="flex items-start gap-sn-3">
+        <Lock className="mt-0.5 h-5 w-5 shrink-0 text-ink/60" aria-hidden />
+        <div className="min-w-0 flex-1">
+          <h2 className="text-sn-xl font-bold text-ink">{headline}</h2>
+          {copy.amountLine ? <p className="mt-sn-1 text-sn-lg font-semibold tabular-nums text-ink">{copy.amountLine}</p> : null}
+          <p className="mt-sn-1 text-sn-base text-ink/70">{copy.lead}</p>
+          <div className="mt-sn-3">
+            <ActionButton tone="brand" main href={payHref} icon={<Wallet className="h-4 w-4" aria-hidden />} label={billedCta} />
+          </div>
+        </div>
+      </div>
+      {copy.opens && copy.opens.length > 0 ? (
+        <div className="mt-sn-4">
+          <p className="text-sn-sm font-semibold text-ink/60">{FEE_LOCK_WORDS.opensTitle}</p>
+          <ul className="mt-sn-1 divide-y divide-[color:var(--m-line)]">
+            {copy.opens.map((row) => (
+              <li key={row} className="py-sn-2 text-sn-base text-ink">
+                {row}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {copy.openNow ? <p className="mt-sn-3 text-sn-md text-ink/60">{copy.openNow}</p> : null}
+      {threadId ? (
+        <div className="mt-sn-3">
+          <ActionButton
+            tone="neutral"
+            href={supplierChatHref(eventId, threadId)}
+            icon={<MessageSquare className="h-4 w-4" aria-hidden />}
+            label="Message the couple"
+          />
+        </div>
+      ) : null}
+    </>
+  ) : null;
 
   return (
     <section
       data-testid={VENDOR_FEE_LOCK_TESTID}
-      className={`rounded-2xl bg-[color:var(--m-paper-2)] p-4 sm:p-5 ${className ?? ''}`}
+      data-fee-lock={billed ? 'billed' : undefined}
+      className={billed ? `sn-frame p-sn-4 ${className ?? ''}` : `rounded-2xl bg-[color:var(--m-paper-2)] p-4 sm:p-5 ${className ?? ''}`}
     >
+      {billedInner ?? (
       <div className="flex items-start gap-3">
         <Lock className="mt-0.5 h-5 w-5 shrink-0 text-terracotta" aria-hidden />
         <div className="min-w-0">
@@ -92,6 +136,7 @@ export function EventLockedByFee({
           </div>
         </div>
       </div>
+      )}
     </section>
   );
 }

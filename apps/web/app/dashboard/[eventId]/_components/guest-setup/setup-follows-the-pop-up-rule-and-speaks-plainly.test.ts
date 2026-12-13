@@ -30,10 +30,10 @@ test('(1) the Finalize pop-up is the CONFIRM BOX — GuestPopup kind="confirm", 
   assert.doesNotMatch(ROWS, /rootClassName|panelClassName|@\/app\/_components\/sheet|<Sheet\b|createPortal|react-dom|terracotta|bg-ink\/|backdrop-blur/, 'the old sheet, a hand layout, a hand portal, terracotta or a wash is back');
 });
 
-test('(1b) Finalize is the OK-toned filled step, Not now is neutral — one filled step in the pop-up', () => {
-  const at = ROWS.indexOf("label={pending ? 'Finalizing…'");
+test('(1b) Lock is the brand filled step, Not now is neutral — one filled step in the pop-up', () => {
+  const at = ROWS.indexOf("label={pending ? 'Locking…'");
   assert.ok(at > 0, 'the confirm button is gone');
-  assert.match(ROWS.slice(at - 120, at), /tone="ok"\s+main/);
+  assert.match(ROWS.slice(at - 120, at), /tone="brand"\s+main/);
   assert.match(ROWS, /keep=\{<ActionButton tone="neutral" icon=\{X\} label=\{FINALIZE_SHEET\.cancel\}/);
   assert.ok(ROWS.indexOf('keep={') < ROWS.indexOf('go={'), 'the doing button comes first');
 });
@@ -41,8 +41,8 @@ test('(1b) Finalize is the OK-toned filled step, Not now is neutral — one fill
 test('(2) a refused save, Finalize and Reopen are told in the page’s own sentence', () => {
   assert.match(ROWS, /refused = plainRefusal\(r\.error, 'Please try again\.'\)/);
   assert.doesNotMatch(ROWS, /refused = r\.error/);
-  assert.match(ROWS, /setError\(plainRefusal\(res\.error, 'Couldn’t finalize the list\. Try again\.'\)\)/);
-  assert.match(ROWS, /setError\(plainRefusal\(res\.error, 'Couldn’t reopen the list\. Try again\.'\)\)/);
+  assert.match(ROWS, /setError\(plainRefusal\(res\.error, 'Couldn’t lock the list\. Try again\.'\)\)/);
+  assert.match(ROWS, /setError\(plainRefusal\(res\.error, 'Couldn’t unlock the list\. Try again\.'\)\)/);
   assert.doesNotMatch(ROWS, /setError\(res\.error\)/, 'a refusal is printed raw');
 });
 
@@ -68,10 +68,11 @@ test('(3) the slots the page hands the screen are single children, not list memb
   assert.match(screen, /\{empty && !q \? <Handed>\{empty\}<\/Handed> : null\}/, 'the empty slot sits among the list’s children again');
   // ⚙ Guests ⚙ (2026-10-27): the Setup slot is the sheet's rows — the ⚙'s ONE child, never a list member.
   // ☑ (2026-10-28) the rows sit inside `PickWhoContext` so Pick who works in place — still the ⚙'s ONE child.
-  // 👣 (1 Dec 2026, simpler event dashboard G3) …and inside `OpenMarchContext`, so ⚙ › March opens the March in place.
+  // 👣 (1 Dec 2026, simpler event dashboard G3) …and was inside `OpenMarchContext`, so ⚙ › March opened the March in
+  // place — until F (owner 12 Dec 2026, "Approve F"): March left ⚙ for Show & sort's "Show as", and the provider went.
   // ⓘ (seat plan 2a, 11 Dec 2026): the page's ⓘ moved into ⚙ as ONE static "Help with this page" row above the Setup
   // rows. A static sibling is not a list member (no key warning); the `{setup}` slot is still its provider's ONE child.
-  assert.match(screen, /<MenuSettingsButton menu="guests"[^>]*>\s*<OpenMarchContext\.Provider value=\{[^}]*\}>\s*(?:\{props\.info \? \(\s*<div [^>]*data-guests-info="">\s*<span [^>]*>Help with this page<\/span>\s*\{props\.info\}\s*<\/div>\s*\) : null\}\s*)?<PickWhoContext\.Provider value=\{[^}]*\}>\{setup\}<\/PickWhoContext\.Provider>\s*<\/OpenMarchContext\.Provider>\s*<\/MenuSettingsButton>/, 'the Setup slot is not the ⚙ sheet’s single child');
+  assert.match(screen, /<MenuSettingsButton menu="guests"[^>]*>\s*(?:\{props\.info \? \(\s*<div [^>]*data-guests-info="">\s*<span [^>]*>Help with this page<\/span>\s*\{props\.info\}\s*<\/div>\s*\) : null\}\s*)?<PickWhoContext\.Provider value=\{[^}]*\}>\{setup\}<\/PickWhoContext\.Provider>\s*<\/MenuSettingsButton>/, 'the Setup slot is not the ⚙ sheet’s single child');
 });
 
 test('(4) Invitations draws no pass picture — the Event Pass lives in Prints (owner 2026-10-28 "yes")', () => {

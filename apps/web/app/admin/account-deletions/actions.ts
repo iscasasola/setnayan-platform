@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { requireAdminCan } from '@/lib/admin/can.server';
 import { blacklistUser, deleteUser } from '@/app/admin/users/actions';
+import { ERASE_WORD } from '@/lib/admin-help/person';
 
 /**
  * /admin/account-deletions — review queue for self-serve account-deletion
@@ -121,6 +122,9 @@ async function approveRequest(formData: FormData, mode: 'delete' | 'blacklist') 
     if (note) proxyForm.set('reason', note);
     await blacklistUser(proxyForm);
   } else {
+    // The person ASKED to be erased and this admin approved that request: their own request is the confirmation
+    // the typed word stands for on the person record (deleteUser checks it server-side).
+    proxyForm.set('typed', ERASE_WORD);
     await deleteUser(proxyForm);
   }
 

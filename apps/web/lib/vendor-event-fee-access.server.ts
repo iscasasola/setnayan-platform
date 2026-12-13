@@ -221,29 +221,32 @@ export async function readEventFeeCharges(
   return out;
 }
 
-function chargeFacts(row: ChargeRow, orderId: string | null): BookingFeeChargeFacts {
+function chargeFacts(row: ChargeRow, order: FeeOrder | null): BookingFeeChargeFacts {
   return {
     kind: 'charge',
     status: row.status ?? '',
     amountPhp: Math.max(0, Number(row.amount_charged_centavos ?? 0)) / 100,
     dueAt: row.expires_at,
-    orderId,
+    orderId: order?.orderId ?? null,
+    referenceCode: order?.referenceCode ?? null,
     // 💸 A top-up (`amendment_delta`) is HELD through the event day (owner 2026-11-12) — the rule reads the kind.
     chargeKind: row.kind ?? null,
   };
 }
 
+type FeeOrder = { orderId: string; referenceCode: string | null };
+
 async function readFeeOrderIds(
   admin: SupabaseClient,
   chargeIds: readonly string[],
-): Promise<Map<string, string>> {
-  const out = new Map<string, string>();
+): Promise<Map<string, FeeOrder>> {
+  const out = new Map<string, FeeOrder>();
   if (chargeIds.length === 0) return out;
   const keys = chargeIds.map((id) => bookingFeeLockServiceKey(id));
   const byKey = new Map(chargeIds.map((id) => [bookingFeeLockServiceKey(id), id]));
-  const { rows, error } = await readInChunks<{ order_id: string; service_key: string }>(
+  const { rows, error } = await readInChunks<{ order_id: string; service_key: string; reference_code: string | null }>(
     keys,
-    (chunk) => admin.from('orders').select('order_id, service_key').in('service_key', chunk),
+    (chunk) => admin.from('orders').select('order_id, service_key, reference_code').in('service_key', chunk),
   );
   // A refused read leaves every orderId null: the locked screen's button falls
   // back to the fees hub instead of the exact bill. Logged, never swallowed —
@@ -252,7 +255,7 @@ async function readFeeOrderIds(
   if (error) logQueryError('readEventFeeCharges.orders', error);
   for (const o of rows) {
     const chargeId = byKey.get(o.service_key);
-    if (chargeId) out.set(chargeId, o.order_id);
+    if (chargeId) out.set(chargeId, { orderId: o.order_id, referenceCode: o.reference_code ?? null });
   }
   return out;
 }

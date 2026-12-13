@@ -86,7 +86,10 @@ test('3 · the buttons are not on the floor in Guests; elsewhere they sit at its
   const thumb = ed.slice(ed.indexOf('const seatThumb ='), ed.indexOf('const askMoveSheet'));
   assert.match(thumb, /createPortal\(/);
   assert.match(thumb, /\{overThumb\}/);
-  assert.match(ed, /const overThumb = (?:in3d \? null : )?(?:peopleOn \? seatBar : )?seatPop \?\? \(addBar \? <>\{seatTray\}\{addBar\}<\/> : startCard \?\? seatTray\);/, 'the first step is not what shows over the thumb row');
+  // 📐 F (owner 12 Dec 2026): in view (`planLook`) nothing floats over the thumb — but an empty floor never opens in view
+  // (`planLanding`: no tables → Edit), so the first step still shows the moment there is something to start.
+  assert.match(ed, /const overThumb = (?:in3d \? null : )?(?:peopleOn \? seatBar : )?(?:planLook \? null : )?seatPop \?\? \(addBar \? <>\{seatTray\}\{addBar\}<\/> : startCard \?\? seatTray\);/, 'the first step is not what shows over the thumb row');
+  assert.match(code('../../../../../lib/seat-plan-steps.ts'), /if \(!facts\.roomSet \|\| facts\.tables === 0\) return \{ mode: 'edit', step: editOpensOn\(facts\) \};/, 'an empty floor opens in view, where its first step cannot show');
   assert.match(ed, /onSeatEveryone: buildDraft,\s*onAddTable: \(\) => addTable\(\),/, 'the two buttons are not the shipped actions');
 });
 

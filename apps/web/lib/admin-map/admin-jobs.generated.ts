@@ -2,7 +2,7 @@
 // Regenerate with: pnpm --filter @setnayan/web admin:jobs
 //
 // Every job the admin can perform and what it asks for, read out of the action
-// that performs it. 340 jobs, 215 of them form-driven, as of 78041457.
+// that performs it. 342 jobs, 217 of them form-driven, as of c97b555601.
 // admin-jobs-are-generated.test.ts fails if this drifts from the code.
 
 import type { AdminJob } from './scan-admin-jobs';
@@ -149,6 +149,17 @@ export const ADMIN_JOBS: readonly AdminJob[] = [
     "resolvedPath": "/admin/demo-vendors/inquiries",
     "fields": [
       "reason"
+    ],
+    "refusedWhenEmpty": [],
+    "destructive": false
+  },
+  {
+    "name": "adminFindAndHelp",
+    "phrase": "admin find and help",
+    "ownerPath": "/admin",
+    "resolvedPath": "/admin",
+    "fields": [
+      "op"
     ],
     "refusedWhenEmpty": [],
     "destructive": false
@@ -795,7 +806,10 @@ export const ADMIN_JOBS: readonly AdminJob[] = [
     "ownerPath": "/admin/events",
     "resolvedPath": "/admin/events",
     "fields": [
-      "event_id"
+      "event_id",
+      "reason",
+      "reason_note",
+      "typed_name"
     ],
     "refusedWhenEmpty": [],
     "destructive": true
@@ -874,7 +888,8 @@ export const ADMIN_JOBS: readonly AdminJob[] = [
     "ownerPath": "/admin/users",
     "resolvedPath": "/admin/users",
     "fields": [
-      "user_id"
+      "user_id",
+      "typed"
     ],
     "refusedWhenEmpty": [],
     "destructive": true
@@ -2094,6 +2109,18 @@ export const ADMIN_JOBS: readonly AdminJob[] = [
     "destructive": false
   },
   {
+    "name": "resetTwoStepSignIn",
+    "phrase": "reset two step sign in",
+    "ownerPath": "/admin/users",
+    "resolvedPath": "/admin/users",
+    "fields": [
+      "user_id",
+      "reason"
+    ],
+    "refusedWhenEmpty": [],
+    "destructive": false
+  },
+  {
     "name": "resetUserPassword",
     "phrase": "reset user password",
     "ownerPath": "/admin/users",
@@ -2499,7 +2526,8 @@ export const ADMIN_JOBS: readonly AdminJob[] = [
     "fields": [
       "booking_fee_rate_pct",
       "booking_fee_tail_rate_pct",
-      "booking_fee_tier1_limit_php"
+      "booking_fee_tier1_limit_php",
+      "booking_fee_min_php"
     ],
     "refusedWhenEmpty": [],
     "destructive": false
@@ -3094,6 +3122,9 @@ export const ADMIN_JOBS: readonly AdminJob[] = [
       "event_id",
       "from",
       "intent",
+      "find",
+      "guest_id",
+      "reason",
       "face_mode"
     ],
     "refusedWhenEmpty": [

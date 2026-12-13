@@ -112,7 +112,7 @@ import { guestsGetInPatch, isGuestsGetIn } from '@/lib/who-can-reply';
 import { renderStyledUrlQrSvg } from '@/lib/qr';
 import { GuestsScreen } from '@/app/dashboard/[eventId]/guests/_components/guests-screen';
 import { parseGuestsFilter } from '@/lib/guests-filter';
-import { GUESTS_VIEWS, parseGuestsView, parseSeatView } from '@/lib/guests-views';
+import { GUESTS_VIEWS, guestsLandingView, parseGuestsView, parseSeatView } from '@/lib/guests-views';
 import { LabMarch, LabSeats } from './lab-seats-march';
 import { labRoomOf } from './lab-seat-joins-room';
 import { LabTopNotice } from './lab-top-notice';
@@ -1029,7 +1029,8 @@ export default async function GuestsLabPage({
     const tableByGuest = Object.fromEntries(MJ_ROSTER.map(([, , , , table], i) => [`g-mj-${i}`, table]).filter((_, i) => i % 3 !== 2));
     /* 🗂 R4 · `&gview=seats` (with `&seat=3d|list|map`) and `&gview=march` (`&march=owner` for the owner-shaped one) —
        the shipped makers drawn the way the page draws them (`lab-seats-march.tsx`). */
-    const gview = parseGuestsView(typeof sp.gview === 'string' ? sp.gview : null);
+    // 📐 F: `seat=list` is Guests, as List (`guestsLandingView`), as on the page.
+    const gview = guestsLandingView(parseGuestsView(typeof sp.gview === 'string' ? sp.gview : null), typeof sp.seat === 'string' ? sp.seat : null);
     const empty = sp.empty === '1';
     const fail = sp.fail === '1';
     /* `&addMs=N`: an add answers after N ms, as a real one waits on the server (lab-stand-ins.ts › labTimedAdds). */

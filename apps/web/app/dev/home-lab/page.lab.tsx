@@ -119,6 +119,14 @@ import { PapicChapterRow } from '@/app/dashboard/[eventId]/_components/papic-cha
 import type { PapicChapter } from '@/lib/papic-chapter';
 import type { PapicCardInput } from '@/app/dashboard/[eventId]/_components/home-first-screen';
 import { LabShell } from '@/app/dev/_components/lab-shell';
+import { QrCard } from '@/app/_components/qr-card';
+import { renderUrlQrSvg } from '@/lib/qr';
+import { ShareReferral } from '@/app/dashboard/[eventId]/refer/_components/share-referral';
+import { referralShareLink } from '@/lib/referrals';
+import MemoriesLoading from '@/app/dashboard/[eventId]/memories/loading';
+import { LabPathname } from './lab-pathname';
+import EventSectionLoading from '@/app/dashboard/[eventId]/loading';
+import { HomeCoverWordsProvider } from '@/app/dashboard/[eventId]/_components/home-loading-cover';
 import { labEventBar } from '@/app/dev/bar-lab/lab-event';
 import { DayOfModeGrid } from '@/app/dashboard/[eventId]/_components/day-of-mode/grid';
 import { LabSpotlight } from './lab-spotlight';
@@ -404,7 +412,7 @@ const LAB_HUB_PICK: HomeHubPickRead = { ok: true, pinned: null, byDate: 'rsvp' }
 export default async function HomeLab({
   searchParams,
 }: {
-  searchParams: Promise<{ stage?: string; photos?: string; bought?: string; v11?: string; proto?: string; next?: string; unread?: string; fail?: string; hidden?: string; store?: string; papic?: string; view?: string; early?: string; shots?: string; needs?: string; apple?: string; live?: string; screen?: string; shell?: string; paid?: string; order?: string; spot?: string; face?: string; before?: string; type?: string; phase?: string; for?: string; one?: string; coord?: string; level?: string; shop?: string; card?: string; cardphase?: string; head?: string; save?: string; challenges?: string; open?: string; need?: string; state?: string; browser?: string; desk?: string; prints?: string; settings?: string; row?: string; date?: string; nodate?: string; picked?: string; as?: string; asked?: string; person?: string; whos?: string; chapter?: string; sched?: string; plan?: string; times?: string; schedule?: string; moved?: string; page?: string; empty?: string; tomorrow?: string; es?: string; done?: string; isday?: string; board?: string; hubvis?: string; pays?: string; held?: string; photo?: string; logo?: string; ground?: string; run?: string; dayban?: string }>;
+  searchParams: Promise<{ on?: string; stage?: string; photos?: string; bought?: string; v11?: string; proto?: string; next?: string; unread?: string; fail?: string; hidden?: string; store?: string; papic?: string; view?: string; early?: string; shots?: string; needs?: string; apple?: string; live?: string; screen?: string; shell?: string; paid?: string; order?: string; spot?: string; face?: string; before?: string; type?: string; phase?: string; for?: string; one?: string; coord?: string; level?: string; shop?: string; card?: string; cardphase?: string; head?: string; save?: string; challenges?: string; open?: string; need?: string; state?: string; browser?: string; desk?: string; prints?: string; settings?: string; row?: string; date?: string; nodate?: string; picked?: string; as?: string; asked?: string; person?: string; whos?: string; chapter?: string; sched?: string; plan?: string; times?: string; schedule?: string; moved?: string; page?: string; empty?: string; tomorrow?: string; es?: string; done?: string; isday?: string; board?: string; hubvis?: string; pays?: string; held?: string; photo?: string; logo?: string; ground?: string; run?: string; dayban?: string }>;
 }) {
   if (process.env.NODE_ENV === 'production') notFound();
   const q = await searchParams;
@@ -466,6 +474,52 @@ export default async function HomeLab({
     ? { guide: null, hasDate: true, guests: { total: 14, unsent: 3 }, noun: 'wedding' as const, papicReady: false, aiOffer: false }
     : STATES[q.next ?? 'guide'] ?? STATES.guide!;
   const E = '00000000-0000-4000-8000-000000000000';
+  // 👻 `?view=memories-loading` — Memories' loading file in the event's shell (Phase 8 · Host 2, board 5 "Memories · Loading").
+  if (q.view === 'memories-loading') {
+    return (
+      <LabShell eventId={E}>
+        <MemoriesLoading />
+      </LabShell>
+    );
+  }
+  // 👻 `?view=loading` — the event's loading file as Today draws it at the tap (Phase 8 · Host 3, board 8 "Event Today ·
+  // Loading"): the real cover band from the layout's words, "Needs you today", grey rows. `&on=child` draws it as a child
+  // route inherits it. The lab's path is not Today's, so the path the screen asks is answered here.
+  if (q.view === 'loading') {
+    return (
+      <LabShell eventId={E}>
+        <LabPathname path={`/dashboard/${E}`} child={q.on === 'child'}>
+          <HomeCoverWordsProvider eventId={E} words={homeCoverWords({ event_type: 'wedding', event_date: '2027-03-14', display_name: 'Carmina & Paolo' })}>
+            <EventSectionLoading />
+          </HomeCoverWordsProvider>
+        </LabPathname>
+      </LabShell>
+    );
+  }
+  // 📇 `?view=qr` — Phase 8 · Host 1's three cards with sample links: the crew pairing code (save only), Papic's one code
+  // (Share · Copy link · Download, the poster row and the reset row) and Refer's link-only card.
+  if (q.view === 'qr') {
+    const pairing = 'setnayan://crew-pair?event_id=lab&token=lab-sample';
+    const join = 'https://setnayan.com/carmina/maria-jose/invite';
+    const [crewSvg, joinSvg] = await Promise.all([renderUrlQrSvg(pairing, 320), renderUrlQrSvg(join, 200)]);
+    return (
+      <LabShell eventId={E}>
+        <div className="mx-auto max-w-xl space-y-6">
+          <div className="sn-frame">
+            <QrCard svg={crewSvg} url={pairing} title="Crew pairing code" line="Your crew scans this in the Setnayan app to pair a camera to your event." filename="lab-crew.svg" saveOnly />
+          </div>
+          <div className="sn-frame">
+            <QrCard svg={joinSvg} url={join} title="Print it, or show it at the door" line="Anyone who scans it gets a camera and shoots from your shared credits. No app, no sign-up." filename="lab-one-code.svg" />
+          </div>
+          <section className="sn-frame space-y-4">
+            <p className="font-mono text-lg font-semibold text-ink">CARMINA-7Q2</p>
+            <p className="break-all border-t border-ink/10 pt-3 text-sm text-ink/80">{referralShareLink('CARMINA-7Q2')}</p>
+            <ShareReferral url={referralShareLink('CARMINA-7Q2')} title="Plan your event on Setnayan" />
+          </section>
+        </div>
+      </LabShell>
+    );
+  }
   // 🗓 Home's "Parts of the page" switches over the real What-guests-see table — "The day's program" row (2026-11-06).
   if (q.view === 'guests-see') return <LabGuestsSee page={q.page} eventId={E} />;
   // 💎 Host 5 — far from the lab's Papic ladder seed, whose figures are not Event Pro's.

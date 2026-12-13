@@ -69,6 +69,11 @@ export type GuestsLens = {
    */
   leaveSeats?: () => void;
   /**
+   * 📐 "N NOT SEATED ›" ON THE PLAN (F, owner 12 Dec 2026; drawing PR #9007 frame 4, the controller's ruled door): Guests,
+   * narrowed to who has no seat yet (the `noseat` Show key). Through the same switch, so the leave question asks first.
+   */
+  showUnseated?: () => void;
+  /**
    * 🏷 SEAT PLAN PART 2a — "open seating at this guest's table" (a row's Table tag, the guest card's Seat line). The
    * plan moves its bar there (or, for a guest with no seat, to the first table with room for their party) and clears it.
    */

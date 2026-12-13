@@ -1282,7 +1282,7 @@ export function MoodBoardStudio(props: MoodBoardStudioProps) {
                         {dots.map((d, i) => zoneDot(i, d.hex, d.word))}
                       </span>
                     ) : (
-                      <span className="flex flex-wrap items-center" data-mood-board-swatches={pick.who}>
+                      <span className="flex flex-wrap items-center" data-mood-board-swatches={pick.who} data-press-tight="">
                         {pickDots(pick.style, colours, role).map((d, i) => (
                           <span key={i} className="flex flex-col items-center">
                             <RoleColourDot

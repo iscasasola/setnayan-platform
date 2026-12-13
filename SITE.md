@@ -12,11 +12,11 @@
 > `/vendor-invite/*`, `/vendors/*`, `/services`, `/add-ons`, `/explore/compare`, the doors and subdomains); they are not
 > listed here yet.
 
-**389 pages · 185 forwards.**
+**391 pages · 185 forwards.**
 
 ## Pages
 
-### Admin (81)
+### Admin (83)
 
 | Address | Page file |
 |---|---|
@@ -89,12 +89,14 @@
 | `/admin/ugat/map` | `apps/web/app/admin/ugat/map/page.tsx` |
 | `/admin/user-reports` | `apps/web/app/admin/user-reports/page.tsx` |
 | `/admin/users/[userId]` | `apps/web/app/admin/users/[userId]/page.tsx` |
+| `/admin/users/[userId]/view-as` | `apps/web/app/admin/users/[userId]/view-as/page.tsx` |
 | `/admin/vendor-partnerships` | `apps/web/app/admin/vendor-partnerships/page.tsx` |
 | `/admin/vendor-recommendations` | `apps/web/app/admin/vendor-recommendations/page.tsx` |
 | `/admin/vendors/[vendorProfileId]` | `apps/web/app/admin/vendors/[vendorProfileId]/page.tsx` |
 | `/admin/vendors/[vendorProfileId]/edit` | `apps/web/app/admin/vendors/[vendorProfileId]/edit/page.tsx` |
 | `/admin/vendors/[vendorProfileId]/plan` | `apps/web/app/admin/vendors/[vendorProfileId]/plan/page.tsx` |
 | `/admin/vendors/[vendorProfileId]/team` | `apps/web/app/admin/vendors/[vendorProfileId]/team/page.tsx` |
+| `/admin/vendors/[vendorProfileId]/view-as` | `apps/web/app/admin/vendors/[vendorProfileId]/view-as/page.tsx` |
 | `/admin/venues/[id]` | `apps/web/app/admin/venues/[id]/page.tsx` |
 | `/admin/venues/new` | `apps/web/app/admin/venues/new/page.tsx` |
 | `/admin/verification-docs` | `apps/web/app/admin/verification-docs/page.tsx` |

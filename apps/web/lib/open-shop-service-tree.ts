@@ -1,12 +1,7 @@
 import 'server-only';
 
 import { getCoverageTaxonomy, type CoverageParent } from '@/lib/vendor-coverages';
-import {
-  isFirstPartyService,
-  type PickerBranch,
-  type PickerLeaf,
-  type PickerParent,
-} from '@/lib/open-shop-service-vocab';
+import { pickerTreeFrom, type PickerLeaf, type PickerParent } from '@/lib/open-shop-service-vocab';
 
 export * from '@/lib/open-shop-service-vocab';
 
@@ -61,25 +56,7 @@ export async function getOpenShopServiceTree(): Promise<PickerParent[]> {
     return [];
   }
 
-  const out: PickerParent[] = [];
-  for (const parent of tree) {
-    const branches: PickerBranch[] = [];
-    for (const branch of parent.branches) {
-      const leaves: PickerLeaf[] = branch.leaves
-        .filter((l) => !isFirstPartyService(l.canonicalService))
-        .map((l) => ({
-          canonicalService: l.canonicalService,
-          label: l.label,
-          tileId: branch.tileId,
-          allowedEventTypes: l.allowedEventTypes,
-        }));
-      if (leaves.length === 0) continue;
-      branches.push({ tileId: branch.tileId, label: branch.label, leaves });
-    }
-    if (branches.length === 0) continue;
-    out.push({ folderId: parent.folderId, label: parent.label, branches });
-  }
-  return out;
+  return pickerTreeFrom(tree);
 }
 
 /**

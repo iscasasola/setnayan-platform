@@ -14,7 +14,7 @@ import { CLAIM_DOOR_FIELD, claimCardServiceFields, claimDoorHref, parseClaimDoor
 import { readClaimDoor } from '@/lib/claim-door.server';
 import { titleCasePersonName } from '@/lib/person-name-case';
 import { parseVendorPhone } from '@/lib/phone-rules';
-import { resolvePickedLeaf } from '@/lib/open-shop-service-tree';
+import { getOpenShopServiceTree, recordServiceLeaf, resolvePickedLeaf, type PickerParent } from '@/lib/open-shop-service-tree';
 import { insertCoverage } from '@/lib/vendor-coverage-write';
 import { mergeServiceRefinements } from '@/lib/vendor-service-refinements-write';
 import { ATTRIBUTE_FIELD_NAME_PREFIX } from '@/lib/vendor-service-attributes';
@@ -168,10 +168,20 @@ export async function finishClaimDoor(formData: FormData): Promise<void> {
   // Each picked service, its leaf re-resolved server-side against the SAME tree the picker offered (never trusted).
   const leaves: string[] = [];
   const categories: string[] = [];
+  // 🍩 #9046 B7: a couple's service the supplier answered no "Which one?" for still files its coverage — the row the
+  // scanner and the guests' stub hang off — from the couple's own record (`recordServiceLeaf`: the tile, its one or
+  // generic leaf, else the coarse category; never a guess among many). The tree is read once, only when needed; a
+  // refused read is [] and files nothing, which leaves Shop › Scanner's door to Your services standing.
+  let pickerTree: PickerParent[] | null = null;
   for (const s of answers.services) {
     if (s.leaf) {
       const leaf = await resolvePickedLeaf(s.leaf).catch(() => null);
       if (leaf) leaves.push(leaf.canonicalService);
+    } else if (s.fromRecord && recorded.has(s.category)) {
+      const rec = recordRead.record.services.find((r) => r.category === s.category);
+      pickerTree ??= await getOpenShopServiceTree();
+      const leaf = rec ? recordServiceLeaf(pickerTree, { category: rec.category, tileId: rec.tileId }) : null;
+      if (leaf && !leaves.includes(leaf)) leaves.push(leaf);
     }
     if (s.category) categories.push(s.category);
   }

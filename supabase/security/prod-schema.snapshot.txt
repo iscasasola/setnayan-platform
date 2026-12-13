@@ -7,10 +7,10 @@
 # migrations in [ledger] below and asserts the result matches [columns]
 # AND that the same columns are NOT NULL on both sides ([notnull]).
 #
-# ledger: 2100
-# tables: 572
-# columns: 6913
-# notnull: 4154
+# ledger: 2103
+# tables: 574
+# columns: 6937
+# notnull: 4168
 [ledger]
 20260512000000
 20260513000000
@@ -2111,7 +2111,10 @@
 20271384396618
 20271384437958
 20271384778543
+20271384865798
 20271385222100
+20271385482513
+20271386004415
 [columns]
 account_deletion_requests.admin_note
 account_deletion_requests.created_at
@@ -2189,6 +2192,18 @@ admin_search_phrases.last_used_at
 admin_search_phrases.learned_from
 admin_search_phrases.phrase
 admin_search_phrases.times_used
+admin_view_as_sessions.admin_user_id
+admin_view_as_sessions.ended_at
+admin_view_as_sessions.ended_how
+admin_view_as_sessions.ends_at
+admin_view_as_sessions.kind
+admin_view_as_sessions.moderator_id
+admin_view_as_sessions.reason
+admin_view_as_sessions.session_id
+admin_view_as_sessions.started_at
+admin_view_as_sessions.target_event_id
+admin_view_as_sessions.target_user_id
+admin_view_as_sessions.target_vendor_profile_id
 anniversary_email_log.anniversary_year
 anniversary_email_log.event_id
 anniversary_email_log.resend_id
@@ -6227,6 +6242,7 @@ platform_secret_rotations.secret_id
 platform_secret_rotations.updated_at
 platform_settings.admin_digest_enabled
 platform_settings.admin_digest_last_sent_at
+platform_settings.admin_view_as_minutes
 platform_settings.ai_signup_discount_pct
 platform_settings.app_colours
 platform_settings.bdo_account_name
@@ -6779,6 +6795,17 @@ shop_papic_wallet_entries.order_id
 shop_papic_wallet_entries.photos
 shop_papic_wallet_entries.spend_ref
 shop_papic_wallet_entries.vendor_profile_id
+shop_seal_overrides.created_at
+shop_seal_overrides.ended_at
+shop_seal_overrides.ended_by
+shop_seal_overrides.ended_reason
+shop_seal_overrides.ends_at
+shop_seal_overrides.reason
+shop_seal_overrides.seal
+shop_seal_overrides.seal_override_id
+shop_seal_overrides.set_by
+shop_seal_overrides.starts_at
+shop_seal_overrides.vendor_profile_id
 shop_seals.award_year
 shop_seals.awarded_at
 shop_seals.awarded_by
@@ -9067,6 +9094,12 @@ admin_search_phrases.label
 admin_search_phrases.learned_from
 admin_search_phrases.phrase
 admin_search_phrases.times_used
+admin_view_as_sessions.admin_user_id
+admin_view_as_sessions.ends_at
+admin_view_as_sessions.kind
+admin_view_as_sessions.reason
+admin_view_as_sessions.session_id
+admin_view_as_sessions.started_at
 anniversary_email_log.anniversary_year
 anniversary_email_log.event_id
 anniversary_email_log.sent_at
@@ -11455,6 +11488,7 @@ platform_secret_rotations.last_rotated_at
 platform_secret_rotations.secret_id
 platform_secret_rotations.updated_at
 platform_settings.admin_digest_enabled
+platform_settings.admin_view_as_minutes
 platform_settings.ai_signup_discount_pct
 platform_settings.bdo_enabled
 platform_settings.booking_fee_cap_php
@@ -11791,6 +11825,13 @@ shop_papic_wallet_entries.delta
 shop_papic_wallet_entries.entry_id
 shop_papic_wallet_entries.kind
 shop_papic_wallet_entries.vendor_profile_id
+shop_seal_overrides.created_at
+shop_seal_overrides.ends_at
+shop_seal_overrides.reason
+shop_seal_overrides.seal
+shop_seal_overrides.seal_override_id
+shop_seal_overrides.starts_at
+shop_seal_overrides.vendor_profile_id
 shop_seals.award_year
 shop_seals.awarded_at
 shop_seals.awarded_by

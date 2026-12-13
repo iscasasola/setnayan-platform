@@ -409,7 +409,7 @@ export function SelfieCapture({
             </p>
             <ul className="mt-3 divide-y divide-ink/10 text-sm text-ink/80">
               <li className="py-2"><b className="text-ink">This event only.</b> Your face data is never used anywhere else.</li>
-              <li className="py-2"><b className="text-ink">Erased</b> when you sign out, or when Papic closes — {PAPIC_CAPTURE_GRACE_HOURS} hours after the event.</li>
+              <li className="py-2"><b className="text-ink">Erased</b> when you sign out, or when Papic closes — {PAPIC_CAPTURE_GRACE_HOURS} hours after the event. Update your selfie on the day and we keep both until then.</li>
               <li className="py-2"><b className="text-ink">Tags already made stay</b> on those photos.</li>
               <li className="py-2">Photo helpers for {w.theOrganizerPossessive} event see your tags, not your face data.</li>
               <li className="py-2"><b className="text-ink">Say no anytime</b> — untick here, or turn it off in Me → Face tagging.</li>

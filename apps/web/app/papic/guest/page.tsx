@@ -331,7 +331,7 @@ export default async function PapicGuestPage({
   const [
     { data: g, error: guestReadError },
     quota,
-    { data: liveEnrollment },
+    { data: liveEnrollment, error: liveEnrollmentError },
     canKwento,
     { data: styleRow },
     shareChoice,
@@ -353,6 +353,9 @@ export default async function PapicGuestPage({
         .eq('event_id', session.event_id)
         .eq('guest_id', session.guest_id)
         .is('revoked_at', null)
+        // A guest may hold TWO live selfies (an early and an event-day one, owner 13 Dec 2026): `.maybeSingle()`
+        // alone would read two rows as an error and ask an enrolled guest for a face again.
+        .limit(1)
         .maybeSingle(),
       // Kwento is a paid unlock — NEW EVENTS ONLY (grandfathered events stay
       // free; newer events need KWENTO directly or via a bundle). When the event
@@ -483,7 +486,8 @@ export default async function PapicGuestPage({
            selfie (`enrollGuestFace` refuses) — asking there asks for nothing.
            `faceMode` already carries the couple's decline (owner 2026-09-30). */
         askable: faceEnrollOn && Boolean(ev) && faceMode === 'mode_a' && !coupleDeclinedFaceTagging && !guestReadError,
-        enrolled: Boolean(liveEnrollment) || reusesAccountFace,
+        // 🔒 A failed read is silence — never a fresh ask for a face the guest may already have given.
+        enrolled: Boolean(liveEnrollment) || Boolean(liveEnrollmentError) || reusesAccountFace,
         wish: faceTaggingWish,
       })}
       faceTaggingWish={faceTaggingWish}

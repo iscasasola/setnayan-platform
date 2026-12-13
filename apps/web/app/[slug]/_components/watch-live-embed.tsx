@@ -151,6 +151,13 @@ export function WatchLiveEmbed({
           We couldn&rsquo;t check the stream status just now — this will
           refresh automatically.
         </p>
+      ) : state === 'ended' ? (
+        // ⏹ THE LIVE HAS ENDED (Phase 8, owner question 42, 8 Dec 2026: "Tell guests when the live has ended? … Yes: “The
+        // live has ended. Thank you for watching.” The page already knows it ended. It just does not say it.")
+        // 🔒 lib/ending-a-live-asks-once.test.ts
+        <p className="bg-ink px-4 pb-3 pt-1 text-xs leading-relaxed text-cream/80" data-watch-live-ended="">
+          The live has ended. Thank you for watching.
+        </p>
       ) : state === 'reconnecting' ? (
         <p className="bg-ink px-4 pb-3 pt-1 text-xs leading-relaxed text-cream/60">
           The stream is reconnecting — this link will update on its own.

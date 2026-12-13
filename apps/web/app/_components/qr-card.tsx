@@ -42,6 +42,7 @@ export function QrCard({
   note,
   onDownloaded,
   saveOnly = false,
+  styled = false,
 }: {
   /** The code, drawn on the server (`renderUrlQrSvg`). */
   svg: string | null;
@@ -75,6 +76,13 @@ export function QrCard({
    * what the code holds, never offered to a person.
    */
   saveOnly?: boolean;
+  /**
+   * 🎨 A GUEST'S STYLED CODE (Phase 8 · Host 1, board `layout-qr-share-card.html`: Invite your guests "Moves onto QrCard.
+   * Gains Share and the full-screen plate"). The code already wears the event's look (`renderStyledUrlQrSvg`: the
+   * Setnayan mark, or the couple's own on Event Pro, maybe a round shape), so the card adds NO "S" over it, and the plate
+   * is a `qr-slot`, which follows the code: round for a round code (`globals.css` .qr-slot), square otherwise.
+   */
+  styled?: boolean;
 }) {
   const [big, setBig] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
@@ -145,9 +153,9 @@ export function QrCard({
           <span className="absolute inset-0 flex items-center justify-center rounded-card bg-white/80 text-[18px] font-bold tracking-wide text-[#2C2A29]">{stamp ?? 'Used'}</span>
         </div>
       ) : (
-        <button type="button" className={`sn-press ${plate}`} aria-label={`${title} — tap to open it big`} onClick={() => setBig(true)} data-qr-plate="">
+        <button type="button" className={`sn-press ${plate}${styled ? ' qr-slot' : ''}`} aria-label={`${title} — tap to open it big`} onClick={() => setBig(true)} data-qr-plate="" data-qr-styled={styled ? '' : undefined}>
           <span aria-hidden dangerouslySetInnerHTML={{ __html: qrSvg ?? '' }} />
-          {mark}
+          {styled ? null : mark}
         </button>
       )}
       <b className="text-[16px] font-semibold text-ink">{title}</b>

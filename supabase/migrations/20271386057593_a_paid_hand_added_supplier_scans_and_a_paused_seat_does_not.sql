@@ -58,7 +58,17 @@ BEGIN
      WHERE ev.vendor_id = NEW.vendor_id
        AND ev.status::TEXT IN ('considering', 'shortlisted')
        AND ev.marketplace_vendor_id IS NOT NULL
-       AND ev.manual_vendor_id IS NOT NULL;
+       AND ev.manual_vendor_id IS NOT NULL
+       -- The bond came from the shop's own claim (controller review): a claim ask on THIS row — `kind` and
+       -- `event_vendor_id` are not browser-writable — answered with access granted. A row a couple created already
+       -- pointing at a shop is never booked by a payment.
+       AND EXISTS (
+         SELECT 1 FROM public.event_access_requests r
+          WHERE r.event_vendor_id = ev.vendor_id
+            AND r.kind = 'claim'
+            AND r.status = 'answered'
+            AND r.decisions ->> 'access' = 'granted'
+       );
   EXCEPTION WHEN OTHERS THEN
     -- A guard that refuses the status leaves the payment standing (the couple's screens read Booked from it anyway).
     RAISE NOTICE 'event_vendor_booked_by_payment_catch_up: status stayed for % (%)', NEW.vendor_id, SQLERRM;

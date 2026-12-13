@@ -49,6 +49,7 @@ import { MenuSettingsButton } from '@/app/_components/menu-settings-button';
 import { SwitchTrack } from '@/app/_components/switch-track';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { MemoriesPhotoViewer } from './memories-photo-viewer';
+import { albumDays } from '@/lib/memories-days';
 import { ALL_CHAPTERS, chapterFilterOptions, inChapterFilter, validFilter, type MemoriesChapter as ChapterOption } from '@/lib/memories-chapters';
 import type { PhotoTagState } from '@/lib/memories-photo-tags';
 import {
@@ -87,6 +88,7 @@ export function EventMemoriesGallery({
   host,
   challenges = [],
   chapters = null,
+  programByDay = {},
   chapterList = [],
   totals,
   cappedLine,
@@ -112,6 +114,8 @@ export function EventMemoriesGallery({
   challenges?: MemoriesChallenge[];
   /** The day's moments, from the run of show — null when there is no schedule to follow. */
   chapters?: MemoriesChapter[] | null;
+  /** 📅 The run of show's name for each day (`programDayLabels`) — the album's day sections say "13 Dec · Bridal shower". */
+  programByDay?: Record<string, string>;
   /** 📸 The event's chapters as the SERVER answered for this viewer (`papic_memories_chapters`) — only what they may see
    *  is `listed`; the dropdown never offers anything else. */
   chapterList?: ChapterOption[];
@@ -257,13 +261,28 @@ export function EventMemoriesGallery({
     });
     return { groups, rest: shown.filter((it) => !used.has(it.id)) };
   })();
+  /* 📅 THE ONE ALBUM, BY DAY (owner 13 Dec 2026: *"Can we still detect the dates, so they are albumed together?"*). Every
+     photo under the day it was TAKEN, earliest day first, so preparations and older photos come before the event day
+     (`albumDays`, the one reader). An Event Hub file is not a photo of a day: it keeps its own section at the end. */
+  const dayList = (() => {
+    if (refused || shown.length === 0 || challengeList || momentList) return null;
+    const hubFiles = shown.filter((it) => it.memSource === 'hub');
+    const days = albumDays(
+      shown.filter((it) => it.memSource !== 'hub'),
+      (it) => it.takenAt ?? it.capturedAt,
+      { programByDay, nowMs: Date.now(), tz: timeZone ?? undefined },
+    );
+    return { days, hubFiles };
+  })();
   const viewOrder: MemoriesItem[] = challengeList
     ? challengeList.flatMap((g) => g.items)
     : momentList
       ? [...momentList.groups.flatMap((g) => g.list), ...momentList.rest]
-      : refused
-        ? []
-        : shown;
+      : dayList
+        ? [...dayList.days.flatMap((d) => d.items), ...dayList.hubFiles]
+        : refused
+          ? []
+          : shown;
 
   // ✋ SELECT — one machine over the order the grid draws; a photo still processing has nothing to pick.
   const pickable = viewOrder.filter((it) => Boolean(it.url ?? it.largeUrl));
@@ -457,6 +476,24 @@ export function EventMemoriesGallery({
         ) : null}
       </>
     );
+  } else if (dayList) {
+    const { days, hubFiles } = dayList;
+    body = (
+      <>
+        {days.map((d) => (
+          <section key={d.dayKey || 'undated'} data-memories-day={d.dayKey || 'undated'}>
+            <MomentHead label={d.label} />
+            <div className={gridClass}>{d.items.map((it) => tile(it, album === 'all'))}</div>
+          </section>
+        ))}
+        {hubFiles.length ? (
+          <section data-memories-day="hub">
+            <MomentHead label="Used on your Event Hub" />
+            <div className={gridClass}>{hubFiles.map((it) => tile(it, album === 'all'))}</div>
+          </section>
+        ) : null}
+      </>
+    );
   } else {
     body = (
       <div className={gridClass}>
@@ -557,7 +594,7 @@ export function EventMemoriesGallery({
                       ? 'Needs your schedule'
                       : moments
                         ? 'On · grouped by your schedule'
-                        : 'Off · one stream, newest first'}
+                        : 'Off · by the day each was taken'}
                   </span>
                 </span>
                 <SwitchTrack on={moments} />

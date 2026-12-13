@@ -11,6 +11,7 @@ import type { MemoriesChapter } from '@/lib/memories-chapters';
 import type { MemoriesChallenge, MemoriesItem, MemoriesLook, MemoriesSource } from '@/lib/event-memories';
 export type { MemoriesItem } from '@/lib/event-memories';
 import { hubImageRefs } from '@/lib/event-memories';
+import { programDayLabels } from '@/lib/memories-days';
 
 /**
  * event-memories.server.ts — ONE READ FOR AN EVENT'S MEMORIES, every album at once (owner 2026-10-23; the albums and
@@ -31,6 +32,9 @@ export type EventMemoriesRead = {
   challenges: MemoriesChallenge[];
   /** The day's moments from the run of show, for "Follow the moments in order" — null without a schedule. */
   chapters: { key: string; label: string; time: string | null; photoIds: string[] }[] | null;
+  /** 📅 The run of show's name for each day (`programDayLabels`), for the album's day sections ("13 Dec · Bridal
+   *  shower"). Empty without a schedule, or when the schedule could not be read (the sections then say the date alone). */
+  programByDay: Record<string, string>;
   /** 📸 Memories by chapter — the chapters THIS viewer may see or add to (`papic_memories_chapters`). Empty when the
    *  event has none, or the read was refused (then `refused.photos` is set too). */
   chapterList: MemoriesChapter[];
@@ -211,6 +215,9 @@ export async function readEventMemories(
     items: [...items, ...hubItems],
     challenges,
     chapters,
+    programByDay: programDayLabels(
+      (blocksRes ?? []).map((b) => ({ label: b.label, startAt: b.start_at, parentId: b.parent_block_id, skipped: b.run_state === 'skipped' })),
+    ),
     chapterList: byChapter.chapters,
     withheldCount: byChapter.withheld.size,
     blockedGuests: ((blockedRes.data ?? []) as { blocked_guest_id: string | null }[])

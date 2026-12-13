@@ -45,6 +45,9 @@
  *                                        credits, Add photos · Add more — ?papic=open rises its settings (the chapter row on
  *                                        fixtures; the camera settings need a database, so the lab draws Setup & help) ·
  *                                        ?papic=0 drops it · ?pot=x the unread pot ("—").
+ *                                        📅 THE ALBUM BY DAY (owner 13 Dec 2026): the fixtures are taken on 2 Nov, 13 Dec (the
+ *                                        shower) and 18 Dec (the wedding) — day sections, earliest first. ?floor=1 — the
+ *                                        six-month floor's host line ("Cameras can open from …").
  *
  *
  * An event of ANY type (owner 22 Oct 2026, "this might be an issue on other events as well") — the
@@ -122,6 +125,10 @@ function labPhoto(i: number): GalleryPhoto {
     tagged: false,
     tagSource: 'untagged',
     capturedAt: new Date(Date.UTC(2026, 11, 12, 12, 0) - i * 240_000).toISOString(),
+    // 📅 Taken across three days (owner 13 Dec 2026, the album by day): older photos added by hand, the shower, the wedding.
+    takenAt: new Date(
+      i % 7 === 0 ? Date.UTC(2026, 10, 2, 1, 0) + i * 60_000 : i % 3 === 0 ? Date.UTC(2026, 11, 13, 11, 0) + i * 60_000 : Date.UTC(2026, 11, 18, 6, 0) + i * 120_000,
+    ).toISOString(),
     capturedBy: WHO[i % WHO.length] ?? null,
   };
 }
@@ -283,8 +290,13 @@ export default async function BarLab({
     const doors = keepsakeDoors({ magazine, recap, flash, flashMin: SCOPE_MIN_MOMENTS.event, thankYou: true });
     const addState = sp.add === 'off' ? 'off' : 'open';
     // 📷 THE PAPIC BLOCK (2026-11-20) — the real card on fixtures: a head on "On — event day" for Fri 18 Dec 2026.
-    const papicFacts = { live: true, early: false };
-    const cameraDates = { eventDate: '2026-12-18', windowStart: '2026-09-23T00:00:00+08:00', windowEnd: '2026-12-19T11:59:00+08:00' };
+    // 📅 ?floor=1 — the six-month floor (owner 13 Dec 2026): "On — everyone, now" on an event 31 Aug 2027, eight months
+    // out, so the cameras wait for 28 Feb and the line points the host to Add photos in Memories.
+    const floor = sp.floor === '1';
+    const papicFacts = { live: true, early: floor };
+    const cameraDates = floor
+      ? { eventDate: '2027-08-31', windowStart: null, windowEnd: null }
+      : { eventDate: '2026-12-18', windowStart: '2026-09-23T00:00:00+08:00', windowEnd: '2026-12-19T11:59:00+08:00' };
     const LAB_NOW = Date.parse('2026-11-20T10:00:00+08:00');
     const cameras = papicGuestCamerasLines(papicFacts, cameraDates, LAB_NOW);
     const papicLeft = sp.pot === 'x' ? null : 100137;
@@ -320,6 +332,7 @@ export default async function BarLab({
                     host={sp.guest !== '1'}
                     challenges={LAB_CHALLENGES}
                     chapters={null}
+                    programByDay={{ '2026-12-13': 'Bridal shower', '2026-12-18': 'Ceremony' }}
                     totals={{ all: sp.fail === '1' ? null : n + (n ? 4 : 0), papic: null }}
                     cappedLine={null}
                     emptyLine="Your photos land here as your guests and suppliers shoot."

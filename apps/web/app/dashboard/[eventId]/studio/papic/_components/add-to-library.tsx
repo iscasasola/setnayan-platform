@@ -9,6 +9,8 @@ import { ActionButton } from '@/components/action-button';
 import { InfoTip } from '@/app/_components/info-tip';
 import { useHandedFiles } from '@/app/_components/memories/memories-add-photos';
 import type { UploadOutcome } from '@/lib/upload-send';
+import { readTakenAt } from '@/lib/papic-phone-uploads-browser';
+import { takenAtClaim, type TakenAtClaim } from '@/lib/photo-taken-at';
 import {
   costInfoLine,
   photoCostLine,
@@ -198,13 +200,13 @@ export function AddToLibrary({
 
   /** Record through the shared capture path — with a clock, so a reply that never comes is said. */
   const record = useCallback(
-    async (ref: string, kind: 'photo' | 'clip', posterRef?: string, durationMs?: number) => {
+    async (ref: string, kind: 'photo' | 'clip', posterRef?: string, durationMs?: number, taken?: TakenAtClaim | null) => {
       let timer: ReturnType<typeof setTimeout> | undefined;
       const stalled = new Promise<{ ok: false; error: string }>((resolve) => {
         timer = setTimeout(() => resolve({ ok: false, error: 'record_stalled' }), RECORD_STALL_MS);
       });
       try {
-        return await Promise.race([recordSeatCapture(tokenRef.current ?? '', ref, kind, posterRef, durationMs, undefined, undefined, undefined, true), stalled]);
+        return await Promise.race([recordSeatCapture(tokenRef.current ?? '', ref, kind, posterRef, durationMs, undefined, undefined, undefined, true, taken ?? undefined), stalled]);
       } catch {
         return { ok: false as const, error: 'record_failed' };
       } finally {
@@ -309,6 +311,10 @@ export function AddToLibrary({
         const progress = (pct: number) => set({ pct });
         try {
           let res: { ok: true } | { ok: false; error: string };
+          // 📅 When it was TAKEN, read from the file itself before it goes up (owner 13 Dec 2026: the album is grouped by
+          // day): its EXIF / video creation time, else its lastModified. None → the server reads the original, then the
+          // upload minute. Never refuses the file.
+          const taken = takenAtClaim(await readTakenAt(r.file), r.file.lastModified, Date.now());
           if (r.probe) {
             // The poster goes up FIRST: a clip whose poster failed would be recorded unscreenable, and unscreened
             // media is excluded from every guest surface silently and forever.
@@ -322,14 +328,14 @@ export function AddToLibrary({
               refuse(clip.why, clip.code);
               continue;
             }
-            res = await record(clip.ref, 'clip', poster.ref, r.probe.durationMs);
+            res = await record(clip.ref, 'clip', poster.ref, r.probe.durationMs, taken);
           } else {
             const photo = await send(r.file, r.file.type, ext(r.file.type), progress);
             if (!photo.ok) {
               refuse(photo.why, photo.code);
               continue;
             }
-            res = await record(photo.ref, 'photo');
+            res = await record(photo.ref, 'photo', undefined, undefined, taken);
           }
           if (!res.ok) {
             refuse(readable(res.error), res.error);

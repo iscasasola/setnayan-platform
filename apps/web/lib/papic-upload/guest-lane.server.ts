@@ -14,6 +14,7 @@ import {
   PAPIC_SEAT_BURST_WINDOW_S,
 } from '@/lib/papic-capture-ceiling';
 import { guestCaptureGate, GUEST_CAPTURE_GATE_COLUMNS } from '@/lib/papic-guest-window';
+import { beforePapicFloor, papicCaptureFloor } from '@/lib/papic-window';
 import { ingestToWall } from '@/lib/live-wall';
 import { papicCaptureCost } from '@/lib/papic-cameras';
 import { papicEventPoolPreCheckExhausted } from '@/lib/papic-event-pool-gate';
@@ -118,13 +119,24 @@ async function windowRefusal(session: GuestSession, admin: Admin, shotAtMs: numb
       return json(
         {
           error: gate.state === 'not_open_yet' ? 'guest_capture_not_open_yet' : 'guest_capture_closed',
-          eventDay: gate.eventDay,
+          // The day the camera OPENS — the event day, or the six-month floor when the host opened it early (owner
+          // 13 Dec 2026). The phone says "opens <day>" from this, so it names the gate's own day.
+          eventDay: gate.opensDay ?? gate.eventDay,
         },
         403,
       );
     }
   }
   return null;
+}
+
+/** 📅 Refuse a shot taken before the six-month floor (`papicCaptureFloor`, the ONE resolver). null = let it through. */
+async function floorRefusal(session: GuestSession, admin: Admin, shotAtMs: number): Promise<NextResponse | null> {
+  const { data: row, error } = await admin.from('events').select('event_date').eq('event_id', session.event_id).maybeSingle();
+  if (error) console.error('[supabase-error] lib/papic-upload/guest-lane.server.ts · from:events.select(floor)', error);
+  const eventDate = (row as { event_date?: string | null } | null)?.event_date ?? null;
+  if (error || !beforePapicFloor(eventDate, shotAtMs)) return null;
+  return json({ error: 'guest_capture_not_open_yet', eventDay: papicCaptureFloor(eventDate)?.day ?? null }, 403);
 }
 
 // ── 📷 THE CHAPTER THE CAMERA SHOWED (owner 2026-11-01, "THE PAPIC CARD ON HOME SHOOTS INTO A CHAPTER") ──────
@@ -144,6 +156,11 @@ async function chapterGate(
 ): Promise<{ res: NextResponse | null; into: string | null }> {
   const chapterId = readChapterId(body.chapter_id);
   if (!chapterId) return { res: await windowRefusal(session, admin, shotAtMs), into: null };
+  // 📅 THE SIX-MONTH FLOOR HOLDS A CHAPTER TOO (owner 13 Dec 2026: *"Papic can only run 6 months before the target event
+  // date"*). A chapter can open the camera by itself (a meeting before the day), so it is asked here, before the
+  // chapter's own answer. Fails open on a read failure, as `windowRefusal` does.
+  const floorRes = await floorRefusal(session, admin, shotAtMs);
+  if (floorRes) return { res: floorRes, into: null };
   const verdict = await papicChapterRefusal(admin, {
     blockId: chapterId,
     eventId: session.event_id,
@@ -643,6 +660,9 @@ async function handleRecord(
     // runs and before any surface (the wall included) is offered the row.
     if (phone) {
       patch.phone_upload = held ? 'waiting' : 'live';
+      // 📅 Its taken date is its own (EXIF / the video's mvhd — the route admitted it on that date, as `captured_at`):
+      // the album says so (owner 13 Dec 2026, migration 20271386614890). The trigger already copied the instant.
+      patch.taken_at_source = 'exif';
       if (held) patch.hidden_at = new Date().toISOString();
     }
     const { error: patchErr } = await admin.from('papic_guest_captures').update(patch).eq('capture_id', captureId);

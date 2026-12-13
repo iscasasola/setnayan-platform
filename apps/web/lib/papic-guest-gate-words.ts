@@ -15,7 +15,16 @@ export function guestGateWords(
   state: 'not_open_yet' | 'closed',
   eventDay: string | null,
   eventName: string,
+  /** The day the gate opens (`guestCaptureGate().opensDay`). When it is not the event day, the host opened the cameras
+   *  early and the six-month floor holds them (owner 13 Dec 2026) — said as that day, never as "on the day". */
+  opensDay?: string | null,
 ): { title: string; sub: string } {
+  if (state === 'not_open_yet' && opensDay && opensDay !== eventDay) {
+    return {
+      title: 'Guest cameras aren’t open yet',
+      sub: `Your camera for ${eventName} switches on ${formatPapicDayInWords(opensDay) ?? 'closer to the event'}.`,
+    };
+  }
   if (state === 'not_open_yet') {
     return {
       title: 'Guest cameras open on the day',

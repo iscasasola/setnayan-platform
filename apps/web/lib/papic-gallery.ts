@@ -61,6 +61,12 @@ export type GalleryPhoto = {
   tagged: boolean;
   tagSource: GalleryTagSource;
   capturedAt: string;
+  /**
+   * 📅 When it was TAKEN (owner 13 Dec 2026, migration 20271386614890): the shutter for a camera's shot, the file's own
+   * EXIF / lastModified date for one added by hand. The album's day sections read this (`albumDays`); absent → the
+   * reader uses `capturedAt`.
+   */
+  takenAt?: string | null;
   // Alaala showcase orb gates (CLIPS only — both seat clips AND guest clips now
   // carry them; photos leave these undefined). `showcaseApproved` is the COUPLE
   // gate the gallery toggle flips; `showcaseConsent` is the GUEST gate. For
@@ -176,7 +182,7 @@ export async function fetchPapicGallery(
       .select(
         // ⚠ ONE LITERAL select (a conditional one defeats the client's row types). `tile_r2_key` is the 640 copy
         // Memories draws one-across — granted, and read by every caller; only `compressedOnly` uses it.
-        'photo_id, paparazzi_seat_id, captured_by_person_id, r2_object_key, clip_web_r2_key, full_res_dropped_at, poster_r2_key, display_r2_key, thumb_r2_key, tile_r2_key, photo_type, captured_at, moderation_state, hidden_at, expires_at, consent_to_public, couple_approved_for_showcase, preserved_at',
+        'photo_id, paparazzi_seat_id, captured_by_person_id, r2_object_key, clip_web_r2_key, full_res_dropped_at, poster_r2_key, display_r2_key, thumb_r2_key, tile_r2_key, photo_type, captured_at, taken_at, moderation_state, hidden_at, expires_at, consent_to_public, couple_approved_for_showcase, preserved_at',
       )
       .eq('event_id', eventId)
       .order('captured_at', { ascending: false })
@@ -184,7 +190,7 @@ export async function fetchPapicGallery(
     supabase
       .from('papic_guest_captures')
       .select(
-        'capture_id, guest_id, captured_by_person_id, r2_object_key, clip_web_r2_key, full_res_dropped_at, poster_r2_key, display_r2_key, thumb_r2_key, tile_r2_key, media_type, captured_at, hidden_at, moderation_state, consent_to_public, couple_approved_for_showcase, preserved_at',
+        'capture_id, guest_id, captured_by_person_id, r2_object_key, clip_web_r2_key, full_res_dropped_at, poster_r2_key, display_r2_key, thumb_r2_key, tile_r2_key, media_type, captured_at, taken_at, hidden_at, moderation_state, consent_to_public, couple_approved_for_showcase, preserved_at',
       )
       .eq('event_id', eventId)
       .order('captured_at', { ascending: false })
@@ -198,7 +204,7 @@ export async function fetchPapicGallery(
     supabase
       .from('vendor_papic_captures')
       .select(
-        'capture_id, vendor_profile_id, r2_object_key, poster_r2_key, media_type, captured_at, hidden_at, nsfw_checked, consent_basis, display_r2_key, tile_r2_key, thumb_r2_key, full_res_dropped_at',
+        'capture_id, vendor_profile_id, r2_object_key, poster_r2_key, media_type, captured_at, taken_at, hidden_at, nsfw_checked, consent_basis, display_r2_key, tile_r2_key, thumb_r2_key, full_res_dropped_at',
       )
       .eq('event_id', eventId)
       .order('captured_at', { ascending: false })
@@ -424,6 +430,7 @@ export async function fetchPapicGallery(
       tagged: Boolean(tagSrc),
       tagSource: mapTagSource(tagSrc),
       capturedAt: r.captured_at as string,
+      takenAt: (r.taken_at as string | null | undefined) ?? (r.captured_at as string),
       // Showcase gates ride only on real clips (the orb plays clips). Coerce to
       // boolean; pre-migration rows (column absent) read undefined → false.
       showcaseApproved: isClip ? Boolean(r.couple_approved_for_showcase) : undefined,
@@ -479,6 +486,7 @@ export async function fetchPapicGallery(
       tagged: Boolean(tagSrc),
       tagSource: mapTagSource(tagSrc),
       capturedAt: r.captured_at as string,
+      takenAt: (r.taken_at as string | null | undefined) ?? (r.captured_at as string),
       showcaseApproved: isClip ? Boolean(r.couple_approved_for_showcase) : undefined,
       showcaseConsent: isClip ? Boolean(r.consent_to_public) : undefined,
       capturedBy:
@@ -513,6 +521,7 @@ export async function fetchPapicGallery(
       tagged: false,
       tagSource: 'untagged' as GalleryTagSource,
       capturedAt: r.captured_at as string,
+      takenAt: (r.taken_at as string | null | undefined) ?? (r.captured_at as string),
       showcaseApproved: undefined,
       showcaseConsent: undefined,
       capturedBy:

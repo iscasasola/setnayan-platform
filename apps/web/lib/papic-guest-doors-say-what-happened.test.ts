@@ -99,7 +99,11 @@ test('A4-70 · offline, the camera ✕ finds the saved Hub whatever its query', 
         throw new TypeError('Failed to fetch');
       },
       URL, Request, Response, Headers, console,
-      setTimeout: (fn: () => void) => setImmediate(fn),
+      // Short waits run at once; the worker's long ones (the 6 s lie-fi wait) are real timers it clears.
+      setTimeout: (fn: () => void, ms?: number) => (ms && ms >= 5000 ? setTimeout(fn, ms).unref() : setImmediate(fn)),
+      clearTimeout: (h: unknown) => {
+        if (h && typeof h === 'object' && 'hasRef' in h) clearTimeout(h as ReturnType<typeof setTimeout>);
+      },
     });
     vm.runInContext(readFileSync(join(WEB, 'public/sw.js'), 'utf8'), ctx, { filename: 'sw.js' });
     return ctx as unknown as {

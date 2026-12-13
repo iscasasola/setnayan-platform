@@ -2,7 +2,8 @@
  * apple-secret-renewal.test.ts — the Sign in with Apple client secret renews itself (owner, 13 Dec 2026).
  * Held: the minter makes a JWT that VERIFIES against a freshly generated P-256 key, with Apple's header and claims and
  * at most 180 days; the renewal changes only the secret and proves Apple is still on with the same client IDs; the
- * workflow is scheduled off the hour, reads the key from a secret, masks the JWT and never prints it.
+ * workflow is scheduled off the hour, reads the key from a secret, masks the JWT and never prints it; each run records
+ * itself on Admin › Maintenance with parameterised SQL (success resets the clock, failure only writes its note).
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -69,4 +70,44 @@ test('the workflow: monthly off the hour, by hand too, key from a secret, ids ov
   assert.match(wf, /APPLE_SERVICES_ID: \$\{\{ vars\.APPLE_SERVICES_ID \|\| 'com\.setnayan\.web' \}\}/);
   assert.match(wf, /if: failure\(\)[\s\S]*STATUS: Apple sign-in secret renewal failed/);
   assert.doesNotMatch(wf, /echo .*(secret|jwt|KEY)/i, 'nothing secret is echoed');
+});
+
+type Recorder = {
+  maintenanceRecord: (o: { ok: boolean; validUntil?: string; today?: string; runUrl?: string }) => { query: string; parameters: string[] };
+  MAINTENANCE_SECRET_ID: string;
+  MAINTENANCE_ROTATED_BY: string;
+};
+
+test('each run records itself on Admin › Maintenance: parameterised SQL, success resets the clock, failure only notes', async () => {
+  const { maintenanceRecord, MAINTENANCE_SECRET_ID, MAINTENANCE_ROTATED_BY } = (await import(join(ROOT, 'scripts/apple-secret-renew.mjs'))) as Recorder;
+  assert.equal(MAINTENANCE_SECRET_ID, 'apple_client_secret');
+  assert.equal(MAINTENANCE_ROTATED_BY, 'github-actions:apple-secret-renew');
+  const run = 'https://github.com/iscasasola/setnayan-platform/actions/runs/42';
+
+  const ok = maintenanceRecord({ ok: true, validUntil: '2027-06-11', runUrl: run });
+  assert.match(ok.query, /^insert into public\.platform_secret_rotations \(secret_id, last_rotated_at, rotated_by, note, updated_at\) values \(\$1, now\(\), \$2, \$3, now\(\)\) on conflict \(secret_id\) do update set last_rotated_at = excluded\.last_rotated_at/);
+  assert.deepEqual(ok.parameters, ['apple_client_secret', 'github-actions:apple-secret-renew', `auto · valid until 2027-06-11 · ${run}`]);
+
+  const bad = maintenanceRecord({ ok: false, today: '2026-12-13', runUrl: run });
+  assert.equal(bad.query, 'update public.platform_secret_rotations set note = $2, updated_at = now() where secret_id = $1');
+  assert.deepEqual(bad.parameters, ['apple_client_secret', `failed · 2026-12-13 · ${run}`]);
+  assert.doesNotMatch(bad.query, /last_rotated_at|insert/, 'a failure never resets the clock and never makes a row');
+
+  for (const r of [ok, bad]) {
+    for (const v of r.parameters) assert.ok(!r.query.includes(v), `a value was spliced into the SQL: ${v}`);
+  }
+});
+
+test('the record goes to the SQL endpoint, never fails a good renewal, and records failures only with a token', () => {
+  const src = readFileSync(join(ROOT, 'scripts/apple-secret-renew.mjs'), 'utf8');
+  assert.match(src, /api\('POST', `\/projects\/\$\{ref\}\/database\/query`, token, record\)/);
+  assert.doesNotMatch(src, /query:\s*`/, 'the SQL is never a template string (no interpolated values)');
+  // recordRun swallows its own errors: it warns, it never throws or exits.
+  const rec = src.slice(src.indexOf('async function recordRun'), src.indexOf('async function main'));
+  assert.match(rec, /::warning::/);
+  assert.doesNotMatch(rec, /process\.exit|throw /);
+  assert.match(src, /await recordRun\(token, ref, maintenanceRecord\(\{ ok: true, validUntil: until, runUrl: process\.env\.RUN_URL \}\)\)/);
+  assert.match(src, /if \(token && ref\) \{[\s\S]*?maintenanceRecord\(\{ ok: false/);
+  const wf = readFileSync(join(ROOT, '.github/workflows/apple-secret-renew.yml'), 'utf8');
+  assert.match(wf, /RUN_URL: \$\{\{ github\.server_url \}\}\/\$\{\{ github\.repository \}\}\/actions\/runs\/\$\{\{ github\.run_id \}\}/);
 });

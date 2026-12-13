@@ -4593,7 +4593,6 @@
     },
     "/admin": {
       "files": [
-        "admin/_apple-secret-reminder.tsx",
         "admin/_components/admin-address.ts",
         "admin/_components/admin-ask-pill.tsx",
         "admin/_components/admin-bottom-nav.tsx",
@@ -4629,6 +4628,7 @@
         "admin/_components/what-you-change.tsx",
         "admin/_components/work-section-link.tsx",
         "admin/_email-delivery-strip.tsx",
+        "admin/_maintenance-strip.tsx",
         "admin/error.tsx",
         "admin/find-and-help-actions.ts",
         "admin/layout.tsx",
@@ -4651,7 +4651,8 @@
       ],
       "actions": [
         "action",
-        "adminFindAndHelp"
+        "adminFindAndHelp",
+        "routes.admin.maintenance"
       ],
       "blocks": [
         "AccountSwitcher",
@@ -6881,6 +6882,8 @@
     "/admin/secrets": {
       "files": [
         "admin/secrets/_components/encryption-key-card.tsx",
+        "admin/secrets/_components/maintenance-guide.tsx",
+        "admin/secrets/_components/maintenance-row.tsx",
         "admin/secrets/_components/reencrypt-panel.tsx",
         "admin/secrets/_components/secret-row.tsx",
         "admin/secrets/_components/secret-value-input.tsx",
@@ -6899,7 +6902,6 @@
         "updateVercelSecret"
       ],
       "blocks": [
-        "AppleSecretReminder",
         "AvatarScreen",
         "ConfirmButton",
         "ConfirmForm",
@@ -6909,10 +6911,14 @@
         "HTMLInputElement",
         "InfoTip",
         "Link",
+        "List",
+        "MaintenanceGuide",
+        "MaintenanceRow",
         "PageMasthead",
         "PasswordField",
         "ReencryptCounts",
         "ReencryptPanel",
+        "Runs",
         "SecretRow",
         "SecretValueInput",
         "SubmitButton",
@@ -7792,7 +7798,6 @@
       ],
       "blocks": [
         "ActionButton",
-        "AppleSecretReminder",
         "CardsBody",
         "DocsBody",
         "EmailDeliveryStrip",
@@ -7805,6 +7810,7 @@
         "InfoTip",
         "Link",
         "LinkPickMenu",
+        "MaintenanceStrip",
         "MsgsBody",
         "NamesBody",
         "NoticeSlot",
@@ -9920,6 +9926,8 @@
         "DeskPart",
         "DeskParts",
         "DeskSavedMark",
+        "DoorCrewRead",
+        "DoorGuestRead",
         "GuestAvatar",
         "HTMLVideoElement",
         "InfoTip",

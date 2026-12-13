@@ -7,10 +7,10 @@
 # migrations in [ledger] below and asserts the result matches [columns]
 # AND that the same columns are NOT NULL on both sides ([notnull]).
 #
-# ledger: 2109
+# ledger: 2110
 # tables: 575
-# columns: 6943
-# notnull: 4170
+# columns: 6945
+# notnull: 4171
 [ledger]
 20260512000000
 20260513000000
@@ -2121,6 +2121,7 @@
 20271386296117
 20271386531396
 20271386716742
+20271386900924
 [columns]
 account_deletion_requests.admin_note
 account_deletion_requests.created_at
@@ -4702,6 +4703,7 @@ guest_face_enrollments.id
 guest_face_enrollments.quality_meta
 guest_face_enrollments.quality_score
 guest_face_enrollments.revoked_at
+guest_face_enrollments.slot
 guest_face_enrollments.source
 guest_face_enrollments.updated_at
 guest_face_enrollments.vector_model
@@ -4799,6 +4801,7 @@ guests.entry_source
 guests.event_id
 guests.extra_roles
 guests.face_recognition_excluded
+guests.face_selfie_update_answered_at
 guests.face_tagging_wanted
 guests.faceblock_enabled
 guests.first_name
@@ -10551,6 +10554,7 @@ guest_face_enrollments.event_id
 guest_face_enrollments.guest_id
 guest_face_enrollments.id
 guest_face_enrollments.quality_meta
+guest_face_enrollments.slot
 guest_face_enrollments.source
 guest_face_enrollments.updated_at
 guest_group_memberships.added_at

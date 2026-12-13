@@ -111,7 +111,7 @@ test('the five tabs, in order, and no More tab', () => {
 
 test('admin-of-admin is under the avatar, never a tab', () => {
   const avatar = ADMIN_AVATAR_ROWS.map((r) => r.label);
-  for (const want of ['Team & permissions', 'Admin log', 'Secrets & integrations', 'Email delivery', 'Switches', 'Business & compliance']) {
+  for (const want of ['Team & permissions', 'Admin log', 'Maintenance & integrations', 'Email delivery', 'Switches', 'Business & compliance']) {
     assert.ok(avatar.includes(want), `the avatar lost "${want}"`);
   }
   const tabWords = ADMIN_TABS.flatMap((t) => [...t.views, ...t.settings].map((v) => v.label));

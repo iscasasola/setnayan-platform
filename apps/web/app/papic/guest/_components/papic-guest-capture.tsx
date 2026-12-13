@@ -58,7 +58,7 @@ import { watchLocation } from '@/lib/location-ask';
 import { triggerSyncNow } from '@/lib/offline/sync-daemon';
 import { isPapicWindowRefusalCode, papicSeatCaptureWindowRefusalMessage } from '@/lib/papic-seat-capture-refusal-copy';
 import { markSavedOnPhone, markShutter, markShutterReady } from '@/lib/papic-upload/shutter-timing';
-import { developCanvas } from '@/lib/papic-upload/develop';
+import { developCanvas, warmDevelop } from '@/lib/papic-upload/develop';
 import { TRAIL_DARK_BELOW, frameBrightness, personMaskFor, shutterTrail, warmLookSight } from '@/lib/papic-look-sight';
 import { papicCaptureCost } from '@/lib/papic-cameras-pure';
 import { ArrowLeft as BackIcon, RotateCw as ReloadIcon } from 'lucide-react';
@@ -518,11 +518,6 @@ export function PapicGuestCapture({
     if (!look) return;
     return watchLook(look, { doc: document });
   }, []);
-  // 📸 The person-outline model downloads while the camera opens, so the first shot never waits for it
-  // (lib/papic-look-sight.ts). A download only — no frame is read until a photo is taken.
-  useEffect(() => {
-    warmLookSight();
-  }, []);
   // ⚡ ON A mode_a EVENT THE FACE MODELS LOAD WHILE THE CAMERA OPENS (owner 2026-10-30: *"sending photos after taking
   // picture takes so long"*). Each photo's face pass (`prepare.faceVectors`, in the upload queue) runs before the
   // photo counts as prepared, and the FIRST one used to wait for face-api.js and ~12 MB of weights to download — so
@@ -768,6 +763,26 @@ export function PapicGuestCapture({
       if (recordingRef.current) stopRecording();
     },
   });
+
+  // ⚡ THE FIRST SHOT IS AS QUICK AS THE REST (owner 13 Dec 2026: "the first photo seems to have the most issues"). Once
+  // the viewfinder is live and the page is idle, the cold-start work the first press used to pay runs here: the
+  // develop worker starts, the person-outline model (lib/papic-look-sight.ts) loads and runs once on a blank frame,
+  // and on a mode_a event the face detector runs once on a blank frame. No real frame is read before a photo is taken.
+  useEffect(() => {
+    if (!ready) return;
+    // iOS Safari has no requestIdleCallback: there a short timeout stands in.
+    const idle = 'requestIdleCallback' in window;
+    const run = () => {
+      warmDevelop();
+      warmLookSight();
+      if (faceMode === 'mode_a') void import('@/lib/face-embed').then((m) => m.primeFaceEmbed()).catch(() => {});
+    };
+    const h = idle ? window.requestIdleCallback(run, { timeout: 1500 }) : window.setTimeout(run, 600);
+    return () => {
+      if (idle) window.cancelIdleCallback(h);
+      else window.clearTimeout(h);
+    };
+  }, [ready, faceMode]);
 
   // ⚡ THE FLASH (owner 2026-12-05, settings: Auto · On · Off) — the rear camera's torch, where the track reports one.
   // iPhone browsers report none, so there the row is not drawn and nothing here runs.

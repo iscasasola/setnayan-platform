@@ -119,6 +119,7 @@ function whereClause(
 class Builder implements PromiseLike<PgResult> {
   private filters: Filter[] = [];
   private orderBy: string | null = null;
+  private returning: string | null = null;
 
   constructor(
     private db: PGlite,
@@ -178,6 +179,21 @@ class Builder implements PromiseLike<PgResult> {
     return this;
   }
 
+  /**
+   * `.update(…).…select(cols)` / `.delete().…select(cols)` — the written rows come back (`RETURNING`). Added for the
+   * face-selfie eraser (lib/face-selfie-erase.ts), which counts what it deleted. Plain column names only.
+   */
+  select(cols: string = '*'): this {
+    assertSupported(this.op !== 'select', '.select() chained on a select');
+    const list = cols.trim() === '*' ? ['*'] : cols.split(',').map((c) => c.trim());
+    assertSupported(
+      list.every((c) => c === '*' || /^[a-z_][a-z0-9_]*$/.test(c)),
+      `.select('${cols}') after ${this.op} — only plain columns are modelled`,
+    );
+    this.returning = list.map((c) => (c === '*' ? '*' : `"${c}"`)).join(', ');
+    return this;
+  }
+
   async maybeSingle(): Promise<SingleResult> {
     const { data, error } = await this.run();
     if (error) return { data: null, error };
@@ -208,6 +224,7 @@ class Builder implements PromiseLike<PgResult> {
     } else {
       sql = `DELETE FROM public."${this.table}"${whereClause(this.types, this.table, this.filters, params)}`;
     }
+    if (this.op !== 'select' && this.returning) sql += ` RETURNING ${this.returning}`;
 
     this.log.push(sql);
     try {

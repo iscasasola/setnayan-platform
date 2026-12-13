@@ -9,12 +9,12 @@
 # See README.md next to this file before changing it. Adding lines is a
 # WIDENING and fails CI; removing lines is a NARROWING and does not.
 #
-# facts: 8732
+# facts: 8734
 #   schema    4
 #   rls       0
 #   rlsforce  0
 #   tpriv     693
-#   col       6308
+#   col       6310
 #   policy    1271
 #   view      9
 #   func      447
@@ -3108,6 +3108,7 @@ col	public.guest_face_enrollments.id	anon=- authenticated=SIU
 col	public.guest_face_enrollments.quality_meta	anon=- authenticated=SIU
 col	public.guest_face_enrollments.quality_score	anon=- authenticated=SIU
 col	public.guest_face_enrollments.revoked_at	anon=- authenticated=SIU
+col	public.guest_face_enrollments.slot	anon=- authenticated=SIU
 col	public.guest_face_enrollments.source	anon=- authenticated=SIU
 col	public.guest_face_enrollments.updated_at	anon=- authenticated=SIU
 col	public.guest_face_enrollments.vector_model	anon=- authenticated=SIU
@@ -3182,6 +3183,7 @@ col	public.guests.entry_source	anon=SIU authenticated=SIU
 col	public.guests.event_id	anon=SIU authenticated=SIU
 col	public.guests.extra_roles	anon=SIU authenticated=SIU
 col	public.guests.face_recognition_excluded	anon=SIU authenticated=SIU
+col	public.guests.face_selfie_update_answered_at	anon=SIU authenticated=SIU
 col	public.guests.face_tagging_wanted	anon=SIU authenticated=SIU
 col	public.guests.faceblock_enabled	anon=SIU authenticated=SIU
 col	public.guests.first_name	anon=SIU authenticated=SIU

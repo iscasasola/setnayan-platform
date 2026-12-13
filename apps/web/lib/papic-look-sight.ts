@@ -63,8 +63,27 @@ function getSegmenter(): Promise<ImageSegmenterType | null> {
 }
 
 /** Start the download when the camera opens, so the first shot does not wait for it. No frame is read. */
+let warmed = false;
 export function warmLookSight(): void {
-  void getSegmenter();
+  if (warmed) return;
+  warmed = true;
+  // ⚡ One throwaway read of a blank 256 px frame: the first `segment()` builds the XNNPACK delegate and runs the
+  // model's first pass on the page's thread (~0.25 s on a laptop, seconds on a phone). Paid here, while the guest
+  // frames the shot — never on the first shutter press.
+  void getSegmenter().then((seg) => {
+    if (!seg) return;
+    try {
+      const c = document.createElement('canvas');
+      c.width = MASK_SIDE;
+      c.height = MASK_SIDE;
+      c.getContext('2d')?.fillRect(0, 0, MASK_SIDE, MASK_SIDE);
+      seg.segment(c).close();
+      c.width = 0;
+      c.height = 0;
+    } catch {
+      /* best-effort — the first shot simply pays it */
+    }
+  });
 }
 
 /**

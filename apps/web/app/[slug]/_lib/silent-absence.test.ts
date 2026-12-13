@@ -78,7 +78,9 @@ test('the face-enrolment prompt fails toward silence, never toward asking again'
   const src = loaderSource('loadGuestContext');
   assert.match(
     src,
-    /const \{ data: liveEnrollment, error: enrollError \} = await/,
+    // 2026-12-13: a guest may hold two live selfies (an early and an event-day one), so the probe reads every live
+    // row (`liveRows`) and derives `liveEnrollment` from it — the error is still kept and still means silence.
+    /const \{ data: liveRows, error: enrollError \} = await[\s\S]*?const liveSlots = enrollError\s*\?\s*null/,
     'The enrolment probe discards its error again.',
   );
   assert.match(

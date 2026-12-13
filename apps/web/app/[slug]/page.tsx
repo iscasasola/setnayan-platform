@@ -2280,6 +2280,8 @@ async function invitationBody({
     rsvpFaceMode,
     faceTaggingAskable,
     faceStepOpen,
+    faceSelfieCount,
+    selfieUpdatePrompt,
     eventVendorCredits,
   } = guestContext;
 
@@ -2794,6 +2796,8 @@ async function invitationBody({
           ? {
               on: guest.photo_source === 'selfie',
               open: faceStepOpen,
+              selfies: faceSelfieCount,
+              updatePrompt: selfieUpdatePrompt,
               faceMode: rsvpFaceMode,
               wish: guest.face_tagging_wanted ?? null,
               turnOff: withdrawFaceConsent.bind(null, event.event_id, guest.guest_id),

@@ -176,7 +176,7 @@ test('5 · the door’s extra line: only with a door, only while a wish is open,
   assert.doesNotMatch(door(4, solemn), /data-door-extra|they’d love/, '"things they’d love" on a solemn page');
 
   /* No door → no count, whatever was read. */
-  const facts = { slug: 'maria-and-jose', seatingSurfaceEnabled: false, seatingPublished: false, pabuyaRouteEnabled: true, enabledEgiftCount: 1, pabuyaViewerAllowed: true };
+  const facts = { slug: 'maria-and-jose', seatingSurfaceEnabled: false, seatingPublished: false, venueRoomPosted: false, pabuyaRouteEnabled: true, enabledEgiftCount: 1, pabuyaViewerAllowed: true };
   assert.equal(resolveGuestDoorways({ ...facts, openWishCount: 4 }).wishes, 4);
   assert.equal(resolveGuestDoorways({ ...facts }).wishes, 0);
   assert.equal(resolveGuestDoorways({ ...facts, enabledEgiftCount: 0, openWishCount: 4 }).wishes, 0, 'a wish count with no way to give');

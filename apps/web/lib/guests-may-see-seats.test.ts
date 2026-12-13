@@ -132,7 +132,8 @@ test('ticketShowsTable is the DAY half only — the early switch never puts a ta
 
 test('every guest-facing seat reader asks guestsMaySeeSeatsFor', () => {
   for (const f of READERS) {
-    assert.match(stripComments(src(f)), /\bguestsMaySeeSeatsFor\(/, `${f} must ask the one seat rule`);
+    // `seatRuleAndRoomFor` is the same rule's one read with the room row (`guestsMaySeeSeatsFor` returns its `seats`).
+    assert.match(stripComments(src(f)), /\b(?:guestsMaySeeSeatsFor|seatRuleAndRoomFor)\(/, `${f} must ask the one seat rule`);
   }
 });
 
@@ -199,9 +200,12 @@ test('the day’s 3D room opens only with the rule (guest-doorway-strip.tsx + si
   const strip = stripComments(src('app/[slug]/_components/guest-doorway-strip.tsx'));
   assert.match(strip, /\{venueWalk \? \(\s*<p className="text-center" data-venue-walk="">\s*<Link\s*href=\{venueWalk\}/, 'the 3D line links somewhere other than venueWalk');
   const nav = stripComments(src('app/[slug]/_lib/site-nav.ts'));
-  assert.match(nav, /const venueWalk =\s*input\.seatingSurfaceEnabled && input\.seatingPublished/, 'venueWalkHref is the seat rule');
+  assert.match(nav, /const venueWalk =\s*input\.seatingSurfaceEnabled && input\.seatingPublished && input\.venueRoomPosted/, 'venueWalkHref is the seat rule (and the room plan the RPC reads it through)');
   const loaders = stripComments(src('app/[slug]/_lib/loaders.ts'));
-  assert.match(loaders, /seatingSurfaceEnabled \? guestsMaySeeSeatsFor\(admin, eventId\)/, 'seatingPublished IS guestsMaySeeSeatsFor');
+  assert.match(loaders, /seatingSurfaceEnabled \? seatRuleAndRoomFor\(admin, eventId\)/, 'seatingPublished IS the one seat rule');
+  assert.match(loaders, /const seatingPublished = seatRule\.seats;/, 'seatingPublished IS the one seat rule');
+  // guestsMaySeeSeatsFor IS seatRuleAndRoomFor's `seats` — one reader, never two.
+  assert.match(stripComments(src('lib/guests-may-see-seats.ts')), /return \(await seatRuleAndRoomFor\(supabase, eventId, opts\)\)\.seats;/);
 });
 
 test('the 3D room says "find your seat" only once the rule opens it (venue/page.tsx)', () => {

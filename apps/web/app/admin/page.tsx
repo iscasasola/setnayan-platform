@@ -15,8 +15,8 @@
  * urgent (see `lib/admin/queue-counts.ts` → compareQueuePriority).
  *
  * WHERE THE OLD BODY WENT (nothing was dropped — the PR body has the table):
- *  - Secrets & Rotation / Integrations pills → the avatar's Admin screens
- *    (`ADMIN_AVATAR_ROWS` › "Secrets & integrations"); both addresses answer.
+ *  - Secrets & Rotation (now Maintenance) / Integrations pills → the avatar's Admin screens
+ *    (`ADMIN_AVATAR_ROWS` › "Maintenance & integrations"); both addresses answer.
  *  - Exception desk count · past SLA · due soon · ring → the list's own
  *    Next card, the late / due-soon / on-pace strip, and the Work badge.
  *  - Lane tiles + "More queues" → rows of the list (BASE_ROWS covers every

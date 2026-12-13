@@ -48,6 +48,7 @@ import { earlyGoogleFold, EARLY_FOLD_GIVE_BACK_MS } from '@/lib/google-address';
 import { envFlagEnabled } from '@/lib/env-flag';
 import { FormingMark } from '@/app/_components/auth/forming-mark';
 import { UseEmailFold } from '@/app/_components/auth/use-email-fold';
+import { passkeysOn } from '@/lib/auth/passkey-flag';
 
 const GOOGLE_DOOR_ON = envFlagEnabled(process.env.NEXT_PUBLIC_OAUTH_GOOGLE_ENABLED);
 
@@ -78,6 +79,13 @@ const NativeOAuthButtons = dynamic(() =>
   so it is fetched only then — never on the first load of the pages this card rides on.
 */
 const CodeStep = dynamic(() => import('./code-step').then((m) => m.CodeStep), { ssr: false });
+/*
+  🫆 SIGN IN WITH FACE ID (passkeys, plan #8879 § 5.3; drawing P6): behind its switch (`NEXT_PUBLIC_PASSKEYS_ENABLED`,
+  default off). Off, it is never fetched; on, it is fetched after the card and draws itself only on a device with
+  Face ID / a fingerprint. The desktop app's card never draws it (its web view has no passkey entitlement).
+*/
+const PASSKEYS_ON = passkeysOn();
+const FaceIdSignIn = dynamic(() => import('./face-id-sign-in').then((m) => m.FaceIdSignIn), { ssr: false });
 
 export type SignInCardProps = {
   /** Post-sign-in destination. '/' lets the action route by account_type. */
@@ -341,6 +349,9 @@ export function SignInCard({
           <span className="hr-si-banner-em">{readyEmail}</span>.
         </p>
       ) : null}
+
+      {/* 🫆 Face ID on top, above Google · Apple · Use email (P6). Only where it can work. */}
+      {PASSKEYS_ON && !desktopOAuth ? <FaceIdSignIn next={next} onSignedIn={onSignedIn} /> : null}
 
       {/* OAuth above the email form — same placement + components as before.
           Shell-gated by the caller; desktop gets the loopback variant, the

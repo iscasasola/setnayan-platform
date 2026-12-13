@@ -50,6 +50,12 @@ the app, fixed in the test. **Open** = found and not fixed here (reason given).
 | D4 | Find by name | PASS | `D13`, `D14` | "#0002 · Nestor R.". |
 | D5 | Guest sees their stub | PASS | `D16` | "2 stubs" on the pass. |
 | D6 | The couple sees the counts | **Open (missing)** | `D15`, `D17` | The couple's check-in desk counts work ("Arrived 0 / 20 attending"), but no couple screen reads `supplier_scan_claims`: the couple cannot see how many stubs a supplier claimed. No ruling found in the corpus. Needs a product decision and a drawing. |
+| **E** | **Supplier invites a supplier** (added by the controller) | | | |
+| E1 | Supplier A opens Shop › Partnerships › Invite: QR + link | PASS | `E01`, `E02` | `/i/rehearsal-shop-03`, Share · Copy link · Download. |
+| E2 | A brand-new person opens `/i/<slug>` and creates a free shop | PASS | `E03`–`E08` | Accepted partnership, origin `invited`, `brought_new_shop` = true; A shows "1 joined through your link". The Invites badge counts it once that shop has a completed booking (by rule), so it reads 0 today (`E10`). |
+| E3 | A sees the new partner's name | **FAIL → App fix** | `E09` (before), `E14` (after) | "Couldn't read this shop's name": a new shop is hidden until verified and RLS hides it from other shops. Fixed: the name only, read service-side, only for ids A's own partnership rows name. No policy changed. |
+| E4 | An existing shop opens the link | PASS | `E11`, `E12` | Sign in → the "I already have a shop" press makes the handshake; `brought_new_shop` = false (not counted). **Open (copy)**: the /i page tells a signed-in existing shop "…shows on your Trusted partners, and you on theirs", but by the 21 Nov rule it is "Waiting for your first event together" until they serve an event, as Partnerships then says. The sentence is guard-held (A1-069), so it's left for the controller. |
+| E5 | Unknown slug | PASS | `E13` | 404 ("This page doesn't exist on Setnayan"); a malformed slug 404s too. |
 | — | The fixture's booked photographer | Fixture gap | `D07` | Seeded as `contracted` with no lock, agree, schedule or claim, so it meets no day-room arm ("No events yet"). |
 | — | Dark mode | PASS (by design) | `*-dark` | Couple and guest screens go dark when dark is chosen; the supplier console is not on the dark-ready list (`lib/appearance.ts`). |
 | — | Toolkit page | Defect (Open) | — | React #418 hydration error on `/vendor-dashboard/shop/store`. |

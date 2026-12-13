@@ -17,6 +17,10 @@ harness, at 375 px and 1280 px. Screenshots and the full pass/fail table: `build
   `misc` with the tile in `category_key`; the door said "Covers · Miscellaneous" and the approve card "Approve to give
   them what a booked miscellaneous sees". Both now read the tile (`pickedTileLabel`, `lib/claim-ask-category-label.ts`;
   `lib/claim-door.server.ts`, `lib/claim-access-asks.server.ts`). A row with no `category_key` reads as before.
+- **A shop names the partner its invite link just created.** A new shop is hidden until verified, and
+  `vendor_profiles` RLS hides it from other shops, so Shop › Partnerships said "Couldn't read this shop's name" for every
+  new invited partner. The name only is now read service-side, for the partner ids the shop's own partnership rows
+  already name; no policy changed. (`app/vendor-dashboard/partnerships/page.tsx`)
 
 **Test drift (the rehearsal harness, not the app):**
 - `tests/rehearsal/journey.spec.ts`: the sign-in sheet's heading is "Sign in"; Home's "coming" figure moved to the
@@ -27,7 +31,7 @@ harness, at 375 px and 1280 px. Screenshots and the full pass/fail table: `build
   it every Home said "Your payments couldn't load".
 
 Guards: `lib/the-claim-door-carries-what-the-couple-typed.test.ts`, `lib/claim-ask-category-label.test.ts`,
-`lib/a-self-added-record-can-record-a-payment.test.ts`.
+`lib/a-self-added-record-can-record-a-payment.test.ts`, `lib/an-invited-partner-is-named.test.ts`.
 
 SPEC IMPACT: None. Puts shipped rulings into effect (DECISION_LOG 2026-10-20 "A CLAIMED SUPPLIER ARRIVES BOOKED IF PAID";
 2026-10-10 add-your-own walk contract). Open items for the controller are listed in the PR.

@@ -2248,7 +2248,7 @@ export function PapicGuestCapture({
             type="button"
             onClick={dismissFaceChip}
             aria-label="Dismiss"
-            className="shrink-0 rounded-full p-1 text-cream/60 hover:text-cream"
+            className="-my-2 -mr-2 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full p-1 text-cream/60 hover:text-cream"
           >
             <X aria-hidden className="h-3.5 w-3.5" strokeWidth={2} />
           </button>

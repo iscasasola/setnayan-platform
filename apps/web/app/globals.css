@@ -64,26 +64,24 @@
   }
 }
 
+/* Polish checklist (DESIGN.md) 7: codes/IDs in DM Mono, the face with a
+ * slashed zero. 17: `.sn-hang` wraps a quote's opening mark. */
+:where(code, kbd, samp), .sn-code {
+  font-family: var(--font-editorial-mono), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums slashed-zero;
+}
+.sn-hang { margin-inline-start: -0.42em; }
+
 @layer base {
   /*
    * Theme system — Clean Editorial unification 2026-05-30 (CLAUDE.md
    * decision-log). Supersedes 2026-05-22 Facebook palette across app chrome.
    *
-   * WHY: Owner directive 2026-05-30 verbatim — "as you can see, the app is
-   * incosistent with the background and text colors. please analyze the
-   * whole app on how it should look like and correct the colors." User
-   * shared 3 screenshots showing Today page (Clean Editorial: alabaster +
-   * obsidian + champagne gold + mulberry CTA) coexisting with Vendors + Home
-   * pages running Facebook palette (white + blue) producing visible drift.
-   * Today is the canonical reference per CLAUDE.md 2026-05-29 palette lock;
-   * this swap aligns the rest of the surface.
+   * WHY: owner, 2026-05-30 — the background and text colours disagreed from
+   * page to page; Today was the reference (DECISION_LOG 2026-05-29/30).
    *
-   * SCOPE: app chrome (dashboard / admin / vendor / marketplace internal +
-   * public marketing surfaces consumed via legacy --color-* tokens). The
-   * `--m-*` Clean Editorial token family (used by Today page + /pricing +
-   * /vendors) is unchanged. Wedding landing page chrome at
-   * `app/[slug]/page.tsx` remains driven by the couple's mood-board palette
-   * per iteration 0010 + 0002 — out of scope for this swap.
+   * SCOPE: app chrome via the legacy --color-* tokens. The `--m-*` family
+   * and the couple-themed Event Hub (`app/[slug]`) are out of scope.
    *
    * MODES:
    *   Light  → Warm Alabaster surface (#FBFBFA) + Deep Obsidian text
@@ -1813,6 +1811,8 @@ html [data-shell-main]:has([data-guests-row-surface]) > * {
   --m-shadow-sm: 0 1px 2px rgba(30,26,18,.05), 0 1px 1px rgba(30,26,18,.04);
   --m-shadow-md: 0 8px 24px -10px rgba(30,26,18,.18), 0 2px 6px -2px rgba(30,26,18,.08);
   --m-shadow-lg: 0 40px 80px -30px rgba(30,26,18,.28), 0 10px 30px -8px rgba(30,26,18,.10);
+  /* 16 · on a coloured surface, set --m-shadow-hue to its triplet */
+  --m-shadow-tint: 0 8px 24px -10px rgb(var(--m-shadow-hue, 30 26 18) / .32);
 
   /*
    * ⚠ `--sidebar-width` IS GONE (2026-08-15). It existed for one reader,
@@ -1931,6 +1931,7 @@ html.dark {
   --m-shadow-sm: 0 1px 2px rgba(0,0,0,.35), 0 1px 1px rgba(0,0,0,.25);
   --m-shadow-md: 0 8px 24px -10px rgba(0,0,0,.6), 0 2px 6px -2px rgba(0,0,0,.35);
   --m-shadow-lg: 0 40px 80px -30px rgba(0,0,0,.75), 0 10px 30px -8px rgba(0,0,0,.4);
+  --m-shadow-tint: 0 8px 24px -10px rgb(var(--m-shadow-hue, 0 0 0) / .6);
 
   --m-sidebar-bg:        rgb(var(--color-raised) / .55);
   --m-sidebar-bg-2:      rgb(var(--color-ink) / .08);
@@ -7184,7 +7185,7 @@ div:has(> [data-apply-pro-sheet]),
   opacity: 1;
   visibility: visible;
   max-width: min(18rem, calc(100vw - 32px));
-  max-height: 100vh;
+  max-height: 100dvh;
   overflow: visible;
   translate: calc(var(--sn-tip-x, 0px) + var(--sn-tip-nudge, 0px)) 0;
   pointer-events: auto;
@@ -7749,7 +7750,7 @@ div:has(> [data-apply-pro-sheet]),
   position: sticky;
   top: 1.25rem;
   width: clamp(340px, 30vw, 420px);
-  max-height: calc(100vh - 2.5rem);
+  max-height: calc(100dvh - 2.5rem);
   overflow-y: auto;
   overscroll-behavior: contain;
   border-radius: 20px;
@@ -7821,7 +7822,7 @@ div:has(> [data-apply-pro-sheet]),
   }
   .sn-inspector-shell--card .sn-inspector-panel {
     width: clamp(420px, 34vw, 580px);
-    height: calc(100vh - 2.5rem);
+    height: calc(100dvh - 2.5rem);
     max-height: none;
     transform: none; /* no hover lift under its sticky header — see the sheet's panel below */
   }

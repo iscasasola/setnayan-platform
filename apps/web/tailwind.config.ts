@@ -149,6 +149,7 @@ const config: Config = {
         'm-sm': 'var(--m-shadow-sm)',
         'm-md': 'var(--m-shadow-md)',
         'm-lg': 'var(--m-shadow-lg)',
+        'm-tint': 'var(--m-shadow-tint)', // polish 16: a shadow on a coloured surface takes its hue (--m-shadow-hue)
         // THE TOKEN LAYER (14 Nov 2026 · docs/design-token-map.md). Every key below names a globals.css
         // token whose value equals what the app types by hand today — swapping a class for one of these
         // moves no pixel. Keys carry the `sn-` family so `lint-colour-exists` reads `sn` as a known key.

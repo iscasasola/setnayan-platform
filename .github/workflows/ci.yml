@@ -418,6 +418,26 @@ jobs:
         continue-on-error: true
         run: node apps/web/scripts/lint-no-spinner.mjs
 
+      # ══ DESIGN POLISH CHECKLIST GUARDS (DESIGN.md § "Polish checklist"; owner 13 Dec 2026) ══
+      # Same per-file RATCHET (apps/web/scripts/lib/file-ratchet.mjs): only a NEW use fails; Ship lowers the baselines.
+      # FOCUS RING (rule 11): no new `outline-none` / `outline: 'none'` without a visible `focus-visible:` ring on the line.
+      - name: Lint focus ring
+        id: guard_focus_ring
+        continue-on-error: true
+        run: node apps/web/scripts/lint-focus-ring.mjs
+
+      # FULL HEIGHT (rule 15): no new `h-screen` / `min-h-screen` / `100vh` — a phone's 100vh hides the bottom under the bars.
+      - name: Lint full height
+        id: guard_full_height
+        continue-on-error: true
+        run: node apps/web/scripts/lint-full-height.mjs
+
+      # RAW HEX (rule 10): no new hex colour outside app/globals.css — the token by its job (docs/design-token-map.md).
+      - name: Lint raw hex
+        id: guard_raw_hex
+        continue-on-error: true
+        run: node apps/web/scripts/lint-raw-hex.mjs
+
       # ONE CONFIRM: no new browser dialog — `window.confirm`, `alert`, `prompt` (or the bare globals) — a question is
       # the house ConfirmDialog (useConfirm), a message is a toast. apps/web/scripts/lint-one-confirm.mjs.
       - name: Lint one confirm
@@ -961,6 +981,9 @@ jobs:
           MOTION_RAW: ${{ steps.guard_motion_raw.outcome }}
           TYPE_SCALE: ${{ steps.guard_type_scale.outcome }}
           NO_SPINNER: ${{ steps.guard_no_spinner.outcome }}
+          FOCUS_RING: ${{ steps.guard_focus_ring.outcome }}
+          FULL_HEIGHT: ${{ steps.guard_full_height.outcome }}
+          RAW_HEX: ${{ steps.guard_raw_hex.outcome }}
           ONE_CONFIRM: ${{ steps.guard_one_confirm.outcome }}
           ROUTE_BUDGET: ${{ steps.guard_route_budget.outcome }}
           VENDOR_REVALIDATE: ${{ steps.guard_vendor_revalidate.outcome }}
@@ -1028,6 +1051,9 @@ jobs:
           check 'lint motion raw timings'    "$MOTION_RAW"
           check 'lint type scale'            "$TYPE_SCALE"
           check 'lint no spinner'            "$NO_SPINNER"
+          check 'lint focus ring'            "$FOCUS_RING"
+          check 'lint full height'           "$FULL_HEIGHT"
+          check 'lint raw hex'               "$RAW_HEX"
           check 'lint one confirm'           "$ONE_CONFIRM"
           check 'lint route budget'          "$ROUTE_BUDGET"
           check 'lint vendor layout revalidate' "$VENDOR_REVALIDATE"

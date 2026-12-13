@@ -15,11 +15,11 @@ example, the Papic controller. The owner reviewed the example and said the metho
 
 | File | What it is |
 |---|---|
-| `REDESIGN-PAGE-PROMPT.md` | **The method.** Eight steps, from confirming the page to reporting. Follow it for every redesign. |
+| `REDESIGN-PAGE-PROMPT.md` | **The method.** Nine steps, from confirming the page to reporting. Follow it for every redesign. |
 | `papic-controller-prototype.html` | **The worked example and the template.** One file, works on phone and desktop. Open it in a browser and resize the window. |
 | `canvas-version/` | The same redesign as a Design-canvas artifact (phone only, older order). Includes `Today.dc.html`, the live page as measured. Optional. |
 
-## The concept in eight lines
+## The concept in nine lines
 1. **Confirm the exact page.** The Papic *controller* (`/dashboard/[eventId]/studio/papic`, set up +
    buy) is not the Papic section on the Event Hub.
 2. **Measure the live page** (words, buttons, blocks, order) and list every control. Every
@@ -34,7 +34,9 @@ example, the Papic controller. The owner reviewed the example and said the metho
 7. **One responsive prototype, four states:** phone app shell · tablet portrait master-detail ·
    tablet landscape workspace · wide desktop editorial with a sticky status column. No cards or
    borders; deep actions in a side panel; everything moves.
-8. **Check the order, report briefly,** and change no code until the owner approves.
+8. **Walk the polish checklist** (`DESIGN.md` § "Polish checklist", 17 lines, owner 2026-12-13) at 375px
+   and 1440px, and say "Polish 17/17" or which lines are not met.
+9. **Check the order, report briefly,** and change no code until the owner approves.
 
 ## The Papic example, in numbers
 - Live page (2026-09-21): **1,149 words · 56 buttons · 17 blocks · about 8 phone screens**, with

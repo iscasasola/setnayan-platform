@@ -21,7 +21,11 @@ export function PinnedReviewCard({
 }) {
   return (
     <figure data-shop-pinned-review="" className="space-y-1 border-l-2 border-terracotta/40 pl-3">
-      <blockquote className="font-serif text-base italic leading-snug text-ink/85">“{quote}”</blockquote>
+      <blockquote className="font-serif text-base italic leading-snug text-ink/85">
+        {/* Polish checklist 17: the opening mark hangs, so the words (not the mark) sit on the text edge. */}
+        <span className="sn-hang">“</span>
+        {quote}”
+      </blockquote>
       <figcaption className="flex flex-wrap items-center gap-x-1.5 text-xs text-ink/55">
         {stars !== null ? (
           <span className="inline-flex items-center gap-0.5" aria-label={`${stars} of 5 stars`}>

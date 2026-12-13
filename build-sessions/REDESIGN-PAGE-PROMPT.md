@@ -111,7 +111,32 @@ controls — but not its bordered-card look (see step 0). Do not start from scra
   `hidden` really hides (`[hidden]{display:none!important}`, since `display:flex` overrides it).
 - Optional: also publish it as a Design canvas (see `canvas-version/` for the file shape).
 
-## 8 · Check the order, then report
+## 8 · Polish checklist — walk it before you reply (owner, 2026-12-13)
+
+The 17 rules in `DESIGN.md` § "Polish checklist" are part of the template. Walk every one against the
+prototype at 375px and 1440px, and fix it before replying. In short:
+
+1. One left edge per column; spacing from the 4 · 8 · 12 · 16 · 24 scale only.
+2. A public page has its own title, description and preview image (OG + Twitter).
+3. Motion moves only transform and opacity, at the `--sn-m-*` speeds; no JS-driven layout animation.
+4. Every shade of a colour is the same hue (the token at a lower alpha, or its numbered step).
+5. Button labels never wrap: one or two words, `white-space: nowrap`.
+6. No decorative gradient; a working fade has three or more eased stops.
+7. Codes, refs and IDs in DM Mono (`.sn-code`) so 0 never reads as O; numbers `tabular-nums`.
+8. Overlapping things fade as a group (opacity on the parent).
+9. The selected item changes colour AND weight or mark, with `aria-current` / `aria-pressed`.
+10. Tokens only: no hex, no typed px size, no one-off radius.
+11. The keyboard focus ring stays visible on every control.
+12. Nothing scrolls sideways at 375px.
+13. No light or thin weight below 17px.
+14. Urgency in words ("Due in 2 days"), never only a red dot.
+15. Full-height screens use `svh` / `dvh`, never `vh`.
+16. A shadow on a coloured surface takes that surface's hue (`--m-shadow-tint`).
+17. A pull quote's opening mark hangs outside the text edge (`.sn-hang`).
+
+In the reply (step 9 item 4), add one line: "Polish 17/17", or the numbers not met and why.
+
+## 9 · Check the order, then report
 Before replying, ask yourself: does any block depend on a choice made below it? Is anything the
 user needs right now buried under something they already finished? Fix it.
 
@@ -120,6 +145,7 @@ Reply briefly with:
 2. A table: section → what you can do there.
 3. What's placeholder or unverified.
 4. A line per brief rule from step 0: met, or not yet and why (e.g. a shared piece is missing).
+   Then the polish line from step 8: "Polish 17/17", or the numbers not met and why.
 5. At most 2–3 decisions for the owner, recommendation first. Don't ask what the code or
    `DECISION_LOG.md` already answers.
 

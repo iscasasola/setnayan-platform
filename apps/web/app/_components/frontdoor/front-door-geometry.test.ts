@@ -88,7 +88,7 @@ test('the sticky offsets read the token, never a px literal', () => {
   assert.match(rail, /top:\s*var\(--fd-bar\)/, '.fd-rail top is not the token');
   assert.match(
     rail,
-    /max-height:\s*calc\(100vh - var\(--fd-bar\)\)/,
+    /max-height:\s*calc\(100dvh - var\(--fd-bar\)\)/,
     '.fd-rail max-height is not derived from the token',
   );
 

@@ -130,7 +130,7 @@ test('the rail is clamped in BOTH directions, by the same expression', () => {
   assert.ok(base, '.fd-rail base rule is gone');
   assert.match(
     base,
-    /max-height:\s*calc\(100vh\s*-\s*var\(--fd-bar\)\)/,
+    /max-height:\s*calc\(100dvh\s*-\s*var\(--fd-bar\)\)/,
     'The base `.fd-rail` lost its `max-height`. On a long page the rail would ' +
       'grow to the full document height and stop being a sticky rail at all.',
   );
@@ -139,7 +139,7 @@ test('the rail is clamped in BOTH directions, by the same expression', () => {
   assert.ok(app, "the desktop `.fd[data-chrome='app'] .fd-rail` rule is gone");
   assert.match(
     app,
-    /min-height:\s*calc\(100vh\s*-\s*var\(--fd-bar\)\)/,
+    /min-height:\s*calc\(100dvh\s*-\s*var\(--fd-bar\)\)/,
     'THE RAIL LOST ITS FLOOR. `.fd-body` sizes its row from the tallest item, ' +
       'so without this the rail collapses to the CONTENT height on any short ' +
       'page and the cream + hairline stop partway down the screen — measured ' +

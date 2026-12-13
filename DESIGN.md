@@ -69,3 +69,31 @@ rules. **Nothing here is a ruling.**
 | 9 | `HOUSE_TEMPLATES.md` (10 Nov) is stale against motion, Part I and K1–K5, and has no template for confirm, toast, skeleton, form rows, settings, print or admin. | The 25 house-template boards of 6 Dec (corpus, not yet approved). |
 | 10 | Long-press hold: the token is 350 ms; the 3 Dec multi-select drawing says "about 0.5 s". | 350 ms (`--sn-m-hold`, `duration.hold`). |
 | 11 | "Shop v10" (`spaces_final_screens_2026-11-19.html`) is cited as the public shop page but draws the supplier's own Shop tab. Which drawing is the public shop page? | None named. |
+
+## Polish checklist: 17 rules, checked before `STATUS: ready`
+
+Owner, 13 Dec 2026: these 17 polish rules are part of the template, so every page we build follows them. Each line
+says how the rule reads in this system. **A builder walks all 17 on every changed screen before the hand-over**
+(`.claude/rules/design-and-wiring.md` § E; the redesign prompts in `build-sessions/`). Where a guard holds a rule it is
+named; the rest are checked by eye on the 375 px and 1440 px screenshots. Where the app stands today, and the order to
+fix it: [`audits/design-polish-2026-12-13.md`](audits/design-polish-2026-12-13.md).
+
+| # | Rule | How it applies here |
+|---|---|---|
+| 1 | Fewer alignment lines | One left edge per column. Rows, icons, labels and their numbers share it; spacing only from the 4 · 8 · 12 · 16 · 24 scale (`p-sn-*`, `gap-sn-*`), never a nudge like `ml-[3px]`. A quote's opening mark hangs (rule 17) so the words sit on the edge. |
+| 2 | Meta tags and a preview image | Every public page (`/`, the Event Hub `/[slug]`, the shop `app/v/[slug]`, `/i/[slug]`, the supplier pages) exports `metadata` / `generateMetadata` with its own `title`, `description`, `openGraph.images` and `twitter.card: 'summary_large_image'`. The root layout's brand card is the fallback, not the answer. |
+| 3 | Motion at 24 fps or more | Move only `transform` and `opacity`, timed by the `--sn-m-*` tokens (5 speeds, 2 easings). No JS loop that writes `width`, `height`, `top` or `left` each frame; no `transition-all`. `components/count.tsx` is the one JS-driven number, and it writes text only. |
+| 4 | One hue per colour family | A tint is the same token at a lower alpha (`rgb(var(--color-mulberry) / 0.12)`, `bg-mulberry/10`) or a `color-mix(in srgb, rgb(var(--color-…)) N%, …)` of it, or its numbered step (`--color-mulberry-600`, `-700`). Never a nearby hex picked by eye. |
+| 5 | Buttons on one line | `ActionButton` (`.ab`) already holds `white-space: nowrap`. A label is one or two words; when it does not fit, shorten the word or let `useFitRow` drop to the icon. Never let a button wrap; never add `whitespace-normal` to one. |
+| 6 | Eased gradients | DESIGN rule 1 still bans decorative gradients. A working one (a scrim over a photo, a fade at a scroll edge) uses the `--sn-scrim` token or at least three stops that ease out, fading to the same colour at alpha 0 (`rgb(var(--color-page) / 0)`), never a two-stop ramp across a large area. |
+| 7 | Slashed zeros where 0 and O matter | A code, ref, ID or reference number wears `.sn-code` (DM Mono, the face with a slashed zero, plus `slashed-zero` for its fallback); `<code>`, `<kbd>` and `<samp>` get it for free. `font-mono` (Space Mono) and Hanken draw 0 and O alike: never for an ID. Every amount and count also carries `tabular-nums`. |
+| 8 | Fade overlapping things as a group | Put `opacity` (and its transition) on the parent of an avatar stack, a photo pile or an icon over a badge, never on each child, so the overlap never shows through. |
+| 9 | Highlights stick out | A selected or active item changes at least two things: the accent fill or ink (`--color-mulberry` / `--color-toggle`) and the weight or a check mark, plus `aria-current` / `aria-pressed` / `aria-selected`. A 5 % wash alone is not a highlight. Use `PillSelector`, `PickMenu` and the switch: they already do this. |
+| 10 | Use our design system | Tokens only: `--color-*` by job, `text-sn-*`, `--m-r-*`, `--sn-m-*`, the space scale. **Held by `lint:raw-hex`** (new), `lint:type-scale`, `lint:radius` and `lint:no-card`. |
+| 11 | Keep the focus ring | `app/globals.css` (A11Y-1) draws the house ring on every `:focus-visible`. Never `outline-none` unless the same class string puts a visible one back (`focus-visible:ring-2 focus-visible:ring-mulberry`). **Held by `lint:focus-ring`** (new). |
+| 12 | Nothing scrolls sideways at 375 px | Flex and grid children that hold text get `min-w-0`; widths are `max-w-*`, never a fixed `w-[Npx]` wider than 343 px; long words and links `break-words`. Check: at 375 px `document.documentElement.scrollWidth` is 375. |
+| 13 | No thin small text | Below `text-sn-xl` (17 px) the weight is 400 or more; `font-light`, `font-thin` and `font-extralight` only at `text-sn-3xl` and up. `text-sn-3xs` and `text-sn-2xs` (9, 10) are for badges and micro-labels only, at weight 500+. |
+| 14 | Urgency in words, not only colour | Every warn or danger colour carries words: "Due in 2 days", "Overdue · 3 days", "1 seat left". A dot or a red number alone fails; the colour is the second signal, never the only one. |
+| 15 | Full-height screens use svh or dvh | `min-h-svh` for a floor that must fit with the browser bars showing; `h-dvh` / `100dvh` for a box that follows them. Never `h-screen`, `min-h-screen` or `100vh`. **Held by `lint:full-height`** (new). |
+| 16 | Tint shadows on coloured backgrounds | Shadows stay on floating layers only (DESIGN rule 4). On a coloured surface use `shadow-m-tint` and set `--m-shadow-hue` to the surface's triplet (`[--m-shadow-hue:var(--color-mulberry)]`), never a grey or black shadow. The house shadows are already warm, not grey. |
+| 17 | Hang the quote marks | Wrap a pull quote's opening mark in `<span className="sn-hang">“</span>` so the words, not the mark, sit on the text edge (`PinnedReviewCard` is the example). |

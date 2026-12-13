@@ -1,0 +1,45 @@
+# lint:full-height baseline — per file, a `vh` full-height (`h-screen`, `min-h-screen`, `100vh`)
+# Phase 4 of the consolidation plan (owner, 8 Dec 2026): a ratchet at the day it was switched on.
+# GENERATED — never hand-edit:
+#   node apps/web/scripts/lint-full-height.mjs --update-baseline
+# A RATCHET: a count may fall, never rise; a file not listed may hold none.
+# 39 files · 49 uses
+1 apps/web/app/_components/home/home-reskin.css
+1 apps/web/app/_components/reconnecting.tsx
+2 apps/web/app/(shell)/for-coordinators/page.tsx
+1 apps/web/app/(shell)/pricing/page.tsx
+1 apps/web/app/[slug]/_components/editorial/editorial-content.tsx
+1 apps/web/app/[slug]/avatar/page.tsx
+1 apps/web/app/[slug]/error.tsx
+1 apps/web/app/[slug]/not-found.tsx
+3 apps/web/app/[slug]/venue/page.tsx
+2 apps/web/app/admin/ugat/_components/ugat-console.css
+1 apps/web/app/dashboard/[eventId]/guests/_components/guests-screen.module.css
+1 apps/web/app/dashboard/[eventId]/launch/_components/stage-panel/camera-page.tsx
+1 apps/web/app/dashboard/[eventId]/layout.tsx
+1 apps/web/app/dashboard/[eventId]/manpower/page.tsx
+1 apps/web/app/dashboard/[eventId]/studio/papic/crew/poster/page.tsx
+1 apps/web/app/error.tsx
+1 apps/web/app/global-error.tsx
+1 apps/web/app/join/crew/[token]/_components/crew-screens.tsx
+1 apps/web/app/join/crew/[token]/loading.tsx
+1 apps/web/app/live/page.tsx
+1 apps/web/app/live/screen/page.tsx
+2 apps/web/app/live/screen/screen-stage.tsx
+1 apps/web/app/not-found.tsx
+1 apps/web/app/onboarding/[type]/_components/generic-onboarding.tsx
+1 apps/web/app/onboarding/wedding/_styles/onboarding-desktop.css
+2 apps/web/app/onboarding/wedding/_styles/onboarding.css
+1 apps/web/app/panood/cam/[token]/_components/panood-camera-publish.tsx
+1 apps/web/app/panood/demo/[token]/page.tsx
+1 apps/web/app/papic/decorate/_components/kwento-decorator.tsx
+1 apps/web/app/papic/decorate/loading.tsx
+1 apps/web/app/papic/demo/[token]/page.tsx
+3 apps/web/app/papic/guest/_components/papic-guest-capture.tsx
+1 apps/web/app/papic/pool/loading.tsx
+1 apps/web/app/papic/pool/page.tsx
+1 apps/web/app/wall/[eventId]/_components/wall-claim.tsx
+2 apps/web/app/wall/[eventId]/_components/wall-projection.tsx
+1 apps/web/app/wall/[eventId]/loading.tsx
+2 apps/web/app/wall/[eventId]/page.tsx
+1 apps/web/lib/guest-did-not-load.ts

@@ -360,9 +360,9 @@ test('the launch-critical journey', async ({ browser }) => {
   }, ['A · Host']);
 
   await walk.step('B · Event Hub', 'Change the draft — a new note to guests', () => host, async (check) => {
-    // The Maker's own door to the note (`launch?open=special-message`, the forward the old website/special-message
-    // page took): the ONE special-message editor, drafted, saving as it is typed.
-    await host.goto(`${BASE}${eventUrl}/launch?open=special-message`);
+    // The Maker's Details item for the note (`detailsItemHref(…, 'special-message')`): the ONE special-message editor,
+    // drafted, saving as it is typed.
+    await host.goto(`${BASE}${eventUrl}/launch?tool=details&item=special-message`);
     await expect(host.locator('[data-maker-shell]:visible').first()).toBeVisible({ timeout: 45_000 });
     await skipTour(host);
     const box = host.locator('textarea[data-same-field="special_message"]:visible').first();

@@ -55,7 +55,8 @@ test('the embedded frame is only the card — no page around it', () => {
 });
 
 test('every small-card state goes through the frame, not its own <main>', () => {
-  for (const heading of ['Before you start shooting', 'Camera unavailable', 'We need your camera']) {
+  // The terms card (one short card since 13 Dec 2026) is found by its mark; the other two by their headings.
+  for (const heading of ['data-camera-terms=""', 'Camera unavailable', 'We need your camera']) {
     const h = CAMERA.indexOf(heading);
     assert.ok(h >= 0, `precondition: found "${heading}"`);
     const ret = CAMERA.lastIndexOf('return (', h);

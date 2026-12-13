@@ -4,10 +4,17 @@
  *   "should be a pop up on their first click on the camera"
  *   "not a static widget on event hub"
  *
- * Three properties, each executed against the source:
+ * ⚖ AMENDED 13 Dec 2026 (owner, after a real bridal shower: "there are so many
+ * steps before we can access the camera … Too many buttons to press"): the
+ * face step NO LONGER pops when the terms are accepted. One press opens the
+ * camera; the face step starts only from the in-camera chip (or Me → Face
+ * tagging), and the chip's ✕ is remembered on the phone.
+ *
+ * Properties, each executed against the source:
  *   1. no guest page mounts the face card as a static block;
- *   2. the camera opens it ONCE, right after its terms are accepted;
- *   3. it stays SKIPPABLE and is never a condition of the camera — biometric
+ *   2. accepting the terms opens the camera, not the face step;
+ *   3. the face step opens only from the chip, for a guest who still needs it;
+ *   4. it stays SKIPPABLE and is never a condition of the camera — biometric
  *      consent under RA 10173 must be freely given.
  */
 import { test } from 'node:test';
@@ -47,28 +54,24 @@ test('no guest page mounts the face card as a static block', () => {
   assert.match(read(ROW), /\{camera \? \(\s*<DayOfFaceEnroll/, 'Me’s face row mounts the face screen without a tap');
 });
 
-test('the camera opens the face step once, right after its terms are accepted', () => {
+test('accepting the terms opens the camera — the face step does not pop in between', () => {
   const src = read(CAMERA);
-  const accepted = src.indexOf('setAccepted(true)');
-  assert.ok(accepted > 0, 'precondition: found the terms acceptance');
-  // Bounded by the NEXT statement block (`} catch`), not a character count: the
-  // shared stripper blanks comments to whitespace, so a fixed-width window
-  // lands in the blank where the explanation used to be.
-  const end = src.indexOf('} catch', accepted);
-  assert.ok(end > accepted, 'precondition: found the end of the accept block');
-  const after = src.slice(accepted, end);
-  assert.match(
-    after,
-    /if \(needsFaceEnroll && !enrolled\) setEnrolling\(true\)/,
-    'the face step opens on the first click, and only for a guest who still needs it',
-  );
+  const start = src.indexOf('const acceptTerms = useCallback(');
+  assert.ok(start > 0, 'precondition: found the terms acceptance');
+  const body = src.slice(start, src.indexOf('}, [acceptBusy', start));
+  assert.match(body, /setAccepted\(true\)/, 'precondition: the press records the terms');
+  assert.doesNotMatch(body, /setEnrolling\(true\)/, 'the face step pops again between the press and the camera');
 });
 
-test('the terms land FIRST — the face step is never a condition of the camera', () => {
+test('the face step opens only from the in-camera chip, for a guest who still needs it; its ✕ is remembered', () => {
   const src = read(CAMERA);
-  const accepted = src.indexOf('setAccepted(true)');
-  const enrolling = src.indexOf('setEnrolling(true)', accepted);
-  assert.ok(accepted > 0 && enrolling > accepted, 'acceptance is recorded before the face step opens');
+  const opens = [...src.matchAll(/setEnrolling\(true\)/g)].map((m) => m.index!);
+  assert.equal(opens.length, 1, 'the face step opens from somewhere other than the chip');
+  const chip = src.lastIndexOf('{needsFaceEnroll && !enrolled && !promptDismissed ? (', opens[0]);
+  assert.ok(chip > 0 && opens[0] - chip < 600, 'the one way into the face step is not the chip');
+  assert.match(src, /papic:face-chip-dismissed:\$\{eventId\}/, 'the chip’s ✕ is not remembered per event');
+  assert.match(src, /localStorage\.setItem\(faceChipDismissedKey\(eventId\), '1'\)/, 'the chip’s ✕ is forgotten on the next visit');
+  assert.match(src, /onClick=\{dismissFaceChip\}/, 'the chip’s ✕ does not use the remembered dismissal');
 });
 
 test('the camera’s face step stays skippable', () => {

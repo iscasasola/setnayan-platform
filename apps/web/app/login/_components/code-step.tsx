@@ -37,7 +37,7 @@ export const LOST_PHONE_HELP_HREF = `${routes.help.index()}?topic=other&subject=
 const PASSKEYS_ON = passkeysOn();
 const UseFaceIdInstead = dynamic(() => import('./use-face-id-instead').then((m) => m.UseFaceIdInstead), { ssr: false });
 
-type Load = { state: 'loading' } | { state: 'failed' } | { state: 'ready'; factorId: string };
+type Load = { state: 'loading' } | { state: 'failed' } | { state: 'ready'; factorIds: string[] };
 type Backups = 'unknown' | 'some' | 'none';
 
 export function CodeStep({
@@ -73,12 +73,12 @@ export function CodeStep({
     }
     // A list that WAS read and holds no authenticator: nothing is owed (the server's own check had failed, and this
     // one answered). Go on rather than hold a person at a code they could never type.
-    const factor = f.totp[0];
-    if (!factor) {
+    if (f.totp.length === 0) {
       done.current();
       return;
     }
-    setLoad({ state: 'ready', factorId: factor.id });
+    // Every authenticator of the account: a code from the iPad works as well as one from the iPhone.
+    setLoad({ state: 'ready', factorIds: f.totp.map((t) => t.id) });
   }, [api]);
 
   useEffect(() => {
@@ -90,7 +90,7 @@ export function CodeStep({
       if (load.state !== 'ready' || busy || !isSixDigits(digits)) return;
       setBusy(true);
       setOutcome(null);
-      const r = await api.verify(load.factorId, digits);
+      const r = await api.verifyAny(load.factorIds, digits);
       setBusy(false);
       if (r === 'ok') done.current();
       else setOutcome(r);

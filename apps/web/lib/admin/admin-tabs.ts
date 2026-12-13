@@ -383,7 +383,7 @@ export const ADMIN_AVATAR_ROWS: readonly AdminAvatarRow[] = [
   { key: 'admin-log', label: 'Admin log', href: '/admin/admin-log', slice: 'admin-team-areas-levels' },
   {
     key: 'secrets',
-    label: 'Secrets & integrations',
+    label: 'Maintenance & integrations',
     href: '/admin/secrets',
     match: ['/admin/secrets', '/admin/integrations'],
   },

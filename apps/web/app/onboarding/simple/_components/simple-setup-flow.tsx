@@ -144,7 +144,9 @@ function Paced({ view, steps, finish, label, marketplace, dateExempt = false }: 
           onName={setName}
           where={answers.whereText}
           onWhere={(v) => setAnswers((a) => ({ ...a, whereText: v, where: v.trim() ? 'place' : null }))}
-          when={only ? { value: when, onChange: setWhen, dateExempt } : null}
+          // 📅 "When is it?" for every preset (Phase 8 Q16, owner 8 Dec 2026): optional only on the Simple shape. With
+          // more rows on there is no date screen after this one, so here it is required (Continue checks it).
+          when={{ value: when, onChange: setWhen, dateExempt, required: !only }}
           preset={preset}
           onPreset={(p) => {
             setPreset(p);

@@ -366,7 +366,7 @@ test('the doorway facts come from the destinations own readers', () => {
       'stand there — the same function, client and filter /pabuya uses',
   );
   assert.ok(
-    LOADERS.includes('guestsMaySeeSeatsFor(admin, eventId)'),
+    LOADERS.includes('seatRuleAndRoomFor(admin, eventId)'), // `guestsMaySeeSeatsFor`'s own read, with the room row (#9046 C4)
     'the 3D door stopped asking the one seat rule (the day, or shown early)',
   );
   assert.ok(

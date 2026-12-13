@@ -1,0 +1,16 @@
+/*
+ * 📱 IN THE APP THE HUB'S TWO BARS DRAW NO BACKDROP BLUR (guest Hub bar lag, 13 Dec 2026: the owner's lag on the
+ * cale-ice Hub was in the iOS app, a WKWebView). A `backdrop-filter` re-reads and re-blurs everything under a fixed bar
+ * on every frame that moves under it, and every tab jump moves a whole screen under both bars. Both bars are already
+ * 95 % cream (`bg-cream/95`), so the blur showed almost nothing: in the app they are simply that cream. The web keeps
+ * its blur. The app is told apart by the one existing mark, `html[data-store-shell]` (lib/store-shell.ts).
+ *
+ * Its own sheet, loaded by `app/[slug]/layout.tsx` only: globals.css sits at its ceiling
+ * (lib/the-stylesheet-stays-in-budget.test.ts — "put surface-only rules in that surface's own CSS file").
+ * Held by lib/no-has-rule-watches-every-class.test.ts (3).
+ */
+html[data-store-shell] nav[aria-label='Site sections'],
+html[data-store-shell] [data-sticky-top] {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}

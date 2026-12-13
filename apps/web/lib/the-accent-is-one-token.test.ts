@@ -267,7 +267,7 @@ test('(3) one line makes it blue — every template’s "on" colour resolves to 
   // The thumb's pulse ring copies the thumb (no colour of its own).
   assert.match(CSS, /\.sn-pill-thumb::after \{[^}]*background: inherit;/);
   // A track whose faces still paint their own accent (the Maker's, above) keeps an accent thumb — from the token.
-  const makerThumb = /:has\(> \[class~='aria-pressed:bg-sn-accent'\]\) > \.sn-pill-thumb \{\s*background-color: ([^;]+);/.exec(CSS)?.[1] ?? '';
+  const makerThumb = /:has\(> \.aria-pressed\\:bg-sn-accent\) > \.sn-pill-thumb \{\s*background-color: ([^;]+);/.exec(CSS)?.[1] ?? '';
   assert.equal(resolve(makerThumb, blueVars), `rgb(${BLUE})`, 'the thumb under an accent face does not follow the accent');
   // The white thumb does not move with the swap: it is not the accent.
   for (const cls of [...P.pillSegClass(true).split(' '), ...T.PILL_THUMB_CLASS.split(' ')]) assert.equal(paints(cls, blueVars), null, `a pill selector still paints the accent (${cls})`);

@@ -136,11 +136,11 @@ test('6 · a bad shape or a refused token adopts nothing and writes no session',
   assert.deepEqual(written.filter((c) => c.name.startsWith(KEY) && c.value), []);
 });
 
-test('7 · the Apple sheet sends its session to the marker action, and the action adopts it', () => {
+test('7 · the Apple sheet sends its session to /auth/native-session, and the minter adopts it', () => {
   const sheet = stripComments(readFileSync(join(process.cwd(), 'lib/native-oauth.ts'), 'utf8'));
   assert.match(sheet, /const \{ data: signedIn, error \} = await supabase\.auth\.signInWithIdToken\(/);
-  assert.match(sheet, /issueNativeLandingMarker\(\{ appleAuthorizationCode, session \}\)/);
-  const action = stripComments(readFileSync(join(process.cwd(), 'app/auth/native-marker-action.ts'), 'utf8'));
+  assert.match(sheet, /await mintNativeMarker\(\{ appleAuthorizationCode, session \}\)/);
+  const action = stripComments(readFileSync(join(process.cwd(), 'lib/native-landing.server.ts'), 'utf8'));
   const adopt = action.indexOf('adoptSessionAsServerCookies((await createClient()).auth, input.session)');
   assert.ok(adopt > 0, 'the marker action must adopt input.session');
   assert.ok(adopt < action.indexOf('jar.set(NATIVE_LANDING_COOKIE'), 'before the marker is minted');

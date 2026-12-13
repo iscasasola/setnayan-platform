@@ -9964,7 +9964,6 @@
     },
     "/dashboard/[eventId]/guests/invite": {
       "files": [
-        "dashboard/[eventId]/guests/invite/_components/invite-link.tsx",
         "dashboard/[eventId]/guests/invite/_components/invite-panel.tsx",
         "dashboard/[eventId]/guests/invite/_components/regenerate-qr-button.tsx",
         "dashboard/[eventId]/guests/invite/_components/share-link-panel.tsx",
@@ -9985,9 +9984,7 @@
         "ActionButton",
         "CopyButton",
         "GuestSetupRows",
-        "InviteLink",
         "Link",
-        "QrActions",
         "RegenerateInviteQrResult",
         "RegenerateQrButton",
         "ShareLinkPanel"

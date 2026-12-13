@@ -155,6 +155,8 @@ app's own Apple sheet keeps working.
    - **Client IDs:** must list BOTH the Services ID (web) and `com.setnayan.app` (the iPhone app's sheet), comma-separated.
    - **Save**.
 5. Put a reminder in your calendar **a week before** the date the script printed. Repeat steps 3–4 then.
+   The date is also kept in the repo, in `apps/web/lib/ops-dates.ts` (today's secret: **2027-06-11**). CI turns red
+   from 14 days before it, with these steps in the message. After renewing, the controller sets the new date there.
 6. While you are in Apple Developer, check the Services ID → **Sign in with Apple** → **Configure**: the domain
    `njrupjnvkjkitfctetvi.supabase.co` and the Return URL `https://njrupjnvkjkitfctetvi.supabase.co/auth/v1/callback`.
 7. And in Supabase → **Authentication** → **URL Configuration** → **Redirect URLs**: `https://www.setnayan.com/auth/callback**`

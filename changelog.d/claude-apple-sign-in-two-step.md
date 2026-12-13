@@ -23,3 +23,4 @@ SPEC IMPACT: None.
 - **A sign-in that already worked goes on instead of showing an error.** For example, the callback visited twice with a spent code. Only a sign-in from the last few minutes counts, so a different account already on the device is never taken for this one.
 - **`scripts/apple-client-secret.mjs`:** the owner makes Apple's client secret locally from the `.p8` key (ES256 JWT, at most 180 days; nothing is sent anywhere). The owner doc gains **Part E**: the exact Apple Developer and Supabase steps, and a calendar reminder.
 - 🔒 `lib/oauth-failure.test.ts` (with neutralisation cases).
+- **The Apple secret can't run out unnoticed again.** The owner renewed it on 13 Dec 2026 (key `327N5SP3F7`, Services ID `com.setnayan.web`). Its last good day, **2027-06-11**, is kept in `lib/ops-dates.ts`. `lib/ops-dates.test.ts` turns CI red from 14 days before, with the renewal steps in its message; it is quiet until then.

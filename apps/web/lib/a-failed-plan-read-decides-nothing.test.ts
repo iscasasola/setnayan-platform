@@ -111,11 +111,15 @@ test('L-08 · /live: screens, recent photos, FaceBlock and blur-ready counts are
 
 test('L-08 · Live Watch: an unread order offers no buy press; an unread price says "Couldn\'t read"', () => {
   const src = read(`${D}/studio/live-studio-control/page.tsx`);
-  const unread = src.indexOf('{stateCtx.ordersUnread ? (');
-  const buy = src.indexOf('label="Add Live Watch"');
+  // Phase 8 (the 16 Nov card, owner Q35): the one button is Try again and the price cell says "Couldn't read".
+  const unread = src.indexOf('stateCtx.ordersUnread || priceUnread');
+  const buy = src.indexOf('label="Unlock Live Watch"');
   assert.ok(unread > 0 && buy > unread, 'the plan-unread branch must come before the buy press');
-  assert.match(src.slice(unread, buy), /<p>\{PLAN_UNREAD\}<\/p>\s*<TryAgain \/>/);
-  assert.match(src, /caption: skuRead\.readFailed \? 'Couldn’t read' : 'per event'/);
+  const branch = src.slice(unread, buy);
+  assert.match(branch, /action = <TryAgain main \/>;/);
+  assert.match(branch, /cardPrice = 'Couldn’t read';/);
+  assert.match(branch, /\{stateCtx\.ordersUnread \? PLAN_UNREAD :/);
+  assert.match(src, /const priceLabel = sku \? formatPhp\(sku\.price_php\) : 'Couldn’t read';/);
 });
 
 test('E-13 · Our story: an unread plan draws no "trying" and no free count — only the plan line', () => {

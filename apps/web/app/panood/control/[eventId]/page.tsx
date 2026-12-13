@@ -52,7 +52,9 @@ import { resolveBroadcastWindow } from '@/lib/live-studio-window-server';
 import { turnConfigured } from '@/lib/turn';
 import {
   liveStudioPoolOnly,
+  mayBroadcastOnSharedChannel,
   poolOnlyConnectNotice,
+  POOL_CHANNEL_SHARED_STRIKE_NOTICE,
 } from '@/lib/live-studio-pool-only';
 import { eventSkuActive } from '@/lib/entitlements';
 import { fetchEventRecordings } from '@/lib/live-studio-recordings';
@@ -113,6 +115,10 @@ import { CameraFeedsProvider, ChannelVideo } from './_components/camera-feeds';
 import { ProgramBridgeHost } from './_components/program-bridge';
 import { DesktopEncoderHost } from './_components/desktop-encoder-host';
 import { SetupSheet } from './_components/setup-sheet';
+import { YoutubeDisconnect } from '@/app/_components/live-studio/youtube-disconnect';
+import { HostedChannelUpsell } from '@/app/_components/live-studio/hosted-channel-upsell';
+import { getCustomerSkuPriceLabel } from '@/lib/v2-catalog';
+import { fetchPlatformSettings } from '@/lib/platform-settings';
 import { VenueScreensSection } from './_components/venue-screens-section';
 import { fetchPanoodScreens, PANOOD_SCREEN_PAIR_PATH, type PanoodScreenRow } from '@/lib/panood-screens';
 import { ViewportLock } from './_components/viewport-lock';
@@ -398,6 +404,18 @@ export default async function LiveStudioControlPage({ params, searchParams }: Pr
   // would have handed them the channel.
   const ent = await eventEntitlementClient(eventId);
   const ownsHostedChannel = await eventSkuActive(ent, eventId, LIVE_STUDIO_HOSTED_CHANNEL_SKU);
+  // 🧭 THE HOSTED-CHANNEL ADD-ON IS SOLD HERE NOW (Phase 8, owner Q35, 8 Dec 2026): the Live Watch page keeps one
+  // button, and the channel step is where a host decides whose channel the broadcast goes to. Never in the store
+  // shell (a web purchase). `getCustomerSkuPriceLabel` filters on is_active, so a retired add-on is never offered.
+  const [hostedChannelSku, hostedChannelOnSale, hostedChannelSettings] = appleIap
+    ? [null, false, null]
+    : await Promise.all([
+        formatV2Sku(LIVE_STUDIO_HOSTED_CHANNEL_SKU).catch(() => null),
+        getCustomerSkuPriceLabel(LIVE_STUDIO_HOSTED_CHANNEL_SKU)
+          .then((label) => label !== null)
+          .catch(() => false),
+        fetchPlatformSettings(supabase).catch(() => null),
+      ]);
 
   // ── Camera channels (control-plane; RLS scopes to the host's own event).
   // Refused, the operator sees NO camera zones — identical to an event that has
@@ -1709,6 +1727,25 @@ export default async function LiveStudioControlPage({ params, searchParams }: Pr
             Connect YouTube
           </a>
         )}
+        {/* The way OUT, beside the way in (Phase 8, owner Q35): the same form the Live Watch page carries. */}
+        {youtubeGrant && !appleIap ? <YoutubeDisconnect eventId={eventId} /> : null}
+        {/* 🚨 THE SHARED-CHANNEL RISK reaches the host where the channel is chosen, gated on the SAME predicate the
+            pool claim uses, so the words and the behaviour cannot drift apart. */}
+        {mayBroadcastOnSharedChannel(ownsHostedChannel) ? (
+          <p className="max-w-prose text-sm text-ink/80">
+            {POOL_CHANNEL_SHARED_STRIKE_NOTICE}
+          </p>
+        ) : null}
+        {hostedChannelSettings ? (
+          <HostedChannelUpsell
+            eventId={eventId}
+            owns={ownsHostedChannel}
+            onSale={hostedChannelOnSale}
+            priceLabel={hostedChannelSku ? formatPhp(hostedChannelSku.price_php) : '—'}
+            priceCentavos={hostedChannelSku?.price_centavos ?? 0}
+            settings={hostedChannelSettings}
+          />
+        ) : null}
       </section>
 
       {/* Encoder details — only while a broadcast is up. The transport above owns

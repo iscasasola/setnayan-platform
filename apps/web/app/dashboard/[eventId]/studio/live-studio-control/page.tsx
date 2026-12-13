@@ -1,45 +1,27 @@
+import type { ReactNode } from 'react';
 import { eventRowOnce } from '@/lib/event-row-once';
 import { getCurrentUser } from '@/lib/auth';
 import { eventEntitlementClient, viewerHostsThisEvent } from '@/lib/event-entitlement-client.server';
 import Link from 'next/link';
 import { studioHubHref } from '@/lib/studio-hub';
 import { notFound, redirect } from 'next/navigation';
-import {
-  Video,
-  ArrowRight,
-  AlertCircle,
-  CheckCircle2,
-  ExternalLink,
-  Lock,
-  Tv,
-  Unlink2,
-  Plus,
-} from 'lucide-react';
+import { AlertCircle, ArrowLeft, CheckCircle2, LockOpen, Unlink2 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { formatPhp } from '@/lib/orders';
-import { AppStoreLayout, type PlanRow, type StatTile } from '@/app/_components/app-store/layout';
 import { AddOnStateCta, statusPillForState } from '@/app/_components/app-store/state-cta';
-import { ChoosePlanSheet, type ChoosePlanSheetProps } from '@/app/_components/app-store/choose-plan-sheet';
-import { SubmitButton } from '@/app/_components/submit-button';
-import { fetchAddOnStats } from '@/lib/add-on-stats';
+import { LockCard } from '@/app/_components/lock/lock-card';
+import { YoutubeDisconnect } from '@/app/_components/live-studio/youtube-disconnect';
 import { ReadRefusedNotice } from '@/app/dashboard/[eventId]/_components/read-refused-notice';
 import { resolveAddOnState } from '@/lib/add-on-state';
 import { fetchPlatformSettings } from '@/lib/platform-settings';
-import { formatV2Sku, readV2Sku } from '@/lib/v2/sku-catalog-v2';
+import { readV2Sku } from '@/lib/v2/sku-catalog-v2';
 import { PLAN_UNREAD } from '@/lib/plan-unread';
 import { TryAgain } from '@/app/_components/states/try-again';
-import { getCustomerSkuPriceLabel } from '@/lib/v2-catalog';
 import { liveStudioRoamEnabled } from '@/lib/live-studio-roam';
 import { liveStudioControlPath, LIVE_STUDIO_HOSTED_CHANNEL_SKU } from '@/lib/live-studio-control';
-import { getYoutubeOAuthConfig } from '@/lib/panood-youtube';
 import { eventSkuActive } from '@/lib/entitlements';
-import {
-  liveStudioPoolOnly,
-  mayBroadcastOnSharedChannel,
-  poolOnlyConnectNotice,
-  POOL_CHANNEL_SHARED_STRIKE_NOTICE,
-} from '@/lib/live-studio-pool-only';
+import { poolOnlyConnectNotice } from '@/lib/live-studio-pool-only';
 import {
   ENCODER_BUY_NOTICE,
   LEAD_TIME_NOTICE,
@@ -47,9 +29,7 @@ import {
   YOUTUBE_READY_NOTICE,
 } from '@/lib/live-studio-readiness';
 import { setYoutubeLiveReadyAck } from './actions';
-import { formatCount } from '@/lib/format-number';
 
-import { InfoTip } from '@/app/_components/info-tip';
 import { ActionButton } from '@/components/action-button';
 import { routes } from '@/lib/routes';
 import { isStoreShellRequest } from '@/lib/request-platform';
@@ -153,23 +133,13 @@ export default async function LiveStudioPage({ params, searchParams }: Props) {
   // So it lives here now: the surface the SURVIVING Live Studio tile opens, which
   // cannot be retired without retiring the product. RLS scopes oauth_grants by
   // event_id IN current_event_ids(), so the user-session client is the right reader.
-  const [oauthConfig, { data: grantRaw, error: grantRawError }] = await Promise.all([
-    getYoutubeOAuthConfig(),
-    supabase
-      .from('oauth_grants')
-      .select('external_account_id, external_account_display, granted_at')
-      .eq('event_id', eventId)
-      .eq('provider', 'youtube')
-      .is('revoked_at', null)
-      .maybeSingle(),
-  ]);
-  if (grantRawError) {
-    logQueryError('LiveStudioControlPage.grantRaw', grantRawError, { event_id: eventId }, 'graceful_degrade');
-  }
-  const oauthReady = oauthConfig.ready;
-  const youtubeGrant = (grantRaw ?? null) as YoutubeGrant | null;
-  // L-08 (final check): a refused grant read is not "not connected" — the panel would offer Connect again.
-  const grantUnread = Boolean(grantRawError);
+  const grantRead = supabase
+    .from('oauth_grants')
+    .select('external_account_id, external_account_display, granted_at')
+    .eq('event_id', eventId)
+    .eq('provider', 'youtube')
+    .is('revoked_at', null)
+    .maybeSingle();
 
   // ⭐ WAVE 8: the controller moved out of /dashboard (chrome-less, § 4g) — resolve
   // it through the shared helper so this doorway can never point at the old URL.
@@ -181,41 +151,35 @@ export default async function LiveStudioPage({ params, searchParams }: Props) {
   // the server gate (checkoutPoolChannel → eventHoldsHostedChannel) decides.
   const ent = await eventEntitlementClient(eventId);
 
-  const [stats, stateCtx, settings, skuRead, hostedChannelSku, ownsHostedChannel, hostedChannelOnSale] =
-    await Promise.all([
-      fetchAddOnStats(supabase, FEATURE_KEY),
-      resolveAddOnState(ent, eventId, FEATURE_KEY, 'couple', controllerHref),
-      fetchPlatformSettings(supabase),
-      readV2Sku(LIVE_STUDIO_SKU_CODE).catch(() => ({ record: null, readFailed: true })),
-      formatV2Sku(LIVE_STUDIO_HOSTED_CHANNEL_SKU).catch(() => null),
-      // ⭐ Does this event own the OPTIONAL hosted-channel add-on (owner ruling
-      // 2026-09-02)? Read directly via eventSkuActive — NOT via ADD_ON_SKU_MAP /
-      // resolveAddOnState, which drive whether the MULTICAM controller unlocks.
-      // This entitlement decides WHICH CHANNEL NOTICE renders below, nothing else.
-      eventSkuActive(ent, eventId, LIVE_STUDIO_HOSTED_CHANNEL_SKU),
-      // ⭐ LS6 (2026-09-02): is the add-on itself still ON SALE? `formatV2Sku` above
-      // does NOT filter on is_active (it exists so an already-owning couple's
-      // catalog miss only blanks a label, never their access), so it alone cannot
-      // tell a retired row from a live one. `getCustomerSkuPriceLabel` DOES filter
-      // on is_active (its own docblock: "Returns null when the row is unreadable /
-      // inactive") — reused here purely as that boolean, not for its formatted
-      // string. Without this, a couple could open the "Add hosted channel" sheet on
-      // a SKU the admin turned off and be refused only at checkout (the generic
-      // retirement guard in checkout/actions.ts) — a buy button that renders as if
-      // it works and quietly does not, the exact pattern this codebase has shipped
-      // and fixed before.
-      getCustomerSkuPriceLabel(LIVE_STUDIO_HOSTED_CHANNEL_SKU).then((label) => label !== null),
-    ]);
+  const [{ data: grantRaw, error: grantRawError }, stateCtx, settings, skuRead, ownsHostedChannel] = await Promise.all([
+    grantRead,
+    resolveAddOnState(ent, eventId, FEATURE_KEY, 'couple', controllerHref),
+    fetchPlatformSettings(supabase),
+    readV2Sku(LIVE_STUDIO_SKU_CODE).catch(() => ({ record: null, readFailed: true })),
+    // ⭐ Does this event own the OPTIONAL hosted-channel add-on (owner ruling 2026-09-02)? Read directly via
+    // eventSkuActive, NOT via ADD_ON_SKU_MAP / resolveAddOnState, which drive whether the MULTICAM controller
+    // unlocks. It decides which words the `pool_only` landing notice says, nothing else. The add-on itself is sold
+    // in the control room's channel step now (Phase 8, owner Q35).
+    eventSkuActive(ent, eventId, LIVE_STUDIO_HOSTED_CHANNEL_SKU),
+  ]);
+  if (grantRawError) {
+    logQueryError('LiveStudioControlPage.grantRaw', grantRawError, { event_id: eventId }, 'graceful_degrade');
+  }
+  const youtubeGrant = (grantRaw ?? null) as YoutubeGrant | null;
+  // L-08 (final check): a refused grant read is not "not connected" — it says it could not check.
+  const grantUnread = Boolean(grantRawError);
 
   // Live catalog price (display only; the charge is re-resolved server-side from
   // LIVE_STUDIO_SKU_CODE in submitOrderAction, so a catalog miss only blanks the label).
   const sku = skuRead.record;
   const centavos = sku?.price_centavos ?? 0;
-  const priceLabel = sku ? formatPhp(sku.price_php) : '—';
-  const hostedChannelCentavos = hostedChannelSku?.price_centavos ?? 0;
-  const hostedChannelPriceLabel = hostedChannelSku ? formatPhp(hostedChannelSku.price_php) : '—';
+  const priceLabel = sku ? formatPhp(sku.price_php) : 'Couldn’t read';
 
-  const planRow: PlanRow = {
+  // 🃏 THE 16 NOV CARD (Phase 8, board 6 · owner Q35, 8 Dec 2026): ONE filled button, "Unlock Live Watch", with the
+  // catalogue price beside it. The free single-camera go-live stays as a quiet line under it (the price page promises
+  // it), and the channel controls moved into the control room's channel step. The one choose-plan sheet below is the
+  // store-shell way to buy; on the web the button opens Event services with Live Watch ticked (one place to buy).
+  const planRow = {
     name: 'Live Watch',
     scope:
       'Everything unlocks for one event. Name multiple cameras across your angles, rooms, and venues; cut whichever one you want onto your directed Main Stage with a tap, and let remote guests pick their own view and switch live. Cameras join as phones via the event QR (no install, no per-camera fee).',
@@ -223,144 +187,108 @@ export default async function LiveStudioPage({ params, searchParams }: Props) {
     unit: '',
     badge: 'Per event',
   };
+  const storeShell = await isStoreShellRequest();
+  const priceUnread = !sku;
+  const goLiveFree = (
+    <>
+      <Link href={controllerHref} className="underline underline-offset-2 hover:text-ink" data-live-go-free="">
+        Go live with one camera
+      </Link>{' '}
+      — included
+    </>
+  );
 
-  const stats4: StatTile[] = [
-    {
-      eyebrow: 'Rating',
-      value: stats.avgRating === null ? '—' : stats.avgRating.toFixed(1),
-      starFill: stats.avgRating ?? 0,
-      caption: stats.readFailed
-        ? 'Couldn’t read'
-        : stats.reviewCount === 0
-          ? 'No reviews yet'
-          : `${formatCount(stats.reviewCount)} review${stats.reviewCount === 1 ? '' : 's'}`,
-    },
-    {
-      eyebrow: 'Purchased',
-      value: stats.paidOrderCount === 0 ? '—' : stats.paidOrderCount.toLocaleString('en-PH'),
-      caption: stats.readFailed
-        ? 'Couldn’t read'
-        : stats.paidOrderCount === 0
-          ? 'Be one of the first'
-          : `${formatCount(stats.eventsWithFeature)} event${stats.eventsWithFeature === 1 ? '' : 's'}`,
-    },
-    {
-      eyebrow: 'Cameras',
-      value: 'Multi',
-      caption: 'Cut + guest-pick',
-    },
-    {
-      eyebrow: 'Pricing',
-      value: priceLabel,
-      // L-08: a refused catalogue read says so, never a bare "—" that reads as no price.
-      caption: skuRead.readFailed ? 'Couldn’t read' : 'per event',
-    },
-  ];
-
-  // One controller shared by free + paid (owner 2026-07-25): a host who hasn't
-  // bought Live Studio can still OPEN the controller and go live free with a single
-  // camera — the multi-camera extras simply show locked there.
-  //
-  // L8 (2026-09-02): for a non-owned host this doorway used to lead with the
-  // ₱3,000 buy button and demote the free path to a plain text link beneath it —
-  // at odds with the Wave 3 lock (§ 4d) that "seeing the cameras actually working
-  // IS the conversion mechanism". So for any non-owned state the free controller
-  // link now renders FIRST and at the same button weight as the buy CTA — order
-  // and weight only; the price and the buy button are unchanged. When owned
-  // ('launch'), the primary CTA already opens the controller, so nothing else
-  // renders.
-  const cta = (
-    <div className="space-y-2">
-      {stateCtx.state !== 'launch' ? (
-        <Link
-          href={controllerHref}
-          className="ab ab-neutral"
-        >
-          Go live with one camera — included
-          <ArrowRight aria-hidden className="h-4 w-4" strokeWidth={1.75} />
-        </Link>
-      ) : null}
-      {/* 🛒 One place to buy (owner 2026-11-23): on the web, Add opens Event services with Live Watch ticked — the one
-          cart and the one pay page. Every other state (open, verifying, blocked, expired) is the shipped control. */}
-      {/* L-08 (owner ruling, final check Add 45): a refused orders read is "we couldn't check your plan" with a
-          retry — no buy press is offered to a couple who may already own Live Watch. */}
-      {stateCtx.ordersUnread ? (
-        <div role="status" data-plan-unread="" className="flex flex-wrap items-center gap-3 text-sm text-ink/70">
-          <p>{PLAN_UNREAD}</p>
-          <TryAgain />
-        </div>
-      ) : stateCtx.state === 'add' && !(await isStoreShellRequest()) ? (
-        <ActionButton tone="brand" main icon={<Plus aria-hidden strokeWidth={1.9} />} label="Add Live Watch" href={routes.dashboard.eventServices(eventId, 'live')} />
-      ) : (
+  // The one action, and the quiet lines under it, by state. Every non-buy state is the shipped control.
+  let action: ReactNode;
+  let cardPrice: ReactNode = null;
+  let fine: ReactNode[] = [];
+  if (stateCtx.state === 'add' && (stateCtx.ordersUnread || priceUnread)) {
+    // L-08 (owner ruling, final check Add 45): a refused orders read, or a price we could not read, offers no buy:
+    // the one button is Try again and the price cell says so. Never ₱0, never a guess.
+    action = <TryAgain main />;
+    cardPrice = 'Couldn’t read';
+    fine = [
+      <span key="unread" role="status" data-plan-unread="">
+        {stateCtx.ordersUnread ? PLAN_UNREAD : 'We couldn’t read the price, try again.'} You have not been charged.
+      </span>,
+      goLiveFree,
+    ];
+  } else if (stateCtx.state === 'add' && !storeShell) {
+    action = (
+      <ActionButton
+        tone="brand"
+        main
+        filled
+        icon={<LockOpen aria-hidden strokeWidth={1.9} />}
+        label="Unlock Live Watch"
+        href={routes.dashboard.eventServices(eventId, 'live')}
+      />
+    );
+    cardPrice = priceLabel;
+    fine = ['one price per event', goLiveFree];
+  } else {
+    action = (
       <AddOnStateCta
         context={stateCtx}
         launchLabel="Open controller"
         choosePlan={{
-        eventId,
-        triggerLabel: 'Add Live Watch',
-        priceFromLabel: priceLabel,
-        // Single per-event SKU. serviceKey = LIVE_STUDIO_SKU_CODE so the drawer's order
-        // re-resolves the price from the admin catalog; priceCentavos is the live catalog
-        // price threaded through for the inline voucher math.
-        plans: [
-          {
-            sku_code: LIVE_STUDIO_SKU_CODE,
-            name: planRow.name,
-            scope: planRow.scope,
-            price: planRow.price,
-            unit: planRow.unit,
-            badge: planRow.badge,
-            priceCentavos: String(centavos),
-          },
-        ],
-        settings,
-        introCopy:
-          'Live Watch streams your event live for everyone who can’t be there. One directed Main Stage plus switchable guest cameras — different angles, rooms, even different venues. Cut the Main Stage between them with a tap, or let remote guests pick their own view. Buy one Live Watch per event; set up your cameras right after.',
-        // ⏳ THE LEAD-TIME NOTICE, prominent and above the price — not in the footnote
-        // below it. Manual payment reconciliation runs to a 24-hour SLA, and a wedding
-        // cannot wait for it: an unlock bought the night before may still be
-        // unapproved when the ceremony starts, which is one camera on the day. Its
-        // second sentence ("your unlock covers the whole event — no day to start, no
-        // clock to burn") is what makes "buy earlier" safe advice: LS6 (2026-09-02)
-        // retired the per-event-day clock, so there is no longer even a window to
-        // mis-anchor by buying ahead — see lib/live-studio-window.ts.
-        // TWO CLOCKS, TWO PARAGRAPHS, BOTH ABOVE THE PRICE. Ours is manual payment
-        // reconciliation; theirs is Google's ~24-hour first-time live activation on
-        // their OWN channel. They run in PARALLEL — a couple can activate YouTube
-        // while payment is pending — so these are two sentences, not 24 hours added
-        // to one. Merging them into a single paragraph would read as a 3-day wait
-        // and talk buyers out of a purchase that only ever needed 2 days.
-        // THREE FACTS THE BUYER CANNOT DISCOVER LATE, in the order they bite:
-        // our payment SLA, YouTube's activation wait, and the laptop. The last is
-        // the only one with NO recovery — a couple who meets the other two too late
-        // can still wait or be approved early; a couple with no laptop on the
-        // morning has no broadcast, and nothing fixes it.
-        // 🎵 THE FOURTH, AND THE ONLY ONE THAT FAILS DURING THE CEREMONY. The three
-        // above all bite BEFORE the day — late, but survivable. YouTube scans the
-        // live stream in real time and a music match replaces it with a placeholder
-        // or cuts it off at the processional, in front of everyone watching from
-        // abroad. It applies to music the couple PAID to license, and it is the
-        // default path for a Filipino wedding, not an edge case. LAST in the array
-        // on purpose: the first three decide whether they can broadcast at all,
-        // this one decides what they play once they can.
-        notice: [LEAD_TIME_NOTICE, YOUTUBE_READY_NOTICE, ENCODER_BUY_NOTICE, MUSIC_RIGHTS_NOTICE],
-        // Shown ONLY until they have ticked it once, ever. Omitting the prop is how
-        // "already accepted" is expressed — the sheet has no way to pre-tick a box,
-        // which is what keeps this affirmative (see consent-is-affirmative.test.ts).
-        acknowledgement: youtubeLiveReadyAcked
-          ? undefined
-          : {
-              label:
-                'I understand, and I already have a YouTube account that is ready for live streaming.',
-              onChange: setYoutubeLiveReadyAck,
+          eventId,
+          triggerLabel: 'Unlock Live Watch',
+          priceFromLabel: priceLabel,
+          // Single per-event SKU. serviceKey = LIVE_STUDIO_SKU_CODE so the drawer's order
+          // re-resolves the price from the admin catalog; priceCentavos is the live catalog
+          // price threaded through for the inline voucher math.
+          plans: [
+            {
+              sku_code: LIVE_STUDIO_SKU_CODE,
+              name: planRow.name,
+              scope: planRow.scope,
+              price: planRow.price,
+              unit: planRow.unit,
+              badge: planRow.badge,
+              priceCentavos: String(centavos),
             },
-        footnote:
-          'Apply-then-pay flow · we confirm price before payment. Cameras join as phones via the event QR — no per-camera fee. The single-camera livestream stays included.',
+          ],
+          settings,
+          introCopy:
+            'Live Watch streams your event live for everyone who can’t be there. One directed Main Stage plus switchable guest cameras — different angles, rooms, even different venues. Cut the Main Stage between them with a tap, or let remote guests pick their own view. Buy one Live Watch per event; set up your cameras right after.',
+          // ⏳ THE FOUR FACTS A BUYER CANNOT DISCOVER LATE, above the price, in the order they bite: our payment
+          // SLA, YouTube's first-time activation wait (they run in PARALLEL, so two sentences, not one 3-day wait),
+          // the laptop (the only one with no recovery), and the music match that fails DURING the ceremony.
+          notice: [LEAD_TIME_NOTICE, YOUTUBE_READY_NOTICE, ENCODER_BUY_NOTICE, MUSIC_RIGHTS_NOTICE],
+          // Shown ONLY until they have ticked it once, ever. Omitting the prop is how
+          // "already accepted" is expressed — the sheet has no way to pre-tick a box,
+          // which is what keeps this affirmative (see consent-is-affirmative.test.ts).
+          acknowledgement: youtubeLiveReadyAcked
+            ? undefined
+            : {
+                label:
+                  'I understand, and I already have a YouTube account that is ready for live streaming.',
+                onChange: setYoutubeLiveReadyAck,
+              },
+          footnote:
+            'Apply-then-pay flow · we confirm price before payment. Cameras join as phones via the event QR — no per-camera fee. The single-camera livestream stays included.',
         }}
       />
-      )}
-    </div>
-  );
+    );
+    if (stateCtx.state === 'add') {
+      cardPrice = priceLabel;
+      fine = ['one price per event', goLiveFree];
+    } else if (stateCtx.state === 'request_sent') {
+      fine = [
+        `Order ${stateCtx.pendingOrderPublicId ?? ''} · we confirm it once your payment is in.`,
+        goLiveFree,
+      ];
+    } else if (stateCtx.state === 'expired') {
+      fine = [
+        stateCtx.expiredAt === 'archived'
+          ? 'This event has been archived.'
+          : 'Your event ended. Past purchases stay available; new purchases are paused.',
+      ];
+    } else if (stateCtx.state === 'blocked') {
+      fine = [stateCtx.blockReason ?? 'Not available for this account. Contact support.', goLiveFree];
+    }
+  }
 
   const youtubeError = sp.youtube_error;
 
@@ -417,327 +345,61 @@ export default async function LiveStudioPage({ params, searchParams }: Props) {
         </p>
       ) : null}
 
-      <AppStoreLayout
-        back={{ href: studioHubHref(eventId), label: 'Back to add-ons' }}
-        hero={{
-          Icon: Video,
-          eyebrow: 'Live Watch',
-          title: 'Stream it live — your way.',
-          tagline:
-            'Give the people you love a front-row seat from anywhere. Direct a Main Stage between your cameras with a tap, or let each guest choose the angle they want to watch — every corner of your day, live.',
-          // No pill before purchase: a build-version pill told a buyer the product was unfinished (owner, Phase 8 Q36, 8 Dec 2026).
-          statusPill: statusPillForState(stateCtx.state) ?? undefined,
-          cta,
-        }}
-        stats={stats4}
-        justLaunchedChip={stats.hasLaunchSignal ? null : 'Just launched · early access'}
-        highlights={{
-          title: "What you'll have",
-          items: [
-            'One directed Main Stage you cut between cameras with a tap',
-            'Multiple cameras — one per angle, room, or venue',
-            'Guests can pick their own view and switch live',
-            'Cameras join as phones via the event QR — no install, no per-camera fee',
-            'Plays right on your event page, in your colors',
-            'One price, per event — the single-camera livestream stays included',
-          ],
-        }}
-        description={{
-          paragraphs: [
-            'An event happens in more than one place at once — the ceremony up front, the reception floor, the photo booth in the corner, sometimes a whole second venue. Live Watch lets you direct all of it: line up your cameras, then cut whichever one matters most onto the Main Stage every remote guest is watching.',
-            `You set it up in the controller (${priceLabel}, one price per event): name each camera, group them by venue, mark a default, and cut between them live on the day. Each camera is just a phone your paparazzi join by scanning the event QR — no install, no per-camera fee. Guests who want to wander can pick their own view; everyone else follows your directed Main Stage.`,
-            'Live Watch merges the two things people asked for — a directed broadcast and a choose-your-own-camera experience — into one tool. The single-camera livestream is always included; Live Watch is the multi-camera upgrade.',
-          ],
-          plans: [planRow],
-          notIncluded: [
-            'Your camera people are friends or family with phones — not a hired crew.',
-            'The single-camera livestream is a separate service, always included — Live Watch is the paid multi-camera upgrade.',
-            'No compositing in this version — picture-in-picture, split-screen, and graphics overlays are a later Pro layer. Live Watch cuts cleanly between whole cameras.',
-            'A Setnayan-provided camera kit is an optional add-on, not included in this price.',
-          ],
-        }}
+      <Link href={studioHubHref(eventId)} className="inline-flex items-center gap-sn-1 text-sn-md text-ink/60 hover:text-ink">
+        <ArrowLeft aria-hidden className="h-4 w-4" strokeWidth={1.75} />
+        Add-ons
+      </Link>
+
+      <LockCard
+        data="live-watch"
+        eyebrow="Live Watch"
+        title="Stream it live — your way."
+        line="One price, per event — the single-camera livestream stays included."
+        action={action}
+        price={cardPrice}
+        // No pill before purchase: a build-version pill told a buyer the product was unfinished (owner, Phase 8 Q36, 8 Dec 2026).
+        status={statusPillForState(stateCtx.state)}
+        fine={fine}
+        items={[
+          { title: 'More than one camera', line: 'Phones join as cameras with a QR' },
+          { title: 'A control room', line: 'Cut between cameras live' },
+          { title: 'Your venue screens', line: 'Show the stream in the room' },
+          { title: 'A link for everyone far away', line: 'Opens in any browser' },
+        ]}
       />
 
       {grantUnread ? (
         <ReadRefusedNotice what="whether your YouTube channel is connected" />
-      ) : (
-        <YoutubeChannelPanel
-          eventId={eventId}
-          oauthReady={oauthReady}
-          grant={youtubeGrant}
-          ownsHostedChannel={ownsHostedChannel}
-        />
-      )}
-
-      <HostedChannelUpsell
-        eventId={eventId}
-        owns={ownsHostedChannel}
-        onSale={hostedChannelOnSale}
-        priceLabel={hostedChannelPriceLabel}
-        priceCentavos={hostedChannelCentavos}
-        settings={settings}
-      />
+      ) : youtubeGrant ? (
+        <YoutubeConnected eventId={eventId} grant={youtubeGrant} />
+      ) : null}
     </div>
   );
 }
 
 /**
- * "Rather have Setnayan run the channel?" — the OPTIONAL upsell (owner ruling
- * 2026-09-02). Deliberately its OWN <ChoosePlanSheet>, not folded into the
- * LIVE_STUDIO plan above: `AddOnStateCta` only renders a plan sheet in the
- * 'add' state (state-cta.tsx) — once an event owns Live Studio the hero CTA
- * becomes a bare "Open controller" link with no sheet at all, which would
- * strand a couple who bought Live Studio FIRST and only decides later that
- * they'd rather not run their own channel. This section is independent of
- * `stateCtx` entirely, so it is reachable before OR after Live Studio itself
- * is bought — matching "STACKS on LIVE_STUDIO, does not replace it".
- *
- * ⚠ HIDDEN ENTIRELY WHEN OFF SALE AND NOT OWNED (LS6, 2026-09-02). The SKU was
- * deactivated when LIVE_STUDIO's reprice broke the "the two SUM to ₱3,000" pairing
- * they were priced under, with no replacement figure given — see the LS6 migration.
- * `formatV2Sku` does not filter on `is_active`, so without this gate the section
- * would keep rendering a working-looking "Add hosted channel" button that the
- * generic retirement guard (checkout/actions.ts) only refuses at submit time — a
- * buy button that renders as if it works and silently does not. An event that
- * ALREADY owns it (none do, as of LS6 — zero orders) keeps seeing its confirmation
- * regardless of `onSale`, same as every other retired-but-still-owned SKU in this
- * codebase (LIVE_WALL, COUPLE_WEBSITE_PRO).
+ * "Your YouTube channel" — once connected, who it is and the way OUT. Connecting moved into the control room's channel
+ * step (Phase 8, owner Q35, 8 Dec 2026): before purchase this page offers ONE button. The way out stays here because
+ * /privacy tells the public "open the Live Watch page and click Disconnect YouTube".
  */
-function HostedChannelUpsell({
-  eventId,
-  owns,
-  onSale,
-  priceLabel,
-  priceCentavos,
-  settings,
-}: {
-  eventId: string;
-  owns: boolean;
-  onSale: boolean;
-  priceLabel: string;
-  priceCentavos: number;
-  settings: ChoosePlanSheetProps['settings'];
-}) {
-  if (!owns && !onSale) return null;
+function YoutubeConnected({ eventId, grant }: { eventId: string; grant: YoutubeGrant }) {
+  const grantedDate = new Date(grant.granted_at).toLocaleDateString('en-PH', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  });
   return (
-    <section
-      aria-labelledby="hosted-channel-heading"
-      className="border-t border-ink/10 space-y-3 py-5 sm:p-6"
-    >
-      <div className="space-y-1">
-        <p className="sn-eye">Optional</p>
-        <h2
-          id="hosted-channel-heading"
-          className="flex items-center gap-2 text-lg font-semibold tracking-tight"
-        >
-          <Tv aria-hidden className="h-5 w-5 text-terracotta" strokeWidth={1.75} />
-          Have Setnayan run the channel
-        </h2>
-        <InfoTip labelAs="p" label="By default your broadcast goes out on your own YouTube" labelClassName="text-sm text-ink/70" className="max-w-prose" align="start">
-          paste your watch
-          link, or start your own broadcast, right in the controller. If you don&rsquo;t
-          have live-stream access, or would rather not set it up yourself, add this and
-          Setnayan supplies and runs the channel for you instead. It only changes which
-          channel your broadcast goes to — everything else about Live Watch (cameras,
-          cutting, guest-pick) is unaffected either way.
-        </InfoTip>
-        {/* 🚨 THE ONE THING A BUYER CANNOT WORK OUT FOR THEMSELVES, and the reason it
-            sits INSIDE the add-on section rather than in the footnote: the risk this
-            option carries is not the buyer's, it is every OTHER couple's. A Setnayan
-            channel holds other weddings and their archives; YouTube counts strikes
-            against the channel and terminates it at three, removing every video on
-            it. Someone choosing to put their day on a shared channel is entitled to
-            know their music choice reaches strangers' films.
-            One constant, shared with /admin/live-studio-channels, so the buyer and
-            the admin who places the event can never be told different stories. */}
-        <p className="max-w-prose text-sm text-ink/70">{POOL_CHANNEL_SHARED_STRIKE_NOTICE}</p>
-      </div>
-
-      {owns ? (
-        <p className="inline-flex items-center gap-2 rounded-lg border border-success-200/80 bg-success-50/60 px-3 py-2.5 text-sm text-ink">
-          <CheckCircle2 aria-hidden className="h-4 w-4 text-success-600" strokeWidth={2} />
-          Setnayan is providing your channel for this event.
-        </p>
-      ) : (
-        <ChoosePlanSheet
-          eventId={eventId}
-          triggerLabel="Add hosted channel"
-          priceFromLabel={priceLabel === '—' ? undefined : `${priceLabel} / day`}
-          plans={[
-            {
-              sku_code: LIVE_STUDIO_HOSTED_CHANNEL_SKU,
-              name: 'Live Watch — hosted channel',
-              scope:
-                'Setnayan supplies and operates the YouTube channel your broadcast streams to. Buy alongside Live Watch, any time before or after — this does not include the multi-camera controller itself.',
-              price: priceLabel,
-              unit: ' / day',
-              priceCentavos: String(priceCentavos),
-            },
-          ]}
-          settings={settings}
-          introCopy="For couples without live-stream access, or who'd rather not set one up themselves — Setnayan runs the channel so you don't have to."
-          footnote="Apply-then-pay flow · we confirm price before payment. Stacks on Live Watch — buy this any time, before or after."
-        />
-      )}
-    </section>
-  );
-}
-
-/**
- * "Your YouTube channel" — connect, and (the part that matters) DISCONNECT.
- *
- * Four states, in the order the couple can be in:
- *   1. Setnayan supplies the channel (pool-only) → nothing to connect, and
- *      /api/oauth/youtube/start answers 409, so a button here would be a fake door.
- *   2. OAuth not configured yet → an honest "not available yet", never a dead button.
- *   3. Connected → who it is, when, and the way OUT.
- *   4. Otherwise → Connect.
- *
- * Pool-only is checked FIRST on purpose: it is a compliance boundary (an
- * Internal-audience OAuth client would refuse these users anyway), not a fallback.
- */
-function YoutubeChannelPanel({
-  eventId,
-  oauthReady,
-  grant,
-  ownsHostedChannel,
-}: {
-  eventId: string;
-  oauthReady: boolean;
-  grant: YoutubeGrant | null;
-  ownsHostedChannel: boolean;
-}) {
-  const poolOnly = liveStudioPoolOnly();
-  const grantedDate = grant
-    ? new Date(grant.granted_at).toLocaleDateString('en-PH', {
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric',
-      })
-    : null;
-
-  return (
-    <section
-      aria-labelledby="live-studio-youtube-heading"
-      className="border-t border-ink/10 space-y-4 py-5 sm:p-6"
-    >
-      <div className="space-y-1">
-        <p className="sn-eye">Your channel</p>
-        <h2
-          id="live-studio-youtube-heading"
-          className="flex items-center gap-2 text-xl font-semibold tracking-tight"
-        >
-          <Tv aria-hidden className="h-5 w-5 text-terracotta" strokeWidth={1.75} />
-          Your YouTube channel
-        </h2>
-        <InfoTip labelAs="p" label="Connect a channel and your broadcast goes out on your YouTube" labelNode={<>Connect a channel and your broadcast goes out on <em>your</em> YouTube</>} labelClassName="text-sm text-ink/70" className="max-w-prose" align="start">
-          the
-          watch link and the recording stay yours. We ask for one permission, the
-          narrowest one that can start a live broadcast: no upload access, and nothing
-          about your email, profile, other videos, subscribers or comments.
-        </InfoTip>
-      </div>
-
-
-      {/* 🚨 THE SHARED-CHANNEL RISK, ON THE SURFACE THAT ACTUALLY REACHES THE HOST.
-          LS7 put this inside the hosted-channel add-on section, on the premise that
-          buying the add-on is what puts a couple on a Setnayan channel. It is not:
-          panood/setup/actions.ts claims a pool channel under liveStudioRoamEnabled()
-          alone, with NO entitlement check — and LS6 deactivated that SKU the same
-          day, so the section returned null and the warning reached nobody at all.
-          Gated on the SAME predicate the action uses (mayBroadcastOnSharedChannel),
-          so the copy and the behaviour cannot drift apart. Above the branch, not
-          inside one: it is true whichever channel state this host is in. Since
-          2026-10-02 the action refuses the pool to an event without the hosted
-          channel (owner ruling 2026-09-14), so the predicate takes ownership too. */}
-      {mayBroadcastOnSharedChannel(ownsHostedChannel) ? (
-        <p className="max-w-prose rounded-xl border border-amber-200/80 dark:border-[rgb(var(--color-warn)/0.4)] bg-amber-50/60 dark:bg-[rgb(var(--color-warn)/0.14)] px-4 py-3 text-sm text-ink/80">
-          {POOL_CHANNEL_SHARED_STRIKE_NOTICE}
-        </p>
-      ) : null}
-      {poolOnly ? (
-        <p className="rounded-xl border border-ink/15 bg-cream/80 p-5 text-sm text-ink/70">
-          {poolOnlyConnectNotice(ownsHostedChannel)}
-        </p>
-      ) : !oauthReady ? (
-        <div className="sn-row p-5">
-          <div className="flex items-start gap-3">
-            <span
-              aria-hidden
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-ink/5 text-ink/70"
-            >
-              <Lock className="h-4 w-4" strokeWidth={1.75} />
-            </span>
-            <div className="space-y-1">
-              <p className="text-sm font-semibold text-ink/85">Not available yet</p>
-              <InfoTip labelAs="p" label="Setnayan&rsquo;s YouTube app review is still with Google." labelClassName="text-xs text-ink/70" className="max-w-prose" align="start">
-                We&rsquo;ll email
-                you the moment the Connect button lights up — everything else on this page
-                works in the meantime.
-              </InfoTip>
-            </div>
-          </div>
-        </div>
-      ) : grant ? (
-        <div className="space-y-3 rounded-xl border border-success-200/80 bg-success-50/60 p-5">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="flex items-start gap-3">
-              <span
-                aria-hidden
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-success-100 text-success-700"
-              >
-                <CheckCircle2 className="h-4 w-4" strokeWidth={2} />
-              </span>
-              <div className="space-y-0.5">
-                <p className="text-sm font-semibold text-ink">
-                  Connected to YouTube:{' '}
-                  {grant.external_account_display ?? 'Connected channel'}
-                </p>
-                <p className="text-[13px] text-ink/70">
-                  {grant.external_account_id ? `Channel id ${grant.external_account_id} · ` : ''}
-                  Connected {grantedDate}
-                </p>
-              </div>
-            </div>
-            {/* ⭐ THE ONE CONTROL THIS PAGE EXISTS TO KEEP ALIVE. Guarded by
-                lib/live-studio-cast-retirement.test.ts — do not remove it without
-                putting it somewhere a couple can still reach. */}
-            <form action="/api/oauth/youtube/disconnect" method="post">
-              <input type="hidden" name="event_id" value={eventId} />
-              <SubmitButton
-                pendingLabel="Disconnecting…"
-                className="inline-flex items-center gap-1.5 rounded-md border border-ink/15 bg-cream px-3 py-1.5 text-xs font-medium text-ink/70 transition-colors hover:bg-ink/5 hover:text-ink"
-              >
-                <Unlink2 aria-hidden className="h-3.5 w-3.5" strokeWidth={1.75} />
-                Disconnect
-              </SubmitButton>
-            </form>
-          </div>
-          <InfoTip labelAs="p" label="Disconnecting stops Setnayan using this channel and deletes the key we hold for it, and we ask Google to cancel our access." labelClassName="text-xs text-ink/70" align="start">
-            That last step is
-            best-effort — remove Setnayan from your Google account permissions if you
-            want to be certain.{' '}
-            <Link href="/privacy" className="text-terracotta hover:underline">
-            How we handle Google data
-            </Link>
-            .
-          </InfoTip>
-        </div>
-      ) : (
-        <div className="border-t border-ink/10 space-y-2 py-5">
-          <a
-            href={`/api/oauth/youtube/start?event_id=${eventId}`}
-            className="ab ab-brand ab-main"
-          >
-            <ExternalLink aria-hidden className="h-4 w-4" strokeWidth={1.75} />
-            Connect YouTube
-          </a>
-          <InfoTip labelAs="p" label="You&rsquo;ll go to Google to grant access, then come straight back here." labelClassName="text-xs text-ink/70" align="start">
-            About
-            20 seconds — and you can disconnect from this page any time.
-          </InfoTip>
-        </div>
-      )}
+    <section aria-labelledby="live-studio-youtube-heading" className="sn-frame space-y-sn-3 p-sn-4">
+      <p className="sn-eye">Your channel</p>
+      <h2 id="live-studio-youtube-heading" className="flex items-center gap-sn-2 text-sn-xl font-semibold text-ink">
+        <CheckCircle2 aria-hidden className="h-4 w-4 text-[rgb(var(--color-ok))]" strokeWidth={2} />
+        Connected to YouTube: {grant.external_account_display ?? 'Connected channel'}
+      </h2>
+      <p className="text-sn-md text-ink/60">
+        {grant.external_account_id ? `Channel id ${grant.external_account_id} · ` : ''}
+        Connected {grantedDate}
+      </p>
+      <YoutubeDisconnect eventId={eventId} />
     </section>
   );
 }

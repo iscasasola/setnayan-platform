@@ -6,7 +6,7 @@ import { createClient } from '@/lib/supabase/server';
 import { safeNext } from '@/lib/auth';
 import { signInDestination } from '@/lib/sign-in-landing';
 import { firstRunResumeLanding } from '@/lib/first-run-resume.server';
-import { stampLastLogin } from '@/lib/login-activity';
+import { markJustSignedIn, stampLastLogin } from '@/lib/login-activity';
 import { rateLimit } from '@/lib/rate-limit';
 import { sendPasswordRecoveryLink, sendSignInLink } from '@/lib/password-recovery-link';
 import { DEAD_LINK_WORDS } from '@/lib/auth-confirm-link';
@@ -144,6 +144,7 @@ async function exchangeCredentials(formData: FormData): Promise<
   // Stamp last_login_at — the "now" reference for the login-driven ghosting
   // check (lib/ghosting.ts). Fail-soft inside; never blocks the redirect.
   await stampLastLogin(supabase);
+  await markJustSignedIn();
 
   // 🔒 SIGNING IN BINDS NO SEAT (2026-09-30 — the owner's own wedding). This
   // used to run `linkGuestSessionToUser` here, which bound whatever guest pass

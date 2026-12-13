@@ -11,6 +11,7 @@
  * to R2, and hands up as `posterKey` — exactly how Papic clips screen.
  */
 
+import { isNearBlack, stillTryTimes } from '@/lib/still-frame';
 import { useRef } from 'react';
 import { Check, Images, Film, Maximize2, Minimize2 } from 'lucide-react';
 import { FileUpload } from '@/app/_components/file-upload';
@@ -62,7 +63,7 @@ type Props = {
  * same frame to measure a couple's own clip for the adaptive theme and to keep
  * as its still. One frame grab, two readers; do not copy it.
  */
-export function extractPosterFrame(file: File): Promise<Blob | null> {
+export function extractPosterFrame(file: File, opts: { refuseBlack?: boolean } = {}): Promise<Blob | null> {
   return new Promise((resolve) => {
     let settled = false;
     const url = URL.createObjectURL(file);
@@ -73,21 +74,33 @@ export function extractPosterFrame(file: File): Promise<Blob | null> {
       URL.revokeObjectURL(url);
       resolve(blob);
     };
-    video.preload = 'metadata';
+    video.preload = 'auto';
     video.muted = true;
     video.playsInline = true;
     video.src = url;
-    video.onloadedmetadata = () => {
-      const d = video.duration;
-      // ~1s in (past any black lead-in), or the midpoint of a very short clip.
-      const t = Number.isFinite(d) && d > 0 ? Math.min(1, d / 2) : 0;
+    /* 🎞 NEVER A BLACK STILL (`lib/still-frame.ts`; cale-ice's came out pure black, 13 Dec 2026): try ~1 s in, then later
+       moments, and keep the first frame that is not near-black. None is? A cover or scene background (`refuseBlack`) keeps
+       NO still — no poster beats a black one; any other caller keeps the first frame it drew, as before (a Save the Date
+       film needs a poster to be screened at all). */
+    let times: number[] = [];
+    let at = 0;
+    let firstDark: HTMLCanvasElement | null = null;
+    const next = () => {
+      if (at >= times.length) {
+        if (!opts.refuseBlack && firstDark) return firstDark.toBlob((blob) => done(blob), 'image/jpeg', 0.82);
+        return done(null);
+      }
       try {
-        video.currentTime = t;
+        video.currentTime = times[at++]!;
       } catch {
         done(null);
       }
     };
-    video.onseeked = () => {
+    video.onloadedmetadata = () => {
+      times = stillTryTimes(video.duration);
+      next();
+    };
+    const grab = () => {
       try {
         const w = video.videoWidth || 640;
         const h = video.videoHeight || 360;
@@ -98,14 +111,42 @@ export function extractPosterFrame(file: File): Promise<Blob | null> {
         const ctx = canvas.getContext('2d');
         if (!ctx) return done(null);
         ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        // Judge the frame on a small copy (fast, and the file is local — the canvas is never tainted).
+        const probe = document.createElement('canvas');
+        probe.width = 32;
+        probe.height = 18;
+        const pctx = probe.getContext('2d');
+        if (pctx) {
+          pctx.drawImage(canvas, 0, 0, probe.width, probe.height);
+          if (isNearBlack(pctx.getImageData(0, 0, probe.width, probe.height).data)) {
+            firstDark ??= canvas;
+            return next();
+          }
+        }
         canvas.toBlob((blob) => done(blob), 'image/jpeg', 0.82);
       } catch {
         done(null);
       }
     };
+    /* 📱 Draw only once the seeked frame is PAINTED: WebKit can hand a canvas an empty frame right at `seeked`.
+       `requestVideoFrameCallback` waits for it; without it, two animation frames do. */
+    video.onseeked = () => {
+      const rvfc = (video as HTMLVideoElement & { requestVideoFrameCallback?: (cb: () => void) => number }).requestVideoFrameCallback;
+      if (typeof rvfc === 'function') {
+        let drawn = false;
+        const once = () => {
+          if (drawn) return;
+          drawn = true;
+          grab();
+        };
+        rvfc.call(video, once);
+        // A paused element may never present again after a seek in some engines: don't wait on it for long.
+        setTimeout(once, 400);
+      } else requestAnimationFrame(() => requestAnimationFrame(grab));
+    };
     video.onerror = () => done(null);
     // Safety net: never hang the upload flow on a stuck decode.
-    setTimeout(() => done(null), 8000);
+    setTimeout(() => done(null), 12000);
   });
 }
 

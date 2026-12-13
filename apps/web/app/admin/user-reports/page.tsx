@@ -1,7 +1,8 @@
 import { articleHref } from '@/lib/journal-move';
 import { InfoTip } from '@/app/_components/info-tip';
 import { PillLink, PillTrack } from '@/app/_components/pill-track';
-import { EyeOff, UserX, ArrowUpRight, Check, X } from 'lucide-react';
+import { Eye, EyeOff, UserX, ArrowUpRight, Check, X } from 'lucide-react';
+import { actionButtonClass } from '@/components/action-button-class';
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
@@ -14,6 +15,8 @@ import { SubmitButton } from '@/app/_components/submit-button';
 
 import { requireAdmin } from '@/lib/admin/require-admin';
 import { formatCount } from '@/lib/format-number';
+import { EmptyState } from '@/app/_components/states/empty-state';
+import { TOPIC_ICON } from '@/lib/topic-icons';
 export const metadata = { title: 'User reports · Admin' };
 export const dynamic = 'force-dynamic';
 
@@ -69,6 +72,8 @@ const STATUS_TONE: Record<ReportRow['status'], string> = {
 };
 
 const REASON_LABEL: Record<string, string> = {
+  // 📰 Articles Stage 1: filed by Setnayan itself when an Anonymous post or reply names a supplier — it is held.
+  names_a_supplier: 'Names a supplier · held',
   nudity_sexual: 'Nudity / sexual',
   violence: 'Violence',
   hate_harassment: 'Hate / harassment',
@@ -208,9 +213,9 @@ export default async function AdminUserReportsPage({
       chapterTargetIds.length
         ? admin
             .from('creator_chapters')
-            .select('public_id, title, status, user_id, slug, removed_at')
+            .select('public_id, title, body, status, user_id, slug, removed_at, posted_anonymously, held_at')
             .in('public_id', chapterTargetIds)
-        : Promise.resolve({ data: [] as { public_id: string; title: string | null; status: string | null; user_id: string | null; slug: string | null; removed_at: string | null }[], error: null }),
+        : Promise.resolve({ data: [] as { public_id: string; title: string | null; body: string | null; status: string | null; user_id: string | null; slug: string | null; removed_at: string | null; posted_anonymously: boolean; held_at: string | null }[], error: null }),
       /*
         A 'photo' report can name a SEAT photograph (papic_photos) — every
         picture the Story is built from, and what a guest's "take this down"
@@ -300,6 +305,9 @@ export default async function AdminUserReportsPage({
     user_id: string | null;
     slug: string | null;
     removed_at: string | null;
+    body: string | null;
+    posted_anonymously: boolean;
+    held_at: string | null;
   }[];
   const chapterOwnerIds = Array.from(
     new Set(chapterRows.map((c) => c.user_id).filter((v): v is string => Boolean(v))),
@@ -311,14 +319,21 @@ export default async function AdminUserReportsPage({
   for (const u of chapterOwnerData ?? [])
     chapterOwnerSlug.set(u.user_id, (u.slug as string | null) ?? null);
 
-  const chapterMeta = new Map<string, { title: string; href: string | null; published: boolean }>();
+  const chapterMeta = new Map<
+    string,
+    { title: string; href: string | null; published: boolean; body: string | null; anonymous: boolean; held: boolean; userId: string | null }
+  >();
   for (const c of chapterRows) {
     const slug = c.user_id ? chapterOwnerSlug.get(c.user_id) ?? null : null;
     chapterMeta.set(c.public_id, {
       title: (c.title ?? '').trim() || 'Untitled chapter',
       // 📰 An article opens at its own address (Build 2); the profile path is the fallback for older rows.
       href: c.slug ? articleHref(c.slug) : slug ? `/u/${slug}/c/${c.public_id}` : null,
-      published: c.status === 'published' && !c.removed_at,
+      published: c.status === 'published' && !c.removed_at && !c.held_at,
+      body: c.body,
+      anonymous: Boolean(c.posted_anonymously),
+      held: Boolean(c.held_at),
+      userId: c.user_id,
     });
   }
 
@@ -332,15 +347,21 @@ export default async function AdminUserReportsPage({
   const { data: replyData, error: replyLookupError } = replyTargetIds.length
     ? await admin
         .from('creator_chapter_replies')
-        .select('reply_id, body, removed_at, creator_chapters ( slug, title )')
+        .select('reply_id, body, removed_at, user_id, posted_anonymously, held_at, creator_chapters ( slug, title )')
         .in('reply_id', replyTargetIds)
     : { data: [] as unknown[], error: null };
   if (replyLookupError) logQueryError('AdminUserReportsPage (replies lookup)', replyLookupError);
-  const replyMeta = new Map<string, { body: string; removed: boolean; href: string | null; title: string | null }>();
+  const replyMeta = new Map<
+    string,
+    { body: string; removed: boolean; href: string | null; title: string | null; anonymous: boolean; held: boolean; userId: string }
+  >();
   for (const r of (replyData ?? []) as {
     reply_id: string;
     body: string;
     removed_at: string | null;
+    user_id: string;
+    posted_anonymously: boolean;
+    held_at: string | null;
     creator_chapters: { slug: string | null; title: string | null } | { slug: string | null; title: string | null }[] | null;
   }[]) {
     const parent = Array.isArray(r.creator_chapters) ? r.creator_chapters[0] : r.creator_chapters;
@@ -349,8 +370,40 @@ export default async function AdminUserReportsPage({
       removed: Boolean(r.removed_at),
       href: parent?.slug ? articleHref(parent.slug) : null,
       title: parent?.title ?? null,
+      anonymous: Boolean(r.posted_anonymously),
+      held: Boolean(r.held_at),
+      userId: r.user_id,
     });
   }
+
+  /*
+    🕶 THE ACCOUNT BEHIND AN ANONYMOUS POST OR REPLY (Articles Stage 1, drawing 5 Dec "What the team sees"). Readers
+    never see it; a Setnayan admin sees it here, on a held or reported row only, for moderation only. A failed read
+    says "Couldn’t read", never a blank that looks like "nobody".
+  */
+  const anonymousAccountIds = Array.from(
+    new Set(
+      [...chapterMeta.values(), ...replyMeta.values()]
+        .filter((m) => m.anonymous && m.userId)
+        .map((m) => m.userId as string),
+    ),
+  );
+  const { data: accountData, error: accountError } = anonymousAccountIds.length
+    ? await admin.from('users').select('user_id, display_name, posting_name, email').in('user_id', anonymousAccountIds)
+    : { data: [] as { user_id: string; display_name: string | null; posting_name: string | null; email: string | null }[], error: null };
+  if (accountError) logQueryError('AdminUserReportsPage (anonymous accounts)', accountError);
+  const accountName = new Map<string, string>();
+  for (const u of (accountData ?? []) as { user_id: string; display_name: string | null; posting_name: string | null; email: string | null }[]) {
+    accountName.set(u.user_id, [u.display_name ?? u.email ?? 'No name', u.posting_name].filter(Boolean).join(' · '));
+  }
+  const anonymousTarget = (r: ReportRow) => {
+    const m = r.target_type === 'chapter' ? chapterMeta.get(r.target_id) : r.target_type === 'chapter_reply' ? replyMeta.get(r.target_id) : undefined;
+    if (!m || !m.anonymous) return null;
+    return {
+      held: m.held,
+      account: m.userId ? accountName.get(m.userId) ?? (accountError ? 'Couldn’t read' : 'Account not found') : 'Account not found',
+    };
+  };
 
   const thumbEntries = await Promise.all(
     [...captureMeta.keys()].map(async (id) => {
@@ -399,9 +452,7 @@ export default async function AdminUserReportsPage({
       )}
 
       {listError ? null : rows.length === 0 ? (
-        <p className="rounded-md border border-ink/10 bg-white/70 px-4 py-3 text-sm text-ink/65">
-          No reports in this view.
-        </p>
+        <EmptyState Icon={TOPIC_ICON.report} title="No reports in this view" blurb="A report filed by anyone, or a hold Setnayan files, lands here." readPermitted />
       ) : (
         <ul className="space-y-3">
           {rows.map((r) => {
@@ -412,6 +463,8 @@ export default async function AdminUserReportsPage({
               : r.reporter_guest_id
                 ? 'A guest'
                 : 'Anonymous';
+            // A hold is filed by Setnayan itself (names_a_supplier), not by a person.
+            const filedBy = r.reason === 'names_a_supplier' ? 'Setnayan held' : `${reporter} reported`;
             return (
               <li
                 key={r.report_id}
@@ -450,7 +503,8 @@ export default async function AdminUserReportsPage({
                     <span className="text-[12px] text-ink/45 tabular-nums">{r.public_id}</span>
                   </div>
                   <p className="text-sm text-ink/80">
-                    {reporter} reported {TARGET_PHRASE[r.target_type] ?? `a ${r.target_type}`}
+                    {filedBy}{' '}
+                    {TARGET_PHRASE[r.target_type] ?? `a ${r.target_type}`}
                     {r.event_id ? (
                       <>
                         {' in '}
@@ -474,6 +528,9 @@ export default async function AdminUserReportsPage({
                         {chap ? (
                           <>
                             <span className="font-medium">“{chap.title}”</span>
+                            {chap.anonymous && chap.body ? (
+                              <span className="block text-ink/75">{chap.body.slice(0, 280)}</span>
+                            ) : null}
                             {chap.href && chap.published ? (
                               <>
                                 {' · '}
@@ -487,7 +544,7 @@ export default async function AdminUserReportsPage({
                                 </a>
                               </>
                             ) : (
-                              <span className="text-ink/50"> · no longer published</span>
+                              <span className="text-ink/50">{chap.held ? ' · held, not shown yet' : ' · no longer published'}</span>
                             )}
                           </>
                         ) : (
@@ -530,8 +587,30 @@ export default async function AdminUserReportsPage({
                       generation {r.target_id}
                     </p>
                   )}
+                  {(() => {
+                    const anon = anonymousTarget(r);
+                    if (!anon) return null;
+                    return (
+                      <dl className="text-xs text-ink/70 [&>div+div]:border-t [&>div+div]:border-ink/10" data-anonymous-account>
+                        <div className="flex justify-between gap-3 py-1.5">
+                          <dt>{r.status === 'open' ? 'Readers see' : 'Readers saw'}</dt>
+                          <dd className="font-medium text-ink">Anonymous</dd>
+                        </div>
+                        <div className="flex justify-between gap-3 py-1.5">
+                          <dt>Account, for moderation only</dt>
+                          <dd className="font-medium text-ink">{anon.account}</dd>
+                        </div>
+                        {r.reason === 'names_a_supplier' ? (
+                          <div className="flex justify-between gap-3 py-1.5">
+                            <dt>Counts toward the supplier’s reviews or badges</dt>
+                            <dd className="font-medium text-ink">Never</dd>
+                          </div>
+                        ) : null}
+                      </dl>
+                    );
+                  })()}
                   {r.details && (
-                    <p className="rounded-md border border-ink/10 bg-white/70 px-3 py-2 text-sm text-ink/70">
+                    <p className="text-sm text-ink/70">
                       “{r.details}”
                     </p>
                   )}
@@ -545,15 +624,25 @@ export default async function AdminUserReportsPage({
 
                   {r.status === 'open' && (
                     <div className="flex flex-wrap gap-2 pt-1">
+                      {/* 📰 A held comment: Show it lifts the hold (it stays Anonymous); the take-down below hides it. */}
+                      {r.reason === 'names_a_supplier' && anonymousTarget(r)?.held ? (
+                        <form action={resolveReport}>
+                          <input type="hidden" name="report_id" value={r.report_id} />
+                          <input type="hidden" name="action" value="show" />
+                          <SubmitButton className={actionButtonClass('brand', { main: true })} pendingLabel="Showing…">
+                            <Eye aria-hidden strokeWidth={2} /> <span className="lbl">Show it</span>
+                          </SubmitButton>
+                        </form>
+                      ) : null}
                       {r.target_type === 'photo' && (
                         <form action={resolveReport}>
                           <input type="hidden" name="report_id" value={r.report_id} />
                           <input type="hidden" name="action" value="hide" />
                           <SubmitButton
-                            className="inline-flex items-center gap-1.5 rounded-md border border-ink/15 bg-white/70 px-3 py-1.5 text-xs font-medium text-ink/80 hover:bg-ink/[0.04]"
+                            className={actionButtonClass('neutral')}
                             pendingLabel="Hiding…"
                           >
-                            <EyeOff aria-hidden className="h-3.5 w-3.5" strokeWidth={2} /> Hide content
+                            <EyeOff aria-hidden strokeWidth={2} /> <span className="lbl">Hide content</span>
                           </SubmitButton>
                         </form>
                       )}
@@ -567,10 +656,10 @@ export default async function AdminUserReportsPage({
                           <input type="hidden" name="report_id" value={r.report_id} />
                           <input type="hidden" name="action" value="hide" />
                           <SubmitButton
-                            className="inline-flex items-center gap-1.5 rounded-md border border-ink/15 bg-white/70 px-3 py-1.5 text-xs font-medium text-ink/80 hover:bg-ink/[0.04]"
+                            className={actionButtonClass('neutral')}
                             pendingLabel="Removing…"
                           >
-                            <EyeOff aria-hidden className="h-3.5 w-3.5" strokeWidth={2} /> Take the article down
+                            <EyeOff aria-hidden strokeWidth={2} /> <span className="lbl">Take the article down</span>
                           </SubmitButton>
                         </form>
                       )}
@@ -579,10 +668,10 @@ export default async function AdminUserReportsPage({
                           <input type="hidden" name="report_id" value={r.report_id} />
                           <input type="hidden" name="action" value="hide" />
                           <SubmitButton
-                            className="inline-flex items-center gap-1.5 rounded-md border border-ink/15 bg-white/70 px-3 py-1.5 text-xs font-medium text-ink/80 hover:bg-ink/[0.04]"
+                            className={actionButtonClass('neutral')}
                             pendingLabel="Removing…"
                           >
-                            <EyeOff aria-hidden className="h-3.5 w-3.5" strokeWidth={2} /> Take the reply down
+                            <EyeOff aria-hidden strokeWidth={2} /> <span className="lbl">Take the reply down</span>
                           </SubmitButton>
                         </form>
                       )}
@@ -594,10 +683,10 @@ export default async function AdminUserReportsPage({
                           <input type="hidden" name="report_id" value={r.report_id} />
                           <input type="hidden" name="action" value="block" />
                           <SubmitButton
-                            className="inline-flex items-center gap-1.5 rounded-md border border-terracotta/30 bg-terracotta/5 px-3 py-1.5 text-xs font-medium text-terracotta-700 hover:bg-terracotta/10"
+                            className={actionButtonClass('danger')}
                             pendingLabel="Blocking…"
                           >
-                            <UserX aria-hidden className="h-3.5 w-3.5" strokeWidth={2} /> Block uploader
+                            <UserX aria-hidden strokeWidth={2} /> <span className="lbl">Block uploader</span>
                           </SubmitButton>
                         </form>
                       )}
@@ -605,22 +694,24 @@ export default async function AdminUserReportsPage({
                         <input type="hidden" name="report_id" value={r.report_id} />
                         <input type="hidden" name="action" value="escalate" />
                         <SubmitButton
-                          className="inline-flex items-center gap-1.5 rounded-md border border-warn-300 bg-warn-50 px-3 py-1.5 text-xs font-medium text-warn-900 hover:bg-warn-100"
+                          className={actionButtonClass('neutral', { quiet: true })}
                           pendingLabel="Escalating…"
                         >
-                          <ArrowUpRight aria-hidden className="h-3.5 w-3.5" strokeWidth={2} /> Escalate
+                          <ArrowUpRight aria-hidden strokeWidth={2} /> <span className="lbl">Escalate</span>
                         </SubmitButton>
                       </form>
+                      {r.reason === 'names_a_supplier' ? null : (
                       <form action={resolveReport}>
                         <input type="hidden" name="report_id" value={r.report_id} />
                         <input type="hidden" name="action" value="dismiss" />
                         <SubmitButton
-                          className="inline-flex items-center gap-1.5 rounded-md border border-ink/15 px-3 py-1.5 text-xs font-medium text-ink/60 hover:bg-ink/[0.04]"
+                          className={actionButtonClass('neutral', { quiet: true })}
                           pendingLabel="Dismissing…"
                         >
-                          <X aria-hidden className="h-3.5 w-3.5" strokeWidth={2} /> Dismiss
+                          <X aria-hidden strokeWidth={2} /> <span className="lbl">Dismiss</span>
                         </SubmitButton>
                       </form>
+                      )}
                     </div>
                   )}
                   {r.status !== 'open' && (

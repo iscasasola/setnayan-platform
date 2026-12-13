@@ -32,6 +32,7 @@ const R = (why: string) => `You're receiving this because ${why}.`;
 
 export const NOTIFICATION_EMAIL_REASONS: Partial<Record<NotificationType, string>> = {
   order_quoted: R('an order on your Setnayan account is ready to pay'),
+  article_reply: R('you asked to be emailed when someone replies to you on Articles'),
   order_paid: R('a payment on your Setnayan order went through'),
   order_awaiting_reconciliation: R('an order is waiting for its payment to be checked'),
   payment_matched: R('the payment you sent was matched to your order'),

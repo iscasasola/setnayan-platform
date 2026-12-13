@@ -26,6 +26,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { webhookSecretAuthorized } from '@/lib/webhook-secret-auth';
 import { chatSentence, pushMessage, pushWireBody, type PushMessage } from '@/lib/push-message';
 import { readThreadMutes, tokensToBuzz } from '@/lib/chat-mutes';
+import { emailArticleReply } from '@/lib/article-replies-to-you.server';
 import { routes } from '@/lib/routes';
 
 export const runtime = 'nodejs';
@@ -180,6 +181,18 @@ export async function POST(req: NextRequest) {
     payload = (await req.json()) as SupabaseWebhookPayload;
   } catch {
     return NextResponse.json({ error: 'invalid_json' }, { status: 400 });
+  }
+
+  // 💬 Articles "Email me too": `article_reply_tells` names the bell row it wrote (migration 20271382571649) — at most
+  // once per post a day; the email is sent here, by the one email path (lib/article-replies-to-you.server.ts).
+  const articleReply = payload as unknown as { kind?: unknown; notification_id?: unknown };
+  if (articleReply.kind === 'article_reply') {
+    const id = typeof articleReply.notification_id === 'string' ? articleReply.notification_id : null;
+    if (!id) return NextResponse.json({ error: 'missing_notification_id' }, { status: 400 });
+    after(async () => {
+      await emailArticleReply(id);
+    });
+    return NextResponse.json({ ok: true, queued: true });
   }
 
   // The DB trigger sends raw row data, not the Supabase dashboard webhook shape.

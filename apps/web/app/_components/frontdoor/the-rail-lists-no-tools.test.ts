@@ -47,11 +47,22 @@ const ROUTER = { push() {}, replace() {}, refresh() {}, prefetch() {}, back() {}
 
 type Who = { signedIn: boolean; shopName: string | null; isAdmin: boolean };
 
+let lazyTabsWarm = false;
+
 async function railMenu(variant: 'front-door' | 'app' | 'doorway', who: Who, pathname: string): Promise<string> {
   const { renderToReadableStream } = await import('react-dom/server');
   const { AppRouterContext } = await import('next/dist/shared/lib/app-router-context.shared-runtime');
   const { PathnameContext } = await import('next/dist/shared/lib/hooks-client-context.shared-runtime');
   const { FrontDoorShell } = await import('./front-door-shell');
+  // ⏳ The signed-in tabs are a next/dynamic (React.lazy) piece. A render made before its module has loaded streams them
+  // AFTER the rail (React's late, hidden boundary), so this read missed them: always on the first signed-in render, and
+  // in a busy test shard on the next two as well (CI 7 Dec 2026: 24 links, the floor is 25). Load the module and render
+  // one signed-in rail first, so every render below reads the rows a person sees.
+  if (!lazyTabsWarm) {
+    lazyTabsWarm = true;
+    await import('./account-rail-tabs');
+    await railMenu('app', { signedIn: true, shopName: null, isAdmin: false }, '/dashboard');
+  }
   const shell = React.createElement(
     FrontDoorShell,
     {

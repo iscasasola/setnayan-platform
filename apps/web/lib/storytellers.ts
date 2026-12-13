@@ -219,6 +219,9 @@ export async function loadFeaturedChaptersResult(
       .from('creator_chapters')
       .select(FEATURED_FIELDS)
       .eq('status', 'published')
+      // 🕶 The shelf names each story's writer, so an anonymous post (Articles Stage 1) is never on it.
+      .eq('posted_anonymously', false)
+      .is('held_at', null)
       .not('showcase_featured_at', 'is', null)
       .order('showcase_feature_rank', { ascending: true, nullsFirst: false })
       .order('showcase_featured_at', { ascending: false })
@@ -352,6 +355,9 @@ export async function loadFeaturedChaptersCreditingVendor(vendorKeys: {
       .from('creator_chapters')
       .select(`${FEATURED_FIELDS}, substrate`)
       .eq('status', 'published')
+      // 🕶 The shelf names each story's writer, so an anonymous post (Articles Stage 1) is never on it.
+      .eq('posted_anonymously', false)
+      .is('held_at', null)
       .not('showcase_featured_at', 'is', null)
       .order('showcase_feature_rank', { ascending: true, nullsFirst: false })
       .order('showcase_featured_at', { ascending: false })

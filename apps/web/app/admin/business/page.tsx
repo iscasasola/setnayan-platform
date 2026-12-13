@@ -2,7 +2,7 @@ import { PageMasthead } from '@/app/_components/page-masthead';
 import { TemplateFail, TemplateRow, TemplateRows, TemplateSection, TEMPLATE_SUBLINE } from '@/app/_components/template-rows';
 import { requireAdmin } from '@/lib/admin/require-admin';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { fetchDriveSpeed, fetchGrowLines, fetchPlatformSettingsMeasured } from '@/lib/platform-settings';
+import { fetchArticlesPostLimit, fetchDriveSpeed, fetchGrowLines, fetchPlatformSettingsMeasured } from '@/lib/platform-settings';
 import { fetchDeepSearchRunsPerMonth } from '@/lib/vendor-deep-search-addon';
 import { readLoaderSettingsMeasured } from '@/lib/loader-settings';
 import { removeBrandIcon } from '@/app/admin/settings/actions';
@@ -52,7 +52,7 @@ async function AdminBusinessPage({
   const admin = createAdminClient();
   // 🔒 MEASURED, NOT FALLBACK (2026-09-30). A refused read seeds the form with FALLBACK blanks/defaults; Save would
   // write them over the real values printed on every receipt. Save is off instead.
-  const [{ settings, readFailed: settingsReadFailed }, driveSpeed, loaderConfig, growLines, deepSearchRuns] = await Promise.all([
+  const [{ settings, readFailed: settingsReadFailed }, driveSpeed, loaderConfig, growLines, deepSearchRuns, articlesLimit] = await Promise.all([
     fetchPlatformSettingsMeasured(admin),
     fetchDriveSpeed(admin),
     // A8·I-3: measured — a refused read is null, never the defaults drawn as the live choice.
@@ -60,10 +60,12 @@ async function AdminBusinessPage({
     // A8·I-6: the owner's numbers, editable again from this page.
     fetchGrowLines(admin),
     fetchDeepSearchRunsPerMonth(admin),
+    // 🕶 Articles' post limit (owner 5 Dec 2026), one more of the owner's numbers.
+    fetchArticlesPostLimit(admin),
   ]);
   const num = (n: number | null | undefined) => (n == null ? '' : String(n));
   const ownerNumbers =
-    growLines.read && deepSearchRuns.read
+    growLines.read && deepSearchRuns.read && articlesLimit.read
       ? {
           grow_few_inquiries_28d: num(growLines.fewInquiries),
           grow_few_bookings_month: num(growLines.fewBookings),
@@ -74,6 +76,8 @@ async function AdminBusinessPage({
           proof_real_guests_min: num(growLines.proofRealGuestsMin),
           trust_search_step: num(growLines.trustSearchStep),
           deep_search_runs_per_month: num(deepSearchRuns.perMonth),
+          articles_posts_per_window: num(articlesLimit.postsPerWindow),
+          articles_limit_window_minutes: num(articlesLimit.windowMinutes),
         }
       : null;
 

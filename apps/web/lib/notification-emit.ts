@@ -556,131 +556,7 @@ export async function emitNotification(args: EmitNotificationArgs): Promise<void
   // digest is the admin's one email a day. Withheld by ruling, not a failure, so no delivery row is written
   // (a row per admin per notice would flood the very log the console reads).
   if (EMAIL_ENABLED_TYPES.has(type) && !isAdminNotice(args)) {
-    try {
-      const admin = createAdminClient();
-      const { data: recipient, error: recipientError } = await admin
-        .from('users')
-        .select('email, marketing_opt_in')
-        .eq('user_id', userId)
-        .maybeSingle();
-      if (recipientError) {
-        // A refused read is NOT "this person has no email". Said in the log.
-        await recordDelivery({
-          to: '',
-          subject: title,
-          kind: type,
-          outcome: 'send_failed',
-          error: `not sent — the recipient could not be read: ${recipientError.message}`,
-        });
-      } else if (!recipient?.email) {
-        await recordDelivery({
-          to: '',
-          subject: title,
-          kind: type,
-          outcome: 'send_failed',
-          error: 'not sent — the recipient has no email address on their account',
-        });
-      }
-      // Engagement (non-transactional) types additionally require marketing
-      // consent. Transactional types are unaffected (they're not in the gated
-      // set). The in-app notification already landed above regardless; this only
-      // suppresses the EMAIL for opted-out followers (Web Push below is
-      // untouched — this type isn't push-enabled anyway).
-      const marketingConsentOk =
-        !MARKETING_GATED_EMAIL_TYPES.has(type) ||
-        recipient?.marketing_opt_in === true;
-      // Anon-draft: skip the send when the recipient is still anonymous — their
-      // address is the non-routable placeholder (anon+<uuid>@anon.setnayan.local)
-      // and Resend would bounce. The in-app notification row already landed
-      // above, so they see it the moment they secure their account (same uid).
-      if (
-        marketingConsentOk &&
-        recipient?.email &&
-        !isPlaceholderEmail(recipient.email)
-      ) {
-        const appUrl =
-          process.env.NEXT_PUBLIC_APP_URL ??
-          'https://setnayan-platform-web.vercel.app';
-        const link = relatedUrl ? `${appUrl}${relatedUrl}` : appUrl;
-        // A couple ↔ supplier notice says WHICH event and WHEN under its
-        // sentence (lib/couple-supplier-notices.ts decides per type — a first
-        // inquiry gets the date and never the name). A caller that built its
-        // own email parts keeps them untouched.
-        const mail =
-          args.email ?? (await coupleSupplierEventParts(admin, type, eventId));
-        const isAdminMail = mail?.audience === 'admin';
-        const ctaLabel = mail?.ctaLabel ?? 'Open Setnayan';
-        const paragraphs = mail?.paragraphs ?? (body ? [body] : []);
-        // The plain-text half carries the SAME facts as the HTML half — a
-        // client that drops HTML must not lose the host, the event or the bill.
-        const sectionLines = (mail?.sections ?? []).flatMap((sec) =>
-          sec.rows.length === 0
-            ? []
-            : [
-                '',
-                ...(sec.title ? [sec.title.toUpperCase()] : []),
-                ...sec.rows.map((r) => `${r.label}: ${r.value}`),
-              ],
-        );
-        const text = [
-          title,
-          '',
-          ...(mail?.paragraphs ? mail.paragraphs : [body ?? '']),
-          ...sectionLines,
-          '',
-          `${ctaLabel}: ${link}`,
-          '',
-          '—',
-          ...(isAdminMail
-            ? [ADMIN_EMAIL_FOOTER]
-            : [
-                // The type's OWN reason — never another mail's (lib/notification-email-reason.ts).
-                notificationEmailReason(type),
-                `Manage notifications: ${appUrl}${routes.dashboard.profile.index()}`,
-              ]),
-        ]
-          .filter((line) => line !== null && line !== undefined)
-          .join('\n');
-
-        // Branded multipart: HTML-capable clients render the Setnayan-styled
-        // template (lib/email-template.ts), the rest fall back to `text`. The
-        // branded renderer applies to every allowlisted type — there's one
-        // shared layout, so no per-type renderer is needed.
-        const html = renderBrandedEmail({
-          heading: title,
-          paragraphs,
-          sections: mail?.sections,
-          ctaLabel,
-          ctaHref: link,
-          // 🔒 WHY THIS CAME, said ONCE, in the footer — the type's own line
-          // (owner 2026-10-02: an RSVP mail ended "…because you started a Papic
-          // gallery", the template's default, inherited by every type). An
-          // admin mail keeps the admin sentence.
-          ...(isAdminMail
-            ? { audience: 'admin' as const }
-            : { footer: notificationEmailReason(type) }),
-        });
-
-        await sendEmail({
-          to: recipient.email,
-          subject: title,
-          text,
-          html,
-          kind: type,
-        });
-      }
-    } catch (e) {
-      console.error('[notifications] email-on-emit failed:', e);
-      // Not a silent catch: the action this follows still completes, and the
-      // delivery log says an email was owed and did not go.
-      await recordDelivery({
-        to: '',
-        subject: title,
-        kind: type,
-        outcome: 'send_failed',
-        error: `not sent — building the email threw: ${String(e)}`,
-      });
-    }
+    await sendNoticeEmail({ userId, type, title, body, relatedUrl, eventId, email: args.email });
   }
 
   // `args` carries `silent` (a muted chat) through; the defaults above are the ones the bell row got.
@@ -727,6 +603,148 @@ export async function pushForBellRow(args: {
   }
 }
 
+/**
+ * 📧 THE ONE WAY A NOTICE BECOMES AN EMAIL — the recipient read, the consent gate, the placeholder-address skip, the
+ * branded template, the type's own reason line and the delivery log. `emitNotification` calls it for an allowlisted
+ * type; `/api/notify` calls it for a bell row the DATABASE wrote and asked to be emailed (Articles "Email me too",
+ * `article_reply_tells`). The caller decides THAT it is emailed; this decides nothing else.
+ */
+export async function sendNoticeEmail(args: {
+  userId: string;
+  type: NotificationType;
+  title: string;
+  body: string | null;
+  relatedUrl: string | null;
+  eventId: string | null;
+  email?: NotificationEmailParts;
+}): Promise<void> {
+  const { userId, type, title, body, relatedUrl, eventId } = args;
+  try {
+    const admin = createAdminClient();
+    const { data: recipient, error: recipientError } = await admin
+      .from('users')
+      .select('email, marketing_opt_in')
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (recipientError) {
+      // A refused read is NOT "this person has no email". Said in the log.
+      await recordDelivery({
+        to: '',
+        subject: title,
+        kind: type,
+        outcome: 'send_failed',
+        error: `not sent — the recipient could not be read: ${recipientError.message}`,
+      });
+    } else if (!recipient?.email) {
+      await recordDelivery({
+        to: '',
+        subject: title,
+        kind: type,
+        outcome: 'send_failed',
+        error: 'not sent — the recipient has no email address on their account',
+      });
+    }
+    // Engagement (non-transactional) types additionally require marketing
+    // consent. Transactional types are unaffected (they're not in the gated
+    // set). The in-app notification already landed above regardless; this only
+    // suppresses the EMAIL for opted-out followers (Web Push below is
+    // untouched — this type isn't push-enabled anyway).
+    const marketingConsentOk =
+      !MARKETING_GATED_EMAIL_TYPES.has(type) ||
+      recipient?.marketing_opt_in === true;
+    // Anon-draft: skip the send when the recipient is still anonymous — their
+    // address is the non-routable placeholder (anon+<uuid>@anon.setnayan.local)
+    // and Resend would bounce. The in-app notification row already landed
+    // above, so they see it the moment they secure their account (same uid).
+    if (
+      marketingConsentOk &&
+      recipient?.email &&
+      !isPlaceholderEmail(recipient.email)
+    ) {
+      const appUrl =
+        process.env.NEXT_PUBLIC_APP_URL ??
+        'https://setnayan-platform-web.vercel.app';
+      const link = relatedUrl ? `${appUrl}${relatedUrl}` : appUrl;
+      // A couple ↔ supplier notice says WHICH event and WHEN under its
+      // sentence (lib/couple-supplier-notices.ts decides per type — a first
+      // inquiry gets the date and never the name). A caller that built its
+      // own email parts keeps them untouched.
+      const mail =
+        args.email ?? (await coupleSupplierEventParts(admin, type, eventId));
+      const isAdminMail = mail?.audience === 'admin';
+      const ctaLabel = mail?.ctaLabel ?? 'Open Setnayan';
+      const paragraphs = mail?.paragraphs ?? (body ? [body] : []);
+      // The plain-text half carries the SAME facts as the HTML half — a
+      // client that drops HTML must not lose the host, the event or the bill.
+      const sectionLines = (mail?.sections ?? []).flatMap((sec) =>
+        sec.rows.length === 0
+          ? []
+          : [
+              '',
+              ...(sec.title ? [sec.title.toUpperCase()] : []),
+              ...sec.rows.map((r) => `${r.label}: ${r.value}`),
+            ],
+      );
+      const text = [
+        title,
+        '',
+        ...(mail?.paragraphs ? mail.paragraphs : [body ?? '']),
+        ...sectionLines,
+        '',
+        `${ctaLabel}: ${link}`,
+        '',
+        '—',
+        ...(isAdminMail
+          ? [ADMIN_EMAIL_FOOTER]
+          : [
+              // The type's OWN reason — never another mail's (lib/notification-email-reason.ts).
+              notificationEmailReason(type),
+              `Manage notifications: ${appUrl}${routes.dashboard.profile.index()}`,
+            ]),
+      ]
+        .filter((line) => line !== null && line !== undefined)
+        .join('\n');
+
+      // Branded multipart: HTML-capable clients render the Setnayan-styled
+      // template (lib/email-template.ts), the rest fall back to `text`. The
+      // branded renderer applies to every allowlisted type — there's one
+      // shared layout, so no per-type renderer is needed.
+      const html = renderBrandedEmail({
+        heading: title,
+        paragraphs,
+        sections: mail?.sections,
+        ctaLabel,
+        ctaHref: link,
+        // 🔒 WHY THIS CAME, said ONCE, in the footer — the type's own line
+        // (owner 2026-10-02: an RSVP mail ended "…because you started a Papic
+        // gallery", the template's default, inherited by every type). An
+        // admin mail keeps the admin sentence.
+        ...(isAdminMail
+          ? { audience: 'admin' as const }
+          : { footer: notificationEmailReason(type) }),
+      });
+
+      await sendEmail({
+        to: recipient.email,
+        subject: title,
+        text,
+        html,
+        kind: type,
+      });
+    }
+  } catch (e) {
+    console.error('[notifications] email-on-emit failed:', e);
+    // Not a silent catch: the action this follows still completes, and the
+    // delivery log says an email was owed and did not go.
+    await recordDelivery({
+      to: '',
+      subject: title,
+      kind: type,
+      outcome: 'send_failed',
+      error: `not sent — building the email threw: ${String(e)}`,
+    });
+  }
+}
 
 /**
  * The "Event · Date" rows of a couple ↔ supplier email, read from the event the

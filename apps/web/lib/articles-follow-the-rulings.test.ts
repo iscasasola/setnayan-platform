@@ -93,14 +93,18 @@ test('4 · the pages say what the drawing says, and refuse honestly', () => {
     assert.match(src, /\{PUBLIC_POSTS_ARE_FINDABLE\}/, `${name} lost "Public posts can appear on Google and in AI answers"`);
   }
   assert.match(feed, /!res\.ok \?/, 'the feed must render a refused read as a refusal');
-  assert.match(feed, /We couldn’t load the articles/);
+  // The drawing's words since Articles like Reddit (5 Dec 2026, screen 17): "Couldn’t load the posts", with Try again.
+  assert.match(feed, /Couldn’t load the posts/);
+  assert.match(feed, /<TemplateFail retryHref=/, 'a refused feed offers Try again');
   assert.match(article, /We couldn’t load this article/);
   assert.match(article, /We couldn’t load the replies/);
   assert.match(sheet, /action=\{createChapter\}/, 'the Write sheet posts through the shipped action');
   assert.match(sheet, /name="surface" value="articles"/);
   assert.doesNotMatch(sheet, /embed_url|teaser|type="file"/, 'text and links only — no video, no upload');
-  assert.match(article, /ReportPageButton targetType="chapter"/, 'the post reuses the shipped Report');
-  assert.match(article, /ReportPageButton targetType="chapter_reply"/, 'so does every reply');
+  assert.match(article, /<ReportPageButton\s+targetType="chapter"\s/, 'the post reuses the shipped Report');
+  // Stage 2: the replies are drawn by the nested thread, each with the same shipped Report.
+  const thread = code(read('(shell)/articles/[slug]/reply-thread.tsx'));
+  assert.match(thread, /<ReportPageButton\s+targetType="chapter_reply"/, 'so does every reply');
   const reply = code(read('(shell)/articles/_components/reply-box.tsx'));
   assert.doesNotMatch(reply, /'use server'|from '@\/app\/.*actions'/, 'a reply is an RLS-guarded insert, not a new action');
   assert.doesNotMatch(reply, /posted_as_vendor_id:|removed_at:/, 'the browser never sends the fields the database decides');

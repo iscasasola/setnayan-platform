@@ -221,7 +221,10 @@ export async function fetchInfluencerAnalyticsForAdmin(): Promise<InfluencerAnal
       .from('creator_chapters')
       .select('user_id')
       .eq('status', 'published')
-      .eq('is_journal', false); // 📰 the Journal does not make its owner a creator
+      .eq('is_journal', false) // 📰 the Journal does not make its owner a creator
+      // 🕶 Articles Stage 1 (20271379713767; carried over from PR #8816): an anonymous post never makes its writer a creator.
+      .eq('posted_anonymously', false)
+      .is('held_at', null);
     // The gate metric is derived from this read. A REFUSED read here would
     // otherwise produce a confident "0 of 25" — return unmeasured instead, so the
     // surface reports that it does not know rather than that nothing happened.

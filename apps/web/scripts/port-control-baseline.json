@@ -2275,21 +2275,57 @@
     "/(shell)/articles/[slug]": {
       "files": [
         "(shell)/articles/[slug]/article-view.tsx",
-        "(shell)/articles/[slug]/page.tsx"
+        "(shell)/articles/[slug]/page.tsx",
+        "(shell)/articles/[slug]/reply-thread.tsx"
       ],
       "destinations": [],
       "actions": [],
       "blocks": [
+        "AnswerButton",
         "Article",
         "ArticleParagraph",
         "ArticleView",
         "BackButton",
         "BylineName",
+        "EventLineView",
+        "HeldNote",
+        "HelpfulButton",
+        "Link",
         "LinkCardView",
+        "LinkPickMenu",
         "Metadata",
+        "PollCard",
+        "ProofMark",
         "ReplyBox",
+        "ReplyThread",
         "ReportPageButton",
-        "TagChips"
+        "SaveToEvent",
+        "ShareButton",
+        "ShortVersion",
+        "TagChips",
+        "TheAnswer"
+      ]
+    },
+    "/(shell)/articles/by/[name]": {
+      "files": [
+        "(shell)/articles/by/[name]/page.tsx"
+      ],
+      "destinations": [],
+      "actions": [],
+      "blocks": [
+        "ArticlesPersonView",
+        "Metadata"
+      ]
+    },
+    "/(shell)/articles/shop/[slug]": {
+      "files": [
+        "(shell)/articles/shop/[slug]/page.tsx"
+      ],
+      "destinations": [],
+      "actions": [],
+      "blocks": [
+        "ArticlesPersonView",
+        "Metadata"
       ]
     },
     "/(shell)/articles/write": {
@@ -7323,6 +7359,7 @@
         "resolveReport"
       ],
       "blocks": [
+        "EmptyState",
         "FormFlash",
         "InfoTip",
         "PageMasthead",

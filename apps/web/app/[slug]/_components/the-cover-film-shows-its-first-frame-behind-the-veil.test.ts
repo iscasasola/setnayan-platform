@@ -53,3 +53,14 @@ test('it still waits transparent until framed (the 9 Dec rule: no empty dark box
   assert.match(COVER, /'data-clip-waiting'/);
   assert.match(COVER, /opacity: shown \? 1 : 0/);
 });
+
+test('the safety net: metadata in but no frame signal, the film is shown after a short grace (never black forever)', () => {
+  assert.match(SRC, /export const COVER_FRAME_GRACE_MS = \d+;/);
+  assert.match(SRC, /if \(!firstFrame \|\| !hasMeta \|\| framed \|\| failed\) return;\s*const t = window\.setTimeout\(\(\) => setFramed\(true\), COVER_FRAME_GRACE_MS\);/);
+  const meta = COVER.slice(COVER.indexOf('onLoadedMetadata='), COVER.indexOf('onSeeked='));
+  assert.match(meta, /setHasMeta\(true\);/);
+});
+
+test('no poster: cale-ice\'s stored still is all black (measured 13 Dec 2026: 1280×719, mean 0), so a poster would keep the cover black', () => {
+  assert.doesNotMatch(COVER, /\bposter\b/);
+});

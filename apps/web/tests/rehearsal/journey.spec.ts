@@ -327,8 +327,13 @@ test('the launch-critical journey', async ({ browser }) => {
   /* The Maker (10 Nov 2026 onward, "the Studio half is gone"; Done since 10 Dec): one toolbar — ✕ · the stage pill ·
      Preview · ✓ Done — over the guest page itself. Its first visit lays a spotlight tour over it; Skip clears it. */
   const skipTour = async (page: Page) => {
+    // The tour rises a beat after the page: give it a moment to appear before deciding there is none.
     const skip = page.getByRole('button', { name: 'Skip', exact: true }).first();
-    if (await skip.isVisible().catch(() => false)) await skip.click();
+    const shown = await skip.waitFor({ state: 'visible', timeout: 10_000 }).then(() => true, () => false);
+    if (shown) {
+      await skip.click();
+      await expect(skip).toBeHidden({ timeout: 10_000 });
+    }
   };
   /* A first visit also opens with Look's editor risen; its own "Done — back to Look on the page" lowers it, and only
      then does the toolbar show ✓ Done (the bar hides it while an editor is up). */

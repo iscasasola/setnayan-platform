@@ -1,0 +1,13 @@
+## 2026-12-13 · fix(papic guest camera): one press from the Hub to the viewfinder
+
+Owner, verbatim, after a real bridal shower: *"there are so many steps before we can access the camera. We want it as simple as possible. … Too many buttons to press. Too many texts."*
+
+- **One terms card, one press.** The terms box and the separate "Can X feature your shots?" sheet (with its "Papic / Open camera" card behind it) are now ONE short card: "Your shots go to {event}'s Memories. Keep it candid and kind. Terms". No tickbox: **"Agree & open camera" is the agreement**. It records the terms exactly as before (`/api/papic/accept-terms` → `ugc_terms_accepted_at`). Under it is a "Let {event} feature my shots" switch (the house `SwitchTrack`), **off by default**. It is saved with the same writer (`saveShareChoice` → `papic_guest_share_choices`) on the same press. A "yes" that fails to save is shown as an error; a "no" that fails changes nothing.
+- **No question for returning guests.** A guest who accepted the terms but has no saved share answer is treated as private and goes straight to the camera. They can still change it in the camera's settings ("Featuring your shots").
+- **No face pop while the camera opens.** Accepting the terms no longer opens the face screen. Face registration starts only from the in-camera "Add your face" chip or Me → Face tagging. The chip's ✕ (and "No thanks") is remembered on the phone per event (`papic:face-chip-dismissed:<eventId>`).
+- **One overlay on the first frame.** The guest camera no longer mounts its first-visit spotlight tour or the 6 s "Tap for a photo…" hint line. The seat camera keeps the hint. The tour definition stays in `lib/tours.ts`.
+- **Face screen: fewer words, fewer presses.** The sub line under "Find you in photos?" is gone. The tickbox + "Take selfie" pair is ONE button: **"I'm 18+ · Start camera"**. Pressing it is the consent: it sets the same `agreed` state, so the camera still waits for it, and both attestations post as before. Once the camera is live, the button becomes "Take selfie". The ⓘ sheet is two lines plus the unchanged "Full wording" fold (RA 10173 text + `FaceReceiptCard`).
+- Removed: `ShareAskSheet` and its CSS (`.pc-shareq`, `.pc-ask*`, `.pc-even`); `FACE_STEP_SUB`, `FACE_STEP_TICK`, `FACE_STEP_TICK_HINT` (replaced by `FACE_STEP_START`).
+- Guards updated to the new flow: `the-face-step-waits-for-the-camera`, `the-camera-waits-for-the-tick`, `the-hub-camera-terms-is-only-the-card`, `papic-share-is-asked-once`, `the-camera-is-the-whole-screen`, `face-consent-copy`, `face-tagging-rules`, `papic-and-panood-wear-the-house-pieces`.
+
+SPEC IMPACT: Guest camera first-open flow simplified per owner 13 Dec 2026; corpus DECISION_LOG row to be written by controller.

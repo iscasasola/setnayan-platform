@@ -40,7 +40,8 @@ import type { SmallPlane } from '@/lib/papic-upscale';
 import { GuestFocusSquare, GuestGridLines, GuestZoomPills } from './guest-camera-tools';
 import { TagScannerOverlay } from './tag-scanner-overlay';
 import { MyShotsSheet, ThumbUploadMarks, UploadLine, useThumbUploadState, type MyShot } from './my-shots-sheet';
-import { ShareAskSheet } from './share-ask';
+import { saveShareChoice } from './share-ask';
+import { SWITCH_BUTTON, SwitchTrack } from '@/app/_components/switch-track';
 import { ShutterIris } from './shutter-iris';
 import { CameraSettingsSheet, type FlashSetting } from './camera-settings-sheet';
 import { AddFromPhoneSheet } from './add-from-phone-sheet';
@@ -98,12 +99,14 @@ const MAX_CLIP_MS = 10000; // 10-SECOND CLIP CAP (owner 2026-07-22 · §0) — m
 const CLIP_HOLD_MS = 260; // tap-vs-hold boundary: a press held this long starts a clip
 /** Frames a burst may hold in memory before the shutter waits for the oldest to save. */
 const MAX_DEVELOPING = 6;
-/** The tag chip and the first-open hint stay this long (approved prototype 2026-12-05). */
+/** The tag chip and (on a seat camera) the first-open hint stay this long (approved prototype 2026-12-05). */
 const TAG_CHIP_MS = 4000;
 const HINT_MS = 6000;
 /** The line under the thumbnail says "Saved on phone" for a beat after each shot. */
 const SAVED_NOTE_MS = 1000;
 const PAPIC_HINT_STORAGE_KEY = 'papic:camera-hint-seen';
+/** ✕ on the in-camera "add your face" chip is remembered on this phone, per event (owner 13 Dec 2026: it came back every visit). */
+export const faceChipDismissedKey = (eventId: string) => `papic:face-chip-dismissed:${eventId}`;
 /** The clip ring around the shutter: 2π · 41. */
 const RING_LEN = 257.6;
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
@@ -561,18 +564,17 @@ export function PapicGuestCapture({
   // Clip recording phase + elapsed (for the 5s countdown ring).
   const [recording, setRecording] = useState(false);
   const [recElapsed, setRecElapsed] = useState(0);
-  // 🔒 Public-sharing consent (Alaala / event page gate · RA 10173), ASKED ONCE (owner 5 Dec 2026, approved prototype
-  // `papic_share_permission_first_2026-12-05_fable.html`): the guest's SAVED answer, read with the page before the
-  // camera mounts. null = never answered → the question comes first and the camera waits; it is changed in the
-  // camera's settings. Every shot is sent with share_publicly from it, so the server sets consent_to_public on the
-  // guest's own row — one of the two gates the public showcase needs (the couple's pick is the other). A read that
-  // failed ('unread') keeps shots private and asks nothing it could not remember.
-  const [share, setShare] = useState<boolean | null>(
-    shareChoice === true ? true : shareChoice === null && !seat ? null : false,
-  );
+  // 🔒 Public-sharing consent (Alaala / event page gate · RA 10173): the guest's SAVED answer, read with the page
+  // before the camera mounts. ⚖ Owner 13 Dec 2026 (a real bridal shower: "so many steps before we can access the
+  // camera"): it is NO LONGER a question in front of the camera. A first-time guest sets it with the switch on the one
+  // terms card (off by default); a guest with no saved answer is PRIVATE and goes straight to the camera; it is changed
+  // in the camera's settings. Every shot is sent with share_publicly from it, so the server sets consent_to_public on
+  // the guest's own row — one of the two gates the public showcase needs (the couple's pick is the other). A read that
+  // failed ('unread') keeps shots private.
+  const [share, setShare] = useState<boolean>(shareChoice === true);
   const sharePublicly = share === true;
-  const asking = !seat && share === null;
-  const [askOpen, setAskOpen] = useState(!embedded);
+  // The terms card's "Let … feature my shots" switch — off (private) unless the guest already said yes.
+  const [featureOn, setFeatureOn] = useState<boolean>(shareChoice === true);
   const [justSaved, setJustSaved] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [blocked, setBlocked] = useState(false);
@@ -604,7 +606,6 @@ export function PapicGuestCapture({
   // already accepted (server-resolved), this is true and the camera shows
   // immediately.
   const [accepted, setAccepted] = useState(termsAccepted);
-  const [agreeChecked, setAgreeChecked] = useState(false);
   const [acceptBusy, setAcceptBusy] = useState(false);
   const [acceptError, setAcceptError] = useState<string | null>(null);
 
@@ -613,7 +614,23 @@ export function PapicGuestCapture({
   // front-camera enroll panel; enrolled hides the prompt afterward.
   const [enrolling, setEnrolling] = useState(false);
   const [enrolled, setEnrolled] = useState(false);
+  // The chip's ✕ is remembered on this phone for this event (read after mount: storage is the phone's, not the server's).
   const [promptDismissed, setPromptDismissed] = useState(false);
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem(faceChipDismissedKey(eventId)) === '1') setPromptDismissed(true);
+    } catch {
+      /* no storage — the chip shows this visit */
+    }
+  }, [eventId]);
+  const dismissFaceChip = useCallback(() => {
+    setPromptDismissed(true);
+    try {
+      window.localStorage.setItem(faceChipDismissedKey(eventId), '1');
+    } catch {
+      /* no storage — dismissed for this visit */
+    }
+  }, [eventId]);
 
   // Scan-to-tag (QR fallback) — after a shot, the guest can scan a place-card or
   // table QR to mark who's in it, so it lands in that guest's "Photos of you".
@@ -741,7 +758,7 @@ export function PapicGuestCapture({
     switching,
     openClipSound,
   } = usePapicCamera({
-    enabled: accepted && !blocked && !enrolling && !asking,
+    enabled: accepted && !blocked && !enrolling,
     // 🎙 No mic while the viewfinder idles — a clip opens it for its own length.
     soundForClipsOnly: true,
     // A camera that comes back never cuts a clip mid-take (a reopen is not a shot) — nor while it closes.
@@ -805,8 +822,10 @@ export function PapicGuestCapture({
     tagChipTimer.current = setTimeout(() => setTagChip(false), TAG_CHIP_MS);
   }, []);
 
-  // The first-open line under the shutter: once per device, for 6 s.
+  // The first-open line under the shutter: once per device, for 6 s — on a SEAT camera only. ⚖ Owner 13 Dec 2026: the
+  // guest camera's first frame carries one overlay (the face chip), not three — no spotlight tour, no hint line.
   useEffect(() => {
+    if (!seat) return;
     try {
       if (window.localStorage.getItem(PAPIC_HINT_STORAGE_KEY) === '1') return;
       window.localStorage.setItem(PAPIC_HINT_STORAGE_KEY, '1');
@@ -816,7 +835,7 @@ export function PapicGuestCapture({
     setHintOn(true);
     const t = setTimeout(() => setHintOn(false), HINT_MS);
     return () => clearTimeout(t);
-  }, []);
+  }, [seat]);
 
   // 🔄 Flip: the round button right of the shutter, or a double tap on the picture.
   const flipCamera = useCallback(() => {
@@ -895,29 +914,40 @@ export function PapicGuestCapture({
   // whichever ceiling binds AT RECORD TIME. This pill is advisory;
   // papic_record_guest_capture is the truth.
 
+  // ONE PRESS TO THE CAMERA (owner 13 Dec 2026, "too many buttons to press"): "Agree & open camera" IS the agreement
+  // (no tickbox) — it records the terms exactly as before, and saves the share switch beside it (a guest camera only).
+  // The face step follows it once (skippable), then the viewfinder; later it starts from the in-camera chip or Me.
   const acceptTerms = useCallback(async () => {
-    if (acceptBusy || !agreeChecked) return;
+    if (acceptBusy) return;
     setAcceptBusy(true);
     setAcceptError(null);
     try {
-      const res = await fetch('/api/papic/accept-terms', { method: 'POST' });
+      const [res, shared] = await Promise.all([
+        fetch('/api/papic/accept-terms', { method: 'POST' }),
+        seat ? Promise.resolve(null) : saveShareChoice(featureOn, 'ask'),
+      ]);
       if (!res.ok) throw new Error('accept');
+      // A "yes, feature them" that did not save is said, never assumed (the shots would stay private without a word).
+      // A "no" that did not save changes nothing: no saved answer is private.
+      if (shared && !shared.ok && featureOn) {
+        setAcceptError('Couldn’t save “feature my shots” — check your signal and try again, or turn it off.');
+        return;
+      }
+      if (shared?.ok) setShare(featureOn);
       setAccepted(true);
       // Shots kept for the terms send now (re-review 2026-10-24: terms keep, not drop).
       papicUploader().wake();
-      // ── THE FACE STEP POPS ON THE FIRST CLICK (owner 2026-09-21). This is the
-      // moment a guest first opens the camera, so it is where "add your face so
-      // your photos find you" is asked — ONCE, and never on the page itself.
-      // SEPARATE from the terms above and SKIPPABLE (onSkip): biometric consent
-      // under RA 10173 must be freely given, so declining it never costs the
-      // guest the camera. The small in-camera prompt remains for later.
-      if (needsFaceEnroll && !enrolled) setEnrolling(true);
+      // ⚖ Owner 13 Dec 2026 ("1 button + register face and we are on the camera right away"): the face step follows
+      // this press ONCE, for a guest who still needs it and has not closed it on this phone. It is SEPARATE from the
+      // terms and SKIPPABLE (✕ lands on the camera): biometric consent under RA 10173 must be freely given, so
+      // declining it never costs the guest the camera. A saved selfie lands straight on the camera too (onDone).
+      if (needsFaceEnroll && !enrolled && !promptDismissed) setEnrolling(true);
     } catch {
       setAcceptError('Could not save that — check your signal and try again.');
     } finally {
       setAcceptBusy(false);
     }
-  }, [acceptBusy, agreeChecked]);
+  }, [acceptBusy, featureOn, seat, needsFaceEnroll, enrolled, promptDismissed]);
 
   // Stop any in-flight recording + clear its timers when the component unmounts.
   useEffect(() => {
@@ -1901,53 +1931,28 @@ export function PapicGuestCapture({
     );
   }
 
-  // UGC terms-of-use gate — shown once, before the first capture. Defines what
-  // counts as objectionable content and requires explicit acceptance (Apple
-  // 1.2 / Google Play UGC EULA requirement).
+  // UGC terms-of-use gate — shown once, before the first capture (Apple 1.2 / Google Play UGC EULA requirement). ⚖ Owner
+  // 13 Dec 2026: ONE short card — one line, the Terms link (the rules live there), one button that IS the agreement, and
+  // the "feature my shots" switch, off by default. The separate share question and its card are gone.
   if (!accepted) {
     return (
       <CardFrame embedded={embedded} pad="py-10">
-        <div className="sn-rise mx-auto w-full max-w-md rounded-2xl border border-ink/10 bg-surface p-7 text-ink shadow-sm">
-          <ShieldCheck aria-hidden className="h-7 w-7 text-mulberry" strokeWidth={1.75} />
-          <h1 className="mt-3 text-xl font-semibold tracking-tight">
-            Before you start shooting
-          </h1>
-          <p className="mt-2 text-sm text-ink/70">
-            Your photos go straight into {eventName}&rsquo;s Memories and may be
-            seen by other guests and the host. By using this camera you agree
-            to our{' '}
+        <div data-camera-terms="" className="sn-rise sn-frame mx-auto w-full max-w-md p-6 text-ink">
+          <h1 className="text-sn-lg font-semibold">Your shots go to {eventName}&rsquo;s Memories.</h1>
+          <p className="mt-1 text-sn-base text-ink/70">
+            Keep it candid and kind.{' '}
             <a
               href="/terms"
               target="_blank"
               rel="noopener noreferrer"
               className="font-medium text-mulberry underline underline-offset-2"
             >
-              Terms of Use
-            </a>{' '}
-            and to keep your shots free of objectionable content.
+              Terms
+            </a>
           </p>
-          <ul className="mt-4 space-y-1.5 text-sm text-ink/65">
-            <li>· No nudity, sexual, or explicit content.</li>
-            <li>· No violence, hate, or harassment of any guest.</li>
-            <li>· Only candid moments from this event.</li>
-          </ul>
-          <p className="mt-3 text-xs text-ink/55">
-            The host can hide any photo, report it to Setnayan, and block your
-            camera. Reported content is reviewed by our team.
-          </p>
-
-          <label className="mt-5 flex items-start gap-3 rounded-xl border border-ink/10 bg-cream px-4 py-3 text-sm text-ink/80">
-            <input
-              type="checkbox"
-              checked={agreeChecked}
-              onChange={(e) => setAgreeChecked(e.target.checked)}
-              className="mt-0.5 h-4 w-4 shrink-0 accent-mulberry"
-            />
-            <span>I agree to the Terms of Use and will only share appropriate photos.</span>
-          </label>
 
           {acceptError && (
-            <p role="alert" className="mt-3 text-center text-xs text-terracotta">
+            <p role="alert" className="mt-3 text-center text-sn-sm text-terracotta">
               {acceptError}
             </p>
           )}
@@ -1956,40 +1961,30 @@ export function PapicGuestCapture({
             tone="brand"
             main
             icon={Camera}
-            label="Agree & open my camera"
-            busy={acceptBusy ? 'Opening my camera…' : null}
-            disabled={!agreeChecked}
+            label="Agree & open camera"
+            busy={acceptBusy ? 'Opening the camera…' : null}
             onClick={acceptTerms}
-            className="mt-5 w-full"
+            className="mt-4 w-full"
           />
+          {seat ? null : (
+            <div className="mt-3 flex items-center justify-between gap-3" data-camera-share-switch="">
+              <span id="papic-feature-label" className="text-sn-base text-ink/80">
+                Let {eventName} feature my shots
+              </span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={featureOn}
+                aria-labelledby="papic-feature-label"
+                disabled={acceptBusy}
+                className={SWITCH_BUTTON}
+                onClick={() => setFeatureOn((v) => !v)}
+              >
+                <SwitchTrack on={featureOn} />
+              </button>
+            </div>
+          )}
         </div>
-      </CardFrame>
-    );
-  }
-
-  // 🔒 THE ONE QUESTION, BEFORE THE CAMERA (owner 5 Dec 2026, `papic_share_permission_first_2026-12-05_fable.html`
-  // "First open · the question"): never answered → no camera yet. ✕ is "not now": back to the Event Hub (standalone),
-  // or the hub's Papic card (inline); the question comes back next time.
-  if (asking) {
-    return (
-      <CardFrame embedded={embedded} pad="py-10">
-        <div data-camera-share-first="" className="sn-frame mx-auto w-full max-w-md p-6 text-ink">
-          <h2 className="text-sn-xl font-semibold">Papic</h2>
-          <p className="mt-1 text-sn-base text-ink/70">Take photos and clips for {eventName}.</p>
-          <ActionButton tone="brand" main icon={Camera} label="Open camera" onClick={() => setAskOpen(true)} className="mt-4 w-full" />
-        </div>
-        <ShareAskSheet
-          open={askOpen}
-          hosts={eventName}
-          onAnswered={(v) => {
-            setShare(v);
-            setAskOpen(false);
-          }}
-          onNotNow={() => {
-            setAskOpen(false);
-            if (!embedded && exitTo) window.location.assign(cameraExitHref(exitTo.slug, exitTo.tab, added));
-          }}
-        />
       </CardFrame>
     );
   }
@@ -2044,7 +2039,7 @@ export function PapicGuestCapture({
             onSkip={() => setEnrolling(false)}
             /* "No thanks" — back to the camera, and no face prompt again. */
             onDecline={() => {
-              setPromptDismissed(true);
+              dismissFaceChip();
               setEnrolling(false);
             }}
           />
@@ -2251,9 +2246,9 @@ export function PapicGuestCapture({
           </button>
           <button
             type="button"
-            onClick={() => setPromptDismissed(true)}
+            onClick={dismissFaceChip}
             aria-label="Dismiss"
-            className="shrink-0 rounded-full p-1 text-cream/60 hover:text-cream"
+            className="-my-2 -mr-2 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full p-1 text-cream/60 hover:text-cream"
           >
             <X aria-hidden className="h-3.5 w-3.5" strokeWidth={2} />
           </button>
@@ -2542,7 +2537,7 @@ export function PapicGuestCapture({
             shutter would be — the caption no longer repeats it. First open: how the shutter works, for 6 s. */}
         {exhausted && (poolEmpty || notOpened) ? null : (
           <p className="pc-hint" aria-live="polite" style={{ opacity: exhausted || (hintOn && !recording && !live && !tagging) ? 1 : 0 }}>
-            {exhausted ? 'Your camera is all used up — enjoy the event.' : 'Tap for a photo · hold for a clip · double-tap the view to flip'}
+            {exhausted ? 'Your camera is all used up — enjoy the event.' : seat ? 'Tap for a photo · hold for a clip · double-tap the view to flip' : '\u00a0'}
           </p>
         )}
       </div>

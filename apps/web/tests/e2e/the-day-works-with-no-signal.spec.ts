@@ -92,13 +92,17 @@ function page(address: string, viewer: Who | null): string {
         ? '<h1>Gallery</h1><p id="gallery-shell">The day’s photos</p>'
         : address === `${BASE}/venue`
           ? '<h1 id="venue">Explore the venue</h1>'
-          : `<h1>${address}</h1>`;
+          : address === `${BASE}/find-seat`
+            ? '<h1 id="find-seat">Find your seat</h1>'
+            : `<h1>${address}</h1>`;
   return `<!doctype html><html><head><title>${address}</title></head><body data-address="${address}">${seal}${tell}${body}</body></html>`;
 }
 
 class StandIn {
   server: Server;
   down = false;
+  /** Lie-fi: the connection is accepted and nothing ever comes back (the browser still says it is online). */
+  hang = false;
   sockets = new Set<Socket>();
   constructor() {
     this.server = createServer((req, res) => this.answer(req, res));
@@ -112,6 +116,7 @@ class StandIn {
       req.socket.destroy();
       return;
     }
+    if (this.hang) return; // never answered
     const url = new URL(req.url ?? '/', `http://${HOST}`);
     const address = url.pathname + url.search;
     const send = (status: number, type: string, body: string | Buffer, extra: Record<string, string> = {}) => {
@@ -236,6 +241,10 @@ test('no signal at the door: the saved Me shows the guest’s own ticket; the Ga
   await expect(p.locator('#gallery-shell')).toBeVisible();
   await p.goto(`${origin}${BASE}/venue?t=tok-ana-0123456789`);
   await expect(p.locator('#venue')).toHaveText('Explore the venue');
+  // Find my seat opens from the saved copy too.
+  await p.goto(`${origin}${BASE}/find-seat`);
+  await expect(p.locator('#find-seat')).toHaveText('Find your seat');
+  expect(await p.evaluate(() => document.documentElement.dataset.snSavedCopy), 'find-seat did not open from the saved copy').toBeTruthy();
 
   // 🔒 A page the worker cannot vouch for (opened online, never said who it is) gets no ticket with no signal.
   standIn.down = false;
@@ -281,5 +290,67 @@ test('another guest on the same phone erases the first guest’s ticket — it n
     () => null, // the browser's own "no internet" page: nothing was opened from a copy
   );
   expect(opened, 'Ana’s saved Me opened after Ben took the phone').toBeNull();
+  await context.close();
+});
+
+test('lie-fi at the venue: "connected" but nothing comes back — the saved Me and Find my seat still open', async () => {
+  test.setTimeout(60_000);
+  standIn.down = false;
+  standIn.hang = false;
+  const context = await browser.newContext({ viewport: { width: 375, height: 812 } });
+  await context.addCookies([{ name: 'guest', value: 'ana', url: origin }]);
+  const p = await context.newPage();
+  await p.goto(`${origin}${BASE}?tab=me`);
+  await controlled(p);
+  expect(await saveHub(p, VIEWERS.ana)).toMatchObject({ ok: true, failed: [] });
+
+  // 📶 The browser still says online; the server takes every request and never answers.
+  standIn.hang = true;
+  for (const [address, sel] of [
+    [`${BASE}?tab=me`, '#ticket'],
+    [`${BASE}/find-seat`, '#find-seat'],
+  ] as const) {
+    const t0 = Date.now();
+    await p.goto(`${origin}${address}`, { timeout: 20_000, waitUntil: "domcontentloaded" });
+    const took = Date.now() - t0;
+    await expect(p.locator(sel)).toBeAttached();
+    expect(await p.evaluate(() => document.documentElement.dataset.snSavedCopy), `${address} did not open from the saved copy`).toBeTruthy();
+    // The worker's wait (6 s) plus a margin — never the browser's own minute-long wait.
+    expect(took, `${address} took ${took} ms on lie-fi`).toBeLessThan(12_000);
+    // Me's ticket picture: the kept one, the guest's own, after the same short wait.
+    if (sel === '#ticket') expect(await ticketSize(p), 'the ticket did not draw on lie-fi').toEqual(TICKET_SIZE.ana);
+  }
+  // A page this viewer never kept is not answered from anything: it keeps waiting on the network, as before.
+  const unkept = await p.goto(`${origin}/elsewhere`, { timeout: 8_000 }).then(
+    () => 'opened',
+    () => 'waited',
+  );
+  expect(unkept).toBe('waited');
+  standIn.hang = false;
+  await context.close();
+});
+
+test('slow 3G with signal: the network’s fresh page wins, never the saved copy', async () => {
+  test.setTimeout(60_000);
+  standIn.down = false;
+  standIn.hang = false;
+  const context = await browser.newContext({ viewport: { width: 375, height: 812 } });
+  await context.addCookies([{ name: 'guest', value: 'ana', url: origin }]);
+  const p = await context.newPage();
+  await p.goto(`${origin}${BASE}?tab=me`);
+  await controlled(p);
+  expect(await saveHub(p, VIEWERS.ana)).toMatchObject({ ok: true });
+  // Chrome DevTools' "Slow 3G": 400 ms latency, ~50 KB/s each way.
+  const cdp = await context.newCDPSession(p);
+  await cdp.send('Network.enable');
+  await cdp.send('Network.emulateNetworkConditions', {
+    offline: false,
+    latency: 400,
+    downloadThroughput: (500 * 1024) / 8,
+    uploadThroughput: (500 * 1024) / 8,
+  });
+  await p.goto(`${origin}${BASE}/find-seat`);
+  await expect(p.locator('#find-seat')).toBeVisible();
+  expect(await p.evaluate(() => document.documentElement.dataset.snSavedCopy ?? null), 'a slow but working network served the copy').toBeNull();
   await context.close();
 });

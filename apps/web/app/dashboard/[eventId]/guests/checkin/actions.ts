@@ -62,8 +62,16 @@ class DoorCrewUnread extends Error {
  * guests in" — permanently, so the queue dropped the scan — on a blip.
  */
 async function assertDoorCrew(eventId: string) {
+  return doorCrewFrom(readDoorCrew(eventId));
+}
+
+type DoorCrewRead = { user: NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>; data: unknown; error: unknown } | null;
+
+/** The membership read alone, so the door can start it beside the helper gate (`checkInGuest`). A throw here is read
+ *  as a try-again by `doorCrewFrom`, never as a sign-out or a refusal. */
+async function readDoorCrew(eventId: string): Promise<DoorCrewRead> {
   const user = await getCurrentUser();
-  if (!user) throw new Error('unauthenticated');
+  if (!user) return null;
   const supabase = await createClient();
   const { data, error } = await supabase
     .from('event_members')
@@ -72,7 +80,15 @@ async function assertDoorCrew(eventId: string) {
     .eq('user_id', user.id)
     .in('member_type', ['couple', 'coordinator'])
     .maybeSingle();
-  if (error) throw new DoorCrewUnread();
+  return { user, data, error };
+}
+
+/** The same verdict `assertDoorCrew` always gave, from a read that may have started earlier. */
+async function doorCrewFrom(pending: Promise<DoorCrewRead>) {
+  const read = await pending.catch(() => 'unread' as const);
+  if (read === 'unread' || (read && read.error)) throw new DoorCrewUnread();
+  if (!read) throw new Error('unauthenticated');
+  const { user, data } = read;
   if (!data) throw new Error('forbidden');
   return { ...user, memberType: (data as { member_type: string }).member_type };
 }
@@ -122,13 +138,40 @@ export async function checkInGuest(
   method: CheckinMethod,
   scannedAt?: string,
 ): Promise<CheckinActionResult> {
+  // ⚡ ONE SCAN, FEWER ROUND TRIPS (day-of hardening, 13 Dec 2026). The membership read and the guest read do not
+  // depend on the helper gate, so they START beside it; every verdict is still READ in the same order as before
+  // (gate → door crew → desk part → the guest), so no refusal changes. Both reads go through the caller's own session
+  // (RLS), and a read whose verdict is never reached is simply dropped. At a 300-guest door this is two fewer trips a scan.
+  const ahead: DoorReadsAhead = { crew: readDoorCrew(eventId), guest: readDoorGuest(eventId, guestId) };
+  // Nothing may reject unobserved while the gate is being asked.
+  ahead.crew.catch(() => {});
+  ahead.guest.catch(() => {});
   const helperRefusal = await limitedHelperRefusal(eventId, 'guest_list');
   if (helperRefusal) {
     return (await theDoorSupplierHolds(eventId, 'guests'))
-      ? checkInAtTheDesk(eventId, guestId, method, scannedAt)
+      ? checkInAtTheDesk(eventId, guestId, method, scannedAt, ahead)
       : { ok: false, error: helperRefusal, refused: true };
   }
-  return checkInAtTheDesk(eventId, guestId, method, scannedAt);
+  return checkInAtTheDesk(eventId, guestId, method, scannedAt, ahead);
+}
+
+type DoorGuestRead = { data: unknown; error: unknown };
+type DoorReadsAhead = { crew: Promise<DoorCrewRead>; guest: Promise<DoorGuestRead> };
+
+/**
+ * Belongs-to-event guard (RLS + the composite FK also enforce this; this exists to return a friendly message instead
+ * of a constraint error). Started early by `checkInGuest`; its answer is only looked at once the caller is cleared.
+ */
+async function readDoorGuest(eventId: string, guestId: string): Promise<DoorGuestRead> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('guests')
+    .select('guest_id, entry_source, deleted_at, custom_tags')
+    .eq('guest_id', guestId)
+    .eq('event_id', eventId)
+    .is('deleted_at', null)
+    .maybeSingle();
+  return { data, error };
 }
 
 /**
@@ -152,11 +195,12 @@ async function checkInAtTheDesk(
   eventId: string,
   guestId: string,
   method: CheckinMethod,
-  scannedAt?: string,
+  scannedAt: string | undefined,
+  ahead: DoorReadsAhead,
 ): Promise<CheckinActionResult> {
   let user;
   try {
-    user = await assertDoorCrew(eventId);
+    user = await doorCrewFrom(ahead.crew);
   } catch (e) {
     if (e instanceof DoorCrewUnread) return { ok: false, error: COULD_NOT_CHECK };
     return { ok: false, error: await onlyOrganizerOrCoordinator(eventId, 'check guests in'), refused: true };
@@ -166,15 +210,9 @@ async function checkInAtTheDesk(
 
   const supabase = await createClient();
 
-  // Belongs-to-event guard (RLS + the composite FK also enforce this; this
-  // exists to return a friendly message instead of a constraint error).
-  const { data: guest, error: guestError } = await supabase
-    .from('guests')
-    .select('guest_id, entry_source, deleted_at, custom_tags')
-    .eq('guest_id', guestId)
-    .eq('event_id', eventId)
-    .is('deleted_at', null)
-    .maybeSingle();
+  const { data: guest, error: guestError } = await ahead.guest.catch(
+    (): DoorGuestRead => ({ data: null, error: 'unread' }),
+  );
   // 🔌 A REFUSED READ IS NOT "NOT ON THE LIST" (2026-11-05). Door staff were told
   // a guest standing in front of them was "not on this event's list" — and the
   // `refused` flag made the offline queue drop the scan for good. Said first, as

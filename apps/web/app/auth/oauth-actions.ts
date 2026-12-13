@@ -60,6 +60,8 @@ import { safeNext } from '@/lib/auth';
 import { parseOAuthAccountType, buildOAuthCallbackUrl } from '@/lib/oauth-signup';
 import { googleLoginHint, googleQueryParams } from '@/lib/google-address';
 import { siteOrigin } from '@/lib/site-origin';
+import { cookies } from 'next/headers';
+import { OAUTH_PROVIDER_COOKIE, OAUTH_PROVIDER_COOKIE_MAX_AGE_S, OAUTH_PROVIDER_COOKIE_PATH } from '@/lib/oauth-failure';
 
 type SupabaseOAuthProvider = 'google' | 'apple' | 'facebook';
 
@@ -97,6 +99,15 @@ async function signInWithProvider(
   }
 
   if (data?.url) {
+    // 🍎 Which door this was, so a failure comes back as "Apple sign-in didn't go through", never as a password
+    // problem (lib/oauth-failure.ts). httpOnly, read only by the callback, gone in 15 minutes.
+    (await cookies()).set(OAUTH_PROVIDER_COOKIE, provider, {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: process.env.NODE_ENV === 'production',
+      path: OAUTH_PROVIDER_COOKIE_PATH,
+      maxAge: OAUTH_PROVIDER_COOKIE_MAX_AGE_S,
+    });
     return redirect(data.url);
   }
 

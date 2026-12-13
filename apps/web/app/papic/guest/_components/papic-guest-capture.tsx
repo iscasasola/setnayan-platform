@@ -770,16 +770,16 @@ export function PapicGuestCapture({
   // and on a mode_a event the face detector runs once on a blank frame. No real frame is read before a photo is taken.
   useEffect(() => {
     if (!ready) return;
-    const ric = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+    // iOS Safari has no requestIdleCallback: there a short timeout stands in.
+    const idle = 'requestIdleCallback' in window;
     const run = () => {
       warmDevelop();
       warmLookSight();
       if (faceMode === 'mode_a') void import('@/lib/face-embed').then((m) => m.primeFaceEmbed()).catch(() => {});
     };
-    const h = ric ? ric(run, { timeout: 1500 }) : window.setTimeout(run, 600);
+    const h = idle ? window.requestIdleCallback(run, { timeout: 1500 }) : window.setTimeout(run, 600);
     return () => {
-      const cic = (window as Window & { cancelIdleCallback?: (h: number) => void }).cancelIdleCallback;
-      if (ric && cic) cic(h);
+      if (idle) window.cancelIdleCallback(h);
       else window.clearTimeout(h);
     };
   }, [ready, faceMode]);

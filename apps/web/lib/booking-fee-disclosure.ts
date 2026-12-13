@@ -71,6 +71,8 @@ import { FEE_FREE_RULE, feeFreeRuleInApp } from '@/lib/booking-fee-who-words';
  */
 export type BookingFeeStanding =
   | { kind: 'silent' }
+  /** 🎉 An admin waived the booking fee for every shop on this event (owner 13 Dec 2026, migration 20271386054196). */
+  | { kind: 'event_waived' }
   /**
    * `newClientFreeMonths` — the new-client window's length (`platform_settings.booking_fee_new_client_free_months`),
    * so the notice before Agree can name it in the supplier's own app. Absent = not read: the words name no months.
@@ -179,6 +181,12 @@ export type FeeDisclosure = {
  * is on, and the pay page says it).
  */
 export const BILLABLE_AT_THE_YES = 'You pay it once, after you agree. Your couple never pays it.';
+
+/** 🎉 The words on a waived event (owner 13 Dec 2026: "All suppliers for Cale-Ice will have no booking fee"). */
+export const EVENT_WAIVED_WORDS = {
+  headline: 'No booking fee for this event.',
+  detail: 'Setnayan is not charging a booking fee on this event. Nothing to pay.',
+} as const;
 
 /** How many free bookings are left AFTER the one at `ordinal`. Pure. */
 export function freeBookingsLeftAfter(ordinal: number): number {
@@ -311,6 +319,10 @@ export function bookingFeeForecast(
   switch (standing.kind) {
     case 'silent':
       return null;
+
+    case 'event_waived':
+      // 🎉 Owner 13 Dec 2026: no supplier on this event pays a booking fee. Said plainly, no amount, no rule.
+      return { tone: 'good', headline: EVENT_WAIVED_WORDS.headline, detail: EVENT_WAIVED_WORDS.detail };
 
     case 'not_sourced':
       return {

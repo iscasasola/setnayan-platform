@@ -5,6 +5,7 @@ import { notFound } from 'next/navigation';
 import { after } from 'next/server';
 import {
   Archive,
+  BadgePercent,
   ArchiveRestore,
   Eye,
   Pencil,
@@ -79,6 +80,13 @@ import {
   isDoorToastOutcome,
 } from '@/lib/admin-guest-door';
 import { adminCanRefusal } from '@/lib/admin/can.server';
+import {
+  EVENT_FEE_CHARGE_INTENT,
+  EVENT_FEE_WAIVE_INTENT,
+  EVENT_FEE_WAIVER_ERROR,
+  EVENT_FEE_WAIVER_NOTICE,
+  eventFeeWaiverLine,
+} from '@/lib/admin/event-fee-waiver';
 import { DoorToast } from './_components/door-toast';
 import { LINK_NOT_YOURS, readGuestInvitationLink } from '@/lib/admin-guest-door.server';
 import { NOT_TAKING_CHANGES, SCHEDULE_MARK_COLUMNS, marksByShop, markDay, timesMarkOf } from '@/lib/supplier-schedule-marks';
@@ -130,6 +138,7 @@ const NOTICE: Record<string, string> = {
   guest_list_reopened:
     'Guest list reopened. The hosts can add, remove and change replies again; it stays open until a host presses Finalize.',
   ...FACE_MODE_NOTICE,
+  ...EVENT_FEE_WAIVER_NOTICE,
   ...DOOR_NOTICE,
   ...EVENT_HELP_NOTICE,
 };
@@ -141,6 +150,7 @@ const ERROR: Record<string, string> = {
   reopen_not_applied:
     'The reopen did not land — the row came back still finalized. Reload and check before trying again.',
   ...FACE_MODE_ERROR,
+  ...EVENT_FEE_WAIVER_ERROR,
   ...DOOR_ERROR,
   ...EVENT_HELP_ERROR,
   ...EVENT_DELETE_ERROR,
@@ -250,6 +260,12 @@ export default async function AdminEventPage({ params, searchParams }: Props) {
     liveGuests().eq('rsvp_status', 'attending'),
     liveGuests().eq('rsvp_status', 'declined'),
   ]);
+  // 🎉 Does this event carry the booking fee (owner 13 Dec 2026)? A refused read says so, never "charged".
+  const feeWaiverRead = await admin.from('booking_fee_event_waivers').select('created_at').eq('event_id', eventId).maybeSingle();
+  if (feeWaiverRead.error) logQueryError('admin/events/[eventId]:fee waiver', feeWaiverRead.error);
+  const feeWaiver = feeWaiverRead.error
+    ? null
+    : { waived: Boolean(feeWaiverRead.data), since: (feeWaiverRead.data as { created_at?: string } | null)?.created_at ?? null };
   for (const [label, r] of [
     ['total', totalRead],
     ['attending', yesRead],
@@ -579,6 +595,34 @@ export default async function AdminEventPage({ params, searchParams }: Props) {
           ['Status', ev.archived ? 'Archived' : 'Active'],
         ]}
       />
+
+      {/* 🎉 The booking fee for this event (owner 13 Dec 2026, lib/admin/event-fee-waiver.ts). */}
+      <RecordSection label="Booking fee">
+        <p className={feeWaiver === null ? 'text-sm text-mulberry' : 'text-sm text-ink'} role={feeWaiver === null ? 'alert' : undefined}>
+          {eventFeeWaiverLine(feeWaiver)}
+        </p>
+        {feeWaiver !== null ? (
+          <ConfirmForm
+            action={setEventFaceMode}
+            className="mt-3"
+            message={
+              feeWaiver.waived
+                ? `Charge the booking fee again on "${name}"? New bookings on it carry the fee. Fees already waived stay waived.`
+                : `Waive the booking fee for every supplier on "${name}"? Any unpaid fee on it becomes ₱0 now, and no new booking on it is charged.`
+            }
+          >
+            <input type="hidden" name="event_id" value={eventId} />
+            <input type="hidden" name="intent" value={feeWaiver.waived ? EVENT_FEE_CHARGE_INTENT : EVENT_FEE_WAIVE_INTENT} />
+            <input type="hidden" name="from" value="event" />
+            <ActionButton
+              tone="neutral"
+              icon={<BadgePercent aria-hidden strokeWidth={1.9} />}
+              label={feeWaiver.waived ? 'Charge the fee again' : 'Waive the fee for this event'}
+              type="submit"
+            />
+          </ConfirmForm>
+        ) : null}
+      </RecordSection>
 
       <RecordSection label={`Hosts${hosts === null ? '' : ` (${formatCount(hosts.length)})`}`}>
         {hosts === null ? (

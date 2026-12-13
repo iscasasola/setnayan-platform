@@ -89,7 +89,9 @@ test('the dispatcher runs it only after the claim, refuses the target as decider
 test('the executor is honest and is the only place that removes a factor', () => {
   const ex = read('lib/auth/two-step-reset.server.ts');
   assert.match(ex, /if \(error \|\| !data\) return \{ ok: false, reason: 'failed'/);
-  assert.match(ex, /if \(factors\.length === 0\) return \{ ok: false, reason: 'none' \}/);
+  assert.match(ex, /if \(removed === 0 && passkeys\.removed === 0\) return \{ ok: false, reason: 'none' \}/);
+  assert.match(ex, /removeEveryPasskey\(userId\)/, 'Face ID passkeys go too (PR 4)');
+  assert.match(ex, /if \(!passkeys\.ok\) \{[\s\S]*?reason: 'failed'/, 'a passkey that could not be removed is a failure');
   assert.match(ex, /if \(delErr\) \{\s*return \{ ok: false, reason: 'failed'/);
   assert.match(ex, /revokeAllSessions\(userId\)/);
   for (const rel of [ACTIONS, 'app/admin/approvals/actions.ts']) {

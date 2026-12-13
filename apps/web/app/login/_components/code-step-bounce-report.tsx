@@ -6,7 +6,6 @@
  * carries no session. Renders nothing.
  */
 import { useEffect } from 'react';
-import { wire } from '@/lib/telemetry/fault-observer';
 import { bounceReport, clearCodeStepMark, CODE_STEP_MARK, recentMark } from '@/lib/auth/code-step-trail';
 
 export function CodeStepBounceReport() {
@@ -36,19 +35,25 @@ export function CodeStepBounceReport() {
       referrerPath,
       hasError: new URLSearchParams(window.location.search).has('error'),
     });
-    const body = wire('DEAD_END', {
-      message: 'The code step sent the person back to /login before the code was accepted',
-      page: '/login',
-      from: mark.path,
-      extra,
-    });
-    void fetch('/api/telemetry/client-fault', {
-      method: 'POST',
-      credentials: 'omit',
-      keepalive: true,
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(body),
-    }).catch(() => undefined);
+    // The fault shape comes from the observer module, fetched only now (never a static import: it stays off first loads).
+    void import('@/lib/telemetry/fault-observer')
+      .then(({ wire }) =>
+        fetch('/api/telemetry/client-fault', {
+          method: 'POST',
+          credentials: 'omit',
+          keepalive: true,
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(
+            wire('DEAD_END', {
+              message: 'The code step sent the person back to /login before the code was accepted',
+              page: '/login',
+              from: mark.path,
+              extra,
+            }),
+          ),
+        }),
+      )
+      .catch(() => undefined);
   }, []);
   return null;
 }

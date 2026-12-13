@@ -102,6 +102,7 @@ test('the code step marks itself and clears the mark on success; /login reports 
   const report = read('app/login/_components/code-step-bounce-report.tsx');
   assert.match(report, /credentials: 'omit'/, 'never held by the gate, never carries the session');
   assert.match(report, /wire\('DEAD_END'/);
+  assert.match(report, /import\('@\/lib\/telemetry\/fault-observer'\)/, 'fetched only when a bounce is reported');
   assert.match(read('app/login/page.tsx'), /<CodeStepBounceReport \/>/);
 });
 

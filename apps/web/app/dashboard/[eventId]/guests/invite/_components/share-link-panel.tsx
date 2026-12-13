@@ -236,7 +236,7 @@ export async function ShareLinkPanel({
             svg={qrSvg}
             url={joinUrl}
             title="Your invite link"
-            note={<span className="max-w-[24rem] break-all text-sn-13 text-ink/60" data-invite-link-text="">{joinUrl}</span>}
+            note={<span className="max-w-[24rem] break-all text-sn-md text-ink/60" data-invite-link-text="">{joinUrl}</span>}
             filename="setnayan-guest-invite-qr.svg"
             data="guest-invite"
             styled

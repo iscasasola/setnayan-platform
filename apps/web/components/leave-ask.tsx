@@ -94,10 +94,10 @@ export function LeaveAskSheet<C>({ leave, title, line, saving = false }: { leave
   return (
     <Sheet open onClose={leave.keep} labelledById="leave-ask-title" rise>
       <div className="flex min-w-0 flex-col gap-3 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4" data-leave-ask="">
-        <h2 id="leave-ask-title" className="pr-10 text-sn-17 font-semibold leading-snug text-ink">
+        <h2 id="leave-ask-title" className="pr-10 text-sn-xl font-semibold leading-snug text-ink">
           {title}
         </h2>
-        <p className="text-sn-14 text-ink/70">{line}</p>
+        <p className="text-sn-base text-ink/70">{line}</p>
         <div className="flex flex-col gap-2 pt-1">
           <div className="flex justify-end gap-2">
             <ActionButton tone="danger" icon={Trash2} label="Discard" onClick={leave.discard} data-leave-discard="" />

@@ -166,7 +166,7 @@ export function VerifySection({
             <span data-verify-queue="">
               {verify.queue ? queueLine(verify.queue) : `Waiting for Setnayan — your papers are being checked. Checks take ${VERIFY_WINDOW_WORDS}.`}
               {verify.queue ? (
-                <span className="mt-0.5 block font-mono text-sn-11" data-verify-ticket="">
+                <span className="mt-0.5 block font-mono text-sn-xs" data-verify-ticket="">
                   {ticketLine(verify.queue)}
                 </span>
               ) : null}

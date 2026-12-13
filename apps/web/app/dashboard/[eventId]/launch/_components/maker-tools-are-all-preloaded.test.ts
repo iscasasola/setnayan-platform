@@ -43,6 +43,7 @@ const LAYOUTS = ['app/layout.tsx', 'app/dashboard/layout.tsx', 'app/dashboard/[e
  * would accept; a panel the couple taps belongs in MAKER_TOOLS instead.
  */
 const NOT_A_TOOL: Record<string, string> = {
+  'app/_components/face-id-offer-sheet.tsx': '"Sign in faster next time with Face ID?" (owner, 13 Dec 2026): fetched by the root layout\'s gate only on the first page after a sign-in, never by a tap in the Maker; nothing waits on it',
   'app/_components/date-sheet.tsx': "the one shared date sheet (Build 3 · Lane D part 1, 2026-11-09) — not a Maker panel YET: `DateRow` reaches its lazy door (`date-sheet-lazy.tsx`) but opens it only when a screen passes the opt-in `sheet` prop, and no Maker date row does — every Maker date still opens the bare calendar, so nothing in the Maker ever fetches it. When a Maker row adopts `sheet` (Lane D part 2), this line goes and the sheet joins MAKER_TOOLS, so its first tap never waits",
   'app/_components/guest-seat-map.tsx':"a guest card's \"As they'll see it\" seat preview (Seats S1d, owner 2026-11-01) — not a Maker panel: `guest-seat-preview.tsx` import()s it only when a SEATED guest's card draws its Seat Plan fold, and shows \"Reading their seat…\" until the seat read answers anyway; preloading it would put the map and the supplier card in the Maker's first load for every couple",
   'app/_components/wayfinding-map.tsx': "the same guest-card seat preview's inline map (Seats S1d) — loaded with the preview, only for a seated guest's card, behind its own \"Reading their seat…\" line; not a Maker panel",

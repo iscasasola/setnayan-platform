@@ -74,8 +74,8 @@ export function HairLab({ fig }: { fig: 'female' | 'male' }) {
       live = false;
     };
   }, [fig]);
-  if (rows === 'failed') return <main className="p-4 text-sn-14">Couldn&rsquo;t load the figures.</main>;
-  if (!rows) return <main className="p-4 text-sn-14">Drawing the hair…</main>;
+  if (rows === 'failed') return <main className="p-4 text-sn-base">Couldn&rsquo;t load the figures.</main>;
+  if (!rows) return <main className="p-4 text-sn-base">Drawing the hair…</main>;
   return (
     <main className="grid grid-cols-2 gap-3 p-3" data-hair-lab="done" data-hair-fig={fig}>
       {rows.map((row) => (
@@ -86,7 +86,7 @@ export function HairLab({ fig }: { fig: 'female' | 'male' }) {
               <img key={VIEWS[i]![0]} src={src} alt={`${row.hair}, ${VIEWS[i]![0]}`} width={240} height={240} />
             ))}
           </div>
-          <figcaption className="pt-1 text-sn-13 font-bold text-ink">{row.hair}</figcaption>
+          <figcaption className="pt-1 text-sn-md font-bold text-ink">{row.hair}</figcaption>
         </figure>
       ))}
     </main>
@@ -168,8 +168,8 @@ export function HairCardsLab({ fig }: { fig: 'female' | 'male' }) {
       live = false;
     };
   }, [fig]);
-  if (rows === 'failed') return <main className="p-4 text-sn-14">Couldn&rsquo;t load the figures.</main>;
-  if (!rows) return <main className="p-4 text-sn-14">Sculpting the hair…</main>;
+  if (rows === 'failed') return <main className="p-4 text-sn-base">Couldn&rsquo;t load the figures.</main>;
+  if (!rows) return <main className="p-4 text-sn-base">Sculpting the hair…</main>;
   return (
     <main className="grid gap-3 p-3" data-hair-lab="done">
       {rows.map((row) => (
@@ -180,7 +180,7 @@ export function HairCardsLab({ fig }: { fig: 'female' | 'male' }) {
               <img key={CARD_VIEWS[i]![0]} src={src} alt={`${row.name}, ${CARD_VIEWS[i]![0]}`} width={300} height={300} />
             ))}
           </div>
-          <figcaption className="pt-1 text-sn-13 font-bold text-ink">
+          <figcaption className="pt-1 text-sn-md font-bold text-ink">
             {row.name} <span className="font-normal text-ink-soft">· {row.note}</span>
           </figcaption>
         </figure>

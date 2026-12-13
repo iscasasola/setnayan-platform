@@ -100,6 +100,10 @@ function fakeClient() {
 stubModule(join(WEB, 'lib/supabase/server.ts'), { createClient: async () => fakeClient() });
 stubModule(join(WEB, 'lib/supabase/admin.ts'), { createAdminClient: () => fakeClient() });
 stubModule(join(WEB, 'lib/login-activity.ts'), {
+  // 🫆 The Face ID offer's one-sign-in marker (lib/login-activity.ts › markJustSignedIn), set beside the stamp.
+  markJustSignedIn: async () => {
+    writes.push('markJustSignedIn');
+  },
   stampLastLogin: async () => {
     writes.push('stampLastLogin');
   },

@@ -37,7 +37,8 @@ test('Details is a machine code only, never free text from the URL', () => {
 
 test('the login view uses the provider words only in place of the generic fallback', () => {
   const view = read('app/login/_components/login-data.ts');
-  assert.match(view, /const errorMessage = failedProvider && mapped === GENERIC_SIGN_IN_ERROR \? oauthFailedWords\(failedProvider\) : mapped;/);
+  assert.match(view, /failedProvider && errorMessage === GENERIC_SIGN_IN_ERROR \? oauthFailedWords\(failedProvider\) : errorMessage;/);
+  assert.match(view, /errorMessage: shownErrorMessage,/);
   assert.match(view, /const errorDetail = failedProvider \? oauthFailureDetail\(params\.error_code\) : null;/);
   assert.ok(GENERIC_SIGN_IN_ERROR.includes('password'), 'the fallback this replaces is the password sentence');
 });

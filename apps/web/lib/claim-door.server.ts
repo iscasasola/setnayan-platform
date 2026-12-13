@@ -6,6 +6,8 @@ import { doorOffer, offerFromInvite } from '@/lib/personal-invite-offer';
 import { eventWordsForEvent } from '@/app/[slug]/_lib/event-words';
 import { claimDatePhrase } from '@/lib/claim-invite-words';
 import { displayServiceLabel } from '@/lib/vendors';
+import { pickedTileLabel } from '@/lib/claim-ask-category-label';
+import { getTaxonomy } from '@/lib/taxonomy-db';
 import { agreedTotalNow, CHANGE_LINES_EMBED, type ChangeLineRow } from '@/lib/agreed-total-and-its-changes';
 import type { ClaimDoorPayWay, ClaimDoorPayment, ClaimDoorRecord, ClaimDoorService } from './claim-door';
 import { agreedCountFromRow, basisFromColumn } from '@/lib/self-added-price-basis';
@@ -139,6 +141,8 @@ export async function readClaimDoor(
   };
   const seen = new Set<string>();
   const services: ClaimDoorService[] = [];
+  // The ONE taxonomy's tile names (Admin › Categories), for the tile the couple picked on each row.
+  const { tileLabel } = await getTaxonomy();
   for (const r of rows) {
     const category = (r.category ?? '').trim();
     if (!category || seen.has(category)) continue;
@@ -146,7 +150,9 @@ export async function readClaimDoor(
     services.push({
       category,
       tileId: r.category_key ?? null,
-      label: displayServiceLabel(category),
+      // 🏷 The tile the couple PICKED (`category_key`) names the service; the stored enum only when there is none — a
+      // Food Carts record is stored as `misc` and read "Miscellaneous" on every slide (dec18 walk, 13 Dec 2026).
+      label: pickedTileLabel(category, r.category_key, tileLabel) ?? displayServiceLabel(category),
       // The agreed total NOW — the headline plus any change the couple has logged since.
       price: peso(agreedTotalNow(r.total_cost_php, r.change_lines)),
       inclusions: (r.host_inclusions ?? []).map((s) => String(s).trim()).filter(Boolean),

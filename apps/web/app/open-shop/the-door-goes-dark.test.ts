@@ -99,6 +99,6 @@ test('4 · SABOTAGE — each check can fail', () => {
   assert.throws(() => assertDoorIsDarkReady(DARK_READY.filter((e) => e !== '/open-shop$'), SIGNED_OUT_FOLLOWS_PHONE), /left the dark ready-list/);
   assert.throws(() => assertDoorIsDarkReady(DARK_READY, SIGNED_OUT_FOLLOWS_PHONE.filter((e) => e !== '/open-shop$')), /follows the phone/);
   assert.throws(() => assertDoorIsDarkReady([...DARK_READY, '/open-shop'], SIGNED_OUT_FOLLOWS_PHONE), /went dark unwalked/);
-  assert.equal(unexplained('x.tsx', `<i className="rounded-full bg-white text-sn-11" />`).length, 1);
+  assert.equal(unexplained('x.tsx', `<i className="rounded-full bg-white text-sn-xs" />`).length, 1);
   assert.equal(unexplained('app/open-shop/_components/claim-door.tsx', `<img className="h-40 w-40 rounded-lg bg-white object-contain" />`).length, 0);
 });

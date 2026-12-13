@@ -102,8 +102,8 @@ const STATUS_STYLE: Readonly<Record<ClientStatus, { color: string }>> = {
 export function ClientDateLead({ date }: { date: string | null }) {
   return (
     <span aria-hidden className="grid w-11 shrink-0 justify-items-center leading-tight" data-client-date={date ?? ''}>
-      <b className="text-sn-19 font-bold tabular-nums text-ink">{date ? Number(date.slice(8, 10)) : '—'}</b>
-      <em className="text-sn-11 font-semibold uppercase not-italic tracking-wide text-[color:var(--m-slate-2)]">
+      <b className="text-sn-2xl font-bold tabular-nums text-ink">{date ? Number(date.slice(8, 10)) : '—'}</b>
+      <em className="text-sn-xs font-semibold uppercase not-italic tracking-wide text-[color:var(--m-slate-2)]">
         {date ? new Date(`${date}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' }) : ''}
       </em>
     </span>
@@ -113,7 +113,7 @@ export function ClientDateLead({ date }: { date: string | null }) {
 /** The status word, with the unread dot before it while the client has a message waiting. */
 export function ClientStatusWord({ status, unread = false }: { status: ClientStatus; unread?: boolean }) {
   return (
-    <span className="inline-flex flex-none items-center gap-1.5 text-sn-12 font-bold" style={STATUS_STYLE[status]} data-client-status={status}>
+    <span className="inline-flex flex-none items-center gap-1.5 text-sn-sm font-bold" style={STATUS_STYLE[status]} data-client-status={status}>
       {unread ? <i aria-hidden className="block h-2 w-2 rounded-full bg-sn-accent" data-client-unread-dot="" /> : null}
       {CLIENT_STATUS_WORD[status]}
     </span>
@@ -608,7 +608,7 @@ export function CustomersRoster({
           <div data-customers-list="" data-tour="customers-list">
             {framedGroups(rows, groupOf).map((g) => (
               <section key={g.head} data-customers-group={g.head}>
-                <p className="px-1 pb-2 pt-4 text-sn-13 font-semibold text-[color:var(--m-slate-2)]" data-customers-group-heading={g.head}>
+                <p className="px-1 pb-2 pt-4 text-sn-md font-semibold text-[color:var(--m-slate-2)]" data-customers-group-heading={g.head}>
                   {g.head}
                 </p>
                 <ul className="sn-frame px-4">

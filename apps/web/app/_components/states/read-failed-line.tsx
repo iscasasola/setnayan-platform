@@ -18,7 +18,7 @@ import { TryAgain } from './try-again';
 export function ReadFailedLine({ what, mark }: { what: string; mark: string }) {
   return (
     <div role="alert" data-read-failed={mark} className="sn-frame flex flex-wrap items-center gap-sn-3">
-      <p className="min-w-0 flex-1 text-sn-14 text-ink">We couldn’t load {what} right now.</p>
+      <p className="min-w-0 flex-1 text-sn-base text-ink">We couldn’t load {what} right now.</p>
       <TryAgain />
     </div>
   );

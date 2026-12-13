@@ -33,10 +33,12 @@ event."**
 1. Tap the notice. It opens the access requests page.
 2. Tap **Approve**. Nothing of your event is open to them before this.
 
-**Important for the day:** record at least one payment to this supplier (Suppliers › their card › payments)
-**before** you tap Approve. A paid supplier is booked the moment you approve, and only a booked supplier can open the
-day's tools and scanner. If you approve first and record the payment later, the supplier will not see the day's
-tools. Use the usual book step with them in chat instead.
+When you tap **Approve**, the supplier is **booked** on your event, whether or not you have recorded a payment.
+From then on they see your event in their **Hub**, and on the day they can open the day's tools and the scanner.
+You can record payments any time later; it changes nothing for the day.
+
+If you approved a supplier **before 13 Dec** and never recorded a payment for them, tell the Setnayan team, so we
+can check that they show as booked.
 
 ## 4 · The supplier sets up their scanner (once, any day before)
 
@@ -60,9 +62,10 @@ If they have no service yet, they add one first in Shop › Services. The claim 
 
 ## If something goes wrong
 
-- **The supplier sees "not yet" or no event in Hub:** check that you tapped **Approve**, that the supplier shows as
-  **Booked** for you, and that it is after 6:00 on the event day.
+- **The supplier sees "not yet" or no event in Hub:** check that you tapped **Approve** and that it is after 6:00 on
+  the event day.
 - **The scanner says the service isn't booked:** the supplier's scanner is set on a different service from the one
   you booked them for. They set it on the right service in Shop › Services.
-- **A day-of lock screen about a fee:** take a screenshot and send it to the Setnayan team. Suppliers you brought
-  yourself are normally not charged.
+- **A day-of lock screen about a fee:** take a screenshot and send it to the Setnayan team. Whether a supplier you
+  brought owes a booking fee depends on the event and on whether they already had a Setnayan account. The team can
+  check it.

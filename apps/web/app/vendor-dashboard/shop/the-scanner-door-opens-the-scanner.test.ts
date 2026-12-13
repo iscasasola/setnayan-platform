@@ -94,3 +94,15 @@ test('the server read is honest and builds the lines from the shop’s services 
   // A service with nothing saved yet (prod had 0 rows): Off, an empty line the supplier can fill.
   assert.deepEqual(scannerLinesOf([{ id: 3, label: 'Mobile bar' }], new Map()), [{ coverageId: 3, label: 'Mobile bar', choice: 'off', stubLine: null }]);
 });
+
+test('🍩 a dead end names its way out: the day-of "No scanner" line opens the Scanner, and no service opens Your services', () => {
+  // Day-of stubs walk (13 Dec 2026): the Hub's Scanner view said "set once per service, under Shop › Services" with
+  // nothing to press, and the Scanner panel's empty list said "Add a service first" with nothing to press.
+  const hub = stripComments(
+    readFileSync(join(here, '..', 'on-the-day', 'live', '[eventId]', '_components', 'event-hub-views.tsx'), 'utf8'),
+  );
+  const empty = hub.slice(hub.indexOf('data-event-hub-no-scanner'));
+  assert.match(empty, /<HubDoorRow href=\{widgetOwnHref\('scanner'\)\}/, 'the "No scanner" line has no door to the Scanner');
+  const noService = makers.slice(makers.indexOf('data-scanner-no-service'));
+  assert.match(noService.slice(0, 600), /href=\{routes\.vendorDashboard\.services\(\)\}/, '"Add a service first" has no door');
+});

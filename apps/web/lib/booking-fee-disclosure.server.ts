@@ -33,6 +33,7 @@ import { readLaunchOffer } from '@/lib/launch-offer.server';
 import { launchOfferIsOpen } from '@/lib/launch-offer';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { TOP_UP_CHARGE_KIND } from '@/lib/booking-fee-top-up';
+import { readWaivedEventIds } from '@/lib/vendor-event-fee-access.server';
 
 /**
  * The DB half of the booking-fee disclosure — resolves WHERE A SUPPLIER STANDS
@@ -85,10 +86,13 @@ export async function resolveBookingFeeStanding(
   // SQL function IS the rule — re-implementing `inquiry_source` matching in TS
   // would be a second source of truth for who counts as Setnayan-sourced.
   if (args.eventId) {
-    const [{ data: attribution, error: aErr }, forYouRead] = await Promise.all([
+    const [{ data: attribution, error: aErr }, forYouRead, waived] = await Promise.all([
       admin.rpc('booking_fee_attribution_for', { p_vendor_profile_id: args.vendorProfileId, p_event_id: args.eventId }),
       admin.rpc('booking_fee_event_is_for_you', { p_event_id: args.eventId }),
+      readWaivedEventIds(admin, [args.eventId]),
     ]);
+    // 🎉 An event whose fee an admin waived (owner 13 Dec 2026) says so before anything else is weighed.
+    if (waived.has(args.eventId)) return { kind: 'event_waived' };
     if (aErr) {
       logQueryError('booking-fee-disclosure: attribution', aErr);
       return { kind: 'unreadable' };

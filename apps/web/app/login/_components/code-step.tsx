@@ -18,6 +18,7 @@
  *
  * Runs on the browser Supabase client (`supabaseTwoStep`); `api` is the dev lab's stand-in.
  */
+import { clearCodeStepMark, markCodeStepShown } from '@/lib/auth/code-step-trail';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { ChevronLeft, KeyRound, LifeBuoy, RotateCw } from 'lucide-react';
 import { CodeBoxes } from '@/app/_components/auth/code-boxes';
@@ -61,7 +62,10 @@ export function CodeStep({
   const [lostOpen, setLostOpen] = useState(false);
   // The caller's `onDone` may be a fresh function every render; the reads below must not re-run because of it.
   const done = useRef(onDone);
-  done.current = onDone;
+  done.current = () => {
+    clearCodeStepMark();
+    onDone();
+  };
 
   const readFactors = useCallback(async () => {
     setLoad({ state: 'loading' });
@@ -84,6 +88,12 @@ export function CodeStep({
   useEffect(() => {
     if (!unread) void readFactors();
   }, [readFactors, unread]);
+
+  // 🔎 Leave a trail: if this step is ever left for /login before the code is accepted, /login reports it
+  // (lib/auth/code-step-trail.ts; owner's iPhone test, 13 Dec 2026).
+  useEffect(() => {
+    markCodeStepShown(`${window.location.pathname}${window.location.search}`);
+  }, []);
 
   const send = useCallback(
     async (digits: string) => {

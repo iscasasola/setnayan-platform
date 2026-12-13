@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/server';
 import { getMyReferral, type ReferralRedemptionSummary } from '@/lib/referral-actions';
 import { isReferralProgramEnabled } from '@/lib/platform-settings';
 import { CopyButton } from '@/app/_components/copy-button';
+import { ShareReferral } from './_components/share-referral';
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { ReadRefusedNotice } from '@/app/dashboard/[eventId]/_components/read-refused-notice';
 import { formatCount } from '@/lib/format-number';
@@ -69,29 +70,26 @@ export default async function ReferACouplePage({ params }: Props) {
         }
       />
 
-      {/* Share card — the couple's code + link + one-tap copy. */}
-      <section className="sn-tile p-5 space-y-4">
+      {/* 📤 THE LINK-ONLY CARD (Phase 8 · Host 1, board `layout-qr-share-card.html`: "code box, link row, one Share button.
+          No plate."). One frame instead of two hand-made boxes; Share is the one main button. */}
+      <section className="sn-frame space-y-4" data-refer-card="">
         <div className="space-y-1">
-          <p className="text-xs font-medium uppercase tracking-wide text-ink/55">
-            Your referral code
-          </p>
+          <p className="text-xs font-medium uppercase tracking-wide text-ink/70">Your referral code</p>
           <div className="flex flex-wrap items-center gap-3">
-            <span className="font-mono text-lg font-semibold tracking-tight text-ink">
+            <span className="font-mono text-lg font-semibold tracking-tight text-ink" data-refer-code="">
               {code}
             </span>
             <CopyButton value={code} label="Copy code" copiedLabel="Copied" />
           </div>
         </div>
-
-        <div className="space-y-1">
-          <p className="text-xs font-medium uppercase tracking-wide text-ink/55">
-            Your share link
-          </p>
+        <div className="space-y-1 border-t border-ink/10 pt-3">
+          <p className="text-xs font-medium uppercase tracking-wide text-ink/70">Your share link</p>
           <div className="flex flex-wrap items-center gap-3">
-            <span className="break-all text-sm text-ink/80">{shareLink}</span>
+            <span className="break-all text-sm text-ink/80" data-refer-link="">{shareLink}</span>
             <CopyButton value={shareLink} label="Copy link" copiedLabel="Copied" />
           </div>
         </div>
+        <ShareReferral url={shareLink} title="Plan your event on Setnayan" />
       </section>
 
       {/* Redemption status. */}

@@ -374,6 +374,8 @@ export const routes = {
       claims: (eventId: string) => `/dashboard/${eventId}/guests/claims`,
       detail: (eventId: string, guestId: string) => `/dashboard/${eventId}/guests/${guestId}`,
       'import': (eventId: string) => `/dashboard/${eventId}/guests/import`,
+      /** Invite your guests: the one shared join link and its reset (Phase 8 · Host 1). */
+      invite: (eventId: string) => `/dashboard/${eventId}/guests/invite`,
       new: (eventId: string) => `/dashboard/${eventId}/guests/new`,
     },
     hosts: (eventId: string) => `/dashboard/${eventId}/hosts`,

@@ -119,6 +119,10 @@ import { PapicChapterRow } from '@/app/dashboard/[eventId]/_components/papic-cha
 import type { PapicChapter } from '@/lib/papic-chapter';
 import type { PapicCardInput } from '@/app/dashboard/[eventId]/_components/home-first-screen';
 import { LabShell } from '@/app/dev/_components/lab-shell';
+import { QrCard } from '@/app/_components/qr-card';
+import { renderUrlQrSvg } from '@/lib/qr';
+import { ShareReferral } from '@/app/dashboard/[eventId]/refer/_components/share-referral';
+import { referralShareLink } from '@/lib/referrals';
 import MemoriesLoading from '@/app/dashboard/[eventId]/memories/loading';
 import { LabPathname } from './lab-pathname';
 import EventSectionLoading from '@/app/dashboard/[eventId]/loading';
@@ -489,6 +493,30 @@ export default async function HomeLab({
             <EventSectionLoading />
           </HomeCoverWordsProvider>
         </LabPathname>
+      </LabShell>
+    );
+  }
+  // 📇 `?view=qr` — Phase 8 · Host 1's three cards with sample links: the crew pairing code (save only), Papic's one code
+  // (Share · Copy link · Download, the poster row and the reset row) and Refer's link-only card.
+  if (q.view === 'qr') {
+    const pairing = 'setnayan://crew-pair?event_id=lab&token=lab-sample';
+    const join = 'https://setnayan.com/carmina/maria-jose/invite';
+    const [crewSvg, joinSvg] = await Promise.all([renderUrlQrSvg(pairing, 320), renderUrlQrSvg(join, 200)]);
+    return (
+      <LabShell eventId={E}>
+        <div className="mx-auto max-w-xl space-y-6">
+          <div className="sn-frame">
+            <QrCard svg={crewSvg} url={pairing} title="Crew pairing code" line="Your crew scans this in the Setnayan app to pair a camera to your event." filename="lab-crew.svg" saveOnly />
+          </div>
+          <div className="sn-frame">
+            <QrCard svg={joinSvg} url={join} title="Print it, or show it at the door" line="Anyone who scans it gets a camera and shoots from your shared credits. No app, no sign-up." filename="lab-one-code.svg" />
+          </div>
+          <section className="sn-frame space-y-4">
+            <p className="font-mono text-lg font-semibold text-ink">CARMINA-7Q2</p>
+            <p className="break-all border-t border-ink/10 pt-3 text-sm text-ink/80">{referralShareLink('CARMINA-7Q2')}</p>
+            <ShareReferral url={referralShareLink('CARMINA-7Q2')} title="Plan your event on Setnayan" />
+          </section>
+        </div>
       </LabShell>
     );
   }

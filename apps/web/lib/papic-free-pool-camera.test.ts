@@ -95,7 +95,9 @@ test('the poster now encodes the event site’s own join link', () => {
     'app/dashboard/[eventId]/studio/papic/crew/poster/page.tsx',
   ]) {
     const src = read(rel);
-    assert.match(src, /\/\$\{(eventSlug|slug)\}\/invite/, `${rel} must point at /{slug}/invite`);
+    // Since Phase 8 · Host 1 (12 Dec 2026) both read the ONE builder of `{event address}/invite` (`sharedJoinUrl`,
+    // lib/shared-join-link.ts; held by lib/the-join-link-has-one-builder.test.ts).
+    assert.match(src, /sharedJoinUrl\(/, `${rel} must point at the event's own /invite, through sharedJoinUrl`);
     assert.ok(
       !src.includes('/papic/pool/${'),
       `${rel} must not point at the retired standalone camera`,

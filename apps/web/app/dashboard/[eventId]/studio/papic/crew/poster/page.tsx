@@ -5,7 +5,9 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { renderUrlQrSvg } from '@/lib/qr';
-import { sharedJoinLinkState } from '@/lib/shared-join-link';
+import { sharedJoinLinkState, sharedJoinUrl } from '@/lib/shared-join-link';
+import { resolveEventOwnerSlug } from '@/lib/public-event-url';
+import { createAdminClient } from '@/lib/supabase/admin';
 
 // Papic · the printable POSTER (owner-locked 2026-08-01).
 //
@@ -97,7 +99,9 @@ export default async function PapicPoolPosterPage({ params }: Props) {
   const h = await headers();
   const host = h.get('host') ?? 'www.setnayan.com';
   const proto = h.get('x-forwarded-proto') ?? 'https';
-  const joinUrl = `${proto}://${host}/${slug}/invite`;
+  // 🔗 The ONE builder (`sharedJoinUrl`, Phase 8 · Host 1): the same address Invite your guests and the crew page hand out.
+  const ownerSlug = await resolveEventOwnerSlug(createAdminClient(), eventId).catch(() => null);
+  const joinUrl = sharedJoinUrl(`${proto}://${host}`, slug as string, ownerSlug);
   // Large: this is read from across a table, not from a card in the hand.
   const qrSvg = await renderUrlQrSvg(joinUrl, 520);
 

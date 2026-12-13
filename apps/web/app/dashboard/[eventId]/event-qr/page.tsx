@@ -42,15 +42,13 @@
 
 import { InfoTip } from '@/app/_components/info-tip';
 import { redirect } from 'next/navigation';
-import { RefreshCcw, Share } from 'lucide-react';
-import QRCode from 'qrcode';
+import { renderUrlQrSvg } from '@/lib/qr';
+import { QrCard } from '@/app/_components/qr-card';
+import { RegenerateCrewQr } from './_components/regenerate-crew-qr';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { requireHostMembership } from '@/lib/host-gate';
 import { regenerateEventMasterQR } from './actions';
-import { SubmitButton } from '@/app/_components/submit-button';
 import { PageMasthead } from '@/app/_components/page-masthead';
-import { SaveFileLink } from '@/app/_components/save-file-link';
-import { actionButtonClass } from '@/components/action-button-class';
 
 export const metadata = { title: 'Event QR' };
 
@@ -85,14 +83,10 @@ export default async function EventQrPage({ params, searchParams }: Props) {
     event.event_id as string,
   )}&token=${encodeURIComponent(event.master_qr_token as string)}`;
 
-  // SVG QR — crisp on every screen size, ~3KB inline, no client JS needed.
-  const qrSvg = await QRCode.toString(pairingUrl, {
-    type: 'svg',
-    errorCorrectionLevel: 'M',
-    margin: 2,
-    width: 320,
-    color: { dark: '#1B1A17', light: '#FBFBFA' },
-  });
+  // 💾 The code, drawn by the house renderer (`renderUrlQrSvg`, level-H: built to read through the card's mark) and
+  // shown on the ONE QR card in its save-only variant (Phase 8 · Host 1, owner question 45: "The crew pairing code gets
+  // Save only, because it is not a link"). Tap the code to open it big for a scanner.
+  const qrSvg = await renderUrlQrSvg(pairingUrl, 320).catch(() => null);
 
   const tokenPrefix = (event.master_qr_token as string).slice(0, 8);
   const rotatedAt = event.master_qr_token_rotated_at
@@ -105,81 +99,51 @@ export default async function EventQrPage({ params, searchParams }: Props) {
         title="For your photography + livestream crew"
       />
 
-      {/* 📐 DESIGN TEMPLATE (14 Nov 2026, rules 2 · 3 · 7 · 13 · 14): the QR is the one thing on the warm surface; labels are
-          grey capitals (the check-it line behind the ⓘ); the rotate press is the shared pill and its consequence stays on
-          the page; the how-to is a plain section, not a second card. */}
-      <div className="rounded-card bg-[var(--m-paper-2)] p-4 sm:p-6">
-        <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-start sm:gap-10">
-          <div className="flex flex-col items-center gap-2">
-            <div
-              className="rounded-xl bg-[var(--m-paper)] p-3 shadow-inner"
-              dangerouslySetInnerHTML={{ __html: qrSvg }}
-            />
-            {/* 💾 Long-press save is gone (owner 27 Nov 2026, R1): the crew QR is saved with a button — the same SVG,
-                as a file. Not the link strip: this QR is a pairing code, not a link (`every-qr-carries-the-strip`). */}
-            <SaveFileLink
-              href={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(qrSvg)}`}
-              filename="setnayan-crew-qr.svg"
-              className={actionButtonClass('neutral')}
-              data-event-qr-save=""
-            >
-              <Share aria-hidden className="h-4 w-4" strokeWidth={1.9} />
-              Save QR
-            </SaveFileLink>
+      <div className="sn-frame space-y-4" data-event-qr-card="">
+        <QrCard
+          svg={qrSvg}
+          url={pairingUrl}
+          title="Crew pairing code"
+          line="Your crew scans this in the Setnayan app to pair a camera to your event."
+          filename="setnayan-crew-qr.svg"
+          data="crew-pairing"
+          saveOnly
+          retryHref={`/dashboard/${eventId}/event-qr`}
+        />
+        <div className="space-y-3 border-t border-ink/10 pt-4">
+          <div className="space-y-1">
+            <InfoTip label="Token prefix" labelAs="span" labelClassName="text-xs font-semibold uppercase tracking-[0.06em] text-ink/70" align="start">
+              Confirm this matches what your supplier&rsquo;s device shows after pairing — a quick sanity check that you
+              handed them the right event&rsquo;s QR.
+            </InfoTip>
+            <div className="text-lg font-semibold tracking-wider tabular-nums text-ink">{tokenPrefix}…</div>
           </div>
-          <div className="flex-1 space-y-4">
+          {rotatedAt ? (
             <div className="space-y-1">
-              <InfoTip label="Token prefix" labelAs="span" labelClassName="text-xs font-semibold uppercase tracking-[0.06em] text-ink/70" align="start">
-                Confirm this matches what your supplier&rsquo;s device shows after pairing — a quick sanity check that you
-                handed them the right event&rsquo;s QR.
-              </InfoTip>
-              <div className="text-lg font-semibold tracking-wider tabular-nums text-ink">
-                {tokenPrefix}…
+              <div className="text-xs font-semibold uppercase tracking-[0.06em] text-ink/70">Last changed</div>
+              <div className="text-sm text-ink">
+                {rotatedAt.toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' })}
               </div>
             </div>
-
-            {rotatedAt ? (
-              <div className="space-y-1">
-                <div className="text-xs font-semibold uppercase tracking-[0.06em] text-ink/70">
-                  Last rotated
-                </div>
-                <div className="text-sm text-ink">
-                  {rotatedAt.toLocaleString('en-PH', {
-                    dateStyle: 'medium',
-                    timeStyle: 'short',
-                  })}
-                </div>
-              </div>
-            ) : null}
-
-            <form
-              action={async (data: FormData) => {
-                'use server';
-                const result = await regenerateEventMasterQR(data);
-                redirect(`/dashboard/${eventId}/event-qr?qr=${result.ok ? 'new' : 'failed'}`);
-              }}
-            >
-              <input type="hidden" name="event_id" value={event.event_id as string} />
-              <SubmitButton pendingLabel="Regenerating…" className="ab ab-neutral">
-                <RefreshCcw aria-hidden className="h-4 w-4" strokeWidth={2} />
-                Regenerate QR
-              </SubmitButton>
-              {qrFlag === 'new' ? (
-                <p role="status" className="mt-2 text-[13px] font-medium text-ink">
-                  New QR made. Print or share this one; the old code no longer pairs new devices.
-                </p>
-              ) : qrFlag === 'failed' ? (
-                <p role="alert" className="mt-2 text-[13px] text-danger-600">
-                  Couldn&rsquo;t make a new QR. The code above still works — try again.
-                </p>
-              ) : null}
-              <p className="mt-2 text-[13px] text-ink/75">
-                Rotating prints a new code. Crew devices already paired
-                stay paired — only new pairings using the old code will
-                stop working.
-              </p>
-            </form>
-          </div>
+          ) : null}
+          {qrFlag === 'new' ? (
+            <p role="status" className="text-[13px] font-medium text-ink">
+              New code made. Show or save this one; the old code no longer pairs new devices.
+            </p>
+          ) : qrFlag === 'failed' ? (
+            <p role="alert" className="text-[13px] text-danger-600">
+              Couldn&rsquo;t make a new code. The code above still works — try again.
+            </p>
+          ) : null}
+          {/* 🔁 A quiet text link under the rows, never in the button row; it asks first (owner question 46). */}
+          <RegenerateCrewQr
+            eventId={event.event_id as string}
+            action={async (data: FormData) => {
+              'use server';
+              const result = await regenerateEventMasterQR(data);
+              redirect(`/dashboard/${eventId}/event-qr?qr=${result.ok ? 'new' : 'failed'}`);
+            }}
+          />
         </div>
       </div>
 

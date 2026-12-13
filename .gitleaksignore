@@ -302,3 +302,8 @@ ac8fe3716e5d1597f18ceef498b2e1a92a20df2a:apps/web/lib/auth/signed-out-elsewhere-
 # made-up Apple product id for the test ('com.setnayan.papic.guest3k' beside PAPIC_GUEST_3K), not a key or a secret.
 # The value is a short const at HEAD (d5829eb550); the introducing commit is pinned, as the PR range is scanned per commit.
 845735452c2e4b7a5697b38f06362da05a77b667:apps/web/app/dashboard/[eventId]/studio/website-pro/the-pay-bar-shows-in-the-sheet.test.ts:generic-api-key:96
+#
+# A dev lab's SAMPLE crew pairing link (`/dev/home-lab?view=qr`, Phase 8 · Host 1, PR #9029): the token was a made-up
+# hex string to draw the save-only QR card, never a real pairing token. The next commit replaced it with
+# `token=lab-sample`; this pins the introducing commit, since gitleaks-action scans every commit in the PR range.
+79e4fcde00b6027666edf851cdb4ce632b79c60d:apps/web/app/dev/home-lab/page.lab.tsx:generic-api-key:493

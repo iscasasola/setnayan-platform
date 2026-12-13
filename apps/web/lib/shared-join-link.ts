@@ -1,4 +1,5 @@
 import { resolveSiteReachability, type LaunchState } from './launch-save-the-date';
+import { publicEventPath } from './public-event-url';
 
 /**
  * ⚠ IS THE SHARED JOIN LINK ACTUALLY REACHABLE? — the one answer, for the four
@@ -110,4 +111,16 @@ export function sharedJoinLinkState(opts: {
   }
 
   return { state: 'ready', usable: true, notice: null };
+}
+
+/**
+ * 🔗 THE ONE BUILDER OF THE SHARED JOIN LINK'S ADDRESS (Phase 8 · Host 1, board `layout-qr-share-card.html`: "The Papic
+ * crew page and Invite your guests build the same join link in two places. The build makes one builder and both pages
+ * read it."). `appUrl` is the origin (`https://setnayan.com`); `ownerSlug` is the host's username for the nested address
+ * (`publicEventPath`, the 15 Nov address move), resolved by the caller with `resolveEventOwnerSlug`. The crew page and
+ * its printable poster read it; the guest list and Invite your guests are next (Build F's files, 12 Dec).
+ * 🔒 lib/the-join-link-has-one-builder.test.ts
+ */
+export function sharedJoinUrl(appUrl: string, slug: string, ownerSlug: string | null | undefined): string {
+  return `${appUrl}${publicEventPath(slug, ownerSlug)}/invite`;
 }

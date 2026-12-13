@@ -62,6 +62,7 @@ function bothOpen(over: Partial<DoorwayInput> = {}): DoorwayInput {
     guestToken: null,
     seatingSurfaceEnabled: true,
     seatingPublished: true,
+    venueRoomPosted: true,
     pabuyaRouteEnabled: true,
     enabledEgiftCount: 2,
     // The money-gift page's OWN visibility gate, which is not the one the
@@ -188,7 +189,7 @@ test('WIRING — the event page mounts BOTH doors, each gated on its OWN resolve
 test('WIRING — the 3D door is gated on the one seat rule (the day, or shown early)', () => {
   const loaders = code(LOADERS);
   assert.ok(
-    /seatingSurfaceEnabled \? guestsMaySeeSeatsFor\(admin, eventId\)/.test(loaders),
+    /seatingSurfaceEnabled \? seatRuleAndRoomFor\(admin, eventId\)/.test(loaders) && /const seatingPublished = seatRule\.seats;/.test(loaders),
     'the page must ask whether guests may see their seats — the RPC own gate (guests_may_see_seats)',
   );
   assert.ok(

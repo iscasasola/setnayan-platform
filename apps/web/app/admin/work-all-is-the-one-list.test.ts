@@ -88,7 +88,7 @@ test('the list keeps the honest states: Next card, calm "Nothing needs you", unr
 
 test('what left the old page still has a home', () => {
   // Also waiting — the two engine-room reminders ride the list.
-  assert.match(work, /<AppleSecretReminder \/>/);
+  assert.match(work, /<MaintenanceStrip \/>/);
   assert.match(work, /<EmailDeliveryStrip \/>/);
   // Standing totals · What you change · Recent admin activity → Insights › Overview.
   const perf = read('app-performance/page.tsx');

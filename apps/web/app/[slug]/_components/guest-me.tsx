@@ -82,6 +82,10 @@ export function GuestMe({
   faceTagging?: {
     on: boolean;
     open: boolean;
+    /** Live selfies held (an early and an event-day one at most). */
+    selfies?: number;
+    /** The one-time event-day "Update your selfie" card (lib/face-selfie-update.ts). */
+    updatePrompt?: boolean;
     faceMode: PapicFaceMode;
     wish: FaceTaggingWish;
     turnOff: (formData: FormData) => Promise<void>;

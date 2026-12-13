@@ -412,6 +412,10 @@ export type GuestContext =
       /** The face screen may open now: askable AND the guest capture window is
        *  open (the selfie is taken on the day — owner 2026-09-30). */
       faceStepOpen: boolean;
+      /** Live face-tagging selfies this guest holds: an early one and an event-day one at most (owner 13 Dec 2026). */
+      faceSelfieCount: number;
+      /** Show the one-time "Looking different today? Update your selfie" card (`selfieUpdatePromptShows`). */
+      selfieUpdatePrompt: boolean;
       eventVendorCredits: EventVendorCredit[];
     };
 

@@ -28,7 +28,7 @@ export const OPS_DATES: readonly OpsDate[] = [
     what: 'Sign in with Apple client secret (Supabase › Auth › Providers › Apple › Secret Key). Made 13 Dec 2026 from key 327N5SP3F7, Team P95JPDWWB3, Services ID com.setnayan.web',
     expires: '2027-06-11',
     renew:
-      'docs/ops/apple-sign-in-secret.md (renewed monthly by the workflow). By hand: build-sessions/owner-signin-setup-2026-12-13.md, Part E: run `node scripts/apple-client-secret.mjs --p8 <AuthKey .p8> --team-id P95JPDWWB3 --key-id 327N5SP3F7 --client-id com.setnayan.web`, paste the output into Supabase, then set the new date here',
+      'docs/maintenance/apple-client-secret.md (renewed monthly by the workflow; Admin › Maintenance shows each run). By hand: run `node scripts/apple-client-secret.mjs --p8 <AuthKey .p8> --team-id P95JPDWWB3 --key-id 327N5SP3F7 --client-id com.setnayan.web`, paste the output into Supabase, then set the new date here',
     renewedBy: '.github/workflows/apple-secret-renew.yml',
   },
 ];

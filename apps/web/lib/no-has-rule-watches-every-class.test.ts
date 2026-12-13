@@ -93,7 +93,8 @@ test('(1) the pill thumb under an accent face still finds its faces — by their
 });
 
 test('(3) in the iOS app (WKWebView) the Hub’s two fixed bars draw no backdrop blur — they are already 95 % cream', async () => {
-  const css = read('app/globals.css');
+  const css = read('app/[slug]/_components/hub-bars-in-app.css');
+  assert.match(read('app/[slug]/layout.tsx'), /import '\.\/_components\/hub-bars-in-app\.css';/, 'the Hub no longer loads its in-app bar sheet');
   assert.match(
     css,
     /html\[data-store-shell\] nav\[aria-label='Site sections'\],\s*html\[data-store-shell\] \[data-sticky-top\] \{\s*-webkit-backdrop-filter: none;\s*backdrop-filter: none;\s*\}/,

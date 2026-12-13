@@ -5913,11 +5913,7 @@ html.dark [data-art='candlelight'] {
   pointer-events: none;
 }
 /* The thumb is white (owner 10 Dec 2026, "ONE ORANGE PER SCREEN"). A track whose choices still paint their OWN accent
-   face (lib/maker-stage-room.ts, until they move) keeps an accent thumb, so its words never sit on white.
-   ⚡ THE FACE IS NAMED AS A CLASS, NEVER AS `[class~=…]` (guest Hub bar lag, 13 Dec 2026). Inside `:has()` an attribute
-   selector on `class` makes EVERY class change on EVERY element re-check every ancestor up to <html> — measured on the
-   live Event Hub at 4× CPU: 115–130 ms of whole-page style recalc (1,148 elements) per bar tap, against 0–3 ms with
-   this class selector, which matches the same faces. Held by lib/no-has-rule-watches-every-class.test.ts. */
+   face (lib/maker-stage-room.ts, until they move) keeps an accent thumb, so its words never sit on white. */
 .group\/seg:has(> .aria-pressed\:bg-sn-accent) > .sn-pill-thumb {
   background-color: rgb(var(--sn-accent));
 }
@@ -11721,17 +11717,6 @@ html:has(> head > style[data-cover-menu='wait']):has(header[data-cover-scene]) n
   translate: 0 100%;
   opacity: 0;
   visibility: hidden;
-}
-/* 📱 IN THE APP THE HUB'S TWO BARS DRAW NO BACKDROP BLUR (guest Hub bar lag, 13 Dec 2026: the owner's lag was in the
-   iOS app, a WKWebView). A `backdrop-filter` re-reads and re-blurs everything under a fixed bar on every frame that
-   moves under it, and every tab jump moves a whole screen under both bars; WKWebView pays that on the main path.
-   Both bars are already 95 % cream (`bg-cream/95`), so the blur showed almost nothing: in the app they are simply
-   that cream. The app is told apart by the one existing mark, `html[data-store-shell]` (lib/store-shell.ts).
-   Held by lib/no-has-rule-watches-every-class.test.ts. */
-html[data-store-shell] nav[aria-label='Site sections'],
-html[data-store-shell] [data-sticky-top] {
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
 }
 /* 👁 THE MAKER'S ▶ WHOLE-PAGE PREVIEW IS THE GUEST'S PAGE (owner 2026-10-16, on cale-ice's preview: "full screen?" — a
    white band above the cover, the page inset in a rounded card, and the Maker's own guest bar drawn under the cover from

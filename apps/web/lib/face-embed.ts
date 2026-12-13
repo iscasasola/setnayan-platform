@@ -104,6 +104,32 @@ export function warmFaceEmbed(): void {
   void getFaceApi();
 }
 
+let primed = false;
+/**
+ * ⚡ Load the reader AND run its detector once on a blank frame, so the first photo's face pass does not also build
+ * the detector's graph on the page's thread (owner 13 Dec 2026: "the first photo seems to have the most issues").
+ * The frame is blank — no face is read, nothing is kept or sent. Best-effort: a failure leaves the first shot to pay it.
+ */
+export function primeFaceEmbed(): void {
+  if (primed) return;
+  primed = true;
+  void getFaceApi()
+    .then(async (faceapi) => {
+      if (!faceapi) {
+        primed = false;
+        return;
+      }
+      const c = document.createElement('canvas');
+      c.width = 64;
+      c.height = 64;
+      c.getContext('2d')?.fillRect(0, 0, 64, 64);
+      await faceapi.detectAllFaces(c).withFaceLandmarks().withFaceDescriptors();
+      c.width = 0;
+      c.height = 0;
+    })
+    .catch(() => undefined);
+}
+
 /**
  * Did the face reader fail to ARRIVE (the script or a weight file did not load), as opposed to reading a photo and
  * finding no face? Lets the selfie screen say "connection lost" instead of blaming the guest's face (2026-10-30).

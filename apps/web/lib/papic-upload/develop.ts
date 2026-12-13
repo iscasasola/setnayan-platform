@@ -37,6 +37,11 @@ function developWorker(): Worker | null {
   return worker;
 }
 
+/** Start the develop worker before the first shot needs it (its script loads and compiles off the shutter). */
+export function warmDevelop(): void {
+  developWorker();
+}
+
 /**
  * ⚡ The shot's inputs as the camera reads them — SMALL (the 256 px person mask, Retro's half-size trail). The worker
  * scales them to the frame (`upscaleMask` / `upscaleRgba`), so no full-size pixel work runs on the page (live fault

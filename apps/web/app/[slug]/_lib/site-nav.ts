@@ -608,6 +608,9 @@ export type DoorwayInput = {
   /** May guests see their seats? `guestsMaySeeSeatsFor` (lib/guests-may-see-seats.ts) — on the
    *  event's day, or earlier by the couple's switch. The seat rooms' own gate. */
   seatingPublished: boolean;
+  /** Is a room plan posted (`event_floor_plan` has the event's row)? `public_venue_scene` reads the seat rule through
+   *  that row, so the 3D door needs both (`loadDoorwayFacts`). The seat finder does not. */
+  venueRoomPosted: boolean;
   /** `PABUYA_PUBLIC_ROUTE_ENABLED`. Off ⇒ the route 404s, so no door. */
   pabuyaRouteEnabled: boolean;
   /**
@@ -654,6 +657,7 @@ export type DoorwayFacts = Pick<
   DoorwayInput,
   | 'seatingSurfaceEnabled'
   | 'seatingPublished'
+  | 'venueRoomPosted'
   | 'pabuyaRouteEnabled'
   | 'enabledEgiftCount'
   | 'pabuyaViewerAllowed'
@@ -682,7 +686,7 @@ export function resolveGuestDoorways(input: DoorwayInput): GuestDoorways {
   // answer `{published:false}`, we do not offer the door.
   const token = (input.guestToken ?? '').trim();
   const venueWalk =
-    input.seatingSurfaceEnabled && input.seatingPublished
+    input.seatingSurfaceEnabled && input.seatingPublished && input.venueRoomPosted
       ? token
         ? `${base}/venue?t=${encodeURIComponent(token)}`
         : `${base}/venue`

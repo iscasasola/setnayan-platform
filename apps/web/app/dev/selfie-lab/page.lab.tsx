@@ -11,6 +11,8 @@
  *   ?state=unread   the refusal: "Couldn't save — your face wasn't clear. Try again"
  *   ?state=two      the refusal: "Couldn't save — more than one face. Try again"
  *   ?state=row      Me › Face tagging: On (tap → Retake selfie · Turn off)
+ *   ?state=update   Me › Face tagging on the first event day: "Looking different today?" (Update selfie · Not now)
+ *   ?state=both     Me › Face tagging after the update: "On · two selfies"
  */
 import { Suspense } from 'react';
 import { notFound } from 'next/navigation';

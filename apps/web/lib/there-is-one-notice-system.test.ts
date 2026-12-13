@@ -264,7 +264,7 @@ const INVENTORY: Record<string, string> = {
   '#39 live now / thank you': 'app/[slug]/_components/day-of-banner.tsx',
   '#41 shoot from the app': 'app/papic/join/[token]/_components/app-install-banner.tsx',
   '#42 not yet verified': 'app/v/[slug]/_components/not-yet-verified-notice.tsx',
-  '#43 Apple sign-in secret': 'app/admin/_apple-secret-reminder.tsx',
+  '#43 maintenance due (was: Apple sign-in secret)': 'app/admin/_maintenance-strip.tsx',
   '#44 email off': 'app/admin/_email-delivery-strip.tsx',
   '#45 demo mode': 'app/_components/demo-mode-banner-client.tsx',
   '#46 Setnayan was updated': 'app/_components/stale-tab-notice.tsx',

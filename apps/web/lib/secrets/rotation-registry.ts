@@ -1,7 +1,8 @@
 import { routes } from '@/lib/routes';
-// Secrets & Rotation board — the registry.
+// Admin › Maintenance (was "Secrets & Rotation"; owner 13 Dec 2026: "one place for all maintenance") — the registry.
 //
-// The single source of truth for "every platform secret Setnayan holds": where
+// The single source of truth for "every platform secret Setnayan holds", and since 13 Dec 2026 for every other thing
+// that runs out or renews (group 'renewals': a membership, a certificate, the domain, a one-time clean-up): where
 // its canonical value lives, how old it's allowed to get, how the owner gets a
 // fresh one, and what breaks if it's wrong.
 //
@@ -27,10 +28,13 @@ export type SecretGroup =
   | 'payments'
   | 'observability'
   | 'internal'
-  | 'infra';
+  | 'infra'
+  /** Maintenance (owner, 13 Dec 2026): everything else that runs out or renews — a membership, a certificate, the
+   *  domain, a one-time clean-up. Same row, same "Mark done" clock, same alarm. */
+  | 'renewals';
 
 /** Where the CANONICAL value lives — determines the store badge + the control. */
-export type SecretStore = 'vercel' | 'db' | 'github' | 'local';
+export type SecretStore = 'vercel' | 'db' | 'github' | 'local' | 'provider';
 
 /**
  * How (if at all) the board lets the owner change it in-app.
@@ -80,6 +84,16 @@ export interface SecretDef {
   generateHint?: string;
   /** Multi-input vercel-api rows (e.g. the R2 key PAIR). */
   fields?: { envVar: string; label: string }[];
+  /**
+   * The full plain-words guide, `docs/maintenance/<guide>.md` (repo root). The page shows it under "How to do this";
+   * `lib/maintenance-guide.test.ts` holds that the file exists and has the seven parts. Keep `steps` its short form.
+   */
+  guide?: string;
+  /** A one-time job (policyDays null): the first day it can be done, `YYYY-MM-DD`. Amber from 14 days before until
+   *  it is marked done. */
+  oneTimeFrom?: string;
+  /** Where the job runs by itself, for a "Run it in GitHub Actions" link (no server action: no GitHub token here). */
+  runUrl?: string;
 }
 
 const VERCEL_ENV_SETTINGS =
@@ -90,6 +104,9 @@ const SUPABASE_API_KEYS =
   'https://supabase.com/dashboard/project/njrupjnvkjkitfctetvi/settings/api-keys';
 const GOOGLE_CREDENTIALS = 'https://console.cloud.google.com/apis/credentials';
 const OPENSSL_HINT = 'openssl rand -base64 32';
+/** The monthly Apple client-secret job — "Run it in GitHub Actions" (there is no GitHub token on the server). */
+export const APPLE_SECRET_WORKFLOW =
+  'https://github.com/iscasasola/setnayan-platform/actions/workflows/apple-secret-renew.yml';
 
 /** Steps every self-generated (internal) secret shares. */
 const SELF_GENERATED_STEPS = [
@@ -166,13 +183,16 @@ export const SECRET_REGISTRY: readonly SecretDef[] = [
     editable: 'instructions-only',
     policyDays: 180,
     providerUrl: 'https://supabase.com/dashboard/account/tokens',
+    guide: 'supabase-and-vercel-tokens',
     steps: [
       'Generate a new personal access token in the Supabase account settings.',
       `Update the SUPABASE_ACCESS_TOKEN GitHub Actions secret at ${GITHUB_ACTIONS_SECRETS}.`,
+      'Run "Apple sign-in secret · renew" by hand in GitHub Actions — it uses this token, so a green run proves it.',
       'Revoke the OLD token in Supabase once the workflow has run green.',
       'Come back here and click "Mark rotated".',
     ],
-    impact: 'Used by the migrations workflow to talk to the Supabase API.',
+    impact:
+      'Used by the migrations workflow and the monthly Apple sign-in renewal to talk to the Supabase API. Expired: migrations stop deploying and the Apple secret stops renewing.',
   },
 
   // ── storage ───────────────────────────────────────────────────────────────
@@ -611,15 +631,16 @@ export const SECRET_REGISTRY: readonly SecretDef[] = [
     editable: 'vercel-api',
     policyDays: 90,
     providerUrl: 'https://vercel.com/account/settings/tokens',
+    guide: 'supabase-and-vercel-tokens',
     steps: [
       'Create the NEW token first — the old one stays valid meanwhile.',
       'Paste it below and Save. (The save itself still authenticates with the OLD token — that is fine and expected.)',
       'Click "Redeploy production".',
-      `Update the VERCEL_API_TOKEN copy in GitHub Actions at ${GITHUB_ACTIONS_SECRETS}.`,
+      `Update the VERCEL_API_TOKEN copy in GitHub Actions at ${GITHUB_ACTIONS_SECRETS} (the batched production deploy uses it).`,
       'Only now, delete the OLD token in Vercel.',
     ],
     impact:
-      "Powers BYO custom domains AND this board's own Vercel writes — create-then-delete, never delete first.",
+      "Powers BYO custom domains, this page's own Vercel writes AND the batched production deploy (GitHub copy) — create-then-delete, never delete first.",
   },
   {
     id: 'signing_secrets',
@@ -674,6 +695,107 @@ export const SECRET_REGISTRY: readonly SecretDef[] = [
     impact:
       'Signs every guest Apple Wallet pass. Expired or wrong: "Add to Apple Wallet" stops showing (the page draws it only while a probe signature succeeds) — the PNG ticket and "Save my ticket" are unaffected.',
   },
+
+  // ── renewals (Maintenance, owner 13 Dec 2026) ─────────────────────────────
+  // Each carries a full guide in docs/maintenance/<guide>.md; `steps` is its short form.
+  {
+    // 🍎 Renewed by itself every month: .github/workflows/apple-secret-renew.yml writes this row after each run
+    // (scripts/apple-secret-renew.mjs → recordRun). Lives 180 days; 150 leaves a month of runs to fix a failure.
+    id: 'apple_client_secret',
+    label: 'Sign in with Apple · client secret',
+    group: 'renewals',
+    store: 'github',
+    envVars: ['APPLE_SIGNIN_PRIVATE_KEY'],
+    editable: 'instructions-only',
+    policyDays: 150,
+    providerUrl: APPLE_SECRET_WORKFLOW,
+    runUrl: APPLE_SECRET_WORKFLOW,
+    guide: 'apple-client-secret',
+    steps: [
+      'Nothing to do while the monthly job is green: it makes a fresh secret, puts it in Supabase and records the run here.',
+      'To renew now: "Run it in GitHub Actions" › Run workflow. Green = done; this row updates by itself.',
+      'If the job keeps failing, make one by hand with scripts/apple-client-secret.mjs and paste it into Supabase › Authentication › Sign In / Providers › Apple › Secret Key (for OAuth), then "Mark done".',
+      'Key lost or leaked: make a new Sign in with Apple key, then update APPLE_SIGNIN_PRIVATE_KEY, APPLE_KEY_ID and the Vercel copies (the guide has every step).',
+    ],
+    impact:
+      'Web "Continue with Apple". Runs out 180 days after it was made; then web Apple sign-in fails (the iPhone app’s own Apple sheet keeps working).',
+  },
+  {
+    id: 'apple_developer_membership',
+    label: 'Apple Developer Program membership',
+    group: 'renewals',
+    store: 'provider',
+    envVars: [],
+    editable: 'instructions-only',
+    policyDays: 365,
+    providerUrl: 'https://developer.apple.com/account',
+    guide: 'apple-developer-membership',
+    steps: [
+      'Apple Developer › Account › Membership details: check the expiry date and that auto-renew is on.',
+      'Renew (or switch auto-renew on) before that date, with the card on the Apple account.',
+      'Come back here and "Mark done".',
+    ],
+    impact:
+      'Lapsed: the iPhone app leaves the App Store, no new build can be signed, and Sign in with Apple and Wallet passes stop.',
+  },
+  {
+    id: 'ios_distribution_certificate',
+    label: 'Apple signing certificates + iOS provisioning profile',
+    group: 'renewals',
+    store: 'provider',
+    // The CI names, as `.github/workflows/build-desktop.yml` reads them (the Mac app's Developer ID signing). The iOS
+    // distribution certificate and profile have no CI secret: the iOS app is built and signed in Xcode.
+    envVars: ['APPLE_CERTIFICATE', 'APPLE_CERTIFICATE_PASSWORD', 'APPLE_SIGNING_IDENTITY'],
+    editable: 'instructions-only',
+    policyDays: 365,
+    providerUrl: 'https://developer.apple.com/account/resources/certificates/list',
+    guide: 'ios-distribution-certificate',
+    steps: [
+      'Apple Developer › Certificates, Identifiers & Profiles › Certificates: note the expiry of the Apple Distribution and Developer ID Application certificates.',
+      'Before one runs out, create its replacement and download the new provisioning profile (Profiles).',
+      'For the Mac app, put the new .p12 into the GitHub secrets APPLE_CERTIFICATE / APPLE_CERTIFICATE_PASSWORD and run build-desktop once.',
+      'Come back here and "Mark done".',
+    ],
+    impact:
+      'Expired: no new iPhone or Mac build can be signed or uploaded. Apps already installed keep working.',
+  },
+  {
+    id: 'domain_setnayan_com',
+    label: 'setnayan.com domain registration',
+    group: 'renewals',
+    store: 'provider',
+    envVars: [],
+    editable: 'instructions-only',
+    policyDays: 365,
+    providerUrl: 'https://dcc.godaddy.com/control/portfolio',
+    guide: 'domain',
+    steps: [
+      'GoDaddy › My Products › Domains › setnayan.com: check the expiry date and that auto-renew is on.',
+      'Renew for at least a year (auto-renew on, a working card on file).',
+      'Come back here and "Mark done".',
+    ],
+    impact:
+      'Lapsed: setnayan.com, every Event Hub link and every email from Setnayan stop working. GoDaddy also holds the DNS.',
+  },
+  {
+    id: 'vercel_secrets_cleanup_2026_12',
+    label: 'Vercel secrets clean-up (after 18 Dec 2026)',
+    group: 'renewals',
+    store: 'vercel',
+    envVars: [],
+    editable: 'instructions-only',
+    policyDays: null,
+    oneTimeFrom: '2026-12-18',
+    providerUrl: VERCEL_ENV_SETTINGS,
+    guide: 'vercel-cleanup-2026-12',
+    steps: [
+      'Delete the Preview variables scoped to the preview/final-check branch.',
+      'Re-save each Production secret with "Sensitive" switched on.',
+      'Delete the stray wt-7273 project if it has no setnayan.com domain.',
+      'Come back here and "Mark done". This is a one-time job.',
+    ],
+    impact: 'Housekeeping: fewer copies of each secret, and none readable back from the Vercel dashboard.',
+  },
 ];
 
 /** Lookup by id; undefined for an unknown id (every action rejects those). */
@@ -700,6 +822,7 @@ export const STORE_LABEL: Record<SecretStore, string> = {
   db: 'In-app DB',
   github: 'GitHub Actions',
   local: 'Dev machine',
+  provider: 'At the provider',
 };
 
 /** Display order + human headings for the grouped sections on the board. */
@@ -713,6 +836,7 @@ export const GROUP_ORDER: readonly SecretGroup[] = [
   'observability',
   'internal',
   'infra',
+  'renewals',
 ];
 
 export const GROUP_LABEL: Record<SecretGroup, string> = {
@@ -725,6 +849,7 @@ export const GROUP_LABEL: Record<SecretGroup, string> = {
   observability: 'Monitoring',
   internal: 'Setnayan-internal secrets',
   infra: 'Infrastructure & release',
+  renewals: 'Renewals',
 };
 
 /**

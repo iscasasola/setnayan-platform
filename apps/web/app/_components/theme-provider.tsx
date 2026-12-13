@@ -88,8 +88,13 @@ export function ThemeProvider({
   const held = useRef<string | null>(null);
   const apply = useCallback(() => {
     const panelOver = document.documentElement.hasAttribute(PANEL_OVER_ATTR);
+    // 🩹 A panel that lands in the same commit as its address tells us before the screen-change effect below has moved
+    // `now` to `before` (its layout effect runs first): the screen being left is then still `now` (measured on the
+    // supplier console's Shop panels, 6 Dec 2026 — the panel's own light address was held instead of the dark tab).
+    const here = window.location.pathname;
+    const left = now.current !== null && now.current !== here ? now.current : before.current;
     const overAt = document.documentElement.getAttribute(PANEL_OVER_ATTR) || null;
-    const next = themeAddress(window.location.pathname, before.current, held.current, panelOver, overAt);
+    const next = themeAddress(here, left, held.current, panelOver, overAt);
     held.current = next.held;
     const t = snTheme();
     const dark = t ? t.decide(next.at) : false;

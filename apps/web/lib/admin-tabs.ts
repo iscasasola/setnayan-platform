@@ -169,13 +169,13 @@ export const ADMIN_TAB_MAP: readonly AdminTabEntry[] = [
   // ── AVATAR — running admin itself ─────────────────────────────────────────
   { route: '/admin/team', tab: 'avatar', note: 'Team & permissions — areas × levels (2026-11-13).' },
   { route: '/admin/admin-log', tab: 'avatar', note: 'Admin log — every act, by person · area · day (2026-11-13).' },
-  { route: '/admin/secrets', tab: 'avatar', note: 'Secrets & integrations.' },
+  { route: '/admin/secrets', tab: 'avatar', note: 'Maintenance & integrations.' },
   { route: '/admin/ask', tab: 'avatar', note: 'What can I ask? — the ask box cheat sheet + its A4 download (Focus | Full, 14 Nov).' },
-  { route: '/admin/integrations', tab: 'avatar', note: 'Secrets & integrations.' },
+  { route: '/admin/integrations', tab: 'avatar', note: 'Maintenance & integrations.' },
   {
     route: '/admin/live-studio-channels',
     tab: 'avatar',
-    note: 'Secrets & integrations — the Setnayan-owned YouTube channel pool and its Google grants.',
+    note: 'Maintenance & integrations — the Setnayan-owned YouTube channel pool and its Google grants.',
   },
   {
     route: '/admin/email-delivery',

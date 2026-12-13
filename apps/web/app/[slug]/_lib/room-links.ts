@@ -68,6 +68,8 @@ export type RoomLinksInput = {
   /** May guests see their seats? `guestsMaySeeSeatsFor` (lib/guests-may-see-seats.ts) — on the
    *  event's day, or earlier by the couple's switch. The seat rooms' own gate. */
   seatingPublished: boolean;
+  /** Is a room plan posted? The 3D room's second question (`loadDoorwayFacts.venueRoomPosted`); the finder's is not. */
+  venueRoomPosted: boolean;
   /** `PABUYA_PUBLIC_ROUTE_ENABLED`. Off ⇒ the route 404s, so never listed. */
   pabuyaRouteEnabled: boolean;
   /** How many e-gift destinations are ENABLED. Zero ⇒ the page is an apology. */
@@ -152,8 +154,8 @@ export function resolveRoomLinks(input: RoomLinksInput): RoomLink[] {
     all.push({ key: 'seat', label: 'Find your seat', href: `${base}/find-seat` });
   }
 
-  // The 3D walk-through. Both conditions are the RPC's own, restated.
-  if (input.seatingSurfaceEnabled && input.seatingPublished) {
+  // The 3D walk-through. All three conditions are the RPC's own, restated — the room plan row included.
+  if (input.seatingSurfaceEnabled && input.seatingPublished && input.venueRoomPosted) {
     all.push({
       key: 'venue',
       label: 'Walk the room',

@@ -315,8 +315,8 @@ export async function setEventFaceMode(formData: FormData): Promise<void> {
     });
     // The change is saved; a missing audit row is logged, never a silent gap.
     if (auditErr) logQueryError('admin/events.setEventFaceMode.feeWaiver.audit', auditErr);
+    // The supplier's pages read the gate per request (readEventFeeCharges); only the admin record is cached here.
     revalidatePath(`/admin/events/${eventId}`);
-    revalidatePath('/vendor-dashboard', 'layout');
     redirectBack('saved', waive ? 'fee_waived' : 'fee_charged');
   }
 

@@ -235,6 +235,11 @@ export type ClaimLandingData = {
   } | null;
   /** When the invited email already runs a Setnayan vendor account. */
   existingVendor: { vendor_profile_id: string; business_name: string } | null;
+  /**
+   * The signed-in viewer is the HOST side of this link — the couple who made it, or a couple member of its event
+   * (`isHostOfInvite`). False when no viewer was passed. The claim page then shows "this is your link", never the door.
+   */
+  viewerIsHost?: boolean;
 };
 
 /**
@@ -251,6 +256,10 @@ export type ClaimLandingData = {
 export async function fetchClaimLandingByToken(
   admin: SupabaseClient,
   token: string,
+  opts?: {
+    /** The signed-in viewer, when the page knows one — the host side opening its own link stamps nothing. */
+    viewerUserId?: string | null;
+  },
 ): Promise<ClaimLandingData | null> {
   // 1. Find the invite by token.
   const { data: invite, error: invErr } = await admin
@@ -275,22 +284,6 @@ export async function fetchClaimLandingByToken(
       .update({ status: 'expired' })
       .eq('invite_id', inviteRow.invite_id);
     resolvedInvite = { ...inviteRow, status: 'expired' };
-  }
-
-  // 2b. FIRST OPENED (owner 2026-10-10: the couple IS told when the supplier
-  // never opens the link). Stamped once, while the link is still pending, on
-  // the same service-role path as the sweep above. Best-effort: a failed stamp
-  // never stops the page — the couple's row then keeps saying "not opened yet",
-  // which is the safe side of wrong.
-  if (resolvedInvite.status === 'pending' && !resolvedInvite.first_opened_at) {
-    const openedAt = new Date().toISOString();
-    const { error: openErr } = await admin
-      .from('vendor_invites')
-      .update({ first_opened_at: openedAt })
-      .eq('invite_id', resolvedInvite.invite_id)
-      .is('first_opened_at', null);
-    if (openErr) console.warn('[claim] first_opened_at not stamped:', openErr.message);
-    else resolvedInvite = { ...resolvedInvite, first_opened_at: openedAt };
   }
 
   // 2026-05-21 — admin-source invites skip the parent + event lookups
@@ -366,6 +359,27 @@ export async function fetchClaimLandingByToken(
     };
   }
 
+  // 2b. FIRST OPENED (owner 2026-10-10: the couple IS told when the supplier
+  // never opens the link). Stamped once, while the link is still pending, on
+  // the same service-role path as the sweep above. Best-effort: a failed stamp
+  // never stops the page — the couple's row then keeps saying "not opened yet",
+  // which is the safe side of wrong.
+  //
+  // 👀 THE COUPLE CHECKING THEIR OWN LINK IS NOT THE SUPPLIER OPENING IT (supplier growth walk, 13 Dec 2026). The
+  // couple taps the link they just made to see it, and their card then said "They opened your link" about a supplier
+  // who never had. The host side of the event (the inviter, or a couple member of the event) never stamps it.
+  const viewerIsHost = await isHostOfInvite(admin, resolvedInvite, parent?.event_id ?? null, opts?.viewerUserId ?? null);
+  if (resolvedInvite.status === 'pending' && !resolvedInvite.first_opened_at && !viewerIsHost) {
+    const openedAt = new Date().toISOString();
+    const { error: openErr } = await admin
+      .from('vendor_invites')
+      .update({ first_opened_at: openedAt })
+      .eq('invite_id', resolvedInvite.invite_id)
+      .is('first_opened_at', null);
+    if (openErr) console.warn('[claim] first_opened_at not stamped:', openErr.message);
+    else resolvedInvite = { ...resolvedInvite, first_opened_at: openedAt };
+  }
+
   // 5. Already-on-Setnayan detection — does this email already own a vendor?
   // Skipped for auto_share_link source (no email captured at invite time);
   // existingVendor stays null and the claim flow falls through to its
@@ -391,7 +405,36 @@ export async function fetchClaimLandingByToken(
     parentVendor: parent,
     event,
     existingVendor,
+    viewerIsHost,
   };
+}
+
+/**
+ * Is `userId` the HOST side of this invite — the account that made it, or a `couple` member of the event it hangs off?
+ * Service role (the claim page has no couple session to lean on). A failed membership read answers false: the page
+ * then draws the supplier's door, which is what it drew before this check existed — never a refusal on a guess.
+ */
+export async function isHostOfInvite(
+  admin: SupabaseClient,
+  invite: Pick<VendorInviteRow, 'invited_by_user_id'>,
+  eventId: string | null,
+  userId: string | null,
+): Promise<boolean> {
+  if (!userId) return false;
+  if (invite.invited_by_user_id && invite.invited_by_user_id === userId) return true;
+  if (!eventId) return false;
+  const { data, error } = await admin
+    .from('event_members')
+    .select('user_id')
+    .eq('event_id', eventId)
+    .eq('user_id', userId)
+    .eq('member_type', 'couple')
+    .limit(1);
+  if (error) {
+    console.error('[supabase-error] lib/vendor-invites.ts · from:event_members.select (host of invite)', error);
+    return false;
+  }
+  return (data ?? []).length > 0;
 }
 
 // ---------------------------------------------------------------------------
@@ -405,6 +448,13 @@ export async function fetchClaimLandingByToken(
 // ---------------------------------------------------------------------------
 
 const AUTO_SHARE_INVITE_TTL_DAYS = 90;
+
+/** True when a link's `expires_at` has passed (an unreadable date is treated as still live — never closed on a guess). */
+export function isPastExpiry(expiresAt: string | null | undefined, nowMs: number): boolean {
+  if (!expiresAt) return false;
+  const at = new Date(expiresAt).getTime();
+  return Number.isFinite(at) && at <= nowMs;
+}
 
 function computeAutoShareExpiresAt(): string {
   return new Date(Date.now() + AUTO_SHARE_INVITE_TTL_DAYS * 24 * 60 * 60 * 1000).toISOString();
@@ -465,7 +515,21 @@ export async function ensureAutoShareInvite(
     return null;
   }
   if (existing) {
-    return existing as VendorInviteRow;
+    const row = existing as VendorInviteRow;
+    // ⏳ A LIVE LINK PAST ITS DAYS IS NOT HANDED OUT AGAIN (supplier growth walk, 13 Dec 2026). Expiry is lazy — only
+    // opening the link flips it (`fetchClaimLandingByToken`) — so a link nobody opened stayed `pending` for ever and the
+    // couple's Share kept sending a link that opens on "This invite link has expired". It is closed here, under the
+    // couple's own write policy, and a fresh one is made below (the live-unique index frees as soon as it is closed).
+    if (!isPastExpiry(row.expires_at, Date.now())) return row;
+    const { error: closeErr } = await supabase
+      .from('vendor_invites')
+      .update({ status: 'expired' })
+      .eq('invite_id', row.invite_id)
+      .eq('status', 'pending');
+    if (closeErr) {
+      console.error('[supabase-error] lib/vendor-invites.ts · from:vendor_invites.update (expire stale link)', closeErr);
+      return null;
+    }
   }
 
   // 1b. THEY ALREADY JOINED. Since 2026-10-20 a claimed record stays unbonded

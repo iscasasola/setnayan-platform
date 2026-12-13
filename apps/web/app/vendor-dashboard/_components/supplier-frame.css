@@ -43,7 +43,7 @@
     min-width: 0;
     position: sticky;
     top: var(--sn-pin-top, var(--fd-bar, 0px));
-    height: calc(100vh - var(--sn-pin-top, var(--fd-bar, 0px)));
+    height: calc(100svh - var(--sn-pin-top, var(--fd-bar, 0px)));
     overflow-y: auto;
     overscroll-behavior: contain;
     border-left: 1px solid rgb(var(--color-ink) / 0.1);

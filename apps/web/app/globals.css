@@ -36,17 +36,10 @@
 
 @layer base {
   /*
-   * A11Y-1 (Responsive_and_Mobile_UI_Ruleset_2026-06-21) — one global keyboard
-   * focus ring for EVERY interactive element. Before this, focus-visible rings
-   * lived only on `.btn` / `.btn-secondary`, so links, custom-styled buttons,
-   * tabs and menu items had no visible focus indicator (WCAG 2.4.7 gap).
-   *
-   * `:where(...)` carries ZERO specificity, so any component that already
-   * styles its own focus (e.g. `.btn`'s ring) overrides this with no conflict.
-   * `:focus-visible` (not `:focus`) keeps it keyboard-only — mouse/touch taps
-   * never paint a ring. The outline follows each element's own border-radius in
-   * modern engines, so we don't set radius here (that would reshape the
-   * element). Mulberry = the brand focus colour (`--color-mulberry`).
+   * A11Y-1 (Responsive_and_Mobile_UI_Ruleset_2026-06-21) — one keyboard
+   * focus ring for EVERY interactive element (WCAG 2.4.7). `:where(...)` has
+   * zero specificity, so a component's own focus style wins; `:focus-visible`
+   * keeps it keyboard-only. Polish checklist 11 (DESIGN.md).
    */
   :where(
     a[href],
@@ -54,6 +47,11 @@
     [role='button'],
     [role='tab'],
     [role='menuitem'],
+    [role='menuitemradio'],
+    [role='menuitemcheckbox'],
+    [role='option'],
+    [role='radio'],
+    [role='checkbox'],
     [role='switch'],
     [role='link'],
     summary,
@@ -64,26 +62,28 @@
   }
 }
 
+/* Polish checklist (DESIGN.md). 7: codes/IDs in DM Mono, the one face with a
+ * slashed zero. 13: no weight under 400 below ~20px. 17: hung opening mark. */
+:where(code, kbd, samp), .sn-code {
+  font-family: var(--font-editorial-mono), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums slashed-zero;
+}
+:is(.text-sn-3xs,.text-sn-2xs,.text-sn-xs,.text-sn-sm,.text-sn-md,.text-sn-base,.text-sn-lg,.text-sn-xl,.text-sn-2xl):is(.font-thin,.font-extralight,.font-light) { font-weight: 400; }
+.sn-quote { hanging-punctuation: first; }
+@supports not (hanging-punctuation: first) { .sn-quote { text-indent: -0.4em; } }
+/* 16: on a coloured surface, cards take its hue (--shadow-tint: its darker triplet) */
+html:not(.dark) .sn-shadow-tint { --sn-frame-shadow: 0 8px 24px -10px rgb(var(--shadow-tint, var(--color-mulberry-700)) / .3); --sn-frame-shadow-tile: var(--sn-frame-shadow); }
+
 @layer base {
   /*
    * Theme system — Clean Editorial unification 2026-05-30 (CLAUDE.md
    * decision-log). Supersedes 2026-05-22 Facebook palette across app chrome.
    *
-   * WHY: Owner directive 2026-05-30 verbatim — "as you can see, the app is
-   * incosistent with the background and text colors. please analyze the
-   * whole app on how it should look like and correct the colors." User
-   * shared 3 screenshots showing Today page (Clean Editorial: alabaster +
-   * obsidian + champagne gold + mulberry CTA) coexisting with Vendors + Home
-   * pages running Facebook palette (white + blue) producing visible drift.
-   * Today is the canonical reference per CLAUDE.md 2026-05-29 palette lock;
-   * this swap aligns the rest of the surface.
+   * WHY: owner, 2026-05-30 — the background and text colours disagreed from
+   * page to page; Today was the reference (DECISION_LOG 2026-05-29/30).
    *
-   * SCOPE: app chrome (dashboard / admin / vendor / marketplace internal +
-   * public marketing surfaces consumed via legacy --color-* tokens). The
-   * `--m-*` Clean Editorial token family (used by Today page + /pricing +
-   * /vendors) is unchanged. Wedding landing page chrome at
-   * `app/[slug]/page.tsx` remains driven by the couple's mood-board palette
-   * per iteration 0010 + 0002 — out of scope for this swap.
+   * SCOPE: app chrome via the legacy --color-* tokens. The `--m-*` family
+   * and the couple-themed Event Hub (`app/[slug]`) are out of scope.
    *
    * MODES:
    *   Light  → Warm Alabaster surface (#FBFBFA) + Deep Obsidian text
@@ -7184,7 +7184,7 @@ div:has(> [data-apply-pro-sheet]),
   opacity: 1;
   visibility: visible;
   max-width: min(18rem, calc(100vw - 32px));
-  max-height: 100vh;
+  max-height: 100svh;
   overflow: visible;
   translate: calc(var(--sn-tip-x, 0px) + var(--sn-tip-nudge, 0px)) 0;
   pointer-events: auto;
@@ -7749,7 +7749,7 @@ div:has(> [data-apply-pro-sheet]),
   position: sticky;
   top: 1.25rem;
   width: clamp(340px, 30vw, 420px);
-  max-height: calc(100vh - 2.5rem);
+  max-height: calc(100svh - 2.5rem);
   overflow-y: auto;
   overscroll-behavior: contain;
   border-radius: 20px;
@@ -7821,7 +7821,7 @@ div:has(> [data-apply-pro-sheet]),
   }
   .sn-inspector-shell--card .sn-inspector-panel {
     width: clamp(420px, 34vw, 580px);
-    height: calc(100vh - 2.5rem);
+    height: calc(100svh - 2.5rem);
     max-height: none;
     transform: none; /* no hover lift under its sticky header — see the sheet's panel below */
   }

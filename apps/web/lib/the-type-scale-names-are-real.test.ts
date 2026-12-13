@@ -52,7 +52,7 @@ function walk(dir: string, out: string[]): string[] {
 function numericTypeClasses(src: string): { line: number; cls: string; px: string }[] {
   const hits: { line: number; cls: string; px: string }[] = [];
   for (const m of src.matchAll(NUMERIC)) {
-    hits.push({ line: src.slice(0, m.index).split('\n').length, cls: m[0], px: m[1] });
+    hits.push({ line: src.slice(0, m.index).split('\n').length, cls: m[0], px: m[1] ?? '' });
   }
   return hits;
 }

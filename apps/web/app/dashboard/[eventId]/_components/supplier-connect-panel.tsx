@@ -52,6 +52,7 @@ import { shareBlobToDevice } from '@/lib/save-to-device';
 import { claimLinkWords } from '@/lib/add-your-own';
 import { createManualVendorInvite, type SupplierInviteView } from '../vendors/actions';
 import { SHEET_LABEL } from '@/app/_components/sheet-groups';
+import { sendWord } from '@/lib/supplier-invite-status';
 
 export function SupplierConnectPanel({
   eventId,
@@ -266,7 +267,17 @@ function ConnectTop({
                 disabled={saved === 'saving'}
               />
               <ActionButton tone="neutral" iconOnly icon={copied ? Check : Copy} label={copied ? 'Copied' : 'Copy link'} onClick={onCopy} />
-              <SupplierShareButton eventId={eventId} vendorId={vendorId} vendorName={vendorName} iconOnly prepareOnMount />
+              {/* 🔁 SEND AGAIN, IN WORDS (owner 13 Dec: *"if I have sent the invitation and they have not clicked it,
+                  there is no way for me to send again"*). It sat as a third bare icon beside Download and Copy, so
+                  nothing on the card said it could be sent again. It is the one labelled press now, its word from
+                  where the link stands — the SAME live link every time (the writer renews only one past its days). */}
+              <SupplierShareButton
+                eventId={eventId}
+                vendorId={vendorId}
+                vendorName={vendorName}
+                prepareOnMount
+                label={sendWord(invite.status?.key)}
+              />
             </div>
             {/* 📶 WHERE THE LINK STANDS (supplier growth walk, 13 Dec 2026) — the writer's own read of the link
                 (`supplierInviteStatus`, the sentence the My list row says), never a fixed "Not joined yet" that stayed

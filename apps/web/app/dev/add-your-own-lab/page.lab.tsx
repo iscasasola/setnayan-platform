@@ -34,6 +34,8 @@ import { computePlanInstances, defaultPaymentScheduleRows } from '@/lib/vendor-s
 import { LabAdd, LabCard, LabRecord } from './lab-client';
 import { renderUrlQrSvg } from '@/lib/qr';
 import { labSupplierShare } from '../lab-supplier-share';
+import { supplierInviteStatus } from '@/lib/supplier-invite-status';
+import { TerminalCard, OwnLinkDoor } from '@/app/vendor/claim/[token]/_components/claim-parts';
 
 const LAB_EVENT = '00000000-0000-4000-8000-000000000000';
 const LAB_EVENT_VENDOR = '00000000-0000-4000-8000-0000000000aa';
@@ -47,6 +49,38 @@ export default async function AddYourOwnLabPage({
   if (process.env.NODE_ENV === 'production') notFound();
   const sp = await searchParams;
   const s = typeof sp.s === 'string' ? sp.s : 'claim';
+
+  // `?s=own&status=pending|claimed|expired` — the couple opening their OWN link (13 Dec walk): whose it is, and the way back.
+  if (s === 'own') {
+    const status = sp.status === 'claimed' || sp.status === 'expired' ? sp.status : 'pending';
+    return <OwnLinkDoor businessName={SUPPLIER} status={status} backHref="/dev/suppliers-lab" />;
+  }
+  // `?s=used|expired|declined` — the supplier's dead ends, each with its way on (13 Dec walk).
+  if (s === 'used') {
+    return (
+      <TerminalCard
+        eyebrow="Already claimed"
+        title="This invite has already been claimed."
+        body="Joined with it already? Sign in to your supplier account. If this wasn't you, tell us and we'll look into it."
+        help
+        signIn
+      />
+    );
+  }
+  if (s === 'expired' || s === 'declined') {
+    return (
+      <TerminalCard
+        eyebrow={s === 'expired' ? 'Expired' : 'Declined'}
+        title={s === 'expired' ? 'This invite link has expired.' : 'This invite was previously declined.'}
+        body={
+          s === 'expired'
+            ? 'Ask Ana & Paolo to send you a new one. You can still open your free shop now.'
+            : "If you'd like to reconsider, please ask Ana & Paolo to send a new invite. You can still open your free shop now."
+        }
+        openShop
+      />
+    );
+  }
 
   if (s === 'card') {
     const initial = coupleCardToCanvasInitial(
@@ -121,7 +155,26 @@ export default async function AddYourOwnLabPage({
         <LabRecord
           eventId={LAB_EVENT}
           // `&nolink=1` — the link could not be made: the card says so, with Try again.
-          link={sp.nolink === '1' ? undefined : { url: 'https://setnayan.com/vendor/claim/lab-sample-token', qrSvg: await renderUrlQrSvg('https://setnayan.com/vendor/claim/lab-sample-token') }}
+          link={
+            sp.nolink === '1'
+              ? undefined
+              : {
+                  url: 'https://setnayan.com/vendor/claim/lab-sample-token',
+                  qrSvg: await renderUrlQrSvg('https://setnayan.com/vendor/claim/lab-sample-token'),
+                  // `&link=sent|opened` — where the link stands, through the one sentence builder (`supplierInviteStatus`).
+                  status: supplierInviteStatus(
+                    {
+                      status: 'pending',
+                      sentAt: new Date(Date.now() - 2 * 86_400_000).toISOString(),
+                      expiresAt: new Date(Date.now() + 80 * 86_400_000).toISOString(),
+                      openedAt: sp.link === 'opened' ? new Date().toISOString() : null,
+                    },
+                    Date.now(),
+                  ),
+                }
+          }
+          // `&link=joined` — the supplier already joined from the link: the card's way to Access requests.
+          joined={sp.link === 'joined' ? `${SUPPLIER} joined from your link. Approve them to let them into your event.` : undefined}
           coverCatalog={coverCatalogFromFolders(
             buildShortlistFolders({ vendorRows: [], eventType: 'wedding', faithSet: new Set(), eventId: LAB_EVENT }),
           )}

@@ -112,5 +112,7 @@ test('claim dead ends carry a real door, never "contact support" alone (A5-G1-11
   const claim = src('app/vendor/claim/[token]/page.tsx');
   assert.doesNotMatch(claim, /please contact support/);
   assert.equal((claim.match(/^\s+help$/gm) ?? []).length, 2, 'both dead ends ask for the help door');
-  assert.match(claim, /href=\{`\$\{routes\.help\.index\(\)\}\?for=shop#contact`\}/);
+  // The dead-end card itself moved beside the page's other parts (13 Dec, so the lab draws it): its help door is there.
+  const parts = src('app/vendor/claim/[token]/_components/claim-parts.tsx');
+  assert.match(parts, /href=\{`\$\{routes\.help\.index\(\)\}\?for=shop#contact`\}/);
 });

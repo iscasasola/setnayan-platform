@@ -28,11 +28,20 @@ import { displayUrlForPrivateStoredAsset } from '@/lib/uploads';
  */
 export async function readClaimDoor(
   token: string,
+  opts?: {
+    /**
+     * 👀 The signed-in viewer (supplier growth walk, 13 Dec 2026). The couple who made the link — or a couple member of
+     * its event — is not walked through the supplier's slides only to be refused at the finish: the door answers
+     * `{ open: false }` and `/vendor/claim/<token>` tells them it is their own link. Nor do they stamp "opened".
+     */
+    viewerUserId?: string | null;
+  },
 ): Promise<{ open: true; record: ClaimDoorRecord } | { open: false }> {
   if (!token || token.length > 200) return { open: false };
   const admin = createAdminClient();
-  const data = await fetchClaimLandingByToken(admin, token).catch(() => null);
+  const data = await fetchClaimLandingByToken(admin, token, { viewerUserId: opts?.viewerUserId ?? null }).catch(() => null);
   if (!data || data.invite.status !== 'pending') return { open: false };
+  if (data.viewerIsHost) return { open: false };
   // 🎁 Setnayan's own personal invite (owner 7 Nov: "yes") — its own record: the invite + the shop the admin staged.
   if (data.invite.source === 'admin') return { open: true, record: await readSetnayanInvite(admin, token, data) };
   if (!isCoupleMadeInvite(data.invite.source) || !data.parentVendor) {

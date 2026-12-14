@@ -1,14 +1,13 @@
 /**
  * lib/album-video-cost.ts — WHAT A VIDEO IMPORTED INTO A SUPPLIER'S EVENT ALBUM COSTS.
  *
- * Owner, verbatim (specs DECISION_LOG 2026-11-14 "FIVE OWNER ANSWERS IN ONE MESSAGE", (6), for #7610 step D):
- *   *"x3 of the video based on their seconds as compared to papic."*
+ * Owner, 14 Dec 2026: *"1x"* — supersedes DECISION_LOG 2026-11-14 "FIVE OWNER ANSWERS IN ONE MESSAGE", (6), for #7610
+ * step D (*"x3 of the video based on their seconds as compared to papic."*).
  *
- * ⇒ an imported video costs THREE TIMES what Papic charges for the same seconds of video:
+ * ⇒ an imported video costs what Papic charges for the same seconds of video:
  *   · Papic's price for video is its length ladder, `papicSnippetCost` (lib/papic-cameras-pure.ts — the ONLY place the
  *     video weights are written). Up to a clip's length the import costs that ladder × its own
- *     `PAPIC_SUPPLIER_IMPORT_VIDEO_MULTIPLIER` (it borrowed the couple's ×`PAPIC_UPLOAD_MULTIPLIER` until that dropped
- *     to ×1 on 14 Dec 2026; this separate supplier ruling did not move).
+ *     `PAPIC_SUPPLIER_IMPORT_VIDEO_MULTIPLIER` (×1 since 14 Dec 2026, like the couple's own uploads).
  *   · Papic's longest clip is the ladder's top band. A longer video is priced the way Papic would capture it — as
  *     back-to-back clips of that length, the last one charged for its own seconds — so every second is "compared to
  *     papic" and no rate is invented. (The ladder is split-proof — `papic-clip-cost.test.ts` — so this never undercuts

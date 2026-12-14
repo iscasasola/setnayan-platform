@@ -56,12 +56,12 @@ export const PAPIC_POINTS_PER_SNIPPET = 8;
 export const PAPIC_UPLOAD_MULTIPLIER = 1;
 
 /**
- * 🎞 A VIDEO A SUPPLIER IMPORTS INTO THEIR EVENT ALBUM COSTS THREE TIMES PAPIC'S PRICE FOR THE SAME SECONDS (owner,
- * specs DECISION_LOG 2026-11-14 "FIVE OWNER ANSWERS IN ONE MESSAGE" (6): *"x3 of the video based on their seconds as
- * compared to papic."*). Its own constant since 14 Dec 2026, when the couple's upload price dropped to ×1 — the
- * supplier import was a separate ruling and did not move with it. Read only by `lib/album-video-cost.ts`.
+ * 🎞 A VIDEO A SUPPLIER IMPORTS INTO THEIR EVENT ALBUM COSTS PAPIC'S PRICE FOR THE SAME SECONDS (owner 14 Dec 2026,
+ * "1x" — supersedes DECISION_LOG 2026-11-14 "FIVE OWNER ANSWERS IN ONE MESSAGE" (6), *"x3 of the video based on their
+ * seconds as compared to papic"*). Kept as its own constant so a future supplier-only price stays one line. Read only
+ * by `lib/album-video-cost.ts`.
  */
-export const PAPIC_SUPPLIER_IMPORT_VIDEO_MULTIPLIER = 3;
+export const PAPIC_SUPPLIER_IMPORT_VIDEO_MULTIPLIER = 1;
 
 /**
  * ⏳ A PHOTO UPLOADED FOR THE EVENT ULTRA COUNTDOWN VIDEO COSTS 1 CREDIT — A NAMED EXCEPTION, written when every other

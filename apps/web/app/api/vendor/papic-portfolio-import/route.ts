@@ -121,8 +121,8 @@ export async function POST(req: Request) {
   //   · `step=sign`: the phone names the type and size; the route checks the booking and the plan's storage, then signs
   //     a PUT to a key IT derives in the album folder. Nothing is charged yet.
   //   · the import: `video_ref` + the video's screened still as `file` (the NSFW screen reads stills — lib/clip-poster.ts).
-  //     The SERVER measures the video's size and length itself; the length prices it (owner 2026-11-14: "x3 of the video
-  //     based on their seconds as compared to papic" — `albumVideoCredits`). A length it cannot read is refused, never
+  //     The SERVER measures the video's size and length itself; the length prices it (owner 14 Dec 2026: Papic's price
+  //     for the same seconds, "1x" — `albumVideoCredits`). A length it cannot read is refused, never
   //     priced by a guess. Any refusal removes the uploaded video through the cleanup choke point.
   const albumScope = vendorPortfolioAlbumScope(vendorProfileId, eventId);
   if (signing) {

@@ -19,8 +19,8 @@ import { extractClipPosterBytes } from '@/lib/clip-poster';
  * in between, which is exactly the hop this feature needs (credit debit
  * before the object exists).
  *
- * 🎬 A VIDEO (owner 2026-11-13: the album holds photos AND videos; owner 2026-11-14: it costs "x3 of the video based
- * on their seconds as compared to papic" — `albumVideoCredits`). The video is too large for the import request, so
+ * 🎬 A VIDEO (owner 2026-11-13: the album holds photos AND videos; owner 14 Dec 2026: it costs Papic's price for the
+ * same seconds, "1x" — `albumVideoCredits`). The video is too large for the import request, so
  * the same route first signs a PUT into the album's own folder (`step=sign`), and the import then carries its screened
  * still (the NSFW screen reads stills — lib/clip-poster.ts). Its cost is SHOWN before anything uploads and confirmed by the supplier;
  * the server then measures the length itself and charges from the same formula, so the shown and charged cost agree.
@@ -194,7 +194,7 @@ export function PortfolioImportForm({
             Import this video · <b>{albumVideoCostWords(pending.credits)}</b>
           </p>
           <p className="mt-0.5 text-xs" style={{ color: 'var(--m-slate-3)' }}>
-            A video costs three times what Papic charges for the same seconds.
+            A video costs what Papic charges for the same seconds.
           </p>
           <div className="mt-2 flex gap-2">
             <ActionButton tone="brand" main icon={UploadCloud} label="Import" onClick={importVideo} />

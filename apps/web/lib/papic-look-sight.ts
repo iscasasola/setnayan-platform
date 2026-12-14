@@ -39,11 +39,16 @@ const SEGMENTER_MODEL_URL =
 const WASM_CDN = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35/wasm';
 
 /** The long side the segmenter sees. The model itself is 256 px; more only costs time. */
-const MASK_SIDE = 256;
+export const MASK_SIDE = 256;
 
 let segmenterPromise: Promise<ImageSegmenterType | null> | null = null;
 
-function getSegmenter(): Promise<ImageSegmenterType | null> {
+/**
+ * The segmenter, loaded once per thread — the page's, or the develop worker's (lib/papic-upload/develop.worker.ts,
+ * 14 Dec 2026: there it reads the outline off the page's thread; MediaPipe loads its wasm with importScripts in a
+ * worker). Null when it cannot load here.
+ */
+export function getSegmenter(): Promise<ImageSegmenterType | null> {
   if (segmenterPromise) return segmenterPromise;
   segmenterPromise = (async () => {
     try {
@@ -117,23 +122,29 @@ export async function personMaskFor(frame: HTMLCanvasElement): Promise<SmallPlan
       result.close();
       return null;
     }
-    const mw = conf.width;
-    const mh = conf.height;
-    const m = conf.getAsFloat32Array();
-    // Copied out before `close()` frees it — in 8-bit steps, exactly the values the old full-size read-back gave.
-    const data = new Float32Array(mw * mh);
-    let any = 0;
-    for (let j = 0; j < mw * mh; j += 1) {
-      const v = Math.round((m[j] ?? 0) * 255);
-      if (v > 150) any += 1;
-      data[j] = v / 255;
-    }
+    const out = maskFromConfidence(conf.getAsFloat32Array(), conf.width, conf.height);
     result.close();
-    if (any < mw * mh * 0.01) return null; // nobody in frame — the looks' no-person versions
-    return { data, w: mw, h: mh };
+    return out;
   } catch {
     return null;
   }
+}
+
+/**
+ * The segmenter's confidence plane → the shot's mask: copied out (before the result is closed) in 8-bit steps, exactly
+ * the values the old full-size read-back gave — or null when nobody is in frame (the looks' no-person versions).
+ * One rule for the page (`personMaskFor`) and the develop worker.
+ */
+export function maskFromConfidence(m: Float32Array, mw: number, mh: number): SmallPlane<Float32Array> | null {
+  const data = new Float32Array(mw * mh);
+  let any = 0;
+  for (let j = 0; j < mw * mh; j += 1) {
+    const v = Math.round((m[j] ?? 0) * 255);
+    if (v > 150) any += 1;
+    data[j] = v / 255;
+  }
+  if (any < mw * mh * 0.01) return null; // nobody in frame — the looks' no-person versions
+  return { data, w: mw, h: mh };
 }
 
 /** Mean brightness (0–255) of a frame from a 16×16 read — cheap, decides whether the trail is worth pumping. */

@@ -58,7 +58,7 @@ import { watchLocation } from '@/lib/location-ask';
 import { triggerSyncNow } from '@/lib/offline/sync-daemon';
 import { isPapicWindowRefusalCode, papicSeatCaptureWindowRefusalMessage } from '@/lib/papic-seat-capture-refusal-copy';
 import { markSavedOnPhone, markShutter, markShutterReady } from '@/lib/papic-upload/shutter-timing';
-import { developCanvas, warmDevelop } from '@/lib/papic-upload/develop';
+import { developCanvas, developShotOffThread, developWorkerMasks, warmDevelop } from '@/lib/papic-upload/develop';
 import { TRAIL_DARK_BELOW, frameBrightness, personMaskFor, shutterTrail, warmLookSight } from '@/lib/papic-look-sight';
 import { papicCaptureCost } from '@/lib/papic-cameras-pure';
 import { ArrowLeft as BackIcon, RotateCw as ReloadIcon } from 'lucide-react';
@@ -111,18 +111,23 @@ export const faceChipDismissedKey = (eventId: string) => `papic:face-chip-dismis
 const RING_LEN = 257.6;
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
+/** mode_a's clean copy for the on-device face pass: the long edge and quality `resizeTo(canvas, 1280, 0.85)` uses. */
+const FACE_COPY = { edge: 1280, quality: 0.85 } as const;
+/** The small copy's long edge and JPEG quality — `smallThumb` below, and the develop worker's twin of it. */
+const SMALL_THUMB = { edge: 320, quality: 0.7 } as const;
+
 /** A ~320-px JPEG of a frame — what "My shots" and the thumbnail draw, so a
  *  long session never holds its full-size photos in memory for the sheet. */
 async function smallThumb(source: CanvasImageSource, w: number, h: number): Promise<Blob | null> {
   if (!w || !h) return null;
-  const scale = Math.min(1, 320 / Math.max(w, h));
+  const scale = Math.min(1, SMALL_THUMB.edge / Math.max(w, h));
   const c = document.createElement('canvas');
   c.width = Math.max(1, Math.round(w * scale));
   c.height = Math.max(1, Math.round(h * scale));
   const ctx = c.getContext('2d');
   if (!ctx) return null;
   ctx.drawImage(source, 0, 0, c.width, c.height);
-  return new Promise<Blob | null>((resolve) => c.toBlob(resolve, 'image/jpeg', 0.7));
+  return new Promise<Blob | null>((resolve) => c.toBlob(resolve, 'image/jpeg', SMALL_THUMB.quality));
 }
 
 async function smallThumbOfBlob(blob: Blob): Promise<Blob | null> {
@@ -522,9 +527,11 @@ export function PapicGuestCapture({
   // picture takes so long"*). Each photo's face pass (`prepare.faceVectors`, in the upload queue) runs before the
   // photo counts as prepared, and the FIRST one used to wait for face-api.js and ~12 MB of weights to download — so
   // the first photo sat unsent while they arrived. A download, no face is read; the pass itself is unchanged.
+  // 🧵 The download goes to the FACE WORKER (14 Dec 2026): face-api.js is parsed and its weights loaded there, never on
+  // the camera's thread (lib/face-embed.ts `warmFaceEmbedOffThread`).
   useEffect(() => {
     if (faceMode !== 'mode_a') return;
-    void import('@/lib/face-embed').then((m) => m.warmFaceEmbed()).catch(() => {});
+    void import('@/lib/face-embed').then((m) => m.warmFaceEmbedOffThread()).catch(() => {});
   }, [faceMode]);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   // Clip recorder (Option A).
@@ -767,14 +774,19 @@ export function PapicGuestCapture({
   // ⚡ THE FIRST SHOT IS AS QUICK AS THE REST (owner 13 Dec 2026: "the first photo seems to have the most issues"). Once
   // the viewfinder is live and the page is idle, the cold-start work the first press used to pay runs here: the
   // develop worker starts, the person-outline model (lib/papic-look-sight.ts) loads and runs once on a blank frame,
-  // and on a mode_a event the face detector runs once on a blank frame. No real frame is read before a photo is taken.
+  // and on a mode_a event the face detector runs once on a blank frame — in the face worker, never on this thread
+  // (lib/face-embed.ts `primeFaceEmbed`). No real frame is read before a photo is taken.
   useEffect(() => {
     if (!ready) return;
     // iOS Safari has no requestIdleCallback: there a short timeout stands in.
     const idle = 'requestIdleCallback' in window;
     const run = () => {
+      // The develop worker loads the outline reader and reads a blank frame there; the page warms its own copy only
+      // where the worker cannot (`developWorkerMasks`).
       warmDevelop();
-      warmLookSight();
+      void developWorkerMasks().then((inWorker) => {
+        if (!inWorker) warmLookSight();
+      });
       if (faceMode === 'mode_a') void import('@/lib/face-embed').then((m) => m.primeFaceEmbed()).catch(() => {});
     };
     const h = idle ? window.requestIdleCallback(run, { timeout: 1500 }) : window.setTimeout(run, 600);
@@ -1142,41 +1154,64 @@ export function PapicGuestCapture({
         trail: Promise<SmallPlane<Uint8ClampedArray> | null>;
       },
     ) => {
+      // 🧵 Let the shutter's own task end first (live fault 14 Dec 2026, the owner's iPhone: after the first photo
+      // every button stopped answering for a moment) — the develop step starts in a task of its own, so a press
+      // that lands meanwhile is answered between the steps instead of after all of them.
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      // Bake the LOCKED event look into the delivered photo — in a worker, so the shutter stays pressable while it runs.
+      // 📸 What the look decides with (owner 2026-12-05, "PAPIC LOOKS PLAY THEIR TRUE ROLES"): the
+      // outline of the people, read from the CLEAN frame (shape only — no face is recognised, nothing is
+      // kept), and Retro's trail of live frames. Each is best-effort: null → the look's fallback.
+      // 🧵 The outline is read IN THE DEVELOP WORKER where it can be (`developWorkerMasks`, 14 Dec 2026); the page
+      // reads it only where the worker cannot.
+      const masksInWorker = await developWorkerMasks().catch(() => false);
+      const [pageMask, trail, style] = await Promise.all([
+        masksInWorker ? null : personMaskFor(canvas).catch(() => null),
+        meta.trail.catch(() => null),
+        meta.style.catch(() => styleRef.current),
+      ]);
+      let mask = pageMask;
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      // Retro always carries its date stamp (owner 2026-12-05: no switch).
+      const stamp = { label: retroStampLabel(eventName), capturedAtMs: meta.capturedAtMs };
       // FACE-MODE GATE (One-Pool spec §3.4): in mode_b `embedFaces` is NEVER
       // called — no 128-d descriptor is computed and none is transmitted. Only
       // mode_a (a consented custom-QR roster) keeps a CLEAN copy of the frame
       // (before the look, which would wreck face-api's descriptors) for the
       // on-device face pass — which runs in the upload queue, OFF the shutter.
       // ON-DEVICE: only the tiny vectors ever leave the phone, never the face.
-      let faceSource: Blob | null = null;
-      if (meta.faceMode === 'mode_a') {
-        try {
-          const { resizeTo } = await import('@/lib/papic-upload/prepare');
-          faceSource = await resizeTo(canvas, 1280, 0.85);
-        } catch {
-          faceSource = null; // best-effort — a face-tag miss never affects the photo
-        }
-      }
-      // Bake the LOCKED event look into the delivered photo (after the clean
-      // copy) — in a worker, so the shutter stays pressable while it runs.
-      // 📸 What the look decides with (owner 2026-12-05, "PAPIC LOOKS PLAY THEIR TRUE ROLES"): the
-      // outline of the people, read from the CLEAN frame (shape only — no face is recognised, nothing is
-      // kept), and Retro's trail of live frames. Each is best-effort: null → the look's fallback.
-      const [mask, trail, style] = await Promise.all([
-        personMaskFor(canvas).catch(() => null),
-        meta.trail.catch(() => null),
-        meta.style.catch(() => styleRef.current),
-      ]);
-      // Retro always carries its date stamp (owner 2026-12-05: no switch).
-      await developCanvas(canvas, style, {
+      const wantsFaceCopy = meta.faceMode === 'mode_a';
+      // 🧵 The whole shot in the develop worker: the outline, the clean copy (mode_a only), the look, the full JPEG
+      // and the small copy — the page never reads the frame's pixels back (lib/papic-upload/develop.ts).
+      const off = await developShotOffThread(canvas, style, {
         inputs: { mask, trail, seed: meta.capturedAtMs & 0xffff },
-        stamp: { label: retroStampLabel(eventName), capturedAtMs: meta.capturedAtMs },
-      });
-      const blob = await new Promise<Blob | null>((resolve) =>
-        canvas.toBlob(resolve, 'image/jpeg', photoJpegQuality('full')),
-      );
-      // The small copy for the thumbnail and "My shots" — the look is already on it.
-      const small = blob ? await smallThumb(canvas, canvas.width, canvas.height).catch(() => null) : null;
+        stamp,
+        segment: masksInWorker,
+        faceCopy: wantsFaceCopy ? FACE_COPY : null,
+        jpegQuality: photoJpegQuality('full'),
+        thumb: SMALL_THUMB,
+      }).catch(() => null);
+      let faceSource: Blob | null = off?.faceSource ?? null;
+      let blob: Blob | null = off?.blob ?? null;
+      let small: Blob | null = off?.small ?? null;
+      if (!off) {
+        // The page-thread fallback (no OffscreenCanvas in a worker) — exactly what the camera always did.
+        if (masksInWorker) mask = await personMaskFor(canvas).catch(() => null);
+        if (meta.faceMode === 'mode_a') {
+          try {
+            const { resizeTo } = await import('@/lib/papic-upload/prepare');
+            faceSource = await resizeTo(canvas, 1280, 0.85);
+          } catch {
+            faceSource = null; // best-effort — a face-tag miss never affects the photo
+          }
+        }
+        await developCanvas(canvas, style, { inputs: { mask, trail, seed: meta.capturedAtMs & 0xffff }, stamp });
+        blob = await new Promise<Blob | null>((resolve) =>
+          canvas.toBlob(resolve, 'image/jpeg', photoJpegQuality('full')),
+        );
+        // The small copy for the thumbnail and "My shots" — the look is already on it.
+        small = blob ? await smallThumb(canvas, canvas.width, canvas.height).catch(() => null) : null;
+      }
       canvas.width = 0;
       canvas.height = 0;
       if (!blob) {
@@ -1248,7 +1283,10 @@ export function PapicGuestCapture({
     const canvas = document.createElement('canvas');
     canvas.width = sw;
     canvas.height = sh;
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    // 🧵 A plain (GPU-backed) canvas: the page no longer reads this frame's pixels back — the develop worker gets it as
+    // an ImageBitmap (`developShotOffThread`) — so the copy from the camera stays on the GPU instead of being pulled
+    // into memory at the press (14 Dec 2026).
+    const ctx = canvas.getContext('2d');
     if (!ctx) return;
     ctx.drawImage(video, sx, sy, sw, sh, 0, 0, sw, sh);
     if (lit) void setTorch(false);

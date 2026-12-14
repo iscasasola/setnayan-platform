@@ -11,6 +11,7 @@
  * draws a real photograph into it).
  *
  *   (default)       the guest camera
+ *   &face=a         the guest camera on a mode_a event (the on-device face pass runs; needs NEXT_PUBLIC_FACE_MODEL_URL)
  *   ?lane=vendor    the supplier camera
  *   ?pro=1          the guest camera on a PRO event (owner 2026-10-24 ruling)
  *   ?lane=seat      a seat on the ONE camera (`PapicGuestCapture` in seat mode) on fixture props
@@ -60,7 +61,7 @@ export default async function PapicCameraLabPage({
   // &spot=1 — the camera's first-visit spotlight (guest_papic_camera_v2), first run, nothing recorded.
   return (
     <>
-      <LabCamera lane={lane} pro={sp.pro === '1'} buy={sp.buy === '1'} chapter={sp.chapter === '1'} ceilingZero={sp.ceiling === '0'} phone={sp.phone === '1'} challenges={sp.challenges === '1'} share={sp.share === 'ask' ? null : sp.share === 'yes' ? true : false} />
+      <LabCamera lane={lane} pro={sp.pro === '1'} buy={sp.buy === '1'} chapter={sp.chapter === '1'} ceilingZero={sp.ceiling === '0'} phone={sp.phone === '1'} challenges={sp.challenges === '1'} faceA={sp.face === 'a'} share={sp.share === 'ask' ? null : sp.share === 'yes' ? true : false} />
       {/* &cam=real is for filming on a phone: the dev badge would sit on the camera's thumb, so it hides. */}
       {sp.cam === 'real' ? <style>{'nextjs-portal{display:none!important}'}</style> : null}
       {sp.spot === '1' && lane === 'guest' ? <LabPageSpotlight tourKey="guest_papic_camera_v2" script={TOURS.guest_papic_camera_v2.spotlight!} /> : null}

@@ -13,11 +13,18 @@
 //
 // Runs in the replayer's background step, never on the shutter.
 //
+// 🧵 OFF THE PAGE'S THREAD (live fault 14 Dec 2026, the owner's iPhone: after the first photo every button stopped
+// answering for a moment). Where the browser has OffscreenCanvas in a worker, the decode, the resizes, the mark and the
+// encodes run in the copy-maker worker (`pieces.worker.ts`) and the face pass in the face worker
+// (lib/face-embed.worker.ts) — the same sizes, qualities, mark and descriptors. The page-thread code below is the
+// fallback for a browser without them, unchanged.
+//
 // 🏷 THE MARK (owner 2026-10-24: "a small Setnayan mark on saved photos" /
 // "their monogram" on Pro) is burned into the copies made HERE — thumb, tile,
 // display, a clip's poster — and never into the original (lib/papic-photo-mark.ts).
 
-import { paintMark, type PapicMark } from '../papic-photo-mark';
+import { markArtBitmap, paintMark, type PapicMark } from '../papic-photo-mark';
+import { fitLongEdge } from './fit';
 
 export const THUMB_EDGE = 320;
 export const TILE_EDGE = 640;
@@ -33,13 +40,7 @@ function sizeOf(src: Drawable): { w: number; h: number } {
   return { w: src.width, h: src.height };
 }
 
-/** Fit (w, h) inside a long edge, never enlarging. */
-export function fitLongEdge(w: number, h: number, edge: number): { w: number; h: number } {
-  const long = Math.max(w, h);
-  if (long <= edge || long === 0) return { w, h };
-  const k = edge / long;
-  return { w: Math.max(1, Math.round(w * k)), h: Math.max(1, Math.round(h * k)) };
-}
+export { fitLongEdge };
 
 function canvasToBlob(canvas: HTMLCanvasElement, type: string, quality: number): Promise<Blob | null> {
   return new Promise((resolve) => canvas.toBlob(resolve, type, quality));
@@ -96,6 +97,58 @@ async function decode(blob: Blob): Promise<Drawable | null> {
   });
 }
 
+type PiecesReplyLike = { id: number; ok: boolean; unsupported?: boolean; blobs?: (Blob | null)[] };
+let piecesWorker: Worker | null | undefined;
+/** The worker said it cannot draw here: every later copy is made on the page, as before. */
+let piecesUnsupported = false;
+let piecesSeq = 0;
+const piecesWaiting = new Map<number, (r: PiecesReplyLike) => void>();
+
+function copyMaker(): Worker | null {
+  if (piecesWorker !== undefined) return piecesWorker;
+  try {
+    if (typeof Worker === 'undefined') return (piecesWorker = null);
+    piecesWorker = new Worker(new URL('./pieces.worker.ts', import.meta.url));
+    piecesWorker.onmessage = (e: MessageEvent<PiecesReplyLike>) => {
+      const done = piecesWaiting.get(e.data.id);
+      piecesWaiting.delete(e.data.id);
+      done?.(e.data);
+    };
+    piecesWorker.onerror = () => {
+      piecesWorker = null;
+      for (const [, done] of piecesWaiting) done({ id: 0, ok: false, unsupported: true });
+      piecesWaiting.clear();
+    };
+  } catch {
+    piecesWorker = null;
+  }
+  return piecesWorker;
+}
+
+/**
+ * 🧵 The copies made in the copy-maker worker: one Blob per tier, in order — or null when this browser's worker cannot
+ * make them (the caller then makes them on the page, exactly as before). Same sizes, qualities and mark.
+ */
+async function copiesOffThread(
+  source: Blob,
+  tiers: { edge: number; quality: number }[],
+  mark: PapicMark | null,
+): Promise<(Blob | null)[] | null> {
+  if (piecesUnsupported) return null;
+  const w = copyMaker();
+  if (!w) return null;
+  const art = mark ? await markArtBitmap(mark) : null;
+  const id = ++piecesSeq;
+  const r = await new Promise<PiecesReplyLike>((resolve) => {
+    piecesWaiting.set(id, resolve);
+    // The mark's picture is cloned (the page keeps its copy for the next shot); the photo goes as a Blob.
+    w.postMessage({ id, blob: source, tiers, mark, art });
+  });
+  if (r.unsupported) piecesUnsupported = true;
+  if (!r.ok || !r.blobs || r.blobs.length !== tiers.length) return null;
+  return r.blobs;
+}
+
 export interface PhotoPieces {
   thumb: Blob;
   tile: Blob;
@@ -108,6 +161,19 @@ export interface PhotoPieces {
  * server makes the copies, as it always did (phaseOf, hasThumb === false).
  */
 export async function makePhotoPieces(original: Blob, mark: PapicMark | null = null): Promise<PhotoPieces | null> {
+  const off = await copiesOffThread(
+    original,
+    [
+      { edge: THUMB_EDGE, quality: QUALITY.thumb },
+      { edge: TILE_EDGE, quality: QUALITY.tile },
+      { edge: DISPLAY_EDGE, quality: QUALITY.display },
+    ],
+    mark,
+  );
+  if (off) {
+    const [thumb, tile, display] = off;
+    return thumb && tile && display ? { thumb, tile, display } : null;
+  }
   const img = await decode(original);
   if (!img) return null;
   try {
@@ -123,6 +189,8 @@ export async function makePhotoPieces(original: Blob, mark: PapicMark | null = n
 
 /** A clip's poster at display size (the NSFW proxy and the still others see first). */
 export async function makePoster(poster: Blob, mark: PapicMark | null = null): Promise<Blob | null> {
+  const off = await copiesOffThread(poster, [{ edge: DISPLAY_EDGE, quality: QUALITY.poster }], mark);
+  if (off) return off[0] ?? null;
   const img = await decode(poster);
   if (!img) return null;
   try {
@@ -185,16 +253,51 @@ export function idleMoment(timeoutMs = FACE_IDLE_WAIT_MS): Promise<void> {
   });
 }
 
+/** How long the page must have gone untouched before the page-thread fallback face pass may run. */
+export const FACE_FALLBACK_QUIET_MS = 3000;
+
+let lastInputAtMs = 0;
+let watchingInput = false;
+/** When did the guest last touch the page (a press, a key)? Watched passively, from the first face pass on. */
+function watchInput(): void {
+  if (watchingInput || typeof window === 'undefined') return;
+  watchingInput = true;
+  const mark = () => {
+    lastInputAtMs = performance.now();
+  };
+  for (const type of ['pointerdown', 'touchstart', 'keydown'] as const) window.addEventListener(type, mark, { passive: true, capture: true });
+}
+
+/** Wait until nobody has touched the page for `quietMs`, but never past `maxWaitMs`. True when it went quiet in time. */
+async function untilUntouched(quietMs: number, maxWaitMs: number): Promise<boolean> {
+  const start = performance.now();
+  for (;;) {
+    const since = performance.now() - lastInputAtMs;
+    if (since >= quietMs) return true;
+    if (performance.now() - start >= maxWaitMs) return false;
+    await new Promise((r) => setTimeout(r, Math.max(50, quietMs - since)));
+  }
+}
+
 /**
  * Run the on-device face pass on the CLEAN frame (mode_a events only).
  *
- * ⚡ IN IDLE TIME (live fault 6 Dec 2026, the owner's iPhone: after each shot the ✕ "lags and doesnt want to be
- * pressed"). face-api.js reads on the page's one thread — it cannot run in a worker here (it loads as a page script,
- * lib/face-embed.ts) — so it waits for an idle moment, and the queue only starts it once the camera is quiet
- * (`untilQuiet`, replayer.ts). Its result is unchanged.
+ * 🧵 IN THE FACE WORKER (live fault 14 Dec 2026, the owner's iPhone: after the first photo every button stopped
+ * answering for a moment — face-api's first read on the page's thread was one task of seconds). `embedFacesOffThread`
+ * (lib/face-embed.ts) runs the same face-api read in a Web Worker and returns the same descriptors.
+ *
+ * ⚡ THE PAGE-THREAD FALLBACK, only where the worker cannot read (no OffscreenCanvas): it waits for an idle moment AND
+ * for the guest to have left the page untouched for FACE_FALLBACK_QUIET_MS, and the queue only starts it once the
+ * camera is quiet (`untilQuiet`, replayer.ts). A guest still shooting gets a missed tag, never a frozen camera. Its
+ * result is unchanged.
  */
 export async function faceVectorsFrom(clean: Blob): Promise<{ vectors: number[][]; subjectCenter: { x: number; y: number } | null }> {
   const empty = { vectors: [] as number[][], subjectCenter: null };
+  watchInput();
+  const { embedFaces, embedFacesOffThread } = await import('@/lib/face-embed');
+  const off = await embedFacesOffThread(clean).catch(() => null);
+  if (off) return { vectors: off.vectors, subjectCenter: off.subjectCenter };
+  if (!(await untilUntouched(FACE_FALLBACK_QUIET_MS, FACE_IDLE_WAIT_MS * 4))) return empty;
   await idleMoment();
   const img = await decode(clean);
   if (!img) return empty;
@@ -204,7 +307,6 @@ export async function faceVectorsFrom(clean: Blob): Promise<{ vectors: number[][
     canvas.width = w;
     canvas.height = h;
     canvas.getContext('2d')?.drawImage(img, 0, 0);
-    const { embedFaces } = await import('@/lib/face-embed');
     const fe = await embedFaces(canvas);
     canvas.width = 0;
     canvas.height = 0;

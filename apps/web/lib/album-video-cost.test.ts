@@ -1,7 +1,7 @@
 /**
- * album-video-cost.test.ts — an imported video costs 3× what Papic charges for its seconds (owner 2026-11-14,
- * specs DECISION_LOG "FIVE OWNER ANSWERS IN ONE MESSAGE" (6): "x3 of the video based on their seconds as compared to
- * papic"). Every expectation is computed from Papic's own ladder — no number is typed here either.
+ * album-video-cost.test.ts — an imported video costs what Papic charges for its seconds (owner 14 Dec 2026, "1x";
+ * supersedes the 2026-11-14 "x3 of the video"). Every expectation is computed from Papic's own ladder — no number is
+ * typed here either.
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,16 +11,16 @@ import { stripComments } from './strip-comments';
 import { PAPIC_CLIP_COST_BANDS, PAPIC_SUPPLIER_IMPORT_VIDEO_MULTIPLIER, papicCaptureCost, papicSnippetCost } from './papic-cameras-pure';
 import { PAPIC_LONGEST_CLIP_MS, albumVideoCredits } from './album-video-cost';
 
-describe('the formula: 3 × Papic for the same seconds', () => {
-  it('up to Papic’s longest clip, it is the camera ladder × 3 — every band, every second', () => {
-    assert.equal(PAPIC_SUPPLIER_IMPORT_VIDEO_MULTIPLIER, 3, 'the supplier import is still "x3 of the video" (owner 2026-11-14)');
+describe('the formula: Papic’s price for the same seconds', () => {
+  it('up to Papic’s longest clip, it is the camera ladder — every band, every second', () => {
+    assert.equal(PAPIC_SUPPLIER_IMPORT_VIDEO_MULTIPLIER, 1, 'the supplier import is the camera price (owner 14 Dec 2026, "1x")');
     for (let s = 1; s * 1000 <= PAPIC_LONGEST_CLIP_MS; s++) {
       assert.equal(albumVideoCredits(s * 1000), papicSnippetCost(s * 1000) * PAPIC_SUPPLIER_IMPORT_VIDEO_MULTIPLIER, `${s}s`);
       assert.equal(albumVideoCredits(s * 1000), papicCaptureCost('clip', s * 1000) * PAPIC_SUPPLIER_IMPORT_VIDEO_MULTIPLIER, `${s}s`);
     }
   });
-  it('the couple’s ×1 upload price (owner 14 Dec 2026) did not move the supplier import', () => {
-    assert.ok(albumVideoCredits(2000)! > papicCaptureCost('clip', 2000, 'upload'));
+  it('the supplier import costs the same as the couple’s own upload (both ×1, owner 14 Dec 2026)', () => {
+    assert.equal(albumVideoCredits(2000), papicCaptureCost('clip', 2000, 'upload'));
   });
   it('seconds round up, like the ladder', () => {
     assert.equal(albumVideoCredits(2100), albumVideoCredits(3000));

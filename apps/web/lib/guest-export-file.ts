@@ -11,8 +11,11 @@
  * well"*): each guest's table under the name it shows, which an upload reads back as seat changes
  * (`lib/guest-import-seats.ts`). This file IS the import's one template (the import page's "Download your list").
  *
- * CSV, not .xlsx: no spreadsheet writer is in the dependencies, and this costs the phone nothing (the
- * route writes it on the server). Made for Excel on purpose:
+ * 📗 The DOWNLOAD is a real Excel workbook since 14 Dec 2026 (`lib/guest-export-workbook.ts`, owner: *"make an excel …
+ * that has auto link on the tables as well"*): its Guests sheet holds exactly these cells (`guestExportTable`, the one
+ * writer both files share). The CSV below stays: the importer reads every upload — CSV or the workbook's Guests sheet —
+ * through it (`lib/guest-import-workbook.ts` turns the sheet into this same CSV text). The CSV is made for Excel on
+ * purpose:
  *   · a UTF-8 byte-order mark first, so "Peñaflor" and "Nuñez" open as themselves, never as Latin-1 garble;
  *   · CRLF line ends; a cell with a comma, quote or line break is quoted;
  *   · a Philippine number is written the local way ("0917 123 4567") — "+63 917…" would open in Excel as a
@@ -152,13 +155,19 @@ export function csvCell(raw: string | number | null | undefined): string {
   return /[",\r\n]/.test(v) || /^\s|\s$/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
 }
 
-export function guestListCsv(
+export type GuestExportOpts = { hasSides: boolean; roleNames?: RoleNames | null; tableByGuest?: Record<string, string> | null };
+
+/**
+ * 📋 THE FILE'S CELLS — headers and one row of words per person, the ONE writer both files share: the CSV below and the
+ * Excel workbook (`lib/guest-export-workbook.ts`) write exactly these, so an upload of either reads the same list.
+ * `guestOf` rides along so the workbook can tie a named +1 to their guest's table.
+ */
+export function guestExportTable(
   guests: readonly ExportGuest[],
-  opts: { hasSides: boolean; roleNames?: RoleNames | null; tableByGuest?: Record<string, string> | null },
-): string {
+  opts: GuestExportOpts,
+): { headers: string[]; rows: { cells: (string | number)[]; g: ExportGuest; guestOf: string }[] } {
   const withTable = Boolean(opts.tableByGuest);
-  const lines = [guestExportHeaders(opts.hasSides, withTable).map(csvCell).join(',')];
-  for (const { g, guestOf } of exportRows(guests)) {
+  const rows = exportRows(guests).map(({ g, guestOf }) => {
     /* 🪪 No cell ever holds a stand-in as a name (owner 2026-10-21: "there is no last name yet"): a +1 named "Ben"
        keeps "+1" stored as its last name — it is written blank. */
     const typed = seatNameAsTyped(g);
@@ -178,13 +187,20 @@ export function guestListCsv(
       replySetByWord(g),
       ...(withTable ? [opts.tableByGuest?.[g.guest_id] ?? ''] : []),
     ];
-    lines.push(cells.map(csvCell).join(','));
-  }
+    return { cells, g, guestOf };
+  });
+  return { headers: guestExportHeaders(opts.hasSides, withTable), rows };
+}
+
+export function guestListCsv(guests: readonly ExportGuest[], opts: GuestExportOpts): string {
+  const { headers, rows } = guestExportTable(guests, opts);
+  const lines = [headers.map(csvCell).join(',')];
+  for (const { cells } of rows) lines.push(cells.map(csvCell).join(','));
   return UTF8_BOM + lines.join('\r\n') + '\r\n';
 }
 
 /** "Indalecio-and-Claire-guest-list-2026-10-16.csv" — plain letters, so every phone saves it. */
-export function guestListFileName(eventName: string | null | undefined, now: Date = new Date()): string {
+export function guestListFileName(eventName: string | null | undefined, now: Date = new Date(), ext: 'csv' | 'xlsx' = 'csv'): string {
   const who = (eventName ?? '')
     .normalize('NFKD')
     .replace(/[̀-ͯ]/g, '')
@@ -193,5 +209,5 @@ export function guestListFileName(eventName: string | null | undefined, now: Dat
     .replace(/^-+|-+$/g, '')
     .slice(0, 60);
   const day = now.toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
-  return `${who || 'Guest'}-guest-list-${day}.csv`;
+  return `${who || 'Guest'}-guest-list-${day}.${ext}`;
 }

@@ -12,6 +12,7 @@ import { resolveRoleSetForEvent } from '@/lib/event-type-profile';
 import { loadRoleNames } from '@/lib/role-names.server';
 import {
   MAX_IMPORT_ROWS,
+  isExcelWorkbook,
   looksLikeSpreadsheetPackage,
   planGuestImport,
   readGuestFile,
@@ -262,13 +263,30 @@ export async function importGuestsCsv(
       return { stage: 'error', message: 'Choose your guest list file first.' };
     }
     if (file.size > MAX_FILE_BYTES) return { stage: 'error', message: 'That file is too big for a guest list.' };
-    const text = await file.text();
-    if (looksLikeSpreadsheetPackage(file.name, text.slice(0, 2))) {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const head = String.fromCharCode(bytes[0] ?? 0, bytes[1] ?? 0);
+    let text: string;
+    if (isExcelWorkbook(file.name, head)) {
+      // 📗 The downloaded list is a real Excel workbook (owner 14 Dec 2026): its Guests sheet's VALUES become the same
+      // CSV text a "Save as CSV" makes, so the rest is the CSV path unchanged. Loaded only here — exceljs is big.
+      try {
+        const { readGuestWorkbook } = await import('@/lib/guest-import-workbook');
+        text = await readGuestWorkbook(bytes);
+      } catch {
+        return {
+          stage: 'error',
+          message:
+            'We couldn’t read that Excel file — nothing was added. Save it again as an Excel workbook (.xlsx) or as CSV, and upload that.',
+        };
+      }
+    } else if (looksLikeSpreadsheetPackage(file.name, head)) {
       return {
         stage: 'error',
         message:
-          'Save it as CSV first, then upload that. Excel: File › Save As › CSV. Numbers: File › Export To › CSV. Google Sheets: File › Download › CSV.',
+          'Save it as Excel (.xlsx) or CSV first, then upload that. Numbers: File › Export To › Excel. Google Sheets: File › Download › Microsoft Excel.',
       };
+    } else {
+      text = new TextDecoder('utf-8').decode(bytes);
     }
     const res = await planFor(eventId, text);
     if ('error' in res) return { stage: 'error', message: res.error ?? 'Something went wrong.' };

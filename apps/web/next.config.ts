@@ -458,6 +458,9 @@ const nextConfig: NextConfig = {
   // @tensorflow/tfjs-node — native bindings break on Vercel.)
   serverExternalPackages: [
     'sharp',
+    // 📗 The guest list's Excel workbook (lib/guest-export-workbook.ts, guests/export/route.ts and the import action):
+    // server only, required at run time so webpack never inlines it.
+    'exceljs',
     '@tensorflow/tfjs',
     'nsfwjs',
     '@tensorflow-models/face-detection',

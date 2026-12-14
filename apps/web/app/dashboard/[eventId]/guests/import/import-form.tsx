@@ -135,8 +135,9 @@ function GuestImportUpload({ state, run }: { state: GuestImportState; run: (form
     <form action={run} className="space-y-3">
       <h2 className="text-base font-semibold text-ink">3 · Upload it again</h2>
       <div className="text-sm text-ink/70">
-        <InfoTip label="Save it as CSV, then upload it." labelAs="span" labelClassName="text-ink/70" align="start">
-          Excel: File › Save As › CSV · Numbers: File › Export To › CSV · Google Sheets: File › Download › CSV. We update
+        <InfoTip label="Upload the Excel file, or a CSV." labelAs="span" labelClassName="text-ink/70" align="start">
+          Upload the Excel file (.xlsx) as you saved it — we read its Guests sheet. Numbers: File › Export To › Excel ·
+          Google Sheets: File › Download › Microsoft Excel. A CSV works too. We update
           the people already on your list, add the new ones, and move the seats you changed. RSVP stays as your guests
           answered. You see it all before anything is saved.
         </InfoTip>
@@ -150,7 +151,7 @@ function GuestImportUpload({ state, run }: { state: GuestImportState; run: (form
       <input
         type="file"
         name="file"
-        accept=".csv,text/csv"
+        accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         required
         className="block w-full text-sm text-ink file:mr-3 file:rounded-md file:border-0 file:bg-ink/10 file:px-3 file:py-2 file:text-sm file:font-medium"
       />

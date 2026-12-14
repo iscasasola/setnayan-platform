@@ -23,7 +23,7 @@ const PAPIC = 'app/dashboard/[eventId]/studio/papic';
 test('F-W2-31 · an added photo says what it costs, read from papicCaptureCost — never "a credit, the same as a camera shot"', async () => {
   const { uploadPhotoCostWords, creditsCount } = await import(`@/${PAPIC}/_lib/upload-credits`);
   const cost = papicCaptureCost('photo', null, 'upload');
-  assert.ok(cost > 1, 'the upload price is the camera price × the upload multiplier');
+  assert.equal(cost, papicCaptureCost('photo', null, 'camera'), 'the upload price is the camera price (× 1 — owner 14 Dec 2026)');
   assert.equal(uploadPhotoCostWords(), `Each photo added uses ${creditsCount(cost)}.`);
   for (const f of [`${PAPIC}/_components/uploads-open-choice.tsx`, `${PAPIC}/_components/papic-outcome-banners.tsx`]) {
     const src = code(f);

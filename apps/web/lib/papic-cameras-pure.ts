@@ -41,24 +41,33 @@ export const PAPIC_POINTS_PER_PHOTO = 1;
 export const PAPIC_POINTS_PER_SNIPPET = 8;
 
 /**
- * 📤 ANYTHING ADDED BY HAND COSTS THREE TIMES THE CAMERA (owner 2026-10-26, verbatim, in order: *"uploads take 2
- * credits"* → *"Sorry change the concept. Not 2 but 3. So it will be triple the credits to upload instead of coming
- * from papic"* → *"Normal papic credit is 1 credit when used papic. 3 credits for photo if uploaded. So you multiply it
- * by 3 always"*). A photo added by hand is 1 × 3 = 3; a clip added by hand is the length ladder × 3 (2 / 3 / 5 / 8 →
- * 6 / 9 / 15 / 24). Superseded: the 2026-08-26 rule that an upload costs the same as a camera shot.
+ * 📤 ANYTHING ADDED BY HAND COSTS WHAT THE CAMERA COSTS (owner ruling 14 Dec 2026: a photo a guest adds from their own
+ * phone's gallery costs 1 credit per photo — the same as a camera shot). A photo added by hand is 1 × 1 = 1; a clip
+ * added by hand is the length ladder itself (2 / 3 / 5 / 8), the same as a camera snippet of that length.
+ * Superseded: the 2026-10-26 "multiply it by 3 always" rule (specs DECISION_LOG 2026-11-13, "3 of the couple's
+ * credits each"), which itself had superseded the 2026-08-26 rule this one restores.
  *
- * "Added by hand" is the capture's SOURCE — the Uploads camera seat (`PAPIC_UPLOADS_CAMERA_INDEX`, resolved by
- * `papicSeatCaptureSource` in `lib/papic-cameras.ts`), never what the file looks like. Both seams pass that source
- * to `papicCaptureCost`; the + Add photos sheet prices a pick with the same call. This is the COUPLE's event uploads
- * (the event's own Papic). A supplier's uploads are not priced here — the owner put them behind a separate admin
- * switch, suppliers only, off at first (2026-10-26), built with lifetime supplier credits.
+ * "Added by hand" is still the capture's SOURCE — the Uploads camera seat (`PAPIC_UPLOADS_CAMERA_INDEX`, resolved by
+ * `papicSeatCaptureSource` in `lib/papic-cameras.ts`) or a guest's Add from your phone — never what the file looks
+ * like. Both seams pass that source to `papicCaptureCost`; every sheet prices a pick with the same call, so the price
+ * shown and the price charged move together. This is the COUPLE's event uploads (the event's own Papic). A supplier's
+ * imported video is priced separately (`PAPIC_SUPPLIER_IMPORT_VIDEO_MULTIPLIER`, lib/album-video-cost.ts).
  */
-export const PAPIC_UPLOAD_MULTIPLIER = 3;
+export const PAPIC_UPLOAD_MULTIPLIER = 1;
 
 /**
- * ⏳ A PHOTO UPLOADED FOR THE EVENT ULTRA COUNTDOWN VIDEO COSTS 1 CREDIT — A NAMED EXCEPTION TO THE ×3 RULE ABOVE
- * (owner, 8 Dec 2026, asked "1 credit or 3": *"1 credit"*; DECISION_LOG "COUNTDOWN VIDEO" → "1 credit, not 3").
- * Countdown photos only: every other hand upload (Memories' Add photos) keeps × `PAPIC_UPLOAD_MULTIPLIER`, and a clip is
+ * 🎞 A VIDEO A SUPPLIER IMPORTS INTO THEIR EVENT ALBUM COSTS THREE TIMES PAPIC'S PRICE FOR THE SAME SECONDS (owner,
+ * specs DECISION_LOG 2026-11-14 "FIVE OWNER ANSWERS IN ONE MESSAGE" (6): *"x3 of the video based on their seconds as
+ * compared to papic."*). Its own constant since 14 Dec 2026, when the couple's upload price dropped to ×1 — the
+ * supplier import was a separate ruling and did not move with it. Read only by `lib/album-video-cost.ts`.
+ */
+export const PAPIC_SUPPLIER_IMPORT_VIDEO_MULTIPLIER = 3;
+
+/**
+ * ⏳ A PHOTO UPLOADED FOR THE EVENT ULTRA COUNTDOWN VIDEO COSTS 1 CREDIT — A NAMED EXCEPTION, written when every other
+ * hand upload cost ×3 (owner, 8 Dec 2026, asked "1 credit or 3": *"1 credit"*; DECISION_LOG "COUNTDOWN VIDEO" → "1
+ * credit, not 3"). Since 14 Dec 2026 every hand upload is × `PAPIC_UPLOAD_MULTIPLIER` = 1, so the two agree; the
+ * exception is kept as written. Countdown photos only: every other hand upload (Memories' Add photos) keeps × `PAPIC_UPLOAD_MULTIPLIER`, and a clip is
  * never a countdown upload. The source `'countdown'` prices ONLY a hand-added photo whose key the upload route put in
  * the seat's `countdown/` folder (it checks the countdown is open first) — `papicCountdownPrice`, at the record step.
  */
@@ -83,7 +92,7 @@ export function isPapicCountdownKey(key: string): boolean {
  * The record step's countdown price, applied to the price the shipped host split already gave (`papicSeatCaptureSource`
  * → `papicCaptureCost`, untouched): a PHOTO added by hand whose key is in a seat's `countdown/` folder costs
  * `papicCaptureCost('photo', null, 'countdown')` — and never MORE than it already did (`Math.min`). So a host's
- * countdown upload drops from ×3 to 1, a library upload keeps ×3, a clip and a live shot keep their price, and no
+ * countdown upload costs 1, a library upload keeps the upload price, a clip and a live shot keep their price, and no
  * seat can ever be made dearer by the folder its key names. The `countdown/` folder is granted only by `/api/upload`,
  * after it checked the seat's split is `'upload'`, Event Ultra and the open countdown.
  */
@@ -179,7 +188,7 @@ export function papicSnippetCost(durationMs: number | null | undefined): number 
 export function papicCaptureCost(
   kind: 'photo' | 'clip',
   durationMs?: number | null,
-  /** 'upload' = added by hand (the Uploads camera): the camera price × PAPIC_UPLOAD_MULTIPLIER. Absent = a camera shot. */
+  /** 'upload' = added by hand (the Uploads camera, a guest's phone): the camera price × PAPIC_UPLOAD_MULTIPLIER (= 1). Absent = a camera shot. */
   source: PapicCaptureSource = 'camera',
 ): number {
   // ⏳ The countdown's named exception: a photo, never a clip (a clip on that source stays × the multiplier).
@@ -188,7 +197,7 @@ export function papicCaptureCost(
   return camera * papicSourceMultiplier(source);
 }
 
-/** ×1 for a camera shot, ×`PAPIC_UPLOAD_MULTIPLIER` for anything added by hand — "multiply it by 3 always". */
+/** ×1 for a camera shot, ×`PAPIC_UPLOAD_MULTIPLIER` (= 1 since 14 Dec 2026) for anything added by hand. */
 export function papicSourceMultiplier(source: PapicCaptureSource): number {
   return source === 'camera' ? 1 : PAPIC_UPLOAD_MULTIPLIER;
 }

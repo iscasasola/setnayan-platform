@@ -1,6 +1,7 @@
 /**
  * + ADD PHOTOS — WHAT A PICK COSTS, AND WHETHER THE POT COVERS IT (owner 2026-10-25: *"adding photos will use up papic
- * credits"*; 2026-10-26: anything added costs the camera price × `PAPIC_UPLOAD_MULTIPLIER`).
+ * credits"*; anything added costs the camera price × `PAPIC_UPLOAD_MULTIPLIER` — ×1 since the owner's 14 Dec 2026
+ * ruling, so an added photo costs what a camera photo costs).
  *
  * 🔑 ONE LADDER. Every number here comes from `papicCaptureCost` / `PAPIC_CLIP_COST_BANDS`
  * (`lib/papic-cameras-pure.ts`) — the SAME function `recordSeatCapture` bills with (`app/papic/actions.ts`) and the
@@ -49,8 +50,8 @@ export function creditsCount(n: number): string {
 }
 
 /**
- * A clip ladder in words, every price asked of `papicCaptureCost` at the band's top second: for 'upload' "1–2 s · 6,
- * 3 s · 9, 4–6 s · 15, 7–10 s · 24". Each band starts one second after the previous band's top (seconds round UP).
+ * A clip ladder in words, every price asked of `papicCaptureCost` at the band's top second: for 'upload' "1–2 s · 2,
+ * 3 s · 3, 4–6 s · 5, 7–10 s · 8". Each band starts one second after the previous band's top (seconds round UP).
  */
 export function clipLadderWords(source: PapicCaptureSource = 'upload'): string {
   let from = 1;
@@ -63,28 +64,28 @@ export function clipLadderWords(source: PapicCaptureSource = 'upload'): string {
 
 const TIMES: Record<number, string> = { 2: 'two', 3: 'three', 4: 'four', 5: 'five' };
 
-/**
- * The ⓘ's sentence on cost — all read from the one function (owner 2026-10-26: *"Normal papic credit is 1 credit when
- * used papic. 3 credits for photo if uploaded. So you multiply it by 3 always"*).
- */
-/** The sheet's one visible line — "From your phone or laptop · 3 credits a photo", priced by the one function. */
+/** The sheet's one visible line — "From your phone or laptop · 1 credit a photo", priced by the one function. */
 export function photoCostLine(): string {
   return `From your phone or laptop · ${countNoun(papicCaptureCost('photo', null, 'upload'), 'credit', 'credits')} a photo`;
 }
 
 /**
  * 💰 F-W2-31 (walk 14 Nov): what ONE added photo costs, in a sentence — asked of `papicCaptureCost` with the 'upload'
- * source, never typed. The old "Each one uses a credit, the same as a camera shot" was wrong twice: an added photo is
- * the camera price × `PAPIC_UPLOAD_MULTIPLIER`, so it is NOT the same as a camera shot, and it is not one credit.
+ * source, never typed — so when the owner moved the upload price (×3 → ×1, 14 Dec 2026) this sentence moved with it.
  */
 export function uploadPhotoCostWords(): string {
   return `Each photo added uses ${creditsCount(papicCaptureCost('photo', null, 'upload'))}.`;
 }
 
+/**
+ * The ⓘ's sentence on cost — all read from the one function. The tail compares with the camera from the multiplier
+ * itself: "the same as the camera" at ×1 (owner 14 Dec 2026), "N times the camera" otherwise.
+ */
 export function costInfoLine(): string {
   const photo = papicCaptureCost('photo', null, 'upload');
   const low = papicClipCostFloor('upload');
   const high = papicCaptureCost('clip', PAPIC_CLIP_COST_BANDS[PAPIC_CLIP_COST_BANDS.length - 1]!.maxSeconds * 1000, 'upload');
   const m = papicSourceMultiplier('upload');
-  return `A photo you add uses ${creditsCount(photo)} and a snippet ${formatCount(low)}–${formatCount(high)} by length (${clipLadderWords('upload')}) — ${TIMES[m] ?? formatCount(m)} times the camera.`;
+  const vsCamera = m === 1 ? 'the same as the camera' : `${TIMES[m] ?? formatCount(m)} times the camera`;
+  return `A photo you add uses ${creditsCount(photo)} and a snippet ${formatCount(low)}–${formatCount(high)} by length (${clipLadderWords('upload')}) — ${vsCamera}.`;
 }

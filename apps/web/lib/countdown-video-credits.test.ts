@@ -1,8 +1,9 @@
 /**
- * GUARD — A PHOTO UPLOADED FOR THE COUNTDOWN VIDEO COSTS 1 PAPIC CREDIT; EVERY OTHER HAND UPLOAD KEEPS ×3
- * (owner, 8 Dec 2026, asked "1 credit or 3": "1 credit" — a named exception to the 2026-10-26 ×3 rule):
+ * GUARD — A PHOTO UPLOADED FOR THE COUNTDOWN VIDEO COSTS 1 PAPIC CREDIT; EVERY OTHER HAND UPLOAD KEEPS THE UPLOAD PRICE
+ * (owner, 8 Dec 2026, asked "1 credit or 3": "1 credit" — a named exception to the 2026-10-26 ×3 rule; since the owner's
+ * 14 Dec 2026 ruling the upload price is ×1, so both cost 1 and the exception is kept as written):
  *
- *   1 · a countdown upload spends exactly `PAPIC_COUNTDOWN_PHOTO_COST` (1); a library hand upload still spends 3;
+ *   1 · a countdown upload spends exactly `PAPIC_COUNTDOWN_PHOTO_COST` (1); a library hand upload the upload price;
  *   2 · only a hand-added upload in a seat's `countdown/` folder becomes 'countdown' — a camera shot, a library upload,
  *       another folder and a clip are never discounted;
  *   3 · the record prices through the ONE countdown step (`papicCountdownPrice`) after the shipped split; the presign
@@ -46,12 +47,13 @@ const LIBRARY_KEY = `r2://setnayan-media/papic/event-${EV}/seat-${SEAT}/1b2-uplo
 const charge = (seatIndex: number | null, addedByHand: boolean, key: string, kind: 'photo' | 'clip' = 'photo', ms: number | null = null) =>
   papicCountdownPrice(papicCaptureCost(kind, ms, papicSeatCaptureSource(seatIndex, addedByHand)), kind, addedByHand, key);
 
-test('1 · a countdown upload spends exactly 1; a library hand upload still spends 3', () => {
+test('1 · a countdown upload spends exactly 1; a library hand upload spends the upload price', () => {
   assert.equal(PAPIC_COUNTDOWN_PHOTO_COST, 1, 'the owner said "1 credit"');
-  assert.equal(PAPIC_UPLOAD_MULTIPLIER, 3, 'the ×3 rule for every other hand upload is unchanged');
+  // 🔁 RE-AIMED ON PURPOSE 14 Dec 2026 (owner: an added photo costs 1 credit, the same as a camera shot): ×3 → ×1.
+  assert.equal(PAPIC_UPLOAD_MULTIPLIER, 1, 'every other hand upload costs the camera price (owner 14 Dec 2026)');
   assert.equal(charge(HOST_SEAT_INDEX, true, COUNTDOWN_KEY), 1, 'a countdown photo is not 1 credit');
-  assert.equal(charge(HOST_SEAT_INDEX, true, LIBRARY_KEY), 3, 'a library hand upload lost its ×3');
-  assert.equal(papicCaptureCost('photo', null, 'upload'), 3);
+  assert.equal(charge(HOST_SEAT_INDEX, true, LIBRARY_KEY), papicCaptureCost('photo', null, 'upload'), 'a library hand upload lost the upload price');
+  assert.equal(papicCaptureCost('photo', null, 'upload'), papicCaptureCost('photo', null, 'camera'));
   assert.equal(countdownPhotoCost(), PAPIC_COUNTDOWN_PHOTO_COST);
 });
 
@@ -153,9 +155,13 @@ test('6 · the spend is said first; a balance that could not be read is never 0 
 });
 
 test('7 · two uploads landing together at photo 59: exactly one pays the difference, never both, never none', () => {
-  const full = papicCaptureCost('photo', null, papicSeatCaptureSource(HOST_SEAT_INDEX, true));
+  const shipped = papicCaptureCost('photo', null, papicSeatCaptureSource(HOST_SEAT_INDEX, true));
   const cheap = countdownPhotoCost();
-  assert.ok(full > cheap, 'the countdown price is no longer below the hand-upload price — nothing to cap');
+  assert.ok(shipped >= cheap, 'the countdown price rose above the hand-upload price');
+  // Since 14 Dec 2026 a hand-added photo costs what a countdown photo costs (×1), so today the cap charges nothing. The
+  // mechanism is kept untouched, so it is played at a dearer stand-in price — no shipped price is typed here.
+  assert.equal(countdownOverflowCharge({ rank: COUNTDOWN_PHOTOS_ASKED + 1, fullCost: shipped, chargedCost: cheap }), shipped - cheap);
+  const full = cheap + 1;
   // Inside the cap nothing more is charged; past it, the difference; a rank that could not be read charges nothing.
   assert.equal(countdownOverflowCharge({ rank: COUNTDOWN_PHOTOS_ASKED, fullCost: full, chargedCost: cheap }), 0);
   assert.equal(countdownOverflowCharge({ rank: COUNTDOWN_PHOTOS_ASKED + 1, fullCost: full, chargedCost: cheap }), full - cheap);

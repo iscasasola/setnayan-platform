@@ -61,8 +61,8 @@ function countdownPricedKeyPattern(eventId: string): string {
 
 /**
  * ⏳ HOW MANY MORE PHOTOS MAY STILL BE PRICED AT THE COUNTDOWN RATE (controller review of #8846, 9 Dec 2026). The 1-credit
- * price buys photos FOR THE COUNTDOWN — at most `COUNTDOWN_PHOTOS_ASKED` per event, ever — not a whole library at a
- * third of the ×3 upload price. Counted from what was already CHARGED at that rate: every recorded photo whose key sits in
+ * price buys photos FOR THE COUNTDOWN — at most `COUNTDOWN_PHOTOS_ASKED` per event, ever — not a whole library at the
+ * countdown rate. Counted from what was already CHARGED at that rate: every recorded photo whose key sits in
  * a seat's `countdown/` folder (the folder `isPapicCountdownKey` prices by), hidden or not. null = it could not be counted (callers refuse).
  */
 export async function countdownPricedPhotosLeft(eventId: string): Promise<number | null> {

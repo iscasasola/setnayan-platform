@@ -2810,6 +2810,7 @@ export function PapicGuestCapture({
         shots={myShotsList}
         earlierUnread={myShotsUnread}
         eventId={eventId}
+        eventName={eventName}
         sub={shotsSub}
         onAddFromPhone={uploadOwner && !seat ? openPhone : null}
       />

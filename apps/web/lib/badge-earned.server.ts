@@ -12,7 +12,7 @@ import { composeBadgeSocialPost } from '@/lib/social/badge-post';
 import { rewardWords } from '@/lib/badge-rewards';
 import { grantOwedBadgeRewards, readBadgeRewardFacts, readRewardNames, type GrantSweep } from '@/lib/badge-rewards.server';
 import { settleCardBadges } from '@/lib/card-badges.server';
-import { BADGE_EARNED_CTA, BADGE_EARNED_HREF, badgeEarnedNotice, pickBadgeToTell } from '@/lib/badge-earned';
+import { BADGE_EARNED_CTA, badgeEarnedHref, badgeEarnedNotice, pickBadgeToTell } from '@/lib/badge-earned';
 import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
 
 /**
@@ -111,7 +111,7 @@ export async function tellBadgesJustEarned(admin: SupabaseClient, vendorProfileI
       type: 'badge_earned',
       title: words.title,
       body: words.body,
-      relatedUrl: BADGE_EARNED_HREF,
+      relatedUrl: badgeEarnedHref(top.badge, top.tier ?? null),
       email: { ctaLabel: BADGE_EARNED_CTA },
     });
   } catch (e) {

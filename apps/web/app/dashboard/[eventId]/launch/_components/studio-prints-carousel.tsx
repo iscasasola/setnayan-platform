@@ -33,7 +33,7 @@ import type { DetailsItemGroup, DetailsItemKey } from '@/lib/maker-details-items
 import { DetailsSelectContext } from './details-go';
 import { chartHeadLine } from '@/lib/print-head-line';
 import { chartAddresses, useChartPick, usePaper, type StudioPaper, type StudioPaperDoor } from './print-paper';
-import { usePrintSave, type PrintSaveState } from './print-save-button';
+import { savedWords, usePrintSave, type PrintSaveState } from './print-save-button';
 import { usePassLookPick } from './pass-card-design-picker';
 import { SeatingFoldPick, VipTablesLine } from './seating-fold-pick';
 import { DEFAULT_PASS_CARD_DESIGN, PASS_CARD_DESIGNS, PASS_CARD_DESIGN_LABEL, PASS_CARD_WORDS, type PassCardDesign } from '@/lib/pass-card';
@@ -964,7 +964,7 @@ function SaveSaid({ state }: { state: PrintSaveState }) {
   if (state.k === 'saved')
     return (
       <span role="status" data-prints-save-said="saved" className="block text-xs text-ink/60">
-        {state.via === 'share' ? 'Saved.' : 'Sent to your downloads.'}
+        {savedWords(state.via)}
       </span>
     );
   return null;

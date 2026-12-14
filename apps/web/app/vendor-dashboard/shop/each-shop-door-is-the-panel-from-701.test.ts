@@ -77,7 +77,7 @@ test('3 · every Shop door opens through the door, none past it', () => {
     ['Share · ShareSheet', fn(cover, 'ShareSheet')],
     ['Logo · Cover · Name · Details · About · FaceSheetFrame', fn(cover, 'FaceSheetFrame')],
     ['View shop · ViewShopScreen', fn(cover, 'ViewShopScreen')],
-    ['each Badge · BadgeSheet', fn(badges, 'BadgeSheet')],
+    ['each award · AwardStageScreen', fn(badges, 'AwardStageScreen')],
     ['each Analytics tile · GraphCard', fn(tiles, 'GraphCard')],
   ];
   for (const [name, body] of doors) {

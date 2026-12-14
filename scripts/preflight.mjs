@@ -668,10 +668,10 @@ async function runCargo() {
   if (!touchedRust) return 'untouched';
   const has = (await run('sh', ['-c', 'command -v cargo'])).code === 0;
   if (!has) return 'no-cargo';
-  const cmd = 'cargo test --manifest-path src-tauri/Cargo.toml -p setnayan-encoder';
+  const cmd = 'cargo test --manifest-path src-tauri/Cargo.toml -p setnayan-encoder -p setnayan-save-file';
   const r = await run('sh', ['-c', cmd], { cwd: ROOT, timeoutMs: 20 * 60 * 1000 });
   const ok = r.code === 0;
-  add({ group: 'native', check: 'native encoder tests', status: ok ? 'pass' : 'fail', ms: r.ms, line: ok ? '' : firstFailingLine(r.out), rerun: cmd });
+  add({ group: 'native', check: 'native encoder + save-file tests', status: ok ? 'pass' : 'fail', ms: r.ms, line: ok ? '' : firstFailingLine(r.out), rerun: cmd });
   return 'ran';
 }
 

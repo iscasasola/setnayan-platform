@@ -30,6 +30,11 @@ mod encoder_ipc;
 // never from the web page (see the module's own docblock).
 mod updater;
 
+// Saving a file the web page made (owner, 14 Dec 2026: "save excel is not
+// working"). Ships in EVERY build: the webview has no download handling, so this
+// is how Save as Excel, Prints PDFs and QR codes reach the Downloads folder.
+mod save_download;
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default()
@@ -74,6 +79,7 @@ pub fn run() {
             encoder_ipc::encoder_push,
             encoder_ipc::encoder_stop,
             encoder_ipc::encoder_probe,
+            save_download::save_download,
             probe::probe_report,
             probe::probe_ipc,
         ])
@@ -91,6 +97,7 @@ pub fn run() {
         encoder_ipc::encoder_push,
         encoder_ipc::encoder_stop,
         encoder_ipc::encoder_probe,
+        save_download::save_download,
     ]);
 
     builder

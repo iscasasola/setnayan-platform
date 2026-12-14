@@ -292,6 +292,7 @@ import { formatCount } from '@/lib/format-number';
 import { planTableBadges } from '@/lib/plan-table-badges';
 import { hostNameClash, isDefaultTableLabel, renameWrites, tableDisplayNames, withDisplayNames } from '@/lib/table-auto-name';
 import { TableNameSheet } from './table-name-row';
+import { TableSheetBoundary } from './table-sheet-boundary';
 import { guestsViewHref } from '@/lib/guests-views';
 import {
   moveTargets,
@@ -366,6 +367,7 @@ import {
 } from '@/lib/seat-list-drop';
 import { GuestCardSheet, SHIPPED_GUEST_CARD } from '../../guests/_components/guest-card-sheet';
 import { PickMenu as SeatPickMenu } from '../../website/editor/_components/pick-menu';
+import { SeatGuestPick } from './seat-guest-pick';
 import { PinCountDoor } from '../../guests/_components/view-summary-cards';
 import { useGuestsLens } from '../../guests/_components/guests-lens';
 import { guestsFilterMenu } from '../../guests/_components/guests-filter-menu';
@@ -11168,12 +11170,18 @@ export function SeatingEditor({
     venueHall && tables.length > 0 && !isVenue ? [{ key: LAYOUT_BACK_KEY, label: 'Put the venue’s layout back', group: venueHall.name?.trim() || venueHall.shop }] : [];
   /* With the steps on, a pick while nobody holds the lock TAKES it (ruling (3)), so "Tap Edit first" is not true there. */
   const stepParts = !stepsOn || (lock.status !== 'idle' && !editingElsewhere) ? seatAddOptions : seatAddOptions.map((o) => (o.disabledNote === 'Tap Edit first' ? { ...o, disabledNote: undefined } : o));
+  /* 🧹 Seats from the Tables step too (owner 14 Dec 2026, on his phone in Tables: "how to remove everyone from the seat …
+     where?" — it lived only under People). The same keys, handlers and ask as People's Arrange. */
+  const tableStepSeats: PickOption[] = [
+    { key: 'auto', label: isPending ? 'Arranging…' : 'Auto arrange', group: 'Seats', disabledNote: tables.length === 0 ? 'Add tables first' : undefined },
+    { key: 'clear', label: 'Clear all seats', group: 'Seats', disabledNote: seatedNow === 0 ? 'Nobody is seated' : undefined },
+  ];
   const stepAddOptions: PickOption[] = !stepsOn
     ? seatAddOptions
     : seatStep === 'room'
       ? [{ key: 'roomsize', label: venueScaled ? `Room size · ${formatCount(venue.width)} × ${formatCount(venue.length)} m` : 'Room size…' }, ...stepParts.filter((o) => o.key !== 'table')]
       : seatStep === 'tables'
-        ? [...stepParts.filter((o) => o.key === 'table'), ...layoutBackOption]
+        ? [...stepParts.filter((o) => o.key === 'table'), ...layoutBackOption, ...tableStepSeats]
         : [
             /* 👥 The people still to seat are under Add in People (drawing #8920): the tray no longer lies on the floor. */
             { key: 'toseat', label: `People to seat · ${formatCount(comingUnseated.length)}`, disabledNote: comingUnseated.length === 0 ? 'Everyone has a seat' : undefined },
@@ -11386,9 +11394,8 @@ export function SeatingEditor({
             <span className="min-w-0 flex-1 truncate text-[13.5px] text-ink">
               {nameOf(blankTable)} · seat {blankAt.seat + 1}
             </span>
-            <SeatPickMenu
+            <SeatGuestPick
               label="Pick a guest"
-              value={null}
               buttonText="Pick a guest"
               options={comingUnseated.map((g) => ({ key: g.guest_id, label: g.name }))}
               onPick={(k) => {
@@ -12288,10 +12295,8 @@ export function SeatingEditor({
             seatChair:
               comingUnseated.length > 0
                 ? (n) => (
-                    <SeatPickMenu
+                    <SeatGuestPick
                       label={`Seat a guest in chair ${n}`}
-                      value={null}
-                      buttonText="Seat a guest"
                       options={comingUnseated.map((g) => ({ key: g.guest_id, label: g.name }))}
                       onPick={(k) => seatFromOpenTable(lookTableUnit.key, n, k)}
                       dataAttr="data-seat-open-seat"
@@ -15619,16 +15624,18 @@ export function SeatingEditor({
       <UndoToastHost />
       {/* 🪑 The Name row (seat plan § 4.3) — opened from the table's ⋯ › Name…; L10's table screen T mounts the same piece. */}
       {nameSheetFor ? (
-        <TableNameSheet
-          open
-          onClose={() => setNameSheetFor(null)}
-          tableId={nameSheetFor}
-          tables={tables}
-          seated={nameInputs.seated}
-          groups={nameInputs.groups}
-          canEdit={canEdit}
-          onSave={(label) => renameTable(nameSheetFor, label)}
-        />
+        <TableSheetBoundary onClose={() => setNameSheetFor(null)}>
+          <TableNameSheet
+            open
+            onClose={() => setNameSheetFor(null)}
+            tableId={nameSheetFor}
+            tables={tables}
+            seated={nameInputs.seated}
+            groups={nameInputs.groups}
+            canEdit={canEdit}
+            onSave={(label) => renameTable(nameSheetFor, label)}
+          />
+        </TableSheetBoundary>
       ) : null}
       {confirmDelete ? (
         <GuestPopup kind="confirm" onClose={() => setConfirmDelete(null)} labelledById="seat-delete-confirm-title">

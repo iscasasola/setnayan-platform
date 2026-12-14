@@ -69,11 +69,13 @@ test('4 · the Services list draws it only on an honest badge read', () => {
   assert.match(src, /cardBadges\.kind === 'ok' \? \(\s*<CardLockedMedals /);
 });
 
-test('5 · Shop › Badges: a locked badge keeps its colours too — no grey, no fade, a small corner lock', () => {
+test('5 · Your awards: a not-yet award is the same art UNLIT (owner 14 Dec 2026) — the card medals keep their colours', () => {
+  // SUPERSEDED for Shop › Badges only: the owner approved the Awards board (14 Dec 2026, "Dark stage, build the awards
+  // now") — earned lit, not yet the SAME art unlit by one CSS filter (`awards.module.css` `.unlit`), no lock. The
+  // Services list's locked medals above keep the 18 Nov rule.
   const src = stripComments(readFileSync(join(WEB, 'app/vendor-dashboard/shop/_components/shop-badge-row.tsx'), 'utf8'));
-  assert.ok(!/grayscale/.test(src), 'the shelf never greys a badge');
-  assert.ok(!/opacity: earned \? 1 : 0\.45/.test(src), 'the shelf never fades a locked badge');
-  // The shelf's look is main's now (#7986, the same 18 Nov ruling): the lock sits on the ring at the lower right, by `lockAt`.
-  assert.match(src, /style=\{\{ left: lockAt, top: lockAt, width: LOCK_PX, height: LOCK_PX \}\}/);
-  assert.match(src, /data-badge-lock=""/);
+  assert.match(src, /lit \? '' : s\.unlit|s\.unlit/, 'the not-yet award is no longer the unlit art');
+  assert.doesNotMatch(src, /data-badge-lock=""|LockKeyhole|\bLock\b/, 'a lock is back on an award');
+  const css = readFileSync(join(WEB, 'app/vendor-dashboard/shop/_components/awards.module.css'), 'utf8');
+  assert.match(css, /\.unlit \{[^}]*filter:/, 'the unlit look is not one CSS filter');
 });

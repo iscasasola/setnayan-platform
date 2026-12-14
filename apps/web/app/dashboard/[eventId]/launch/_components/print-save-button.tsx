@@ -16,6 +16,7 @@ import { ActionButton, type ActionTone } from '@/components/action-button';
 import { usePrintFetch } from './print-fetch-context';
 import { STUDIO_SAVE_CHIP } from '@/lib/studio-skin';
 import { StatusLine } from '@/app/_components/status-line';
+import { saveInDesktopApp, savesThroughDesktopApp } from '@/lib/desktop-save';
 
 /**
  * PrintSaveButton — every Prints & Tickets button SAVES a file and never opens
@@ -29,7 +30,12 @@ import { StatusLine } from '@/app/_components/status-line';
  *   1. the native share sheet (`navigator.share({ files })`) where the device
  *      can share a file — the one path that saves from the Capacitor app,
  *      whose web view has no Downloads folder; "Save to Files" on iPhone;
- *   2. otherwise an object-URL `<a download>` click (desktop, Android Chrome).
+ *   2. inside the desktop app (Mac / Windows), the app's own `save_download`:
+ *      its web view has no Downloads bar, so the click below saved NOTHING there
+ *      while this button said "Sent to your downloads" (owner 14 Dec 2026, "save
+ *      excel is not working"). Rust writes the file into Downloads and answers
+ *      whether it did (`lib/desktop-save.ts`); a refusal is the error line;
+ *   3. otherwise an object-URL `<a download>` click (desktop, Android Chrome).
  *
  * 🪤 A share needs a FRESH tap. A PDF of 200 guests takes seconds to draw, and
  * by the time it arrives the tap that asked for it has expired — iOS then
@@ -44,8 +50,13 @@ import { StatusLine } from '@/app/_components/status-line';
  * `href` + `download` stay on the anchor so a click before hydration (or with
  * scripting off) still gets the file the old way.
  */
-export type PrintSaveState = { k: 'idle' } | { k: 'working' } | { k: 'ready'; file: File } | { k: 'saved'; via: 'share' | 'download'; file: File } | { k: 'error'; message: string };
+export type PrintSaveState = { k: 'idle' } | { k: 'working' } | { k: 'ready'; file: File } | { k: 'saved'; via: 'share' | 'download' | 'desktop'; file: File } | { k: 'error'; message: string };
 type State = PrintSaveState;
+
+/** What a finished save says, by how it went. `desktop` is the app's own write, confirmed by Rust. */
+export function savedWords(via: 'share' | 'download' | 'desktop'): string {
+  return via === 'share' ? 'Saved.' : via === 'desktop' ? 'Saved to Downloads.' : 'Sent to your downloads.';
+}
 
 /** A phone or tablet that can share this file. A desktop browser that can also
  *  share (Safari, Chrome on macOS) still downloads — a share sheet is not what
@@ -86,6 +97,12 @@ export function usePrintSave(): { state: PrintSaveState; save: (href: string, fi
   held.current = state;
 
   const hand = async (file: File) => {
+    // The desktop app: Rust writes the file and says whether it did — "saved" only on its word.
+    if (savesThroughDesktopApp()) {
+      const done = await saveInDesktopApp(file);
+      setState(done.ok ? { k: 'saved', via: 'desktop', file } : { k: 'error', message: done.message });
+      return;
+    }
     if (canShare(file)) {
       try {
         await navigator.share({ files: [file] });
@@ -214,7 +231,7 @@ export function PrintSaveButton({
           </span>
         ) : state.k === 'saved' ? (
           <span role="status" className="text-xs text-ink/60">
-            {state.via === 'share' ? 'Saved.' : 'Sent to your downloads.'}
+            {savedWords(state.via)}
           </span>
         ) : null}
       </span>
@@ -257,7 +274,7 @@ export function PrintSaveButton({
         </span>
       ) : state.k === 'saved' ? (
         <span role="status" className="text-xs text-ink/60">
-          {state.via === 'share' ? 'Saved.' : 'Sent to your downloads.'}
+          {savedWords(state.via)}
         </span>
       ) : null}
     </span>

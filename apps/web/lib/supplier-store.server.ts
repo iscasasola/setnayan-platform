@@ -8,7 +8,7 @@ import { readShopTrackerFacts } from '@/lib/shop-badges.server';
 import type { TrackerFacts } from '@/lib/shop-badges';
 import { readBadgeRewardTracker, readFiveStarCount, readGiftPoints } from '@/lib/badge-rewards.server';
 import type { TrackerRewardInput } from '@/lib/badge-rewards';
-import { shopBadgeShelf, type ShelfTile } from '@/lib/shop-badge-shelf';
+import { shopBadgeShelf, type ShelfInput, type ShelfTile } from '@/lib/shop-badge-shelf';
 import { readGraphUnlockFacts } from '@/lib/graph-unlocks.server';
 import { graphUnlocks, type GraphUnlocks } from '@/lib/graph-unlocks';
 import { fetchVendorSpecializationSubscription } from '@/lib/vendor-specialization-gate.server';
@@ -351,7 +351,10 @@ const FACTS_UNREAD = Symbol('badge facts unread');
  * The badge tiles — the Shop's own shelf, read the Shop page's way (the tracker's facts, the reward engine beside them).
  * null = nothing could be read ("Couldn't load your badges"). Also hands back the tracker facts for the graph gates.
  */
-export async function readStoreBadges(admin: SupabaseClient, vendorProfileId: string): Promise<{ tiles: ShelfTile[] | null; facts: TrackerFacts | null }> {
+export async function readStoreBadges(
+  admin: SupabaseClient,
+  vendorProfileId: string,
+): Promise<{ tiles: ShelfTile[] | null; facts: TrackerFacts | null; input: ShelfInput | null }> {
   const factsRead: Promise<TrackerFacts | null> = readShopTrackerFacts(vendorProfileId).catch((err: unknown) => {
     logQueryError('readStoreBadges.facts', err, { vendor_profile_id: vendorProfileId });
     return null;
@@ -365,16 +368,18 @@ export async function readStoreBadges(admin: SupabaseClient, vendorProfileId: st
     return null;
   });
   const [facts, rewards] = await Promise.all([factsRead, rewardsRead]);
-  const tiles =
+  // 🏅 The shelf's own input, handed back too: the Awards screen (`lib/shop-awards.ts`) builds on the SAME read.
+  const input: ShelfInput | null =
     !facts && !rewards
       ? null
-      : shopBadgeShelf({
+      : {
           counts: rewards?.facts ?? null,
           verified: facts ? facts.verified : (rewards?.facts.verified ?? null),
           granted: rewards?.granted ?? null,
           names: rewards?.names,
-        });
-  return { tiles, facts };
+        };
+  const tiles = input ? shopBadgeShelf(input) : null;
+  return { tiles, facts, input };
 }
 
 /** Which badge graphs this shop sees — the Analytics section's own rule and reads (one-analytics-section.tsx). */

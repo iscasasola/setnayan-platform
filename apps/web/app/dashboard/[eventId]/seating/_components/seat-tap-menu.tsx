@@ -48,6 +48,7 @@ import { ActionButton, type ActionButtonProps } from '@/components/action-button
 import { Sheet } from '@/app/_components/sheet';
 import { formatCount } from '@/lib/format-number';
 import { tapMenuPlace, type TapAction } from '@/lib/seat-plan-tap-menu';
+import { TableSheetBoundary } from './table-sheet-boundary';
 
 const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
@@ -293,7 +294,8 @@ export function SeatTapMenu({
               {glyph ? <span aria-hidden className="inline-flex shrink-0">{glyph}</span> : null}
               <span className="min-w-0 truncate">{moreTitle ?? name}</span>
             </h2>
-            {more(() => setMoreOpen(false))}
+            {/* 🧯 A throw while the More draws stays in the sheet (`TableSheetBoundary`), never the whole plan. */}
+            <TableSheetBoundary onClose={() => setMoreOpen(false)}>{more(() => setMoreOpen(false))}</TableSheetBoundary>
           </div>
         </Sheet>
       ) : null}

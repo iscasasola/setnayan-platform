@@ -683,10 +683,13 @@ jobs:
           key: ${{ runner.os }}-cargo-encoder-${{ hashFiles('src-tauri/crates/encoder/Cargo.toml', 'src-tauri/Cargo.lock') }}
           restore-keys: ${{ runner.os }}-cargo-encoder-
 
+      # `setnayan-save-file` rides the same step for the same reason: it is the
+      # desktop app's one file writer (the name scrub, "name (2).csv", the 100 MB
+      # cap — src-tauri/crates/save-file), std + base64 only, no tauri.
       - name: Test the native encoder
         id: guard_encoder_tests
         continue-on-error: true
-        run: cargo test --manifest-path src-tauri/Cargo.toml -p setnayan-encoder
+        run: cargo test --manifest-path src-tauri/Cargo.toml -p setnayan-encoder -p setnayan-save-file
 
       # ══ THE STEPS THAT USED TO BE JOBS OF THEIR OWN (2026-11-18) ══════════
       #

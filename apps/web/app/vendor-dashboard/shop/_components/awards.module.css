@@ -1,0 +1,158 @@
+/*
+ * 🏆 THE AWARDS LOOK (owner 14 Dec 2026, "Dark stage, build the awards now"; drawing
+ * `build-sessions/2026-12-14-awards/awards.html`). Tokens only: colours by job, the house speeds and the Settle easing.
+ *
+ *   .unlit   an award not yet earned: the SAME art, one grey, embossed, quiet — one filter, no second file. Light on
+ *            the light page, deeper on a dark one (the stage, or the app in Dark).
+ *   .big     the stage's big art: its own glow behind, the unlit copy, the lit copy over it.
+ *   .play    the reveal: Rise (700 ms) on Settle — only opacity and scale move; the words rise in after it.
+ *            Reduce Motion: it opens already lit (no animation at all).
+ */
+
+.art {
+  position: relative;
+  display: block;
+  flex: none;
+}
+
+.unlit {
+  filter: grayscale(1) brightness(1.32) contrast(0.42) drop-shadow(1px 1px 0 rgb(var(--color-cream) / 0.95)) drop-shadow(-1px -1px 0 rgb(var(--color-ink) / 0.22));
+}
+
+:global(html.dark) .unlit,
+:global(.sn-dark-scope) .unlit {
+  filter: grayscale(1) brightness(0.42) contrast(0.85) drop-shadow(1px 1px 0 rgb(var(--color-ink) / 0.28)) drop-shadow(-1px -1px 0 rgb(var(--color-page) / 0.85));
+}
+
+/* ── the stage's big art ─────────────────────────────────────────────────────────────────────────────────────── */
+
+.big {
+  position: relative;
+  display: block;
+  margin: 0 auto;
+}
+
+.layer {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+
+.glow {
+  filter: blur(26px) saturate(1.5) brightness(1.25);
+  opacity: 0.6;
+  transform: scale(1.12);
+}
+
+.big[data-lit='false'] .lit,
+.big[data-lit='false'] .glow {
+  opacity: 0;
+}
+
+.play.big {
+  animation: award-pop var(--sn-m-rise) var(--sn-m-settle) both;
+}
+
+.play .lit {
+  animation: award-lit var(--sn-m-rise) var(--sn-m-settle) both;
+}
+
+.play .glow {
+  animation: award-glow var(--sn-m-rise) var(--sn-m-settle) both;
+}
+
+.words {
+  animation: award-rise var(--sn-m-move) var(--sn-m-settle) var(--sn-m-release) both;
+}
+
+@keyframes award-pop {
+  0% {
+    transform: scale(0.96);
+  }
+  64% {
+    transform: scale(1.02);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes award-lit {
+  0% {
+    opacity: 0;
+  }
+  75%,
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes award-glow {
+  0% {
+    opacity: 0;
+  }
+  64% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.6;
+  }
+}
+
+@keyframes award-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .play.big,
+  .play .lit,
+  .play .glow,
+  .words {
+    animation: none;
+  }
+}
+
+/* ── the tier row's picked tier: a soft tile and the accent mark under it ─────────────────────────────────────── */
+
+.picked {
+  position: relative;
+  background: rgb(var(--color-raised-2));
+}
+
+.picked::after {
+  content: '';
+  position: absolute;
+  left: 28px;
+  right: 28px;
+  bottom: 3px;
+  height: 3px;
+  border-radius: var(--m-r-xs);
+  background: rgb(var(--color-mulberry));
+}
+
+.bar {
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--m-r-full);
+  background: rgb(var(--color-wash));
+}
+
+.bar > i {
+  display: block;
+  height: 100%;
+  background: rgb(var(--color-mulberry));
+  transform-origin: left;
+}
+
+/* The stage in the 701+ panel: the Sheet's body keeps no light strip under the dark stage (its own bottom padding is
+   the stage's, inside the dark). */
+:global([data-sheet-body]):has(.stage) {
+  padding-bottom: 0;
+}

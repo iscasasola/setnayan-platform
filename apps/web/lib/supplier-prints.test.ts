@@ -199,7 +199,9 @@ test('the badge print is a piece INSIDE prints — and the Shop tab’s badge ro
   // a refused read is said, never "none"; Save shows only when there is something to print
   assert.match(src, /read\.k === 'unread'\s*\?\s*'Couldn’t load your badges just now\.'/);
   assert.match(src, /\{read\.k === 'ok' && read\.badges\.length > 0 \? \(\s*<SaveFileLink/);
-  // The one badge tracker is the Shop tab's badge row (under the Analytics carousel, owner 11 Nov 2026) — not a print.
-  const row = stripComments(read('app/vendor-dashboard/shop/_components/shop-badge-row.tsx'));
-  assert.doesNotMatch(row, /SaveFileLink|Save to print|\/api\/vendor\/badges/, 'the badge row saves the badge print — it lives in Prints');
+  // The one badge tracker is Your awards (owner 14 Dec 2026) — not a print. Its ONE save is an earned award's share
+  // card (`awardShareHref` → `?view=share`, a 4:5 picture), never the badge print.
+  const row = stripComments(read('app/vendor-dashboard/shop/_components/shop-badge-row.tsx') + read('app/vendor-dashboard/shop/_components/badges-list.tsx'));
+  assert.doesNotMatch(row, /Save to print|\/api\/vendor\/badges\?badge=|view=print/, 'Your awards saves the badge print — it lives in Prints');
+  assert.match(row, /href=\{awardShareHref\(/, 'Your awards lost its share card');
 });

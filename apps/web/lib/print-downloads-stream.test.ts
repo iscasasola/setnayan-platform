@@ -80,8 +80,8 @@ test('3 · no print route returns a buffered PDF — every application/pdf respo
     }
     assert.doesNotMatch(src, /new (?:Next)?Response\((?:Buffer\.from\(bytes\)|new Uint8Array\(pdf\))/, `${rel}: a print file is buffered`);
   }
-  /* hub-print's one PDF door (`pdfResponse`), the pack and the chart, the 2D seat plan, the caterer's counts. */
-  assert.equal(pdfs, 5, 'a print route’s PDF responses moved — this guard must follow them');
+  /* hub-print's one PDF door (`pdfResponse`), the pack, the chart and the blank seating sheet, the 2D seat plan, the caterer's counts. */
+  assert.equal(pdfs, 6, 'a print route’s PDF responses moved — this guard must follow them');
   const hub = read(ROUTES[0]!);
   assert.match(hub, /function pdfResponse\([^)]*\): NextResponse \{\s*return new NextResponse\(bytesStream\(bytes\), \{/, 'the pass batch, the set and every piece are not streamed');
   assert.ok((hub.match(/pdfResponse\(bytes, /g) ?? []).length >= 4, 'a hub-print PDF stopped going through pdfResponse');

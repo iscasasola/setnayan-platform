@@ -4,7 +4,7 @@
  *
  *   List   · Guest list (as shown) · Check-in sheet · Meal count
  *   Map    · Guest list (the Map's groups)
- *   Seats  · Seat plan · Table list · Entrance seating chart · Table signs & place cards
+ *   Seats  · Seat plan · Table list · Blank seating sheet · Entrance seating chart · Table signs & place cards
  *   March  · Wedding march order
  *
  * 🔑 LINKED, NOT REDRAWN (Rule 0). Meal count, the seat plan, the entrance chart and the signs & place cards are the
@@ -81,6 +81,8 @@ export function guestsShareItems(
       return [
         { key: 'seat-plan', label: 'Seat plan', line: 'The room as drawn · every table and name · A3', href: `/dashboard/${e}/seating/export?mode=moodboard`, fileName: file('seat-plan') },
         { key: 'table-list', label: 'Table list', line: 'Each table and who sits there', href: shareDoc(ctx.eventId, 'table-list'), fileName: file('table-list'), papers: 'document' },
+        /* ✍ The blank seating sheet (owner 14 Dec 2026): under Table list, its filled-in twin — its route reads `?paper=` (A4 · Letter · Long bond). */
+        { key: 'blank-seating', label: 'Blank seating sheet', line: 'Every table, a numbered line for each chair', href: `/dashboard/${e}/seating/print?sheet=blank&format=pdf`, fileName: file('blank-seating-sheet'), papers: 'document' },
         { key: 'entrance-chart', label: 'Entrance seating chart', line: 'Find your name, find your table · one sheet for the door', href: `/dashboard/${e}/seating/print?chart=table&format=pdf`, fileName: file('seating-chart-by-table') },
         { key: 'signs-cards', label: 'Table signs & place cards', line: 'One sign per table with its QR, a place card for every seated guest', href: `/dashboard/${e}/seating/print?format=pdf`, fileName: file('seating-pack') },
       ];

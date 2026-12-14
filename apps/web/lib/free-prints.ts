@@ -16,6 +16,9 @@
  *   · seating-pack   → /dashboard/<id>/seating/print   (directory, table signs, place cards)
  *   · seating-chart  → /dashboard/<id>/seating/print?chart=table|az (the ENTRANCE SEATING CHART, owner 2026-10-13, #6503 —
  *                                                       its own row since 2026-10-14)
+ *   · blank-seating  → /dashboard/<id>/seating/print?sheet=blank (the BLANK SEATING SHEET, owner 14 Dec 2026: the room, then a
+ *                                                       numbered line for every chair — Blank lines · With names so far, A4 ·
+ *                                                       Letter · Long bond; lib/print-blank-seating.ts)
  *   · caterer        → /dashboard/<id>/seating/caterer (meal counts; CSV too)
  *   · event-qr       → /api/website/qr/<slug>          (the event's own QR, PNG)
  *
@@ -42,7 +45,7 @@ export type FreePrintSave = {
 };
 
 export type FreePrint = {
-  key: 'guest-registry' | 'qr-codes' | 'seat-plan' | 'seating-pack' | 'seating-chart' | 'caterer' | 'event-qr';
+  key: 'guest-registry' | 'qr-codes' | 'seat-plan' | 'seating-pack' | 'seating-chart' | 'blank-seating' | 'caterer' | 'event-qr';
   label: string;
   /** One line: what it is and what it is for. */
   blurb: string;
@@ -146,6 +149,19 @@ export function freePrints(eventId: string, slug: string | null, stamps: FreePri
         { label: 'Entrance chart · by table', href: `/dashboard/${e}/seating/print?chart=table&format=pdf`, file: printFileName(slug, 'seating-chart-by-table') },
         { label: 'Entrance chart · A to Z', href: `/dashboard/${e}/seating/print?chart=az&format=pdf`, file: printFileName(slug, 'seating-chart-a-to-z') },
       ],
+    },
+    /* ✍ THE BLANK SEATING SHEET (owner 14 Dec 2026, *"is there a way to print the seatplan with blanks so i can list it?"*; drawing
+       build-sessions/2026-12-15-blank-seating-sheet): the room, then a box per table with a numbered line per chair. Its Names
+       (Blank lines · With names so far) and Paper (A4 · Letter · Long bond) ride the address — Blank lines on A4 adds nothing. */
+    {
+      key: 'blank-seating',
+      label: 'Blank seating sheet',
+      blurb: 'Your room, then every table with a numbered line for each chair. Print it and write the names in.',
+      preview: `/dashboard/${e}/seating/print?sheet=blank&format=preview`,
+      aspect: A4,
+      paper: 'A4',
+      pages: true,
+      saves: [{ label: 'Save PDF', href: `/dashboard/${e}/seating/print?sheet=blank&format=pdf`, file: printFileName(slug, 'blank-seating-sheet') }],
     },
     {
       key: 'caterer',

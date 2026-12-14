@@ -251,6 +251,16 @@ html.dark .pc-shots {
 .pc-shutter .pc-ring { position: absolute; left: -12px; top: -12px; width: 88px; height: 88px; transform: rotate(-90deg); opacity: 0; pointer-events: none; transition: opacity var(--sn-m-quick) var(--sn-m-settle); }
 .pc-shutter .pc-ring .pc-trk { stroke: rgb(var(--color-cam-cream) / 0.2); }
 .pc-shutter .pc-ring .pc-val { stroke: var(--pc-rec); }
+/* ⏱ The 3-second floor (owner 14 Dec 2026, lib/papic-snippet-take.ts MIN_CLIP_MS): a thin cream arc inside the clip ring
+   fills once over the clip's first 3 s (its duration is set inline from MIN_CLIP_MS), then fades. A stop tapped sooner
+   keeps the clip recording: the arc keeps filling, the STOP square dims, and the clip ends as the arc completes. One
+   stroke-dashoffset animation, no per-frame state; reduced motion draws no sweep (the clip still stops at 3 s). */
+.pc-shutter .pc-ring .pc-floor { stroke: var(--pc-cream); stroke-dashoffset: 226.2; opacity: 0; transition: opacity var(--sn-m-quick) var(--sn-m-settle); }
+.pc-cam[data-floor='filling'] .pc-shutter .pc-ring .pc-floor,
+.pc-cam[data-floor='stopping'] .pc-shutter .pc-ring .pc-floor { opacity: 0.9; animation-name: pc-floor-fill; animation-timing-function: linear; animation-fill-mode: forwards; transition: none; }
+@keyframes pc-floor-fill { from { stroke-dashoffset: 226.2; } to { stroke-dashoffset: 0; } }
+.pc-cam[data-floor='stopping'] .pc-shutter .pc-dot,
+.pc-cam[data-floor='asked'] .pc-shutter .pc-dot { opacity: 0.55; }
 .pc-cam[data-mode='snippet'] .pc-mono { display: none; }
 .pc-cam[data-mode='snippet'] .pc-dot { display: grid; }
 /* Lift-off's silhouette: the logo, one colour (white at 55 %), about 92 % of the red circle. The logo is a component (a
@@ -592,6 +602,7 @@ button.pc-tile:active { transform: scale(0.96); transition-duration: var(--sn-m-
   .pc-winwrap *, .pc-winwrap *::before, .pc-winwrap *::after,
   .pc-write *, .pc-shots * { animation: none !important; transition: none !important; }
   .pc-confetti { display: none; }
+  .pc-shutter .pc-ring .pc-floor { display: none; }
 }
 
 /* 🔒 Featuring your shots — the saved state and what on / off does (share-ask.tsx; prototype

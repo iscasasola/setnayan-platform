@@ -80,7 +80,7 @@ test('photo: the press plays the whole close → hold → open at once; a burst 
 });
 
 test('one shutter for every event: a logo is the background under six frosted-glass blades, never instead of the aperture', () => {
-  assert.doesNotMatch(CAM, /shutterLogo \? \(/, 'the logo replaces the aperture again');
+  assert.doesNotMatch(CAM, /shutterLogo \? \(\s*<span className="pc-mono/, 'the logo replaces the aperture again');
   assert.match(CAM, /<span className="pc-mono" aria-hidden>\s*<ShutterIris ref=\{irisRef\} logo=\{shutterLogo\} \/>/);
   assert.doesNotMatch(CAM, /rounded-full bg-white/);
   assert.match(CAM, /className="pc-shutter border-4 border-cream\/80"/);

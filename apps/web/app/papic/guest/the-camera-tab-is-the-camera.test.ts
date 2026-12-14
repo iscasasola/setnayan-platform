@@ -99,8 +99,8 @@ test('3 · PRO: the logo behind the aperture’s glass blades (one shutter for e
   // Owner 14 Dec 2026: the same shutter as a free event, the logo its background under six glass blades — never instead.
   assert.match(html, /data-shutter="pro"[^>]*class="[^"]*border-cream\/80/);
   assert.match(html, /data-shutter-iris=""[^]*data-shutter-logo=""[^]*data-test-logo/, 'no logo on the aperture');
-  // The clear logo and its frosted copy in each of the 7 blade pieces (snippet mode is unchanged for now).
-  assert.equal((html.match(/data-test-logo/g) ?? []).length, 8, 'not the clear logo plus its frosted copy in each blade');
+  // The clear logo and its frosted copy in each of the 7 blade pieces, plus Lift-off's snippet silhouette and tag coin.
+  assert.equal((html.match(/data-test-logo/g) ?? []).length, 10, 'not the clear logo, its frosted blade copies, the silhouette and the coin');
   assert.equal((corners(html).match(new RegExp(`border-color:${BRAND}`, 'g')) ?? []).length, 4, 'the corners are not the theme colour');
   const { cameraDressTint } = await import('@/lib/camera-dress');
   assert.equal(cameraDressTint(true, BRAND), BRAND);

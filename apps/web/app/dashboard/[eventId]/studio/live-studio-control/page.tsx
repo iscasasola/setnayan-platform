@@ -11,6 +11,8 @@ import { logQueryError } from '@/lib/supabase/error-detect';
 import { formatPhp } from '@/lib/orders';
 import { AddOnStateCta, statusPillForState } from '@/app/_components/app-store/state-cta';
 import { LockCard } from '@/app/_components/lock/lock-card';
+import { firstPackHolding, singleForServiceCode } from '@/lib/event-services';
+import { EVENT_PLAN_NAMES } from '@/lib/event-plans';
 import { YoutubeDisconnect } from '@/app/_components/live-studio/youtube-disconnect';
 import { ReadRefusedNotice } from '@/app/dashboard/[eventId]/_components/read-refused-notice';
 import { resolveAddOnState } from '@/lib/add-on-state';
@@ -214,6 +216,10 @@ export default async function LiveStudioPage({ params, searchParams }: Props) {
       goLiveFree,
     ];
   } else if (stateCtx.state === 'add' && !storeShell) {
+    // 🎟 Q38 (owner 8 Dec 2026, decision E6 of 6 Dec): "Included in" and the ONE plan, read from the plan map, never
+    // typed. Web only, like every plan word (the store shell never names a plan it cannot sell).
+    const liveSingle = singleForServiceCode(LIVE_STUDIO_SKU_CODE);
+    const includedPack = liveSingle ? firstPackHolding(liveSingle) : null;
     action = (
       <ActionButton
         tone="brand"
@@ -225,7 +231,17 @@ export default async function LiveStudioPage({ params, searchParams }: Props) {
       />
     );
     cardPrice = priceLabel;
-    fine = ['one price per event', goLiveFree];
+    fine = [
+      'one price per event',
+      ...(includedPack
+        ? [
+            <span key="included" data-live-included-in={includedPack}>
+              Included in {EVENT_PLAN_NAMES[includedPack]}
+            </span>,
+          ]
+        : []),
+      goLiveFree,
+    ];
   } else {
     action = (
       <AddOnStateCta

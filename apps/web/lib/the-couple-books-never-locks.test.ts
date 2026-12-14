@@ -70,6 +70,8 @@ const ALLOW: readonly WordAllow[] = [
   { prefix: 'lib/seat-list-drop.ts', text: /Locked · Unlock to move/, why: 'a SEAT lock (#17) — a locked guest\'s seat refuses a hand move; the seat plan\'s own drop answer, not a booking' },
   { prefix: 'lib/seat-plan-engine/hall-to-event.ts', text: /joined or locked since|has been locked to it since/, why: "a TABLE or SEAT lock (the seat plan's own 🔒) — why the Undo of \"Put the venue's layout back\" refuses; not a booking" },
   { prefix: 'lib/extra-seats-sync.ts', why: 'the finalized guest count' },
+  { prefix: 'lib/guest-import-seats.ts', text: /is locked — unlock it in the seat plan/, why: 'a SEAT or TABLE lock (#17 / the table 🔒) — why an uploaded Table cell leaves a seat as it is; not a booking' },
+  { prefix: 'app/dev/guests-lab/lab-import-preview.tsx', text: /is locked — unlock it in the seat plan/, why: 'the lab draws the same seat-lock answer as lib/guest-import-seats.ts; not a booking' },
   { prefix: 'app/dashboard/[eventId]/website/privacy/', why: 'the private-event "locked screen" a guest sees' },
   { prefix: 'lib/event-hub-control.ts', why: 'the private-event lock screen' },
   { prefix: 'lib/user-delete-blockers.ts', why: 'an account locked out on deletion' },

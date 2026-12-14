@@ -74,6 +74,8 @@ test('1 · a linked pair is ONE legend entry — its name, its seats summed', ()
   assert.deepEqual(m.linkedLabels, ['1 + 2']);
   assert.equal(unitPlanName(linked[0]!, ['Table 1', 'Table 2']), '1 + 2');
   assert.equal(unitPlanName({ label: 'Family' }, ['Family']), 'Family');
+  assert.equal(unitPlanName({ label: 'Table 12A' }, ['Table 12A']), '12A', 'a lettered table lost its letter (12A printed as 12)');
+  assert.equal(unitPlanName({ label: 'Table 12th' }, ['12th table']), '12');
   assert.equal(unitPlanName({ label: 'Table 3' }, ['Table 3', 'Table 3', 'Table 3', 'Table 3']), '3', 'a serpentine prints "3 + 3 + 3 + 3"');
 });
 

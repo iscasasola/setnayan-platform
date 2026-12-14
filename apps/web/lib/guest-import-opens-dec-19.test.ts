@@ -76,7 +76,8 @@ test('the import action asks first, on both steps; the door shows the message in
   assert.ok(asked < fn.indexOf("if (mode !== 'add')"), 'the gate is asked after a step has already read or written');
   assert.match(fn, /if \(notYet\) return \{ stage: 'error', message: notYet \};/, 'a refusal is not returned as the import’s answer');
   const page = stripComments(readFileSync(path.join(web, 'app/dashboard/[eventId]/guests/import/page.tsx'), 'utf8'));
-  assert.match(page, /const notYet = await guestImportGate\(eventId\);/);
+  // The gate rides the page's one batched read (owner 14 Dec 2026: the page also counts the list, for its download).
+  assert.match(page, /const \[notYet,[^\]]*\] = await Promise\.all\(\[\s*guestImportGate\(eventId\),/);
   // Closed, the notice is drawn ALONE; the file steps and the upload live only in the open branch (final check A2-P5).
   assert.match(page, /\{notYet \? \(\s*<GuestImportWaits message=\{notYet\} \/>\s*\) : \(\s*<>[\s\S]*?<GuestImportForm action=\{action\} \/>\s*<\/>\s*\)\}/, 'the door draws the upload before the day');
 });

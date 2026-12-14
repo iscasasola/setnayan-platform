@@ -67,17 +67,66 @@ export type ReportInput = {
   footnote?: string | null;
 };
 
-function blankPage(piece: PrintPieceKey): PrintDoc {
+/** A blank white sheet for `piece`, at its own size — or at `size` (a paper the reader picked: the blank seating sheet's Paper ▾). */
+function blankPage(piece: PrintPieceKey, size?: { w: number; h: number }): PrintDoc {
   const spec = PRINT_PIECES[piece];
+  const w = size?.w ?? spec.widthPt;
+  const h = size?.h ?? spec.heightPt;
   return {
     piece,
-    w: spec.widthPt,
-    h: spec.heightPt,
+    w,
+    h,
     bleed: 0,
     die: 'rect',
-    diePath: diePathFor('rect', spec.widthPt, spec.heightPt),
-    ops: [{ t: 'rect', x: 0, y: 0, w: spec.widthPt, h: spec.heightPt, fill: '#ffffff' }],
+    diePath: diePathFor('rect', w, h),
+    ops: [{ t: 'rect', x: 0, y: 0, w, h, fill: '#ffffff' }],
   };
+}
+
+/** The report's margin, every side (14 mm) — shared by every layout that draws the report's head and foot. */
+export const REPORT_MARGIN = MARGIN;
+
+/**
+ * 🏷 THE REPORT'S TITLE BLOCK (page 1): the title in Cardo, the subtitle, and the summary between two rules. ONE drawing for every
+ * A4 document that wears the report's head (`layoutReport`, `layoutBlankSeatingSheet`). Returns where the body starts.
+ */
+export function reportTitleBlock(ops: PrintOp[], head: { title: string; subtitle?: string | null; summary?: string | null }, pageW: number): number {
+  const tableW = pageW - MARGIN * 2;
+  let y = MARGIN + 18;
+  drawText(ops, head.title, MARGIN, y, { font: 'cardoBold', size: 20, color: REPORT_INK, maxWidth: tableW });
+  y += 16;
+  if (head.subtitle) {
+    drawText(ops, head.subtitle, MARGIN, y, { font: 'poppins', size: 9, color: REPORT_MUTED, maxWidth: tableW });
+    y += 14;
+  }
+  if (head.summary) {
+    ops.push({ t: 'rect', x: MARGIN, y: y - 4, w: tableW, h: 0.6, fill: REPORT_RULE });
+    drawText(ops, head.summary, MARGIN, y + 10, { font: 'poppinsMedium', size: 9, color: REPORT_INK, maxWidth: tableW });
+    ops.push({ t: 'rect', x: MARGIN, y: y + 17, w: tableW, h: 0.6, fill: REPORT_RULE });
+    y += 30;
+  } else y += 8;
+  return y;
+}
+
+/** 🏷 THE REPORT'S RUNNING HEAD (pages 2 on): the title, small. Returns where the body starts. */
+export function reportRunningHead(ops: PrintOp[], title: string, pageW: number): number {
+  drawText(ops, title, MARGIN, MARGIN, { font: 'poppins', size: 7, color: REPORT_MUTED, maxWidth: pageW - MARGIN * 2 });
+  return MARGIN + 16;
+}
+
+/**
+ * 🏷 THE REPORT'S FOOT: "Page n of N" on every page, now that N is known. Setnayan is carried ONCE per page by the brand line
+ * (`brandUtilityPage`, owner 2026-10-21) — this foot never names it a second time.
+ */
+export function reportPageFoot(pages: readonly PrintDoc[]): void {
+  pages.forEach((p, i) => {
+    drawText(p.ops, `Page ${formatCount(i + 1)} of ${formatCount(pages.length)}`, p.w - MARGIN, p.h - MARGIN + 4, {
+      font: 'poppins',
+      size: 6.8,
+      color: REPORT_MUTED,
+      align: 'right',
+    });
+  });
 }
 
 /** The lines a cell prints — wrapped when its column wraps, else one line. */
@@ -103,25 +152,12 @@ export function layoutReport(input: ReportInput): PrintDoc[] {
   const bottom = H - MARGIN - 18;
 
   // ── Title block (page 1 only).
-  let y = MARGIN + 18;
-  drawText(page.ops, input.title, MARGIN, y, { font: 'cardoBold', size: 20, color: REPORT_INK, maxWidth: tableW });
-  y += 16;
-  if (input.subtitle) {
-    drawText(page.ops, input.subtitle, MARGIN, y, { font: 'poppins', size: 9, color: REPORT_MUTED, maxWidth: tableW });
-    y += 14;
-  }
-  if (input.summary) {
-    page.ops.push({ t: 'rect', x: MARGIN, y: y - 4, w: tableW, h: 0.6, fill: REPORT_RULE });
-    drawText(page.ops, input.summary, MARGIN, y + 10, { font: 'poppinsMedium', size: 9, color: REPORT_INK, maxWidth: tableW });
-    page.ops.push({ t: 'rect', x: MARGIN, y: y + 17, w: tableW, h: 0.6, fill: REPORT_RULE });
-    y += 30;
-  } else y += 8;
+  let y = reportTitleBlock(page.ops, input, W);
 
   const newPage = () => {
     page = blankPage(input.piece);
     pages.push(page);
-    drawText(page.ops, input.title, MARGIN, MARGIN, { font: 'poppins', size: 7, color: REPORT_MUTED, maxWidth: tableW });
-    y = MARGIN + 16;
+    y = reportRunningHead(page.ops, input.title, W);
   };
 
   const header = (cols: ReportColumn[]) => {
@@ -207,22 +243,13 @@ export function layoutReport(input: ReportInput): PrintDoc[] {
     }
   }
 
-  // "Page n of N" on every page, now that N is known. Setnayan is carried ONCE per page, by the brand line
-  // (`brandUtilityPage`, owner 2026-10-21) — this foot no longer names it a second time.
-  pages.forEach((p, i) => {
-    drawText(p.ops, `Page ${formatCount(i + 1)} of ${formatCount(pages.length)}`, W - MARGIN, H - MARGIN + 4, {
-      font: 'poppins',
-      size: 6.8,
-      color: REPORT_MUTED,
-      align: 'right',
-    });
-  });
+  reportPageFoot(pages);
   return pages.map(brandUtilityPage);
 }
 
 /** A page's ops, for a caller that adds its own drawing (the seating pack's signs and cards). */
-export function reportPage(piece: PrintPieceKey): { doc: PrintDoc; ops: PrintOp[] } {
-  const doc = blankPage(piece);
+export function reportPage(piece: PrintPieceKey, size?: { w: number; h: number }): { doc: PrintDoc; ops: PrintOp[] } {
+  const doc = blankPage(piece, size);
   return { doc, ops: doc.ops };
 }
 

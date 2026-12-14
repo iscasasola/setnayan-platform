@@ -225,3 +225,60 @@ export function StudioChartBody({ chart }: { chart: StudioChartInput }) {
     </div>
   );
 }
+
+/* ── 4 · ✍ THE BLANK SEATING SHEET — Names and Paper ride the address ─────────── */
+
+/**
+ * ✍ The blank seating sheet's two picks (owner 14 Dec 2026; drawing build-sessions/2026-12-15-blank-seating-sheet, board-1 "3 · Studio ›
+ * Prints"): Names — Blank lines · With names so far — and Paper — A4 · Letter · Long bond. A view of the file, never saved (it rides the
+ * address): one per event, read by the slide's picture, its two controls and its Download alike.
+ */
+export type BlankPick = { names: boolean; paper: string };
+const BLANK_DEFAULT: BlankPick = { names: false, paper: 'a4' };
+const BLANK_PICKS = new Map<string, BlankPick>();
+const BLANK_LISTENERS = new Set<() => void>();
+/** The pick as it stands — the Download reads it at the press. */
+export function blankPickFor(eventId: string): BlankPick {
+  return BLANK_PICKS.get(eventId) ?? BLANK_DEFAULT;
+}
+export function useBlankPick(eventId: string): [BlankPick, (next: BlankPick) => void] {
+  const pick = useSyncExternalStore(
+    (l) => {
+      BLANK_LISTENERS.add(l);
+      return () => BLANK_LISTENERS.delete(l);
+    },
+    () => blankPickFor(eventId),
+    () => BLANK_DEFAULT,
+  );
+  return [
+    pick,
+    (next) => {
+      BLANK_PICKS.set(eventId, next);
+      for (const l of BLANK_LISTENERS) l();
+    },
+  ];
+}
+
+export type StudioBlankInput = {
+  eventId: string;
+  /** `/dashboard/<id>/seating/print` — the ONE route that draws and saves the sheet. */
+  route: string;
+  /** The papers it offers (`SHARE_PDF_DOCUMENT_PAPERS`), A4 first — the default. */
+  papers: ReadonlyArray<{ key: string; label: string; short: string; aspect: number }>;
+  /** The saved file's name — the route's own (`blank-seating-sheet`). */
+  file: string;
+  /** Names words: Blank lines · With names so far. */
+  words: { blank: string; names: string };
+};
+
+/** The sheet's picture and file for one pick — the SAME route, `format=preview` and `format=pdf`. Blank lines on A4 adds nothing. */
+export function blankAddresses(route: string, pick: BlankPick): { preview: string; pdf: string } {
+  const q = `sheet=blank${pick.names ? '&names=1' : ''}${pick.paper && pick.paper !== 'a4' ? `&paper=${encodeURIComponent(pick.paper)}` : ''}`;
+  return { preview: `${route}?${q}&format=preview`, pdf: `${route}?${q}&format=pdf` };
+}
+
+/** ✍ The sheet registers its picks on its slide; the carousel draws Names and Paper beside the picture. */
+export function StudioBlankPaper({ item, blank }: { item: string; blank: StudioBlankInput }) {
+  useRegisterSlide(item, 'blank', { blank });
+  return null;
+}

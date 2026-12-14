@@ -10029,16 +10029,20 @@
       ],
       "actions": [
         "action",
+        "routes.dashboard.guests.export",
         "run"
       ],
       "blocks": [
         "FormPageSkeleton",
         "GuestImportForm",
+        "GuestImportPreview",
         "GuestImportState",
+        "GuestImportUpload",
         "GuestImportWaits",
         "InfoTip",
         "Link",
         "SaveFileLink",
+        "SeatSection",
         "Submit"
       ]
     },
@@ -11807,6 +11811,7 @@
         "dashboard/[eventId]/seating/_components/seat-floor-start.tsx",
         "dashboard/[eventId]/seating/_components/seat-floor-writes.ts",
         "dashboard/[eventId]/seating/_components/seat-floor-zoom.tsx",
+        "dashboard/[eventId]/seating/_components/seat-guest-pick.tsx",
         "dashboard/[eventId]/seating/_components/seat-list.tsx",
         "dashboard/[eventId]/seating/_components/seat-mini-map.tsx",
         "dashboard/[eventId]/seating/_components/seat-open-table.tsx",
@@ -11968,6 +11973,7 @@
         "SeatFaceTray",
         "SeatFilterBy",
         "SeatFloorWrites",
+        "SeatGuestPick",
         "SeatLockedRefusal",
         "SeatMiniMap",
         "SeatOpenTable",

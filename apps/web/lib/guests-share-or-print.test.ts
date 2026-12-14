@@ -62,7 +62,7 @@ test('1 · each view lists its own files, in the prototype’s order', () => {
   const keys = (v: Parameters<typeof guestsShareItems>[0]) => guestsShareItems(v, CTX).map((i) => i.key);
   assert.deepEqual(keys('list'), ['guest-list', 'check-in', 'meal-count']);
   assert.deepEqual(keys('map'), ['guest-list']);
-  assert.deepEqual(keys('seats'), ['seat-plan', 'table-list', 'entrance-chart', 'signs-cards']);
+  assert.deepEqual(keys('seats'), ['seat-plan', 'table-list', 'blank-seating', 'entrance-chart', 'signs-cards']);
   assert.deepEqual(keys('march'), ['march']);
 });
 
@@ -82,6 +82,12 @@ test('2 · the prints that ship are linked, not redrawn; only the new four take 
   const free = src('lib/free-prints.ts');
   for (const r of ['/seating/caterer?format=pdf', '/seating/export?mode=moodboard', '/seating/print?chart=table&format=pdf', '/seating/print?format=pdf']) assert.ok(free.includes(r), `${r} is not a shipped print`);
   assert.equal(by('march').fileName, 'cale-ice-wedding-march.pdf');
+  /* ✍ The blank seating sheet (owner 14 Dec 2026) is a shipped print's route that reads `?paper=` itself — linked, with Paper ▾. */
+  assert.equal(by('blank-seating').href, '/dashboard/E1/seating/print?sheet=blank&format=pdf');
+  assert.equal(by('blank-seating').papers, 'document');
+  assert.equal(by('blank-seating').fileName, 'cale-ice-blank-seating-sheet.pdf');
+  assert.ok(free.includes('/seating/print?sheet=blank'), 'the blank seating sheet is not a shipped print');
+  assert.match(src('app/dashboard/[eventId]/seating/print/route.ts'), /sharePdfPaper\(params\.get\('paper'\), SHARE_PDF_DOCUMENT_PAPERS\)/, 'the sheet’s route does not read ?paper=');
 });
 
 test('3 · the Guest list carries the view’s ⇅ and says it', () => {

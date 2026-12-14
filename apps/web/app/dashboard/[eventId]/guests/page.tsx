@@ -267,6 +267,10 @@ type Props = {
     imported?: string;
     updated?: string;
     skipped?: string;
+    // 🪑 The upload's seat part (guests/import/actions.ts › writeSeatPart): changes made · left as they were · why it waited.
+    seated?: string;
+    seat_skipped?: string;
+    seat_wait?: string;
     duplicates?: string;
     error?: string;
     bulk_assigned?: string;
@@ -1673,6 +1677,9 @@ function pickFlash(search: {
   imported?: string;
   updated?: string;
   skipped?: string;
+  seated?: string;
+  seat_skipped?: string;
+  seat_wait?: string;
   duplicates?: string;
   bulk_assigned?: string;
   bulk_grouped?: string;
@@ -1705,11 +1712,26 @@ function pickFlash(search: {
     const s = Number(search.skipped ?? 0);
     const d = Number(search.duplicates ?? 0);
     const u = Number(search.updated ?? 0);
-    const parts = [`Imported ${formatCount(n)} guest${n === 1 ? '' : 's'}`];
-    if (u > 0) parts.push(`updated ${formatCount(u)}`);
+    const seated = Number(search.seated ?? 0);
+    const seatLeft = Number(search.seat_skipped ?? 0);
+    const parts = n > 0 || (u === 0 && seated === 0) ? [`Imported ${formatCount(n)} guest${n === 1 ? '' : 's'}`] : [];
+    if (u > 0) parts.push(`${parts.length ? 'updated' : 'Updated'} ${formatCount(u)}`);
+    if (seated > 0) parts.push(`${formatCount(seated)} seat change${seated === 1 ? '' : 's'}`);
     if (d > 0) parts.push(`skipped ${d} duplicate${d === 1 ? '' : 's'}`);
     if (s > 0) parts.push(`skipped ${s} invalid row${s === 1 ? '' : 's'}`);
-    return parts.join(' · ') + '.';
+    if (seatLeft > 0) parts.push(`${formatCount(seatLeft)} seat change${seatLeft === 1 ? '' : 's'} left as ${seatLeft === 1 ? 'it was' : 'they were'}`);
+    // 🪑 The seat part waited (the seat plan is being edited, or could not be reached): said, never folded into success.
+    const waited =
+      search.seat_wait === 'other'
+        ? ' Seats not changed — someone is editing the seat plan. Upload the file again when they press Done.'
+        : search.seat_wait === 'me'
+          ? ' Seats not changed — your seat plan is open in another window. Press Done there, then upload again.'
+          : search.seat_wait === 'denied'
+            ? ' Seats not changed — you can change the guest list but not the seat plan.'
+            : search.seat_wait === 'unread'
+              ? ' Seats not changed — we couldn’t reach your seat plan. Upload the file again in a moment.'
+              : '';
+    return parts.join(' · ') + '.' + waited;
   }
   if (search.bulk_assigned) {
     const n = Number(search.bulk_assigned);

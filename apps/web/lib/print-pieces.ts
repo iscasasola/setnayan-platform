@@ -58,7 +58,8 @@ export type PrintPieceKey =
   | 'qr-codes'
   | 'guest-registry'
   | 'seating-pack'
-  | 'caterer-report';
+  | 'caterer-report'
+  | 'blank-seating';
 
 export type PrintPieceSpec = {
   key: PrintPieceKey;
@@ -109,6 +110,10 @@ export const PRINT_PIECES: Record<PrintPieceKey, PrintPieceSpec> = {
   'guest-registry': { key: 'guest-registry', label: 'Guest list registry', size: 'A4 · the reception desk list', widthPt: mm(210), heightPt: mm(297), kind: 'free' },
   'seating-pack': { key: 'seating-pack', label: 'Table signs & place cards', size: 'A4 · directory, signs, cards', widthPt: mm(210), heightPt: mm(297), kind: 'free' },
   'caterer-report': { key: 'caterer-report', label: 'Caterer meal counts', size: 'A4 · attending guests', widthPt: mm(210), heightPt: mm(297), kind: 'free' },
+  // ✍ THE BLANK SEATING SHEET (owner 14 Dec 2026, *"is there a way to print the seatplan with blanks so i can list it?"*; drawing
+  // build-sessions/2026-12-15-blank-seating-sheet): the room, then a box per table with a numbered line per chair. A4 by default;
+  // Letter and Long bond are the reader's Paper ▾ (`SHARE_PDF_DOCUMENT_PAPERS`), so the trim here is the default only.
+  'blank-seating': { key: 'blank-seating', label: 'Blank seating sheet', size: 'A4 · Letter · Long bond', widthPt: mm(210), heightPt: mm(297), kind: 'free' },
 };
 
 /**

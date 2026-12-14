@@ -13,6 +13,7 @@ import { notFound } from 'next/navigation';
 import { LockOpen, RefreshCw, Rocket, Clock3 } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { LockCard, LockCardGhost, type LockCardItem } from '@/app/_components/lock/lock-card';
+import { EVENT_PLAN_NAMES } from '@/lib/event-plans';
 
 const ITEMS: LockCardItem[] = [
   { title: 'More than one camera', line: 'Phones join as cameras with a QR' },
@@ -42,7 +43,7 @@ const STATES = {
       line="One price, per event — the single-camera livestream stays included."
       action={<ActionButton tone="brand" main filled icon={<LockOpen aria-hidden />} label="Unlock Live Watch" href={HERE} />}
       price={SAMPLE_PRICE}
-      fine={['one price per event', goLiveFree]}
+      fine={['one price per event', `Included in ${EVENT_PLAN_NAMES.ultra}`, goLiveFree]}
       items={ITEMS}
     />
   ),

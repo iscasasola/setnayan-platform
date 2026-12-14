@@ -138,7 +138,9 @@ test('3 · 🔒 a locked seat is never moved by a hand (#17)', () => {
   assert.match(body('unseat'), /refuseLocked\(guestId, \.\.\.also\)/, 'Remove (or its swipe) takes a locked guest off');
   assert.match(body('place'), /refuseLocked\(pickedId\)/, '"tap · move" moves a locked guest');
   assert.match(body('askBefore'), /refuseLocked\(moverId, otherId\)[\s\S]*assessFor\(/, 'the ask in front of assessSeatMove does not refuse a locked guest first');
-  assert.match(editor, /setNotice\(SEAT_LOCKED_WORDS\)/, 'the refusal is not said');
+  // Re-aimed 14 Dec (lib/the-plan-chairs-take-a-tap.test.ts): the refusal is said through `sayRefused`, so it wears the
+  // refusal look (no ✓) and is not hidden behind an older "moved" line — it is still the same words.
+  assert.match(editor, /sayRefused\(SEAT_LOCKED_WORDS\)/, 'the refusal is not said (or not said as a refusal)');
   assert.match(editor, /const unit = unitOf\(draggedId\)[\s\S]{0,800}planSeatDrop\(/, 'the drop does not move the unit');
   // The server refuses too — a stale tab, the 3D room or a direct call — and says so as an answer, not a thrown error.
   // (Every seat writer's own check, and that it comes before the write: lib/every-seat-write-asks-the-lock.test.ts.)

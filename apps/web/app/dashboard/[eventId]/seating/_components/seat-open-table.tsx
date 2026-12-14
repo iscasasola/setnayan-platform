@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { Box, Footprints, MapPin, Smartphone, Utensils, X } from 'lucide-react';
+import { ArrowLeftRight, Box, Footprints, MapPin, Smartphone, Utensils, X } from 'lucide-react';
 
 /**
  * 🪑 THE OPEN TABLE (seat plan part 2b, owner approved 10 Dec 2026 — spec PR #8979, renders `phone-table-open`,
@@ -127,6 +127,7 @@ export function SeatOpenTable({
   side = false,
   head = null,
   onUnseat = null,
+  onMove = null,
   seatChair = null,
 }: {
   label: string;
@@ -148,10 +149,13 @@ export function SeatOpenTable({
   head?: ReactNode;
   /** Desktop: ✕ on a seated name takes them off (null = view only). */
   onUnseat?: ((guestId: string) => void) | null;
+  /** 🪑 Guests › Plan (14 Dec 2026): ⇄ on a seated name picks them up to move — the next chair or table is theirs. */
+  onMove?: ((guestId: string) => void) | null;
   /** 📐 F frame 7: an empty chair's "＋ Seat a guest" — the picker the seat plan hands in for chair `n` (null = "Empty"). */
   seatChair?: ((n: number) => ReactNode) | null;
 }) {
-  const half = Math.ceil(chairs.length / 2);
+  /* 🪑 With ⇄ and ✕ on every name (Guests › Plan) two columns left a name one letter wide on a phone: one column then. */
+  const half = onMove ? chairs.length : Math.ceil(chairs.length / 2);
   const mapFace = (
     <>
       <OpenTableMapPicture map={map} label={label} />
@@ -163,7 +167,7 @@ export function SeatOpenTable({
   );
   const seats = (
       <ol
-        className="grid min-w-0 grid-flow-col grid-cols-2 gap-x-2"
+        className={`grid min-w-0 grid-flow-col ${onMove ? 'grid-cols-1' : 'grid-cols-2'} gap-x-2`}
         style={{ gridTemplateRows: `repeat(${Math.max(1, half)}, auto)` }}
         aria-label={`Who sits at ${label}`}
       >
@@ -183,12 +187,25 @@ export function SeatOpenTable({
                 <span className="min-w-0 truncate text-ink">{c.guest.name}</span>
                 {c.guest.plusOne ? <span className="shrink-0 rounded-full px-1.5 text-sn-xs font-semibold text-ink/70 ring-1 ring-inset ring-ink/20">+1</span> : null}
                 {c.guest.diet ? <Utensils aria-label="Has a meal note" className="h-3.5 w-3.5 shrink-0 text-ink/60" strokeWidth={1.9} /> : null}
+                {onMove ? (
+                  <button
+                    type="button"
+                    onClick={() => onMove(c.guest!.id)}
+                    aria-label={`Move ${c.guest.name}`}
+                    title={`Move ${c.guest.name}`}
+                    className="ml-auto grid h-11 w-9 shrink-0 place-items-center text-ink/60 hover:text-ink"
+                    data-seat-open-move={c.guest.id}
+                  >
+                    <ArrowLeftRight aria-hidden className="h-4 w-4" strokeWidth={2} />
+                  </button>
+                ) : null}
                 {onUnseat ? (
                   <button
                     type="button"
                     onClick={() => onUnseat(c.guest!.id)}
                     aria-label={`Take ${c.guest.name} off ${label}`}
-                    className="ml-auto grid h-11 w-9 shrink-0 place-items-center text-ink/60 hover:text-ink"
+                    title={`Take ${c.guest.name} off ${label}`}
+                    className={`${onMove ? '' : 'ml-auto '}grid h-11 w-9 shrink-0 place-items-center text-ink/60 hover:text-ink`}
                     data-seat-open-unseat={c.guest.id}
                   >
                     <X aria-hidden className="h-4 w-4" strokeWidth={2} />

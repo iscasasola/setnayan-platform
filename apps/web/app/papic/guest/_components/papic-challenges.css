@@ -21,6 +21,7 @@
   --color-cam-scan: 255 217 120;
   --color-cam-warn: 224 181 138;
   --color-cam-rec: 229 72 77;
+  --color-cam-logo-back: 255 255 255;
 }
 
 /* ---------- local names for the tokens, by job ---------- */
@@ -33,6 +34,7 @@
   --pc-cream: rgb(var(--color-cam-cream));
   --pc-ink: rgb(var(--color-cam-ink));
   --pc-rec: rgb(var(--color-cam-rec));
+  --pc-logo-back: rgb(var(--color-cam-logo-back));
   --pc-on-rec: rgb(var(--color-cam-cream));
   /* The STOP square's corner before its .58 scale (prototype v13: 10 → about 6 on screen) — the camera's own mark. */
   --pc-stop-r: 10px;
@@ -185,7 +187,25 @@ html.dark .pc-shots {
 .pc-mono { display: grid; place-items: center; color: var(--pc-cream); transition: opacity var(--sn-m-quick) var(--sn-m-settle), transform var(--sn-m-move) var(--sn-m-spring); }
 .pc-mono svg { width: 26px; height: 26px; }
 /* 📷 v11: the photo shutter's aperture (shutter-iris.tsx) — cream disc, dark hexagon, six blade lines. */
-.pc-mono .pc-iris { width: 54px; height: 54px; overflow: visible; }
+.pc-mono .pc-iris { position: relative; display: block; width: 54px; height: 54px; }
+/* The aperture's moving parts are HTML wrappers around static drawings, moved by transform and opacity only, so the
+   compositor runs them while the page thread is busy after a photo (shutter-iris.tsx, owner 14 Dec 2026). */
+.pc-mono .pc-iris > svg, .pc-iris-layer > svg, .pc-iris-layer { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.pc-iris-layer { display: block; transform-origin: 50% 50%; will-change: transform, opacity; }
+.pc-iris-shut { opacity: 0; transform: rotate(-30deg); }
+/* A paid event's logo is the shutter's background and the six blades are frosted glass over it (owner 14 Dec 2026,
+   option B, mockup iris4.html): the clear logo on its own white backing stays still; each blade is a rigid piece (a
+   fixed clip-path, turned about its own pivot) holding a copy of the logo blurred once (a static filter inside the
+   moving layer, never a live backdrop-filter) under a light white tint. At rest each piece is turned -30deg, framing the
+   open hole; the disc (21 of 48) trims them round. The edge lines and the hexagon outline are thin and dark at 45 %. */
+.pc-iris-pieces { position: absolute; inset: 6.25%; overflow: hidden; border-radius: var(--m-r-full); }
+.pc-iris-pieces > .pc-iris-logo-back { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pc-iris-piece { position: absolute; inset: -7.143%; display: grid; place-items: center; transform: rotate(-30deg); will-change: transform; }
+.pc-iris-logo-back { display: grid; place-items: center; width: 87.5%; height: 87.5%; overflow: hidden; border-radius: var(--m-r-full); background: var(--pc-logo-back); }
+.pc-iris-frost { filter: blur(1.8px); }
+.pc-iris-glass { position: absolute; inset: 6.25%; border-radius: var(--m-r-full); background: rgb(var(--color-cam-logo-back) / 0.28); }
+.pc-iris[data-logo] .pc-iris-blade { stroke-width: 1.2; stroke-opacity: 0.45; }
+.pc-iris[data-logo] .pc-iris-hole { fill: none; stroke: var(--pc-ink); stroke-opacity: 0.45; stroke-width: 1; }
 .pc-iris-disc { fill: var(--pc-cream); stroke: none; }
 .pc-iris-hole { fill: var(--pc-ink); stroke: none; }
 .pc-iris-blade { stroke: var(--pc-ink); stroke-width: 2.4; stroke-linecap: round; }

@@ -42,7 +42,7 @@ import { TagScannerOverlay } from './tag-scanner-overlay';
 import { MyShotsSheet, ThumbUploadMarks, UploadLine, useThumbUploadState, type MyShot } from './my-shots-sheet';
 import { saveShareChoice } from './share-ask';
 import { SWITCH_BUTTON, SwitchTrack } from '@/app/_components/switch-track';
-import { ShutterIris } from './shutter-iris';
+import { ShutterIris, type ShutterIrisHandle } from './shutter-iris';
 import { CameraSettingsSheet, type FlashSetting } from './camera-settings-sheet';
 import { AddFromPhoneSheet } from './add-from-phone-sheet';
 import { focusPointFromTap, PAPIC_GRID_STORAGE_KEY, zoomSteps } from '@/lib/papic-camera-steps';
@@ -344,7 +344,8 @@ type Props = {
    * shutter, theme colours, and their monogram on saved photos. No frames."*;
    * lib/camera-dress.ts). The three looks of 06 Oct are gone — nothing to pick.
    *   · free (or absent): the plain shutter, white corners, neutral pills;
-   *   · `pro`: the event's logo (`logo`) on a white shutter, the corners and
+   *   · `pro`: the event's logo (`logo`) printed on the shutter's aperture
+   *     blades, whole while it is shut (owner 14 Dec 2026: one shutter for every event), the corners and
    *     the chosen pills in `tint`, the theme's colour.
    * Pro = the event's Logo & QR part or Full Pro, server-read. Standalone (not
    * `embedded`) the camera fills the phone's screen exactly (`100dvh`).
@@ -707,7 +708,8 @@ export function PapicGuestCapture({
   const holdTagChipRef = useRef(false);
   // One-shot shutter motion: 'shot' (photo flash ring) · 'popped' (a clip lands) · 'won' (green ripple) · 'released'.
   const [shutterFx, setShutterFx] = useState('');
-  const [irisShut, setIrisShut] = useState(0);
+  // 📷 The aperture, driven by the finger (owner 14 Dec 2026): the press plays its close → hold → open.
+  const irisRef = useRef<ShutterIrisHandle>(null);
   const [pressing, setPressing] = useState(false);
   const [flashKey, setFlashKey] = useState(0);
   const [flipKey, setFlipKey] = useState(0);
@@ -1309,8 +1311,6 @@ export function PapicGuestCapture({
     const won = challengesRef.current.shot('photo', clientCaptureId);
     holdTagChipRef.current = won;
     playFx(won ? 'won' : 'shot', won ? RISE_MS_STANDARD + MOVE_MS : RISE_MS_STANDARD);
-    // 📷 The aperture closes and springs open (owner 2026-12-05, prototype v11) — it replaced the monogram's bounce.
-    setIrisShut((n) => n + 1);
     setFlashKey(Date.now());
     setThumbPop(Date.now());
     setHintOn(false);
@@ -1683,6 +1683,9 @@ export function PapicGuestCapture({
         return;
       }
       didHoldRef.current = false;
+      // 📷 The press starts the aperture at once (owner 14 Dec 2026): close, hold through the shot, spring open — 500 ms,
+      // all handed to the compositor now, so the busy half-second after the shot never freezes it (shutter-iris.tsx).
+      irisRef.current?.press();
       // 🔒 A live PHOTO challenge holds the camera on photos: a hold is a photo too.
       if (lockedKind === 'photo') return;
       holdTimerRef.current = setTimeout(() => {
@@ -2113,7 +2116,8 @@ export function PapicGuestCapture({
     ...(myShots ?? []).map((sh) => ({ id: sh.id, url: sh.url, media: 'photo' as const })),
   ];
 
-  /* 📷 The Pro dress puts the event's logo on a white shutter; free is the plain shutter. */
+  /* 📷 The Pro dress prints the event's logo on the shutter's aperture blades (whole while it is shut); free keeps the
+     cream blades. One shutter for every event (owner 14 Dec 2026). */
   const shutterLogo = pro && dress?.logo ? dress.logo : null;
   /* 🏆 What dresses the camera: the live (or sealing) challenge's type colour; the shutter's motion. */
   const live = !exhausted ? challenges.armed : null;
@@ -2512,7 +2516,7 @@ export function PapicGuestCapture({
             data-pressing={pressing ? '' : undefined}
             data-holding={pressing && recording ? '' : undefined}
             data-fx={shutterFx || undefined}
-            className={shutterLogo ? 'pc-shutter border-4 border-white' : 'pc-shutter border-4 border-cream/80'}
+            className="pc-shutter border-4 border-cream/80"
             style={{ touchAction: 'manipulation', WebkitUserSelect: 'none', userSelect: 'none', WebkitTouchCallout: 'none' }}
           >
             <span aria-hidden className="pc-fx pc-fx-breathe" />
@@ -2533,20 +2537,11 @@ export function PapicGuestCapture({
                 strokeDashoffset={RING_LEN * (1 - Math.min(recElapsed / clipLimitMs, 1))}
               />
             </svg>
-            {shutterLogo ? (
-              <span className="pc-mono">
-                <span className="flex h-[52px] w-[52px] items-center justify-center overflow-hidden rounded-full bg-white">
-                  <span data-shutter-logo="" className="flex items-center justify-center">
-                    {shutterLogo}
-                  </span>
-                </span>
-              </span>
-            ) : (
-              /* 📷 The free shutter's face in PHOTO mode: an aperture that closes on every shot (owner 2026-12-05, v11). */
-              <span className="pc-mono" aria-hidden>
-                <ShutterIris shut={irisShut} />
-              </span>
-            )}
+            {/* 📷 The shutter's face in PHOTO mode: an aperture that closes on every shot (owner 2026-12-05, v11) — one
+                shutter for every event; a paid event's logo is printed on its blades (owner 14 Dec 2026). */}
+            <span className="pc-mono" aria-hidden>
+              <ShutterIris ref={irisRef} logo={shutterLogo} />
+            </span>
             <span className="pc-dot" aria-hidden>
               {`${Math.round(clipLimitMs / 1000)}s`}
             </span>

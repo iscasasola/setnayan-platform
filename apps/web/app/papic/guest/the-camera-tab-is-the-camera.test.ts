@@ -92,12 +92,15 @@ test('2 · FREE is the plain camera: plain shutter, white corners, no logo — e
   }
 });
 
-test('3 · PRO: the logo on a white shutter, the corners in the theme’s colour', async () => {
+test('3 · PRO: the logo behind the aperture’s glass blades (one shutter for every event), the corners in the theme’s colour', async () => {
   const BRAND = '#7A1F2B';
   const html = await camera({ pro: true, tint: BRAND, logo: LOGO });
   assert.match(html, /data-camera-dress="pro"/);
-  assert.match(html, /data-shutter="pro"[^>]*class="[^"]*border-white/);
-  assert.match(html, /data-shutter-logo=""[^]*data-test-logo/, 'no logo on the shutter');
+  // Owner 14 Dec 2026: the same shutter as a free event, the logo its background under six glass blades — never instead.
+  assert.match(html, /data-shutter="pro"[^>]*class="[^"]*border-cream\/80/);
+  assert.match(html, /data-shutter-iris=""[^]*data-shutter-logo=""[^]*data-test-logo/, 'no logo on the aperture');
+  // The clear logo and its frosted copy in each of the 7 blade pieces (snippet mode is unchanged for now).
+  assert.equal((html.match(/data-test-logo/g) ?? []).length, 8, 'not the clear logo plus its frosted copy in each blade');
   assert.equal((corners(html).match(new RegExp(`border-color:${BRAND}`, 'g')) ?? []).length, 4, 'the corners are not the theme colour');
   const { cameraDressTint } = await import('@/lib/camera-dress');
   assert.equal(cameraDressTint(true, BRAND), BRAND);

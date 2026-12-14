@@ -115,6 +115,17 @@ const SAVED_NOTE_MS = 1000;
 const PAPIC_HINT_STORAGE_KEY = 'papic:camera-hint-seen';
 /** ✕ on the in-camera "add your face" chip is remembered on this phone, per event (owner 13 Dec 2026: it came back every visit). */
 export const faceChipDismissedKey = (eventId: string) => `papic:face-chip-dismissed:${eventId}`;
+/**
+ * 📱 FULL-BLEED (owner 14 Dec 2026): how far the 9:16 box (16:9 sideways) moves from the stage's centre so it is centred
+ * on the clear part between the bars (`--pc-top-h`, `--pc-low-h`), clamped so it never leaves the screen: where the box
+ * is shorter than the screen, its spare strips go under the bars; where it fills the screen, it does not move.
+ */
+function frameShift(sideways: boolean): string {
+  const boxH = sideways ? 'min(100cqh, 100cqw * 9 / 16)' : 'min(100cqh, 100cqw * 16 / 9)';
+  const spare = `(100cqh - ${boxH}) / 2`;
+  return `translateY(clamp(calc(-1 * ${spare}), calc((var(--pc-top-h, 0px) - var(--pc-low-h, 0px)) / 2), calc(${spare})))`;
+}
+
 /** The clip ring around the shutter: 2π · 41. */
 const RING_LEN = 257.6;
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
@@ -791,6 +802,24 @@ export function PapicGuestCapture({
       if (recordingRef.current) stopRecording();
     },
   });
+  // 📱 FULL-BLEED (owner 14 Dec 2026): the bars float over the picture, so the tools on it keep to the part between
+  // them — the bars' real heights (safe areas included) are measured into the stage's --pc-top-h / --pc-low-h.
+  useIsoLayoutEffect(() => {
+    const top = topBarRef.current;
+    const low = controlsRef.current;
+    const stage = top?.parentElement;
+    if (!top || !low || !stage) return;
+    const measure = () => {
+      stage.style.setProperty('--pc-top-h', `${Math.round(top.offsetHeight)}px`);
+      stage.style.setProperty('--pc-low-h', `${Math.round(low.offsetHeight)}px`);
+    };
+    measure();
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
+    ro?.observe(top);
+    ro?.observe(low);
+    return () => ro?.disconnect();
+    // The bars exist only on the camera itself (not the terms card, the face step or a refusal).
+  }, [blocked, accepted, camError, enrolling]);
 
   // ⚡ THE FIRST SHOT IS AS QUICK AS THE REST (owner 13 Dec 2026: "the first photo seems to have the most issues"). Once
   // the viewfinder is live and the page is idle, the cold-start work the first press used to pay runs here: the
@@ -1052,8 +1081,9 @@ export function PapicGuestCapture({
     setThumb(shot.url);
   }, []);
 
-  // 🎯 Tap-to-focus — only where the track reports a focus mode; elsewhere a
-  // tap on the picture does nothing at all (no square that promises focus).
+  // 🎯 Tap-to-focus — only where a tap can change the focus (`canFocus`: the track reports a single-shot or continuous
+  // focus mode — lib/papic-camera-steps.ts `focusPlan`); elsewhere, the iPhone included (WebKit offers a page no focus
+  // control), a tap on the picture does nothing at all (no square that promises focus). A double tap still flips.
   const onViewfinderTap = useCallback(
     (e: RMouseEvent<HTMLDivElement>) => {
       if ((e.target as HTMLElement).closest('button, a, input, label')) return;
@@ -1089,7 +1119,7 @@ export function PapicGuestCapture({
       focusAt(point);
       const key = Date.now();
       setFocusMark({ x: tapX, y: tapY, key });
-      setTimeout(() => setFocusMark((m) => (m?.key === key ? null : m)), 1200);
+      setTimeout(() => setFocusMark((m) => (m?.key === key ? null : m)), 1600);
     },
     [canFocus, ready, switching, tagging, exhausted, crop, mirrored, mode, focusAt, videoRef, flipCamera],
   );
@@ -2241,17 +2271,20 @@ export function PapicGuestCapture({
       data-ending={ending ? '' : undefined}
       data-tagging={tagging ? '' : undefined}
       data-selfie={facing === 'user' ? '' : undefined}
+      data-bleed=""
       className={
         fullScreen
           ? 'pc-cam fixed inset-0 z-30 flex h-[100dvh] flex-col overflow-hidden overscroll-none bg-ink text-cream'
-          : 'pc-cam flex min-h-screen flex-col bg-ink text-cream'
+          : 'pc-cam relative flex min-h-screen flex-col bg-ink text-cream'
       }
     >
       {/* 📱 THE CAMERA PAGE IS EXACTLY THE SCREEN (owner 2026-10-30): a fixed stage the browser sizes, the document held
           still behind it. 📷 Since 2026-12-05 (approved prototype `papic_challenges_fun_2026-12-05_fable.html`) it is the
           iPhone camera's shape: a top bar (✕ · Challenges · settings), the picture, and two rows under it (PHOTO ·
           SNIPPET, then thumbnail · shutter · flip). The picture's frame never changes size — the LIVE banner floats over
-          its top, and every line that comes and goes lives in a fixed slot. */}
+          its top, and every line that comes and goes lives in a fixed slot. 📱 FULL-BLEED (owner 14 Dec 2026): the picture
+          is the whole stage, under the top bar and the rows, which float over it on one translucent bar
+          (papic-challenges.css `[data-bleed]`). */}
       {fullScreen ? <CameraPageLock /> : null}
       <header className={`flex items-center pc-hdr pb-1 pl-[max(0.5rem,var(--sn-safe-l))] pr-[max(0.5rem,var(--sn-safe-r))] pt-[max(0.5rem,env(safe-area-inset-top,0px))]`} ref={topBarRef} data-camera-top="">
         {/* ✕ ONE EXIT, TOP-LEFT — back to the Event Hub tab this was opened from, with the count of shots that landed. */}
@@ -2293,8 +2326,9 @@ export function PapicGuestCapture({
         className={fullScreen ? 'pc-vf' : 'pc-vf min-h-[60dvh]'}
       >
         {/* 📐 THE PICTURE IS THE PHOTO (owner 2026-10-30: "9:16"): one 9:16 box — 16:9 while the phone is held
-            sideways — as large as the space allows, the camera `object-cover` inside it. That is exactly the frame
-            the shutter keeps (`papicFrameCrop`), at 1× and at the digital 2×. */}
+            sideways — as large as the SCREEN allows (full-bleed, owner 14 Dec 2026: the full width of a phone, under
+            the bars), the camera `object-cover` inside it. That is exactly the frame the shutter keeps
+            (`papicFrameCrop`), at 1× and at the digital 2×. */}
         <div className="absolute inset-0 flex items-center justify-center [container-type:size]">
         <div
           ref={frameBoxRef}
@@ -2303,6 +2337,9 @@ export function PapicGuestCapture({
           style={{
             aspectRatio: frameSideways ? '16 / 9' : '9 / 16',
             width: frameSideways ? 'min(100cqw, 100cqh * 16 / 9)' : 'min(100cqw, 100cqh * 9 / 16)',
+            // 📱 Full-bleed: the box is centred on the CLEAR part between the bars, as far as the screen allows — so
+            // its spare strips hide under the bars, not beside them (`frameShift`).
+            transform: frameShift(frameSideways),
           }}
         >
         <video
@@ -2324,9 +2361,6 @@ export function PapicGuestCapture({
           }}
         />
         {grid && !tagging && !exhausted ? <GuestGridLines /> : null}
-        {/* 🔴 LIFT-OFF (owner 14 Dec 2026): a thin red line frames the picture while it records — thicker, beating once a
-            second, in the last three. Every event. */}
-        <span aria-hidden className="pc-recframe" />
         </div>
         </div>
         <span key={flashKey} aria-hidden className="pc-flash" data-on={flashKey ? '' : undefined} />
@@ -2335,6 +2369,10 @@ export function PapicGuestCapture({
           data-camera-tools=""
           className="pointer-events-none absolute inset-0 [&_button]:pointer-events-auto [&_a]:pointer-events-auto"
         >
+        {/* 🔴 LIFT-OFF (owner 14 Dec 2026): a thin red line frames the picture while it records — thicker, beating once a
+            second, in the last three. Every event. Full-bleed: it frames the part of the picture between the bars,
+            the part the guest sees clear. */}
+        <span aria-hidden className="pc-recframe" />
         {/* 🎯 THE FOCUS CORNERS — white, or the theme's colour on a Pro event; the live challenge's colour while one is live. */}
         {!tagging && !exhausted ? (
           <div className="pc-corners">

@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { useCameraThatComesBack } from '@/lib/use-camera-that-comes-back';
 import { openClipSoundTrack, openPapicStream, restWhileHidden } from '@/lib/papic-camera-stream';
+import { canTapToFocus, focusPlan, type FocusSupport } from '@/lib/papic-camera-steps';
 
 // Papic · shared camera controls (client)
 //
@@ -39,8 +40,12 @@ import { openClipSoundTrack, openPapicStream, restWhileHidden } from '@/lib/papi
 // stills (lib/papic-camera-steps.ts). Only the guest camera offers 2×; the seat
 // and supplier cameras keep reading `lensOptions` (0.5 / 1), unchanged.
 //
-// TAP-TO-FOCUS is offered (`canFocus`) only where the track reports a focus
-// mode; `focusAt` asks for a point of interest there. Elsewhere: nothing.
+// TAP-TO-FOCUS is offered (`canFocus`) only where a tap can change the focus —
+// the track reports a `single-shot` or `continuous` focus mode
+// (lib/papic-camera-steps.ts `focusPlan`); `focusAt` asks for that mode, the
+// point (where the browser takes `pointsOfInterest`) and exposure at the same
+// point (where it reports exposure modes). iPhone (WebKit) reports none of them:
+// there nothing is offered — no square that promises a focus it cannot change.
 //
 // KEEPS COOL (owner 2026-12-04, "the phone is overheating when camera is open"):
 // the live view asks for ≤30 fps, and the camera RESTS while the page is hidden
@@ -55,12 +60,9 @@ export type LensFactor = 0.5 | 1 | 2;
 type ZoomCapabilities = MediaTrackCapabilities & {
   zoom?: { min: number; max: number; step?: number };
   focusMode?: string[];
+  exposureMode?: string[];
 };
 type ZoomConstraintSet = MediaTrackConstraintSet & { zoom?: number };
-type FocusConstraintSet = MediaTrackConstraintSet & {
-  pointsOfInterest?: Array<{ x: number; y: number }>;
-  focusMode?: string;
-};
 
 /** Below this the track can render an ultra-wide (~0.5×) field of view. */
 const ULTRAWIDE_ZOOM_CEILING = 0.7;
@@ -96,13 +98,21 @@ function applyZoom(track: MediaStreamTrack, factor: LensFactor): void {
     });
 }
 
-/** Ask the track to focus/expose at a 0–1 point of its own frame. */
-function applyFocus(track: MediaStreamTrack, modes: string[], point: { x: number; y: number }): void {
-  if (modes.length === 0) return;
-  const mode = modes.includes('single-shot') ? 'single-shot' : modes.includes('continuous') ? 'continuous' : undefined;
-  const set: FocusConstraintSet = { pointsOfInterest: [point] };
-  if (mode) set.focusMode = mode;
-  void track.applyConstraints({ advanced: [set as MediaTrackConstraintSet] }).catch(() => {
+/** Does the browser take a `pointsOfInterest` constraint at all? */
+function takesPointsOfInterest(): boolean {
+  try {
+    const sc = navigator.mediaDevices?.getSupportedConstraints?.() as Record<string, unknown> | undefined;
+    return sc?.pointsOfInterest === true;
+  } catch {
+    return false;
+  }
+}
+
+/** Ask the track to focus (and expose) at a 0–1 point of its own frame — only what it reports it can. */
+function applyFocus(track: MediaStreamTrack, support: FocusSupport, point: { x: number; y: number }): void {
+  const plan = focusPlan(support, point);
+  if (!plan) return;
+  void track.applyConstraints({ advanced: [plan as MediaTrackConstraintSet] }).catch(() => {
     /* refused — the camera keeps its own auto-focus */
   });
 }
@@ -126,7 +136,7 @@ export type PapicCamera = {
   /** 2 while 2× is a DIGITAL crop (no track zoom reaches it) — the surface
    *  scales its preview and crops its stills by this. 1 otherwise. */
   crop: 1 | 2;
-  /** The live track reports a focus mode → tap-to-focus is offered. */
+  /** A tap can change this camera's focus (a `single-shot` / `continuous` focus mode) → tap-to-focus is offered. */
   canFocus: boolean;
   /** Ask the camera to focus/expose at a 0–1 point of its own frame. */
   focusAt: (point: { x: number; y: number }) => void;
@@ -203,7 +213,7 @@ export function usePapicCamera({
   // The live track's own zoom range (any range — a 1–8× main camera reaches 2×
   // without reaching 0.5×). Null when the track has no zoom capability.
   const trackZoomRef = useRef<{ min: number; max: number } | null>(null);
-  const focusModesRef = useRef<string[]>([]);
+  const focusRef = useRef<FocusSupport>({ focusModes: [], exposureModes: [], pointsOfInterest: false });
   const wideDeviceIdRef = useRef<string | null>(null);
   // The lens the user wants — applied after a fresh facingMode acquire so a 0.5×
   // request survives a flip-then-zoom on zoom-capable hardware.
@@ -229,8 +239,12 @@ export function usePapicCamera({
       caps?.zoom && typeof caps.zoom.min === 'number' && typeof caps.zoom.max === 'number'
         ? { min: caps.zoom.min, max: caps.zoom.max }
         : null;
-    focusModesRef.current = Array.isArray(caps?.focusMode) ? caps.focusMode : [];
-    setCanFocus(focusModesRef.current.some((m) => m === 'single-shot' || m === 'continuous' || m === 'manual'));
+    focusRef.current = {
+      focusModes: Array.isArray(caps?.focusMode) ? caps.focusMode : [],
+      exposureModes: Array.isArray(caps?.exposureMode) ? caps.exposureMode : [],
+      pointsOfInterest: takesPointsOfInterest(),
+    };
+    setCanFocus(canTapToFocus(focusRef.current));
 
     // The flip target is enumerated on EVERY path. It used to be read only when
     // the track had no sub-1× zoom, so a zoom-capable phone never got a flip.
@@ -342,7 +356,7 @@ export function usePapicCamera({
         void probeLenses(stream, facing).then(() => {
           const point = focusPointRef.current;
           const track = stream.getVideoTracks()[0];
-          if (!cancelled && point && track) applyFocus(track, focusModesRef.current, point);
+          if (!cancelled && point && track) applyFocus(track, focusRef.current, point);
         });
       } catch {
         setCamError(true);
@@ -459,10 +473,9 @@ export function usePapicCamera({
 
   const focusAt = useCallback((point: { x: number; y: number }) => {
     const track = streamRef.current?.getVideoTracks()[0];
-    const modes = focusModesRef.current;
-    if (!track || modes.length === 0) return;
+    if (!track || !canTapToFocus(focusRef.current)) return;
     focusPointRef.current = point;
-    applyFocus(track, modes, point);
+    applyFocus(track, focusRef.current, point);
   }, []);
 
   return {

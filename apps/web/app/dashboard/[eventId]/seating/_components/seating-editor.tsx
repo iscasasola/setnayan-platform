@@ -11173,7 +11173,14 @@ export function SeatingEditor({
     : seatStep === 'room'
       ? [{ key: 'roomsize', label: venueScaled ? `Room size · ${formatCount(venue.width)} × ${formatCount(venue.length)} m` : 'Room size…' }, ...stepParts.filter((o) => o.key !== 'table')]
       : seatStep === 'tables'
-        ? [...stepParts.filter((o) => o.key === 'table'), ...layoutBackOption]
+        ? [
+            ...stepParts.filter((o) => o.key === 'table'),
+            ...layoutBackOption,
+            /* 🧹 Seats from the Tables step too (owner 14 Dec 2026, on his phone in Tables: "how to remove everyone from the
+               seat … where?" — it lived only under People). The same handlers and the same ask as People's Arrange. */
+            { key: 'auto', label: isPending ? 'Arranging…' : 'Auto arrange', group: 'Seats', disabledNote: tables.length === 0 ? 'Add tables first' : undefined },
+            { key: 'clear', label: 'Clear all seats', group: 'Seats', disabledNote: seatedNow === 0 ? 'Nobody is seated' : undefined },
+          ]
         : [
             /* 👥 The people still to seat are under Add in People (drawing #8920): the tray no longer lies on the floor. */
             { key: 'toseat', label: `People to seat · ${formatCount(comingUnseated.length)}`, disabledNote: comingUnseated.length === 0 ? 'Everyone has a seat' : undefined },

@@ -1,6 +1,5 @@
 import 'server-only';
 
-import { readFile } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import satori from '@/lib/satori';
@@ -8,6 +7,7 @@ import sharp, { type OverlayOptions } from 'sharp';
 import { badgeArtFit, badgeArtSrc } from '@/lib/shop-badge-shelf';
 import { sealArtSvgNoYear, sealPrintSvg } from '@/lib/print-seal-art';
 import { verifiedV84Svg } from '@/lib/verified-v84-art';
+import { tierPicture } from '@/lib/print-badge-art';
 import type { AwardArt, AwardShareCard } from '@/lib/shop-awards';
 
 /**
@@ -76,7 +76,7 @@ async function artPng(art: AwardArt): Promise<Buffer> {
   if (art.kind === 'tier') {
     // Placed by its MEASURED box (`badgeArtFit`, as every screen places it): the drawn badge fills the square; the
     // canvas's margin and the soft shadow under it spill into the room around it.
-    const bytes = await readFile(path.join(process.cwd(), 'public', 'badges', 'v84', `${art.family}-${art.tier}.webp`));
+    const bytes = Buffer.from(await tierPicture(badgeArtSrc(art.family, art.tier)));
     const fit = badgeArtFit(badgeArtSrc(art.family, art.tier), ART);
     if (!fit) throw new Error(`no fit for ${art.family}-${art.tier}`);
     const width = Math.round(fit.width);

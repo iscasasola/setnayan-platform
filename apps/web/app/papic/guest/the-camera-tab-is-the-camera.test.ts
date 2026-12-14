@@ -202,7 +202,7 @@ test('8 · the camera’s pieces are where the approved prototype draws them (20
   const flip = src.indexOf('aria-label="Flip the camera"');
   assert.ok(modes > 0 && tag > modes && thumb > tag && shutter > thumb && flip > shutter, 'the rows under the picture are out of order');
   assert.match(src, /\(\['photo', 'snippet'\] as const\)\.map/);
-  assert.match(src, /if \(mode === 'snippet'\) \{[\s\S]{0,400}stopOnUpRef\.current = true;/);
+  assert.match(src, /if \(pressMode === 'snippet'\) \{[\s\S]{0,400}stopOnUpRef\.current = true;/);
   // Tap-to-focus only where the camera reports it can; a double tap flips.
   assert.match(src, /if \(!canFocus \|\| !ready/);
   assert.match(src, /if \(!tagging && !exhausted\) flipCamera\(\);/);

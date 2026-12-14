@@ -87,7 +87,8 @@ export function joinCapRefusal(a: number, b: number): string | null {
 
 // ── Who sits where after a unit's seats change ────────────────────────────────────────────────────────────────────
 
-export type UnitMemberChairs = { tableId: string; chairs: number };
+/** A member's chairs; `walk` = its chair indices in walking order (`unitResizeWalk`), else 0, 1, 2 … */
+export type UnitMemberChairs = { tableId: string; chairs: number; walk?: ReadonlyArray<number> };
 export type UnitSeated = { guest_id: string; table_id: string; seat_number: number | null; locked?: boolean };
 export type UnitSeatPlan = {
   /** Guests already here whose chair changes (another piece of the same table, or a lower chair). */
@@ -135,7 +136,9 @@ export function planUnitSeats(
   const free: Array<{ table_id: string; seat: number }> = [];
   for (const m of members) {
     const set = taken.get(m.tableId)!;
-    for (let i = 0; i < (chairs.get(m.tableId) ?? 0); i++) if (!set.has(i)) free.push({ table_id: m.tableId, seat: i });
+    const cap = chairs.get(m.tableId) ?? 0;
+    const walk = m.walk ?? Array.from({ length: cap }, (_, i) => i);
+    for (const i of walk) if (i >= 0 && i < cap && !set.has(i)) free.push({ table_id: m.tableId, seat: i });
   }
   const moves: UnitSeatPlan['moves'] = [];
   const unseat: string[] = [];
@@ -213,7 +216,14 @@ export function planUnitResize(
   ordered: ReadonlyArray<SetMemberRow & { removed_seats?: number[] | null }>,
   seated: ReadonlyArray<UnitSeated>,
   total: number,
-  opts: { current?: number; sides?: SerpentineSides; newPieces?: number; newcomers?: ReadonlyArray<string> } = {},
+  opts: {
+    current?: number;
+    sides?: SerpentineSides;
+    newPieces?: number;
+    newcomers?: ReadonlyArray<string>;
+    /** Each slot's chairs in walking order (`unitResizeWalk`), so the free chairs are taken from chair 1 on. */
+    walkOf?: (tableId: string, chairs: number, capacity: number, sides: SerpentineSides) => number[];
+  } = {},
 ): UnitResize {
   const kind = unitKindOf(ordered);
   const current = opts.current ?? unitSeats(ordered);
@@ -242,7 +252,11 @@ export function planUnitResize(
     if (!chairs) return { refusedWhy: 'A curved piece seats up to 5. Take a seat off first.' };
     chairs.forEach((c) => slots.push({ tableId: c.table_id, chairs: c.chairs, write: { capacity: c.capacity, removed_seats: c.removed_seats } }));
   }
-  const plan = planUnitSeats(slots, seated, opts.newcomers ?? []);
+  // 🪑 Free chairs in walking order (chair 1 first); one piece left is read as one table, its own order.
+  const kept = slots.filter((x) => x.chairs > 0).length;
+  const walkOf = kept > 1 ? opts.walkOf : undefined;
+  const members = slots.map((x) => (walkOf ? { ...x, walk: walkOf(x.tableId, x.chairs, x.write?.capacity ?? x.chairs, sides) } : x));
+  const plan = planUnitSeats(members, seated, opts.newcomers ?? []);
   if (plan.refusedLocked) return { refusedLocked: true };
   if (plan.unseat.length > 0) {
     const n = plan.unseat.length;

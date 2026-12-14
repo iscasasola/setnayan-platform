@@ -95,7 +95,7 @@ test('4 · read where a seat is shown: Seats › List faces and the guest card',
   // 🪑 S1c: Seats › List is a row per seat — the face speaks it, the row's line shows it ("Seat 4 · placed by you").
   const faces = src('app/dashboard/[eventId]/seating/_components/seat-list.tsx');
   assert.match(faces, /\$\{g\.placed \? `, \$\{g\.placed\}` : ''\}`\}/, 'a seat row\'s face no longer says who placed it');
-  assert.match(faces, /`Seat \$\{formatCount\(where\.seat \+ 1\)\}\$\{g\.placed \? ` · \$\{g\.placed\}` : ''\}`/, 'a seat row\'s line no longer says who placed it');
+  assert.match(faces, /`Seat \$\{formatCount\(where\.n\)\}\$\{g\.placed \? ` · \$\{g\.placed\}` : ''\}`/, 'a seat row\'s line no longer says who placed it');
   const data = src('app/dashboard/[eventId]/guests/_components/guest-card-data.ts');
   // 22 Nov 2026: the card also reads the chair (`seat_number`, "Entourage · Seat 2" — drawing v4 § 3).
   assert.match(data, /\.select\('table_id, seat_number, placed_by, placed_at, event_tables\(table_label\)'\)/);

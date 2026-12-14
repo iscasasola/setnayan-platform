@@ -41,7 +41,7 @@ test('1 · on 2D, Find lights the SEAT, not only the table — two pulses, then 
 test('2 · a pill "Name · Table · Seat N" — its tap opens their table', () => {
   const pill = ED.slice(ED.indexOf('const foundPill ='), ED.indexOf('const foundPill =') + 900);
   assert.match(pill, /label=\{`\$\{foundGuest\.name\} · \$\{tableLabelById\.get\(foundGuest\.seated_table_id\)/, 'the pill does not say name · table');
-  assert.match(pill, /\$\{foundChair >= 0 \? ` · Seat \$\{formatCount\(foundChair \+ 1\)\}` : ''\}/, 'the pill’s seat is not the drawn chair');
+  assert.match(pill, /\$\{foundChair >= 0 \? ` · Seat \$\{formatCount\(\(chairNo\(foundGuest\.seated_table_id!, foundChair\) \?\? foundChair\) \+ 1\)\}` : ''\}/, 'the pill’s seat is not the drawn chair’s number on its table (`chairNo`, the walking order)');
   assert.match(ED, /return occupantsFor\(t\)\.findIndex\(\(x\) => x\?\.guest_id === foundGuest\.guest_id\);/, 'the pill reads a stored seat, not the chair the plan draws');
   assert.match(pill, /onClick=\{openFoundTable\}/);
   const open = ED.slice(ED.indexOf('const openFoundTable = '), ED.indexOf('const foundPill ='));

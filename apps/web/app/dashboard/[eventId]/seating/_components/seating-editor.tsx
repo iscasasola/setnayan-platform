@@ -257,6 +257,7 @@ import { layoutBackAskWords, type LayoutBackAnswer, type LayoutBackAsk, type Lay
 import { newTunnelOverlap, tunnelDragTo, tunnelOnTunnel } from '@/lib/seat-plan-engine/tunnels-stand-apart';
 import { nearestPick, nextPickUnder, PICK_AGAIN_PX, pickStackAt, splitPick, stackPlace, type PickBox } from '@/lib/seat-plan-engine/pick-under';
 import { unitSeats } from '@/lib/seat-plan-engine/sets';
+import { unitChairs, type UnitChair } from '@/lib/seat-plan-engine/chair-order';
 import { resolveRoleSet, type RoleSet } from '@/lib/role-sets';
 import {
   roleSeatingChoice,
@@ -1836,16 +1837,28 @@ export function SeatingEditor({
   // count + dominant colour the same way occupantsFor does for a single table.
   const unitOcc = (u: TableDisplayUnit): (SeatingGuest | null)[] =>
     u.members.flatMap((m) => occupantsFor(m));
-  // First member of a unit with an open, non-removed chair — so "Seat here" on a
-  // joined unit overflows into the next table. null when the whole unit is full.
+  /* 🪑 A UNIT'S CHAIRS IN WALKING ORDER — THE ONE READER (`unitChairs`, lib/seat-plan-engine/chair-order.ts; owner 14 Dec
+     2026 on serpentine 1A: *"That is seat number 1 but it is located at the center"*). Chair n on the open table, "Seat a
+     guest in chair n", the list's seat numbers, the move words and the guest card all read it, never the members' stored
+     order: a serpentine end to end, each piece from the end the walk enters it. Where each piece stands now, in metres. */
+  const unitChairsOf = (u: TableDisplayUnit): UnitChair<EventTableRow>[] => unitChairs(u.members, metrePoseOf);
+  /** A chair's number on its whole table, from 0 (`seatWords` says it +1); null for a chair the table doesn't offer. */
+  const chairNo = (tableId: string, seat: number): number | null => {
+    const u = displayUnits.find((x) => x.members.some((m) => m.table_id === tableId));
+    if (!u) return null;
+    const i = unitChairsOf(u).findIndex((c) => c.table.table_id === tableId && c.seat === seat);
+    return i >= 0 ? i : null;
+  };
+  /** Each chair of a unit, in walking order, with who sits there (`occupantsFor`, read once a piece). */
+  const unitChairsSat = (u: TableDisplayUnit): Array<UnitChair<EventTableRow> & { guest: SeatingGuest | null }> => {
+    const occ = new Map(u.members.map((m) => [m.table_id, occupantsFor(m)] as const));
+    return unitChairsOf(u).map((c) => ({ ...c, guest: occ.get(c.table.table_id)?.[c.seat] ?? null }));
+  };
+  // The unit's first open chair in walking order — so "Seat here" on a joined unit fills it from chair 1 on and
+  // overflows into the next piece. null when the whole unit is full.
   const firstFreeSeat = (u: TableDisplayUnit): { tableId: string; seat: number } | null => {
-    for (const m of u.members) {
-      const removed = removedSeatSet(m.removed_seats, m.capacity);
-      const occ = occupantsFor(m);
-      const seat = occ.findIndex((g, i) => g === null && !removed.has(i));
-      if (seat >= 0) return { tableId: m.table_id, seat };
-    }
-    return null;
+    const c = unitChairsSat(u).find((x) => x.guest === null);
+    return c ? { tableId: c.table.table_id, seat: c.seat } : null;
   };
   // Tapping a unit row highlights its lead; light up every member of that link
   // group on the canvas so the whole joined unit reads as one (mirrors dragGroup).
@@ -1909,7 +1922,7 @@ export function SeatingEditor({
     if (!tableId) return 'To seat';
     const t = tables.find((x) => x.table_id === tableId);
     const name = t ? nameOf(t) : 'A table';
-    return seat !== null && seat !== undefined ? `${name}, seat ${formatCount(seat + 1)}` : name;
+    return seat !== null && seat !== undefined ? `${name}, seat ${formatCount((chairNo(tableId, seat) ?? seat) + 1)}` : name;
   };
   const guestName = (id: string): string => guestsById.get(id)?.name ?? 'A guest';
 
@@ -7854,19 +7867,8 @@ export function SeatingEditor({
      the open table stays up, so the next chair is one more tap. Refused (someone else holds the plan) → the shipped
      "edit first" words, and nothing waits. */
   const [pendingSeat, setPendingSeat] = useState<{ tableId: string; guestId: string; seat: number } | null>(null);
-  const chairAt = (u: TableDisplayUnit, n: number): { table: EventTableRow; seat: number } | null => {
-    let k = 0;
-    for (const m of u.members) {
-      const removed = removedSeatSet(m.removed_seats, m.capacity);
-      const occ = occupantsFor(m);
-      for (let i = 0; i < occ.length; i++) {
-        if (removed.has(i)) continue;
-        k += 1;
-        if (k === n) return { table: m, seat: i };
-      }
-    }
-    return null;
-  };
+  /** Chair n of a unit (from 1), in walking order — the ONE chair order (`unitChairsOf`). */
+  const chairAt = (u: TableDisplayUnit, n: number): { table: EventTableRow; seat: number } | null => unitChairsOf(u)[n - 1] ?? null;
   const seatFromOpenTable = (unitKey: string, n: number, guestId: string) => {
     const u = displayUnits.find((x) => x.key === unitKey);
     const at = u ? chairAt(u, n) : null;
@@ -10320,11 +10322,8 @@ export function SeatingEditor({
         ),
       ]
     : [];
-  const freeChairsOf = (u: TableDisplayUnit) =>
-    u.members.flatMap((m) => {
-      const removed = removedSeatSet(m.removed_seats, m.capacity);
-      return occupantsFor(m).flatMap((g, i) => (g === null && !removed.has(i) ? [{ tableId: m.table_id, seat: i }] : []));
-    });
+  /** A unit's free chairs in walking order, chair 1 first (`unitChairsSat`, the ONE chair order). */
+  const freeChairsOf = (u: TableDisplayUnit) => unitChairsSat(u).flatMap((c) => (c.guest === null ? [{ tableId: c.table.table_id, seat: c.seat }] : []));
   /** 🪑 Seat a party (its lead first) at a unit's free chairs — ONE change in the waiting list (owner 10 Dec 2026), sent on
    *  Done as one write per table the party lands at (`along`), so a refusal never moves a +1 without them. False when
    *  there is no chair. The move sheet, a table made for someone and a grown serpentine all queue through this. */
@@ -10728,6 +10727,7 @@ export function SeatingEditor({
       tables: tableMap,
       keepApart,
       tierLabel: (t) => roleSet.tierLabels[t],
+      chairNo,
     });
   };
   const doAskedMove = () => {
@@ -10744,7 +10744,7 @@ export function SeatingEditor({
     else seatGuestHere(target, mover.guest_id, ask.seat ?? undefined);
     for (const x of along) seatGuestHere(target, x.guestId, x.seat);
     setMoveNote({
-      text: seatMoveDoneWords(ask.a, moveGuestOf(mover), other ? moveGuestOf(other) : null, nameOf(target), ask.seat, along.map((x) => guestsById.get(x.guestId)?.name ?? '')),
+      text: seatMoveDoneWords(ask.a, moveGuestOf(mover), other ? moveGuestOf(other) : null, nameOf(target), ask.seat === null ? null : chairNo(target.table_id, ask.seat) ?? ask.seat, along.map((x) => guestsById.get(x.guestId)?.name ?? '')),
       undo: null,
     });
   };
@@ -10970,10 +10970,8 @@ export function SeatingEditor({
      in seat order, "8 of 10 seats" counted from those rows — never typed. */
   const faceUnits: SeatListUnit[] = inGuests
     ? displayUnits.map((u) => {
-        const seats = u.members.flatMap((m) => {
-          const removed = removedSeatSet(m.removed_seats, m.capacity);
-          return occupantsFor(m).flatMap((g, i) => (removed.has(i) ? [] : [{ tableId: m.table_id, seat: i, guest: g ? faceOf(g) : null }]));
-        });
+        // 🪑 In walking order, each row with its number on the whole table (`unitChairsSat`, the ONE chair order).
+        const seats = unitChairsSat(u).map((c, i) => ({ tableId: c.table.table_id, seat: c.seat, n: i + 1, guest: c.guest ? faceOf(c.guest) : null }));
         // The name the table SHOWS (`nameOf`, its auto name) — the side list and 2D say "Barkada", so its card and sheet do
         // too, not the stored "Table 2" (walkthrough PR #8695, 3 Dec). A joined set keeps its set's name.
         return { key: u.key, label: u.members.length > 1 ? u.label : nameOf(u.lead), seated: seats.filter((x) => x.guest).length, capacity: seats.length, seats, vip: u.members.some((m) => m.is_vip === true), kindLine: tableKindCardLine(u.lead) };
@@ -11076,7 +11074,7 @@ export function SeatingEditor({
     const t = tables.find((x) => x.table_id === tableId);
     if (!a || !t) return;
     const along = alongIds.map((id) => guestsById.get(id)).filter((x): x is SeatingGuest => Boolean(x));
-    setMoveNote({ text: seatMoveDoneWords(a, moveGuestOf(mover), other ? moveGuestOf(other) : null, nameOf(t), seat, along.map((x) => x.name)), undo: null });
+    setMoveNote({ text: seatMoveDoneWords(a, moveGuestOf(mover), other ? moveGuestOf(other) : null, nameOf(t), chairNo(t.table_id, seat) ?? seat, along.map((x) => x.name)), undo: null });
   };
   /* ✋ A FACE (OR A GROUP) LET GO ON THE FLOOR — the tray under the 2D floor on a phone (`seat-face-tray.tsx`, owner
      2026-11-16 "Yes, phone too"). A chair → that chair; only a table (zoomed out, or a group) → its first free chair /
@@ -11287,7 +11285,7 @@ export function SeatingEditor({
     if (!t) return null;
     return (
       <SeatPickMenu
-        label={`Add a guest to ${nameOf(t)}, seat ${seat + 1}`}
+        label={`Add a guest to ${nameOf(t)}, seat ${(chairNo(tableId, seat) ?? seat) + 1}`}
         value={null}
         buttonText="Add"
         options={
@@ -11392,7 +11390,7 @@ export function SeatingEditor({
         ) : blankAt && blankTable ? (
           <>
             <span className="min-w-0 flex-1 truncate text-[13.5px] text-ink">
-              {nameOf(blankTable)} · seat {blankAt.seat + 1}
+              {nameOf(blankTable)} · seat {(chairNo(blankTable.table_id, blankAt.seat) ?? blankAt.seat) + 1}
             </span>
             <SeatGuestPick
               label="Pick a guest"
@@ -11624,13 +11622,17 @@ export function SeatingEditor({
       canEdit,
       tables: tables.map((t) => ({ tableId: t.table_id, label: nameOf(t) })),
       tableOf: (id) => byId.get(id)?.seated_table_id ?? null,
-      seatOf: (id) => byId.get(id)?.seat_number ?? null,
+      // 🪑 The chair's number on its whole table (`chairNo`, walking order), as the plan says it.
+      seatOf: (id) => {
+        const g = byId.get(id);
+        return g?.seated_table_id && g.seat_number !== null && g.seat_number !== undefined ? chairNo(g.seated_table_id, g.seat_number) ?? g.seat_number : null;
+      },
       priorityOf: (id) => byId.get(id)?.seating_priority ?? null,
       moveTo: (id, t) => cardPlanRef.current.move(id, t),
       setPriority: (id, v) => cardPlanRef.current.priority(id, v),
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the seats, the tables and the edit are what it reads
-  }, [cardPlanOn, guests, tables, canEdit, shownNames]);
+  }, [cardPlanOn, guests, tables, canEdit, shownNames, positions]);
   useEffect(() => (cardPlanOn ? () => setSeatCardPlan(null) : undefined), [cardPlanOn]);
   /* 🏷 "Open seating at this guest's table" — a Guests row's Table tag, or the guest card's Seat line (`lens.seatAt`). A
      guest with no seat: the first table where their party fits, and one line that says to tap them. */
@@ -11686,11 +11688,8 @@ export function SeatingEditor({
      The bar's title opens every table; ▾ opens ONE of them (owner, 11 Dec: *"we must not allow multiple rows expanded.
      Just keep 1 so it will not be graphic intensive."*) — one `openTableKey`, so opening B closes A by construction.
      🔒 lib/one-open-table-one-3d.test.ts */
-  const chairsOf = (u: TableDisplayUnit) =>
-    u.members.flatMap((m) => {
-      const removed = removedSeatSet(m.removed_seats, m.capacity);
-      return occupantsFor(m).filter((_, i) => !removed.has(i));
-    });
+  /** Who sits in each chair of a unit, chair 1 first, in walking order (`unitChairsSat`). */
+  const chairsOf = (u: TableDisplayUnit) => unitChairsSat(u).map((c) => c.guest);
   const pickerRows: PickerRow[] =
     tablePickerOpen
       ? displayUnits.map((u) => {
@@ -12471,7 +12470,7 @@ export function SeatingEditor({
         <ActionButton
           tone="neutral"
           icon={Armchair}
-          label={`${foundGuest.name} · ${tableLabelById.get(foundGuest.seated_table_id) ?? 'Their table'}${foundChair >= 0 ? ` · Seat ${formatCount(foundChair + 1)}` : ''}`}
+          label={`${foundGuest.name} · ${tableLabelById.get(foundGuest.seated_table_id) ?? 'Their table'}${foundChair >= 0 ? ` · Seat ${formatCount((chairNo(foundGuest.seated_table_id!, foundChair) ?? foundChair) + 1)}` : ''}`}
           name={`Open ${foundGuest.name}’s table`}
           onClick={openFoundTable}
         />

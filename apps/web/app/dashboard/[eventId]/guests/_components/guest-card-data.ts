@@ -1,5 +1,6 @@
 import 'server-only';
 import { seatPlacedBy } from '@/lib/seat-why';
+import { readChairNumbering } from '@/lib/chair-numbers.server';
 import { getCurrentUser } from '@/lib/auth';
 import { eventRowOnce } from '@/lib/event-row-once';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -271,6 +272,9 @@ export async function loadGuestCard(
   */
   // 🍽 Leaves with the reads below, awaited at the end — it needs no other answer.
   const notCountedRead = readGuestNotCounted(supabase, eventId, guestId).catch(() => null);
+  // 🪑 The chair's number on its whole table, in walking order (`readChairNumbering`, the plan's own reader): a
+  // serpentine's pieces are numbered end to end. Awaited with the seat below; a refused read shows the table alone.
+  const chairsRead = readChairNumbering(supabase, eventId).catch(() => null);
   const [
     stored,
     profileNames,
@@ -395,6 +399,7 @@ export async function loadGuestCard(
   // ⚠ A SEATED GUEST READS AS UNSEATED. `seatedAt` falls to null on a refused read,
   // ⚠ so a guest the couple placed at a table shows no seat at all — and seating is
   // ⚠ some of the most laborious work in the product.
+  const chairs = await chairsRead;
   if (seatRowError) {
     logQueryError('loadGuestCard.seatRow', seatRowError, { eventId, guestId }, 'graceful_degrade');
   }
@@ -672,7 +677,7 @@ export async function loadGuestCard(
     initialInvited,
     inviteChapters: inviteChapterRead,
     seatedAt,
-    seatNumber: seatedAt && typeof seatRow?.seat_number === 'number' ? seatRow.seat_number : null,
+    seatNumber: seatedAt && typeof seatRow?.seat_number === 'number' ? chairs?.of(seatRow.table_id as string, seatRow.seat_number) ?? null : null,
     seatUnread: Boolean(seatRowError),
     customGroups,
     recordedAt: formatRecordedAt(guest.rsvp_responded_at),

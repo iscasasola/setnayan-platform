@@ -15,6 +15,8 @@
  * `app/papic/guest/_components/save-to-photos.tsx`. 🔒 lib/papic-save-to-photos.test.ts.
  */
 
+import { formatCount } from './format-number';
+
 /** Files handed to the share sheet in one tap. */
 export const SAVE_BATCH_FILES = 20;
 /** Bytes handed to the share sheet in one tap (a single larger file still goes alone). */
@@ -76,7 +78,7 @@ export function servedSourceOf(served: string | null | undefined, shown: string 
 /** The button's word: the first batch, the next, or a retry after a failure. */
 export function saveButtonLabel(state: { failed: boolean; savedSome: boolean; nextCount: number }): string {
   if (state.failed) return 'Try again';
-  if (state.savedSome && state.nextCount > 0) return `Save next ${state.nextCount}`;
+  if (state.savedSome && state.nextCount > 0) return `Save next ${formatCount(state.nextCount)}`;
   return 'Save to Photos';
 }
 

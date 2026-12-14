@@ -163,7 +163,8 @@ test('4 · the Save button waits as a button, and a failure says so in the plain
   assert.match(action, /waiting=\{state\.k === 'working'\}/, 'Preparing… is not a waiting button');
   assert.match(action, /state\.k === 'error' \? \([\s\S]{0,200}role="alert"[\s\S]{0,200}\{state\.message\}/, 'an error is not said');
   assert.match(action, /'Tap to save'/);
-  assert.match(action, /state\.via === 'share' \? 'Saved\.' : 'Sent to your downloads\.'/);
+  assert.match(action, /\{savedWords\(state\.via\)\}/);
+  assert.match(src, /via === 'share' \? 'Saved\.' : via === 'desktop' \? 'Saved to Downloads\.' : 'Sent to your downloads\.'/);
   assert.doesNotMatch(action, /button-primary|button-secondary|bg-|text-terracotta|text-mulberry/, 'the action branch writes a look of its own');
   /* One click handler for both looks: the fetch → share / download is not copied. */
   assert.equal((src.match(/printFetch\(href/g) ?? []).length, 1);

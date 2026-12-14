@@ -9,6 +9,7 @@
 // Downloads). Feature-detected per-file via navigator.canShare({ files }).
 
 import { storeZip, ZipTooLargeError } from './store-zip';
+import { saveInDesktopApp, savesThroughDesktopApp } from './desktop-save';
 
 /** True when the browser can share an actual file (→ native "Save to Photos"). */
 export function canShareFiles(): boolean {
@@ -153,9 +154,12 @@ export type SaveFileResult = 'shared' | 'dismissed' | 'downloaded' | 'expired' |
  * file name exactly as given — the phone's SHARE SHEET on a touch device that can share it (Save to Files / Save
  * Video / open in another app; the app's web view has no Downloads folder, so a blob `<a download>` there saves
  * nothing), a plain download on a computer. Same choice as `usePrintSave` (print-save-button.tsx). Never throws.
+ * In the desktop app the file goes through the app's own `save_download` (lib/desktop-save.ts): its web view saves
+ * nothing from a blob `<a download>`, so `downloaded` there is only said once Rust has written the file.
  */
 export async function saveFileToDevice(file: File): Promise<SaveFileResult> {
   try {
+    if (savesThroughDesktopApp()) return (await saveInDesktopApp(file)).ok ? 'downloaded' : 'failed';
     const touch = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
     if (touch && canShareFiles() && navigator.canShare({ files: [file] })) {
       try {

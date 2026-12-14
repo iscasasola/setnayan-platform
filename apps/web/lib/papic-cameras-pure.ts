@@ -154,6 +154,9 @@ export const PAPIC_CLIP_COST_MIN = 2;
  * 3-second clip. Rounding down would make 2.9s cost the same as 2.0s and put a
  * real cliff at the band edge for anyone watching the counter.
  */
+/** How far past a second mark a clip's measured length may run and still bill as that mark. */
+export const PAPIC_CLIP_MEASURE_GRACE_MS = 250;
+
 export function papicSnippetCost(durationMs: number | null | undefined): number {
   if (
     typeof durationMs !== 'number' ||
@@ -162,7 +165,10 @@ export function papicSnippetCost(durationMs: number | null | undefined): number 
   ) {
     return PAPIC_SNIPPET_COST_MAX;
   }
-  const seconds = Math.ceil(durationMs / 1000);
+  // A clip stopped AT a second mark measures a few ms past it (the recorder hands back its length after the stop),
+  // so a 3 s Snippet — the camera's floor (lib/papic-snippet-take MIN_CLIP_MS, owner 14 Dec 2026) — would bill as 4 s.
+  // The first PAPIC_CLIP_MEASURE_GRACE_MS past a mark count as that mark.
+  const seconds = Math.max(1, Math.ceil((durationMs - PAPIC_CLIP_MEASURE_GRACE_MS) / 1000));
   for (const band of PAPIC_CLIP_COST_BANDS) {
     if (seconds <= band.maxSeconds) return band.points;
   }

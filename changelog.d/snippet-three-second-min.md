@@ -13,3 +13,5 @@ Owner ruling, 14 Dec 2026: "Do not allow stop button until 3 seconds, or when pr
 - **Tests.** `app/papic/guest/a-snippet-press-records.test.ts` pins the 3 s floor, the held early stop and the arc. `the-camera-tab-is-the-camera.test.ts` and `lib/papic-camera-stream.test.ts` follow the new stop timer and `onRest` call.
 
 SPEC IMPACT: The minimum Papic Snippet clip length went from 1 s to 3 s (owner ruling 14 Dec 2026, "continue up to 3 seconds"). An early stop records on to 3 s instead of stopping sooner, and a minimum clip now bills 5 credits. This needs a row in the corpus DECISION_LOG.
+
+Billing: a clip's measured length may run up to 250 ms (`PAPIC_CLIP_MEASURE_GRACE_MS`) past a second mark and still bill as that mark, so the 3 s floor clip bills in the 3-second band, not the 6-second one. Bands and points unchanged.

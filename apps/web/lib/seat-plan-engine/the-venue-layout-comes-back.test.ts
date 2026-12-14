@@ -435,7 +435,7 @@ test('9 · the wiring: no new action, the lock first, nobody unseated unnamed, t
   const ed = stripComments(read('app/dashboard/[eventId]/seating/_components/seating-editor.tsx'));
   assert.doesNotMatch(ed, /from '\.\.\/actions'/, 'the editor imports no action');
   assert.match(ed, /const layoutBackOption: PickOption\[\] =\s*venueHall && tables\.length > 0 && !isVenue \? \[\{ key: LAYOUT_BACK_KEY, label: 'Put the venue’s layout back'/);
-  assert.match(ed, /\? \[\.\.\.stepParts\.filter\(\(o\) => o\.key === 'table'\), \.\.\.layoutBackOption\]/, 'the Tables step’s second line');
+  assert.match(ed, /\? \[\.\.\.stepParts\.filter\(\(o\) => o\.key === 'table'\), \.\.\.layoutBackOption, \.\.\.tableStepSeats\]/, 'the Tables step’s second line (then its seats: Auto arrange · Clear all seats)');
   assert.match(ed, /if \(k === LAYOUT_BACK_KEY\) return putLayoutBack\(\);/);
   const put = ed.slice(ed.indexOf('const putLayoutBack = '), ed.indexOf('const undoLayoutBack = '));
   assert.match(put, /fd\.set\('from_hall', '1'\);\s*fd\.set\('layout_back', 'put'\);\s*fd\.set\('unseat_ok', JSON\.stringify\(unseatOk\)\);/);

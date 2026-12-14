@@ -106,7 +106,7 @@ function loadSvg(svg: string): Promise<HTMLImageElement | null> {
   return p;
 }
 
-function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
+function roundRect(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
   ctx.beginPath();
   ctx.moveTo(x + r, y);
   ctx.arcTo(x + w, y, x + w, y + h, r);
@@ -116,21 +116,28 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
   ctx.closePath();
 }
 
+/** Which art a mark draws: its own SVG, its lettered text, or (neither, or the SVG would not load) the Setnayan mark. */
+export function markArtSvg(mark: PapicMark): string | null {
+  if (mark.kind === 'monogram' && mark.svg) return mark.svg;
+  if (mark.kind === 'monogram' && mark.text) return null;
+  return SETNAYAN_MARK_SVG;
+}
+
+/** A 2D context on the page (`<canvas>`) or in a worker (`OffscreenCanvas`) — the painter needs only these. */
+type MarkCtx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+
 /**
- * Burn the mark into a COPY's canvas (browser only). Best-effort: a mark that
- * cannot be drawn never costs the shot its copy.
+ * Draw the chip and its art. `art` is the mark's picture already decoded (an `<img>` of the SVG on the page, an
+ * ImageBitmap of the same picture in the copy-maker worker, `lib/papic-upload/pieces.worker.ts`), or null for a
+ * lettered monogram. The ONE drawing both places use.
  */
-export async function paintMark(ctx: CanvasRenderingContext2D, w: number, h: number, mark: PapicMark): Promise<void> {
+export function paintMarkArt(ctx: MarkCtx, w: number, h: number, mark: PapicMark, art: { src: CanvasImageSource; w: number; h: number } | null): void {
   try {
-    let img: HTMLImageElement | null = null;
-    let text: string | null = null;
-    if (mark.kind === 'monogram' && mark.svg) img = await loadSvg(mark.svg);
-    else if (mark.kind === 'monogram' && mark.text) text = mark.text;
-    if (!img && !text) img = await loadSvg(SETNAYAN_MARK_SVG);
-    if (!img && !text) return;
+    const text = !art && mark.kind === 'monogram' && mark.text ? mark.text : null;
+    if (!art && !text) return;
 
     const fontFor = (px: number) => `italic 600 ${px}px Georgia, "Times New Roman", serif`;
-    let aspect = img && img.naturalWidth && img.naturalHeight ? img.naturalWidth / img.naturalHeight : 1;
+    let aspect = art && art.w && art.h ? art.w / art.h : 1;
     if (text) {
       const probe = markBox(w, h, 1);
       const px = probe.h - probe.pad * 2;
@@ -151,8 +158,8 @@ export async function paintMark(ctx: CanvasRenderingContext2D, w: number, h: num
     const ay = box.y + box.pad;
     const aw = box.w - box.pad * 2;
     const ah = box.h - box.pad * 2;
-    if (img) {
-      ctx.drawImage(img, ax, ay, aw, ah);
+    if (art) {
+      ctx.drawImage(art.src, ax, ay, aw, ah);
     } else if (text) {
       ctx.font = fontFor(ah);
       ctx.fillStyle = (mark.kind === 'monogram' && mark.ink) || '#3a2f2a';
@@ -161,6 +168,57 @@ export async function paintMark(ctx: CanvasRenderingContext2D, w: number, h: num
       ctx.fillText(text, ax + aw / 2, ay + ah / 2);
     }
     ctx.restore();
+  } catch {
+    /* never cost the copy */
+  }
+}
+
+/** The mark's picture as the page decodes it — the SVG `<img>`, falling back to the Setnayan mark — or null for text. */
+async function markArt(mark: PapicMark): Promise<HTMLImageElement | null> {
+  const svg = markArtSvg(mark);
+  if (svg === null) return null;
+  return (await loadSvg(svg)) ?? (svg === SETNAYAN_MARK_SVG ? null : await loadSvg(SETNAYAN_MARK_SVG));
+}
+
+const bitmapCache = new Map<string, Promise<ImageBitmap | null>>();
+/**
+ * The mark's picture as an ImageBitmap, for the copy-maker worker (a worker cannot decode an SVG). Drawn once per
+ * mark at the picture's own size; null for a lettered monogram, or when this browser cannot make one.
+ */
+export function markArtBitmap(mark: PapicMark): Promise<ImageBitmap | null> {
+  const key = markArtSvg(mark) ?? '';
+  if (!key) return Promise.resolve(null);
+  let p = bitmapCache.get(key);
+  if (!p) {
+    p = (async () => {
+      try {
+        const img = await markArt(mark);
+        if (!img || !img.naturalWidth || !img.naturalHeight || typeof createImageBitmap !== 'function') return null;
+        const c = document.createElement('canvas');
+        c.width = img.naturalWidth;
+        c.height = img.naturalHeight;
+        c.getContext('2d')?.drawImage(img, 0, 0);
+        const bmp = await createImageBitmap(c);
+        c.width = 0;
+        c.height = 0;
+        return bmp;
+      } catch {
+        return null;
+      }
+    })();
+    bitmapCache.set(key, p);
+  }
+  return p;
+}
+
+/**
+ * Burn the mark into a COPY's canvas (browser only). Best-effort: a mark that
+ * cannot be drawn never costs the shot its copy.
+ */
+export async function paintMark(ctx: CanvasRenderingContext2D, w: number, h: number, mark: PapicMark): Promise<void> {
+  try {
+    const img = await markArt(mark);
+    paintMarkArt(ctx, w, h, mark, img ? { src: img, w: img.naturalWidth, h: img.naturalHeight } : null);
   } catch {
     /* never cost the copy */
   }

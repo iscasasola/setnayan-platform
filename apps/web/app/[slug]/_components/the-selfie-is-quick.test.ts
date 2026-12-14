@@ -51,7 +51,8 @@ test('the oval is the size of a face held at arm’s length', () => {
 });
 
 test('both Papic cameras load face-api while they open on a mode_a event', () => {
-  const warm = /useEffect\(\(\) => \{\s*if \(faceMode !== 'mode_a'\) return;\s*void import\('@\/lib\/face-embed'\)\.then\(\(m\) => m\.warmFaceEmbed\(\)\)\.catch\(\(\) => \{\}\);\s*\}, \[faceMode\]\);/;
+  // 🧵 The guest camera loads face-api in its FACE WORKER (14 Dec 2026: off the camera's thread — lib/face-embed.ts).
+  const warm = /useEffect\(\(\) => \{\s*if \(faceMode !== 'mode_a'\) return;\s*void import\('@\/lib\/face-embed'\)\.then\(\(m\) => m\.warmFaceEmbedOffThread\(\)\)\.catch\(\(\) => \{\}\);\s*\}, \[faceMode\]\);/;
   assert.match(GUEST, warm, 'the guest camera’s first photo waits for the models');
   assert.match(SEAT_PAGE, /<PapicGuestCapture\b[\s\S]{0,1600}faceMode=\{faceMode\}/, 'the seat camera is not the one camera with its event’s face mode — its first photo waits for the models');
 });

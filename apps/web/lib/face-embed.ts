@@ -104,28 +104,115 @@ export function warmFaceEmbed(): void {
   void getFaceApi();
 }
 
+// ── 🧵 THE FACE PASS OFF THE PAGE'S THREAD (live fault 14 Dec 2026, the owner's iPhone: after the first photo every
+// button stopped answering for a moment). The Papic camera reads its clean copies in a Web Worker
+// (lib/face-embed.worker.ts): the same face-api.js and weights, the same calls, the same numbers — only the thread
+// changes. Measured on a 4×-throttled laptop, the page-thread pass was ONE task of 2–5 s (the first read builds the
+// landmark and recognition nets' WebGL programs). Enrollment (`embedSingleFace`) and the other cameras still read on
+// the page. A browser whose worker cannot read (no OffscreenCanvas, the script refused) answers `unsupported`, and the
+// caller falls back to the page (lib/papic-upload/prepare.ts `faceVectorsFrom`, which then waits for a quiet page).
+
+type FaceWorkerReplyLike = {
+  id: number;
+  ok: boolean;
+  unsupported?: boolean;
+  backend?: string;
+  vectors?: number[][];
+  subjectCenter?: { x: number; y: number } | null;
+};
+
+let faceWorker: Worker | null | undefined;
+/** The worker loaded the reader (true), could not (false), or has not answered yet (null). */
+let faceWorkerReady: Promise<boolean> | null = null;
+let faceWorkerSeq = 0;
+const faceWorkerWaiting = new Map<number, (r: FaceWorkerReplyLike) => void>();
+
+function askFaceWorker(w: Worker, msg: Record<string, unknown>): Promise<FaceWorkerReplyLike> {
+  const id = ++faceWorkerSeq;
+  return new Promise((resolve) => {
+    faceWorkerWaiting.set(id, resolve);
+    w.postMessage({ ...msg, id });
+  });
+}
+
+/** Start the face worker and have it load face-api.js + the weights. Resolves false when it cannot read here. */
+function faceWorkerLoaded(): Promise<boolean> {
+  if (faceWorkerReady) return faceWorkerReady;
+  const url = process.env.NEXT_PUBLIC_FACE_MODEL_URL;
+  if (!url || typeof window === 'undefined' || typeof Worker === 'undefined') return Promise.resolve(false);
+  if (faceWorker === undefined) {
+    try {
+      faceWorker = new Worker(new URL('./face-embed.worker.ts', import.meta.url));
+      faceWorker.onmessage = (e: MessageEvent<FaceWorkerReplyLike>) => {
+        const done = faceWorkerWaiting.get(e.data.id);
+        faceWorkerWaiting.delete(e.data.id);
+        done?.(e.data);
+      };
+      faceWorker.onerror = () => {
+        faceWorker = null;
+        faceWorkerReady = Promise.resolve(false);
+        for (const [, done] of faceWorkerWaiting) done({ id: 0, ok: false, unsupported: true });
+        faceWorkerWaiting.clear();
+      };
+    } catch {
+      faceWorker = null;
+    }
+  }
+  const w = faceWorker;
+  if (!w) return Promise.resolve(false);
+  const attempt = askFaceWorker(w, { kind: 'init', scriptUrl: faceApiScriptUrl(url), modelUrl: url }).then((r) => r.ok);
+  faceWorkerReady = attempt;
+  // A failed load (a dropped connection) is asked again next time, exactly like the page's own loader.
+  void attempt.then((ok) => {
+    if (!ok && faceWorkerReady === attempt && faceWorker) faceWorkerReady = null;
+  });
+  return attempt;
+}
+
+/**
+ * ⚡ The Papic camera's warm-up on a mode_a event: start the face WORKER and let it download face-api.js and the
+ * weights while the camera opens — nothing loads or runs on the page's thread. No face is read.
+ */
+export function warmFaceEmbedOffThread(): void {
+  void faceWorkerLoaded();
+}
+
+/**
+ * The capture face pass, in the worker: a clean copy (as a Blob, never leaving the phone) → one 128-d descriptor per
+ * face + the dominant face's centre — the SAME answer `embedFaces` gives on the page. `null` = this browser's worker
+ * cannot read faces (the caller may fall back to the page); a read that finds no face, or fails, is an empty result.
+ */
+export async function embedFacesOffThread(clean: Blob): Promise<FaceEmbedResult | null> {
+  const empty: FaceEmbedResult = { vectors: [], subjectCenter: null };
+  if (!isFaceModelConfigured()) return empty;
+  const ok = await faceWorkerLoaded();
+  const w = faceWorker;
+  if (!ok || !w) return null;
+  const r = await askFaceWorker(w, { kind: 'embed', blob: clean });
+  if (r.unsupported) return null;
+  if (!r.ok) return empty;
+  return { vectors: r.vectors ?? [], subjectCenter: r.subjectCenter ?? null };
+}
+
 let primed = false;
 /**
  * ⚡ Load the reader AND run its detector once on a blank frame, so the first photo's face pass does not also build
- * the detector's graph on the page's thread (owner 13 Dec 2026: "the first photo seems to have the most issues").
- * The frame is blank — no face is read, nothing is kept or sent. Best-effort: a failure leaves the first shot to pay it.
+ * the detector's graph (owner 13 Dec 2026: "the first photo seems to have the most issues"). It runs IN THE FACE
+ * WORKER (14 Dec 2026): on the page's thread this blank read was itself a multi-second task on an iPhone. Where the
+ * worker cannot read, nothing is primed on the page — the camera never pays for it while the guest is framing.
+ * The frame is blank — no face is read, nothing is kept or sent.
  */
 export function primeFaceEmbed(): void {
   if (primed) return;
   primed = true;
-  void getFaceApi()
-    .then(async (faceapi) => {
-      if (!faceapi) {
+  void faceWorkerLoaded()
+    .then(async (ok) => {
+      const w = faceWorker;
+      if (!ok || !w) {
         primed = false;
         return;
       }
-      const c = document.createElement('canvas');
-      c.width = 64;
-      c.height = 64;
-      c.getContext('2d')?.fillRect(0, 0, 64, 64);
-      await faceapi.detectAllFaces(c).withFaceLandmarks().withFaceDescriptors();
-      c.width = 0;
-      c.height = 0;
+      await askFaceWorker(w, { kind: 'prime' });
     })
     .catch(() => undefined);
 }

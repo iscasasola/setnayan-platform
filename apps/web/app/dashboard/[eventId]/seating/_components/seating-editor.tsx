@@ -367,6 +367,7 @@ import {
 } from '@/lib/seat-list-drop';
 import { GuestCardSheet, SHIPPED_GUEST_CARD } from '../../guests/_components/guest-card-sheet';
 import { PickMenu as SeatPickMenu } from '../../website/editor/_components/pick-menu';
+import { SeatGuestPick } from './seat-guest-pick';
 import { PinCountDoor } from '../../guests/_components/view-summary-cards';
 import { useGuestsLens } from '../../guests/_components/guests-lens';
 import { guestsFilterMenu } from '../../guests/_components/guests-filter-menu';
@@ -11393,9 +11394,8 @@ export function SeatingEditor({
             <span className="min-w-0 flex-1 truncate text-[13.5px] text-ink">
               {nameOf(blankTable)} · seat {blankAt.seat + 1}
             </span>
-            <SeatPickMenu
+            <SeatGuestPick
               label="Pick a guest"
-              value={null}
               buttonText="Pick a guest"
               options={comingUnseated.map((g) => ({ key: g.guest_id, label: g.name }))}
               onPick={(k) => {
@@ -12295,10 +12295,8 @@ export function SeatingEditor({
             seatChair:
               comingUnseated.length > 0
                 ? (n) => (
-                    <SeatPickMenu
+                    <SeatGuestPick
                       label={`Seat a guest in chair ${n}`}
-                      value={null}
-                      buttonText="Seat a guest"
                       options={comingUnseated.map((g) => ({ key: g.guest_id, label: g.name }))}
                       onPick={(k) => seatFromOpenTable(lookTableUnit.key, n, k)}
                       dataAttr="data-seat-open-seat"

@@ -5,8 +5,11 @@
  * The host's own list, written in the IMPORT TEMPLATE's columns and words (`lib/guest-import-file.ts`,
  * DECISION_LOG 2026-10-01 "GUEST IMPORT = A TEMPLATE FILE YOU DOWNLOAD… UPLOAD AGAIN TO UPDATE"), so the
  * same file can be edited in Excel and uploaded again: every row comes back "already on the list" until
- * the host changes it. Two read-only columns follow the template's — RSVP and Table — which the importer
- * does not read (an upload never overwrites an answer a guest gave).
+ * the host changes it. Columns follow the template's: RSVP, "Guest of" and "Reply set by" are READ-ONLY (the importer
+ * does not read them — an upload never overwrites an answer a guest gave), and TABLE IS READ-WRITE (owner 14 Dec 2026,
+ * *"so it should be upload and download excel. so that is their template"* · *"they can setup the tables there as
+ * well"*): each guest's table under the name it shows, which an upload reads back as seat changes
+ * (`lib/guest-import-seats.ts`). This file IS the import's one template (the import page's "Download your list").
  *
  * CSV, not .xlsx: no spreadsheet writer is in the dependencies, and this costs the phone nothing (the
  * route writes it on the server). Made for Excel on purpose:
@@ -121,11 +124,12 @@ export function guestExportHeaders(hasSides: boolean, withTable: boolean): strin
     'Role',
     'Their guests (+)',
     'Mobile (optional)',
-    // Read-only, like RSVP and Table: whose +1 a row is (the importer does not read it).
+    // Read-only, like RSVP: whose +1 a row is (the importer does not read it).
     'Guest of',
     'RSVP',
-    // Read-only, like RSVP and Table: who set the reply (the importer does not read it).
+    // Read-only, like RSVP: who set the reply (the importer does not read it).
     'Reply set by',
+    // 🪑 Read-WRITE (owner 14 Dec 2026): an upload seats, moves or (emptied) unseats by it — lib/guest-import-seats.ts.
     ...(withTable ? ['Table'] : []),
   ];
 }

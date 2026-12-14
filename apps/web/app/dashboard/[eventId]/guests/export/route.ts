@@ -29,7 +29,9 @@ export const dynamic = 'force-dynamic';
  *
  * 🔒 HONEST: a refused or failed guest read is NEVER an empty file (lib/guests.ts — an absence is not
  * "no guests"). It is a 503 that says nothing was downloaded. A refused seat read drops the Table column
- * rather than writing a column of blanks that reads as "nobody is seated".
+ * rather than writing a column of blanks that reads as "nobody is seated" — and since the Table column is read back on
+ * upload (owner 14 Dec 2026, `lib/guest-import-seats.ts`), a column of blanks would also take everyone off their seat.
+ * A file with no Table column moves no seat.
  *
  * 🔒 PRIVATE: `private, no-store` — a guest list with mobiles never sits in a shared cache.
  */

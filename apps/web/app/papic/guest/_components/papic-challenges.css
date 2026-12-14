@@ -104,6 +104,22 @@ html.dark .pc-shots {
 .pc-hgroup { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; transition: opacity var(--sn-m-quick) var(--sn-m-settle); }
 
 .pc-vf { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; background: rgb(var(--color-cam-ink)); }
+/* 📱 FULL-BLEED (owner 14 Dec 2026, on an iPhone: "The preview is cropped small and doesn't take up the whole page like
+   the Apple camera"). The guest camera's picture is the whole stage: the 9:16 box (still the one photo,
+   lib/papic-viewfinder-crop.ts) is as large as the SCREEN allows — the full width on a phone — and the top bar and the two
+   rows under it float OVER it on one flat translucent bar (no gradient). The tools on the picture (zoom, banner, corners,
+   Kwento) keep to the part between the bars, which the page measures into --pc-top-h / --pc-low-h. The supplier scanner
+   (.pc-sup) keeps its stacked layout. */
+.pc-cam[data-bleed] { --pc-bar: rgb(var(--color-cam-ink) / 0.7); }
+.pc-cam[data-bleed] > .pc-vf { position: absolute; inset: 0; z-index: 0; }
+.pc-cam[data-bleed] > .pc-hdr { background: var(--pc-bar); }
+.pc-cam[data-bleed] > .pc-low { margin-top: auto; background: var(--pc-bar); }
+.pc-cam[data-bleed] > .pc-vf > [data-camera-tools] { top: var(--pc-top-h, 0px); bottom: var(--pc-low-h, 0px); }
+/* Over a bright picture the bar is lighter than the old solid ink: the small words on it go up to 88 % so they keep
+   about 4.5 : 1 over white behind the bar (cream at 88 % on ink at 70 % over white). */
+.pc-cam[data-bleed] .pc-mstrip button:not([aria-pressed='true']),
+.pc-cam[data-bleed] .pc-hint,
+.pc-cam[data-bleed] .pc-uplabel:not([data-tone]) { color: rgb(var(--color-cam-cream) / 0.88); }
 .pc-flash { position: absolute; inset: 0; background: var(--pc-cream); opacity: 0; pointer-events: none; z-index: 4; }
 .pc-flash[data-on] { animation: pc-flash var(--sn-m-release) var(--sn-m-settle); }
 @keyframes pc-flash { 0% { opacity: 0.55; } 100% { opacity: 0; } }
@@ -600,8 +616,10 @@ button.pc-tile:active { transform: scale(0.96); transition-duration: var(--sn-m-
 .pc-addic svg { width: 22px; height: 22px; }
 
 /* 🎯 Tap to focus: the square settles in (guest-camera-tools.tsx GuestFocusSquare); still under reduced motion via .pc-cam. */
-[data-camera-focus] { animation: pc-focus-in var(--sn-m-move) var(--sn-m-settle); }
-@keyframes pc-focus-in { from { transform: translate(-50%, -50%) scale(1.3); } to { transform: translate(-50%, -50%) scale(1); } }
+.pc-focus { position: absolute; z-index: 4; width: 72px; height: 72px; border-radius: var(--m-r-sm); border: 1.5px solid rgb(var(--color-cam-scan)); pointer-events: none; transform: translate(-50%, -50%); will-change: transform, opacity; }
+[data-camera-focus] { animation: pc-focus-in var(--sn-m-move) var(--sn-m-settle), pc-focus-rest var(--sn-m-move) var(--sn-m-settle) var(--sn-m-cam-second) forwards; }
+@keyframes pc-focus-in { from { transform: translate(-50%, -50%) scale(1.3); opacity: 0; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
+@keyframes pc-focus-rest { to { opacity: 0.55; } }
 
 /* 🎟 THE SUPPLIER CLAIM SCANNER WEARS THIS CAMERA (owner 7 Dec 2026: "make it similar to the camera page"; drawing
    `supplier_scan_camera_2026-12-07_fable.html`, approved 8 Dec "Approve, no extras", specs DECISION_LOG 622e1aae).

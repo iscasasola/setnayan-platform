@@ -149,6 +149,16 @@ export function looksLikeSpreadsheetPackage(fileName: string, firstBytes: string
   return /\.(xlsx|xls|numbers|ods)$/i.test(fileName) || firstBytes.startsWith('PK');
 }
 
+/**
+ * 📗 True when the upload is an Excel workbook the importer reads itself (`lib/guest-import-workbook.ts`, owner 14 Dec
+ * 2026: the downloaded list is a real .xlsx and it is the template). A Numbers, OpenDocument or old .xls file is a
+ * package too, but not this one: those are asked to be saved as Excel or CSV first.
+ */
+export function isExcelWorkbook(fileName: string, firstBytes: string): boolean {
+  if (/\.(xls|numbers|ods)$/i.test(fileName)) return false;
+  return /\.(xlsx|xlsm)$/i.test(fileName) || firstBytes.startsWith('PK');
+}
+
 const SIDE_WORDS: Record<string, GuestSide> = {
   bride: 'bride',
   brides: 'bride',

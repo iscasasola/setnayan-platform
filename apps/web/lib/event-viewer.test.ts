@@ -205,6 +205,8 @@ const UNEXPLAINED_EMPTY_BILL: Readonly<Record<string, string>> = {
     'couple-only by its own member_type gate',
   'app/dashboard/[eventId]/guests/new/page.tsx':
     'a form, not a list — nothing here states an absence',
+  'app/dashboard/[eventId]/guests/import/page.tsx':
+    'reads only a COUNT, to pick which file the download offers (your own list, or the blank one for an event with nobody yet); an unread count offers your list, whose route says so itself when it cannot read (owner 14 Dec 2026)',
   'app/dashboard/[eventId]/guests/tea-ceremony/page.tsx':
     'reads guests to build a ceremony order; empty reads as "no ceremony yet". Owed a sentence.',
   'app/dashboard/[eventId]/invitation/page.tsx':

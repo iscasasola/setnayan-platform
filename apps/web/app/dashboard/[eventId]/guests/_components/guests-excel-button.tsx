@@ -13,6 +13,9 @@ import { usePrintSave } from '@/app/dashboard/[eventId]/launch/_components/print
  * with no close button and it did not download"*. It was a bare `<a href download>`: the app's web view ignores
  * `download` on a same-origin GET and RENDERS the CSV in the app's only view — no back, no close, nothing saved.
  *
+ * 📗 Since 14 Dec 2026 the file is a real Excel workbook (`Guest-list-<day>.xlsx`, the route's own Content-Type), its
+ * Table column a dropdown and its tables linked (`lib/guest-export-workbook.ts`) — saved the same way.
+ *
  * The save is the one every Prints button uses (`usePrintSave`): fetch the file with the signed-in session → the
  * phone's SHARE SHEET (Save to Files · open in Numbers / Excel / Sheets — "open it in an app, or save it"), and a plain
  * download on a computer — in the desktop app, the app's own write into Downloads (owner 14 Dec 2026: *"save excel is
@@ -43,7 +46,7 @@ export function useGuestsExcel(
     label,
     save: () => {
       const day = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
-      void save(href, `Guest-list-${day}.csv`);
+      void save(href, `Guest-list-${day}.xlsx`);
     },
   };
 }

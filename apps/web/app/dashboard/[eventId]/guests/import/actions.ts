@@ -155,14 +155,20 @@ async function writeSeatPart(
     'Someone';
   const { data: held, error: lockErr } = await supabase.rpc('acquire_seating_editor_lock', { p_event_id: eventId, p_label: label });
   const lock = (held ?? null) as { status?: string; lock_id?: string } | null;
-  if (lockErr || !lock?.status) return { done: 0, skipped: 0, wait: 'unread' };
+  if (lockErr || !lock?.status) {
+    logQueryError('ImportGuests.seatLock', lockErr ?? { message: 'no lock answer' }, { eventId }, 'graceful_degrade');
+    return { done: 0, skipped: 0, wait: 'unread' };
+  }
   if (lock.status === 'held_by_other') return { done: 0, skipped: 0, wait: 'other' };
   if (lock.status === 'refreshed') return { done: 0, skipped: 0, wait: 'me' };
   if ((lock.status !== 'acquired' && lock.status !== 'took_over') || !lock.lock_id) return { done: 0, skipped: 0, wait: 'denied' };
   const lockId = lock.lock_id;
   try {
     const { data: fresh, error } = await supabase.from('guests').select(GUEST_COLUMNS).eq('event_id', eventId).is('deleted_at', null);
-    if (error) return { done: 0, skipped: 0, wait: 'unread' };
+    if (error) {
+      logQueryError('ImportGuests.seatGuests', error, { eventId }, 'graceful_degrade');
+      return { done: 0, skipped: 0, wait: 'unread' };
+    }
     const guests = (fresh ?? []) as unknown as GuestRead[];
     const world = await readSeatWorld(supabase, eventId, seatPeople(guests));
     if (!world) return { done: 0, skipped: 0, wait: 'unread' };

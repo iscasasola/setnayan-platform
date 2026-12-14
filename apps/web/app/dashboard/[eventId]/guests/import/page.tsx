@@ -102,8 +102,7 @@ export default async function ImportGuestsPage({ params }: Props) {
         <div>
           <h2 className="text-base font-semibold text-ink">2 · Edit it in Excel — names, contacts, and tables</h2>
           <p className="mt-1 text-sm text-ink/70">
-            Add people on new rows, fix names and mobiles. Type a table&rsquo;s name in the Table column to seat
-            someone there; clear it to take them off their seat. RSVP stays as your guests answered.
+            Type a table&rsquo;s name in the Table column to seat someone. Clear it to take them off.
           </p>
         </div>
       </section>

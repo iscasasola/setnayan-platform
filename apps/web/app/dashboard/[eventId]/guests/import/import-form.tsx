@@ -137,8 +137,8 @@ function GuestImportUpload({ state, run }: { state: GuestImportState; run: (form
       <div className="text-sm text-ink/70">
         <InfoTip label="Save it as CSV, then upload it." labelAs="span" labelClassName="text-ink/70" align="start">
           Excel: File › Save As › CSV · Numbers: File › Export To › CSV · Google Sheets: File › Download › CSV. We update
-          the people already on your list, add the new ones, and move the seats you changed. You see it all before
-          anything is saved.
+          the people already on your list, add the new ones, and move the seats you changed. RSVP stays as your guests
+          answered. You see it all before anything is saved.
         </InfoTip>
       </div>
       {state.stage === 'error' ? (
@@ -170,8 +170,7 @@ export function SeatSection({ seats }: { seats: GuestImportSeats }) {
       <div className="space-y-1" data-import-seats="unread">
         <h3 className="text-sn-base font-semibold text-ink">Seats</h3>
         <p role="status" className="text-sn-base text-ink/70">
-          We couldn&rsquo;t read your seat plan just now, so the Table column wasn&rsquo;t checked and no seat will
-          change. Upload the file again in a moment to move seats.
+          We couldn&rsquo;t read your seat plan — the Table column wasn&rsquo;t checked, and no seat will change.
         </p>
       </div>
     );

@@ -295,7 +295,7 @@ export type GuestWorkbookOpts = GuestExportOpts & {
 };
 
 /** The line at the top of every sheet that counts by itself. */
-export const CHANGE_ON_GUESTS = 'Change a guest’s table on the Guests sheet. This sheet is locked and counts by itself.';
+export const CHANGE_ON_GUESTS = 'Change a guest’s table on the Guests sheet. This sheet counts by itself and is protected.';
 
 /** Where the Tables sheet's rows start (row 1 is the line above, row 2 the headings). */
 export const TABLES_FIRST_ROW = 3;
@@ -312,7 +312,7 @@ export function howToLines(withTables: boolean): string[] {
           '1 · On the Guests sheet, pick each guest’s table from the dropdown in the Table column. Leave it empty for no seat yet.',
           '2 · The Tables sheet and each table’s own tab update by themselves: who sits there, seats taken and seats left. A table that is over turns red and its tab says "Over by" how many.',
           '3 · To add a guest, type them on a new row of the Guests sheet and pick their table. Put the guests they bring in "Their guests (+)" — those seats count at their table too.',
-          '4 · The Tables sheet and the table tabs are locked, so a count is never typed over. Change a guest’s table on the Guests sheet.',
+          '4 · The Tables sheet and the table tabs are protected, so a count is never typed over. Change a guest’s table on the Guests sheet.',
         ]
       : [
           "1 · We couldn't read your seat plan when this file was made, so it has no Table column and no table tabs. Download your list again in a moment to get them.",

@@ -102,7 +102,7 @@ export default async function ImportGuestsPage({ params }: Props) {
         <div>
           <h2 className="text-base font-semibold text-ink">2 · Edit it in Excel — names, contacts, and tables</h2>
           <p className="mt-1 text-sm text-ink/70">
-            Pick a table from the Table column&rsquo;s list to seat someone; clear it to take them off. The Tables sheet and each table&rsquo;s own tab follow as you go.
+            Pick a table from the Table column&rsquo;s list to seat someone. Clear it to take them off.
           </p>
         </div>
       </section>

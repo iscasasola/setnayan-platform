@@ -4,7 +4,7 @@ import { useEffect, useRef, useSyncExternalStore, type ReactElement, type ReactN
 import type { PickNoun } from '@/lib/print-picked-guests';
 import type { PassCardDesign } from '@/lib/pass-card';
 import type { PrintGuest } from '@/lib/studio-prints-settings';
-import type { StudioChartInput, StudioPaper } from './print-paper';
+import type { StudioBlankInput, StudioChartInput, StudioPaper } from './print-paper';
 
 /**
  * 🖨 STUDIO › PRINTS' SHARED PICKS — the guest View as ▾ shows (ONE pick for every guest print), what each print's SLIDE holds, and
@@ -107,6 +107,8 @@ export type PrintSlide = {
   fold?: SlideFold;
   /** 🪧 The entrance chart — its size and layout are the chart's own pick (`useChartPick`). */
   chart?: StudioChartInput;
+  /** ✍ The blank seating sheet — its Names and Paper are the sheet's own pick (`useBlankPick`), riding the address. */
+  blank?: StudioBlankInput;
   /** "Changed since you printed" — said inside the ⓘ. */
   changed?: ReactNode;
   /** What the piece's printed stamp is read against (`lib/printed-stamp.ts`) — the small amber dot on the name when it applies. */

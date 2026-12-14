@@ -7,6 +7,7 @@ import {
   CalendarDays,
   ClipboardList,
   Signpost,
+  PenLine,
   Share,
   FileText,
   Gift,
@@ -432,6 +433,7 @@ const FREE_ICON: Record<string, ReactNode> = {
   'seat-plan': <LayoutGrid aria-hidden className="h-4 w-4" strokeWidth={1.75} />,
   'seating-pack': <FileText aria-hidden className="h-4 w-4" strokeWidth={1.75} />,
   'seating-chart': <Signpost aria-hidden className="h-4 w-4" strokeWidth={1.75} />,
+  'blank-seating': <PenLine aria-hidden className="h-4 w-4" strokeWidth={1.75} />,
   caterer: <CalendarDays aria-hidden className="h-4 w-4" strokeWidth={1.75} />,
   'event-qr': <QrCode aria-hidden className="h-4 w-4" strokeWidth={1.75} />,
 };

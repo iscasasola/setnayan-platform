@@ -63,7 +63,11 @@ test('the import page picks the file from the event, not a fixed one', () => {
   const picks = src.match(/guestTemplateFor\(eventHasSides\(/g) ?? [];
   assert.equal(picks.length, 1, 'the page must choose the template with guestTemplateFor(eventHasSides(…))');
   assert.ok(!/\/templates\/setnayan-guest-list/.test(src), 'the page hard-codes a template path');
-  assert.ok(/Download for Excel \/ Numbers/.test(src), 'the download button copy is gone');
+  // 📥 Owner 14 Dec 2026 ("so that is their template"): the host's OWN list is the template; the blank file is the
+  // empty event's only — both downloads stay on the page.
+  assert.ok(/Download your list/.test(src), 'the host’s own list is not offered');
+  assert.ok(/routes\.dashboard\.guests\.export\(eventId\)/.test(src), 'the list download is not the export route');
+  assert.ok(/noGuestsYet \?/.test(src) && /Download the blank file/.test(src), 'the blank file is not kept for an empty event');
 });
 
 // --- 2. Upload parses friendly headers -------------------------------------

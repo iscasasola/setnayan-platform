@@ -123,7 +123,7 @@ test('6 · the route never sends an empty file for a refused read, and keeps the
   // nothing saved. The pick must be SAVED (share sheet / download) through the shared save — never a link at all.
   const button = stripComments(readFileSync(join(WEB, 'app', 'dashboard', '[eventId]', 'guests', '_components', 'guests-excel-button.tsx'), 'utf8'));
   assert.match(button, /`\/dashboard\/\$\{eventId\}\/guests\/export`/, 'the save does not fetch the export route');
-  assert.match(button, /void save\(href, `Guest-list-\$\{day\}\.csv`\)/, 'the pick is not handed to the shared save');
+  assert.match(button, /void save\(href, `Guest-list-\$\{day\}\.xlsx`\)/, 'the pick is not handed to the shared save');
   assert.doesNotMatch(button, /<a\b|href=\{|window\.open|location\.(href|assign)/, 'the export is a link again — the app shows the file in place');
   assert.doesNotMatch(screen, /guests\/export/, 'the screen links the export route itself, past the shared save');
   assert.match(button, /usePrintSave\(\)/, 'the save is not the shared one (share sheet on a phone, download on a computer)');

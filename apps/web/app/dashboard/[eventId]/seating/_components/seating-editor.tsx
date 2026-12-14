@@ -8762,6 +8762,8 @@ export function SeatingEditor({
       <MenuRow icon={FileDown} label="In your colours" hint="Every table with its chairs · who sits where" href={`/dashboard/${eventId}/seating/export?mode=moodboard`} />
       <MenuRow icon={FileDown} label="Blueprint" hint="The same page as a clean line drawing" href={`/dashboard/${eventId}/seating/export?mode=blueprint`} />
       <MenuRow icon={FileDown} label="Caterer meal counts" hint="Meals per table + dietary · print or CSV" href={`/dashboard/${eventId}/seating/caterer`} target="_blank" />
+      {/* ✍ The BLANK SEATING SHEET (owner 14 Dec 2026, drawing build-sessions/2026-12-15-blank-seating-sheet): a tap saves it in Blank lines, on A4. */}
+      <MenuRow icon={Pencil} label="Blank seating sheet" hint="A numbered line for every chair · write names by hand" href={`/dashboard/${eventId}/seating/print?sheet=blank&format=pdf`} badge="New" />
       <MenuDivider />
       <MenuCaption>Guest photos in the 3D walk</MenuCaption>
       <MenuRow icon={Eye} label="Own table only" badge={photoVis === 'table' ? '✓' : undefined} onClick={() => setPhotoVisibility('table')} disabled={!canEdit} keepOpen />

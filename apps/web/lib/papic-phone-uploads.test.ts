@@ -104,11 +104,22 @@ test('a video goes up at 3–10 s: under 3 is left out, over 10 must be trimmed'
 
 test('the price is the UPLOAD price, asked of the function the route charges with', () => {
   const photo = papicCaptureCost('photo', null, 'upload');
-  assert.ok(photo > papicCaptureCost('photo', null, 'camera'), 'an upload costs more than a camera shot');
   assert.equal(
     phoneSelectionCost([{ kind: 'photo' }, { kind: 'clip', durationMs: 6_000 }]),
     photo + papicCaptureCost('clip', 6_000, 'upload'),
   );
+});
+
+// 💰 OWNER RULING 14 Dec 2026: a photo a guest adds from their phone costs 1 credit — the same as a camera shot; an added
+// clip costs what the same-length camera snippet costs. Supersedes DECISION_LOG 2026-11-13 ("3 of the couple's credits").
+test('an uploaded photo costs the same as a camera photo; an added clip the same as a camera snippet of its length', () => {
+  assert.equal(papicCaptureCost('photo', null, 'upload'), papicCaptureCost('photo', null, 'camera'));
+  assert.equal(papicCaptureCost('photo', null, 'upload'), 1, 'the owner said 1 credit per photo');
+  assert.equal(phoneSelectionCost([{ kind: 'photo' }]), papicCaptureCost('photo', null, 'camera'));
+  for (let ms = PHONE_CLIP_MIN_MS; ms <= PHONE_CLIP_MAX_MS; ms += 500) {
+    assert.equal(papicCaptureCost('clip', ms, 'upload'), papicCaptureCost('clip', ms, 'camera'), `${ms} ms`);
+    assert.equal(phoneSelectionCost([{ kind: 'clip', durationMs: ms }]), papicCaptureCost('clip', ms, 'camera'), `${ms} ms on the sheet`);
+  }
 });
 
 test('the server judges the shot instant in Manila, across a multi-day event', () => {

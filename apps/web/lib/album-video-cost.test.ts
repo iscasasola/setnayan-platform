@@ -8,15 +8,19 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stripComments } from './strip-comments';
-import { PAPIC_CLIP_COST_BANDS, PAPIC_UPLOAD_MULTIPLIER, papicCaptureCost, papicSnippetCost } from './papic-cameras-pure';
+import { PAPIC_CLIP_COST_BANDS, PAPIC_SUPPLIER_IMPORT_VIDEO_MULTIPLIER, papicCaptureCost, papicSnippetCost } from './papic-cameras-pure';
 import { PAPIC_LONGEST_CLIP_MS, albumVideoCredits } from './album-video-cost';
 
 describe('the formula: 3 × Papic for the same seconds', () => {
-  it('up to Papic’s longest clip, it IS a clip added by hand — every band, every second', () => {
+  it('up to Papic’s longest clip, it is the camera ladder × 3 — every band, every second', () => {
+    assert.equal(PAPIC_SUPPLIER_IMPORT_VIDEO_MULTIPLIER, 3, 'the supplier import is still "x3 of the video" (owner 2026-11-14)');
     for (let s = 1; s * 1000 <= PAPIC_LONGEST_CLIP_MS; s++) {
-      assert.equal(albumVideoCredits(s * 1000), papicCaptureCost('clip', s * 1000, 'upload'), `${s}s`);
-      assert.equal(albumVideoCredits(s * 1000), papicSnippetCost(s * 1000) * PAPIC_UPLOAD_MULTIPLIER, `${s}s`);
+      assert.equal(albumVideoCredits(s * 1000), papicSnippetCost(s * 1000) * PAPIC_SUPPLIER_IMPORT_VIDEO_MULTIPLIER, `${s}s`);
+      assert.equal(albumVideoCredits(s * 1000), papicCaptureCost('clip', s * 1000) * PAPIC_SUPPLIER_IMPORT_VIDEO_MULTIPLIER, `${s}s`);
     }
+  });
+  it('the couple’s ×1 upload price (owner 14 Dec 2026) did not move the supplier import', () => {
+    assert.ok(albumVideoCredits(2000)! > papicCaptureCost('clip', 2000, 'upload'));
   });
   it('seconds round up, like the ladder', () => {
     assert.equal(albumVideoCredits(2100), albumVideoCredits(3000));
@@ -24,8 +28,8 @@ describe('the formula: 3 × Papic for the same seconds', () => {
   it('a longer video is priced as back-to-back Papic clips, the last for its own seconds', () => {
     const top = papicSnippetCost(PAPIC_LONGEST_CLIP_MS);
     const twoFull = 2 * PAPIC_LONGEST_CLIP_MS;
-    assert.equal(albumVideoCredits(twoFull), 2 * top * PAPIC_UPLOAD_MULTIPLIER);
-    assert.equal(albumVideoCredits(twoFull + 3000), (2 * top + papicSnippetCost(3000)) * PAPIC_UPLOAD_MULTIPLIER);
+    assert.equal(albumVideoCredits(twoFull), 2 * top * PAPIC_SUPPLIER_IMPORT_VIDEO_MULTIPLIER);
+    assert.equal(albumVideoCredits(twoFull + 3000), (2 * top + papicSnippetCost(3000)) * PAPIC_SUPPLIER_IMPORT_VIDEO_MULTIPLIER);
   });
   it('never cheaper for a longer video', () => {
     let last = 0;

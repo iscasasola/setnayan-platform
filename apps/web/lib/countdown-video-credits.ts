@@ -1,6 +1,6 @@
 /**
  * ⏳ WHAT ADDING COUNTDOWN PHOTOS COSTS, SAID BEFORE ANYTHING IS UPLOADED (owner, 8 Dec 2026: a photo uploaded for the
- * countdown video costs 1 Papic credit — `PAPIC_COUNTDOWN_PHOTO_COST`, a named exception to the ×3 upload rule).
+ * countdown video costs 1 Papic credit — `PAPIC_COUNTDOWN_PHOTO_COST`, a named exception written under the ×3 upload rule, which dropped to ×1 on 14 Dec 2026).
  *
  *   · every number is asked of `papicCaptureCost(…, 'countdown')` — the SAME function both seams charge with — so a
  *     second copy of the price can never drift from what the couple pays;

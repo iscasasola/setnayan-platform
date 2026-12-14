@@ -10,9 +10,12 @@
  *     letting go. The old line was the photo shutter's 260 ms, which an ordinary, deliberate tap on an iPhone often
  *     crosses — so the tap that started the clip stopped it again as the finger lifted: before the microphone had
  *     answered (the take was dropped, nothing recorded) or a few frames after (an empty clip).
- *   · No clip is shorter than `MIN_CLIP_MS`: a stop asked for sooner waits, with the REC state kept, until the
- *     recorder has run that long (`clipStopWait`). A recorder stopped within its first frames hands back nothing on
- *     iOS Safari.
+ *   · No clip is shorter than `MIN_CLIP_MS` — THREE SECONDS (owner ruling 14 Dec 2026: "Do not allow stop button until
+ *     3 seconds, or when pressed stop, will continue up to 3 seconds?" — we keep the second: it continues). A stop
+ *     asked for sooner (a tap, a hold let go) is never ignored and never cancels the take: the REC state is kept and
+ *     the clip keeps recording until the recorder has run 3 s, then stops by itself (`clipStopWait`). The shutter
+ *     shows the floor as a thin arc that fills over those 3 s, and an early stop dims the STOP square until it lands.
+ *     (It began as a 1 s floor: a recorder stopped within its first frames hands back nothing on iOS Safari.)
  *   · The recorder hands its data over every `CLIP_TIMESLICE_MS`, is asked for the rest before it stops, and a final
  *     slice that arrives after `stop` (an engine that fires it late) is waited for, up to `LATE_DATA_MS`.
  *   · The container is MP4 where the browser records it (iOS Safari records nothing else), else WebM.
@@ -21,8 +24,8 @@
 /** In Snippet, a press held at least this long is a HOLD: letting go stops the clip. A shorter press is a TAP. */
 export const SNIPPET_HOLD_MS = 600;
 
-/** The shortest clip: a stop asked for sooner waits until the recorder has run this long. */
-export const MIN_CLIP_MS = 1000;
+/** The shortest clip (owner 14 Dec 2026: 3 s): a stop asked for sooner keeps recording until the recorder has run this long. */
+export const MIN_CLIP_MS = 3000;
 
 /** The recorder hands over what it has recorded this often, so a stop never finds the whole clip unsent. */
 export const CLIP_TIMESLICE_MS = 1000;

@@ -64,6 +64,7 @@ import { papicCaptureCost } from '@/lib/papic-cameras-pure';
 import {
   CLIP_TIMESLICE_MS,
   LATE_DATA_MS,
+  MIN_CLIP_MS,
   clipOf,
   clipStopWait,
   pickClipMimeType,
@@ -128,6 +129,8 @@ function frameShift(sideways: boolean): string {
 
 /** The clip ring around the shutter: 2π · 41. */
 const RING_LEN = 257.6;
+/** The 3-second floor's thin arc, inside the clip ring: 2π · 36. */
+const FLOOR_LEN = 226.2;
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
 /** mode_a's clean copy for the on-device face pass: the long edge and quality `resizeTo(canvas, 1280, 0.85)` uses. */
@@ -561,6 +564,10 @@ export function PapicGuestCapture({
   const recStartedAtRef = useRef<number>(0);
   const stopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const tickRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  // ⏱ The 3-second floor (owner 14 Dec 2026, lib/papic-snippet-take.ts MIN_CLIP_MS): the timer that ends its arc, and
+  // the take a stop was asked for before its recorder had started (that take still records its 3 s, then stops).
+  const floorTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stopAskedRef = useRef(0);
   // The id of the newest shot this visit — Kwento + scan-to-tag anchor on it
   // once the uploader records it.
   const latestShotRef = useRef<string | null>(null);
@@ -588,6 +595,10 @@ export function PapicGuestCapture({
   // Clip recording phase + elapsed (for the 5s countdown ring).
   const [recording, setRecording] = useState(false);
   const [recElapsed, setRecElapsed] = useState(0);
+  // ⏱ The clip's first 3 s, drawn on the shutter (`data-floor`): 'filling' = the thin arc fills (a CSS animation, no
+  // per-frame state); 'stopping' = stop was asked for early — the arc keeps filling, the STOP square dims, and the clip
+  // ends as the arc completes; 'asked' = stop was asked for before the recorder started (dimmed, no arc yet).
+  const [clipFloor, setClipFloor] = useState<'filling' | 'stopping' | 'asked' | null>(null);
   // 🔒 Public-sharing consent (Alaala / event page gate · RA 10173): the guest's SAVED answer, read with the page
   // before the camera mounts. ⚖ Owner 13 Dec 2026 (a real bridal shower: "so many steps before we can access the
   // camera"): it is NO LONGER a question in front of the camera. A first-time guest sets it with the switch on the one
@@ -799,7 +810,7 @@ export function PapicGuestCapture({
     holdRestart: () => recordingRef.current || clipClosingRef.current > 0 || recorderRef.current !== null,
     // 🌙 The page is hidden: a recording clip stops the way its 10 s cap does, so it is saved; then the camera rests.
     onRest: () => {
-      if (recordingRef.current) stopRecording();
+      if (recordingRef.current) stopRecording('rest');
     },
   });
   // 📱 FULL-BLEED (owner 14 Dec 2026): the bars float over the picture, so the tools on it keep to the part between
@@ -1574,6 +1585,9 @@ export function PapicGuestCapture({
       stopTimerRef.current = null;
       if (tickRef.current) clearInterval(tickRef.current);
       tickRef.current = null;
+      if (floorTimerRef.current) clearTimeout(floorTimerRef.current);
+      floorTimerRef.current = null;
+      setClipFloor(null);
       if (rec.state === 'inactive') return;
       // 📦 What the recorder holds is asked for before it stops (its stop hands over the rest).
       try {
@@ -1589,15 +1603,21 @@ export function PapicGuestCapture({
     },
     [setTorch],
   );
-  const stopRecording = useCallback(() => {
+  /**
+   * Stop the clip. `how` = 'tap' for the guest's own stop (a tap, a hold let go, the keyboard button, the length cap);
+   * 'rest' when the page is hidden — a take whose recorder has not started yet is dropped then, not held.
+   */
+  const stopRecording = useCallback((how: 'tap' | 'rest' = 'tap') => {
     const rec = recorderRef.current;
     if (rec && rec.state !== 'inactive') {
-      // ⏱ NO CLIP UNDER A SECOND (owner 14 Dec 2026, "That recording came back empty"): a recorder stopped within its
-      // first frames hands back nothing on an iPhone. A stop asked for sooner keeps the REC state and lands when the
-      // clip is long enough (lib/papic-snippet-take.ts `clipStopWait`). The 10 s cap's timer is replaced by this one.
+      // ⏱ NO CLIP UNDER 3 SECONDS (owner ruling 14 Dec 2026: "when pressed stop, will continue up to 3 seconds"). A stop
+      // asked for sooner is never ignored and never cancels: the REC state is kept, the clip keeps recording, and it
+      // stops by itself when the recorder has run MIN_CLIP_MS (lib/papic-snippet-take.ts `clipStopWait`) — the same
+      // instant the shutter's floor arc completes. The 10 s cap's timer is replaced by this one.
       const wait = clipStopWait(recStartedAtRef.current, Date.now());
       if (wait > 0) {
         if (stopTimerRef.current) clearTimeout(stopTimerRef.current);
+        setClipFloor('stopping');
         stopTimerRef.current = setTimeout(() => {
           stopTimerRef.current = null;
           if (recorderRef.current === rec) endTake(rec);
@@ -1607,14 +1627,25 @@ export function PapicGuestCapture({
       endTake(rec);
       return;
     }
-    // Stopped while the mic was still being asked for: no clip was started — drop the take (its mic is let go when it
-    // answers) and clear the REC badge now. Nothing was recorded, so nothing is charged and nothing is said.
+    // Stopped while the mic is still being asked for: the take is HELD — once its recorder starts it records its 3 s
+    // and stops by itself (startRecording reads `stopAskedRef`). A stop is never a cancel.
+    if (how === 'tap' && recordingRef.current) {
+      stopAskedRef.current = takeRef.current;
+      setClipFloor('asked');
+      return;
+    }
+    // The page went to rest before the recorder started: no clip was started — drop the take (its mic is let go when
+    // it answers) and clear the REC badge now. Nothing was recorded, so nothing is charged and nothing is said.
     void setTorch(false);
     recordingRef.current = false;
     if (stopTimerRef.current) clearTimeout(stopTimerRef.current);
     stopTimerRef.current = null;
     if (tickRef.current) clearInterval(tickRef.current);
     tickRef.current = null;
+    if (floorTimerRef.current) clearTimeout(floorTimerRef.current);
+    floorTimerRef.current = null;
+    stopAskedRef.current = 0;
+    setClipFloor(null);
     takeRef.current += 1;
     setRecording(false);
   }, [endTake, setTorch]);
@@ -1630,6 +1661,10 @@ export function PapicGuestCapture({
     recordingRef.current = true;
     const take = ++takeRef.current;
     recStartedAtRef.current = 0;
+    stopAskedRef.current = 0;
+    if (floorTimerRef.current) clearTimeout(floorTimerRef.current);
+    floorTimerRef.current = null;
+    setClipFloor(null);
     // 🧊 No face pass while a clip records (see the photo press); let go when THIS take ends, however it ends.
     const hold = papicUploader().shutterBusy();
     const letGo = () => {
@@ -1646,6 +1681,8 @@ export function PapicGuestCapture({
       letGo();
       if (takeRef.current !== take) return; // a newer take owns the state
       recordingRef.current = false;
+      stopAskedRef.current = 0;
+      setClipFloor(null);
       setRecording(false);
       if (why) setSaveError(why);
     };
@@ -1691,6 +1728,7 @@ export function PapicGuestCapture({
         if (takeRef.current === take) {
           recordingRef.current = false;
           setRecording(false);
+          setClipFloor(null);
           if (tickRef.current) {
             clearInterval(tickRef.current);
             tickRef.current = null;
@@ -1729,11 +1767,22 @@ export function PapicGuestCapture({
       }
       recStartedAtRef.current = startedAt;
 
+      // ⏱ The 3-second floor starts with the recorder: its arc fills over MIN_CLIP_MS, then goes. A stop asked for
+      // while the mic was still answering lands exactly there — the clip records its 3 s, then stops by itself.
+      const stopAsked = stopAskedRef.current === take;
+      stopAskedRef.current = 0;
+      setClipFloor(stopAsked ? 'stopping' : 'filling');
+      if (floorTimerRef.current) clearTimeout(floorTimerRef.current);
+      floorTimerRef.current = setTimeout(() => {
+        floorTimerRef.current = null;
+        if (takeRef.current === take) setClipFloor((f) => (f === 'filling' ? null : f));
+      }, MIN_CLIP_MS);
+
       // HARD stop at the clip's length — the live challenge's 5 s or 10 s, else the 10-second cap (route + RPC clamp too).
       const limit = clipLimitRef.current;
       lastBeatRef.current = 0;
       if (flashFor('clip')) void setTorch(true);
-      stopTimerRef.current = setTimeout(stopRecording, limit);
+      stopTimerRef.current = setTimeout(() => stopRecording(), stopAsked ? Math.min(MIN_CLIP_MS, limit) : limit);
       tickRef.current = setInterval(() => {
         const elapsed = Math.min(limit, Date.now() - startedAt);
         setRecElapsed(elapsed);
@@ -1815,7 +1864,7 @@ export function PapicGuestCapture({
           stopOnUpRef.current = false;
           stopRecording();
         } else if (snippetReleaseStops(snippetDownAtRef.current, Date.now())) {
-          stopRecording(); // a real hold — letting go stops it (never under MIN_CLIP_MS: stopRecording waits)
+          stopRecording(); // a real hold — letting go stops it (never under MIN_CLIP_MS, 3 s: the clip records on to it)
         }
         snippetDownAtRef.current = 0;
         return;
@@ -2268,6 +2317,7 @@ export function PapicGuestCapture({
       data-paused={challenges.ready && challenges.paused ? '' : undefined}
       data-idle={challenges.ready && !live && !challenges.paused ? '' : undefined}
       data-rec={recording ? '' : undefined}
+      data-floor={recording && clipFloor ? clipFloor : undefined}
       data-ending={ending ? '' : undefined}
       data-tagging={tagging ? '' : undefined}
       data-selfie={facing === 'user' ? '' : undefined}
@@ -2646,9 +2696,11 @@ export function PapicGuestCapture({
               tagging
                 ? 'Done tagging. Back to shooting'
                 : recording
-                  ? mode === 'snippet'
-                    ? 'Stop recording'
-                    : 'Recording — release to stop'
+                  ? clipFloor === 'stopping' || clipFloor === 'asked'
+                    ? 'Finishing the snippet'
+                    : mode === 'snippet'
+                      ? 'Stop recording'
+                      : 'Recording — release to stop'
                   : mode === 'snippet'
                     ? `Tap to record a ${Math.round(clipLimitMs / 1000)} second snippet`
                     : 'Tap to take a photo, or press and hold to record a snippet'
@@ -2679,6 +2731,19 @@ export function PapicGuestCapture({
                 strokeLinecap="round"
                 strokeDasharray={RING_LEN}
                 strokeDashoffset={RING_LEN * (1 - Math.min(recElapsed / clipLimitMs, 1))}
+              />
+              {/* ⏱ The 3-second floor (owner 14 Dec 2026): a thin arc inside the clip ring, filled by a CSS animation over
+                  MIN_CLIP_MS from the instant the recorder starts; a stop tapped sooner lands as it completes. */}
+              <circle
+                className="pc-floor"
+                cx="44"
+                cy="44"
+                r="36"
+                fill="none"
+                strokeWidth="2"
+                strokeDasharray={FLOOR_LEN}
+                strokeDashoffset={FLOOR_LEN}
+                style={{ animationDuration: `${MIN_CLIP_MS}ms` }}
               />
             </svg>
             {/* 📷 The shutter's face in PHOTO mode: an aperture that closes on every shot (owner 2026-12-05, v11) — one

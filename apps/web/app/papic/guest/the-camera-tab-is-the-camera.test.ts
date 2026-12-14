@@ -122,7 +122,7 @@ test('4 · the Challenges pill sits in the top bar and opens the board; a live c
   assert.match(src, /<ChallengeWin\b/, 'no win card');
   // 🔒 The live challenge sets and holds the mode and the clip length; only cancel unlocks.
   assert.match(src, /const clipLimitMs = lockedNeed\?\.kind === 'clip' \? lockedNeed\.seconds \* 1000 : MAX_CLIP_MS;/);
-  assert.match(src, /stopTimerRef\.current = setTimeout\(stopRecording, limit\);/, 'a challenge clip does not stop at its length');
+  assert.match(src, /stopTimerRef\.current = setTimeout\(\(\) => stopRecording\(\), stopAsked \? Math\.min\(MIN_CLIP_MS, limit\) : limit\);/, 'a challenge clip does not stop at its length');
   assert.match(src, /if \(lockedKind\) \{\s*if \(\(lockedKind === 'clip' \? 'snippet' : 'photo'\) !== m\) setNope/, 'the mode can be changed while a challenge is live');
   // 📳 A tick with every photo; the last three seconds buzz on Android only (no iOS path).
   assert.match(src, /haptic\('select'\);\s*const won = challengesRef\.current\.shot\('photo', clientCaptureId\)/);

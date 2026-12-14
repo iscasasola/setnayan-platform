@@ -426,7 +426,7 @@ test('every Papic camera stops its clip before it rests, and holds the rest whil
     assert.match(args, /\bonRest\s*:/, `${name}: no onRest`);
     assert.match(args, /\bholdRestart\s*:/, `${name}: no holdRestart`);
   }
-  assert.match(GUEST, /onRest: \(\) => \{\s*if \(recordingRef\.current\) stopRecording\(\);/);
+  assert.match(GUEST, /onRest: \(\) => \{\s*if \(recordingRef\.current\) stopRecording\('rest'\);/);
   assert.match(GUEST, /holdRestart: \(\) => recordingRef\.current \|\| clipClosingRef\.current/);
   assert.match(SUPPLIER, /onRest: \(\) => stopClip\(\)/);
 });

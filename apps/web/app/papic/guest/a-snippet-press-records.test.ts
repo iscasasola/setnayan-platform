@@ -11,6 +11,11 @@
  *   3 · One shared `chunksRef` / `startedAtRef`: a new take emptied the pieces of the clip still closing.
  *   4 · The recorder ran with no timeslice and was stopped at any length, with no ask for its data first.
  *   5 · Nothing at the capture itself refused a photo in Snippet; the keyboard "Take a photo" stayed live there.
+ *
+ * ⏱ THE 3-SECOND FLOOR (owner ruling 14 Dec 2026: "Do not allow stop button until 3 seconds, or when pressed stop,
+ * will continue up to 3 seconds?" — it continues). A stop asked for in the first 3 s (a tap, a hold let go, or before
+ * the recorder had even started) is never ignored and never a cancel: the clip keeps recording to 3 s and stops by
+ * itself, while a thin arc on the shutter fills over those 3 s and the STOP square dims.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -35,13 +40,17 @@ const between = (a: string, b: string) => {
   return CAM.slice(i, j);
 };
 
-test('the rules: a tap is not a hold, no clip under a second, data in slices, MP4 first', () => {
+test('the rules: a tap is not a hold, no clip under 3 seconds, data in slices, MP4 first', () => {
   assert.ok(SNIPPET_HOLD_MS >= 500, 'an ordinary tap would stop the clip it started');
   assert.equal(snippetReleaseStops(1000, 1000 + 300), false, 'a 300 ms tap stopped the clip');
   assert.equal(snippetReleaseStops(1000, 1000 + SNIPPET_HOLD_MS), true);
   assert.equal(snippetReleaseStops(0, 5000), false, 'no press, no stop');
-  assert.ok(MIN_CLIP_MS >= 1000);
-  assert.equal(clipStopWait(10_000, 10_200), MIN_CLIP_MS - 200, 'an early stop waits for the minimum');
+  assert.equal(MIN_CLIP_MS, 3000, 'the owner’s floor is 3 seconds (14 Dec 2026)');
+  assert.ok(MIN_CLIP_MS > SNIPPET_HOLD_MS, 'a hold let go before the floor must record on to it');
+  assert.equal(clipStopWait(10_000, 10_200), 2800, 'a stop 0.2 s in records on to 3 s');
+  assert.equal(clipStopWait(10_000, 10_000 + SNIPPET_HOLD_MS), 3000 - SNIPPET_HOLD_MS, 'a hold let go records on to 3 s');
+  assert.equal(clipStopWait(10_000, 12_999), 1);
+  assert.equal(clipStopWait(10_000, 13_000), 0, 'at 3 s, stop is instant');
   assert.equal(clipStopWait(10_000, 10_000 + MIN_CLIP_MS + 5), 0);
   assert.equal(clipStopWait(0, 10_200), 0, 'a recorder that never started is not waited on');
   assert.ok(CLIP_TIMESLICE_MS > 0 && CLIP_TIMESLICE_MS <= MIN_CLIP_MS, 'the first slice must land within the minimum clip');
@@ -99,4 +108,31 @@ test('the recorder: its own pieces per take, slices, data asked for before stop,
   assert.match(stop, /const wait = clipStopWait\(recStartedAtRef\.current, Date\.now\(\)\);\s*if \(wait > 0\) \{/);
   // The camera never reopens under a recorder that has not closed yet.
   assert.match(CAM, /holdRestart: \(\) => recordingRef\.current \|\| clipClosingRef\.current > 0 \|\| recorderRef\.current !== null,/);
+});
+
+test('the 3-second floor: an early stop records on to 3 s and stops by itself — never ignored, never a cancel', () => {
+  const stop = between('const stopRecording = useCallback(', 'const startRecording = useCallback(');
+  // A running recorder: the early stop keeps the REC state, dims ('stopping'), and ends the take when the wait is up.
+  assert.match(stop, /if \(wait > 0\) \{[\s\S]{0,160}setClipFloor\('stopping'\);[\s\S]{0,200}endTake\(rec\);\s*\}, wait\);\s*return;/);
+  // A tap before the recorder started is held, not dropped; only the page going to rest drops such a take.
+  assert.match(stop, /if \(how === 'tap' && recordingRef\.current\) \{\s*stopAskedRef\.current = takeRef\.current;\s*setClipFloor\('asked'\);\s*return;/);
+  assert.match(CAM, /onRest: \(\) => \{\s*if \(recordingRef\.current\) stopRecording\('rest'\);/);
+  // When that held take's recorder starts, it records exactly the floor, then stops.
+  const rec = between('recStartedAtRef.current = startedAt;', '// ---- gesture shutter');
+  assert.match(rec, /const stopAsked = stopAskedRef\.current === take;/);
+  assert.match(rec, /setClipFloor\(stopAsked \? 'stopping' : 'filling'\);/);
+  assert.match(rec, /\}, MIN_CLIP_MS\);/, 'the arc state ends with the floor');
+  assert.match(rec, /setTimeout\(\(\) => stopRecording\(\), stopAsked \? Math\.min\(MIN_CLIP_MS, limit\) : limit\);/);
+  // The hold-to-record let go before 3 s goes through the same waiting stop.
+  const up = between('const onShutterUp = useCallback(', 'const onShutterCancel = useCallback(');
+  assert.match(up, /snippetReleaseStops\(snippetDownAtRef\.current, Date\.now\(\)\)\) \{\s*stopRecording\(\);/);
+  // The shutter shows it: data-floor on the camera, a thin arc animated in CSS over MIN_CLIP_MS — no per-frame state.
+  assert.match(CAM, /data-floor=\{recording && clipFloor \? clipFloor : undefined\}/);
+  assert.match(CAM, /className="pc-floor"[\s\S]{0,260}style=\{\{ animationDuration: `\$\{MIN_CLIP_MS\}ms` \}\}/);
+  const CSS = readFileSync(join(__dirname, '_components/papic-challenges.css'), 'utf8');
+  assert.match(CSS, /\.pc-cam\[data-floor='stopping'\] \.pc-shutter \.pc-ring \.pc-floor \{[^}]*animation-name: pc-floor-fill;/);
+  assert.match(CSS, /@keyframes pc-floor-fill \{ from \{ stroke-dashoffset: 226\.2; \} to \{ stroke-dashoffset: 0; \} \}/);
+  assert.match(CSS, /\.pc-cam\[data-floor='stopping'\] \.pc-shutter \.pc-dot,\s*\.pc-cam\[data-floor='asked'\] \.pc-shutter \.pc-dot \{ opacity: 0\.55; \}/);
+  const reduced = CSS.slice(CSS.indexOf('@media (prefers-reduced-motion: reduce)'));
+  assert.match(reduced.slice(0, reduced.indexOf('\n}')), /\.pc-floor \{ display: none; \}/, 'reduced motion: no sweep');
 });

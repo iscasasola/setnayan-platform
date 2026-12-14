@@ -61,6 +61,14 @@ import { markSavedOnPhone, markShutter, markShutterReady } from '@/lib/papic-upl
 import { developCanvas, developShotOffThread, developWorkerMasks, warmDevelop } from '@/lib/papic-upload/develop';
 import { TRAIL_DARK_BELOW, frameBrightness, personMaskFor, shutterTrail, warmLookSight } from '@/lib/papic-look-sight';
 import { papicCaptureCost } from '@/lib/papic-cameras-pure';
+import {
+  CLIP_TIMESLICE_MS,
+  LATE_DATA_MS,
+  clipOf,
+  clipStopWait,
+  pickClipMimeType,
+  snippetReleaseStops,
+} from '@/lib/papic-snippet-take';
 import { ArrowLeft as BackIcon, RotateCw as ReloadIcon } from 'lucide-react';
 import {
   getPapicQualityTier,
@@ -537,8 +545,9 @@ export function PapicGuestCapture({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   // Clip recorder (Option A).
   const recorderRef = useRef<MediaRecorder | null>(null);
-  const chunksRef = useRef<Blob[]>([]);
-  const startedAtRef = useRef<number>(0);
+  // When the CURRENT take's recorder started (0 = not started yet: the mic is still being asked for). Each take keeps
+  // its own pieces and its own start in its own closure — a new take never empties the one still closing.
+  const recStartedAtRef = useRef<number>(0);
   const stopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const tickRef = useRef<ReturnType<typeof setInterval> | null>(null);
   // The id of the newest shot this visit — Kwento + scan-to-tag anchor on it
@@ -552,7 +561,8 @@ export function PapicGuestCapture({
   const recordingRef = useRef(false);
   // A clip that has stopped but is still closing — its poster is the camera's
   // last live frame, so the camera must not rest or reopen until it is drawn.
-  const clipClosingRef = useRef(false);
+  // A count, not a flag: a new take may start while the last one is still closing.
+  const clipClosingRef = useRef(0);
   // 🎙 The mic, held ONLY while a clip records (released in its onstop / on unmount), and the take it was opened
   // for — a stop that lands while the mic is still being asked for drops that take instead of recording it.
   const micRef = useRef<MediaStreamTrack | null>(null);
@@ -668,6 +678,10 @@ export function PapicGuestCapture({
   //   · tap-to-focus, only where the camera reports it can;
   //   · "My shots", a sheet over the camera.
   const [mode, setMode] = useState<'photo' | 'snippet'>('photo');
+  // 🎬 The mode the shutter obeys, read at the press — set the instant the guest picks it, before the render that
+  // repaints the button, so a press that lands in between is already a Snippet press (owner 14 Dec 2026).
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
   // 🔒 What the live challenge needs — the camera is set to it and held there; the clip records exactly its length.
   const lockedNeed = challenges.armed?.need ?? null;
   const lockedKind = lockedNeed?.kind ?? null;
@@ -675,7 +689,11 @@ export function PapicGuestCapture({
   const clipLimitRef = useRef(clipLimitMs);
   clipLimitRef.current = clipLimitMs;
   useEffect(() => {
-    if (lockedKind && !recordingRef.current) setMode(lockedKind === 'clip' ? 'snippet' : 'photo');
+    if (lockedKind && !recordingRef.current) {
+      const m = lockedKind === 'clip' ? 'snippet' : 'photo';
+      modeRef.current = m;
+      setMode(m);
+    }
   }, [lockedKind]);
   // A press on the other mode while locked shakes the labels (prototype "nope").
   const [nope, setNope] = useState(0);
@@ -686,6 +704,7 @@ export function PapicGuestCapture({
         if ((lockedKind === 'clip' ? 'snippet' : 'photo') !== m) setNope(Date.now());
         return;
       }
+      modeRef.current = m;
       setMode(m);
     },
     [lockedKind],
@@ -766,7 +785,7 @@ export function PapicGuestCapture({
     // 🎙 No mic while the viewfinder idles — a clip opens it for its own length.
     soundForClipsOnly: true,
     // A camera that comes back never cuts a clip mid-take (a reopen is not a shot) — nor while it closes.
-    holdRestart: () => recordingRef.current || clipClosingRef.current,
+    holdRestart: () => recordingRef.current || clipClosingRef.current > 0 || recorderRef.current !== null,
     // 🌙 The page is hidden: a recording clip stops the way its 10 s cap does, so it is saved; then the camera rests.
     onRest: () => {
       if (recordingRef.current) stopRecording();
@@ -1062,7 +1081,7 @@ export function PapicGuestCapture({
         boxH: box.height,
         videoW: video.videoWidth,
         videoH: video.videoHeight,
-        crop: recordingRef.current ? 1 : crop,
+        crop: recordingRef.current || mode === 'snippet' ? 1 : crop,
         mirrored,
         fit: mode === 'snippet' || recordingRef.current ? 'contain' : 'cover',
       });
@@ -1253,6 +1272,9 @@ export function PapicGuestCapture({
 
   const capture = useCallback(async () => {
     if (busy || !ready || switching || exhausted || !accepted || blocked) return;
+    // 🎬 SNIPPET TAKES NO PHOTO (owner 14 Dec 2026): whatever path reaches here — a late release, the keyboard button —
+    // in Snippet there is no frame grab, no flash, no aperture and no thumbnail pop.
+    if (modeRef.current === 'snippet') return;
     const video = videoRef.current;
     if (!video) return;
 
@@ -1503,32 +1525,69 @@ export function PapicGuestCapture({
   );
 
   const lastBeatRef = useRef(0);
-  /** The take's hold on the queue's face pass (`shutterBusy`), let go when the clip is saved or given up. */
-  const recBusyRef = useRef<(() => void) | null>(null);
-  useEffect(() => () => recBusyRef.current?.(), []);
-  const stopRecording = useCallback(() => {
-    void setTorch(false);
-    // Flip the synchronous flag the instant we ask to stop, so a re-press in the
-    // window before onstop fires isn't blocked by a stale flag.
-    recordingRef.current = false;
-    if (stopTimerRef.current) clearTimeout(stopTimerRef.current);
-    if (tickRef.current) clearInterval(tickRef.current);
-    const rec = recorderRef.current;
-    if (rec && rec.state !== 'inactive') {
+  /** Each live take's hold on the queue's face pass (`shutterBusy`) — let go when its clip is saved or given up. */
+  const recBusyRef = useRef(new Set<() => void>());
+  useEffect(() => {
+    const holds = recBusyRef.current;
+    return () => {
+      for (const letGo of [...holds]) letGo();
+    };
+  }, []);
+  /** The recorder really stops: ask it for what it holds, then stop it (its onstop saves the clip). */
+  const endTake = useCallback(
+    (rec: MediaRecorder) => {
+      void setTorch(false);
+      // The synchronous flag flips the instant the recorder is told to stop, so a re-press in the window before its
+      // onstop fires is never blocked by a stale flag.
+      recordingRef.current = false;
+      if (stopTimerRef.current) clearTimeout(stopTimerRef.current);
+      stopTimerRef.current = null;
+      if (tickRef.current) clearInterval(tickRef.current);
+      tickRef.current = null;
+      if (rec.state === 'inactive') return;
+      // 📦 What the recorder holds is asked for before it stops (its stop hands over the rest).
+      try {
+        rec.requestData();
+      } catch {
+        /* an engine without requestData — its stop hands everything over */
+      }
       try {
         rec.stop();
       } catch {
         /* already stopped */
       }
-    } else {
-      // Stopped while the mic was still being asked for: no clip was started — drop the take (its mic is let go
-      // when it answers) and clear the REC badge now.
-      takeRef.current += 1;
-      recBusyRef.current?.();
-      recBusyRef.current = null;
-      setRecording(false);
+    },
+    [setTorch],
+  );
+  const stopRecording = useCallback(() => {
+    const rec = recorderRef.current;
+    if (rec && rec.state !== 'inactive') {
+      // ⏱ NO CLIP UNDER A SECOND (owner 14 Dec 2026, "That recording came back empty"): a recorder stopped within its
+      // first frames hands back nothing on an iPhone. A stop asked for sooner keeps the REC state and lands when the
+      // clip is long enough (lib/papic-snippet-take.ts `clipStopWait`). The 10 s cap's timer is replaced by this one.
+      const wait = clipStopWait(recStartedAtRef.current, Date.now());
+      if (wait > 0) {
+        if (stopTimerRef.current) clearTimeout(stopTimerRef.current);
+        stopTimerRef.current = setTimeout(() => {
+          stopTimerRef.current = null;
+          if (recorderRef.current === rec) endTake(rec);
+        }, wait);
+        return;
+      }
+      endTake(rec);
+      return;
     }
-  }, [setTorch]);
+    // Stopped while the mic was still being asked for: no clip was started — drop the take (its mic is let go when it
+    // answers) and clear the REC badge now. Nothing was recorded, so nothing is charged and nothing is said.
+    void setTorch(false);
+    recordingRef.current = false;
+    if (stopTimerRef.current) clearTimeout(stopTimerRef.current);
+    stopTimerRef.current = null;
+    if (tickRef.current) clearInterval(tickRef.current);
+    tickRef.current = null;
+    takeRef.current += 1;
+    setRecording(false);
+  }, [endTake, setTorch]);
 
   const startRecording = useCallback(() => {
     if (!ready || switching || exhausted || busy || recordingRef.current || !accepted || blocked) return;
@@ -1537,21 +1596,25 @@ export function PapicGuestCapture({
 
     // The press is claimed SYNCHRONOUSLY — the flag, the REC badge — so the matching release always finds a take to
     // stop. The mic is then opened for THIS clip only (the idle viewfinder holds none); a stop that lands before it
-    // answers drops the take (`recordingRef` is false by then) and lets the mic go.
+    // answers drops the take (`takeRef` has moved on by then) and lets the mic go.
     recordingRef.current = true;
     const take = ++takeRef.current;
-    // 🧊 No face pass while a clip records (see the photo press); let go when the take ends, however it ends.
-    recBusyRef.current?.();
-    recBusyRef.current = papicUploader().shutterBusy();
+    recStartedAtRef.current = 0;
+    // 🧊 No face pass while a clip records (see the photo press); let go when THIS take ends, however it ends.
+    const hold = papicUploader().shutterBusy();
+    const letGo = () => {
+      if (!recBusyRef.current.delete(letGo)) return;
+      hold();
+    };
+    recBusyRef.current.add(letGo);
     setRecElapsed(0);
     setSaveError(null);
     setRecording(true);
 
     const giveUp = (mic: MediaStreamTrack | null, why: string | null) => {
       mic?.stop();
+      letGo();
       if (takeRef.current !== take) return; // a newer take owns the state
-      recBusyRef.current?.();
-      recBusyRef.current = null;
       recordingRef.current = false;
       setRecording(false);
       if (why) setSaveError(why);
@@ -1566,12 +1629,11 @@ export function PapicGuestCapture({
 
       // Video from the live camera + this clip's own sound (none when the mic was refused — as before).
       const clipStream = mic ? new MediaStream([...stream.getVideoTracks(), mic]) : stream;
-      chunksRef.current = [];
-      let mimeType = '';
-      if (typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported) {
-        if (MediaRecorder.isTypeSupported('video/mp4')) mimeType = 'video/mp4';
-        else if (MediaRecorder.isTypeSupported('video/webm')) mimeType = 'video/webm';
-      }
+      // 📦 THIS take's pieces — never a shared list a newer take could empty before this one's onstop reads it.
+      const chunks: Blob[] = [];
+      // MP4 where the browser records it (iOS Safari records nothing else), else WebM (lib/papic-snippet-take.ts).
+      const mimeType =
+        typeof MediaRecorder !== 'undefined' ? pickClipMimeType(MediaRecorder.isTypeSupported?.bind(MediaRecorder)) : '';
       let rec: MediaRecorder;
       try {
         // Adaptive: cap the clip bitrate on a weak link (undefined = browser default).
@@ -1586,55 +1648,56 @@ export function PapicGuestCapture({
       }
       recorderRef.current = rec;
       micRef.current = mic;
+      let startedAt = 0;
 
       rec.ondataavailable = (e) => {
-        if (e.data && e.data.size > 0) chunksRef.current.push(e.data);
+        if (e.data && e.data.size > 0) chunks.push(e.data);
       };
       rec.onstop = async () => {
         // 🎙 The clip is over: the mic goes at once — the viewfinder idles without it.
         if (micRef.current === mic) micRef.current = null;
         mic?.stop();
-        recordingRef.current = false;
-        clipClosingRef.current = true;
-        setRecording(false);
-        if (tickRef.current) {
-          clearInterval(tickRef.current);
-          tickRef.current = null;
+        if (recorderRef.current === rec) recorderRef.current = null;
+        if (takeRef.current === take) {
+          recordingRef.current = false;
+          setRecording(false);
+          if (tickRef.current) {
+            clearInterval(tickRef.current);
+            tickRef.current = null;
+          }
         }
-        const durationMs = Math.min(Date.now() - startedAtRef.current, clipLimitRef.current);
-        const type = rec.mimeType || mimeType || 'video/mp4';
-        const clip = new Blob(chunksRef.current, { type });
-        chunksRef.current = [];
-        if (clip.size === 0) {
-          clipClosingRef.current = false;
-          recBusyRef.current?.();
-          recBusyRef.current = null;
-          setSaveError('That recording came back empty — try again.');
-          return;
-        }
-        let poster: Blob | null;
+        clipClosingRef.current += 1;
         try {
-          poster = await grabPoster(); // last live frame ≈ NSFW proxy
+          const durationMs = Math.min(Date.now() - startedAt, clipLimitRef.current);
+          // 📦 A final piece an engine hands over after `stop` is waited for — briefly — before the clip is called empty.
+          if (chunks.length === 0) await new Promise((resolve) => setTimeout(resolve, LATE_DATA_MS));
+          const clip = clipOf(chunks, rec.mimeType || mimeType || 'video/mp4');
+          if (!clip) {
+            // Honest: the phone really handed back nothing. The next press records afresh.
+            letGo();
+            setSaveError('That recording came back empty — try again.');
+            return;
+          }
+          const poster = await grabPoster().catch(() => null); // last live frame ≈ NSFW proxy
+          // 🕐 The clip's minute is when it OPENED, not when it closed — the same
+          // instant `durationMs` is measured from, so the two can never disagree.
+          void saveClip(clip, durationMs, startedAt || Date.now() - durationMs, poster).finally(letGo);
         } finally {
-          clipClosingRef.current = false;
+          clipClosingRef.current -= 1;
         }
-        // 🕐 The clip's minute is when it OPENED, not when it closed — the same
-        // instant `durationMs` is measured from, so the two can never disagree.
-        void saveClip(clip, durationMs, startedAtRef.current || Date.now() - durationMs, poster).finally(() => {
-          recBusyRef.current?.();
-          recBusyRef.current = null;
-        });
       };
 
-      startedAtRef.current = Date.now();
+      startedAt = Date.now();
       try {
-        rec.start();
+        // 📦 The recorder hands its data over every slice, so a stop never finds the whole clip still unsent.
+        rec.start(CLIP_TIMESLICE_MS);
       } catch {
         recorderRef.current = null;
         micRef.current = null;
         giveUp(mic, 'Couldn’t start recording — try again.');
         return;
       }
+      recStartedAtRef.current = startedAt;
 
       // HARD stop at the clip's length — the live challenge's 5 s or 10 s, else the 10-second cap (route + RPC clamp too).
       const limit = clipLimitRef.current;
@@ -1642,7 +1705,7 @@ export function PapicGuestCapture({
       if (flashFor('clip')) void setTorch(true);
       stopTimerRef.current = setTimeout(stopRecording, limit);
       tickRef.current = setInterval(() => {
-        const elapsed = Math.min(limit, Date.now() - startedAtRef.current);
+        const elapsed = Math.min(limit, Date.now() - startedAt);
         setRecElapsed(elapsed);
         // 📳 3 · 2 · 1 — one buzz with each pulse of the last three seconds. Android only (navigator.vibrate); no iOS path.
         const left = Math.ceil((limit - elapsed) / 1000);
@@ -1655,14 +1718,20 @@ export function PapicGuestCapture({
   }, [ready, switching, exhausted, busy, accepted, blocked, grabPoster, saveClip, stopRecording, streamRef, openClipSound, flashFor, setTorch]);
 
   // ---- gesture shutter -----------------------------------------------------
-  // TAP = photo, HOLD = record (release / 5s cap stops it). One button, no mode
-  // toggle. pointerdown arms a hold timer; a release before CLIP_HOLD_MS is a tap.
+  // PHOTO: tap = photo, HOLD = record (release / the cap stops it); pointerdown arms a hold timer, a release before
+  // CLIP_HOLD_MS is a tap. SNIPPET: the press records at once — never a photo, never the aperture — and a tap leaves
+  // it running until the next tap; only a real hold (SNIPPET_HOLD_MS) stops it on letting go.
+  // 🎬 The press keeps the mode it started in (`pressModeRef`), read from `modeRef` at the press itself — so the
+  // release, a cancel, and a mode the guest picked a frame earlier all agree on what this press is.
+  const pressModeRef = useRef<'photo' | 'snippet'>('photo');
   const onShutterDown = useCallback(
     (e: RPointerEvent<HTMLButtonElement>) => {
       if (busy || !ready || switching || exhausted || tagging || !accepted || blocked) return;
+      const pressMode = modeRef.current;
+      pressModeRef.current = pressMode;
       setPressing(true);
       // In Snippet, a press on a running clip is the tap that stops it.
-      if (recordingRef.current && mode !== 'snippet') return;
+      if (recordingRef.current && pressMode !== 'snippet') return;
       // Capture the pointer so up/cancel land on this button even if the finger
       // drifts off — robust taps + no stranded recording.
       try {
@@ -1670,13 +1739,14 @@ export function PapicGuestCapture({
       } catch {
         /* unsupported — degrade to plain pointerup */
       }
-      if (mode === 'snippet') {
+      if (pressMode === 'snippet') {
         // SNIPPET: the press starts the clip at once; a tap leaves it running
         // until the next tap, a hold stops it on letting go (onShutterUp).
         if (recordingRef.current) {
           stopOnUpRef.current = true;
           return;
         }
+        stopOnUpRef.current = false;
         snippetDownAtRef.current = Date.now();
         haptic('select'); // inside the press, so iOS's switch tick fires too
         void startRecording();
@@ -1685,6 +1755,7 @@ export function PapicGuestCapture({
       didHoldRef.current = false;
       // 📷 The press starts the aperture at once (owner 14 Dec 2026): close, hold through the shot, spring open — 500 ms,
       // all handed to the compositor now, so the busy half-second after the shot never freezes it (shutter-iris.tsx).
+      // PHOTO only: Snippet returned above, so a Snippet press never closes the aperture.
       irisRef.current?.press();
       // 🔒 A live PHOTO challenge holds the camera on photos: a hold is a photo too.
       if (lockedKind === 'photo') return;
@@ -1695,7 +1766,7 @@ export function PapicGuestCapture({
         void startRecording();
       }, CLIP_HOLD_MS);
     },
-    [busy, ready, switching, exhausted, tagging, accepted, blocked, startRecording, mode, lockedKind],
+    [busy, ready, switching, exhausted, tagging, accepted, blocked, startRecording, lockedKind],
   );
 
   const onShutterUp = useCallback(
@@ -1709,12 +1780,12 @@ export function PapicGuestCapture({
         setPressing(false);
         playFx('released', MOVE_MS);
       }
-      if (mode === 'snippet') {
+      if (pressModeRef.current === 'snippet') {
         if (stopOnUpRef.current) {
           stopOnUpRef.current = false;
           stopRecording();
-        } else if (snippetDownAtRef.current && Date.now() - snippetDownAtRef.current >= CLIP_HOLD_MS) {
-          stopRecording(); // a hold — letting go stops it
+        } else if (snippetReleaseStops(snippetDownAtRef.current, Date.now())) {
+          stopRecording(); // a real hold — letting go stops it (never under MIN_CLIP_MS: stopRecording waits)
         }
         snippetDownAtRef.current = 0;
         return;
@@ -1730,16 +1801,20 @@ export function PapicGuestCapture({
       }
       void capture();
     },
-    [capture, stopRecording, mode, pressing, playFx],
+    [capture, stopRecording, pressing, playFx],
   );
 
-  // System interruption mid-press — stop a running clip, never fire a photo.
+  // System interruption mid-press — never fire a photo. In PHOTO a held clip stops; in SNIPPET the clip a tap started
+  // keeps running (iOS takes the finger away for its own prompts — the microphone's "Allow" is one — and that must
+  // not drop the take): only a press that was stopping the clip stops it.
   const onShutterCancel = useCallback(() => {
     setPressing(false);
-    if (mode === 'snippet') {
-      stopOnUpRef.current = false;
+    if (pressModeRef.current === 'snippet') {
       snippetDownAtRef.current = 0;
-      if (recordingRef.current) stopRecording();
+      if (stopOnUpRef.current) {
+        stopOnUpRef.current = false;
+        stopRecording();
+      }
       return;
     }
     if (holdTimerRef.current) {
@@ -1750,7 +1825,7 @@ export function PapicGuestCapture({
       didHoldRef.current = false;
       stopRecording();
     }
-  }, [stopRecording, mode]);
+  }, [stopRecording]);
 
   // ---- scan-to-tag ---------------------------------------------------------
 
@@ -2239,9 +2314,10 @@ export function PapicGuestCapture({
              inside the box; a photo keeps the 9:16 box (`papicFrameCrop`). On screen is what is kept, both ways. */
           className={`h-full w-full ${mode === 'snippet' || recording ? 'object-contain' : 'object-cover'}`}
           /* Live preview of the locked event look — presentation-only. A digital 2× scales the preview about its centre,
-             except while a clip records (a clip is the whole frame). */
+             except in Snippet and while a clip records (a clip is the whole frame — what Snippet shows is what it keeps, so
+             the picture never jumps as the press starts recording). */
           style={{
-            transform: [mirrored ? 'scaleX(-1)' : '', crop > 1 && !recording ? `scale(${crop})` : '']
+            transform: [mirrored ? 'scaleX(-1)' : '', crop > 1 && mode !== 'snippet' && !recording ? `scale(${crop})` : '']
               .filter(Boolean)
               .join(' ') || undefined,
             filter: liveViewFilter(liveStyle),
@@ -2604,9 +2680,9 @@ export function PapicGuestCapture({
             </i>
           </button>
 
-          {/* Keyboard / assistive-tech path — the press gesture is pointer-only. */}
+          {/* Keyboard / assistive-tech path — the press gesture is pointer-only. It follows the mode: no photo in Snippet. */}
           <div className="sr-only">
-            <button type="button" onClick={() => void capture()} disabled={busy || !ready || tagging || lockedKind === 'clip'}>
+            <button type="button" onClick={() => void capture()} disabled={busy || !ready || tagging || lockedKind === 'clip' || mode === 'snippet'}>
               Take a photo
             </button>
             <button

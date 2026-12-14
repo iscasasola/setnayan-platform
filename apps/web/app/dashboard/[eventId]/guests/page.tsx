@@ -64,6 +64,7 @@ import { GUESTS_VIEWS, guestsLandingView, guestsViewHref, parseGuestsView, parse
 import { marchOffered } from '@/lib/details-your-event';
 import { sanitizeRolePalette, type RolePalette } from '@/lib/mood-board';
 import { fetchAssignments, fetchFloorPlanMeasured, fetchTables } from '@/lib/seating';
+import { fetchTablesOnce } from '@/lib/chair-numbers.server';
 import { measuredOr } from '@/lib/measured-read';
 import { guestListUnreadLine } from '@/lib/guest-list-unread';
 import { suggestTableFor } from '@/lib/seat-suggest';
@@ -519,7 +520,8 @@ export default async function GuestsPage({ params, searchParams }: Props) {
       measuredOr(fetchAssignments(supabase, eventId), [] as Awaited<ReturnType<typeof fetchAssignments>>, (e) =>
         logQueryError('GuestsPage.assignments', e, { event_id: eventId }, 'graceful_degrade'),
       ),
-      measuredOr(fetchTables(supabase, eventId), [] as Awaited<ReturnType<typeof fetchTables>>, (e) =>
+      // (asked once per render, `fetchTablesOnce`: the open guest card's chair numbers read the same request)
+      measuredOr(fetchTablesOnce(supabase, eventId), [] as Awaited<ReturnType<typeof fetchTables>>, (e) =>
         logQueryError('GuestsPage.tables', e, { event_id: eventId }, 'graceful_degrade'),
       ),
       supabase

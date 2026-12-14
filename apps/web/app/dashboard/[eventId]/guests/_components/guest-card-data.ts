@@ -272,9 +272,6 @@ export async function loadGuestCard(
   */
   // 🍽 Leaves with the reads below, awaited at the end — it needs no other answer.
   const notCountedRead = readGuestNotCounted(supabase, eventId, guestId).catch(() => null);
-  // 🪑 The chair's number on its whole table, in walking order (`readChairNumbering`, the plan's own reader): a
-  // serpentine's pieces are numbered end to end. Awaited with the seat below; a refused read shows the table alone.
-  const chairsRead = readChairNumbering(supabase, eventId).catch(() => null);
   const [
     stored,
     profileNames,
@@ -291,6 +288,7 @@ export async function loadGuestCard(
     { data: dressRow, error: dressRowError },
     { data: holderRow, error: holderRowError },
     inviteChapterRead,
+    chairs,
   ] = await Promise.all([
     fetchGuestById(supabase, eventId, guestId),
     // 👤 Linked to an account with a formal name → the card wears the profile's
@@ -353,6 +351,9 @@ export async function loadGuestCard(
       .maybeSingle(),
     // ✉ "Invited to ▾" (owner 2026-11-02): the event's chapters on the invitation and the ones THIS guest was taken off.
     readCardInviteChapters(supabase, eventId, guestId),
+    // 🪑 The chair's number on its whole table, in walking order (`readChairNumbering`, the plan's own reader): a
+    // serpentine's pieces are numbered end to end. A refused read shows the table alone.
+    readChairNumbering(supabase, eventId).catch(() => null),
   ]);
   if (!stored) return null;
   const guest = withProfileName(stored, profileNames);
@@ -399,7 +400,6 @@ export async function loadGuestCard(
   // ⚠ A SEATED GUEST READS AS UNSEATED. `seatedAt` falls to null on a refused read,
   // ⚠ so a guest the couple placed at a table shows no seat at all — and seating is
   // ⚠ some of the most laborious work in the product.
-  const chairs = await chairsRead;
   if (seatRowError) {
     logQueryError('loadGuestCard.seatRow', seatRowError, { eventId, guestId }, 'graceful_degrade');
   }

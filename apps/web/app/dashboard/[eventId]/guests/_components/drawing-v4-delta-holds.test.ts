@@ -31,7 +31,8 @@ test('1 · the card names the chair — seat_number is read, and counts from 0',
   assert.equal(seatWords(1), 'Seat 2');
   assert.equal(seatWords(11), 'Seat 12');
   assert.match(DATA, /\.from\('event_seat_assignments'\)\s*\.select\('table_id, seat_number,/, 'the card’s seat read no longer asks for the chair');
-  assert.match(DATA, /seatNumber: seatedAt && typeof seatRow\?\.seat_number === 'number' \? seatRow\.seat_number : null,/);
+  // 🪑 14 Dec 2026: the chair is said by its number on the whole table (`readChairNumbering`, walking order), still from 0.
+  assert.match(DATA, /seatNumber: seatedAt && typeof seatRow\?\.seat_number === 'number' \? chairs\?\.of\(seatRow\.table_id as string, seatRow\.seat_number\) \?\? null : null,/);
   assert.match(BODY, /\[tableWords\(seatedAt\), typeof seatNumber === 'number' \? seatWords\(seatNumber\) : null\]\.filter\(Boolean\)\.join\(' · '\)/);
 });
 

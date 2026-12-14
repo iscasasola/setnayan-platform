@@ -292,6 +292,7 @@ import { formatCount } from '@/lib/format-number';
 import { planTableBadges } from '@/lib/plan-table-badges';
 import { hostNameClash, isDefaultTableLabel, renameWrites, tableDisplayNames, withDisplayNames } from '@/lib/table-auto-name';
 import { TableNameSheet } from './table-name-row';
+import { TableSheetBoundary } from './table-sheet-boundary';
 import { guestsViewHref } from '@/lib/guests-views';
 import {
   moveTargets,
@@ -15619,16 +15620,18 @@ export function SeatingEditor({
       <UndoToastHost />
       {/* 🪑 The Name row (seat plan § 4.3) — opened from the table's ⋯ › Name…; L10's table screen T mounts the same piece. */}
       {nameSheetFor ? (
-        <TableNameSheet
-          open
-          onClose={() => setNameSheetFor(null)}
-          tableId={nameSheetFor}
-          tables={tables}
-          seated={nameInputs.seated}
-          groups={nameInputs.groups}
-          canEdit={canEdit}
-          onSave={(label) => renameTable(nameSheetFor, label)}
-        />
+        <TableSheetBoundary onClose={() => setNameSheetFor(null)}>
+          <TableNameSheet
+            open
+            onClose={() => setNameSheetFor(null)}
+            tableId={nameSheetFor}
+            tables={tables}
+            seated={nameInputs.seated}
+            groups={nameInputs.groups}
+            canEdit={canEdit}
+            onSave={(label) => renameTable(nameSheetFor, label)}
+          />
+        </TableSheetBoundary>
       ) : null}
       {confirmDelete ? (
         <GuestPopup kind="confirm" onClose={() => setConfirmDelete(null)} labelledById="seat-delete-confirm-title">

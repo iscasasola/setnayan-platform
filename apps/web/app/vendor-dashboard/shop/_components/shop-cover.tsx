@@ -38,6 +38,8 @@ import { ImageBadge } from '@/app/_components/image-badge';
 import { badgeImageOf } from '@/lib/shop-badge-row';
 import { verifiedBadge } from '@/lib/shop-badges';
 import { VIEW_SHOP_CLOSE, viewShopSrc } from '@/lib/view-shop-frame';
+import type { AwardsModel } from '@/lib/shop-awards';
+import { AwardsCard } from './badges-list';
 import { PhotoPickLabel } from '../../_components/portfolio-upload';
 import { CoverPhotoMenu, LogoPhotoMenu, PickedLogoFiles } from './photo-menus';
 import { ProfileChecklistEditor } from './profile-checklist-editor';
@@ -90,6 +92,8 @@ export type FaceData = {
   uploadFacts: PortfolioUploadFacts;
   /** ⚖️ The fair-presentation words the About note asks (null = unread: the note still runs on the built-in words). */
   fairWords: ClaimWord[] | null;
+  /** 🏅 The Awards card's model (`lib/shop-awards.ts`) — null = the read was refused (said, never "0 earned"). */
+  awards: AwardsModel | null;
 };
 
 /** Write one address param WITHOUT a request (a fresh `history.replaceState`, so `useSearchParams` follows). */
@@ -333,6 +337,9 @@ export function ShopFace({ d, answers = null }: { d: FaceData; answers?: ReactNo
         <ToolTile href={SHOP_TOOL_HREF.plan} icon={Crown} word="Plan" data="plan" />
         <ToolTile href={SHOP_TOOL_HREF.settings} icon={Settings} word="Settings" data="settings" tour="shop-gear" />
       </nav>
+
+      {/* 🏅 AWARDS — N of M earned, the earned art small, the one next line (board 0, owner 14 Dec). */}
+      <AwardsCard model={d.awards} />
 
       {answers}
 

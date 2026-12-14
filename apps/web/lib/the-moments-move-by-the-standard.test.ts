@@ -354,7 +354,6 @@ test('7 · Glide — an inner scroller contains its overscroll, one shared edge 
     'app/dashboard/[eventId]/launch/_components/pass-card-design-picker.tsx',
     'app/dashboard/[eventId]/vendors/_components/find-inspiration.tsx',
     'app/vendor-dashboard/collections/_components/portfolio-sections.tsx',
-    'app/vendor-dashboard/shop/_components/shop-badge-row.tsx',
     'app/vendor-dashboard/shop/_components/shop-makers.tsx',
     'app/vendor-dashboard/shop/promote/_components/shop-prints-section.tsx',
     // The Store (owner 23 Nov 2026, drawing `supplier_store_graphs_badges_2026-11-23` v12): its shelf rows and tag chips.

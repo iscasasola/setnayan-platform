@@ -79,16 +79,16 @@ test('4 · nothing of the old sheet is lost', () => {
   assert.ok(lines.some((l) => /Bookings you import don’t count/.test(l)), 'no "what it counts" line');
 });
 
-test('5 · the row opens the award kit and lazy-loads the art', () => {
+test('5 · Your awards opens each award on the ONE stage and lazy-loads the art', () => {
+  // RE-AIMED (Your awards, owner 14 Dec 2026, "Dark stage, build the awards now"): the old row's three looks (the badge
+  // full screen, Verified's, the locked tile) are ONE dark stage in the Shop door (`AwardStageScreen`).
   const src = stripComments(readFileSync(join(WEB, 'app/vendor-dashboard/shop/_components/shop-badge-row.tsx'), 'utf8'));
-  assert.match(src, /<BadgeFullscreen\b/);
-  assert.match(src, /<VerifiedFullscreen\b/);
-  assert.match(src, /<LockedTile\b/);
+  assert.match(src, /export function AwardStageScreen\b/);
   assert.match(src, /<ShopDoorScreen\b/); // the ONE RiseScreen on a phone, the 440 right panel from 701 (main, 16 Nov)
-  assert.match(src, /<ProgressRing\b/);
+  assert.match(src, /<Progress\b/);
   assert.match(src, /loading="lazy"/);
   assert.match(src, /width=\{BADGE_ART_W\}\s+height=\{BADGE_ART_H\}/);
-  assert.doesNotMatch(src, /ImageBadge|shop-badge-row'/, 'the old badge art is back');
+  assert.doesNotMatch(src, /ImageBadge|shop-badge-row'|<BadgeFullscreen\b|<VerifiedFullscreen\b|<LockedTile\b/, 'an old badge look is back');
 });
 
 test('6 · the Shop header’s "Next badge" is the Completed bookings tile’s own goal, at every count', () => {
@@ -117,15 +117,15 @@ test('6 · the Shop header’s "Next badge" is the Completed bookings tile’s o
 });
 
 test('7 · a sheet says what a badge counts once', () => {
+  // RE-AIMED (Your awards, 14 Dec 2026): the stage says ONE sentence (`AwardStage.sentence`, 🔒 lib/shop-awards.test.ts).
   const row = stripComments(readFileSync(join(WEB, 'app/vendor-dashboard/shop/_components/shop-badge-row.tsx'), 'utf8'));
-  // The locked tile says `takes` (the next goal, else `how`); the plain line repeats `how` only when it differs.
-  assert.match(row, /\{takes !== tile\.how \? <p [^>]*>\{tile\.how\}<\/p> : null\}/, 'the sheet repeats what the locked tile already says');
+  assert.equal((row.match(/\{stage\.sentence\}/g) ?? []).length, 1, 'the stage says what a badge counts more than once');
   const v = shopBadgeShelf({ counts: counts(), verified: false, granted: [] }).find((t) => t.key === 'verified')!;
   assert.equal(v.next, null, 'Verified grew a next goal — its sheet would say a different line');
   assert.equal(v.how, VERIFIED_HOW);
 });
 
-test('8 · every badge draws at one size, centred in its ring, the lock at the edge (owner 18 Nov)', () => {
+test('8 · every badge draws at one size, centred in its box (owner 18 Nov)', () => {
   // The measured boxes: seven per family, each inside the 300 × 286 canvas.
   for (const fam of Object.values(SHELF_FAMILY)) {
     const boxes = BADGE_ART_BOX[fam];
@@ -144,14 +144,11 @@ test('8 · every badge draws at one size, centred in its ring, the lock at the e
     }
   }
   assert.equal(badgeArtFit('/some/other.png', 54), null);
-  // The row and the risen look both place the picture by its measured box; the lock is never over the art's middle.
+  // Every look (grid, card, stage) places the picture by its measured box, through ONE `FittedArt` (Your awards, 14 Dec:
+  // no lock — a not-yet award is the same art unlit).
   const row = stripComments(readFileSync(join(WEB, 'app/vendor-dashboard/shop/_components/shop-badge-row.tsx'), 'utf8'));
   assert.match(row, /badgeArtFit\(src, box\)/, 'the v84 picture is no longer placed by its measured box');
-  assert.ok((row.match(/<FittedArt /g) ?? []).length >= 2, 'the row or the risen look draws the v84 picture at its canvas size again');
-  assert.doesNotMatch(row, /top: size \* 0\.62/, 'the row lock is back over the badge face');
-  const css = readFileSync(join(WEB, 'app/_components/award/award.module.css'), 'utf8');
-  const lock = /\.lktLock \{([^}]*)\}/.exec(css)?.[1] ?? '';
-  assert.match(lock, /left: calc\(50% \+ \d+px\)/, 'the risen lock is back in the middle of the art');
+  assert.match(row, /art\.kind === 'tier'\) return <FittedArt /, 'an award draws the v84 picture at its canvas size again');
 });
 
 test('9 · the row order (owner 18 Nov): completed, then the nearest to its next step, ties by rank lowest first', () => {

@@ -162,7 +162,7 @@ test('5 · the Shop tab map: every door rises into the ONE screen — no popup s
   // three ✎ editors (`FaceSheetFrame`), plus Share and View my page. Promote and Storage left for their tiles.
   for (const f of ['FaceSheetFrame', 'ShareSheet', 'ViewShopScreen']) assert.match(fn(files.cover, f), /<ShopDoorScreen\b/, `${f} does not rise`);
   for (const id of ['logo', 'cover', 'about']) assert.match(files.cover, new RegExp(`<FaceSheetFrame open=\\{sheet === '${id}'\\}`), `the ${id} door lost its screen`);
-  assert.match(fn(files.badges, 'BadgeSheet'), /<ShopDoorScreen\b/, 'a badge does not rise');
+  assert.match(fn(files.badges, 'AwardStageScreen'), /<ShopDoorScreen\b/, 'an award does not rise');
   assert.match(fn(files.analytics, 'GraphCard'), /<ShopDoorScreen\b/, 'an analytics card does not rise');
   // ⚙ — the pinned row's and the cover's (`?gear=1`) — through the ONE door, risen.
   // (Settings v2: rise is the only frame, so the Shop ⚙ rises without a switch — and never as `inLayer`.)

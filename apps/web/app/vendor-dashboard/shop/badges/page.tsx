@@ -3,32 +3,46 @@ import { getCurrentUser } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
-import { readStoreBadges } from '@/lib/supplier-store.server';
+import { readStoreLayout } from '@/lib/supplier-store.server';
+import { readShopAwards } from '@/lib/shop-awards.server';
+import { isAwardId } from '@/lib/shop-awards';
 import { ToolPage, ToolPin } from '@/app/vendor-dashboard/_components/tool-page';
-import { BadgesList } from '../_components/badges-list';
+import { BadgesShelf } from '@/app/vendor-dashboard/shop/store/_components/store-screens';
+import { AwardsList } from '../_components/badges-list';
 
-export const metadata = { title: 'Badges · Shop · Supplier' };
+export const metadata = { title: 'Your awards · Shop · Supplier' };
 export const dynamic = 'force-dynamic';
 
 /**
- * 🏅 SHOP › BADGES — every badge, its seven steps and what is left (owner 23 Nov 2026; drawing
- * `supplier_store_graphs_badges_2026-11-23` v10, F10). Built on the Shop's own shelf (`shopBadgeShelf`, the reward
- * engine's counts) — nothing re-counted here. Per badge: its ring, what it counts, "7 clients to Ruby", where the shop
- * stands, the ladder Bronze → Black Diamond (reached · next · still far) with each step's number, and the next gift
- * (`rewardLineFor`). Setnayan Verified: earned once, its Papic 150 gift once (2026-11-04 ruling).
- * Honest: a count that could not be read says so — never zero, never "locked".
+ * 🏆 SHOP › YOUR AWARDS — the badges AND the seals, one simple look (owner 14 Dec 2026: *"Dark stage, build the awards
+ * now"*; drawing `build-sessions/2026-12-14-awards/awards.html`). Earned = lit, not yet = the same art unlit; Next to
+ * earn on top; Badges · Seals; a tap opens the dark stage; "Choose what shows on your Shop" is the Toolkit's picker.
+ *
+ * ONE batched read (house rule 16): the awards (`readShopAwards` — the Shop shelf's read, the seals reader, Verified
+ * Partner's rules) beside the Shop's layout (the picker's "On your Shop"). Nothing is re-counted here.
+ * `?award=<id>[&tier=<n>]` opens one award's stage on arrival (Today's "See it", the Toolkit's badge rows).
+ * Honest: a read that failed says so — never "0 earned", never "Not yet".
  */
-export default async function ShopBadgesPage() {
+export default async function ShopAwardsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const user = await getCurrentUser();
   if (!user) redirect('/login');
   const supabase = await createClient();
   const profile = await fetchOwnVendorProfile(supabase, user.id);
   if (!profile) redirect('/vendor-dashboard');
-  const { tiles } = await readStoreBadges(createAdminClient(), profile.vendor_profile_id as string);
+  const admin = createAdminClient();
+  const id = profile.vendor_profile_id as string;
+  const [sp, awards, layout] = await Promise.all([searchParams, readShopAwards(admin, id), readStoreLayout(admin, id)]);
+  const award = typeof sp.award === 'string' && isAwardId(sp.award) ? sp.award : null;
+  const tier = typeof sp.tier === 'string' && /^[1-7]$/.test(sp.tier) ? Number(sp.tier) : null;
   return (
     <ToolPage name="badges">
-      <ToolPin route="/vendor-dashboard/shop/badges" title="Badges" sub="Every badge, its seven steps and what is left." />
-      <BadgesList tiles={tiles} />
+      <ToolPin route="/vendor-dashboard/shop/badges" title="Your awards" sub="Your badges and seals, and what is next." />
+      <AwardsList
+        model={awards.model}
+        shopName={profile.business_name?.trim() || 'Your shop'}
+        open={award ? { id: award, tier } : null}
+        picker={<BadgesShelf d={{ badges: awards.tiles, layout }} />}
+      />
     </ToolPage>
   );
 }

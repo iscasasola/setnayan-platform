@@ -67,12 +67,14 @@ test('2 · every Shop [+] lands on its shelf', () => {
   assert.doesNotMatch(SHOP, /addHref=|addToolHref=|seeAllHref=/, 'a Store row is back on the face');
   // Each row's Edit — the one shared sheet, three rows.
   const carousel = read('app/vendor-dashboard/performance/_components/analytics-carousel.tsx');
-  const badgeRow = read('app/vendor-dashboard/shop/_components/shop-badge-row.tsx');
   const makers = read('app/vendor-dashboard/shop/_components/shop-makers.tsx');
   assert.match(carousel, /<ArrangeEdit\s+row="graphs"/, 'Analytics lost its Edit');
-  assert.match(badgeRow, /<ArrangeEdit\s+row="badges"/, 'Badges lost its Edit');
   assert.match(makers, /<ArrangeEdit\s+row="tools"/, 'Your tools lost its Edit');
-  assert.match(badgeRow, />Add a badge</);
+  // RE-AIMED (Your awards, owner 14 Dec 2026): the badges' Edit is "Choose what shows on your Shop" — the shipped picker
+  // (`BadgesShelf`) in the Shop door; the old badge row (and its Edit) is gone.
+  const awards = read('app/vendor-dashboard/shop/_components/badges-list.tsx');
+  assert.match(awards, />\s*Choose what shows on your Shop/, 'Badges lost its Edit');
+  assert.match(read('app/vendor-dashboard/shop/badges/page.tsx'), /picker=\{<BadgesShelf\b/, 'the picker left Your awards');
   const client = read('app/vendor-dashboard/shop/store/_components/store-client.tsx');
   assert.match(client, /fd\.set\('op', 'layout'\)/, 'the Edit sheet saves through another op');
   assert.match(client, /A widget you remove stays yours in the Toolkit\./);

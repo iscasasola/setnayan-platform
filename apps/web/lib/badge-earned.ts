@@ -7,7 +7,8 @@
  *   body   "Every family you served got you here. Thank you for making their day. Your {reward} is in your gifts."
  *
  * 🎟 Since 15 Nov the reward is CLAIMED AUTOMATICALLY (e5ec685d pick 2, superseding "tap to claim"), so the body says
- * where it already is, and the notice opens TODAY — where the award plays — never Shop › Promote. Its button is
+ * where it already is, and the notice opens the award itself on Shop › Your awards (14 Dec 2026, `badgeEarnedHref`;
+ * before, TODAY) — never Shop › Promote. Its button is
  * "See it" (`BADGE_EARNED_CTA`).
  *
  * A once-badge (Verified, a first) and a monthly award have no tier: the title drops the {Tier} word. A shop with no
@@ -16,8 +17,11 @@
  *
  * PURE — no I/O. Sent by `lib/badge-earned.server.ts`; held by `lib/badge-earned.test.ts`.
  */
-import { tierName, type TierKey } from '@/lib/badge-tiers';
+import { SHOP_BADGE_KEYS, TIER_KEYS, tierName, type ShopBadgeKey, type TierKey } from '@/lib/badge-tiers';
+import { awardPageHref } from '@/lib/shop-awards';
 import type { RewardBadge } from '@/lib/badge-rewards';
+
+const isShopBadge = (b: string): b is ShopBadgeKey => (SHOP_BADGE_KEYS as readonly string[]).includes(b);
 
 /** The badge's own name in the notice ("Gold Reviews", "Ruby Trusted by"). */
 export const BADGE_EARNED_NAME: Readonly<Record<RewardBadge, string>> = {
@@ -55,8 +59,19 @@ export type EarnedInput = {
   reward: string;
 };
 
-/** Where the notice opens: Today, where the award plays (e5ec685d) — never Shop › Promote. */
+/** Where a notice with no award of its own opens: Today, where the award plays (e5ec685d) — never Shop › Promote. */
 export const BADGE_EARNED_HREF = '/vendor-dashboard';
+
+/**
+ * 🏆 Where the notice (and its email's "See it") opens (owner 14 Dec 2026, Your awards): the award itself, on its dark
+ * stage — Setnayan Verified, or the tier of one of the five badges (`awardPageHref`). Anything else (a retired badge,
+ * a monthly award) keeps Today.
+ */
+export function badgeEarnedHref(badge: RewardBadge, tier: TierKey | null | undefined): string {
+  if (badge === 'verified') return awardPageHref('verified');
+  if (isShopBadge(badge)) return awardPageHref(badge, tier ? TIER_KEYS.indexOf(tier) + 1 : null);
+  return BADGE_EARNED_HREF;
+}
 
 /** The notice's (and the email's) one button. */
 export const BADGE_EARNED_CTA = 'See it';

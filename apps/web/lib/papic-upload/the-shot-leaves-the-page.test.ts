@@ -16,7 +16,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fitLongEdge } from './fit';
 import { encodeStillOffscreen } from './offscreen';
-import { maskFromConfidence } from '@/lib/papic-look-sight';
+import { maskFromConfidence } from '@/lib/papic-person-mask';
 
 const WEB = join(__dirname, '..', '..');
 const read = (...p: string[]) => readFileSync(join(WEB, ...p), 'utf8');

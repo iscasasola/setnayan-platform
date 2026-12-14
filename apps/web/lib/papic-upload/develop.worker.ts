@@ -19,7 +19,8 @@ import { upscaleMask, upscaleRgba } from '@/lib/papic-upscale';
 import { drawRetroStamp } from '@/lib/papic-retro-stamp';
 import { fitLongEdge } from './fit';
 import { canDrawOffscreen, encodeStillOffscreen } from './offscreen';
-import { getSegmenter, MASK_SIDE, maskFromConfidence } from '@/lib/papic-look-sight';
+import { getSegmenter } from '@/lib/papic-look-sight';
+import { MASK_SIDE, maskFromConfidence } from '@/lib/papic-person-mask';
 import type { SmallPlane } from '@/lib/papic-upscale';
 
 /** A small plane as it crosses to the worker: its bytes and its own size. */

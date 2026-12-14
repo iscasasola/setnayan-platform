@@ -10,6 +10,7 @@ import { useRiseClose } from '@/app/_components/rise/rise-screen';
 import { ShopDoorScreen } from '@/app/vendor-dashboard/_components/shop-door-screen';
 import { layerHolder } from '@/lib/use-back-closes';
 import { routes } from '@/lib/routes';
+import { formatCount } from '@/lib/format-number';
 import { BADGE_ART_H, BADGE_ART_W, badgeArtFit, type ShelfTile } from '@/lib/shop-badge-shelf';
 import { verifiedV84Svg } from '@/lib/verified-v84-art';
 import { SHARE_LATER, awardShareHref, awardStage, sealArtHref, type AwardArt, type AwardId, type AwardsModel, type AwardStage } from '@/lib/shop-awards';
@@ -245,7 +246,7 @@ export function Progress({ p }: { p: { have: number; need: number; toGo: string 
       <p className="mt-1.5 flex items-baseline justify-between text-sn-base">
         <b className="font-bold text-[rgb(var(--color-mulberry-700))]">{p.toGo}</b>
         <span className="tabular-nums text-[rgb(var(--color-ink-3))]">
-          {new Intl.NumberFormat('en-PH').format(p.have)} of {new Intl.NumberFormat('en-PH').format(p.need)}
+          {formatCount(p.have)} of {formatCount(p.need)}
         </span>
       </p>
     </div>

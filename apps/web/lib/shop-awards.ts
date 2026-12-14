@@ -22,6 +22,7 @@
  *
  * PURE — no I/O, no clock. 🔒 lib/shop-awards.test.ts
  */
+import { formatCount } from './format-number';
 import { BADGE_WORDS } from '@/app/vendor-dashboard/shop/_components/badges/badge-page-model';
 import { AWARD_COPY } from '@/app/_components/award/award-copy';
 import { BADGE_REWARDS, TIER_REWARDS, FALLBACK_REWARD_NAMES, rewardWords, tierRewardKey, type RewardNames } from './badge-rewards';
@@ -29,7 +30,7 @@ import { SHOP_BADGE_KEYS, SHOP_BADGE_STEPS, TIER_KEYS, tierName, type ShopBadgeK
 import { COULDNT_LOAD, NOT_COUNTED_YET, SHELF_FAMILY, VERIFIED_HOW, awardedOnWords, badgeArtSrc, badgeGoal, shelfCount, shelfVerified, shopBadgeShelf, type ShelfFamily, type ShelfInput } from './shop-badge-shelf';
 import { SEAL_DAY, SEAL_LABEL, type StoredSeal } from './shop-seals';
 
-const fmt = (n: number) => new Intl.NumberFormat('en-PH').format(n);
+const fmt = (n: number) => formatCount(n);
 
 /** The seals this screen shows, in the drawing's order. No. 1 is never shown here (a rank claim). */
 export const SHOWN_SEALS = ['verified', 'verified_partner', 'top10', 'clients_choice', 'most_in_demand'] as const;
@@ -224,7 +225,7 @@ function sealAward(seal: ShownSeal, a: AwardsInput): Award {
     const nextRule = rules?.find((r) => r.state !== 'met')?.label ?? null;
     if (held) return { ...base, lit: true, read: 'ok', caption: 'For life', art, reached: 1, givenOn, rules: rules ? { met, total: rules.length, nextRule: null } : null };
     if (!rules) return { ...base, lit: false, read: 'unread', caption: COULDNT_LOAD, art, reached: 0, givenOn: null };
-    return { ...base, lit: false, read: 'ok', caption: `${met} of ${rules.length} rules met`, art, reached: 0, givenOn: null, rules: { met, total: rules.length, nextRule } };
+    return { ...base, lit: false, read: 'ok', caption: `${fmt(met)} of ${fmt(rules.length)} rules met`, art, reached: 0, givenOn: null, rules: { met, total: rules.length, nextRule } };
   }
   return {
     ...base,
@@ -320,7 +321,7 @@ function sealRow(model: AwardsModel, selected: AwardId): StageRowItem[] {
             ? s.lit
               ? 'For life'
               : s.rules
-                ? `${s.rules.met} of ${s.rules.total} rules`
+                ? `${fmt(s.rules.met)} of ${fmt(s.rules.total)} rules`
                 : COULDNT_LOAD
             : s.lit
               ? `Given ${s.givenOn ?? ''}`.trim()

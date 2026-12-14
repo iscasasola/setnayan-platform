@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { ChevronRight, Gift } from 'lucide-react';
 import { routes } from '@/lib/routes';
+import { formatCount } from '@/lib/format-number';
 import { ToolFail } from '@/app/vendor-dashboard/_components/tool-page';
 import { ShopDoorScreen } from '@/app/vendor-dashboard/_components/shop-door-screen';
 import type { Award, AwardsModel } from '@/lib/shop-awards';
@@ -46,8 +47,8 @@ export function AwardsList({ model, shopName, picker, open }: { model: AwardsMod
   return (
     <div data-awards-page="">
       <p className="mb-4 mt-1 flex items-baseline gap-2" data-awards-earned={model.complete ? '' : 'partial'}>
-        <b className="text-sn-title font-extrabold tabular-nums leading-none text-ink">{model.earned}</b>
-        <span className="text-sn-lg text-[rgb(var(--color-ink-3))]">{model.complete ? `of ${model.total} earned` : 'earned so far · some couldn’t load'}</span>
+        <b className="text-sn-title font-extrabold tabular-nums leading-none text-ink">{formatCount(model.earned)}</b>
+        <span className="text-sn-lg text-[rgb(var(--color-ink-3))]">{model.complete ? `of ${formatCount(model.total)} earned` : 'earned so far · some couldn’t load'}</span>
       </p>
 
       {model.next ? (
@@ -58,7 +59,7 @@ export function AwardsList({ model, shopName, picker, open }: { model: AwardsMod
             <b className="mb-2.5 mt-0.5 block text-sn-xl font-bold leading-tight text-ink">
               {model.next.tierName} · {model.next.name}
             </b>
-            <Progress p={{ have: model.next.have, need: model.next.need, toGo: `${new Intl.NumberFormat('en-PH').format(model.next.toGo)} to go` }} />
+            <Progress p={{ have: model.next.have, need: model.next.need, toGo: `${formatCount(model.next.toGo)} to go` }} />
             <span className="mt-2.5 flex items-center gap-2 border-t border-ink/10 pt-2.5 text-sn-base text-[rgb(var(--color-ink-2))]">
               <Gift aria-hidden className="h-5 w-5 flex-none text-[rgb(var(--color-ink-3))]" strokeWidth={1.9} />
               <span>
@@ -104,7 +105,7 @@ function Grid({ title, earned, items, onOpen, data }: { title: string; earned: n
       <div className="mb-2.5 mt-6 flex items-baseline justify-between">
         <h2 className="text-sn-2xl font-bold text-ink">{title}</h2>
         <span className="text-sn-lg tabular-nums text-[rgb(var(--color-ink-3))]">
-          {earned} of {items.length}
+          {formatCount(earned)} of {formatCount(items.length)}
         </span>
       </div>
       <ul className="grid grid-cols-3 gap-x-2 gap-y-4 sm:grid-cols-5">
@@ -132,7 +133,7 @@ export function AwardsCard({ model }: { model: AwardsModel | null }) {
           <b className="block text-sn-2xl font-bold leading-tight text-ink">Awards</b>
           {model ? (
             <span className="mt-0.5 block text-sn-lg text-[rgb(var(--color-ink-3))]">
-              <b className="tabular-nums text-ink">{model.earned}</b> {model.complete ? `of ${model.total} earned` : 'earned so far'}
+              <b className="tabular-nums text-ink">{formatCount(model.earned)}</b> {model.complete ? `of ${formatCount(model.total)} earned` : 'earned so far'}
             </span>
           ) : (
             <span className="mt-0.5 block text-sn-base font-semibold text-[rgb(var(--color-warn))]" data-shop-awards-unread="">

@@ -2124,6 +2124,16 @@ export function PapicGuestCapture({
   const sealing = !exhausted ? challenges.sealing : null;
   const recLeftS = Math.max(0, Math.ceil((clipLimitMs - recElapsed) / 1000));
   const ending = recording && recLeftS <= 3;
+  /* 🎬 LIFT-OFF's timer tag (owner 14 Dec 2026): the elapsed time while recording, "3 s left" in the last three, then a
+     green "Saved" when the clip lands on this phone. A failed save never says Saved: the tag just fades. */
+  const tagState = recording ? (ending ? 'ending' : 'rec') : justSaved ? 'saved' : undefined;
+  const tagWords = recording
+    ? ending
+      ? `${recLeftS} s left`
+      : `0:${String(Math.floor(recElapsed / 1000)).padStart(2, '0')}`
+    : justSaved
+      ? 'Saved'
+      : '';
   const lockedLabel = live ? (live.need.kind === 'clip' ? `Snippet · ${live.need.seconds}s` : 'Photo') : null;
   /* The line under My shots' title: how many from this phone, then the credits line the top bar used to carry. */
   const shotsSub: ReactNode = (
@@ -2238,6 +2248,9 @@ export function PapicGuestCapture({
           }}
         />
         {grid && !tagging && !exhausted ? <GuestGridLines /> : null}
+        {/* 🔴 LIFT-OFF (owner 14 Dec 2026): a thin red line frames the picture while it records — thicker, beating once a
+            second, in the last three. Every event. */}
+        <span aria-hidden className="pc-recframe" />
         </div>
         </div>
         <span key={flashKey} aria-hidden className="pc-flash" data-on={flashKey ? '' : undefined} />
@@ -2323,15 +2336,10 @@ export function PapicGuestCapture({
             <Ghost known={switching ? 'Switching camera…' : 'Opening the camera…'} textClassName="text-sm text-cream/70" />
           </div>
         )}
-        {/* 🔍 Zoom on the bottom edge of the picture; it stays while tagging. The REC pill takes its place while recording. */}
+        {/* 🔍 Zoom on the bottom edge of the picture; it stays while tagging. While recording the timer tag sits over the
+            shutter instead (Lift-off, owner 14 Dec 2026). */}
         {ready && !exhausted && !recording ? (
           <GuestZoomPills steps={zoomSteps(lensOptions, facing)} lens={lens} onSelectLens={selectLens} disabled={switching} />
-        ) : null}
-        {recording ? (
-          <span className="pc-rec" role="timer" aria-label={`Recording, ${recLeftS} seconds left`}>
-            <i />
-            {`0:${String(recLeftS).padStart(2, '0')}`}
-          </span>
         ) : null}
         {/* 🏷 Tag who's in it — the scanner is a framed window over the picture; the shot being tagged beside its words. */}
         {tagging ? (
@@ -2432,6 +2440,28 @@ export function PapicGuestCapture({
         <ModeStrip mode={mode} locked={lockedLabel} nope={nope} onPick={pickMode} disabled={recording || tagging} />
 
         <div className="pc-shrow">
+          {/* 🎬 LIFT-OFF (owner 14 Dec 2026, Fable board `fable-snippet.html` concept 1): the timer tag just above the
+              shutter — on a logo event with a small full-colour logo coin (the logo lifts out of the red button into
+              it). Every event; on a free one it has no coin. */}
+          <span
+            className="pc-rec"
+            role="timer"
+            aria-live="off"
+            aria-hidden={tagState ? undefined : true}
+            aria-label={tagState === 'saved' ? 'Clip saved' : recording ? `Recording, ${recLeftS} seconds left` : undefined}
+            data-state={tagState}
+          >
+            {tagState === 'saved' ? (
+              <Check aria-hidden className="pc-rec-ok" strokeWidth={3} />
+            ) : shutterLogo ? (
+              <span className="pc-rec-coin" aria-hidden>
+                {shutterLogo}
+              </span>
+            ) : (
+              <i />
+            )}
+            {tagWords}
+          </span>
           {/* 🏷 After a shot: "Tag who's in it" rises from the thumbnail for 4 s. */}
           <button
             type="button"
@@ -2542,8 +2572,17 @@ export function PapicGuestCapture({
             <span className="pc-mono" aria-hidden>
               <ShutterIris ref={irisRef} logo={shutterLogo} />
             </span>
-            <span className="pc-dot" aria-hidden>
-              {`${Math.round(clipLimitMs / 1000)}s`}
+            {/* 🎬 SNIPPET's red record circle that morphs into the STOP square. On a logo event (Lift-off, owner 14 Dec
+                2026) it carries the logo big as a one-colour white silhouette, which lifts out as recording starts (into
+                the timer tag's coin) and drops back when the clip is done. Free events: the clip length, as before. */}
+            <span className="pc-dot" aria-hidden data-logo={shutterLogo ? '' : undefined}>
+              {shutterLogo ? (
+                <span className="pc-dot-logo" data-snippet-logo="">
+                  {shutterLogo}
+                </span>
+              ) : (
+                `${Math.round(clipLimitMs / 1000)}s`
+              )}
             </span>
             <span className="pc-donemark" aria-hidden>
               <Check strokeWidth={3} />

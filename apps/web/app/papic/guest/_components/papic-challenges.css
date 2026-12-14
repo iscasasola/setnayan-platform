@@ -118,6 +118,27 @@ html.dark .pc-shots {
 .pc-lens small { font-size: 0.7em; margin-left: 1px; }
 .pc-rec { position: absolute; left: 50%; transform: translateX(-50%); bottom: 14px; height: 30px; border-radius: var(--m-r-full); background: var(--pc-rec); color: var(--pc-on-rec); display: flex; align-items: center; gap: 6px; padding: 0 12px; font-size: 12px; font-weight: 800; letter-spacing: 0.04em; z-index: 9; font-variant-numeric: tabular-nums; }
 .pc-rec i { width: 8px; height: 8px; border-radius: var(--m-r-full); background: var(--pc-on-rec); animation: pc-blink var(--sn-m-cam-second) infinite; }
+/* 🎬 LIFT-OFF (owner 14 Dec 2026, Fable board fable-snippet.html concept 1). The timer tag sits just above the shutter
+   (over the dimmed PHOTO · SNIPPET strip), rises in when recording starts, grows and beats once a second in the last
+   three, turns green "Saved" when the clip lands and fades on its own (one Celebrate-length motion), and otherwise
+   rests hidden. A thin red line frames the picture while recording, thicker and beating in the last three. Every event;
+   a logo event's tag carries a small full-colour logo coin, and its red button the logo's white silhouette, which
+   lifts out as recording starts and drops back after. Transform and opacity only; reduced motion: instant states. */
+.pc-shrow > .pc-rec { bottom: calc(100% + 8px); height: 28px; padding: 0 12px 0 4px; gap: 6px; font-size: var(--sn-fs-md); letter-spacing: 0; opacity: 0; transform: translateX(-50%) translateY(8px) scale(0.9); transition: opacity var(--sn-m-quick) var(--sn-m-settle), transform var(--sn-m-move) var(--sn-m-spring); pointer-events: none; }
+.pc-shrow > .pc-rec:not(:has(.pc-rec-coin)) { padding-left: 12px; }
+.pc-shrow > .pc-rec[data-state] { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+.pc-shrow > .pc-rec[data-state='ending'] { transform: translateX(-50%) translateY(-4px) scale(1.15); animation: pc-tag-beat var(--sn-m-cam-second) ease-in-out infinite; }
+.pc-shrow > .pc-rec[data-state='saved'] { background: var(--pc-ok); color: var(--pc-on); animation: pc-tag-saved var(--sn-m-celebrate) var(--sn-m-settle) forwards; }
+@keyframes pc-tag-beat { 0%, 100% { transform: translateX(-50%) translateY(-4px) scale(1.15); } 50% { transform: translateX(-50%) translateY(-4px) scale(1.07); } }
+@keyframes pc-tag-saved { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
+.pc-rec-coin { position: relative; flex: none; width: 22px; height: 22px; overflow: hidden; border-radius: var(--m-r-full); background: var(--pc-logo-back); }
+.pc-rec-coin > * { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(0.5); }
+.pc-rec-ok { flex: none; width: 16px; height: 16px; }
+.pc-recframe { position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 0 2px var(--pc-rec); opacity: 0; transition: opacity var(--sn-m-quick) var(--sn-m-settle); z-index: 2; }
+.pc-recframe::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 0 5px var(--pc-rec); opacity: 0; transition: opacity var(--sn-m-quick) var(--sn-m-settle); }
+.pc-cam[data-rec] .pc-recframe { opacity: 1; }
+.pc-cam[data-rec][data-ending] .pc-recframe::after { opacity: 1; animation: pc-recframe-beat var(--sn-m-cam-second) ease-in-out infinite; }
+@keyframes pc-recframe-beat { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
 @keyframes pc-blink { 50% { opacity: 0.25; } }
 
 .pc-low { flex: none; position: relative; z-index: 20; background: var(--pc-ink); padding: 4px 16px 0; display: flex; flex-direction: column; }
@@ -130,7 +151,8 @@ html.dark .pc-shots {
 .pc-mstrip button[data-locked-out] { opacity: 0.3; }
 .pc-cam[data-armed] .pc-mstrip button[aria-pressed='true'] { color: var(--pc-kc); }
 .pc-mstrip .pc-lock { width: 12px; height: 12px; flex: none; }
-.pc-cam[data-rec] .pc-modes { opacity: 0.4; pointer-events: none; }
+/* Recording: the strip makes way for Lift-off's timer tag, which sits over it (owner 14 Dec 2026). */
+.pc-cam[data-rec] .pc-modes { opacity: 0; pointer-events: none; }
 .pc-modes[data-nope] { animation: pc-nope var(--sn-m-release) var(--sn-m-settle); }
 @keyframes pc-nope { 20% { transform: translateX(-6px); } 50% { transform: translateX(5px); } 80% { transform: translateX(-3px); } }
 
@@ -215,6 +237,14 @@ html.dark .pc-shots {
 .pc-shutter .pc-ring .pc-val { stroke: var(--pc-rec); }
 .pc-cam[data-mode='snippet'] .pc-mono { display: none; }
 .pc-cam[data-mode='snippet'] .pc-dot { display: grid; }
+/* Lift-off's silhouette: the logo, one colour (white at 55 %), about 92 % of the red circle. The logo is a component (a
+   mark, an inline drawing or a framed monogram), not one image URL a mask-image could take, so the silhouette is a
+   static filter that draws every inked pixel white, with the logo's light plates made clear first. It sits inside the
+   dot, so it rides the dot's morph; it lifts out (up, smaller, gone) as recording starts and drops back after. */
+.pc-dot-logo { display: grid; place-items: center; width: 92%; height: 92%; opacity: 0.55; filter: brightness(0) invert(1); transition: opacity var(--sn-m-quick) var(--sn-m-settle), transform var(--sn-m-move) var(--sn-m-spring); }
+.pc-dot-logo > * { transform: scale(1.09); }
+.pc-dot .pc-dot-logo * { background-color: transparent; }
+.pc-cam[data-rec] .pc-dot-logo { opacity: 0; transform: translateY(-70%) scale(0.5); }
 .pc-cam[data-rec] .pc-shutter { border-color: transparent; }
 .pc-cam[data-rec] .pc-shutter .pc-ring { opacity: 1; }
 /* Recording: the red record circle morphs into the red STOP square — it stays 52 px and scales to .58 (about 30 px, corners

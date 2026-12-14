@@ -39,39 +39,12 @@ import { googleQueryParams } from '@/lib/google-address';
 import { safeNext } from '@/lib/safe-next';
 import { acceptTermsNow } from '@/app/_components/terms-reaccept/actions';
 import { TERMS_FIELD } from '@/lib/terms-agreement';
+// The desktop shell's one detector and accessor live in lib/desktop-shell.ts (no imports, so a save button or a test can
+// use them without pulling this module's sign-in server action along); re-exported so every existing import still works.
+import { isTauri, tauri } from '@/lib/desktop-shell';
+export { isTauri, tauri };
 
 export type DesktopOAuthProvider = 'google' | 'apple' | 'facebook';
-
-interface TauriCore {
-  invoke: (cmd: string, args?: Record<string, unknown>) => Promise<unknown>;
-}
-interface TauriEvent {
-  listen: (
-    event: string,
-    handler: (e: { payload: unknown }) => void,
-  ) => Promise<() => void>;
-}
-interface TauriGlobal {
-  core: TauriCore;
-  event: TauriEvent;
-}
-
-/**
- * Exported so other desktop-only modules (e.g. lib/desktop-stream-key.ts, S8)
- * can invoke additional Tauri commands through the SAME typed accessor rather
- * than re-declaring the `window.__TAURI__` shape a second time.
- */
-export function tauri(): TauriGlobal | null {
-  if (typeof window === 'undefined') return null;
-  const w = window as unknown as { __TAURI__?: TauriGlobal };
-  const t = w.__TAURI__;
-  return t && t.core && t.event ? t : null;
-}
-
-/** True only inside the Tauri desktop shell (globalTauri injected). */
-export function isTauri(): boolean {
-  return tauri() !== null;
-}
 
 /** Route any desktop sign-in failure to the login page with a friendly note. */
 function fail(message: string): void {

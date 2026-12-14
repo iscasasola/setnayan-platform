@@ -37,6 +37,8 @@ fn main() {
         "encoder_push",
         "encoder_stop",
         "encoder_probe",
+        // Saving a file the page made into Downloads (src/save_download.rs).
+        "save_download",
     ];
 
     let mut attrs = tauri_build::Attributes::new();

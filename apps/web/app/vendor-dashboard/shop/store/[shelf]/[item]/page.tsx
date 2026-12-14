@@ -6,6 +6,7 @@ import { isPromoteQrMode, type SupplierQrMode } from '@/lib/supplier-qr-codes';
 import { avTemplateOf, payTemplateOf } from '@/lib/toolkit-templates';
 import { loadStore } from '../../_components/store-data';
 import { StoreItemScreen } from '../../_components/store-screens';
+import { awardPageHref, isAwardId } from '@/lib/shop-awards';
 
 export const dynamic = 'force-dynamic';
 
@@ -38,7 +39,7 @@ export default async function StoreItemPage({ params }: { params: Promise<{ shel
   const { shelf, item } = await params;
   if (!isStoreShelf(shelf)) notFound();
   const key = decodeURIComponent(item);
-  if (shelf === 'badges') redirect(`${routes.vendorDashboard.shop.badges()}#${encodeURIComponent(key)}`);
+  if (shelf === 'badges') redirect(isAwardId(key) ? awardPageHref(key) : routes.vendorDashboard.shop.badges());
   if (shelf !== 'tools' && shelf !== 'graphs' && shelf !== 'qr' && shelf !== 'payment_plans' && shelf !== 'availability') notFound();
   // 🧩 A template (Toolkit templates, specs 24dcf90c): one of the shelf's own, or no page.
   if (shelf === 'payment_plans' && !payTemplateOf(key)) notFound();

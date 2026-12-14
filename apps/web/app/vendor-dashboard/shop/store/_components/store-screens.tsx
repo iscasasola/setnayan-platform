@@ -618,8 +618,13 @@ function GraphsShelf({ d }: { d: StoreData }) {
   );
 }
 
-function BadgesShelf({ d }: { d: StoreData }) {
-  if (!d.badges) return <ToolFail title="Couldn’t load your badges" retryHref={routes.vendorDashboard.shop.store.shelf('badges')} />;
+/**
+ * 🏅 THE BADGE PICKER — which badges show on the Shop ("On your Shop" · "More badges" with Install · Setnayan Verified).
+ * Its home is Your awards' "Choose what shows on your Shop" (owner 14 Dec 2026, drawing
+ * `build-sessions/2026-12-14-awards/awards.html` frame 1: "keep the existing picker"); the old shelf address forwards there.
+ */
+export function BadgesShelf({ d }: { d: Pick<StoreData, 'badges' | 'layout'> }) {
+  if (!d.badges) return <ToolFail title="Couldn’t load your badges" retryHref={routes.vendorDashboard.shop.badges()} />;
   const tiles = d.badges;
   const followed = followedBadges(d.layout?.badges ?? null, tiles);
   const on = followed.keys.map((k) => tiles.find((t) => t.key === k)!).filter(Boolean);
@@ -684,9 +689,6 @@ function BadgesShelf({ d }: { d: StoreData }) {
           </div>
         </div>
       </ToolSection>
-      <div className="mt-4">
-        <ActionButton tone="neutral" icon={<ChevronRight aria-hidden strokeWidth={2} />} label="Every badge and its steps" href={routes.vendorDashboard.shop.badges()} />
-      </div>
     </>
   );
 }

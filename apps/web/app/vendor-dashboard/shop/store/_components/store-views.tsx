@@ -34,6 +34,7 @@ import type { PromoteQrMode } from '@/lib/supplier-qr-codes';
 import { StoreOp } from './store-client';
 import { GraphArt } from './graph-art';
 import { MAKER_PLAN_WORDS, PAID_WIDGET_PLAN_WORDS } from '@/lib/special-tools';
+import { awardPageHref, isAwardId } from '@/lib/shop-awards';
 
 export { GraphArt };
 
@@ -242,7 +243,7 @@ export function StoreGraphTile({ k, status }: { k: CardKey; status: GraphStatus 
 export function StoreBadgeTile({ tile, following }: { tile: ShelfTile; following: boolean }) {
   return (
     <StoreTile
-      href={tile.key === 'verified' ? shop.badges() : `${shop.badges()}#${tile.key}`}
+      href={isAwardId(tile.key) ? awardPageHref(tile.key) : shop.badges()}
       art={<BadgeArt tile={tile} size={44} />}
       title={tile.title}
       line={tile.key === 'verified' ? 'Your papers, approved by Setnayan.' : (goalWords(tile) ?? tile.sub)}

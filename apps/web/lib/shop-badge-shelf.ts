@@ -149,6 +149,13 @@ const COUNT_OF: Readonly<Record<ShopBadgeKey, (f: BadgeRewardFacts) => number | 
   invites: (f) => f.invites,
 };
 
+/** One badge's count as the reward engine read it — the ONE place a badge finds its number (the shelf and the awards
+ *  model both read it). null / undefined = unread. */
+export function shelfCount(badge: ShopBadgeKey, facts: BadgeRewardFacts | null): number | null {
+  const v = facts ? COUNT_OF[badge](facts) : null;
+  return typeof v === 'number' && Number.isFinite(v) ? v : null;
+}
+
 const RING_OF: Readonly<Record<ShopBadgeKey, ShelfTile['ring']>> = {
   completed_bookings: 'bookings',
   trusted_by: 'bookings',

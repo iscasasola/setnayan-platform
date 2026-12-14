@@ -46,7 +46,7 @@ export const SUPPLIER_PANELS = {
   'shop/store': { kind: 'sheet', title: 'Toolkit' },
   'shop/store/[shelf]': { kind: 'sheet', title: 'Toolkit' },
   'shop/store/[shelf]/[item]': { kind: 'sheet', title: 'Toolkit' },
-  'shop/badges': { kind: 'sheet', title: 'Badges' },
+  'shop/badges': { kind: 'sheet', title: 'Your awards' },
   'shop/qrs/[code]': { kind: 'rise', title: 'Your shop’s QR' },
   'deep-search': { kind: 'sheet', title: 'Deep Search' },
   // Shop › More tools

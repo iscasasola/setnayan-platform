@@ -138,7 +138,7 @@ test('6 · the gaps closed before hand-over: "N not seated ›" reads words then
   // change; from view it starts Edit with the same lock, and lands once the plan is this person's.
   const OPEN = stripComments(readFileSync(join(APP, 'seating', '_components', 'seat-open-table.tsx'), 'utf8'));
   assert.match(OPEN, /\{seatChair \? seatChair\(c\.n\) : <span className="text-ink\/60">Empty<\/span>\}/);
-  assert.match(EDITOR, /seatChair:\s*comingUnseated\.length > 0\s*\? \(n\) => \(\s*<SeatPickMenu[\s\S]{0,400}?onPick=\{\(k\) => seatFromOpenTable\(lookTableUnit\.key, n, k\)\}/);
+  assert.match(EDITOR, /seatChair:\s*comingUnseated\.length > 0\s*\? \(n\) => \(\s*<SeatGuestPick[\s\S]{0,400}?onPick=\{\(k\) => seatFromOpenTable\(lookTableUnit\.key, n, k\)\}/);
   const seat = EDITOR.slice(EDITOR.indexOf('const seatFromOpenTable = '), EDITOR.indexOf('const seatGuestHereRef = '));
   assert.match(seat, /if \(canEdit\) return void seatGuestHere\(at\.table, guestId, at\.seat\);\s*if \(!lockTakeable\(\)\) return sayEditFirst\(\);/);
   assert.match(seat, /setPendingSeat\([^)]*\);\s*setPlanLook\(false\);[\s\S]*?lock\.acquire\(\);/);

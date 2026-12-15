@@ -43,6 +43,7 @@ import {
   type ToolkitShelf,
   STORE_GRAPHS,
   followedBadges,
+  shopBadgesShown,
   goalWords,
   graphStatus,
   graphLockedLine,
@@ -620,6 +621,9 @@ function GraphsShelf({ d }: { d: StoreData }) {
   );
 }
 
+/** What the pick does, said on the picker (15 Dec 2026): it is the supplier's own Shop tab, not what couples see. */
+export const BADGE_PICK_WHAT = 'These show on the Badges card of your Shop tab once you have earned them. Your seals always show. Couples do not see this card.';
+
 /**
  * 🏅 THE BADGE PICKER — which badges show on the Shop ("On your Shop" · "More badges" with Install · Setnayan Verified).
  * Its home is Your awards' "Choose what shows on your Shop" (owner 14 Dec 2026, drawing
@@ -628,14 +632,18 @@ function GraphsShelf({ d }: { d: StoreData }) {
 export function BadgesShelf({ d }: { d: Pick<StoreData, 'badges' | 'layout'> }) {
   if (!d.badges) return <ToolFail title="Couldn’t load your badges" retryHref={routes.vendorDashboard.shop.badges()} />;
   const tiles = d.badges;
-  const followed = followedBadges(d.layout?.badges ?? null, tiles);
-  const on = followed.keys.map((k) => tiles.find((t) => t.key === k)!).filter(Boolean);
-  const more = tiles.filter((t) => t.key !== 'verified' && !followed.keys.includes(t.key as never));
+  // What the Shop tab's Badges card draws (`awardsOnShop`): the shop's pick, or every earned badge until it picks.
+  const shown = shopBadgesShown(d.layout?.badges ?? null, tiles);
+  const on = shown.map((k) => tiles.find((t) => t.key === k)!).filter(Boolean);
+  const more = tiles.filter((t) => t.key !== 'verified' && !shown.includes(t.key as never));
   const verified = tiles.find((t) => t.key === 'verified');
   const canWrite = d.layout !== null;
   const lineOf = (t: ShelfTile) => [goalWords(t), t.tierName ? `${t.tierName} now` : 'not earned yet'].filter(Boolean).join(' · ') || t.sub;
   return (
     <>
+      <p className="text-sn-base leading-snug text-[color:var(--m-slate-2)]" data-store-badges-what="">
+        {BADGE_PICK_WHAT}
+      </p>
       <ToolSection label={INSTALLED_WORD} count={on.length} data="store-badges-on">
         <div data-store-block="">
           <div data-store-list="">
@@ -648,7 +656,22 @@ export function BadgesShelf({ d }: { d: Pick<StoreData, 'badges' | 'layout'> }) 
                     lead={<BadgeArt tile={t} size={44} />}
                     title={t.title}
                     lines={[lineOf(t)]}
-                    right={<OnPage />}
+                    right={
+                      canWrite ? (
+                        // ↩ Undo (15 Dec 2026): a badge put on the Shop can be taken off again; the last one off = none.
+                        <StoreOp
+                          op="layout"
+                          fields={{ row: 'badges', intent: 'remove', key: shown.filter((k) => k !== t.key) }}
+                          tone="neutral"
+                          quiet
+                          icon={<MinusCircle aria-hidden strokeWidth={1.8} />}
+                          label="Remove"
+                          data="badge-remove"
+                        />
+                      ) : (
+                        <OnPage />
+                      )
+                    }
                   />
                 ))}
               </TemplateRows>
@@ -671,7 +694,7 @@ export function BadgesShelf({ d }: { d: Pick<StoreData, 'badges' | 'layout'> }) 
                   lines={[lineOf(t)]}
                   right={
                     canWrite ? (
-                      <StoreOp op="layout" fields={{ row: 'badges', intent: 'add', key: [...followed.keys, t.key] }} tone="info" icon={<Plus aria-hidden strokeWidth={2} />} label={INSTALL_WORD} />
+                      <StoreOp op="layout" fields={{ row: 'badges', intent: 'add', key: [...shown, t.key] }} tone="info" icon={<Plus aria-hidden strokeWidth={2} />} label={INSTALL_WORD} />
                     ) : (
                       <ToolChip tone="wait">Couldn’t load</ToolChip>
                     )

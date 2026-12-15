@@ -94,6 +94,8 @@ export type FaceData = {
   fairWords: ClaimWord[] | null;
   /** 🏅 The Awards card's model (`lib/shop-awards.ts`) — null = the read was refused (said, never "0 earned"). */
   awards: AwardsModel | null;
+  /** 🏅 The badges the shop picked for that card (`store_layout.badges`); null / absent = never picked, or unread. */
+  awardPicks?: readonly string[] | null;
 };
 
 /** Write one address param WITHOUT a request (a fresh `history.replaceState`, so `useSearchParams` follows). */
@@ -339,7 +341,7 @@ export function ShopFace({ d, answers = null }: { d: FaceData; answers?: ReactNo
       </nav>
 
       {/* 🏅 AWARDS — N of M earned, the earned art small, the one next line (board 0, owner 14 Dec). */}
-      <AwardsCard model={d.awards} />
+      <AwardsCard model={d.awards} picked={d.awardPicks ?? null} />
 
       {answers}
 

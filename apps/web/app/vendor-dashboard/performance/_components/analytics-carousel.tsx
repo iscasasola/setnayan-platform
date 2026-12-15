@@ -281,14 +281,16 @@ export function AnalyticsCarousel(props: Props & Picks) {
 
   return (
     <section aria-labelledby="shop-analytics-h" data-shop-analytics="" data-tour="shop-analytics" id="analytics" className="scroll-mt-24" data-growth="" data-analytics-carousel={props.locked ? 'locked' : 'full'}>
-      <div className="flex items-center justify-between gap-3 px-4 pb-2 pt-5">
+      <div className="flex items-center justify-between gap-3 px-4 pb-2 pt-5 sm:px-6">
         <span className="flex items-center gap-2">
-          <h2 id="shop-analytics-h" className="home-k2 !my-0">
+          {/* On Shop › Business the page (and the full screen's head) already says "Business": the heading stays for a
+              screen reader and the count says what it counts — never the same word twice, one under the other. */}
+          <h2 id="shop-analytics-h" className={props.addHref ? 'sr-only' : 'home-k2 !my-0'}>
             Business
           </h2>
           {props.addHref ? (
-            <span className="rounded-full bg-[color:var(--surface-soft)] px-2 py-0.5 text-sn-sm font-semibold text-[color:var(--m-slate-2)]" aria-label={`${formatCount(graphCount)} ${graphCount === 1 ? 'graph' : 'graphs'}`} data-analytics-count="">
-              {formatCount(graphCount)}
+            <span className="rounded-full bg-[color:var(--surface-soft)] px-2 py-0.5 text-sn-sm font-semibold text-[color:var(--m-slate-2)]" data-analytics-count="">
+              {formatCount(graphCount)} {graphCount === 1 ? 'graph' : 'graphs'}
             </span>
           ) : null}
         </span>

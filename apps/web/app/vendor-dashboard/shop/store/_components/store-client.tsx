@@ -358,7 +358,7 @@ export function ArrangeEdit({ row, items }: { row: LayoutRow; items: readonly Ar
 
   return (
     <>
-      <button type="button" onClick={begin} className="sn-press inline-flex min-h-11 items-center text-sn-base font-semibold text-[rgb(var(--color-link))]" data-arrange-edit={row}>
+      <button type="button" onClick={begin} className="sn-press inline-flex min-h-11 min-w-11 items-center justify-end text-sn-base font-semibold text-[rgb(var(--color-link))]" data-arrange-edit={row}>
         Edit
       </button>
       <Sheet

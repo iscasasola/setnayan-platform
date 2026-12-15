@@ -118,6 +118,12 @@ export type RiseScreenProps = {
   bare?: string;
   /** Called once the close has played (the caller unmounts the screen). */
   onClose: () => void;
+  /**
+   * ⏳ THE CALLER IS STILL LEAVING after the close played — a navigation in flight (the /open-shop layer is mounted by
+   * its route's layout, so it only goes once the page under it changes). ✕ says "Closing…" and stays pressed, so the
+   * press is answered at once and a second press is not mistaken for an unanswered one. Absent: as shipped.
+   */
+  closing?: boolean;
   /** While true (a purchase in flight) ✕, Esc, Back and an inner close all wait — the screen stays up. */
   busy?: boolean;
   /** `data-rise-screen` — the guard's and the lab's anchor. */
@@ -132,7 +138,7 @@ export type RiseScreenProps = {
   children: ReactNode;
 };
 
-export function RiseScreen({ title, line, info, labelledById, actions, thumb, fill: fillProp = false, bare, onClose, busy = false, data, kind = 'grow', back, children }: RiseScreenProps) {
+export function RiseScreen({ title, line, info, labelledById, actions, thumb, fill: fillProp = false, bare, onClose, closing = false, busy = false, data, kind = 'grow', back, children }: RiseScreenProps) {
   const fill = fillProp || Boolean(bare);
   const host = usePortalHost();
   // Opened from inside a Sheet (a hall's floor plan, from its Spaces sheet): the sheet is on the modal layer, so the
@@ -249,7 +255,7 @@ export function RiseScreen({ title, line, info, labelledById, actions, thumb, fi
               {back ? (
                 <ActionButton tone="neutral" iconOnly icon={ChevronLeft} label={back.label} onClick={back.onBack} />
               ) : (
-                <ActionButton tone="neutral" iconOnly icon={X} label="Close" onClick={close} />
+                <ActionButton tone="neutral" iconOnly icon={X} label="Close" busy={closing ? 'Closing…' : undefined} onClick={close} />
               )}
             </span>
             <span className="min-w-0 flex-1" data-rise-title="">

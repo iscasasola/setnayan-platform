@@ -2281,8 +2281,15 @@ export function PapicGuestCapture({
   /* 🎬 LIFT-OFF's timer tag (owner 14 Dec 2026): the elapsed time while recording, "3 s left" in the last three, then a
      green "Saved" when the clip lands on this phone. A failed save never says Saved: the tag just fades. */
   const tagState = recording ? (ending ? 'ending' : 'rec') : justSaved ? 'saved' : undefined;
+  /* ⏱ STOP WAS PRESSED BEFORE 3 s (lib/papic-snippet-take.ts MIN_CLIP_MS): the clip records on to its floor, then stops
+     by itself. The tag SAYS so — "Finishing…" in place of the running time — and the shutter reads as working
+     (`aria-busy`), so the press is answered in words, not only by the thin arc and the dimmed square (which reduced
+     motion does not draw). 🔒 app/papic/guest/an-early-stop-says-it-is-finishing.test.ts */
+  const finishing = recording && (clipFloor === 'stopping' || clipFloor === 'asked');
   const tagWords = recording
-    ? ending
+    ? finishing
+      ? 'Finishing…'
+      : ending
       ? `${recLeftS} s left`
       : `0:${String(Math.floor(recElapsed / 1000)).padStart(2, '0')}`
     : justSaved
@@ -2612,7 +2619,7 @@ export function PapicGuestCapture({
             role="timer"
             aria-live="off"
             aria-hidden={tagState ? undefined : true}
-            aria-label={tagState === 'saved' ? 'Clip saved' : recording ? `Recording, ${recLeftS} seconds left` : undefined}
+            aria-label={tagState === 'saved' ? 'Clip saved' : finishing ? 'Finishing the snippet' : recording ? `Recording, ${recLeftS} seconds left` : undefined}
             data-state={tagState}
           >
             {tagState === 'saved' ? (
@@ -2706,7 +2713,7 @@ export function PapicGuestCapture({
                     : 'Tap to take a photo, or press and hold to record a snippet'
             }
             /* Working: the shutter stays held (`[aria-busy='true']`, the house pending look) — no spinner. */
-            aria-busy={busy || undefined}
+            aria-busy={busy || finishing || undefined}
             data-shutter={shutterLogo ? 'pro' : 'free'}
             data-tour="camera-shutter"
             data-pressing={pressing ? '' : undefined}
@@ -2792,8 +2799,9 @@ export function PapicGuestCapture({
               type="button"
               onClick={() => (recording ? stopRecording() : void startRecording())}
               disabled={busy || !ready || tagging || lockedKind === 'photo'}
+              aria-busy={finishing || undefined}
             >
-              {recording ? 'Stop recording' : `Record a ${Math.round(clipLimitMs / 1000)}-second snippet`}
+              {finishing ? 'Finishing the snippet' : recording ? 'Stop recording' : `Record a ${Math.round(clipLimitMs / 1000)}-second snippet`}
             </button>
           </div>
         </div>

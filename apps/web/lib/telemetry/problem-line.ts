@@ -202,6 +202,33 @@ export function oneIn(failures: number | undefined, successes: number | undefine
   return n <= 1 ? 'every time' : `1 in ${formatCount(n)}`;
 }
 
+/** The kinds a person's press produces — the only ones whose label is the thing they pressed. */
+const PRESS_KINDS: ReadonlySet<string> = new Set(['BUTTON_FAIL', 'BUTTON_TIMEOUT', 'ACTION_RETURNED_ERROR', 'DEAD_TAP', 'RAGE_TAP']);
+
+/**
+ * A thrown request error's action is the recorder's own shorthand (`shapeRequestError`, request-error-shape.ts):
+ * "render /[slug]/invite", "route /api/x", "action@/dashboard/[eventId]/guests". Said as what a person was doing.
+ * Null for any other shape (a named action, a call site), which the general path words. The address stays beside a
+ * named page: several routes share one name, and each is its own row.
+ */
+function serverSubject(action: string): string | null {
+  const m = /^(render|route|middleware|proxy)\s+(\S+)$/.exec(action);
+  if (m) return m[1] === 'route' ? `A background request (${address(m[2]!)})` : `Opening ${placeWithAddress(m[2]!)}`;
+  const at = /^action@(\S+)$/.exec(action);
+  if (at) return `An action on ${placeWithAddress(at[1]!)}`;
+  return null;
+}
+
+const address = (route: string) => route.split('#')[0]!.replace(/\[\.{0,3}[^\]]+\]/g, '…');
+
+/** "the seating plan (/dashboard/…/seating)" — a named page with its address; an unnamed one is its address alone. */
+function placeWithAddress(route: string | null): string | null {
+  const name = pageName(route);
+  if (!name || !route) return name;
+  const at = address(route);
+  return name === at ? name : `${name} (${at})`;
+}
+
 export function problemLine(i: ProblemLineInput): string {
   const where = pageName(i.page);
   let subject: string;
@@ -223,9 +250,22 @@ export function problemLine(i: ProblemLineInput): string {
   if (i.kind === 'DROP_OFF') {
     return tail(`${plainWords(i.label ?? i.action)} — ${kindWords(i.kind)}`, i);
   }
+  if (i.kind === 'PAGE_CRASH') {
+    // A crash has no pressed thing: its action is "uncaught <route>" / "crash <boundary>" and its label an error
+    // boundary's own name ("dashboard error screen") — the line names the PAGE that crashed. The two recorders keep
+    // their own words, and a named page keeps its address, so two rows never read as one sentence (`mergeSameProblem`
+    // keys on the action, which the line no longer prints).
+    const route = i.page ?? /^uncaught\s+(\S+)/.exec(i.action)?.[1] ?? null;
+    const boundary = /^crash\s/.test(i.action) || /error screen$/i.test(i.label ?? '');
+    return tail(`${cap(placeWithAddress(route) ?? 'a page')} — ${boundary ? 'crashed to its error screen' : outcome}`, i);
+  }
+  const thrown = i.kind === 'SERVER_THROWN' && !i.label ? serverSubject(i.action) : null;
+  if (thrown) return tail(`${thrown} — ${outcome}`, i);
   if (i.label) {
     const l = plainWords(mendLabel(i.label));
-    subject = /\b(button|link)$/i.test(l) ? l : `${l} button`;
+    // Only a kind that comes from a PRESS names a button; a recorder's own description ("File upload", "Checkout
+    // would overcharge the displayed price") is not one and never reads "… button".
+    subject = /\b(button|link)$/i.test(l) || !PRESS_KINDS.has(i.kind) ? l : `${l} button`;
   } else if (i.kind.startsWith('DB_')) {
     const d = dataSubject(i.action, i.kind);
     const head = `${d.text}${where ? ` on ${where}` : ''} — ${dataOutcome(d.verb, i.kind)}`;

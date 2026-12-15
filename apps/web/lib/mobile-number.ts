@@ -71,3 +71,24 @@ export function mobileNeededForPress(input: {
 }): boolean {
   return input.boxRequired || (input.answer === 'attending' && input.markedRequiredForYes);
 }
+
+/**
+ * 📱 THE SAME REFUSAL, ASKED AT "NEXT" (walk 15 Dec 2026). On the one-question-at-a-time card the Mobile box is on a
+ * screen of its own, several screens before Send. Send's refusal above then arrived on the LAST screen — "Please add
+ * your mobile number" with no box in sight, the box's screen put away, and Back pressed five times to find it. It
+ * happened two ways: a number too short to count ("abc", "0917") is not an EMPTY box, so `required` let it by; and a
+ * card that arrived by an in-app move never ran the line of script that sets `required` at all, so even an empty box
+ * went by. Next now asks what Send asks — this, over the same two readings — while the box is still on the screen.
+ */
+export function mobileStopsNext(input: {
+  answer: string | null | undefined;
+  boxRequired: boolean;
+  markedRequiredForYes: boolean;
+  /** What the box holds now. */
+  value: string | null | undefined;
+}): boolean {
+  return mobileNeededForPress(input) && !mobileIsEnough(input.value);
+}
+
+/** Said at the box when Next is pressed on a number that is there but too short to be one. */
+export const MOBILE_TOO_SHORT = `A mobile number has at least ${MOBILE_MIN_DIGITS} digits`;

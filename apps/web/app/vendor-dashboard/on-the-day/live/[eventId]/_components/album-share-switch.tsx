@@ -16,11 +16,12 @@
  */
 
 import { useState, useTransition } from 'react';
+import { NOT_THROUGH } from '@/lib/not-through';
 import { FIRST_PAID_SIZE, TIER_LABEL } from '@/lib/vendor-tier-caps';
 import Link from 'next/link';
 import { Lock, Share } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
-import { eventFilesAction } from '@/app/_actions/event-files-actions';
+import { eventFilesAction, type EventFilesState } from '@/app/_actions/event-files-actions';
 import { SWITCH_BUTTON, SwitchTrack } from '@/app/_components/switch-track';
 import { InfoTip } from '@/app/_components/info-tip';
 /** The first paid size's name — where a locked story share points (owner 2026-11-22). */
@@ -69,7 +70,8 @@ export function AlbumShareSwitch({
       fd.set('event_id', eventId);
       fd.set('shared', want ? 'on' : 'off');
       fd.set('return_path', returnPath);
-      const r = await eventFilesAction({ status: 'idle' }, fd);
+      // 📶 A dropped request says so where the refusal goes, and the switch goes back (never the error page).
+      const r = await eventFilesAction({ status: 'idle' }, fd).catch((): EventFilesState => ({ status: 'error', message: NOT_THROUGH }));
       if (r.status === 'error') {
         setOn(was);
         setSaid(r.message);

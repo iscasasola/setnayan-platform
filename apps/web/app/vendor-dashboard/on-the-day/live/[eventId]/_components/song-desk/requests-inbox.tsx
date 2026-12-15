@@ -32,6 +32,7 @@
  */
 
 import { useOptimistic, useState, useTransition } from 'react';
+import { notThrough } from '@/lib/not-through';
 import { Check, Pause, Play, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 
@@ -69,7 +70,7 @@ export function RequestsInbox({
     setError(null);
     startTransition(async () => {
       applyDecision({ id, decision });
-      const res = await decideActSongRequest(eventId, id, decision);
+      const res = await decideActSongRequest(eventId, id, decision).catch(notThrough);
       // No manual revert: a failed action leaves the optimistic value to be
       // discarded when the transition ends, and the server copy is the truth.
       if (!res.ok) setError(res.error ?? 'That didn’t save. Try again.');
@@ -200,7 +201,7 @@ function PauseToggle({ eventId, paused }: { eventId: string; paused: boolean }) 
     startTransition(async () => {
       setIsPaused(next);
       // `open` is the column's sense — the inverse of paused.
-      const res = await setSongRequestsOpen(eventId, !next);
+      const res = await setSongRequestsOpen(eventId, !next).catch(notThrough);
       if (!res.ok) {
         setIsPaused(!next);
         setError(res.error ?? 'Couldn’t change that.');

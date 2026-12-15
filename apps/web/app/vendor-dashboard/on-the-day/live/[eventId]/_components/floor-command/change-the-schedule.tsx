@@ -17,6 +17,7 @@
  * never "try again".
  */
 import { useId, useMemo, useState, useTransition } from 'react';
+import { notThrough } from '@/lib/not-through';
 import { CalendarClock, MoveRight, SkipForward } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { Sheet } from '@/app/_components/sheet';
@@ -91,7 +92,7 @@ export function ChangeTheSchedule({
   const run = (change: ScheduleChange) => {
     setError(null);
     start(async () => {
-      const res = await floorChangeSchedule(eventId, change, via);
+      const res = await floorChangeSchedule(eventId, change, via).catch(notThrough);
       if (!res.ok) {
         setError(res.error ?? 'Nothing changed — try again.');
         return;
@@ -107,7 +108,7 @@ export function ChangeTheSchedule({
       pushUndo({
         label: res.message ?? 'Schedule changed',
         undo: async () => {
-          const back = await floorChangeSchedule(eventId, undoOf(change, moved), via);
+          const back = await floorChangeSchedule(eventId, undoOf(change, moved), via).catch(notThrough);
           if (!back.ok) guestToast.error(back.error ?? 'Couldn’t undo — change it again from the sheet.');
         },
       });

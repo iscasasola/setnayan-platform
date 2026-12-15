@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
+import { notThrough } from '@/lib/not-through';
 import { Check } from 'lucide-react';
 import { Explain } from '@/app/_components/explain';
 import { FormRow, FormRows } from '@/app/_components/form-row';
@@ -41,16 +42,18 @@ export function ModuleConfigurator({
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  function persist(next: Record<string, boolean>) {
+  function persist(next: Record<string, boolean>, before: Record<string, boolean>) {
     const enabledIds = Object.entries(next)
       .filter(([, on]) => on)
       .map(([id]) => id);
     startTransition(async () => {
-      const res = await saveDayOfModules(eventId, enabledIds);
+      const res = await saveDayOfModules(eventId, enabledIds).catch(notThrough);
       if (res.ok) {
         setError(null);
         setSavedAt(Date.now());
       } else {
+        // 📶 The switch goes back to what is saved, so pressing it again is the retry (not the opposite change).
+        setState(before);
         setError(res.error ?? 'Could not save.');
       }
     });
@@ -60,7 +63,7 @@ export function ModuleConfigurator({
     if (gated) return;
     setState((prev) => {
       const next = { ...prev, [id]: !prev[id] };
-      persist(next);
+      persist(next, prev);
       return next;
     });
   }

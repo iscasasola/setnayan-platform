@@ -5,6 +5,7 @@ import { Music, Loader2 } from 'lucide-react';
 import {
   savePakantaIntake,
   type PakantaIntakeResponses,
+  type SavePakantaIntakeResult,
 } from '../../../pakanta-actions';
 import type { ComponentProps } from 'react';
 import { InlineCheckoutDrawer } from '@/app/dashboard/[eventId]/_components/inline-checkout-drawer';
@@ -63,7 +64,8 @@ export function PakantaMusicForm({ eventId, initial, pricePhp, settings, apple =
     setError(null);
     setFieldErrors({});
     startTransition(async () => {
-      const res = await savePakantaIntake(fd);
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+      const res = await savePakantaIntake(fd).catch((): SavePakantaIntakeResult => ({ ok: false, error: 'We couldn’t reach Setnayan — nothing changed. Check your connection and try again.' }));
       if (!res.ok) {
         setError(res.error);
         if (res.fieldErrors) setFieldErrors(res.fieldErrors);

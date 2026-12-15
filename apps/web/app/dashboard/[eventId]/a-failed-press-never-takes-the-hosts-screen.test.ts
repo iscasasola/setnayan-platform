@@ -58,24 +58,25 @@ const SCOPE = [
   `${EVENT}/studio/papic`,
   `${EVENT}/studio/panood`,
   `${EVENT}/live`,
+  // 16 Dec — the rest of the host's own folders, and the shared chat a host presses on the day.
+  'app/_components/chat',
+  `${EVENT}/studio/guest-columns`,
+  `${EVENT}/studio/pakanta`,
+  `${EVENT}/studio/save-the-date`,
+  `${EVENT}/details`,
+  `${EVENT}/_components/guest-setup`,
+  'app/dashboard/(account)/_components',
+  'app/dashboard/(account)/life-flash',
+  'app/dashboard/(account)/people',
 ];
 
 /**
- * 🧾 STILL OPEN — planning-time presses (building a set, asking to book, the count rule, a setup row) left as they
- * were on 15 Dec: three days before the first wedding they are not on the day's path, and the booking presses are not
- * touched inside a deploy-freeze window. Each number is a CEILING.
+ * 🧾 STILL OPEN — nothing (16 Dec): the 18 planning-time presses left on 15 Dec (building a set, Change pick / I'm
+ * done, Book / Dismiss a proposal, fill from quotes, the count rule, Suppliers ⚙ rows, Clear candidates, a category's
+ * Save, guest setup's Lock / Unlock) now say an unanswered request in place, as their neighbours do. Each number here
+ * would be a CEILING; never add a line to go green.
  */
-const STILL_OPEN: Record<string, { ceiling: number; why: string }> = {
-  [`${EVENT}/vendors/_components/accordion-build.tsx`]: { ceiling: 2, why: 'Pin / unpin a pick while building a set (planning).' },
-  [`${EVENT}/vendors/_components/accordion-lock.tsx`]: { ceiling: 3, why: 'Change pick / I’m done on a category (planning; the booking flow).' },
-  [`${EVENT}/vendors/_components/booked-count-rule.tsx`]: { ceiling: 2, why: 'The count rule sheet’s Done (planning).' },
-  [`${EVENT}/vendors/_components/pending-lock-proposals.tsx`]: { ceiling: 2, why: 'Book / Dismiss on a supplier’s proposal (the booking flow).' },
-  [`${EVENT}/vendors/_components/quote-fill.tsx`]: { ceiling: 3, why: 'Fill my set from quotes and its suggestions (planning).' },
-  [`${EVENT}/vendors/_components/suppliers-settings-rows.tsx`]: { ceiling: 2, why: 'Suppliers ⚙ rows (planning).' },
-  [`${EVENT}/vendors/_components/team-controls.tsx`]: { ceiling: 1, why: 'Your team’s control (planning).' },
-  [`${EVENT}/vendors/categories/_components/find-supplier-controls.tsx`]: { ceiling: 1, why: 'A category’s Find control (planning).' },
-  [`${EVENT}/_components/guest-setup/guest-setup-rows.tsx`]: { ceiling: 2, why: 'Guest setup rows (the guest list’s builder owns this file).' },
-};
+const STILL_OPEN: Record<string, { ceiling: number; why: string }> = {};
 
 const FILES = [...new Set(SCOPE.flatMap((d) => walkDir(d)))].sort();
 const OPEN = FILES.map((file) => ({ file, awaits: scanTransitionAwaits(file, read(file)).filter((a) => !a.guard) })).filter((f) => f.awaits.length > 0);
@@ -95,6 +96,19 @@ test('the walk reads the host’s day: its folders and the presses this was writ
     `${EVENT}/studio/papic/_components/live-wall-controls.tsx`,
     `${EVENT}/studio/panood/broadcast/control-room.tsx`,
     `${EVENT}/studio/panood/setup/go-live-card.tsx`,
+    `${EVENT}/vendors/_components/accordion-lock.tsx`,
+    `${EVENT}/vendors/_components/pending-lock-proposals.tsx`,
+    `${EVENT}/_components/guest-setup/guest-setup-rows.tsx`,
+    'app/_components/chat/coordinator-agree-button.tsx',
+    'app/_components/chat/decision-panel.tsx',
+    `${EVENT}/studio/guest-columns/_components/column-queue-controls.tsx`,
+    `${EVENT}/studio/pakanta/_components/pakanta-music-form.tsx`,
+    `${EVENT}/studio/save-the-date/_components/StdBuilderClient.tsx`,
+    `${EVENT}/details/_components/people-with-access.tsx`,
+    'app/dashboard/(account)/_components/life-story-section.tsx',
+    'app/dashboard/(account)/life-flash/_components/story-people.tsx',
+    'app/dashboard/(account)/people/_components/people-roster-view.tsx',
+    'app/dashboard/(account)/people/_components/find-or-invite.tsx',
   ]) {
     assert.ok(FILES.includes(f), `${f} left the scope`);
     assert.ok(scanTransitionAwaits(f, read(f)).length > 0, `${f}: the scan finds no awaited press at all — it moved, or the scan is blind to it`);

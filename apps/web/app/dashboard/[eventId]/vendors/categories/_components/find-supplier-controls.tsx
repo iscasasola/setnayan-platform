@@ -70,8 +70,9 @@ export function SaveToBenchButton({
     fd.set('event_id', eventId);
     fd.set('tile', tile);
     startTransition(async () => {
-      const res = await saveVendorToPicks(fd);
-      if (res.status === 'ok' || res.status === 'already_saved') setSaved(true);
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+      const res = await saveVendorToPicks(fd).catch(() => null);
+      if (res && (res.status === 'ok' || res.status === 'already_saved')) setSaved(true);
       else setError("Couldn't save — try again.");
     });
   };

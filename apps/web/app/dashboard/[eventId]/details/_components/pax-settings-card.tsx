@@ -45,12 +45,16 @@ export function PaxSettingsCard({
         setSaved(false);
         setErr(null);
         start(async () => {
+          // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+          const unheard = () => ({ ok: false as const, message: 'We couldn’t reach Setnayan — nothing changed. Check your connection and try again.' });
           const res = autoSave
-            ? await updatePaxSettings(fd)
-            : await save.run(() => updatePaxSettings(fd), {
-                steps: ['Saving your settings'],
-                hint: 'Saving',
-              });
+            ? await updatePaxSettings(fd).catch(unheard)
+            : await save
+                .run(() => updatePaxSettings(fd), {
+                  steps: ['Saving your settings'],
+                  hint: 'Saving',
+                })
+                .catch(unheard);
           if (res.ok) setSaved(true);
           else setErr(res.message);
         });

@@ -89,7 +89,10 @@ export function QuoteFillRow({
   function run() {
     setErr(null);
     startTransition(async () => {
-      const res = await save.run(() => proposeBuildFromQuotes({ eventId }), { hint: 'Saving' });
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+      const res = await save
+        .run(() => proposeBuildFromQuotes({ eventId }), { hint: 'Saving' })
+        .catch(() => ({ ok: false as const, error: 'We couldn’t reach Setnayan — nothing changed. Check your connection and try again.' }));
       if (!res.ok) {
         setErr(res.error);
         return;
@@ -231,11 +234,12 @@ function FallbackPanel({
   function load(nextLimit: number) {
     setErr(null);
     startTransition(async () => {
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
       const res = await findBuildFallbackSuggestions({
         eventId,
         groupId: group.groupId,
         limit: nextLimit,
-      });
+      }).catch(() => ({ ok: false as const, error: 'We couldn’t reach Setnayan — nothing changed. Check your connection and try again.' }));
       if (!res.ok) {
         setErr(res.error);
         return;
@@ -258,9 +262,11 @@ function FallbackPanel({
       // The group id doubles as the category — attachMarketplaceVendorToCategory
       // validates it (rejects a non-leaf) so we can never mis-categorize.
       fd.set('category', group.groupId);
-      const res = await save.run(() => attachMarketplaceVendorToCategory(fd), { hint: 'Saving' });
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+      const res = await save.run(() => attachMarketplaceVendorToCategory(fd), { hint: 'Saving' }).catch(() => null);
       setAddingId(null);
-      if (res.status === 'ok' || res.status === 'already_attached') {
+      if (!res) setErr('We couldn’t reach Setnayan — nothing changed. Check your connection and try again.');
+      else if (res.status === 'ok' || res.status === 'already_attached') {
         setAdded((prev) => new Set(prev).add(vendorProfileId));
       } else {
         setErr('Could not add that supplier — try another.');

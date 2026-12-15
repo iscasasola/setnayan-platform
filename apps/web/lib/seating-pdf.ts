@@ -337,6 +337,7 @@ export async function buildSeatingPdf(input: SeatingPdfInput): Promise<Uint8Arra
     assignments: input.assignments,
     guests: withheld ? [] : input.guests,
     coupleRoles: input.coupleRoles,
+    room: roomBoxM(floorPlan),
   });
 
   let logo = null;

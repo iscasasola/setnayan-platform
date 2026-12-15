@@ -56,14 +56,16 @@ export function assessSeatMove(input: {
   keepApart: ReadonlyArray<{ guest_a_id: string; guest_b_id: string }>;
   tierLabel: (tier: 1 | 2 | 3 | 4) => string;
   now?: Date;
+  /** 🪑 A chair's number on its whole table, from 0 (the plan's ONE chair order, `unitChairs`); absent = the chair's own. */
+  chairNo?: (tableId: string, seat: number) => number | null;
 }): MoveAssessment {
-  const { mover, target, other, guests, tables, keepApart, tierLabel, now } = input;
+  const { mover, target, other, guests, tables, keepApart, tierLabel, now, chairNo } = input;
   const label = (id: string | null) => (id ? (tables.get(id)?.label ?? 'their table') : 'no seat yet');
   const from = mover.seated_table_id;
   const kind = other ? 'swap' : 'move';
   const title = other
     ? `Swap ${first(mover.name)} (${label(from)}) with ${first(other.name)} (${label(target.tableId)})?`
-    : `Move ${first(mover.name)} to ${label(target.tableId)}${target.seat !== null ? ` · seat ${target.seat + 1}` : ''}?`;
+    : `Move ${first(mover.name)} to ${label(target.tableId)}${target.seat !== null ? ` · seat ${(chairNo?.(target.tableId, target.seat) ?? target.seat) + 1}` : ''}?`;
   const why = (g: MoveGuest) => seatWhyWords({ placed_by: g.seat_placed_by, placed_at: g.seat_placed_at }, first(g.name), now);
   const rows = [mover, ...(other ? [other] : [])].map((g) => ({ guestId: g.guest_id, name: g.name, where: label(g.seated_table_id), why: why(g) }));
 

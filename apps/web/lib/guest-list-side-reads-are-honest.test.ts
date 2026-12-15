@@ -165,7 +165,8 @@ test('4 · the page asks the measured form of all five, and says what they answe
     'fetchGuestGroupsByEventMeasured(supabase, eventId)',
     'fetchGroupMembershipsByEventMeasured(supabase, eventId)',
     'measuredOr(fetchAssignments(supabase, eventId),',
-    'measuredOr(fetchTables(supabase, eventId),',
+    // (asked once per render — the open guest card's chair numbers share it, lib/chair-numbers.server.ts)
+    'measuredOr(fetchTablesOnce(supabase, eventId),',
     'fetchFloorPlanMeasured(supabase, eventId)',
   ]) {
     assert.equal(count(fan, call), 1, `${call} is not in the page's read fan-out exactly once`);
@@ -175,7 +176,7 @@ test('4 · the page asks the measured form of all five, and says what they answe
     assert.equal(count(PAGE, bare), 0, `the page calls ${bare}…) — a refused read becomes "none" again`);
   }
   assert.equal(count(PAGE, 'fetchAssignments('), 1);
-  assert.equal(count(PAGE, 'fetchTables('), 1);
+  assert.equal(count(PAGE, 'fetchTablesOnce('), 1);
   assert.doesNotMatch(fan, /\.catch\(\s*\(\)\s*=>\s*(\[\]|null)/, 'a read in the fan-out is swallowed into an empty value with no flag');
   // The flags are built from EVERY one of the five, and the sentence from the flags.
   assert.match(PAGE, /groups: groupsRead\.measured && membershipsRead\.measured,\s*seats: assignmentsRead\.measured && tablesRead\.measured && floorPlanRead\.measured,/);

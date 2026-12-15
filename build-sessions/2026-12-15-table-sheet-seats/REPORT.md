@@ -8,7 +8,7 @@ static page (the app's `Providers`, `next/*` and `'use server'` actions stubbed,
 `app/dev/guests-lab` standing in for the database, Tailwind built from `app/globals.css`). Lab: a 20-seat serpentine
 "Table 2" with 4 seated (`serpkeep=3,4,5,9`), round "Table 3" with 6 of 10, Uri Reyes's seat locked. Playwright walked
 every flow at **390×844 with touch** (CDP touch events: hold 600 ms, then move) and **1280×800 with a mouse**; both gave
-the same answers. Logs: `walk-390x844-touch.txt`, `walk-1280x800-mouse.txt`; the script: `walk.cjs`.
+the same answers. Logs: `walk-390x844-touch.txt`, `walk-1280x800-mouse.txt`.
 
 | # | Flow | Answer | Shots |
 |---|------|--------|-------|

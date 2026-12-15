@@ -370,6 +370,11 @@ import {
 import { GuestCardSheet, SHIPPED_GUEST_CARD } from '../../guests/_components/guest-card-sheet';
 import { PickMenu as SeatPickMenu } from '../../website/editor/_components/pick-menu';
 import { SeatGuestPick } from './seat-guest-pick';
+import { SeatRoomGrid, type RoomGridTable } from './seat-room-grid';
+import { seatGridBlock, seatGridRoom } from '@/lib/seat-plan-engine/seat-grid';
+import { quickAddGuest } from '../../guests/quick-add-actions';
+import { parsePersonName } from '@/lib/person-name-parse';
+import { notThrough } from '@/lib/not-through';
 import { PinCountDoor } from '../../guests/_components/view-summary-cards';
 import { useGuestsLens } from '../../guests/_components/guests-lens';
 import { guestsFilterMenu } from '../../guests/_components/guests-filter-menu';
@@ -10972,6 +10977,8 @@ export function SeatingEditor({
     | { kind: 'off'; guestId: string }
     | { kind: 'move'; guestId: string }
     | { kind: 'clear'; tableId: string }
+    /* 🪑 One more chair at a full table, from the room grid — the counter's own + (never past the shape's most). */
+    | { kind: 'more'; tableId: string }
     /* ✋ A name dragged in the open table's list onto another chair: the plan's own drop (move, or swap). */
     | { kind: 'drop'; guestId: string; target: SeatDropTarget };
   const [editThen, setEditThen] = useState<PlanSeatAct | null>(null);
@@ -10985,6 +10992,11 @@ export function SeatingEditor({
       return;
     }
     if (a.kind === 'clear') return clearTable(a.tableId);
+    if (a.kind === 'more') {
+      const t = tables.find((x) => x.table_id === a.tableId);
+      if (t) incSeat(t);
+      return;
+    }
     // ✋ The drag's answer is the plan's one drop (`dropSeat`): a move, a swap, a +1 along, a locked seat refused.
     if (a.kind === 'drop') return dropSeat(a.guestId, a.target);
     // ⇄ again on the one moving: put down.
@@ -11076,6 +11088,130 @@ export function SeatingEditor({
     const free = u && countsAsUnit(u) ? freeChairsOf(u)[0] : undefined;
     floorDrop({ kind: 'guest', id: g.guest_id, name: g.name }, { tableId: free?.tableId ?? tableId, seat: null });
   };
+  /* ═══ 🟫 THE ROOM GRID — EVERY SEAT A NAME CELL AROUND ITS TABLE (owner, 15 Dec 2026, on their own spreadsheet seat
+     plan: *"this seatplan maker that i just sent you feels a lot easier. we just need to keep that interface with the
+     graphics that we made to make them function properly"*) ═══
+     A third way of looking at the plan, beside 2D and 3D (`seat-room-grid.tsx`; its model is
+     `lib/seat-plan-engine/seat-grid.ts`, numbered by the ONE chair order). It writes nothing of its own: a tap or a drag
+     is the plan's own drop (`planSeatAct` → `dropSeat`), so it takes Edit first, moves a +1 with their bringer, refuses a
+     locked seat (`sayRefused`) and waits for Done like every other seat change.
+     ↩ Its Undo puts the waiting list back as it stood before the last change made here — nothing is saved before Done,
+     so there is nothing else to undo. 🔒 lib/the-room-grid-is-the-seat-maker.test.ts */
+  const [gridOn, setGridOn] = useState(false);
+  const gridShown = gridOn && inGuests && stepsOn && view === 'plan' && !in3d;
+  const gridUndoStack = useRef<PendingSeatChange[][]>([]);
+  const gridBefore = useRef<PendingSeatChange[] | null>(null);
+  const gridUndoing = useRef(false);
+  const [gridUndoCount, setGridUndoCount] = useState(0);
+  const gridAsking = useRef(false);
+  gridAsking.current = Boolean(askMove || editThen);
+  useEffect(() => {
+    const before = gridBefore.current;
+    gridBefore.current = null;
+    if (gridUndoing.current) gridUndoing.current = false;
+    else if (before && before !== waiting) gridUndoStack.current = [...gridUndoStack.current, before].slice(-30);
+    // A change made elsewhere (Done sent some, Discard, another view) leaves nothing here to put back.
+    else gridUndoStack.current = [];
+    setGridUndoCount(gridUndoStack.current.length);
+  }, [waiting]);
+  const gridPlanDrop = (guestId: string, target: SeatDropTarget) => {
+    gridBefore.current = waitingRef.current;
+    // Off their seat is the plan's own take-off (it says "Tess → To seat (was Table 3)"); a seat is the plan's one drop.
+    const went = planSeatAct(target.kind === 'unseated' ? { kind: 'off', guestId } : { kind: 'drop', guestId, target });
+    // Refused, or nothing changed and nothing is being asked: no Undo is owed for it.
+    const clear = () => {
+      if (!gridAsking.current && gridBefore.current === waitingRef.current) gridBefore.current = null;
+    };
+    if (!went) gridBefore.current = null;
+    else requestAnimationFrame(() => requestAnimationFrame(clear));
+  };
+  const gridUndo = () => {
+    const back = gridUndoStack.current[gridUndoStack.current.length - 1];
+    if (!back || !canEdit) return;
+    gridUndoStack.current = gridUndoStack.current.slice(0, -1);
+    gridUndoing.current = true;
+    gridBefore.current = null;
+    setWaiting(back);
+    setMoveNote({ text: 'Undone — the seats are as they were.', undo: null });
+  };
+  /* ＋ A new guest typed into an open seat's picker: the Guests list's own add (`quickAddGuest`), then the seat — once
+     the page has read them back. A lost signal is said, never thrown (`notThrough`). */
+  const [gridNewSeat, setGridNewSeat] = useState<{ guestId: string; tableId: string; seat: number } | null>(null);
+  const gridAddGuest = (name: string, cell: { tableId: string; seat: number }) => {
+    const parts = parsePersonName(name);
+    const words = name.trim().split(/\s+/);
+    const first_name = parts.firstName || words.slice(0, -1).join(' ') || words[0] || '';
+    const last_name = parts.lastName || (words.length > 1 ? words[words.length - 1]! : '');
+    if (!first_name || !last_name) return sayRefused('Type a first and a last name to add a new guest.');
+    startTransition(async () => {
+      const res = await quickAddGuest(eventId, { first_name, last_name, name_prefix: parts.prefix || null, middle_name: parts.middleName || null, name_suffix: parts.suffix || null, side: 'both', role: 'guest' }).catch(notThrough);
+      if (!res || !res.ok) return sayRefused(res?.error ?? SEAT_PLAN_NOT_SAVED);
+      // The add's own answer carries the page (it revalidates): they take the seat once the list has read them back.
+      setGridNewSeat({ guestId: res.guest.guest_id, ...cell });
+    });
+  };
+  const gridPlanDropRef = useRef(gridPlanDrop);
+  gridPlanDropRef.current = gridPlanDrop;
+  useEffect(() => {
+    if (!gridNewSeat || !guestsById.has(gridNewSeat.guestId)) return;
+    const { guestId, tableId, seat } = gridNewSeat;
+    setGridNewSeat(null);
+    const taken = guests.find((g) => g.seated_table_id === tableId && g.seat_number === seat)?.guest_id ?? null;
+    // The seat was taken meanwhile: they stay on the list, with no seat, and it says so.
+    if (taken) return setNotice(`${guestsById.get(guestId)?.name ?? 'The new guest'} was added. That seat was taken — pick another for them.`);
+    gridPlanDropRef.current(guestId, { kind: 'seat', tableId, seat, occupantId: null });
+  }, [gridNewSeat, guestsById, guests]);
+  const roomGrid = (() => {
+    if (!gridShown) return null;
+    const occ = new Map(tables.map((t) => [t.table_id, occupantsFor(t)] as const));
+    const meta = new Map<string, RoomGridTable>();
+    const items = displayUnits.map((u) => {
+      const at = u.members.map((m) => positions[m.table_id] ?? defaultGrid(tables.indexOf(m), tables.length, !venueScaled));
+      const sat = u.members.flatMap((m) => occ.get(m.table_id) ?? []).filter((g): g is SeatingGuest => g !== null);
+      const bride = sat.filter((g) => g.side === 'bride').length;
+      const groom = sat.filter((g) => g.side === 'groom').length;
+      meta.set(u.key, {
+        key: u.key,
+        label: u.members.length > 1 ? u.label : nameOf(u.lead),
+        tone: u.lead.table_type === 'sweetheart_2' ? 'sweetheart' : kindOf(u.lead) === 'vip' ? 'vip' : bride > groom ? 'bride' : groom > bride ? 'groom' : 'plain',
+        seated: sat.length,
+        seats: u.capacity,
+        // 🪑 A round takes 10–12 (owner, 15 Dec 2026): one more chair only while the shape has room for it.
+        max: u.members.length === 1 ? maxSeatsOfType(u.lead.table_type) : u.capacity,
+        more: u.members.length === 1 && counterFor(u.lead).more !== null,
+      });
+      return {
+        block: seatGridBlock(u.key, u.members, metrePoseOf),
+        at: { x: at.reduce((n, p) => n + p.x, 0) / at.length, y: at.reduce((n, p) => n + p.y, 0) / at.length },
+      };
+    });
+    return (
+      <SeatRoomGrid
+        room={seatGridRoom(items, { aspect: roomM.d > 0 ? roomM.w / roomM.d : 1.6 })}
+        tables={meta}
+        guests={guests}
+        occupantOf={(tableId, seat) => occ.get(tableId)?.[seat] ?? null}
+        canUndo={canEdit && gridUndoCount > 0}
+        onUndo={gridUndo}
+        onDrop={gridPlanDrop}
+        onAddGuest={isVenue ? null : gridAddGuest}
+        onAddChair={(key) => {
+          const u = displayUnits.find((x) => x.key === key);
+          if (u && u.members.length === 1) planSeatAct({ kind: 'more', tableId: u.lead.table_id });
+        }}
+        onOpenCard={(id) => {
+          const g = guestsById.get(id);
+          if (g) setFaceCard({ id: g.guest_id, name: g.name, seated: g.seated_table_id !== null });
+        }}
+        pickedUp={pickedId}
+        onPickedUp={() => setPickedId(null)}
+        note={moveNote?.text ?? null}
+        onNoteDone={() => setMoveNote(null)}
+        onClose={() => setGridOn(false)}
+        status={canEdit ? null : lock.status === 'acquiring' ? 'Opening…' : null}
+      />
+    );
+  })();
   const comingUnseated = guests.filter((g) => !g.seated_table_id && g.rsvp_status !== 'declined').sort((a, b) => a.name.localeCompare(b.name));
   /* ✦ SEAT PLAN S · THE SMART LAYER (`lib/seat-check.ts`, `seat-check.tsx`): the engine's dry run, read when the plan
      opens and again whenever who-sits-where changes; a failed read is said, never shown as "All good". */
@@ -12579,7 +12715,7 @@ export function SeatingEditor({
         />
       )}
       {/* 🔝 The tools row's seat on 2D (ruling 1): Find · Fit, −, + · Show (· ＋ in Edit), under row 2 (`toolsOnTop`). */}
-      {roomOnly ? <div ref={setTopTools} data-seat-tools-top="" className="flex min-w-0 flex-col px-2 pb-2 pt-1" /> : null}
+      {roomOnly ? <div ref={setTopTools} data-seat-tools-top="" className={`${gridShown ? 'hidden' : 'flex'} min-w-0 flex-col px-2 pb-2 pt-1`} /> : null}
     </div>
   ) : null;
   /* 📐 F · ON THE PLAN, IN VIEW (frames 4–5): the small 2D | 3D toggle at the top left (3D is a way of looking, not a
@@ -12593,6 +12729,8 @@ export function SeatingEditor({
      `role` and `rsvp_status` are the plan's own copies of the guest's, typed as plain strings there. */
   const noSeatYet = guests.filter((g) => replyFilterMatches({ guest_id: g.guest_id, role: g.role as GuestRow['role'], rsvp_status: g.rsvp_status as GuestRow['rsvp_status'] }, 'noseat', { tableOf: () => g.seated_table_id ?? null })).length;
   const notSeated = notSeatedWords(noSeatYet);
+  /** 2D, 3D, or the room grid (every seat a name cell, `SeatRoomGrid`). */
+  const lookNow = in3d ? '3d' : gridOn ? 'grid' : '2d';
   const planCorners =
     inGuests && stepsOn && !peopleOn && lookRow ? (
       <>
@@ -12601,16 +12739,24 @@ export function SeatingEditor({
             <PillSelector
               label="Look at the plan"
               grow={false}
-              value={in3d ? '3d' : '2d'}
+              value={lookNow}
               data="plan-look"
               options={[
                 { key: '2d', label: '2D' },
                 { key: '3d', label: '3D' },
+                { key: 'grid', label: 'Grid' },
               ]}
               onPick={(k) => {
-                if (k === (in3d ? '3d' : '2d')) return;
+                if (k === lookNow) return;
                 setLookTableKey(null);
-                onSelectView(k);
+                if (k === 'grid') {
+                  clearSelection();
+                  setGridOn(true);
+                  if (in3d) onSelectView('2d');
+                  return;
+                }
+                setGridOn(false);
+                if (k !== (in3d ? '3d' : '2d')) onSelectView(k);
               }}
             />
           </div>
@@ -12954,6 +13100,8 @@ export function SeatingEditor({
      plain notices ride it too (`notice`), so the foot of the floor carries no strip at all. */
   const seatToast = doneSay
     ? doneSay
+    : moveNote && gridShown
+    ? null // the room grid's own bar says it, with its Undo
     : moveNote
     ? { text: moveNote.text, onUndo: moveNote.undo, onDismiss: () => setMoveNote(null) }
     : arrangeFailed
@@ -15862,7 +16010,8 @@ export function SeatingEditor({
             (the controller, 11 Dec: one live canvas beats R4's keep-alive). Coming back draws the plan's poster at once
             while the room loads behind it (`SeatingLabLoader`, "never a blank screen"). */}
         {roomNode && roomAt === 'thumb' && roomThumb ? createPortal(roomNode, roomThumb) : null}
-        {planCorners}
+        {gridShown ? null : planCorners}
+        {roomGrid}
         {roomNode && roomAt === 'step' ? (
           <div
             ref={room3dRef}

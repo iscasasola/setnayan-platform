@@ -20,6 +20,8 @@
  *     · a tap on a button / link / [role=button] that within 2 s causes no
  *       navigation, no request, no dialog, no DOM change near it, no scroll,
  *       no focus move                                 → DEAD_TAP
+ *       (looked for from the press, not only the click: a press that answers
+ *        on its lift — the seat plan's tables — has answered before its click)
  *     · the same element tapped 3+ times in 2 s       → RAGE_TAP
  *   DEAD ENDS — an in-app tap that lands on the not-found page, on a
  *     forwarding stub (the address you tapped is not where you ended up), or
@@ -89,6 +91,20 @@ export type TapSignals = {
 
 export function isDeadTap(s: TapSignals): boolean {
   return !(s.navigated || s.requested || s.dialogOpened || s.mutatedNearby || s.scrolled || s.focusMoved || s.leftPage);
+}
+
+/**
+ * 👆 AN ANSWER ON THE PRESS IS AN ANSWER (live, Admin › Problems, Dec 2026: "Table N — drag to move button on the guest
+ * list — tap did nothing", 18 times, came back twice). The seat plan — like any press that can become a drag — answers
+ * a tap when the finger LIFTS (`pointerup`): the table is picked or let go then, and React draws it before the browser
+ * sends the click. The watcher began looking at the click, so it never saw the answer and called the tap dead. It now
+ * also looks from the press (`pointerdown`) on the same thing: a change near it between the press and the click is the
+ * tap's answer. A press on one thing and a click on another proves nothing (a drag that ended elsewhere).
+ * 🔒 lib/telemetry/an-answer-on-the-press-is-an-answer.test.ts
+ */
+export type PressWatch = { el: unknown; at: number; mutated: boolean };
+export function answeredDuringPress(press: PressWatch | null, clicked: unknown, now: number): boolean {
+  return press !== null && press.el === clicked && press.mutated && now - press.at <= DEAD_TAP_WINDOW_MS;
 }
 
 /** A stepper or a carousel arrow is MEANT to be tapped fast. */
@@ -618,6 +634,42 @@ export function installFaultObserver(win: Win = window as Win): void {
   } catch {
     /* a browser that will not let it be wrapped — its sheets are judged as before */
   }
+  /** The few ancestors around a pressed thing whose change counts as its answer (a portal on <body> counts too). */
+  const nearOf = (el: Element): Element => {
+    let near: Element = el;
+    for (let i = 0; i < 3 && near.parentElement && near.parentElement !== doc.body; i++) near = near.parentElement;
+    return near;
+  };
+  /* 👆 The press, watched from `pointerdown` (`answeredDuringPress`): what a press-and-lift answers before its click.
+     Capture phase on the document, so it is listening before the page's own press handlers run. */
+  let press: (PressWatch & { stop: () => void }) | null = null;
+  doc.addEventListener(
+    'pointerdown',
+    (e) => {
+      press?.stop();
+      press = null;
+      const el = e.target instanceof Element ? e.target.closest(TAPPABLE) : null;
+      if (!el) return;
+      const p: PressWatch & { stop: () => void } = { el, at: Date.now(), mutated: false, stop: () => {} };
+      const seen = () => {
+        p.mutated = true;
+      };
+      const mo = new MutationObserver(seen);
+      mo.observe(nearOf(el), { subtree: true, childList: true, attributes: true, characterData: true });
+      const bodyMo = new MutationObserver(seen);
+      bodyMo.observe(doc.body, { childList: true });
+      const timer = win.setTimeout(() => p.stop(), DEAD_TAP_WINDOW_MS);
+      p.stop = () => {
+        // Records still queued (the lift's render, a moment before the click) are read before letting go.
+        if (mo.takeRecords().length || bodyMo.takeRecords().length) p.mutated = true;
+        mo.disconnect();
+        bodyMo.disconnect();
+        win.clearTimeout(timer);
+      };
+      press = p;
+    },
+    true,
+  );
   doc.addEventListener(
     'click',
     (e) => {
@@ -676,8 +728,12 @@ export function installFaultObserver(win: Win = window as Win): void {
       const tapAt = Date.now();
       const before = { href: loc.href, net: netCount, dialogs: doc.querySelectorAll(DIALOGS).length, active: doc.activeElement };
       const s: TapSignals = { navigated: false, requested: false, dialogOpened: false, mutatedNearby: false, scrolled: false, focusMoved: false, leftPage: false };
-      let near: Element = el;
-      for (let i = 0; i < 3 && near.parentElement && near.parentElement !== doc.body; i++) near = near.parentElement;
+      // 👆 What the press already answered, on its lift, before this click (`answeredDuringPress`).
+      const pressed = press as (PressWatch & { stop: () => void }) | null;
+      pressed?.stop();
+      if (answeredDuringPress(pressed, el, tapAt)) s.mutatedNearby = true;
+      press = null;
+      const near = nearOf(el);
       const mo = new MutationObserver(() => {
         s.mutatedNearby = true;
       });

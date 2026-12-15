@@ -132,6 +132,7 @@ import {
   type Lab3DCocktail,
   type Vec2,
   type SeatPose,
+  withSerpentineUnitChairs,
 } from '@/lib/seating-3d';
 import { useLookGesture, type LookState } from '@/app/_components/plan3d/use-look-gesture';
 import { BoothVendorCard } from '@/app/_components/plan3d/booth-vendor-card';
@@ -175,7 +176,7 @@ import {
   fabricBumpMap,
   type SceneLightingQuality,
 } from '@/app/_components/plan3d/scene-lighting';
-import { InstancedChairs, chairPlacements } from '@/app/_components/plan3d/instanced-chairs';
+import { InstancedChairs, tableChairPlacements } from '@/app/_components/plan3d/instanced-chairs';
 import {
   VenueShell,
   VenueDecor,
@@ -221,8 +222,8 @@ function TableMesh({
   // Table-local chair placements — 2 instanced draw calls per table (Wave 2a).
   const chairs = useMemo(
     // Linked serpentines get even chair spacing (uniform across the chain).
-    () => chairPlacements(table.shape, table.capacity, table.linkGroupId != null, table.serpentineSides ?? 'one'),
-    [table.shape, table.capacity, table.linkGroupId],
+    () => tableChairPlacements(table),
+    [table.shape, table.capacity, table.linkGroupId, table.serpentineSides, table.unitChairs],
   );
   return (
     <group position={[pos.x, 0, pos.z]} rotation={[0, ry, 0]}>
@@ -794,7 +795,7 @@ type SitState = {
 };
 
 export function Plan3DScene({
-  tables,
+  tables: tablesProp,
   floor,
   guests,
   sceneObjects = [],
@@ -865,6 +866,8 @@ export function Plan3DScene({
   const webgl = useWebglContextLost();
   const reducedMotion = usePrefersReducedMotion();
   const room = useMemo(() => roomSize(floor), [floor]);
+  // 🐍 A joined serpentine's chairs stand along the whole curve, where the 2D plan draws them (`withSerpentineUnitChairs`).
+  const tables = useMemo(() => withSerpentineUnitChairs(tablesProp, room), [tablesProp, room]);
   const tablesById = useMemo(() => new Map(tables.map((t) => [t.id, t])), [tables]);
   const entranceWorld = useMemo(() => pctToWorld(entrancePct(floor).xPct, entrancePct(floor).yPct, room), [floor, room]);
   // MB15: the RESOLVED board — majors AND palette style — not the flat colour

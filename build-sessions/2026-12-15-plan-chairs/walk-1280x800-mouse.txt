@@ -1,0 +1,56 @@
+1 card: GUEST Tess Reyes (Lab, no database: the card itself is not drawn here.) Try again Remove Swap
+SHOT shots/mac-01-seated-chair-card.jpg
+1 Remove → toast: Tess → To seat (was Table 3) [ink] | chip: 1 change | chair 0: blank
+SHOT shots/mac-02-removed.jpg
+2 locked card: GUEST Uri Reyes (Lab, no database: the card itself is not drawn here.) Try again Remove Swap
+2 Remove locked → toast: Locked · Unlock to move [bad] | chip: none | still seated: taken
+SHOT shots/mac-03-locked-refused.jpg
+2 toast html: data-peek-toast="seat-plan" data-tone="bad"
+3 bar: Seating Vic Reyes — tap a table or a chair Move to table… Cancel
+SHOT shots/mac-04-swap-picked-bar.jpg
+3 empty chair → toast: Vic → Table 3 · seat 9 (was Table 3) [ink] | chip: 1 change | seat 2: blank seat 8: taken
+SHOT shots/mac-05-moved-to-empty-chair.jpg
+4 picked Wen Reyes → seated chair at Table 7 → ask: Swap Wen (Table 3) with Cal (Table 7)? / Wen Reyes (Table 3) / You placed Wen here / Cal Reyes (Table 7) / You placed Cal here / Cancel / Swap
+SHOT shots/mac-06-swap-question.jpg
+4 after Swap → toast: Swapped Wen and Cal [ink] | chip: 2 changes
+SHOT shots/mac-07-traded.jpg
+5 bar: Table 3 · seat 10 Pick a guest
+SHOT shots/mac-08-empty-chair-pick-bar.jpg
+5 search box: 1 Find a name
+5 "gar" → Benigno Garcia, Odette Garcia, Ursula Garcia
+SHOT shots/mac-09-pick-a-guest-search.jpg
+5 picked Benigno Garcia → toast: Benigno → Table 3 · seat 10 [ink] | chip: 1 change | seat 9: taken
+SHOT shots/mac-10-guest-seated-from-pick.jpg
+6 picker head: Seat Xia at… / 31 of 41 seated / Table 1 / Seat 15 / Table 2 / Full / Table 3 / Seat 7 / Table 4 / Seat 1 / Table 5 / Seat 2 / Table 6 / Seat 3 / Table 7 / Seat 4
+SHOT shots/mac-11-move-to-table-picker.jpg
+6 chose Table 4 → toast: Xia → Table 4 · seat 1 (was Table 3) [ink] | chip: 1 change
+SHOT shots/mac-12-moved-to-table-4.jpg
+7 panel: Table 3 / · 6 of 10 seated / 1 / TR / Tess Reyes / 2 / UR / Uri Reyes / 3 / VR / Vic Reyes / 4 / WR / Wen Reyes / 5 / XR / Xia Reyes / 6 / YR / Yul Reyes / 7 / Seat a guest / 8 / Seat a guest / 9 / Seat a guest / 10 / Seat a guest / Guests’ map / See it in 3D / 5 guests leave their seats. 1 locked seat stays. / Clear this table
+7 panel buttons: Move Tess Reyes | Take Tess Reyes off Table 3 | Move Uri Reyes | Take Uri Reyes off Table 3 | Move Vic Reyes | Take Vic Reyes off Table 3 | Move Wen Reyes | Take Wen Reyes off Table 3 | Move Xia Reyes | Take Xia Reyes off Table 3 | Move Yul Reyes | Take Yul Reyes off Table 3 | Seat a guest in chair 7: Seat a guest | Seat a guest in chair 8: Seat a guest | Seat a guest in chair 9: Seat a guest | Seat a guest in chair 10: Seat a guest | See it in 3D | Clear this table
+SHOT shots/mac-13-table-panel.jpg
+7 ✕ → toast: Tess → To seat (was Table 3) [ink] | chip: 1 change | panel head: Table 3 · 5 of 10 seated
+SHOT shots/mac-14-panel-take-off.jpg
+7 ⇄ → bar: Seating Vic Reyes — tap a table or a chair Move to table… Cancel | panel open? 0
+SHOT shots/mac-15-panel-move-picked.jpg
+7 edit table tap → menu: Table 3 · 5 of 10 seated Turn Seats Round
+7 More › People → panel: Table 3 · 5 of 10 seated
+7 clear line: 4 guests leave their seats. 1 locked seat stays. / Clear this table
+SHOT shots/mac-16-panel-clear-this-table.jpg
+7 Clear → toast: Table 3 cleared · 4 to seat · 1 locked stay · not saved yet [ink] | chip: 5 changes | locked one stays: taken
+SHOT shots/mac-17-table-cleared.jpg
+8 chip: 2 changes
+8 changes sheet: 2 changes, not saved yet / Done saves them. Guests see them only after that. / Ben Cruz / To seat → Table 3, seat 10 / Tess Reyes / Table 3, seat 1 → To seat / Discard changes / Done
+SHOT shots/mac-18-changes-sheet.jpg
+8 discard ask: Discard 2 changes? / The plan goes back to how it was last saved. This can’t be taken back. / Keep editing / Discard
+SHOT shots/mac-19-discard-ask.jpg
+8 after Discard chip: none | seat 0: taken seat 9: blank
+SHOT shots/mac-20-after-discard.jpg
+8 after Done: chip none | seat 0: blank | toast: Saved. Others can edit the plan now. [ink]
+SHOT shots/mac-21-after-done.jpg
+9 serpentine label: Open Table 2, 5 of 5 seated | role button
+9 opened: Table 2 · 5 of 5 seated
+SHOT shots/mac-22-serpentine-sheet.jpg
+9 mouse taps on the serpentine band (off its chairs): its sheet opened 6/6
+10 before: editing? false
+10 view empty chair → bar: Table 4 · seat 1 Pick a guest | editing now? true
+SHOT shots/mac-23-view-empty-chair-takes-edit.jpg

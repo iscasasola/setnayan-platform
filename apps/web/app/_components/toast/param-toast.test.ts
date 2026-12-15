@@ -15,7 +15,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stripComments } from '@/lib/strip-comments';
-import { GENERIC_ERROR, planParamToast } from './param-toast';
+import { GENERIC_ERROR, isCode, isPageMarker, planParamToast } from './param-toast';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WEB = join(HERE, '..', '..', '..');
@@ -42,6 +42,30 @@ test('success flags toast as before, and leave the address', () => {
   assert.deepEqual(plan('saved=1&tab=guests'), { toast: { tone: 'success', message: 'Saved.' }, search: '?tab=guests' });
   assert.deepEqual(plan('created=ABC123'), { toast: { tone: 'success', message: 'Created — ABC123' }, search: '' });
   assert.deepEqual(plan('done=approved', true), { toast: { tone: 'success', message: 'Approved.' }, search: '' });
+});
+
+test('a flag the PAGE reads is the page’s: `?added=tool:<key>` draws no toast and stays in the address', () => {
+  // QA walk, 15 Dec 2026: Store › Install lands on the Shop with `?added=tool:scanner`. The bridge toasted
+  // "Added tool:scanner" and stripped the flag — the Shop's New mark on that row (read from the address) went out.
+  assert.equal(plan('added=tool%3Ascanner'), null, 'the address is not touched and nothing is toasted');
+  assert.equal(plan('added=graph%3Aviews'), null);
+  // Beside a flag that IS ours: that one toasts and leaves; the page's marker stays.
+  assert.deepEqual(plan('saved=1&added=tool%3Ascanner'), { toast: { tone: 'success', message: 'Saved.' }, search: '?added=tool%3Ascanner' });
+  assert.deepEqual(plan('error=1&added=tool%3Ascanner', true), { toast: null, search: '?added=tool%3Ascanner' });
+  // A person's words are not a marker, even with a colon in them.
+  assert.deepEqual(plan('added=Maria%20Santos'), { toast: { tone: 'success', message: 'Added Maria Santos' }, search: '' });
+  assert.equal(isPageMarker('Note: bring ID'), false);
+  assert.equal(isPageMarker('tool:scanner'), true);
+  // …and the Shop does read it from the address, which is why it must stay.
+  assert.match(read('app/vendor-dashboard/shop/_components/shop-makers.tsx'), /\/\^tool:\(\.\+\)\$\/\.exec\(params\.get\('added'\) \?\? ''\)/);
+});
+
+test('a code is not words: `?saved=guest_qr_reissued` says "Saved.", never the code', () => {
+  assert.deepEqual(plan('saved=guest_qr_reissued&guest=7'), { toast: { tone: 'success', message: 'Saved.' }, search: '?guest=7' });
+  assert.deepEqual(plan('tab=events&saved=event_deleted'), { toast: { tone: 'success', message: 'Saved.' }, search: '?tab=events' });
+  assert.equal(isCode('guest_qr_reissued'), true);
+  assert.equal(isCode('ABC123'), false, 'a booking code is still shown');
+  assert.equal(isCode('Maria Santos'), false);
 });
 
 test('every handled flag leaves the address; everything else stays', () => {

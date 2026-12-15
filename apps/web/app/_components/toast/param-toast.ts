@@ -17,6 +17,13 @@
  *   2. An error the page already SHOWS (a visible `role="alert"`) gets no second, vaguer toast.
  *   3. Everything else is unchanged: success flags toast; an error the page does not show toasts, with `msg`
  *      when given.
+ *   4. A FLAG THE PAGE READS IS THE PAGE'S (QA walk, 15 Dec 2026). The Store's Install lands on the Shop with
+ *      `?added=tool:<key>` and the Shop marks that row New from the address. This bridge read it as its own
+ *      "added": a second toast, "Added tool:scanner" (the key, not words), under the Store's own "Added to your
+ *      tools." — and it then took the flag off the address, so the New mark went out the moment it drew. A value
+ *      shaped `kind:key` is a marker for the page: no toast, and it stays in the address.
+ *   5. A CODE IS NOT WORDS. `?saved=guest_qr_reissued` drew "Saved — guest_qr_reissued". A snake_case code says
+ *      which thing was saved to the PAGE; the toast says the plain word ("Saved.").
  */
 
 /** The flags this bridge reads — and removes from the address. */
@@ -48,6 +55,16 @@ export function waitForPage(pageLoading: boolean, waitedMs: number): boolean {
   return pageLoading && waitedMs < PAGE_SETTLE_MS;
 }
 
+/** `tool:scanner`, `graph:views` — a marker the page itself reads (rule 4): never this bridge's to toast or remove. */
+export function isPageMarker(v: string): boolean {
+  return /^[a-z][a-z0-9-]*:\S+$/.test(dec(v));
+}
+
+/** `guest_qr_reissued`, `event_deleted` — a code for the page, not words for a person (rule 5). */
+export function isCode(v: string): boolean {
+  return /^[a-z0-9]+(?:_[a-z0-9]+)+$/.test(v);
+}
+
 function dec(v: string): string {
   try {
     return decodeURIComponent(v);
@@ -71,6 +88,8 @@ export function planParamToast(params: URLSearchParams, pageShowsError: boolean)
   const msg = params.get('msg');
   let toast: ParamToastPlan['toast'] = null;
   let handled = false;
+  // Rule 4 — the page's own markers, whatever else the address carries.
+  const kept = new Set(SUCCESS_PARAMS.map(([k]) => k).filter((k) => isPageMarker(params.get(k) ?? '')));
 
   if (params.get('error') !== null) {
     handled = true;
@@ -80,17 +99,16 @@ export function planParamToast(params: URLSearchParams, pageShowsError: boolean)
   } else {
     for (const [key, build] of SUCCESS_PARAMS) {
       const v = params.get(key);
-      if (v !== null) {
-        handled = true;
-        toast = { tone: 'success', message: msg ?? build(v) };
-        break;
-      }
+      if (v === null || kept.has(key)) continue;
+      handled = true;
+      toast = { tone: 'success', message: msg ?? build(isCode(v) ? '1' : v) };
+      break;
     }
   }
   if (!handled) return null;
 
   const next = new URLSearchParams(params.toString());
-  for (const k of HANDLED_KEYS) next.delete(k);
+  for (const k of HANDLED_KEYS) if (!kept.has(k)) next.delete(k);
   const qs = next.toString();
   return { toast, search: qs ? `?${qs}` : '' };
 }

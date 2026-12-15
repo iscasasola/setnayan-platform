@@ -39,6 +39,7 @@ import { doorCentreM, doorWidthM, relayJoinedSets, venueRoomsOf } from '@/lib/se
 import { savedVenueParts } from '@/lib/venue-parts-3d';
 import { partSizeOf } from '@/lib/seat-plan-part-size';
 import { unitPlanName, type SeatPlanPrintModel, type SeatPlanPrintUnit } from '@/lib/seat-plan-print';
+import { storedPoseM, unitChairs } from '@/lib/seat-plan-engine/chair-order';
 
 import { BLANK_SEATING_NAME } from '@/lib/print-blank-seating-words';
 export { BLANK_SEATING_NAME, BLANK_SEATING_NAMES_WORDS } from '@/lib/print-blank-seating-words';
@@ -71,6 +72,8 @@ export type BlankSeatingRoom = {
   tables: BlankSeatingTable[];
   /** One name per unit, where the unit stands (a linked unit's at the middle of its tables); `size` = the room it has, metres. */
   names: Array<{ x: number; y: number; text: string; room: number; tag: boolean }>;
+  /** 🪑 A serpentine's two ends: a small "1" beside its chair 1 and its last number beside its last chair (the box's lines). */
+  ends?: Array<{ x: number; y: number; text: string }>;
 };
 
 export type BlankSeatingInput = {
@@ -106,6 +109,8 @@ const GAP = 3 * MM;
 const BOX_HEAD = 22;
 const BOX_FOOT = 8;
 const NUM_W = 14;
+/** How far past a serpentine's end chair its "1" / last number stands, metres. */
+const END_LABEL_OUT_M = 0.42;
 
 /** One box as it lands: its unit, which of the unit's lines it holds, and its place. */
 export type BlankSeatingBox = {
@@ -289,6 +294,11 @@ function drawRoom(ops: PrintOp[], room: BlankSeatingRoom, area: { x: number; y: 
     }
     drawText(ops, n.text, X(n.x), Y(n.y) + size * 0.35, { font: 'poppinsMedium', size, color: BLACK, align: 'center', maxWidth: n.tag ? undefined : Math.max(10, n.room * k * 1.8) });
   }
+  // 🪑 A serpentine's ends: where its numbered lines start ("1") and end (its last number) — small, beside the end chairs.
+  for (const e of room.ends ?? []) {
+    const size = Math.max(4.5, Math.min(6.5, 0.4 * k));
+    drawText(ops, e.text, X(e.x), Y(e.y) + size * 0.35, { font: 'poppinsMedium', size, color: BLACK, align: 'center' });
+  }
 }
 
 /**
@@ -434,6 +444,8 @@ export function blankSeatingRoom(input: { tables: ReadonlyArray<EventTableRow>; 
   }
 
   const centre = new Map<string, { x: number; y: number; hub: number }>();
+  /** Where each table's chairs are drawn, by seat index (the turned geometry at its spot), for the serpentine ends. */
+  const chairAt = new Map<string, (seat: number) => { x: number; y: number } | null>();
   const drawn: BlankSeatingTable[] = tables.map((t, i) => {
     const p =
       relaid[t.table_id] ?? (t.x_pos !== null && t.y_pos !== null ? { x: Number(t.x_pos), y: Number(t.y_pos) } : defaultTablePosition(i, tables.length, !sized));
@@ -461,6 +473,14 @@ export function blankSeatingRoom(input: { tables: ReadonlyArray<EventTableRow>; 
             ].map(at),
           };
     const chairs = (model.chairs.get(t.table_id) ?? []).flatMap((ch) => (g.seats[ch.seat] ? [at(g.seats[ch.seat]!)] : []));
+    chairAt.set(t.table_id, (seat) => {
+      const q = g.seats[seat];
+      if (!q) return null;
+      // Out past the chair, away from the table: the number sits beside the chair, never on it.
+      const len = Math.hypot(q.x, q.y) || 1;
+      const out = END_LABEL_OUT_M / M_PER_PX;
+      return at({ x: q.x + (q.x / len) * out, y: q.y + (q.y / len) * out });
+    });
     return { body, chairs };
   });
   const label = new Map(tables.map((t) => [t.table_id, t.table_label]));
@@ -470,5 +490,19 @@ export function blankSeatingRoom(input: { tables: ReadonlyArray<EventTableRow>; 
     const text = plainShort(unitPlanName(u, u.tableIds.map((id) => label.get(id) ?? '')));
     return [{ x: cs.reduce((a, q) => a + q.x, 0) / cs.length, y: cs.reduce((a, q) => a + q.y, 0) / cs.length, text, room: Math.max(0.5, cs[0]!.hub), tag: cs.length > 1 }];
   });
-  return { w: room.w, d: room.d, parts, tables: drawn, names };
+  /* 🪑 A serpentine's ends, numbered by the ONE chair reader (`unitChairs`, read the way the box's lines are: the tables where
+     the plan saved them, `storedPoseM`): "1" at chair 1, its last number at its last chair, so the room and the box agree. */
+  const byId = new Map(tables.map((t) => [t.table_id, t]));
+  const ends = model.units.flatMap((u) => {
+    if (u.shape !== 'serpentine') return [];
+    const members = u.tableIds.map((id) => byId.get(id)).filter((t): t is EventTableRow => Boolean(t));
+    const walk = unitChairs(members, (m) => storedPoseM(m, room));
+    if (walk.length < 2) return [];
+    const mark = (c: (typeof walk)[number], text: string) => {
+      const p = chairAt.get(c.table.table_id)?.(c.seat) ?? null;
+      return p ? [{ ...p, text }] : [];
+    };
+    return [...mark(walk[0]!, formatCount(1)), ...mark(walk[walk.length - 1]!, formatCount(walk.length))];
+  });
+  return { w: room.w, d: room.d, parts, tables: drawn, names, ends };
 }

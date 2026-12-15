@@ -100,6 +100,7 @@ import { usePlan3dRoom, PLAN3D_SHARED_ROOM_ENABLED, type LocalPlayer } from '@/a
 import { RemotePlayers } from '@/app/_components/plan3d/plan3d-remote-players';
 import { colorFromId } from '@/lib/plan3d-room';
 import type { KeepApartRule, PriorityOrder } from '@/lib/seating';
+import { nearestFreeAlong, roomUnitWalks } from '@/lib/seat-plan-engine/chair-order';
 
 // Cinematic Tier B (Fable §3.5) — the program's ONLY new dependency
 // (postprocessing + @react-three/postprocessing) lives behind THIS dynamic
@@ -713,6 +714,9 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
     return m;
   }, [guests]);
 
+  /** 🪑 Each joined table's chairs in walking order (`roomUnitWalks`, the plan's ONE chair order), by piece. */
+  const unitWalks = useMemo(() => roomUnitWalks(tables, room), [tables, room]);
+
   // Per-table, per-seat token treatment from each seated guest's RSVP, plus a
   // ghost "+1 reserved" seat beside any guest the couple allowed a +1 whose +1
   // isn't already a seated row. Declined guests aren't rendered (seat freed).
@@ -754,6 +758,15 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
       const t = tablesById.get(s.tableId);
       if (!t) continue;
       const occ = slot(s.tableId);
+      /* 🪑 On a joined table (a serpentine, a set) the +1's chair is the next one ALONG the table's walk — the plan's ONE
+         chair order (`roomUnitWalks` → `unitChairs`): on the next piece when the guest's piece ends, never a chair on the
+         far side of their own piece that only its index makes "next". */
+      const walk = unitWalks.get(s.tableId);
+      if (walk) {
+        const near = nearestFreeAlong(walk, { tableId: s.tableId, seat: s.seatNumber }, (c) => !slot(c.tableId).has(c.seat));
+        if (near) slot(near.tableId).set(near.seat, { color: PLUS_ONE_COLOR, opacity: 0.4, name: '', spec: null });
+        continue;
+      }
       const removed = new Set(t.removedSeats);
       let chosen = -1;
       for (let d = 1; d <= t.capacity && chosen < 0; d++) {
@@ -767,7 +780,7 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
       if (chosen >= 0) occ.set(chosen, { color: PLUS_ONE_COLOR, opacity: 0.4, name: '', spec: null });
     }
     return out;
-  }, [seats, guestById, tablesById, movingGuests, dancingGuests, crowd, walker, tokenByGuest]);
+  }, [seats, guestById, tablesById, movingGuests, dancingGuests, crowd, walker, tokenByGuest, unitWalks]);
 
   // 🪑👗 SEAT PLAN STEP E — THE CARMINA ROOM (drawing v8). Every seated guest is the gown maker's mannequin in their look,
   // drawn once for the whole room (`CarminaRoom`); the tables wear linen and the chairs are chiavari. It reads the SAME

@@ -8,7 +8,7 @@ import { GUEST_NAMES_NOT_GIVEN, NAMES_NOT_SHOWN_CELL, guestNamesWithheld } from 
 import { fetchEventViewer } from '@/lib/event-viewer.server';
 import { fetchGuestsByEventMeasured, guestPrintName, type GuestRow } from '@/lib/guests';
 import { readNoSeatGuestIds } from '@/lib/guest-chapter-invites';
-import { fetchAssignments, fetchFloorPlanMeasured, fetchTables } from '@/lib/seating';
+import { fetchAssignments, fetchFloorPlanMeasured, fetchTables, roomBoxM } from '@/lib/seating';
 import { blankSeatingCounts, blankSeatingRoom, blankSeatingUnits, layoutBlankSeatingSheet, BLANK_SEATING_NAME } from '@/lib/print-blank-seating';
 import { seatPlanPrintModel } from '@/lib/seat-plan-print';
 import { SHARE_PDF_DOCUMENT_PAPERS, sharePdfPaper, sheetPoints, type SharePdfNamedPaper } from '@/lib/share-pdf-papers';
@@ -155,6 +155,8 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
       assignments: bAssignments,
       guests: names && bGuestsRead ? bGuestsRead.rows.map((g) => ({ guest_id: g.guest_id, name: guestPrintName(g), role: g.role, rsvp_status: g.rsvp_status })) : [],
       coupleRoles: new Set<string>(),
+      // 🪑 The room, so a serpentine's lines run end to end in walking order (`unitChairs`) — the same chair 1 the room marks.
+      room: roomBoxM(bFloor.plan),
     });
     const units = blankSeatingUnits(model, bTables, names);
     const untitledSheet = ((event as { event_type?: string | null }).event_type ?? 'wedding') === 'wedding' ? 'Our Wedding' : 'Our Event';

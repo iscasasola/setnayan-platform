@@ -35,7 +35,7 @@ import {
   type EventTableRow,
   type FloorPlanRow,
 } from '@/lib/seating';
-import { doorCentreM, doorWidthM, relayJoinedSets, venueRoomsOf } from '@/lib/seat-plan-engine';
+import { doorCentreM, doorWidthM, relayJoinedSets, serpentineSeatsOf, venueRoomsOf, withUnitSeats } from '@/lib/seat-plan-engine';
 import { savedVenueParts } from '@/lib/venue-parts-3d';
 import { partSizeOf } from '@/lib/seat-plan-part-size';
 import { unitPlanName, type SeatPlanPrintModel, type SeatPlanPrintUnit } from '@/lib/seat-plan-print';
@@ -446,12 +446,21 @@ export function blankSeatingRoom(input: { tables: ReadonlyArray<EventTableRow>; 
   const centre = new Map<string, { x: number; y: number; hub: number }>();
   /** Where each table's chairs are drawn, by seat index (the turned geometry at its spot), for the serpentine ends. */
   const chairAt = new Map<string, (seat: number) => { x: number; y: number } | null>();
+  const spotPct = (t: EventTableRow, i: number) =>
+    relaid[t.table_id] ?? (t.x_pos !== null && t.y_pos !== null ? { x: Number(t.x_pos), y: Number(t.y_pos) } : defaultTablePosition(i, tables.length, !sized));
+  // 🐍 A joined serpentine's chairs flow along its whole curve, both sides (`serpentineUnitSeats`), as the editor draws them.
+  const serpSeats = serpentineSeatsOf(tables, (t) => {
+    const p = spotPct(t, tables.indexOf(t));
+    return { ...pct(p.x, p.y), rot: t.rotation_deg || 0, scale: M_PER_PX };
+  });
   const drawn: BlankSeatingTable[] = tables.map((t, i) => {
-    const p =
-      relaid[t.table_id] ?? (t.x_pos !== null && t.y_pos !== null ? { x: Number(t.x_pos), y: Number(t.y_pos) } : defaultTablePosition(i, tables.length, !sized));
+    const p = spotPct(t, i);
     const c = pct(p.x, p.y);
     const rot = t.rotation_deg || 0;
-    const g = tableGeometry(shapeHintFor(t.table_type), t.capacity, t.link_group_id != null, parseSerpentineSides(t.serpentine_sides));
+    const g = withUnitSeats(
+      tableGeometry(shapeHintFor(t.table_type), t.capacity, t.link_group_id != null, parseSerpentineSides(t.serpentine_sides)),
+      serpSeats.get(t.table_id),
+    );
     const turn = (q: { x: number; y: number }) => (rot ? rotatePoint(q, rot) : q);
     const at = (q: { x: number; y: number }) => {
       const r = turn(q);

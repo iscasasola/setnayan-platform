@@ -420,6 +420,9 @@ import {
   FLOOR_SIGNS_MAX,
   FloorSaveRefused,
   SIGNS_AT_CAP_WORDS,
+  serpentineUnitSeats,
+  withUnitSeats,
+  type PieceSeats,
 } from '@/lib/seat-plan-engine';
 import { SeatPlanPortal } from './seat-plan-slots';
 import { useOneOpen, useOneOpenAnnounce, useOneOpenTakeover } from '@/lib/one-open';
@@ -3649,6 +3652,14 @@ export function SeatingEditor({
     const p = positions[m.table_id] ?? defaultGrid(tables.indexOf(m), tables.length, !venueScaled);
     return { x: (p.x / 100) * roomM.w, y: (p.y / 100) * roomM.d, rot: rotationOf(m), scale: M_PER_PX };
   };
+  /** 🐍 Every joined serpentine's chairs, laid along the whole curve where its pieces stand now (owner 15 Dec 2026, *"why
+   *  seats did not adjust?"*): each side one even line, hugging the band (`serpentineUnitSeats`). By piece id. */
+  const serpSeats = new Map<string, PieceSeats>();
+  for (const u of displayUnits) {
+    if (u.members.length < 2) continue;
+    const got = serpentineUnitSeats(u.members, metrePoseOf);
+    if (got) for (const [id, v] of got) serpSeats.set(id, v);
+  }
   /** The unit's members in the order people fill it (a serpentine end to end). */
   const orderedUnit = (u: TableDisplayUnit, rect: { width: number; height: number }) => orderUnitMembers(u.members, (m) => pxPoseOf(m, rect));
   /** Does this serpentine, laid as `poses` (its pieces after the change), fit the room? The plain reason, or null. */
@@ -14802,7 +14813,7 @@ export function SeatingEditor({
             // Linked serpentine → even chair spacing (chairs flow continuously
             // across a junction), matching the 3D lab. Non-serpentine shapes
             // ignore the flag.
-            const geo = rowGeometry(t, t.link_group_id != null);
+            const geo = withUnitSeats(rowGeometry(t, t.link_group_id != null), serpSeats.get(t.table_id));
             const rectish = shape === 'long_banquet' || shape === 'family_head';
             const occ = occupantsFor(t);
             const filled = occ.filter(Boolean).length;
@@ -14866,7 +14877,7 @@ export function SeatingEditor({
               for (const m of members) {
                 const mp = m.table_id === t.table_id ? pos : positions[m.table_id];
                 if (!mp) continue;
-                const mg = m.table_id === t.table_id ? geo : rowGeometry(m, true);
+                const mg = m.table_id === t.table_id ? geo : withUnitSeats(rowGeometry(m, true), serpSeats.get(m.table_id));
                 const mr = rotationOf(m);
                 const k = 1; // 📏 every table is drawn at the one scale (`M_PER_PX`), so a member's px are this table's px
                 const ox = ((mp.x - pos.x) / 100) * roomM.w * pxPerM;

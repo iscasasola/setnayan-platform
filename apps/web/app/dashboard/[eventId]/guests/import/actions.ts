@@ -26,6 +26,7 @@ import {
   fileHasTableColumn,
   planSeatChanges,
   seatRowsFromImport,
+  writeSeatMoves,
   type SeatChange,
   type SeatFileRow,
   type SeatPerson,
@@ -35,6 +36,8 @@ import { readSeatWorld, seatPlanEditorNow, seatWaitWords } from '@/lib/guest-imp
 import { isSeatLockedRefusal } from '@/lib/seat-list-drop';
 // 🪑 The seat plan's OWN shipped writes — the import never writes a seat row itself (no second seat writer).
 import { assignGroup, unassignGuest } from '@/app/dashboard/[eventId]/seating/actions';
+// 🔁 Two guests who trade full tables go through the seat plan's one-transaction swap (`writeSeatMoves`).
+import { swapSeats } from '@/app/dashboard/[eventId]/seating/actions';
 
 /**
  * 🪑 The seat part of the preview — the Table column (owner 14 Dec 2026: the host's own list is the template, tables
@@ -213,33 +216,36 @@ async function writeSeatPart(
         logQueryError('ImportGuests.unseat', err, { eventId }, 'graceful_degrade');
       }
     }
-    let waiting = plan.changes.filter((x) => x.kind !== 'unseat');
-    // A new guest the file named twice on the list cannot be told apart — never guessed.
-    skipped += waiting.filter((x) => !x.guestId || !x.toTableId).length;
-    waiting = waiting.filter((x) => x.guestId && x.toTableId);
-    for (let moved = true; moved && waiting.length > 0; ) {
-      moved = false;
-      const next: SeatChange[] = [];
-      for (const c of waiting) {
-        const unit = [c.guestId!, ...c.along];
-        try {
-          const res = await assignGroup(form({ table_id: c.toTableId!, guest_ids: JSON.stringify(unit), units: JSON.stringify([unit]) }));
-          if (res.seated >= res.requested) {
-            done += 1;
-            moved = true;
-          } else if (res.locked) {
-            skipped += 1;
-          } else {
-            next.push(c);
+    // 🔁 The seats and moves, in the order that works: an open chair first, and two guests who trade full tables through
+    // the seat plan's own swap (`writeSeatMoves`). A new guest the file named twice on the list is never guessed.
+    const seatedAt = new Map(world.seats.map((s) => [s.guest_id, s.table_id] as const));
+    for (const c of plan.changes) if (c.kind === 'unseat' && c.guestId) for (const id of [c.guestId, ...c.along]) seatedAt.delete(id);
+    const moves = await writeSeatMoves(
+      plan.changes.filter((x) => x.kind !== 'unseat'),
+      seatedAt,
+      {
+        seat: async (c) => {
+          const unit = [c.guestId!, ...c.along];
+          try {
+            const res = await assignGroup(form({ table_id: c.toTableId!, guest_ids: JSON.stringify(unit), units: JSON.stringify([unit]) }));
+            return res.seated >= res.requested ? 'done' : res.locked ? 'locked' : 'wait';
+          } catch (err) {
+            logQueryError('ImportGuests.seat', err, { eventId }, 'graceful_degrade');
+            return 'failed';
           }
-        } catch (err) {
-          skipped += 1;
-          logQueryError('ImportGuests.seat', err, { eventId }, 'graceful_degrade');
-        }
-      }
-      waiting = next;
-    }
-    skipped += waiting.length;
+        },
+        swap: async (guestA, guestB) => {
+          try {
+            return !isSeatLockedRefusal(await swapSeats(form({ guest_a_id: guestA, guest_b_id: guestB })));
+          } catch (err) {
+            logQueryError('ImportGuests.trade', err, { eventId }, 'graceful_degrade');
+            return false;
+          }
+        },
+      },
+    );
+    done += moves.done;
+    skipped += moves.skipped;
     return { done, skipped, wait: null };
   } finally {
     // Only the lock this upload took is let go (never another window's).

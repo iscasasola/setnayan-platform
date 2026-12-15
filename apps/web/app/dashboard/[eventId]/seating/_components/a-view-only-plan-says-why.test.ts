@@ -34,7 +34,7 @@ test('1 · the status line says why the plan is not editable', () => {
   // that row's own status, whenever this person cannot edit.
   assert.match(
     ED,
-    /const lockLine = canEdit \? '' : lock\.status === 'acquiring' \? ' · opening…' : seatLockWords\(lock\.why, roomHolder\);/,
+    /const lockLine = canEdit \? '' : lock\.status === 'acquiring' \? ' · opening…' : seatLockWords\(lock\.why, roomHolder, lock\.status === 'stale_takeover_available'\);/,
     'the steps status line no longer says why the plan is read-only',
   );
   const strip = ED.slice(ED.indexOf('const stepsStrip ='), ED.indexOf('const planCorners ='));

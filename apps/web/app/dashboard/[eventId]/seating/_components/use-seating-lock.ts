@@ -102,8 +102,11 @@ export type SeatingLock = {
    * 🔎 WHY IT IS NOT EDITABLE, when the lock said view-only (walkthrough 4 Dec 2026, setnayan.com: the plan opened
    * view-only with no word on screen and no way back but a reload). `held` — a peer holds it (their name is
    * `holderLabel`); `failed` — the lock could not be reached (a touch asks again); `denied` — this account may only
-   * view; `elsewhere` — this same person is editing it in another window (a touch here takes it back). null while
-   * editing, idle or opening.
+   * view; `elsewhere` — this same person is editing it in another window (a touch here takes it back); `lost` — this
+   * window's turn ended and it does not know who has the plan now (its heartbeat came back `lost`, or a write was
+   * refused for the lock): the Mac app or the phone was away past the 90 s line, this person's other window let it go,
+   * or a co-planner took it. A touch asks the server again, which hands it straight back (this person), takes it (the
+   * holder went quiet) or names who has it. null while editing, idle or opening.
    */
   why: SeatingViewOnlyWhy;
   /** 🪟 This open of the plan, and when it claimed the edit (null while it does not) — published on presence. */
@@ -119,7 +122,30 @@ export type SeatingLock = {
   steppedBackLate: number;
 };
 
-export type SeatingViewOnlyWhy = 'held' | 'failed' | 'denied' | 'elsewhere' | null;
+export type SeatingViewOnlyWhy = 'held' | 'failed' | 'denied' | 'elsewhere' | 'lost' | null;
+
+/** 🔐 How long an acquire may stay unanswered before it counts as failed (a request a sleeping laptop left hanging). */
+export const ACQUIRE_GIVES_UP_MS = 15_000;
+
+/**
+ * 🔁 THE PLAN NEVER SITS READ-ONLY WITH NO WAY OUT (owner 15 Dec 2026, Mac app: *"again. i cannot drag the tables"*, every
+ * press saying "could not be opened for editing — try again in a moment"). Does a touch on the plan ask the lock again?
+ *
+ *  · `idle`, or a holder who went quiet past the stale line (`stale_takeover_available`) — yes.
+ *  · `failed` (the lock could not be reached) — yes.
+ *  · `elsewhere` (this person edits in another window) — yes: the newest claim keeps the edit (7 Dec ruling).
+ *  · `lost` (this window's turn ended, holder unknown) — yes: the server hands it back to this person, takes it from a
+ *    quiet holder, or names who has it. Before 15 Dec this was `held` with no name and no heartbeat, so no "Take over"
+ *    ever came and every touch said "try again in a moment" until a reload.
+ *  · `held` with NOBODY named — yes, for the same reason: a peer is only waited for when there is a name to wait for.
+ *  · `held` by a named, live peer, or `denied` — no: their name, or "view only", is the answer.
+ */
+export function touchAsksAgain(status: SeatingLockStatus, why: SeatingViewOnlyWhy, holderNamed: boolean): boolean {
+  if (status === 'idle' || status === 'stale_takeover_available') return true;
+  if (status !== 'view_only') return false;
+  if (why === 'failed' || why === 'elsewhere' || why === 'lost') return true;
+  return why === 'held' && !holderNamed;
+}
 
 /**
  * Is this surface DECIDED view-only — a peer holds the lock (or held it and went quiet)?
@@ -212,58 +238,78 @@ export function useSeatingLock(
     if (acquiringRef.current) return;
     acquiringRef.current = true;
     setStatus((s) => (s === 'editing' ? s : 'acquiring'));
-    const supabase = createClient();
-    void supabase
-      .rpc('acquire_seating_editor_lock', { p_event_id: eventId, p_label: labelRef.current })
-      .then(({ data, error }: { data: unknown; error: unknown }) => {
-        acquiringRef.current = false;
-        if (error || !data) {
-          // Couldn't reach the lock service — stay view-only rather than
-          // silently letting the user edit unguarded (every mutation re-asserts
-          // server-side anyway, so this is purely a UX state). Auto-retry ONCE
-          // on the first transient failure so a network blip on mount doesn't
-          // strand a solo editor; after that the manual retry control takes over.
-          setStatus((s) => (s === 'editing' ? s : 'view_only'));
-          setWhy((w) => (w === null && lockIdRef.current ? w : 'failed'));
-          if (!autoRetriedRef.current) {
-            autoRetriedRef.current = true;
-            setTimeout(() => acquireRef.current(), 1_500);
-          }
-          return;
+    // 🔐 Answered once: a real answer that comes after this acquire gave up (`ACQUIRE_GIVES_UP_MS`) changes nothing.
+    let answered = false;
+    const answer = ({ data, error }: { data: unknown; error: unknown }) => {
+      if (answered) return;
+      answered = true;
+      acquiringRef.current = false;
+      if (error || !data) {
+        // Couldn't reach the lock service — stay view-only rather than
+        // silently letting the user edit unguarded (every mutation re-asserts
+        // server-side anyway, so this is purely a UX state). Auto-retry ONCE
+        // on the first transient failure so a network blip on mount doesn't
+        // strand a solo editor; after that the manual retry control takes over.
+        setStatus((s) => (s === 'editing' ? s : 'view_only'));
+        setWhy((w) => (w === null && lockIdRef.current ? w : 'failed'));
+        if (!autoRetriedRef.current) {
+          autoRetriedRef.current = true;
+          setTimeout(() => acquireRef.current(), 1_500);
         }
-        // A clean round-trip re-arms the one-shot auto-retry for the next blip.
-        autoRetriedRef.current = false;
-        const env = data as AcquireEnvelope;
-        const offset = serverClockOffset(env.last_heartbeat_at, Date.now());
-        if (offset !== null) serverOffsetRef.current = offset;
-        switch (env.status) {
-          case 'acquired':
-          case 'refreshed':
-          case 'took_over':
-            setLockId(env.lock_id ?? null);
-            setHolderLabel(env.holder_label ?? labelRef.current);
-            setHolderHeartbeatAt(env.last_heartbeat_at ?? null);
-            setWhy(null);
-            setStatus('editing');
-            // 🪟 This window's claim, on the SERVER's clock (a phone and a laptop that disagree still agree on order).
-            setClaimSince(env.last_heartbeat_at ?? new Date().toISOString());
-            break;
-          case 'held_by_other':
-            setLockId(null);
-            setHolderLabel(env.holder_label ?? 'Someone');
-            setHolderHeartbeatAt(env.last_heartbeat_at ?? null);
-            setWhy('held');
-            setStatus('view_only');
-            // 🪟 Not editing here, so nothing is claimed here (a re-ask from an editing window can land on this too).
-            setClaimSince(null);
-            break;
-          default:
-            // not_authorized or anything unexpected → view-only.
-            setLockId(null);
-            setWhy(env.status === 'not_authorized' ? 'denied' : 'failed');
-            setStatus('view_only');
-            setClaimSince(null);
-        }
+        return;
+      }
+      // A clean round-trip re-arms the one-shot auto-retry for the next blip.
+      autoRetriedRef.current = false;
+      const env = data as AcquireEnvelope;
+      const offset = serverClockOffset(env.last_heartbeat_at, Date.now());
+      if (offset !== null) serverOffsetRef.current = offset;
+      switch (env.status) {
+        case 'acquired':
+        case 'refreshed':
+        case 'took_over':
+          setLockId(env.lock_id ?? null);
+          setHolderLabel(env.holder_label ?? labelRef.current);
+          setHolderHeartbeatAt(env.last_heartbeat_at ?? null);
+          setWhy(null);
+          setStatus('editing');
+          // 🪟 This window's claim, on the SERVER's clock (a phone and a laptop that disagree still agree on order).
+          setClaimSince(env.last_heartbeat_at ?? new Date().toISOString());
+          break;
+        case 'held_by_other':
+          setLockId(null);
+          setHolderLabel(env.holder_label ?? 'Someone');
+          setHolderHeartbeatAt(env.last_heartbeat_at ?? null);
+          setWhy('held');
+          setStatus('view_only');
+          // 🪟 Not editing here, so nothing is claimed here (a re-ask from an editing window can land on this too).
+          setClaimSince(null);
+          break;
+        default:
+          // not_authorized or anything unexpected → view-only.
+          setLockId(null);
+          setWhy(env.status === 'not_authorized' ? 'denied' : 'failed');
+          setStatus('view_only');
+          setClaimSince(null);
+      }
+    };
+    /* 🔐 A request that never answers (the Mac app or the phone woke from sleep on a dead connection) or that throws used
+       to leave `acquiringRef` up for ever: every later acquire returned at once and the plan said "Opening…" until a
+       reload. It now counts as a failure after `ACQUIRE_GIVES_UP_MS`, and the next touch asks again. */
+    const giveUp = setTimeout(() => answer({ data: null, error: 'timeout' }), ACQUIRE_GIVES_UP_MS);
+    let call: PromiseLike<{ data: unknown; error: unknown }>;
+    try {
+      call = createClient().rpc('acquire_seating_editor_lock', { p_event_id: eventId, p_label: labelRef.current });
+    } catch (err) {
+      call = Promise.resolve({ data: null, error: err });
+    }
+    void Promise.resolve(call)
+      .then(
+        (r) => r,
+        (err: unknown) => ({ data: null, error: err ?? 'error' }),
+      )
+      .then((r) => {
+        clearTimeout(giveUp);
+        answer(r);
       });
   }, [eventId]);
   // Stable handle for the deferred auto-retry above (the setTimeout closure
@@ -290,8 +336,11 @@ export function useSeatingLock(
             // Not this person's name: whoever holds it now is someone else (presence names them, or "Someone else").
             setHolderLabel(null);
             setHolderHeartbeatAt(null);
-            // A peer holds it now; offer takeover after the next stale window.
-            setWhy('held');
+            // 🔁 Who has it now is not known here: this window may have been away past the 90 s line (the Mac app hidden,
+            // the phone locked — then the row is still this person's), this person's other window may have let it go, or
+            // a co-planner took it. `lost`, not `held`: with no name and no heartbeat, `held` never offered Take over and
+            // every touch said "try again in a moment" for ever. A touch asks the server, which knows (`touchAsksAgain`).
+            setWhy('lost');
             setStatus('view_only');
             // 🪟 …and this window's claim goes with the lock: kept, its person's other windows would say "you're editing
             // in another window" while a co-planner holds it, and never show their name or the stale "Take over".
@@ -377,7 +426,8 @@ export function useSeatingLock(
   // above then governs when a takeover becomes available again.
   const notifyLost = useCallback(() => {
     setStatus((s) => (s === 'editing' || s === 'acquiring' ? 'view_only' : s));
-    setWhy('held');
+    // 🔁 Holder unknown (see the heartbeat's `lost`): a touch asks again.
+    setWhy('lost');
     setLockId(null);
     setHolderLabel(null);
     lockIdRef.current = null;

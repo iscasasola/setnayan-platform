@@ -15,6 +15,12 @@
  *
  * 🔒 A FAILED READ CHANGES NOTHING: the honest reads answer `null`, and `startCountPoll` never draws `null`. The first
  * refusal per mount is reported to Connection Logs (not one a minute).
+ *
+ * 🔔 THE BELL ASKS AGAIN TOO (live, Admin › Problems, Dec 2026: "Unread notifications badge button — failed", 4 times,
+ * came back once). The envelope learned in November that a phone woken from sleep asks before its line is back; the
+ * bell asks at the same moment (`startCountPoll` → `onWake`) and was left reporting the very same no-answer read — with
+ * no reason on the row. It now goes through `readEnvelopeCount` as well: a no-answer read waits for the line and asks
+ * once more; a refusal from the database is reported at once, with its code. 🛡 lib/the-bell-asks-again-when-the-line-returns.test.ts
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { readRecentUnreadOfTypes, readUnreadNotificationCount, type NotificationType } from '@/lib/notifications';
@@ -112,7 +118,11 @@ export function pollBell({
     if (fresh.length > 0) onArrival();
   };
   return startCountPoll({
-    read: async () => report(await readUnreadNotificationCount(supabase, userId)),
+    // 📶 The same one-more-ask after a no-answer read as the envelope (`readEnvelopeCount`), and the reason on the row.
+    read: async () => {
+      const { n, why } = await readEnvelopeCount((onFail) => readUnreadNotificationCount(supabase, userId, onFail));
+      return report(n, why);
+    },
     onValue: (n) => {
       const rose = n > shown();
       onValue(n);

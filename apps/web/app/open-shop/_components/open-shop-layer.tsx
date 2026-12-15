@@ -11,8 +11,10 @@
  * its head with `useOpenShopHead`; until it does, the head is the one its address implies (`headForPath`), so the first
  * paint already has a title.
  *
- * ✕ leaves to where the person came from (`router.back()`), or Home on a direct visit. A step that has opened the shop
- * (the logo, the invite) names its own way out (`leaveTo`): the shop is open, so ✕ lands on Today like Later and Done.
+ * ✕ leaves to where the person came from — stepping back past every /open-shop entry the door made (a refused form is
+ * one: `stepOutOfOpenShop`) — or Home on a direct visit. A step that has opened the shop (the logo, the invite) names its
+ * own way out (`leaveTo`): the shop is open, so ✕ lands on Today like Later and Done. While it leaves, ✕ says
+ * "Closing…" (`closing`) — the layer stays up until the page under it changes.
  *
  * The page's own `<main>` shells and the desktop brand strip are gone; the SETNAYAN line stays above the step bars
  * (owner 25 Nov: keep the 21 Oct "make sure there is Setnayan" rule). 🔒 app/open-shop/one-layer.test.ts
@@ -21,6 +23,7 @@ import { createContext, useContext, useLayoutEffect, useState, type ReactNode } 
 import { usePathname, useRouter } from 'next/navigation';
 import { ShopDoorScreen } from '@/app/vendor-dashboard/_components/shop-door-screen';
 import { INVITE_SHOPS_HEAD, LOGO_AND_COVER_TITLE, OPEN_SHOP_STEP_HEADS } from '@/lib/supplier-onboarding';
+import { stepOutOfOpenShop } from './step-out-of-open-shop';
 
 export type OpenShopHead = {
   title: string;
@@ -56,12 +59,13 @@ export function OpenShopLayer({ children }: { children: ReactNode }) {
   const path = usePathname() ?? '/open-shop';
   const router = useRouter();
   const [head, setHead] = useState<OpenShopHead>(() => headForPath(path));
+  const [leaving, setLeaving] = useState(false);
   const leave = () => {
+    setLeaving(true);
     if (head.leaveTo) router.replace(head.leaveTo);
-    // The layer's own Back entry is already off (the close played); more than the first page and ours means a page
-    // the person came from.
-    else if (window.history.length > 2) router.back();
-    else router.replace(HOME);
+    // The layer's own Back entry is already off (the close played). Back past the door's own entries to the page the
+    // person came from; Home when there is none.
+    else stepOutOfOpenShop(window, () => router.replace(HOME));
   };
   return (
     <SetHead.Provider value={setHead}>
@@ -74,6 +78,7 @@ export function OpenShopLayer({ children }: { children: ReactNode }) {
         line={head.line ?? undefined}
         actions={head.actions}
         onClose={leave}
+        closing={leaving}
         data="open-shop"
       >
         {children}

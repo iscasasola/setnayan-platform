@@ -255,7 +255,7 @@ import { chairsShowAt, openRoom, TABLE_COUNT_M, TABLE_NUMBER_M, tableLabelPlace 
 import { serpentineMend, setTurnBreaksSerpentine } from '@/lib/seat-plan-engine/serpentine-mend';
 import { layoutBackAskWords, type LayoutBackAnswer, type LayoutBackAsk, type LayoutBackSpot, type LayoutBackUndo } from '@/lib/seat-plan-engine/hall-to-event';
 import { newTunnelOverlap, tunnelDragTo, tunnelOnTunnel } from '@/lib/seat-plan-engine/tunnels-stand-apart';
-import { nearestPick, nextPickUnder, PICK_AGAIN_PX, pickStackAt, splitPick, stackPlace, type PickBox } from '@/lib/seat-plan-engine/pick-under';
+import { nearestPick, nextPickUnder, PICK_AGAIN_PX, pickStackAt, pressIsDrag, splitPick, stackPlace, type PickBox } from '@/lib/seat-plan-engine/pick-under';
 import { unitSeats } from '@/lib/seat-plan-engine/sets';
 import { chairNumberOf, partyChairs, unitChairs, type UnitChair } from '@/lib/seat-plan-engine/chair-order';
 import { resolveRoleSet, type RoleSet } from '@/lib/role-sets';
@@ -5159,7 +5159,8 @@ export function SeatingEditor({
     // 1) dragging a table hub (zoom/pan-aware: screen px → world %)
     const d = dragRef.current;
     if (d) {
-      if (!d.moved && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 4) return;
+      // ✋ A finger's drag starts where its tap ends (`pressIsDrag`): a thumb's wobble on a picked table is a tap, not a hair-move.
+      if (!d.moved && !pressIsDrag(e.clientX - d.sx, e.clientY - d.sy, e.pointerType)) return;
       if (!d.moved) {
         // First real movement of THIS gesture — snapshot the moved unit's START
         // pose(s) while `positions` still holds the pre-drag layout, so an invalid

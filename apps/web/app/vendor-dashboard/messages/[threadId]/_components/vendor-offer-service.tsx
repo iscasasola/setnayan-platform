@@ -4,6 +4,7 @@ import { useState, useTransition } from 'react';
 import { Check, Plus, AlertCircle } from 'lucide-react';
 import { offerServiceInterest, type OfferServiceResult } from '../actions';
 import { useSaveLoader } from '@/components/sd-loader';
+import { NOT_THROUGH, notThroughWith } from '@/lib/not-through';
 import { ActionButton } from '@/components/action-button';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 
@@ -55,7 +56,7 @@ export function VendorOfferService({
           const result: OfferServiceResult = await save.run(
             () => offerServiceInterest(fd),
             { steps: ['Sending your offer'], hint: 'Saving' },
-          );
+          ).catch(notThroughWith<OfferServiceResult>({ status: 'error', message: NOT_THROUGH }));
           if (result.status === 'ok') {
             setState({ kind: 'done' });
             setSelected('');

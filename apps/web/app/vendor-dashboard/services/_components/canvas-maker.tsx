@@ -145,6 +145,8 @@ import {
   type PhotoCheckAsk,
 } from './card-checks';
 import { SHEET_LABEL } from '@/app/_components/sheet-label';
+import { NOT_THROUGH, notThroughWith } from '@/lib/not-through';
+import type { AddCoverageForCardResult } from '@/lib/vendor-coverage-write';
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -1017,7 +1019,7 @@ export function CanvasMaker({
       return;
     }
     startAsking(async () => {
-      const res = await addCoverageForCard(category);
+      const res = await addCoverageForCard(category).catch(notThroughWith<AddCoverageForCardResult>({ status: 'error', message: NOT_THROUGH }));
       if (res.status === 'added' || res.status === 'already') {
         if (res.status === 'added' && res.coverageId != null) setCoverageId(String(res.coverageId));
         setAskAnswered(category);

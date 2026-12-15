@@ -17,6 +17,7 @@ import { LOGO_AND_COVER_DONE_TITLE, LOGO_AND_COVER_TITLE } from '@/lib/supplier-
 import { DEFAULT_LOGO_FRAME, LOGO_FRAME_INPUTS, SHOP_LOGO_UPLOAD, type LogoFrame } from '@/lib/open-shop-logo';
 import { LOGO_LATER } from '@/lib/open-shop-validation';
 import { storedPictureFrame } from '@/lib/picture-frame';
+import { notThrough } from '@/lib/not-through';
 
 /** How long after the last finished change the save goes (prototype v21: ~600 ms after you let go). */
 const SAVE_AFTER_MS = 600;
@@ -63,7 +64,11 @@ export function AddYourLogo({
   const [ref, setRef] = useState<string>(logoUrl ?? '');
   const [preview, setPreview] = useState<string | null>(displayUrl);
   const [frame, setFrame] = useState<LogoFrame>(savedFrame ?? DEFAULT_LOGO_FRAME);
-  const [state, save, saving] = useActionState<FieldSaveResult | null, FormData>(saveAction, null);
+  const [state, save, saving] = useActionState<FieldSaveResult | null, FormData>(
+    // 📶 A save whose request never arrived says so under the picture (its refusal line), never the error page.
+    (prev, form) => saveAction(prev, form).catch(notThrough),
+    null,
+  );
   // A save is queued from the moment a change finishes until it is sent — "Saving…" covers that wait too.
   const [queued, setQueued] = useState(false);
   // The logo was in before this visit, or a save has succeeded here — then Continue, not Skip.
@@ -103,7 +108,9 @@ export function AddYourLogo({
       form.set(LOGO_FRAME_INPUTS.zoom, String(f.zoom));
       sent.current = latest.current.ref;
       setQueued(false);
-      startTransition(() => save(form));
+      startTransition(() => {
+        save(form);
+      });
     }, SAVE_AFTER_MS);
   }
 

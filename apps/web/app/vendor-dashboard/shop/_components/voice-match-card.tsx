@@ -25,6 +25,7 @@ import {
 import { formatCount } from '@/lib/format-number';
 import { SWITCH_BUTTON, SwitchTrack } from '@/app/_components/switch-track';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
+import { notThrough } from '@/lib/not-through';
 
 /**
  * My Shop → "Your voice" — the Vendor AI **ADVANCED** voice-match panel
@@ -132,7 +133,7 @@ export function VoiceMatchCard({
   function onLearn() {
     setBusy(true);
     startTransition(async () => {
-      const res = await suggestVoiceProfile();
+      const res = await suggestVoiceProfile().catch(notThrough);
       setBusy(false);
       if (!res.ok) {
         toast.error(res.error);
@@ -161,7 +162,7 @@ export function VoiceMatchCard({
     fd.set('learn_from_past_messages', learn ? 'true' : 'false');
     setBusy(true);
     startTransition(async () => {
-      const res: VoiceSaveResult = await updateVoiceProfile(null, fd);
+      const res: VoiceSaveResult = await updateVoiceProfile(null, fd).catch(notThrough);
       setBusy(false);
       if (!res.ok) {
         toast.error(res.error);

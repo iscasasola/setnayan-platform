@@ -12,6 +12,7 @@ import { findFairHits } from '@/lib/fair-presentation';
 import { FairNote } from '@/app/_components/fair-note';
 import type { ClaimWord } from '@/lib/service-card-checks';
 import { OLD_SHOP_ANCHORS } from './shop-sections';
+import { notThrough } from '@/lib/not-through';
 
 /**
  * 🚪 The Shop face's old `#anchors` (Analytics, Badges, Makers, Services…) — a hash never reaches the server, so this
@@ -44,7 +45,7 @@ export function AboutEditor({ initial, words, onSaved }: { initial: string; word
     fd.append('microsite_about', text.trim());
     setError(null);
     start(async () => {
-      const res = await applyVendorPageDraft(null, fd);
+      const res = await applyVendorPageDraft(null, fd).catch(notThrough);
       if (!res.ok) {
         setError(res.error);
         return;

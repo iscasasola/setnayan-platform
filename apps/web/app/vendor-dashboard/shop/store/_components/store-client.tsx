@@ -12,10 +12,13 @@ import { Sheet } from '@/app/_components/sheet';
 import { SWITCH_BUTTON, SwitchTrack } from '@/app/_components/switch-track';
 import { PillSelector } from '@/app/_components/pill-selector';
 import type { LayoutRow } from '@/lib/supplier-store';
-import { storeAction } from '../store-actions';
+import { storeAction, type StoreActionState } from '../store-actions';
 import { TypedRow } from '@/app/_components/form-row';
 import { cardInputProblem, splitExpiry, tokenizeMayaCard } from '@/lib/maya-vault';
 import { CARD_PRIVACY_WORDS, CARD_WAY_WORDS, HAND_WAY_WORDS, thenWords, type MakerCardRail } from '@/lib/maker-subscription';
+import { NOT_THROUGH, notThroughWith } from '@/lib/not-through';
+
+const CARD_NOT_THROUGH = 'Couldn’t reach Setnayan to confirm the card. Check your signal, then reopen this page to see if it went through before trying again.';
 
 /**
  * 🛍 THE STORE'S PRESSES (owner 23 Nov 2026; drawing `supplier_store_graphs_badges_2026-11-23` v12).
@@ -66,7 +69,7 @@ export function StoreOp({
       else for (const x of v) fd.append(k, x);
     }
     start(async () => {
-      const res = await storeAction({ status: 'idle' }, fd);
+      const res = await storeAction({ status: 'idle' }, fd).catch(notThroughWith<StoreActionState>({ status: 'error', message: NOT_THROUGH }));
       if (res.status === 'error') {
         toast.error(res.message);
         return;
@@ -300,7 +303,7 @@ export function ArrangeEdit({ row, items }: { row: LayoutRow; items: readonly Ar
     for (const i of order) fd.append('key', i.key);
     for (const k of off) fd.append('off', k);
     start(async () => {
-      const res = await storeAction({ status: 'idle' }, fd);
+      const res = await storeAction({ status: 'idle' }, fd).catch(notThroughWith<StoreActionState>({ status: 'error', message: NOT_THROUGH }));
       if (res.status === 'error') {
         toast.error(res.message);
         return;
@@ -461,7 +464,9 @@ function useCardSubmit(rail: MakerCardRail, fields: Readonly<Record<string, stri
     setProblem(wrong);
     if (wrong) return;
     start(async () => {
-      const tok = await tokenizeMayaCard({ endpoint: rail.endpoint, publicKey: rail.publicKey, card: input });
+      const tok = await tokenizeMayaCard({ endpoint: rail.endpoint, publicKey: rail.publicKey, card: input }).catch(
+        notThroughWith({ ok: false as const, reason: 'Maya did not answer. Try again — nothing was charged.' }),
+      );
       if (!tok.ok) {
         setProblem(tok.reason);
         return;
@@ -470,7 +475,8 @@ function useCardSubmit(rail: MakerCardRail, fields: Readonly<Record<string, stri
       fd.set('op', 'card');
       for (const [k, v] of Object.entries(fields)) fd.set(k, v);
       fd.set('token', tok.paymentTokenId);
-      const res = await storeAction({ status: 'idle' }, fd);
+      // A card answer that never came back may still have been taken — say so, never "try again" into a second charge.
+      const res = await storeAction({ status: 'idle' }, fd).catch(notThroughWith<StoreActionState>({ status: 'error', message: CARD_NOT_THROUGH }));
       if (res.status === 'error') {
         setProblem(res.message);
         return;

@@ -12,6 +12,7 @@ import { updatePublicLine } from '../public-line-actions';
 import { findFairHits } from '@/lib/fair-presentation';
 import type { ClaimWord } from '@/lib/service-card-checks';
 import { FairNote } from '@/app/_components/fair-note';
+import { notThrough } from '@/lib/not-through';
 
 /**
  * My Shop → Business Profile → "Your line and your link".
@@ -61,7 +62,7 @@ export function PublicLineCard({
     setPending(true);
     setJustSaved(false);
     startTransition(async () => {
-      const res = await updatePublicLine(null, fd);
+      const res = await updatePublicLine(null, fd).catch(notThrough);
       setPending(false);
       if (!res.ok) {
         toast.error(res.error);

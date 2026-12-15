@@ -16,6 +16,7 @@ import {
 } from '@/lib/vendor-corrections';
 import { requestProfileCorrection } from '../../actions';
 import { SHOP_NAME_MAX } from '@/lib/business-slug';
+import { notThrough } from '@/lib/not-through';
 
 /**
  * My Shop → "Something here is wrong?" — the vendor's way to ASK.
@@ -124,7 +125,7 @@ export function RequestCorrectionCard({
     fd.set('note', note);
     setPending(true);
     startTransition(async () => {
-      const res = await requestProfileCorrection(null, fd);
+      const res = await requestProfileCorrection(null, fd).catch(notThrough);
       setPending(false);
       if (!res.ok) {
         toast.error(res.error);

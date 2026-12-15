@@ -39,6 +39,7 @@ import type { PagePlanLine } from '../page-data';
 import { findFairHits } from '@/lib/fair-presentation';
 import type { ClaimWord } from '@/lib/service-card-checks';
 import { reviewsEmptyHereLine, shopReviewTotalsLine, type ShopReviewTotals } from '@/lib/shop-review-totals';
+import { notThrough } from '@/lib/not-through';
 
 /* 🎨 THE ONE COLOUR PICKER — the Mood Board's sheet, the same one every Studio colour opens
    (`lib/every-studio-colour-opens-the-one-picker.test.ts`). Loaded on the first press of the Look circle, so Your
@@ -155,7 +156,7 @@ export function PageParts({
     for (const [k, v] of entries) fd.append(k, v);
     setStatus('Applying to your page…');
     start(async () => {
-      const res = await applyVendorPageDraft(null, fd);
+      const res = await applyVendorPageDraft(null, fd).catch(notThrough);
       if (!res.ok) {
         setStatus(res.error);
         toast.error(res.error);
@@ -565,7 +566,7 @@ function ShowBeforeVerifiedRow({ shown }: { shown: boolean }) {
     const next = !on;
     setError(null);
     start(async () => {
-      const res = await setShopPublished(next);
+      const res = await setShopPublished(next).catch(notThrough);
       if (res.ok) setOn(res.shown);
       else setError(res.error);
     });

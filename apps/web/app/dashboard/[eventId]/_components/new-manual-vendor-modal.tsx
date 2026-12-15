@@ -385,7 +385,8 @@ export function NewManualVendorModal({
         linkFd.set('marketplace_vendor_id', mode.vendor.vendor_profile_id);
         linkFd.set('category', category);
         if (tile && !edit) linkFd.set('category_key', tile);
-        const result = await attachMarketplaceVendorToCategory(linkFd);
+        // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+        const result = await attachMarketplaceVendorToCategory(linkFd).catch(() => ({ status: 'error' as const, message: 'We couldn’t confirm that saved. Check My list before trying again.' }));
         if (result.status === 'not_signed_in') {
           const next = encodeURIComponent(
             window.location.pathname + window.location.search,
@@ -473,7 +474,11 @@ export function NewManualVendorModal({
       // is read again rather than looking like nothing happened.
       setErrorMsg(null);
       startTransition(async () => {
-        const result = await (saveRecord ?? updateSelfAddedSupplier)(fd);
+        // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`) — the sheet and everything typed in it stay.
+        const result = await (saveRecord ?? updateSelfAddedSupplier)(fd).catch(() => ({
+          status: 'error' as const,
+          message: 'We couldn’t confirm that saved. Open the record again to check before saving again.',
+        }));
         if (result.status === 'not_signed_in') {
           const next = encodeURIComponent(window.location.pathname + window.location.search);
           window.location.href = `/login?next=${next}`;
@@ -494,7 +499,9 @@ export function NewManualVendorModal({
       return;
     }
     startTransition(async () => {
-      const result = addSupplier ? await addSupplier(fd) : await addManualSupplier(fd);
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`) — the sheet and everything typed in it stay.
+      const unheard = () => ({ status: 'error' as const, message: 'We couldn’t confirm that saved. Check My list before trying again.' });
+      const result = addSupplier ? await addSupplier(fd).catch(unheard) : await addManualSupplier(fd).catch(unheard);
       if (result.status === 'not_signed_in') {
         const next = encodeURIComponent(
           window.location.pathname + window.location.search,

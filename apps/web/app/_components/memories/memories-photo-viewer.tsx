@@ -444,7 +444,11 @@ function TagPanel({
       return;
     }
     start(async () => {
-      const r = await memoriesPhotoTags(eventId, { op, table, photoId, guestId });
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+      const r = await memoriesPhotoTags(eventId, { op, table, photoId, guestId }).catch(() => ({
+        ok: false as const,
+        error: op === 'read' ? 'We couldn’t load who is tagged just now.' : 'We couldn’t reach Setnayan — nothing changed.',
+      }));
       if (r.ok) {
         setState(r.state);
         if (op !== 'read') setSaid(op === 'remove' ? `Removed ${name}` : `Added ${name}`);
@@ -590,7 +594,8 @@ function ChapterPanel({
     setError(null);
     setConfirm(null);
     start(async () => {
-      const r = await memoriesPhotoTags(eventId, { op: 'chapter', table, photoId, blockId, on });
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+      const r = await memoriesPhotoTags(eventId, { op: 'chapter', table, photoId, blockId, on }).catch(() => ({ ok: false as const, error: 'We couldn’t reach Setnayan — nothing changed.' }));
       if (r.ok && 'chapters' in r) {
         onSaved(r.chapters);
         setSaid(on ? `Added to ${label(blockId)}` : `Taken out of ${label(blockId)}`);

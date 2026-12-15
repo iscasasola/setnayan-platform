@@ -84,7 +84,8 @@ export function BulkTagSheet({
         photoId: first.photoId,
         photos,
         ...(op === 'add' ? { guestIds: guests } : op === 'remove' ? { guestId: guests[0] } : {}),
-      });
+        // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+      }).catch(() => ({ ok: false as const, error: op === 'read' ? 'We couldn’t load who is tagged just now.' : 'We couldn’t reach Setnayan — nothing changed.' }));
       if (!r.ok) return setError(r.error);
       if (!('bulk' in r)) return;
       if (r.bulk.state) setState(r.bulk.state);
@@ -241,7 +242,11 @@ export function BulkChapterSheet({
     if (!first || !chosen) return;
     setError(null);
     start(async () => {
-      const r = await memoriesPhotoTags(eventId, { op: 'chapter', table: first.table, photoId: first.photoId, photos, blockId: chosen.id, on: true });
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+      const r = await memoriesPhotoTags(eventId, { op: 'chapter', table: first.table, photoId: first.photoId, photos, blockId: chosen.id, on: true }).catch(() => ({
+        ok: false as const,
+        error: 'We couldn’t reach Setnayan — nothing changed.',
+      }));
       if (!r.ok) return setError(r.error || chapterRefusalWords(null));
       if (!('bulk' in r)) return;
       const a = r.bulk;

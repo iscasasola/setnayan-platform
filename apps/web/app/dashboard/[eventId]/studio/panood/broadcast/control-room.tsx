@@ -420,7 +420,8 @@ export function PanoodControlRoom({
     onError?: () => void,
   ): void {
     startTransition(async () => {
-      const res = await action();
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`) — mid-broadcast the control room stays, and the press is put back (`onError`).
+      const res = await action().catch((): ControlActionResult => ({ error: 'That did not reach Setnayan. Check your connection and press again.' }));
       if ('error' in res) {
         toast.error(res.error);
         onError?.();

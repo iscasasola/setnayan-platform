@@ -7,7 +7,7 @@ import { routes } from '@/lib/routes';
 import { formatCount } from '@/lib/format-number';
 import { ToolFail } from '@/app/vendor-dashboard/_components/tool-page';
 import { ShopDoorScreen } from '@/app/vendor-dashboard/_components/shop-door-screen';
-import type { Award, AwardsModel } from '@/lib/shop-awards';
+import { awardsOnShop, type Award, type AwardsModel } from '@/lib/shop-awards';
 import { AwardArtView, AwardStageScreen, Progress, type AwardAt } from './shop-badge-row';
 
 /**
@@ -91,7 +91,7 @@ export function AwardsList({ model, shopName, picker, open }: { model: AwardsMod
         />
       ) : null}
       {picking ? (
-        <ShopDoorScreen title="On your Shop" line="Pick the badges couples see on your Shop." onClose={() => setPicking(false)} data="awards-pick">
+        <ShopDoorScreen title="On your Shop" line="The badges on your Shop tab’s Badges card." onClose={() => setPicking(false)} data="awards-pick">
           <div className="px-4 pb-6 pt-2">{picker}</div>
         </ShopDoorScreen>
       ) : null}
@@ -124,8 +124,8 @@ function Grid({ title, earned, items, onOpen, data }: { title: string; earned: n
 }
 
 /** 🏪 The Shop tab's small card (frame 0): "Awards · N of M earned · See all", the earned art small, what is next. */
-export function AwardsCard({ model }: { model: AwardsModel | null }) {
-  const lit = model ? [...model.badges, ...model.seals].filter((a) => a.lit) : [];
+export function AwardsCard({ model, picked = null }: { model: AwardsModel | null; /** The shop's own pick (`store_layout.badges`); null = never picked, or unread: every earned badge. */ picked?: readonly string[] | null }) {
+  const lit = model ? awardsOnShop(model, picked) : [];
   return (
     <Link href={routes.vendorDashboard.shop.badges()} className="sn-frame sn-press block p-4" data-shop-awards="">
       <span className="flex items-start justify-between gap-3">

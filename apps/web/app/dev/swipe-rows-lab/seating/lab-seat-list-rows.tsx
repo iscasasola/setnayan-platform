@@ -30,7 +30,7 @@ export function LabSeatListRows() {
   const units: SeatListUnit[] = TABLES.map((t) => {
     const seats = Array.from({ length: t.capacity }, (_, seat) => {
       const guest = t.guests[seat] && !off.has(t.guests[seat]!.id) ? t.guests[seat]! : null;
-      return { tableId: t.key, seat, guest };
+      return { tableId: t.key, seat, n: seat + 1, guest };
     });
     return { key: t.key, label: t.label, capacity: t.capacity, seated: seats.filter((s) => s.guest).length, seats };
   });

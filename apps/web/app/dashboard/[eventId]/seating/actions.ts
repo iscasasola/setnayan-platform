@@ -80,6 +80,8 @@ import {
   orderUnitMembers,
   planUnitResize,
   seatCapRefusal,
+  storedPoseM,
+  unitResizeWalk,
   unitKindOf,
   unitSeats,
   venuePartsFrom,
@@ -2004,11 +2006,18 @@ async function writeUnitSeats(
   const seatedHere = read.assignments.filter((a) => ids.has(a.table_id));
   const newPieces = opts.newPieces ?? [];
   // The rules (the cap, the even split, the pieces, who sits where) are the engine's ONE plan (lib/seat-plan-engine/sets.ts).
+  // 🪑 The free chairs are taken in the plan's walking order (`unitResizeWalk`, the ONE chair order's), chair 1 first.
+  const walkOf = unitResizeWalk(
+    unit,
+    (m) => storedPoseM(m, read.room),
+    newPieces.map((p) => storedPoseM({ x_pos: p.xPct, y_pos: p.yPct, rotation_deg: p.rotationDeg }, read.room)),
+  );
   const resize = planUnitResize(ordered, seatedHere, total, {
     current: opts.current,
     sides: opts.sides,
     newPieces: newPieces.length,
     newcomers: opts.newcomers ?? [],
+    walkOf,
   });
   if ('refusedWhy' in resize) return { refusedWhy: resize.refusedWhy };
   if ('refusedLocked' in resize) return SEAT_LOCKED_REFUSAL;

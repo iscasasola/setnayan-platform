@@ -81,7 +81,7 @@ test('3 · drawn: every table a card — "Table 5 · 8 of 10", its faces, dotted
   const { renderToStaticMarkup } = await import('react-dom/server');
   const { SeatList } = await import('../app/dashboard/[eventId]/seating/_components/seat-list');
   const g = (id: string) => ({ id, name: `Guest ${id}`, initials: id.toUpperCase(), photo: null, side: 'bride' as const, placed: 'placed by you' });
-  const seats = (key: string, n: number, filled: string[]) => Array.from({ length: n }, (_, i) => ({ tableId: key, seat: i, guest: filled[i] ? g(filled[i]!) : null }));
+  const seats = (key: string, n: number, filled: string[]) => Array.from({ length: n }, (_, i) => ({ tableId: key, seat: i, n: i + 1, guest: filled[i] ? g(filled[i]!) : null }));
   const units = [
     { key: 't5', label: 'Table 5', seated: 8, capacity: 10, seats: seats('t5', 10, ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']) },
     { key: 't6', label: 'Table 6', seated: 1, capacity: 14, seats: seats('t6', 14, ['i']) },

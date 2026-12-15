@@ -11114,7 +11114,7 @@ export function SeatingEditor({
     else gridUndoStack.current = [];
     setGridUndoCount(gridUndoStack.current.length);
   }, [waiting]);
-  const gridDrop = (guestId: string, target: SeatDropTarget) => {
+  const gridPlanDrop = (guestId: string, target: SeatDropTarget) => {
     gridBefore.current = waitingRef.current;
     // Off their seat is the plan's own take-off (it says "Tess → To seat (was Table 3)"); a seat is the plan's one drop.
     const went = planSeatAct(target.kind === 'unseated' ? { kind: 'off', guestId } : { kind: 'drop', guestId, target });
@@ -11151,8 +11151,8 @@ export function SeatingEditor({
       router.refresh();
     });
   };
-  const gridDropRef = useRef(gridDrop);
-  gridDropRef.current = gridDrop;
+  const gridPlanDropRef = useRef(gridPlanDrop);
+  gridPlanDropRef.current = gridPlanDrop;
   useEffect(() => {
     if (!gridNewSeat || !guestsById.has(gridNewSeat.guestId)) return;
     const { guestId, tableId, seat } = gridNewSeat;
@@ -11160,7 +11160,7 @@ export function SeatingEditor({
     const taken = guests.find((g) => g.seated_table_id === tableId && g.seat_number === seat)?.guest_id ?? null;
     // The seat was taken meanwhile: they stay on the list, with no seat, and it says so.
     if (taken) return setNotice(`${guestsById.get(guestId)?.name ?? 'The new guest'} was added. That seat was taken — pick another for them.`);
-    gridDropRef.current(guestId, { kind: 'seat', tableId, seat, occupantId: null });
+    gridPlanDropRef.current(guestId, { kind: 'seat', tableId, seat, occupantId: null });
   }, [gridNewSeat, guestsById, guests]);
   const roomGrid = (() => {
     if (!gridShown) return null;
@@ -11194,7 +11194,7 @@ export function SeatingEditor({
         occupantOf={(tableId, seat) => occ.get(tableId)?.[seat] ?? null}
         canUndo={canEdit && gridUndoCount > 0}
         onUndo={gridUndo}
-        onDrop={gridDrop}
+        onDrop={gridPlanDrop}
         onAddGuest={isVenue ? null : gridAddGuest}
         onAddChair={(key) => {
           const u = displayUnits.find((x) => x.key === key);

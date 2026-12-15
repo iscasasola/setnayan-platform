@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+// The exit in the upper-left corner on a computer too, like the Shop's other tiles (supplier-panel.css).
+import '../../_components/supplier-panel.css';
 import { RiseRoute } from '@/app/_components/rise/rise-route';
 import { avatarRowWords } from '../../_components/supplier-avatar-rows';
 

@@ -94,6 +94,16 @@ test('2 · the exit is the first thing in the head (upper left), named, 44 px, a
   assert.match(frame, /here\.searchParams\.delete\(query\);\s*router\.replace\(here\.pathname \+ here\.search \+ here\.hash, \{ scroll: false \}\);/);
 });
 
+test('2b · Settings and Plan, the tiles beside them, hold their exit to the same corner (owner, 15 Dec 2026: "yes move settings and plan exit to upper left")', () => {
+  const css = code('app/vendor-dashboard/_components/supplier-panel.css');
+  for (const [dir, data] of [['(.)settings', 'avatar-settings'], ['(.)subscription', 'avatar-plan']] as const) {
+    const layout = code(`app/vendor-dashboard/@rise/${dir}/layout.tsx`);
+    assert.match(layout, new RegExp(`data="${data}"`), `${dir}: its screen was renamed — re-point the corner rule`);
+    assert.match(layout, /import '\.\.\/\.\.\/_components\/supplier-panel\.css';/, `${dir}: the corner rule is not loaded with the screen`);
+    assert.equal(css.split(`[data-rise-screen='${data}']`).length - 1, 2, `${data}: its exit is not held to the corner / 44 px`);
+  }
+});
+
 test('3 · one step in, the Toolkit page names the head and ‹ takes ✕’s place', () => {
   for (const key of TOOLKIT_PAGES) assert.equal(supplierPanelStepsIn(key), true, `${key}: loses its own name and its way back inside the full screen`);
   for (const tile of TILES) assert.equal(supplierPanelStepsIn(SHOP_FULL_SCREEN_TILES[tile]), false, `${tile}: the tile's own screen keeps ✕`);

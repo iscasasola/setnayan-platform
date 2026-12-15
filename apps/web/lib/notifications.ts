@@ -4,6 +4,7 @@ import {
   isMissingRelationError,
   logQueryError,
 } from '@/lib/supabase/error-detect';
+import { isNetworkReadFailure, readFailureDetail, type UnreadReadFailure } from '@/lib/read-retry';
 
 export type NotificationType =
   // Account auto-surface (#7b, gap G6) — the RA 10173 "you were added" notice.
@@ -1214,9 +1215,11 @@ export const countUnread = cache(async (
 export async function readUnreadNotificationCount(
   supabase: SupabaseClient,
   userId: string,
+  /** 📶 Told WHY a read failed — `network` when it never reached the database (no HTTP answer). The answer is still `null`. */
+  onFail?: (why: UnreadReadFailure) => void,
 ): Promise<number | null> {
   try {
-    const { count, error } = await supabase
+    const { count, error, status } = await supabase
       .from('notifications')
       .select('*', { count: 'exact', head: true })
       .eq('user_id', userId)
@@ -1224,11 +1227,14 @@ export async function readUnreadNotificationCount(
     if (error) {
       // Recorded, then answered "unknown" — the bell keeps what it drew.
       logQueryError('readUnreadNotificationCount', error, { user_id: userId }, 'graceful_degrade');
+      onFail?.({ network: isNetworkReadFailure(error, status), detail: readFailureDetail(error) });
       return null;
     }
+    if (typeof count !== 'number') onFail?.({ network: false, detail: 'no count' });
     return typeof count === 'number' ? count : null;
   } catch (caught) {
     logQueryError('readUnreadNotificationCount (threw)', caught instanceof Error ? caught : new Error(String(caught)), { user_id: userId }, 'graceful_degrade');
+    onFail?.({ network: isNetworkReadFailure(caught) || caught instanceof TypeError, detail: readFailureDetail(caught) });
     return null;
   }
 }

@@ -1,7 +1,7 @@
 import { SetnayanMarkLine, markOrLegacy } from '@/app/_components/setnayan-mark-line';
 import type { SetnayanMark } from '@/lib/setnayan-mark-by-plan';
 import type { ComponentProps, ReactNode } from 'react';
-import { X } from 'lucide-react';
+import { HubExitLink } from './hub-exit-link';
 import { KitClosing } from './kit-piece';
 import { ClosingLine } from './closing-line';
 import type { HubElementStyle } from '@/lib/element-style';
@@ -207,16 +207,8 @@ export function InvitationShell({
       <header data-sticky-top className="sticky top-0 z-20 border-b border-ink/10 bg-cream/95 pt-[env(safe-area-inset-top,0px)] backdrop-blur">
         <div className="mx-auto flex min-h-[4rem] w-full max-w-3xl items-center justify-between px-4 py-3 sm:px-6 xl:max-w-5xl 2xl:max-w-[76rem] xl:px-8">
           <span className="flex items-center gap-2 text-ink">
-            {exitHref ? (
-              <a
-                data-hub-exit=""
-                href={exitHref}
-                aria-label="Close — back to Setnayan"
-                className="-ml-2 inline-flex h-11 w-11 items-center justify-center rounded-full text-ink/70 hover:bg-ink/5 hover:text-ink"
-              >
-                <X aria-hidden className="h-5 w-5" strokeWidth={2} />
-              </a>
-            ) : null}
+            {/* 🔁 The × answers at its press (a spinner; a second press is the same load) — `hub-exit-link.tsx`. */}
+            {exitHref ? <HubExitLink href={exitHref} /> : null}
             <Logo height={28} />
             <span className="font-mono text-xs uppercase tracking-[0.2em] text-ink/70">
               Setnayan

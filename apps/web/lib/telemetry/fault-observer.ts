@@ -41,6 +41,7 @@ import {
   redirectSaysFailed,
 } from '@/lib/telemetry/fault-normalize';
 import { FLOWS, reachStep, type FlowDef, type FlowRuns } from '@/lib/telemetry/flows';
+import { LANE_ENDPOINT } from '@/lib/papic-upload/lanes';
 
 export const ACTION_TIMEOUT_MS = 15_000;
 export const DEAD_TAP_WINDOW_MS = 2_000;
@@ -199,6 +200,26 @@ export function judgeLanding(input: {
 }
 
 /**
+ * ⏳ A PAGE STILL LOADING IS NOT A MISSING SECTION (live, Admin › Problems, Dec 2026: "A link to
+ * /dashboard/…/vendors/…/workspace#deposit on the couple's suppliers — led to a section that is not on the page").
+ * The "Amount to pay" link is a soft navigation into the supplier workspace, and the Suppliers route's own loading
+ * screen (`vendors/loading.tsx`: a skeleton, or the last-seen copy) is what is on the page 1.8 s after the tap — the
+ * deposit card (`#deposit`) arrives with the workspace a moment later. While a loading screen is up the section is
+ * asked for again, up to `LANDING_WAIT_MS` after the tap; a loaded page without it is still filed.
+ */
+export const LANDING_WAIT_MS = 12_000;
+/** What a loading screen wears: the skeletons' `aria-busy` (`components/skeletons`), the last-seen copy's mark. */
+export const LOADING_SCREEN = '[aria-busy="true"], [data-last-seen-view]';
+export function waitForSection(input: {
+  hash: boolean;
+  sectionFound: boolean | null;
+  loading: boolean;
+  sinceTapMs: number;
+}): boolean {
+  return input.hash && input.sectionFound === false && input.loading && input.sinceTapMs < LANDING_WAIT_MS;
+}
+
+/**
  * ✍ WHERE A HARD LOAD CAME FROM — or null when it is not a page a person went to (live, Dec 2026: `DEAD_END ·
  * missing_section /[slug]#your-details ← /dashboard/[id]/launch`). The Event Hub Maker draws the guest page in a
  * FRAME (`makerPageCanvasSrc`, the RSVP "replied" canvas asks for `#your-details`); a frame's referrer is the Maker,
@@ -296,6 +317,22 @@ export function isConnectionProbe(apiPath: string | null): boolean {
 }
 
 /**
+ * 📷 A SHOT'S WAY UP IS THE QUEUE'S, NOT THE PRESS'S (live, Admin › Problems, Dec 2026: "Stop recording button on
+ * /papic/seat/… — no answer", 5 times, came back once). Stop ends the clip at once and the clip is SAVED ON THE PHONE
+ * first (`saveShot`, lib/papic-upload/browser.ts — the timer tag says "Saved"); the uploader then sends it through its
+ * lane (`callLane`, lib/papic-upload/lanes.ts) whenever there is signal, and keeps trying. That lane call starts within
+ * a second of the tap, so on a wedding hall's weak signal its slow answer was filed against Stop as a hung button —
+ * though nobody was waiting on it: the camera was already free, and the thumbnail's ring and the line under it say how
+ * the sending is going (and "Couldn't save N" when it cannot). So a lane call's TIMEOUT is not filed. Only these exact
+ * paths, only the timeout: a 5xx from them is still recorded. 🔒 lib/telemetry/a-shot-on-its-way-up-is-not-a-press.test.ts
+ */
+export const QUEUE_SEND_PATHS: readonly string[] = Object.values(LANE_ENDPOINT);
+
+export function isQueueSend(apiPath: string | null): boolean {
+  return apiPath !== null && QUEUE_SEND_PATHS.includes(apiPath);
+}
+
+/**
  * Watch ONE request a person's press started — a Server Action (`actionId`)
  * or a same-origin /api call (`apiPath`). Exported so the tests drive the real
  * branch with a fake clock and a fake response.
@@ -309,7 +346,7 @@ export function watchRequest(
   const action = apiPath ? `route:${normalizePath(apiPath)}` : null;
   let answered = false;
   const timer = env.setTimeout(() => {
-    if (answered || isConnectionProbe(apiPath)) return;
+    if (answered || isConnectionProbe(apiPath) || isQueueSend(apiPath)) return;
     env.send(wire('BUTTON_TIMEOUT', { action, actionId, element, page, message: `no answer after ${ACTION_TIMEOUT_MS / 1000}s` }));
   }, ACTION_TIMEOUT_MS);
 
@@ -453,9 +490,8 @@ export function installFaultObserver(win: Win = window as Win): void {
     win.setTimeout(scanFlows, 700);
     const nav = pending;
     if (!nav || Date.now() - nav.at > 10_000) return;
-    win.setTimeout(() => {
+    const judge = () => {
       if (pending !== nav) return;
-      pending = null;
       const hash = nav.hash.slice(1);
       let sectionFound: boolean | null = null;
       if (hash) {
@@ -474,6 +510,20 @@ export function installFaultObserver(win: Win = window as Win): void {
             ),
         );
       }
+      /* ⏳ The page that holds the #section may still be loading (its skeleton, or its last-seen copy) — wait for it
+         before calling the section missing. 🔒 a-loading-page-is-not-a-missing-section.test.ts */
+      if (
+        waitForSection({
+          hash: Boolean(hash),
+          sectionFound,
+          loading: Boolean(doc.querySelector(LOADING_SCREEN)),
+          sinceTapMs: Date.now() - nav.at,
+        })
+      ) {
+        win.setTimeout(judge, 600);
+        return;
+      }
+      pending = null;
       const verdict = judgeLanding({
         tappedPath: nav.path,
         tappedHash: nav.hash,
@@ -496,7 +546,8 @@ export function installFaultObserver(win: Win = window as Win): void {
           }),
         );
       }
-    }, 1_800);
+    };
+    win.setTimeout(judge, 1_800);
   }
   for (const m of ['pushState', 'replaceState'] as const) {
     const orig = win.history[m].bind(win.history);
@@ -579,6 +630,27 @@ export function installFaultObserver(win: Win = window as Win): void {
   const isRage = createRageCounter();
   let watching: (() => void) | null = null;
   let lastPickerAt = 0;
+  /* 📤 THE PHONE'S SHARE SHEET IS AN ANSWER TOO (live, Admin › Problems, Dec 2026: "Send … their invite button on the
+     couple's suppliers — tap did nothing", 3 times). The press opens the share sheet (`navigator.share`, through
+     `shareInvite`), which is drawn by the phone, not the page — and iOS fires no blur or visibilitychange for it. The
+     sheet's opening is noted here, the same way as the photo picker's. 🔒 a-share-sheet-is-an-answer.test.ts */
+  let lastSheetAt = 0;
+  try {
+    const nav = win.navigator as Navigator & { share?: (data?: ShareData) => Promise<void> };
+    if (typeof nav.share === 'function') {
+      const origShare = nav.share.bind(nav);
+      Object.defineProperty(nav, 'share', {
+        configurable: true,
+        writable: true,
+        value: (data?: ShareData) => {
+          lastSheetAt = Date.now();
+          return origShare(data);
+        },
+      });
+    }
+  } catch {
+    /* a browser that will not let it be wrapped — its sheets are judged as before */
+  }
   /** The few ancestors around a pressed thing whose change counts as its answer (a portal on <body> counts too). */
   const nearOf = (el: Element): Element => {
     let near: Element = el;
@@ -646,6 +718,10 @@ export function installFaultObserver(win: Win = window as Win): void {
       if (
         (el as HTMLButtonElement).disabled ||
         el.getAttribute('aria-disabled') === 'true' ||
+        /* ⏳ A button that SAYS it is working (`aria-busy="true"` — ActionButton's `busy`, "Closing…") already answered
+           the first press; another press while it works is not a tap that went unanswered, nor a rage tap (live:
+           "Close button on /open-shop — tapped again and again"). 🔒 lib/telemetry/a-shot-on-its-way-up-is-not-a-press.test.ts */
+        el.getAttribute('aria-busy') === 'true' ||
         el.closest('[data-decorative], [aria-hidden="true"], [inert], [data-tap-ok]') ||
         (a && (a.target === '_blank' || a.hasAttribute('download') || /^(?:tel|mailto|sms|javascript|blob|data):/i.test(a.getAttribute('href') ?? ''))) ||
         fileInput ||
@@ -717,7 +793,7 @@ export function installFaultObserver(win: Win = window as Win): void {
         s.requested = netCount !== before.net;
         s.dialogOpened = doc.querySelectorAll(DIALOGS).length !== before.dialogs;
         s.focusMoved = doc.activeElement !== before.active && doc.activeElement !== el;
-        if (lastPickerAt >= tapAt) s.leftPage = true; // the photo picker opened: the answer is outside this page
+        if (lastPickerAt >= tapAt || lastSheetAt >= tapAt) s.leftPage = true; // a picker or share sheet opened: the answer is outside this page
         const connected = el.isConnected;
         stop();
         if (connected && isDeadTap(s)) {

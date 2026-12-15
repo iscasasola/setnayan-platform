@@ -377,7 +377,11 @@ function useSheetRowDrag(onDropN: ((guestId: string, n: number) => void) | null,
     if (swallow.current) return;
     fn();
   };
-  return { listRef, onPointerDown, lifted, tap };
+  /** Put a held name down before it lifts (a second finger landed: that is a pinch). A name already lifted stays. */
+  const cancel = () => {
+    if (!drag.current) stop();
+  };
+  return { listRef, onPointerDown, lifted, tap, cancel };
 }
 
 /** ✋ The same drag for another list of names (the room grid): its drops are told by key. */

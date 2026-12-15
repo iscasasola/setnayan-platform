@@ -8,14 +8,22 @@ import { SIDE_TINT_FILL } from '@/lib/side-colors';
 import { formatCount } from '@/lib/format-number';
 import type { SeatDropTarget } from '@/lib/seat-list-drop';
 import {
+  GRID_CELL_H,
+  GRID_CELL_W,
   GRID_UNSEAT,
+  GRID_WIDE_PX,
+  GRID_ZOOM_MAX,
+  GRID_ZOOM_MIN,
+  GRID_ZOOM_READABLE,
   gridCellKey,
   gridDrop,
   gridFindGuests,
+  gridFitZoom,
   gridFullWords,
   gridMovingWords,
   gridNewGuestName,
   gridPickerOptions,
+  gridPinch,
   gridTap,
   parseGridCellKey,
   type GridCellNow,
@@ -40,7 +48,9 @@ import { GRIP_STYLE, useNameDrag } from './seat-open-table';
  *     a swap the same bar says what happened, with Undo;
  *   · drag a name onto another cell → move, or swap — the open table's own drag (`useNameDrag`, seat-open-table.tsx):
  *     a mouse presses and moves, a finger holds first so the room still pans;
- *   · the toolbar: Undo · Find a guest · − Fit ＋ · N not seated · Tips (the three how-to notes, shown once per device).
+ *   · the toolbar: Undo · Find a guest · − Fit ＋ · N not seated · Tips (the three how-to notes, shown once per device);
+ *   · two fingers pinch the room bigger or smaller; one finger pans it (the scroller's own scroll). A second finger puts
+ *     a held name down before it lifts, and a name already lifted is never pinched.
  *
  * PRESENTATIONAL. It writes nothing: every change is handed to the editor (`onDrop` → `planSeatAct` → `dropSeat`), which
  * owns the lock, the +1 rule, the refusals and the waiting list. 🔒 lib/the-room-grid-is-the-seat-maker.test.ts
@@ -74,12 +84,16 @@ export const ROOM_GRID_COACH: ReadonlyArray<{ title: string; body: string }> = [
 ];
 export const ROOM_GRID_COACH_KEY = 'setnayan.seat-grid.coach.v1';
 
-/** A cell's size at zoom 1, in px; the type steps down with the zoom so a name still fits its cell. */
-const CELL_W = 92;
-const CELL_H = 52;
-const ZOOM_MIN = 0.3;
-const ZOOM_MAX = 1.5;
-const typeOf = (z: number) => (z >= 0.95 ? 'text-sn-sm' : z >= 0.7 ? 'text-sn-xs' : 'text-sn-2xs');
+/** A cell's size at zoom 1 is the model's (`GRID_CELL_W` × `GRID_CELL_H`); the type steps down with the zoom so a name still fits its cell. */
+const CELL_W = GRID_CELL_W;
+const CELL_H = GRID_CELL_H;
+const ZOOM_MIN = GRID_ZOOM_MIN;
+const ZOOM_MAX = GRID_ZOOM_MAX;
+/** The room's own margin (`m-3`), which a pinch does not grow. */
+const ROOM_PAD = 12;
+/** A tap this soon after a pinch is the fingers leaving, not a tap on the cell under them. */
+const PINCH_TAP_MS = 350;
+const typeOf = (z: number) => (z >= 0.95 ? 'text-sn-sm' : z >= GRID_ZOOM_READABLE ? 'text-sn-xs' : 'text-sn-2xs');
 
 /** "Maria Clara Santos" in a small cell: "Maria S." */
 function shortName(name: string): string {
@@ -198,21 +212,21 @@ export function SeatRoomGrid({
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const fitZoom = useCallback(() => {
     const el = scrollerRef.current;
-    if (!el || room.cols === 0 || room.rows === 0) return 1;
-    const z = Math.min((el.clientWidth - 24) / (room.cols * CELL_W), (el.clientHeight - 24) / (room.rows * CELL_H));
-    return Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, z));
+    if (!el) return 1;
+    // A computer keeps names whole and scrolls the rest; a phone shows the whole room, to pinch into (`gridFitZoom`).
+    return gridFitZoom({ w: el.clientWidth - 2 * ROOM_PAD, h: el.clientHeight - 2 * ROOM_PAD }, { cols: room.cols, rows: room.rows });
   }, [room.cols, room.rows]);
   const opened = useRef(false);
   useIsoLayoutEffect(() => {
     if (opened.current || !scrollerRef.current || room.cols === 0) return;
     opened.current = true;
-    // A wide screen opens on the whole room, as long as a name can still be read; a phone opens readable.
-    const wide = scrollerRef.current.clientWidth >= 900;
-    setZoom(wide ? Math.max(0.62, Math.min(1, fitZoom())) : 0.85);
+    // A wide screen opens on Fit (names whole), never bigger than life; a phone opens readable.
+    const wide = scrollerRef.current.clientWidth >= GRID_WIDE_PX;
+    setZoom(wide ? Math.min(1, fitZoom()) : 0.85);
   }, [fitZoom, room.cols]);
   const cw = Math.round(CELL_W * zoom);
   const ch = Math.round(CELL_H * zoom);
-  const small = zoom < 0.7;
+  const small = zoom < GRID_ZOOM_READABLE;
 
   /* ── A cell as it is now, and what a tap on it does (`gridTap`). ── */
   const cellNow = (tableId: string, seat: number): GridCellNow => ({ tableId, seat, guestId: occupantOf(tableId, seat)?.guest_id ?? null });
@@ -227,7 +241,76 @@ export function SeatRoomGrid({
     },
     { sideways: true },
   );
+  /* ── 🤏 Two fingers pinch the room; one finger pans it (the scroller's own scroll, `touch-action: pan-x pan-y`, so
+     the page itself never zooms). A second finger puts a held name down before it lifts (`drag.cancel`); a name already
+     lifted is the drag's, never a pinch. The point of the room under the fingers stays under them (`gridPinch`). ── */
+  const zoomNow = useRef(zoom);
+  zoomNow.current = zoom;
+  const dragNow = useRef(drag);
+  dragNow.current = drag;
+  const pinchFrom = useRef<{ zoom: number; dist: number; x: number; y: number } | null>(null);
+  const pinchScroll = useRef<{ left: number; top: number } | null>(null);
+  const pinchedAt = useRef(0);
+  useEffect(() => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    const two = (e: TouchEvent) => {
+      const a = e.touches[0]!;
+      const b = e.touches[1]!;
+      const r = el.getBoundingClientRect();
+      return { dist: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), x: (a.clientX + b.clientX) / 2 - r.left, y: (a.clientY + b.clientY) / 2 - r.top };
+    };
+    const start = (e: TouchEvent) => {
+      if (e.touches.length !== 2 || dragNow.current.lifted) {
+        pinchFrom.current = null;
+        return;
+      }
+      dragNow.current.cancel();
+      const t = two(e);
+      pinchFrom.current = { zoom: zoomNow.current, dist: t.dist, x: el.scrollLeft + t.x, y: el.scrollTop + t.y };
+    };
+    const move = (e: TouchEvent) => {
+      const from = pinchFrom.current;
+      if (!from || e.touches.length !== 2) return;
+      if (e.cancelable) e.preventDefault();
+      const next = gridPinch(from, two(e), ROOM_PAD);
+      pinchedAt.current = Date.now();
+      if (next.zoom === zoomNow.current) {
+        el.scrollLeft = next.left;
+        el.scrollTop = next.top;
+        return;
+      }
+      // The scroll lands with the new size (the layout effect under), so the room never jumps between the two.
+      pinchScroll.current = { left: next.left, top: next.top };
+      zoomNow.current = next.zoom;
+      setZoom(next.zoom);
+    };
+    const end = (e: TouchEvent) => {
+      if (!pinchFrom.current || e.touches.length >= 2) return;
+      pinchFrom.current = null;
+      pinchedAt.current = Date.now();
+    };
+    el.addEventListener('touchstart', start, { passive: true });
+    el.addEventListener('touchmove', move, { passive: false });
+    el.addEventListener('touchend', end);
+    el.addEventListener('touchcancel', end);
+    return () => {
+      el.removeEventListener('touchstart', start);
+      el.removeEventListener('touchmove', move);
+      el.removeEventListener('touchend', end);
+      el.removeEventListener('touchcancel', end);
+    };
+  }, []);
+  useIsoLayoutEffect(() => {
+    const to = pinchScroll.current;
+    const el = scrollerRef.current;
+    pinchScroll.current = null;
+    if (!to || !el) return;
+    el.scrollLeft = to.left;
+    el.scrollTop = to.top;
+  }, [zoom]);
   const tapCell = (cell: GridCellNow) => {
+    if (Date.now() - pinchedAt.current < PINCH_TAP_MS) return;
     const t = gridTap(moving, cell);
     setFound(null);
     if (t.kind === 'put-down') return setMoving(null);
@@ -330,7 +413,7 @@ export function SeatRoomGrid({
         <button type="button" onClick={() => setZoom((z) => Math.max(ZOOM_MIN, +(z / 1.25).toFixed(3)))} disabled={zoom <= ZOOM_MIN} aria-label="Zoom out" title="Zoom out" className={tool} data-room-grid-zoom="out">
           <Minus aria-hidden className="h-5 w-5" strokeWidth={1.9} />
         </button>
-        <button type="button" onClick={() => setZoom(fitZoom())} aria-label="Fit the whole room" title="Fit the whole room" className={tool} data-room-grid-zoom="fit">
+        <button type="button" onClick={() => setZoom(fitZoom())} aria-label="Fit the room" title="Fit the room" className={tool} data-room-grid-zoom="fit">
           <Maximize2 aria-hidden className="h-[18px] w-[18px]" strokeWidth={1.9} />
         </button>
         <button type="button" onClick={() => setZoom((z) => Math.min(ZOOM_MAX, +(z * 1.25).toFixed(3)))} disabled={zoom >= ZOOM_MAX} aria-label="Zoom in" title="Zoom in" className={tool} data-room-grid-zoom="in">
@@ -394,8 +477,8 @@ export function SeatRoomGrid({
         </div>
       ) : null}
 
-      {/* ── The room. It pans by its own scroll (one finger); a held name is the drag. ── */}
-      <div ref={scrollerRef} className="relative min-h-0 flex-1 overflow-auto overscroll-contain" data-room-grid-scroll="">
+      {/* ── The room. It pans by its own scroll (one finger); two fingers pinch it; a held name is the drag. ── */}
+      <div ref={scrollerRef} className="relative min-h-0 flex-1 overflow-auto overscroll-contain" style={{ touchAction: 'pan-x pan-y' }} data-room-grid-scroll="">
         {room.blocks.length === 0 ? (
           <p className="p-6 text-sn-base text-ink/70">No tables yet. Add tables on the 2D plan, then seat everyone here.</p>
         ) : (

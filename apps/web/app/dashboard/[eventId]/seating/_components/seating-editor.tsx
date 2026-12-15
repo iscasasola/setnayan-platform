@@ -7999,6 +7999,8 @@ export function SeatingEditor({
   const goStepOrView = (to: SeatStep | '2d') => (to === '2d' ? onSelectView('2d') : goStep(to));
   /** 🎚 The one switch: Room and Tables are the 2D plan on that step, People is the List, 3D is the room to look at. */
   const goStop = (to: SeatStop) => {
+    // 🟫 Room or Tables picked puts the room grid away (even the step it covers: that is the way back to the plan).
+    setGridOn(false);
     setStepNote(null);
     clearSelection();
     setAddingTable(false);
@@ -12708,6 +12710,22 @@ export function SeatingEditor({
         <SeatPlanSteps
           stop={seatStop}
           onStop={goStop}
+          /* 🟫 Edit › Grid: the room grid is opened while editing too — on Tables, the step seats are made in. The lock is
+             Edit's own, untouched: a change there is still `planSeatAct`. 🔒 lib/the-room-grid-opens-from-edit.test.ts */
+          grid={
+            inGuests
+              ? {
+                  on: gridShown,
+                  onPick: () => {
+                    if (seatStep !== 'tables') goStep('tables');
+                    else clearSelection();
+                    setAddingTable(false);
+                    setLookTableKey(null);
+                    setGridOn(true);
+                  },
+                }
+              : null
+          }
           /* Done is always Edit's way back: with the plan held it saves and releases; without it (someone else holds it,
              or it could not be opened) there is nothing to save, and it returns to the view. */
           trailing={doneSeat ?? <ActionButton tone="brand" main icon={Check} label="Done" onClick={lookPlan} data-seat-plan-done="" />}

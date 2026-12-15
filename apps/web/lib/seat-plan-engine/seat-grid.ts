@@ -368,3 +368,45 @@ export function gridFullWords(label: string, seats: number, max: number): { text
 export function gridMovingWords(name: string, at: { table: string; n: number } | null): string {
   return at ? `Moving ${name} (${at.table}, seat ${at.n}). Tap an open seat, or a taken seat to swap.` : `Seating ${name}. Tap an open seat, or a taken seat to swap.`;
 }
+
+/* ═══ 🔍 THE GRID'S ZOOM (follow-up to #9122, 15 Dec 2026): a cell's size, Fit, and a two-finger pinch ═══ */
+/** A cell's size at zoom 1, in px. */
+export const GRID_CELL_W = 92;
+export const GRID_CELL_H = 52;
+export const GRID_ZOOM_MIN = 0.3;
+export const GRID_ZOOM_MAX = 1.5;
+/** Under this a cell is too small for a whole name: it is cut to "Maria S.". At it and over, the name is whole. */
+export const GRID_ZOOM_READABLE = 0.7;
+/** The grid's own room at this width or more is a computer's (a phone and a small tablet are narrower). */
+export const GRID_WIDE_PX = 900;
+const clampGridZoom = (z: number) => Math.max(GRID_ZOOM_MIN, Math.min(GRID_ZOOM_MAX, z));
+
+/**
+ * Fit. `view` = the room's box on the screen, less its margin; `room` = the grid's size in cells.
+ *   · the whole room fits with whole names → the whole room;
+ *   · a computer (`GRID_WIDE_PX`), and it does not → names stay whole: the room's width if that fits (it scrolls down),
+ *     else the smallest size a whole name fits (it scrolls both ways). Never past 1 for a room that still scrolls;
+ *   · a phone → the whole room, small, as a map to pinch into.
+ */
+export function gridFitZoom(view: { w: number; h: number }, room: { cols: number; rows: number }): number {
+  if (room.cols <= 0 || room.rows <= 0 || view.w <= 0 || view.h <= 0) return 1;
+  const across = view.w / (room.cols * GRID_CELL_W);
+  const whole = Math.min(across, view.h / (room.rows * GRID_CELL_H));
+  if (whole >= GRID_ZOOM_READABLE || view.w < GRID_WIDE_PX) return clampGridZoom(whole);
+  return Math.max(GRID_ZOOM_READABLE, Math.min(1, across));
+}
+
+/**
+ * 🤏 Two fingers. `from` = the zoom, the fingers' distance and the point of the room under their middle (in the
+ * scroller's own scrolled px) when the second finger landed; `now` = their distance and middle (in the scroller's box)
+ * now; `pad` = the room's margin, which does not grow. The answer keeps that point of the room under the fingers.
+ */
+export function gridPinch(
+  from: { zoom: number; dist: number; x: number; y: number },
+  now: { dist: number; x: number; y: number },
+  pad = 0,
+): { zoom: number; left: number; top: number } {
+  const zoom = from.dist > 0 && now.dist > 0 ? +clampGridZoom((from.zoom * now.dist) / from.dist).toFixed(3) : from.zoom;
+  const k = zoom / from.zoom;
+  return { zoom, left: Math.max(0, pad + (from.x - pad) * k - now.x), top: Math.max(0, pad + (from.y - pad) * k - now.y) };
+}

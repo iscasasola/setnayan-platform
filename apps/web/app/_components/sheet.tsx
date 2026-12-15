@@ -318,6 +318,11 @@ export type SheetProps = {
    */
   backCloses?: boolean;
   /**
+   * Opened OVER another sheet that stays up (the seat plan's "Swap A with B?" over the open table's sheet): its Back
+   * entry stacks on the one under it (`useBackCloses`'s `over`), so closing it never closes the sheet beneath.
+   */
+  over?: boolean;
+  /**
    * ‹ A way BACK drawn at the left of the `title` row — for a sheet that is one step inside a place (Admin › Categories'
    * drawer: ‹ the level it was opened from; owner 2026-10-29, *"add a back button properly"*). It names where it goes;
    * the ✕ still closes. Needs `title` (it lives in that row). Default none: every other caller renders as before.
@@ -364,6 +369,7 @@ export function Sheet({
   wide = false,
   rise = false,
   backCloses = true,
+  over = false,
   back,
   pinned,
   full = false,
@@ -376,7 +382,7 @@ export function Sheet({
   // Esc-to-close + the page held still and inert behind it + focus management (focus-in, Tab trap, restore on close)
   // via the shared primitive; Back through one history entry of our own.
   const dialogRef = useRef<HTMLDivElement>(null);
-  const viaBack = useBackCloses(open && backCloses, onClose);
+  const viaBack = useBackCloses(open && backCloses, onClose, { over });
   const close = backCloses ? viaBack : onClose;
   const host = usePortalHost();
   /* The focus trap, the still page and the inert behind it engage once the sheet stands on <body> — a sheet mounted

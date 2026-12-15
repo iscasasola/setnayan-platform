@@ -11,7 +11,7 @@ import { eventHasSides } from '@/lib/guest-side-question';
 import { resolveRoleSetForEvent } from '@/lib/event-type-profile';
 import { loadRoleNames } from '@/lib/role-names.server';
 import {
-  MAX_IMPORT_ROWS,
+  importSizeRefusal,
   isExcelWorkbook,
   looksLikeSpreadsheetPackage,
   planGuestImport,
@@ -85,9 +85,9 @@ const MAX_FILE_BYTES = 1_000_000;
 async function planFor(eventId: string, csv: string) {
   const rows = readGuestFile(csv);
   if (rows.length === 0) return { error: 'We could not find any names in that file. Is the first row the column titles?' } as const;
-  if (rows.length > MAX_IMPORT_ROWS) {
-    return { error: `That file has ${rows.length} rows — up to ${MAX_IMPORT_ROWS} at a time, please split it.` } as const;
-  }
+  // 📏 Too many rows to read at all — said before anything is read. What the run would WRITE is asked below, with the plan.
+  const tooBig = importSizeRefusal({ rows: rows.length });
+  if (tooBig) return { error: tooBig } as const;
   const supabase = await createClient();
   const { data: existing, error } = await supabase
     .from('guests')
@@ -118,6 +118,14 @@ async function planFor(eventId: string, csv: string) {
     : !world
       ? { stage: 'unread' }
       : { stage: 'ready', ...planSeatChanges(seatRows, world), wait: null };
+  // 📏 One run writes at most 200 guests and 200 seats (`importSizeRefusal`); a row that changes nothing is not counted,
+  // so the event's own downloaded list uploads whole however long it is.
+  const tooMuch = importSizeRefusal({
+    rows: rows.length,
+    toWrite: plan.counts.new + plan.counts.changed,
+    seatChanges: seats.stage === 'ready' ? seats.changes.length : 0,
+  });
+  if (tooMuch) return { error: tooMuch } as const;
   return { plan, supabase, seats, seatRows } as const;
 }
 

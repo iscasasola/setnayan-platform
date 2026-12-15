@@ -1,0 +1,51 @@
+A view: chip none | counts 15 not seated
+A1 Edit → Guests, 56 | Plan | Seat plan settings | Table 1 14/20 seats · 3 tables joined | Table 2 15/20 seats · Serpentine | Table 3 6/10 seats · Round | Table 4 0/10 seats · Round | Table 5 1/10 seats · Round | Table 6 2/10 seats · Round | Table 7 3/10 seats · Round | Stage | Guests’ map Find my table · the way in | Room | Tables | Done | Clear the search | Fit the room | Zoom out | Zoom in | Show, or open the people: choose | Add a table: choose
+A2 Done with no change → toast: Done. Others can edit the plan now. [ink] | live: Done. Others can edit the plan now. | edit button back: 1
+A3 empty chair in view → pop: Table 3 · seat 10 Pick a guest
+A3 search gar → Benigno Garcia, Odette Garcia, Ursula Garcia
+A3 picked → toast: Benigno → Table 3 · seat 10 [ink] | chip: 1 change
+A4 changes sheet: 1 change, not saved yet Done saves them. Guests see them only after that. Benigno Garcia To seat → Table 3, seat 10 Discard changes Done
+A4 discard ask: Discard 1 change? The plan goes back to how it was last saved. This can’t be taken back. Keep editing Discard
+A4 discarded → toast: Changes discarded [ink] | chip: none | live: Changes discarded | btns: Guests, 56 | Plan | Seat plan settings | Table 1 14/20 seats · 3 tables joined | Table 2 15/20 seats · Serpentine | Table 3 6/10 seats · Round | Table 4 0/10 seats · Round | Table 5 1/10 seats · Round | Table 6 2/10 seats · Round | Table 7 3/10 seats · Round | Stage | Guests’ map Find my table · the
+A5 (still in edit)
+A5 card: GUEST Ela Cruz (Lab, no database: the card itself is not drawn here.) Try again Remove Swap
+A5 remove → toast: Ela → To seat (was Table 3) [ink] | chip: 1 change
+A5 Done → toast: Saved. Others can edit the plan now. [ink] | live: Saved. Others can edit the plan now. | chip: none | not seated: 16 not seated
+B1 Table 4 at 9.16667% 25% 
+B1 after drag at 14.5833% 44.4444%  | chip: 1 change | live: 1 change | toast: null
+B2 picked Table 3 → Guests, 56 | Plan | Seat plan settings | Table 1 14/20 seats · 3 tables joined | Table 2 15/20 seats · Serpentine | Table 3 6/10 seats · Round | Table 4 0/10 seats · Round | Table 5 1/10 seats · Round | Table 6 2/10 seats · Round | Table 7 3/10 seats · Round | Stage | Guests’ map Find my table · the way in | Room | Tables | 1 change | Done | Clear the search | Fit the room | Zoom out | Zoom in | S
+B2 Turn → Guests, 56 | Plan | Seat plan settings | Table 1 14/20 seats · 3 tables joined | Table 2 15/20 seats · Serpentine | Table 3 6/10 seats · Round | Table 4 0/10 seats · Round | Table 5 1/10 seats · Round | Table 6 2/10 seats · Round | Table 7 3/10 seats · Round | Stage | Guests’ map Find my table · the way in | Room | Tables | 1 change | Done | Clear the search | Fit the room | Zoom out | Zoom in | Show, or open the people: choose | Add a table: choose | Turn | Seats | Round | More for Table 3 | Tu | at 77.0833% 44.4444% 
+B3 Seats → Guests, 56 | Plan | Seat plan settings | Table 1 14/20 seats · 3 tables joined | Table 2 15/20 seats · Serpentine | Table 3 6/10 seats · Round | Table 4 0/10 seats · Round | Table 5 1/10 seats · Round | Table 6 2/10 seats · Round | Table 7 3/10 seats · Round | Stage | Guests’ map Find my table · the way in | Room | Tables | 1 change | Done | Clear the search | Fit the room | Zoom out | Zoom in | S
+B3 less → live: 2 changes || 9 || Table 3 turned Undo | note: none | chairs: 9 | chip: 2 changes
+B3 more → note: none | chairs: 10 | chip: 1 change
+B4 More → Table 3 Table name Table 3 Kind · Regular People Swap places Join to another table Remove this table
+B5 serp picked → Guests, 56 | Plan | Seat plan settings | Table 1 14/20 seats · 3 tables joined | Table 2 15/20 seats · Serpentine | Table 3 6/10 seats · Round | Table 4 0/10 seats · Round | Table 5 1/10 seats · Round | Table 6 2/10 seats · Round | Table 7 3/10 seats · Round | Stage | Guests’ map Find my table · the
+B5 More BEFORE flip → Table 2 Table name Table 2 Kind · Regular Serpentine 4 pieces · grows every 6 seats S-curve Flip Both sides People Swap places Unlink Remove this table
+B5 flip: s-3 50.497% 71.3649%  → 50.4971% 67.7788%  | chip: 1 change | toast: null | live: 1 change || “Table 2” is flipped Undo
+B5 More → Table 2 Table name Table 2 Kind · Regular Serpentine 4 pieces · grows every 6 seats S-curve Flip Both sides People Swap places Unlink Remove this table
+B6 Done → toast: Saved. Others can edit the plan now. [ink] | live:  | dialogs:  | edit back: 1
+C1 menu: 
+C1 Auto arrange → Auto arrange — who moves? 41 guests have a seat. 1 locked seat stays either way. You see the plan first. Only the unseated (15) Seat everyone again | live: 
+C2 Clear all → Clear all seats? 40 guests come off their seat. Nothing is saved until Done. Locked seats 1 Keep them Cancel Clear seats
+C2 confirm label: Clear seats
+C2 cleared → toast: Cleared 40 seats · not saved yet [ink] | chip: 40 changes | live: 40 changes || Cleared 40 seats · not saved yet | taken chairs left: 1
+C3 New table →  | btns: Guests, 56 | Plan | Seat plan settings | Table 1 0/20 seats · 3 tables joined | Table 2 0/20 seats · Serpentine | Table 3 1/10 seats · Round | Table 4 0/10 seats · Round | Table 5 0/10 seats · Round | Table 6 0/10 seats · Round | Table 7 0/10 seats · Round | Stage | Guests’ map Find my table · the way in | Room | Tables | 40 changes | Done | Clear the search | Fit the room | Zoom out | Zoom in | Show, or open the people: choose | Add a table: choose | Table shape: Round | Kind: Kind · Regular | One seat less | This shape seats up to 10 | Add Table 8 | What 
+C3 Add → live: 40 changes || Table 8 added Undo | toast: Table 8 added Undo [ink] | tables on plan: 13 | calls: createTable event_id=S89E-LABGUESTS1&lock_id=&table_label=Table 8&table_type=round_10&capacity=10&table_kind=regular&x_pos=12.5&y_pos=83.25 | btns: Guests, 56 | Plan | Seat plan settings | Table 1 0/20 seats · 3 tables joined | Table 2 0/20 seats · Serpentine | Table 3 1/10 seats · Round | Table 4 0/10 seats · Round | Table 5 0/10 seats · Round | Table 6 0/10 seats · Round | Table 7 0/10 seats · Round | Table 8 0/10 seats · Round | Stage | Guests’ map Find my table · the
+D1 sheet btns: Seat 1, Ela Cruz. Show it on the map | Move Ela Cruz | Take Ela Cruz off Table 3 | Seat 2, Fel Cruz. Show it on the map | Move Fel Cruz | Take Fel Cruz off Table 3 | Seat 3, Gina Cruz. Show it on the map | Move Gina Cruz | Take Gina Cruz off Table 3 | Seat 4, Hugo Cruz. Show it on the map | Move Hugo Cruz | Take Hugo Cruz off Table 3 | Seat 5, Ivy Cruz. Show it on the map | Move Ivy Cruz | Take Ivy Cruz off Table 3 | Seat 6, Jon Cruz. Show it on the map | Move Jon Cruz | Take Jon Cruz off Table 3 | Seat 7, empty. Show it on the map | Seat a guest in chair 7: Seat a guest | Seat 
+D1 after Clear this table → body tail: ts · Round Table 6 2/10 seats · Round Table 7 3/10 seats · Round THE PLACE Stage FOR YOUR GUESTS Guests’ map Find my table · the way in For the Reception · 7 tables · 90 seats 5 changes Done Your room 24 × 18 m STAGE 5.8 × 1.3 m 1A 7 of 7 1B 7 of 7 1C 0 of 6 2 15 of 20 3 1 of 10 4 0 of 10 5 1 of 10 6 2 of 10 7 3 of 10 2D 3D 20 not seated Table 3 cleared · 5 to seat · 1 locked stays · not saved yet
+(walk script: it then looked for a confirm button; there is none — Clear this table waits for Done)
+E1 →  | btns: Guests, 56 | Plan | Select | Search guests, or tap to add | Clear the search | Show and sort · 1 applied | About About the count | 56 coming | Invited to: All parts · 56 | × Clear | GUESTS 15 | Open Dee Reyes | Dee Reyes | Remove Dee Reyes | Open Ana Cruz | Ana Cruz | Remove Ana Cruz | Open Ben Cruz | Ben Cruz | Remove Ben Cruz | Open Cora Cruz | Cora Cruz | Remove Cora Cruz | Open Dan Cruz | Dan Cruz | Remove Dan Cruz | Open Quin Cruz | Quin Cruz | Remove Quin Cruz | Open Rae Cruz | Rae Cruz | 
+E2 search inputs: 0 Search guests
+F1 room menu: 
+F1 tap a table in Room step → Guests, 56 | Plan | Seat plan settings | Table 1 14/20 seats · 3 tables joined | Table 2 15/20 seats · Serpentine | Table 3 6/10 seats · Round | Table 4 0/10 seats · Round | Table 5 1/10 seats · Round | Table 6 2/10 seats · Round | Table 7 3/10 seats · Round | Stage | Guests’ map Find my table · the way in | Room | Tables | Done | Clear the search | Fit the room | Zoom out | Zoom in | Show, or ope | live:  | toast: null
+PAGE ERRORS: []
+engine walk : lab-s-0#0 lab-s-0#1 lab-s-0#2 lab-s-0#3 lab-s-1#3 lab-s-1#2 lab-s-1#1 lab-s-1#0 lab-s-1#4 lab-s-2#0 lab-s-2#1 lab-s-2#2 lab-s-2#3 lab-s-2#4 lab-s-3#4 lab-s-3#3 lab-s-3#2 lab-s-3#1 lab-s-3#0 lab-s-3#5
+3D walk same: true
+plan positions in walk order: 1@508,575  2@542,563  3@579,571  4@539,606  5@566,614  6@589,633  7@619,640  8@648,634  9@607,595  10@639,588  11@669,567  12@706,564  13@738,582  14@672,615  15@698,606  16@721,625  17@748,638  18@779,639  19@806,625  20@769,598
+sheet head: Table 2 · 20 of 20 seated
+rows: 1:Oli Reyes 2:Pia Reyes 3:Quin Reyes 4:Rae Reyes 5:Vic Reyes 6:Uri Reyes 7:Tess Reyes 8:Sol Reyes 9:Wen Reyes 10:Xia Reyes 11:Yul Reyes 12:Zed Reyes 13:Ama Reyes 14:Bea Reyes 15:Cora Cruz 16:Ben Cruz 17:Ana Cruz 18:Dee Reyes 19:Cal Reyes 20:Dan Cruz
+rows checked 20 mismatches 0
+BEFORE  s-0 22.92,67.78 rot0 | s-1 32.11,71.36 rot180 | s-2 41.30,67.78 rot0 | s-3 50.50,71.36 rot180 | chip none
+AFTER   s-0 22.92,67.78 rot0 | s-1 32.11,71.36 rot180 | s-2 41.30,67.78 rot0 | s-3 50.50,71.36 rot180 | chip none | live: Couldn’t save that — please try again.
+calls: commitWeld 4
+More says apart: false

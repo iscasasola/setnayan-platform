@@ -63,5 +63,9 @@ test('a press on a working (aria-busy) button is skipped before the rage counter
   const skip = src.indexOf(`el.getAttribute('aria-busy') === 'true'`);
   assert.ok(skip > 0, 'the observer no longer skips a working button');
   assert.ok(skip < src.indexOf('isRage(el, Date.now())'), 'the skip must come before the rage count');
-  assert.ok(skip < src.indexOf('const mo = new MutationObserver'), 'the skip must come before the dead-tap watch');
+  // The press watch (pointerdown, #9097) builds its own MutationObserver earlier in the file: the dead-tap watch is the
+  // one the click handler builds, so look for it after the click listener.
+  const clickAt = src.indexOf("'click',");
+  assert.ok(clickAt > 0 && clickAt < skip, 'the skip lives in the click handler');
+  assert.ok(skip < src.indexOf('const mo = new MutationObserver', clickAt), 'the skip must come before the dead-tap watch');
 });

@@ -52,6 +52,35 @@ async function readGuestMapJoins(admin: SupabaseClient, eventId: string): Promis
   return (data ?? []) as GuestMapJoin[];
 }
 
+/**
+ * 🐍 THE SEAT PASS LAYS A JOINED SET WHERE THE HOST'S PLAN DOES TOO (`/[slug]/seat`, 15 Dec 2026). Its map drew the
+ * tables where they were SAVED, so a serpentine saved apart stood in pieces on the pass while "Your seat", the 3D room
+ * and the host's plan drew it welded. The same call (`relaidGuestMapTables`), in the same room (the floor row's own
+ * size). Display only: x_pos / y_pos of the pieces that move; the set's id and turn are read here and never handed on.
+ * Fail-soft, and it never throws — a refused read leaves every table where it was saved, never "your seat didn't
+ * load". The room is asked only when some piece is in a set, so an event with none pays one small read.
+ */
+export async function rejoinedGuestMapTables<T extends { table_id: string; table_type: string; capacity: number; x_pos: number | null; y_pos: number | null }>(
+  admin: SupabaseClient,
+  eventId: string,
+  tables: T[],
+): Promise<T[]> {
+  if (tables.length === 0) return tables;
+  try {
+    const joins = await readGuestMapJoins(admin, eventId);
+    if (!joins.some((j) => j.link_group_id)) return tables;
+    const floor = await admin.from('event_floor_plan').select('venue_width_m, venue_length_m').eq('event_id', eventId).maybeSingle();
+    if (floor.error) {
+      console.error('[supabase-error] your-seat-picture: event_floor_plan size (joined sets drawn as saved)', floor.error);
+      return tables;
+    }
+    return relaidGuestMapTables(tables, joins, floor.data as Record<string, unknown> | null);
+  } catch (err) {
+    console.error('[supabase-error] your-seat-picture: joined sets drawn as saved', err);
+    return tables;
+  }
+}
+
 export async function loadYourSeatPicture(admin: SupabaseClient, eventId: string): Promise<YourSeatPicture> {
   const [entrance, savedTables, viewRow, booths, joins] = await Promise.all([
     fetchEntrance(admin, eventId),

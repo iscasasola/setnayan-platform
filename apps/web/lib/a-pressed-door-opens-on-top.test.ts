@@ -36,7 +36,7 @@ test('stopped before every handler, opened after every handler, and only when no
   assert.match(hook, /document\.addEventListener\('click', capture, true\);\s*document\.addEventListener\('click', bubble\);/);
   assert.match(hook, /if \(!raw \|\| e\.defaultPrevented\) return;/, 'a press another capture listener already stopped is taken');
   assert.match(hook, /e\.preventDefault\(\);\s*e\.preventDefault = \(\) => \{\s*mine\.claimed = true;\s*\};/);
-  assert.match(hook, /if \(!p \|\| p\.claimed\) return;\s*lastOpened = p\.href;\s*notePress\(window\.scrollY, performance\.now\(\), locked\(\)\);\s*router\.push\(p\.href, \{ scroll: false \}\);/);
+  assert.match(hook, /if \(!p \|\| p\.claimed\) return;\s*openedHere\.add\(p\.href\);\s*notePress\(window\.scrollY, performance\.now\(\), locked\(\)\);\s*router\.push\(p\.href, \{ scroll: false \}\);/);
   const link = readFileSync(join(web, 'node_modules/next/dist/client/app-dir/link.js'), 'utf8');
   assert.match(link, /onClick\(e\);[\s\S]{0,400}if \(e\.defaultPrevented\) \{\s*return;\s*\}\s*linkClicked\(/, "Next's <Link> no longer skips a prevented click: the doors would load the page AND open the panel");
   // The Prints row's door claims its first press for its note.

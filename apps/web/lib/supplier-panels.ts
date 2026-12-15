@@ -41,12 +41,18 @@ export const SUPPLIER_PANELS = {
   packages: { kind: 'sheet', title: 'Bundles', via: 'address' },
   'packages/[packageId]': { kind: 'rise', title: 'Bundle', via: 'address' },
   // ── Shop ───────────────────────────────────────────────────────────────
-  'shop/business': { kind: 'sheet', title: 'Business' },
-  'shop/promote': { kind: 'sheet', title: 'Promote' },
-  'shop/store': { kind: 'sheet', title: 'Toolkit' },
-  'shop/store/[shelf]': { kind: 'sheet', title: 'Toolkit' },
-  'shop/store/[shelf]/[item]': { kind: 'sheet', title: 'Toolkit' },
-  'shop/badges': { kind: 'sheet', title: 'Your awards' },
+  // 🖥 FULL SCREEN, LIKE SETTINGS (owner 15 Dec 2026: *"Toolkit going as a pop up. does not give the right interface for
+  // the toolkit."* · *"Business, Promote, Toolkit, Badges should be like settings with a full screen interface"* ·
+  // *"with an exit on the upper left"*). The Shop's four tiles beside Plan and Settings open the way those two do: the
+  // whole screen (`rise`, RiseScreen — its exit is the first thing in its head, the upper left), never the half sheet /
+  // the 440 px drawer they were given on 6 Dec (#8833's twin, c431ed968a). The Toolkit's shelves and widget pages are the
+  // same screen one step in. 🔒 app/vendor-dashboard/shop/the-shop-tiles-open-full-screen.test.ts
+  'shop/business': { kind: 'rise', title: 'Business' },
+  'shop/promote': { kind: 'rise', title: 'Promote' },
+  'shop/store': { kind: 'rise', title: 'Toolkit' },
+  'shop/store/[shelf]': { kind: 'rise', title: 'Toolkit' },
+  'shop/store/[shelf]/[item]': { kind: 'rise', title: 'Toolkit' },
+  'shop/badges': { kind: 'rise', title: 'Your awards' },
   'shop/qrs/[code]': { kind: 'rise', title: 'Your shop’s QR' },
   'deep-search': { kind: 'sheet', title: 'Deep Search' },
   // Shop › More tools
@@ -173,4 +179,28 @@ export function supplierPanelHref(tabPath: string, tabSearch: string, value: str
 /** The `data-*` name a panel carries (RiseRoute's `data`, the Sheet body's `data-event-panel`) — one per key. */
 export function supplierPanelData(key: SupplierPanelKey): string {
   return `supplier-panel-${key.replace(/[[\]]/g, '').replace(/\//g, '-')}`;
+}
+
+/**
+ * 🖥 The Shop's four tiles that open full screen, like Settings (owner 15 Dec 2026, *"Business, Promote, Toolkit, Badges
+ * should be like settings with a full screen interface"*) — each tile's own panel.
+ */
+export const SHOP_FULL_SCREEN_TILES = {
+  business: 'shop/business',
+  promote: 'shop/promote',
+  toolkit: 'shop/store',
+  badges: 'shop/badges',
+} as const satisfies Record<string, SupplierPanelKey>;
+
+/** Whether this panel is one of the four full-screen tiles or a page inside one (pure). */
+export function supplierPanelIsShopFullScreen(key: SupplierPanelKey): boolean {
+  const tiles: readonly string[] = Object.values(SHOP_FULL_SCREEN_TILES);
+  return SUPPLIER_PANELS[key].kind === 'rise' && tiles.some((tile) => key === tile || key.startsWith(`${tile}/`));
+}
+
+/** Whether this panel is a page one step INSIDE a full-screen tile (a Toolkit shelf, a widget's page): its head wears the
+ *  page's own name and ‹ in ✕'s place (pure). */
+export function supplierPanelStepsIn(key: SupplierPanelKey): boolean {
+  const tiles: readonly string[] = Object.values(SHOP_FULL_SCREEN_TILES);
+  return supplierPanelIsShopFullScreen(key) && !tiles.includes(key);
 }

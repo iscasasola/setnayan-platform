@@ -14,11 +14,15 @@ import { notePointerDown, notePress } from '@/lib/panel-place';
  *   · BUBBLE (after every handler): only if nothing else claimed the press, the panel opens.
  * A modified press (new tab, download, another window) is never touched. 🔒 lib/a-pressed-door-opens-on-top.test.ts
  */
-let lastOpened: string | null = null;
+/* Every address opened by a press since this document loaded, not only the last: a panel that steps to another inside
+   it (the Toolkit → a shelf) and comes back still has its tab under it, so ✕ steps back there instead of replacing the
+   address and leaving a dead entry behind (owner 15 Dec 2026, the Shop's full-screen tiles). A load of the address on its
+   own starts a new document, so the set is empty then. */
+const openedHere = new Set<string>();
 
 /** Whether this address was opened on top by a press here (so ✕ steps back), not loaded on its own (so ✕ replaces). */
 export function panelOpenedHere(href: string): boolean {
-  return lastOpened === href;
+  return openedHere.has(href);
 }
 
 /** A pop-up holds the page (`lib/overlay-lock.ts`): its scroll reads 0 and the lock already keeps the true place. */
@@ -72,7 +76,7 @@ export function listenForPanelDoors(
     const p = pending;
     pending = null;
     if (!p || p.claimed) return;
-    lastOpened = p.href;
+    openedHere.add(p.href);
     // ↕ Where the tab stood: at this press's pointer-down, before anything in the press could move it
     // (`lib/panel-place.ts`); the frame it opens takes it, whether or not the address is written yet.
     notePress(window.scrollY, performance.now(), locked());

@@ -281,7 +281,7 @@ import type { SeatRepair } from '@/lib/seat-plan-preview';
 import { SEAT_PLAN_SHOW_VIEW_EVENT } from '@/lib/seat-plan-views';
 import { PLAN3D_BOOTH_ADS_ENABLED } from '@/lib/ghost-booths';
 import { useSeatingPresence } from './use-seating-presence';
-import { lockSaysViewOnly, useSeatingLock } from './use-seating-lock';
+import { lockSaysViewOnly, touchAsksAgain, useSeatingLock } from './use-seating-lock';
 import { useSeatingLiveRefresh } from './use-seating-live-refresh';
 import { SeatingLockError } from '../seating-lock-error';
 import { usePrefersReducedMotion } from '@/lib/use-responsive';
@@ -327,6 +327,7 @@ import { SeatPlanSteps } from './seat-plan-steps';
 import {
   SEAT_EDITING_ELSEWHERE,
   SEAT_EDITING_STARTED,
+  SEAT_PLAN_NOT_OPENED,
   SEAT_PLAN_VIEW_ONLY_DENIED,
   seatLockWords,
   seatUnsavedDroppedElsewhere,
@@ -420,6 +421,9 @@ import {
   FLOOR_SIGNS_MAX,
   FloorSaveRefused,
   SIGNS_AT_CAP_WORDS,
+  serpentineUnitSeats,
+  withUnitSeats,
+  type PieceSeats,
 } from '@/lib/seat-plan-engine';
 import { SeatPlanPortal } from './seat-plan-slots';
 import { useOneOpen, useOneOpenAnnounce, useOneOpenTakeover } from '@/lib/one-open';
@@ -1538,26 +1542,50 @@ export function SeatingEditor({
   );
   /* ✋ A press on the plan while it is read-only used to do NOTHING (owner 2026-12-02, *"it seems like i cannot drag and
      drop the table arrangement"*) — the plan opens read-only and the way in is the Edit button. Say so, once per press. */
+  /** 🚫 The last thing `sayEditFirst` refused with — taken back by "Editing." once the lock answers yes after all. */
+  const lockRefusalRef = useRef<string | null>(null);
   const sayEditFirst = () => {
     if (floorWrites || isVenue) return;
     /* 🪜 With the steps on there is no Edit button (one edit control, controller 3 Dec): the touch itself opens it, so the
        only things left to say are "opening" and "someone else has it". */
-    setNotice(
-      editingElsewhere
-        ? `${SEAT_EDITING_ELSEWHERE} ${stepsOn ? 'Tap the plan' : 'Tap Edit at the top'} to edit here instead.`
-        : stepsOn
-        ? lock.why === 'denied'
-          ? SEAT_PLAN_VIEW_ONLY_DENIED
-          : roomHolder
-          ? `${roomHolder} is editing the seat plan — it opens for you when they tap Done.`
-          : lock.status === 'acquiring'
-            ? 'Opening the seat plan for you…'
-            : 'The seat plan could not be opened for editing — try again in a moment.'
+    const elsewhereWords = editingElsewhere ? `${SEAT_EDITING_ELSEWHERE} ${stepsOn ? 'Tap the plan' : 'Tap Edit at the top'} to edit here instead.` : null;
+    if (elsewhereWords) return setNotice(elsewhereWords);
+    if (stepsOn && lock.status === 'acquiring') return setNotice('Opening the seat plan for you…');
+    /* 🚫 Every other answer is a REFUSAL — the press did not move anything — so it wears the refusal look (`sayRefused`),
+       never the ✓ (owner 15 Dec 2026: "✓ The seat plan could not be opened for editing"). */
+    const words = stepsOn
+      ? lock.why === 'denied'
+        ? SEAT_PLAN_VIEW_ONLY_DENIED
         : roomHolder
-          ? `${roomHolder} is editing the seat plan — tap Take over at the top to move tables.`
-          : 'The seat plan is read-only — tap Edit at the top to move tables and seats.',
-    );
+        ? `${roomHolder} is editing the seat plan — it opens for you when they tap Done.`
+        : SEAT_PLAN_NOT_OPENED
+      : roomHolder
+        ? `${roomHolder} is editing the seat plan — tap Take over at the top to move tables.`
+        : 'The seat plan is read-only — tap Edit at the top to move tables and seats.';
+    lockRefusalRef.current = words;
+    sayRefused(words);
   };
+  /* 🔁 A TOUCH THAT ASKED IS ANSWERED (owner 15 Dec 2026). A touch that asks for the lock says "Editing." at once
+     (`SEAT_EDITING_STARTED`), before the server answers. When the answer is NOT editing — someone else has it, this account
+     may only view, the lock could not be reached — that line was left standing over a plan that does not move. It is
+     replaced with the real answer, as a refusal; and a refusal still standing when a later answer says yes (the
+     one-shot auto-retry) gives way to "Editing.". */
+  const lockAskedRef = useRef(false);
+  useEffect(() => {
+    if (lock.status === 'acquiring') {
+      if (notice === SEAT_EDITING_STARTED) lockAskedRef.current = true;
+      return;
+    }
+    const asked = lockAskedRef.current;
+    lockAskedRef.current = false;
+    if (canEdit) {
+      if (lockRefusalRef.current !== null && notice === lockRefusalRef.current) setNotice(SEAT_EDITING_STARTED);
+      lockRefusalRef.current = null;
+      return;
+    }
+    if (asked && notice === SEAT_EDITING_STARTED) sayEditFirst();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- answered on the lock's change only
+  }, [lock.status, lock.why, canEdit]);
   /* 🪟 Said once, the moment this window stops editing because this same person took the plan in another window (a tab,
      their phone) — in the Maker the header only says "Viewing only", with no reason. */
   useEffect(() => {
@@ -1612,8 +1640,11 @@ export function SeatingEditor({
   };
   /* 🔁 A lock that could not be REACHED (not one a peer holds) is asked for again by the next touch (walkthrough 4 Dec
      2026: after a failed open, every touch said "try again in a moment" and nothing did — only a reload got out). */
+  /* 🔁 …and a window whose turn ENDED with nobody named (`lost`: the Mac app hidden or the phone locked past the 90 s line,
+     the other window let go) asks again too, as does a "held" with no name — the server hands it back, takes it from a
+     holder gone quiet, or names who has it (owner 15 Dec 2026, "again. i cannot drag the tables"). `touchAsksAgain`. */
   const lockTakeable = (): boolean =>
-    stepsOn && (lock.status === 'idle' || lock.status === 'stale_takeover_available' || (lock.status === 'view_only' && lock.why === 'failed') || editingElsewhere);
+    stepsOn && (lock.status === 'idle' || lock.status === 'stale_takeover_available' || (lock.status === 'view_only' && lock.why === 'failed') || touchAsksAgain(lock.status, lock.why, Boolean(roomHolder)) || editingElsewhere);
   const [showAddTable, setShowAddTable] = useState(false);
   const [confirmAuto, setConfirmAuto] = useState(false);
   // 🪑 The last change to many seats at once (Auto arrange accepted · Clear all seats · Clear this table): its one line.
@@ -1888,10 +1919,15 @@ export function SeatingEditor({
   // Returns true (and drops to view-only + notices) when `err` is the lock-lost
   // signal; false otherwise so callers can rethrow. Shared by runGated and the
   // try/catch callers (link/unlink/saveLayout/AddTablePanel).
+  /* 🔁 The server refused a write for the lock (owner 15 Dec 2026): this window's turn ended — most often it was away
+     past the 90 s line (the Mac app hidden, the phone locked), not "another co-host". Said as it is, with the way on: a
+     touch asks again (`touchAsksAgain`), and if someone else has it, their name comes then. */
+  const turnEndedWords = (unsaved: string) =>
+    `Editing paused — this window was away, or someone else has the plan now. ${unsaved} ${stepsOn ? 'Tap the plan' : 'Tap Edit at the top'} to go on.`;
   const handleLockLost = (err: unknown): boolean => {
     if (!isSeatingLockLost(err)) return false;
     lock.notifyLost();
-    sayRefused('Editing was taken over by another co-host — you’re viewing only now. Your last change wasn’t saved.');
+    sayRefused(turnEndedWords('Your last change wasn’t saved.'));
     return true;
   };
   /* 📵 …and NEVER throws (owner 2026-10-11: "make sure requests does not cause a crash"). Every caller awaits this
@@ -3649,6 +3685,14 @@ export function SeatingEditor({
     const p = positions[m.table_id] ?? defaultGrid(tables.indexOf(m), tables.length, !venueScaled);
     return { x: (p.x / 100) * roomM.w, y: (p.y / 100) * roomM.d, rot: rotationOf(m), scale: M_PER_PX };
   };
+  /** 🐍 Every joined serpentine's chairs, laid along the whole curve where its pieces stand now (owner 15 Dec 2026, *"why
+   *  seats did not adjust?"*): each side one even line, hugging the band (`serpentineUnitSeats`). By piece id. */
+  const serpSeats = new Map<string, PieceSeats>();
+  for (const u of displayUnits) {
+    if (u.members.length < 2) continue;
+    const got = serpentineUnitSeats(u.members, metrePoseOf);
+    if (got) for (const [id, v] of got) serpSeats.set(id, v);
+  }
   /** The unit's members in the order people fill it (a serpentine end to end). */
   const orderedUnit = (u: TableDisplayUnit, rect: { width: number; height: number }) => orderUnitMembers(u.members, (m) => pxPoseOf(m, rect));
   /** Does this serpentine, laid as `poses` (its pieces after the change), fit the room? The plain reason, or null. */
@@ -7350,7 +7394,7 @@ export function SeatingEditor({
         await writeLayoutNow();
       } catch (err) {
         if (handleLockLost(err)) {
-          sayRefused('Editing was taken over by another co-host — you’re viewing only now. Your unsaved layout changes weren’t saved.');
+          sayRefused(turnEndedWords('Your unsaved layout changes weren’t saved.'));
           return;
         }
         /* 📵 A step that never answered (no signal, a 5xx) is SAID — thrown into this transition it replaced the whole
@@ -7529,7 +7573,7 @@ export function SeatingEditor({
       if (r.lost) {
         setSaving(false);
         lock.notifyLost();
-        sayRefused('Editing was taken over by another co-host — you’re viewing only now. Your changes weren’t saved.');
+        sayRefused(turnEndedWords('Your changes weren’t saved.'));
         return;
       }
       const again = () => saveAll(opts);
@@ -12447,7 +12491,7 @@ export function SeatingEditor({
      seat and Done, the one main button (the shipped Done, no Undo). PEOPLE (seating in the list): its status, and the
      chip and Done while changes wait. 3D is a way of looking, so it wears the view's row. */
   const lookRow = planLook || in3d;
-  const lockLine = canEdit ? '' : lock.status === 'acquiring' ? ' · opening…' : seatLockWords(lock.why, roomHolder);
+  const lockLine = canEdit ? '' : lock.status === 'acquiring' ? ' · opening…' : seatLockWords(lock.why, roomHolder, lock.status === 'stale_takeover_available');
   const viewStatus =
     in3d || peopleOn
       ? `${formatCount(seatedComing)} seated · ${formatCount(unseatedComing)} not seated · ${formatCount(displayUnits.length)} ${displayUnits.length === 1 ? 'table' : 'tables'}`
@@ -12494,7 +12538,7 @@ export function SeatingEditor({
             <ActionButton
               tone="neutral"
               icon={Pencil}
-              label={lock.status === 'acquiring' ? 'Opening…' : 'Edit'}
+              label={lock.status === 'acquiring' ? 'Opening…' : lock.status === 'stale_takeover_available' ? 'Take over' : 'Edit'}
               waiting={lock.status === 'acquiring'}
               onClick={startEdit}
               data-seat-plan-edit=""
@@ -14898,7 +14942,7 @@ export function SeatingEditor({
             // Linked serpentine → even chair spacing (chairs flow continuously
             // across a junction), matching the 3D lab. Non-serpentine shapes
             // ignore the flag.
-            const geo = rowGeometry(t, t.link_group_id != null);
+            const geo = withUnitSeats(rowGeometry(t, t.link_group_id != null), serpSeats.get(t.table_id));
             const rectish = shape === 'long_banquet' || shape === 'family_head';
             const occ = occupantsFor(t);
             const filled = occ.filter(Boolean).length;
@@ -14962,7 +15006,7 @@ export function SeatingEditor({
               for (const m of members) {
                 const mp = m.table_id === t.table_id ? pos : positions[m.table_id];
                 if (!mp) continue;
-                const mg = m.table_id === t.table_id ? geo : rowGeometry(m, true);
+                const mg = m.table_id === t.table_id ? geo : withUnitSeats(rowGeometry(m, true), serpSeats.get(m.table_id));
                 const mr = rotationOf(m);
                 const k = 1; // 📏 every table is drawn at the one scale (`M_PER_PX`), so a member's px are this table's px
                 const ox = ((mp.x - pos.x) / 100) * roomM.w * pxPerM;

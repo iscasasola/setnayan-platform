@@ -29,7 +29,7 @@ import {
   CHASSIS_SPECS,
   type BoothChassisKind,
   type ChassisSpec,
-} from './booth-chassis';
+} from './booth-chassis-specs';
 import type { BoothPropKind } from './booth-props';
 import {
   BOOTH_FOOTPRINT_M,

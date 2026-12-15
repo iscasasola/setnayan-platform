@@ -36,8 +36,6 @@ const WEB = join(__dirname, '..');
   here (step 8 found the pattern; these two are 3D-kit internals, not a page).
 */
 const EXEMPT: Record<string, string> = {
-  'app/_components/plan3d/kit/booth-templates.ts ← CHASSIS_SPECS':
-    '3D kit data read inside functions the client bundle calls; app/v/[slug]/booth/page.tsx imports the module but not this value — TO REVIEW',
   'app/_components/plan3d/kit/outfits.ts ← fabricBumpMap':
     '3D kit texture helper, only called while a client canvas renders — TO REVIEW',
 };

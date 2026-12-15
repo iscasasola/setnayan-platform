@@ -19,6 +19,7 @@
  */
 
 import { useState, useTransition } from 'react';
+import { notThrough } from '@/lib/not-through';
 import { Lock, Send } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { InfoTip } from '@/app/_components/info-tip';
@@ -66,7 +67,7 @@ export function AskAccess({
   function send() {
     setError(null);
     startTransition(async () => {
-      const res = await askHostForAccess(eventId, picked, note || null);
+      const res = await askHostForAccess(eventId, picked, note || null).catch(notThrough);
       if (!res.ok) setError(res.error ?? 'Could not send that.');
       else setSent(res.asked ?? (picked as DelegateArea[]));
     });

@@ -9,6 +9,7 @@
  */
 
 import { useState, useTransition } from 'react';
+import { notThrough } from '@/lib/not-through';
 import { Loader2 } from 'lucide-react';
 import type { WallMode } from '@/lib/live-wall-logic';
 import { setWallMode } from '../actions';
@@ -51,7 +52,7 @@ export function WallModeControl({
     if (pending || value === override) return;
     setError(null);
     startTransition(async () => {
-      const result = await setWallMode(eventId, value);
+      const result = await setWallMode(eventId, value).catch(notThrough);
       if (!result.ok) setError(result.error);
     });
   };

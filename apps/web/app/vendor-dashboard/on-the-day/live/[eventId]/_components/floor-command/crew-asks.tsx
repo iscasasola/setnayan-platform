@@ -8,6 +8,7 @@
  * action's revalidation, so the answered ask leaves the list — never a refresh of our own.
  */
 import { useState, useTransition } from 'react';
+import { notThrough } from '@/lib/not-through';
 import { Check, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { crewAskWords, type CrewSkipAsk } from '@/lib/change-the-schedule';
@@ -25,7 +26,7 @@ export function CrewAsks({ eventId, asks }: { eventId: string; asks: readonly Cr
     setBusy(`${id}:${accept ? 'a' : 'd'}`);
     setProblem(null);
     start(async () => {
-      const res = await floorChangeSchedule(eventId, { op: 'answer', suggestionId: id, accept }, 'floor');
+      const res = await floorChangeSchedule(eventId, { op: 'answer', suggestionId: id, accept }, 'floor').catch(notThrough);
       setBusy(null);
       if (!res.ok) {
         setProblem({ id, text: res.error ?? 'Nothing changed — try again.' });

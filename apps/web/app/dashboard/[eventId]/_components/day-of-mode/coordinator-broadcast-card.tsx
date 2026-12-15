@@ -100,7 +100,12 @@ function LiveBroadcastCard({
     startTransition(async () => {
       const formData = new FormData();
       formData.set('event_id', eventId);
-      const result = await emailVendorCallTimes(formData);
+      // 📶 A dropped request says the same "try again" a refused send does (never the error page).
+      const result = await emailVendorCallTimes(formData).catch(() => null);
+      if (!result) {
+        setEmailStatus('Could not send call-time emails. Try again.');
+        return;
+      }
       if (result.ok) {
         setEmailStatus(
           result.failed > 0

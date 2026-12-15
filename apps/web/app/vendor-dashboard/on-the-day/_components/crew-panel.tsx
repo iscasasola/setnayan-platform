@@ -25,6 +25,7 @@ import { CREW_ROLE_LABEL, crewRoleGets, crewRowLine, crewToolsWords, type CrewRo
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { changeCrew, type CrewChange } from '@/lib/crew-writes';
+import { notThrough } from '@/lib/not-through';
 
 export type CrewPanelPass = { passId: string; name: string; role: CrewRole; status: CrewStatus };
 /** How often the open crew list asks the server again while its QR is live (the waiting phone's own beat). */
@@ -94,12 +95,13 @@ export function CrewPanel({
     setRows(rows.map((r) => (r.passId === p.passId ? { ...r, ...next } : r)));
     setError(null);
     start(async () => {
+      // 📶 A dropped request is a refusal like any other: the row goes back and the line says why (never the error page).
       const res = await write({
         kind: 'decide',
         passId: p.passId,
         status: next.status === 'allowed' || next.status === 'removed' ? next.status : undefined,
         role: next.role,
-      });
+      }).catch(notThrough);
       if (!res.ok) {
         setRows(before);
         setError(res.error);
@@ -109,7 +111,7 @@ export function CrewPanel({
   const run = (fn: () => Promise<{ ok: true } | { ok: false; error: string }>) => {
     setError(null);
     start(async () => {
-      const res = await fn();
+      const res = await fn().catch(notThrough);
       if (!res.ok) setError(res.error);
     });
   };

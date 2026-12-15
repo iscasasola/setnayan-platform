@@ -33,6 +33,7 @@
  */
 
 import { useCallback, useEffect, useId, useRef, useState, useTransition } from 'react';
+import { notThrough } from '@/lib/not-through';
 import { Check, Megaphone, Send, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 
@@ -152,7 +153,9 @@ export function VendorStatusUpdates({
     }
     setError(null);
     startTransition(async () => {
-      const res = picked ? await submitVendorStatusPreset(eventId, picked, body || null) : await submitDayRequest(eventId, body);
+      const res = picked
+        ? await submitVendorStatusPreset(eventId, picked, body || null).catch(notThrough)
+        : await submitDayRequest(eventId, body).catch(notThrough);
       if (!res.ok) {
         setError(res.error ?? 'Could not post that. Try again.');
         return;

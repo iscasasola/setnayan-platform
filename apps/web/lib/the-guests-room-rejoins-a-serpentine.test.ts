@@ -191,3 +191,21 @@ test("the guests' room and the seat picture read the re-lay (source)", () => {
   );
   assert.match(src('lib/your-seat-picture.server.ts'), /relaidGuestMapTables\(savedTables, joins, row\)/, "the guest's seat map draws the saved spots");
 });
+
+test('the seat pass reads the re-lay too, and a refused read of the sets leaves the tables as saved (source)', () => {
+  // 15 Dec 2026: `/[slug]/seat` drew its map from the saved spots while "Your seat", the 3D room and the host's plan drew
+  // the set welded. It now passes its rows through `rejoinedGuestMapTables` — the same `relaidGuestMapTables`, in the room
+  // of the floor row's own size. SABOTAGE: the call taken out of the page → red; the helper's `catch` removed → red.
+  const src = (p: string) => readFileSync(join(process.cwd(), p), 'utf8');
+  const page = src('app/[slug]/seat/page.tsx');
+  assert.match(page, /return \{ rows: await rejoinedGuestMapTables\(admin, eventId, saved\), failed: false \};/, 'the seat pass draws the saved spots');
+  assert.doesNotMatch(page, /link_group_id/, 'a set id reaches the seat pass page');
+  const lib = src('lib/your-seat-picture.server.ts');
+  const fn = lib.slice(lib.indexOf('export async function rejoinedGuestMapTables'), lib.indexOf('export async function loadYourSeatPicture('));
+  assert.ok(fn.length > 0, 'rejoinedGuestMapTables is gone');
+  assert.match(fn, /return relaidGuestMapTables\(tables, joins, floor\.data as Record<string, unknown> \| null\);/, 'not the one re-lay the guest map uses');
+  assert.match(fn, /select\('venue_width_m, venue_length_m'\)/, 'the room is not the floor row\'s own size');
+  assert.match(fn, /if \(floor\.error\) \{[\s\S]*?return tables;\s*\}/, 'a refused room read moves tables in a guessed room');
+  assert.match(fn, /\} catch \(err\) \{[\s\S]*?return tables;\s*\}/, 'the re-lay can throw into "your seat did not load"');
+  assert.match(fn, /if \(!joins\.some\(\(j\) => j\.link_group_id\)\) return tables;/, 'an event with no joined set pays for the room read');
+});

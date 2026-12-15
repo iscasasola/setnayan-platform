@@ -1,0 +1,1 @@
+- Chat: if Unsend, Remind or Remove reminder cannot reach the server (no signal), the message menu now says "No answer — check your connection, then try again." and its rows press again, instead of staying disabled.

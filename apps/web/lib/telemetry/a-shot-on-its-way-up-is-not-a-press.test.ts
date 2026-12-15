@@ -32,7 +32,7 @@ function run(apiPath: string, settle: (resolve: (r: Response) => void) => void) 
   return { sent, fire: () => fire?.() };
 }
 
-test('the queue paths are exactly the papic lanes (a lane added there is added here on purpose)', () => {
+test('the queue paths are exactly the papic lanes, read from the uploader (never a second copy of the addresses)', () => {
   assert.deepEqual([...QUEUE_SEND_PATHS].sort(), Object.values(LANE_ENDPOINT).sort());
   assert.equal(isQueueSend('/api/papic/seat-capture'), true);
   assert.equal(isQueueSend('/api/papic/seat-capture/x'), false);

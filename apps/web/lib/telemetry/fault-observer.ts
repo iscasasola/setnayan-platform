@@ -39,6 +39,7 @@ import {
   redirectSaysFailed,
 } from '@/lib/telemetry/fault-normalize';
 import { FLOWS, reachStep, type FlowDef, type FlowRuns } from '@/lib/telemetry/flows';
+import { LANE_ENDPOINT } from '@/lib/papic-upload/lanes';
 
 export const ACTION_TIMEOUT_MS = 15_000;
 export const DEAD_TAP_WINDOW_MS = 2_000;
@@ -289,7 +290,7 @@ export function isConnectionProbe(apiPath: string | null): boolean {
  * the sending is going (and "Couldn't save N" when it cannot). So a lane call's TIMEOUT is not filed. Only these exact
  * paths, only the timeout: a 5xx from them is still recorded. 🔒 lib/telemetry/a-shot-on-its-way-up-is-not-a-press.test.ts
  */
-export const QUEUE_SEND_PATHS: readonly string[] = ['/api/papic/guest-capture', '/api/vendor/papic-capture', '/api/papic/seat-capture'];
+export const QUEUE_SEND_PATHS: readonly string[] = Object.values(LANE_ENDPOINT);
 
 export function isQueueSend(apiPath: string | null): boolean {
   return apiPath !== null && QUEUE_SEND_PATHS.includes(apiPath);

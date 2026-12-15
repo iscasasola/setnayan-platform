@@ -257,7 +257,7 @@ import { layoutBackAskWords, type LayoutBackAnswer, type LayoutBackAsk, type Lay
 import { newTunnelOverlap, tunnelDragTo, tunnelOnTunnel } from '@/lib/seat-plan-engine/tunnels-stand-apart';
 import { nearestPick, nextPickUnder, PICK_AGAIN_PX, pickStackAt, splitPick, stackPlace, type PickBox } from '@/lib/seat-plan-engine/pick-under';
 import { unitSeats } from '@/lib/seat-plan-engine/sets';
-import { unitChairs, type UnitChair } from '@/lib/seat-plan-engine/chair-order';
+import { chairNumberOf, partyChairs, unitChairs, type UnitChair } from '@/lib/seat-plan-engine/chair-order';
 import { resolveRoleSet, type RoleSet } from '@/lib/role-sets';
 import {
   roleSeatingChoice,
@@ -1851,6 +1851,14 @@ export function SeatingEditor({
     if (!u) return null;
     const i = unitChairsOf(u).findIndex((c) => c.table.table_id === tableId && c.seat === seat);
     return i >= 0 ? i : null;
+  };
+  /** 🪑 The chair editor's number for a chair, from 0: on a joined table its number in the walk (`chairNumberOf`; a chair
+   *  taken away says the number it takes when it comes back), so "Delete seat n" and "Chair n removed" name the chair the
+   *  open table calls n. One table keeps its own chair's index, as it always has. */
+  const editChairNo = (tableId: string, seat: number): number => {
+    const u = displayUnits.find((x) => x.members.some((m) => m.table_id === tableId));
+    if (!u || u.members.length < 2) return seat;
+    return chairNumberOf(u.members, metrePoseOf, tableId, seat) ?? seat;
   };
   /** Each chair of a unit, in walking order, with who sits there (`occupantsFor`, read once a piece). */
   const unitChairsSat = (u: TableDisplayUnit): Array<UnitChair<EventTableRow> & { guest: SeatingGuest | null }> => {
@@ -4005,7 +4013,7 @@ export function SeatingEditor({
        then, with the reason. */
     queueSeat({
       label: tableLabelById.get(tableId) ?? 'A table',
-      detail: removed ? `Chair ${formatCount(seatNumber + 1)} taken away` : `Chair ${formatCount(seatNumber + 1)} back`,
+      detail: removed ? `Chair ${formatCount(editChairNo(tableId, seatNumber) + 1)} taken away` : `Chair ${formatCount(editChairNo(tableId, seatNumber) + 1)} back`,
       calls: [{ call: 'setTableSeat', fd }],
       ops: [],
       chairs: [{ tableId, seat: seatNumber, removed }],
@@ -9320,7 +9328,7 @@ export function SeatingEditor({
           <>
             <span className="min-w-0 flex-1 px-1 text-[13px] text-ink/80">
               Editing chairs — tap a chair to remove, a ghost to restore.
-              {seatNotice && seatNotice.tableId === st.table_id ? ` · ${seatStepWords(seatNotice.seat, seatNotice.removed)} · not saved yet` : null}
+              {seatNotice && seatNotice.tableId === st.table_id ? ` · ${seatStepWords(editChairNo(seatNotice.tableId, seatNotice.seat), seatNotice.removed)} · not saved yet` : null}
             </span>
             <button
               type="button"
@@ -9340,7 +9348,7 @@ export function SeatingEditor({
 
       /* The counter's last step, said where it was pressed (kind 12 status line). No Undo (owner 10 Dec 2026): it waits
          for Done, and Discard changes takes it back. */
-      const seatNote = seatNotice && seatNotice.tableId === st.table_id ? { words: `${seatStepWords(seatNotice.seat, seatNotice.removed)} · not saved yet` } : null;
+      const seatNote = seatNotice && seatNotice.tableId === st.table_id ? { words: `${seatStepWords(editChairNo(seatNotice.tableId, seatNotice.seat), seatNotice.removed)} · not saved yet` } : null;
       const undoStrip = seatNote ? (
         <span data-seat-note="" className="inline-flex h-11 shrink-0 items-center gap-1 rounded-lg bg-ink/[0.05] px-2 text-xs text-ink/75">
           {seatNote.words}
@@ -10428,10 +10436,11 @@ export function SeatingEditor({
   /** 🪑 Seat a party (its lead first) at a unit's free chairs — ONE change in the waiting list (owner 10 Dec 2026), sent on
    *  Done as one write per table the party lands at (`along`), so a refusal never moves a +1 without them. False when
    *  there is no chair. The move sheet, a table made for someone and a grown serpentine all queue through this. */
-  const queuePartyAt = (unit: TableDisplayUnit, party: readonly SeatingGuest[]): boolean => {
+  const queuePartyAt = (unit: TableDisplayUnit, party: readonly SeatingGuest[], at?: ReadonlyArray<{ tableId: string; seat: number }>): boolean => {
     const lead = party[0];
     if (!lead) return false;
-    const chairs = freeChairsOf(unit);
+    // `at`: the chairs picked for them (the bar's run of chairs together); absent = the free chairs from chair 1 on.
+    const chairs = at ?? freeChairsOf(unit);
     const legs = new Map<string, Array<{ guestId: string; seat: number }>>();
     party.slice(0, chairs.length).forEach((g, i) => {
       const c = chairs[i]!;
@@ -11697,19 +11706,20 @@ export function SeatingEditor({
     const next = displayUnits[(barIndex + by + displayUnits.length) % displayUnits.length];
     moveBar(next?.key ?? null);
   };
-  /** The joined unit's member with the most free chairs, and those chairs. */
-  const roomIn = (u: TableDisplayUnit) =>
-    u.members.map((m) => ({ t: m, free: freeChairsAt(m) })).sort((a, b) => b.free.length - a.free.length)[0] ?? null;
+  /** 🪑 A unit's free chairs, in walking order (`freeChairsOf`, the ONE chair order): a party fills them from chair 1 on,
+   *  across the pieces of a serpentine, never one piece's chairs in that piece's own order. */
+  const roomIn = (u: TableDisplayUnit) => ({ free: freeChairsOf(u) });
   const unitHolding = (tableId: string | null) => (tableId ? displayUnits.find((u) => u.members.some((m) => m.table_id === tableId)) ?? null : null);
   /** Seat `ids` (a lead first, then the +1s who come) at the bar's table — ONE write, so a party never splits. */
   const seatIdsAtBar = (ids: readonly string[]) => {
     if (!barUnit || ids.length === 0) return;
-    const room = roomIn(barUnit);
-    if (!room || room.free.length === 0) return;
+    if (roomIn(barUnit).free.length === 0) return;
     if (refuseLocked(...ids)) return;
-    const [lead, ...rest] = ids;
+    // 🪑 Together along the table: the first run of chairs next to each other in walking order (`partyChairs`), one change.
+    const party = ids.map((id) => guestsById.get(id)).filter((g): g is SeatingGuest => Boolean(g));
+    const seats = partyChairs(unitChairsSat(barUnit), party.length, (c) => c.guest === null);
     setPickedId(null);
-    seatGuestHere(room.t, lead!, room.free[0], rest.map((guestId, i) => ({ guestId, seat: room.free[i + 1]! })));
+    if (!queuePartyAt(barUnit, party, seats.map((c) => ({ tableId: c.table.table_id, seat: c.seat })))) return;
     setJustSeated((prev) => new Set([...prev, ...ids]));
   };
   /** A tap on a guest's row while seating. */
@@ -11728,7 +11738,7 @@ export function SeatingEditor({
       return;
     }
     const room = roomIn(barUnit);
-    const free = room?.free.length ?? 0;
+    const free = room.free.length;
     if (free === 0) {
       setBarLine(`${barUnit.label} is full. › goes to the next table.`);
       return;
@@ -11739,9 +11749,11 @@ export function SeatingEditor({
       setBarAsk({ guestId: unit.leadId, ids: comers, free });
       return;
     }
-    if (comers.length === ids.length && room) {
-      // The whole party comes: the plan's own drop (locks, the "before a seat changes hands" ask, the done line).
-      dropSeat(unit.leadId, { kind: 'seat', tableId: room.t.table_id, seat: room.free[0]!, occupantId: null });
+    if (comers.length === 1 && ids.length === 1) {
+      // One guest comes: the plan's own drop at the first free chair in walking order (locks, the "before a seat changes
+      // hands" ask, the done line).
+      const at = room.free[0]!;
+      dropSeat(unit.leadId, { kind: 'seat', tableId: at.tableId, seat: at.seat, occupantId: null });
       setJustSeated((prev) => new Set([...prev, ...ids]));
       return;
     }
@@ -11917,7 +11929,7 @@ export function SeatingEditor({
           if (tablePickerFor) {
             const unit = unitOf(tablePickerFor);
             const need = [unit.leadId, ...unit.party].filter((id) => !u.members.some((m) => m.table_id === guestsById.get(id)?.seated_table_id)).length;
-            const free = roomIn(u)?.free.length ?? 0;
+            const free = roomIn(u).free.length;
             fit = free === 0 ? { kind: 'full' } : free < need ? { kind: 'some', free } : { kind: 'seat', chair: chairs.findIndex((g) => g === null) + 1 };
           }
           return {
@@ -13006,7 +13018,7 @@ export function SeatingEditor({
   const tableMenu = barTable
     ? (() => {
         const st = barTable;
-        const seatNote = seatNotice && seatNotice.tableId === st.table_id ? { words: `${seatStepWords(seatNotice.seat, seatNotice.removed)} · not saved yet` } : null;
+        const seatNote = seatNotice && seatNotice.tableId === st.table_id ? { words: `${seatStepWords(editChairNo(seatNotice.tableId, seatNotice.seat), seatNotice.removed)} · not saved yet` } : null;
         const armed = linkFrom === st.table_id || swapFrom === st.table_id;
         const u = unitOfTable(st.table_id);
         const serp = !!u && unitKindOf(u.members) === 'serpentine';
@@ -15078,7 +15090,7 @@ export function SeatingEditor({
                           e.stopPropagation();
                           toggleSeat(t.table_id, i, false);
                         }}
-                        aria-label={`Restore seat ${i + 1}`}
+                        aria-label={`Restore seat ${formatCount(editChairNo(t.table_id, i) + 1)}`}
                         title="Restore this chair"
                         className="absolute z-20 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-dashed border-ink/30 bg-cream/70 text-ink/70 transition hover:border-success-500 hover:text-success-600"
                         style={{ left: cx, top: cy, width: editHit, height: editHit }}
@@ -15147,7 +15159,7 @@ export function SeatingEditor({
                             /* 🗂 R4: in Guests › Seats a blank seats the picked guest — or asks who sits there. */ else if (inGuests) tapBlank(t.table_id, i);
                             else if (pickedId) place(t.table_id, i);
                           }}
-                          aria-label={`Empty seat ${i + 1}`}
+                          aria-label={`Empty seat ${formatCount(editChairNo(t.table_id, i) + 1)}`}
                           className={`flex h-full w-full items-center justify-center transition ${
                             pickedId || pickedGroupId
                               ? 'text-terracotta hover:text-terracotta-600'
@@ -15172,7 +15184,7 @@ export function SeatingEditor({
                             e.stopPropagation();
                             toggleSeat(t.table_id, i, true);
                           }}
-                          aria-label={`Delete seat ${i + 1}`}
+                          aria-label={`Delete seat ${formatCount(editChairNo(t.table_id, i) + 1)}`}
                           title="Delete this chair"
                           className="absolute left-1/2 top-1/2 z-20 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-ink/15 bg-cream/80 text-ink/70 shadow-sm transition hover:border-danger-400 hover:text-danger-600"
                           style={{ width: editHit, height: editHit }}

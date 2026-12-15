@@ -181,3 +181,97 @@ export function unitResizeWalk<T extends ChairTable>(
       forward.get(tableId) ?? true,
     ).filter((i) => i < chairs);
 }
+
+/**
+ * 🪑 A chair's number on its whole table, from 0 — for the chair editor, which also names a chair that is taken away. A
+ * chair the table offers says its number in the walk (`unitChairs`); a removed chair says the number it takes when it is
+ * brought back. null for a chair past the piece's seats, or a piece not in `members`.
+ */
+export function chairNumberOf<T extends ChairTable>(
+  members: ReadonlyArray<T>,
+  poseOf: (m: T) => PiecePose | null,
+  tableId: string,
+  seat: number,
+): number | null {
+  const m = members.find((x) => x.table_id === tableId);
+  if (!m || !Number.isInteger(seat) || seat < 0 || seat >= Math.max(0, Math.floor(Number(m.capacity) || 0))) return null;
+  const back = (m.removed_seats ?? []).filter((s) => s !== seat);
+  // The piece with this chair back: a copy, whose spot is read off the piece itself.
+  const copy: T = { ...m, removed_seats: back };
+  const withIt: T[] = members.map((x) => (x === m ? copy : x));
+  const i = unitChairs(withIt, (x) => poseOf(x === copy ? m : x)).findIndex((c) => c.table.table_id === tableId && c.seat === seat);
+  return i >= 0 ? i : null;
+}
+
+/**
+ * 🪑 The free chair nearest a chair ALONG the table's walk (`unitChairs`): the next number on, then the one before, then two
+ * on, … — so a +1 kept for a guest sits beside them along a serpentine, on the next piece when theirs ends. null when the
+ * chair is not on the walk or every other chair is taken.
+ */
+export function nearestFreeAlong<C extends { tableId: string; seat: number }>(chairs: ReadonlyArray<C>, from: { tableId: string; seat: number }, isFree: (c: C) => boolean): C | null {
+  const at = chairs.findIndex((c) => c.tableId === from.tableId && c.seat === from.seat);
+  if (at < 0) return null;
+  for (let d = 1; d < chairs.length; d++) {
+    for (const k of [at + d, at - d]) {
+      const c = chairs[k];
+      if (c && isFree(c)) return c;
+    }
+  }
+  return null;
+}
+
+/**
+ * 🪑 Where a party sits at a table: the first run of `count` free chairs next to each other along the walk (`unitChairs`),
+ * so a guest and their +1s sit together along a serpentine; with no such run, the first `count` free chairs in walking
+ * order. Fewer when the table has fewer free chairs.
+ */
+export function partyChairs<C>(chairs: ReadonlyArray<C>, count: number, isFree: (c: C) => boolean): C[] {
+  const free = chairs.map((c) => isFree(c));
+  const n = Math.max(0, Math.floor(count));
+  if (n === 0) return [];
+  for (let i = 0; i + n <= chairs.length; i++) {
+    if (free.slice(i, i + n).every(Boolean)) return chairs.slice(i, i + n);
+  }
+  return chairs.filter((_, i) => free[i]).slice(0, n);
+}
+
+/** As much of a 3D room's table (`Lab3DTable`) as its chair order reads: its spot in percent of the room, its link group. */
+export type RoomTable3d = {
+  id: string;
+  type: string;
+  capacity: number;
+  removedSeats: number[];
+  xPct: number;
+  yPct: number;
+  rotationDeg: number;
+  linkGroupId: string | null;
+  serpentineSides?: 'one' | 'both';
+};
+
+/**
+ * 🪑 THE 3D ROOM READS THE SAME WALK. Each joined table's chairs in walking order (`unitChairs`), by the id of every piece
+ * it holds, from the room's own rows (percent of the room → metres, as `storedPoseM`). A table on its own is left out: its
+ * chairs keep their own order. Pieces join by their link group, in the order the room holds them (the plan's own order).
+ */
+export function roomUnitWalks(tables: ReadonlyArray<RoomTable3d>, room: { w: number; d: number }): Map<string, Array<{ tableId: string; seat: number }>> {
+  const groups = new Map<string, RoomTable3d[]>();
+  for (const t of tables) if (t.linkGroupId) groups.set(t.linkGroupId, [...(groups.get(t.linkGroupId) ?? []), t]);
+  const out = new Map<string, Array<{ tableId: string; seat: number }>>();
+  for (const members of groups.values()) {
+    if (members.length < 2) continue;
+    const rows = members.map((t) => ({
+      t,
+      table_id: t.id,
+      table_type: t.type as TableType,
+      capacity: t.capacity,
+      removed_seats: t.removedSeats,
+      serpentine_sides: t.serpentineSides ?? null,
+    }));
+    const walk = unitChairs(rows, (r) => storedPoseM({ x_pos: r.t.xPct, y_pos: r.t.yPct, rotation_deg: r.t.rotationDeg }, room)).map((c) => ({
+      tableId: c.table.table_id,
+      seat: c.seat,
+    }));
+    for (const t of members) out.set(t.id, walk);
+  }
+  return out;
+}

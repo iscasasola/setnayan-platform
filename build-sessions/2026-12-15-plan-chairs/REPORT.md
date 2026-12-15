@@ -8,7 +8,7 @@ bundled with esbuild into a static page inside the app's `Providers`, with `next
 stubbed and the dev lab's seat store (`app/dev/guests-lab`, `lab-seat-done.tsx`) standing in for the database. Lab:
 7 tables (a 3-table joined row 1A·1B·1C, a 5-seat serpentine Table 2, rounds 3–7), Uri Reyes's seat locked.
 Playwright walked every flow at **390×844 with touch** (`ph-*`) and **1280×800 with a mouse** (`mac-*`); both gave the
-same answers. The full logs: `walk-390x844-touch.txt`, `walk-1280x800-mouse.txt`.
+same answers (re-walked after merging main with the serpentine chair order, #9090). The full logs: `walk-390x844-touch.txt`, `walk-1280x800-mouse.txt`.
 
 | # | Flow | Shots |
 |---|------|-------|

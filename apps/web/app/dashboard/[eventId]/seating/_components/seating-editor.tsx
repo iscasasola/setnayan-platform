@@ -10924,7 +10924,8 @@ export function SeatingEditor({
     const g = guestsById.get(guestId);
     if (!g) return;
     const was = g.seated_table_id ? tables.find((x) => x.table_id === g.seated_table_id) : undefined;
-    const at = seat !== undefined && seat !== null ? ` · seat ${formatCount(seat + 1)}` : '';
+    // The chair's number on its whole table (`chairNo`, the ONE chair order — lib/seat-plan-engine/chair-order.ts).
+    const at = seat !== undefined && seat !== null ? ` · seat ${formatCount((chairNo(t.table_id, seat) ?? seat) + 1)}` : '';
     setMoveNote({ text: `${shortOf(guestId) || g.name} → ${nameOf(t)}${at}${was ? ` (was ${nameOf(was)})` : ''}`, undo: null });
   }
   const runPlanSeatActRef = useRef(runPlanSeatAct);
@@ -10982,10 +10983,9 @@ export function SeatingEditor({
     const g = gid ? guestsById.get(gid) : undefined;
     if (!g) return;
     const u = unitOfTable(tableId);
-    const members = u && countsAsUnit(u) ? u.members : tables.filter((t) => t.table_id === tableId);
-    const at = members.find((m) => freeChairsAt(m).length > 0) ?? members[0];
-    if (!at) return;
-    floorDrop({ kind: 'guest', id: g.guest_id, name: g.name }, { tableId: at.table_id, seat: null });
+    // The first free chair in walking order (`freeChairsOf`, the ONE chair order), else the tapped piece (full: it says so).
+    const free = u && countsAsUnit(u) ? freeChairsOf(u)[0] : undefined;
+    floorDrop({ kind: 'guest', id: g.guest_id, name: g.name }, { tableId: free?.tableId ?? tableId, seat: null });
   };
   const comingUnseated = guests.filter((g) => !g.seated_table_id && g.rsvp_status !== 'declined').sort((a, b) => a.name.localeCompare(b.name));
   /* ✦ SEAT PLAN S · THE SMART LAYER (`lib/seat-check.ts`, `seat-check.tsx`): the engine's dry run, read when the plan

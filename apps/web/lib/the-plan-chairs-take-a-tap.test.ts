@@ -86,7 +86,12 @@ test('3 · a picked guest: Move to table… and a table tap move them', () => {
   assert.match(ED, /const tablePicker = peopleOn \|\| roomOnly \? \(/, 'the table picker is not drawn on the plan');
   assert.match(ED, /if \(roomOnly && pickedId\) return moveToTable\(t\.table_id\);/, 'a table tap does not move the picked guest');
   const move = between('const moveToTable = ', 'const comingUnseated = ');
-  assert.match(move, /floorDrop\(\{ kind: 'guest', id: g\.guest_id, name: g\.name \}, \{ tableId: at\.table_id, seat: null \}\)/);
+  // The first free chair in walking order — the ONE chair order (lib/seat-plan-engine/chair-order.ts), never our own.
+  assert.match(move, /freeChairsOf\(u\)\[0\]/, 'Move to table picks its chair in an order of its own');
+  assert.match(move, /floorDrop\(\{ kind: 'guest', id: g\.guest_id, name: g\.name \}, \{ tableId: free\?\.tableId \?\? tableId, seat: null \}\)/);
+  // …and the line it says numbers the chair the same way ("Ben → Table 3 · seat 10").
+  const said = between('function noteSeated(', 'const runPlanSeatActRef = ');
+  assert.match(said, /chairNo\(t\.table_id, seat\)/, 'the seat-here line numbers the chair its own way');
 });
 
 test('4 · a finger’s tap is not closed by its own click; the serpentine is named like a round table', () => {

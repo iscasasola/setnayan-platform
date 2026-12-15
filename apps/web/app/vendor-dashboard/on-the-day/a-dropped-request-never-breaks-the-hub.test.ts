@@ -17,6 +17,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { NOT_THROUGH, notThrough } from '@/lib/not-through';
+import { scanTransitionAwaits } from '@/lib/transition-await-scan';
 
 const ROOT = process.cwd();
 const read = (p: string) => readFileSync(join(ROOT, p), 'utf8');
@@ -118,6 +119,31 @@ function uncaughtActionAwaits(): string[] {
 test('1 · every awaited server action on a day-of surface catches a request that never arrived', () => {
   const bad = uncaughtActionAwaits();
   assert.deepEqual(bad, [], `uncaught — a dropped request throws to the page's error boundary:\n${bad.join('\n')}`);
+});
+
+/** Awaits the shared transition scan cannot prove safe, but which never reject — each checked below. */
+const NEVER_REJECTS: Record<string, string> = {
+  'app/vendor-dashboard/on-the-day/_components/requests-inbox.tsx refresh()': 'refresh = try { getDayRequestsView } catch {} finally',
+  'app/vendor-dashboard/on-the-day/_components/vendor-status-updates.tsx load()': 'load = try { getDayRequestsView } catch {…}',
+};
+
+test('1 · every await inside a transition on the supplier’s Hub is caught (the shared scan, lib/transition-await-scan.ts)', () => {
+  const bad: string[] = [];
+  for (const file of walk('app/vendor-dashboard/on-the-day')) {
+    for (const a of scanTransitionAwaits(file, read(file))) {
+      if (a.guard || NEVER_REJECTS[`${file} ${a.awaited}`]) continue;
+      bad.push(`${file}:${a.line} ${a.starter}(…) awaits ${a.awaited}`);
+    }
+  }
+  assert.deepEqual(bad, [], `an unanswered request here replaces the Hub with the error page:\n${bad.join('\n')}`);
+  for (const [key, why] of Object.entries(NEVER_REJECTS)) {
+    const [file, call] = key.split(' ');
+    const name = call!.replace('()', '');
+    const src = read(file!);
+    const body = src.slice(src.indexOf(`const ${name} = useCallback(async () => {`));
+    assert.ok(body.length < src.length, `${key}: its helper moved (${why})`);
+    assert.match(body.slice(0, 600), /try \{[\s\S]*?\} catch \{/, `${key}: its helper no longer catches (${why})`);
+  }
 });
 
 test('1 · the one press caught by its caller still is', () => {

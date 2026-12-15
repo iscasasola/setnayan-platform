@@ -269,6 +269,12 @@ export type NavInput = {
     film?: string | null;
     /** 📖 After the day: the first team scene's anchor. */
     suppliers?: string | null;
+    /**
+     * 🖼 THE COUPLE'S OWN MEMORIES PAGE (owner 15 Dec 2026, "fix it": the host's bar is never shorter than an invited
+     * guest's). Where the couple's page draws no Memories section of its own (`galleryDrawn === false`, or before the
+     * day), their Memories tab LEAVES for it — the whole album is theirs — instead of a mark that goes nowhere.
+     */
+    memories?: string | null;
   };
   /** 🧭 The STAGE's allow-list (`STAGE_BAR[stage].slots`, `stage-bar.ts`) — the
    *  one per-stage config. A slot the stage does not list is never drawn; the
@@ -458,17 +464,32 @@ export function resolveSiteNav(input: NavInput): NavSlot[] {
   //     before it when early shooting is on for them, with zero photos too: the page then draws its honest empty
   //     state there (`YourShotsGallery` — "no shots yet" and the Camera). After the day the photo rule stands: Papic's
   //     window has closed, and an empty Memories would be a page with nothing to say.
+  //
+  // 👑 THE COUPLE IS NEVER SHOWN LESS THAN THEIR GUEST (owner 15 Dec 2026, on the host's bar having fewer tabs than
+  //     the guest's: "fix it"). Whatever opens Memories for an invited guest opens it for the couple too. Before the
+  //     day the couple's "early shooting" IS the camera being open (`eventPapicGuestActive` — the same gate a guest's
+  //     early shots pass), and their Memories leaves for their own album (`dest.memories`).
+  const coupleEarly = isCouple && phase === 'before' && hostAllowsCamera && Boolean(dest.memories);
   const papicOpensMemories =
-    viewer.kind === 'guest' &&
-    hostAllowsCamera &&
-    (phase === 'day' || (phase === 'before' && input.earlyOwnShots === true));
-  const noMemories = input.galleryDrawn === false || (input.memoriesHasPhotos === false && !anyChapterPublic && !papicOpensMemories);
+    ((viewer.kind === 'guest' || isCouple) &&
+      hostAllowsCamera &&
+      (phase === 'day' || (phase === 'before' && input.earlyOwnShots === true))) ||
+    coupleEarly;
+  // The couple's Memories goes to their own album wherever this page draws no Memories section for them.
+  const coupleAlbum = isCouple && dest.memories ? dest.memories : null;
+  const noMemories =
+    (input.galleryDrawn === false && !coupleAlbum) ||
+    (input.memoriesHasPhotos === false && !anyChapterPublic && !papicOpensMemories);
   if (noMemories) {
     // Nothing to open.
   } else if (!isVendor && (phase === 'after' || (phase === 'day' && !isStranger))) {
     if (isCouple || anyChapterPublic || papicOpensMemories || (viewer.kind === 'guest' && input.memoriesHasPhotos === true)) {
-      slots.push({ key: 'gallery', label: 'Memories', state: 'live', href: ANCHOR.gallery });
+      const href = coupleAlbum && input.galleryDrawn === false ? coupleAlbum : ANCHOR.gallery;
+      slots.push({ key: 'gallery', label: 'Memories', state: 'live', href });
     }
+  } else if (coupleEarly && coupleAlbum) {
+    // 👑 Before the day with the camera open: the couple's Memories, as an early guest's — their own album.
+    slots.push({ key: 'gallery', label: 'Memories', state: 'live', href: coupleAlbum });
   } else if (phase === 'before' && viewer.kind === 'guest' && input.earlyOwnShots === true) {
     // 🖼 BEFORE THE DAY, ONLY WITH EARLY SHOOTING ON, ONLY AN INVITED GUEST —
     // and it holds their OWN shots, which are theirs to see. Announcing it hides
@@ -503,7 +524,8 @@ export function resolveSiteNav(input: NavInput): NavSlot[] {
   const allow = input.stageSlots;
   // 📸 Early shooting's Camera is not on a before-the-day stage's list (no other
   // guest gets one there) — it passes the list on this rule's own say-so.
-  const earlyGuest = phase === 'before' && viewer.kind === 'guest' && input.earlyOwnShots === true;
+  // 👑 …and the couple at the same moment (owner 15 Dec 2026): the host's bar is never shorter than their guest's.
+  const earlyGuest = (phase === 'before' && viewer.kind === 'guest' && input.earlyOwnShots === true) || coupleEarly;
   // 📷 P1 (owner 2026-10-30): while Papic is on, a LIVE Camera passes EVERY
   // stage's list — Save the Date and the Invitation carry it too. Only a guest's
   // or the couple's (a stranger and a supplier never had one pushed above), and
@@ -519,8 +541,8 @@ export function resolveSiteNav(input: NavInput): NavSlot[] {
     if (i >= 0) allowed.splice(i, 1);
   }
   // 📸 SIX, ONCE: before the day with early shooting on, an invited guest's bar is
-  // Welcome · Details · Story · Camera · Gallery · Me (owner 2026-10-14). Nobody
-  // else, and no other moment, exceeds five.
+  // Welcome · Details · Story · Camera · Gallery · Me (owner 2026-10-14). The couple at that same moment too, with
+  // Manage (owner 15 Dec 2026). Nobody else, and no other moment, exceeds five.
   const five = allowed.slice(0, earlyGuest ? 6 : 5);
   // 📱 Each tab its own page: an in-page tab goes to its address, not a mark.
   // 📜 One page (the Invitation, Save the Date): the sections keep their marks — only Me goes to its own page.

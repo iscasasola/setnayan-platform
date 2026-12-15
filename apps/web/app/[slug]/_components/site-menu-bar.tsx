@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Activity, Home, Info, Camera, Images, Radio, User, Lock, CalendarClock, Film, Users, Heart } from 'lucide-react';
 import type { NavSlot } from '../_lib/site-nav';
@@ -123,6 +123,18 @@ const SLOT =
 
 type SiteMenuBarProps = { slots: readonly NavSlot[]; onePage?: boolean };
 
+/** The short nod of a press with nothing to move (see `press` below): the icon dips and returns; the item carries
+ *  `data-here` for the moment, which is also what a reduced-motion reader gets. */
+function nodHere(item: HTMLElement) {
+  item.setAttribute('data-here', '');
+  window.setTimeout(() => item.removeAttribute('data-here'), 600);
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  item.querySelector('svg')?.animate(
+    [{ transform: 'scale(1)' }, { transform: 'scale(0.8)' }, { transform: 'scale(1)' }],
+    { duration: 260, easing: 'ease-out' },
+  );
+}
+
 /**
  * ⚡ THE ADDRESS IS READ INSIDE ITS OWN SUSPENSE (walk fault B3, 9 Dec 2026). The cached Event Hub
  * (`app/[slug]/cached/[key]`) is rendered statically, where `useSearchParams()` throws Next's
@@ -226,6 +238,37 @@ function SiteMenuBarAt({ slots, onePage = false, tabParam }: SiteMenuBarProps & 
       document.removeEventListener('click', onLinkClick);
     };
   }, [onePage, page, markKey]);
+  /**
+   * 👆 EVERY BAR PRESS ANSWERS, AT THE PRESS (live, Admin › Problems, Dec 2026: "Home / Story / Details button on the
+   * event's public page — tapped again and again", "Me button … — tap did nothing").
+   *
+   *  · A JUMP MARK (`#site-home` · `#site-details` · `#site-story` · `#site-me`) whose section is drawn is moved to HERE,
+   *    in the press — not left to the browser's own fragment navigation, which does not move the page again when the
+   *    address already ends in that mark (the guest scrolled away by hand, then pressed the same item) and which, in
+   *    an app's web view, is a navigation the app must first allow. The address still gets the mark (Back walks it).
+   *    A mark on a page that is not showing (Home pressed from Me) is left to the hub shell, which opens that page.
+   *  · A PRESS THAT HAS NOTHING TO MOVE — the guest is already where it goes (Home on the welcome line, Me already
+   *    open at its top, Story on a page whose end is on screen) — still answers: its icon gives a short nod, so a
+   *    press is never met with stillness. Reduced motion: the item is marked for the moment, without the nod.
+   *  🔒 every-bar-press-answers.test.ts
+   */
+  const press = (e: ReactMouseEvent<HTMLAnchorElement>, slot: NavSlot) => {
+    pinMark(slot.key);
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const item = e.currentTarget;
+    const was = { y: window.scrollY, href: window.location.href };
+    const target = isJumpMarkHref(slot.href) ? document.getElementById(slot.href.slice(1)) : null;
+    if (target && target.getClientRects().length > 0) {
+      e.preventDefault();
+      target.scrollIntoView({ block: 'start' });
+      if (window.location.hash !== slot.href) window.history.pushState(null, '', slot.href);
+    }
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        if (Math.abs(window.scrollY - was.y) < 1 && window.location.href === was.href) nodHere(item);
+      }),
+    );
+  };
   /* 📖 A PAGE OF NO TABS LIGHTS ITS HOME (F-W2-54, the live walk after #7596): after the day the bar's tabs are
      anchors on the one story page, so no tab was lit — and the camera, always in its own colour, read as the tab you
      were on while you read the Recap. The page you are on is the bar's Home ("Recap" after the day). */
@@ -283,7 +326,7 @@ function SiteMenuBarAt({ slots, onePage = false, tabParam }: SiteMenuBarProps & 
           <a
             href={slot.href}
             aria-current={currentOf(slot.key)}
-            onClick={() => pinMark(slot.key)}
+            onClick={(e) => press(e, slot)}
             className={`${SLOT} ${slot.key === activeKey ? 'text-ink' : 'text-ink/65 hover:text-ink'}`}
           >
             <Icon aria-hidden className="h-5 w-5" strokeWidth={slot.key === activeKey ? 2.25 : 1.75} />
@@ -370,7 +413,7 @@ function SiteMenuBarAt({ slots, onePage = false, tabParam }: SiteMenuBarProps & 
           <a
             href={isCamera ? cameraHrefWithBack(slot.href, activeKey) : slot.href}
             aria-current={currentOf(slot.key)}
-            onClick={isCamera ? undefined : () => pinMark(slot.key)}
+            onClick={isCamera ? undefined : (e) => press(e, slot)}
             className={`${RAIL_SLOT} ${
               slot.key === activeKey
                 ? isCamera

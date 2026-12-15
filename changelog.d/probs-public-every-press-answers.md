@@ -1,0 +1,14 @@
+## 2026-12-15 · fix(event hub, problems): every press on the guest page answers at the press; three false problems stop
+
+Admin › App performance › Problems listed these on the event's public page and the couple's Suppliers. What each one was, and what changed:
+
+- **Home · Story · Details — "tapped again and again".** The bar's sections were left to the browser's own jump to `#site-…`. That jump does not move the page again when the address already ends in that mark (the guest scrolled away, then pressed the same item), and a press on a section the guest is already at (Home on the welcome line, Story with the page's end on screen) moved nothing at all. Now the bar moves to the section itself, in the press (the address still gets the mark, so Back works), and a press with nothing to move gives the icon a short nod. A mark on a page not showing (Home pressed from Me) is still opened by the hub shell.
+- **Me — "tap did nothing".** Me pressed while Me is already open at its top had nothing to do, and showed nothing. It now nods like the others.
+- **Close — back to Setnayan — "tapped again and again".** The × is a whole page load to `/`, a few seconds on a phone with nothing moving. It now turns into a spinner at the press, says it is busy, and a second press does not start the same load again. Back from the next page puts the × back. Its server HTML is unchanged.
+- **"A link — led to a missing page" (came back ×3).** Not a link: these are the server's records of a guest's personal link that did not reach the invitation (`guest-pass-hop#<rule>`). The Problems line now says so, with where it happened and why ("A guest's personal link on the guest invitation — did not open their invitation (the link carried no key)").
+- **"Send … their invite — tap did nothing" (couple's Suppliers).** The press opens the phone's share sheet, which iOS draws over the page without telling it. The fault observer now notes a share sheet's opening as it notes the photo picker's.
+- **"A link to …/workspace#deposit — led to a section that is not on the page" (couple's Suppliers).** "Amount to pay" opens the supplier workspace, and 1.8 s after the tap the Suppliers loading screen was still up, so the deposit card had not been drawn yet. The observer now waits while a loading screen is up (up to 12 s) before calling a section missing.
+
+Guards: `app/[slug]/_components/every-bar-press-answers.test.ts`, `lib/telemetry/a-personal-link-miss-says-what-it-is.test.ts`, `lib/telemetry/a-share-sheet-is-an-answer.test.ts`, `lib/telemetry/a-loading-page-is-not-a-missing-section.test.ts`. Two existing guards read the new press (`home-is-lit-until-the-guest-scrolls`, `a-stepper-is-not-a-rage-tap`).
+
+SPEC IMPACT: Small. The Event Hub bar's press now always answers (a nod when it has nothing to move); the × shows a spinner while leaving. No words, layout or rulings change; the Problems list words one kind of row truthfully.

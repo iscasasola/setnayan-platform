@@ -15,6 +15,7 @@ import {
   isJumpMarkHref,
 } from '../_lib/hub-tabs';
 import { LIT_LINE, litJumpMark, markForInPageHref } from '../_lib/jump-marks';
+import { EASE_SETTLE, RELEASE_MS } from '@/lib/motion-table';
 
 /**
  * THE EVENT-SITE BOTTOM BAR — icon + label, one shape for everyone.
@@ -131,7 +132,7 @@ function nodHere(item: HTMLElement) {
   if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
   item.querySelector('svg')?.animate(
     [{ transform: 'scale(1)' }, { transform: 'scale(0.8)' }, { transform: 'scale(1)' }],
-    { duration: 260, easing: 'ease-out' },
+    { duration: RELEASE_MS, easing: EASE_SETTLE },
   );
 }
 

@@ -8,7 +8,7 @@
  *      hub shell, which opens that page;
  *  2 · a press with nothing to move (already there) still answers — the icon's nod, `data-here` for the moment;
  *  3 · the hub shell leaves alone a press the bar already answered;
- *  4 · the × turns into a spinner at its press, a second press is the same load, and its server HTML is unchanged.
+ *  4 · the × says "Closing…" at its press, a second press is the same load, and its server HTML is unchanged.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -54,7 +54,7 @@ test('3 · the hub shell leaves a press the bar answered alone', () => {
 test('4 · the × answers at its press, and its server HTML is the link it always was', async () => {
   const src = read('app/[slug]/_components/hub-exit-link.tsx');
   assert.match(src, /if \(leaving\) \{\s*e\.preventDefault\(\);\s*return;\s*\}\s*setLeaving\(true\);/);
-  assert.match(src, /\{leaving \? \(\s*<Loader2 aria-hidden className="h-5 w-5 animate-spin"/);
+  assert.match(src, /\{leaving \? \(\s*<span className="text-xs font-semibold">Closing…<\/span>/);
   assert.match(src, /if \(e\.persisted\) setLeaving\(false\);/);
   assert.match(read('app/[slug]/_components/invitation-shell.tsx'), /\{exitHref \? <HubExitLink href=\{exitHref\} \/> : null\}/);
   const { HubExitLink } = await import('./hub-exit-link');

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Loader2, X } from 'lucide-react';
+import { X } from 'lucide-react';
 
 /**
  * THE EVENT HUB'S × — "Close — back to Setnayan" — answers the moment it is pressed.
@@ -9,8 +9,8 @@ import { Loader2, X } from 'lucide-react';
  * 🔁 Live, Admin › Problems (Dec 2026): "Close — back to … button on the event's public page — tapped again and again"
  * (3 times, came back ×1). The × is a plain link to `/`, a whole new page load (the home page, which sends a signed-in
  * person on to their dashboard). On a phone that takes a few seconds, and nothing on the page moved in the meantime —
- * so the guest pressed it again, and again. Now the press is answered at once: the × turns into a spinner, the link
- * says it is busy, and further presses fall through to nothing (the page is already on its way). Coming Back to this
+ * so the guest pressed it again, and again. Now the press is answered at once: the × says its step in words
+ * ("Closing…" — the house rule: a busy press says its step, never a spinner), the link says it is busy, and further presses fall through to nothing (the page is already on its way). Coming Back to this
  * page from the browser's memory (bfcache) puts the × back.
  *
  * The server's HTML is byte for byte the link it always was (the guest-page goldens hold it); only a press changes it.
@@ -40,10 +40,10 @@ export function HubExitLink({ href }: { href: string }) {
         }
         setLeaving(true);
       }}
-      className={`-ml-2 inline-flex h-11 w-11 items-center justify-center rounded-full text-ink/70 hover:bg-ink/5 hover:text-ink${leaving ? ' pointer-events-none bg-ink/5 text-ink' : ''}`}
+      className={`-ml-2 inline-flex h-11 w-11 items-center justify-center rounded-full text-ink/70 hover:bg-ink/5 hover:text-ink${leaving ? ' w-auto px-3 pointer-events-none bg-ink/5 text-ink' : ''}`}
     >
       {leaving ? (
-        <Loader2 aria-hidden className="h-5 w-5 animate-spin" strokeWidth={2} />
+        <span className="text-xs font-semibold">Closing…</span>
       ) : (
         <X aria-hidden className="h-5 w-5" strokeWidth={2} />
       )}

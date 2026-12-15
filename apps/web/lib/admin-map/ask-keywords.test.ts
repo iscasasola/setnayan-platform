@@ -116,7 +116,7 @@ test('⛔ the box only navigates or prepares — the recommendation path calls n
   const calls = [...body.matchAll(/\b([a-zA-Z_.]+)\(/g)].map((m) => m[1]).filter((c) => c !== 'useCallback');
   assert.deepEqual(
     [...new Set(calls)].sort(),
-    ['close', 'jobPrefillIsRead', 'openJobAsk', 'router.push', 'teach'].sort(),
+    ['close', 'jobPrefillIsRead', 'markLeaving', 'openJobAsk', 'router.push', 'teach'].sort(),
     'the recommended row does something beyond opening a page, preparing a form or remembering the pick',
   );
   // And the memory write is the existing admin-gated door, never a new one.

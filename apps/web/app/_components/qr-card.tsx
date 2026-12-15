@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { useBackCloses } from '@/lib/use-back-closes';
 import { Check, Copy, Share } from 'lucide-react';
 import { actionButtonClass, EqualRow } from '@/components/action-button';
 import { QrActions } from '@/app/_components/qr-actions';
@@ -88,6 +89,8 @@ export function QrCard({
   const [said, setSaid] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [mounted, setMounted] = useState(false);
+  // 🔙 The phone's Back shrinks the big code, not the page under it (`useBackCloses`, stacked over the sheet it sits in).
+  useBackCloses(big, () => setBig(false), { over: true });
   useEffect(() => setMounted(true), []);
   useEffect(() => {
     if (!big) return;

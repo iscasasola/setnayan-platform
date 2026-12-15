@@ -11,6 +11,7 @@ import { freeBandFrom, ringFor, ringWhileUnlit, skipEnds, tipFor, type Bar, type
 import { markSpotlightLaterThisVisit } from '@/lib/spotlight-later';
 import { FIRST_RUN_TOUR_KEY } from '@/lib/first-run-steps';
 import { sendFirstRunStep } from './first-run-beacon';
+import { useBackCloses } from '@/lib/use-back-closes';
 
 /**
  * 🔦 THE SPOTLIGHT TOUR — the approved look, copied from the corpus sample
@@ -636,6 +637,10 @@ export function SpotlightTour({
     document.addEventListener('click', onTap, true);
     return () => document.removeEventListener('click', onTap, true);
   }, [advance, litFor, steps, tourKey]);
+
+  // 🔙 The phone's Back does what Escape does (skip, or close the last card) — it never leaves the page from under the
+  // tour (`useBackCloses`; mount = open, so the tour ending any other way steps back through the entry).
+  useBackCloses(true, () => (done ? closeDone : skip)());
 
   // Escape skips, as the old card did.
   useEffect(() => {

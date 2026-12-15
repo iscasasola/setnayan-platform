@@ -347,7 +347,7 @@ export function LockPackageModal({
     setAskState({ kind: 'idle' });
   }
 
-  useModalA11y({ open, onClose: close, containerRef: dialogRef });
+  useModalA11y({ open, onClose: close, containerRef: dialogRef, back: false });
 
   function onLock() {
     setError(null);

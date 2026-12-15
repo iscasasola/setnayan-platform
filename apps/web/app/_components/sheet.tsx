@@ -387,7 +387,7 @@ export function Sheet({
   const host = usePortalHost();
   /* The focus trap, the still page and the inert behind it engage once the sheet stands on <body> — a sheet mounted
      already open is drawn in place for its first frame, and the hook must hold the element that stays, not that one. */
-  useModalA11y({ open: open && host !== null, onClose: close, containerRef: dialogRef });
+  useModalA11y({ open: open && host !== null, onClose: close, containerRef: dialogRef, back: false });
   const at = SHEET_AT[useShellBoundary()];
   /* 📐 OPENS AT HALF, DRAG UP FOR MORE (Piece 3c · prototype legend row 138, approved 2026-11-12): on a phone every
      bottom sheet opens at about half the screen (≈7 rows) and scrolls inside itself; a drag up on its handle grows it

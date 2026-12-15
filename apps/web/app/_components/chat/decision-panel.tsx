@@ -145,7 +145,7 @@ export function DecisionPanel({
   const host = usePortalHost();
   // It is a modal: focus moves in, Tab stays in, Esc (and ←) folds the pin again.
   const boxRef = useRef<HTMLElement>(null);
-  useModalA11y({ open: true, onClose: back ?? (() => {}), containerRef: boxRef });
+  useModalA11y({ open: true, onClose: back ?? (() => {}), containerRef: boxRef, back: Boolean(back) });
   if (!host) return null;
   return createPortal(
     <section

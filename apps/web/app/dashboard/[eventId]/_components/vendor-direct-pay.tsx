@@ -676,7 +676,7 @@ function ModalShell({
   // the Sheet resumes when it closes), and the ref-counted scroll-lock keeps
   // the page locked underneath while the Sheet is still open.
   const dialogRef = useRef<HTMLDivElement>(null);
-  useModalA11y({ open: true, onClose, containerRef: dialogRef });
+  useModalA11y({ open: true, onClose, containerRef: dialogRef, back: false });
 
   return (
     <div

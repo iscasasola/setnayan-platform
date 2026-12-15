@@ -162,7 +162,7 @@ export function CollagePlayer({
   const collage = at >= 0 ? collages[at]! : null;
   const next = at >= 0 ? collages[at + 1] : undefined;
   const close = useBackCloses(collage !== null, onClose);
-  useModalA11y({ open: collage !== null, onClose: close, containerRef: ref });
+  useModalA11y({ open: collage !== null, onClose: close, containerRef: ref, back: false });
   const still = usePrefersReducedMotion();
   const [, setTick] = useState(0);
   // Re-read "21h left" each minute while it is open.

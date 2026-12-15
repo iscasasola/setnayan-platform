@@ -2,6 +2,7 @@
 
 import { ArrowRight, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
+import { useBackCloses } from '@/lib/use-back-closes';
 
 /**
  * 👁 THE PEEK — a guest tapped on a map (owner, Guests prototype v20: *"Tapping a guest on Map / 2D / 3D shows a PEEK
@@ -27,6 +28,9 @@ export function GuestPeek({
   onOpen: () => void;
   onClose: () => void;
 }) {
+  /* 🔙 Mount = open: the phone's Back puts the peek away, not the Guests page (`useBackCloses`). Open hands the entry to
+     the guest card it opens (a layer that finds the entry held takes it over), so one Back still closes that card. */
+  useBackCloses(true, onClose);
   return (
     <div
       data-guest-peek=""

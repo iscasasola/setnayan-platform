@@ -5,6 +5,7 @@
  * free — Chrome on Android routes "back" to an open modal dialog's `cancel`).
  */
 import { useLayoutEffect, useRef, type RefObject } from 'react';
+import { useBackCloses } from '@/lib/use-back-closes';
 
 /**
  * Each tier's LIGHT colour — the burst, rays and halo of the full-screen badge and the glow of its story — by
@@ -51,6 +52,10 @@ export function useModalDialog(onCancel: () => void): RefObject<HTMLDialogElemen
   const ref = useRef<HTMLDialogElement | null>(null);
   const cancelRef = useRef(onCancel);
   cancelRef.current = onCancel;
+  /* 🔙 Chrome on Android routes its back button to the dialog's `cancel`, but iOS's edge swipe, a browser's ←, and the
+     app shell's hardware back (`history.back()`) do not — they left the page. One history entry of our own holds them
+     all (stacked `over` a view this one opened from); unmounting steps back through it. */
+  useBackCloses(true, () => cancelRef.current(), { over: true });
   useLayoutEffect(() => {
     const d = ref.current;
     if (!d) return;

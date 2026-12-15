@@ -19,6 +19,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Bell, BellOff, ChevronLeft, Clock, Pencil, Sunrise, Undo2 } from 'lucide-react';
 
 import { createClient } from '@/lib/supabase/client';
+import { useBackCloses } from '@/lib/use-back-closes';
 import { formatChatTimestamp } from '@/lib/chat';
 import { editChatMessage, setChatReminder } from '@/lib/chat-message-calls';
 import { DateRow } from '@/app/_components/form-row-date';
@@ -65,6 +66,9 @@ export function MessageExtrasMenu({
   const [reminder, setReminder] = useState<{ at: string | null } | null | undefined>(undefined);
   const [now] = useState(() => Date.now());
   const boxRef = useRef<HTMLDivElement | null>(null);
+  /* 🔙 The phone's Back closes the menu, not the chat (`useBackCloses`, stacked `over` a sheet the chat may sit in).
+     Every way out (✕ Done, Escape, a finished row) unmounts the menu, which steps back through the entry. */
+  useBackCloses(true, onClose, { over: true });
 
   useEffect(() => {
     boxRef.current?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true });

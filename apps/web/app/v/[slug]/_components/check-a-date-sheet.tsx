@@ -56,7 +56,7 @@ export function CheckADateSheet({ shopHref, children }: { shopHref: string; chil
   }, [router, shopHref]);
 
   // Focus moves into the sheet and stays there; Esc closes it; the page underneath does not scroll.
-  useModalA11y({ open: mounted, onClose: close, containerRef: panel });
+  useModalA11y({ open: mounted, onClose: close, containerRef: panel, back: false });
 
   if (!mounted) return null;
   return createPortal(

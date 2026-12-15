@@ -54,7 +54,7 @@ export function SignInCardModal({
     else router.back();
   };
   // open is constant true — the modal IS the route. onClose dismisses per above.
-  useModalA11y({ open: true, onClose: dismiss, containerRef: ref });
+  useModalA11y({ open: true, onClose: dismiss, containerRef: ref, back: false });
 
   return (
     <div

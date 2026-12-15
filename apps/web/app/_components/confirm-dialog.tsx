@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ComponentType, type Reac
 import { createPortal } from 'react-dom';
 import { Check, Trash2, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
+import { useBackCloses } from '@/lib/use-back-closes';
 
 /**
  * Modal confirmation dialog backed by the HTML5 `<dialog>` element so the
@@ -77,6 +78,38 @@ export function ConfirmDialog({
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
 
+  /* 🔙 THE PHONE'S BACK ANSWERS "NOT NOW" (QA 15 Dec 2026, PR #9106: Back left the page from under the box). One
+     history entry of our own (`useBackCloses`), stacked `over` the sheet the box was asked from, so Back closes the box
+     and leaves the sheet up. Every answer leaves THROUGH that entry first: the step back lands, and only then is the
+     answer given — an answer that navigates or runs a server action (ConfirmForm, `useConfirm`) must not be overtaken
+     by the step back's popstate, which Next treats as a navigation and which would drop it. While the answer is
+     working (`busy`), Back does nothing. */
+  const answer = useRef<'yes' | 'no'>('no');
+  const busyRef = useRef(busy);
+  busyRef.current = busy;
+  const onConfirmRef = useRef(onConfirm);
+  onConfirmRef.current = onConfirm;
+  const onCancelRef = useRef(onCancel);
+  onCancelRef.current = onCancel;
+  const viaBack = useBackCloses(
+    open,
+    () => {
+      const said = answer.current;
+      answer.current = 'no';
+      if (said === 'yes') window.setTimeout(() => onConfirmRef.current(), 0);
+      else if (!busyRef.current) onCancelRef.current();
+    },
+    { over: true },
+  );
+  const confirm = useCallback(() => {
+    answer.current = 'yes';
+    viaBack();
+  }, [viaBack]);
+  const cancel = useCallback(() => {
+    answer.current = 'no';
+    viaBack();
+  }, [viaBack]);
+
   useEffect(() => {
     const el = dialogRef.current;
     if (!el) return;
@@ -93,11 +126,11 @@ export function ConfirmDialog({
     const el = dialogRef.current;
     if (!el) return;
     function handleClose() {
-      if (open) onCancel();
+      if (open) cancel();
     }
     el.addEventListener('close', handleClose);
     return () => el.removeEventListener('close', handleClose);
-  }, [open, onCancel]);
+  }, [open, cancel]);
 
   // Portal to document.body so the <dialog> element doesn't become an
   // invalid HTML child of whatever React tree node holds it (e.g., a `<ul>`
@@ -121,7 +154,7 @@ export function ConfirmDialog({
         // Backdrop click closes — the dialog element itself has the click
         // target equal to the currentTarget only when the user clicked
         // outside the inner content area (the backdrop).
-        if (e.target === e.currentTarget) onCancel();
+        if (e.target === e.currentTarget) cancel();
       }}
     >
       <div className="px-5 pb-4 pt-[22px] text-center">
@@ -134,21 +167,21 @@ export function ConfirmDialog({
               main
               icon={confirmIcon ?? (destructive ? Trash2 : Check)}
               label={confirmLabel}
-              onClick={onConfirm}
+              onClick={confirm}
               busy={busy}
               className="w-full"
             />
-            <ActionButton tone="neutral" icon={X} label={cancelLabel} onClick={onCancel} disabled={Boolean(busy)} className="w-full" />
+            <ActionButton tone="neutral" icon={X} label={cancelLabel} onClick={cancel} disabled={Boolean(busy)} className="w-full" />
           </div>
         ) : (
           <div className="mt-5 flex flex-wrap justify-center gap-2">
-            <ActionButton tone="neutral" icon={X} label={cancelLabel} onClick={onCancel} />
+            <ActionButton tone="neutral" icon={X} label={cancelLabel} onClick={cancel} />
             <ActionButton
               tone={destructive ? 'danger' : 'brand'}
               main
               icon={confirmIcon ?? (destructive ? Trash2 : Check)}
               label={confirmLabel}
-              onClick={onConfirm}
+              onClick={confirm}
             />
           </div>
         )}

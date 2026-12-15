@@ -34,7 +34,7 @@ export function PortfolioShow({
   const closeRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   // The house modal contract: focus in, Tab trapped, the page behind inert, focus restored on close.
-  useModalA11y({ open: host !== null, onClose: () => window.history.back(), containerRef: dialogRef });
+  useModalA11y({ open: host !== null, onClose: () => window.history.back(), containerRef: dialogRef, back: false });
 
   useEffect(() => {
     setHost(document.body);

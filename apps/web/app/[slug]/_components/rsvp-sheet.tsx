@@ -226,7 +226,7 @@ export function RsvpSheet({
    * lock. What stays below is the one thing it does not do: the page's own
    * scroll position.
    */
-  useModalA11y({ open, onClose: closeSheet, containerRef: panelRef });
+  useModalA11y({ open, onClose: closeSheet, containerRef: panelRef, back: false });
 
   /**
    * 📱 THE ON-SCREEN KEYBOARD MUST NOT COVER THE FIELD (owner 2026-09-25: "99% of

@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, type RefObject } from 'react';
 import { isolateOverlay, lockPageScroll, unlockPageScroll } from './overlay-lock';
+import { useBackCloses } from './use-back-closes';
 
 /**
  * useModalA11y — the single shared focus-management hook for modal dialogs,
@@ -73,6 +74,7 @@ export function useModalA11y<T extends HTMLElement = HTMLElement>({
   containerRef,
   lockScroll = true,
   initialFocusRef,
+  back = true,
 }: {
   open: boolean;
   onClose: () => void;
@@ -85,7 +87,19 @@ export function useModalA11y<T extends HTMLElement = HTMLElement>({
   /** Element to focus on open. Defaults to the dialog container itself, so the
    *  SR announces the dialog (via aria-labelledby) before Tab enters it. */
   initialFocusRef?: RefObject<HTMLElement | null>;
+  /**
+   * ← The phone's Back closes this pop-up, not the page (`useBackCloses`, stacked `over` whatever is under it, so Back
+   * peels ONE layer — a confirm over a sheet leaves the sheet up). Default true. Pass `false` only where the layer
+   * already holds Back itself (`Sheet`, `RiseScreen`, a hand-rolled `pushState`), is a route of its own, or cannot be
+   * dismissed (its `onClose` may do nothing).
+   */
+  back?: boolean;
 }): void {
+  /* 🔙 Back holds ONE history entry of our own while open (QA 15 Dec 2026, PR #9106: Back left the page from under the
+     date sheet, the account switcher, SidePanel, …). Every other way out (✕, Escape, a tap on the dark) calls `onClose`
+     as before; once `open` goes false — or the pop-up unmounts — the hook steps back through its entry, so no stray
+     entry is left for the next Back. */
+  useBackCloses(open && back, onClose, { over: true });
   // Stable per-instance id for the modal stack.
   const id = useId();
   // What had focus before the modal opened, so we can hand it back on close.

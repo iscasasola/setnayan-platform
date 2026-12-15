@@ -7,7 +7,7 @@
  * “…”** rows, a divider, **Remove from “…”**. Every choice is one call to its writer (lib/chat-decisions.ts); the
  * stream says what happened with an Undo.
  */
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ArrowRightLeft, Hash, Plus, X } from 'lucide-react';
 
 import {
@@ -21,6 +21,7 @@ import {
   type OpenDecisionTopic,
 } from '@/lib/chat-decisions';
 import { createClient } from '@/lib/supabase/client';
+import { useBackCloses } from '@/lib/use-back-closes';
 import { formatCount } from '@/lib/format-number';
 import { TypedRow } from '@/app/_components/form-row';
 
@@ -55,6 +56,24 @@ export function FileToDecisionMenu({
   const [naming, setNaming] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
+  /* 🔙 The phone's Back closes the menu, not the chat (`useBackCloses`, stacked `over` a sheet the chat may sit in).
+     A finished filing leaves THROUGH the entry first, and only then reports — the page's re-read (`router.refresh`)
+     must not be overtaken by the step back's popstate, which Next treats as a navigation and which would drop it. */
+  const finished = useRef<FilingDone | null>(null);
+  const leave = useBackCloses(
+    true,
+    () => {
+      const done = finished.current;
+      finished.current = null;
+      if (done) window.setTimeout(() => onDone(done), 0);
+      else onClose();
+    },
+    { over: true },
+  );
+  const close = () => {
+    finished.current = null;
+    leave();
+  };
 
   const run = async (work: () => Promise<FilingDone | string>) => {
     setBusy(true);
@@ -62,7 +81,10 @@ export function FileToDecisionMenu({
     const out = await work();
     setBusy(false);
     if (typeof out === 'string') setRefused(out);
-    else onDone(out);
+    else {
+      finished.current = out;
+      leave();
+    }
   };
 
   const fileUnder = (t: OpenDecisionTopic) =>
@@ -119,7 +141,7 @@ export function FileToDecisionMenu({
         <h4 className="min-w-0 flex-1 truncate text-[14px] font-semibold text-ink">
           {filing ? `Filed under “${filing.title}”` : 'Add to a decision'}
         </h4>
-        <button type="button" onClick={onClose} className="sn-press min-h-11 px-2 text-[13px] font-semibold text-sn-accent">
+        <button type="button" onClick={close} className="sn-press min-h-11 px-2 text-[13px] font-semibold text-sn-accent">
           Done
         </button>
       </div>

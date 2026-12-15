@@ -6,6 +6,7 @@ import { Archive, ArchiveRestore, Ban, CalendarDays, ClipboardList, Flag, Folder
 import { archiveThread, blockUser, reportUser, unarchiveThread, unblockUser } from '@/lib/chat-actions';
 import { StayForm } from '@/app/_components/stay-form';
 import { useOneOpen } from '@/lib/one-open';
+import { useBackCloses } from '@/lib/use-back-closes';
 import { actionButtonClass } from '@/components/action-button';
 
 // Apple Guideline 1.2 (UGC safety): an in-app way to REPORT abusive content and
@@ -74,6 +75,8 @@ export function ChatThreadMenu({
     setOpen(false);
     setShowReport(false);
   };
+  // 🔙 The phone's Back closes the menu, not the chat (`useBackCloses`, stacked over a sheet the chat may sit in).
+  useBackCloses(open, close, { over: true });
 
   return (
     <div className="relative shrink-0">

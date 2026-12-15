@@ -14,3 +14,25 @@
   white-space: nowrap;
   border-width: 0;
 }
+
+/*
+ * 🖥 THE SHOP'S FULL-SCREEN TILES — Business · Promote · Toolkit · Badges (owner 15 Dec 2026: "should be like settings
+ * with a full screen interface" · "with an exit on the upper left"). The exit is the first thing in the screen's head;
+ * here the head runs the screen's whole width, so on a computer the exit sits in the upper left corner (the shared head
+ * centres it over the 48 rem column), and its target is 44 px both ways. A pinned row whose ‹ and title stepped aside
+ * for the head leaves no empty line behind. 🔒 app/vendor-dashboard/shop/the-shop-tiles-open-full-screen.test.ts
+ */
+:is([data-rise-screen^='supplier-panel-shop-business'], [data-rise-screen^='supplier-panel-shop-promote'], [data-rise-screen^='supplier-panel-shop-store'], [data-rise-screen^='supplier-panel-shop-badges'])
+  [data-rise-head]
+  > div:first-child {
+  max-width: none;
+}
+:is([data-rise-screen^='supplier-panel-shop-business'], [data-rise-screen^='supplier-panel-shop-promote'], [data-rise-screen^='supplier-panel-shop-store'], [data-rise-screen^='supplier-panel-shop-badges'])
+  [data-rise-close]
+  > :is(button, a) {
+  min-width: 44px;
+  min-height: 44px;
+}
+[data-rise-screen] [data-panel-body] [data-tool-pin] > div:first-child:empty {
+  min-height: 0;
+}

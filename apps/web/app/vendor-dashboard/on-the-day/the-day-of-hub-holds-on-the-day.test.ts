@@ -13,6 +13,10 @@
  *   3 · THE CAMERA'S LIMIT LINE FITS A PHONE. "7 of 10 photos at this event · Go Plus for unlimited" sat in a pill that
  *       could not shrink (`flex: none`, one line): at 390 px it ran 17 px past the right edge, cut mid-word, and
  *       squeezed the plan pill beside it to 20 px (the word "Free" gone).
+ *   4 · POST AN UPDATE COMES BACK WITH THE SIGNAL. Its first read failing (the Hub opened from its saved copy, no
+ *       signal) was drawn as "switched off": no button, and none after the signal returned, until the page was opened
+ *       again. A read that never arrived is now asked again — by itself, and when the phone is back online — and a
+ *       button already on screen is not taken away by a later failed read.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -24,6 +28,7 @@ import { WIDGET_GUIDES } from '@/lib/supplier-store-guides';
 const read = (p: string) => readFileSync(join(process.cwd(), p), 'utf8');
 const panel = read('app/vendor-dashboard/on-the-day/_components/crew-panel.tsx');
 const waiting = read('app/join/crew/[token]/_components/crew-waiting-refresh.tsx');
+const updates = read('app/vendor-dashboard/on-the-day/_components/vendor-status-updates.tsx');
 const css = read('app/vendor-dashboard/_components/set-two/set-two.module.css');
 
 test('1 · the crew list takes a fresh server answer — not only the first one', () => {
@@ -65,4 +70,19 @@ test('3 · the camera’s limit pill can shrink and wrap — it never runs off a
   assert.match(rule![1]!, /white-space:\s*normal/, 'the limit line cannot break onto a second line');
   // The longest line the pill carries is still the one measured (51 characters).
   assert.match(read('lib/vendor-papic-tier.ts'), /photos at this event`;\s*return a\.rule\.liftedBy \? `\$\{head\} · Go \$\{a\.rule\.liftedBy\} for unlimited` : head;/);
+});
+
+test('4 · Post an update: a read that never arrived is asked again, not drawn as switched off', () => {
+  const load = updates.slice(updates.indexOf('const load = useCallback('), updates.indexOf('function close()'));
+  const failed = load.slice(load.indexOf('} catch {'), load.indexOf('} finally {'));
+  assert.ok(failed.length > 0, 'the read is no longer caught');
+  // The failed branch no longer switches the button off outright — only an answer read for another event is dropped.
+  assert.doesNotMatch(failed.replace(/if \(readFor\.current !== eventId\) setActive\(false\);/, ''), /setActive\(false\)/, 'a failed read still reads as "off"');
+  assert.match(failed, /retryTimer\.current = setTimeout\(\(\) => void loadRef\.current\(\), LOAD_RETRY_MS \* retries\.current\)/, 'a failed read is never asked again');
+  assert.match(failed, /if \(retries\.current < LOAD_RETRIES\)/, 'the retries have no end');
+  assert.match(load, /window\.addEventListener\('online', back\)/, 'the phone coming back online does not ask again');
+  assert.match(load, /window\.removeEventListener\('online', back\);\s*if \(retryTimer\.current\) clearTimeout\(retryTimer\.current\);/, 'the listener or the timer outlives the page');
+  // The server's own "off" (the control, or a caller who is not booked) still draws nothing.
+  assert.match(load, /setActive\(view\.active && view\.side !== null\)/);
+  assert.match(updates, /if \(!ready \|\| !active \|\| !eventId\) return null;/);
 });

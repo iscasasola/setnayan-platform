@@ -23,14 +23,12 @@ numbers → Done → Find by name), the crew list. (4) The live site, read only 
 | 1 | **The crew list never took a second answer.** `CrewPanel` kept `useState(passes)` and never read `passes` again, though every save ends in "re-read the crew list". A phone that scanned the crew QR while the page was open never appeared (its owner looking at "waiting for Allow") until the supplier left the page and came back. | The list takes each fresh server answer (not over a save still on its way), and while the QR is live it asks again every 15 s while looked at — the waiting phone's own beat. |
 | 2 | **"It spends your Papic credits for this event."** on the Papic capture tool in the Hub and in its how-to — untrue since 23 Nov (a supplier's capture spends nothing; the plan sets the limit). | "It spends no Papic credits — your plan sets how many." |
 | 3 | **The camera's limit line ran off a phone.** "7 of 10 photos at this event · Go Plus for unlimited" sat in a pill that could not shrink: at 390 px it ended 17 px past the right edge, cut mid-word, and squeezed the plan pill to 20 px ("Free" gone). Free and Verified shops only. | The pill takes the room left and breaks onto a second line. `papic-limit-pill-390-before.png` → `…-after.png` (measured at 360 · 375 · 390 · 430). |
+| 4 | **Post an update did not come back with the signal.** Its first read failing (the Hub opened from its saved copy, no signal) was drawn as "switched off": no button, and none after the signal returned, until the page was opened again. | A read that never arrived is asked again — three times by itself (4 s, 8 s, 12 s), and whenever the phone comes back online. A button already on screen is not taken away by a later failed read. Walked on a stand-in read that fails first: the button comes 4 s later; with no signal it stays quiet after three tries and comes with `online`. |
 
-Guard: `app/vendor-dashboard/on-the-day/the-day-of-hub-holds-on-the-day.test.ts` (4 tests; all fail on `main`).
+Guard: `app/vendor-dashboard/on-the-day/the-day-of-hub-holds-on-the-day.test.ts` (5 tests; all fail on `main`).
 
 ## Seen, not changed
 
-- `VendorStatusUpdates` ("Post an update") draws nothing when its read throws (`setActive(false)`), so on a weak venue
-  signal the button can be missing until the page is opened again. A failed read is not "off"; it wants an honest
-  line and Try again.
 - A server action that rejects (the request never arrives) inside a transition is not caught in several Hub parts
   (e.g. the team-access switches); the page's error boundary takes it. The scanner, the camera and Find by name do
   catch it.

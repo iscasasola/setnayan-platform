@@ -32,7 +32,7 @@
  * coordinator, which is the property that ever mattered.
  */
 
-import { useCallback, useEffect, useId, useState, useTransition } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, useTransition } from 'react';
 import { Check, Megaphone, Send, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 
@@ -54,6 +54,10 @@ export function ownUpdateLine(row: Pick<DayRequestRow, 'preset_key' | 'body'>): 
   if (!preset) return { status: 'Update', note: row.body };
   return { status: preset.label, note: row.body === preset.body ? null : row.body };
 }
+
+/** How many times a failed first read is asked again by itself, and the wait before the first of them. */
+const LOAD_RETRIES = 3;
+const LOAD_RETRY_MS = 4_000;
 
 function timeOf(iso: string): string {
   const d = new Date(iso);
@@ -81,6 +85,11 @@ export function VendorStatusUpdates({
   const headingId = useId();
   const noteId = useId();
 
+  const retries = useRef(0);
+  const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const loadRef = useRef<() => Promise<void>>(async () => undefined);
+  const readFor = useRef<string | null>(null);
+
   const load = useCallback(async () => {
     if (initial) return;
     if (!eventId) {
@@ -92,16 +101,39 @@ export function VendorStatusUpdates({
       // `side` is null when the caller is not booked — render nothing rather than a button they can't use.
       setActive(view.active && view.side !== null);
       setRows(view.rows);
+      retries.current = 0;
+      readFor.current = eventId;
     } catch {
-      setActive(false);
+      // 📶 A READ THAT NEVER ARRIVED IS NOT "SWITCHED OFF" (QA walk, 15 Dec 2026). This used to switch the button off: the
+      // Hub opened from its saved copy at a venue with no signal, the read failed, and Post an update stayed gone
+      // after the signal came back — until the page was opened again. What is on screen stays as it is (a button
+      // already shown is not taken away), and the read is asked again: three times, a little later each time, and
+      // whenever the phone comes back online (below). An answer read for ANOTHER event is never kept for this one.
+      if (readFor.current !== eventId) setActive(false);
+      if (retries.current < LOAD_RETRIES) {
+        retries.current += 1;
+        if (retryTimer.current) clearTimeout(retryTimer.current);
+        retryTimer.current = setTimeout(() => void loadRef.current(), LOAD_RETRY_MS * retries.current);
+      }
     } finally {
       setReady(true);
     }
   }, [eventId, initial]);
 
   useEffect(() => {
+    loadRef.current = load;
     void load();
-  }, [load]);
+    if (initial) return;
+    const back = () => {
+      retries.current = 0;
+      void loadRef.current();
+    };
+    window.addEventListener('online', back);
+    return () => {
+      window.removeEventListener('online', back);
+      if (retryTimer.current) clearTimeout(retryTimer.current);
+    };
+  }, [load, initial]);
 
   function close() {
     setOpen(false);

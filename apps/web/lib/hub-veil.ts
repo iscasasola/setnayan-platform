@@ -159,8 +159,23 @@ const VEIL_HOLD_WORDS_CSS = `[${COVER_LINE_ATTR}]{opacity:0 !important}`;
  */
 export const VEIL_STILL_PAGE_CSS =
   'html,body{overflow:hidden !important;overscroll-behavior:none !important}html{scrollbar-gutter:stable}';
-/** The hold's whole rule: everything waits, the cover's words are not drawn, and the page stays still. */
-const VEIL_HOLD_FULL_CSS = VEIL_HOLD_CSS + VEIL_STILL_PAGE_CSS + VEIL_HOLD_WORDS_CSS;
+/**
+ * 👆 THE VEIL'S ONE INSTRUCTION IS IN THE FIRST PAINT (guest walk, live `/cale-ice`, 15 Dec 2026: "Tap or swipe up to
+ * unveil" came 4.7–6.7 s after the tap on Wi-Fi and 8–11 s on 4G — the guest had a blurred photo and no words for ~4 s).
+ * The pill used to exist only once the page's whole script had run (`RevealOverlay` renders nothing until mounted). So
+ * the server now writes the same pill beside the hold (`VeilHintEarly`, `reveal/veil-hint-early.tsx`), hidden by its own
+ * class; THIS rule shows it exactly while the hold is on — no script, no hold, no pill (reduced motion, a stood-down
+ * opening, the failsafe) — and steps it aside the moment the overlay's own pill is up (`data-veil-hint` in the page, or
+ * the overlay's `data-reveal-up`; the second rule is for a browser without `:has`).
+ */
+export const VEIL_HINT_EARLY_ATTR = 'data-veil-hint-early';
+export const VEIL_HOLD_EARLY_HINT_CSS =
+  `[${VEIL_HINT_EARLY_ATTR}]{display:block !important}` +
+  `html[data-reveal-up] [${VEIL_HINT_EARLY_ATTR}]{display:none !important}` +
+  `body:has([data-veil-hint]) [${VEIL_HINT_EARLY_ATTR}]{display:none !important}`;
+/** The hold's whole rule: everything waits, the page stays still, the veil's one instruction is already there, and the
+ *  cover's words are not drawn. */
+const VEIL_HOLD_FULL_CSS = VEIL_HOLD_CSS + VEIL_STILL_PAGE_CSS + VEIL_HOLD_EARLY_HINT_CSS + VEIL_HOLD_WORDS_CSS;
 /**
  * …and AFTER the unveil every line ENTERS. One `<style data-veil-words>` in `<head>`, written beside the hold and
  * NEVER taken off: it says "this page opened under a veil", and `globals.css` gives every line with no Build in of its

@@ -67,6 +67,7 @@ import {
   type Lab3DFloor,
   type Lab3DTable,
   type VenueSceneTable,
+  relaidVenueSceneTables,
   venueSceneTable,
   type Lab3DPalette,
   type Lab3DSceneObject,
@@ -1027,10 +1028,12 @@ export default function GuestVenue3D({
   const archetype = useMemo(() => archetypeFor(scene.venueSetting), [scene.venueSetting]);
   const archFloorColor = useMemo(() => archetypeFloorColor(archetype, palette), [archetype, palette]);
   const bgColor = useMemo(() => archetypeBackground(archetype), [archetype]);
-  // 🐍 A joined serpentine's chairs stand along the whole curve, where the 2D plan draws them (`withSerpentineUnitChairs`).
+  // 🐍 A joined serpentine stands welded as the host's plan lays it (`relaidVenueSceneTables`: a set saved apart after the
+  // room changed size is laid again, as Guests › 3D room and the print do), its chairs along the whole curve, where the 2D
+  // plan draws them (`withSerpentineUnitChairs`).
   const tables: Lab3DTable[] = useMemo(
-    () => withSerpentineUnitChairs(scene.tables.map(venueSceneTable), room),
-    [scene, room],
+    () => withSerpentineUnitChairs(relaidVenueSceneTables(scene.tables, floor).map(venueSceneTable), room),
+    [scene, floor, room],
   );
   // Placed venue fixtures (v2 payload). Scene-object kinds are guarded against
   // the canonical catalog so a stray kind never breaks the union; unknown kinds

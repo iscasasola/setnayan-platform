@@ -29,13 +29,14 @@ import {
   HELPER_SHEET,
   SHEET_NAME_MAX,
   TABLES_SHEET,
+  GUEST_ROWS_COVERED,
   guestListWorkbook,
   tableTabNames,
   workbookTables,
   type WorkbookTableInput,
 } from './guest-export-workbook';
 import { cellText, readGuestWorkbook } from './guest-import-workbook';
-import { GUEST_TEMPLATES, isExcelWorkbook, looksLikeSpreadsheetPackage, planGuestImport, readGuestFile } from './guest-import-file';
+import { GUEST_TEMPLATES, MAX_IMPORT_FILE_ROWS, importSizeRefusal, isExcelWorkbook, looksLikeSpreadsheetPackage, planGuestImport, readGuestFile } from './guest-import-file';
 import { planSeatChanges, seatRowsFromImport, type SeatWorld } from './guest-import-seats';
 import { resolveRoleSet } from './role-sets';
 import { tableWords } from './table-words';
@@ -385,4 +386,21 @@ test('6 · the route sends the workbook, says a failed write plainly, and the im
   assert.match(action, /We couldn’t read that Excel file — nothing was added/);
   const form = readFileSync(join(WEB, 'app', 'dashboard', '[eventId]', 'guests', 'import', 'import-form.tsx'), 'utf8');
   assert.match(form, /accept="\.xlsx,\.csv,/);
+});
+
+test('8 · a list past 200 people makes the round trip: the workbook reads back whole, and a file holds what the dropdown covers', async () => {
+  // QA walk, 15 Dec 2026: the upload refused the event's own download once it passed 200 rows (`importSizeRefusal`).
+  assert.equal(MAX_IMPORT_FILE_ROWS, GUEST_ROWS_COVERED, 'a file may hold fewer rows than the workbook invites a host to type');
+  const letters = (i: number): string => {
+    let w = '';
+    for (let n = i; n >= 0; n = Math.floor(n / 26) - 1) w = String.fromCharCode(97 + (n % 26)) + w;
+    return w;
+  };
+  const many = Array.from({ length: 260 }, (_, i) => g({ first_name: `Fi${letters(i)}`, last_name: `La${letters(i)}` }));
+  const seats = Object.fromEntries(many.slice(0, 10).map((x) => [x.guest_id, SEATS.t8!]));
+  const rows = readGuestFile(await readGuestWorkbook(await guestListWorkbook(many, { hasSides: true, tableByGuest: seats, tables: TABLES })));
+  assert.equal(rows.length, 260);
+  const plan = planGuestImport(rows, { ...ctx, existing: many.map((x) => ({ ...x, group_category: x.group_category ?? 'family' })) });
+  assert.deepEqual(plan.counts, { new: 0, changed: 0, same: 260, look: 0 });
+  assert.equal(importSizeRefusal({ rows: rows.length, toWrite: plan.counts.new + plan.counts.changed, seatChanges: 0 }), null);
 });

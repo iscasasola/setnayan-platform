@@ -3433,6 +3433,17 @@ export function SeatingEditor({
     pos: Object.fromEntries(snap.pts.map((p) => [p.id, { x: (p.px / snap.rectW) * 100, y: (p.py / snap.rectH) * 100 }])),
     rot: Object.fromEntries(snap.pts.map((p) => [p.id, p.rot0])),
   });
+  /** Where these tables are drawn now (their spot and angle overrides) — taken before a write that draws first. */
+  const setBeforeOf = (ids: ReadonlyArray<string>): SetBefore => {
+    const before: SetBefore = { pos: {}, rot: {} };
+    for (const id of ids) {
+      const p = positions[id];
+      const r = rotById[id];
+      if (p) before.pos[id] = p;
+      if (r !== undefined) before.rot[id] = r;
+    }
+    return before;
+  };
   /** Put a set back where it stood before a gesture — its spots AND its angles, together. */
   const putSetBack = (ids: ReadonlyArray<string>, before: SetBefore) => {
     setPositions((p) => {
@@ -3837,6 +3848,7 @@ export function SeatingEditor({
         rotationDeg: Math.round(next[i + 1]!.rot),
       })),
     ];
+    const before = setBeforeOf(batch.map((b) => b.tableId));
     setPositions((p) => ({ ...p, ...Object.fromEntries(batch.map((b) => [b.tableId, { x: b.xPct, y: b.yPct }])) }));
     setRotById((m) => ({ ...m, ...Object.fromEntries(batch.map((b) => [b.tableId, ((b.rotationDeg % 360) + 360) % 360])) }));
     const fw = new FormData();
@@ -3844,7 +3856,11 @@ export function SeatingEditor({
     fw.set('lock_id', lock.lockId ?? '');
     fw.set('poses', JSON.stringify(batch));
     startTransition(async () => {
-      if ((await runGated(() => commitWeld(fw))) === null) return;
+      if ((await runGated(() => commitWeld(fw))) === null) {
+        // ↩ Not saved (said by runGated): every piece back where it was drawn — spots AND angles (`putSetBack`).
+        putSetBack(batch.map((b) => b.tableId), before);
+        return;
+      }
       const words = bend === 's' ? 'an S-curve' : 'a curve';
       if (!undoable) setNotice(`“${u.label}” is ${words} now.`);
       else {
@@ -3878,6 +3894,7 @@ export function SeatingEditor({
       yPct: (next[i]!.y / rect.height) * 100,
       rotationDeg: Math.round(next[i]!.rot),
     }));
+    const before = setBeforeOf(batch.map((b) => b.tableId));
     setPositions((p) => ({ ...p, ...Object.fromEntries(batch.map((b) => [b.tableId, { x: b.xPct, y: b.yPct }])) }));
     setRotById((m) => ({ ...m, ...Object.fromEntries(batch.map((b) => [b.tableId, ((b.rotationDeg % 360) + 360) % 360])) }));
     const fw = new FormData();
@@ -3885,7 +3902,13 @@ export function SeatingEditor({
     fw.set('lock_id', lock.lockId ?? '');
     fw.set('poses', JSON.stringify(batch));
     startTransition(async () => {
-      if ((await runGated(() => commitWeld(fw))) === null) return;
+      if ((await runGated(() => commitWeld(fw))) === null) {
+        /* ↩ Not saved (said by runGated): every piece back where it was drawn — spots AND angles (`putSetBack`). Left as
+           drawn, the next refresh kept the new angles on the saved spots for one pass, laid the pieces again off them
+           (`relayJoinedSets`) and then dropped the angles: a serpentine drawn apart, its pieces waiting to be saved so. */
+        putSetBack(batch.map((b) => b.tableId), before);
+        return;
+      }
       if (!undoable) setNotice(`“${u.label}” is flipped back.`);
       else {
         const keep = ordered[0]!.table_id;
@@ -11215,7 +11238,7 @@ export function SeatingEditor({
       if (tail.length) fd.set('also', tail.map((g) => g.guest_id).join(','));
       calls.push({ call: 'unassignGuest', fd });
     }
-    const words = `${name} cleared · ${formatCount(off.length)} to seat${stay > 0 ? ` · ${formatCount(stay)} locked stay` : ''}`;
+    const words = `${name} cleared · ${formatCount(off.length)} to seat${stay > 0 ? ` · ${formatCount(stay)} locked ${stay === 1 ? 'stays' : 'stay'}` : ''}`;
     queueSeat({ label: `Clear ${name}`, detail: words, calls, ops: off.map((g) => ({ type: 'unseat' as const, guestId: g.guest_id })) });
     setAutoRun({ text: `${words} · not saved yet` });
   };

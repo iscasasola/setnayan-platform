@@ -26,5 +26,5 @@ test('a slow step button is still a rage tap', () => {
 test('a hidden file input opening counts as the tap being answered', () => {
   const src = readFileSync(join(__dirname, 'fault-observer.ts'), 'utf8');
   assert.match(src, /target instanceof HTMLInputElement && target\.type === 'file'\) \{\s*lastPickerAt = Date\.now\(\);/);
-  assert.match(src, /if \(lastPickerAt >= tapAt\) s\.leftPage = true;/);
+  assert.match(src, /if \(lastPickerAt >= tapAt(?: \|\| lastSheetAt >= tapAt)?\) s\.leftPage = true;/);
 });

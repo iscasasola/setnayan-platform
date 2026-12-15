@@ -67,7 +67,9 @@ test('3 · a tapped mark stays lit until the guest moves the page — bar and ra
   assert.match(BAR, /const GESTURES = \['wheel', 'touchstart', 'keydown'\] as const;/, 'the guest’s own gestures do not unpin');
   assert.match(BAR, /for \(const g of GESTURES\) window\.addEventListener\(g, unpin, \{ passive: true \}\);/);
   assert.match(BAR, /for \(const g of GESTURES\) window\.removeEventListener\(g, unpin\);/, 'the gesture listeners leak');
-  assert.equal(BAR.match(/onClick=\{\(\) => pinMark\(slot\.key\)\}/g)?.length, 1, 'the bar’s link does not pin');
-  assert.equal(BAR.match(/onClick=\{isCamera \? undefined : \(\) => pinMark\(slot\.key\)\}/g)?.length, 1, 'the rail’s link does not pin');
+  // 👆 Both press through `press` (every-bar-press-answers.test.ts), whose first act is the pin.
+  assert.match(BAR, /const press = \(e: ReactMouseEvent<HTMLAnchorElement>, slot: NavSlot\) => \{\s*pinMark\(slot\.key\);/, 'a press does not pin');
+  assert.equal(BAR.match(/onClick=\{\(e\) => press\(e, slot\)\}/g)?.length, 1, 'the bar’s link does not pin');
+  assert.equal(BAR.match(/onClick=\{isCamera \? undefined : \(e\) => press\(e, slot\)\}/g)?.length, 1, 'the rail’s link does not pin');
   assert.match(BAR, /if \(!marks\.some\(\(m\) => m\.key === key\)\) return;/, 'a tab that is a page is pinned as a mark');
 });

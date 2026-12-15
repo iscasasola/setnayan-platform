@@ -44,7 +44,8 @@ import {
   serpentineChairSplit,
   type PoseM,
 } from './seating';
-import { chairBackDeg, shapeHintFor as catalogueShapeHint } from './seat-plan-engine/geometry';
+import { chairBackDeg, shapeHintFor as catalogueShapeHint, type TableType } from './seat-plan-engine/geometry';
+import { relayJoinedSets } from './seat-plan-engine/sets';
 import { isCoupleTableType } from './seat-plan-engine/plan';
 import { serpentineSeatsOf } from './seat-plan-engine/serpentine-seats';
 // RE-EXPORTS (verdict § 3): the shared projection API, surfaced from the 3D
@@ -153,6 +154,40 @@ export function venueSceneTable(t: VenueSceneTable): Lab3DTable {
     linkGroupId: t.linkGroupId ?? null,
     serpentineSides: t.serpentineSides === 'both' ? 'both' : 'one',
   };
+}
+
+/**
+ * 🐍 THE GUESTS' ROOM LAYS A JOINED SET AS THE HOST'S PLAN DOES (owner 15 Dec 2026, before the first wedding). The
+ * published scene carries each piece's SAVED spot; a serpentine laid before its room changed size is saved apart (a
+ * spot is a percent of the room, a piece is metres). Guests › 3D room, the print and the 2D plan stand it welded again
+ * (`relayJoinedSets`), so the guests' /venue and their seat's 3D room read the scene through the same call, in the same
+ * room (`roomBoxM`, walls when the venue has a size) — 1A/1B is one curve, its chairs where the host's plan puts them,
+ * and the guest's glowing chair is their seat number's. Only spots move; a plan that needs nothing is returned as is.
+ * Pure, display only (nothing is written). 🔒 lib/the-guests-room-rejoins-a-serpentine.test.ts
+ */
+export function relaidVenueSceneTables<T extends VenueSceneTable>(
+  tables: readonly T[],
+  floor: { venueWidthM: number | null; venueLengthM: number | null },
+): T[] {
+  const room = roomBoxMShared({ venue_width_m: floor.venueWidthM, venue_length_m: floor.venueLengthM });
+  const relaid = relayJoinedSets(
+    tables.map((t) => ({
+      table_id: t.id,
+      table_type: t.type as TableType,
+      capacity: t.capacity,
+      link_group_id: t.linkGroupId ?? null,
+      x_pos: t.xPct,
+      y_pos: t.yPct,
+      rotation_deg: t.rotationDeg,
+    })),
+    room,
+    !room.isDefault,
+  );
+  if (Object.keys(relaid).length === 0) return [...tables];
+  return tables.map((t) => {
+    const p = relaid[t.id];
+    return p ? { ...t, xPct: p.x, yPct: p.y } : t;
+  });
 }
 
 export type Lab3DFloor = {

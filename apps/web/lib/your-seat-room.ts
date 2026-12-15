@@ -10,7 +10,8 @@
  * really stands. Both come from `event_floor_plan`, the same row `public_venue_scene` builds the 3D room from, on the
  * same 0–100 grid over the same metres (`roomBoxM`, `pctToWorldM`).
  */
-import { roomBoxM } from '@/lib/seat-plan-engine/geometry';
+import { roomBoxM, type TableType } from '@/lib/seat-plan-engine/geometry';
+import { relayJoinedSets } from '@/lib/seat-plan-engine/sets';
 import { hallSectionsOf, sectionBounds, trussesOf } from '@/lib/seat-plan-engine/venue-parts';
 
 /**
@@ -59,6 +60,43 @@ export function roomShapeOf(row: Record<string, unknown> | null | undefined): Yo
         }
       : undefined;
   return { w: box.w, d: box.d, stage: { xPct: x, yPct: y, wPct: w, hPct: h }, ...(parts ? { parts } : {}) };
+}
+
+/** 🐍 What the guest map's own rows leave out (`fetchPublicTables` never hands on a set's id): a piece's set and turn. */
+export type GuestMapJoin = { table_id: string; link_group_id: string | null; rotation_deg: number | null };
+
+/**
+ * 🐍 THE GUEST'S MAP LAYS A JOINED SET WHERE THE HOST'S PLAN DOES (owner 15 Dec 2026). A serpentine saved apart (its room
+ * changed size after it was laid) stands welded again in the 2D plan, the print and both 3D rooms (`relayJoinedSets`);
+ * the guest's map reads the same call, in the same room (`roomBoxM` of the floor row, walls when it has a size). Only
+ * x_pos / y_pos change, and only on the pieces that move; the set's id and turn are read here and never handed on.
+ * Pure. 🔒 lib/the-guests-room-rejoins-a-serpentine.test.ts
+ */
+export function relaidGuestMapTables<T extends { table_id: string; table_type: string; capacity: number; x_pos: number | null; y_pos: number | null }>(
+  tables: readonly T[],
+  joins: ReadonlyArray<GuestMapJoin>,
+  floorRow: Record<string, unknown> | null | undefined,
+): T[] {
+  const by = new Map(joins.map((j) => [j.table_id, j]));
+  const room = roomBoxM({ venue_width_m: num(floorRow?.venue_width_m), venue_length_m: num(floorRow?.venue_length_m) });
+  const relaid = relayJoinedSets(
+    tables.map((t) => ({
+      table_id: t.table_id,
+      table_type: t.table_type as TableType,
+      capacity: t.capacity,
+      link_group_id: by.get(t.table_id)?.link_group_id ?? null,
+      rotation_deg: by.get(t.table_id)?.rotation_deg ?? 0,
+      x_pos: t.x_pos,
+      y_pos: t.y_pos,
+    })),
+    room,
+    !room.isDefault,
+  );
+  if (Object.keys(relaid).length === 0) return [...tables];
+  return tables.map((t) => {
+    const p = relaid[t.table_id];
+    return p ? { ...t, x_pos: p.x, y_pos: p.y } : t;
+  });
 }
 
 /** The 3D room's data, asked from the page — the endpoint `/venue` already polls, with the guest's own key. */

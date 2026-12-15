@@ -100,7 +100,8 @@ test('2b · Settings and Plan, the tiles beside them, hold their exit to the sam
     const layout = code(`app/vendor-dashboard/@rise/${dir}/layout.tsx`);
     assert.match(layout, new RegExp(`data="${data}"`), `${dir}: its screen was renamed — re-point the corner rule`);
     assert.match(layout, /import '\.\.\/\.\.\/_components\/supplier-panel\.css';/, `${dir}: the corner rule is not loaded with the screen`);
-    assert.equal(css.split(`[data-rise-screen='${data}']`).length - 1, 2, `${data}: its exit is not held to the corner / 44 px`);
+    // The corner rule and the 44 px rule each name it (and, since 15 Dec 2026, so do the tiles' own drawing rules).
+    assert.ok(css.split(`[data-rise-screen='${data}']`).length - 1 >= 2, `${data}: its exit is not held to the corner / 44 px`);
   }
 });
 

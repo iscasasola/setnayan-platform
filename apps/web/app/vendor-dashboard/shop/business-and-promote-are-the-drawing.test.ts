@@ -52,7 +52,7 @@ test('2 · Promote is the drawn 3-row list; each row raises its shipped section;
     ['prints', 'Printer', 'Prints'],
     ['gifts', 'Gift', 'Gifts'],
   ]);
-  assert.match(rows, /<RiseScreen title=\{cur\.title\}[\s\S]{0,120}>\s*\{body\[cur\.key\]\}/, 'a row does not raise its section in the one full screen');
+  assert.match(rows, /<RiseScreen title=\{cur\.title\}[\s\S]{0,900}<div [^\n]*data-promote-screen=\{cur\.key\}>\s*\{body\[cur\.key\]\}/, 'a row does not raise its section in the one full screen');
   assert.match(rows, /\{ qrs: 'my-qrs', prints: 'prints', gifts: 'gifts' \}/, 'an old #anchor no longer opens its row');
   assert.match(rows, /const asked = promoteRowOfHash\(window\.location\.hash\);/);
 

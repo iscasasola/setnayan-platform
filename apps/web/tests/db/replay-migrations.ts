@@ -369,6 +369,12 @@ export type ReplayOptions = {
    * the end of `createReplayedDb` for why the replay opens bookings by default.
    */
   bookingsAsMigrated?: boolean;
+  /**
+   * 📰 Keep the `platform_settings.articles_*` limits exactly as the migrations leave them — NULL, not set, so
+   * every public post is refused (20271379713767; replies are not counted since 20271384112618). Omit for every ordinary run: see the note at the end of
+   * `createReplayedDb`.
+   */
+  articleLimitsAsMigrated?: boolean;
 };
 
 /** Replay every migration into a fresh in-memory PGlite. ~6 s on a laptop. */
@@ -484,6 +490,33 @@ export async function createReplayedDb(opts: ReplayOptions = {}): Promise<Replay
            WHERE table_schema = 'public' AND table_name = 'platform_settings' AND column_name = 'bookings_open'
         ) THEN
           UPDATE public.platform_settings SET bookings_open = TRUE WHERE id = 1;
+        END IF;
+      END $$;
+    `);
+  }
+
+  /*
+    📰 THE ARTICLES LIMITS ARE SET HERE, FOR EVERY TEST BUT THE ONES ABOUT THEM (2026-12-05, Articles Stage 1).
+
+    The migration ships the three limits NULL — the OWNER's numbers, not set — and while any is NULL the trigger
+    `article_rate_guard` refuses every public post and reply (fail closed). Several db tests publish a chapter or
+    reply as a signed-in person to test something else (slugs, audiences, reports); each would fail on the limit
+    instead of on its own subject. So the replay sets a TEST allowance far above any one test's posting, and the
+    limit itself is proven on `{ articleLimitsAsMigrated: true }` and by tests that set their own numbers.
+    ⚠ A TEST value, never evidence of production's: production keeps whatever the owner sets.
+  */
+  if (!opts.articleLimitsAsMigrated) {
+    await db.exec(`
+      DO $$
+      BEGIN
+        IF EXISTS (
+          SELECT 1 FROM information_schema.columns
+           WHERE table_schema = 'public' AND table_name = 'platform_settings'
+             AND column_name = 'articles_limit_window_minutes'
+        ) THEN
+          UPDATE public.platform_settings
+             SET articles_posts_per_window = 1000, articles_limit_window_minutes = 60
+           WHERE id = 1;
         END IF;
       END $$;
     `);

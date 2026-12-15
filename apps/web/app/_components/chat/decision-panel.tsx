@@ -87,7 +87,13 @@ export function DecisionPanel({
 
   const close = () =>
     start(async () => {
-      const { data, error } = await createClient().rpc('chat_decision_set_closed', { p_topic_id: topicId, p_closed: true });
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+      const { data, error } = await createClient()
+        .rpc('chat_decision_set_closed', { p_topic_id: topicId, p_closed: true })
+        .then(
+          (r) => r,
+          () => ({ data: null, error: { message: 'unreachable' } }),
+        );
       if (error || (data !== 'ok' && data !== 'unchanged')) {
         say('Couldn’t save. Try again.');
         return;

@@ -96,13 +96,21 @@ function drawnStream(): MediaStream {
   };
   requestAnimationFrame(draw);
   const stream = c.captureStream(30);
-  // An Android-like rear lens: zoom from 0.5 (so .5 · 1 · 2 are offered) and a torch (so Flash is drawn). The selfie
-  // camera reports neither, as a phone's does. `&lens=plain` draws a camera that reports nothing (an iPhone).
+  // An Android-like rear lens: zoom from 0.5 (so .5 · 1 · 2 are offered), a torch (so Flash is drawn) and single-shot
+  // focus and exposure (so a tap draws the focus square). The selfie camera reports none, as a phone's does.
+  // `&lens=plain` draws a camera that reports nothing (an iPhone: no zoom, no torch, no focus control).
   const track = stream.getVideoTracks()[0];
   if (track && q?.get('lens') !== 'plain') {
     const rear = !/user/.test(String(lastFacing));
     track.getCapabilities = () =>
-      (rear ? { torch: true, zoom: { min: 0.5, max: 5, step: 0.1 } } : {}) as unknown as MediaTrackCapabilities;
+      (rear
+        ? {
+            torch: true,
+            zoom: { min: 0.5, max: 5, step: 0.1 },
+            focusMode: ['manual', 'single-shot', 'continuous'],
+            exposureMode: ['manual', 'continuous'],
+          }
+        : {}) as unknown as MediaTrackCapabilities;
     track.applyConstraints = async () => {};
   }
   return stream;

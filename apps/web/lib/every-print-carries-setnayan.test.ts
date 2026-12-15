@@ -45,6 +45,8 @@ import { layoutGuestRegistry, type RegistryRow } from './print-guest-registry';
 import { layoutSeatingPack } from './print-seating-pack';
 import { layoutReport } from './print-report';
 import { layoutEntranceChart } from './print-entrance-chart';
+import { layoutBlankSeatingSheet } from './print-blank-seating';
+import { sheetPoints } from './share-pdf-papers';
 import { SETNAYAN_MARK_PATH } from './qr-style-svg';
 import { buildCustomSiteColorVars } from './site-palette';
 
@@ -301,7 +303,7 @@ test('EVERY guest’s ticket — each one cut and handed over on its own — car
   assert.deepEqual(problems.slice(0, 25), [], `${problems.length} problems`);
 });
 
-test('the plain A4 utility sheets carry the free line on EVERY page — QR sheet · guest list · seating pack · caterer · chart', () => {
+test('the plain A4 utility sheets carry the free line on EVERY page — QR sheet · guest list · seating pack · caterer · chart · blank seating sheet', () => {
   const cells = Array.from({ length: 30 }, (_, i) => ({ name: `Guest ${i + 1} Villaseñor-Castañeda`, sub: `Table ${(i % 6) + 1}`, qrRef: `qr-${i}` }));
   const rows: RegistryRow[] = Array.from({ length: 140 }, (_, i) => ({ guestId: `g${i}`, name: `Dimaculangan, Purificacion ${i}`, companions: i % 4 ? [] : ['Ben Cruz'], party: 2, table: `Table ${i % 12}`, rsvp: 'Coming', counted: true }));
   const units = Array.from({ length: 5 }, (_, u) => ({ label: `Table ${u + 1}`, joined: 1, qrRef: `t-${u}`, guests: Array.from({ length: 9 }, (_, g) => ({ name: `Guest ${u}-${g} Pangilinan`, qrRef: `g-${u}-${g}` })) }));
@@ -316,6 +318,13 @@ test('the plain A4 utility sheets carry the free line on EVERY page — QR sheet
     ['seating pack · flat · VIP', layoutSeatingPack({ coupleName: 'Andrea & Miguel', dateLabel: 'December 12, 2026', units: units.map((u, i) => ({ ...u, premium: i < 2 })), signLine: 'Scan to visit our wedding' })],
     ['caterer counts', layoutReport({ piece: 'caterer-report', title: 'Meal counts', sections: [{ heading: 'Table 1', columns: [{ label: 'Guest', width: 0.7 }, { label: 'Meal', width: 0.3 }], rows: rows.map((r) => ({ cells: [r.name, 'Beef'] })), empty: 'None' }] })],
   ];
+  /* ✍ The blank seating sheet (owner 14 Dec 2026): every page, every paper, blank and named — the line once on each. */
+  for (const paper of ['a4', 'letter', 'long'] as const) {
+    for (const names of [false, true]) {
+      const blankUnits = Array.from({ length: 14 }, (_, u) => ({ label: `Table ${u + 1}`, short: `${u + 1}`, roster: Array.from({ length: u === 0 ? 20 : 12 }, (_, g) => (names && g % 3 ? `Guest ${u}-${g} Villaseñor-Castañeda` : null)), sweetheart: false, serpentine: u === 0 }));
+      sheets.push([`blank seating sheet · ${paper}${names ? ' · names' : ''}`, layoutBlankSeatingSheet({ title: 'Andrea & Miguel', dateLabel: 'December 12, 2026', paper: sheetPoints(paper), units: blankUnits, names, room: null })]);
+    }
+  }
   for (const layout of ['table', 'az'] as const) {
     for (const size of ['a3', 'a2'] as const) {
       const r = layoutEntranceChart({

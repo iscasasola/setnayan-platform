@@ -92,12 +92,15 @@ test('2 · FREE is the plain camera: plain shutter, white corners, no logo — e
   }
 });
 
-test('3 · PRO: the logo on a white shutter, the corners in the theme’s colour', async () => {
+test('3 · PRO: the logo behind the aperture’s glass blades (one shutter for every event), the corners in the theme’s colour', async () => {
   const BRAND = '#7A1F2B';
   const html = await camera({ pro: true, tint: BRAND, logo: LOGO });
   assert.match(html, /data-camera-dress="pro"/);
-  assert.match(html, /data-shutter="pro"[^>]*class="[^"]*border-white/);
-  assert.match(html, /data-shutter-logo=""[^]*data-test-logo/, 'no logo on the shutter');
+  // Owner 14 Dec 2026: the same shutter as a free event, the logo its background under six glass blades — never instead.
+  assert.match(html, /data-shutter="pro"[^>]*class="[^"]*border-cream\/80/);
+  assert.match(html, /data-shutter-iris=""[^]*data-shutter-logo=""[^]*data-test-logo/, 'no logo on the aperture');
+  // The clear logo and its frosted copy in each of the 7 blade pieces, plus Lift-off's snippet silhouette and tag coin.
+  assert.equal((html.match(/data-test-logo/g) ?? []).length, 10, 'not the clear logo, its frosted blade copies, the silhouette and the coin');
   assert.equal((corners(html).match(new RegExp(`border-color:${BRAND}`, 'g')) ?? []).length, 4, 'the corners are not the theme colour');
   const { cameraDressTint } = await import('@/lib/camera-dress');
   assert.equal(cameraDressTint(true, BRAND), BRAND);
@@ -119,7 +122,7 @@ test('4 · the Challenges pill sits in the top bar and opens the board; a live c
   assert.match(src, /<ChallengeWin\b/, 'no win card');
   // 🔒 The live challenge sets and holds the mode and the clip length; only cancel unlocks.
   assert.match(src, /const clipLimitMs = lockedNeed\?\.kind === 'clip' \? lockedNeed\.seconds \* 1000 : MAX_CLIP_MS;/);
-  assert.match(src, /stopTimerRef\.current = setTimeout\(stopRecording, limit\);/, 'a challenge clip does not stop at its length');
+  assert.match(src, /stopTimerRef\.current = setTimeout\(\(\) => stopRecording\(\), stopAsked \? Math\.min\(MIN_CLIP_MS, limit\) : limit\);/, 'a challenge clip does not stop at its length');
   assert.match(src, /if \(lockedKind\) \{\s*if \(\(lockedKind === 'clip' \? 'snippet' : 'photo'\) !== m\) setNope/, 'the mode can be changed while a challenge is live');
   // 📳 A tick with every photo; the last three seconds buzz on Android only (no iOS path).
   assert.match(src, /haptic\('select'\);\s*const won = challengesRef\.current\.shot\('photo', clientCaptureId\)/);
@@ -199,7 +202,7 @@ test('8 · the camera’s pieces are where the approved prototype draws them (20
   const flip = src.indexOf('aria-label="Flip the camera"');
   assert.ok(modes > 0 && tag > modes && thumb > tag && shutter > thumb && flip > shutter, 'the rows under the picture are out of order');
   assert.match(src, /\(\['photo', 'snippet'\] as const\)\.map/);
-  assert.match(src, /if \(mode === 'snippet'\) \{[\s\S]{0,400}stopOnUpRef\.current = true;/);
+  assert.match(src, /if \(pressMode === 'snippet'\) \{[\s\S]{0,400}stopOnUpRef\.current = true;/);
   // Tap-to-focus only where the camera reports it can; a double tap flips.
   assert.match(src, /if \(!canFocus \|\| !ready/);
   assert.match(src, /if \(!tagging && !exhausted\) flipCamera\(\);/);

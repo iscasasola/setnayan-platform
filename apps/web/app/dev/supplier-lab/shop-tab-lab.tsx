@@ -21,7 +21,9 @@ import { CoordLabBar } from './coord-lab-bar';
 import { STORE_LAB_STATES, StoreLab, type StoreLabState } from './store-lab';
 import { FALLBACK_REWARD_NAMES, type BadgeRewardFacts } from '@/lib/badge-rewards';
 import type { TrackerFacts } from '@/lib/shop-badges';
-import { shopBadgeShelf } from '@/lib/shop-badge-shelf';
+import { shopBadgeShelf, type ShelfInput } from '@/lib/shop-badge-shelf';
+import { awardsModel, type AwardsModel } from '@/lib/shop-awards';
+import { judgeVerifiedPartner } from '@/lib/shop-seals';
 import type { CollectionsInput } from '@/lib/supplier-collections';
 import type { PageSaved } from '@/lib/supplier-page-draft';
 import { eventAlbums, inspirationAlbums, serviceAlbums, type PortfolioGroups } from '@/lib/portfolio-groups';
@@ -96,12 +98,40 @@ export function labShelf(fail: boolean, none: boolean) {
   const counts: BadgeRewardFacts | null = fail
     ? null
     : none
-      ? { verified: true, completedEvents: 0, trustedReviews: 0, firstSourcedBooking: false, branchIds: ['hq'], serviceCards: 1, inspirationPhotos: 0, awards: [], bookedLoops: 0, completedBookings: 0, fiveStarReviews: 0, giftPoints: 0, trustedBy: 0 }
-      : { verified: true, completedEvents: 120, trustedReviews: 38, firstSourcedBooking: true, branchIds: ['hq'], serviceCards: 4, inspirationPhotos: 18, awards: [], bookedLoops: 3, completedBookings: 63, fiveStarReviews: 38, giftPoints: 820, trustedBy: 3 };
+      ? { verified: true, completedEvents: 0, trustedReviews: 0, firstSourcedBooking: false, branchIds: ['hq'], serviceCards: 1, inspirationPhotos: 0, awards: [], bookedLoops: 0, completedBookings: 0, fiveStarReviews: 0, giftPoints: 0, trustedBy: 0, invites: 0 }
+      : { verified: true, completedEvents: 120, trustedReviews: 38, firstSourcedBooking: true, branchIds: ['hq'], serviceCards: 4, inspirationPhotos: 18, awards: [], bookedLoops: 3, completedBookings: 63, fiveStarReviews: 38, giftPoints: 820, trustedBy: 3, invites: 0 };
   // 🏅 The approved shelf on lab counts — one Gold, one Silver, one Bronze, two not yet (or all unread on ?fail).
-  const tiles = fail ? null : shopBadgeShelf({ counts, verified: facts?.verified ?? null, granted: [], names: FALLBACK_REWARD_NAMES });
+  const input: ShelfInput | null = fail ? null : { counts, verified: facts?.verified ?? null, granted: [], names: FALLBACK_REWARD_NAMES };
+  const tiles = input ? shopBadgeShelf(input) : null;
 
-  return { facts, tiles };
+  return { facts, tiles, input };
+}
+
+/**
+ * 🏆 The lab shop's awards (Your awards · the Shop tab's Awards card) — the same model the page reads
+ * (`awardsModel`), on the lab shelf plus last year's Top 10 seal and six of Verified Partner's ten rules.
+ * null on ?fail (the read refused — "Couldn't load", never "0 earned").
+ */
+export function labAwards(fail: boolean, none: boolean): AwardsModel | null {
+  const { input } = labShelf(fail, none);
+  if (!input) return null;
+  const partner = judgeVerifiedPartner({
+    verified: true,
+    bookedTotalPhp: none ? 0 : 1_250_000,
+    findBookings: none ? 0 : 12,
+    websiteBookings: none ? 0 : 3,
+    qrImportBookings: 0,
+    bookingQrEvents: 0,
+    trustedAvgRating: none ? null : 4.8,
+    trustedReviewCount: none ? 0 : 38,
+    recommenders: none ? 0 : 2,
+    invites: null,
+  }).rules;
+  return awardsModel({
+    shelf: input,
+    seals: none ? [] : [{ seal: 'top10', award_year: 2025, awarded_at: '2025-12-18T04:00:00Z' }],
+    partner,
+  });
 }
 
 function shopLab(fail: boolean, none: boolean) {
@@ -146,6 +176,7 @@ function shopLab(fail: boolean, none: boolean) {
     websiteLive: !none,
     uploadFacts,
     fairWords: null,
+    awards: labAwards(fail, none),
   };
   return (
     <div className="min-h-screen bg-cream pb-40 text-ink" data-shop-tab-lab="">
@@ -262,5 +293,5 @@ function portfolioLab(fail: boolean, none: boolean) {
 export function ShopTabLab({ state, fail = false, none = false }: { state: ShopTabState; fail?: boolean; none?: boolean }) {
   if (state === 'shop-tab') return shopLab(fail, none);
   if (state === 'portfolio-tab') return portfolioLab(fail, none);
-  return <StoreLab state={state as StoreLabState} fail={fail} none={none} tiles={labShelf(fail, none).tiles} bar={bar} />;
+  return <StoreLab state={state as StoreLabState} fail={fail} none={none} tiles={labShelf(fail, none).tiles} awards={labAwards(fail, none)} bar={bar} />;
 }

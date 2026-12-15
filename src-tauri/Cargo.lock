@@ -3810,12 +3810,13 @@ dependencies = [
 
 [[package]]
 name = "setnayan-desktop"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "reqwest 0.12.28",
  "serde",
  "serde_json",
  "setnayan-encoder",
+ "setnayan-save-file",
  "tauri",
  "tauri-build",
  "tauri-plugin-oauth",
@@ -3840,6 +3841,13 @@ dependencies = [
  "tokio-rustls",
  "webpki-roots 0.26.11",
  "windows-sys 0.59.0",
+]
+
+[[package]]
+name = "setnayan-save-file"
+version = "0.0.1"
+dependencies = [
+ "base64 0.22.1",
 ]
 
 [[package]]

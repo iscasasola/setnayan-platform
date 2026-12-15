@@ -58,7 +58,8 @@ export function EventKindLine({ eventId, kind }: { eventId: string; kind: EventK
             const fd = new FormData();
             fd.set('event_id', eventId);
             fd.set('event_type_switch', key);
-            const res = await updateEventMatchCriteria(fd);
+            // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+            const res = await updateEventMatchCriteria(fd).catch(() => ({ ok: false as const, message: 'We couldn’t reach Setnayan — nothing changed. Check your connection and try again.' }));
             if (res.ok) {
               // The action revalidates the event's layout, so its answer already carries the new render.
               setMessage({ ok: true, text: 'Saved.' });

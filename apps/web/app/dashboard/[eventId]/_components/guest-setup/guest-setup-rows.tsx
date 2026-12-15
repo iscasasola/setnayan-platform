@@ -396,6 +396,9 @@ function OneLinkRow({ link }: { link: OneLink }) {
  * list → ONE confirm. Locked → the locked count and Unlock guest list. A refused press is said in the card.
  * The tag says whether the LIST is open, never "replies open": that is `replyWindow`'s answer (lib/reply-window.ts).
  */
+/** 📵 What a press says when its request never answered. */
+const UNHEARD = 'We couldn’t reach Setnayan — nothing changed. Check your connection and try again.';
+
 function LockCard({ eventId, view, facts }: { eventId: string; view: HeadcountView; facts: Array<[string, string]> }) {
   const { setGuestListFinalized } = useGuestActions();
   const [open, setOpen] = useState(false);
@@ -405,7 +408,8 @@ function LockCard({ eventId, view, facts }: { eventId: string; view: HeadcountVi
   const finalize = () =>
     start(async () => {
       setError(null);
-      const res = await setGuestListFinalized(eventId, true);
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+      const res = await setGuestListFinalized(eventId, true).catch(() => ({ ok: false as const, error: UNHEARD }));
       if (!res.ok) {
         setError(plainRefusal(res.error, 'Couldn’t lock the list. Try again.'));
         return;
@@ -417,7 +421,8 @@ function LockCard({ eventId, view, facts }: { eventId: string; view: HeadcountVi
   const reopen = () =>
     start(async () => {
       setError(null);
-      const res = await setGuestListFinalized(eventId, false);
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+      const res = await setGuestListFinalized(eventId, false).catch(() => ({ ok: false as const, error: UNHEARD }));
       if (!res.ok) {
         setError(plainRefusal(res.error, 'Couldn’t unlock the list. Try again.'));
         return;

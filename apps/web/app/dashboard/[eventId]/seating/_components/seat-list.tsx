@@ -85,7 +85,9 @@ export type SeatListGuest = {
   role?: string | null;
 };
 
-export type SeatListSeat = { tableId: string; seat: number; guest: SeatListGuest | null };
+/** One chair: its piece and index there (`seat`, what a write names), and its number on the whole table (`n`, from 1, in
+ *  walking order — the plan's ONE chair order, `unitChairs`): what every word here says. */
+export type SeatListSeat = { tableId: string; seat: number; n: number; guest: SeatListGuest | null };
 export type SeatListUnit = {
   key: string;
   label: string;
@@ -357,9 +359,9 @@ export function SeatList({
   };
 
   /* ── a row ─────────────────────────────────────────────────────────────────────────────────────────────────── */
-  const guestRow = (g: SeatListGuest, where: { tableId: string; seat: number; table: string } | null) => {
+  const guestRow = (g: SeatListGuest, where: { tableId: string; seat: number; n: number; table: string } | null) => {
     const picked = pickedId === g.id;
-    const meta = where ? `Seat ${formatCount(where.seat + 1)}${g.placed ? ` · ${g.placed}` : ''}` : 'No seat yet';
+    const meta = where ? `Seat ${formatCount(where.n)}${g.placed ? ` · ${g.placed}` : ''}` : 'No seat yet';
     const drop = where ? seatDropAttrs({ kind: 'seat', tableId: where.tableId, seat: where.seat, occupantId: g.id }) : {};
     const open = tap(() => onOpenGuest(g.id));
     const key = where ? `${where.tableId}:${where.seat}` : `u:${g.id}`;
@@ -379,7 +381,7 @@ export function SeatList({
           type="button"
           className={gs.ava}
           onClick={open}
-          aria-label={`${g.name}, ${where ? `${where.table}, seat ${where.seat + 1}` : 'no seat yet'}${g.placed ? `, ${g.placed}` : ''}`}
+          aria-label={`${g.name}, ${where ? `${where.table}, seat ${where.n}` : 'no seat yet'}${g.placed ? `, ${g.placed}` : ''}`}
           aria-pressed={picked}
         >
           {g.photo ? (
@@ -482,7 +484,7 @@ export function SeatList({
   const freeOf = (u: SeatListUnit) => u.seats.filter((x) => !x.guest);
   /** "Seats 5 to 10" · "Seat 7" · "Seats 2, 5 and 9". */
   const seatWords = (free: SeatListSeat[]): string => {
-    const n = free.map((x) => x.seat + 1);
+    const n = free.map((x) => x.n);
     if (n.length === 1) return `Seat ${formatCount(n[0]!)}`;
     const run = n.every((v, i) => i === 0 || v === n[i - 1]! + 1);
     if (run) return `Seats ${formatCount(n[0]!)} to ${formatCount(n[n.length - 1]!)}`;
@@ -656,7 +658,7 @@ export function SeatList({
         ) : null}
       </>,
       // While someone is picked ("Move"), the card is where they go: the table's next free seat.
-      pickedId ? (free ? `Move here — ${u.label}, seat ${free.seat + 1}` : `${u.label} is full`) : `${u.label}, ${seatTallyWords(u.seated, u.capacity, formatCount)} — open`,
+      pickedId ? (free ? `Move here — ${u.label}, seat ${free.n}` : `${u.label} is full`) : `${u.label}, ${seatTallyWords(u.seated, u.capacity, formatCount)} — open`,
       () => {
         /* 👆 While someone is picked, a press ANYWHERE on the card seats them at its next free chair — the lowest free
            seat; a full table says so and keeps the pick (owner 10 Dec 2026, *"i picked miguel cruz and then tapped
@@ -710,7 +712,7 @@ export function SeatList({
         {unit ? renaming(unit.key) : null}
         {unit ? (
           <>
-            {unit.seats.filter((x) => x.guest).map((x) => guestRow(x.guest!, { tableId: x.tableId, seat: x.seat, table: unit.label }))}
+            {unit.seats.filter((x) => x.guest).map((x) => guestRow(x.guest!, { tableId: x.tableId, seat: x.seat, n: x.n, table: unit.label }))}
             {(() => {
               const free = freeOf(unit);
               if (free.length === 0) return null;

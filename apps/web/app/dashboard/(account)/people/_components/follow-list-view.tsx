@@ -14,6 +14,9 @@ import { ActionButton } from '@/components/action-button';
 import { Badge } from '@/app/_components/badge';
 import { PEOPLE_SECTION_HEADING } from './people-roster-view';
 
+/** 📵 What a press says when its request never answered. */
+const unheard = () => ({ ok: false as const, error: 'We couldn’t reach Setnayan — nothing changed. Check your connection and try again.' });
+
 /**
  * follow-list-view.tsx — the Following and Followers views (owner 2026-09-28,
  * people-redesign.html frames D and E).
@@ -128,7 +131,8 @@ function FollowRowItem({ row, which }: { row: FollowRow; which: 'following' | 'f
   function set(follow: boolean) {
     setError(null);
     startTransition(async () => {
-      const res = await setFollowByPublicId({ publicId: row.publicId, follow });
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+      const res = await setFollowByPublicId({ publicId: row.publicId, follow }).catch(unheard);
       if (!res.ok) {
         setError(res.error);
         return;

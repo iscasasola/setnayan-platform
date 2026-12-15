@@ -185,6 +185,9 @@ export type TableGeometry = {
   /** 🪑 The serpentine's centre of curvature (centre-origin px): its outer chairs face away from it, its inner chairs
    *  towards it. Omitted for the simple shapes. Read by `chairBackDeg`. */
   curveCentre?: SeatSlot;
+  /** 🐍 Each chair's back, in the table's own degrees, where a joined serpentine lays its chairs along the whole curve
+   *  (`serpentineUnitSeats`): a chair may stand on the next piece's arc, so its back is not read off this piece's centre. */
+  seatBacks?: number[];
 };
 
 /**
@@ -218,6 +221,10 @@ export const TOP_DEPTH_PX = { banquet: 54, family_head: 64, sweetheart: 42 } as 
  */
 export function chairBackDeg(geo: TableGeometry, seat: SeatSlot): number {
   const deg = (r: number) => (r * 180) / Math.PI;
+  if (geo.seatBacks) {
+    const i = geo.seats.indexOf(seat);
+    if (i >= 0 && Number.isFinite(geo.seatBacks[i])) return geo.seatBacks[i]!;
+  }
   if (geo.hub.shape === 'round') return deg(Math.atan2(seat.y, seat.x));
   if (geo.curveCentre) {
     const c = geo.curveCentre;

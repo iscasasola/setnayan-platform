@@ -201,7 +201,7 @@ export function hostCameraPick(rows: readonly HostCameraRow[], userId: string): 
 
 /**
  * Was this capture added by hand? Anything added from a phone or laptop costs the camera price ×
- * PAPIC_UPLOAD_MULTIPLIER (owner 2026-10-26 — `papicCaptureCost`); a photo a camera TAKES costs the camera price.
+ * PAPIC_UPLOAD_MULTIPLIER (= 1 since the owner's 14 Dec 2026 ruling — `papicCaptureCost`); a photo a camera TAKES costs the camera price.
  *
  * 📷 A HOST'S LIVE SHOT COSTS 1× (owner 2026-11-22, "Make it 1." — specs DECISION_LOG "A HOST'S LIVE PHOTOS FROM THE
  * EVENT HUB CAMERA COST 1×"). Until then EVERY capture on a host camera's seat was priced as added by hand, because

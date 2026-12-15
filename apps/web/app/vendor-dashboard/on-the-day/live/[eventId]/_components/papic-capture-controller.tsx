@@ -1,9 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Camera, Check, Eye, Images, Lock, SwitchCamera, Trash2 } from 'lucide-react';
 import { usePapicCamera } from '@/lib/use-papic-camera';
+import { clipStopWait } from '@/lib/papic-snippet-take';
 import { newClientCaptureId } from '@/lib/papic-client-capture-id';
 import { papicUploader, saveShot } from '@/lib/papic-upload/browser';
 import { markShutter, markShutterReady } from '@/lib/papic-upload/shutter-timing';
@@ -90,6 +91,8 @@ export function PapicCaptureController({
   const [storageFull, setStorageFull] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [recording, setRecording] = useState(false);
+  // ⏱ A stop asked for before the clip has run MIN_CLIP_MS (3 s, owner 14 Dec 2026): it keeps recording to 3 s.
+  const [finishing, setFinishing] = useState(false);
 
   const cam = usePapicCamera({
     enabled: accepted,
@@ -220,7 +223,7 @@ export function PapicCaptureController({
     markShutterReady();
   }, [canPhoto, limitLine, grabFrame, save, flash]);
 
-  const stopClip = useCallback(() => {
+  const endClip = useCallback(() => {
     if (clipTimer.current) {
       clearTimeout(clipTimer.current);
       clipTimer.current = null;
@@ -229,6 +232,28 @@ export function PapicCaptureController({
     if (rec && rec.state !== 'inactive') rec.stop();
     recorderRef.current = null;
   }, []);
+
+  // ⏱ NO CLIP UNDER 3 SECONDS — the guest camera's rule (lib/papic-snippet-take.ts `clipStopWait`): a stop asked for
+  // sooner is never ignored and never cancels; the clip keeps recording ("Finishing…") and stops by itself at 3 s. The
+  // 10 s cap's timer is replaced by this one. Asked twice (a release, then the lost capture) it lands at the same time.
+  const stopClip = useCallback(() => {
+    const rec = recorderRef.current;
+    if (!rec || rec.state === 'inactive') {
+      endClip();
+      return;
+    }
+    const wait = clipStopWait(clipStartRef.current, Date.now());
+    if (wait > 0) {
+      if (clipTimer.current) clearTimeout(clipTimer.current);
+      setFinishing(true);
+      clipTimer.current = setTimeout(() => {
+        clipTimer.current = null;
+        if (recorderRef.current === rec) endClip();
+      }, wait);
+      return;
+    }
+    endClip();
+  }, [endClip]);
 
   const startClip = useCallback(() => {
     const stream = cam.streamRef.current;
@@ -249,19 +274,32 @@ export function PapicCaptureController({
       const blob = new Blob(chunksRef.current, { type: mime });
       const poster = await grabFrame();
       setRecording(false);
+      setFinishing(false);
       if (blob.size > 0) void save('clip', blob, poster, durationMs);
     };
     recorderRef.current = recorder;
     recorder.start();
     clipStartRef.current = Date.now();
+    setFinishing(false);
     setRecording(true);
     clipTimer.current = setTimeout(() => stopClip(), CLIP_MAX_MS);
   }, [cam.streamRef, canClip, grabFrame, save, stopClip]);
 
   // Gesture shutter: press-and-hold past HOLD_MS → clip (if allowed); a short
   // tap → photo. Mirrors the seat surface's pointer model.
-  const onShutterDown = useCallback(() => {
+  //
+  // 🖱 THE PRESS IS CAPTURED (QA walk, 15 Dec 2026): with a mouse, letting go OUTSIDE the shutter never reached it, so
+  // the clip kept recording to its 10 s cap. The shutter now holds the pointer from the press (touch already did), so
+  // the release lands here wherever it happens; a cancelled or lost press stops a clip too (never takes a photo).
+  const onShutterDown = useCallback((e: RPointerEvent<HTMLButtonElement>) => {
     if (blocked) return;
+    // A clip still finishing its 3 s: this press is not a new shot.
+    if (recorderRef.current) return;
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      /* unsupported — the plain pointerup still lands on the button */
+    }
     if (canClip) {
       holdTimer.current = setTimeout(() => {
         holdTimer.current = null;
@@ -278,13 +316,22 @@ export function PapicCaptureController({
       void takePhoto();
       return;
     }
-    if (recording) {
+    if (recorderRef.current) {
       stopClip();
       return;
     }
     // No hold armed (a plan without videos) → tap = photo.
     if (!canClip) void takePhoto();
-  }, [recording, canClip, takePhoto, stopClip]);
+  }, [canClip, takePhoto, stopClip]);
+
+  /** The press ended without a release on the shutter (cancelled, or its capture lost): no photo; a clip stops. */
+  const onShutterLost = useCallback(() => {
+    if (holdTimer.current) {
+      clearTimeout(holdTimer.current);
+      holdTimer.current = null;
+    }
+    if (recorderRef.current) stopClip();
+  }, [stopClip]);
 
   // ── Consent gate (RA 10173) — shown before the camera ever mounts ──────────
   if (!accepted) {
@@ -364,7 +411,7 @@ export function PapicCaptureController({
       </div>
       {recording ? (
         <div className={setTwo.camRec}>
-          <i aria-hidden className="animate-pulse" /> REC
+          <i aria-hidden className="animate-pulse" /> REC{finishing ? ' · Finishing…' : null}
         </div>
       ) : null}
       {toast ? (
@@ -394,13 +441,8 @@ export function PapicCaptureController({
             disabled={blocked || !cam.ready}
             onPointerDown={onShutterDown}
             onPointerUp={onShutterUp}
-            onPointerCancel={() => {
-              if (holdTimer.current) {
-                clearTimeout(holdTimer.current);
-                holdTimer.current = null;
-              }
-              if (recording) stopClip();
-            }}
+            onPointerCancel={onShutterLost}
+            onLostPointerCapture={onShutterLost}
             className={`${setTwo.shutter} ${recording ? setTwo.shutterRec : ''}`}
             data-papic-shutter=""
           >

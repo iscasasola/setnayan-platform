@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { Notice, NoticeSlot } from '@/app/_components/notices/notices';
 import { NOTICE_ACTION } from '@/app/_components/notices/notice-styles';
 import type { AwardItem } from '@/lib/award-queue';
-import { AWARD_NEWS_HREF, awardNews, type AwardNews } from '@/lib/badge-earned-news';
+import { awardNews, type AwardNews } from '@/lib/badge-earned-news';
 import { BADGE_ART_H, BADGE_ART_W } from '@/lib/shop-badge-shelf';
 import { verifiedV84Svg } from '@/lib/verified-v84-art';
 import { GiftMoments } from '@/app/_components/gift-moment/gift-moments';
@@ -102,7 +102,7 @@ export function BadgeEarnedLine({
           detail={news.n.detail}
           actions={
             <>
-              <Link href={AWARD_NEWS_HREF} className={NOTICE_ACTION} data-badge-earned-see="">
+              <Link href={news.n.href} className={NOTICE_ACTION} data-badge-earned-see="">
                 See it
               </Link>
               {news.n.key === 'verified' ? (

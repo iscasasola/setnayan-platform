@@ -33,6 +33,9 @@ import { ClaimAccessCard } from '@/app/dashboard/[eventId]/access-requests/_comp
 import type { ClaimAccessAsk } from '@/lib/claim-access-asks';
 import { StayForm } from '@/app/_components/stay-form';
 
+/** 📵 What a press says when its request never answered. */
+const unheard = () => ({ ok: false as const, error: 'We couldn’t reach Setnayan — nothing changed. Check your connection and try again.' });
+
 /**
  * people-with-access.tsx — Event Details › PEOPLE WITH ACCESS (owner
  * 2026-10-03): one row per person who can open this event — co-hosts, the
@@ -153,7 +156,8 @@ function AreaPicks({
     setError(null);
     const moderatorId = row.moderatorId;
     startTransition(async () => {
-      const res = await setDelegateArea(eventId, moderatorId, cell.area, next);
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+      const res = await setDelegateArea(eventId, moderatorId, cell.area, next).catch(unheard);
       if (!res.ok) {
         setShown((s) => ({ ...s, [cell.area]: before as AreaChoice }));
         setError(res.error);
@@ -220,7 +224,8 @@ function CoordinatorSwitch({ eventId, row, readOnly }: { eventId: string; row: P
     setError(null);
     startTransition(async () => {
       for (const w of coordinatorSwitchWrites(cells, next)) {
-        const res = await setDelegateArea(eventId, moderatorId, w.area, w.choice);
+        // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+        const res = await setDelegateArea(eventId, moderatorId, w.area, w.choice).catch(unheard);
         if (!res.ok) {
           setOn(!next);
           setError(res.error);
@@ -286,7 +291,8 @@ function AccessPick({ eventId, row }: { eventId: string; row: PersonRow }) {
     setError(null);
     startTransition(async () => {
       // ⚡ A landed change revalidates the page, so the answer carries the redraw; a refusal puts the pick back and says why.
-      const res = await setGuestAccess(eventId, guestId, next);
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+      const res = await setGuestAccess(eventId, guestId, next).catch(unheard);
       if (!res.ok) {
         setLevel(before);
         setError(res.error);
@@ -368,7 +374,8 @@ function AddPerson({ eventId, addable }: { eventId: string; addable: { guestId: 
     startTransition(async () => {
       // A new person starts as a limited helper — View on every area — and the
       // host raises what they need, area by area, on the row that appears.
-      const res = await setGuestAccess(eventId, guestId, 'limited_helper');
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+      const res = await setGuestAccess(eventId, guestId, 'limited_helper').catch(unheard);
       if (!res.ok) setError(res.error);
     });
   };

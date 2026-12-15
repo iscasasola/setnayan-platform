@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import {
   STORE_LABEL,
   secretFields,
@@ -21,12 +22,14 @@ import { updateVercelSecret, updateDbSecret, clearDbSecret, markRotated } from '
 // it), so the board reads as a scannable list of alarms with the full runbook one tap away.
 
 /** The status chip's tone — the edge of the drawing's `secTone`: red = needs you, amber = coming up. */
+const DANGER_TONE = 'bg-[rgb(var(--color-danger)/0.12)] text-[rgb(var(--color-danger))]';
 const STATUS_TONE: Record<SecretStatus, string> = {
   ok: 'bg-[rgb(var(--color-ok)/0.12)] text-[rgb(var(--color-ok))]',
   'due-soon': 'bg-[rgb(var(--color-warn)/0.14)] text-[rgb(var(--color-warn))]',
-  overdue: 'bg-[rgb(var(--color-danger)/0.12)] text-[rgb(var(--color-danger))]',
+  overdue: DANGER_TONE,
   manual: 'bg-ink/[0.06] text-[color:var(--m-slate-2)]',
-  unknown: 'bg-[rgb(var(--color-danger)/0.12)] text-[rgb(var(--color-danger))]',
+  unknown: DANGER_TONE,
+  failed: DANGER_TONE,
 };
 
 /** T19 look on a pending-aware submit (`SubmitButton`) — the class names the `ActionButton` writes. */
@@ -40,7 +43,10 @@ export function SecretRow({
   ageLabel,
   vercelWritable,
   configured,
+  guide,
 }: {
+  /** The row's full docs/maintenance guide, drawn under its short steps (Maintenance, 13 Dec 2026). */
+  guide?: ReactNode;
   def: SecretDef;
   status: SecretStatus;
   ageLabel: string;
@@ -95,6 +101,8 @@ export function SecretRow({
               <li key={step}>{step}</li>
             ))}
           </ol>
+
+          {guide}
 
           <p>
             <a

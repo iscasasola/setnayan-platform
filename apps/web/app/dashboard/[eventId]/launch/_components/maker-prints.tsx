@@ -24,6 +24,8 @@ import {
 } from '@/lib/print-pieces';
 import type { SeatingFold } from '@/lib/print-pieces';
 import { freePrints, type FreePrint } from '@/lib/free-prints';
+import { SHARE_PDF_DOCUMENT_PAPERS, SHARE_PDF_PAPERS } from '@/lib/share-pdf-papers';
+import { BLANK_SEATING_NAMES_WORDS } from '@/lib/print-blank-seating-words';
 import { detailsItemHref } from '@/lib/maker-details-items';
 import { PaidMark } from '@/app/_components/paid-mark';
 import { makerProMark, paidMarkLabel } from '@/lib/paid-mark';
@@ -742,8 +744,25 @@ function studioFreeEditor(eventId: string, slug: string | null, fp: FreePrint, i
     );
   }
   const first = fp.saves[0]!;
+  /* ✍ The blank seating sheet (owner 14 Dec 2026): its Names (Blank lines · With names so far) and Paper (A4 · Letter · Long bond) on
+     its slide, beside Fold ▾'s place on Table signs & place cards — the picture and the Download follow the pick (never saved). */
+  const blank =
+    fp.key === 'blank-seating' ? (
+      <StudioTool
+        part="blank"
+        item={fp.key}
+        blank={{
+          eventId,
+          route: `/dashboard/${e}/seating/print`,
+          papers: SHARE_PDF_DOCUMENT_PAPERS.map((k) => ({ key: k, label: SHARE_PDF_PAPERS[k].label, short: k === 'a4' ? 'A4' : k === 'letter' ? 'Letter' : 'Long bond', aspect: SHARE_PDF_PAPERS[k].w / SHARE_PDF_PAPERS[k].h })),
+          file: first.file,
+          words: BLANK_SEATING_NAMES_WORDS,
+        }}
+      />
+    ) : null;
   return (
     <div className="flex flex-col gap-1" data-free-print-saves={fp.key} data-print-studio="">
+      {blank}
       {/* 🖼 Its name and its picture — the route's own page 1, at its paper's shape (owner 2026-10-14); the blurb is the row's small line. */}
       <StudioTool part="print-head" name={fp.label} line={fp.paper} picker={null} paper={paper} tip={fp.blurb} />
       <StudioTool part="piece-download" item={fp.key} name={fp.label} href={first.href} file={first.file} />

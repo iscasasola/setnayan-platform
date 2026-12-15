@@ -8,7 +8,10 @@ import { GUEST_NAMES_NOT_GIVEN, NAMES_NOT_SHOWN_CELL, guestNamesWithheld } from 
 import { fetchEventViewer } from '@/lib/event-viewer.server';
 import { fetchGuestsByEventMeasured, guestPrintName, type GuestRow } from '@/lib/guests';
 import { readNoSeatGuestIds } from '@/lib/guest-chapter-invites';
-import { fetchAssignments, fetchTables } from '@/lib/seating';
+import { fetchAssignments, fetchFloorPlanMeasured, fetchTables, roomBoxM } from '@/lib/seating';
+import { blankSeatingCounts, blankSeatingRoom, blankSeatingUnits, layoutBlankSeatingSheet, BLANK_SEATING_NAME } from '@/lib/print-blank-seating';
+import { seatPlanPrintModel } from '@/lib/seat-plan-print';
+import { SHARE_PDF_DOCUMENT_PAPERS, sharePdfPaper, sheetPoints, type SharePdfNamedPaper } from '@/lib/share-pdf-papers';
 import { withDisplayNames } from '@/lib/table-auto-name';
 import { readTableNameGroups, shownNamesFrom } from '@/lib/table-auto-name.server';
 import { publicEventUrl, resolveEventOwnerSlug } from '@/lib/public-event-url';
@@ -47,6 +50,11 @@ export const dynamic = 'force-dynamic';
 /* ⏱ 300 s, the shipped big-file route's ceiling (`/api/guest/pass-card/all`): a print file is drawn whole, then streamed
    (`lib/stream-file.ts`) — a buffered body over 4.5 MB is refused by Vercel (live fault 2026-10-17). */
 export const maxDuration = 300;
+
+/** ✍ The blank seating sheet's paper, in the sheet's own words ("6 A4 pages", "6 Long bond pages"). */
+const BLANK_SHEET_PAPER_WORD: Record<SharePdfNamedPaper, string> = { a4: 'A4', letter: 'Letter', long: 'Long bond', a3: 'A3', a2: 'A2', a1: 'A1', a0: 'A0' };
+/** ✍ Said when the seat plan could not be read — nothing is made, never a blank-looking sheet. */
+const BLANK_SHEET_UNREAD_WORDS = "We couldn't read your seat plan just now, so nothing was made. Nothing has been lost — try again in a moment.";
 
 const GUEST_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** The one card's guest, as a file word — `place-card-bea-santillan.pdf`. */
@@ -110,6 +118,92 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
   // the pack's QR work below runs for it. Same seat plan, same grouping
   // (`seatingUnits`), same name the place card prints. lib/print-entrance-chart.ts.
   const params = new URL(req.url).searchParams;
+
+  // ── ✍ THE BLANK SEATING SHEET (owner 14 Dec 2026, *"is there a way to print the seatplan with blanks so i can list it?"*;
+  // drawing build-sessions/2026-12-15-blank-seating-sheet): `?sheet=blank&names=0|1&paper=a4|letter|long&format=pdf|preview&page=N`.
+  // Page 1 the room, then a box per table with a numbered line per chair (lib/print-blank-seating.ts). The lines are the seat
+  // plan's own roster (`seatPlanPrintModel`); `names=1` prints the names seated so far — never for a helper not given the guest
+  // list (`guestNamesWithheld`: Blank lines only, and the sheet says why). Free for every event, Plain only. A refused read is
+  // said in words (503), never a blank-looking sheet.
+  if (params.get('sheet') === 'blank') {
+    const wantNames = params.get('names') === '1';
+    const paperKey = sharePdfPaper(params.get('paper'), SHARE_PDF_DOCUMENT_PAPERS) as SharePdfNamedPaper;
+    let read;
+    try {
+      read = await Promise.all([
+        fetchTables(supabase, eventId),
+        fetchAssignments(supabase, eventId),
+        // The guest list is read only for "With names so far" — a blank sheet needs no names.
+        wantNames ? fetchGuestsByEventMeasured(supabase, eventId) : Promise.resolve(null),
+        readTableNameGroups(supabase, eventId),
+        fetchFloorPlanMeasured(supabase, eventId),
+        fetchEventViewer(supabase, eventId, user.id),
+      ]);
+    } catch {
+      return new NextResponse(BLANK_SHEET_UNREAD_WORDS, { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
+    }
+    const [bTablesRead, bAssignments, bGuestsRead, bNameGroups, bFloor, bViewer] = read;
+    if (!bFloor.measured) return new NextResponse(BLANK_SHEET_UNREAD_WORDS, { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
+    // 🔌 A refused guest read is never a "names so far" sheet of nobody (audit #14).
+    if (bGuestsRead && !bGuestsRead.measured) return guestListUnreadResponse();
+    const bTables = withDisplayNames(bTablesRead, shownNamesFrom(bNameGroups, bTablesRead, bAssignments));
+    // 🙈 A helper the host did not give the guest list: Blank lines only, whatever was asked, and one line saying why.
+    const bWithheld = guestNamesWithheld(bViewer);
+    const names = wantNames && !bWithheld;
+    const model = seatPlanPrintModel({
+      tables: bTables,
+      assignments: bAssignments,
+      guests: names && bGuestsRead ? bGuestsRead.rows.map((g) => ({ guest_id: g.guest_id, name: guestPrintName(g), role: g.role, rsvp_status: g.rsvp_status })) : [],
+      coupleRoles: new Set<string>(),
+      // 🪑 The room, so a serpentine's lines run end to end in walking order (`unitChairs`) — the same chair 1 the room marks.
+      room: roomBoxM(bFloor.plan),
+    });
+    const units = blankSeatingUnits(model, bTables, names);
+    const untitledSheet = ((event as { event_type?: string | null }).event_type ?? 'wedding') === 'wedding' ? 'Our Wedding' : 'Our Event';
+    const sheetTitle = event.monogram_text || event.display_name || untitledSheet;
+    const docs = layoutBlankSeatingSheet({
+      title: sheetTitle,
+      dateLabel: registryDate(event.event_date as string | null),
+      paper: sheetPoints(paperKey),
+      units,
+      names,
+      namesWithheld: bWithheld && wantNames,
+      room: bTables.length ? blankSeatingRoom({ tables: bTables, floorPlan: bFloor.plan, model }) : null,
+    });
+    const counts = blankSeatingCounts(units);
+    if (params.get('format') === 'preview') {
+      /* 📄 `?page=N` and the paper beside the picture (Studio › Prints, owner 2026-10-14): its own numbers, never a guess. */
+      const page = previewPage(params, docs.length);
+      return new NextResponse(renderPrintSvg(docs[page - 1]!, {}), {
+        status: 200,
+        headers: {
+          'Content-Type': 'image/svg+xml; charset=utf-8',
+          'Cache-Control': 'private, max-age=60',
+          ...printPaperHeader({
+            pages: docs.length,
+            page,
+            how: PAPER_HOW.blankSheet(docs.length, BLANK_SHEET_PAPER_WORD[paperKey], counts.boxes, counts.lines, names ? counts.named : null),
+            empty: bTables.length === 0 ? 'tables' : null,
+          }),
+        },
+      });
+    }
+    const bytes = await renderPrintPdf(docs, {}, {
+      mode: 'plain',
+      title: `${sheetTitle} — ${BLANK_SEATING_NAME.toLowerCase()}`,
+      subject: `${BLANK_SHEET_PAPER_WORD[paperKey]} · ${formatCount(counts.boxes)} tables · ${formatCount(counts.lines)} lines${bWithheld && wantNames ? ` · ${GUEST_NAMES_NOT_GIVEN}` : ''}`,
+    });
+    /* 📤 Streamed — the same bytes, no Content-Length (`lib/stream-file.ts`). */
+    return new NextResponse(bytesStream(bytes), {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/pdf',
+        'Content-Disposition': `attachment; filename="${printFileName(event.slug, 'blank-seating-sheet')}"`,
+        'Cache-Control': 'no-store',
+      },
+    });
+  }
+
   const chart = parseChartLayout(params.get('chart'));
   if (chart) {
     const size = parseChartSize(params.get('size'));

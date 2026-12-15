@@ -79,6 +79,7 @@ import { nameStyleOfPrintDetails, ticketName, type NameStyle } from '@/lib/name-
 import { displayPersonName } from '@/lib/person-name-case';
 import { isPlaceholderSeat } from '@/lib/extra-seats';
 import { seatNumberWords } from '@/lib/table-words';
+import { readChairNumbering } from '@/lib/chair-numbers.server';
 
 /**
  * lib/print-set.server.ts — everything a print piece needs, read ONCE.
@@ -1197,14 +1198,17 @@ export async function loadGuestPasses(
   // GAINS THE SEAT ON THE DAY") — the ticket's half of the one seat rule
   // (`ticketShowsTable`), never the couple's "show early" switch.
   if (await guestsMaySeeSeatsFor(admin, eventId, { ticket: true })) {
-    const [{ data: seats }, { data: tables }] = await Promise.all([
+    const [{ data: seats }, { data: tables }, chairs] = await Promise.all([
       admin.from('event_seat_assignments').select('guest_id, table_id, seat_number').eq('event_id', eventId),
       // 🪑 The name each table SHOWS (the ONE reader, `tableDisplayNames` — lib/table-auto-name.ts).
       shownTableRows(admin, eventId),
+      // 🪑 The chair's number on its whole table, in walking order (`readChairNumbering`); a refused read prints none.
+      readChairNumbering(admin, eventId),
     ]);
     const label = new Map(((tables ?? []) as Array<{ table_id: string; table_label: string | null }>).map((t) => [t.table_id, t.table_label]));
     for (const s of (seats ?? []) as Array<{ guest_id: string; table_id: string; seat_number: number | null }>) {
-      if (s.seat_number != null) seatNumberOf.set(s.guest_id, seatNumberWords(s.seat_number));
+      const chair = chairs?.of(s.table_id, s.seat_number) ?? null;
+      if (chair !== null) seatNumberOf.set(s.guest_id, seatNumberWords(chair));
       const l = label.get(s.table_id);
       if (l) seatOf.set(s.guest_id, /^\d+$/.test(l) ? `Table ${l}` : l);
     }

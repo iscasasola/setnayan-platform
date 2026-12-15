@@ -17,6 +17,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useState, useTransition } from 'react';
+import { notThrough } from '@/lib/not-through';
 import { Plus, RefreshCw } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { Badge } from '@/app/_components/badge';
@@ -78,7 +79,7 @@ export function RequestsInbox({ eventId, initialRows, side }: Props) {
     if (!body) return;
     setError(null);
     startTransition(async () => {
-      const res = await submitDayRequest(eventId, body);
+      const res = await submitDayRequest(eventId, body).catch(notThrough);
       if (!res.ok) {
         setError(res.error ?? 'Could not save that.');
         return;
@@ -97,7 +98,7 @@ export function RequestsInbox({ eventId, initialRows, side }: Props) {
       prev.map((r) => (r.request_id === row.request_id ? { ...r, status: target } : r)),
     );
     startTransition(async () => {
-      const res = await setDayRequestStatus(eventId, row.request_id, target);
+      const res = await setDayRequestStatus(eventId, row.request_id, target).catch(notThrough);
       if (!res.ok) {
         setError(res.error ?? 'Could not update that item.');
         setRows((prev) =>

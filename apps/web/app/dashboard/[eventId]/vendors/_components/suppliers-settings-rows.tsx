@@ -112,7 +112,8 @@ function CostsRow({ eventId, costs }: { eventId: string; costs: SuppliersSetting
     // The stored date rides along unchanged — the writer saves both columns (`lib/pax-settings-form.ts`).
     fd.set('guest_list_edit_deadline', costs.deadline ?? '');
     start(async () => {
-      const res = await updatePaxSettings(fd);
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+      const res = await updatePaxSettings(fd).catch(() => ({ ok: false as const, message: 'We couldn’t reach Setnayan — nothing changed. Check your connection and try again.' }));
       if (!res.ok) {
         setMode(before);
         setErr(res.message);
@@ -158,7 +159,8 @@ function PhotosRow({ eventId, supplier, first }: { eventId: string; supplier: { 
           setHidden(next);
           setErr(null);
           start(async () => {
-            const res = await setVendorCapturesHiddenHere(eventId, supplier.vendorRowId, next);
+            // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+            const res = await setVendorCapturesHiddenHere(eventId, supplier.vendorRowId, next).catch(() => ({ ok: false as const, message: 'We couldn’t reach Setnayan — nothing changed. Check your connection and try again.' }));
             if (!res.ok) {
               setHidden(!next);
               setErr(res.message);

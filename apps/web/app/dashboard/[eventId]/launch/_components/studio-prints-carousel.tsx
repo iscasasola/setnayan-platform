@@ -32,8 +32,9 @@ import { studioPrintsPieces, type StudioPrintsPiece } from '@/lib/studio-details
 import type { DetailsItemGroup, DetailsItemKey } from '@/lib/maker-details-items';
 import { DetailsSelectContext } from './details-go';
 import { chartHeadLine } from '@/lib/print-head-line';
-import { chartAddresses, useChartPick, usePaper, type StudioPaper, type StudioPaperDoor } from './print-paper';
-import { usePrintSave, type PrintSaveState } from './print-save-button';
+import { blankAddresses, blankPickFor, chartAddresses, useBlankPick, useChartPick, usePaper, type StudioPaper, type StudioPaperDoor } from './print-paper';
+import { PillSelector } from '@/app/_components/pill-selector';
+import { savedWords, usePrintSave, type PrintSaveState } from './print-save-button';
 import { usePassLookPick } from './pass-card-design-picker';
 import { SeatingFoldPick, VipTablesLine } from './seating-fold-pick';
 import { DEFAULT_PASS_CARD_DESIGN, PASS_CARD_DESIGNS, PASS_CARD_DESIGN_LABEL, PASS_CARD_WORDS, type PassCardDesign } from '@/lib/pass-card';
@@ -390,6 +391,8 @@ function groupsOf(pieces: readonly StudioPrintsPiece[]): Array<[string, StudioPr
 
 /** A plain print's file — its one Download, or (Colours ▾ · File ▾) the file picked, or the chart's for its pick. */
 function plainFile(slide: PrintSlide, choices: Record<string, string>, item: string): { href: string; file: string } | null {
+  /* ✍ The blank seating sheet: the file for the Names and Paper picked, read at the press. */
+  if (slide.blank) return { href: blankAddresses(slide.blank.route, blankPickFor(slide.blank.eventId)).pdf, file: slide.blank.file };
   if (slide.choice) {
     const o = slide.choice.options.find((c) => c.key === choices[item]) ?? slide.choice.options[0];
     return o ? { href: o.href, file: o.file } : null;
@@ -403,9 +406,15 @@ function plainFile(slide: PrintSlide, choices: Record<string, string>, item: str
 function useSlideSrc(slide: PrintSlide | undefined, guest: PrintGuest | null, ticketLook: PassCardDesign | null = null): { src: string | null; aspect: number } {
   const chart = slide?.chart;
   const [pick] = useChartPick(chart?.eventId ?? '', { layout: 'table', size: chart?.defaultSize ?? '' });
+  const [blankPick] = useBlankPick(slide?.blank?.eventId ?? '');
   if (chart) {
     const spec = chart.sizes.find((s) => s.key === pick.size) ?? chart.sizes[0]!;
     return { src: chartAddresses(chart.route, pick, chart.defaultSize).preview, aspect: spec.aspect };
+  }
+  /* ✍ The blank seating sheet: the picture for the Names and Paper picked, at that paper's shape. */
+  if (slide?.blank) {
+    const b = slide.blank;
+    return { src: blankAddresses(b.route, blankPick).preview, aspect: (b.papers.find((x) => x.key === blankPick.paper) ?? b.papers[0])?.aspect ?? 0.7 };
   }
   const paper = slide?.paper;
   if (!paper) return { src: null, aspect: 0.7 };
@@ -711,7 +720,7 @@ function Under({
         </span>
       </div>
       <p data-prints-spec="" className="max-w-full truncate text-center text-[12.5px] text-ink/65">
-        {slide.chart ? <ChartSpec chart={slide.chart} /> : specLine(slide)}
+        {slide.chart ? <ChartSpec chart={slide.chart} /> : slide.blank ? <BlankSpec blank={slide.blank} /> : specLine(slide)}
       </p>
       {/* 👑 The VIP line (drawing "VIP tables … print in the premium style ⓘ") — only on Table signs & place cards. */}
       {slide.fold ? <VipTablesLine fold={slide.fold} /> : null}
@@ -730,6 +739,13 @@ function ChartSpec({ chart }: { chart: NonNullable<PrintSlide['chart']> }) {
   const [pick] = useChartPick(chart.eventId, { layout: 'table', size: chart.defaultSize });
   const spec = chart.sizes.find((s) => s.key === pick.size) ?? chart.sizes[0]!;
   return <>{chartHeadLine(spec)}</>;
+}
+
+/** ✍ The blank seating sheet's spec line — the paper and the names picked ("Long bond · Blank lines"). */
+function BlankSpec({ blank }: { blank: NonNullable<PrintSlide['blank']> }) {
+  const [pick] = useBlankPick(blank.eventId);
+  const paper = blank.papers.find((p) => p.key === pick.paper) ?? blank.papers[0];
+  return <>{`${paper?.short ?? ''} · ${pick.names ? blank.words.names : blank.words.blank}`}</>;
 }
 
 /** "Changed since you printed" applies to this piece (this browser saved it, and its inputs moved on). */
@@ -800,6 +816,11 @@ function choiceControls(p: ToolsProps, look: 'pill' | 'row'): Array<{ key: strin
     });
   }
   if (slide.chart) out.push(...chartControls(slide.chart, cls, look));
+  /* ✍ The blank seating sheet: Names (a two-way PillSelector, where Fold ▾ sits on the pack) and Paper ▾ — the picture redraws on each pick. */
+  if (slide.blank) {
+    out.push({ key: 'names', name: 'Names', node: <BlankNamesPick blank={slide.blank} /> });
+    out.push({ key: 'paper', name: 'Paper', node: <BlankPaperPick blank={slide.blank} className={cls} /> });
+  }
   // 🏕 Table signs & place cards: Fold ▾ Flat · Tent (owner 5 Dec 2026) — kept for the event, the picture redraws.
   if (slide.fold) out.push({ key: 'fold', name: 'Fold', node: <SeatingFoldPick fold={slide.fold} className={cls} labelled={look === 'pill'} /> });
   if (slide.size) {
@@ -944,6 +965,45 @@ function ChartSizePick({ chart, className }: { chart: NonNullable<PrintSlide['ch
   );
 }
 
+/** ✍ Names — Blank lines · With names so far (drawing board-1: the two-way choice is a PillSelector). Not saved: it rides the address. */
+function BlankNamesPick({ blank }: { blank: NonNullable<PrintSlide['blank']> }) {
+  const [pick, setPick] = useBlankPick(blank.eventId);
+  return (
+    <PillSelector
+      label="Names"
+      value={pick.names ? 'names' : 'blank'}
+      options={[
+        { key: 'blank', label: blank.words.blank },
+        { key: 'names', label: blank.words.names },
+      ]}
+      onPick={(k) => setPick({ ...pick, names: k === 'names' })}
+      grow={false}
+      data="blank-names"
+    />
+  );
+}
+/** ✍ Paper ▾ — A4 · Letter (short bond) · Long bond, the Share documents' own list (`SHARE_PDF_DOCUMENT_PAPERS`). */
+function BlankPaperPick({ blank, className }: { blank: NonNullable<PrintSlide['blank']>; className: string }) {
+  const [pick, setPick] = useBlankPick(blank.eventId);
+  const paper = blank.papers.find((p) => p.key === pick.paper) ?? blank.papers[0];
+  return (
+    <PickMenu
+      label="Paper"
+      value={pick.paper}
+      options={blank.papers.map((p) => ({ key: p.key, label: p.label }))}
+      onPick={(k) => setPick({ ...pick, paper: k })}
+      dataAttr="data-blank-paper-picker"
+      className={className}
+      trigger={
+        <>
+          <span className="min-w-0 truncate">{paper?.short ?? ''}</span>
+          {CARET}
+        </>
+      }
+    />
+  );
+}
+
 /** The words a Download wears for its save's state — the shipped save button's own. */
 function saveWord(state: PrintSaveState, idle: string): string {
   return state.k === 'working' ? 'Preparing…' : state.k === 'ready' ? 'Tap to save' : idle;
@@ -964,7 +1024,7 @@ function SaveSaid({ state }: { state: PrintSaveState }) {
   if (state.k === 'saved')
     return (
       <span role="status" data-prints-save-said="saved" className="block text-xs text-ink/60">
-        {state.via === 'share' ? 'Saved.' : 'Sent to your downloads.'}
+        {savedWords(state.via)}
       </span>
     );
   return null;

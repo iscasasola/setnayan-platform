@@ -33,7 +33,7 @@ export async function PhoneUploadsChoice({ eventId }: { eventId: string }) {
         <div className="px-5 py-4">
           <InfoTip labelAs="p" label="A guest can add photos they took on from their own phone." labelNode={<>A guest can add photos they took on {day} from their own phone.</>} labelClassName="text-sm text-ink/70" className="mb-4" align="start">
             Each one uses {per} from your pot, the same
-            as a photo you add yourself.
+            as a camera shot or a photo you add yourself.
           </InfoTip>
           {setting === null ? (
             <p className="text-sm text-danger-700" role="alert">

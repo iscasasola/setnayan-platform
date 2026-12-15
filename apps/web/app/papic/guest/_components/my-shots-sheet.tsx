@@ -27,6 +27,7 @@ import { formatCount } from '@/lib/format-number';
 import { useModalA11y } from '@/lib/use-modal-a11y';
 import type { UploaderSnapshot } from '@/lib/papic-upload/replayer';
 import { OverlayBackdrop } from '@/app/_components/overlay-backdrop';
+import { SaveToPhotos } from './save-to-photos';
 
 export type MyShot = {
   id: string;
@@ -221,6 +222,7 @@ export function MyShotsSheet({
   shots: given,
   earlierUnread = false,
   eventId,
+  eventName,
   onAddFromPhone,
   sub,
 }: {
@@ -230,6 +232,8 @@ export function MyShotsSheet({
   /** 🔌 A4-61: the earlier shots could not be read — never drawn as "none yet". */
   earlierUnread?: boolean;
   eventId: string;
+  /** The event's name — the word in each saved file's name (`setnayan-<event>-<n>.jpg`). */
+  eventName?: string;
   /**
    * 📲 "Add from your phone" (guest upload v2, approved 2026-11-13) — the one button in this sheet's head. Null when
    * this guest has no camera of their own to add with (no owner tag), and the button is not drawn.
@@ -323,17 +327,21 @@ export function MyShotsSheet({
 
         <UploadHeader />
 
-        {onAddFromPhone ? (
+        {onAddFromPhone || n > 0 ? (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 pb-3">
-            <button
-              type="button"
-              onClick={onAddFromPhone}
-              data-add-from-phone-door=""
-              className="inline-flex min-h-11 items-center gap-2 rounded-full bg-raised px-4 text-sn-base font-semibold text-ink"
-            >
-              <ImagePlus aria-hidden className="h-4 w-4" strokeWidth={1.9} />
-              Add from your phone
-            </button>
+            {/* 📲 Save to Photos (owner 14 Dec 2026): every shot on this sheet, to the phone's camera roll in one tap. */}
+            <SaveToPhotos open={open} shots={shots} eventId={eventId} eventName={eventName} />
+            {onAddFromPhone ? (
+              <button
+                type="button"
+                onClick={onAddFromPhone}
+                data-add-from-phone-door=""
+                className="inline-flex min-h-11 items-center gap-2 rounded-full bg-raised px-4 text-sn-base font-semibold text-ink"
+              >
+                <ImagePlus aria-hidden className="h-4 w-4" strokeWidth={1.9} />
+                Add from your phone
+              </button>
+            ) : null}
           </div>
         ) : null}
 

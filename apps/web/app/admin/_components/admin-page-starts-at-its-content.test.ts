@@ -334,7 +334,7 @@ const PORTED: Array<{ file: string; namesItself: string }> = [
   },
   { file: 'help/page.tsx', namesItself: 'title="Messages"' },
   { file: 'integrations/page.tsx', namesItself: 'title="Integrations"' },
-  { file: 'secrets/page.tsx', namesItself: 'title="Secrets & rotation"' },
+  { file: 'secrets/page.tsx', namesItself: 'title="Maintenance"' },
   // ── PR 4/4 · the judgement queues ───────────────────────────────────────
   { file: 'chat-flags/page.tsx', namesItself: 'title="Chat contact flags"' },
   { file: 'integrity-watch/page.tsx', namesItself: 'title="Integrity watch"' },

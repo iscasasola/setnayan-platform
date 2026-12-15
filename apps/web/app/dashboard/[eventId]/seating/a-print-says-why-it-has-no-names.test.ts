@@ -251,6 +251,28 @@ test('3 · a helper given the seat plan alone downloads a pack, a chart and a ca
   assert.doesNotMatch(decodeURIComponent(sheetPicture.paper ?? ''), /"empty":"yes"/, 'the caterer’s paper says "Nobody has said yes yet" to a helper');
 });
 
+test('3 · ✍ the blank seating sheet: a helper asking for names gets Blank lines and the reason; the couple get their names', async () => {
+  asHelper();
+  state.guestRows = ROWS; // even if a read let the names through
+  for (const format of ['pdf', 'preview']) {
+    const r = await call('print', `?sheet=blank&names=1&format=${format}`);
+    assert.equal(r.status, 200, r.body);
+    assert.ok(says(state.docs, GUEST_NAMES_NOT_GIVEN), `the helper’s blank sheet (${format}) does not say why it has no names`);
+    assert.ok(!says(state.docs, 'Ana Abad') && !says(state.docs, 'Cora Cruz'), `a name printed on the helper’s blank sheet (${format})`);
+    assert.ok(format === 'preview' || (says(state.docs, 'Sampaguita') && says(state.docs, 'Ilang-Ilang')), 'the helper’s sheet lost its tables — the seat plan WAS given');
+  }
+  // Blank lines (the default) say nothing about names at all — it was never asked for them.
+  await call('print', '?sheet=blank&format=pdf');
+  assert.ok(!says(state.docs, GUEST_NAMES_NOT_GIVEN), 'a blank sheet that asked for no names tells the helper about names');
+  asCouple();
+  const named = await call('print', '?sheet=blank&names=1&format=pdf');
+  assert.equal(named.status, 200, named.body);
+  assert.ok(says(state.docs, 'Ana Abad') && says(state.docs, 'Cora Cruz'), 'the couple’s named sheet lost a seated guest');
+  assert.ok(!says(state.docs, GUEST_NAMES_NOT_GIVEN), 'the couple are told they were not given their own guest list');
+  await call('print', '?sheet=blank&format=pdf');
+  assert.ok(!says(state.docs, 'Ana Abad'), 'Blank lines printed a name');
+});
+
 test('3 · a file that is nothing but names is not made for that helper — and its answer says why', async () => {
   asHelper();
   for (const [route, query] of [['print', `?format=pdf&guest=${ANA}`], ['print', `?format=pdf&guests=${ANA},${CORA}`], ['caterer', '?format=csv']] as const) {

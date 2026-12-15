@@ -146,6 +146,8 @@ export function faceReceiptLines(input: FaceReceiptInput): FaceReceiptLine[] {
   // retention period below is the outer backstop that still runs underneath.
   const howLong =
     `Until you sign out, or until Papic closes ${PAPIC_CAPTURE_GRACE_HOURS} hours after the ${eventWord} ends — whichever comes first. ` +
+    // ⚖ Owner 13 Dec 2026: a guest who updates their selfie on the day keeps BOTH selfies (lib/face-selfie-update.ts).
+    `If you update your selfie on the day, we keep both selfies until then and erase them together. ` +
     `At the very latest, ${faceDataPeriodPhrase(eventWord).replace(/^./, (c) => c.toLowerCase())}.` +
     (day ? ` That day is ${day}.` : '') +
     ` Once that day passes, the weekly clean-up removes ${removes}.`;

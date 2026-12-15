@@ -65,7 +65,7 @@ test('3 · each step names the head; after the shop opened, ✕ goes where its o
   assert.match(src(INVITE), /<OpenShopHeadMark title=\{title\} line=\{line\} leaveTo=\{done\} \/>/);
   const layer = src(LAYER);
   assert.match(layer, /if \(head\.leaveTo\) router\.replace\(head\.leaveTo\);/);
-  assert.match(layer, /else router\.replace\(HOME\);/, 'a direct visit has nowhere to go back to');
+  assert.match(layer, /else stepOutOfOpenShop\(window, \(\) => router\.replace\(HOME\)\);/, 'a direct visit has nowhere to go back to');
 });
 
 test('4 · the logo step wears the supplier look', () => {

@@ -85,10 +85,13 @@ export function SupplierConnectPanel({
   function create() {
     setErr(null);
     startTransition(async () => {
-      const res = await save.run(() => createManualVendorInvite({ eventId, vendorId }), {
-        steps: ['Creating their link'],
-        hint: 'Saving',
-      });
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`) (`save.run` rethrows after hiding its loader).
+      const res = await save
+        .run(() => createManualVendorInvite({ eventId, vendorId }), {
+          steps: ['Creating their link'],
+          hint: 'Saving',
+        })
+        .catch(() => ({ ok: false as const, error: 'We couldn’t reach Setnayan — their link was not made. Try again.' }));
       if (res.ok) setInvite({ url: res.url, qrSvg: res.qrSvg, status: res.status ?? null });
       else setErr(res.error);
     });

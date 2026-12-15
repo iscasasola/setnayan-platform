@@ -3,6 +3,8 @@ import type { RevealStudioConfig } from '@/lib/reveal-config-pure';
 import { revealAllowedFor, REVEAL_NONE } from '@/lib/reveal-access';
 import { RevealOverlay } from './reveal-overlay';
 import { StdTouchGlow } from './std-touch-glow';
+import { isVeilTemplate } from './reveal-templates';
+import { VeilHintEarly } from './veil-hint-early';
 import { VEIL_HOLD_SCRIPT } from '@/lib/hub-veil';
 
 /**
@@ -47,6 +49,9 @@ export function RevealMount({
   // (readable only on the client) can still demo an opening. Everywhere else
   // the server decides here, and a free couple's page carries no overlay.
   const mountOverlay = props.enabled && (isStaffPreview || decision !== REVEAL_NONE);
+  /* 👆 The veil's instruction paints with the page (`veil-hint-early.tsx`) — the veil only (a scene shows its own once
+     drawn), and never on a staff build, where `?reveal=` may pick another opening on the client. */
+  const earlyHint = mountOverlay && !isStaffPreview && decision !== REVEAL_NONE && isVeilTemplate(decision);
   return (
     <>
       {/* Press-to-glow runs wherever the reveal is enabled (`enabled`) when the
@@ -66,6 +71,7 @@ export function RevealMount({
           dangerouslySetInnerHTML={{ __html: VEIL_HOLD_SCRIPT }}
         />
       ) : null}
+      {earlyHint ? <VeilHintEarly kitSeal={props.kitSeal} seenEventId={props.oncePerVisit === 'defer' ? (eventId ?? null) : null} /> : null}
       {mountOverlay ? (
         <RevealOverlay
           {...props}

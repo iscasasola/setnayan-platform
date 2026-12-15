@@ -76,13 +76,10 @@ export function GuestZoomPills({
   );
 }
 
+/**
+ * 🎯 The focus square at the tap — drawn only where a tap really changes the focus (`canFocus`). Its look and its
+ * settle-in (transform and opacity, on the compositor) live in papic-challenges.css `.pc-focus`.
+ */
 export function GuestFocusSquare({ x, y }: { x: number; y: number }) {
-  return (
-    <span
-      aria-hidden
-      data-camera-focus=""
-      className="pointer-events-none absolute z-[4] h-[72px] w-[72px] rounded-md border-[1.5px] border-[#ffd978]"
-      style={{ left: x, top: y, transform: 'translate(-50%,-50%)' }}
-    />
-  );
+  return <span aria-hidden data-camera-focus="" className="pc-focus" style={{ left: x, top: y }} />;
 }

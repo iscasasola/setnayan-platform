@@ -266,16 +266,20 @@ export function NameSearch({
           </p>
         ) : null}
 
-        {/* ONE BUTTON: "Find my table", or "Try again" after a miss. A found table needs none. */}
+        {/* ONE BUTTON: "Find my table", or "Try again" after a miss. A found table needs none.
+            🔑 THE TWO ARE TWO ELEMENTS (their `key`s — walk 15 Dec 2026). Unkeyed, they sat at one position and the
+            page reused the one node: a press on "Try again" turned that node into the submit button while the press
+            was still being answered, so the browser then SUBMITTED the form — the same name was asked a second time
+            (a second count against the guest's tries) and "hmm" came straight back instead of the field. */}
         {found ? null : outcome.kind === 'none' ? (
-          <div className="mx-6 mt-[18px]">
+          <div key="try-again" className="mx-6 mt-[18px]">
             <button type="button" onClick={tryAgain} className={BUTTON}>
               <SearchGlyph />
               Try again
             </button>
           </div>
         ) : (
-          <div className="mx-6 mt-[18px]">
+          <div key="find" className="mx-6 mt-[18px]">
             <button type="submit" disabled={!clean || loading} aria-busy={loading} className={`${BUTTON} disabled:opacity-60`}>
               <SearchGlyph />
               {loading ? 'Looking…' : 'Find my table'}

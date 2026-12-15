@@ -413,8 +413,10 @@ test('5 · only the claim module writes a lease or a recorded mark — by update
   // ANY object key `tried_at:` / `recorded_at:` outside the claim module: an update, an upsert (a re-stage once wiped a
   // live lease this way) or an insert. Reads (.is('tried_at', …), .order('tried_at', …)) carry no colon; a type's
   // field (`recorded_at: string | null`) is not a write.
+  // Only files that touch Papic's staged rows (`papic_pending_records`) are in scope: Articles keeps a `tried_at` of its
+  // own on `article_short_versions` (lib/article-short-version.server.ts), which is no Papic lease.
   const KEY = /\b(tried_at|recorded_at)\s*:(?!\s*string\b)/;
-  const leasers = filesMatching(KEY).sort();
+  const leasers = filesMatching(KEY).filter((f) => /papic_pending_records/.test(read(f))).sort();
   assert.deepEqual(leasers, [CLAIM]);
   const claim = read(CLAIM);
   const stageWriteSrc = claim.slice(

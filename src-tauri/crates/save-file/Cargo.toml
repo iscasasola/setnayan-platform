@@ -1,0 +1,25 @@
+[package]
+name = "setnayan-save-file"
+version = "0.0.1"
+description = "Setnayan desktop: the one place a file the web page made is written to disk (Downloads only)"
+edition = "2021"
+rust-version = "1.77"
+publish = false
+
+# ─── WHY THIS IS ITS OWN CRATE ───
+#
+# The same reason `crates/encoder` is (read its Cargo.toml header): CI cannot
+# compile `setnayan-desktop` on a pull request (tauri + wry + webkit, and the
+# generated icons `tauri::generate_context!` needs), so a test that lives in
+# that crate runs nowhere. Everything that decides WHAT is written WHERE (the
+# file-name scrub, the "name (2).csv" uniquing, the size cap, the base64 decode)
+# lives here, on std alone, and `ci.yml`'s cargo step tests it on every PR.
+# The Tauri command (`src-tauri/src/save_download.rs`) only finds the Downloads
+# folder, calls `save_into`, and reveals the result in Finder / Explorer.
+
+[dependencies]
+# The page sends the file as ONE base64 string field, the transport the owner
+# chose for the encoder (crates/encoder/Cargo.toml, 2026-09-06): a Uint8Array
+# would be expanded by Tauri's IPC into a JSON number array (~3.6x), base64 is
+# ~1.33x, and it crosses both IPC paths (custom protocol and postMessage) the same.
+base64 = "0.22"

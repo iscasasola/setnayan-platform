@@ -44,8 +44,10 @@ import {
   serpentineChairSplit,
   type PoseM,
 } from './seating';
-import { chairBackDeg, shapeHintFor as catalogueShapeHint } from './seat-plan-engine/geometry';
+import { chairBackDeg, shapeHintFor as catalogueShapeHint, type TableType } from './seat-plan-engine/geometry';
+import { relayJoinedSets } from './seat-plan-engine/sets';
 import { isCoupleTableType } from './seat-plan-engine/plan';
+import { serpentineSeatsOf } from './seat-plan-engine/serpentine-seats';
 // RE-EXPORTS (verdict § 3): the shared projection API, surfaced from the 3D
 // module so its existing consumers/tests import the ONE implementation.
 export {
@@ -97,6 +99,9 @@ export type Lab3DTable = {
   serpentineSides?: 'one' | 'both';
   /** 🪑 Host-marked VIP table (owner 2026-11-02) — drawn with a small VIP mark. Optional: render-only literals omit it. */
   vip?: boolean;
+  /** 🐍 A piece of a joined serpentine: its chairs where the WHOLE curve lays them (`withSerpentineUnitChairs`, the 2D
+   *  plan's `serpentineUnitSeats`), table-local, chair yaw as `SerpSeat`. Absent/null: the piece's own chairs. */
+  unitChairs?: readonly SerpSeat[] | null;
 };
 
 /** 🪑 One table of the guests' published venue scene (`public_venue_scene`, `id` = the table's public id), plus the
@@ -149,6 +154,40 @@ export function venueSceneTable(t: VenueSceneTable): Lab3DTable {
     linkGroupId: t.linkGroupId ?? null,
     serpentineSides: t.serpentineSides === 'both' ? 'both' : 'one',
   };
+}
+
+/**
+ * 🐍 THE GUESTS' ROOM LAYS A JOINED SET AS THE HOST'S PLAN DOES (owner 15 Dec 2026, before the first wedding). The
+ * published scene carries each piece's SAVED spot; a serpentine laid before its room changed size is saved apart (a
+ * spot is a percent of the room, a piece is metres). Guests › 3D room, the print and the 2D plan stand it welded again
+ * (`relayJoinedSets`), so the guests' /venue and their seat's 3D room read the scene through the same call, in the same
+ * room (`roomBoxM`, walls when the venue has a size) — 1A/1B is one curve, its chairs where the host's plan puts them,
+ * and the guest's glowing chair is their seat number's. Only spots move; a plan that needs nothing is returned as is.
+ * Pure, display only (nothing is written). 🔒 lib/the-guests-room-rejoins-a-serpentine.test.ts
+ */
+export function relaidVenueSceneTables<T extends VenueSceneTable>(
+  tables: readonly T[],
+  floor: { venueWidthM: number | null; venueLengthM: number | null },
+): T[] {
+  const room = roomBoxMShared({ venue_width_m: floor.venueWidthM, venue_length_m: floor.venueLengthM });
+  const relaid = relayJoinedSets(
+    tables.map((t) => ({
+      table_id: t.id,
+      table_type: t.type as TableType,
+      capacity: t.capacity,
+      link_group_id: t.linkGroupId ?? null,
+      x_pos: t.xPct,
+      y_pos: t.yPct,
+      rotation_deg: t.rotationDeg,
+    })),
+    room,
+    !room.isDefault,
+  );
+  if (Object.keys(relaid).length === 0) return [...tables];
+  return tables.map((t) => {
+    const p = relaid[t.id];
+    return p ? { ...t, xPct: p.x, yPct: p.y } : t;
+  });
 }
 
 export type Lab3DFloor = {
@@ -742,6 +781,62 @@ export function serpentineChairs(capacity: number, even = false, sides: 'one' | 
 }
 
 /**
+ * 🐍 A joined serpentine's chairs IN THE 3D ROOM, exactly where the 2D plan draws them (owner 15 Dec 2026, serpentines
+ * 1A/1B: *"why seats did not adjust?"*). The 2D plan, the print and the blank sheet lay each side of a joined serpentine
+ * as one even line along the whole curve (`serpentineUnitSeats`); the room used to lay every piece's chairs on its own
+ * piece (`serpentineChairs`), so a guest's 3D chair stood somewhere the plan did not draw it. Here the room reads the
+ * plan's own answer: each piece stands where its stored spot puts it (percent → metres, its turn), the plan's rule lays
+ * the chairs, and each chair is turned into the piece's own 3D frame (plan px × `M_PER_PX`, plan y → world z; the plan's
+ * `rotatePoint` and the room's `rotateLocal` are the same turn). A chair's yaw is its back's heading (`SerpSeat.faceY`).
+ * Only pieces of a joined serpentine whose pieces meet are in the map; every other table keeps its own chairs.
+ * 🔒 lib/a-serpentine-chairs-match-in-every-room.test.ts
+ */
+export function serpentineUnitChairs3D(
+  tables: ReadonlyArray<Pick<Lab3DTable, 'id' | 'shape' | 'capacity' | 'xPct' | 'yPct' | 'rotationDeg' | 'linkGroupId' | 'serpentineSides'>>,
+  room: { w: number; d: number },
+): Map<string, SerpSeat[]> {
+  const rows = tables
+    .filter((t) => t.shape === 'serpentine' && t.linkGroupId)
+    .map((t) => ({ table_id: t.id, table_type: 'serpentine' as const, capacity: t.capacity, serpentine_sides: t.serpentineSides ?? 'one', link_group_id: t.linkGroupId, t }));
+  const out = new Map<string, SerpSeat[]>();
+  if (rows.length < 2) return out;
+  const by = serpentineSeatsOf(rows, (r) =>
+    [r.t.xPct, r.t.yPct].every(Number.isFinite)
+      ? { x: (r.t.xPct / 100) * room.w, y: (r.t.yPct / 100) * room.d, rot: Number.isFinite(r.t.rotationDeg) ? r.t.rotationDeg : 0, scale: M_PER_PX }
+      : null,
+  );
+  for (const [id, { seats, backs }] of by) {
+    out.set(
+      id,
+      seats.map((s, i) => {
+        const b = ((backs[i] ?? 0) * Math.PI) / 180;
+        return { x: s.x * M_PER_PX, z: s.y * M_PER_PX, faceY: Math.atan2(Math.cos(b), Math.sin(b)) };
+      }),
+    );
+  }
+  return out;
+}
+
+/** 🐍 The room's tables, each piece of a joined serpentine carrying its chairs along the whole curve (`unitChairs`). Every
+ *  3D surface passes its tables through this once (where it knows the room), so the chairs, the guest's glowing chair,
+ *  the "+1 reserved" ghost, the walk-to-seat and the sit all read the chair the 2D plan draws. */
+export function withSerpentineUnitChairs<T extends Lab3DTable>(tables: T[], room: { w: number; d: number }): T[] {
+  const by = serpentineUnitChairs3D(tables, room);
+  if (by.size === 0 && !tables.some((t) => t.unitChairs)) return tables;
+  return tables.map((t) => {
+    const u = by.get(t.id) ?? null;
+    return u || t.unitChairs ? { ...t, unitChairs: u } : t;
+  });
+}
+
+/** A table's chairs as the room draws them (chair yaw, `SerpSeat`): a joined serpentine's along the whole curve, else its own. */
+export function tableChairs3D(t: Pick<Lab3DTable, 'shape' | 'capacity' | 'linkGroupId' | 'serpentineSides' | 'unitChairs'>): SerpSeat[] | null {
+  if (t.shape !== 'serpentine' || !t.unitChairs) return null;
+  const [outerN, innerN] = serpentineChairSplit(t.capacity, t.serpentineSides ?? 'one');
+  return t.unitChairs.length === outerN + innerN ? [...t.unitChairs] : null;
+}
+
+/**
  * 📏 Tabletop size (metres) per shape — READ from the 2D plan's own table (`tableGeometry(...).hub`) at THE ONE SCALE
  * (`M_PER_PX`, the chair's; owner 5 Dec 2026). So the 3D room and the 2D plan draw one top at one size: never a second
  * table of numbers here. 🔒 lib/seat-plan-engine/the-tables-share-one-scale.test.ts
@@ -863,7 +958,11 @@ export function worldSeatPose(
   const base = pctToWorld(table.xPct, table.yPct, room);
   // Linked serpentine → even chair spacing (so a walked-in guest sits exactly
   // where the evenly-spaced chair renders — the two must agree).
-  const locals = chairLocalPositions(table.shape, table.capacity, table.linkGroupId != null, table.serpentineSides ?? 'one');
+  // 🐍 A joined serpentine's piece: the chair the whole curve lays (`withSerpentineUnitChairs`), gaze = yaw + π.
+  const unit = tableChairs3D(table);
+  const locals = unit
+    ? unit.map((c) => ({ x: c.x, z: c.z, faceY: wrapAngle(c.faceY + Math.PI) }))
+    : chairLocalPositions(table.shape, table.capacity, table.linkGroupId != null, table.serpentineSides ?? 'one');
   const local = locals[Math.max(0, Math.min(locals.length - 1, seatNumber))] ?? { x: 0, z: 0, faceY: 0 };
   const rot = rotateLocal(local, table.rotationDeg);
   return {

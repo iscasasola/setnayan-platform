@@ -13,9 +13,13 @@ import { usePrintSave } from '@/app/dashboard/[eventId]/launch/_components/print
  * with no close button and it did not download"*. It was a bare `<a href download>`: the app's web view ignores
  * `download` on a same-origin GET and RENDERS the CSV in the app's only view — no back, no close, nothing saved.
  *
+ * 📗 Since 14 Dec 2026 the file is a real Excel workbook (`Guest-list-<day>.xlsx`, the route's own Content-Type), its
+ * Table column a dropdown and its tables linked (`lib/guest-export-workbook.ts`) — saved the same way.
+ *
  * The save is the one every Prints button uses (`usePrintSave`): fetch the file with the signed-in session → the
  * phone's SHARE SHEET (Save to Files · open in Numbers / Excel / Sheets — "open it in an app, or save it"), and a plain
- * download on a computer. Never a link: a menu choice has no href to render in place. A failure is SAID (the route's own
+ * download on a computer — in the desktop app, the app's own write into Downloads (owner 14 Dec 2026: *"save excel is
+ * not working"* in the Mac app, whose web view ignored the download). Never a link: a menu choice has no href to render in place. A failure is SAID (the route's own
  * "nothing was downloaded" when it sent one) — never the look of success; a share sheet whose tap expired while the file
  * was drawn asks for one more tap. 🔒 lib/guest-export-file.test.ts (test 6)
  */
@@ -34,13 +38,15 @@ export function useGuestsExcel(
     said.current = state.k;
     if (state.k === 'error') tell.error(state.message);
     else if (state.k === 'ready') tell.info('Your Excel file is ready — tap it again to share or save it.');
+    // The desktop app wrote it into Downloads and said so (and shows it in Finder / Explorer).
+    else if (state.k === 'saved' && state.via === 'desktop') tell.info(`Saved to Downloads: ${state.file.name}`);
   }, [state, tell]);
   const label = state.k === 'working' ? 'Preparing Excel…' : state.k === 'ready' ? 'Tap to save Excel' : 'Save as Excel';
   return {
     label,
     save: () => {
       const day = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
-      void save(href, `Guest-list-${day}.csv`);
+      void save(href, `Guest-list-${day}.xlsx`);
     },
   };
 }

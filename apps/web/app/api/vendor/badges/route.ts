@@ -11,6 +11,10 @@ import { tellBadgesJustEarned } from '@/lib/badge-earned.server';
 import { badgePrintSvg } from '@/lib/shop-badge-print';
 import { orderAwardQueue, todayAwardLine, validFlowStep } from '@/lib/award-queue';
 import { readAwardFlowProgress, readAwardQueue, saveAwardFlowProgress } from '@/lib/award-queue.server';
+import { sealArtSvgNoYear, sealPrintSvg } from '@/lib/print-seal-art';
+import { awardShareCard, awardStage, isAwardId } from '@/lib/shop-awards';
+import { readShopAwards } from '@/lib/shop-awards.server';
+import { renderAwardCardPng } from '@/lib/social/award-card';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,6 +37,13 @@ export const dynamic = 'force-dynamic';
  *
  * `?view=awards` answers the award queue (No. 1 → seals → badges as earned) and its ONE Today line (News until opened,
  * To do when left mid-flow, button "See it") — `lib/award-queue.ts`. A refused read answers null, never an empty queue.
+ *
+ * `?view=seal-art&seal=<key>[&year=YYYY]` answers one seal's v84 art (SVG) — the Your awards screen's seal pictures, lit
+ * or unlit by CSS (`lib/shop-awards.ts` `sealArtHref`). The art is server-only (large), so it is fetched, never bundled.
+ *
+ * `?view=share&award=<id>[&tier=n]` answers the award's ONE share card (4:5 PNG, `lib/social/award-card.tsx`): art,
+ * tier, family, shop name, Setnayan, setnayan.com — no count (owner 14 Dec). Only an award the shop has EARNED; anything
+ * else is refused in words (404), and a refused read is said (503), never drawn as "not earned".
  *
  * POST { flow, step, total?, done? } saves where the shop is in one award flow, so Later resumes at the exact step
  * (`shop_award_flow_progress`). The ONE write the award flow makes — no server action (the budget is full).
@@ -66,6 +77,40 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       },
       { headers: { 'cache-control': 'private, no-store' } },
     );
+  }
+  if (sp.get('view') === 'seal-art') {
+    const seal = sp.get('seal') ?? '';
+    const year = Number(sp.get('year'));
+    const svg = !['verified_partner', 'top10', 'clients_choice', 'most_in_demand'].includes(seal)
+      ? null
+      : sp.get('year')
+        ? sealPrintSvg(seal, year, `sa-${seal}`)
+        : sealArtSvgNoYear(seal, `sa-${seal}`);
+    if (!svg) return NextResponse.json({ error: 'That seal has no picture.' }, { status: 404 });
+    return new NextResponse(svg, {
+      status: 200,
+      headers: { 'content-type': 'image/svg+xml; charset=utf-8', 'cache-control': 'private, max-age=86400' },
+    });
+  }
+  if (sp.get('view') === 'share') {
+    const id = sp.get('award');
+    const tierRaw = sp.get('tier');
+    const tier = tierRaw && /^[1-7]$/.test(tierRaw) ? Number(tierRaw) : null;
+    if (!isAwardId(id)) return NextResponse.json({ error: 'That award could not be found.' }, { status: 404 });
+    const { model } = await readShopAwards(admin, profile.vendor_profile_id);
+    if (!model) return NextResponse.json({ error: 'Couldn’t load your awards just now. Try again in a moment.' }, { status: 503 });
+    const stage = awardStage(model, id, tier);
+    const card = stage ? awardShareCard(stage, profile.business_name) : null;
+    if (!card) return NextResponse.json({ error: 'You can share it once you earn it.' }, { status: 404 });
+    const png = await renderAwardCardPng(card);
+    return new NextResponse(new Uint8Array(png), {
+      status: 200,
+      headers: {
+        'content-type': 'image/png',
+        'content-disposition': `attachment; filename="setnayan-${id.replace(/[^a-z0-9]+/gi, '-')}.png"`,
+        'cache-control': 'private, no-store',
+      },
+    });
   }
   const facts = await readShopBadgeFacts(admin, profile.vendor_profile_id);
   if (sp.get('view') === 'facts') {

@@ -246,7 +246,7 @@ export function AddFromPhoneSheet({
         and only the ones from {day} go in. Screenshots and photos sent over chat carry no date, so they can’t go. A
         video goes up at {MIN_S} to {MAX_S} seconds — trim a longer one; one under {MIN_S} seconds can’t go. Tap a
         photo to leave it out. {config?.held ? `${hosts} check them before they show.` : 'They show in the event’s Memories right away.'}{' '}
-        Each one uses {hosts}’s credits — a snippet by its length, the same as one they add themselves — and a
+        Each one uses {hosts}’s credits, the same as a shot from your camera — a snippet by its length — and a
         photo that is not used is never charged.
       </InfoTip>
     </div>

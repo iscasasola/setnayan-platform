@@ -31,6 +31,7 @@ import {
   type PassCardRow,
 } from '@/lib/pass-card';
 import { seatNumberWords } from '@/lib/table-words';
+import { readChairNumbering } from '@/lib/chair-numbers.server';
 
 /**
  * lib/pass-card.server.ts — THE PASS CARD'S READS (lib/pass-card.ts decides,
@@ -259,10 +260,13 @@ export async function loadPassCardKit(
 export async function readTicketSeats(admin: SupabaseClient, eventId: string): Promise<Map<string, TicketSeat>> {
   const out = new Map<string, TicketSeat>();
   if (!(await guestsMaySeeSeatsFor(admin, eventId, { ticket: true }))) return out;
-  const [{ data: seats, error }, { data: tables, error: tErr }] = await Promise.all([
+  const [{ data: seats, error }, { data: tables, error: tErr }, chairs] = await Promise.all([
     admin.from('event_seat_assignments').select('guest_id, table_id, seat_number').eq('event_id', eventId),
     // 🪑 The name each table SHOWS (the ONE reader, `tableDisplayNames` — lib/table-auto-name.ts).
     shownTableRows(admin, eventId),
+    // 🪑 The chair's number on its whole table, in walking order (`readChairNumbering`): a serpentine's pieces are
+    // numbered end to end, never "Seat 1" on every piece. A refused read prints no number.
+    readChairNumbering(admin, eventId),
   ]);
   if (error || tErr) {
     logQueryError('pass-card.seats', error ?? tErr, { event_id: eventId }, 'graceful_degrade');
@@ -273,7 +277,10 @@ export async function readTicketSeats(admin: SupabaseClient, eventId: string): P
     const l = label.get(s.table_id)?.trim() || null;
     out.set(s.guest_id, {
       seat: l ? (/^\d+$/.test(l) ? `Table ${l}` : l) : null,
-      seatNumber: s.seat_number != null ? seatNumberWords(s.seat_number) : null,
+      seatNumber: (() => {
+        const n = chairs?.of(s.table_id, s.seat_number) ?? null;
+        return n !== null ? seatNumberWords(n) : null;
+      })(),
     });
   }
   return out;

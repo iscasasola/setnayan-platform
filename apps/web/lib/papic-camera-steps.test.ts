@@ -43,3 +43,27 @@ test('in Snippet (object-contain) a tap maps onto the whole frame, and a tap on 
   const cover = focusPointFromTap({ ...base, fit: 'cover', tapX: 195, tapY: 0 })!;
   assert.ok(cover.y > 0.2, 'cover and contain read the same tap the same way');
 });
+
+// 🎯 Tap-to-focus only where a tap can change the focus (owner 14 Dec 2026: "No tap to focus").
+import { canTapToFocus, focusPlan } from './papic-camera-steps';
+
+test('tap-to-focus: the iPhone (WebKit) reports no focus control — no square, nothing promised', () => {
+  const iphone = { focusModes: [], exposureModes: [], pointsOfInterest: false };
+  assert.equal(canTapToFocus(iphone), false);
+  assert.equal(focusPlan(iphone, { x: 0.5, y: 0.5 }), null);
+  // A camera with only a manual distance cannot be focused by a tap either.
+  assert.equal(canTapToFocus({ focusModes: ['manual'], exposureModes: [], pointsOfInterest: true }), false);
+});
+
+test('tap-to-focus: Android Chrome — single-shot at the point, exposure at the same point; else continuous re-applied', () => {
+  const full = { focusModes: ['manual', 'single-shot', 'continuous'], exposureModes: ['manual', 'continuous'], pointsOfInterest: true };
+  assert.deepEqual(focusPlan(full, { x: 0.25, y: 1.4 }), {
+    focusMode: 'single-shot',
+    pointsOfInterest: [{ x: 0.25, y: 1 }],
+    exposureMode: 'continuous',
+  });
+  // No point support: the mode alone is re-applied (a real refocus), never a point the browser cannot take.
+  assert.deepEqual(focusPlan({ focusModes: ['continuous'], exposureModes: ['continuous'], pointsOfInterest: false }, { x: 0.3, y: 0.3 }), {
+    focusMode: 'continuous',
+  });
+});

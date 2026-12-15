@@ -219,7 +219,13 @@ test('the guest camera keeps a clean frame for the face pass ONLY under the Mode
   const guard = replayer.lastIndexOf('if (shot.wantsFaceVectors)', run);
   assert.ok(run > -1 && guard > -1 && run - guard < 300, 'the uploader embeds a shot that carries no clean frame');
   const prepare = fs.readFileSync(path.join(WEB, 'lib', 'papic-upload', 'prepare.ts'), 'utf8');
-  assert.ok(allIndices(prepare, EMBED_CALL_RE).length === 1, 'lib/papic-upload/prepare.ts: exactly one embedder call (faceVectorsFrom)');
+  // 🧵 Two calls, both inside `faceVectorsFrom` (14 Dec 2026): the face worker (`embedFacesOffThread`) and, only where
+  // that worker cannot read, the page-thread fallback (`embedFaces`). Still one place, still only for a gated copy.
+  const calls = allIndices(prepare, EMBED_CALL_RE);
+  const fn = prepare.indexOf('export async function faceVectorsFrom(');
+  const fnEnd = prepare.indexOf('\n}\n', fn);
+  assert.ok(calls.length === 2, 'lib/papic-upload/prepare.ts: the embedder calls are only the worker pass and its page fallback');
+  assert.ok(calls.every((i) => i > fn && i < fnEnd), 'lib/papic-upload/prepare.ts: an embedder call outside faceVectorsFrom');
 });
 
 // Keep the classification lists honest: every declared file must exist AND still
@@ -270,11 +276,22 @@ for (const rel of [
 
 test('📷 the one camera keeps a clean face frame ONLY on a mode_a event — for a guest and for a seat alike', () => {
   const cam = fs.readFileSync(path.join(WEB, 'app/papic/guest/_components/papic-guest-capture.tsx'), 'utf8');
+  // 🧵 The clean copy is made in the develop worker (14 Dec 2026) — asked for only under the Mode-A gate — or, where the
+  // worker cannot, on the page under the same gate. A mode_b shot asks for none and makes none.
   assert.match(
     cam,
-    /let faceSource: Blob \| null = null;\s*if \(meta\.faceMode === 'mode_a'\) \{/,
+    /const wantsFaceCopy = meta\.faceMode === 'mode_a';/,
     'the one camera keeps a face frame outside mode_a — a seat on a mode_b event would send face vectors',
   );
+  assert.match(cam, /faceCopy: wantsFaceCopy \? FACE_COPY : null,/, 'the develop worker is asked for a face copy outside mode_a');
+  assert.match(cam, /let faceSource: Blob \| null = off\?\.faceSource \?\? null;/, 'the face copy comes from somewhere other than the gated worker pass');
+  assert.match(
+    cam,
+    /if \(!off\) \{[\s\S]{0,400}if \(meta\.faceMode === 'mode_a'\) \{[\s\S]{0,200}faceSource = await resizeTo\(/,
+    'the page fallback keeps a face frame outside mode_a',
+  );
+  const worker = fs.readFileSync(path.join(WEB, 'lib/papic-upload/develop.worker.ts'), 'utf8');
+  assert.match(worker, /let faceSource: Blob \| null = null;\s*if \(req\.faceCopy\) \{/, 'the develop worker makes a face copy it was not asked for');
   // The uploader computes vectors only for a shot that carried a face frame.
   const replayer = fs.readFileSync(path.join(WEB, 'lib/papic-upload/replayer.ts'), 'utf8');
   assert.match(replayer, /wantsFaceVectors: !!input\.faceSource,/);

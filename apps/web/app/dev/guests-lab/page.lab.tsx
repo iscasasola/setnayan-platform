@@ -75,6 +75,7 @@ import { LabPageSpotlight } from '@/app/dev/_components/lab-page-spotlight';
 import { PageInfo } from '@/app/_components/help-ask/page-info';
 import { TOURS } from '@/lib/tours';
 import { GuestImportWaits } from '@/app/dashboard/[eventId]/guests/import/import-form';
+import { LabImportPreview } from './lab-import-preview';
 import { GUEST_IMPORT_OPENS_MESSAGE } from '@/lib/event-date-floor';
 import { YourSeat } from '@/app/[slug]/find-seat/_components/your-seat';
 import { LabSeatViewCards } from './lab-seat-view';
@@ -679,6 +680,17 @@ export default async function GuestsLabPage({
         </main>
         <AccountBottomNav tabs={['home', 'discover']} />
       </div>
+    );
+  }
+
+  /* 🪑 `?part=import-preview` — the upload's preview with the Table column read back (owner 14 Dec 2026). */
+  if (part === 'import-preview') {
+    const mode = sp.seats === 'wait' ? 'wait' : sp.seats === 'unread' ? 'unread' : 'ready';
+    return (
+      <main className="mx-auto w-full max-w-2xl space-y-6 bg-cream px-4 py-6 text-ink" data-lab="guest-import-preview">
+        <h1 className="text-3xl font-semibold tracking-tight">Import guests from a file</h1>
+        <LabImportPreview mode={mode} />
+      </main>
     );
   }
 

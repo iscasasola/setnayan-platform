@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
+import { notThrough } from '@/lib/not-through';
 import { Check } from 'lucide-react';
 import { Explain } from '@/app/_components/explain';
 import { FormRow, FormRows } from '@/app/_components/form-row';
@@ -40,7 +41,7 @@ export function AccessGrants({
     const next = !state[userId];
     setState((prev) => ({ ...prev, [userId]: next }));
     startTransition(async () => {
-      const res = await setEventAccessGrant(eventId, userId, next);
+      const res = await setEventAccessGrant(eventId, userId, next).catch(notThrough);
       if (!res.ok) {
         setError(res.error ?? 'Could not save.');
         setState((prev) => ({ ...prev, [userId]: !next })); // revert

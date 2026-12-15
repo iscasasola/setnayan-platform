@@ -276,7 +276,7 @@ export function AddYourOwnWalk({
       const done = () =>
         onDone({ kind: 'asked', name: shop.business_name, category, tile, said: addOwnAskedLine(shop.business_name), whole: true });
       if (standIn) {
-        const res = await standIn.inquire(shop, category);
+        const res = await standIn.inquire(shop, category).catch(() => ({ ok: false as const, error: 'Could not add them. Nothing changed.' }));
         if (res.ok) done();
         else setErr(res.error);
         return;
@@ -286,7 +286,8 @@ export function AddYourOwnWalk({
       fd.set('marketplace_vendor_id', shop.vendor_profile_id);
       fd.set('category', category);
       if (tile) fd.set('category_key', tile);
-      const attached = await attachMarketplaceVendorToCategory(fd);
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+      const attached = await attachMarketplaceVendorToCategory(fd).catch(() => ({ status: 'error' as const, message: 'We couldn’t confirm that saved. Check My list before trying again.' }));
       if (attached.status === 'not_signed_in') {
         window.location.href = `/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
         return;
@@ -301,7 +302,8 @@ export function AddYourOwnWalk({
         );
         return;
       }
-      const asked = await contactShortlistVendor({ eventId, vendorId: attached.eventVendorId });
+      // An ask that never answered reads as the ask that did not go — they ARE under the category (the line below).
+      const asked = await contactShortlistVendor({ eventId, vendorId: attached.eventVendorId }).catch(() => ({ status: 'error' as const, message: '' }));
       if (asked.status === 'ok' || asked.status === 'ok_build_not_sent') {
         done();
         return;
@@ -352,7 +354,7 @@ export function AddYourOwnWalk({
     setErr(null);
     start(async () => {
       if (standIn) {
-        const res = await standIn.add(fd);
+        const res = await standIn.add(fd).catch(() => ({ ok: false as const, error: 'Could not add them. Nothing changed.' }));
         if (!res.ok) {
           setErr(res.error);
           return;
@@ -362,7 +364,8 @@ export function AddYourOwnWalk({
         onRecorded?.();
         return;
       }
-      const res = await addManualSupplier(fd);
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`) — the walk and everything typed in it stay.
+      const res = await addManualSupplier(fd).catch(() => ({ status: 'error' as const, message: 'We couldn’t confirm that saved. Check My list before trying again.' }));
       if (res.status === 'not_signed_in') {
         window.location.href = `/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
         return;

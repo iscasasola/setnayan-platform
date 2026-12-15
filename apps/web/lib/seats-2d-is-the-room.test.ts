@@ -8,7 +8,9 @@
  *      Seats − N + · ⋯ (Name… · Swap with another table… · Link… / Unlink · Delete).
  *   2. No guest list: the guests column is not drawn (and an empty column takes no room); the filter's "People" door is
  *      gone; a table pick does not raise the people sheet.
- *   3. No guest editing: a name or an empty seat does nothing (the press goes on to the room, which pans).
+ *   3. A name or an empty seat has no press of its OWN (the press goes on to the room, which pans on a drag). Re-aimed
+ *      14 Dec 2026 (owner: the guest card, Pick a guest and Swap could not be reached from the plan): the room reads a
+ *      TAP that lifts on a chair as that chair's (`chairUnder` → `tapChair`) — 🔒 lib/the-plan-chairs-take-a-tap.test.ts.
  *   5. The PICKED table drags — on a phone too (the owner could not move a table); everything else keeps planPress.
  *   4. A booth a booked supplier runs opens the supplier card (the 3D walk's `BoothVendorCard`), mapped by the one
  *      `boothCardFromRow` (public business identity only).
@@ -59,9 +61,12 @@ test('2 · no guest list in 2D', () => {
   assert.match(slot, /<SeatPlanSlot name="guests" className=\{`[^`]*md:\[&:not\(:empty\)\]:flex/, 'an empty guests column still takes room');
 });
 
-test('3 · a name or an empty seat does nothing for the guest in 2D', () => {
+test('3 · a name or an empty seat has no press of its own in 2D (the room reads its tap)', () => {
+  // Re-aimed 14 Dec 2026: the chairs still step aside so a drag pans the room; their TAP is now read by the room
+  // (lib/the-plan-chairs-take-a-tap.test.ts), so the guest card / Pick a guest are reachable.
   const chairs = [...ED.matchAll(/onPointerDown=\{\(e\) => \{\s*if \(roomOnly\) return;\s*e\.stopPropagation\(\);/g)];
-  assert.equal(chairs.length, 2, 'a 2D seat (taken or empty) acts on a guest again');
+  assert.equal(chairs.length, 2, 'a 2D seat (taken or empty) grabs its own press again — a drag over it no longer pans');
+  assert.match(ED, /tapChair\(chairHit\)/, 'the room no longer hands a chair its tap');
 });
 
 test('5 · the picked table drags, on a phone too', () => {

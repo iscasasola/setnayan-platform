@@ -7,10 +7,10 @@
 # migrations in [ledger] below and asserts the result matches [columns]
 # AND that the same columns are NOT NULL on both sides ([notnull]).
 #
-# ledger: 2109
-# tables: 575
-# columns: 6943
-# notnull: 4170
+# ledger: 2118
+# tables: 583
+# columns: 6993
+# notnull: 4201
 [ledger]
 20260512000000
 20260513000000
@@ -2086,10 +2086,12 @@
 20271378739449
 20271378832196
 20271378836744
+20271379713767
 20271380142805
 20271380389594
 20271380512189
 20271380719864
+20271380934589
 20271381126554
 20271381157723
 20271381219862
@@ -2098,15 +2100,21 @@
 20271381479617
 20271381536499
 20271381590094
+20271381628477
+20271382187779
 20271382259175
 20271382547823
+20271382571649
 20271382929087
 20271382936752
 20271382963784
+20271382968264
+20271383194147
 20271383235140
 20271383856043
 20271383915451
 20271384044129
+20271384112618
 20271384371144
 20271384396618
 20271384437958
@@ -2121,6 +2129,7 @@
 20271386296117
 20271386531396
 20271386716742
+20271386900924
 [columns]
 account_deletion_requests.admin_note
 account_deletion_requests.created_at
@@ -2318,6 +2327,39 @@ appointment_type_catalog.is_active
 appointment_type_catalog.label
 appointment_type_catalog.sort_order
 appointment_type_catalog.type
+article_answers.chapter_id
+article_answers.marked_at
+article_answers.reply_id
+article_helpful_votes.chapter_id
+article_helpful_votes.created_at
+article_helpful_votes.reply_id
+article_helpful_votes.user_id
+article_helpful_votes.vote_id
+article_poll_votes.chapter_id
+article_poll_votes.choice
+article_poll_votes.created_at
+article_poll_votes.user_id
+article_polls.chapter_id
+article_polls.choices
+article_polls.closed_at
+article_polls.created_at
+article_polls.question
+article_reply_email_optins.created_at
+article_reply_email_optins.user_id
+article_short_versions.chapter_id
+article_short_versions.lines
+article_short_versions.made_at
+article_short_versions.reply_count
+article_short_versions.tried_at
+article_short_versions.tried_reply_count
+article_space_follows.created_at
+article_space_follows.space_key
+article_space_follows.user_id
+article_spaces.created_at
+article_spaces.line
+article_spaces.name
+article_spaces.sort_order
+article_spaces.space_key
 blacklisted_emails.blacklisted_at
 blacklisted_emails.blacklisted_by_user_id
 blacklisted_emails.email
@@ -2919,10 +2961,14 @@ couple_wedding_type_notify_signups.user_id
 creator_chapter_replies.body
 creator_chapter_replies.chapter_id
 creator_chapter_replies.created_at
+creator_chapter_replies.held_at
 creator_chapter_replies.id
+creator_chapter_replies.parent_reply_id
+creator_chapter_replies.posted_anonymously
 creator_chapter_replies.posted_as_vendor_id
 creator_chapter_replies.removed_at
 creator_chapter_replies.reply_id
+creator_chapter_replies.right_of_reply
 creator_chapter_replies.updated_at
 creator_chapter_replies.user_id
 creator_chapters.body
@@ -2931,11 +2977,17 @@ creator_chapters.created_at
 creator_chapters.embed_provider
 creator_chapters.embed_url
 creator_chapters.event_id
+creator_chapters.event_line_month
+creator_chapters.event_line_pax
+creator_chapters.event_line_region
+creator_chapters.event_line_type
 creator_chapters.happened_on
+creator_chapters.held_at
 creator_chapters.host_included_at
 creator_chapters.id
 creator_chapters.is_journal
 creator_chapters.kind
+creator_chapters.posted_anonymously
 creator_chapters.posted_as_vendor_id
 creator_chapters.public_id
 creator_chapters.published_at
@@ -2943,6 +2995,7 @@ creator_chapters.removed_at
 creator_chapters.showcase_feature_rank
 creator_chapters.showcase_featured_at
 creator_chapters.slug
+creator_chapters.space_key
 creator_chapters.status
 creator_chapters.substrate
 creator_chapters.tags
@@ -3213,6 +3266,7 @@ event_checklist_items.event_id
 event_checklist_items.item_id
 event_checklist_items.public_id
 event_checklist_items.sort_order
+event_checklist_items.source_href
 event_checklist_items.status
 event_checklist_items.template_key
 event_checklist_items.title
@@ -4702,6 +4756,7 @@ guest_face_enrollments.id
 guest_face_enrollments.quality_meta
 guest_face_enrollments.quality_score
 guest_face_enrollments.revoked_at
+guest_face_enrollments.slot
 guest_face_enrollments.source
 guest_face_enrollments.updated_at
 guest_face_enrollments.vector_model
@@ -4799,6 +4854,7 @@ guests.entry_source
 guests.event_id
 guests.extra_roles
 guests.face_recognition_excluded
+guests.face_selfie_update_answered_at
 guests.face_tagging_wanted
 guests.faceblock_enabled
 guests.first_name
@@ -6255,6 +6311,8 @@ platform_settings.admin_digest_last_sent_at
 platform_settings.admin_view_as_minutes
 platform_settings.ai_signup_discount_pct
 platform_settings.app_colours
+platform_settings.articles_limit_window_minutes
+platform_settings.articles_posts_per_window
 platform_settings.bdo_account_name
 platform_settings.bdo_account_number
 platform_settings.bdo_available_as_of
@@ -7166,6 +7224,7 @@ user_unfollows.id
 users.account_type
 users.address_normalized
 users.anon_sweep_skipped_at
+users.article_proof_marks
 users.birth_date
 users.civil_status
 users.civil_status_consent_at
@@ -9178,6 +9237,32 @@ appointment_type_catalog.is_active
 appointment_type_catalog.label
 appointment_type_catalog.sort_order
 appointment_type_catalog.type
+article_answers.chapter_id
+article_answers.marked_at
+article_answers.reply_id
+article_helpful_votes.created_at
+article_helpful_votes.user_id
+article_helpful_votes.vote_id
+article_poll_votes.chapter_id
+article_poll_votes.choice
+article_poll_votes.created_at
+article_poll_votes.user_id
+article_polls.chapter_id
+article_polls.choices
+article_polls.created_at
+article_reply_email_optins.created_at
+article_reply_email_optins.user_id
+article_short_versions.chapter_id
+article_short_versions.tried_at
+article_short_versions.tried_reply_count
+article_space_follows.created_at
+article_space_follows.space_key
+article_space_follows.user_id
+article_spaces.created_at
+article_spaces.line
+article_spaces.name
+article_spaces.sort_order
+article_spaces.space_key
 blacklisted_emails.blacklisted_at
 blacklisted_emails.email
 blacklisted_emails.id
@@ -9549,7 +9634,9 @@ creator_chapter_replies.body
 creator_chapter_replies.chapter_id
 creator_chapter_replies.created_at
 creator_chapter_replies.id
+creator_chapter_replies.posted_anonymously
 creator_chapter_replies.reply_id
+creator_chapter_replies.right_of_reply
 creator_chapter_replies.updated_at
 creator_chapter_replies.user_id
 creator_chapters.chapter_id
@@ -9557,6 +9644,7 @@ creator_chapters.created_at
 creator_chapters.id
 creator_chapters.is_journal
 creator_chapters.kind
+creator_chapters.posted_anonymously
 creator_chapters.public_id
 creator_chapters.status
 creator_chapters.substrate
@@ -10551,6 +10639,7 @@ guest_face_enrollments.event_id
 guest_face_enrollments.guest_id
 guest_face_enrollments.id
 guest_face_enrollments.quality_meta
+guest_face_enrollments.slot
 guest_face_enrollments.source
 guest_face_enrollments.updated_at
 guest_group_memberships.added_at
@@ -12096,6 +12185,7 @@ user_unfollows.followed_user_id
 user_unfollows.follower_user_id
 user_unfollows.id
 users.account_type
+users.article_proof_marks
 users.concierge_abuse_strike_count
 users.concierge_banned
 users.concierge_enforcement_level

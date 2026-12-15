@@ -16,9 +16,12 @@ import type { PrintBadge, PrintBadgeArt } from '@/lib/print-badges-v84';
  * 🔒 lib/print-badges-v84.test.ts
  */
 
-/** The tier pictures, decoded once per instance (35 files of ~15 KB). */
+/**
+ * The tier pictures, decoded once per instance (35 files of ~15 KB), as PNG. Also the award share card's tier art
+ * (`lib/social/award-card.tsx`) — the ONE reader of `public/badges/v84` on a server.
+ */
 const tierPng = new Map<string, Promise<Uint8Array>>();
-function tierPicture(src: string): Promise<Uint8Array> {
+export function tierPicture(src: string): Promise<Uint8Array> {
   let p = tierPng.get(src);
   if (!p) {
     // `public/badges/v84/*.webp` is traced into the print routes (next.config.ts outputFileTracingIncludes)

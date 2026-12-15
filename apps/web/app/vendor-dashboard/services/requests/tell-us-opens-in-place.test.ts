@@ -48,7 +48,7 @@ test('3 · the layer’s head reads ‹ Tell us what you do; ‹ sits where ✕ 
   assert.match(route, /back=\{over\?\.back\}/);
   const screen = src('app/_components/rise/rise-screen.tsx');
   const close = screen.slice(screen.indexOf('data-rise-close=""'), screen.indexOf('data-rise-title=""'));
-  assert.match(close, /back \? \(\s*<ActionButton tone="neutral" iconOnly icon=\{ChevronLeft\} label=\{back\.label\} onClick=\{back\.onBack\} \/>\s*\) : \(\s*<ActionButton tone="neutral" iconOnly icon=\{X\} label="Close" onClick=\{close\} \/>/, '‹ is not in ✕’s place');
+  assert.match(close, /back \? \(\s*<ActionButton tone="neutral" iconOnly icon=\{ChevronLeft\} label=\{back\.label\} onClick=\{back\.onBack\} \/>\s*\) : \(\s*<ActionButton tone="neutral" iconOnly icon=\{X\} label="Close"(?: busy=\{closing \? 'Closing…' : undefined\})? onClick=\{close\} \/>/, '‹ is not in ✕’s place');
   assert.match(src('app/vendor-dashboard/_components/shop-door-screen.tsx'), /back \? \(\s*<ActionButton tone="neutral" iconOnly icon=\{ChevronLeft\}/, 'the dialog head has no ‹');
   // A hard load (no risen layer) draws the ‹ row itself.
   assert.match(HOST, /\{head \? null : \([\s\S]{0,300}data-tell-us-own-head=""/);

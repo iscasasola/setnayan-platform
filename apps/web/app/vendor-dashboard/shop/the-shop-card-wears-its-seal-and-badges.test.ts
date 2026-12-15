@@ -29,8 +29,9 @@ test('the Shop face draws the app seal; the earned badges and the next step live
   assert.doesNotMatch(cover + page, /d\.earned|nextBadge|shopBadges\(|nextBadgeShort\(/, 'the earned circles or a badge ladder are back on the face');
   assert.match(cover, /<ToolTile href=\{SHOP_TOOL_HREF\.badges\} icon=\{Award\} word="Badges"/, 'the face lost its Badges tile');
   const badges = read('badges/page.tsx');
-  assert.match(badges, /readStoreBadges\(/, 'Shop › Badges no longer reads the shop’s badges');
-  assert.match(badges, /<BadgesList tiles=\{tiles\} \/>/, 'Shop › Badges no longer draws them');
+  // RE-AIMED (Your awards, owner 14 Dec 2026): one read (`readShopAwards`) — the badges AND the seals — one list.
+  assert.match(badges, /readShopAwards\(/, 'Shop › Badges no longer reads the shop’s badges');
+  assert.match(badges, /<AwardsList\b/, 'Shop › Badges no longer draws them');
 });
 
 test('each Shop › Services card draws its medals from the public read', () => {

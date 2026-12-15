@@ -51,7 +51,8 @@ export function WallModeControl({
     if (pending || value === override) return;
     setError(null);
     startTransition(async () => {
-      const result = await setWallMode(eventId, value);
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+      const result = await setWallMode(eventId, value).catch(() => ({ ok: false as const, error: 'That didn’t save — check your connection and try again.' }));
       if (!result.ok) setError(result.error);
     });
   };

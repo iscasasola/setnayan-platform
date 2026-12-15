@@ -7170,8 +7170,9 @@ div:has(> [data-apply-pro-sheet]),
   max-width: 0;
   max-height: 0;
   overflow: hidden;
-  /* The open bubble is nudged back inside the screen by `<InfoTip>` (`--sn-tip-nudge`, px). */
-  translate: calc(var(--sn-tip-x, 0px) + var(--sn-tip-nudge, 0px)) -4px;
+  /* `<InfoTip>`'s nudge moves the box, never translate (🔒 a-closed-tip-takes-no-room) */
+  margin-left: var(--sn-tip-nudge, 0px);
+  translate: var(--sn-tip-x, 0px) -4px;
   pointer-events: none;
   transition:
     opacity var(--sn-dur-control) var(--sn-ease),
@@ -7186,13 +7187,13 @@ div:has(> [data-apply-pro-sheet]),
   max-width: min(18rem, calc(100vw - 32px));
   max-height: 100svh;
   overflow: visible;
-  translate: calc(var(--sn-tip-x, 0px) + var(--sn-tip-nudge, 0px)) 0;
+  translate: var(--sn-tip-x, 0px) 0;
   pointer-events: auto;
   transition-delay: 0s;
 }
 .sn-tip[data-align='center'] { left: 50%; --sn-tip-x: -50%; }
 .sn-tip[data-align='start'] { left: -4px; }
-.sn-tip[data-align='end'] { right: -4px; }
+.sn-tip[data-align='end'] { right: -4px; margin: 0 calc(-1 * var(--sn-tip-nudge, 0px)) 0 0; }
 /* A PickMenu row that cannot be picked yet (`pick-menu-off-row.tsx`, owner 2026-10-31): its reason hangs from the ROW,
    inside the list's width — the list scrolls (overflow clips), so an 18rem popover from a 200-px list would be cut. */
 [data-pick-off] .sn-tip { left: 0; right: 0; width: auto; max-width: none; }

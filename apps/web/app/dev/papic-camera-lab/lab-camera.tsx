@@ -90,7 +90,7 @@ const LAB_SEAT_BOARD = {
   paused: false,
 };
 
-export function LabCamera({ lane, pro = false, buy = false, chapter = false, ceilingZero = false, phone = false, challenges = false, share = false }: { lane: 'guest' | 'vendor' | 'seat'; pro?: boolean; buy?: boolean; chapter?: boolean; ceilingZero?: boolean; phone?: boolean; challenges?: boolean; share?: boolean | null }) {
+export function LabCamera({ lane, pro = false, buy = false, chapter = false, ceilingZero = false, phone = false, challenges = false, faceA = false, share = false }: { lane: 'guest' | 'vendor' | 'seat'; pro?: boolean; buy?: boolean; chapter?: boolean; ceilingZero?: boolean; phone?: boolean; challenges?: boolean; faceA?: boolean; share?: boolean | null }) {
   const [snap, setSnap] = useState<UploaderSnapshot | null>(null);
   useEffect(() => papicUploader().subscribe(setSnap), []);
   // The walk's probes reach the real modules through this (lab only).
@@ -179,7 +179,7 @@ export function LabCamera({ lane, pro = false, buy = false, chapter = false, cei
           capApplies
           sponsorShare={false}
           eventStyle="ORIG"
-          faceMode="mode_b"
+          faceMode={faceA ? 'mode_a' : 'mode_b'}
           embedded={false}
           exitTo={{ slug: 'lab', tab: null }}
           dress={pro ? { pro: true, tint: LAB_TINT, logo: LAB_LOGO } : { pro: false, tint: '#FFFFFF', logo: null }}

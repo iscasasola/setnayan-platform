@@ -560,6 +560,19 @@ export class PapicUploader {
     return n;
   }
 
+  /**
+   * 📲 "Save to Photos" in My shots (owner 14 Dec 2026): the shot as it was taken, while this phone still holds it — a
+   * photo's `original`, a clip's `clip_raw`. Null once it was sent and dropped (the phone keeps only what it has not
+   * sent), and the sheet then fetches the served copy. Read only; never changes the queue. Never throws.
+   */
+  async localOriginal(shotId: string): Promise<Blob | null> {
+    try {
+      return (await this.getBlob(shotId, 'original')) ?? (await this.getBlob(shotId, 'clip_raw'));
+    } catch {
+      return null;
+    }
+  }
+
   /** Wake the loop (a trigger: shot, online, visible, open). Clears back-off. */
   wake(): void {
     const nowMs = this.deps.now();

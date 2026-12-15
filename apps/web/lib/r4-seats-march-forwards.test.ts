@@ -322,7 +322,7 @@ test('7 · Seats and March follow the Guests screen: the summary row, ONE mode d
   const noop = () => null;
   const list = renderToStaticMarkup(
     React.createElement(SeatList, {
-      units: [{ key: 't1', label: 'Table 1', seated: 2, capacity: 4, seats: [{ tableId: 't1', seat: 0, guest: g('a') }, { tableId: 't1', seat: 1, guest: g('b') }, { tableId: 't1', seat: 2, guest: null }, { tableId: 't1', seat: 3, guest: null }] }],
+      units: [{ key: 't1', label: 'Table 1', seated: 2, capacity: 4, seats: [{ tableId: 't1', seat: 0, n: 1, guest: g('a') }, { tableId: 't1', seat: 1, n: 2, guest: g('b') }, { tableId: 't1', seat: 2, n: 3, guest: null }, { tableId: 't1', seat: 3, n: 4, guest: null }] }],
       unseated: [g('c')],
       pickedId: null,
       canEdit: true,

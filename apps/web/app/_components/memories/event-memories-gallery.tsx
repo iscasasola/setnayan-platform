@@ -517,23 +517,45 @@ export function EventMemoriesGallery({
             <PickMenu label="Chapter" value={chapter} options={chapterOptions} onPick={setChapterPick} compact dataAttr="data-memories-chapter-pick" />
           </span>
         ) : null}
-        <p className="min-w-0 flex-1 truncate text-center text-[13px] text-ink/60" data-memories-count="">
-          {unreadable || albumRefused ? 'couldn’t load' : <span className="font-medium text-ink">{countLine}</span>}
-          {host && (needsCount > 0 || needsLook) ? (
-            <>
-              {' · '}
+        {/* 📏 THE FILTER NEVER FALLS OFF THE ROW (QA walk, 15 Dec 2026): the count and "Needs a look" were ONE truncated
+            line, so on a phone a three-figure count ("404 photos · Needs a look 3" at 390 px) clipped the whole button into
+            the "…" — the host's one door to the held-back photos, gone on the day the gallery fills. With the button drawn,
+            the cell is a three-track grid: the count's track is `minmax(0,auto)` (it gives way, and truncates), the dot and
+            the button keep their own width — so this cell's minimum IS the button, and the Chapter ▾ beside it (which
+            truncates its own label) yields before the button does. Same words, same centred place when there is room.
+            🔒 `the-needs-a-look-door-never-truncates.test.ts`. */}
+        {(() => {
+          const words = unreadable || albumRefused ? 'couldn’t load' : <span className="font-medium text-ink">{countLine}</span>;
+          // One size for both shapes of the cell (written once: `lint:type-scale` counts hand-typed sizes).
+          const size = 'text-[13px] text-ink/60';
+          if (!(host && (needsCount > 0 || needsLook))) {
+            return (
+              <p className={`min-w-0 flex-1 truncate text-center ${size}`} data-memories-count="">
+                {words}
+              </p>
+            );
+          }
+          return (
+            <p
+              className={`grid flex-1 grid-cols-[minmax(0,auto)_auto_auto] items-center justify-center gap-x-1 ${size}`}
+              data-memories-count=""
+            >
+              <span className="truncate" data-memories-count-words="">
+                {words}
+              </span>
+              <span aria-hidden>·</span>
               <button
                 type="button"
                 aria-pressed={needsLook}
                 onClick={() => setNeedsLook((v) => !v)}
                 data-memories-needs-look=""
-                className={`font-medium text-terracotta ${needsLook ? 'rounded-full bg-terracotta/10 px-2 py-0.5' : 'border-b border-dashed border-terracotta/60'}`}
+                className={`whitespace-nowrap font-medium text-terracotta ${needsLook ? 'rounded-full bg-terracotta/10 px-2 py-0.5' : 'border-b border-dashed border-terracotta/60'}`}
               >
                 Needs a look {formatCount(needsCount)}
               </button>
-            </>
-          ) : null}
-        </p>
+            </p>
+          );
+        })()}
         <GridZoomButtons zoom={zoom} onSelect={selectOrder.length ? select.start : null} />
         {host || settings ? (
           // ⚙ THE MENU'S SETTINGS — the shared door (`menu-settings-button.tsx`); Memories was its template. A host's

@@ -134,6 +134,8 @@ export const FREE_PRINT_KEYS: readonly FreePrintKey[] = [
   'seating-pack',
   /* 🪧 The entrance seating chart — its own row since 2026-10-14 (owner, on the Studio › Prints previews). */
   'seating-chart',
+  /* ✍ The blank seating sheet (owner 14 Dec 2026) — a numbered line for every chair, beside the seat plan's other prints. */
+  'blank-seating',
   'caterer',
   'event-qr',
 ];

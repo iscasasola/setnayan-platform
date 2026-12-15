@@ -107,6 +107,14 @@ export const PAPER_HOW = {
     tables > 0
       ? `1 A3 page — ${formatCount(tables)} table${tables === 1 ? '' : 's'}, ${seated === null ? 'guest names not shown' : `${formatCount(seated)} seated`}`
       : null,
+  /**
+   * ✍ The blank seating sheet: its pages on the paper picked, the room, the boxes and the lines — "6 A4 pages: your room · 28
+   * table boxes · 342 lines". `named` (With names so far) adds how many names it printed.
+   */
+  blankSheet: (pages: number, paper: string, boxes: number, lines: number, named: number | null = null) =>
+    boxes > 0
+      ? `${pagesWord(pages, paper)}: your room · ${formatCount(boxes)} table box${boxes === 1 ? '' : 'es'} · ${formatCount(lines)} line${lines === 1 ? '' : 's'}${named === null ? '' : ` · ${formatCount(named)} name${named === 1 ? '' : 's'} so far`}`
+      : null,
   chart: (names: number, unseated: number) =>
     names > 0
       ? `1 sheet · ${formatCount(names)} name${names === 1 ? '' : 's'}${unseated > 0 ? ` · ${formatCount(unseated)} guest${unseated === 1 ? ' has' : 's have'} no seat yet and ${unseated === 1 ? 'is' : 'are'} not on it` : ''}`

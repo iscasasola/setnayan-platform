@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { isMissingRelationError, logQueryError } from '@/lib/supabase/error-detect';
 import { readAllPages } from '@/lib/read-all-pages';
-import { isNetworkReadFailure } from '@/lib/read-retry';
+import { isNetworkReadFailure, readFailureDetail as unreadFailureDetail, type UnreadReadFailure } from '@/lib/read-retry';
 import { CHAT_PRIVATE_RECIPIENT_COLUMN, CHAT_PRIVATE_RECIPIENTS_COLUMN } from '@/lib/chat-private';
 import { CHAT_WHISPER_SIDE_COLUMN } from '@/lib/chat-whisper';
 
@@ -354,16 +354,8 @@ export async function readUnreadMessageThreads(
   }
 }
 
-/** Why the envelope's count could not be read — carried into Connection Logs so the row says it (live fault, 21 Nov). */
-export type UnreadReadFailure = { network: boolean; detail: string };
-
-/** A short, non-personal reason: the PostgREST code, else the error's first words. */
-function unreadFailureDetail(error: unknown): string {
-  const e = error as { code?: unknown; message?: unknown } | null;
-  const code = typeof e?.code === 'string' && e.code ? e.code : null;
-  const message = typeof e?.message === 'string' ? e.message.slice(0, 80) : String(error).slice(0, 80);
-  return code ? `${code} ${message}` : message;
-}
+/** Why the envelope's count could not be read — the one shape the bell shares (lib/read-retry.ts). */
+export type { UnreadReadFailure } from '@/lib/read-retry';
 
 /**
  * How many COUPLE-authored messages exist on a thread. Feeds chat-send's

@@ -280,6 +280,22 @@ export function isConnectionProbe(apiPath: string | null): boolean {
 }
 
 /**
+ * 📷 A SHOT'S WAY UP IS THE QUEUE'S, NOT THE PRESS'S (live, Admin › Problems, Dec 2026: "Stop recording button on
+ * /papic/seat/… — no answer", 5 times, came back once). Stop ends the clip at once and the clip is SAVED ON THE PHONE
+ * first (`saveShot`, lib/papic-upload/browser.ts — the timer tag says "Saved"); the uploader then sends it through its
+ * lane (`callLane`, lib/papic-upload/lanes.ts) whenever there is signal, and keeps trying. That lane call starts within
+ * a second of the tap, so on a wedding hall's weak signal its slow answer was filed against Stop as a hung button —
+ * though nobody was waiting on it: the camera was already free, and the thumbnail's ring and the line under it say how
+ * the sending is going (and "Couldn't save N" when it cannot). So a lane call's TIMEOUT is not filed. Only these exact
+ * paths, only the timeout: a 5xx from them is still recorded. 🔒 lib/telemetry/a-shot-on-its-way-up-is-not-a-press.test.ts
+ */
+export const QUEUE_SEND_PATHS: readonly string[] = ['/api/papic/guest-capture', '/api/vendor/papic-capture', '/api/papic/seat-capture'];
+
+export function isQueueSend(apiPath: string | null): boolean {
+  return apiPath !== null && QUEUE_SEND_PATHS.includes(apiPath);
+}
+
+/**
  * Watch ONE request a person's press started — a Server Action (`actionId`)
  * or a same-origin /api call (`apiPath`). Exported so the tests drive the real
  * branch with a fake clock and a fake response.
@@ -293,7 +309,7 @@ export function watchRequest(
   const action = apiPath ? `route:${normalizePath(apiPath)}` : null;
   let answered = false;
   const timer = env.setTimeout(() => {
-    if (answered || isConnectionProbe(apiPath)) return;
+    if (answered || isConnectionProbe(apiPath) || isQueueSend(apiPath)) return;
     env.send(wire('BUTTON_TIMEOUT', { action, actionId, element, page, message: `no answer after ${ACTION_TIMEOUT_MS / 1000}s` }));
   }, ACTION_TIMEOUT_MS);
 
@@ -594,6 +610,10 @@ export function installFaultObserver(win: Win = window as Win): void {
       if (
         (el as HTMLButtonElement).disabled ||
         el.getAttribute('aria-disabled') === 'true' ||
+        /* ⏳ A button that SAYS it is working (`aria-busy="true"` — ActionButton's `busy`, "Closing…") already answered
+           the first press; another press while it works is not a tap that went unanswered, nor a rage tap (live:
+           "Close button on /open-shop — tapped again and again"). 🔒 lib/telemetry/a-shot-on-its-way-up-is-not-a-press.test.ts */
+        el.getAttribute('aria-busy') === 'true' ||
         el.closest('[data-decorative], [aria-hidden="true"], [inert], [data-tap-ok]') ||
         (a && (a.target === '_blank' || a.hasAttribute('download') || /^(?:tel|mailto|sms|javascript|blob|data):/i.test(a.getAttribute('href') ?? ''))) ||
         fileInput ||

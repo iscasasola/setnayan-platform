@@ -31,6 +31,7 @@ import type { IntakeReport, IntakeSlot } from '@/lib/paper-intake';
 import type { ModelPaperRead, ReadableSlotKey } from '@/lib/verification-paper-read';
 import { branchRequest } from '../../branches/actions';
 import { BRANCH_PAPER_SLOTS, BRANCH_PAPER_TITLE, branchPaperFolder } from '@/lib/vendor-branch-papers';
+import { notThrough } from '@/lib/not-through';
 
 /**
  * THE ONE UPLOAD PLACE — the supplier's half of "Getting verified: three papers,
@@ -237,7 +238,7 @@ export function PaperUploadPlace({
     if (!ready || !uploadedHere.current) return;
     uploadedHere.current = false;
     startSend(async () => {
-      const res = await submitInlineForReview(null, new FormData());
+      const res = await submitInlineForReview(null, new FormData()).catch(notThrough);
       if (!res.ok) toast.error(res.error);
       onSaved();
     });
@@ -268,7 +269,7 @@ export function PaperUploadPlace({
       const fd = new FormData();
       fd.set('intent', 'intake');
       fd.set('r2_refs', JSON.stringify(refs));
-      const res = await act(fd);
+      const res = await act(fd).catch(notThrough);
       setChecking(0);
       setPickerKey((k) => k + 1);
       if (!res.ok) {
@@ -301,7 +302,7 @@ export function PaperUploadPlace({
       const fd = new FormData();
       fd.set('intent', 'remove_paper');
       fd.set('slot_key', slot);
-      const res = await act(fd);
+      const res = await act(fd).catch(notThrough);
       close();
       if (!res.ok) {
         toast.error(res.error);
@@ -641,7 +642,7 @@ function TypedForm({
             fd.set('intent', 'typed');
             fd.set('slot_key', slot);
             fd.set('typed_json', JSON.stringify(values));
-            const res = await act(fd);
+            const res = await act(fd).catch(notThrough);
             if (res.ok) {
               // W1-B35/B36: nothing is SENT here — it goes with the papers when the supplier sends them.
               toast.success('Saved — it goes with your papers when you send them.');
@@ -720,7 +721,7 @@ function PermitPin({
         const fd = new FormData(e.currentTarget);
         fd.set('intent', branch ? 'confirm_pin' : 'confirm_permit_pin');
         start(async () => {
-          const res = branch ? await act(fd) : await saveVerificationIdentityField(null, fd);
+          const res = branch ? await act(fd).catch(notThrough) : await saveVerificationIdentityField(null, fd).catch(notThrough);
           if (res.ok) {
             toast.success(branch ? 'This branch’s place is set from its permit.' : 'Your place is set from your permit.');
             onSaved();

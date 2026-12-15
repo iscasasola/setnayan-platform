@@ -70,11 +70,12 @@ import { displayServiceLabel } from '@/lib/vendors';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { pushUndo } from '@/app/dashboard/[eventId]/guests/_components/undo-store';
 import { UndoToastHost } from '@/app/dashboard/[eventId]/guests/_components/undo-toast';
-import { savePackage } from '../actions';
+import { savePackage, type SavePackageResult } from '../actions';
 import { findFairHits } from '@/lib/fair-presentation';
 import type { ClaimWord } from '@/lib/service-card-checks';
 import { FairNote } from '@/app/_components/fair-note';
 import { SHEET_LABEL } from '@/app/_components/sheet-groups';
+import { NOT_THROUGH, notThroughWith } from '@/lib/not-through';
 
 /** One of the shop's service cards, as "Add a card" lists it — its price, discounts and inclusions are the card's own. */
 export type BundleCard = BundleCardFacts & { category: string };
@@ -323,7 +324,7 @@ export function PackageEditor({
         extra_discount_centavos: sums.extraPhp * 100,
         plan: planTouched ? plan : null,
         packageId,
-      });
+      }).catch(notThroughWith<SavePackageResult>({ status: 'error', message: NOT_THROUGH }));
       if (res.status === 'ok') {
         setSaved(true);
         // ⚡ `savePackage` revalidates: its answer redraws this page, and a new bundle's replace reads a fresh one.

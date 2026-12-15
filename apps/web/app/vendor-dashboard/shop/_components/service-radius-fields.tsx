@@ -10,6 +10,7 @@ import { MAX_DECLARABLE_RADIUS_KM } from '@/lib/vendor-service-radius';
 import { COVERAGE_REACH_LOCKED_LINE, COVERAGE_REACH_TITLE, GetVerifiedLine } from '../../_components/get-verified-line';
 import { updateServiceRadius } from '../radius-actions';
 import { ReachMap } from './reach-map';
+import { notThrough } from '@/lib/not-through';
 
 /**
  * My Shop → Coverage reach → the vendor's own two travel distances.
@@ -121,7 +122,7 @@ export function ServiceRadiusFields({
       fd.set('outer_radius_km', next.outer === null ? '' : String(next.outer));
       setPending(true);
       startTransition(async () => {
-        const res = await updateServiceRadius(null, fd);
+        const res = await updateServiceRadius(null, fd).catch(notThrough);
         setPending(false);
         if (!res.ok) {
           // Refused: put back what IS saved, and say why. The screen stays where it is.

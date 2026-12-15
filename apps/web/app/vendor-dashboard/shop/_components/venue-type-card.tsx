@@ -9,6 +9,7 @@ import { InfoTip } from '@/app/_components/info-tip';
 import { useToast } from '@/app/_components/toast/toast-provider';
 import { VENDOR_VENUE_TYPES, VENDOR_VENUE_TYPE_LABEL } from '@/lib/vendor-venue-type';
 import { updateVenueType } from '../venue-type-actions';
+import { notThrough } from '@/lib/not-through';
 
 /**
  * My Shop → Business Profile → "What kind of venue are you".
@@ -35,15 +36,18 @@ export function VenueTypeCard({ initialVenueType }: { initialVenueType: string |
   const [justSaved, setJustSaved] = useState(false);
 
   function pick(next: string | null) {
+    const before = venueType;
     setVenueType(next);
     setJustSaved(false);
     const fd = new FormData();
     if (next) fd.set('venue_type', next);
     setPending(true);
     startTransition(async () => {
-      const res = await updateVenueType(null, fd);
+      const res = await updateVenueType(null, fd).catch(notThrough);
       setPending(false);
       if (!res.ok) {
+        // Not saved: the pick goes back to what IS saved, so it never shows a choice that did not keep.
+        setVenueType(before);
         toast.error(res.error);
         return;
       }

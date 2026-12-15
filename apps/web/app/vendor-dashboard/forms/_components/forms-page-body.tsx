@@ -10,12 +10,13 @@ import { ActionButton } from '@/components/action-button';
 import { SupplierThumbRow } from '@/app/vendor-dashboard/_components/supplier-thumb-row';
 import { draftItemOf, formsForThisClient, sentFormState, titleForCouple, usedWithLine, type ClientFormGroup, type FormDraft, type FormItemDraft } from '@/lib/vendor-forms';
 import type { EventFormsRead, ShopForm, SuggestionsRead } from '@/lib/vendor-forms.server';
-import { formsAction } from '../actions';
+import { formsAction, type FormsActionState } from '../actions';
 import { SwipeToDelete } from '@/app/_components/swipe-to-delete';
 import { deleteWithUndo } from '@/app/_components/undo/delete-with-undo';
 import { UndoToastHost } from '@/app/dashboard/[eventId]/guests/_components/undo-toast';
 import { FormMaker, type FormMakerCard, type FormMakerLocks } from './form-maker';
 import { FormViewSheet } from './form-view-sheet';
+import { NOT_THROUGH, notThroughWith } from '@/lib/not-through';
 
 type EventForms = Extract<EventFormsRead, { status: 'ok' }>;
 type Suggestions = Extract<SuggestionsRead, { status: 'ok' }>;
@@ -122,7 +123,7 @@ export function FormsPageBody({
       fd.set('form_id', formId);
       fd.set('event_id', eventId);
       fd.set('return_path', returnPath);
-      const r = await formsAction({ status: 'idle' }, fd);
+      const r = await formsAction({ status: 'idle' }, fd).catch(notThroughWith<FormsActionState>({ status: 'error', message: NOT_THROUGH }));
       setSaid(r.status === 'error' ? r.message : r.status === 'sent' ? r.message : null);
     });
   const copySuggestion = (templateKey: string) =>
@@ -131,7 +132,7 @@ export function FormsPageBody({
       fd.set('op', 'use');
       fd.set('template_key', templateKey);
       fd.set('return_path', returnPath);
-      const r = await formsAction({ status: 'idle' }, fd);
+      const r = await formsAction({ status: 'idle' }, fd).catch(notThroughWith<FormsActionState>({ status: 'error', message: NOT_THROUGH }));
       // The action revalidated this page — its answer already carries the new render (no second refresh).
       setSaid(r.status === 'error' ? r.message : r.status === 'saved' ? r.message : null);
     });
@@ -504,7 +505,7 @@ export function ShopFormsMaker({
         fd.set('op', 'retire');
         fd.set('form_id', f.formId);
         fd.set('return_path', returnPath);
-        const r = await formsAction({ status: 'idle' }, fd);
+        const r = await formsAction({ status: 'idle' }, fd).catch(notThroughWith<FormsActionState>({ status: 'error', message: NOT_THROUGH }));
         return r.status === 'error' ? { ok: false, error: r.message } : { ok: true };
       },
       failed: 'Couldn’t delete that form. It’s back — try again.',
@@ -515,7 +516,7 @@ export function ShopFormsMaker({
       fd.set('op', 'use');
       fd.set('template_key', templateKey);
       fd.set('return_path', returnPath);
-      const r = await formsAction({ status: 'idle' }, fd);
+      const r = await formsAction({ status: 'idle' }, fd).catch(notThroughWith<FormsActionState>({ status: 'error', message: NOT_THROUGH }));
       setSaid(r.status === 'error' ? r.message : r.status === 'saved' ? r.message : null);
     });
   return (

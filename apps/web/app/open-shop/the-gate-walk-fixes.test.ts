@@ -107,7 +107,7 @@ test('A2 · the logo screen: round preview, the shared framer, Skip → Today, s
   assert.match(LOGO_SCREEN, /label="Skip for now" href=\{doneHref\}/);
   assert.match(LOGO_SCREEN, /doneHref = '\/vendor-dashboard',/);
   assert.match(LOGO_SCREEN, /saveAction = updateVendorProfileField/);
-  assert.match(LOGO_SCREEN, /useActionState<[^>]*>\(saveAction, null\)/);
+  assert.match(LOGO_SCREEN, /useActionState<[^>]*>\([\s\S]{0,200}?saveAction\(prev, form\)\.catch\(notThrough\),\s*null,?\s*\)/); // 📶 a lost request says so (15 Dec 2026)
   assert.match(LOGO_SCREEN, /form\.set\('field', 'logo'\)/);
   assert.match(LOGO_PAGE, /resolveOwnedActiveShop\(supabase, user\.id\)/, 'the screen reads the same shop the save writes');
   assert.match(LOGO_PAGE, /logo_focal_x, logo_focal_y, logo_zoom/);

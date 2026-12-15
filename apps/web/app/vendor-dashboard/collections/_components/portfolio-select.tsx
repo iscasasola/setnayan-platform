@@ -203,7 +203,9 @@ export function PortfolioSelectLayer({ g }: { g: PortfolioGridSelect }) {
       });
       return;
     }
-    if (op === 'delete') startTransition(() => g.setGone(done));
+    if (op === 'delete') startTransition(() => {
+      g.setGone(done);
+    });
     select.done();
     // Delete counts what it meant to take and did not; Move every picked photo it left.
     const kept = (op === 'delete' ? list.length : picked.length) - done.length;

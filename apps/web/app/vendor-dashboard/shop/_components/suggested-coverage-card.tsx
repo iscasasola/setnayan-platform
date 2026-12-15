@@ -7,6 +7,7 @@ import { InlineNotice } from '@/app/_components/notices/inline-notice';
 
 import { useToast } from '@/app/_components/toast/toast-provider';
 import { suggestedCoverage } from '../suggested-coverage-actions';
+import { notThrough } from '@/lib/not-through';
 
 export type SuggestedCoverageItem = {
   key: string;
@@ -62,7 +63,7 @@ export function SuggestedCoverageCard({
     for (const key of picked) fd.append('trade_key', key);
     setPending(true);
     startTransition(async () => {
-      const res = await suggestedCoverage(null, fd);
+      const res = await suggestedCoverage(null, fd).catch(notThrough);
       setPending(false);
       if (!res.ok) {
         toast.error(res.error);
@@ -81,8 +82,12 @@ export function SuggestedCoverageCard({
     fd.set('op', 'dismiss');
     setPending(true);
     startTransition(async () => {
-      await suggestedCoverage(null, fd);
+      const res = await suggestedCoverage(null, fd).catch(notThrough);
       setPending(false);
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
       setResolved(true);
     });
   }

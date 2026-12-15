@@ -14,6 +14,7 @@ import {
   COMPATIBLE_VENUE_SETTING_LABEL,
 } from '@/lib/vendor-compatibility';
 import { updateVenueMatching } from '../venue-match-actions';
+import { notThrough } from '@/lib/not-through';
 
 /**
  * My Shop → Business Profile → "Weddings you're a fit for".
@@ -79,7 +80,7 @@ export function VenueMatchCard({
     setPending(true);
     setJustSaved(false);
     startTransition(async () => {
-      const res = await updateVenueMatching(null, fd);
+      const res = await updateVenueMatching(null, fd).catch(notThrough);
       setPending(false);
       if (!res.ok) {
         toast.error(res.error);

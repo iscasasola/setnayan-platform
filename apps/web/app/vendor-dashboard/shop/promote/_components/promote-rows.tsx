@@ -20,8 +20,8 @@ const HASH_OF: Readonly<Record<PromoteRowKey, string>> = { qrs: 'my-qrs', prints
 
 const ROWS: ReadonlyArray<{ key: PromoteRowKey; icon: typeof QrCode; title: string; line: string }> = [
   { key: 'qrs', icon: QrCode, title: 'My QRs', line: 'Shop page, reviews, shortlist, booked one-use' },
-  { key: 'prints', icon: Printer, title: 'Prints', line: 'Posters and table cards' },
-  { key: 'gifts', icon: Gift, title: 'Gifts', line: 'Give a gift to a couple' },
+  { key: 'prints', icon: Printer, title: 'Prints', line: 'Cards, banners and tarps with your QR' },
+  { key: 'gifts', icon: Gift, title: 'Gifts', line: 'Buy gifts to put on a quote' },
 ];
 
 export function promoteRowOfHash(hash: string): PromoteRowKey | null {

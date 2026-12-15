@@ -25,7 +25,7 @@ test('1 · Business draws Booked · Portfolio · Track record, after the carouse
   const at = ['<OneAnalyticsSection', 'data="business-booked"', 'data="business-portfolio"', 'data="business-track-record"'].map((k) => page.indexOf(k));
   assert.ok(at.every((n) => n > 0), `a drawn Business part is missing: ${at.join(',')}`);
   assert.deepEqual(at, [...at].sort((a, b) => a - b), 'the Business rows are not in the drawn order');
-  assert.match(page, /title="Booked" line=\{bookedLine\(rows\.bookedThisMonth\)\} \/>/, 'Booked became a door, or lost its reader');
+  assert.match(page, /title="Booked this month" line=\{bookedLine\(rows\.bookedThisMonth\)\} \/>/, 'Booked became a door, or lost its reader');
   assert.match(page, /title="Portfolio" line=\{portfolioLine\(rows\.photosOpenedThisWeek\)\} \/>/, 'Portfolio became a door, or lost its reader');
   assert.doesNotMatch(page, /vendor_portfolio_photo_view|event_vendors|from\('/, 'the page counts rows itself — a second reader');
 
@@ -37,8 +37,9 @@ test('1 · Business draws Booked · Portfolio · Track record, after the carouse
 
   assert.equal(bookedLine(null), BUSINESS_ROW_UNREAD);
   assert.equal(portfolioLine(null), BUSINESS_ROW_UNREAD);
-  assert.equal(bookedLine(0), '0 events this month');
-  assert.equal(bookedLine(1), '1 event this month');
+  // 15 Dec 2026: the row names its own window (since the 1st), apart from the carousel's Booked card (last 30 days).
+  assert.equal(bookedLine(0), '0 events since the 1st');
+  assert.equal(bookedLine(1), '1 event since the 1st');
   assert.equal(portfolioLine(8), '8 photos opened this week');
   assert.equal(manilaMonthStartIso('2026-12-17'), '2026-12-01T00:00:00+08:00');
 });

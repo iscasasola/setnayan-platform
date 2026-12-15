@@ -179,8 +179,10 @@ const KIND_CHIPS: readonly { key: string; label: string; shelves: readonly Toolk
 /** v19 frame 1 · the Toolkit front. */
 export function StoreFront({ d }: { d: StoreData }) {
   const tools = storeToolRows(d.tools);
+  // 🏅 The Badges shelf is not drawn here (15 Dec 2026): its "See all" opened a page that only forwards to the Shop's
+  // Badges tile — badges have ONE home. `visibleShelves` still lists it; the front leaves it (and its chip) out.
   const items = toolkitItems(listFacts(d));
-  const shelves = visibleShelves(items);
+  const shelves = visibleShelves(items).filter((sh): boolean => sh !== 'badges');
   // 🔢 The live count (owner 5ae3fbb2), from the one Toolkit list, split Included · With a plan (Toolkit templates
   //    drawing frame 0: "71 included · 8 with a plan"). In the dashboard a shop counts only what it is shown.
   const countWords = includedSplitWords(items);
@@ -884,7 +886,6 @@ function ToolItem({ d, toolKey }: { d: StoreData; toolKey: string }) {
         main
         icon={<Plus aria-hidden strokeWidth={2} />}
         label={INSTALL_WORD}
-        landTo={`${routes.vendorDashboard.shop.index()}?added=${encodeURIComponent(`tool:${tool.key}`)}#tools`}
       />
     ) : a.kind === 'verify' ? (
       <ActionButton tone="brand" main icon={<BadgeCheck aria-hidden strokeWidth={1.8} />} label="Get Verified" href={routes.vendorDashboard.verify()} className="w-full" />
@@ -1328,7 +1329,6 @@ function GraphItem({ d, graphKey }: { d: StoreData; graphKey: string }) {
         main
         icon={<Plus aria-hidden strokeWidth={2} />}
         label={INSTALL_WORD}
-        landTo={`${routes.vendorDashboard.shop.index()}?added=${encodeURIComponent(`graph:${graphKey}`)}#analytics`}
       />
     );
   return (

@@ -284,7 +284,7 @@ export function AnalyticsCarousel(props: Props & Picks) {
       <div className="flex items-center justify-between gap-3 px-4 pb-2 pt-5">
         <span className="flex items-center gap-2">
           <h2 id="shop-analytics-h" className="home-k2 !my-0">
-            Analytics
+            Business
           </h2>
           {props.addHref ? (
             <span className="rounded-full bg-[color:var(--surface-soft)] px-2 py-0.5 text-sn-sm font-semibold text-[color:var(--m-slate-2)]" aria-label={`${formatCount(graphCount)} ${graphCount === 1 ? 'graph' : 'graphs'}`} data-analytics-count="">

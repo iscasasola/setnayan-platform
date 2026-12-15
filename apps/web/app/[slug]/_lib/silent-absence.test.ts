@@ -272,10 +272,13 @@ test('a failed read never renders as "the floor plan is on its way"', () => {
   // outage it is simply untrue, and the guest cannot act on it.
   // (A4-34, 25 Nov: both pages read through the guest-safe seat-plan reader, `fetchPublicTables`, which throws on a refused read;
   // each page catches it into its own honest answer. 27 Nov: the read also names each table — `guestTablesWithShownNames`,
-  // lib/table-auto-name.server.ts — and that read throws on a refusal too.)
+  // lib/table-auto-name.server.ts — and that read throws on a refusal too. 15 Dec: the rows then pass through
+  // `rejoinedGuestMapTables` (lib/your-seat-picture.server.ts) so a serpentine saved apart stands welded on the pass's map,
+  // as on "Your seat" — a display step that never throws, so the pin is the same property with one line between: the
+  // two reads that CAN refuse are still inside the `try`, and its `catch` still answers `failed: true`.)
   assert.match(
     SEAT,
-    /try \{\s*return \{ rows: await guestTablesWithShownNames\(admin, eventId, await fetchPublicTables\(admin, eventId\)\), failed: false \};\s*\} catch \{\s*return \{ rows: \[\], failed: true \};/,
+    /try \{\s*const saved = await guestTablesWithShownNames\(admin, eventId, await fetchPublicTables\(admin, eventId\)\);\s*return \{ rows: await rejoinedGuestMapTables\(admin, eventId, saved\), failed: false \};\s*\} catch \{\s*return \{ rows: \[\], failed: true \};/,
     'seat: the tables read discards its error',
   );
 });

@@ -135,10 +135,14 @@ function HandoverItem({
     form.set('vendor_id', vendorId);
     if (advance) form.set('advance_status', 'on');
     startTransition(async () => {
-      const result = await save.run(() => acknowledgeHandover(form), {
-        steps: ['Confirming receipt'],
-        hint: 'Saving',
-      });
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+      // (`save.run` rethrows after hiding its loader).
+      const result = await save
+        .run(() => acknowledgeHandover(form), {
+          steps: ['Confirming receipt'],
+          hint: 'Saving',
+        })
+        .catch(() => ({ status: 'error' as const, message: 'We couldn’t reach Setnayan — nothing was confirmed. Try again.' }));
       if (result.status === 'error') {
         setErrorMsg(result.message ?? 'Could not confirm — please try again.');
       } else if (result.status === 'not_signed_in') {

@@ -27,7 +27,8 @@ export function ReissueCameraButton({
 
   function handleReissue() {
     startTransition(async () => {
-      const res = await reissuePanoodCamera(eventId, cameraId);
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+      const res = await reissuePanoodCamera(eventId, cameraId).catch(() => ({ error: 'That did not reach Setnayan. Check your connection and try again.' }));
       if ('error' in res) {
         toast.error(res.error);
         return;

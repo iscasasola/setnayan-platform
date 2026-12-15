@@ -37,7 +37,8 @@ export function KwentoQueueControls({ eventId, rows }: { eventId: string; rows: 
   const run = (fn: () => Promise<{ ok: boolean; error?: string }>) => {
     setError(null);
     startTransition(async () => {
-      const result = await fn();
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+      const result = await fn().catch((): { ok: boolean; error?: string } => ({ ok: false, error: 'we couldn’t reach Setnayan — nothing changed' }));
       if (!result.ok) setError(result.error ?? 'something hiccuped');
     });
   };

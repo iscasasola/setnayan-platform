@@ -45,7 +45,11 @@ export function StartThreadPicker({
     setPicked(vendorId);
     setErr(null);
     start(async () => {
-      const res = await contactShortlistVendor({ eventId, vendorId });
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+      const res = await contactShortlistVendor({ eventId, vendorId }).catch(() => ({
+        status: 'error' as const,
+        message: 'Could not open the conversation. Check your connection and try again.',
+      }));
       if (res.status === 'ok') {
         router.push(`/dashboard/${res.eventId}/messages/${res.threadId}`);
         return;

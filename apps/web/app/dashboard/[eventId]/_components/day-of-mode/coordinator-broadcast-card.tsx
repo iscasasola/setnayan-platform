@@ -100,12 +100,8 @@ function LiveBroadcastCard({
     startTransition(async () => {
       const formData = new FormData();
       formData.set('event_id', eventId);
-      // 📶 A dropped request says the same "try again" a refused send does (never the error page).
-      const result = await emailVendorCallTimes(formData).catch(() => null);
-      if (!result) {
-        setEmailStatus('Could not send call-time emails. Try again.');
-        return;
-      }
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+      const result = await emailVendorCallTimes(formData).catch(() => ({ ok: false as const, reason: 'unreachable' as const }));
       if (result.ok) {
         setEmailStatus(
           result.failed > 0

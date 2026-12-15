@@ -43,7 +43,11 @@ const SHEET_FIELDS_CSS =
   '[data-schedule-sheet] [data-switch-band]{border-radius:var(--m-r-md);background:rgb(var(--color-ink)/.05);padding:2px 14px}' +
   // A form that draws its own answers (a tapped moment's — they change with Delete's ask) still puts them at the foot,
   // edge to edge, as the sheet's own `foot` stands.
-  '[data-sheet-body] [data-sheet-foot]{margin:1rem -1.25rem -1rem}' +
+  // ⚠ SCOPED TO THIS SHEET'S OWN BODY (QA walk, 15 Dec 2026). The bare `[data-sheet-body] [data-sheet-foot]` also matched
+  // the sheet's own `foot` since the shared `Sheet` marked ITS scroller `data-sheet-body` (18 Nov): Add a moment's
+  // Cancel · Add moment were pulled 20 px past both edges (the buttons touched the screen, the sheet scrolled sideways)
+  // and 16 px off the bottom. 🔒 `the-schedule-sheet-foot-keeps-its-gutter.test.ts`.
+  '[data-schedule-sheet]>[data-sheet-body] [data-sheet-foot]{margin:1rem -1.25rem -1rem}' +
   // A tapped moment's own names (`Eyebrow`) read as the field names above every other box here.
   '[data-schedule-sheet] [data-eyebrow]{display:block;margin-bottom:6px;font-size:12.5px;font-weight:500;letter-spacing:0;text-transform:none;color:rgb(var(--color-ink)/.62)}';
 

@@ -63,7 +63,11 @@ export function WithdrawAskButton({
     start(async () => {
       const fd = new FormData();
       fd.set('vendor_id', vendorId);
-      const res = await withdrawVendorLockRequest(fd);
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`) — with its Try again.
+      const res = await withdrawVendorLockRequest(fd).catch(() => ({
+        status: 'error' as const,
+        message: 'We couldn’t confirm that. Check whether it is still asked before trying again.',
+      }));
       // 'ok' needs no message: the revalidate replaces this whole card with the
       // un-asked state, which says more than a toast could.
       if (res.status === 'not_pending') {

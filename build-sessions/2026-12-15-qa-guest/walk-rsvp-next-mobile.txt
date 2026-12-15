@@ -1,0 +1,17 @@
+
+## ?ask=all&one=1 
+at: ‹ Back | You’re Teresita Aquino | Wrong name? Tell the couple | What should we call you? (optional) | Mobile (required) | Next
+Next with EMPTY mobile → Needed to continue | ‹ Back | You’re Teresita Aquino | Wrong name? Tell the couple | What should we call you? (optional) | needed: Needed to continue focus=contact_mobile
+typed abc → needed: Needed to continue focus=contact_mobile
+Next with abc → A mobile number has at least 7 digits | ‹ Back | You’re Teresita Aquino | Wrong name? Tell the couple | What should we c | needed: A mobile number has at least 7 digits focus=contact_mobile
+Next with good number → A mobile number has at least 7 digits | ‹ Back | Meal preference | No preference | Beef | Chicken | Fish | Vegetarian |  | needed:  focus=BUTTON
+
+## ?ask=all&one=1&ssr=1 
+at: ‹ Back | You’re Teresita Aquino | Wrong name? Tell the couple | What should we call you? (optional) | Mobile (required) | Next
+Next with EMPTY mobile → Needed to continue | ‹ Back | You’re Teresita Aquino | Wrong name? Tell the couple | What should we call you? (optional) | needed: Needed to continue focus=contact_mobile
+typed abc → needed: Needed to continue focus=contact_mobile
+Next with abc → A mobile number has at least 7 digits | ‹ Back | You’re Teresita Aquino | Wrong name? Tell the couple | What should we c | needed: A mobile number has at least 7 digits focus=contact_mobile
+Next with good number → A mobile number has at least 7 digits | ‹ Back | Meal preference | No preference | Beef | Chicken | Fish | Vegetarian |  | needed:  focus=BUTTON
+decline step 0 ‹ Back | A note to the couple (optional) | Next
+decline step 1 ‹ Back | How the couple can reach you | Mobile | What should we call you? (optional) | Next
+decline end: ‹ Back | Save RSVP | needed:  focus=BODY

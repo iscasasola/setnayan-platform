@@ -9,7 +9,6 @@
  */
 
 import { useState, useTransition } from 'react';
-import { notThrough } from '@/lib/not-through';
 import { Loader2 } from 'lucide-react';
 import type { WallMode } from '@/lib/live-wall-logic';
 import { setWallMode } from '../actions';
@@ -52,7 +51,8 @@ export function WallModeControl({
     if (pending || value === override) return;
     setError(null);
     startTransition(async () => {
-      const result = await setWallMode(eventId, value).catch(notThrough);
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+      const result = await setWallMode(eventId, value).catch(() => ({ ok: false as const, error: 'That didn’t save — check your connection and try again.' }));
       if (!result.ok) setError(result.error);
     });
   };

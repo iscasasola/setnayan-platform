@@ -1,0 +1,6 @@
+m lookups after search: 1 none shown: 1
+100ms after Try again → button: FIND MY TABLE | none shown: 0
+1s after Try again → lookups: 1 | button: FIND MY TABLE | none shown: 0 | focus: find-seat-name
+d lookups after search: 1 none shown: 1
+100ms after Try again → button: FIND MY TABLE | none shown: 0
+1s after Try again → lookups: 1 | button: FIND MY TABLE | none shown: 0 | focus: find-seat-name

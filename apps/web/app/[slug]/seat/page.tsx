@@ -15,7 +15,7 @@ import { resolveProfile, surfaceEnabled } from '@/lib/event-type-profile';
 import { eventWordsFor } from '../_lib/event-words';
 import { eventNoun } from '@/lib/event-noun';
 import { fetchEntrance, type EntrancePos } from '@/lib/indoor-blueprint';
-import { readRoomShape } from '@/lib/your-seat-picture.server';
+import { readRoomShape, rejoinedGuestMapTables } from '@/lib/your-seat-picture.server';
 import type { YourSeatRoomShape } from '@/lib/your-seat-room';
 import {
   eventOwnsCustomQrGuest,
@@ -376,8 +376,11 @@ async function readTables(
   // still told apart from "no tables yet" — the shared reader throws, and this page answers with SeatCouldNotLoad.
   // 🪑 …each under the name it SHOWS (the ONE reader, `tableDisplayNames` — lib/table-auto-name.ts); a refused read of the
   // names is a refused read too.
+  // 🐍 15 Dec 2026: a serpentine saved apart stands welded on the pass's map, as on "Your seat" and the host's plan
+  // (`rejoinedGuestMapTables` — display only; it never throws: a refused read of the sets leaves the tables as saved).
   try {
-    return { rows: await guestTablesWithShownNames(admin, eventId, await fetchPublicTables(admin, eventId)), failed: false };
+    const saved = await guestTablesWithShownNames(admin, eventId, await fetchPublicTables(admin, eventId));
+    return { rows: await rejoinedGuestMapTables(admin, eventId, saved), failed: false };
   } catch {
     return { rows: [], failed: true };
   }

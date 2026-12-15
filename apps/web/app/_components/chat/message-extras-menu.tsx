@@ -95,10 +95,17 @@ export function MessageExtrasMenu({
     };
   }, [view, reminder, messageId]);
 
+  /* 📶 A call that throws (no signal) answers like a refusal, so `busy` is always let go and the rows press again
+     (QA 15 Dec 2026: a thrown Unsend / Remind left every row disabled). 🔒 a-thrown-chat-call-lets-the-menu-go.test.ts */
+  const noAnswer = (): { ok: false; message: string } => ({
+    ok: false,
+    message: 'No answer — check your connection, then try again.',
+  });
+
   const unsend = async () => {
     setBusy(true);
     setRefused(null);
-    const out = await editChatMessage(messageId, '', 'unsend');
+    const out = await editChatMessage(messageId, '', 'unsend').catch(noAnswer);
     setBusy(false);
     if (!out.ok) {
       setRefused(out.message);
@@ -112,7 +119,7 @@ export function MessageExtrasMenu({
   const remind = async (choice: ReminderChoice, date: string | null = null): Promise<boolean> => {
     setBusy(true);
     setRefused(null);
-    const out = await setChatReminder({ messageId, choice, date, side });
+    const out = await setChatReminder({ messageId, choice, date, side }).catch(noAnswer);
     setBusy(false);
     if (!out.ok) {
       setRefused(out.message);
@@ -126,7 +133,7 @@ export function MessageExtrasMenu({
   const removeReminder = async () => {
     setBusy(true);
     setRefused(null);
-    const out = await setChatReminder({ messageId, choice: 'later', side, intent: 'clear' });
+    const out = await setChatReminder({ messageId, choice: 'later', side, intent: 'clear' }).catch(noAnswer);
     setBusy(false);
     if (!out.ok) {
       setRefused(out.message);

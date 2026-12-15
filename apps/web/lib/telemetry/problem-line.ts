@@ -164,6 +164,24 @@ const DEAD_END_WORDS: Record<string, string> = {
   missing_section: 'a section that is not on the page',
 };
 
+/**
+ * 🔑 A GUEST'S PERSONAL LINK THAT DID NOT LAND (live, Admin › Problems, Dec 2026: "A link — led to a missing page",
+ * 8 times, came back ×3). Those rows are not a tapped link at all: the server records a personal-link visit that did
+ * not reach the invitation (`passHopMissFault`, lib/guest-pass-hop.ts — `DEAD_END · guest-pass-hop#<rule>`, no `page`
+ * in its trace), and the line read it as a link to a missing page, with nowhere and no address. It now says what
+ * happened and where, from the rule (the same route templates as `MISS_PATH` there).
+ * 🔒 lib/telemetry/a-personal-link-miss-says-what-it-is.test.ts
+ */
+const PASS_HOP_MISS: Record<string, { page: string; words: string }> = {
+  'enter:no-key': { page: '/[slug]/invite/enter', words: 'did not open their invitation (the link carried no key)' },
+  'enter:guest-gone': { page: '/[slug]/invite/enter', words: 'did not open their invitation (they are no longer on the list)' },
+  'redeem:missing': { page: '/[slug]/redeem', words: 'did not open their invitation (the link had no code)' },
+  'redeem:unknown-token': { page: '/[slug]/redeem', words: 'did not open their invitation (the code is not known)' },
+  'reentry:refused': { page: '/[slug]/redeem', words: 'did not open their invitation (the re-entry code was refused)' },
+  'reply:rekey': { page: '/[slug]/invite/reply', words: 'reached the reply with no pass for this event' },
+  'reply:door': { page: '/[slug]/invite/reply', words: 'reached the reply with no pass for this event' },
+};
+
 export type ProblemLineInput = {
   kind: string;
   action: string;
@@ -188,6 +206,12 @@ export function problemLine(i: ProblemLineInput): string {
   const where = pageName(i.page);
   let subject: string;
   let outcome = kindWords(i.kind);
+  if (i.kind === 'DEAD_END' && i.action.startsWith('guest-pass-hop#')) {
+    const rule = i.action.slice('guest-pass-hop#'.length);
+    const miss = PASS_HOP_MISS[rule];
+    const on = pageName(i.page ?? miss?.page);
+    return tail(`A guest's personal link${on ? ` on ${on}` : ''} — ${miss?.words ?? 'did not open their invitation'}`, i);
+  }
   if (i.kind === 'DEAD_END') {
     const reason = /^(not_found|forwarded|missing_section)\b/.exec(i.action)?.[1] ?? 'not_found';
     const rawTo = /\s(\S+)\s←/.exec(i.action)?.[1];

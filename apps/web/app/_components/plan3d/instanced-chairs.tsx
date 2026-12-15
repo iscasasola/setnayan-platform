@@ -39,7 +39,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import type { ThreeEvent } from '@react-three/fiber';
-import { chairLocalPositions, serpentineChairs, type ShapeHint } from '@/lib/seating-3d';
+import { chairLocalPositions, serpentineChairs, tableChairs3D, type Lab3DTable, type ShapeHint } from '@/lib/seating-3d';
 import { CHAIR_M } from '@/lib/seat-plan-engine/geometry';
 
 // Shared GPU buffers (module-level constants are never disposed by R3F).
@@ -73,6 +73,14 @@ export function chairPlacements(shape: ShapeHint, capacity: number, even = false
     const yaw = c.faceY + Math.PI;
     return { x: c.x, z: c.z, faceY: Math.atan2(Math.sin(yaw), Math.cos(yaw)) };
   });
+}
+
+/** 🐍 A table's chairs as every 3D room draws them: a joined serpentine's piece along the whole curve (its `unitChairs`,
+ *  from `withSerpentineUnitChairs` — the 2D plan's `serpentineUnitSeats`), every other table `chairPlacements`. */
+export function tableChairPlacements(
+  t: Pick<Lab3DTable, 'shape' | 'capacity' | 'linkGroupId' | 'serpentineSides' | 'unitChairs'>,
+): ChairPlacement[] {
+  return tableChairs3D(t) ?? chairPlacements(t.shape, t.capacity, t.linkGroupId != null, t.serpentineSides ?? 'one');
 }
 
 // ── Detach-one-chair API (sit choreography) ──────────────────────────────────

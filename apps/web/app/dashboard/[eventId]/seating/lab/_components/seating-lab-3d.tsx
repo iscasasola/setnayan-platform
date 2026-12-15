@@ -73,7 +73,7 @@ import {
   floorBumpMap,
   fabricBumpMap,
 } from '@/app/_components/plan3d/scene-lighting';
-import { InstancedChairs, chairPlacements } from '@/app/_components/plan3d/instanced-chairs';
+import { InstancedChairs, tableChairPlacements } from '@/app/_components/plan3d/instanced-chairs';
 import { VipTableMark } from '@/app/_components/plan3d/vip-table-mark';
 import {
   VenueShell,
@@ -160,6 +160,7 @@ import {
   SIDE_COLOR,
   TENTATIVE_COLOR,
   PLUS_ONE_COLOR,
+  withSerpentineUnitChairs,
 } from '@/lib/seating-3d';
 import type { RolePalette } from '@/lib/mood-board';
 import type { MoodboardStyleFamily } from '@/lib/moodboard-templates';
@@ -579,10 +580,12 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
     else router.push(guestsViewHref(eventId, 'seats'));
   }, [inMaker, eventId, router]);
 
-  const [tables, setTables] = useState<LiveTable[]>(initialTables);
+  const [liveTables, setTables] = useState<LiveTable[]>(initialTables);
   // 👁 The view-only room mirrors server truth on every refresh (it holds no optimistic edit to protect) — so a
   // co-host's move, rotate or delete on the 2D plan reaches it instead of freezing at the mount positions.
   useEffect(() => setTables(initialTables), [initialTables]);
+  // 🐍 A joined serpentine's chairs stand along the whole curve, where the 2D plan draws them (`withSerpentineUnitChairs`).
+  const tables = useMemo(() => withSerpentineUnitChairs(liveTables, room), [liveTables, room]);
 
   // The lab surface (the bubble's positioning container).
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -797,7 +800,7 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
           if (!g) continue;
           looks.set(seat, seatLooks?.[g.id] ?? seatLookFromAttire(g.attire, g.outfit));
         }
-        return { id: t.id, x: home.x, z: home.z, yaw: (-t.rotationDeg * Math.PI) / 180, shape: t.shape, capacity: t.capacity, linked: t.linkGroupId != null, sides: t.serpentineSides ?? 'one', removedSeats: t.removedSeats, looks };
+        return { id: t.id, x: home.x, z: home.z, yaw: (-t.rotationDeg * Math.PI) / 180, shape: t.shape, capacity: t.capacity, linked: t.linkGroupId != null, sides: t.serpentineSides ?? 'one', unitChairs: t.unitChairs ?? null, removedSeats: t.removedSeats, looks };
       }),
     [tables, room, seatedByTable, guestById, seatLooks],
   );
@@ -2055,8 +2058,8 @@ function TableMesh({
   // Linked serpentines get uniform (even) chair spacing so a chain reads as one
   // banquet with no seam pile-up (2026-07-10). Every other shape ignores it.
   const chairs = useMemo(
-    () => chairPlacements(table.shape, table.capacity, table.linkGroupId != null, table.serpentineSides ?? 'one'),
-    [table.shape, table.capacity, table.linkGroupId],
+    () => tableChairPlacements(table),
+    [table.shape, table.capacity, table.linkGroupId, table.serpentineSides, table.unitChairs],
   );
   // Occupied seat indices — drives the instanced chairs' per-instance tint.
   const occupiedSeats = useMemo(() => new Set(seated?.keys() ?? []), [seated]);

@@ -20,8 +20,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
-import { chairPlacements } from '@/app/_components/plan3d/instanced-chairs';
-import { serpentineBand, tableDims, type ShapeHint } from '@/lib/seating-3d';
+import { tableChairPlacements } from '@/app/_components/plan3d/instanced-chairs';
+import { serpentineBand, tableDims, type Lab3DTable, type ShapeHint } from '@/lib/seating-3d';
 import type { SeatLook } from '@/lib/seat-plan-look';
 import { applyCarminaEnv, makeCarminaMaterials, type CarminaMaterials } from '@/lib/seat-plan-carmina/materials';
 import {
@@ -51,6 +51,8 @@ export type CarminaTable = {
   linked: boolean;
   /** 🪑 A serpentine's side(s): 'both' adds one chair inside each piece (the 2D plan's rule). */
   sides?: 'one' | 'both';
+  /** 🐍 A joined serpentine's piece: its chairs along the whole curve (`Lab3DTable.unitChairs`). */
+  unitChairs?: Lab3DTable['unitChairs'];
   removedSeats: readonly number[];
   /** Seat index → the look of the guest in it (no entry: an empty chair). */
   looks: ReadonlyMap<number, SeatLook>;
@@ -80,7 +82,7 @@ function buildRoom(tables: readonly CarminaTable[], chair: 'gold' | 'wood', figs
   const tg = new THREE.Matrix4(), q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
   tables.forEach((t, ti) => {
     tg.compose(new THREE.Vector3(t.x, 0, t.z), q.setFromAxisAngle(UP, t.yaw), one);
-    const chairs = chairPlacements(t.shape, t.capacity, t.linked, t.sides ?? 'one');
+    const chairs = tableChairPlacements({ shape: t.shape, capacity: t.capacity, linkGroupId: t.linked ? 'linked' : null, serpentineSides: t.sides ?? 'one', unitChairs: t.unitChairs });
     const dents: ClothDent[] = [];
     chairs.forEach((c, si) => {
       if (t.removedSeats.includes(si)) return;

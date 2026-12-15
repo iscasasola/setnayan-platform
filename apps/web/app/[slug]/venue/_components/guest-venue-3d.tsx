@@ -78,6 +78,7 @@ import {
   separateAgents,
   pushOutOfDiscs,
   type AgentVel,
+  withSerpentineUnitChairs,
 } from '@/lib/seating-3d';
 import type { RolePalette } from '@/lib/mood-board';
 import { resolveDisplayPalette, resolveRoomPalette } from '@/lib/room-palette';
@@ -108,7 +109,7 @@ import {
 import { BoothVendorCard } from '@/app/_components/plan3d/booth-vendor-card';
 import { preloadGuestPhotos } from '@/app/_components/plan3d/guest-avatar';
 import { SceneLighting, RECOMMENDED_TONEMAP, floorRoughnessMap, floorAlbedoMap, floorBumpMap } from '@/app/_components/plan3d/scene-lighting';
-import { InstancedChairs, chairPlacements } from '@/app/_components/plan3d/instanced-chairs';
+import { InstancedChairs, tableChairPlacements } from '@/app/_components/plan3d/instanced-chairs';
 import {
   VenueShell,
   VenueDecor,
@@ -265,8 +266,8 @@ function GuestTable({
   // Shared placements (seat + facing) — feeds the 2-draw-call InstancedChairs
   // (Wave 2a; same silhouette as the couple lab, replacing the plain cube).
   const chairs = useMemo(
-    () => chairPlacements(table.shape, table.capacity, table.linkGroupId != null, table.serpentineSides ?? 'one'),
-    [table.shape, table.capacity, table.linkGroupId, table.serpentineSides],
+    () => tableChairPlacements(table),
+    [table.shape, table.capacity, table.linkGroupId, table.serpentineSides, table.unitChairs],
   );
   const home = useMemo(() => pctToWorld(table.xPct, table.yPct, room), [table.xPct, table.yPct, room]);
   return (
@@ -1026,10 +1027,10 @@ export default function GuestVenue3D({
   const archetype = useMemo(() => archetypeFor(scene.venueSetting), [scene.venueSetting]);
   const archFloorColor = useMemo(() => archetypeFloorColor(archetype, palette), [archetype, palette]);
   const bgColor = useMemo(() => archetypeBackground(archetype), [archetype]);
+  // 🐍 A joined serpentine's chairs stand along the whole curve, where the 2D plan draws them (`withSerpentineUnitChairs`).
   const tables: Lab3DTable[] = useMemo(
-    () =>
-      scene.tables.map(venueSceneTable),
-    [scene],
+    () => withSerpentineUnitChairs(scene.tables.map(venueSceneTable), room),
+    [scene, room],
   );
   // Placed venue fixtures (v2 payload). Scene-object kinds are guarded against
   // the canonical catalog so a stray kind never breaks the union; unknown kinds
@@ -1173,7 +1174,7 @@ export default function GuestVenue3D({
       if (!seatsWithAvatar || seatsWithAvatar.size === 0) continue;
       const occupied = occByTable.get(t.id);
       if (!occupied || occupied.size === 0) continue;
-      const chairs = chairPlacements(t.shape, t.capacity, t.linkGroupId != null, t.serpentineSides ?? 'one');
+      const chairs = tableChairPlacements(t);
       const home = pctToWorld(t.xPct, t.yPct, room);
       const tableFaceY = (-t.rotationDeg * Math.PI) / 180;
       const yourSeat = scene.you?.table === t.id ? scene.you.seatNumber : null;
@@ -1212,7 +1213,7 @@ export default function GuestVenue3D({
     for (const t of tables) {
       const occupied = occByTable.get(t.id);
       if (!occupied || occupied.size === 0) continue;
-      const chairs = chairPlacements(t.shape, t.capacity, t.linkGroupId != null, t.serpentineSides ?? 'one');
+      const chairs = tableChairPlacements(t);
       const home = pctToWorld(t.xPct, t.yPct, room);
       const tableFaceY = (-t.rotationDeg * Math.PI) / 180;
       const yourSeat = scene.you?.table === t.id ? scene.you.seatNumber : null;

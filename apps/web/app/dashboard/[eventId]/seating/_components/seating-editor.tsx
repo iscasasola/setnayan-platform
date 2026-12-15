@@ -8005,6 +8005,11 @@ export function SeatingEditor({
   };
   /** 📐 F frame 7: the table a view-tap opened — the shipped 2b open table, over the plan. */
   const [lookTableKey, setLookTableKey] = useState<string | null>(null);
+  /** 🪑 The chair picked in that table's list (its number on the whole table, from 1) — lit in the list, on the sheet's
+   *  Guests' map and on the plan behind (owner, 15 Dec 2026: *"we can select a seat and it will show which seat is
+   *  that"*). Another table, or none, forgets it. */
+  const [lookSeat, setLookSeat] = useState<number | null>(null);
+  useEffect(() => setLookSeat(null), [lookTableKey]);
   /* 📐 F frame 7 · "＋ SEAT A GUEST" ON AN EMPTY CHAIR (drawing PR #9007: "opens the same picker as the list's table bar.
      The seat becomes a waiting change, just like seating in the list, so the changes chip and Done appear on row 2").
      A seat is a write, so from view it starts Edit — the same lock Edit takes — and lands once the plan is this person's;
@@ -10943,7 +10948,9 @@ export function SeatingEditor({
     | { kind: 'chair'; tableId: string; seat: number; guestId: string | null }
     | { kind: 'off'; guestId: string }
     | { kind: 'move'; guestId: string }
-    | { kind: 'clear'; tableId: string };
+    | { kind: 'clear'; tableId: string }
+    /* ✋ A name dragged in the open table's list onto another chair: the plan's own drop (move, or swap). */
+    | { kind: 'drop'; guestId: string; target: SeatDropTarget };
   const [editThen, setEditThen] = useState<PlanSeatAct | null>(null);
   const runPlanSeatAct = (a: PlanSeatAct) => {
     if (a.kind === 'chair') return a.guestId ? tapFace(a.guestId) : tapBlank(a.tableId, a.seat);
@@ -10955,9 +10962,14 @@ export function SeatingEditor({
       return;
     }
     if (a.kind === 'clear') return clearTable(a.tableId);
+    // ✋ The drag's answer is the plan's one drop (`dropSeat`): a move, a swap, a +1 along, a locked seat refused.
+    if (a.kind === 'drop') return dropSeat(a.guestId, a.target);
+    // ⇄ again on the one moving: put down.
+    if (pickedId === a.guestId) return setPickedId(null);
     // Move: picked up, as the card's Swap does — the bar says so (Move to table… · Cancel), the next chair or table is theirs.
+    // 🪑 The open table stays open (owner, 15 Dec 2026): its rows are where they go here; ✕ or "Another table" lets the
+    // plan take them.
     if (refuseLocked(a.guestId)) return;
-    setLookTableKey(null);
     setFaceCard(null);
     setBlankAt(null);
     setPickedId(a.guestId);
@@ -12007,6 +12019,15 @@ export function SeatingEditor({
     stage: isVenue ? null : stage,
     dance: dance.enabled ? dance : null,
     door: entrance.enabled ? { x: entrance.x, y: entrance.y } : null,
+    // 🪑 Each chair where the plan draws it (its piece's spot + its turned offset, metres → percent of the room), in the
+    // ONE chair order — so "seat n" picked in the list is marked on its own chair.
+    chairs: unitChairsOf(u).map(({ table: m, seat }) => {
+      const p = positions[m.table_id] ?? defaultGrid(tables.indexOf(m), tables.length, !venueScaled);
+      const s0 = rowGeometry(m, m.link_group_id != null).seats[seat] ?? { x: 0, y: 0 };
+      const rot = rotationOf(m);
+      const o = rot ? rotatePoint(s0, rot) : s0;
+      return { tableId: m.table_id, x: p.x + ((o.x * M_PER_PX) / roomM.w) * 100, y: p.y + ((o.y * M_PER_PX) / roomM.d) * 100 };
+    }),
   });
   /** "See it in 3D" (and a tap on the small picture): the 3D step, the room from this table — look around, don't travel. */
   const seeTableIn3d = (u: TableDisplayUnit) => {
@@ -12023,7 +12044,20 @@ export function SeatingEditor({
   }, [barUnit?.key, barUnit?.label]);
   const openTableBody = (
     key: string,
-    o: { onMap?: () => void; mapOn?: boolean; showHub?: boolean; side?: boolean; head?: React.ReactNode; onUnseat?: ((id: string) => void) | null; onMove?: ((id: string) => void) | null; seatChair?: ((n: number) => React.ReactNode) | null } = {},
+    o: {
+      onMap?: () => void;
+      mapOn?: boolean;
+      showHub?: boolean;
+      side?: boolean;
+      head?: React.ReactNode;
+      onUnseat?: ((id: string) => void) | null;
+      onMove?: ((id: string) => void) | null;
+      seatChair?: ((n: number) => React.ReactNode) | null;
+      selected?: number | null;
+      onRow?: ((n: number) => void) | null;
+      movingId?: string | null;
+      onDrop?: ((guestId: string, n: number) => void) | null;
+    } = {},
   ) => {
     const u = displayUnits.find((x) => x.key === key);
     if (!u) return null;
@@ -12068,6 +12102,10 @@ export function SeatingEditor({
         onUnseat={o.onUnseat}
         onMove={o.onMove}
         seatChair={o.seatChair}
+        selected={o.selected}
+        onRow={o.onRow}
+        movingId={o.movingId}
+        onDrop={o.onDrop}
       />
     );
   };
@@ -12564,6 +12602,32 @@ export function SeatingEditor({
     ) : null;
   /* 📐 F frame 7 · A TABLE TAPPED IN VIEW: 2b's open table, as live, over the plan (a sheet; the shipped body). */
   const lookTableUnit = lookTableKey ? displayUnits.find((u) => u.key === lookTableKey) ?? null : null;
+  /* 🪑 THE OPEN TABLE'S ROWS (owner, 15 Dec 2026: *"we can select a seat and it will show which seat is that. we should
+     also be able to drag names to move to a seat or swap a seat"*). Seat n is the ONE chair order's n (`chairAt`), so a
+     serpentine's "1 … 20" is its walk. A row's tap picks the chair; with someone picked up (⇄) it is where they go —
+     the plan's own chair tap (`planSeatAct` → `tapFace` / `tapBlank`). A drag is the plan's own drop (`dropSeat`). Both
+     take Edit first in view, refuse a locked seat (`sayRefused`), and wait for Done as one change. */
+  const movingHere = lookTableUnit && pickedId ? chairsOf(lookTableUnit).find((g) => g?.guest_id === pickedId) ?? null : null;
+  const sheetRow = (u: TableDisplayUnit, n: number) => {
+    const at = chairAt(u, n);
+    if (!at) return;
+    const occupant = chairsOf(u)[n - 1]?.guest_id ?? null;
+    if (movingHere) {
+      if (occupant === movingHere.guest_id) return setPickedId(null);
+      setLookSeat(n);
+      void planSeatAct({ kind: 'chair', tableId: at.table.table_id, seat: at.seat, guestId: occupant });
+      return;
+    }
+    setLookSeat((s) => (s === n ? null : n));
+  };
+  const sheetDrop = (u: TableDisplayUnit, guestId: string, n: number) => {
+    const at = chairAt(u, n);
+    if (!at) return;
+    const occupant = chairsOf(u)[n - 1]?.guest_id ?? null;
+    if (occupant === guestId) return;
+    setLookSeat(n);
+    void planSeatAct({ kind: 'drop', guestId, target: { kind: 'seat', tableId: at.table.table_id, seat: at.seat, occupantId: occupant } });
+  };
   /* 🪑 …and its people, each with ⇄ Move and ✕ Take off, then Clear this table (owner, 14 Dec 2026: the sheet alone adds,
      removes and moves people at this table). In view each takes Edit first (`planSeatAct`), as "＋ Seat a guest" does. */
   const lookTableSheet =
@@ -12576,6 +12640,28 @@ export function SeatingEditor({
               · {formatCount(chairsOf(lookTableUnit).filter((g) => g !== null).length)} of {formatCount(chairsOf(lookTableUnit).length)} seated
             </span>
           </h2>
+          {/* 🪑 ⇄ picked someone up here: the sheet stays, its rows are where they go (above the rows, in sight). */}
+          {movingHere ? (
+            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-terracotta/10 px-3 py-1.5 text-sn-md text-ink" data-seat-open-moving={movingHere.guest_id} role="status">
+              <span className="min-w-0 flex-1">
+                Moving <b className="font-semibold">{movingHere.name}</b> — pick a seat below, or another table.
+              </span>
+              <button
+                type="button"
+                className="min-h-11 font-semibold text-ink underline-offset-2 hover:underline"
+                onClick={() => {
+                  setLookTableKey(null);
+                  openTablePicker(movingHere.guest_id);
+                }}
+                data-seat-open-moving-table=""
+              >
+                Another table
+              </button>
+              <button type="button" className="min-h-11 font-semibold text-ink/70 underline-offset-2 hover:underline" onClick={() => setPickedId(null)} data-seat-open-moving-cancel="">
+                Cancel
+              </button>
+            </div>
+          ) : null}
           {openTableBody(lookTableUnit.key, {
             showHub: false,
             seatChair:
@@ -12600,11 +12686,19 @@ export function SeatingEditor({
             // Take off (✕) and Move (⇄) per seated guest — each takes Edit first when it is free (owner 14 Dec).
             onUnseat: (id) => void planSeatAct({ kind: 'off', guestId: id }),
             onMove: (id) => void planSeatAct({ kind: 'move', guestId: id }),
+            // 🪑 A row's tap picks its chair (lit here, on the map, on the plan); with someone moving, it is where they go.
+            selected: lookSeat,
+            onRow: (n) => sheetRow(lookTableUnit, n),
+            movingId: movingHere?.guest_id ?? null,
+            // ✋ A name dragged onto another row: moved there, or the two swap — one waiting change, as ⇄ then a tap.
+            onDrop: (id, n) => sheetDrop(lookTableUnit, id, n),
           })}
           {clearTablePart(lookTableUnit.lead.table_id, () => setLookTableKey(null), (id) => void planSeatAct({ kind: 'clear', tableId: id }))}
         </div>
       </Sheet>
     ) : null;
+  /** 🪑 The chair picked in the open table's list, on the plan behind it (the ring drawn on that chair). */
+  const lookSeatAt = lookTableSheet && lookTableUnit && lookSeat ? chairAt(lookTableUnit, lookSeat) : null;
   const onSelectViewRef = useRef(onSelectView);
   onSelectViewRef.current = onSelectView;
   const pickPlanViewRef = useRef(pickPlanView);
@@ -13432,7 +13526,8 @@ export function SeatingEditor({
   const seatThumbTop = toolsOnTop && topTools ? createPortal(seatThumbRow, topTools) : null;
   const askMoveSheet =
     inGuests && askMove ? (
-      <Sheet open onClose={() => setAskMove(null)} labelledById="seat-move-ask-title" rise>
+      /* 🪑 Asked over the open table's sheet (a drag or ⇄ there): its Back entry stacks, so the table stays open after. */
+      <Sheet open onClose={() => setAskMove(null)} labelledById="seat-move-ask-title" rise over={lookTableSheet !== null}>
         <div className="flex min-w-0 flex-col gap-3 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4" data-seat-move-ask={askMove.a.kind}>
           <h2 id="seat-move-ask-title" className="pr-10 text-[17px] font-semibold leading-snug text-ink [overflow-wrap:anywhere]">
             {askMove.a.title}
@@ -15056,6 +15151,26 @@ export function SeatingEditor({
                   );
                 })()}
 
+                {/* 🪑 The chair picked in the open table's list (owner, 15 Dec 2026: "it will show which seat is that"): a
+                    ring on that chair and its number on the whole table — over the chairs, taking no press. */}
+                {lookSeatAt && lookSeatAt.table.table_id === t.table_id && geo.seats[lookSeatAt.seat]
+                  ? (() => {
+                      const s0 = geo.seats[lookSeatAt.seat]!;
+                      const s = rot ? rotatePoint(s0, rot) : s0;
+                      return (
+                        <span
+                          aria-hidden
+                          data-plan-seat-picked={lookSeat ?? undefined}
+                          className="pointer-events-none absolute z-30 -translate-x-1/2 -translate-y-1/2 rounded-full bg-terracotta/15 ring-[2.5px] ring-terracotta"
+                          style={{ left: geo.box.w / 2 + s.x, top: geo.box.h / 2 + s.y, width: CHAIR_PX * 1.7, height: CHAIR_PX * 1.7 }}
+                        >
+                          <span className="absolute -right-1.5 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-terracotta-700 px-0.5 text-sn-2xs font-bold tabular-nums leading-none text-cream">
+                            {lookSeat}
+                          </span>
+                        </span>
+                      );
+                    })()
+                  : null}
                 {/* serpentine ribbon body (curved table) — drawn behind the
                     chairs, and itself the drag handle */}
                 {showRibbon ? (

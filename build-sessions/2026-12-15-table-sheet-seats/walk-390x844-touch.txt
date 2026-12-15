@@ -1,0 +1,30 @@
+1 serpentine sheet: Table 2 · 4 of 20 seated
+1 tap row 1 → selected=1 aria-pressed=1 map#=1 plan#=1 on piece=lab-s-0
+1 tap row 20 → selected=20 aria-pressed=20 map#=20 plan#=20 on piece=lab-s-3
+1 tap row 20 again (unpick) → selected=none aria-pressed=none map#=none plan#=none on piece=none
+1 keyboard Enter on row 4 → selected=4 aria-pressed=4 map#=4 plan#=4 on piece=lab-s-0 | its name: Seat 4, Rae Reyes. Show it on the map
+1 round Table 3, row 8 → selected=8 aria-pressed=8 map#=8 plan#=8 on piece=lab-r-0
+2 before: 1:- 2:- 3:- 4:Rae Reyes 5:Sol Reyes 6:- 7:- 8:- 9:Tess Reyes 10:Xia Reyes 11:- 12:- 13:- 14:- 15:- 16:- 17:- 18:- 19:- 20:-
+2 over row 2 shows: 2
+Move here
+2 after: 1:- 2:Rae Reyes 3:- 4:- 5:Sol Reyes 6:- 7:- 8:- 9:Tess Reyes 10:Xia Reyes 11:- 12:- 13:- 14:- 15:- 16:- 17:- 18:- 19:- 20:- | toast: Rae → Table 2 · seat 2 (was Table 2) [ink] | chip: 1 change | sheet open: 1 | picked row: 2
+3 before: 1:Tess Reyes 2:Uri Reyes 3:Vic Reyes 4:Wen Reyes 5:Xia Reyes 6:Yul Reyes 7:- 8:- 9:- 10:-
+3 over row 5 shows: 5
+XR
+Xia Reyes
+Swap
+3 after: 1:Tess Reyes 2:Uri Reyes 3:Vic Reyes 4:Wen Reyes 5:Xia Reyes 6:Yul Reyes 7:- 8:- 9:- 10:- | toast: null | chip: none | ask: Swap Tess (Table 3) with Xia (Table 3)? Tess Reyes (Table 3) You placed Tess here Xia Reyes (Table 3) You placed Xia her
+3 Swap → toast: Swapped Tess and Xia [ink] | rows: 1:Xia Reyes 2:Uri Reyes 3:Vic Reyes 4:Wen Reyes 5:Tess Reyes 6:Yul Reyes 7:- 8:- 9:- 10:- | chip: 2 changes | sheet open: 1
+4 before: 1:Tess Reyes 2:Uri Reyes 3:Vic Reyes 4:Wen Reyes 5:Xia Reyes 6:Yul Reyes 7:- 8:- 9:- 10:-
+4 over: 4 WR Wen Reyes Swap | ghost: 1
+4 locked dragged → toast: Locked · Unlock to move [bad] | after: 1:Tess Reyes 2:Uri Reyes 3:Vic Reyes 4:Wen Reyes 5:Xia Reyes 6:Yul Reyes 7:- 8:- 9:- 10:- | chip: none
+4b over: 2 UR Uri Reyes Swap
+4 dragged onto locked → toast: Locked · Unlock to move [bad] | after: 1:Tess Reyes 2:Uri Reyes 3:Vic Reyes 4:Wen Reyes 5:Xia Reyes 6:Yul Reyes 7:- 8:- 9:- 10:- | chip: none
+5 swipe up on the names → sheet scrolled 0 → 360 | ghost left: 0 | chip: none | rows: 1:- 2:- 3:- 4:Rae Reyes 5:Sol Reyes 6:- 7:- 8:- 9:Tess Reyes 10:Xia Reyes 11:- 12:- 13:- 14:- 15:- 16:- 17:- 18:- 19:- 20:-
+6 ⇄ Vic → sheet open: 1 | strip: Moving Vic Reyes — pick a seat below, or another table. Another table Cancel | row 9 says: 9 Move Vic here
+6 tap row 9 → toast: Vic → Table 3 · seat 9 (was Table 3) [ink] | rows: 1:Tess Reyes 2:Uri Reyes 3:- 4:Wen Reyes 5:Xia Reyes 6:Yul Reyes 7:- 8:- 9:Vic Reyes 10:- | chip: 1 change
+6 ⇄ Tess, tap row 6 (Yul) → toast: null | ask: Swap Tess (Table 3) with Yul (Table 3)? Tess Reyes (Table 3) You placed Tess here Yul Reyes (Table 3) You placed Yul her
+6 Swap → toast: Swapped Tess and Yul [ink] | rows: 1:Yul Reyes 2:Uri Reyes 3:- 4:Wen Reyes 5:Xia Reyes 6:Tess Reyes 7:- 8:- 9:Vic Reyes 10:- | chip: 3 changes | strip: 0
+6 Cancel → strip: 0
+6 Another table → sheet open: 0 | picker: Seat Xia at… 31 of 41 seated Table 1 Seat 15 Table 2 Full Table 3 Seat 3 Table 4 Seat 1 Table 5 Seat 2 Table 6 Seat 3 Ta
+7 ⇄ locked → toast: Locked · Unlock to move [bad] | strip: 0

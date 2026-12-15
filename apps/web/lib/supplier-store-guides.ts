@@ -218,6 +218,6 @@ export const WIDGET_GUIDES: Record<SpecializedToolKey, WidgetGuide> = {
   papic_camera: {
     key: 'papic_camera',
     title: 'Papic camera',
-    steps: [ON_THE_DAY, step('Shoot the event', 'Take photos and clips of the event you are working. It spends your Papic credits for that event.')],
+    steps: [ON_THE_DAY, step('Shoot the event', 'Take photos and clips of the event you are working. It spends no Papic credits — your plan sets how many.')],
   },
 };

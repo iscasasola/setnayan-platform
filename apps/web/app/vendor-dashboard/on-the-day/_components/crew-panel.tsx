@@ -14,7 +14,7 @@
  * Every press writes on the caller's own session (`lib/crew-writes.ts` — the database is the boundary) and answers in
  * the row; a refused one says why and the row goes back.
  */
-import { Fragment, useState, useTransition } from 'react';
+import { Fragment, useEffect, useRef, useState, useTransition } from 'react';
 import { Check, Expand, QrCode, Share } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { Explain } from '@/app/_components/explain';
@@ -27,6 +27,9 @@ import { createClient } from '@/lib/supabase/client';
 import { changeCrew, type CrewChange } from '@/lib/crew-writes';
 
 export type CrewPanelPass = { passId: string; name: string; role: CrewRole; status: CrewStatus };
+/** How often the open crew list asks the server again while its QR is live (the waiting phone's own beat). */
+export const CREW_LIST_REASK_MS = 15_000;
+
 export type CrewPanelQr = { url: string; svg: string; endsWords: string };
 
 export function CrewPanel({
@@ -57,6 +60,28 @@ export function CrewPanel({
   const [note, setNote] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const router = useRouter();
+  // 🔁 THE LIST FOLLOWS THE SERVER (QA walk, 15 Dec 2026). `rows` was seeded from `passes` once and never again, so the
+  // re-read after every save below — and any later one — was drawn into nothing: a phone that scanned the QR while this
+  // page was open stayed invisible (its owner looking at "waiting for Allow") until the supplier left the page and
+  // came back. A fresh server answer is now taken, except while a save of ours is still on its way (its own optimistic
+  // row must not flicker back); it is taken the moment that save settles.
+  const drawnPasses = useRef(passes);
+  useEffect(() => {
+    if (pending || drawnPasses.current === passes) return;
+    drawnPasses.current = passes;
+    setRows(passes);
+  }, [passes, pending]);
+  // While the crew QR is live, ask again every 15 s — only while the page is looked at — so a phone that just scanned
+  // shows up with its Allow. The same beat the waiting phone itself keeps (`app/join/crew/[token]` CrewWaitingRefresh).
+  const liveQr = qr !== null && !unreadable;
+  useEffect(() => {
+    if (!liveQr) return;
+    const id = setInterval(() => {
+      // one-render: keep (retry) — nothing was written here; the crew list re-asks whether a new phone is waiting.
+      if (document.visibilityState === 'visible') router.refresh();
+    }, CREW_LIST_REASK_MS);
+    return () => clearInterval(id);
+  }, [liveQr, router]);
   const write = async (change: CrewChange) => {
     const res = await changeCrew(createClient(), shopId, eventId, change);
     // one-render: keep (client-write) — a browser-side table write answered nothing to render; re-read the crew list.

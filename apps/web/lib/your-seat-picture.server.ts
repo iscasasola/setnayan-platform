@@ -6,7 +6,7 @@ import { parseGuestSeatView, type GuestSeatView } from '@/lib/guest-seat-view';
 import type { Lab3DBooth } from '@/lib/seating-3d';
 import { fetchPublicTables, type EventTableRow } from '@/lib/seating';
 import { guestTablesWithShownNames } from '@/lib/table-auto-name.server';
-import { roomShapeOf, type YourSeatRoomShape } from '@/lib/your-seat-room';
+import { relaidGuestMapTables, roomShapeOf, type GuestMapJoin, type YourSeatRoomShape } from '@/lib/your-seat-room';
 
 /**
  * 🧭 THE GUEST'S SEAT PICTURE, READ ONCE — for "Your seat" (`/find-seat`) and the event hub's "Your table" block (owner,
@@ -39,15 +39,31 @@ export async function readRoomShape(client: SupabaseClient, eventId: string): Pr
   return roomShapeOf((data as Record<string, unknown> | null) ?? null);
 }
 
+/**
+ * 🐍 Each piece's set and turn, for laying a joined set where the host's plan does (`relaidGuestMapTables`) — read here,
+ * beside the guest-safe reader, and never handed on. Fail-soft: a refused read leaves every table where it was saved.
+ */
+async function readGuestMapJoins(admin: SupabaseClient, eventId: string): Promise<GuestMapJoin[]> {
+  const { data, error } = await admin.from('event_tables').select('table_id,link_group_id,rotation_deg').eq('event_id', eventId);
+  if (error) {
+    console.error('[supabase-error] your-seat-picture: event_tables joins (joined sets drawn as saved)', error);
+    return [];
+  }
+  return (data ?? []) as GuestMapJoin[];
+}
+
 export async function loadYourSeatPicture(admin: SupabaseClient, eventId: string): Promise<YourSeatPicture> {
-  const [entrance, tables, viewRow, booths] = await Promise.all([
+  const [entrance, savedTables, viewRow, booths, joins] = await Promise.all([
     fetchEntrance(admin, eventId),
     (async () => guestTablesWithShownNames(admin, eventId, await fetchPublicTables(admin, eventId)))(),
     admin.from('event_floor_plan').select(SEAT_VIEW_AND_ROOM).eq('event_id', eventId).maybeSingle(),
     readGuestBooths(admin, eventId).catch(() => [] as Lab3DBooth[]),
+    readGuestMapJoins(admin, eventId),
   ]);
   if (viewRow.error) console.error('[supabase-error] your-seat-picture: event_floor_plan.guest_seat_view (showing Both)', viewRow.error);
   const row = viewRow.data as Record<string, unknown> | null;
+  // 🐍 A serpentine saved apart stands welded, as the host's plan draws it (display only).
+  const tables = viewRow.error ? savedTables : relaidGuestMapTables(savedTables, joins, row);
   return {
     tables,
     entrance,

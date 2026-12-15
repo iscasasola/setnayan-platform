@@ -127,7 +127,7 @@ test("the guests' 3D scene carries the side, and a both-sides serpentine has an 
   assert.equal(venueSceneTable(piece('Y')).serpentineSides, 'one');
 
   const room = stripComments(readFileSync(join(__dirname, '../app/[slug]/venue/_components/guest-venue-3d.tsx'), 'utf8'));
-  assert.match(room, /scene\.tables\.map\(venueSceneTable\)/);
+  assert.match(room, /relaidVenueSceneTables\(scene\.tables, floor\)\.map\(venueSceneTable\)/);
   assert.doesNotMatch(room, /chairPlacements\([^)]*linkGroupId != null\)/, 'every chair call reads the side');
   for (const f of ['../app/[slug]/venue/page.tsx', '../app/api/venue-scene/[slug]/route.ts']) {
     assert.match(stripComments(readFileSync(join(__dirname, f), 'utf8')), /withSerpentineSides\(/, `${f} joins the side in`);

@@ -1,8 +1,8 @@
-import { LockKeyhole, Printer, QrCode } from 'lucide-react';
+import { LockKeyhole, QrCode } from 'lucide-react';
 import { TemplateRow, TemplateRows } from '@/app/_components/template-rows';
 import { ToolSection } from '@/app/vendor-dashboard/_components/tool-page';
 import { RowIcon } from '@/app/vendor-dashboard/_components/row-icon';
-import { MY_QRS_SHOP_ORDER, MY_QR_WORDS, myQrHref, printWithQrHref, type PromoteQrMode } from '@/lib/supplier-qr-codes';
+import { MY_QRS_SHOP_ORDER, MY_QR_WORDS, myQrHref, type PromoteQrMode } from '@/lib/supplier-qr-codes';
 
 /**
  * 🔳 MY QRs — the list (drawing `supplier_store_graphs_badges_2026-11-23`, frame "My QRs", v18). ONE list, drawn in three
@@ -13,8 +13,8 @@ import { MY_QRS_SHOP_ORDER, MY_QR_WORDS, myQrHref, printWithQrHref, type Promote
  *   · the Promote page's first section (`PromoteBody part="all"`)
  *
  *   Your shop      Your page · Reviews · Shortlist · Check a date   → each opens its own page ("One QR, opened")
- *   QR designs     Print your QR on a card, a sticker or a poster   → the Toolkit's QR designs shelf; until that shelf
- *                                                                     ships, Shop › Promote's Prints (never a dead link)
+ *   ✂ "QR designs · Print your QR" left (15 Dec 2026): inside Promote its `#prints` link was the address already open,
+ *     so the press did nothing. Printing a code is Promote › Prints, and each code's own "Print it".
  *
  * The drawing's "From your widgets" group (a saved widget's code, Date check's code) needs Save to My QRs, which is not
  * built — so it is NOT drawn: no empty group. The rows show no small code: the drawing draws the QR mark, and each code is
@@ -81,17 +81,6 @@ export function MyQrsList({
             line="One code per deal — scanned once, it locks the booking · every code you issued"
             href={BOOKED_QRS_HREF}
             data="my-qr-booked"
-          />
-        </TemplateRows>
-      </ToolSection>
-      <ToolSection label="QR designs" data="my-qrs-designs">
-        <TemplateRows label="QR designs">
-          <TemplateRow
-            lead={<RowIcon icon={Printer} />}
-            title="Print your QR"
-            line="On a card, a sticker or a poster, from your Prints"
-            href={printWithQrHref(null)}
-            data="my-qr-designs"
           />
         </TemplateRows>
       </ToolSection>

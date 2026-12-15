@@ -172,7 +172,7 @@ export function StoreLab({ state, fail, none, tiles, awards, bar }: { state: Sto
       <StoreItemScreen shelf="availability" itemKey="order_14" d={d} />
     ) : (
       <>
-        <ToolPin route="/vendor-dashboard/shop/badges" title="Your awards" sub="Your badges and seals, and what is next." />
+        <ToolPin route="/vendor-dashboard/shop/badges" title="Badges" sub="Your badges and seals, and what is next." />
         {/* 🏆 `badges-page-stage` opens an earned badge on the dark stage, `-tier` a tier not reached, `-seal` a seal. */}
         <AwardsList
           model={awards}

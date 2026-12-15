@@ -52,7 +52,7 @@ export const SUPPLIER_PANELS = {
   'shop/store': { kind: 'rise', title: 'Toolkit' },
   'shop/store/[shelf]': { kind: 'rise', title: 'Toolkit' },
   'shop/store/[shelf]/[item]': { kind: 'rise', title: 'Toolkit' },
-  'shop/badges': { kind: 'rise', title: 'Your awards' },
+  'shop/badges': { kind: 'rise', title: 'Badges' },
   'shop/qrs/[code]': { kind: 'rise', title: 'Your shop’s QR' },
   'deep-search': { kind: 'sheet', title: 'Deep Search' },
   // Shop › More tools

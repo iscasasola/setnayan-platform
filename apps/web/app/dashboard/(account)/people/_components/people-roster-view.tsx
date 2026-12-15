@@ -72,6 +72,9 @@ import { deleteWithUndo } from '@/app/_components/undo/delete-with-undo';
 import { UndoToastHost } from '@/app/dashboard/[eventId]/guests/_components/undo-toast';
 import { SHEET_LABEL, SheetGroup } from '@/app/_components/sheet-groups';
 
+/** 📵 What a press says when its request never answered. */
+const unheard = () => ({ ok: false as const, error: 'We couldn’t reach Setnayan — nothing changed. Check your connection and try again.' });
+
 /**
  * people-roster-view.tsx — People, wearing the Guest List's clothes.
  *
@@ -303,7 +306,8 @@ export function PeopleRosterView({
     setError(null);
     setNotice(null);
     startTransition(async () => {
-      const res = await fn();
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+      const res = await fn().catch(unheard);
       if (!res.ok) setError(res.error);
     });
   };
@@ -391,8 +395,9 @@ export function PeopleRosterView({
     startTransition(async () => {
       let sent = 0;
       for (const p of people) {
-        const res = await resendConnectionInvitation(p.connectionId ?? '');
-        if (res.ok && res.delivered) sent += 1;
+        // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+        const res = await resendConnectionInvitation(p.connectionId ?? '').catch(() => null);
+        if (res?.ok && res.delivered) sent += 1;
       }
       if (sent === people.length) setNotice(`Sent again to ${formatCount(sent)}.`);
       else setError(`${formatCount(people.length - sent)} of ${formatCount(people.length)} didn’t send — try again in a moment.`);
@@ -408,8 +413,9 @@ export function PeopleRosterView({
     startTransition(async () => {
       let sent = 0;
       for (const p of people) {
-        const res = await invitePersonToSamahan({ connectionId: p.connectionId ?? '', communityId });
-        if (res.ok && res.delivered) sent += 1;
+        // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+        const res = await invitePersonToSamahan({ connectionId: p.connectionId ?? '', communityId }).catch(() => null);
+        if (res?.ok && res.delivered) sent += 1;
       }
       // Said as it happened — never "sent" for an ask that did not go.
       if (sent === people.length) setNotice(`Invitation to ${name} sent to ${formatCount(sent)}.`);
@@ -938,7 +944,8 @@ function PersonRow({
     startTransition(async () => {
       setError(null);
       setNotice(null);
-      const res = await resendConnectionInvitation(p.connectionId ?? '');
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+      const res = await resendConnectionInvitation(p.connectionId ?? '').catch(unheard);
       if (!res.ok) setError(res.error);
       else setNotice(res.delivered ? 'Sent again.' : 'The email didn’t send — try again in a moment.');
     });
@@ -1186,7 +1193,8 @@ function CardLabel({
   function commit(next: ConnectionRelation | null, replacePartner = false) {
     setError(null);
     startTransition(async () => {
-      const res = await setConnectionLabel(person.connectionId ?? '', next, { replacePartner });
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+      const res = await setConnectionLabel(person.connectionId ?? '', next, { replacePartner }).catch(unheard);
       if (res.ok) return setQuestion(null);
       if ('replacePartner' in res) {
         if (next) setQuestion({ text: res.replacePartner.question, next });
@@ -1252,10 +1260,11 @@ function CardGroup({
   const canAsk = person.kind === 'connection' && person.state === 'connected' && samahan.length > 0;
   function ask(communityId: string) {
     startTransition(async () => {
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
       const res = await invitePersonToSamahan({
         connectionId: person.connectionId ?? '',
         communityId,
-      });
+      }).catch(unheard);
       if (!res.ok) return onFailed(res.error);
       onSent(
         res.delivered
@@ -1326,7 +1335,8 @@ function LabelCell({
     setOpen(false);
     setFailed(null);
     startTransition(async () => {
-      const res = await setConnectionLabel(person.connectionId ?? '', next, { replacePartner });
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+      const res = await setConnectionLabel(person.connectionId ?? '', next, { replacePartner }).catch(unheard);
       if (res.ok) {
         setQuestion(null);
         return;

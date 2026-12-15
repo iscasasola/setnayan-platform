@@ -60,44 +60,59 @@ export function AccordionBuildButton({
   const [isPending, startTransition] = useTransition();
   const titleId = useId();
   const save = useSaveLoader();
+  // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+  const [said, setSaid] = useState<string | null>(null);
+  const unheard = () => ({ ok: false as const, error: 'We couldn’t reach Setnayan — nothing changed. Check your connection and try again.' });
 
   const pin = () => {
     haptic('confirm');
+    setSaid(null);
     startTransition(async () => {
       const added = await save.run(
         () => setBuildPick({ eventId, planGroupId: groupId, vendorId }),
         { steps: ['Pinning your pick'], hint: 'Saving' },
-      );
+      ).catch(unheard);
       // The cart peeks (the page's shell listens) — only for a pick that saved.
       if (added.ok) announceBuildAdded({ name: vendorName, category: groupLabel });
+      else setSaid(added.error);
       setConfirm(false);
     });
   };
 
   const unpin = () => {
     haptic('tick');
+    setSaid(null);
     startTransition(async () => {
       // Pass vendorId so multi-pick categories (Look/Booths/Prints) remove only
       // THIS vendor, not every pick in the group. Single-pick is unaffected.
-      await removeBuildPick({ eventId, planGroupId: groupId, vendorId });
+      const res = await removeBuildPick({ eventId, planGroupId: groupId, vendorId }).catch(unheard);
+      if (!res.ok) setSaid(res.error);
     });
   };
+  const saidLine = said ? (
+    <p role="alert" className="mt-1.5 text-sn-md font-semibold text-danger-700">
+      {said}
+    </p>
+  ) : null;
 
   if (isBuildPick) {
     return (
-      <div className="mt-2.5 flex items-center gap-2">
-        <span className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-mulberry/10 px-3 py-2 text-[13px] font-semibold text-mulberry">
-          <Check className="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden />
-          In your build
-        </span>
-        <ActionButton
-          tone="neutral"
-          icon={X}
-          label={isPending ? 'Removing…' : 'Remove'}
-          onClick={unpin}
-          disabled={isPending}
-        />
-      </div>
+      <>
+        <div className="mt-2.5 flex items-center gap-2">
+          <span className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-mulberry/10 px-3 py-2 text-[13px] font-semibold text-mulberry">
+            <Check className="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden />
+            In your build
+          </span>
+          <ActionButton
+            tone="neutral"
+            icon={X}
+            label={isPending ? 'Removing…' : 'Remove'}
+            onClick={unpin}
+            disabled={isPending}
+          />
+        </div>
+        {saidLine}
+      </>
     );
   }
 
@@ -130,6 +145,7 @@ export function AccordionBuildButton({
         }}
         className="mt-2.5 w-full"
       />
+      {saidLine}
 
       {confirm && existing ? (
         <ScheduleSheet

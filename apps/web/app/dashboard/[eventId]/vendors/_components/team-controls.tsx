@@ -11,7 +11,7 @@
  * Find's own category.
  */
 
-import { useTransition } from 'react';
+import { useState, useTransition } from 'react';
 import { Eraser } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { useConfirm } from '@/app/_components/confirm-dialog';
@@ -23,6 +23,7 @@ export function TeamClearCandidates({ eventId }: { eventId: string }) {
   // confirm promise never resolves (the same contract build-compare uses).
   const { confirm, dialog } = useConfirm();
   const [pending, startTransition] = useTransition();
+  const [said, setSaid] = useState<string | null>(null);
   return (
     <>
       <ActionButton
@@ -46,11 +47,22 @@ export function TeamClearCandidates({ eventId }: { eventId: string }) {
             destructive: true,
           });
           if (!ok) return;
+          setSaid(null);
           startTransition(async () => {
-            await clearBuildPicks({ eventId });
+            // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+            const res = await clearBuildPicks({ eventId }).catch(() => ({
+              ok: false as const,
+              error: 'We couldn’t reach Setnayan — nothing changed. Check your connection and try again.',
+            }));
+            if (!res.ok) setSaid(res.error);
           });
         }}
       />
+      {said ? (
+        <p role="alert" className="mt-1.5 text-sn-md font-semibold text-danger-700">
+          {said}
+        </p>
+      ) : null}
       {dialog}
     </>
   );

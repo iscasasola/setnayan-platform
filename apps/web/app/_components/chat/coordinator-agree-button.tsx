@@ -35,10 +35,16 @@ export function CoordinatorAgreeButton({ eventId, vendorProfileId }: { eventId: 
         onClick={() =>
           start(async () => {
             setRefused(null);
-            const { data, error } = await createClient().rpc('host_agree_coordinator_access', {
-              p_event_id: eventId,
-              p_vendor_profile_id: vendorProfileId,
-            });
+            // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+            const { data, error } = await createClient()
+              .rpc('host_agree_coordinator_access', {
+                p_event_id: eventId,
+                p_vendor_profile_id: vendorProfileId,
+              })
+              .then(
+                (r) => r,
+                () => ({ data: null, error: { message: 'unreachable' } }),
+              );
             if (error || (data !== 'ok' && data !== 'already')) {
               setRefused(WORDS[String(data)] ?? 'Couldn’t record your Agree. Try again in a moment.');
               return;

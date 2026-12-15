@@ -115,10 +115,15 @@ export function InfoTip({
   // phone an (i) 54 px in ran its 288-px bubble 18 px past the right edge — the last words were cut off. On open,
   // measure it and slide it back inside a 16-px gutter (`--sn-tip-nudge`, read by `.sn-tip`'s `translate`).
   // Measured from LAYOUT (offsets), never from the on-screen rect: mid-fade the rect still carries the last nudge.
+  // 📵 The nudge MOVES THE BOX (a margin, `.sn-tip`), never only its picture (16 Dec): a `translate` nudge left the
+  // un-slid box laid out past the edge — on a phone the page grew to 487 px in a 390-px screen while a tip by the right
+  // edge was open (Budget › About Agreed). So the old nudge comes off before measuring, and is set before paint.
+  // 🔒 lib/a-closed-tip-takes-no-room.test.ts
   useLayoutEffect(() => {
     const tip = tipRef.current;
     const root = rootRef.current;
     if (!state.open || !tip || !root) return;
+    tip.style.removeProperty('--sn-tip-nudge');
     const w = tip.offsetWidth;
     const left = root.getBoundingClientRect().left + tip.offsetLeft - (align === 'center' ? w / 2 : 0);
     const vw = document.documentElement.clientWidth;

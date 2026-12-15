@@ -125,7 +125,8 @@ export function MyList({
   const openRecord = (r: ListRow, label: string) => {
     if (opening) return;
     startOpening(async () => {
-      const res = await loadSelfAddedSupplier(eventId, r.vendorId);
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`) — the full page is the fallback, as for a record that could not load.
+      const res = await loadSelfAddedSupplier(eventId, r.vendorId).catch(() => ({ status: 'unreachable' as const }));
       if (res.status === 'ok') setRecord({ prefill: res.prefill, label });
       // Could not load it here — the full page still holds the record.
       else router.push(r.href);
@@ -190,9 +191,11 @@ export function MyList({
     // Answers at once: the ★ moves now, the write follows.
     setStars((s) => ({ ...s, [row.vendorId]: on, ...(on && before ? { [before.vendorId]: false } : {}) }));
     startTransition(async () => {
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`) — the ★ goes back and the toast offers the retry.
+      const unheard = () => ({ ok: false as const, error: 'Check your connection and try again.' });
       const res = on
-        ? await setBuildPick({ eventId, planGroupId: row.planGroupId as string, vendorId: row.vendorId })
-        : await removeBuildPick({ eventId, planGroupId: row.planGroupId as string, vendorId: row.vendorId });
+        ? await setBuildPick({ eventId, planGroupId: row.planGroupId as string, vendorId: row.vendorId }).catch(unheard)
+        : await removeBuildPick({ eventId, planGroupId: row.planGroupId as string, vendorId: row.vendorId }).catch(unheard);
       if (!res.ok) {
         setStars((s) => ({ ...s, [row.vendorId]: !on, ...(on && before ? { [before.vendorId]: true } : {}) }));
         setToast({ tone: 'bad', words: `Couldn't change your set. ${res.error}`, retry: () => pressStar(row, groupRows) });

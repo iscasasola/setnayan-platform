@@ -65,5 +65,5 @@ test('🔴 the count gives way, the button keeps its width', () => {
 });
 
 test('with no button to keep, the count is the one truncated, centred line it always was', () => {
-  assert.match(SRC, /<p className="min-w-0 flex-1 truncate text-center text-\[13px\] text-ink\/60" data-memories-count="">/);
+  assert.match(SRC, /<p className=\{`min-w-0 flex-1 truncate text-center \$\{size\}`\} data-memories-count="">/);
 });

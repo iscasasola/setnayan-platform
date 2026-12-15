@@ -176,12 +176,13 @@ function VerbRow({
     start(async () => {
       setSaid(null);
       if (standIn.loadRecord) {
-        const prefill = await standIn.loadRecord(vendorId);
+        const prefill = await standIn.loadRecord(vendorId).catch(() => null);
         if (prefill) setRecord(prefill);
         else setSaid({ tone: 'error', text: 'Your record could not be opened. Nothing changed.' });
         return;
       }
-      const res = await loadSelfAddedSupplier(eventId, vendorId);
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`) — the full page is the fallback.
+      const res = await loadSelfAddedSupplier(eventId, vendorId).catch(() => ({ status: 'unreachable' as const }));
       if (res.status === 'ok') setRecord(res.prefill);
       // Could not load it here — the full page still holds the record.
       else router.push(workspaceHref);
@@ -193,13 +194,18 @@ function VerbRow({
     start(async () => {
       setSaid(null);
       if (standIn.nudge) {
-        const res = await standIn.nudge(vendorId);
+        const res = await standIn.nudge(vendorId).catch(() => ({ ok: false as const, message: undefined }));
         setSaid(res.ok ? { tone: 'ok', text: `Nudged ${vendorName}.` } : { tone: 'error', text: res.message ?? 'That did not send. Nothing changed.' });
         return;
       }
-      const res = await contactShortlistVendor({ eventId, vendorId, nudgeThreadId: threadId });
-      if (res.status === 'nudged') setSaid({ tone: 'ok', text: `Nudged ${vendorName}.` });
-      else setSaid({ tone: 'error', text: res.status === 'error' ? res.message : 'That did not send. Nothing changed.' });
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+      try {
+        const res = await contactShortlistVendor({ eventId, vendorId, nudgeThreadId: threadId });
+        if (res.status === 'nudged') setSaid({ tone: 'ok', text: `Nudged ${vendorName}.` });
+        else setSaid({ tone: 'error', text: res.status === 'error' ? res.message : 'That did not send. Nothing changed.' });
+      } catch {
+        setSaid({ tone: 'error', text: 'That did not send. Check your connection and try again.' });
+      }
     });
   };
 

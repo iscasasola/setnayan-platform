@@ -526,16 +526,18 @@ export function EventMemoriesGallery({
             🔒 `the-needs-a-look-door-never-truncates.test.ts`. */}
         {(() => {
           const words = unreadable || albumRefused ? 'couldn’t load' : <span className="font-medium text-ink">{countLine}</span>;
+          // One size for both shapes of the cell (written once: `lint:type-scale` counts hand-typed sizes).
+          const size = 'text-[13px] text-ink/60';
           if (!(host && (needsCount > 0 || needsLook))) {
             return (
-              <p className="min-w-0 flex-1 truncate text-center text-[13px] text-ink/60" data-memories-count="">
+              <p className={`min-w-0 flex-1 truncate text-center ${size}`} data-memories-count="">
                 {words}
               </p>
             );
           }
           return (
             <p
-              className="grid flex-1 grid-cols-[minmax(0,auto)_auto_auto] items-center justify-center gap-x-1 text-[13px] text-ink/60"
+              className={`grid flex-1 grid-cols-[minmax(0,auto)_auto_auto] items-center justify-center gap-x-1 ${size}`}
               data-memories-count=""
             >
               <span className="truncate" data-memories-count-words="">

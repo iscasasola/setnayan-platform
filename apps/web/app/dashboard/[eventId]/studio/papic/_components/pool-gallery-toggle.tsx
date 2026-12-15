@@ -26,7 +26,8 @@ export function PoolGalleryToggle({
     const next = !open;
     setError(null);
     startTransition(async () => {
-      const res = await setPoolGalleryOpen(eventId, next);
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+      const res = await setPoolGalleryOpen(eventId, next).catch(() => ({ ok: false as const, error: 'unreachable' as const }));
       if (res.ok) {
         setOpen(res.open);
       } else {

@@ -56,7 +56,8 @@ export function CouplePhotoApprovalsSheet({
       fd.set('file_ids', JSON.stringify(ids));
       fd.set('couple_name', coupleName);
       fd.set('return_path', returnPath);
-      const r = await eventFilesAction({ status: 'idle' }, fd);
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`) — the switch goes back.
+      const r = await eventFilesAction({ status: 'idle' }, fd).catch(() => ({ status: 'error' as const, message: 'We couldn’t reach Setnayan — nothing changed.' }));
       if (r.status === 'error') {
         setLocal(prev);
         setSaid(r.message);

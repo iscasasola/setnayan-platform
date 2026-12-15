@@ -105,10 +105,14 @@ export function ChangeOrderTrail({
     form.set('vendor_id', vendorId);
     form.set('change_kind', kind);
     startTransition(async () => {
-      const result = await save.run(() => raiseChangeOrder(form), {
-        steps: ['Proposing the change'],
-        hint: 'Saving',
-      });
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+      // (`save.run` rethrows after hiding its loader).
+      const result = await save
+        .run(() => raiseChangeOrder(form), {
+          steps: ['Proposing the change'],
+          hint: 'Saving',
+        })
+        .catch(() => ({ status: 'error' as const, message: 'We couldn’t confirm the change was sent. Check the list here before proposing it again.' }));
       if (result.status === 'ok') {
         setOpen(false);
       } else if (result.status === 'not_signed_in') {
@@ -128,10 +132,14 @@ export function ChangeOrderTrail({
     form.set('change_order_id', changeOrderId);
     form.set('decision', decision);
     startTransition(async () => {
-      const result = await save.run(() => respondChangeOrder(form), {
-        steps: ['Sending your response'],
-        hint: 'Saving',
-      });
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+      // (`save.run` rethrows after hiding its loader).
+      const result = await save
+        .run(() => respondChangeOrder(form), {
+          steps: ['Sending your response'],
+          hint: 'Saving',
+        })
+        .catch(() => ({ status: 'error' as const, message: 'We couldn’t confirm your response was sent. Check the list here before answering again.' }));
       setBusyId(null);
       if (result.status !== 'ok' && result.status !== 'already') {
         setErrorMsg(result.message ?? 'Could not record your response — please try again.');
@@ -147,10 +155,14 @@ export function ChangeOrderTrail({
     form.set('vendor_id', vendorId);
     form.set('change_order_id', changeOrderId);
     startTransition(async () => {
-      const result = await save.run(() => withdrawChangeOrder(form), {
-        steps: ['Withdrawing the change'],
-        hint: 'Saving',
-      });
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+      // (`save.run` rethrows after hiding its loader).
+      const result = await save
+        .run(() => withdrawChangeOrder(form), {
+          steps: ['Withdrawing the change'],
+          hint: 'Saving',
+        })
+        .catch(() => ({ status: 'error' as const, message: 'We couldn’t confirm that was withdrawn. Check the list here before trying again.' }));
       setBusyId(null);
       if (result.status !== 'ok' && result.status !== 'already') {
         setErrorMsg(result.message ?? 'Could not withdraw — please try again.');

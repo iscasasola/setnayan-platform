@@ -66,8 +66,33 @@ export function guestTemplateFor(hasSides: boolean) {
 // ---------------------------------------------------------------------------
 
 
-/** One file is one guest list; the importer has always capped a run at 200. */
+/**
+ * One run WRITES at most 200 guests (added + changed) and at most 200 seat changes — the importer has always capped a
+ * run at 200. The cap used to count every ROW of the file, so the event's own downloaded list (one row per person, the
+ * template whose Table dropdown reaches row 2,000 — `lib/guest-export-workbook.ts`) was refused whole once the list
+ * passed 200 people, even with one Table cell changed. A row that changes nothing writes nothing, so it no longer counts.
+ */
 export const MAX_IMPORT_ROWS = 200;
+/** How many rows one file may hold — as far as the downloaded workbook's dropdown and formulas reach (`GUEST_ROWS_COVERED`). */
+export const MAX_IMPORT_FILE_ROWS = 2000;
+
+/**
+ * Why a file is too big for one run, in plain words — or null. `rows` is every row read; `toWrite` the guests the run
+ * would add or change; `seatChanges` the seats it would move. Asked twice by the action: on the rows alone before
+ * anything is read, then with the plan.
+ */
+export function importSizeRefusal(size: { rows: number; toWrite?: number; seatChanges?: number }): string | null {
+  if (size.rows > MAX_IMPORT_FILE_ROWS) {
+    return `That file has ${formatCount(size.rows)} rows — up to ${formatCount(MAX_IMPORT_FILE_ROWS)} at a time, please split it.`;
+  }
+  if ((size.toWrite ?? 0) > MAX_IMPORT_ROWS) {
+    return `That file adds or changes ${formatCount(size.toWrite ?? 0)} guests — up to ${formatCount(MAX_IMPORT_ROWS)} at a time. Split the new and changed rows into smaller files; rows that stay the same can stay in each.`;
+  }
+  if ((size.seatChanges ?? 0) > MAX_IMPORT_ROWS) {
+    return `That file changes ${formatCount(size.seatChanges ?? 0)} seats — up to ${formatCount(MAX_IMPORT_ROWS)} at a time. Change fewer Table cells, upload it, then do the rest.`;
+  }
+  return null;
+}
 
 /**
  * The template's plain headers → the importer's keys. `parseCsv` has already
@@ -147,6 +172,16 @@ export function readGuestFile(text: string): CsvRow[] {
 /** True when the bytes are a spreadsheet package (.xlsx / .numbers), not text. */
 export function looksLikeSpreadsheetPackage(fileName: string, firstBytes: string): boolean {
   return /\.(xlsx|xls|numbers|ods)$/i.test(fileName) || firstBytes.startsWith('PK');
+}
+
+/**
+ * 📗 True when the upload is an Excel workbook the importer reads itself (`lib/guest-import-workbook.ts`, owner 14 Dec
+ * 2026: the downloaded list is a real .xlsx and it is the template). A Numbers, OpenDocument or old .xls file is a
+ * package too, but not this one: those are asked to be saved as Excel or CSV first.
+ */
+export function isExcelWorkbook(fileName: string, firstBytes: string): boolean {
+  if (/\.(xls|numbers|ods)$/i.test(fileName)) return false;
+  return /\.(xlsx|xlsm)$/i.test(fileName) || firstBytes.startsWith('PK');
 }
 
 const SIDE_WORDS: Record<string, GuestSide> = {

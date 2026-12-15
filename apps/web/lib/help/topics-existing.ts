@@ -814,7 +814,7 @@ export const TOPICS_EXISTING: HelpTopic[] = [
         slug: 'photos-from-guests-phones',
         title: "How do guests' phone photos reach my Memories — and can I check them first?",
         appBody: HELP_NOT_IN_THE_APP,
-        body: `Guests can add photos and short videos they took on your event day from their own phones. Each photo uses ${UPLOAD_PHOTO_PRICE_WORDS} from your Papic credits, the same as a photo you add yourself.\nCan I check them first? Yes. Choose when they show in Memories → Papic → Photos from guests' phones: Right away, or After I check. With After I check, each one waits out of sight; you check them on your Recap before you publish it — Keep or Leave out. A photo you leave out, or never check, stays out of your Recap and Memories, and its credits are not refunded. Turning off Adding photos by hand stops guests adding from their phones too.`,
+        body: `Guests can add photos and short videos they took on your event day from their own phones. Each photo uses ${UPLOAD_PHOTO_PRICE_WORDS} from your Papic credits, the same as a camera shot or a photo you add yourself.\nCan I check them first? Yes. Choose when they show in Memories → Papic → Photos from guests' phones: Right away, or After I check. With After I check, each one waits out of sight; you check them on your Recap before you publish it — Keep or Leave out. A photo you leave out, or never check, stays out of your Recap and Memories, and its credits are not refunded. Turning off Adding photos by hand stops guests adding from their phones too.`,
       },
       {
         slug: 'add-your-face',

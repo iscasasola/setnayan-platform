@@ -42,6 +42,9 @@ const DOWNLOAD_ARROWS = new Set(['Download', 'ImageDown', 'ArrowDownToLine', 'Ha
 const ALLOWED_DOWNLOAD: Record<string, string> = {
   // The desktop-app download page's "Download for Mac / Windows" — installing the app, not keeping a file of yours.
   'app/download/_download-motion.tsx': 'installs the Setnayan desktop app (a marketing "download the app" CTA)',
+  // My shots' "Save to Photos" — the owner named the icon in the brief (14 Dec 2026: "lucide Download icon"): it puts
+  // the guest's shots INTO the phone's camera roll, the arrow pointing down into the phone.
+  'app/papic/guest/_components/save-to-photos.tsx': 'Save to Photos in the guest camera’s My shots — the owner named the Download icon (14 Dec 2026)',
 };
 
 function walk(dir: string, out: string[] = []): string[] {

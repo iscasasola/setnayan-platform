@@ -11,7 +11,8 @@
  *   3 · A VIDEO GOES UP AT 3–10 SECONDS (owner 13 Nov: "Max of 10 seconds minimum of 3 seconds"). A longer one is
  *       trimmed ON THE PHONE (ruling 3) so only the chosen part is sent and charged; one under 3 s is left out.
  *   4 · THE PRICE IS THE UPLOAD PRICE — `papicCaptureCost(kind, ms, 'upload')`, the camera price ×
- *       PAPIC_UPLOAD_MULTIPLIER, the SAME function both capture routes bill with. No number is typed here.
+ *       PAPIC_UPLOAD_MULTIPLIER (= 1: a photo is 1 credit, the same as a camera shot — owner 14 Dec 2026), the SAME
+ *       function both capture routes bill with. No number is typed here.
  *
  * The server judges rule 1 again on every shot (`phoneShotOnEventDay`, app/api/papic/guest-capture/route.ts) — the
  * screen is a courtesy, the route is the gate.

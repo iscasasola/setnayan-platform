@@ -21,6 +21,7 @@
  */
 
 import { useState, useTransition } from 'react';
+import { notThrough } from '@/lib/not-through';
 import { Clock, PlayCircle, SkipForward } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 
@@ -73,7 +74,7 @@ export function ScheduleUpdater({
     setError(null);
     setNote(null);
     startTransition(async () => {
-      const res = await floorAdvanceBlock(eventId, action.blockId);
+      const res = await floorAdvanceBlock(eventId, action.blockId).catch(notThrough);
       if (!res.ok) setError(res.error ?? 'Could not advance.');
       else if (res.message) setNote(res.message);
     });

@@ -164,6 +164,24 @@ const DEAD_END_WORDS: Record<string, string> = {
   missing_section: 'a section that is not on the page',
 };
 
+/**
+ * 🔑 A GUEST'S PERSONAL LINK THAT DID NOT LAND (live, Admin › Problems, Dec 2026: "A link — led to a missing page",
+ * 8 times, came back ×3). Those rows are not a tapped link at all: the server records a personal-link visit that did
+ * not reach the invitation (`passHopMissFault`, lib/guest-pass-hop.ts — `DEAD_END · guest-pass-hop#<rule>`, no `page`
+ * in its trace), and the line read it as a link to a missing page, with nowhere and no address. It now says what
+ * happened and where, from the rule (the same route templates as `MISS_PATH` there).
+ * 🔒 lib/telemetry/a-personal-link-miss-says-what-it-is.test.ts
+ */
+const PASS_HOP_MISS: Record<string, { page: string; words: string }> = {
+  'enter:no-key': { page: '/[slug]/invite/enter', words: 'did not open their invitation (the link carried no key)' },
+  'enter:guest-gone': { page: '/[slug]/invite/enter', words: 'did not open their invitation (they are no longer on the list)' },
+  'redeem:missing': { page: '/[slug]/redeem', words: 'did not open their invitation (the link had no code)' },
+  'redeem:unknown-token': { page: '/[slug]/redeem', words: 'did not open their invitation (the code is not known)' },
+  'reentry:refused': { page: '/[slug]/redeem', words: 'did not open their invitation (the re-entry code was refused)' },
+  'reply:rekey': { page: '/[slug]/invite/reply', words: 'reached the reply with no pass for this event' },
+  'reply:door': { page: '/[slug]/invite/reply', words: 'reached the reply with no pass for this event' },
+};
+
 export type ProblemLineInput = {
   kind: string;
   action: string;
@@ -184,10 +202,43 @@ export function oneIn(failures: number | undefined, successes: number | undefine
   return n <= 1 ? 'every time' : `1 in ${formatCount(n)}`;
 }
 
+/** The kinds a person's press produces — the only ones whose label is the thing they pressed. */
+const PRESS_KINDS: ReadonlySet<string> = new Set(['BUTTON_FAIL', 'BUTTON_TIMEOUT', 'ACTION_RETURNED_ERROR', 'DEAD_TAP', 'RAGE_TAP']);
+
+/**
+ * A thrown request error's action is the recorder's own shorthand (`shapeRequestError`, request-error-shape.ts):
+ * "render /[slug]/invite", "route /api/x", "action@/dashboard/[eventId]/guests". Said as what a person was doing.
+ * Null for any other shape (a named action, a call site), which the general path words. The address stays beside a
+ * named page: several routes share one name, and each is its own row.
+ */
+function serverSubject(action: string): string | null {
+  const m = /^(render|route|middleware|proxy)\s+(\S+)$/.exec(action);
+  if (m) return m[1] === 'route' ? `A background request (${address(m[2]!)})` : `Opening ${placeWithAddress(m[2]!)}`;
+  const at = /^action@(\S+)$/.exec(action);
+  if (at) return `An action on ${placeWithAddress(at[1]!)}`;
+  return null;
+}
+
+const address = (route: string) => route.split('#')[0]!.replace(/\[\.{0,3}[^\]]+\]/g, '…');
+
+/** "the seating plan (/dashboard/…/seating)" — a named page with its address; an unnamed one is its address alone. */
+function placeWithAddress(route: string | null): string | null {
+  const name = pageName(route);
+  if (!name || !route) return name;
+  const at = address(route);
+  return name === at ? name : `${name} (${at})`;
+}
+
 export function problemLine(i: ProblemLineInput): string {
   const where = pageName(i.page);
   let subject: string;
   let outcome = kindWords(i.kind);
+  if (i.kind === 'DEAD_END' && i.action.startsWith('guest-pass-hop#')) {
+    const rule = i.action.slice('guest-pass-hop#'.length);
+    const miss = PASS_HOP_MISS[rule];
+    const on = pageName(i.page ?? miss?.page);
+    return tail(`A guest's personal link${on ? ` on ${on}` : ''} — ${miss?.words ?? 'did not open their invitation'}`, i);
+  }
   if (i.kind === 'DEAD_END') {
     const reason = /^(not_found|forwarded|missing_section)\b/.exec(i.action)?.[1] ?? 'not_found';
     const rawTo = /\s(\S+)\s←/.exec(i.action)?.[1];
@@ -199,9 +250,22 @@ export function problemLine(i: ProblemLineInput): string {
   if (i.kind === 'DROP_OFF') {
     return tail(`${plainWords(i.label ?? i.action)} — ${kindWords(i.kind)}`, i);
   }
+  if (i.kind === 'PAGE_CRASH') {
+    // A crash has no pressed thing: its action is "uncaught <route>" / "crash <boundary>" and its label an error
+    // boundary's own name ("dashboard error screen") — the line names the PAGE that crashed. The two recorders keep
+    // their own words, and a named page keeps its address, so two rows never read as one sentence (`mergeSameProblem`
+    // keys on the action, which the line no longer prints).
+    const route = i.page ?? /^uncaught\s+(\S+)/.exec(i.action)?.[1] ?? null;
+    const boundary = /^crash\s/.test(i.action) || /error screen$/i.test(i.label ?? '');
+    return tail(`${cap(placeWithAddress(route) ?? 'a page')} — ${boundary ? 'crashed to its error screen' : outcome}`, i);
+  }
+  const thrown = i.kind === 'SERVER_THROWN' && !i.label ? serverSubject(i.action) : null;
+  if (thrown) return tail(`${thrown} — ${outcome}`, i);
   if (i.label) {
     const l = plainWords(mendLabel(i.label));
-    subject = /\b(button|link)$/i.test(l) ? l : `${l} button`;
+    // Only a kind that comes from a PRESS names a button; a recorder's own description ("File upload", "Checkout
+    // would overcharge the displayed price") is not one and never reads "… button".
+    subject = /\b(button|link)$/i.test(l) || !PRESS_KINDS.has(i.kind) ? l : `${l} button`;
   } else if (i.kind.startsWith('DB_')) {
     const d = dataSubject(i.action, i.kind);
     const head = `${d.text}${where ? ` on ${where}` : ''} — ${dataOutcome(d.verb, i.kind)}`;

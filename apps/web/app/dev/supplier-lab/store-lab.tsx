@@ -30,15 +30,16 @@
  */
 import type { ReactNode } from 'react';
 import { ToolPage } from '@/app/vendor-dashboard/_components/tool-page';
-import { StoreFront, StoreItemScreen, StoreShelfScreen } from '@/app/vendor-dashboard/shop/store/_components/store-screens';
+import { BadgesShelf, StoreFront, StoreItemScreen, StoreShelfScreen } from '@/app/vendor-dashboard/shop/store/_components/store-screens';
 import type { StoreData } from '@/app/vendor-dashboard/shop/store/_components/store-data';
-import { BadgesList } from '@/app/vendor-dashboard/shop/_components/badges-list';
+import { AwardsList } from '@/app/vendor-dashboard/shop/_components/badges-list';
+import type { AwardsModel } from '@/lib/shop-awards';
 import { ToolPin } from '@/app/vendor-dashboard/_components/tool-page';
 import type { CardKey } from '@/app/vendor-dashboard/performance/_components/analytics-cards';
 import type { ShelfTile } from '@/lib/shop-badge-shelf';
 import type { MakerSubscription } from '@/lib/maker-subscription';
 
-export const STORE_LAB_STATES = ['store', 'store-tools', 'store-cake', 'store-cake-buy', 'store-cake-plus', 'store-cake-owned', 'store-cake-trial', 'store-cake-trial-run', 'store-cake-trial-ended', 'store-cake-card', 'store-cake-renews', 'store-cake-renewal-off', 'store-cake-price-notice', 'store-cake-declined', 'store-cake-paused', 'store-graphs', 'store-graph', 'store-badges', 'badges-page', 'store-plans', 'store-av', 'store-plan', 'store-plan-new', 'store-av-item'] as const;
+export const STORE_LAB_STATES = ['store', 'store-tools', 'store-cake', 'store-cake-buy', 'store-cake-plus', 'store-cake-owned', 'store-cake-trial', 'store-cake-trial-run', 'store-cake-trial-ended', 'store-cake-card', 'store-cake-renews', 'store-cake-renewal-off', 'store-cake-price-notice', 'store-cake-declined', 'store-cake-paused', 'store-graphs', 'store-graph', 'store-badges', 'badges-page', 'badges-page-stage', 'badges-page-tier', 'badges-page-seal', 'store-plans', 'store-av', 'store-plan', 'store-plan-new', 'store-av-item'] as const;
 
 /** 🧩 The lab's installed template: "Reserve with 20%", saved as the shop's plan, on two cards. */
 const LAB_PLAN_ID = '0f000000-0000-4000-8000-000000000020';
@@ -144,7 +145,7 @@ function labStore(fail: boolean, none: boolean, tiles: ShelfTile[] | null, state
   };
 }
 
-export function StoreLab({ state, fail, none, tiles, bar }: { state: StoreLabState; fail: boolean; none: boolean; tiles: ShelfTile[] | null; bar: ReactNode }) {
+export function StoreLab({ state, fail, none, tiles, awards, bar }: { state: StoreLabState; fail: boolean; none: boolean; tiles: ShelfTile[] | null; awards: AwardsModel | null; bar: ReactNode }) {
   const d = labStore(fail, none, tiles, state);
   const body =
     state === 'store' ? (
@@ -171,8 +172,14 @@ export function StoreLab({ state, fail, none, tiles, bar }: { state: StoreLabSta
       <StoreItemScreen shelf="availability" itemKey="order_14" d={d} />
     ) : (
       <>
-        <ToolPin route="/vendor-dashboard/shop/badges" title="Badges" sub="Every badge, its seven steps and what is left." />
-        <BadgesList tiles={tiles} />
+        <ToolPin route="/vendor-dashboard/shop/badges" title="Your awards" sub="Your badges and seals, and what is next." />
+        {/* 🏆 `badges-page-stage` opens an earned badge on the dark stage, `-tier` a tier not reached, `-seal` a seal. */}
+        <AwardsList
+          model={awards}
+          shopName="SetnaProd"
+          open={state === 'badges-page-stage' ? { id: 'completed_bookings', tier: null } : state === 'badges-page-tier' ? { id: 'completed_bookings', tier: 5 } : state === 'badges-page-seal' ? { id: 'top10', tier: null } : null}
+          picker={<BadgesShelf d={d} />}
+        />
       </>
     );
   return (

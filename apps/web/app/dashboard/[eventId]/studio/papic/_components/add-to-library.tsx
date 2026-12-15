@@ -28,7 +28,8 @@ import {
  * Owner 2026-08-26: *"papic is the source where they collect media files for
  * that event"*, *"they can upload their work via papic credits as well per
  * event"*, and an uploaded photo takes *"the same spot as 1 papic photo"*.
- * 💰 PRICE SUPERSEDED 2026-10-26 (owner): *"Sorry change the concept. Not 2 but 3. So it will be triple the credits to upload instead of coming from papic"* · *"So you multiply it by 3 always"* — an added photo or clip costs the camera price × `PAPIC_UPLOAD_MULTIPLIER`, charged by both seams from the Uploads seat.
+ * 💰 PRICE (owner ruling 14 Dec 2026, superseding the 2026-10-26 ×3): an added photo or clip costs the camera price ×
+ * `PAPIC_UPLOAD_MULTIPLIER` (= 1 — the same as a camera shot), charged by both seams from the Uploads seat.
  *
  * 🔑 THIS IS NOT A NEW CAPTURE PATH. It presigns through the SAME `/api/upload`
  * seat route and records through the SAME `recordSeatCapture` that every camera

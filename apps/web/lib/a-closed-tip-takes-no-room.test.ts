@@ -12,7 +12,9 @@
  *   2. the open rule gives the size back;
  *   3. the size returns AFTER the fade on close (max-width / max-height ride the `visibility` delay), so closing
  *      still fades the whole bubble instead of collapsing it;
- *   4. the open translate carries `--sn-tip-nudge`, and `<InfoTip>` sets it from a 16-px gutter.
+ *   4. `<InfoTip>` sets `--sn-tip-nudge` from a 16-px gutter, and the nudge is a MARGIN that moves the box — never a
+ *      `translate` (16 Dec, QA for the 18 Dec wedding): a translated nudge only moved the picture, and on a phone the
+ *      un-slid box still widened the page — Budget › About Agreed made a 390-px page 487 px wide while open.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -53,7 +55,15 @@ test('the size returns only after the close fade', () => {
 });
 
 test('the open bubble is nudged inside a 16-px gutter', () => {
-  assert.ok(/--sn-tip-nudge/.test(decl(block(/\.sn-tip\[data-open='true'\]/), 'translate') ?? ''), 'open translate must add var(--sn-tip-nudge)');
+  const closed = block(/\.sn-tip/);
+  const open = block(/\.sn-tip\[data-open='true'\]/);
+  assert.ok(/var\(--sn-tip-nudge/.test(decl(closed, 'margin-left') ?? ''), '.sn-tip must move its BOX by the nudge (margin-left: var(--sn-tip-nudge))');
+  for (const [name, b] of [['.sn-tip', closed], ["open .sn-tip", open]] as const) {
+    assert.ok(!/--sn-tip-nudge/.test(decl(b, 'translate') ?? ''), `${name}: the nudge in translate moves only the picture — the box stays past the edge and a phone page grows`);
+  }
+  const end = block(/\.sn-tip\[data-align='end'\]/);
+  assert.ok(/^0 calc\(-1 \* var\(--sn-tip-nudge/.test(decl(end, 'margin') ?? ''), 'an end-aligned tip (right: …) moves by its right margin — margin-left cannot move it');
+  assert.ok(/removeProperty\('--sn-tip-nudge'\)[\s\S]*offsetWidth/.test(TIP), '<InfoTip> must take the old nudge off before it measures (a margin moves offsetLeft)');
   assert.ok(/setProperty\('--sn-tip-nudge'/.test(TIP), '<InfoTip> must set --sn-tip-nudge on open');
   assert.ok(/vw - 16/.test(TIP) && /16 - left/.test(TIP), '<InfoTip> must keep both edges 16 px inside the screen');
 });

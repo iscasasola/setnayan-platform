@@ -4,6 +4,7 @@ import {
   isMissingRelationError,
   logQueryError,
 } from '@/lib/supabase/error-detect';
+import { isNetworkReadFailure, readFailureDetail, type UnreadReadFailure } from '@/lib/read-retry';
 
 export type NotificationType =
   // Account auto-surface (#7b, gap G6) — the RA 10173 "you were added" notice.
@@ -660,7 +661,12 @@ export type NotificationType =
      message came due — sent to them alone by `lib/chat-reminders.server.ts`, and only if they can still read the
      message. ⚠ IN-APP ONLY (owner rule 2026-10-11, no new emails): NOT on EMAIL_ENABLED_TYPES —
      `a-chat-reminder-stays-in-the-app.test.ts`. ⚠ ENUM value in its own migration (notification_type_chat_reminder). */
-  | 'chat_reminder';
+  | 'chat_reminder'
+  /** 💬 Articles "Replies to you" (drawing 5 Dec 2026, screen 14): someone replied to your post or your reply. Written
+     by the DATABASE (`article_reply_tells`, 20271382571649) — the reply is written through the replier's own session.
+     NOT on EMAIL_ENABLED_TYPES: its one email a day is asked for by that trigger and sent by /api/notify only for a
+     person who switched "Email me too" on. ⚠ ENUM value in its own migration (20271382187779). */
+  | 'article_reply';
 
 export const NOTIFICATION_TYPE_LABEL: Record<NotificationType, string> = {
   event_auto_surfaced: 'You were added to an event',
@@ -817,6 +823,7 @@ export const NOTIFICATION_TYPE_LABEL: Record<NotificationType, string> = {
   card_badge_earned: 'A service card earned a badge',
   payment_rail_down: 'Maya is not opening',
   chat_reminder: 'Reminder',
+  article_reply: 'Someone replied to you',
   supplier_part_changed: 'Your part changed',
   schedule_released: 'Your full schedule is ready',
 };
@@ -1090,6 +1097,8 @@ export const NOTIFICATION_TYPE_TONE: Record<NotificationType, string> = {
   payment_rail_down: 'bg-danger-100 text-danger-800',
   // A reminder you set yourself on a chat message → sky, the chat_message register.
   chat_reminder: 'bg-sky-100 text-sky-800',
+  // A reply to your post or reply: social and informational → the sky, as chat_message.
+  article_reply: 'bg-sky-100 text-sky-800',
   // The supplier is waiting on to answer yes or no → the action-needed amber, like every other ask.
   schedule_ask: 'bg-warn-100 text-warn-900',
   // An answer, already settled → the informational sky.
@@ -1206,9 +1215,11 @@ export const countUnread = cache(async (
 export async function readUnreadNotificationCount(
   supabase: SupabaseClient,
   userId: string,
+  /** 📶 Told WHY a read failed — `network` when it never reached the database (no HTTP answer). The answer is still `null`. */
+  onFail?: (why: UnreadReadFailure) => void,
 ): Promise<number | null> {
   try {
-    const { count, error } = await supabase
+    const { count, error, status } = await supabase
       .from('notifications')
       .select('*', { count: 'exact', head: true })
       .eq('user_id', userId)
@@ -1216,11 +1227,14 @@ export async function readUnreadNotificationCount(
     if (error) {
       // Recorded, then answered "unknown" — the bell keeps what it drew.
       logQueryError('readUnreadNotificationCount', error, { user_id: userId }, 'graceful_degrade');
+      onFail?.({ network: isNetworkReadFailure(error, status), detail: readFailureDetail(error) });
       return null;
     }
+    if (typeof count !== 'number') onFail?.({ network: false, detail: 'no count' });
     return typeof count === 'number' ? count : null;
   } catch (caught) {
     logQueryError('readUnreadNotificationCount (threw)', caught instanceof Error ? caught : new Error(String(caught)), { user_id: userId }, 'graceful_degrade');
+    onFail?.({ network: isNetworkReadFailure(caught) || caught instanceof TypeError, detail: readFailureDetail(caught) });
     return null;
   }
 }
@@ -1316,6 +1330,7 @@ export const NOTIFICATION_TYPE_SHORT_LABEL: Partial<Record<NotificationType, str
   cohost_added: 'Added',
   connection_request: 'Added',
   access_more_asked: 'Access',
+  article_reply: 'Articles',
 };
 
 export function notificationShortLabel(type: NotificationType): string {
@@ -1421,6 +1436,7 @@ export const NOTIFICATION_TYPE_ICON: Partial<Record<NotificationType, Notificati
   card_badge_earned: 'gift',
   payment_rail_down: 'shield',
   chat_reminder: 'message',
+  article_reply: 'message',
   vendor_review_reply: 'star',
   security_alert: 'shield',
   gift: 'gift',

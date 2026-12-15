@@ -72,7 +72,8 @@ export function LifeStorySection({ groups }: { groups: LifeStoryGroup[] }) {
   const run = (action: () => Promise<{ ok: true } | { ok: false; error: string }>) => {
     setError(null);
     startTransition(async () => {
-      const res = await action();
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+      const res = await action().catch(() => ({ ok: false as const, error: 'We couldn’t reach Setnayan — nothing changed. Check your connection and try again.' }));
       if (!res.ok) setError(res.error);
     });
   };

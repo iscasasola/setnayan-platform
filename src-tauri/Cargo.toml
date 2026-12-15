@@ -1,10 +1,10 @@
 [workspace]
-members = ["crates/encoder"]
+members = ["crates/encoder", "crates/save-file"]
 resolver = "2"
 
 [package]
 name = "setnayan-desktop"
-version = "0.0.1"
+version = "0.0.2"
 description = "Setnayan desktop wrapper (macOS + Windows + Linux)"
 authors = ["Setnayan"]
 edition = "2021"
@@ -50,6 +50,10 @@ zeroize = "1"
 # explains why at length. Depended on here (rather than merely living beside
 # the app) so the desktop build still proves it links.
 setnayan-encoder = { path = "crates/encoder" }
+# The desktop app's one file writer: the name scrub, "name (2).csv", the size
+# cap. Its own crate so CI tests it without compiling tauri (its Cargo.toml says
+# why); `src/save_download.rs` is the thin command over it.
+setnayan-save-file = { path = "crates/save-file" }
 # S5 (build-sessions/encoder/S5.md) — the bounded producer/consumer channel
 # between `encoder_push`/`encoder_config` (encoder_ipc.rs) and the stub sink
 # task S6 replaces. `rt`+`macros` so `#[tauri::command] pub async fn

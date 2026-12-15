@@ -114,10 +114,14 @@ test('2 · the Shop page calls no write; its service-role client feeds only the 
   // RE-AIMED (five tabs, 1 Dec 2026): the face's ONE service-role client feeds only the carousel's own read-only funnel
   // reader (views + inquiries this week). The badge tracker moved with the badges to Shop › Badges; the Store's reads
   // moved to the Toolkit tile. Neither may come back here with a client of its own.
+  // 🏅 + the Awards card (owner 14 Dec 2026, board 0): Your awards' own read-only reader (`readShopAwards`) — and nothing else.
   const admins = [...page.matchAll(/createAdminClient\(\)/g)].length;
   const intoFunnel = [...page.matchAll(/fetchVendorFunnelTotalsResult\(createAdminClient\(\),/g)].length;
-  assert.equal(admins, 1, 'the face makes more (or fewer) than its one service-role client');
+  const intoAwards = [...page.matchAll(/readShopAwards\(createAdminClient\(\),/g)].length;
+  assert.equal(admins, 2, 'the face makes more (or fewer) service-role clients than the funnel and the Awards card');
   assert.equal(intoFunnel, 1, 'the face hands its service-role client to something other than the funnel reader');
+  assert.equal(intoAwards, 1, 'the face hands its service-role client to something other than the awards reader');
+  assert.doesNotMatch(src('lib/shop-awards.server.ts'), WRITE, 'the awards reader writes');
   assert.doesNotMatch(page, /storeAdmin|readBadgeRewardTracker\(/, 'the Store or the badge tracker reads on the face again');
   const funnel = src('lib/vendor-funnel.ts');
   const fAt = funnel.indexOf('export async function fetchVendorFunnelTotalsResult(');

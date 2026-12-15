@@ -162,7 +162,7 @@ test('5 · the Shop tab map: every door rises into the ONE screen — no popup s
   // three ✎ editors (`FaceSheetFrame`), plus Share and View my page. Promote and Storage left for their tiles.
   for (const f of ['FaceSheetFrame', 'ShareSheet', 'ViewShopScreen']) assert.match(fn(files.cover, f), /<ShopDoorScreen\b/, `${f} does not rise`);
   for (const id of ['logo', 'cover', 'about']) assert.match(files.cover, new RegExp(`<FaceSheetFrame open=\\{sheet === '${id}'\\}`), `the ${id} door lost its screen`);
-  assert.match(fn(files.badges, 'BadgeSheet'), /<ShopDoorScreen\b/, 'a badge does not rise');
+  assert.match(fn(files.badges, 'AwardStageScreen'), /<ShopDoorScreen\b/, 'an award does not rise');
   assert.match(fn(files.analytics, 'GraphCard'), /<ShopDoorScreen\b/, 'an analytics card does not rise');
   // ⚙ — the pinned row's and the cover's (`?gear=1`) — through the ONE door, risen.
   // (Settings v2: rise is the only frame, so the Shop ⚙ rises without a switch — and never as `inLayer`.)
@@ -222,7 +222,17 @@ test('7 · every avatar row rises its page — one screen, the same page, the sh
   }
   // The slot is drawn by the supplier layout and clears on every other navigation.
   assert.match(code('app/vendor-dashboard/layout.tsx'), /\{children\}<\/BasicSetupHold>\s*\{rise\}/, 'the supplier layout does not draw the rise slot');
-  for (const f of ['default.tsx', 'page.tsx', '[...rest]/page.tsx']) assert.match(code(`${SLOT}/${f}`), /return null;/, `${f}: the slot keeps a risen page up after a tab tap`);
+  // `page.tsx` and `[...rest]` draw only the panel a tab's `?panel=` names (#8843, `lib/supplier-panels.ts`), and nothing
+  // when none is named — so a tab tap still clears the slot.
+  assert.match(code(`${SLOT}/default.tsx`), /return null;/, 'default.tsx: the slot keeps a risen page up after a tab tap');
+  for (const f of ['page.tsx', '[...rest]/page.tsx']) {
+    assert.match(code(`${SLOT}/${f}`), /^\s*return (?:null|<SupplierPanelFromQuery searchParams=\{searchParams\} \/>);\s*\}\s*$/m, `${f}: the slot keeps a risen page up after a tab tap`);
+  }
+  assert.match(
+    code('app/vendor-dashboard/_components/supplier-panel-from-query.tsx'),
+    /const open = readSupplierPanel\(search\[SUPPLIER_PANEL_PARAM\]\);[\s\S]*?if \(!open \|\| !modules\) return null;/,
+    'a tab with no ?panel= keeps something risen',
+  );
   // RiseRoute: ✕ / Back pop ours then the route's; a tab re-tap steps over both.
   const route = code('app/_components/rise/rise-route.tsx');
   assert.match(route, /if \(st\?\.\[LAYER_MARK\]\) window\.history\.go\(-2\);\s*else router\.back\(\);/, 'the risen page does not leave through both Back entries');

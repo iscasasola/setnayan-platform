@@ -44,6 +44,9 @@ import { markCategoryComplete } from '../category-decision-actions';
 import { formatCount } from '@/lib/format-number';
 import { BOOKINGS_CLOSED_COUPLE_MESSAGE } from '@/lib/bookings-open';
 
+/** 📵 What a press says when its request never answered. */
+const UNHEARD = 'We couldn’t reach Setnayan — nothing changed. Check your connection and try again.';
+
 /**
  * AccordionLockButton + ChangePickButton — the Plan + Budget card's lock /
  * unlock controls (couple Vendors tab).
@@ -487,10 +490,11 @@ export function AccordionLockButton({
       const fd = new FormData();
       fd.set('event_id', eventId);
       fd.set('vendor_id', vendorId);
-      await save.run(() => revertVendorToConsidering(fd), {
-        steps: ['Reverting your pick'],
-        hint: 'Saving',
-      });
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+      const res = await save
+        .run(() => revertVendorToConsidering(fd), { steps: ['Reverting your pick'], hint: 'Saving' })
+        .catch(() => null);
+      if (!res) setState({ kind: 'error', message: UNHEARD });
     });
   };
 
@@ -664,7 +668,9 @@ export function AccordionLockButton({
             // this category to "✓ Covered — reopen" on the revalidated render.
             setToast({ kind: 'hidden' });
             startTransition(async () => {
-              await markCategoryComplete({ eventId, planGroupId: groupId });
+              // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+              const res = await markCategoryComplete({ eventId, planGroupId: groupId }).catch(() => ({ ok: false as const, error: UNHEARD }));
+              if (!res.ok) setState({ kind: 'error', message: res.error });
             });
           }}
           onAddAnother={() => setToast({ kind: 'hidden' })}
@@ -685,6 +691,7 @@ export function ChangePickButton({
 }) {
   const [isPending, startTransition] = useTransition();
   const save = useSaveLoader();
+  const [said, setSaid] = useState<string | null>(null);
   return (
     <div className="lockbar">
       <button
@@ -693,20 +700,28 @@ export function ChangePickButton({
         disabled={isPending}
         onClick={() => {
           haptic('tick');
+          setSaid(null);
           startTransition(async () => {
             const fd = new FormData();
             fd.set('event_id', eventId);
             fd.set('vendor_id', vendorId);
-            await save.run(() => revertVendorToConsidering(fd), {
-              steps: ['Reverting your pick'],
-              hint: 'Saving',
-            });
+            // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+            const res = await save
+              .run(() => revertVendorToConsidering(fd), { steps: ['Reverting your pick'], hint: 'Saving' })
+              .catch(() => null);
+            if (!res) setSaid(UNHEARD);
+            else if (res.status === 'error') setSaid(res.message);
           });
         }}
       >
         <RotateCcw aria-hidden className="mr-1 inline h-3 w-3" strokeWidth={2} />
         {isPending ? 'Reopening…' : 'Change pick'}
       </button>
+      {said ? (
+        <p role="alert" className="mt-1 text-xs text-[rgb(var(--color-danger))]">
+          {said}
+        </p>
+      ) : null}
     </div>
   );
 }

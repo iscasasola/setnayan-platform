@@ -1,5 +1,6 @@
 /**
- * 📷 GUARD — A HOST'S LIVE PHOTO FROM THE EVENT HUB CAMERA COSTS THE CAMERA PRICE; A FILE ADDED BY HAND STAYS ×3
+ * 📷 GUARD — A HOST'S LIVE PHOTO FROM THE EVENT HUB CAMERA COSTS THE CAMERA PRICE; A FILE ADDED BY HAND COSTS THE
+ * UPLOAD PRICE (× PAPIC_UPLOAD_MULTIPLIER — ×3 when this was written, ×1 since the owner's 14 Dec 2026 ruling)
  * (owner 2026-11-22: "Make it 1." — specs DECISION_LOG "A HOST'S LIVE PHOTOS FROM THE EVENT HUB CAMERA COST 1×").
  *
  * WHERE THE ×3 WAS APPLIED: two seams, both asking `papicSeatCaptureSource(seat_index)` and nothing else — the record
@@ -30,7 +31,8 @@ const charge = (seat: number | null, kind: 'photo' | 'clip', ms: number | null, 
   papicCaptureCost(kind, ms, papicSeatCaptureSource(seat, addedByHand));
 
 test('1 · host LIVE = the camera price; host HAND-ADDED = that price × the multiplier', () => {
-  assert.ok(PAPIC_UPLOAD_MULTIPLIER > 1, 'premise: adding by hand costs more than shooting');
+  // 🔁 RE-AIMED ON PURPOSE 14 Dec 2026 (owner): adding by hand costs what shooting costs — the split stays wired.
+  assert.equal(PAPIC_UPLOAD_MULTIPLIER, 1, 'premise: adding by hand costs the camera price');
   for (const seat of HOST_SEATS) {
     for (const [kind, ms] of [['photo', null], ['clip', 2_000], ['clip', 9_000], ['clip', null]] as const) {
       const camera = papicCaptureCost(kind, ms, 'camera');

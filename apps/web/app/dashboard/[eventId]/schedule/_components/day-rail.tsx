@@ -59,6 +59,7 @@ import {
   groupByWallDate,
   layoutLanes,
   railHours,
+  requestGhostSide,
   sameSpan,
   snapMinutes,
   spanOf,
@@ -1234,13 +1235,15 @@ export function ScheduleDay({
                         const overlaps = [...spans.values()].some(
                           (x) => x.startMin < s.endMin && s.startMin < x.endMin,
                         );
+                        // 👻 Never over the moment it asks about: that moment in the right lane → the ask takes the left half.
+                        const side = requestGhostSide(r.block_id ? lanes.get(r.block_id) : undefined);
                         return (
                           <button
                             key={r.suggestion_id}
                             type="button"
                             onClick={() => setSheet({ kind: 'requests' })}
                             className={`absolute z-[6] flex min-h-0 items-center overflow-hidden whitespace-nowrap rounded-md border-[1.5px] border-dashed border-mulberry bg-mulberry-50 px-2.5 text-[11.5px] font-semibold text-mulberry-700 ${
-                              overlaps ? 'left-1/2 right-0' : 'left-2.5 right-0 lg:left-3.5'
+                              !overlaps ? 'left-2.5 right-0 lg:left-3.5' : side === 'left' ? 'left-2.5 right-1/2 lg:left-3.5' : 'left-1/2 right-0'
                             }`}
                             style={{ top: top(s.startMin), height: Math.max(((s.endMin - s.startMin) / 60) * hourPx - 3, 26) }}
                           >

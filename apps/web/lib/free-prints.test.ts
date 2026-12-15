@@ -45,7 +45,7 @@ function routeFileFor(href: string): string {
 test('the free group names every print the owner and the controller listed', () => {
   const keys = freePrints(EVENT, 'cale-ice').map((p) => p.key);
   /* 🪧 The entrance seating chart is its own row since 2026-10-14 (owner, on the Studio › Prints previews). */
-  assert.deepEqual(keys, ['guest-registry', 'qr-codes', 'seat-plan', 'seating-pack', 'seating-chart', 'caterer', 'event-qr']);
+  assert.deepEqual(keys, ['guest-registry', 'qr-codes', 'seat-plan', 'seating-pack', 'seating-chart', 'blank-seating', 'caterer', 'event-qr']);
   // The event QR needs an address; without one it is left out rather than broken.
   assert.ok(!freePrints(EVENT, null).some((p) => p.key === 'event-qr'));
 });
@@ -123,10 +123,12 @@ test('file names follow the owner’s rule: <event slug>-<print>', () => {
   assert.deepEqual(byKey['seating-pack'], ['cale-ice-seating-pack.pdf']);
   assert.deepEqual(byKey['seating-chart'], ['cale-ice-seating-chart-by-table.pdf', 'cale-ice-seating-chart-a-to-z.pdf']);
   assert.deepEqual(byKey['event-qr'], ['cale-ice-event-qr.png']);
+  assert.deepEqual(byKey['blank-seating'], ['cale-ice-blank-seating-sheet.pdf']);
   // …and the routes name the file the same way when saved without the button.
   assert.match(read('app/dashboard/[eventId]/seating/export/route.ts'), /printFileName\(event\.slug, mode === 'blueprint' \? 'seat-plan-blueprint' : 'seat-plan'\)/);
   assert.match(read('app/dashboard/[eventId]/seating/print/route.ts'), /printFileName\(event\.slug, picked \? `place-cards-\$\{[^`]+\}-picked` : oneGuest === null \? 'seating-pack' : `place-card-\$\{placeCardWord\(packUnits\)\}`\)/);
   assert.match(read('app/dashboard/[eventId]/seating/caterer/route.ts'), /printFileName\(event\.slug, 'caterer-meal-counts'\)/);
+  assert.match(read('app/dashboard/[eventId]/seating/print/route.ts'), /printFileName\(event\.slug, 'blank-seating-sheet'\)/);
 });
 
 test('every print button SAVES — it never opens a page or a tab', () => {

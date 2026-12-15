@@ -73,7 +73,7 @@ import {
   floorBumpMap,
   fabricBumpMap,
 } from '@/app/_components/plan3d/scene-lighting';
-import { InstancedChairs, chairPlacements } from '@/app/_components/plan3d/instanced-chairs';
+import { InstancedChairs, tableChairPlacements } from '@/app/_components/plan3d/instanced-chairs';
 import { VipTableMark } from '@/app/_components/plan3d/vip-table-mark';
 import {
   VenueShell,
@@ -100,6 +100,7 @@ import { usePlan3dRoom, PLAN3D_SHARED_ROOM_ENABLED, type LocalPlayer } from '@/a
 import { RemotePlayers } from '@/app/_components/plan3d/plan3d-remote-players';
 import { colorFromId } from '@/lib/plan3d-room';
 import type { KeepApartRule, PriorityOrder } from '@/lib/seating';
+import { nearestFreeAlong, roomUnitWalks } from '@/lib/seat-plan-engine/chair-order';
 
 // Cinematic Tier B (Fable §3.5) — the program's ONLY new dependency
 // (postprocessing + @react-three/postprocessing) lives behind THIS dynamic
@@ -159,6 +160,7 @@ import {
   SIDE_COLOR,
   TENTATIVE_COLOR,
   PLUS_ONE_COLOR,
+  withSerpentineUnitChairs,
 } from '@/lib/seating-3d';
 import type { RolePalette } from '@/lib/mood-board';
 import type { MoodboardStyleFamily } from '@/lib/moodboard-templates';
@@ -578,10 +580,12 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
     else router.push(guestsViewHref(eventId, 'seats'));
   }, [inMaker, eventId, router]);
 
-  const [tables, setTables] = useState<LiveTable[]>(initialTables);
+  const [liveTables, setTables] = useState<LiveTable[]>(initialTables);
   // 👁 The view-only room mirrors server truth on every refresh (it holds no optimistic edit to protect) — so a
   // co-host's move, rotate or delete on the 2D plan reaches it instead of freezing at the mount positions.
   useEffect(() => setTables(initialTables), [initialTables]);
+  // 🐍 A joined serpentine's chairs stand along the whole curve, where the 2D plan draws them (`withSerpentineUnitChairs`).
+  const tables = useMemo(() => withSerpentineUnitChairs(liveTables, room), [liveTables, room]);
 
   // The lab surface (the bubble's positioning container).
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -713,6 +717,9 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
     return m;
   }, [guests]);
 
+  /** 🪑 Each joined table's chairs in walking order (`roomUnitWalks`, the plan's ONE chair order), by piece. */
+  const unitWalks = useMemo(() => roomUnitWalks(tables, room), [tables, room]);
+
   // Per-table, per-seat token treatment from each seated guest's RSVP, plus a
   // ghost "+1 reserved" seat beside any guest the couple allowed a +1 whose +1
   // isn't already a seated row. Declined guests aren't rendered (seat freed).
@@ -754,6 +761,15 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
       const t = tablesById.get(s.tableId);
       if (!t) continue;
       const occ = slot(s.tableId);
+      /* 🪑 On a joined table (a serpentine, a set) the +1's chair is the next one ALONG the table's walk — the plan's ONE
+         chair order (`roomUnitWalks` → `unitChairs`): on the next piece when the guest's piece ends, never a chair on the
+         far side of their own piece that only its index makes "next". */
+      const walk = unitWalks.get(s.tableId);
+      if (walk) {
+        const near = nearestFreeAlong(walk, { tableId: s.tableId, seat: s.seatNumber }, (c) => !slot(c.tableId).has(c.seat));
+        if (near) slot(near.tableId).set(near.seat, { color: PLUS_ONE_COLOR, opacity: 0.4, name: '', spec: null });
+        continue;
+      }
       const removed = new Set(t.removedSeats);
       let chosen = -1;
       for (let d = 1; d <= t.capacity && chosen < 0; d++) {
@@ -767,7 +783,7 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
       if (chosen >= 0) occ.set(chosen, { color: PLUS_ONE_COLOR, opacity: 0.4, name: '', spec: null });
     }
     return out;
-  }, [seats, guestById, tablesById, movingGuests, dancingGuests, crowd, walker, tokenByGuest]);
+  }, [seats, guestById, tablesById, movingGuests, dancingGuests, crowd, walker, tokenByGuest, unitWalks]);
 
   // 🪑👗 SEAT PLAN STEP E — THE CARMINA ROOM (drawing v8). Every seated guest is the gown maker's mannequin in their look,
   // drawn once for the whole room (`CarminaRoom`); the tables wear linen and the chairs are chiavari. It reads the SAME
@@ -784,7 +800,7 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
           if (!g) continue;
           looks.set(seat, seatLooks?.[g.id] ?? seatLookFromAttire(g.attire, g.outfit));
         }
-        return { id: t.id, x: home.x, z: home.z, yaw: (-t.rotationDeg * Math.PI) / 180, shape: t.shape, capacity: t.capacity, linked: t.linkGroupId != null, sides: t.serpentineSides ?? 'one', removedSeats: t.removedSeats, looks };
+        return { id: t.id, x: home.x, z: home.z, yaw: (-t.rotationDeg * Math.PI) / 180, shape: t.shape, capacity: t.capacity, linked: t.linkGroupId != null, sides: t.serpentineSides ?? 'one', unitChairs: t.unitChairs ?? null, removedSeats: t.removedSeats, looks };
       }),
     [tables, room, seatedByTable, guestById, seatLooks],
   );
@@ -2042,8 +2058,8 @@ function TableMesh({
   // Linked serpentines get uniform (even) chair spacing so a chain reads as one
   // banquet with no seam pile-up (2026-07-10). Every other shape ignores it.
   const chairs = useMemo(
-    () => chairPlacements(table.shape, table.capacity, table.linkGroupId != null, table.serpentineSides ?? 'one'),
-    [table.shape, table.capacity, table.linkGroupId],
+    () => tableChairPlacements(table),
+    [table.shape, table.capacity, table.linkGroupId, table.serpentineSides, table.unitChairs],
   );
   // Occupied seat indices — drives the instanced chairs' per-instance tint.
   const occupiedSeats = useMemo(() => new Set(seated?.keys() ?? []), [seated]);

@@ -14,6 +14,7 @@ import type { Lab3DBooth } from '@/lib/seating-3d';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { withDisplayNames } from '@/lib/table-auto-name';
 import { shownTableRows } from '@/lib/table-auto-name.server';
+import { readChairNumbering } from '@/lib/chair-numbers.server';
 import { SEAT_VIEW_AND_ROOM } from '@/lib/your-seat-picture.server';
 import { roomShapeOf, type YourSeatRoomShape } from '@/lib/your-seat-room';
 
@@ -33,6 +34,7 @@ export type GuestSeatPreview =
       tables: EventTableRow[];
       entrance: EntrancePos;
       tableId: string | null;
+      /** 🪑 The chair's number on its whole table, from 0 (`readChairNumbering`): words only, never a chair index. */
       seatNumber: number | null;
       booths: Lab3DBooth[];
       /** 🧊 The room's real shape — the guest's map draws the hall to scale (`roomShapeOf`); null = the 4:3 map. */
@@ -47,7 +49,7 @@ const TABLES_SELECT = 'table_id,public_id,event_id,table_label,table_type,capaci
 async function readGuestSeatPreview(eventId: string, guestId: string): Promise<GuestSeatPreview> {
   if (!eventId || !guestId) return { ok: false };
   const supabase = await createClient();
-  const [view, tables, seat, entrance, booths, shown, booked] = await Promise.all([
+  const [view, tables, seat, entrance, booths, shown, booked, chairs] = await Promise.all([
     // 🧊 How guests see their seat AND the room's real shape: the seat picture's own columns (`SEAT_VIEW_AND_ROOM`).
     supabase.from('event_floor_plan').select(SEAT_VIEW_AND_ROOM).eq('event_id', eventId).maybeSingle(),
     supabase.from('event_tables').select(TABLES_SELECT).eq('event_id', eventId).order('sort_order', { ascending: true }).order('created_at', { ascending: true }),
@@ -59,6 +61,8 @@ async function readGuestSeatPreview(eventId: string, guestId: string): Promise<G
     shownTableRows(supabase, eventId),
     // 📌 The booked suppliers (walkthrough 29 Nov, N10): a refused read is said, never an empty list.
     fetchBookedVendorsForBooths(supabase, eventId).catch(() => null),
+    // 🪑 The chair's number on its whole table, in walking order (`readChairNumbering`); a refused read says no number.
+    readChairNumbering(supabase, eventId),
   ]);
   const failed = view.error ?? tables.error ?? seat.error ?? shown.error ?? (booked === null ? { message: 'booked suppliers' } : null);
   if (failed) {
@@ -72,7 +76,7 @@ async function readGuestSeatPreview(eventId: string, guestId: string): Promise<G
     tables: withDisplayNames((tables.data ?? []) as EventTableRow[], new Map((shown.data ?? []).map((r) => [r.table_id, r.table_label]))),
     entrance,
     tableId: s?.table_id ?? null,
-    seatNumber: typeof s?.seat_number === 'number' ? s.seat_number : null,
+    seatNumber: typeof s?.seat_number === 'number' && s.table_id ? chairs?.of(s.table_id, s.seat_number) ?? null : null,
     booths: booths.filter(boothHasSupplier).map(boothCardFromRow),
     room: roomShapeOf(view.data as Record<string, unknown> | null),
     suppliers: [...new Set((booked ?? []).map((v) => v.vendor_name))],

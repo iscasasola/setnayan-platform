@@ -3,42 +3,70 @@
 import { useMemo, useState } from 'react';
 import { findPostLinks, normalizePostingName, normalizeTags } from '@/lib/article-links';
 import { CHAPTER_BODY_MAX, PUBLIC_POSTS_ARE_FINDABLE } from '@/lib/creator-chapters';
-import { FormRows, TypedRow } from '@/app/_components/form-row';
+import { ChosenRow, FormRows, SwitchRow, TypedRow } from '@/app/_components/form-row';
+import type { ArticleSpace } from '@/lib/articles.server';
 import { createChapter } from '@/app/dashboard/(account)/creator/actions';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { StayForm } from '@/app/_components/stay-form';
 import Link from 'next/link';
-import { X } from 'lucide-react';
+import { Plus, X } from 'lucide-react';
+import { PostingAs } from './posting-as';
+import { AlreadyAsked } from './already-asked';
+import { AddMyEvent } from './add-my-event';
+import type { EventLine } from '@/lib/article-event-line';
 
 /**
  * Write a post (drawing v15 "Write a post", approved 17 Nov · rises full screen). Text and links. No photos or
  * videos. It posts through the shipped `createChapter` (`surface=articles`) — no new server action.
  *
- *   · Post as {name} — the FIRST post only. Suppliers always post as their shop and skip it.
+ *   · Posting as Anonymous ▾ (Stage 1, 5 Dec 2026: anonymous by default). A shop always posts as the shop.
+ *   · Your posting name — only when the writer picks it and has none yet.
+ *   · Space (Stage 3, Required) — one of Setnayan's eight; from inside a space it is already picked.
  *   · Title · Tags (up to 3) · Your post
  *   · Your links — each link the writer typed, as it will show: a setnayan.com link gets a card (read later from
  *     our own data); an outside link is "shown as text". Nothing is fetched while typing.
+ *   · Add a poll (Stage 5, screen 33) — 2 to 4 choices and an optional question; it posts with the post, through
+ *     the same action (a poll that will not save takes its post back with it).
  *   · ⓘ "Public posts can appear on Google and in AI answers."
  */
 export function WriteSheet({
   shopName,
   postingName,
+  spaces,
+  space: pickedSpace = null,
+  eventLine = null,
+  proofMarks,
   error,
 }: {
   shopName: string | null;
   postingName: string | null;
+  spaces: ArticleSpace[];
+  space?: string | null;
+  /** Stage 5b: the writer's own event, as "Add my event" offers it (null: none to offer, or a shop). */
+  eventLine?: EventLine | null;
+  /** Stage 5b: the writer's "Show my proof mark" switch (absent for a shop). */
+  proofMarks?: boolean;
   error: string | null;
 }) {
+  const [space, setSpace] = useState<string | null>(pickedSpace);
   const [body, setBody] = useState('');
+  const [title, setTitle] = useState('');
+  const spaceNames = useMemo(() => new Map(spaces.map((sp) => [sp.key, sp.name])), [spaces]);
   const [tagText, setTagText] = useState('');
   const links = useMemo(() => findPostLinks(body), [body]);
   const tags = normalizeTags(tagText);
-  const askName = !shopName && !postingName;
+  const [anonymous, setAnonymous] = useState(!shopName);
+  const askName = !shopName && !anonymous && !postingName;
   const keep = () => undefined;
+  const [pollOn, setPollOn] = useState(false);
+  const [choices, setChoices] = useState<string[]>(['', '']);
 
   return (
     <StayForm door="accCreator.createChapter" action={createChapter} className="space-y-4" data-write-sheet>
       <input type="hidden" name="surface" value="articles" />
+      <input type="hidden" name="posted_anonymously" value={!shopName && anonymous ? '1' : '0'} />
+      <input type="hidden" name="space_key" value={space ?? ''} />
+      {pollOn ? <input type="hidden" name="poll" value="1" /> : null}
       {/* The sheet's head, as drawn: ✕ · the title · Post — Post sits where the thumb finishes, not under the form. */}
       <div className="flex items-center gap-2">
         <Link href="/articles" aria-label="Close" className="inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-ink/[0.06]">
@@ -51,29 +79,32 @@ export function WriteSheet({
       </div>
       <p className="text-sm text-ink/75">Text and links. No photos or videos.</p>
 
-      {!askName ? (
-        <p className="text-xs text-ink/70">
-          Posting as <span className="font-medium text-ink">{shopName ?? postingName}</span>
-          {shopName ? ' — your shop, with the Supplier mark' : ''}
-        </p>
-      ) : null}
+      <PostingAs shopName={shopName} postingName={postingName} anonymous={anonymous} onChange={setAnonymous} proofMarks={proofMarks} />
 
       <FormRows width="wide" data="write-a-post">
         {askName ? (
           <TypedRow
-            name="Post as"
+            name="Your posting name"
             value=""
             fieldName="posting_name"
             boxed
             required
             maxLength={30}
-            placeholder="tagaytaybride"
             autoComplete="nickname"
             check={(t) => (t.trim() && !normalizePostingName(t) ? '3–30 letters, numbers, dots or underscores' : null)}
-            note="Your name on every post and reply. Your account stays behind it, so Report still works. Suppliers always post as their shop and skip this."
             onKeep={keep}
           />
         ) : null}
+        <ChosenRow
+          name="Space"
+          // The house's own "Required" under the name (form-row's RowName), gone once a space is picked.
+          line={space ? null : <span className="text-sn-xs font-bold text-sn-accent">Required</span>}
+          value={space}
+          options={spaces.map((sp) => ({ key: sp.key, label: sp.name }))}
+          onPick={setSpace}
+          buttonText={space ? undefined : 'Choose a space'}
+          data="write-space"
+        />
         <TypedRow
           name="Title"
           value=""
@@ -82,7 +113,9 @@ export function WriteSheet({
           required
           maxLength={160}
           placeholder="Garden or church in Tagaytay for 150 guests?"
-          onKeep={keep}
+          onType={setTitle}
+          onKeep={(t) => setTitle(t)}
+          below={<AlreadyAsked title={title} spaceNames={spaceNames} />}
         />
         <TypedRow
           name="Tags · up to 3"
@@ -99,7 +132,7 @@ export function WriteSheet({
             tags.length > 0 ? (
               <span className="flex flex-wrap gap-1.5 pt-1">
                 {tags.map((t) => (
-                  <span key={t} className="rounded-full bg-ink/[0.06] px-2 py-0.5 text-[12px] font-medium text-ink/80">
+                  <span key={t} className="rounded-full bg-ink/[0.06] px-2 py-0.5 text-sn-sm font-medium text-ink/80">
                     {t}
                   </span>
                 ))}
@@ -121,6 +154,52 @@ export function WriteSheet({
             setBody(t);
           }}
         />
+        {eventLine ? <AddMyEvent line={eventLine} /> : null}
+        <SwitchRow
+          name="Add a poll"
+          line="2 to 4 choices. One vote per person."
+          on={pollOn}
+          onChange={setPollOn}
+          data="write-poll"
+          below={
+            pollOn ? (
+              <span className="block space-y-2 pt-2" data-poll-choices>
+                <TypedRow
+                  name="Question · optional"
+                  value=""
+                  fieldName="poll_question"
+                  boxed
+                  maxLength={140}
+                  placeholder="Alin ang pipiliin ninyo?"
+                  onKeep={keep}
+                />
+                {choices.map((c, i) => (
+                  <TypedRow
+                    key={i}
+                    name={`Choice ${i + 1}`}
+                    value={c}
+                    fieldName="poll_choice"
+                    boxed
+                    required={i < 2}
+                    maxLength={80}
+                    onType={(t) => setChoices((was) => was.map((x, j) => (j === i ? t : x)))}
+                    onKeep={(t) => setChoices((was) => was.map((x, j) => (j === i ? t : x)))}
+                  />
+                ))}
+                {choices.length < 4 ? (
+                  <button
+                    type="button"
+                    onClick={() => setChoices((was) => [...was, ''])}
+                    className="inline-flex min-h-11 items-center gap-1.5 font-medium text-link hover:underline"
+                  >
+                    <Plus aria-hidden className="h-4 w-4" strokeWidth={2} />
+                    Add a choice
+                  </button>
+                ) : null}
+              </span>
+            ) : null
+          }
+        />
       </FormRows>
 
       {links.length > 0 ? (
@@ -129,17 +208,17 @@ export function WriteSheet({
           {links.map((l) =>
             l.kind === 'setnayan' ? (
               <p key={l.text} className="sn-frame px-3 py-2 text-sm text-ink">
-                <span className="block text-[12px] text-ink/70">setnayan.com · shows as a card</span>
+                <span className="block text-sn-sm text-ink/70">setnayan.com · shows as a card</span>
                 {l.text}
               </p>
             ) : (
               <p key={l.text} className="px-1 text-sm">
                 <span className="block break-all text-link underline decoration-ink/25 underline-offset-2">{l.text}</span>
-                <span className="block text-[12px] text-ink/70">Outside link · a link only, no card</span>
+                <span className="block text-sn-sm text-ink/70">Outside link · a link only, no card</span>
               </p>
             ),
           )}
-          <p className="text-[12px] text-ink/70">
+          <p className="text-sn-sm text-ink/70">
             The card is read from Setnayan’s own data for that page. Nothing is fetched from outside sites.
           </p>
         </div>
@@ -151,7 +230,7 @@ export function WriteSheet({
         </p>
       ) : null}
 
-      <p className="text-[12px] text-ink/70">{PUBLIC_POSTS_ARE_FINDABLE}</p>
+      <p className="text-sn-sm text-ink/70">{PUBLIC_POSTS_ARE_FINDABLE}</p>
     </StayForm>
   );
 }

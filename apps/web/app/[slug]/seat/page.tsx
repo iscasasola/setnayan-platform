@@ -15,7 +15,7 @@ import { resolveProfile, surfaceEnabled } from '@/lib/event-type-profile';
 import { eventWordsFor } from '../_lib/event-words';
 import { eventNoun } from '@/lib/event-noun';
 import { fetchEntrance, type EntrancePos } from '@/lib/indoor-blueprint';
-import { readRoomShape } from '@/lib/your-seat-picture.server';
+import { readRoomShape, rejoinedGuestMapTables } from '@/lib/your-seat-picture.server';
 import type { YourSeatRoomShape } from '@/lib/your-seat-room';
 import {
   eventOwnsCustomQrGuest,
@@ -37,6 +37,7 @@ import { TABLE_CHANGE_ALERTS_SEND } from '@/lib/table-change-alerts';
 import { SeatsShowOnTheDay } from '../_components/seats-show-on-the-day';
 import { RoomSavedMark } from '../_components/room-saved-mark';
 import { seatNumberWords } from '@/lib/table-words';
+import { readChairNumbering } from '@/lib/chair-numbers.server';
 import { linkedProfileNamesForEvent } from '@/lib/linked-profile-names';
 import { wearProfileNames } from '@/lib/formal-name';
 
@@ -375,8 +376,11 @@ async function readTables(
   // still told apart from "no tables yet" — the shared reader throws, and this page answers with SeatCouldNotLoad.
   // 🪑 …each under the name it SHOWS (the ONE reader, `tableDisplayNames` — lib/table-auto-name.ts); a refused read of the
   // names is a refused read too.
+  // 🐍 15 Dec 2026: a serpentine saved apart stands welded on the pass's map, as on "Your seat" and the host's plan
+  // (`rejoinedGuestMapTables` — display only; it never throws: a refused read of the sets leaves the tables as saved).
   try {
-    return { rows: await guestTablesWithShownNames(admin, eventId, await fetchPublicTables(admin, eventId)), failed: false };
+    const saved = await guestTablesWithShownNames(admin, eventId, await fetchPublicTables(admin, eventId));
+    return { rows: await rejoinedGuestMapTables(admin, eventId, saved), failed: false };
   } catch {
     return { rows: [], failed: true };
   }
@@ -452,12 +456,17 @@ async function PersonalPass({
   // This guest's seat assignment (table + seat number).
   // A failed read here silently drops the guest's table number from a pass that
   // otherwise renders perfectly — they read it as "no seat assigned to me yet".
-  const { data: assignment, error: assignmentErr } = await admin
-    .from('event_seat_assignments')
-    .select('table_id, seat_number')
-    .eq('event_id', event.event_id)
-    .eq('guest_id', guest.guest_id)
-    .maybeSingle();
+  // 🪑 …and the chair's number on its whole table, in walking order (`readChairNumbering`): a serpentine's pieces are
+  // numbered end to end, never "Seat 1" on every piece. A refused read shows the table without a number.
+  const [{ data: assignment, error: assignmentErr }, chairs] = await Promise.all([
+    admin
+      .from('event_seat_assignments')
+      .select('table_id, seat_number')
+      .eq('event_id', event.event_id)
+      .eq('guest_id', guest.guest_id)
+      .maybeSingle(),
+    readChairNumbering(admin, event.event_id),
+  ]);
   if (assignmentErr) console.error('[supabase-error] app/[slug]/seat/page.tsx · from:event_seat_assignments.select', assignmentErr);
   if (assignmentErr) {
     return <SeatCouldNotLoad event={event} slug={slug} roomLinks={roomLinks} />;
@@ -477,7 +486,7 @@ async function PersonalPass({
 
   const targetTableId = (assignment?.table_id as string | null) ?? null;
   const targetTable = tables.find((t) => t.table_id === targetTableId) ?? null;
-  const seatNumber = (assignment?.seat_number as number | null) ?? null;
+  const seatNumber = chairs?.of(targetTableId ?? '', (assignment?.seat_number as number | null) ?? null) ?? null;
 
   const mono = resolveMonogram(event);
   const hasAnimatedMonogram = await eventOwnsAnimatedMonogram(admin, event.event_id);

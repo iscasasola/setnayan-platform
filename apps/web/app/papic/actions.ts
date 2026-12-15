@@ -280,7 +280,7 @@ export async function recordSeatCapture(
   /** 📷 The chapter the camera showed at the shutter (owner 2026-11-01). Optional and last: no chapter = event-wide. */
   chapterId?: string | null,
   /** 📤 Added by hand — sent ONLY by Memories' "Add photos" (owner 2026-11-22: a host's LIVE shot costs the camera
-   *  price; a file added from the device stays × PAPIC_UPLOAD_MULTIPLIER). Counted only on a host camera's seat. */
+   *  price; a file added from the device is × PAPIC_UPLOAD_MULTIPLIER, = 1 since 14 Dec 2026). Counted only on a host camera's seat. */
   addedByHand?: boolean,
   /** 📅 When a hand-added file was TAKEN, as the phone read it (`takenAtClaim`: its EXIF date, else its lastModified).
    *  Owner 13 Dec 2026: the album is grouped by the day a photo was taken. Judged here (`judgedTakenAtClaim`); used only
@@ -571,7 +571,7 @@ export async function recordSeatCapture(
       // or nonsense length at the TOP band, so the only thing a tampered client
       // can do by lying is pay MORE.
       // 📤 Added by hand (a host camera's seat AND the Add-photos door said so) → the camera price ×
-      // PAPIC_UPLOAD_MULTIPLIER (owner 2026-10-26). 📷 A host's LIVE shot on that same seat → the camera price
+      // PAPIC_UPLOAD_MULTIPLIER (= 1, owner 14 Dec 2026 — the camera price). 📷 A host's LIVE shot on that same seat → the camera price
       // (owner 2026-11-22, "Make it 1."). The split is `papicSeatCaptureSource`.
       // ⏳ A hand-added PHOTO whose key the upload route put in the seat's countdown folder (it checked the countdown
       // is open first) → `PAPIC_COUNTDOWN_PHOTO_COST` (owner 8 Dec 2026, "1 credit"). `papicCountdownPrice` only ever
@@ -800,7 +800,7 @@ export async function recordSeatCapture(
 
   /*
     📅 THE DATE A HAND-ADDED FILE WAS TAKEN (owner 13 Dec 2026: *"Can we still detect the dates, so they are albumed
-    together?"*; migration 20271386614890). A camera's shot is dated by its shutter (the insert trigger). A file the host
+    together?"*; migration 20271387197855). A camera's shot is dated by its shutter (the insert trigger). A file the host
     added from the device carries the date the phone read (EXIF, else lastModified); with none, the server reads the
     original's EXIF below, before the fidelity step re-encodes it; with nothing, it stays the upload minute ('uploaded').
     Best-effort: a date never refuses or undoes the photo.

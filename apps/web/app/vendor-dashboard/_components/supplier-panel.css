@@ -1,0 +1,16 @@
+/*
+ * supplier-panel.css — inside a supplier panel, a pinned row that repeats the panel's name keeps its count or line and
+ * loses only its title (kept for a screen reader), the same way panel-body.css treats a marked title. Loaded by
+ * `supplier-panel.tsx`, so only where a supplier panel is drawn. 🔒 app/vendor-dashboard/@rise/every-panel-is-the-shipped-page.test.ts
+ */
+[data-panel-body] [data-names-the-panel] h1 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}

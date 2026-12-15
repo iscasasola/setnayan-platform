@@ -234,7 +234,7 @@ async function creditRefusal(
 
 // ── 📲 ADDED FROM THE PHONE'S GALLERY (guest upload v2 — owner 2026-11-13; rulings 2026-11-14, #7607) ───────────────
 // A phone upload is an ordinary guest capture with three differences, all decided HERE (the sheet is a courtesy):
-//   · it costs the UPLOAD price — `papicCaptureCost(kind, ms, 'upload')`, the camera price × PAPIC_UPLOAD_MULTIPLIER;
+//   · it costs the UPLOAD price — `papicCaptureCost(kind, ms, 'upload')`, the camera price × PAPIC_UPLOAD_MULTIPLIER (= 1);
 //   · it may only be a photo TAKEN on the event's day(s) — judged by the shot instant the phone read off the file
 //     (`judgedShotInstant`, bounded by this server's clock), in Manila;
 //   · the couple's `papic_uploads_open` must be on ("gate the write, not the button" — 20271170068924), and their
@@ -483,7 +483,7 @@ async function handleRecord(
 
   // The capture's point cost (1 photo · 7 clip) — the ONE currency the shared
   // event pool meters. An absent or unparseable duration falls to the top band.
-  // 📲 A phone upload pays the upload price (× PAPIC_UPLOAD_MULTIPLIER) — `shotCost`.
+  // 📲 A phone upload pays the upload price (× PAPIC_UPLOAD_MULTIPLIER, = 1 since 14 Dec 2026) — `shotCost`.
   const cost = papicCaptureCost(isClip ? 'clip' : 'photo', durationMs, isPhoneUpload(body) ? 'upload' : 'camera');
   const refused = await creditRefusal(session, admin, cost);
   if (refused) return refused;
@@ -665,7 +665,7 @@ async function handleRecord(
     if (phone) {
       patch.phone_upload = held ? 'waiting' : 'live';
       // 📅 Its taken date is its own (EXIF / the video's mvhd — the route admitted it on that date, as `captured_at`):
-      // the album says so (owner 13 Dec 2026, migration 20271386614890). The trigger already copied the instant.
+      // the album says so (owner 13 Dec 2026, migration 20271387197855). The trigger already copied the instant.
       patch.taken_at_source = 'exif';
       if (held) patch.hidden_at = new Date().toISOString();
     }

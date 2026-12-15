@@ -245,6 +245,16 @@ export function layoutLanes(
 }
 
 /**
+ * 👻 Which half of the rail a supplier's ask is drawn on when it overlaps moments. It sits ABOVE them (a dashed ghost
+ * on one half), so it must never take the half its own moment is drawn in: an ask to move a moment that runs in the
+ * RIGHT lane (beside another) covered that moment whole until it was answered — it could not be tapped (QA walk,
+ * 15 Dec 2026). The ask goes to the other half; a moment in the left lane, or full width, keeps the right half.
+ */
+export function requestGhostSide(target: { lane: number; lanes: number } | undefined): 'left' | 'right' {
+  return target && target.lanes > 1 && target.lane * 2 >= target.lanes ? 'left' : 'right';
+}
+
+/**
  * The empty stretches between moments, within [fromMin, toMin), at least
  * `minGap` long — each is offered as "＋ 1:00 PM".
  */

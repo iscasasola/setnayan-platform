@@ -359,7 +359,9 @@ export const DAY_OF_MODULES: readonly DayOfModule[] = [
     id: 'vendor_papic',
     label: 'Papic capture',
     blurb:
-      'Shoot photos and clips of the event you’re working. It spends your Papic credits for this event.',
+      // ✏️ It read "It spends your Papic credits for this event." — untrue since 23 Nov 2026: the supplier's camera spends
+      // nothing, and its limit is the plan's (lib/vendor-papic-tier.ts). The words follow the rule.
+      'Shoot photos and clips of the event you’re working. It spends no Papic credits — your plan sets how many.',
     // ON FOR NOBODY BY DEFAULT — deliberately, and `alwaysAvailable` keeps it
     // one tap away for any vendor who wants it.
     //

@@ -96,6 +96,17 @@ export function isNetworkReadFailure(error: unknown, status?: number | null): bo
   return typeof msg === 'string' && NO_ANSWER_MESSAGE.test(msg.trim());
 }
 
+/** Why a badge's count could not be read — carried into Connection Logs so the row says it (live fault, 21 Nov). */
+export type UnreadReadFailure = { network: boolean; detail: string };
+
+/** A short, non-personal reason: the PostgREST code, else the error's first words. */
+export function readFailureDetail(error: unknown): string {
+  const e = error as { code?: unknown; message?: unknown } | null;
+  const code = typeof e?.code === 'string' && e.code ? e.code : null;
+  const message = typeof e?.message === 'string' ? e.message.slice(0, 80) : String(error).slice(0, 80);
+  return code ? `${code} ${message}` : message;
+}
+
 /**
  * True when the read failed for a reason that says nothing about the row —
  * the database could not be asked, or could not answer just now — so the

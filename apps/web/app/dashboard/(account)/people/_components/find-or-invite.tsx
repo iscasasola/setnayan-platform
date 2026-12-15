@@ -20,6 +20,9 @@ import {
 } from '../actions';
 import { PersonAvatar } from './person-avatar';
 
+/** 📵 What a press says when its request never answered. */
+const unheard = () => ({ ok: false as const, error: 'We couldn’t reach Setnayan — nothing changed. Check your connection and try again.' });
+
 /**
  * find-or-invite.tsx — the People page's one line: type a name to find them,
  * or a name and their email to invite (owner 2026-08-21, *"just like
@@ -111,7 +114,8 @@ export function useFindOrInvite() {
     setError(null);
     setNotice(null);
     startTransition(async () => {
-      const res = await addPersonByPublicId({ publicId: hit.publicId });
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+      const res = await addPersonByPublicId({ publicId: hit.publicId }).catch(unheard);
       if (!res.ok) {
         setError(res.error);
         return;
@@ -125,7 +129,8 @@ export function useFindOrInvite() {
     setError(null);
     setNotice(null);
     startTransition(async () => {
-      const res = await setFollowByPublicId({ publicId: hit.publicId, follow: true });
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+      const res = await setFollowByPublicId({ publicId: hit.publicId, follow: true }).catch(unheard);
       if (!res.ok) {
         setError(res.error);
         return;
@@ -141,7 +146,8 @@ export function useFindOrInvite() {
     setError(null);
     setNotice(null);
     startTransition(async () => {
-      const res = await addPersonConnection({ name, email: to });
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+      const res = await addPersonConnection({ name, email: to }).catch(unheard);
       if (!res.ok) {
         // Keep the line so they can fix the address rather than retype it.
         setError(res.error);

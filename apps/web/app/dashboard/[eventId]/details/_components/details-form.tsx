@@ -202,12 +202,16 @@ export function DetailsForm({
     const sending = formFieldsOf(fd);
     fd.set(MERGE_BASE_FIELD, JSON.stringify(savedFields.current));
     startTransition(async () => {
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+      const unheard = () => ({ ok: false as const, message: 'We couldn’t reach Setnayan — nothing changed. Check your connection and try again.' });
       const res = quiet
-        ? await updateEventMatchCriteria(fd)
-        : await save.run(() => updateEventMatchCriteria(fd), {
-            steps: ['Saving your details'],
-            hint: 'Saving',
-          });
+        ? await updateEventMatchCriteria(fd).catch(unheard)
+        : await save
+            .run(() => updateEventMatchCriteria(fd), {
+              steps: ['Saving your details'],
+              hint: 'Saving',
+            })
+            .catch(unheard);
       if (res.ok) {
         savedFields.current = sending;
         setSaved(true);

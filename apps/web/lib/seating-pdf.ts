@@ -27,8 +27,10 @@ import {
   floorPieceOf,
   relayJoinedSets,
   sectionBounds,
+  serpentineSeatsOf,
   tunnelPlaceOf,
   venueRoomsOf,
+  withUnitSeats,
   type HallSections,
   type PlanWall,
 } from '@/lib/seat-plan-engine';
@@ -337,6 +339,7 @@ export async function buildSeatingPdf(input: SeatingPdfInput): Promise<Uint8Arra
     assignments: input.assignments,
     guests: withheld ? [] : input.guests,
     coupleRoles: input.coupleRoles,
+    room: roomBoxM(floorPlan),
   });
 
   let logo = null;
@@ -377,8 +380,16 @@ export async function buildSeatingPdf(input: SeatingPdfInput): Promise<Uint8Arra
     (t.x_pos !== null && t.y_pos !== null
       ? { x: Number(t.x_pos), y: Number(t.y_pos) }
       : defaultTablePosition(i, tables.length, !sized));
+  // 🐍 A joined serpentine's chairs flow along its whole curve, both sides (`serpentineUnitSeats`), as the editor draws them.
+  const serpSeats = serpentineSeatsOf(tables, (t) => {
+    const p = tablePct(t, tables.indexOf(t));
+    return { ...pct(p.x, p.y), rot: t.rotation_deg || 0, scale: M_PER_PX };
+  });
   const geos = tables.map((t) => {
-    const g = tableGeometry(shapeHintFor(t.table_type), t.capacity, t.link_group_id != null, parseSerpentineSides(t.serpentine_sides));
+    const g = withUnitSeats(
+      tableGeometry(shapeHintFor(t.table_type), t.capacity, t.link_group_id != null, parseSerpentineSides(t.serpentine_sides)),
+      serpSeats.get(t.table_id),
+    );
     const mPerPx = M_PER_PX; // 📏 the one scale: a chair prints one size at every table
     const rot = t.rotation_deg || 0;
     return {

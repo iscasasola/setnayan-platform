@@ -15,12 +15,20 @@ const noop = () => {};
 export function SelfieLab({ Capture = SelfieCapture }: { Capture?: Capture }) {
   const state = useSearchParams().get('state') ?? 'open';
 
-  if (state === 'done' || state === 'row') {
+  if (state === 'done' || state === 'row' || state === 'update' || state === 'both') {
     return (
       <main className="min-h-[100dvh] bg-cream px-4 pt-[max(1.5rem,env(safe-area-inset-top))] text-ink">
         <p className="text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-ink/60">Me</p>
         <div className="mt-3 border-y border-ink/10 py-3">
-          <FaceTaggingRow on open faceMode="mode_a" wish turnOff={async () => {}} />
+          <FaceTaggingRow
+            on
+            open
+            selfies={state === 'both' ? 2 : 1}
+            updatePrompt={state === 'update'}
+            faceMode="mode_a"
+            wish
+            turnOff={async () => {}}
+          />
         </div>
         {state === 'done' ? <FaceStepSavedToast /> : null}
       </main>

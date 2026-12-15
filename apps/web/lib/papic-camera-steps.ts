@@ -75,3 +75,49 @@ export function focusPointFromTap(input: {
   if (fx < 0 || fx > 1 || fy < 0 || fy > 1) return null;
   return { x: fx, y: fy };
 }
+
+/**
+ * 🎯 TAP-TO-FOCUS, ONLY WHERE A TAP CAN CHANGE THE FOCUS (owner 14 Dec 2026: "No tap to focus").
+ *
+ * What the browser lets a page do, read from the live track (`getCapabilities`) and the browser
+ * (`getSupportedConstraints`):
+ *   · `focusModes` — Chrome on Android reports `single-shot` / `continuous` / `manual` where the camera has them. A tap
+ *     asks for `single-shot` (focus once, there) where offered, else re-triggers `continuous`. A camera that offers
+ *     only `manual` (a distance, not a point) cannot be focused by a tap: no square.
+ *   · `pointsOfInterest` — the point itself, where the browser takes one; otherwise the mode alone is re-applied (the
+ *     camera refocuses on its own centre-weighted pick — still a real refocus, so the square is honest).
+ *   · `exposureModes` — exposure follows the same point where the browser reports exposure modes and takes a point.
+ *
+ * iPhone (every iOS browser is WebKit): the track reports NO focusMode, NO exposureMode and takes NO pointsOfInterest —
+ * WebKit's capabilities are width/height/aspect/frame rate/facing, a read-only minimum `focusDistance`, white
+ * balance, zoom, torch (`RealtimeMediaSourceCapabilities.h`, `AVVideoCaptureSource.mm`). The iPhone's camera runs its
+ * own continuous autofocus and a web page cannot move it. So there `focusPlan` is null: no square, nothing promised.
+ */
+export type FocusSupport = {
+  focusModes: readonly string[];
+  exposureModes: readonly string[];
+  pointsOfInterest: boolean;
+};
+
+export type FocusConstraints = {
+  focusMode: 'single-shot' | 'continuous';
+  exposureMode?: 'single-shot' | 'continuous';
+  pointsOfInterest?: Array<{ x: number; y: number }>;
+};
+
+/** Can a tap change the focus on this camera at all? (The square is drawn only then.) */
+export function canTapToFocus(s: FocusSupport): boolean {
+  return s.focusModes.includes('single-shot') || s.focusModes.includes('continuous');
+}
+
+/** The constraint set a tap at `point` (0–1 of the camera's frame) asks for — null where a tap can change nothing. */
+export function focusPlan(s: FocusSupport, point: { x: number; y: number }): FocusConstraints | null {
+  if (!canTapToFocus(s)) return null;
+  const plan: FocusConstraints = { focusMode: s.focusModes.includes('single-shot') ? 'single-shot' : 'continuous' };
+  if (s.pointsOfInterest) {
+    plan.pointsOfInterest = [{ x: Math.min(1, Math.max(0, point.x)), y: Math.min(1, Math.max(0, point.y)) }];
+    const ex = s.exposureModes.includes('single-shot') ? 'single-shot' : s.exposureModes.includes('continuous') ? 'continuous' : null;
+    if (ex) plan.exposureMode = ex;
+  }
+  return plan;
+}

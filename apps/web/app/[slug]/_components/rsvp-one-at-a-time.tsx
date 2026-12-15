@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { formatCount } from '@/lib/format-number';
 import { RSVP_FORM_WORD_DEFAULT } from '@/lib/rsvp-form-words';
+import { MOBILE_TOO_SHORT, mobileStopsNext } from '@/lib/mobile-number';
 
 /**
  * "ASK ONE QUESTION AT A TIME" — the RSVP scene's ONE switch (owner 2026-09-27:
@@ -148,6 +149,19 @@ export function RsvpOneAtATime({ hint = null }: { /** The couple's own hint unde
           failing[0]!.scrollIntoView({ block: 'center', behavior: 'smooth' });
           return;
         }
+        /* 📱 …AND THE MOBILE BOX IS ASKED WHAT SEND WILL ASK (`mobileStopsNext`, lib/mobile-number.ts — why is said
+           there). A yes with no number that counts stops HERE, at the box, never on the last screen where the box is
+           put away. The line is the same calm one; a number that is there but too short says so. */
+        const mobile = current.querySelector<HTMLInputElement>('input[name="contact_mobile"]:not([type="hidden"])');
+        if (mobile && mobileBoxStops(form, mobile)) {
+          if (mobile.value.trim()) mobile.dataset.neededWords = MOBILE_TOO_SHORT;
+          else delete mobile.dataset.neededWords;
+          markNeeded(mobile);
+          show(form, index);
+          mobile.focus({ preventScroll: true });
+          mobile.scrollIntoView({ block: 'center', behavior: 'smooth' });
+          return;
+        }
       }
       show(form, index + delta);
       // Bring the PROGRESS back into view (it sits under the couple's mark), and
@@ -253,11 +267,26 @@ export function markNeeded(box: HTMLElement): void {
   if (say) say.textContent = words;
 }
 
-/** Every line whose boxes are all answered now goes away. */
+/**
+ * 📱 Would Send refuse this press for the Mobile box as it stands? The form's own facts, read the way `ReplyForm` reads
+ * them at Send, handed to the one rule (`mobileStopsNext`, lib/mobile-number.ts). False for any other box.
+ */
+export function mobileBoxStops(form: HTMLFormElement, box: HTMLInputElement): boolean {
+  if (box.name !== 'contact_mobile' || box.type === 'hidden') return false;
+  const answer = new FormData(form).get('rsvp_status');
+  return mobileStopsNext({
+    answer: typeof answer === 'string' ? answer : null,
+    boxRequired: box.required,
+    markedRequiredForYes: form.querySelector('label[for="contact_mobile"] .attend-mark') !== null,
+    value: box.value,
+  });
+}
+
+/** Every line whose boxes are all answered now goes away (the Mobile box: answered = a number Send will take). */
 export function clearAnswered(form: HTMLFormElement): void {
   for (const host of Array.from(form.querySelectorAll<HTMLElement>('[data-rsvp-needed]'))) {
     const boxes = Array.from(host.querySelectorAll<HTMLInputElement>('input,select,textarea'));
-    if (boxes.every((b) => b.validity.valid)) {
+    if (boxes.every((b) => b.validity.valid && !mobileBoxStops(form, b))) {
       host.removeAttribute('data-rsvp-needed');
       for (const b of boxes) b.removeAttribute('aria-invalid');
     }

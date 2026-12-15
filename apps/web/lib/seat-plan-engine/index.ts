@@ -18,6 +18,8 @@
  *   validate   one check for both sides; overlaps go through the couple's placement oracle
  *   venue-parts the six Room-step parts (5 Dec): sections · doors · standing tables · round shapes · tunnels · truss
  *   occupants  who fills a seat — guests (event) or bookings (supplier) — and nothing else
+ *   chair-order a table's chairs numbered in walking order (a serpentine end to end) — the ONE reader for "chair n"
+ *   serpentine-seats a joined serpentine's chairs drawn along the whole curve, each side one even line
  *
  * Every file is pure (no React, no Supabase) and runs nothing on import, so the couple editor's chunk keeps only
  * what it calls.
@@ -29,5 +31,7 @@ export * from './validate';
 export * from './occupants';
 export * from './rows';
 export * from './sets';
+export * from './chair-order';
+export * from './serpentine-seats';
 export * from './venue-parts';
 export * from './turn-to-fit';

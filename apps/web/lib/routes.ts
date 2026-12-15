@@ -74,6 +74,8 @@ export const routes = {
     },
     help: () => `/admin/help`,
     integrations: () => `/admin/integrations`,
+    /** Admin › Maintenance — secrets and renewals (owner 13 Dec 2026). The page still answers at /admin/secrets. */
+    maintenance: () => `/admin/secrets`,
     corrections: () => `/admin/corrections`,
     chatFlags: () => `/admin/chat-flags`,
     insights: () => `/admin/insights`,
@@ -373,6 +375,8 @@ export const routes = {
       checkin: (eventId: string) => `/dashboard/${eventId}/guests/checkin`,
       claims: (eventId: string) => `/dashboard/${eventId}/guests/claims`,
       detail: (eventId: string, guestId: string) => `/dashboard/${eventId}/guests/${guestId}`,
+      /** The host's list as a file Excel opens — the import's one template (owner 14 Dec 2026). A file, never a page. */
+      'export': (eventId: string) => `/dashboard/${eventId}/guests/export`,
       'import': (eventId: string) => `/dashboard/${eventId}/guests/import`,
       /** Invite your guests: the one shared join link and its reset (Phase 8 · Host 1). */
       invite: (eventId: string) => `/dashboard/${eventId}/guests/invite`,

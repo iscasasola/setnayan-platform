@@ -556,19 +556,8 @@ test('19 · Setnayan Verified: its own navy screen, v86 words verbatim, no plaqu
   assert.ok(css.includes('radial-gradient(120% 72% at 50% 36%, #1c2d57 0, #0b1124 52%, #04060e 100%)'), 'the navy stage');
 });
 
-test('20 · the locked look: the REAL art under a small lock, the group, the name, what it takes — v86 words', async () => {
-  const { LockedTile, LOCKED_HOW, bronzeAtLine } = await import('./locked-tile');
-  assert.equal(LOCKED_HOW.shield, 'Bronze when 1 supplier recommends you');
-  assert.equal(bronzeAtLine('Bronze', 5, 'bookings'), 'Bronze at 5 bookings');
-  const m = renderToStaticMarkup(h(LockedTile, { art: h('svg'), group: 'Seal', name: 'Top 10 Supplier', how: 'Top 10 of the year' }));
-  assert.ok(m.includes('aria-label="Top 10 Supplier, locked. Top 10 of the year"'));
-  assert.ok(m.includes('>Seal<') && m.includes('<b>Top 10 Supplier</b>'));
-  const css = readFileSync(join(DIR, 'award.module.css'), 'utf8');
-  // Owner 18 Nov: "we still want to see how they look like" — a locked badge shows its real art, never grey.
-  const art = /\.lktArt \{([^}]*)\}/.exec(css)?.[1] ?? '';
-  assert.doesNotMatch(art, /grayscale/, 'the locked art is greyed again — the owner wants to see the real badge');
-  assert.match(art, /opacity: var\(--sn-locked-art-opacity, 1\)/, 'the locked art left the one opacity knob');
-});
+// 20 · the locked look (LockedTile) retired 14 Dec 2026: a not-yet award is now the same art UNLIT on Your awards
+// (owner "Dark stage, build the awards now"; 🔒 lib/shop-awards.test.ts).
 
 /* ── v86 · the seals: No. 1's #1 RANK medal, the gold-ray stage, matte velvet, the smooth landing, the named gaps ── */
 

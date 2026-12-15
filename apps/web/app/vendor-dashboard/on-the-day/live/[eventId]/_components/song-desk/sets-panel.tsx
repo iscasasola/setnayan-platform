@@ -29,6 +29,7 @@
  */
 
 import { createContext, useContext, useState, useTransition } from 'react';
+import { notThrough } from '@/lib/not-through';
 import { ArrowDown, ArrowUp, Check, ChevronRight, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { SwipeToDelete } from '@/app/_components/swipe-to-delete';
 import { deleteWithUndo } from '@/app/_components/undo/delete-with-undo';
@@ -95,7 +96,7 @@ export function SetsPanel({
   function run(fn: () => Promise<{ ok: boolean; error?: string }>) {
     setError(null);
     startTransition(async () => {
-      const res = await fn();
+      const res = await fn().catch(notThrough);
       if (!res.ok) setError(res.error ?? 'That didn’t save.');
     });
   }

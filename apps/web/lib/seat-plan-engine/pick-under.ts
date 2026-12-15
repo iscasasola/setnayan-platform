@@ -71,3 +71,20 @@ export function nearestPick(boxes: readonly PickBox[], x: number, y: number, pre
   }
   return best?.key ?? null;
 }
+
+/**
+ * ✋ A FINGER'S TAP ON A PICKED PIECE IS A TAP (live, Admin › Problems, Dec 2026: "Table N — drag to move … tap did
+ * nothing", 18 times on the Guests Plan). A picked table answers a press with a drag, and the drag began after 4 px of
+ * travel — for a finger too. A thumb wobbles more than that on an ordinary tap, so the tap moved the table a hair (and
+ * back) instead of letting it go: nothing the person could see. A finger's drag now starts where its tap ends — the
+ * plan's own tap slop (`PLAN_TAP_SLOP_PX`, the same 8 px a table tap is allowed) — a mouse keeps its 4 px.
+ * 🔒 lib/seat-plan-engine/a-finger-tap-on-a-picked-table-is-a-tap.test.ts
+ */
+export const PLAN_TAP_SLOP_PX = 8;
+export const PLAN_MOUSE_DRAG_PX = 4;
+
+/** Has a press travelled far enough to be a drag? A finger or a pen: past the tap's slop. A mouse: past 4 px. */
+export function pressIsDrag(dx: number, dy: number, pointerType: string | null | undefined): boolean {
+  const d = Math.hypot(dx, dy);
+  return pointerType === 'mouse' ? d >= PLAN_MOUSE_DRAG_PX : d > PLAN_TAP_SLOP_PX;
+}

@@ -52,9 +52,10 @@ test('1 · ⛔ a refused read is said — never "none", never "0 to go"', () => 
   const uncounted = badgeShelf(facts({ completedEvents: null }));
   assert.equal(uncounted.next, 'Next to earn: —');
   assert.ok(!uncounted.pills.some((p) => p.kind === 'milestone'), 'an uncounted milestone is claimed');
-  const row = src('app/vendor-dashboard/shop/_components/shop-badge-row.tsx');
-  assert.match(row, /\{tiles === null \? \(/, 'the unread state is not drawn first');
-  assert.match(row, /Couldn&rsquo;t load your badges just now\./);
+  // RE-AIMED (Your awards, 14 Dec 2026): the screen and the Shop tab's Awards card say a refused read first.
+  const list = src('app/vendor-dashboard/shop/_components/badges-list.tsx');
+  assert.match(list, /if \(!model\) \{\s*return <ToolFail title="Couldn’t load your awards"/, 'the unread state is not drawn first');
+  assert.match(list, /Couldn’t load your awards just now\./);
 });
 
 test('2 · the badges are Shop › Badges — the face and Analytics draw no second copy', () => {
@@ -63,7 +64,7 @@ test('2 · the badges are Shop › Badges — the face and Analytics draw no sec
   const shop = src('app/vendor-dashboard/shop/page.tsx') + src('app/vendor-dashboard/shop/_components/shop-cover.tsx');
   assert.doesNotMatch(shop, /<ShopBadgeRow\b|shopBadgeShelf\(|readBadgeRewardTracker\(/, 'the badge row is back on the face');
   const badges = src('app/vendor-dashboard/shop/badges/page.tsx');
-  assert.match(badges, /readStoreBadges\(/, 'Shop › Badges no longer reads the badges');
+  assert.match(badges, /readShopAwards\(/, 'Shop › Badges no longer reads the badges');
   for (const f of ['analytics-carousel.tsx', 'analytics-growing.tsx', 'one-analytics-section.tsx', 'graph-tile.tsx']) {
     const a = src(`app/vendor-dashboard/performance/_components/${f}`);
     assert.doesNotMatch(a, /<YourBadges\b|<ShopBadgePill\b|<ShopBadgeRow\b|badgeTracker\(|badgeShelf\(/, `${f} draws the badges a second time`);
@@ -87,12 +88,11 @@ test('4 · Today no longer draws the earned line; the component stays for the la
 });
 
 test('5 · 📣🗺 the ONE tracker is the Shop tab’s badge row; Shop › Page keeps the pills only', () => {
-  const view = src('app/vendor-dashboard/shop/_components/shop-badge-row.tsx');
-  // The row: each badge in its progress ring; a tap opens Now · the bar · the next goal · its reward — risen when locked,
-  // in the award full screen's caption (`shelfLines`) when earned (owner 17 Nov, the v84 pop-ups).
-  // '<ShopDoorScreen' — the ONE RiseScreen on a phone, the 440 right panel from 701 (owner 2026-11-16).
-  for (const a of ['<ProgressRing', '<ShopDoorScreen', '<BadgeFullscreen', 'shelfLines(', 'tile.now', 'tile.next']) {
-    assert.ok(view.includes(a), `the badge row lost the tracker’s ${a}`);
+  // RE-AIMED (Your awards, owner 14 Dec 2026): the ONE tracker is Shop › Your awards — the grid, Next to earn, and each
+  // award on the dark stage (`AwardStageScreen`: its progress, its reward, its tiers) in the ONE Shop door.
+  const view = src('app/vendor-dashboard/shop/_components/shop-badge-row.tsx') + src('app/vendor-dashboard/shop/_components/badges-list.tsx');
+  for (const a of ['<AwardStageScreen', '<ShopDoorScreen', '<Progress', 'model.next', 'stage.reward', 'stage.row']) {
+    assert.ok(view.includes(a), `Your awards lost the tracker’s ${a}`);
   }
   // The rows are the shipped composer's, on the facts the page already read — a refused read draws no rows.
   const rows = badgeTracker({ ...facts(), unreviewed: 2 });

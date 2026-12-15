@@ -8,7 +8,7 @@ Two owner rulings, 13 Dec 2026. HOLD: merges after the 18 Dec cale-ice wedding.
   - A stored window start earlier than the floor reads as the floor (`resolveStoredWindow`).
   - The host line on Memories reads "Cameras can open from {date}, 6 months before your event. Older photos? Add them in Memories." (`papicFloorLine`; the date is computed). The guest pages say the floor day (`guestGateWords`).
   - **Adding by hand is never held back by the window start** (`seatWindowRefusal`, asked by both `/api/upload` and `recordSeatCapture`). Before this, a host's Memories "Add photos" was refused (`capture_not_started`) until the window opened, because the Uploads camera carries the window start. The window end still closes it, as before.
-- **Every photo carries the date it was taken.** Migration `20271386614890_taken_at_dates_every_photo.sql` adds `taken_at` + `taken_at_source` (shutter · exif · file_modified · uploaded) on `papic_photos`, `papic_guest_captures` and `vendor_papic_captures`.
+- **Every photo carries the date it was taken.** Migration `20271387197855_taken_at_dates_every_photo.sql` adds `taken_at` + `taken_at_source` (shutter · exif · file_modified · uploaded) on `papic_photos`, `papic_guest_captures` and `vendor_papic_captures`.
   - An insert trigger fills them from `captured_at`. A second trigger keeps them as stored on any update made as `authenticated` or `anon`.
   - Existing rows are backfilled from `captured_at`: the shutter where it was known, otherwise the upload minute (= `created_at`), marked honestly.
   - No writer function changed. `captured_at` (the story minute) is untouched.

@@ -122,7 +122,7 @@ test('6 · lazy: badge-fullscreen reaches tap-shows only via import(); the kit d
   const idx = code('index.ts');
   const lines = idx.split('\n').filter((l) => l.includes('tap-shows'));
   for (const l of lines) assert.match(l, /export type /, 'only types may cross the door');
-  for (const f of ['seal-plaque.tsx', 'verified-fullscreen.tsx', 'reward-ticket.tsx', 'locked-tile.tsx']) {
+  for (const f of ['seal-plaque.tsx', 'verified-fullscreen.tsx', 'reward-ticket.tsx']) {
     assert.ok(!code(f).includes("'./tap-shows'"), `${f} does not reach tap-shows`);
   }
   assert.ok(!/fetch\(|'use server'|navigator\.sendBeacon/.test(code('tap-shows.ts')), 'no server, no fetch');

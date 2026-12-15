@@ -6,7 +6,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BADGE_EARNED_CTA, BADGE_EARNED_HREF, badgeEarnedNotice, pickBadgeToTell } from './badge-earned';
+import { BADGE_EARNED_CTA, BADGE_EARNED_HREF, badgeEarnedHref, badgeEarnedNotice, pickBadgeToTell } from './badge-earned';
 
 const BODY = (r: string) =>
   `Every family you served got you here. Thank you for making their day. Your ${r} is in your gifts.`;
@@ -42,6 +42,14 @@ test('it opens Today, where the award plays — never Shop › Promote — and i
   assert.equal(BADGE_EARNED_HREF, '/vendor-dashboard');
   assert.doesNotMatch(BADGE_EARNED_HREF, /promote/);
   assert.equal(BADGE_EARNED_CTA, 'See it');
+});
+
+test('🏆 it opens the award itself on Your awards (owner 14 Dec 2026) — Today only for an award with no stage', () => {
+  assert.equal(badgeEarnedHref('completed_bookings', 'tier3'), '/vendor-dashboard/shop/badges?award=completed_bookings&tier=3');
+  assert.equal(badgeEarnedHref('trusted_by', null), '/vendor-dashboard/shop/badges?award=trusted_by');
+  assert.equal(badgeEarnedHref('verified', null), '/vendor-dashboard/shop/badges?award=verified');
+  assert.equal(badgeEarnedHref('award', null), BADGE_EARNED_HREF);
+  for (const h of [badgeEarnedHref('five_star_reviews', 'tier1'), badgeEarnedHref('award', null)]) assert.doesNotMatch(h, /promote/);
 });
 
 test('the five shop badges carry their names exactly (a33fd894) — never "Events", "Reviews" or "Gift points"', () => {

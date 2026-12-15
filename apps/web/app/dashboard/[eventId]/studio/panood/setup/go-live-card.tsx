@@ -100,10 +100,13 @@ export function GoLiveCard({
     setError(null);
     setNotice(null);
     startTransition(async () => {
-      const result = await save.run(() => goLivePanood(eventId), {
-        steps: ['Going live'],
-        hint: 'Please wait',
-      });
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`) (`save.run` rethrows after hiding its loader).
+      const result = await save
+        .run(() => goLivePanood(eventId), {
+          steps: ['Going live'],
+          hint: 'Please wait',
+        })
+        .catch(() => ({ error: 'We couldn’t confirm you are on air. Check the status here before pressing again.' }));
       if ('error' in result) setError(result.error);
       else setNotice(result.notice ?? null);
       // On success the action revalidates the path → the page re-renders with
@@ -117,10 +120,13 @@ export function GoLiveCard({
     setError(null);
     setNotice(null);
     startTransition(async () => {
-      const result = await save.run(() => endPanoodBroadcast(eventId), {
-        steps: ['Ending the broadcast'],
-        hint: 'Please wait',
-      });
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`) (`save.run` rethrows after hiding its loader).
+      const result = await save
+        .run(() => endPanoodBroadcast(eventId), {
+          steps: ['Ending the broadcast'],
+          hint: 'Please wait',
+        })
+        .catch(() => ({ error: 'We couldn’t confirm the broadcast ended. Check the status here before pressing again.' }));
       if ('error' in result) setError(result.error);
       else setNotice(result.notice ?? null);
       // S8 Part C: forget whatever key Rust is holding for this broadcast —

@@ -15,6 +15,7 @@ import assert from 'node:assert/strict';
 
 import {
   papicSnippetCost,
+  PAPIC_CLIP_MEASURE_GRACE_MS,
   papicCaptureCost,
   PAPIC_CLIP_COST_BANDS,
   PAPIC_SNIPPET_COST_MAX,
@@ -151,12 +152,16 @@ test('a clip longer than the cap costs the most, it does not wrap round to cheap
 
 test('seconds round UP — you pay for the second you are in', () => {
   assert.equal(papicSnippetCost(1), 2, 'a single millisecond is still a first second');
-  assert.equal(papicSnippetCost(2_001), 3, '2.001s is a 3-second clip');
+  assert.equal(papicSnippetCost(2_001 + PAPIC_CLIP_MEASURE_GRACE_MS), 3, 'just past 2s and its grace is a 3-second clip');
   assert.equal(papicSnippetCost(2_999), 3);
   assert.equal(papicSnippetCost(3_000), 3, 'exactly 3s is still 3s');
-  assert.equal(papicSnippetCost(3_001), 5, 'just past 3s enters the next band');
-  assert.equal(papicSnippetCost(6_000), 5);
-  assert.equal(papicSnippetCost(6_001), 8);
+  // A clip stopped at a mark measures a few ms past it; PAPIC_CLIP_MEASURE_GRACE_MS of that still counts as the mark,
+  // so the camera's 3 s floor (lib/papic-snippet-take MIN_CLIP_MS) bills as 3 s, not 4.
+  assert.equal(papicSnippetCost(3_000 + PAPIC_CLIP_MEASURE_GRACE_MS), 3, 'a 3 s floor clip measured a little long is still 3s');
+  assert.equal(papicSnippetCost(3_001 + PAPIC_CLIP_MEASURE_GRACE_MS), 5, 'past the grace enters the next band');
+  assert.equal(papicSnippetCost(6_000 + PAPIC_CLIP_MEASURE_GRACE_MS), 5);
+  assert.equal(papicSnippetCost(6_001 + PAPIC_CLIP_MEASURE_GRACE_MS), 8);
+  assert.ok(PAPIC_CLIP_MEASURE_GRACE_MS > 0 && PAPIC_CLIP_MEASURE_GRACE_MS < 500, 'a grace, not a free half-second');
 });
 
 // ── the seams, and what each of them is allowed to know ────────────────────

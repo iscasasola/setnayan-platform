@@ -566,6 +566,37 @@ export async function fetchGrowLines(supabase: SupabaseClient): Promise<GrowLine
 }
 
 // ---------------------------------------------------------------------------
+// 🕶 ARTICLES' POST LIMIT (migration 20271379713767, re-stated by 20271384112618; owner 5 Dec 2026: the owner sets the
+// numbers). How many public posts one account may publish inside a window of minutes. NULL = not set = every post is
+// REFUSED (`articles_limit_not_set`): the database fails closed and no default lives in code. Replies have no window
+// limit (owner's comment rule, 6 Dec). `read: false` = it could not be read, which is NOT "not set": the admin fields
+// are then locked, as drive speed is. Edited on Admin › Business with the owner's other numbers. Carried over from
+// PR #8816, on #8815's columns.
+// ---------------------------------------------------------------------------
+
+export type ArticlesPostLimit = { read: true; postsPerWindow: number | null; windowMinutes: number | null } | { read: false };
+
+export async function fetchArticlesPostLimit(supabase: SupabaseClient): Promise<ArticlesPostLimit> {
+  try {
+    const { data, error } = await supabase
+      .from('platform_settings')
+      .select('articles_posts_per_window, articles_limit_window_minutes')
+      .eq('id', 1)
+      .maybeSingle();
+    if (error) {
+      logQueryError('platform-settings: fetchArticlesPostLimit', error);
+      return { read: false };
+    }
+    const row = (data ?? {}) as Record<string, number | string | null | undefined>;
+    const n = (v: number | string | null | undefined) => (v === null || v === undefined || !Number.isFinite(Number(v)) || Number(v) <= 0 ? null : Math.trunc(Number(v)));
+    return { read: true, postsPerWindow: n(row.articles_posts_per_window), windowMinutes: n(row.articles_limit_window_minutes) };
+  } catch (e) {
+    logQueryError('platform-settings: fetchArticlesPostLimit (threw)', e);
+    return { read: false };
+  }
+}
+
+// ---------------------------------------------------------------------------
 // 👁 ADMIN "VIEW AS" MINUTES (migration 20271386004415, owner 11 Dec 2026: *"view as 30 minutes"*). How long an admin
 // View-as session runs before it ends by itself. `read: false` = it could not be read — and then NO session starts
 // (lib/admin-help/view-as.server.ts refuses): a time limit is never guessed. The column is NOT NULL with a 5..240 CHECK;

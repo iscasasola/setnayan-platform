@@ -7,6 +7,7 @@ import { getCurrentUser } from '@/lib/auth';
 import { routes } from '@/lib/routes';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { readShopAwards } from '@/lib/shop-awards.server';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { readLogoFrame } from '@/lib/open-shop-logo';
 import { businessProfileChecklist, fetchOwnVendorProfile, type VendorProfileRow } from '@/lib/vendor-profile';
@@ -154,8 +155,16 @@ async function loadFace(): Promise<FaceData | 'no-vendor'> {
 
   const uploadFactsRead = readPortfolioUploadFacts(supabase, vendorId, portfolio);
 
+  // 🏅 The Awards card (owner 14 Dec, board 0): the Your awards screen's own read — badges, seals, next to earn.
+  const awardsRead = readShopAwards(createAdminClient(), vendorId)
+    .then((r) => r.model)
+    .catch((err: unknown) => {
+      logQueryError('VendorShopFace.awards', err, { vendorId }, 'graceful_degrade');
+      return null;
+    });
+
   // ─── THE ONE WAIT ────────────────────────────────────────────────────────
-  const [own, { logoUrl, logoUnavailable }, coverUrl, rows, week, corrections, uploadFacts, fairWords] = await Promise.all([
+  const [own, { logoUrl, logoUnavailable }, coverUrl, rows, week, corrections, uploadFacts, fairWords, awards] = await Promise.all([
     ownRead,
     logoRead,
     coverRead,
@@ -164,6 +173,7 @@ async function loadFace(): Promise<FaceData | 'no-vendor'> {
     correctionsRead,
     uploadFactsRead,
     fairWordsRead,
+    awardsRead,
   ]);
 
   const checklist = businessProfileChecklist(profile);
@@ -200,6 +210,7 @@ async function loadFace(): Promise<FaceData | 'no-vendor'> {
     websiteLive: Boolean(slug) && isPubliclyVisible(profile.public_visibility),
     uploadFacts,
     fairWords,
+    awards,
   };
 }
 

@@ -9,17 +9,25 @@
  * the dance floor and the entrance — as a small SVG. It is the plan the PDF
  * prints, at thumbnail size; names are left to the file.
  *
+ * 🐍 A joined serpentine's chairs stand along its whole curve, both sides (`serpentineUnitSeats`), as the 2D plan, the
+ * print and the 3D room lay them (owner 15 Dec 2026); a serpentine saved apart is read welded (`relayJoinedSets`), as
+ * the print reads it. 🔒 lib/a-serpentine-chairs-match-in-every-room.test.ts
+ *
  * PURE string work.
  */
 import {
+  M_PER_PX,
   defaultTablePosition,
   fitFloorTransform,
+  parseSerpentineSides,
+  roomBoxM,
   rotatePoint,
   shapeHintFor,
   tableGeometry,
   type EventTableRow,
   type FloorPlanRow,
 } from '@/lib/seating';
+import { relayJoinedSets, serpentineSeatsOf, withUnitSeats } from '@/lib/seat-plan-engine';
 
 const n = (v: number) => String(Math.round(v * 10) / 10);
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
@@ -51,8 +59,11 @@ export function seatPlanPreviewSvg(input: {
   const accent = blueprint ? '#27476e' : input.palette[0] ?? '#c5a059';
 
   const venueSet = Boolean(floorPlan.venue_width_m && floorPlan.venue_length_m);
+  const room = roomBoxM(floorPlan);
+  const relaid = relayJoinedSets(tables, room, !room.isDefault);
   const tablePos = (t: EventTableRow, i: number) =>
-    t.x_pos !== null && t.y_pos !== null ? { x: Number(t.x_pos), y: Number(t.y_pos) } : defaultTablePosition(i, tables.length, !venueSet);
+    relaid[t.table_id] ??
+    (t.x_pos !== null && t.y_pos !== null ? { x: Number(t.x_pos), y: Number(t.y_pos) } : defaultTablePosition(i, tables.length, !venueSet));
   const pts = tables.map(tablePos);
   const all = [...pts, { x: floorPlan.stage_x, y: floorPlan.stage_y }];
   if (floorPlan.entrance_enabled) all.push({ x: floorPlan.entrance_x, y: floorPlan.entrance_y });
@@ -80,21 +91,69 @@ export function seatPlanPreviewSvg(input: {
     parts.push(`<rect x="${n(px(e.x) - 14)}" y="${n(py(e.y) - 4)}" width="28" height="8" fill="${accent}" fill-opacity="0.5"/>`);
   }
 
-  const geos = tables.map((t) => tableGeometry(shapeHintFor(t.table_type), t.capacity, t.link_group_id != null));
-  const centers = pts.map((p) => {
+  // 🐍 A joined serpentine's chairs along its whole curve (each piece where the plan stands it, in metres).
+  const serpSeats = serpentineSeatsOf(tables, (t) => {
+    const p = pts[tables.indexOf(t)]!;
+    return { x: (p.x / 100) * room.w, y: (p.y / 100) * room.d, rot: t.rotation_deg || 0, scale: M_PER_PX };
+  });
+  const geos = tables.map((t) =>
+    withUnitSeats(
+      tableGeometry(shapeHintFor(t.table_type), t.capacity, t.link_group_id != null, parseSerpentineSides(t.serpentine_sides)),
+      serpSeats.get(t.table_id),
+    ),
+  );
+  const placed = pts.map((p) => {
     const q = tf(p.x, p.y);
     return { x: px(q.x), y: py(q.y) };
   });
   const maxBox = Math.max(1, ...geos.map((g) => Math.max(g.box.w, g.box.h)));
-  let scale = 70 / maxBox;
-  for (let i = 0; i < centers.length; i += 1) {
-    let nn = Infinity;
-    for (let j = 0; j < centers.length; j += 1) {
-      if (i !== j) nn = Math.min(nn, Math.hypot(centers[i]!.x - centers[j]!.x, centers[i]!.y - centers[j]!.y));
+  // 🐍 A joined serpentine is ONE table: its pieces are drawn welded, at the tables' drawing scale around the unit's
+  // middle (each piece's real offset in metres → the geometry's px, `M_PER_PX`), so the chairs laid along the whole curve
+  // stand on it. It is spaced from the other tables as one thing, its reach the farthest piece's. Every other table is
+  // one item exactly as before (a plan with no joined serpentine draws byte-for-byte what it did).
+  type Item = { at: { x: number; y: number }; reach: number; members: Array<{ i: number; dx: number; dy: number }> };
+  const items: Item[] = [];
+  const unitOf = new Map<string, Item>();
+  tables.forEach((t, i) => {
+    const g = t.link_group_id && serpSeats.has(t.table_id) ? t.link_group_id : null;
+    const item = g ? unitOf.get(g) : undefined;
+    if (item) item.members.push({ i, dx: 0, dy: 0 });
+    else {
+      const it: Item = { at: placed[i]!, reach: maxBox / 2, members: [{ i, dx: 0, dy: 0 }] };
+      items.push(it);
+      if (g) unitOf.set(g, it);
     }
-    if (Number.isFinite(nn)) scale = Math.min(scale, (0.92 * nn) / maxBox);
+  });
+  for (const it of unitOf.values()) {
+    const m = it.members.map(({ i }) => ({ x: (pts[i]!.x / 100) * room.w, y: (pts[i]!.y / 100) * room.d }));
+    const mx = m.reduce((a, q) => a + q.x, 0) / m.length;
+    const my = m.reduce((a, q) => a + q.y, 0) / m.length;
+    it.at = {
+      x: it.members.reduce((a, { i }) => a + placed[i]!.x, 0) / it.members.length,
+      y: it.members.reduce((a, { i }) => a + placed[i]!.y, 0) / it.members.length,
+    };
+    it.members.forEach((mem, k) => {
+      mem.dx = (m[k]!.x - mx) / M_PER_PX;
+      mem.dy = (m[k]!.y - my) / M_PER_PX;
+    });
+    it.reach = maxBox / 2 + Math.max(...it.members.map((mem) => Math.hypot(mem.dx, mem.dy)));
+  }
+  let scale = 70 / maxBox;
+  // A welded serpentine is drawn no bigger than it stands in the room (so it never grows over the stage or a wall).
+  if (unitOf.size) {
+    const fit = (tf(100, 0).x - tf(0, 0).x) / 100;
+    scale = Math.min(scale, M_PER_PX * fit * Math.min(planW / room.w, planH / room.d));
+  }
+  for (let i = 0; i < items.length; i += 1) {
+    let tight = Infinity;
+    for (let j = 0; j < items.length; j += 1) {
+      if (i !== j) tight = Math.min(tight, Math.hypot(items[i]!.at.x - items[j]!.at.x, items[i]!.at.y - items[j]!.at.y) / (items[i]!.reach + items[j]!.reach));
+    }
+    if (Number.isFinite(tight)) scale = Math.min(scale, 0.92 * tight);
   }
   if (!Number.isFinite(scale) || scale <= 0) scale = 70 / maxBox;
+  const centers = placed.map((c) => ({ ...c }));
+  for (const it of unitOf.values()) for (const mem of it.members) centers[mem.i] = { x: it.at.x + mem.dx * scale, y: it.at.y + mem.dy * scale };
 
   const labelled = new Set<string>();
   tables.forEach((t, i) => {

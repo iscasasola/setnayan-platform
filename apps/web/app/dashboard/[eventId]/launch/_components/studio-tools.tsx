@@ -70,7 +70,7 @@ import { Fold } from '@/app/_components/fold';
 import { ChevronDown, RotateCcw, Trash2 } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { StudioKindlyReply, StudioMenuEditor, StudioParents, StudioPosterPhoto } from './studio-prints-six';
-import { StudioChartBody, StudioChartLayoutSetting, StudioChartPaper, type StudioPaper } from './print-paper';
+import { StudioBlankPaper, StudioChartBody, StudioChartLayoutSetting, StudioChartPaper, type StudioPaper } from './print-paper';
 import { StudioPrintsCarousel } from './studio-prints-carousel';
 import { useRegisterSlide } from './prints-view-store';
 import { StudioEverything, StudioFileChoice, StudioGuestPiece, StudioHubLookRow, StudioPieceDownload, StudioPrintSettings, StudioPrintSettingsDoor } from './studio-prints-settings';
@@ -1290,6 +1290,8 @@ export type StudioToolProps =
   /* 🪧 The entrance seating chart's own row and, on a computer, its picture (owner 2026-10-14, `print-paper.tsx`). */
   | ({ part: 'chart' } & Parameters<typeof StudioChartPaper>[0])
   | ({ part: 'chart-body' } & Parameters<typeof StudioChartBody>[0])
+  /* ✍ The blank seating sheet's Names and Paper (owner 14 Dec 2026, `print-paper.tsx`) — the same one door. */
+  | ({ part: 'blank' } & Parameters<typeof StudioBlankPaper>[0])
   /* 🎠 Studio › Prints' carousel — one print per slide, its toolbar under it (owner 2026-10-26, `studio-prints-carousel.tsx`). */
   | ({ part: 'prints-carousel' } & Parameters<typeof StudioPrintsCarousel>[0])
   /* 🗂 An all-in-one file (◆ Event Pro) and one guest's pass, free (owner 2026-10-16). */
@@ -1353,6 +1355,8 @@ export function StudioTool(props: StudioToolProps) {
       return <StudioChartPaper {...props} />;
     case 'chart-body':
       return <StudioChartBody {...props} />;
+    case 'blank':
+      return <StudioBlankPaper {...props} />;
     case 'prints-carousel':
       return <StudioPrintsCarousel {...props} />;
     case 'print-settings':

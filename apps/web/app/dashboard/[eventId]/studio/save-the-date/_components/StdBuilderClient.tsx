@@ -409,6 +409,7 @@ export function StdBuilderClient({
 
   const handleRender = () => {
     startSave(async () => {
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`) — the 'error' line below says it.
       const r = await save.run(
         () =>
           saveAllStdContent(eventId, {
@@ -428,7 +429,7 @@ export function StdBuilderClient({
             siteMusicKey,
           }),
         { steps: ['Saving your Save-the-Date'], hint: 'Saving' },
-      );
+      ).catch(() => ({ ok: false as const, error: 'unreachable' }));
       // A Pro refusal is a SENTENCE, not "something went wrong" — the couple
       // must learn why the film did not change and what would change it. Two
       // gates can refuse this save, each with its own code: the couple's own

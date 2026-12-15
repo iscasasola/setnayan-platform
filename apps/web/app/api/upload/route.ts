@@ -390,7 +390,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     // budget is spent — no URL ⇒ no orphan bytes. The record-layer points
     // reserve RPC is the authoritative backstop.
     if (cameraTier) {
-      // 📤 ADDED BY HAND (the Uploads camera) = the camera price × PAPIC_UPLOAD_MULTIPLIER (owner 2026-10-26) — the
+      // 📤 ADDED BY HAND (the Uploads camera) = the camera price × PAPIC_UPLOAD_MULTIPLIER (= 1, owner 14 Dec 2026) — the
       // source is the seat this route resolved from the token, the same answer the record step charges with. Asked
       // once, here: the window gate (a hand-added file is not held by the window start) and the price both read it.
       const captureSource = papicSeatCaptureSource(seat.seat_index as number | null, body.papicAdded === true);
@@ -493,7 +493,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
             ? papicClipCostFloor(captureSource)
             : papicCaptureCost(cameraKind, null, captureSource);
         // ⏳ FOR THE COUNTDOWN VIDEO: a host camera's hand-added PHOTO, while the countdown is open → its own price
-        // (owner 8 Dec 2026, "1 credit"). Anything else that asks is refused with a code, never quietly priced ×3.
+        // (owner 8 Dec 2026, "1 credit"). Anything else that asks is refused with a code, never quietly priced as a countdown photo.
         if (body.papicFor === 'countdown') {
           if (captureSource !== 'upload' || cameraKind !== 'photo') {
             return NextResponse.json(

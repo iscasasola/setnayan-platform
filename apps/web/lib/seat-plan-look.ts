@@ -23,7 +23,7 @@
 import type { FigureRole } from './attire-designs';
 import type { FigureWho } from './attire-figures';
 import type { AttireStyle } from './role-dress-code';
-import { GOWN_SKIN_DEPTHS, GOWN_SKIN_HEX, GOWN_SKIN_UNDERTONES, gownSkinClean, type GownSkin } from './gown/body/carmina';
+import { GOWN_SKIN_DEPTHS, GOWN_SKIN_HEX, GOWN_SKIN_UNDERTONES, gownSkinClean, type GownSkin } from './gown/body/skin-tones';
 
 /* ── the ten seat roles ─────────────────────────────────────────────────── */
 

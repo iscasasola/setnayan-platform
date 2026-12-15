@@ -70,8 +70,13 @@ export function MemoriesKeepsakeRow({ doors, cards }: { doors: KeepsakeDoor[]; c
       <nav
         aria-label="Made from your memories"
         data-memories-keepsakes=""
-        className="grid gap-2 pb-1 pt-3"
-        style={{ gridTemplateColumns: `repeat(${doors.length}, minmax(0, 1fr))` }}
+        /* 📏 EVERY DOOR READS ITS WHOLE WORD (QA walk, 15 Dec 2026): equal columns, one per door — but from 360 px a
+           column is never narrower than its own word. Since the fifth door (Countdown, 7 Dec) five strictly equal columns
+           left 57 px a word at 390 px, and the row read "Thank Y…" and "Countd…" on the host's phone. Now the two long
+           words take the few pixels they need from the short ones (62 · 62 · 62 · 67 · 73 at 390); with room — four
+           doors, a tablet, a desktop — the columns are equal exactly as before. Under 360 px the old rule stands (the
+           words truncate, the page never scrolls sideways). 🔒 `the-keepsake-words-are-whole.test.ts`. */
+        className="grid auto-cols-[minmax(0,1fr)] grid-flow-col gap-2 pb-1 pt-3 min-[360px]:auto-cols-[minmax(min-content,1fr)]"
       >
         {doors.map((d) => {
           const Icon = ICONS[d.key];

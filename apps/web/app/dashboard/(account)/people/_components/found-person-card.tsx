@@ -13,6 +13,9 @@ import { PersonAvatar } from './person-avatar';
 import ps from './people-screen.module.css';
 import { SHEET_LABEL } from '@/app/_components/sheet-groups';
 
+/** 📵 What a press says when its request never answered. */
+const unheard = () => ({ ok: false as const, error: 'We couldn’t reach Setnayan — nothing changed. Check your connection and try again.' });
+
 /**
  * found-person-card.tsx — the card `/dashboard/people?person=S89U-…` opens for somebody who is NOT on your
  * list yet: a person result from the shell's search (owner 2026-10-22, "a person result opens that person's
@@ -49,7 +52,8 @@ export function FoundPersonCard({ hit }: { hit: PersonHit }) {
     startTransition(async () => {
       setError(null);
       setNotice(null);
-      const res = await addPersonByPublicId({ publicId: hit.publicId });
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+      const res = await addPersonByPublicId({ publicId: hit.publicId }).catch(unheard);
       if (!res.ok) return setError(res.error);
       setAsked(true);
       setNotice(`Asked ${hit.name}. You're connected when they say yes.`);
@@ -57,7 +61,8 @@ export function FoundPersonCard({ hit }: { hit: PersonHit }) {
   const follow = () =>
     startTransition(async () => {
       setError(null);
-      const res = await setFollowByPublicId({ publicId: hit.publicId, follow: true });
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+      const res = await setFollowByPublicId({ publicId: hit.publicId, follow: true }).catch(unheard);
       if (!res.ok) return setError(res.error);
       setFollowing(true);
     });

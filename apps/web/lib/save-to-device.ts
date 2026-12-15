@@ -9,6 +9,7 @@
 // Downloads). Feature-detected per-file via navigator.canShare({ files }).
 
 import { storeZip, ZipTooLargeError } from './store-zip';
+import { saveInDesktopApp, savesThroughDesktopApp } from './desktop-save';
 
 /** True when the browser can share an actual file (→ native "Save to Photos"). */
 export function canShareFiles(): boolean {
@@ -96,17 +97,51 @@ export async function saveImagesToDevice(
       // else fall through to the downloads
     }
   }
-  for (const file of files) {
-    const objectUrl = URL.createObjectURL(file);
-    const a = document.createElement('a');
-    a.href = objectUrl;
-    a.download = file.name;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(objectUrl), 10_000);
-  }
+  for (const file of files) downloadFile(file);
   return { result: 'downloaded', saved: files.length, missed };
+}
+
+/** The house download: a File made or fetched in the page, handed to the browser under its own name. */
+export function downloadFile(file: File): void {
+  const objectUrl = URL.createObjectURL(file);
+  const a = document.createElement('a');
+  a.href = objectUrl;
+  a.download = file.name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(objectUrl), 10_000);
+}
+
+/**
+ * 📲 SAVE TO PHOTOS, MANY FILES (owner 14 Dec 2026, the guest camera's My shots). The files already in hand go to the
+ * phone's share sheet in ONE call — so it runs inside the tap — where the phone can share them (`canShare({ files })`:
+ * "Save N Images" puts them in the camera roll); where it cannot (a computer, an old browser) each file is downloaded.
+ * `dismissed`: the guest closed the sheet (silent, never a failure). `expired`: the phone refused because the tap ran
+ * out (`NotAllowedError`) — the caller keeps the files and asks for one more tap. Any other refusal is `failed`, never
+ * a download pretended on a phone (a dozen downloads there open a dozen tabs). Never throws.
+ */
+export type ShareManyResult = 'shared' | 'dismissed' | 'expired' | 'downloaded' | 'failed';
+
+export async function shareFilesOrDownload(files: readonly File[]): Promise<ShareManyResult> {
+  if (files.length === 0) return 'failed';
+  try {
+    if (canShareFiles() && navigator.canShare({ files: [...files] })) {
+      try {
+        await navigator.share({ files: [...files] });
+        return 'shared';
+      } catch (e) {
+        const name = e instanceof Error || e instanceof DOMException ? (e as { name?: string }).name : '';
+        if (name === 'AbortError') return 'dismissed';
+        if (name === 'NotAllowedError') return 'expired';
+        return 'failed';
+      }
+    }
+    for (const file of files) downloadFile(file);
+    return 'downloaded';
+  } catch {
+    return 'failed';
+  }
 }
 
 /** What a `saveFileToDevice` call ended as — `expired` is iOS refusing a share whose tap ran out while the file was
@@ -119,9 +154,12 @@ export type SaveFileResult = 'shared' | 'dismissed' | 'downloaded' | 'expired' |
  * file name exactly as given — the phone's SHARE SHEET on a touch device that can share it (Save to Files / Save
  * Video / open in another app; the app's web view has no Downloads folder, so a blob `<a download>` there saves
  * nothing), a plain download on a computer. Same choice as `usePrintSave` (print-save-button.tsx). Never throws.
+ * In the desktop app the file goes through the app's own `save_download` (lib/desktop-save.ts): its web view saves
+ * nothing from a blob `<a download>`, so `downloaded` there is only said once Rust has written the file.
  */
 export async function saveFileToDevice(file: File): Promise<SaveFileResult> {
   try {
+    if (savesThroughDesktopApp()) return (await saveInDesktopApp(file)).ok ? 'downloaded' : 'failed';
     const touch = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
     if (touch && canShareFiles() && navigator.canShare({ files: [file] })) {
       try {

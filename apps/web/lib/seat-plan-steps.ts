@@ -52,6 +52,12 @@ export const SEAT_3D_LOOK_ONLY = '3D is for looking. Switch to 2D to move things
 /** Editing started on the first touch (ruling (3)): the one line that says so. */
 export const SEAT_EDITING_STARTED = 'Editing. Others see the plan read-only until you tap Done.';
 
+/**
+ * 🔁 The lock could not be reached (no signal, the request hung after sleep): said as a refusal, and the next touch asks
+ * again (`touchAsksAgain`) — so it says to tap, never "try again in a moment" with nothing to try (owner 15 Dec 2026).
+ */
+export const SEAT_PLAN_NOT_OPENED = 'The seat plan could not be opened for editing — check your connection, then tap the plan again.';
+
 /** This account may look at the plan but not change it (the lock answered `not_authorized`). */
 export const SEAT_PLAN_VIEW_ONLY_DENIED = 'You can view this seat plan. Changing it needs edit access from the couple.';
 
@@ -76,9 +82,16 @@ export function seatUnsavedDroppedElsewhere(n: number): string {
  * 🔎 WHY THE PLAN IS NOT EDITABLE, on the steps' status line (walkthrough 4 Dec 2026, setnayan.com: it opened view-only
  * and nothing on screen said so). `held` names who has it; `failed` says a touch tries again (the editor's
  * `touchTakes` asks for the lock again in that case); `denied` says view only; `elsewhere` says this person has it open
- * for editing in another window (a touch here takes it back). Nothing while editing, idle or opening.
+ * for editing in another window (a touch here takes it back); `lost` says editing paused and a touch goes on. Nothing
+ * while editing, idle or opening.
  */
-export function seatLockWords(why: 'held' | 'failed' | 'denied' | 'elsewhere' | null, holder: string | null): string {
+export function seatLockWords(why: 'held' | 'failed' | 'denied' | 'elsewhere' | 'lost' | null, holder: string | null, quiet = false): string {
+  // ⏱ The holder went quiet past the 90 s line (`stale_takeover_available`): a touch takes it over — said, with their name.
+  if (quiet && (why === 'held' || why === 'lost')) return ` · ${holder ?? 'Someone else'} stopped editing — tap the plan to take over`;
+  // 🔁 15 Dec 2026 (owner, Mac app: "i cannot drag the tables"): this window's turn ended and who has the plan now is not
+  // known here — away past the 90 s line, or let go in another window. A touch asks again; presence may already name
+  // someone, and then it is theirs.
+  if (why === 'lost') return holder ? ` · ${holder} is editing · their changes show here after Done` : ' · editing paused — tap the plan to go on';
   // 10 Dec 2026 (drawing PR #8958 board 6): the other person's changes wait for their Done — said in words with no pronoun.
   if (why === 'held') return ` · ${holder ?? 'Someone else'} is editing · their changes show here after Done`;
   if (why === 'elsewhere') return ' · you’re editing in another window';

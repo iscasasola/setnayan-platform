@@ -92,7 +92,9 @@ test('4 · VIEW moves nothing: no lock on open or on a touch, no ＋, a table ta
   // The view's table: the shipped open table, in the house Sheet.
   const sheet = EDITOR.slice(EDITOR.indexOf('const lookTableSheet ='), EDITOR.indexOf('const onSelectViewRef'));
   // It opens only from view; a "＋ Seat a guest" from it starts Edit and keeps it up (test 6).
-  assert.match(sheet, /lookTableUnit && stepsOn && \(planLook \|\| canEdit \|\| pendingSeat\) \? \(\s*<Sheet open onClose=\{\(\) => setLookTableKey\(null\)\}/);
+  // Re-aimed 14 Dec (lib/the-plan-chairs-take-a-tap.test.ts): `editThen` keeps the open table up while a Take off / Move
+  // / Clear asked from it waits for the lock (the same as `pendingSeat` does for an empty chair).
+  assert.match(sheet, /lookTableUnit && stepsOn && \(planLook \|\| canEdit \|\| pendingSeat \|\| editThen\) \? \(\s*<Sheet open onClose=\{\(\) => setLookTableKey\(null\)\}/);
   assert.match(sheet, /\{openTableBody\(lookTableUnit\.key, \{\s*showHub: false,\s*seatChair:/, 'the view’s table is not the shipped open table');
   // Its title is the name the table SHOWS on the plan and in the list (`nameOf`), never the raw row label — a live walk on
   // 13 Dec 2026 found the sheet saying "Table 1" for the table the plan and the list both call "Barkada".
@@ -138,9 +140,12 @@ test('6 · the gaps closed before hand-over: "N not seated ›" reads words then
   // change; from view it starts Edit with the same lock, and lands once the plan is this person's.
   const OPEN = stripComments(readFileSync(join(APP, 'seating', '_components', 'seat-open-table.tsx'), 'utf8'));
   assert.match(OPEN, /\{seatChair \? seatChair\(c\.n\) : <span className="text-ink\/60">Empty<\/span>\}/);
-  assert.match(EDITOR, /seatChair:\s*comingUnseated\.length > 0\s*\? \(n\) => \(\s*<SeatPickMenu[\s\S]{0,400}?onPick=\{\(k\) => seatFromOpenTable\(lookTableUnit\.key, n, k\)\}/);
+  assert.match(EDITOR, /seatChair:\s*comingUnseated\.length > 0\s*\? \(n\) => \(\s*<SeatGuestPick[\s\S]{0,400}?onPick=\{\(k\) => seatFromOpenTable\(lookTableUnit\.key, n, k\)\}/);
   const seat = EDITOR.slice(EDITOR.indexOf('const seatFromOpenTable = '), EDITOR.indexOf('const seatGuestHereRef = '));
-  assert.match(seat, /if \(canEdit\) return void seatGuestHere\(at\.table, guestId, at\.seat\);\s*if \(!lockTakeable\(\)\) return sayEditFirst\(\);/);
+  // Re-aimed 14 Dec (lib/the-plan-chairs-take-a-tap.test.ts): the seat-here now says its one line once it lands
+  // ("Ben → Table 3 · seat 10") — still seatGuestHere, still the lock asked first when there is none.
+  assert.match(seat, /if \(canEdit\) \{[^{}]*?return seatGuestHere\(at\.table, guestId, at\.seat, \[\], \(landed\) => void \(landed && noteSeated\(guestId, at\.table, at\.seat\)\)\);\s*\}\s*if \(!lockTakeable\(\)\) return sayEditFirst\(\);/);
   assert.match(seat, /setPendingSeat\([^)]*\);\s*setPlanLook\(false\);[\s\S]*?lock\.acquire\(\);/);
-  assert.match(EDITOR, /if \(canEdit\) \{\s*const t = tables\.find\(\(x\) => x\.table_id === pendingSeat\.tableId\);\s*setPendingSeat\(null\);\s*if \(t\) seatGuestHereRef\.current\(t, pendingSeat\.guestId, pendingSeat\.seat\);/);
+  // Re-aimed 14 Dec (lib/the-plan-chairs-take-a-tap.test.ts): the waiting seat-here says its one line once it lands.
+  assert.match(EDITOR, /if \(canEdit\) \{\s*const t = tables\.find\(\(x\) => x\.table_id === pendingSeat\.tableId\);\s*setPendingSeat\(null\);\s*if \(t\) \{\s*const \{ guestId: gid, seat \} = pendingSeat;\s*seatGuestHereRef\.current\(t, gid, seat, \[\], \(landed\) => void \(landed && noteSeated\(gid, t, seat\)\)\);/);
 });

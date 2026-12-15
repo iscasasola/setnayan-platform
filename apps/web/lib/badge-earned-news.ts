@@ -13,6 +13,7 @@
 import type { AwardItem } from './award-queue';
 import { SHOP_BADGE_KEYS, TIER_KEYS, type ShopBadgeKey } from './badge-tiers';
 import { SHELF_FAMILY, badgeArtSrc } from './shop-badge-shelf';
+import { awardPageHref } from './shop-awards';
 
 export type AwardNews = {
   /** The award's key ('verified', 'completed_bookings:tier3'). */
@@ -22,12 +23,13 @@ export type AwardNews = {
   detail: string;
   /** What to remember on Got it: everything the queue holds today, plus what was already seen. */
   keys: string[];
+  /** Where "See it" opens: this award on Your awards' dark stage (`awardPageHref`). */
+  href: string;
   /** The v84 picture to draw beside it: a tier's webp, or Verified's blue check. */
   art: { kind: 'tier'; src: string } | { kind: 'verified' };
 };
 
-export const AWARD_NEWS_DETAIL = 'Open it on Shop › Badges — it lifts out of your badge row.';
-export const AWARD_NEWS_HREF = '/vendor-dashboard/shop#badges';
+export const AWARD_NEWS_DETAIL = 'See it on Shop › Your awards — and share it.';
 
 /** Is this award one of the approved ones — Verified or a tier of the five? */
 export function isApprovedAward(item: Pick<AwardItem, 'key'>): boolean {
@@ -47,8 +49,8 @@ export function awardNews(queue: readonly AwardItem[] | null, seen: readonly str
   const top = fresh[0];
   if (!top) return null;
   const keys = [...new Set([...seen, ...approved.map((a) => a.key)])];
-  if (top.key === 'verified') return { key: top.key, sentence: 'You are Setnayan Verified', detail: AWARD_NEWS_DETAIL, keys, art: { kind: 'verified' } };
+  if (top.key === 'verified') return { key: top.key, sentence: 'You are Setnayan Verified', detail: AWARD_NEWS_DETAIL, href: awardPageHref('verified'), keys, art: { kind: 'verified' } };
   const [badge, tier] = top.key.split(':') as [ShopBadgeKey, string];
   const ti = TIER_KEYS.indexOf(tier as (typeof TIER_KEYS)[number]) + 1;
-  return { key: top.key, sentence: `Earned: ${top.title}`, detail: AWARD_NEWS_DETAIL, keys, art: { kind: 'tier', src: badgeArtSrc(SHELF_FAMILY[badge], ti) } };
+  return { key: top.key, sentence: `Earned: ${top.title}`, detail: AWARD_NEWS_DETAIL, href: awardPageHref(badge, ti), keys, art: { kind: 'tier', src: badgeArtSrc(SHELF_FAMILY[badge], ti) } };
 }

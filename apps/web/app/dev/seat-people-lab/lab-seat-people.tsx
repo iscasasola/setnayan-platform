@@ -62,7 +62,7 @@ export function LabSeatPeople() {
   const [line, setLine] = useState<string | null>(null);
   const units: SeatListUnit[] = TABLES.map((t) => {
     const here = guests.filter((g) => g.table === t.key);
-    const seats = Array.from({ length: t.capacity }, (_, seat) => ({ tableId: t.key, seat, guest: here[seat] ?? null }));
+    const seats = Array.from({ length: t.capacity }, (_, seat) => ({ tableId: t.key, seat, n: seat + 1, guest: here[seat] ?? null }));
     return { key: t.key, label: t.label, capacity: t.capacity, seated: here.length, seats };
   });
   const unseated = guests.filter((g) => !g.table);

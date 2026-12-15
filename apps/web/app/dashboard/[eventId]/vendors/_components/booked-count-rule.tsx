@@ -149,7 +149,9 @@ function CountRuleSheet({
     run(async () => {
       setError(null);
       const args = { eventId, serviceId: service.id, mode, keys: mode === 'all' ? keys.filter((k) => k.startsWith('p:')) : keys };
-      const res = standIn.saveRule ? await standIn.saveRule(args) : await saveCountRule(args);
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+      const unheard = () => ({ ok: false as const, error: 'We couldn’t reach Setnayan — nothing changed. Check your connection and try again.' });
+      const res = standIn.saveRule ? await standIn.saveRule(args).catch(unheard) : await saveCountRule(args).catch(unheard);
       if (res.ok) onSaved(rule);
       else setError(res.error);
     });

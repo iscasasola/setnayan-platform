@@ -45,8 +45,13 @@ export function PendingLockProposals({
       const fd = new FormData();
       fd.set('event_id', eventId);
       fd.set('vendor_id', p.eventVendorId);
-      const res = await finalizeVendor(fd);
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+      const res = await finalizeVendor(fd).catch(() => null);
       setBusyId(null);
+      if (!res) {
+        setNote(`Couldn't reach Setnayan to book ${p.vendorName} — nothing changed. Check your connection and try again.`);
+        return;
+      }
       if (res.status === 'ok' || res.status === 'already_locked') {
         setItems((prev) => prev.filter((x) => x.id !== p.id));
       } else if (res.status === 'lock_requested') {
@@ -78,8 +83,13 @@ export function PendingLockProposals({
       const fd = new FormData();
       fd.set('event_id', eventId);
       fd.set('proposal_id', String(p.id));
-      await dismissVendorLockProposal(fd);
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+      const res = await dismissVendorLockProposal(fd).catch(() => null);
       setBusyId(null);
+      if (!res) {
+        setNote(`Couldn't reach Setnayan to dismiss ${p.vendorName} — nothing changed. Check your connection and try again.`);
+        return;
+      }
       setItems((prev) => prev.filter((x) => x.id !== p.id));
     });
   }

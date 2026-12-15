@@ -3,7 +3,7 @@
  * still detect the dates, so they are albumed together?"*; one album per event: the owner confirmed shower and wedding
  * photos are one album).
  *
- *   · Every photo sits under the Manila calendar day it was TAKEN (`takenAt`, migration 20271386614890; a camera's shot
+ *   · Every photo sits under the Manila calendar day it was TAKEN (`takenAt`, migration 20271387197855; a camera's shot
  *     is its shutter, a hand-added file its own EXIF / lastModified date).
  *   · Days run EARLIEST FIRST, so what was taken before the event day (preparations, the shower, the older photos the
  *     host added) comes first. Inside a day, earliest first too, so the day reads in order.

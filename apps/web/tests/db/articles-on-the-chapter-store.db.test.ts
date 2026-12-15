@@ -185,11 +185,13 @@ test('4b · a HIDDEN profile with no posting name stays private — articles do 
   assert.equal(nowSees, 1);
 });
 
-test('5 · replies: one level, to live articles only, and the writer owns only the words', async () => {
+test('5 · replies: to live articles only, threaded by one parent column, and the writer owns only the words', async () => {
   await asOwner();
   const cols = (await db.query<{ c: string }>(
     `SELECT column_name AS c FROM information_schema.columns WHERE table_schema='public' AND table_name='creator_chapter_replies'`)).rows.map((r) => r.c);
-  assert.ok(!cols.some((c) => /parent/.test(c)), 'no parent column — a reply cannot answer a reply');
+  // Stage 2 (owner "approve all", 5 Dec 2026 drawing): a reply may answer a reply — through parent_reply_id alone
+  // (same post, never changed after; held by tests/db/articles-threads-and-votes.db.test.ts).
+  assert.deepEqual(cols.filter((c) => /parent/.test(c)), ['parent_reply_id'], 'one parent column, and only one');
 
   const art = await postAs(person, 'Reply here');
   await asUser(supplier);

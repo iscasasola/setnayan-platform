@@ -1,139 +1,56 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useContext, useId, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
-import { ChevronRight, Gift, Lock, Plus } from 'lucide-react';
-import { followLines, goalWords } from '@/lib/supplier-store';
-import { ArrangeEdit } from '@/app/vendor-dashboard/shop/store/_components/store-client';
+import { ChevronRight, Gift, Share, X } from 'lucide-react';
+import { ActionButton, actionButtonClass } from '@/components/action-button';
+import { SaveFileLink } from '@/app/_components/save-file-link';
+import { InSheet } from '@/app/_components/sheet';
+import { useRiseClose } from '@/app/_components/rise/rise-screen';
 import { ShopDoorScreen } from '@/app/vendor-dashboard/_components/shop-door-screen';
-import { ProgressRing } from '@/app/_components/progress-ring';
-import { BadgeFullscreen } from '@/app/_components/award/badge-fullscreen';
-import { VerifiedFullscreen } from '@/app/_components/award/verified-fullscreen';
-import { LockedTile } from '@/app/_components/award/locked-tile';
-import { BADGE_ART_H, BADGE_ART_W, awardedOnWords, badgeArtFit, shelfLines, type ShelfTile } from '@/lib/shop-badge-shelf';
+import { layerHolder } from '@/lib/use-back-closes';
+import { routes } from '@/lib/routes';
+import { formatCount } from '@/lib/format-number';
+import { BADGE_ART_H, BADGE_ART_W, badgeArtFit, type ShelfTile } from '@/lib/shop-badge-shelf';
 import { verifiedV84Svg } from '@/lib/verified-v84-art';
-import { RING_COLOUR, RING_EASE, RING_MS, ringDelay } from '@/lib/badge-ring';
+import { SHARE_LATER, awardShareHref, awardStage, sealArtHref, type AwardArt, type AwardId, type AwardsModel, type AwardStage } from '@/lib/shop-awards';
+import s from './awards.module.css';
 
 /**
- * 🏅 SHOP › BADGES — the APPROVED badges only (owner 15 Nov, DECISION_LOG "THE BADGES IN THE APPROVED PROTOTYPE ARE THE
- * ONLY BADGES"; owner 17 Nov on live: *"old pop ups of badges"*). ONE row: Setnayan Verified (the v84 blue check) and
- * the five tiered badges in the v84 art (`public/badges/v84/*.webp`, lazy, fixed size — no JS cost), completed far left,
- * then in progress (the closest saying "N to go"), then not counted / unread (`shopBadgeShelf`, lib/shop-badge-shelf.ts).
+ * 🏆 THE AWARD PIECES (owner 14 Dec 2026: *"Dark stage, build the awards now"*; drawing
+ * `build-sessions/2026-12-14-awards/awards.html`, frames 1–4).
  *
- * Tap a badge:
- *   · EARNED tiered badge → the award kit's `BadgeFullscreen` (v84 `bzOpen`: it lifts out of the row, flies to the
- *     middle, lands with a burst and its tap show, floats and turns). Its caption carries what the old sheet said —
- *     Now · how far to the next tier · Next goal · the reward lines · what it counts (`shelfLines`);
- *   · Setnayan Verified, earned → the kit's `VerifiedFullscreen` (v86 `.vfz`);
- *   · not earned yet / not counted / unread → it RISES (the one `ShopDoorScreen` — a right panel from 701px) with the LOCKED look (`LockedTile`:
- *     the real art under a small lock at its edge, what it takes — owner 18 Nov) and the same lines, the reward box and its door.
+ *   · `FittedArt` — a v84 picture placed by its MEASURED art box (`badgeArtFit`, owner 18 Nov): the drawn badge fills
+ *     its square, centred;
+ *   · `AwardArtView` — any award's approved art, LIT when earned, UNLIT when not (the same file under one filter —
+ *     `awards.module.css` `.unlit`); `BadgeArt` is the same for a shelf tile (the Toolkit's badge rows);
+ *   · `AwardStageScreen` — THE ONE VIEW a tapped award opens, badge or seal, on the DARK stage (the dark set on one
+ *     element, `.sn-dark-scope`). It replaces the three the badge row used to open (the award kit's badge full screen,
+ *     the Verified full screen and the risen locked sheet — the couples' shop page keeps the kit's full screens).
+ *     The big art starts unlit and lights up over Rise (700 ms) on Settle — opacity and scale only; Reduce Motion
+ *     opens it already lit. Then: tier + name · what was achieved · one sentence · "It gave you · <date>" · the row
+ *     of all tiers (a seal: the five seals) · Share. A tier not reached: big and unlit, what it takes, the progress,
+ *     what it gives, and no Share ("You can share it once you earn it.").
  *
- * 🏅 EVERY BADGE SITS IN ITS PROGRESS RING (owner 8 Nov): the shipped `ProgressRing`, drawn in once when seen.
- * 🔒 lib/shop-badge-shelf.test.ts · shop/the-shop-tab-is-v113.test.ts · performance/your-badges-are-on-the-page.test.ts
+ * The stage opens through the ONE Shop door (`ShopDoorScreen`): risen full screen on a phone, the 440 right panel from
+ * 701. 🔒 lib/shop-awards.test.ts · lib/shop-badge-shelf.test.ts (5, 7, 8) · lib/card-locked-medals.test.ts (5)
  */
-export function ShopBadgeRow({
-  tiles,
-  shopName = 'Your shop',
-  seeAllHref,
-  addHref,
+
+/** A v84 picture placed by its measured art box: the drawn badge fills a `box` square, centred both ways. */
+export function FittedArt({
+  src,
+  box,
+  style,
+  className,
+  ...rest
 }: {
-  tiles: ShelfTile[] | null;
-  shopName?: string;
-  /** 🛍 The Store remaster (owner 23 Nov 2026, drawing v12): "See all" → the Badges page; the row then shows the badges
-   *  the shop chose, any number, in its order (the caller picks them, `followedBadges`) with "N to go" · "<Tier> next"
-   *  under each, and the head's "Edit" opens "Arrange Badges" (reorder · remove). */
-  seeAllHref?: string;
-  /** The [+] tile at the row's end → the Store's Badges shelf ("Add a badge"). */
-  addHref?: string;
+  src: string;
+  box: number;
+  style?: CSSProperties;
+  className?: string;
+  loading?: 'lazy';
+  'data-badge-img'?: string;
 }) {
-  const [open, setOpen] = useState<{ tile: ShelfTile; from: HTMLElement | null } | null>(null);
-  const close = () => setOpen(null);
-  return (
-    <section aria-labelledby="shop-badges-h" data-shop-badges="" data-tour="shop-badges" className="scroll-mt-24" id="badges">
-      <div className="flex items-center justify-between gap-3 px-4 pb-2 pt-5">
-        <span className="flex items-center gap-2">
-          <h2 id="shop-badges-h" className="home-k2 !my-0">
-            Badges
-          </h2>
-          {seeAllHref && tiles ? (
-            <span className="rounded-full bg-[color:var(--surface-soft)] px-2 py-0.5 text-sn-sm font-semibold text-[color:var(--m-slate-2)]" aria-label={`${tiles.length} on your Shop`} data-shop-badges-count="">
-              {tiles.length}
-            </span>
-          ) : null}
-        </span>
-        {seeAllHref ? (
-          <span className="flex items-center gap-4">
-            <Link href={seeAllHref} className="sn-press inline-flex min-h-11 items-center gap-0.5 text-sn-base font-semibold text-[rgb(var(--color-link))]" data-shop-badges-all="">
-              See all
-              <ChevronRight aria-hidden className="h-4 w-4" strokeWidth={2} />
-            </Link>
-            {tiles ? (
-              <ArrangeEdit
-                row="badges"
-                items={tiles.map((t) => ({ key: t.key, title: t.title, sub: goalWords(t) ?? t.sub, art: <BadgeArt tile={t} size={44} /> }))}
-              />
-            ) : null}
-          </span>
-        ) : (
-          <span className="text-xs text-ink/70">Tap a badge to see how it&rsquo;s earned</span>
-        )}
-      </div>
-      {tiles === null ? (
-        <p role="status" className="px-4 text-[13.5px] text-ink/70" data-shop-badges-unread="">
-          Couldn&rsquo;t load your badges just now.
-        </p>
-      ) : (
-        <ul className="sn-glide-x flex snap-x gap-2 overflow-x-auto px-4 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-badge-row="">
-          {tiles.map((t, i) => (
-            <li key={t.key} className="flex-none snap-start">
-              <button
-                type="button"
-                onClick={(e) => setOpen({ tile: t, from: e.currentTarget.querySelector<HTMLElement>('[data-badge-art]') })}
-                className="flex w-[96px] flex-col items-center gap-1 rounded-2xl px-1 pb-1 pt-1 text-center focus-visible:outline-2"
-                data-badge-tile={t.key}
-                data-badge-state={t.state}
-                data-badge-goal={t.goal ? '' : undefined}
-                aria-label={`${t.title} · ${t.sub}`}
-              >
-                <BadgeRing tile={t} i={i}>
-                  <BadgeArt tile={t} size={60} />
-                </BadgeRing>
-                <b className="line-clamp-2 text-[12.5px] font-semibold leading-tight text-ink">{t.title}</b>
-                {seeAllHref ? (
-                  <FollowLines tile={t} />
-                ) : (
-                  <small className={`text-xs leading-tight ${t.goal ? 'font-semibold text-[color:var(--m-orange-deep)]' : 'text-ink/70'}`}>{t.sub}</small>
-                )}
-              </button>
-            </li>
-          ))}
-          {addHref ? (
-            <li className="flex-none snap-start">
-              <Link
-                href={addHref}
-                className="sn-press flex w-[96px] flex-col items-center gap-1 rounded-2xl px-1 pb-1 pt-1 text-center"
-                data-shop-badges-add=""
-              >
-                <span aria-hidden className="grid h-[68px] w-[68px] place-items-center rounded-full border-2 border-dashed border-[color:var(--m-line)] text-[color:var(--m-slate-2)]">
-                  <Plus className="h-6 w-6" strokeWidth={1.8} />
-                </span>
-                <b className="text-sn-sm font-semibold leading-tight text-ink">Add a badge</b>
-              </Link>
-            </li>
-          ) : null}
-        </ul>
-      )}
-      {open ? <BadgeOpen tile={open.tile} from={open.from} shopName={shopName} onClose={close} /> : null}
-    </section>
-  );
-}
-
-/**
- * 📐 A v84 picture placed by its MEASURED art box (`badgeArtFit`, owner 18 Nov: *"the badges are small and not centered
- * properly"*): the drawn badge — not the 300 × 286 canvas around it — fills a `box` square, centred both ways. The
- * canvas's empty margin and the soft shadow under the badge spill outside the square, unseen.
- */
-export function FittedArt({ src, box, style, ...rest }: { src: string; box: number; style?: CSSProperties; loading?: 'lazy'; 'data-badge-img'?: string }) {
   const fit = badgeArtFit(src, box);
   return (
     <span className="relative block" style={{ width: box, height: box }} data-badge-art-box="">
@@ -144,6 +61,7 @@ export function FittedArt({ src, box, style, ...rest }: { src: string; box: numb
         height={BADGE_ART_H}
         decoding="async"
         alt=""
+        className={className}
         style={
           fit
             ? { position: 'absolute', left: fit.left, top: fit.top, width: fit.width, maxWidth: 'none', height: 'auto', ...style }
@@ -155,190 +73,182 @@ export function FittedArt({ src, box, style, ...rest }: { src: string; box: numb
   );
 }
 
-/** The lock's own size (px): small enough to sit on the ring's edge, never on the badge. */
-const LOCK_PX = 22;
-
-/**
- * 🔓 A LOCKED BADGE SHOWS ITS REAL ART (owner 18 Nov: *"we still want to see how they look like. or it will always
- * stay a mystery until someone unlocks it?"*) — full colour, never grey, so the supplier sees what they are working
- * toward. What says "not yet" is the small lock on the ring and the "5 to go" / "Not yet" line under it. ONE knob for
- * the row and the risen look: `--sn-locked-art-opacity` (1 unless set; 0.85 is the softer option shown to the owner).
- */
-export const LOCKED_ART_OPACITY = 'var(--sn-locked-art-opacity, 1)';
-
-/** The v84 picture: the tier reached, or Bronze in its own colours under a small lock before it; Verified is the blue check. */
-export function BadgeArt({ tile, size }: { tile: ShelfTile; size: number }) {
-  const earned = tile.state === 'earned';
-  const look = earned ? undefined : { opacity: LOCKED_ART_OPACITY };
-  // ONE visual size for every badge: the Verified check's (0.9 of the slot), so no badge reads smaller than another.
-  const art = Math.round(size * 0.9);
-  // The lock sits ON THE RING at its lower right (45°), small, never over the badge's face.
-  const lockAt = Math.round(size / 2 + size * 0.45 - LOCK_PX / 2);
-  return (
-    <span className="relative inline-grid place-items-center" style={{ width: size, height: size }} data-badge-art="">
-      {tile.src ? (
-        <FittedArt src={tile.src} box={art} loading="lazy" style={look} data-badge-img={tile.key} />
-      ) : (
-        <span
-          className="inline-grid"
-          style={{ width: art, height: art, ...look }}
-          // trusted: the approved v84 art from a constant (lib/verified-v84-art.ts), never user text
-          dangerouslySetInnerHTML={{ __html: verifiedV84Svg({ uid: 'row-vr', size: art, word: false }) }}
-        />
-      )}
-      {earned ? null : (
-        <span
-          className="absolute grid place-items-center rounded-full bg-[color:var(--m-paper)] text-ink/70 shadow"
-          style={{ left: lockAt, top: lockAt, width: LOCK_PX, height: LOCK_PX }}
-          aria-hidden
-          data-badge-lock=""
-        >
-          <Lock className="h-3 w-3" strokeWidth={2.25} />
-        </span>
-      )}
-    </span>
-  );
-}
-
-/** The ring around one badge — empty until it scrolls into view, then drawn in once (staggered by its place in the row). */
-export function BadgeRing({ tile, i, children }: { tile: ShelfTile; i: number; children: ReactNode }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const [seen, setSeen] = useState(false);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || typeof IntersectionObserver === 'undefined') {
-      setSeen(true);
-      return;
-    }
-    const io = new IntersectionObserver(
-      (es) => {
-        if (es.some((e) => e.isIntersecting)) {
-          setSeen(true);
-          io.disconnect();
-        }
-      },
-      { threshold: 0.4 },
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
-  const colour = RING_COLOUR[tile.ring];
-  const pct = tile.state === 'unread' || tile.state === 'not_counted' ? 0 : tile.pct;
-  return (
-    <span ref={ref} className="inline-flex" data-badge-ring={tile.ring} data-badge-ring-pct={pct}>
-      <ProgressRing
-        key={seen ? 'seen' : 'unseen'}
-        pct={seen ? pct : 0}
-        size={84}
-        stroke={7}
-        color={colour}
-        trackColor={`color-mix(in srgb, ${colour} 16%, transparent)`}
-        sweep={seen ? { delayMs: ringDelay(i), durationMs: RING_MS, easing: RING_EASE } : undefined}
-      >
-        {children}
-      </ProgressRing>
-    </span>
-  );
-}
-
-/** What a tap opens: the award full screen when earned, the locked look risen otherwise. */
-function BadgeOpen({ tile, from, shopName, onClose }: { tile: ShelfTile; from: HTMLElement | null; shopName: string; onClose: () => void }) {
-  const awardedOn = awardedOnWords(tile.awardedAt) ?? undefined;
-  if (tile.state === 'earned' && tile.key === 'verified') {
-    return <VerifiedFullscreen art={verifiedV84Svg({ uid: 'vfz-vr', size: 150, word: true })} shopName={shopName} awardedOn={awardedOn} onClose={onClose} />;
-  }
-  if (tile.state === 'earned' && tile.family && tile.tier && tile.tierName && tile.src) {
+/** Any award's approved art in a `box` square: lit, or the same art unlit. */
+export function AwardArtView({ art, box, lit, uid }: { art: AwardArt; box: number; lit: boolean; uid: string }) {
+  const look = lit ? undefined : s.unlit;
+  if (art.kind === 'tier') return <FittedArt src={art.src} box={box} loading="lazy" className={look} data-badge-img={`${art.family}-${art.tier}`} />;
+  if (art.kind === 'verified') {
     return (
-      <BadgeFullscreen
-        art={
-          // eslint-disable-next-line @next/next/no-img-element -- the same static v84 picture the row drew, at full size
-          <img src={tile.src} width={BADGE_ART_W} height={BADGE_ART_H} alt="" decoding="async" style={{ width: '100%', height: 'auto' }} data-badge-full={tile.key} />
-        }
-        tier={{ index: tile.tier, name: tile.tierName }}
-        title={tile.title}
-        family={tile.family}
-        lines={shelfLines(tile)}
-        shopName={shopName}
-        awardedOn={awardedOn}
-        origin={from}
-        onClose={onClose}
+      <span
+        className={`block ${look ?? ''}`}
+        style={{ width: box, height: box }}
+        // trusted: the approved v84 art from a constant (lib/verified-v84-art.ts), never user text
+        dangerouslySetInnerHTML={{ __html: verifiedV84Svg({ uid: `aw-${uid}`, size: box, word: box > 40 }) }}
+        data-award-art="verified"
       />
     );
   }
-  return <BadgeSheet tile={tile} onClose={onClose} />;
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- the v84 seal art, served once and cached; next/image adds JS for nothing
+    <img
+      src={sealArtHref(art.seal, art.year)}
+      width={box}
+      height={box}
+      alt=""
+      loading="lazy"
+      decoding="async"
+      className={`block object-contain ${look ?? ''}`}
+      style={{ width: box, height: box }}
+      data-award-art={art.seal}
+    />
+  );
 }
 
-/** Not earned yet (or not counted / unread): the locked look (real art, small lock), risen, with every line the old sheet carried. */
-function BadgeSheet({ tile, onClose }: { tile: ShelfTile; onClose: () => void }) {
-  const hid = useId();
-  const reward = tile.reward;
-  const what = tile.key === 'verified' ? 'Verified' : 'Badge';
-  const takes = tile.state === 'unread' ? 'Couldn’t read this count just now.' : (tile.next ?? tile.how);
+/** A shelf tile's picture (the Toolkit's badge rows): the tier reached, or Bronze unlit before it; Verified is the blue check. */
+export function BadgeArt({ tile, size }: { tile: ShelfTile; size: number }) {
+  const earned = tile.state === 'earned';
+  // ONE visual size for every badge: the Verified check's (0.9 of the slot), so no badge reads smaller than another.
+  const box = Math.round(size * 0.9);
+  const art: AwardArt = tile.src && tile.family ? { kind: 'tier', family: tile.family, tier: tile.tier ?? 1, src: tile.src } : { kind: 'verified' };
   return (
-    <ShopDoorScreen labelledById={hid} onClose={onClose} data={`badge-${tile.key}`}>
-      <div className="space-y-4 px-4 pb-6 pt-2" data-badge-sheet={tile.key}>
-        <h2 id={hid} className="sr-only">
-          {tile.title}
-        </h2>
-        <LockedTile art={<BadgeArtLarge tile={tile} />} group={what} name={tile.title} how={tile.state === 'not_counted' ? `${tile.sub} · ${takes}` : takes} />
-        {/* What it counts — once: when the locked tile already says it (Verified, or no next goal), it is not repeated. */}
-        {takes !== tile.how ? <p className="text-[13.5px] text-ink/70" data-badge-how="">{tile.how}</p> : null}
-        {tile.now ? (
-          <div>
-            <div className="flex items-baseline justify-between gap-3">
-              <p className="text-[17px] font-semibold leading-snug text-ink" data-badge-now="">
-                {tile.now}
-              </p>
-              {tile.progress ? <span className="text-xs tabular-nums text-ink/70">{tile.pct}%</span> : null}
-            </div>
-            {tile.progress ? (
-              <div className="mt-2 h-2 overflow-hidden rounded-full bg-ink/[0.06]" aria-hidden>
-                <span className="block h-full rounded-full" style={{ width: `${tile.pct}%`, background: 'var(--m-orange)' }} />
-              </div>
-            ) : null}
-            {tile.next ? (
-              <p className="mt-2 text-[13.5px] text-ink/75" data-badge-goal-line="">
-                {tile.next}
-              </p>
-            ) : null}
-          </div>
-        ) : null}
-        {reward.next || reward.gave ? (
-          <div className="space-y-1 rounded-2xl p-3" style={{ background: 'var(--m-orange-4)' }} data-badge-reward="">
-            <p className="flex items-center gap-1.5 text-[13px] font-semibold" style={{ color: 'var(--m-orange-deep)' }}>
-              <Gift aria-hidden className="h-4 w-4" strokeWidth={1.75} />
-              Reward
-            </p>
-            {reward.next ? <p className="text-[13.5px] text-ink/80">{reward.next}</p> : null}
-            {reward.gave ? <p className="text-[13px] text-ink/70">{reward.gave}</p> : null}
-          </div>
-        ) : null}
-        {tile.door ? (
-          <Link href={tile.door.href} className="button-secondary inline-flex" onClick={onClose}>
-            {tile.door.label}
-          </Link>
-        ) : null}
-      </div>
+    <span className="relative inline-grid place-items-center" style={{ width: size, height: size }} data-badge-art="" data-badge-lit={earned ? '' : undefined}>
+      <AwardArtView art={art} box={box} lit={earned} uid={`row-${tile.key}`} />
+    </span>
+  );
+}
+
+/** Which award the stage shows: an id, and for a badge the tier (null = the one reached, else Bronze). */
+export type AwardAt = { id: AwardId; tier: number | null };
+
+/** The one view a tapped award opens — the dark stage, through the Shop door. */
+export function AwardStageScreen({ model, at: first, shopName, onClose, onMove }: { model: AwardsModel; at: AwardAt; shopName: string; onClose: () => void; onMove?: (at: AwardAt) => void }) {
+  const [at, setAt] = useState<AwardAt>(first);
+  const stage = awardStage(model, at.id, at.tier);
+  if (!stage) return null;
+  const move = (next: AwardAt) => {
+    setAt(next);
+    onMove?.(next);
+  };
+  return (
+    <ShopDoorScreen bare={stage.title} onClose={onClose} data="award-stage" fill>
+      <StageBody stage={stage} shopName={shopName} onClose={onClose} onMove={move} />
     </ShopDoorScreen>
   );
 }
 
-/** The risen locked look's picture: the same measured fit as the row, 84 px inside the tile's 96 px art slot (clear of the label under it). */
-function BadgeArtLarge({ tile }: { tile: ShelfTile }) {
-  if (tile.src) return <FittedArt src={tile.src} box={84} loading="lazy" />;
-  // trusted: the approved v84 art from a constant, never user text
-  return <span dangerouslySetInnerHTML={{ __html: verifiedV84Svg({ uid: 'sheet-vr', size: 96, word: true }) }} />;
+function StageBody({ stage, shopName, onClose, onMove }: { stage: AwardStage; shopName: string; onClose: () => void; onMove: (at: AwardAt) => void }) {
+  const hid = useId();
+  const riseClose = useRiseClose();
+  // On a phone the ✕ steps out as the rise's own close. In the 701+ panel the Sheet draws its own ✕ (one ✕, never two);
+  // outside both (a lab), it goes back through the layer's entry.
+  const inPanel = useContext(InSheet) && riseClose === null;
+  const close = riseClose ?? (() => (layerHolder(window.history.state) ? window.history.back() : onClose()));
+  const key = `${stage.id}-${stage.tier ?? 0}`;
+  return (
+    <div className={`${s.stage} sn-dark-scope flex min-h-full flex-1 flex-col overflow-y-auto bg-cream pb-[max(env(safe-area-inset-bottom),16px)] pt-[env(safe-area-inset-top)] text-ink`} data-award-stage={stage.id} data-award-lit={stage.lit ? '' : undefined} aria-labelledby={hid} role="region">
+      <div className="flex h-14 items-center px-2">{inPanel ? null : <ActionButton tone="neutral" iconOnly icon={X} label="Close" onClick={close} />}</div>
+      <div className="px-6 pt-1 text-center">
+        <BigArt key={key} art={stage.art} lit={stage.lit} uid={key} />
+        <div key={`w-${key}`} className={stage.lit ? s.words : undefined}>
+          <p className="mt-5 text-sn-sm font-bold uppercase tracking-[0.09em] text-[rgb(var(--color-ink-3))]" data-award-eyebrow="">
+            {stage.eyebrow}
+          </p>
+          <h2 id={hid} className="mt-1.5 text-sn-title font-extrabold leading-tight text-ink">
+            {stage.title}
+          </h2>
+          <p className="mt-2 text-sn-lg font-semibold text-[rgb(var(--color-ink-2))]" data-award-line="">
+            {stage.line}
+          </p>
+        </div>
+        {stage.progress ? <Progress p={stage.progress} /> : null}
+        <p className="mx-auto mt-2.5 max-w-xs text-sn-base leading-snug text-[rgb(var(--color-ink-3))]">{stage.sentence}</p>
+      </div>
+      {stage.reward ? (
+        <div className="mx-4 mt-5 flex items-center gap-3 border-y border-ink/15 py-3.5" data-award-reward="">
+          <Gift aria-hidden className="h-5 w-5 flex-none text-[rgb(var(--color-ink-3))]" strokeWidth={1.9} />
+          <span className="min-w-0 flex-1">
+            <small className="block text-sn-md text-[rgb(var(--color-ink-3))]">{stage.reward.label}</small>
+            <b className="block text-sn-lg font-bold leading-tight">{stage.reward.value}</b>
+          </span>
+          {stage.lit ? (
+            <Link href={`${routes.vendorDashboard.shop.promote()}#gifts`} className="sn-press inline-flex min-h-11 items-center gap-0.5 text-sn-base font-semibold text-[rgb(var(--color-link))]" data-award-gifts="">
+              Your gifts
+              <ChevronRight aria-hidden className="h-4 w-4" strokeWidth={2} />
+            </Link>
+          ) : null}
+        </div>
+      ) : null}
+      <div className="pt-5">
+        <p className="px-4 pb-3 text-sn-sm font-bold uppercase tracking-[0.09em] text-[rgb(var(--color-ink-3))]">{stage.row.label}</p>
+        <ol className="flex gap-1 overflow-x-auto overscroll-x-contain px-3 [scrollbar-width:none]" data-award-row="">
+          {stage.row.items.map((t) => (
+            <li key={`${t.id}-${t.tier ?? 0}`} className="flex-none">
+              <button
+                type="button"
+                onClick={() => onMove({ id: t.id, tier: t.tier })}
+                aria-current={t.selected ? 'true' : undefined}
+                className={`sn-press relative flex w-20 flex-col items-center rounded-lg px-0.5 pb-2.5 pt-2 text-center ${t.selected ? s.picked : ''}`}
+                data-award-row-item={t.tier ?? t.id}
+              >
+                <AwardArtView art={t.art} box={56} lit={t.lit} uid={`row-${t.id}-${t.tier ?? 0}`} />
+                <b className={`mt-1.5 text-sn-md leading-tight ${t.selected ? 'font-bold text-ink' : t.lit ? 'font-semibold text-ink' : 'font-medium text-[rgb(var(--color-ink-3))]'}`}>{t.name}</b>
+                <small className="mt-0.5 text-sn-sm tabular-nums leading-tight text-[rgb(var(--color-ink-3))]">{t.req}</small>
+                {t.next ? <em className="mt-0.5 text-sn-2xs font-bold uppercase not-italic tracking-[0.06em] text-[rgb(var(--color-mulberry-700))]">Next</em> : null}
+              </button>
+            </li>
+          ))}
+        </ol>
+      </div>
+      <div className="mt-auto px-4 pt-4">
+        {stage.share ? (
+          <SaveFileLink href={awardShareHref(stage.id, stage.kind === 'badge' ? stage.tier : null)} filename={`setnayan-${stage.id}${stage.tier ? `-${stage.tier}` : ''}.png`} className={actionButtonClass('brand', { main: true, extra: 'w-full' })} data-award-share="" aria-label={`Share ${stage.eyebrow} ${stage.title} from ${shopName}`}>
+            <Share aria-hidden strokeWidth={1.9} />
+            <span className="lbl">Share</span>
+          </SaveFileLink>
+        ) : (
+          <p className="py-3 text-center text-sn-base text-[rgb(var(--color-ink-3))]" data-award-share-later="">
+            {SHARE_LATER}
+          </p>
+        )}
+      </div>
+    </div>
+  );
 }
 
-/** Under a followed badge on the Shop: "60 to go" (the goal, in the orange that marks it) · "Bronze next". */
-function FollowLines({ tile }: { tile: ShelfTile }) {
-  const l = followLines(tile);
+/** The big art: its own glow behind, the unlit copy, the lit copy over it — the lit copy fades in on Rise. */
+function BigArt({ art, lit, uid }: { art: AwardArt; lit: boolean; uid: string }) {
+  const BOX = 208;
+  // The reveal plays from the first frame, once per award opened (the stage keys BigArt by award and tier) — never a lit
+  // frame before it. With Reduce Motion the CSS drops it and the award is simply lit.
   return (
-    <>
-      <small className="text-sn-sm font-semibold leading-tight text-[color:var(--m-orange-deep)]" data-badge-to-go="">
-        {l.toGo}
-      </small>
-      {l.next ? <small className="text-sn-xs leading-tight text-[color:var(--m-slate-2)]">{l.next}</small> : null}
-    </>
+    <span className={`${s.big} ${lit ? s.play : ''}`} style={{ width: BOX, height: BOX }} data-lit={lit ? 'true' : 'false'} data-award-big="">
+      <span className={`${s.layer} ${s.glow}`} aria-hidden>
+        <AwardArtView art={art} box={BOX} lit uid={`${uid}-g`} />
+      </span>
+      <span className={s.layer} aria-hidden>
+        <AwardArtView art={art} box={BOX} lit={false} uid={`${uid}-u`} />
+      </span>
+      <span className={`${s.layer} ${s.lit}`}>
+        <AwardArtView art={art} box={BOX} lit uid={`${uid}-l`} />
+      </span>
+    </span>
+  );
+}
+
+/** "12 to go" · "38 of 50" over the bar (scale only — the bar is the accent). */
+export function Progress({ p }: { p: { have: number; need: number; toGo: string } }) {
+  const f = p.need > 0 ? Math.max(0, Math.min(1, p.have / p.need)) : 0;
+  return (
+    <div className="mx-auto mt-3.5 max-w-[16rem] text-left" data-award-progress="">
+      <div className={s.bar} aria-hidden>
+        <i style={{ transform: `scaleX(${f})` }} />
+      </div>
+      <p className="mt-1.5 flex items-baseline justify-between text-sn-base">
+        <b className="font-bold text-[rgb(var(--color-mulberry-700))]">{p.toGo}</b>
+        <span className="tabular-nums text-[rgb(var(--color-ink-3))]">
+          {formatCount(p.have)} of {formatCount(p.need)}
+        </span>
+      </p>
+    </div>
   );
 }

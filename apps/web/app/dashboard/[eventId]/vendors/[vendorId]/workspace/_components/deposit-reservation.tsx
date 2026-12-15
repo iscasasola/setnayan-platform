@@ -207,10 +207,14 @@ export function DepositReservation({
     form.set('event_id', eventId);
     form.set('vendor_id', vendorId);
     startTransition(async () => {
-      const result = await save.run(() => recordDeposit(form), {
-        steps: ['Recording the payment'],
-        hint: 'Saving',
-      });
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+      // (`save.run` rethrows after hiding its loader).
+      const result = await save
+        .run(() => recordDeposit(form), {
+          steps: ['Recording the payment'],
+          hint: 'Saving',
+        })
+        .catch(() => ({ status: 'error' as const, message: 'We couldn’t confirm the payment was recorded. Check the payments here before recording it again.' }));
       if (result.status === 'ok') {
         setOpen(false);
       } else if (result.status === 'not_signed_in') {
@@ -604,10 +608,14 @@ function LaterInstallment({
     form.set('event_id', eventId);
     form.set('vendor_id', vendorId);
     startTransition(async () => {
-      const result = await save.run(() => logScheduledPayment(form), {
-        steps: ['Recording the payment'],
-        hint: 'Saving',
-      });
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+      // (`save.run` rethrows after hiding its loader).
+      const result = await save
+        .run(() => logScheduledPayment(form), {
+          steps: ['Recording the payment'],
+          hint: 'Saving',
+        })
+        .catch(() => ({ status: 'error' as const, message: 'We couldn’t confirm the payment was recorded. Check the payments here before recording it again.' }));
       if (result.status === 'ok') setOpen(false);
       else setErrorMsg(result.message);
     });

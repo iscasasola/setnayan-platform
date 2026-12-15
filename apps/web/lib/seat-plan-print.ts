@@ -30,6 +30,7 @@ import {
   type SeatAssignmentRow,
   type TableShapeHint,
 } from '@/lib/seating';
+import { storedPoseM, unitChairs } from '@/lib/seat-plan-engine/chair-order';
 
 export type SeatPlanPrintGuest = {
   guest_id: string;
@@ -56,6 +57,8 @@ export type SeatPlanPrintUnit = {
   roster: Array<string | null>;
   /** True for the couple's sweetheart — drawn, never counted as a guest table. */
   sweetheart: boolean;
+  /** The lead table's shape (a serpentine's chairs print as one walk across both columns of the blank seating sheet). */
+  shape: TableShapeHint;
 };
 
 export type SeatPlanPrintModel = {
@@ -116,6 +119,8 @@ export function seatPlanPrintModel(input: {
   guests: ReadonlyArray<SeatPlanPrintGuest>;
   /** The event type's couple roles (`RoleSet.coupleRoles`) — they are never "unseated". */
   coupleRoles: ReadonlySet<string>;
+  /** The room in metres (`roomBoxM`): a joined table's roster reads in walking order (`unitChairs`), chair 1 first. */
+  room?: { w: number; d: number };
 }): SeatPlanPrintModel {
   const guestById = new Map(input.guests.map((g) => [g.guest_id, g]));
   const chairs = new Map<string, SeatPlanPrintChair[]>();
@@ -129,7 +134,10 @@ export function seatPlanPrintModel(input: {
   }
 
   const units: SeatPlanPrintUnit[] = groupTablesIntoUnits([...input.tables]).map((u) => {
-    const roster = u.members.flatMap((m) => (chairs.get(m.table_id) ?? []).map((c) => c.name));
+    // 🪑 The roster in chair order — the ONE chair order (`unitChairs`): a serpentine end to end, chair 1 first.
+    const nameAt = new Map(u.members.flatMap((m) => (chairs.get(m.table_id) ?? []).map((c) => [`${m.table_id}#${c.seat}`, c.name] as const)));
+    const room = input.room;
+    const roster = unitChairs(u.members, (m) => (room ? storedPoseM(m, room) : null)).map((c) => nameAt.get(`${c.table.table_id}#${c.seat}`) ?? null);
     const shape = shapeHintFor(u.lead.table_type);
     return {
       key: u.key,
@@ -140,6 +148,7 @@ export function seatPlanPrintModel(input: {
       seats: u.members.reduce((n, m) => n + effectiveCapacity(m.capacity, m.removed_seats), 0),
       roster,
       sweetheart: shape === 'sweetheart',
+      shape,
     };
   });
 
@@ -166,7 +175,8 @@ export function seatPlanPrintModel(input: {
  * member has no number ("Family", "A & B").
  */
 export function unitPlanName(unit: Pick<SeatPlanPrintUnit, 'label'>, memberLabels: ReadonlyArray<string>): string {
-  const nums = memberLabels.map((l) => l.match(/\d+/)?.[0] ?? null);
+  // "Table 12A" is 12A, never 12 — a lettered table beside its numbered twin keeps its letter (blank seating sheet, 14 Dec 2026).
+  const nums = memberLabels.map((l) => l.match(/\d+(?:[A-Za-z](?![A-Za-z]))?/)?.[0] ?? null);
   // A serpentine's pieces share one name: "3", never "3 + 3 + 3 + 3".
   if (nums.length > 0 && nums.every((n) => n !== null)) return [...new Set(nums)].join(' + ');
   return unit.label;

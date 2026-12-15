@@ -34,7 +34,8 @@ export function StoryPeople({ people }: { people: StoryPerson[] }) {
     setError(null);
     setConfirming(null);
     startTransition(async () => {
-      const res = await markPersonInMemoriam(personId, remembered);
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+      const res = await markPersonInMemoriam(personId, remembered).catch(() => ({ ok: false as const, error: 'We couldn’t reach Setnayan — nothing changed. Check your connection and try again.' }));
       if (!res.ok) setError(res.error);
     });
   };

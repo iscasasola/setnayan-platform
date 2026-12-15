@@ -19,6 +19,7 @@
 import { rotatePoint, serpentineFrame } from '@/lib/seating';
 import type { SeatDropTarget } from '@/lib/seat-list-drop';
 import { normalizeSearchText } from '@/lib/guest-search';
+import { formatCount } from '@/lib/format-number';
 import { pieceSeatWalk, serpentineDirections, sidesOf, unitChairs, type ChairTable } from './chair-order';
 import { removedSeatSet, shapeHintFor } from './geometry';
 import { orderUnitMembers, pieceEnds, type PiecePose } from './sets';
@@ -360,8 +361,8 @@ export function gridUndoPush<T>(stack: ReadonlyArray<ReadonlyArray<T>>, before: 
 export function gridFullWords(label: string, seats: number, max: number): { text: string; more: boolean } {
   const more = seats < max;
   return more
-    ? { text: `${label} is full — ${seats} of ${max} chairs. Add a chair to seat one more.`, more }
-    : { text: `${label} is full. ${max} chairs is the most this table takes.`, more };
+    ? { text: `${label} is full — ${formatCount(seats)} of ${formatCount(max)} chairs. Add a chair to seat one more.`, more }
+    : { text: `${label} is full. ${formatCount(max)} chairs is the most this table takes.`, more };
 }
 
 export function gridMovingWords(name: string, at: { table: string; n: number } | null): string {

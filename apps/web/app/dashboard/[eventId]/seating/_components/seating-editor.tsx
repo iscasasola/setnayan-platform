@@ -11146,9 +11146,8 @@ export function SeatingEditor({
     startTransition(async () => {
       const res = await quickAddGuest(eventId, { first_name, last_name, name_prefix: parts.prefix || null, middle_name: parts.middleName || null, name_suffix: parts.suffix || null, side: 'both', role: 'guest' }).catch(notThrough);
       if (!res || !res.ok) return sayRefused(res?.error ?? SEAT_PLAN_NOT_SAVED);
+      // The add's own answer carries the page (it revalidates): they take the seat once the list has read them back.
       setGridNewSeat({ guestId: res.guest.guest_id, ...cell });
-      // one-render: keep (other-frame) — the new guest is read back from the page before they take the seat.
-      router.refresh();
     });
   };
   const gridPlanDropRef = useRef(gridPlanDrop);

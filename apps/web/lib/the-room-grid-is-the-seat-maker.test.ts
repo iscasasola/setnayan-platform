@@ -87,7 +87,7 @@ test('1 · every seat is a name cell around its table’s block, numbered by the
   assert.match(out, /data-seat-open-drop="t1#1"[^>]*data-seat-open-chair="empty"/, 'an open cell takes no drop');
 });
 
-test('2 · the toolbar: back to 2D, Undo, Find, zoom and fit, Not seated, and “?”', () => {
+test('2 · the toolbar: back to 2D, Undo, Find, zoom and fit, Not seated, and Tips', () => {
   const out = html();
   for (const mark of ['data-room-grid-close', 'data-room-grid-undo', 'data-room-grid-find', 'data-room-grid-zoom="out"', 'data-room-grid-zoom="fit"', 'data-room-grid-zoom="in"', 'data-room-grid-help']) assert.match(out, new RegExp(mark), `the toolbar has no ${mark}`);
   assert.match(out, /role="toolbar"/);
@@ -97,7 +97,7 @@ test('2 · the toolbar: back to 2D, Undo, Find, zoom and fit, Not seated, and �
   assert.match(out, /disabled=""[^>]*aria-label="Undo the last seat change"|aria-label="Undo the last seat change"[^>]*disabled=""/);
   assert.doesNotMatch(html({ canUndo: true }), /aria-label="Undo the last seat change"[^>]*disabled=""/);
   // Every tool is a 44 px press.
-  assert.match(GRID, /const tool = 'grid h-11 w-11 /);
+  assert.match(GRID, /const toolFace = 'grid h-11 shrink-0 [^']*';\s*const tool = `\$\{toolFace\} w-11`;/);
 });
 
 test('3 · the bar: who is picked up, Open Card · Unseat · Cancel; after a change, what it did with Undo', () => {
@@ -141,7 +141,7 @@ test('4 · a drag is the open table’s own drag; the open-seat picker; the how-
   assert.match(GRID, /localStorage\.getItem\(ROOM_GRID_COACH_KEY\) !== 'done'/);
   assert.match(GRID, /localStorage\.setItem\(ROOM_GRID_COACH_KEY, 'done'\)/);
   assert.equal(ROOM_GRID_COACH_KEY, 'setnayan.seat-grid.coach.v1');
-  assert.match(between(GRID, 'aria-label="How this works"', '</button>') + between(GRID, 'onNoteDone?.();\n            setCoachAt(0);', 'data-room-grid-help'), /How this works/);
+  assert.match(between(GRID, 'aria-label="Tips: how this works"', '</button>') + between(GRID, 'onNoteDone?.();\n            setCoachAt(0);', 'data-room-grid-help'), /How this works/);
 });
 
 test('5 · the editor: Grid sits with 2D and 3D, and every change is the plan’s own drop, with Undo', () => {

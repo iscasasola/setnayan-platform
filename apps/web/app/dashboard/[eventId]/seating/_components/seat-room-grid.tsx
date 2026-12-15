@@ -1,10 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { CircleHelp, Maximize2, Minus, Plus, Search, Undo2, UserPlus, Users, X } from 'lucide-react';
+import { Maximize2, Minus, Plus, Search, Undo2, UserPlus, Users, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { Sheet } from '@/app/_components/sheet';
 import { SIDE_TINT_FILL } from '@/lib/side-colors';
+import { formatCount } from '@/lib/format-number';
 import type { SeatDropTarget } from '@/lib/seat-list-drop';
 import {
   GRID_UNSEAT,
@@ -39,7 +40,7 @@ import { GRIP_STYLE, useNameDrag } from './seat-open-table';
  *     a swap the same bar says what happened, with Undo;
  *   · drag a name onto another cell → move, or swap — the open table's own drag (`useNameDrag`, seat-open-table.tsx):
  *     a mouse presses and moves, a finger holds first so the room still pans;
- *   · the toolbar: Undo · Find a guest · − Fit ＋ · N not seated · ? (the three how-to notes, shown once per device).
+ *   · the toolbar: Undo · Find a guest · − Fit ＋ · N not seated · Tips (the three how-to notes, shown once per device).
  *
  * PRESENTATIONAL. It writes nothing: every change is handed to the editor (`onDrop` → `planSeatAct` → `dropSeat`), which
  * owns the lock, the +1 rule, the refusals and the waiting list. 🔒 lib/the-room-grid-is-the-seat-maker.test.ts
@@ -65,7 +66,7 @@ export const ROOM_GRID_LEGEND: ReadonlyArray<{ tone: RoomGridTone; label: string
   { tone: 'sweetheart', label: 'Sweetheart' },
 ];
 
-/** The how-to notes, shown one at a time the first time the grid is opened on this device; "?" shows them again. */
+/** The how-to notes, shown one at a time the first time the grid is opened on this device; "Tips" shows them again. */
 export const ROOM_GRID_COACH: ReadonlyArray<{ title: string; body: string }> = [
   { title: 'Tap an empty cell', body: 'Pick who sits there from the guests with no seat yet, or add a new guest.' },
   { title: 'Tap a name', body: 'Then tap an open seat to move them, or a taken seat to swap. Unseat and their card are on the bar.' },
@@ -172,7 +173,7 @@ export function SeatRoomGrid({
     pickedUpDone.current?.();
   }, [pickedUp]);
 
-  /* ── The how-to notes: once per device, one at a time; "?" starts them again. ── */
+  /* ── The how-to notes: once per device, one at a time; "Tips" starts them again. ── */
   useEffect(() => {
     if (!coach) return;
     try {
@@ -294,14 +295,17 @@ export function SeatRoomGrid({
     onDrop(guestId, target);
   };
 
-  const tool = 'grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink hover:bg-ink/[0.06] disabled:text-ink/30 disabled:hover:bg-transparent';
+  const toolFace = 'grid h-11 shrink-0 place-items-center rounded-full text-ink hover:bg-ink/[0.06] disabled:text-ink/30 disabled:hover:bg-transparent';
+  const tool = `${toolFace} w-11`;
+  /** A tool that is a word (2D · Tips), not an icon. */
+  const toolWord = `${toolFace} text-sn-md font-semibold`;
   const movingAt = seatOfGuest(movingGuest);
   const barBtn = 'inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg border border-cream/40 px-4 text-sn-base font-medium text-cream hover:bg-cream/10'; // no-card-ok: a button of the dark bar (its outline is the button's own look)
   return (
     <div className="absolute inset-0 z-[44] flex min-h-0 flex-col bg-page" data-room-grid="" data-room-grid-moving={moving ?? undefined}>
       {/* ── The toolbar: one row, compact on a phone (icons; the words are their names). ── */}
       <div className="flex min-h-12 shrink-0 items-center gap-0.5 border-b border-ink/10 bg-paper px-1.5" role="toolbar" aria-label="Seat grid tools" data-room-grid-tools="">
-        <button type="button" onClick={onClose} className="inline-flex min-h-11 shrink-0 items-center rounded-full px-3 text-sn-md font-semibold text-ink hover:bg-ink/[0.06]" data-room-grid-close="">
+        <button type="button" onClick={onClose} className={`${toolWord} px-2.5`} data-room-grid-close="">
           2D
         </button>
         <span aria-hidden className="mx-0.5 h-6 w-px shrink-0 bg-ink/10" />
@@ -352,8 +356,8 @@ export function SeatRoomGrid({
             onNoteDone?.();
             setCoachAt(0);
           }}
-          aria-label="How this works" title="How this works" className={tool} data-room-grid-help="">
-          <CircleHelp aria-hidden className="h-5 w-5" strokeWidth={1.9} />
+          aria-label="Tips: how this works" title="How this works" className={`${toolWord} px-2`} data-room-grid-help="">
+          Tips
         </button>
       </div>
 
@@ -421,7 +425,7 @@ export function SeatRoomGrid({
                     <span className={b.shape === 'bar' && b.plate.h > 2 ? '[writing-mode:vertical-rl] rotate-180 whitespace-nowrap' : 'line-clamp-2 break-words leading-tight'}>{t?.label ?? ''}</span>
                     {t && b.shape !== 'bar' && !small ? (
                       <span className="text-sn-2xs font-medium tabular-nums opacity-80">
-                        {t.seated}/{t.seats}
+                        {formatCount(t.seated)}/{formatCount(t.seats)}
                       </span>
                     ) : null}
                   </div>
@@ -594,7 +598,7 @@ export function SeatRoomGrid({
             <div className="flex items-start gap-2">
               <div className="min-w-0 flex-1">
                 <p className="text-sn-xs font-medium opacity-70">
-                  Tip {coachAt + 1} of {ROOM_GRID_COACH.length}
+                  Tip {formatCount(coachAt + 1)} of {formatCount(ROOM_GRID_COACH.length)}
                 </p>
                 <p className="text-sn-base font-semibold">{ROOM_GRID_COACH[coachAt]!.title}</p>
                 <p className="mt-0.5 text-sn-md opacity-90">{ROOM_GRID_COACH[coachAt]!.body}</p>

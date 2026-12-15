@@ -8,7 +8,7 @@ The owner's own seat sheet, built into the plan (Event Dashboard › Guests › 
 - **The bar.** Tap a name: a dark bar at the foot says "Moving … (Table, seat n). Tap an open seat, or a taken seat to swap." with Open Card · Unseat · Cancel. Open Card opens the shipped guest card. After a change the bar says what it did, with Undo.
 - **Empty cell.** Tap it to pick a guest with no seat (with search), or add a new guest (`quickAddGuest`, the Guests list's own add).
 - **Drag.** A name drags onto another cell by mouse or held finger. It reuses the table sheet's drag (`useSheetRowDrag`, now also `useNameDrag`).
-- **Toolbar.** 2D (back) · Undo · Find a guest · zoom − / Fit / + · Not seated count and list · "?" for the three how-to tips (shown once per device).
+- **Toolbar.** 2D (back) · Undo · Find a guest · zoom − / Fit / + · Not seated count and list · Tips (the three how-to notes, shown once per device).
 - **Same seams.** Every change is the plan's `dropSeat` through `planSeatAct`: the edit lock is taken first, a refusal is said by `sayRefused`, and changes wait for Done like every other seat change. Undo puts the waiting list back one step.
 - **Unchanged:** 2D, 3D, the table sheet, server actions. No new server action. No migration. No email.
 - **Guards:** `lib/seat-plan-engine/the-room-grid-reads-the-one-chair-order.test.ts`, `lib/the-room-grid-is-the-seat-maker.test.ts`.

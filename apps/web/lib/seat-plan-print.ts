@@ -31,6 +31,7 @@ import {
   type TableShapeHint,
 } from '@/lib/seating';
 import { storedPoseM, unitChairs } from '@/lib/seat-plan-engine/chair-order';
+import { planShortsApart } from '@/lib/plan-table-badges';
 
 export type SeatPlanPrintGuest = {
   guest_id: string;
@@ -167,6 +168,19 @@ export function seatPlanPrintModel(input: {
     linkedLabels: units.filter((u) => u.tableIds.length > 1).map((u) => u.label),
     seatedCount: units.reduce((n, u) => n + u.seated, 0),
   };
+}
+
+/**
+ * 🏷 EVERY UNIT'S SHORT NAME ON A PRINTED PLAN, never two alike for two different names (owner's own room, 16 Dec 2026:
+ * "VIP 1" to "VIP 6" beside "Table 1" to "Table 16" — the printed room and the blank sheet's index both read "1" twice).
+ * Each unit's own short name (`unitPlanName`); two that share a number keep their words ("VIP 1" → "V1", "Table 1" → "1",
+ * the seat plan's own rule, `planShortsApart`); two still alike print their full names. By unit key.
+ */
+export function unitPlanNames(units: ReadonlyArray<Pick<SeatPlanPrintUnit, 'key' | 'label' | 'tableIds'>>, labelOf: (tableId: string) => string): Map<string, string> {
+  const apart = planShortsApart(units.map((u) => ({ key: u.key, short: unitPlanName(u, u.tableIds.map(labelOf)), name: u.label })));
+  const count = new Map<string, number>();
+  for (const n of apart.values()) count.set(n, (count.get(n) ?? 0) + 1);
+  return new Map(units.map((u) => [u.key, (count.get(apart.get(u.key)!) ?? 0) > 1 ? u.label : apart.get(u.key)!]));
 }
 
 /**

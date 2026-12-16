@@ -180,6 +180,21 @@ export function publicDisplayName(first: string | null, last: string | null): st
   return f || (lastInitial ? `${lastInitial}.` : '');
 }
 
+/**
+ * 🪑 THE CHAIRS A TABLE HAS — its capacity less the chairs the couple took away (full seating QA, 16 Dec 2026). A round
+ * of 12 set to 10 chairs keeps `capacity` 12 and two `removed_seats`; the guest's page counted from `capacity` alone,
+ * so a full table of 10 read "At your table · 10 of 12" and "2 seats still open". Null when the table's row could not
+ * be read: the page then says no count (a seat count that is not there is true; a wrong one is not).
+ */
+export function chairsAtTable(row: { capacity?: unknown; removed_seats?: unknown } | null | undefined): number | null {
+  const cap = Number(row?.capacity);
+  if (!row || !Number.isFinite(cap) || cap <= 0) return null;
+  const chairs = Math.floor(cap);
+  // The seat plan's own count (`effectiveCapacity`): a removed chair counts once, and only if the table has it.
+  const removed = new Set((Array.isArray(row.removed_seats) ? (row.removed_seats as unknown[]) : []).filter((n): n is number => Number.isInteger(n) && (n as number) >= 0 && (n as number) < chairs));
+  return chairs - removed.size;
+}
+
 /** Seats at the table nobody holds yet — never negative, never on a table with no capacity. */
 export function seatsStillOpen(capacity: number | null | undefined, seated: number): number {
   const cap = Number(capacity);

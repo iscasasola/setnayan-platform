@@ -21,7 +21,9 @@ import {
   gridFitZoom,
   gridFullWords,
   gridMovingWords,
+  gridGuestNamed,
   gridNewGuestName,
+  gridOnListWords,
   gridPickerOptions,
   gridPinch,
   gridTap,
@@ -368,7 +370,9 @@ export function SeatRoomGrid({
   };
 
   const pickOptions = useMemo(() => gridPickerOptions(guests, pickQuery), [guests, pickQuery]);
-  const newName = onAddGuest ? gridNewGuestName(pickQuery) : null;
+  // 👥 Someone on the list already has the typed name: said, with where they are, and never added a second time.
+  const onList = onAddGuest ? gridGuestNamed(guests, pickQuery) : null;
+  const newName = onAddGuest ? gridNewGuestName(pickQuery, guests) : null;
   const pickTable = pick ? [...tables.values()].find((t) => room.blocks.some((b) => b.key === t.key && b.cells.some((c) => c.seat?.tableId === pick.tableId))) ?? null : null;
   const pickNumber = pick ? room.blocks.flatMap((b) => b.cells).find((c) => c.seat?.tableId === pick.tableId && c.seat.seat === pick.seat)?.seat?.n ?? null : null;
   const seatHere = (guestId: string) => {
@@ -723,7 +727,7 @@ export function SeatRoomGrid({
                 </button>
               </li>
             ))}
-            {pickOptions.length === 0 ? (
+            {pickOptions.length === 0 && !onList ? (
               <li className="px-2 py-2 text-sn-md text-ink/70">{notSeated.length === 0 ? 'Everyone coming has a seat.' : 'No name matches.'}</li>
             ) : null}
           </ul>
@@ -739,6 +743,10 @@ export function SeatRoomGrid({
               }}
               data-room-grid-add-guest=""
             />
+          ) : onList ? (
+            <p className="px-2 text-sn-md text-ink/70" data-room-grid-on-list="">
+              {gridOnListWords(onList, seatOfGuest(onList)?.table ?? null)}
+            </p>
           ) : onAddGuest ? (
             <p className="px-2 text-sn-sm text-ink/60">Not on the list yet? Type their name to add them here.</p>
           ) : null}

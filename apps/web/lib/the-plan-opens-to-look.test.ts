@@ -102,7 +102,8 @@ test('4 · VIEW moves nothing: no lock on open or on a touch, no ＋, a table ta
   // Edit asks for the lock and opens on the first step not done; Done saves, releases and returns to view.
   const start = EDITOR.slice(EDITOR.indexOf('const startEdit = () => {'), EDITOR.indexOf('const doneAndLook'));
   assert.match(start, /setPlanLook\(false\);\s*goStep\(editOpensOn\(\{ roomSet: venueScaled, tables: tables\.length \}\)\);/);
-  assert.match(start, /if \(lockTakeable\(\)\) \{\s*lock\.acquire\(\);/, 'Edit does not ask for the lock');
+  // Re-aimed 16 Dec (the-edit-button-always-asks.test.ts): a press on Edit also asks while a named editor holds the plan.
+  assert.match(start, /if \(lockTakeable\(\) \|\| editPressAsks\(lock\.status, lock\.why, Boolean\(roomHolder\)\)\) \{\s*lock\.acquire\(\);/, 'Edit does not ask for the lock');
   assert.match(EDITOR, /const doneAndLook = \(\) => \{\s*if \(!canEdit\) return lookPlan\(\);\s*clearSelection\(\);\s*setAddingTable\(false\);\s*saveAll\(\{ release: true, then: lookPlan \}\);/, 'Done does not save, release and return to view');
   assert.match(EDITOR, /onClick=\{startEdit\}\s*data-seat-plan-edit=""/, 'row 2 in view has no Edit');
   assert.match(EDITOR, /trailing=\{doneSeat \?\? <ActionButton tone="brand" main icon=\{Check\} label="Done" onClick=\{lookPlan\} data-seat-plan-done="" \/>\}/, 'Edit has no way back to view');

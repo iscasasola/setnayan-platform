@@ -35,7 +35,7 @@ import {
   type PlanWall,
 } from '@/lib/seat-plan-engine';
 import { savedVenueParts } from '@/lib/venue-parts-3d';
-import { seatPlanPrintModel, unitPlanName, type SeatPlanPrintGuest, type SeatPlanPrintUnit } from '@/lib/seat-plan-print';
+import { seatPlanPrintModel, unitPlanName, unitPlanNames, type SeatPlanPrintGuest, type SeatPlanPrintUnit } from '@/lib/seat-plan-print';
 import { seatPlanRoomName } from '@/lib/seat-plan-details';
 import { formatCount } from '@/lib/format-number';
 import { fitName } from '@/lib/print-name-fit';
@@ -645,6 +645,9 @@ export async function buildSeatingPdf(input: SeatingPdfInput): Promise<Uint8Arra
   const chairR = Math.max(1.4, 0.22 * k); // a chair ≈ 0.45 m across
   const unitOfTable = new Map<string, SeatPlanPrintUnit>();
   for (const u of model.units) for (const id of u.tableIds) unitOfTable.set(id, u);
+  // 🏷 Never two alike for two different names ("VIP 1" and "Table 1" are "V1" and "1" — `unitPlanNames`).
+  const labelOfTable = new Map(tables.map((t) => [t.table_id, t.table_label]));
+  const planNames = unitPlanNames(model.units, (id) => labelOfTable.get(id) ?? '');
   const tablePlan = tables.map((t, i) => {
     const { g, mPerPx, rot } = geos[i]!;
     const cx = X(centersM[i]!.x);
@@ -660,7 +663,7 @@ export async function buildSeatingPdf(input: SeatingPdfInput): Promise<Uint8Arra
     const u = unitOfTable.get(t.table_id);
     if (u && u.tableIds.length === 1) {
       const hubHalf = (g.hub.shape === 'round' ? g.hub.radius : Math.min(g.hub.w, g.hub.h) / 2) * s;
-      const name = unitPlanName(u, [t.table_label]);
+      const name = planNames.get(u.key) ?? unitPlanName(u, [t.table_label]);
       const size = Math.max(5, Math.min(11, hubHalf * 0.7));
       const room = Math.max(18, hubHalf * 1.9);
       const countSize = Math.max(3.8, size * 0.6);
@@ -695,7 +698,7 @@ export async function buildSeatingPdf(input: SeatingPdfInput): Promise<Uint8Arra
     if (idx.length === 0) return [];
     const mx = idx.reduce((a, n) => a + X(centersM[n]!.x), 0) / idx.length;
     const my = idx.reduce((a, n) => a + Y(centersM[n]!.y), 0) / idx.length;
-    const name = unitPlanName(u, idx.map((n) => tables[n]!.table_label));
+    const name = planNames.get(u.key) ?? unitPlanName(u, idx.map((n) => tables[n]!.table_label));
     const text = withheld ? name : `${name}   ${formatCount(u.seated)}/${formatCount(u.seats)}`;
     const size = 7.5;
     const tw = bold.widthOfTextAtSize(safe(text), size);

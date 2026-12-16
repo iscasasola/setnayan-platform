@@ -26,6 +26,7 @@ import { INVITE_THEMES } from '@/lib/invite-themes';
 import { LiveRefresher } from '@/app/_components/live-refresher';
 import { pulseBaseline } from '@/lib/event-pulse.server';
 import {
+  chairsAtTable,
   checkedInClock,
   findSeatMode,
   postmarkDate,
@@ -94,6 +95,15 @@ type Props = {
    *  carried back so "Back to the invitation" returns to the same stage. */
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 };
+
+/** 🪑 The chairs the guest's table has (`chairsAtTable`), or null when its row could not be read (said in the log). */
+function chairsOrNoCount(read: { data: unknown; error: { message: string } | null }, eventId: string): number | null {
+  if (read.error) {
+    logQueryError('find-seat.chairs', read.error, { event_id: eventId }, 'graceful_degrade');
+    return null;
+  }
+  return chairsAtTable(read.data as { capacity?: unknown; removed_seats?: unknown } | null);
+}
 
 export default async function FindSeatPage({ params, searchParams }: Props) {
   const { slug } = await params;
@@ -254,6 +264,8 @@ export default async function FindSeatPage({ params, searchParams }: Props) {
 
   // Own table only — first name + last initial, the viewer first.
   let mates: Tablemate[] = [];
+  /** 🪑 The chairs the guest's table has (removed chairs gone), or null when that could not be read. */
+  let tableChairs: number | null = null;
   let pass: DoorPassData | null = null;
   let doorsOpenLabel: string | null = null;
   if (table) {
@@ -280,13 +292,19 @@ export default async function FindSeatPage({ params, searchParams }: Props) {
     const nameStyleAhead = startAhead(loadNameStyle(admin, event.event_id, 'find-seat'));
     const blocksAhead = dayOf ? startAhead(fetchPublicScheduleBlocks(admin, event.event_id, true).catch(() => [])) : null;
     // (Named for the TABLE: the guest's own `seatRows` — who they bring — is the party line's, below.)
-    const { data: tableSeatRows, error: seatErr } = await admin
-      .from('event_seat_assignments')
-      .select('guest_id, seat_number')
-      .eq('event_id', event.event_id)
-      .eq('table_id', table.table_id)
-      .order('seat_number', { ascending: true });
+    const [{ data: tableSeatRows, error: seatErr }, chairsRead] = await Promise.all([
+      admin
+        .from('event_seat_assignments')
+        .select('guest_id, seat_number')
+        .eq('event_id', event.event_id)
+        .eq('table_id', table.table_id)
+        .order('seat_number', { ascending: true }),
+      // 🪑 The chairs this table HAS: its capacity less the chairs taken away (`chairsAtTable`). Beside the read above,
+      // so the page waits no longer. A refused read says no count, never a wrong one.
+      admin.from('event_tables').select('capacity, removed_seats').eq('event_id', event.event_id).eq('table_id', table.table_id).maybeSingle(),
+    ]);
     if (seatErr) throw new Error(`find-seat: could not read the table: ${seatErr.message}`);
+    tableChairs = chairsOrNoCount(chairsRead, event.event_id);
     const ids = (tableSeatRows ?? []).map((r) => r.guest_id as string);
     if (ids.length > 0) {
       // 🔒 DELIBERATELY NARROW (baselined in dup-rule.baseline.txt): a tablemate
@@ -389,9 +407,9 @@ export default async function FindSeatPage({ params, searchParams }: Props) {
           published={published}
           tables={tables}
           entrance={entrance}
-          table={table ? { table_id: table.table_id, table_label: table.table_label, capacity: table.capacity ?? null } : null}
+          table={table ? { table_id: table.table_id, table_label: table.table_label, capacity: tableChairs } : null}
           mates={mates}
-          seatsOpen={table ? seatsStillOpen(table.capacity, mates.length) : 0}
+          seatsOpen={table ? seatsStillOpen(tableChairs, mates.length) : 0}
           venueHref={venueHref}
           inviteHref={backHref}
           slug={slug}

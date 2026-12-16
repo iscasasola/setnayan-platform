@@ -19,6 +19,7 @@
 import { rotatePoint, serpentineFrame } from '@/lib/seating';
 import type { SeatDropTarget } from '@/lib/seat-list-drop';
 import { normalizeSearchText } from '@/lib/guest-search';
+import { parsePersonName } from '@/lib/person-name-parse';
 import { formatCount } from '@/lib/format-number';
 import { pieceSeatWalk, serpentineDirections, sidesOf, unitChairs, type ChairTable } from './chair-order';
 import { removedSeatSet, shapeHintFor } from './geometry';
@@ -337,10 +338,41 @@ export function gridPickerOptions<G extends GridPickGuest>(guests: ReadonlyArray
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** A typed name that is nobody on the list yet can be added: trimmed, and long enough to be a name. */
-export function gridNewGuestName(query: string): string | null {
+/** A name as the guest list tells two people apart: first and last name, a courtesy title or suffix aside (the
+ *  importer's own rule, `lib/guest-import-file.ts`). "Atty. Ana Cruz" and "ana cruz" are one person. */
+function gridNameKey(name: string): string {
+  const p = parsePersonName(name);
+  const firstLast = [p.firstName, p.lastName].filter(Boolean).join(' ');
+  return normalizeSearchText(firstLast || name);
+}
+
+/**
+ * 👥 WHO ON THE LIST ALREADY HAS THE TYPED NAME — seated, not seated or not coming (full seating QA, 16 Dec 2026). The
+ * picker lists only guests with no seat, so a seated guest's name typed into an open seat read "No name matches" with
+ * "Add … as a new guest" under it, and a tap made a second copy of that person. Null when nobody has it.
+ */
+export function gridGuestNamed<G extends { name: string }>(guests: ReadonlyArray<G>, query: string): G | null {
+  const typed = query.replace(/\s+/g, ' ').trim();
+  if (typed.length < 2) return null;
+  const key = gridNameKey(typed);
+  return guests.find((g) => gridNameKey(g.name) === key) ?? null;
+}
+
+/** What the picker says instead of offering a second copy. `table` = where they sit now, null = no seat. */
+export function gridOnListWords(g: { name: string; rsvp_status: string }, table: string | null): string {
+  if (table) return `${g.name} is already on your list, at ${table}. Tap their name on the grid to move them here.`;
+  if (g.rsvp_status === 'declined') return `${g.name} is already on your list, as not coming.`;
+  return `${g.name} is already on your list. Tap their name above to seat them here.`;
+}
+
+/**
+ * A typed name that is nobody on the list yet can be added: trimmed, and long enough to be a name. Null when someone
+ * on `guests` already has it (`gridGuestNamed`) — a person is never added twice from an open seat.
+ */
+export function gridNewGuestName(query: string, guests: ReadonlyArray<{ name: string }> = []): string | null {
   const name = query.replace(/\s+/g, ' ').trim();
-  return name.length >= 2 ? name : null;
+  if (name.length < 2) return null;
+  return gridGuestNamed(guests, name) ? null : name;
 }
 
 /** Find a guest from the toolbar: every typed word in the name. */

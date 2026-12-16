@@ -27,8 +27,8 @@ test('1 · a moved table (and the room size) is written by Done, ⌘S and Save �
   assert.match(save, /sendWaiting\(\)[\s\S]*?writeLayoutNow\(\)/, 'Done does not write the layout after the seats');
   // The position and the floor (room size) writes are both inside it.
   const w = ED.slice(ED.indexOf('const writeLayoutNow'), ED.indexOf('const saveLayout = () =>'));
-  assert.match(w, /await updateTablePosition\(fd\)/);
-  assert.match(w, /await saveFloorPlan\(fd\)/);
+  assert.match(w, /await answerOrGiveUp\(updateTablePosition\(fd\)\)/);
+  assert.match(w, /await answerOrGiveUp\(saveFloorPlan\(fd\)\)/);
 });
 
 test('5 · the seat count is the live tables: a deleted table leaves it at once (never the load-time figure)', () => {

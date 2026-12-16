@@ -75,7 +75,7 @@ test('seating · the floor: a stale editor writes only the columns IT changed �
   assert.match(action, /changed = changedFields\(floorPlanRowFrom\(\(k\) => \(typeof base\[k\] === 'string' \? base\[k\] : null\)\), row\)/);
   assert.match(action, /Object\.entries\(row\)\.filter\(\(\[k\]\) => changed!\.has\(k\)\)/, 'the floor save writes every column again');
   const editor = src('app/dashboard/[eventId]/seating/_components/seating-editor.tsx');
-  assert.match(editor, /fd\.set\(MERGE_BASE_FIELD, JSON\.stringify\(floorBase\.current\)\);\s*await saveFloorPlan\(fd\);/, 'the 2D editor sends no floor base');
+  assert.match(editor, /fd\.set\(MERGE_BASE_FIELD, JSON\.stringify\(floorBase\.current\)\);\s*await answerOrGiveUp\(saveFloorPlan\(fd\)\);/, 'the 2D editor sends no floor base');
   // The 3D room no longer writes the floor at all (view-only since 2026-10-30) — so it has no base to send, and must not
   // grow a floor write that skips one.
   const lab = src('app/dashboard/[eventId]/seating/lab/_components/seating-lab-3d.tsx');
@@ -96,8 +96,8 @@ test('seating · booths and signs: a row this screen never saw is never deleted;
   assert.match(action, /floorItemsThisScreenChanged\('sign_id', base, signs\)/);
   assert.match(action, /\.delete\(\)\.eq\('event_id', eventId\)\.in\('booth_id', w\.remove\)/, 'a based save still deletes by "not in my list"');
   const editor = src('app/dashboard/[eventId]/seating/_components/seating-editor.tsx');
-  assert.match(editor, /fd\.set\(MERGE_BASE_FIELD, boothsPayload\(boothsBase\.current\)\);\s*const res = await saveBooths\(fd\);/);
-  assert.match(editor, /fd\.set\(MERGE_BASE_FIELD, signsPayload\(signsBase\.current\)\);\s*const res = await saveSigns\(fd\);/);
+  assert.match(editor, /fd\.set\(MERGE_BASE_FIELD, boothsPayload\(boothsBase\.current\)\);\s*const res = await answerOrGiveUp\(saveBooths\(fd\)\);/);
+  assert.match(editor, /fd\.set\(MERGE_BASE_FIELD, signsPayload\(signsBase\.current\)\);\s*const res = await answerOrGiveUp\(saveSigns\(fd\)\);/);
 });
 
 test('post event · saveEditorial: only the story keys THIS screen changed move, laid onto the row as it is when the write lands', () => {

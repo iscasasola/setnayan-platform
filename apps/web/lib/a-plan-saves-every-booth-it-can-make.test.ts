@@ -72,7 +72,7 @@ test('2 · one past the cap is refused in the plan’s words, never "Invalid inp
   // The save hands the words back (a thrown message is hidden in production); the editor throws them to its Save.
   assert.match(actions, /export async function saveBooths\(formData: FormData\): Promise<\{ refusedWhy: string \} \| void>/);
   assert.match(actions, /if \(err instanceof FloorSaveRefused\) return \{ refusedWhy: err\.message \};/);
-  assert.match(editor, /const res = await saveBooths\(fd\);\s*\n\s*if \(res\?\.refusedWhy\) throw new FloorSaveRefused\(res\.refusedWhy\);/);
+  assert.match(editor, /const res = await answerOrGiveUp\(saveBooths\(fd\)\);\s*\n\s*if \(res\?\.refusedWhy\) throw new FloorSaveRefused\(res\.refusedWhy\);/);
   assert.match(editor, /sayRefused\(err instanceof FloorSaveRefused \? err\.message : SEAT_PLAN_NOT_SAVED\)/);
 });
 

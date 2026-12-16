@@ -62,7 +62,7 @@ test('1 · the editor calls no seat write at the press — only the list sends t
   const send = body('sendWaiting');
   assert.match(send, /for \(const c of list\)/);
   assert.match(send, /const fd = pendingForm\(call, lock\.lockId\);/);
-  assert.match(send, /: await seatWrites\[call\.call\]\(fd\);/);
+  assert.match(send, /: seatWrites\[call\.call\]\(fd\);/);
   assert.match(send, /\(arrangeCalls\?\.accept \?\? acceptArrange\)\(eventId, String\(fd\.get\('plan_id'\) \?\? ''\), \{ lockId: lock\.lockId, rebase: true \}\)/);
   assert.match(send, /if \(refused\) \{\s*reason = refused;\s*break;\s*\}/, 'a refused change does not stop the run');
   assert.equal((ED.match(/seatWrites\[/g) ?? []).length, 1, 'the list is sent from a second place');

@@ -281,7 +281,7 @@ import type { SeatRepair } from '@/lib/seat-plan-preview';
 import { SEAT_PLAN_SHOW_VIEW_EVENT } from '@/lib/seat-plan-views';
 import { PLAN3D_BOOTH_ADS_ENABLED } from '@/lib/ghost-booths';
 import { useSeatingPresence } from './use-seating-presence';
-import { lockSaysViewOnly, touchAsksAgain, useSeatingLock } from './use-seating-lock';
+import { editPressAsks, lockSaysViewOnly, touchAsksAgain, useSeatingLock } from './use-seating-lock';
 import { useSeatingLiveRefresh } from './use-seating-live-refresh';
 import { SeatingLockError } from '../seating-lock-error';
 import { usePrefersReducedMotion } from '@/lib/use-responsive';
@@ -8022,7 +8022,8 @@ export function SeatingEditor({
     setPlanLook(false);
     goStep(editOpensOn({ roomSet: venueScaled, tables: tables.length }));
     if (canEdit) return;
-    if (lockTakeable()) {
+    // ✏️ The Edit button always asks: a holder who has tapped Done since is found out now, not 90 s later (`editPressAsks`).
+    if (lockTakeable() || editPressAsks(lock.status, lock.why, Boolean(roomHolder))) {
       lock.acquire();
       setNotice(SEAT_EDITING_STARTED);
     } else sayEditFirst();

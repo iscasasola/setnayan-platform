@@ -14,6 +14,7 @@
  * 🚫 No pronoun is guessed: the words name people ("move Ben too?"), never "him" / "her".
  * PURE — no I/O. 🔒 lib/a-swap-says-why.test.ts
  */
+import { parsePersonName } from '@/lib/person-name-parse';
 import { seatWhyWords } from '@/lib/seat-why';
 
 export type MoveGuest = {
@@ -44,7 +45,21 @@ export type MoveAssessment = {
   quiet: boolean;
 };
 
-const first = (name: string) => name.trim().split(/\s+/)[0] || name;
+/**
+ * 🪪 THE FIRST NAME A MOVE IS SAID WITH, a courtesy title aside (full seating QA, 16 Dec 2026). The first word of the
+ * name was used as it stood, so a guest shown as "Mr. Dennis Salazar" moved as "Mr. → Table 2 · seat 7", and two of
+ * them swapped as "Swap Mr. (VIP 1) with Mr. (Table 3)?". A title the name parser knows is skipped ("Atty. Ana Cruz" →
+ * "Ana"); a name with no title, or one the parser cannot split ("Dr. and Mrs. Cruz"), is said as before.
+ */
+export function movedFirstName(name: string): string {
+  const whole = name.trim();
+  const p = parsePersonName(whole);
+  const afterTitle = p.prefix ? p.firstName.split(/\s+/)[0] ?? '' : '';
+  if (afterTitle && /^\p{Lu}/u.test(afterTitle)) return afterTitle;
+  if (p.prefix) return whole || name;
+  return whole.split(/\s+/)[0] || name;
+}
+const first = movedFirstName;
 
 export function assessSeatMove(input: {
   mover: MoveGuest;

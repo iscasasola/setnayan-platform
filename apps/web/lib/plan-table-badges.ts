@@ -10,8 +10,11 @@
  *   1. the table's number when its name (the linked unit's name for a member) holds one: "Table 12" → "12", "9A" → "9A";
  *   2. else the initials of its first two words, small words left out: "Entourage" → "E", "Family of the Bride" → "FB";
  *   3. a name with neither (blank) → "T";
- *   4. two tables that would read alike take a part mark in plan order (sort_order, then id): a number takes a letter
- *      ("9A", "9B"), initials take a count ("FB1", "FB2"), skipping any mark another table already wears.
+ *   4. two tables whose DIFFERENT names hold the same number each keep their own words (owner's own room, 16 Dec 2026:
+ *      "VIP 1" to "VIP 6" beside "Table 1" to "Table 16" read "1A" and "1B", so Table 1 looked like a table called 1B):
+ *      the worded one takes its initials, "VIP 1" → "V1", and "Table 1" stays "1" (`planBadgeWorded`);
+ *   5. two tables that would STILL read alike take a part mark in plan order (sort_order, then id): a number takes a
+ *      letter ("9A", "9B"), initials take a count ("FB1", "FB2"), skipping any mark another table already wears.
  * Words only: the table's own name is untouched, and the plan's tap and the guest list still say it in full.
  */
 
@@ -40,6 +43,37 @@ export function planBadgeBase(name: string | null | undefined): string {
   return first || 'T';
 }
 
+/**
+ * A numbered name with its own words in front: "VIP 1" → "V1", "Principal Sponsors 9" → "PS9". A name that is only its
+ * number ("Table 1", "1", "Mesa 3") stays the number. Worn only when another table's name holds the same number.
+ */
+export function planBadgeWorded(name: string | null | undefined): string {
+  const text = (name ?? '').trim();
+  const base = planBadgeBase(text);
+  const num = /\d+[a-z]?(?![\p{L}\p{N}])/iu.exec(text);
+  if (!num) return base;
+  const words = text
+    .slice(0, num.index)
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((w) => w && !SMALL_WORDS.has(w.toLowerCase()));
+  const initials = words
+    .slice(0, 2)
+    .map((w) => w.charAt(0).toUpperCase())
+    .join('');
+  return `${initials}${base}`;
+}
+
+/**
+ * The short names of things that share a plan, never two alike for two different names: `short` is what each would wear
+ * alone, `name` its full name. A short name two share goes to their worded form (`planBadgeWorded`); one that is still
+ * shared after that is left for the caller to settle (a part letter on screen, the full name in print).
+ */
+export function planShortsApart<K>(items: ReadonlyArray<{ key: K; short: string; name: string | null | undefined }>): Map<K, string> {
+  const count = new Map<string, number>();
+  for (const i of items) count.set(i.short, (count.get(i.short) ?? 0) + 1);
+  return new Map(items.map((i) => [i.key, (count.get(i.short) ?? 0) > 1 && /^\d+[A-Z]?$/.test(i.short) ? planBadgeWorded(i.name) : i.short]));
+}
+
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 
 /** Every table's badge, by `table_id` — unique across the plan. */
@@ -47,7 +81,7 @@ export function planTableBadges(tables: ReadonlyArray<PlanBadgeTable>): Map<stri
   const ordered = [...tables].sort(
     (a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || a.table_id.localeCompare(b.table_id),
   );
-  const base = new Map(ordered.map((t) => [t.table_id, planBadgeBase(t.link_group_label ?? t.table_label)]));
+  const base = planShortsApart(ordered.map((t) => ({ key: t.table_id, short: planBadgeBase(t.link_group_label ?? t.table_label), name: t.link_group_label ?? t.table_label })));
   const count = new Map<string, number>();
   for (const b of base.values()) count.set(b, (count.get(b) ?? 0) + 1);
   // A badge no one shares is kept as it is, and no part mark may take it.

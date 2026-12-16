@@ -38,7 +38,7 @@ import {
 import { doorCentreM, doorWidthM, relayJoinedSets, serpentineSeatsOf, venueRoomsOf, withUnitSeats } from '@/lib/seat-plan-engine';
 import { savedVenueParts } from '@/lib/venue-parts-3d';
 import { partSizeOf } from '@/lib/seat-plan-part-size';
-import { unitPlanName, type SeatPlanPrintModel, type SeatPlanPrintUnit } from '@/lib/seat-plan-print';
+import { unitPlanNames, type SeatPlanPrintModel, type SeatPlanPrintUnit } from '@/lib/seat-plan-print';
 import { storedPoseM, unitChairs } from '@/lib/seat-plan-engine/chair-order';
 
 import { BLANK_SEATING_NAME } from '@/lib/print-blank-seating-words';
@@ -382,9 +382,11 @@ function plainShort(name: string): string {
  */
 export function blankSeatingUnits(model: Pick<SeatPlanPrintModel, 'units'>, tables: ReadonlyArray<Pick<EventTableRow, 'table_id' | 'table_label'>>, names: boolean): BlankSeatingUnit[] {
   const label = new Map(tables.map((t) => [t.table_id, t.table_label]));
+  // 🏷 Never two alike for two different names ("VIP 1" and "Table 1" are "V1" and "1" — `unitPlanNames`).
+  const shorts = unitPlanNames(model.units, (id) => label.get(id) ?? '');
   return model.units.map((u: SeatPlanPrintUnit) => ({
     label: u.label,
-    short: plainShort(unitPlanName(u, u.tableIds.map((id) => label.get(id) ?? ''))),
+    short: plainShort(shorts.get(u.key) ?? u.label),
     roster: names ? u.roster : u.roster.map(() => null),
     sweetheart: u.sweetheart,
     serpentine: u.shape === 'serpentine',
@@ -493,10 +495,11 @@ export function blankSeatingRoom(input: { tables: ReadonlyArray<EventTableRow>; 
     return { body, chairs };
   });
   const label = new Map(tables.map((t) => [t.table_id, t.table_label]));
+  const shorts = unitPlanNames(model.units, (id) => label.get(id) ?? '');
   const names = model.units.flatMap((u) => {
     const cs = u.tableIds.map((id) => centre.get(id)).filter((x): x is { x: number; y: number; hub: number } => Boolean(x));
     if (!cs.length) return [];
-    const text = plainShort(unitPlanName(u, u.tableIds.map((id) => label.get(id) ?? '')));
+    const text = plainShort(shorts.get(u.key) ?? u.label);
     return [{ x: cs.reduce((a, q) => a + q.x, 0) / cs.length, y: cs.reduce((a, q) => a + q.y, 0) / cs.length, text, room: Math.max(0.5, cs[0]!.hub), tag: cs.length > 1 }];
   });
   /* 🪑 A serpentine's ends, numbered by the ONE chair reader (`unitChairs`, read the way the box's lines are: the tables where

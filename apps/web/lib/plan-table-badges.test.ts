@@ -64,11 +64,15 @@ test('the one-table rule: a number first, else initials without the small words,
 test('a part mark never takes a badge another table already wears', () => {
   const b = planTableBadges([
     { table_id: 'a', table_label: 'Table 9', sort_order: 0 },
-    { table_id: 'b', table_label: 'Sponsors 9', sort_order: 1 },
+    // Two tables under the SAME name (a different name with the same number keeps its own words instead: "S9" —
+    // lib/vip-1-and-table-1-read-apart.test.ts).
+    { table_id: 'b', table_label: 'Table 9', sort_order: 1 },
     { table_id: 'c', table_label: 'Table 9A', sort_order: 2 },
+    { table_id: 'd', table_label: 'Sponsors 9', sort_order: 3 },
   ]);
   assert.equal(b.get('c'), '9A');
   assert.deepEqual([b.get('a'), b.get('b')], ['9B', '9C']);
+  assert.equal(b.get('d'), 'S9');
 });
 
 test('the seat plan draws the one function, never a digit grab or a "·"', () => {

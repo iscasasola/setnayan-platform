@@ -21,6 +21,7 @@ export function SeatPlanSteps({
   onStop,
   trailing,
   status = null,
+  grid = null,
 }: {
   stop: SeatStop;
   onStop: (s: SeatStop) => void;
@@ -28,12 +29,19 @@ export function SeatPlanSteps({
   trailing?: ReactNode;
   /** One line under the row, or nothing. */
   status?: ReactNode;
+  /** 🟫 The room grid (every seat a name cell) as a third choice while editing: `on` = it is showing, `onPick` opens it.
+   *  Room or Tables picked while it shows is the editor's `onStop`, which closes it. Null = not offered here. */
+  grid?: { on: boolean; onPick: () => void } | null;
 }) {
   const options: PillOption<SeatStop>[] = SEAT_EDIT_STOPS.map((s) => ({ key: s.key, label: s.label, ariaLabel: s.label }));
+  /* 🟫 Edit › Grid (owner, 15 Dec 2026: the grid "feels a lot easier" — so it must be reachable while editing, where the
+     2D | 3D | Grid toggle of the view is gone). 🔒 lib/the-room-grid-opens-from-edit.test.ts */
+  const choices: PillOption<SeatStop | 'grid'>[] = grid ? [...options, { key: 'grid', label: 'Grid', ariaLabel: 'Grid: every seat a name' }] : options;
+  const pick = (k: SeatStop | 'grid') => (k === 'grid' ? grid?.onPick() : onStop(k));
   return (
     <div data-seat-plan-steps="" data-seat-step={stop} data-plan-mode="edit" className="flex shrink-0 flex-col gap-1.5 px-4 pb-2 pt-1">
       <div className="flex min-h-11 min-w-0 items-center gap-2">
-        <PillSelector label="Edit the plan" grow={false} value={stop} options={options} onPick={onStop} data="data-seat-plan-step" />
+        <PillSelector label="Edit the plan" grow={false} value={grid?.on ? 'grid' : stop} options={choices} onPick={pick} data="data-seat-plan-step" />
         <span className="ml-auto flex min-w-0 shrink-0 items-center gap-2">{trailing}</span>
       </div>
       {status}

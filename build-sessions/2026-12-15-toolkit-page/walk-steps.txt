@@ -1,0 +1,40 @@
+390 | Toolkit open | {"url":"/vendor-dashboard/shop?panel=shop%2Fstore","rise":"supplier-panel-shop-store","n":1,"title":"Toolkit","exit":"Close","at":[16,8,44,44],"pinH1":0,"emptyPinLine":false,"scrollY":0,"ovf":false}
+390 | shelf | {"url":"/vendor-dashboard/shop?panel=shop%2Fstore%2Fyours","rise":"supplier-panel-shop-store-shelf","n":1,"title":"Widgets","line":"Toolkit","exit":"Back","at":[16,8,44,44],"pinH1":0,"emptyPinLine":false,"scrollY":0,"ovf":false}
+390 | item href /vendor-dashboard/shop/store/tools/scanner
+390 | widget page | {"url":"/vendor-dashboard/shop?panel=shop%2Fstore%2Ftools%2Fscanner","rise":"supplier-panel-shop-store-shelf-item","n":1,"title":"Cake Maker","line":"Toolkit","exit":"Back","at":[16,8,44,44],"pinH1":0,"emptyPinLine":false,"scrollY":0,"ovf":false}
+390 | ‹ from widget page | {"url":"/vendor-dashboard/shop?panel=shop%2Fstore%2Fyours","rise":"supplier-panel-shop-store-shelf","n":1,"title":"Widgets","line":"Toolkit","exit":"Back","at":[16,8,44,44],"pinH1":0,"emptyPinLine":false,"scrollY":0,"ovf":false}
+390 | ‹ from shelf | {"url":"/vendor-dashboard/shop?panel=shop%2Fstore","rise":"supplier-panel-shop-store","n":1,"title":"Toolkit","exit":"Close","at":[16,8,44,44],"pinH1":0,"emptyPinLine":false,"scrollY":0,"ovf":false}
+390 | ✕ from Toolkit | {"url":"/vendor-dashboard/shop","rise":null,"n":0,"pinH1":false,"emptyPinLine":false,"scrollY":180,"ovf":false}
+390 | Shop scroll before 180 after 180
+390 | B shelf | {"url":"/vendor-dashboard/shop?panel=shop%2Fstore%2Fyours","rise":"supplier-panel-shop-store-shelf","n":1,"title":"Widgets","line":"Toolkit","exit":"Back","at":[16,8,44,44],"pinH1":0,"emptyPinLine":false,"scrollY":0,"ovf":false}
+390 | B Back → Toolkit | {"url":"/vendor-dashboard/shop?panel=shop%2Fstore","rise":"supplier-panel-shop-store","n":1,"title":"Toolkit","exit":"Close","at":[16,8,44,44],"pinH1":0,"emptyPinLine":false,"scrollY":0,"ovf":false}
+390 | B Back → Shop | {"url":"/vendor-dashboard/shop","rise":null,"n":0,"pinH1":false,"emptyPinLine":false,"scrollY":180,"ovf":false}
+390 | C Badges open | {"url":"/vendor-dashboard/shop?panel=shop%2Fbadges","rise":"supplier-panel-shop-badges","n":1,"title":"Your awards","exit":"Close","at":[16,8,44,44],"pinH1":0,"emptyPinLine":false,"scrollY":0,"ovf":false}
+390 | C Esc | {"url":"/vendor-dashboard/shop","rise":null,"n":0,"pinH1":false,"emptyPinLine":false,"scrollY":180,"ovf":false}
+390 | D widget page loaded on its own | {"url":"/vendor-dashboard/shop?panel=shop%2Fstore%2Ftools%2Fscanner","rise":"supplier-panel-shop-store-shelf-item","n":1,"title":"Cake Maker","line":"Toolkit","exit":"Back","at":[16,8,44,44],"pinH1":0,"emptyPinLine":false,"scrollY":0,"ovf":false}
+390 | D ‹ | {"url":"/vendor-dashboard/shop","rise":null,"n":0,"pinH1":false,"emptyPinLine":false,"scrollY":0,"ovf":false}
+390 | E own address business | {"h1":"Business","back":true,"rise":0}
+390 | E own address promote | {"h1":"Promote","back":true,"rise":0}
+390 | E own address store | {"h1":"Toolkit","back":true,"rise":0}
+390 | E own address badges | {"h1":"Your awards","back":true,"rise":0}
+390 | page errors 0 
+1280 | Toolkit open | {"url":"/vendor-dashboard/shop?panel=shop%2Fstore","rise":"supplier-panel-shop-store","n":1,"title":"Toolkit","exit":"Close","at":[16,8,44,44],"pinH1":0,"emptyPinLine":false,"scrollY":0,"ovf":false}
+1280 | shelf | {"url":"/vendor-dashboard/shop?panel=shop%2Fstore%2Fyours","rise":"supplier-panel-shop-store-shelf","n":1,"title":"Widgets","line":"Toolkit","exit":"Back","at":[16,8,44,44],"pinH1":0,"emptyPinLine":false,"scrollY":0,"ovf":false}
+1280 | item href /vendor-dashboard/shop/store/tools/scanner
+1280 | widget page | {"url":"/vendor-dashboard/shop?panel=shop%2Fstore%2Ftools%2Fscanner","rise":"supplier-panel-shop-store-shelf-item","n":1,"title":"Cake Maker","line":"Toolkit","exit":"Back","at":[16,8,44,44],"pinH1":0,"emptyPinLine":false,"scrollY":0,"ovf":false}
+1280 | ‹ from widget page | {"url":"/vendor-dashboard/shop?panel=shop%2Fstore%2Fyours","rise":"supplier-panel-shop-store-shelf","n":1,"title":"Widgets","line":"Toolkit","exit":"Back","at":[16,8,44,44],"pinH1":0,"emptyPinLine":false,"scrollY":0,"ovf":false}
+1280 | ‹ from shelf | {"url":"/vendor-dashboard/shop?panel=shop%2Fstore","rise":"supplier-panel-shop-store","n":1,"title":"Toolkit","exit":"Close","at":[16,8,44,44],"pinH1":0,"emptyPinLine":false,"scrollY":0,"ovf":false}
+1280 | ✕ from Toolkit | {"url":"/vendor-dashboard/shop","rise":null,"n":0,"pinH1":false,"emptyPinLine":false,"scrollY":180,"ovf":false}
+1280 | Shop scroll before 180 after 180
+1280 | B shelf | {"url":"/vendor-dashboard/shop?panel=shop%2Fstore%2Fyours","rise":"supplier-panel-shop-store-shelf","n":1,"title":"Widgets","line":"Toolkit","exit":"Back","at":[16,8,44,44],"pinH1":0,"emptyPinLine":false,"scrollY":0,"ovf":false}
+1280 | B Back → Toolkit | {"url":"/vendor-dashboard/shop?panel=shop%2Fstore","rise":"supplier-panel-shop-store","n":1,"title":"Toolkit","exit":"Close","at":[16,8,44,44],"pinH1":0,"emptyPinLine":false,"scrollY":0,"ovf":false}
+1280 | B Back → Shop | {"url":"/vendor-dashboard/shop","rise":null,"n":0,"pinH1":false,"emptyPinLine":false,"scrollY":180,"ovf":false}
+1280 | C Badges open | {"url":"/vendor-dashboard/shop?panel=shop%2Fbadges","rise":"supplier-panel-shop-badges","n":1,"title":"Your awards","exit":"Close","at":[16,8,44,44],"pinH1":0,"emptyPinLine":false,"scrollY":0,"ovf":false}
+1280 | C Esc | {"url":"/vendor-dashboard/shop","rise":null,"n":0,"pinH1":false,"emptyPinLine":false,"scrollY":180,"ovf":false}
+1280 | D widget page loaded on its own | {"url":"/vendor-dashboard/shop?panel=shop%2Fstore%2Ftools%2Fscanner","rise":"supplier-panel-shop-store-shelf-item","n":1,"title":"Cake Maker","line":"Toolkit","exit":"Back","at":[16,8,44,44],"pinH1":0,"emptyPinLine":false,"scrollY":0,"ovf":false}
+1280 | D ‹ | {"url":"/vendor-dashboard/shop","rise":null,"n":0,"pinH1":false,"emptyPinLine":false,"scrollY":0,"ovf":false}
+1280 | E own address business | {"h1":"Business","back":true,"rise":0}
+1280 | E own address promote | {"h1":"Promote","back":true,"rise":0}
+1280 | E own address store | {"h1":"Toolkit","back":true,"rise":0}
+1280 | E own address badges | {"h1":"Your awards","back":true,"rise":0}
+1280 | page errors 0 

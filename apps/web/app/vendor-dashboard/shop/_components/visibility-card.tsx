@@ -7,6 +7,7 @@ import { ActionButton } from '@/components/action-button';
 
 import { useToast } from '@/app/_components/toast/toast-provider';
 import { updateVisibilityPreferences } from '../visibility-actions';
+import { notThrough } from '@/lib/not-through';
 
 /**
  * My Shop → Business Profile → "Where else you show up".
@@ -66,7 +67,7 @@ export function VisibilityCard({
     setPending(true);
     setJustSaved(false);
     startTransition(async () => {
-      const res = await updateVisibilityPreferences(null, fd);
+      const res = await updateVisibilityPreferences(null, fd).catch(notThrough);
       setPending(false);
       if (!res.ok) {
         toast.error(res.error);

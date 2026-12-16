@@ -381,6 +381,7 @@ export function ToolShelfRow({ row, yours }: { row: StoreToolRow; yours: readonl
     right = <ActionButton tone="info" icon={<Layers aria-hidden strokeWidth={1.8} />} label="Your services" href={routes.vendorDashboard.services()} />;
   } else if (a.kind === 'install') {
     // Free, or owned and taken off the page: Install puts it back on Your widgets — never a second charge.
+    // It stays in the Toolkit (15 Dec 2026): the toast says it, and the row turns to Installed in place.
     right = yours ? (
       <StoreOp
         op="layout"
@@ -388,7 +389,6 @@ export function ToolShelfRow({ row, yours }: { row: StoreToolRow; yours: readonl
         tone="info"
         icon={<Plus aria-hidden strokeWidth={2} />}
         label={INSTALL_WORD}
-        landTo={`${shop.index()}?added=${encodeURIComponent(`tool:${k}`)}#tools`}
       />
     ) : (
       <ToolChip tone="wait">Couldn’t load</ToolChip>

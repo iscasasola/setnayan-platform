@@ -19,7 +19,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
 import { stripComments } from './strip-comments';
-import { layerOpens, layerPopCloses, layerStacks } from './use-back-closes';
+import { entryMarkFor, layerOpens, layerPopCloses, layerStacks, scrollToKeep } from './use-back-closes';
 
 const ROOT = process.cwd();
 const read = (p: string) => stripComments(readFileSync(join(ROOT, p), 'utf8'));
@@ -151,6 +151,8 @@ test('the award views and the menus that close then navigate', () => {
   assert.equal(marked, pushes, 'a palette row steps back over its own navigation');
   assert.match(read('app/_components/gift-moment/gift-moments.tsx'), /setQueue\(\[\]\);\s*setShowing\(null\);\s*markLeaving\(\);\s*router\.push/);
   assert.match(read('app/_components/auth/sign-in-here-panel.tsx'), /markLeaving\(\);\s*onClose\(\);/);
+  // A pick that navigates while its sheet is still up (16 Dec 2026).
+  assert.match(read('app/_components/frontdoor/discover-category-sheet.tsx'), /markLeaving\(\);\s*start\(\(\) => router\.push\(/);
 });
 
 test('🪜 a layer opened over one still up stacks; over one already closing (a swap) it takes the entry over', () => {
@@ -172,8 +174,37 @@ test('🪜 a layer opened over one still up stacks; over one already closing (a 
 
 test('the hook stacks by the open set, and keeps the page where it stands through its own step back', () => {
   const src = read('lib/use-back-closes.ts');
-  assert.match(src, /const over = layerStacks\(st, openLayers, overAsked\)/);
-  assert.match(src, /openLayers\.add\(mine\)/);
-  assert.match(src, /openLayers\.delete\(mine\)/);
+  // ONE list of the layers up (main's, ordered — `markEntryForOpenLayer` reads its top): the stack check reads it too.
+  assert.equal([...src.matchAll(/const openLayers\b/g)].length, 1, 'two lists of open layers');
+  assert.match(src, /const over = layerStacks\(st, new Set\(openLayers\), overAsked\)/);
+  assert.match(src, /layerUp\(mine\)/);
+  assert.match(src, /layerDown\(mine\)/);
   assert.match(src, /keepScrollThroughStep\(\);\s*window\.history\.back\(\);/);
+});
+
+test('🔒 a step back under a LOCKED pop-up leaves the scroll to the lock (a Sheet’s ✕ must not jump the page to the top)', () => {
+  // The lock pins the body, so the page reads 0 while a Sheet is up; the lock restores the real place when it lifts.
+  assert.equal(scrollToKeep({ x: 0, y: 0, locked: true }, { x: 0, y: 1019, locked: false }), null, 'the locked 0 was put back: the page jumps to the top');
+  // Still locked when the step lands (another pop-up under this one): nothing to do either.
+  assert.equal(scrollToKeep({ x: 0, y: 400, locked: false }, { x: 0, y: 0, locked: true }), null);
+  // A layer that leaves the page live (a tour, a menu): the browser's restore is undone…
+  assert.deepEqual(scrollToKeep({ x: 0, y: 900, locked: false }, { x: 0, y: 120, locked: false }), { left: 0, top: 900 });
+  // …and a page that did not move is left alone.
+  assert.equal(scrollToKeep({ x: 0, y: 900, locked: false }, { x: 0, y: 900.5, locked: false }), null);
+  const src = read('lib/use-back-closes.ts');
+  assert.match(src, /dataset\.overlayLocked/, 'the hook no longer reads the page lock');
+  assert.match(src, /if \(atStep\.locked\) return;/);
+  assert.match(read('lib/overlay-lock.ts'), /dataset\.overlayLocked = ''/, 'the lock no longer says it is on');
+});
+
+test('🔖 a pop-up over a page stepped to INSIDE a full screen (the Toolkit) stacks, and its Back leaves the screen up', () => {
+  // Main's `markEntryForOpenLayer` gives the stepped-to entry the screen's mark; the screen is still up.
+  const stepped = entryMarkFor({ __NA: true }, ['screen']);
+  assert.ok(stepped);
+  assert.equal(layerStacks(stepped, new Set(['screen'])), true);
+  const popup = layerOpens(stepped, 'popup', layerStacks(stepped, new Set(['screen'])));
+  assert.ok(popup && 'push' in popup, 'the pop-up took the screen’s entry over');
+  // Back from the pop-up lands on the stepped-to entry: the pop-up closes, the screen does not.
+  assert.equal(layerPopCloses(stepped, 'popup'), true);
+  assert.equal(layerPopCloses(stepped, 'screen'), false);
 });

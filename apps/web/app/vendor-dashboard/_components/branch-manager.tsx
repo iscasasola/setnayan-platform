@@ -28,6 +28,7 @@ import { createBranch, renewBranch, cancelBranch, branchRequest } from '../branc
 import { BRANCH_IDLE, type BranchActionState } from '../branches/branch-types';
 import { PaperUploadPlace } from '../shop/_components/paper-upload-place';
 import type { InlineDocsPayload } from '../shop/inline-docs-actions';
+import { notThrough } from '@/lib/not-through';
 import { BRANCH_LABEL_MAX, branchRequestOf, type BranchStatus, type VendorBranchView } from '@/lib/vendor-branches';
 
 const STATUS_TONE: Record<BranchStatus, string> = {
@@ -291,7 +292,7 @@ function BranchRequestCard({
 
   const send = () =>
     startSend(async () => {
-      const res = await post('send');
+      const res = await post('send').catch(notThrough);
       if (!res.ok) {
         toast.error(res.error);
         return;
@@ -308,7 +309,7 @@ function BranchRequestCard({
     });
     if (!yes) return;
     startDelete(async () => {
-      const res = await post('delete');
+      const res = await post('delete').catch(notThrough);
       if (!res.ok) {
         toast.error(res.error);
         return;

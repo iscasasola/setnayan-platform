@@ -2111,7 +2111,14 @@ export async function SiteBody({
         // 🖼 Memories once there are photos (owner 2026-10-30) — the couple's and the canvas guest's bar.
         memoriesHasPhotos,
         // 🖼 After the day the recap is the page: Memories only where it draws photos for this reader (F2).
-        galleryDrawn: recapBody ? recapGalleryAnchorId !== null : undefined,
+        // 👑 On the day the couple's page draws Memories only as the live wall (`wallShown` below, the same three
+        // facts); where it draws none their Memories leaves for their own album (owner 15 Dec 2026: the host's bar is
+        // never shorter than an invited guest's).
+        galleryDrawn: recapBody
+          ? recapGalleryAnchorId !== null
+          : ownerCapability && !isEditorCanvas && dayOfPhase === 'live'
+            ? Boolean(insideAllowed && plan.liveMediaVisible && (liveWall || liveWallUnreadable))
+            : undefined,
         hasStory: menuSections.story,
         hasDetails: menuSections.details,
         hasSchedule: plan.publicSafeWidgets.some((w) => w.widget_type === 'schedule'),
@@ -2127,6 +2134,8 @@ export async function SiteBody({
           camera: hostCameraOpen ? `/papic/guest?from=${event.slug}` : null,
           watch: `${publicEventPath(event.slug)}?tab=live`,
           join: `${publicEventPath(event.slug)}/invite`,
+          // 👑 The couple's own album (owner 15 Dec 2026). Only the couple: a stranger and the Maker's canvas guest never.
+          memories: ownerCapability && !isEditorCanvas ? routes.dashboard.memories(event.event_id) : null,
         },
         stageSlots: STAGE_BAR[pageStage].slots,
         // 🏠 The day's Welcome, when this reader has one (the reminders, E-Gifts,

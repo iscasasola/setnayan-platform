@@ -2,8 +2,8 @@
 
 import type { ReactNode } from 'react';
 import { PanelFrame } from '@/app/_components/panels/panel-frame';
-import { SUPPLIER_PANEL_PARAM, SUPPLIER_PANELS, supplierPanelData, type SupplierPanelKey } from '@/lib/supplier-panels';
-import { PanelNameProvider } from './panel-name';
+import { SUPPLIER_PANEL_PARAM, SUPPLIER_PANELS, supplierPanelData, supplierPanelIsShopFullScreen, supplierPanelStepsIn, type SupplierPanelKey } from '@/lib/supplier-panels';
+import { PanelNameProvider, PanelStepsIn } from './panel-name';
 import './supplier-panel.css';
 
 /**
@@ -15,6 +15,13 @@ import './supplier-panel.css';
  * 🔒 app/vendor-dashboard/@rise/every-panel-is-the-shipped-page.test.ts
  */
 const SUPPLIER_PAGE_COLUMN = 'w-full';
+/**
+ * 🖥 The Shop's four full-screen tiles (owner 15 Dec 2026, *"like settings with a full screen interface"*): inside a
+ * panel the page's own root column gives up its side and top padding (panel-body.css — the frame's margin is the one
+ * margin), so the frame's column carries it here: the phone's 16 px gutter, 24 from `sm`, 12 px under the head — the
+ * margins the same pages had in the sheet.
+ */
+const SHOP_FULL_SCREEN_COLUMN = 'w-full px-4 pt-3 sm:px-6';
 
 export function SupplierPanel({ at, byQuery = false, children }: { at: SupplierPanelKey; byQuery?: boolean; children: ReactNode }) {
   const panel = SUPPLIER_PANELS[at];
@@ -24,9 +31,11 @@ export function SupplierPanel({ at, byQuery = false, children }: { at: SupplierP
       title={panel.title}
       data={supplierPanelData(at)}
       query={byQuery ? SUPPLIER_PANEL_PARAM : undefined}
-      column={SUPPLIER_PAGE_COLUMN}
+      column={supplierPanelIsShopFullScreen(at) ? SHOP_FULL_SCREEN_COLUMN : SUPPLIER_PAGE_COLUMN}
     >
-      <PanelNameProvider name={panel.title}>{children}</PanelNameProvider>
+      <PanelStepsIn on={supplierPanelStepsIn(at)}>
+        <PanelNameProvider name={panel.title}>{children}</PanelNameProvider>
+      </PanelStepsIn>
     </PanelFrame>
   );
 }

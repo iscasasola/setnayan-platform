@@ -49,6 +49,7 @@ import { joinedNames } from '@/lib/floor-plan-read';
 import { serviceMakerWithHalls } from '@/lib/service-picker-anchor';
 import { ShopPill } from '../../_components/kit';
 import readPlanStyles from './read-plan.module.css';
+import { notThrough } from '@/lib/not-through';
 
 export function SpacesScreen({
   initial,
@@ -106,7 +107,7 @@ export function SpacesScreen({
       // The space as it was, read BEFORE it goes: Undo puts back its "connects to" too.
       const was = op.op === 'removeSpace' ? read?.spaces.find((x) => x.id === op.id) ?? null : null;
       start(async () => {
-        const r = await spacesWrite(op, day);
+        const r = await spacesWrite(op, day).catch(notThrough);
         if (r.ok) {
           setMsg(null);
           if (op.op === 'removeSpace' && was) {
@@ -151,7 +152,7 @@ export function SpacesScreen({
     start(async () => {
       let last: SpacesRead | null = null;
       for (const m of a.made) {
-        const r = await spacesWrite({ op: 'removeSpace', id: m.id }, date);
+        const r = await spacesWrite({ op: 'removeSpace', id: m.id }, date).catch(notThrough);
         if (!r.ok) {
           setMsg({ tone: 'warn', text: r.error });
           break;

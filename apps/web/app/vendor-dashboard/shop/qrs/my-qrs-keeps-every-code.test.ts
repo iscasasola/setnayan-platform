@@ -91,7 +91,9 @@ test('2 · the opened code keeps every feature: QrCard · Print it · Shortlist�
 });
 
 test('3 · "QR designs" has a real door, and no empty "From your widgets" group is drawn', () => {
-  assert.match(LIST, /label="QR designs"[\s\S]{0,400}href=\{printWithQrHref\(null\)\}/);
+  // ✂ 15 Dec 2026: the list's own "QR designs · Print your QR" row left — inside Promote its `#prints` link was the
+  // address already open (a dead press). The address itself still lands, for each code's "Print it".
+  assert.doesNotMatch(LIST, /Print your QR|printWithQrHref/);
   assert.equal(printWithQrHref(null), `${PROMOTE_HREF}#prints`);
   assert.equal(routeFileOf(printWithQrHref(null)), 'app/vendor-dashboard/shop/promote/page.tsx', 'the QR designs door is dead');
   assert.match(read('app/vendor-dashboard/shop/promote/_components/shop-prints-section.tsx'), /id="prints"/, 'the #prints anchor is gone');

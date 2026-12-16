@@ -589,8 +589,13 @@ export default async function HomeLab({
     const stage = (['save_the_date', 'rsvp', 'event', 'editorial'] as const).find((s) => s === q.stage) ?? 'save_the_date';
     const papicOn = q.papic !== '0';
     const phase = stage === 'event' ? 'day' : stage === 'editorial' ? 'after' : 'before';
+    // 👑 `&as=host` — the couple's bar on their own Event Hub (owner 15 Dec 2026: never shorter than the guest's).
+    const asHost = q.as === 'host';
     const bar = resolveSiteNav({
-      viewer: { kind: 'guest' },
+      viewer: asHost ? { kind: 'couple' } : { kind: 'guest' },
+      // A guest's early shots follow the same open camera before the day.
+      earlyOwnShots: !asHost && phase === 'before' && papicOn,
+      galleryDrawn: asHost && phase === 'day' ? false : undefined,
       phase,
       stageSlots: STAGE_BAR[stage].slots,
       hostAllowsCamera: papicOn,
@@ -601,12 +606,17 @@ export default async function HomeLab({
       liveBroadcast: false,
       postEvent: { film: true, suppliers: true },
       tabbed: stage === 'event' ? true : stage === 'editorial' ? false : 'one-page',
-      destinations: { camera: '/papic/guest?from=lab', film: '#open-film', suppliers: '#site-suppliers' },
+      destinations: {
+        camera: '/papic/guest?from=lab',
+        film: '#open-film',
+        suppliers: '#site-suppliers',
+        memories: asHost ? '/dev/home-lab?view=stagebar' : null,
+      },
     });
     return (
       <div className="min-h-screen bg-cream px-4 pb-28 pt-3">
         <div className="mx-auto flex max-w-xl flex-col gap-3">
-          <p className="sn-eye text-ink/70">{STAGE_BAR[stage].label} · the guest&rsquo;s bar</p>
+          <p className="sn-eye text-ink/70">{STAGE_BAR[stage].label} · {asHost ? 'the host’s bar' : 'the guest’s bar'}</p>
           <p className="text-sm text-ink/70">
             Papic {papicOn ? 'on' : 'off'} · {q.photos === 'x' ? 'photos not known' : q.photos === '0' ? 'no Papic photos yet' : 'Papic photos taken'}
           </p>

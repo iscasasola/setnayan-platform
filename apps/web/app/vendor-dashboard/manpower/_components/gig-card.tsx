@@ -12,6 +12,7 @@ import {
   type ManpowerGigRow,
 } from '../actions';
 import { useSaveLoader } from '@/components/sd-loader';
+import { NOT_THROUGH, notThroughWith } from '@/lib/not-through';
 import { ToolChip, ToolLead, ToolRow, type ToolChipTone } from '../../_components/tool-page';
 
 /**
@@ -78,7 +79,7 @@ export function GigCard({
       const result = await save.run(() => acceptManpowerGig(gig.gig_id), {
         steps: ['Accepting the gig'],
         hint: 'Saving',
-      });
+      }).catch(notThroughWith({ status: 'not_through' as const, message: NOT_THROUGH }));
       if (result.status === 'ok') {
         setBanner({
           kind: 'success',
@@ -114,7 +115,7 @@ export function GigCard({
       const result = await save.run(() => completeGig(gig.gig_id), {
         steps: ['Marking complete'],
         hint: 'Saving',
-      });
+      }).catch(notThroughWith({ status: 'not_through' as const, message: NOT_THROUGH }));
       if (result.status === 'ok') {
         setBanner({ kind: 'success', msg: 'Marked as wrapped.' });
       } else {
@@ -136,7 +137,7 @@ export function GigCard({
       const result = await save.run(() => cancelGig(gig.gig_id, cancelReason.trim()), {
         steps: ['Cancelling the gig'],
         hint: 'Saving',
-      });
+      }).catch(notThroughWith({ status: 'not_through' as const, message: NOT_THROUGH }));
       if (result.status === 'ok') {
         setBanner({ kind: 'success', msg: 'Cancelled.' });
       } else {

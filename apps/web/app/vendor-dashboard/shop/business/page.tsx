@@ -73,7 +73,7 @@ export default async function ShopBusinessPage() {
       </div>
       <div className="sn-frame sn-frame-flush mt-4 px-4" data-business-rows="">
         {/* 📊 The drawn rows (frame `shop-business`): facts, not doors — no chevron. "Couldn’t read" when refused. */}
-        <DatesRow data="business-booked" lead={<RowIcon icon={TrendingUp} />} title="Booked" line={bookedLine(rows.bookedThisMonth)} />
+        <DatesRow data="business-booked" lead={<RowIcon icon={TrendingUp} />} title="Booked this month" line={bookedLine(rows.bookedThisMonth)} />
         <DatesRow data="business-portfolio" lead={<RowIcon icon={Images} />} title="Portfolio" line={portfolioLine(rows.photosOpenedThisWeek)} />
         <DatesRow
           data="business-track-record"
@@ -92,7 +92,7 @@ function AnalyticsPlaceholder() {
   return (
     <section aria-busy="true" aria-label="Analytics, loading" data-shop-analytics-loading="" className="scroll-mt-24">
       <div className="flex items-baseline justify-between px-4 pb-2 pt-5">
-        <span className="sn-eye">Analytics</span>
+        <span className="sn-eye">Business</span>
       </div>
       <div className="px-4">
         <Sk className="h-[260px] rounded-2xl" />

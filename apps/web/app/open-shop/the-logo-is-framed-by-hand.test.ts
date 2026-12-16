@@ -85,7 +85,7 @@ test('4 · "Add your logo" saves on its own after a finished change, and says on
   assert.match(LOGO_SCREEN, /const SAVE_AFTER_MS = 600;/);
   assert.match(LOGO_SCREEN, /onCommit=\{\(f\) => saveSoon\(\{ frame: f \}\)\}/);
   assert.match(LOGO_SCREEN, /if \(next\) saveSoon\(\{ ref: next, frame: latest\.current\.frame \}\)/, 'a finished upload does not save');
-  assert.match(LOGO_SCREEN, /startTransition\(\(\) => save\(form\)\)/);
+  assert.match(LOGO_SCREEN, /startTransition\(\(\) => \{\s*save\(form\);\s*\}\)/);
   assert.match(LOGO_SCREEN, /savedLabel="Logo saved"/);
   assert.match(LOGO_SCREEN, /status=\{status\}/);
   assert.equal(count(LOGO_SCREEN, /Logo saved/), 1, 'the saved line is said more than once');

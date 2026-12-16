@@ -59,8 +59,6 @@ export function layerStacks(state: unknown, open: ReadonlySet<unknown>, over = f
   return over || open.has(layerHolder(state));
 }
 
-/** The layers up right now (each id joins when its layer opens and leaves the moment it starts to close). */
-const openLayers = new Set<string>();
 
 /**
  * Whether a `popstate` closes this layer (pure): not when the entry it landed on is still this layer's own — then the
@@ -165,13 +163,33 @@ const leaving = () => typeof performance !== 'undefined' && performance.now() - 
  * is the same place; under one that leaves the page live (a tour that scrolled its steps into view, a menu, a peek) it
  * would jump the page back. So the scroll at the moment of the step is put back once the browser has restored its own.
  */
+/**
+ * 🔒 …BUT NOT WHILE THE PAGE IS LOCKED (found 16 Dec 2026 on the merge of this change: a Sheet closed with ✕ on a
+ * scrolled page jumped to the top). A locked pop-up pins the body (`position: fixed; top: -scrollY`, lib/overlay-lock.ts),
+ * so `window.scrollY` reads 0 for as long as it is up — a ✕ steps back BEFORE the lock lifts, the 0 was taken for the
+ * page's place, and it was "put back" after the unlock had already restored the real one. Under a lock the lock owns the
+ * place and restores it itself; this only acts for a layer that leaves the page live, at both ends of the step.
+ * Pure: where to scroll once the step has landed, or null to leave the page be.
+ */
+export function scrollToKeep(
+  atStep: { x: number; y: number; locked: boolean },
+  landed: { x: number; y: number; locked: boolean },
+): { left: number; top: number } | null {
+  if (atStep.locked || landed.locked) return null;
+  if (Math.abs(landed.x - atStep.x) <= 1 && Math.abs(landed.y - atStep.y) <= 1) return null;
+  return { left: atStep.x, top: atStep.y };
+}
+
+const pageLocked = () => document.documentElement.dataset.overlayLocked !== undefined;
+
 function keepScrollThroughStep() {
-  const x = window.scrollX;
-  const y = window.scrollY;
+  const atStep = { x: window.scrollX, y: window.scrollY, locked: pageLocked() };
+  if (atStep.locked) return;
   const onPop = () => {
     window.removeEventListener('popstate', onPop);
     window.requestAnimationFrame(() => {
-      if (Math.abs(window.scrollX - x) > 1 || Math.abs(window.scrollY - y) > 1) window.scrollTo({ left: x, top: y, behavior: 'instant' as ScrollBehavior });
+      const to = scrollToKeep(atStep, { x: window.scrollX, y: window.scrollY, locked: pageLocked() });
+      if (to) window.scrollTo({ ...to, behavior: 'instant' as ScrollBehavior });
     });
   };
   window.addEventListener('popstate', onPop);
@@ -194,6 +212,37 @@ function closeStep(id: string): boolean {
 
 let nextLayer = 0;
 
+/**
+ * 🔖 A PAGE THAT STEPS TO ANOTHER ADDRESS INSIDE AN OPEN LAYER (the Toolkit's shelf → a widget's page, in the Toolkit's
+ * one full screen — owner 15 Dec 2026, *"like settings with a full screen interface"*). The router's push writes a new
+ * entry WITHOUT the layer's mark, so a Back onto it would read as "left the layer" and close the whole screen instead
+ * of stepping one page back. The page that arrived calls this once it is drawn: the entry on top takes the mark of the
+ * layer that is open (the last one opened and still up), if it has none. No layer open, or already marked: nothing.
+ * Pure half: `entryMarkFor`. 🔒 lib/a-step-inside-a-layer-keeps-it-open.test.ts
+ */
+const openLayers: string[] = [];
+
+/** The state to write so the entry on top belongs to the open layer, or null to leave it alone (pure). */
+export function entryMarkFor(state: unknown, open: readonly string[]): Record<string, unknown> | null {
+  const top = open[open.length - 1];
+  if (!top || layerHolder(state)) return null;
+  return { ...((state ?? {}) as Record<string, unknown>), [MARK]: top };
+}
+
+export function markEntryForOpenLayer(): void {
+  if (typeof window === 'undefined') return;
+  const next = entryMarkFor(window.history.state, openLayers);
+  if (next) window.history.replaceState(next, '');
+}
+
+const layerUp = (id: string) => {
+  if (!openLayers.includes(id)) openLayers.push(id);
+};
+const layerDown = (id: string) => {
+  const i = openLayers.indexOf(id);
+  if (i >= 0) openLayers.splice(i, 1);
+};
+
 export function useBackCloses(open: boolean, onClose: () => void, { over: overAsked = false }: { over?: boolean } = {}): () => void {
   /* 🪪 RW-146 (re-walk 14 Nov 2026): each layer marks the entry with ITS OWN id. A screen that is swapped for another
      (a Maker's loading screen → the loaded one) hands the entry over: the new layer finds it marked and claims it, so
@@ -213,23 +262,24 @@ export function useBackCloses(open: boolean, onClose: () => void, { over: overAs
     /* React's dev double-effect must not stack two entries for one opening. */
     // An entry another layer marked (the screen this one replaced) is taken over, so that layer's clean-up leaves it be.
     // Over a layer still up → stack; over one already closing (a swap) → take its entry over.
-    const over = layerStacks(st, openLayers, overAsked);
+    const over = layerStacks(st, new Set(openLayers), overAsked);
     const step = layerOpens(st, id.current, over);
     if (step && 'push' in step) window.history.pushState(step.push, '');
     else if (step) window.history.replaceState(step.replace, '');
     pushed.current = true;
     const mine = id.current;
-    openLayers.add(mine);
+    layerUp(mine);
     const onPop = () => {
       if (!pushed.current) return;
       if (!layerPopCloses(window.history.state, id.current)) return;
       pushed.current = false;
+      layerDown(mine);
       closeRef.current();
     };
     window.addEventListener('popstate', onPop);
     return () => {
-      openLayers.delete(mine);
       window.removeEventListener('popstate', onPop);
+      layerDown(mine);
       /* 🧹 CLOSED BY ITS OWNER, NOT BY BACK — a sheet whose `open` prop went false (a Save, a Cancel the caller wired
          itself). Take our entry off so the next Back leaves the page as it should. Deferred one tick (React's dev
          double-effect), and only while our entry is still the top one. */

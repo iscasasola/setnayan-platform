@@ -1,6 +1,6 @@
 'use client';
 
-import { useTransition } from 'react';
+import { useState, useTransition } from 'react';
 import Image from 'next/image';
 import {
   Camera,
@@ -23,6 +23,7 @@ import {
 } from '../instagram-actions';
 import { ActionButton, actionButtonClass } from '@/components/action-button';
 import { InfoTip } from '@/app/_components/info-tip';
+import { NOT_THROUGH, notThroughWith } from '@/lib/not-through';
 
 /**
  * Vendor "Connect Instagram" card. Three states:
@@ -118,6 +119,7 @@ function Connected({
   media: VendorIgMediaRow[];
 }) {
   const [syncing, startSync] = useTransition();
+  const [syncFailed, setSyncFailed] = useState(false);
   const lastSynced = connection.lastSyncedAt
     ? new Date(connection.lastSyncedAt).toLocaleString()
     : null;
@@ -135,6 +137,11 @@ function Connected({
           {connection.status === 'error' && connection.statusDetail ? (
             <p className="text-xs text-[rgb(var(--color-warn))]">{connection.statusDetail}</p>
           ) : null}
+          {syncFailed ? (
+            <p role="alert" className="text-xs text-[rgb(var(--color-warn))]">
+              {NOT_THROUGH}
+            </p>
+          ) : null}
         </div>
         <div className="flex items-center gap-2">
           <ActionButton
@@ -142,7 +149,12 @@ function Connected({
             icon={RefreshCw}
             label={syncing ? 'Syncing…' : 'Sync now'}
             disabled={syncing}
-            onClick={() => startSync(() => syncInstagramMediaAction())}
+            onClick={() =>
+              startSync(async () => {
+                setSyncFailed(false);
+                setSyncFailed(await syncInstagramMediaAction().then(() => false, notThroughWith(true)));
+              })
+            }
           />
           <form action={disconnectInstagram}>
             <ActionButton

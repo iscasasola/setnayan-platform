@@ -12,13 +12,13 @@ const js = fs.readFileSync(process.argv[2] || require('path').join(__dirname, 'o
     const u = r.request().url();
     if (u.endsWith('/lab.js')) return r.fulfill({ contentType: 'text/javascript', body: js });
     if (u.endsWith('/start')) return r.fulfill({ contentType: 'text/html', body: '<p id="start">start</p>' });
-    return r.fulfill({ contentType: 'text/html', body: '<!doctype html><html><body><div id="root"></div><script src="/lab.js"></script></body></html>' });
+    return r.fulfill({ contentType: 'text/html', body: '<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>body>:not(#root):not(script),dialog{position:fixed;inset:0}</style></head><body><div id="root"></div><script src="/lab.js"></script></body></html>' });
   });
   const results = [];
   const rec = (name, ok, extra = '') => { results.push(`${ok ? 'PASS' : 'FAIL'} ${name} ${extra}`); };
   const fresh = async () => { await p.goto('http://lab.test/start'); await p.goto('http://lab.test/lab'); await p.waitForSelector('#open-confirm'); };
   const back = async () => { try { await p.evaluate(() => history.back()); } catch {} await p.waitForTimeout(500); };
-  const onLab = async () => (await p.$('#open-confirm')) !== null && p.url().endsWith('/lab');
+  const onLab = async () => (await p.$('#open-confirm')) !== null && /\/lab(\?|$)/.test(p.url());
   const vis = async (sel) => p.url().endsWith('/start') ? false : p.evaluate((s) => { const e = document.querySelector(s); if (!e) return false; if (e.tagName === 'DIALOG') return e.open; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; }, sel);
   const tap = async (sel) => { try { await p.tap(sel, { timeout: 2000 }); } catch { await p.$eval(sel, (e) => e.click()); } await p.waitForTimeout(450); };
 
@@ -58,6 +58,26 @@ const js = fs.readFileSync(process.argv[2] || require('path').join(__dirname, 'o
   await back();
   const a7 = { dialogs: (p.url().endsWith('/start') ? 0 : await p.$$eval('[role="dialog"]', (n) => n.length)), sheet: await vis('#sh'), lab: await onLab() };
   rec('nested date in sheet: Back closes only the date sheet', n7 >= 2 && a7.sheet && a7.lab && a7.dialogs < n7, JSON.stringify({ n7, a7 }));
+  // 8–10 · 16 Dec 2026 — a Sheet opened far down a scrolled page keeps the page's place however it is closed.
+  // (✕ steps back while the body is still locked at scrollY 0; the hook must leave the place to the lock.)
+  for (const how of ['✕', 'the caller', 'Back']) {
+    await fresh(); await p.evaluate(() => window.scrollTo(0, 1200)); await p.waitForTimeout(150);
+    const held = await p.evaluate(() => Math.round(window.scrollY));
+    await p.$eval('#open-sheet-low', (e) => e.click()); await p.waitForTimeout(600);
+    if (how === '✕') await p.evaluate(() => [...document.querySelectorAll('[role="dialog"] button')].find((b) => /close/i.test(b.getAttribute('aria-label') || '')).click());
+    else if (how === 'the caller') await p.$eval('#sheet-done', (e) => e.click());
+    else await p.evaluate(() => history.back());
+    await p.waitForTimeout(900);
+    const now = await p.evaluate(() => Math.round(window.scrollY));
+    rec(`sheet on a scrolled page, closed by ${how}: the page stays where it was`, held > 500 && Math.abs(now - held) <= 1 && (await onLab()), `held=${held} now=${now}`);
+  }
+  // 11 · A pop-up that opens BY ITSELF (no tap: the ticket, the door pass): its ✕ leaves no stray entry.
+  await p.goto('http://lab.test/start'); await p.goto('http://lab.test/lab?auto=1'); await p.waitForSelector('#open-confirm'); await p.waitForTimeout(500);
+  const auto = await vis('[data-confirm-box]');
+  await p.tap('[data-confirm-box] button:has-text("Cancel")'); await p.waitForTimeout(500);
+  const autoClosed = !(await vis('[data-confirm-box]')) && p.url().includes('/lab');
+  await back();
+  rec('a pop-up that opened by itself: Cancel closes it, then Back leaves the page', auto && autoClosed && p.url().endsWith('/start'), p.url());
   await p.screenshot({ path: require('path').join(__dirname, 'nested-date-after-back-390.png') });
   console.log(results.join('\n'));
   if (errs.length) console.log('page errors:', errs.slice(0, 5));

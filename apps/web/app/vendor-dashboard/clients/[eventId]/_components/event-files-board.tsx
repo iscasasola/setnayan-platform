@@ -165,12 +165,16 @@ export function EventFilesBoard(p: EventFilesBoardProps) {
 
   const states = p.files.filter((f) => f.grp === 'service' || f.grp === 'linked').map((f) => f.state);
 
-  const run = (fd: FormData) =>
-    new Promise<EventFilesState>((resolve) => {
+  /* Never rejects (its whole body is one try/catch — `lib/transition-await-scan.ts` reads it as answering). */
+  const run = async (fd: FormData): Promise<EventFilesState> => {
+    try {
       fd.set('event_id', p.eventId);
       fd.set('return_path', p.returnPath);
-      eventFilesAction({ status: 'idle' }, fd).then(resolve, () => resolve({ status: 'error', message: 'We couldn’t reach Setnayan. Please try again.' }));
-    });
+      return await eventFilesAction({ status: 'idle' }, fd);
+    } catch {
+      return { status: 'error', message: 'We couldn’t reach Setnayan. Please try again.' };
+    }
+  };
 
   /** 🏷 Tag photos to inspirations / take one tag off — the Files dispatcher's `tag` · `untag` ops. */
   const tagPhotos = (fileIds: string[], slots: string[], rights: boolean, after?: () => void) =>
@@ -212,8 +216,15 @@ export function EventFilesBoard(p: EventFilesBoardProps) {
           setSaid({ ok: false, words: `${file.name} is a ${kind} — it goes under a quoted service.` });
           continue;
         }
-        const buf = await file.arrayBuffer();
-        const sha = [...new Uint8Array(await crypto.subtle.digest('SHA-256', buf))].map((b) => b.toString(16).padStart(2, '0')).join('');
+        const sha = await file
+          .arrayBuffer()
+          .then((buf) => crypto.subtle.digest('SHA-256', buf))
+          .then((h) => [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, '0')).join(''))
+          .catch(() => null);
+        if (sha === null) {
+          setSaid({ ok: false, words: `${file.name} could not be read. Please try again.` });
+          continue;
+        }
         const kfd = new FormData();
         kfd.set('op', 'known');
         kfd.set('sha256', sha);

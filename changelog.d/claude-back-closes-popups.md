@@ -23,3 +23,10 @@ QA of the shared parts (PR #9106) found that Back left the page from under hand-
 - **Walk:** `build-sessions/2026-12-15-back-closes-popups/` (390×844 touch).
 
 SPEC IMPACT: None. This applies the existing Back rule (`useBackCloses`, owner 2026-10-24) to every pop-up. There is no new behaviour beyond Back.
+
+- **16 Dec 2026 (still held):** merged main. The hook now keeps ONE list of the layers that are up (the one the Shop's
+  full-screen tiles added), read by both the stack check and the step-inside mark.
+- **Fixed before it ever went live:** closing a Sheet with ✕ on a scrolled page jumped the page to the top. The scroll
+  kept through the hook's own step back was read while the page was locked (it reads 0 then). Under a lock the lock
+  restores the place; the hook now leaves it alone. Guard: `scrollToKeep` in `lib/back-closes-every-pop-up.test.ts`;
+  walk: three scrolled-page checks and one self-opening pop-up (11 of 11).

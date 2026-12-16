@@ -3,6 +3,7 @@
 import { useRef, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
+import { useRiseClose } from '@/app/_components/rise/rise-screen';
 import { usePinFold } from '@/app/_components/pinned-row/use-pin-fold';
 import { PinFigures } from '../../_components/pin-figures';
 import { ShopSettings } from './shop-settings';
@@ -54,6 +55,7 @@ export function ShopSegments({
   gearBody?: ReactNode | null;
 }) {
   const router = useRouter();
+  const risen = useRiseClose() !== null;
   const growth = useGrowthWindow();
   const shown = growth?.window === '12' && yearFigures ? yearFigures : figures;
   const pinRef = useRef<HTMLDivElement>(null);
@@ -88,7 +90,9 @@ export function ShopSegments({
           <span className="flex-1" aria-hidden />
         )}
         {end}
-        <ShopSettings body={gearBody} />
+        {/* ⤴ Risen as the Promote tile (full screen, 15 Dec 2026) the row is a section switcher under the screen's head:
+            a second ⚙ there, two rows from the Settings tile, steps aside. On the page's own address it is drawn. */}
+        {risen ? null : <ShopSettings body={gearBody} />}
       </div>
     </div>
   );

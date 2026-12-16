@@ -134,11 +134,19 @@ test('2 · RULING 6 (one clock, 10 Nov 2026): Memories appears the moment Papic 
   for (const viewer of [{ kind: 'guest' as const }, { kind: 'couple' as const }]) {
     assert.ok(!keys(barOn('editorial', { viewer, memoriesHasPhotos: false })).includes('gallery'), `${viewer.kind}: an empty Memories after the day`);
   }
-  // The couple is not changed by ruling 6 — their Memories with no photo stays withheld.
+  // 👑 RE-AIMED (owner 15 Dec 2026, on the host's bar having fewer tabs than the guest's: "fix it"): ruling 6 reaches
+  // the couple too — wherever Papic opens Memories for an invited guest, it opens for the couple, with no photo yet. It
+  // was "the couple is not changed by ruling 6", which is what left the host's bar shorter than their guest's.
   for (const stage of STAGES) {
-    const bar = barOn(stage, { viewer: { kind: 'couple' }, memoriesHasPhotos: false, earlyOwnShots: true });
-    assert.ok(!keys(bar).includes('gallery'), `couple on ${stage}: an empty Memories tab`);
+    const guest = keys(barOn(stage, { memoriesHasPhotos: false, earlyOwnShots: true })).includes('gallery');
+    const couple = barOn(stage, {
+      viewer: { kind: 'couple' },
+      memoriesHasPhotos: false,
+      destinations: { camera: CAMERA, memories: '/dashboard/E/memories' },
+    });
+    assert.equal(keys(couple).includes('gallery'), guest, `couple on ${stage}: Memories differs from the guest's`);
   }
+  // …and still nobody's empty Memories after the day (Papic's window has closed), the couple included (above).
   // …and a page that already DRAWS photographs there (the day's wall, a recap's photo run) keeps its tab.
   assert.ok(keys(barOn('event', { memoriesHasPhotos: false, anyChapterPublic: true })).includes('gallery'));
   assert.ok(keys(barOn('editorial', { memoriesHasPhotos: false, anyChapterPublic: true })).includes('gallery'));

@@ -94,6 +94,9 @@ export type SpecializedTool = {
 /** The on-the-day screen of one booked event — every per-event tool lives there. */
 export const onTheDayHref = (eventId: string) => `/vendor-dashboard/on-the-day/live/${eventId}`;
 
+/** 📸🧊 Papic challenge and 3D plan are set on a booked event's own page — their door is Clients (`routes.vendorDashboard.customersList`), never Plan. */
+export const BOOKED_EVENT_TOOL_HREF = '/vendor-dashboard/customers?tab=clients';
+
 export const SPECIALIZED_TOOLS: readonly SpecializedTool[] = [
   { key: 'scanner', title: 'Scanner', line: 'One per service · how each scan counts', door: { kind: 'scanner' }, hubKeys: [], shelves: ['hub'] },
   // 🎂 DECISION_LOG 2026-11-21 "CAKE MAKER v6 = THE BUILD REFERENCE": options set ONCE per shop here; couples design in the chat.
@@ -108,8 +111,8 @@ export const SPECIALIZED_TOOLS: readonly SpecializedTool[] = [
   { key: 'run_of_show', title: 'Run of show', line: 'Now · Next · Coming, with a countdown', door: { kind: 'per_event' }, hubKeys: ['run_of_show'], shelves: ['chat', 'hub'] },
   { key: 'headcount', title: 'Headcount', line: 'Who is coming, from the RSVPs', door: { kind: 'per_event' }, hubKeys: ['headcount'], shelves: ['hub'] },
   { key: 'live_watch', title: 'Live Watch', line: 'The day’s live feed', door: { kind: 'per_event' }, hubKeys: ['live_watch'], shelves: ['hub'] },
-  { key: 'papic_challenge', title: 'Papic challenge', line: 'Photo games for the guests', door: { kind: 'page', href: '/vendor-dashboard/subscription' }, hubKeys: ['papic_camera'], shelves: ['hub'] },
-  { key: 'plan_3d', title: '3D plan', line: 'Your booth inside the couple’s 3D plan', door: { kind: 'page', href: '/vendor-dashboard/subscription' }, hubKeys: ['floor_plan', 'tables_and_seating', 'floor_command'], shelves: ['chat', 'present', 'shop_page'] },
+  { key: 'papic_challenge', title: 'Papic challenge', line: 'Photo games for the guests', door: { kind: 'page', href: BOOKED_EVENT_TOOL_HREF }, hubKeys: ['papic_camera'], shelves: ['hub'] },
+  { key: 'plan_3d', title: '3D plan', line: 'Your booth inside the couple’s 3D plan', door: { kind: 'page', href: BOOKED_EVENT_TOOL_HREF }, hubKeys: ['floor_plan', 'tables_and_seating', 'floor_command'], shelves: ['chat', 'present', 'shop_page'] },
   // 🏛 Owner 19 Nov ("SHOP PAGE FINAL + SPACES COMBINED WITH ROOMS & SEATING"): Spaces is a tool inside Specialized tools,
   // AFTER Scanner — halls, rooms and what the shop rents out, set once. It replaces 18 Nov's "Rooms & seating" tile and
   // page, and fills the `floor_plan` + `tables_and_seating` hub keys. Shown only once the shop has a space (the page's

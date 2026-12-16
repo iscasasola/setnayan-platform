@@ -45,7 +45,7 @@ test('every tile is open to every shop — suggested ones first, none dropped', 
 test('doors only: each page tile is a route that ships; per-event tiles open the day screen', () => {
   for (const t of SPECIALIZED_TOOLS) {
     if (t.door.kind !== 'page') continue;
-    const path = t.door.href.split('#')[0]!.replace(/^\//, '');
+    const path = t.door.href.split(/[?#]/)[0]!.replace(/^\//, '');
     assert.ok(existsSync(join(WEB, 'app', path, 'page.tsx')), `${t.title} points at ${t.door.href}, which does not ship`);
   }
   assert.ok(existsSync(join(WEB, 'app/vendor-dashboard/on-the-day/live/[eventId]/page.tsx')));
@@ -53,7 +53,8 @@ test('doors only: each page tile is a route that ships; per-event tiles open the
   const src = stripComments(readFileSync(join(WEB, 'lib/specialized-tools.ts'), 'utf8'));
   assert.doesNotMatch(src, /₱|price_php|Make your own|manpower/i, 'a price, a "Make your own" tile or a Manpower door crept in');
   // 2026-11-14 ("SIMPLER SUPPLIER PLANS"): the Papic challenge and 3D booth cards left the Plan page (the tools come
-  // with Plus and up), so their doors open the Plan page itself — never an #anchor that lands nowhere.
+  // with Plus and up) — never an #anchor that lands nowhere. 15 Dec 2026: Plan has no control for either, so their doors
+  // open Clients, where the booked event's page holds them (`shop/the-shop-tiles-are-their-simplest.test.ts`).
   for (const t of SPECIALIZED_TOOLS) {
     if (t.door.kind === 'page') assert.doesNotMatch(t.door.href, /#(papic-challenge|booth-addon)$/, `${t.title} points at a card that left`);
   }

@@ -7,7 +7,7 @@ import { routes } from '@/lib/routes';
 import { formatCount } from '@/lib/format-number';
 import { ToolFail } from '@/app/vendor-dashboard/_components/tool-page';
 import { ShopDoorScreen } from '@/app/vendor-dashboard/_components/shop-door-screen';
-import type { Award, AwardsModel } from '@/lib/shop-awards';
+import { awardsOnShop, type Award, type AwardsModel } from '@/lib/shop-awards';
 import { AwardArtView, AwardStageScreen, Progress, type AwardAt } from './shop-badge-row';
 
 /**
@@ -25,7 +25,7 @@ export function AwardsList({ model, shopName, picker, open }: { model: AwardsMod
   const [at, setAt] = useState<AwardAt | null>(open);
   const [picking, setPicking] = useState(false);
   if (!model) {
-    return <ToolFail title="Couldn’t load your awards" line="Nothing is lost — try again in a moment." retryHref={routes.vendorDashboard.shop.badges()} data="awards" />;
+    return <ToolFail title="Couldn’t load your badges" line="Nothing is lost — try again in a moment." retryHref={routes.vendorDashboard.shop.badges()} data="awards" />;
   }
   // The stage's address follows it (`?award=` · `&tier=`), so a reload or a shared link opens the same award.
   const mark = (next: AwardAt | null) => {
@@ -91,7 +91,7 @@ export function AwardsList({ model, shopName, picker, open }: { model: AwardsMod
         />
       ) : null}
       {picking ? (
-        <ShopDoorScreen title="On your Shop" line="Pick the badges couples see on your Shop." onClose={() => setPicking(false)} data="awards-pick">
+        <ShopDoorScreen title="On your Shop" line="The badges on your Shop tab’s Badges card." onClose={() => setPicking(false)} data="awards-pick">
           <div className="px-4 pb-6 pt-2">{picker}</div>
         </ShopDoorScreen>
       ) : null}
@@ -124,20 +124,20 @@ function Grid({ title, earned, items, onOpen, data }: { title: string; earned: n
 }
 
 /** 🏪 The Shop tab's small card (frame 0): "Awards · N of M earned · See all", the earned art small, what is next. */
-export function AwardsCard({ model }: { model: AwardsModel | null }) {
-  const lit = model ? [...model.badges, ...model.seals].filter((a) => a.lit) : [];
+export function AwardsCard({ model, picked = null }: { model: AwardsModel | null; /** The shop's own pick (`store_layout.badges`); null = never picked, or unread: every earned badge. */ picked?: readonly string[] | null }) {
+  const lit = model ? awardsOnShop(model, picked) : [];
   return (
     <Link href={routes.vendorDashboard.shop.badges()} className="sn-frame sn-press block p-4" data-shop-awards="">
       <span className="flex items-start justify-between gap-3">
         <span>
-          <b className="block text-sn-2xl font-bold leading-tight text-ink">Awards</b>
+          <b className="block text-sn-2xl font-bold leading-tight text-ink">Badges</b>
           {model ? (
             <span className="mt-0.5 block text-sn-lg text-[rgb(var(--color-ink-3))]">
               <b className="tabular-nums text-ink">{formatCount(model.earned)}</b> {model.complete ? `of ${formatCount(model.total)} earned` : 'earned so far'}
             </span>
           ) : (
             <span className="mt-0.5 block text-sn-base font-semibold text-[rgb(var(--color-warn))]" data-shop-awards-unread="">
-              Couldn’t load your awards just now.
+              Couldn’t load your badges just now.
             </span>
           )}
         </span>

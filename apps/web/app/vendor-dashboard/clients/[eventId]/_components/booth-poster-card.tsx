@@ -14,6 +14,7 @@ import {
   validatePosterFile,
 } from '@/lib/booth-poster';
 import { formatCount } from '@/lib/format-number';
+import { notThrough } from '@/lib/not-through';
 
 /**
  * "Your booth poster" — a booked vendor's own design for THIS couple's event,
@@ -51,7 +52,7 @@ export function BoothPosterCard({
     setError(null);
     setSaved(false);
     startTransition(async () => {
-      const res = await setBoothPoster(eventId, ref);
+      const res = await setBoothPoster(eventId, ref).catch(notThrough);
       if (!res.ok) {
         setError(res.error);
         return;

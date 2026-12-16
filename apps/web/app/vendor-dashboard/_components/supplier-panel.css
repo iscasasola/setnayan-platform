@@ -14,3 +14,79 @@
   white-space: nowrap;
   border-width: 0;
 }
+
+/*
+ * 🖥 THE SHOP'S FULL-SCREEN TILES — Business · Promote · Toolkit · Badges (owner 15 Dec 2026: "should be like settings
+ * with a full screen interface" · "with an exit on the upper left"). The exit is the first thing in the screen's head;
+ * here the head runs the screen's whole width, so on a computer the exit sits in the upper left corner (the shared head
+ * centres it over the 48 rem column) — and so do Settings and Plan, the two tiles beside them (owner, 15 Dec 2026: "yes move settings and plan exit to upper left"; their @rise layouts import this file), and its target is 44 px both ways. A pinned row whose ‹ and title stepped aside
+ * for the head leaves no empty line behind. 🔒 app/vendor-dashboard/shop/the-shop-tiles-open-full-screen.test.ts
+ */
+:is([data-rise-screen^='supplier-panel-shop-business'], [data-rise-screen^='supplier-panel-shop-promote'], [data-rise-screen^='supplier-panel-shop-store'], [data-rise-screen^='supplier-panel-shop-badges'], [data-rise-screen='avatar-settings'], [data-rise-screen='avatar-plan'])
+  [data-rise-head]
+  > div:first-child {
+  max-width: none;
+}
+:is([data-rise-screen^='supplier-panel-shop-business'], [data-rise-screen^='supplier-panel-shop-promote'], [data-rise-screen^='supplier-panel-shop-store'], [data-rise-screen^='supplier-panel-shop-badges'], [data-rise-screen='avatar-settings'], [data-rise-screen='avatar-plan'])
+  [data-rise-close]
+  > :is(button, a) {
+  min-width: 44px;
+  min-height: 44px;
+}
+[data-rise-screen] [data-panel-body] [data-tool-pin] > div:first-child:empty {
+  min-height: 0;
+}
+
+/*
+ * 🧹 THE SIX SHOP TILES, DRAWN PROPERLY IN THEIR FULL SCREEN (owner 15 Dec 2026: "just make sure the interface is
+ * proper"; measured at 390 and 1280). Four things the page draws for its own address that are wrong under the screen's
+ * head:
+ *  1 · a pinned row (the Toolkit's count, Badges' line, Promote's "Shop · Promote ▾") wore the PAGE's ground, a tinted
+ *      band on the screen's white, hair-lined, straight under the head's own line: a second title bar. Here it is a
+ *      plain row of the page, on the screen's ground, scrolling with it.
+ *  2 · Promote's row carried a second ⚙ under the head, two rows from the Settings tile. The ▾ and the gift count stay
+ *      (the ⚙ steps aside in `shop-segments.tsx`); the ▾ wears a soft ground so it still reads as a control.
+ *  3 · Plan drew "Your plan" in big type under a head that already says Plan.
+ *  4 · a row's line was cut at one line ("Shop page, reviews, shortlist, booked on…"): here it wraps (three lines at most).
+ * On its own address each page is drawn as before. 🔒 app/vendor-dashboard/shop/the-shop-tiles-are-proper.test.ts
+ */
+:is([data-rise-screen^='supplier-panel-shop-business'], [data-rise-screen^='supplier-panel-shop-promote'], [data-rise-screen^='supplier-panel-shop-store'], [data-rise-screen^='supplier-panel-shop-badges'])
+  [data-panel-body]
+  :is([data-tool-pin], [data-shop-pin]) {
+  position: static;
+  background: transparent !important;
+  box-shadow: none;
+}
+[data-rise-screen^='supplier-panel-shop-promote'] [data-panel-body] [data-shop-pin] {
+  padding-block: 0;
+}
+[data-rise-screen^='supplier-panel-shop-promote'] [data-panel-body] [data-shop-segmented] button {
+  background: var(--surface-soft);
+}
+[data-rise-screen^='supplier-panel-shop-business'] [data-shop-analytics] > div:first-child {
+  padding-top: 0;
+}
+[data-rise-screen='avatar-plan'] [data-plan-screen] {
+  padding-top: 12px;
+}
+[data-rise-screen='avatar-plan'] [data-plan-screen] > h1 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
+[data-rise-screen='avatar-plan'] [data-plan-screen] > h1 + p {
+  margin-top: 0;
+}
+:is([data-rise-screen^='supplier-panel-shop-business'], [data-rise-screen^='supplier-panel-shop-promote'], [data-rise-screen^='supplier-panel-shop-store'], [data-rise-screen^='supplier-panel-shop-badges'], [data-rise-screen='avatar-settings'], [data-rise-screen='avatar-plan'])
+  [data-dates-row-line] {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  white-space: normal;
+}

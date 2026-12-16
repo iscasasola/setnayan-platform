@@ -1228,6 +1228,16 @@ export function followedBadges(picked: readonly string[] | null, tiles: readonly
   return picked === null ? { keys: closestBadges(tiles), pinned: false } : { keys: cleanBadgePicks(picked), pinned: true };
 }
 
+/**
+ * 🏪 The badges on the Shop tab's Badges card, as the picker lists them (15 Dec 2026 — the pick is now what the card
+ * draws, `awardsOnShop` in lib/shop-awards.ts): the ones the shop chose, in its order (an empty choice = none); never
+ * chosen (null) = every badge it has earned, which is what the card shows until it chooses.
+ */
+export function shopBadgesShown(picked: readonly string[] | null, tiles: readonly ShelfTile[]): ShopBadgeKey[] {
+  if (picked !== null) return cleanBadgePicks(picked);
+  return tiles.filter((t): t is ShelfTile & { key: ShopBadgeKey } => t.key !== 'verified' && t.state === 'earned').map((t) => t.key);
+}
+
 // ── THE SHOP'S LAYOUT (one column for the three rows) ──────────────────────
 
 export const LAYOUT_ROWS = ['graphs', 'badges', 'tools', 'qrs'] as const;

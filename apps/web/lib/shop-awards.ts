@@ -434,3 +434,17 @@ export function awardShareCard(stage: AwardStage, shopName: string): AwardShareC
     site: 'setnayan.com',
   };
 }
+
+/**
+ * 🏪 WHAT THE SHOP TAB'S BADGES CARD DRAWS (15 Dec 2026 — "Choose what shows on your Shop" now changes something): the
+ * earned badges the shop picked, in its order, then every seal it holds. Never picked (`null`) = every earned badge, as
+ * before; an empty pick = no badge, the seals alone. A seal is given, never picked, so it always shows. A picked badge
+ * that is not earned yet draws nothing until it is.
+ */
+export function awardsOnShop(model: AwardsModel, picked: readonly string[] | null): Award[] {
+  const badges = model.badges.filter((a) => a.lit);
+  const seals = model.seals.filter((a) => a.lit);
+  if (picked === null) return [...badges, ...seals];
+  const chosen = picked.map((k) => badges.find((b) => b.id === k)).filter((b): b is Award => Boolean(b));
+  return [...chosen.filter((b, i) => chosen.indexOf(b) === i), ...seals];
+}

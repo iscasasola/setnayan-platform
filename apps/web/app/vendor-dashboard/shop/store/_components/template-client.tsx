@@ -9,8 +9,9 @@ import { useToast } from '@/app/_components/toast/toast-provider';
 import { deleteWithUndo } from '@/app/_components/undo/delete-with-undo';
 import { formatCount } from '@/lib/format-number';
 import { MAX_PLAN_PARTS, partsTotal, removedToast, type PlanPart, type TemplateKind } from '@/lib/toolkit-templates';
-import { storeAction } from '../store-actions';
+import { storeAction, type StoreActionState } from '../store-actions';
 import { PlanBar } from './template-bar';
+import { NOT_THROUGH, notThroughWith } from '@/lib/not-through';
 
 /**
  * 🧩 THE TEMPLATE PRESSES THAT NEED THE BROWSER (Toolkit templates drawing, frame 2).
@@ -73,7 +74,7 @@ export function TemplatePlanEditor({ templateKey, name: startName, parts }: { te
       fd.append('part_days', String(r.days));
     }
     start(async () => {
-      const res = await storeAction({ status: 'idle' }, fd);
+      const res = await storeAction({ status: 'idle' }, fd).catch(notThroughWith<StoreActionState>({ status: 'error', message: NOT_THROUGH }));
       if (res.status === 'error') toast.error(res.message);
       else if (res.status === 'ok') toast.success(res.message);
     });

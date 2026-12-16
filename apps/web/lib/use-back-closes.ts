@@ -150,6 +150,37 @@ function closeStep(id: string): boolean {
 
 let nextLayer = 0;
 
+/**
+ * 🔖 A PAGE THAT STEPS TO ANOTHER ADDRESS INSIDE AN OPEN LAYER (the Toolkit's shelf → a widget's page, in the Toolkit's
+ * one full screen — owner 15 Dec 2026, *"like settings with a full screen interface"*). The router's push writes a new
+ * entry WITHOUT the layer's mark, so a Back onto it would read as "left the layer" and close the whole screen instead
+ * of stepping one page back. The page that arrived calls this once it is drawn: the entry on top takes the mark of the
+ * layer that is open (the last one opened and still up), if it has none. No layer open, or already marked: nothing.
+ * Pure half: `entryMarkFor`. 🔒 lib/a-step-inside-a-layer-keeps-it-open.test.ts
+ */
+const openLayers: string[] = [];
+
+/** The state to write so the entry on top belongs to the open layer, or null to leave it alone (pure). */
+export function entryMarkFor(state: unknown, open: readonly string[]): Record<string, unknown> | null {
+  const top = open[open.length - 1];
+  if (!top || layerHolder(state)) return null;
+  return { ...((state ?? {}) as Record<string, unknown>), [MARK]: top };
+}
+
+export function markEntryForOpenLayer(): void {
+  if (typeof window === 'undefined') return;
+  const next = entryMarkFor(window.history.state, openLayers);
+  if (next) window.history.replaceState(next, '');
+}
+
+const layerUp = (id: string) => {
+  if (!openLayers.includes(id)) openLayers.push(id);
+};
+const layerDown = (id: string) => {
+  const i = openLayers.indexOf(id);
+  if (i >= 0) openLayers.splice(i, 1);
+};
+
 export function useBackCloses(open: boolean, onClose: () => void, { over = false }: { over?: boolean } = {}): () => void {
   /* 🪪 RW-146 (re-walk 14 Nov 2026): each layer marks the entry with ITS OWN id. A screen that is swapped for another
      (a Maker's loading screen → the loaded one) hands the entry over: the new layer finds it marked and claims it, so
@@ -172,15 +203,19 @@ export function useBackCloses(open: boolean, onClose: () => void, { over = false
     if (step && 'push' in step) window.history.pushState(step.push, '');
     else if (step) window.history.replaceState(step.replace, '');
     pushed.current = true;
+    const mine = id.current;
+    layerUp(mine);
     const onPop = () => {
       if (!pushed.current) return;
       if (!layerPopCloses(window.history.state, id.current)) return;
       pushed.current = false;
+      layerDown(mine);
       closeRef.current();
     };
     window.addEventListener('popstate', onPop);
     return () => {
       window.removeEventListener('popstate', onPop);
+      layerDown(mine);
       /* 🧹 CLOSED BY ITS OWNER, NOT BY BACK — a sheet whose `open` prop went false (a Save, a Cancel the caller wired
          itself). Take our entry off so the next Back leaves the page as it should. Deferred one tick (React's dev
          double-effect), and only while our entry is still the top one. */

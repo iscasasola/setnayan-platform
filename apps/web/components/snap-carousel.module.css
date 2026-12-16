@@ -14,6 +14,10 @@
   overflow-x: clip;
 }
 .track {
+  /* The slides' offsetLeft is read against the track (`centre`, `nearest`): without this it is read against the page,
+     so in a column that does not start at the window's left edge the carousel opened one card off (Shop › Business on a
+     computer, 15 Dec 2026). 🔒 lib/the-snap-carousel-never-widens-the-page.test.ts */
+  position: relative;
   display: flex;
   gap: var(--sc-gap);
   overflow-x: auto;

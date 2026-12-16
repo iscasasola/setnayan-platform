@@ -110,7 +110,7 @@ test('4 · VIEW moves nothing: no lock on open or on a touch, no ＋, a table ta
   assert.doesNotMatch(strip, /Undo/, 'an Undo came back beside Done (the shipped Done has none)');
   // Edit is Room | Tables only (People is Guests; 3D is the view’s toggle).
   assert.match(STEPS, /const options: PillOption<SeatStop>\[\] = SEAT_EDIT_STOPS\.map\(/, 'Edit is not the Room | Tables choice');
-  assert.match(STEPS, /<PillSelector label="Edit the plan" grow=\{false\} value=\{stop\} options=\{options\} onPick=\{onStop\}/);
+  assert.match(STEPS, /<PillSelector label="Edit the plan" grow=\{false\} value=\{grid\?\.on \? 'grid' : stop\} options=\{choices\} onPick=\{pick\}/);
   assert.doesNotMatch(STEPS, /SEAT_STOPS\b/, 'Edit offers People or 3D again');
 });
 

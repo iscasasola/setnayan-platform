@@ -20,6 +20,7 @@ import { PhotoChatContext, SendPhotoToChat, PHOTO_CHAT_WORDS } from './send-phot
 import { GridTile, GridZoomButtons, MEMORIES_GRID_CLASS, MemoriesGridFrame, MomentHead, useGridZoom, type GridZoom } from '@/app/_components/memories/memories-grid';
 import { SelectRow } from '@/app/_components/memories/photo-select-bar';
 import { PortfolioSelectLayer, usePortfolioGridSelect, type PortfolioGridSelect } from './portfolio-select';
+import { notThrough } from '@/lib/not-through';
 
 /**
  * 🖼 THE OPENED COLLECTION (approved Portfolio, owner 9 Nov — "And this is how it expands if we open an album", with
@@ -280,7 +281,7 @@ export function VideoLinks({ initial, initialTitles }: { initial: string[]; init
       fd.set('gallery_video_titles_sent', '1');
       for (const l of next) fd.append('gallery_video_title', nextTitles[l] ?? '');
     }
-    const r = await updateVendorProfileField(null, fd);
+    const r = await updateVendorProfileField(null, fd).catch(notThrough);
     if (!r.ok) return { ok: false, error: r.error };
     setLinks(next);
     if (nextTitles) setTitles(videoTitlesFor(next, next.map((l) => [l, nextTitles[l] ?? ''] as const)));
@@ -309,7 +310,7 @@ export function VideoLinks({ initial, initialTitles }: { initial: string[]; init
   const remove = (i: number) =>
     start(async () => {
       if (i >= links.length) return setEditing(null);
-      const r = await write(links.filter((_, j) => j !== i));
+      const r = await write(links.filter((_, j) => j !== i)).catch(notThrough);
       if (r.ok) {
         setEditing(null);
         toast.success('Link removed');

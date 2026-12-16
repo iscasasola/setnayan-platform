@@ -52,7 +52,11 @@ export function DatesRow({
       {lead ?? null}
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[15px] font-medium leading-tight text-ink">{title}</span>
-        {line ? <span className="mt-0.5 block truncate text-[13px] text-[color:var(--m-slate-2)]">{line}</span> : null}
+        {line ? (
+          <span className="mt-0.5 block truncate text-[13px] text-[color:var(--m-slate-2)]" data-dates-row-line="">
+            {line}
+          </span>
+        ) : null}
         {line2 ? (
           <span className="block truncate text-[13px] text-[color:var(--m-slate-2)]" data-dates-row-line2="">
             {line2}

@@ -1,6 +1,8 @@
 'use client';
 
-import { createContext, useContext, type CSSProperties, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, type CSSProperties, type ReactNode } from 'react';
+import { useRiseRouteHead } from '@/app/_components/rise/rise-route';
+import { markEntryForOpenLayer } from '@/lib/use-back-closes';
 
 /**
  * 🪪 ONE HEADER IN A SUPPLIER PANEL (owner 8 Dec, `look-rule-panel-header-2026-12-08.md`; `app/_components/panels/
@@ -14,6 +16,25 @@ const PanelName = createContext<string | null>(null);
 export function PanelNameProvider({ name, children }: { name: string; children: ReactNode }) {
   return <PanelName.Provider value={name}>{children}</PanelName.Provider>;
 }
+
+/**
+ * ‹ ONE STEP INSIDE A FULL-SCREEN PANEL (owner 15 Dec 2026: *"Business, Promote, Toolkit, Badges should be like settings
+ * with a full screen interface"* · *"with an exit on the upper left"*). The Toolkit's shelves and widget pages open in
+ * the Toolkit's own screen, one step in. A risen page's pinned row drops its ‹ and its title (`BackWhenNotRisen` — the
+ * screen's head holds them), so there the page names the HEAD instead: its own name over the panel's, and ‹ in ✕'s
+ * place, the upper left, stepping back one page (`RiseRoute`'s head override, final check B9: one level, never a popup
+ * on a popup). The phone's Back steps the same way: the entry the page arrived on is marked the screen's own
+ * (`markEntryForOpenLayer`). `SupplierPanel` says which panels step in; anywhere else nothing changes.
+ * 🔒 app/vendor-dashboard/shop/the-shop-tiles-open-full-screen.test.ts
+ */
+const StepsIn = createContext(false);
+
+export function PanelStepsIn({ on, children }: { on: boolean; children: ReactNode }) {
+  return <StepsIn.Provider value={on}>{children}</StepsIn.Provider>;
+}
+
+/** The word the ‹ carries for a screen reader. */
+export const STEP_BACK_LABEL = 'Back';
 
 /** Whether a page's title only repeats the name its panel's head shows (pure). */
 export function repeatsThePanelsName(panel: string | null, title: string | null | undefined): boolean {
@@ -44,6 +65,16 @@ export function ToolPinRow({
   children: ReactNode;
 }) {
   const same = repeatsThePanelsName(useContext(PanelName), title);
+  // ‹ One step inside a full-screen panel: this page names the screen's head, and ‹ steps back one page.
+  const setHead = useRiseRouteHead()?.set;
+  const stepsIn = useContext(StepsIn) && !ghost && !same && Boolean(title);
+  useEffect(() => {
+    if (!stepsIn || !setHead) return;
+    // The address this page arrived on stays the screen's own, so Back steps one page back and never closes the screen.
+    markEntryForOpenLayer();
+    setHead({ title, back: { label: STEP_BACK_LABEL, onBack: () => window.history.back() } });
+    return () => setHead(null);
+  }, [stepsIn, setHead, title]);
   return (
     <div
       className={className}

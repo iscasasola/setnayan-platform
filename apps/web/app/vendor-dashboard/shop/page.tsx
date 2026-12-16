@@ -8,6 +8,7 @@ import { routes } from '@/lib/routes';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { readShopAwards } from '@/lib/shop-awards.server';
+import { readStoreLayout } from '@/lib/supplier-store.server';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { readLogoFrame } from '@/lib/open-shop-logo';
 import { businessProfileChecklist, fetchOwnVendorProfile, type VendorProfileRow } from '@/lib/vendor-profile';
@@ -163,8 +164,17 @@ async function loadFace(): Promise<FaceData | 'no-vendor'> {
       return null;
     });
 
+  // 🏅 The badges the shop picked for that card (Badges › "Choose what shows on your Shop"). A refused read = null =
+  // every earned badge, as before the pick was read here (15 Dec 2026) — never an empty card.
+  const awardPicksRead = readStoreLayout(supabase, vendorId)
+    .then((l) => l?.badges ?? null)
+    .catch((err: unknown) => {
+      logQueryError('VendorShopFace.awardPicks', err, { vendorId }, 'graceful_degrade');
+      return null;
+    });
+
   // ─── THE ONE WAIT ────────────────────────────────────────────────────────
-  const [own, { logoUrl, logoUnavailable }, coverUrl, rows, week, corrections, uploadFacts, fairWords, awards] = await Promise.all([
+  const [own, { logoUrl, logoUnavailable }, coverUrl, rows, week, corrections, uploadFacts, fairWords, awards, awardPicks] = await Promise.all([
     ownRead,
     logoRead,
     coverRead,
@@ -174,6 +184,7 @@ async function loadFace(): Promise<FaceData | 'no-vendor'> {
     uploadFactsRead,
     fairWordsRead,
     awardsRead,
+    awardPicksRead,
   ]);
 
   const checklist = businessProfileChecklist(profile);
@@ -211,6 +222,7 @@ async function loadFace(): Promise<FaceData | 'no-vendor'> {
     uploadFacts,
     fairWords,
     awards,
+    awardPicks,
   };
 }
 

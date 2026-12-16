@@ -16,7 +16,7 @@ export default function ShopBusinessLoading() {
       <ToolPinGhost title="Business" />
       <div className="-mx-4 sm:-mx-6">
         <div className="flex items-baseline justify-between px-4 pb-2 pt-5">
-          <Ghost known="Analytics" textClassName="sn-eye" />
+          <Ghost known="Business" textClassName="sn-eye" />
         </div>
         <div className="px-4">
           <Sk className="h-[260px] rounded-2xl" />
@@ -24,7 +24,7 @@ export default function ShopBusinessLoading() {
       </div>
       <ToolRowsGhost
         rows={[
-          { title: 'Booked' },
+          { title: 'Booked this month' },
           { title: 'Portfolio' },
           { title: 'Track record', line: 'Your events, reviews and replies, as couples weigh them' },
         ]}

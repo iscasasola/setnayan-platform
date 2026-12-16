@@ -42,7 +42,7 @@ export type UnitChair<T extends ChairTable = ChairTable> = { table: T; seat: num
 const range = (a: number, b: number) => Array.from({ length: Math.max(0, b - a) }, (_, k) => a + k);
 
 /** A piece's chairs by side, each side in the piece's own order (left to right in its own frame). */
-function sidesOf(m: ChairTable): number[][] {
+export function sidesOf(m: ChairTable): number[][] {
   const cap = Math.max(0, Math.floor(Number(m.capacity) || 0));
   const shape = shapeHintFor(m.table_type);
   if (shape === 'serpentine') {

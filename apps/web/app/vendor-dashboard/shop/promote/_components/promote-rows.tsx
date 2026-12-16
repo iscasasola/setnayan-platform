@@ -20,8 +20,8 @@ const HASH_OF: Readonly<Record<PromoteRowKey, string>> = { qrs: 'my-qrs', prints
 
 const ROWS: ReadonlyArray<{ key: PromoteRowKey; icon: typeof QrCode; title: string; line: string }> = [
   { key: 'qrs', icon: QrCode, title: 'My QRs', line: 'Shop page, reviews, shortlist, booked one-use' },
-  { key: 'prints', icon: Printer, title: 'Prints', line: 'Posters and table cards' },
-  { key: 'gifts', icon: Gift, title: 'Gifts', line: 'Give a gift to a couple' },
+  { key: 'prints', icon: Printer, title: 'Prints', line: 'Cards, banners and tarps with your QR' },
+  { key: 'gifts', icon: Gift, title: 'Gifts', line: 'Buy gifts to put on a quote' },
 ];
 
 export function promoteRowOfHash(hash: string): PromoteRowKey | null {
@@ -52,7 +52,12 @@ export function PromoteRows({ qrs, prints, gifts, open: openAtFirst = null }: { 
       </nav>
       {cur ? (
         <RiseScreen title={cur.title} line={cur.line} onClose={close} data={`promote-${cur.key}`} kind="zoom">
-          {body[cur.key]}
+          {/* The screen's body has no side room of its own (RiseScreen's column is bare): the section's gutters are
+              drawn here, as the tile's own screen draws them — 16 px, 24 from `sm`. The section's top gap (it was drawn
+              under another section) and My QRs' own repeat of the head's title step aside. */}
+          <div className="px-4 pt-3 sm:px-6 [&>*:first-child]:mt-0 [&_[data-tool-section='my-qrs']]:hidden" data-promote-screen={cur.key}>
+            {body[cur.key]}
+          </div>
         </RiseScreen>
       ) : null}
     </>

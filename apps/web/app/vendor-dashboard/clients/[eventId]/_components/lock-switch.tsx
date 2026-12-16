@@ -13,7 +13,7 @@ import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 
 import { createClient } from '@/lib/supabase/client';
-import { flipLock, LOCK_WORDS, type LockKind } from '@/lib/supplier-locks';
+import { flipLock, LOCK_WORDS, type LockFlipResult, type LockKind } from '@/lib/supplier-locks';
 import { SWITCH_BUTTON, SwitchTrack } from '@/app/_components/switch-track';
 
 const REFUSED: Record<string, string> = {
@@ -70,7 +70,7 @@ export function LockSwitch({
           setOn(next);
           setRefused(null);
           start(async () => {
-            const r = await flipLock(createClient(), kind, refId, next, eventId);
+            const r = await flipLock(createClient(), kind, refId, next, eventId).catch((): LockFlipResult => 'failed');
             if (r !== 'ok') {
               setOn(!next);
               setRefused(REFUSED[r] ?? REFUSED.failed!);

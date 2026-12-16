@@ -8,6 +8,7 @@ import { TypedRow } from '@/app/_components/form-row';
 import { supplierScan } from '@/app/_actions/supplier-scan-actions';
 import { seedFor } from '@/lib/hub-tools';
 import { ActionButton } from '@/components/action-button';
+import { NOT_THROUGH, notThroughWith } from '@/lib/not-through';
 
 /**
  * 🎟 A SERVICE'S SCANNER — one dropdown under its row in Shop › Services: Off · Once (each further mode joins the list
@@ -59,8 +60,8 @@ export function ServiceScannerPick({
     setChoice(k as ScannerChoice);
     setError(null);
     start(async () => {
-      const reply = await supplierScan({ op: 'set_scanner', coverageId, choice: k });
-      const res = reply.op === 'set_scanner' ? reply.result : { ok: false as const, error: 'Couldn’t save just now.' };
+      const reply = await supplierScan({ op: 'set_scanner', coverageId, choice: k }).catch(notThroughWith(null));
+      const res = reply?.op === 'set_scanner' ? reply.result : { ok: false as const, error: reply ? 'Couldn’t save just now.' : NOT_THROUGH };
       if (!res.ok) {
         setChoice(before);
         setError(res.error);

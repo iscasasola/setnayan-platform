@@ -292,11 +292,59 @@ export function SeatRoomGrid({
       pinchFrom.current = null;
       pinchedAt.current = Date.now();
     };
+    /* 🖐 A Mac trackpad's pinch (owner, 17 Dec 2026: "it keeps retracting back to zoom out"). A trackpad pinch is
+       not a touch: Chrome and the desktop app send it as a wheel with Ctrl held, Safari as a gesture. Unheard, the
+       page itself zoomed and sprang back. Both are the grid's own zoom now, about the pointer, like two fingers. */
+    const zoomAbout = (k: number, clientX: number, clientY: number) => {
+      const r = el.getBoundingClientRect();
+      const x = clientX - r.left;
+      const y = clientY - r.top;
+      const z = zoomNow.current;
+      const next = gridPinch({ zoom: z, dist: 1, x: el.scrollLeft + x, y: el.scrollTop + y }, { dist: k, x, y }, ROOM_PAD);
+      if (next.zoom === z) return;
+      pinchScroll.current = { left: next.left, top: next.top };
+      zoomNow.current = next.zoom;
+      setZoom(next.zoom);
+    };
+    const wheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      if (dragNow.current.lifted || gestureOn) return; // a browser that sends both is zoomed once
+      zoomAbout(Math.exp(-e.deltaY * 0.01), e.clientX, e.clientY);
+    };
+    type Gesture = UIEvent & { scale: number; clientX: number; clientY: number };
+    let gestureScale = 1;
+    let gestureOn = false;
+    const gestureEnd = () => {
+      gestureOn = false;
+    };
+    const gestureStart = (e: Event) => {
+      if (pinchFrom.current) return; // a phone's two fingers are the touch pinch's
+      e.preventDefault();
+      gestureScale = 1;
+      gestureOn = true;
+    };
+    const gestureChange = (e: Event) => {
+      if (pinchFrom.current) return;
+      e.preventDefault();
+      const g = e as Gesture;
+      if (!(g.scale > 0) || dragNow.current.lifted) return;
+      zoomAbout(g.scale / gestureScale, g.clientX, g.clientY);
+      gestureScale = g.scale;
+    };
+    el.addEventListener('wheel', wheel, { passive: false });
+    el.addEventListener('gesturestart', gestureStart);
+    el.addEventListener('gesturechange', gestureChange);
+    el.addEventListener('gestureend', gestureEnd);
     el.addEventListener('touchstart', start, { passive: true });
     el.addEventListener('touchmove', move, { passive: false });
     el.addEventListener('touchend', end);
     el.addEventListener('touchcancel', end);
     return () => {
+      el.removeEventListener('wheel', wheel);
+      el.removeEventListener('gesturestart', gestureStart);
+      el.removeEventListener('gesturechange', gestureChange);
+      el.removeEventListener('gestureend', gestureEnd);
       el.removeEventListener('touchstart', start);
       el.removeEventListener('touchmove', move);
       el.removeEventListener('touchend', end);

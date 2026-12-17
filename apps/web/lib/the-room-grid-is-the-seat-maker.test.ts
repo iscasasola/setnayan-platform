@@ -144,9 +144,9 @@ test('4 · a drag is the open table’s own drag; the open-seat picker; the how-
   assert.match(between(GRID, 'aria-label="Tips: how this works"', '</button>') + between(GRID, 'onNoteDone?.();\n            setCoachAt(0);', 'data-room-grid-help'), /How this works/);
 });
 
-test('5 · the editor: Grid sits with 2D and 3D, and every change is the plan’s own drop, with Undo', () => {
+test('5 · the editor: the plan opens on the Grid (a blank floor or a linked place does not), Grid sits with 2D and 3D, and every change is the plan’s own drop, with Undo', () => {
   assert.match(ED, /\{ key: 'grid', label: 'Grid' \},/);
-  const glue = between(ED, 'const [gridOn, setGridOn] = useState(false);', 'const comingUnseated = ');
+  const glue = between(ED, 'const [gridOn, setGridOn] = useState(() => tables.length > 0 && !details?.seat && !details?.open3d);', 'const comingUnseated = ');
   // Move and swap are the one drop; off a seat is the plan's own take-off. Both take Edit first (`planSeatAct`).
   assert.match(glue, /planSeatAct\(target\.kind === 'unseated' \? \{ kind: 'off', guestId \} : \{ kind: 'drop', guestId, target \}\)/);
   assert.doesNotMatch(glue, /tradeSeats\(|seatGuestHere\(|unseat\(/, 'the grid moves people its own way');

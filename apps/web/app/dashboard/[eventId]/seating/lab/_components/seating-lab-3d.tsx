@@ -42,6 +42,7 @@
 import { lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
+import { overviewFogRange } from '@/lib/room-view-3d';
 import { OrbitControls, Grid } from '@react-three/drei';
 import * as THREE from 'three';
 import { usePrefersReducedMotion } from '@/lib/use-responsive';
@@ -1181,6 +1182,7 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
               : ['#13151c', room.d * 1.4, room.d * 3.2]
           }
         />
+        {mode === 'build' ? <OverviewFog room={room} /> : null}
 
         {/* Shared rig (Wave 2a): procedural Lightformer IBL + one warm shadow
             key, 2048 map fitted to the room. Replaces the flat ambient +
@@ -1578,6 +1580,27 @@ function LabBoothHitTarget({
       <meshBasicMaterial transparent opacity={0} depthWrite={false} />
     </mesh>
   );
+}
+
+/* ----------------------- 🌫 The overview's haze ----------------------- */
+
+/** 🌫 THE OVERVIEW NEVER FOGS ITS OWN ROOM OUT (owner, 17 Dec 2026: "the 3d still has the black ceiling? remove it if
+ *  the view is covering the 3d plan"). Build's haze was fixed to the room's DEPTH (`room.d × 1.4 → 3.2`), but the room
+ *  view pulls the camera back by the room's WIDTH on a narrow phone (`restCameraPosition`), so a wide ballroom on a
+ *  phone stood wholly inside the fog and drew as the background — a black screen with a faint floor grid. The haze now
+ *  starts past the room's far side from wherever the camera is, so every zoom shows the tables and only what lies
+ *  beyond the room fades. Play keeps its own golden-hour fog (the perspective look).
+ *  🔒 lib/the-3d-ceiling-is-seen-from-inside.test.ts */
+const OVERVIEW_TARGET = new THREE.Vector3(0, 0.5, 0);
+function OverviewFog({ room }: { room: { w: number; d: number } }) {
+  useFrame(({ camera, scene }) => {
+    const fog = scene.fog;
+    if (!(fog instanceof THREE.Fog)) return;
+    const { near, far } = overviewFogRange(camera.position.distanceTo(OVERVIEW_TARGET), room);
+    fog.near = near;
+    fog.far = far;
+  });
+  return null;
 }
 
 /* ------------------------- 2D ↔ 3D glide (owner 4 Dec) ------------------------- */

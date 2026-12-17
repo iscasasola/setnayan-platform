@@ -1,0 +1,132 @@
+1
+00:00:02,700 --> 00:00:11,741
+Hi po! Sa Setnayan, isang chat lang ang kailangan ninyo sa bawat client: usapan, quote, bayad, at files.
+
+2
+00:00:11,741 --> 00:00:14,436
+Ituturo namin ang bawat button.
+
+3
+00:00:16,136 --> 00:00:19,273
+Mula sa Today, i-tap ang Clients sa ibaba.
+
+4
+00:00:19,273 --> 00:00:24,128
+Pwede rin ang envelope sa taas ng screen, para sa lahat ng chats.
+
+5
+00:00:25,828 --> 00:00:28,516
+Sa Chats, isang row bawat event.
+
+6
+00:00:28,516 --> 00:00:32,380
+Nasa taas ang Unread, at sa ilalim ang Recent.
+
+7
+00:00:32,380 --> 00:00:34,564
+I-tap ang row para buksan.
+
+8
+00:00:36,264 --> 00:00:39,818
+Sa bagong inquiry, makikita muna ang Their ask.
+
+9
+00:00:39,818 --> 00:00:47,304
+I-tap ang Accept para mag-quote, Ask a question para makipag-chat muna, o Decline kung hindi pwede.
+
+10
+00:00:49,004 --> 00:00:55,324
+May mga handang sagot sa ibabaw ng message box, gaya ng Let me check and reply today.
+
+11
+00:00:55,324 --> 00:01:01,124
+Isang tap lang, send na. Mas mabilis sumagot, mas mataas ang tsansang ma-book.
+
+12
+00:01:02,824 --> 00:01:07,438
+Ito ang chat. Mag-type sa ibaba, at i-tap ang send.
+
+13
+00:01:07,438 --> 00:01:12,232
+Ang plus sa kaliwa ay para sa quote, bayad, at files.
+
+14
+00:01:13,932 --> 00:01:24,492
+Sa plus, may Payment plan, Ask for a payment, Dates & times para sa meeting, at Photos & files para sa litrato at kontrata.
+
+15
+00:01:26,192 --> 00:01:36,488
+Nandito rin ang Decision, para sa isang tanong na kailangan ng malinaw na sagot, ang Poll para papiliin sila, at ang Form para kunin ang details ng event.
+
+16
+00:01:38,188 --> 00:01:41,325
+Ang lock sa tabi ng plus ay para sa Whisper.
+
+17
+00:01:41,325 --> 00:01:45,460
+Ang team ninyo lang ang makakabasa nito, hindi ang client.
+
+18
+00:01:47,160 --> 00:01:52,220
+Para maghanap sa mahabang usapan, i-tap ang filter sa tabi ng send.
+
+19
+00:01:52,220 --> 00:01:58,488
+Piliin ang Money para sa bayad lang, Dates para sa schedule, o Files para sa files.
+
+20
+00:02:00,188 --> 00:02:05,432
+Sa taas ng chat, may buod: Paid, kung magkano na ang bayad.
+
+21
+00:02:05,432 --> 00:02:08,010
+Next, ang susunod na gagawin.
+
+22
+00:02:08,010 --> 00:02:09,788
+Forms, at Decisions.
+
+23
+00:02:11,488 --> 00:02:17,967
+Sa tatlong tuldok sa taas, nandoon ang Details, Schedule, Files, at Hub ng client.
+
+24
+00:02:17,967 --> 00:02:21,760
+Ang gear ay settings para sa client na ito lang.
+
+25
+00:02:23,460 --> 00:02:26,615
+Para sa quote, sa plus, piliin ang quote.
+
+26
+00:02:26,615 --> 00:02:33,156
+I-tap ang Pick service cards para kunin ang presyo mula sa cards ninyo, tapos i-send.
+
+27
+00:02:34,856 --> 00:02:40,583
+Kapag pumayag ang client at nag-request mag-book, i-tap ang Agree to this booking.
+
+28
+00:02:40,583 --> 00:02:43,376
+Doon pa lang hawak ninyo ang petsa nila.
+
+29
+00:02:45,076 --> 00:02:52,948
+Pag booked na, pwede kayong idagdag ng hosts o coordinator sa Day-of crew group chat, kasama ang ibang suppliers.
+
+30
+00:02:54,648 --> 00:02:57,951
+Tandaan po: ang chats ay nasa Clients.
+
+31
+00:02:57,951 --> 00:03:01,689
+Ang plus ay para sa quote, bayad, at files.
+
+32
+00:03:01,689 --> 00:03:07,252
+At sumagot agad, dahil mas mabilis sumagot, mas madalas ma-book.
+
+33
+00:03:07,252 --> 00:03:08,208
+Salamat po!
+

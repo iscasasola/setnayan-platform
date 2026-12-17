@@ -1,0 +1,92 @@
+1
+00:00:02,700 --> 00:00:05,222
+Scanner type: Group session.
+
+2
+00:00:05,222 --> 00:00:08,916
+Iisang number para sa lahat ng nasa shot.
+
+3
+00:00:10,616 --> 00:00:14,312
+Mula sa dashboard, i-tap ang Shop sa ibaba.
+
+4
+00:00:16,012 --> 00:00:18,268
+I-tap ang Toolkit.
+
+5
+00:00:19,968 --> 00:00:23,880
+Hanapin ang Scanner, at i-tap ito para buksan.
+
+6
+00:00:25,580 --> 00:00:30,750
+I-tap ang dropdown sa tabi ng service ninyo at piliin ang Group session.
+
+7
+00:00:30,750 --> 00:00:34,196
+Iisang number para sa lahat ng nasa iisang shot.
+
+8
+00:00:35,896 --> 00:00:38,391
+Wala nang kailangang idagdag sa Hub.
+
+9
+00:00:38,391 --> 00:00:48,856
+Kapag booked ang service ninyo sa event at naka-on ang Scanner, kusa itong lalabas sa Scanner ng Event Hub sa araw ng event, simula alas-sais ng umaga.
+
+10
+00:00:50,556 --> 00:00:54,230
+Bago kumuha ng litrato, i-tap ang New shot.
+
+11
+00:00:54,230 --> 00:00:56,964
+Magbubukas ito ng bagong number.
+
+12
+00:00:58,664 --> 00:01:01,883
+I-scan ang bawat guest na kasama sa shot.
+
+13
+00:01:01,883 --> 00:01:05,024
+Iisang number ang makukuha nilang lahat.
+
+14
+00:01:06,724 --> 00:01:11,666
+Ang bilang ng prints ay kasing dami ng na-scan na guests.
+
+15
+00:01:11,666 --> 00:01:14,788
+Pwede itong baguhin. I-tap ang Done.
+
+16
+00:01:16,488 --> 00:01:20,623
+Kapag printed na, i-tap ang Ready sa Your numbers.
+
+17
+00:01:20,623 --> 00:01:22,608
+Sasabihan ang mga guest.
+
+18
+00:01:24,308 --> 00:01:27,355
+Pagkuha ng bawat guest, i-scan siya.
+
+19
+00:01:27,355 --> 00:01:32,348
+Makikita kung ilan na ang nakakuha, gaya ng 3 of 5 claimed.
+
+20
+00:01:34,048 --> 00:01:42,420
+Quick checks po. Kapag booked ang service at naka-on ang Scanner, lalabas ito sa Event Hub nang kusa.
+
+21
+00:01:42,420 --> 00:01:45,238
+Bukas ito mula alas-sais ng umaga.
+
+22
+00:01:45,238 --> 00:01:49,216
+At kahit walang signal, tuloy lang ang pag-scan.
+
+23
+00:01:49,216 --> 00:01:50,128
+Salamat po!
+

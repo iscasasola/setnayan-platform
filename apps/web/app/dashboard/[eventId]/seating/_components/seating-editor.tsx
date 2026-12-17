@@ -7,7 +7,7 @@ import { BoothVendorCard } from '@/app/_components/plan3d/booth-vendor-card';
 import { assessSeatMove, seatMoveDoneWords, type MoveAssessment, type MoveGuest } from '@/lib/seat-move-assess';
 import { MERGE_BASE_FIELD } from '@/lib/merge-base-field';
 import { floorPlanFieldsOf } from '@/lib/floor-plan-row';
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useOptimistic, useRef, useState, useTransition } from 'react';
+import { Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useOptimistic, useRef, useState, useTransition } from 'react';
 import { roomOverviewZoom } from '@/lib/seat-plan-overview';
 import {
   applySeatOp,
@@ -369,7 +369,8 @@ import {
 } from '@/lib/seat-list-drop';
 import { GuestCardSheet, SHIPPED_GUEST_CARD } from '../../guests/_components/guest-card-sheet';
 import { PickMenu as SeatPickMenu } from '../../website/editor/_components/pick-menu';
-import { SeatGuestPick } from './seat-guest-pick';
+import { SeatGuestPick, type SeatPickListed } from './seat-guest-pick';
+import { GuestAddDoorContext } from '../../guests/_components/guest-add-door';
 import { SeatRoomGrid, type RoomGridTable } from './seat-room-grid';
 import { seatGridBlock, seatGridRoom } from '@/lib/seat-plan-engine/seat-grid';
 import { quickAddGuest } from '../../guests/quick-add-actions';
@@ -8097,6 +8098,34 @@ export function SeatingEditor({
   };
   const seatGuestHereRef = useRef(seatGuestHere);
   seatGuestHereRef.current = seatGuestHere;
+  /* ➕ A NEW GUEST FROM A CHAIR'S "SEAT A GUEST" (owner 17 Dec 2026, `seat-guest-pick.tsx`): the picker asked, the Guests
+     list's own add saved them, and they take THIS chair once the page has read them back — through the same seat as a
+     picked name (`seatFromOpenTable` / `seatGuestHere`), so it waits for Done like any other. The chair is checked as
+     drawn then: already theirs (the add's auto-place put them there) → said; somebody else's → said, and nobody moves. */
+  const [newSeat, setNewSeat] = useState<{ guestId: string; unitKey: string; n: number } | { guestId: string; tableId: string; seat: number } | null>(null);
+  const seatNewGuest = (s: NonNullable<typeof newSeat>) => {
+    const name = guestsById.get(s.guestId)?.name ?? 'The new guest';
+    const unit = 'unitKey' in s ? displayUnits.find((x) => x.key === s.unitKey) : null;
+    const table = 'tableId' in s ? tables.find((x) => x.table_id === s.tableId) : null;
+    const at = 'unitKey' in s ? (unit ? chairAt(unit, s.n) : null) : table ? { table, seat: s.seat } : null;
+    if (!at) return setNotice(`${name} was added. That table is gone — pick a seat for them.`);
+    const sits = occupantsFor(at.table)[at.seat] ?? null;
+    if (sits?.guest_id === s.guestId) return noteSeated(s.guestId, at.table, at.seat);
+    if (sits) return setNotice(`${name} was added. That seat was taken meanwhile — pick another for them.`);
+    if ('unitKey' in s) return seatFromOpenTable(s.unitKey, s.n, s.guestId);
+    seatGuestHere(at.table, s.guestId, at.seat, [], (landed) =>
+      void (landed ? noteSeated(s.guestId, at.table, at.seat) : setNotice(`${name} was added, but not seated yet — tap Edit, then seat them.`)),
+    );
+    setBlankAt((cur) => (cur && cur.tableId === at.table.table_id && cur.seat === at.seat ? null : cur));
+  };
+  const seatNewGuestRef = useRef(seatNewGuest);
+  seatNewGuestRef.current = seatNewGuest;
+  useEffect(() => {
+    if (!newSeat || !guestsById.has(newSeat.guestId)) return;
+    const s = newSeat;
+    setNewSeat(null);
+    seatNewGuestRef.current(s);
+  }, [newSeat, guestsById]);
   useEffect(() => {
     if (!pendingSeat) return;
     if (canEdit) {
@@ -11247,6 +11276,13 @@ export function SeatingEditor({
     );
   })();
   const comingUnseated = guests.filter((g) => !g.seated_table_id && g.rsvp_status !== 'declined').sort((a, b) => a.name.localeCompare(b.name));
+  /* ➕ The Guests search bar's add, when this plan is drawn inside Guests by someone who may write (`guest-add-door.tsx`):
+     a chair's picker then offers a new name, asking first — even when everyone coming already has a seat. */
+  const canAddFromChair = useContext(GuestAddDoorContext) !== null;
+  const seatPickListed = useMemo<SeatPickListed[]>(
+    () => guests.map((g) => ({ name: g.name, rsvp_status: g.rsvp_status, table: g.seated_table_id ? (tableLabelById.get(g.seated_table_id) ?? 'a table') : null })),
+    [guests, tableLabelById],
+  );
   /* ✦ SEAT PLAN S · THE SMART LAYER (`lib/seat-check.ts`, `seat-check.tsx`): the engine's dry run, read when the plan
      opens and again whenever who-sits-where changes; a failed read is said, never shown as "All good". */
   const [seatCheck, setSeatCheck] = useState<SeatCheckState>(() => (dryRun?.first ? seatCheckFromView(dryRun.first) : { status: 'idle' }));
@@ -11878,6 +11914,9 @@ export function SeatingEditor({
                 setBlankAt(null);
               }}
               dataAttr="data-seat-pick-guest"
+              addTo={`seat ${(chairNo(blankTable.table_id, blankAt.seat) ?? blankAt.seat) + 1}`}
+              everyone={seatPickListed}
+              onAdded={(id) => setNewSeat({ guestId: id, tableId: blankTable.table_id, seat: blankAt.seat })}
             />
             <ActionButton tone="neutral" iconOnly icon={X} label="Close" onClick={() => setBlankAt(null)} />
           </>
@@ -12904,12 +12943,15 @@ export function SeatingEditor({
           {openTableBody(lookTableUnit.key, {
             showHub: false,
             seatChair:
-              comingUnseated.length > 0
+              comingUnseated.length > 0 || canAddFromChair
                 ? (n) => (
                     <SeatGuestPick
                       label={`Seat a guest in chair ${n}`}
                       options={comingUnseated.map((g) => ({ key: g.guest_id, label: g.name }))}
                       onPick={(k) => seatFromOpenTable(lookTableUnit.key, n, k)}
+                      addTo={`chair ${n}`}
+                      everyone={seatPickListed}
+                      onAdded={(id) => setNewSeat({ guestId: id, unitKey: lookTableUnit.key, n })}
                       dataAttr="data-seat-open-seat"
                       className="min-h-11 shrink-0 whitespace-nowrap text-ink"
                       trigger={

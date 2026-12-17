@@ -141,7 +141,11 @@ test('3 · the room: 21 tables stand where the plan has them, and no two blocks 
   const of = (k: string) => room.blocks.find((b) => b.key === k)!;
   assert.ok(of('r0').col < of('r1').col && of('r1').col < of('r5').col);
   assert.ok(of('r0').row < of('r6').row && of('r6').row < of('r12').row);
-  assert.ok(of('v1').col < of('r0').col, 'the serpentine on the left wall is not left of the rounds');
+  // Side to side, each row closes toward its own side (owner, 17 Dec 2026: "keep gaps between table on GRID at minimum" ·
+  // "as close as possible but not too much that they cannot visualize the alignment"): the left-wall serpentine stays left
+  // of the rounds of the rows it stands in — a row it does not share closes up on its own.
+  assert.ok(of('v1').col < of('r6').col, 'the serpentine on the left wall is not left of the rounds beside it');
+  assert.ok(of('r5').col > of('r0').col && of('r11').col > of('r6').col, 'a row is not in its own left-to-right order');
   assert.ok(of('sw').row < of('r0').row, 'the sweetheart table at the front is not in front');
   // The same room, twice: the same sheet (nothing random).
   assert.deepEqual(seatGridRoom(items, { aspect: 1.6 }), room);

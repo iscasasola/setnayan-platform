@@ -201,8 +201,8 @@ const clash = (a: Box, b: Box) => a.col < b.col + b.w + GAP && b.col < a.col + a
 /**
  * 🟫 THE ROOM: every table's block where the table stands on the plan (`at`: its centre in percent of the room; null = no
  * spot yet). The plan's own arrangement is kept — the room is scaled up until the blocks stand clear of each other, a
- * leftover overlap is nudged apart, and the empty runs between blocks are closed to one cell — so the tables read left to
- * right and front to back as they do in the room. Tables with no spot are laid out in rows, in their own order.
+ * leftover overlap is nudged apart, and the empty runs are closed: front to back exactly as the room, and side to side
+ * each row closes toward its own side (left half left, right half right), the leftover space in the middle aisle. Tables with no spot are laid out in rows, in their own order.
  */
 export function seatGridRoom(
   items: ReadonlyArray<{ block: GridBlock; at: { x: number; y: number } | null }>,
@@ -264,22 +264,52 @@ export function seatGridRoom(
       for (let guard = 0; guard < 400 && boxes.slice(0, i).some((o) => clash(o, boxes[i]!)); guard++) boxes[i]!.col += 1;
     }
   }
-  // Close the empty runs, one axis at a time: every block moves up (then left) as far as it can while it stays one cell
-  // clear of every block that stood wholly above it (to its left). So a table below another stays below it, a table to
-  // the right stays to the right, and a long serpentine beside three rows of tables does not hold their rows apart.
-  const pack = (start: (b: Box) => number, size: (b: Box) => number, set: (b: Box, v: number) => void) => {
+  // Close the empty runs: every block moves up (then sideways) as far as it can while it stays one cell clear of the
+  // blocks that must stay before it. Never an overlap: two blocks that must stay apart along an axis already were (they
+  // did not clash), and each pass keeps the later one after the earlier.
+  const pack = (
+    only: ReadonlyArray<number>,
+    start: (b: Box) => number,
+    size: (b: Box) => number,
+    set: (b: Box, v: number) => void,
+    band: (a: Box, b: Box) => boolean,
+  ) => {
     const was = boxes.map((b) => start(b));
-    const order = boxes.map((_, i) => i).sort((i, j) => was[i]! - was[j]! || i - j);
+    const order = [...only].sort((i, j) => was[i]! - was[j]! || i - j);
     const done: number[] = [];
     for (const i of order) {
       let at = 0;
-      for (const j of done) if (was[j]! + size(boxes[j]!) <= was[i]!) at = Math.max(at, start(boxes[j]!) + size(boxes[j]!) + GAP);
+      for (const j of done) {
+        if (was[j]! + size(boxes[j]!) <= was[i]! && band(boxes[i]!, boxes[j]!)) at = Math.max(at, start(boxes[j]!) + size(boxes[j]!) + GAP);
+      }
       set(boxes[i]!, at);
       done.push(i);
     }
   };
-  pack((b) => b.col, (b) => b.w, (b, v) => (b.col = v));
-  pack((b) => b.row, (b) => b.h, (b, v) => (b.row = v));
+  const all = boxes.map((_, i) => i);
+  // Front to back exactly as the room: a table clears every table that stood wholly in front of it.
+  pack(all, (b) => b.row, (b) => b.h, (b, v) => (b.row = v), () => true);
+  if (items.some((i) => i.at === null)) {
+    pack(all, (b) => b.col, (b) => b.w, (b, v) => (b.col = v), () => true);
+  } else {
+    // Side to side, each row of tables closes up TOWARD ITS OWN SIDE of the room: a table on the left half slides left, a
+    // table on the right half slides right, so the empty run is left in the middle aisle — the left side stays the left
+    // side and the right side the right (owner, 17 Dec 2026: "as close as possible but not too much that they cannot
+    // visualize the alignment of the tables"). A table only waits on the tables of its own row (rows that meet).
+    const rowsMeet = (a: Box, b: Box) => a.row < b.row + b.h + GAP && b.row < a.row + a.h + GAP;
+    const left = all.filter((i) => items[i]!.at!.x < 50);
+    const right = all.filter((i) => items[i]!.at!.x >= 50);
+    const wide = Math.max(...boxes.map((b) => b.col + b.w));
+    const fromRight = boxes.map((b) => wide - b.col - b.w); // a right-side table's distance from the room's right edge
+    pack(left, (b) => b.col, (b) => b.w, (b, v) => (b.col = v), rowsMeet);
+    pack(right, (b) => fromRight[boxes.indexOf(b)]!, (b) => b.w, (b, v) => (fromRight[boxes.indexOf(b)] = v), rowsMeet);
+    // The room is as wide as its widest row: the left side, one clear cell, then the right side.
+    let cols = Math.max(0, ...left.map((i) => boxes[i]!.col + boxes[i]!.w), ...right.map((i) => fromRight[i]! + boxes[i]!.w));
+    for (const l of left) {
+      for (const r of right) if (rowsMeet(boxes[l]!, boxes[r]!)) cols = Math.max(cols, boxes[l]!.col + boxes[l]!.w + GAP + fromRight[r]! + boxes[r]!.w);
+    }
+    for (const r of right) boxes[r]!.col = cols - boxes[r]!.w - fromRight[r]!;
+  }
   return {
     cols: Math.max(...boxes.map((b) => b.col + b.w)),
     rows: Math.max(...boxes.map((b) => b.row + b.h)),

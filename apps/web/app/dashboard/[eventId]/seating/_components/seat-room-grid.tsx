@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { Maximize2, Minus, Plus, Search, Undo2, UserPlus, Users, X } from 'lucide-react';
+import { ChevronLeft, Maximize2, Minus, Plus, Search, Undo2, UserPlus, Users, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { Sheet } from '@/app/_components/sheet';
 import { SIDE_TINT_FILL } from '@/lib/side-colors';
@@ -117,6 +117,7 @@ export function SeatRoomGrid({
   onAddGuest = null,
   onAddChair = null,
   onClose,
+  lookPicker = false,
   onOpenCard = null,
   pickedUp = null,
   onPickedUp,
@@ -141,6 +142,8 @@ export function SeatRoomGrid({
   onAddChair?: ((tableKey: string) => void) | null;
   /** Back to the 2D plan. */
   onClose: () => void;
+  /** The plan's own 2D · 3D · Grid picker floats over the Grid (view): the toolbar then needs no "‹ 2D" of its own. */
+  lookPicker?: boolean;
   /** Open Card: the guest's own card, the one the Guests list opens (null = not offered). */
   onOpenCard?: ((guestId: string) => void) | null;
   /** Someone the plan itself picked up (the guest card's Swap): the grid takes them over, and says so (`onPickedUp`). */
@@ -440,10 +443,15 @@ export function SeatRoomGrid({
     <div className="absolute inset-0 z-[44] flex min-h-0 flex-col bg-page" data-room-grid="" data-room-grid-moving={moving ?? undefined}>
       {/* ── The toolbar: one row, compact on a phone (icons; the words are their names). ── */}
       <div className="flex min-h-12 shrink-0 items-center gap-0.5 border-b border-ink/10 bg-paper px-1.5" role="toolbar" aria-label="Seat grid tools" data-room-grid-tools="">
-        <button type="button" onClick={onClose} className={`${toolWord} px-2.5`} data-room-grid-close="">
-          2D
-        </button>
-        <span aria-hidden className="mx-0.5 h-6 w-px shrink-0 bg-ink/10" />
+        {/* ‹ 2D is the way back, not the name of what is showing (owner, 17 Dec 2026: "it is showing GRID but the menu is
+            showing 2D"). The chevron says "back to"; the room grid is what is open. */}
+        {lookPicker ? null : (
+          <button type="button" onClick={onClose} aria-label="Back to 2D" title="Back to 2D" className={`${toolWord} grid-flow-col gap-0.5 pl-1.5 pr-2.5`} data-room-grid-close="">
+            <ChevronLeft aria-hidden className="h-5 w-5" strokeWidth={1.9} />
+            2D
+          </button>
+        )}
+        {lookPicker ? null : <span aria-hidden className="mx-0.5 h-6 w-px shrink-0 bg-ink/10" />}
         <button type="button" onClick={onUndo} disabled={!canUndo} aria-label="Undo the last seat change" title="Undo" className={tool} data-room-grid-undo="">
           <Undo2 aria-hidden className="h-5 w-5" strokeWidth={1.9} />
         </button>

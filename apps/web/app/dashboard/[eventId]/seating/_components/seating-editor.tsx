@@ -11131,7 +11131,10 @@ export function SeatingEditor({
      locked seat (`sayRefused`) and waits for Done like every other seat change.
      ↩ Its Undo puts the waiting list back as it stood before the last change made here — nothing is saved before Done,
      so there is nothing else to undo. 🔒 lib/the-room-grid-is-the-seat-maker.test.ts */
-  const [gridOn, setGridOn] = useState(false);
+  /* 🟫 The plan OPENS ON THE GRID (owner, 17 Dec 2026: "yes open seat plan straight into Grid"). Not for a blank floor
+     (nothing to show yet — the floor's own start card builds it) and not when a link asked for a place of its own
+     (`details.seat` / `details.open3d`). 2D and 3D are one tap away on the same row. 🔒 lib/the-room-grid-is-the-seat-maker.test.ts */
+  const [gridOn, setGridOn] = useState(() => tables.length > 0 && !details?.seat && !details?.open3d);
   const gridShown = gridOn && inGuests && stepsOn && view === 'plan' && !in3d;
   const gridUndoStack = useRef<PendingSeatChange[][]>([]);
   const gridBefore = useRef<PendingSeatChange[] | null>(null);

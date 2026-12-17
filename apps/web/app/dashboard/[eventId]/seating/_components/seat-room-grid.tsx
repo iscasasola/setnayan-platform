@@ -398,7 +398,7 @@ export function SeatRoomGrid({
         {/* ‹ 2D is the way back, not the name of what is showing (owner, 17 Dec 2026: "it is showing GRID but the menu is
             showing 2D"). The chevron says "back to"; the room grid is what is open. */}
         {lookPicker ? null : (
-          <button type="button" onClick={onClose} aria-label="Back to 2D" title="Back to 2D" className="inline-flex h-11 shrink-0 items-center gap-0.5 rounded-full pl-1.5 pr-2.5 text-sn-md font-semibold text-ink hover:bg-ink/[0.06]" data-room-grid-close="">
+          <button type="button" onClick={onClose} aria-label="Back to 2D" title="Back to 2D" className={`${toolWord} grid-flow-col gap-0.5 pl-1.5 pr-2.5`} data-room-grid-close="">
             <ChevronLeft aria-hidden className="h-5 w-5" strokeWidth={1.9} />
             2D
           </button>

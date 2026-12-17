@@ -1,0 +1,232 @@
+1
+00:00:02,700 --> 00:00:15,060
+Hi po, coordinators! Ituturo namin kung saan makikita ang events na hawak ninyo, paano buksan ang event ng couple, ang Check-in desk, ang seat finder, at messaging.
+
+2
+00:00:16,760 --> 00:00:20,531
+Ang coordinator ay may sariling shop sa Setnayan.
+
+3
+00:00:20,531 --> 00:00:26,766
+Sa pag-register, piliin ang Wedding Coordination bilang serbisyo, tapos Continue.
+
+4
+00:00:26,766 --> 00:00:30,152
+Gumawa ng account at i-tap ang Open my shop.
+
+5
+00:00:31,852 --> 00:00:33,939
+Pag-login, nasa Today kayo.
+
+6
+00:00:33,939 --> 00:00:39,580
+Unahin ang Finish your details, para mabuksan ang lahat ng pages ng shop.
+
+7
+00:00:41,280 --> 00:00:44,732
+Limang tabs sa ibaba. Today, mga gagawin.
+
+8
+00:00:44,732 --> 00:00:51,131
+Clients, mga couple at events, dito rin ang events na kino-coordinate ninyo.
+
+9
+00:00:51,131 --> 00:00:56,688
+Service cards, Shop, at Portfolio, para sa sarili ninyong negosyo.
+
+10
+00:00:58,388 --> 00:01:02,281
+Sa Shop ang page ninyo, ang Toolkit, at Settings.
+
+11
+00:01:02,281 --> 00:01:06,332
+Sa profile picture sa taas ang account at sign out.
+
+12
+00:01:08,032 --> 00:01:13,165
+Kapag lumabas ang Finish your basic setup first, i-tap ang Back to setup.
+
+13
+00:01:13,165 --> 00:01:18,016
+Bukas pa rin ang Clients at ang event ng couple kahit hindi pa tapos.
+
+14
+00:01:19,716 --> 00:01:25,030
+Ang hosts ang maglalagay sa shop ninyo bilang coordinator ng event nila.
+
+15
+00:01:25,030 --> 00:01:29,532
+Kapag naka-on ang access, lalabas ang event sa account ninyo.
+
+16
+00:01:31,232 --> 00:01:39,488
+Para makita ang events ninyo: pumunta sa Clients, i-tap ang Show and sort, at sa Show, piliin ang Coordinating.
+
+17
+00:01:41,188 --> 00:01:44,214
+Bawat event ay may tatlong buttons.
+
+18
+00:01:44,214 --> 00:01:47,932
+Dashboard, para buksan ang event ng couple.
+
+19
+00:01:47,932 --> 00:01:51,131
+Chats, para sa usapan ninyo ng hosts.
+
+20
+00:01:51,131 --> 00:01:54,244
+At Hub, para sa guest page ng event.
+
+21
+00:01:55,944 --> 00:01:58,314
+Pwede rin mula sa client mismo.
+
+22
+00:01:58,314 --> 00:02:02,596
+May Coordinator na tatak, at i-tap ang Open their event.
+
+23
+00:02:02,596 --> 00:02:04,584
+Katabi nito ang Open chat.
+
+24
+00:02:06,284 --> 00:02:11,203
+Sa taas, may dark na linya: Coordinating, at ang pangalan ng event.
+
+25
+00:02:11,203 --> 00:02:14,360
+Lahat sa ilalim ay ang dashboard ng couple.
+
+26
+00:02:14,360 --> 00:02:17,444
+Para bumalik, i-tap ang Back to your shop.
+
+27
+00:02:19,144 --> 00:02:22,648
+Sa loob ng event, iba ang tabs sa ibaba.
+
+28
+00:02:22,648 --> 00:02:25,538
+Today, mga gagawin para sa event.
+
+29
+00:02:25,538 --> 00:02:28,341
+Guests, ang guest list at seats.
+
+30
+00:02:28,341 --> 00:02:31,319
+Suppliers, ang lahat ng suppliers.
+
+31
+00:02:31,319 --> 00:02:36,136
+Memories, mga litrato. At Hub, ang guest page ng event.
+
+32
+00:02:37,836 --> 00:02:44,508
+Sa araw ng event, i-tap ang Check-in sa dark na linya sa taas para buksan ang Check-in desk.
+
+33
+00:02:46,208 --> 00:02:54,059
+Ito ang Check-in desk. I-tap ang Scan a guest, itapat sa invitation, at makikita ang table niya.
+
+34
+00:02:54,059 --> 00:02:56,840
+Kusa nang nabibilang ang dumating.
+
+35
+00:02:58,540 --> 00:03:03,317
+Nasa Hub din ng shop ninyo ang Check-in desk, i-tap ang Open.
+
+36
+00:03:03,317 --> 00:03:05,980
+Nandito rin ang Find a guest seat.
+
+37
+00:03:07,680 --> 00:03:11,598
+Sa Hub, makikita ang You run it, Coordinator.
+
+38
+00:03:11,598 --> 00:03:15,168
+Sa araw ng event, i-tap ang Open the Hub.
+
+39
+00:03:16,868 --> 00:03:21,808
+Sa Event Hub, nasa The Day ang Run of show: ano ang now at next.
+
+40
+00:03:21,808 --> 00:03:25,436
+Kapag may delay, i-tap ang Change the schedule.
+
+41
+00:03:27,136 --> 00:03:30,434
+Sa dropdown sa taas, piliin ang Scanner.
+
+42
+00:03:30,434 --> 00:03:36,784
+Dalawa ang para sa inyo: Find a guest seat, at Check-in desk, i-tap ang Open.
+
+43
+00:03:38,484 --> 00:03:40,484
+Tatlo ang scanner sa event.
+
+44
+00:03:40,484 --> 00:03:43,669
+Check-in desk, para sa pagdating ng guests.
+
+45
+00:03:43,669 --> 00:03:45,668
+Seat finder, para sa table.
+
+46
+00:03:45,668 --> 00:03:52,260
+At ang scanner ng bawat supplier, gaya ng photo booth o souvenirs, na sila ang may hawak.
+
+47
+00:03:53,960 --> 00:04:00,135
+Para sa announcement sa lahat ng guests, piliin ang Announce sa dropdown ng Event Hub.
+
+48
+00:04:00,135 --> 00:04:02,648
+Lalabas ito sa page ng bawat guest.
+
+49
+00:04:04,348 --> 00:04:07,172
+Para sa hosts, i-tap ang Chats sa event.
+
+50
+00:04:07,172 --> 00:04:11,548
+Sa loob ng event ng couple, nasa chats din ang bawat supplier.
+
+51
+00:04:13,248 --> 00:04:17,120
+Sa chats ng event, sa Groups, buksan ang Day-of crew.
+
+52
+00:04:17,120 --> 00:04:23,184
+Kayo at ang hosts ang pwedeng magdagdag ng suppliers dito, para sa load-in at cues.
+
+53
+00:04:24,884 --> 00:04:31,717
+Bago ang event, sa Home ng event, hanapin ang Ready for no signal at i-tap ang Update now.
+
+54
+00:04:31,717 --> 00:04:36,500
+Mase-save ang guest list, seat plan, at Check-in desk sa phone.
+
+55
+00:04:38,200 --> 00:04:43,292
+Tandaan po: ang events ninyo ay nasa Clients, Coordinating.
+
+56
+00:04:43,292 --> 00:04:47,176
+Ang Check-in ay nasa taas ng event ng couple.
+
+57
+00:04:47,176 --> 00:04:50,283
+At i-tap ang Update now bago umalis.
+
+58
+00:04:50,283 --> 00:04:51,232
+Salamat po!
+

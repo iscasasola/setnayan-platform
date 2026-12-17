@@ -1,0 +1,132 @@
+1
+00:00:02,700 --> 00:00:07,552
+Hi po! May sariling QR codes ang shop ninyo sa Setnayan.
+
+2
+00:00:07,552 --> 00:00:14,484
+Ituturo namin kung saan ito makikita, para saan ang bawat isa, at paano gamitin.
+
+3
+00:00:16,184 --> 00:00:19,568
+Mula sa Today, i-tap ang Shop sa ibaba.
+
+4
+00:00:21,268 --> 00:00:28,849
+I-tap ang Promote. Tatlo ang laman nito: My QRs, Prints, at Gifts.
+
+5
+00:00:28,849 --> 00:00:30,916
+Piliin ang My QRs.
+
+6
+00:00:32,616 --> 00:00:37,816
+Apat ang QR ng shop. Your page, bubukas ang page ninyo.
+
+7
+00:00:37,816 --> 00:00:40,180
+Reviews, para sa reviews.
+
+8
+00:00:40,180 --> 00:00:43,868
+Shortlist, para ma-save kayo ng couple.
+
+9
+00:00:43,868 --> 00:00:48,312
+At Check a date, para makita kung bakante kayo.
+
+10
+00:00:50,012 --> 00:01:02,444
+I-tap ang Your page. Sa ilalim ng QR, may tatlong buttons: Download QR para i-save ang image, Share para ipadala, at Copy link para sa link lang.
+
+11
+00:01:04,144 --> 00:01:11,128
+Pwede ring i-tap ang mismong QR para lumaki ito sa screen, at ipa-scan sa couple nang harapan.
+
+12
+00:01:12,828 --> 00:01:18,305
+Sa Scan or tap, kung may NFC tag kayo, parehong link ang dala nito.
+
+13
+00:01:18,305 --> 00:01:21,084
+Gamitin ang Tap test para subukan.
+
+14
+00:01:22,784 --> 00:01:28,472
+Sa Shortlist, piliin sa For kung anong event, at sa Service kung anong service.
+
+15
+00:01:28,472 --> 00:01:34,808
+Pag-scan ng couple, libre silang makakapag-sign up, at kasama na kayo sa shortlist nila.
+
+16
+00:01:36,508 --> 00:01:42,280
+Ito ang nakikita ng couple sa Check a date: ang mga araw na pwede pa kayong i-book.
+
+17
+00:01:42,280 --> 00:01:45,340
+Hindi nila nakikita kung sino ang naka-book.
+
+18
+00:01:47,040 --> 00:01:49,611
+Sa ilalim ng bawat QR, may Print it.
+
+19
+00:01:49,611 --> 00:01:56,040
+Ang Door print ay para sa pinto ng shop, at ang Prints ay para sa cards, standee, at tarp.
+
+20
+00:01:57,740 --> 00:02:04,655
+Iba ang Booked, one-use. Para ito sa client na nakausap na ninyo sa labas ng Setnayan.
+
+21
+00:02:04,655 --> 00:02:08,756
+Isang code, isang client, isang beses lang ma-scan.
+
+22
+00:02:10,456 --> 00:02:17,375
+Ilagay ang Client name, piliin ang service, at punan ang Quotation at Payment schedule.
+
+23
+00:02:17,375 --> 00:02:19,840
+Kapag kumpleto, lalabas ang QR.
+
+24
+00:02:21,540 --> 00:02:24,746
+Ibigay ang QR sa client na iyon lang.
+
+25
+00:02:24,746 --> 00:02:29,078
+Para sa susunod na client, i-tap ang Make another.
+
+26
+00:02:29,078 --> 00:02:33,324
+Sa Booked QRs, makikita kung alin ang nagamit na.
+
+27
+00:02:35,024 --> 00:02:38,776
+May isa pang QR: ang Crew QR sa Hub ng event.
+
+28
+00:02:38,776 --> 00:02:43,695
+Para ito sa staff ninyo sa araw ng event, hindi sa clients.
+
+29
+00:02:43,695 --> 00:02:46,280
+Pag-scan nila, i-tap ang Allow.
+
+30
+00:02:47,980 --> 00:02:56,524
+At kung kayo ang magsa-scan ng QR ng guests, gaya ng sa photo booth o souvenirs, nasa Shop, Toolkit, ang Scanner.
+
+31
+00:02:58,224 --> 00:03:03,402
+Tandaan po: ang QR ng shop ay nasa Shop, Promote, My QRs.
+
+32
+00:03:03,402 --> 00:03:11,577
+Your page para sa posts, Shortlist para sa fairs, at Booked para sa client na may deal na.
+
+33
+00:03:11,577 --> 00:03:12,576
+Salamat po!
+

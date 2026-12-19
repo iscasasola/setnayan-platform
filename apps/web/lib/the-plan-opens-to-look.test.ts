@@ -141,7 +141,9 @@ test('6 · the gaps closed before hand-over: "N not seated ›" reads words then
   // change; from view it starts Edit with the same lock, and lands once the plan is this person's.
   const OPEN = stripComments(readFileSync(join(APP, 'seating', '_components', 'seat-open-table.tsx'), 'utf8'));
   assert.match(OPEN, /\{seatChair \? seatChair\(c\.n\) : <span className="text-ink\/60">Empty<\/span>\}/);
-  assert.match(EDITOR, /seatChair:\s*comingUnseated\.length > 0\s*\? \(n\) => \(\s*<SeatGuestPick[\s\S]{0,400}?onPick=\{\(k\) => seatFromOpenTable\(lookTableUnit\.key, n, k\)\}/);
+  // Re-aimed 17 Dec 2026 (seating/_components/a-chair-can-add-a-new-guest.test.ts): the chair keeps its picker when
+  // everyone coming is seated but the Guests add door is open — a new name can still be added there, asking first.
+  assert.match(EDITOR, /seatChair:\s*comingUnseated\.length > 0 \|\| canAddFromChair\s*\? \(n\) => \(\s*<SeatGuestPick[\s\S]{0,400}?onPick=\{\(k\) => seatFromOpenTable\(lookTableUnit\.key, n, k\)\}/);
   const seat = EDITOR.slice(EDITOR.indexOf('const seatFromOpenTable = '), EDITOR.indexOf('const seatGuestHereRef = '));
   // Re-aimed 14 Dec (lib/the-plan-chairs-take-a-tap.test.ts): the seat-here now says its one line once it lands
   // ("Ben → Table 3 · seat 10") — still seatGuestHere, still the lock asked first when there is none.

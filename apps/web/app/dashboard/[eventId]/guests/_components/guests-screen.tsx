@@ -195,6 +195,7 @@ import {
   type GuestsFilter,
 } from '@/lib/guests-filter';
 import { GuestsLensContext, type GuestsLens, type SeatingPeople, type SeatsChannel } from './guests-lens';
+import { GuestAddDoorContext, type GuestAddDoor } from './guest-add-door';
 import { SeatingRowsContext } from './seating-rows-context';
 import { setSeatCardRoster } from './seat-card-store';
 import { guestsFilterMenu } from './guests-filter-menu';
@@ -1910,6 +1911,41 @@ export function GuestsScreen(props: GuestsScreenProps) {
   const addTypedOrSheet = (v: string) => {
     if (addTyped(v) === NEEDS_BOTH_NAMES) openAddGuest(v);
   };
+  /* 🪑 THE SEAT PLAN'S "SEAT A GUEST" ADDS THROUGH THIS BAR (owner 17 Dec 2026, `guest-add-door.tsx`): the same word bar
+     and the same queued write, with these sticky picks — the picker asks first, then the guest takes the chair. A viewer
+     who may not write gets no door. The names waiting are read through a ref, so a queued add never redraws the plan. */
+  const waitingRef = useRef(waiting);
+  waitingRef.current = waiting;
+  const addDoor = useMemo<GuestAddDoor | null>(
+    () =>
+      writesOff
+        ? null
+        : {
+            WordBar: (p) => (
+              <AddWordChips
+                eventId={eventId}
+                hasSides={hasSides}
+                offeredRoles={offeredRoles}
+                roleNames={roleNames}
+                groups={allGroups}
+                picks={addPicks}
+                setPicks={setPicks}
+                line={p.line}
+                setLine={p.setLine}
+                needs={p.needs}
+                onAdd={p.onAdd}
+                onMadeGroup={(g) => setMadeGroups((prev) => (prev.some((m) => m.group_id === g.group_id) ? prev : [...prev, g]))}
+                onDoneMaking={() => undefined}
+              />
+            ),
+            add: (line) => {
+              const key = normalizeSearchText(line);
+              if (waitingRef.current.some((a) => normalizeSearchText(a.name) === key)) return { ok: false, error: `${line.trim()} is already added.` };
+              return queueTypedGuest(eventId, line, addPicks.side, addSingleGuest, guestAdds, picksForAdd(addPicks, allGroups, roleNames, offeredRoles));
+            },
+          },
+    [writesOff, eventId, hasSides, offeredRoles, roleNames, allGroups, addPicks, setPicks, addSingleGuest],
+  );
   /* 🔎 ONE THUMB ROW (owner 2026-10-22): the field is the shared row's seat — "Search guests", glass, 44 px. Its
      behaviour is unchanged: the same input, the same one-Enter grammar. */
   /** 🪑 The List is on screen — Guests › List, or the plan's People step drawing it (seating, part 2a). */
@@ -2599,6 +2635,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
             back finds them as they were, nothing re-read. ⇅ R4 slice 1: they read the lens (the shared Show, the shared
             search's matches) and draw THE thumb row into this screen's own seat (`thumbSlot`). */}
         <GuestsLensContext.Provider value={lens}>
+          <GuestAddDoorContext.Provider value={addDoor}>
           {GUESTS_MAKER_VIEWS.map((v) =>
             seenViews.has(v) && props.bodies?.[v] ? (
               <div
@@ -2613,6 +2650,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
               </div>
             ) : null,
           )}
+          </GuestAddDoorContext.Provider>
         </GuestsLensContext.Provider>
         {/* 🪑 THE PLAN'S PEOPLE STEP DRAWS THIS LIST (seat plan part 2a): the same rows, inside the plan's live seating. */}
         {seatingPeople && seatPeople ? createPortal(<SeatingRowsContext.Provider value={seatPeople.rows}>{list}</SeatingRowsContext.Provider>, seatPeople.slot) : null}

@@ -64,5 +64,10 @@ test('the founders’ account may pick any date — nothing is said', async () =
 
 test('the picker no longer starts on December 19, 2026 for a normal account', async () => {
   const html = await render('', false);
-  assert.doesNotMatch(html, /min="2026-12-19"/);
+  // The picker starts TODAY (the floor is off). On 19 Dec 2026 itself today IS the old floor, so the date is not the
+  // tell: the min must be today's date — in Manila or UTC, whichever the render read — never a fixed day ahead.
+  const min = html.match(/min="(\d{4}-\d{2}-\d{2})"/)?.[1] ?? null;
+  const now = new Date();
+  const today = [now.toISOString().slice(0, 10), new Date(now.getTime() + 8 * 3600_000).toISOString().slice(0, 10)];
+  assert.ok(min === null || today.includes(min), `the picker starts on ${min}, not today`);
 });

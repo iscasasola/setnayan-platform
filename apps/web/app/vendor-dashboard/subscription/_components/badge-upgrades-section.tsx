@@ -1,5 +1,7 @@
 'use client';
 
+import { NOT_THROUGH, notThroughAction } from '@/lib/not-through';
+import { NotThroughLine } from '@/app/vendor-dashboard/_components/not-through-line';
 import { useActionState, useEffect, useId, useRef, useState } from 'react';
 import { Play, Rocket } from 'lucide-react';
 import { Sheet } from '@/app/_components/sheet';
@@ -103,7 +105,7 @@ export function BadgeUpgradesSection({ data }: { data: BadgeUpgradesSectionData 
 function StartUpgradeSheet({ row, onClose }: { row: BadgeUpgradeRow; onClose: () => void }) {
   const headingId = useId();
   const toast = useToast();
-  const [state, formAction] = useActionState(startBadgeUpgrade, IDLE);
+  const [state, formAction] = useActionState(notThroughAction(startBadgeUpgrade, { status: 'error', message: NOT_THROUGH }), IDLE);
   const handled = useRef<StartBadgeUpgradeState | null>(null);
   const [choice, setChoice] = useState<BadgeUpgradeChoice | null>(row.startable[0] ?? null);
 
@@ -147,6 +149,7 @@ function StartUpgradeSheet({ row, onClose }: { row: BadgeUpgradeRow; onClose: ()
             pendingLabel="Starting…"
             className="w-full"
           />
+          <NotThroughLine said={state.status === 'error' ? state.message : null} className="text-center" />
         </form>
       </div>
     </Sheet>

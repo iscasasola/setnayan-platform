@@ -1,5 +1,7 @@
 'use client';
 
+import { NOT_THROUGH, notThroughAction } from '@/lib/not-through';
+import { NotThroughLine } from '@/app/vendor-dashboard/_components/not-through-line';
 import { useActionState, useEffect, useRef } from 'react';
 import { Lock, Search, ShieldCheck, Sparkles } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
@@ -37,7 +39,7 @@ export type DeepSearchRunnerProps = {
 
 export function DeepSearchRunner({ verified, included, allowance }: DeepSearchRunnerProps) {
   const toast = useToast();
-  const [state, formAction, pending] = useActionState(runVendorDeepSearch, IDLE);
+  const [state, formAction, pending] = useActionState(notThroughAction(runVendorDeepSearch, { status: 'error', message: NOT_THROUGH }), IDLE);
   const handled = useRef<VendorDeepSearchActionState | null>(null);
 
   useEffect(() => {
@@ -101,6 +103,7 @@ export function DeepSearchRunner({ verified, included, allowance }: DeepSearchRu
             label={pending ? 'Starting…' : 'Run Deep Search'}
             disabled={pending}
           />
+          <NotThroughLine said={state.status === 'error' ? state.message : null} />
         </form>
       ) : null}
 

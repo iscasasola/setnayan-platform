@@ -1,5 +1,7 @@
 'use client';
 
+import { NOT_THROUGH, isNotThrough, notThroughAction } from '@/lib/not-through';
+import { NotThroughLine } from '@/app/vendor-dashboard/_components/not-through-line';
 import { PictureFrameControl } from '@/app/_components/picture-frame-control';
 import { routes } from '@/lib/routes';
 import { DEFAULT_LOGO_FRAME, logoFrameStyle, SHOP_LOGO_UPLOAD, shopLogoLimitsWords, type LogoFrame } from '@/lib/open-shop-logo';
@@ -138,14 +140,16 @@ export function EditableRow({
   pickedFiles?: readonly File[] | null;
 }) {
   const toast = useToast();
+  const formRef = useRef<HTMLFormElement>(null);
   const [state, formAction, isPending] = useActionState<FieldSaveResult | null, FormData>(
-    updateVendorProfileField,
+    // 📶 A save whose request never arrived answers like a refusal: the row re-opens with what was typed (the form's
+    // one reset is cancelled) and the line sits by the field until the next save.
+    notThroughAction<FieldSaveResult | null>(updateVendorProfileField, { ok: false, error: NOT_THROUGH }, formRef),
     null,
   );
   const handledRef = useRef<FieldSaveResult | null>(null);
   const editorRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const formRef = useRef<HTMLFormElement>(null);
   const wasOpen = useRef(false);
   // Focus: TRUE when this row's collapse was self-initiated (own trigger / Esc /
   // Cancel) → return focus to the trigger. FALSE when collapsed because ANOTHER
@@ -192,6 +196,9 @@ export function EditableRow({
       toast.success(`${item.label} saved.`);
     } else {
       toast.error(state.error);
+      // 📶 Nothing was saved by a request that never arrived — the edit is still unsaved, so closing (or leaving the
+      // field) sends it again.
+      if (isNotThrough(state.error)) dirty.current = true;
       if (!inlineDirect) onReopenAfterError();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -294,6 +301,7 @@ export function EditableRow({
           >
             <input type="hidden" name="field" value={item.key} />
             <PlainInput key={revertNonce} itemKey={item.key} data={data} onDirty={markDirty} onFair={onFair} />
+            <NotThroughLine said={state && !state.ok ? state.error : null} className="mt-1" />
           </form>
         </div>
         {heldName ? (
@@ -377,6 +385,7 @@ export function EditableRow({
               </span>
               <ActionButton tone="neutral" icon={X} label="Cancel" onClick={cancel} className="!h-11" />
             </div>
+            <NotThroughLine said={state && !state.ok ? state.error : null} className="mt-1" />
           </form>
         </div>
       </Collapsible>

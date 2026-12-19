@@ -1,5 +1,6 @@
 'use client';
 
+import { NOT_THROUGH, notThroughAction } from '@/lib/not-through';
 import { useActionState } from 'react';
 import { Check, Send } from 'lucide-react';
 import { sendQuestionsToEvent, type SendQuestionsState } from '../questions-actions';
@@ -18,7 +19,7 @@ export function SendQuestionsButton({
   coupleName: string;
   alreadySent: boolean;
 }) {
-  const [state, action] = useActionState<SendQuestionsState, FormData>(sendQuestionsToEvent, {
+  const [state, action] = useActionState<SendQuestionsState, FormData>(notThroughAction(sendQuestionsToEvent, { status: 'error', message: NOT_THROUGH }), {
     status: 'idle',
   });
   const sent = state.status === 'sent';

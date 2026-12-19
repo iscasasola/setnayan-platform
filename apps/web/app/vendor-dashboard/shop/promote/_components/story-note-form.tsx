@@ -1,5 +1,6 @@
 'use client';
 
+import { NOT_THROUGH, notThroughAction } from '@/lib/not-through';
 import { useActionState, useState } from 'react';
 import { FormRows, TypedRow } from '@/app/_components/form-row';
 import { ArrowRight, Check } from 'lucide-react';
@@ -14,7 +15,7 @@ import { IN_OUR_WORDS, OUR_STORY_LINK, STORY_NOTE_MAX } from '@/lib/ultra-story-
  * stories already live — with a link to the page itself.
  */
 export function StoryNoteForm({ eventId, initial, pageHref }: { eventId: string; initial: string; pageHref: string }) {
-  const [state, action, pending] = useActionState<PlanExtraResult | null, FormData>(supplierPlanExtra, null);
+  const [state, action, pending] = useActionState<PlanExtraResult | null, FormData>(notThroughAction<PlanExtraResult | null>(supplierPlanExtra, { ok: false, message: NOT_THROUGH }), null);
   const [note, setNote] = useState(initial);
   return (
     <form action={action} className="mt-2 space-y-2 pb-1" data-story-note-form="">

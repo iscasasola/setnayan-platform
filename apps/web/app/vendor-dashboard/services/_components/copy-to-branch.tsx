@@ -1,5 +1,6 @@
 'use client';
 
+import { NOT_THROUGH, notThroughAction } from '@/lib/not-through';
 import { useActionState, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ChevronRight, CopyPlus, X } from 'lucide-react';
@@ -39,7 +40,7 @@ export function CopyToBranch({
   const [open, setOpen] = useState(false);
   const [branch, setBranch] = useState(targets[0]?.key ?? '');
   const [price, setPrice] = useState('');
-  const [state, action, pending] = useActionState<PlanExtraResult | null, FormData>(supplierPlanExtra, null);
+  const [state, action, pending] = useActionState<PlanExtraResult | null, FormData>(notThroughAction<PlanExtraResult | null>(supplierPlanExtra, { ok: false, message: NOT_THROUGH }), null);
   const router = useRouter();
   useEffect(() => {
     if (state?.ok && state.href) router.push(state.href);

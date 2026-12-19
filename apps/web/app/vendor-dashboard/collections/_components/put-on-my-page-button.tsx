@@ -1,5 +1,7 @@
 'use client';
 
+import { NOT_THROUGH, notThroughAction } from '@/lib/not-through';
+import { NotThroughLine } from '@/app/vendor-dashboard/_components/not-through-line';
 import { useActionState, useEffect } from 'react';
 import { Check, Clock, EyeOff, Store } from 'lucide-react';
 import { useToast } from '@/app/_components/toast/toast-provider';
@@ -28,7 +30,7 @@ export function PutOnMyPageButton({
   action?: (prev: PutOnPageResult | null, formData: FormData) => Promise<PutOnPageResult>;
 }) {
   const toast = useToast();
-  const [state, run] = useActionState<PutOnPageResult | null, FormData>(action, null);
+  const [state, run] = useActionState<PutOnPageResult | null, FormData>(notThroughAction<PutOnPageResult | null>(action, { ok: false, error: NOT_THROUGH }), null);
   useEffect(() => {
     if (!state) return;
     if (state.ok) toast.success(state.text);
@@ -62,6 +64,7 @@ export function PutOnMyPageButton({
         overlay={false}
         className="!min-h-11 w-full"
       />
+      <NotThroughLine said={state && !state.ok ? state.error : null} className="mt-1 text-center" />
     </form>
   );
 }

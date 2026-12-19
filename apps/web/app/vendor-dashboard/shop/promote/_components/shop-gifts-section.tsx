@@ -1,5 +1,7 @@
 'use client';
 
+import { NOT_THROUGH, notThroughAction } from '@/lib/not-through';
+import { NotThroughLine } from '@/app/vendor-dashboard/_components/not-through-line';
 import { useActionState, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Award, ShoppingBag, Ticket } from 'lucide-react';
 import { Sheet } from '@/app/_components/sheet';
@@ -537,7 +539,7 @@ export function BuyGiftsSheet({
   const bundlesUnread = bundlesRead === null;
   const headingId = useId();
   const toast = useToast();
-  const [state, formAction] = useActionState(buyVendorPapicPortfolioPack, IDLE);
+  const [state, formAction] = useActionState(notThroughAction(buyVendorPapicPortfolioPack, { status: 'error', message: NOT_THROUGH }), IDLE);
   const handled = useRef<BuyVendorPapicPortfolioPackState | null>(null);
   const [code, setCode] = useState<string | null>(initialCode ?? bundles[0]?.code ?? packs[0]?.code ?? null);
   const [qty, setQty] = useState(1);
@@ -659,6 +661,7 @@ export function BuyGiftsSheet({
               pendingLabel="Starting…"
               className="w-full"
             />
+            <NotThroughLine said={state.status === 'error' ? state.message : null} className="text-center" />
           </form>
         )}
       </div>

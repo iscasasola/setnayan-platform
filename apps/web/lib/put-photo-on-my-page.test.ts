@@ -78,7 +78,7 @@ test('5 · every album photo tile carries the one tap', () => {
   assert.match(s, /tiles\.map\(\(\{ photo, url \}\) => \([\s\S]{0,900}<PutOnMyPageButton photoId=\{photo\.photoId\} notice=\{noticeByPhoto\.get\(photo\.photoId\) \?\? null\} \/>/, 'a photo has no "Put on my page"');
   const b = src('app/vendor-dashboard/collections/_components/put-on-my-page-button.tsx');
   assert.match(b, /action = putAlbumPhotoOnMyPage,/);
-  assert.match(b, /useActionState<[^>]*>\(action, null\)/);
+  assert.match(b, /useActionState<[^>]*>\(notThroughAction<PutOnPageResult \| null>\(action, \{ ok: false, error: NOT_THROUGH \}\), null\)/); // 📶 a lost press says so under the button (19 Dec 2026)
   assert.match(b, /name="photo_id" value=\{photoId\}/);
 });
 

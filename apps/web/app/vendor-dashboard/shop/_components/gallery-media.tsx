@@ -1,5 +1,7 @@
 'use client';
 
+import { NOT_THROUGH, notThroughAction } from '@/lib/not-through';
+import { NotThroughLine } from '@/app/vendor-dashboard/_components/not-through-line';
 import { useActionState, useEffect, useRef, useState } from 'react';
 import { Check, Images } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
@@ -7,7 +9,7 @@ import { useToast } from '@/app/_components/toast/toast-provider';
 import { InstagramConnectCard } from '@/app/vendor-dashboard/_components/instagram-connect-card';
 import { VideoLinksEditor } from '@/app/vendor-dashboard/_components/video-links-editor';
 import type { VendorIgConnectionStatus, VendorIgMediaRow } from '@/lib/vendor-instagram-status';
-import { updateVendorProfileField } from '../../actions';
+import { updateVendorProfileField, type FieldSaveResult } from '../../actions';
 import { CouldNotLoad } from './could-not-load';
 import { PortfolioForm } from './portfolio-form';
 
@@ -152,8 +154,8 @@ function GalleryForm({
   toast: ReturnType<typeof useToast>;
   children: React.ReactNode;
 }) {
-  const [state, formAction, pending] = useActionState(updateVendorProfileField, null);
   const formRef = useRef<HTMLFormElement>(null);
+  const [state, formAction, pending] = useActionState(notThroughAction<FieldSaveResult | null>(updateVendorProfileField, { ok: false, error: NOT_THROUGH }, formRef), null);
   const [dirty, setDirty] = useState(false);
 
   // Toast the action result. On success, the field is clean again (the server
@@ -182,6 +184,7 @@ function GalleryForm({
         <div className="flex justify-end">
           <ActionButton type="submit" tone="brand" icon={Check} label={pending ? 'Saving…' : 'Save'} disabled={!dirty || pending} />
         </div>
+        <NotThroughLine said={state && !state.ok ? state.error : null} className="text-right" />
       </form>
     </Row>
   );

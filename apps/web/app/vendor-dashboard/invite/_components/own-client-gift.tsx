@@ -1,5 +1,7 @@
 'use client';
 
+import { NOT_THROUGH, notThroughAction } from '@/lib/not-through';
+import { NotThroughLine } from '@/app/vendor-dashboard/_components/not-through-line';
 import { useActionState, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
@@ -208,7 +210,7 @@ export function AddClientBlock({ data, bookedHref, verified }: { data: OwnGiftDa
   const confirmId = useId();
   const form = useRef<HTMLFormElement>(null);
   const toast = useToast();
-  const [state, formAction] = useActionState(saveOwnClient, IDLE);
+  const [state, formAction] = useActionState(notThroughAction(saveOwnClient, { status: 'error', message: NOT_THROUGH }), IDLE);
   const handled = useRef<OwnClientActionState | null>(null);
   const [confirm, setConfirm] = useState<Extract<OwnClientActionState, { status: 'added' }> | null>(null);
 
@@ -356,6 +358,7 @@ export function AddClientBlock({ data, bookedHref, verified }: { data: OwnGiftDa
                 <SupplierSubmit tone="brand" main icon={<Gift aria-hidden className="h-5 w-5" strokeWidth={1.9} />} label="Buy and add" pendingLabel="Adding…" className="w-full" />
               </div>
             ) : null}
+            <NotThroughLine said={state.status === 'error' ? state.message : null} className="mt-2 text-center" />
           </div>
         </form>
       </div>
@@ -446,7 +449,7 @@ function Row({ k, v, ok = false }: { k: string; v: string; ok?: boolean }) {
 
 export function OwnLinkGift({ data, current, verified }: { data: OwnGiftData; current: { code: string; title: string } | null | 'unread'; verified: boolean | null }) {
   const toast = useToast();
-  const [state, formAction] = useActionState(saveOwnClient, IDLE);
+  const [state, formAction] = useActionState(notThroughAction(saveOwnClient, { status: 'error', message: NOT_THROUGH }), IDLE);
   const handled = useRef<OwnClientActionState | null>(null);
   const saved = current && current !== 'unread' ? current.code : null;
   const [pick, setPick] = useState<string | null>(saved ?? defaultOwnGift(data.packs, data.free));
@@ -483,6 +486,7 @@ export function OwnLinkGift({ data, current, verified }: { data: OwnGiftData; cu
                   <SupplierSubmit tone="brand" main icon={<Gift aria-hidden className="h-4 w-4" strokeWidth={1.9} />} label="Save this gift" pendingLabel="Saving…" className="w-full" />
                 </div>
               ) : null}
+              <NotThroughLine said={state.status === 'error' ? state.message : null} className="mt-2 text-center" />
             </form>
           ) : data.canBuy ? (
             <div className="mt-2" data-web-only="">

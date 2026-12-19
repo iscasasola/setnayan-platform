@@ -1,0 +1,80 @@
+1
+00:00:02,700 --> 00:00:08,844
+Scanner type: Roaming. I-scan ang mga nasa frame, tapos kunan.
+
+2
+00:00:10,544 --> 00:00:14,240
+Mula sa dashboard, i-tap ang Shop sa ibaba.
+
+3
+00:00:15,940 --> 00:00:18,196
+I-tap ang Toolkit.
+
+4
+00:00:19,896 --> 00:00:23,808
+Hanapin ang Scanner, at i-tap ito para buksan.
+
+5
+00:00:25,508 --> 00:00:30,318
+I-tap ang dropdown sa tabi ng service ninyo at piliin ang Roaming.
+
+6
+00:00:30,318 --> 00:00:33,524
+Para sa photographer na naglilibot sa venue.
+
+7
+00:00:35,224 --> 00:00:37,719
+Wala nang kailangang idagdag sa Hub.
+
+8
+00:00:37,719 --> 00:00:48,184
+Kapag booked ang service ninyo sa event at naka-on ang Scanner, kusa itong lalabas sa Scanner ng Event Hub sa araw ng event, simula alas-sais ng umaga.
+
+9
+00:00:49,884 --> 00:00:54,242
+Sa Scanner, makikita ang bilang ng Shots, Ready at Claimed.
+
+10
+00:00:54,242 --> 00:00:57,492
+May bukas na number para sa susunod na shot.
+
+11
+00:00:59,192 --> 00:01:04,397
+I-scan ang lahat ng guests na nasa frame, tapos kunan ang litrato.
+
+12
+00:01:04,397 --> 00:01:06,920
+Iisang number ang makukuha nila.
+
+13
+00:01:08,620 --> 00:01:11,656
+Pagkatapos kumuha, i-tap ang Done.
+
+14
+00:01:11,656 --> 00:01:14,692
+Handa na para sa susunod na grupo.
+
+15
+00:01:16,392 --> 00:01:19,973
+Kapag handa na ang litrato, i-tap ang Ready.
+
+16
+00:01:19,973 --> 00:01:23,880
+Sasabihan ang guests, at i-scan sila sa pagkuha.
+
+17
+00:01:25,580 --> 00:01:33,952
+Quick checks po. Kapag booked ang service at naka-on ang Scanner, lalabas ito sa Event Hub nang kusa.
+
+18
+00:01:33,952 --> 00:01:36,770
+Bukas ito mula alas-sais ng umaga.
+
+19
+00:01:36,770 --> 00:01:40,748
+At kahit walang signal, tuloy lang ang pag-scan.
+
+20
+00:01:40,748 --> 00:01:41,660
+Salamat po!
+

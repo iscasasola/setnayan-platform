@@ -124,7 +124,7 @@ function BrowserKeyReveal({ streamKey }: { streamKey: string | null }) {
         Stream key · keep this secret
       </p>
       <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
-        <code className="break-all font-mono text-sm text-ink/85">
+        <code className="break-all sn-code text-sm text-ink/85">
           {showKey ? (streamKey ?? '— unavailable —') : maskedKey}
         </code>
         <div className="flex items-center gap-2">
@@ -236,7 +236,7 @@ function OwnChannelPasteField({ eventId }: { eventId: string }) {
             onChange={(e) => setFieldValue(e.target.value)}
             placeholder="Paste your YouTube stream key"
             aria-label="Stream key"
-            className="w-full rounded-md border border-ink/15 bg-cream px-3 py-1.5 font-mono text-sm text-ink/85"
+            className="w-full rounded-md border border-ink/15 bg-cream px-3 py-1.5 sn-code text-sm text-ink/85"
           />
           <button
             type="submit"

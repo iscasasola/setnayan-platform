@@ -7,7 +7,7 @@ import { BoothVendorCard } from '@/app/_components/plan3d/booth-vendor-card';
 import { assessSeatMove, seatMoveDoneWords, type MoveAssessment, type MoveGuest } from '@/lib/seat-move-assess';
 import { MERGE_BASE_FIELD } from '@/lib/merge-base-field';
 import { floorPlanFieldsOf } from '@/lib/floor-plan-row';
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useOptimistic, useRef, useState, useTransition } from 'react';
+import { Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useOptimistic, useRef, useState, useTransition } from 'react';
 import { roomOverviewZoom } from '@/lib/seat-plan-overview';
 import {
   applySeatOp,
@@ -281,7 +281,7 @@ import type { SeatRepair } from '@/lib/seat-plan-preview';
 import { SEAT_PLAN_SHOW_VIEW_EVENT } from '@/lib/seat-plan-views';
 import { PLAN3D_BOOTH_ADS_ENABLED } from '@/lib/ghost-booths';
 import { useSeatingPresence } from './use-seating-presence';
-import { lockSaysViewOnly, touchAsksAgain, useSeatingLock } from './use-seating-lock';
+import { editPressAsks, lockSaysViewOnly, touchAsksAgain, useSeatingLock } from './use-seating-lock';
 import { useSeatingLiveRefresh } from './use-seating-live-refresh';
 import { SeatingLockError } from '../seating-lock-error';
 import { usePrefersReducedMotion } from '@/lib/use-responsive';
@@ -369,12 +369,15 @@ import {
 } from '@/lib/seat-list-drop';
 import { GuestCardSheet, SHIPPED_GUEST_CARD } from '../../guests/_components/guest-card-sheet';
 import { PickMenu as SeatPickMenu } from '../../website/editor/_components/pick-menu';
-import { SeatGuestPick } from './seat-guest-pick';
+import { SeatGuestPick, type SeatPickListed } from './seat-guest-pick';
+import { GuestAddDoorContext } from '../../guests/_components/guest-add-door';
 import { SeatRoomGrid, type RoomGridTable } from './seat-room-grid';
 import { seatGridBlock, seatGridRoom } from '@/lib/seat-plan-engine/seat-grid';
 import { quickAddGuest } from '../../guests/quick-add-actions';
 import { parsePersonName } from '@/lib/person-name-parse';
-import { notThrough } from '@/lib/not-through';
+import { NOT_THROUGH, notThrough } from '@/lib/not-through';
+import { SaveNeverAnswered, answerOrGiveUp, answerWithin } from '@/lib/seat-save-gives-up';
+import { roomNameStep } from '@/lib/room-name-clears-the-switch';
 import { PinCountDoor } from '../../guests/_components/view-summary-cards';
 import { useGuestsLens } from '../../guests/_components/guests-lens';
 import { guestsFilterMenu } from '../../guests/_components/guests-filter-menu';
@@ -7316,7 +7319,7 @@ export function SeatingEditor({
       fd.set('lock_id', lockId);
       fd.set('booths', boothsPayload(booths));
       fd.set(MERGE_BASE_FIELD, boothsPayload(boothsBase.current));
-      const res = await saveBooths(fd);
+      const res = await answerOrGiveUp(saveBooths(fd));
       if (res?.refusedWhy) throw new FloorSaveRefused(res.refusedWhy);
       boothsBase.current = booths;
       setBoothsDirty(false);
@@ -7327,7 +7330,7 @@ export function SeatingEditor({
       fd.set('lock_id', lockId);
       fd.set('signs', signsPayload(signs));
       fd.set(MERGE_BASE_FIELD, signsPayload(signsBase.current));
-      const res = await saveSigns(fd);
+      const res = await answerOrGiveUp(saveSigns(fd));
       if (res?.refusedWhy) throw new FloorSaveRefused(res.refusedWhy);
       signsBase.current = signs;
       setSignsDirty(false);
@@ -7341,7 +7344,7 @@ export function SeatingEditor({
       fd.set('table_id', id);
       fd.set('x_pos', String(pos.x));
       fd.set('y_pos', String(pos.y));
-      await updateTablePosition(fd);
+      await answerOrGiveUp(updateTablePosition(fd));
     }
     if (fdDirty) {
       const fd = new FormData();
@@ -7398,7 +7401,7 @@ export function SeatingEditor({
       // (the venue parts' base rides in the same floor base: the parts this editor last saved or read).
       if (!isVenue) floorBase.current = { ...floorBase.current, ...venuePartsPostFields(vpartsBase.current) };
       fd.set(MERGE_BASE_FIELD, JSON.stringify(floorBase.current));
-      await saveFloorPlan(fd);
+      await answerOrGiveUp(saveFloorPlan(fd));
       if (!isVenue) vpartsBase.current = vparts;
       if (speakersMoved) speakersSaved.current = speakers;
       if (sizesChanged) floorSizesSaved.current = floorSizes;
@@ -7538,6 +7541,8 @@ export function SeatingEditor({
   const saveState: SaveState = saving || (isPending && layoutDirty) ? 'saving' : changeCount > 0 ? 'dirty' : 'saved';
   /** Done's own line when it could not save everything (with Try again), and a kept draft's line on return. */
   const [doneSay, setDoneSay] = useState<SeatToastSay | null>(null);
+  /** ⏱ The one seat write the last Done gave up on: which change, which of its calls, and the answer still awaited. */
+  const hungSave = useRef<{ id: string; at: number; answer: Promise<unknown> } | null>(null);
   /** The writes the list sends, by the call's own name — the ONE resolver's (`useSeatingWrites`). */
   const seatWrites: Record<Exclude<PendingCallName, 'acceptArrange'>, (fd: FormData) => Promise<unknown>> = {
     assignGuest,
@@ -7560,15 +7565,34 @@ export function SeatingEditor({
     const sent = new Set<string>();
     let reason: string | null = null;
     let lost = false;
+    let timedOut = false;
+    // ⏱ The call the last Done gave up on (`lib/seat-save-gives-up.ts`): its own answer is read first, never sent twice.
+    const held = hungSave.current;
+    hungSave.current = null;
     for (const c of list) {
       let refused: string | null = null;
       try {
-        for (const call of c.calls) {
-          const fd = pendingForm(call, lock.lockId);
-          const res =
-            call.call === 'acceptArrange'
-              ? await (arrangeCalls?.accept ?? acceptArrange)(eventId, String(fd.get('plan_id') ?? ''), { lockId: lock.lockId, rebase: true })
-              : await seatWrites[call.call](fd);
+        for (let i = 0; i < c.calls.length; i++) {
+          const call = c.calls[i]!;
+          const resume = held && held.id === c.id ? held : null;
+          if (resume && i < resume.at) continue; // answered before the one that hung
+          const send = (): Promise<unknown> => {
+            const fd = pendingForm(call, lock.lockId);
+            return call.call === 'acceptArrange'
+              ? (arrangeCalls?.accept ?? acceptArrange)(eventId, String(fd.get('plan_id') ?? ''), { lockId: lock.lockId, rebase: true })
+              : seatWrites[call.call](fd);
+          };
+          // The held call that FAILED in the end is sent again; one still out, or answered, is never sent twice.
+          const asked: Promise<unknown> = resume && i === resume.at ? resume.answer.catch(send) : send();
+          const got = await answerWithin(asked);
+          if (!got.answered) {
+            asked.catch(() => undefined);
+            hungSave.current = { id: c.id, at: i, answer: asked };
+            timedOut = true;
+            refused = NOT_THROUGH;
+            break;
+          }
+          const res = got.value;
           if (isSeatLockedRefusal(res)) refused = SEAT_LOCKED_WORDS;
           else if (res && typeof res === 'object' && typeof (res as { refusedWhy?: unknown }).refusedWhy === 'string') refused = (res as { refusedWhy: string }).refusedWhy;
           if (refused) break;
@@ -7584,7 +7608,7 @@ export function SeatingEditor({
       sent.add(c.id);
     }
     if (sent.size > 0) setWaiting((w) => w.filter((c) => !sent.has(c.id)));
-    return { list, sent: sent.size, failed: list.length - sent.size, reason, lost };
+    return { list, sent: sent.size, failed: list.length - sent.size, reason, lost, timedOut };
   };
   /* ✅ DONE · ⌘S · SAVE (owner 10 Dec 2026): Done saves everything — the waiting seat changes in order, then the layout —
      and gives the plan back (the lock is released; the next touch takes it again). ⌘S, the chip's sheet and the leave
@@ -7605,6 +7629,14 @@ export function SeatingEditor({
         return;
       }
       const again = () => saveAll(opts);
+      /* ⏱ A write that never answered: the no-signal line with Try again — the changes it did not answer for stay in the
+         list (the chip counts them) and in the draft on this device. 🔒 lib/a-save-that-never-answers-gives-up.test.ts */
+      if (r.timedOut) {
+        setSaving(false);
+        setDoneSay({ text: NOT_THROUGH, onUndo: again, actionLabel: 'Try again', bad: true, lasting: true, onDismiss: () => setDoneSay(null) });
+        if (!inGuests) setNotice(NOT_THROUGH);
+        return;
+      }
       if (r.failed > 0) {
         setSaving(false);
         // 🔢 In the chip's unit (`doneTally`): "Saved 6 of 7 changes" — and the chip then reads the 1 that is left.
@@ -7620,7 +7652,7 @@ export function SeatingEditor({
         } catch (err) {
           setSaving(false);
           if (handleLockLost(err)) return;
-          const why = err instanceof FloorSaveRefused ? err.message : SEAT_PLAN_NOT_SAVED;
+          const why = err instanceof FloorSaveRefused ? err.message : err instanceof SaveNeverAnswered ? NOT_THROUGH : SEAT_PLAN_NOT_SAVED;
           setDoneSay({ text: why, onUndo: again, actionLabel: 'Try again', bad: true, lasting: true, onDismiss: () => setDoneSay(null) });
           if (!inGuests) setNotice(why);
           return;
@@ -8022,7 +8054,8 @@ export function SeatingEditor({
     setPlanLook(false);
     goStep(editOpensOn({ roomSet: venueScaled, tables: tables.length }));
     if (canEdit) return;
-    if (lockTakeable()) {
+    // ✏️ The Edit button always asks: a holder who has tapped Done since is found out now, not 90 s later (`editPressAsks`).
+    if (lockTakeable() || editPressAsks(lock.status, lock.why, Boolean(roomHolder))) {
       lock.acquire();
       setNotice(SEAT_EDITING_STARTED);
     } else sayEditFirst();
@@ -8065,6 +8098,34 @@ export function SeatingEditor({
   };
   const seatGuestHereRef = useRef(seatGuestHere);
   seatGuestHereRef.current = seatGuestHere;
+  /* ➕ A NEW GUEST FROM A CHAIR'S "SEAT A GUEST" (owner 17 Dec 2026, `seat-guest-pick.tsx`): the picker asked, the Guests
+     list's own add saved them, and they take THIS chair once the page has read them back — through the same seat as a
+     picked name (`seatFromOpenTable` / `seatGuestHere`), so it waits for Done like any other. The chair is checked as
+     drawn then: already theirs (the add's auto-place put them there) → said; somebody else's → said, and nobody moves. */
+  const [newSeat, setNewSeat] = useState<{ guestId: string; unitKey: string; n: number } | { guestId: string; tableId: string; seat: number } | null>(null);
+  const seatNewGuest = (s: NonNullable<typeof newSeat>) => {
+    const name = guestsById.get(s.guestId)?.name ?? 'The new guest';
+    const unit = 'unitKey' in s ? displayUnits.find((x) => x.key === s.unitKey) : null;
+    const table = 'tableId' in s ? tables.find((x) => x.table_id === s.tableId) : null;
+    const at = 'unitKey' in s ? (unit ? chairAt(unit, s.n) : null) : table ? { table, seat: s.seat } : null;
+    if (!at) return setNotice(`${name} was added. That table is gone — pick a seat for them.`);
+    const sits = occupantsFor(at.table)[at.seat] ?? null;
+    if (sits?.guest_id === s.guestId) return noteSeated(s.guestId, at.table, at.seat);
+    if (sits) return setNotice(`${name} was added. That seat was taken meanwhile — pick another for them.`);
+    if ('unitKey' in s) return seatFromOpenTable(s.unitKey, s.n, s.guestId);
+    seatGuestHere(at.table, s.guestId, at.seat, [], (landed) =>
+      void (landed ? noteSeated(s.guestId, at.table, at.seat) : setNotice(`${name} was added, but not seated yet — tap Edit, then seat them.`)),
+    );
+    setBlankAt((cur) => (cur && cur.tableId === at.table.table_id && cur.seat === at.seat ? null : cur));
+  };
+  const seatNewGuestRef = useRef(seatNewGuest);
+  seatNewGuestRef.current = seatNewGuest;
+  useEffect(() => {
+    if (!newSeat || !guestsById.has(newSeat.guestId)) return;
+    const s = newSeat;
+    setNewSeat(null);
+    seatNewGuestRef.current(s);
+  }, [newSeat, guestsById]);
   useEffect(() => {
     if (!pendingSeat) return;
     if (canEdit) {
@@ -11099,7 +11160,10 @@ export function SeatingEditor({
      locked seat (`sayRefused`) and waits for Done like every other seat change.
      ↩ Its Undo puts the waiting list back as it stood before the last change made here — nothing is saved before Done,
      so there is nothing else to undo. 🔒 lib/the-room-grid-is-the-seat-maker.test.ts */
-  const [gridOn, setGridOn] = useState(false);
+  /* 🟫 The plan OPENS ON THE GRID (owner, 17 Dec 2026: "yes open seat plan straight into Grid"). Not for a blank floor
+     (nothing to show yet — the floor's own start card builds it) and not when a link asked for a place of its own
+     (`details.seat` / `details.open3d`). 2D and 3D are one tap away on the same row. 🔒 lib/the-room-grid-is-the-seat-maker.test.ts */
+  const [gridOn, setGridOn] = useState(() => tables.length > 0 && !details?.seat && !details?.open3d);
   const gridShown = gridOn && inGuests && stepsOn && view === 'plan' && !in3d;
   const gridUndoStack = useRef<PendingSeatChange[][]>([]);
   const gridBefore = useRef<PendingSeatChange[] | null>(null);
@@ -11210,11 +11274,20 @@ export function SeatingEditor({
         note={moveNote?.text ?? null}
         onNoteDone={() => setMoveNote(null)}
         onClose={() => setGridOn(false)}
+        // The same test the picker itself stands on (`planCorners`: in view, on the plan, 3D offered) — said here, above them.
+        lookPicker={planLook && inGuests && stepsOn && !isVenue && process.env.NEXT_PUBLIC_SEATING_3D !== 'false'}
         status={canEdit ? null : lock.status === 'acquiring' ? 'Opening…' : null}
       />
     );
   })();
   const comingUnseated = guests.filter((g) => !g.seated_table_id && g.rsvp_status !== 'declined').sort((a, b) => a.name.localeCompare(b.name));
+  /* ➕ The Guests search bar's add, when this plan is drawn inside Guests by someone who may write (`guest-add-door.tsx`):
+     a chair's picker then offers a new name, asking first — even when everyone coming already has a seat. */
+  const canAddFromChair = useContext(GuestAddDoorContext) !== null;
+  const seatPickListed = useMemo<SeatPickListed[]>(
+    () => guests.map((g) => ({ name: g.name, rsvp_status: g.rsvp_status, table: g.seated_table_id ? (tableLabelById.get(g.seated_table_id) ?? 'a table') : null })),
+    [guests, tableLabelById],
+  );
   /* ✦ SEAT PLAN S · THE SMART LAYER (`lib/seat-check.ts`, `seat-check.tsx`): the engine's dry run, read when the plan
      opens and again whenever who-sits-where changes; a failed read is said, never shown as "All good". */
   const [seatCheck, setSeatCheck] = useState<SeatCheckState>(() => (dryRun?.first ? seatCheckFromView(dryRun.first) : { status: 'idle' }));
@@ -11846,6 +11919,9 @@ export function SeatingEditor({
                 setBlankAt(null);
               }}
               dataAttr="data-seat-pick-guest"
+              addTo={`seat ${(chairNo(blankTable.table_id, blankAt.seat) ?? blankAt.seat) + 1}`}
+              everyone={seatPickListed}
+              onAdded={(id) => setNewSeat({ guestId: id, tableId: blankTable.table_id, seat: blankAt.seat })}
             />
             <ActionButton tone="neutral" iconOnly icon={X} label="Close" onClick={() => setBlankAt(null)} />
           </>
@@ -12749,11 +12825,34 @@ export function SeatingEditor({
   const notSeated = notSeatedWords(noSeatYet);
   /** 2D, 3D, or the room grid (every seat a name cell, `SeatRoomGrid`). */
   const lookNow = in3d ? '3d' : gridOn ? 'grid' : '2d';
+  /* 🏷 The room's name steps clear of the switch when the room's corner stands under it (a wide screen: the room is
+     centred, the switch floats at the frame's top left) — `roomNameStep`, measured where both are drawn now, after each
+     render (the view's own renders included: open, Fit, a pan that settled). The step is kept in the plan's own scale. */
+  const lookToggleRef = useRef<HTMLDivElement>(null);
+  const roomNameRef = useRef<HTMLSpanElement>(null);
+  const [roomNameAt, setRoomNameAt] = useState({ x: 0, y: 0 });
+  useIsoLayoutEffect(() => {
+    const name = roomNameRef.current;
+    const over = lookToggleRef.current;
+    let next = { x: 0, y: 0 };
+    if (name && over && name.offsetWidth > 0) {
+      const r = name.getBoundingClientRect();
+      const scale = r.width / name.offsetWidth || 1;
+      const dx = roomNameAt.x * scale;
+      const dy = roomNameAt.y * scale;
+      const step = roomNameStep({ left: r.left - dx, top: r.top - dy, right: r.right - dx, bottom: r.bottom - dy }, over.getBoundingClientRect());
+      next = { x: Math.round(step.x / scale), y: Math.round(step.y / scale) };
+    }
+    if (next.x !== roomNameAt.x || next.y !== roomNameAt.y) setRoomNameAt(next);
+  });
   const planCorners =
     inGuests && stepsOn && !peopleOn && lookRow ? (
       <>
         {show3D && !isVenue ? (
-          <div className="pointer-events-auto absolute left-2 top-2 z-[46] rounded-full bg-paper shadow-sn-frame" data-plan-look-toggle="">
+          /* 🔀 ONE PICKER IN ALL THREE (owner, 17 Dec 2026, on a phone: *"i have an issue with picking between 2d 3d and grid.
+             the 2d loses the option to choose on mobile"*): the Grid shows this same 2D · 3D · Grid pill — under its own
+             toolbar, where it does not cover a tool — in place of the lone "‹ 2D" it had. */
+          <div ref={lookToggleRef} className={`pointer-events-auto absolute left-2 ${gridShown ? 'top-14' : 'top-2'} z-[46] rounded-full bg-paper shadow-sn-frame`} data-plan-look-toggle="">
             <PillSelector
               label="Look at the plan"
               grow={false}
@@ -12779,7 +12878,7 @@ export function SeatingEditor({
             />
           </div>
         ) : null}
-        {notSeated && lens?.showUnseated ? (
+        {notSeated && lens?.showUnseated && !gridShown ? (
           <span className="pointer-events-auto absolute right-2 top-2 z-[46] rounded-full bg-paper shadow-sn-frame" data-plan-not-seated="">
             {/* As drawn (F frame 4): the words, then ›. The shipped button, its icon put after the words. */}
             <ActionButton tone="neutral" icon={ChevronRight} label={notSeated} onClick={lens.showUnseated} className="flex-row-reverse" data-plan-not-seated-door="" />
@@ -12852,12 +12951,15 @@ export function SeatingEditor({
           {openTableBody(lookTableUnit.key, {
             showHub: false,
             seatChair:
-              comingUnseated.length > 0
+              comingUnseated.length > 0 || canAddFromChair
                 ? (n) => (
                     <SeatGuestPick
                       label={`Seat a guest in chair ${n}`}
                       options={comingUnseated.map((g) => ({ key: g.guest_id, label: g.name }))}
                       onPick={(k) => seatFromOpenTable(lookTableUnit.key, n, k)}
+                      addTo={`chair ${n}`}
+                      everyone={seatPickListed}
+                      onAdded={(id) => setNewSeat({ guestId: id, unitKey: lookTableUnit.key, n })}
                       dataAttr="data-seat-open-seat"
                       className="min-h-11 shrink-0 whitespace-nowrap text-ink"
                       trigger={
@@ -14434,7 +14536,12 @@ export function SeatingEditor({
           {inGuests ? (
             <>
               <div className="pointer-events-none absolute inset-0 border-2 border-ink" data-seat-room-wall="spaces" />
-              <span className="pointer-events-none absolute left-2 top-1.5 z-[6] flex flex-col leading-tight" data-seat-room-name="">
+              <span
+                ref={roomNameRef}
+                className="pointer-events-none absolute left-2 top-1.5 z-[6] flex flex-col leading-tight"
+                style={roomNameAt.x || roomNameAt.y ? { transform: `translate(${roomNameAt.x}px, ${roomNameAt.y}px)` } : undefined}
+                data-seat-room-name=""
+              >
                 <b className="text-[9px] font-semibold text-ink">{planRoomWords({ widthM: roomM.w, depthM: roomM.d }, venueHall?.name).name}</b>
                 <span className="text-[8px] text-ink/70">{planRoomWords({ widthM: roomM.w, depthM: roomM.d }).size}</span>
               </span>
@@ -16028,7 +16135,8 @@ export function SeatingEditor({
             (the controller, 11 Dec: one live canvas beats R4's keep-alive). Coming back draws the plan's poster at once
             while the room loads behind it (`SeatingLabLoader`, "never a blank screen"). */}
         {roomNode && roomAt === 'thumb' && roomThumb ? createPortal(roomNode, roomThumb) : null}
-        {gridShown ? null : planCorners}
+        {/* The Grid keeps the look picker (its own toolbar holds the not-seated count, so the door stays on 2D and 3D). */}
+        {planCorners}
         {roomGrid}
         {roomNode && roomAt === 'step' ? (
           <div

@@ -16,6 +16,7 @@ import {
   type UnihomeEvents,
   type YoursPhase,
   type YoursWorth,
+  celebratedRecently,
 } from '@/lib/unihome';
 import { fetchGuestsByEventMeasured } from '@/lib/guests';
 import { rosterStats } from '@/lib/guest-roster-view';
@@ -403,7 +404,15 @@ async function UnihomeHome({
       day: v.dateLabel,
       countdown: v.countdown,
       daysLeft: v.daysLeft,
-      facts: { key: e.event_id, title: e.display_name, stance, phase, dateISO: e.event_date?.slice(0, 10) ?? null },
+      facts: {
+        key: e.event_id,
+        title: e.display_name,
+        stance,
+        phase,
+        dateISO: e.event_date?.slice(0, 10) ?? null,
+        // 🎉 All keeps it for 30 days after its last day (`celebratedRecently`, owner 19 Dec 2026).
+        recent: phase === 'celebrated' && celebratedRecently(e.event_end_date?.slice(0, 10) || e.event_date?.slice(0, 10), todayISO),
+      },
       // 🔢 Q4 "N need you" = the event's OWN Today count (`readEventTodayCount`); absent from the map = not asked
       // (invited, past, put away) → null, nothing drawn.
       needYou: needYou.get(e.event_id) ?? null,

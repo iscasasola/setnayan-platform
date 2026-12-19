@@ -6,6 +6,7 @@ import { dragBandOf, dragEdgeStep, dragScrollBy, dragScrollerOf } from '@/lib/dr
 import { dropGhost, ghostAt, liftGhost } from '@/lib/lift';
 import { TAP_SLOP_MOUSE, TAP_SLOP_TOUCH } from '@/lib/march-drag';
 import { SEAT_HOLD_MS } from '@/lib/seat-list-drop';
+import { movedFirstName } from '@/lib/seat-move-assess';
 
 /**
  * 🪑 THE OPEN TABLE (seat plan part 2b, owner approved 10 Dec 2026 — spec PR #8979, renders `phone-table-open`,
@@ -454,7 +455,7 @@ export function SeatOpenTable({
   const half = onMove ? chairs.length : Math.ceil(chairs.length / 2);
   const rowDrag = useSheetRowDrag(onDrop);
   const mover = movingId ? chairs.find((c) => c.guest?.id === movingId)?.guest ?? null : null;
-  const firstOf = (n: string) => n.split(' ')[0] ?? n;
+  const firstOf = movedFirstName;
   /** What a row's tap does, in words (its button's name). */
   const rowWords = (c: OpenChair): string => {
     if (mover && c.guest?.id === mover.id) return `${c.guest.name}, seat ${c.n}, moving. Tap to stop moving`;

@@ -106,3 +106,12 @@ test('3 · Fit on a computer keeps names whole and scrolls the rest; a phone sti
   assert.match(GRID, /const small = zoom < GRID_ZOOM_READABLE;/);
   assert.match(GRID, /onClick=\{\(\) => setZoom\(fitZoom\(\)\)\}/);
 });
+
+test('4 · a Mac trackpad pinch zooms the grid (Ctrl-wheel and Safari gesture), and never twice', () => {
+  // Owner, 17 Dec 2026: "it keeps retracting back to zoom out" — the trackpad pinch was the page's, and sprang back.
+  assert.match(GRID, /el\.addEventListener\('wheel', wheel, \{ passive: false \}\);/);
+  assert.match(GRID, /if \(!e\.ctrlKey && !e\.metaKey\) return;\s*e\.preventDefault\(\);/);
+  assert.match(GRID, /el\.addEventListener\('gesturechange', gestureChange\);/);
+  assert.match(GRID, /if \(dragNow\.current\.lifted \|\| gestureOn\) return;/);
+  assert.match(GRID, /el\.removeEventListener\('wheel', wheel\);/);
+});

@@ -102,7 +102,8 @@ test('4 · VIEW moves nothing: no lock on open or on a touch, no ＋, a table ta
   // Edit asks for the lock and opens on the first step not done; Done saves, releases and returns to view.
   const start = EDITOR.slice(EDITOR.indexOf('const startEdit = () => {'), EDITOR.indexOf('const doneAndLook'));
   assert.match(start, /setPlanLook\(false\);\s*goStep\(editOpensOn\(\{ roomSet: venueScaled, tables: tables\.length \}\)\);/);
-  assert.match(start, /if \(lockTakeable\(\)\) \{\s*lock\.acquire\(\);/, 'Edit does not ask for the lock');
+  // Re-aimed 16 Dec (the-edit-button-always-asks.test.ts): a press on Edit also asks while a named editor holds the plan.
+  assert.match(start, /if \(lockTakeable\(\) \|\| editPressAsks\(lock\.status, lock\.why, Boolean\(roomHolder\)\)\) \{\s*lock\.acquire\(\);/, 'Edit does not ask for the lock');
   assert.match(EDITOR, /const doneAndLook = \(\) => \{\s*if \(!canEdit\) return lookPlan\(\);\s*clearSelection\(\);\s*setAddingTable\(false\);\s*saveAll\(\{ release: true, then: lookPlan \}\);/, 'Done does not save, release and return to view');
   assert.match(EDITOR, /onClick=\{startEdit\}\s*data-seat-plan-edit=""/, 'row 2 in view has no Edit');
   assert.match(EDITOR, /trailing=\{doneSeat \?\? <ActionButton tone="brand" main icon=\{Check\} label="Done" onClick=\{lookPlan\} data-seat-plan-done="" \/>\}/, 'Edit has no way back to view');
@@ -140,7 +141,9 @@ test('6 · the gaps closed before hand-over: "N not seated ›" reads words then
   // change; from view it starts Edit with the same lock, and lands once the plan is this person's.
   const OPEN = stripComments(readFileSync(join(APP, 'seating', '_components', 'seat-open-table.tsx'), 'utf8'));
   assert.match(OPEN, /\{seatChair \? seatChair\(c\.n\) : <span className="text-ink\/60">Empty<\/span>\}/);
-  assert.match(EDITOR, /seatChair:\s*comingUnseated\.length > 0\s*\? \(n\) => \(\s*<SeatGuestPick[\s\S]{0,400}?onPick=\{\(k\) => seatFromOpenTable\(lookTableUnit\.key, n, k\)\}/);
+  // Re-aimed 17 Dec 2026 (seating/_components/a-chair-can-add-a-new-guest.test.ts): the chair keeps its picker when
+  // everyone coming is seated but the Guests add door is open — a new name can still be added there, asking first.
+  assert.match(EDITOR, /seatChair:\s*comingUnseated\.length > 0 \|\| canAddFromChair\s*\? \(n\) => \(\s*<SeatGuestPick[\s\S]{0,400}?onPick=\{\(k\) => seatFromOpenTable\(lookTableUnit\.key, n, k\)\}/);
   const seat = EDITOR.slice(EDITOR.indexOf('const seatFromOpenTable = '), EDITOR.indexOf('const seatGuestHereRef = '));
   // Re-aimed 14 Dec (lib/the-plan-chairs-take-a-tap.test.ts): the seat-here now says its one line once it lands
   // ("Ben → Table 3 · seat 10") — still seatGuestHere, still the lock asked first when there is none.

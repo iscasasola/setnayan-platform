@@ -197,3 +197,11 @@ test('the empty-console redirect still fires, and goes to the console, never to 
     'The 0-event console redirect went back to /dashboard/create-event — the intercepted route loops (W1-B25).',
   );
 });
+
+test('a sole event celebrated in the last 30 days opens straight into its after-the-day page (owner 2026-12-19)', () => {
+  // "it should go to the post event edit already" — the day after Cale-Ice, Home showed nothing.
+  assert.equal(landingJumpTarget([ev('A', 'couple', '2026-09-18')], TODAY), 'A', 'the day after: into the event');
+  assert.equal(landingJumpTarget([ev('A', 'couple', '2026-08-20')], TODAY), 'A', '30 days after: still into the event');
+  assert.equal(landingJumpTarget([ev('A', 'couple', '2026-08-19')], TODAY), null, '31 days after: the board');
+  assert.equal(landingJumpTarget([ev('A', 'couple', '2026-09-18', true)], TODAY), null, 'put away: never');
+});

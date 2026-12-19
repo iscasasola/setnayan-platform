@@ -291,3 +291,11 @@ test('9 · a row’s "N need you" is never cut: who · date gives way, days · c
   assert.match(rule('lead'), /text-overflow:\s*ellipsis/, 'The lead no longer ellipsises.');
   assert.match(rule('split'), /display:\s*flex/, 'The row’s line is one run of text again, and its one ellipsis eats the count.');
 });
+
+test('All keeps an event celebrated in the last 30 days (owner 2026-12-19, "Show recent events")', () => {
+  const recent = { ...row('wed', 'organiser', 'celebrated', 'Cale & Ice'), recent: true };
+  const v = (show: (typeof YOURS_SHOWS)[number]) => keys(yoursRows([...ROWS, recent], { show, sort: 'date', q: '' }));
+  assert.deepEqual(v('all'), ['today', 'soon', 'help', 'inv', 'wed'], 'a recent celebration is under All, after what is ahead');
+  assert.deepEqual(v('celebrated'), ['past', 'wed']);
+  assert.equal(yoursCounts([...ROWS, recent], 0).all, 5);
+});

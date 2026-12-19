@@ -6,6 +6,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchEmceeRecipients } from '@/lib/stage-notes-recipients';
 import { STAGE_NOTE_MAX } from '@/lib/stage-notes';
 import { sendStageNote } from './stage-notes-actions';
+import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
 /**
  * "Tell the host" — on the coordinator's floor console.
@@ -38,7 +39,7 @@ export async function StageNoteCompose({ eventId }: { eventId: string }) {
       </p>
 
       {hosts.map((h) => (
-        <form key={h.vendorProfileId} action={sendStageNote} className="space-y-2">
+        <NotThroughForm key={h.vendorProfileId} action={sendStageNote} className="space-y-2">
           <input type="hidden" name="event_id" value={eventId} />
           <input
             type="hidden"
@@ -64,7 +65,7 @@ export async function StageNoteCompose({ eventId }: { eventId: string }) {
               Send
             </SubmitButton>
           </div>
-        </form>
+        </NotThroughForm>
       ))}
     </section>
   );

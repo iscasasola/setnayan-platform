@@ -20,6 +20,7 @@ import { ShopPill } from '../../_components/kit';
 import { PartCard, PartFoot, PartList, PartNote, PartPage, PartPin, PartRef, PartRow, PartSec, PartText, PartTop, setTwo } from '../../_components/set-two/parts';
 import { MONEY_NOT_OWED, ReadFailedBody } from '../../_components/set-two/read-failed';
 import { feeStatusTone } from '../booking-fees-body';
+import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
 const ROUTE = '/vendor-dashboard/booking-fees/[orderId]';
 const COLUMN = 'mx-auto w-full tab:max-w-3xl';
@@ -238,7 +239,7 @@ export function BookingFeeBody({
               <PartSec>Think this fee is wrong?</PartSec>
               <PartCard>
                 <p>If this couple did not find you through Setnayan, tell us and we will look at it.</p>
-                <form action={bookingFeeDispute} className="space-y-3">
+                <NotThroughForm action={bookingFeeDispute} className="space-y-3">
                   <input type="hidden" name="op" value="open" />
                   <input type="hidden" name="order_id" value={order.order_id} />
                   <DisputeNoteField name="What happened?" empty="Optional" fieldName="reason" />
@@ -248,7 +249,7 @@ export function BookingFeeBody({
                       <span>Dispute this fee</span>
                     </SubmitButton>
                   </div>
-                </form>
+                </NotThroughForm>
               </PartCard>
             </section>
           ) : null}

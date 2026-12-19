@@ -14,6 +14,7 @@ import { issueLockedQr } from '../actions';
 import { resolveVendorDateStatus } from '../date-status-actions';
 import { formatCount } from '@/lib/format-number';
 import { clearLockedQrDraft, draftStore, lockedQrInitialFromDraft, saveLockedQrDraft, takeLockedQrDraft } from '@/lib/locked-qr-draft';
+import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
 type Opt = { value: string; label: string };
 
@@ -482,7 +483,7 @@ function LockedQrForm({
     : availableServices;
 
   return (
-    <form
+    <NotThroughForm
       action={issueLockedQr}
       // 🔳 RW-378: keep what was typed — a refusal reopens the form from this, not empty.
       onSubmit={() =>
@@ -969,6 +970,6 @@ function LockedQrForm({
           </InfoTip>
         </div>
       )}
-    </form>
+    </NotThroughForm>
   );
 }

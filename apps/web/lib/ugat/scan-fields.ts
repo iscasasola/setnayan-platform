@@ -834,7 +834,7 @@ function formsIn(rel: string, src: string): RawForm[] {
   const out: RawForm[] = [];
   // `SafeForm` IS a form (it renders one, with the action caught — `_components/safe-form.tsx`), and so are `StayForm` /
   // `StayConfirmForm` (`_components/stay-form.tsx` — the same action, saved in place): read every spelling.
-  for (const m of src.matchAll(/<(form|SafeForm|StayForm|StayConfirmForm)\b/g)) {
+  for (const m of src.matchAll(/<(form|SafeForm|NotThroughForm|StayForm|StayConfirmForm)\b/g)) {
     // the opening tag ends at the first depth-0 `>` that is not `=>`
     let k = m.index! + m[0].length;
     let depth = 0;
@@ -980,7 +980,7 @@ export function scanFields(opts: ScanFieldsOptions): UgatFieldsMap {
       return c ? literalAt(c) : null;
     };
     const reads = src.includes('.select(') ? readsIn(src, constLiteral) : [];
-    const forms = rel.endsWith('.tsx') && /<(?:form|SafeForm|StayForm|StayConfirmForm)\b/.test(src) ? formsIn(rel, src) : [];
+    const forms = rel.endsWith('.tsx') && /<(?:form|SafeForm|NotThroughForm|StayForm|StayConfirmForm)\b/.test(src) ? formsIn(rel, src) : [];
     const stores: string[] = [];
     for (const m of src.matchAll(/\b(?:window\.)?(local|session)Storage\.setItem\(\s*/g)) {
       const lit = literalAt(src.slice(m.index! + m[0].length));

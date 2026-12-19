@@ -202,7 +202,7 @@ test('a draft never fills the wrong form: another booking, a stale one, or no st
 
 test('the form saves as it submits, and the page hands it the refusal', () => {
   const gen = read('app/vendor-dashboard/invite/_components/locked-qr-generator.tsx');
-  assert.match(gen, /<form\s+action=\{issueLockedQr\}\s+onSubmit=\{\(\) =>\s+saveLockedQrDraft\(/, 'the form writes its draft on submit');
+  assert.match(gen, /<NotThroughForm\s+action=\{issueLockedQr\}\s+onSubmit=\{\(\) =>\s+saveLockedQrDraft\(/, 'the form writes its draft on submit');
   assert.match(gen, /takeLockedQrDraft\(store, props\.blockId \?\? null, Date\.now\(\)\)/, 'a refused arrival takes it back');
   assert.match(gen, /initial=\{kept\}/, 'through the same `initial` an edit opens with');
   const page = read('app/vendor-dashboard/invite/page.tsx');

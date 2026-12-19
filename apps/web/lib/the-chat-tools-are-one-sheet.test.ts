@@ -149,9 +149,9 @@ test('🔑 4 · the day read runs only for an unbooked thread with a date — fo
 });
 
 test('Talk to them is the shipped accept-to-reply, in plain words', () => {
-  const at = PAGE.indexOf('<form action={acceptInquiry}>');
+  const at = PAGE.indexOf('<NotThroughForm action={acceptInquiry}>');
   assert.ok(at > 0, 'the accept form is gone');
-  const form = PAGE.slice(at, PAGE.indexOf('</form>', at));
+  const form = PAGE.slice(at, PAGE.indexOf('</NotThroughForm>', at));
   assert.match(form, /Talk to them/);
   assert.match(PAGE, /Say yes to talk — nothing is booked yet\./);
 });

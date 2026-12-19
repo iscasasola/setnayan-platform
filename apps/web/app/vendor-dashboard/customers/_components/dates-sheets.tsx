@@ -15,6 +15,7 @@ import { DAY_PARTS, DAY_PART_WORDS, repeatOptions, type DayPart, type RepeatRule
 import { SupplierSubmit } from '../../_components/supplier-submit';
 import { StayForm, useStaySubmit } from '@/app/_components/stay-form';
 import { AT_LEAST_DAY_PICKS, AT_MOST_MONTH_PICKS, atLeastWords, atMostWords } from '@/lib/booking-window';
+import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
 /**
  * CUSTOMERS › DATES — the sheets its rows and thumb row open (S-PR3; plan § 2 "Block days · Waitlist · Capacity";
@@ -88,7 +89,7 @@ export function BlockDateAdd({
           Not available
         </h2>
         <p className="mt-1 text-[13px] text-[color:var(--m-slate-2)]">Set once.</p>
-        <form
+        <NotThroughForm
           ref={form}
           action={action}
           className="mt-3"
@@ -154,7 +155,7 @@ export function BlockDateAdd({
               className="w-full"
             />
           </div>
-        </form>
+        </NotThroughForm>
         {stay.refusal}
       </div>
     </Sheet>
@@ -215,7 +216,7 @@ export function CalendarSheet({
           {editing ? pool!.name : 'New schedule'}
         </h2>
         <p className="mt-1 text-[13px] text-[color:var(--m-slate-2)]">A schedule holds how many events a day one team can take, for the services on it.</p>
-        <form
+        <NotThroughForm
           ref={form}
           action={editing ? editAction : createAction}
           className="mt-3"
@@ -271,7 +272,7 @@ export function CalendarSheet({
               className="w-full"
             />
           </div>
-        </form>
+        </NotThroughForm>
         {stay.refusal}
       </div>
     </Sheet>
@@ -486,7 +487,7 @@ export function HallSheet({
           {editing ? hall!.name : 'New hall'}
         </h2>
         <p className="mt-1 text-[13px] text-[color:var(--m-slate-2)]">Free on every plan. Join halls on a card to sell a bigger one.</p>
-        <form
+        <NotThroughForm
           ref={form}
           action={editing ? editAction : createAction}
           className="mt-3"
@@ -527,7 +528,7 @@ export function HallSheet({
               className="w-full"
             />
           </div>
-        </form>
+        </NotThroughForm>
         {stay.refusal}
       </div>
     </Sheet>

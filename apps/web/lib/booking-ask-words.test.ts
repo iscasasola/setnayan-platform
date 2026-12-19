@@ -119,8 +119,8 @@ test('NO HAND-TYPED COPY: "Asked to book" is spelled once, in lib/booking-ask-wo
 
 test('THE SUPPLIER ANSWERS ON THE CARD, AND THE ANSWER LANDS BACK ON THE CARD', () => {
   // The panel: two forms, each the booking id + the way home, never an event id.
-  assert.equal(count(PANEL, /<form action=\{agreeLock\}>/g), 1);
-  assert.equal(count(PANEL, /<form action=\{declineLock\}/g), 1);
+  assert.equal(count(PANEL, /<NotThroughForm action=\{agreeLock\}>/g), 1);
+  assert.equal(count(PANEL, /<NotThroughForm action=\{declineLock\}/g), 1);
   assert.equal(count(PANEL, /name="vendor_id" value=\{eventVendorId\}/g), 2);
   assert.equal(count(PANEL, /name="return_to" value=\{returnTo\}/g), 2);
   assert.equal(count(PANEL, /name="event_id"/g), 0, 'an answer form posts event_id — the confused-deputy rule');

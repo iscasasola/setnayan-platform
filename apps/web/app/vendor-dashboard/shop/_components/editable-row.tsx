@@ -195,7 +195,8 @@ export function EditableRow({
       dirty.current = false;
       toast.success(`${item.label} saved.`);
     } else {
-      toast.error(state.error);
+      // 📶 Said once: the lost-signal line sits in place under the field, so it is not also toasted.
+      if (!isNotThrough(state.error)) toast.error(state.error);
       // 📶 Nothing was saved by a request that never arrived — the edit is still unsaved, so closing (or leaving the
       // field) sends it again.
       if (isNotThrough(state.error)) dirty.current = true;

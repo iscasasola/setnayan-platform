@@ -305,7 +305,7 @@ test('the canvas has exactly one card form, and it is a SIBLING of the coverage 
   // The card form must be CLOSED before the coverage form opens. Nested forms
   // are invalid HTML and, worse, make a no-JS submit of the outer form dispatch
   // the inner action (see scripts/lint-nested-forms.mjs).
-  const cardFormEnd = raw.indexOf('</form>');
+  const cardFormEnd = raw.indexOf('</NotThroughForm>'); // the card form is drawn through NotThroughForm (a lost save says so in place)
   const coverageForm = raw.indexOf('action={saveAudience}');
   assert.ok(cardFormEnd > -1 && coverageForm > -1);
   assert.ok(
@@ -424,7 +424,7 @@ test('the card is wired to the LIVE form — no per-region save, nothing waits f
   // thumb row and submits the card form by its id.
   const cardForm = canvas.slice(
     canvas.indexOf('action={commitVendorService}'),
-    canvas.indexOf('</form>', canvas.indexOf('action={commitVendorService}')),
+    canvas.indexOf('</NotThroughForm>', canvas.indexOf('action={commitVendorService}')),
   );
   assert.equal([...cardForm.matchAll(/<SubmitButton|type="submit"/g)].length, 0, 'a per-region save is back inside the card form');
   assert.match(canvas, /type="submit"\s+form=\{CARD_FORM_ID\}/, 'the one Create stopped submitting the card form');

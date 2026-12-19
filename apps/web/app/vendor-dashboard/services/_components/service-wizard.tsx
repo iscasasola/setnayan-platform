@@ -29,6 +29,7 @@ import {
 } from '@/lib/service-publish-gate';
 import { formatCount } from '@/lib/format-number';
 import { markReturnAsNext, returnMovesOn } from '@/lib/return-moves-on';
+import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
 /**
  * ServiceWizard — the guided "create a service" flow (vendor Services builder
@@ -173,7 +174,7 @@ export function ServiceWizard({
     // ⏎ RETURN NEVER SAVES THE CARD (2026-11-05) — the same guard canvas-maker.tsx carries (owner 2026-11-04, "after
     // i placed the price, it finished"). This older form is the one shown while the canvas-maker flag is off, and a
     // price + Return here submitted it the same way. lib/return-moves-on.ts
-    <form ref={formRef} action={commitVendorService} onKeyDown={returnMovesOn} className="space-y-5">
+    <NotThroughForm ref={formRef} action={commitVendorService} onKeyDown={returnMovesOn} className="space-y-5">
       <input type="hidden" name="category" value={categoryValue} />
       {/* C3 2026-08-28 — always empty here on purpose. The wizard takes its
           category from the URL route and has no kind-SEARCH band (that only
@@ -516,7 +517,7 @@ export function ServiceWizard({
           />
         </div>
       ) : null}
-    </form>
+    </NotThroughForm>
   );
 }
 

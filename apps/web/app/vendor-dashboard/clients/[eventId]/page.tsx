@@ -306,6 +306,7 @@ import { askedOfYou, directionOf } from '@/lib/schedule-ask';
 import type { ComponentProps } from 'react';
 import { StayForm } from '@/app/_components/stay-form';
 import { eventTypeWord } from '@/lib/event-vocabulary';
+import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
 export const metadata = { title: 'Customer Card · Supplier' };
 
@@ -3297,12 +3298,12 @@ async function VendorCompletionCard({
             <span className="font-medium text-ink">Wrapped up this {eventWord}?</span> Mark your
             service complete — the couple confirms they got everything, then their review opens.
           </div>
-          <form action={vendorMarkServiceComplete}>
+          <NotThroughForm action={vendorMarkServiceComplete}>
             <input type="hidden" name="event_id" value={eventId} />
             <SubmitButton className="button-primary shrink-0" pendingLabel="Marking…">
               Mark service complete
             </SubmitButton>
-          </form>
+          </NotThroughForm>
         </div>
       )}
     </Card>
@@ -3886,7 +3887,7 @@ function OverviewTab(props: {
                   />
                 ) : null}
               </div>
-              <form action={vendorAcknowledgeDeposit}>
+              <NotThroughForm action={vendorAcknowledgeDeposit}>
                 <input type="hidden" name="event_id" value={eventId} />
                 <input type="hidden" name="vendor_id" value={eventVendorId} />
                 <input type="hidden" name="return_to" value={depositReturnTo} />
@@ -3896,7 +3897,7 @@ function OverviewTab(props: {
                 >
                   It arrived after all
                 </SubmitButton>
-              </form>
+              </NotThroughForm>
             </div>
           ) : (
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -3921,14 +3922,14 @@ function OverviewTab(props: {
                 ) : null}
               </div>
               <div className="flex flex-col items-stretch gap-2 sm:items-end">
-                <form action={vendorAcknowledgeDeposit}>
+                <NotThroughForm action={vendorAcknowledgeDeposit}>
                   <input type="hidden" name="event_id" value={eventId} />
                   <input type="hidden" name="vendor_id" value={eventVendorId} />
                   <input type="hidden" name="return_to" value={depositReturnTo} />
                   <SubmitButton className="button-primary w-full shrink-0 sm:w-auto" pendingLabel="Confirming…">
                     Confirm payment received
                   </SubmitButton>
-                </form>
+                </NotThroughForm>
                 {/* Reject path — the vendor never received this payment. Clears
                     the couple's recorded deposit so they must re-submit (does NOT
                     un-lock the booking). Optional reason reaches the couple. */}
@@ -3936,7 +3937,7 @@ function OverviewTab(props: {
                   <summary className="cursor-pointer list-none text-[11px] font-medium text-ink/50 underline-offset-2 hover:text-ink/75 hover:underline">
                     Didn&rsquo;t receive it?
                   </summary>
-                  <form action={vendorRejectDeposit} className="mt-2 flex flex-col gap-2 text-left">
+                  <NotThroughForm action={vendorRejectDeposit} className="mt-2 flex flex-col gap-2 text-left">
                     <input type="hidden" name="event_id" value={eventId} />
                     <input type="hidden" name="vendor_id" value={eventVendorId} />
                     <input type="hidden" name="return_to" value={depositReturnTo} />
@@ -3953,7 +3954,7 @@ function OverviewTab(props: {
                     >
                       Didn&rsquo;t receive this payment
                     </SubmitButton>
-                  </form>
+                  </NotThroughForm>
                 </details>
               </div>
             </div>
@@ -4298,7 +4299,7 @@ function ScheduleTab(props: {
             </p>
             {/* The one door also answers the Schedule view's sheets in words (`quiet=1`); this form never sends that, so it
                 redirects as before — the cast says only that. */}
-            <form action={suggestScheduleChange as (fd: FormData) => Promise<void>} className="mt-2">
+            <NotThroughForm action={suggestScheduleChange as (fd: FormData) => Promise<void>} className="mt-2">
               <input type="hidden" name="event_id" value={eventId} />
               <input
                 type="hidden"
@@ -4320,7 +4321,7 @@ function ScheduleTab(props: {
               >
                 Request this call time
               </SubmitButton>
-            </form>
+            </NotThroughForm>
           </div>
         ) : null}
 

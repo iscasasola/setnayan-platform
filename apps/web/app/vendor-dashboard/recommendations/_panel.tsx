@@ -13,6 +13,7 @@ import { SupplierToast } from '../_components/supplier-toast';
 import { ToolChip, ToolEmpty, ToolFail, ToolPage, ToolPin, ToolSection } from '../_components/tool-page';
 import { StayForm } from '@/app/_components/stay-form';
 import { routes } from '@/lib/routes';
+import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
 /**
  * RecommendationsPanel — the vendor's private "Recommend to your couples"
@@ -306,7 +307,7 @@ function SuggestToCoupleControl({
     <>
       <ActionButton tone="neutral" icon={Send} label="Suggest to a couple" onClick={() => setOpen(true)} />
       <Sheet open={open} onClose={() => setOpen(false)} labelledById={headId}>
-          <form
+          <NotThroughForm
             action={suggestToCouple}
             className="flex flex-col gap-2.5 px-5 pb-6 pt-5"
           >
@@ -354,7 +355,7 @@ function SuggestToCoupleControl({
                 Suggest
               </SubmitButton>
             </div>
-          </form>
+          </NotThroughForm>
       </Sheet>
     </>
   );

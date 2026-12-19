@@ -30,7 +30,7 @@ test('the maker source actually read back', () => {
 test('the card form stops Return — at the form, once', () => {
   const at = MAKER.indexOf('id={CARD_FORM_ID}');
   assert.ok(at > 0, 'the card form is gone');
-  const formTag = MAKER.slice(MAKER.lastIndexOf('<form', at), MAKER.indexOf('>', MAKER.indexOf('noValidate', at)));
+  const formTag = MAKER.slice(MAKER.lastIndexOf('<NotThroughForm', at), MAKER.indexOf('>', MAKER.indexOf('noValidate', at)));
   assert.match(formTag, /action=\{commitVendorService\}/, 'this is not the card form');
   assert.match(formTag, /onKeyDown=\{returnMovesOn\}/, 'the card form no longer stops Return — a price + Return creates the card again');
   assert.match(MAKER, /import \{ markReturnAsNext, returnMovesOn \} from '@\/lib\/return-moves-on';/);
@@ -67,7 +67,7 @@ const WIZARD = stripComments(readFileSync(join(WEB, 'app/vendor-dashboard/servic
 test('the older card form (canvas maker off) stops Return too', () => {
   assert.match(
     WIZARD,
-    /<form ref=\{formRef\} action=\{commitVendorService\} onKeyDown=\{returnMovesOn\}/,
+    /<NotThroughForm ref=\{formRef\} action=\{commitVendorService\} onKeyDown=\{returnMovesOn\}/,
     'service-wizard.tsx no longer stops Return — a price + Return creates the card again',
   );
   assert.match(WIZARD, /import \{ markReturnAsNext, returnMovesOn \} from '@\/lib\/return-moves-on';/);

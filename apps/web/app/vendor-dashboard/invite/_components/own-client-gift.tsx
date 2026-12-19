@@ -1,6 +1,6 @@
 'use client';
 
-import { NOT_THROUGH, notThroughAction } from '@/lib/not-through';
+import { NOT_THROUGH, isNotThrough, notThroughAction } from '@/lib/not-through';
 import { NotThroughLine } from '@/app/vendor-dashboard/_components/not-through-line';
 import { useActionState, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -232,7 +232,7 @@ export function AddClientBlock({ data, bookedHref, verified }: { data: OwnGiftDa
   useEffect(() => {
     if (state === handled.current) return;
     handled.current = state;
-    if (state.status === 'error') toast.error(state.message);
+    if (state.status === 'error' && !isNotThrough(state.message)) toast.error(state.message);
     if (state.status === 'added') {
       setOpen(false);
       setConfirm(state);
@@ -458,7 +458,7 @@ export function OwnLinkGift({ data, current, verified }: { data: OwnGiftData; cu
   useEffect(() => {
     if (state === handled.current) return;
     handled.current = state;
-    if (state.status === 'error') toast.error(state.message);
+    if (state.status === 'error' && !isNotThrough(state.message)) toast.error(state.message);
     if (state.status === 'set') toast.success(`${state.gift} goes with your link`);
   }, [state, toast]);
 

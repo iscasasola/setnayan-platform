@@ -9,7 +9,7 @@
  * Instagram card (and with it `next/image`), the video links editor — none of which the uploader draws. Imported from
  * here, a door carries only the uploader (#7416 measured the alternatives against the 202.3 KB shared-bundle lock).
  */
-import { NOT_THROUGH, notThroughAction } from '@/lib/not-through';
+import { NOT_THROUGH, isNotThrough, notThroughAction } from '@/lib/not-through';
 import { NotThroughLine } from '@/app/vendor-dashboard/_components/not-through-line';
 import { useActionState, useEffect, useMemo, useRef, useState } from 'react';
 import { Check } from 'lucide-react';
@@ -80,7 +80,7 @@ export function PortfolioForm({
       toast.success(portfolioSavedText(p?.added ?? 0));
       const cur = savedRef.current;
       cur.onSaved?.(cur.refs.filter((r) => !cur.storedRefs.includes(r)));
-    } else {
+    } else if (!isNotThrough(state.error)) {
       toast.error(state.error);
     }
   }, [state, toast]);

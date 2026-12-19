@@ -110,6 +110,7 @@ import {
   type BracketDraft,
 } from './service-list-editors';
 import { formatCount } from '@/lib/format-number';
+import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
 export type ServicesManagerSearch = {
   saved?: string;
@@ -1236,7 +1237,7 @@ function AddServiceForm({
 }) {
   return (
     <>
-    <form action={createVendorService} className="space-y-4">
+    <NotThroughForm action={createVendorService} className="space-y-4">
       <input type="hidden" name="category" value={addCategory} />
       {/* v20: the live card preview — mirrors this form as you type. */}
       <ServiceCardLivePreview leafPathLabel={labelFor(addCategory)} />
@@ -1337,7 +1338,7 @@ function AddServiceForm({
           Add service
         </SubmitButton>
       </div>
-    </form>
+    </NotThroughForm>
     {/* Refinement chips — category-level, saved on their own (sibling of the
         create form). Available before the first listing exists since they key
         on the category, not the service row. */}

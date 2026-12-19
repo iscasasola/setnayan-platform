@@ -41,6 +41,7 @@ import { SupplierOpenRow } from './supplier-open-row';
 import { EventLinesBody, InquiryAnswers } from './event-lines';
 import type { EventLines } from '@/lib/supplier-event-lines';
 import { SHEET_LABEL } from '@/app/_components/sheet-groups';
+import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
 /*
   🔘 THE ANSWERS WEAR THE BUTTON RULE (2026-10-12, owner "APPROVE ALL" look calls 1–3): every press here is an
@@ -406,11 +407,11 @@ function rowAct(card: WhatsNewCard, confirmLock: (formData: FormData) => void | 
   }
   if (card.kind === 'lock') {
     return (
-      <form action={confirmLock} className="contents">
+      <NotThroughForm action={confirmLock} className="contents">
         <input type="hidden" name="event_id" value={card.eventId} />
         <input type="hidden" name="vendor_id" value={card.eventVendorId} />
         <SupplierSubmit tone="brand" main icon={<Check {...ico} />} label="Confirm" pendingLabel="Confirming…" />
-      </form>
+      </NotThroughForm>
     );
   }
   return null;
@@ -636,12 +637,12 @@ export function MarkCompleteBody({
       {/* 🔑 `event_id` ONLY. The shipped `vendorMarkServiceComplete` resolves the
           booking from (event, this shop's own profile) and ignores any vendor id
           — passing one would look like it scoped the write when it did not. */}
-      <form action={markServiceComplete}>
+      <NotThroughForm action={markServiceComplete}>
         <input type="hidden" name="event_id" value={card.eventId} />
         {/* 📋 Today v2: answered on the row → back to Today, ticked (the action compares this literal exactly). */}
         <input type="hidden" name="return_to" value="/vendor-dashboard" />
         <SupplierSubmit tone="brand" main icon={<Check {...ico} />} label="I delivered this service" pendingLabel="Saving…" />
-      </form>
+      </NotThroughForm>
     </div>
   );
 }
@@ -690,16 +691,16 @@ export function InquiryBody({
         </p>
       ) : null}
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <form action={acceptInquiry} className="contents">
+        <NotThroughForm action={acceptInquiry} className="contents">
           <input type="hidden" name="thread_id" value={card.threadId} />
           <input type="hidden" name="return_to" value="/vendor-dashboard" />
           <SupplierSubmit tone="brand" main icon={<Check {...ico} />} label="Accept" pendingLabel="Accepting…" />
-        </form>
-        <form action={declineInquiry} className="contents">
+        </NotThroughForm>
+        <NotThroughForm action={declineInquiry} className="contents">
           <input type="hidden" name="thread_id" value={card.threadId} />
           <input type="hidden" name="return_to" value="/vendor-dashboard" />
           <SupplierSubmit tone="neutral" icon={<X {...ico} />} label="Decline" pendingLabel="Declining…" />
-        </form>
+        </NotThroughForm>
       </div>
     </>
   );
@@ -763,17 +764,17 @@ export function LockRequestBody({
       {/* ⚠ ABOVE THE BUTTON. A fee named after the press is a receipt. */}
       <BookingFeeNotice disclosure={feeForecast} />
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <form action={agreeLock}>
+        <NotThroughForm action={agreeLock}>
           <input type="hidden" name="vendor_id" value={card.eventVendorId} />
           <SupplierSubmit tone="brand" main icon={<Check {...ico} />} label="Agree to this booking" pendingLabel="Agreeing…" />
-        </form>
+        </NotThroughForm>
       </div>
       <Fold data="answer-no" title={onCard ? 'Turn it down' : 'Can’t take this booking?'} className="mt-1">
-        <form action={declineLock} className="mb-1 flex flex-wrap items-center gap-2">
+        <NotThroughForm action={declineLock} className="mb-1 flex flex-wrap items-center gap-2">
           <input type="hidden" name="vendor_id" value={card.eventVendorId} />
           <WhyRow />
           <SupplierSubmit tone="neutral" icon={<X {...ico} />} label="Turn it down" pendingLabel="Sending…" />
-        </form>
+        </NotThroughForm>
       </Fold>
     </>
   );
@@ -827,18 +828,18 @@ export function DateChangeBody({
         </InfoTip>
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-2" data-date-change-answer={card.eventVendorId}>
-        <form action={answerDateChange}>
+        <NotThroughForm action={answerDateChange}>
           <input type="hidden" name="vendor_id" value={card.eventVendorId} />
           {returnTo ? <input type="hidden" name="return_to" value={returnTo} /> : null}
           <input type="hidden" name="answer" value="moved" />
           <SupplierSubmit tone="brand" main icon={<CalendarClock {...ico} />} label={`Move to ${to}`} pendingLabel="Saving…" />
-        </form>
-        <form action={answerDateChange}>
+        </NotThroughForm>
+        <NotThroughForm action={answerDateChange}>
           <input type="hidden" name="vendor_id" value={card.eventVendorId} />
           {returnTo ? <input type="hidden" name="return_to" value={returnTo} /> : null}
           <input type="hidden" name="answer" value="unlocked" />
           <SupplierSubmit tone="neutral" icon={<LogOut {...ico} />} label="Unlock my service" pendingLabel="Releasing…" />
-        </form>
+        </NotThroughForm>
       </div>
       <div className="mt-2 text-[13px] text-ink/70">
         <InfoTip label="What unlocking does" align="start">
@@ -900,20 +901,20 @@ export function DeleteRequestBody({
         </InfoTip>
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <form action={agreeDeletion}>
+        <NotThroughForm action={agreeDeletion}>
           <input type="hidden" name="vendor_id" value={card.eventVendorId} />
           {returnTo ? <input type="hidden" name="return_to" value={returnTo} /> : null}
           {/* Taking something away for good is the delete look — never the accent. */}
           <SupplierSubmit tone="danger" main icon={<Trash2 {...ico} />} label="Agree to remove it" pendingLabel="Agreeing…" />
-        </form>
+        </NotThroughForm>
       </div>
       <Fold data="answer-no" title="Not yet — say why" className="mt-1">
-        <form action={declineDeletion} className="mb-1 flex flex-wrap items-center gap-2">
+        <NotThroughForm action={declineDeletion} className="mb-1 flex flex-wrap items-center gap-2">
           <input type="hidden" name="vendor_id" value={card.eventVendorId} />
           {returnTo ? <input type="hidden" name="return_to" value={returnTo} /> : null}
           <WhyRow />
           <SupplierSubmit tone="neutral" icon={<X {...ico} />} label="Keep it for now" pendingLabel="Sending…" />
-        </form>
+        </NotThroughForm>
       </Fold>
     </>
   );
@@ -1010,17 +1011,17 @@ export function LockBody({
         <p className="mt-2 text-sm text-ink/70">They attached no receipt.</p>
       )}
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <form action={confirmLock} className="contents">
+        <NotThroughForm action={confirmLock} className="contents">
           <input type="hidden" name="event_id" value={card.eventId} />
           <input type="hidden" name="vendor_id" value={card.eventVendorId} />
           {/* 📋 Today v2: confirmed on the row → back to Today (`depositAnswerReturnTo`'s one exact literal). */}
           <input type="hidden" name="return_to" value="/vendor-dashboard" />
           <SupplierSubmit tone="brand" main icon={<Check {...ico} />} label="Yes, it arrived" pendingLabel="Confirming…" />
-        </form>
+        </NotThroughForm>
         {/* 📋 Today v2 (drawing part 5, "What v2 removes"): one main button — "View the payment" left the row. */}
       </div>
       <Fold data="answer-no" title="It hasn’t reached you?" className="mt-1">
-        <form action={rejectLock} className="mb-1 flex flex-wrap items-center gap-2">
+        <NotThroughForm action={rejectLock} className="mb-1 flex flex-wrap items-center gap-2">
           <input type="hidden" name="event_id" value={card.eventId} />
           <input type="hidden" name="vendor_id" value={card.eventVendorId} />
           {/* Comes back HERE with the outcome, instead of moving the supplier to
@@ -1036,7 +1037,7 @@ export function LockBody({
             style={{ borderColor: 'var(--sn-line)' }}
           />
           <SupplierSubmit tone="danger" icon={<X {...ico} />} label="It never arrived" pendingLabel="Sending…" />
-        </form>
+        </NotThroughForm>
         <div className="mb-2 mt-2 text-[13px] text-ink/70">
           <InfoTip label="What this does" align="start">
             Their record of paying is cleared so they can send it again with the right receipt. It does not cancel the
@@ -1087,7 +1088,7 @@ export function ReviewBody({
       ) : (
         <p className="mt-1 text-sm text-ink/70">They left a rating with no words.</p>
       )}
-      <form action={postReviewReply} className="mt-3 space-y-2">
+      <NotThroughForm action={postReviewReply} className="mt-3 space-y-2">
         <input type="hidden" name="review_id" value={card.reviewId} />
         {/* Brings the vendor back to the desk instead of the Reviews page. */}
         <input type="hidden" name="return_to" value="/vendor-dashboard" />
@@ -1111,7 +1112,7 @@ export function ReviewBody({
             <SupplierSubmit tone="brand" main icon={<Reply {...ico} />} label="Post reply" pendingLabel="Posting…" />
           </div>
         </div>
-      </form>
+      </NotThroughForm>
     </>
   );
 }
@@ -1317,11 +1318,11 @@ export function MeetingBody({
       ) : null}
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {!card.passed && card.scheduledAt ? (
-          <form action={respondMeeting} className="contents">
+          <NotThroughForm action={respondMeeting} className="contents">
             {hidden}
             <input type="hidden" name="decision" value="confirm" />
             <SupplierSubmit tone="brand" main icon={<Check {...ico} />} label="Confirm this time" pendingLabel="Confirming…" />
-          </form>
+          </NotThroughForm>
         ) : null}
         {/* "Offering a different time needs a calendar" — that calendar is
             AppointmentsSection, and it is mounted on `?tab=schedule`. A bare
@@ -1336,11 +1337,11 @@ export function MeetingBody({
       </div>
       {!card.passed ? (
         <Fold data="answer-no" title="Can’t make it at all?" className="mt-1">
-          <form action={respondMeeting} className="mb-1">
+          <NotThroughForm action={respondMeeting} className="mb-1">
             {hidden}
             <input type="hidden" name="decision" value="decline" />
             <SupplierSubmit tone="neutral" icon={<X {...ico} />} label="Turn down this meeting" pendingLabel="Sending…" />
-          </form>
+          </NotThroughForm>
         </Fold>
       ) : null}
     </>

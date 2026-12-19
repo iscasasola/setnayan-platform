@@ -25,6 +25,7 @@ import { eventFilesAction, type EventFilesState } from '@/app/_actions/event-fil
 import { postVendorReply } from '../reviews/actions';
 import { WRAP_UP_STEPS, wrapUpCountLine, wrapUpSelection, type WrapUpFacts } from '@/lib/today-wrap-up';
 import { formatCount } from '@/lib/format-number';
+import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 /** The first paid size's name — where a locked story share points (owner 2026-11-22). */
 const FIRST_PAID = TIER_LABEL[FIRST_PAID_SIZE];
 
@@ -59,7 +60,7 @@ function Line({ mark, title, line }: { mark: string; title: string; line: string
 function GuestReply({ reviewId }: { reviewId: string }) {
   const [reply, setReply] = useState('');
   return (
-    <form
+    <NotThroughForm
       action={postVendorReply}
       className="mt-1 space-y-2"
       onSubmit={(event) => {
@@ -85,7 +86,7 @@ function GuestReply({ reviewId }: { reviewId: string }) {
         />
       </FormRows>
       <ActionButton tone="brand" type="submit" icon={<Send aria-hidden strokeWidth={1.9} />} label="Post reply" className="min-h-11" />
-    </form>
+    </NotThroughForm>
   );
 }
 

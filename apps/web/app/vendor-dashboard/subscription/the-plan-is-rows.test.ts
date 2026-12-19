@@ -45,7 +45,7 @@ test('the plans are rows that open in place, and there is no year switch', () =>
 });
 
 test('Pay posts only the SKU — never an amount', () => {
-  const form = PICKER.slice(PICKER.indexOf('<form action={action}'), PICKER.indexOf('</form>', PICKER.indexOf('<form action={action}')));
+  const form = PICKER.slice(PICKER.indexOf('<NotThroughForm action={action}'), PICKER.indexOf('</NotThroughForm>', PICKER.indexOf('<NotThroughForm action={action}')));
   assert.match(form, /name="sku_code"/);
   assert.doesNotMatch(form, /name="(amount|price)[^"]*"/);
 });

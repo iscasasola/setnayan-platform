@@ -9,6 +9,7 @@ import { ActionButton } from '@/components/action-button';
 import { InfoTip } from '@/app/_components/info-tip';
 import { listVendorReuseRequests, vendorQuoteReuseForm, vendorDeclineReuseForm } from '../reuse-actions';
 import { shopInputClass } from '../../_components/kit';
+import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
 export async function VendorReuseInbox() {
   const { enabled, rows } = await listVendorReuseRequests();
@@ -42,7 +43,7 @@ export async function VendorReuseInbox() {
               <p className="mt-1 text-[13px] text-[color:var(--m-slate-2)]">No saved inclusions — quote from scratch.</p>
             )}
             <div className="mt-2 flex flex-wrap items-center gap-2">
-              <form action={vendorQuoteReuseForm} className="flex items-center gap-2">
+              <NotThroughForm action={vendorQuoteReuseForm} className="flex items-center gap-2">
                 <input type="hidden" name="request_id" value={r.requestId} />
                 <input
                   type="number"
@@ -60,11 +61,11 @@ export async function VendorReuseInbox() {
                   icon={<Send aria-hidden />}
                   label={r.status === 'quoted' ? 'Re-quote' : 'Send quote'}
                 />
-              </form>
-              <form action={vendorDeclineReuseForm}>
+              </NotThroughForm>
+              <NotThroughForm action={vendorDeclineReuseForm}>
                 <input type="hidden" name="request_id" value={r.requestId} />
                 <ActionButton type="submit" tone="danger" icon={<X aria-hidden />} label="Decline" />
-              </form>
+              </NotThroughForm>
             </div>
           </li>
         ))}

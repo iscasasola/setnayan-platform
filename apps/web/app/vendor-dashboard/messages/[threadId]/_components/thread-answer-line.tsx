@@ -6,6 +6,7 @@ import { threadDayIsOpen, threadDayWords, type ThreadDayAnswer } from '@/lib/thr
 import { dayTitle, daySheetHref } from '@/lib/vendor-dates';
 import { SupplierSubmit } from '@/app/vendor-dashboard/_components/supplier-submit';
 import { AnswerAskButton } from './thread-tools-sheet';
+import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
 /**
  * THE ANSWER LINE AT THE TOP OF THE CONVERSATION (simpler supplier dashboard step 4; prototype `SCREENS.thread`:
@@ -135,7 +136,7 @@ export function QuickReplies({
   return (
     <div className="flex gap-2 overflow-x-auto pb-0.5" data-quick-replies="">
       {replies.map((q) => (
-        <form key={q} action={sendAction} className="shrink-0">
+        <NotThroughForm key={q} action={sendAction} className="shrink-0">
           <input type="hidden" name="thread_id" value={threadId} />
           {/* 🏪 The supplier's quick reply speaks for the shop (owner, 11 Nov — lib/chat-sent-as.ts). */}
           <input type="hidden" name={CHAT_SENT_AS_FIELD} value="vendor" />
@@ -149,7 +150,7 @@ export function QuickReplies({
             pendingLabel="Sending…"
             className="!min-h-11 whitespace-nowrap"
           />
-        </form>
+        </NotThroughForm>
       ))}
     </div>
   );

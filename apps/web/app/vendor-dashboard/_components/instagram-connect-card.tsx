@@ -24,6 +24,7 @@ import {
 import { ActionButton, actionButtonClass } from '@/components/action-button';
 import { InfoTip } from '@/app/_components/info-tip';
 import { NOT_THROUGH, notThroughWith } from '@/lib/not-through';
+import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
 /**
  * Vendor "Connect Instagram" card. Three states:
@@ -156,7 +157,7 @@ function Connected({
               })
             }
           />
-          <form action={disconnectInstagram}>
+          <NotThroughForm action={disconnectInstagram}>
             <ActionButton
               type="submit"
               tone="danger"
@@ -165,7 +166,7 @@ function Connected({
               label="Disconnect"
               title="Disconnect Instagram and remove synced posts"
             />
-          </form>
+          </NotThroughForm>
         </div>
       </div>
 
@@ -213,7 +214,7 @@ function MediaTile({ item }: { item: VendorIgMediaRow }) {
       ) : null}
 
       {/* Per-item show/hide toggle — its own tiny server-action form. */}
-      <form
+      <NotThroughForm
         action={toggleInstagramMediaVisibility}
         className="absolute right-2 top-2"
       >
@@ -229,7 +230,7 @@ function MediaTile({ item }: { item: VendorIgMediaRow }) {
             <EyeOff aria-hidden className="h-3.5 w-3.5" strokeWidth={2} />
           )}
         </button>
-      </form>
+      </NotThroughForm>
 
       {item.permalink ? (
         <a

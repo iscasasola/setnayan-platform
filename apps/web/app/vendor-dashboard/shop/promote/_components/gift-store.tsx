@@ -1,6 +1,6 @@
 'use client';
 
-import { NOT_THROUGH, notThroughAction } from '@/lib/not-through';
+import { NOT_THROUGH, isNotThrough, notThroughAction } from '@/lib/not-through';
 import { NotThroughLine } from '@/app/vendor-dashboard/_components/not-through-line';
 import { useActionState, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
@@ -274,7 +274,7 @@ export function GiftStore({
   useEffect(() => {
     if (state === handled.current) return;
     handled.current = state;
-    if (state.status === 'error') notify.error(state.message);
+    if (state.status === 'error' && !isNotThrough(state.message)) notify.error(state.message);
   }, [state, notify]);
 
   // Scroll to the row just added and highlight it (prototype v16; Rise 700, gift-store.module.css).

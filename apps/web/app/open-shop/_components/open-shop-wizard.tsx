@@ -79,6 +79,7 @@ import { InBusinessSinceInput } from '@/app/_components/in-business-since-input'
 import { VenueSizeFields } from '@/app/_components/venue-size-fields';
 import { parseVenueSize } from '@/lib/venue-size';
 import { IN_BUSINESS_SINCE_HELP, IN_BUSINESS_SINCE_LABEL, parseInBusinessSince } from '@/lib/in-business-since';
+import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
 /**
  * The supplier sign-up door — `/open-shop`. 🚪 SINCE 1 DEC 2026 IT IS TWO STEPS (owner, verbatim: *"we want to make it
@@ -850,7 +851,7 @@ export function OpenShopWizard({
           ) : null}
 
           {/* ⚠ `ref={formRef}` IS LOAD-BEARING, NOT DECORATION. `validateStep` reads both steps off this element by name. */}
-          <form
+          <NotThroughForm
             ref={formRef}
             action={becomeVendor}
             onSubmit={submitGate}
@@ -1323,7 +1324,7 @@ export function OpenShopWizard({
                 </SubmitButton>
               )}
             </div>
-          </form>
+          </NotThroughForm>
         </div>
 
         {/* ── THE RIGHT COLUMN (≥768): "Your shop at a glance". Never on a phone. */}

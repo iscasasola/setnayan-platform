@@ -274,7 +274,7 @@ test('5 · every Dates form posts the shipped action and comes back to Dates (an
   let seen = 0;
   for (const [name, src] of [['dates-folds', FOLDS], ['dates-sheets', SHEETS], ['day-sheet', DAY]] as const) {
     // A form that saves in place (`StayForm` / `StayConfirmForm`, owner 2026-10-26) is still a Dates form.
-    const starts = [...src.matchAll(/<(?:form|ConfirmForm|StayForm|StayConfirmForm)\b/g)].map((m) => m.index ?? 0);
+    const starts = [...src.matchAll(/<(?:form|NotThroughForm|ConfirmForm|StayForm|StayConfirmForm)\b/g)].map((m) => m.index ?? 0);
     const close = (at: number, tag: string) => (src.indexOf(tag, at) > 0 ? src.indexOf(tag, at) : Infinity);
     starts.forEach((at, i) => {
       seen += 1;

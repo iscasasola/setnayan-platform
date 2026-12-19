@@ -201,7 +201,7 @@ test('2 · a booking ask jumps to the client’s Details — and there the fee i
   assert.doesNotMatch(needsOf(html), /<form/, 'the ask is answered on Today again');
   const panel = code('app/vendor-dashboard/clients/[eventId]/_components/booking-ask-panel.tsx');
   const fee = panel.indexOf('<BookingFeeNotice disclosure={feeForecast} />');
-  const agree = panel.indexOf('<form action={agreeLock}>');
+  const agree = panel.indexOf('<NotThroughForm action={agreeLock}>');
   assert.ok(fee > 0 && agree > fee, 'on the client page the fee is not named before Agree — a fee named after the press is a receipt');
   assert.match(panel, /label="Turn it down"/);
 });

@@ -240,7 +240,7 @@ test('8 · a first card the door could not make is SAID on Today, never dropped 
   // The welcome draws it, with Approve card (the shipped maker, through `approveFirstCard`) and the Card Maker.
   // Five tabs (owner 1 Dec 2026): Today no longer mounts the welcome (setup is rows on the one list); the component file keeps its own pins.
   assert.doesNotMatch(TODAY, /firstCardFrom\(|<TodayWelcome\b/, 'Today hands the welcome a first card again');
-  assert.match(WELCOME, /<form\s+action=\{approveFirstCard\}/);
+  assert.match(WELCOME, /<NotThroughForm\s+action=\{approveFirstCard\}/);
   assert.match(WELCOME, /FIRST_CARD_CARRY_LINE\[card\.state\]/);
   assert.match(WELCOME, /role=\{card\.state === 'refused' \? 'alert' : undefined\}/);
   assert.ok(FIRST_CARD_CARRY_LINE.refused.includes('wasn’t made'));

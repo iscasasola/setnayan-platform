@@ -1,5 +1,7 @@
 'use client';
 
+import { NOT_THROUGH, notThroughAction } from '@/lib/not-through';
+import { NotThroughLine } from '@/app/vendor-dashboard/_components/not-through-line';
 import { VERIFY_WINDOW_WORDS, queueLine, ticketLine, type QueuePlace } from '@/lib/verify-queue';
 import { VERIFY_DOCS_ANCHOR } from '../../_components/get-verified-line';
 import { useActionState, useEffect, useRef, useState } from 'react';
@@ -412,7 +414,7 @@ function DocsStep({
 function SubmitBlock({ missing }: { missing: string[] }) {
   const toast = useToast();
   const [state, formAction] = useActionState<SubmitResult | null, FormData>(
-    submitInlineForReview,
+    notThroughAction<SubmitResult | null>(submitInlineForReview, { ok: false, error: NOT_THROUGH }),
     null,
   );
   const handled = useRef<unknown>(null);
@@ -455,6 +457,7 @@ function SubmitBlock({ missing }: { missing: string[] }) {
       >
         Submit for review
       </SubmitButton>
+      <NotThroughLine said={state && !state.ok ? state.error : null} className="text-center" />
       <p className="text-center text-xs" style={{ color: 'var(--m-slate-3)' }} aria-live="polite">
         {ready
           ? 'All set — after you submit, Setnayan checks your papers and confirms.'

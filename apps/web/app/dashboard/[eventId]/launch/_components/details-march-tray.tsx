@@ -6,6 +6,7 @@ import { X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import type { MarchOut } from '@/lib/march-drag';
 import { OverlayBackdrop } from '@/app/_components/overlay-backdrop';
+import { useBackCloses } from '@/lib/use-back-closes';
 
 /**
  * 🚶 THE "NOT WALKING" TRAY (owner, live iPhone 2026-10-06, DECISION_LOG "THE
@@ -112,6 +113,8 @@ export function MarchTray({
   // Re-fit whenever the names change (a drop in or out of the tray).
   useFit(box, out.map((p) => p.id).join('|'));
   const [all, setAll] = useState(false);
+  // 🔙 The phone's Back closes the full list, not the Maker (`useBackCloses`; a guest card opened over it stacks above).
+  useBackCloses(all, () => setAll(false), { over: true });
   /* Lifting a chip out of the sheet puts the march back in view: the sheet steps
      aside while the name is held (still mounted — the touch keeps its target, or
      the browser would take the gesture back), and closes once it is put down. */

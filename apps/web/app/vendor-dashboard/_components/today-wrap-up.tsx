@@ -14,6 +14,7 @@
  * Below the first paid size the share is still made and kept, with the 🔒 Problem → Solution (owner: "All shares but only
  * Ultra shows"; every paid size shows since 2026-11-22, "SAME FEATURES IN EVERY SIZE"). 🔒 app/vendor-dashboard/_components/today-wrap-up-is-one-card.test.ts
  */
+import { NOT_THROUGH, notThroughAction } from '@/lib/not-through';
 import { useActionState, useState } from 'react';
 import { FIRST_PAID_SIZE, TIER_LABEL } from '@/lib/vendor-tier-caps';
 import { ChevronRight, Send } from 'lucide-react';
@@ -95,7 +96,7 @@ export function TodayWrapUpBody({ facts }: { facts: WrapUpFacts }) {
   const [starred, setStarred] = useState<string[]>([]);
   const [slot, setSlot] = useState(facts.parts[0]?.slotKey ?? '');
   const [rights, setRights] = useState(false);
-  const [state, act, pending] = useActionState<EventFilesState, FormData>(eventFilesAction, { status: 'idle' });
+  const [state, act, pending] = useActionState<EventFilesState, FormData>(notThroughAction(eventFilesAction, { status: 'error', message: NOT_THROUGH }), { status: 'idle' });
   const on = (id: string) => ticked.includes(id);
   const star = (id: string) => starred.includes(id);
   const flip = (xs: string[], id: string) => (xs.includes(id) ? xs.filter((x) => x !== id) : [...xs, id]);

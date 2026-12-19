@@ -424,7 +424,7 @@ function InspectorSheet({
    * leaving focus loose strands a screen-reader user behind the sheet with no
    * way back — which is what `lib/modal-a11y-adoption.test.ts` exists to catch,
    * and did catch, on the first draft of this component. */
-  useModalA11y({ open: true, onClose, containerRef: ref });
+  useModalA11y({ open: true, onClose, containerRef: ref, back: false });
 
   if (!portal) return null;
   const sheet = (

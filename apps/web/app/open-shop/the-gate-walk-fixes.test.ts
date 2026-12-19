@@ -107,7 +107,7 @@ test('A2 · the logo screen: round preview, the shared framer, Skip → Today, s
   assert.match(LOGO_SCREEN, /label="Skip for now" href=\{doneHref\}/);
   assert.match(LOGO_SCREEN, /doneHref = '\/vendor-dashboard',/);
   assert.match(LOGO_SCREEN, /saveAction = updateVendorProfileField/);
-  assert.match(LOGO_SCREEN, /useActionState<[^>]*>\([\s\S]{0,200}?saveAction\(prev, form\)\.catch\(notThrough\),\s*null,?\s*\)/); // 📶 a lost request says so (15 Dec 2026)
+  assert.match(LOGO_SCREEN, /useActionState<[^>]*>\([\s\S]{0,200}?notThroughAction<FieldSaveResult \| null>\(saveAction, \{ ok: false, error: NOT_THROUGH \}\),\s*null,?\s*\)/); // 📶 a lost request says so (15 Dec 2026; the shared form wrapper, 19 Dec)
   assert.match(LOGO_SCREEN, /form\.set\('field', 'logo'\)/);
   assert.match(LOGO_PAGE, /resolveOwnedActiveShop\(supabase, user\.id\)/, 'the screen reads the same shop the save writes');
   assert.match(LOGO_PAGE, /logo_focal_x, logo_focal_y, logo_zoom/);
@@ -213,7 +213,7 @@ test('A8 · "taken" comes ONLY from the submit, and turns step 3 into the shippe
   assert.match(PAGE, /emailTaken=\{taken === '1'\}/);
   assert.match(WIZARD, /useState\(guest && emailTaken\)/);
   assert.match(WIZARD, /\{taken \? \(\s*<TakenSignIn/);
-  assert.match(TAKEN, /useActionState\(signInInPlace, SIGN_IN_IN_PLACE_INITIAL\)/);
+  assert.match(TAKEN, /useActionState\(\s*(?:\/\/[^\n]*\n\s*)?notThroughAction\(signInInPlace, \{ \.\.\.SIGN_IN_IN_PLACE_INITIAL, error: NOT_THROUGH \}, formRef\),\s*SIGN_IN_IN_PLACE_INITIAL,\s*\)/); // 📶 a lost sign-in says so in place, the typing kept (19 Dec 2026)
   assert.match(TAKEN, /<TurnstileField action="login" \/>/);
   assert.match(TAKEN, /router\.refresh\(\)/, 'success must refresh in place, never navigate (the typing stays)');
   assert.doesNotMatch(TAKEN, /router\.push|redirect\(/);

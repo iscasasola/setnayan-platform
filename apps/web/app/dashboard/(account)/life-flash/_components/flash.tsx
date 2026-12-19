@@ -17,6 +17,7 @@
  */
 
 import { useEffect, useRef, useState } from 'react';
+import { useBackCloses } from '@/lib/use-back-closes';
 import Link from 'next/link';
 import { useReducedMotion } from '@/app/[slug]/_components/editorial/living-moments';
 import { useFlashTimeline } from './use-flash-timeline';
@@ -119,6 +120,8 @@ export function Flash({ beats }: { beats: FlashBeatView[]; scopeKind: string }) 
   const close = () => {
     setStage('closed');
   };
+  // 🔙 The phone's Back closes the room, not the page (`useBackCloses`; closing any other way steps back through it).
+  useBackCloses(open, close);
 
   const play = async () => {
     setStage('loading');

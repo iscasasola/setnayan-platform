@@ -1,5 +1,7 @@
 'use client';
 
+import { NOT_THROUGH, notThroughAction } from '@/lib/not-through';
+import { NotThroughLine } from '@/app/vendor-dashboard/_components/not-through-line';
 import { useActionState, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
@@ -151,7 +153,7 @@ function BuyAPack({
   storeShell: boolean;
 }) {
   const toast = useToast();
-  const [state, formAction] = useActionState(buyVendorPapicPortfolioPack, IDLE);
+  const [state, formAction] = useActionState(notThroughAction(buyVendorPapicPortfolioPack, { status: 'error', message: NOT_THROUGH }), IDLE);
   const handled = useRef<BuyVendorPapicPortfolioPackState | null>(null);
   const { openRails } = buy;
   const packs = buy.packs ?? [];
@@ -220,6 +222,7 @@ function BuyAPack({
             pendingLabel="Starting…"
             className="flex-1"
           />
+          <NotThroughLine said={state.status === 'error' ? state.message : null} className="w-full" />
         </form>
       )}
     </div>

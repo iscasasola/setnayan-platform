@@ -78,7 +78,7 @@ test('3 · a full-screen modal on the pop layer; bars away; the house modal cont
   assert.match(SCREEN, /role="dialog"\s+aria-modal="true"/);
   assert.match(SCREEN, /host \? createPortal\(screen, host\) : screen/, 'not drawn on <body>');
   assert.match(SCREEN, /useChromeAway\(true\);/, 'the bars stay while the screen is up');
-  assert.match(SCREEN, /useModalA11y\(\{ open: Boolean\(host\), onClose: close, containerRef: rootRef \}\)/, 'not the house modal contract (or the page is not held)');
+  assert.match(SCREEN, /useModalA11y\(\{ open: Boolean\(host\), onClose: close, containerRef: rootRef, back: false \}\)/, 'not the house modal contract (or the page is not held)');
   assert.doesNotMatch(SCREEN, /lockScroll: false/, 'the page under it is not held — ✕ would not return to the same scroll');
   assert.match(SCREEN, /const backClose = useBackCloses\(true, playClose\);/, 'the phone’s Back leaves the page');
   // ⤵ An inner Done / Not now steps out through the SAME close (the reverse, the Back entry), and a purchase in flight holds

@@ -9,6 +9,8 @@
  * Instagram card (and with it `next/image`), the video links editor — none of which the uploader draws. Imported from
  * here, a door carries only the uploader (#7416 measured the alternatives against the 202.3 KB shared-bundle lock).
  */
+import { NOT_THROUGH, notThroughAction } from '@/lib/not-through';
+import { NotThroughLine } from '@/app/vendor-dashboard/_components/not-through-line';
 import { useActionState, useEffect, useMemo, useRef, useState } from 'react';
 import { Check } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
@@ -16,7 +18,7 @@ import { InfoTip } from '@/app/_components/info-tip';
 import { SupplierSubmit } from '@/app/vendor-dashboard/_components/supplier-submit';
 import { FileUpload } from '@/app/_components/file-upload';
 import type { useToast } from '@/app/_components/toast/toast-provider';
-import { updateVendorProfileField } from '../../actions';
+import { updateVendorProfileField, type FieldSaveResult } from '../../actions';
 import {
   PORTFOLIO_RULE,
   portfolioAdded,
@@ -63,7 +65,7 @@ export function PortfolioForm({
   /** After a save that went through, the refs it ADDED (the Cover menu pre-picks the first as the cover). */
   onSaved?: (added: string[]) => void;
 }) {
-  const [state, formAction] = useActionState(updateVendorProfileField, null);
+  const [state, formAction] = useActionState(notThroughAction<FieldSaveResult | null>(updateVendorProfileField, { ok: false, error: NOT_THROUGH }), null);
   const initial = useMemo(() => [...storedRefs, ...(labPicked ?? [])], [storedRefs, labPicked]);
   const [refs, setRefs] = useState<string[]>(initial);
   const dirty = refs.length !== storedRefs.length || refs.some((r, i) => r !== storedRefs[i]);
@@ -144,6 +146,7 @@ export function PortfolioForm({
             className="w-full"
           />
         )}
+        <NotThroughLine said={state && !state.ok ? state.error : null} />
       </form>
     </section>
   );

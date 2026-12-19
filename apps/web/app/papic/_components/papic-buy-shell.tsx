@@ -147,7 +147,7 @@ export function PapicBuyShell({
   }, [view, justSettled, markSeen]);
   // Escape-to-close, Tab trapped inside, focus moved in on open and restored
   // to the trigger on close (the camera behind is never reachable).
-  useModalA11y({ open, onClose: close, containerRef: dialogRef });
+  useModalA11y({ open, onClose: close, containerRef: dialogRef, back: false });
 
   useEffect(() => {
     // Back from sign-in (`?papic_buy=open`): open where they left off.

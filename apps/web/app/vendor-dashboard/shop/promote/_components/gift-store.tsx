@@ -1,5 +1,7 @@
 'use client';
 
+import { NOT_THROUGH, notThroughAction } from '@/lib/not-through';
+import { NotThroughLine } from '@/app/vendor-dashboard/_components/not-through-line';
 import { useActionState, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { ChevronLeft, ShoppingBag } from 'lucide-react';
@@ -264,7 +266,7 @@ export function GiftStore({
     }
     onClose();
   };
-  const [state, formAction] = useActionState(buyVendorPapicPortfolioPack, IDLE);
+  const [state, formAction] = useActionState(notThroughAction(buyVendorPapicPortfolioPack, { status: 'error', message: NOT_THROUGH }), IDLE);
   const handled = useRef<BuyVendorPapicPortfolioPackState | null>(null);
   const notify = useToast();
   const sum = summarizeCart(cart, packs, bundles);
@@ -412,6 +414,7 @@ export function GiftStore({
               pendingLabel="Starting…"
               className="w-full"
             />
+            <NotThroughLine said={state.status === 'error' ? state.message : null} className="mt-2 text-center" />
           </form>
         ) : (
           <ActionButton tone="brand" main icon={ShoppingBag} label={`Buy now · ${total}`} disabled className="w-full" />

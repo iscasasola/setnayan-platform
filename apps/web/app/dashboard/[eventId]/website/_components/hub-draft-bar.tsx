@@ -38,6 +38,7 @@ import { formatCount } from '@/lib/format-number';
 import { placePanelAt, type PanelPlace } from '@/lib/maker-panel-place';
 import { MAKER_BAR_PHONE } from '@/lib/maker-phone-room';
 import { IconPill } from '../../launch/_components/icon-pill';
+import { useBackCloses } from '@/lib/use-back-closes';
 
 /**
  * THE DRAFT CONTROLS — ✓ Done, ALWAYS VISIBLE at the right end of the Maker's
@@ -381,6 +382,8 @@ export function HubDraftToolbar({
      window as a pointerdown; it blurs it). Owner 2026-10-02: "won't close". */
   const panelRef = useRef<HTMLDivElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
+  // 🔙 The phone's Back closes the draft box, not the Maker (`useBackCloses`, stacked over the screen it sits in).
+  useBackCloses(open, () => setOpen(false), { over: true });
   useEffect(() => {
     if (!open) return;
     const shut = () => setOpen(false);

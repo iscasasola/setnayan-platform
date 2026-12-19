@@ -119,7 +119,7 @@ export function OpenUpScene({
     setOpen(false);
   }, []);
 
-  useModalA11y({ open, onClose: close, containerRef: layerRef, initialFocusRef: closeRef });
+  useModalA11y({ open, onClose: close, containerRef: layerRef, initialFocusRef: closeRef, back: false });
 
   return (
     <div id={id} data-post-event-scene={kind} className={className}>

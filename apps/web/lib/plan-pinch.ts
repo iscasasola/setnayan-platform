@@ -1,0 +1,17 @@
+/**
+ * 🤏 WebKit's own pinch, on the 2D seat plan (owner, 17 Dec 2026, on a phone: "when i try to zoom in, it shows and
+ * zooms a bit but retracts back … like snapping back to a specific position only").
+ *
+ * Safari and the iPhone app send a pinch twice: as the fingers (pointer events — the plan's own pinch) and as WebKit's
+ * `gesturestart` / `gesturechange`, which is the PAGE's zoom. iOS ignores `touch-action` for a deliberate pinch
+ * (globals.css, `zoom-guard.tsx`), so the plan's `touch-none` never stopped it — and the plan was the one place the app
+ * let WebKit's gesture through (`data-allow-zoom`). The page's zoom took the pinch over: the plan zoomed a little,
+ * the fingers were cancelled, and the page's zoom sprang back.
+ *
+ * Now the plan cancels WebKit's gesture itself, always. It zooms from the gesture only when no finger is on the plan —
+ * a Mac trackpad in Safari, whose pinch is a gesture and never a wheel — so two fingers are zoomed once, by the pointers.
+ */
+export function planGestureStep(lastScale: number, scale: number, fingersDown: number): number | null {
+  if (fingersDown > 0 || !(scale > 0) || !(lastScale > 0)) return null;
+  return scale / lastScale;
+}

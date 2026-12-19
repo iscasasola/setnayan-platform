@@ -1,6 +1,7 @@
 'use client';
 
-import { useActionState, useEffect } from 'react';
+import { NOT_THROUGH, notThroughAction } from '@/lib/not-through';
+import { useActionState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 
 import { SubmitButton } from '@/app/_components/submit-button';
@@ -31,7 +32,12 @@ export function TakenSignIn({
   next?: string;
 }) {
   const router = useRouter();
-  const [state, submit] = useActionState(signInInPlace, SIGN_IN_IN_PLACE_INITIAL);
+  const formRef = useRef<HTMLFormElement>(null);
+  const [state, submit] = useActionState(
+    // 📶 A sign-in whose request never arrived says so above the email — the email and password typed stay.
+    notThroughAction(signInInPlace, { ...SIGN_IN_IN_PLACE_INITIAL, error: NOT_THROUGH }, formRef),
+    SIGN_IN_IN_PLACE_INITIAL,
+  );
   useEffect(() => {
     // Success is the action's answer, never the click.
     if (state.attempt > 0 && state.ok) {
@@ -41,7 +47,7 @@ export function TakenSignIn({
     }
   }, [state.attempt, state.ok, onSignedIn, router]);
   return (
-    <form action={submit} className="space-y-3" data-open-shop-taken="">
+    <form ref={formRef} action={submit} className="space-y-3" data-open-shop-taken="">
       <input type="hidden" name="next" value={next} />
       <input type="hidden" name="remember" value="on" />
       <TurnstileField action="login" />

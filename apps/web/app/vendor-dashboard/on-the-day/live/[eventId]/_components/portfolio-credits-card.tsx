@@ -1,5 +1,7 @@
 'use client';
 
+import { NOT_THROUGH, notThroughAction } from '@/lib/not-through';
+import { NotThroughLine } from '@/app/vendor-dashboard/_components/not-through-line';
 import { useActionState, useEffect, useRef, useState } from 'react';
 import { ShoppingBag } from 'lucide-react';
 import { useToast } from '@/app/_components/toast/toast-provider';
@@ -57,7 +59,7 @@ export function PortfolioCreditsCard({
   openRails: readonly OpenRail[];
 }) {
   const toast = useToast();
-  const [state, formAction] = useActionState(buyVendorPapicPortfolioPack, IDLE);
+  const [state, formAction] = useActionState(notThroughAction(buyVendorPapicPortfolioPack, { status: 'error', message: NOT_THROUGH }), IDLE);
   const handled = useRef<BuyVendorPapicPortfolioPackState | null>(null);
   const [packCode, setPackCode] = useState<string | null>(packs?.[0]?.code ?? null);
   const pack = packs?.find((p) => p.code === packCode) ?? null;
@@ -138,6 +140,7 @@ export function PortfolioCreditsCard({
                 <span className="lbl">{!packs || packs.length === 0 ? 'Pack unavailable' : 'Buy'}</span>
               </SubmitButton>
             </div>
+            <NotThroughLine said={state.status === 'error' ? state.message : null} className="mt-2 text-right" />
           </form>
         ) : null}
       </section>

@@ -21,6 +21,7 @@ import { X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 
 import { useModalA11y } from '@/lib/use-modal-a11y';
+import { markLeaving } from '@/lib/use-back-closes';
 import { OverlayBackdrop } from '@/app/_components/overlay-backdrop';
 import { marketplaceCategoryFolders, TAXONOMY_OPTIONS } from '@/lib/marketplace-category-options';
 import { categoryPickHref } from '@/lib/discover-suppliers';
@@ -52,6 +53,9 @@ export function DiscoverCategorySheet({ current, onClose }: { current: string | 
 
   const go = (key: string | null) => {
     setPicked(key ?? '');
+    // 🔗 A pick navigates while the sheet is still up. A ✕ (or a tap outside) in the same breath must not step back
+    // over that navigation and undo it: the sheet then drops its entry instead (`markLeaving`, lib/use-back-closes.ts).
+    markLeaving();
     start(() => router.push(categoryPickHref(window.location.search, key)));
   };
   const chosen = (key: string | null) => (picked !== null ? picked === (key ?? '') : currentKey === key);

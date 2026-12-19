@@ -1,6 +1,7 @@
 'use client';
 
-import { useActionState, useId } from 'react';
+import { NOT_THROUGH, notThroughAction } from '@/lib/not-through';
+import { useActionState, useId, useRef } from 'react';
 import { CalendarDays, Flag, Home, Store } from 'lucide-react';
 import { ThumbRow } from '@/components/thumb-row';
 import { ActionButton } from '@/components/action-button';
@@ -27,7 +28,8 @@ export function ReportForm({
   eventDate: string | null;
 }) {
   const formId = useId();
-  const [state, action, pending] = useActionState<ReportState, FormData>(submitSupplierReport, { status: 'idle' });
+  const formRef = useRef<HTMLFormElement>(null);
+  const [state, action, pending] = useActionState<ReportState, FormData>(notThroughAction(submitSupplierReport, { status: 'error', message: NOT_THROUGH }, formRef), { status: 'idle' });
   // A sent report clears the two rows for the next one (remount on the new reference); the screen stays.
   const lastSent = state.status === 'sent' ? state.publicId : null;
   const day = eventDate ? formatDay(eventDate) : null;
@@ -38,7 +40,7 @@ export function ReportForm({
         Report to Setnayan
       </h2>
       <p className="text-[14px] text-ink/70">Subject, a note, and where it came from — filled in for you.</p>
-      <form id={formId} action={action} className="space-y-3">
+      <form ref={formRef} id={formId} action={action} className="space-y-3">
         <input type="hidden" name="event_id" value={eventId} />
         <input type="hidden" name="page" value="report" />
         <div key={lastSent ?? 'first'} className="space-y-1">

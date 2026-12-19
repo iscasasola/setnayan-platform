@@ -569,7 +569,7 @@ function ProofForm({
   const [big, setBig] = useState(false);
   const urlRef = useRef<string | null>(null);
   const bigRef = useRef<HTMLDivElement>(null);
-  useModalA11y({ open: big && !!preview, onClose: () => setBig(false), containerRef: bigRef });
+  useModalA11y({ open: big && !!preview, onClose: () => setBig(false), containerRef: bigRef, back: false });
   const idempotencyKey = useMemo(() => crypto.randomUUID(), []);
 
   useEffect(

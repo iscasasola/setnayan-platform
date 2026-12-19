@@ -62,7 +62,7 @@ export function SheetLab({ who, app, dark, noCount }: { who: string; app: boolea
   const c = CASES[who] ?? CASES.owner!;
   const dialogRef = useRef<HTMLDivElement>(null);
   const host = usePortalHost();
-  useModalA11y({ open: true, onClose: () => {}, containerRef: dialogRef });
+  useModalA11y({ open: true, onClose: () => {}, containerRef: dialogRef, back: false });
   useEffect(() => {
     const html = document.documentElement;
     html.classList.toggle('dark', dark);

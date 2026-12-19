@@ -107,7 +107,7 @@ export function ChatBlocker({
     freeRef.current = free;
   }, [free]);
   const layerRef = useRef<HTMLDivElement>(null);
-  useModalA11y({ open: mounted, onClose: () => (freeRef.current ? onReturn() : undefined), containerRef: layerRef });
+  useModalA11y({ open: mounted, onClose: () => (freeRef.current ? onReturn() : undefined), containerRef: layerRef, back: false });
 
   const total = hold ?? 1;
   const drained = left == null ? 0 : 1 - left / total;

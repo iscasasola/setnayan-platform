@@ -131,6 +131,10 @@ export const SEAT_EDIT_STOPS: ReadonlyArray<{ key: PlanEditStep; label: string }
   { key: 'tables', label: 'Tables' },
 ];
 
+/** 🔀 Tables' name in the Edit row while Grid stands beside it: the view picker's "2D", kept in Edit (owner 17 Dec 2026).
+ *  A phone shows the "2D" alone (the row's room); this is the whole name, and what a screen reader hears. */
+export const SEAT_EDIT_2D_LABEL = '2D Tables';
+
 /** Which stop is on screen: the 3D room, else the List (People), else the 2D plan's step (never People on 2D). */
 export function seatStopOf(input: { in3d: boolean; list: boolean; step: SeatStep }): SeatStop {
   if (input.in3d) return '3d';

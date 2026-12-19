@@ -13,6 +13,7 @@ import { CardBadgeCongrats } from '@/app/_components/award/card-badge-congrats';
 import { CardBadgeIcon } from '@/app/_components/card-badges/card-badge-medal';
 import { CARD_BADGE_ART } from '@/lib/card-badges-art';
 import type { EarnedCardBadgeKey } from '@/lib/card-badges';
+import { markLeaving } from '@/lib/use-back-closes';
 
 export function CardBadgeCongratsMount({
   cardName,
@@ -40,6 +41,7 @@ export function CardBadgeCongratsMount({
       color={CARD_BADGE_ART[badge].fill}
       icon={<CardBadgeIcon badge={badge} size={44} />}
       onClose={() => {
+        markLeaving();
         setOpen(false);
         router.replace(pathname ?? '/vendor-dashboard', { scroll: false });
       }}

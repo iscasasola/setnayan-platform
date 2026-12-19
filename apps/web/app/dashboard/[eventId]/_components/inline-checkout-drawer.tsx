@@ -444,7 +444,7 @@ export function InlineCheckoutDrawer({
   // hand-rolled Esc/scroll-lock effect — which had no focus handling — so the
   // drawer is now a proper keyboard/SR-trapped dialog.
   const dialogRef = useRef<HTMLDivElement>(null);
-  useModalA11y({ open, onClose: () => setOpen(false), containerRef: dialogRef });
+  useModalA11y({ open, onClose: () => setOpen(false), containerRef: dialogRef, back: false });
 
   // Trigger button styling · default is a terracotta filled pill (matches
   // the app-store/state-cta.tsx "Add" button) but the parent can override.

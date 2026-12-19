@@ -14,7 +14,7 @@ export async function SupplierPanelFromQuery({ searchParams }: { searchParams: P
   const modules = open ? SUPPLIER_PANEL_PAGES[open.key] : undefined;
   if (!open || !modules) return null;
   return (
-    <SupplierPanel at={open.key} byQuery>
+    <SupplierPanel at={open.key} byQuery params={open.params}>
       <PanelPage modules={modules} params={open.params} search={open.search} />
     </SupplierPanel>
   );

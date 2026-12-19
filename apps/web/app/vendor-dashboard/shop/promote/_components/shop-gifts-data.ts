@@ -14,7 +14,6 @@ import {
   fetchShopGiftStock,
 } from '@/lib/shop-gifts.server';
 import { freeByKind, rewardFreeByKind } from '@/lib/shop-gifts';
-import { readGrantedRewards, readRewardNames } from '@/lib/badge-rewards.server';
 import { getMaxPaymentPhp } from '@/lib/max-payment.server';
 import type { ShopGiftsSectionData } from './shop-gifts-section';
 
@@ -30,11 +29,11 @@ import type { ShopGiftsSectionData } from './shop-gifts-section';
  */
 export async function loadShopGiftsSection(supabase: SupabaseClient, vendorProfileId: string): Promise<ShopGiftsSectionData> {
   const giftsAdmin = createAdminClient();
-  // 🏅 …and the badge rewards kept in it (owner 2026-11-05): what is left of the reward stock, every reward given and
-  // the free booking fee's history — read with the service role, keyed on the shop's own id.
+  // 🏅 …and the badge rewards kept in it (owner 2026-11-05): what is left of the reward stock (a ticket's 🏅 count).
+  // What each badge gave and the free booking fee's history are read by Shop › Badges, their one home (19 Dec 2026).
   // 🛒 The store (prototype v16, 2026-11-17): the History screen's rows, the top row's Given, and the most in one
   // payment (the admin setting the store's caps are drawn from — never a typed number).
-  const [stock, history, givenTotal, maxPaymentPhp, packs, papicOn, gate, settings, rewardStock, rewardsGranted, rewardNames] =
+  const [stock, history, givenTotal, maxPaymentPhp, packs, papicOn, gate, settings, rewardStock] =
     await Promise.all([
       fetchShopGiftStock(supabase, vendorProfileId, null),
       fetchShopGiftHistory(supabase, vendorProfileId),
@@ -45,8 +44,6 @@ export async function loadShopGiftsSection(supabase: SupabaseClient, vendorProfi
       getIapGate(),
       fetchPlatformSettings(supabase),
       fetchShopGiftRewardStock(supabase, vendorProfileId, null),
-      readGrantedRewards(giftsAdmin, vendorProfileId),
-      readRewardNames(giftsAdmin),
     ]);
   // 📦 A Papic bundle rides the Papic switch with its pack; an Event Plus / Pro / Ultra bundle does not (2026-11-17).
   // null = the bundle read failed — carried to the Buy sheet, which says so (never shown as "no bundles on sale").
@@ -67,6 +64,6 @@ export async function loadShopGiftsSection(supabase: SupabaseClient, vendorProfi
     // whose plugin passes a quantity (`SetnayanIAP/3`), a gift is bought through Apple instead — line by line, each cart
     // line its own Apple purchase, Apple's price on every button (owner 2026-11-04, 2026-11-22).
     appleGifts: gate.iapQuantity,
-    rewards: { left: rewardFreeByKind(rewardStock, freeByKind(stock)), granted: rewardsGranted, names: rewardNames },
+    rewards: { left: rewardFreeByKind(rewardStock, freeByKind(stock)) },
   };
 }

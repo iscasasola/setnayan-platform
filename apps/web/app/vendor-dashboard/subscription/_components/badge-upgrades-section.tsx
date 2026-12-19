@@ -45,9 +45,9 @@ function upgradeDay(iso: string): string {
  * A ready upgrade never expires; its four weeks start at the tap (`startBadgeUpgrade`). Rows tap open — no buttons on
  * a row (house rule) — and the one write lives inside the sheet.
  *
- * 🏠 HOME: Plan, above Add-ons — an upgrade is add-on time, and Plan is where add-ons live (Shop › Promote is what a
- * supplier hands out to couples, DECISION_LOG 2026-11-06 "ONE HOME FOR EVERY PROMOTE TOOL"). The Shop ⚙'s Plan fold
- * mounts the same screen.
+ * 🏠 HOME: Shop › Badges, inside "Badge rewards" (19 Dec 2026 — the six-tile audit: badge rewards were split across
+ * Badges, Promote and Plan; they live ONLY on Badges now, `shop/_components/badges/badge-rewards.tsx`). Plan, its home
+ * since 6 Nov, keeps one small link. The file stays beside its write (`badge-upgrade-actions.ts`).
  */
 export function BadgeUpgradesSection({ data }: { data: BadgeUpgradesSectionData }) {
   const headingId = useId();

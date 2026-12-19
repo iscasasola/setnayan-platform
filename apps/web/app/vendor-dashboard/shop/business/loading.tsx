@@ -7,7 +7,7 @@ import { ToolPageGhost, ToolPinGhost, ToolRowsGhost } from '../../_components/to
  *
  * Draws what `page.tsx` draws, in its order: the pinned row titled "Business" (known), the Analytics card (the word
  * known, the card grey — the same shape as the page's own `AnalyticsPlaceholder` while the carousel streams, so
- * nothing jumps when the page lands), then the three drawn rows: Booked and Portfolio (their numbers are read, so their
+ * nothing jumps when the page lands), then the four drawn rows: Graphs (a door — its line never changes), Booked and Portfolio (their numbers are read, so their
  * lines are grey) and Track record (its line never changes, so it shows).
  */
 export default function ShopBusinessLoading() {
@@ -16,7 +16,9 @@ export default function ShopBusinessLoading() {
       <ToolPinGhost title="Business" />
       <div className="-mx-4 sm:-mx-6">
         <div className="flex items-baseline justify-between px-4 pb-2 pt-5">
-          <Ghost known="Business" textClassName="sn-eye" />
+          {/* "Graphs", never "Business" a second time under the pinned "Business" (19 Dec 2026): the loaded page reads
+              "N graphs" here, and its own heading is for a screen reader only. */}
+          <Ghost known="Graphs" textClassName="sn-eye" />
         </div>
         <div className="px-4">
           <Sk className="h-[260px] rounded-2xl" />
@@ -24,6 +26,7 @@ export default function ShopBusinessLoading() {
       </div>
       <ToolRowsGhost
         rows={[
+          { title: 'Graphs', line: 'Every graph — add one to this page or take one off' },
           { title: 'Booked this month' },
           { title: 'Portfolio' },
           { title: 'Track record', line: 'Your events, reviews and replies, as couples weigh them' },

@@ -428,7 +428,13 @@ test('5ae3fbb2 · the live count, from the ONE Toolkit list — unique items, ga
   // Both surfaces read the ONE function — never a typed number.
   const screens = readFileSync(join(WEB, 'app/vendor-dashboard/shop/store/_components/store-screens.tsx'), 'utf8');
   assert.match(screens, /toolkitCountWords\(toolkitCounts\(listFacts\(d\)\)\)/);
-  assert.match(screens, /const items = toolkitItems\(listFacts\(d\)\);\n  const shelves = visibleShelves\(items\)\.filter\(\(sh\): boolean => sh !== 'badges'\);/, 'the front does not draw its shelves from the one list');
+  // 🧰 19 Dec 2026 (each Shop tile holds one kind): the front draws — and counts — the one list's TOOLS (widgets and
+  // templates); the graphs, QR designs and badges of the same list are drawn by Business, Promote and Badges.
+  assert.match(
+    screens,
+    /const items = toolkitItems\(listFacts\(d\)\)\.filter\(\(i\) => i\.kind === 'widget' \|\| i\.kind === 'template'\);\n  const shelves = visibleShelves\(items\)\.filter\(\(sh\): boolean => !livesOnAnotherTile\(sh\)\);/,
+    'the front does not draw its shelves from the one list',
+  );
   // /for-suppliers: its Toolkit sheet is the same list, by name; its ONE number is `toolkitClaim` (the adaptive "N+ tools
   // and templates", lib/supplier-toolkit-count.ts — held by app/for-suppliers/the-toolkit-claim-is-true.test.ts).
   const frontData = readFileSync(join(WEB, 'app/for-suppliers/_components/supplier-front-data.ts'), 'utf8');

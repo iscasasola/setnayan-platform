@@ -122,13 +122,14 @@ test('3 · none of them is still on the page — the ⚙ alone holds them', () =
   const details = src('profile', '_components', 'details-screen.tsx');
   assert.doesNotMatch(details, /<VerifySection\b|anchor="docs"/, 'Shop › Details still draws the documents');
   // RE-AIMED (five tabs, 1 Dec 2026; drawing frame `shop-settings`): the Shop face's sixth tile IS /settings, and it now
-  // holds the set-once rows — Your page · Papers · Getting paid · Notifications (ONE push switch) · Team · More tools ·
-  // Help · Account. Plan stays its own tile (/subscription), so Settings still has no Plan row.
+  // holds the set-once rows — Your page · Papers · Getting paid · Notifications (ONE push switch) · Team · Help ·
+  // Account (More tools left for the Toolkit, 19 Dec 2026: Settings keeps settings). Plan stays its own tile (/subscription), so Settings still has no Plan row.
   const settings = src('settings', 'settings-view.tsx');
   assert.equal(count(settings, /<PushToggle\b/g), 1, 'the Settings page does not draw exactly ONE push switch');
   assert.doesNotMatch(settings, /\/vendor-dashboard\/subscription|data="settings-plan"/, 'the Settings page has a Plan row — Plan is its own tile');
-  const order = ['data="settings-your-page"', 'data="settings-papers"', 'data="settings-getting-paid"', 'data="settings-notifications"', 'data="settings-team"', 'data="settings-more-tools"', '<HelpSheetRow', 'data="settings-account"'].map((k) => settings.indexOf(k));
+  const order = ['data="settings-your-page"', 'data="settings-papers"', 'data="settings-getting-paid"', 'data="settings-notifications"', 'data="settings-team"', '<HelpSheetRow', 'data="settings-account"'].map((k) => settings.indexOf(k));
   assert.ok(order.every((n) => n > 0), `a Settings row is missing: ${order.join(',')}`);
+  assert.doesNotMatch(settings, /settings-more-tools|More tools/, 'More tools is back in Settings — the tools live in the Toolkit');
   assert.deepEqual(order, [...order].sort((x, y) => x - y), 'the Settings rows are not in the drawn order');
   // The documents' seats: the Shop ⚙, and a NEW shop's six steps on Today (step 5 "Send your documents", owner
   // 2026-10-28 "done in place" — onboarding, not a page a running shop edits). Never Shop › Details again.

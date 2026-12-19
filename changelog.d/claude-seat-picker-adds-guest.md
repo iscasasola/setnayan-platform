@@ -26,3 +26,5 @@ a question, add this, and the details we need for its quick add similar to guest
 ⚠ Deploy freeze: merge after noon on 19 Dec 2026, never before (a live wedding on 18 Dec).
 
 SPEC IMPACT: None (extends the shipped seat picker with the shipped Guests quick add; no new decision).
+
+- CI: `the-date-floor-is-said-beside-the-date.test.ts` asserted the picker did NOT start on 2026-12-19, which with the floor off is "today" on 19 Dec 2026 — red for every PR that day. It now asserts the picker starts today.

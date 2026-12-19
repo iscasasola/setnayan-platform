@@ -115,14 +115,20 @@ export type YoursRowFacts = {
   phase: YoursPhase;
   /** `YYYY-MM-DD`, or null = "Date to be set". */
   dateISO: string | null;
+  /** A celebrated event whose last day is within `YOURS_RECENT_DAYS` — All still shows it (`celebratedRecently`). */
+  recent?: boolean;
 };
 
-/** Which rows a Show keeps. `all` = every event ahead (today's, then soonest first, undated last); `shops` = none. */
-export function yoursShows(r: Pick<YoursRowFacts, 'stance' | 'phase'>, show: YoursShow): boolean {
+/* 🎉 All keeps a celebrated event for 30 days after its last day — `celebratedRecently` (lib/event-board.ts). */
+export { YOURS_RECENT_DAYS, celebratedRecently } from '@/lib/event-board';
+
+/** Which rows a Show keeps. `all` = every event ahead (today's, then soonest first, undated last), then the ones
+ *  celebrated in the last 30 days (`recent`); `shops` = none. */
+export function yoursShows(r: Pick<YoursRowFacts, 'stance' | 'phase' | 'recent'>, show: YoursShow): boolean {
   const ahead = r.phase === 'today' || r.phase === 'ahead';
   switch (show) {
     case 'all':
-      return ahead;
+      return ahead || (r.phase === 'celebrated' && r.recent === true);
     // "Planning" is `planningCountOf`'s set: the events you organise OR help run (an invitation is not planning). Helping
     // is the helper part of it.
     case 'planning':
@@ -157,7 +163,7 @@ export function yoursRows<T extends YoursRowFacts>(rows: readonly T[], v: { show
 }
 
 /** How many rows each Show holds (the chips' numbers) — from the very rows the list draws. */
-export function yoursCounts(rows: readonly Pick<YoursRowFacts, 'stance' | 'phase'>[], shops: number): Record<YoursShow, number> {
+export function yoursCounts(rows: readonly Pick<YoursRowFacts, 'stance' | 'phase' | 'recent'>[], shops: number): Record<YoursShow, number> {
   const out = Object.fromEntries(YOURS_SHOWS.map((s) => [s, 0])) as Record<YoursShow, number>;
   for (const r of rows) for (const s of YOURS_SHOWS) if (yoursShows(r, s)) out[s] += 1;
   out.shops = shops;

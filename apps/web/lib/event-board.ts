@@ -403,6 +403,21 @@ export function anInvitationStillOnTheList(row: {
   return row.seat != null;
 }
 
+/* 🎉 A WEDDING DOES NOT VANISH THE MORNING AFTER (owner, 19 Dec 2026, the day after Cale-Ice: "why is the Cale-Ice
+   gone?" → "Show recent events"). All keeps a celebrated event for 30 days after its last day — the photos, the
+   thank-yous and the guests' memories are still being made. After that it lives under Celebrated only. The same 30 days
+   a couple's ONLY event still opens straight into it — its own page is the after-the-day summary (`landingJumpTarget`). */
+export const YOURS_RECENT_DAYS = 30;
+/** True when `lastDayISO` (the event's last day) is before today and no more than `YOURS_RECENT_DAYS` ago. */
+export function celebratedRecently(lastDayISO: string | null | undefined, todayISO: string): boolean {
+  if (!lastDayISO) return false;
+  const last = Date.parse(`${lastDayISO.slice(0, 10)}T00:00:00Z`);
+  const today = Date.parse(`${todayISO.slice(0, 10)}T00:00:00Z`);
+  if (Number.isNaN(last) || Number.isNaN(today)) return false;
+  const days = Math.round((today - last) / 86_400_000);
+  return days >= 1 && days <= YOURS_RECENT_DAYS;
+}
+
 /**
  * The launcher's landing rule: which event (if any) should `/dashboard` jump
  * straight into, instead of showing the board?
@@ -423,11 +438,14 @@ export function anInvitationStillOnTheList(row: {
  *   • that one card is the person's OWN (organiser): an invited card's door is
  *     the public page, not a dashboard, and no jump ever went there;
  *   • and it is still UPCOMING — a finished event is kept, not planned
- *     (owner 2026-08-11), so they land on the collection.
+ *     (owner 2026-08-11), so they land on the collection. EXCEPT the first
+ *     30 days after it (owner 2026-12-19, `celebratedRecently`): its own page
+ *     is then the after-the-day summary, and that is where they land.
  *
  * Put-away (archived) rows are off the board and do not count. Pure — no
  * clock, no I/O — so the guard executes it rather than grepping for it.
  */
+
 export function landingJumpTarget(
   board: readonly EventWithRole[],
   todayISO: string,
@@ -438,7 +456,12 @@ export function landingJumpTarget(
   if (cards.length !== 1) return null;
   const only = cards[0]!;
   if (eventStance(only.member_type) !== 'organiser') return null;
-  if (isFinishedEvent(only, todayISO)) return null;
+  // 🎉 Just celebrated (owner, 19 Dec 2026: "it should go to the post event edit already"): the event's own page is the
+  // after-the-day summary, so the couple lands there for 30 days. Older than that, or put away, they land on the board.
+  if (isFinishedEvent(only, todayISO)) {
+    const lastDay = only.event_end_date?.slice(0, 10) || only.event_date?.slice(0, 10);
+    return celebratedRecently(lastDay, todayISO) ? only.event_id : null;
+  }
   return only.event_id;
 }
 

@@ -12,6 +12,7 @@ import { notifyAdminsPaymentProofSubmitted } from '@/lib/order-admin-notify';
 import { CANCELLABLE_ORDER_STATUSES } from '@/lib/event-deletion-gate';
 import { canLogPaymentAgainstOrder } from '@/lib/order-promotion-rule';
 import { refuseLimitedHelper } from '@/lib/host-gate';
+import { manilaTodayISO } from '@/lib/event-board';
 
 function nullIfBlank(raw: FormDataEntryValue | null): string | null {
   if (typeof raw !== 'string') return null;
@@ -143,7 +144,7 @@ export async function logPayment(formData: FormData) {
   const paidAt =
     typeof paidAtRaw === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(paidAtRaw)
       ? paidAtRaw
-      : new Date().toISOString().slice(0, 10);
+      : manilaTodayISO(); // 🗓 Manila's day, not the server's UTC one — a payment logged at 7am is not "yesterday"
 
   const supabase = await createClient();
   const {

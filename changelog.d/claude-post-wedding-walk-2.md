@@ -1,0 +1,12 @@
+## 2026-12-20 · fix(after the day): the post-wedding walk, part 2 — cameras, close-out, the finished job
+
+Owner, 19 Dec 2026, the day after the first real wedding: "start the post-wedding walkthrough first". Part 2 walked the cameras closing, photos and uploads after the day, the money close-out, putting the event away and bringing it back, and the supplier's finished job (code paths, unit tests, and a read-only look at the live public page).
+
+- **"On — everyone, now" never closed the guest cameras when no capture window was saved.** With no stored end the camera stayed open for good, and the host's card kept saying "Guests' cameras are open now". It now closes where every such event already ends: the event day plus its twelve hours (`guestCaptureGate`, `lib/papic-guest-window.ts`). The page, the personal QR page, the Hub's camera and the upload route all read that one gate. A saved window still decides; an event with no date stays open as before.
+- **The supplier's "Mark service complete" did not look at its own save.** A refused write still said "Marked complete" and sent the couple "confirm you received everything" for a delivery that was never recorded. The mark is now read back: a refusal says "We couldn't save that just now, so nothing was marked", and the couple is told only when the mark was really saved (once, on the first press). A refused read of the booking no longer says "we couldn't find your booking" (`vendorMarkServiceComplete`, `clients/[eventId]/actions.ts` + the completion card).
+- **Four more "today"s were the server's UTC day.** A payment logged between midnight and 8am Manila was dated the day before (the couple's Budget, an order's payment proof, and the payment form's own default date), and a supplier's reminder for today did not read "due" until 8am. All four read Manila's day (`manilaTodayISO`).
+- Walked and found right, no change: the guest, seat (supplier and host) and supplier-desk cameras after the day (clear closed words, a way on, photos still reachable); the photo wall after the day; the held-uploads check; put away and bring it back, and Home's 30-day rule; the public finished-jobs count keeping a put-away event.
+- Tests: `lib/the-post-wedding-walk-2-is-fixed.test.ts` (new, 5), `lib/guest-cameras-open-when-the-host-says.test.ts` (the no-window case now names its clock).
+- No migration. No new server action. No email.
+
+SPEC IMPACT: None

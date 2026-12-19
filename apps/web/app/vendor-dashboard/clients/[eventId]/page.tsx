@@ -3262,6 +3262,11 @@ async function VendorCompletionCard({
           Marked complete — the couple has been asked to confirm they received everything.
         </p>
       ) : null}
+      {notice === 'error' ? (
+        <p role="alert" className="mb-3 rounded-lg bg-warn-50 px-3 py-2 text-xs text-warn-900" data-completion-notice="error">
+          We couldn&rsquo;t save that just now, so nothing was marked. Try again in a moment.
+        </p>
+      ) : null}
       {notice === 'notyours' ? (
         <p role="alert" className="mb-3 rounded-lg bg-warn-50 px-3 py-2 text-xs text-warn-900">
           We couldn&rsquo;t find your booking on this event, so nothing was marked. If you were

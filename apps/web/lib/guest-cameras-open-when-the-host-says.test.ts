@@ -135,11 +135,13 @@ test('missing data FAILS OPEN — never brick a camera at a live party', () => {
     'open',
   );
   assert.equal(
-    guestCaptureGate({ earlyAllowed: true, eventDate: DAY, windowStart: null, windowEnd: null })
+    guestCaptureGate({ earlyAllowed: true, eventDate: DAY, windowStart: null, windowEnd: null, nowMs: ms(`${DAY}T20:00:00+08:00`) })
       .state,
     'open',
     'switch on with no stored window must not close the camera',
   );
+  // …and with no event day either there is nothing to close on — open, as it always was.
+  assert.equal(guestCaptureGate({ earlyAllowed: true, eventDate: null, windowStart: null, windowEnd: null }).state, 'open');
 });
 
 test('🔑 the UPLOAD ROUTE enforces it — the page is only a courtesy', () => {

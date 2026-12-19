@@ -103,12 +103,22 @@ export async function vendorMarkServiceComplete(formData: FormData) {
   if (!profile) redirect('/vendor-dashboard');
 
   const admin = createAdminClient();
-  const { data: ev } = await admin
+  const { data: ev, error: evError } = await admin
     .from('event_vendors')
     .select('vendor_id, vendor_name, completion_status, service_marked_complete_at')
     .eq('event_id', eventId)
     .eq('marketplace_vendor_id', profile.vendor_profile_id)
     .maybeSingle();
+  // A refused read is not "no booking" — it is said as a failed save, never as "we couldn't find your booking".
+  if (evError) {
+    console.error(`[vendorMarkServiceComplete] could not read the booking for event_id=${eventId}:`, evError.message);
+    redirect(
+      vendorClientSurfaceHref(eventId, 'completion', {
+        shellOn: isRelationshipWorkspaceEnabled(),
+        query: { completed: 'error' },
+      }),
+    );
+  }
   if (!ev)
     redirect(
       vendorClientSurfaceHref(eventId, 'completion', {
@@ -118,7 +128,11 @@ export async function vendorMarkServiceComplete(formData: FormData) {
     );
 
   if (!ev.service_marked_complete_at && ev.completion_status !== 'confirmed') {
-    await admin
+    // 🧾 THE MARK IS READ BACK (post-wedding walk part 2, 20 Dec 2026). Supabase resolves with `{ error }` — it does not
+    // throw — and this write was not looked at: a refused mark still told the supplier "Marked complete" and told the
+    // couple to confirm a delivery that was never recorded. A refusal is now said on the card, and nobody is notified.
+    // Zero rows with no error is the second press of two (`.is(…, null)`): already marked, so nothing more to send.
+    const { data: marked, error: markError } = await admin
       .from('event_vendors')
       .update({
         service_marked_complete_at: new Date().toISOString(),
@@ -126,7 +140,18 @@ export async function vendorMarkServiceComplete(formData: FormData) {
       })
       .eq('event_id', eventId)
       .eq('marketplace_vendor_id', profile.vendor_profile_id)
-      .is('service_marked_complete_at', null);
+      .is('service_marked_complete_at', null)
+      .select('vendor_id');
+    if (markError) {
+      console.error(`[vendorMarkServiceComplete] the mark was refused for event_id=${eventId}:`, markError.message);
+      redirect(
+        vendorClientSurfaceHref(eventId, 'completion', {
+          shellOn: isRelationshipWorkspaceEnabled(),
+          query: { completed: 'error' },
+        }),
+      );
+    }
+    const newlyMarked = (marked ?? []).length > 0;
 
     // EVERY couple member, not `.maybeSingle()`. That call ERRORS on two rows —
     // and an event with both partners on it has two — so `data` came back null
@@ -143,7 +168,7 @@ export async function vendorMarkServiceComplete(formData: FormData) {
         membersError.message,
       );
     }
-    for (const m of members ?? []) {
+    for (const m of newlyMarked ? (members ?? []) : []) {
       if (!m.user_id) continue;
       await emitNotification({
         userId: m.user_id,

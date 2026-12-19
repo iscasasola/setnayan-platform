@@ -11,8 +11,9 @@
  *   · prices arrive from the catalogue — no peso is typed in the page or the picker;
  *   · the booking-fee line is the LIVE standing through `bookingFeeRow` (never `FEE_RATE`, never a flat ₱);
  *   · "What <plan> gives you" is `planGivesLines` (TIER_CAPS) — not typed copy;
- *   · every job keeps its door: receipts → /receipts, Deep Search → its own page, Ultra's extra seats and branches →
- *     Team (the folded add-on cards left 2026-11-14), Papic credits → the Event Hub, the scheduled-change notice.
+ *   · every job keeps its door: receipts → /receipts, Papic credits → the Event Hub, the scheduled-change notice.
+ *     Deep Search and Ultra's extra seats and branches are plan FACTS since 19 Dec 2026 (their doors: the Toolkit's
+ *     Shop tools and Settings › Team).
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -71,8 +72,11 @@ test('every job keeps its door', () => {
   // The Custom plan door went 2026-11-06 with the plan itself (owner: "from the app") — it must not come back.
   assert.doesNotMatch(ROWS, /subscription\/custom/);
   // 💳 2026-11-14 ("SIMPLER SUPPLIER PLANS"): the add-on cards folded into the plans; what is left to buy is a row each.
-  assert.match(ROWS, /title="Deep Search"[\s\S]*?href=\{routes\.vendorDashboard\.deepSearch\(\)\}/);
-  assert.match(ROWS, /title="Extra seats and branches"[\s\S]*?href="\/vendor-dashboard\/team"/);
+  // 🗂 19 Dec 2026 (the six-tile audit: Plan keeps only plan rows): both are FACTS under "What <plan> gives you" now —
+  // Deep Search's door is the Toolkit's Shop tools, seats and branches open from Settings › Team.
+  assert.match(ROWS, /<DatesRow data="plan-deep-search" title="Deep Search" line=\{deepSearch\.line\} \/>/);
+  assert.match(ROWS, /<DatesRow data="plan-extras" title="Extra seats and branches" line=\{extras\.line\} \/>/);
+  assert.doesNotMatch(ROWS, /deepSearch\(\)|\/vendor-dashboard\/team/, 'Plan opens Deep Search or Team again');
   // 🔎 2026-11-22 ("DEEP SEARCH IS RETIRED" + "1 RUN A MONTH"): the row says what the paid plans include — never a price.
   assert.match(PAGE, /fetchDeepSearchRunsPerMonth\(createAdminClient\(\)\)/);
   assert.doesNotMatch(PAGE, /'deep_search_about_you'/, 'the Plans page prices Deep Search again');

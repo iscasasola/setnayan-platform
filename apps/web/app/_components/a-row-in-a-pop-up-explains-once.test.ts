@@ -252,8 +252,10 @@ test('4b · rule 3 in the supplier dashboard: a row that cannot be used is not d
   assert.match(prints, /<FactPending k=\{badgeRead\.k\} \/>/, 'a failed read of the shop’s facts is no longer said');
   const gifts = read(SUP + 'shop/promote/_components/shop-gifts-section.tsx');
   assert.doesNotMatch(gifts, /can’t be set here yet/, '"Next event with us" is drawn while nothing can be set');
-  assert.match(gifts, /\{rewards && granted\?\.length !== 0 \? \(/, 'Badge rewards is drawn with none earned');
-  assert.match(gifts, /Couldn’t load — nothing is lost/, 'a failed read of the badge rewards is no longer said');
+  // 🏅 The badge rewards moved to Shop › Badges, their one home (19 Dec 2026) — the rule moved with them.
+  const rewards = read(SUP + 'shop/_components/badges/badge-rewards.tsx');
+  assert.match(rewards, /\{granted\?\.length !== 0 \? \(/, 'Badge rewards is drawn with none earned');
+  assert.match(rewards, /Couldn’t load — nothing is lost/, 'a failed read of the badge rewards is no longer said');
   assert.doesNotMatch(read(SUP + 'collections/_components/portfolio-settings.tsx'), /Not on sale yet/, 'Storage plans is drawn while none is on sale');
   const photos = read(SUP + 'shop/_components/photo-menus.tsx');
   assert.match(photos, /if \(!url\) return null;/, '"See cover photo" is drawn with no cover');

@@ -26,7 +26,6 @@ import {
   installedQrs,
   isBuiltInQr,
   isBuiltInWidget,
-  isNewGraph,
   isWidgetShelf,
   qrWords,
   shelfItems,
@@ -42,7 +41,6 @@ import {
   type ToolkitListFacts,
   type ToolkitShelf,
   STORE_GRAPHS,
-  followedBadges,
   shopBadgesShown,
   goalWords,
   graphStatus,
@@ -103,7 +101,8 @@ import type { CardKey } from '@/app/vendor-dashboard/performance/_components/ana
 import { MY_QR_WORDS, PROMOTE_QR_MODES, supplierQrHref, type PromoteQrMode } from '@/lib/supplier-qr-codes';
 import { BadgeArt } from '@/app/vendor-dashboard/shop/_components/shop-badge-row';
 import type { StoreData } from './store-data';
-import { GraphArt, GraphShelfRow, HeroPill, OnPage, QrArt, StoreBadgeTile, StoreGraphTile, StoreHeroCard, StoreQrTile, StoreShelfRow, StoreToolTile, TagChips, ToolArt, ToolShelfRow, ToolVideo, php, toolOpenHref, toolShowTags } from './store-views';
+import { SHOP_TOOLS_ANCHOR } from '@/app/vendor-dashboard/shop/shop-tool-shelves';
+import { GraphShelfRow, HeroPill, OnPage, QrArt, StoreDoorRow, StoreHeroCard, StoreShelfRow, StoreToolTile, TagChips, ToolArt, ToolShelfRow, ToolVideo, php, toolOpenHref, toolShowTags } from './store-views';
 import { MakerCardChange, MakerKeepIt, StoreChips, StoreInstalledSwitch, StoreOp, StoreThumb } from './store-client';
 import { WidgetGuideSteps } from './widget-guide';
 import { WIDGET_GUIDES } from '@/lib/supplier-store-guides';
@@ -129,9 +128,12 @@ import { TemplatePlanEditor, TemplateRemove } from './template-client';
  * once (`loadStore`) and hands its facts here; the supplier lab mounts the same screens on fixtures. No reads in this
  * file. 🔒 shop/store/the-store-is-the-drawing.test.ts
  *
- *   StoreFront        v19 frame 1 — chips (All · Widgets · QR designs · Graphs · Badges), the Installed switch, the
- *                     featured cards, then every shelf of the ONE Toolkit list that holds a real item, each with
- *                     "See all N" (the three Forms shelves hold none today, so they are not drawn).
+ *   StoreFront        v19 frame 1 — chips (All · Widgets · Templates · Shop tools), the Installed switch, the
+ *                     featured card, then every TOOL shelf of the ONE Toolkit list that holds a real item, each with
+ *                     "See all N" (the three Forms shelves hold none today, so they are not drawn), then Shop tools.
+ *                     🧰 TOOLS ONLY (19 Dec 2026, the six-tile audit: each tile holds one kind of thing): graphs are
+ *                     Business's, QR designs Promote's, badges the Badges tile's — their shelves, chips and the
+ *                     featured graph are not drawn here; each shelf's page is reached from its own tile.
  *   StoreShelfScreen  F6 Tools (tag chips; "For you" · "Yours" · "More tools", each tool with its supplier-type tags) ·
  *                     F12 Graphs ("On your Analytics", ✓ On your page; then the groups with Get) · F15 Badges ("On your
  *                     Shop", any number; "More badges" with Add; Verified ✓ Earned). Order lives on the Shop's Edit.
@@ -172,18 +174,28 @@ const KIND_CHIPS: readonly { key: string; label: string; shelves: readonly Toolk
   { key: 'k-widget', label: 'Widgets', shelves: ['chat', 'present', 'hub', 'shop_page'] },
   // 🧩 "Forms" reads "Templates" (Toolkit templates drawing): payment plans and availability are not forms.
   { key: 'k-template', label: 'Templates', shelves: ['chat_forms', 'card_forms', 'payment_plans', 'availability'] },
-  { key: 'k-qr', label: 'QR designs', shelves: ['qr'] },
-  { key: 'k-graph', label: 'Graphs', shelves: ['graphs'] },
-  { key: 'k-badge', label: 'Badges', shelves: ['badges'] },
 ];
+
+/**
+ * 🧰 THE SHELVES THAT LIVE ON ANOTHER TILE (19 Dec 2026 — the six-tile audit, owner-approved for after 18 Dec: "each
+ * tile should hold one kind of thing"). The Toolkit keeps tools; these three shelves of the one Toolkit list are drawn
+ * by the tile that owns their kind: Business (graphs), Promote (QR designs), Badges (badges). Their pages keep their
+ * addresses, so a link already sent still lands. 🔒 shop/each-shop-tile-holds-one-kind.test.ts
+ */
+export const SHELF_HOME_TILE = { graphs: 'Business', qr: 'Promote', badges: 'Badges' } as const satisfies Partial<Record<ToolkitShelf, string>>;
+const livesOnAnotherTile = (sh: ToolkitShelf): boolean => sh in SHELF_HOME_TILE;
+/** The chip that shows the Shop tools alone. */
+const SHOP_TOOLS_CHIP = { key: 'k-shop-tool', label: 'Shop tools' } as const;
 
 /** v19 frame 1 · the Toolkit front. */
 export function StoreFront({ d }: { d: StoreData }) {
   const tools = storeToolRows(d.tools);
-  // 🏅 The Badges shelf is not drawn here (15 Dec 2026): its "See all" opened a page that only forwards to the Shop's
-  // Badges tile — badges have ONE home. `visibleShelves` still lists it; the front leaves it (and its chip) out.
-  const items = toolkitItems(listFacts(d));
-  const shelves = visibleShelves(items).filter((sh): boolean => sh !== 'badges');
+  // 🧰 Tools only (19 Dec 2026): the Graphs, QR designs and Badges shelves are not drawn here — each is its own tile's
+  // (`SHELF_HOME_TILE`). `visibleShelves` still lists them (the one Toolkit list, /for-suppliers' count); the front
+  // leaves them, their chips and their items out — and counts only what it draws.
+  const items = toolkitItems(listFacts(d)).filter((i) => i.kind === 'widget' || i.kind === 'template');
+  const shelves = visibleShelves(items).filter((sh): boolean => !livesOnAnotherTile(sh));
+  const shopTools = (d.shopTools ?? []).filter((g) => g.tools.length > 0);
   // 🔢 The live count (owner 5ae3fbb2), from the one Toolkit list, split Included · With a plan (Toolkit templates
   //    drawing frame 0: "71 included · 8 with a plan"). In the dashboard a shop counts only what it is shown.
   const countWords = includedSplitWords(items);
@@ -194,14 +206,14 @@ export function StoreFront({ d }: { d: StoreData }) {
       <ToolPin
         route="/vendor-dashboard/shop/store"
         title="Toolkit"
-        sub={<span data-store-sub="">{countWords ? <span data-toolkit-count="">{countWords}</span> : 'Widgets, QR designs, graphs and badges for your shop.'}</span>}
+        sub={<span data-store-sub="">{countWords ? <span data-toolkit-count="">{countWords}</span> : 'Widgets, templates and tools for your shop.'}</span>}
       />
       {d.layout === null ? <ToolFail title="Couldn’t load your Shop’s rows" line="What is yours may show as not yet. Nothing was changed." retryHref={routes.vendorDashboard.shop.store.index()} /> : null}
       {d.tools.cards === null ? <ToolFail title={CARDS_UNREAD_WORDS} line="Every widget is shown for now. Nothing was changed." retryHref={routes.vendorDashboard.shop.store.index()} data="store-cards" /> : null}
 
       <div className="flex items-center gap-2" data-store-front-tools="">
         <div className="min-w-0 flex-1">
-          <StoreChips label="Show" chips={[{ key: 'all', label: 'All' }, ...KIND_CHIPS.filter((c) => c.shelves.some((x) => shelves.includes(x))).map(({ key, label }) => ({ key, label }))]} />
+          <StoreChips label="Show" chips={[{ key: 'all', label: 'All' }, ...KIND_CHIPS.filter((c) => c.shelves.some((x) => shelves.includes(x))).map(({ key, label }) => ({ key, label })), ...(shopTools.length > 0 ? [SHOP_TOOLS_CHIP] : [])]} />
         </div>
         <StoreInstalledSwitch label={INSTALLED_WORD} />
       </div>
@@ -213,7 +225,7 @@ export function StoreFront({ d }: { d: StoreData }) {
         <ChevronRight aria-hidden className="h-4 w-4 text-[color:var(--m-slate-2)]" strokeWidth={2} />
       </Link>
 
-      <StoreHeroes d={d} tools={tools} />
+      <StoreHeroes tools={tools} />
 
       {/* 🧩 Two shelves (Toolkit templates drawing frame 0; owner "Prices only on plan-only tools"): Included says
           "Free with every shop." once and no tile carries a price; With a plan holds the only priced items. */}
@@ -241,8 +253,28 @@ export function StoreFront({ d }: { d: StoreData }) {
           </div>
         </section>
       ) : null}
-      {/* A refused badge read lists no badge, so the shelf is not drawn — said, never an empty shelf. */}
-      {d.badges ? null : <ToolFail title="Couldn’t load your badges" retryHref={routes.vendorDashboard.shop.store.index()} data="store-badges" />}
+      {/* 🧰 SHOP TOOLS — the shop's own tool pages, moved from Settings › More tools (19 Dec 2026): the same shelves, the
+          same gates, each row the whole door. Search and the "Shop tools" chip narrow them like every other row. */}
+      {shopTools.length > 0 ? (
+        <section id={SHOP_TOOLS_ANCHOR} className="mt-[18px] scroll-mt-24" data-store-shop-tools="">
+          <h2 className="hc-k2">Shop tools</h2>
+          <p className="text-sn-base text-[color:var(--m-slate-2)]">Pages that run your shop. Free with every shop.</p>
+          <div className="tab:grid tab:grid-cols-2 tab:gap-x-4 lg:grid-cols-3">
+            {shopTools.map((g) => (
+              <div key={g.key} className="mt-3" data-store-block="" data-store-shop-tools-shelf={g.key}>
+                <h3 className="text-sn-sm font-semibold text-[color:var(--m-slate-2)]">{g.label}</h3>
+                <div className="mt-1" data-store-list="">
+                  <TemplateRows label={g.label}>
+                    {g.tools.map((t) => (
+                      <StoreDoorRow key={t.href} href={t.href} title={t.label} line={t.sub} show={SHOP_TOOLS_CHIP.key} />
+                    ))}
+                  </TemplateRows>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
       <p hidden data-store-none="" className="py-6 text-center text-sn-lg text-[color:var(--m-slate-2)]">
         Nothing in the Toolkit matches that.
       </p>
@@ -254,39 +286,23 @@ export function StoreFront({ d }: { d: StoreData }) {
   );
 }
 
-/** The featured cards: a "New · Recommended" graph not yet installed, and a paid widget for the shop's own services. */
-function StoreHeroes({ d, tools }: { d: StoreData; tools: readonly StoreToolRow[] }) {
-  const graph = CARD_ORDER.find((k) => isNewGraph(k) && graphStatus(k, d.on, d.unlocks, d.badges).kind === 'off') ?? null;
+/** The featured card: a paid widget for the shop's own services. (The "New · Recommended" graph is Business's — 19 Dec 2026.) */
+function StoreHeroes({ tools }: { tools: readonly StoreToolRow[] }) {
   const widget = tools.find((r) => isPaidStoreTool(r.tool.key) && r.forYou && !r.installed && (r.act.kind === 'buy' || r.act.kind === 'install')) ?? null;
-  if (!graph && !widget) return null;
+  if (!widget) return null;
   return (
     <section className="mt-3" data-store-block="" data-store-heroes="">
       <ul className="grid gap-2 sm:grid-cols-2" data-store-list="">
-        {graph ? (
-          <StoreHeroCard
-            eyebrow="New · Recommended"
-            title={STORE_GRAPHS[graph].title}
-            line={STORE_GRAPHS[graph].asks}
-            href={routes.vendorDashboard.shop.store.item('graphs', graph)}
-            art={<GraphArt />}
-            pill={<HeroPill>{INSTALL_WORD}</HeroPill>}
-            show="k-graph"
-            data={`graph:${graph}`}
-          />
-        ) : null}
-        {widget ? (
-          <StoreHeroCard
-            eyebrow="For your services"
-            title={widget.tool.title}
-            line={widget.tool.line}
-            href={routes.vendorDashboard.shop.store.item('tools', widget.tool.key)}
-            art={<ToolArt toolKey={widget.tool.key} />}
-            pill={<HeroPill>{widget.act.kind === 'buy' ? buyPressWords(widget.act, php) : INSTALL_WORD}</HeroPill>}
-            show={toolShowTags(widget)}
-            data={`tool:${widget.tool.key}`}
-            wide={graph !== null}
-          />
-        ) : null}
+        <StoreHeroCard
+          eyebrow="For your services"
+          title={widget.tool.title}
+          line={widget.tool.line}
+          href={routes.vendorDashboard.shop.store.item('tools', widget.tool.key)}
+          art={<ToolArt toolKey={widget.tool.key} />}
+          pill={<HeroPill>{widget.act.kind === 'buy' ? buyPressWords(widget.act, php) : INSTALL_WORD}</HeroPill>}
+          show={toolShowTags(widget)}
+          data={`tool:${widget.tool.key}`}
+        />
       </ul>
     </section>
   );
@@ -316,37 +332,7 @@ function FrontShelf({ shelf, d, tools, count }: { shelf: ToolkitShelf; d: StoreD
       </StoreShelfRow>
     );
   }
-  if (shelf === 'qr') {
-    const on = installedQrs(d.layout);
-    return (
-      <StoreShelfRow title={SHELF_TITLE.qr} count={count} href={routes.vendorDashboard.shop.store.shelf('qr')} data="qr">
-        {PROMOTE_QR_MODES.map((k) => (
-          <StoreQrTile key={k} k={k} installed={on.includes(k)} builtIn={isBuiltInQr(k)} />
-        ))}
-      </StoreShelfRow>
-    );
-  }
-  if (shelf === 'graphs') {
-    const graphs = [...d.on, ...CARD_ORDER.filter((k) => !d.on.includes(k))];
-    return (
-      <StoreShelfRow title={SHELF_TITLE.graphs} count={count} href={routes.vendorDashboard.shop.store.shelf('graphs')} data="graphs">
-        {graphs.map((k) => (
-          <StoreGraphTile key={k} k={k} status={graphStatus(k, d.on, d.unlocks, d.badges)} />
-        ))}
-      </StoreShelfRow>
-    );
-  }
-  if (shelf === 'badges') {
-    if (!d.badges) return <ToolFail title="Couldn’t load your badges" retryHref={routes.vendorDashboard.shop.store.index()} data="store-badges" />;
-    const yours = followedBadges(d.layout?.badges ?? null, d.badges).keys;
-    return (
-      <StoreShelfRow title={SHELF_TITLE.badges} count={count} href={routes.vendorDashboard.shop.store.shelf('badges')} data="badges">
-        {d.badges.map((t) => (
-          <StoreBadgeTile key={t.key} tile={t} following={t.key !== 'verified' && yours.includes(t.key)} />
-        ))}
-      </StoreShelfRow>
-    );
-  }
+  // 🧰 Graphs, QR designs and Badges are not the Toolkit's to draw (`SHELF_HOME_TILE`): Business, Promote and Badges do.
   // A Forms shelf: never drawn while it holds no item (`visibleShelves`).
   return null;
 }
@@ -355,7 +341,8 @@ function FrontShelf({ shelf, d, tools, count }: { shelf: ToolkitShelf; d: StoreD
 export function StoreShelfScreen({ shelf, d }: { shelf: StoreShelf; d: StoreData }) {
   return (
     <>
-      <ToolPin route="/vendor-dashboard/shop/store/[shelf]" title={SHELF_TITLE[shelf]} sub={<span data-store-sub="">{subLine(shelf, d)}</span>} />
+      {/* A shelf that lives on another tile (Graphs → Business, QR designs → Promote) goes back where it was opened. */}
+      <ToolPin route="/vendor-dashboard/shop/store/[shelf]" inPlace={shelf in SHELF_HOME_TILE} title={SHELF_TITLE[shelf]} sub={<span data-store-sub="">{subLine(shelf, d)}</span>} />
       {d.layout === null ? <ToolFail title="Couldn’t load your Shop’s rows" line="Nothing was changed. Try again in a moment." retryHref={routes.vendorDashboard.shop.store.shelf(shelf)} /> : null}
       {shelf === 'tools' ? (
         <ToolsShelf d={d} />
@@ -1265,7 +1252,7 @@ function QrItem({ d, qrKey }: { d: StoreData; qrKey: PromoteQrMode }) {
     );
   return (
     <>
-      <ToolPin route="/vendor-dashboard/shop/store/[shelf]/[item]" title={w.name} sub={<ItemSub line={w.line} d={d} />} />
+      <ToolPin route="/vendor-dashboard/shop/store/[shelf]/[item]" inPlace title={w.name} sub={<ItemSub line={w.line} d={d} />} />
       <BackToShelf shelf="qr" />
       <Card data="qr-head">
         <div className="flex items-start gap-3">
@@ -1356,7 +1343,7 @@ function GraphItem({ d, graphKey }: { d: StoreData; graphKey: string }) {
     );
   return (
     <>
-      <ToolPin route="/vendor-dashboard/shop/store/[shelf]/[item]" title={g.title} sub={<ItemSub line={g.asks} d={d} />} />
+      <ToolPin route="/vendor-dashboard/shop/store/[shelf]/[item]" inPlace title={g.title} sub={<ItemSub line={g.asks} d={d} />} />
       <BackToShelf shelf="graphs" />
       <ToolSection label="What it shows" data="store-shows">
         <Card>

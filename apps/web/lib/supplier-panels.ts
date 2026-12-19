@@ -198,6 +198,16 @@ export function supplierPanelIsShopFullScreen(key: SupplierPanelKey): boolean {
   return SUPPLIER_PANELS[key].kind === 'rise' && tiles.some((tile) => key === tile || key.startsWith(`${tile}/`));
 }
 
+/**
+ * 🧰 The name a panel's head wears (pure). A Toolkit shelf that lives on another tile (19 Dec 2026, the six-tile audit:
+ * graphs are Business's, QR designs Promote's) is named for THAT tile — "Graphs" over "Business", never over "Toolkit".
+ */
+const SHELF_PANEL_TITLE: Readonly<Record<string, string>> = { graphs: 'Business', qr: 'Promote' };
+export function supplierPanelTitle(key: SupplierPanelKey, params: Readonly<Record<string, string>> = {}): string {
+  const shelf = key === 'shop/store/[shelf]' || key === 'shop/store/[shelf]/[item]' ? params.shelf : undefined;
+  return (shelf && SHELF_PANEL_TITLE[shelf]) || SUPPLIER_PANELS[key].title;
+}
+
 /** Whether this panel is a page one step INSIDE a full-screen tile (a Toolkit shelf, a widget's page): its head wears the
  *  page's own name and ‹ in ✕'s place (pure). */
 export function supplierPanelStepsIn(key: SupplierPanelKey): boolean {

@@ -25,7 +25,6 @@ import { stripComments } from '@/lib/strip-comments';
 import { POLICY_LINKS, REQUIRED_POLICY_HREFS } from '@/lib/policy-links';
 import { isStoreShellWebOnlyPath, storeShellHidesHref } from '@/lib/store-shell';
 import { SettingsView } from '@/app/vendor-dashboard/settings/settings-view';
-import { settingsMoreTools } from '@/app/vendor-dashboard/settings/settings-rows';
 
 // tsx compiles components with the classic JSX runtime (tsconfig keeps JSX as `preserve` for Next).
 (globalThis as { React?: unknown }).React = React;
@@ -115,11 +114,10 @@ test('supplier Settings, rendered, carries every policy and the Account row — 
   // Settings' pinned ‹ returns in place (final check B18), which asks for the app router: a stub one is mounted.
   const { AppRouterContext } = await import('next/dist/shared/lib/app-router-context.shared-runtime');
   const ROUTER = { back() {}, forward() {}, refresh() {}, push() {}, replace() {}, prefetch() {} };
-  const tools = settingsMoreTools({ hasMoodboardLibraryAccess: false, hasMusicRepertoireAccess: false, storeShell: false });
   for (const manager of [true, false]) {
     for (const storeShell of [false, true]) {
       const html = renderToStaticMarkup(
-        createElement(AppRouterContext.Provider, { value: ROUTER as never }, createElement(SettingsView, { unread: 0, manager, payout: 'unreadable', tools })),
+        createElement(AppRouterContext.Provider, { value: ROUTER as never }, createElement(SettingsView, { unread: 0, manager, payout: 'unreadable' })),
       );
       const who = `${manager ? 'owner' : 'team member'}${storeShell ? ' · app' : ' · web'}`;
       for (const h of REQUIRED_POLICY_HREFS) {

@@ -1,34 +1,13 @@
 /**
- * Settings › More tools and Help — pure data (simpler supplier dashboard step 6; prototype SCREENS.settings "More
- * tools · 15" and SCREENS.help).
+ * Settings › Help — pure data (simpler supplier dashboard step 6; prototype SCREENS.help).
  *
- * MORE TOOLS IS THE SHOP'S OWN SHELVES, NOT A SECOND LIST. It reads `shopToolShelves` (the same grant gates: the
- * Moodboard library only with access, Repertoire only for music trades), drops "Team & Setnayan" (Helpers is its own
- * Settings row), and adds the two small pages the prototype lists that the shelves did not: Manpower and Deep Search
- * (web only — the store shell refuses it, lib/store-shell.ts). A new tool added to the shelves appears here with no
- * edit. Held by `app/vendor-dashboard/settings/settings-is-one-list.test.ts`.
+ * ✂ MORE TOOLS LEFT SETTINGS (19 Dec 2026 — the six-tile audit: Settings keeps settings; its ~12 real tools belong in
+ * the Toolkit). The list is `toolkitShopTools` in `shop/shop-tool-shelves.ts` now, drawn on the Toolkit front as "Shop
+ * tools". Held by `app/vendor-dashboard/settings/settings-is-one-list.test.ts`.
  */
-import { shopToolShelves, type ShopTool, type ShopToolShelf } from '../shop/shop-tool-shelves';
 import { FEE_SCOPE } from '@/lib/booking-fee-who-words';
 
 export const SETTINGS_HELP_HREF = '/vendor-dashboard/help';
-
-const TEAM_HREF = '/vendor-dashboard/team';
-// ✂ MANPOWER left More tools (owner 2026-11-09, Build 3 Lane E: "Remove manpower gigs lets not deal with this first" —
-// no door anywhere for now). `/vendor-dashboard/manpower` and its data are untouched.
-const DEEP_SEARCH: ShopTool = { href: '/vendor-dashboard/deep-search', label: 'Deep Search', sub: 'We read the web about your business and fill your details.' };
-
-export function settingsMoreTools(opts: {
-  hasMoodboardLibraryAccess: boolean;
-  hasMusicRepertoireAccess: boolean;
-  storeShell: boolean;
-}): ShopToolShelf[] {
-  return shopToolShelves(opts.hasMoodboardLibraryAccess, opts.hasMusicRepertoireAccess).map((shelf) => {
-    const tools = shelf.tools.filter((t) => t.href !== TEAM_HREF);
-    if (shelf.key === 'protection') return { ...shelf, tools: opts.storeShell ? tools : [...tools, DEEP_SEARCH] };
-    return { ...shelf, tools };
-  });
-}
 
 /** Help — five doors, each to a page that exists. */
 export const SUPPLIER_HELP_ROWS: readonly { key: string; title: string; line: string; href: string }[] = [

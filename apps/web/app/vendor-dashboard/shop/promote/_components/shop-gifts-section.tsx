@@ -1,17 +1,17 @@
 'use client';
 
 import { useActionState, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Award, ShoppingBag, Ticket } from 'lucide-react';
+import Link from 'next/link';
+import { ChevronRight, ShoppingBag } from 'lucide-react';
+import { routes } from '@/lib/routes';
 import { Sheet } from '@/app/_components/sheet';
 import { Counter } from '@/app/_components/counter';
-import { Fold } from '@/app/_components/fold';
 import { InfoTip } from '@/app/_components/info-tip';
 import { ActionButton } from '@/components/action-button';
 import { useToast } from '@/app/_components/toast/toast-provider';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { PaymentsPausedNote } from '@/app/vendor-dashboard/_components/payments-paused-note';
 import { SupplierSubmit } from '@/app/vendor-dashboard/_components/supplier-submit';
-import { DatesRow } from '@/app/vendor-dashboard/customers/_components/dates-row';
 import { formatCount } from '@/lib/format-number';
 import { formatPhp } from '@/lib/php';
 import type { OpenRail } from '@/lib/payment-channels';
@@ -40,15 +40,6 @@ import { GiftReturnBanner } from './gift-return-banner';
 import { useSearchParams } from 'next/navigation';
 import { GiftTicketArt } from './gift-ticket-art';
 import { GIFT_PAYMENT_SENT, bundleShape } from './gift-store-copy';
-import {
-  FREE_FEE_SUBLINE,
-  FREE_FEE_TITLE,
-  freeFeeSummary,
-  rewardSourceWords,
-  rewardWords,
-  type GrantedReward,
-  type RewardNames,
-} from '@/lib/badge-rewards';
 import {
   buyVendorPapicPortfolioPack,
   type BuyVendorPapicPortfolioPackState,
@@ -100,22 +91,18 @@ export type ShopGiftsSectionData = {
    */
   appleGifts?: boolean;
   /**
-   * 🏅 Badge rewards (owner 2026-11-05) — what each badge gave, kept in this same stock and marked "Badge reward", plus
-   * the free booking fee. Absent ⇒ the section reads as before. `granted: null` ⇒ could not be read (never "none").
+   * 🏅 Badge rewards (owner 2026-11-05) — how much of this stock a badge gave (a ticket's "🏅 N badge reward"). What
+   * each badge gave and the free booking fee live on Shop › Badges (19 Dec 2026). Absent ⇒ no 🏅 and no link.
    */
   rewards?: {
     /** What is left of each kind's badge-reward stock (`rewardFreeByKind`). Null ⇒ unread. */
     left: FreeByKind | null;
-    granted: GrantedReward[] | null;
-    names: RewardNames;
   };
 };
 
 const IDLE: BuyVendorPapicPortfolioPackState = { status: 'idle' };
 /** 💝 Every gift's Apple product — Apple's prices for the in-app store are read once, for all of them. */
 const APPLE_GIFT_IDS = IAP_SUPPLIER_GIFT_PRODUCTS.map((p) => p.productId);
-const icFee = <Ticket aria-hidden className="h-[18px] w-[18px] flex-none text-ink/55" strokeWidth={1.75} />;
-const icReward = <Award aria-hidden className="h-[18px] w-[18px] flex-none text-ink/55" strokeWidth={1.75} />;
 
 /** A plan's name when its catalogue row could not be read — the catalogue's own titles. */
 const UNLOCK_FALLBACK_TITLE: Readonly<Record<(typeof SHOP_GIFT_UNLOCK_KINDS)[number], string>> = {
@@ -165,13 +152,6 @@ const HISTORY_ICON = (
   </svg>
 );
 
-function day(iso: string): string {
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime())
-    ? ''
-    : d.toLocaleDateString('en-PH', { month: 'short', day: 'numeric', timeZone: 'Asia/Manila' });
-}
-
 /** How long the "Added to your order" toast stays (its fade-out starts at 2 s, gift-store.module.css). */
 const GIFT_TOAST_MS = 2400;
 
@@ -186,7 +166,7 @@ const GIFT_TOAST_MS = 2400;
  *   ticket ticket                                      two per row: the ticket, "N available", "M held on a quote",
  *   ticket ticket                                      "+N on the way" — tap one → its sheet (Add 1 · Add 10 + 1)
  *   [Buy more]                                         → the store (singles − n +, then 10 + 1 bundles; one order)
- *   Free booking fee · Next event with us · Badge rewards ▾ · the quiet line — unchanged from the shipped section
+ *   Badge rewards › Badges (one small link — they live on the Badges tile since 19 Dec 2026) · the quiet line
  *
  * ⟲ History is its own screen (‹ Your gifts): bought orders (Waiting for approval / In your gifts) and gifts given. It
  * replaces the old "Bought" fold and carries every row that fold had.
@@ -206,9 +186,6 @@ export function ShopGiftsSection({ data }: { data: ShopGiftsSectionData }) {
   // Apple purchase per line, Apple's price only (owner 2026-11-22; `apple-gift-cart.tsx`). Never the web's BDO order.
   const appleOffer = Boolean(data.appleGifts) && !data.canBuy && stock !== null;
   const rewards = data.rewards;
-  const granted = rewards?.granted ?? null;
-  const fee = granted ? freeFeeSummary(granted) : null;
-  const stockRewards = granted?.filter((g) => g.kind !== 'fee_waiver') ?? [];
 
   const [cart, setCart] = useState<GiftCart>({});
   const [view, setView] = useState<'store' | 'history' | null>(null);
@@ -292,9 +269,8 @@ export function ShopGiftsSection({ data }: { data: ShopGiftsSectionData }) {
     <section id="gifts" className="mt-8 scroll-mt-24" data-shop-gifts="" aria-labelledby={headingId}>
       <InfoTip label="Your gifts" labelAs="h2" labelClassName="sn-sec" labelId={headingId} align="start">
         Bought ahead, for your couples. Put them on a quote; they leave your stock only when that couple&rsquo;s first
-        payment clears, and land on their event. Never cashed out. Every badge you earn adds its reward here too, marked
-        Badge reward (🏅 on a ticket is how much of it is): it never expires and sits outside a booking&rsquo;s gift limit. A free booking fee is used by
-        itself on your next booking that would carry a fee.
+        payment clears, and land on their event. Never cashed out. Every badge you earn adds its reward here too (🏅 on a
+        ticket is how much of it is): it never expires and sits outside a booking&rsquo;s gift limit.
       </InfoTip>
 
       <GiftReturnBanner className="mt-2" />
@@ -399,64 +375,15 @@ export function ShopGiftsSection({ data }: { data: ShopGiftsSectionData }) {
           </p>
         ) : null}
 
+        {/* 🏅 BADGE REWARDS LIVE ON BADGES (19 Dec 2026 — the six-tile audit: one home). The free booking fee and the
+            "Badge rewards" list moved to Shop › Badges with their rows; this one small link is all that stays. A
+            ticket's "🏅 N badge reward" is the stock's own count and stays on the ticket. */}
         {rewards ? (
-          <div className="mt-3">
-            <DatesRow
-              data="shop-gifts-free-fee"
-              lead={icFee}
-              title={FREE_FEE_TITLE}
-              line={fee === null ? 'Couldn’t read your badge rewards right now' : FREE_FEE_SUBLINE}
-              strong={fee ? formatCount(fee.waiting) : null}
-            />
-          </div>
-        ) : null}
-
-        {/* 🎁 NEXT EVENT WITH US (prototype 6 Nov § 6, "one new row") is not drawn while nothing can be set (no offer
-            store, no claim on a later booking): a row that can't be used isn't shown until it can be (simpler pop-ups,
-            8 Dec 2026). */}
-
-        {/* No reward earned yet: the fold isn't drawn until there is one (simpler pop-ups, 8 Dec 2026). A failed read still says so. */}
-        {rewards && granted?.length !== 0 ? (
-          <div className="mt-3 border-t border-ink/10" data-plan-fold="gifts-badge-rewards">
-            <Fold
-              title="Badge rewards"
-              line={granted === null ? 'Couldn’t load — nothing is lost' : granted.length > 0 ? `${formatCount(granted.length)}` : 'None yet'}
-              data="shop-gifts-badge-rewards"
-            >
-              <div className="pb-3">
-                {granted === null ? (
-                  <p className="py-2 text-[13.5px] text-ink/70" role="status">
-                    Your badge rewards couldn&rsquo;t load. Reload to try again — nothing you earned has changed.
-                  </p>
-                ) : granted.length === 0 ? (
-                  <p className="py-2 text-[13.5px] text-ink/60">Each badge you earn adds a gift here for your next couples.</p>
-                ) : (
-                  <>
-                    {stockRewards.map((g) => (
-                      <DatesRow
-                        key={g.rewardId}
-                        data="shop-gifts-badge-reward-row"
-                        lead={icReward}
-                        title={rewardWords({ kind: g.kind, units: g.units }, rewards.names)}
-                        line={`${day(g.grantedAt)} · ${rewardSourceWords(g.key)}`}
-                        badge={{ tone: 'ok', word: 'Badge reward' }}
-                      />
-                    ))}
-                    {fee?.history.map((h) => (
-                      <DatesRow
-                        key={h.rewardId}
-                        data="shop-gifts-free-fee-row"
-                        lead={icFee}
-                        title={<span aria-label={h.sentence}>{h.title}</span>}
-                        line={h.line}
-                        badge={{ tone: h.state === 'waiting' ? 'ok' : 'quiet', word: h.state === 'used' ? 'Used' : h.state === 'revoked' ? 'Taken back' : 'Waiting' }}
-                      />
-                    ))}
-                  </>
-                )}
-              </div>
-            </Fold>
-          </div>
+          <Link href={routes.vendorDashboard.shop.badges() + '#rewards'} className="sn-press mt-3 inline-flex min-h-11 items-center gap-0.5 text-sn-base font-semibold text-[rgb(var(--color-link))]" data-shop-gifts-badge-rewards-link="">
+            Badge rewards
+            <ChevronRight aria-hidden className="h-4 w-4" strokeWidth={2} />
+            <span className="font-normal text-[color:var(--m-slate-2)]">Badges</span>
+          </Link>
         ) : null}
 
         <p className="mt-2 text-[13px] text-ink/55">

@@ -9,6 +9,8 @@
  * "Analytics", v13). Details and Gallery are the screens step 5 opened from Page (Your details · Your collections),
  * now named in the menu itself.
  */
+import { SHOP_TOOLS_HREF } from '../shop-tool-shelves';
+
 export type ShopSegment = 'details' | 'services' | 'page' | 'promote' | 'gallery' | 'insights' | 'templates' | 'tools';
 
 /**
@@ -73,7 +75,8 @@ export function oldShopDoor(sp: Record<string, string | string[] | undefined>): 
     for (const k of ['msg', 'error']) if (one(k)) qs.set(k, one(k));
     return `/vendor-dashboard/profile${qs.toString() ? `?${qs}` : ''}#pay`;
   }
-  if (open === 'tools') return '/vendor-dashboard/settings#more-tools';
+  // 🧰 More tools left Settings for the Toolkit (19 Dec 2026): its "Shop tools".
+  if (open === 'tools') return SHOP_TOOLS_HREF;
   // ⚙ The cover's settings sheet is the Settings tile now.
   if (one('gear')) return SHOP_TOOL_HREF.settings;
   const sheet = one('sheet');

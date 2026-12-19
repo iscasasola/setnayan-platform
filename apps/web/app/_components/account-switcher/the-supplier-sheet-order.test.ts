@@ -22,7 +22,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import React, { createElement } from 'react';
 import { stripComments } from '@/lib/strip-comments';
@@ -167,4 +167,16 @@ test('the couple sheet is unchanged: no You are in card, the quiet "Sign out of 
   assert.match(html, /data-sheet-tile="help"[^>]* href="\/help"/, 'the couple’s Help tile opens the help centre');
   const supplier = await sheet('shop');
   assert.match(supplier, /data-sheet-tile="help"[^>]* href="\/help\?for=shop"/, 'the supplier’s Help tile opens supplier help — the ask-first Help with the shop’s coverage (owner 13 Nov 2026, "Help coverage = active account")');
+});
+
+test('Video guides: the supplier sheet links the static help kit; the couple sheet does not', async () => {
+  const supplier = await sheet('shop');
+  assert.match(supplier, /data-sheet-row="video-guides"[^>]* href="\/help\/index\.html"|href="\/help\/index\.html"[^>]* data-sheet-row="video-guides"/, 'the supplier sheet lost the Video guides row');
+  const billing = supplier.indexOf('data-sheet-row="billing"');
+  const guides = supplier.indexOf('data-sheet-row="video-guides"');
+  const tiles = supplier.indexOf('data-sheet-tiles');
+  assert.ok(billing >= 0 && billing < guides && guides < tiles, 'Video guides sits under Billing & receipts, above the tiles');
+  assert.ok(existsSync(join(WEB, 'public', 'help', 'index.html')), 'the row points at public/help/index.html, which must exist');
+  const couple = await sheet('events');
+  assert.doesNotMatch(couple, /data-sheet-row="video-guides"/, 'the couple sheet shows Video guides — the kit is for shops');
 });

@@ -88,7 +88,7 @@ test('/recap before the day: the page says plainly the story opens after it', ()
   assert.match(read('app/[slug]/page.tsx'), /storyAsked: search\.story === STORY_LATER,/);
   const body = read('app/[slug]/_components/site-body.tsx');
   assert.match(body, /\{storyAsked && plan\.body !== 'editorial' && !isEditorCanvas \? \(\s*<p role="status" data-story-later="">?/, 'the line is not gated to "before the story"');
-  assert.match(body, /\{STORY_LATER_WORDS\}/);
+  assert.match(body, /\{storyLaterWords\(storyDayOver\)\}/);
 });
 
 /* ── THE RE-WALK OF /rosa-ben/recap AFTER #7628 (controller, 2026-11-13): four rows only partly fixed. ── */

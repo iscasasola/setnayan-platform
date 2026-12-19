@@ -14,6 +14,19 @@ export const STORY_LATER = 'later';
 /** The one plain line, drawn until the story is the page. */
 export const STORY_LATER_WORDS = 'The story of the day opens here after the day.';
 
+/**
+ * 📖 THE SAME LINE, ONCE THE DAY IS BEHIND US (post-wedding walk, 19 Dec 2026 — owner: *"start the post-wedding
+ * walkthrough first"*). The day after the first real wedding its page was still held on the Invitation (the couple's
+ * own "Pick what shows" pin), and `/{slug}/recap` told a guest the story "opens here after the day" — a day after the
+ * day. The promise had expired; the plain truth is that the story is not out yet.
+ */
+export const STORY_NOT_OUT_WORDS = 'The story of the day is not out yet.';
+
+/** The one line for a visitor who asked for the story while the page is not the story. `dayOver` = The Day has closed. */
+export function storyLaterWords(dayOver: boolean): string {
+  return dayOver ? STORY_NOT_OUT_WORDS : STORY_LATER_WORDS;
+}
+
 /** Where `/{slug}/recap` sends a visitor. */
 export function recapHref(slug: string): string {
   return `/${encodeURIComponent(slug)}?story=${STORY_LATER}`;

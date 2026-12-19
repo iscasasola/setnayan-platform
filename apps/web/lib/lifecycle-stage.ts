@@ -164,3 +164,25 @@ export function manualLaunchPhase(
     ? manualPhase
     : null;
 }
+
+/**
+ * 📌 A PIN FROM BEFORE THE DAY, STILL HELD AFTER IT (post-wedding walk, 19 Dec 2026 — owner: *"start the post-wedding
+ * walkthrough first"*).
+ *
+ * The pin wins "until the couple switches back to automatic" — that ruling stands and this changes nothing a guest
+ * sees. But the morning after the first real wedding its page still read "You are invited", with the reply door and
+ * the pre-day cover, because the couple had pinned the Invitation in the run-up and nothing on their own After page
+ * said so. This names that state so the After page can say it and offer the way back ("Pick what shows").
+ *
+ * Returns the pinned pre-day stage, or null: no pin, a pin on Post Event (`editorial`), or the day is not over.
+ * `dayOver` is the caller's own one-clock answer (the dashboard's menu phase `after`) — never re-derived here.
+ */
+export function pinHeldAfterTheDay(
+  launchMode: string | null | undefined,
+  manualPhase: string | null | undefined,
+  dayOver: boolean,
+): Exclude<LifecyclePhase, 'editorial'> | null {
+  if (!dayOver) return null;
+  const pinned = manualLaunchPhase(launchMode, manualPhase);
+  return pinned === null || pinned === 'editorial' ? null : pinned;
+}

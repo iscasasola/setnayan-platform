@@ -1849,6 +1849,8 @@ async function invitationBody({
     dayOfPhase,
     hostCameraOpen,
     storyAsked: search.story === STORY_LATER,
+    // 📖 The Day's own closing instant (the one clock) — after it, the line says the story is not out yet.
+    storyDayOver: event.event_date ? morningAfterInstantMs(event.event_date, venueTz, event.event_end_date ?? null) <= Date.now() : false,
     phasesEnabled,
     lifecyclePhase,
     replyWindow: repliesNow,

@@ -3,6 +3,7 @@ import { ChevronRight, Users, Compass, Sparkles, Newspaper, Images } from 'lucid
 import { ActionButton } from '@/components/action-button';
 import type { AfterSummary } from '@/lib/after-summary';
 import { formatCount } from '@/lib/format-number';
+import type { LifecyclePhase } from '@/lib/lifecycle-stage';
 
 /**
  * finished-event-summary.tsx — what the Overview says once the day is over.
@@ -56,6 +57,21 @@ type Props = {
    * the app — it landed on Home. Held by `app/the-app-names-no-paid-service.test.ts`.
    */
   storeShell?: boolean;
+  /**
+   * 📌 The pre-day stage the couple PINNED and still holds after the day (`pinHeldAfterTheDay`) — guests are still
+   * shown it, not the story. Null/absent: nothing pinned, or Post Event is. Post-wedding walk, 19 Dec 2026.
+   */
+  guestsStillSee?: Exclude<LifecyclePhase, 'editorial'> | null;
+  /** The door beside that notice — the page hands in the shipped "Pick what shows" button (`HubPickButton`), so this
+   *  file stays free of its server action and can be drawn by a unit test. */
+  pinDoor?: React.ReactNode;
+};
+
+/** The pinned stage in the Event Hub's own words ("Pick what shows": Save the Date · Invitation · The Day · Post Event). */
+const STILL_SEE_WORDS: Record<Exclude<LifecyclePhase, 'editorial'>, string> = {
+  save_the_date: 'your Save the Date',
+  rsvp: 'your Invitation',
+  event: 'The Day page',
 };
 
 /** A figure, or nothing at all when it was never measured. */
@@ -78,7 +94,10 @@ function Card({
   children,
   cta,
   tour,
+  newTab = false,
 }: {
+  /** Opens beside the dashboard, never over it (the public page). */
+  newTab?: boolean;
   href: string;
   Icon: typeof Users;
   title: string;
@@ -89,7 +108,12 @@ function Card({
 }) {
   return (
     <li>
-      <Link href={href} className="sn-press flex min-h-14 items-center gap-3 py-2.5 text-left" data-tour={tour}>
+      <Link
+        href={href}
+        className="sn-press flex min-h-14 items-center gap-3 py-2.5 text-left"
+        data-tour={tour}
+        {...(newTab ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+      >
         <Icon aria-hidden className="h-4 w-4 flex-none text-terracotta" strokeWidth={1.75} />
         <span className="min-w-0 flex-1">
           <span className="block text-[13px] font-semibold uppercase tracking-[0.06em] text-ink/70">{title}</span>
@@ -102,7 +126,7 @@ function Card({
   );
 }
 
-export function FinishedEventSummary({ eventId, noun, dateLabel, slug, summary, storeShell = false }: Props) {
+export function FinishedEventSummary({ eventId, noun, dateLabel, slug, summary, storeShell = false, guestsStillSee = null, pinDoor = null }: Props) {
   const base = `/dashboard/${eventId}`;
 
   const editorialLine =
@@ -119,6 +143,19 @@ export function FinishedEventSummary({ eventId, noun, dateLabel, slug, summary, 
       <h2 className="text-[17px] font-semibold text-ink">
         {dateLabel ? `That's a wrap — ${dateLabel}` : "That's a wrap"}
       </h2>
+
+      {/* 📌 THE PAGE IS STILL HELD ON A PRE-DAY STAGE (post-wedding walk, 19 Dec 2026). The pin is the couple's and it
+          stands; this only SAYS it, beside the shipped door that changes it. Without it the day-after page read "You
+          are invited" to every guest and nothing here told the couple why. */}
+      {guestsStillSee ? (
+        <div role="status" data-after-pin={guestsStillSee} className="sn-tile space-y-2">
+          <p className="text-sm text-ink">
+            <span className="font-semibold">Guests still see {STILL_SEE_WORDS[guestsStillSee]}.</span>{' '}
+            You picked it before the day, so your page has not moved on. Pick Post Event, or Automatic, to show what comes after.
+          </p>
+          {pinDoor}
+        </div>
+      ) : null}
 
       {/* THE EDITORIAL MAKER — the owner asked how to reach it, and until now
           the answer on a laptop was "through the Suite, through the website
@@ -149,14 +186,16 @@ export function FinishedEventSummary({ eventId, noun, dateLabel, slug, summary, 
       </div>
 
       <ul className="divide-y divide-ink/10">
-        <Card href={base} Icon={Sparkles} title="Overview" cta="Open your page">
-          <Figure value={summary.photos} unit="photo" />
-          <span className="mt-0.5 block text-[13px] text-ink/75">
-            {slug
-              ? `Your ${noun} lives at /${slug} — it keeps working, and the story goes on it.`
-              : `Everything from your ${noun} stays here.`}
-          </span>
-        </Card>
+        {/* 🚪 THIS ROW OPENED THE PAGE IT IS ON (post-wedding walk, 19 Dec 2026): `href={base}` is this very Overview, so
+            "Open your page" went nowhere, and it repeated Memories' photo count. It opens the page guests see now, in
+            a new tab (the Home rule: a View never takes the dashboard away); an event with no address has no row. */}
+        {slug ? (
+          <Card href={`/${slug}`} newTab Icon={Sparkles} title="Your page" cta="Open your page">
+            <span className="mt-0.5 block text-[13px] text-ink/75">
+              {`Your ${noun} lives at /${slug} — it keeps working, and the story goes on it.`}
+            </span>
+          </Card>
+        ) : null}
 
         <Card href={`${base}/guests`} Icon={Users} title="Guests" cta="Open the guest list">
           <Figure value={summary.guests} unit="guest" />
@@ -204,7 +243,10 @@ export function FinishedEventSummary({ eventId, noun, dateLabel, slug, summary, 
           <span className="mt-0.5 block text-[13px] text-ink/75">
             {summary.suppliers === 0
               ? 'You booked nobody through Setnayan for this one.'
-              : 'Everyone who worked your day — leave each of them a review.'}
+              : /* 🗓 NOT "leave each of them a review" (post-wedding walk, 19 Dec 2026): the day after, no review is
+                   open — it opens when the supplier marks the job done and the couple confirms (`reviewState`). The
+                   old words sent the couple to a list with nothing to press. */
+                'Everyone who worked your day. A review opens once each one marks the job done.'}
           </span>
         </Card>
 

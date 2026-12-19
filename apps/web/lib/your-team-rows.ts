@@ -74,8 +74,9 @@ export type TeamRowFacts = {
   pricePhp: number | null;
   /** Present only for a `contracted` supplier (the page's `depositStepOf` map). */
   depositStep: DepositStep | null;
-  /** The page's review map: 'open' may be written now; 'submitted' already was. */
-  reviewStatus: 'open' | 'submitted' | null;
+  /** The page's review map: 'open' may be written now; 'submitted' already was; 'confirm' — the supplier marked the
+   *  job done and waits for the couple to say they got everything (`reviewState` → `awaiting_confirm`). */
+  reviewStatus: 'open' | 'submitted' | 'confirm' | null;
   /** A quote is out and the answer is the couple's (`SupplierStanding.needsYou`). */
   quoteWaitingOnCouple: boolean;
   /** Marketplace verification, for the Lock button's own "Verifying" gate. */
@@ -189,6 +190,20 @@ export function teamRowOf(
       return {
         ...booked,
         next: 'leave a review',
+        action: { kind: 'review', label: 'Review', href: `/dashboard/${ctx.eventId}/vendors/${f.vendorId}/review` },
+        needsYou: true,
+      };
+    }
+    /*
+      🤝 THEY SAID THEY ARE DONE — THE ANSWER IS THE COUPLE'S (post-wedding walk, 19 Dec 2026; owner: *"start the
+      post-wedding walkthrough first"*). The supplier is told "the couple has been asked to confirm", and this row
+      read "nothing — all set": the one step that opens the review had no door on the couple's own list, so it sat
+      until the 7-day auto-confirm. The door is the shipped review page, which draws its confirm step for this state.
+    */
+    if (f.reviewStatus === 'confirm') {
+      return {
+        ...booked,
+        next: 'say you got everything, then review',
         action: { kind: 'review', label: 'Review', href: `/dashboard/${ctx.eventId}/vendors/${f.vendorId}/review` },
         needsYou: true,
       };

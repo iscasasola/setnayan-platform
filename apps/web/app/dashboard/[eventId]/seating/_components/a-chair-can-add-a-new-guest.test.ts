@@ -17,6 +17,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { stripComments } from '@/lib/strip-comments';
 import { seatPickAddQuestion, seatPickTyped, type SeatPickListed } from './seat-guest-pick';
 
 /** Invented names — no real event's guests. */
@@ -26,7 +27,7 @@ const EVERYONE: SeatPickListed[] = [
   { name: 'Cora Placeholder', rsvp_status: 'pending', table: null },
 ];
 
-const strip = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+const strip = stripComments;
 const read = (rel: string) => readFileSync(path.join(__dirname, rel), 'utf8');
 
 test('names that match are found, and too little typed offers nothing', () => {

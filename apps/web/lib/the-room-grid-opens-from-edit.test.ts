@@ -3,7 +3,7 @@
  * their own spreadsheet seat plan: *"this seatplan maker … feels a lot easier"*: the grid is the easy way to MAKE the
  * plan, so it must be reachable while editing, zoom under two fingers on a phone, and read on a computer).
  *
- *   1. Edit › Grid: the edit row's choice is Room · Tables · Grid (the view's 2D | 3D | Grid toggle is gone in Edit).
+ *   1. Edit › Grid: the edit row's choice is Room · 2D Tables · Grid (17 Dec: Tables says "2D" beside Grid; the view's 2D | 3D | Grid toggle is gone in Edit).
  *      The lock is Edit's own — the grid still writes nothing but `planSeatAct`.
  *   2. Two fingers pinch the room; one finger pans it. A second finger puts a held name down; a lifted name is not pinched.
  *   3. Fit on a computer keeps names whole (never under `GRID_ZOOM_READABLE`) and scrolls the rest.
@@ -35,9 +35,9 @@ const between = (src: string, from: string, to: string) => {
 
 test('1 · Edit › Grid: the edit row offers the grid, and Room or Tables puts it away', () => {
   const row = (grid: { on: boolean; onPick: () => void } | null) => renderToStaticMarkup(React.createElement(SeatPlanSteps, { stop: 'tables', onStop: () => {}, grid }));
-  const words = (html: string) => [...html.matchAll(/<button[^>]*aria-pressed="(true|false)"[^>]*>(?:<[^>]+>)*([^<]+)/g)].map((m) => `${m[2]}${m[1] === 'true' ? '*' : ''}`);
-  assert.deepEqual(words(row({ on: false, onPick: () => {} })), ['Room', 'Tables*', 'Grid'], 'the edit row has no Grid');
-  assert.deepEqual(words(row({ on: true, onPick: () => {} })), ['Room', 'Tables', 'Grid*'], 'the grid showing is not the picked choice');
+  const words = (html: string) => [...html.matchAll(/<button[^>]*aria-pressed="(true|false)"[^>]*>([\s\S]*?)<\/button>/g)].map((m) => `${m[2]!.replace(/<[^>]+>/g, '')}${m[1] === 'true' ? '*' : ''}`);
+  assert.deepEqual(words(row({ on: false, onPick: () => {} })), ['Room', '2D Tables*', 'Grid'], 'the edit row has no Grid');
+  assert.deepEqual(words(row({ on: true, onPick: () => {} })), ['Room', '2D Tables', 'Grid*'], 'the grid showing is not the picked choice');
   assert.deepEqual(words(row(null)), ['Room', 'Tables*'], 'a plan with no grid (the venue’s) grew one');
   // The editor: Grid opens on Tables (the step seats are made in); Room or Tables closes it.
   const use = between(ED, '<SeatPlanSteps', '/>');

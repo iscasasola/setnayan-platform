@@ -47,7 +47,9 @@ import { venueDoorThrottleEnabled } from '@/lib/venue-door-flag';
 import { allowVenueDoorAttempt, VENUE_DOORS, VENUE_DOOR_STATE } from '@/lib/venue-door-throttle';
 import { clipWebKeyDistinct } from '@/lib/papic-display-ref';
 import { papicSeatCapturePolicy, parseClientRef } from '@/lib/r2-client-ref';
-import { captureWindowState } from '@/lib/papic-window';
+import { captureWindowState, seatWindowRefusal } from '@/lib/papic-window';
+import { judgedTakenAtClaim } from '@/lib/photo-taken-at';
+import { takenAtFromStoredOriginal, writeHandAddedTakenAt } from '@/lib/photo-taken-at.server';
 import { eventAcceptsNewCaptures } from '@/lib/event-accepts-captures';
 import { papicChapterCaptureDecision, readChapterId } from '@/lib/papic-chapter';
 import { linkCaptureToChapter, papicChapterRefusal } from '@/lib/papic-chapter.server';
@@ -280,6 +282,10 @@ export async function recordSeatCapture(
   /** 📤 Added by hand — sent ONLY by Memories' "Add photos" (owner 2026-11-22: a host's LIVE shot costs the camera
    *  price; a file added from the device is × PAPIC_UPLOAD_MULTIPLIER, = 1 since 14 Dec 2026). Counted only on a host camera's seat. */
   addedByHand?: boolean,
+  /** 📅 When a hand-added file was TAKEN, as the phone read it (`takenAtClaim`: its EXIF date, else its lastModified).
+   *  Owner 13 Dec 2026: the album is grouped by the day a photo was taken. Judged here (`judgedTakenAtClaim`); used only
+   *  for a hand-added file on a host camera's seat. Optional and last. */
+  takenAt?: unknown,
 ): Promise<RecordSeatCaptureResult> {
   // RAW-ONLY record path (Papic storage PR-1): this writes the raw clip/photo row
   // with NULL clip_web columns. The small H.264 web copy is a separate, off-drain
@@ -507,6 +513,9 @@ export async function recordSeatCapture(
   // worth, handed to the record function, which spends it or refuses. It is
   // never 0 for a real capture any more: the two things that used to zero it
   // (the Unlock pass and the PAPIC_SEATS pack) are retired, owner 2026-11-05.
+  // 📤 Live shot or added by hand — asked ONCE (`papicSeatCaptureSource`): the window gate, the price and the taken date
+  // below all read it.
+  const captureSource = papicSeatCaptureSource(typeof seat.seat_index === 'number' ? seat.seat_index : null, addedByHand === true);
   let meterCost = 0;
   // 💰 Set only when this photo is priced at the countdown rate: what it would have cost without it. The record step's
   // after-the-write check (`settleCountdownOverflow`) charges the difference if the photo landed past the cap.
@@ -522,16 +531,14 @@ export async function recordSeatCapture(
       // ⚠ SHARED HELPER — see captureWindowState(). Parsing the DATE columns
       // with Date.parse() reads them as midnight UTC (08:00 Manila) and makes a
       // one-day window zero-width.
-      const windowState = captureWindowState(
-        seat.valid_from as string | null,
-        seat.valid_until as string | null,
+      // 📤 A file the host ADDS BY HAND is not held back by the window's START (owner 13 Dec 2026: older photos and
+      // preparations are added manually) — `seatWindowRefusal`, the one rule the presign asks too.
+      const windowRefused = seatWindowRefusal(
+        captureWindowState(seat.valid_from as string | null, seat.valid_until as string | null),
+        captureSource,
       );
-      if (windowState === 'not_started') {
-        return { ok: false, error: 'capture_not_started' };
-      }
-      if (windowState === 'closed') {
-        return { ok: false, error: 'capture_window_closed' };
-      }
+      if (windowRefused === 'capture_not_started') return { ok: false, error: 'capture_not_started' };
+      if (windowRefused) return { ok: false, error: 'capture_window_closed' };
 
       // 🛑 NO UNLOCK PASS. The "Unlock all of Papic" pass used to make every
       // camera on its event shoot unmetered (cost 0) and, through its two
@@ -572,7 +579,7 @@ export async function recordSeatCapture(
       meterCost = papicCaptureCost(
         kind === 'clip' ? 'clip' : 'photo',
         durationMs,
-        papicSeatCaptureSource(typeof seat.seat_index === 'number' ? seat.seat_index : null, addedByHand === true),
+        captureSource,
       );
       const priceWithoutCountdown = meterCost;
       meterCost = papicCountdownPrice(meterCost, kind === 'clip' ? 'clip' : 'photo', addedByHand === true, cleanKey);
@@ -791,6 +798,17 @@ export async function recordSeatCapture(
     await linkCaptureToChapter(writer, intoChapter, { seatPhotoId: insertedPhotoId });
   }
 
+  /*
+    📅 THE DATE A HAND-ADDED FILE WAS TAKEN (owner 13 Dec 2026: *"Can we still detect the dates, so they are albumed
+    together?"*; migration 20271387412785). A camera's shot is dated by its shutter (the insert trigger). A file the host
+    added from the device carries the date the phone read (EXIF, else lastModified); with none, the server reads the
+    original's EXIF below, before the fidelity step re-encodes it; with nothing, it stays the upload minute ('uploaded').
+    Best-effort: a date never refuses or undoes the photo.
+  */
+  const handAdded = captureSource === 'upload';
+  const takenClaim = handAdded ? judgedTakenAtClaim(takenAt, Date.now()) : null;
+  if (handAdded && insertedPhotoId) await writeHandAddedTakenAt(writer, insertedPhotoId, takenClaim);
+
   // Always-on NSFW screen (Apple 1.2 filter · corpus hard constraint) — runs in
   // the BACKGROUND with after() so the camera stays responsive. The bytes are
   // already in R2 (client PUT via /api/upload), so the screen fetches them back
@@ -799,6 +817,12 @@ export async function recordSeatCapture(
   // projects), THEN run the wall gate. ingestToWall never throws; a non-clean
   // or non-LIVE_WALL event is a silent no-op.
   after(async () => {
+    // 📅 The server fallback for a hand-added photo the phone could not date — FIRST, while the original still holds
+    // its EXIF (the fidelity step below may re-encode it).
+    if (handAdded && !takenClaim && insertedPhotoId && kind !== 'clip') {
+      const fromOriginal = await takenAtFromStoredOriginal(cleanKey);
+      if (fromOriginal) await writeHandAddedTakenAt(writer, insertedPhotoId, fromOriginal);
+    }
     // Per-event fidelity tier (brief PR-4): the ingest READ seam of the single
     // `events.papic_quality_tier` column the setup surface writes. Runs FIRST
     // so the screen, derivatives, Drive sync, and downloads all flow from the

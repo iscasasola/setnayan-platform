@@ -95,8 +95,14 @@ test('3 · the record prices through the one countdown step; the presign checks 
   // price is one step after it, on the price it gave.
   assert.match(
     record,
-    /papicSeatCaptureSource\(typeof seat\.seat_index === 'number' \? seat\.seat_index : null, addedByHand === true\),\s*\);\s*const priceWithoutCountdown = meterCost;\s*meterCost = papicCountdownPrice\(meterCost, kind === 'clip' \? 'clip' : 'photo', addedByHand === true, cleanKey\);/,
+    // 📅 The split is asked ONCE (owner 13 Dec 2026: the window gate reads it too) as `captureSource`, held below.
+    /captureSource,\s*\);\s*const priceWithoutCountdown = meterCost;\s*meterCost = papicCountdownPrice\(meterCost, kind === 'clip' \? 'clip' : 'photo', addedByHand === true, cleanKey\);/,
     'the record step no longer prices a countdown photo through papicCountdownPrice',
+  );
+  assert.match(
+    record,
+    /const captureSource = papicSeatCaptureSource\(typeof seat\.seat_index === 'number' \? seat\.seat_index : null, addedByHand === true\);/,
+    'the price no longer comes from the one live / hand-added split',
   );
   const presign = strip(code('app/api/upload/route.ts'));
   const branch = presign.slice(presign.indexOf("body.papicFor === 'countdown'"));

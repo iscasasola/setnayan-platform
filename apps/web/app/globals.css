@@ -2474,9 +2474,10 @@ html.dark {
  * <ZoomGuard/> (app/_components/zoom-guard.tsx) prevents WebKit `gesturestart`
  * on iOS (which ignores both the viewport meta AND root touch-action for the
  * deliberate pinch), and the 16px input floor above covers the iOS input
- * focus-zoom. The seat-plan editor canvas keeps its gestures: ZoomGuard skips
- * its [data-allow-zoom] subtree, and its own pointer-event pan/pinch runs on a
- * `touch-none` element, so the root touch-action never mattered to it.
+ * focus-zoom. The seat-plan editor canvas runs its own pointer-event pan/pinch on a
+ * `touch-none` element and cancels WebKit's gesture itself (lib/plan-pinch.ts —
+ * let through, iOS's page zoom took the plan's pinch over and sprang back).
+ * Only a guest's read-only floor plan keeps the browser's pinch ([data-allow-zoom]).
  * ⚠ This trades away WCAG 1.4.4 browser pinch-zoom by owner decision;
  * OS-level Accessibility → Zoom remains the user fallback.
  * ------------------------------------------------------------------------- */

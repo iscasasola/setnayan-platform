@@ -9,6 +9,7 @@ import { MERGE_BASE_FIELD } from '@/lib/merge-base-field';
 import { floorPlanFieldsOf } from '@/lib/floor-plan-row';
 import { Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useOptimistic, useRef, useState, useTransition } from 'react';
 import { roomOverviewZoom } from '@/lib/seat-plan-overview';
+import { planGestureStep } from '@/lib/plan-pinch';
 import {
   applySeatOp,
   changedChairKeys,
@@ -1752,23 +1753,44 @@ export function SeatingEditor({
     const el = canvasRef.current;
     if (!el || view !== 'plan') return;
     let settleTimer: ReturnType<typeof setTimeout> | null = null;
-    const onWheel = (e: WheelEvent) => {
-      e.preventDefault();
+    const zoomAbout = (k: number, clientX: number, clientY: number) => {
       const rect = el.getBoundingClientRect();
-      const sx = e.clientX - rect.left;
-      const sy = e.clientY - rect.top;
+      const sx = clientX - rect.left;
+      const sy = clientY - rect.top;
       const z0 = zoomRef.current;
       const p0 = panRef.current;
-      const z1 = clampZoom(z0 * Math.exp(-e.deltaY * 0.0015));
+      const z1 = clampZoom(z0 * k);
       applyView(z1, { x: sx - z1 * ((sx - p0.x) / z0), y: sy - z1 * ((sy - p0.y) / z0) });
       // Reposition the popup once the trackpad/wheel zoom SETTLES (debounced —
       // never per-frame, so the worldRef pan/zoom fast path stays intact).
       if (settleTimer) clearTimeout(settleTimer);
       settleTimer = setTimeout(() => bumpOverlay((v) => v + 1), 140);
     };
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      zoomAbout(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY);
+    };
+    /* 🤏 WebKit's own pinch is the PAGE's zoom, and on an iPhone it took the plan's pinch over and sprang back (owner,
+       17 Dec 2026). The plan cancels it, always; a Mac trackpad in Safari (no finger down) zooms the plan from it. */
+    let gestureScale = 1;
+    const onGestureStart = (e: Event) => {
+      e.preventDefault();
+      gestureScale = 1;
+    };
+    const onGestureChange = (e: Event) => {
+      e.preventDefault();
+      const g = e as Event & { scale: number; clientX: number; clientY: number };
+      const k = planGestureStep(gestureScale, g.scale, pointersRef.current.size);
+      gestureScale = g.scale;
+      if (k !== null) zoomAbout(k, g.clientX, g.clientY);
+    };
     el.addEventListener('wheel', onWheel, { passive: false });
+    el.addEventListener('gesturestart', onGestureStart, { passive: false });
+    el.addEventListener('gesturechange', onGestureChange, { passive: false });
     return () => {
       el.removeEventListener('wheel', onWheel);
+      el.removeEventListener('gesturestart', onGestureStart);
+      el.removeEventListener('gesturechange', onGestureChange);
       if (settleTimer) clearTimeout(settleTimer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -14486,11 +14508,9 @@ export function SeatingEditor({
         <>
         <div
           ref={canvasRef}
-          // Opt this canvas out of the app-wide pinch-zoom suppression
-          // (<ZoomGuard/> skips [data-allow-zoom] subtrees) — the editor runs
-          // its own pointer-event pan/pinch on `touch-none`, so it needs raw
-          // two-finger gestures here while the rest of the app stays zoom-locked.
-          data-allow-zoom=""
+          // 🤏 No `data-allow-zoom`: the editor runs its own pointer-event pan/pinch on `touch-none`, and WebKit's
+          // gesture (the PAGE's zoom, which iOS lets past `touch-none`) is cancelled here like everywhere else —
+          // let through, it took the plan's pinch over and sprang back (`lib/plan-pinch.ts`).
           onPointerDown={onCanvasPointerDown}
           onPointerMove={onCanvasPointerMove}
           onPointerUp={onCanvasPointerUp}

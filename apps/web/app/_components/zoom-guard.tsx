@@ -5,9 +5,12 @@ import { useEffect } from 'react';
 /**
  * ZoomGuard — makes the web app feel like a native app by suppressing the
  * browser's pinch-zoom across the whole tree, with ONE carve-out: any element
- * marked `[data-allow-zoom]` (or nested inside one) keeps its gestures. The
- * seat-plan canvas wears that attribute because it runs its own pointer-event
- * pan/pinch (`touch-none` + custom handlers) and must receive raw gestures.
+ * marked `[data-allow-zoom]` (or nested inside one) keeps its gestures — a
+ * guest's read-only floor plan, which the browser's own pinch zooms. The
+ * seat-plan EDITOR does not wear it (owner, 17 Dec 2026): cancelling a WebKit
+ * gesture never stops the fingers' pointer events, so its own pinch still runs,
+ * while a gesture let through became iOS's page zoom, which took the plan's
+ * pinch over and sprang back (`lib/plan-pinch.ts`).
  *
  * WHY a JS guard on top of the root `touch-action: pan-x pan-y` (globals.css):
  *   - Android/Chromium honours `touch-action`, so the CSS alone disables
@@ -47,7 +50,7 @@ export function ZoomGuard() {
       target instanceof Element && target.closest('[data-allow-zoom]') !== null;
 
     const onGesture = (e: Event) => {
-      // Let the seat-plan canvas (and any opt-in zone) own its gestures.
+      // An opt-in zone (a guest's read-only floor plan) keeps the browser's pinch.
       if (inAllowedZone(e.target)) return;
       e.preventDefault();
     };

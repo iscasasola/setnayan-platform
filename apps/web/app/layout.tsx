@@ -594,7 +594,8 @@ const organizationJsonLd = {
 //   - Android/Chromium pinch  → `touch-action: pan-x pan-y` on html (globals.css)
 //   - iOS pinch               → <ZoomGuard/> prevents WebKit gesturestart
 //   - iOS input focus-zoom    → 16px input floor (globals.css, !important)
-// The seat-plan editor canvas keeps its own gestures via [data-allow-zoom].
+// The seat-plan editor runs its own pinch and cancels WebKit's too (lib/plan-pinch.ts);
+// only a guest's read-only floor plan hands pinch back via [data-allow-zoom].
 // ⚠ Trades away WCAG 1.4.4 browser pinch-zoom by owner decision; OS-level zoom
 // (iOS/Android Accessibility → Zoom) remains as the user fallback.
 export const viewport: Viewport = {
@@ -746,8 +747,8 @@ export default async function RootLayout({
           </div>
         </div>
         <AppInitSplash />
-        {/* Native-app zoom suppression (pinch-zoom off app-wide; seat-plan
-            canvas opts back in via [data-allow-zoom]). See _components/zoom-guard.tsx. */}
+        {/* Native-app zoom suppression (pinch-zoom off app-wide; a guest's
+            read-only floor plan opts back in via [data-allow-zoom]). See _components/zoom-guard.tsx. */}
         <ZoomGuard />
         {/* ONE press feel for every control the app owns (owner 2026-10-08) — one delegated listener; the guest's
             Event Hub (`.sn-editorial`) is left alone. See _components/press-feel.tsx. */}

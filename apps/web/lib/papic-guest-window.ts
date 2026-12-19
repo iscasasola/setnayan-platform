@@ -11,7 +11,8 @@
  *                               celebration now gets (owner 2026-09-22)
  *   host switch ON            → from NOW until the event's Papic capture window ends (no stored window: the
  *                               event day plus its twelve hours — never "for good")
- *                               (2026-11-22: the stored window START no longer holds guests back)
+ *                               (2026-11-22: the stored window START no longer holds guests back),
+ *                               but never before the six-month floor (owner 13 Dec 2026, `papicCaptureFloor`)
  *
  * ── WHY THIS FILE EXISTS AT ALL ─────────────────────────────────────────────
  * Guests had NO time gate anywhere. `eventPapicGuestActive()` asks whether the
@@ -29,7 +30,7 @@
  * PURE + unit-testable. No DB, no I/O. Asia/Manila has no DST, so the fixed
  * +08:00 offset used by the shared window helpers is exact.
  */
-import { PAPIC_TZ_OFFSET, manilaCaptureCloseIso, manilaDate } from '@/lib/papic-window';
+import { PAPIC_TZ_OFFSET, manilaCaptureCloseIso, manilaDate, papicCaptureFloor } from '@/lib/papic-window';
 
 export type GuestCaptureState =
   /** Shoot away. */
@@ -43,6 +44,11 @@ export type GuestCaptureGate = {
   state: GuestCaptureState;
   /** The Manila calendar date guests may shoot, when the switch is OFF. */
   eventDay: string | null;
+  /**
+   * The Manila day the cameras open, when `state` is 'not_open_yet': the event day (switch OFF), or the six-month floor
+   * (switch ON, before the floor; owner 13 Dec 2026). null otherwise. A line that says WHEN reads this, never re-derives it.
+   */
+  opensDay: string | null;
 };
 
 /**
@@ -71,6 +77,11 @@ export function guestCaptureGate(opts: {
   const eventDay = manilaDate(opts.eventDate ?? null);
 
   if (opts.earlyAllowed === true) {
+    // 📅 THE SIX-MONTH FLOOR (owner 13 Dec 2026: *"Papic can only run 6 months before the target event date"*). "Now"
+    // means now only from the floor on: before it, the cameras stay shut and the host is pointed to Add photos in
+    // Memories. The ONE floor is `papicCaptureFloor`; no date → no floor (fail open, as below).
+    const floor = papicCaptureFloor(opts.eventDate);
+    if (floor && nowMs < floor.startMs) return { state: 'not_open_yet', eventDay, opensDay: floor.day };
     // 📷 "ON — EVERYONE, NOW" MEANS NOW (owner 2026-11-22, live fix: the Hub camera did not open while the card said
     // "Guests' cameras are open now"). The host pressed the button, so a STORED window START is not a reason to refuse:
     // capture days that begin on the event day used to hold every guest at "not open yet" until then. Only the END
@@ -83,8 +94,8 @@ export function guestCaptureGate(opts: {
     // tail. With no event day either there is nothing to close on, and it stays open as before.
     const storedEndMs = opts.windowEnd ? Date.parse(opts.windowEnd) : NaN;
     const endMs = Number.isFinite(storedEndMs) ? storedEndMs : eventDay ? Date.parse(manilaCaptureCloseIso(eventDay)) : NaN;
-    if (Number.isFinite(endMs) && nowMs > endMs) return { state: 'closed', eventDay };
-    return { state: 'open', eventDay };
+    if (Number.isFinite(endMs) && nowMs > endMs) return { state: 'closed', eventDay, opensDay: null };
+    return { state: 'open', eventDay, opensDay: null };
   }
 
   // Switch OFF: the event day, whole, in Manila — and the owner's twelve hours
@@ -95,16 +106,16 @@ export function guestCaptureGate(opts: {
   // reception that runs past midnight is refused her photograph on the switch's
   // default, while the couple's own cameras beside her keep shooting until
   // noon. The direction is OPEN — nothing that worked before stops working.
-  if (!eventDay) return { state: 'open', eventDay: null };
+  if (!eventDay) return { state: 'open', eventDay: null, opensDay: null };
 
   const dayStartMs = Date.parse(`${eventDay}T00:00:00${PAPIC_TZ_OFFSET}`);
   const dayEndMs = Date.parse(manilaCaptureCloseIso(eventDay));
   if (!Number.isFinite(dayStartMs) || !Number.isFinite(dayEndMs)) {
-    return { state: 'open', eventDay };
+    return { state: 'open', eventDay, opensDay: null };
   }
-  if (nowMs < dayStartMs) return { state: 'not_open_yet', eventDay };
-  if (nowMs > dayEndMs) return { state: 'closed', eventDay };
-  return { state: 'open', eventDay };
+  if (nowMs < dayStartMs) return { state: 'not_open_yet', eventDay, opensDay: eventDay };
+  if (nowMs > dayEndMs) return { state: 'closed', eventDay, opensDay: null };
+  return { state: 'open', eventDay, opensDay: null };
 }
 
 /** The columns every caller of {@link guestCaptureGate} must select. */

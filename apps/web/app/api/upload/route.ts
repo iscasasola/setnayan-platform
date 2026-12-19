@@ -40,7 +40,7 @@ import {
 } from '@/lib/papic-exhaustion-truth';
 import { papicGuestBuyEnabled } from '@/lib/papic-guest-buy-flag';
 import { tellTheCouplePapicPoolIsSpent } from '@/lib/papic-pool-spent-notice';
-import { captureWindowState } from '@/lib/papic-window';
+import { captureWindowState, seatWindowRefusal } from '@/lib/papic-window';
 import { COUPLE_MEDIA_FULL_CODE, coupleMediaFullMessage, isCoupleMediaMeterPath } from '@/lib/couple-media-allowance';
 import { reserveCoupleMediaBytes } from '@/lib/couple-media-allowance.server';
 import {
@@ -390,6 +390,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     // budget is spent — no URL ⇒ no orphan bytes. The record-layer points
     // reserve RPC is the authoritative backstop.
     if (cameraTier) {
+      // 📤 ADDED BY HAND (the Uploads camera) = the camera price × PAPIC_UPLOAD_MULTIPLIER (= 1, owner 14 Dec 2026) — the
+      // source is the seat this route resolved from the token, the same answer the record step charges with. Asked
+      // once, here: the window gate (a hand-added file is not held by the window start) and the price both read it.
+      const captureSource = papicSeatCaptureSource(seat.seat_index as number | null, body.papicAdded === true);
       // Capture WINDOW gate (owner 2026-06-26): refuse the URL outside the
       // event's chosen window (no URL ⇒ no orphan bytes). Mirrors the
       // record-layer gate in app/papic/actions.ts. Fail-OPEN on null bounds
@@ -402,7 +406,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         const vf = (seat as { valid_from?: string | null }).valid_from;
         const vu = (seat as { valid_until?: string | null }).valid_until;
         const windowState = captureWindowState(vf, vu);
-        if (windowState !== 'open') {
+        // 📤 A hand-added file is not held back by the window's START (owner 13 Dec 2026) — the record step asks the
+        // same `seatWindowRefusal`, so the URL and the record can never disagree.
+        const windowRefused = seatWindowRefusal(windowState, captureSource);
+        if (windowRefused) {
           // ⚠ THE `code` IS LOAD-BEARING, not decoration. Without it the client
           // cannot tell a refusal from a network failure: papic-seat-capture
           // turns a code-less 403 into a generic Error('presign'), which is not
@@ -480,9 +487,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         // This seam's stated job has always been "no URL ⇒ no orphan R2 bytes",
         // never "decide the price". It now refuses only when the camera cannot
         // afford ANY clip at all.
-        // 📤 ADDED BY HAND (the Uploads camera) = the camera price × PAPIC_UPLOAD_MULTIPLIER (= 1, owner 14 Dec 2026) — the
-        // source is the seat this route resolved from the token, the same answer the record step charges with.
-        const captureSource = papicSeatCaptureSource(seat.seat_index as number | null, body.papicAdded === true);
+        // 📤 ADDED BY HAND: `captureSource`, resolved above (before the window gate, which asks it too).
         let cost =
           cameraKind === 'clip'
             ? papicClipCostFloor(captureSource)

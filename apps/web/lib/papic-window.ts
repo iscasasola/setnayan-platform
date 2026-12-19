@@ -86,6 +86,50 @@ export function earliestCaptureDate(eventDate: string): string {
   return `${target.getUTCFullYear()}-${mm}-${String(day).padStart(2, '0')}`;
 }
 
+/**
+ * 📅 THE SIX-MONTH FLOOR: the ONE resolver for "may any Papic camera shoot yet?" (owner 13 Dec 2026, verbatim:
+ * *"Papic can only run 6 months before the target event date as a bundle. So they can shoot up to 6 months before the
+ * event. Anything before that, they can add it manually: any photos or preparations prior the 6 months."*).
+ *
+ * The floor is 00:00 Manila on {@link earliestCaptureDate}. It bounds EVERY camera: the guests' (also with the host's
+ * "On — everyone, now" switch, `guestCaptureGate`), a chapter that opens before the day (`chapterGate` in the guest
+ * lane), and every stored window start (`resolveStoredWindow` clamps to it, so a seat is never stamped earlier).
+ * It never bounds a file a host ADDS BY HAND (`seatWindowRefusal`): that is the ruling's "add it manually".
+ *
+ * null when the event has no readable date. Callers fail OPEN there, as the gates already do: no date, no floor.
+ */
+export function papicCaptureFloor(eventDate: string | null | undefined): { day: string; startMs: number } | null {
+  const anchor = manilaDate(eventDate ?? null);
+  if (!isValidDateStr(anchor)) return null;
+  const day = earliestCaptureDate(anchor);
+  const startMs = Date.parse(`${day}T00:00:00${PAPIC_TZ_OFFSET}`);
+  return Number.isFinite(startMs) ? { day, startMs } : null;
+}
+
+/** True when `atMs` falls before the floor. False when there is no floor (no date: fail open). */
+export function beforePapicFloor(eventDate: string | null | undefined, atMs: number): boolean {
+  const floor = papicCaptureFloor(eventDate);
+  return floor !== null && atMs < floor.startMs;
+}
+
+/**
+ * A seat's window, as a refusal code for one shot, or null to let it through. The upload route's presign and the
+ * record step (`recordSeatCapture`) both ask THIS, so the two can never disagree.
+ *
+ * 📤 A file the host ADDS BY HAND (`papicSeatCaptureSource` other than 'camera') is not held back by the window's START: the
+ * owner's ruling sends older photos and preparations to Memories, and the Uploads camera's `valid_from` IS the floor.
+ * The window's END still closes it, exactly as before.
+ */
+export function seatWindowRefusal(
+  state: 'open' | 'not_started' | 'closed',
+  /** `PapicCaptureSource` — 'camera' is a live shot; anything else ('upload', 'countdown') was added by hand. */
+  source: 'camera' | 'upload' | 'countdown',
+): 'capture_not_started' | 'capture_window_closed' | null {
+  if (state === 'closed') return 'capture_window_closed';
+  if (state === 'not_started') return source === 'camera' ? 'capture_not_started' : null;
+  return null;
+}
+
 /** Travel is the only multi-day-by-default type; everything else anchors to event_date. */
 export function isTravelEventType(eventType: string | null | undefined): boolean {
   return String(eventType ?? '').toLowerCase() === 'travel';
@@ -411,10 +455,17 @@ export function resolveStoredWindow(args: {
     // ⚠ THE END DAY IS RECOVERED, NEVER READ OFF `windowEnd`. A stored close
     // instant sits on the MORNING AFTER the last day, so `manilaDate(windowEnd)`
     // would add a phantom day to `days` and to every label built from it.
-    const startDay = manilaDate(windowStart);
+    // 📅 THE SIX-MONTH FLOOR (owner 13 Dec 2026): a stored start earlier than the floor — the event date moved later
+    // after the window was picked, or a row written before the picker refused it — reads AS the floor. No seat is
+    // ever stamped from an earlier instant.
+    const floor = papicCaptureFloor(eventDate);
+    const storedStartMs = Date.parse(windowStart);
+    const startIso =
+      floor && Number.isFinite(storedStartMs) && storedStartMs < floor.startMs ? manilaStartIso(floor.day, '00:00') : windowStart;
+    const startDay = manilaDate(startIso);
     const endDay = captureCloseEndDate(windowEnd);
     return {
-      startIso: windowStart,
+      startIso,
       endIso: windowEnd,
       days: inclusiveDays(startDay, endDay),
       startDate: startDay,

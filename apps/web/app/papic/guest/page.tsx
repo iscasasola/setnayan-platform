@@ -291,7 +291,7 @@ export default async function PapicGuestPage({
   // capture route asks at the shutter. Null = the whole event; the event-day gate above then decides, unchanged.
   const chapter = await papicCameraChapter(admin, { eventId: session.event_id, guestId: session.guest_id });
   if (gate.state !== 'open' && !chapter) {
-    const gateWords = guestGateWords(gate.state === 'closed' ? 'closed' : 'not_open_yet', gate.eventDay, eventName);
+    const gateWords = guestGateWords(gate.state === 'closed' ? 'closed' : 'not_open_yet', gate.eventDay, eventName, gate.opensDay);
     return (
       <DoorShell
         tone="dead_end"

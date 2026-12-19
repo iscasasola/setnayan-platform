@@ -102,7 +102,10 @@ test('switch ON: the event window governs instead', () => {
 
   // 📷 UPDATED ON PURPOSE 2026-11-22 (owner, live fix — "On — everyone, now" did not open the camera): the host's
   // button means NOW. A stored window START no longer holds guests at "not open yet"; only the END closes.
-  assert.equal(g(ms('2026-06-19T09:00:00+08:00')), 'open', 'before the stored start — the host said now');
+  // 📅 13 Dec 2026 (owner: "Papic can only run 6 months before the target event date"): "now" holds from the six-month
+  // floor (20 Jun 00:00 Manila here), so the before-the-start check moved inside it; before it is not open yet.
+  assert.equal(g(ms('2026-06-20T08:00:00+08:00')), 'open', 'before the stored start — the host said now');
+  assert.equal(g(ms('2026-06-19T09:00:00+08:00')), 'not_open_yet', 'before the six-month floor');
   assert.equal(g(ms('2026-12-21T00:00:01+08:00')), 'closed', 'after the window');
 });
 

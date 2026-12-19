@@ -48,6 +48,7 @@ import { WhatsNextStep } from './_components/whats-next-step';
 import { nextCandidates, sanitizeNextAnnouncement, type NextTypeOption } from '@/lib/whats-next';
 import { getCreatableEventTypes } from '@/lib/event-types-db';
 import { eventWordsFor } from '@/app/[slug]/_lib/event-words';
+import { manilaTodayISO } from '@/lib/event-board';
 
 /**
  * How the celebration's own page is published.
@@ -548,7 +549,7 @@ export default async function EditorialEditorPage({
   }
   const nextOffered = nextCandidates({
     eventDateISO: (event.event_date as string | null) ?? null,
-    todayISO: new Date().toISOString().slice(0, 10),
+    todayISO: manilaTodayISO(),
     roster,
     formatDate: formatEventDate,
   });

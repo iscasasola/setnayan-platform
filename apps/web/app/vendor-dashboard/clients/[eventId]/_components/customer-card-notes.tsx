@@ -3,6 +3,7 @@ import { AskSubmit } from '@/app/_components/ask-submit';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { createClientNote, toggleClientNoteDone, deleteClientNote } from '../actions';
 import { StayForm } from '@/app/_components/stay-form';
+import { manilaTodayISO } from '@/lib/event-board';
 
 /**
  * Private, team-shared CRM notes on the Customer Card's Activity tab.
@@ -54,7 +55,7 @@ export function ClientNotes({
   /** 🔤 The event kind's word (`readClientNoun`: "celebrant" on a debut). Unknown → "client", never "couple". */
   clientNoun?: string;
 }) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = manilaTodayISO(); // Manila's day — a reminder for today is due from midnight here, not from 8am
   return (
     <div className="space-y-3">
       {failed ? (

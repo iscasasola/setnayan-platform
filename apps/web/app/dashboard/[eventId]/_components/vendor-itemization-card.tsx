@@ -59,6 +59,7 @@ import {
   type VendorControlledLineItem,
   type VendorPriceSource,
 } from '@/lib/budget';
+import { manilaTodayISO } from '@/lib/event-board';
 import { formatPhp } from '@/lib/orders';
 import { paymentNoteWords } from '@/lib/payment-note-words';
 import {
@@ -1064,7 +1065,7 @@ function PaymentSection({
         <input
           name="paid_at"
           type="date"
-          defaultValue={new Date().toISOString().slice(0, 10)}
+          defaultValue={manilaTodayISO()}
           className="input-field min-h-12 text-[15px]"
         />
         <input

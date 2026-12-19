@@ -14,6 +14,7 @@ import { decideLogPayment } from '@/lib/accepted-quote-terms';
 import { isRedirectError } from 'next/dist/client/components/redirect-error';
 import { refuseLimitedHelper, limitedHelperRefusal } from '@/lib/host-gate';
 import { readOneBookingMoney } from '@/lib/event-vendor-money';
+import { manilaTodayISO } from '@/lib/event-board';
 
 // Hard upper bound on the budget setter (₱100,000,000 = 10_000_000_000
 // centavos). Captures real-world Filipino wedding budgets without
@@ -418,7 +419,7 @@ export async function logPayment(formData: FormData) {
   const paidAt =
     typeof paidAtRaw === 'string' && paidAtRaw.length > 0 && isIsoDate(paidAtRaw)
       ? paidAtRaw
-      : new Date().toISOString().slice(0, 10);
+      : manilaTodayISO(); // 🗓 Manila's day, not the server's UTC one — a payment logged at 7am is not "yesterday"
 
   // Vendor-controlled-line-item selection convention — the budget page
   // surfaces vendor_package_items + vendor_services entries in the same

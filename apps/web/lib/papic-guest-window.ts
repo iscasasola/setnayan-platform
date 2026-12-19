@@ -9,7 +9,8 @@
  *   host switch OFF (default) → the EVENT DAY, whole, in Manila — plus the
  *                               twelve hours past it that every camera on the
  *                               celebration now gets (owner 2026-09-22)
- *   host switch ON            → from NOW until the event's Papic capture window ends
+ *   host switch ON            → from NOW until the event's Papic capture window ends (no stored window: the
+ *                               event day plus its twelve hours — never "for good")
  *                               (2026-11-22: the stored window START no longer holds guests back)
  *
  * ── WHY THIS FILE EXISTS AT ALL ─────────────────────────────────────────────
@@ -75,7 +76,13 @@ export function guestCaptureGate(opts: {
     // capture days that begin on the event day used to hold every guest at "not open yet" until then. Only the END
     // still closes (the window's end, which already carries the twelve-hour tail when the event day set it).
     // `windowStart` stays in the signature — callers pass the row as it is — and is deliberately not read here.
-    const endMs = opts.windowEnd ? Date.parse(opts.windowEnd) : NaN;
+    //
+    // 🌙 NO STORED WINDOW IS NOT "FOREVER" (post-wedding walk part 2, 20 Dec 2026): an event that never opened the window
+    // picker stores no end, and "Now" then left every guest camera open for good — the day after, a week after. The end
+    // is the one every such event already has (`resolveStoredWindow`'s default): the event day plus the twelve-hour
+    // tail. With no event day either there is nothing to close on, and it stays open as before.
+    const storedEndMs = opts.windowEnd ? Date.parse(opts.windowEnd) : NaN;
+    const endMs = Number.isFinite(storedEndMs) ? storedEndMs : eventDay ? Date.parse(manilaCaptureCloseIso(eventDay)) : NaN;
     if (Number.isFinite(endMs) && nowMs > endMs) return { state: 'closed', eventDay };
     return { state: 'open', eventDay };
   }

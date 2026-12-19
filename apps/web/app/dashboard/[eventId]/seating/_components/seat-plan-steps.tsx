@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { PillSelector, type PillOption } from '@/app/_components/pill-selector';
-import { SEAT_EDIT_STOPS, type SeatStop } from '@/lib/seat-plan-steps';
+import { SEAT_EDIT_2D_LABEL, SEAT_EDIT_STOPS, type SeatStop } from '@/lib/seat-plan-steps';
 
 /**
  * 🎚 THE PLAN'S EDIT ROW: Room · Tables, the changes chip and Done (owner 12 Dec 2026, "Approve F"; drawing PR #9007
@@ -33,7 +33,26 @@ export function SeatPlanSteps({
    *  Room or Tables picked while it shows is the editor's `onStop`, which closes it. Null = not offered here. */
   grid?: { on: boolean; onPick: () => void } | null;
 }) {
-  const options: PillOption<SeatStop>[] = SEAT_EDIT_STOPS.map((s) => ({ key: s.key, label: s.label, ariaLabel: s.label }));
+  /* 🔀 THE SWITCH KEEPS ITS WORDS IN EDIT (owner, 17 Dec 2026: *"why is the 2d drop down is gone when I press 2D"* — the
+     Grid's "‹ 2D" landed on a row reading Room · Tables · Grid, with no "2D" anywhere). Beside Grid, Tables wears the
+     view picker's own word: "2D" | "Grid" on a phone (shorter than "Tables", so the chip and Done keep their room at
+     360–390 px), "2D Tables" from `sm` up; always "2D Tables" to a screen reader. 3D stays the view's (3D never edits),
+     and a plan with no grid keeps plain "Tables". Three choices still — the house limit on a phone.
+     🔒 lib/the-edit-row-says-2d-beside-grid.test.ts */
+  const options: PillOption<SeatStop>[] = SEAT_EDIT_STOPS.map((s) =>
+    grid && s.key === 'tables'
+      ? {
+          key: s.key,
+          label: (
+            <>
+              2D<span className="hidden sm:inline">{` ${s.label}`}</span>
+            </>
+          ),
+          ariaLabel: SEAT_EDIT_2D_LABEL,
+          title: SEAT_EDIT_2D_LABEL,
+        }
+      : { key: s.key, label: s.label, ariaLabel: s.label },
+  );
   /* 🟫 Edit › Grid (owner, 15 Dec 2026: the grid "feels a lot easier" — so it must be reachable while editing, where the
      2D | 3D | Grid toggle of the view is gone). 🔒 lib/the-room-grid-opens-from-edit.test.ts */
   const choices: PillOption<SeatStop | 'grid'>[] = grid ? [...options, { key: 'grid', label: 'Grid', ariaLabel: 'Grid: every seat a name' }] : options;

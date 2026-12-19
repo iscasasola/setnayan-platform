@@ -47,6 +47,8 @@ import { homeCoverWords } from '@/lib/home-cover-words';
 import { readForTags } from '@/lib/event-for-tag.server';
 import { eventNoun } from '@/lib/event-noun';
 import { FinishedEventSummary } from './_components/after/finished-event-summary';
+import { pinHeldAfterTheDay } from '@/lib/lifecycle-stage';
+import { HubPickButton } from './_components/home-cards/hub-pick-button';
 import { eventSkuActive } from '@/lib/entitlements';
 import { fetchScheduleBlocks } from '@/lib/schedule';
 import { fetchBlockRosMeta } from '@/lib/schedule-ros';
@@ -1057,6 +1059,12 @@ export default async function EventHomePage({
               slug={(event as { slug?: string | null }).slug ?? null}
               summary={afterSummary}
               storeShell={storeShell}
+              guestsStillSee={pinHeldAfterTheDay(
+                (event as { launch_mode?: string | null }).launch_mode,
+                (event as { manual_phase?: string | null }).manual_phase,
+                afterActive,
+              )}
+              pinDoor={<HubPickButton eventId={eventId} look="button" />}
             />
           </div>
 

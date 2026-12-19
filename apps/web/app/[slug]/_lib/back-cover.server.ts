@@ -26,6 +26,7 @@ import {
   type NextTypeOption,
 } from '@/lib/whats-next';
 import type { StoryViewer } from '@/lib/who-can-see-your-story';
+import { manilaTodayISO } from '@/lib/event-board';
 
 /**
  * Resolve this story's back cover for one reader.
@@ -71,7 +72,7 @@ export async function loadBackCover(args: {
 
     const offered = nextCandidates({
       eventDateISO: args.eventDateISO,
-      todayISO: new Date().toISOString().slice(0, 10),
+      todayISO: manilaTodayISO(),
       roster,
       formatDate: formatEventDate,
     });

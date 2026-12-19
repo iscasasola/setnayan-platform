@@ -1606,6 +1606,13 @@ export default async function VendorsPage({ params, searchParams }: Props) {
       const { rows: withPart } = await withSupplierPart(admin, (completionRows ?? []) as CompletionRow[], () => eventDate);
       const completionByVendorId = new Map(withPart.map((r) => [r.vendor_id, r] as const));
 
+      // 🤝 The supplier marked the job done and waits on the couple's word (`awaiting_confirm`) — said on the row,
+      // with the review page (its confirm step) as the door. Post-wedding walk, 19 Dec 2026.
+      for (const v of candidates) {
+        const c = completionByVendorId.get(v.vendor_id);
+        if (c && reviewState(c, eventDate) === 'awaiting_confirm') m.set(v.vendor_id, 'confirm');
+      }
+
       // Keep only bookings whose review window is actually open right now.
       const eligible = candidates.filter((v) => {
         const c = completionByVendorId.get(v.vendor_id);

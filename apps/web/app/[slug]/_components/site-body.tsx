@@ -287,7 +287,7 @@ import { WATCH_LIVE_UNREADABLE_LINE } from '@/lib/watch-live-links';
 import { SeatReloadButton } from './seat-reload-button';
 import { ProgramUnreadableLine } from './program-unreadable-line';
 import type { HubPartId } from '@/lib/hub-parts';
-import { STORY_LATER_WORDS } from '../_lib/story-later';
+import { storyLaterWords } from '../_lib/story-later';
 
 /**
  * SiteBody — the ONE body tree for the guest event website
@@ -443,6 +443,8 @@ type SiteBodyProps = {
   hostCameraOpen?: boolean;
   /** 📖 The visitor came by `/{slug}/recap` (`?story=later`): until the story is the page, one plain line says so. */
   storyAsked?: boolean;
+  /** 📖 The Day has closed (06:00 the morning after the last day, venue time) — the line stops promising "after the day". */
+  storyDayOver?: boolean;
   // Website lifecycle-phase engine (Increment C · flag-dark). When
   // `phasesEnabled` is false (the default), NONE of the phase gating below
   // changes — the page renders exactly as today. `lifecyclePhase` is only
@@ -686,6 +688,7 @@ export async function SiteBody({
   dayOfPhase,
   hostCameraOpen = false,
   storyAsked = false,
+  storyDayOver = false,
   songRequestDoor = null,
   phasesEnabled,
   lifecyclePhase,
@@ -4975,7 +4978,7 @@ export async function SiteBody({
           page (`plan.body === 'editorial'`), and until then this one line says so. Never on the Maker's canvas. */}
       {storyAsked && plan.body !== 'editorial' && !isEditorCanvas ? (
         <p role="status" data-story-later="" className="mx-auto mt-4 max-w-prose px-4 text-center text-sm text-ink/75">
-          {STORY_LATER_WORDS}
+          {storyLaterWords(storyDayOver)}
         </p>
       ) : null}
       {identity.kind === 'anonymous' ? anonymousTree(identity) : guestTree(identity)}

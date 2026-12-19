@@ -46,6 +46,7 @@ import { HOST_NOTE_MAX } from '@/lib/guest-host-note';
 import { refuseLimitedHelper } from '@/lib/host-gate';
 import { placedByCouple } from '@/lib/seat-why';
 import { lockedSeatGuests } from '@/lib/seat-lock.server';
+import { manilaTodayISO } from '@/lib/event-board';
 
 // Iteration 0053 P2: the valid role set is per event type (resolveRoleSetForEvent).
 // SIDE_VALUES retired here — the shared resolver (lib/guest-side-question.ts)
@@ -1082,7 +1083,7 @@ async function giveSpotToSomeoneElse(eventId: string, guestId: string, newName: 
   const admin = createAdminClient();
   const { data: ev } = await admin.from('events').select('event_date').eq('event_id', eventId).maybeSingle();
   const day = ((ev?.event_date as string | null) ?? '').slice(0, 10);
-  if (day && new Date().toISOString().slice(0, 10) > day) back('swap_after_day');
+  if (day && manilaTodayISO() > day) back('swap_after_day');
 
   // 1. A NEW KEY FIRST. If this fails nothing else happens.
   const { data: rpcData, error: rpcError } = await supabase.rpc('rotate_guest_qr_token', { p_guest_id: guestId });

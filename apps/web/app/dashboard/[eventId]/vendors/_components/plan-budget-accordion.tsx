@@ -678,7 +678,8 @@ html.dark .pbacc .tools-all{color:rgb(var(--color-mulberry))}
 `;
 
 // ── Root ────────────────────────────────────────────────────────────────
-export type VendorReviewStatus = 'open' | 'submitted';
+/** `confirm` — the supplier marked the job done and the couple has not yet said they got everything (the step before a review). */
+export type VendorReviewStatus = 'open' | 'submitted' | 'confirm';
 
 export function PlanBudgetAccordion({
   model,

@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
+import { routes } from '@/lib/routes';
 import { redirect } from 'next/navigation';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, ChevronRight } from 'lucide-react';
 import { endedPlanReadsFree, tierHasLapsed } from '@/lib/vendor-tier-lapse';
 import { createClient } from '@/lib/supabase/server';
 import { payPath } from '@/lib/pay-path';
@@ -36,8 +37,6 @@ import { PlanRows } from './plan-rows';
 import { ReadFailedNote } from '../../_components/set-two/read-failed';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { startSubscriptionPurchase } from '../actions';
-import { BadgeUpgradesSection } from './badge-upgrades-section';
-import { loadBadgeUpgradesSection } from './badge-upgrades-data';
 import { PlanChangeNotice } from './plan-change-notice';
 import { COUNT_ADDON_KINDS, COUNT_ADDONS, fetchAddOnExtras } from '@/lib/vendor-ultra-addons';
 import { PLAN_PERIOD, monthlyTermIsTooShort, termTooShortMessage } from '@/lib/vendor-plan-change-words';
@@ -628,9 +627,14 @@ export async function PlanScreen({ search, embedded = false }: { search: PlanSea
           SUPPLIER QR CODES, PRINTS AND GIFTS") — one place for every marketing tool. Not linked from here: the Plan is
           what the shop pays Setnayan; gifts are what it gives its couples. 🔒 shop/promote/gifts-live-on-promote.test.ts */}
 
-      {/* ⏱ YOUR UPGRADES (owner, 6 Nov) — add-on time a badge gave the shop, ready until Start. Above the add-on cards
-          it extends; a started one shows on its card as on. */}
-      <BadgeUpgradesSection data={await loadBadgeUpgradesSection(profile.vendor_profile_id)} />
+      {/* ⏱ YOUR UPGRADES moved to Shop › Badges (19 Dec 2026 — the six-tile audit: badge rewards live ONLY on Badges).
+          One small link stays, so a supplier who looks for add-on time here is sent to it.
+          🔒 shop/each-shop-tile-holds-one-kind.test.ts */}
+      <Link href={`${routes.vendorDashboard.shop.badges()}#upgrades`} className="sn-press mt-4 inline-flex min-h-11 items-center gap-0.5 text-sn-base font-semibold text-[rgb(var(--color-link))]" data-plan-badge-rewards-link="">
+        Badge rewards
+        <ChevronRight aria-hidden className="h-4 w-4" strokeWidth={2} />
+        <span className="font-normal text-[color:var(--m-slate-2)]">Badges</span>
+      </Link>
 
       {/* Apply-then-pay payment instructions when a plan order was just
           started. This is the only payment tile on the screen — the token

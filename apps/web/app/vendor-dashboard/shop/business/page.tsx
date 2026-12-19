@@ -1,5 +1,5 @@
 import { Suspense } from 'react';
-import { Images, ShieldCheck, TrendingUp } from 'lucide-react';
+import { BarChart3, Images, ShieldCheck, TrendingUp } from 'lucide-react';
 import { getCurrentUser } from '@/lib/auth';
 import { routes } from '@/lib/routes';
 import { createClient } from '@/lib/supabase/server';
@@ -72,6 +72,16 @@ export default async function ShopBusinessPage() {
         </Suspense>
       </div>
       <div className="sn-frame sn-frame-flush mt-4 px-4" data-business-rows="">
+        {/* 📈 GRAPHS LIVE ON BUSINESS (19 Dec 2026 — the six-tile audit: the Toolkit keeps tools; graphs go where the
+            business numbers live). The shelf of every graph — which are on this page, which a badge opens — moved here
+            from the Toolkit front; its page keeps its address. 🔒 shop/each-shop-tile-holds-one-kind.test.ts */}
+        <DatesRow
+          data="business-graphs"
+          lead={<RowIcon icon={BarChart3} />}
+          title="Graphs"
+          line="Every graph — add one to this page or take one off"
+          href={routes.vendorDashboard.shop.store.shelf('graphs')}
+        />
         {/* 📊 The drawn rows (frame `shop-business`): facts, not doors — no chevron. "Couldn’t read" when refused. */}
         <DatesRow data="business-booked" lead={<RowIcon icon={TrendingUp} />} title="Booked this month" line={bookedLine(rows.bookedThisMonth)} />
         <DatesRow data="business-portfolio" lead={<RowIcon icon={Images} />} title="Portfolio" line={portfolioLine(rows.photosOpenedThisWeek)} />
@@ -92,7 +102,8 @@ function AnalyticsPlaceholder() {
   return (
     <section aria-busy="true" aria-label="Analytics, loading" data-shop-analytics-loading="" className="scroll-mt-24">
       <div className="flex items-baseline justify-between px-4 pb-2 pt-5">
-        <span className="sn-eye">Business</span>
+        {/* The page's head already says "Business": the loading card names what it is loading — the graphs. */}
+        <span className="sn-eye">Graphs</span>
       </div>
       <div className="px-4">
         <Sk className="h-[260px] rounded-2xl" />

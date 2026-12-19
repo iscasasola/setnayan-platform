@@ -72,3 +72,31 @@ export function shopToolShelves(
     { key: 'protection', label: 'Protection', tools: TOOLS_PROTECTION },
   ];
 }
+
+/**
+ * 🧰 THE TOOLKIT'S "SHOP TOOLS" (19 Dec 2026 — the six-tile audit: *"Settings › More tools hides about 12 real tools"*
+ * → those tools belong in the Toolkit; Settings keeps settings). The same shelves, the same grant gates (the Moodboard
+ * library only with access, Repertoire only for music trades), MOVED from Settings › More tools — never a second list:
+ * "Team & Setnayan" is left out (Team is its own Settings row), and Deep Search — a door Plan used to hold — joins
+ * Protection on the web (the store shell refuses its route, lib/store-shell.ts). A tool added to the shelves appears in
+ * the Toolkit with no edit. 🔒 app/vendor-dashboard/shop/each-shop-tile-holds-one-kind.test.ts
+ */
+const TEAM_HREF = '/vendor-dashboard/team';
+// ✂ MANPOWER has no door (owner 2026-11-09, Build 3 Lane E: "Remove manpower gigs lets not deal with this first").
+export const DEEP_SEARCH_TOOL: ShopTool = { href: '/vendor-dashboard/deep-search', label: 'Deep Search', sub: 'We read the web about your business and fill your details.' };
+
+/** Where the Toolkit front draws them — the address every old "More tools" door lands on. */
+export const SHOP_TOOLS_ANCHOR = 'shop-tools';
+export const SHOP_TOOLS_HREF = `/vendor-dashboard/shop/store#${SHOP_TOOLS_ANCHOR}`;
+
+export function toolkitShopTools(opts: {
+  hasMoodboardLibraryAccess: boolean;
+  hasMusicRepertoireAccess: boolean;
+  storeShell: boolean;
+}): ShopToolShelf[] {
+  return shopToolShelves(opts.hasMoodboardLibraryAccess, opts.hasMusicRepertoireAccess).map((shelf) => {
+    const tools = shelf.tools.filter((t) => t.href !== TEAM_HREF);
+    if (shelf.key === 'protection') return { ...shelf, tools: opts.storeShell ? tools : [...tools, DEEP_SEARCH_TOOL] };
+    return { ...shelf, tools };
+  });
+}

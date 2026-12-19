@@ -7,10 +7,8 @@ import { formatPhpRounded } from '@/lib/php';
 import { routes } from '@/lib/routes';
 import { ToolChip, ToolLead, ToolRow } from '@/app/vendor-dashboard/_components/tool-page';
 import { toolIcon } from '@/app/vendor-dashboard/shop/_components/specialized-tool-icon';
-import { BadgeArt } from '@/app/vendor-dashboard/shop/_components/shop-badge-row';
 import {
   STORE_GRAPHS,
-  goalWords,
   graphLockedLine,
   graphWindowWords,
   isNewGraph,
@@ -22,19 +20,15 @@ import {
   needsPlanWords,
   toolFootWords,
   toolIsYours,
-  qrWords,
   type GraphStatus,
   type StoreToolRow,
   type ToolTag,
   widgetOwnHref,
 } from '@/lib/supplier-store';
-import type { ShelfTile } from '@/lib/shop-badge-shelf';
 import type { CardKey } from '@/app/vendor-dashboard/performance/_components/analytics-cards';
-import type { PromoteQrMode } from '@/lib/supplier-qr-codes';
 import { StoreOp } from './store-client';
 import { GraphArt } from './graph-art';
 import { MAKER_PLAN_WORDS, PAID_WIDGET_PLAN_WORDS } from '@/lib/special-tools';
-import { awardPageHref, isAwardId } from '@/lib/shop-awards';
 
 export { GraphArt };
 
@@ -129,6 +123,25 @@ export function OnPage({ children = INSTALLED_WORD }: { children?: ReactNode }) 
   );
 }
 
+/**
+ * 🚪 A row that is the whole door to a page (the Toolkit's Shop tools; Business's Graphs and Promote's QR designs use
+ * the same shape in their own lists). The name and the line wrap — a long name is never cut. Search and the chips read
+ * its `data-store-*` like every other row.
+ */
+export function StoreDoorRow({ href, title, line, show }: { href: string; title: string; line: string; show: string }) {
+  return (
+    <li data-store-row="" data-store-name={title} data-store-show={show} data-store-door="">
+      <Link href={href} className="sn-press flex min-h-14 w-full items-center gap-2.5 py-2 text-left">
+        <span className="min-w-0 flex-1">
+          <b className="block text-sn-lg font-semibold leading-tight text-ink [overflow-wrap:anywhere]">{title}</b>
+          <span className="mt-0.5 block text-sn-md leading-snug text-[color:var(--m-slate-2)]">{line}</span>
+        </span>
+        <ChevronRight aria-hidden className="h-4 w-4 flex-none text-mulberry" strokeWidth={2.2} />
+      </Link>
+    </li>
+  );
+}
+
 /** A tool's supplier-type tags (v12): the first `max`, then "+N". Words only — a tag never locks anything. */
 export function TagChips({ tags, max = 2 }: { tags: readonly ToolTag[]; max?: number }) {
   if (tags.length === 0) return null;
@@ -211,98 +224,12 @@ export function toolShowTags(row: StoreToolRow): string {
   return [...new Set(tags)].join(' ');
 }
 
-/** The graph's tile on the Store front (F1). */
-export function StoreGraphTile({ k, status }: { k: CardKey; status: GraphStatus }) {
-  const g = STORE_GRAPHS[k];
-  return (
-    <StoreTile
-      href={shop.store.item('graphs', k)}
-      art={<GraphArt />}
-      title={g.title}
-      line={g.counts}
-      foot={status.kind === 'locked' ? graphLockedLine(status.badgeName) : status.kind === 'on' ? 'On your Analytics' : isNewGraph(k) ? 'New · Recommended' : 'Free'}
-      pill={
-        status.kind === 'locked' ? (
-          <Lock aria-label="Locked" className="h-4 w-4 flex-none text-[color:var(--m-slate-2)]" strokeWidth={2} />
-        ) : status.kind === 'on' ? (
-          <Pill tone="done">
-            <Check aria-hidden className="h-3.5 w-3.5" strokeWidth={2.4} />
-            {INSTALLED_WORD}
-          </Pill>
-        ) : (
-          <Pill>{INSTALL_WORD}</Pill>
-        )
-      }
-      data={`graph:${k}`}
-      show={status.kind === 'on' ? 'on k-graph installed' : status.kind === 'locked' ? 'locked k-graph' : 'off k-graph'}
-    />
-  );
-}
-
-/** The badge's tile on the Store front (F1): earned only, never sold — ✓ Installed, or Install. */
-export function StoreBadgeTile({ tile, following }: { tile: ShelfTile; following: boolean }) {
-  return (
-    <StoreTile
-      href={isAwardId(tile.key) ? awardPageHref(tile.key) : shop.badges()}
-      art={<BadgeArt tile={tile} size={44} />}
-      title={tile.title}
-      line={tile.key === 'verified' ? 'Your papers, approved by Setnayan.' : (goalWords(tile) ?? tile.sub)}
-      foot="Earned only"
-      pill={
-        tile.key === 'verified' ? (
-          tile.state === 'earned' ? (
-            <Pill tone="done">
-              <Check aria-hidden className="h-3.5 w-3.5" strokeWidth={2.4} />
-              Earned
-            </Pill>
-          ) : null
-        ) : following ? (
-          <Pill tone="done">
-            <Check aria-hidden className="h-3.5 w-3.5" strokeWidth={2.4} />
-            {INSTALLED_WORD}
-          </Pill>
-        ) : (
-          <Pill>{INSTALL_WORD}</Pill>
-        )
-      }
-      data={`badge:${tile.key}`}
-      show={(tile.key === 'verified' ? tile.state === 'earned' : following) ? 'k-badge installed' : 'k-badge'}
-    />
-  );
-}
-
 /** A QR design's mark (Toolkit v19). */
 export function QrArt() {
   return (
     <span aria-hidden className="grid h-10 w-10 place-items-center rounded-lg bg-[color-mix(in_srgb,rgb(var(--sn-accent))_12%,transparent)] text-ink">
       <QrCode className="h-5 w-5" strokeWidth={1.75} />
     </span>
-  );
-}
-
-/** A QR design's tile on the Toolkit front (v19): its words are the QR rows' own; My page reads Built in. */
-export function StoreQrTile({ k, installed, builtIn }: { k: PromoteQrMode; installed: boolean; builtIn: boolean }) {
-  const w = qrWords(k);
-  return (
-    <StoreTile
-      href={shop.store.item('qr', k)}
-      art={<QrArt />}
-      title={w.name}
-      line={w.line}
-      foot={builtIn ? 'Built in' : 'Free'}
-      pill={
-        installed ? (
-          <Pill tone="done">
-            <Check aria-hidden className="h-3.5 w-3.5" strokeWidth={2.4} />
-            {INSTALLED_WORD}
-          </Pill>
-        ) : (
-          <Pill>{INSTALL_WORD}</Pill>
-        )
-      }
-      data={`qr:${k}`}
-      show={installed ? 'k-qr installed' : 'k-qr'}
-    />
   );
 }
 

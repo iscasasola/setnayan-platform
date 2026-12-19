@@ -47,7 +47,7 @@ test('1 · the v19 shelves in the drawing’s order, each with See all, from the
   );
   assert.match(SCREENS, /\{shelves\.map\(\(sh\) => \(\s*<FrontShelf key=\{sh\}/, 'the front does not draw every shelf the list holds');
   assert.match(SCREENS, /<StoreInstalledSwitch label=\{INSTALLED_WORD\} \/>/, 'the Installed switch is gone (v19 frame 1)');
-  assert.match(SCREENS, /<StoreHeroes d=\{d\} tools=\{tools\} \/>/, 'the featured cards are gone (v19 frame 1)');
+  assert.match(SCREENS, /<StoreHeroes tools=\{tools\} \/>/, 'the featured card is gone (v19 frame 1; the featured graph is Business’s since 19 Dec 2026)');
   for (const page of [FRONT, SHELF, ITEM]) assert.equal((page.match(/await loadStore\(\)/g) ?? []).length, 1, 'a Store page reads more than once');
   assert.doesNotMatch(SCREENS, /loadStore|createClient|createAdminClient|\.from\(/, 'a Store screen reads on its own');
   const views = read('app/vendor-dashboard/shop/store/_components/store-views.tsx');

@@ -74,7 +74,8 @@ test('3 · the drawing’s three frames: Analytics, the Locked QR proof photo, a
   // Five tabs (1 Dec 2026): the carousel streams on Shop › Business now, and its placeholder moved with it.
   const shop = src('app/vendor-dashboard/shop/business/page.tsx');
   const ph = shop.slice(shop.indexOf('function AnalyticsPlaceholder'), shop.indexOf('function AnalyticsPlaceholder') + 600);
-  assert.match(ph, />Business</, 'the known word does not show at once (the carousel is headed "Business" since 15 Dec 2026)');
+  // "Graphs" since 19 Dec 2026: the page's head already says Business, and the loaded card reads "N graphs" here.
+  assert.match(ph, />Graphs</, 'the known word does not show at once (the loading card names its graphs)');
   assert.match(ph, /<Sk className="h-\[260px\] rounded-2xl" \/>/, 'the card is not the skeleton');
   // Frame 2 · Locked QR › proof photo: held pressed, "Uploading photo…", failure in danger with Try again.
   const qr = src('app/vendor-dashboard/invite/_components/locked-qr-generator.tsx');

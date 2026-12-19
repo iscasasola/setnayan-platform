@@ -30,6 +30,7 @@
  */
 import type { ReactNode } from 'react';
 import { ToolPage } from '@/app/vendor-dashboard/_components/tool-page';
+import { toolkitShopTools } from '@/app/vendor-dashboard/shop/shop-tool-shelves';
 import { BadgesShelf, StoreFront, StoreItemScreen, StoreShelfScreen } from '@/app/vendor-dashboard/shop/store/_components/store-screens';
 import type { StoreData } from '@/app/vendor-dashboard/shop/store/_components/store-data';
 import { AwardsList } from '@/app/vendor-dashboard/shop/_components/badges-list';
@@ -122,6 +123,8 @@ function labStore(fail: boolean, none: boolean, tiles: ShelfTile[] | null, state
       cards: fail ? null : makerState ? ['live_band', 'photo_booth', 'wedding_cake'] : ['live_band', 'photo_booth'],
     },
     badges: tiles,
+    // 🧰 The Shop tools (moved from Settings › More tools, 19 Dec 2026) — a music act with the Moodboard library.
+    shopTools: toolkitShopTools({ hasMoodboardLibraryAccess: true, hasMusicRepertoireAccess: true, storeShell: false }),
     unlocks: { hidden: new Set(['gifts', 'invites']), locked: [], unsure: [] },
     on,
     plans: fail

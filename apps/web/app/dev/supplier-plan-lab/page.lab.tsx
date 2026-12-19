@@ -60,7 +60,7 @@ import {
   voteAdminMotion,
 } from '@/app/vendor-dashboard/team/actions';
 import { SettingsView } from '@/app/vendor-dashboard/settings/settings-view';
-import { settingsMoreTools, SUPPLIER_HELP_ROWS } from '@/app/vendor-dashboard/settings/settings-rows';
+import { SUPPLIER_HELP_ROWS } from '@/app/vendor-dashboard/settings/settings-rows';
 import { NotificationsView } from '@/app/vendor-dashboard/notifications/notifications-view';
 import { MarchRead } from '@/app/vendor-dashboard/on-the-day/live/[eventId]/_components/march-read';
 import { ConsolePlate } from '@/app/vendor-dashboard/on-the-day/_components/pahina-console';
@@ -81,7 +81,7 @@ import { ShopGiftsSection } from '@/app/vendor-dashboard/shop/promote/_component
 import { ShopPrintsSection } from '@/app/vendor-dashboard/shop/promote/_components/shop-prints-section';
 import { QuoteShopGiftNote } from '@/app/_components/quote-shop-gift-note';
 import { ShopGiftsLedger } from '@/app/admin/gifts/_components/shop-gifts-ledger';
-import { BadgeUpgradesSection } from '@/app/vendor-dashboard/subscription/_components/badge-upgrades-section';
+import { BadgeRewards } from '@/app/vendor-dashboard/shop/_components/badges/badge-rewards';
 import { BadgeUpgradesLedger } from '@/app/admin/gifts/_components/badge-upgrades-ledger';
 import { startableChoices, type BadgeUpgradeChoice, type BadgeUpgradeRow } from '@/lib/badge-upgrades';
 import { shopGiftPacksFrom } from '@/lib/shop-gifts';
@@ -606,7 +606,6 @@ export default async function SupplierPlanLabPage({
         unread={3}
         manager={sp.staff !== '1'}
         payout={who === 'parish' ? 'none' : 'ready'}
-        tools={settingsMoreTools({ hasMoodboardLibraryAccess: true, hasMusicRepertoireAccess: who === 'studio', storeShell: false })}
       />
     );
   else if (s === 'notifs') body = <NotificationsView items={sp.empty === '1' ? [] : NOTICES} returnTo="/dev/supplier-plan-lab?s=notifs" />;
@@ -669,7 +668,15 @@ export default async function SupplierPlanLabPage({
   // ⏱ Badge upgrades (owner, 6 Nov): &tier=free shows the booth swapped for Papic Challenges; &fail=1 the unread state;
   // &empty=1 none yet; s=upgrades-admin the Admin › Gifts table.
   else if (s === 'upgrades')
-    body = <BadgeUpgradesSection data={{ rows: sp.fail === '1' ? null : sp.empty === '1' ? [] : labUpgrades(sp.tier ?? 'pro'), nowMs: LAB_NOW }} />;
+    // 🏅 Shop › Badges' "Badge rewards" (19 Dec 2026: their one home) — the free booking fee, what each badge gave, then
+    // Your upgrades, as the Badges page mounts them.
+    body = (
+      <BadgeRewards
+        granted={sp.fail === '1' ? null : sp.empty === '1' ? [] : LAB_GRANTED_REWARDS}
+        names={{ papic: 'Papic Small · 150 credits', event_plus: 'Event Plus', event_pro: 'Event Pro', event_ultra: 'Event Ultra' }}
+        upgrades={{ rows: sp.fail === '1' ? null : sp.empty === '1' ? [] : labUpgrades(sp.tier ?? 'pro'), nowMs: LAB_NOW }}
+      />
+    );
   else if (s === 'upgrades-admin')
     body = (
       <BadgeUpgradesLedger
@@ -784,26 +791,25 @@ function giftsFixture(fail: boolean, inApp = false, sent = false) {
         // 💝 In the app a ticket's sheet buys ONE gift through Apple (22 Nov). StoreKit is not in a browser, so the lab's
         // button shows the store's honest "not answering" state and no price — never a web price.
         appleGifts: inApp,
-        // 🏅 Badge rewards (2026-11-05): some of the stock is badge reward, a free booking fee used and one waiting.
+        // 🏅 Badge rewards (2026-11-05): some of the stock is badge reward (the rewards themselves: `?s=upgrades`).
         rewards: {
           left: fail ? null : { papic: 300, event_plus: 1, event_pro: 0, event_ultra: 0, packs: {} },
-          granted: fail
-            ? null
-            : [
-                labReward('events:5000', 'fee_waiver', 1, '2026-11-05T02:00:00Z'),
-                labReward('events:1000', 'fee_waiver', 1, '2026-10-12T02:00:00Z', {
-                  usedAt: '2026-10-20T02:00:00Z',
-                  usedOn: { coupleName: 'Maria & Juan', wouldHaveBeenPhp: 2500 },
-                }),
-                labReward('events:50', 'event_plus', 1, '2026-10-02T02:00:00Z'),
-                labReward('events:10', 'event_plus', 1, '2026-09-14T02:00:00Z'),
-              ],
-          names: { papic: 'Papic Small · 150 credits', event_plus: 'Event Plus', event_pro: 'Event Pro', event_ultra: 'Event Ultra' },
         },
       }}
     />
   );
 }
+
+/** The lab shop's badge rewards: a free booking fee waiting, one used, and two gifts a badge added. */
+const LAB_GRANTED_REWARDS: GrantedReward[] = [
+  labReward('events:5000', 'fee_waiver', 1, '2026-11-05T02:00:00Z'),
+  labReward('events:1000', 'fee_waiver', 1, '2026-10-12T02:00:00Z', {
+    usedAt: '2026-10-20T02:00:00Z',
+    usedOn: { coupleName: 'Maria & Juan', wouldHaveBeenPhp: 2500 },
+  }),
+  labReward('events:50', 'event_plus', 1, '2026-10-02T02:00:00Z'),
+  labReward('events:10', 'event_plus', 1, '2026-09-14T02:00:00Z'),
+];
 
 const LAB_GIFT_LEDGER = [
   { entryId: 'e6', vendorProfileId: 'v1', shopName: 'Saysay Catering', kind: 'given' as const, giftKind: 'event_plus' as const, unlocksSku: 'COUPLE_WEBSITE_PRO', packCode: null, packs: null, delta: -1, eventId: 'ev1', eventName: 'Ana & Miguel', orderReference: null, landed: true, createdAt: '2026-11-05T07:00:00Z' },

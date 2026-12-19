@@ -12,6 +12,11 @@ import type { ShelfTile } from '@/lib/shop-badge-shelf';
 import type { CardKey } from '@/app/vendor-dashboard/performance/_components/analytics-cards';
 import { readPayPlanTemplates } from '@/lib/pay-plan-templates.server';
 import type { PlanTemplatesRead } from '@/lib/pay-plan-templates';
+import { isStoreShellRequest } from '@/lib/request-platform';
+import { isMusicToolCategory } from '@/lib/songs';
+import { moodboardLibraryAccessForProfile } from '@/lib/moodboard-library-access';
+import { getInspirationParts } from '@/lib/inspiration-parts-db';
+import { toolkitShopTools, type ShopToolShelf } from '@/app/vendor-dashboard/shop/shop-tool-shelves';
 
 export type StoreData = {
   /** The shop's layout of its three rows; null = it could not be read (the defaults are drawn). */
@@ -24,6 +29,11 @@ export type StoreData = {
   on: CardKey[];
   /** 🧩 The shop's live saved payment plans — a pay template is installed while the plan it made is one of them. */
   plans: PlanTemplatesRead;
+  /**
+   * 🧰 The shop's own tool pages, by shelf (What couples see · Working with others · Protection) — moved here from
+   * Settings › More tools (19 Dec 2026). Grant-gated from the profile already read; absent = not drawn (a fixture).
+   */
+  shopTools?: readonly ShopToolShelf[];
 };
 
 /**
@@ -42,7 +52,7 @@ export async function loadStore(): Promise<StoreData> {
 
   const layoutRead = readStoreLayout(supabase, id);
   const badgesRead = readStoreBadges(admin, id);
-  const [layout, tools, badges, unlocks, plans] = await Promise.all([
+  const [layout, tools, badges, unlocks, plans, storeShell, parts] = await Promise.all([
     layoutRead,
     layoutRead.then((l) => readStoreToolFacts(supabase, admin, id, services, l)),
     badgesRead,
@@ -52,6 +62,14 @@ export async function loadStore(): Promise<StoreData> {
       badgesRead.then((b) => b.facts),
     ),
     readPayPlanTemplates(supabase, id),
+    isStoreShellRequest(),
+    getInspirationParts(),
   ]);
-  return { layout, tools, badges: badges.tiles, unlocks, on: analyticsGraphs(layout?.graphs ?? null, unlocks), plans };
+  // 🧰 The Shop tools' gates, decided from the profile already read (the pure half — no second read), as Settings did.
+  const shopTools = toolkitShopTools({
+    hasMoodboardLibraryAccess: moodboardLibraryAccessForProfile(profile, parts).allowed,
+    hasMusicRepertoireAccess: isMusicToolCategory(profile.services ?? null),
+    storeShell,
+  });
+  return { layout, tools, badges: badges.tiles, unlocks, on: analyticsGraphs(layout?.graphs ?? null, unlocks), plans, shopTools };
 }

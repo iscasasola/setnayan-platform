@@ -65,6 +65,7 @@ export async function startBadgeUpgrade(_prev: StartBadgeUpgradeState, formData:
       case 'already':
         revalidatePath('/vendor-dashboard');
         revalidatePath('/vendor-dashboard/subscription');
+        revalidatePath('/vendor-dashboard/shop/badges');
         revalidatePath('/vendor-dashboard/shop');
         return { status: 'gift', outcome: res.status, message: claimedWords(res.choice ?? (choice as ShopGiftChoice), res.tier) };
       case 'bad_choice':
@@ -85,10 +86,12 @@ export async function startBadgeUpgrade(_prev: StartBadgeUpgradeState, formData:
   switch (res.status) {
     case 'started':
       revalidatePath('/vendor-dashboard/subscription');
+      revalidatePath('/vendor-dashboard/shop/badges');
       revalidatePath('/vendor-dashboard/shop');
       return { status: 'started', message: `${BADGE_UPGRADE_NAME[res.choice]} is on until ${day(res.endsAt)}.` };
     case 'already':
       revalidatePath('/vendor-dashboard/subscription');
+      revalidatePath('/vendor-dashboard/shop/badges');
       return err('This upgrade has already started.');
     case 'not_on_sale':
       return err('This add-on isn’t available right now. Your upgrade stays ready — nothing is lost.');

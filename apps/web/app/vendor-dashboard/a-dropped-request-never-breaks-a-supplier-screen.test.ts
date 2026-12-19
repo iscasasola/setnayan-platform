@@ -20,9 +20,21 @@
  *     (`SAYS_ITS_OWN`, each proved by its pattern) — a toast alone is gone in seconds;
  *   · the wrapper (run): a lost request answers a FRESH copy of the lost state, a redirect is handed back, and the
  *     form's one reset is cancelled so what was typed stays.
- * NOT CLAIMED: a bare `<form action={serverAction}>` with no state to answer into (Agree, Decline, Confirm — most
- * of them in server components). Those are COUNTED with a ceiling that may only go down (`BARE_FORM_CEILING`); each
- * needs a client wrapper of its own (the host side's `SafeForm`), which is a separate piece of work.
+ *
+ * 📮 PLAIN FORM POSTS (19 Dec 2026 — owner: "let's resume all fixes and builds now"; the 64 `<form action={serverAction}>`
+ * with no state to answer into: Agree, Decline, Confirm, a reply — most of them in server components). Each is now
+ * drawn through `NotThroughForm` (`_components/not-through-form.tsx`), the host side's `SafeForm` with the supplier's
+ * sentence: the same `<form>`, its action caught, the line said in place as the form's last line, a redirect handed
+ * back. Held here:
+ *   · NO bare `<form action={…}>` is left in the two trees (`BARE_FORM_CEILING` is 0 — it can only stay there);
+ *   · the wrapper is the shared catch (`guardFormAction`) + the shared line, and (run) it says the sentence for a
+ *     lost request, lets a redirect through, and keeps what was typed;
+ *   · no form drawn through it posts a card token (pressing again must never be a second charge).
+ * 🔇 SAID ONCE: a form that toasts its refusals keeps the lost-signal line in place and does NOT also toast it
+ * (`!isNotThrough(…)` before the error toast) — every other outcome still toasts.
+ * NOT CLAIMED: a submitter's own `formAction` (React hands that to the button, not the form), and whether a lost
+ * ANSWER means the save landed — the line says to try again; each of these writes is safe to repeat or is refused
+ * by the server the second time.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -31,6 +43,7 @@ import { join } from 'node:path';
 import { redirect } from 'next/navigation';
 import ts from 'typescript';
 import { NOT_THROUGH, isNotThrough, notThrough, notThroughAction, notThroughWith } from '@/lib/not-through';
+import { guardFormAction } from '@/lib/safe-form';
 import { scanTransitionAwaits } from '@/lib/transition-await-scan';
 
 const ROOT = process.cwd();
@@ -242,12 +255,86 @@ function bareForms(file: string): number[] {
   return out;
 }
 
-/** ⬇ ONLY DOWN. Bare `<form action={serverAction}>` on supplier screens (a literal `<form>`; one drawn by another component is not seen) — no state to answer into yet. */
-const BARE_FORM_CEILING = 64;
+/** ⬇ ONLY DOWN — and it is down. Bare `<form action={serverAction}>` on supplier screens (a literal `<form>`): none. */
+const BARE_FORM_CEILING = 0;
 
-test('bare form posts on supplier screens are counted, and the count only goes down', () => {
-  let count = 0;
-  for (const tree of TREES) for (const file of walk(tree)) count += bareForms(file).length;
-  assert.ok(count <= BARE_FORM_CEILING, `${count} bare <form action> on supplier screens (ceiling ${BARE_FORM_CEILING}) — a new form saves through useActionState + notThroughAction`);
-  assert.ok(count >= BARE_FORM_CEILING, `down to ${count} — lower BARE_FORM_CEILING to hold the gain`);
+test('no bare form post is left on a supplier screen — each is drawn through NotThroughForm', () => {
+  const bare: string[] = [];
+  let through = 0;
+  for (const tree of TREES) {
+    for (const file of walk(tree)) {
+      if (file.endsWith('_components/not-through-form.tsx')) continue; // the wrapper's own <form> — pinned by the next test
+      for (const line of bareForms(file)) bare.push(`${file}:${line}`);
+      through += (read(file).match(/<NotThroughForm\b/g) ?? []).length;
+    }
+  }
+  assert.ok(bare.length <= BARE_FORM_CEILING, `a lost request here takes the screen — draw it with <NotThroughForm action={…}> (or save through useActionState + notThroughAction):\n${bare.join('\n')}`);
+  assert.ok(through >= 64, `only ${through} <NotThroughForm> found — the 64 converted plain forms have gone somewhere the guard cannot see`);
+});
+
+test('the plain-form wrapper is the shared catch and the shared line — said in place, in the form', () => {
+  const src = read('app/vendor-dashboard/_components/not-through-form.tsx');
+  assert.match(src, /^'use client';/);
+  assert.match(src, /guardFormAction\(action, \(\) => \{\s*keepWhatWasTyped\(own\.current\);\s*setLost\(true\);\s*showItsRowAgain\(own\.current\);/);
+  // ↩ An answer held by the Today list's Undo hides its row before it is sent — a lost send brings the row back, so the
+  // line is never said inside a hidden row. The selector is the holder's own.
+  assert.match(src, /const HELD_ROW = '\[data-today-ask\]\[hidden\], \[data-today-row-item\]\[hidden\]';/);
+  assert.match(src, /const row = form\?\.closest<HTMLElement>\(HELD_ROW\);\s*if \(row\) row\.hidden = false;/);
+  assert.match(read('app/vendor-dashboard/_components/undoable-answers.tsx'), /form\.closest\('\[data-today-ask\],\[data-today-row-item\]'\)[^;]*;\s*if \(row\) row\.hidden = true;/);
+  assert.match(src, /<form \{\.\.\.rest\} style=\{[^\n]*\} ref=\{setRef\} action=\{guarded\}>\s*\{children\}\s*<NotThroughLine said=\{lost \? NOT_THROUGH : null\}/);
+  assert.match(src, /setLost\(false\);\s*return guardFormAction/, 'the next press clears the line');
+  // …and in a form that is a row, the line wraps under the row instead of squeezing the button — on the form itself,
+  // only while it holds the line (no bytes in the stylesheet every page parses).
+  assert.match(src, /style=\{lost \? \{ \.\.\.rest\.style, flexWrap: 'wrap' \} : rest\.style\}/);
+  assert.match(src, /className="col-span-full mt-2 basis-full text-left"/);
+  assert.match(read('app/vendor-dashboard/_components/not-through-line.tsx'), /data-not-through=""/);
+});
+
+test('the plain-form catch: a lost request is said, a redirect is handed back, an answer passes untouched', async () => {
+  let said = 0;
+  const lost = guardFormAction(async () => Promise.reject(new TypeError('Failed to fetch')), () => said++);
+  await lost(new FormData());
+  assert.equal(said, 1);
+  let thrown: unknown;
+  try {
+    redirect('/vendor-dashboard');
+  } catch (e) {
+    thrown = e;
+  }
+  const leaves = guardFormAction(async () => Promise.reject(thrown), () => said++);
+  await assert.rejects(() => leaves(new FormData()), (e) => e === thrown);
+  const fine = guardFormAction(async () => undefined, () => said++);
+  await fine(new FormData());
+  assert.equal(said, 1, 'only the lost request is said');
+});
+
+test('no form drawn through NotThroughForm posts a card token — pressing again is never a second charge', () => {
+  for (const tree of TREES) {
+    for (const file of walk(tree)) {
+      const src = read(file);
+      if (!/<NotThroughForm\b/.test(src)) continue;
+      assert.doesNotMatch(src, /paymentTokenId|name="token"/, `${file} posts a card token — its lost answer must say to check before trying again`);
+    }
+  }
+});
+
+test('the lost signal is said ONCE: a form that keeps the line in place does not also toast it', () => {
+  // Every file that draws <NotThroughLine> for a useActionState form and toasts its refusals skips the toast for the
+  // lost-signal sentence only — the other refusals (and every success) still toast.
+  const twice: string[] = [];
+  let toasting = 0;
+  for (const tree of TREES) {
+    for (const file of walk(tree)) {
+      const src = read(file);
+      if (!/<NotThroughLine said=\{state/.test(src)) continue;
+      const toasts = [...src.matchAll(/(?:toast|notify)\.error\(state\.(?:message|error)\)|toastError\(state\.message\)/g)];
+      for (const t of toasts) {
+        toasting++;
+        const before = src.slice(Math.max(0, t.index! - 260), t.index!);
+        if (!/!isNotThrough\(state\.(?:message|error)\)[^;]*$/.test(before)) twice.push(`${file}:${src.slice(0, t.index!).split('\n').length}`);
+      }
+    }
+  }
+  assert.ok(toasting >= 13, `only ${toasting} refusal toasts found beside an in-place line — the scan has gone blind`);
+  assert.deepEqual(twice, [], `these say the lost signal twice (the line AND a toast):\n${twice.join('\n')}`);
 });

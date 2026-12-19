@@ -285,7 +285,7 @@ test('Add (the thumb row) opens the SHIPPED outside-client import (owner answer 
   const add = stripComments(readFileSync(join(HERE, '_components', 'outside-client-add.tsx'), 'utf8'));
   assert.match(pageSrc, /<OutsideClientAdd\b[\s\S]{0,300}action=\{importExternalClient\}/, 'Add no longer posts the shipped import');
   assert.match(pageSrc, /startOpen=\{search\.add === 'outside'\}/, '?add=outside (an older link) no longer opens it');
-  assert.match(add, /<form\b[^>]*action=\{action\}/, 'the sheet does not post the action it is handed');
+  assert.match(add, /<NotThroughForm\b[^>]*action=\{action\}/, 'the sheet does not post the action it is handed');
   // S-PR3: the same sheet is Dates' Add too — it comes back to where it was opened, Events unless told Dates.
   assert.match(add, /returnTo = 'events'/, 'the import no longer comes back to Events by default');
   assert.match(add, /name="return_to" value=\{returnTo\}/, 'the sheet does not post where it came from');

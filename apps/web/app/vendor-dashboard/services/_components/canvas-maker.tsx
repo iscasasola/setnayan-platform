@@ -147,6 +147,7 @@ import {
 import { SHEET_LABEL } from '@/app/_components/sheet-label';
 import { NOT_THROUGH, notThroughAction, notThroughWith } from '@/lib/not-through';
 import type { AddCoverageForCardResult } from '@/lib/vendor-coverage-write';
+import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -1276,7 +1277,7 @@ export function CanvasMaker({
         {/* noValidate: some fields sit in SHUT folds (inert). A browser that refuses a submit over a field it cannot
             show focuses nothing and says nothing — the press just does nothing. commitVendorService re-validates
             every field and says why (carried from the live card-fields fix, #6534). */}
-        <form
+        <NotThroughForm
           id={CARD_FORM_ID}
           ref={formRef}
           action={commitVendorService}
@@ -1972,7 +1973,7 @@ export function CanvasMaker({
             <p role="status" className="mt-3 text-[14px]" style={{ color: 'rgb(var(--color-ok))' }}>{askResult.text}</p>
           ) : null}
             </FormRowsReadOnly.Provider>
-        </form>
+        </NotThroughForm>
 
         {/* ═══ AS COUPLES SEE IT — the shipped face, painted from the live form; beside the surface from 701 up ═══ */}
         <aside className="hidden tab:sticky tab:top-24 tab:block" data-maker-card="">
@@ -2207,11 +2208,11 @@ export function CanvasMaker({
                   If a couple ever booked or asked about it, it is hidden instead, so their record stays. Otherwise it is gone.
                 </p>
               )}
-              <form action={deleteVendorService} className="flex flex-wrap gap-2">
+              <NotThroughForm action={deleteVendorService} className="flex flex-wrap gap-2">
                 <input type="hidden" name="vendor_service_id" value={editing.serviceId} />
                 <ActionButton tone="neutral" icon={X} label="Cancel" onClick={() => setSheet(null)} />
                 <SupplierSubmit tone="danger" main icon={<Trash2 aria-hidden strokeWidth={1.9} />} label="Delete" pendingLabel="Deleting…" />
-              </form>
+              </NotThroughForm>
             </>
           )}
         </CanvasSheet>

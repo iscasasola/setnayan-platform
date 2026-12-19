@@ -271,10 +271,14 @@ const makerEnd = src.indexOf('\nfunction ', makerStart);
 const maker = src.slice(makerStart, makerEnd);
 
 /** The card <form>: from its opening tag to its own `</form>`. */
-const cardOpen = indicesOf(maker, /<form\b/).find((i) =>
+// A form is a literal `<form>` or `<NotThroughForm>` (the same form, its action caught — a lost save says so in place).
+const FORM_OPEN = /<(?:form|NotThroughForm)\b/;
+const formSpans = (body: string) =>
+  indicesOf(body, FORM_OPEN).map((a) => [a, body.indexOf(body.startsWith('<NotThroughForm', a) ? '</NotThroughForm>' : '</form>', a)] as const);
+const cardOpen = indicesOf(maker, FORM_OPEN).find((i) =>
   /id=\{CARD_FORM_ID\}/.test(maker.slice(i, tagEnd(maker, i))),
 );
-const cardClose = cardOpen === undefined ? -1 : maker.indexOf('</form>', cardOpen);
+const cardClose = cardOpen === undefined ? -1 : maker.indexOf('</NotThroughForm>', cardOpen);
 
 // A field is any element with a name=, or a shipped editor that renders named fields.
 const FIELD = new RegExp(
@@ -308,7 +312,7 @@ test('no sheet sits inside the card form — a sheet portals to <body>, so its f
     const close = maker.indexOf('</CanvasSheet>', i);
     const body = maker.slice(i, close);
     const id = /\bid="([^"]+)"/.exec(body)?.[1] ?? '?';
-    const forms = indicesOf(body, /<form\b/).map((a) => [a, body.indexOf('</form>', a)] as const);
+    const forms = formSpans(body);
     const loose = fieldsIn(body).filter((f) => !forms.some(([a, b]) => f > a && f < b));
     assert.deepEqual(
       loose.map((f) => body.slice(f, f + 60).replace(/\s+/g, ' ')),
@@ -320,7 +324,7 @@ test('no sheet sits inside the card form — a sheet portals to <body>, so its f
 
 test('every field the maker renders sits in a form that saves it', () => {
   const fields = fieldsIn(maker).sort((a, b) => a - b);
-  const forms = indicesOf(maker, /<form\b/).map((i) => [i, maker.indexOf('</form>', i)] as const);
+  const forms = formSpans(maker);
   const homeless = fields.filter((i) => !forms.some(([a, b]) => i > a && i < b));
   const inCard = fields.filter((i) => i > cardOpen! && i < cardClose);
   console.log(`  fields in the maker: ${fields.length} · in the card form: ${inCard.length} · outside any form: ${homeless.length}`);

@@ -23,6 +23,7 @@ import {
   type FirstCardCarry,
   type firstCardStateFrom,
 } from '@/lib/supplier-onboarding';
+import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
 const ICON = { clients: Users, logo: ImagePlus, verify: BadgeCheck } as const;
 
@@ -92,7 +93,7 @@ export function TodayWelcome({
         </p>
       ) : null}
       {card ? (
-        <form
+        <NotThroughForm
           action={approveFirstCard}
           className="grid gap-2 border-y border-ink/10 py-3"
           data-today-welcome-card={card.state}
@@ -132,7 +133,7 @@ export function TodayWelcome({
               {card.state === 'draft' ? FIRST_CARD_RETRY : 'Approve card'}
             </SubmitButton>
           </div>
-        </form>
+        </NotThroughForm>
       ) : cardState === 'refused' || (cardState === 'draft' && (cardNote?.id || cardNote?.why)) ? (
         // The claim door's FIRST card, as its finish found it (review 20 Nov) — made but not on the page (the switch's
         // own sentence, drawn from its key; the Card Maker on THAT card), or not made at all. Said, never a ✓.

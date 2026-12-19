@@ -40,6 +40,7 @@ import {
   refuseVendorPayment,
 } from '../pay-confirm-actions';
 import { NotReceivedForm } from '@/app/_components/not-received-form';
+import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
 type PlanProgressItem = PlanProgress & {
   eventVendorId: string;
@@ -111,7 +112,7 @@ export function PendingPaymentAnswer({
         </p>
       )}
       <div className="mt-3 flex flex-wrap gap-2">
-        <form action={confirmVendorPayment}>
+        <NotThroughForm action={confirmVendorPayment}>
           {hidden}
           <SupplierSubmit
             tone="brand"
@@ -121,7 +122,7 @@ export function PendingPaymentAnswer({
             pendingLabel="Confirming…"
             className={FLOOR}
           />
-        </form>
+        </NotThroughForm>
         {refused ? null : (
           <ActionButton
             type="button"
@@ -320,7 +321,7 @@ export function VendorPaymentLive({
     ) : null;
     const stepper = <PaymentPlanStepper steps={steps} clearedAt={p.clearedAt} lined={folded} />;
     const clearForm = !cleared ? (
-      <form action={clearVendorPaymentPlan}>
+      <NotThroughForm action={clearVendorPaymentPlan}>
         <input type="hidden" name="event_vendor_id" value={p.eventVendorId} />
         <input type="hidden" name="thread_id" value={threadId} />
         {fold ? (
@@ -344,7 +345,7 @@ export function VendorPaymentLive({
             <span className="lbl">Mark payment cleared</span>
           </SubmitButton>
         )}
-      </form>
+      </NotThroughForm>
     ) : null;
     return { p, cleared, steps, canClear, rollup, ack, stepper, clearForm };
   });

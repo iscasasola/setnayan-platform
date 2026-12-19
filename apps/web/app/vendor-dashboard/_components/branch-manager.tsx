@@ -28,7 +28,7 @@ import { createBranch, renewBranch, cancelBranch, branchRequest } from '../branc
 import { BRANCH_IDLE, type BranchActionState } from '../branches/branch-types';
 import { PaperUploadPlace } from '../shop/_components/paper-upload-place';
 import type { InlineDocsPayload } from '../shop/inline-docs-actions';
-import { NOT_THROUGH, notThrough, notThroughAction } from '@/lib/not-through';
+import { NOT_THROUGH, isNotThrough, notThrough, notThroughAction } from '@/lib/not-through';
 import { NotThroughLine } from '@/app/vendor-dashboard/_components/not-through-line';
 import { BRANCH_LABEL_MAX, branchRequestOf, type BranchStatus, type VendorBranchView } from '@/lib/vendor-branches';
 
@@ -229,7 +229,8 @@ function AddBranchForm({
     if (state.status === 'success') {
       toastSuccess(state.message);
       onDone();
-    } else if (state.status === 'error') {
+    } else if (state.status === 'error' && !isNotThrough(state.message)) {
+      // 📶 The lost-signal line is already said in place under the button — said once, not also in a toast.
       toastError(state.message);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -49,6 +49,7 @@ import '@/app/vendor-dashboard/_components/supplier-look.css';
 import { useOpenShopHead } from './open-shop-layer';
 import type { SpecialtyField } from './service-cards';
 import { finishClaimDoor } from '../claim-actions';
+import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
 /**
  * 🔗 THE CLAIM DOOR — `/open-shop?claim=<token>` (controller A6, 7 Nov). A supplier the couple added by hand joins
@@ -564,10 +565,10 @@ export function ClaimDoor({
         <div ref={inviteRowRef} className="flex flex-wrap items-center gap-2" data-claim-door-choices="">
           {signedInAs ? null : <ActionButton tone="neutral" quiet icon={LogIn} label="I have an account" href={signInHref} />}
           {declineAction ? (
-            <form action={declineAction} className="contents">
+            <NotThroughForm action={declineAction} className="contents">
               <input type="hidden" name="claim_token" value={record.token} />
               <ActionButton tone="neutral" quiet type="submit" icon={<X aria-hidden className="h-4 w-4" strokeWidth={1.9} />} label={NOT_MY_BUSINESS} />
-            </form>
+            </NotThroughForm>
           ) : (
             <ActionButton tone="neutral" quiet icon={X} label={NOT_MY_BUSINESS} onClick={() => undefined} />
           )}
@@ -1470,7 +1471,7 @@ export function ClaimDoor({
               {body}
             </div>
           )}
-          <form action={finishClaimDoor} className="contents" data-claim-door-finish="">
+          <NotThroughForm action={finishClaimDoor} className="contents" data-claim-door-finish="">
             {emailMounted ? (
               <div key="email-way" className={d.screen === 'account' ? 'os-in-r' : 'hidden'}>
                 {emailBody}
@@ -1509,7 +1510,7 @@ export function ClaimDoor({
                 <ActionButton tone="brand" main icon={ArrowRight} label={primary.label} className="ml-auto" onClick={primary.onClick} data-testid="claim-door-continue" />
               ) : null}
             </div>
-          </form>
+          </NotThroughForm>
           {/* ③ The fact sheet over "Check your shop" — the shipped house Sheet (this door keeps its answers in state, so
               a portalled sheet loses nothing). Done returns to the list. */}
           <Sheet

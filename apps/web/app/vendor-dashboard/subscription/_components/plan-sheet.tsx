@@ -36,6 +36,7 @@ import { LimitsList, LowerPlanSwitch } from './limits-sheet';
 import type { PlanLine } from '@/lib/vendor-plan-rows';
 import { CLIENTS_FOOTNOTE } from '@/lib/supplier-client-room';
 import { PLAN_PERIOD } from '@/lib/vendor-plan-change-words';
+import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
 type Action = (formData: FormData) => void | Promise<void>;
 /** Monthly only: no yearly supplier plan (owner 2026-11-22, "remove the annual subscription everywhere"). */
@@ -192,7 +193,7 @@ export function PlanSheet({
     if (storeShell) return null;
     const label = kind === 'renew' ? `Keep ${p.name}` : kind === 'up' ? `Upgrade to ${p.name}` : `Switch to ${p.name}`;
     return (
-      <form action={action} data-plan-pay-form="">
+      <NotThroughForm action={action} data-plan-pay-form="">
         <input type="hidden" name="sku_code" value={`${p.key}_vendor_${cycle}`} />
         <SupplierSubmit
           tone="brand"
@@ -201,7 +202,7 @@ export function PlanSheet({
           label={label}
           pendingLabel="Starting your order…"
         />
-      </form>
+      </NotThroughForm>
     );
   };
 

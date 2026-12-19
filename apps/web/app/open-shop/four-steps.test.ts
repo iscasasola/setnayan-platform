@@ -190,7 +190,7 @@ test('🔴 the form ref is ATTACHED, not just declared', () => {
   );
   // And it must be on the FORM, not on some other element — a ref attached to a
   // <div> types fine here and still returns null from `.elements`.
-  const formTag = WIZARD.slice(WIZARD.indexOf('<form'), WIZARD.indexOf('<form') + 240);
+  const formTag = WIZARD.slice(WIZARD.indexOf('<NotThroughForm'), WIZARD.indexOf('<NotThroughForm') + 240);
   assert.ok(
     formTag.includes('ref={formRef}'),
     'formRef is attached somewhere, but not to the <form> element itself',

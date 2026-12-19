@@ -22,6 +22,7 @@ function hallsSeatLine(seats: SeatsByPool | null, pools: readonly OutsidePool[],
 }
 import { SupplierSubmit } from '../../_components/supplier-submit';
 import { outsideClientPoolOf } from '@/lib/outside-client-pool';
+import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
 /**
  * ADD — an outside client, from the People thumb row (S-PR2; prototype frame
@@ -141,7 +142,7 @@ export function OutsideClientAdd({
             </Link>
           </p>
         ) : (
-          <form
+          <NotThroughForm
             ref={form}
             action={action}
             className="mt-3"
@@ -233,7 +234,7 @@ export function OutsideClientAdd({
                 className="w-full"
               />
             </div>
-          </form>
+          </NotThroughForm>
         )}
       </div>
     </Sheet>

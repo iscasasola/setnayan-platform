@@ -1,6 +1,6 @@
 'use client';
 
-import { NOT_THROUGH, notThroughAction } from '@/lib/not-through';
+import { NOT_THROUGH, isNotThrough, notThroughAction } from '@/lib/not-through';
 import { NotThroughLine } from '@/app/vendor-dashboard/_components/not-through-line';
 import { VERIFY_WINDOW_WORDS, queueLine, ticketLine, type QueuePlace } from '@/lib/verify-queue';
 import { VERIFY_DOCS_ANCHOR } from '../../_components/get-verified-line';
@@ -424,7 +424,7 @@ function SubmitBlock({ missing }: { missing: string[] }) {
     // The approved design's words (Supplier Verification Redesign, state 3): the
     // supplier sees the RESULT, never the checks.
     if (state.ok) toast.success(state.verified ? 'You’re verified — your papers checked out.' : 'Submitted — waiting for Setnayan.');
-    else toast.error(state.error);
+    else if (!isNotThrough(state.error)) toast.error(state.error);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state]);
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { NOT_THROUGH, notThroughAction } from '@/lib/not-through';
+import { NOT_THROUGH, isNotThrough, notThroughAction } from '@/lib/not-through';
 import { NotThroughLine } from '@/app/vendor-dashboard/_components/not-through-line';
 import { useActionState, useEffect, useRef } from 'react';
 import { Lock, Search, ShieldCheck, Sparkles } from 'lucide-react';
@@ -45,7 +45,7 @@ export function DeepSearchRunner({ verified, included, allowance }: DeepSearchRu
   useEffect(() => {
     if (state === handled.current) return;
     handled.current = state;
-    if (state.status === 'error') toast.error(state.message);
+    if (state.status === 'error' && !isNotThrough(state.message)) toast.error(state.message);
     if (state.status === 'started') toast.success('Deep Search started');
   }, [state, toast]);
 

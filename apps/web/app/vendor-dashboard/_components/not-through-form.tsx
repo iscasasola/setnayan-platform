@@ -1,0 +1,79 @@
+'use client';
+
+import { useCallback, useRef, useState, type ComponentPropsWithoutRef, type Ref } from 'react';
+import { NOT_THROUGH } from '@/lib/not-through';
+import { guardFormAction, keepWhatWasTyped } from '@/lib/safe-form';
+import { NotThroughLine } from './not-through-line';
+
+/**
+ * 📶 A PLAIN SUPPLIER FORM WHOSE POST NEVER ARRIVED KEEPS THE SCREEN (supplier plain forms, 19 Dec 2026 — owner:
+ * "let's resume all fixes and builds now"; the follow-up to the `useActionState` forms).
+ *
+ * `<form action={serverAction}>` — Agree, Decline, Confirm, a reply — has no state to answer into: React runs the
+ * action in a transition of its own, and a request the venue's signal dropped REJECTS there, so the error page takes
+ * the whole screen over one tap. This is the host side's `SafeForm` (`app/dashboard/[eventId]/_components/safe-form.tsx`)
+ * with the supplier's sentence: the same `<form>`, its action caught by the same `guardFormAction`.
+ *   · a post that ANSWERS is untouched — `useFormStatus` still reports pending, and an action that ends in
+ *     `redirect()` still redirects (Next's own signal is rethrown, never swallowed);
+ *   · a post that NEVER ANSWERED says `NOT_THROUGH` once, in place, as the form's last line (`role="alert"`), and what
+ *     was typed is kept (`keepWhatWasTyped` cancels React's one reset). The button is back, so pressing again is the
+ *     retry; the next press clears the line.
+ *
+ * ⚠ It cannot tell a request that never left from one whose answer was lost — the same limit as `SafeForm`. Every
+ * form drawn through it either writes what it shows or is refused by the server the second time (an inquiry already
+ * accepted, a deposit already acknowledged), so pressing again is not a second charge. A form that posts a card token
+ * must not use it (the guard holds that).
+ *
+ * Usable from a server component: `action` may be a server action reference (bound or not). A submitter's own
+ * `formAction` is NOT wrapped (React hands that to the button, not the form).
+ * 🛡 app/vendor-dashboard/a-dropped-request-never-breaks-a-supplier-screen.test.ts
+ */
+type FormAction = (formData: FormData) => void | Promise<unknown>;
+
+/**
+ * ↩ An answer pressed in the Today list is HELD: its row is hidden at once and the form is sent when the Undo window
+ * closes (`undoable-answers.tsx`). If that send is lost, the line would be said inside a hidden row — the answer gone
+ * from the screen with nothing written. So the row comes back, with the line in it.
+ */
+const HELD_ROW = '[data-today-ask][hidden], [data-today-row-item][hidden]';
+function showItsRowAgain(form: HTMLFormElement | null) {
+  const row = form?.closest<HTMLElement>(HELD_ROW);
+  if (row) row.hidden = false;
+}
+
+export function NotThroughForm({
+  action,
+  children,
+  ref,
+  ...rest
+}: Omit<ComponentPropsWithoutRef<'form'>, 'action'> & { action: FormAction; ref?: Ref<HTMLFormElement> }) {
+  const own = useRef<HTMLFormElement | null>(null);
+  const [lost, setLost] = useState(false);
+  const guarded = useCallback(
+    (formData: FormData) => {
+      setLost(false);
+      return guardFormAction(action, () => {
+        keepWhatWasTyped(own.current);
+        setLost(true);
+        showItsRowAgain(own.current);
+      })(formData);
+    },
+    [action],
+  );
+  const setRef = useCallback(
+    (node: HTMLFormElement | null) => {
+      own.current = node;
+      if (typeof ref === 'function') ref(node);
+      else if (ref) ref.current = node;
+    },
+    [ref],
+  );
+  return (
+    // A form that is itself a row (a button beside a field) wraps while it holds the line, so the sentence sits under
+    // the row instead of squeezing the button; in a grid form it spans every column. On a block form neither does anything.
+    <form {...rest} style={lost ? { ...rest.style, flexWrap: 'wrap' } : rest.style} ref={setRef} action={guarded}>
+      {children}
+      <NotThroughLine said={lost ? NOT_THROUGH : null} className="col-span-full mt-2 basis-full text-left" />
+    </form>
+  );
+}

@@ -200,6 +200,7 @@ import {
 import { cardKindLabeller } from '@/lib/card-kind-labeller';
 import { formatCount } from '@/lib/format-number';
 import { PLUS_GATE_UNKNOWN, PLUS_NEEDS_VERIFIED } from '@/lib/shop-plus-gate';
+import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
 export const metadata = { title: 'Thread · Supplier' };
 
@@ -2259,7 +2260,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
               .
             </p>
             <div className="mt-3 flex gap-2">
-              <form action={acceptPaxSurcharge}>
+              <NotThroughForm action={acceptPaxSurcharge}>
                 <input type="hidden" name="event_vendor_id" value={p.eventVendorId} />
                 <input type="hidden" name="thread_id" value={threadId} />
                 {/* Rule 3 · green confirms money; outlined — Send stays the screen's one filled button. */}
@@ -2270,8 +2271,8 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
                   pendingLabel="Applying…"
                   className="!min-h-11"
                 />
-              </form>
-              <form action={declinePaxSurcharge}>
+              </NotThroughForm>
+              <NotThroughForm action={declinePaxSurcharge}>
                 <input type="hidden" name="event_vendor_id" value={p.eventVendorId} />
                 <input type="hidden" name="thread_id" value={threadId} />
                 <SupplierSubmit
@@ -2281,7 +2282,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
                   pendingLabel="Holding…"
                   className="!min-h-11"
                 />
-              </form>
+              </NotThroughForm>
             </div>
           </div>
         );
@@ -2463,7 +2464,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
           ) : null}
           <PipelinePressureLine pressure={pipelinePressure} />
           <div className="flex flex-wrap gap-2">
-            <form action={acceptInquiry}>
+            <NotThroughForm action={acceptInquiry}>
               <input type="hidden" name="thread_id" value={threadId} />
               <input
                 type="hidden"
@@ -2479,8 +2480,8 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
                 pendingLabel="Opening…"
                 className="!min-h-11"
               />
-            </form>
-            <form action={declineInquiry}>
+            </NotThroughForm>
+            <NotThroughForm action={declineInquiry}>
               <input type="hidden" name="thread_id" value={threadId} />
               <input
                 type="hidden"
@@ -2494,7 +2495,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
                 pendingLabel="Declining…"
                 className="!min-h-11"
               />
-            </form>
+            </NotThroughForm>
           </div>
         </div>
       ) : (

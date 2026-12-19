@@ -22,6 +22,7 @@ import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/p
 import { SupplierSubmit } from '../../_components/supplier-submit';
 import { SupplierThumbRow } from '../../_components/supplier-thumb-row';
 import { StayForm, useStaySubmit } from '@/app/_components/stay-form';
+import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
 type Action = (formData: FormData) => void | Promise<void>;
 
@@ -154,7 +155,7 @@ export function InviteHelperSheet({
           Invite to your team
         </h2>
         <p className="mt-1 text-[13.5px] text-[color:var(--m-slate-2)]">They sign in on their own phone with their Setnayan account. {seatLine}.</p>
-        <form
+        <NotThroughForm
           ref={form}
           action={action}
           className="mt-3"
@@ -223,7 +224,7 @@ export function InviteHelperSheet({
               className="w-full"
             />
           </div>
-        </form>
+        </NotThroughForm>
         {stay.refusal}
       </div>
     </Sheet>

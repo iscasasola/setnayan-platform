@@ -9,6 +9,7 @@ import { nthEventWords, type EventLines, type EventStage } from '@/lib/supplier-
 import { formatCount } from '@/lib/format-number';
 import { SupplierSubmit } from './supplier-submit';
 import { SHEET_LABEL } from '@/app/_components/sheet-label';
+import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
 type Act = (formData: FormData) => void | Promise<void>;
 
@@ -202,21 +203,21 @@ export function InquiryAnswers({
       style={pinned ? { background: 'var(--sn-canvas)' } : undefined}
       data-inquiry-answers=""
     >
-      <form action={declineInquiry} className="contents">
+      <NotThroughForm action={declineInquiry} className="contents">
         <input type="hidden" name="thread_id" value={threadId} />
         <input type="hidden" name="return_to" value={returnTo} />
         <SupplierSubmit tone="neutral" icon={<X aria-hidden="true" strokeWidth={1.9} />} label="Decline" pendingLabel="Declining…" />
-      </form>
-      <form action={acceptInquiry} className="contents">
+      </NotThroughForm>
+      <NotThroughForm action={acceptInquiry} className="contents">
         <input type="hidden" name="thread_id" value={threadId} />
         <input type="hidden" name="return_to" value={chat} />
         <SupplierSubmit tone="neutral" icon={<MessageSquare aria-hidden="true" strokeWidth={1.9} />} label="Ask a question" pendingLabel="Opening…" />
-      </form>
-      <form action={acceptInquiry} className="contents">
+      </NotThroughForm>
+      <NotThroughForm action={acceptInquiry} className="contents">
         <input type="hidden" name="thread_id" value={threadId} />
         <input type="hidden" name="return_to" value={acceptTo ?? chat} />
         <SupplierSubmit tone="brand" main icon={<Check aria-hidden="true" strokeWidth={1.9} />} label="Accept" pendingLabel="Accepting…" />
-      </form>
+      </NotThroughForm>
     </div>
   );
 }

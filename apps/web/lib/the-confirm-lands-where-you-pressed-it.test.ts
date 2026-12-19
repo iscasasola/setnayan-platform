@@ -150,6 +150,6 @@ test('the client page posts the tab it is on with every deposit answer', () => {
   // Every <form action={vendorAcknowledgeDeposit|vendorRejectDeposit}> on this
   // page carries one — counted against the forms themselves, so a fourth card
   // added later cannot quietly ship without it.
-  const forms = src.match(/<form action=\{vendor(?:AcknowledgeDeposit|RejectDeposit)\}/g) ?? [];
+  const forms = src.match(/<NotThroughForm action=\{vendor(?:AcknowledgeDeposit|RejectDeposit)\}/g) ?? [];
   assert.equal(forms.length, posted.length, `${forms.length} deposit forms, ${posted.length} return_to inputs`);
 });

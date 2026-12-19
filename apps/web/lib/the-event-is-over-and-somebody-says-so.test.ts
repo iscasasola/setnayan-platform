@@ -100,7 +100,7 @@ test('the desk can DRAW the row and TAKE the answer on it', () => {
     'a desk that assembles a card it cannot draw renders nothing — exactly the silence this build removes',
   );
   assert.equal(
-    count(sections, /<form action=\{markServiceComplete\}>/),
+    count(sections, /<NotThroughForm action=\{markServiceComplete\}>/),
     1,
     'the answer must be given ON the row — a card that names the job and cannot accept it is a second dead end',
   );

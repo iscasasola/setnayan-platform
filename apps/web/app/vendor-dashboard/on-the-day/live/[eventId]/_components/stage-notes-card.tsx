@@ -4,6 +4,7 @@ import { SubmitButton } from '@/app/_components/submit-button';
 import { Badge } from '@/app/_components/badge';
 import { unreadCount, type StageNote } from '@/lib/stage-notes';
 import { markStageNoteSeen } from './stage-notes-actions';
+import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
 /**
  * "From your coordinator" — on the emcee's own desk, above their script.
@@ -41,7 +42,7 @@ export function StageNotesCard({
           <li key={n.noteId} className="py-2.5">
             <p className={`text-sm leading-relaxed ${n.readAt ? 'text-[color:var(--m-slate-2)]' : 'text-ink'}`}>{n.body}</p>
             {n.readAt === null ? (
-              <form action={markStageNoteSeen} className="mt-1">
+              <NotThroughForm action={markStageNoteSeen} className="mt-1">
                 <input type="hidden" name="event_id" value={eventId} />
                 <input type="hidden" name="note_id" value={n.noteId} />
                 <SubmitButton
@@ -50,7 +51,7 @@ export function StageNotesCard({
                 >
                   Got it
                 </SubmitButton>
-              </form>
+              </NotThroughForm>
             ) : (
               <p className="mt-0.5 text-sm text-[color:var(--m-slate-2)]">Seen</p>
             )}

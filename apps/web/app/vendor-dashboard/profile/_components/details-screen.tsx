@@ -27,6 +27,7 @@ import type { DetailsData } from '../details-data';
 import { ON_SETNAYAN_SINCE_LABEL, onSetnayanSinceLine } from '@/lib/in-business-since';
 import { DeepSearchCard, deepSearchFoldLine } from './deep-search-card';
 import { setupLine, type SetupView } from '@/lib/supplier-setup';
+import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
 /**
  * YOUR DETAILS — the form, as ONE list (simpler supplier dashboard step 5 · prototype moment 6, `SCREENS.details`).
@@ -160,7 +161,7 @@ export function DetailsScreen({
                 end={<span className="shrink-0 text-sm text-ink/60">{onSetnayanSinceLine(d.onSetnayanSince) ?? 'Couldn’t be read just now'}</span>}
               />
               {/* The exact start date (optional) — moved from My Shop's Profile tile with its own Save. */}
-              <form action={updateBusinessStartDate} className="pt-1">
+              <NotThroughForm action={updateBusinessStartDate} className="pt-1">
                 <label htmlFor="in_business_since_date" className="block text-sm font-medium text-ink">
                   Business start date <span className="font-normal text-ink/55">(optional)</span>
                 </label>
@@ -179,7 +180,7 @@ export function DetailsScreen({
                     Save
                   </button>
                 </div>
-              </form>
+              </NotThroughForm>
             </div>
           </Fold>
 

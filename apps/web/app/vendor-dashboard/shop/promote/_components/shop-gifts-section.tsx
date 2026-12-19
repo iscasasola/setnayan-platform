@@ -1,6 +1,6 @@
 'use client';
 
-import { NOT_THROUGH, notThroughAction } from '@/lib/not-through';
+import { NOT_THROUGH, isNotThrough, notThroughAction } from '@/lib/not-through';
 import { NotThroughLine } from '@/app/vendor-dashboard/_components/not-through-line';
 import { useActionState, useEffect, useId, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -478,7 +478,7 @@ export function BuyGiftsSheet({
   useEffect(() => {
     if (state === handled.current) return;
     handled.current = state;
-    if (state.status === 'error') toast.error(state.message);
+    if (state.status === 'error' && !isNotThrough(state.message)) toast.error(state.message);
   }, [state, toast]);
 
   if (!picked) return null;

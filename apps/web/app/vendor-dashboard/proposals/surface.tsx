@@ -25,6 +25,7 @@ import { pageWindowFor } from '@/lib/paginate';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { QUOTE_NOTICES } from './_components/quote-notices';
 import { StayForm } from '@/app/_components/stay-form';
+import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
 export const metadata = { title: 'Quotes · Supplier' };
 
@@ -201,7 +202,7 @@ export default async function VendorProposalsPage({ searchParams }: Props) {
             No templates yet.
           </p>
         ) : (
-          <form action={createProposal} className="mt-3 grid gap-2">
+          <NotThroughForm action={createProposal} className="mt-3 grid gap-2">
             <div className="grid gap-2 sm:grid-cols-2">
               <select name="event_id" required className={shopInputClass} defaultValue="">
                 <option value="" disabled>
@@ -249,7 +250,7 @@ export default async function VendorProposalsPage({ searchParams }: Props) {
             <SubmitButton pendingLabel="Creating…" className="justify-self-start rounded-lg bg-ink px-4 py-2 text-sm font-medium text-cream">
               Generate draft
             </SubmitButton>
-          </form>
+          </NotThroughForm>
         )}
       </div>
 

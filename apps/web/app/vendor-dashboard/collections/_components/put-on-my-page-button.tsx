@@ -1,6 +1,6 @@
 'use client';
 
-import { NOT_THROUGH, notThroughAction } from '@/lib/not-through';
+import { NOT_THROUGH, isNotThrough, notThroughAction } from '@/lib/not-through';
 import { NotThroughLine } from '@/app/vendor-dashboard/_components/not-through-line';
 import { useActionState, useEffect } from 'react';
 import { Check, Clock, EyeOff, Store } from 'lucide-react';
@@ -34,7 +34,7 @@ export function PutOnMyPageButton({
   useEffect(() => {
     if (!state) return;
     if (state.ok) toast.success(state.text);
-    else toast.error(state.error);
+    else if (!isNotThrough(state.error)) toast.error(state.error);
   }, [state, toast]);
 
   const now = state?.ok ? { state: state.state, publicFrom: state.publicFrom ?? '' } : notice;

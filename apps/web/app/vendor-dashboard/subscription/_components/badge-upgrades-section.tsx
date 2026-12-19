@@ -1,6 +1,6 @@
 'use client';
 
-import { NOT_THROUGH, notThroughAction } from '@/lib/not-through';
+import { NOT_THROUGH, isNotThrough, notThroughAction } from '@/lib/not-through';
 import { NotThroughLine } from '@/app/vendor-dashboard/_components/not-through-line';
 import { useActionState, useEffect, useId, useRef, useState } from 'react';
 import { Play, Rocket } from 'lucide-react';
@@ -112,7 +112,7 @@ function StartUpgradeSheet({ row, onClose }: { row: BadgeUpgradeRow; onClose: ()
   useEffect(() => {
     if (state === handled.current) return;
     handled.current = state;
-    if (state.status === 'error') toast.error(state.message);
+    if (state.status === 'error' && !isNotThrough(state.message)) toast.error(state.message);
     if (state.status === 'started') {
       toast.success(state.message);
       onClose();

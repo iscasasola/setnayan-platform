@@ -32,6 +32,7 @@ import { StayForm } from '@/app/_components/stay-form';
 import { AgentServiceAssignment } from './who-works-what-services';
 import { keyOfBranchId, whoWorksWhatLine, type BranchScope, type ScopedService } from '@/lib/branch-copy';
 import { PLAN_PERIOD } from '@/lib/vendor-plan-change-words';
+import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
 /**
  * HELPERS — the screen (simpler supplier dashboard step 6; owner-APPROVED 2026-10-14 "team seats → Helpers";
@@ -288,14 +289,14 @@ export function HelpersView({
             title="Add a seat"
             line={`${seatFeePhp !== null ? `${formatPhp(seatFeePhp)} ${PLAN_PERIOD.slash} each · ` : ''}${extraSeats === null ? 'couldn\u2019t read how many you added' : `${formatCount(extraSeats)} added · joins your renewal`}`}
             end={
-              <form action={actions.buySeat}>
+              <NotThroughForm action={actions.buySeat}>
                 <SupplierSubmit
                   tone="neutral"
                   icon={<UserPlus aria-hidden className="h-[18px] w-[18px]" strokeWidth={1.9} />}
                   label="Add a seat"
                   pendingLabel="Starting…"
                 />
-              </form>
+              </NotThroughForm>
             }
           />
         ) : null}

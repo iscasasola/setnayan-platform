@@ -13,6 +13,7 @@ import { postVendorReply, submitFlagAsFake } from '../../reviews/actions';
 import { FlagReasonPick } from './flag-reason-pick';
 import { GUEST_REVIEW_REPLY_MAX, type GuestReviewRow, type GuestReviewsRead } from '@/lib/guest-reviews';
 import { GuestAtEventPill, ReviewGroupHead } from '@/app/v/[slug]/_components/review-groups';
+import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
 /**
  * 💬 REPLY TO A REVIEW, IN PLACE — Shop › Page › Reviews and stories (owner 2026-11-06, verbatim: *"Use fable to decide.
@@ -144,7 +145,7 @@ function VendorGuestReviewCard({ row, vendorName }: { row: GuestReviewRow; vendo
           <p className="mt-2 text-xs text-[color:var(--m-slate-2)]">Your public reply is final — it can’t be edited once posted.</p>
         </div>
       ) : (
-        <form action={postVendorReply} className="space-y-2 border-t border-[color:var(--m-line)] pt-3" data-guest-review-reply="form">
+        <NotThroughForm action={postVendorReply} className="space-y-2 border-t border-[color:var(--m-line)] pt-3" data-guest-review-reply="form">
           <input type="hidden" name="kind" value="guest" />
           <input type="hidden" name="review_id" value={row.review_id} />
           <label htmlFor={`guest_reply_${row.review_id}`} className="block home-k2 !mt-0 !mb-0">
@@ -170,7 +171,7 @@ function VendorGuestReviewCard({ row, vendorName }: { row: GuestReviewRow; vendo
               Post reply
             </SubmitButton>
           </div>
-        </form>
+        </NotThroughForm>
       )}
     </article>
   );
@@ -232,7 +233,7 @@ function ExistingReplySection({ review, vendorName }: { review: ReviewWithCouple
 
 function ReplyForm({ reviewId }: { reviewId: string }) {
   return (
-    <form action={postVendorReply} className="space-y-2 border-t border-[color:var(--m-line)] pt-3" data-review-reply="form">
+    <NotThroughForm action={postVendorReply} className="space-y-2 border-t border-[color:var(--m-line)] pt-3" data-review-reply="form">
       <input type="hidden" name="review_id" value={reviewId} />
       <label htmlFor={`reply_${reviewId}`} className="block home-k2 !mt-0 !mb-0">
         Public reply
@@ -258,7 +259,7 @@ function ReplyForm({ reviewId }: { reviewId: string }) {
           Post reply
         </SubmitButton>
       </div>
-    </form>
+    </NotThroughForm>
   );
 }
 
@@ -275,10 +276,10 @@ function FlagForm({ reviewId }: { reviewId: string }) {
       </summary>
       <div className="absolute right-0 top-10 z-10 w-72 max-w-[calc(100vw-2rem)] rounded-xl bg-raised p-3 shadow-lg">
         <p className="home-k2 !mt-0 !mb-2">Flag review as fake</p>
-        <form action={submitFlagAsFake} className="space-y-2">
+        <NotThroughForm action={submitFlagAsFake} className="space-y-2">
           <input type="hidden" name="review_id" value={reviewId} />
           <FlagReasonPick />
-        </form>
+        </NotThroughForm>
       </div>
     </details>
   );

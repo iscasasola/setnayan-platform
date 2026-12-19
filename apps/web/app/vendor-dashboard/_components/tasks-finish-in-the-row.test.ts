@@ -59,7 +59,7 @@ test('1 · every answer on the client’s Details sits inside the holder, in a r
   for (const fn of ['DateChangeBody', 'DeleteRequestBody']) {
     const at = sections.indexOf(`export function ${fn}(`);
     const src = sections.slice(at, sections.indexOf('\n}\n', at));
-    assert.ok((src.match(/<form action=\{/g) ?? []).length >= 2, `${fn}: its answers are not forms the holder can hold`);
+    assert.ok((src.match(/<NotThroughForm action=\{/g) ?? []).length >= 2, `${fn}: its answers are not forms the holder can hold`);
   }
 });
 

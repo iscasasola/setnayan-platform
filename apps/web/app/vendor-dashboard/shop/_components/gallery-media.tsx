@@ -1,6 +1,6 @@
 'use client';
 
-import { NOT_THROUGH, notThroughAction } from '@/lib/not-through';
+import { NOT_THROUGH, isNotThrough, notThroughAction } from '@/lib/not-through';
 import { NotThroughLine } from '@/app/vendor-dashboard/_components/not-through-line';
 import { useActionState, useEffect, useRef, useState } from 'react';
 import { Check, Images } from 'lucide-react';
@@ -165,7 +165,7 @@ function GalleryForm({
     if (state.ok) {
       toast.success(successToast);
       setDirty(false);
-    } else {
+    } else if (!isNotThrough(state.error)) {
       toast.error(state.error);
     }
   }, [state, successToast, toast]);

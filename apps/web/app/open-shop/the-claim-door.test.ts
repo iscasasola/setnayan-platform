@@ -179,7 +179,7 @@ test('3 · the account slide (P2, drawing v4 19 Nov): Google · Apple, then "or"
   // the start, and Google · Apple sit ABOVE them with an "or" — outside the finish form, because the OAuth row is a
   // form of its own and forms never nest. "Use another way" over the boxes is gone.
   assert.match(DOOR, /const \[emailWay, setEmailWay\] = useState\(true\);/, 'the email boxes do not open from the start');
-  const above = DOOR.slice(DOOR.indexOf('key="ways-above"'), DOOR.indexOf('<form action={finishClaimDoor}'));
+  const above = DOOR.slice(DOOR.indexOf('key="ways-above"'), DOOR.indexOf('<NotThroughForm action={finishClaimDoor}'));
   assert.ok(above.length > 200 && above.length < 2500, 'the ways above the boxes could not be found');
   assert.match(above, /<OAuthButtonRow next=\{claimDoorHref\(record\.token\) \+ '&step=account'\}/);
   assert.match(above, /data-claim-door-or=""[\s\S]{0,200}\bor\b/);
@@ -205,7 +205,7 @@ test('3 · the account slide (P2, drawing v4 19 Nov): Google · Apple, then "or"
 
 test('3 · the email way IS the shipped /open-shop path, after the invite is known to be usable', () => {
   // The boxes post with the finish form, which carries the bot check (lib/captcha-is-wired.test.ts pairs them).
-  const form = DOOR.slice(DOOR.indexOf('<form action={finishClaimDoor}'), DOOR.indexOf('</form>', DOOR.indexOf('<form action={finishClaimDoor}')));
+  const form = DOOR.slice(DOOR.indexOf('<NotThroughForm action={finishClaimDoor}'), DOOR.indexOf('</NotThroughForm>', DOOR.indexOf('<NotThroughForm action={finishClaimDoor}')));
   assert.match(form, /\{emailMounted && last \? <TurnstileField action="signup" \/> : null\}/);
   assert.match(form, /\{emailMounted \? \([\s\S]{0,160}\{emailBody\}/, 'the email boxes are drawn outside the form that posts them');
   assert.match(DOOR, /const emailMounted = !signedInAs && !sentTo && emailWay && !taken;/);

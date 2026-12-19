@@ -49,6 +49,7 @@ import { BookingValueList, BookingValueRow } from './booking-value-panel';
 import type { AgreeGiftBasis } from '@/lib/agree-gifts';
 import type { PiecesAsk } from '@/lib/pieces-ask.server';
 import { shopInputClass } from '@/app/vendor-dashboard/_components/kit';
+import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
 type FormAction = (formData: FormData) => void | Promise<void>;
 
@@ -210,7 +211,7 @@ export function LockRequestAnswer({
           // A FULL day (the verdict the yes itself would refuse with): Agree is not offered — "Waiting list" is.
           <WaitlistForm eventVendorId={eventVendorId} returnTo={returnTo} action={waitlistAsk} />
         ) : (
-          <form action={agreeLock}>
+          <NotThroughForm action={agreeLock}>
             <input type="hidden" name="vendor_id" value={eventVendorId} />
             <input type="hidden" name="return_to" value={returnTo} />
             {giftBasis ? <AgreeGiftPicker basis={giftBasis} /> : null}
@@ -239,7 +240,7 @@ export function LockRequestAnswer({
             ) : null}
             <AskSubmit tone="brand" main icon={<Check {...ico} />} label="Agree to this booking" pendingLabel="Agreeing…" />
             </div>
-          </form>
+          </NotThroughForm>
         )}
           </>
         )}
@@ -249,14 +250,14 @@ export function LockRequestAnswer({
       {/* A no is a real answer, but not one mis-tap away from a yes. */}
       <details className="mt-3" data-booking-ask-no="">
         <summary className="flex min-h-11 cursor-pointer items-center text-sm text-ink/70">Can&rsquo;t take this booking?</summary>
-        <form action={declineLock} className="mt-1 flex flex-wrap items-center gap-2">
+        <NotThroughForm action={declineLock} className="mt-1 flex flex-wrap items-center gap-2">
           <input type="hidden" name="vendor_id" value={eventVendorId} />
           <input type="hidden" name="return_to" value={returnTo} />
           {/* Why ▾ + an optional line, joined into the one \`reason\` field the action reads (no Undo — the couple
               is told at once). */}
           <DeclineReasonFields />
           <AskSubmit tone="neutral" icon={<X {...ico} />} label="Turn it down" pendingLabel="Sending…" />
-        </form>
+        </NotThroughForm>
       </details>
         </>
       )}

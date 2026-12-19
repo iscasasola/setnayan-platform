@@ -42,8 +42,8 @@ test('1 · the Reviews and stories fold draws the replies in place — no row th
 
 test('2 · the lifted card: one public reply, the posted reply read-only, Flag as fake, the reply_<id> box', () => {
   assert.match(LIST, /import \{ postVendorReply, submitFlagAsFake \} from '\.\.\/\.\.\/reviews\/actions';/);
-  assert.match(LIST, /<form action=\{postVendorReply\}/);
-  assert.match(LIST, /<form action=\{submitFlagAsFake\}/);
+  assert.match(LIST, /<NotThroughForm action=\{postVendorReply\}/);
+  assert.match(LIST, /<NotThroughForm action=\{submitFlagAsFake\}/);
   assert.match(LIST, /maxLength=\{VENDOR_REPLY_MAX_CHARS\}/);
   assert.match(LIST, /id=\{`reply_\$\{reviewId\}`\}/, 'a link to one review no longer lands on its box');
   assert.match(LIST, /review\.vendor_reply \? <ExistingReplySection/, 'a posted reply is offered a second form');

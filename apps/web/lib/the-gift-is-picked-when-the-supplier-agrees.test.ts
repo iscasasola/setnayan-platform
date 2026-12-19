@@ -170,7 +170,7 @@ test('6 · the old photo gift is retired: no quote, card or forecast promises it
 test('7 · the Agree step posts the picks with the yes, and nothing in the picker types a price', () => {
   const src = (rel: string) => readFileSync(path.join(__dirname, '..', rel), 'utf8');
   const panel = src('app/vendor-dashboard/clients/[eventId]/_components/booking-ask-panel.tsx');
-  assert.match(panel, /<form action=\{agreeLock\}[\s\S]{0,400}<AgreeGiftPicker basis=\{giftBasis\} \/>/, 'the picker is not inside the Agree form');
+  assert.match(panel, /<NotThroughForm action=\{agreeLock\}[\s\S]{0,400}<AgreeGiftPicker basis=\{giftBasis\} \/>/, 'the picker is not inside the Agree form');
   const picker = src('app/vendor-dashboard/clients/[eventId]/_components/agree-gift-picker.tsx');
   assert.match(picker, /type="hidden" name="gift" value=\{c\}/, 'a pick does not post');
   const action = src('app/vendor-dashboard/clients/[eventId]/actions.ts');

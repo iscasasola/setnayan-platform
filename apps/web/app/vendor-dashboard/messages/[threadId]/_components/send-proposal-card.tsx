@@ -21,6 +21,7 @@ import { resolveQuoteTotalCentavos } from '@/lib/quote-total';
 import { bookingFeeForecast, type BookingFeeStanding } from '@/lib/booking-fee-disclosure';
 import { BookingFeeNotice } from '@/app/_components/booking-fee-notice';
 import { papicTopUpForQuote, type PapicQuoteStanding } from '@/lib/papic-on-a-quote';
+import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
 type Option = { id: string; name: string };
 /** A package carries the price the SEND PATH bills — see resolveQuoteTotalCentavos. */
@@ -170,7 +171,7 @@ export function SendProposalCard({
           className="!min-h-11"
         />
       ) : (
-        <form action={sendProposalFromChat} className="space-y-2.5">
+        <NotThroughForm action={sendProposalFromChat} className="space-y-2.5">
           <p className="text-sm font-semibold text-ink">Send a quote</p>
           <input type="hidden" name="thread_id" value={threadId} />
 
@@ -284,7 +285,7 @@ export function SendProposalCard({
             </SubmitButton>
             <ActionButton type="button" tone="neutral" icon={<X aria-hidden strokeWidth={1.9} />} label="Cancel" onClick={() => setOpen(false)} className="!min-h-11" />
           </div>
-        </form>
+        </NotThroughForm>
       )}
     </div>
   );

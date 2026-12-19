@@ -148,7 +148,7 @@ export function FinishedEventSummary({ eventId, noun, dateLabel, slug, summary, 
           stands; this only SAYS it, beside the shipped door that changes it. Without it the day-after page read "You
           are invited" to every guest and nothing here told the couple why. */}
       {guestsStillSee ? (
-        <div role="status" data-after-pin={guestsStillSee} className="space-y-2 rounded-card border border-ink/15 p-4">
+        <div role="status" data-after-pin={guestsStillSee} className="sn-tile space-y-2">
           <p className="text-sm text-ink">
             <span className="font-semibold">Guests still see {STILL_SEE_WORDS[guestsStillSee]}.</span>{' '}
             You picked it before the day, so your page has not moved on. Pick Post Event, or Automatic, to show what comes after.

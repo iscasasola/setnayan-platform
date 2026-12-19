@@ -52,6 +52,7 @@ import {
 } from '@/lib/seating-3d';
 import { sel, selAll, type DrawnAttribute, type ReceptionDesign } from '@/lib/reception-scene';
 import { ColdSparkTunnel } from '@/app/_components/plan3d/kit/entrance-tunnel';
+import { ceilingShows } from '@/lib/room-view-3d';
 
 type Room = { w: number; d: number };
 export type DecorQuality = 'high' | 'low';
@@ -1499,6 +1500,33 @@ export function VenueShell({
   }
 }
 
+/**
+ * 🏛 THE CEILING IS SEEN FROM INSIDE THE ROOM, NEVER FROM THE OVERVIEW (owner, 17 Dec 2026: "the 3d still has the
+ * black ceiling? remove it if the view is covering the 3d plan. but when on perspective it should show").
+ *
+ * The plane faces down and is drawn FrontSide, which was meant to hide it from any camera above it. It did not hide it
+ * from a camera looking IN from outside the walls and below the roof line (a low orbit, the 2D → 3D glide), and from
+ * there its unlit underside is a black lid over the tables. So it now draws only while the camera stands INSIDE the
+ * room's box (a seat's eye, a walk), where a ceiling overhead is the point, and is simply not there from anywhere else.
+ * 🔒 lib/the-3d-ceiling-is-seen-from-inside.test.ts
+ */
+function RoomCeiling({ room, height, color, roughness }: { room: Room; height: number; color: string; roughness: number }) {
+  // Decided per draw, against the camera drawing it: `onBeforeRender` runs just before this mesh is drawn, and the
+  // material's write flags are read after it, so a camera outside the room draws nothing here — this frame, every
+  // frame, with no frame loop of its own (and no hook, so the shell still renders outside a Canvas).
+  const onBeforeRender = (_r: THREE.WebGLRenderer, _s: THREE.Scene, camera: THREE.Camera, _g: THREE.BufferGeometry, material: THREE.Material) => {
+    const shows = ceilingShows(camera.position, room, height);
+    material.colorWrite = shows;
+    material.depthWrite = shows;
+  };
+  return (
+    <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, height, 0]} onBeforeRender={onBeforeRender}>
+      <planeGeometry args={[room.w, room.d]} />
+      <meshStandardMaterial color={color} roughness={roughness} side={THREE.FrontSide} />
+    </mesh>
+  );
+}
+
 /** Banquet hall — solid perimeter walls + a flat ceiling plane (the "current"
  *  room, now with a real ceiling so chandeliers hang from something). */
 function BanquetShell({ room, palette }: { room: Room; palette: Lab3DPalette }) {
@@ -1507,14 +1535,8 @@ function BanquetShell({ room, palette }: { room: Room; palette: Lab3DPalette }) 
   return (
     <group>
       <PerimeterWalls room={room} height={h} color={wallColor} opacity={0.92} />
-      {/* Ceiling wash — the plane's normal points DOWN into the room, rendered
-          FrontSide so a guest walking inside sees a lit ceiling overhead while
-          the top-down orbit/overview camera (above it) has its face culled and
-          looks straight through into the room. */}
-      <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, h, 0]}>
-        <planeGeometry args={[room.w, room.d]} />
-        <meshStandardMaterial color={mix(palette.wall, '#ffffff', 0.3)} roughness={0.95} side={THREE.FrontSide} />
-      </mesh>
+      {/* Ceiling wash — seen only from inside the room (`RoomCeiling`). */}
+      <RoomCeiling room={room} height={h} color={mix(palette.wall, '#ffffff', 0.3)} roughness={0.95} />
     </group>
   );
 }
@@ -1541,10 +1563,7 @@ function RestaurantShell({ room, palette }: { room: Room; palette: Lab3DPalette 
         <planeGeometry args={[room.d * 0.75, 0.85]} />
         <meshStandardMaterial color="#f0c98a" emissive="#f0c98a" emissiveIntensity={0.45} roughness={1} />
       </mesh>
-      <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, h, 0]}>
-        <planeGeometry args={[room.w, room.d]} />
-        <meshStandardMaterial color={mix(wallColor, '#000000', 0.35)} roughness={0.95} side={THREE.FrontSide} />
-      </mesh>
+      <RoomCeiling room={room} height={h} color={mix(wallColor, '#000000', 0.35)} roughness={0.95} />
     </group>
   );
 }
@@ -1579,10 +1598,7 @@ function HeritageShell({ room, palette }: { room: Room; palette: Lab3DPalette })
         <planeGeometry args={[room.w * 0.7, 1.1]} />
         <meshStandardMaterial color="#f3e3c0" emissive="#f3e3c0" emissiveIntensity={0.4} roughness={1} />
       </mesh>
-      <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, h, 0]}>
-        <planeGeometry args={[room.w, room.d]} />
-        <meshStandardMaterial color={mix(adobe, '#000000', 0.3)} roughness={0.95} side={THREE.FrontSide} />
-      </mesh>
+      <RoomCeiling room={room} height={h} color={mix(adobe, '#000000', 0.3)} roughness={0.95} />
     </group>
   );
 }
@@ -1602,10 +1618,7 @@ function CivicShell({ room, palette }: { room: Room; palette: Lab3DPalette }) {
         <meshStandardMaterial color="#dceaf5" emissive="#dceaf5" emissiveIntensity={0.3} roughness={1} />
       </mesh>
       {/* Flat ceiling, NO wash — the wash is what makes the ballroom feel grand. */}
-      <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, h, 0]}>
-        <planeGeometry args={[room.w, room.d]} />
-        <meshStandardMaterial color={mix(wallColor, '#000000', 0.12)} roughness={0.98} side={THREE.FrontSide} />
-      </mesh>
+      <RoomCeiling room={room} height={h} color={mix(wallColor, '#000000', 0.12)} roughness={0.98} />
     </group>
   );
 }

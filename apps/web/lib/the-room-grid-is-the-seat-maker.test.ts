@@ -91,6 +91,11 @@ test('2 · the toolbar: back to 2D, Undo, Find, zoom and fit, Not seated, and Ti
   const out = html();
   for (const mark of ['data-room-grid-close', 'data-room-grid-undo', 'data-room-grid-find', 'data-room-grid-zoom="out"', 'data-room-grid-zoom="fit"', 'data-room-grid-zoom="in"', 'data-room-grid-help']) assert.match(out, new RegExp(mark), `the toolbar has no ${mark}`);
   assert.match(out, /role="toolbar"/);
+  // 🔀 One picker in all three (owner, 17 Dec 2026: "the 2d loses the option to choose on mobile"): in view the plan's own
+  // 2D · 3D · Grid pill floats over the Grid, so its toolbar drops the lone "‹ 2D" — the rest of the tools stay.
+  const picked = html({ lookPicker: true });
+  assert.doesNotMatch(picked, /data-room-grid-close/, 'the Grid shows a lone 2D beside the plan’s own picker');
+  assert.match(picked, /data-room-grid-undo/);
   // Not seated counts who is coming with no seat (never the declined, never the seated).
   assert.match(out, /data-room-grid-unseated="1"/);
   // Undo is off until there is something to put back, on once there is.
@@ -144,9 +149,14 @@ test('4 · a drag is the open table’s own drag; the open-seat picker; the how-
   assert.match(between(GRID, 'aria-label="Tips: how this works"', '</button>') + between(GRID, 'onNoteDone?.();\n            setCoachAt(0);', 'data-room-grid-help'), /How this works/);
 });
 
-test('5 · the editor: Grid sits with 2D and 3D, and every change is the plan’s own drop, with Undo', () => {
+test('5 · the editor: the plan opens on the Grid (a blank floor or a linked place does not), Grid sits with 2D and 3D, and every change is the plan’s own drop, with Undo', () => {
+  // 🔀 The look picker stays drawn while the Grid is open (it was `gridShown ? null : planCorners`), the Grid is told so,
+  // and the not-seated door steps aside there (the Grid's toolbar holds its own count).
+  assert.doesNotMatch(ED, /gridShown \? null : planCorners/, 'the Grid hides the 2D · 3D · Grid picker again');
+  assert.match(ED, /lookPicker=\{planLook && inGuests && stepsOn/);
+  assert.match(ED, /lens\?\.showUnseated && !gridShown/);
   assert.match(ED, /\{ key: 'grid', label: 'Grid' \},/);
-  const glue = between(ED, 'const [gridOn, setGridOn] = useState(false);', 'const comingUnseated = ');
+  const glue = between(ED, 'const [gridOn, setGridOn] = useState(() => tables.length > 0 && !details?.seat && !details?.open3d);', 'const comingUnseated = ');
   // Move and swap are the one drop; off a seat is the plan's own take-off. Both take Edit first (`planSeatAct`).
   assert.match(glue, /planSeatAct\(target\.kind === 'unseated' \? \{ kind: 'off', guestId \} : \{ kind: 'drop', guestId, target \}\)/);
   assert.doesNotMatch(glue, /tradeSeats\(|seatGuestHere\(|unseat\(/, 'the grid moves people its own way');

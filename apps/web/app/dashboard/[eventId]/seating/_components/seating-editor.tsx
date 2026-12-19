@@ -11160,7 +11160,10 @@ export function SeatingEditor({
      locked seat (`sayRefused`) and waits for Done like every other seat change.
      ↩ Its Undo puts the waiting list back as it stood before the last change made here — nothing is saved before Done,
      so there is nothing else to undo. 🔒 lib/the-room-grid-is-the-seat-maker.test.ts */
-  const [gridOn, setGridOn] = useState(false);
+  /* 🟫 The plan OPENS ON THE GRID (owner, 17 Dec 2026: "yes open seat plan straight into Grid"). Not for a blank floor
+     (nothing to show yet — the floor's own start card builds it) and not when a link asked for a place of its own
+     (`details.seat` / `details.open3d`). 2D and 3D are one tap away on the same row. 🔒 lib/the-room-grid-is-the-seat-maker.test.ts */
+  const [gridOn, setGridOn] = useState(() => tables.length > 0 && !details?.seat && !details?.open3d);
   const gridShown = gridOn && inGuests && stepsOn && view === 'plan' && !in3d;
   const gridUndoStack = useRef<PendingSeatChange[][]>([]);
   const gridBefore = useRef<PendingSeatChange[] | null>(null);
@@ -11271,6 +11274,8 @@ export function SeatingEditor({
         note={moveNote?.text ?? null}
         onNoteDone={() => setMoveNote(null)}
         onClose={() => setGridOn(false)}
+        // The same test the picker itself stands on (`planCorners`: in view, on the plan, 3D offered) — said here, above them.
+        lookPicker={planLook && inGuests && stepsOn && !isVenue && process.env.NEXT_PUBLIC_SEATING_3D !== 'false'}
         status={canEdit ? null : lock.status === 'acquiring' ? 'Opening…' : null}
       />
     );
@@ -12844,7 +12849,10 @@ export function SeatingEditor({
     inGuests && stepsOn && !peopleOn && lookRow ? (
       <>
         {show3D && !isVenue ? (
-          <div ref={lookToggleRef} className="pointer-events-auto absolute left-2 top-2 z-[46] rounded-full bg-paper shadow-sn-frame" data-plan-look-toggle="">
+          /* 🔀 ONE PICKER IN ALL THREE (owner, 17 Dec 2026, on a phone: *"i have an issue with picking between 2d 3d and grid.
+             the 2d loses the option to choose on mobile"*): the Grid shows this same 2D · 3D · Grid pill — under its own
+             toolbar, where it does not cover a tool — in place of the lone "‹ 2D" it had. */
+          <div ref={lookToggleRef} className={`pointer-events-auto absolute left-2 ${gridShown ? 'top-14' : 'top-2'} z-[46] rounded-full bg-paper shadow-sn-frame`} data-plan-look-toggle="">
             <PillSelector
               label="Look at the plan"
               grow={false}
@@ -12870,7 +12878,7 @@ export function SeatingEditor({
             />
           </div>
         ) : null}
-        {notSeated && lens?.showUnseated ? (
+        {notSeated && lens?.showUnseated && !gridShown ? (
           <span className="pointer-events-auto absolute right-2 top-2 z-[46] rounded-full bg-paper shadow-sn-frame" data-plan-not-seated="">
             {/* As drawn (F frame 4): the words, then ›. The shipped button, its icon put after the words. */}
             <ActionButton tone="neutral" icon={ChevronRight} label={notSeated} onClick={lens.showUnseated} className="flex-row-reverse" data-plan-not-seated-door="" />
@@ -16127,7 +16135,8 @@ export function SeatingEditor({
             (the controller, 11 Dec: one live canvas beats R4's keep-alive). Coming back draws the plan's poster at once
             while the room loads behind it (`SeatingLabLoader`, "never a blank screen"). */}
         {roomNode && roomAt === 'thumb' && roomThumb ? createPortal(roomNode, roomThumb) : null}
-        {gridShown ? null : planCorners}
+        {/* The Grid keeps the look picker (its own toolbar holds the not-seated count, so the door stays on 2D and 3D). */}
+        {planCorners}
         {roomGrid}
         {roomNode && roomAt === 'step' ? (
           <div

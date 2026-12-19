@@ -313,7 +313,7 @@ export default async function PapicMyCameraPage({ params }: Props) {
       const gate = guestCaptureGate({ ...guest.gate });
       const chapter = gate.state === 'open' ? null : await papicCameraChapter(admin, { eventId: guest.event_id, guestId: guest.guest_id });
       if (gate.state !== 'open' && !chapter) {
-        const words = guestGateWords(gate.state === 'closed' ? 'closed' : 'not_open_yet', gate.eventDay, guest.eventName);
+        const words = guestGateWords(gate.state === 'closed' ? 'closed' : 'not_open_yet', gate.eventDay, guest.eventName, gate.opensDay);
         return (
           <DoorShell
             tone="dead_end"

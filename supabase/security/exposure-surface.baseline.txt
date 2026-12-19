@@ -9,12 +9,12 @@
 # See README.md next to this file before changing it. Adding lines is a
 # WIDENING and fails CI; removing lines is a NARROWING and does not.
 #
-# facts: 8735
+# facts: 8741
 #   schema    4
 #   rls       0
 #   rlsforce  0
 #   tpriv     693
-#   col       6310
+#   col       6316
 #   policy    1271
 #   view      9
 #   func      448
@@ -3912,6 +3912,8 @@ col	public.papic_guest_captures.safe_thumb_r2_key	anon=SIU authenticated=SIU
 col	public.papic_guest_captures.safe_tile_r2_key	anon=SIU authenticated=SIU
 col	public.papic_guest_captures.subject_center_x	anon=SIU authenticated=SIU
 col	public.papic_guest_captures.subject_center_y	anon=SIU authenticated=SIU
+col	public.papic_guest_captures.taken_at	anon=SIU authenticated=SIU
+col	public.papic_guest_captures.taken_at_source	anon=SIU authenticated=SIU
 col	public.papic_guest_captures.thumb_bytes	anon=SIU authenticated=SIU
 col	public.papic_guest_captures.thumb_r2_key	anon=SIU authenticated=SIU
 col	public.papic_guest_captures.tile_bytes	anon=SIU authenticated=SIU
@@ -4015,6 +4017,8 @@ col	public.papic_photos.safe_thumb_r2_key	anon=S authenticated=S
 col	public.papic_photos.safe_tile_r2_key	anon=S authenticated=S
 col	public.papic_photos.size_bytes	anon=S authenticated=SU
 col	public.papic_photos.superseded_at	anon=S authenticated=SU
+col	public.papic_photos.taken_at	anon=S authenticated=S
+col	public.papic_photos.taken_at_source	anon=S authenticated=S
 col	public.papic_photos.thumb_bytes	anon=S authenticated=SU
 col	public.papic_photos.thumb_r2_key	anon=S authenticated=S
 col	public.papic_photos.tile_bytes	anon=S authenticated=S
@@ -6090,6 +6094,8 @@ col	public.vendor_papic_captures.orig_bytes	anon=SIU authenticated=SIU
 col	public.vendor_papic_captures.poster_r2_key	anon=SIU authenticated=SIU
 col	public.vendor_papic_captures.preserved_at	anon=SIU authenticated=SIU
 col	public.vendor_papic_captures.r2_object_key	anon=SIU authenticated=SIU
+col	public.vendor_papic_captures.taken_at	anon=SIU authenticated=SIU
+col	public.vendor_papic_captures.taken_at_source	anon=SIU authenticated=SIU
 col	public.vendor_papic_captures.thumb_bytes	anon=SIU authenticated=SIU
 col	public.vendor_papic_captures.thumb_r2_key	anon=SIU authenticated=SIU
 col	public.vendor_papic_captures.tile_bytes	anon=SIU authenticated=SIU

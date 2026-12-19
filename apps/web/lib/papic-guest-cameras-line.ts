@@ -21,7 +21,7 @@
  * Pure — no I/O. Held by `papic-guest-cameras-line.test.ts`.
  */
 import { guestCaptureGate } from '@/lib/papic-guest-window';
-import { manilaDate } from '@/lib/papic-window';
+import { PAPIC_CAPTURE_MONTHS_BEFORE, manilaDate } from '@/lib/papic-window';
 import { PAPIC_HEAD_OPTIONS, papicHeadLine, papicHeadPosition, type PapicHeadFacts } from '@/lib/papic-shoot-now';
 
 export const CAMERAS_UNREAD = 'Couldn’t check just now';
@@ -45,13 +45,25 @@ export function camerasDayWords(value: string | null, nowMs: number): string | n
   return `${part('weekday')} ${part('day')} ${part('month')}${part('year') === thisYear ? '' : ` ${part('year')}`}`;
 }
 
+/**
+ * 📅 THE SIX-MONTH FLOOR, SAID TO THE HOST (owner 13 Dec 2026: *"Anything before that, they can add it manually"*). The
+ * date is the gate's own `opensDay` (`papicCaptureFloor`), never typed; the month count is the one constant.
+ */
+export function papicFloorLine(opensDay: string | null, nowMs: number): string {
+  const opens = camerasDayWords(opensDay, nowMs);
+  const when = opens ? `Cameras can open from ${opens}` : 'Cameras can open closer to your event';
+  return `${when}, ${PAPIC_CAPTURE_MONTHS_BEFORE} months before your event. Older photos? Add them in Memories.`;
+}
+
 /** What the gate answers for guests whose cameras are switched on, with the early switch at `early`. */
 function gateLine(early: boolean, d: CamerasGateDates, nowMs: number): string {
   const gate = guestCaptureGate({ earlyAllowed: early, eventDate: d.eventDate, windowStart: d.windowStart, windowEnd: d.windowEnd, nowMs });
   if (gate.state === 'open') return 'Guests’ cameras are open now';
   if (gate.state === 'closed') return 'Guests’ cameras have closed';
-  // Not open yet: only the event-day position can say this (early is open from now) — the event day.
-  const opens = camerasDayWords(gate.eventDay, nowMs);
+  // Not open yet, On — everyone, now: the six-month floor holds them (owner 13 Dec 2026).
+  if (early) return papicFloorLine(gate.opensDay, nowMs);
+  // Not open yet, On — event day: the day the gate opens.
+  const opens = camerasDayWords(gate.opensDay, nowMs);
   return opens ? `Guests’ cameras open ${opens}` : 'Guests’ cameras open on your event day';
 }
 
@@ -91,6 +103,11 @@ export function papicHeadHints(d: CamerasGateDates | null, nowMs: number): Parti
   return {
     off: 'guests’ cameras stay closed',
     eventday: sub(gateLine(false, d, nowMs)),
-    now: now.state === 'open' ? 'cameras open on the Event Hub now' : sub(gateLine(true, d, nowMs)),
+    now:
+      now.state === 'open'
+        ? 'cameras open on the Event Hub now'
+        : now.state === 'not_open_yet'
+          ? `cameras open ${camerasDayWords(now.opensDay, nowMs) ?? 'closer to your event'}`
+          : sub(gateLine(true, d, nowMs)),
   };
 }

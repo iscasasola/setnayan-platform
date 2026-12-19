@@ -74,7 +74,8 @@ test('3 · ONLY the Add-photos door says "added" — on the presign and on the r
   assert.match(add, /\{ file, contentType, papicSeatToken: token, papicAdded: true \}/, 'the Add-photos presign no longer says the file was added — its gate asks the camera price');
   assert.match(
     add,
-    /recordSeatCapture\(tokenRef\.current \?\? '', ref, kind, posterRef, durationMs, undefined, undefined, undefined, true\)/,
+    // 📅 …and, last, the date the phone read for it (owner 13 Dec 2026, `takenAtClaim`) — optional, never the "added" word.
+    /recordSeatCapture\(tokenRef\.current \?\? '', ref, kind, posterRef, durationMs, undefined, undefined, undefined, true(?:, taken \?\? undefined)?\)/,
     'the Add-photos record no longer says the file was added — an added photo is charged the camera price',
   );
   assert.match(code('lib/upload-send.ts'), /\.\.\.\(job\.papicAdded === true \? \{ papicAdded: true \} : \{\}\)/);

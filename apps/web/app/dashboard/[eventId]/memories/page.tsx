@@ -341,6 +341,7 @@ export default async function EventMemoriesPage({ params, searchParams }: Props)
       host={host}
       challenges={read.challenges}
       chapters={read.chapters}
+      programByDay={read.programByDay}
       chapterList={read.chapterList}
       totals={{ all: papicTotal === null ? null : papicTotal + hubCount, papic: papicTotal === null ? null : papicTotal - vendorShown - papicItems.filter((p) => p.uploads).length }}
       cappedLine={

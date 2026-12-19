@@ -317,7 +317,7 @@ test('the canvas has exactly one card form, and it is a SIBLING of the coverage 
   // one. Asserted on the wiring, because the name alone proves nothing.
   assert.match(
     raw,
-    /useActionState<CoverageServesResult, FormData>\(\s*updateCoverageServesInPlace,/,
+    /useActionState<CoverageServesResult, FormData>\(\s*(?:\/\/[^\n]*\n\s*)?notThroughAction\(updateCoverageServesInPlace,/, // 📶 wrapped so a lost request answers in place (19 Dec 2026)
     'saveAudience must be bound to updateCoverageServesInPlace — the door that does not navigate',
   );
   assert.doesNotMatch(

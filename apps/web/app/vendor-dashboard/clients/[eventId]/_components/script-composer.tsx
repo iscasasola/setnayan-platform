@@ -1,5 +1,6 @@
 'use client';
 
+import { NOT_THROUGH, notThroughAction } from '@/lib/not-through';
 import { useActionState, useState } from 'react';
 import { Mic, Check } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
@@ -46,7 +47,7 @@ export function ScriptComposer({
   unfilled: string[];
 }) {
   const [state, formAction, pending] = useActionState<ScriptActionState, FormData>(
-    saveBlockScript,
+    notThroughAction(saveBlockScript, { status: 'error', message: NOT_THROUGH }),
     { status: 'idle' },
   );
   const [body, setBody] = useState(initialBody);

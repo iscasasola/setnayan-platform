@@ -28,7 +28,8 @@ import { createBranch, renewBranch, cancelBranch, branchRequest } from '../branc
 import { BRANCH_IDLE, type BranchActionState } from '../branches/branch-types';
 import { PaperUploadPlace } from '../shop/_components/paper-upload-place';
 import type { InlineDocsPayload } from '../shop/inline-docs-actions';
-import { notThrough } from '@/lib/not-through';
+import { NOT_THROUGH, notThrough, notThroughAction } from '@/lib/not-through';
+import { NotThroughLine } from '@/app/vendor-dashboard/_components/not-through-line';
 import { BRANCH_LABEL_MAX, branchRequestOf, type BranchStatus, type VendorBranchView } from '@/lib/vendor-branches';
 
 const STATUS_TONE: Record<BranchStatus, string> = {
@@ -217,7 +218,7 @@ function AddBranchForm({
   toastSuccess: (m: string) => void;
   toastError: (m: string) => void;
 }) {
-  const [state, formAction, pending] = useActionState<BranchActionState, FormData>(createBranch, BRANCH_IDLE);
+  const [state, formAction, pending] = useActionState<BranchActionState, FormData>(notThroughAction(createBranch, { status: 'error', message: NOT_THROUGH }), BRANCH_IDLE);
   const [label, setLabel] = useState('');
   const handled = useRef<BranchActionState | null>(null);
 
@@ -256,6 +257,7 @@ function AddBranchForm({
         />
       </FormRows>
       <ActionButton tone="brand" main type="submit" icon={Plus} label="Add branch" busy={pending ? 'Adding…' : false} />
+      <NotThroughLine said={state.status === 'error' ? state.message : null} />
       {includedLeft > 0 ? null : (
         <p className="text-xs text-ink/55">Branches come with Pro and Ultra.</p>
       )}
@@ -391,11 +393,11 @@ function BranchRow({
   toastError: (m: string) => void;
 }) {
   const [renewState, renewAction] = useActionState<BranchActionState, FormData>(
-    renewBranch,
+    notThroughAction(renewBranch, { status: 'error', message: NOT_THROUGH }),
     BRANCH_IDLE,
   );
   const [cancelState, cancelAction] = useActionState<BranchActionState, FormData>(
-    cancelBranch,
+    notThroughAction(cancelBranch, { status: 'error', message: NOT_THROUGH }),
     BRANCH_IDLE,
   );
   const handledRenew = useRef<BranchActionState | null>(null);

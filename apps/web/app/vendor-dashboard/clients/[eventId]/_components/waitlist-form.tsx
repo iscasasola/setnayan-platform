@@ -5,16 +5,19 @@
  * In place: the action returns its answer (`vendorWaitlistTheAsk`) and this form says it right under the button —
  * the screen never jumps (house rule "a save never resets the screen").
  */
+import { NOT_THROUGH, notThroughAction } from '@/lib/not-through';
 import { useActionState } from 'react';
 import { Clock } from 'lucide-react';
 import { AskSubmit } from '@/app/_components/ask-submit';
 import { waitlistAnswerNotice } from '@/lib/day-check';
 
+const LOST = 'not_through';
 type WaitlistAction = (prev: { status: string } | null, formData: FormData) => Promise<{ status: string }>;
 
 export function WaitlistForm({ eventVendorId, returnTo, action }: { eventVendorId: string; returnTo: string; action: WaitlistAction }) {
-  const [state, formAction] = useActionState(action, null);
-  const notice = waitlistAnswerNotice(state?.status);
+  // 📶 A press whose request never arrived answers `not_through` — said under the button like any other answer.
+  const [state, formAction] = useActionState(notThroughAction<{ status: string } | null>(action, { status: LOST }), null);
+  const notice = state?.status === LOST ? { tone: 'refused' as const, text: NOT_THROUGH } : waitlistAnswerNotice(state?.status);
   return (
     <form action={formAction} data-day-check-waitlist="">
       <input type="hidden" name="vendor_id" value={eventVendorId} />

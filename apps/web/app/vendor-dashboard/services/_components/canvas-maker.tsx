@@ -145,7 +145,7 @@ import {
   type PhotoCheckAsk,
 } from './card-checks';
 import { SHEET_LABEL } from '@/app/_components/sheet-label';
-import { NOT_THROUGH, notThroughWith } from '@/lib/not-through';
+import { NOT_THROUGH, notThroughAction, notThroughWith } from '@/lib/not-through';
 import type { AddCoverageForCardResult } from '@/lib/vendor-coverage-write';
 
 /**
@@ -837,7 +837,8 @@ export function CanvasMaker({
    * `updateCoverageServesInPlace`, which reports here instead of navigating away.
    */
   const [audienceState, saveAudience] = useActionState<CoverageServesResult, FormData>(
-    updateCoverageServesInPlace,
+    // 📶 A save whose request never arrived says so under "Save who it's for" (its own refusal line), never the error page.
+    notThroughAction(updateCoverageServesInPlace, { ok: false, message: NOT_THROUGH, savedKey: null }),
     { ok: false, message: null, savedKey: null },
   );
   const audienceSaved =

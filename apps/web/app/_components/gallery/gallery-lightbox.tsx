@@ -194,7 +194,7 @@ export function GalleryLightbox({
   });
   /* Every way out goes through history, so Back closes it and ✕ takes our entry back off. */
   const close = useBackCloses(true, onClose);
-  useModalA11y({ open: true, onClose: close, containerRef: dialogRef });
+  useModalA11y({ open: true, onClose: close, containerRef: dialogRef, back: false });
   /* The portal's host. This is only ever mounted by a tap (never server-drawn open), so the document is there on the
      first render — and the dialog exists when `useModalA11y` moves focus into it. */
   const host = typeof document === 'undefined' ? null : document.body;

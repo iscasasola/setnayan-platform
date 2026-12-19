@@ -71,7 +71,7 @@ export function ThemePreviewOverlay({
     else onClose();
   };
 
-  useModalA11y({ open: true, onClose: exit, containerRef: ref, initialFocusRef: exitRef });
+  useModalA11y({ open: true, onClose: exit, containerRef: ref, initialFocusRef: exitRef, back: false });
 
   return (
     <div

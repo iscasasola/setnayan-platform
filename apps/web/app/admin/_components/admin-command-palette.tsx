@@ -47,6 +47,7 @@ import { ADMIN_SEARCH_OPEN_EVENT } from './admin-search-open-event';
 import { buildDestinations, type Dest, type RowDest } from './admin-destinations';
 import { formatCount } from '@/lib/format-number';
 import { ActionButton } from '@/components/action-button';
+import { markLeaving } from '@/lib/use-back-closes';
 
 /**
  * A job hiding inside an href, the way a page-destination hides in one, is read
@@ -382,6 +383,7 @@ export function AdminCommandPalette({
         openJobAsk(job);
         return;
       }
+      markLeaving();
       close();
       router.push(answer.href);
     },
@@ -470,6 +472,7 @@ export function AdminCommandPalette({
       } else if (r.kind === 'prepared') {
         remember(r.href, r.title, 'Page');
       }
+      markLeaving();
       close();
       router.push(r.href);
     },
@@ -487,6 +490,7 @@ export function AdminCommandPalette({
       openJobAsk(rec.job);
       return;
     }
+    markLeaving();
     close();
     router.push(rec.href);
   }, [rec, teach, openJobAsk, close, router]);
@@ -593,6 +597,7 @@ export function AdminCommandPalette({
         }
         teach(target.dest.href, target.dest.label);
         remember(target.dest.href, target.dest.label, 'Page');
+        markLeaving();
         close();
         router.push(target.dest.href);
       }
@@ -754,6 +759,7 @@ export function AdminCommandPalette({
                   type="button"
                   onClick={() => {
                     const href = buildJobHref(askJob, askValues);
+                    markLeaving();
                     close();
                     router.push(href);
                   }}
@@ -1065,6 +1071,7 @@ export function AdminCommandPalette({
                       onClick={() => {
                         teach(d.href, d.label);
                         remember(d.href, d.label, 'Page');
+                        markLeaving();
                         close();
                         router.push(d.href);
                       }}

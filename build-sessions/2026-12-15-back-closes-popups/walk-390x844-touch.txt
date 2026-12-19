@@ -1,0 +1,36 @@
+# Run: node build-sessions/2026-12-15-back-closes-popups/build.mjs && node build-sessions/2026-12-15-back-closes-popups/walk.cjs   (Chromium, 390x844, touch)
+PASS confirm: Back closes it and stays on the page 
+PASS confirm: Cancel then Back leaves the page (no stray entry) http://lab.test/start
+PASS confirm: Remove answers yes, then Back leaves the page yes
+PASS date sheet: Back closes it and stays on the page dialogs before=1
+PASS side panel: Back closes it and stays on the page 
+PASS nested confirm in sheet: Back closes only the confirm, then the sheet, then leaves {"afterOne":{"confirm":false,"sheet":true,"lab":true},"afterTwo":{"sheet":false,"lab":true},"url":"http://lab.test/start"}
+PASS nested date in sheet: Back closes only the date sheet {"n7":2,"a7":{"dialogs":1,"sheet":true,"lab":true}}
+
+# The same walk on main (before this branch), for comparison:
+FAIL confirm: Back closes it and stays on the page 
+PASS confirm: Cancel then Back leaves the page (no stray entry) http://lab.test/start
+PASS confirm: Remove answers yes, then Back leaves the page yes
+FAIL date sheet: Back closes it and stays on the page dialogs before=1
+FAIL side panel: Back closes it and stays on the page 
+FAIL nested confirm in sheet: Back closes only the confirm, then the sheet, then leaves {"afterOne":{"confirm":false,"sheet":false,"lab":true},"afterTwo":{"sheet":false,"lab":false},"url":"about:blank"}
+FAIL nested date in sheet: Back closes only the date sheet {"n7":2,"a7":{"dialogs":0,"sheet":false,"lab":true}}
+
+# 16 Dec 2026 — after merging main and the scroll fix (11 checks; the page now has a phone viewport and its pop-ups are held out of the flow, as the app's CSS does):
+PASS confirm: Back closes it and stays on the page 
+PASS confirm: Cancel then Back leaves the page (no stray entry) http://lab.test/start
+PASS confirm: Remove answers yes, then Back leaves the page yes
+PASS date sheet: Back closes it and stays on the page dialogs before=1
+PASS side panel: Back closes it and stays on the page 
+PASS nested confirm in sheet: Back closes only the confirm, then the sheet, then leaves {"afterOne":{"confirm":false,"sheet":true,"lab":true},"afterTwo":{"sheet":false,"lab":true},"url":"http://lab.test/start"}
+PASS nested date in sheet: Back closes only the date sheet {"n7":2,"a7":{"dialogs":1,"sheet":true,"lab":true}}
+PASS sheet on a scrolled page, closed by ✕: the page stays where it was held=1200 now=1200
+PASS sheet on a scrolled page, closed by the caller: the page stays where it was held=1200 now=1200
+PASS sheet on a scrolled page, closed by Back: the page stays where it was held=1200 now=1200
+PASS a pop-up that opened by itself: Cancel closes it, then Back leaves the page http://lab.test/start
+
+# The four new checks on the branch BEFORE the fix (080304ce87):
+FAIL sheet on a scrolled page, closed by ✕: the page stays where it was held=1200 now=0
+PASS sheet on a scrolled page, closed by the caller: the page stays where it was held=1200 now=1200
+PASS sheet on a scrolled page, closed by Back: the page stays where it was held=1200 now=1200
+PASS a pop-up that opened by itself: Cancel closes it, then Back leaves the page http://lab.test/start

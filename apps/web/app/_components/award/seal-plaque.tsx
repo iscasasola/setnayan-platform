@@ -40,6 +40,7 @@
  * Client-only, on the device: no fetch, no write. Mount it on a tap; `onClose` unmounts it.
  */
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, type CSSProperties, type ReactNode } from 'react';
+import { useBackCloses } from '@/lib/use-back-closes';
 import { AwardClose } from './award-close';
 import { subscribeKeyboard } from '@/lib/keyboard-ride';
 import { SetnayanMark } from '../setnayan-mark-icon';
@@ -191,6 +192,9 @@ export function SealPlaque({
     closed.current = true;
     onCloseRef.current();
   }, []);
+  /* 🔙 The phone's Back closes the plaque, not the page (`useBackCloses`; Android's back alone reached the dialog's
+     `cancel`). Mount = open; unmounting steps back through the entry. */
+  useBackCloses(true, close, { over: true });
 
   // awFit: the PLAQUE scales down until it fits; the share button stays full size under it (owner 15 Nov, "Stay full
   // size") — its full height + gap is reserved first, and it lives outside the scaled box

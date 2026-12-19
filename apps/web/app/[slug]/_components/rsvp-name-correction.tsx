@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { InfoTip } from '@/app/_components/info-tip';
 import { useKeyboardRide } from '@/lib/keyboard-ride';
+import { useBackCloses } from '@/lib/use-back-closes';
 import { NAME_CORRECTION_FIELD, NAME_CORRECTION_MAX, readNameCorrection } from '@/lib/rsvp-you-step';
 
 /**
@@ -22,6 +23,10 @@ export function RsvpNameCorrection({ theOrganizer }: { /** "the couple" / "the f
   const draftRef = useRef<HTMLInputElement>(null);
   const [sent, setSent] = useState('');
   const keyboard = useKeyboardRide();
+  /* 🔙 The phone's Back closes the sheet, not the RSVP (`useBackCloses`, stacked `over` the RSVP sheet under it). Up
+     while the <dialog> is open; its `close` event (✕ / Add / Escape) takes the entry off again. */
+  const [open, setOpen] = useState(false);
+  useBackCloses(open, () => dialogRef.current?.close(), { over: true });
 
   const close = () => dialogRef.current?.close();
   const commit = () => {
@@ -53,6 +58,7 @@ export function RsvpNameCorrection({ theOrganizer }: { /** "the couple" / "the f
         onClick={() => {
           if (draftRef.current) draftRef.current.value = sent;
           dialogRef.current?.showModal();
+          setOpen(true);
           // The box, not the ⓘ (the dialog's first control), takes the focus — the guest came here to type.
           draftRef.current?.focus();
         }}
@@ -67,6 +73,7 @@ export function RsvpNameCorrection({ theOrganizer }: { /** "the couple" / "the f
       ) : null}
       <dialog
         ref={dialogRef}
+        onClose={() => setOpen(false)}
         aria-labelledby="rsvp-name-correction-title"
         /* A modal <dialog> stands in the top layer, fixed over the whole screen; the sheet sits on the screen's foot
            and RIDES the keyboard through the one keyboard reading (`useKeyboardRide`): while the keyboard is up its

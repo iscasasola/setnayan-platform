@@ -25,7 +25,7 @@ const DATA: SwitcherData = {
 /** The avatar sheet as the supplier layout draws it (open), its rows pointed at this lab's row pages. */
 export function RiseRouteLabSheet() {
   const ref = useRef<HTMLDivElement>(null);
-  useModalA11y({ open: true, onClose: () => {}, containerRef: ref });
+  useModalA11y({ open: true, onClose: () => {}, containerRef: ref, back: false });
   const rows = supplierAvatarRows().map((r) => ({ ...r, href: `/dev/rise-route-lab/${r.key}` }));
   return (
     <main className="relative min-h-dvh bg-cream text-ink" data-rise-route-lab="">

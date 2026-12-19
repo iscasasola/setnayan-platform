@@ -1709,6 +1709,9 @@ export function OnboardingShell({
   // hardware/browser Back on that screen re-armed the sentinel forever — no way out at all.
   const canGoBackRef = useRef(false);
   canGoBackRef.current = !onFirstScreen;
+  // 🔙 The "Add your own supplier" sheet open → Back closes the sheet and stays on this screen (QA 15 Dec 2026).
+  const byoOpenRef = useRef(false);
+  byoOpenRef.current = byoOpen;
   // Flipped true the instant the final commit→dashboard navigation begins, so a
   // popstate fired during teardown is ignored (never re-steps the flow as we leave).
   const exitingOnbRef = useRef(false);
@@ -1724,6 +1727,11 @@ export function OnboardingShell({
     arm();
     const onPop = () => {
       if (exitingOnbRef.current) return;
+      if (byoOpenRef.current) {
+        setByoOpen(false);
+        arm();
+        return;
+      }
       if (canGoBackRef.current) {
         goRef.current(-1);
         arm(); // re-arm — same URL, so the address bar never changes

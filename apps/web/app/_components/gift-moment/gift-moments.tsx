@@ -17,6 +17,7 @@ import {
 } from '@/lib/gift-moment-queue';
 import type { GiftMomentView } from '@/lib/gift-moment';
 import { stageFor } from './gift-moment-rules';
+import { markLeaving } from '@/lib/use-back-closes';
 
 /**
  * 🎁 THE GIFT MOMENTS ON A PAGE — what plays by itself, and what waits (owner 2026-11-14; drawing
@@ -167,6 +168,8 @@ export function GiftMoments({ url }: { url: string }) {
             if (choiceId === 'auto') return;
             setQueue([]);
             setShowing(null);
+            // Leaving for the redeem page: the moment drops its Back entry instead of stepping back over the push.
+            markLeaving();
             router.push(v.redeemHref);
           }}
           onLater={later}

@@ -216,7 +216,7 @@ export function RiseScreen({ title, line, info, labelledById, actions, thumb, fi
 
   // The house modal contract: focus in, Tab kept inside, Esc closes (only the topmost layer answers), the page under it
   // held still and put back on the same pixel.
-  useModalA11y({ open: Boolean(host), onClose: close, containerRef: rootRef });
+  useModalA11y({ open: Boolean(host), onClose: close, containerRef: rootRef, back: false });
 
   // T5 — the tab you are on, tapped again, goes to its top: this screen gets out of the way at once.
   useEffect(() => {

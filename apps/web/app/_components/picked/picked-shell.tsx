@@ -668,7 +668,7 @@ export function PickedShell<P extends string>({
   // left alone (`lockScroll: false`) — the screen is fixed full-height with its own scroller, as before.
   // ⋯ Esc peels ONE layer: with the More menu open it closes the menu (back onto ⋯), never the whole client under it.
   const escClose = useCallback(() => (moreOpen ? closeMore() : close()), [moreOpen, closeMore, close]);
-  useModalA11y({ open: Boolean(host), onClose: escClose, containerRef: rootRef, lockScroll: false });
+  useModalA11y({ open: Boolean(host), onClose: escClose, containerRef: rootRef, lockScroll: false, back: false });
 
   // A ⚙ row or a link inside a page switches pages the same way the menu does (and closes the ⚙ sheet first).
   // A folded id (`payments`, `forms`) is read by the side's own `pageOf`, and lands on its part (`anchorOf`).

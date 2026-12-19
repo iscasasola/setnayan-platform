@@ -49,6 +49,18 @@ export function layerOpens(
 }
 
 /**
+ * 🪜 OPENED OVER A LAYER THAT IS STILL UP STACKS (QA 15 Dec 2026, PR #9106). The take-over above is for a SWAP — the
+ * layer that held the entry is closing in the same breath (its clean-up has run) and this one stands in its place. A
+ * layer whose holder is still OPEN was opened over it (a confirm over a sheet, a sheet over a pop-up, a card over a
+ * risen screen): it stacks its own entry, whether or not its caller said `over`, so Back closes only the top one.
+ * Pure: the entry's holder against the layers open now.
+ */
+export function layerStacks(state: unknown, open: ReadonlySet<unknown>, over = false): boolean {
+  return over || open.has(layerHolder(state));
+}
+
+
+/**
  * Whether a `popstate` closes this layer (pure): not when the entry it landed on is still this layer's own — then the
  * Back closed a layer stacked over it (`over`), and this one stays up.
  */
@@ -134,13 +146,63 @@ function watchPresses() {
   );
 }
 
+/**
+ * 🔗 THE SAME, FOR A NAVIGATION MADE IN CODE (QA 15 Dec 2026): a pop-up row that closes the pop-up and then calls
+ * `router.push` / `router.replace` (the admin palette, a gift's "Redeem") has no link press to note. Call this just
+ * before closing: the layer then drops its mark instead of stepping back, and the navigation is not undone by a Back.
+ */
+export function markLeaving(): void {
+  if (typeof performance !== 'undefined') leavingAt = performance.now();
+}
+
 const leaving = () => typeof performance !== 'undefined' && performance.now() - leavingAt < LEAVING_MS;
+
+/**
+ * 📜 A STEP BACK WE MAKE OURSELVES KEEPS THE PAGE WHERE IT IS (QA 15 Dec 2026). The browser restores the scroll it saved
+ * on the entry below — where the page stood when the layer OPENED — just after the `popstate`. Under a locked pop-up that
+ * is the same place; under one that leaves the page live (a tour that scrolled its steps into view, a menu, a peek) it
+ * would jump the page back. So the scroll at the moment of the step is put back once the browser has restored its own.
+ */
+/**
+ * 🔒 …BUT NOT WHILE THE PAGE IS LOCKED (found 16 Dec 2026 on the merge of this change: a Sheet closed with ✕ on a
+ * scrolled page jumped to the top). A locked pop-up pins the body (`position: fixed; top: -scrollY`, lib/overlay-lock.ts),
+ * so `window.scrollY` reads 0 for as long as it is up — a ✕ steps back BEFORE the lock lifts, the 0 was taken for the
+ * page's place, and it was "put back" after the unlock had already restored the real one. Under a lock the lock owns the
+ * place and restores it itself; this only acts for a layer that leaves the page live, at both ends of the step.
+ * Pure: where to scroll once the step has landed, or null to leave the page be.
+ */
+export function scrollToKeep(
+  atStep: { x: number; y: number; locked: boolean },
+  landed: { x: number; y: number; locked: boolean },
+): { left: number; top: number } | null {
+  if (atStep.locked || landed.locked) return null;
+  if (Math.abs(landed.x - atStep.x) <= 1 && Math.abs(landed.y - atStep.y) <= 1) return null;
+  return { left: atStep.x, top: atStep.y };
+}
+
+const pageLocked = () => document.documentElement.dataset.overlayLocked !== undefined;
+
+function keepScrollThroughStep() {
+  const atStep = { x: window.scrollX, y: window.scrollY, locked: pageLocked() };
+  if (atStep.locked) return;
+  const onPop = () => {
+    window.removeEventListener('popstate', onPop);
+    window.requestAnimationFrame(() => {
+      const to = scrollToKeep(atStep, { x: window.scrollX, y: window.scrollY, locked: pageLocked() });
+      if (to) window.scrollTo({ ...to, behavior: 'instant' as ScrollBehavior });
+    });
+  };
+  window.addEventListener('popstate', onPop);
+}
 
 /** Step back through the layer's entry — unless a link press is taking the page elsewhere; then only drop the mark. */
 function closeStep(id: string): boolean {
   const st = window.history.state as Record<string, unknown> | null;
   const step = layerCloseStep(st, id, leaving());
-  if (step === 'back') window.history.back();
+  if (step === 'back') {
+    keepScrollThroughStep();
+    window.history.back();
+  }
   else if (step === 'strip') {
     const { [MARK]: _mark, ...rest } = st ?? {};
     window.history.replaceState(rest, '');
@@ -181,7 +243,7 @@ const layerDown = (id: string) => {
   if (i >= 0) openLayers.splice(i, 1);
 };
 
-export function useBackCloses(open: boolean, onClose: () => void, { over = false }: { over?: boolean } = {}): () => void {
+export function useBackCloses(open: boolean, onClose: () => void, { over: overAsked = false }: { over?: boolean } = {}): () => void {
   /* 🪪 RW-146 (re-walk 14 Nov 2026): each layer marks the entry with ITS OWN id. A screen that is swapped for another
      (a Maker's loading screen → the loaded one) hands the entry over: the new layer finds it marked and claims it, so
      the old layer's deferred clean-up sees it is no longer the holder and does NOT step back — which used to close the
@@ -199,6 +261,8 @@ export function useBackCloses(open: boolean, onClose: () => void, { over = false
     const st = window.history.state as Record<string, unknown> | null;
     /* React's dev double-effect must not stack two entries for one opening. */
     // An entry another layer marked (the screen this one replaced) is taken over, so that layer's clean-up leaves it be.
+    // Over a layer still up → stack; over one already closing (a swap) → take its entry over.
+    const over = layerStacks(st, new Set(openLayers), overAsked);
     const step = layerOpens(st, id.current, over);
     if (step && 'push' in step) window.history.pushState(step.push, '');
     else if (step) window.history.replaceState(step.replace, '');
@@ -225,7 +289,7 @@ export function useBackCloses(open: boolean, onClose: () => void, { over = false
         closeStep(id.current);
       }, 0);
     };
-  }, [open, over]);
+  }, [open, overAsked]);
 
   /* 🧹 UNMOUNTED WITHOUT BEING CLOSED — the photo it showed went away under it ("Not me" took the tag off and the list
      redrew), so nobody stepped back through our entry. Take it off now, or the guest's next Back would do nothing.

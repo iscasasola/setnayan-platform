@@ -1162,21 +1162,6 @@ html [data-shell-main]:has([data-guests-row-surface]) > * {
   order: 9999;
 }
 
-/* 📶 THE NO-SIGNAL LINE GETS ITS OWN LINE TOO (supplier plain forms, 19 Dec 2026). `NotThroughForm` says a lost request
-   as the LAST CHILD of its form (`<p data-not-through>`); a form that is itself a row (a button beside a field) wraps
-   while it is holding that line, so the sentence sits under the row instead of squeezing the button. In a grid form it
-   spans every column. Nothing moves until a request is lost (`:has`).
-   🔒 app/vendor-dashboard/a-dropped-request-never-breaks-a-supplier-screen.test.ts */
-form > [data-not-through] {
-  grid-column: 1 / -1;
-}
-form:is(.flex, .inline-flex):not(.flex-col, .flex-col-reverse):has(> [data-not-through]) {
-  flex-wrap: wrap;
-}
-form:is(.flex, .inline-flex):not(.flex-col, .flex-col-reverse) > [data-not-through] {
-  flex-basis: 100%;
-}
-
 @layer components {
   /* ══════════════════════════════════════════════════════════════════════
      SCALED TILE — one item, at the size its own contents earn.

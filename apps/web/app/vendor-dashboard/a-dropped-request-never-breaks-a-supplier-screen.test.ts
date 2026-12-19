@@ -281,11 +281,12 @@ test('the plain-form wrapper is the shared catch and the shared line — said in
   assert.match(src, /const HELD_ROW = '\[data-today-ask\]\[hidden\], \[data-today-row-item\]\[hidden\]';/);
   assert.match(src, /const row = form\?\.closest<HTMLElement>\(HELD_ROW\);\s*if \(row\) row\.hidden = false;/);
   assert.match(read('app/vendor-dashboard/_components/undoable-answers.tsx'), /form\.closest\('\[data-today-ask\],\[data-today-row-item\]'\)[^;]*;\s*if \(row\) row\.hidden = true;/);
-  assert.match(src, /<form \{\.\.\.rest\} ref=\{setRef\} action=\{guarded\}>\s*\{children\}\s*<NotThroughLine said=\{lost \? NOT_THROUGH : null\}/);
+  assert.match(src, /<form \{\.\.\.rest\} style=\{[^\n]*\} ref=\{setRef\} action=\{guarded\}>\s*\{children\}\s*<NotThroughLine said=\{lost \? NOT_THROUGH : null\}/);
   assert.match(src, /setLost\(false\);\s*return guardFormAction/, 'the next press clears the line');
-  // …and in a form that is a row, the line wraps under the row instead of squeezing the button (globals.css).
-  const css = read('app/globals.css');
-  assert.match(css, /form:is\(\.flex, \.inline-flex\):not\(\.flex-col, \.flex-col-reverse\):has\(> \[data-not-through\]\) \{\s*flex-wrap: wrap;/);
+  // …and in a form that is a row, the line wraps under the row instead of squeezing the button — on the form itself,
+  // only while it holds the line (no bytes in the stylesheet every page parses).
+  assert.match(src, /style=\{lost \? \{ \.\.\.rest\.style, flexWrap: 'wrap' \} : rest\.style\}/);
+  assert.match(src, /className="col-span-full mt-2 basis-full text-left"/);
   assert.match(read('app/vendor-dashboard/_components/not-through-line.tsx'), /data-not-through=""/);
 });
 

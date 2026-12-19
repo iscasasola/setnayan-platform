@@ -69,9 +69,11 @@ export function NotThroughForm({
     [ref],
   );
   return (
-    <form {...rest} ref={setRef} action={guarded}>
+    // A form that is itself a row (a button beside a field) wraps while it holds the line, so the sentence sits under
+    // the row instead of squeezing the button; in a grid form it spans every column. On a block form neither does anything.
+    <form {...rest} style={lost ? { ...rest.style, flexWrap: 'wrap' } : rest.style} ref={setRef} action={guarded}>
       {children}
-      <NotThroughLine said={lost ? NOT_THROUGH : null} className="mt-2 basis-full text-left" />
+      <NotThroughLine said={lost ? NOT_THROUGH : null} className="col-span-full mt-2 basis-full text-left" />
     </form>
   );
 }

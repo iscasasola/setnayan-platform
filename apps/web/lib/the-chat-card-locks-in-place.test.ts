@@ -167,8 +167,8 @@ test('supplier · the card mounts the answer, gated on the rule, fed the SAME tw
 });
 
 test('supplier · both forms post only the row id and the way home — the same shape as the Overview', () => {
-  assert.equal(count(answer, /<NotThroughForm action=\{agreeLock\}>/g), 1);
-  assert.equal(count(answer, /<NotThroughForm action=\{declineLock\}/g), 1);
+  assert.equal(count(answer, /<form action=\{agreeLock\}>/g), 1);
+  assert.equal(count(answer, /<form action=\{declineLock\}/g), 1);
   assert.equal(count(answer, /name="vendor_id" value=\{eventVendorId\}/g), 2);
   assert.equal(count(answer, /name="return_to" value=\{returnTo\}/g), 2);
   assert.equal(count(answer, /name="event_id"/g), 0, 'an answer form posts event_id — the confused-deputy rule');

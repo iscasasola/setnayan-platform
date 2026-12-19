@@ -665,7 +665,7 @@ async function handleRecord(
     if (phone) {
       patch.phone_upload = held ? 'waiting' : 'live';
       // 📅 Its taken date is its own (EXIF / the video's mvhd — the route admitted it on that date, as `captured_at`):
-      // the album says so (owner 13 Dec 2026, migration 20271387197855). The trigger already copied the instant.
+      // the album says so (owner 13 Dec 2026, migration 20271387412785). The trigger already copied the instant.
       patch.taken_at_source = 'exif';
       if (held) patch.hidden_at = new Date().toISOString();
     }

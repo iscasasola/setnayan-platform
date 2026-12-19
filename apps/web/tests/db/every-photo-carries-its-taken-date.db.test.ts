@@ -1,6 +1,6 @@
 /**
  * 📅 EVERY PHOTO CARRIES THE DATE IT WAS TAKEN (owner 13 Dec 2026: *"Can we still detect the dates, so they are albumed
- * together?"*). Migration 20271387197855_taken_at_dates_every_photo.sql.
+ * together?"*). Migration 20271387412785_taken_at_dates_every_photo.sql.
  *
  * Held here, on the real writers (no writer function changed):
  *   · a camera's shot is dated by its shutter — the trigger copies `captured_at`, source 'shutter';

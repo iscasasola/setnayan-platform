@@ -62,7 +62,7 @@ export type GalleryPhoto = {
   tagSource: GalleryTagSource;
   capturedAt: string;
   /**
-   * 📅 When it was TAKEN (owner 13 Dec 2026, migration 20271387197855): the shutter for a camera's shot, the file's own
+   * 📅 When it was TAKEN (owner 13 Dec 2026, migration 20271387412785): the shutter for a camera's shot, the file's own
    * EXIF / lastModified date for one added by hand. The album's day sections read this (`albumDays`); absent → the
    * reader uses `capturedAt`.
    */

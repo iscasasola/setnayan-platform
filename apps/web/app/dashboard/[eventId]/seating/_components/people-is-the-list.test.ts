@@ -31,7 +31,7 @@ const between = (from: string, to: string) => ED.slice(ED.indexOf(from), ED.inde
    on the plan in view, and Room · Tables is the Edit choice. Where an address lands is `planLanding`
    (lib/the-plan-opens-to-look.test.ts). */
 test('1 · Edit is one switch, Room · Tables, no ticks, opening on the first step not done; 3D is the view’s toggle', () => {
-  assert.match(STEPS, /<PillSelector label="Edit the plan" grow=\{false\} value=\{stop\} options=\{options\} onPick=\{onStop\}/, 'the switch is not the house pill');
+  assert.match(STEPS, /<PillSelector label="Edit the plan" grow=\{false\} value=\{grid\?\.on \? 'grid' : stop\} options=\{choices\} onPick=\{pick\}/, 'the switch is not the house pill');
   assert.match(STEPS, /SEAT_EDIT_STOPS\.map/);
   assert.doesNotMatch(STEPS, /Check|done\(|tick/, 'the switch wears ✓ ticks again');
   assert.match(LIB, /export const SEAT_EDIT_STOPS[^=]*= \[\s*\{ key: 'room', label: 'Room' \},\s*\{ key: 'tables', label: 'Tables' \},\s*\];/);

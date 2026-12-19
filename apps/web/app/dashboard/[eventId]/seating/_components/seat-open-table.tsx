@@ -1,11 +1,12 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
 import { ArrowLeftRight, Box, Footprints, MapPin, Smartphone, Utensils, X } from 'lucide-react';
 import { dragBandOf, dragEdgeStep, dragScrollBy, dragScrollerOf } from '@/lib/drag-edge-scroll';
 import { dropGhost, ghostAt, liftGhost } from '@/lib/lift';
 import { TAP_SLOP_MOUSE, TAP_SLOP_TOUCH } from '@/lib/march-drag';
 import { SEAT_HOLD_MS } from '@/lib/seat-list-drop';
+import { movedFirstName } from '@/lib/seat-move-assess';
 
 /**
  * 🪑 THE OPEN TABLE (seat plan part 2b, owner approved 10 Dec 2026 — spec PR #8979, renders `phone-table-open`,
@@ -197,7 +198,21 @@ type RowDrag = { id: string; ghost: HTMLElement; ox: number; oy: number; w: numb
 /** The copy's corner for a finger at (x, y), kept on the screen. */
 const ghostCorner = (d: RowDrag) => ghostAt(Math.max(4, Math.min(window.innerWidth - d.w - 4, d.x - d.ox)), d.y - d.oy);
 
-function useSheetRowDrag(onDrop: ((guestId: string, n: number) => void) | null) {
+/* 🟫 The room grid (`seat-room-grid.tsx`, owner 15 Dec 2026) holds names the same way: `opts.onDropKey` hears the
+   `data-seat-open-drop` of where a name was let go as it is written (a cell's chair, not a row's number), and
+   `opts.sideways` also scrolls the list left and right near its side edges (the room is wider than a phone). */
+type NameDragOpts = { sideways?: boolean; onDropKey?: ((guestId: string, key: string) => void) | null };
+
+function useSheetRowDrag(onDropN: ((guestId: string, n: number) => void) | null, opts: NameDragOpts = {}) {
+  const onDrop: ((guestId: string, key: string) => void) | null =
+    opts.onDropKey ??
+    (onDropN
+      ? (guestId, key) => {
+          const n = Number(key);
+          if (Number.isInteger(n) && n > 0) onDropN(guestId, n);
+        }
+      : null);
+  const sideways = opts.sideways === true;
   const listRef = useRef<HTMLOListElement>(null);
   const pending = useRef<RowPending | null>(null);
   const drag = useRef<RowDrag | null>(null);
@@ -227,6 +242,14 @@ function useSheetRowDrag(onDrop: ((guestId: string, n: number) => void) | null) 
     if (v) {
       dragScrollBy(d.scroller, v);
       hit(d);
+    }
+    if (sideways) {
+      const r = d.scroller.getBoundingClientRect();
+      const h = dragEdgeStep(d.x, { top: Math.max(0, r.left), bottom: Math.min(window.innerWidth, r.right) });
+      if (h) {
+        d.scroller.scrollLeft += h;
+        hit(d);
+      }
     }
     raf.current = requestAnimationFrame(loop);
   };
@@ -290,8 +313,8 @@ function useSheetRowDrag(onDrop: ((guestId: string, n: number) => void) | null) 
     // The click a lift ends with is not a tap on the name under it.
     swallow.current = true;
     setTimeout(() => (swallow.current = false), 0);
-    const n = drop && row ? Number(row.dataset.seatOpenDrop) : NaN;
-    if (Number.isInteger(n) && n > 0) onDropRef.current?.(d.id, n);
+    const key = drop && row ? row.dataset.seatOpenDrop : undefined;
+    if (key) onDropRef.current?.(d.id, key);
   };
   const onMove = (e: PointerEvent) => {
     const p = pending.current;
@@ -355,11 +378,21 @@ function useSheetRowDrag(onDrop: ((guestId: string, n: number) => void) | null) 
     if (swallow.current) return;
     fn();
   };
-  return { listRef, onPointerDown, lifted, tap };
+  /** Put a held name down before it lifts (a second finger landed: that is a pinch). A name already lifted stays. */
+  const cancel = () => {
+    if (!drag.current) stop();
+  };
+  return { listRef, onPointerDown, lifted, tap, cancel };
+}
+
+/** ✋ The same drag for another list of names (the room grid): its drops are told by key. */
+export function useNameDrag(onDropKey: ((guestId: string, key: string) => void) | null, opts: { sideways?: boolean } = {}) {
+  const d = useSheetRowDrag(null, { ...opts, onDropKey });
+  return { ...d, listRef: d.listRef as unknown as RefObject<HTMLDivElement | null> };
 }
 
 /** A name a finger may hold: no text selection, no iOS callout (as the Seats › List row). */
-const GRIP_STYLE = { WebkitTouchCallout: 'none', userSelect: 'none', WebkitUserSelect: 'none' } as CSSProperties;
+export const GRIP_STYLE = { WebkitTouchCallout: 'none', userSelect: 'none', WebkitUserSelect: 'none' } as CSSProperties;
 /** The row a held name would land on, lit (set straight on the DOM by the drag — no re-render). */
 const OVER =
   'data-[seat-open-over]:bg-terracotta/10 data-[seat-open-over]:outline data-[seat-open-over]:outline-2 data-[seat-open-over]:outline-terracotta';
@@ -422,7 +455,7 @@ export function SeatOpenTable({
   const half = onMove ? chairs.length : Math.ceil(chairs.length / 2);
   const rowDrag = useSheetRowDrag(onDrop);
   const mover = movingId ? chairs.find((c) => c.guest?.id === movingId)?.guest ?? null : null;
-  const firstOf = (n: string) => n.split(' ')[0] ?? n;
+  const firstOf = movedFirstName;
   /** What a row's tap does, in words (its button's name). */
   const rowWords = (c: OpenChair): string => {
     if (mover && c.guest?.id === mover.id) return `${c.guest.name}, seat ${c.n}, moving. Tap to stop moving`;

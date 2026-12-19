@@ -20,6 +20,7 @@ import {
   defaultTablePosition,
   fitFloorTransform,
   parseSerpentineSides,
+  removedSeatSet,
   roomBoxM,
   rotatePoint,
   shapeHintFor,
@@ -178,11 +179,19 @@ export function seatPlanPreviewSvg(input: {
     }
     const taken = input.seatedByTable.get(t.table_id) ?? 0;
     const chairR = Math.max(1.4, 7 * scale);
+    /* 🪑 A chair taken away is not drawn (QA walk, 16 Dec 2026): a round of 12 set to 10 keeps `capacity` 12 and two
+       `removed_seats`, and this plan drew all 12 for the guest while find-seat, the print and the 3D rooms showed 10.
+       The chairs left stay at their own seats (a seat's number is its place); a filled chair is one per seated guest,
+       counted over the chairs drawn. 🔒 lib/the-guests-plan-draws-the-chairs-a-table-has.test.ts */
+    const removed = removedSeatSet(t.removed_seats, t.capacity);
+    let drawn = 0;
     g.seats.forEach((s, k) => {
+      if (removed.has(k)) return;
       const r = rotatePoint(s, rot);
       parts.push(
-        `<circle cx="${n(c.x + r.x * scale)}" cy="${n(c.y + r.y * scale)}" r="${n(chairR)}" fill="${k < taken ? ink : paper}" stroke="${ink}" stroke-width="0.5"/>`,
+        `<circle cx="${n(c.x + r.x * scale)}" cy="${n(c.y + r.y * scale)}" r="${n(chairR)}" fill="${drawn < taken ? ink : paper}" stroke="${ink}" stroke-width="0.5"/>`,
       );
+      drawn += 1;
     });
     // A linked unit is ONE table (owner 2026-10-01): its name is drawn once,
     // on its first table — never once per member.

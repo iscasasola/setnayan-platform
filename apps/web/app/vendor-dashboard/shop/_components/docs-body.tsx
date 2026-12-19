@@ -18,6 +18,7 @@ import {
   type InlineDocsPayload,
 } from '../inline-docs-actions';
 import { PaperUploadPlace } from './paper-upload-place';
+import { notThrough } from '@/lib/not-through';
 
 /**
  * "Verification and documents" — the supplier's papers page, kept SIMPLE (owner 2 Dec 2026, verbatim):
@@ -111,7 +112,7 @@ function SocialLinksBox({
       const fd = new FormData();
       fd.set('slot_key', 'social_media');
       fd.set('social_json', JSON.stringify(next));
-      const res = await updateDocUploadInline(null, fd);
+      const res = await updateDocUploadInline(null, fd).catch(notThrough);
       if (res.ok) {
         onSaved();
       } else {

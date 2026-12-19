@@ -49,3 +49,16 @@ test("the root 404's links are a client island and it still renders them", () =>
   assert.match(island, /href="\/\?browse=1"/, 'the 404 still offers Browse suppliers');
   assert.match(read('app/not-found.tsx'), /<NotFoundLinks\s*\/>/, 'app/not-found.tsx renders <NotFoundLinks />');
 });
+
+test('the root 404 offers the way back — and only when this tab has somewhere to go back to (QA walk, 15 Dec 2026)', () => {
+  const island = read('app/not-found-links.tsx');
+  // A guest who mistyped a page under the wedding's address had Home and Browse suppliers, and no way back.
+  assert.match(island, /onClick=\{\(\) => window\.history\.back\(\)\}/, 'no "Go back" on the root 404');
+  assert.match(island, />\s*Go back\s*</);
+  // Opened fresh (a typed or scanned link), back goes nowhere — the button is not drawn rather than doing nothing.
+  assert.match(island, /setCanGoBack\(window\.history\.length > 1\)/);
+  assert.match(island, /\{canGoBack \? \(/);
+  // Imports nothing that would add to every page's payload.
+  const imports = [...island.matchAll(/from\s+['"]([^'"]+)['"]/g)].map((m) => m[1]).sort();
+  assert.deepEqual(imports, ['next/link', 'react']);
+});

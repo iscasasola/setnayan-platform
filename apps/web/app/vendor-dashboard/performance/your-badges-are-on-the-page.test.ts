@@ -54,8 +54,8 @@ test('1 · ⛔ a refused read is said — never "none", never "0 to go"', () => 
   assert.ok(!uncounted.pills.some((p) => p.kind === 'milestone'), 'an uncounted milestone is claimed');
   // RE-AIMED (Your awards, 14 Dec 2026): the screen and the Shop tab's Awards card say a refused read first.
   const list = src('app/vendor-dashboard/shop/_components/badges-list.tsx');
-  assert.match(list, /if \(!model\) \{\s*return <ToolFail title="Couldn’t load your awards"/, 'the unread state is not drawn first');
-  assert.match(list, /Couldn’t load your awards just now\./);
+  assert.match(list, /if \(!model\) \{\s*return <ToolFail title="Couldn’t load your badges"/, 'the unread state is not drawn first');
+  assert.match(list, /Couldn’t load your badges just now\./);
 });
 
 test('2 · the badges are Shop › Badges — the face and Analytics draw no second copy', () => {

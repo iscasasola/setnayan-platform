@@ -1,0 +1,64 @@
+1
+00:00:02,700 --> 00:00:09,468
+Scanner type: Unlimited. Bawat scan ay bilang, may bagong number bawat isa.
+
+2
+00:00:11,168 --> 00:00:14,864
+Mula sa dashboard, i-tap ang Shop sa ibaba.
+
+3
+00:00:16,564 --> 00:00:18,820
+I-tap ang Toolkit.
+
+4
+00:00:20,520 --> 00:00:24,432
+Hanapin ang Scanner, at i-tap ito para buksan.
+
+5
+00:00:26,132 --> 00:00:31,057
+I-tap ang dropdown sa tabi ng service ninyo at piliin ang Unlimited.
+
+6
+00:00:31,057 --> 00:00:34,388
+Bawat scan ay bilang, kahit bumalik ang guest.
+
+7
+00:00:36,088 --> 00:00:38,583
+Wala nang kailangang idagdag sa Hub.
+
+8
+00:00:38,583 --> 00:00:49,048
+Kapag booked ang service ninyo sa event at naka-on ang Scanner, kusa itong lalabas sa Scanner ng Event Hub sa araw ng event, simula alas-sais ng umaga.
+
+9
+00:00:50,748 --> 00:00:55,113
+Sa Scanner, makikita ang Served at ilang guests na.
+
+10
+00:00:55,113 --> 00:00:57,252
+I-tap ang Start scanning.
+
+11
+00:00:58,952 --> 00:01:02,779
+Bawat scan ay may bagong number at bilang sa Served.
+
+12
+00:01:02,779 --> 00:01:05,576
+Hindi ito magsasabing Already claimed.
+
+13
+00:01:07,276 --> 00:01:15,648
+Quick checks po. Kapag booked ang service at naka-on ang Scanner, lalabas ito sa Event Hub nang kusa.
+
+14
+00:01:15,648 --> 00:01:18,466
+Bukas ito mula alas-sais ng umaga.
+
+15
+00:01:18,466 --> 00:01:22,444
+At kahit walang signal, tuloy lang ang pag-scan.
+
+16
+00:01:22,444 --> 00:01:23,356
+Salamat po!
+

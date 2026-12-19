@@ -64,7 +64,7 @@ test('4 · Accept, Take, Fix and Fix all share ONE save path: acceptArrange, sen
   const accept = ED.slice(ED.indexOf('const acceptPlan = ('), ED.indexOf('const acceptPreview = '));
   // The plan waits in the list as ONE change; Done sends it through acceptArrange, re-taking the fingerprint (`rebase`).
   assert.match(accept, /queueSeat\(\{\s*label: 'Auto arrange',\s*detail: said,\s*calls: \[\{ call: 'acceptArrange', fd \}\],/);
-  assert.match(ED.slice(ED.indexOf('const sendWaiting = ')), /call\.call === 'acceptArrange'\s*\? await \(arrangeCalls\?\.accept \?\? acceptArrange\)\(eventId, String\(fd\.get\('plan_id'\) \?\? ''\), \{ lockId: lock\.lockId, rebase: true \}\)/);
+  assert.match(ED.slice(ED.indexOf('const sendWaiting = ')), /call\.call === 'acceptArrange'\s*\? \(arrangeCalls\?\.accept \?\? acceptArrange\)\(eventId, String\(fd\.get\('plan_id'\) \?\? ''\), \{ lockId: lock\.lockId, rebase: true \}\)/);
   assert.match(ED.slice(ED.indexOf('const acceptPreview = ')), /acceptPlan\(\s*planId,/);
   assert.match(ED.slice(ED.indexOf('const takePlan = '), ED.indexOf('const fixProblem = ')), /acceptPlan\(planId, words, \{/);
   assert.match(ED.slice(ED.indexOf('const fixProblem = '), ED.indexOf('const fixAllProblems = ')), /takePlan\(p\.fix\.planId,/);

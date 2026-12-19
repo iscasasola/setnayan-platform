@@ -1,0 +1,84 @@
+1
+00:00:02,700 --> 00:00:07,764
+Scanner type: Once. Isang claim lang bawat guest.
+
+2
+00:00:09,464 --> 00:00:13,160
+Mula sa dashboard, i-tap ang Shop sa ibaba.
+
+3
+00:00:14,860 --> 00:00:17,116
+I-tap ang Toolkit.
+
+4
+00:00:18,816 --> 00:00:22,728
+Hanapin ang Scanner, at i-tap ito para buksan.
+
+5
+00:00:24,428 --> 00:00:29,171
+I-tap ang dropdown sa tabi ng service ninyo at piliin ang Once.
+
+6
+00:00:29,171 --> 00:00:31,354
+Isang claim lang bawat guest.
+
+7
+00:00:31,354 --> 00:00:34,892
+Kapag na-scan ulit, sasabihing Already claimed.
+
+8
+00:00:36,592 --> 00:00:39,087
+Wala nang kailangang idagdag sa Hub.
+
+9
+00:00:39,087 --> 00:00:49,552
+Kapag booked ang service ninyo sa event at naka-on ang Scanner, kusa itong lalabas sa Scanner ng Event Hub sa araw ng event, simula alas-sais ng umaga.
+
+10
+00:00:51,252 --> 00:00:56,826
+Sa Scanner ng Event Hub, makikita ang service at ang bilang ng claimed.
+
+11
+00:00:56,826 --> 00:00:58,788
+I-tap ang Start scanning.
+
+12
+00:01:00,488 --> 00:01:03,862
+Green na Claimed? Ibigay na ang item.
+
+13
+00:01:03,862 --> 00:01:07,784
+Makikita ang number ng guest at ang bilang.
+
+14
+00:01:09,484 --> 00:01:12,742
+Kapag Already claimed, nakakuha na siya.
+
+15
+00:01:12,742 --> 00:01:14,860
+Huwag na pong bigyan ulit.
+
+16
+00:01:16,560 --> 00:01:21,306
+Kapag Not a guest of this event, hindi guest ang QR.
+
+17
+00:01:21,306 --> 00:01:23,040
+Walang nare-record.
+
+18
+00:01:24,740 --> 00:01:33,112
+Quick checks po. Kapag booked ang service at naka-on ang Scanner, lalabas ito sa Event Hub nang kusa.
+
+19
+00:01:33,112 --> 00:01:35,930
+Bukas ito mula alas-sais ng umaga.
+
+20
+00:01:35,930 --> 00:01:39,908
+At kahit walang signal, tuloy lang ang pag-scan.
+
+21
+00:01:39,908 --> 00:01:40,820
+Salamat po!
+

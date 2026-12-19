@@ -12,6 +12,7 @@ import {
 
 import { updateAutoReplyConfig, type AutoReplySaveResult } from '../autoreply-actions';
 import { SWITCH_BUTTON, SwitchTrack } from '@/app/_components/switch-track';
+import { notThrough } from '@/lib/not-through';
 
 /**
  * Your page › Auto-reply — the supplier's "Auto-Reply Assistant" settings
@@ -70,7 +71,7 @@ export function AutoReplyCard({
     const fd = new FormData();
     for (const [k, v] of entries) fd.set(k, v);
     startTransition(async () => {
-      const res = await updateAutoReplyConfig(null, fd);
+      const res = await updateAutoReplyConfig(null, fd).catch(notThrough);
       if (!res.ok) {
         toast.error(res.error);
         opts?.onError?.();

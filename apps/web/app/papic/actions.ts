@@ -800,7 +800,7 @@ export async function recordSeatCapture(
 
   /*
     📅 THE DATE A HAND-ADDED FILE WAS TAKEN (owner 13 Dec 2026: *"Can we still detect the dates, so they are albumed
-    together?"*; migration 20271387197855). A camera's shot is dated by its shutter (the insert trigger). A file the host
+    together?"*; migration 20271387412785). A camera's shot is dated by its shutter (the insert trigger). A file the host
     added from the device carries the date the phone read (EXIF, else lastModified); with none, the server reads the
     original's EXIF below, before the fidelity step re-encodes it; with nothing, it stays the upload minute ('uploaded').
     Best-effort: a date never refuses or undoes the photo.

@@ -103,7 +103,7 @@ import { guestDisplayName } from '@/lib/guests';
 import { arrangeView, decodePlanId, dryRunView, encodePlanId, stillUnseated, type ArrangeView, type DryRunView } from '@/lib/seat-plan-api';
 import { autoDefaultLabel, hostNameClash, isDefaultTableLabel, renameWrites } from '@/lib/table-auto-name';
 import { readTableDisplayNames } from '@/lib/table-auto-name.server';
-import { logQueryError } from '@/lib/supabase/error-detect';
+import { isMissingRelationError, logQueryError } from '@/lib/supabase/error-detect';
 import { placedByAuto, placedByCouple } from '@/lib/seat-why';
 import { SEAT_WRITE_MAX } from '@/lib/seat-check';
 import { planSeatAll } from '@/lib/seat-list-drop';
@@ -1925,10 +1925,37 @@ export async function commitWeld(formData: FormData) {
   } = await supabase.auth.getUser();
   if (!user) redirect('/login');
 
-  await assertSeatingLockHeld(supabase, eventId, lockIdFrom(formData));
+  const lockId = lockIdFrom(formData);
+  await assertSeatingLockHeld(supabase, eventId, lockId);
 
-  const now = new Date().toISOString();
-  for (const p of poses) {
+  const clean = weldPoses(poses);
+  // 🪑 ONE write (seating QA #9108): `commit_weld` re-checks the lock and saves every piece in one transaction, so a
+  // failure midway never leaves half a set moved. Only when the function is not deployed yet (a preview build ahead of
+  // its migration) does it fall back to the old one-row-at-a-time writes.
+  const { error: rpcError } = await supabase.rpc('commit_weld', { p_event_id: eventId, p_lock_id: lockId, p_poses: clean });
+  if (rpcError) {
+    if (/seating_lock_not_held/.test(rpcError.message ?? '')) throw new SeatingLockError();
+    if (!isMissingRelationError(rpcError)) throw new Error(rpcError.message);
+    logQueryError('seating.commitWeld.commit_weld', rpcError, { event_id: eventId }, 'graceful_degrade');
+    const now = new Date().toISOString();
+    for (const p of clean) {
+      const { error } = await supabase
+        .from('event_tables')
+        .update({ x_pos: p.xPct, y_pos: p.yPct, rotation_deg: p.rotationDeg, updated_at: now })
+        .eq('table_id', p.tableId)
+        .eq('event_id', eventId);
+      if (error) throw new Error(error.message);
+    }
+  }
+
+  await refreshSeatingLock(supabase, lockId);
+  revalidateTablePositions(eventId);
+}
+
+/** Validate and clamp a weld batch — same clamps as updateTablePosition/updateTableRotation (contract §§ 1,3). */
+function weldPoses(poses: unknown[]): Array<{ tableId: string; xPct: number; yPct: number; rotationDeg: number }> {
+  return poses.map((raw) => {
+    const p = raw as { tableId?: unknown; xPct?: unknown; yPct?: unknown; rotationDeg?: unknown } | null;
     if (typeof p?.tableId !== 'string') throw new Error('Invalid weld pose');
     const x = Number(p.xPct);
     const y = Number(p.yPct);
@@ -1936,20 +1963,19 @@ export async function commitWeld(formData: FormData) {
     if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(deg)) {
       throw new Error('Weld pose must be numeric');
     }
-    // Same clamps as updateTablePosition/updateTableRotation (contract §§ 1,3).
-    const clampedX = Math.max(-300, Math.min(900, x));
-    const clampedY = Math.max(-300, Math.min(900, y));
-    const rotation = ((Math.round(deg) % 360) + 360) % 360;
-    const { error } = await supabase
-      .from('event_tables')
-      .update({ x_pos: clampedX, y_pos: clampedY, rotation_deg: rotation, updated_at: now })
-      .eq('table_id', p.tableId)
-      .eq('event_id', eventId);
-    if (error) throw new Error(error.message);
-  }
+    return {
+      tableId: p.tableId,
+      xPct: Math.max(-300, Math.min(900, x)),
+      yPct: Math.max(-300, Math.min(900, y)),
+      rotationDeg: ((Math.round(deg) % 360) + 360) % 360,
+    };
+  });
+}
 
-  await refreshSeatingLock(supabase, lockIdFrom(formData));
+/** Every screen that draws the tables where they stand: the seating editor and Guests › Seats (the plan view). */
+function revalidateTablePositions(eventId: string) {
   revalidatePath(`/dashboard/${eventId}/seating`);
+  revalidatePath(`/dashboard/${eventId}/guests`);
 }
 
 // ---------------------------------------------------------------------------

@@ -25,7 +25,14 @@
  * seat plan's to pick: the action seats each unit through `assignGroup` (whole units only, the table's open chairs,
  * capacity and locked seats checked again on the server), so this module only decides WHO goes to WHICH table.
  *
- * Pure (no server, no Supabase). 🔒 lib/guest-import-seats.test.ts
+ * 🔁 TWO GUESTS WHO TRADE FULL TABLES (15 Dec 2026, the Cale-Ice chart: 223 guests on 228 chairs). The plan counts room
+ * after the WHOLE file's moves, so it accepts "A to Table 2, B to Table 1" when both tables are full. The writes then
+ * ran one guest at a time into an open chair (`assignGroup` never evicts), so neither could go first and both were
+ * skipped, on every upload. `writeSeatMoves` writes the accepted moves in the order that works, and when none can go it
+ * trades two of them through the seat plan's own one-transaction swap (`swapSeats`). Nobody is taken off a seat to
+ * make room.
+ *
+ * Pure (no server, no Supabase). 🔒 lib/guest-import-seats.test.ts · lib/guest-import-full-tables-trade.test.ts
  */
 import type { CsvRow } from './csv';
 import { tableWords } from './table-words';
@@ -379,4 +386,56 @@ export function planSeatChanges(rows: readonly SeatFileRow[], world: SeatWorld):
 /** The seats a (possibly linked) table offers in all — said in "is full". */
 function c0Seats(ids: readonly string[], roomOf: (id: string) => number): number {
   return ids.reduce((n, id) => n + roomOf(id), 0);
+}
+
+/** What one seat write answered: seated · their seat is locked · no open chair there yet · the write failed. */
+export type SeatWriteAnswer = 'done' | 'locked' | 'wait' | 'failed';
+
+/**
+ * 🔁 WRITE THE ACCEPTED MOVES (`changes`: every seat and move with a guest and a table; the unseats are already done).
+ * Each round seats everyone who has an open chair; a move with no chair yet waits for the round after. When a whole
+ * round seats nobody, two waiting guests trade: one who wants a full table, and one who sits there and waits to leave.
+ * The trade is one swap (`io.swap`), so the first lands at their table and the other holds the chair left behind, from
+ * which they move on (or are already where they wanted). Only guests who move alone trade; a guest who brings +1s
+ * waits. `seatedAt` is the table each guest sits at before the first write. What still waits at the end is skipped.
+ */
+export async function writeSeatMoves(
+  changes: readonly SeatChange[],
+  seatedAt: ReadonlyMap<string, string>,
+  io: { seat: (c: SeatChange) => Promise<SeatWriteAnswer>; swap: (guestA: string, guestB: string) => Promise<boolean> },
+): Promise<{ done: number; skipped: number }> {
+  const at = new Map(seatedAt);
+  let done = 0;
+  let skipped = 0;
+  let trades = 0;
+  let waiting = changes.filter((c) => c.guestId && c.toTableId);
+  skipped += changes.length - waiting.length;
+  while (waiting.length > 0) {
+    let moved = false;
+    const next: SeatChange[] = [];
+    for (const c of waiting) {
+      const answer = await io.seat(c);
+      if (answer === 'done') {
+        done += 1;
+        moved = true;
+        for (const id of [c.guestId!, ...c.along]) at.set(id, c.toTableId!);
+      } else if (answer === 'wait') {
+        next.push(c);
+      } else {
+        skipped += 1;
+      }
+    }
+    waiting = next;
+    if (moved || waiting.length === 0) continue;
+    // Nobody could go. Trade two who move alone: `a` wants the table `b` sits at, and `b` waits to leave it.
+    const alone = waiting.filter((c) => c.along.length === 0 && at.has(c.guestId!));
+    const a = alone.find((c) => at.get(c.guestId!) !== c.toTableId && alone.some((d) => d !== c && at.get(d.guestId!) === c.toTableId));
+    const b = a ? alone.find((d) => d !== a && at.get(d.guestId!) === a.toTableId) : undefined;
+    if (!a || !b || trades >= changes.length || !(await io.swap(a.guestId!, b.guestId!))) break;
+    trades += 1;
+    const from = at.get(a.guestId!)!;
+    at.set(a.guestId!, a.toTableId!);
+    at.set(b.guestId!, from);
+  }
+  return { done, skipped: skipped + waiting.length };
 }

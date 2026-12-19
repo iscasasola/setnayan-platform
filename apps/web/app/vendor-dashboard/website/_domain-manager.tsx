@@ -9,8 +9,10 @@ import {
   verifyVendorDomain,
   removeVendorDomain,
   type DomainRow,
+  type DomainActionResult,
 } from './actions';
 import { useSaveLoader } from '@/components/sd-loader';
+import { NOT_THROUGH, notThrough, notThroughWith } from '@/lib/not-through';
 import { SwipeToDelete } from '@/app/_components/swipe-to-delete';
 import { deleteWithUndo } from '@/app/_components/undo/delete-with-undo';
 import { UndoToastHost } from '@/app/dashboard/[eventId]/guests/_components/undo-toast';
@@ -45,7 +47,7 @@ export function DomainManager({
       const res = await save.run(() => addVendorDomain(typed), {
         steps: ['Adding your domain'],
         hint: 'Saving',
-      });
+      }).catch(notThrough);
       if (!res.ok || !res.domainId) {
         setError(res.error ?? 'Something went wrong.');
         return;
@@ -65,7 +67,7 @@ export function DomainManager({
       const res = await save.run(() => verifyVendorDomain(id), {
         steps: ['Verifying your domain'],
         hint: 'Saving',
-      });
+      }).catch(notThroughWith<DomainActionResult>({ ok: false, error: NOT_THROUGH }));
       setBusyId(null);
       if (res.ok && res.verified) {
         setItems((prev) => prev.map((d) => (d.domain_id === id ? { ...d, verified: true, note: undefined } : d)));

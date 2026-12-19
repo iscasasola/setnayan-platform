@@ -6,6 +6,7 @@ import { useState, useTransition } from 'react';
 import { Check, Trash2, Type } from 'lucide-react';
 import { setBoothStudioContent } from '../cocktail/actions';
 import { BOOTH_STUDIO_LIMITS, type BoothStudioContent } from '@/lib/booth-studio';
+import { notThrough } from '@/lib/not-through';
 
 /**
  * "Words on your booth" — the Booth Studio composer. A booked supplier writes a
@@ -43,7 +44,7 @@ export function BoothStudioCard({
     setError(null);
     setNotice(null);
     startTransition(async () => {
-      const res = await setBoothStudioContent(eventId, content);
+      const res = await setBoothStudioContent(eventId, content).catch(notThrough);
       if (!res.ok) {
         setError(res.error);
         return;

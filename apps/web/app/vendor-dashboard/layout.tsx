@@ -660,7 +660,7 @@ export default async function VendorDashboardLayout({
         snapshot, so the background would SLIDE with the page instead of
         standing still behind it.
       */}
-      <div className="sn-ambient min-h-screen">
+      <div className="sn-ambient min-h-svh">
         <main className="sn-vt-page">
           {/* Pad the bottom on mobile so BottomNav doesn't cover the last
               row of content. The desktop offset is the rail's grid now; what

@@ -9,7 +9,7 @@
 # See README.md next to this file before changing it. Adding lines is a
 # WIDENING and fails CI; removing lines is a NARROWING and does not.
 #
-# facts: 8740
+# facts: 8741
 #   schema    4
 #   rls       0
 #   rlsforce  0
@@ -17,7 +17,7 @@
 #   col       6316
 #   policy    1271
 #   view      9
-#   func      447
+#   func      448
 #
 schema	auth	usage=anon,authenticated
 schema	extensions	usage=anon,authenticated
@@ -8431,6 +8431,7 @@ func	public.clear_vendor_payment_plan(p_event_vendor_id uuid)	secdef=yes exec=au
 func	public.colour_access_caller_is_couple(p_event_id uuid)	secdef=yes exec=authenticated search_path=public
 func	public.colour_domain_covers(p_domain text, p_target_kind text, p_target_key text)	secdef=no exec=authenticated search_path=public
 func	public.colour_domains_for_category(p_category text)	secdef=no exec=authenticated search_path=public
+func	public.commit_weld(p_event_id uuid, p_lock_id uuid, p_poses jsonb)	secdef=no exec=authenticated search_path=public
 func	public.compute_attribute_completeness(payload jsonb, schema jsonb)	secdef=no exec=anon,authenticated search_path=UNPINNED
 func	public.confirm_service_slot_reservation(p_reservation_id uuid)	secdef=yes exec=authenticated search_path=public
 func	public.confirm_vendor_payment(p_payment_id uuid)	secdef=yes exec=authenticated search_path=public

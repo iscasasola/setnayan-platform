@@ -2,7 +2,7 @@
  * lib/photo-taken-at.ts — 📅 THE DATE A PHOTO WAS TAKEN, for a file a person ADDS BY HAND (owner 13 Dec 2026, verbatim:
  * *"Can we still detect the dates, so they are albumed together?"*).
  *
- * Every photo carries `taken_at` + `taken_at_source` (migration 20271387197855). A camera's shot is dated by its
+ * Every photo carries `taken_at` + `taken_at_source` (migration 20271387412785). A camera's shot is dated by its
  * shutter (the insert trigger copies `captured_at`). A file added from a device is dated, in this order:
  *
  *   1 · 'exif'           its own EXIF DateTimeOriginal (a video: its `mvhd` creation time), read ON THE PHONE before it

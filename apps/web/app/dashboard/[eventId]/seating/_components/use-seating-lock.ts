@@ -148,6 +148,19 @@ export function touchAsksAgain(status: SeatingLockStatus, why: SeatingViewOnlyWh
 }
 
 /**
+ * ✏️ THE EDIT BUTTON ALWAYS ASKS (full seating QA before the first wedding, 16 Dec 2026). A second planner who pressed
+ * Edit while the first was editing read "<Name> is editing the seat plan — it opens for you when they tap Done." Then
+ * the first tapped Done, and every Edit press here still answered from the old reply: the lock was never asked again
+ * until the 90 s stale line passed. A touch on the plan keeps waiting for a named, live holder (`touchAsksAgain`); the
+ * Edit button is a plain request, so it asks the server each time. The server answers with the holder's name while
+ * they still edit, and hands the plan over once they are done. `denied` never asks: this account may only view.
+ */
+export function editPressAsks(status: SeatingLockStatus, why: SeatingViewOnlyWhy, holderNamed: boolean): boolean {
+  if (touchAsksAgain(status, why, holderNamed)) return true;
+  return status === 'view_only' && why === 'held';
+}
+
+/**
  * Is this surface DECIDED view-only — a peer holds the lock (or held it and went quiet)?
  *
  * 🔂 The live refresh (`useSeatingLiveRefresh`) listens only then. It used to listen on `!canEdit`, which is also true

@@ -7,9 +7,9 @@
 # migrations in [ledger] below and asserts the result matches [columns]
 # AND that the same columns are NOT NULL on both sides ([notnull]).
 #
-# ledger: 2119
+# ledger: 2120
 # tables: 583
-# columns: 6993
+# columns: 6999
 # notnull: 4201
 [ledger]
 20260512000000
@@ -2131,6 +2131,7 @@
 20271386716742
 20271386900924
 20271387244169
+20271387412785
 [columns]
 account_deletion_requests.admin_note
 account_deletion_requests.created_at
@@ -5756,6 +5757,8 @@ papic_guest_captures.safe_thumb_r2_key
 papic_guest_captures.safe_tile_r2_key
 papic_guest_captures.subject_center_x
 papic_guest_captures.subject_center_y
+papic_guest_captures.taken_at
+papic_guest_captures.taken_at_source
 papic_guest_captures.thumb_bytes
 papic_guest_captures.thumb_r2_key
 papic_guest_captures.tile_bytes
@@ -5903,6 +5906,8 @@ papic_photos.safe_thumb_r2_key
 papic_photos.safe_tile_r2_key
 papic_photos.size_bytes
 papic_photos.superseded_at
+papic_photos.taken_at
+papic_photos.taken_at_source
 papic_photos.thumb_bytes
 papic_photos.thumb_r2_key
 papic_photos.tile_bytes
@@ -8147,6 +8152,8 @@ vendor_papic_captures.orig_bytes
 vendor_papic_captures.poster_r2_key
 vendor_papic_captures.preserved_at
 vendor_papic_captures.r2_object_key
+vendor_papic_captures.taken_at
+vendor_papic_captures.taken_at_source
 vendor_papic_captures.thumb_bytes
 vendor_papic_captures.thumb_r2_key
 vendor_papic_captures.tile_bytes

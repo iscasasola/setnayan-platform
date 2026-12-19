@@ -62,12 +62,10 @@ test('the founders’ account may pick any date — nothing is said', async () =
   }
 });
 
-test('the picker no longer starts on December 19, 2026 for a normal account', async () => {
+/* ⏰ It asserted `min` was NOT "2026-12-19" — true every day except December 19, 2026 itself, when "starts today" IS
+   that date, so every PR's CI went red for that one day. It now says what the off floor means: the picker starts today. */
+test('the picker starts today for a normal account (the December 19 floor is off)', async () => {
   const html = await render('', false);
-  // The picker starts TODAY (the floor is off). On 19 Dec 2026 itself today IS the old floor, so the date is not the
-  // tell: the min must be today's date — in Manila or UTC, whichever the render read — never a fixed day ahead.
-  const min = html.match(/min="(\d{4}-\d{2}-\d{2})"/)?.[1] ?? null;
-  const now = new Date();
-  const today = [now.toISOString().slice(0, 10), new Date(now.getTime() + 8 * 3600_000).toISOString().slice(0, 10)];
-  assert.ok(min === null || today.includes(min), `the picker starts on ${min}, not today`);
+  const today = new Date().toISOString().slice(0, 10);
+  assert.match(html, new RegExp(`min="${today}"`));
 });

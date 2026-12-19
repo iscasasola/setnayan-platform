@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { ToolPin } from '@/app/vendor-dashboard/_components/tool-page';
-import { Bell, CircleHelp, FileText, LayoutTemplate, Repeat, UserRound, Users, Wallet, Wrench } from 'lucide-react';
+import { Bell, CircleHelp, FileText, LayoutTemplate, Repeat, UserRound, Users, Wallet } from 'lucide-react';
 import { PushToggle } from '../notifications/push-toggle';
 import type { PayoutReadiness } from '@/lib/deposit-pay-step';
 import { PAYMENT_OPTIONS_HREF } from '../_components/payout-method-nudge';
@@ -11,7 +11,6 @@ import { Fold } from '@/app/_components/fold';
 import { DatesRow } from '../customers/_components/dates-row';
 import { HelpSheetRow } from './_components/help-sheet';
 import { POLICY_LINKS } from '@/lib/policy-links';
-import type { ShopToolShelf } from '../shop/shop-tool-shelves';
 
 /**
  * SETTINGS — the screen (simpler supplier dashboard step 6; prototype SCREENS.settings). Presentational: every value
@@ -30,7 +29,6 @@ export function SettingsView({
   unread,
   manager,
   payout,
-  tools,
   helpOpen = false,
 }: {
   /** `null` = the count could not be read (`readUnreadNotificationCount`) — said, never drawn as "nothing new". */
@@ -38,11 +36,9 @@ export function SettingsView({
   /** Owner or admin — a scoped team member sees Account · Notifications · Help · Your events only. */
   manager: boolean;
   payout: PayoutReadiness;
-  tools: readonly ShopToolShelf[];
   /** Arrived from `/vendor-dashboard/help` (`?help=1`): the Help sheet opens at once. */
   helpOpen?: boolean;
 }) {
-  const toolCount = tools.reduce((n, g) => n + g.tools.length, 0);
   const ic = (Icon: typeof Bell) => <Icon aria-hidden className="h-[18px] w-[18px] flex-none text-[color:var(--m-slate-2)]" strokeWidth={1.75} />;
 
   return (
@@ -51,7 +47,7 @@ export function SettingsView({
       <ToolPin route="/vendor-dashboard/settings" inPlace title="Settings" />
       {/* 🧭 FIVE TABS (owner 1 Dec 2026; drawing `supplier_five_tabs_2026-12-01` frame `shop-settings`): Settings is the
           Shop's sixth tile and holds what a supplier sets once — Your page · Papers · Getting paid · Notifications (ONE
-          push switch; the list itself is the bell) · Team · More tools · Help · Account. The Shop cover ⚙ and Today ⚙
+          push switch; the list itself is the bell) · Team · Help · Account. The Shop cover ⚙ and Today ⚙
           left; their rows live here. */}
       <div className="mt-1" data-settings-rows="">
         {manager ? (
@@ -96,25 +92,9 @@ export function SettingsView({
           </Fold>
         </div>
 
-        {manager ? (
-          <>
-            <DatesRow data="settings-team" lead={ic(Users)} title="Team" line="Who helps you, and what each can do" href={routes.vendorDashboard.team()} />
-            <div className="border-t border-[color:var(--m-line)]" data-settings-fold="more-tools" id="more-tools">
-              <Fold title="More tools" line={`${formatCount(toolCount)} · what couples see · with others · protection`} lead={<span className="mr-1 flex">{ic(Wrench)}</span>} data="settings-more-tools">
-                <div className="pb-3">
-                  {tools.map((g) => (
-                    <div key={g.key} data-settings-tools={g.key}>
-                      <p className="home-k2 pt-3">{g.label}</p>
-                      {g.tools.map((t) => (
-                        <DatesRow key={t.href} data="settings-tool" title={t.label} line={t.sub} href={t.href} />
-                      ))}
-                    </div>
-                  ))}
-                </div>
-              </Fold>
-            </div>
-          </>
-        ) : null}
+        {/* 🧰 MORE TOOLS LEFT (19 Dec 2026 — the six-tile audit): Settings keeps settings. Its tools are the Toolkit's
+            "Shop tools" now (`shop/shop-tool-shelves.ts`); Team stays here — who helps you is an account setting. */}
+        {manager ? <DatesRow data="settings-team" lead={ic(Users)} title="Team" line="Who helps you, and what each can do" href={routes.vendorDashboard.team()} /> : null}
 
         {/* Help opens in place as the shared Sheet (final check B6); /vendor-dashboard/help forwards here with it open. */}
         <HelpSheetRow lead={ic(CircleHelp)} initialOpen={helpOpen} />

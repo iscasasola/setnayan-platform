@@ -7,6 +7,6 @@ Owner, 15 Dec 2026: *"Toolkit going as a pop up. does not give the right interfa
 - **Inside the Toolkit, a page keeps its name and a way back.** A shelf or a widget's page names the head ("Widgets" over "Toolkit") and ‹ ("Back") stands where ✕ was, one page back. The phone's Back steps the same way — it used to close the whole Toolkit from a widget's page (the pushed entry lost the screen's history mark; `markEntryForOpenLayer`).
 - ✕ after a step inside a panel steps back to the tab instead of leaving a dead history entry (`use-panel-doors.ts` remembers every address a press opened).
 - Unchanged: each page on its own address is the whole page with its own ‹ and title; `?maker=` still opens its maker over Shop.
-- Guards: `app/vendor-dashboard/shop/the-shop-tiles-open-full-screen.test.ts` (5 tests, 4 red on `main`) · `lib/a-step-inside-a-layer-keeps-it-open.test.ts`. Walk and before/after shots: `build-sessions/2026-12-15-toolkit-page/`.
+- Guards: `app/vendor-dashboard/shop/the-shop-tiles-open-full-screen.test.ts` (6 tests, 5 red on `main`) · `lib/a-step-inside-a-layer-keeps-it-open.test.ts`. Walk and before/after shots: `build-sessions/2026-12-15-toolkit-page/`.
 
 SPEC IMPACT: DECISION_LOG — "Business · Promote · Toolkit · Badges open full screen like Settings, exit upper left" (owner 15 Dec 2026); supersedes the `sheet` frame the 6 Dec supplier panels gave these four.

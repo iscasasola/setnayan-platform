@@ -70,7 +70,9 @@ test('3 · My QRs has no "Print your QR" row', () => {
 
 test('4 · the Toolkit front draws no Badges shelf', () => {
   const screens = code(`${SHOP}/store/_components/store-screens.tsx`);
-  assert.match(screens, /const shelves = visibleShelves\(items\)\.filter\(\(sh\): boolean => sh !== 'badges'\);/, 'the Toolkit front draws the Badges shelf again');
+  // Since 19 Dec 2026 the front leaves out every shelf that lives on another tile — Badges with Graphs and QR designs.
+  assert.match(screens, /SHELF_HOME_TILE = \{ graphs: 'Business', qr: 'Promote', badges: 'Badges' \}/);
+  assert.match(screens, /const shelves = visibleShelves\(items\)\.filter\(\(sh\): boolean => !livesOnAnotherTile\(sh\)\);/, 'the Toolkit front draws the Badges shelf again');
 });
 
 test('5 · one name each, and lines that say what is there', () => {

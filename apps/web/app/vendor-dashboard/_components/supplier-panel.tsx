@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { PanelFrame } from '@/app/_components/panels/panel-frame';
-import { SUPPLIER_PANEL_PARAM, SUPPLIER_PANELS, supplierPanelData, supplierPanelIsShopFullScreen, supplierPanelStepsIn, type SupplierPanelKey } from '@/lib/supplier-panels';
+import { SUPPLIER_PANEL_PARAM, SUPPLIER_PANELS, supplierPanelData, supplierPanelIsShopFullScreen, supplierPanelStepsIn, supplierPanelTitle, type SupplierPanelKey } from '@/lib/supplier-panels';
 import { PanelNameProvider, PanelStepsIn } from './panel-name';
 import './supplier-panel.css';
 
@@ -23,18 +23,30 @@ const SUPPLIER_PAGE_COLUMN = 'w-full';
  */
 const SHOP_FULL_SCREEN_COLUMN = 'w-full px-4 pt-3 sm:px-6';
 
-export function SupplierPanel({ at, byQuery = false, children }: { at: SupplierPanelKey; byQuery?: boolean; children: ReactNode }) {
+export function SupplierPanel({
+  at,
+  byQuery = false,
+  params,
+  children,
+}: {
+  at: SupplierPanelKey;
+  byQuery?: boolean;
+  /** The open page's own params — a Toolkit shelf that lives on another tile names that tile (`supplierPanelTitle`). */
+  params?: Readonly<Record<string, string>>;
+  children: ReactNode;
+}) {
   const panel = SUPPLIER_PANELS[at];
+  const title = supplierPanelTitle(at, params);
   return (
     <PanelFrame
       kind={panel.kind}
-      title={panel.title}
+      title={title}
       data={supplierPanelData(at)}
       query={byQuery ? SUPPLIER_PANEL_PARAM : undefined}
       column={supplierPanelIsShopFullScreen(at) ? SHOP_FULL_SCREEN_COLUMN : SUPPLIER_PAGE_COLUMN}
     >
       <PanelStepsIn on={supplierPanelStepsIn(at)}>
-        <PanelNameProvider name={panel.title}>{children}</PanelNameProvider>
+        <PanelNameProvider name={title}>{children}</PanelNameProvider>
       </PanelStepsIn>
     </PanelFrame>
   );

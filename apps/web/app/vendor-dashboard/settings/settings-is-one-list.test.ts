@@ -3,9 +3,11 @@
  * SCREENS.settings · SCREENS.help · SCREENS.more · SHEETS.avatar).
  *
  * Held:
- *   · More tools IS the shop's shelves (`shopToolShelves`): a tool added there appears here; the grant gates stay
- *     (Moodboard library, Repertoire); "Team & Setnayan" is not doubled (Helpers is its own row); Deep Search is
- *     withheld in the store shell (the route is refused there);
+ *   · More tools IS the shop's shelves (`shopToolShelves`): a tool added there appears in it; the grant gates stay
+ *     (Moodboard library, Repertoire); "Team & Setnayan" is not doubled (Team is its own Settings row); Deep Search is
+ *     withheld in the store shell (the route is refused there). 🗂 The LIST LEFT SETTINGS on 19 Dec 2026 (the six-tile
+ *     audit: Settings keeps settings; its tools belong in the Toolkit) — it is the Toolkit's "Shop tools" now
+ *     (`toolkitShopTools`), and Settings draws no More tools fold;
  *   · every href on Settings and Help, and every row of the avatar sheet, resolves to a page in this app (no dead row);
  *   · Settings opens from the profile picture for an owner AND a helper — the only door since More left the bar
  *     (owner "Yes to all", 2026-10-21: Today · Customers · Shop · Hub);
@@ -18,8 +20,8 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stripComments } from '@/lib/strip-comments';
-import { shopToolShelves, TOOLS_WITH_OTHERS } from '../shop/shop-tool-shelves';
-import { SUPPLIER_HELP_ROWS, SETTINGS_HELP_HREF, settingsMoreTools } from './settings-rows';
+import { shopToolShelves, TOOLS_WITH_OTHERS, toolkitShopTools } from '../shop/shop-tool-shelves';
+import { SUPPLIER_HELP_ROWS, SETTINGS_HELP_HREF } from './settings-rows';
 import { legacyRedirectTarget } from '@/lib/legacy-redirects';
 import { scopedMemberAvatarRows, supplierAvatarRows } from '../_components/supplier-avatar-rows';
 
@@ -50,13 +52,18 @@ function isPage(href: string): boolean {
 }
 
 const all = (o: { hasMoodboardLibraryAccess: boolean; hasMusicRepertoireAccess: boolean; storeShell: boolean }) =>
-  settingsMoreTools(o).flatMap((g) => g.tools.map((t) => t.href));
+  toolkitShopTools(o).flatMap((g) => g.tools.map((t) => t.href));
+
+test('Settings draws no More tools — the list is the Toolkit’s Shop tools (19 Dec 2026)', () => {
+  assert.doesNotMatch(SETTINGS, /More tools|more-tools|settings-tool/, 'Settings holds tools again — it keeps settings');
+  assert.match(SETTINGS, /data="settings-team"/, 'Team left Settings');
+});
 
 test('More tools is the shelves, minus Team, plus (web only) Deep Search — no Manpower (owner 2026-11-09)', () => {
   const shelves = shopToolShelves(true, true).flatMap((g) => g.tools.map((t) => t.href));
   const tools = all({ hasMoodboardLibraryAccess: true, hasMusicRepertoireAccess: true, storeShell: false });
   for (const h of shelves.filter((h) => h !== '/vendor-dashboard/team')) assert.ok(tools.includes(h), `${h} lost from More tools`);
-  assert.ok(!tools.includes('/vendor-dashboard/team'), 'Team is doubled — Helpers is its own Settings row');
+  assert.ok(!tools.includes('/vendor-dashboard/team'), 'Team is doubled — it is its own Settings row');
   assert.ok(!tools.some((h) => /manpower/.test(h)), 'Manpower gigs has a door again (owner 2026-11-09, Lane E: no door for now)');
   assert.ok(tools.includes('/vendor-dashboard/deep-search'));
   // 13 = the prototype's fifteen + "Questions for the couple" (owner 2026-11-04, "Yes, every supplier": every trade
@@ -75,7 +82,7 @@ test('the grant gates stay', () => {
   assert.ok(!none.includes('/vendor-dashboard/repertoire'));
 });
 
-test('a tool added to the shelves reaches Settings with no edit', () => {
+test('a tool added to the shelves reaches the Toolkit’s Shop tools with no edit', () => {
   const extra = { href: '/vendor-dashboard/attributes?probe=1', label: 'Probe', sub: 'probe' };
   TOOLS_WITH_OTHERS.push(extra);
   try {

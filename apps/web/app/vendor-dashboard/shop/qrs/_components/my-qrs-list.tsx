@@ -24,6 +24,9 @@ import { MY_QRS_SHOP_ORDER, MY_QR_WORDS, myQrHref, type PromoteQrMode } from '@/
  * My QRs and holds EVERY code — the booked one-use codes too, as one door into their ledger (the shipped `/invite`
  * Booked · one-use, every code issued · claimed · pending · void). The standalone `/shop/qrs` page forwards here.
  *
+ * 📏 A ROW'S WORDS ARE NEVER CUT (19 Dec 2026): "They scan, sign up free, and you join their shortlist" and the booked
+ * row's line ended in … at 390 px. Each row wraps its name and its line (`TemplateRow` `wrap`).
+ *
  * Server-safe: no hooks, no reads — the caller says whether the shop has a web address yet (every code is built on it).
  */
 /** The booked one-use codes and their ledger — the shipped `/invite` Booked · one-use, its Issued fold open. */
@@ -63,13 +66,14 @@ export function MyQrsList({
                   line={w.line}
                   href={myQrHref(code)}
                   data={`my-qr-${code}`}
+                  wrap
                 />
               );
             })}
           </TemplateRows>
         ) : (
           <TemplateRows label="Your shop’s codes">
-            <TemplateRow title="Name your shop first" line="Your codes are built from your shop’s web address" href={setupHref} data="my-qr-no-address" />
+            <TemplateRow title="Name your shop first" line="Your codes are built from your shop’s web address" href={setupHref} data="my-qr-no-address" wrap />
           </TemplateRows>
         )}
       </ToolSection>
@@ -81,6 +85,7 @@ export function MyQrsList({
             line="One code per deal — scanned once, it locks the booking · every code you issued"
             href={BOOKED_QRS_HREF}
             data="my-qr-booked"
+            wrap
           />
         </TemplateRows>
       </ToolSection>

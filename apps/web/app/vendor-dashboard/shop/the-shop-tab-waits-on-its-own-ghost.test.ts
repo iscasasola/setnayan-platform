@@ -71,8 +71,10 @@ test('2 · Shop › Business and My QRs › a code each wait on their own Ghost,
   assert.match(business, /<ToolPin route="\/vendor-dashboard\/shop\/business" title="Business" \/>/);
   const bGhost = read('app/vendor-dashboard/shop/business/loading.tsx');
   assert.match(bGhost, /<ToolPinGhost title="Business" \/>/, 'the Business Ghost does not name the page as the page does');
-  assert.match(bGhost, /known="Business"/, 'the Business Ghost lost the carousel’s heading (it reads "Business" since 15 Dec 2026)');
-  for (const t of ['Booked this month', 'Portfolio', 'Track record']) {
+  // "Graphs", not "Business" a second time (19 Dec 2026): the loaded card reads "N graphs" under the page's own name.
+  assert.match(bGhost, /known="Graphs"/, 'the Business Ghost lost its card’s word');
+  assert.doesNotMatch(bGhost, /known="Business"/, 'the Business Ghost says Business twice');
+  for (const t of ['Graphs', 'Booked this month', 'Portfolio', 'Track record']) {
     assert.match(business, new RegExp(`title="${t}"`), `Business no longer draws "${t}"`);
     assert.match(bGhost, new RegExp(`title: '${t}'`), `the Business Ghost does not draw "${t}"`);
   }

@@ -1,6 +1,5 @@
-import { routes } from '@/lib/routes';
 import type { ReactNode } from 'react';
-import { BadgeCheck, Camera, CircleX, Images, ReceiptText, Search, Star, Store, Users, type LucideIcon } from 'lucide-react';
+import { BadgeCheck, Camera, CircleX, Images, ReceiptText, Star, Store, type LucideIcon } from 'lucide-react';
 import { Fold } from '@/app/_components/fold';
 import { planRenewal } from '@/lib/plan-renewal-words';
 import { DatesRow } from '../../customers/_components/dates-row';
@@ -22,7 +21,7 @@ import { CLIENTS_FOOTNOTE } from '@/lib/supplier-client-room';
  *   Booking fee — the live schedule · "N of 5 used" / Waived   (`bookingFeeRow`)
  *   What <plan> gives you ▾ — read from the plan table         (`planGivesLines`)
  *   Receipts ▾ — paid plan orders, each to /receipts/<id>
- *   Deep Search › (what the paid plans include — never a price since 2026-11-22) · Extra seats and branches › (Ultra) · what was bought before the 2026-11-14 fold,
+ *   (Deep Search and Extra seats and branches are facts inside that fold since 19 Dec 2026, not doors) · what was bought before the 2026-11-14 fold,
  *   while it runs · Papic credits › (Event Hub) · Featured by Setnayan ·
  *   Cancel the plan (`planRenewal`: nothing renews by itself on the web; an Apple plan in the app renews). (The "Custom plan ›" row went 2026-11-06 with the Custom plan.)
  *
@@ -116,6 +115,11 @@ export function PlanRows({
               {gives.map((g) => (
                 <DatesRow key={g.key} data="plan-gives-row" title={g.title} line={g.line} />
               ))}
+              {/* 🔎 · 💳 What the plan includes, said as facts — not doors (19 Dec 2026, the six-tile audit: Plan keeps
+                  only plan rows). Deep Search opens from the Toolkit's Shop tools; seats and branches from Settings ›
+                  Team. */}
+              {deepSearch ? <DatesRow data="plan-deep-search" title="Deep Search" line={deepSearch.line} /> : null}
+              {extras ? <DatesRow data="plan-extras" title="Extra seats and branches" line={extras.line} /> : null}
               {gives.some((g) => g.key === 'clients') ? (
                 <p className="pt-2 text-sn-sm text-[color:var(--m-slate-2)]" data-clients-footnote="">
                   {CLIENTS_FOOTNOTE}
@@ -166,15 +170,8 @@ export function PlanRows({
         </div>
 
         {/* 💳 The "Add-ons" row became what is left to buy (owner 2026-11-14, DECISION_LOG "SIMPLER SUPPLIER PLANS",
-            drawing § 3): Deep Search's monthly searches (included, never sold — 2026-11-22); on Ultra, extra seats and
-            branches. The chatbot, specialized tools, 3D booth and Papic Challenges are not bought any more — they are
-            under "What <plan> gives you". */}
-        {deepSearch ? (
-          <DatesRow data="plan-deep-search" lead={ic(Search)} title="Deep Search" line={deepSearch.line} href={routes.vendorDashboard.deepSearch()} />
-        ) : null}
-        {extras ? (
-          <DatesRow data="plan-extras" lead={ic(Users)} title="Extra seats and branches" line={extras.line} href="/vendor-dashboard/team" />
-        ) : null}
+            drawing § 3). Deep Search's monthly searches and Ultra's extra seats and branches are facts under "What
+            <plan> gives you" since 19 Dec 2026 — their doors are the Toolkit and Settings › Team. */}
         {bought.map((b) => (
           <DatesRow key={b.key} data="plan-bought" lead={ic(Store)} title={b.title} line={b.line} />
         ))}

@@ -1,14 +1,15 @@
 'use client';
 
 import { useEffect, useState, type ReactNode } from 'react';
-import { Gift, Printer, QrCode } from 'lucide-react';
+import { Gift, Printer, QrCode, ScanQrCode } from 'lucide-react';
+import { routes } from '@/lib/routes';
 import { RiseScreen } from '@/app/_components/rise/rise-screen';
 import { DatesRow } from '../../../customers/_components/dates-row';
 import { RowIcon } from '../../../_components/row-icon';
 
 /**
  * 📣 SHOP › PROMOTE IS THE DRAWN 3-ROW LIST (five-tab drawing `supplier_five_tabs_2026-12-01`, frame `shop-promote`):
- * My QRs · Prints · Gifts. Each row raises its SHIPPED section in the one full screen (`RiseScreen`) — the same
+ * My QRs · Prints · Gifts — plus QR designs, a door to the shelf that moved here from the Toolkit (19 Dec 2026). Each row raises its SHIPPED section in the one full screen (`RiseScreen`) — the same
  * `MyQrsList`, `ShopPrintsSection` and `ShopGiftsSection`, server-drawn and handed in; nothing re-coded.
  *
  * Every old way in still lands: `#my-qrs` · `#prints` · `#gifts` open their screen on arrival, and a code page's
@@ -49,6 +50,10 @@ export function PromoteRows({ qrs, prints, gifts, open: openAtFirst = null }: { 
         {ROWS.map((r) => (
           <DatesRow key={r.key} data={`promote-${r.key}`} lead={<RowIcon icon={r.icon} />} title={r.title} line={r.line} onOpen={() => setOpen(r.key)} />
         ))}
+        {/* 🔳 QR DESIGNS LIVE ON PROMOTE (19 Dec 2026 — the six-tile audit: the Toolkit keeps tools; a QR design is how
+            the shop promotes itself). The shelf — which codes show in My QRs — moved here from the Toolkit front; its
+            page keeps its address. 🔒 shop/each-shop-tile-holds-one-kind.test.ts */}
+        <DatesRow data="promote-qr-designs" lead={<RowIcon icon={ScanQrCode} />} title="QR designs" line="Choose which codes show in My QRs" href={routes.vendorDashboard.shop.store.shelf('qr')} />
       </nav>
       {cur ? (
         <RiseScreen title={cur.title} line={cur.line} onClose={close} data={`promote-${cur.key}`} kind="zoom">

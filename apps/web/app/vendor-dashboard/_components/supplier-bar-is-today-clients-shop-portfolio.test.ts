@@ -35,7 +35,8 @@ import { resolveVendorDestinations } from './vendor-nav-destinations';
 import { supplierAvatarRows, scopedMemberAvatarRows } from './supplier-avatar-rows';
 import { barItemsForShell } from '@/app/_components/nav/bottom-nav';
 import { SHOP_SEGMENT_HREF, ONE_ANALYTICS_HREF, SHOP_TOOL_HREF } from '../shop/_components/shop-sections';
-import { settingsMoreTools, SETTINGS_HELP_HREF, SUPPLIER_HELP_ROWS } from '../settings/settings-rows';
+import { SETTINGS_HELP_HREF, SUPPLIER_HELP_ROWS } from '../settings/settings-rows';
+import { SHOP_TOOLS_HREF, toolkitShopTools } from '../shop/shop-tool-shelves';
 import { SUPPLIER_CHATS_HREF } from '../customers/anchors';
 import { NAV_SLOT_DEFAULTS } from '@/lib/nav-registry-defaults';
 import { isStoreShellWebOnlyPath } from '@/lib/store-shell';
@@ -231,16 +232,24 @@ function twoTaps(one: ReadonlySet<string>): Set<string> {
   if (onePaths.has(pathOf(SHOP_SEGMENT_HREF.services))) for (const h of Object.values(SHOP_SEGMENT_HREF)) out.add(h);
   // Five tabs (1 Dec 2026): the Shop tab is the face, and its six tiles are its doors (Business · Promote · Toolkit ·
   // Badges · Plan · Settings).
-  if (onePaths.has('/vendor-dashboard/shop')) for (const h of Object.values(SHOP_TOOL_HREF)) out.add(h);
+  if (onePaths.has('/vendor-dashboard/shop')) {
+    for (const h of Object.values(SHOP_TOOL_HREF)) out.add(h);
+    // 🧰 The Toolkit tile's "Shop tools" (19 Dec 2026): the tools that were Settings › More tools — counted only while
+    // the Toolkit front draws them.
+    if (/data-store-shop-tools=""/.test(read('shop/store/_components/store-screens.tsx'))) {
+      const tools = toolkitShopTools({ hasMoodboardLibraryAccess: true, hasMusicRepertoireAccess: true, storeShell: false });
+      for (const t of tools.flatMap((g) => g.tools)) out.add(t.href);
+      // The Shop tools list is a place of its own — counted only while the Toolkit front carries its anchor.
+      out.add(SHOP_TOOLS_HREF);
+    }
+  }
   if (onePaths.has('/vendor-dashboard/settings')) {
     const settings = read('settings/settings-view.tsx') + read('settings/page.tsx');
     for (const m of settings.matchAll(/href="([^"]+)"/g)) out.add(m[1]!);
-    const tools = settingsMoreTools({ hasMoodboardLibraryAccess: true, hasMusicRepertoireAccess: true, storeShell: false });
-    for (const t of tools.flatMap((g) => g.tools)) out.add(t.href);
+    // Settings' typed route doors (`href={routes.vendorDashboard.team()}`): Team stays a Settings row.
+    if (/data="settings-team"[^>]*href=\{routes\.vendorDashboard\.team\(\)\}/.test(settings)) out.add('/vendor-dashboard/team');
     out.add(SETTINGS_HELP_HREF);
     for (const r of SUPPLIER_HELP_ROWS) out.add(r.href);
-    // The More tools fold is a place of its own — counted only while Settings carries its anchor.
-    if (/id="more-tools"/.test(settings)) out.add('/vendor-dashboard/settings#more-tools');
   }
   return out;
 }
@@ -265,8 +274,9 @@ test('🔑 every route the old More reached is reachable from Today · Clients �
   const one = oneTap();
   const near = new Set([...one, ...twoTaps(one)]);
   const nearPaths = new Set([...near].map(pathOf));
-  // The ONE route whose anchor matters: More tools is a fold, not a page.
-  const has = (href: string) => (href.includes('#more-tools') ? near.has(href) : nearPaths.has(pathOf(href)));
+  // The ONE route whose anchor matters: More tools is a list, not a page. It was Settings' fold (`#more-tools`); since
+  // 19 Dec 2026 it is the Toolkit's "Shop tools" (`SHOP_TOOLS_HREF`) — the old address is held to its new home.
+  const has = (href: string) => (href.includes('#more-tools') ? near.has(SHOP_TOOLS_HREF) : nearPaths.has(pathOf(href)));
   const lost: string[] = [];
   for (const href of OLD_MORE_MAP) {
     if (has(href)) continue;

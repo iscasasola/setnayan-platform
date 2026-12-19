@@ -4,13 +4,8 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { resolveVendorRole, canManageVendor } from '@/lib/vendor-role';
-import { isStoreShellRequest } from '@/lib/request-platform';
 import { readUnreadNotificationCount } from '@/lib/notifications';
 import { readSupplierPayoutReadiness } from '@/lib/vendor-payment-methods.server';
-import { isMusicToolCategory } from '@/lib/songs';
-import { moodboardLibraryAccessForProfile } from '@/lib/moodboard-library-access';
-import { getInspirationParts } from '@/lib/inspiration-parts-db';
-import { settingsMoreTools } from './settings-rows';
 import { SettingsView } from './settings-view';
 
 export const metadata = { title: 'Settings · Supplier' };
@@ -22,8 +17,8 @@ export const metadata = { title: 'Settings · Supplier' };
  * Every row opens a page that ALREADY exists; this page decides nothing and owns no write:
  *   Account (/dashboard/profile) · Notifications ▾ (the shipped PushToggle · how email reaches you · Recent →
  *   /notifications) · Plan (/subscription, web only) · Getting paid (Shop › How clients pay you) · Helpers (/team) ·
- *   Details · page · collections (Shop) · More tools ▾ (the shop's tool shelves, grant-gated, as rows) · Help ·
- *   Switch shop.
+ *   Details · page · collections (Shop) · Help · Switch shop. (More tools ▾ left 19 Dec 2026: Settings keeps settings;
+ *   the shop's tool shelves are the Toolkit's "Shop tools" — `shop/shop-tool-shelves.ts` `toolkitShopTools`.)
  *
  * ⛔ NO SIGN OUT HERE, although the prototype draws one. Owner 2026-08-13: *"sign out lives under the avatar and
  * nowhere else"* — held by `app/_components/auth/seam-invariants.test.ts`. The avatar sheet (the account menu)
@@ -32,7 +27,7 @@ export const metadata = { title: 'Settings · Supplier' };
  *
  * ⚠ "SETTINGS IS NOT A ROW" (lib/vendor-more-rows.ts, 2026-10-01) WAS TRUE UNTIL THIS PAGE: there was no settings
  * page to open, so a Settings row would have pretended. Now there is one, under the profile picture — and since
- * 2026-10-21 (owner "Yes to all": the bar is Today · Customers · Shop · Hub) it is the ONE door to More tools.
+ * 2026-10-21 (owner "Yes to all": the bar is Today · Customers · Shop · Hub) it was the one door to More tools — until 19 Dec 2026, when the tools moved to the Toolkit.
  *
  * Reads (each once): role · profile · tier · team roles · payout readiness (2) · unread count — 7 after sign-in. A
  * scoped team member (agent / viewer) sees only the rows that are theirs: Account · Notifications · Help · Switch
@@ -44,11 +39,7 @@ export default async function VendorSettingsPage({ searchParams }: { searchParam
   const user = await getCurrentUser();
   if (!user) redirect('/login');
 
-  const [role, profile, storeShell] = await Promise.all([
-    resolveVendorRole(supabase, user.id),
-    fetchOwnVendorProfile(supabase, user.id),
-    isStoreShellRequest(),
-  ]);
+  const [role, profile] = await Promise.all([resolveVendorRole(supabase, user.id), fetchOwnVendorProfile(supabase, user.id)]);
   const manager = !role || canManageVendor(role);
 
   const [unread, payout] = await Promise.all([
@@ -62,21 +53,11 @@ export default async function VendorSettingsPage({ searchParams }: { searchParam
         }).catch(() => 'unreadable' as const)
       : Promise.resolve('unreadable' as const),
   ]);
-  // The Moodboard library gate, decided from the profile already read (the pure half — no second read).
-  const moodboard = manager && moodboardLibraryAccessForProfile(profile, await getInspirationParts()).allowed;
-
-  const tools = settingsMoreTools({
-    hasMoodboardLibraryAccess: moodboard,
-    hasMusicRepertoireAccess: isMusicToolCategory(profile?.services ?? null),
-    storeShell,
-  });
-
   return (
     <SettingsView
       unread={unread}
       manager={manager}
       payout={payout}
-      tools={tools}
       helpOpen={helpOpen}
     />
   );

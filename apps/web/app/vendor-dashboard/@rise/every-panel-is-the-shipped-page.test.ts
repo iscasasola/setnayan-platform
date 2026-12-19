@@ -49,7 +49,7 @@ test('1 · the layout carries the slot and the doors; the slot draws the panel i
   }
   const q = src(join(VD, '_components/supplier-panel-from-query.tsx'));
   assert.match(q, /const open = readSupplierPanel\(search\[SUPPLIER_PANEL_PARAM\]\);/);
-  assert.match(q, /<SupplierPanel at=\{open\.key\} byQuery>\s*<PanelPage modules=\{modules\} params=\{open\.params\} search=\{open\.search\} \/>/);
+  assert.match(q, /<SupplierPanel at=\{open\.key\} byQuery params=\{open\.params\}>\s*<PanelPage modules=\{modules\} params=\{open\.params\} search=\{open\.search\} \/>/);
   // The doors load their listener by import() once the page has drawn (main's lazy doors, `event-panel-doors.tsx`).
   const doors = src(join(VD, '_components/supplier-panel-doors.tsx'));
   assert.match(doors, /import\('\.\/supplier-panel-listen'\)/);
@@ -133,7 +133,7 @@ test('3 · the pure helpers round-trip every query row', () => {
 
 test('4 · the frame is the shared one, and every page left as it is is named with its reason', () => {
   const panel = src(join(VD, '_components/supplier-panel.tsx'));
-  assert.match(panel, /<PanelFrame\s+kind=\{panel\.kind\}\s+title=\{panel\.title\}\s+data=\{supplierPanelData\(at\)\}\s+query=\{byQuery \? SUPPLIER_PANEL_PARAM : undefined\}/);
+  assert.match(panel, /<PanelFrame\s+kind=\{panel\.kind\}\s+title=\{title\}\s+data=\{supplierPanelData\(at\)\}\s+query=\{byQuery \? SUPPLIER_PANEL_PARAM : undefined\}/);
   for (const k of keys) assert.ok(SUPPLIER_PANELS[k].title.trim().length > 0, `${k}: no title`);
   // The tab keeps its place: the shared frame puts it back (`useKeepsTheTabsPlace`, panel-frame.tsx), never a local copy.
   assert.match(src(join(web, 'app/_components/panels/panel-frame.tsx')), /useKeepsTheTabsPlace\(\);/);
@@ -153,7 +153,7 @@ test('5 · one header: a pinned row that only repeats the panel’s name is not 
   assert.equal(repeatsThePanelsName(null, 'Business'), false, 'the page on its own address loses its title');
   // The panel hands its name down; ToolPin's row asks it, whole (back + title only) or keeping its count or line.
   const panel = src(join(VD, '_components/supplier-panel.tsx'));
-  assert.match(panel, /<PanelNameProvider name=\{panel\.title\}>\{children\}<\/PanelNameProvider>/);
+  assert.match(panel, /<PanelNameProvider name=\{title\}>\{children\}<\/PanelNameProvider>/);
   assert.match(panel, /import '\.\/supplier-panel\.css';/);
   const pin = src(join(VD, '_components/tool-page.tsx'));
   const fn = pin.slice(pin.indexOf('export function ToolPin('), pin.indexOf('export function ToolSection('));

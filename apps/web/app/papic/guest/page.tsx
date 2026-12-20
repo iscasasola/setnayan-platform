@@ -4,6 +4,7 @@ import { guestReusesAccountFace } from '@/lib/account-face-profile';
 import { guestGateWords } from '@/lib/papic-guest-gate-words';
 import { ADD_PHONE_PHOTOS_OVER_WORDS, addPhonePhotosUntilWords, afterTheDayAdds } from '@/lib/after-the-day-adds';
 import { AddPhonePhotosDoor } from './_components/add-phone-photos-door';
+import { actionButtonClass } from '@/components/action-button-class';
 import { Camera, Images, MailOpen } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { OpenMyInvitation } from '@/app/_components/door/open-my-invitation';
@@ -334,9 +335,9 @@ export default async function PapicGuestPage({
           <Link
             href={`/papic/me/${encodeURIComponent(session.qr_token)}`}
             /* One main action a screen: with the phone door drawn, "See your photos" steps back to the quiet button. */
-            className={phoneDoor ? 'button-secondary w-full' : 'button-primary w-full'}
+            className={phoneDoor ? actionButtonClass('neutral', { extra: 'w-full justify-center' }) : 'button-primary w-full'}
           >
-            See your photos
+            <span className="lbl">See your photos</span>
           </Link>
         ) : null}
         {exitSlug ? (
@@ -641,13 +642,15 @@ async function phonePhotosDoor(
   if (guestErr) console.error('[supabase-error] app/papic/guest/page.tsx · from:guests.select (phone door)', guestErr);
   if (blockErr) console.error('[supabase-error] app/papic/guest/page.tsx · from:event_blocked_users.select (phone door)', blockErr);
   if (dressRead.error) console.error('[supabase-error] app/papic/guest/page.tsx · from:events.select (phone door mark)', dressRead.error);
-  if (guestErr || blockErr || blockRow) return null;
+  const uploadOwner = papicOwnerTag('guest', session.guest_id, session.event_id);
+  // No owner tag (its signing secret is not set) → the queue cannot send from here: no door, as in the camera.
+  if (guestErr || blockErr || blockRow || !uploadOwner) return null;
   const dressRow = (dressRead.data ?? null) as Parameters<typeof photoMarkOfEvent>[0];
   return (
     <AddPhonePhotosDoor
       eventId={session.event_id}
       eventName={eventName}
-      uploadOwner={papicOwnerTag('guest', session.guest_id, session.event_id)}
+      uploadOwner={uploadOwner}
       mark={photoMarkOfEvent(dressRow, pro)}
       termsAccepted={Boolean((guestRow as { ugc_terms_accepted_at?: string | null } | null)?.ugc_terms_accepted_at)}
       untilWords={untilWords}

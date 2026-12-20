@@ -115,7 +115,7 @@ test('G3 · every door asks the one gate', () => {
   const page = read('app/papic/guest/page.tsx');
   assert.match(page, /gate\.state === 'closed'\s*\? afterTheDayAdds\(\{/, 'the closed camera screen does not ask the gate');
   assert.match(page, /adds\?\.state === 'open' && \(ev as \{ papic_uploads_open\?: boolean \| null \} \| null\)\?\.papic_uploads_open !== false\s*\? await phonePhotosDoor\(/);
-  assert.match(page, /if \(guestErr \|\| blockErr \|\| blockRow\) return null;/, 'a blocked guest is handed the door');
+  assert.match(page, /if \(guestErr \|\| blockErr \|\| blockRow \|\| !uploadOwner\) return null;/, 'a blocked guest is handed the door');
   const me = read('app/papic/me/[token]/page.tsx');
   assert.match(me, /gate\.state === 'closed'\s*\? afterTheDayAdds\(\{ eventDate: guest\.gate\.eventDate, eventEndDate: guest\.adds\.eventEndDate, archived: guest\.adds\.archived \}\)/);
   assert.match(me, /adds\?\.state === 'open' && guest\.adds\.uploadsOpen \? \(\s*<AddPhonePhotosLink/);

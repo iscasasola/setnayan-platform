@@ -119,6 +119,9 @@ export default async function LoginPage({
         readyEmail={view.readyEmail}
         prefilledEmail={view.prefilledEmail}
         forGuest={view.forGuest}
+        forSuppliers={view.forSuppliers}
+        // 🏷 This card is the page: its title is the one <h1> (Dec 20 walk: /login had none).
+        pageHeading
         linkExpired={view.linkExpired}
         parked={parked}
       />

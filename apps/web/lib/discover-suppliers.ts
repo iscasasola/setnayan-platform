@@ -107,3 +107,24 @@ export function categoryPickHref(search: string, category: string | null): strin
   else p.delete('category');
   return discoverSupplierHref(p);
 }
+
+/**
+ * WHY THE SIGN-IN CARD OPENED — "Sign in to browse suppliers." (Dec 20 2026 public-site walk).
+ *
+ * A signed-out visitor who presses a supplier-browsing link (`/?browse=1`: the footer's "Suppliers", the 404's "Browse
+ * suppliers", /marketplace's "Browse the marketplace", /suppliers' "Browse every verified supplier", /features/compare's
+ * "Try it") is sent to sign in first (owner 16 Nov: signed out, `/` is the front door only) and landed on a card that
+ * did not say why. The card can only know from `next` — the address `signedOutRedirect` hands it — so this reads that
+ * and nothing else: `next` is `/` with a supplier parameter (`opensSupplierView`). No new query parameter.
+ */
+export const SUPPLIER_SIGN_IN_WORDS = {
+  title: 'Sign in to browse suppliers.',
+} as const;
+
+/** Does a sign-in's `next` lead back to Discover's supplier view? Pure; a `next` that is not `/` never does. */
+export function nextOpensSupplierView(next: string | null | undefined): boolean {
+  if (typeof next !== 'string' || !next.startsWith('/')) return false;
+  const [path, query = ''] = (next.split('#')[0] ?? '').split('?');
+  if (path !== '/' || !query) return false;
+  return opensSupplierView(new URLSearchParams(query));
+}

@@ -1396,7 +1396,7 @@ export function ClaimDoor({
   const { title, line, body, primary } = main;
   // ⤴ The open-shop layer's head names the layer (final check B1). The screen's own label + title stay in the body,
   // the label over the title (controller P1, 21 Nov) — so the head never repeats them.
-  useOpenShopHead({ title: OPEN_YOUR_SHOP_HEAD[0], line: null });
+  useOpenShopHead({ title: OPEN_YOUR_SHOP_HEAD[0], line: null, ownHeading: true });
   const sheetView = sheet ? slide(sheet) : null;
   /**
    * The email way's boxes (email · password · Terms), signed out. Typed on the account screen (SECOND) and kept

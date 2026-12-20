@@ -23,6 +23,7 @@ import { emailFromParam, GENERIC_SIGN_IN_ERROR, loginErrorFromParam } from '@/li
 import { oauthFailedWords, oauthFailureDetail, parseFailedProvider } from '@/lib/oauth-failure';
 import { LINK_EXPIRED_VALUE } from '@/lib/auth-confirm-link';
 import { eventSlugFromNext } from '@/lib/sign-in-for-a-guest';
+import { nextOpensSupplierView } from '@/lib/discover-suppliers';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { doorLandingHref, doorOpenShopHref, parseDoor, type Door } from '@/lib/doors';
 
@@ -67,6 +68,8 @@ export type LoginView = {
   nativeOAuth: boolean;
   /** `next` opens an event — the card speaks to a guest, not a planner. */
   forGuest: boolean;
+  /** `next` opens Discover's supplier view — the card says why it opened: "Sign in to browse suppliers." */
+  forSuppliers: boolean;
   /** W1-B24 — the card leads with "That link has expired…" and a "Send a new link" button. */
   linkExpired: boolean;
   /** 🚪 The business door the card opened from: its words, its ✕, its landing, its "Create one, free". */
@@ -155,5 +158,7 @@ export async function getLoginView(params: LoginSearchParams): Promise<LoginView
     nativeOAuth,
     // A door's card speaks to a business, never to a guest.
     forGuest: forGuest && !door,
+    // 🔎 Sent here from the supplier view (`/?browse=1`…): read from `next`, the address the redirect already carries.
+    forSuppliers: !door && nextOpensSupplierView(next),
   };
 }

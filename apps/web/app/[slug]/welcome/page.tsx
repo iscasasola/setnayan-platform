@@ -9,6 +9,8 @@ import { createClient } from '@/lib/supabase/server';
 import { readGuestSession } from '@/lib/guest-session';
 import { formatEventDate } from '@/lib/events';
 import { resolveRsvpAsk } from '@/lib/rsvp-ask';
+import { EVENT_CLOCK_COLUMNS, theDayIsOverAt } from '@/lib/event-clock';
+import { theDayFor } from '@/lib/event-clock.server';
 import { guestListIsClosed } from '@/lib/guest-list-closed';
 import { guestAccountState } from '@/lib/guest-one-path';
 import { readSeatHolder } from '@/lib/guest-one-path.server';
@@ -89,7 +91,8 @@ export default async function WelcomePage({ params, searchParams }: Props) {
     admin
       .from('events')
       .select(
-        `event_id, display_name, event_date, slug, event_type, rsvp_ask_config, guest_count_locked_at, guest_list_edit_deadline, ${QR_LOOK_COLUMNS}`,
+        // + the clock's own columns: after the day this door asks no meal and promises no door (round 3, 20 Dec 2026).
+        `event_id, display_name, slug, event_type, rsvp_ask_config, guest_count_locked_at, guest_list_edit_deadline, ${EVENT_CLOCK_COLUMNS}, ${QR_LOOK_COLUMNS}`,
       )
       .ilike('slug', slug)
       .maybeSingle(),
@@ -139,7 +142,12 @@ export default async function WelcomePage({ params, searchParams }: Props) {
     ? displayPersonName((primary.first_name as string | null)?.trim()) || primaryName.split(/\s+/)[0] || primaryName
     : primaryName;
 
-  const ask = resolveRsvpAsk(event.rsvp_ask_config);
+  /* 🕯 AFTER THE DAY (guest walk round 3, 20 Dec 2026): replies have closed (lead's ruling, 20 Dec), so the meal and
+     the dietary note are not asked — a plus-one opening their link a week later was held at this door until they
+     chose a meal for a dinner already served. Their NAME is still asked: it is what their photos are tagged with. */
+  const dayOver = theDayIsOverAt(theDayFor(event));
+  const askedNow = resolveRsvpAsk(event.rsvp_ask_config);
+  const ask = dayOver ? { ...askedNow, meal: false, dietary: false } : askedNow;
   const row: PlusOneRow = {
     first_name: (guest.first_name as string | null) ?? null,
     last_name: (guest.last_name as string | null) ?? null,
@@ -225,9 +233,9 @@ export default async function WelcomePage({ params, searchParams }: Props) {
     <DoorShell
       brand="foot"
       skin={hubDoorSkin(doorMarkFor(event as unknown as InviteLookEvent))}
-      eyebrow="You’re invited"
+      eyebrow={dayOver ? null : 'You’re invited'}
       title={formalName ?? `You are the +1 of ${primaryName}`}
-      sub={<>{primaryName} is bringing you as their guest.</>}
+      sub={<>{dayOver ? `${primaryName} brought you as their guest.` : `${primaryName} is bringing you as their guest.`}</>}
       /* 📅 No date yet → the name alone, never "Marco & Marga · " with nothing after the dot. */
       meta={[event.display_name, formatEventDate(event.event_date as string | null)].filter(Boolean).join(' · ')}
     >
@@ -242,6 +250,7 @@ export default async function WelcomePage({ params, searchParams }: Props) {
         missing={missing}
         filled={filled}
         inside={inside}
+        dayOver={dayOver}
         account={account}
         personalLink={personalLink}
         userAgent={userAgent}

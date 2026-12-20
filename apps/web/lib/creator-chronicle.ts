@@ -93,7 +93,23 @@ export function chronicleDay(input: {
   // reason `happened_on` exists, not a reason to drop the fallback: an
   // already-published chapter written before the field existed still needs a
   // place, and its publish day is the only honest one we have.
-  return normalizeDay(input.publishedAt);
+  return manilaDayOfStamp(input.publishedAt);
+}
+
+/**
+ * 🕰 A publish TIMESTAMP's day is its MANILA day (guest walk round 3, 20 Dec 2026). `published_at` is stored in
+ * UTC, so its first ten characters are the UTC day — a chapter posted at 07:30 on the 19th in Manila was dated the
+ * 18th on the profile (and filed under the wrong year on 1 January before 08:00). A bare calendar day is kept as is;
+ * a stamp that does not parse falls back to its leading day, never a guess.
+ */
+function manilaDayOfStamp(value: string | null | undefined): ChronicleDay {
+  if (typeof value !== 'string') return null;
+  const v = value.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return v;
+  // Postgres writes "+00"; JavaScript reads only "+00:00".
+  const ms = Date.parse(v.replace(' ', 'T').replace(/([+-]\d{2})$/, '$1:00'));
+  if (!Number.isFinite(ms)) return normalizeDay(v);
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' }).format(new Date(ms));
 }
 
 /**

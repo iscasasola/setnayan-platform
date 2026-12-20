@@ -38,6 +38,7 @@ export function PlusOneDoor({
   missing,
   filled,
   inside,
+  dayOver = false,
   account,
   personalLink,
   userAgent,
@@ -59,6 +60,8 @@ export function PlusOneDoor({
   filled: PlusOneAnswers;
   /** Nothing REQUIRED is missing — the Event Hub will open for them. */
   inside: boolean;
+  /** 🕯 The Day has closed: the pass keeps its code and drops its line about the door (round 3, 20 Dec 2026). */
+  dayOver?: boolean;
   account: GuestAccountState;
   /** Their own invitation link — handed over where no provider can sign in. */
   personalLink: string | null;
@@ -212,7 +215,7 @@ export function PlusOneDoor({
             aria-label={PASS_CARD_WORDS.yours}
             dangerouslySetInnerHTML={{ __html: passSvg }}
           />
-          <p className="text-xs text-ink/70">Scans once at the door. It is also in Me, on the invitation.</p>
+          <p className="text-xs text-ink/70">{dayOver ? 'It is also in Me, on the invitation.' : 'Scans once at the door. It is also in Me, on the invitation.'}</p>
           {inside ? (
             <Link href={`/${home}`} className="inline-flex min-h-[44px] items-center text-sm font-medium text-ink underline underline-offset-4">
               Open the invitation
@@ -253,7 +256,7 @@ export function PlusOneDoor({
 
       {missing.name ? (
         <form action={abandonAction} className="text-center">
-          <button type="submit" className="text-sm text-ink/70 underline-offset-4 hover:underline">
+          <button type="submit" className="inline-flex min-h-[44px] items-center text-sm text-ink/70 underline-offset-4 hover:underline">
             This isn&rsquo;t me — I scanned the wrong code
           </button>
         </form>

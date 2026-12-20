@@ -145,6 +145,8 @@ export const REQUEST_WORDS = {
   waiting: (theOrganizer: string) => `Waiting for ${theOrganizer} to confirm you`,
   waitingSub: (couple: string) => `${couple} have your request.`,
   waitingKeep: 'This link and your QR stay yours — they open your invitation the moment you’re in.',
+  /** After the day, still pending: under "Replies have closed." (guest walk round 3, 20 Dec 2026). No noun — true at any event type. */
+  unansweredAfterTheDay: 'Your request wasn’t answered before the event.',
   back: 'Back to the details',
   backSub: 'the date, the place, how to get there',
   inTitle: 'You’re in!',

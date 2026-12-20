@@ -159,7 +159,8 @@ export function GuestTicket({
               />
             )}
             <p role="alert" className="mt-2 text-xs text-ink/70">
-              {pending || !fallbackCode
+              {/* 🕯 After the day there is no door: the code stays, the promise does not (round 3, 20 Dec 2026). */}
+              {pending || !fallbackCode || dayOver
                 ? `We couldn’t draw your ${PASS_CARD_WORDS.noun} just now.`
                 : `We couldn’t draw your ${PASS_CARD_WORDS.noun} just now — this code still works at the door.`}
             </p>

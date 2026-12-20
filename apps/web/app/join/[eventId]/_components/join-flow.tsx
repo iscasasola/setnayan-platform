@@ -442,6 +442,16 @@ function StartOver({ action }: { action: (formData: FormData) => Promise<void> }
   );
 }
 
+/** The one way back to the event's page, under "Request sent" and under the after-the-day plate. */
+function BackToTheDetails({ slug }: { slug: string | null }) {
+  if (!slug) return null;
+  return (
+    <Link className={actionButtonClass('neutral', { extra: 'mt-6 w-full sm:w-auto !h-11' })} href={`/${slug}`}>
+      Back to the details
+    </Link>
+  );
+}
+
 /**
  * 🕯 After the day, in place of the request form: the reply door's one sentence, and the way back to the page.
  * No form, so nothing is typed that Send would refuse.
@@ -451,16 +461,9 @@ function RequestsClosedAfterTheDay({ organizer, slug }: { organizer: string; slu
     <div data-join-after-the-day="">
       <div className="space-y-2">
         <p className="font-serif text-2xl text-ink">{REPLIES_HAVE_CLOSED}</p>
-        <p className="text-sm text-ink/70">
-          This event has taken place, so new requests are no longer sent. If you were a guest, ask {organizer} for your
-          own link.
-        </p>
+        <p className="text-sm text-ink/70">This event has taken place. Were you a guest? Ask {organizer} for your own link.</p>
       </div>
-      {slug ? (
-        <Link className={actionButtonClass('neutral', { extra: 'mt-6 w-full sm:w-auto !h-11' })} href={`/${slug}`}>
-          Back to the details
-        </Link>
-      ) : null}
+      <BackToTheDetails slug={slug} />
     </div>
   );
 }
@@ -507,11 +510,7 @@ export function RequestSentScreen({
           {organizer} will check their list. Open this invitation again once they confirm you — nothing is emailed.
         </p>
       </div>
-      {slug ? (
-        <Link className={actionButtonClass('neutral', { extra: 'mt-6 w-full sm:w-auto !h-11' })} href={`/${slug}`}>
-          Back to the details
-        </Link>
-      ) : null}
+      <BackToTheDetails slug={slug} />
     </JoinShell>
   );
 }

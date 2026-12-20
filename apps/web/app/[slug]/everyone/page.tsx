@@ -15,6 +15,8 @@ import { resolveProfileByEvent, surfaceEnabled } from '@/lib/event-type-profile'
 import { isHostMemberType } from '../_lib/host-scope';
 import { partDoorHidden } from '../_lib/part-door.server';
 import { loadEntourageSectionOrder, loadEventNameStyle, loadEventRoleNames } from '../_lib/loaders';
+import { EVENT_CLOCK_COLUMNS, theDayIsOverAt } from '@/lib/event-clock';
+import { theDayFor } from '@/lib/event-clock.server';
 import {
   buildEntourage,
   guestsWhoSaidYes,
@@ -30,7 +32,8 @@ import { withDayNote } from '../_lib/day-words';
 import { RoomSavedMark } from '../_components/room-saved-mark';
 
 export const metadata = {
-  title: 'Everyone who will be there',
+  // (No tense: the same tab title before and after the day.)
+  title: 'Everyone',
   robots: { index: false, follow: false },
 };
 
@@ -66,7 +69,8 @@ const fetchEvent = cache(async (slug: string) => {
   const data = await guestRead('everyone (event)', () =>
     admin
       .from('events')
-      .select('event_id, slug, display_name, landing_page_visibility, event_date')
+      // + the clock's own columns (the LAST day, the venue's coordinates): after the day the page speaks in the past.
+      .select(`event_id, slug, display_name, landing_page_visibility, ${EVENT_CLOCK_COLUMNS}`)
       .ilike('slug', slug)
       .maybeSingle(),
   );
@@ -76,6 +80,9 @@ const fetchEvent = cache(async (slug: string) => {
     display_name: string | null;
     landing_page_visibility: string | null;
     event_date: string | null;
+    event_end_date?: string | null;
+    venue_latitude?: number | null;
+    venue_longitude?: number | null;
   } | null;
 });
 
@@ -216,6 +223,10 @@ export default async function EveryonePage({ params }: { params: Promise<{ slug:
   }
 
   const name = event.display_name ?? 'this event';
+  /* 🕯 AFTER THE DAY (guest walk round 3, 20 Dec 2026): "Everyone who will be there" · "Also coming" · "No one else has
+     said yes yet." and the "check back" line were all said of a day already behind us. Once The Day has closed
+     (06:00 the morning after the LAST day, at the venue) the same lists are named in the past. */
+  const dayOver = theDayIsOverAt(theDayFor(event));
 
   return (
     <main className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6">
@@ -226,10 +237,12 @@ export default async function EveryonePage({ params }: { params: Promise<{ slug:
           <span>Everyone</span>
         </p>
         <h1 className="mt-2 font-display text-3xl font-medium italic sm:text-4xl">
-          Everyone who will be there
+          {dayOver ? 'Everyone who was there' : 'Everyone who will be there'}
         </h1>
         <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-ink/65">
-          The people standing with {name}, and — for invited guests — everyone else coming.
+          {dayOver
+            ? `The people who stood with ${name}, and — for invited guests — everyone else who said yes.`
+            : `The people standing with ${name}, and — for invited guests — everyone else coming.`}
         </p>
       </header>
 
@@ -239,15 +252,21 @@ export default async function EveryonePage({ params }: { params: Promise<{ slug:
         /* 🖼 A frame only on what you press (owner rule; sweep 2026-10-19, C6): these two notes were dashed boxes
            that pressed nothing. They are words, so they are set as words — centred, in the page's quiet ink. */
         <p className="mx-auto max-w-md py-6 text-center text-sm leading-relaxed text-ink/70">
-          The entourage hasn&rsquo;t been shared yet.{' '}
-          {withDayNote('Check back closer to the day.', event.event_date)}
+          {dayOver ? (
+            'The entourage wasn’t shared.'
+          ) : (
+            <>
+              The entourage hasn&rsquo;t been shared yet.{' '}
+              {withDayNote('Check back closer to the day.', event.event_date)}
+            </>
+          )}
         </p>
       )}
 
       <section className="mt-12">
         <header className="space-y-2">
           <p className="pahina-eyebrow">
-            <span>Also coming</span>
+            <span>{dayOver ? 'Also said yes' : 'Also coming'}</span>
           </p>
         </header>
         {recognised ? (
@@ -261,7 +280,7 @@ export default async function EveryonePage({ params }: { params: Promise<{ slug:
             </ul>
           ) : (
             <p className="mt-4 text-sm text-ink/70">
-              No one else has said yes yet.
+              {dayOver ? 'No one else said yes.' : 'No one else has said yes yet.'}
             </p>
           )
         ) : (

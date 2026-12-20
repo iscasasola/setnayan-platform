@@ -130,6 +130,9 @@ export default async function ChapterDetailPage({ params }: Props) {
         year: 'numeric',
         month: 'long',
         day: 'numeric',
+        // 🕰 The day it was published in Manila — the server's own zone is UTC, which printed the day before for
+        // anything published between midnight and 08:00 (guest walk round 3, 20 Dec 2026).
+        timeZone: 'Asia/Manila',
       })
     : null;
 

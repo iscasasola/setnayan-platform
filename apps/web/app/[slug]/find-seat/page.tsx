@@ -416,7 +416,9 @@ export default async function FindSeatPage({ params, searchParams }: Props) {
           inviteHref={backHref}
           slug={slug}
           plural={words.twoPeople}
-          pass={pass}
+          /* 🕯 After the day there is no door to show it at (owner 20 Dec 2026, "hide it" — the seat pass's rule):
+             the button, and the pass with its "Show this at the door" caption, are not drawn. The table stays. */
+          pass={dayIsOver ? null : pass}
           seatView={seatView}
           booths={booths}
           roomShape={roomShape}

@@ -54,7 +54,12 @@ export function GuestTicket({
   keep = null,
   stubs = null,
   replyChangeable = true,
+  dayOver = false,
 }: {
+  /** 🕯 The Day has closed (06:00 the morning after the last day, at the venue). "Show this at the door." is an errand
+   *  for a day still ahead — not drawn after it (guest walk round 2, 20 Dec 2026; the landing's G4, on Me). The ticket
+   *  itself stays: it is the guest's keepsake. */
+  dayOver?: boolean;
   /** 🚫 Can the reply be changed right now? False (not open yet, or closed): a "can't come" ticket says so plainly and
    *  promises no update (F6). Default true — the shipped line. */
   replyChangeable?: boolean;
@@ -154,7 +159,8 @@ export function GuestTicket({
               />
             )}
             <p role="alert" className="mt-2 text-xs text-ink/70">
-              {pending || !fallbackCode
+              {/* 🕯 After the day there is no door: the code stays, the promise does not (round 3, 20 Dec 2026). */}
+              {pending || !fallbackCode || dayOver
                 ? `We couldn’t draw your ${PASS_CARD_WORDS.noun} just now.`
                 : `We couldn’t draw your ${PASS_CARD_WORDS.noun} just now — this code still works at the door.`}
             </p>
@@ -166,9 +172,11 @@ export function GuestTicket({
           <StubStrip strip={stubs.strip} href={stubs.href} alone />
         </div>
       ) : null}
-      <p className="mx-auto mt-3 max-w-prose text-sm text-ink/70">
-        {pending ? REQUEST_WORDS.sentUnlocks : 'Show this at the door.'}
-      </p>
+      {pending || !dayOver ? (
+        <p className="mx-auto mt-3 max-w-prose text-sm text-ink/70">
+          {pending ? REQUEST_WORDS.sentUnlocks : 'Show this at the door.'}
+        </p>
+      ) : null}
       <GuestCodeKeepers invitationUrl={invitationUrl} className="mt-3" passCardHref={src} qrHref={qrSrc} />
       {/* 🍎 Under Save · Copy link, sized to its words and centred — a second control, never wider than the row above. */}
       {state === 'pass' ? <AppleWalletButton link={appleWallet} className="mx-auto mt-2 w-fit" /> : null}

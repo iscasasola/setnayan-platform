@@ -54,3 +54,16 @@ test('4 · two fingers on the plan are cancelled for iOS, as the Grid cancels th
   assert.match(touch, /planTouchIsPinch\(e\.touches\.length\)/, 'counted by the fingers on the screen');
   assert.match(touch, /e\.preventDefault\(\)/, 'a two-finger touch is cancelled');
 });
+
+test('5 · the 3D room cancels a two-finger touch too, so iOS never fights the orbit’s pinch', () => {
+  const room = stripComments(fs.readFileSync(path.join(ROOT, 'app/dashboard/[eventId]/seating/lab/_components/seating-lab-3d.tsx'), 'utf8'));
+  const at = room.indexOf('const onTouch');
+  assert.ok(at > 0, 'the room hears the fingers');
+  const effect = room.slice(room.lastIndexOf('useEffect', at), room.indexOf('}, []);', at));
+  assert.match(effect, /wrapperRef\.current/, 'on the room’s own box');
+  assert.match(effect, /planTouchIsPinch\(e\.touches\.length\)/);
+  assert.match(effect, /e\.preventDefault\(\)/);
+  for (const name of ['touchstart', 'touchmove']) {
+    assert.match(effect, new RegExp(`el\\.addEventListener\\('${name}', onTouch, \\{ passive: false \\}\\)`), `${name}, not passive`);
+  }
+});

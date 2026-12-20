@@ -11,16 +11,26 @@ import { seatDayHasCome } from '@/lib/guests-may-see-seats';
  *
  * The day test is THE one in `lib/guests-may-see-seats.ts`, the same rule the
  * seat doors use, so the plate and the doors never disagree about "the day".
+ *
+ * 🕯 AFTER THE DAY (guest walk round 2, 20 Dec 2026): "Ask the welcome desk for your table." is an errand for a day
+ * that is over — there is no desk to ask. `dayOver` is The Day's own closing instant (06:00 the morning after the
+ * LAST day, at the venue: `theDayIsOverAt(theDayFor(event))`, the seat pass's rule), so a three-day event keeps the
+ * line through its last evening. After it the plate says only that no room plan was posted.
  */
+const VENUE_NOT_POSTED_LINE = 'The hosts didn’t post a room plan.';
+/** Only while there is a desk to ask: on the day(s), never after The Day has closed. */
+export const VENUE_ASK_THE_DESK = 'Ask the welcome desk for your table.';
+
 export function venueNotPostedWords(
   eventDate: string | null | undefined,
   eventDatePrecision: string | null | undefined,
   now: Date = new Date(),
+  dayOver = false,
 ): { title: string; line: string | null; dayHasCome: boolean } {
   if (seatDayHasCome(eventDate, eventDatePrecision, now)) {
     return {
       title: 'No 3D room for this event',
-      line: 'The hosts didn’t post a room plan. Ask the welcome desk for your table.',
+      line: dayOver ? VENUE_NOT_POSTED_LINE : `${VENUE_NOT_POSTED_LINE} ${VENUE_ASK_THE_DESK}`,
       dayHasCome: true,
     };
   }

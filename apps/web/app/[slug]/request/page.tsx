@@ -9,6 +9,9 @@ import { resolveEventOwnerSlug } from '@/lib/public-event-url';
 import { joinDoorMeta } from '@/lib/join-door-meta';
 import { PASS_CARD_WORDS, passCardFileName } from '@/lib/pass-card';
 import { REQUEST_WORDS } from '@/lib/request-key';
+import { EVENT_CLOCK_COLUMNS, theDayIsOverAt } from '@/lib/event-clock';
+import { theDayFor } from '@/lib/event-clock.server';
+import { REPLIES_HAVE_CLOSED } from '@/lib/reply-window';
 import { eventWordsForEvent } from '../_lib/event-words';
 import { readRememberedRequest } from '@/lib/request-key.server';
 import { REQUEST_TICKET_ROUTE } from '@/lib/request-ticket';
@@ -38,6 +41,7 @@ type Props = {
  *   C · pending, reopened — "Waiting for the couple to confirm you": their name,
  *       their link, nothing private (no seat, no schedule, no announcements);
  *   E · declined — "Sorry, your request was not approved.";
+ *   · pending, after the day — "Replies have closed." · "Your request wasn't answered before the event.";
  *   D · accepted / linked — not drawn here: the same key goes through the redeem
  *       hop, which opens their invitation and "You're in!".
  *
@@ -52,7 +56,8 @@ export default async function RequestPage({ params, searchParams }: Props) {
   const { data: event, error } = await admin
     .from('events')
     .select(
-      `event_id, slug, display_name, event_date, event_date_precision, venue_name, ${INVITE_LOOK_COLUMNS}, ${INVITE_MARK_COLUMNS}`,
+      // + the clock's own columns (the LAST day, the venue's coordinates): "is the day over?" is asked of the one clock.
+      `event_id, slug, display_name, event_date_precision, venue_name, ${EVENT_CLOCK_COLUMNS}, ${INVITE_LOOK_COLUMNS}, ${INVITE_MARK_COLUMNS}`,
     )
     .ilike('slug', slug)
     .maybeSingle();
@@ -85,11 +90,12 @@ export default async function RequestPage({ params, searchParams }: Props) {
     event_date_precision: event.event_date_precision as string | null,
     venue_name: event.venue_name as string | null,
   });
+  const dayOver = theDayIsOverAt(theDayFor(event));
   const back = (
     <p className="text-center">
       <Link href={`/${home}`} className="button-secondary inline-flex min-h-[44px] w-full flex-col items-center justify-center">
         <span>{REQUEST_WORDS.back}</span>
-        {search.sent === '1' || key.state.kind === 'declined' ? null : (
+        {search.sent === '1' || key.state.kind === 'declined' || dayOver ? null : (
           <span className="text-xs font-normal opacity-70">{REQUEST_WORDS.backSub}</span>
         )}
       </Link>
@@ -114,6 +120,22 @@ export default async function RequestPage({ params, searchParams }: Props) {
     qrToken: key.qrToken,
     ownerSlug: await resolveEventOwnerSlug(admin, event.event_id as string),
   });
+
+  /* 🕯 AFTER THE DAY (guest walk round 3, 20 Dec 2026): a request nobody answered read "Waiting for the couple to
+     confirm you" for ever. Once The Day has closed (06:00 the morning after the LAST day, at the venue) replies have
+     closed (lead's ruling, 20 Dec) — the plate says so, and that the request was not answered. No "the moment you're
+     in" promise, no pending ticket to save. If the hosts do accept later, the same key still opens the invitation
+     (the redirect above). */
+  if (dayOver) {
+    return (
+      <DoorShell brand="foot" eyebrow={key.name} title={REPLIES_HAVE_CLOSED} sub={REQUEST_WORDS.unansweredAfterTheDay} meta={meta} skin={skin}>
+        <div data-request-state="unanswered" className="space-y-6">
+          <p className="text-sm text-ink/75">{REQUEST_WORDS.declinedThanks}</p>
+          {back}
+        </div>
+      </DoorShell>
+    );
+  }
 
   // B · just sent — their Digital ticket, "Request pending", and their link.
   if (search.sent === '1') {

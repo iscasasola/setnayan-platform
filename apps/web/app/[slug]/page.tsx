@@ -2215,6 +2215,8 @@ async function invitationBody({
   // never a mobile. Missing → THEIR OWN door (`/welcome`, frame F), never the
   // full reply. The unnamed case already left above (`unconfirmed_tba`), so the
   // name counts as given here. lib/plus-one-welcome.ts.
+  // 🕯 After the day replies have closed — nobody is held at a door for a meal
+  // already served (guest walk round 3, 20 Dec 2026).
   const isPlusOne = guestContext.guest.plus_one_of_guest_id !== null;
   if (
     isPlusOne &&
@@ -2229,7 +2231,7 @@ async function invitationBody({
         dietary_restrictions: guestContext.guest.dietary_restrictions,
       },
       resolveRsvpAsk(event.rsvp_ask_config),
-      gateLocked,
+      gateLocked || repliesNow.reason === 'after_the_day',
     ) === 'welcome'
   ) {
     redirect(`/${event.slug ?? slug}/welcome`);
@@ -2740,6 +2742,7 @@ async function invitationBody({
           replyChangeable={repliesNow.state === 'open'}
           keep={keepOnTicket ? keepNode : null}
           stubs={meStubStrip ? { strip: meStubStrip, href: `#${STUB_YOUR_STUBS_ID}` } : null}
+          dayOver={eventIsPast}
           mark={passBlockMark}
         />
       </div>

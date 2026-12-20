@@ -4837,6 +4837,9 @@ export async function SiteBody({
       /* 🕯 …and its line — the couple's words for "See you soon." and their look, on the hero row's canvas
          (`lib/closing-line.ts`, owner 2026-10-17). Draft-overlaid on the Maker's canvas like every cover word. */
       closingLine={heroCanvas.elements?.closing ?? null}
+      /* 🕯 After the day the default "See you soon." is not drawn (guest walk round 2, 20 Dec 2026) — the page's own
+         "is the day over" (`storyDayOver`: 06:00 the morning after the last day, at the venue). */
+      closingDayOver={storyDayOver}
       /* 🕯 The art kit's closing — the couple's OWN cover photo (`heroPhotoUrl`, signed for this event) or their mark.
          Drawn when the Closing's Accent is on (the oval), AND on a kit look whose Closing picked None (owner
          2026-10-17: None keeps "See you soon." and the band, without the oval — `KitClosing` draws no oval then). */

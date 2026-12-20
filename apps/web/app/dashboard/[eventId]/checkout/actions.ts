@@ -86,6 +86,7 @@ import { EVENT_ULTRA_SKU, type UltraUpgradeFrom } from '@/lib/event-ultra';
 import { siteOrigin } from '@/lib/site-origin';
 import { EVENT_SERVICES_INTENT, submitEventServicesOrder } from '@/lib/event-services-orders';
 import { routes } from '@/lib/routes';
+import { manilaTodayISO } from '@/lib/event-board';
 
 /**
  * Same reference-code shape as createOrder · 'SN' prefix + 8 uppercase hex.
@@ -1011,7 +1012,7 @@ export async function submitOrderAction(
       reference_number:
         referenceNumberClean ?? readReferenceToLog(phoneLogged.reference, referenceCode),
       screenshot_url: screenshotUrl,
-      paid_at: receiptPaidOnToLog(phoneLogged.paidOn) ?? new Date().toISOString().slice(0, 10),
+      paid_at: receiptPaidOnToLog(phoneLogged.paidOn) ?? manilaTodayISO(),
     },
   );
   if (idempotencyKey) {

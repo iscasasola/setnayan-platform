@@ -21,6 +21,7 @@ import { getGcashGate } from '@/lib/gcash-allowance.server';
 import { readReferenceToLog, receiptPaidOnToLog } from '@/lib/payment-receipt-read';
 import { paymentOverCeilingMessage, paymentWithinCeiling } from '@/lib/payment-ceiling';
 import { ON_PHONE_READER_NAME } from '@/lib/on-phone-reader';
+import { manilaTodayISO } from '@/lib/event-board';
 
 /**
  * The one proof submission, for every purchase.
@@ -296,7 +297,7 @@ export async function submitPaymentProof(formData: FormData): Promise<void> {
           // The date printed on the receipt when one was read AND plausible
           // (not in the future, not stale — `receiptPaidOnToLog`), else today.
           paid_at:
-            receiptPaidOnToLog(logged.paidOn) ?? new Date().toISOString().slice(0, 10),
+            receiptPaidOnToLog(logged.paidOn) ?? manilaTodayISO(),
           client_idempotency_key: idempotencyKey,
         },
       ),

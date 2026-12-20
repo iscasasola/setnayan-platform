@@ -22,6 +22,7 @@ import {
   nextVendorAiAddonExpiry,
 } from '@/lib/vendor-addon-pricing';
 import { revalidateShopPage } from '@/lib/shop-page-cache';
+import { manilaTodayISO } from '@/lib/event-board';
 
 /**
  * Vendor AI ("the AI Chatbot") add-on — buy/activate a 28-day cycle.
@@ -292,7 +293,7 @@ export async function activateVendorAiAddon(
         channel,
         reference_number: null,
         screenshot_url: null,
-        paid_at: new Date().toISOString().slice(0, 10),
+        paid_at: manilaTodayISO(),
       },
     ),
   );

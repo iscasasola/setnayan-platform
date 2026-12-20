@@ -39,6 +39,7 @@ import {
   resolveSeatDedicatedStanding,
 } from '@/lib/papic-guest-own-camera';
 import { isSafeNext } from '@/lib/safe-next';
+import { manilaTodayISO } from '@/lib/event-board';
 
 /**
  * GUESTS CAN BUY PAPIC — the I/O half (owner-locked 2026-07-29).
@@ -579,7 +580,7 @@ export async function submitPapicGuestPayment(formData: FormData) {
         channel,
         reference_number: referenceNumber,
         screenshot_url: screenshotRef!,
-        paid_at: new Date().toISOString().slice(0, 10),
+        paid_at: manilaTodayISO(),
       },
     ),
   );

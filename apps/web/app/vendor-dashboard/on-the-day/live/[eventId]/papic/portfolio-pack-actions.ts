@@ -27,6 +27,7 @@ import { priceCart } from '@/lib/shop-gift-cart';
 import { withinMaxPayment } from '@/lib/max-payment';
 import { getMaxPaymentPhp } from '@/lib/max-payment.server';
 import { formatPhp } from '@/lib/php';
+import { manilaTodayISO } from '@/lib/event-board';
 
 /**
  * 🛍 2026-11-04 — THE SHOP BUYS THE COUPLE'S PACKS (owner, "SIX OWNER ANSWERS" (4)). The form names a pack
@@ -256,7 +257,7 @@ export async function buyVendorPapicPortfolioPack(
         channel,
         reference_number: null,
         screenshot_url: null,
-        paid_at: new Date().toISOString().slice(0, 10),
+        paid_at: manilaTodayISO(),
       },
     ),
   );
@@ -370,7 +371,7 @@ async function mintShopGiftCart(
         channel,
         reference_number: null,
         screenshot_url: null,
-        paid_at: new Date().toISOString().slice(0, 10),
+        paid_at: manilaTodayISO(),
       },
     ),
   );

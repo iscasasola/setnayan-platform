@@ -55,6 +55,7 @@ import {
   MIN_CONTAINMENT_LENGTH,
 } from '@/lib/payment-reference-match';
 import { RECEIPT_FIELDS, type ReceiptFieldKey } from '@/lib/receipt-fields';
+import { manilaTodayISO } from '@/lib/event-board';
 
 /**
  * What we ask the model for. Transcription only — no judgement, no summarising,
@@ -602,7 +603,9 @@ export function receiptPaidOnToLog(
   const t = Date.parse(`${seenPaidOn}T00:00:00Z`);
   if (!Number.isFinite(t)) return null;
   const day = 86_400_000;
-  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  // 🗓 The window is measured from MANILA's day (20 Dec 2026): the UTC day is
+  // still yesterday until 8 a.m. here. The slack and the age are unchanged.
+  const today = Date.parse(`${manilaTodayISO(now)}T00:00:00Z`);
   if (t > today + day) return null;
   if (t < today - RECEIPT_DATE_MAX_AGE_DAYS * day) return null;
   return seenPaidOn;

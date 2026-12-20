@@ -20,6 +20,7 @@ import {
   fetchCountAddOnPricePhp,
   isCountAddOnKind,
 } from '@/lib/vendor-ultra-addons';
+import { manilaTodayISO } from '@/lib/event-board';
 
 /**
  * BUY ONE ULTRA ADD-ON — owner 2026-11-06, DECISION_LOG "ULTRA ADD-ON PRICES" (*"seat, branch + 990 / the rest is
@@ -137,7 +138,7 @@ export async function buyUltraAddOn(formData: FormData): Promise<void> {
         channel,
         reference_number: null,
         screenshot_url: null,
-        paid_at: new Date().toISOString().slice(0, 10),
+        paid_at: manilaTodayISO(),
       },
     ),
   );

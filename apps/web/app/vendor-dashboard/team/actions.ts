@@ -45,6 +45,7 @@ import {
 import { PLAN_PERIOD } from '@/lib/vendor-plan-change-words';
 import { revalidateShopPage } from '@/lib/shop-page-cache';
 import { MAIN_BRANCH_KEY, keyOfBranchId } from '@/lib/branch-copy';
+import { manilaTodayISO } from '@/lib/event-board';
 
 const ROLE_SET: ReadonlySet<string> = new Set(VENDOR_TEAM_ROLES);
 
@@ -595,7 +596,7 @@ export async function buyExtraSeat(formData: FormData) {
         channel,
         reference_number: null,
         screenshot_url: null,
-        paid_at: new Date().toISOString().slice(0, 10),
+        paid_at: manilaTodayISO(),
       },
     ),
   );

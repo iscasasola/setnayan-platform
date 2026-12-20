@@ -1,3 +1,4 @@
+import { MANILA_TZ } from '@/lib/manila-clock';
 import Link from 'next/link';
 import type { LoveStoryBlob } from '../../our-story/_components/story-fields';
 import { LoveStoryChaptersPanel } from '../../our-story/_components/love-story-chapters-panel';
@@ -114,7 +115,7 @@ export function SchedulePeekPanel({
         {eventDate ? (
           <div className="flex gap-2">
             <dt className="w-14 shrink-0 font-semibold text-ink/75">When</dt>
-            <dd>{new Date(eventDate).toLocaleDateString('en-PH', { dateStyle: 'long' })}</dd>
+            <dd>{new Date(eventDate).toLocaleDateString('en-PH', { dateStyle: 'long', timeZone: MANILA_TZ })}</dd>
           </div>
         ) : null}
         {venueName || venueAddress ? (
@@ -193,7 +194,7 @@ export function StdPanel({
           <dt className="w-24 shrink-0 font-semibold text-ink/75">Invitation day</dt>
           <dd>
             {launchDate
-              ? new Date(launchDate).toLocaleDateString('en-PH', { dateStyle: 'long' })
+              ? new Date(launchDate).toLocaleDateString('en-PH', { dateStyle: 'long', timeZone: MANILA_TZ })
               : 'Not scheduled yet'}
           </dd>
         </div>

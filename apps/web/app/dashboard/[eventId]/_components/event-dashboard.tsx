@@ -1,3 +1,4 @@
+import { MANILA_TZ } from '@/lib/manila-clock';
 import { papicCardHref } from '@/lib/papic-home-href';
 import Link from 'next/link';
 import type { DaysToGo } from '@/lib/countdown-target';
@@ -184,9 +185,18 @@ function serviceLabel(key: string | null): string {
 // Day-first, per the Warm Editorial handoff ("12 Dec 2026"; short form "12 Dec"
 // in chips and rails). en-PH orders this month-first ("Dec 12"), so the locale is
 // pinned to en-GB purely for ORDER — the month name is identical in both.
+// Two clocks, on purpose. A real instant (a meeting, a due date lifted by `fetchUpcomingItems`) is said on Manila's
+// clock. A schedule block's `start_at` is the VENUE'S WALL CLOCK inside a UTC column (see lib/schedule.ts), so it is
+// read back in UTC — naming Manila there would push every evening chapter onto the next day.
 const shortDate = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric',
   month: 'short',
+  timeZone: MANILA_TZ,
+});
+const shortWallDate = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'short',
+  timeZone: 'UTC',
 });
 
 /**
@@ -2096,7 +2106,7 @@ export async function EventDashboard({
                 className="mt-px flex-none rounded-md px-1.5 py-0.5 font-mono text-[9.5px] font-bold"
                 style={{ background: 'var(--sn-gold-100)', color: 'var(--sn-gold-800)' }}
               >
-                {shortDate.format(new Date(block.start_at))}
+                {shortWallDate.format(new Date(block.start_at))}
               </span>
               <span className="min-w-0 flex-1 line-clamp-2 font-semibold leading-snug text-ink">
                 {block.label}
@@ -3175,7 +3185,7 @@ export async function EventDashboard({
                         className="flex h-6 min-w-[24px] flex-none items-center justify-center rounded-full px-1 font-mono text-[10.5px] font-bold"
                         style={{ background: 'var(--sn-gold-100)', color: 'var(--sn-gold-800)' }}
                       >
-                        {shortDate.format(new Date(block.start_at))}
+                        {shortWallDate.format(new Date(block.start_at))}
                       </span>
                       <span className="min-w-0 flex-1 truncate font-semibold text-ink">
                         {block.label}

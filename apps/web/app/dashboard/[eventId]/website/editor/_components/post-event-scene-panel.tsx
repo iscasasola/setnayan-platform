@@ -38,6 +38,7 @@
  * is gone: the count on ✓ Apply says it. WHAT EACH CONTROL SAVES, AND WHEN, IS UNCHANGED.
  */
 
+import { manilaStamp } from '@/lib/manila-clock';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, PencilLine, RotateCcw } from 'lucide-react';
@@ -186,7 +187,7 @@ export function PostEventScenePanel({
 
   const statusLine =
     tile.status === 'auto' && writtenAt
-      ? ` · written ${new Date(writtenAt).toLocaleString('en-PH', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}`
+      ? ` · written ${manilaStamp(writtenAt)}`
       : tile.status === 'waiting'
         ? ' · fills itself after the day'
         : '';

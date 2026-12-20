@@ -28,6 +28,7 @@
  *
  * Lab: `FactSheetStandInCtx` answers the read and the writes from fixtures (`/dev/suppliers-lab?sheet=…`).
  */
+import { manilaDayKey } from '@/lib/manila-clock';
 import { CopyButton } from '@/app/_components/copy-button';
 import { eventDateMinFor } from '@/lib/event-date-floor';
 import { createPortal } from 'react-dom';
@@ -1106,6 +1107,5 @@ function listWords(names: readonly string[]): string {
 }
 
 function todayKey(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  return manilaDayKey();
 }

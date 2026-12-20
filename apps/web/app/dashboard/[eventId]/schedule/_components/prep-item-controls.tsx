@@ -23,6 +23,7 @@
 // receives these as leaf controls.
 // ============================================================================
 
+import { manilaDayKey } from '@/lib/manila-clock';
 import { useId, useState, useTransition, type ReactNode } from 'react';
 import { Plus, X } from 'lucide-react';
 import { SwipeToDelete } from '@/app/_components/swipe-to-delete';
@@ -79,14 +80,8 @@ export function AddPreparationItem({ eventId, door = 'button', hidden = false }:
     });
   }
 
-  // Default the date to today (local) for a sensible starting point.
-  const today = (() => {
-    const d = new Date();
-    const yyyy = d.getFullYear();
-    const mm = String(d.getMonth() + 1).padStart(2, '0');
-    const dd = String(d.getDate()).padStart(2, '0');
-    return `${yyyy}-${mm}-${dd}`;
-  })();
+  // Default the date to today (Manila's) for a sensible starting point.
+  const today = manilaDayKey();
 
   return (
     <>

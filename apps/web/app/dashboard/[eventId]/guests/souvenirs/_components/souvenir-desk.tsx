@@ -1,5 +1,6 @@
 'use client';
 
+import { manilaTime } from '@/lib/manila-clock';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Camera, CameraOff, Check, Gift, Search, Undo2 } from 'lucide-react';
 import { arrivalsAmongComing, parseGuestQrPayload, guestInitials } from '@/lib/checkin';
@@ -30,11 +31,7 @@ export type DeskGuest = {
 export type DeskClaim = { guestId: string; claimedAt: string };
 
 function timeLabel(iso: string): string {
-  try {
-    return new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  } catch {
-    return '';
-  }
+  return manilaTime(iso);
 }
 
 export function SouvenirDesk({

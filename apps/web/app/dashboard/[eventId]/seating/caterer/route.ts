@@ -1,3 +1,4 @@
+import { MANILA_TZ } from '@/lib/manila-clock';
 import { bytesStream } from '@/lib/stream-file';
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
@@ -155,7 +156,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
     const dateLabel = (() => {
       if (!event.event_date) return null;
       const d = new Date(event.event_date as string);
-      return Number.isNaN(d.getTime()) ? null : d.toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' });
+      return Number.isNaN(d.getTime()) ? null : d.toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric', timeZone: MANILA_TZ });
     })();
     const docs = layoutReport({
       piece: 'caterer-report',
@@ -289,7 +290,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
     const d = new Date(event.event_date as string);
     return Number.isNaN(d.getTime())
       ? ''
-      : d.toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' });
+      : d.toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric', timeZone: MANILA_TZ });
   })();
 
   const html = `<!doctype html>

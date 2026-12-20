@@ -21,6 +21,7 @@
  * never composited into the render.
  */
 
+import { MANILA_TZ } from '@/lib/manila-clock';
 import { useMemo, useRef, useState, useTransition } from 'react';
 import {
   RECEPTION_PARTS,
@@ -66,7 +67,7 @@ function offOption(part: PartId, attr: string): string | null {
 /** "Agreed with Sampaguita Studio on 12 Sep 2026 — frozen": WHO and WHEN, never a control that just stops responding. */
 function agreedLine(a: { vendorName: string | null; agreedAt: string | null }): string {
   const t = a.agreedAt ? Date.parse(a.agreedAt) : Number.NaN;
-  const on = Number.isNaN(t) ? null : new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  const on = Number.isNaN(t) ? null : new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: MANILA_TZ });
   return `Agreed${a.vendorName ? ` with ${a.vendorName}` : ''}${on ? ` on ${on}` : ''} — frozen`;
 }
 

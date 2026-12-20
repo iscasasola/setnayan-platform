@@ -1,3 +1,4 @@
+import { manilaStamp } from '@/lib/manila-clock';
 import { guestsViewHref } from '@/lib/guests-views';
 import Link from 'next/link';
 import { studioHubHref } from '@/lib/studio-hub';
@@ -828,7 +829,7 @@ const buildMoodBoard = cache(async (eventId: string, inMaker: boolean) => {
     saveAction: saveRolePalette,
   };
   const lastSaved = event.mood_board_updated_at ? (
-    <p className="text-xs text-ink/70">Last saved {new Date(event.mood_board_updated_at).toLocaleString()}</p>
+    <p className="text-xs text-ink/70">Last saved {manilaStamp(event.mood_board_updated_at)}</p>
   ) : null;
   /* Overall Theme — the card that opens the canvas — and the theme gallery
      under it. The wrapper is a client boundary so a feeling+setting READ OUT OF

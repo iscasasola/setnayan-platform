@@ -8,6 +8,7 @@
 // manual reload. Same canonical fix as wizard-actions.ts (PR #514) — see
 // CLAUDE.md 2026-05-24 "Fix: chrome monogram (+ layout-cached fields) stay
 // stale after wizard save".
+import { MANILA_TZ } from '@/lib/manila-clock';
 import { agree } from '@/lib/client-words';
 import { candidatesOnOrAfterFirstEventDay } from '@/lib/event-date-floor';
 import { FINDABLE_SHOP_GATE } from '@/lib/findable-shop';
@@ -4702,6 +4703,7 @@ export async function cancelBookingAsHost(
           month: 'long',
           day: 'numeric',
           year: 'numeric',
+          timeZone: MANILA_TZ,
         });
       } catch {
         return null;

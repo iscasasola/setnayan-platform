@@ -1,3 +1,4 @@
+import { MANILA_TZ } from '@/lib/manila-clock';
 import { NextResponse } from 'next/server';
 import { renderStyledUrlQrPng, renderStyledUrlQrSvg } from '@/lib/qr';
 import { QR_LOOK_COLUMNS, resolveEventQrLook } from '@/lib/qr-look.server';
@@ -328,7 +329,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
   const dateLabelEarly = (() => {
     if (!event.event_date) return null;
     const d = new Date(event.event_date as string);
-    return Number.isNaN(d.getTime()) ? null : d.toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' });
+    return Number.isNaN(d.getTime()) ? null : d.toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric', timeZone: MANILA_TZ });
   })();
 
   // ── THE FILE (owner 2026-09-25, "PRINTS & TICKETS HOLDS EVERY PRINT": every
@@ -438,7 +439,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
     const d = new Date(event.event_date as string);
     return Number.isNaN(d.getTime())
       ? ''
-      : d.toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' });
+      : d.toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric', timeZone: MANILA_TZ });
   })();
   const totalSeated = placeCards.length;
 

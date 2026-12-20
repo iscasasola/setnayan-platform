@@ -1,5 +1,6 @@
 'use client';
 
+import { manilaTime } from '@/lib/manila-clock';
 import { useRef, useState, useTransition } from 'react';
 import { Mail, Megaphone, Send } from 'lucide-react';
 import {
@@ -35,10 +36,7 @@ const SENDER_LABEL: Record<BroadcastSenderRole, string> = {
 };
 
 function formatTime(iso: string): string {
-  return new Date(iso).toLocaleTimeString(undefined, {
-    hour: 'numeric',
-    minute: '2-digit',
-  });
+  return manilaTime(iso);
 }
 
 export function CoordinatorBroadcastCard({

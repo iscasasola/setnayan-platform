@@ -1,5 +1,6 @@
 'use client';
 
+import { manilaTime } from '@/lib/manila-clock';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Camera,
@@ -62,11 +63,7 @@ const SIDE_LABELS: Record<GuestSide, string> = {
 };
 
 function timeLabel(iso: string): string {
-  try {
-    return new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  } catch {
-    return '';
-  }
+  return manilaTime(iso);
 }
 
 export function CheckinDesk({

@@ -1,5 +1,6 @@
 'use client';
 
+import { manilaStamp } from '@/lib/manila-clock';
 import { EVENT_HUB_PLAN_NAME, EVENT_HUB_PLAN_WORD } from '@/lib/event-plans';
 import type { EventMediaPlan } from '@/lib/event-plans';
 import { MERGE_BASE_FIELD } from '@/lib/merge-base-field';
@@ -2627,7 +2628,7 @@ export function MakerWork({
                 </InfoTip>
               ) : (
                 <InfoTip className="min-w-0 max-w-full"
-                  label={`Auto · written ${new Date(navigator.postEvent.generatedAt).toLocaleString('en-PH', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}`}
+                  label={`Auto · written ${manilaStamp(navigator.postEvent.generatedAt)}`}
                   align="start"
                 >
                   After your day, the Event Hub Maker wrote every scene below from what happened — nothing was typed.

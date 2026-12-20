@@ -26,6 +26,7 @@ import { logQueryError } from '@/lib/supabase/error-detect';
 import { QUOTE_NOTICES } from './_components/quote-notices';
 import { StayForm } from '@/app/_components/stay-form';
 import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
+import { MANILA_TZ } from '@/lib/manila-clock';
 
 export const metadata = { title: 'Quotes · Supplier' };
 
@@ -73,6 +74,7 @@ function fmtDate(iso: string | null): string {
     month: 'short',
     day: 'numeric',
     year: 'numeric',
+    timeZone: MANILA_TZ,
   });
 }
 

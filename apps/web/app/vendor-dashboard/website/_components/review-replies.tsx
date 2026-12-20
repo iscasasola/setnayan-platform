@@ -14,6 +14,7 @@ import { FlagReasonPick } from './flag-reason-pick';
 import { GUEST_REVIEW_REPLY_MAX, type GuestReviewRow, type GuestReviewsRead } from '@/lib/guest-reviews';
 import { GuestAtEventPill, ReviewGroupHead } from '@/app/v/[slug]/_components/review-groups';
 import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
+import { MANILA_TZ } from '@/lib/manila-clock';
 
 /**
  * 💬 REPLY TO A REVIEW, IN PLACE — Shop › Page › Reviews and stories (owner 2026-11-06, verbatim: *"Use fable to decide.
@@ -125,7 +126,7 @@ function GuestReplies({ read, vendorName }: { read: GuestReviewsRead; vendorName
 }
 
 function VendorGuestReviewCard({ row, vendorName }: { row: GuestReviewRow; vendorName: string }) {
-  const dateLabel = new Date(row.created_at).toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: 'numeric' });
+  const dateLabel = new Date(row.created_at).toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: 'numeric', timeZone: MANILA_TZ });
   return (
     <article className="space-y-2" data-guest-review-card={row.vendor_reply ? 'replied' : 'waiting'}>
       <header className="flex flex-wrap items-center justify-between gap-2">
@@ -179,7 +180,7 @@ function VendorGuestReviewCard({ row, vendorName }: { row: GuestReviewRow; vendo
 
 function VendorReviewCard({ review, vendorName }: { review: ReviewWithCouple; vendorName: string }) {
   const author = review.couple_display_name && review.couple_display_name.trim().length > 0 ? review.couple_display_name : 'Verified couple';
-  const dateLabel = new Date(review.created_at).toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: 'numeric' });
+  const dateLabel = new Date(review.created_at).toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: 'numeric', timeZone: MANILA_TZ });
   return (
     <article className="space-y-2" data-review-card={review.vendor_reply ? 'replied' : 'waiting'}>
       <header className="flex flex-wrap items-center justify-between gap-2">
@@ -217,7 +218,7 @@ function VendorReviewCard({ review, vendorName }: { review: ReviewWithCouple; ve
  */
 function ExistingReplySection({ review, vendorName }: { review: ReviewWithCouple; vendorName: string }) {
   const repliedAt = review.vendor_reply_at
-    ? new Date(review.vendor_reply_at).toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: 'numeric' })
+    ? new Date(review.vendor_reply_at).toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: 'numeric', timeZone: MANILA_TZ })
     : null;
   return (
     <div className="rounded-md border-l-4 border-terracotta/40 bg-terracotta/[0.06] p-3 pl-4" data-review-reply="posted">

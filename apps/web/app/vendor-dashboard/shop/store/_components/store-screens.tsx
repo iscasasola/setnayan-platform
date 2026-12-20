@@ -311,13 +311,15 @@ function StoreHeroes({ tools }: { tools: readonly StoreToolRow[] }) {
 /** One shelf on the front: its tiles in one sideways row, "See all N" to its page. */
 function FrontShelf({ shelf, d, tools, count }: { shelf: ToolkitShelf; d: StoreData; tools: readonly StoreToolRow[]; count: number }) {
   if (isWidgetShelf(shelf)) {
+    // 🫙 A widget shelf whose every widget is a plan one (those sit under "With a plan") has no tile here: it is not
+    // drawn — an empty row under "See all 0" read as a broken shelf (supplier walk round 3, 20 Dec 2026).
+    const tiles = tools.filter((r) => r.tool.shelves.includes(shelf));
+    if (tiles.length === 0) return null;
     return (
       <StoreShelfRow title={SHELF_TITLE[shelf]} count={count} href={routes.vendorDashboard.shop.store.shelf(shelf)} data={shelf}>
-        {tools
-          .filter((r) => r.tool.shelves.includes(shelf))
-          .map((r) => (
-            <StoreToolTile key={r.tool.key} row={r} />
-          ))}
+        {tiles.map((r) => (
+          <StoreToolTile key={r.tool.key} row={r} />
+        ))}
       </StoreShelfRow>
     );
   }

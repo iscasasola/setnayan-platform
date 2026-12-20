@@ -45,6 +45,7 @@ import {
   type DayRequestRow,
 } from '@/lib/day-requests';
 import { getDayRequestsView, submitDayRequest, submitVendorStatusPreset } from '../actions';
+import { manilaTime } from '@/lib/manila-clock';
 
 /** Who reads a post — the sheet's one line, and the help answer's. */
 export const POST_AN_UPDATE_READERS = 'The couple sees it on their phone on the day. Need help also goes to their coordinator.';
@@ -63,7 +64,7 @@ const LOAD_RETRY_MS = 4_000;
 function timeOf(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  return manilaTime(d);
 }
 
 export function VendorStatusUpdates({

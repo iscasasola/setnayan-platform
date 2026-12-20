@@ -106,6 +106,18 @@ export function deriveDayOfClock(
   return { mode: 'tband', minutesElapsed };
 }
 
+/**
+ * "~4.5h left in the couple’s program" · "~20m left…" under an hour · null when under a minute is left (or unknown).
+ * Never "~0h left" (supplier walk round 3, 20 Dec 2026: the floor clock said "~0h left" with the last block still to
+ * come — a number that reads as "over").
+ */
+export function programLeftWords(hoursLeft: number | null): string | null {
+  if (hoursLeft == null || !Number.isFinite(hoursLeft)) return null;
+  if (hoursLeft >= 1) return `~${hoursLeft}h left in the couple’s program`;
+  const minutes = Math.round(hoursLeft * 60);
+  return minutes >= 1 ? `~${minutes}m left in the couple’s program` : null;
+}
+
 /** "2h 15m" / "45m" / "0m" — a compact H/M label from a minute count. */
 export function formatDuration(totalMinutes: number): string {
   const m = Math.max(0, Math.round(totalMinutes));

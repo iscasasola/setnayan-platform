@@ -38,6 +38,7 @@ import {
 } from '@/app/dashboard/[eventId]/schedule/_components/schedule-sheet';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { formatRecordedAt } from '@/lib/recorded-at';
+import { manilaDayKey } from '@/lib/manila-clock';
 
 export type VendorPrepItem = {
   itemId: string;
@@ -54,12 +55,9 @@ function formatPhpShort(php: number): string {
   return `₱${Math.round(php).toLocaleString('en-PH')}`;
 }
 
+/** Today, on Manila's calendar — not the phone's (a supplier abroad would default to yesterday). */
 function todayLocal(): string {
-  const d = new Date();
-  const yyyy = d.getFullYear();
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  return `${yyyy}-${mm}-${dd}`;
+  return manilaDayKey();
 }
 
 function formatDateShort(date: string): string {

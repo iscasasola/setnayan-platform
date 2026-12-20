@@ -25,6 +25,7 @@ import { ActionButton, actionButtonClass } from '@/components/action-button';
 import { InfoTip } from '@/app/_components/info-tip';
 import { NOT_THROUGH, notThroughWith } from '@/lib/not-through';
 import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
+import { manilaStamp } from '@/lib/manila-clock';
 
 /**
  * Vendor "Connect Instagram" card. Three states:
@@ -122,7 +123,7 @@ function Connected({
   const [syncing, startSync] = useTransition();
   const [syncFailed, setSyncFailed] = useState(false);
   const lastSynced = connection.lastSyncedAt
-    ? new Date(connection.lastSyncedAt).toLocaleString()
+    ? manilaStamp(connection.lastSyncedAt)
     : null;
 
   return (

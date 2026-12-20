@@ -57,7 +57,7 @@ test('G1 · "is the day over?" is asked of The Day’s own closing instant, at t
 test('G1 · the seat pass hides "See you soon." once the day has closed — and only then', () => {
   const frame = (dayOver: boolean) =>
     renderToStaticMarkup(
-      React.createElement(SeatFrame, { slug: 'ana-and-miguel', backHref: '/ana-and-miguel', who: 'For Ana', roomFooter: null, names: 'Ana & Miguel', dayOver, children: null }),
+      React.createElement(SeatFrame, { slug: 'ana-and-miguel', backHref: '/ana-and-miguel', who: 'For Ana', roomFooter: null, names: 'Ana & Miguel', dayOver } as React.ComponentProps<typeof SeatFrame>, null),
     );
   assert.match(frame(false), /See you soon\./);
   assert.doesNotMatch(frame(true), /See you soon/);

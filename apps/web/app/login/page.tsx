@@ -87,7 +87,7 @@ export default async function LoginPage({
   // page, carrying the one mark that rule never sends back (lib/app-login-first.ts).
   // Held by the-app-login-has-no-dead-close.test.ts, which runs that rule.
   //
-  // 🚪 A GUEST'S ✕ GOES BACK TO THEIR EVENT (2026-11-05). "Lost QR? Login" on an
+  // 🚪 A GUEST'S ✕ GOES BACK TO THEIR EVENT (2026-11-05). "Lost your QR? Sign in" on an
   // Event Hub opens this card with `next` = that event; closing it sent the
   // guest to the marketing front page, away from the invitation they were
   // holding. `forGuest` is true only when `next` (already `safeNext`-checked, so

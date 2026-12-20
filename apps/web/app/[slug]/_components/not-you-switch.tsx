@@ -25,8 +25,8 @@ export const SWITCH_ACCOUNT_WORDS = 'Switch account';
  *
  * 🚪 …AND FOR A SIGNED-IN GUEST ON THIS LIST, "NOT MARIA? SWITCH ACCOUNT" (owner 2026-11-03, DECISION_LOG "THE GUEST
  * DOOR IS ONE BUTTON"): their invitation shows straight away (the server answered with their seat), and under the
- * cover's button one small line opens THE SAME three choices as the signed-out door — Scan QR · Upload QR · Lost QR?
- * Login (`DoorChoices`). `account` draws that line; nothing is signed out by drawing or opening it. A `<details>`,
+ * cover's button one small line opens THE SAME three choices as the signed-out door — Scan QR · Upload QR · Lost your QR?
+ * Sign in (`DoorChoices`). `account` draws that line; nothing is signed out by drawing or opening it. A `<details>`,
  * so it opens with no script.
  */
 export function NotYouSwitch({

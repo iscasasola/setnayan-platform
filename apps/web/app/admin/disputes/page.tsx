@@ -456,7 +456,9 @@ function StatsBanner({
   truncated: boolean;
   scanLimit: number;
 }) {
-  const quarterLabel = `Q${Math.floor(quarterStart.getMonth() / 3) + 1} ${quarterStart.getFullYear()}`;
+  // The quarter is Manila's (see `currentQuarterStart`): read its month and year on the Manila calendar too.
+  const quarterDay = new Date(quarterStart.getTime() + MANILA_OFFSET_MS);
+  const quarterLabel = `Q${Math.floor(quarterDay.getUTCMonth() / 3) + 1} ${quarterDay.getUTCFullYear()}`;
   const measured = stats.open !== null;
   return (
     <section
@@ -752,7 +754,7 @@ function PolicyEvidence({ ack }: { ack: PolicyAcknowledgement }) {
     const d = new Date(ack.acknowledgedAt);
     return Number.isNaN(d.getTime())
       ? ack.acknowledgedAt
-      : d.toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: 'numeric' });
+      : d.toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'Asia/Manila' });
   })();
   const amountLabel =
     p?.downpayment_amount_php != null
@@ -859,7 +861,7 @@ function fmtPhDate(iso: string | null): string {
   const d = new Date(iso);
   return Number.isNaN(d.getTime())
     ? iso
-    : d.toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: 'numeric' });
+    : d.toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'Asia/Manila' });
 }
 
 // ── Helpers ────────────────────────────────────────────────────────────────
@@ -904,8 +906,16 @@ function truncate(text: string, max: number): string {
   return (lastSpace > max - 20 ? slice.slice(0, lastSpace) : slice) + '…';
 }
 
+const MANILA_OFFSET_MS = 8 * 3_600_000;
+
+/**
+ * 🗓 The first instant of the current quarter ON THE MANILA CALENDAR (walk 20 Dec 2026). It used the server's own
+ * clock, which is UTC: for the first eight hours of a new quarter in Manila the desk still counted — and named — the
+ * old one. Manila has no daylight saving, so the fixed +8 h is exact.
+ */
 function currentQuarterStart(now = new Date()): Date {
-  const month = now.getMonth();
+  const manila = new Date(now.getTime() + MANILA_OFFSET_MS);
+  const month = manila.getUTCMonth();
   const quarterStartMonth = month - (month % 3);
-  return new Date(now.getFullYear(), quarterStartMonth, 1, 0, 0, 0, 0);
+  return new Date(Date.UTC(manila.getUTCFullYear(), quarterStartMonth, 1) - MANILA_OFFSET_MS);
 }

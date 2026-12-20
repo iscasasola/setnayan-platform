@@ -36,6 +36,7 @@ import { WorkingNoteSwipe } from './working-note-swipe';
 
 function fmtDate(iso: string): string {
   return new Date(iso).toLocaleDateString('en-PH', {
+    timeZone: 'Asia/Manila',
     month: 'short',
     day: 'numeric',
     year: 'numeric',

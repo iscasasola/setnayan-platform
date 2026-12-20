@@ -63,6 +63,7 @@ function formatPhp(centavos: number): string {
 function formatRelative(iso: string | null): string | null {
   if (!iso) return null;
   return new Date(iso).toLocaleString('en-PH', {
+    timeZone: 'Asia/Manila',
     month: 'short',
     day: 'numeric',
     hour: 'numeric',

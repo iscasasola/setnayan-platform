@@ -1,5 +1,6 @@
 'use server';
 
+import { manilaTodayISO } from '@/lib/event-board';
 import { eventDatesFloorRefusal } from '@/lib/event-date-floor';
 import { eventDateFloorExempt } from '@/lib/event-date-floor.server';
 import { redirect } from 'next/navigation';
@@ -302,7 +303,7 @@ export async function createWeddingEvent(formData: FormData) {
           locationAreasRaw: formData.getAll('location_area'),
         },
         await getBudgetBands(),
-        { today: new Date().toISOString().slice(0, 10), resolveArea: resolvePick },
+        { today: manilaTodayISO(), resolveArea: resolvePick },
       );
 
   // 💍 No event before December 19, 2026 (owner 2026-11-01, lib/event-date-floor.ts): every

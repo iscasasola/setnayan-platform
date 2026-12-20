@@ -10,6 +10,7 @@ import { ReadRefusedNotice } from '../_components/read-refused-notice';
 import { getLocale, makeT } from '@/lib/i18n';
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { formatLongTimestamp } from '@/lib/format-date';
+import { daysUntilEventDay, manilaTodayISO } from '@/lib/event-board';
 
 export const dynamic = 'force-dynamic';
 
@@ -125,11 +126,8 @@ function formatDayKey(iso: string | null | undefined): string {
   if (!iso) return 'Earlier';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return 'Earlier';
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const at = new Date(d);
-  at.setHours(0, 0, 0, 0);
-  const diffDays = Math.round((today.getTime() - at.getTime()) / 86_400_000);
+  // 🕗 "Today" is Manila's day, never the server's (UTC): both sides are Manila day strings, counted by one clock.
+  const diffDays = daysUntilEventDay(manilaTodayISO(), manilaTodayISO(d)) ?? 0;
   if (diffDays === 0) return 'Today';
   if (diffDays === 1) return 'Yesterday';
   if (diffDays < 7) return `${diffDays} days ago`;

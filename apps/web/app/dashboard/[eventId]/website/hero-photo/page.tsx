@@ -154,6 +154,7 @@ export default async function HeroPhotoEditorPage({
               {new Date(
                 event.landing_page_hero_image_uploaded_at,
               ).toLocaleDateString('en-PH', {
+                timeZone: 'Asia/Manila',
                 year: 'numeric',
                 month: 'long',
                 day: 'numeric',

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { venueNotPostedWords } from './venue-not-posted';
+import { EVENT_CLOCK_COLUMNS } from '@/lib/event-clock';
 
 const day = new Date('2026-12-12T04:00:00Z'); // noon in Manila on the 12th
 
@@ -20,6 +21,7 @@ test('L2: before the day the plate promises the day; on and after it, it says th
 test('L2: the venue page draws the plate from this one reader and reads the precision it needs', () => {
   const page = readFileSync(join(__dirname, '../page.tsx'), 'utf8');
   assert.match(page, /venueNotPostedWords\(eventRow\.event_date, eventRow\.event_date_precision, new Date\(\), theDayIsOverAt\(theDayFor\(eventRow\)\)\)/);
-  assert.match(page, /event_date, event_date_precision, slug/);
+  assert.match(page, /event_date_precision, slug, landing_page_visibility, \$\{EVENT_CLOCK_COLUMNS\}/);
+  assert.match(EVENT_CLOCK_COLUMNS, /^event_date, event_end_date,/);
   assert.doesNotMatch(page, />The 3D room opens on the day</);
 });

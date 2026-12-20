@@ -18,7 +18,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { theDayIsOverAt } from './event-clock';
+import { EVENT_CLOCK_COLUMNS, theDayIsOverAt } from './event-clock';
 import { theDayWindow } from './day-of-mode';
 import { REPLIES_HAVE_CLOSED } from './reply-window';
 import { joinDoorRefusalMessages } from './join-door-refusal-copy';
@@ -52,7 +52,9 @@ test('H1 · "after the day" is the LAST day’s morning after, at the venue — 
   // The page asks exactly that clock, with the last day and the venue's coordinates on its one event read.
   const page = read('app/[slug]/venue/page.tsx');
   assert.match(page, /venueNotPostedWords\(eventRow\.event_date, eventRow\.event_date_precision, new Date\(\), theDayIsOverAt\(theDayFor\(eventRow\)\)\)/);
-  assert.match(page, /landing_page_visibility, event_end_date, venue_latitude, venue_longitude'/);
+  assert.match(page, /landing_page_visibility, \$\{EVENT_CLOCK_COLUMNS\}`\)/);
+  assert.match(EVENT_CLOCK_COLUMNS, /event_end_date/);
+  assert.match(EVENT_CLOCK_COLUMNS, /venue_latitude, venue_longitude/);
 });
 
 test('H2 · the Hub’s foot drops the default "See you soon." after the day; the couple’s own words and the Maker keep theirs', () => {

@@ -5,7 +5,7 @@
  *
  *   (1) signed out, the first screen shows ONE button — "Open your invitation" — and nothing else: no subtitle, no
  *       second primary, no separate Sign in;
- *   (2) pressed, exactly three choices, in order: Scan QR · Upload QR · Lost QR? Login;
+ *   (2) pressed, exactly three choices, in order: Scan QR · Upload QR · Lost your QR? Sign in;
  *   (3) a signed-in guest on this list meets no door: "Not [first name]? Switch account" opens the same three, and
  *       only for the account's OWN seat;
  *   (4) the live scan is the shared camera half (`lib/use-live-qr-scan.ts`) — never a second copy — and a scanned
@@ -56,13 +56,13 @@ test('(1) signed out: ONE button, "Open your invitation", with no subtitle — t
   }
 });
 
-test('(2) pressed: exactly three choices, in order — Scan QR · Upload QR · Lost QR? Login', () => {
+test('(2) pressed: exactly three choices, in order — Scan QR · Upload QR · Lost your QR? Sign in', () => {
   const html = strangerDoor({ inFoot: true });
   const inside = html.slice(html.indexOf('</summary>'));
   assert.deepEqual(pressables(inside), [DOOR_CHOICE.scan, DOOR_CHOICE.upload, DOOR_CHOICE.login]);
-  assert.deepEqual(DOOR_CHOICE, { scan: 'Scan QR', upload: 'Upload QR', login: 'Lost QR? Login' });
+  assert.deepEqual(DOOR_CHOICE, { scan: 'Scan QR', upload: 'Upload QR', login: 'Lost your QR? Sign in' });
   assert.match(inside, /<input type="file" accept="image\/\*"/, 'Upload QR does not open the phone’s picker');
-  assert.match(inside, /href="\/login\?next=%2Fmaria-and-jose"[^>]*>Lost QR\? Login</, 'Lost QR? Login does not come back to this event');
+  assert.match(inside, /href="\/login\?next=%2Fmaria-and-jose"[^>]*>Lost your QR\? Sign in</, 'Lost your QR? Sign in does not come back to this event');
   // A list-only event keeps its one line UNDER the door — words, not a fourth choice.
   const listOnly = strangerDoor({ mayAskToJoin: false });
   assert.equal(pressables(listOnly.slice(listOnly.indexOf('</summary>'))).length, 3);

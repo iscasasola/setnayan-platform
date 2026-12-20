@@ -1,5 +1,6 @@
 'use client';
 
+import { manilaDayKey } from '@/lib/manila-clock';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { CalendarPlus, Check, MessageSquare, Trash2, Undo2, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
@@ -901,6 +902,5 @@ export function ChapterDeleteWords({
 }
 
 function todayDay(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  return manilaDayKey();
 }

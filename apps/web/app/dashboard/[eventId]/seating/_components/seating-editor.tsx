@@ -1,5 +1,6 @@
 'use client';
 
+import { manilaDayKey, manilaStamp, manilaTime } from '@/lib/manila-clock';
 import { seatPlacedShort, type SeatPlacedBy } from '@/lib/seat-why';
 import { plusOneMark, plusOneSeatIndexes } from '@/lib/plus-one-of';
 import { boothCardFromRow, boothHasSupplier } from '@/lib/booth-card-from-row';
@@ -7443,9 +7444,7 @@ export function SeatingEditor({
     }
     setDirty(new Set());
     setFloorDirty(false);
-    setSavedAt(
-      new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }),
-    );
+    setSavedAt(manilaTime(new Date()));
   };
   const saveLayout = () => {
     if (!canEdit) return;
@@ -7772,9 +7771,7 @@ export function SeatingEditor({
     const draft = parseSeatDraft(raw, eventId);
     if (!draft) return;
     const kept = new Date(draft.keptAt);
-    const when = kept.toDateString() === new Date().toDateString()
-      ? kept.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
-      : kept.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+    const when = manilaDayKey(kept) === manilaDayKey() ? manilaTime(kept) : manilaStamp(kept);
     if (draftOutcome(draft, savedSeatsStamp(guestsSaved, tablesSaved)) === 'restore') {
       setWaiting(draft.changes);
       setDoneSay({ text: draftLine(draft.changes.length, when, 'restore', formatCount), onUndo: () => setAskDiscard(true), actionLabel: 'Discard', lasting: true, onDismiss: () => setDoneSay(null) });

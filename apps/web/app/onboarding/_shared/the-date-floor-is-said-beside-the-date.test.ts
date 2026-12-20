@@ -16,6 +16,7 @@ import assert from 'node:assert/strict';
 import React from 'react';
 import { EVENT_DATE_FLOOR_MESSAGE } from '@/lib/event-date-floor';
 import { needRows, needsForPreset } from '@/lib/event-needs';
+import { manilaToday } from '@/lib/std-views';
 
 (globalThis as unknown as { React: unknown }).React = React;
 
@@ -66,6 +67,8 @@ test('the founders’ account may pick any date — nothing is said', async () =
    that date, so every PR's CI went red for that one day. It now says what the off floor means: the picker starts today. */
 test('the picker starts today for a normal account (the December 19 floor is off)', async () => {
   const html = await render('', false);
-  const today = new Date().toISOString().slice(0, 10);
+  // 20 Dec 2026 (couple walk, round 2): the step's "today" is Manila's (`manilaToday`, needs-step.tsx), so from
+  // 4 p.m. UTC to midnight it is already tomorrow there — the UTC day made every CI run in those hours red.
+  const today = manilaToday();
   assert.match(html, new RegExp(`min="${today}"`));
 });

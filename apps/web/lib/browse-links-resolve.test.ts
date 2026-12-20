@@ -36,57 +36,21 @@
  * ⚠ It STRIPS COMMENTS FIRST. Eight of the nine surviving `folder=reception` /
  * `folder=ceremony` occurrences in this repo are stale PROSE describing the old
  * model. A raw-source match reports the defect it just fixed.
+ *
+ * 20 Dec 2026 (couple walk, round 2): the seven Wedding Essentials themselves (`lib/wedding-essentials.ts`) were
+ * dead code — nothing drew them — and one pointed at `/dashboard/{event}/settings`, a page that does not exist.
+ * The list is deleted, and with it the three tests that read it. The source sweep below is what stays; the owner's
+ * 27 Aug 2026 officiant ruling ("under their church") is held by the catalogue itself — officiant services are
+ * marketplace-hidden — and `lib/the-hosts-clock-is-manilas.test.ts` keeps the list from coming back.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { WEDDING_ESSENTIALS } from './wedding-essentials';
-import { WEDDING_FOLDER_SLUG, WEDDING_TILE_SLUG } from './taxonomy';
+import { WEDDING_FOLDER_SLUG } from './taxonomy';
 
 const FOLDER_SLUGS = new Set<string>(Object.values(WEDDING_FOLDER_SLUG));
-const TILE_SLUGS = new Set<string>(Object.values(WEDDING_TILE_SLUG));
-
-/** Query params off an in-app href, without needing a base URL. */
-function paramsOf(href: string): URLSearchParams {
-  const q = href.indexOf('?');
-  if (q === -1) return new URLSearchParams();
-  const hash = href.indexOf('#');
-  return new URLSearchParams(href.slice(q + 1, hash === -1 ? undefined : hash));
-}
-
-test('META: there are essentials to check, and some of them do carry a scope', () => {
-  // Without this floor a refactor that empties the list, or renames the param,
-  // turns every assertion below into a pass over nothing.
-  assert.ok(WEDDING_ESSENTIALS.length >= 7, `expected the 7 essentials, got ${WEDDING_ESSENTIALS.length}`);
-  const scoped = WEDDING_ESSENTIALS.filter((e) => paramsOf(e.primaryHref('E1')).has('folder'));
-  assert.ok(scoped.length >= 3, `expected at least 3 folder-scoped essentials, got ${scoped.length}`);
-});
-
-test('every essential button points somewhere that exists', () => {
-  const broken: string[] = [];
-  for (const e of WEDDING_ESSENTIALS) {
-    const href = e.primaryHref('E1');
-    assert.ok(href.startsWith('/'), `${e.id}: "${href}" is not an in-app path`);
-    const p = paramsOf(href);
-    const folder = p.get('folder');
-    if (folder !== null && !FOLDER_SLUGS.has(folder)) {
-      broken.push(`${e.id} → "${e.primaryCtaLabel}" → ${href}   (folder "${folder}" does not exist)`);
-    }
-    const tile = p.get('tile');
-    if (tile !== null && !TILE_SLUGS.has(tile)) {
-      broken.push(`${e.id} → "${e.primaryCtaLabel}" → ${href}   (tile "${tile}" does not exist)`);
-    }
-  }
-  assert.deepEqual(
-    broken,
-    [],
-    'These buttons drop the couple into the WHOLE marketplace instead of the ' +
-      'category their own label promises. /explore fails open on an unknown ' +
-      `scope, so nothing errors:\n  ${broken.join('\n  ')}`,
-  );
-});
 
 /** Every .ts/.tsx under app/ and lib/, excluding tests. */
 function sourceFiles(dir: string, out: string[] = []): string[] {
@@ -139,27 +103,5 @@ test('no file anywhere ships a hardcoded folder= that is not a folder', () => {
     `${offenders.length} hardcoded folder scope(s) name a folder that does not ` +
       'exist. /explore drops an unknown scope silently, so the link looks fine ' +
       `and shows the whole catalogue:\n  ${offenders.join('\n  ')}`,
-  );
-});
-
-test('the officiant essential sends couples to the ceremony venue, not to a shop', () => {
-  // ⚖ OWNER RULING 2026-08-27: *"for priest (there are rules) so this needs to
-  // be under their church (which is at the ceremony venue)."* A priest is not a
-  // supplier you browse — all 20 officiant services are marketplace-hidden, so
-  // an officiant marketplace has never existed and a button promising one is a
-  // fake door. Reversing this is an owner decision (it opens a supplier
-  // category), which is why it is pinned here rather than left to drift.
-  const officiant = WEDDING_ESSENTIALS.find((e) => e.id === 'officiant');
-  assert.ok(officiant, 'the officiant essential is gone — that is a product change, not a refactor');
-  const href = officiant.primaryHref('E1');
-  assert.equal(
-    paramsOf(href).get('tile'),
-    WEDDING_TILE_SLUG.ceremony_venue,
-    `officiant CTA must scope to the ceremony venue, got "${href}"`,
-  );
-  assert.doesNotMatch(
-    officiant.primaryCtaLabel,
-    /browse\s+officiant/i,
-    'the button must not offer to browse officiants — there are none to browse',
   );
 });

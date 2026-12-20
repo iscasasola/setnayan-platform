@@ -8,6 +8,7 @@
  * modal's add path and this edit path never draw a field twice in one file (one writer per fact).
  */
 
+import { manilaDayKey } from '@/lib/manila-clock';
 import Link from 'next/link';
 import { Check } from 'lucide-react';
 import { FormRows, TypedRow } from '@/app/_components/form-row';
@@ -64,10 +65,9 @@ export function recordLines(edit: SelfAddedSupplierPrefill | undefined, category
   };
 }
 
-/** Today in the browser, as YYYY-MM-DD — only the fallback for a prefill that carried no plan dates. */
+/** Today in Manila, as YYYY-MM-DD — only the fallback for a prefill that carried no plan dates. */
 function todayIso(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  return manilaDayKey();
 }
 
 /**

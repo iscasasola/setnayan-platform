@@ -21,6 +21,7 @@
  *   (The Next card, its fold and the What's next row were REMOVED 2026-10-24 — the verb now sits on the widget it is
  *    about, and the Checklist widget holds only the plan.)
  */
+import { manilaDayKey } from '@/lib/manila-clock';
 import { createContext, useCallback, useContext, useEffect, useId, useState, useTransition, type ReactNode } from 'react';
 import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime';
 import Link from 'next/link';
@@ -33,8 +34,7 @@ import { Sheet } from '@/app/_components/sheet';
 /* ─── Later — folds the Today line for today, on this device ──────────────── */
 
 function todayKey(eventId: string, kind: string): string {
-  const d = new Date();
-  const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const day = manilaDayKey();
   return `home-later:${eventId}:${kind}:${day}`;
 }
 

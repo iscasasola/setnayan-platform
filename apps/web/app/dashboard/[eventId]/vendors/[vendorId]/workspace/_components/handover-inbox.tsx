@@ -11,6 +11,7 @@
 // the review-request emit). Operational only — no money.
 // ==========================================================================
 
+import { manilaDay } from '@/lib/manila-clock';
 import { useState, useTransition } from 'react';
 import {
   PackageCheck,
@@ -56,16 +57,7 @@ const KIND_META: Record<
 };
 
 function fmtDate(iso: string | null): string {
-  if (!iso) return '';
-  try {
-    return new Date(iso).toLocaleDateString('en-PH', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-    });
-  } catch {
-    return '';
-  }
+  return manilaDay(iso);
 }
 
 export function HandoverInbox({

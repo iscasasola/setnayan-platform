@@ -21,6 +21,7 @@
  * through Suppliers' Pay sheet (`onPay`) — one door (20 Sep, #5717).
  */
 
+import { manilaDayKey } from '@/lib/manila-clock';
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ArrowLeft, Check, ExternalLink, MessageCircle, Plus, Trash2 } from 'lucide-react';
 import { ActionButton, actionButtonClass } from '@/components/action-button';
@@ -68,9 +69,9 @@ function parsePesos(raw: string): number | null | undefined {
 function pesoText(n: number): string {
   return n.toLocaleString('en-PH', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 }
-/** Today on the hosts' own calendar (`YYYY-MM-DD`) — not UTC's. */
+/** Today on the hosts' own calendar (`YYYY-MM-DD`) — Manila's, not UTC's and not a phone abroad's. */
 function todayLocal(): string {
-  return new Intl.DateTimeFormat('en-CA').format(new Date());
+  return manilaDayKey();
 }
 
 type Mode = 'pane' | 'sheet';

@@ -51,7 +51,7 @@ test('the ladder: pending inquiry > request to book > payments > delivered > boo
   assert.equal(supplierNextMove({ ...all, inquiryStatus: 'pending' }, 'R').title, 'Respond to the inquiry');
   assert.equal(supplierNextMove(all, 'R').title, 'Answer their request to book');
   assert.equal(supplierNextMove({ ...all, lockRequested: false }, 'R').title, 'Confirm 2 payments');
-  assert.equal(supplierNextMove({ ...all, lockRequested: false, awaitingPaymentCount: 0 }, 'R').title, 'Awaiting confirmation');
+  assert.equal(supplierNextMove({ ...all, lockRequested: false, awaitingPaymentCount: 0 }, 'R').title, 'Delivery confirmed');
   assert.equal(
     supplierNextMove({ ...all, lockRequested: false, awaitingPaymentCount: 0, hasReview: true }, 'R').title,
     'All wrapped up',

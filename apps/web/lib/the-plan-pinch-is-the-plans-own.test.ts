@@ -10,7 +10,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { planGestureStep } from './plan-pinch';
+import { planGestureStep, planTouchIsPinch } from './plan-pinch';
 import { stripComments } from './strip-comments';
 
 const ROOT = path.join(__dirname, '..');
@@ -40,4 +40,17 @@ test('3 · the plan’s canvas does not hand its pinch to the browser, and cance
   assert.match(start, /e\.preventDefault\(\)/, 'gesturestart is cancelled');
   assert.match(change, /e\.preventDefault\(\)/, 'gesturechange is cancelled');
   assert.match(change, /planGestureStep\([^)]*pointersRef\.current\.size\)/, 'a finger on the plan keeps the gesture from zooming twice');
+});
+
+test('4 · two fingers on the plan are cancelled for iOS, as the Grid cancels them; one finger never is', () => {
+  assert.equal(planTouchIsPinch(2), true);
+  assert.equal(planTouchIsPinch(3), true);
+  assert.equal(planTouchIsPinch(1), false, 'a tap still clicks, a pan still pans');
+  assert.equal(planTouchIsPinch(0), false);
+  for (const name of ['touchstart', 'touchmove']) {
+    assert.match(EDITOR, new RegExp(`el\\.addEventListener\\('${name}', onTouch, \\{ passive: false \\}\\)`), `the canvas hears ${name}, not passive`);
+  }
+  const touch = EDITOR.slice(EDITOR.indexOf('const onTouch'), EDITOR.indexOf("el.addEventListener('wheel'"));
+  assert.match(touch, /planTouchIsPinch\(e\.touches\.length\)/, 'counted by the fingers on the screen');
+  assert.match(touch, /e\.preventDefault\(\)/, 'a two-finger touch is cancelled');
 });

@@ -43,7 +43,7 @@ import {
 import { isClipFile, probeClip, readTakenAt } from '@/lib/papic-phone-uploads-browser';
 
 /** What the sheet reads before it opens (GET /api/papic/phone-uploads). */
-type Config = { open: boolean; held: boolean; days: EventDays | null; daysWords: string | null; hosts: string | null };
+type Config = { open: boolean; held: boolean; days: EventDays | null; daysWords: string | null; hosts: string | null; closedWords?: string | null };
 
 type Item = {
   key: string;
@@ -264,7 +264,8 @@ export function AddFromPhoneSheet({
   } else if (phase === 'unread') {
     body = <p className="py-6 text-[14px] text-ink/70" role="alert">Couldn’t check this event just now. Close this and try again in a moment.</p>;
   } else if (phase === 'closed') {
-    body = <p className="py-6 text-[14px] text-ink/70">{hosts} aren’t taking photos from phones for this event.</p>;
+    // 📅 Thirty days after the day the door closes (owner 20 Dec 2026) — said as that, never as the hosts' choice.
+    body = <p className="py-6 text-[14px] text-ink/70">{config?.closedWords ?? `${hosts} aren’t taking photos from phones for this event.`}</p>;
   } else if (phase === 'out') {
     // RULING 1 (14 Nov): when the couple's credits run out the guest sees "Out of Credits".
     body = (

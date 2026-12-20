@@ -9,6 +9,8 @@ import { eventPapicGuestAccess } from '@/lib/papic-guest';
 import { guestCaptureGate, GUEST_CAPTURE_GATE_COLUMNS } from '@/lib/papic-guest-window';
 import { papicCameraChapter } from '@/lib/papic-chapter.server';
 import { guestGateWords } from '@/lib/papic-guest-gate-words';
+import { ADD_PHONE_PHOTOS_OVER_WORDS, addPhonePhotosUntilWords, afterTheDayAdds } from '@/lib/after-the-day-adds';
+import { AddPhonePhotosLink } from '@/app/papic/_components/add-phone-photos-link';
 import { getGuestLiveGallery } from '@/lib/guest-live-gallery';
 import { groupIntoChapters, type ChapterContext } from '@/lib/papic-chapters';
 import { papicPoolGalleryActive } from '@/lib/papic-pool-gate';
@@ -208,6 +210,8 @@ export default async function PapicMyCameraPage({ params }: Props) {
         /** The event's name and the columns `guestCaptureGate` reads — the camera page's own gate (walkthrough 4). */
         eventName: string;
         gate: { earlyAllowed: boolean | null; eventDate: string | null; windowStart: string | null; windowEnd: string | null };
+        /** What the after-the-day gate reads (`afterTheDayAdds`, owner 20 Dec 2026) + the couple's own adding switch. */
+        adds: { eventEndDate: string | null; archived: boolean | null; uploadsOpen: boolean };
       }
     | null = null;
   if (cleanToken) {
@@ -230,7 +234,7 @@ export default async function PapicMyCameraPage({ params }: Props) {
     if (data) {
       const { data: ev, error: eventError } = await admin
         .from('events')
-        .select(`slug, display_name, event_type, ${GUEST_CAPTURE_GATE_COLUMNS}`)
+        .select(`slug, display_name, event_type, papic_uploads_open, event_end_date, archived, ${GUEST_CAPTURE_GATE_COLUMNS}`)
         .eq('event_id', data.event_id as string)
         .maybeSingle();
       // The guest IS real; a refused event read would drop their "Back to your
@@ -254,6 +258,11 @@ export default async function PapicMyCameraPage({ params }: Props) {
           eventDate: (ev?.event_date as string | null) ?? null,
           windowStart: (ev?.papic_window_start as string | null) ?? null,
           windowEnd: (ev?.papic_window_end as string | null) ?? null,
+        },
+        adds: {
+          eventEndDate: (ev?.event_end_date as string | null) ?? null,
+          archived: (ev?.archived as boolean | null) ?? null,
+          uploadsOpen: (ev?.papic_uploads_open as boolean | null) !== false,
         },
       };
     }
@@ -314,6 +323,12 @@ export default async function PapicMyCameraPage({ params }: Props) {
       const chapter = gate.state === 'open' ? null : await papicCameraChapter(admin, { eventId: guest.event_id, guestId: guest.guest_id });
       if (gate.state !== 'open' && !chapter) {
         const words = guestGateWords(gate.state === 'closed' ? 'closed' : 'not_open_yet', gate.eventDay, guest.eventName, gate.opensDay);
+        // 📲 The door after the day (owner 20 Dec 2026, 30 days) — the ONE gate; it leads to the closed camera screen,
+        // where the guest adds the day's photos from their phone. After the 30 days: no door, and the words say so.
+        const adds =
+          gate.state === 'closed'
+            ? afterTheDayAdds({ eventDate: guest.gate.eventDate, eventEndDate: guest.adds.eventEndDate, archived: guest.adds.archived })
+            : null;
         return (
           <DoorShell
             tone="dead_end"
@@ -324,8 +339,14 @@ export default async function PapicMyCameraPage({ params }: Props) {
               </>
             }
             title={words.title}
-            sub={words.sub}
+            sub={adds?.state === 'over' ? `${words.sub} ${ADD_PHONE_PHOTOS_OVER_WORDS}` : words.sub}
           >
+            {adds?.state === 'open' && guest.adds.uploadsOpen ? (
+              <AddPhonePhotosLink
+                href={`/papic/me/${encodeURIComponent(cleanToken!)}/session?next=guest${guest.slug ? `&from=${encodeURIComponent(guest.slug)}` : ''}`}
+                untilWords={addPhonePhotosUntilWords(adds)}
+              />
+            ) : null}
             <GuestGallery
               eventId={guest.event_id}
               guestId={guest.guest_id}

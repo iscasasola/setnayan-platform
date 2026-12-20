@@ -174,6 +174,7 @@ import { SignOutOfInvitation } from './sign-out-of-invitation';
 import { PhotosOfYouGallery } from './photos-of-you-gallery';
 import { SupplierPageNoticeLine } from './supplier-page-notice-line';
 import { YourShotsGallery } from './your-shots-gallery';
+import { phoneDoorAfterTheDay } from '@/lib/after-the-day-adds';
 import { YourSeatBlock } from './your-seat-block';
 import { HubSeatPicture } from './hub-seat-picture';
 import { SeatDoorLine } from './seat-door-line';
@@ -3403,6 +3404,9 @@ export async function SiteBody({
                   qrToken={guest.qr_token || null}
                   cameraOn={Boolean(papicGuest)}
                   everyoneHref={poolGalleryOpen && guest.qr_token ? `/papic/me/${encodeURIComponent(guest.qr_token)}/session?next=pool` : null}
+                  /* 📲 After the day, for 30 days: the way to add the day's photos from the phone (owner 20 Dec 2026).
+                     Only a guest who has a camera here, and only while the ONE gate says so. */
+                  addFromPhone={isPost && papicGuest && guest.qr_token && guestCameraHref ? phoneDoorAfterTheDay(event, guestCameraHref) : null}
                 />
               ) : earlyOwnShots ? (
                 /* 🖼 BEFORE THE DAY, EARLY SHOOTING ON (owner 2026-10-14, "Only their own

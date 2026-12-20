@@ -29,7 +29,7 @@ import { guestTablesWithShownNames } from '@/lib/table-auto-name.server';
 import { WayfindingMap } from '@/app/_components/wayfinding-map';
 import { publicDisplayName } from '@/lib/find-your-seat';
 import { PulsedLiveRefresher } from '@/app/_components/pulsed-live-refresher';
-import type { TheDayWhen } from '@/lib/event-clock';
+import { theDayIsOverAt, type TheDayWhen } from '@/lib/event-clock';
 import { theDayFor } from '@/lib/event-clock.server';
 import { ArrivalBloom } from './_components/arrival-bloom';
 import { GuestPushPrompt } from './_components/guest-push-prompt';
@@ -773,6 +773,7 @@ function SeatPassShell({
   roomLinks: RoomLink[];
   children: React.ReactNode;
 }) {
+  const dayOver = theDayIsOverAt(eventDate);
   return (
     <main className="min-h-dvh bg-cream text-ink">
       {/* Day-of: when a coordinator reseats a guest during the reception, poll for
@@ -792,8 +793,10 @@ function SeatPassShell({
       <RoomSavedMark slug={slug} />
       <div className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6 sm:py-14">{children}</div>
       <footer className="border-t border-ink/10 px-4 py-8 text-center">
-        <p className="font-serif text-lg italic text-terracotta-700">See you soon.</p>
-        <EventSetnayanMarkLine eventId={eventId} className="mt-3 text-xs text-ink/70" />
+        {/* 🕯 "See you soon." is a promise of a day still ahead — hidden once The Day has closed (owner 20 Dec 2026:
+            "hide it"). Before and on the day it is unchanged. */}
+        {dayOver ? null : <p className="font-serif text-lg italic text-terracotta-700">See you soon.</p>}
+        <EventSetnayanMarkLine eventId={eventId} className={`${dayOver ? '' : 'mt-3 '}text-xs text-ink/70`} />
       </footer>
       {avatarHref ? (
         <p className="px-4 pb-4 text-center text-sm">

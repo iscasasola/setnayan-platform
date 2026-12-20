@@ -130,7 +130,8 @@ test('D · the ticket: faded before a Yes, full after, none after a No', () => {
   const full = ENTER.slice(ENTER.indexOf('data-landing-ticket="full"'), ENTER.indexOf('data-landing-ticket="faded"'));
   assert.match(full, /LANDING_WORDS\.saveTicket/);
   assert.equal(LANDING_WORDS.saveTicket, 'Save my ticket');
-  assert.match(ENTER, /\{ticket === 'full' \|\| ticket === 'faded' \? \(\s*<section data-landing="how"/, 'How to use it shows without a ticket');
+  // Not after the day (guest walk, 20 Dec 2026): the ticket stays, "Show this at the door." does not.
+  assert.match(ENTER, /\{\(ticket === 'full' \|\| ticket === 'faded'\) && !theDayIsOverAt\(theDayFor\(event\)\) \? \(\s*<section data-landing="how"/, 'How to use it shows without a ticket');
 });
 
 // ═══ E · the seat on the day ════════════════════════════════════════════════

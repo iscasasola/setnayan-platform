@@ -1625,9 +1625,9 @@ function monthDayWithinNext7Days(isoDate: string): boolean {
   const md = isoDate.slice(5, 10);
   if (!/^\d{2}-\d{2}$/.test(md)) return false;
   // Manila's today, not the server's (UTC until 8 AM Manila — a birthday fell off the week a morning early).
-  const [y, m, d0] = manilaDayKey().split('-').map(Number);
+  const today = new Date(`${manilaDayKey()}T00:00:00Z`);
   for (let i = 0; i < 7; i += 1) {
-    const d = new Date(Date.UTC(y, m - 1, d0 + i));
+    const d = new Date(today.getTime() + i * 86_400_000);
     const candidate = `${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(
       d.getUTCDate(),
     ).padStart(2, '0')}`;

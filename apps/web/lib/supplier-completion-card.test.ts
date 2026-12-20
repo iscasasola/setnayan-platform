@@ -77,7 +77,7 @@ test('the couple’s own answer wins', () => {
 
 test('"next move" after the couple confirmed no longer says it is awaiting them', () => {
   const move = supplierNextMove(
-    { pendingInquiry: false, lockRequested: false, awaitingPaymentCount: 0, isDelivered: true, hasReview: false, isBooked: true, isAccepted: true, isQuoted: true } as Parameters<typeof supplierNextMove>[0],
+    { inquiryStatus: null, lockRequested: false, awaitingPaymentCount: 0, isDelivered: true, hasReview: false, isBooked: true, isAccepted: true, isQuoted: true },
     'R',
   );
   assert.equal(move.title, 'Delivery confirmed');

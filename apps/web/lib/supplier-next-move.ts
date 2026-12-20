@@ -77,8 +77,10 @@ export function supplierNextMove(
     return facts.hasReview
       ? { title: 'All wrapped up', body: `${eventName} confirmed delivery and left a review.` }
       : {
-          title: 'Awaiting confirmation',
-          body: `You marked this delivered. ${eventName} confirms receipt (auto-confirms after 7 days).`,
+          // 🧾 Supplier walk, 20 Dec 2026: this rung is reached only AFTER the couple confirmed (`isDelivered`), and it
+          // still said "Awaiting confirmation … (auto-confirms after 7 days)". It says what is true: confirmed, no review yet.
+          title: 'Delivery confirmed',
+          body: `${eventName} confirmed they received everything. Their review is open and shows here once they write it.`,
         };
   }
   if (facts.isBooked) {

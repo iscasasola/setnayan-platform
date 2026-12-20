@@ -131,12 +131,11 @@ export async function freezePaymentPlanAtBooking(
     | null;
   const totalCostPhp = agreedTotalNow(planRow?.total_cost_php ?? null, planRow?.change_lines);
   const eventDateIso = (eventRow as { event_date: string | null } | null)?.event_date ?? null;
-  // A self-added supplier's lock day is the day the couple clicked, in
-  // Manila — a 7am lock is not "yesterday". The marketplace path keeps its
-  // existing UTC day; changing it is a separate decision.
-  const lockDateIso = booking.marketplace_vendor_id
-    ? new Date().toISOString().slice(0, 10)
-    : manilaTodayIso();
+  // The lock day is the day it was locked, in Manila — a 7am lock is not
+  // "yesterday". Both paths (lead, 20 Dec 2026): the marketplace path used the
+  // UTC day, so a lock between midnight and 8am Manila dated the plan a day
+  // early. A date boundary only — no amount, share or rule changes.
+  const lockDateIso = manilaTodayIso();
 
   // Read the booked service's schedule template (seq-ordered). Off-platform /
   // serviceless bookings → no rows → empty plan (direct-pay fallback).

@@ -43,6 +43,8 @@ import { getCurrentUser } from '@/lib/auth';
 import { startRead } from '@/lib/start-read';
 import { ServerTimer } from '@/lib/server-timing';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { SUPPLIER_COMPLETION_WORDS, supplierCompletionStage, type SupplierCompletionStage } from '@/lib/supplier-completion-card';
+import { withSupplierPart } from '@/lib/supplier-took-part';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { readEventsYouRun } from '@/lib/events-you-run.server';
 import { OpenTheirEvent } from './_components/open-their-event';
@@ -1006,6 +1008,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   const completionRow = (evRow ?? null) as ({
     vendor_id: string | null;
     source: string | null;
+    status: string | null;
     completion_status: string | null;
     service_marked_complete_at: string | null;
     customer_confirmed_received_at: string | null;
@@ -1071,9 +1074,16 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     completion?.completion_status === 'confirmed' ||
     completion?.completion_status === 'auto_confirmed' ||
     Boolean(completion?.customer_confirmed_received_at);
-  const isDisputed = completion?.completion_status === 'disputed';
-  const isVendorMarked =
-    Boolean(completion?.service_marked_complete_at) && !isCompleteConfirmed && !isDisputed;
+  // 🧾 The completion card's stage — the couple's own review gate (`reviewState`), read from the supplier's side, plus
+  // "not before the event day" (Manila). lib/supplier-completion-card.ts
+  const completionStage: SupplierCompletionStage | null =
+    completionRow?.vendor_id != null
+      ? supplierCompletionStage(
+          (await withSupplierPart(admin, [{ ...completionRow, vendor_id: completionRow.vendor_id }], () => brief.event.event_date)).rows[0]!,
+          brief.event.event_date,
+          manilaTodayIso(),
+        )
+      : null;
 
   // ⏳ Expiry wins (N9): a live quote past its date reads "Expired" here, as the chat says — not the stored "Sent".
   const quoteDay = manilaTodayIsoFor(Date.now());
@@ -1987,7 +1997,9 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       title: isCompleteConfirmed ? 'Delivery confirmed' : 'Marked service complete',
       detail: isCompleteConfirmed
         ? 'The couple confirmed they received everything.'
-        : 'Waiting on the couple to confirm receipt (auto-confirms after 7 days).',
+        : completionStage === 'auto_confirmed' || completionStage === 'marked_review_open'
+          ? SUPPLIER_COMPLETION_WORDS[completionStage]
+          : SUPPLIER_COMPLETION_WORDS.waiting,
       at: completion.customer_confirmed_received_at ?? completion.service_marked_complete_at,
       sortAt: Date.parse(
         completion.customer_confirmed_received_at ?? completion.service_marked_complete_at,
@@ -2424,9 +2436,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       paymentHistory={supplierPaymentHistory}
       depositAcked={depositAcked}
       depositDeclined={depositDeclined}
-      isCompleteConfirmed={isCompleteConfirmed}
-      isDisputed={isDisputed}
-      isVendorMarked={isVendorMarked}
+      completionStage={completionStage}
       hideCompletion={relationshipShellEnabled}
       search={search}
       depositReturnTo={depositReturnTo}
@@ -2962,9 +2972,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
             {isBooked && feeUnlocked ? (
               <VendorCompletionCard
                 eventId={eventId}
-                isCompleteConfirmed={isCompleteConfirmed}
-                isDisputed={isDisputed}
-                isVendorMarked={isVendorMarked}
+                stage={completionStage}
                 notice={completedNotice}
               />
             ) : null}
@@ -3217,15 +3225,12 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
 // ===========================================================================
 async function VendorCompletionCard({
   eventId,
-  isCompleteConfirmed,
-  isDisputed,
-  isVendorMarked,
+  stage,
   notice,
 }: {
   eventId: string;
-  isCompleteConfirmed: boolean;
-  isDisputed: boolean;
-  isVendorMarked: boolean;
+  /** Where the handshake stands (lib/supplier-completion-card.ts). Null = the booking row could not be read. */
+  stage: SupplierCompletionStage | null;
   /**
    * `?completed=` — and it took a sweep to notice NOBODY WAS READING IT.
    * `vendorMarkServiceComplete` has redirected with `?completed=1` since the
@@ -3273,35 +3278,60 @@ async function VendorCompletionCard({
           booked here, open the conversation and tell the couple.
         </p>
       ) : null}
-      {isCompleteConfirmed ? (
-        <div className="flex items-center gap-3 text-sm">
+      {notice === 'early' ? (
+        <p role="alert" className="mb-3 rounded-lg bg-warn-50 px-3 py-2 text-xs text-warn-900" data-completion-notice="early">
+          Nothing was marked. {SUPPLIER_COMPLETION_WORDS.before_day}
+        </p>
+      ) : null}
+      {stage === null ? (
+        <p role="status" className="text-sm text-ink/70" data-completion-stage="unread">
+          We couldn&rsquo;t read where this booking stands just now. Reload in a moment.
+        </p>
+      ) : stage === 'confirmed' ? (
+        <div className="flex items-center gap-3 text-sm" data-completion-stage="confirmed">
           <CheckCircle2 aria-hidden className="h-5 w-5 shrink-0 text-success-600" strokeWidth={1.75} />
           <span className="text-ink/75">
             <span className="font-medium text-ink">Service complete.</span> The couple confirmed
             they received everything.
           </span>
         </div>
-      ) : isDisputed ? (
-        <div className="flex items-center gap-3 text-sm">
+      ) : stage === 'disputed' ? (
+        <div className="flex items-center gap-3 text-sm" data-completion-stage="disputed">
           <Clock3 aria-hidden className="h-5 w-5 shrink-0 text-warn-600" strokeWidth={1.75} />
           <span className="text-ink/75">
             <span className="font-medium text-ink">The couple reported a problem</span> with the
             delivery. Reach out via your thread to sort it out.
           </span>
         </div>
-      ) : isVendorMarked ? (
-        <div className="flex items-center gap-3 text-sm">
+      ) : stage === 'auto_confirmed' || stage === 'marked_review_open' ? (
+        <div className="flex items-center gap-3 text-sm" data-completion-stage={stage}>
+          <CheckCircle2 aria-hidden className="h-5 w-5 shrink-0 text-success-600" strokeWidth={1.75} />
+          <span className="text-ink/75">
+            <span className="font-medium text-ink">Marked complete.</span> {SUPPLIER_COMPLETION_WORDS[stage]}
+          </span>
+        </div>
+      ) : stage === 'waiting' ? (
+        <div className="flex items-center gap-3 text-sm" data-completion-stage="waiting">
           <Clock3 aria-hidden className="h-5 w-5 shrink-0 text-ink/40" strokeWidth={1.75} />
           <span className="text-ink/75">
-            <span className="font-medium text-ink">Marked complete.</span> Waiting on the couple to
-            confirm they received everything (auto-confirms after 7 days).
+            <span className="font-medium text-ink">Marked complete.</span> {SUPPLIER_COMPLETION_WORDS.waiting}
+          </span>
+        </div>
+      ) : stage === 'before_day' ? (
+        <div className="flex items-center gap-3 text-sm" data-completion-stage="before_day">
+          <Clock3 aria-hidden className="h-5 w-5 shrink-0 text-ink/40" strokeWidth={1.75} />
+          <span className="text-ink/75">
+            <span className="font-medium text-ink">Service complete comes after the {eventWord}.</span>{' '}
+            {SUPPLIER_COMPLETION_WORDS.before_day}
           </span>
         </div>
       ) : (
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between" data-completion-stage={stage}>
           <div className="text-sm text-ink/70">
-            <span className="font-medium text-ink">Wrapped up this {eventWord}?</span> Mark your
-            service complete — the couple confirms they got everything, then their review opens.
+            <span className="font-medium text-ink">Wrapped up this {eventWord}?</span>{' '}
+            {stage === 'review_open'
+              ? SUPPLIER_COMPLETION_WORDS.review_open
+              : 'Mark your service complete — the couple confirms they got everything, then their review opens.'}
           </div>
           <NotThroughForm action={vendorMarkServiceComplete}>
             <input type="hidden" name="event_id" value={eventId} />
@@ -3420,9 +3450,7 @@ function OverviewTab(props: {
    * `{ state: 'unreadable' }` and says so; it is never shown as no payments.
    */
   paymentHistory: PaymentHistory | null;
-  isCompleteConfirmed: boolean;
-  isDisputed: boolean;
-  isVendorMarked: boolean;
+  completionStage: SupplierCompletionStage | null;
   /** Flag ON: the relationship shell renders the completion card as its own
    *  Details-tab node, so suppress the inline copy here to avoid doubling up.
    *  Flag OFF: false → the card renders inline exactly as before. */
@@ -3463,9 +3491,7 @@ function OverviewTab(props: {
     depositDeclined,
     firstPayment,
     paymentHistory,
-    isCompleteConfirmed,
-    isDisputed,
-    isVendorMarked,
+    completionStage,
     hideCompletion,
     search,
     yourBooking,
@@ -3973,9 +3999,7 @@ function OverviewTab(props: {
       {isBooked && !hideCompletion ? (
         <VendorCompletionCard
           eventId={eventId}
-          isCompleteConfirmed={isCompleteConfirmed}
-          isDisputed={isDisputed}
-          isVendorMarked={isVendorMarked}
+          stage={completionStage}
           notice={typeof search.completed === 'string' ? search.completed : null}
         />
       ) : null}

@@ -11,6 +11,8 @@
  *     makers from the Toolkit"), read through `readShopMakerOpen` (`lib/makers.server.ts`), which asks this same rule.
  *     A supplier's own shop admin is NOT a Setnayan admin: it is the shop, and it buys.
  *   · A maker that is only a prototype (`built: 'prototype'`) opens for nobody in the app — there is nothing to open.
+ *   · A maker in the app with `tool: null` (the Shoe Maker today) is built but not on sale: an admin opens it, and no
+ *     shop can hold it, because there is nothing to buy (`readShopMakerOpen` answers false).
  *
  * 🔒 app/admin/studio/makers-open-for-admins-only.test.ts — also fails if a maker's tool gate is read anywhere except
  *    through `readShopMakerOpen`.
@@ -34,8 +36,10 @@ export type Maker = {
 export const MAKERS: readonly Maker[] = [
   { key: 'cake', title: 'Cake Maker', built: 'app', tool: 'cake_tool' },
   { key: 'gown', title: 'Gown Maker', toolkitTitle: 'Attire Maker', built: 'app', tool: 'attire_tool' },
-  // 👟 Owner: "a plan, prototype only, not to build yet" (specs prototypes/shoe_maker_2026-11-28/).
-  { key: 'shoe', title: 'Shoe Maker', built: 'prototype', tool: null },
+  // 👟 Owner, 20 Dec 2026: "gown, cake, shoemaker, ring maker, bag maker" — the designer is in the app, so a Setnayan
+  // admin opens it. `tool: null`: it is NOT on sale and no shop holds it. Its price rows stay stored and off until the
+  // owner switches them on (specs SHOE_MAKER_PLAN_2026-12-12 §8), and that PR names the tool here.
+  { key: 'shoe', title: 'Shoe Maker', built: 'app', tool: null },
 ];
 
 /**

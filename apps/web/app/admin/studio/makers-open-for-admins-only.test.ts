@@ -11,7 +11,8 @@
  *      off, and the send never leaves even if pressed), the Gown Maker without `send`.
  *   4. Suppliers still buy the makers: the Toolkit gate (`readShopSpecialToolOpen`) and `PAID_STORE_TOOLS` carry no
  *      admin bypass.
- *   5. The sample shop invents no price (no cake card) and the Shoe Maker row says it is a prototype, with no door.
+ *   5. The sample shop invents no price (no cake card). The Shoe Maker (owner, 20 Dec 2026) is in the app and opens
+ *      for an admin, but is not on sale: no shop holds it, and its row says so. A prototype still has no door.
  *   6. ONE RULE FOR EVERY MAKER, NOW AND LATER: `canOpenMaker` (lib/makers.ts) lets a Setnayan admin into every maker
  *      built in the app — including one that is only just registered — and a shop only when it holds it.
  *   7. ONE DOOR: a maker's Toolkit gate is read nowhere except `readShopMakerOpen` (lib/makers.server.ts), and the
@@ -58,7 +59,7 @@ test('2 · a staff admin passes; a supplier shop admin does not and goes Home', 
 });
 
 test('3 · the tab sends and saves nothing', () => {
-  assert.doesNotMatch(surface, /cakeAction|gownAction|cake-call|gown-call/, 'no maker action from the admin tab');
+  assert.doesNotMatch(surface, /cakeAction|gownAction|cake-call|gown-call|<ShoeDesigner[^>]*\bsend=/, 'no maker action from the admin tab');
   assert.match(surface, /<CakeDesigner[^>]*\bseed=\{cakeSeed\}[^>]*\bpreview\b/, 'the Cake Maker opens seeded, in preview');
   assert.doesNotMatch(surface, /<GownDesigner[^>]*\bsend=/, 'the Gown Maker opens without send');
   assert.match(designer, /if \(preview \|\| overCap/, 'a preview press never sends');
@@ -72,16 +73,22 @@ test('4 · suppliers still buy the makers (no admin bypass in their gate)', () =
   assert.doesNotMatch(gate, /is_admin|isAdmin|requireAdmin/, 'the Toolkit gate stays a purchase gate');
 });
 
-test('5 · the sample shop invents no price; the Shoe Maker is a prototype with no door', async () => {
-  const { cakePreviewRead, MAKER_PROTOTYPE_LINE } = await import('./_surfaces/makers-surface');
+test('5 · the sample shop invents no price; the Shoe Maker opens for an admin and is not on sale', async () => {
+  const { cakePreviewRead, MAKER_PROTOTYPE_LINE, MAKER_NOT_ON_SALE_LINE } = await import('./_surfaces/makers-surface');
   const r = cakePreviewRead();
   assert.deepEqual(r.cards, [], 'no cake card, so no price');
   assert.deepEqual(r.photos, []);
   assert.equal(r.guests, null);
   assert.match(MAKER_PROTOTYPE_LINE, /Prototype only/);
+  // Owner, 20 Dec 2026: "gown, cake, shoemaker, ring maker, bag maker" — the Shoe Maker is in the app now, so an admin
+  // opens it. It is not on sale (`tool: null`): no shop holds it, and its row says so. A prototype still has no door.
   const shoe = MAKERS.find((m) => m.key === 'shoe');
-  assert.equal(shoe?.built, 'prototype', 'the Shoe Maker is not built in the app (owner: not to build yet)');
-  assert.equal(canOpenMaker({ setnayanAdmin: true }, shoe!), false, 'a prototype has no door, even for an admin');
+  assert.equal(shoe?.built, 'app');
+  assert.equal(shoe?.tool, null, 'the Shoe Maker is not on sale until the owner switches its price on');
+  assert.equal(canOpenMaker({ setnayanAdmin: true }, shoe!), true);
+  assert.equal(canOpenMaker({ setnayanAdmin: false, shopHolds: false }, shoe!), false);
+  assert.match(MAKER_NOT_ON_SALE_LINE, /Not on sale to shops yet/);
+  assert.equal(canOpenMaker({ setnayanAdmin: true }, { ...shoe!, built: 'prototype' }), false, 'a prototype has no door, even for an admin');
   assert.match(surface, /m\.built === 'prototype' \? MAKER_PROTOTYPE_LINE/);
 });
 

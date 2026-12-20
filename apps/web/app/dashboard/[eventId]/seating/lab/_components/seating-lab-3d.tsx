@@ -94,6 +94,7 @@ import { SEAT_MANNEQUIN_READY, seatLookFromAttire, type SeatLook } from '@/lib/s
 import { SEAT_PLAN_SHOW_VIEW_EVENT } from '@/lib/seat-plan-views';
 import { RoomViewTools } from './room-view-tools';
 import { planTouchIsPinch } from '@/lib/plan-pinch';
+import { fenceTarget, type FenceBox } from '@/lib/room-orbit-fence';
 import { AccentsSheet } from './accents-sheet';
 import { useSeatingLiveRefresh } from '@/app/dashboard/[eventId]/seating/_components/use-seating-live-refresh';
 import { SeatRoomLinkContext } from '@/app/dashboard/[eventId]/seating/_components/seat-room-link';
@@ -1397,6 +1398,7 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
         ) : (
         <>
         <CameraRig mode={mode} room={room} onBusy={setCamBusy} reduced={reduced} glidingRef={glidingRef} />
+        <OrbitFence box={bounds} />
         {/* 📐 The top view lands on the 2D plan's own box: on a grown free board that is part of the room, off centre. */}
         <RoomGlide room={room} planBox={board.box} reduced={reduced} glidingRef={glidingRef} rest={(aspect) => restCameraPosition(mode, room, aspect)} />
         <OrbitControls
@@ -1412,10 +1414,14 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
           /* 🔄 THE ROOM TURNS, IT IS NOT TRAVELLED (owner 10 Dec 2026, DECISION_LOG 13cee0bf: *"No need to travel around the
              3d just rotatable so they see what their surrounding looks like."*). It supersedes the 6 Dec "moves like a
              map" ruling (one finger panned the centre point). One finger or a mouse drag turns the room round its centre;
-             two fingers pinch to zoom within the limits above; the wheel zooms. No pan: the room never slides off. No idle
-             spin. 🔒 seating/lab/the-3d-room-only-turns.test.ts */
-          enablePan={false}
-          touches={{ ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_ROTATE }}
+             two fingers pinch to zoom within the limits above; the wheel zooms. No idle spin.
+             🧭 TWO FINGERS ALSO SLIDE (owner 20 Dec 2026, on an iPhone: *"cannot navigate around"* → "Two fingers also
+             slide"): a two-finger drag slides the view along the floor, like a map, so a zoomed-in phone reaches a table
+             at the edge. `OrbitFence` keeps the look-at point on the tables' box: the room never slides off.
+             🔒 seating/lab/the-3d-room-only-turns.test.ts */
+          enablePan
+          screenSpacePanning={false}
+          touches={{ ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN }}
           mouseButtons={{ LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE }}
         />
         </>
@@ -1723,8 +1729,11 @@ function CameraRig({
   useEffect(() => {
     reducedRef.current = reduced;
   }, [reduced]);
+  // 🧭 A slid view (`OrbitFence`) comes back to the room's centre with each new composition: the rig looks at it.
+  const controls = useThree((st) => st.controls) as unknown as { target: THREE.Vector3 } | null;
   useEffect(() => {
     target.current.copy(restCameraPosition(mode, room, aspect));
+    controls?.target.set(0, 0.5, 0);
     if (reducedRef.current) {
       // Reduced motion: SNAP to the final composition (no fly-through), but
       // still complete the flow — settle the camera and release OrbitControls.
@@ -1736,7 +1745,7 @@ function CameraRig({
     }
     easing.current = true;
     onBusy(true);
-  }, [mode, room, onBusy, camera, aspect]);
+  }, [mode, room, onBusy, camera, aspect, controls]);
   useFrame((_, dt) => {
     if (!easing.current || glidingRef.current) return;
     if (reducedRef.current) {
@@ -1756,6 +1765,33 @@ function CameraRig({
       onBusy(false);
     }
   });
+  return null;
+}
+
+/**
+ * 🧭 OrbitFence — the two-finger slide's fence (owner 20 Dec 2026, "Two fingers also slide"). After every orbit update the
+ * look-at point is held on the tables' box (`fenceTarget`), and the camera moves with it, so the view slides back
+ * without turning. The room can be slid to any table but never off the screen.
+ */
+function OrbitFence({ box }: { box: FenceBox }) {
+  const controls = useThree((st) => st.controls) as unknown as
+    | (THREE.EventDispatcher<{ change: object }> & { target: THREE.Vector3; object: THREE.Camera })
+    | null;
+  const boxRef = useRef(box);
+  boxRef.current = box;
+  useEffect(() => {
+    if (!controls) return;
+    const hold = () => {
+      const { dx, dz } = fenceTarget(controls.target, boxRef.current);
+      if (dx === 0 && dz === 0) return;
+      controls.target.x += dx;
+      controls.target.z += dz;
+      controls.object.position.x += dx;
+      controls.object.position.z += dz;
+    };
+    controls.addEventListener('change', hold);
+    return () => controls.removeEventListener('change', hold);
+  }, [controls]);
   return null;
 }
 

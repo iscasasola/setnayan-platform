@@ -242,7 +242,7 @@ export function SignInCard({
   const shownProvider: KnownProvider | null = shownError ? (inPlace ? state.provider : provider) : null;
 
   // The code step replaces the whole card, in place (P4). Its success is the sign-in's success.
-  if (owesCode && onSignedIn) return <CodeStep onDone={() => onSignedIn(state.landing ?? null)} />;
+  if (owesCode && onSignedIn) return <CodeStep pageHeading={pageHeading} onDone={() => onSignedIn(state.landing ?? null)} />;
 
   return (
     <>

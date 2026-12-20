@@ -38,6 +38,7 @@ import {
 import { SmokeTestPanel } from '@/app/admin/operations-hiring/_components/smoke-test-panel';
 import { formatCount } from '@/lib/format-number';
 import { formatManilaDateTime } from '@/lib/auto-verify-audit';
+import { manilaDaysUntil } from '@/lib/manila-clock';
 import { Badge, Facts, One, Row, Rows, Sec, type NumTone } from '../_components/insights-parts';
 
 const SIGNAL_TONE: Record<SignalLevel, NumTone> = {
@@ -55,14 +56,6 @@ const SIGNAL_DOT: Record<SignalLevel, string> = {
 /** The shared `Row` cuts its second line with "…"; a forecast or a threshold must never be cut away, so it wraps. */
 function Wraps({ children }: { children: ReactNode }) {
   return <span className="whitespace-normal">{children}</span>;
-}
-
-function daysUntil(dateIso: string): number {
-  const target = new Date(dateIso);
-  target.setHours(0, 0, 0, 0);
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  return Math.round((target.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
 }
 
 function formatPhp(n: number | null | undefined): string {
@@ -104,7 +97,8 @@ export async function OperationsHiringSurface() {
 
   const verifiedActive = signals?.verified_active ?? 0;
   const milestones = await getMilestoneForecasts(verifiedActive);
-  const sunsetDays = daysUntil(JAN_30_2027_SUNSET);
+  // Manila's calendar, not the server's (UTC until 8 AM Manila): one count for every admin, wherever the page is drawn.
+  const sunsetDays = manilaDaysUntil(JAN_30_2027_SUNSET) ?? 0;
 
   return (
     <div className="max-w-3xl">
@@ -267,7 +261,7 @@ export async function OperationsHiringSurface() {
           id="ops-roadmap"
           title="Hiring roadmap"
           about="Jan 30, 2027 capacity milestone. The roadmap is seeded by migration and edited from Operations & Hiring."
-          right={sunsetDays > 0 ? `${sunsetDays} days to milestone` : 'Milestone reached'}
+          right={sunsetDays > 0 ? `${sunsetDays} day${sunsetDays === 1 ? '' : 's'} to milestone` : 'Milestone reached'}
         />
         <ConsoleTable
           rows={roadmap}

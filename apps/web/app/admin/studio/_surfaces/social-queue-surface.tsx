@@ -36,6 +36,7 @@ import {
 import { SocialQueueOnePost } from './social-queue-one-post';
 import type { QueuePost } from '@/lib/social/queue-view';
 import { phDayKey } from '@/lib/social/governor';
+import { manilaDayKey } from '@/lib/manila-clock';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { resolveEventMonogramSvg } from '@/lib/monogram-svg-safe';
 import { PageMasthead } from '@/app/_components/page-masthead';
@@ -1623,11 +1624,12 @@ function formatPhDate(iso: string | null): string {
 function monthDayWithinNext7Days(isoDate: string): boolean {
   const md = isoDate.slice(5, 10);
   if (!/^\d{2}-\d{2}$/.test(md)) return false;
-  const now = new Date();
+  // Manila's today, not the server's (UTC until 8 AM Manila — a birthday fell off the week a morning early).
+  const today = new Date(`${manilaDayKey()}T00:00:00Z`);
   for (let i = 0; i < 7; i += 1) {
-    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
-    const candidate = `${String(d.getMonth() + 1).padStart(2, '0')}-${String(
-      d.getDate(),
+    const d = new Date(today.getTime() + i * 86_400_000);
+    const candidate = `${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(
+      d.getUTCDate(),
     ).padStart(2, '0')}`;
     if (candidate === md) return true;
   }

@@ -33,7 +33,7 @@ export function CodeStepCard({
         <div className="hr-ov-card sn-signin-terra" style={{ maxWidth: 460 }}>
           {mode === 'code' ? (
             // A whole-page load: the new `aal2` cookie is read by the next page's server render.
-            <CodeStep unread={unread} onDone={() => window.location.assign(next)} />
+            <CodeStep pageHeading unread={unread} onDone={() => window.location.assign(next)} />
           ) : mode === 'signed-out' ? (
             <>
               <div className="hr-si-head">

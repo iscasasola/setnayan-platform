@@ -26,6 +26,7 @@ import { widgetLock, type ToolStatus } from '@/lib/supplier-store';
 import { PAID_WIDGET_NEEDS_PLAN_WORDS, PAID_WIDGET_RESUBSCRIBE_WORDS } from '@/lib/special-tools';
 import { formatPhp } from '@/lib/php';
 import { routes } from '@/lib/routes';
+import { MANILA_TZ } from '@/lib/manila-clock';
 
 export async function BoothEventSection({
   eventId,
@@ -84,7 +85,7 @@ export async function BoothEventSection({
   const lock = widgetLock(includedRead.status);
   const cycleActive = isVendor3dBoothActive(gateRow?.booth_addon_expires_at ?? null);
   const cycleUntil = gateRow?.booth_addon_expires_at
-    ? new Date(gateRow.booth_addon_expires_at).toLocaleDateString('en-PH', { day: 'numeric', month: 'short' })
+    ? new Date(gateRow.booth_addon_expires_at).toLocaleDateString('en-PH', { day: 'numeric', month: 'short', timeZone: MANILA_TZ })
     : null;
   const branded = cycleActive || orderState === 'active' || included;
 

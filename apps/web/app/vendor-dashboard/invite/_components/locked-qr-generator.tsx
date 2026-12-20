@@ -15,6 +15,7 @@ import { resolveVendorDateStatus } from '../date-status-actions';
 import { formatCount } from '@/lib/format-number';
 import { clearLockedQrDraft, draftStore, lockedQrInitialFromDraft, saveLockedQrDraft, takeLockedQrDraft } from '@/lib/locked-qr-draft';
 import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
+import { manilaDayKey } from '@/lib/manila-clock';
 
 type Opt = { value: string; label: string };
 
@@ -64,9 +65,9 @@ function prettyServiceLabel(label: string): string {
     : label;
 }
 
-/** Local-timezone today as YYYY-MM-DD (en-CA renders ISO order). */
+/** Today on Manila's calendar as YYYY-MM-DD — not the phone's zone. */
 function todayIso(): string {
-  return new Date().toLocaleDateString('en-CA');
+  return manilaDayKey();
 }
 
 type DateStatusTone = 'green' | 'sky' | 'amber' | 'red';

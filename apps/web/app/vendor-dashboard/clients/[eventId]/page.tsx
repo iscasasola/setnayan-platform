@@ -309,6 +309,7 @@ import type { ComponentProps } from 'react';
 import { StayForm } from '@/app/_components/stay-form';
 import { eventTypeWord } from '@/lib/event-vocabulary';
 import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
+import { MANILA_TZ } from '@/lib/manila-clock';
 
 export const metadata = { title: 'Customer Card · Supplier' };
 
@@ -432,6 +433,7 @@ function fmtShortDate(iso: string | null): string {
     month: 'short',
     day: 'numeric',
     year: 'numeric',
+    timeZone: MANILA_TZ,
   });
 }
 
@@ -448,6 +450,7 @@ function fmtCODate(iso: string | null): string {
       month: 'short',
       day: 'numeric',
       year: 'numeric',
+      timeZone: MANILA_TZ,
     });
   } catch {
     return '';

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { CalendarClock } from 'lucide-react';
-import { deriveDayOfClock, formatDuration } from '@/lib/vendor-dayof-countdown';
+import { deriveDayOfClock, formatDuration, programLeftWords } from '@/lib/vendor-dayof-countdown';
 import type { RunOfShowBlock } from '@/lib/run-of-show';
 
 /**
@@ -55,10 +55,8 @@ export function FloorClock({ blocks }: { blocks: RunOfShowBlock[] }) {
   }, []);
 
   const clock = deriveDayOfClock(blocks, new Date());
-  const steady =
-    clock.mode === 'program' && clock.hoursLeftInProgram != null
-      ? `~${clock.hoursLeftInProgram}h left in the couple’s program`
-      : 'Following the couple’s program';
+  const left = clock.mode === 'program' ? programLeftWords(clock.hoursLeftInProgram) : null;
+  const steady = left ?? 'Following the couple’s program';
 
   return (
     <div className="flex items-center gap-3">
@@ -77,9 +75,9 @@ export function FloorClock({ blocks }: { blocks: RunOfShowBlock[] }) {
                   {clock.nextLabel}
                 </span>
               </p>
-              {clock.hoursLeftInProgram != null ? (
+              {left ? (
                 <p className="mt-0.5 text-sm" style={{ color: SUB }}>
-                  ~{clock.hoursLeftInProgram}h left in the couple’s program
+                  {left}
                 </p>
               ) : null}
             </>

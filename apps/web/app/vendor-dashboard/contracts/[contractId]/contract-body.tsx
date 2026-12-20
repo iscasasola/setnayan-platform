@@ -21,6 +21,7 @@ import {
   setTwo,
 } from '../../_components/set-two/parts';
 import { ReadFailedBody } from '../../_components/set-two/read-failed';
+import { MANILA_TZ } from '@/lib/manila-clock';
 
 const ROUTE = '/vendor-dashboard/contracts/[contractId]';
 const PUBLISH_FORM = 'contract-publish';
@@ -160,7 +161,7 @@ export function ContractBody({
       {isCancelled && contract.cancelled_at ? (
         <PartNote tone="danger" icon={X}>
           Cancelled on{' '}
-          {new Date(contract.cancelled_at).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' })}
+          {new Date(contract.cancelled_at).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short', timeZone: MANILA_TZ })}
           {contract.cancelled_reason ? ` — ${contract.cancelled_reason}` : '.'}
         </PartNote>
       ) : null}

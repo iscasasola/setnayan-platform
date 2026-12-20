@@ -51,6 +51,7 @@ import {
   TemplateRows,
   TemplateSection,
 } from '@/app/_components/template-rows';
+import { MANILA_TZ } from '@/lib/manila-clock';
 
 export const metadata = { title: 'Mood Board · Supplier' };
 
@@ -407,6 +408,7 @@ export default async function VendorMoodBoardPage({ params, searchParams }: Prop
               Last updated by the couple{' '}
               {new Date(board.mood_board_updated_at).toLocaleDateString('en-PH', {
                 dateStyle: 'medium',
+                timeZone: MANILA_TZ,
               })}
             </p>
           ) : null}

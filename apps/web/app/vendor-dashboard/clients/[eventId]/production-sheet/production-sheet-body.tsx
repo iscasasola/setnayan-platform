@@ -10,6 +10,7 @@ import { TheirEventPart } from '@/app/vendor-dashboard/_components/set-two/their
 import { AddRuleSheet } from './add-rule-sheet';
 import { RuleRows, type RuleRow } from './rule-rows';
 import { BLOCK_LABELS, MEAL_LABELS, fmtQty, ruleCount, type Metrics, type PortionRule } from './production-sheet-model';
+import { MANILA_TZ } from '@/lib/manila-clock';
 
 const ROUTE = '/vendor-dashboard/clients/[eventId]/production-sheet';
 const COLUMN = 'mx-auto w-full tab:max-w-5xl print:max-w-none';
@@ -44,7 +45,7 @@ export function ProductionSheetBody({
 }) {
   const mealEntries = Object.entries(metrics.meal_counts).sort((a, b) => b[1] - a[1]);
   const blockEntries = Object.entries(metrics.per_block_headcount);
-  const asOf = metrics.as_of ? new Date(metrics.as_of).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' }) : null;
+  const asOf = metrics.as_of ? new Date(metrics.as_of).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short', timeZone: MANILA_TZ }) : null;
   const rows: RuleRow[] = rules.map((rule) => {
     const { count, basisNote } = ruleCount(rule, metrics);
     const total = Math.ceil(count * rule.qty_per_guest * (1 + rule.waste_factor_pct / 100));

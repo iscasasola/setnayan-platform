@@ -7,6 +7,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { ClientNotes, type ClientNote } from './customer-card-notes';
+import { MANILA_TZ } from '@/lib/manila-clock';
 
 /**
  * Customer Card — Activity tab.
@@ -51,6 +52,7 @@ function fmtWhen(iso: string | null): string {
     month: 'short',
     day: 'numeric',
     year: 'numeric',
+    timeZone: MANILA_TZ,
   });
 }
 

@@ -117,9 +117,16 @@ export function ScheduleUpdater({
             icon={action.kind === 'start' ? PlayCircle : SkipForward}
             label={
               action.kind === 'start'
+                ? `Start ${cutLabel(action.label)}`
+                : action.nextLabel
+                  ? `Next: ${cutLabel(action.nextLabel)}`
+                  : `Finish ${cutLabel(action.label)}`
+            }
+            title={
+              action.kind === 'start'
                 ? `Start ${action.label}`
                 : action.nextLabel
-                  ? `Finish ${action.label} → ${action.nextLabel}`
+                  ? `Finish ${action.label} → start ${action.nextLabel}`
                   : `Finish ${action.label}`
             }
             onClick={advance}
@@ -140,4 +147,14 @@ export function ScheduleUpdater({
       {note ? <p className="text-sm text-success-700">{note}</p> : null}
     </section>
   );
+}
+
+/**
+ * A part's name cut to fit the one main button on a phone. The whole "Finish X → Y" ran 450 px wide at 390 and
+ * pushed the floor page sideways (supplier walk round 3, 20 Dec 2026); the card above already says what is NOW and
+ * what is UP NEXT, and the button's title keeps the whole sentence.
+ */
+function cutLabel(label: string, max = 24): string {
+  const t = label.trim();
+  return t.length <= max ? t : `${t.slice(0, max - 1).trimEnd()}…`;
 }

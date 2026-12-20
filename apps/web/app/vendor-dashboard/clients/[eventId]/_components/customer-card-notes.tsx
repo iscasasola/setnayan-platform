@@ -4,6 +4,7 @@ import { SubmitButton } from '@/app/_components/submit-button';
 import { createClientNote, toggleClientNoteDone, deleteClientNote } from '../actions';
 import { StayForm } from '@/app/_components/stay-form';
 import { manilaTodayISO } from '@/lib/event-board';
+import { MANILA_TZ } from '@/lib/manila-clock';
 
 /**
  * Private, team-shared CRM notes on the Customer Card's Activity tab.
@@ -30,6 +31,7 @@ function fmtNoteDate(iso: string | null): string {
     month: 'short',
     day: 'numeric',
     year: 'numeric',
+    timeZone: MANILA_TZ,
   });
 }
 

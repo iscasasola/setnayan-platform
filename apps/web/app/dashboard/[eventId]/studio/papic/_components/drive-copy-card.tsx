@@ -171,6 +171,7 @@ async function DriveConnectedPanel({
     year: 'numeric',
     month: 'short',
     day: 'numeric',
+    timeZone: 'Asia/Manila',
   });
   const subfolders =
     grant.metadata?.drive_subfolders?.map((s) => s.name) ?? [...PAPIC_DRIVE_SUBFOLDERS];

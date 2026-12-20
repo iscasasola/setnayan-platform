@@ -2,6 +2,9 @@ import { papicOwnerTag } from '@/lib/papic-upload/owner-tag.server';
 import { readPoolSoftStopPct } from '@/lib/papic-event-pool';
 import { guestReusesAccountFace } from '@/lib/account-face-profile';
 import { guestGateWords } from '@/lib/papic-guest-gate-words';
+import { ADD_PHONE_PHOTOS_OVER_WORDS, addPhonePhotosUntilWords, afterTheDayAdds } from '@/lib/after-the-day-adds';
+import { AddPhonePhotosDoor } from './_components/add-phone-photos-door';
+import { actionButtonClass } from '@/components/action-button-class';
 import { Camera, Images, MailOpen } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { OpenMyInvitation } from '@/app/_components/door/open-my-invitation';
@@ -201,7 +204,7 @@ export default async function PapicGuestPage({
     eventPapicGuestAccess(admin, session.event_id),
     admin
       .from('events')
-      .select(`display_name, slug, papic_face_mode, event_type, face_tagging_declined_by_couple, venue_latitude, venue_longitude, event_end_date, ${GUEST_CAPTURE_GATE_COLUMNS}`)
+      .select(`display_name, slug, papic_face_mode, event_type, face_tagging_declined_by_couple, venue_latitude, venue_longitude, event_end_date, archived, papic_uploads_open, ${GUEST_CAPTURE_GATE_COLUMNS}`)
       .eq('event_id', session.event_id)
       .maybeSingle(),
     // Resolved only for spec § 7b's "change your mind" offer. The buy panel
@@ -292,6 +295,22 @@ export default async function PapicGuestPage({
   const chapter = await papicCameraChapter(admin, { eventId: session.event_id, guestId: session.guest_id });
   if (gate.state !== 'open' && !chapter) {
     const gateWords = guestGateWords(gate.state === 'closed' ? 'closed' : 'not_open_yet', gate.eventDay, eventName, gate.opensDay);
+    // 📲 THE DOOR AFTER THE DAY (owner 20 Dec 2026: "yes give guests 30 days for phone photos"). The camera stays
+    // closed; for 30 days after the event's last day a guest can still add the day's photos from their phone — the ONE
+    // gate (`afterTheDayAdds`), the same one the upload route refuses by. Before the day nothing changes; after the 30
+    // days the door is gone and the words say so; a put-away event has no door.
+    const adds =
+      gate.state === 'closed'
+        ? afterTheDayAdds({
+            eventDate: (ev as { event_date?: string | null } | null)?.event_date,
+            eventEndDate: (ev as { event_end_date?: string | null } | null)?.event_end_date,
+            archived: (ev as { archived?: boolean | null } | null)?.archived,
+          })
+        : null;
+    const phoneDoor =
+      adds?.state === 'open' && (ev as { papic_uploads_open?: boolean | null } | null)?.papic_uploads_open !== false
+        ? await phonePhotosDoor(admin, session, eventName, addPhonePhotosUntilWords(adds))
+        : null;
     return (
       <DoorShell
         tone="dead_end"
@@ -304,8 +323,9 @@ export default async function PapicGuestPage({
         title={gateWords.title}
         /* 📸 The day IN WORDS, on the venue's clock (owner 2026-10-13): "switches on Saturday, 12 December" — never
            "on on 2026-12-12". ONE wording with the personal-QR page (`lib/papic-guest-gate-words.ts`). */
-        sub={gateWords.sub}
+        sub={adds?.state === 'over' ? `${gateWords.sub} ${ADD_PHONE_PHOTOS_OVER_WORDS}` : gateWords.sub}
       >
+        {phoneDoor}
         {/* ⚠ THESE TWO SCREENS USED TO END AT THE SENTENCE. "Your photos are
             still in your gallery" named a place and gave no way to reach it,
             and a guest who tapped Camera on the invitation the week before
@@ -314,9 +334,10 @@ export default async function PapicGuestPage({
         {gate.state === 'closed' ? (
           <Link
             href={`/papic/me/${encodeURIComponent(session.qr_token)}`}
-            className="button-primary w-full"
+            /* One main action a screen: with the phone door drawn, "See your photos" steps back to the quiet button. */
+            className={phoneDoor ? actionButtonClass('neutral', { extra: 'w-full justify-center' }) : 'button-primary w-full'}
           >
-            See your photos
+            <span className="lbl">See your photos</span>
           </Link>
         ) : null}
         {exitSlug ? (
@@ -588,5 +609,53 @@ async function CameraColumn({
         eventEndDate={eventEndDate}
       />
     </div>
+  );
+}
+
+/**
+ * 📲 The after-the-day door's own reads (owner 20 Dec 2026) — asked ONLY when the gate says the 30 days are running, so
+ * the closed screen costs nothing more on any other day. A blocked guest, or a block list / guest row that did not
+ * answer, draws no door (the route would refuse every photo). The mark and the credits are the camera's own reads.
+ */
+async function phonePhotosDoor(
+  admin: ReturnType<typeof createAdminClient>,
+  session: { event_id: string; guest_id: string },
+  eventName: string,
+  untilWords: string,
+) {
+  const [{ data: guestRow, error: guestErr }, { data: blockRow, error: blockErr }, quota, dressRead, pro] = await Promise.all([
+    admin.from('guests').select('ugc_terms_accepted_at').eq('guest_id', session.guest_id).maybeSingle(),
+    admin
+      .from('event_blocked_users')
+      .select('id')
+      .eq('event_id', session.event_id)
+      .eq('blocked_guest_id', session.guest_id)
+      .maybeSingle(),
+    fetchGuestQuota(admin, session.event_id, session.guest_id),
+    admin
+      .from('events')
+      .select(`${HERO_MONOGRAM_COLUMNS}, logo_wanted, invite_theme, role_palette`)
+      .eq('event_id', session.event_id)
+      .maybeSingle(),
+    cameraProFor(admin, session.event_id),
+  ]);
+  if (guestErr) console.error('[supabase-error] app/papic/guest/page.tsx · from:guests.select (phone door)', guestErr);
+  if (blockErr) console.error('[supabase-error] app/papic/guest/page.tsx · from:event_blocked_users.select (phone door)', blockErr);
+  if (dressRead.error) console.error('[supabase-error] app/papic/guest/page.tsx · from:events.select (phone door mark)', dressRead.error);
+  const uploadOwner = papicOwnerTag('guest', session.guest_id, session.event_id);
+  // No owner tag (its signing secret is not set) → the queue cannot send from here: no door, as in the camera.
+  if (guestErr || blockErr || blockRow || !uploadOwner) return null;
+  const dressRow = (dressRead.data ?? null) as Parameters<typeof photoMarkOfEvent>[0];
+  return (
+    <AddPhonePhotosDoor
+      eventId={session.event_id}
+      eventName={eventName}
+      uploadOwner={uploadOwner}
+      mark={photoMarkOfEvent(dressRow, pro)}
+      termsAccepted={Boolean((guestRow as { ugc_terms_accepted_at?: string | null } | null)?.ugc_terms_accepted_at)}
+      untilWords={untilWords}
+      creditsLeft={quota.capApplies ? quota.remaining : null}
+      poolEmpty={quota.poolEmpty === true}
+    />
   );
 }

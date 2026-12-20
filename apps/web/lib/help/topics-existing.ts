@@ -25,6 +25,7 @@ import { REFUND_REPORT_WINDOW_DAYS } from '@/lib/rule-constants';
 import { papicCaptureCost } from '@/lib/papic-cameras-pure';
 import { countNoun } from '@/lib/format-number';
 import { PHONE_CLIP_MAX_MS, PHONE_CLIP_MIN_MS } from '@/lib/papic-phone-uploads';
+import { AFTER_THE_DAY_ADD_DAYS } from '@/lib/after-the-day-adds';
 import { HELP_NOT_IN_THE_APP } from './not-in-the-app';
 import type { HelpTopic } from '@/lib/help';
 import { FEE_FREE_RULE_THIRD, FEE_SCOPE_THIRD } from '@/lib/booking-fee-who-words';
@@ -808,7 +809,7 @@ export const TOPICS_EXISTING: HelpTopic[] = [
         slug: 'add-photos-from-your-phone',
         title: 'Guest: can I add photos I took on my own phone?',
         appBody: HELP_NOT_IN_THE_APP,
-        body: `Yes, if the couple allows it. Open your camera, tap your shots beside the shutter, then Add from your phone.\nWhich photos can I add? Pick freely: the date each photo was taken is read on your phone, and only photos and videos from the event day go in — screenshots and photos sent over chat carry no date, so they can't go. Tap a photo to leave it out.\nHow long can a video be? A video goes up at ${PHONE_CLIP_MIN_MS / 1000} to ${PHONE_CLIP_MAX_MS / 1000} seconds: trim a longer one on your phone, and only the part you keep is sent.\nDoes it use the couple's credits? Each photo uses ${UPLOAD_PHOTO_PRICE_WORDS} of the couple's credits. If their credits have run out, the sheet says Out of Credits and nothing is sent.\nWhy can't I see my photo yet? Some couples check guests' photos before they show — yours then appear once they keep them.`,
+        body: `Yes, if the couple allows it. Open your camera, tap your shots beside the shutter, then Add from your phone.\nWhat about after the day? For ${AFTER_THE_DAY_ADD_DAYS} days after the event you can still add the photos you took on the day: tap Camera on your invitation — the cameras have closed, and Add photos from your phone is right there.\nWhich photos can I add? Pick freely: the date each photo was taken is read on your phone, and only photos and videos from the event day go in — screenshots and photos sent over chat carry no date, so they can't go. Tap a photo to leave it out.\nHow long can a video be? A video goes up at ${PHONE_CLIP_MIN_MS / 1000} to ${PHONE_CLIP_MAX_MS / 1000} seconds: trim a longer one on your phone, and only the part you keep is sent.\nDoes it use the couple's credits? Each photo uses ${UPLOAD_PHOTO_PRICE_WORDS} of the couple's credits. If their credits have run out, the sheet says Out of Credits and nothing is sent.\nWhy can't I see my photo yet? Some couples check guests' photos before they show — yours then appear once they keep them.`,
       },
       {
         slug: 'photos-from-guests-phones',

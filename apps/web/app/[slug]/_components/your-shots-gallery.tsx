@@ -1,6 +1,7 @@
 import type { GuestOwnShots } from '@/lib/guest-live-gallery';
 import { YourShotTile } from './your-shot-tile';
 import { YourShotsStrip } from './your-shots-strip';
+import { AddPhonePhotosLink } from '@/app/papic/_components/add-phone-photos-link';
 
 /**
  * 📸 THE GALLERY'S "YOUR SHOTS" — and the door to everyone's, only when shared.
@@ -33,6 +34,7 @@ export function YourShotsGallery({
   everyoneHref,
   cameraHref = null,
   strip = false,
+  addFromPhone = null,
 }: {
   shots: GuestOwnShots | null;
   /** The guest's own key — the Save link's credential. Null: the tiles do not link. */
@@ -52,7 +54,13 @@ export function YourShotsGallery({
    * before the day (`YourShotsStrip`). Off: the full grid, as on the day's own gallery page.
    */
   strip?: boolean;
+  /**
+   * 📲 THE DOOR AFTER THE DAY (owner 20 Dec 2026: "yes give guests 30 days for phone photos") — set only while the ONE
+   * gate says the 30 days are running (`afterTheDayAdds`); the caller asks. Null: no door, exactly as before.
+   */
+  addFromPhone?: { href: string; untilWords: string } | null;
 }) {
+  const phoneDoor = addFromPhone ? <AddPhonePhotosLink href={addFromPhone.href} untilWords={addFromPhone.untilWords} /> : null;
   const everyone = everyoneHref ? (
     <a
       data-everyones-photos=""
@@ -71,6 +79,7 @@ export function YourShotsGallery({
       <section aria-label="Your shots" data-your-shots="" className="space-y-3">
         <p className="sn-eye text-ink/70">Your shots</p>
         <p className="text-sm text-ink/65">We couldn&rsquo;t load your shots just now. Refresh the page to try again.</p>
+        {phoneDoor}
         {everyone}
       </section>
     );
@@ -90,6 +99,7 @@ export function YourShotsGallery({
             <span className="lbl">Take your first photo</span>
           </a>
         ) : null}
+        {phoneDoor}
         {everyone}
       </section>
     );
@@ -126,6 +136,7 @@ export function YourShotsGallery({
           </li>
         ))}
       </ul>
+      {phoneDoor}
       {everyone}
     </section>
   );

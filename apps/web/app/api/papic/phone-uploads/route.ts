@@ -6,6 +6,7 @@ import { limitedHelperRefusal } from '@/lib/host-gate';
 import { ingestToWall } from '@/lib/live-wall';
 import { everyCopyIsNowStale } from '@/lib/a-withdrawal-reaches-every-copy.server';
 import { eventDaysOf, eventDaysWords } from '@/lib/papic-phone-uploads';
+import { ADD_PHONE_PHOTOS_OVER_WORDS, AFTER_THE_DAY_ADD_COLUMNS, addsStillTaken, afterTheDayAdds } from '@/lib/after-the-day-adds';
 
 // /api/papic/phone-uploads — 📲 GUEST PHONE UPLOADS (guest upload v2; owner 2026-11-13, rulings 2026-11-14 on #7607).
 //
@@ -43,7 +44,7 @@ export async function GET(req: Request) {
 
   const { data, error } = await createAdminClient()
     .from('events')
-    .select('display_name, event_date, event_end_date, papic_uploads_open, papic_phone_uploads_held')
+    .select(`display_name, ${AFTER_THE_DAY_ADD_COLUMNS}, papic_uploads_open, papic_phone_uploads_held`)
     .eq('event_id', session.event_id)
     .maybeSingle();
   if (error || !data) {
@@ -55,13 +56,18 @@ export async function GET(req: Request) {
     display_name: string | null;
     event_date: string | null;
     event_end_date: string | null;
+    archived: boolean | null;
     papic_uploads_open: boolean | null;
     papic_phone_uploads_held: boolean | null;
   };
   const days = eventDaysOf(row.event_date, row.event_end_date);
+  // 📅 The ONE gate the capture route refuses by (owner 20 Dec 2026, 30 days after the day — lib/after-the-day-adds.ts).
+  const adds = afterTheDayAdds({ eventDate: row.event_date, eventEndDate: row.event_end_date, archived: row.archived });
   return json({
     ok: true,
-    open: row.papic_uploads_open !== false && days !== null,
+    open: row.papic_uploads_open !== false && days !== null && addsStillTaken(adds),
+    // Why it is closed, when the 30 days are what closed it — the sheet says these words, never "the hosts aren't taking".
+    closedWords: adds.state === 'over' ? ADD_PHONE_PHOTOS_OVER_WORDS : null,
     held: row.papic_phone_uploads_held === true,
     days,
     daysWords: days ? eventDaysWords(days) : null,

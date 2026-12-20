@@ -47,6 +47,7 @@ import { maybeRunPapicNsfwRescreen } from '@/lib/papic-nsfw-rescreen-sweep';
 import { papicChapterCaptureDecision, readChapterId } from '@/lib/papic-chapter';
 import { linkCaptureToChapter, papicChapterRefusal } from '@/lib/papic-chapter.server';
 import { eventDaysOf, phoneShotOnEventDay } from '@/lib/papic-phone-uploads';
+import { AFTER_THE_DAY_ADD_COLUMNS, addsStillTaken, afterTheDayAdds } from '@/lib/after-the-day-adds';
 import { readGuestShareChoice } from '@/lib/papic-share-choice';
 
 // 10-SECOND CLIP CAP — owner 2026-07-22 · §0. The route rejects a client that
@@ -155,6 +156,10 @@ async function chapterGate(
   body: Body,
   shotAtMs: number,
 ): Promise<{ res: NextResponse | null; into: string | null }> {
+  // 📲 A photo added from the phone is asked of the window at ITS OWN taken-time (the event day it was admitted on —
+  // `phoneUploadGate` ran first), not at a camera queue's 8-day bound: weeks after the day that bound reads "now", and
+  // the closed camera would refuse the very photos the owner gave guests 30 days to add (20 Dec 2026).
+  if (isPhoneUpload(body)) shotAtMs = phoneShotInstant(body);
   const chapterId = readChapterId(body.chapter_id);
   if (!chapterId) return { res: await windowRefusal(session, admin, shotAtMs), into: null };
   // 📅 THE SIX-MONTH FLOOR HOLDS A CHAPTER TOO (owner 13 Dec 2026: *"Papic can only run 6 months before the target event
@@ -244,6 +249,15 @@ function isPhoneUpload(body: Body): boolean {
   return body.source === 'phone';
 }
 
+/**
+ * 📲 The instant a PHONE UPLOAD is judged by: the file's own taken-time, however old (owner 20 Dec 2026 — the day's
+ * photos go in for 30 days after it). A camera shot keeps the queue's bound (`judgedShotInstant`'s default); here the
+ * event-day rule and the server-clocked 30 days in `phoneUploadGate` are what bound it. Never tomorrow, as ever.
+ */
+function phoneShotInstant(body: Body): number {
+  return judgedShotInstant(body.captured_at_ms, Date.now(), Number.POSITIVE_INFINITY);
+}
+
 /** The capture's price: the camera price for a camera shot, the upload price for a phone upload. */
 function shotCost(body: Body, mediaType: 'photo' | 'clip', durationMs: number | null): number {
   return papicCaptureCost(mediaType, durationMs, isPhoneUpload(body) ? 'upload' : 'camera');
@@ -261,7 +275,7 @@ async function phoneUploadGate(
 ): Promise<{ res: NextResponse | null; held: boolean }> {
   const { data, error } = await admin
     .from('events')
-    .select('event_date, event_end_date, papic_uploads_open, papic_phone_uploads_held')
+    .select(`${AFTER_THE_DAY_ADD_COLUMNS}, papic_uploads_open, papic_phone_uploads_held`)
     .eq('event_id', session.event_id)
     .maybeSingle();
   if (error || !data) {
@@ -271,10 +285,17 @@ async function phoneUploadGate(
   const row = data as {
     event_date: string | null;
     event_end_date: string | null;
+    archived: boolean | null;
     papic_uploads_open: boolean | null;
     papic_phone_uploads_held: boolean | null;
   };
   if (row.papic_uploads_open === false) return { res: json({ error: 'uploads_closed' }, 403), held: false };
+  // 📅 THIRTY DAYS AFTER THE DAY, THEN NO MORE (owner 20 Dec 2026: "yes give guests 30 days for phone photos"). Asked of
+  // the SERVER's clock (Manila's day), never the file's — the ONE gate every door reads (lib/after-the-day-adds.ts).
+  const adds = afterTheDayAdds({ eventDate: row.event_date, eventEndDate: row.event_end_date, archived: row.archived });
+  if (!addsStillTaken(adds)) {
+    return { res: json(adds.state === 'put_away' ? { status: 'event_put_away' } : { error: 'uploads_closed' }, adds.state === 'put_away' ? 409 : 403), held: false };
+  }
   if (!phoneShotOnEventDay(shotAtMs, eventDaysOf(row.event_date, row.event_end_date))) {
     return { res: json({ error: 'not_event_day' }, 403), held: false };
   }
@@ -385,7 +406,7 @@ async function handleSign(
       const duration = parseDuration(body);
       const refused =
         (isPhoneUpload(body)
-          ? (await phoneUploadGate(session, admin, judgedShotInstant(body.captured_at_ms, Date.now()))).res
+          ? (await phoneUploadGate(session, admin, phoneShotInstant(body))).res
           : null) ??
         (await chapterGate(session, admin, body, judgedShotInstant(body.captured_at_ms, Date.now()))).res ??
         (await moderationRefusal(session, admin)) ??
@@ -465,7 +486,7 @@ async function handleRecord(
 
   const shotAtMs = judgedShotInstant(body.captured_at_ms, Date.now());
   // 📲 A phone upload: the couple's switch and the event day, before anything else is asked.
-  const phone = isPhoneUpload(body) ? await phoneUploadGate(session, admin, shotAtMs) : null;
+  const phone = isPhoneUpload(body) ? await phoneUploadGate(session, admin, phoneShotInstant(body)) : null;
   if (phone?.res) return phone.res;
   const held = phone?.held === true;
   const chapter = await chapterGate(session, admin, body, shotAtMs);

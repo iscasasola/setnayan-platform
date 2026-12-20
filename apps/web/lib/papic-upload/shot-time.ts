@@ -28,11 +28,18 @@ export const CLOCK_SKEW_MS = 10 * 60 * 1000;
 /** The oldest shutter time a queued shot may carry (the queue TTL + a day). */
 export const OLDEST_SHOT_MS = 8 * 24 * 60 * 60 * 1000;
 
-/** The instant to judge a shot's window by. Pure. */
-export function judgedShotInstant(capturedAtMs: unknown, serverNowMs: number): number {
+/**
+ * The instant to judge a shot's window by. Pure.
+ *
+ * `oldestMs` — how old a shutter time may be. A camera shot keeps {@link OLDEST_SHOT_MS} (its queue's life). A photo
+ * ADDED FROM THE PHONE'S GALLERY passes `Infinity` (owner 20 Dec 2026: guests add the day's photos for 30 days after
+ * it): its taken-time is weeks old by design, and it is bounded elsewhere — it must fall on the event's own day(s),
+ * and the server's own clock decides whether the 30 days are still running (`afterTheDayAdds`).
+ */
+export function judgedShotInstant(capturedAtMs: unknown, serverNowMs: number, oldestMs: number = OLDEST_SHOT_MS): number {
   const t = typeof capturedAtMs === 'number' ? capturedAtMs : typeof capturedAtMs === 'string' ? Number(capturedAtMs) : NaN;
   if (!Number.isFinite(t)) return serverNowMs;
   if (t > serverNowMs + CLOCK_SKEW_MS) return serverNowMs;
-  if (t < serverNowMs - OLDEST_SHOT_MS) return serverNowMs;
+  if (t < serverNowMs - oldestMs) return serverNowMs;
   return Math.min(t, serverNowMs);
 }

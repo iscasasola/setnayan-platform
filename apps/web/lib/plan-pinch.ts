@@ -15,3 +15,15 @@ export function planGestureStep(lastScale: number, scale: number, fingersDown: n
   if (fingersDown > 0 || !(scale > 0) || !(lastScale > 0)) return null;
   return scale / lastScale;
 }
+
+/**
+ * 🤏 …AND THE FINGERS THEMSELVES (owner, 20 Dec 2026, after the gesture was cancelled: *"Still snaps back"* · *"it is
+ * shaking trying to zoom but is pushing back still"*). Cancelling WebKit's `gesture*` was not enough on an iPhone: iOS
+ * also starts its own pinch from the raw touches, and the plan's `touch-none` does not stop it. Two zooms ran at once —
+ * the plan's, from the pointers, and iOS's, which bounced back — so the plan shook and was pushed back. The Grid never
+ * did this: it cancels a two-finger `touchmove` itself (`seat-room-grid.tsx`). The plan now does the same, for every
+ * touch of two or more fingers. One finger is never cancelled, so a tap still clicks and a pan still pans.
+ */
+export function planTouchIsPinch(touches: number): boolean {
+  return touches >= 2;
+}

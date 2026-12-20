@@ -9,7 +9,7 @@ import { MERGE_BASE_FIELD } from '@/lib/merge-base-field';
 import { floorPlanFieldsOf } from '@/lib/floor-plan-row';
 import { Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useOptimistic, useRef, useState, useTransition } from 'react';
 import { roomOverviewZoom } from '@/lib/seat-plan-overview';
-import { planGestureStep } from '@/lib/plan-pinch';
+import { planGestureStep, planTouchIsPinch } from '@/lib/plan-pinch';
 import {
   applySeatOp,
   changedChairKeys,
@@ -1784,13 +1784,23 @@ export function SeatingEditor({
       gestureScale = g.scale;
       if (k !== null) zoomAbout(k, g.clientX, g.clientY);
     };
+    /* 🤏 …and iOS's own pinch from the raw touches, which `touch-none` does not stop either (owner, 20 Dec 2026: *"it is
+       shaking trying to zoom but is pushing back still"*). Two fingers are cancelled here, as the Grid cancels them; the
+       pointers still arrive, so the plan's pinch runs alone. One finger is never cancelled: a tap still clicks. */
+    const onTouch = (e: TouchEvent) => {
+      if (planTouchIsPinch(e.touches.length) && e.cancelable) e.preventDefault();
+    };
     el.addEventListener('wheel', onWheel, { passive: false });
     el.addEventListener('gesturestart', onGestureStart, { passive: false });
     el.addEventListener('gesturechange', onGestureChange, { passive: false });
+    el.addEventListener('touchstart', onTouch, { passive: false });
+    el.addEventListener('touchmove', onTouch, { passive: false });
     return () => {
       el.removeEventListener('wheel', onWheel);
       el.removeEventListener('gesturestart', onGestureStart);
       el.removeEventListener('gesturechange', onGestureChange);
+      el.removeEventListener('touchstart', onTouch);
+      el.removeEventListener('touchmove', onTouch);
       if (settleTimer) clearTimeout(settleTimer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

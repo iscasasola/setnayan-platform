@@ -45,14 +45,18 @@ export function CodeStep({
   onDone,
   api = supabaseTwoStep,
   unread = false,
+  pageHeading = false,
 }: {
   /** The code (or a backup code) was accepted: the session is now `aal2`. The caller goes on. */
   onDone: () => void;
   api?: TwoStepApi;
   /** The server could not read this sign-in's level (`readAssurance` failed): start on "Couldn't check". */
   unread?: boolean;
+  /** The step IS the page (/login, /login/code): its title is the page's one `<h1>`. In the pop-up it stays an `<h2>`. */
+  pageHeading?: boolean;
 }) {
   const ids = useId();
+  const Heading = pageHeading ? 'h1' : 'h2';
   const toast = useToast();
   const [load, setLoad] = useState<Load>(unread ? { state: 'failed' } : { state: 'loading' });
   const [backups, setBackups] = useState<Backups>('unknown');
@@ -115,6 +119,7 @@ export function CodeStep({
         onBack={() => setLostOpen(false)}
         withBackup={backups === 'some'}
         api={api}
+        pageHeading={pageHeading}
         onSignedIn={async () => {
           const left = await api.backupStatus();
           if (left.kind === 'some') toast.info(`You have ${left.remaining} backup code${left.remaining === 1 ? '' : 's'} left.`);
@@ -126,9 +131,9 @@ export function CodeStep({
     <div data-code-step={load.state === 'failed' ? 'unread' : outcome ?? 'ready'}>
       <div className="hr-si-head">
         <FormingMark />
-        <h2 className="hr-ov-title" id={`${ids}-title`}>
+        <Heading className="hr-ov-title" id={`${ids}-title`}>
           {W.codeTitle}
-        </h2>
+        </Heading>
       </div>
       <p className="hr-ov-sub text-center">{W.codeLead}</p>
 
@@ -203,13 +208,16 @@ function LostPhoneStep({
   withBackup,
   api,
   onSignedIn,
+  pageHeading,
 }: {
   onBack: () => void;
   withBackup: boolean;
   api: TwoStepApi;
   onSignedIn: () => void | Promise<void>;
+  pageHeading: boolean;
 }) {
   const ids = useId();
+  const Heading = pageHeading ? 'h1' : 'h2';
   const [value, setValue] = useState('');
   const [said, setSaid] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -232,9 +240,9 @@ function LostPhoneStep({
     <div data-lost-phone="">
       <div className="hr-si-head">
         <FormingMark />
-        <h2 className="hr-ov-title" id={`${ids}-t`}>
+        <Heading className="hr-ov-title" id={`${ids}-t`}>
           {W.lostPhone}
-        </h2>
+        </Heading>
       </div>
       <p className="hr-ov-sub text-center">{withBackup ? W.lostLead : W.lostLeadAskOnly}</p>
 

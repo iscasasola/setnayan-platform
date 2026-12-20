@@ -25,6 +25,8 @@
  * Brand voice on every error + helper line per [[feedback_setnayan_no_dev_text_post_launch]].
  */
 
+// The save path reads these inputs as Manila (`datetimeLocalToIso`); the prefill must be Manila too, not the browser's zone.
+import { manilaDatetimeLocal } from '@/lib/manila-clock';
 import { useState } from 'react';
 import Link from 'next/link';
 import { SubmitButton } from '@/app/_components/submit-button';
@@ -79,28 +81,6 @@ function centavosToPesos(c: number): string {
   return (c / 100).toFixed(2);
 }
 
-/**
- * Convert an ISO timestamp to the `YYYY-MM-DDTHH:mm` shape that the
- * <input type="datetime-local"> control accepts. Renders the user's
- * LOCAL time (browser interprets ISO via Date and then we drop the TZ).
- */
-function isoToDatetimeLocal(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  const pad = (n: number) => n.toString().padStart(2, '0');
-  return (
-    d.getFullYear() +
-    '-' +
-    pad(d.getMonth() + 1) +
-    '-' +
-    pad(d.getDate()) +
-    'T' +
-    pad(d.getHours()) +
-    ':' +
-    pad(d.getMinutes())
-  );
-}
-
 export function VoucherForm({
   initial,
   services,
@@ -131,10 +111,10 @@ export function VoucherForm({
 
 
   const initialExpiresAt = initial.expires_at
-    ? isoToDatetimeLocal(initial.expires_at)
+    ? manilaDatetimeLocal(initial.expires_at)
     : '';
   const initialEffectiveFrom = initial.effective_from
-    ? isoToDatetimeLocal(initial.effective_from)
+    ? manilaDatetimeLocal(initial.effective_from)
     : '';
 
   // Live preview: given a sticker price + current form state, return the

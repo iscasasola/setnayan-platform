@@ -134,5 +134,5 @@ test('both sign-in surfaces send an account with an authenticator to the code st
   assert.match(actions, /secondStep: result\.secondStep/);
   const card = read('app/login/_components/sign-in-card.tsx');
   assert.match(card, /!state\.secondStep && onSignedIn/, 'the in-place card signed in before the code');
-  assert.match(card, /<CodeStep onDone=/);
+  assert.match(card, /<CodeStep pageHeading=\{pageHeading\} onDone=/);
 });

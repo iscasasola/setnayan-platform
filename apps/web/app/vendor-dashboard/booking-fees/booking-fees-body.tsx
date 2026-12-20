@@ -21,7 +21,7 @@ export function feeStatusTone(status: OrderStatus): Exclude<ShopPillTone, 'actio
 }
 
 function fmtDate(s: string) {
-  return new Date(s).toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: 'numeric' });
+  return new Date(s).toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'Asia/Manila' });
 }
 
 /**

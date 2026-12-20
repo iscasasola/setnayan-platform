@@ -887,7 +887,7 @@ export function formatTrackRecordMonth(row: VendorCompletedEventRow): string | n
   if (!raw) return null;
   const d = new Date(raw);
   if (Number.isNaN(d.getTime())) return null;
-  return d.toLocaleDateString('en-PH', { year: 'numeric', month: 'short' });
+  return d.toLocaleDateString('en-PH', { year: 'numeric', month: 'short', timeZone: 'Asia/Manila' });
 }
 
 /**

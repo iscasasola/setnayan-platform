@@ -105,6 +105,9 @@ import { formatCount } from '@/lib/format-number';
 import { isStoreShellRequest } from '@/lib/request-platform';
 import { ActionButton } from '@/components/action-button';
 import { MAX_PER_TYPE } from '@/lib/editorial-vendor-media';
+import { supplierCompletionStage, supplierReviewTile, type SupplierCompletionStage } from '@/lib/supplier-completion-card';
+import { withSupplierPart } from '@/lib/supplier-took-part';
+import { manilaTodayISO } from '@/lib/event-board';
 
 export const metadata = { title: 'Hub · Supplier' };
 
@@ -659,10 +662,10 @@ async function onTheDayBody(input: SetupInput, booking: { eventId: string }): Pr
   const admin = createAdminClient();
   // Delivery-to-the-couple + editorial-media counts — both keyed on today's event. Admin reads (couple-scoped
   // tables); the vendor is already booked-gated by the RPC / room read above.
-  const [completionRes, handoverRes, mediaRes] = await Promise.all([
+  const [completionRes, handoverRes, mediaRes, eventRes] = await Promise.all([
     admin
       .from('event_vendors')
-      .select('completion_status, service_marked_complete_at, customer_confirmed_received_at')
+      .select('vendor_id, status, completion_status, service_marked_complete_at, customer_confirmed_received_at')
       .eq('event_id', booking.eventId)
       .eq('marketplace_vendor_id', profile.vendor_profile_id)
       .maybeSingle(),
@@ -676,8 +679,12 @@ async function onTheDayBody(input: SetupInput, booking: { eventId: string }): Pr
       .select('media_type')
       .eq('event_id', booking.eventId)
       .eq('vendor_profile_id', profile.vendor_profile_id),
+    // The event's own date — the 30-day review fallback counts from it (lib/completion-handshake.ts).
+    admin.from('events').select('event_date').eq('event_id', booking.eventId).maybeSingle(),
   ]);
   const c = completionRes.data as {
+    vendor_id: string;
+    status: string | null;
     completion_status: string | null;
     service_marked_complete_at: string | null;
     customer_confirmed_received_at: string | null;
@@ -690,8 +697,18 @@ async function onTheDayBody(input: SetupInput, booking: { eventId: string }): Pr
     handovers.some((h) => Boolean(h.couple_acknowledged_at));
   const started = Boolean(c?.service_marked_complete_at) || handovers.length > 0;
   const deliveryStage: 0 | 1 | 2 = confirmed ? 2 : started ? 1 : 0;
-  const reviewState: 'awaiting_vendor' | 'awaiting_confirm' | 'confirmed' | 'disputed' =
-    c?.completion_status === 'disputed' ? 'disputed' : confirmed ? 'confirmed' : started ? 'awaiting_confirm' : 'awaiting_vendor';
+  // 🧾 ONE STAGE, ONE SOURCE (walk round 2, 20 Dec 2026): the tile reads the completion card's own stage function —
+  // the 7-day confirm is derived from time, never stored, so the stored columns alone said "Awaiting couple" for ever.
+  // A hand-over the couple acknowledged still counts as confirmed, as before. lib/supplier-completion-card.ts
+  const eventDate = (eventRes.data as { event_date: string | null } | null)?.event_date ?? null;
+  const completionStage: SupplierCompletionStage = c
+    ? supplierCompletionStage(
+        (await withSupplierPart(admin, [c], () => eventDate)).rows[0]!,
+        eventDate,
+        manilaTodayISO(),
+      )
+    : 'ready';
+  const tileStage: SupplierCompletionStage = completionStage !== 'disputed' && confirmed ? 'confirmed' : completionStage;
   let clipCount = 0;
   let photoCount = 0;
   for (const m of (mediaRes.data ?? []) as { media_type: string }[]) {
@@ -719,6 +736,8 @@ async function onTheDayBody(input: SetupInput, booking: { eventId: string }): Pr
   // "couldn't load", never "0% done · Not started yet", "0 clips" or "Not yet".
   const deliveryUnread = Boolean(completionRes.error || handoverRes.error);
   const mediaUnread = Boolean(mediaRes.error);
+  // The event's date decides the 30-day fallback, so a refused read of it is unread too — never a guessed stage.
+  const reviewTile = supplierReviewTile(deliveryUnread || eventRes.error ? null : tileStage);
   const DELIVERY_PCT = [0, 60, 100][deliveryStage];
   const DELIVERY_LABEL = ['Not started yet', 'In progress', 'Delivered'][deliveryStage];
 
@@ -793,30 +812,10 @@ async function onTheDayBody(input: SetupInput, booking: { eventId: string }): Pr
             hint={!mediaUnread && photoCount >= MAX_MEDIA_PER_TYPE ? 'Limit reached' : null}
           />
           <CaptureCard
-            icon={reviewState === 'confirmed' ? Star : Circle}
+            icon={reviewTile.open ? Star : Circle}
             title="Review the couple"
-            value={
-              deliveryUnread
-                ? 'Couldn’t load'
-                : reviewState === 'confirmed'
-                ? 'Ready'
-                : reviewState === 'awaiting_confirm'
-                  ? 'Awaiting couple'
-                  : reviewState === 'disputed'
-                    ? 'On hold'
-                    : 'Not yet'
-            }
-            sub={
-              deliveryUnread
-                ? 'Try again in a moment'
-                : reviewState === 'confirmed'
-                ? 'They’ve confirmed — reviews are open'
-                : reviewState === 'awaiting_confirm'
-                  ? 'Waiting for them to confirm delivery'
-                  : reviewState === 'disputed'
-                    ? 'A dispute is open on this booking'
-                    : 'Opens once you mark complete'
-            }
+            value={reviewTile.value}
+            sub={reviewTile.sub}
             // "Opens once you mark complete" — and Mark complete is VendorCompletionCard, at the top of the card's
             // Details section. Bare, this landed on the chat (#5614).
             href={`/vendor-dashboard/clients/${booking.eventId}?tab=details`}

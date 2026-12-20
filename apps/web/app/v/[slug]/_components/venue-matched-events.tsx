@@ -14,7 +14,7 @@ function monthYear(iso: string | null): string | null {
   if (!iso) return null;
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return null;
-  return d.toLocaleDateString('en-PH', { year: 'numeric', month: 'short' });
+  return d.toLocaleDateString('en-PH', { year: 'numeric', month: 'short', timeZone: 'Asia/Manila' });
 }
 
 export function VenueMatchedEvents({

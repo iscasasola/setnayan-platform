@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useState } from 'react';
+import { useActionState, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ShieldCheck } from 'lucide-react';
 import { StarRatingInput } from '@/app/_components/star-rating-input';
@@ -8,6 +8,7 @@ import { SubmitButton } from '@/app/_components/submit-button';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { GUEST_REVIEW_LINE_MAX, type GuestShownAs } from '@/lib/guest-reviews';
 import { actionButtonClass } from '@/components/action-button';
+import { NOT_THROUGH, notThroughAction } from '@/lib/not-through';
 
 /**
  * ⭐ THE GUEST FORM — prototype § 7 "Guest review · new screen", one screen, ONE supplier (owner, 6 Nov: "a request
@@ -51,7 +52,13 @@ export function GuestReviewForm({
   /** Back to the guest's own Event Hub. */
   backHref: string;
 }) {
-  const [state, send] = useActionState(action, { status: 'idle' } as GuestReviewSendState);
+  // 📶 A guest sends this at the venue: a send the signal dropped answers in place, with what was typed kept — never
+  // the error page (walk round 2, 20 Dec 2026).
+  const formRef = useRef<HTMLFormElement>(null);
+  const [state, send] = useActionState(
+    notThroughAction<GuestReviewSendState>(action, { status: 'refused', message: NOT_THROUGH }, formRef),
+    { status: 'idle' } as GuestReviewSendState,
+  );
   const [card, setCard] = useState<string>(cards[0]?.serviceId ?? '');
   const [shot, setShot] = useState<string>('');
   const [shownAs, setShownAs] = useState<GuestShownAs>('name');
@@ -62,7 +69,7 @@ export function GuestReviewForm({
 
   const current = cards.find((c) => c.serviceId === card) ?? null;
   return (
-    <form action={send} className="sn-glass-bare rounded-xl p-4" data-guest-review="form">
+    <form ref={formRef} action={send} className="sn-glass-bare rounded-xl p-4" data-guest-review="form">
       <input type="hidden" name="slug" value={slug} />
       <input type="hidden" name="event_id" value={eventId} />
       <input type="hidden" name="service_id" value={card} />

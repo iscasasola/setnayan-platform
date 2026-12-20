@@ -158,6 +158,7 @@ import { serviceDetailsEnabled } from '@/lib/service-details-flag';
 import type { ServiceInquireMode } from './_components/service-details-sheet';
 import type { PackageAskTarget } from '@/app/_components/vendor-packages/lock-modal';
 import { joinVendorWaitlist } from './waitlist-actions';
+import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { DirectionsMenu } from '@/app/_components/nav-links';
 import { ShopReachLine, ShopReachMap } from './_components/shop-reach';
@@ -3378,7 +3379,7 @@ export async function renderVendorBySlug({
                 quote={pinnedLeadQuote}
                 stars={viewerTierCaps.reviewStarsCounted ? pinnedLead.rating_overall : null}
                 author={pinnedLead.couple_display_name?.trim() || 'Verified couple'}
-                when={new Date(pinnedLead.created_at).toLocaleDateString('en-PH', { month: 'short', year: 'numeric' })}
+                when={new Date(pinnedLead.created_at).toLocaleDateString('en-PH', { month: 'short', year: 'numeric', timeZone: 'Asia/Manila' })}
               />
             ) : null}
           </div>
@@ -3972,7 +3973,8 @@ export async function renderVendorBySlug({
                       That didn&rsquo;t save — please try again.
                     </p>
                   ) : null}
-                  <form action={joinVendorWaitlist} className="mt-3">
+                  {/* 📶 A join the signal dropped says so in place — never the error page (walk round 2, 20 Dec 2026). */}
+                  <NotThroughForm action={joinVendorWaitlist} className="mt-3">
                     <input type="hidden" name="slug" value={slug} />
                     <input
                       type="hidden"
@@ -3990,7 +3992,7 @@ export async function renderVendorBySlug({
                     >
                       Join the waitlist for this date
                     </SubmitButton>
-                  </form>
+                  </NotThroughForm>
                 </>
               )}
             </div>
@@ -4866,6 +4868,8 @@ function ReviewRow({
       ? review.couple_display_name
       : 'Verified couple';
   const dateLabel = new Date(review.created_at).toLocaleDateString('en-PH', {
+    // 🕐 The Manila day, not the server's UTC day (walk round 2, 20 Dec 2026).
+    timeZone: 'Asia/Manila',
     year: 'numeric',
     month: 'short',
     day: 'numeric',
@@ -5042,6 +5046,7 @@ function VendorReplyBlock({
 }) {
   const repliedAt = review.vendor_reply_at
     ? new Date(review.vendor_reply_at).toLocaleDateString('en-PH', {
+        timeZone: 'Asia/Manila',
         year: 'numeric',
         month: 'short',
         day: 'numeric',

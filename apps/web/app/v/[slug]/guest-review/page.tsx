@@ -133,7 +133,7 @@ export default async function GuestReviewPage({ params, searchParams }: Props) {
   const cards: GuestReviewCard[] = [...titles.entries()].map(([serviceId, title]) => ({ serviceId, title }));
 
   const g = guestRes.data as { first_name: string | null; last_name: string | null } | null;
-  const stampDay = checkedInAt ? new Date(checkedInAt).toLocaleDateString('en-PH', { month: 'short', day: 'numeric' }) : null;
+  const stampDay = checkedInAt ? new Date(checkedInAt).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', timeZone: 'Asia/Manila' }) : null;
   const checkedInLabel = `Checked in at the door${stampDay ? ` · ${stampDay}` : ''}`;
 
   return (

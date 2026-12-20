@@ -79,3 +79,29 @@ export const SUPPLIER_COMPLETION_WORDS = {
   review_open: 'The couple’s review is already open. Mark your service complete to close this booking on your side.',
   before_day: 'You can mark it complete from the event day.',
 } as const;
+
+/**
+ * The Event Hub's "Review the couple" tile — the SAME stage, in tile form (walk round 2, 20 Dec 2026).
+ * The tile read only the stored columns, so past 7 days it still said "Awaiting couple · Waiting for them to confirm
+ * delivery". `null` = the booking could not be read.
+ */
+export function supplierReviewTile(stage: SupplierCompletionStage | null): { value: string; sub: string; open: boolean } {
+  switch (stage) {
+    case null:
+      return { value: 'Couldn’t load', sub: 'Try again in a moment', open: false };
+    case 'disputed':
+      return { value: 'On hold', sub: 'A dispute is open on this booking', open: false };
+    case 'confirmed':
+      return { value: 'Ready', sub: 'They’ve confirmed — reviews are open', open: true };
+    case 'auto_confirmed':
+    case 'marked_review_open':
+    case 'review_open':
+      return { value: 'Ready', sub: SUPPLIER_COMPLETION_WORDS[stage], open: true };
+    case 'waiting':
+      return { value: 'Awaiting couple', sub: SUPPLIER_COMPLETION_WORDS.waiting, open: false };
+    case 'before_day':
+      return { value: 'Not yet', sub: SUPPLIER_COMPLETION_WORDS.before_day, open: false };
+    case 'ready':
+      return { value: 'Not yet', sub: 'Opens once you mark complete', open: false };
+  }
+}

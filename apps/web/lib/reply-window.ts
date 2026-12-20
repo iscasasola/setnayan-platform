@@ -65,7 +65,9 @@ export type ReplyWindowReason =
   /** The reply-by date, or the couple's own close date, has passed. */
   | 'close_date_passed'
   /** The Invitation has handed over to The Day (or the story after it). */
-  | 'the_day';
+  | 'the_day'
+  /** The day is over — and the couple's pin still shows the Invitation (walk 20 Dec 2026). */
+  | 'after_the_day';
 
 export type ReplyWindow = {
   state: ReplyWindowState;
@@ -159,6 +161,16 @@ export function replyWindow(eventIn: ReplyWindowEvent, now: Date | number, tz: s
   const invitationDay = pinnedBefore ? null : invitationOpensOn(event.event_date, event.std_invitation_launch_date);
 
   if (pick.open === 'closed') return { state: 'closed', reason: 'closed_by_couple', opensOn: null, closesOn: null };
+  /* 🚪 THE DAY IS OVER (guest walk, 20 Dec 2026). The couple's pin stands after the day (owner 20 Dec 2026: "we need
+     to be able to edit") — so a pinned Invitation or Save the Date reached the lines below as `open` / `before`, and
+     the morning after the wedding a guest could still send "I'm coming". A reply to a day that has happened is not a
+     reply: closed, whatever the pin and whatever "Now" says — asked BEFORE the page's face, so every door says the
+     one sentence ("Replies have closed.") whether the page wears the story or a pinned Invitation. Asked of the DATE alone
+     (`getLifecyclePhase` — the one "has it happened?", 06:00 the morning after the last day, at the venue). The
+     couple's own edits on the Guest list never ask this window. */
+  if (getLifecyclePhase(dayOf(event.event_date), zone, dayOf(event.event_end_date), nowMs, dayOf(event.std_invitation_launch_date)) === 'editorial') {
+    return { state: 'closed', reason: 'after_the_day', opensOn: null, closesOn: null };
+  }
   if (stage === 'after') return { state: 'closed', reason: 'the_day', opensOn: null, closesOn: null };
 
   if (pick.open === 'now') {
@@ -180,6 +192,9 @@ export function replyWindow(eventIn: ReplyWindowEvent, now: Date | number, tz: s
   if (ownOpen && today < ownOpen) return { state: 'not_yet', reason: 'opens_on_date', opensOn: ownOpen, closesOn };
   return { state: 'open', reason: 'open', opensOn: null, closesOn };
 }
+
+/** What the reply door says once the day is over and the Invitation is still shown (lead's ruling, 20 Dec 2026). */
+export const REPLIES_HAVE_CLOSED = 'Replies have closed.';
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -216,6 +231,8 @@ export function replyWindowWords(
     const label = replyDayLabel(window.opensOn);
     return { line: label ? `Replies open on ${label}` : 'Replies are not open yet', sub: null };
   }
+  // After the day there is nothing left to change: one sentence, no "Need to change?".
+  if (window.reason === 'after_the_day') return { line: REPLIES_HAVE_CLOSED, sub: null };
   return { line: 'Replies are closed.', sub: canMessage ? `Need to change? Message ${organizer}.` : null };
 }
 

@@ -23,6 +23,7 @@ export function SeatFrame({
   roomFooter,
   names,
   footer = true,
+  dayOver = false,
   children,
 }: {
   slug: string;
@@ -41,6 +42,8 @@ export function SeatFrame({
   names: string;
   /** The "See you soon" sign-off. Off on the day, where A2 must fit one screen. */
   footer?: boolean;
+  /** The Day has closed (`theDayIsOverAt(theDayFor(event))`) — the sign-off's "See you soon." is not drawn. */
+  dayOver?: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -65,9 +68,12 @@ export function SeatFrame({
       <div className="relative mx-auto w-full max-w-md pb-6 lg:max-w-5xl lg:px-16">{children}</div>
       {footer ? (
         <p className="px-6 pb-2 pt-4 text-center text-xs text-ink/70">
-          <span aria-hidden className="block font-serif text-2xl italic leading-tight text-terracotta-700">
-            See you soon.
-          </span>
+          {/* Hidden once The Day has closed (owner 20 Dec 2026: "hide it") — the names line stays. */}
+          {dayOver ? null : (
+            <span aria-hidden className="block font-serif text-2xl italic leading-tight text-terracotta-700">
+              See you soon.
+            </span>
+          )}
           {names} · Event Hub by Setnayan
         </p>
       ) : null}

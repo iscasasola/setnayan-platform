@@ -18,7 +18,7 @@ import type { EventTableRow } from '@/lib/seating';
 import { renderInvitationQrSvg } from '@/lib/qr';
 import { resolveMonogram } from '@/lib/monogram';
 import { formatEventDate } from '@/lib/events';
-import { clockPartOpen } from '@/lib/event-clock';
+import { clockPartOpen, theDayIsOverAt } from '@/lib/event-clock';
 import { eventClockNow, theDayFor } from '@/lib/event-clock.server';
 import { eventTimezoneFromCoords } from '@/lib/event-timezone.server';
 import { fetchPublicScheduleBlocks, formatBlockTimeRange } from '@/lib/schedule';
@@ -183,6 +183,7 @@ export default async function FindSeatPage({ params, searchParams }: Props) {
         postmark={mode === 'search' ? null : postmark}
         roomFooter={<RoomFooter links={roomLinks} />}
         names={names}
+        dayOver={theDayIsOverAt(theDayFor(event))}
       >
         {mode === 'search' ? (
           <NameSearch
@@ -379,6 +380,7 @@ export default async function FindSeatPage({ params, searchParams }: Props) {
       roomFooter={<RoomFooter links={roomLinks} />}
       names={names}
       footer={!(dayOf && table)}
+      dayOver={theDayIsOverAt(theDayFor(event))}
     >
       {/* 📶 R18 — saved for offline with the rest of this guest's Event Hub (the viewer's own copy only). */}
       <RoomSavedMark slug={slug} />

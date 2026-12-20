@@ -15,6 +15,7 @@ import { fetchDueFeeBills, FEE_BILLS_UNREADABLE } from '@/lib/booking-fee-disclo
 import { overdueTopUps } from '@/lib/booking-fee-top-up';
 import { bookingShopHasOverdueFee } from '@/lib/booking-fee-overdue.server';
 import { manilaToday as manilaTodayYmd } from '@/lib/std-views';
+import { isBeforeEventDay } from '@/lib/supplier-completion-card';
 import { mintLeftAnUnpaidBill } from '@/lib/couple-booked-and-settled';
 import { emitNotification } from '@/lib/notification-emit';
 import { narrowEventDateAfterAgreement } from '@/lib/date-narrowing.server';
@@ -105,7 +106,7 @@ export async function vendorMarkServiceComplete(formData: FormData) {
   const admin = createAdminClient();
   const { data: ev, error: evError } = await admin
     .from('event_vendors')
-    .select('vendor_id, vendor_name, completion_status, service_marked_complete_at')
+    .select('vendor_id, vendor_name, status, completion_status, service_marked_complete_at')
     .eq('event_id', eventId)
     .eq('marketplace_vendor_id', profile.vendor_profile_id)
     .maybeSingle();
@@ -128,6 +129,26 @@ export async function vendorMarkServiceComplete(formData: FormData) {
     );
 
   if (!ev.service_marked_complete_at && ev.completion_status !== 'confirmed') {
+    // 📅 NOT BEFORE THE EVENT DAY (owner, 20 Dec 2026, "whatever you recommend"): the card hides the button before the
+    // day (Manila) and the action refuses too — a posted form is not held back by a hidden button. A refused date read
+    // marks nothing (said as the failed save); an event with no date is not held back. lib/supplier-completion-card.ts
+    const { data: dayRow, error: dayError } = await admin
+      .from('events')
+      .select('event_date')
+      .eq('event_id', eventId)
+      .maybeSingle();
+    if (dayError) {
+      console.error(`[vendorMarkServiceComplete] could not read the event day for event_id=${eventId}:`, dayError.message);
+    }
+    if (dayError || isBeforeEventDay((dayRow as { event_date: string | null } | null)?.event_date, manilaTodayYmd())) {
+      redirect(
+        vendorClientSurfaceHref(eventId, 'completion', {
+          shellOn: isRelationshipWorkspaceEnabled(),
+          query: { completed: dayError ? 'error' : 'early' },
+        }),
+      );
+    }
+
     // 🧾 THE MARK IS READ BACK (post-wedding walk part 2, 20 Dec 2026). Supabase resolves with `{ error }` — it does not
     // throw — and this write was not looked at: a refused mark still told the supplier "Marked complete" and told the
     // couple to confirm a delivery that was never recorded. A refusal is now said on the card, and nobody is notified.
@@ -152,6 +173,7 @@ export async function vendorMarkServiceComplete(formData: FormData) {
       );
     }
     const newlyMarked = (marked ?? []).length > 0;
+    const reviewAlreadyOpen = ev.status === 'delivered' || ev.status === 'complete';
 
     // EVERY couple member, not `.maybeSingle()`. That call ERRORS on two rows —
     // and an event with both partners on it has two — so `data` came back null
@@ -174,7 +196,10 @@ export async function vendorMarkServiceComplete(formData: FormData) {
         userId: m.user_id,
         type: 'review_request',
         title: `${ev.vendor_name ?? 'Your supplier'} marked their service complete`,
-        body: 'Confirm you received everything to unlock your review and photos.',
+        // The review may already be open (the 30-day fallback flipped the booking to delivered) — then nothing is "unlocked".
+        body: reviewAlreadyOpen
+          ? 'Your review is already open. Take a minute to tell others how it went.'
+          : 'Confirm you received everything to unlock your review and photos.',
         relatedUrl: routes.dashboard.vendors.review(eventId, ev.vendor_id),
       });
     }

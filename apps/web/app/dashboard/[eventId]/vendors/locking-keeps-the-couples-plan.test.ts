@@ -90,8 +90,11 @@ describe('locking keeps the couple’s plan', () => {
     const stamps = (block.match(/on_lock_anchor_date:\s*lockDateIso/g) ?? []).length;
     // keep+readable, keep+unreadable, and the upsert for a plan-less supplier.
     assert.equal(stamps, 3, `expected the lock day stamped on all three paths, found ${stamps}`);
-    assert.match(src, /const lockDateIso = booking\.marketplace_vendor_id\s*\?[^:]+:\s*manilaTodayIso\(\)/,
-      'a self-added supplier’s lock day is no longer the Manila day the couple clicked');
+    // 20 Dec 2026 (lead, supplier walk): the marketplace path is the Manila day too — it kept the UTC day as "a separate
+    // decision", so a lock between midnight and 8am Manila was dated a day early. A date boundary only.
+    assert.match(src, /const lockDateIso = manilaTodayIso\(\);/,
+      'the lock day is no longer the Manila day the couple clicked');
+    assert.doesNotMatch(src, /lockDateIso = [^;]*toISOString\(\)/, 'the lock day is read off the UTC clock again');
   });
 
   it('does not overwrite a self-added supplier’s plan when the read fails', () => {

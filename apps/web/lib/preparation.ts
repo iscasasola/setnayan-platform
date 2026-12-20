@@ -97,6 +97,7 @@ import {
   type ChecklistItemRow,
 } from './checklist';
 import { checklistTaskAnchor } from './checklist-anchor';
+import { MANILA_TZ, manilaTime } from './manila-clock';
 import { foldsIntoDoneTask, twinTaskKey, type PlanningTwinSignal } from './planning-twins';
 import {
   resolveAppointmentLabel,
@@ -555,7 +556,6 @@ async function fetchAppointmentItems(
     }
   }
 
-  const fmt = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' });
   return rows.map((row) => {
     const date = new Date(row.scheduled_at as string);
     // No catalog fetch — resolveAppointmentLabel falls back to a humanized type
@@ -570,7 +570,8 @@ async function fetchAppointmentItems(
       date,
       daysFromNow: daysBetween(date, now),
       title,
-      subtitle: `${fmt.format(date)} · ${kindLabel}${where}`,
+      // 🕰 A meeting is a real instant: its hour is Manila's (`manilaTime`), not the server's UTC.
+      subtitle: `${manilaTime(date)} · ${kindLabel}${where}`,
       href: vendor
         ? `/dashboard/${eventId}/vendors/${vendor.vendorId}/workspace?tab=schedule`
         : `/dashboard/${eventId}/vendors`,
@@ -842,9 +843,24 @@ async function fetchTaskItems(
 // One piece of work shows once — the fold (lib/planning-twins.ts)
 // ----------------------------------------------------------------------------
 
-function shortDate(d: Date | null): string | null {
-  if (!d) return null;
-  return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(d);
+const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
+
+/**
+ * 📅 "Dec 19" — the day a row is on, said by WHERE ITS DATE CAME FROM (Ship's decision, 20 Dec 2026, under the owner's
+ * Dec 20 "you do not ask decisions from me"). The agenda holds two kinds of `date`:
+ *   · a MEETING (`event_appointments.scheduled_at`) is a real instant → the Manila day it falls on (7 AM on the 20th in
+ *     Manila is 11 PM on the 19th in UTC, where the server draws).
+ *   · everything else is a CALENDAR DAY (a DATE column, or a day counted from one) built at local noon by
+ *     `new Date('YYYY-MM-DD' + 'T12:00:00')` → read back from its own parts, no zone: it is the same day everywhere.
+ * One zone for both was wrong for one of them.
+ */
+export function preparationDay(item: Pick<PreparationItem, 'source' | 'date'>): string | null {
+  const d = item.date;
+  if (!d || Number.isNaN(d.getTime())) return null;
+  if (item.source === 'meeting') {
+    return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: MANILA_TZ }).format(d);
+  }
+  return `${MONTH_SHORT[d.getMonth()]} ${d.getDate()}`;
 }
 
 /**
@@ -878,7 +894,7 @@ export function foldTwins(items: ReadonlyArray<PreparationItem>): PreparationIte
       const t = taskByKey.get(it.templateKey);
       if (!t || t.id !== it.id || !t.folded || t.folded.length === 0) return it;
       const [first, ...rest] = t.folded;
-      const when = shortDate(first!.date);
+      const when = preparationDay(first!);
       const money = t.folded.find((f) => f.amountPhp !== undefined)?.amountPhp;
       return {
         ...t,

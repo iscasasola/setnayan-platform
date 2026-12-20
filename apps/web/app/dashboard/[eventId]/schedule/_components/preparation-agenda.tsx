@@ -14,6 +14,7 @@ import {
   isTodoItem,
   planningProgress,
   planningRowId,
+  preparationDay,
   type PreparationAgenda,
   type PreparationItem,
   type PreparationSource,
@@ -229,7 +230,7 @@ function PreparationRow({
   const dateColumn = (
     <>
       <span className="text-xs uppercase tracking-[0.06em] text-ink/70">
-        {item.date ? monthDay(item.date) : 'No date'}
+        {preparationDay(item)?.toUpperCase() ?? 'No date'}
       </span>
       <span
         className={`mt-0.5 font-mono text-xs uppercase tracking-[0.06em] ${
@@ -465,12 +466,6 @@ function chipStylesFor(source: PreparationSource): string {
     default:
       return 'bg-mulberry/10 text-mulberry';
   }
-}
-
-function monthDay(date: Date): string {
-  return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' })
-    .format(date)
-    .toUpperCase();
 }
 
 function relativeTag(daysFromNow: number): string {

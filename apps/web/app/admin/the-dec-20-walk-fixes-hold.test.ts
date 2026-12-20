@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { DOOR_CHOICE } from '@/app/[slug]/_components/door-choice-words';
+import { stripComments } from '@/lib/strip-comments';
 
 /**
  * THE 20 DEC 2026 WALK OF THE PUBLIC SITE AND ADMIN — WHAT IT FIXED STAYS FIXED.
@@ -30,10 +31,7 @@ import { DOOR_CHOICE } from '@/app/[slug]/_components/door-choice-words';
 const WEB = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (rel: string) => readFileSync(join(WEB, rel), 'utf8');
 /** Code only: a comment that quotes the old line must not trip (or satisfy) a check. */
-const code = (rel: string) =>
-  read(rel)
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/^\s*\/\/.*$/gm, '');
+const code = (rel: string) => stripComments(read(rel));
 
 const UTC_DAY = /new Date\(\)\.toISOString\(\)\.slice\(0, ?10\)/;
 

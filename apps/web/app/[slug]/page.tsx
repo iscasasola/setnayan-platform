@@ -2740,6 +2740,7 @@ async function invitationBody({
           replyChangeable={repliesNow.state === 'open'}
           keep={keepOnTicket ? keepNode : null}
           stubs={meStubStrip ? { strip: meStubStrip, href: `#${STUB_YOUR_STUBS_ID}` } : null}
+          dayOver={eventIsPast}
           mark={passBlockMark}
         />
       </div>

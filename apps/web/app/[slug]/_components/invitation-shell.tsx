@@ -46,6 +46,7 @@ export function InvitationShell({
   kitClosing = null,
   closingMark = null,
   closingLine = null,
+  closingDayOver = false,
 }: {
   /**
    * 🕯 THE CLOSING'S LINE (owner 2026-10-17, `lib/closing-line.ts`): the hero row's `elements.closing` — the couple's
@@ -53,6 +54,8 @@ export function InvitationShell({
    * byte as before. Stamped with its part key on the Maker's canvas only (`closingMark` is that canvas's tell).
    */
   closingLine?: HubElementStyle | null;
+  /** 🕯 The Day has closed: the default "See you soon." is not drawn; the couple's own words stay (`ClosingLine`). */
+  closingDayOver?: boolean;
   /**
    * 🕯 THE CLOSING'S MAKER MARKER (owner 2026-10-17, DECISION_LOG "THE CLOSING ('SEE YOU SOON') IS ITS OWN SCENE IN THE
    * MAKER"): `site-body.tsx`'s `makerMark('f:closing')` — a hidden span set right BEFORE the footer, so the canvas's
@@ -318,7 +321,7 @@ export function InvitationShell({
       {closingMark}
       {kitClosing ? (
         <footer className="relative z-10 text-center">
-          <KitClosing {...kitClosing} hideWatermark={hideWatermark} setnayanMark={setnayanMark} line={closingLine} stamp={closingMark != null} />
+          <KitClosing {...kitClosing} hideWatermark={hideWatermark} setnayanMark={setnayanMark} line={closingLine} stamp={closingMark != null} dayOver={closingDayOver} />
         </footer>
       ) : (
       <footer
@@ -330,7 +333,7 @@ export function InvitationShell({
             the light gold vanished on a light page over the theme's moving
             ground. `terracotta-700` is every theme's own deepest accent — white
             on Cyber Neon, a deep gold on a Mood-Board page. */}
-        <ClosingLine line={closingLine} stamp={closingMark != null} className={`font-pahina text-lg italic ${backdrop ? 'text-cream/90' : 'text-terracotta-700'}`} />
+        <ClosingLine line={closingLine} stamp={closingMark != null} dayOver={closingDayOver} className={`font-pahina text-lg italic ${backdrop ? 'text-cream/90' : 'text-terracotta-700'}`} />
         <SetnayanMarkLine mark={markOrLegacy(setnayanMark, hideWatermark)} className={`mt-3 text-xs ${backdrop ? 'text-cream/55' : 'text-ink/70'}`} />
       </footer>
       )}

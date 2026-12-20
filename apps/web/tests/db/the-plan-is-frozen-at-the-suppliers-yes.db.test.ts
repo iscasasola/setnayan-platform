@@ -271,7 +271,9 @@ test('the plan frozen at the yes is the plan the direct lock freezes — same am
   assert.deepEqual(ap.instances_json, dp.instances_json, 'the yes froze a different plan from the direct lock');
   assert.equal(ap.is_default_seeded, dp.is_default_seeded);
   // The "on lock" instalment counts from TODAY (the yes), not from the request.
-  const today = new Date().toISOString().slice(0, 10);
+  // Manila's day, as the lock dates it since #9156 (lib/booking-fee-lock.server.ts): from 4 p.m. UTC it is already
+  // tomorrow there, and the UTC day made every CI run in those hours red (20 Dec 2026). Test clock only.
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' }).format(new Date());
   const onLock = ap.instances_json.find((i) => i.due_anchor === 'on_lock') ?? ap.instances_json[0]!;
   assert.equal(onLock.due_date, today, 'the plan is dated from the request, not from the yes');
 

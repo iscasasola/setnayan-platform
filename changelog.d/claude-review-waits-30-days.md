@@ -1,0 +1,1 @@
+- A supplier's review now opens when the supplier marks the job done; if they never do, it opens 30 days after the event (was: every booked supplier flipped to "delivered" the day after).

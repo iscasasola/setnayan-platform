@@ -3121,16 +3121,25 @@ async function fetchVendorPhotoMaps(
 /**
  * No-cron review-request sweep (lifted verbatim from the old flat-list page —
  * it was a module-local helper there, not a shared import). Any vendor still
- * in contracted/deposit_paid 24h past the event date flips to delivered + a
- * review_request notification fires. Race-guarded + idempotent.
+ * in contracted/deposit_paid REVIEW_FALLBACK_DAYS past the event date flips to
+ * delivered + a review_request notification fires. Race-guarded + idempotent.
+ *
+ * 🕰 30 DAYS, NOT 24 HOURS (owner, 20 Dec 2026, the second morning after the first wedding: a review waits for the
+ * supplier to mark the job done — "up to 30 days"). The supplier's own "Mark service complete" is the way a review
+ * opens; this sweep is only the fallback for a supplier who never marks, a month after the day. Before, it flipped
+ * every booked supplier to "delivered" the day after and told the couple so, although nobody had marked anything.
+ * 🔒 lib/a-review-waits-for-the-supplier.test.ts
  */
+/** The fallback: a month after the day, a supplier who never marked the job done is treated as delivered. */
+const REVIEW_FALLBACK_DAYS = 30;
+
 async function sweepRipeReviewRequests(
   eventId: string,
   coupleUserId: string,
 ): Promise<void> {
   try {
     const admin = createAdminClient();
-    const cutoffIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    const cutoffIso = new Date(Date.now() - REVIEW_FALLBACK_DAYS * 24 * 60 * 60 * 1000).toISOString();
     const { data: ripe, error: ripeError } = await admin
       .from('event_vendors')
       .select(
@@ -3180,7 +3189,7 @@ async function sweepRipeReviewRequests(
         userId: coupleUserId,
         type: 'review_request',
         title: `How was ${v.vendor_name ?? 'your supplier'}?`,
-        body: 'Their service is marked delivered. Take a minute to leave a public review.',
+        body: 'It has been a month since your event. Take a minute to leave a public review.',
         relatedUrl: `/dashboard/${eventId}/vendors/${v.vendor_id}/review`,
       });
     }

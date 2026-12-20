@@ -93,6 +93,7 @@ import { CarminaRoom, type CarminaTable } from '@/app/_components/plan3d/kit/car
 import { SEAT_MANNEQUIN_READY, seatLookFromAttire, type SeatLook } from '@/lib/seat-plan-look';
 import { SEAT_PLAN_SHOW_VIEW_EVENT } from '@/lib/seat-plan-views';
 import { RoomViewTools } from './room-view-tools';
+import { planTouchIsPinch } from '@/lib/plan-pinch';
 import { AccentsSheet } from './accents-sheet';
 import { useSeatingLiveRefresh } from '@/app/dashboard/[eventId]/seating/_components/use-seating-live-refresh';
 import { SeatRoomLinkContext } from '@/app/dashboard/[eventId]/seating/_components/seat-room-link';
@@ -590,6 +591,23 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
 
   // The lab surface (the bubble's positioning container).
   const wrapperRef = useRef<HTMLDivElement>(null);
+  /* 🤏 THE ROOM'S PINCH IS THE ROOM'S OWN (owner, 20 Dec 2026, on an iPhone: *"3d is the one not zooming properly"*).
+     iOS starts its own pinch from the raw touches, which `touch-action: none` does not stop, and it fought the orbit's
+     two-finger zoom. Two fingers are cancelled here, as the 2D plan and the Grid cancel them; the pointer events still
+     reach the orbit. One finger is never cancelled: a tap still picks, a drag still turns. (`lib/plan-pinch.ts`) */
+  useEffect(() => {
+    const el = wrapperRef.current;
+    if (!el) return;
+    const onTouch = (e: TouchEvent) => {
+      if (planTouchIsPinch(e.touches.length) && e.cancelable) e.preventDefault();
+    };
+    el.addEventListener('touchstart', onTouch, { passive: false });
+    el.addEventListener('touchmove', onTouch, { passive: false });
+    return () => {
+      el.removeEventListener('touchstart', onTouch);
+      el.removeEventListener('touchmove', onTouch);
+    };
+  }, []);
   // 📱 No GPU context while the room is hidden: R4 keeps this room mounted after its first open (behind `hidden` while
   // 2D or List shows); a 0×0 wrapper unmounts the Canvas, which releases its WebGL context. The room itself — its
   // lock, its mode, its picks — stays mounted.

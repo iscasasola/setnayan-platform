@@ -13,8 +13,8 @@
  *     options every shop starts from) and `preview` (Send is off); the Gown Maker opens without `send`, so its last
  *     step is Done. No price is invented — the sample shop has no cake card, so the total says the shop quotes it.
  *   · The rows come from `MAKERS` (lib/makers.ts) and open through `canOpenMaker` — "and all future makers" (owner).
- *   · The Shoe Maker is a prototype in the specs repo only (owner: "a plan, prototype only, not to build yet"); its
- *     row says so and has no button.
+ *   · The Shoe Maker (owner, 20 Dec 2026: "gown, cake, shoemaker, ring maker, bag maker") opens the same way: on the
+ *     sample shop, without `send`, so its last button is Done. It is not on sale yet, and its row says so.
  *
  * 🔒 admin/studio/makers-open-for-admins-only.test.ts
  */
@@ -29,14 +29,17 @@ import { GOWN_STOCK_FABRICS, startingGownBody, startingGownConfig } from '@/lib/
 import type { CakeOpenRead } from '@/app/_components/cake-maker/cake-actions';
 import { MAKERS, canOpenMaker, makerOf, type MakerKey, type MakerViewer } from '@/lib/makers';
 
-// Both makers are heavy (3D): fetched only when an admin presses Open, never in the Studio's first load.
+// The makers are fetched only when an admin presses Open, never in the Studio's first load (cake and gown are 3D).
 const CakeDesigner = lazy(() => import('@/app/_components/cake-maker/cake-designer').then((m) => ({ default: m.CakeDesigner })));
+const ShoeDesigner = lazy(() => import('@/app/_components/shoe-maker/shoe-designer').then((m) => ({ default: m.ShoeDesigner })));
 const GownDesigner = lazy(() => import('@/app/_components/gown-maker/gown-designer').then((m) => ({ default: m.GownDesigner })));
 
 export const MAKERS_PREVIEW_SHOP = 'Sample shop';
 export const MAKERS_PREVIEW_LINE = 'Opens on a sample shop. Nothing is sent or saved.';
 /** Said on every `built: 'prototype'` maker's row. */
 export const MAKER_PROTOTYPE_LINE = 'Prototype only. Not built in the app yet.';
+/** Said on a maker that is in the app but has nothing to buy yet (`tool: null`). */
+export const MAKER_NOT_ON_SALE_LINE = 'Opens on a sample shop. Not on sale to shops yet. Nothing is sent or saved.';
 
 /** The Cake Maker's read without a call: the shop template, no cards (no invented price), no couple data. */
 export function cakePreviewRead(): CakeOpenRead {
@@ -68,7 +71,7 @@ export function MakersSurface({ viewer }: { viewer: MakerViewer }) {
               icon={ICONS[m.key]}
               title={m.title}
               sub={m.toolkitTitle ? `· shown to suppliers as “${m.toolkitTitle}”` : undefined}
-              line={m.built === 'prototype' ? MAKER_PROTOTYPE_LINE : MAKERS_PREVIEW_LINE}
+              line={m.built === 'prototype' ? MAKER_PROTOTYPE_LINE : m.tool ? MAKERS_PREVIEW_LINE : MAKER_NOT_ON_SALE_LINE}
               onOpen={can ? () => setOpen(m.key) : undefined}
             />
           );
@@ -89,7 +92,7 @@ type PreviewProps = { onClose: () => void };
 const PREVIEWS: Record<MakerKey, ((p: PreviewProps) => ReactNode) | null> = {
   cake: CakePreview,
   gown: GownPreviewFromStock,
-  shoe: null,
+  shoe: ShoePreview,
 };
 
 function MakerPreview({ makerKey, onClose }: { makerKey: MakerKey; onClose: () => void }) {
@@ -102,6 +105,14 @@ function CakePreview({ onClose }: PreviewProps) {
   return (
     <Suspense fallback={<div className="fixed inset-0 z-50 bg-paper skeleton" aria-busy="true" />}>
       <CakeDesigner threadId="admin-preview" seed={cakeSeed} preview onClose={onClose} />
+    </Suspense>
+  );
+}
+
+function ShoePreview({ onClose }: PreviewProps) {
+  return (
+    <Suspense fallback={<div className="fixed inset-0 z-50 bg-paper skeleton" aria-busy="true" />}>
+      <ShoeDesigner shopName={MAKERS_PREVIEW_SHOP} preview onClose={onClose} onDone={onClose} />
     </Suspense>
   );
 }

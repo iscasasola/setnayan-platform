@@ -1,0 +1,395 @@
+'use client';
+
+/**
+ * 👟 DESIGN A PAIR OF SHOES — the third maker's designer (owner, 20 Dec 2026: *"gown, cake, shoemaker, ring maker, bag
+ * maker"*). It follows the Cake Maker's designer step for step (`cake-maker/cake-designer.tsx`): the drawing, the
+ * steps beside it on a wide screen, one bar at the bottom. It is a whole tool, so it rises through the ONE full screen
+ * (`RiseScreen`, `bare`: it draws its own head; ✕, Esc and the phone's Back all step out the same way).
+ *
+ * The steps: For (who wears it, the type) · Shape (heel height, toe, strap) · Look (material, colour, embellishment,
+ * sole) · Size (PH, US or EU on a small guide chart, and the width) · Notes (anything else, and the design in words).
+ * Wearer and type decide what can be picked next (`fitShoeConfig`), so a design is always a real shoe.
+ *
+ * 🛡 TODAY IT OPENS FOR A SETNAYAN ADMIN ONLY (Admin › Studio › Makers) and in the lab. It is not on sale and no shop
+ * holds it (`lib/makers.ts`: `tool: null`). So, like the Gown Maker's admin preview, it opens WITHOUT `send` and its
+ * last button is Done; nothing is sent or saved. `send` is the door the chat's Send takes when the maker goes on sale.
+ * A design that did not go across says so and offers Send again. It is never shown as sent.
+ *
+ * 💰 No price is shown or invented: the shop quotes a pair.
+ */
+import { useId, useMemo, useRef, useState } from 'react';
+import { RiseScreen, useRiseClose } from '@/app/_components/rise/rise-screen';
+import { AlertCircle, ArrowLeft, ArrowRight, Check, RotateCcw, Send, X } from 'lucide-react';
+import { ActionButton } from '@/components/action-button';
+import { formatCount } from '@/lib/format-number';
+import {
+  SHOE_COLOURS,
+  SHOE_EMBELLISHMENTS,
+  SHOE_HEELS,
+  SHOE_MATERIALS,
+  SHOE_NOTES_MAX,
+  SHOE_SIZE_CHART,
+  SHOE_SIZE_SYSTEMS,
+  SHOE_SOLES,
+  SHOE_STRAPS,
+  SHOE_TOES,
+  SHOE_WEARERS,
+  SHOE_WIDTHS,
+  fitShoeConfig,
+  sanitizeShoeConfig,
+  shoeFigureSpec,
+  shoeTypeOf,
+  shoeTypesFor,
+  startingShoeConfig,
+  type ShoeConfig,
+} from '@/lib/shoe-config';
+import { SHOE_SIZE_GUIDE_LINE, shoeDesignRows, shoeDesignTitle } from '@/lib/shoe-maker';
+import base from '../cake-maker/cake-designer.module.css';
+import { ShoeFigure } from './shoe-figure';
+import css from './shoe-designer.module.css';
+
+type Step = 'who' | 'shape' | 'look' | 'size' | 'notes';
+const STEPS: readonly Step[] = ['who', 'shape', 'look', 'size', 'notes'];
+const STEP_NAME: Record<Step, string> = { who: 'For', shape: 'Shape', look: 'Look', size: 'Size', notes: 'Notes' };
+
+export type ShoeSendResult = { ok: true } | { ok: false; message: string };
+type SendState = { s: 'idle' } | { s: 'sending' } | { s: 'sent' } | { s: 'failed'; message: string };
+
+export type ShoeDesignerProps = {
+  /** The shop the pair is designed with. */
+  shopName: string;
+  onClose: () => void;
+  /** Without `send`: the last button is Done, and it hands the checked design back. */
+  onDone?: (config: ShoeConfig) => void;
+  /** With `send`: the last button sends the design to the shop. */
+  send?: (config: ShoeConfig) => Promise<ShoeSendResult>;
+  /** Start from this design instead of a fresh pair. */
+  start?: ShoeConfig | null;
+  /** The event's own Mood Board colours, offered before the house list. */
+  moodColours?: readonly { hex: string; name: string }[];
+  /** 🛡 Admin › Studio › Makers: a Setnayan admin opens the maker on a sample shop. Nothing is sent or saved. */
+  preview?: boolean;
+};
+
+export function ShoeDesigner(props: ShoeDesignerProps) {
+  // Done hands the design back AFTER the screen has stepped out, the same way ✕ does.
+  const done = useRef<ShoeConfig | null>(null);
+  return (
+    <RiseScreen
+      bare="Design a pair of shoes"
+      kind="zoom"
+      data="shoe-designer"
+      onClose={() => {
+        const config = done.current;
+        if (config && props.onDone) props.onDone(config);
+        else props.onClose();
+      }}
+    >
+      <Designer {...props} onFinished={(config) => (done.current = config)} />
+    </RiseScreen>
+  );
+}
+
+function Designer({ shopName, onClose, send, start = null, moodColours = [], preview = false, onFinished }: ShoeDesignerProps & { onFinished: (config: ShoeConfig) => void }) {
+  const close = useRiseClose() ?? onClose;
+  const figureId = useId().replace(/[^a-zA-Z0-9]/g, '');
+  const [config, setConfig] = useState<ShoeConfig>(() => (start ? fitShoeConfig(start) : startingShoeConfig()));
+  const [step, setStep] = useState<Step>('who');
+  const [state, setState] = useState<SendState>({ s: 'idle' });
+  const [problem, setProblem] = useState<string | null>(null);
+
+  const patch = (over: Partial<ShoeConfig>) => {
+    setConfig((c) => fitShoeConfig({ ...c, ...over }));
+    setProblem(null);
+    if (state.s !== 'sending') setState({ s: 'idle' });
+  };
+
+  const type = shoeTypeOf(config.type);
+  const spec = useMemo(() => shoeFigureSpec(config), [config]);
+  const rows = useMemo(() => shoeDesignRows(config), [config]);
+  const chart = SHOE_SIZE_CHART[type.line];
+  const houseColours = SHOE_COLOURS.filter((c) => !moodColours.some((m) => m.hex.toLowerCase() === c.hex.toLowerCase()));
+  const isColour = (hex: string) => config.colour.hex.toLowerCase() === hex.toLowerCase();
+
+  const finish = async () => {
+    if (state.s === 'sending') return;
+    const checked = sanitizeShoeConfig(config);
+    if (!checked.ok) return setProblem(checked.problem);
+    if (!send) {
+      onFinished(checked.config);
+      return close();
+    }
+    if (preview) return;
+    setState({ s: 'sending' });
+    try {
+      const r = await send(checked.config);
+      setState(r.ok ? { s: 'sent' } : { s: 'failed', message: r.message });
+    } catch {
+      setState({ s: 'failed', message: 'Your design didn’t go across. It is kept here. Send it again.' });
+    }
+  };
+
+  return (
+    <div className={`${base.root} ${css.root}`} data-shoe-designer="">
+        <header className={base.head}>
+          <button type="button" className={`${base.iconBtn} ${base.phoneOnly}`} aria-label="Close" onClick={close}>
+            <X aria-hidden className="h-5 w-5" />
+          </button>
+          <button type="button" className={`${base.iconBtn} ${base.wideOnly}`} aria-label="Back" onClick={close}>
+            <ArrowLeft aria-hidden className="h-5 w-5" />
+          </button>
+          <span className={base.headT}>
+            <h2 id="shoe-designer-h">Design a pair of shoes</h2>
+            <small>{preview ? `${shopName} · nothing is sent or saved` : shopName}</small>
+          </span>
+          <button
+            type="button"
+            className={base.reset}
+            data-shoe-reset=""
+            onClick={() => {
+              setConfig(startingShoeConfig(config.wearer));
+              setStep('who');
+              setProblem(null);
+              setState({ s: 'idle' });
+            }}
+          >
+            <RotateCcw aria-hidden className="h-4 w-4" />
+            Start over
+          </button>
+        </header>
+
+        <div className={base.split}>
+          <div className={base.stageCol}>
+            <div className={`${base.stage} ${css.stageBox}`}>
+              <ShoeFigure spec={spec} title={`Your shoes: ${shoeDesignTitle(config)}`} idBase={`shoe${figureId}`} />
+            </div>
+            <p className={base.cap}>{shoeDesignTitle(config)}</p>
+          </div>
+
+          <div className={base.panel}>
+            <nav className={base.steps} aria-label="Steps">
+              {STEPS.map((s) => (
+                <button key={s} type="button" aria-pressed={s === step} className={base.stepBtn} onClick={() => setStep(s)}>
+                  {STEP_NAME[s]}
+                </button>
+              ))}
+            </nav>
+
+            <div className={base.body}>
+              {step === 'who' ? (
+                <>
+                  <Sec title="Who are the shoes for?">
+                    <Pills label="Who are the shoes for?" list={SHOE_WEARERS} value={config.wearer} onPick={(wearer) => patch({ wearer })} />
+                  </Sec>
+                  <Sec title="Type">
+                    <Pills label="Type" list={shoeTypesFor(config.wearer)} value={config.type} small={config.wearer === 'entourage' ? (t) => (t.line === 'men' ? 'men' : 'women') : undefined} onPick={(t) => patch({ type: t })} />
+                  </Sec>
+                </>
+              ) : null}
+
+              {step === 'shape' ? (
+                <>
+                  {type.heels.length > 1 ? (
+                    <Sec title="Heel height">
+                      <Pills label="Heel height" list={SHOE_HEELS.filter((h) => type.heels.includes(h.id))} value={config.heel} small={(h) => h.inches} onPick={(heel) => patch({ heel })} />
+                    </Sec>
+                  ) : null}
+                  {type.toes.length > 1 ? (
+                    <Sec title="Toe shape">
+                      <Pills label="Toe shape" list={SHOE_TOES.filter((t) => type.toes.includes(t.id))} value={config.toe} onPick={(toe) => patch({ toe })} />
+                    </Sec>
+                  ) : null}
+                  {type.straps.length > 1 ? (
+                    <Sec title="Strap">
+                      <Pills label="Strap" list={SHOE_STRAPS.filter((t) => type.straps.includes(t.id))} value={config.strap} onPick={(strap) => patch({ strap })} />
+                    </Sec>
+                  ) : null}
+                  {type.heels.length + type.toes.length + type.straps.length === 3 ? (
+                    <p className={base.note} data-shoe-one-shape="">
+                      {type.label} comes in one shape. Pick its look next.
+                    </p>
+                  ) : null}
+                </>
+              ) : null}
+
+              {step === 'look' ? (
+                <>
+                  <Sec title="Material">
+                    <Pills label="Material" list={SHOE_MATERIALS} value={config.material} onPick={(material) => patch({ material })} />
+                  </Sec>
+                  <Sec title="Colour">
+                    <div className={base.swl} role="radiogroup" aria-label="Colour" data-shoe-colours="">
+                      {moodColours.length ? <p className={base.sub}>From your Mood Board</p> : null}
+                      {moodColours.map((c) => (
+                        <button key={`m-${c.hex}`} type="button" role="radio" aria-checked={isColour(c.hex)} className={base.sw} onClick={() => patch({ colour: { hex: c.hex, name: c.name } })}>
+                          <i style={{ background: c.hex }} />
+                          <b>{c.name}</b>
+                        </button>
+                      ))}
+                      {moodColours.length ? <p className={base.sub}>More colours</p> : null}
+                      {houseColours.map((c) => (
+                        <button key={c.hex} type="button" role="radio" aria-checked={isColour(c.hex)} className={base.sw} onClick={() => patch({ colour: { hex: c.hex, name: c.name } })}>
+                          <i style={{ background: c.hex }} />
+                          <b>{c.name}</b>
+                        </button>
+                      ))}
+                    </div>
+                    <p className={base.note}>Need another shade? Say it in Notes and {shopName} matches it.</p>
+                  </Sec>
+                  <Sec title="Embellishment">
+                    <Pills label="Embellishment" list={SHOE_EMBELLISHMENTS} value={config.embellishment} onPick={(embellishment) => patch({ embellishment })} />
+                  </Sec>
+                  <Sec title="Sole colour">
+                    <Pills label="Sole colour" list={SHOE_SOLES} value={config.sole} onPick={(sole) => patch({ sole })} />
+                  </Sec>
+                </>
+              ) : null}
+
+              {step === 'size' ? (
+                <>
+                  <Sec title="Size" hint="Optional">
+                    <div className={base.pills} role="radiogroup" aria-label="Read the size in">
+                      {SHOE_SIZE_SYSTEMS.map((s) => (
+                        <button key={s.id} type="button" role="radio" aria-checked={config.sizeSystem === s.id} className={base.chipBtn} onClick={() => patch({ sizeSystem: s.id })}>
+                          {s.label}
+                        </button>
+                      ))}
+                    </div>
+                    <div className={css.chartWrap} data-shoe-size-chart={type.line}>
+                      <div className={css.chartHead} aria-hidden>
+                        {SHOE_SIZE_SYSTEMS.map((s) => (
+                          <span key={s.id} aria-current={config.sizeSystem === s.id}>
+                            {s.label}
+                          </span>
+                        ))}
+                        <span>Foot, cm</span>
+                      </div>
+                      <div role="radiogroup" aria-label="Size">
+                        {chart.map((r) => (
+                          <button
+                            key={r.ref}
+                            type="button"
+                            role="radio"
+                            aria-checked={config.size === r.ref}
+                            aria-label={`PH ${r.ph}, US ${r.us}, EU ${r.eu}, foot ${r.cm} centimetres`}
+                            className={css.rowBtn}
+                            onClick={() => patch({ size: config.size === r.ref ? null : r.ref })}
+                          >
+                            <span>{r.ph}</span>
+                            <span>{r.us}</span>
+                            <span>{r.eu}</span>
+                            <span>{r.cm}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <p className={base.note}>
+                      {SHOE_SIZE_GUIDE_LINE} {config.size ? 'Tap your size again to clear it.' : 'Not sure? Leave it. The shoemaker measures.'}
+                    </p>
+                  </Sec>
+                  <Sec title="Width">
+                    <Pills label="Width" list={SHOE_WIDTHS} value={config.width} onPick={(width) => patch({ width })} />
+                  </Sec>
+                </>
+              ) : null}
+
+              {step === 'notes' ? (
+                <>
+                  <Sec title="Anything else the shoemaker should know?" hint="Optional">
+                    <label className={base.area}>
+                      <textarea // field-ok: the design's own notes, kept with it: a long-text box, not a form field
+                        value={config.notes}
+                        maxLength={SHOE_NOTES_MAX}
+                        rows={4}
+                        aria-label="Anything else the shoemaker should know?"
+                        onChange={(e) => patch({ notes: e.target.value.slice(0, SHOE_NOTES_MAX) })}
+                      />
+                      <small>{formatCount(SHOE_NOTES_MAX - config.notes.length)} letters left</small>
+                    </label>
+                  </Sec>
+                  <Sec title="Your design">
+                    <dl className={css.sum} data-shoe-summary="">
+                      {rows.map((r) => (
+                        <Row key={r.label} label={r.label} words={r.words} />
+                      ))}
+                    </dl>
+                    <p className={base.note}>{shopName} quotes the price.</p>
+                  </Sec>
+                </>
+              ) : null}
+            </div>
+
+            <footer className={base.bar}>
+              {state.s === 'sent' ? (
+                <div className={base.sent} role="status" data-shoe-sent="">
+                  <Check aria-hidden className="h-4 w-4 flex-none" />
+                  <span>Sent to {shopName}. Your design is in the message.</span>
+                  <ActionButton tone="neutral" icon={X} label="Close" onClick={close} />
+                </div>
+              ) : (
+                <>
+                  <div className={base.tot}>
+                    <small>Your pair</small>
+                    <b data-shoe-title="">{type.label}</b>
+                    <small>{shopName} quotes the price</small>
+                  </div>
+                  {step !== 'notes' ? (
+                    <ActionButton tone="brand" main icon={ArrowRight} label="Next" onClick={() => setStep(STEPS[STEPS.indexOf(step) + 1]!)} data-shoe-next="" />
+                  ) : !send ? (
+                    <ActionButton tone="brand" main icon={Check} label="Done" onClick={finish} data-shoe-done="" />
+                  ) : preview ? (
+                    <ActionButton tone="neutral" icon={Send} label="Preview: sending is off" disabled data-shoe-preview="" />
+                  ) : (
+                    <ActionButton tone="brand" main icon={Send} label={state.s === 'sending' ? 'Sending…' : state.s === 'failed' ? 'Send again' : `Send to ${shopName}`} onClick={finish} disabled={state.s === 'sending'} data-shoe-send="" />
+                  )}
+                </>
+              )}
+              {state.s === 'failed' ? (
+                <p className={base.warn} role="alert" data-shoe-not-sent="">
+                  <AlertCircle aria-hidden className="h-3.5 w-3.5" /> Not delivered: {state.message}
+                </p>
+              ) : null}
+              {problem ? (
+                <p className={base.warn} role="alert" data-shoe-problem="">
+                  <AlertCircle aria-hidden className="h-3.5 w-3.5" /> {problem}
+                </p>
+              ) : null}
+            </footer>
+          </div>
+      </div>
+    </div>
+  );
+}
+
+function Sec({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <section className={base.sec}>
+      <h3 className={base.lab}>
+        {title} {hint ? <span className={base.hint}>{hint}</span> : null}
+      </h3>
+      {children}
+    </section>
+  );
+}
+
+function Row({ label, words }: { label: string; words: string }) {
+  return (
+    <>
+      <dt>{label}</dt>
+      <dd>{words}</dd>
+    </>
+  );
+}
+
+function Pills<T extends string, X extends { id: T; label: string }>({ label, list, value, small, onPick }: { label: string; list: readonly X[]; value: T; small?: (x: X) => string; onPick: (id: T) => void }) {
+  return (
+    <div className={base.pills} role="radiogroup" aria-label={label}>
+      {list.map((x) => (
+        <button key={x.id} type="button" role="radio" aria-checked={x.id === value} className={base.pill} onClick={() => onPick(x.id)}>
+          <b>{x.label}</b>
+          {small ? <small>{small(x)}</small> : null}
+        </button>
+      ))}
+    </div>
+  );
+}

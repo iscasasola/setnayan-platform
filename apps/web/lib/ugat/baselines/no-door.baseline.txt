@@ -98,6 +98,7 @@
 /dev/selfie-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/service-card-row-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/service-requests-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
+/dev/shoe-maker-lab	# 2026-12-20 · internal (dev lab, 404 in production) · the Shoe Maker designer and its one drawing on fixtures; reached by typing its address
 /dev/shop-back-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/shop-card-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/shop-end-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address

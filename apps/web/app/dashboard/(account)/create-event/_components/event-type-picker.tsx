@@ -1,5 +1,6 @@
 'use client';
 
+import { manilaTodayISO } from '@/lib/event-board';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -339,7 +340,7 @@ export function EventTypePicker({
       setFarHorizon(false);
       return;
     }
-    const today = new Date().toISOString().slice(0, 10);
+    const today = manilaTodayISO();
     setFarHorizon(beyondHorizon(key, earliest, today) === true);
   }
 

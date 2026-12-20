@@ -400,6 +400,7 @@ export default async function LiveStudioPage({ params, searchParams }: Props) {
  */
 function YoutubeConnected({ eventId, grant }: { eventId: string; grant: YoutubeGrant }) {
   const grantedDate = new Date(grant.granted_at).toLocaleDateString('en-PH', {
+    timeZone: 'Asia/Manila',
     year: 'numeric',
     month: 'short',
     day: 'numeric',

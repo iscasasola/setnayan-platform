@@ -332,6 +332,7 @@ function MembersTab({
                 ) : null}
                 Joined{' '}
                 {new Date(m.joined_at).toLocaleDateString('en-PH', {
+                  timeZone: 'Asia/Manila',
                   month: 'short',
                   year: 'numeric',
                 })}

@@ -102,6 +102,7 @@ export default async function CustomerContractDetailPage({ params }: Props) {
         <p className="rounded-md border border-danger-300/60 bg-danger-50 px-3 py-2 text-xs text-danger-900">
           This contract was cancelled by the supplier on{' '}
           {new Date(contract.cancelled_at).toLocaleString('en-PH', {
+            timeZone: 'Asia/Manila',
             dateStyle: 'medium',
             timeStyle: 'short',
           })}

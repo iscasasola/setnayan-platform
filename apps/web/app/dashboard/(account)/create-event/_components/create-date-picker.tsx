@@ -1,5 +1,6 @@
 'use client';
 
+import { manilaTodayISO } from '@/lib/event-board';
 import { useState } from 'react';
 
 import { PillButton, PillTrack } from '@/app/_components/pill-track';
@@ -23,7 +24,7 @@ export function CreateDatePicker({ dateExempt = false }: { dateExempt?: boolean 
   // 💍 No event before December 19, 2026 (owner 2026-11-01, lib/event-date-floor.ts): the
   // picker starts there for a normal account, and a day typed before it is answered HERE,
   // beside the date (iPhone Safari lets a typed day past `min`). The server refuses it too.
-  const today = eventDateMinFor(new Date().toISOString().slice(0, 10), dateExempt);
+  const today = eventDateMinFor(manilaTodayISO(), dateExempt);
   const [tooEarly, setTooEarly] = useState(false);
   const onDate = (e: React.FormEvent<HTMLDivElement>) => {
     const el = e.target as HTMLInputElement;

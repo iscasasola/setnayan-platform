@@ -328,8 +328,9 @@ export async function addSuggestedMilestones(
   // before the event when a date exists and that date is still in the future,
   // else left undated for the host to set.
   const iso = (d: Date) => d.toISOString().slice(0, 10);
-  const today = new Date();
-  const depositDue = iso(today);
+  // 🕗 "Today" is Manila's day — before 8 AM the server's UTC day is still yesterday.
+  const depositDue = manilaTodayISO();
+  const today = new Date(`${depositDue}T00:00:00`);
   let balanceDue: string | null = null;
   const eventDateRaw = (eventRes.data as { event_date: string | null } | null)?.event_date;
   if (eventDateRaw && isIsoDate(eventDateRaw)) {

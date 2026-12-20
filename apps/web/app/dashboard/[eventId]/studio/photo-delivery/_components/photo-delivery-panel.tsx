@@ -553,6 +553,7 @@ function formatCompletedAt(iso: string): string {
   try {
     const d = new Date(iso);
     return d.toLocaleString('en-PH', {
+      timeZone: 'Asia/Manila',
       month: 'short',
       day: 'numeric',
       year: 'numeric',

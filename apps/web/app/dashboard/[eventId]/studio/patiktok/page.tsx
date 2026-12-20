@@ -592,6 +592,7 @@ function YourRenders({
                 <p className="text-[13px] tabular-nums text-ink/70">
                   {job.duration_sec}s · queued{' '}
                   {new Date(job.enqueued_at).toLocaleString('en-PH', {
+                    timeZone: 'Asia/Manila',
                     dateStyle: 'medium',
                     timeStyle: 'short',
                   })}

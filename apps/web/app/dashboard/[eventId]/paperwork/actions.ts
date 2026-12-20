@@ -1,5 +1,6 @@
 'use server';
 
+import { manilaTodayISO } from '@/lib/event-board';
 import { revalidatePath } from 'next/cache';
 import { requireClientRef, paperworkScanPolicy } from '@/lib/r2-client-ref';
 import { redirect } from 'next/navigation';
@@ -283,7 +284,7 @@ export async function setPaperworkStatus(formData: FormData): Promise<void> {
     // skipped 'requested' and gone straight to 'in_processing'.
     patch['requested_at'] = new Date().toISOString();
   } else if (statusRaw === 'expired') {
-    patch['expires_at'] = new Date().toISOString().slice(0, 10);
+    patch['expires_at'] = manilaTodayISO(); // 🕗 Manila's day, never the server's UTC day
   }
 
   const { error } = await supabase

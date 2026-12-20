@@ -148,6 +148,7 @@ export default async function ReferACouplePage({ params }: Props) {
                     dateTime={r.created_at}
                   >
                     {new Date(r.created_at).toLocaleDateString('en-PH', {
+                      timeZone: 'Asia/Manila',
                       month: 'short',
                       day: 'numeric',
                     })}

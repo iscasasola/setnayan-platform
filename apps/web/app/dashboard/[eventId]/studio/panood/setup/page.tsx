@@ -648,6 +648,7 @@ function ConnectedPanel({
   const channelLabel =
     grant.external_account_display ?? 'Connected channel';
   const grantedDate = new Date(grant.granted_at).toLocaleDateString('en-PH', {
+    timeZone: 'Asia/Manila',
     year: 'numeric',
     month: 'short',
     day: 'numeric',

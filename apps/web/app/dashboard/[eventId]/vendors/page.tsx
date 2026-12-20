@@ -14,6 +14,7 @@
  * The old page is preserved at page.flat-list.bak.tsx.txt (not compiled).
  */
 
+import { daysUntilEventDay, manilaTodayISO } from '@/lib/event-board';
 import { routes } from '@/lib/routes';
 import { FINDABLE_SHOP_GATE, shopVerifiedNote, threadShowsNotYetVerified } from '@/lib/findable-shop';
 import { readOnePerEventGroups } from '@/lib/one-per-event';
@@ -468,7 +469,8 @@ export default async function VendorsPage({ params, searchParams }: Props) {
   const planPrecision = (ev?.event_date_precision as string | null | undefined) ?? 'day';
   const eventDate = ev?.event_date ?? null;
   const daysUntilWedding = eventDate
-    ? Math.round((new Date(eventDate).getTime() - Date.now()) / 86_400_000)
+    ? // 🕗 Counted in Manila's days, never from a UTC instant — after 8 PM Manila the old sum lost a day.
+      daysUntilEventDay(eventDate, manilaTodayISO())
     : null;
 
   // ─── EVERY INDEPENDENT READ BELOW STARTS AT ONCE ─────────────────────────

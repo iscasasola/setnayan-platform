@@ -1,5 +1,6 @@
 'use client';
 
+import { manilaTodayISO } from '@/lib/event-board';
 import { eventDateMinFor } from '@/lib/event-date-floor';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import Link from 'next/link';
@@ -243,7 +244,7 @@ export function GovernedFields({
   const [overlaySaved, setOverlaySaved] = useState(false);
 
   const locked = confirmedVendorCount > 0;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = manilaTodayISO(); // 🕗 Manila's day — the UTC day is yesterday until 8 AM
 
   // The overlay only makes sense on a SET primary that is itself neither
   // 'chinese' (already a Chinese rite) nor 'mixed' (which has its own dedicated

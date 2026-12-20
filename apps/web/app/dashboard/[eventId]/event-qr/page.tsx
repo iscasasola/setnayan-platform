@@ -122,7 +122,7 @@ export default async function EventQrPage({ params, searchParams }: Props) {
             <div className="space-y-1">
               <div className="text-xs font-semibold uppercase tracking-[0.06em] text-ink/70">Last changed</div>
               <div className="text-sm text-ink">
-                {rotatedAt.toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' })}
+                {rotatedAt.toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Manila' })}
               </div>
             </div>
           ) : null}

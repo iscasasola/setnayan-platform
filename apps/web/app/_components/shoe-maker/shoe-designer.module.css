@@ -1,0 +1,209 @@
+/*
+ * shoe-designer.module.css — the Shoe Maker's own pieces: the shoe drawing and the size chart. The designer's frame
+ * (the head, the split view, the steps, the pills, the bar) is the Cake Maker's (cake-designer.module.css), so the
+ * two makers stay one look; the `--cake-*` tokens used here are the ones that frame scopes on its root.
+ * The shoe keeps its real colours in light and dark. Only the lines and the foot's outline follow the theme.
+ */
+/* Inside the one full screen the frame fills it: no chat beside it, so no column width, edge or rise of its own
+   (RiseScreen plays the motion). Doubled so it wins over the frame's own `.root`, whichever sheet loads first. */
+.root.root {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  border: 0;
+  box-shadow: none;
+  animation: none;
+}
+.figure {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-height: 44vh;
+}
+.floor {
+  fill: rgb(0 0 0 / 0.1);
+}
+.foot {
+  /* The fallbacks draw the figure outside the designer's frame (a card, the lab's sheet). */
+  fill: var(--cake-ink2, #6b6560);
+  opacity: 0.16;
+}
+.heelShade {
+  fill: rgb(0 0 0 / 0.14);
+}
+.soleEdge {
+  fill: none;
+  stroke: rgb(0 0 0 / 0.28);
+  stroke-width: 1;
+}
+.edge {
+  fill: none;
+  stroke: rgb(0 0 0 / 0.3);
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+}
+.peep {
+  fill: var(--cake-stage, #f1e9e2);
+  stroke: rgb(0 0 0 / 0.3);
+  stroke-width: 1;
+}
+.seam path {
+  fill: none;
+  stroke: rgb(0 0 0 / 0.34);
+  stroke-width: 1.2;
+  stroke-linecap: round;
+}
+.seam .laceTie {
+  stroke: rgb(255 255 255 / 0.75);
+  stroke-width: 2;
+}
+.seam .band {
+  stroke-width: 9;
+  stroke-linecap: butt;
+  filter: brightness(0.86);
+}
+.metal {
+  fill: none;
+  stroke: #b9a15a;
+  stroke-width: 2.4;
+}
+.strap {
+  fill: none;
+  stroke-width: 6;
+  stroke-linecap: round;
+}
+.strapEdge {
+  fill: none;
+  stroke: rgb(0 0 0 / 0.22);
+  stroke-width: 7.5;
+  stroke-linecap: round;
+  mix-blend-mode: multiply;
+  opacity: 0.35;
+}
+.gem {
+  fill: #ffffff;
+  stroke: rgb(0 0 0 / 0.4);
+  stroke-width: 0.8;
+}
+.pearl {
+  fill: #fbf6ec;
+  stroke: rgb(0 0 0 / 0.3);
+  stroke-width: 0.8;
+}
+.trim {
+  stroke: rgb(0 0 0 / 0.38);
+  stroke-width: 1.1;
+  stroke-linejoin: round;
+}
+.thread path {
+  fill: none;
+  stroke: rgb(255 255 255 / 0.9);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+.thread circle {
+  fill: rgb(255 255 255 / 0.9);
+  stroke: rgb(0 0 0 / 0.25);
+  stroke-width: 0.5;
+}
+.laceRing {
+  fill: none;
+  stroke: rgb(255 255 255 / 0.7);
+  stroke-width: 1;
+}
+.laceDot {
+  fill: rgb(0 0 0 / 0.16);
+}
+.sheenOff {
+  stop-color: #ffffff;
+  stop-opacity: 0;
+}
+.sheenSoft {
+  stop-color: #ffffff;
+  stop-opacity: 0.42;
+}
+.sheenHard {
+  stop-color: #ffffff;
+  stop-opacity: 0.3;
+}
+.shadeOff {
+  stop-color: #000000;
+  stop-opacity: 0;
+}
+.shadeDeep {
+  stop-color: #000000;
+  stop-opacity: 0.3;
+}
+.nap {
+  fill: rgb(0 0 0 / 0.16);
+}
+.sparkle {
+  fill: rgb(255 255 255 / 0.85);
+}
+
+/* the stage: the drawing sits in the middle, never stretched */
+.stageBox {
+  display: grid;
+  place-items: center;
+  padding: 0 12px;
+}
+
+/* the size chart: a small table that scrolls sideways before it ever squeezes */
+.chartWrap {
+  overflow-x: auto;
+  border-radius: var(--m-r-md);
+  background: var(--cake-card);
+  box-shadow: var(--cake-shadow);
+}
+.chartHead {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  min-width: 260px;
+  padding: 8px 0;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--cake-ink2);
+}
+.chartHead [aria-current='true'] {
+  color: var(--cake-accw);
+}
+.rowBtn {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  width: 100%;
+  min-width: 260px;
+  min-height: 44px;
+  align-items: center;
+  text-align: center;
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+  border-top: 1px solid rgb(0 0 0 / 0.06);
+}
+.rowBtn[aria-checked='true'] {
+  box-shadow: inset 0 0 0 2px var(--cake-acc);
+  border-radius: var(--m-r-sm);
+  font-weight: 700;
+  color: var(--cake-accw);
+}
+
+/* the design in words, on the last step */
+.sum {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--m-r-md);
+  background: var(--cake-card);
+  box-shadow: var(--cake-shadow);
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  font-size: 13.5px;
+}
+.sum dt {
+  color: var(--cake-ink2);
+}
+.sum dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

@@ -29,6 +29,7 @@ import {
 } from '@/lib/vendor-photo-challenge';
 import { isSafeNext } from '@/lib/safe-next';
 import { revalidateShopPage } from '@/lib/shop-page-cache';
+import { manilaTodayISO } from '@/lib/event-board';
 
 /**
  * Papic Challenges — the vendor turns guest photo missions ON FOR THEIR SHOP.
@@ -350,7 +351,7 @@ export async function sponsorPhotoChallenge(
         channel,
         reference_number: null,
         screenshot_url: null,
-        paid_at: new Date().toISOString().slice(0, 10),
+        paid_at: manilaTodayISO(),
       },
     ),
   );

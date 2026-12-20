@@ -52,6 +52,7 @@ import { renewalOffToast } from '@/lib/maker-subscription';
 import { siteOrigin } from '@/lib/site-origin';
 import { settleMaya } from '@/app/admin/payments/maya';
 import { retryMakerRenewalNow } from '@/app/admin/payments/maker-renewals';
+import { manilaTodayISO } from '@/lib/event-board';
 
 /**
  * 🛍 THE STORE'S ONE SERVER ACTION (owner 23 Nov 2026; drawing specs `prototypes/supplier_store_graphs_badges_2026-11-23/`).
@@ -393,7 +394,7 @@ async function mintToolOrder(
         channel,
         reference_number: null,
         screenshot_url: null,
-        paid_at: new Date().toISOString().slice(0, 10),
+        paid_at: manilaTodayISO(),
       },
     ),
   );

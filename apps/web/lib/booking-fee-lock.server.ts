@@ -19,6 +19,7 @@ import {
   FEE_BILLS_UNREADABLE,
 } from '@/lib/booking-fee-disclosure.server';
 import { vendorBookingFeePayPath, vendorWaivedFeePath } from '@/lib/vendor-booking-fees';
+import { manilaTodayISO } from '@/lib/event-board';
 
 /**
  * `booking_fee_charges.expires_at` as `YYYY-MM-DD`, or null when unreadable.
@@ -450,7 +451,7 @@ export async function collectBookingFeeAtLock(
     channel: 'manual',
     reference_number: null,
     screenshot_url: null,
-    paid_at: new Date().toISOString().slice(0, 10),
+    paid_at: manilaTodayISO(),
   });
   if (pErr) {
     // Roll back the just-created order so a retry re-mints cleanly (the charge

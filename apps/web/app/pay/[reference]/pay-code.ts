@@ -14,6 +14,7 @@ import { paymentWasLogged } from '@/lib/payment-logged';
 import { paymentRowFor } from '@/lib/order-mint-identity';
 import { notifyAdminsPaymentProofSubmitted } from '@/lib/order-admin-notify';
 import { revalidatePath } from 'next/cache';
+import { manilaTodayISO } from '@/lib/event-board';
 
 /**
  * 🎟 "Have a code?" on /pay/[reference] step 1 — EVERY PAYMENT WALL TAKES A CODE (owner 2026-11-22, DECISION_LOG
@@ -218,7 +219,7 @@ export async function confirmFreeCode(formData: FormData): Promise<never> {
           channel: PAY_FREE_CHANNEL,
           reference_number: payFreeReference(payable.code!.code, payable.reference),
           screenshot_url: null,
-          paid_at: new Date().toISOString().slice(0, 10),
+          paid_at: manilaTodayISO(),
           // One per order: a double press, or two tabs, is the same row (UNIQUE (order_id, client_idempotency_key)).
           client_idempotency_key: `voucher-zero-${payable.orderId}`,
         },

@@ -20,6 +20,7 @@ import {
   fetchVendor3dBoothEventPricePhp,
   fetchVendorBoothEventOrderState,
 } from '@/lib/vendor-3d-booth-event-pricing';
+import { manilaTodayISO } from '@/lib/event-board';
 
 /**
  * "Brand your booth at THIS wedding" — the ₱500 per-event 3D Booth (owner
@@ -180,7 +181,7 @@ export async function buyBoothBrandingForEvent(
         channel,
         reference_number: null,
         screenshot_url: null,
-        paid_at: new Date().toISOString().slice(0, 10),
+        paid_at: manilaTodayISO(),
       },
     ),
   );

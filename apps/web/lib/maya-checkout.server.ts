@@ -17,6 +17,7 @@ import {
   type MayaCheckoutRow,
   type MayaSettleDeps,
 } from '@/lib/maya-settle';
+import { manilaTodayISO } from '@/lib/event-board';
 
 /**
  * lib/maya-checkout.server.ts — the rail's gate (switch + keys) and the real
@@ -146,7 +147,7 @@ export function mayaSettleDeps(
               amount_php: Math.round(amountPhp * 100) / 100,
               channel: MAYA_CHANNEL,
               reference_number: mayaPaymentId.slice(0, 64),
-              paid_at: new Date().toISOString().slice(0, 10),
+              paid_at: manilaTodayISO(),
               admin_notes: note.slice(0, 500),
               client_idempotency_key: key,
             },

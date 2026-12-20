@@ -21,6 +21,7 @@ import { chargedPhp, type AppleTransaction } from './apple-transaction';
 import { appleGiftDeliveryFor, appleGiftOrderKey, appleGiftPurchaseRow } from './supplier-gift.server';
 import { isRetiredIapProduct } from './products-delivery';
 import { appleTransactionMayGrant } from './sandbox-grant';
+import { manilaTodayISO } from '@/lib/event-board';
 
 /**
  * 🍎 APPLE SAID YES → THE SAME ORDER, THE SAME ACTIVATION.
@@ -394,7 +395,7 @@ export async function fulfilAppleTransaction(
             amount_php: amount.amount,
             channel: APP_STORE_CHANNEL,
             reference_number: tx.transactionId,
-            paid_at: (tx.purchaseDate ?? new Date()).toISOString().slice(0, 10),
+            paid_at: manilaTodayISO(tx.purchaseDate ?? new Date()),
           },
         ),
         client_idempotency_key: APP_STORE_CHANNEL,

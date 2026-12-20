@@ -41,6 +41,7 @@ import type { BranchActionState, BranchRequestResult } from './branch-types';
 import { parseCoordPair } from '@/lib/parse-coord';
 import { revalidateShopPage } from '@/lib/shop-page-cache';
 import { branchNeedsRegistrationRefusal } from '@/lib/one-registered-business.server';
+import { manilaTodayISO } from '@/lib/event-board';
 
 function err(message: string): BranchActionState {
   return { status: 'error', message };
@@ -193,7 +194,7 @@ async function startBranchPayment(
         channel,
         reference_number: null,
         screenshot_url: null,
-        paid_at: new Date().toISOString().slice(0, 10),
+        paid_at: manilaTodayISO(),
       },
     ),
   );

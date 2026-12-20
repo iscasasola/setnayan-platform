@@ -26,6 +26,7 @@ import {
 } from '@/lib/vendor-addon-first5-free';
 import { BOOTH_BRANDING_MIN_TIER } from '@/lib/seating-3d';
 import { revalidateShopPage } from '@/lib/shop-page-cache';
+import { manilaTodayISO } from '@/lib/event-board';
 
 /**
  * 3D Booth add-on — buy/activate a 28-day cycle.
@@ -382,7 +383,7 @@ export async function activateVendor3dBooth(
         channel,
         reference_number: null,
         screenshot_url: null,
-        paid_at: new Date().toISOString().slice(0, 10),
+        paid_at: manilaTodayISO(),
       },
     ),
   );

@@ -17,6 +17,7 @@ import {
   SPECIALIZED_TOOLS_SKU_CODES,
   specializedToolsPurchaseEligibility,
 } from '@/lib/specialized-tools-access';
+import { manilaTodayISO } from '@/lib/event-board';
 
 /**
  * 🧰 BUY THE SPECIALIZED TOOLS UNLOCK (Build 4, owner 2026-11-09).
@@ -172,7 +173,7 @@ export async function buySpecializedTools(
         channel,
         reference_number: null,
         screenshot_url: null,
-        paid_at: new Date().toISOString().slice(0, 10),
+        paid_at: manilaTodayISO(),
       },
     ),
   );

@@ -26,7 +26,14 @@ export function ClosingLine({
   stamp = false,
   className,
   base,
+  dayOver = false,
 }: {
+  /**
+   * 🕯 The Day has closed. The DEFAULT "See you soon." is a promise of a day still ahead (owner 20 Dec 2026 on the
+   * seat pass, verbatim: "hide it") — after the day it is not drawn on the guest's page. The couple's OWN closing
+   * words are theirs and stay; the Maker's canvas (`stamp`) always draws the line, so it can still be edited.
+   */
+  dayOver?: boolean;
   /** The hero row's `elements.closing` — null: the line as it always was. */
   line?: HubElementStyle | null;
   /** The Maker's canvas: stamp the part. */
@@ -35,6 +42,7 @@ export function ClosingLine({
   /** The sign-off's own inline look (the kit's ink) — under the couple's. */
   base?: CSSProperties;
 }) {
+  if (dayOver && !stamp && !line?.word?.replace(/\s+/g, ' ').trim()) return null;
   const words = closingLineWords(line);
   const own = closingLineInlineStyle(line);
   const style = own ? ({ ...base, ...own } as CSSProperties) : base;

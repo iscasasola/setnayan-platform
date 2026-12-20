@@ -15,6 +15,8 @@ import { resolveBoothStudioContent } from '@/lib/booth-studio';
 import type { VenueScene } from './_components/guest-venue-3d';
 import { withDayNote } from '../_lib/day-words';
 import { venueNotPostedWords } from './_lib/venue-not-posted';
+import { theDayIsOverAt } from '@/lib/event-clock';
+import { theDayFor } from '@/lib/event-clock.server';
 import { withYourTableName } from '@/lib/venue-your-table';
 import { readShownTableNames } from '@/lib/table-auto-name.server';
 
@@ -47,7 +49,9 @@ export default async function VenuePage({
       // `event_date` joins the row that was ALREADY being read — the room strip
       // needs it to know whether the live hub's window is open. One more column
       // on an existing query, not a second round trip.
-      .select('event_id, event_type, role_palette, event_date, event_date_precision, slug, landing_page_visibility')
+      // 🕯 + the LAST day and the venue's coordinates (the clock's zone): the "no room plan" plate asks whether The Day
+      // has closed, and a several-day event closes after its last day, not its first.
+      .select('event_id, event_type, role_palette, event_date, event_date_precision, slug, landing_page_visibility, event_end_date, venue_latitude, venue_longitude')
       .ilike('slug', slug)
       .maybeSingle(),
   ]);
@@ -271,7 +275,7 @@ export default async function VenuePage({
   }
 
   if (!scene.published) {
-    const notPosted = venueNotPostedWords(eventRow.event_date, eventRow.event_date_precision);
+    const notPosted = venueNotPostedWords(eventRow.event_date, eventRow.event_date_precision, new Date(), theDayIsOverAt(theDayFor(eventRow)));
     return (
       <main className="flex min-h-screen items-center justify-center bg-[#0b0d12] p-6 text-center">
         <div className="max-w-sm">

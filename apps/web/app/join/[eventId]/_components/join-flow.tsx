@@ -12,14 +12,14 @@ import { FormalNameInputs } from '@/app/_components/formal-name-inputs';
 import { JoinShell, type JoinShellEvent } from './join-shell';
 import { RequestForm } from './request-form';
 import { formalNameFromLine, isFormalNameEmpty, type FormalName } from '@/lib/formal-name';
-import { sanitizeRsvpAskConfig } from '@/lib/rsvp-ask';
+import { oneQrLetsYouIn, sanitizeRsvpAskConfig } from '@/lib/rsvp-ask';
 import type { DoorSkin } from '@/app/_components/door/door-shell';
 import { readGuestSession } from '@/lib/guest-session';
 import { FormFlash } from '@/app/_components/forms/form-flash';
 import { eventWordsForEvent } from '@/app/[slug]/_lib/event-words';
 import { arrivalSteps, inviteReplyPath } from '@/lib/invite-arrival';
 import { joinDoorRefusalMessage } from '@/lib/join-door-refusal-copy';
-import { REPLY_WINDOW_EVENT_COLUMNS, replyWindowWords } from '@/lib/reply-window';
+import { REPLIES_HAVE_CLOSED, REPLY_WINDOW_EVENT_COLUMNS, replyWindowWords } from '@/lib/reply-window';
 import { replyWindowOfRow } from '@/lib/reply-window.server';
 import { actionButtonClass } from '@/components/action-button-class';
 import { InfoTip } from '@/app/_components/info-tip';
@@ -125,7 +125,17 @@ export async function JoinFlow({
     askRow && (errorKey === 'replies_not_yet' || errorKey === 'replies_closed')
       ? replyWindowWords(await replyWindowOfRow(askRow), w.theOrganizer)
       : null;
-  const errorMessage = joinDoorRefusalMessage(errorKey, w, repliesShut);
+  /* 🕯 THE DAY IS OVER (guest walk round 2, 20 Dec 2026). A request carries an answer to "Will you be there?", and
+     every writer refuses one once the day has happened (`replyWindow` → `after_the_day`). The door still drew the whole
+     form — name, "Will you be there?", meal, the Terms tick — and only said "Replies have closed." after Send. Now the
+     form is not drawn: one plate, the reply door's own sentence. Finding yourself on the list (the name and the last
+     4 digits) is not a reply and stays open, so a guest can still open their invitation and the day's photos. Not on
+     a one-QR event, where nobody replies and Send is a plain join. Before the day nothing changes. */
+  const dayOver =
+    !!askRow && !oneQrLetsYouIn(askRow.rsvp_ask_config) && (await replyWindowOfRow(askRow)).reason === 'after_the_day';
+  // The refusal that brought them back says the same sentence the plate does — never both.
+  const errorMessage =
+    dayOver && errorKey === 'replies_closed' ? null : joinDoorRefusalMessage(errorKey, w, repliesShut);
   const Organizer = w.theOrganizer.charAt(0).toUpperCase() + w.theOrganizer.slice(1);
 
   // Auth check.
@@ -160,6 +170,11 @@ export async function JoinFlow({
             <FindMeNameStep action={findMe} organizer={w.theOrganizer} />
           ) : found.outcome === 'digits' ? (
             <FindMeDigitsStep action={findMe} organizer={w.theOrganizer} />
+          ) : dayOver ? (
+            <>
+              <RequestsClosedAfterTheDay organizer={w.theOrganizer} slug={slug} />
+              <StartOver action={findMe} />
+            </>
           ) : found.outcome === 'confirm' ? (
             <div data-find-me="confirm">
               <div className="mb-6 space-y-2">
@@ -305,6 +320,15 @@ export async function JoinFlow({
     );
   }
 
+  if (dayOver) {
+    return (
+      <JoinShell event={shellEvent} skin={skin} brand={brand}>
+        {errorMessage ? <FormFlash tone="error">{errorMessage}</FormFlash> : null}
+        <RequestsClosedAfterTheDay organizer={w.theOrganizer} slug={event.slug} />
+      </JoinShell>
+    );
+  }
+
   return (
     <JoinShell event={shellEvent} skin={skin} brand={brand}>
       {errorMessage ? <FormFlash tone="error">{errorMessage}</FormFlash> : null}
@@ -415,6 +439,29 @@ function StartOver({ action }: { action: (formData: FormData) => Promise<void> }
         Not you? Start over
       </SubmitButton>
     </form>
+  );
+}
+
+/**
+ * 🕯 After the day, in place of the request form: the reply door's one sentence, and the way back to the page.
+ * No form, so nothing is typed that Send would refuse.
+ */
+function RequestsClosedAfterTheDay({ organizer, slug }: { organizer: string; slug: string | null }) {
+  return (
+    <div data-join-after-the-day="">
+      <div className="space-y-2">
+        <p className="font-serif text-2xl text-ink">{REPLIES_HAVE_CLOSED}</p>
+        <p className="text-sm text-ink/70">
+          This event has taken place, so new requests are no longer sent. If you were a guest, ask {organizer} for your
+          own link.
+        </p>
+      </div>
+      {slug ? (
+        <Link className={actionButtonClass('neutral', { extra: 'mt-6 w-full sm:w-auto !h-11' })} href={`/${slug}`}>
+          Back to the details
+        </Link>
+      ) : null}
+    </div>
   );
 }
 

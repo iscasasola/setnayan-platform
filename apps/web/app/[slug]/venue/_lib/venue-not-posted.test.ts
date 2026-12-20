@@ -19,7 +19,7 @@ test('L2: before the day the plate promises the day; on and after it, it says th
 
 test('L2: the venue page draws the plate from this one reader and reads the precision it needs', () => {
   const page = readFileSync(join(__dirname, '../page.tsx'), 'utf8');
-  assert.match(page, /venueNotPostedWords\(eventRow\.event_date, eventRow\.event_date_precision\)/);
+  assert.match(page, /venueNotPostedWords\(eventRow\.event_date, eventRow\.event_date_precision, new Date\(\), theDayIsOverAt\(theDayFor\(eventRow\)\)\)/);
   assert.match(page, /event_date, event_date_precision, slug/);
   assert.doesNotMatch(page, />The 3D room opens on the day</);
 });

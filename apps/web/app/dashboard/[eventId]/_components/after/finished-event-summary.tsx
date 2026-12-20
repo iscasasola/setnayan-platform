@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ChevronRight, Users, Compass, Sparkles, Newspaper, Images } from 'lucide-react';
+import { ChevronRight, Users, Compass, Sparkles, Newspaper, Images, PencilLine } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import type { AfterSummary } from '@/lib/after-summary';
 import { formatCount } from '@/lib/format-number';
@@ -195,6 +195,23 @@ export function FinishedEventSummary({ eventId, noun, dateLabel, slug, summary, 
               {`Your ${noun} lives at /${slug} — it keeps working, and the story goes on it.`}
             </span>
           </Card>
+        ) : null}
+
+        {/* ✏️ THE PAGE CAN STILL BE CHANGED AFTER THE DAY (owner 20 Dec 2026, verbatim: "we need to be able to edit").
+            Until now the After page opened the public page and nothing that edits it: the Maker and "Pick what shows"
+            were behind the "Planning tools" fold, and the pick's door was drawn only while a pre-day pin was held.
+            Both doors are the shipped ones — the Maker's own address and `HubPickButton` (handed in as `pinDoor`). The
+            pick is not drawn twice: while the notice above holds it, this row keeps the Maker's door alone. */}
+        {slug ? (
+          <li data-after-edit="" className="flex flex-wrap items-center gap-2 py-3">
+            <ActionButton
+              tone="neutral"
+              href={`${base}/launch`}
+              icon={<PencilLine aria-hidden strokeWidth={1.9} />}
+              label="Edit your page"
+            />
+            {guestsStillSee ? null : pinDoor}
+          </li>
         ) : null}
 
         <Card href={`${base}/guests`} Icon={Users} title="Guests" cta="Open the guest list">

@@ -9,6 +9,8 @@ import { notFound, redirect } from 'next/navigation';
 import { DoorNotice, DoorShell } from '@/app/_components/door/door-shell';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { eventRowOnceBySlug } from '@/lib/event-row-once';
+import { theDayIsOverAt } from '@/lib/event-clock';
+import { theDayFor } from '@/lib/event-clock.server';
 import { arrivalDestinationFor, arrivalDestinationWords, replyIsAsked } from '@/lib/invite-destination';
 import { joinDoorMeta } from '@/lib/join-door-meta';
 import { fetchPublicScheduleBlocks } from '@/lib/schedule';
@@ -989,7 +991,9 @@ async function inviteEnterPage({ params, searchParams }: Props) {
         {ticket === 'full' ? null : saveNode}
 
         {/* 5 · HOW TO USE IT — on the day, the seat. */}
-        {ticket === 'full' || ticket === 'faded' ? (
+        {/* 🕯 Not after the day (guest walk, 20 Dec 2026): "Show this at the door." a week after the wedding sent a
+            guest to a door that had closed. The ticket stays, as a keepsake; its instructions do not. */}
+        {(ticket === 'full' || ticket === 'faded') && !theDayIsOverAt(theDayFor(event)) ? (
           <section data-landing="how" aria-labelledby="how-to-use" className="border-t border-ink/10 pt-3.5">
             <h2 id="how-to-use" className="text-xs font-semibold uppercase tracking-[0.22em] text-ink/70">
               {LANDING_WORDS.howTitle}

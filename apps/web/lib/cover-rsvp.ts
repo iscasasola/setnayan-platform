@@ -48,6 +48,16 @@ export const COVER_RSVP_CHANGE = 'Change';
 export const COVER_RSVP_CLOSED = 'Replies are closed';
 
 /**
+ * The cover's closed line: the window's own sentence without its full stop (the cover draws plain words) — so after the
+ * day it reads "Replies have closed", the reply door's sentence (guest walk, 20 Dec 2026), and "Replies are closed"
+ * every other time. No sentence handed in = the shipped words.
+ */
+function coverClosedLine(said: string | null | undefined): string {
+  const line = (said ?? '').trim().replace(/\.$/, '');
+  return line || COVER_RSVP_CLOSED;
+}
+
+/**
  * The button for a GUEST or the HOST on their own page (from their Reply card — the page's one action, in its reply
  * states: its `href` is the reply page, `inviteReplyPath`) or a canvas VISITOR (`visitorHref`, the reply door). Null: no
  * button (no reply on this page). Every pressable state opens the reply page itself — never a mark on this page.
@@ -70,7 +80,7 @@ export function coverRsvpOf(input: {
 }): CoverRsvp | null {
   const c = input.card;
   if (c) {
-    if (c.kind === 'closed') return { kind: 'closed', line: COVER_RSVP_CLOSED };
+    if (c.kind === 'closed') return { kind: 'closed', line: coverClosedLine(c.line) };
     if (c.kind === 'not_yet' || c.href === null) return { kind: 'not_yet', line: c.line };
     // ✉️ Answers still owed: the reply page, which asks only those.
     if (c.kind === 'going' && c.more && c.more > 0) return { kind: 'going', href: c.href, more: c.more };
@@ -79,7 +89,7 @@ export function coverRsvpOf(input: {
   if (!input.visitorHref) return null;
   if (input.window && input.window.state !== 'open') {
     return input.window.state === 'closed'
-      ? { kind: 'closed', line: COVER_RSVP_CLOSED }
+      ? { kind: 'closed', line: coverClosedLine(input.windowLine) }
       : { kind: 'not_yet', line: input.windowLine || 'Replies are not open yet' };
   }
   return { kind: 'ask', href: input.visitorHref };

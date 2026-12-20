@@ -188,6 +188,16 @@ export function theDayIsOpenAt(when: TheDayWhen, nowMs: number = Date.now()): bo
   return getDayOfPhase(when, VENUE_TZ_FALLBACK, nowMs) === 'live';
 }
 
+/**
+ * Has The Day CLOSED at `nowMs`? (06:00 the morning after the last day, at the venue.) The seat pass asks it to drop
+ * its "See you soon." once the day is behind us (owner 20 Dec 2026: "hide it"). No date = not over.
+ */
+export function theDayIsOverAt(when: TheDayWhen, nowMs: number = Date.now()): boolean {
+  if (!when) return false;
+  if (isInstants(when)) return Number.isFinite(when.closesMs) && nowMs >= when.closesMs;
+  return getMenuLifecyclePhase(when, null, VENUE_TZ_FALLBACK, nowMs) === 'after';
+}
+
 /** A stable string for a hook's dependency list (an instants object is a new object on every render). */
 export function theDayWhenKey(when: TheDayWhen): string {
   if (!when) return '';

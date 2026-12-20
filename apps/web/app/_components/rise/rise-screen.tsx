@@ -87,12 +87,27 @@ export function WithRiseClose({ fallback, children }: { fallback: () => void; ch
   return <>{children(close ?? fallback)}</>;
 }
 
+/** The head's title: bold words, or the page's `<h1>` (`pageTitle`) with the very same look. Shared with the panel. */
+export function RiseTitle({ id, pageTitle = false, children }: { id: string; pageTitle?: boolean; children: ReactNode }) {
+  const Tag = pageTitle ? 'h1' : 'b';
+  return (
+    <Tag id={id} className="m-0 block truncate text-[17px] font-bold leading-tight text-ink">
+      {children}
+    </Tag>
+  );
+}
+
 export type RiseScreenProps = {
   /** The head's name (the settings prototype: bold, over one short line). Absent: the body draws its own heading — pass
    *  `labelledById` — and the head is the ✕ alone (v119's `rbar`). */
   title?: string;
   /** One short line under the title; the rest goes in the ⓘ (T17). */
   line?: string;
+  /**
+   * The layer IS the page (/open-shop), so its title is the page's one `<h1>`: same words, same look, no second
+   * heading. Default false: a door over a page keeps the bold title, the page under it keeps its own h1.
+   */
+  pageTitle?: boolean;
   /** ⓘ — what this screen is for, shown under the head on a tap. Absent: no ⓘ (never a dead one). */
   info?: ReactNode;
   /** The id of the heading the body draws itself (when there is no `title`). */
@@ -138,7 +153,7 @@ export type RiseScreenProps = {
   children: ReactNode;
 };
 
-export function RiseScreen({ title, line, info, labelledById, actions, thumb, fill: fillProp = false, bare, onClose, closing = false, busy = false, data, kind = 'grow', back, children }: RiseScreenProps) {
+export function RiseScreen({ title, line, pageTitle = false, info, labelledById, actions, thumb, fill: fillProp = false, bare, onClose, closing = false, busy = false, data, kind = 'grow', back, children }: RiseScreenProps) {
   const fill = fillProp || Boolean(bare);
   const host = usePortalHost();
   // Opened from inside a Sheet (a hall's floor plan, from its Spaces sheet): the sheet is on the modal layer, so the
@@ -261,9 +276,7 @@ export function RiseScreen({ title, line, info, labelledById, actions, thumb, fi
             <span className="min-w-0 flex-1" data-rise-title="">
               {title ? (
                 <>
-                  <b id={headingId} className="block truncate text-[17px] font-bold leading-tight text-ink">
-                    {title}
-                  </b>
+                  <RiseTitle id={headingId} pageTitle={pageTitle}>{title}</RiseTitle>
                   {line ? <small className="block truncate text-[12.5px] text-ink/60">{line}</small> : null}
                 </>
               ) : null}

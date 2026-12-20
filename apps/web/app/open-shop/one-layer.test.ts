@@ -49,7 +49,8 @@ test('2 · no step draws its own page shell; the SETNAYAN line stays above the b
   assert.doesNotMatch(src(LOGO), /<h1\b/, 'the logo step repeats the head’s title');
   assert.doesNotMatch(src(INVITE), /<h1\b/, 'the invite step repeats the head’s title');
   // The claim door keeps its own label over its title (controller P1, 21 Nov): the head names the layer instead.
-  assert.match(src(CLAIM), /useOpenShopHead\(\{ title: OPEN_YOUR_SHOP_HEAD\[0\], line: null \}\);/);
+  // `ownHeading` (20 Dec): the door's own title is the page's <h1>, so the head's stays bold words (one h1, not two).
+  assert.match(src(CLAIM), /useOpenShopHead\(\{ title: OPEN_YOUR_SHOP_HEAD\[0\], line: null, ownHeading: true \}\);/);
 });
 
 test('3 · each step names the head; after the shop opened, ✕ goes where its own buttons go', () => {

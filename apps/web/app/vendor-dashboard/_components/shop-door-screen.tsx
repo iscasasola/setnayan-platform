@@ -21,7 +21,7 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import { ChevronLeft, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { Sheet } from '@/app/_components/sheet';
-import { RiseScreen, type RiseScreenProps } from '@/app/_components/rise/rise-screen';
+import { RiseScreen, RiseTitle, type RiseScreenProps } from '@/app/_components/rise/rise-screen';
 import { BREAKPOINTS } from '@/lib/use-responsive';
 import { layerHolder } from '@/lib/use-back-closes';
 
@@ -83,7 +83,7 @@ export function ShopDoorScreen(props: ShopDoorScreenProps) {
   return <ShopDoorPanel {...props} />;
 }
 
-export function ShopDoorPanel({ title, line, labelledById, actions, thumb, fill = false, onClose, data, children, at = 'tab', page = false, half = false, back }: ShopDoorScreenProps) {
+export function ShopDoorPanel({ title, line, pageTitle = false, labelledById, actions, thumb, fill = false, onClose, data, children, at = 'tab', page = false, half = false, back }: ShopDoorScreenProps) {
   const headingId = useId();
   /* The panel closes through its own `open` (✕ · Esc · the backdrop · Back), and only THEN tells the caller, so the
      Sheet's history entry is taken off before the caller unmounts the door. */
@@ -135,9 +135,7 @@ export function ShopDoorPanel({ title, line, labelledById, actions, thumb, fill 
               )}
             </span>
             <span className="min-w-0 flex-1">
-              <b id={headingId} className="block truncate text-[17px] font-bold leading-tight text-ink">
-                {title}
-              </b>
+              <RiseTitle id={headingId} pageTitle={pageTitle}>{title}</RiseTitle>
               {line ? <small className="block truncate text-[12.5px] text-ink/60">{line}</small> : null}
             </span>
             {actions ? <span className="flex shrink-0 items-center gap-1.5">{actions}</span> : null}

@@ -667,6 +667,8 @@ export function OpenShopWizard({
         {signInLine}
       </span>
     ) : null,
+    // The "We sent a link" card below draws its own <h1>.
+    ownHeading: Boolean(sentTo && !hardLoading),
   });
 
   if (sentTo && !hardLoading) {

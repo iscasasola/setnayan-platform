@@ -52,7 +52,8 @@ test('the guest version drops "Welcome back" and "couples and vendors"; nobody i
   const card = stripComments(readFileSync(join(__dirname, '..', 'app', 'login', '_components', 'sign-in-card.tsx'), 'utf8'));
   // Since 24 Nov 2026 (owner, "fewer words") the guest version is its one title, `GUEST_SIGN_IN_WORDS.title`.
   // A business door (#8263) puts its own title first: `door ? DOOR… : forGuest ? GUEST… : 'Sign in'`.
-  assert.match(card, /forGuest \? GUEST_SIGN_IN_WORDS\.title : 'Sign in'\}/, 'the card has no guest version');
+  // Since 20 Dec 2026 a card opened from the supplier view says why, after the guest's: `… : forSuppliers ? SUPPLIER… : 'Sign in'`.
+  assert.match(card, /forGuest\s*\? GUEST_SIGN_IN_WORDS\.title\s*: forSuppliers\s*\? SUPPLIER_SIGN_IN_WORDS\.title\s*: 'Sign in'\}/, 'the card has no guest version');
   assert.doesNotMatch(card, /Welcome back/, 'the simple card says "Sign in", nothing more');
   assert.doesNotMatch(card, /couples and vendors/);
   assert.match(card, /placeholder="you@email\.com"/);

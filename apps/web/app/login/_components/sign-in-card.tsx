@@ -30,6 +30,7 @@
 import { useActionState, useEffect, useRef, useState } from 'react';
 import type { Door } from '@/lib/doors';
 import { DOOR_SIGN_IN_WORDS } from '@/lib/door-words';
+import { SUPPLIER_SIGN_IN_WORDS } from '@/lib/discover-suppliers';
 import Link from 'next/link';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { OAuthButtonRow } from '@/app/_components/oauth-button-row';
@@ -133,6 +134,13 @@ export type SignInCardProps = {
    * "Welcome back", no "couples and vendors" (guest text audit 2026-09-30).
    */
   forGuest?: boolean;
+  /**
+   * `next` opens Discover's supplier view (`getLoginView`): the title says why the card opened — "Sign in to browse
+   * suppliers." (Dec 20 2026 walk). The title's own slot, so nothing is added and nothing moves.
+   */
+  forSuppliers?: boolean;
+  /** The card IS the page (/login): its title is the page's one `<h1>`. In the pop-up it stays an `<h2>`. */
+  pageHeading?: boolean;
   /** W1-B24 — arrived from an email link that can no longer finish: plain words + "Send a new link". */
   linkExpired?: boolean;
   /**
@@ -158,10 +166,13 @@ export function SignInCard({
   onNavigate,
   onSignedIn,
   forGuest = false,
+  forSuppliers = false,
+  pageHeading = false,
   linkExpired = false,
   door = null,
 }: SignInCardProps) {
   const inPlace = Boolean(onSignedIn);
+  const HeadingTag = pageHeading ? 'h1' : 'h2';
   const [state, submitInPlace] = useActionState(
     signInInPlace,
     SIGN_IN_IN_PLACE_INITIAL,
@@ -240,9 +251,15 @@ export function SignInCard({
           (#8263, `/login?door=X`) keeps its own title from `DOOR_SIGN_IN_WORDS`. */}
       <div className="hr-si-head">
         <FormingMark />
-        <h2 className="hr-ov-title">
-          {door ? DOOR_SIGN_IN_WORDS[door].title : forGuest ? GUEST_SIGN_IN_WORDS.title : 'Sign in'}
-        </h2>
+        <HeadingTag className="hr-ov-title">
+          {door
+            ? DOOR_SIGN_IN_WORDS[door].title
+            : forGuest
+              ? GUEST_SIGN_IN_WORDS.title
+              : forSuppliers
+                ? SUPPLIER_SIGN_IN_WORDS.title
+                : 'Sign in'}
+        </HeadingTag>
       </div>
 
       {/* 🔗 W1-B24 (walk 2, 16 Nov 2026): a confirmation link opened on the phone after signing up on the laptop

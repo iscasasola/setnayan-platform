@@ -30,6 +30,11 @@ export type OpenShopHead = {
   line?: string | null;
   /** The head's own action (the desktop "Have an account? Sign in"). */
   actions?: ReactNode;
+  /**
+   * The step draws its own `<h1>` in the body (the claim door's screen title, the "We sent a link" card), so the head's
+   * title stays bold words: one h1 a page, never two. Absent: the head's title IS the page's h1.
+   */
+  ownHeading?: boolean;
   /** Where ✕ lands once the shop is open. Absent: back to where the person came from, or Home. */
   leaveTo?: string | null;
 };
@@ -46,10 +51,10 @@ export function headForPath(path: string): OpenShopHead {
 /** A step names the layer's head (title · line · action · where ✕ lands). Outside the layer it does nothing. */
 export function useOpenShopHead(head: OpenShopHead): void {
   const set = useContext(SetHead);
-  const { title, line, actions, leaveTo } = head;
+  const { title, line, actions, leaveTo, ownHeading } = head;
   useLayoutEffect(() => {
-    set?.({ title, line, actions, leaveTo });
-  }, [set, title, line, actions, leaveTo]);
+    set?.({ title, line, actions, leaveTo, ownHeading });
+  }, [set, title, line, actions, leaveTo, ownHeading]);
 }
 
 /** Home on a direct visit: the history holds nothing of ours before this layer. */
@@ -75,6 +80,8 @@ export function OpenShopLayer({ children }: { children: ReactNode }) {
         fill
         kind="stack"
         title={head.title}
+        // 🏷 The layer is the page: its title is the one <h1> (Dec 20 walk: /open-shop had none).
+        pageTitle={!head.ownHeading}
         line={head.line ?? undefined}
         actions={head.actions}
         onClose={leave}

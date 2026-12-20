@@ -5,6 +5,7 @@ import { isAdminProfile } from '@/lib/demo-mode';
 import { loadCategories } from '../_components/load';
 import { loadMapData } from '../_components/load-map';
 import { treeCsv, treePdf, treeRows } from '../_components/tree-export';
+import { manilaTodayISO } from '@/lib/event-board';
 
 /**
  * GET /admin/categories/export?format=csv|pdf[&show=…][&q=…]
@@ -43,7 +44,8 @@ export async function GET(request: NextRequest) {
   }
   const data = await loadMapData(admin, cats);
   const rows = treeRows(data, q, show);
-  const day = new Date().toISOString().slice(0, 10);
+  // 🗓 The file's day and the PDF's date are the MANILA day (walk 20 Dec 2026) — the server's own clock is UTC.
+  const day = manilaTodayISO();
 
   if (format === 'csv') {
     return new NextResponse(treeCsv(data, rows), {
@@ -58,7 +60,7 @@ export async function GET(request: NextRequest) {
   const filter = [show ? `Show: ${show}` : 'Everything', q ? `“${q}”` : ''].filter(Boolean).join(' · ');
   const bytes = await treePdf(data, rows, {
     filter: data.partsRead ? filter : `${filter} · parts could not be read`,
-    date: new Date().toLocaleDateString('en-PH', { day: 'numeric', month: 'short', year: 'numeric' }),
+    date: new Date().toLocaleDateString('en-PH', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Manila' }),
   });
   return new NextResponse(Buffer.from(bytes), {
     status: 200,

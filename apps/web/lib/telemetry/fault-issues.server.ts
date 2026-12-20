@@ -66,7 +66,16 @@ export type DropOff = {
 };
 
 export type FaultIssuesRead =
-  | { ok: true; open: FaultIssue[]; closed: FaultIssue[]; dropOffs: DropOff[]; closedNow: number; build: string | null }
+  | {
+      ok: true;
+      open: FaultIssue[];
+      /** The open read came back FULL (it stops at `limit` rows): more are open than `open` holds. Never read as "all". */
+      openCapped: boolean;
+      closed: FaultIssue[];
+      dropOffs: DropOff[];
+      closedNow: number;
+      build: string | null;
+    }
   | { ok: false };
 
 const ISSUE_COLS =
@@ -184,6 +193,7 @@ export async function readFaultIssues(opts: { limit?: number; flowDays?: number 
   return {
     ok: true,
     open: mergeSameProblem((openRes.data ?? []) as Record<string, unknown>[]).map(shape),
+    openCapped: (openRes.data ?? []).length >= limit,
     closed: mergeSameProblem((closedRes.data ?? []) as Record<string, unknown>[]).map(shape),
     dropOffs,
     closedNow,

@@ -9,7 +9,7 @@ import { DOOR_CHOICE, DOOR_CHOICE_CLASS } from './door-choice-words';
  *
  *   · **Scan QR** — the live camera (`lib/use-live-qr-scan.ts`, the camera half the Find-a-seat scanner shares);
  *   · **Upload QR** — the phone's picker, decoded on the phone (`upload-your-qr.tsx`, its two messages unchanged);
- *   · **Lost QR? Login** — the shipped sign-in, back to this event (`signIn`, with `next`).
+ *   · **Lost your QR? Sign in** — the shipped sign-in, back to this event (`signIn`, with `next`).
  *
  * A code read by the camera goes where an uploaded one goes (`uploadedQrTarget`): this event's key, on THIS site, so
  * the ordinary redeem → RSVP-first flow runs. A code for another event says so and the camera keeps looking.

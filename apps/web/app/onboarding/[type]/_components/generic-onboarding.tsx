@@ -105,6 +105,7 @@ import {
 // Same reporter the wedding flow uses for a rejected commit — one failure, one
 // place to read it, rather than a silent console line on the customer's phone.
 import { trackFailure } from '@/lib/telemetry/track-error';
+import { manilaToday } from '@/lib/std-views';
 
 type Props = {
   eventType: string;
@@ -297,7 +298,7 @@ export function GenericOnboarding(props: Props) {
   // 🧭 The guided first login's three questions (`firstRun`); a no-account visitor never is on it (step 1 is the You card).
   const run = firstRun && authed;
   const router = useRouter();
-  const today = todayISO ?? new Date().toISOString().slice(0, 10);
+  const today = todayISO ?? manilaToday();
   const draftKey = `setnayan_onboarding_generic_${eventType}_draft_v1`;
 
   const [step, setStep] = useState(0);

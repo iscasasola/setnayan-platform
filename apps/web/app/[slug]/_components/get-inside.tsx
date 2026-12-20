@@ -19,7 +19,7 @@ export { STRANGER_DOOR_WORDS };
  *     DECISION_LOG "THE GUEST DOOR IS ONE BUTTON": *"both buttons does the same thing"* · *"just 1 button
  *     please"* · *"i also saw sign in"*; it read "Confirm your Booking" with "Upload your QR · Sign in" under
  *     it, and opened onto a SECOND full "Upload your QR" button). Pressing it shows exactly three choices
- *     (`DoorChoices`): Scan QR (the live camera) · Upload QR (the phone's picker) · Lost QR? Login. A
+ *     (`DoorChoices`): Scan QR (the live camera) · Upload QR (the phone's picker) · Lost your QR? Sign in. A
  *     `<details>`, so it opens with no script and in every in-app webview (Messenger);
  *   · signed in, not on this guest list → "You're not on the guest list for
  *     this event yet" + **"Ask to join"**, which goes to the couple's Requests

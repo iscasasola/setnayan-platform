@@ -73,6 +73,7 @@ import { mayaPaymentIdForOrder, readMayaReversalLive, reverseOnMaya } from '@/li
 import { MAYA_NO_LONGER_LINE, MAYA_UNREACHABLE_LINE } from '@/lib/maya-reversal';
 import { VENDOR_DEEP_SEARCH_SKU_CODE } from '@/lib/vendor-deep-search-addon';
 import { customerOrderName, orderSubject } from '@/lib/order-naming';
+import { manilaTodayISO } from '@/lib/event-board';
 import {
   orderNoticeLinkForRow as noticeLinkFor,
   orderPaidBodyForRow,
@@ -347,7 +348,9 @@ async function recordPaymentReceived(
   if (!Number.isFinite(amount) || amount <= 0) refuse('Type the amount that arrived.');
   const paidAtRaw = nullIfBlank(formData.get('paid_at'));
   const paidAt =
-    paidAtRaw && /^\d{4}-\d{2}-\d{2}$/.test(paidAtRaw) ? paidAtRaw : new Date().toISOString().slice(0, 10);
+    // 🗓 No date sent → today in MANILA, the same day the form's own date row opens on (walk 20 Dec 2026): the UTC day
+    // is still yesterday until 8 a.m. here, and a payment recorded before breakfast was dated the day before.
+    paidAtRaw && /^\d{4}-\d{2}-\d{2}$/.test(paidAtRaw) ? paidAtRaw : manilaTodayISO();
   const reference = nullIfBlank(formData.get('reference_number'))?.slice(0, 64) ?? null;
   const note = nullIfBlank(formData.get('admin_notes'))?.slice(0, 500) ?? null;
   const idempotencyKey = nullIfBlank(formData.get('client_idempotency_key'))?.slice(0, 64) ?? null;

@@ -24,6 +24,8 @@
  */
 
 import { EVENT_DATE_FLOOR_MESSAGE, eventDateFloorRefusal, eventDateMinFor } from '@/lib/event-date-floor';
+// 🗓 "Today" is the Manila day (walk 20 Dec 2026): the UTC day is still yesterday until 8 a.m. here.
+import { manilaToday } from '@/lib/std-views';
 import type { ReactNode } from 'react';
 import { Check } from 'lucide-react';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
@@ -146,7 +148,7 @@ export function NeedsStep({
             value={when.value}
             onChange={(e) => when.onChange(e.target.value)}
             required={when.required === true}
-            min={eventDateMinFor(new Date().toISOString().slice(0, 10), when.dateExempt === true)}
+            min={eventDateMinFor(manilaToday(), when.dateExempt === true)}
             className={INPUT}
             data-needs-when=""
           />

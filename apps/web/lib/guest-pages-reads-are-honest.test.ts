@@ -11,7 +11,7 @@
  *   1 · a LISTED, signed-in guest was told "You're not on the guest list for
  *       this event yet" + "Ask to join" / "Join as a guest" — now "We couldn't
  *       check your invitation just now" + Try again;
- *   2 · closing "Lost QR? Login" sent a guest to the marketing front page — now
+ *   2 · closing "Lost your QR? Sign in" sent a guest to the marketing front page — now
  *       back to their event;
  *   3 · a guest the host gave 0 shots read "That's all 0 photos!" + a thank-you
  *       — now "The host hasn't opened your camera yet", from the first frame;
@@ -149,7 +149,7 @@ test('1 · the page hands the door the measurement, on public AND private events
 
 // ═══ 2 · THE LOGIN ✕ ════════════════════════════════════════════════════════
 
-test('2 · closing "Lost QR? Login" returns a guest to their event, everyone else to Discover', () => {
+test('2 · closing "Lost your QR? Sign in" returns a guest to their event, everyone else to Discover', () => {
   const page = src('app/login/page.tsx');
   // 🚪 A business door's ✕ goes back to that door first (lib/doors.ts, 24 Nov); the guest rule is unchanged after it.
   assert.match(page, /dismissHref=\{view\.door \? doorFrontHref\(view\.door, siteOrigin\(\)\) : view\.forGuest \? view\.next : DISCOVER_FROM_SIGN_IN_HREF\}/, 'the ✕ ignores where a guest came from');

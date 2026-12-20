@@ -96,7 +96,14 @@ export async function ProblemsList() {
         newer build is live and it has not come back for 48 hours.
       </One>
 
-      <Sec title="Open" count={read.open.length} />
+      {/* 🧮 A FULL read is not the whole list (walk 20 Dec 2026): the read stops at its limit, so the count says "+" and
+          one line says more are open — never a round number passed off as the total. */}
+      <Sec title="Open" count={read.openCapped ? `${formatCount(read.open.length)}+` : read.open.length} />
+      {read.openCapped ? (
+        <p data-problems-capped="" className="pb-2 text-sn-md text-ink/65">
+          Showing the most-hit {formatCount(read.open.length)}. More are open — they show here as these close.
+        </p>
+      ) : null}
       {read.open.length === 0 ? (
         <div className="border-t border-ink/10 py-3">
           <p className="text-[15px] font-semibold text-ink">Nothing open.</p>

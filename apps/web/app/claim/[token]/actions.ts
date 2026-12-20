@@ -46,7 +46,7 @@ export async function claimAlaga(formData: FormData): Promise<void> {
   const nowISO = new Date().toISOString();
 
   if (row.claim_token_purpose === 'claim') {
-    const { data: updated } = await admin
+    const { data: updated, error: updateErr } = await admin
       .from('dependents')
       .update({
         handed_over_at: nowISO,
@@ -64,6 +64,8 @@ export async function claimAlaga(formData: FormData): Promise<void> {
       .lte('birth_date', claimBirthdateCutoff(manilaToday()))
       .gt('claim_token_expires_at', nowISO)
       .select('dependent_id');
+    // 🔌 A refused write is not a dead link (round 3, 20 Dec 2026): "we couldn't check", and the link again.
+    if (updateErr) redirect(`/claim/${token}?error=unreadable`);
     if (!updated?.length) redirect(`/claim/${token}?error=invalid`);
     // Godparent edges follow the profile — while guardian-owned their
     // ON DELETE CASCADE would erase the adult's ninong/ninang record with the
@@ -79,7 +81,7 @@ export async function claimAlaga(formData: FormData): Promise<void> {
       redirect(`/claim/${token}?error=godparents_pending`);
     }
   } else if (row.claim_token_purpose === 'rehome') {
-    const { data: updated } = await admin
+    const { data: updated, error: updateErr } = await admin
       .from('dependents')
       .update({
         owner_user_id: user.id,
@@ -98,6 +100,8 @@ export async function claimAlaga(formData: FormData): Promise<void> {
       .in('dependent_kind', NON_PERSON_DEPENDENT_KINDS)
       .gt('claim_token_expires_at', nowISO)
       .select('dependent_id');
+    // 🔌 A refused write is not a dead link (round 3, 20 Dec 2026): "we couldn't check", and the link again.
+    if (updateErr) redirect(`/claim/${token}?error=unreadable`);
     if (!updated?.length) redirect(`/claim/${token}?error=invalid`);
   } else {
     redirect(`/claim/${token}?error=invalid`);

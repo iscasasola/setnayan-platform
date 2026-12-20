@@ -118,5 +118,7 @@ test('(4) the named guest’s waiting branch on each page is this state too — 
 test('(5) /everyone’s "check back closer to the day" follows the same rule for an event with no day', () => {
   const src = page('everyone/page.tsx');
   assert.match(src, /The entourage hasn&rsquo;t been shared yet\.\{' '\}\s*\{withDayNote\('Check back closer to the day\.', event\.event_date\)\}/);
-  assert.match(src, /\.select\('event_id, slug, display_name, landing_page_visibility, event_date'\)/, 'the page does not read the event’s date');
+  // Round 3 (20 Dec 2026): the date now comes with the clock's own columns (EVENT_CLOCK_COLUMNS starts with event_date),
+  // and after the day the line is not said at all ("The entourage wasn’t shared.").
+  assert.match(src, /\.select\(`event_id, slug, display_name, landing_page_visibility, \$\{EVENT_CLOCK_COLUMNS\}`\)/, 'the page does not read the event’s date');
 });

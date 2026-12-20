@@ -9,6 +9,8 @@ import { envFlagEnabled } from '@/lib/env-flag';
 import { SAVE_METHOD_FIELD, saveMethodFromForm } from '@/lib/guest-one-path';
 import { MEAL_PREFERENCES, type MealPreference } from '@/lib/guests';
 import { resolveRsvpAsk } from '@/lib/rsvp-ask';
+import { EVENT_CLOCK_COLUMNS, theDayIsOverAt } from '@/lib/event-clock';
+import { theDayFor } from '@/lib/event-clock.server';
 import { normalizeNamePart } from '@/lib/formal-name';
 import {
   hasAgreedToTerms,
@@ -83,7 +85,7 @@ export async function confirmPlusOneName(slug: string, formData: FormData): Prom
   const now = new Date().toISOString();
 
   const [{ data: event, error: eventErr }, { data: guest, error: guestErr }] = await Promise.all([
-    admin.from('events').select('event_id, slug, rsvp_ask_config').eq('event_id', session.event_id).maybeSingle(),
+    admin.from('events').select(`event_id, slug, rsvp_ask_config, ${EVENT_CLOCK_COLUMNS}`).eq('event_id', session.event_id).maybeSingle(),
     admin
       .from('guests')
       .select('guest_id, first_name, plus_one_of_guest_id, plus_one_name_confirmed_at')
@@ -97,7 +99,9 @@ export async function confirmPlusOneName(slug: string, formData: FormData): Prom
   if (eventErr || guestErr) await saveFailed(slug);
   if (!event?.slug || !guest?.guest_id) redirect(`/${slug}`);
   const home = event.slug as string;
-  const ask = resolveRsvpAsk(event.rsvp_ask_config);
+  // 🕯 After the day replies have closed: no meal, no dietary note is taken (the door draws neither box then).
+  const askedNow = resolveRsvpAsk(event.rsvp_ask_config);
+  const ask = theDayIsOverAt(theDayFor(event)) ? { ...askedNow, meal: false, dietary: false } : askedNow;
 
   const unnamed = plusOneUnnamed({
     first_name: (guest.first_name as string | null) ?? null,

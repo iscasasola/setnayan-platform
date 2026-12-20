@@ -78,19 +78,24 @@ export function FactLine({
             · {CHANGE_ASKED_WORD}
           </button>
         ) : null}
-        <span aria-hidden className="text-ink/70">
-          ·
+        {/* 🔗 THE DOT GOES WITH THE PLACE (Ship's decision, 20 Dec 2026): a "·" of its own was a flex item of its
+            own, and at 390 px it stayed at the end of the date's line while the place wrapped under it. One
+            unbreakable piece — the dot and the value it introduces — so a line never ends on a dot. */}
+        <span data-fact-sep="place" className="inline-flex min-w-0 items-center gap-x-1.5">
+          <span aria-hidden className="text-ink/70">
+            ·
+          </span>
+          <button
+            type="button"
+            onClick={() => setOpen({ which: 'place', help: false })}
+            data-fact="place"
+            aria-haspopup="dialog"
+            aria-label={`Place: ${place.text}`}
+            className={`${VALUE} ${tone(place)}`}
+          >
+            <span className={DOTTED}>{place.text}</span>
+          </button>
         </span>
-        <button
-          type="button"
-          onClick={() => setOpen({ which: 'place', help: false })}
-          data-fact="place"
-          aria-haspopup="dialog"
-          aria-label={`Place: ${place.text}`}
-          className={`${VALUE} ${tone(place)}`}
-        >
-          <span className={DOTTED}>{place.text}</span>
-        </button>
       </p>
       {open ? (
         <FactSheet

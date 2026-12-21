@@ -3337,6 +3337,7 @@ export function ChatMessageStream({
                     threadId={threadId}
                     messageId={m.message_id}
                     eventDate={eventDate}
+                    clientName={viewerRole === 'vendor' ? counterpartyLabel : null}
                     stamp={`${viewerRole === 'vendor' ? `${counterpartyLabel} · sent from the Shoe Maker` : 'You · sent from the Shoe Maker'} · ${formatChatTimestamp(m.created_at)}`}
                   />
                 </li>

@@ -16,6 +16,7 @@ import { MessageCircle, RotateCw } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { RiseScreen } from '@/app/_components/rise/rise-screen';
 import { ErrorState } from '@/app/_components/states/error-state';
+import { useToast } from '@/app/_components/toast/toast-provider';
 import { Sk } from '@/components/skeletons';
 import type { ShoeConfig } from '@/lib/shoe-config';
 import { ShoeDesigner } from './shoe-designer';
@@ -43,6 +44,7 @@ export function ShoeChatMaker({
   /** Labs only: the shop's read without a call ('failed' draws the refusal, 'loading' holds the still frame). */
   seed?: ShoeOpenRead | 'failed' | 'loading';
 }) {
+  const toast = useToast();
   const [read, setRead] = useState<ReadState>(seed === 'failed' ? { s: 'failed', message: 'We couldn’t read the shop just now.' } : seed && seed !== 'loading' ? { s: 'ok', data: seed } : { s: 'loading' });
   const load = useCallback(() => {
     setRead({ s: 'loading' });
@@ -62,11 +64,19 @@ export function ShoeChatMaker({
         moodColours={read.data.mood}
         offer={read.data.offer}
         houseRules={read.data.houseRules}
+        keptFeet={read.data.keptFeet}
+        onForgetFeet={async () => {
+          const r = await shoeAction({ op: 'forget' });
+          if (r.ok) toast.success('Your kept feet are forgotten');
+          return r.ok;
+        }}
         start={start}
         onClose={onClose}
-        send={async (config) => {
-          const r = await shoeAction({ op: 'send', threadId, config });
+        send={async (config, { feet, keep }) => {
+          const r = await shoeAction({ op: 'send', threadId, config, feet, keep });
           if (!r.ok) return { ok: false, message: r.message };
+          // The design went across; only keeping the feet on their record failed. Said, never hidden.
+          if (r.op === 'send' && r.keepFailed) toast.error('Sent. Your feet weren’t kept on your record; tick Keep again next time.');
           onSent?.();
           return { ok: true };
         }}

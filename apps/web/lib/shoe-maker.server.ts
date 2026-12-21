@@ -16,6 +16,7 @@ import type { Read } from '@/lib/cake-maker.server';
 import { sanitizeShoeConfig, type ShoeConfig } from '@/lib/shoe-config';
 import { sanitizeShoeShopOptions, type ShoeShopOptions } from '@/lib/shoe-shop';
 import type { ShoeDesign, ShoeDesignRow } from '@/lib/shoe-maker';
+import { sanitizeShoeFeet, sanitizeShoeFit, type ShoeFeet, type ShoeFit } from '@/lib/shoe-fit';
 
 /** The Shoe Maker's gate — the one answer (held in the Toolkit AND on Pro or Ultra) for `shoe_tool`. */
 export function readShopShoeToolOpen(admin: SupabaseClient, vendorProfileId: string, eventId: string | null = null): Promise<Read<boolean>> {
@@ -118,4 +119,73 @@ export async function readStoredShoeDesign(supabase: SupabaseClient, args: { thr
     return { status: 'unread' };
   }
   return { status: 'ok', data: { designId: r.design_id, vendorProfileId: r.vendor_profile_id, config: config.config, design, feet: r.feet ?? null, createdAt: r.created_at } };
+}
+
+// ── S5: the feet and the shoemaker's fit ──────────────────────────────────────────────────────────────────────────
+
+/** The stored feet on a design: null is "sent without feet"; a value that no longer checks out is `unread`. */
+export function shoeStoredFeetOf(v: unknown): Read<ShoeFeet> {
+  if (v == null) return { status: 'none' };
+  const f = sanitizeShoeFeet(v);
+  return f.ok ? { status: 'ok', data: f.feet } : { status: 'unread' };
+}
+
+/** The shoemaker's fit for one design, on the reader's own session (RLS: the shop alone). */
+export async function readShoeFitting(supabase: SupabaseClient, designId: string): Promise<Read<{ fit: ShoeFit; fitAt: string }>> {
+  const { data, error } = await supabase.from('shoe_fittings').select('fit, fit_at').eq('design_id', designId).maybeSingle();
+  if (error) {
+    logQueryError('readShoeFitting', error, { design_id: designId }, 'graceful_degrade');
+    return { status: 'unread' };
+  }
+  if (!data) return { status: 'none' };
+  const r = data as { fit: unknown; fit_at: string };
+  const fit = sanitizeShoeFit(r.fit);
+  if (!fit.ok) {
+    logQueryError('readShoeFitting.shape', { message: fit.problem }, { design_id: designId }, 'graceful_degrade');
+    return { status: 'unread' };
+  }
+  return { status: 'ok', data: { fit: fit.fit, fitAt: r.fit_at } };
+}
+
+/** Saves the shoemaker's fit (service role, after the caller checked the design is its shop's). */
+export async function saveShoeFitting(admin: SupabaseClient, args: { designId: string; fit: ShoeFit; userId: string }): Promise<boolean> {
+  const { error } = await admin
+    .from('shoe_fittings')
+    .upsert({ design_id: args.designId, fit: args.fit, fit_at: new Date().toISOString(), updated_by: args.userId }, { onConflict: 'design_id' });
+  if (error) {
+    logQueryError('saveShoeFitting', error, { design_id: args.designId }, 'graceful_degrade');
+    return false;
+  }
+  return true;
+}
+
+/** The person's own kept feet, on their own session (RLS: the person alone). */
+export async function readKeptShoeFeet(supabase: SupabaseClient, userId: string): Promise<Read<ShoeFeet>> {
+  const { data, error } = await supabase.from('shoe_client_feet').select('feet').eq('user_id', userId).maybeSingle();
+  if (error) {
+    logQueryError('readKeptShoeFeet', error, {}, 'graceful_degrade');
+    return { status: 'unread' };
+  }
+  if (!data) return { status: 'none' };
+  return shoeStoredFeetOf((data as { feet: unknown }).feet);
+}
+
+/** Keeps the person's feet on their record, only with their yes (service role; the caller is the person). */
+export async function keepShoeFeet(admin: SupabaseClient, args: { userId: string; feet: ShoeFeet }): Promise<boolean> {
+  const { error } = await admin.from('shoe_client_feet').upsert({ user_id: args.userId, feet: args.feet, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+  if (error) {
+    logQueryError('keepShoeFeet', error, {}, 'graceful_degrade');
+    return false;
+  }
+  return true;
+}
+
+/** Forgets the person's kept feet. False = not forgotten (say so; never "forgotten" on a failed write). */
+export async function forgetShoeFeet(admin: SupabaseClient, userId: string): Promise<boolean> {
+  const { error } = await admin.from('shoe_client_feet').delete().eq('user_id', userId);
+  if (error) {
+    logQueryError('forgetShoeFeet', error, {}, 'graceful_degrade');
+    return false;
+  }
+  return true;
 }

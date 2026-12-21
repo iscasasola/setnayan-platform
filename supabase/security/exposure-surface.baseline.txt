@@ -9,13 +9,13 @@
 # See README.md next to this file before changing it. Adding lines is a
 # WIDENING and fails CI; removing lines is a NARROWING and does not.
 #
-# facts: 8741
+# facts: 8755
 #   schema    4
 #   rls       0
 #   rlsforce  0
-#   tpriv     693
-#   col       6316
-#   policy    1271
+#   tpriv     695
+#   col       6326
+#   policy    1273
 #   view      9
 #   func      448
 #
@@ -442,6 +442,7 @@ tpriv	public.render_jobs|authenticated	SIUD
 tpriv	public.renewal_reminder_log|authenticated	SIUD
 tpriv	public.reveal_studio_config|anon	SIUD
 tpriv	public.reveal_studio_config|authenticated	SIUD
+tpriv	public.ring_designs|authenticated	S
 tpriv	public.samahan_messages|authenticated	SIU
 tpriv	public.samahan_reads|authenticated	S
 tpriv	public.samahan_stories|authenticated	S
@@ -650,6 +651,7 @@ tpriv	public.vendor_review_flags|anon	SIUD
 tpriv	public.vendor_review_flags|authenticated	SIUD
 tpriv	public.vendor_reviews|anon	SIUD
 tpriv	public.vendor_reviews|authenticated	SIUD
+tpriv	public.vendor_ring_makers|authenticated	S
 tpriv	public.vendor_role_names|authenticated	SIUD
 tpriv	public.vendor_schedule_calendar_services|anon	SIUD
 tpriv	public.vendor_schedule_calendar_services|authenticated	SIUD
@@ -4611,6 +4613,12 @@ col	public.reveal_studio_config.created_at	anon=SIU authenticated=SIU
 col	public.reveal_studio_config.id	anon=SIU authenticated=SIU
 col	public.reveal_studio_config.updated_at	anon=SIU authenticated=SIU
 col	public.reveal_studio_config.updated_by_admin_id	anon=SIU authenticated=SIU
+col	public.ring_designs.config	anon=- authenticated=S
+col	public.ring_designs.created_at	anon=- authenticated=S
+col	public.ring_designs.created_by	anon=- authenticated=S
+col	public.ring_designs.design	anon=- authenticated=S
+col	public.ring_designs.design_id	anon=- authenticated=S
+col	public.ring_designs.thread_id	anon=- authenticated=S
 col	public.samahan_messages.body	anon=- authenticated=SIU
 col	public.samahan_messages.community_id	anon=- authenticated=SIU
 col	public.samahan_messages.created_at	anon=- authenticated=SIU
@@ -6556,6 +6564,10 @@ col	public.vendor_reviews.vendor_reply	anon=SIU authenticated=SIU
 col	public.vendor_reviews.vendor_reply_at	anon=SIU authenticated=SIU
 col	public.vendor_reviews.via_vendor_import	anon=SIU authenticated=SIU
 col	public.vendor_reviews.voided_by_fraud	anon=SIU authenticated=SIU
+col	public.vendor_ring_makers.options	anon=- authenticated=S
+col	public.vendor_ring_makers.updated_at	anon=- authenticated=S
+col	public.vendor_ring_makers.updated_by	anon=- authenticated=S
+col	public.vendor_ring_makers.vendor_profile_id	anon=- authenticated=S
 col	public.vendor_role_names.display_name	anon=- authenticated=SIU
 col	public.vendor_role_names.duty	anon=- authenticated=SIU
 col	public.vendor_role_names.updated_at	anon=- authenticated=SIU
@@ -7838,6 +7850,7 @@ policy	public.render_jobs|couple_inserts_render_jobs	mode=PERMISSIVE cmd=INSERT 
 policy	public.render_jobs|event_member_reads_render_jobs	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(event_id IN ( SELECT current_event_ids() AS current_event_ids)) check=NULL
 policy	public.renewal_reminder_log|renewal_reminder_log_admin	mode=PERMISSIVE cmd=ALL roles=authenticated using=( SELECT is_admin() AS is_admin) check=( SELECT is_admin() AS is_admin)
 policy	public.reveal_studio_config|reveal_studio_config_read_all	mode=PERMISSIVE cmd=SELECT roles=anon,authenticated using=true check=NULL
+policy	public.ring_designs|ring_designs_member_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(thread_id IN ( SELECT t.thread_id FROM chat_threads t WHERE ((t.event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) OR (t.vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) OR ((t.vendor_profile_id IN ( SELECT current_vendor_ids('viewer'::text) AS current_vendor_ids)) AND (t.event_id IN ( SELECT agent_customer_event_ids() AS agent_customer_event_ids)))))) check=NULL
 policy	public.samahan_messages|samahan_message_author_update	mode=PERMISSIVE cmd=UPDATE roles=authenticated using=(user_id = ( SELECT auth.uid() AS uid)) check=(user_id = ( SELECT auth.uid() AS uid))
 policy	public.samahan_messages|samahan_message_member_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((community_id IN ( SELECT current_community_ids() AS current_community_ids)) OR ( SELECT is_admin() AS is_admin)) check=NULL
 policy	public.samahan_messages|samahan_message_member_write	mode=PERMISSIVE cmd=INSERT roles=authenticated using=NULL check=((user_id = ( SELECT auth.uid() AS uid)) AND (community_id IN ( SELECT current_community_ids() AS current_community_ids)))
@@ -8205,6 +8218,7 @@ policy	public.vendor_reviews|vendor_reviews_couple_insert	mode=PERMISSIVE cmd=IN
 policy	public.vendor_reviews|vendor_reviews_couple_update	mode=PERMISSIVE cmd=UPDATE roles=authenticated using=((couple_user_id = ( SELECT auth.uid() AS uid)) AND (event_id IS NOT NULL)) check=((couple_user_id = ( SELECT auth.uid() AS uid)) AND (event_id IS NOT NULL) AND (vendor_reply IS NULL) AND (vendor_reply_at IS NULL))
 policy	public.vendor_reviews|vendor_reviews_public_read	mode=PERMISSIVE cmd=SELECT roles=anon,authenticated using=true check=NULL
 policy	public.vendor_reviews|vendor_reviews_vendor_reply	mode=PERMISSIVE cmd=UPDATE roles=authenticated using=(vendor_profile_id IN ( SELECT vp.vendor_profile_id FROM vendor_profiles vp WHERE (vp.user_id = ( SELECT auth.uid() AS uid)))) check=(vendor_profile_id IN ( SELECT vp.vendor_profile_id FROM vendor_profiles vp WHERE (vp.user_id = ( SELECT auth.uid() AS uid))))
+policy	public.vendor_ring_makers|vendor_ring_makers_own_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) check=NULL
 policy	public.vendor_role_names|vendor_role_names_admin_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=( SELECT is_admin() AS is_admin) check=NULL
 policy	public.vendor_role_names|vendor_role_names_manager_write	mode=PERMISSIVE cmd=ALL roles=authenticated using=(vendor_profile_id IN ( SELECT current_vendor_ids('admin'::text) AS current_vendor_ids)) check=(vendor_profile_id IN ( SELECT current_vendor_ids('admin'::text) AS current_vendor_ids))
 policy	public.vendor_role_names|vendor_role_names_member_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(vendor_profile_id IN ( SELECT current_vendor_ids('viewer'::text) AS current_vendor_ids)) check=NULL

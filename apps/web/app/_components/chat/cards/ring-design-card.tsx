@@ -1,0 +1,136 @@
+'use client';
+
+/**
+ * 💍 THE RING DESIGN CARD — one card in the couple–jeweller chat for every design a couple sends from the Ring Maker
+ * (RING_MAKER_PLAN_2026-12-12 §3 · R2; copied from `gown-design-card.tsx`).
+ *
+ * It reads the stored design through `ringAction({ op: 'design' })` (RLS: only a member of this chat), never the
+ * browser's copy. The quote is built on the server from the jeweller's own library, so the couple's device never holds
+ * a cost (plan §3, as on the Gown Maker):
+ *
+ *   · the couple   → "Your ring design · Sent", the pieces, "size to confirm" when a size is not set, "The jeweller
+ *                    prices this design in the chat" · Open in Ring Maker (reopens it to change and send again).
+ *   · the jeweller → "Ring design · New", the same rows · Make a quote opens the shipped quote card PREFILLED from the
+ *                    quote (their own prices; anything unpriced is said, never guessed) · Reply.
+ *
+ * A replaced design says so. A failed read says so with Try again; it is never shown as an empty design.
+ */
+import { useCallback, useEffect, useState } from 'react';
+import { AlertCircle, FileText, Gem, MessageCircle, RotateCw } from 'lucide-react';
+import { ActionButton } from '@/components/action-button';
+import { ringAction } from '@/app/_components/ring-maker/ring-call';
+import type { RingDesignRead } from '@/app/_components/ring-maker/ring-actions';
+import { RingMakerFromChat } from '@/app/_components/ring-maker/ring-plus';
+import { RING_CARD_WORDS as W, ringQuotePrefill } from '@/lib/ring-maker';
+import { MakeQuoteCard } from './make-quote-card';
+import css from './cake-design-card.module.css';
+
+type ReadState = { at: 'loading' } | { at: 'failed' } | { at: 'ok'; data: RingDesignRead };
+
+export function RingDesignCard({
+  threadId,
+  messageId,
+  eventDate = null,
+  stamp = null,
+  seed,
+}: {
+  threadId: string;
+  messageId: string;
+  eventDate?: string | null;
+  /** "You · sent from the Ring Maker · 10:24" under the card. */
+  stamp?: string | null;
+  /** Labs only: a design to draw without a read (or 'failed' to draw the refused read). */
+  seed?: RingDesignRead | 'failed';
+}) {
+  const [read, setRead] = useState<ReadState>(seed === 'failed' ? { at: 'failed' } : seed ? { at: 'ok', data: seed } : { at: 'loading' });
+  const [quoting, setQuoting] = useState(false);
+  const [reopen, setReopen] = useState(false);
+  const load = useCallback(() => {
+    setRead({ at: 'loading' });
+    void ringAction({ op: 'design', threadId, messageId })
+      .then((r) => setRead(r.ok && r.op === 'design' ? { at: 'ok', data: r } : { at: 'failed' }))
+      .catch(() => setRead({ at: 'failed' }));
+  }, [threadId, messageId]);
+  useEffect(() => {
+    if (!seed) load();
+  }, [load, seed]);
+
+  if (read.at === 'loading') {
+    return (
+      <section className={css.rcard} aria-busy="true" aria-label={W.shopTitle}>
+        <div className={css.rh}>
+          <Gem aria-hidden width={18} height={18} className={css.ic} />
+          <b>{W.shopTitle}</b>
+        </div>
+        <div className={`skeleton ${css.ghost}`} />
+      </section>
+    );
+  }
+  if (read.at === 'failed') {
+    return (
+      <section className={`${css.rcard} ${css.fail}`} aria-label={W.shopTitle} data-ring-design="failed">
+        <div className={css.rh}>
+          <AlertCircle aria-hidden width={18} height={18} className={css.icFail} />
+          <b>{W.unread}</b>
+        </div>
+        <p className={css.lline}>{W.unreadWhy}</p>
+        <div className={css.ra}>
+          <ActionButton tone="neutral" icon={RotateCw} label="Try again" onClick={load} />
+        </div>
+      </section>
+    );
+  }
+
+  const { viewer, design, quote, cards, replaced, config } = read.data;
+  const couple = viewer === 'couple';
+
+  if (quoting && !couple && quote) {
+    return <MakeQuoteCard threadId={threadId} eventDate={eventDate} onClose={() => setQuoting(false)} prefill={ringQuotePrefill(quote, cards)} />;
+  }
+
+  const title = couple ? W.coupleTitle : W.shopTitle;
+  return (
+    <section className={`${css.rcard} ${replaced ? css.old : ''}`} aria-label={title} data-ring-design={viewer} data-ring-replaced={replaced ? '' : undefined}>
+      <div className={css.rh}>
+        <Gem aria-hidden width={18} height={18} className={css.ic} />
+        <b>{title}</b>
+        <span className={css.chip}>{replaced ? W.replaced : couple ? W.sent : W.fresh}</span>
+      </div>
+      {replaced ? <p className={css.lline}>{couple ? W.coupleReplaced : W.shopReplaced}</p> : null}
+      <p className={css.lline}>{design.title}</p>
+      {design.rows.map((r, i) => (
+        <div key={`${r.label}-${i}`} className={css.rr}>
+          <span>{r.label}</span>
+          <b>{r.words}</b>
+        </div>
+      ))}
+      {design.sizeToConfirm ? <p className={css.lline} data-ring-size-to-confirm="">{W.sizeToConfirm}</p> : null}
+      {!couple && quote && quote.notPriced.length > 0 ? (
+        <p className={css.lline} data-ring-not-priced="">Not priced in your library: {quote.notPriced.join(', ')}</p>
+      ) : null}
+      <p className={css.lline}>{couple ? W.coupleAsk : W.shopAsk}</p>
+      {couple ? (
+        <div className={css.ra}>
+          <ActionButton tone="neutral" icon={Gem} label={W.open} onClick={() => setReopen(true)} data-ring-reopen="" />
+        </div>
+      ) : null}
+      {reopen ? <RingMakerFromChat threadId={threadId} start={config} onClose={() => setReopen(false)} /> : null}
+      {!couple && !replaced && quote ? (
+        <div className={css.ra}>
+          <ActionButton tone="brand" main icon={FileText} label="Make a quote" onClick={() => setQuoting(true)} data-ring-quote="" />
+          <ActionButton
+            tone="neutral"
+            icon={MessageCircle}
+            label="Reply"
+            onClick={() => {
+              const box = document.querySelector<HTMLTextAreaElement>('[data-chat-composer-row] textarea');
+              box?.scrollIntoView({ block: 'nearest' });
+              box?.focus();
+            }}
+          />
+        </div>
+      ) : null}
+      {stamp ? <p className={css.meta}>{stamp}</p> : null}
+    </section>
+  );
+}

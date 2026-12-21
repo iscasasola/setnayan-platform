@@ -746,6 +746,13 @@ function addsOf(key: string, line: string): { icon: ReactNode; title: string; li
       { icon: <ReceiptText aria-hidden className="h-4 w-4" strokeWidth={1.9} />, title: 'A line on your quote', line: 'You quote from their design.' },
     ];
   }
+  if (key === 'jewelry_tool') {
+    return [
+      { ...tile, line: 'Set what you make and your own prices once.' },
+      { icon: <MessageSquare aria-hidden className="h-4 w-4" strokeWidth={1.9} />, title: 'A card in your chat', line: 'The couple designs their rings in 3D and sends them to you.' },
+      { icon: <ReceiptText aria-hidden className="h-4 w-4" strokeWidth={1.9} />, title: 'A quote and a build sheet', line: 'You quote from their design and print it for your workshop.' },
+    ];
+  }
   return [tile];
 }
 

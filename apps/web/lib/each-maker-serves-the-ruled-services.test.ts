@@ -150,3 +150,18 @@ function cakeShop(): CakeShopOptions {
   o.display = { extraCentavos: 1_000 * 100 }; // SAMPLE extra
   return o;
 }
+
+// 💍 R5, the switch-on: the Toolkit's Jewellery Maker is the Ring Maker's tool, suggested to and served by exactly the
+// five ruled jewellery services, and the registry names it (so readShopMakerOpen reads the shop's bought tool).
+test('💍 every jewellery service: the Jewellery Maker is suggested and served; nothing else is', () => {
+  const ring = MAKERS.find((m) => m.key === 'jewellery');
+  assert.equal(ring?.tool, 'jewelry_tool', 'the Ring Maker is on sale as the Toolkit’s Jewellery Maker');
+  const jewellery = tool('jewelry_tool');
+  for (const kind of PLANNED_MAKER_SERVICES.jewellery) {
+    assert.ok(suggestedFor(jewellery, [], [kind]), `${kind}: the Jewellery Maker is not suggested`);
+    assert.ok(toolServedByCards(jewellery, [], [kind]), `${kind}: a card of this service does not serve the Jewellery Maker`);
+  }
+  for (const no of ['wedding_veil', 'bridal_bags_clutches', 'custom_made_shoes', 'wedding_cake', 'wedding_gown']) {
+    assert.ok(!suggestedFor(jewellery, [], [no]) && !toolServedByCards(jewellery, [], [no]), `${no} does not get the Jewellery Maker`);
+  }
+});

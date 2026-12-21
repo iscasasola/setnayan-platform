@@ -4,7 +4,8 @@
  *
  *   1 · Each maker's month and year row holds the owner's price, read from the ruling's table below (the test pins the
  *       ruling, the code never types it). The year is 10× the month.
- *   2 · Only Cake and Attire are on sale. Shoe, Bag, Stylist, Bouquet and Jewellery stay INACTIVE until each is built.
+ *   2 · Cake and Attire are on sale, and Jewellery since the Ring Maker was built (21 Dec 2026). Shoe, Bag, Stylist and
+ *       Bouquet stay INACTIVE until each is built.
  *   3 · `vendor_maker_sku_months` knows every maker SKU: 1 for the month row, 12 for the year row.
  *   4 · Re-running the migration keeps the prices and never turns a row on or off.
  *
@@ -38,7 +39,7 @@ const RULING: Record<string, [number, number, boolean]> = {
   bag_tool: [999, 9990, false],
   styling_tool: [2490, 24900, false],
   bouquet_tool: [999, 9990, false],
-  jewelry_tool: [999, 9990, false],
+  jewelry_tool: [999, 9990, true], // on sale since the Ring Maker was built (owner 21 Dec 2026, migration *_jewellery_maker_on_sale)
 };
 
 async function rows(): Promise<Map<string, { price: number; active: boolean }>> {
@@ -57,7 +58,7 @@ test('1 · each maker month and year row holds the owner’s price; the year is 
   }
 });
 
-test('2 · the built makers are on sale; the unbuilt makers stay inactive', async () => {
+test('2 · only the built makers are on sale; the unbuilt makers stay inactive', async () => {
   const got = await rows();
   for (const [tool, [, , onSale]] of Object.entries(RULING)) {
     for (const sku of [`vendor_tool_${tool}`, `vendor_tool_${tool}_year`]) {

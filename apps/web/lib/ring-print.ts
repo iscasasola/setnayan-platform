@@ -19,6 +19,7 @@
 import { GOWN_PAPERS, GOWN_PAT_INK, GOWN_PAT_MARGIN, GOWN_TEST_SQUARE_MM, type GownDraw, type GownInk, type GownPaper, type GownPatternBook } from './gown-pattern/export';
 import { RING_DRAWN_MM, RING_SIZE_MM, f1, type RingHand } from './ring-config';
 import type { RingQuote } from './ring-maker';
+import { formatCount } from './format-number';
 
 const I = GOWN_PAT_INK;
 type Pt = [number, number];
@@ -196,6 +197,6 @@ export function ringBuildSheetBook(input: RingSheetInput, paper: GownPaper): Gow
   const n = pages.length;
   return book(
     paper,
-    pages.map((p, i) => ({ ...p, head: `Page ${i + 1} of ${n}`, ops: [...p.ops, text(aw - 2, 7, 3, `Page ${i + 1} of ${n}`, { anchor: 'end', color: I.grey }), ...testSquare(aw - 54, ah - 54)] })),
+    pages.map((p, i) => ({ ...p, head: `Page ${formatCount(i + 1)} of ${formatCount(n)}`, ops: [...p.ops, text(aw - 2, 7, 3, `Page ${formatCount(i + 1)} of ${formatCount(n)}`, { anchor: 'end', color: I.grey }), ...testSquare(aw - 54, ah - 54)] })),
   );
 }

@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react';
 import { Printer, RotateCw, Share } from 'lucide-react';
 import { saveFileToDevice } from '@/lib/save-to-device';
 import { ActionButton } from '@/components/action-button';
+import { formatCount } from '@/lib/format-number';
 import { RiseScreen } from '@/app/_components/rise/rise-screen';
 import { useToast } from '@/app/_components/toast/toast-provider';
 import { isTouch, printInPlace } from '@/app/vendor-dashboard/clients/[eventId]/_components/gown-pattern-pages';
@@ -93,7 +94,7 @@ export function RingPages({ what, onClose, lead }: { what: RingPagesWhat; onClos
                   {/* Our own drawing of one page, true size scaled to fit (lib/ring-print.ts). */}
                   <div className="overflow-hidden shadow-sn-frame [&_svg]:h-auto [&_svg]:w-full" dangerouslySetInnerHTML={{ __html: svg }} />
                   <p className="text-sn-sm text-ink/70">
-                    {title}, page {i + 1} of {built.svgs.length}
+                    {title}, page {formatCount(i + 1)} of {formatCount(built.svgs.length)}
                   </p>
                 </li>
               ))}

@@ -672,7 +672,6 @@ export default async function EventLayout({ children, panel, params }: Props) {
           data={switcherData}
           homeLabel={homeLabel}
           referHref={referralEnabled ? `/dashboard/${eventId}/refer` : null}
-          videoGuides={coordinatorSeat && switcherData.context.hasVendor}
         />
       </div>
     </div>

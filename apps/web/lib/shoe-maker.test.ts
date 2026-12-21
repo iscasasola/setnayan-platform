@@ -16,8 +16,8 @@
  *   5. The size chart is a guide, and says so wherever a size is picked.
  *   6. ONE drawing: the figure reads `ShoeFigureSpec` and nothing else, and the spec carries the real colours.
  *   7. No money: no price, no peso sign, no catalog read anywhere in the Shoe Maker.
- *   8. In the app for an admin, on sale to nobody: `built: 'app'`, `tool: null`; no shop can hold it; the admin tab
- *      opens it on the sample shop with no `send`.
+ *   8. In the app for an admin and on sale (S6): `built: 'app'`, `tool: 'shoe_tool'`; a shop opens it only while it
+ *      holds it; the admin tab opens it on the sample shop with no `send`.
  *   9. The designer rises through the one full screen, wears the Cake Maker's frame, checks the design before it leaves, and never shows an unsent design
  *      as sent.
  */
@@ -193,6 +193,9 @@ test('8 · in the app for an admin; the shop side is built and opens only for a 
   assert.equal(shoe.built, 'app');
   assert.equal(canOpenMaker({ setnayanAdmin: true }, shoe), true);
   assert.equal(canOpenMaker({ setnayanAdmin: false }, shoe), false);
+  // S6, owner 21 Dec 2026: on sale — the shoe row names its Toolkit tool, so a shop that holds it opens it.
+  assert.equal(shoe.tool, 'shoe_tool', 'the Shoe Maker is on sale');
+  assert.equal(canOpenMaker({ setnayanAdmin: false, shopHolds: true }, shoe), true);
   assert.ok((PAID_STORE_TOOLS as readonly string[]).includes('shoe_tool'), 'the Shoe Maker is a Toolkit tool');
   assert.match(read('lib/makers.server.ts'), /if \(!maker\.tool\) return \{ status: 'ok', data: false \}/, 'a maker with nothing to buy is held by no shop');
   assert.match(read('lib/shoe-maker.server.ts'), /readShopMakerOpen\(admin, vendorProfileId, 'shoe', eventId\)/, 'the shoe gate is the one maker door');

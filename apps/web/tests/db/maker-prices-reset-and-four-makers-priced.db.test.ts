@@ -34,7 +34,7 @@ after(async () => {
 const RULING: Record<string, [number, number, boolean]> = {
   cake_tool: [999, 9990, true],
   attire_tool: [1990, 19900, true],
-  shoe_tool: [999, 9990, false],
+  shoe_tool: [999, 9990, true], // S6, owner 21 Dec 2026 "make ring maker and other makers live" — 20271388628040
   bag_tool: [999, 9990, false],
   styling_tool: [2490, 24900, false],
   bouquet_tool: [999, 9990, false],
@@ -57,7 +57,7 @@ test('1 · each maker month and year row holds the owner’s price; the year is 
   }
 });
 
-test('2 · only Cake and Attire are on sale; the five unbuilt makers stay inactive', async () => {
+test('2 · the built makers are on sale; the unbuilt makers stay inactive', async () => {
   const got = await rows();
   for (const [tool, [, , onSale]] of Object.entries(RULING)) {
     for (const sku of [`vendor_tool_${tool}`, `vendor_tool_${tool}_year`]) {

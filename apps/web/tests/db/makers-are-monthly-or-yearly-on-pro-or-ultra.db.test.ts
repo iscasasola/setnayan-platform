@@ -153,8 +153,9 @@ test('5 · other paid widgets untouched; the catalog rows; nothing granted to si
   for (const sku of ['vendor_tool_cake_tool', 'vendor_tool_cake_tool_year', 'vendor_tool_attire_tool', 'vendor_tool_attire_tool_year']) {
     assert.equal(active[sku], true, `${sku} is on sale`);
   }
+  // S6, owner 21 Dec 2026: the Shoe Maker is built and on sale (20271388628040).
   for (const sku of ['vendor_tool_shoe_tool', 'vendor_tool_shoe_tool_year']) {
-    assert.equal(active[sku], false, `${sku} waits for the Shoe Maker to be built`);
+    assert.equal(active[sku], true, `${sku} is on sale`);
   }
   for (const r of rows) assert.ok(Number(r.price_php) > 0, `${r.sku_code} has a price`);
   const monthOf = (k: string) => Number(rows.find((r) => r.sku_code === k)!.price_php);

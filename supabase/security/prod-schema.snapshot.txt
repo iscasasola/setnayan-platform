@@ -7,10 +7,10 @@
 # migrations in [ledger] below and asserts the result matches [columns]
 # AND that the same columns are NOT NULL on both sides ([notnull]).
 #
-# ledger: 2123
-# tables: 589
-# columns: 7028
-# notnull: 4224
+# ledger: 2126
+# tables: 591
+# columns: 7037
+# notnull: 4231
 [ledger]
 20260512000000
 20260513000000
@@ -2132,8 +2132,11 @@
 20271386900924
 20271387244169
 20271387412785
+20271387468867
+20271387797192
 20271387876315
 20271388261163
+20271388628040
 20271388725076
 [columns]
 account_deletion_requests.admin_note
@@ -2365,6 +2368,11 @@ article_spaces.line
 article_spaces.name
 article_spaces.sort_order
 article_spaces.space_key
+bag_designs.config
+bag_designs.created_at
+bag_designs.created_by
+bag_designs.design_id
+bag_designs.thread_id
 blacklisted_emails.blacklisted_at
 blacklisted_emails.blacklisted_by_user_id
 blacklisted_emails.email
@@ -7443,6 +7451,10 @@ vendor_availability_freed.id
 vendor_availability_freed.repeat_rule
 vendor_availability_freed.repeat_until
 vendor_availability_freed.vendor_profile_id
+vendor_bag_makers.options
+vendor_bag_makers.updated_at
+vendor_bag_makers.updated_by
+vendor_bag_makers.vendor_profile_id
 vendor_billing_catalog.created_at
 vendor_billing_catalog.description
 vendor_billing_catalog.display_order
@@ -9303,6 +9315,10 @@ article_spaces.line
 article_spaces.name
 article_spaces.sort_order
 article_spaces.space_key
+bag_designs.config
+bag_designs.created_at
+bag_designs.design_id
+bag_designs.thread_id
 blacklisted_emails.blacklisted_at
 blacklisted_emails.email
 blacklisted_emails.id
@@ -12344,6 +12360,9 @@ vendor_availability_freed.freed_at
 vendor_availability_freed.id
 vendor_availability_freed.repeat_rule
 vendor_availability_freed.vendor_profile_id
+vendor_bag_makers.options
+vendor_bag_makers.updated_at
+vendor_bag_makers.vendor_profile_id
 vendor_billing_catalog.created_at
 vendor_billing_catalog.display_order
 vendor_billing_catalog.is_active

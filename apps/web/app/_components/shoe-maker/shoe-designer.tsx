@@ -52,6 +52,8 @@ import {
 } from '@/lib/shoe-config';
 import { SHOE_SIZE_GUIDE_LINE, shoeDesignRows, shoeDesignTitle } from '@/lib/shoe-maker';
 import { fitShoeConfigTo, shoeTypesOffered, shoeWearersOffered, type ShoeOffer } from '@/lib/shoe-shop';
+import { emptyShoeFeet, sanitizeShoeFeet, shoeFeetFromSize, shoeFeetMeasured, type ShoeFeet } from '@/lib/shoe-fit';
+import { ShoeFeetStep, type ShoeKeptFeet } from './shoe-feet-step';
 import base from '../cake-maker/cake-designer.module.css';
 import { MakerCornerMark } from '@/app/_components/plan3d/kit/maker-brand';
 import { ShoeFigure } from './shoe-figure';
@@ -70,8 +72,12 @@ export type ShoeDesignerProps = {
   onClose: () => void;
   /** Without `send`: the last button is Done, and it hands the checked design back. */
   onDone?: (config: ShoeConfig) => void;
-  /** With `send`: the last button sends the design to the shop. */
-  send?: (config: ShoeConfig) => Promise<ShoeSendResult>;
+  /** With `send`: the last button sends the design to the shop, with the feet (or none) and their yes to keep them. */
+  send?: (config: ShoeConfig, extras: { feet: ShoeFeet | null; keep: boolean }) => Promise<ShoeSendResult>;
+  /** The feet kept on their record (in a chat). Null: none offered (a preview). */
+  keptFeet?: ShoeKeptFeet | null;
+  /** Forgets the kept feet. Resolves false when it did not. */
+  onForgetFeet?: () => Promise<boolean>;
   /** Start from this design instead of a fresh pair. */
   start?: ShoeConfig | null;
   /** The event's own Mood Board colours, offered before the house list. */
@@ -105,7 +111,7 @@ export function ShoeDesigner(props: ShoeDesignerProps) {
   );
 }
 
-function Designer({ shopName, onClose, send, start = null, moodColours = [], preview = false, logoUrl = null, offer = null, houseRules = '', onFinished }: ShoeDesignerProps & { onFinished: (config: ShoeConfig) => void }) {
+function Designer({ shopName, onClose, send, start = null, moodColours = [], preview = false, logoUrl = null, offer = null, houseRules = '', keptFeet = null, onForgetFeet, onFinished }: ShoeDesignerProps & { onFinished: (config: ShoeConfig) => void }) {
   const close = useRiseClose() ?? onClose;
   const figureId = useId().replace(/[^a-zA-Z0-9]/g, '');
   // The shop's library snaps every pick to what it makes; without one, the type's own rules alone.
@@ -114,6 +120,9 @@ function Designer({ shopName, onClose, send, start = null, moodColours = [], pre
   const [step, setStep] = useState<Step>('who');
   const [state, setState] = useState<SendState>({ s: 'idle' });
   const [problem, setProblem] = useState<string | null>(null);
+  const [feet, setFeet] = useState<ShoeFeet>(emptyShoeFeet);
+  const [keep, setKeep] = useState(false);
+  const [kept, setKept] = useState<ShoeKeptFeet | null>(keptFeet);
 
   const patch = (over: Partial<ShoeConfig>) => {
     setConfig((c) => fit({ ...c, ...over }));
@@ -137,9 +146,17 @@ function Designer({ shopName, onClose, send, start = null, moodColours = [], pre
       return close();
     }
     if (preview) return;
+    // The feet: measured ones as typed; nothing measured and a size picked → the size with estimates; conditions alone
+    // still go. Checked here for the sentence, and again on the server.
+    const measured = shoeFeetMeasured(feet);
+    const out = measured ? { ...feet, source: 'measured' as const } : (shoeFeetFromSize(checked.config, feet.conditions) ?? (feet.conditions.length ? feet : null));
+    if (out) {
+      const f = sanitizeShoeFeet(out);
+      if (!f.ok) return setProblem(f.problem);
+    }
     setState({ s: 'sending' });
     try {
-      const r = await send(checked.config);
+      const r = await send(checked.config, { feet: out, keep: keep && measured });
       setState(r.ok ? { s: 'sent' } : { s: 'failed', message: r.message });
     } catch {
       setState({ s: 'failed', message: 'Your design didn’t go across. It is kept here. Send it again.' });
@@ -308,6 +325,30 @@ function Designer({ shopName, onClose, send, start = null, moodColours = [], pre
                   <Sec title="Width">
                     <Pills label="Width" list={SHOE_WIDTHS} value={config.width} onPick={(width) => patch({ width })} />
                   </Sec>
+                  {send || preview ? (
+                    <Sec title="Your feet" hint="Optional">
+                      <ShoeFeetStep
+                        feet={feet}
+                        onFeet={(f) => {
+                          setFeet(f);
+                          setProblem(null);
+                        }}
+                        keep={keep}
+                        onKeep={setKeep}
+                        kept={kept}
+                        onForget={
+                          onForgetFeet
+                            ? async () => {
+                                const ok = await onForgetFeet();
+                                if (ok) setKept({ s: 'none' });
+                                return ok;
+                              }
+                            : undefined
+                        }
+                        sizePicked={config.size !== null}
+                      />
+                    </Sec>
+                  ) : null}
                 </>
               ) : null}
 

@@ -66,10 +66,10 @@ test('2 · the design message: one head, its ref, never a price', () => {
 
 test('3 · the server: lists without prices, Send checked again and stored once, the tile needs a saved library', () => {
   const actions = read('app/_components/shoe-maker/shoe-actions.ts');
-  const send = actions.slice(actions.indexOf("if (op === 'send') {"), actions.indexOf('const [options, allowed, mood, shopRes]'));
+  const send = actions.slice(actions.indexOf("if (op === 'send') {"), actions.indexOf('const [options, allowed, mood, shopRes, kept]'));
   assert.match(send, /const problem = shoeOfferProblem\(checked\.config, shoeOfferOf\(options\.data\)\);\s*if \(problem\) return fail\(problem\);/, 'Send trusts the browser’s lists');
   assert.match(send, /storeShoeDesign\([\s\S]*sendChatMessageCore\([\s\S]*if \(!sent\.ok\) \{\s*await dropShoeDesign\(admin, id\);/, 'a design whose message did not post is kept');
-  const open = actions.slice(actions.indexOf('const [options, allowed, mood, shopRes]'));
+  const open = actions.slice(actions.indexOf('const [options, allowed, mood, shopRes, kept]'));
   assert.match(open, /offer: shoeOfferOf\(options\.data\),/);
   assert.doesNotMatch(open, /prices/, 'the client’s open read carries the shop’s prices');
   const design = actions.slice(actions.indexOf("if (op === 'design') {"), actions.indexOf("if (op !== 'open' && op !== 'send')"));
@@ -88,7 +88,7 @@ test('4 · the chat draws a design as its card on both sides; Make a quote opens
   assert.match(stream, /if \([^)]*shoeDesign[^)]*\) return null;/, 'a design is drawn as a bubble too');
   assert.match(stream, /\{shoeDesign \? \(\s*<li data-shoe-design-card="">\s*<ShoeDesignCard/);
   const card = read('app/_components/chat/cards/shoe-design-card.tsx');
-  assert.match(card, /<MakeQuoteCard threadId=\{threadId\} eventDate=\{eventDate\} onClose=\{\(\) => setQuoting\(false\)\} prefill=\{\{ picked: \[\], offerCentavos: 0, note: quoteNote \}\} \/>/);
+  assert.match(card, /<MakeQuoteCard threadId=\{threadId\} eventDate=\{eventDate\} onClose=\{\(\) => setQuoting\(false\)\} prefill=\{q \? \{ picked: \[\], offerCentavos: q\.offerCentavos, note: q\.note, lines: q\.lines \} : \{ picked: \[\], offerCentavos: 0, note: quoteNote \}\} \/>/);
   assert.match(card, /if \(read\.at === 'failed'\)/, 'a failed read is drawn as an empty design');
 });
 

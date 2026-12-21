@@ -14,7 +14,11 @@ import 'server-only';
  *                 (owner · admin), and only while the maker is open. A locked shop still reads what it saved.
  *   · `send`   — the client sends: checked again against the shop's library on the server, stored once (no price), posted
  *                 as ONE message that names the stored row.
- *   · `design` — one design message, read for its card (either side of the chat); the shop also gets the quote's note.
+ *   · `design` — one design message, read for its card (either side of the chat), with the feet sent. The shop also
+ *                 gets its own fit, the warnings (only three block an order) and the quote: the design as its note and
+ *                 its own library prices as its lines (S5).
+ *   · `fit`    — the shoemaker saves its own fit for one sent pair (`shoe_fittings`, the shop only).
+ *   · `forget` — the client forgets the feet kept on their record.
  *
  * Every refused read is `{ ok: false }` with the words to show — never "off" for a failed read and never an empty maker.
  */
@@ -31,7 +35,22 @@ import { canManageVendor, resolveVendorRoleForProfile } from '@/lib/vendor-role'
 import { sanitizeShoeConfig } from '@/lib/shoe-config';
 import { SHOE_DESIGN_NOT_SENT, SHOE_INVITE_BODY, formatShoeDesignBlock, shoeDesignOf, shoeDesignRefOf, shoeQuoteNote, type ShoeDesignRow } from '@/lib/shoe-maker';
 import { sanitizeShoeShopOptions, shoeOfferOf, shoeOfferProblem, shoeShopTemplate, type ShoeOffer, type ShoeShopOptions } from '@/lib/shoe-shop';
-import { dropShoeDesign, readShoeMakerOn, saveShopShoeMaker, readShopShoeMaker, readShopShoeToolOpen, readStoredShoeDesign, storeShoeDesign } from '@/lib/shoe-maker.server';
+import {
+  dropShoeDesign,
+  forgetShoeFeet,
+  keepShoeFeet,
+  readKeptShoeFeet,
+  readShoeFitting,
+  readShoeMakerOn,
+  saveShopShoeMaker,
+  saveShoeFitting,
+  readShopShoeMaker,
+  readShopShoeToolOpen,
+  readStoredShoeDesign,
+  shoeStoredFeetOf,
+  storeShoeDesign,
+} from '@/lib/shoe-maker.server';
+import { sanitizeShoeFeet, sanitizeShoeFit, shoeFeetHasAny, shoeFeetMeasured, shoeFitWarnings, shoeQuotePrefill, type ShoeFeet, type ShoeFit, type ShoeQuotePrefill, type ShoeWarning } from '@/lib/shoe-fit';
 
 export type ShoeOpenRead = {
   ok: true;
@@ -45,6 +64,8 @@ export type ShoeOpenRead = {
   offer: ShoeOffer;
   /** The shop's own words, shown before Send. */
   houseRules: string;
+  /** The client's own kept feet (their record): offered, used only when they pick them. `unread` is said, never "none". */
+  keptFeet: { s: 'ok'; feet: ShoeFeet } | { s: 'none' } | { s: 'unread' };
 };
 
 export type ShoeDesignRead = {
@@ -58,6 +79,15 @@ export type ShoeDesignRead = {
   rows: ShoeDesignRow[];
   /** The shop only: what Make a quote opens with (the design in words). Null for the client. */
   quoteNote: string | null;
+  /** The feet sent with the design (both sides read them: they are the client's own). `unread` is said, never empty. */
+  feet: { s: 'sent'; feet: ShoeFeet } | { s: 'none' } | { s: 'unread' };
+  /** The shop only (S5): its own fit, the warnings, and the quote its Make a quote opens with. Null for the client. */
+  forShop: {
+    fit: { s: 'ok'; fit: ShoeFit; fitAt: string } | { s: 'none' } | { s: 'unread' };
+    warnings: ShoeWarning[];
+    /** Null when the shop's library did not read: Make a quote then opens with the note alone. */
+    quote: ShoeQuotePrefill | null;
+  } | null;
   replaced: boolean;
   sentAt: string;
 };
@@ -68,8 +98,10 @@ export type ShoeActionInput =
   | { op: 'invite'; threadId: string }
   | { op: 'options' }
   | { op: 'save'; options: unknown }
-  | { op: 'send'; threadId: string; config: unknown }
-  | { op: 'design'; threadId: string; messageId: string };
+  | { op: 'send'; threadId: string; config: unknown; feet?: unknown; keep?: unknown }
+  | { op: 'design'; threadId: string; messageId: string }
+  | { op: 'fit'; threadId: string; designId: string; fit: unknown }
+  | { op: 'forget' };
 
 export type ShoeOptionsRead = { ok: true; op: 'options'; shopName: string; locked: boolean; options: ShoeShopOptions; saved: boolean; canEdit: boolean };
 
@@ -77,7 +109,8 @@ export type ShoeActionResult =
   | ShoeOpenRead
   | ShoeDesignRead
   | ShoeOptionsRead
-  | { ok: true; op: 'invite' | 'save' | 'send' }
+  | { ok: true; op: 'invite' | 'save' | 'fit' | 'forget' }
+  | { ok: true; op: 'send'; /** Asked to keep the feet, and the keep did not save (the design itself went across). */ keepFailed: boolean }
   | { ok: true; op: 'status'; on: boolean; side: 'couple' | 'vendor' }
   | { ok: false; message: string };
 
@@ -91,6 +124,11 @@ export async function runShoeAction(input: ShoeActionInput): Promise<ShoeActionR
   } = await supabase.auth.getUser();
   if (!user) return fail('Sign in again to use the Shoe Maker.');
   const op = input?.op;
+
+  // ── The client forgets the feet kept on their record ───────────────────
+  if (op === 'forget') {
+    return (await forgetShoeFeet(createAdminClient(), user.id)) ? { ok: true, op } : fail('Your feet weren’t forgotten. Try again.');
+  }
 
   // ── The shop's own tile ─────────────────────────────────────────────────
   if (op === 'options' || op === 'save') {
@@ -188,6 +226,21 @@ export async function runShoeAction(input: ShoeActionInput): Promise<ShoeActionR
     ]);
     if (stored.status !== 'ok' || newer.error) return fail();
     const isShop = !!profile && profile.vendor_profile_id === shop;
+    const feetRead = shoeStoredFeetOf(stored.data.feet);
+    const feet: ShoeDesignRead['feet'] = feetRead.status === 'ok' ? { s: 'sent', feet: feetRead.data } : feetRead.status === 'none' ? { s: 'none' } : { s: 'unread' };
+    let forShop: ShoeDesignRead['forShop'] = null;
+    if (isShop) {
+      // 🔒 The fit and the prices exist only here, for the shop: the fit on the shop's own session (RLS: the shop
+      // alone), the library on the service role (the shop's own row; a client never reads it).
+      const [fitRead, options] = await Promise.all([readShoeFitting(supabase, ref), readShopShoeMaker(createAdminClient(), shop)]);
+      const fit: NonNullable<ShoeDesignRead['forShop']>['fit'] = fitRead.status === 'ok' ? { s: 'ok', ...fitRead.data } : fitRead.status === 'none' ? { s: 'none' } : { s: 'unread' };
+      const clientFeet = feet.s === 'sent' ? feet.feet : null;
+      forShop = {
+        fit,
+        warnings: shoeFitWarnings(stored.data.config, clientFeet, fit.s === 'ok' ? fit.fit : null),
+        quote: options.status === 'ok' ? shoeQuotePrefill(stored.data.config, options.data, shoeQuoteNote(stored.data.design)) : null,
+      };
+    }
     return {
       ok: true,
       op: 'design',
@@ -197,9 +250,25 @@ export async function runShoeAction(input: ShoeActionInput): Promise<ShoeActionR
       title: stored.data.design.title,
       rows: stored.data.design.rows,
       quoteNote: isShop ? shoeQuoteNote(stored.data.design) : null,
+      feet,
+      forShop,
       replaced: (newer.data ?? []).length > 0,
       sentAt: msg.created_at,
     };
+  }
+
+  // ── The shoemaker's own fit (the shop only) ────────────────────────────
+  if (op === 'fit') {
+    const { designId, fit } = input as { designId: string; fit: unknown };
+    const profile = await fetchOwnVendorProfile(supabase, user.id);
+    if (!profile) return fail('Only the shop can save the fit.');
+    // The design must be this shop's, read on the shop's own session (RLS: the chat's members and the shop).
+    const { data: row, error } = await supabase.from('shoe_designs').select('design_id').eq('design_id', String(designId ?? '')).eq('thread_id', threadId).eq('vendor_profile_id', profile.vendor_profile_id).maybeSingle();
+    if (error) return fail();
+    if (!row) return fail('This design is not your shop’s.');
+    const checked = sanitizeShoeFit(fit);
+    if (!checked.ok) return fail(checked.problem);
+    return (await saveShoeFitting(createAdminClient(), { designId: String(designId), fit: checked.fit, userId: user.id })) ? { ok: true, op: 'fit' } : fail('The fit didn’t save. Try again.');
   }
 
   if (op !== 'open' && op !== 'send') return fail();
@@ -222,22 +291,34 @@ export async function runShoeAction(input: ShoeActionInput): Promise<ShoeActionR
     // 🔒 Checked again HERE against the shop's own library: the browser's lists are a convenience, not the check.
     const problem = shoeOfferProblem(checked.config, shoeOfferOf(options.data));
     if (problem) return fail(problem);
+    // The feet are optional (the shoemaker measures); sent ones are checked, an empty pair is sent as none.
+    const i = input as { feet?: unknown; keep?: unknown };
+    let feet: ShoeFeet | null = null;
+    if (i.feet != null) {
+      const f = sanitizeShoeFeet(i.feet);
+      if (!f.ok) return fail(f.problem);
+      feet = shoeFeetHasAny(f.feet) ? f.feet : null;
+    }
     const design = shoeDesignOf(checked.config);
-    const id = await storeShoeDesign(admin, { threadId, vendorProfileId: t.vendor_profile_id, config: checked.config, design, feet: null, userId: user.id });
+    const id = await storeShoeDesign(admin, { threadId, vendorProfileId: t.vendor_profile_id, config: checked.config, design, feet, userId: user.id });
     if (!id) return fail(SHOE_DESIGN_NOT_SENT);
     const sent = await sendChatMessageCore(supabase, { threadId, body: formatShoeDesignBlock(design, id) });
     if (!sent.ok) {
       await dropShoeDesign(admin, id);
       return fail(SHOE_DESIGN_NOT_SENT);
     }
-    return { ok: true, op: 'send' };
+    // 👣 Kept on their own record only with their yes (plan §4.3): the tick on Send. Measured feet only — an estimate
+    // from the size chart is not their feet.
+    const keepFailed = i.keep === true && !!feet && feet.source === 'measured' && shoeFeetMeasured(feet) ? !(await keepShoeFeet(admin, { userId: user.id, feet })) : false;
+    return { ok: true, op: 'send', keepFailed };
   }
 
-  const [options, allowed, mood, shopRes] = await Promise.all([
+  const [options, allowed, mood, shopRes, kept] = await Promise.all([
     readShopShoeMaker(admin, t.vendor_profile_id),
     readShopShoeToolOpen(admin, t.vendor_profile_id, t.event_id),
     readMoodCakeColours(supabase, t.event_id),
     admin.from('vendor_profiles').select('business_name, logo_url').eq('vendor_profile_id', t.vendor_profile_id).maybeSingle(),
+    readKeptShoeFeet(supabase, user.id),
   ]);
   if (options.status === 'unread' || allowed.status === 'unread' || mood.status === 'unread' || shopRes.error) {
     if (shopRes.error) logQueryError('shoeAction.open', shopRes.error, { thread_id: threadId }, 'graceful_degrade');
@@ -256,5 +337,6 @@ export async function runShoeAction(input: ShoeActionInput): Promise<ShoeActionR
     // 🔒 The lists only: never the shop's prices.
     offer: shoeOfferOf(options.data),
     houseRules: options.data.houseRules,
+    keptFeet: kept.status === 'ok' ? { s: 'ok', feet: kept.data } : kept.status === 'none' ? { s: 'none' } : { s: 'unread' },
   };
 }

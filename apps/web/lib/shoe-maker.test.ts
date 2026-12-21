@@ -213,7 +213,8 @@ test('9 · the designer: the cake frame, a checked design, an honest send', () =
   assert.match(designer, /aria-label="Back" onClick=\{close\}/, 'and on a computer');
   assert.match(designer, /if \(config && props\.onDone\) props\.onDone\(config\);\s*else props\.onClose\(\);/, 'Done hands the design back; ✕ does not');
   const finish = designer.slice(designer.indexOf('const finish = async'), designer.indexOf('return (', designer.indexOf('const finish = async')));
-  assert.ok(finish.indexOf('sanitizeShoeConfig(config)') < finish.indexOf('send(checked.config)'), 'the design is checked before it leaves');
+  assert.ok(finish.indexOf('send(checked.config') > 0 && finish.indexOf('sanitizeShoeConfig(config)') < finish.indexOf('send(checked.config'), 'the design is checked before it leaves');
+  assert.ok(finish.indexOf('sanitizeShoeFeet(out)') > 0 && finish.indexOf('sanitizeShoeFeet(out)') < finish.indexOf('send(checked.config'), 'the feet are checked before they leave');
   assert.match(finish, /if \(!checked\.ok\) return setProblem\(checked\.problem\)/, 'a refused design says why');
   assert.match(finish, /if \(preview\) return;/, 'a preview press never sends');
   assert.match(finish, /setState\(r\.ok \? \{ s: 'sent' \} : \{ s: 'failed', message: r\.message \}\)/);

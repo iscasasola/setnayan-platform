@@ -5,7 +5,9 @@
  * live"*; specs SHOE_MAKER_PLAN_2026-12-12 S3). The Cake and Gown Makers' doors, for shoes: the client's ＋ › "Design
  * shoes" tile (`shoe-plus.tsx`) and the shop's invite card ("Design your shoes with us").
  *
- * It reads the shop through `shoeAction({ op: 'open' })` — the shop's name and logo, the client's Mood Board colours.
+ * It reads the shop through `shoeAction({ op: 'open' })` — the shop's name and logo, the client's Mood Board colours,
+ * what the shop makes (its lists, never its prices) and its house rules. Send goes through `shoeAction({ op: 'send' })`,
+ * which checks the design again against the shop's library and posts it as one message (S4).
  * While that read is out a still frame holds the place; a refused read is "Couldn't open the Shoe Maker" with Try again,
  * never an empty maker.
  */
@@ -27,6 +29,7 @@ export function ShoeChatMaker({
   shopName: knownShop = null,
   start = null,
   onClose,
+  onSent,
   seed,
 }: {
   threadId: string;
@@ -35,6 +38,8 @@ export function ShoeChatMaker({
   /** Start from this design instead of a fresh pair. */
   start?: ShoeConfig | null;
   onClose: () => void;
+  /** After the design is posted — the chat refreshes its messages. */
+  onSent?: () => void;
   /** Labs only: the shop's read without a call ('failed' draws the refusal, 'loading' holds the still frame). */
   seed?: ShoeOpenRead | 'failed' | 'loading';
 }) {
@@ -50,7 +55,23 @@ export function ShoeChatMaker({
   }, [load, seed]);
 
   if (read.s === 'ok') {
-    return <ShoeDesigner shopName={read.data.shopName} logoUrl={read.data.logoUrl} moodColours={read.data.mood} start={start} onClose={onClose} onDone={() => onClose()} />;
+    return (
+      <ShoeDesigner
+        shopName={read.data.shopName}
+        logoUrl={read.data.logoUrl}
+        moodColours={read.data.mood}
+        offer={read.data.offer}
+        houseRules={read.data.houseRules}
+        start={start}
+        onClose={onClose}
+        send={async (config) => {
+          const r = await shoeAction({ op: 'send', threadId, config });
+          if (!r.ok) return { ok: false, message: r.message };
+          onSent?.();
+          return { ok: true };
+        }}
+      />
+    );
   }
   const shopName = knownShop;
   return (

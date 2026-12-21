@@ -219,7 +219,8 @@ test('9 · the designer: the cake frame, a checked design, an honest send', () =
   assert.match(finish, /setState\(r\.ok \? \{ s: 'sent' \} : \{ s: 'failed', message: r\.message \}\)/);
   assert.match(finish, /catch \{\s*setState\(\{ s: 'failed'/, 'a thrown send is a failed send');
   assert.match(designer, /state\.s === 'failed' \? \(\s*<p className=\{base\.warn\} role="alert" data-shoe-not-sent=""/);
-  assert.match(designer, /setConfig\(\(c\) => fitShoeConfig\(\{ \.\.\.c, \.\.\.over \}\)\)/, 'every change is snapped to a real shoe');
+  assert.match(designer, /setConfig\(\(c\) => fit\(\{ \.\.\.c, \.\.\.over \}\)\)/, 'every change is snapped to a real shoe');
+  assert.match(designer, /const fit = \(c: ShoeConfig\) => \(offer \? fitShoeConfigTo\(c, offer\) : fitShoeConfig\(c\)\);/, 'a change is not snapped to the shop’s library');
   // Every step can be reached, and every step but the last has a Next.
   assert.match(designer, /STEPS\.map\(\(s\) => \(\s*<button key=\{s\} type="button" aria-pressed=\{s === step\}/);
   assert.match(designer, /step !== 'notes' \? \(\s*<ActionButton tone="brand" main icon=\{ArrowRight\} label="Next"/);

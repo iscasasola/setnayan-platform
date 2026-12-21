@@ -61,8 +61,8 @@ test('3 · the server rides the existing dispatcher; the invite asks the plan ga
   assert.match(invite, /body: SHOE_INVITE_BODY, asSide: 'vendor'/);
   const status = actions.slice(actions.indexOf("if (op === 'status')"));
   assert.match(status, /if \(on\.status !== 'ok'\) return fail\(\);/, 'a refused status read draws "off" instead of nothing');
-  const open = actions.slice(actions.lastIndexOf("if (op !== 'open') return fail();"));
-  assert.match(open, /if \(allowed\.status !== 'ok' \|\| !allowed\.data\) return fail\('This shop’s Shoe Maker isn’t on\.'\);/);
+  const open = actions.slice(actions.lastIndexOf("if (op !== 'open' && op !== 'send') return fail();"));
+  assert.match(open, /if \(options\.status !== 'ok' \|\| allowed\.status !== 'ok' \|\| !allowed\.data\) return fail\('This shop’s Shoe Maker isn’t on\.'\);/);
   assert.match(open, /displayLogoUrl\(/, 'the stored logo reaches the browser unsigned');
 });
 
@@ -91,7 +91,7 @@ test('5 · the Shop tile opens its own panel; the designer carries the shared co
   assert.match(makers, /if \(tool\.door\.kind === 'shoe_tool'\) \{[\s\S]{0,400}<ShoeMakerPanel \/>/);
   const panel = read('app/vendor-dashboard/shop/_components/shoe-maker-panel.tsx');
   assert.match(panel, /routes\.vendorDashboard\.shop\.store\.item\('tools', 'shoe_tool'\)/, 'a locked panel has no way to the Toolkit');
-  assert.match(panel, /<ShoeDesigner shopName=\{load\.shopName\} preview /, 'the shop’s own preview can send');
+  assert.match(panel, /<ShoeDesigner shopName=\{load\.shopName\} offer=\{shoeOfferOf\(load\.options\)\} houseRules=\{load\.options\.houseRules\} preview /, 'the shop’s own preview can send');
   const designer = read('app/_components/shoe-maker/shoe-designer.tsx');
   assert.match(designer, /<MakerCornerMark logoUrl=\{logoUrl\} shopName=\{shopName\} maker="shoe" \/>/);
   assert.match(designer, /from '@\/app\/_components\/plan3d\/kit\/maker-brand'/, 'the shoe draws its own branding');

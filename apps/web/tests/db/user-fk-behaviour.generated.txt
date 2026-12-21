@@ -9,8 +9,8 @@
 #   issues no delete, so a SET NULL column still holds the subject uuid
 #   after an erasure request. "SET NULL" never means "erasure handled it".
 #
-# 331 single-column FKs onto auth.users / public.users
-# CASCADE=91  RESTRICT=1  SET NULL=239
+# 335 single-column FKs onto auth.users / public.users
+# CASCADE=92  RESTRICT=1  SET NULL=242
 #
 # FORMAT  <table>.<column>  <on delete>  <NOT NULL|nullable>  -> <parent>
 
@@ -252,6 +252,9 @@ seating_editor_locks.holder_user_id                       CASCADE      NOT NULL 
 seo_suggestions.reviewed_by                               SET NULL     nullable  -> auth.users
 service_included_templates.updated_by                     SET NULL     nullable  -> users
 setnayan_pay_methods.updated_by_user_id                   SET NULL     nullable  -> users
+shoe_client_feet.user_id                                  CASCADE      NOT NULL  -> auth.users
+shoe_designs.created_by                                   SET NULL     nullable  -> auth.users
+shoe_fittings.updated_by                                  SET NULL     nullable  -> auth.users
 shop_seal_overrides.ended_by                              SET NULL     nullable  -> auth.users
 shop_seal_overrides.set_by                                SET NULL     nullable  -> auth.users
 signup_attributions.user_id                               CASCADE      NOT NULL  -> auth.users
@@ -335,6 +338,7 @@ vendor_reviews.couple_user_id                             SET NULL     nullable 
 vendor_reviews.override_admin_id                          SET NULL     nullable  -> users
 vendor_ring_makers.updated_by                             SET NULL     nullable  -> auth.users
 vendor_role_names.updated_by                              SET NULL     nullable  -> auth.users
+vendor_shoe_makers.updated_by                             SET NULL     nullable  -> auth.users
 vendor_subscriptions.holder_user_id                       SET NULL     nullable  -> auth.users
 vendor_team_members.user_id                               CASCADE      NOT NULL  -> auth.users
 vendor_tier_history.admin_user_id                         SET NULL     nullable  -> users

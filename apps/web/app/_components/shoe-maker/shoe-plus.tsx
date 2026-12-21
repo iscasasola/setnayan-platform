@@ -10,6 +10,7 @@
  * (never a dead door). The maker is lazy: nothing of it is in the chat's first load.
  */
 import { lazy, Suspense, useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { SHOE_TILE_LINES, SHOE_TILE_WORDS } from '@/lib/shoe-maker';
 import type { ShoeConfig } from '@/lib/shoe-config';
 import { shoeAction } from './shoe-call';
@@ -65,9 +66,19 @@ export function useShoeTile(threadId: string | undefined, side: 'couple' | 'vend
 
 /** The client's maker, from any of the chat's doors. It rises on its own layer (RiseScreen portals itself). */
 export function ShoeMakerFromChat({ threadId, shopName = null, start = null, onClose }: { threadId: string; shopName?: string | null; start?: ShoeConfig | null; onClose: () => void }) {
+  const router = useRouter();
   return (
     <Suspense fallback={null}>
-      <ShoeChatMaker threadId={threadId} shopName={shopName} start={start} onClose={onClose} />
+      <ShoeChatMaker
+        threadId={threadId}
+        shopName={shopName}
+        start={start}
+        onClose={onClose}
+        onSent={() => {
+          // one-render: keep (no-revalidate) — the shoe op revalidates nothing; the sent design card must appear.
+          router.refresh();
+        }}
+      />
     </Suspense>
   );
 }

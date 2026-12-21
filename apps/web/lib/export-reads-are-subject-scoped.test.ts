@@ -95,6 +95,12 @@ const ANCHORS: Record<string, RegExp> = {
   ring_designs: eqUid('created_by'),
   // 📏 the designer's tape on HER designs — scoped through the inner join to the designs she sent (service-role read)
   gown_fittings: /gown_designs!inner\(created_by\)[\s\S]*\.eq\(\s*'gown_designs\.created_by'\s*,\s*user\.id\s*\)/,
+  // 👟 the client's own shoe designs (Shoe Maker S4) — author-scoped, same grain as gown_designs
+  shoe_designs: eqUid('created_by'),
+  // 📏 the shoemaker's fit on THEIR designs — scoped through the inner join to the designs they sent (service-role read)
+  shoe_fittings: /shoe_designs!inner\(created_by\)[\s\S]*\.eq\(\s*'shoe_designs\.created_by'\s*,\s*user\.id\s*\)/,
+  // 👣 their own kept feet — owner-scoped
+  shoe_client_feet: eqUid('user_id'),
   admin_focus_put_offs: eqUid('user_id'),
   event_today_put_offs: eqUid('user_id'),
   event_vendor_working_notes: eqUid('author_user_id'),

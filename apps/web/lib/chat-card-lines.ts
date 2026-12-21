@@ -302,6 +302,14 @@ export function isGownLook(body: string | null | undefined): boolean {
 /** The shop's "Ask for a shoe design" invite — the SAME words as `SHOE_INVITE_BODY` (lib/shoe-maker.ts, pinned). */
 export const SHOE_INVITE_WORDS = '👟 Design your shoes with us';
 
+/** The head of a client's "Shoe design" message — the SAME words as `SHOE_DESIGN_HEAD` (lib/shoe-maker.ts, pinned). */
+export const SHOE_DESIGN_HEAD_WORDS = '👟 Shoe design · ';
+
+/** Is this message a design the client sent from the Shoe Maker? (Its card: "Your shoe design" · the rows.) */
+export function isShoeDesign(body: string | null | undefined): boolean {
+  return (body ?? '').startsWith(SHOE_DESIGN_HEAD_WORDS);
+}
+
 /** Is this message the shop's Shoe Maker invite? (Its card: "Design your shoes with us" · Design your shoes.) */
 export function isShoeInvite(body: string | null | undefined): boolean {
   return (body ?? '').startsWith(SHOE_INVITE_WORDS);

@@ -345,6 +345,7 @@ export const BAG_CARD_WORDS = {
   brideAsk: BAG_PRICED_IN_CHAT,
   shopAsk: 'Quote from her design. Make a quote opens with your list’s prices.',
   open: 'Open in Bag Maker',
+  sheet: 'Build sheet',
   unread: 'Couldn’t load this bag design',
   unreadWhy: 'The design is saved; only this read failed. It is never shown as empty.',
 } as const;

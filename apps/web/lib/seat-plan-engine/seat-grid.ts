@@ -461,14 +461,17 @@ export function gridFitZoom(view: { w: number; h: number }, room: { cols: number
 /**
  * 🤏 Two fingers. `from` = the zoom, the fingers' distance and the point of the room under their middle (in the
  * scroller's own scrolled px) when the second finger landed; `now` = their distance and middle (in the scroller's box)
- * now; `pad` = the room's margin, which does not grow. The answer keeps that point of the room under the fingers.
+ * now; `pad` = the room's margin, which does not grow — one number for every side, or the left and top apart (the
+ * top also holds the plan's picker band, `PICKER_CLEAR`). The answer keeps that point of the room under the fingers.
  */
 export function gridPinch(
   from: { zoom: number; dist: number; x: number; y: number },
   now: { dist: number; x: number; y: number },
-  pad = 0,
+  pad: number | { x: number; y: number } = 0,
 ): { zoom: number; left: number; top: number } {
   const zoom = from.dist > 0 && now.dist > 0 ? +clampGridZoom((from.zoom * now.dist) / from.dist).toFixed(3) : from.zoom;
   const k = zoom / from.zoom;
-  return { zoom, left: Math.max(0, pad + (from.x - pad) * k - now.x), top: Math.max(0, pad + (from.y - pad) * k - now.y) };
+  const px = typeof pad === 'number' ? pad : pad.x;
+  const py = typeof pad === 'number' ? pad : pad.y;
+  return { zoom, left: Math.max(0, px + (from.x - px) * k - now.x), top: Math.max(0, py + (from.y - py) * k - now.y) };
 }

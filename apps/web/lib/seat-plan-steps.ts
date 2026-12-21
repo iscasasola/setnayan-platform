@@ -190,7 +190,13 @@ export function planLanding(seat: string | null | undefined, facts: { roomSet: b
   return { mode: 'view', look: '2d' };
 }
 
-/** "4 not seated" — the door on the plan (top right) to Guests narrowed to who has no seat. Null when nobody waits. */
+/**
+ * "4 coming, no seat" — the door on the plan (top right) to Guests narrowed to who has no seat. Null when nobody waits.
+ * 🔢 ITS OWN WORDS (owner walkthrough, 21 Dec 2026: the 3D screen read "12 not seated" in the line under the plan and
+ * "11 not seated" on this door). The two count different people on purpose — the line counts everyone not declined with
+ * no table (`countStillToSeat`, no reply included); the door counts what it opens, Guests' "No seat yet" (coming, no
+ * table). Same words over two sets read as a wrong count, so the door names its set: COMING.
+ */
 export function notSeatedWords(n: number): string | null {
-  return n > 0 ? `${formatCount(n)} not seated` : null;
+  return n > 0 ? `${formatCount(n)} coming, no seat` : null;
 }

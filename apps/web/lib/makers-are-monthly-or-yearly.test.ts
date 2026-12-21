@@ -45,9 +45,9 @@ const facts = (over: Partial<ToolFacts> = {}): ToolFacts => ({
   owned: new Set(),
   pending: new Set(),
   subscribed: true,
-  prices: { cake_tool: 11, attire_tool: 13, shoe_tool: 15, song_bank: 7, papic_challenge: 7, plan_3d: 7 },
+  prices: { cake_tool: 11, attire_tool: 13, shoe_tool: 15, jewelry_tool: 17, song_bank: 7, papic_challenge: 7, plan_3d: 7 },
   makerPlan: true,
-  yearPrices: { cake_tool: 110, attire_tool: 130, shoe_tool: 150 },
+  yearPrices: { cake_tool: 110, attire_tool: 130, shoe_tool: 150, jewelry_tool: 170 },
   picked: null,
   toolsOff: [],
   categoryLabels: [],
@@ -142,9 +142,14 @@ test('5 · one month row and one year row per maker; the SQL maker list says the
   assert.equal(periodOfSku('vendor_tool_song_bank'), null);
   // Every maker built in the app is sold by the period (the Shoe Maker joins when it is built).
   for (const m of MAKERS) if (m.tool) assert.ok(isMakerStoreTool(m.tool), `${m.key} is a maker but not sold by the period`);
-  const mig = readdirSync(join(WEB, '../../supabase/migrations')).find((f) => f.endsWith('_makers_are_monthly_or_yearly_on_pro_or_ultra.sql'))!;
-  const sql = readFileSync(join(WEB, '../../supabase/migrations', mig), 'utf8');
-  const fn = sql.slice(sql.indexOf('FUNCTION public.vendor_maker_sku_months'), sql.indexOf('COMMENT ON FUNCTION public.vendor_maker_sku_months'));
+  // The list as it stands: the LAST migration that (re)defines the function (the maker-prices migration of 1 Dec
+  // widened it to every maker SKU; the Jewellery Maker went on sale 21 Dec 2026).
+  const dir = join(WEB, '../../supabase/migrations');
+  const defining = readdirSync(dir).sort().filter((f) => readFileSync(join(dir, f), 'utf8').includes('FUNCTION public.vendor_maker_sku_months(p_sku TEXT)'));
+  assert.ok(defining.length > 0, 'no migration defines vendor_maker_sku_months');
+  const sql = readFileSync(join(dir, defining.at(-1)!), 'utf8');
+  const at = sql.lastIndexOf('FUNCTION public.vendor_maker_sku_months(p_sku TEXT)');
+  const fn = sql.slice(at, sql.indexOf('$$;', sql.indexOf('AS $$', at)));
   for (const k of MAKER_STORE_TOOLS) {
     assert.match(fn, new RegExp(`'${makerSku(k, 'month')}'`), `${k}: the SQL list lacks its month row`);
     assert.match(fn, new RegExp(`'${makerSku(k, 'year')}'`), `${k}: the SQL list lacks its year row`);

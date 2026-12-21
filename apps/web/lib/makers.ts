@@ -40,9 +40,9 @@ export const MAKERS: readonly Maker[] = [
   // admin opens it. `tool: null`: it is NOT on sale and no shop holds it. Its price rows stay stored and off until the
   // owner switches them on (specs SHOE_MAKER_PLAN_2026-12-12 §8), and that PR names the tool here.
   { key: 'shoe', title: 'Shoe Maker', built: 'app', tool: null },
-  // 💍 Owner, 21 Dec 2026: "make ring maker and other makers live" (specs RING_MAKER_PLAN_2026-12-12, R2 + R3). The
-  // designer is in the app, so a Setnayan admin opens it. `tool: null` until the switch-on (R5) names `jewelry_tool`.
-  { key: 'jewellery', title: 'Ring Maker', toolkitTitle: 'Jewellery Maker', built: 'app', tool: null },
+  // 💍 Owner, 21 Dec 2026: "make ring maker and other makers live" (specs RING_MAKER_PLAN_2026-12-12, R2 → R5). On sale
+  // in the Toolkit as the Jewellery Maker (`jewelry_tool`, its two stored price rows switched on by migration at R5).
+  { key: 'jewellery', title: 'Ring Maker', toolkitTitle: 'Jewellery Maker', built: 'app', tool: 'jewelry_tool' },
 ];
 
 /**

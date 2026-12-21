@@ -125,8 +125,8 @@ test('1b · free widgets open from Verified up — the day-of gate’s own rule 
   assert.match(gate, /!freeWidgetsOpen\(subscription, input\.verified\)/);
 });
 
-test('1 · six paid tools (the Attire Maker joined 27 Nov, the Shoe Maker 21 Dec), one catalog SKU each, seeded by a migration; no price typed in code', () => {
-  assert.deepEqual([...PAID_STORE_TOOLS], ['cake_tool', 'attire_tool', 'shoe_tool', 'song_bank', 'papic_challenge', 'plan_3d']);
+test('1 · seven paid tools (the Attire Maker joined 27 Nov, the Shoe Maker and the Jewellery Maker 21 Dec), one catalog SKU each, seeded by a migration; no price typed in code', () => {
+  assert.deepEqual([...PAID_STORE_TOOLS], ['cake_tool', 'attire_tool', 'shoe_tool', 'jewelry_tool', 'song_bank', 'papic_challenge', 'plan_3d']);
   for (const k of PAID_STORE_TOOLS) assert.equal(toolOfSku(storeToolSku(k)), k);
   assert.equal(toolOfSku('vendor_tool_nope'), null);
   const mig = readdirSync(join(WEB, '../../supabase/migrations')).find((f) => f.endsWith('_supplier_store_tools_graphs_badges.sql'));
@@ -138,7 +138,10 @@ test('1 · six paid tools (the Attire Maker joined 27 Nov, the Shoe Maker 21 Dec
   // The makers' YEAR rows are seeded by the maker-subscriptions migration (owner 2026-12-01, e3d4af51).
   const makerMig = readdirSync(join(WEB, '../../supabase/migrations')).find((f) => f.endsWith('_makers_are_monthly_or_yearly_on_pro_or_ultra.sql'));
   assert.ok(makerMig, 'the maker subscriptions migration is missing');
-  const seeded = sql + readFileSync(join(WEB, '../../supabase/migrations', gownMig!), 'utf8') + readFileSync(join(WEB, '../../supabase/migrations', makerMig!), 'utf8');
+  // The Jewellery Maker's month and year rows are seeded by the maker-prices migration (owner 2026-12-01, f9c3ff81).
+  const pricesMig = readdirSync(join(WEB, '../../supabase/migrations')).find((f) => f.endsWith('_maker_prices_reset_and_four_makers_priced.sql'));
+  assert.ok(pricesMig, 'the maker prices migration is missing');
+  const seeded = sql + readFileSync(join(WEB, '../../supabase/migrations', gownMig!), 'utf8') + readFileSync(join(WEB, '../../supabase/migrations', makerMig!), 'utf8') + readFileSync(join(WEB, '../../supabase/migrations', pricesMig!), 'utf8');
   for (const sku of STORE_TOOL_SKUS) assert.match(seeded, new RegExp(`'${sku}'`), `${sku} is not seeded`);
   for (const f of ['lib/supplier-store.ts', 'lib/supplier-store.server.ts', 'app/vendor-dashboard/shop/store/store-actions.ts']) {
     assert.doesNotMatch(stripComments(readFileSync(join(WEB, f), 'utf8')), /₱\s*\d|price(?:_?[pP]hp)?\s*[:=]\s*\d{2,}/, `${f} types a price`);

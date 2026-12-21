@@ -25,12 +25,14 @@ import { isMusicToolCategory } from '@/lib/songs';
 import { isCakeKind } from '@/lib/cake-maker';
 import { isGownKind } from '@/lib/gown-maker';
 import { isShoeKind } from '@/lib/shoe-maker';
+import { isJewelleryKind } from '@/lib/ring-maker';
 
 export type SpecializedToolKey =
   | 'scanner'
   | 'cake_tool'
   | 'attire_tool'
   | 'shoe_tool'
+  | 'jewelry_tool'
   | 'song_bank'
   | 'song_desk'
   | 'emcee_script'
@@ -72,6 +74,7 @@ export type SpecializedTool = {
    *   cake_tool → the shop's Cake Maker options, edited in the panel (set once per shop)
    *   attire_tool → the shop's Attire Maker price list, edited in the panel (set once per shop; the gown maker port)
    *   shoe_tool → the shop's Shoe Maker, in the panel (set once per shop; owner 21 Dec 2026)
+   *   jewelry_tool → the jeweller's Jewellery Maker library, edited in the panel (set once per shop; the Ring Maker)
    *   day_console → the On the day console (`/vendor-dashboard/on-the-day`), where each booking's day-of parts sit
    *   client_page → a page of one booked client (`/vendor-dashboard/clients/<event>/<page>`), one door per booked event
    */
@@ -80,6 +83,7 @@ export type SpecializedTool = {
     | { kind: 'cake_tool' }
     | { kind: 'attire_tool' }
     | { kind: 'shoe_tool' }
+    | { kind: 'jewelry_tool' }
     | { kind: 'page'; href: string }
     | { kind: 'per_event' }
     | { kind: 'day_console' }
@@ -111,6 +115,9 @@ export const SPECIALIZED_TOOLS: readonly SpecializedTool[] = [
   // 👟 Owner 21 Dec 2026, "make ring maker and other makers live" (specs SHOE_MAKER_PLAN_2026-12-12 S3): the Shoe Maker,
   // for custom-made shoes. Set once per shop here; clients design their pair in the chat.
   { key: 'shoe_tool', title: 'Shoe Maker', line: 'Clients design their shoes in your chat', door: { kind: 'shoe_tool' }, hubKeys: [], shelves: ['chat', 'present'] },
+  // 💍 Owner 21 Dec 2026, "make ring maker and other makers live" (specs RING_MAKER_PLAN_2026-12-12 R5): the Jewellery
+  // Maker, for jewellers (rings in V1). The library is set once per shop here; couples design their rings in the chat.
+  { key: 'jewelry_tool', title: 'Jewellery Maker', line: 'Couples design their rings in your chat', door: { kind: 'jewelry_tool' }, hubKeys: [], shelves: ['chat', 'present'] },
   { key: 'song_bank', title: 'Song bank', line: 'The songs you play; couples request and preview', door: { kind: 'page', href: '/vendor-dashboard/repertoire' }, hubKeys: [], shelves: ['chat', 'present', 'shop_page'] },
   { key: 'song_desk', title: 'Song Desk', line: 'Requests on the day', door: { kind: 'per_event' }, hubKeys: ['song_desk'], shelves: ['hub'] },
   { key: 'emcee_script', title: 'Emcee script', line: 'The host’s lines, live', door: { kind: 'per_event' }, hubKeys: ['emcee_script'], shelves: ['chat', 'hub'] },
@@ -158,6 +165,7 @@ export function suggestedFor(tool: SpecializedTool, categoryLabels: readonly str
   if (tool.key === 'cake_tool') return services.some(isCakeKind);
   if (tool.key === 'attire_tool') return services.some(isGownKind);
   if (tool.key === 'shoe_tool') return services.some(isShoeKind);
+  if (tool.key === 'jewelry_tool') return services.some(isJewelleryKind);
   const have = hubToolsOf(categoryLabels);
   return tool.hubKeys.some((k) => have.has(k));
 }

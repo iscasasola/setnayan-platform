@@ -1131,6 +1131,11 @@ export const SUBJECT_ROW_DELETES: ReadonlyArray<{
     why: '📊 CASCADE + NOT NULL — this person\u2019s own vote on an Articles poll (Articles Stage 5, migration 20271382968264). Nobody reads who voted; it goes with them and the percent moves by one.',
   },
   {
+    table: 'shoe_client_feet',
+    column: 'user_id',
+    why: '👟 CASCADE (the primary key) — this person\u2019s own kept foot measurements, kept only because they ticked "Keep my feet" (Shoe Maker, migration 20271387876315). Nobody else reads it (a shop sees feet only inside a design sent to it); it goes with them.',
+  },
+  {
     table: 'lead_token_holds',
     column: 'holder_user_id',
     why: 'CASCADE + NOT NULL. A hold the subject personally placed; it expires on its own and holds no counterparty record.',

@@ -40,6 +40,9 @@ export const GownLookCard = dynamic(() => import(/* webpackChunkName: "thread-pa
 export const GownInviteCard = dynamic(() => import(/* webpackChunkName: "thread-parts" */ './gown-invite-card').then((m) => m.GownInviteCard), { ssr: false, loading: wait });
 // 🎂 The shop's "Design your cake for us" invite (Cake Maker v6) — Design your cake opens the designer.
 export const CakeInviteCard = dynamic(() => import(/* webpackChunkName: "thread-parts" */ './cake-invite-card').then((m) => m.CakeInviteCard), { ssr: false, loading: wait });
+// 💍 A couple's "Ring design" and the jeweller's "Design your rings with us" invite (RING_MAKER_PLAN R2).
+export const RingDesignCard = dynamic(() => import(/* webpackChunkName: "thread-parts" */ './ring-design-card').then((m) => m.RingDesignCard), { ssr: false, loading: wait });
+export const RingInviteCard = dynamic(() => import(/* webpackChunkName: "thread-parts" */ './ring-invite-card').then((m) => m.RingInviteCard), { ssr: false, loading: wait });
 // 🧰 A supplier's "Share from your widgets" (DECISION_LOG 2026-11-23 dee66686) — the five tool cards, Open · Approve.
 export const ToolShareCard = dynamic(() => import(/* webpackChunkName: "thread-parts" */ './tool-share-card').then((m) => m.ToolShareCard), { ssr: false, loading: wait });
 // 👟 The shop's Shoe Maker invite (owner 21 Dec 2026, "make ring maker and other makers live").

@@ -22,6 +22,7 @@ import { useMemo, useRef, useState } from 'react';
 import { RiseScreen, useRiseClose } from '@/app/_components/rise/rise-screen';
 import { AlertCircle, ArrowLeft, ArrowRight, Check, Gem, RotateCcw, Send, Sparkles, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
+import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { formatCount } from '@/lib/format-number';
 import { MakerCornerMark } from '@/app/_components/plan3d/kit/maker-brand';
 import { MAKER_BRAND_DEFAULT, type MakerBrand } from '@/lib/maker-brand';
@@ -78,6 +79,8 @@ const RingFigure3D = dynamic(() => import('./ring-figure-3d'), { ssr: false, loa
 type Step = 'set' | 'piece' | 'metal' | 'fit' | 'engrave' | 'size' | 'check' | 'send';
 const STEPS: readonly Step[] = ['set', 'piece', 'metal', 'fit', 'engrave', 'size', 'check', 'send'];
 const STEP_NAME: Record<Step, string> = { set: 'The set', piece: 'Each piece', metal: 'Metal & finish', fit: 'Fit together', engrave: 'Engraving', size: 'Size & hand', check: 'Check', send: 'Send' };
+/** The two-tone swatch: half yellow gold, half white gold, read from the catalogue's own colours. */
+const TWO_TONE_SWATCH = `linear-gradient(90deg,${RING_METALS.find((m) => m.id === 'yellow')?.hex} 50%,${RING_METALS.find((m) => m.id === 'white')?.hex} 50%)`;
 
 export type RingSendResult = { ok: true } | { ok: false; message: string };
 type SendState = { s: 'idle' } | { s: 'sending' } | { s: 'sent' } | { s: 'failed'; message: string };
@@ -325,7 +328,7 @@ function Designer({ shopName, onClose, offer: offerProp, sizeScale = null, send,
                       >
                         <b>{RING_PRESETS[k].label}</b>
                         <small>
-                          {RING_PRESETS[k].count} {RING_PRESETS[k].count > 1 ? 'pieces' : 'piece'} · {RING_PRESETS[k].line}
+                          {formatCount(RING_PRESETS[k].count)} {RING_PRESETS[k].count > 1 ? 'pieces' : 'piece'} · {RING_PRESETS[k].line}
                         </small>
                       </button>
                     ))}
@@ -396,7 +399,7 @@ function Designer({ shopName, onClose, offer: offerProp, sizeScale = null, send,
                   <div className={base.swl} role="radiogroup" aria-label="Metal">
                     {RING_METALS.filter((m) => offer.metals.includes(m.id)).map((m) => (
                       <button key={m.id} type="button" role="radio" aria-checked={config.metal === m.id} className={base.sw} onClick={() => change((c) => ({ ...c, metal: m.id }))}>
-                        <i style={{ background: m.id === 'two' ? 'linear-gradient(90deg,#e6bd68 50%,#e4e3df 50%)' : m.hex }} />
+                        <i style={{ background: m.id === 'two' ? TWO_TONE_SWATCH : m.hex }} />
                         <b>{m.label}</b>
                       </button>
                     ))}
@@ -410,22 +413,18 @@ function Designer({ shopName, onClose, offer: offerProp, sizeScale = null, send,
                     {config.pieces.map((p) => (
                       <div key={p.id} className={css.row}>
                         <b style={{ flex: '1 1 120px' }}>{pieceName(p)}</b>
-                        <select aria-label={`${pieceName(p)} metal`} value={p.metal ?? ''} onChange={(e) => patchPiece(p.id, { metal: (e.target.value || null) as RingPiece['metal'] })}>
-                          <option value="">Same metal</option>
-                          {RING_METALS.filter((m) => offer.metals.includes(m.id)).map((m) => (
-                            <option key={m.id} value={m.id}>
-                              {m.label}
-                            </option>
-                          ))}
-                        </select>
-                        <select aria-label={`${pieceName(p)} finish`} value={p.finish ?? ''} onChange={(e) => patchPiece(p.id, { finish: (e.target.value || null) as RingPiece['finish'] })}>
-                          <option value="">Same finish</option>
-                          {RING_FINISHES.filter((f) => offer.finishes.includes(f.id)).map((f) => (
-                            <option key={f.id} value={f.id}>
-                              {f.label}
-                            </option>
-                          ))}
-                        </select>
+                        <PickMenu
+                          label={`${pieceName(p)} metal`}
+                          value={p.metal ?? ''}
+                          options={[{ key: '', label: 'Same metal' }, ...RING_METALS.filter((m) => offer.metals.includes(m.id)).map((m) => ({ key: m.id, label: m.label }))]}
+                          onPick={(k) => patchPiece(p.id, { metal: (k || null) as RingPiece['metal'] })}
+                        />
+                        <PickMenu
+                          label={`${pieceName(p)} finish`}
+                          value={p.finish ?? ''}
+                          options={[{ key: '', label: 'Same finish' }, ...RING_FINISHES.filter((f) => offer.finishes.includes(f.id)).map((f) => ({ key: f.id, label: f.label }))]}
+                          onPick={(k) => patchPiece(p.id, { finish: (k || null) as RingPiece['finish'] })}
+                        />
                       </div>
                     ))}
                   </Sec>

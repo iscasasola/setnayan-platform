@@ -19,6 +19,7 @@
  * Pure: no React, no database.
  */
 import { formatCentavosPhp } from '@/lib/vendor-packages';
+import { PLANNED_MAKER_SERVICES } from '@/lib/makers';
 import {
   RING_FINISHES,
   RING_GEMS,
@@ -55,10 +56,10 @@ import {
 
 /**
  * The jewellery kinds — the shops the Ring Maker is for (owner 2026-12-01, specs DECISION_LOG "WHICH SUPPLIER SERVICES
- * EACH MAKER IS FOR"; `PLANNED_MAKER_SERVICES.jewellery` in lib/makers.ts is the same list, pinned by test). Rings only
+ * EACH MAKER IS FOR"; read from `PLANNED_MAKER_SERVICES.jewellery` in lib/makers.ts, the one ruled list, pinned by test). Rings only
  * in V1 (plan §11.4); the headpiece and tiara shops are on the list because the same tool will carry them later.
  */
-export const JEWELLERY_KINDS: ReadonlySet<string> = new Set(['engagement_ring', 'wedding_ring', 'bridal_jewellery', 'bridal_headpiece', 'flower_girl_tiara']);
+export const JEWELLERY_KINDS: ReadonlySet<string> = new Set(PLANNED_MAKER_SERVICES.jewellery);
 export function isJewelleryKind(kind: string | null | undefined): boolean {
   return typeof kind === 'string' && JEWELLERY_KINDS.has(kind);
 }

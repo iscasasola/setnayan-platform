@@ -15,6 +15,7 @@ import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { RotateCw, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
+import { OverlayBackdrop } from '@/app/_components/overlay-backdrop';
 import { RING_TILE_LINES, RING_TILE_WORDS } from '@/lib/ring-maker';
 import type { RingConfig } from '@/lib/ring-config';
 import type { RingOpenRead } from './ring-actions';
@@ -97,8 +98,9 @@ export function RingMakerFromChat({ threadId, start = null, onClose }: { threadI
           />
         </Suspense>
       ) : (
-        <div className="fixed inset-0 grid place-items-center bg-[color:var(--sn-scrim)] p-4" role={open.at === 'failed' ? 'alert' : 'status'} data-ring-open={open.at}>
-          <div className="max-w-sm rounded-[var(--m-r-md)] bg-[color:var(--m-paper)] p-4 text-center text-ink">
+        <div className="fixed inset-0 grid place-items-center p-4" role={open.at === 'failed' ? 'alert' : 'status'} data-ring-open={open.at}>
+          <OverlayBackdrop onClose={onClose} />
+          <div className="relative max-w-sm rounded-[var(--m-r-md)] bg-[color:var(--m-paper)] p-4 text-center text-ink">
             <p className="text-sn-base">{open.at === 'loading' ? 'Opening the Ring Maker…' : open.message}</p>
             <div className="mt-3 flex flex-wrap justify-center gap-2">
               {open.at === 'failed' ? <ActionButton tone="brand" main icon={RotateCw} label="Try again" onClick={() => setAttempt((n) => n + 1)} /> : null}

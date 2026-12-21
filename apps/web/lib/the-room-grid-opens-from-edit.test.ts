@@ -67,7 +67,7 @@ test('2 · two fingers pinch the room; the point under them stays under them', (
   // The page: its own two-finger handler on the scroller, which the browser may pan but never zoom.
   assert.match(GRID, /style=\{\{ touchAction: 'pan-x pan-y' \}\} data-room-grid-scroll=""/);
   assert.match(GRID, /el\.addEventListener\('touchmove', move, \{ passive: false \}\);/);
-  assert.match(GRID, /const next = gridPinch\(from, two\(e\), ROOM_PAD\);/);
+  assert.match(GRID, /const next = gridPinch\(from, two\(e\), \{ x: ROOM_PAD, y: padTopNow\.current \}\);/);
   const start = between(GRID, 'const start = (e: TouchEvent) => {', 'const move = ');
   // One finger is never a pinch (it is the pan, or a held name); a lifted name is the drag's; a held one is put down.
   assert.match(start, /if \(e\.touches\.length !== 2 \|\| dragNow\.current\.lifted\) \{\s*pinchFrom\.current = null;\s*return;/);
@@ -101,7 +101,7 @@ test('3 · Fit on a computer keeps names whole and scrolls the rest; a phone sti
   assert.ok(gridFitZoom(phone, small) * small.cols * GRID_CELL_W <= phone.w + 0.5);
   assert.equal(gridFitZoom(desk, { cols: 0, rows: 0 }), 1);
   // The page: Fit and the opening size are the model's, and a name is cut only under the readable size.
-  assert.match(GRID, /return gridFitZoom\(\{ w: el\.clientWidth - 2 \* ROOM_PAD, h: el\.clientHeight - 2 \* ROOM_PAD \}, \{ cols: room\.cols, rows: room\.rows \}\);/);
+  assert.match(GRID, /return gridFitZoom\(\{ w: el\.clientWidth - 2 \* ROOM_PAD, h: el\.clientHeight - ROOM_PAD - padTop \}, \{ cols: room\.cols, rows: room\.rows \}\);/);
   assert.match(GRID, /setZoom\(wide \? Math\.min\(1, fitZoom\(\)\) : 0\.85\);/);
   assert.match(GRID, /const small = zoom < GRID_ZOOM_READABLE;/);
   assert.match(GRID, /onClick=\{\(\) => setZoom\(fitZoom\(\)\)\}/);

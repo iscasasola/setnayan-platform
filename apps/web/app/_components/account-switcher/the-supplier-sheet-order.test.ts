@@ -58,7 +58,7 @@ function person(otherAccounts: (typeof CLAIRE)[]) {
   };
 }
 
-async function sheet(here: 'shop' | 'events', others = [CLAIRE], referHref: string | null = null): Promise<string> {
+async function sheet(here: 'shop' | 'events', others = [CLAIRE], referHref: string | null = null, videoGuides = false): Promise<string> {
   const { renderToStaticMarkup } = await import('react-dom/server');
   const { ThemeProvider } = await import('@/app/_components/theme-provider');
   const { SwitcherPanelBody } = await import('./account-switcher');
@@ -74,6 +74,7 @@ async function sheet(here: 'shop' | 'events', others = [CLAIRE], referHref: stri
         activeShopId: SHOP.id,
         shopRows: here === 'shop' ? supplierAvatarRows() : null,
         referHref,
+        videoGuides,
       }),
     ),
   );
@@ -179,4 +180,15 @@ test('Video guides: the supplier sheet links the static help kit; the couple she
   assert.ok(existsSync(join(WEB, 'public', 'help', 'index.html')), 'the row points at public/help/index.html, which must exist');
   const couple = await sheet('events');
   assert.doesNotMatch(couple, /data-sheet-row="video-guides"/, 'the couple sheet shows Video guides — the kit is for shops');
+});
+
+test('Video guides on the coordinator sheet: drawn when the event layout says so, under Billing', async () => {
+  const coord = await sheet('events', [CLAIRE], null, true);
+  assert.match(coord, /data-sheet-row="video-guides"[^>]* href="\/help\/index\.html"|href="\/help\/index\.html"[^>]* data-sheet-row="video-guides"/, 'the coordinator sheet lost the Video guides row');
+  assert.ok(coord.indexOf('data-sheet-row="billing"') < coord.indexOf('data-sheet-row="video-guides"'), 'Video guides sits under Billing & receipts');
+});
+
+test('the event layout asks for Video guides only for a seat-admitted coordinator with a shop (the Coordinating line\'s own check)', () => {
+  const layout = stripComments(readFileSync(join(WEB, 'app', 'dashboard', '[eventId]', 'layout.tsx'), 'utf8'));
+  assert.match(layout, /videoGuides=\{coordinatorSeat && switcherData\.context\.hasVendor\}/, 'the event layout no longer gates Video guides on the coordinator seat — a couple would see it, or a coordinator would lose it');
 });

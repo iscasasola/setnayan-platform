@@ -4,8 +4,8 @@
  *
  *   1 · Each maker's month and year row holds the owner's price, read from the ruling's table below (the test pins the
  *       ruling, the code never types it). The year is 10× the month.
- *   2 · Cake and Attire are on sale, and Jewellery since the Ring Maker was built (21 Dec 2026). Shoe, Bag, Stylist and
- *       Bouquet stay INACTIVE until each is built.
+ *   2 · Cake and Attire are on sale, and Jewellery, Shoe and Bag since each was built (21 Dec 2026; the Bag's two rows
+ *       are turned on by 20271387797192). Stylist and Bouquet stay INACTIVE until each is built.
  *   3 · `vendor_maker_sku_months` knows every maker SKU: 1 for the month row, 12 for the year row.
  *   4 · Re-running the migration keeps the prices and never turns a row on or off.
  *
@@ -36,7 +36,7 @@ const RULING: Record<string, [number, number, boolean]> = {
   cake_tool: [999, 9990, true],
   attire_tool: [1990, 19900, true],
   shoe_tool: [999, 9990, true], // S6, owner 21 Dec 2026 "make ring maker and other makers live" — 20271388628040
-  bag_tool: [999, 9990, false],
+  bag_tool: [999, 9990, true], // B6, owner 21 Dec 2026 "make ring maker and other makers live" — 20271387797192
   styling_tool: [2490, 24900, false],
   bouquet_tool: [999, 9990, false],
   jewelry_tool: [999, 9990, true], // on sale since the Ring Maker was built (owner 21 Dec 2026, migration *_jewellery_maker_on_sale)
@@ -86,11 +86,11 @@ test('4 · a re-run keeps the prices and never turns a row on or off', async () 
   assert.match(sql, /Amounts: DECISION_LOG 2026-12-01 \(f9c3ff81\)/, 'the amounts cite the ruling');
   // Someone turned the Cake month row off and a new maker on by hand; the re-run must leave both as they are.
   await db.query(`UPDATE public.vendor_billing_catalog SET is_active = FALSE WHERE sku_code = 'vendor_tool_cake_tool'`);
-  await db.query(`UPDATE public.vendor_billing_catalog SET is_active = TRUE WHERE sku_code = 'vendor_tool_bag_tool'`);
+  await db.query(`UPDATE public.vendor_billing_catalog SET is_active = TRUE WHERE sku_code = 'vendor_tool_styling_tool'`);
   await db.exec(sql);
   const got = await rows();
   assert.equal(got.get('vendor_tool_cake_tool')?.active, false, 'a re-run never turns a row back on');
-  assert.equal(got.get('vendor_tool_bag_tool')?.active, true, 'a re-run never turns a row off');
+  assert.equal(got.get('vendor_tool_styling_tool')?.active, true, 'a re-run never turns a row off');
   assert.equal(got.get('vendor_tool_cake_tool')?.price, RULING.cake_tool![0]);
   assert.equal(got.get('vendor_tool_styling_tool_year')?.price, RULING.styling_tool![1]);
 });

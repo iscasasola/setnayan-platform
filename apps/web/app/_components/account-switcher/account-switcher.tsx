@@ -56,6 +56,12 @@ type Props = {
    */
   referHref?: string | null;
   /**
+   * 🎬 Draw the "Video guides" row (the static help kit at /help/index.html) on a sheet that is not the supplier's.
+   * The event layout sets it for a supplier running the event as the hosts' coordinator (the same seat check as the
+   * dark "Coordinating" line), so the couple's own sheet never shows it. The supplier sheet always shows it.
+   */
+  videoGuides?: boolean;
+  /**
    * THE SUPPLIER'S OWN ROWS (simpler supplier dashboard step 5, 2026-10-14 — prototype `SHEETS.avatar`: "Your details ·
    * Your page · Your collections · Helpers · Plan · Settings · Switch shop · Sign out"). Handed in by the vendor
    * layout only, so every other surface's panel is exactly as it was. Each is a plain link; the panel's own "Switch to"
@@ -262,6 +268,7 @@ export function SwitcherPanelBody({
   activeShopId = null,
   unread = null,
   referHref = null,
+  videoGuides = false,
   scope = 'all',
 }: {
   data: SwitcherData;
@@ -269,6 +276,8 @@ export function SwitcherPanelBody({
   /** `account` — ⚙ on Home: no place rows (Your events · shops · HQ · Create your shop). See `Props.trigger`. */
   scope?: 'all' | 'account';
   referHref?: string | null;
+  /** See `Props.videoGuides` — the coordinator's event sheet. */
+  videoGuides?: boolean;
   shopRows?: readonly ShopRow[] | null;
   adminRows?: readonly AdminRow[] | null;
   here?: SheetPlace;
@@ -575,10 +584,11 @@ export function SwitcherPanelBody({
             <ChevronRight aria-hidden className="h-[17px] w-[17px] shrink-0 text-[var(--m-slate-3)]" strokeWidth={2} />
           </Link>
           {/* 🎬 Video guides — the static help kit in `public/help/` (Taglish videos + step-by-step PDFs for shops and
-              coordinators). Supplier sheet only: the kit is written for shops. A plain <a>, not <Link>: it is a static
+              coordinators). The supplier sheet, and a coordinator's sheet inside the event they run (`videoGuides`); never
+              the couple's: the kit is written for shops and coordinators. A plain <a>, not <Link>: it is a static
               HTML page outside the app's routes, so client navigation has nothing to render. The Help tile stays the
               help centre; this row is content inside the shipped card (owner ruling 8 Nov: "only the content"). */}
-          {supplierSheet ? (
+          {supplierSheet || videoGuides ? (
             // eslint-disable-next-line @next/next/no-html-link-for-pages -- a static file in public/, not an app route
             <a href="/help/index.html" onClick={close} data-sheet-row="video-guides" className={ROW_SM}>
               <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--m-ivory)] text-ink">
@@ -658,7 +668,7 @@ export function SwitcherPanelBody({
   );
 }
 
-export function AccountSwitcher({ data, currentEventName, referHref, shopRows, adminRows = null, here = 'events', activeShopId = null, trigger = 'pill' }: Props) {
+export function AccountSwitcher({ data, currentEventName, referHref, videoGuides = false, shopRows, adminRows = null, here = 'events', activeShopId = null, trigger = 'pill' }: Props) {
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [unread, setUnread] = useState<SheetUnread | null>(null);
@@ -855,6 +865,7 @@ export function AccountSwitcher({ data, currentEventName, referHref, shopRows, a
           data={data}
           close={close}
           referHref={referHref}
+          videoGuides={videoGuides}
           shopRows={shopRows}
           adminRows={adminRows}
           here={trigger === 'gear' ? null : here}

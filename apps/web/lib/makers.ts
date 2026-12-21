@@ -19,7 +19,7 @@
  */
 import type { PaidStoreTool } from '@/lib/supplier-store';
 
-export type MakerKey = 'cake' | 'gown' | 'shoe';
+export type MakerKey = 'cake' | 'gown' | 'shoe' | 'jewellery';
 
 export type Maker = {
   key: MakerKey;
@@ -40,6 +40,9 @@ export const MAKERS: readonly Maker[] = [
   // admin opens it. `tool: null`: it is NOT on sale and no shop holds it. Its price rows stay stored and off until the
   // owner switches them on (specs SHOE_MAKER_PLAN_2026-12-12 §8), and that PR names the tool here.
   { key: 'shoe', title: 'Shoe Maker', built: 'app', tool: null },
+  // 💍 Owner, 21 Dec 2026: "make ring maker and other makers live" (specs RING_MAKER_PLAN_2026-12-12, R2 + R3). The
+  // designer is in the app, so a Setnayan admin opens it. `tool: null` until the switch-on (R5) names `jewelry_tool`.
+  { key: 'jewellery', title: 'Ring Maker', toolkitTitle: 'Jewellery Maker', built: 'app', tool: null },
 ];
 
 /**
@@ -47,8 +50,9 @@ export const MAKERS: readonly Maker[] = [
  * MAKER IS FOR" (taxonomy service keys). RECORDED, NOT WIRED: nothing reads this until a maker is built, and that build
  * turns its list into the maker's own gate (as `CAKE_KINDS` in lib/cake-maker.ts and `GOWN_KINDS` in lib/gown-maker.ts
  * are for the two live makers; those are the one source for Cake and Gown, so they are not copied here).
- *   · Bag, Stylist, Bouquet and Jewellery have no row in `MAKERS` on purpose: Admin › Studio › Makers draws one row per
- *     entry, so a row would show a maker that does not exist yet. Each gets its row when it is built.
+ *   · Bag, Stylist and Bouquet have no row in `MAKERS` on purpose: Admin › Studio › Makers draws one row per
+ *     entry, so a row would show a maker that does not exist yet. Each gets its row when it is built. Jewellery got
+ *     its row 21 Dec 2026 (the Ring Maker); its list is `JEWELLERY_KINDS` in lib/ring-maker.ts, pinned equal to this.
  *   · Jewellery: the headpiece and tiara were offered as "maybe"; the owner added them the same day ("include headpiece
  *     and tiara too"). Veil, garter and corsage are out.
  *   · Bag: `bridal_bags_clutches` is the new service the same ruling adds (`loot_bags` are giveaways, not bags).

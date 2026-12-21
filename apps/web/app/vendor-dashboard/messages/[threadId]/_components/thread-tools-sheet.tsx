@@ -12,6 +12,7 @@ import {
   Footprints,
   Camera,
   ChevronRight,
+  Gem,
   ImageIcon,
   CalendarPlus,
   Handshake,
@@ -54,6 +55,7 @@ import { pickedPageLabel } from '@/app/vendor-dashboard/clients/[eventId]/_compo
 import { CAKE_TILE_LINES, CAKE_TILE_WORDS, CakeDesignerFromPlus, askForCakeDesign, useCakeTile } from '@/app/_components/cake-maker/cake-plus';
 import { GOWN_TILE_LINES, GOWN_TILE_WORDS, GownMakerFromChat, askForGownDesign, useGownTile } from '@/app/_components/gown-maker/gown-plus';
 import { SHOE_TILE_LINES, SHOE_TILE_WORDS, ShoeMakerFromChat, askForShoeDesign, useShoeTile } from '@/app/_components/shoe-maker/shoe-plus';
+import { RING_TILE_LINES, RING_TILE_WORDS, RingMakerFromChat, askForRingDesign, useRingTile } from '@/app/_components/ring-maker/ring-plus';
 import { SHEET_LABEL } from '@/app/_components/sheet-groups';
 
 /**
@@ -247,6 +249,10 @@ export function ToolsSheetButton({
   const shoeOn = useShoeTile(cake ? threadId : undefined, cake ?? 'couple');
   const [shoeOpen, setShoeOpen] = useState(false);
   const [shoeAsk, setShoeAsk] = useState<{ s: 'idle' | 'sending' } | { s: 'failed'; message: string }>({ s: 'idle' });
+  // 💍 The Ring Maker's pair (RING_MAKER_PLAN R2): the same side, its own shop switch.
+  const ringOn = useRingTile(cake ? threadId : undefined, cake ?? 'couple');
+  const [ringOpen, setRingOpen] = useState(false);
+  const [ringAsk, setRingAsk] = useState<{ s: 'idle' | 'sending' } | { s: 'failed'; message: string }>({ s: 'idle' });
   // The supplier's second level (For your service) and the invite's own state.
   const [level, setLevel] = useState<'top' | 'service' | 'tools'>('top');
   const [ask, setAsk] = useState<{ s: 'idle' | 'sending' } | { s: 'failed'; message: string }>({ s: 'idle' });
@@ -543,11 +549,42 @@ export function ToolsSheetButton({
     if (at < 0) items.push(tile);
     else items.splice(at, 0, tile);
   }
-  if ((cakeOn || gownOn || shoeOn) && threadId && cake === 'vendor') {
+  const ringLead = (
+    <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[color:var(--m-paper)] text-sn-accent">
+      <Gem className="h-[17px] w-[17px]" strokeWidth={1.75} />
+    </span>
+  );
+  if (ringOn && threadId && cake === 'couple') {
+    // 💍 Full width, at the end of Ask (the Cake and Gown tiles' place).
+    const at = endOfAsk();
+    const tile = (
+      <li key="ring-design" data-thread-tool-row="ring-design" data-ring-plus="couple" className="col-span-2">
+        <button
+          type="button"
+          title={RING_TILE_LINES.couple}
+          className={`sn-press ${tileClass}`}
+          onClick={() => {
+            const holds = open && Boolean(layerHolder(window.history.state));
+            close();
+            afterSheetStepsBack(() => setRingOpen(true), holds);
+          }}
+        >
+          {ringLead}
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sn-base font-bold leading-tight text-ink">{RING_TILE_WORDS.couple}</span>
+            <span className="mt-0.5 block truncate text-sn-md leading-tight text-[color:var(--m-slate-2)]">{RING_TILE_LINES.couple}</span>
+          </span>
+        </button>
+      </li>
+    );
+    if (at < 0) items.push(tile);
+    else items.splice(at, 0, tile);
+  }
+  if ((cakeOn || gownOn || shoeOn || ringOn) && threadId && cake === 'vendor') {
     items.push(
       <li key="for-your-service" data-thread-tool-row="for-your-service" data-cake-plus="service">
         <button type="button" title="Asks only your shop can make" className={`sn-press ${tileClass}`} onClick={() => setLevel('service')}>
-          {cakeOn ? cakeLead : gownOn ? gownLead : shoeLead}
+          {cakeOn ? cakeLead : gownOn ? gownLead : shoeOn ? shoeLead : ringLead}
           <span className="min-w-0 flex-1 text-sn-base font-bold leading-tight text-ink">For your service</span>
           <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-[color:var(--m-slate-2)]" strokeWidth={1.9} />
         </button>
@@ -556,7 +593,7 @@ export function ToolsSheetButton({
   }
   // 🎂 For your service — the supplier's second level: Ask for a cake design posts the invite card.
   const serviceLevel =
-    (cakeOn || gownOn || shoeOn) && threadId && cake === 'vendor' ? (
+    (cakeOn || gownOn || shoeOn || ringOn) && threadId && cake === 'vendor' ? (
       <div data-plus-level="service">
         <button type="button" onClick={() => setLevel('top')} className="sn-press -ml-1 mb-2 inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-[14px] font-semibold text-ink">
           <ArrowLeft aria-hidden className="h-4 w-4" strokeWidth={2} />
@@ -658,10 +695,46 @@ export function ToolsSheetButton({
               </button>
             </li>
           ) : null}
+          {ringOn ? (
+            <li data-thread-tool-row="ring-ask" data-ring-plus="vendor" className="col-span-2">
+              <button
+                type="button"
+                aria-busy={ringAsk.s === 'sending' || undefined}
+                title={RING_TILE_LINES.vendor}
+                className={`sn-press ${tileClass}`}
+                onClick={async () => {
+                  if (ringAsk.s === 'sending') return;
+                  setRingAsk({ s: 'sending' });
+                  const failed = await askForRingDesign(threadId);
+                  if (failed) {
+                    setRingAsk({ s: 'failed', message: failed });
+                    return;
+                  }
+                  setRingAsk({ s: 'idle' });
+                  close();
+                  // one-render: keep (no-revalidate) — the ring op revalidates nothing; the posted invite card must appear.
+                  router.refresh();
+                }}
+              >
+                {ringLead}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sn-base font-bold leading-tight text-ink">{RING_TILE_WORDS.vendor}</span>
+                  <span className="mt-0.5 block truncate text-sn-md leading-tight text-[color:var(--m-slate-2)]">
+                    {ringAsk.s === 'sending' ? 'Sending…' : RING_TILE_LINES.vendor}
+                  </span>
+                </span>
+              </button>
+            </li>
+          ) : null}
         </ul>
         {shoeAsk.s === 'failed' ? (
           <p role="alert" className="mt-2 text-sn-md text-danger-700" data-shoe-ask-failed="">
             {shoeAsk.message}
+          </p>
+        ) : null}
+        {ringAsk.s === 'failed' ? (
+          <p role="alert" className="mt-2 text-sn-md text-danger-700" data-ring-ask-failed="">
+            {ringAsk.message}
           </p>
         ) : null}
         {gownAsk.s === 'failed' ? (
@@ -822,6 +895,7 @@ export function ToolsSheetButton({
       {cakeOpen && threadId ? <CakeDesignerFromPlus threadId={threadId} onClose={() => setCakeOpen(false)} /> : null}
       {gownOpen && threadId ? <GownMakerFromChat threadId={threadId} onClose={() => setGownOpen(false)} /> : null}
       {shoeOpen && threadId ? <ShoeMakerFromChat threadId={threadId} onClose={() => setShoeOpen(false)} /> : null}
+      {ringOpen && threadId ? <RingMakerFromChat threadId={threadId} onClose={() => setRingOpen(false)} /> : null}
     </>
   );
 }

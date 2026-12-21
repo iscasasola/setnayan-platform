@@ -117,8 +117,8 @@ test('4 · VIEW moves nothing: no lock on open or on a touch, no ＋, a table ta
 
 test('5 · on the plan in view: the 2D | 3D toggle and "N not seated ›", which counts exactly what it opens', () => {
   assert.equal(notSeatedWords(0), null, 'a "0 not seated" door is drawn');
-  assert.equal(notSeatedWords(4), '4 not seated');
-  assert.equal(notSeatedWords(1200), '1,200 not seated', 'the count carries no comma');
+  assert.equal(notSeatedWords(4), '4 coming, no seat', 'the door names its set (coming), never the line\'s wider "not seated"');
+  assert.equal(notSeatedWords(1200), '1,200 coming, no seat', 'the count carries its comma');
   const corners = EDITOR.slice(EDITOR.indexOf('const planCorners ='), EDITOR.indexOf('const lookTableUnit'));
   assert.match(corners, /inGuests && stepsOn && !peopleOn && lookRow \?/, 'the corners show in Edit');
   assert.match(corners, /label="Look at the plan"[\s\S]*\{ key: '2d', label: '2D' \},\s*\{ key: '3d', label: '3D' \},/, 'there is no 2D | 3D toggle');

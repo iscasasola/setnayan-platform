@@ -171,8 +171,8 @@ import { CHAT_READ_BROADCAST, countsAsUnreadFor, createReadDebouncer, latestRead
 import { markThreadRead } from '@/lib/chat-actions';
 import { isCoHostMessage, ownsBubble } from '@/lib/chat-bubble-owner';
 import { LIVE_LINE_REFRESH_MS, refreshesTheChat } from '@/lib/chat-live-refresh';
-import { answeredBookAsks, cakeDesignAt, formLineTitle, isCakeInvite, isGownDesign, isGownInvite, isGownLook, isShoeDesign, isShoeInvite, streamLineKind } from '@/lib/chat-card-lines';
-import { AskChangeDoor, CakeDesignCard, CakeInviteCard, DealSheet, GownDesignCard, GownInviteCard, GownLookCard, ShoeDesignCard, ShoeInviteCard, DroppedOfferCard, FormAnswerCard, InquiryCard, StreamLineCard, ToolShareCard } from './chat/cards/lazy-cards';
+import { answeredBookAsks, cakeDesignAt, formLineTitle, isCakeInvite, isGownDesign, isGownInvite, isGownLook, isRingDesign, isRingInvite, isShoeDesign, isShoeInvite, streamLineKind } from '@/lib/chat-card-lines';
+import { AskChangeDoor, CakeDesignCard, CakeInviteCard, DealSheet, GownDesignCard, GownInviteCard, GownLookCard, RingDesignCard, RingInviteCard, ShoeDesignCard, ShoeInviteCard, DroppedOfferCard, FormAnswerCard, InquiryCard, StreamLineCard, ToolShareCard } from './chat/cards/lazy-cards';
 import { approvedToolShares, toolShareFromLine } from '@/lib/chat-tool-share';
 import { StayForm } from '@/app/_components/stay-form';
 
@@ -2351,10 +2351,13 @@ export function ChatMessageStream({
           const shoeInvite = m.sender_role === 'vendor' && isShoeInvite(m.body);
           // 👟 A client's shoe design: the whole message is the design, so it is drawn as its card INSTEAD of a bubble.
           const shoeDesign = m.sender_role === 'couple' && isShoeDesign(m.body);
+          // 💍 The Ring Maker (RING_MAKER_PLAN R2): the couple's design and the jeweller's invite, each its card INSTEAD of a bubble.
+          const ringDesign = m.sender_role === 'couple' && isRingDesign(m.body);
+          const ringInvite = m.sender_role === 'vendor' && isRingInvite(m.body);
           // 🧰 A tool the shop shared ("Share from your widgets") is drawn as its card INSTEAD of a bubble.
           const sharedTool = m.sender_role === 'vendor' ? toolShareFromLine(m.body) : null;
           const node = (() => {
-          if (cakeInvite || gownDesign || gownInvite || gownLook || shoeInvite || shoeDesign || sharedTool) return null;
+          if (cakeInvite || gownDesign || gownInvite || gownLook || shoeInvite || shoeDesign || ringDesign || ringInvite || sharedTool) return null;
           // Proposal cards — a vendor-sent structured proposal lands in the
           // thread. Render the card (title · price · status + a Review/View
           // link to the existing /proposals page) instead of a plain bubble;
@@ -3344,6 +3347,26 @@ export function ChatMessageStream({
               {shoeInvite ? (
                 <li data-shoe-invite-card="">
                   <ShoeInviteCard
+                    threadId={threadId}
+                    viewer={viewerRole === 'vendor' ? 'vendor' : 'couple'}
+                    shopName={viewerRole === 'vendor' ? 'Your shop' : counterpartyLabel}
+                    stamp={`${viewerRole === 'vendor' ? 'You' : counterpartyLabel} · ${formatChatTimestamp(m.created_at)}`}
+                  />
+                </li>
+              ) : null}
+              {ringDesign ? (
+                <li data-ring-design-card="">
+                  <RingDesignCard
+                    threadId={threadId}
+                    messageId={m.message_id}
+                    eventDate={eventDate}
+                    stamp={`${viewerRole === 'vendor' ? `${counterpartyLabel} · sent from the Ring Maker` : 'You · sent from the Ring Maker'} · ${formatChatTimestamp(m.created_at)}`}
+                  />
+                </li>
+              ) : null}
+              {ringInvite ? (
+                <li data-ring-invite-card="">
+                  <RingInviteCard
                     threadId={threadId}
                     viewer={viewerRole === 'vendor' ? 'vendor' : 'couple'}
                     shopName={viewerRole === 'vendor' ? 'Your shop' : counterpartyLabel}

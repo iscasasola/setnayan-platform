@@ -303,3 +303,51 @@ test('8 · a table’s number and count never sit on a chair: inside the top whe
   assert.match(ed, /for \(const p0 of \[\.\.\.\(mg\.outline \?\? \[\]\), \.\.\.mg\.seats\.map\(\(q\) => \(\{ x: q\.x, y: q\.y \+ CHAIR_PX \/ 2 \}\)\)\]\)/);
   assert.match(ed, /boxHalfH: curveUnder \? curveUnder\.y : geo\.box\.h \/ 2,/, 'the serpentine’s line goes under its lead piece only');
 });
+
+/* 🔍 A ROOM TOO WIDE TO READ OPENS ON THE STAGE (owner walkthrough, 21 Dec 2026: the Cale-Ice ballroom, about 43 × 15 m,
+   opened as a thin strip on a 375 px phone — every table a quarter of readable). Ruling (8): "opens readable near the
+   stage". A room that reads at half its tap across its width still opens on its width (the 4 Dec rule). */
+test('9 · a room too wide to read opens at half-readable on the stage; a room that reads at its width keeps it', () => {
+  const BALLROOM = {
+    room: { w: 43, d: 15 },
+    stageM: { x: 21.5, y: 2 },
+    tables: [
+      { type: 'round_10', x: 4, y: 5 },
+      { type: 'round_10', x: 4, y: 11 },
+      { type: 'serpentine', x: 15, y: 8 },
+      { type: 'serpentine', x: 28, y: 8 },
+      { type: 'round_10', x: 39, y: 5 },
+      { type: 'round_10', x: 39, y: 11 },
+    ] as T[],
+  };
+  const f = open(BALLROOM.room, BALLROOM.tables, BALLROOM.stageM);
+  const fit = fitRoom(f.fit);
+  const tapPpm = readablePpm(f.boxes.map((b) => b.shortM));
+  const ppmOnScreen = f.ppm * f.v.zoom;
+  assert.ok(f.v.zoom > fit.zoom * 1.05, `the ballroom opens at ${f.v.zoom.toFixed(2)}, Fit is ${fit.zoom.toFixed(2)}: still the strip`);
+  assert.ok(ppmOnScreen >= tapPpm * 0.5 - 1e-6, `a table opens at ${(ppmOnScreen / tapPpm).toFixed(2)} of readable, under half`);
+  // A tiny table (a sweetheart table of two) never pulls the opening in past half the room's width.
+  const sweet = openRoom({
+    ...f.fit,
+    maxZoom: 24,
+    ppm: f.ppm,
+    tableShortSidesM: [...f.boxes.map((b) => b.shortM), 0.6],
+    focus: { x: BALLROOM.stageM.x * f.ppm, y: BALLROOM.stageM.y * f.ppm },
+    tables: f.boxes.map((b) => b.box),
+  });
+  const shownM = PHONE.cellW / (f.ppm * sweet.zoom);
+  assert.ok(shownM >= BALLROOM.room.w * 0.5 * 0.94 - 1e-6, `the opening shows ${shownM.toFixed(1)} m of a ${BALLROOM.room.w} m room — under half`);
+  // On the stage: its centre in the middle of the floor across.
+  const s = at(f, { x: BALLROOM.stageM.x * f.ppm, y: BALLROOM.stageM.y * f.ppm });
+  assert.ok(Math.abs(s.x - PHONE.cellW / 2) < 2, `the stage opens ${s.x.toFixed(0)} px across, not in the middle`);
+  // Every row of tables, top to bottom, is still in view (only the far sides are a pan away).
+  for (const b of f.boxes) {
+    const top = at(f, { x: 0, y: b.box.minY }).y;
+    const bottom = at(f, { x: 0, y: b.box.maxY }).y;
+    assert.ok(top >= VIEW.top - 1 && bottom <= VIEW.bottom + 1, 'a row of tables opens out of view, top to bottom');
+  }
+  // The rooms that read at their width open exactly as before: the joins hall and the drawing's hall stay whole.
+  for (const r of [open(JOINS.room, JOINS.tables, JOINS.stageM), open(SAMPLE.room, SAMPLE.tables, SAMPLE.stageM)]) {
+    assert.ok(r.fit.room.width * r.v.zoom <= PHONE.cellW + 1e-6, 'a room that reads at its width opens closer than its width');
+  }
+});

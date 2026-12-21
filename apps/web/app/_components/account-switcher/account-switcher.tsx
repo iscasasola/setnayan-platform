@@ -575,10 +575,11 @@ export function SwitcherPanelBody({
             <ChevronRight aria-hidden className="h-[17px] w-[17px] shrink-0 text-[var(--m-slate-3)]" strokeWidth={2} />
           </Link>
           {/* 🎬 Video guides — the static help kit in `public/help/` (Taglish videos + step-by-step PDFs for shops and
-              coordinators). Supplier sheet only: the kit is written for shops. A plain <a>, not <Link>: it is a static
+              coordinators). On every sheet but Setnayan HQ's: suppliers, coordinators and couples alike (owner 2026-12-21:
+              "add it to the couple menu too"). A plain <a>, not <Link>: it is a static
               HTML page outside the app's routes, so client navigation has nothing to render. The Help tile stays the
               help centre; this row is content inside the shipped card (owner ruling 8 Nov: "only the content"). */}
-          {supplierSheet ? (
+          {here !== 'admin' ? (
             // eslint-disable-next-line @next/next/no-html-link-for-pages -- a static file in public/, not an app route
             <a href="/help/index.html" onClick={close} data-sheet-row="video-guides" className={ROW_SM}>
               <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--m-ivory)] text-ink">

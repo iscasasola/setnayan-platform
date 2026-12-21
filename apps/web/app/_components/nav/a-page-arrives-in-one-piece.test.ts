@@ -113,6 +113,8 @@ const OPENS_ON_PRESS = new Set([
   'app/_components/auth/sign-in-here-panel.tsx',
   'app/_components/cake-maker/cake-plus.tsx',
   'app/_components/ring-maker/ring-plus.tsx',
+  // 👜 The Bag Maker's designer, opened from the ＋ tile, the invite card or her design card — a press each time.
+  'app/_components/bag-maker/bag-plus.tsx',
   'app/_components/calendar.tsx',
   'app/_components/chat/decision-panel.tsx',
   'app/_components/confirm-dialog.tsx',

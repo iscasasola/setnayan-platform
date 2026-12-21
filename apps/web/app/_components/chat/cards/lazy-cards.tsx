@@ -38,6 +38,9 @@ export const GownDesignCard = dynamic(() => import(/* webpackChunkName: "thread-
 // 👗 The shop's shared look, "From the shop" (drawing gown_maker_way_in_2026-12-03, C6), and its invite (A1).
 export const GownLookCard = dynamic(() => import(/* webpackChunkName: "thread-parts" */ './gown-design-card').then((m) => m.GownLookCard), { ssr: false, loading: wait });
 export const GownInviteCard = dynamic(() => import(/* webpackChunkName: "thread-parts" */ './gown-invite-card').then((m) => m.GownInviteCard), { ssr: false, loading: wait });
+// 👜 A bride's "Bag design" and the shop's "Design your bag with us" invite (Bag Maker, plan §3).
+export const BagDesignCard = dynamic(() => import(/* webpackChunkName: "thread-parts" */ './bag-design-card').then((m) => m.BagDesignCard), { ssr: false, loading: wait });
+export const BagInviteCard = dynamic(() => import(/* webpackChunkName: "thread-parts" */ './bag-invite-card').then((m) => m.BagInviteCard), { ssr: false, loading: wait });
 // 🎂 The shop's "Design your cake for us" invite (Cake Maker v6) — Design your cake opens the designer.
 export const CakeInviteCard = dynamic(() => import(/* webpackChunkName: "thread-parts" */ './cake-invite-card').then((m) => m.CakeInviteCard), { ssr: false, loading: wait });
 // 💍 A couple's "Ring design" and the jeweller's "Design your rings with us" invite (RING_MAKER_PLAN R2).

@@ -66,6 +66,7 @@ export const ALLOWED: ReadonlyMap<string, string> = new Map([
   ['app/dashboard/[eventId]/launch/_components/rsvp-line-list.tsx', 'editor field — the Maker Edit row’s Earlier · Later · Group · Remove for the picked line'],
   ['app/vendor-dashboard/services/_components/card-photo-gallery.tsx', 'tile — a card photo’s own sheet: Delete photo, opened by tapping the photo tile, with Undo (owner 13 Nov, the approved gallery upload)'],
   ['app/_components/proposal-maker.tsx', 'editor field — a payment’s ✕ removes a draft installment inside the quote editor (a quote LINE is on the swipe since 8 Nov: swipe left drops it, with Undo and “Put back”)'],
+  ['app/_components/bag-maker/bag-designer.tsx', 'editor field — a draft copy’s name / colour inside the Bag Maker’s Copies step (owner 21 Dec 2026, “make ring maker and other makers live”); nothing is saved until Send, so its ✕ only drops a draft field'],
   ['app/_components/amendment-builder.tsx', 'editor field — a draft change item (type, words, ₱) inside the amendment form, written on Send'],
   ['app/vendor-dashboard/clients/[eventId]/cocktail/cocktail-editor.tsx', 'tile — a booth / sign piece on the drag-to-place cocktail floor plan'],
   ['app/vendor-dashboard/clients/[eventId]/editorial-media/_components/editorial-media-studio.tsx', 'tile — a staged photo / clip waiting to be submitted'],

@@ -19,7 +19,7 @@
  */
 import type { PaidStoreTool } from '@/lib/supplier-store';
 
-export type MakerKey = 'cake' | 'gown' | 'shoe' | 'jewellery';
+export type MakerKey = 'cake' | 'gown' | 'shoe' | 'jewellery' | 'bag';
 
 export type Maker = {
   key: MakerKey;
@@ -43,6 +43,10 @@ export const MAKERS: readonly Maker[] = [
   // 💍 Owner, 21 Dec 2026: "make ring maker and other makers live" (specs RING_MAKER_PLAN_2026-12-12, R2 → R5). On sale
   // in the Toolkit as the Jewellery Maker (`jewelry_tool`, its two stored price rows switched on by migration at R5).
   { key: 'jewellery', title: 'Ring Maker', toolkitTitle: 'Jewellery Maker', built: 'app', tool: 'jewelry_tool' },
+  // 👜 Owner, 21 Dec 2026: "make ring maker and other makers live" — the Bag Maker is built (specs
+  // BAG_MAKER_PLAN_2026-12-12 B2–B4) and sold in the Toolkit as `bag_tool`, for `bridal_bags_clutches` shops
+  // (`BAG_KINDS`, lib/bag-maker.ts).
+  { key: 'bag', title: 'Bag Maker', built: 'app', tool: 'bag_tool' },
 ];
 
 /**
@@ -50,12 +54,13 @@ export const MAKERS: readonly Maker[] = [
  * MAKER IS FOR" (taxonomy service keys). RECORDED, NOT WIRED: nothing reads this until a maker is built, and that build
  * turns its list into the maker's own gate (as `CAKE_KINDS` in lib/cake-maker.ts and `GOWN_KINDS` in lib/gown-maker.ts
  * are for the two live makers; those are the one source for Cake and Gown, so they are not copied here).
- *   · Bag, Stylist and Bouquet have no row in `MAKERS` on purpose: Admin › Studio › Makers draws one row per
+ *   · Stylist and Bouquet have no row in `MAKERS` on purpose: Admin › Studio › Makers draws one row per
  *     entry, so a row would show a maker that does not exist yet. Each gets its row when it is built. Jewellery got
- *     its row 21 Dec 2026 (the Ring Maker); its list is `JEWELLERY_KINDS` in lib/ring-maker.ts, pinned equal to this.
+ *     its row 21 Dec 2026 (the Ring Maker), and so did Bag (the Bag Maker); the Ring's list is `JEWELLERY_KINDS` in lib/ring-maker.ts, pinned equal to this.
  *   · Jewellery: the headpiece and tiara were offered as "maybe"; the owner added them the same day ("include headpiece
  *     and tiara too"). Veil, garter and corsage are out.
- *   · Bag: `bridal_bags_clutches` is the new service the same ruling adds (`loot_bags` are giveaways, not bags).
+ *   · Bag: `bridal_bags_clutches` is the new service the same ruling adds (`loot_bags` are giveaways, not bags). The Bag
+ *     Maker is built now; `BAG_KINDS` (lib/bag-maker.ts) is its gate.
  */
 export type PlannedMakerKey = 'shoe' | 'bag' | 'stylist' | 'bouquet' | 'jewellery';
 export const PLANNED_MAKER_SERVICES: Readonly<Record<PlannedMakerKey, readonly string[]>> = {

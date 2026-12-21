@@ -72,6 +72,9 @@ export const EXPORT_DECISIONS: ReadonlyArray<ExportDecision> = [
   // 💍 The couple's own ring design, sent from the chat (Ring Maker, RING_MAKER_PLAN R3) — the set, the stones, the
   // metal and the finger sizes they gave. No price is stored on the row.
   { table: 'ring_designs', decision: 'exported', as: 'ring_designs_sent' },
+  // 👜 The bride's own bag design, sent from the chat (Bag Maker, 2026-12-21) — her design and the names on her copies.
+  // No price is stored on the row.
+  { table: 'bag_designs', decision: 'exported', as: 'bag_designs_sent' },
   // 📏 The designer's tape on her gown design: her body, measured by the shop — personal data about HER (coordinator
   // ruling 2026-11-27). Exported read-only, scoped to the designs she sent; in the app it stays shop-only.
   { table: 'gown_fittings', decision: 'exported', as: 'gown_fittings_of_her_designs' },

@@ -25,6 +25,7 @@ const CakeMakerPanel = lazy(() => import('./cake-maker-panel').then((m) => ({ de
 const GownMakerPanel = lazy(() => import('./gown-maker-panel').then((m) => ({ default: m.GownMakerPanel })));
 const ShoeMakerPanel = lazy(() => import('./shoe-maker-panel').then((m) => ({ default: m.ShoeMakerPanel })));
 const RingMakerPanel = lazy(() => import('./ring-maker-panel').then((m) => ({ default: m.RingMakerPanel })));
+const BagMakerPanel = lazy(() => import('./bag-maker-panel').then((m) => ({ default: m.BagMakerPanel })));
 const OfferMaker = lazy(() => import('../../offers/_components/offer-maker').then((m) => ({ default: m.OfferMaker })));
 
 /**
@@ -387,7 +388,7 @@ export function ShopMakers({
           origin={toolTiles.current[picked.key] ?? null}
           frame={frame.current}
           title={picked.title}
-          sub={picked.door.kind === 'cake_tool' || picked.door.kind === 'attire_tool' || picked.door.kind === 'shoe_tool' || picked.door.kind === 'jewelry_tool' ? 'Set once for your shop' : picked.line}
+          sub={picked.door.kind === 'cake_tool' || picked.door.kind === 'attire_tool' || picked.door.kind === 'shoe_tool' || picked.door.kind === 'jewelry_tool' || picked.door.kind === 'bag_tool' ? 'Set once for your shop' : picked.line}
           lead={
             <span aria-hidden className="grid h-10 w-10 place-items-center rounded-xl bg-[color-mix(in_srgb,rgb(var(--sn-accent))_12%,transparent)] text-ink/75">
               <PickedIcon className="h-5 w-5" strokeWidth={1.75} />
@@ -528,6 +529,19 @@ function ToolBody({ tool, scanners, booked }: { tool: SpecializedTool; scanners:
         }
       >
         <RingMakerPanel />
+      </Suspense>
+    );
+  }
+  if (tool.door.kind === 'bag_tool') {
+    return (
+      <Suspense
+        fallback={
+          <p role="status" className="py-4 text-sn-base text-ink/70" data-bag-maker-loading="">
+            Opening your Bag Maker…
+          </p>
+        }
+      >
+        <BagMakerPanel />
       </Suspense>
     );
   }

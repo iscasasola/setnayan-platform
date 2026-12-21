@@ -83,6 +83,17 @@ export const WIDGET_GUIDES: Record<SpecializedToolKey, WidgetGuide> = {
       step('Quote and build', 'Their design arrives as a card. Tap Make a quote to price it from your library, and Build sheet to print it for your workshop.'),
     ],
   },
+  // ToolBody bag_tool · bag-maker-panel.tsx · bag-plus.tsx · bag-invite-card.tsx
+  bag_tool: {
+    key: 'bag_tool',
+    title: 'Bag Maker',
+    steps: [
+      step('Choose what you make', 'Tap Bag Maker in Your widgets. Tick the shapes, materials, closures, hardware, straps and details you make, and the sizes you can sew.'),
+      step('Fill your own prices', 'Type your making price per shape, your materials per metre and your hardware per piece. Leave a line empty and it stays unpriced; brides never see your prices.'),
+      step('Turn it on', 'Tap Save. Brides find Design a bag under ＋ in your chat, or you send Ask for a bag design from ＋.'),
+      step('Quote from her design', 'Her design lands in your chat as a card. Make a quote opens with your list’s prices filled in.'),
+    ],
+  },
   // repertoire-view.tsx · repertoire-tools.tsx · app/v/[slug] performance_url · isMusicVendor
   song_bank: {
     key: 'song_bank',

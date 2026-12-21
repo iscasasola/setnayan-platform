@@ -93,6 +93,8 @@ const ANCHORS: Record<string, RegExp> = {
   gown_designs: eqUid('created_by'),
   // 💍 the couple's own ring designs (Ring Maker R3) — author-scoped, same grain as cake_designs
   ring_designs: eqUid('created_by'),
+  // 👜 the bride's own bag designs (Bag Maker, 21 Dec 2026) — author-scoped, same grain as gown_designs
+  bag_designs: eqUid('created_by'),
   // 📏 the designer's tape on HER designs — scoped through the inner join to the designs she sent (service-role read)
   gown_fittings: /gown_designs!inner\(created_by\)[\s\S]*\.eq\(\s*'gown_designs\.created_by'\s*,\s*user\.id\s*\)/,
   // 👟 the client's own shoe designs (Shoe Maker S4) — author-scoped, same grain as gown_designs

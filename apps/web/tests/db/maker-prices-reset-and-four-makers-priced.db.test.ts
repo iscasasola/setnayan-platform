@@ -35,7 +35,7 @@ after(async () => {
 const RULING: Record<string, [number, number, boolean]> = {
   cake_tool: [999, 9990, true],
   attire_tool: [1990, 19900, true],
-  shoe_tool: [999, 9990, false],
+  shoe_tool: [999, 9990, true], // S6, owner 21 Dec 2026 "make ring maker and other makers live" — 20271388628040
   bag_tool: [999, 9990, false],
   styling_tool: [2490, 24900, false],
   bouquet_tool: [999, 9990, false],

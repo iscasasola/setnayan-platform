@@ -36,10 +36,10 @@ export type Maker = {
 export const MAKERS: readonly Maker[] = [
   { key: 'cake', title: 'Cake Maker', built: 'app', tool: 'cake_tool' },
   { key: 'gown', title: 'Gown Maker', toolkitTitle: 'Attire Maker', built: 'app', tool: 'attire_tool' },
-  // 👟 Owner, 20 Dec 2026: "gown, cake, shoemaker, ring maker, bag maker" — the designer is in the app, so a Setnayan
-  // admin opens it. `tool: null`: it is NOT on sale and no shop holds it. Its price rows stay stored and off until the
-  // owner switches them on (specs SHOE_MAKER_PLAN_2026-12-12 §8), and that PR names the tool here.
-  { key: 'shoe', title: 'Shoe Maker', built: 'app', tool: null },
+  // 👟 Owner, 20 Dec 2026: "gown, cake, shoemaker, ring maker, bag maker" — the designer is in the app. Owner, 21 Dec
+  // 2026: "make ring maker and other makers live" — ON SALE (specs SHOE_MAKER_PLAN_2026-12-12 §8): its two price rows
+  // are switched on by migration 20271388628040, with the free week every maker has.
+  { key: 'shoe', title: 'Shoe Maker', built: 'app', tool: 'shoe_tool' },
   // 💍 Owner, 21 Dec 2026: "make ring maker and other makers live" (specs RING_MAKER_PLAN_2026-12-12, R2 → R5). On sale
   // in the Toolkit as the Jewellery Maker (`jewelry_tool`, its two stored price rows switched on by migration at R5).
   { key: 'jewellery', title: 'Ring Maker', toolkitTitle: 'Jewellery Maker', built: 'app', tool: 'jewelry_tool' },

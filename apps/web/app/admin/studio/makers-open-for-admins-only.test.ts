@@ -76,20 +76,28 @@ test('4 · suppliers still buy the makers (no admin bypass in their gate)', () =
   assert.doesNotMatch(gate, /is_admin|isAdmin|requireAdmin/, 'the Toolkit gate stays a purchase gate');
 });
 
-test('5 · the sample shop invents no price; the Shoe Maker opens for an admin and is not on sale', async () => {
+test('5 · the sample shop invents no price; the Shoe Maker opens for an admin and is on sale', async () => {
   const { cakePreviewRead, MAKER_PROTOTYPE_LINE, MAKER_NOT_ON_SALE_LINE } = await import('./_surfaces/makers-surface');
   const r = cakePreviewRead();
   assert.deepEqual(r.cards, [], 'no cake card, so no price');
   assert.deepEqual(r.photos, []);
   assert.equal(r.guests, null);
   assert.match(MAKER_PROTOTYPE_LINE, /Prototype only/);
-  // Owner, 20 Dec 2026: "gown, cake, shoemaker, ring maker, bag maker" — the Shoe Maker is in the app now, so an admin
-  // opens it. It is not on sale (`tool: null`): no shop holds it, and its row says so. A prototype still has no door.
+  // Owner, 20 Dec 2026: "gown, cake, shoemaker, ring maker, bag maker" — the Shoe Maker is in the app, so an admin
+  // opens it. Owner, 21 Dec 2026: "make ring maker and other makers live" — it is ON SALE (`tool: 'shoe_tool'`, its
+  // price rows switched on by migration 20271388628040): a shop opens it only while it holds it. A prototype still has
+  // no door.
   const shoe = MAKERS.find((m) => m.key === 'shoe');
   assert.equal(shoe?.built, 'app');
-  assert.equal(shoe?.tool, null, 'the Shoe Maker is not on sale until the owner switches its price on');
+  assert.equal(shoe?.tool, 'shoe_tool', 'the Shoe Maker is on sale in the Toolkit');
   assert.equal(canOpenMaker({ setnayanAdmin: true }, shoe!), true);
   assert.equal(canOpenMaker({ setnayanAdmin: false, shopHolds: false }, shoe!), false);
+  assert.equal(canOpenMaker({ setnayanAdmin: false, shopHolds: true }, shoe!), true, 'a shop that holds it opens it');
+  const onSale = readFileSync(join(web, '..', '..', 'supabase', 'migrations', '20271388628040_shoe_maker_on_sale.sql'), 'utf8').replace(/--.*$/gm, '');
+  for (const sku of ['vendor_tool_shoe_tool', 'vendor_tool_shoe_tool_year']) {
+    assert.match(onSale, new RegExp(`SET is_active = TRUE,[\\s\\S]*?WHERE sku_code = '${sku}';`), `${sku} is switched on`);
+  }
+  assert.doesNotMatch(onSale, /price_php/, 'switching the Shoe Maker on names no price');
   assert.match(MAKER_NOT_ON_SALE_LINE, /Not on sale to shops yet/);
   assert.equal(canOpenMaker({ setnayanAdmin: true }, { ...shoe!, built: 'prototype' }), false, 'a prototype has no door, even for an admin');
   assert.match(surface, /m\.built === 'prototype' \? MAKER_PROTOTYPE_LINE/);

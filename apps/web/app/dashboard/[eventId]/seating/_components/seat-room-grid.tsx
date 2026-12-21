@@ -93,6 +93,12 @@ const ZOOM_MIN = GRID_ZOOM_MIN;
 const ZOOM_MAX = GRID_ZOOM_MAX;
 /** The room's own margin (`m-3`), which a pinch does not grow. */
 const ROOM_PAD = 12;
+/**
+ * 📐 THE PICKER'S BAND (owner walkthrough, 21 Dec 2026: the plan's 2D · 3D · Grid picker sat on the first table's seats
+ * 1–2 on a phone). When the picker floats over the Grid (`lookPicker`), the room starts under it — the picker's 44 px
+ * at the frame's 8 px inset, and a gap — so no seat opens hidden. The band does not grow with a pinch, like the margin.
+ */
+const PICKER_CLEAR = 48;
 /** A tap this soon after a pinch is the fingers leaving, not a tap on the cell under them. */
 const PINCH_TAP_MS = 350;
 const typeOf = (z: number) => (z >= 0.95 ? 'text-sn-sm' : z >= GRID_ZOOM_READABLE ? 'text-sn-xs' : 'text-sn-2xs');
@@ -158,6 +164,10 @@ export function SeatRoomGrid({
   coach?: boolean;
 }) {
   const [zoom, setZoom] = useState(0.85);
+  /** The room's top margin: the margin, and the picker's band when the picker floats over the Grid. */
+  const padTop = ROOM_PAD + (lookPicker ? PICKER_CLEAR : 0);
+  const padTopNow = useRef(padTop);
+  padTopNow.current = padTop;
   const [moving, setMoving] = useState<string | null>(null);
   const [pick, setPick] = useState<GridCellNow | null>(null);
   const [pickQuery, setPickQuery] = useState('');
@@ -219,8 +229,8 @@ export function SeatRoomGrid({
     const el = scrollerRef.current;
     if (!el) return 1;
     // A computer keeps names whole and scrolls the rest; a phone shows the whole room, to pinch into (`gridFitZoom`).
-    return gridFitZoom({ w: el.clientWidth - 2 * ROOM_PAD, h: el.clientHeight - 2 * ROOM_PAD }, { cols: room.cols, rows: room.rows });
-  }, [room.cols, room.rows]);
+    return gridFitZoom({ w: el.clientWidth - 2 * ROOM_PAD, h: el.clientHeight - ROOM_PAD - padTop }, { cols: room.cols, rows: room.rows });
+  }, [room.cols, room.rows, padTop]);
   const opened = useRef(false);
   useIsoLayoutEffect(() => {
     if (opened.current || !scrollerRef.current || room.cols === 0) return;
@@ -278,7 +288,7 @@ export function SeatRoomGrid({
       const from = pinchFrom.current;
       if (!from || e.touches.length !== 2) return;
       if (e.cancelable) e.preventDefault();
-      const next = gridPinch(from, two(e), ROOM_PAD);
+      const next = gridPinch(from, two(e), { x: ROOM_PAD, y: padTopNow.current });
       pinchedAt.current = Date.now();
       if (next.zoom === zoomNow.current) {
         el.scrollLeft = next.left;
@@ -303,7 +313,7 @@ export function SeatRoomGrid({
       const x = clientX - r.left;
       const y = clientY - r.top;
       const z = zoomNow.current;
-      const next = gridPinch({ zoom: z, dist: 1, x: el.scrollLeft + x, y: el.scrollTop + y }, { dist: k, x, y }, ROOM_PAD);
+      const next = gridPinch({ zoom: z, dist: 1, x: el.scrollLeft + x, y: el.scrollTop + y }, { dist: k, x, y }, { x: ROOM_PAD, y: padTopNow.current });
       if (next.zoom === z) return;
       pinchScroll.current = { left: next.left, top: next.top };
       zoomNow.current = next.zoom;
@@ -546,7 +556,7 @@ export function SeatRoomGrid({
             ref={drag.listRef}
             onPointerDown={drag.onPointerDown}
             className={`relative m-3 grid w-max ${typeOf(zoom)}`}
-            style={{ gridTemplateColumns: `repeat(${room.cols}, ${cw}px)`, gridTemplateRows: `repeat(${room.rows}, ${ch}px)` }}
+            style={{ gridTemplateColumns: `repeat(${room.cols}, ${cw}px)`, gridTemplateRows: `repeat(${room.rows}, ${ch}px)`, marginTop: padTop }}
             role="group"
             aria-label="The room, every seat a name"
             data-room-grid-room=""

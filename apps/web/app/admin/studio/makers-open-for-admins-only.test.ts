@@ -59,7 +59,8 @@ test('2 · a staff admin passes; a supplier shop admin does not and goes Home', 
 });
 
 test('3 · the tab sends and saves nothing', () => {
-  assert.doesNotMatch(surface, /cakeAction|gownAction|cake-call|gown-call|<ShoeDesigner[^>]*\bsend=/, 'no maker action from the admin tab');
+  assert.doesNotMatch(surface, /cakeAction|gownAction|ringAction|cake-call|gown-call|ring-call|<ShoeDesigner[^>]*\bsend=|<RingDesigner[^>]*\bsend=/, 'no maker action from the admin tab');
+  assert.match(surface, /<RingDesigner[^>]*\bpreview\b/, 'the Ring Maker opens in preview');
   assert.match(surface, /<CakeDesigner[^>]*\bseed=\{cakeSeed\}[^>]*\bpreview\b/, 'the Cake Maker opens seeded, in preview');
   assert.doesNotMatch(surface, /<GownDesigner[^>]*\bsend=/, 'the Gown Maker opens without send');
   assert.match(designer, /if \(preview \|\| overCap/, 'a preview press never sends');
@@ -146,7 +147,8 @@ test('7 · one door: no maker gate is read around the shared rule', () => {
   assert.match(read('lib/makers.server.ts'), /canOpenMaker\(/, 'the shop door asks the one rule');
   assert.match(read('lib/cake-maker.server.ts'), /readShopCakeToolOpen[\s\S]{0,200}readShopMakerOpen\(admin, vendorProfileId, 'cake'/);
   assert.match(read('lib/gown-maker.server.ts'), /readShopGownToolOpen[\s\S]{0,200}readShopMakerOpen\(admin, vendorProfileId, 'gown'/);
+  assert.match(read('lib/ring-maker.server.ts'), /readShopRingToolOpen[\s\S]{0,200}readShopMakerOpen\(admin, vendorProfileId, 'jewellery'/);
   assert.match(surface, /MAKERS\.map\(/, 'the admin tab draws every registered maker');
   assert.match(surface, /const can = canOpenMaker\(viewer, m\)/, 'and opens each through the one rule');
-  assert.doesNotMatch(surface, /title="(Cake|Gown|Shoe) Maker"/, 'no maker hard-coded beside the registry');
+  assert.doesNotMatch(surface, /title="(Cake|Gown|Shoe|Ring|Jewellery) Maker"/, 'no maker hard-coded beside the registry');
 });

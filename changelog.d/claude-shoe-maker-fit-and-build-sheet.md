@@ -6,7 +6,7 @@ Owner, 21 Dec 2026: *"make ring maker and other makers live"*. Step S5 of the Sh
 - **The shoemaker's fit:** on a sent design the shop sees a ready / not ready line and opens the build sheet: the warnings (three hold the order — no foot length, one foot only, measurements that cannot be right; the rest are advice), the last, the heel height and notes per side, saved for that design only.
 - **The build sheet:** a sheet of the design and fit, each foot's outline at true size (marked "NOT true size" if it would not fit the paper), and a side drawing, every page with a 50 mm test square. Paper choice, page previews, Print and Save as PDF (the gown pattern's own page engine).
 - **Make a quote:** opens with the shop's own prices for the shoe type, material and embellishment as lines, when the shop priced them; otherwise only the note, as before. The client still sees only the shop's quote.
-- **Print in place** moved from the gown pattern pages into one shared helper both use; the gown pages are unchanged.
+- **Print in place:** the build sheet prints through the gown pattern pages' own print helper (as the Ring Maker does); the gown pages are unchanged.
 - **Money:** none in code. Prices are the shop's own.
 - **Not built (left):** "match my gown" and entourage pairs, tracing or photo input of a foot, and a 3D view.
 - **Guards:** `lib/the-shoe-maker-builds-a-sheet.test.ts` (new, mutation-checked); the S4 guards updated.

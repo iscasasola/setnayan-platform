@@ -20,7 +20,7 @@ import { RiseScreen } from '@/app/_components/rise/rise-screen';
 import { ChosenRow, FormRows, TypedRow } from '@/app/_components/form-row';
 import { useToast } from '@/app/_components/toast/toast-provider';
 import { saveFileToDevice } from '@/lib/save-to-device';
-import { isTouchPrint, printInPlace } from '@/lib/print-in-place';
+import { isTouch, printInPlace } from '@/app/vendor-dashboard/clients/[eventId]/_components/gown-pattern-pages';
 import { GOWN_PAPER_OPTIONS, type GownPaper } from '@/lib/gown-pattern/words';
 import type { GownPatternBook } from '@/lib/gown-pattern/export';
 import type { ShoeConfig } from '@/lib/shoe-config';
@@ -104,7 +104,7 @@ export function ShoeBuildSheet({
   const ready = built.s === 'ok' && built.pdf ? built.pdf : null;
   const print = () => {
     if (!ready) return;
-    if (isTouchPrint() || !printInPlace(ready)) void hand(ready);
+    if (isTouch() || !printInPlace(ready)) void hand(ready);
   };
   const shown = (n: number | null) => (n === null || Number.isNaN(n) ? '' : String(n));
 

@@ -96,3 +96,53 @@ export const shoeDesignLines = (c: ShoeConfig): string[] => shoeDesignRows(c).ma
 
 /** One line for a title or an alt text: "Bride · Heels · pumps · Satin · Ivory". */
 export const shoeDesignTitle = (c: ShoeConfig): string => `${wearerLabel(c.wearer)} · ${shoeTypeOf(c.type).label} · ${materialLabel(c.material)} · ${c.colour.name}`;
+
+// ── The sent design (S4): stored once, named in the chat by its ref ────────────────────────────────────────────
+
+/** A design as the client sent it — its words, kept so a later change to the shop's library never rewrites it. */
+export type ShoeDesign = { title: string; rows: ShoeDesignRow[] };
+export const shoeDesignOf = (c: ShoeConfig): ShoeDesign => ({ title: shoeDesignTitle(c), rows: shoeDesignRows(c) });
+
+/** The head of a design message — the SAME words as `SHOE_DESIGN_HEAD_WORDS` (lib/chat-card-lines.ts, pinned by test). */
+export const SHOE_DESIGN_HEAD = '👟 Shoe design · ';
+export const SHOE_DESIGN_REF = 'Design ref: ';
+export const SHOE_DESIGN_QUOTE_LINE = 'The shop quotes the price.';
+
+/** The message a sent design posts: the head, the design in words, who quotes, and the stored row it names. */
+export function formatShoeDesignBlock(d: ShoeDesign, designId: string): string {
+  return [`${SHOE_DESIGN_HEAD}${d.title}`, ...d.rows.map((r) => `${r.label}: ${r.words}`), SHOE_DESIGN_QUOTE_LINE, `${SHOE_DESIGN_REF}${designId}`].join('\n');
+}
+
+/** The stored row a design message names, or null (not a shoe design, or a ref that is not a uuid). */
+export function shoeDesignRefOf(body: string | null | undefined): string | null {
+  const text = body ?? '';
+  if (!text.startsWith(SHOE_DESIGN_HEAD)) return null;
+  const at = text.lastIndexOf(SHOE_DESIGN_REF);
+  if (at < 0) return null;
+  const m = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\s*$/i.exec(text.slice(at + SHOE_DESIGN_REF.length));
+  return m ? m[1]!.toLowerCase() : null;
+}
+
+/** What the client reads when Send fails before anything posted. */
+export const SHOE_DESIGN_NOT_SENT = 'Your design didn’t go across. It is kept here. Send it again.';
+
+/** The design card's words, both faces (the Gown card's shape, `GOWN_CARD_WORDS`). Never a price on either face. */
+export const SHOE_CARD_WORDS = {
+  shopTitle: 'Shoe design',
+  clientTitle: 'Your shoe design',
+  sent: 'Sent',
+  fresh: 'New',
+  replaced: 'Replaced',
+  clientReplaced: 'You sent a newer design below. This one is kept for the record.',
+  shopReplaced: 'They sent a newer design below. Quote from that one.',
+  clientAsk: 'The shop quotes the price in this chat.',
+  shopAsk: 'Quote from their design. Measure their feet at the fitting.',
+  open: 'Change my design',
+  unread: 'Couldn’t load this shoe design',
+  unreadWhy: 'The design is saved; only this read failed. It is never shown as empty.',
+} as const;
+
+/** What the shop's Make a quote opens with: the design in words as the note. The shop types its own offer. */
+export function shoeQuoteNote(d: ShoeDesign): string {
+  return [d.title, ...d.rows.map((r) => `${r.label}: ${r.words}`)].join('\n').slice(0, 500);
+}

@@ -326,6 +326,9 @@ export async function buildPersonalDataExport(
     ownCakeDesignsRes,
     ownGownDesignsRes,
     ownGownFittingsRes,
+    ownShoeDesignsRes,
+    ownShoeFittingsRes,
+    ownShoeFeetRes,
     ownFocusPutOffsRes,
     ownEventPutOffsRes,
   ] = await Promise.all([
@@ -926,6 +929,25 @@ export async function buildPersonalDataExport(
           .eq('gown_designs.created_by', user.id)
           .order('fit_at', { ascending: true })
       : Promise.resolve(null),
+    // RA 10173 (2026-12-21) — THE SHOE DESIGNS THIS SUBJECT SENT from the chat's Shoe Maker (migration 20271387876315).
+    // AUTHOR-scoped on created_by: their own design in words and the feet they sent with it. No price is stored on it.
+    supabase
+      .from('shoe_designs')
+      .select('design_id, thread_id, config, design, feet, created_at')
+      .eq('created_by', user.id)
+      .order('created_at', { ascending: true }),
+    // RA 10173 (2026-12-21) — THE SHOEMAKER'S FIT ON THEIR SHOE DESIGNS: their feet, measured by the shop, so it is in
+    // their file. Shop-only in the app (its RLS admits the shop alone), so read on the SERVICE-ROLE client, scoped by an
+    // inner join to the designs THEY sent — the gown_fittings pattern.
+    admin
+      ? admin
+          .from('shoe_fittings')
+          .select('design_id, fit, fit_at, shoe_designs!inner(created_by)')
+          .eq('shoe_designs.created_by', user.id)
+          .order('fit_at', { ascending: true })
+      : Promise.resolve(null),
+    // RA 10173 (2026-12-21) — THE FEET THIS SUBJECT KEPT on their own record for a next pair. Owner-scoped on user_id.
+    supabase.from('shoe_client_feet').select('feet, updated_at').eq('user_id', user.id),
     // RA 10173 (2026-11-19) — an admin's OWN "Do it tomorrow" on Focus (Today v3 part 4, migration 20271355036188).
     // Owner-scoped on user_id: which Focus item, until which day. Nobody else's record is in it.
     supabase
@@ -1313,6 +1335,9 @@ export async function buildPersonalDataExport(
   const ownCakeDesigns = listOutcome('cake_designs_sent', ownCakeDesignsRes);
   const ownGownDesigns = listOutcome('gown_designs_sent', ownGownDesignsRes);
   const ownGownFittings = listOutcome('gown_fittings_of_her_designs', ownGownFittingsRes, adminUnavailable);
+  const ownShoeDesigns = listOutcome('shoe_designs_sent', ownShoeDesignsRes);
+  const ownShoeFittings = listOutcome('shoe_fittings_of_their_designs', ownShoeFittingsRes, adminUnavailable);
+  const ownShoeFeet = listOutcome('shoe_feet_kept', ownShoeFeetRes);
   const ownFocusPutOffs = listOutcome('admin_focus_put_offs', ownFocusPutOffsRes);
   const ownEventPutOffs = listOutcome('event_today_put_offs', ownEventPutOffsRes);
   const workingNotes = listOutcome(
@@ -1481,6 +1506,9 @@ export async function buildPersonalDataExport(
     ownCakeDesigns,
     ownGownDesigns,
     ownGownFittings,
+    ownShoeDesigns,
+    ownShoeFittings,
+    ownShoeFeet,
     ownFocusPutOffs,
     ownEventPutOffs,
     // ⚠ These ten were read and shipped but missing from this list until
@@ -1677,6 +1705,15 @@ export async function buildPersonalDataExport(
       const { gown_designs: _join, ...row } = r as Record<string, unknown>;
       return row;
     }),
+    // 👟 The shoe designs the subject sent from the chat's Shoe Maker (their design in words, the feet sent with it).
+    shoe_designs_sent: ownShoeDesigns.rows,
+    // 📏 The shoemaker's fit on the shoe designs they sent (their feet, measured by the shop). Read-only.
+    shoe_fittings_of_their_designs: ownShoeFittings.rows.map((r) => {
+      const { shoe_designs: _join, ...row } = r as Record<string, unknown>;
+      return row;
+    }),
+    // 👣 The feet the subject kept on their own record for a next pair.
+    shoe_feet_kept: ownShoeFeet.rows,
     // ⏭ An admin's own Focus items put off with "Do it tomorrow". Owner-scoped.
     admin_focus_put_offs: ownFocusPutOffs.rows,
     // ⏭ The subject's own event Today rows put off with "Do it tomorrow". Owner-scoped.

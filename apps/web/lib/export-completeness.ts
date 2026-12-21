@@ -72,6 +72,13 @@ export const EXPORT_DECISIONS: ReadonlyArray<ExportDecision> = [
   // 📏 The designer's tape on her gown design: her body, measured by the shop — personal data about HER (coordinator
   // ruling 2026-11-27). Exported read-only, scoped to the designs she sent; in the app it stays shop-only.
   { table: 'gown_fittings', decision: 'exported', as: 'gown_fittings_of_her_designs' },
+  // 👟 The client's own shoe design, sent from the chat (Shoe Maker, 2026-12-21) — the design in words, the feet sent.
+  { table: 'shoe_designs', decision: 'exported', as: 'shoe_designs_sent' },
+  // 📏 The shoemaker's fit on their design: their feet, measured by the shop — personal data about THEM (the
+  // gown_fittings ruling). Exported read-only, scoped to the designs they sent; in the app it stays shop-only.
+  { table: 'shoe_fittings', decision: 'exported', as: 'shoe_fittings_of_their_designs' },
+  // 👣 Their own feet, kept on their record for a next pair (only with their yes) — read on `user_id`.
+  { table: 'shoe_client_feet', decision: 'exported', as: 'shoe_feet_kept' },
   { table: 'admin_focus_put_offs', decision: 'exported', as: 'admin_focus_put_offs' },
   // ⏭ This subject's own "Do it tomorrow" on an event's Today (2026-11-20) — read on `user_id`.
   { table: 'event_today_put_offs', decision: 'exported', as: 'event_today_put_offs' },

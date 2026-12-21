@@ -19,6 +19,9 @@
  * bottom-left of the drawing — the shop's logo, or the Setnayan line. The shoe is a flat drawing, not a 3D stage, so it
  * has no floor to print on; the corner mark is its whole branding.
  *
+ * 🧵 In a chat, the shop's own library narrows every list (`offer`, lib/shoe-shop.ts): only the wearers, types,
+ * materials and embellishments it makes, and its house rules before Send. The server checks the design again on Send.
+ *
  * 💰 No price is shown or invented: the shop quotes a pair.
  */
 import { useId, useMemo, useRef, useState } from 'react';
@@ -48,6 +51,7 @@ import {
   type ShoeConfig,
 } from '@/lib/shoe-config';
 import { SHOE_SIZE_GUIDE_LINE, shoeDesignRows, shoeDesignTitle } from '@/lib/shoe-maker';
+import { fitShoeConfigTo, shoeTypesOffered, shoeWearersOffered, type ShoeOffer } from '@/lib/shoe-shop';
 import base from '../cake-maker/cake-designer.module.css';
 import { MakerCornerMark } from '@/app/_components/plan3d/kit/maker-brand';
 import { ShoeFigure } from './shoe-figure';
@@ -76,6 +80,10 @@ export type ShoeDesignerProps = {
   preview?: boolean;
   /** The shop's own logo for the corner mark (signed by the server); null = the Setnayan line alone. */
   logoUrl?: string | null;
+  /** What this shop makes (its library's lists): every list shows only these. Without it, the whole catalog. */
+  offer?: ShoeOffer | null;
+  /** The shop's own house rules, shown before Send. */
+  houseRules?: string;
 };
 
 export function ShoeDesigner(props: ShoeDesignerProps) {
@@ -97,16 +105,18 @@ export function ShoeDesigner(props: ShoeDesignerProps) {
   );
 }
 
-function Designer({ shopName, onClose, send, start = null, moodColours = [], preview = false, logoUrl = null, onFinished }: ShoeDesignerProps & { onFinished: (config: ShoeConfig) => void }) {
+function Designer({ shopName, onClose, send, start = null, moodColours = [], preview = false, logoUrl = null, offer = null, houseRules = '', onFinished }: ShoeDesignerProps & { onFinished: (config: ShoeConfig) => void }) {
   const close = useRiseClose() ?? onClose;
   const figureId = useId().replace(/[^a-zA-Z0-9]/g, '');
-  const [config, setConfig] = useState<ShoeConfig>(() => (start ? fitShoeConfig(start) : startingShoeConfig()));
+  // The shop's library snaps every pick to what it makes; without one, the type's own rules alone.
+  const fit = (c: ShoeConfig) => (offer ? fitShoeConfigTo(c, offer) : fitShoeConfig(c));
+  const [config, setConfig] = useState<ShoeConfig>(() => fit(start ?? startingShoeConfig()));
   const [step, setStep] = useState<Step>('who');
   const [state, setState] = useState<SendState>({ s: 'idle' });
   const [problem, setProblem] = useState<string | null>(null);
 
   const patch = (over: Partial<ShoeConfig>) => {
-    setConfig((c) => fitShoeConfig({ ...c, ...over }));
+    setConfig((c) => fit({ ...c, ...over }));
     setProblem(null);
     if (state.s !== 'sending') setState({ s: 'idle' });
   };
@@ -154,7 +164,7 @@ function Designer({ shopName, onClose, send, start = null, moodColours = [], pre
             className={base.reset}
             data-shoe-reset=""
             onClick={() => {
-              setConfig(startingShoeConfig(config.wearer));
+              setConfig(fit(startingShoeConfig(config.wearer)));
               setStep('who');
               setProblem(null);
               setState({ s: 'idle' });
@@ -187,10 +197,10 @@ function Designer({ shopName, onClose, send, start = null, moodColours = [], pre
               {step === 'who' ? (
                 <>
                   <Sec title="Who are the shoes for?">
-                    <Pills label="Who are the shoes for?" list={SHOE_WEARERS} value={config.wearer} onPick={(wearer) => patch({ wearer })} />
+                    <Pills label="Who are the shoes for?" list={offer ? SHOE_WEARERS.filter((w) => shoeWearersOffered(offer).includes(w.id)) : SHOE_WEARERS} value={config.wearer} onPick={(wearer) => patch({ wearer })} />
                   </Sec>
                   <Sec title="Type">
-                    <Pills label="Type" list={shoeTypesFor(config.wearer)} value={config.type} small={config.wearer === 'entourage' ? (t) => (t.line === 'men' ? 'men' : 'women') : undefined} onPick={(t) => patch({ type: t })} />
+                    <Pills label="Type" list={offer ? shoeTypesOffered(config.wearer, offer) : shoeTypesFor(config.wearer)} value={config.type} small={config.wearer === 'entourage' ? (t) => (t.line === 'men' ? 'men' : 'women') : undefined} onPick={(t) => patch({ type: t })} />
                   </Sec>
                 </>
               ) : null}
@@ -223,7 +233,7 @@ function Designer({ shopName, onClose, send, start = null, moodColours = [], pre
               {step === 'look' ? (
                 <>
                   <Sec title="Material">
-                    <Pills label="Material" list={SHOE_MATERIALS} value={config.material} onPick={(material) => patch({ material })} />
+                    <Pills label="Material" list={offer ? SHOE_MATERIALS.filter((m) => offer.materials.includes(m.id)) : SHOE_MATERIALS} value={config.material} onPick={(material) => patch({ material })} />
                   </Sec>
                   <Sec title="Colour">
                     <div className={base.swl} role="radiogroup" aria-label="Colour" data-shoe-colours="">
@@ -245,7 +255,7 @@ function Designer({ shopName, onClose, send, start = null, moodColours = [], pre
                     <p className={base.note}>Need another shade? Say it in Notes and {shopName} matches it.</p>
                   </Sec>
                   <Sec title="Embellishment">
-                    <Pills label="Embellishment" list={SHOE_EMBELLISHMENTS} value={config.embellishment} onPick={(embellishment) => patch({ embellishment })} />
+                    <Pills label="Embellishment" list={offer ? SHOE_EMBELLISHMENTS.filter((e) => offer.embellishments.includes(e.id)) : SHOE_EMBELLISHMENTS} value={config.embellishment} onPick={(embellishment) => patch({ embellishment })} />
                   </Sec>
                   <Sec title="Sole colour">
                     <Pills label="Sole colour" list={SHOE_SOLES} value={config.sole} onPick={(sole) => patch({ sole })} />
@@ -323,6 +333,13 @@ function Designer({ shopName, onClose, send, start = null, moodColours = [], pre
                     </dl>
                     <p className={base.note}>{shopName} quotes the price.</p>
                   </Sec>
+                  {houseRules ? (
+                    <Sec title={`${shopName}’s house rules`}>
+                      <p className={base.note} data-shoe-house-rules="">
+                        {houseRules}
+                      </p>
+                    </Sec>
+                  ) : null}
                 </>
               ) : null}
             </div>

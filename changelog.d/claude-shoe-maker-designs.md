@@ -1,0 +1,12 @@
+## 2026-12-21 · feat(makers): the Shoe Maker's library and sent designs — the shop sets what it makes, a client sends a pair into the chat
+
+Owner, 21 Dec 2026: *"make ring maker and other makers live"*. Step S4 of the Shoe Maker plan (specs SHOE_MAKER_PLAN_2026-12-12): the shop's library, the client's design, and the tables they live in, following the cake and gown tables.
+
+- **Migration `20271387876315`:** four new, empty tables, RLS on at create, `REVOKE ALL` then `GRANT SELECT` (only the server writes): `vendor_shoe_makers` (the shop's library, its own members read), `shoe_designs` (a sent design, read by the chat's members — hosts, that shop, its Account Manager on their own clients; its shop is its chat's shop by trigger; no price column), `shoe_fittings` (the shoemaker's own fit, the shop only) and `shoe_client_feet` (a person's own kept feet, theirs alone). Nobody is affected until the Shoe Maker is on sale (S6).
+- **Shop › Your widgets › Shoe Maker:** the library, set once — the types, materials and embellishments the shop makes, its usual making days, its house rules and its own prices (an empty price stays unpriced). Saving is the shop owner's or an admin's, and only while the maker is open; a locked shop keeps what it saved. "See what clients see" now opens with the shop's own lists.
+- **The client's designer:** every list shows only what the shop makes; the shop's house rules show before Send. Send is checked again on the server against the library, stored once and posted as one message naming the stored row; a row whose message did not post is removed.
+- **The design card:** a sent design is drawn as its card on both sides. The client: "Your shoe design · Sent" and Change my design. The shop: "Shoe design · New", Make a quote (opens with the design as its note; the shop types its own offer) and Reply. No price on either face.
+- **The client's ＋ tile** now needs a saved library as well as the maker being open (the Cake and Gown rule).
+- **Personal data:** a person's export now carries their sent shoe designs, the shoemaker's fit on them and their kept feet (`lib/personal-data-export.ts`, `lib/export-completeness.ts`, the subject-scope guard).
+- **Money:** none in code. The prices are the shop's own, typed by the shop; no amount, fee or catalog row is changed.
+- **Guards:** `lib/the-shoe-maker-sends-a-design.test.ts` and `tests/db/shoe-maker-keeps-their-feet-private.db.test.ts` (new, mutation-checked); the FK registry regenerated; four map-backlog lines in the Ugat baseline.

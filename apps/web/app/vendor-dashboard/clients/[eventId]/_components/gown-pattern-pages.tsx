@@ -28,10 +28,10 @@ import { gownPagesDiagramWarning, gownPagesSummary } from '@/lib/gown-pattern/wo
 type Built = { s: 'building' } | { s: 'failed' } | { s: 'ok'; book: GownPatternBook; svgs: string[]; plot: string; paperName: string; pdf: File | null };
 
 const fileName = (who: string, paper: GownPaper) => `${who.replace(/[^\w-]+/g, '-').slice(0, 30) || 'pattern'}-${paper}`;
-const isTouch = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+export const isTouch = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
 
 /** Prints the PDF from a hidden frame on this page: no new tab, no new page (the house rule for every print). */
-function printInPlace(file: File): boolean {
+export function printInPlace(file: File): boolean {
   try {
     const url = URL.createObjectURL(file);
     const frame = document.createElement('iframe');

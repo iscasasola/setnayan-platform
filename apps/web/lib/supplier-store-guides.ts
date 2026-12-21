@@ -72,6 +72,17 @@ export const WIDGET_GUIDES: Record<SpecializedToolKey, WidgetGuide> = {
       step('Quote from their design', 'Their pair arrives as a card in the chat. Tap Make a quote and price it yourself.'),
     ],
   },
+  // ToolBody jewelry_tool · ring-maker-panel.tsx · ring-plus.tsx · ring-invite-card.tsx · ring-design-card.tsx
+  jewelry_tool: {
+    key: 'jewelry_tool',
+    title: 'Jewellery Maker',
+    steps: [
+      step('Set your library', 'Tap Jewellery Maker in Your widgets. Turn on what you make, then fill your own prices: metal per gram, stones, settings, bands, finishes, engraving and resizing. Leave a price empty and it stays unpriced.'),
+      step('Choose your size scale', 'Sizes are kept in millimetres. Name them by ISO or by your own chart. Add your house rules, then tap Save.'),
+      step('Let couples design in your chat', 'Couples find Design a ring under ＋ in your chat. You can also send Ask for a ring design from ＋ in the chat.'),
+      step('Quote and build', 'Their design arrives as a card. Tap Make a quote to price it from your library, and Build sheet to print it for your workshop.'),
+    ],
+  },
   // repertoire-view.tsx · repertoire-tools.tsx · app/v/[slug] performance_url · isMusicVendor
   song_bank: {
     key: 'song_bank',

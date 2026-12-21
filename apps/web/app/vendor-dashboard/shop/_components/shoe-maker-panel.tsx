@@ -156,7 +156,7 @@ function ShoeLibraryEditor({ start, onSaved }: { start: ShoeShopOptions; onSaved
 
   return (
     <div className="space-y-5" data-shoe-maker="editor">
-      <p className="text-sn-base text-ink/70">Clients only see what you tick. Your prices are yours: they become lines on your quote, and clients never see this page.</p>
+      <p className="text-sn-base text-ink/70">Clients see only what you tick. Your prices become lines on your quote; clients never see them.</p>
       {groups.map((g) => (
         <section key={g.key} className="space-y-1" data-shoe-group={g.key}>
           <h3 className="text-sn-sm font-semibold uppercase tracking-wide text-ink/70">{g.title}</h3>

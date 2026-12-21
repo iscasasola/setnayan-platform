@@ -1,0 +1,344 @@
+1
+00:00:02,700 --> 00:00:05,479
+Hi po, and congrats sa inyong dalawa!
+
+2
+00:00:05,479 --> 00:00:07,733
+Bago pa lang kayo sa Setnayan?
+
+3
+00:00:07,733 --> 00:00:16,596
+Sa guide na ito, gagawa tayo ng event, iikutin ang dashboard, at isa-isahin ang mga unang gagawin para sa kasal ninyo.
+
+4
+00:00:18,296 --> 00:00:20,534
+Mag-sign up sa setnayan.com.
+
+5
+00:00:20,534 --> 00:00:23,812
+Ang unang tanong: How should we call you?
+
+6
+00:00:23,812 --> 00:00:28,448
+I-type ang pangalan ninyo sa Display name, tapos Continue.
+
+7
+00:00:30,148 --> 00:00:32,748
+Step 2: anong klaseng event?
+
+8
+00:00:32,748 --> 00:00:37,669
+Sa Who is it for, naka-You na, dahil kasal ninyo ito.
+
+9
+00:00:37,669 --> 00:00:39,340
+I-tap ang Wedding.
+
+10
+00:00:41,040 --> 00:00:43,304
+Step 3: Who’s getting married?
+
+11
+00:00:43,304 --> 00:00:50,171
+Sa Which one is you, piliin kung Bride o Groom kayo, at i-type ang pangalan ninyong dalawa.
+
+12
+00:00:50,171 --> 00:00:55,680
+Sunod na itatanong ang petsa at ang lugar, at gagawin na ang event ninyo.
+
+13
+00:00:57,380 --> 00:01:00,207
+Pagkagawa ng event, may maikling tour.
+
+14
+00:01:00,207 --> 00:01:05,564
+I-tap ang Next para sundan ito, o Skip kung gusto ninyong mag-ikot muna.
+
+15
+00:01:07,264 --> 00:01:09,810
+Ito ang Today ng event ninyo.
+
+16
+00:01:09,810 --> 00:01:14,815
+Nasa Needs you today ang mga susunod na gagawin, isa-isa.
+
+17
+00:01:14,815 --> 00:01:18,854
+Sa ibaba, limang tabs. Today, ang mga gagawin.
+
+18
+00:01:18,854 --> 00:01:21,663
+Guests, ang guest list at seats.
+
+19
+00:01:21,663 --> 00:01:24,912
+Suppliers, para maghanap at mag-book.
+
+20
+00:01:24,912 --> 00:01:27,985
+Memories, ang mga litrato at video.
+
+21
+00:01:27,985 --> 00:01:31,936
+At Hub, ang page na makikita ng guests ninyo.
+
+22
+00:01:33,636 --> 00:01:41,712
+Sa ilalim ng pangalan ninyo, ang countdown, ilan ang coming, ang to pay, ang schedule, at ang plan ninyo.
+
+23
+00:01:41,712 --> 00:01:43,404
+Free Event ang simula.
+
+24
+00:01:45,104 --> 00:01:50,935
+Sa taas, ang speech bubble ay ang chats ninyo, at ang bell ay ang notifications.
+
+25
+00:01:50,935 --> 00:01:55,089
+Ang gear sa tabi ng pangalan ninyo ay ang Event settings.
+
+26
+00:01:55,089 --> 00:01:58,952
+At ang bilog na may initials ninyo, ang account menu.
+
+27
+00:02:00,652 --> 00:02:07,228
+Sa account menu, nandito ang Video guides, gaya nitong pinapanood ninyo, at ang Help.
+
+28
+00:02:07,228 --> 00:02:10,633
+May Show me around din para ulitin ang tour.
+
+29
+00:02:10,633 --> 00:02:12,412
+Nasa dulo ang Sign out.
+
+30
+00:02:14,112 --> 00:02:18,285
+Sa Help, i-type lang ang tanong ninyo, English o Tagalog.
+
+31
+00:02:18,285 --> 00:02:22,677
+Nasa Start here ang mga gabay, gaya ng Make your guest list.
+
+32
+00:02:22,677 --> 00:02:27,216
+At kung gusto ninyong may taong sumagot, i-tap ang Message us.
+
+33
+00:02:28,916 --> 00:02:31,788
+Hindi kailangang tapusin lahat ngayon.
+
+34
+00:02:31,788 --> 00:02:43,124
+Ito ang magandang pagkakasunod: petsa at venue, imbitahan ang partner, ceremony at bilang ng guests, budget, ang Event Hub, tapos guests at suppliers.
+
+35
+00:02:44,824 --> 00:02:52,527
+Una, ang petsa. I-tap ang No date yet sa Today, at bubukas ang Your date: taon, buwan, araw, at oras.
+
+36
+00:02:52,527 --> 00:02:55,043
+Kung may petsa na, I have a date.
+
+37
+00:02:55,043 --> 00:03:03,280
+Kapag may suppliers na kayo sa listahan, ang Help me choose ay magpapakita ng mga araw na kaya nilang lahat.
+
+38
+00:03:04,980 --> 00:03:12,904
+Sa gear, ang Event settings: ang pangalan ninyo, ang petsa, ang oras ng ceremony, at ang venues.
+
+39
+00:03:12,904 --> 00:03:15,132
+I-tap ang Done kapag tapos.
+
+40
+00:03:16,832 --> 00:03:21,533
+Sunod, i-tap ang Invite Marco to co-host, at lalabas ang Invite.
+
+41
+00:03:21,533 --> 00:03:26,088
+Para makapag-plano kayong dalawa, bawat isa sa sariling phone.
+
+42
+00:03:26,088 --> 00:03:34,976
+Ganito rin ang ibang rows: Pick your ceremony, at About how many guests, na gagamitin sa seats at sa quotes ng suppliers.
+
+43
+00:03:36,676 --> 00:03:40,043
+Ang Set your budget ay nagbubukas ng Budget.
+
+44
+00:03:40,043 --> 00:03:49,684
+I-tap ang Set a target. Dito rin makikita ang Due next, ang mga booked suppliers, at ang Record para sa sarili ninyong gastos.
+
+45
+00:03:51,384 --> 00:03:59,871
+Ang Write your Love Story, Add a cover photo, at Choose your look ay para sa Event Hub, ang page ng guests ninyo.
+
+46
+00:03:59,871 --> 00:04:01,824
+Pwedeng gawin paunti-unti.
+
+47
+00:04:03,524 --> 00:04:07,893
+Ngayon, ang guest list. Sa Guests tab, wala pang laman.
+
+48
+00:04:07,893 --> 00:04:13,930
+I-tap ang search sa ibaba, i-type ang pangalan, tapos Enter, at nadagdag na.
+
+49
+00:04:13,930 --> 00:04:19,172
+May Import a file din para sa listahang nasa Excel o Google Sheet.
+
+50
+00:04:20,872 --> 00:04:25,726
+Kapag may laman na, makikita ang coming, to invite, at no reply.
+
+51
+00:04:25,726 --> 00:04:34,144
+Sa Needs you, i-tap ang Send 8 invites para ipadala isa-isa, at Nudge para paalalahanan ang hindi pa sumasagot.
+
+52
+00:04:35,844 --> 00:04:38,982
+I-tap ang isang guest para sa card niya.
+
+53
+00:04:38,982 --> 00:04:45,650
+Ang Send invite ay magbubukas ng share ng phone ninyo, kasama ang message at QR niya.
+
+54
+00:04:45,650 --> 00:04:48,396
+Nasa Their ticket ang QR pass niya.
+
+55
+00:04:50,096 --> 00:04:53,343
+Sa gear ng Guests, ang settings ng RSVP.
+
+56
+00:04:53,343 --> 00:04:58,133
+Sa How guests get in, piliin kung sino ang makakapag-reply.
+
+57
+00:04:58,133 --> 00:05:01,867
+Itakda ang Reply by, ang huling araw ng sagot.
+
+58
+00:05:01,867 --> 00:05:04,952
+At kapag kumpleto na, Lock guest list.
+
+59
+00:05:06,652 --> 00:05:10,218
+Sa Suppliers tab, nasa Find ang paghahanap.
+
+60
+00:05:10,218 --> 00:05:14,115
+Gamitin ang search, o pumili sa All categories.
+
+61
+00:05:14,115 --> 00:05:18,758
+Sa Still need, ang mga kulang pa, gaya ng Photo & Video.
+
+62
+00:05:18,758 --> 00:05:23,236
+Ang Verified shop, na-check na ng Setnayan ang papers.
+
+63
+00:05:24,936 --> 00:05:27,915
+Sa page ng supplier, i-tap ang Inquire.
+
+64
+00:05:27,915 --> 00:05:34,101
+Sa Which services, piliin ang gusto ninyo, tapos Next, at piliin ang event ninyo.
+
+65
+00:05:34,101 --> 00:05:38,760
+Isang send lang, at magbubukas na ang chat ninyo sa supplier.
+
+66
+00:05:40,460 --> 00:05:44,995
+Nasa chats ang bawat supplier, una ang Unread, tapos Recent.
+
+67
+00:05:44,995 --> 00:05:50,588
+Dito sila sasagot, dito darating ang quote nila, at dito rin ang pag-book.
+
+68
+00:05:52,288 --> 00:06:00,854
+Sa My list, nakalista ang suppliers ninyo bawat category, at kung nasaan na ang bawat isa, gaya ng Not asked yet.
+
+69
+00:06:00,854 --> 00:06:03,962
+I-tap ang Compare para paghambingin sila.
+
+70
+00:06:03,962 --> 00:06:07,600
+At kapag may babayaran, lalabas ito sa row nila.
+
+71
+00:06:09,300 --> 00:06:13,023
+Ang Hub ay ang Event Hub, ang page ng guests ninyo.
+
+72
+00:06:13,023 --> 00:06:19,886
+Sa Parts of the page, kayo ang pipili ng makikita nila, gaya ng Countdown, Love Story, at Map.
+
+73
+00:06:19,886 --> 00:06:24,924
+Makikita lang ng guests ang pagbabago kapag pinindot ninyo ang Apply.
+
+74
+00:06:26,624 --> 00:06:32,615
+Ganito ang Event Hub sa phone ng guest: ang pangalan ninyo, ang petsa, at ang lugar.
+
+75
+00:06:32,615 --> 00:06:39,248
+Dito sila magre-reply gamit ang Confirm attendance, at mag-swipe up para sa detalye ng event.
+
+76
+00:06:40,948 --> 00:06:45,031
+Ito ang makikita ng guest: ang ticket niya na may QR.
+
+77
+00:06:45,031 --> 00:06:51,118
+Show this at the door: ii-scan ito pagdating, at isang beses lang ito gumagana.
+
+78
+00:06:51,118 --> 00:06:55,972
+Pwede rin nila itong i-save sa phone, gamit ang Save my ticket.
+
+79
+00:06:57,672 --> 00:07:02,672
+Sa araw ng kasal, sa Guests, buksan ang Check-in desk.
+
+80
+00:07:02,672 --> 00:07:07,579
+I-tap ang Scan a guest’s QR pagdating ng bawat guest.
+
+81
+00:07:07,579 --> 00:07:10,542
+Walang QR? Hanapin ang pangalan.
+
+82
+00:07:10,542 --> 00:07:13,320
+Kusang nabibilang ang Arrived.
+
+83
+00:07:15,020 --> 00:07:24,836
+Pagkatapos ng kasal, nasa Memories ang mga litrato at video ng event, hati-hati ayon sa bahagi ng araw, gaya ng Getting ready at Ceremony.
+
+84
+00:07:26,536 --> 00:07:29,565
+Tandaan po: laging magsimula sa Today.
+
+85
+00:07:29,565 --> 00:07:36,899
+Guests para sa listahan at invitations, Suppliers para sa booking, at Help kapag may tanong.
+
+86
+00:07:36,899 --> 00:07:39,928
+Congrats ulit, at enjoy sa pagpaplano!
+

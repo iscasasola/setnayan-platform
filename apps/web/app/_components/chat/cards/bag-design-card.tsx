@@ -10,12 +10,13 @@
  *   · the bride → "Your bag design · Sent", her choices, "Your bag maker prices this design in the chat" · Open in Bag
  *                 Maker (reopens her design to change and send again) · a replaced one says so.
  *   · the shop  → "Bag design · New", the same rows · Make a quote opens the shipped quote card PREFILLED from the
- *                 shop's own list (parts it has no price for are named in the note, never guessed) · Reply.
+ *                 shop's own list (parts it has no price for are named in the note, never guessed) · Build sheet (the
+ *                 cutting list, metres, hardware, copies and the 1:1 pattern pages, plan §7) · Reply.
  *
  * A failed read says so with Try again; it is never shown as an empty design.
  */
-import { useCallback, useEffect, useState } from 'react';
-import { AlertCircle, FileText, MessageCircle, RotateCw, ShoppingBag } from 'lucide-react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { AlertCircle, ClipboardList, FileText, MessageCircle, RotateCw, ShoppingBag } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { bagAction } from '@/app/_components/bag-maker/bag-call';
 import type { BagDesignRead } from '@/app/_components/bag-maker/bag-actions';
@@ -23,6 +24,9 @@ import { BagMakerFromChat } from '@/app/_components/bag-maker/bag-plus';
 import { BAG_CARD_WORDS as W } from '@/lib/bag-maker';
 import { MakeQuoteCard } from './make-quote-card';
 import css from './cake-design-card.module.css';
+
+// The build sheet (and the pattern pages behind it) loads only when the shop opens it.
+const BagBuildSheet = lazy(() => import('@/app/_components/bag-maker/bag-build-sheet').then((m) => ({ default: m.BagBuildSheet })));
 
 type ReadState = { at: 'loading' } | { at: 'failed' } | { at: 'ok'; data: BagDesignRead };
 
@@ -43,6 +47,7 @@ export function BagDesignCard({
   const [read, setRead] = useState<ReadState>(seed === 'failed' ? { at: 'failed' } : seed ? { at: 'ok', data: seed } : { at: 'loading' });
   const [quoting, setQuoting] = useState(false);
   const [reopen, setReopen] = useState(false);
+  const [sheet, setSheet] = useState(false);
   const load = useCallback(() => {
     setRead({ at: 'loading' });
     void bagAction({ op: 'design', threadId, messageId })
@@ -79,7 +84,7 @@ export function BagDesignCard({
     );
   }
 
-  const { viewer, rows, quote, replaced, config } = read.data;
+  const { viewer, rows, quote, replaced, config, monogramText } = read.data;
   const bride = viewer === 'couple';
 
   if (quoting && !bride && quote) {
@@ -108,10 +113,11 @@ export function BagDesignCard({
         </div>
       ) : null}
       {reopen ? <BagMakerFromChat threadId={threadId} start={config} onClose={() => setReopen(false)} /> : null}
-      {!bride && !replaced && quote ? (
+      {!bride ? (
         <div className={css.ra}>
-          <ActionButton tone="brand" main icon={FileText} label="Make a quote" onClick={() => setQuoting(true)} data-bag-quote="" />
-          <ActionButton
+          {!replaced && quote ? <ActionButton tone="brand" main icon={FileText} label="Make a quote" onClick={() => setQuoting(true)} data-bag-quote="" /> : null}
+          <ActionButton tone="neutral" icon={ClipboardList} label={W.sheet} onClick={() => setSheet(true)} data-bag-sheet-open="" />
+          {replaced ? null : <ActionButton
             tone="neutral"
             icon={MessageCircle}
             label="Reply"
@@ -120,8 +126,13 @@ export function BagDesignCard({
               box?.scrollIntoView({ block: 'nearest' });
               box?.focus();
             }}
-          />
+          />}
         </div>
+      ) : null}
+      {sheet && !bride ? (
+        <Suspense fallback={null}>
+          <BagBuildSheet config={config} monogramText={monogramText} who="bag-design" onClose={() => setSheet(false)} />
+        </Suspense>
       ) : null}
       {stamp ? <p className={css.meta}>{stamp}</p> : null}
     </section>

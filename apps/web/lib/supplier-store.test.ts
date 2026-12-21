@@ -125,8 +125,8 @@ test('1b · free widgets open from Verified up — the day-of gate’s own rule 
   assert.match(gate, /!freeWidgetsOpen\(subscription, input\.verified\)/);
 });
 
-test('1 · seven paid tools (the Attire Maker joined 27 Nov, the Shoe Maker and the Jewellery Maker 21 Dec), one catalog SKU each, seeded by a migration; no price typed in code', () => {
-  assert.deepEqual([...PAID_STORE_TOOLS], ['cake_tool', 'attire_tool', 'shoe_tool', 'jewelry_tool', 'song_bank', 'papic_challenge', 'plan_3d']);
+test('1 · eight paid tools (the Attire Maker joined 27 Nov, the Shoe, Jewellery and Bag Makers 21 Dec), one catalog SKU each, seeded by a migration; no price typed in code', () => {
+  assert.deepEqual([...PAID_STORE_TOOLS], ['cake_tool', 'attire_tool', 'shoe_tool', 'jewelry_tool', 'bag_tool', 'song_bank', 'papic_challenge', 'plan_3d']);
   for (const k of PAID_STORE_TOOLS) assert.equal(toolOfSku(storeToolSku(k)), k);
   assert.equal(toolOfSku('vendor_tool_nope'), null);
   const mig = readdirSync(join(WEB, '../../supabase/migrations')).find((f) => f.endsWith('_supplier_store_tools_graphs_badges.sql'));

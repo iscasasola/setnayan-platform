@@ -43,6 +43,7 @@ import { runCakeAction, type CakeActionInput, type CakeActionResult } from '@/ap
 import { runGownAction, type GownActionInput, type GownActionResult } from '@/app/_components/gown-maker/gown-actions';
 import { runShoeAction, type ShoeActionInput, type ShoeActionResult } from '@/app/_components/shoe-maker/shoe-actions';
 import { runRingAction, type RingActionInput, type RingActionResult } from '@/app/_components/ring-maker/ring-actions';
+import { runBagAction, type BagActionInput, type BagActionResult } from '@/app/_components/bag-maker/bag-actions';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
@@ -82,10 +83,13 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
  * checks. The client door is `shoe-maker/shoe-call.ts`.
  * 💍 `{ op: 'ring_tool', input }` — the Ring Maker (RING_MAKER_PLAN R2, 2026-12-21), the same way: zero new actions.
  * `runRingAction` does its own checks. The client door is `ring-maker/ring-call.ts`.
+ *
+ * 👜 `{ op: 'bag_tool', input }` — the Bag Maker (owner 21 Dec 2026, "make ring maker and other makers live"), the same
+ * way: zero new actions. `runBagAction` does its own checks. The client door is `bag-maker/bag-call.ts`.
  */
 export async function supplierScan(
-  req: SupplierScanRequest | { op: 'cake_tool'; input: CakeActionInput } | { op: 'gown_tool'; input: GownActionInput } | { op: 'shoe_tool'; input: ShoeActionInput } | { op: 'ring_tool'; input: RingActionInput },
-): Promise<SupplierScanReply | { op: 'cake_tool'; result: CakeActionResult } | { op: 'gown_tool'; result: GownActionResult } | { op: 'shoe_tool'; result: ShoeActionResult } | { op: 'ring_tool'; result: RingActionResult }> {
+  req: SupplierScanRequest | { op: 'cake_tool'; input: CakeActionInput } | { op: 'gown_tool'; input: GownActionInput } | { op: 'shoe_tool'; input: ShoeActionInput } | { op: 'ring_tool'; input: RingActionInput } | { op: 'bag_tool'; input: BagActionInput },
+): Promise<SupplierScanReply | { op: 'cake_tool'; result: CakeActionResult } | { op: 'gown_tool'; result: GownActionResult } | { op: 'shoe_tool'; result: ShoeActionResult } | { op: 'ring_tool'; result: RingActionResult } | { op: 'bag_tool'; result: BagActionResult }> {
   switch (req.op) {
     case 'cake_tool':
       return { op: 'cake_tool', result: await runCakeAction(req.input) };
@@ -95,6 +99,8 @@ export async function supplierScan(
       return { op: 'shoe_tool', result: await runShoeAction(req.input) };
     case 'ring_tool':
       return { op: 'ring_tool', result: await runRingAction(req.input) };
+    case 'bag_tool':
+      return { op: 'bag_tool', result: await runBagAction(req.input) };
     case 'set_scanner':
       return { op: 'set_scanner', result: await setServiceScanner(req.coverageId, req.choice) };
     case 'set_stub_line':

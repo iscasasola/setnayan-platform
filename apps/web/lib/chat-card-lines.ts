@@ -333,6 +333,24 @@ export function isRingInvite(body: string | null | undefined): boolean {
   return (body ?? '').startsWith(RING_INVITE_WORDS);
 }
 
+// ── 👜 The Bag Maker's design (BAG_MAKER_PLAN_2026-12-12 §3) ─────────────────────────────────────────────────────
+
+/** The head line of a bride's "Bag design" message — the SAME words as `BAG_DESIGN_HEAD` (lib/bag-maker.ts, pinned). */
+export const BAG_DESIGN_HEAD_WORDS = '👜 Bag design · ';
+
+/** Is this message a design the bride sent from the Bag Maker? (Its card: "Your bag design" · the rows.) */
+export function isBagDesign(body: string | null | undefined): boolean {
+  return (body ?? '').startsWith(BAG_DESIGN_HEAD_WORDS);
+}
+
+/** The shop's "Ask for a bag design" invite — the SAME words as `BAG_INVITE_BODY` (lib/bag-maker.ts, pinned). */
+export const BAG_INVITE_WORDS = '👜 Design your bag with us';
+
+/** Is this message the shop's Bag Maker invite? (Its card: "Design your bag with us" · Design your bag.) */
+export function isBagInvite(body: string | null | undefined): boolean {
+  return (body ?? '').startsWith(BAG_INVITE_WORDS);
+}
+
 /**
  * Where a message's cake design block starts (the index of its head line), or -1 when the message carries none. The
  * words before it are the couple's own lead-in, which stays a bubble; the block itself is drawn as the design card.

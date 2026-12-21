@@ -15,6 +15,8 @@
  *   · The rows come from `MAKERS` (lib/makers.ts) and open through `canOpenMaker` — "and all future makers" (owner).
  *   · The Shoe Maker (owner, 20 Dec 2026: "gown, cake, shoemaker, ring maker, bag maker") opens the same way: on the
  *     sample shop, without `send`, so its last button is Done. It is not on sale yet, and its row says so.
+ *   · The Bag Maker (owner, 21 Dec 2026: "make ring maker and other makers live") opens on the sample shop with every
+ *     pick in the catalog (`fullBagOffer`) and `preview` (Send is off). It never shows a price.
  *
  * 🔒 admin/studio/makers-open-for-admins-only.test.ts
  */
@@ -22,17 +24,20 @@ import { lazy, Suspense, useMemo, useRef, useState, type ReactNode } from 'react
 import { createPortal } from 'react-dom';
 import { useModalA11y } from '@/lib/use-modal-a11y';
 import { usePortalHost } from '@/lib/use-portal-host';
-import { ArrowUpRight, Cake, Footprints, Gem, Shirt, X } from 'lucide-react';
+import { ArrowUpRight, Cake, Footprints, Gem, Shirt, ShoppingBag, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { cakeShopTemplate } from '@/lib/cake-maker';
 import { GOWN_STOCK_FABRICS, startingGownBody, startingGownConfig } from '@/lib/gown-config';
 import type { CakeOpenRead } from '@/app/_components/cake-maker/cake-actions';
+import type { BagOpenRead } from '@/app/_components/bag-maker/bag-actions';
+import { fullBagOffer } from '@/lib/bag-config';
 import { MAKERS, canOpenMaker, makerOf, type MakerKey, type MakerViewer } from '@/lib/makers';
 
 // The makers are fetched only when an admin presses Open, never in the Studio's first load (cake and gown are 3D).
 const CakeDesigner = lazy(() => import('@/app/_components/cake-maker/cake-designer').then((m) => ({ default: m.CakeDesigner })));
 const ShoeDesigner = lazy(() => import('@/app/_components/shoe-maker/shoe-designer').then((m) => ({ default: m.ShoeDesigner })));
 const RingDesigner = lazy(() => import('@/app/_components/ring-maker/ring-designer').then((m) => ({ default: m.RingDesigner })));
+const BagDesigner = lazy(() => import('@/app/_components/bag-maker/bag-designer').then((m) => ({ default: m.BagDesigner })));
 const GownDesigner = lazy(() => import('@/app/_components/gown-maker/gown-designer').then((m) => ({ default: m.GownDesigner })));
 
 export const MAKERS_PREVIEW_SHOP = 'Sample shop';
@@ -47,7 +52,12 @@ export function cakePreviewRead(): CakeOpenRead {
   return { ok: true, op: 'open', shopName: MAKERS_PREVIEW_SHOP, options: cakeShopTemplate(), cards: [], mood: [], monogramText: null, guests: null, photos: [] };
 }
 
-const ICONS: Record<MakerKey, typeof Cake> = { cake: Cake, gown: Shirt, shoe: Footprints, jewellery: Gem };
+/** The Bag Maker's read without a call: every pick in the catalog, no prices (it shows none), no couple data. */
+export function bagPreviewRead(): BagOpenRead {
+  return { ok: true, op: 'open', shopName: MAKERS_PREVIEW_SHOP, offer: fullBagOffer(), shopColours: [], mood: [], gown: null, monogramText: null };
+}
+
+const ICONS: Record<MakerKey, typeof Cake> = { cake: Cake, gown: Shirt, shoe: Footprints, jewellery: Gem, bag: ShoppingBag };
 
 /**
  * One row per `MAKERS` entry (lib/makers.ts) — a maker added to the registry appears here with no change to this file,
@@ -95,6 +105,7 @@ const PREVIEWS: Record<MakerKey, ((p: PreviewProps) => ReactNode) | null> = {
   gown: GownPreviewFromStock,
   shoe: ShoePreview,
   jewellery: RingPreview,
+  bag: BagPreview,
 };
 
 function MakerPreview({ makerKey, onClose }: { makerKey: MakerKey; onClose: () => void }) {
@@ -107,6 +118,15 @@ function CakePreview({ onClose }: PreviewProps) {
   return (
     <Suspense fallback={<div className="fixed inset-0 z-50 bg-paper skeleton" aria-busy="true" />}>
       <CakeDesigner threadId="admin-preview" seed={cakeSeed} preview onClose={onClose} />
+    </Suspense>
+  );
+}
+
+function BagPreview({ onClose }: PreviewProps) {
+  const bagSeed = useMemo(() => bagPreviewRead(), []);
+  return (
+    <Suspense fallback={<div className="fixed inset-0 z-50 bg-paper skeleton" aria-busy="true" />}>
+      <BagDesigner threadId="admin-preview" seed={bagSeed} preview onClose={onClose} />
     </Suspense>
   );
 }

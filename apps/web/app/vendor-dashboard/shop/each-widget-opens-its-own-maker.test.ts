@@ -62,7 +62,7 @@ function doorsOf(key: string) {
 }
 
 const toolBody = makers.slice(makers.indexOf('function ToolBody('));
-const OVER_SHOP_KINDS = ['scanner', 'cake_tool', 'attire_tool', 'shoe_tool', 'jewelry_tool', 'per_event', 'client_page'];
+const OVER_SHOP_KINDS = ['scanner', 'cake_tool', 'attire_tool', 'shoe_tool', 'jewelry_tool', 'bag_tool', 'per_event', 'client_page'];
 
 for (const tool of SPECIALIZED_TOOLS) {
   test(`${tool.title} (${tool.door.kind}) › Open lands on its own home, never back on the Toolkit`, () => {
@@ -108,6 +108,8 @@ for (const [key, title, panel] of [
   ['cake_tool', 'Cake Maker', 'CakeMakerPanel'],
   ['attire_tool', 'Attire Maker', 'GownMakerPanel'],
   ['jewelry_tool', 'Jewellery Maker', 'RingMakerPanel'],
+  // 👜 Owner 21 Dec 2026: "make ring maker and other makers live".
+  ['bag_tool', 'Bag Maker', 'BagMakerPanel'],
 ] as const) {
   test(`${title} › Open lands on ?maker=${key}: Shop mounts it and opens ${panel}`, () => {
     const want = routes.vendorDashboard.shop.maker(key);

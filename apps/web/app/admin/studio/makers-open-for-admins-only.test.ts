@@ -17,6 +17,8 @@
  *      built in the app — including one that is only just registered — and a shop only when it holds it.
  *   7. ONE DOOR: a maker's Toolkit gate is read nowhere except `readShopMakerOpen` (lib/makers.server.ts), and the
  *      admin tab draws its rows from `MAKERS` through `canOpenMaker` — no maker is hard-coded around the rule.
+ *   8. THE BAG MAKER (owner, 21 Dec 2026: "make ring maker and other makers live"): in the app and sold as `bag_tool`;
+ *      its admin preview is seeded with every pick in the catalog, in `preview`, and shows no price.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -59,7 +61,7 @@ test('2 · a staff admin passes; a supplier shop admin does not and goes Home', 
 });
 
 test('3 · the tab sends and saves nothing', () => {
-  assert.doesNotMatch(surface, /cakeAction|gownAction|ringAction|cake-call|gown-call|ring-call|<ShoeDesigner[^>]*\bsend=|<RingDesigner[^>]*\bsend=/, 'no maker action from the admin tab');
+  assert.doesNotMatch(surface, /cakeAction|gownAction|ringAction|cake-call|gown-call|ring-call|bagAction|bag-call|<ShoeDesigner[^>]*\bsend=|<RingDesigner[^>]*\bsend=/, 'no maker action from the admin tab');
   assert.match(surface, /<RingDesigner[^>]*\bpreview\b/, 'the Ring Maker opens in preview');
   assert.match(surface, /<CakeDesigner[^>]*\bseed=\{cakeSeed\}[^>]*\bpreview\b/, 'the Cake Maker opens seeded, in preview');
   assert.doesNotMatch(surface, /<GownDesigner[^>]*\bsend=/, 'the Gown Maker opens without send');
@@ -140,7 +142,27 @@ test('7 · one door: no maker gate is read around the shared rule', () => {
   assert.match(read('lib/cake-maker.server.ts'), /readShopCakeToolOpen[\s\S]{0,200}readShopMakerOpen\(admin, vendorProfileId, 'cake'/);
   assert.match(read('lib/gown-maker.server.ts'), /readShopGownToolOpen[\s\S]{0,200}readShopMakerOpen\(admin, vendorProfileId, 'gown'/);
   assert.match(read('lib/ring-maker.server.ts'), /readShopRingToolOpen[\s\S]{0,200}readShopMakerOpen\(admin, vendorProfileId, 'jewellery'/);
+  assert.match(read('lib/bag-maker.server.ts'), /readShopBagToolOpen[\s\S]{0,200}readShopMakerOpen\(admin, vendorProfileId, 'bag'/);
   assert.match(surface, /MAKERS\.map\(/, 'the admin tab draws every registered maker');
   assert.match(surface, /const can = canOpenMaker\(viewer, m\)/, 'and opens each through the one rule');
-  assert.doesNotMatch(surface, /title="(Cake|Gown|Shoe|Ring|Jewellery) Maker"/, 'no maker hard-coded beside the registry');
+  assert.doesNotMatch(surface, /title="(Cake|Gown|Shoe|Ring|Jewellery|Bag) Maker"/, 'no maker hard-coded beside the registry');
+});
+
+test('8 · the Bag Maker is in the app, sold as bag_tool, and its admin preview shows no price and sends nothing', async () => {
+  // Owner, 21 Dec 2026: "make ring maker and other makers live".
+  const bag = MAKERS.find((m) => m.key === 'bag');
+  assert.equal(bag?.built, 'app');
+  assert.equal(bag?.tool, 'bag_tool');
+  assert.ok((PAID_STORE_TOOLS as readonly string[]).includes('bag_tool'));
+  assert.equal(canOpenMaker({ setnayanAdmin: true }, bag!), true);
+  assert.equal(canOpenMaker({ setnayanAdmin: false, shopHolds: false }, bag!), false);
+  const { bagPreviewRead } = await import('./_surfaces/makers-surface');
+  const r = bagPreviewRead();
+  assert.equal(r.gown, null);
+  assert.deepEqual(r.mood, []);
+  assert.doesNotMatch(JSON.stringify(r), /centavos/, 'the preview read carries no price');
+  assert.match(surface, /<BagDesigner[^>]*\bseed=\{bagSeed\}[^>]*\bpreview\b/, 'the Bag Maker opens seeded, in preview');
+  const bagDesigner = read('app/_components/bag-maker/bag-designer.tsx');
+  assert.match(bagDesigner, /if \(preview \|\| checks\.blocks\.length/, 'a preview press never sends');
+  assert.match(bagDesigner, /\{preview \? \(\s*<ActionButton[^>]*label="Preview: sending is off"[^>]*disabled/, 'preview shows no Send');
 });

@@ -196,7 +196,7 @@ test('8 · in the app for an admin; the shop side is built and opens only for a 
   assert.ok((PAID_STORE_TOOLS as readonly string[]).includes('shoe_tool'), 'the Shoe Maker is a Toolkit tool');
   assert.match(read('lib/makers.server.ts'), /if \(!maker\.tool\) return \{ status: 'ok', data: false \}/, 'a maker with nothing to buy is held by no shop');
   assert.match(read('lib/shoe-maker.server.ts'), /readShopMakerOpen\(admin, vendorProfileId, 'shoe', eventId\)/, 'the shoe gate is the one maker door');
-  assert.equal(MAKERS.filter((m) => m.built === 'app').length >= 3, true);
+  assert.equal(MAKERS.filter((m) => m.built === 'app').length >= 3, true); // + the Bag Maker (21 Dec 2026)
   const surface = read('app/admin/studio/_surfaces/makers-surface.tsx');
   assert.match(surface, /shoe: ShoePreview/);
   assert.match(surface, /<ShoeDesigner shopName=\{MAKERS_PREVIEW_SHOP\} preview onClose=\{onClose\} onDone=\{onClose\} \/>/, 'the admin preview hands the designer no send');

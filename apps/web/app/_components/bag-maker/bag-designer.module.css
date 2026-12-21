@@ -1,0 +1,11 @@
+/* 👜 The Bag Maker's designer wears the Cake Maker's look (`cake-designer.module.css`) inside the shared full-screen tool
+   (`RiseScreen`), so the screen — not the cake's own overlay — owns the size, the scrim and the motion (the Shoe
+   Maker's way). */
+.root.root {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  border: 0;
+  box-shadow: none;
+  animation: none;
+}

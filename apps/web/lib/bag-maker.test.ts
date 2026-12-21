@@ -160,3 +160,16 @@ test('7 · the migration: the Style list gains the six shapes, both tables have 
   assert.match(designTable, /config/);
   assert.doesNotMatch(designTable, /estimate|centavos|price/i, 'no amount on the design table');
 });
+
+test('8 · B6: the switch-on turns the two stored rows on and writes no amount', () => {
+  // Owner, 21 Dec 2026: "make ring maker and other makers live" — the GO for the switch-on.
+  const dir = join(WEB, '..', '..', 'supabase', 'migrations');
+  const file = readdirSync(dir).find((f) => f.endsWith('_bag_maker_on_sale.sql'));
+  assert.ok(file, 'the Bag Maker switch-on migration is missing');
+  const sql = readFileSync(join(dir, file), 'utf8');
+  const code = sql.replace(/--.*$/gm, '');
+  assert.match(code, /SET is_active = TRUE[\s\S]*WHERE sku_code = 'vendor_tool_bag_tool';/);
+  assert.match(code, /SET is_active = TRUE[\s\S]*WHERE sku_code = 'vendor_tool_bag_tool_year';/);
+  assert.doesNotMatch(code, /price_php\s*=|INSERT INTO/i, 'no amount is written: the stored prices stay as they are');
+  assert.doesNotMatch(code, /\b(999|9990|9,990)\b/, 'no peso figure typed in the switch-on');
+});

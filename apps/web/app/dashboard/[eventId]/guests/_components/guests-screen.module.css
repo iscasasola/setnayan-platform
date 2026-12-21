@@ -219,6 +219,11 @@
   position: relative;
   margin-top: calc(var(--gs-top, 0px) - var(--gs-root-top, 0px));
   height: calc(100dvh - var(--gs-top, 0px) - var(--sn-bottomdock-h, 0px));
+  /* 🧱 THE SURFACE IS PAPER, NOT GLASS (owner walkthrough, 21 Dec 2026). Lifted over the top of the page, a see-through
+     surface let what the page draws there show through the plan — on a finished event the "That's a wrap" card read
+     under the plan's status line, and the 2D zoom buttons sat on its "Who came" link. The page's own paper, so the plan
+     looks the same and nothing behind it shows. A background makes no stacking context: the plan's sheets still rise. */
+  background: var(--gs-paper);
 }
 @media (max-width: 767px) {
   .fullSurface {

@@ -22,7 +22,7 @@ import { lazy, Suspense, useMemo, useRef, useState, type ReactNode } from 'react
 import { createPortal } from 'react-dom';
 import { useModalA11y } from '@/lib/use-modal-a11y';
 import { usePortalHost } from '@/lib/use-portal-host';
-import { ArrowUpRight, Cake, Footprints, Shirt, X } from 'lucide-react';
+import { ArrowUpRight, Cake, Footprints, Gem, Shirt, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { cakeShopTemplate } from '@/lib/cake-maker';
 import { GOWN_STOCK_FABRICS, startingGownBody, startingGownConfig } from '@/lib/gown-config';
@@ -32,6 +32,7 @@ import { MAKERS, canOpenMaker, makerOf, type MakerKey, type MakerViewer } from '
 // The makers are fetched only when an admin presses Open, never in the Studio's first load (cake and gown are 3D).
 const CakeDesigner = lazy(() => import('@/app/_components/cake-maker/cake-designer').then((m) => ({ default: m.CakeDesigner })));
 const ShoeDesigner = lazy(() => import('@/app/_components/shoe-maker/shoe-designer').then((m) => ({ default: m.ShoeDesigner })));
+const RingDesigner = lazy(() => import('@/app/_components/ring-maker/ring-designer').then((m) => ({ default: m.RingDesigner })));
 const GownDesigner = lazy(() => import('@/app/_components/gown-maker/gown-designer').then((m) => ({ default: m.GownDesigner })));
 
 export const MAKERS_PREVIEW_SHOP = 'Sample shop';
@@ -46,7 +47,7 @@ export function cakePreviewRead(): CakeOpenRead {
   return { ok: true, op: 'open', shopName: MAKERS_PREVIEW_SHOP, options: cakeShopTemplate(), cards: [], mood: [], monogramText: null, guests: null, photos: [] };
 }
 
-const ICONS: Record<MakerKey, typeof Cake> = { cake: Cake, gown: Shirt, shoe: Footprints };
+const ICONS: Record<MakerKey, typeof Cake> = { cake: Cake, gown: Shirt, shoe: Footprints, jewellery: Gem };
 
 /**
  * One row per `MAKERS` entry (lib/makers.ts) — a maker added to the registry appears here with no change to this file,
@@ -93,6 +94,7 @@ const PREVIEWS: Record<MakerKey, ((p: PreviewProps) => ReactNode) | null> = {
   cake: CakePreview,
   gown: GownPreviewFromStock,
   shoe: ShoePreview,
+  jewellery: RingPreview,
 };
 
 function MakerPreview({ makerKey, onClose }: { makerKey: MakerKey; onClose: () => void }) {
@@ -113,6 +115,15 @@ function ShoePreview({ onClose }: PreviewProps) {
   return (
     <Suspense fallback={<div className="fixed inset-0 z-50 bg-paper skeleton" aria-busy="true" />}>
       <ShoeDesigner shopName={MAKERS_PREVIEW_SHOP} preview onClose={onClose} onDone={onClose} />
+    </Suspense>
+  );
+}
+
+/** The Ring Maker with no shop library: everything it can draw, sending off (`preview`). */
+function RingPreview({ onClose }: PreviewProps) {
+  return (
+    <Suspense fallback={<div className="fixed inset-0 z-50 bg-paper skeleton" aria-busy="true" />}>
+      <RingDesigner shopName={MAKERS_PREVIEW_SHOP} preview onClose={onClose} />
     </Suspense>
   );
 }

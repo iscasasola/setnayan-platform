@@ -18,12 +18,16 @@ import { fitRoom } from './rows';
  * A table's number and its "6 of 10" are drawn in metres, as the drawing draws them (`TABLE_NUMBER_M` ·
  * `TABLE_COUNT_M`), so they grow with the table. READABLE is the 44 px tap target on the smallest table's short side,
  * chairs in (`readablePpm`) — measured on the screen, never a zoom number. It only decides whether a room already reads
- * whole at Fit (then it opens fitted). It never zooms past the room's width: the opening always shows the whole width
- * and every table (Ship, 4 Dec).
+ * whole at Fit (then it opens fitted). It opens on the room's width (Ship, 4 Dec) — unless at that width a table would
+ * draw under half its readable tap (`READABLE_AT_OPEN`, owner walkthrough 21 Dec): then it opens that close, on the stage.
  */
 export const TABLE_NUMBER_M = 0.62;
 export const TABLE_COUNT_M = 0.42;
 export const READABLE_PX = { table: 44 } as const;
+/** The least an opening view draws a table at: half its readable tap (a wide room opens on the stage, not a strip). */
+export const READABLE_AT_OPEN = 0.5;
+/** The least of the room's width an opening view shows: half of it (a wide room opens on its middle half, the stage's). */
+export const OPEN_WIDTH_SHARE = 0.5;
 
 /** The on-screen pixels a metre that make the smallest table (short sides in metres, chairs in) a 44 px tap target. */
 export function readablePpm(tableShortSidesM: readonly number[]): number {
@@ -60,8 +64,8 @@ export function chairsShowAt(tableScales: readonly number[]): number {
  * A room whose every table is already a 44 px tap at Fit, or that holds no table, opens FITTED (`fitted`), exactly as Fit
  * draws it. Otherwise it opens with the room's WIDTH across the free floor, its STAGE END against the top (or the
  * bottom, when the stage stands at the far wall; the tables' middle with no stage) — but zoomed out as far as it takes
- * for every table to stay in view (the drawing opens on all twelve). Never closer than the room's width, never farther
- * than Fit; never more than a 16 px margin of floor past a wall.
+ * for every table to stay in view (the drawing opens on all twelve). Never closer than the room's width unless the
+ * width draws its tables under half readable, never farther than Fit; never more than a 16 px margin of floor past a wall.
  */
 export function openRoom(
   input: Parameters<typeof fitRoom>[0] & {
@@ -106,9 +110,17 @@ export function openRoom(
   // tables' own span) stays in the free height.
   const spanY = !stage ? tMaxY - tMinY : stageTop ? tMaxY - minY : maxY - tMinY;
   const tablesZoom = (freeH / Math.max(1, spanY)) * (1 - pad);
-  // Never closer than that, however small its tables (Ship, 4 Dec: a 24 × 18 room at 375 cropped a table at each side).
+  // Not closer than that while its tables read at half their tap (Ship, 4 Dec: a 24 × 18 room at 375 cropped a table at each side).
   // The 44 px tap is the drawn table, its chairs and its label together; closer than the room is the person's pinch / +.
-  let zoom = Math.min(widthZoom, tablesZoom);
+  /* 🔍 …and never so far out that a table draws under HALF its readable tap (owner walkthrough, 21 Dec 2026: the
+     Cale-Ice ballroom, 43 × 15 m, opened as a thin strip across a 375 px phone — every table a quarter of readable —
+     against ruling (8), "opens readable near the stage"). A room that reads at half its tap or better across its whole
+     width opens on its width exactly as before (the 4 Dec rule, a 24 × 18 hall stays whole); only a room too wide to
+     read opens closer, on the stage, its far sides a pan away — but always with at least HALF its width in view
+     (`OPEN_WIDTH_SHARE`), so one tiny table (a sweetheart table of two) never pulls the opening in to a corner of the
+     room. At the line between the two the zooms are the same. */
+  const readableZoom = Math.min(tapZoom * READABLE_AT_OPEN, widthZoom / OPEN_WIDTH_SHARE);
+  let zoom = Math.min(Math.max(widthZoom, readableZoom), tablesZoom);
   if (input.maxZoom !== undefined) zoom = Math.min(input.maxZoom, zoom);
   if (zoom <= fit.zoom) return { ...fit, fitted: true };
   const margin = 16 / zoom;

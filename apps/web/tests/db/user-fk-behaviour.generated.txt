@@ -9,8 +9,8 @@
 #   issues no delete, so a SET NULL column still holds the subject uuid
 #   after an erasure request. "SET NULL" never means "erasure handled it".
 #
-# 333 single-column FKs onto auth.users / public.users
-# CASCADE=92  RESTRICT=1  SET NULL=240
+# 335 single-column FKs onto auth.users / public.users
+# CASCADE=92  RESTRICT=1  SET NULL=242
 #
 # FORMAT  <table>.<column>  <on delete>  <NOT NULL|nullable>  -> <parent>
 
@@ -243,6 +243,7 @@ referral_redemptions.referred_user_id                     CASCADE      NOT NULL 
 referral_redemptions.referrer_user_id                     CASCADE      NOT NULL  -> users
 render_jobs.requested_by                                  SET NULL     nullable  -> auth.users
 reveal_studio_config.updated_by_admin_id                  SET NULL     nullable  -> users
+ring_designs.created_by                                   SET NULL     nullable  -> auth.users
 samahan_messages.user_id                                  CASCADE      NOT NULL  -> auth.users
 samahan_reads.user_id                                     CASCADE      NOT NULL  -> auth.users
 samahan_stories.user_id                                   CASCADE      NOT NULL  -> auth.users
@@ -335,6 +336,7 @@ vendor_review_appeals.reviewer_user_id                    CASCADE      NOT NULL 
 vendor_review_flags.reviewed_by_admin_id                  SET NULL     nullable  -> auth.users
 vendor_reviews.couple_user_id                             SET NULL     nullable  -> auth.users
 vendor_reviews.override_admin_id                          SET NULL     nullable  -> users
+vendor_ring_makers.updated_by                             SET NULL     nullable  -> auth.users
 vendor_role_names.updated_by                              SET NULL     nullable  -> auth.users
 vendor_shoe_makers.updated_by                             SET NULL     nullable  -> auth.users
 vendor_subscriptions.holder_user_id                       SET NULL     nullable  -> auth.users

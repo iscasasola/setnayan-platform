@@ -18,6 +18,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { CAKE_KINDS, cakeDesignOf, cakeOfferOf, cakeQuoteLines, cakeShopTemplate, isCakeKind, shopCakeCardsOf, type CakeShopOptions } from './cake-maker';
 import { GOWN_KINDS, isGownKind } from './gown-maker';
+import { JEWELLERY_KINDS, isJewelleryKind } from './ring-maker';
 import { MAKERS, PLANNED_MAKER_SERVICES } from './makers';
 import { SPECIALIZED_TOOLS, suggestedFor } from './specialized-tools';
 import { toolServedByCards } from './supplier-store';
@@ -115,8 +116,20 @@ test('the planned makers carry the ruled services, and none of them shows in Adm
     assert.ok(TAXONOMY_MAP[k] || sql.includes(`'${k}'`), `${k} is not a service anywhere`);
   }
   // Admin › Studio › Makers draws one row per MAKERS entry: no row for a maker that is not built.
-  for (const k of ['bag', 'stylist', 'bouquet', 'jewellery']) {
+  for (const k of ['bag', 'stylist', 'bouquet']) {
     assert.ok(!MAKERS.some((m) => (m.key as string) === k), `${k} has a row in MAKERS and would show in Admin › Studio`);
+  }
+});
+
+// 💍 Owner, 21 Dec 2026: "make ring maker and other makers live". The Ring (Jewellery) Maker is in the app now; its
+// door opens on exactly the five ruled jewellery services, and no others.
+test('the Ring Maker is in MAKERS and serves exactly the ruled jewellery services', () => {
+  const ring = MAKERS.find((m) => m.key === 'jewellery');
+  assert.equal(ring?.built, 'app');
+  assert.deepEqual([...JEWELLERY_KINDS], PLANNED_MAKER_SERVICES.jewellery);
+  for (const k of PLANNED_MAKER_SERVICES.jewellery) assert.ok(isJewelleryKind(k), `${k} opens the Ring Maker`);
+  for (const no of ['wedding_veil', 'wedding_garter', 'bridal_bags_clutches', 'custom_made_shoes', 'wedding_cake', null, undefined, '']) {
+    assert.ok(!isJewelleryKind(no as string | null), `${String(no)} does not open the Ring Maker`);
   }
 });
 

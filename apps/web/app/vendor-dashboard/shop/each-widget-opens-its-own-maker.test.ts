@@ -62,7 +62,7 @@ function doorsOf(key: string) {
 }
 
 const toolBody = makers.slice(makers.indexOf('function ToolBody('));
-const OVER_SHOP_KINDS = ['scanner', 'cake_tool', 'attire_tool', 'per_event', 'client_page'];
+const OVER_SHOP_KINDS = ['scanner', 'cake_tool', 'attire_tool', 'shoe_tool', 'per_event', 'client_page'];
 
 for (const tool of SPECIALIZED_TOOLS) {
   test(`${tool.title} (${tool.door.kind}) › Open lands on its own home, never back on the Toolkit`, () => {

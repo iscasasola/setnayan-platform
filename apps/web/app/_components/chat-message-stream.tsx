@@ -171,8 +171,8 @@ import { CHAT_READ_BROADCAST, countsAsUnreadFor, createReadDebouncer, latestRead
 import { markThreadRead } from '@/lib/chat-actions';
 import { isCoHostMessage, ownsBubble } from '@/lib/chat-bubble-owner';
 import { LIVE_LINE_REFRESH_MS, refreshesTheChat } from '@/lib/chat-live-refresh';
-import { answeredBookAsks, cakeDesignAt, formLineTitle, isCakeInvite, isGownDesign, isGownInvite, isGownLook, streamLineKind } from '@/lib/chat-card-lines';
-import { AskChangeDoor, CakeDesignCard, CakeInviteCard, DealSheet, GownDesignCard, GownInviteCard, GownLookCard, DroppedOfferCard, FormAnswerCard, InquiryCard, StreamLineCard, ToolShareCard } from './chat/cards/lazy-cards';
+import { answeredBookAsks, cakeDesignAt, formLineTitle, isCakeInvite, isGownDesign, isGownInvite, isGownLook, isShoeInvite, streamLineKind } from '@/lib/chat-card-lines';
+import { AskChangeDoor, CakeDesignCard, CakeInviteCard, DealSheet, GownDesignCard, GownInviteCard, GownLookCard, ShoeInviteCard, DroppedOfferCard, FormAnswerCard, InquiryCard, StreamLineCard, ToolShareCard } from './chat/cards/lazy-cards';
 import { approvedToolShares, toolShareFromLine } from '@/lib/chat-tool-share';
 import { StayForm } from '@/app/_components/stay-form';
 
@@ -2347,10 +2347,12 @@ export function ChatMessageStream({
           // it shared by QR, "From the shop" (C6), are each drawn as their card INSTEAD of a bubble.
           const gownInvite = m.sender_role === 'vendor' && isGownInvite(m.body);
           const gownLook = m.sender_role === 'vendor' && isGownLook(m.body);
+          // 👟 The shop's "Design your shoes with us" invite is drawn as its card INSTEAD of a bubble.
+          const shoeInvite = m.sender_role === 'vendor' && isShoeInvite(m.body);
           // 🧰 A tool the shop shared ("Share from your widgets") is drawn as its card INSTEAD of a bubble.
           const sharedTool = m.sender_role === 'vendor' ? toolShareFromLine(m.body) : null;
           const node = (() => {
-          if (cakeInvite || gownDesign || gownInvite || gownLook || sharedTool) return null;
+          if (cakeInvite || gownDesign || gownInvite || gownLook || shoeInvite || sharedTool) return null;
           // Proposal cards — a vendor-sent structured proposal lands in the
           // thread. Render the card (title · price · status + a Review/View
           // link to the existing /proposals page) instead of a plain bubble;
@@ -3324,6 +3326,16 @@ export function ChatMessageStream({
                     threadId={threadId}
                     messageId={m.message_id}
                     stamp={`${viewerRole === 'vendor' ? 'You' : counterpartyLabel} · shared by QR · ${formatChatTimestamp(m.created_at)}`}
+                  />
+                </li>
+              ) : null}
+              {shoeInvite ? (
+                <li data-shoe-invite-card="">
+                  <ShoeInviteCard
+                    threadId={threadId}
+                    viewer={viewerRole === 'vendor' ? 'vendor' : 'couple'}
+                    shopName={viewerRole === 'vendor' ? 'Your shop' : counterpartyLabel}
+                    stamp={`${viewerRole === 'vendor' ? 'You' : counterpartyLabel} · ${formatChatTimestamp(m.created_at)}`}
                   />
                 </li>
               ) : null}

@@ -28,6 +28,7 @@ import { SPECIALIZED_TOOLS, WIDGET_SHELVES, listedWidgets, specializedToolsFor, 
 import { MY_QR_WORDS, PROMOTE_QR_MODES, type PromoteQrMode } from './supplier-qr-codes';
 import { HUB_TOOLS_FALLBACK, HUB_TOOLS_SEED, nameKey } from './hub-tools';
 import { isCakeKind } from './cake-maker';
+import { isShoeKind } from './shoe-maker';
 import { isGownKind } from './gown-maker';
 import { MUSIC_TOOL_CATEGORIES, isMusicToolCategory } from './songs';
 import { fallbackSnapshot, type TaxonomySnapshot } from './taxonomy-snapshot';
@@ -249,7 +250,7 @@ export function qrWords(k: PromoteQrMode): { name: string; line: string } {
  * The paid tools. Song bank · Papic challenge · 3D plan: one-time each, owned forever (owner 23 Nov, specs 1aaedb5e).
  * The makers (`MAKER_STORE_TOOLS`): a month or a year at a time (owner 2026-12-01, e3d4af51). Every other tool is free.
  */
-export const PAID_STORE_TOOLS = ['cake_tool', 'attire_tool', 'song_bank', 'papic_challenge', 'plan_3d'] as const satisfies readonly SpecializedToolKey[];
+export const PAID_STORE_TOOLS = ['cake_tool', 'attire_tool', 'shoe_tool', 'song_bank', 'papic_challenge', 'plan_3d'] as const satisfies readonly SpecializedToolKey[];
 export type PaidStoreTool = (typeof PAID_STORE_TOOLS)[number];
 
 export function isPaidStoreTool(k: string): k is PaidStoreTool {
@@ -266,10 +267,10 @@ export function storeToolSku(k: PaidStoreTool): string {
 // is its old Toolkit SKU (`vendor_tool_<tool>`); its year SKU adds `_year`. Both prices are catalog rows, never typed.
 // A paid term is an order with an end (`orders.expires_at`, written by the database when the order is paid:
 // `orders_stamp_maker_term`, the plans' calendar month via `vendor_plan_term_end`). The SQL twin of this list is
-// `vendor_maker_sku_months`. The Shoe Maker joins when it is built (`lib/makers.ts` tool: null today).
+// `vendor_maker_sku_months`. The Shoe Maker joined on 21 Dec 2026 (owner: "make ring maker and other makers live").
 
 /** The makers sold in the Toolkit — paid by the month or the year, open only on Pro or Ultra. */
-export const MAKER_STORE_TOOLS = ['cake_tool', 'attire_tool'] as const satisfies readonly PaidStoreTool[];
+export const MAKER_STORE_TOOLS = ['cake_tool', 'attire_tool', 'shoe_tool'] as const satisfies readonly PaidStoreTool[];
 export type MakerStoreTool = (typeof MAKER_STORE_TOOLS)[number];
 
 export function isMakerStoreTool(k: string): k is MakerStoreTool {
@@ -412,6 +413,7 @@ export function toolTags(tool: SpecializedTool, overrides: HubOverrides = new Ma
   const fits = (category: string, tools: readonly string[]): boolean => {
     if (tool.key === 'cake_tool') return isCakeKind(kindOf(category));
     if (tool.key === 'attire_tool') return isGownKind(kindOf(category));
+    if (tool.key === 'shoe_tool') return isShoeKind(kindOf(category));
     if (tool.key === 'song_bank') return isMusicToolCategory([kindOf(category)]);
     return tool.hubKeys.some((k) => tools.includes(k));
   };
@@ -702,7 +704,7 @@ export const WIDGET_SHELF_WORD: Readonly<Record<WidgetShelf, string>> = { chat: 
  * The old `?tool=<key>#tools` looped (9 Dec 2026): Shop's `#tools` anchor (`OLD_SHOP_ANCHORS.tools`) lands back on the
  * Toolkit, and the five-tab Shop face no longer reads `?tool=`.
  */
-const OVER_SHOP_DOORS: readonly SpecializedTool['door']['kind'][] = ['scanner', 'cake_tool', 'attire_tool', 'per_event', 'client_page'];
+const OVER_SHOP_DOORS: readonly SpecializedTool['door']['kind'][] = ['scanner', 'cake_tool', 'attire_tool', 'shoe_tool', 'per_event', 'client_page'];
 const toolOfKey = (key: string | null | undefined) => (key ? SPECIALIZED_TOOLS.find((t) => t.key === key) : undefined);
 export const WIDGETS_OPEN_OVER_SHOP: readonly SpecializedToolKey[] = SPECIALIZED_TOOLS.filter((t) => OVER_SHOP_DOORS.includes(t.door.kind)).map((t) => t.key);
 export const opensOverShop = (key: string | null | undefined): key is SpecializedToolKey => !!key && WIDGETS_OPEN_OVER_SHOP.includes(key as SpecializedToolKey);
@@ -732,6 +734,9 @@ export function widgetPlaces(tool: SpecializedTool): WidgetPlace[] {
   }
   if (tool.door.kind === 'attire_tool') {
     return [{ key: 'chat', place: 'Chat', line: 'Your bride designs her gown from a card in your chat', href: vd.messages.index() }, { ...own, line: `${own.line}, where you set your price list` }];
+  }
+  if (tool.door.kind === 'shoe_tool') {
+    return [{ key: 'chat', place: 'Chat', line: 'Your client designs a pair from a card in your chat', href: vd.messages.index() }, { ...own, line: `${own.line}, where you set what you make` }];
   }
   if (tool.door.kind === 'scanner') {
     return [{ ...hub, line: 'On the day, the Scanner view counts each guest you serve' }, { ...own, line: `${own.line}, where you set how a scan counts` }];
@@ -809,6 +814,7 @@ export function toolServedByCards(
   const cardTiles = cards.map((k) => cardTileOf(k, tiles));
   if (tool.key === 'cake_tool') return cards.some((k, i) => isCakeKind(k) || isCakeKind(cardTiles[i]));
   if (tool.key === 'attire_tool') return cards.some((k) => isGownKind(k));
+  if (tool.key === 'shoe_tool') return cards.some((k) => isShoeKind(k));
   if (tool.key === 'song_bank') return cards.some((k, i) => MUSIC_TOOL_CATEGORIES.has(k) || (!!cardTiles[i] && MUSIC_TOOL_CATEGORIES.has(cardTiles[i]!)));
   if (tags.length === 0) return true;
   const tagTiles = tags.map((t) => seedTileOf(t.label, tiles));

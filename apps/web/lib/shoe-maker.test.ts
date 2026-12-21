@@ -186,24 +186,21 @@ test('7 · no money anywhere in the Shoe Maker', () => {
   assert.match(designer, /\{shopName\} quotes the price/, 'the designer says who prices the pair');
 });
 
-test('8 · in the app for an admin, on sale to nobody', () => {
+test('8 · in the app for an admin; the shop side is built and opens only for a shop that holds it', () => {
+  // Owner, 21 Dec 2026: "make ring maker and other makers live" (specs SHOE_MAKER_PLAN_2026-12-12 S3). The Toolkit tool,
+  // the chat's tiles and the invite card are built; a shop opens them only through the one maker door.
   const shoe = makerOf('shoe');
   assert.equal(shoe.built, 'app');
-  assert.equal(shoe.tool, null, 'the Shoe Maker went on sale: that is the owner’s switch (the stored price rows), not a code change alone');
   assert.equal(canOpenMaker({ setnayanAdmin: true }, shoe), true);
   assert.equal(canOpenMaker({ setnayanAdmin: false }, shoe), false);
-  assert.ok(!(PAID_STORE_TOOLS as readonly string[]).some((t) => /shoe/.test(t)), 'a shoe tool is in the Toolkit before the owner switched its price on');
+  assert.ok((PAID_STORE_TOOLS as readonly string[]).includes('shoe_tool'), 'the Shoe Maker is a Toolkit tool');
   assert.match(read('lib/makers.server.ts'), /if \(!maker\.tool\) return \{ status: 'ok', data: false \}/, 'a maker with nothing to buy is held by no shop');
-  assert.equal(MAKERS.filter((m) => m.built === 'app').length, 3);
+  assert.match(read('lib/shoe-maker.server.ts'), /readShopMakerOpen\(admin, vendorProfileId, 'shoe', eventId\)/, 'the shoe gate is the one maker door');
+  assert.equal(MAKERS.filter((m) => m.built === 'app').length >= 3, true);
   const surface = read('app/admin/studio/_surfaces/makers-surface.tsx');
   assert.match(surface, /shoe: ShoePreview/);
   assert.match(surface, /<ShoeDesigner shopName=\{MAKERS_PREVIEW_SHOP\} preview onClose=\{onClose\} onDone=\{onClose\} \/>/, 'the admin preview hands the designer no send');
   assert.match(surface, /lazy\(\(\) => import\('@\/app\/_components\/shoe-maker\/shoe-designer'\)/, 'the designer loads only when an admin opens it');
-  assert.match(surface, /m\.tool \? MAKERS_PREVIEW_LINE : MAKER_NOT_ON_SALE_LINE/, 'its row says it is not on sale');
-  // The chat draws no shoe tile yet: nothing outside the admin tab and the lab opens the designer.
-  for (const f of ['app/_components/chat-message-stream.tsx', 'app/_components/chat/cards/lazy-cards.tsx', 'app/vendor-dashboard/shop/_components/shop-makers.tsx']) {
-    assert.doesNotMatch(read(f), /shoe-maker|ShoeDesigner/, `${f} opens the Shoe Maker before it is on sale`);
-  }
 });
 
 test('9 · the designer: the cake frame, a checked design, an honest send', () => {

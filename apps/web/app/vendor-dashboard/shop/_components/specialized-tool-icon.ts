@@ -1,4 +1,4 @@
-import { CakeSlice, Camera, Shirt, ChefHat, ClipboardList, Eye, Gamepad2, HandHeart, LayoutGrid, ListChecks, ListMusic, Megaphone, Music, ScanLine, Shapes, Star, Timer, TriangleAlert, Users, type LucideIcon } from 'lucide-react';
+import { CakeSlice, Camera, Shirt, ChefHat, ClipboardList, Eye, Footprints, Gamepad2, HandHeart, LayoutGrid, ListChecks, ListMusic, Megaphone, Music, ScanLine, Shapes, Star, Timer, TriangleAlert, Users, type LucideIcon } from 'lucide-react';
 import type { SpecializedToolKey } from '@/lib/specialized-tools';
 
 /** Each Specialized tools tile's icon (kept out of `lib/specialized-tools.ts`, which stays free of UI imports). */
@@ -6,6 +6,7 @@ const ICONS: Readonly<Record<SpecializedToolKey, LucideIcon>> = {
   scanner: ScanLine,
   cake_tool: CakeSlice,
   attire_tool: Shirt,
+  shoe_tool: Footprints,
   song_bank: Music,
   song_desk: ListMusic,
   emcee_script: Megaphone,

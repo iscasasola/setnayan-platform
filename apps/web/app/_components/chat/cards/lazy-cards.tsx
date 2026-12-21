@@ -42,3 +42,5 @@ export const GownInviteCard = dynamic(() => import(/* webpackChunkName: "thread-
 export const CakeInviteCard = dynamic(() => import(/* webpackChunkName: "thread-parts" */ './cake-invite-card').then((m) => m.CakeInviteCard), { ssr: false, loading: wait });
 // 🧰 A supplier's "Share from your widgets" (DECISION_LOG 2026-11-23 dee66686) — the five tool cards, Open · Approve.
 export const ToolShareCard = dynamic(() => import(/* webpackChunkName: "thread-parts" */ './tool-share-card').then((m) => m.ToolShareCard), { ssr: false, loading: wait });
+// 👟 The shop's Shoe Maker invite (owner 21 Dec 2026, "make ring maker and other makers live").
+export const ShoeInviteCard = dynamic(() => import(/* webpackChunkName: "thread-parts" */ './shoe-invite-card').then((m) => m.ShoeInviteCard), { ssr: false, loading: wait });

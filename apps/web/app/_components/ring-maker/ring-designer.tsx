@@ -18,7 +18,7 @@
  * the server's gated `open`), and by Admin › Studio › Makers as a preview (Send off, nothing saved).
  */
 import dynamic from 'next/dynamic';
-import { useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useMemo, useRef, useState } from 'react';
 import { RiseScreen, useRiseClose } from '@/app/_components/rise/rise-screen';
 import { AlertCircle, ArrowLeft, ArrowRight, Check, Gem, RotateCcw, Send, Sparkles, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
@@ -44,7 +44,6 @@ import {
   RING_ROWS,
   RING_SETTINGS,
   RING_SHAPES,
-  RING_SIZE_MM,
   RING_SIZE_WAYS,
   RING_STONE_MM,
   RING_TIPS,
@@ -73,7 +72,11 @@ import type { RingHandFits, RingLook } from '@/lib/ring-3d/types';
 import type { RingFigureHandle } from './ring-figure-3d';
 import base from '../cake-maker/cake-designer.module.css';
 import css from './ring-designer.module.css';
+import { MeasuredSize, Range, Sec } from './ring-parts';
 
+// The two size screens (plan §6, R4) load only when opened.
+const SizerSize = lazy(() => import('./ring-size-screens').then((m) => ({ default: m.SizerSize })));
+const WornSize = lazy(() => import('./ring-size-screens').then((m) => ({ default: m.WornSize })));
 const RingFigure3D = dynamic(() => import('./ring-figure-3d'), { ssr: false, loading: () => null });
 
 type Step = 'set' | 'piece' | 'metal' | 'fit' | 'engrave' | 'size' | 'check' | 'send';
@@ -84,7 +87,7 @@ const TWO_TONE_SWATCH = `linear-gradient(90deg,${RING_METALS.find((m) => m.id ==
 
 export type RingSendResult = { ok: true } | { ok: false; message: string };
 type SendState = { s: 'idle' } | { s: 'sending' } | { s: 'sent' } | { s: 'failed'; message: string };
-type SizeMode = 'menu' | 'measured';
+type SizeMode = 'menu' | 'measured' | 'sizer' | 'worn';
 
 export type RingDesignerProps = {
   /** The jeweller the ring is designed with. */
@@ -478,7 +481,7 @@ function Designer({ shopName, onClose, offer: offerProp, sizeScale = null, send,
                   <>
                     <Sec title="How do you want to find the size?">
                       <div className={base.pills} role="radiogroup" aria-label="How to find the size">
-                        {RING_SIZE_WAYS.filter((x) => x.id === 'measured' || x.id === 'unsure').map((x) => (
+                        {RING_SIZE_WAYS.map((x) => (
                           <button
                             key={x.id}
                             type="button"
@@ -487,7 +490,7 @@ function Designer({ shopName, onClose, offer: offerProp, sizeScale = null, send,
                             className={base.pill}
                             onClick={() => {
                               if (x.id === 'unsure') setWho(sizeHand, { how: 'unsure', size: null });
-                              else setSizeMode('measured');
+                              else setSizeMode(x.id);
                             }}
                           >
                             <b>{x.label}</b>
@@ -511,7 +514,7 @@ function Designer({ shopName, onClose, offer: offerProp, sizeScale = null, send,
                       </div>
                     </Sec>
                   </>
-                ) : (
+                ) : sizeMode === 'measured' ? (
                   <MeasuredSize
                     start={size(sizeHand).size ?? RING_DRAWN_MM[sizeHand]}
                     onUse={(mm) => {
@@ -520,6 +523,23 @@ function Designer({ shopName, onClose, offer: offerProp, sizeScale = null, send,
                     }}
                     onBack={() => setSizeMode('menu')}
                   />
+                ) : (
+                  <Suspense fallback={<div className="skeleton h-40" aria-busy="true" />}>
+                    {(() => {
+                      const way = sizeMode;
+                      const Screen = way === 'sizer' ? SizerSize : WornSize;
+                      return (
+                        <Screen
+                          start={size(sizeHand).size ?? RING_DRAWN_MM[sizeHand]}
+                          onUse={(mm: number) => {
+                            setWho(sizeHand, { how: way, size: mm });
+                            setSizeMode('menu');
+                          }}
+                          onBack={() => setSizeMode('menu')}
+                        />
+                      );
+                    })()}
+                  </Suspense>
                 )}
               </>
             ) : null}
@@ -762,40 +782,6 @@ function FitStep({
   );
 }
 
-function MeasuredSize({ start, onUse, onBack }: { start: number; onUse: (mm: number) => void; onBack: () => void }) {
-  const [mm, setMm] = useState(start);
-  const clamp = (v: number) => Math.round(Math.min(RING_SIZE_MM.max, Math.max(RING_SIZE_MM.min, v)) * 10) / 10;
-  return (
-    <Sec title="Your jeweller measured it">
-      <div className={css.row}>
-        <label className={base.sub} htmlFor="ring-circ">
-          Round the inside (mm)
-        </label>
-        <input id="ring-circ" className={css.num} type="number" inputMode="decimal" min={RING_SIZE_MM.min} max={RING_SIZE_MM.max} step={0.1} value={f1(mm)} onChange={(e) => setMm(Number(e.target.value) || start)} />
-      </div>
-      <div className={css.row}>
-        <label className={base.sub} htmlFor="ring-dia">
-          or across the inside (mm)
-        </label>
-        <input
-          id="ring-dia"
-          className={css.num}
-          type="number"
-          inputMode="decimal"
-          min={f1(RING_SIZE_MM.min / Math.PI)}
-          max={f1(RING_SIZE_MM.max / Math.PI)}
-          step={0.1}
-          value={f1(mm / Math.PI)}
-          onChange={(e) => setMm((Number(e.target.value) || start / Math.PI) * Math.PI)}
-        />
-      </div>
-      <div className={css.row}>
-        <ActionButton tone="brand" main icon={Check} label="Use this size" onClick={() => onUse(clamp(mm))} data-ring-size-use="" />
-        <ActionButton tone="neutral" icon={ArrowLeft} label="Back" onClick={onBack} />
-      </div>
-    </Sec>
-  );
-}
 
 function CheckLines({ checks }: { checks: { blocks: string[]; warns: string[]; oks: string[] } }) {
   const cap = (t: string) => t[0]!.toUpperCase() + t.slice(1);
@@ -823,16 +809,6 @@ function CheckLines({ checks }: { checks: { blocks: string[]; warns: string[]; o
   );
 }
 
-function Sec({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
-  return (
-    <section className={base.sec}>
-      <h3 className={base.lab}>
-        {title} {hint ? <span className={base.hint}>{hint}</span> : null}
-      </h3>
-      {children}
-    </section>
-  );
-}
 
 function Row({ label, words }: { label: string; words: string }) {
   return (
@@ -843,15 +819,6 @@ function Row({ label, words }: { label: string; words: string }) {
   );
 }
 
-function Range({ id, label, value, min, max, step, out, onChange }: { id: string; label: string; value: number; min: number; max: number; step: number; out: string; onChange: (v: number) => void }) {
-  return (
-    <div className={css.range}>
-      <label htmlFor={id}>{label}</label>
-      <output htmlFor={id}>{out}</output>
-      <input id={id} type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} />
-    </div>
-  );
-}
 
 function Pills<T extends string, X extends { id: T; label: string }>({ label, list, value, onPick }: { label: string; list: readonly X[]; value: T; onPick: (id: T) => void }) {
   return (

@@ -15,8 +15,8 @@
  *
  * A replaced design says so. A failed read says so with Try again; it is never shown as an empty design.
  */
-import { useCallback, useEffect, useState } from 'react';
-import { AlertCircle, FileText, Gem, MessageCircle, RotateCw } from 'lucide-react';
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
+import { AlertCircle, FileText, Gem, MessageCircle, Printer, RotateCw } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { ringAction } from '@/app/_components/ring-maker/ring-call';
 import type { RingDesignRead } from '@/app/_components/ring-maker/ring-actions';
@@ -25,6 +25,9 @@ import { RING_CARD_WORDS as W, ringQuotePrefill } from '@/lib/ring-maker';
 import { MakeQuoteCard } from './make-quote-card';
 import css from './cake-design-card.module.css';
 
+// The build sheet (plan §7, R4) — the page engine and pdf-lib load only when it opens.
+const RingPages = lazy(() => import('@/app/_components/ring-maker/ring-pages').then((m) => ({ default: m.RingPages })));
+
 type ReadState = { at: 'loading' } | { at: 'failed' } | { at: 'ok'; data: RingDesignRead };
 
 export function RingDesignCard({
@@ -32,6 +35,7 @@ export function RingDesignCard({
   messageId,
   eventDate = null,
   stamp = null,
+  who = 'Client',
   seed,
 }: {
   threadId: string;
@@ -39,12 +43,15 @@ export function RingDesignCard({
   eventDate?: string | null;
   /** "You · sent from the Ring Maker · 10:24" under the card. */
   stamp?: string | null;
+  /** The jeweller's sheet names the order by the chat's own name for the client. */
+  who?: string;
   /** Labs only: a design to draw without a read (or 'failed' to draw the refused read). */
   seed?: RingDesignRead | 'failed';
 }) {
   const [read, setRead] = useState<ReadState>(seed === 'failed' ? { at: 'failed' } : seed ? { at: 'ok', data: seed } : { at: 'loading' });
   const [quoting, setQuoting] = useState(false);
   const [reopen, setReopen] = useState(false);
+  const [sheet, setSheet] = useState(false);
   const load = useCallback(() => {
     setRead({ at: 'loading' });
     void ringAction({ op: 'design', threadId, messageId })
@@ -118,6 +125,7 @@ export function RingDesignCard({
       {!couple && !replaced && quote ? (
         <div className={css.ra}>
           <ActionButton tone="brand" main icon={FileText} label="Make a quote" onClick={() => setQuoting(true)} data-ring-quote="" />
+          <ActionButton tone="neutral" icon={Printer} label={W.sheet} onClick={() => setSheet(true)} data-ring-sheet="" />
           <ActionButton
             tone="neutral"
             icon={MessageCircle}
@@ -129,6 +137,14 @@ export function RingDesignCard({
             }}
           />
         </div>
+      ) : null}
+      {sheet && quote ? (
+        <Suspense fallback={null}>
+          <RingPages
+            what={{ kind: 'sheet', sheet: { title: design.title, who, quote: { pieces: quote.pieces, order: quote.order, engraving: quote.engraving, resize: quote.resize, houseRules: quote.houseRules, metalDates: quote.metalDates }, hands: config.pieces.map((p) => p.w) } }}
+            onClose={() => setSheet(false)}
+          />
+        </Suspense>
       ) : null}
       {stamp ? <p className={css.meta}>{stamp}</p> : null}
     </section>

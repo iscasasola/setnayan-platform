@@ -17,7 +17,6 @@
 import { useEffect, useState } from 'react';
 import { Printer, RotateCw, Share } from 'lucide-react';
 import { saveFileToDevice } from '@/lib/save-to-device';
-import { isTouchPrint, printInPlace } from '@/lib/print-in-place';
 import { ActionButton } from '@/components/action-button';
 import { RiseScreen } from '@/app/_components/rise/rise-screen';
 import { useToast } from '@/app/_components/toast/toast-provider';
@@ -29,6 +28,37 @@ import { gownPagesDiagramWarning, gownPagesSummary } from '@/lib/gown-pattern/wo
 type Built = { s: 'building' } | { s: 'failed' } | { s: 'ok'; book: GownPatternBook; svgs: string[]; plot: string; paperName: string; pdf: File | null };
 
 const fileName = (who: string, paper: GownPaper) => `${who.replace(/[^\w-]+/g, '-').slice(0, 30) || 'pattern'}-${paper}`;
+export const isTouch = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+
+/** Prints the PDF from a hidden frame on this page: no new tab, no new page (the house rule for every print). */
+export function printInPlace(file: File): boolean {
+  try {
+    const url = URL.createObjectURL(file);
+    const frame = document.createElement('iframe');
+    frame.style.position = 'fixed';
+    frame.style.width = '0';
+    frame.style.height = '0';
+    frame.style.border = '0';
+    frame.setAttribute('aria-hidden', 'true');
+    frame.src = url;
+    frame.onload = () => {
+      try {
+        frame.contentWindow?.focus();
+        frame.contentWindow?.print();
+      } catch {
+        /* the save path below is the fallback the caller offers */
+      }
+      setTimeout(() => {
+        frame.remove();
+        URL.revokeObjectURL(url);
+      }, 10 * 60_000);
+    };
+    document.body.appendChild(frame);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export function GownPatternPages({ pieces, sa, net, paper, who, onClose }: { pieces: readonly GownBlockPiece[]; sa: GownSeamAllow; net: boolean; paper: GownPaper; who: string; onClose: () => void }) {
   const toast = useToast();
@@ -66,7 +96,7 @@ export function GownPatternPages({ pieces, sa, net, paper, who, onClose }: { pie
   // On a computer Print prints right here; on a phone the share sheet holds Print, Save to Files and the printer apps.
   const print = () => {
     if (!ready) return;
-    if (isTouchPrint() || !printInPlace(ready)) void hand(ready);
+    if (isTouch() || !printInPlace(ready)) void hand(ready);
   };
   const keep = () => ready && void hand(ready);
   const plotter = () => built.s === 'ok' && void hand(new File([built.plot], `${fileName(who, paper)}-plotter.svg`, { type: 'image/svg+xml' }));

@@ -10,10 +10,14 @@
  * sole) · Size (PH, US or EU on a small guide chart, and the width) · Notes (anything else, and the design in words).
  * Wearer and type decide what can be picked next (`fitShoeConfig`), so a design is always a real shoe.
  *
- * 🛡 TODAY IT OPENS FOR A SETNAYAN ADMIN ONLY (Admin › Studio › Makers) and in the lab. It is not on sale and no shop
- * holds it (`lib/makers.ts`: `tool: null`). So, like the Gown Maker's admin preview, it opens WITHOUT `send` and its
- * last button is Done; nothing is sent or saved. `send` is the door the chat's Send takes when the maker goes on sale.
- * A design that did not go across says so and offers Send again. It is never shown as sent.
+ * 🛡 Admin › Studio › Makers opens it WITHOUT `send` (like the Gown Maker's admin preview): the last button is Done and
+ * nothing is sent or saved. In a chat with a shop that holds the Shoe Maker (owner, 21 Dec 2026: *"make ring maker and
+ * other makers live"*) it opens from `shoe-chat-maker.tsx`. A design that did not go across says so and offers Send
+ * again. It is never shown as sent.
+ *
+ * 🏷 The ONE maker branding (lib/maker-brand.ts, owner 2 Dec: *"including cake and shoe maker"*): the corner mark sits
+ * bottom-left of the drawing — the shop's logo, or the Setnayan line. The shoe is a flat drawing, not a 3D stage, so it
+ * has no floor to print on; the corner mark is its whole branding.
  *
  * 💰 No price is shown or invented: the shop quotes a pair.
  */
@@ -45,6 +49,7 @@ import {
 } from '@/lib/shoe-config';
 import { SHOE_SIZE_GUIDE_LINE, shoeDesignRows, shoeDesignTitle } from '@/lib/shoe-maker';
 import base from '../cake-maker/cake-designer.module.css';
+import { MakerCornerMark } from '@/app/_components/plan3d/kit/maker-brand';
 import { ShoeFigure } from './shoe-figure';
 import css from './shoe-designer.module.css';
 
@@ -69,6 +74,8 @@ export type ShoeDesignerProps = {
   moodColours?: readonly { hex: string; name: string }[];
   /** 🛡 Admin › Studio › Makers: a Setnayan admin opens the maker on a sample shop. Nothing is sent or saved. */
   preview?: boolean;
+  /** The shop's own logo for the corner mark (signed by the server); null = the Setnayan line alone. */
+  logoUrl?: string | null;
 };
 
 export function ShoeDesigner(props: ShoeDesignerProps) {
@@ -90,7 +97,7 @@ export function ShoeDesigner(props: ShoeDesignerProps) {
   );
 }
 
-function Designer({ shopName, onClose, send, start = null, moodColours = [], preview = false, onFinished }: ShoeDesignerProps & { onFinished: (config: ShoeConfig) => void }) {
+function Designer({ shopName, onClose, send, start = null, moodColours = [], preview = false, logoUrl = null, onFinished }: ShoeDesignerProps & { onFinished: (config: ShoeConfig) => void }) {
   const close = useRiseClose() ?? onClose;
   const figureId = useId().replace(/[^a-zA-Z0-9]/g, '');
   const [config, setConfig] = useState<ShoeConfig>(() => (start ? fitShoeConfig(start) : startingShoeConfig()));
@@ -162,6 +169,7 @@ function Designer({ shopName, onClose, send, start = null, moodColours = [], pre
           <div className={base.stageCol}>
             <div className={`${base.stage} ${css.stageBox}`}>
               <ShoeFigure spec={spec} title={`Your shoes: ${shoeDesignTitle(config)}`} idBase={`shoe${figureId}`} />
+              <MakerCornerMark logoUrl={logoUrl} shopName={shopName} maker="shoe" />
             </div>
             <p className={base.cap}>{shoeDesignTitle(config)}</p>
           </div>

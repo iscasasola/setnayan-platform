@@ -297,6 +297,16 @@ export function isGownLook(body: string | null | undefined): boolean {
   return (body ?? '').startsWith(GOWN_LOOK_HEAD_WORDS);
 }
 
+// ── 👟 The Shoe Maker (owner 21 Dec 2026, "make ring maker and other makers live") ─────────────────────────────────
+
+/** The shop's "Ask for a shoe design" invite — the SAME words as `SHOE_INVITE_BODY` (lib/shoe-maker.ts, pinned). */
+export const SHOE_INVITE_WORDS = '👟 Design your shoes with us';
+
+/** Is this message the shop's Shoe Maker invite? (Its card: "Design your shoes with us" · Design your shoes.) */
+export function isShoeInvite(body: string | null | undefined): boolean {
+  return (body ?? '').startsWith(SHOE_INVITE_WORDS);
+}
+
 /**
  * Where a message's cake design block starts (the index of its head line), or -1 when the message carries none. The
  * words before it are the couple's own lead-in, which stays a bubble; the block itself is drawn as the design card.

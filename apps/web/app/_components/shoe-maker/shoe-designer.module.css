@@ -143,9 +143,15 @@
 
 /* the stage: the drawing sits in the middle, never stretched */
 .stageBox {
+  /* the maker's corner mark sits bottom-left inside it (lib/maker-brand.ts) */
+  position: relative;
   display: grid;
   place-items: center;
   padding: 0 12px;
+}
+/* the Cake Maker's `.stage > *` fills the stage; the corner mark keeps its own height, at the bottom-left */
+.stageBox > [data-maker-brand-mark] {
+  height: auto;
 }
 
 /* the size chart: a small table that scrolls sideways before it ever squeezes */

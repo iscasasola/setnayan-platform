@@ -41,6 +41,7 @@
 import { revalidatePath } from 'next/cache';
 import { runCakeAction, type CakeActionInput, type CakeActionResult } from '@/app/_components/cake-maker/cake-actions';
 import { runGownAction, type GownActionInput, type GownActionResult } from '@/app/_components/gown-maker/gown-actions';
+import { runShoeAction, type ShoeActionInput, type ShoeActionResult } from '@/app/_components/shoe-maker/shoe-actions';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
@@ -76,15 +77,19 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
  * and shop / thread checks, exactly as when it was its own action. The client door is `cake-maker/cake-call.ts`.
  * 👗 `{ op: 'gown_tool', input }` — the Attire Maker (gown maker port step B3, 2026-11-27), the same way and for the
  * same reason: zero new actions. `runGownAction` does its own checks. The client door is `gown-maker/gown-call.ts`.
+ * 👟 `{ op: 'shoe_tool', input }` — the Shoe Maker (owner 21 Dec 2026), the same way: `runShoeAction` does its own
+ * checks. The client door is `shoe-maker/shoe-call.ts`.
  */
 export async function supplierScan(
-  req: SupplierScanRequest | { op: 'cake_tool'; input: CakeActionInput } | { op: 'gown_tool'; input: GownActionInput },
-): Promise<SupplierScanReply | { op: 'cake_tool'; result: CakeActionResult } | { op: 'gown_tool'; result: GownActionResult }> {
+  req: SupplierScanRequest | { op: 'cake_tool'; input: CakeActionInput } | { op: 'gown_tool'; input: GownActionInput } | { op: 'shoe_tool'; input: ShoeActionInput },
+): Promise<SupplierScanReply | { op: 'cake_tool'; result: CakeActionResult } | { op: 'gown_tool'; result: GownActionResult } | { op: 'shoe_tool'; result: ShoeActionResult }> {
   switch (req.op) {
     case 'cake_tool':
       return { op: 'cake_tool', result: await runCakeAction(req.input) };
     case 'gown_tool':
       return { op: 'gown_tool', result: await runGownAction(req.input) };
+    case 'shoe_tool':
+      return { op: 'shoe_tool', result: await runShoeAction(req.input) };
     case 'set_scanner':
       return { op: 'set_scanner', result: await setServiceScanner(req.coverageId, req.choice) };
     case 'set_stub_line':

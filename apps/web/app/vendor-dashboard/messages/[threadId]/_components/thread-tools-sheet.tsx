@@ -9,6 +9,7 @@ import {
   ArrowLeft,
   BadgeCheck,
   CakeSlice,
+  Footprints,
   Camera,
   ChevronRight,
   ImageIcon,
@@ -52,6 +53,7 @@ import { useIsDesktop } from '@/lib/use-responsive';
 import { pickedPageLabel } from '@/app/vendor-dashboard/clients/[eventId]/_components/picked-client-menu';
 import { CAKE_TILE_LINES, CAKE_TILE_WORDS, CakeDesignerFromPlus, askForCakeDesign, useCakeTile } from '@/app/_components/cake-maker/cake-plus';
 import { GOWN_TILE_LINES, GOWN_TILE_WORDS, GownMakerFromChat, askForGownDesign, useGownTile } from '@/app/_components/gown-maker/gown-plus';
+import { SHOE_TILE_LINES, SHOE_TILE_WORDS, ShoeMakerFromChat, askForShoeDesign, useShoeTile } from '@/app/_components/shoe-maker/shoe-plus';
 import { SHEET_LABEL } from '@/app/_components/sheet-groups';
 
 /**
@@ -241,6 +243,10 @@ export function ToolsSheetButton({
   const gownOn = useGownTile(cake ? threadId : undefined, cake ?? 'couple');
   const [gownOpen, setGownOpen] = useState(false);
   const [gownAsk, setGownAsk] = useState<{ s: 'idle' | 'sending' } | { s: 'failed'; message: string }>({ s: 'idle' });
+  // 👟 The Shoe Maker's pair (owner 21 Dec 2026, "make ring maker and other makers live"): the same side, its own switch.
+  const shoeOn = useShoeTile(cake ? threadId : undefined, cake ?? 'couple');
+  const [shoeOpen, setShoeOpen] = useState(false);
+  const [shoeAsk, setShoeAsk] = useState<{ s: 'idle' | 'sending' } | { s: 'failed'; message: string }>({ s: 'idle' });
   // The supplier's second level (For your service) and the invite's own state.
   const [level, setLevel] = useState<'top' | 'service' | 'tools'>('top');
   const [ask, setAsk] = useState<{ s: 'idle' | 'sending' } | { s: 'failed'; message: string }>({ s: 'idle' });
@@ -505,11 +511,43 @@ export function ToolsSheetButton({
     if (at < 0) items.push(tile);
     else items.splice(at, 0, tile);
   }
-  if ((cakeOn || gownOn) && threadId && cake === 'vendor') {
+  const shoeLead = (
+    <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[color:var(--m-paper)] text-sn-accent">
+      <Footprints className="h-[17px] w-[17px]" strokeWidth={1.75} />
+    </span>
+  );
+  if (shoeOn && threadId && cake === 'couple') {
+    // 👟 Full width, at the end of Ask (the Cake and Gown tiles' place).
+    const at = endOfAsk();
+    const tile = (
+      <li key="shoe-design" data-thread-tool-row="shoe-design" data-shoe-plus="couple" className="col-span-2">
+        <button
+          type="button"
+          title={SHOE_TILE_LINES.couple}
+          className={`sn-press ${tileClass}`}
+          onClick={() => {
+            const holds = open && Boolean(layerHolder(window.history.state));
+            close();
+            // After the sheet's own history step has gone (CHAT-20), so the maker's layer stays open.
+            afterSheetStepsBack(() => setShoeOpen(true), holds);
+          }}
+        >
+          {shoeLead}
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sn-base font-bold leading-tight text-ink">{SHOE_TILE_WORDS.couple}</span>
+            <span className="mt-0.5 block truncate text-sn-md leading-tight text-[color:var(--m-slate-2)]">{SHOE_TILE_LINES.couple}</span>
+          </span>
+        </button>
+      </li>
+    );
+    if (at < 0) items.push(tile);
+    else items.splice(at, 0, tile);
+  }
+  if ((cakeOn || gownOn || shoeOn) && threadId && cake === 'vendor') {
     items.push(
       <li key="for-your-service" data-thread-tool-row="for-your-service" data-cake-plus="service">
         <button type="button" title="Asks only your shop can make" className={`sn-press ${tileClass}`} onClick={() => setLevel('service')}>
-          {cakeOn ? cakeLead : gownLead}
+          {cakeOn ? cakeLead : gownOn ? gownLead : shoeLead}
           <span className="min-w-0 flex-1 text-sn-base font-bold leading-tight text-ink">For your service</span>
           <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-[color:var(--m-slate-2)]" strokeWidth={1.9} />
         </button>
@@ -518,7 +556,7 @@ export function ToolsSheetButton({
   }
   // 🎂 For your service — the supplier's second level: Ask for a cake design posts the invite card.
   const serviceLevel =
-    (cakeOn || gownOn) && threadId && cake === 'vendor' ? (
+    (cakeOn || gownOn || shoeOn) && threadId && cake === 'vendor' ? (
       <div data-plus-level="service">
         <button type="button" onClick={() => setLevel('top')} className="sn-press -ml-1 mb-2 inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-[14px] font-semibold text-ink">
           <ArrowLeft aria-hidden className="h-4 w-4" strokeWidth={2} />
@@ -588,7 +626,44 @@ export function ToolsSheetButton({
               </button>
             </li>
           ) : null}
+          {shoeOn ? (
+            // 👟 Posts the shop's invite card through op:'invite'; a refusal says why, the tile kept to try again.
+            <li data-thread-tool-row="shoe-ask" data-shoe-plus="vendor" className="col-span-2">
+              <button
+                type="button"
+                aria-busy={shoeAsk.s === 'sending' || undefined}
+                title={SHOE_TILE_LINES.vendor}
+                className={`sn-press ${tileClass}`}
+                onClick={async () => {
+                  if (shoeAsk.s === 'sending') return;
+                  setShoeAsk({ s: 'sending' });
+                  const failed = await askForShoeDesign(threadId);
+                  if (failed) {
+                    setShoeAsk({ s: 'failed', message: failed });
+                    return;
+                  }
+                  setShoeAsk({ s: 'idle' });
+                  close();
+                  // one-render: keep (no-revalidate) — the shoe op revalidates nothing; the posted invite card must appear.
+                  router.refresh();
+                }}
+              >
+                {shoeLead}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sn-base font-bold leading-tight text-ink">{SHOE_TILE_WORDS.vendor}</span>
+                  <span className="mt-0.5 block truncate text-sn-md leading-tight text-[color:var(--m-slate-2)]">
+                    {shoeAsk.s === 'sending' ? 'Sending…' : SHOE_TILE_LINES.vendor}
+                  </span>
+                </span>
+              </button>
+            </li>
+          ) : null}
         </ul>
+        {shoeAsk.s === 'failed' ? (
+          <p role="alert" className="mt-2 text-sn-md text-danger-700" data-shoe-ask-failed="">
+            {shoeAsk.message}
+          </p>
+        ) : null}
         {gownAsk.s === 'failed' ? (
           <p role="alert" className="mt-2 text-sn-md text-danger-700" data-gown-ask-failed="">
             {gownAsk.message}
@@ -746,6 +821,7 @@ export function ToolsSheetButton({
       {mounted && pickerOpen && plus.tilesSlot ? createPortal(tiles, plus.tilesSlot) : null}
       {cakeOpen && threadId ? <CakeDesignerFromPlus threadId={threadId} onClose={() => setCakeOpen(false)} /> : null}
       {gownOpen && threadId ? <GownMakerFromChat threadId={threadId} onClose={() => setGownOpen(false)} /> : null}
+      {shoeOpen && threadId ? <ShoeMakerFromChat threadId={threadId} onClose={() => setShoeOpen(false)} /> : null}
     </>
   );
 }

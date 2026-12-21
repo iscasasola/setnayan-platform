@@ -62,6 +62,16 @@ export const WIDGET_GUIDES: Record<SpecializedToolKey, WidgetGuide> = {
       step('Save', 'Tap Save. Brides see your estimate, never your costs.'),
     ],
   },
+  // ToolBody shoe_tool · shoe-maker-panel.tsx · shoe-plus.tsx · shoe-invite-card.tsx
+  shoe_tool: {
+    key: 'shoe_tool',
+    title: 'Shoe Maker',
+    steps: [
+      step('Open your Shoe Maker', 'Tap Shoe Maker in Your widgets. It is for custom-made shoes.'),
+      step('Let clients design in your chat', 'Clients find Design shoes under ＋ in your chat. You can also send Ask for a shoe design from ＋ in the chat.'),
+      step('Quote from their design', 'Their pair arrives as a card in the chat. Tap Make a quote and price it yourself.'),
+    ],
+  },
   // repertoire-view.tsx · repertoire-tools.tsx · app/v/[slug] performance_url · isMusicVendor
   song_bank: {
     key: 'song_bank',

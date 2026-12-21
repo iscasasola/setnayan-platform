@@ -2,8 +2,10 @@
  * 👟 THE SHOE MAKER — the design's words (the sister of `lib/cake-maker.ts`, without the money).
  *
  * Owner, 20 Dec 2026: *"gown, cake, shoemaker, ring maker, bag maker"*. The designer is in the app and opens for a
- * Setnayan admin in Admin › Studio › Makers (`lib/makers.ts`). It is NOT on sale: `MAKERS` keeps `tool: null`, so no
- * shop holds it, until the owner switches the stored price on (specs SHOE_MAKER_PLAN_2026-12-12 §8).
+ * Setnayan admin in Admin › Studio › Makers (`lib/makers.ts`). Owner, 21 Dec 2026: *"make ring maker and other makers
+ * live"* — the shop side follows the Cake and Gown Makers (specs SHOE_MAKER_PLAN_2026-12-12 S3–S6): the Toolkit tool
+ * `shoe_tool`, the `custom_made_shoes` gate (`SHOE_KINDS`), the chat's ＋ tiles and the invite card. A shop opens it
+ * only once it holds it (`readShopMakerOpen`).
  *
  *   · `shoeDesignRows` — the design as label and words, the rows every place that shows a pair reads.
  *   · `shoeDesignLines` — the same rows as plain lines.
@@ -27,6 +29,26 @@ import {
   type ShoeSizeRow,
   type ShoeSizeSystem,
 } from '@/lib/shoe-config';
+
+/**
+ * 👟 THE SERVICES THE SHOE MAKER IS FOR — owner 2026-12-01, specs DECISION_LOG "WHICH SUPPLIER SERVICES EACH MAKER IS
+ * FOR": `custom_made_shoes` (not rental, not repair). The ONE source, as `CAKE_KINDS` and `GOWN_KINDS` are for theirs:
+ * the Toolkit's card gate, "suggested for you" and the chat's ＋ tile all read `isShoeKind`.
+ */
+export const SHOE_KINDS: ReadonlySet<string> = new Set(['custom_made_shoes']);
+export function isShoeKind(kind: string | null | undefined): boolean {
+  return typeof kind === 'string' && SHOE_KINDS.has(kind);
+}
+
+// ── The chat's words (the invite card reads these) ──────────────────────────────────────────────────────────────
+/** The shop's invite — the SAME words as `SHOE_INVITE_WORDS` (lib/chat-card-lines.ts, pinned by test). */
+export const SHOE_INVITE_BODY = '👟 Design your shoes with us. Pick the type, heel, toe and material, then your size. We’ll quote from your design.';
+/** The two ＋ tiles: the couple's door into the designer, and the shop's invite. */
+export const SHOE_TILE_WORDS = { couple: 'Design shoes', vendor: 'Ask for a shoe design' } as const;
+export const SHOE_TILE_LINES = {
+  couple: 'Type, heel, material, size · send it to the shop',
+  vendor: 'They design a pair in your Shoe Maker · it lands here',
+} as const;
 
 const labelOf = (list: readonly { id: string; label: string }[], id: string) => list.find((x) => x.id === id)?.label ?? id;
 export const wearerLabel = (id: string) => labelOf(SHOE_WEARERS, id);

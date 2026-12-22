@@ -47,6 +47,12 @@
   flex-wrap: wrap;
   justify-content: flex-end;
 }
+/* the Cake Maker's `.stage > *` fills the stage (every child 100% tall): the view chips and the corner mark keep their
+   own height, or the chips stand as tall pillars over the piece and the mark as a white column (walkthrough 22 Dec 2026) */
+.stageBox > .views,
+.stageBox > [data-maker-brand-mark] {
+  height: auto;
+}
 .views button {
   min-height: 36px;
   padding: 4px 12px;

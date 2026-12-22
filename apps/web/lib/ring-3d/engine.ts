@@ -37,7 +37,7 @@ const SETTINGS = { prong: 'Prongs', bezel: 'Bezel', halo: 'Halo', cathedral: 'Ca
 const PROFILES = { flat: 'Flat', comfort: 'Comfort-fit', dshape: 'D-shape', knife: 'Knife-edge' };
 const ROWS = { none: 'None', pave: 'Pavé', channel: 'Channel', half: 'Half-eternity', full: 'Eternity' };
 const HEIGHTS = { low: .3, medium: 1.5, high: 2.7 }, HEIGHT_N = { low: 'Low', medium: 'Medium', high: 'High' };
-const METALS = { yellow: { n: 'Yellow gold', c: '#e6bd68', f0: [1, .67, .24] }, white: { n: 'White gold', c: '#e4e3df', f0: [.6, .615, .63] }, rose: { n: 'Rose gold', c: '#e2a78f', f0: [.93, .57, .47] }, two: { n: 'Two-tone', c: '#e6bd68', f0: [1, .67, .24] } };   /* f0: how much of each colour the polished alloy reflects (18k yellow, rhodium-plated white, 18k rose), linear */
+const METALS = { yellow: { n: 'Yellow gold', c: '#e6bd68', f0: [1, .67, .24] }, white: { n: 'White gold', c: '#e4e3df', f0: [.77, .775, .785] }, rose: { n: 'Rose gold', c: '#e2a78f', f0: [.93, .57, .47] }, two: { n: 'Two-tone', c: '#e6bd68', f0: [1, .67, .24] } };   /* f0: how much of each colour the polished alloy reflects (18k yellow, rhodium-plated white, 18k rose), linear. White gold is rhodium-plated: it reflects about three quarters of the light, evenly (at .6 it read gunmetal — R4 review). */
 const FINISHES = { polished: 'Polished', brushed: 'Brushed', hammered: 'Hammered', milgrain: 'Milgrain edge' };
 const GEMS = { diamond: { n: 'Diamond', c: '#ffffff' }, sapphire: { n: 'Sapphire', c: '#3d63d8' }, emerald: { n: 'Emerald', c: '#2fae72' }, ruby: { n: 'Ruby', c: '#e0364f' } };
 const TONES = ['#f6dcc8', '#edc7a6', '#d9a77f', '#c08a62', '#96633f', '#5f3d28'];
@@ -289,13 +289,17 @@ void main(){
   if (uMirror > .5 && p.x < 0.){ p.x = -p.x; n.x = -n.x; d.x = -d.x; sx = -1.; }
   if (dot(d, n) > 0.) n = -n;
   gP = p; gL = 0.; float r0 = (uIor.g - 1.) / (uIor.g + 1.); r0 *= r0; float F0 = fres(-dot(d, n), r0);
-  vec3 col = F0 * env(reflect(d, n), sx) * (uHdr > 0. ? .5 : 1.); float L = 0.;   /* a coloured stone's room is lit harder for what passes through it; its mirror on the table is kept to the softer light */
+  /* the mirror on the crown. At a low angle Fresnel climbs and the table mirrors a whole softbox, which read as a big soft
+     white sheet over the stone (R4 review): the climb is held to what a real polished crown shows, and the brightest
+     panels are rolled off, so the stone's own light still shows through its table. */
+  float Fs = min(F0, r0 + .16); vec3 er = env(reflect(d, n), sx); er = er / (1. + .55 * max(er.r, max(er.g, er.b)));
+  vec3 col = Fs * er * (uHdr > 0. ? .5 : 1.); float L = 0.;   /* a coloured stone's room is lit harder for what passes through it; its mirror on the table is kept to the softer light */
   if (uFire == 1){
-  col.r += path(p, refract(d, n, 1. / uIor.r), sx, uIor.r, uAbs.r, 0, 1. - F0); gL = 0.;
-  col.g += path(p, refract(d, n, 1. / uIor.g), sx, uIor.g, uAbs.g, 1, 1. - F0); L = gL;
-  col.b += path(p, refract(d, n, 1. / uIor.b), sx, uIor.b, uAbs.b, 2, 1. - F0);
+  col.r += path(p, refract(d, n, 1. / uIor.r), sx, uIor.r, uAbs.r, 0, 1. - Fs); gL = 0.;
+  col.g += path(p, refract(d, n, 1. / uIor.g), sx, uIor.g, uAbs.g, 1, 1. - Fs); L = gL;
+  col.b += path(p, refract(d, n, 1. / uIor.b), sx, uIor.b, uAbs.b, 2, 1. - Fs);
   } else {
-  vec3 q = p; vec3 thr = vec3(1. - F0); vec3 dd = refract(d, n, 1. / uIor.g);
+  vec3 q = p; vec3 thr = vec3(1. - Fs); vec3 dd = refract(d, n, 1. / uIor.g);
   for (int b = 0; b < NB; b++){ if (b >= uNB) break; float t; int hi = hit(q, dd, t); q += dd * t; gP = q; thr *= exp(-uAbs * t * zn(q - dd * t * .5)); L += t;
     if (uMirror > .5 && hi == 0){ dd.x = -dd.x; sx = -sx; q.x = 0.; continue; }
     vec3 m = uPl[hi].xyz; vec3 o = refract(dd, -m, uIor.g);
@@ -309,7 +313,7 @@ void main(){
      that grows with the distance travelled, which turns hard black into deep velvet. A ruby also gives back some of the
      green and blue it soaks up as red: its fluorescence. */
   float sc = 1. - exp(-L * 1.2);
-  col += uSilk.rgb * uSilk.a * sc * (1. - F0);
+  col += uSilk.rgb * uSilk.a * sc * (1. - Fs);
   col.r += uGlow.r * (col.r * .6 + .04) * (1. - exp(-L * uAbs.g));   /* the glow is fed by the light the stone takes in, so it lifts the lit red, not the whole stone */
   #if JAR
   { vec3 dj = refract(d, n, 1. / uIor.g); float tj; hit(p, dj, tj); vec2 jv = vec2(0.);
@@ -331,8 +335,8 @@ void main(){
 const GEM_OPT = {
   diamond: { ior: [2.407, 2.418, 2.452], ab: [.004, .004, .006], silk: [0, 0, 0, 0], glow: 0, gam: 1.45, expo: 4.1, hdr: 0, edge: .35 },
   sapphire: { ior: [1.762, 1.770, 1.780], ab: [6, 3.6, 1.05], silk: [.07, .1, .6, .08], glow: 0, gam: 1.3, expo: 2, hdr: 1, zone: [.6, 3.2, .2, 0], edge: .45 },        /* velvety blue: blue passes, red and most green are soaked up; long paths go nearly black */
-  ruby: { ior: [1.762, 1.770, 1.780], ab: [.5, 4.2, 3.6], silk: [.45, .03, .07, .05], glow: .7, gam: 1.3, expo: 1.75, hdr: 1, zone: [.25, 2.6, .1, 0], edge: .4 },        /* red passes, a little blue (the pink-purple edge); the green it soaks up comes back as red */
-  emerald: { ior: [1.574, 1.580, 1.588], ab: [4.2, 1.35, 2.3], silk: [.04, .3, .19, .18], glow: 0, gam: 1.3, expo: 1.9, hdr: .9, zone: [.2, 2.2, .1, 0], edge: .4 } };    /* beryl: lighter, softer, its garden inside */
+  ruby: { ior: [1.762, 1.770, 1.780], ab: [.38, 5.8, 4.9], silk: [.45, .03, .07, .05], glow: .7, gam: 1.3, expo: 1.75, hdr: 1, zone: [.25, 2.6, .1, 0], edge: .4 },        /* red passes, a little blue (the pink-purple edge); the green it soaks up comes back as red. Green and blue are soaked up harder than before, so a short path near the table stays red, not pink (R4 review) */
+  emerald: { ior: [1.574, 1.580, 1.588], ab: [4.2, 1.35, 2.3], silk: [.04, .3, .19, .22], glow: 0, gam: 1.18, expo: 1.9, hdr: .9, zone: [.2, 2.2, .1, 0], edge: .12 } };    /* beryl: lighter, softer, its garden inside. A step cut's long facets with bright edges and hard contrast read as broken glass (R4 review): the edges are a thread, the contrast softer */
 const GEMU = { nb: { value: 12 }, nbS: { value: 4 }, fire: { value: 1 }, spin: { value: 0 } };   /* shared by every gem: how far to follow the light just now */   /* set for the "See it real" still: full three-colour paths and more bounces */
 function gemMat(kind, cut, metalCol, small) { const k = 'gem|' + kind + '|' + cut.key + '|' + metalCol.getHexString() + '|' + (small ? 1 : 0); if (mats.has(k)) return mats.get(k);
   const o = GEM_OPT[kind], ab = new THREE.Vector3(...o.ab).multiplyScalar(small ? .8 : 1);   /* a small stone is a touch paler than a big one of the same rough */
@@ -347,6 +351,9 @@ function metalMat(metal, finish) { const k = metal + '|' + finish; if (mats.has(
   const m = finish === 'brushed' ? new THREE.MeshPhysicalMaterial({ color: col, metalness: 1, roughness: .3, side: THREE.DoubleSide, anisotropy: .75, anisotropyRotation: PI / 2, bumpMap: brushTex, bumpScale: .3, roughnessMap: brushRough })
     : new THREE.MeshStandardMaterial({ color: col, metalness: 1, roughness: .055, side: THREE.DoubleSide });   /* a hair of micro-roughness: a polished ring is not a perfect mirror */
   if (finish === 'hammered') { m.roughness = .16; m.normalMap = hammerTex; m.normalScale = new THREE.Vector2(.7, .7); }
+  /* rhodium is a bright, cool mirror: in the studio's dark corners white gold read gunmetal (R4 review), so it takes a
+     little more of the room's light than the golds do */
+  if (metal === 'white') m.envMapIntensity = 1.35;
   mats.set(k, m); return m; }
 const bandMetal = p => metalOf(p) === 'two' ? 'yellow' : metalOf(p), headMetal = p => metalOf(p) === 'two' ? 'white' : metalOf(p);
 const meleeCut = cutOf('melee', 1), carreCut = cutOf('carre', 1), smallRound = meleeCut.geo, smallSquare = carreCut.geo, beadGeo = new THREE.SphereGeometry(1, 10, 8);

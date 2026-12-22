@@ -64,6 +64,7 @@ import { markDateUndecided } from './actions';
 import Link from 'next/link';
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { formatRecordedAt } from '@/lib/recorded-at';
+import { manilaDayKey } from '@/lib/manila-clock';
 
 export const metadata = { title: 'Pick your date' };
 
@@ -177,10 +178,10 @@ function labelFor(dateKey: string) {
 }
 
 function prepStatus(dateKey: string): CandidateInsight['prep'] {
-  const now = new Date();
+  // 🕗 Counted from Manila's today, not the server's UTC day (couple walk, 22 Dec 2026).
+  const [ny = 1970, nm = 1, nd = 1] = manilaDayKey().split('-').map(Number);
   const [dy = 2027, dm = 1, dd = 1] = dateKey.split('-').map(Number);
-  const rawMonths =
-    (dy - now.getFullYear()) * 12 + (dm - (now.getMonth() + 1)) + (dd >= now.getDate() ? 0 : -1);
+  const rawMonths = (dy - ny) * 12 + (dm - nm) + (dd >= nd ? 0 : -1);
   const months = Math.max(0, rawMonths);
 
   let status: CandidateInsight['prep']['status'];

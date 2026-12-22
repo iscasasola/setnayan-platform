@@ -17,6 +17,7 @@
  */
 
 import { eventDateMinFor } from '@/lib/event-date-floor';
+import { manilaDayKey } from '@/lib/manila-clock';
 import { useState, useTransition } from 'react';
 import { ArrowLeft, ArrowRight, CalendarDays, CheckCircle2 } from 'lucide-react';
 import { lockEventDate } from '../actions';
@@ -52,13 +53,6 @@ type Props = {
   backHref: string;
 };
 
-const TODAY_ISO = (() => {
-  const d = new Date();
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-})();
 
 export function DatePicker({
   eventId,
@@ -73,6 +67,10 @@ export function DatePicker({
   const [selected, setSelected] = useState<string>(initialDate ?? '');
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  // 🕗 Manila's today, read when the picker opens (couple walk, 22 Dec 2026). It was a module constant on the phone's
+  // clock — on the server, frozen at the instance's first load in UTC, so the SSR'd `min` could be days old and a
+  // Manila morning disagreed with it until 8 AM.
+  const [todayISO] = useState(() => manilaDayKey());
 
   // Chinese tradition (primary OR Tsinoy church-primary overlay) — drives the
   // advisory lines in the preview so it matches the locked card.
@@ -102,7 +100,7 @@ export function DatePicker({
 
   const isInPast = (() => {
     if (!selected) return false;
-    return selected < TODAY_ISO;
+    return selected < todayISO;
   })();
 
   function handleLock() {
@@ -167,7 +165,7 @@ export function DatePicker({
           id="phase0-date"
           type="date"
           value={selected}
-          min={eventDateMinFor(TODAY_ISO, dateExempt)}
+          min={eventDateMinFor(todayISO, dateExempt)}
           onChange={(e) => {
             setError(null);
             setSelected(e.target.value);

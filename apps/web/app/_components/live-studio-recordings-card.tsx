@@ -1,3 +1,4 @@
+import { MANILA_TZ } from '@/lib/manila-clock';
 import { ExternalLink, Video } from 'lucide-react';
 import {
   formatRecordingDuration,
@@ -106,6 +107,8 @@ export function LiveStudioRecordingsCard({
                       month: 'long',
                       day: 'numeric',
                       year: 'numeric',
+                      // 🕗 Manila's day, not the server's UTC one (couple walk, 22 Dec 2026).
+                      timeZone: MANILA_TZ,
                     })}`
                   : 'Broadcast finished'}
                 {rec.durationSeconds

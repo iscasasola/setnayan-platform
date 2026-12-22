@@ -65,6 +65,7 @@ export function ShoeChatMaker({
         offer={read.data.offer}
         houseRules={read.data.houseRules}
         keptFeet={read.data.keptFeet}
+        gown={read.data.gown}
         onForgetFeet={async () => {
           const r = await shoeAction({ op: 'forget' });
           if (r.ok) toast.success('Your kept feet are forgotten');

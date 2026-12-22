@@ -22,7 +22,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { MAKER_FLOOR_PRINT, makerFloorPrintDepth } from '@/lib/maker-brand';
-import { EAR_TOP_MM as EAR_TOP, hoopRow } from '@/lib/jewel-config';
+import { EAR_TOP_MM as EAR_TOP, headHeightAt, headLayout, hoopRow } from '@/lib/jewel-config';
 
 export function mountRingStudio(canvas, opts) {
 const PI = Math.PI, TAU = PI * 2, D2R = PI / 180;
@@ -785,11 +785,45 @@ function necklace(G, acc, c) { const body = metalMat(jBody(c), c.finish), head =
   rod(G, new THREE.Vector3(b.x, .5, b.z - loopR - .2), new THREE.Vector3(b.x, .5, zc + sL / 2 + halo * .6), .45, .45, head);
   D.position.set(b.x, 0, zc); G.add(D); const h = buildHead(D, dacc, p, 0, c.gem); flush(D, dacc, c.gem, head.color);
   return { at: new THREE.Vector3(b.x, h.yg, zc), r: Math.max(7, sL * 1.5) }; }
+/* 💎 a headpiece (V2 step 3): a tiara, headband or comb, standing as on a jeweller's display — the band follows the
+   front of a head (an ellipse, a bride's or a child's), the frame rises above it, and the metal motif (leaves, a vine,
+   scrolls or clean bars) fills the frame. The small stones are the ring's own cut melee, facing out; the pearls are one
+   instanced, lustrous sphere. Everything repeated is instanced. */
+const pearlGeo = new THREE.SphereGeometry(1, 28, 20); pearlGeo.userData.keep = true;
+const pearlMat = () => { if (!mats.has('pearl')) mats.set('pearl', new THREE.MeshPhysicalMaterial({ color: '#f3eee4', roughness: .22, metalness: 0, clearcoat: 1, clearcoatRoughness: .12, sheen: .6, sheenColor: new THREE.Color('#ffe8ee'), sheenRoughness: .4, iridescence: .3, iridescenceIOR: 1.6, envMapIntensity: 1.1 })); return mats.get('pearl'); };
+function headpiece(G, acc, c) { const body = metalMat(jBody(c), c.finish), pol = metalMat(jHead(c), 'polished'), l = headLayout(c), child = c.wearer === 'child';
+  const A = u => u * l.phi, P = (u, y = 0) => new THREE.Vector3(l.rx * Math.sin(A(u)), y, -l.rz * Math.cos(A(u)));
+  const T = u => new THREE.Vector3(l.rx * Math.cos(A(u)), 0, l.rz * Math.sin(A(u))).normalize(), N = u => new THREE.Vector3(Math.sin(A(u)) / l.rx, 0, -Math.cos(A(u)) / l.rz).normalize();
+  const h = u => headHeightAt(c, l.H, u), n = Math.max(24, Math.round(l.arc / 2));
+  const tube = (pts, r, mat = body) => { if (pts.length < 2) return; G.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'centripetal'), Math.max(8, pts.length * 3), r, 8, false), mat)); };
+  const along = (f, k = n) => Array.from({ length: k + 1 }, (_, i) => f(-1 + 2 * i / k));
+  /* where a point of the motif lies: s mm along the band from u, y mm up, a little proud of the face */
+  const at = (u, s, y, out = 0) => P(u, y).addScaledVector(T(u), s).addScaledVector(N(u), out);
+  tube(along(u => P(u, 0)), child ? .9 : 1.1);
+  tube(along(u => P(u, h(u))), .65);
+  const scR = Math.max(2, Math.min(l.H / 2 - .4, 11)), stations = Math.max(3, Math.round(l.arc / (c.motif === 'scroll' ? Math.max(8, scR * 1.5) : 6))), leafMat = c.finish === 'polished' ? body : metalMat(jBody(c), 'polished');
+  /* a leaf: a flattened bead, its length along dir, its face turned out and tipped up to catch the studio's top light */
+  const leaf = (p, dir, len, out) => { const yb = dir.clone().normalize(), zb = out.clone().add(new THREE.Vector3(0, .8, 0)).normalize(); zb.addScaledVector(yb, -zb.dot(yb)).normalize(); const xb = new THREE.Vector3().crossVectors(yb, zb);
+    const m = new THREE.Matrix4().makeBasis(xb.multiplyScalar(len * .32), yb.multiplyScalar(len / 2), zb.multiplyScalar(len * .1)).setPosition(p); if (!acc.bead.has(leafMat)) acc.bead.set(leafMat, []); acc.bead.get(leafMat).push(m); };
+  for (let i = 0; i <= stations; i++) { const u = -1 + 2 * i / stations, H = h(u), t = T(u), o = N(u);
+    if (c.motif === 'bars') tube([P(u, .3), P(u, H - .3)], .42);
+    if (c.motif === 'leaf') { tube([P(u, .3), P(u, H * .9)], .35); for (const [k, sg] of [[.38, -1], [.66, 1], [.86, -1]]) { const y = H * k, len = Math.min(5.5, Math.max(2.4, H * .22)); leaf(at(u, sg * len * .32, y + len * .3, .4), new THREE.Vector3(0, 1, 0).addScaledVector(t, sg * .9), len, o); } }
+    if (c.motif === 'scroll' && H > 5) { const R = Math.min(scR, H / 2 - .4), cy = H / 2, sg = i % 2 ? 1 : -1, pts = []; for (let k = 0; k <= 28; k++) { const a = k / 28 * PI * 2.6, r = R * (1 - .62 * k / 28); pts.push(at(u, sg * r * Math.cos(a), cy + r * Math.sin(a), .1)); } tube(pts, .38); } }
+  if (c.motif === 'vine') { const waves = Math.max(3, Math.round(l.arc / 16)), pts = along(u => { const ph = (u + 1) / 2 * waves * TAU; return P(u, h(u) * (.5 + .2 * Math.sin(ph))).addScaledVector(N(u), .3); }, n * 2); tube(pts, .42);
+    for (let k = 0; k < waves * 4; k++) { const u = -1 + (k + .5) / (waves * 4) * 2, ph = (u + 1) / 2 * waves * TAU, H = h(u), y = H * (.5 + .2 * Math.sin(ph)), len = Math.min(6, Math.max(2.6, H * .24)), sg = k % 2 ? 1 : -1; leaf(at(u, 0, y + sg * len * .45, .5), new THREE.Vector3(0, sg, 0).addScaledVector(T(u), .7), len, N(u)); } }
+  /* the stones: set into the face just under the top, each in a small cup, facing out */
+  for (const u of l.stones) { const p = at(u, 0, h(u) - c.stone * .62 - .5, .55), o = N(u); acc.gem.push(new THREE.Matrix4().compose(p, new THREE.Quaternion().setFromUnitVectors(_up, o), _sc.set(c.stone, c.stone, c.stone)).clone()); addBead(acc, pol, p.x - o.x * c.stone * .45, p.y, p.z - o.z * c.stone * .45, c.stone * .5); }
+  /* the pearls: perched on the top rail on a short peg */
+  if (l.pearls.length) { const im = new THREE.InstancedMesh(pearlGeo, pearlMat(), l.pearls.length); l.pearls.forEach((u, i) => { const r = c.pearl / 2, top = h(u); rod(G, P(u, top), P(u, top + r * .6), .3, .3, pol); im.setMatrixAt(i, new THREE.Matrix4().compose(P(u, top + r + .2), _q.identity(), _sc.set(r, r, r))); }); im.instanceMatrix.needsUpdate = true; G.add(im); }
+  /* a comb's teeth, behind the band */
+  for (let i = 0; i < l.tines; i++) { const u = -.92 + 1.84 * i / Math.max(1, l.tines - 1); rod(G, at(u, 0, 0, -1.2), at(u, 0, -l.tineMm, -2.2), .62, .45, body); }
+  const mid = h(0); return { at: P(0, mid * .6), r: Math.max(14, mid * 1.4) }; }
 function buildJewel() { disposeTree(root); disposeTree(handG); built.infos = {}; const c = S, G = new THREE.Group(), acc = () => ({ gem: [], sq: [], bead: new Map(), grain: new Map(), prong: new Map() });
   let focus = null;
   if (c.kind === 'earrings') { const span = c.style === 'hoop' ? c.hoop : stoneDims(jPiece(c, c.shape, c.stone, c.setting, c.prongs)).W + (c.setting === 'halo' ? 4 : 1.6), dx = span / 2 + Math.max(4, span * .3);
     for (const sx of [-1, 1]) { const E = new THREE.Group(), a = acc(), f = earring(E, a, c); flush(E, a, c.gem, metalMat(jHead(c), 'polished').color); E.rotation.x = -PI / 2; E.position.x = sx * dx; G.add(E); if (sx < 0) focus = f && { at: new THREE.Vector3(-dx + f.at.x, f.at.z, -f.at.y), r: f.r }; } }
   if (c.kind === 'necklace') { const a = acc(); focus = necklace(G, a, c); flush(G, a, c.gem, metalMat(jHead(c), 'polished').color); }
+  if (c.kind === 'headpiece') { const a = acc(); focus = headpiece(G, a, c); flush(G, a, c.gem, metalMat(jHead(c), 'polished').color); }
   root.add(G); built.focus = focus;
   built.box.setFromObject(root); if (built.box.isEmpty()) built.box.set(new THREE.Vector3(-10, -10, -3), new THREE.Vector3(10, 10, 3));
   /* a flat-laid necklace rests on the floor; a pair of earrings stands just above it */
@@ -859,7 +893,7 @@ function show(config) { const was = ringSet(); S = config; if (ringSet() && !pie
 function look(v) { const camWas = UI.cam, viewWas = UI.view; Object.assign(UI, v); if (!ringSet() && (UI.view === 'hand' || UI.cam === 'inside')) { UI.view = 'front'; UI.cam = UI.cam === 'inside' ? null : UI.cam; } if (ringSet() && !piece(UI.sel)) UI.sel = S.pieces[0].id; build(); if (UI.cam !== camWas || UI.view !== viewWas || 'who' in v || 'alone' in v) frame(true); dirty = true; lastAct = performance.now(); }
 function capture() { renderer.render(scene, camera); return renderer.domElement.toDataURL('image/webp', .86); }
 function dispose() { disposed = true; if (raf) cancelAnimationFrame(raf); ro?.disconnect(); controls.removeEventListener('change', onCtl); removeEventListener('scroll', onDirty); document.removeEventListener('visibilitychange', onDirty); for (const e of ACT_EVENTS) removeEventListener(e, onAct); canvas.removeEventListener('webglcontextlost', onLost);
-  controls.dispose(); disposeTree(root); disposeTree(handG); reflG.clear(); for (const m of mats.values()) m.dispose?.(); for (const m of reflMats.values()) m.dispose?.(); setFloorPrint(null); scene.environment?.dispose(); renderer.dispose(); renderer.forceContextLoss(); }
+  controls.dispose(); disposeTree(root); disposeTree(handG); reflG.clear(); for (const m of mats.values()) m.dispose?.(); for (const m of reflMats.values()) m.dispose?.(); pearlGeo.dispose(); setFloorPrint(null); scene.environment?.dispose(); renderer.dispose(); renderer.forceContextLoss(); }
 resize(); build(); frame(false); queueMicrotask(() => { if (!disposed) opts.onReady?.(); });
 return { show, look, fits: fitInfo, seeReal, capture, setFloorPrint, resize, dispose };
 }

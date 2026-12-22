@@ -53,7 +53,27 @@ import {
   type RingSetting,
   type RingShape,
 } from '@/lib/ring-config';
-import { EAR_BACKS, EAR_STYLES, JEWEL_KINDS, NECK_CHAINS, NECK_CLASPS, earBacksFor, earStyleLabel, type EarBack, type EarStyle, type JewelKind, type JewelOffer, type NeckChain, type NeckClasp } from '@/lib/jewel-config';
+import {
+  EAR_BACKS,
+  EAR_STYLES,
+  HEAD_BASES,
+  HEAD_MOTIFS,
+  HEAD_WEARERS,
+  JEWEL_KINDS,
+  NECK_CHAINS,
+  NECK_CLASPS,
+  earBacksFor,
+  earStyleLabel,
+  type EarBack,
+  type EarStyle,
+  type HeadBase,
+  type HeadMotif,
+  type HeadWearer,
+  type JewelKind,
+  type JewelOffer,
+  type NeckChain,
+  type NeckClasp,
+} from '@/lib/jewel-config';
 
 /**
  * The jewellery kinds — the shops the Ring Maker is for (owner 2026-12-01, specs DECISION_LOG "WHICH SUPPLIER SERVICES
@@ -136,6 +156,12 @@ export type RingShopOptions = {
    * for the pendant's bail and finishing (its stone and setting are priced from the lists the rings use).
    */
   necklaces?: { chains: { id: NeckChain; labourCentavos: RingPrice }[]; clasps: { id: NeckClasp; centavos: RingPrice }[]; pendant: { labourCentavos: RingPrice } | null };
+  /**
+   * Headpieces (V2 step 3): the bases made (tiara, headband, comb), each with the jeweller's labour; the metal motifs,
+   * each with its own labour; pearls (null = none, else a price for each pearl); and who they make them for. The small
+   * stones are priced from the rings' small-stone price, the metal by weight.
+   */
+  headpieces?: { bases: { id: HeadBase; labourCentavos: RingPrice }[]; motifs: { id: HeadMotif; labourCentavos: RingPrice }[]; pearl: { centavos: RingPrice } | null; wearers: HeadWearer[] };
 };
 
 /** The pieces a library makes (a library saved before V2 makes rings only). */
@@ -161,6 +187,7 @@ export function ringShopTemplate(): RingShopOptions {
     pieces: ['ring'],
     earrings: { styles: EAR_STYLES.map((s) => ({ id: s.id, labourCentavos: null })), backs: EAR_BACKS.map((b) => b.id) },
     necklaces: { chains: NECK_CHAINS.map((c) => ({ id: c.id, labourCentavos: null })), clasps: NECK_CLASPS.map((c) => ({ id: c.id, centavos: null })), pendant: { labourCentavos: null } },
+    headpieces: { bases: HEAD_BASES.map((b) => ({ id: b.id, labourCentavos: null })), motifs: HEAD_MOTIFS.map((m) => ({ id: m.id, labourCentavos: null })), pearl: { centavos: null }, wearers: HEAD_WEARERS.map((w) => w.id) },
   };
 }
 
@@ -288,6 +315,28 @@ export function sanitizeRingShopOptions(input: unknown): { ok: true; options: Ri
     }
     necklaces = { chains, clasps, pendant };
   }
+  let headpieces: RingShopOptions['headpieces'];
+  if (r.headpieces !== undefined) {
+    const h = (r.headpieces ?? {}) as Record<string, unknown>;
+    const bases = priced<HeadBase, 'labourCentavos'>('headpiece', h.bases, HEAD_BASES, 'labourCentavos', 0);
+    if (typeof bases === 'string') return no(bases);
+    const motifs = priced<HeadMotif, 'labourCentavos'>('motif', h.motifs, HEAD_MOTIFS, 'labourCentavos', 0);
+    if (typeof motifs === 'string') return no(motifs);
+    const wearers = plain<HeadWearer>('wearer', h.wearers, HEAD_WEARERS, 0);
+    if (typeof wearers === 'string') return no(wearers);
+    let pearl: { centavos: RingPrice } | null = null;
+    if (h.pearl !== null) {
+      const pl = (h.pearl ?? {}) as Record<string, unknown>;
+      if (!isPrice(pl.centavos)) return no('Your pearl price could not be read.');
+      pearl = { centavos: pl.centavos };
+    }
+    headpieces = { bases, motifs, pearl, wearers };
+  }
+  if (pieces?.includes('headpiece')) {
+    if (!headpieces || headpieces.bases.length < 1) return no('Tick at least one headpiece you make.');
+    if (headpieces.motifs.length < 1) return no('Offer at least one motif.');
+    if (headpieces.wearers.length < 1) return no('Say who your headpieces are for.');
+  }
   if (pieces?.includes('necklace')) {
     if (!necklaces || necklaces.chains.length < 1) return no('Tick at least one chain you make.');
     if (necklaces.clasps.length < 1) return no('Offer at least one clasp.');
@@ -318,6 +367,7 @@ export function sanitizeRingShopOptions(input: unknown): { ok: true; options: Ri
       ...(pieces ? { pieces } : {}),
       ...(earrings ? { earrings } : {}),
       ...(necklaces ? { necklaces } : {}),
+      ...(headpieces ? { headpieces } : {}),
     },
   };
 }
@@ -341,6 +391,7 @@ export function jewelOfferOf(o: RingShopOptions): JewelOffer {
   const pieces = piecesOf(o);
   const ear = pieces.includes('earrings') ? o.earrings : undefined;
   const neck = pieces.includes('necklace') ? o.necklaces : undefined;
+  const head = pieces.includes('headpiece') ? o.headpieces : undefined;
   return {
     ...ringOfferOf(o),
     pieces,
@@ -349,6 +400,10 @@ export function jewelOfferOf(o: RingShopOptions): JewelOffer {
     neckChains: neck?.chains.map((c) => c.id) ?? [],
     neckClasps: neck?.clasps.map((c) => c.id) ?? [],
     pendants: !!neck?.pendant,
+    headBases: head?.bases.map((b) => b.id) ?? [],
+    headMotifs: head?.motifs.map((m) => m.id) ?? [],
+    pearls: !!head?.pearl,
+    headWearers: head?.wearers ?? [],
   };
 }
 

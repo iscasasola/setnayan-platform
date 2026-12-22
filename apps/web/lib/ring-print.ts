@@ -230,6 +230,24 @@ function stoneOutline(shape: string, cx: number, cy: number, W: number, L: numbe
 /** One piece's front view at 1:1, from its own numbers. */
 function jewelViews(d: JewelDrawing, ox: number, oy: number): { ops: GownDraw[]; h: number } {
   const ops: GownDraw[] = [];
+  if (d.kind === 'headpiece') {
+    // The front, as it is seen worn: the band's arc flattened to its width across, the frame's height above it.
+    const xAt = (u: number) => ox + d.span / 2 + d.rx * Math.sin(u * d.phi);
+    const yBase = oy + Math.max(...d.heights) + 4;
+    const n = d.heights.length - 1;
+    const top: Pt[] = d.heights.map((h, i) => [xAt(-1 + (2 * i) / n), yBase - h] as Pt);
+    ops.push({ k: 'path', pts: [...top, [xAt(1), yBase], [xAt(-1), yBase]], closed: true, stroke: I.ink, width: 0.3, fill: I.paper });
+    const hAt = (u: number) => d.heights[Math.round(((u + 1) / 2) * n)] ?? 0;
+    for (const u of d.stones) ops.push({ k: 'path', pts: circle(xAt(u), yBase - hAt(u) + d.stone / 2 + 0.6, d.stone / 2), closed: true, stroke: I.ink, width: 0.2, fill: I.white });
+    for (const u of d.pearls) ops.push({ k: 'path', pts: circle(xAt(u), yBase - hAt(u) - d.pearl / 2 + 0.4, d.pearl / 2), closed: true, stroke: I.ink, width: 0.25, fill: I.white });
+    for (let i = 0; i < d.tines; i++) {
+      const x = xAt(-0.92 + (1.84 * i) / Math.max(1, d.tines - 1));
+      ops.push(line([x, yBase], [x, yBase + d.tineMm], 0.3));
+    }
+    const yb = yBase + (d.tines ? d.tineMm : 0) + 4;
+    ops.push(line([xAt(-1), yb], [xAt(1), yb], 0.2, I.blue), text((xAt(-1) + xAt(1)) / 2, yb + 4, 2.8, `${f1(d.span)} mm across, 1:1`, { anchor: 'middle', color: I.blue }));
+    return { ops, h: yb + 6 - oy };
+  }
   if (d.kind === 'necklace') {
     // A 30 mm sample of the chain at 1:1 (its links drawn at their width), then the pendant hanging from its bail.
     const w = d.width, link = Math.max(w * 2.4, 2);
@@ -284,14 +302,16 @@ export function jewelBuildSheetBook(input: JewelSheetInput, paper: GownPaper): G
   y += 8;
   const facts = input.sheet.facts.flatMap((t) => wrap(t, 64));
   facts.forEach((l, k) => ops.push(text(2, y + k * 4.2, 3, l)));
-  const v = jewelViews(input.sheet.drawing, aw - 60, y - 4);
+  // A headpiece is drawn under its facts, across the page (it is wider than the side column).
+  const dr = input.sheet.drawing, wide = dr.kind === 'headpiece';
+  const v = jewelViews(dr, dr.kind === 'headpiece' ? Math.max(2, (aw - dr.span) / 2) : aw - 60, wide ? y + facts.length * 4.2 + 2 : y - 4);
   ops.push(...v.ops);
-  y += Math.max(facts.length * 4.2, v.h) + 6;
+  y += wide ? facts.length * 4.2 + 2 + v.h + 6 : Math.max(facts.length * 4.2, v.h) + 6;
   ops.push(line([0, y], [aw, y], 0.15, I.faint));
   const tail = [
     ...(input.metalDates.length ? [`Metal prices of ${input.metalDates.join(', ')}`] : []),
     ...(input.houseRules ? [`House rules: ${input.houseRules}`] : []),
-    input.sheet.drawing.kind === 'necklace' ? 'The views are 1:1. Weights are estimates.' : 'The view is 1:1, one of the pair. Weights are estimates.',
+    input.sheet.drawing.kind !== 'earrings' ? 'The views are 1:1. Weights are estimates.' : 'The view is 1:1, one of the pair. Weights are estimates.',
   ].flatMap((t) => wrap(t, 100));
   tail.forEach((l, k) => ops.push(text(2, y + 6 + k * 4.4, 3.1, l)));
   return book(paper, [{ kind: 'tile', label: 'Build sheet 1', head: `Page ${formatCount(1)} of ${formatCount(1)}`, ops: [...ops, text(aw - 2, 7, 3, `Page ${formatCount(1)} of ${formatCount(1)}`, { anchor: 'end', color: I.grey }), ...testSquare(aw - 54, ah - 54)], square: [aw - 54, ah - 54] }]);

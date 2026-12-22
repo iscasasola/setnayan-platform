@@ -53,6 +53,7 @@ import {
   type RingSetting,
   type RingShape,
 } from '@/lib/ring-config';
+import { EAR_BACKS, EAR_STYLES, JEWEL_KINDS, earBacksFor, earStyleLabel, type EarBack, type EarStyle, type JewelKind, type JewelOffer } from '@/lib/jewel-config';
 
 /**
  * The jewellery kinds — the shops the Ring Maker is for (owner 2026-12-01, specs DECISION_LOG "WHICH SUPPLIER SERVICES
@@ -122,7 +123,17 @@ export type RingShopOptions = {
   houseRules: string;
   /** The maker branding's floor logo (lib/maker-brand.ts). */
   floorLogo?: boolean;
+  /**
+   * 💎 V2 (owner 22 Dec 2026, "keep building the next versions of the makers"): the pieces the shop makes. Absent = rings
+   * only — every library saved before V2 reads exactly as before.
+   */
+  pieces?: JewelKind[];
+  /** Earrings: the styles made, each with the jeweller's own labour for making a pair, and the backs offered. */
+  earrings?: { styles: { id: EarStyle; labourCentavos: RingPrice }[]; backs: EarBack[] };
 };
+
+/** The pieces a library makes (a library saved before V2 makes rings only). */
+export const piecesOf = (o: Pick<RingShopOptions, 'pieces'>): JewelKind[] => o.pieces ?? ['ring'];
 
 /** A fresh Ring Maker: everything the 3D can make, nothing priced, no size scale (the jeweller chooses). */
 export function ringShopTemplate(): RingShopOptions {
@@ -141,6 +152,8 @@ export function ringShopTemplate(): RingShopOptions {
     resizeCentavos: null,
     sizeScale: null,
     houseRules: '',
+    pieces: ['ring'],
+    earrings: { styles: EAR_STYLES.map((s) => ({ id: s.id, labourCentavos: null })), backs: EAR_BACKS.map((b) => b.id) },
   };
 }
 
@@ -237,6 +250,27 @@ export function sanitizeRingShopOptions(input: unknown): { ok: true; options: Ri
   }
   if (typeof r.houseRules !== 'string') return no('Your house rules could not be read.');
   if (r.floorLogo !== undefined && typeof r.floorLogo !== 'boolean') return no('This library could not be read.');
+  // 💎 V2: the pieces the shop makes, and the earrings' own list. Both optional: absent = rings only, as before.
+  let pieces: JewelKind[] | undefined;
+  if (r.pieces !== undefined) {
+    const p = plain<JewelKind>('piece', r.pieces, JEWEL_KINDS, 1);
+    if (typeof p === 'string') return no(p === 'Offer at least one piece.' ? 'Tick at least one piece you make.' : 'The pieces you make could not be read.');
+    pieces = JEWEL_KINDS.map((k) => k.id).filter((k) => p.includes(k));
+  }
+  let earrings: RingShopOptions['earrings'];
+  if (r.earrings !== undefined) {
+    const e = (r.earrings ?? {}) as Record<string, unknown>;
+    const styles = priced<EarStyle, 'labourCentavos'>('earring style', e.styles, EAR_STYLES, 'labourCentavos', 0);
+    if (typeof styles === 'string') return no(styles);
+    const backs = plain<EarBack>('earring back', e.backs, EAR_BACKS, 0);
+    if (typeof backs === 'string') return no(backs);
+    earrings = { styles, backs };
+  }
+  if (pieces?.includes('earrings')) {
+    const ear = earrings;
+    if (!ear || ear.styles.length < 1) return no('Tick at least one earring style you make.');
+    for (const s of ear.styles) if (!earBacksFor(s.id).some((b) => ear.backs.includes(b))) return no(`Offer a back for your ${earStyleLabel(s.id).toLowerCase()}.`);
+  }
   return {
     ok: true,
     options: {
@@ -255,6 +289,8 @@ export function sanitizeRingShopOptions(input: unknown): { ok: true; options: Ri
       sizeScale,
       houseRules: r.houseRules.replace(/\r/g, '').trim().slice(0, RING_RULES_MAX),
       ...(r.floorLogo === false ? { floorLogo: false } : {}),
+      ...(pieces ? { pieces } : {}),
+      ...(earrings ? { earrings } : {}),
     },
   };
 }
@@ -271,6 +307,13 @@ export function ringOfferOf(o: RingShopOptions): RingOffer {
     rows: ['none', ...o.rows],
     engraving: o.engraving !== null,
   };
+}
+
+/** 💎 The library as the ids a couple may pick, rings and the other pieces it makes (V2). */
+export function jewelOfferOf(o: RingShopOptions): JewelOffer {
+  const pieces = piecesOf(o);
+  const ear = pieces.includes('earrings') ? o.earrings : undefined;
+  return { ...ringOfferOf(o), pieces, earStyles: ear?.styles.map((s) => s.id) ?? [], earBacks: ear?.backs ?? [] };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -426,7 +469,7 @@ export type RingQuote = {
   note: string;
 };
 
-const dayWords = (iso: string) => new Intl.DateTimeFormat('en-PH', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(Date.parse(`${iso}T00:00:00Z`));
+export const dayWords = (iso: string) => new Intl.DateTimeFormat('en-PH', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(Date.parse(`${iso}T00:00:00Z`));
 
 export function ringQuoteOf(o: RingShopOptions, c: RingConfig): RingQuote {
   const lines: RingQuoteLine[] = [];
@@ -512,6 +555,11 @@ export function ringQuoteOf(o: RingShopOptions, c: RingConfig): RingQuote {
 
 /** The head of a design message — the SAME words as `RING_DESIGN_HEAD_WORDS` (lib/chat-card-lines.ts, pinned by test). */
 export const RING_DESIGN_HEAD = '💍 Ring design · ';
+/**
+ * 💎 The head of a design for any other piece (earrings, V2) — the SAME words as `JEWEL_DESIGN_HEAD_WORDS`
+ * (lib/chat-card-lines.ts, pinned by test). It draws the same card; the stored row says which piece it is.
+ */
+export const JEWEL_DESIGN_HEAD = '💍 Jewellery design · ';
 /** The jeweller's invite — starts with `RING_INVITE_WORDS` (lib/chat-card-lines.ts, pinned by test). */
 export const RING_INVITE_BODY = '💍 Design your rings with us. The set, the stones, the metal and the fit, in 3D. We’ll quote from your design.';
 export const RING_DESIGN_REF = 'Design ref: ';
@@ -519,14 +567,14 @@ export const RING_DESIGN_PRICED_IN_CHAT = 'The jeweller prices this design in th
 export const RING_DESIGN_NOT_SENT = 'Your design didn’t go into the chat. It is kept here, so send it again.';
 
 /** The one message a sent design posts. Never a price (plan §3: the couple sees no costs). */
-export function formatRingDesignBlock(d: RingDesign, designId: string): string {
-  return [`${RING_DESIGN_HEAD}${d.title}`, ...d.rows.map((r) => `${r.label}: ${r.words}`), RING_DESIGN_PRICED_IN_CHAT, `${RING_DESIGN_REF}${designId}`].join('\n');
+export function formatRingDesignBlock(d: RingDesign, designId: string, head: typeof RING_DESIGN_HEAD | typeof JEWEL_DESIGN_HEAD = RING_DESIGN_HEAD): string {
+  return [`${head}${d.title}`, ...d.rows.map((r) => `${r.label}: ${r.words}`), RING_DESIGN_PRICED_IN_CHAT, `${RING_DESIGN_REF}${designId}`].join('\n');
 }
 
 /** The stored row a design message names, or null. */
 export function ringDesignRefOf(body: string | null | undefined): string | null {
   const text = body ?? '';
-  if (!text.startsWith(RING_DESIGN_HEAD)) return null;
+  if (!text.startsWith(RING_DESIGN_HEAD) && !text.startsWith(JEWEL_DESIGN_HEAD)) return null;
   const at = text.lastIndexOf(RING_DESIGN_REF);
   if (at < 0) return null;
   const m = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\s*$/i.exec(text.slice(at + RING_DESIGN_REF.length));
@@ -539,7 +587,7 @@ export function ringDesignRefOf(body: string | null | undefined): string | null 
  * offer, and its priced lines after the first as the extras (the first — the lead piece — rides the card's own line,
  * so no line is ever drawn at ₱0 and the offer is never below the extras).
  */
-export function ringQuotePrefill(quote: RingQuote, cards: readonly ShopRingCard[]): { picked: string[]; offerCentavos: number; note: string; lines: RingQuoteLine[] } {
+export function ringQuotePrefill(quote: Pick<RingQuote, 'lines' | 'totalCentavos' | 'note'>, cards: readonly ShopRingCard[]): { picked: string[]; offerCentavos: number; note: string; lines: RingQuoteLine[] } {
   return {
     picked: cards.length === 1 ? [cards[0]!.id] : [],
     offerCentavos: quote.totalCentavos,

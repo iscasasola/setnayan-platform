@@ -68,11 +68,13 @@ import {
   sanitizeRingConfig,
 } from '@/lib/ring-config';
 import { ringDesignOf, ringSizeWords, type RingSizeScale } from '@/lib/ring-maker';
+import { JEWEL_KINDS, isJewelConfig, jewelOfferFrom, kindOfDesign, type JewelConfig, type JewelKind, type JewelOffer, type OtherJewelKind } from '@/lib/jewel-config';
 import type { RingHandFits, RingLook } from '@/lib/ring-3d/types';
 import type { RingFigureHandle } from './ring-figure-3d';
+import { JewelBody } from './jewel-designer';
 import base from '../cake-maker/cake-designer.module.css';
 import css from './ring-designer.module.css';
-import { MeasuredSize, Range, Sec } from './ring-parts';
+import { CheckLines, MeasuredSize, Pills, Range, Row, Sec } from './ring-parts';
 
 // The two size screens (plan §6, R4) load only when opened.
 const SizerSize = lazy(() => import('./ring-size-screens').then((m) => ({ default: m.SizerSize })));
@@ -93,14 +95,14 @@ export type RingDesignerProps = {
   /** The jeweller the ring is designed with. */
   shopName: string;
   onClose: () => void;
-  /** What the jeweller offers (their library). Absent: everything the maker can draw (the admin preview). */
-  offer?: RingOffer;
+  /** What the jeweller offers (their library; 💎 V2: with the pieces they make). Absent: everything the maker can draw (the admin preview). */
+  offer?: RingOffer | JewelOffer;
   /** The jeweller's size scale, for the size label beside the mm. */
   sizeScale?: RingSizeScale | null;
   /** With `send`: the last button sends the design to the jeweller. */
-  send?: (config: RingConfig) => Promise<RingSendResult>;
-  /** Start from this design (Open in Ring Maker) instead of a fresh set. */
-  start?: RingConfig | null;
+  send?: (config: RingConfig | JewelConfig) => Promise<RingSendResult>;
+  /** Start from this design (Open in Ring Maker) instead of a fresh set — a ring set or another piece. */
+  start?: RingConfig | JewelConfig | null;
   /** The event's monogram letters, offered for the engraving. */
   monogramText?: string | null;
   /** 🛡 Admin › Studio › Makers: a Setnayan admin opens the maker on a sample shop. Nothing is sent or saved. */
@@ -108,15 +110,79 @@ export type RingDesignerProps = {
   brand?: MakerBrand;
 };
 
+/** The screen's name: "Design a ring" for a jeweller who makes rings only, else the pieces they make. */
+export function designerTitle(pieces: readonly JewelKind[]): string {
+  if (pieces.length === 1 && pieces[0] === 'earrings') return 'Design earrings';
+  return pieces.length > 1 ? 'Design jewellery' : 'Design a ring';
+}
+
 export function RingDesigner(props: RingDesignerProps) {
+  const title = designerTitle(jewelOfferFrom(props.offer).pieces);
   return (
-    <RiseScreen bare="Design a ring" kind="zoom" data="ring-designer" onClose={props.onClose}>
+    <RiseScreen bare={title} kind="zoom" data="ring-designer" onClose={props.onClose}>
       <Designer {...props} />
     </RiseScreen>
   );
 }
 
-function Designer({ shopName, onClose, offer: offerProp, sizeScale = null, send, start = null, monogramText = null, preview = false, brand = MAKER_BRAND_DEFAULT }: RingDesignerProps) {
+/**
+ * 💎 V2 (owner 22 Dec 2026, "keep building the next versions of the makers"): the couple picks the piece first — rings,
+ * or another piece the jeweller makes — and each piece keeps its own draft while they look at another. A jeweller who
+ * makes rings only sees exactly the V1 Ring Maker.
+ */
+function Designer(props: RingDesignerProps) {
+  const offer = useMemo(() => jewelOfferFrom(props.offer), [props.offer]);
+  const startKind = kindOfDesign(props.start);
+  const [kind, setKind] = useState<JewelKind>(offer.pieces.includes(startKind) ? startKind : (offer.pieces[0] ?? 'ring'));
+  const drafts = useRef<{ ring: RingConfig | null; other: Partial<Record<OtherJewelKind, JewelConfig>> }>({
+    ring: props.start && !isJewelConfig(props.start) ? props.start : null,
+    other: isJewelConfig(props.start) ? { [props.start.kind]: props.start } : {},
+  });
+  const title = designerTitle(offer.pieces);
+  const kinds =
+    offer.pieces.length > 1 ? (
+      <div className={base.pills} role="radiogroup" aria-label="What are you designing?" data-jewel-kinds="">
+        {JEWEL_KINDS.filter((k) => offer.pieces.includes(k.id)).map((k) => (
+          <button key={k.id} type="button" role="radio" aria-checked={kind === k.id} className={base.chipBtn} onClick={() => setKind(k.id)} data-jewel-kind={k.id}>
+            {k.label}
+          </button>
+        ))}
+      </div>
+    ) : null;
+  if (kind === 'ring') return <RingBody {...props} offer={offer} start={drafts.current.ring} title={title} kinds={kinds} onDraft={(c) => (drafts.current.ring = c)} />;
+  return (
+    <JewelBody
+      key={kind}
+      kind={kind}
+      shopName={props.shopName}
+      onClose={props.onClose}
+      offer={offer}
+      send={props.send}
+      start={drafts.current.other[kind] ?? null}
+      preview={props.preview}
+      brand={props.brand}
+      title={title}
+      kinds={kinds}
+      onDraft={(c) => (drafts.current.other[kind] = c)}
+      figure={(p) => <RingFigure3D {...p} brand={props.brand ?? MAKER_BRAND_DEFAULT} />}
+    />
+  );
+}
+
+function RingBody({
+  shopName,
+  onClose,
+  offer: offerProp,
+  sizeScale = null,
+  send,
+  start = null,
+  monogramText = null,
+  preview = false,
+  brand = MAKER_BRAND_DEFAULT,
+  title,
+  kinds,
+  onDraft,
+}: Omit<RingDesignerProps, 'start'> & { start: RingConfig | null; title: string; kinds: React.ReactNode; onDraft: (c: RingConfig) => void }) {
   const close = useRiseClose() ?? onClose;
   const offer = useMemo(() => offerProp ?? fullRingOffer(), [offerProp]);
   const [config, setConfig] = useState<RingConfig>(() => fitRingConfig(start ?? startingRingConfig(), offer));
@@ -133,7 +199,11 @@ function Designer({ shopName, onClose, offer: offerProp, sizeScale = null, send,
   const stillOff = useRef(false);
 
   const change = (next: (c: RingConfig) => RingConfig) => {
-    setConfig((c) => fitRingConfig(next(c), offer));
+    setConfig((c) => {
+      const n = fitRingConfig(next(c), offer);
+      onDraft(n);
+      return n;
+    });
     setProblem(null);
     if (state.s !== 'sending') setState({ s: 'idle' });
   };
@@ -275,7 +345,7 @@ function Designer({ shopName, onClose, offer: offerProp, sizeScale = null, send,
           <ArrowLeft aria-hidden className="h-5 w-5" />
         </button>
         <span className={base.headT}>
-          <h2 id="ring-designer-h">Design a ring</h2>
+          <h2 id="ring-designer-h">{title}</h2>
           <small>{preview ? `${shopName} · nothing is sent or saved` : shopName}</small>
         </span>
         <button
@@ -285,6 +355,7 @@ function Designer({ shopName, onClose, offer: offerProp, sizeScale = null, send,
           onClick={() => {
             const fresh = fitRingConfig(startingRingConfig(), offer);
             setConfig(fresh);
+            onDraft(fresh);
             setLook({ view: 'front', cam: null, who: 'a', alone: false, sel: fresh.pieces[0]!.id, spin: false });
             goStep('set');
             setProblem(null);
@@ -303,6 +374,7 @@ function Designer({ shopName, onClose, offer: offerProp, sizeScale = null, send,
         </div>
 
         <div className={base.panel}>
+          {kinds}
           <nav className={base.steps} aria-label="Steps">
             {STEPS.map((s) => (
               <button key={s} type="button" aria-pressed={s === step} className={base.stepBtn} onClick={() => goStep(s)}>
@@ -779,55 +851,5 @@ function FitStep({
         </div>
       ) : null}
     </>
-  );
-}
-
-
-function CheckLines({ checks }: { checks: { blocks: string[]; warns: string[]; oks: string[] } }) {
-  const cap = (t: string) => t[0]!.toUpperCase() + t.slice(1);
-  return (
-    <ul className={css.lines} data-ring-checks="">
-      {checks.blocks.map((t) => (
-        <li key={`b${t}`} className={css.bad} data-ring-check="block">
-          <X aria-hidden className="h-4 w-4" />
-          <span>{cap(t)}</span>
-        </li>
-      ))}
-      {checks.warns.map((t) => (
-        <li key={`w${t}`} className={css.warnLine} data-ring-check="warn">
-          <AlertCircle aria-hidden className="h-4 w-4" />
-          <span>{cap(t)}</span>
-        </li>
-      ))}
-      {checks.oks.map((t) => (
-        <li key={`o${t}`} className={css.ok} data-ring-check="ok">
-          <Check aria-hidden className="h-4 w-4" />
-          <span>{cap(t)}</span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-
-function Row({ label, words }: { label: string; words: string }) {
-  return (
-    <>
-      <dt>{label}</dt>
-      <dd>{words}</dd>
-    </>
-  );
-}
-
-
-function Pills<T extends string, X extends { id: T; label: string }>({ label, list, value, onPick }: { label: string; list: readonly X[]; value: T; onPick: (id: T) => void }) {
-  return (
-    <div className={base.pills} role="radiogroup" aria-label={label}>
-      {list.map((x) => (
-        <button key={x.id} type="button" role="radio" aria-checked={x.id === value} className={base.pill} onClick={() => onPick(x.id)}>
-          <b>{x.label}</b>
-        </button>
-      ))}
-    </div>
   );
 }

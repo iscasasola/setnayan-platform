@@ -3,10 +3,11 @@
  * The engine itself is `// @ts-nocheck`; everything the app calls goes through these types.
  */
 import type { RingConfig, RingHand } from '@/lib/ring-config';
+import type { JewelConfig } from '@/lib/jewel-config';
 
 export type RingStudioOptions = {
-  /** The design to draw first. */
-  config: RingConfig;
+  /** The design to draw first: a ring set, or (💎 V2) another piece the jeweller makes. */
+  config: RingConfig | JewelConfig;
   /** The phone budget: pixel ratio capped, low-power GPU. */
   phone: boolean;
   /** The first frame is drawn. */
@@ -32,7 +33,7 @@ export type RingHandFits = { circ: number; engLen: number; raisedTo: number | nu
 export type RingStill = { url: string; w: number; h: number; ms: number };
 
 export type RingStudio = {
-  show: (config: RingConfig) => void;
+  show: (config: RingConfig | JewelConfig) => void;
   look: (look: RingLook) => void;
   fits: () => Partial<Record<RingHand, RingHandFits>>;
   /** "See it real": a finer still (24 frames a hair apart, averaged). Null when cancelled or the device could not. */

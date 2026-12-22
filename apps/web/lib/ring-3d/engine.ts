@@ -22,6 +22,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { MAKER_FLOOR_PRINT, makerFloorPrintDepth } from '@/lib/maker-brand';
+import { EAR_TOP_MM as EAR_TOP, hoopRow } from '@/lib/jewel-config';
 
 export function mountRingStudio(canvas, opts) {
 const PI = Math.PI, TAU = PI * 2, D2R = PI / 180;
@@ -45,10 +46,13 @@ const DRAWN = { a: 54, b: 62 };          /* mm round the inside, used only to DR
 
 /* the design (lib/ring-config.ts RingConfig: the prototype's own state shape) and what the page is looking at */
 let S = opts.config;
-const UI = { sel: S.pieces[0].id, view: 'front', who: 'a', alone: false, spin: false, cam: null };
-const piece = id => S.pieces.find(p => p.id === id), sel = () => piece(UI.sel) || S.pieces[0];
-const stackOf = w => S.pieces.filter(p => p.w === w), wearers = () => ['a', 'b'].filter(w => stackOf(w).length);
-const circOf = w => S.who[w].size || DRAWN[w];
+/* 💎 V2: the design may be another piece (earrings — lib/jewel-config.ts JewelConfig, which carries a `kind`); a ring
+   set's config carries none. Everything ring-only below asks `ringSet()` first. */
+const ringSet = () => !S.kind || S.kind === 'ring';
+const UI = { sel: S.pieces ? S.pieces[0].id : null, view: 'front', who: 'a', alone: false, spin: false, cam: null };
+const piece = id => S.pieces?.find(p => p.id === id), sel = () => piece(UI.sel) || S.pieces?.[0];
+const stackOf = w => (S.pieces || []).filter(p => p.w === w), wearers = () => ['a', 'b'].filter(w => stackOf(w).length);
+const circOf = w => S.who?.[w]?.size || DRAWN[w];
 const nameOf = p => p.role === 'eng' ? 'Engagement ring' : p.role === 'enhancer' ? 'Enhancer' : p.pos === 'above' ? 'Band above' : p.pos === 'below' ? 'Band below' : (p.w === 'b' ? 'Partner 2\u2019s band' : 'Partner 1\u2019s band');
 const metalOf = p => p.metal || S.metal, finishOf = p => p.finish || S.finish;
 const stoneDims = p => { const L = p.stone, W = L / SHAPES[p.shape].r; return { L, W, ct: L * W * W * SHAPES[p.shape].d * SHAPES[p.shape].c }; };
@@ -680,7 +684,8 @@ function buildHand(R, who) { const G = new THREE.Group(); G.add(new THREE.Mesh(h
 
 let built = { box: new THREE.Box3(), rad: 30, infos: {} };
 function disposeTree(g) { g.traverse(o => { if (o.geometry && !o.geometry.userData.keep && o.geometry !== beadGeo && o.geometry !== grainGeo) o.geometry.dispose(); if (o.material && o.material.map && o.userData.len) { o.material.map.dispose(); o.material.dispose(); } }); g.clear(); }
-function build() { disposeTree(root); disposeTree(handG); const ws = wearers(), hand = UI.view === 'hand'; if (!ws.includes(UI.who)) UI.who = ws[0]; const show = hand ? [UI.who] : ws; built.infos = {};
+function build() { if (!ringSet()) return buildJewel(); buildRings(); }
+function buildRings() { disposeTree(root); disposeTree(handG); const ws = wearers(), hand = UI.view === 'hand'; if (!ws.includes(UI.who)) UI.who = ws[0]; const show = hand ? [UI.who] : ws; built.infos = {};
   let lowest = 0; const xs = {}; if (show.length === 2) { const ra = circOf('a') / TAU + 3, rb = circOf('b') / TAU + 3; xs.a = -(ra + 2.5); xs.b = rb + 2.5; } else xs[show[0]] = 0;
   for (const w of ws) { const info = layout(w), R = info.R, G = new THREE.Group(); G.position.x = xs[w] ?? 0; let head = null; built.infos[w] = info;
     const vis = p => show.includes(w) && (!UI.alone || p.id === UI.sel), parts = {};
@@ -705,12 +710,56 @@ function build() { disposeTree(root); disposeTree(handG); const ws = wearers(), 
   if (hand) { const who = S.who[UI.who]; skinMat.color.set(TONES[who.tone]); nailCol.set(TONES[who.tone]).lerp(new THREE.Color('#f2c4bd'), .45).multiplyScalar(1.04); nailEdge.set(TONES[who.tone]).lerp(new THREE.Color('#f7f1ea'), .75); handG.add(buildHand(circOf(UI.who) / TAU, who)); }
   const rad = sz.length() / 2; if (Math.abs(rad - built.rad) / built.rad > .12) { built.rad = rad; frame(false); } built.rad0 = rad; dirty = true; }
 
+/* ═══ 💎 the other pieces (V2, owner 22 Dec 2026: "keep building the next versions of the makers") ═══
+   Earrings are made from the ring's own parts — the same cut stones and gem light, the same heads (prongs, basket, bezel,
+   halo), the same metals and finishes — and stood up facing the camera, as a jeweller shows a pair on a display. Each
+   piece is built "face up" (y = towards the viewer, z = up towards the ear) and turned to stand. */
+const jHead = c => (c.metal === 'two' ? 'white' : c.metal), jBody = c => (c.metal === 'two' ? 'yellow' : c.metal);
+const jPiece = (c, shape, stone, setting, prongs) => ({ role: 'eng', shape, stone, setting, prongs, height: 'low', width: 1.6, thick: .5, profile: 'comfort', metal: null, finish: null });
+function earring(E, acc, c) { const head = metalMat(jHead(c), 'polished'), body = metalMat(jBody(c), c.finish === 'milgrain' ? 'polished' : c.finish), wire = .8;
+  const tube = (pts, r, closed = false) => new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)), closed, 'centripetal'), closed ? 200 : 64, r, 10, closed), body);
+  const link = (z, r = 1.1) => { const m = new THREE.Mesh(new THREE.TorusGeometry(r, .32, 8, 24), head); m.position.set(0, -.2, z); m.rotation.y = PI / 2; E.add(m); };
+  const back = (y0) => { if (c.back === 'push') { rod(E, new THREE.Vector3(0, y0, 0), new THREE.Vector3(0, -10.5, 0), wire / 2, wire / 2, head); ball(E, new THREE.Vector3(0, -8.2, 0), 3, head, .18); }
+    if (c.back === 'screw') { rod(E, new THREE.Vector3(0, y0, 0), new THREE.Vector3(0, -10.5, 0), .45, .45, head); rod(E, new THREE.Vector3(0, -7.6, 0), new THREE.Vector3(0, -9, 0), 1.9, 1.9, head); ball(E, new THREE.Vector3(0, -9, 0), 1.9, head, .15); } };
+  let focus = null;
+  if (c.style === 'hoop') { const R0 = (c.hoop - c.wire) / 2, r = c.wire / 2, pts = []; for (let i = 0; i < 96; i++) { const a = i / 96 * TAU; pts.push([R0 * Math.sin(a), 0, -R0 + R0 * Math.cos(a)]); }
+    E.add(tube(pts, r, true)); rod(E, new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, -3.2, -.6), .35, .35, head);   /* the hinge's post, behind the top */
+    const row = hoopRow(c), sq = c.row === 'channel', pol = metalMat(jBody(c), 'polished');
+    for (const th of row.angles) { const a = PI + th, x = R0 * Math.sin(a), z = -R0 + R0 * Math.cos(a); (sq ? acc.sq : acc.gem).push(new THREE.Matrix4().compose(_v.set(x, r - .06, z), _q.setFromAxisAngle(_up, a), _sc.set(row.ds, row.ds, row.ds)).clone()); }
+    if (!sq) for (let i = 0; i + 1 < row.angles.length; i++) { const a = PI + (row.angles[i] + row.angles[i + 1]) / 2, x = R0 * Math.sin(a), z = -R0 + R0 * Math.cos(a); for (const e of [-1, 1]) addBead(acc, pol, x + Math.sin(a) * e * row.ds * .52, r - .02, z + Math.cos(a) * e * row.ds * .52, .13); }
+    focus = { at: new THREE.Vector3(0, 0, -2 * R0), r: Math.max(6, c.hoop * .45) }; return focus; }
+  const main = jPiece(c, c.shape, c.stone, c.setting, c.prongs), { L } = stoneDims(main);
+  if (c.style === 'stud') { const h = buildHead(E, acc, main, 0, c.gem); back(.4); return { at: new THREE.Vector3(0, h.yg, 0), r: Math.max(6, L * 1.3) }; }
+  /* a drop: what sits at the ear (a small stone, or a plain metal dot), the hook or post, a bar and two links down to the stone */
+  let zTop = 0;
+  if (c.top) { const t = jPiece(c, 'round', EAR_TOP, 'prong', 4); buildHead(E, acc, t, 0, c.gem); zTop = -EAR_TOP / 2 - .6; } else { ball(E, new THREE.Vector3(0, .3, 0), 1.2, head, .55); zTop = -1.1; }
+  if (c.back === 'hook') E.add(tube([[0, -.4, 0], [0, -.5, 3], [0, -1.6, 7], [0, -4.4, 8.6], [0, -7, 6.6], [0, -8, 2], [0, -8, -3.5]], wire / 2));
+  else if (c.back === 'lever') { E.add(tube([[0, -.4, 0], [0, -.5, 3.6], [0, -2.6, 6.4], [0, -5.4, 4.8], [0, -6, 0], [0, -5.6, -3.4]], wire / 2)); ball(E, new THREE.Vector3(0, -5.2, -1.8), 2.2, head, .3); }
+  else back(.4);
+  const stoneTop = -(c.drop - L) - (c.setting === 'halo' ? 1.8 : .5);
+  link(zTop - .9); if (stoneTop < zTop - 2.4) rod(E, new THREE.Vector3(0, -.2, zTop - 1.8), new THREE.Vector3(0, -.2, stoneTop + 1.8), .45, .45, body); link(stoneTop + .9);
+  /* the stone's own small stones (a halo) are flushed into its own group, so they hang with it */
+  const D = new THREE.Group(), dacc = { gem: [], sq: [], bead: new Map(), grain: new Map(), prong: new Map() }; D.position.z = -(c.drop - L / 2); E.add(D); const h = buildHead(D, dacc, main, 0, c.gem); flush(D, dacc, c.gem, head.color);
+  return { at: new THREE.Vector3(0, h.yg, -(c.drop - L / 2)), r: Math.max(6, L * 1.4) }; }
+function buildJewel() { disposeTree(root); disposeTree(handG); built.infos = {}; const c = S, G = new THREE.Group(), acc = () => ({ gem: [], sq: [], bead: new Map(), grain: new Map(), prong: new Map() });
+  let focus = null;
+  if (c.kind === 'earrings') { const span = c.style === 'hoop' ? c.hoop : stoneDims(jPiece(c, c.shape, c.stone, c.setting, c.prongs)).W + (c.setting === 'halo' ? 4 : 1.6), dx = span / 2 + Math.max(4, span * .3);
+    for (const sx of [-1, 1]) { const E = new THREE.Group(), a = acc(), f = earring(E, a, c); flush(E, a, c.gem, metalMat(jHead(c), 'polished').color); E.rotation.x = -PI / 2; E.position.x = sx * dx; G.add(E); if (sx < 0) focus = f && { at: new THREE.Vector3(-dx + f.at.x, f.at.z, -f.at.y), r: f.r }; } }
+  root.add(G); built.focus = focus;
+  built.box.setFromObject(root); if (built.box.isEmpty()) built.box.set(new THREE.Vector3(-10, -10, -3), new THREE.Vector3(10, 10, 3));
+  const sz = built.box.getSize(new THREE.Vector3()), ct = built.box.getCenter(new THREE.Vector3()), fy = built.box.min.y - 3, bb = built.box.clone(); bb.min.y = fy;
+  floorG.visible = true; BRAND.mesh.material.opacity = MAKER_FLOOR_PRINT.opacity; floorG.position.y = fy; shadow.position.set(ct.x, 0, ct.z); reflG.visible = false; bakeFloor(bb, fy); controls.maxPolarAngle = PI * .55;
+  if (UI.view === 'side') { BRAND.mesh.quaternion.copy(BRAND.qSide); BRAND.mesh.position.set(built.box.max.x + 5 + BRAND.Dd / 2, .02, ct.z); } else { BRAND.mesh.quaternion.copy(BRAND.qFront); BRAND.mesh.position.set(ct.x, .02, built.box.min.z - 5 - BRAND.Dd / 2); }
+  const rad = sz.length() / 2; if (Math.abs(rad - built.rad) / built.rad > .12) { built.rad = rad; frame(false); } built.rad0 = rad; dirty = true; }
+
 /* ═══ camera, views, the loop ═══ */
 const VIEW = { front: [0, .93, -.37], side: [.93, .3, -.22], hand: [-.1, .9, -.42], inside: [.15, .5, .86], close: [.45, .62, -.64] };
+/* 💎 the other pieces stand up facing the camera (as on a jeweller's display), so they are looked at from the front, low */
+const JVIEW = { front: [0, .3, -.95], side: [.9, .26, -.35], close: [.22, .26, -.94] };
 const PR0 = Math.min(window.devicePixelRatio || 1, PRCAP); let curPR = PR0, slow = 0, lastDraw = 0; const setPR = v => { if (v === curPR) return; curPR = v; renderer.setPixelRatio(v); renderer.setSize(stage.clientWidth, stage.clientHeight, false); };
 let stillBusy = false, lastMove = 0, wasMoving = false, camAnim = null, dirty = true, lastAct = performance.now(), lastT = 0, frames = 0;
-function frame(anim = true, v = UI.cam || UI.view) { const dir = new THREE.Vector3(...VIEW[v]).normalize(), ct = built.box.getCenter(new THREE.Vector3()), sz = built.box.getSize(new THREE.Vector3()); let rad = sz.length() / 2, tgt = ct.clone(); if (v === 'front' || v === 'side') { const bx = built.box.clone(); if (v === 'side') bx.max.x += 5 + BRAND.Dd; else bx.min.z -= 5 + BRAND.Dd; bx.getCenter(tgt); tgt.y = ct.y; rad = bx.getSize(new THREE.Vector3()).length() / 2 * .88; }
-  const R = circOf(UI.who) / TAU; if (v === 'hand') { rad = R * 7; tgt.set(-R * 1.2, R, R * 1.2); } if (v === 'inside') { rad *= .8; tgt.y -= R * .5; } if (v === 'close') { const h = built.infos[UI.who]?.head; rad = h ? Math.max(6, h.L * 1.1) : rad * .6; if (h) tgt.set(ct.x, h.yg, 0); }
+function frame(anim = true, v = UI.cam || UI.view) { const jewel = !ringSet(); if (jewel && !JVIEW[v]) v = 'front'; const dir = new THREE.Vector3(...(jewel ? JVIEW : VIEW)[v]).normalize(), ct = built.box.getCenter(new THREE.Vector3()), sz = built.box.getSize(new THREE.Vector3()); let rad = sz.length() / 2, tgt = ct.clone(); if (v === 'front' || v === 'side') { const bx = built.box.clone(); if (v === 'side') bx.max.x += 5 + BRAND.Dd; else bx.min.z -= 5 + BRAND.Dd; bx.getCenter(tgt); tgt.y = ct.y; rad = bx.getSize(new THREE.Vector3()).length() / 2 * .88; }
+  const R = circOf(UI.who) / TAU; if (jewel && v === 'close' && built.focus) { rad = built.focus.r; tgt.copy(built.focus.at); } else if (v === 'hand') { rad = R * 7; tgt.set(-R * 1.2, R, R * 1.2); } if (v === 'inside') { rad *= .8; tgt.y -= R * .5; } if (v === 'close' && !jewel) { const h = built.infos[UI.who]?.head; rad = h ? Math.max(6, h.L * 1.1) : rad * .6; if (h) tgt.set(ct.x, h.yg, 0); }
   const asp = camera.aspect, half = camera.fov * D2R / 2, lim = Math.min(half, Math.atan(Math.tan(half) * asp)), dist = rad / Math.sin(lim) * (v === 'front' || v === 'side' ? 1.12 : 1), to = tgt.clone().addScaledVector(dir, dist);
   controls.minDistance = dist * .3; controls.maxDistance = dist * 2.2;
   if (!anim) { camera.position.copy(to); controls.target.copy(tgt); controls.update(); camAnim = null; } else camAnim = { t0: performance.now(), p0: camera.position.clone(), g0: controls.target.clone(), p1: to, g1: tgt }; dirty = true; lastAct = performance.now(); }
@@ -738,7 +787,7 @@ function tick(now) { if (disposed) return; raf = requestAnimationFrame(tick); if
   renderer.render(scene, camera); dirty = false; frames++; }
 let raf = requestAnimationFrame(tick), disposed = false;
 /* make the default hands ahead of time, while nothing is happening, so the first "On the hand" opens at once */
-{ const warm = () => { if (disposed) return; if (performance.now() - lastAct < 2500) return setTimeout(warm, 1500); const w = ['a', 'b'].find(w => !handCache.has((circOf(w) / TAU).toFixed(2) + (S.who[w].build === 'broad' ? 'b' : 's'))); if (!w) return; handGeo(circOf(w) / TAU, S.who[w].build === 'broad'); setTimeout(warm, 1200); };
+{ const warm = () => { if (disposed) return; if (performance.now() - lastAct < 2500 || !S.who) return setTimeout(warm, 1500); const w = ['a', 'b'].find(w => !handCache.has((circOf(w) / TAU).toFixed(2) + (S.who[w].build === 'broad' ? 'b' : 's'))); if (!w) return; handGeo(circOf(w) / TAU, S.who[w].build === 'broad'); setTimeout(warm, 1200); };
   setTimeout(warm, 3000); }
 /* "See it real": a finer still of the view as it stands. Not a path trace: the same scene drawn 24 times a hair apart and
    averaged (smooth edges), at up to three times the size, with the gems following red, green and blue light separately
@@ -760,8 +809,8 @@ function fitInfo() { const out = {}; for (const w of Object.keys(built.infos)) {
     out[w] = { circ: circOf(w), engLen: info.engLen || 0, raisedTo: e && h && h.clr > HEIGHTS[e.height] + .05 ? h.clr : null,
       fits: (info.fits || []).map(f => ({ pid: f.p.id, side: f.s, mode: f.mode, under: !!f.under, gap: f.gap, depth: f.depth })) }; }
   return out; }
-function show(config) { S = config; if (!piece(UI.sel)) UI.sel = S.pieces[0].id; build(); dirty = true; lastAct = performance.now(); }
-function look(v) { const camWas = UI.cam, viewWas = UI.view; Object.assign(UI, v); if (!piece(UI.sel)) UI.sel = S.pieces[0].id; build(); if (UI.cam !== camWas || UI.view !== viewWas || 'who' in v || 'alone' in v) frame(true); dirty = true; lastAct = performance.now(); }
+function show(config) { const was = ringSet(); S = config; if (ringSet() && !piece(UI.sel)) UI.sel = S.pieces[0].id; if (was !== ringSet() && !ringSet() && UI.view === 'hand') UI.view = 'front'; build(); if (was !== ringSet()) frame(true); dirty = true; lastAct = performance.now(); }
+function look(v) { const camWas = UI.cam, viewWas = UI.view; Object.assign(UI, v); if (!ringSet() && (UI.view === 'hand' || UI.cam === 'inside')) { UI.view = 'front'; UI.cam = UI.cam === 'inside' ? null : UI.cam; } if (ringSet() && !piece(UI.sel)) UI.sel = S.pieces[0].id; build(); if (UI.cam !== camWas || UI.view !== viewWas || 'who' in v || 'alone' in v) frame(true); dirty = true; lastAct = performance.now(); }
 function capture() { renderer.render(scene, camera); return renderer.domElement.toDataURL('image/webp', .86); }
 function dispose() { disposed = true; if (raf) cancelAnimationFrame(raf); ro?.disconnect(); controls.removeEventListener('change', onCtl); removeEventListener('scroll', onDirty); document.removeEventListener('visibilitychange', onDirty); for (const e of ACT_EVENTS) removeEventListener(e, onAct); canvas.removeEventListener('webglcontextlost', onLost);
   controls.dispose(); disposeTree(root); disposeTree(handG); reflG.clear(); for (const m of mats.values()) m.dispose?.(); for (const m of reflMats.values()) m.dispose?.(); setFloorPrint(null); scene.environment?.dispose(); renderer.dispose(); renderer.forceContextLoss(); }

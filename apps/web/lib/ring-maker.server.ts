@@ -17,6 +17,7 @@ import { fullRingOffer, sanitizeRingConfig, type RingConfig, type RingConfigRefu
 import { jewelOfferOf, piecesOf, ringDesignOf, ringOfferOf, sanitizeRingShopOptions, shopRingCardsOf, type RingDesign, type RingShopOptions, type ShopRingCard, type ShopRingCardRow } from '@/lib/ring-maker';
 import { fullJewelOffer, kindOfDesign, sanitizeJewelConfig, type JewelConfig, type JewelConfigRefusal, type JewelKind } from '@/lib/jewel-config';
 import { jewelDesignOf } from '@/lib/jewel-maker';
+import { JEWEL_SET_MAX, orderSetParts } from '@/lib/jewel-set';
 
 /** The jeweller's library. `none` = never set up; a stored row that no longer reads is `unread`. */
 export async function readShopRingMaker(client: SupabaseClient, vendorProfileId: string): Promise<Read<RingShopOptions>> {
@@ -82,15 +83,22 @@ export async function buildJewelDesign(admin: SupabaseClient, args: { vendorProf
  * Stores a checked design once (service role — no browser writes). Its id, or null when the write failed. A ring is
  * written exactly as before (its `piece_kind` is the column's default, 'ring'); any other piece names its kind.
  */
-export async function storeRingDesign(admin: SupabaseClient, args: { threadId: string; built: BuiltRingDesign; userId: string | null }): Promise<string | null> {
+export async function storeRingDesign(admin: SupabaseClient, args: { threadId: string; built: BuiltRingDesign; userId: string | null; setId?: string }): Promise<string | null> {
   const kind = kindOfDesign(args.built.config);
-  const row = { thread_id: args.threadId, config: args.built.config, design: args.built.design, created_by: args.userId, ...(kind === 'ring' ? {} : { piece_kind: kind }) };
+  // 💎 A piece of a Jewellery set (V2) carries the set's id; a piece sent on its own is written exactly as before.
+  const row = { thread_id: args.threadId, config: args.built.config, design: args.built.design, created_by: args.userId, ...(kind === 'ring' ? {} : { piece_kind: kind }), ...(args.setId ? { set_id: args.setId } : {}) };
   const { data, error } = await admin.from('ring_designs').insert(row).select('design_id').single();
   if (error || !data) {
     if (error) logQueryError('storeRingDesign', error, { thread_id: args.threadId }, 'graceful_degrade');
     return null;
   }
   return (data as { design_id: string }).design_id;
+}
+
+/** 💎 Removes a set's stored pieces whose message never posted (or whose pieces did not all store). Best effort. */
+export async function dropRingSet(admin: SupabaseClient, setId: string): Promise<void> {
+  const { error } = await admin.from('ring_designs').delete().eq('set_id', setId);
+  if (error) logQueryError('dropRingSet', error, { set_id: setId }, 'graceful_degrade');
 }
 
 /** Removes a stored design whose message never posted, so no design exists that nobody was sent. Best effort. */
@@ -114,16 +122,42 @@ export async function readStoredRingDesign(supabase: SupabaseClient, args: { thr
     return { status: 'unread' };
   }
   if (!data) return { status: 'none' };
-  const row = data as { design_id: string; config: unknown; design: unknown; created_at: string };
+  return storedRowOf(data as StoredRow);
+}
+
+type StoredRow = { design_id: string; config: unknown; design: unknown; created_at: string };
+
+function storedRowOf(row: StoredRow): Read<StoredRingDesign> {
   // Re-checked against the whole catalogue (the send checked it against the jeweller's library at the time). The
   // stored config says which piece it is (a ring's carries no kind), so this read never needs the newer column.
   const kind = kindOfDesign(row.config);
   const checked = kind === 'ring' ? sanitizeRingConfig(row.config, fullRingOffer()) : sanitizeJewelConfig(row.config, fullJewelOffer());
   if (!checked.ok || !isDesign(row.design)) {
-    logQueryError('readStoredRingDesign.shape', { message: checked.ok ? 'design' : checked.reason }, { design_id: args.designId }, 'graceful_degrade');
+    logQueryError('readStoredRingDesign.shape', { message: checked.ok ? 'design' : checked.reason }, { design_id: row.design_id }, 'graceful_degrade');
     return { status: 'unread' };
   }
   return { status: 'ok', data: { designId: row.design_id, kind, config: checked.config, design: row.design, createdAt: row.created_at } };
+}
+
+/**
+ * 💎 A Jewellery set's pieces (V2), on the reader's own session (RLS: thread members), in the maker's order. Any piece
+ * that does not read makes the whole set `unread` — a set is never shown with a piece missing.
+ */
+export async function readStoredRingSet(supabase: SupabaseClient, args: { threadId: string; setId: string }): Promise<Read<StoredRingDesign[]>> {
+  const { data, error } = await supabase.from('ring_designs').select('design_id, config, design, created_at').eq('set_id', args.setId).eq('thread_id', args.threadId).limit(JEWEL_SET_MAX + 1);
+  if (error) {
+    logQueryError('readStoredRingSet', error, { set_id: args.setId }, 'graceful_degrade');
+    return { status: 'unread' };
+  }
+  const rows = (data ?? []) as StoredRow[];
+  if (!rows.length) return { status: 'none' };
+  const parts: StoredRingDesign[] = [];
+  for (const r of rows) {
+    const one = storedRowOf(r);
+    if (one.status !== 'ok') return { status: 'unread' };
+    parts.push(one.data);
+  }
+  return { status: 'ok', data: orderSetParts(parts) };
 }
 
 /** Saves the jeweller's library (service role, after the caller checked the gate and the shop). False = not saved. */

@@ -326,10 +326,16 @@ export const RING_DESIGN_HEAD_WORDS = '💍 Ring design · ';
  */
 export const JEWEL_DESIGN_HEAD_WORDS = '💍 Jewellery design · ';
 
+/**
+ * 💎 The head line of a couple's Jewellery set — several pieces sent together (V2) — the SAME words as `JEWEL_SET_HEAD`
+ * (lib/jewel-set.ts, pinned). It draws the same card, as a set.
+ */
+export const JEWEL_SET_HEAD_WORDS = '💍 Jewellery set · ';
+
 /** Is this message a design the couple sent from the Ring (Jewellery) Maker? (Its card: "Your ring design" · the pieces.) */
 export function isRingDesign(body: string | null | undefined): boolean {
   const b = body ?? '';
-  return b.startsWith(RING_DESIGN_HEAD_WORDS) || b.startsWith(JEWEL_DESIGN_HEAD_WORDS);
+  return b.startsWith(RING_DESIGN_HEAD_WORDS) || b.startsWith(JEWEL_DESIGN_HEAD_WORDS) || b.startsWith(JEWEL_SET_HEAD_WORDS);
 }
 
 /** The jeweller's "Ask for a ring design" invite — the SAME words as `RING_INVITE_BODY` (lib/ring-maker.ts, pinned). */

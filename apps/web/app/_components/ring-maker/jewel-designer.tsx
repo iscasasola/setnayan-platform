@@ -13,7 +13,7 @@
  * 💰 The couple never sees a cost: the jeweller prices the design in the chat. The 3D is handed in by the ring designer
  * (`figure`) so the engine keeps its one door (`ring-figure-3d.tsx`, loaded by `ring-designer.tsx` only).
  */
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRiseClose } from '@/app/_components/rise/rise-screen';
 import { AlertCircle, ArrowLeft, ArrowRight, Check, RotateCcw, Send, Sparkles, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
@@ -59,7 +59,7 @@ import {
 import type { RingLook, RingStill } from '@/lib/ring-3d/types';
 import base from '../cake-maker/cake-designer.module.css';
 import css from './ring-designer.module.css';
-import { CheckLines, Pills, Range, Row, Sec } from './ring-parts';
+import { CheckLines, Pills, Range, Row, Sec, SetPicker, type JewelSetSend } from './ring-parts';
 
 type Step = 'style' | 'stone' | 'metal' | 'check' | 'send';
 const STEP_NAME: Record<OtherJewelKind, Record<Step, string>> = {
@@ -89,6 +89,7 @@ export function JewelBody({
   brand = MAKER_BRAND_DEFAULT,
   title,
   kinds,
+  set = null,
   onDraft,
   figure,
 }: {
@@ -102,11 +103,17 @@ export function JewelBody({
   brand?: MakerBrand;
   title: string;
   kinds: React.ReactNode;
+  /** 💎 Send together as a set (V2): the other pieces designed here. Null: this piece is sent on its own. */
+  set?: JewelSetSend | null;
   onDraft: (c: JewelConfig) => void;
   figure: (p: JewelFigureProps) => React.ReactNode;
 }) {
   const close = useRiseClose() ?? onClose;
   const [config, setConfig] = useState<JewelConfig>(() => fitJewelConfig(start ?? startingJewel(kind), offer));
+  // 💎 A piece looked at counts as designed: it can go in a set from another piece's Send.
+  useEffect(() => {
+    onDraft(config);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- once, as the piece opens
   const [step, setStep] = useState<Step>('style');
   const [look, setLook] = useState<RingLook>({ view: 'front', cam: null, spin: false });
   const [no3d, setNo3d] = useState(false);
@@ -174,7 +181,7 @@ export function JewelBody({
     if (!send || preview) return;
     setState({ s: 'sending' });
     try {
-      const r = await send(checked.config);
+      const r = set && set.picked.length ? await set.send(checked.config) : await send(checked.config);
       setState(r.ok ? { s: 'sent' } : { s: 'failed', message: r.message });
     } catch {
       setState({ s: 'failed', message: 'Your design didn’t go across. It is kept here. Send it again.' });
@@ -506,6 +513,7 @@ export function JewelBody({
                     <small>{formatCount(JEWEL_NOTES_MAX - config.notes.length)} letters left</small>
                   </label>
                 </Sec>
+                {set ? <SetPicker set={set} /> : null}
                 {blocked ? <CheckLines checks={{ blocks: checks.blocks, warns: [], oks: [] }} /> : null}
               </>
             ) : null}
@@ -515,7 +523,7 @@ export function JewelBody({
             {state.s === 'sent' ? (
               <div className={base.sent} role="status" data-ring-sent="">
                 <Check aria-hidden className="h-4 w-4 flex-none" />
-                <span>Sent to {shopName}. Your design is in the message.</span>
+                <span>Sent to {shopName}. Your {set && set.picked.length ? 'set' : 'design'} is in the message.</span>
                 <ActionButton tone="neutral" icon={X} label="Close" onClick={close} />
               </div>
             ) : (
@@ -534,7 +542,7 @@ export function JewelBody({
                     tone="brand"
                     main
                     icon={Send}
-                    label={state.s === 'sending' ? 'Sending…' : state.s === 'failed' ? 'Send again' : `Send to ${shopName}`}
+                    label={state.s === 'sending' ? 'Sending…' : state.s === 'failed' ? 'Send again' : set && set.picked.length ? `Send the set to ${shopName}` : `Send to ${shopName}`}
                     onClick={finish}
                     disabled={state.s === 'sending' || blocked}
                     data-ring-send=""

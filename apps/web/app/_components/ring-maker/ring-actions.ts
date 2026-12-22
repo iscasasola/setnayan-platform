@@ -11,6 +11,9 @@ import 'server-only';
  *   · `open`    — the couple opens "Design a ring" in their chat: the jeweller's offer (server-side, scoped to the shop of
  *                 THEIR chat), its size scale, the event's monogram. No prices leave the server.
  *   · `send`    — the couple sends the design: re-checked against the library, stored once, posted as ONE message.
+ *   · `send_set` — 💎 V2: the couple sends several pieces together (rings, earrings, necklace, headpiece): each checked
+ *                 as `send` checks one, stored with one shared set id, posted as ONE "Jewellery set" message. `design`
+ *                 reads it back as `op: 'set'` (every piece, and the jeweller's one quote for the set).
  *   · `invite`  — the jeweller's "Ask for a ring design": posts the invite card in their own chat.
  *   · `status`  — the chat's ＋ tray asks whether to draw the Ring tile, for which side, and (V2) the pieces it makes.
  *   · `options` / `save` — Shop › Specialized tools › Ring Maker: read and save the library (the shop's managers).
@@ -28,16 +31,17 @@ import { shopPlusGate } from '@/lib/shop-plus-gate.server';
 import { resolveMonogram } from '@/lib/monogram';
 import { HERO_MONOGRAM_COLUMNS } from '@/lib/hero-monogram-columns';
 import { RING_CONFIG_REFUSAL_WORDS, type RingConfig } from '@/lib/ring-config';
-import { JEWEL_CONFIG_REFUSAL_WORDS, isJewelConfig, type JewelConfig, type JewelKind, type JewelOffer } from '@/lib/jewel-config';
+import { JEWEL_CONFIG_REFUSAL_WORDS, isJewelConfig, kindOfDesign, type JewelConfig, type JewelKind, type JewelOffer } from '@/lib/jewel-config';
 import { jewelQuoteOf, type JewelQuote } from '@/lib/jewel-maker';
+import { JEWEL_SET_REFUSAL_WORDS, checkSetKinds, formatJewelSetBlock, jewelSetQuoteOf, jewelSetRefOf, setPartLabel, type JewelSetQuote } from '@/lib/jewel-set';
 import {
   JEWEL_DESIGN_HEAD,
   RING_DESIGN_HEAD,
   RING_DESIGN_NOT_SENT,
-  piecesOf,
   ringInviteBodyFor,
   formatRingDesignBlock,
   jewelOfferOf,
+  piecesOf,
   ringDesignRefOf,
   ringQuoteOf,
   ringShopTemplate,
@@ -52,11 +56,13 @@ import {
   buildJewelDesign,
   buildRingDesign,
   dropRingDesign,
+  dropRingSet,
   readRingMakerOn,
   readShopRingCards,
   readShopRingMaker,
   readShopRingToolOpen,
   readStoredRingDesign,
+  readStoredRingSet,
   saveShopRingMaker,
   storeRingDesign,
 } from '@/lib/ring-maker.server';
@@ -78,12 +84,29 @@ export type RingDesignRead = {
   sentAt: string;
 };
 
+/** 💎 A Jewellery set's card (V2): every piece, in the maker's order. The quote and sheets are the jeweller's alone. */
+export type RingSetRead = {
+  ok: true;
+  op: 'set';
+  viewer: 'vendor' | 'couple';
+  parts: { kind: JewelKind; design: RingDesign; config: RingConfig | JewelConfig }[];
+  /** The jeweller's side only: the set's one quote, a section per piece, from their library now (null for the couple). */
+  quote: JewelSetQuote | null;
+  /** The jeweller's side only, with `quote`: each piece's own quote, in `parts` order, for the build sheet. */
+  partQuotes: (RingQuote | JewelQuote)[] | null;
+  cards: ShopRingCard[];
+  /** A newer set from the couple in this chat — this card says it was replaced. */
+  replaced: boolean;
+  sentAt: string;
+};
+
 export type RingOpenRead = { ok: true; op: 'open'; shopName: string; offer: JewelOffer; sizeScale: RingSizeScale | null; monogramText: string | null; logoUrl: string | null; floorLogo: boolean };
 
 export type RingActionInput =
   | { op: 'design'; threadId: string; messageId: string }
   | { op: 'open'; threadId: string }
   | { op: 'send'; threadId: string; config: unknown }
+  | { op: 'send_set'; threadId: string; configs: unknown }
   | { op: 'invite'; threadId: string }
   | { op: 'status'; threadId: string }
   | { op: 'options' }
@@ -91,8 +114,9 @@ export type RingActionInput =
 
 export type RingActionResult =
   | RingDesignRead
+  | RingSetRead
   | RingOpenRead
-  | { ok: true; op: 'send' | 'invite' | 'save' }
+  | { ok: true; op: 'send' | 'send_set' | 'invite' | 'save' }
   | { ok: true; op: 'status'; on: boolean; side: 'couple' | 'vendor'; /** 💎 The pieces the shop makes (V2) — the tile's words follow them. */ pieces: JewelKind[] }
   | { ok: true; op: 'options'; options: RingShopOptions; saved: boolean; locked: boolean }
   | { ok: false; message: string };
@@ -180,6 +204,8 @@ export async function runRingAction(input: RingActionInput): Promise<RingActionR
     const msg = msgRes.data as { body: string | null; sender_role: string | null; created_at: string } | null;
     // Only the couple's own words name a design.
     if (!threadRes.data || !msg || msg.sender_role !== 'couple') return fail();
+    const setRef = jewelSetRefOf(msg.body);
+    if (setRef) return readRingSet(supabase, user.id, { threadId, setId: setRef, vendorProfileId: (threadRes.data as { vendor_profile_id: string }).vendor_profile_id, sentAt: msg.created_at });
     const ref = ringDesignRefOf(msg.body);
     if (!ref) return fail();
     const thread = threadRes.data as { vendor_profile_id: string };
@@ -215,6 +241,44 @@ export async function runRingAction(input: RingActionInput): Promise<RingActionR
   const t = threadRow as { event_id: string | null; vendor_profile_id: string } | null;
   if (!t || !t.event_id) return fail('Open this from your chat with the jeweller.');
   const admin = createAdminClient();
+
+  if (op === 'send_set') {
+    // 💎 A set: every piece checked exactly as a single send checks it, against what the shop makes now.
+    const raw = (input as { configs: unknown }).configs;
+    if (!Array.isArray(raw)) return fail(JEWEL_SET_REFUSAL_WORDS.shape);
+    const refused = checkSetKinds(raw.map(kindOfDesign));
+    if (refused) return fail(JEWEL_SET_REFUSAL_WORDS[refused]);
+    const lib = await readShopRingMaker(admin, t.vendor_profile_id);
+    if (lib.status === 'unread') return fail('Couldn’t check your set. Try again.');
+    if (lib.status !== 'ok') return fail('This jeweller’s Ring Maker isn’t on.');
+    const makes = piecesOf(lib.data);
+    if (!raw.every((c) => makes.includes(kindOfDesign(c)))) return fail('This jeweller doesn’t make every piece in your set. Send the pieces they make.');
+    const built: { kind: JewelKind; built: Extract<Awaited<ReturnType<typeof buildRingDesign>>, { ok: true }>['built'] }[] = [];
+    for (const config of raw) {
+      const jewel = isJewelConfig(config);
+      const b = jewel
+        ? await buildJewelDesign(admin, { vendorProfileId: t.vendor_profile_id, eventId: t.event_id, config })
+        : await buildRingDesign(admin, { vendorProfileId: t.vendor_profile_id, eventId: t.event_id, config });
+      if (!b.ok) {
+        const why = jewel ? JEWEL_CONFIG_REFUSAL_WORDS[b.reason as keyof typeof JEWEL_CONFIG_REFUSAL_WORDS] : RING_CONFIG_REFUSAL_WORDS[b.reason as keyof typeof RING_CONFIG_REFUSAL_WORDS];
+        return fail(`${setPartLabel(kindOfDesign(config))}: ${why}`);
+      }
+      built.push({ kind: kindOfDesign(config), built: b.built });
+    }
+    const setId = crypto.randomUUID();
+    for (const b of built) {
+      if (!(await storeRingDesign(admin, { threadId, built: b.built, userId: user.id, setId }))) {
+        await dropRingSet(admin, setId);
+        return fail(RING_DESIGN_NOT_SENT);
+      }
+    }
+    const sent = await sendChatMessageCore(supabase, { threadId, body: formatJewelSetBlock(built.map((b) => ({ kind: b.kind, design: b.built.design })), setId) });
+    if (!sent.ok) {
+      await dropRingSet(admin, setId);
+      return fail(RING_DESIGN_NOT_SENT);
+    }
+    return { ok: true, op: 'send_set' };
+  }
 
   if (op === 'send') {
     const config = (input as { config: unknown }).config;
@@ -258,5 +322,51 @@ export async function runRingAction(input: RingActionInput): Promise<RingActionR
     // `logo_url` is not always a URL (an upload holds a storage key) — only a plain https URL is drawn; else the shop name.
     logoUrl: shop?.logo_url && /^https:\/\//.test(shop.logo_url) ? shop.logo_url : null,
     floorLogo: options.data.floorLogo !== false,
+  };
+}
+
+/**
+ * 💎 A Jewellery set's card (V2): every piece, read on the reader's own session. The jeweller's side also gets the set's
+ * one quote — each piece priced from THEIR library now, a section per piece — and each piece's own quote for the build
+ * sheet. A refused library read leaves the card without Make a quote (never a quote from a guessed price).
+ */
+async function readRingSet(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string,
+  args: { threadId: string; setId: string; vendorProfileId: string; sentAt: string },
+): Promise<RingActionResult> {
+  const [stored, profile, newer] = await Promise.all([
+    readStoredRingSet(supabase, { threadId: args.threadId, setId: args.setId }),
+    fetchOwnVendorProfile(supabase, userId),
+    // A newer SET replaces this one (a single piece sent later keeps its own card; the jeweller sees both).
+    supabase.from('ring_designs').select('design_id').eq('thread_id', args.threadId).gt('created_at', args.sentAt).not('set_id', 'is', null).neq('set_id', args.setId).limit(1),
+  ]);
+  if (stored.status !== 'ok' || newer.error) {
+    if (newer.error) logQueryError('ringAction.set', newer.error, { thread_id: args.threadId }, 'graceful_degrade');
+    return fail();
+  }
+  const viewer = profile && profile.vendor_profile_id === args.vendorProfileId ? 'vendor' : 'couple';
+  let quote: JewelSetQuote | null = null;
+  let partQuotes: (RingQuote | JewelQuote)[] | null = null;
+  let cards: ShopRingCard[] = [];
+  if (viewer === 'vendor') {
+    const admin = createAdminClient();
+    const [lib, cardRead] = await Promise.all([readShopRingMaker(admin, args.vendorProfileId), readShopRingCards(admin, args.vendorProfileId)]);
+    if (lib.status === 'ok') {
+      partQuotes = stored.data.map((p) => (isJewelConfig(p.config) ? jewelQuoteOf(lib.data, p.config) : ringQuoteOf(lib.data, p.config)));
+      quote = jewelSetQuoteOf(stored.data.map((p, i) => ({ kind: p.kind, title: p.design.title, quote: partQuotes![i]! })));
+    }
+    if (cardRead.status === 'ok') cards = cardRead.data;
+  }
+  return {
+    ok: true,
+    op: 'set',
+    viewer,
+    parts: stored.data.map((p) => ({ kind: p.kind, design: p.design, config: p.config })),
+    quote,
+    partQuotes,
+    cards,
+    replaced: (newer.data ?? []).length > 0,
+    sentAt: args.sentAt,
   };
 }

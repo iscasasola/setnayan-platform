@@ -116,3 +116,33 @@ export function Pills<T extends string, O extends { id: T; label: string }>({ la
     </div>
   );
 }
+
+/**
+ * 💎 SEND TOGETHER AS A SET (Jewellery Maker V2 — owner 22 Dec 2026, "keep building the next versions of the makers").
+ * Offered on Send when the couple has designed another piece the jeweller makes: tick the pieces to send with this one,
+ * and the last button sends them all as ONE "Jewellery set" message. Nothing ticked = this piece alone, as before.
+ */
+export type JewelSetSend = {
+  /** The other pieces the couple has designed here, that the jeweller makes. */
+  others: { kind: string; label: string }[];
+  picked: string[];
+  toggle: (kind: string) => void;
+  /** Sends this piece with the picked ones. */
+  send: (current: unknown) => Promise<{ ok: true } | { ok: false; message: string }>;
+};
+
+export function SetPicker({ set }: { set: JewelSetSend }) {
+  return (
+    <Sec title="Send together as a set" hint="Optional">
+      <div className={base.pills} role="group" aria-label="Send with this piece" data-ring-set-pick="">
+        {set.others.map((o) => (
+          <button key={o.kind} type="button" role="checkbox" aria-checked={set.picked.includes(o.kind)} className={base.chipBtn} onClick={() => set.toggle(o.kind)} data-ring-set-kind={o.kind}>
+            {set.picked.includes(o.kind) ? <Check aria-hidden className="mr-1 inline h-3.5 w-3.5" /> : null}
+            Your {o.label.toLowerCase()}
+          </button>
+        ))}
+      </div>
+      <p className={base.note}>Your jeweller gets one message with every piece, and quotes the set together.</p>
+    </Sec>
+  );
+}

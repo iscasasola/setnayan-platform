@@ -392,7 +392,13 @@ export function mountBagStudio(canvas, opts) { /* typed as MountBagStudio in ./t
       for (const [lw, c] of [[16, '#8a8a8a'], [9, '#a8a8a8'], [4, '#c8c8c8']]) { g.lineWidth = lw; g.strokeStyle = c; g.strokeText(text, W / 2, H / 2 + 8); }   // the padding: low at each letter's edge, high along its middle (no blur: cheap on a phone)
       satin(g, 'rgba(255,255,255,.45)', 'rgba(0,0,0,.3)', 5); }, { anisotropy: 4 });
     map.userData.bump = bump; return map; }
-  const labelTex = canvasTex(256, 128, (g, w, h) => { g.fillStyle = '#fbf8f1'; g.fillRect(0, 0, w, h); g.strokeStyle = '#b89a62'; g.lineWidth = 3; g.setLineDash([8, 6]); g.strokeRect(8, 8, w - 16, h - 16); g.fillStyle = '#6e6a62'; g.font = '600 26px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('SHOP LOGO', w / 2, h / 2); }, { colorSpace: THREE.SRGBColorSpace });
+  /* The shop's label sewn inside: a woven ivory tag with a stitched edge. The shop's own logo is drawn on it once the page
+     hands it in (`setLabelLogo`, a picture loaded CORS-safe); with none, or one that fails, the placeholder stays. */
+  const paintLabel = (g, w, h, logo) => { g.setLineDash([]); g.clearRect(0, 0, w, h); g.fillStyle = '#fbf8f1'; g.fillRect(0, 0, w, h); g.strokeStyle = '#b89a62'; g.lineWidth = 3; g.setLineDash([8, 6]); g.strokeRect(8, 8, w - 16, h - 16); g.setLineDash([]);
+    const lw = logo && (logo.naturalWidth || logo.width), lh = logo && (logo.naturalHeight || logo.height);
+    if (lw && lh) { const k = Math.min((w - 44) / lw, (h - 36) / lh), dw = lw * k, dh = lh * k; g.drawImage(logo, (w - dw) / 2, (h - dh) / 2, dw, dh); return; }
+    g.fillStyle = '#6e6a62'; g.font = '600 26px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('SHOP LOGO', w / 2, h / 2); };
+  const labelTex = canvasTex(256, 128, (g, w, h) => paintLabel(g, w, h, null), { colorSpace: THREE.SRGBColorSpace, anisotropy: 4 });
   /* ═══ B1 geometry: sewn panels, not blobs ═══
      A flat bag is built the way it is sewn: a front panel and a back panel (pillowed by the structure), turned over a small
      radius to a seam, and a gusset strip between the seams around the sides and base. The top is a real mouth: open under a
@@ -867,7 +873,7 @@ export function mountBagStudio(canvas, opts) { /* typed as MountBagStudio in ./t
   const shadow = new THREE.Mesh(shadowGeo, shadowMat);
   let dirty = true, lastAct = performance.now(), lastT = 0, nFrames = 0, camAnim = null;
   /* 🏷 The ONE maker branding's floor print (the same picture, type, ink and opacity as the gown, cake, shoe and ring makers):
-     the Setnayan mark (a shop's logo once the maker is built) with "Setnayan" under it, on the floor in front of the stand. */
+     the shop's logo (the Setnayan mark when it has none) with "Setnayan" under it, on the floor in front of the stand. */
   const BRAND = (() => { const P = { w: 1024, h: 640, band: 112, font: 58, opacity: .82, ink: 'rgba(60,52,44,0.72)' }, W = 16, Dd = W * P.h / P.w, cvs = document.createElement('canvas'); cvs.width = P.w; cvs.height = P.h; const tex = new THREE.CanvasTexture(cvs); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(W, Dd), new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: P.opacity, depthWrite: false, toneMapped: false })); mesh.visible = false; mesh.renderOrder = -1;
     const qFront = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 0))), qSide = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, -1), new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 1, 0)));
@@ -934,6 +940,7 @@ export function mountBagStudio(canvas, opts) { /* typed as MountBagStudio in ./t
       opts.onReady?.();
     },
     setFloorPrint(print) { BRAND.paintPrint(print); },
+    setLabelLogo(logo) { const c = labelTex.image; try { paintLabel(c.getContext('2d'), c.width, c.height, logo); } catch { paintLabel(c.getContext('2d'), c.width, c.height, null); } labelTex.needsUpdate = true; dirty = true; if (opts.still && SPECS.length) { draw(); dirty = false; } },
     capture() { draw(); dirty = false; return renderer.domElement.toDataURL('image/webp', 0.86); },
     resize,
     dispose() {

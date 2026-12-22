@@ -35,6 +35,8 @@ const OPEN: GownOpenRead = {
   ok: true,
   op: 'open',
   shopName: SHOP,
+  logoUrl: null,
+  floorLogo: true,
   offer: { fabricTypes: ['satin', 'mikado', 'crepe'], fabricRefs: [], laceRefs: [], lookRefs: [LOOK_ID] },
   fabrics: [],
   cloths: [],

@@ -6,13 +6,14 @@
  *
  * Loaded only through `bag-view.tsx` (`next/dynamic`, ssr off), so three.js never reaches a page that does not open a
  * bag in 3D. It reads and writes nothing. If the phone takes WebGL away, the shared `ContextLostNotice` says so.
+ * The shop's logo (`brand.logoUrl`) goes on the floor print and on the label sewn inside.
  */
 import { useEffect, useRef, useState } from 'react';
 import type { BagFigureSpec } from '@/lib/bag-config';
 import { mountBagStudio, type BagStudio, type BagStudioView } from '@/lib/bag-3d';
 import { ContextLostNotice, isPhoneGpu } from '@/app/_components/plan3d/phone-gpu-budget';
 import { MAKER_BRAND_DEFAULT, type MakerBrand } from '@/lib/maker-brand';
-import { useMakerFloorPicture } from './maker-brand';
+import { useMakerFloorPicture, useMakerShopLogo } from './maker-brand';
 import css from './cake-view.module.css';
 
 const isReduced = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -36,6 +37,8 @@ export default function BagFigure3D({
   const [lost, setLost] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const print = useMakerFloorPicture(brand, false);
+  // The shop's own logo on the label sewn inside; none, or one that fails to load, keeps the placeholder.
+  const labelLogo = useMakerShopLogo(brand.logoUrl);
   const said = useRef(label);
   said.current = label;
 
@@ -80,6 +83,10 @@ export default function BagFigure3D({
   useEffect(() => {
     studio.current?.setFloorPrint(print);
   }, [print, attempt]);
+
+  useEffect(() => {
+    studio.current?.setLabelLogo(labelLogo);
+  }, [labelLogo, attempt]);
 
   if (lost)
     return (

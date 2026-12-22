@@ -156,7 +156,8 @@ export function GownChatMaker({
           <GownDesigner
             contained
             onUndo={setUndo}
-            shopChip={{ name: read.data.shopName, logoUrl: null }}
+            shopChip={{ name: read.data.shopName, logoUrl: read.data.logoUrl }}
+            brand={{ logoUrl: read.data.logoUrl, floor: read.data.floorLogo }}
             seed={{ config: startAt.config, body: startAt.body }}
             start={seedTab ?? startAt.tab}
             fabrics={fabrics}

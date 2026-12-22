@@ -14,7 +14,7 @@ const OFFER = fullBagOffer();
 
 /** The admin preview's read (every pick, no couple data) — or, for ?view=mood, a sample couple's colours and gown. */
 function seedOf(view: string): BagOpenRead {
-  const base: BagOpenRead = { ok: true, op: 'open', shopName: SHOP, offer: OFFER, shopColours: [], mood: [], gown: null, monogramText: null };
+  const base: BagOpenRead = { ok: true, op: 'open', shopName: SHOP, logoUrl: null, offer: OFFER, shopColours: [], mood: [], gown: null, monogramText: null };
   if (view !== 'mood') return base;
   return {
     ...base,

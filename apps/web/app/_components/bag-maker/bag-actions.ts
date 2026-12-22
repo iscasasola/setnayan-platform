@@ -29,6 +29,7 @@ import { shopPlusGate } from '@/lib/shop-plus-gate.server';
 import { resolveMonogram } from '@/lib/monogram';
 import { HERO_MONOGRAM_COLUMNS } from '@/lib/hero-monogram-columns';
 import { bagDesignRows, type BagConfig, type BagOffer } from '@/lib/bag-config';
+import { makerShopLogoUrl } from '@/lib/maker-brand';
 import {
   BAG_DESIGN_NOT_SENT,
   BAG_DESIGN_UNREADABLE,
@@ -63,6 +64,8 @@ export type BagOpenRead = {
   ok: true;
   op: 'open';
   shopName: string;
+  /** The shop's own logo (a plain https URL only, `makerShopLogoUrl`) for the floor print and the label inside; null = the placeholder. */
+  logoUrl: string | null;
   /** What the shop offers, as catalog ids — no price. */
   offer: BagOffer;
   shopColours: { name: string; hex: string }[];
@@ -242,7 +245,7 @@ export async function runBagAction(input: BagActionInput): Promise<BagActionResu
     readShopBagToolOpen(admin, t.vendor_profile_id, t.event_id),
     readMoodBagColours(supabase, t.event_id),
     readBagGownMatch(supabase, t.event_id),
-    admin.from('vendor_profiles').select('business_name').eq('vendor_profile_id', t.vendor_profile_id).maybeSingle(),
+    admin.from('vendor_profiles').select('business_name, logo_url').eq('vendor_profile_id', t.vendor_profile_id).maybeSingle(),
     supabase.from('events').select(HERO_MONOGRAM_COLUMNS).eq('event_id', t.event_id).maybeSingle(),
   ]);
   if (options.status === 'unread' || allowed.status === 'unread' || shopRes.error) {
@@ -257,6 +260,7 @@ export async function runBagAction(input: BagActionInput): Promise<BagActionResu
     ok: true,
     op: 'open',
     shopName: ((shopRes.data as { business_name: string | null } | null)?.business_name ?? '').trim() || 'the shop',
+    logoUrl: makerShopLogoUrl((shopRes.data as { logo_url: string | null } | null)?.logo_url),
     offer: bagOfferOf(options.data),
     shopColours: options.data.colours,
     mood: mood.status === 'ok' ? mood.data : [],

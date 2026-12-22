@@ -116,6 +116,7 @@ function sampleOpen(o: CakeShopOptions): CakeOpenRead {
     ok: true,
     op: 'open',
     shopName: 'Dulce Cakes',
+    logoUrl: null,
     options: o,
     cards: [{ id: 'lab-card', name: 'Wedding cake', oneCentavos: ONE, usualPrepDays: 5 }],
     mood: [

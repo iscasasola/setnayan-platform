@@ -583,7 +583,7 @@ function bakeFloor(box, fy) { const ct = box.getCenter(new THREE.Vector3()), sz 
   root.traverse(o => { if (!o.isMesh) return; if (o.isInstancedMesh) { o.computeBoundingBox(); bb.copy(o.boundingBox).applyMatrix4(o.matrixWorld); } else { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); bb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); }
     if (bb.min.y - fy > 9) return; const k = o.isInstancedMesh ? new THREE.InstancedMesh(o.geometry, reflMat(o.material), o.count) : new THREE.Mesh(o.geometry, reflMat(o.material)); if (o.isInstancedMesh) k.instanceMatrix = o.instanceMatrix; k.matrixAutoUpdate = false; k.matrix.copy(o.matrixWorld); reflG.add(k); }); reflG.position.y = 2 * fy; reflU.uFy.value = fy; reflG.visible = true; }
 /* 🏷 The ONE maker branding's floor print (the same picture, type, ink and opacity as the gown, cake and shoe makers):
-   the Setnayan mark (a shop's logo once the maker is built) with "Setnayan" under it, on the floor in front of the rings. */
+   the shop's logo (the Setnayan mark when it has none) with "Setnayan" under it, on the floor in front of the rings. */
 /* 🏷 The ONE maker branding's floor print (lib/maker-brand.ts): the page paints it (`useMakerFloorPicture`) and hands
    the canvas in through setFloorPrint; laid here on the floor in front of the rings, 16 mm wide. */
 const BRAND = (() => { const W = 16, Dd = makerFloorPrintDepth(W);

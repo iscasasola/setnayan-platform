@@ -53,6 +53,14 @@ export function makerFloorPictureBox(nw: number, nh: number, own: boolean): { x:
   return { x: (W - w) / 2, y: (H - band - h) / 2 + 10, w, h };
 }
 
+/**
+ * The shop's logo a maker may draw: `vendor_profiles.logo_url` only when it is a plain https URL (an upload holds a
+ * storage key, never handed to the browser raw), else null and the placeholder stays. The Ring Maker's rule, shared
+ * by the bag, cake and gown makers (owner 22 Dec 2026: *"keep building the next versions of the makers"*).
+ */
+export const makerShopLogoUrl = (raw: string | null | undefined): string | null =>
+  typeof raw === 'string' && /^https:\/\/[^\s]+$/.test(raw.trim()) ? raw.trim() : null;
+
 /** A shop's switch, read from its maker options (absent = on, the prototype's default). */
 export const makerFloorLogoOn = (o: { floorLogo?: boolean } | null | undefined): boolean => o?.floorLogo !== false;
 

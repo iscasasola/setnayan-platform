@@ -147,3 +147,4 @@
 /dev/arrival-lab/suppliers	# 2026-12-10 · internal (dev lab, 404 in production) · the arrival lab's Suppliers tab, a kept copy swapped in place (#8969), for the shots; reached by typing its address or from the lab's own bar
 /dev/home-arrival-lab	# 2026-12-10 · internal (dev lab, 404 in production) · the account home's ?seg= tabs taking the event tabs' slide, and a tap answering at once, on sample sections (PR B after #8969), for the shots; reached by typing its address
 /dev/branch-requests-lab	# 2026-12-08 · internal (dev lab, 404 in production) · branches: papers first, one at a time, supplier and admin views on fixtures (#8866), for the shots; reached by typing its address
+/dev/bag-maker-lab	# 2026-12-22 · internal (dev lab, 404 in production) · the Bag Maker designer and its 3D bag on fixtures (V2), for the shots; reached by typing its address

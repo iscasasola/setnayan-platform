@@ -68,7 +68,7 @@ import {
   sanitizeRingConfig,
 } from '@/lib/ring-config';
 import { ringDesignOf, ringSizeWords, ringTileText, type RingSizeScale } from '@/lib/ring-maker';
-import { JEWEL_KINDS, isJewelConfig, jewelOfferFrom, kindOfDesign, sanitizeJewelConfig, type JewelConfig, type JewelKind, type JewelOffer, type OtherJewelKind } from '@/lib/jewel-config';
+import { JEWEL_KINDS, fitJewelConfig, isJewelConfig, jewelOfferFrom, kindOfDesign, sanitizeJewelConfig, startingJewel, type JewelConfig, type JewelKind, type JewelOffer, type OtherJewelKind } from '@/lib/jewel-config';
 import type { RingHandFits, RingLook } from '@/lib/ring-3d/types';
 import type { RingFigureHandle } from './ring-figure-3d';
 import { JewelBody } from './jewel-designer';
@@ -143,17 +143,48 @@ function Designer(props: RingDesignerProps) {
     ring: (starts.find((c) => !isJewelConfig(c)) as RingConfig | undefined) ?? null,
     other: Object.fromEntries(starts.filter(isJewelConfig).map((c) => [c.kind, c])),
   });
-  // 💎 Send together as a set (V2): the other pieces designed here, ticked to go with this one.
+  // 💎 Send together as a set (V2): the other pieces the jeweller makes, ticked to go with this one.
   const [picked, setPicked] = useState<JewelKind[]>(() => (starts.length > 1 ? starts.map(kindOfDesign) : []));
+  // 💎 Pieces added to the set from Send with the maker's starting design, not opened since (their note offers Open).
+  const [added, setAdded] = useState<JewelKind[]>([]);
   const draftOf = (k: JewelKind): RingConfig | JewelConfig | null => (k === 'ring' ? drafts.current.ring : (drafts.current.other[k] ?? null));
-  const others = offer.pieces.filter((k) => k !== kind && draftOf(k) != null);
+  /** Opening a piece (its tab, or Open from Send) makes its starting design the couple's own. */
+  const openPiece = (k: JewelKind) => {
+    setAdded((a) => a.filter((x) => x !== k));
+    setKind(k);
+  };
+  // Every other piece the jeweller makes can join — one not designed yet starts from sensible defaults (V2.1).
+  const others = offer.pieces.filter((k) => k !== kind);
   const sendSet = props.sendSet;
   const set: JewelSetSend | null =
     sendSet && !props.preview && others.length > 0
       ? {
-          others: others.map((k) => ({ kind: k, label: setPartLabel(k) })),
+          others: others.map((k) => ({ kind: k, label: setPartLabel(k), designed: draftOf(k) != null && !added.includes(k), added: added.includes(k) })),
           picked: picked.filter((k) => others.includes(k)),
-          toggle: (k) => setPicked((p) => (p.includes(k as JewelKind) ? p.filter((x) => x !== k) : [...p, k as JewelKind])),
+          toggle: (raw) => {
+            const k = raw as JewelKind;
+            if (picked.includes(k)) {
+              // A piece added only for the set, and never opened, leaves with its starting design.
+              if (added.includes(k)) {
+                if (k === 'ring') drafts.current.ring = null;
+                else delete drafts.current.other[k];
+                setAdded((a) => a.filter((x) => x !== k));
+              }
+              setPicked((p) => p.filter((x) => x !== k));
+              return;
+            }
+            if (draftOf(k) == null) {
+              if (k === 'ring') drafts.current.ring = fitRingConfig(startingRingConfig(), offer);
+              else drafts.current.other[k] = fitJewelConfig(startingJewel(k), offer);
+              setAdded((a) => [...a, k]);
+            }
+            setPicked((p) => [...p, k]);
+          },
+          // Open from Send keeps the set together: the piece being left joins it, so the set reads the same from there.
+          open: (k) => {
+            setPicked((p) => (p.includes(kind) ? p : [...p, kind]));
+            openPiece(k as JewelKind);
+          },
           send: async (current) => {
             const configs: (RingConfig | JewelConfig)[] = [current as RingConfig | JewelConfig];
             for (const k of picked.filter((x) => others.includes(x))) {
@@ -171,7 +202,7 @@ function Designer(props: RingDesignerProps) {
     offer.pieces.length > 1 ? (
       <div className={base.pills} role="radiogroup" aria-label="What are you designing?" data-jewel-kinds="">
         {JEWEL_KINDS.filter((k) => offer.pieces.includes(k.id)).map((k) => (
-          <button key={k.id} type="button" role="radio" aria-checked={kind === k.id} className={base.chipBtn} onClick={() => setKind(k.id)} data-jewel-kind={k.id}>
+          <button key={k.id} type="button" role="radio" aria-checked={kind === k.id} className={base.chipBtn} onClick={() => openPiece(k.id)} data-jewel-kind={k.id}>
             {k.label}
           </button>
         ))}

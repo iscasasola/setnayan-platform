@@ -5,7 +5,7 @@
  * size screens (RING_MAKER_PLAN_2026-12-12 §4, §6). Kept apart so the size screens load only when opened.
  */
 import { useState } from 'react';
-import { AlertCircle, ArrowLeft, Check, X } from 'lucide-react';
+import { AlertCircle, ArrowLeft, ArrowRight, Check, Plus, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { RING_SIZE_MM, f1 } from '@/lib/ring-config';
 import base from '../cake-maker/cake-designer.module.css';
@@ -119,29 +119,43 @@ export function Pills<T extends string, O extends { id: T; label: string }>({ la
 
 /**
  * 💎 SEND TOGETHER AS A SET (Jewellery Maker V2 — owner 22 Dec 2026, "keep building the next versions of the makers").
- * Offered on Send when the couple has designed another piece the jeweller makes: tick the pieces to send with this one,
- * and the last button sends them all as ONE "Jewellery set" message. Nothing ticked = this piece alone, as before.
+ * Offered on Send when the jeweller makes more than one piece: tick the pieces to send with this one, and the last button
+ * sends them all as ONE "Jewellery set" message. Nothing ticked = this piece alone, as before.
+ * V2.1: ANY piece the jeweller makes can join, not only one opened before — a piece not designed yet joins with the
+ * maker's starting design (fitted to what the shop offers), and says so with an Open button to change it.
  */
 export type JewelSetSend = {
-  /** The other pieces the couple has designed here, that the jeweller makes. */
-  others: { kind: string; label: string }[];
+  /** The other pieces the jeweller makes. `designed`: the couple has it here; `added`: it joined with the starting design. */
+  others: { kind: string; label: string; designed: boolean; added: boolean }[];
   picked: string[];
   toggle: (kind: string) => void;
+  /** Opens a piece to change it (its draft is kept, and stays in the set). */
+  open: (kind: string) => void;
   /** Sends this piece with the picked ones. */
   send: (current: unknown) => Promise<{ ok: true } | { ok: false; message: string }>;
 };
 
 export function SetPicker({ set }: { set: JewelSetSend }) {
+  const fresh = set.others.filter((o) => o.added && set.picked.includes(o.kind));
   return (
     <Sec title="Send together as a set" hint="Optional">
       <div className={base.pills} role="group" aria-label="Send with this piece" data-ring-set-pick="">
-        {set.others.map((o) => (
-          <button key={o.kind} type="button" role="checkbox" aria-checked={set.picked.includes(o.kind)} className={base.chipBtn} onClick={() => set.toggle(o.kind)} data-ring-set-kind={o.kind}>
-            {set.picked.includes(o.kind) ? <Check aria-hidden className="mr-1 inline h-3.5 w-3.5" /> : null}
-            Your {o.label.toLowerCase()}
-          </button>
-        ))}
+        {set.others.map((o) => {
+          const on = set.picked.includes(o.kind);
+          return (
+            <button key={o.kind} type="button" role="checkbox" aria-checked={on} className={base.chipBtn} onClick={() => set.toggle(o.kind)} data-ring-set-kind={o.kind} data-ring-set-new={o.designed ? undefined : ''}>
+              {on ? <Check aria-hidden className="mr-1 inline h-3.5 w-3.5" /> : o.designed ? null : <Plus aria-hidden className="mr-1 inline h-3.5 w-3.5" />}
+              {o.designed ? `Your ${o.label.toLowerCase()}` : on ? o.label : `Add ${o.label.toLowerCase()}`}
+            </button>
+          );
+        })}
       </div>
+      {fresh.map((o) => (
+        <div key={o.kind} className="flex flex-wrap items-center gap-2" data-ring-set-added={o.kind}>
+          <p className={`${base.note} min-w-0 flex-1`}>{o.label}: our starting design, made from what your jeweller offers. Open it to make it yours.</p>
+          <ActionButton tone="neutral" quiet icon={ArrowRight} label={`Open ${o.label.toLowerCase()}`} onClick={() => set.open(o.kind)} data-ring-set-open={o.kind} />
+        </div>
+      ))}
       <p className={base.note}>Your jeweller gets one message with every piece, and quotes the set together.</p>
     </Sec>
   );

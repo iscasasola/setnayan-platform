@@ -27,7 +27,7 @@ import { RingMakerFromChat } from '@/app/_components/ring-maker/ring-plus';
 import { RING_CARD_WORDS as W, ringQuotePrefill, type RingQuote } from '@/lib/ring-maker';
 import { isJewelConfig } from '@/lib/jewel-config';
 import type { JewelQuote } from '@/lib/jewel-maker';
-import { jewelSetTitle, setPartLabel } from '@/lib/jewel-set';
+import { jewelSetQuotePrefill, jewelSetTitle, setPartLabel } from '@/lib/jewel-set';
 import type { JewelSetSheetPart } from '@/lib/ring-print';
 import { MakeQuoteCard } from './make-quote-card';
 import css from './cake-design-card.module.css';
@@ -176,7 +176,7 @@ function SetCard({ threadId, eventDate, stamp, who, data }: { threadId: string; 
   const { viewer, parts, quote, partQuotes, cards, replaced } = data;
   const couple = viewer === 'couple';
   if (quoting && !couple && quote) {
-    return <MakeQuoteCard threadId={threadId} eventDate={eventDate} onClose={() => setQuoting(false)} prefill={ringQuotePrefill(quote, cards)} />;
+    return <MakeQuoteCard threadId={threadId} eventDate={eventDate} onClose={() => setQuoting(false)} prefill={jewelSetQuotePrefill(quote, cards, parts.map((p) => p.kind))} />;
   }
   const title = couple ? 'Your jewellery set' : 'Jewellery set';
   const sheetParts: JewelSetSheetPart[] = [];

@@ -12,7 +12,7 @@
  * Pure: no React, no database.
  */
 import { JEWEL_KINDS, type JewelKind } from '@/lib/jewel-config';
-import { RING_DESIGN_PRICED_IN_CHAT, type RingDesign, type RingQuote, type RingQuoteLine } from '@/lib/ring-maker';
+import { RING_DESIGN_PRICED_IN_CHAT, ringQuotePrefill, type RingDesign, type RingQuote, type RingQuoteLine, type ShopRingCard } from '@/lib/ring-maker';
 
 /** The head of a set's message — the SAME words as `JEWEL_SET_HEAD_WORDS` (lib/chat-card-lines.ts, pinned by test). */
 export const JEWEL_SET_HEAD = '💍 Jewellery set · ';
@@ -106,3 +106,24 @@ export function jewelSetQuoteOf(parts: readonly { kind: JewelKind; title: string
     .slice(0, 500);
   return { lines, notPriced, totalCentavos, metalDates, note };
 }
+
+/** What the jeweller's Make a quote is told about a set: its title, its pieces in order, and the line the card stands for. */
+export type JewelSetQuoteGroup = { title: string; pieces: string[]; cardLine: string | null };
+
+/**
+ * 💎 The set's Make a quote (V2.1 — owner 22 Dec 2026, "keep building the next versions of the makers"): the same
+ * prefill a single design gets (`ringQuotePrefill` — the card's line is the first, the rest are their own lines), plus
+ * the set itself, so the quote shows which lines came together as ONE set and under which piece each one sits.
+ */
+export function jewelSetQuotePrefill(
+  quote: JewelSetQuote,
+  cards: readonly ShopRingCard[],
+  kinds: readonly JewelKind[],
+): ReturnType<typeof ringQuotePrefill> & { set: JewelSetQuoteGroup } {
+  const ordered = ORDER.filter((k) => kinds.includes(k));
+  return {
+    ...ringQuotePrefill(quote, cards),
+    set: { title: jewelSetTitle(ordered), pieces: ordered.map((k) => LABEL[k]), cardLine: quote.lines[0]?.label ?? null },
+  };
+}
+

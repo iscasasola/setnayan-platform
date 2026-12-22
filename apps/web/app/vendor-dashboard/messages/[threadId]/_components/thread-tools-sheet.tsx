@@ -56,7 +56,7 @@ import { pickedPageLabel } from '@/app/vendor-dashboard/clients/[eventId]/_compo
 import { CAKE_TILE_LINES, CAKE_TILE_WORDS, CakeDesignerFromPlus, askForCakeDesign, useCakeTile } from '@/app/_components/cake-maker/cake-plus';
 import { GOWN_TILE_LINES, GOWN_TILE_WORDS, GownMakerFromChat, askForGownDesign, useGownTile } from '@/app/_components/gown-maker/gown-plus';
 import { SHOE_TILE_LINES, SHOE_TILE_WORDS, ShoeMakerFromChat, askForShoeDesign, useShoeTile } from '@/app/_components/shoe-maker/shoe-plus';
-import { RING_TILE_LINES, RING_TILE_WORDS, RingMakerFromChat, askForRingDesign, useRingTile } from '@/app/_components/ring-maker/ring-plus';
+import { RingMakerFromChat, askForRingDesign, useRingTile } from '@/app/_components/ring-maker/ring-plus';
 import { BAG_TILE_LINES, BAG_TILE_WORDS, BagMakerFromChat, askForBagDesign, useBagTile } from '@/app/_components/bag-maker/bag-plus';
 import { SHEET_LABEL } from '@/app/_components/sheet-groups';
 
@@ -567,7 +567,7 @@ export function ToolsSheetButton({
       <li key="ring-design" data-thread-tool-row="ring-design" data-ring-plus="couple" className="col-span-2">
         <button
           type="button"
-          title={RING_TILE_LINES.couple}
+          title={ringOn.lines.couple}
           className={`sn-press ${tileClass}`}
           onClick={() => {
             const holds = open && Boolean(layerHolder(window.history.state));
@@ -577,8 +577,8 @@ export function ToolsSheetButton({
         >
           {ringLead}
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-sn-base font-bold leading-tight text-ink">{RING_TILE_WORDS.couple}</span>
-            <span className="mt-0.5 block truncate text-sn-md leading-tight text-[color:var(--m-slate-2)]">{RING_TILE_LINES.couple}</span>
+            <span className="block truncate text-sn-base font-bold leading-tight text-ink">{ringOn.words.couple}</span>
+            <span className="mt-0.5 block truncate text-sn-md leading-tight text-[color:var(--m-slate-2)]">{ringOn.lines.couple}</span>
           </span>
         </button>
       </li>
@@ -737,7 +737,7 @@ export function ToolsSheetButton({
               <button
                 type="button"
                 aria-busy={ringAsk.s === 'sending' || undefined}
-                title={RING_TILE_LINES.vendor}
+                title={ringOn.lines.vendor}
                 className={`sn-press ${tileClass}`}
                 onClick={async () => {
                   if (ringAsk.s === 'sending') return;
@@ -755,9 +755,9 @@ export function ToolsSheetButton({
               >
                 {ringLead}
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sn-base font-bold leading-tight text-ink">{RING_TILE_WORDS.vendor}</span>
+                  <span className="block truncate text-sn-base font-bold leading-tight text-ink">{ringOn.words.vendor}</span>
                   <span className="mt-0.5 block truncate text-sn-md leading-tight text-[color:var(--m-slate-2)]">
-                    {ringAsk.s === 'sending' ? 'Sending…' : RING_TILE_LINES.vendor}
+                    {ringAsk.s === 'sending' ? 'Sending…' : ringOn.lines.vendor}
                   </span>
                 </span>
               </button>

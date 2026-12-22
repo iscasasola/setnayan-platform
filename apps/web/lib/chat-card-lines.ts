@@ -335,9 +335,21 @@ export function isRingDesign(body: string | null | undefined): boolean {
 /** The jeweller's "Ask for a ring design" invite — the SAME words as `RING_INVITE_BODY` (lib/ring-maker.ts, pinned). */
 export const RING_INVITE_WORDS = '💍 Design your rings with us';
 
-/** Is this message the jeweller's Ring Maker invite? (Its card: "Design your rings with us" · Design your rings.) */
+/**
+ * 💎 The invite of a jeweller who makes more than rings (V2, owner 22 Dec 2026 "keep building the next versions of the
+ * makers") — the SAME words as `JEWEL_INVITE_BODY` (lib/ring-maker.ts, pinned).
+ */
+export const JEWEL_INVITE_WORDS = '💍 Design your jewellery with us';
+
+/** Is this message the jeweller's Ring (Jewellery) Maker invite? (Its card: "Design your rings with us" or "… jewellery …".) */
 export function isRingInvite(body: string | null | undefined): boolean {
-  return (body ?? '').startsWith(RING_INVITE_WORDS);
+  const b = body ?? '';
+  return b.startsWith(RING_INVITE_WORDS) || b.startsWith(JEWEL_INVITE_WORDS);
+}
+
+/** 💎 Does the invite ask for jewellery (the shop makes more than rings) rather than rings? */
+export function isJewelInvite(body: string | null | undefined): boolean {
+  return (body ?? '').startsWith(JEWEL_INVITE_WORDS);
 }
 
 // ── 👜 The Bag Maker's design (BAG_MAKER_PLAN_2026-12-12 §3) ─────────────────────────────────────────────────────

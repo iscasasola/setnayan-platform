@@ -56,6 +56,7 @@ import {
   type CakePriced,
   type CakeShopOptions, CAKE_PICKER_START } from '@/lib/cake-maker';
 import { MAKER_LOCKED_WORDS } from '@/lib/special-tools';
+import { makerFloorLogoOn } from '@/lib/maker-brand';
 import { routes } from '@/lib/routes';
 import { CakeFigure } from '@/app/_components/plan3d/kit/cake-figure';
 import { cakeAction } from '@/app/_components/cake-maker/cake-call';
@@ -63,7 +64,7 @@ import styles from './cake-maker-panel.module.css';
 
 type Load = { s: 'loading' } | { s: 'failed'; message: string } | { s: 'ok'; options: CakeShopOptions; saved: boolean; locked: boolean };
 
-type PartKey = 'arrangements' | 'tiers' | 'flavours' | 'shapes' | 'finish' | 'colours' | 'accents' | 'flowing' | 'monogram' | 'topper' | 'cupcakes' | 'message';
+type PartKey = 'arrangements' | 'tiers' | 'flavours' | 'shapes' | 'finish' | 'colours' | 'accents' | 'flowing' | 'monogram' | 'topper' | 'cupcakes' | 'message' | 'branding';
 
 export function CakeMakerPanel({ seed }: { seed?: { options: CakeShopOptions; saved: boolean; locked: boolean } } = {}) {
   const [load, setLoad] = useState<Load>(seed ? { s: 'ok', ...seed } : { s: 'loading' });
@@ -279,6 +280,15 @@ function CakeMakerEditor({ start, saved: savedAtStart }: { start: CakeShopOption
         <Part id="message" title="Message on the cake" line={o.messageMax > 0 ? `Up to ${formatCount(o.messageMax)} letters · plus their notes` : 'No message · their notes only'} chip="They write" open={open === 'message'} onToggle={() => toggle('message')}>
           <Stepper label="Longest message" value={o.messageMax} min={0} max={CAKE_MESSAGE_MAX} unit="letters" step={5} onChange={(messageMax) => patch({ messageMax })} />
           <Note>Couples also write “Anything else the baker should know?” and can pin one inspiration photo — both arrive with their design.</Note>
+        </Part>
+        <Part id="branding" title="Shop branding" line={makerFloorLogoOn(o) ? 'Logo on the floor · on' : 'Logo on the floor · off'} chip="Your logo" open={open === 'branding'} onToggle={() => toggle('branding')}>
+          <Switch
+            label="Logo on the floor"
+            hint={makerFloorLogoOn(o) ? 'Printed on the floor in front of the cake: your logo, or the Setnayan mark if you have none.' : 'Off: the corner mark stays.'}
+            on={makerFloorLogoOn(o)}
+            onChange={(floorLogo) => patch({ floorLogo })}
+          />
+          <Note>Your logo sits in the stage’s corner, with “made with Setnayan” under it.</Note>
         </Part>
       </div>
 

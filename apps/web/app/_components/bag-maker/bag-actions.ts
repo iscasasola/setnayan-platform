@@ -29,6 +29,7 @@ import { shopPlusGate } from '@/lib/shop-plus-gate.server';
 import { resolveMonogram } from '@/lib/monogram';
 import { HERO_MONOGRAM_COLUMNS } from '@/lib/hero-monogram-columns';
 import { bagDesignRows, type BagConfig, type BagOffer } from '@/lib/bag-config';
+import { makerFloorLogoOn } from '@/lib/maker-brand';
 import { makerShopLogoForOpen } from '@/lib/maker-brand.server';
 import {
   BAG_DESIGN_NOT_SENT,
@@ -66,6 +67,8 @@ export type BagOpenRead = {
   shopName: string;
   /** The shop's own logo (`makerShopLogoForOpen`: a pasted https URL, or an upload signed) for the floor print and the label inside; null = the placeholder. */
   logoUrl: string | null;
+  /** The shop's "Logo on the floor" switch (`makerFloorLogoOn`); left out = on (previews and labs). The corner mark always shows. */
+  floorLogo?: boolean;
   /** What the shop offers, as catalog ids — no price. */
   offer: BagOffer;
   shopColours: { name: string; hex: string }[];
@@ -261,6 +264,7 @@ export async function runBagAction(input: BagActionInput): Promise<BagActionResu
     op: 'open',
     shopName: ((shopRes.data as { business_name: string | null } | null)?.business_name ?? '').trim() || 'the shop',
     logoUrl: await makerShopLogoForOpen((shopRes.data as { logo_url: string | null } | null)?.logo_url),
+    floorLogo: makerFloorLogoOn(options.data),
     offer: bagOfferOf(options.data),
     shopColours: options.data.colours,
     mood: mood.status === 'ok' ? mood.data : [],

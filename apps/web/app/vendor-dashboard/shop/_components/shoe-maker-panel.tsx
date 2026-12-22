@@ -25,6 +25,7 @@ import { SHOE_HOUSE_RULES_MAX, SHOE_PAIRS_TOTAL_MAX, shoeOfferOf, type ShoeShopO
 import { routes } from '@/lib/routes';
 import { MAKER_LOCKED_WORDS } from '@/lib/special-tools';
 import { SHOE_TILE_WORDS } from '@/lib/shoe-maker';
+import { makerFloorLogoOn } from '@/lib/maker-brand';
 import { shoeAction } from '@/app/_components/shoe-maker/shoe-call';
 
 /**
@@ -228,6 +229,20 @@ function ShoeLibraryEditor({ start, onSaved }: { start: ShoeShopOptions; onSaved
             onKeep={(v) => setO((p) => ({ ...p, houseRules: v.slice(0, SHOE_HOUSE_RULES_MAX) }))}
             note="Clients read these before they send: deposits, fittings, what to bring."
             data="shoe-house-rules"
+          />
+        </FormRows>
+      </section>
+
+      <section className="space-y-2" data-shoe-group="branding">
+        <h3 className="text-sn-sm font-semibold uppercase tracking-wide text-ink/70">Shop branding</h3>
+        <p className="text-sn-base text-ink/70">Your logo sits in the stage&rsquo;s corner, with &ldquo;made with Setnayan&rdquo; under it.</p>
+        <FormRows>
+          <SwitchRow
+            name="Logo on the floor"
+            on={makerFloorLogoOn(o)}
+            onChange={(on) => setO((p) => ({ ...p, floorLogo: on }))}
+            note={makerFloorLogoOn(o) ? 'Printed on the floor in front of the shoes: your logo, or the Setnayan mark if you have none.' : 'Off: the corner mark stays.'}
+            data="shoe-floor-logo"
           />
         </FormRows>
       </section>

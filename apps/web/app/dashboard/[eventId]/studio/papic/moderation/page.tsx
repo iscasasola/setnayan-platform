@@ -764,9 +764,9 @@ export default async function PapicModerationPage({
         </section>
       )}
 
-      <p className="text-[12px] uppercase tracking-[0.15em] text-ink/70">
-        Source · iteration 0012 Papic · UGC moderation (Apple 1.2 / Google Play UGC)
-      </p>
+      {/* 🗣 No build note on a couple's screen (couple walk, 22 Dec 2026): a footer read "Source · iteration 0012 Papic ·
+          UGC moderation (Apple 1.2 / Google Play UGC)" — a line for us, not for them. The store rules it names live in
+          the code comments above. 🔒 lib/the-couple-walk-says-plain-words.test.ts */}
     </section>
   );
 }

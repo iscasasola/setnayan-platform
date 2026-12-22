@@ -90,6 +90,8 @@ export type BagShopOptions = {
   copies: { max: number; nameRequired: boolean; colourPerCopy: boolean };
   /** The shop's own colours, shown after the couple's Mood Board. */
   colours: { name: string; hex: string }[];
+  /** The maker branding's floor logo (lib/maker-brand.ts `makerFloorLogoOn`): absent = on; only `false` is stored. */
+  floorLogo?: boolean;
 };
 
 const isPrice = (v: unknown): v is number | null => v === null || (typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 && v <= PRICE_MAX_CENTAVOS);
@@ -135,6 +137,7 @@ export function sanitizeBagShopOptions(input: unknown): { ok: true; options: Bag
   if (!input || typeof input !== 'object' || Array.isArray(input)) return no('This library could not be read.');
   const r = input as Record<string, unknown>;
   if (r.v !== BAG_OPTIONS_VERSION) return no('This library is from an older Bag Maker — reload the page.');
+  if (r.floorLogo !== undefined && typeof r.floorLogo !== 'boolean') return no('Logo on the floor: choose on or off.');
 
   const priced = <T extends string>(name: string, v: unknown, catalog: readonly T[], min = 0): BagPriced<T>[] | string => {
     if (!Array.isArray(v)) return `${name} could not be read.`;
@@ -232,6 +235,7 @@ export function sanitizeBagShopOptions(input: unknown): { ok: true; options: Bag
       label: r.label,
       copies: { max: cp.max, nameRequired: cp.nameRequired, colourPerCopy: cp.colourPerCopy },
       colours,
+      ...(r.floorLogo === false ? { floorLogo: false } : {}),
     },
   };
 }
@@ -344,7 +348,8 @@ export const BAG_CARD_WORDS = {
   shopReplaced: 'They sent a newer design below. Quote from that one.',
   brideAsk: BAG_PRICED_IN_CHAT,
   shopAsk: 'Quote from her design. Make a quote opens with your list’s prices.',
-  open: 'Open in Bag Maker',
+  // Owner, 22 Dec 2026 (maker walkthrough): every maker reopens the couple's own design with the same words.
+  open: 'Change my design',
   sheet: 'Build sheet',
   unread: 'Couldn’t load this bag design',
   unreadWhy: 'The design is saved; only this read failed. It is never shown as empty.',

@@ -50,8 +50,9 @@ test('2 · all five makers’ open reads carry the shop logo through the one rul
 });
 
 test('3 · each designer passes the logo into its 3D', () => {
-  assert.match(src('app/_components/bag-maker/bag-designer.tsx'), /<BagView[^>]*brand=\{\{ logoUrl: data\.logoUrl, floor: true \}\}/);
-  assert.match(src('app/_components/cake-maker/cake-designer.tsx'), /<CakeView[\s\S]{0,120}brand=\{\{ logoUrl: data\.logoUrl, floor: true \}\}/);
+  // The floor print follows the shop's "Logo on the floor" switch in all five makers (lib/every-maker-has-the-floor-logo-switch.test.ts).
+  assert.match(src('app/_components/bag-maker/bag-designer.tsx'), /<BagView[^>]*brand=\{\{ logoUrl: data\.logoUrl, floor: data\.floorLogo !== false \}\}/);
+  assert.match(src('app/_components/cake-maker/cake-designer.tsx'), /<CakeView[\s\S]{0,120}brand=\{\{ logoUrl: data\.logoUrl, floor: makerFloorLogoOn\(data\.options\) \}\}/);
   const gown = src('app/_components/gown-maker/gown-chat-maker.tsx');
   assert.match(gown, /brand=\{\{ logoUrl: read\.data\.logoUrl, floor: read\.data\.floorLogo \}\}/);
   assert.match(gown, /shopChip=\{\{ name: read\.data\.shopName, logoUrl: read\.data\.logoUrl \}\}/);

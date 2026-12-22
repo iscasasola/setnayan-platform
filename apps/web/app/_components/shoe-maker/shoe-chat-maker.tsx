@@ -75,6 +75,7 @@ export function ShoeChatMaker({
           onDraft={draft.keep}
           shopName={read.data.shopName}
           logoUrl={read.data.logoUrl}
+          floorLogo={read.data.floorLogo !== false}
           moodColours={read.data.mood}
           offer={read.data.offer}
           houseRules={read.data.houseRules}

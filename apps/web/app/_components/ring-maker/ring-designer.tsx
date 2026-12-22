@@ -102,7 +102,7 @@ export type RingDesignerProps = {
   sizeScale?: RingSizeScale | null;
   /** With `send`: the last button sends the design to the jeweller. */
   send?: (config: RingConfig | JewelConfig) => Promise<RingSendResult>;
-  /** Start from this design (Open in Ring Maker) instead of a fresh set — a ring set or another piece (💎 or a whole set). */
+  /** Start from this design (Change my design) instead of a fresh set — a ring set or another piece (💎 or a whole set). */
   start?: RingConfig | JewelConfig | readonly (RingConfig | JewelConfig)[] | null;
   /** 💎 V2: sends several pieces together as one Jewellery set. Absent: each piece is sent on its own. */
   sendSet?: (configs: (RingConfig | JewelConfig)[]) => Promise<RingSendResult>;

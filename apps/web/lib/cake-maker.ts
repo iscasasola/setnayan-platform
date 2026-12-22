@@ -112,6 +112,8 @@ export type CakeShopOptions = {
   cupcakes: { packs: CakePack[]; tower: boolean } | null;
   /** Longest message on the cake, 0 = no message. */
   messageMax: number;
+  /** The maker branding's floor logo (lib/maker-brand.ts `makerFloorLogoOn`): absent = on; only `false` is stored. */
+  floorLogo?: boolean;
 };
 
 const ids = <T extends { id: string }>(list: readonly T[]) => list.map((x) => x.id) as T['id'][];
@@ -193,6 +195,7 @@ export function sanitizeCakeShopOptions(input: unknown): { ok: true; options: Ca
   if (!input || typeof input !== 'object' || Array.isArray(input)) return no('These options could not be read.');
   const r = input as Record<string, unknown>;
   if (r.v !== CAKE_OPTIONS_VERSION) return no('These options are from an older Cake Maker — reload the page.');
+  if (r.floorLogo !== undefined && typeof r.floorLogo !== 'boolean') return no('Logo on the floor: choose on or off.');
 
   const priced = <T extends string>(name: string, v: unknown, catalog: readonly T[], opts: { must?: T; standard?: T | null; min?: number } = {}): CakePriced<T>[] | string => {
     if (!Array.isArray(v)) return `${name} could not be read.`;
@@ -340,6 +343,7 @@ export function sanitizeCakeShopOptions(input: unknown): { ok: true; options: Ca
       toppers,
       cupcakes,
       messageMax,
+      ...(r.floorLogo === false ? { floorLogo: false } : {}),
     },
   };
 }

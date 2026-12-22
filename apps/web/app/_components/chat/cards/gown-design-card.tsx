@@ -8,8 +8,8 @@
  * It reads the stored design through `gownAction({ op: 'design' })` (RLS: only a member of this chat), never the
  * browser's copy. The rows and the quote pre-fill are built on the server, so the bride's device never holds a cost:
  *
- *   · the bride → "Your gown design · Sent", her choices, "The shop prices this design in the chat" · Open in Gown Maker
- *                 (reopens her design to change and send again, the Cake's "Change my design") · a replaced one says so.
+ *   · the bride → "Your gown design · Sent", her choices, "The shop prices this design in the chat" · Change my design
+ *                 (reopens her design to change and send again, the Cake's words) · a replaced one says so.
  *   · the shop  → "Gown design · New", the same rows · Make a quote opens the shipped quote card PREFILLED with the
  *                 estimate and her priced add-ons as its lines · Reply.
  *   · the third face, "From the shop" (`GownLookCard`, frame C6) — a look the shop shared by QR: its name and rows,
@@ -205,7 +205,7 @@ export function GownLookCard({ threadId, messageId, stamp = null, seed }: { thre
       <p className={css.lline}>{bride ? W.lookLine : W.lookShopLine}</p>
       {bride ? (
         <div className={css.ra}>
-          <ActionButton tone="brand" main icon={Shirt} label={W.open} onClick={() => setOpen(true)} data-gown-look-open="" />
+          <ActionButton tone="brand" main icon={Shirt} label={W.lookOpen} onClick={() => setOpen(true)} data-gown-look-open="" />
         </div>
       ) : null}
       {open ? <GownMakerFromChat threadId={threadId} shopName={shopName} start={{ kind: 'look', lookId }} onClose={() => setOpen(false)} /> : null}

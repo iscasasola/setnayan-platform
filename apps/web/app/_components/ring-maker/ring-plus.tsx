@@ -78,7 +78,7 @@ function ringDraftOf(raw: unknown, offer: JewelOffer): RingConfig | JewelConfig 
 
 type Open = { at: 'loading' } | { at: 'failed'; message: string } | { at: 'ok'; data: RingOpenRead };
 
-/** The couple's maker, opened from the ＋ tile, the invite card or "Open in Ring Maker" — only on the server's yes. */
+/** The couple's maker, opened from the ＋ tile, the invite card or "Change my design" — only on the server's yes. */
 export function RingMakerFromChat({ threadId, start = null, onClose }: { threadId: string; start?: RingConfig | JewelConfig | readonly (RingConfig | JewelConfig)[] | null; onClose: () => void }) {
   const router = useRouter();
   const [open, setOpen] = useState<Open>({ at: 'loading' });

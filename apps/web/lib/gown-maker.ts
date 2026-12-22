@@ -916,11 +916,14 @@ export const GOWN_CARD_WORDS = {
   // Owner, 3 Dec 2026: no estimate on either face; the shop prices the design in the chat with Make a quote.
   brideAsk: GOWN_DESIGN_PRICED_IN_CHAT,
   shopAsk: 'Quote from her design. Her measurements are on the order.',
-  open: 'Open in Gown Maker',
+  // Owner, 22 Dec 2026 (maker walkthrough): every maker reopens the couple's own design with the same words.
+  open: 'Change my design',
   unread: 'Couldn’t load this gown design',
   unreadWhy: 'The design is saved; only this read failed. It is never shown as empty.',
   // The third face, "from the shop" (frame C6): a look the shop shared by QR.
   lookTitle: 'Gown design for you',
+  // The shop's shared look is not hers yet, so it keeps the maker's name (her own design says Change my design).
+  lookOpen: 'Open in Gown Maker',
   fromShop: 'From the shop',
   lookLine: 'Make it yours. What you send comes back here as your design.',
   lookShopLine: 'Shared by QR. What she sends comes back here as her design.',

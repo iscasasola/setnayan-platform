@@ -5,7 +5,7 @@
  * frames A4–A9; owner "Approve all four", 3 Dec 2026; DECISION_LOG 2026-12-03). The Cake Maker's doors, for the gown:
  *
  *   · her ＋ › "Design a gown" tile (`gown-plus.tsx`), the shop's invite card ("Design your gown with us"),
- *   · "Open in Gown Maker" on her sent design (starts from that design — Send posts a NEW one), and on the shop's shared
+ *   · "Change my design" on her sent design (starts from that design — Send posts a NEW one), and on the shop's shared
  *     look (C6: starts from that look, measurements first).
  *
  * It rises full screen ("Zoom through", a whole tool) and reads the shop through `gownAction({ op: 'open' })` — the
@@ -26,7 +26,7 @@ import { GownDesigner } from './gown-designer';
 import { gownAction } from './gown-call';
 import type { GownOpenRead } from './gown-actions';
 
-/** Where she starts: a fresh design, her own sent design ("Open in Gown Maker"), or the shop's shared look (C6). */
+/** Where she starts: a fresh design, her own sent design ("Change my design"), or the shop's shared look (C6). */
 export type GownChatStart = { kind: 'design'; config: unknown; body: GownBody | null } | { kind: 'look'; lookId: string } | null;
 
 type ReadState = { s: 'loading' } | { s: 'failed'; message: string } | { s: 'ok'; data: GownOpenRead };

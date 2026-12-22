@@ -344,7 +344,8 @@ export const BAG_CARD_WORDS = {
   shopReplaced: 'They sent a newer design below. Quote from that one.',
   brideAsk: BAG_PRICED_IN_CHAT,
   shopAsk: 'Quote from her design. Make a quote opens with your list’s prices.',
-  open: 'Open in Bag Maker',
+  // Owner, 22 Dec 2026 (maker walkthrough): every maker reopens the couple's own design with the same words.
+  open: 'Change my design',
   sheet: 'Build sheet',
   unread: 'Couldn’t load this bag design',
   unreadWhy: 'The design is saved; only this read failed. It is never shown as empty.',

@@ -2,7 +2,7 @@
 
 /**
  * 👜 DESIGN A BAG — the bride's designer, opened FROM THE CHAT (BAG_MAKER_PLAN_2026-12-12 §3–§6; the approved B4
- * prototype bag-maker-b0). The Cake and Gown makers' way: the ＋ tile, the shop's invite card, or "Open in Bag Maker"
+ * prototype bag-maker-b0). The Cake and Gown makers' way: the ＋ tile, the shop's invite card, or "Change my design"
  * on her own design card (starts from that design — Send posts a NEW version).
  *
  * Full screen on a phone (✕ goes back), the split view on a computer: the 3D bag on the left, the steps on the right.
@@ -83,7 +83,7 @@ export function BagDesigner({
   onClose: () => void;
   /** After a design is posted — the chat refreshes its messages. */
   onSent?: () => void;
-  /** "Open in Bag Maker" on her own card: start from that design (Send posts a new version). */
+  /** "Change my design" on her own card: start from that design (Send posts a new version). */
   start?: BagConfig | null;
   /** Labs and the admin preview — the shop's read without a call. */
   seed?: BagOpenRead | 'failed';

@@ -7,9 +7,9 @@
 # migrations in [ledger] below and asserts the result matches [columns]
 # AND that the same columns are NOT NULL on both sides ([notnull]).
 #
-# ledger: 2127
+# ledger: 2128
 # tables: 591
-# columns: 7038
+# columns: 7039
 # notnull: 4232
 [ledger]
 20260512000000
@@ -2139,6 +2139,7 @@
 20271388628040
 20271388725076
 20271388959189
+20271389554680
 [columns]
 account_deletion_requests.admin_note
 account_deletion_requests.created_at
@@ -6599,6 +6600,7 @@ ring_designs.created_by
 ring_designs.design
 ring_designs.design_id
 ring_designs.piece_kind
+ring_designs.set_id
 ring_designs.thread_id
 samahan_messages.body
 samahan_messages.community_id

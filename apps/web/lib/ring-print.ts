@@ -230,6 +230,24 @@ function stoneOutline(shape: string, cx: number, cy: number, W: number, L: numbe
 /** One piece's front view at 1:1, from its own numbers. */
 function jewelViews(d: JewelDrawing, ox: number, oy: number): { ops: GownDraw[]; h: number } {
   const ops: GownDraw[] = [];
+  if (d.kind === 'necklace') {
+    // A 30 mm sample of the chain at 1:1 (its links drawn at their width), then the pendant hanging from its bail.
+    const w = d.width, link = Math.max(w * 2.4, 2);
+    if (d.chain === 'snake') ops.push({ k: 'path', pts: [[ox, oy + 2], [ox + 30, oy + 2], [ox + 30, oy + 2 + w], [ox, oy + 2 + w]], closed: true, stroke: I.ink, width: 0.25, fill: I.paper });
+    else for (let x = 0; x + link <= 30; x += link * 0.82) ops.push({ k: 'path', pts: stoneOutline(d.chain === 'box' ? 'princess' : 'oval', ox + x + link / 2, oy + 2 + w / 2, link, w * 1.2), closed: true, stroke: I.ink, width: 0.25, fill: I.white });
+    ops.push(text(ox, oy + 2 + w + 4, 2.6, `chain · ${f1(w)} mm, 1:1 · ${d.length} cm long`, { color: I.grey }));
+    let h = w + 8;
+    if (d.pendant) {
+      const cx = ox + 15, top = oy + h + 2;
+      ops.push({ k: 'path', pts: circle(cx, top + 2, 2), closed: true, stroke: I.ink, width: 0.25, fill: I.white });
+      const st = top + 4.5;
+      if (d.halo) ops.push({ k: 'path', pts: stoneOutline(d.shape, cx, st + d.L / 2 + 1.5, d.W + 3, d.L + 3), closed: true, stroke: I.ink, width: 0.25, fill: I.paper });
+      ops.push({ k: 'path', pts: stoneOutline(d.shape, cx, st + d.L / 2 + 1.5, d.W, d.L), closed: true, stroke: I.ink, width: 0.3, fill: I.white });
+      ops.push(text(cx, st + d.L + 8, 2.6, `pendant · ${f1(d.L)} × ${f1(d.W)} mm, 1:1`, { anchor: 'middle', color: I.grey }));
+      h += d.L + 16;
+    }
+    return { ops, h };
+  }
   if (d.style === 'hoop') {
     const r = d.hoop / 2;
     ops.push({ k: 'path', pts: circle(ox + r, oy + r, r), closed: true, stroke: I.ink, width: 0.3, fill: I.paper }, { k: 'path', pts: circle(ox + r, oy + r, r - d.wire), closed: true, stroke: I.ink, width: 0.3, fill: I.white });
@@ -273,7 +291,7 @@ export function jewelBuildSheetBook(input: JewelSheetInput, paper: GownPaper): G
   const tail = [
     ...(input.metalDates.length ? [`Metal prices of ${input.metalDates.join(', ')}`] : []),
     ...(input.houseRules ? [`House rules: ${input.houseRules}`] : []),
-    'The view is 1:1, one of the pair. Weights are estimates.',
+    input.sheet.drawing.kind === 'necklace' ? 'The views are 1:1. Weights are estimates.' : 'The view is 1:1, one of the pair. Weights are estimates.',
   ].flatMap((t) => wrap(t, 100));
   tail.forEach((l, k) => ops.push(text(2, y + 6 + k * 4.4, 3.1, l)));
   return book(paper, [{ kind: 'tile', label: 'Build sheet 1', head: `Page ${formatCount(1)} of ${formatCount(1)}`, ops: [...ops, text(aw - 2, 7, 3, `Page ${formatCount(1)} of ${formatCount(1)}`, { anchor: 'end', color: I.grey }), ...testSquare(aw - 54, ah - 54)], square: [aw - 54, ah - 54] }]);

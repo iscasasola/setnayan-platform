@@ -44,6 +44,7 @@ export const JEWEL_CONFIG_VERSION = 1;
 export const JEWEL_KINDS = [
   { id: 'ring', label: 'Rings', one: 'ring' },
   { id: 'earrings', label: 'Earrings', one: 'pair of earrings' },
+  { id: 'necklace', label: 'Necklaces', one: 'necklace' },
 ] as const;
 export type JewelKind = (typeof JEWEL_KINDS)[number]['id'];
 /** The kinds a design other than a ring can be. */
@@ -119,8 +120,75 @@ export type EarringConfig = {
   notes: string;
 };
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Necklaces and pendants (V2, step 2)
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** The chains, each with how much metal it carries for its width (mm³ per mm of chain per mm² of width; est.). */
+export const NECK_CHAINS = [
+  { id: 'cable', label: 'Cable', line: 'Round links, each turned to the next', k: 0.3 },
+  { id: 'curb', label: 'Curb', line: 'Flat, twisted links that lie flat', k: 0.42 },
+  { id: 'box', label: 'Box', line: 'Square links, crisp and strong', k: 0.4 },
+  { id: 'rope', label: 'Rope', line: 'Twisted strands, bright and full', k: 0.6 },
+  { id: 'snake', label: 'Snake', line: 'One smooth, supple line', k: 0.5 },
+] as const;
+export type NeckChain = (typeof NECK_CHAINS)[number]['id'];
+
+/** The trade's named lengths, cm (the couple can pick any length between). */
+export const NECK_LENGTHS = [
+  { id: 40, label: 'Choker', line: '40 cm, round the base of the neck' },
+  { id: 45, label: 'Princess', line: '45 cm, at the collarbone' },
+  { id: 55, label: 'Matinee', line: '55 cm, just above the neckline' },
+  { id: 75, label: 'Opera', line: '75 cm, at the breastbone' },
+] as const;
+export const NECK_LENGTH_CM = { min: 35, max: 90 } as const;
+export const NECK_WIDTH_MM = { min: 0.8, max: 4 } as const;
+export const NECK_STONE_MM = { min: 3, max: 14 } as const;
+
+export const NECK_CLASPS = [
+  { id: 'lobster', label: 'Lobster clasp' },
+  { id: 'spring', label: 'Spring ring' },
+  { id: 'box', label: 'Box clasp' },
+] as const;
+export type NeckClasp = (typeof NECK_CLASPS)[number]['id'];
+
+export const NECK_BAILS = [
+  { id: 'fixed', label: 'Fixed bail', line: 'The pendant stays centred' },
+  { id: 'sliding', label: 'Sliding bail', line: 'The pendant moves on the chain' },
+] as const;
+export type NeckBail = (typeof NECK_BAILS)[number]['id'];
+/** The bail's opening, mm: a chain wider than this cannot pass through it. */
+export const NECK_BAIL_MM = 3;
+
+export type NecklaceConfig = {
+  v: typeof JEWEL_CONFIG_VERSION;
+  kind: 'necklace';
+  chain: NeckChain;
+  /** cm, end to end with the clasp closed. */
+  length: number;
+  /** The chain's width, mm. */
+  width: number;
+  clasp: NeckClasp;
+  metal: RingMetal;
+  finish: RingFinish;
+  gem: RingGem;
+  /** A pendant on the chain: one stone in its setting, built from the ring's own parts. */
+  pendant: boolean;
+  shape: RingShape;
+  /** The pendant stone's length, mm. */
+  stone: number;
+  setting: RingSetting;
+  prongs: 4 | 6;
+  bail: NeckBail;
+  notes: string;
+};
+
+export function startingNecklace(): NecklaceConfig {
+  return { v: JEWEL_CONFIG_VERSION, kind: 'necklace', chain: 'cable', length: 45, width: 1.4, clasp: 'lobster', metal: 'white', finish: 'polished', gem: 'diamond', pendant: true, shape: 'oval', stone: 8, setting: 'halo', prongs: 4, bail: 'fixed', notes: '' };
+}
+
 /** Every design other than a ring. */
-export type JewelConfig = EarringConfig;
+export type JewelConfig = EarringConfig | NecklaceConfig;
 
 export const EAR_PRESETS = {
   stud: { style: 'stud', shape: 'round', stone: 5.5, setting: 'prong', prongs: 4, back: 'screw' },
@@ -136,6 +204,8 @@ export function startingJewel(kind: OtherJewelKind): JewelConfig {
   switch (kind) {
     case 'earrings':
       return startingEarrings();
+    case 'necklace':
+      return startingNecklace();
   }
 }
 
@@ -189,8 +259,37 @@ export function earringRows(c: EarringConfig): JewelDesignRow[] {
   return rows;
 }
 
-export const jewelTitle = (c: JewelConfig): string => earringTitle(c);
-export const jewelRows = (c: JewelConfig): JewelDesignRow[] => earringRows(c);
+export const neckChainLabel = (id: NeckChain) => labelIn(NECK_CHAINS, id);
+export const neckClaspLabel = (id: NeckClasp) => labelIn(NECK_CLASPS, id);
+export const neckBailLabel = (id: NeckBail) => labelIn(NECK_BAILS, id);
+/** "Princess" for a named length, else null. */
+export const neckLengthName = (cm: number) => NECK_LENGTHS.find((l) => l.id === cm)?.label ?? null;
+
+export function necklaceTitle(c: NecklaceConfig): string {
+  return `${c.pendant ? 'Pendant necklace' : 'Chain necklace'} · ${metalLabel(c.metal).toLowerCase()}, ${finishLabel(c.finish).toLowerCase()}`;
+}
+
+/** The pendant's stone in words (the ring's own words, without the "each"). */
+export function pendantWords(c: NecklaceConfig): string {
+  const d = jewelStoneDims(c.shape, c.stone);
+  return `${shapeOf(c.shape).label.toLowerCase()} ${gemLabel(c.gem).toLowerCase()} ${f1(d.L)} × ${f1(d.W)} mm (${d.ct.toFixed(2)} ct est.), ${settingLabel(c.setting).toLowerCase()} setting${c.setting !== 'bezel' ? ` · ${c.prongs} prongs` : ''}`;
+}
+
+export function necklaceRows(c: NecklaceConfig): JewelDesignRow[] {
+  const name = neckLengthName(c.length);
+  const rows: JewelDesignRow[] = [
+    { label: 'Chain', words: `${neckChainLabel(c.chain)} chain, ${f1(c.width)} mm wide` },
+    { label: 'Length', words: `${c.length} cm${name ? ` (${name.toLowerCase()})` : ''}` },
+    { label: 'Clasp', words: neckClaspLabel(c.clasp) },
+  ];
+  if (c.pendant) rows.push({ label: 'Pendant', words: `${pendantWords(c)}, on a ${neckBailLabel(c.bail).toLowerCase()}` });
+  rows.push({ label: 'Metal', words: `${metalLabel(c.metal)} · ${finishLabel(c.finish).toLowerCase()}` });
+  if (c.notes) rows.push({ label: 'Notes', words: c.notes.replace(/[\r\n]+/g, ' ') });
+  return rows;
+}
+
+export const jewelTitle = (c: JewelConfig): string => (c.kind === 'necklace' ? necklaceTitle(c) : earringTitle(c));
+export const jewelRows = (c: JewelConfig): JewelDesignRow[] => (c.kind === 'necklace' ? necklaceRows(c) : earringRows(c));
 
 // ─────────────────────────────────────────────────────────────────────────────
 // The rules (a block stops the send; the server asks the blocks again)
@@ -199,6 +298,28 @@ export const jewelRows = (c: JewelConfig): JewelDesignRow[] => earringRows(c);
 export type JewelChecks = { blocks: string[]; warns: string[]; oks: string[] };
 
 export function jewelChecks(c: JewelConfig): JewelChecks {
+  return c.kind === 'necklace' ? necklaceChecks(c) : earringChecks(c);
+}
+
+export function necklaceChecks(c: NecklaceConfig): JewelChecks {
+  const blocks: string[] = [];
+  const warns: string[] = [];
+  const oks: string[] = [];
+  const name = neckLengthName(c.length);
+  oks.push(`${c.length} cm${name ? `, a ${name.toLowerCase()} length` : ''}, closed with a ${neckClaspLabel(c.clasp).toLowerCase()}.`);
+  if (c.pendant) {
+    const d = jewelStoneDims(c.shape, c.stone);
+    if (c.width > NECK_BAIL_MM) blocks.push(`the chain (${f1(c.width)} mm) is wider than the pendant’s bail (${f1(NECK_BAIL_MM)} mm). Pick a finer chain.`);
+    else oks.push('the chain passes through the pendant’s bail.');
+    if (d.ct > 1.5 && c.width < 1.2) warns.push('a heavy pendant on a fine chain can twist or break. A wider chain holds it better.');
+    if (c.chain === 'snake' && c.bail === 'fixed') warns.push('a fixed bail on a snake chain can kink the chain. A sliding bail is kinder to it.');
+    if (c.length <= 40 && d.L > 12) warns.push('a large pendant on a choker sits high on the throat.');
+  }
+  if (c.chain === 'rope' && c.width < 1.2) warns.push('a fine rope chain shows its twist only up close.');
+  return { blocks, warns, oks };
+}
+
+export function earringChecks(c: EarringConfig): JewelChecks {
   const blocks: string[] = [];
   const warns: string[] = [];
   const oks: string[] = [];
@@ -233,6 +354,10 @@ export type JewelOffer = RingOffer & {
   pieces: readonly JewelKind[];
   earStyles: readonly EarStyle[];
   earBacks: readonly EarBack[];
+  /** Necklaces (V2 step 2): the chains, the clasps, and whether the jeweller makes pendants. */
+  neckChains: readonly NeckChain[];
+  neckClasps: readonly NeckClasp[];
+  pendants: boolean;
 };
 
 export const fullJewelOffer = (): JewelOffer => ({
@@ -240,13 +365,16 @@ export const fullJewelOffer = (): JewelOffer => ({
   pieces: JEWEL_KIND_IDS,
   earStyles: EAR_STYLES.map((s) => s.id),
   earBacks: EAR_BACKS.map((b) => b.id),
+  neckChains: NECK_CHAINS.map((c) => c.id),
+  neckClasps: NECK_CLASPS.map((c) => c.id),
+  pendants: true,
 });
 
 /** An offer read from anywhere (an older open, the admin preview) as a full JewelOffer: no pieces listed = rings only. */
 export function jewelOfferFrom(o: RingOffer | JewelOffer | undefined): JewelOffer {
   if (!o) return fullJewelOffer();
   const j = o as Partial<JewelOffer>;
-  return { ...o, pieces: j.pieces ?? ['ring'], earStyles: j.earStyles ?? [], earBacks: j.earBacks ?? [] };
+  return { ...o, pieces: j.pieces ?? ['ring'], earStyles: j.earStyles ?? [], earBacks: j.earBacks ?? [], neckChains: j.neckChains ?? [], neckClasps: j.neckClasps ?? [], pendants: j.pendants ?? false };
 }
 
 /** What an earring may be made of, from the offer. */
@@ -257,6 +385,20 @@ export function earOffer(o: JewelOffer) {
     settings: RING_SETTINGS.filter((s) => (EAR_SETTINGS as readonly string[]).includes(s.id) && o.settings.includes(s.id)),
     finishes: RING_FINISHES.filter((f) => (EAR_FINISHES as readonly string[]).includes(f.id) && o.finishes.includes(f.id)),
     rows: RING_ROWS.filter((r): r is Extract<(typeof RING_ROWS)[number], { id: EarRow }> => (EAR_ROWS as readonly string[]).includes(r.id) && o.rows.includes(r.id)),
+    shapes: RING_SHAPES.filter((s) => o.shapes.includes(s.id)),
+    gems: RING_GEMS.filter((g) => o.gems.includes(g.id)),
+    metals: RING_METALS.filter((m) => o.metals.includes(m.id)),
+  };
+}
+
+/** What a necklace may be made of, from the offer (the pendant takes the earrings' settings: no band, no arches). */
+export function neckOffer(o: JewelOffer) {
+  return {
+    chains: NECK_CHAINS.filter((c) => o.neckChains.includes(c.id)),
+    clasps: NECK_CLASPS.filter((c) => o.neckClasps.includes(c.id)),
+    pendants: o.pendants,
+    settings: RING_SETTINGS.filter((s) => (EAR_SETTINGS as readonly string[]).includes(s.id) && o.settings.includes(s.id)),
+    finishes: RING_FINISHES.filter((f) => (EAR_FINISHES as readonly string[]).includes(f.id) && o.finishes.includes(f.id)),
     shapes: RING_SHAPES.filter((s) => o.shapes.includes(s.id)),
     gems: RING_GEMS.filter((g) => o.gems.includes(g.id)),
     metals: RING_METALS.filter((m) => o.metals.includes(m.id)),
@@ -275,6 +417,7 @@ export function sanitizeJewelConfig(input: unknown, offer: JewelOffer): { ok: tr
   if (!input || typeof input !== 'object' || Array.isArray(input)) return no('shape');
   const r = input as Record<string, unknown>;
   if (r.v !== JEWEL_CONFIG_VERSION) return no('shape');
+  if (r.kind === 'necklace') return sanitizeNecklace(r, offer);
   if (r.kind !== 'earrings') return no('shape');
   if (!isIn(ids(EAR_STYLES), r.style) || !isIn(ids(EAR_BACKS), r.back) || !isIn(ids(RING_METALS), r.metal) || !isIn(EAR_FINISHES, r.finish) || !isIn(ids(RING_GEMS), r.gem)) return no('shape');
   if (!isIn(ids(RING_SHAPES), r.shape) || !isIn(EAR_SETTINGS, r.setting) || (r.prongs !== 4 && r.prongs !== 6) || !isIn(EAR_ROWS, r.row) || typeof r.top !== 'boolean') return no('shape');
@@ -309,11 +452,61 @@ export function sanitizeJewelConfig(input: unknown, offer: JewelOffer): { ok: tr
   return { ok: true, config };
 }
 
+function sanitizeNecklace(r: Record<string, unknown>, offer: JewelOffer): { ok: true; config: JewelConfig } | { ok: false; reason: JewelConfigRefusal } {
+  const no = (reason: JewelConfigRefusal) => ({ ok: false as const, reason });
+  if (!isIn(ids(NECK_CHAINS), r.chain) || !isIn(ids(NECK_CLASPS), r.clasp) || !isIn(ids(NECK_BAILS), r.bail) || !isIn(ids(RING_METALS), r.metal) || !isIn(EAR_FINISHES, r.finish) || !isIn(ids(RING_GEMS), r.gem)) return no('shape');
+  if (!isIn(ids(RING_SHAPES), r.shape) || !isIn(EAR_SETTINGS, r.setting) || (r.prongs !== 4 && r.prongs !== 6) || typeof r.pendant !== 'boolean') return no('shape');
+  if (!Number.isInteger(r.length) || !isNum(r.length, NECK_LENGTH_CM.min, NECK_LENGTH_CM.max) || !isNum(r.width, NECK_WIDTH_MM.min, NECK_WIDTH_MM.max) || !isNum(r.stone, NECK_STONE_MM.min, NECK_STONE_MM.max)) return no('shape');
+  if (typeof r.notes !== 'string') return no('shape');
+  if (!offer.pieces.includes('necklace') || !isIn(offer.neckChains, r.chain) || !isIn(offer.neckClasps, r.clasp)) return no('not_offered');
+  if (!isIn(offer.metals, r.metal) || !isIn(offer.finishes, r.finish)) return no('not_offered');
+  if (r.pendant && (!offer.pendants || !isIn(offer.gems, r.gem) || !isIn(offer.shapes, r.shape) || !isIn(offer.settings, r.setting))) return no('not_offered');
+  const config: NecklaceConfig = {
+    v: JEWEL_CONFIG_VERSION,
+    kind: 'necklace',
+    chain: r.chain,
+    length: r.length,
+    width: Math.round(r.width * 10) / 10,
+    clasp: r.clasp,
+    metal: r.metal,
+    finish: r.finish,
+    gem: r.gem,
+    pendant: r.pendant,
+    shape: r.shape,
+    stone: Math.round(r.stone * 10) / 10,
+    setting: r.setting,
+    prongs: r.prongs,
+    bail: r.bail,
+    notes: r.notes.replace(/\r/g, '').trim().slice(0, JEWEL_NOTES_MAX),
+  };
+  if (jewelChecks(config).blocks.length) return no('blocked');
+  return { ok: true, config };
+}
+
 /**
  * Keep a design inside the jeweller's offer while it is being made: a pick the jeweller does not offer moves to their
  * first offered one, and the back follows the style. Never used on the server (it refuses).
  */
 export function fitJewelConfig(c: JewelConfig, offer: JewelOffer): JewelConfig {
+  const pick = <T extends string>(list: readonly T[], v: T): T => (list.includes(v) ? v : (list[0] ?? v));
+  if (c.kind === 'necklace') {
+    const n = neckOffer(offer);
+    return {
+      ...c,
+      chain: pick(n.chains.map((x) => x.id), c.chain),
+      clasp: pick(n.clasps.map((x) => x.id), c.clasp),
+      metal: pick(n.metals.map((m) => m.id), c.metal),
+      finish: pick(n.finishes.map((f) => f.id), c.finish),
+      gem: pick(n.gems.map((g) => g.id), c.gem),
+      shape: pick(n.shapes.map((s) => s.id), c.shape),
+      setting: pick(n.settings.map((s) => s.id), c.setting),
+      pendant: c.pendant && n.pendants,
+    };
+  }
+  return fitEarrings(c, offer);
+}
+
+function fitEarrings(c: EarringConfig, offer: JewelOffer): JewelConfig {
   const e = earOffer(offer);
   const pick = <T extends string>(list: readonly T[], v: T): T => (list.includes(v) ? v : (list[0] ?? v));
   const style = pick(e.styles.map((s) => s.id), c.style);

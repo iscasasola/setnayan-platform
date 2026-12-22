@@ -23,8 +23,14 @@ import {
   jewelRows,
   jewelStoneDims,
   jewelTitle,
+  NECK_CHAINS,
+  neckBailLabel,
+  neckChainLabel,
+  neckClaspLabel,
+  neckLengthName,
   type EarringConfig,
   type JewelConfig,
+  type NecklaceConfig,
 } from '@/lib/jewel-config';
 import { dayWords, purityOf, type RingDesign, type RingQuoteLine, type RingShopOptions } from '@/lib/ring-maker';
 
@@ -68,6 +74,18 @@ export function earringMm3(c: EarringConfig): number {
   return head + top + bar + links + backMm3[c.back];
 }
 
+/** A necklace's chain, mm³ of metal (its length by its width, by the chain's own fill; est.). */
+export function chainMm3(c: Pick<NecklaceConfig, 'chain' | 'length' | 'width'>): number {
+  const k = NECK_CHAINS.find((x) => x.id === c.chain)?.k ?? 0.4;
+  return c.length * 10 * c.width ** 2 * k;
+}
+
+/** A pendant's metal, mm³: its head and its bail. */
+export function pendantMm3(c: NecklaceConfig): number {
+  if (!c.pendant) return 0;
+  return headMm3(c.setting, c.shape, c.stone, c.prongs) + (c.bail === 'sliding' ? torusMm3(5.2, 1) : rodMm3(1, 9) + 6);
+}
+
 /** The small stones on one earring: a halo's, the stone at the ear, a hoop's row. */
 export function earringSmallStones(c: EarringConfig): number {
   if (c.style === 'hoop') return hoopRow(c).angles.length;
@@ -79,7 +97,9 @@ export function earringSmallStones(c: EarringConfig): number {
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** What the build sheet draws at 1:1 (lib/ring-print.ts `jewelBuildSheetBook`). */
-export type JewelDrawing = { kind: 'earrings'; style: EarringConfig['style']; shape: RingShape; L: number; W: number; halo: boolean; drop: number; top: boolean; hoop: number; wire: number; stones: number };
+export type JewelDrawing =
+  | { kind: 'earrings'; style: EarringConfig['style']; shape: RingShape; L: number; W: number; halo: boolean; drop: number; top: boolean; hoop: number; wire: number; stones: number }
+  | { kind: 'necklace'; chain: NecklaceConfig['chain']; length: number; width: number; pendant: boolean; shape: RingShape; L: number; W: number; halo: boolean; bail: NecklaceConfig['bail'] };
 
 export type JewelSheet = {
   /** "Drop earrings", "A pair". */
@@ -101,6 +121,78 @@ export type JewelQuote = {
 };
 
 export function jewelQuoteOf(o: RingShopOptions, c: JewelConfig): JewelQuote {
+  return c.kind === 'necklace' ? necklaceQuoteOf(o, c) : earringQuoteOf(o, c);
+}
+
+function necklaceQuoteOf(o: RingShopOptions, c: NecklaceConfig): JewelQuote {
+  const lines: RingQuoteLine[] = [];
+  const notPriced: string[] = [];
+  const price = (label: string, centavos: number | null) => {
+    if (centavos == null) notPriced.push(label);
+    else if (centavos > 0) lines.push({ label: label.slice(0, 160), centavos: Math.round(centavos) });
+  };
+  const m = o.metals.find((x) => x.id === c.metal);
+  const pur = m ? purityOf(m.purity) : purityOf('18k');
+  const metalWords = `${pur.label} ${metalLabel(c.metal).toLowerCase()}`;
+  const chainG = (chainMm3(c) / 1000) * pur.density;
+  const pendG = (pendantMm3(c) / 1000) * pur.density;
+  const grams = chainG + pendG;
+  const dates = m?.pricedOn ? [dayWords(m.pricedOn)] : [];
+  const name = neckLengthName(c.length);
+
+  const chain = o.necklaces?.chains.find((x) => x.id === c.chain);
+  price(`Making the chain · ${neckChainLabel(c.chain).toLowerCase()}, ${c.length} cm`, chain?.labourCentavos ?? null);
+  price(`Metal · ${metalWords} · ${grams.toFixed(1)} g est.`, m?.perGramCentavos == null ? null : m.perGramCentavos * grams);
+  const clasp = o.necklaces?.clasps.find((x) => x.id === c.clasp);
+  price(neckClaspLabel(c.clasp), clasp?.centavos ?? null);
+  const facts = [
+    `${neckChainLabel(c.chain)} chain, ${f1(c.width)} mm wide, ${c.length} cm${name ? ` (${name.toLowerCase()})` : ''} with the clasp closed`,
+    `Clasp: ${neckClaspLabel(c.clasp)} · ${metalWords}, ${finishLabel(c.finish).toLowerCase()}`,
+  ];
+  const d = jewelStoneDims(c.shape, c.stone);
+  if (c.pendant) {
+    price('Making the pendant', o.necklaces?.pendant?.labourCentavos ?? null);
+    const g = o.gems.find((x) => x.id === c.gem);
+    price(`${gemLabel(c.gem)} · ${d.ct.toFixed(2)} ct est.`, g?.perCaratCentavos == null ? null : g.perCaratCentavos * d.ct);
+    const st = o.settings.find((x) => x.id === c.setting);
+    price(`${settingLabel(c.setting)} setting`, st?.labourCentavos ?? null);
+    const small = c.setting === 'halo' ? haloStoneCount(c.shape, c.stone) : 0;
+    if (small) price(`Small stones · about ${small}`, o.sideStoneCentavos == null ? null : o.sideStoneCentavos * small);
+    facts.push(
+      `Pendant: ${gemLabel(c.gem).toLowerCase()} ${c.shape} ${f1(d.L)} × ${f1(d.W)} mm (${d.ct.toFixed(2)} ct est.), ${settingLabel(c.setting).toLowerCase()} setting${c.setting !== 'bezel' ? `, ${c.prongs} prongs` : ''}`,
+      ...(small ? [`Halo: about ${small} small stones`] : []),
+      `Bail: ${neckBailLabel(c.bail)}`,
+    );
+  }
+  if (c.finish !== 'polished') {
+    const f = o.finishes.find((x) => x.id === c.finish);
+    price(`${finishLabel(c.finish)} finish`, f?.extraCentavos ?? null);
+  }
+  facts.push(`Metal about ${grams.toFixed(1)} g est. (chain ${chainG.toFixed(1)} g${c.pendant ? `, pendant ${pendG.toFixed(1)} g` : ''}; from its own sizes and the metal)`);
+  if (c.notes) facts.push(`Notes: ${c.notes}`);
+  const totalCentavos = lines.reduce((a, l) => a + l.centavos, 0);
+  const note = [jewelTitle(c), ...jewelRows(c).map((r) => `${r.label}: ${r.words}`), dates.length ? `Metal prices of ${dates.join(', ')}.` : null, notPriced.length ? `Not priced: ${notPriced.join('; ')}.` : null]
+    .filter(Boolean)
+    .join('\n')
+    .slice(0, 500);
+  return {
+    lines,
+    notPriced,
+    totalCentavos,
+    metalDates: dates,
+    sheet: {
+      name: c.pendant ? 'Pendant necklace' : 'Chain necklace',
+      facts,
+      drawing: { kind: 'necklace', chain: c.chain, length: c.length, width: c.width, pendant: c.pendant, shape: c.shape, L: d.L, W: d.W, halo: c.setting === 'halo', bail: c.bail },
+      gramsEst: grams,
+    },
+    houseRules: o.houseRules,
+    resize: null,
+    note,
+  };
+}
+
+function earringQuoteOf(o: RingShopOptions, c: EarringConfig): JewelQuote {
   const lines: RingQuoteLine[] = [];
   const notPriced: string[] = [];
   const price = (label: string, centavos: number | null) => {

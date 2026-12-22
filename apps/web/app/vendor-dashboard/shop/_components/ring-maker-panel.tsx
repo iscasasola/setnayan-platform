@@ -28,7 +28,7 @@ import { MAKER_LOCKED_WORDS } from '@/lib/special-tools';
 import { routes } from '@/lib/routes';
 import { RING_FINISHES, RING_GEMS, RING_METALS, RING_PROFILES, RING_ROWS, RING_SETTINGS, RING_SHAPES, RING_SIZE_MM } from '@/lib/ring-config';
 import { RING_CHART_MAX, RING_PURITIES, RING_RULES_MAX, piecesOf, ringShopTemplate, type RingPrice, type RingShopOptions } from '@/lib/ring-maker';
-import { EAR_BACKS, EAR_STYLES, JEWEL_KINDS } from '@/lib/jewel-config';
+import { EAR_BACKS, EAR_STYLES, JEWEL_KINDS, NECK_CHAINS, NECK_CLASPS } from '@/lib/jewel-config';
 import { ringAction } from '@/app/_components/ring-maker/ring-call';
 
 type Load = { s: 'loading' } | { s: 'failed'; message: string } | { s: 'ok'; options: RingShopOptions; saved: boolean; locked: boolean };
@@ -137,6 +137,8 @@ function RingMakerEditor({ start, saved }: { start: RingShopOptions; saved: bool
   const pieces = piecesOf(o);
   const ear = o.earrings ?? ringShopTemplate().earrings!;
   const setEar = (next: NonNullable<RingShopOptions['earrings']>) => setO((p) => ({ ...p, earrings: next }));
+  const neck = o.necklaces ?? ringShopTemplate().necklaces!;
+  const setNeck = (next: NonNullable<RingShopOptions['necklaces']>) => setO((p) => ({ ...p, necklaces: next }));
 
   return (
     <div className="space-y-5" data-ring-maker="editor">
@@ -144,7 +146,7 @@ function RingMakerEditor({ start, saved }: { start: RingShopOptions; saved: bool
 
       <section className="space-y-1" data-ring-group="pieces">
         <H>What you make</H>
-        <p className="text-sn-base text-ink/70">Couples design only the pieces you tick. Every piece uses your metals, stones, settings and finishes below.</p>
+        <p className="text-sn-base text-ink/70">Couples design only the pieces you tick. Each uses your metals, stones, settings and finishes.</p>
         <FormRows>
           {JEWEL_KINDS.map((k) => (
             <SwitchRow
@@ -155,7 +157,7 @@ function RingMakerEditor({ start, saved }: { start: RingShopOptions; saved: bool
                 setO((p) => {
                   const now = piecesOf(p);
                   const next = on ? JEWEL_KINDS.map((x) => x.id).filter((x) => x === k.id || now.includes(x)) : now.filter((x) => x !== k.id);
-                  return { ...p, pieces: next, ...(k.id === 'earrings' && on && !p.earrings ? { earrings: ringShopTemplate().earrings } : {}) };
+                  return { ...p, pieces: next, ...(k.id === 'earrings' && on && !p.earrings ? { earrings: ringShopTemplate().earrings } : {}), ...(k.id === 'necklace' && on && !p.necklaces ? { necklaces: ringShopTemplate().necklaces } : {}) };
                 })
               }
               data="ring-piece"
@@ -194,6 +196,68 @@ function RingMakerEditor({ start, saved }: { start: RingShopOptions; saved: bool
             {EAR_BACKS.map((b) => (
               <SwitchRow key={b.id} name={b.label} on={ear.backs.includes(b.id)} onChange={(on) => setEar({ ...ear, backs: on ? [...new Set([...ear.backs, b.id])] : ear.backs.filter((x) => x !== b.id) })} data="ring-ear-back" />
             ))}
+          </FormRows>
+        </section>
+      ) : null}
+
+      {pieces.includes('necklace') ? (
+        <section className="space-y-1" data-ring-group="necklaces">
+          <H>Necklaces</H>
+          <p className="text-sn-base text-ink/70">Your labour for each chain. Metal is priced by weight; a pendant’s stone and setting from your lists.</p>
+          <FormRows>
+            {NECK_CHAINS.map((ch) => {
+              const mine = neck.chains.find((x) => x.id === ch.id);
+              return (
+                <div key={ch.id}>
+                  <SwitchRow name={`${ch.label} chain`} on={!!mine} onChange={(on) => setNeck({ ...neck, chains: on ? [...neck.chains, { id: ch.id, labourCentavos: null }] : neck.chains.filter((x) => x.id !== ch.id) })} data="ring-neck-chain" />
+                  {mine ? (
+                    <TypedRow
+                      name={`${ch.label} chain: making it`}
+                      amount
+                      value={priceText(mine.labourCentavos)}
+                      empty="Not priced"
+                      onKeep={(v) => setNeck({ ...neck, chains: neck.chains.map((x) => (x.id === ch.id ? { ...x, labourCentavos: priceOf(v) } : x)) })}
+                      data="ring-neck-chain-price"
+                    />
+                  ) : null}
+                </div>
+              );
+            })}
+          </FormRows>
+          <p className="pt-2 text-sn-md font-semibold text-ink">Clasps</p>
+          <FormRows>
+            {NECK_CLASPS.map((cl) => {
+              const mine = neck.clasps.find((x) => x.id === cl.id);
+              return (
+                <div key={cl.id}>
+                  <SwitchRow name={cl.label} on={!!mine} onChange={(on) => setNeck({ ...neck, clasps: on ? [...neck.clasps, { id: cl.id, centavos: null }] : neck.clasps.filter((x) => x.id !== cl.id) })} data="ring-neck-clasp" />
+                  {mine ? (
+                    <TypedRow
+                      name={`${cl.label}: price`}
+                      amount
+                      value={priceText(mine.centavos)}
+                      empty="Not priced"
+                      onKeep={(v) => setNeck({ ...neck, clasps: neck.clasps.map((x) => (x.id === cl.id ? { ...x, centavos: priceOf(v) } : x)) })}
+                      data="ring-neck-clasp-price"
+                    />
+                  ) : null}
+                </div>
+              );
+            })}
+          </FormRows>
+          <p className="pt-2 text-sn-md font-semibold text-ink">Pendants</p>
+          <FormRows>
+            <SwitchRow name="I make pendants" on={!!neck.pendant} onChange={(on) => setNeck({ ...neck, pendant: on ? { labourCentavos: null } : null })} data="ring-neck-pendant" />
+            {neck.pendant ? (
+              <TypedRow
+                name="Making a pendant (its bail and finishing)"
+                amount
+                value={priceText(neck.pendant.labourCentavos)}
+                empty="Not priced"
+                onKeep={(v) => setNeck({ ...neck, pendant: { labourCentavos: priceOf(v) } })}
+                data="ring-neck-pendant-price"
+              />
+            ) : null}
           </FormRows>
         </section>
       ) : null}

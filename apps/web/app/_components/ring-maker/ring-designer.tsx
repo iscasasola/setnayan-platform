@@ -113,6 +113,7 @@ export type RingDesignerProps = {
 /** The screen's name: "Design a ring" for a jeweller who makes rings only, else the pieces they make. */
 export function designerTitle(pieces: readonly JewelKind[]): string {
   if (pieces.length === 1 && pieces[0] === 'earrings') return 'Design earrings';
+  if (pieces.length === 1 && pieces[0] === 'necklace') return 'Design a necklace';
   return pieces.length > 1 ? 'Design jewellery' : 'Design a ring';
 }
 

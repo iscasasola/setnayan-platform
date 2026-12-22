@@ -27,8 +27,14 @@ import {
   EAR_STONE_MM,
   EAR_WIRE_MM,
   JEWEL_NOTES_MAX,
+  NECK_BAILS,
+  NECK_LENGTHS,
+  NECK_LENGTH_CM,
+  NECK_STONE_MM,
+  NECK_WIDTH_MM,
   earBacksFor,
   earOffer,
+  neckOffer,
   fitJewelConfig,
   jewelChecks,
   jewelRows,
@@ -37,7 +43,9 @@ import {
   sanitizeJewelConfig,
   startingJewel,
   type EarStyle,
+  type EarringConfig,
   type JewelConfig,
+  type NecklaceConfig,
   type JewelOffer,
   type OtherJewelKind,
 } from '@/lib/jewel-config';
@@ -47,7 +55,12 @@ import css from './ring-designer.module.css';
 import { CheckLines, Pills, Range, Row, Sec } from './ring-parts';
 
 type Step = 'style' | 'stone' | 'metal' | 'check' | 'send';
-const STEP_NAME: Record<Step, string> = { style: 'The earrings', stone: 'The stone', metal: 'Metal & finish', check: 'Check', send: 'Send' };
+const STEP_NAME: Record<OtherJewelKind, Record<Step, string>> = {
+  earrings: { style: 'The earrings', stone: 'The stone', metal: 'Metal & finish', check: 'Check', send: 'Send' },
+  necklace: { style: 'The chain', stone: 'The pendant', metal: 'Metal & finish', check: 'Check', send: 'Send' },
+};
+/** The parts both pieces share (the stone, its setting, the metal, the finish, the notes). */
+type Shared = Partial<Pick<EarringConfig, 'shape' | 'stone' | 'gem' | 'setting' | 'prongs' | 'metal' | 'finish' | 'notes'>>;
 const TWO_TONE_SWATCH = `linear-gradient(90deg,${RING_METALS.find((m) => m.id === 'yellow')?.hex} 50%,${RING_METALS.find((m) => m.id === 'white')?.hex} 50%)`;
 
 type SendState = { s: 'idle' } | { s: 'sending' } | { s: 'sent' } | { s: 'failed'; message: string };
@@ -95,6 +108,10 @@ export function JewelBody({
   const handle = useRef<FigureHandle | null>(null);
   const stillOff = useRef(false);
   const ear = useMemo(() => earOffer(offer), [offer]);
+  const neck = useMemo(() => neckOffer(offer), [offer]);
+  const parts = config.kind === 'necklace' ? neck : ear;
+  const stoneMm = config.kind === 'necklace' ? NECK_STONE_MM : EAR_STONE_MM;
+  const words = STEP_NAME[kind];
 
   const change = (next: (c: JewelConfig) => JewelConfig) => {
     setConfig((c) => {
@@ -105,8 +122,11 @@ export function JewelBody({
     setProblem(null);
     if (state.s !== 'sending') setState({ s: 'idle' });
   };
-  const patch = (over: Partial<JewelConfig>) => change((c) => ({ ...c, ...over }));
-  const steps: Step[] = config.style === 'hoop' ? ['style', 'metal', 'check', 'send'] : ['style', 'stone', 'metal', 'check', 'send'];
+  const patch = (over: Shared) => change((c) => ({ ...c, ...over }));
+  const patchEar = (over: Partial<EarringConfig>) => change((c) => (c.kind === 'earrings' ? { ...c, ...over } : c));
+  const patchNeck = (over: Partial<NecklaceConfig>) => change((c) => (c.kind === 'necklace' ? { ...c, ...over } : c));
+  const noStone = config.kind === 'necklace' ? !config.pendant : config.style === 'hoop';
+  const steps: Step[] = noStone ? ['style', 'metal', 'check', 'send'] : ['style', 'stone', 'metal', 'check', 'send'];
   const at = steps.includes(step) ? step : 'style';
   const checks = useMemo(() => jewelChecks(config), [config]);
   const rows = useMemo(() => jewelRows(config), [config]);
@@ -152,10 +172,11 @@ export function JewelBody({
 
   const pickStyle = (style: EarStyle) => {
     const backs = ear.backs.map((b) => b.id).filter((b) => earBacksFor(style).includes(b));
-    change((c) => ({ ...c, style, back: backs.includes(c.back) ? c.back : (backs[0] ?? c.back), row: style === 'hoop' && c.row === 'none' && ear.rows.some((r) => r.id === 'pave') ? 'pave' : c.row }));
+    change((c) => (c.kind !== 'earrings' ? c : { ...c, style, back: backs.includes(c.back) ? c.back : (backs[0] ?? c.back), row: style === 'hoop' && c.row === 'none' && ear.rows.some((r) => r.id === 'pave') ? 'pave' : c.row }));
   };
 
-  const label = `Your ${kind} in 3D: ${name}. Drag to turn them.`;
+  const noun = kind === 'necklace' ? 'necklace' : 'earrings';
+  const label = `Your ${noun} in 3D: ${name}. Drag to turn ${kind === 'necklace' ? 'it' : 'them'}.`;
   const stage = (
     <div className={`${base.stage} ${css.stageBox}`}>
       {no3d ? (
@@ -175,7 +196,7 @@ export function JewelBody({
         <div className={css.still} role="region" aria-label="See it real" data-ring-still={still.at}>
           {still.at === 'ready' ? (
             // eslint-disable-next-line @next/next/no-img-element -- a picture made on this device (an object URL)
-            <img src={still.url} alt={`A finer still of your ${kind}: ${name}`} />
+            <img src={still.url} alt={`A finer still of your ${noun}: ${name}`} />
           ) : (
             <p role="status">{still.at === 'making' ? `Making the picture… ${Math.round(still.p * 100)}%` : 'The picture could not be made on this device. Your live 3D view is unchanged.'}</p>
           )}
@@ -234,13 +255,50 @@ export function JewelBody({
           <nav className={base.steps} aria-label="Steps">
             {steps.map((s) => (
               <button key={s} type="button" aria-pressed={s === at} className={base.stepBtn} onClick={() => goStep(s)}>
-                {STEP_NAME[s]}
+                {words[s]}
               </button>
             ))}
           </nav>
 
           <div className={base.body}>
-            {at === 'style' ? (
+            {at === 'style' && config.kind === 'necklace' ? (
+              <>
+                <Sec title="The chain">
+                  <div className={base.pills} role="radiogroup" aria-label="Chain" data-neck-chains="">
+                    {neck.chains.map((x) => (
+                      <button key={x.id} type="button" role="radio" aria-checked={config.chain === x.id} className={base.pill} onClick={() => patchNeck({ chain: x.id })}>
+                        <b>{x.label}</b>
+                        <small>{x.line}</small>
+                      </button>
+                    ))}
+                  </div>
+                  <Range id="neck-width" label="Width" value={config.width} min={NECK_WIDTH_MM.min} max={NECK_WIDTH_MM.max} step={0.1} out={`${f1(config.width)} mm`} onChange={(width) => patchNeck({ width })} />
+                </Sec>
+                <Sec title="The length" hint="With the clasp closed">
+                  <div className={base.pills} role="radiogroup" aria-label="Length" data-neck-lengths="">
+                    {NECK_LENGTHS.map((x) => (
+                      <button key={x.id} type="button" role="radio" aria-checked={config.length === x.id} className={base.pill} onClick={() => patchNeck({ length: x.id })}>
+                        <b>{x.label}</b>
+                        <small>{x.line}</small>
+                      </button>
+                    ))}
+                  </div>
+                  <Range id="neck-length" label="Or any length" value={config.length} min={NECK_LENGTH_CM.min} max={NECK_LENGTH_CM.max} step={1} out={`${config.length} cm`} onChange={(length) => patchNeck({ length })} />
+                </Sec>
+                <Sec title="The clasp">
+                  <Pills label="Clasp" list={neck.clasps} value={config.clasp} onPick={(clasp) => patchNeck({ clasp })} />
+                </Sec>
+                {neck.pendants ? (
+                  <Sec title="A pendant" hint="One stone in its setting, on the chain">
+                    <button type="button" className={base.chipBtn} role="switch" aria-checked={config.pendant} onClick={() => patchNeck({ pendant: !config.pendant })} data-neck-pendant="">
+                      A pendant on the chain
+                    </button>
+                  </Sec>
+                ) : null}
+              </>
+            ) : null}
+
+            {at === 'style' && config.kind === 'earrings' ? (
               <>
                 <Sec title="Which earrings?" hint="Always a matching pair">
                   <div className={base.pills} role="radiogroup" aria-label="Earring style" data-ear-styles="">
@@ -254,45 +312,45 @@ export function JewelBody({
                 </Sec>
                 {config.style === 'drop' ? (
                   <Sec title="The drop">
-                    <Range id="ear-drop" label="From the ear to the bottom" value={config.drop} min={EAR_DROP_MM.min} max={EAR_DROP_MM.max} step={0.5} out={`${f1(config.drop)} mm`} onChange={(drop) => patch({ drop })} />
-                    <button type="button" className={base.chipBtn} role="switch" aria-checked={config.top} onClick={() => patch({ top: !config.top })}>
+                    <Range id="ear-drop" label="From the ear to the bottom" value={config.drop} min={EAR_DROP_MM.min} max={EAR_DROP_MM.max} step={0.5} out={`${f1(config.drop)} mm`} onChange={(drop) => patchEar({ drop })} />
+                    <button type="button" className={base.chipBtn} role="switch" aria-checked={config.top} onClick={() => patchEar({ top: !config.top })}>
                       A small stone at the ear
                     </button>
                   </Sec>
                 ) : null}
                 {config.style === 'hoop' ? (
                   <Sec title="The hoop">
-                    <Range id="ear-hoop" label="Across" value={config.hoop} min={EAR_HOOP_MM.min} max={EAR_HOOP_MM.max} step={1} out={`${f1(config.hoop)} mm`} onChange={(hoop) => patch({ hoop })} />
-                    <Range id="ear-wire" label="Thickness" value={config.wire} min={EAR_WIRE_MM.min} max={EAR_WIRE_MM.max} step={0.1} out={`${f1(config.wire)} mm`} onChange={(wire) => patch({ wire })} />
-                    <Pills label="Stones on the front" list={ear.rows} value={config.row} onPick={(row) => patch({ row })} />
+                    <Range id="ear-hoop" label="Across" value={config.hoop} min={EAR_HOOP_MM.min} max={EAR_HOOP_MM.max} step={1} out={`${f1(config.hoop)} mm`} onChange={(hoop) => patchEar({ hoop })} />
+                    <Range id="ear-wire" label="Thickness" value={config.wire} min={EAR_WIRE_MM.min} max={EAR_WIRE_MM.max} step={0.1} out={`${f1(config.wire)} mm`} onChange={(wire) => patchEar({ wire })} />
+                    <Pills label="Stones on the front" list={ear.rows} value={config.row} onPick={(row) => patchEar({ row })} />
                     {config.row !== 'none' ? <Pills label="Stone" list={ear.gems} value={config.gem} onPick={(gem) => patch({ gem })} /> : null}
                   </Sec>
                 ) : null}
                 <Sec title="The back">
-                  <Pills label="Back" list={ear.backs.filter((b) => earBacksFor(config.style).includes(b.id))} value={config.back} onPick={(back) => patch({ back })} />
+                  <Pills label="Back" list={ear.backs.filter((b) => earBacksFor(config.style).includes(b.id))} value={config.back} onPick={(back) => patchEar({ back })} />
                 </Sec>
               </>
             ) : null}
 
             {at === 'stone' ? (
               <>
-                <Sec title="The stone">
+                <Sec title={config.kind === 'necklace' ? 'The pendant’s stone' : 'The stone'}>
                   <Pills
                     label="Stone shape"
-                    list={ear.shapes}
+                    list={parts.shapes}
                     value={config.shape}
                     onPick={(shape) => {
                       // Keep the stone's width when the shape changes (the ring's rule).
                       const from = RING_SHAPES.find((s) => s.id === config.shape)!;
                       const to = RING_SHAPES.find((s) => s.id === shape)!;
-                      patch({ shape, stone: Math.min(EAR_STONE_MM.max, Math.max(EAR_STONE_MM.min, Math.round((config.stone / from.r) * to.r * 10) / 10)) });
+                      patch({ shape, stone: Math.min(stoneMm.max, Math.max(stoneMm.min, Math.round((config.stone / from.r) * to.r * 10) / 10)) });
                     }}
                   />
-                  <Range id="ear-stone" label="Size" value={config.stone} min={EAR_STONE_MM.min} max={EAR_STONE_MM.max} step={0.1} out={`${f1(d.L)} × ${f1(d.W)} mm · ${d.ct.toFixed(2)} ct est. each`} onChange={(stone) => patch({ stone })} />
-                  <Pills label="Stone" list={ear.gems} value={config.gem} onPick={(gem) => patch({ gem })} />
+                  <Range id="ear-stone" label="Size" value={config.stone} min={stoneMm.min} max={stoneMm.max} step={0.1} out={`${f1(d.L)} × ${f1(d.W)} mm · ${d.ct.toFixed(2)} ct est.${config.kind === 'earrings' ? ' each' : ''}`} onChange={(stone) => patch({ stone })} />
+                  <Pills label="Stone" list={parts.gems} value={config.gem} onPick={(gem) => patch({ gem })} />
                 </Sec>
                 <Sec title="Setting">
-                  <Pills label="Setting" list={ear.settings} value={config.setting} onPick={(setting) => patch({ setting })} />
+                  <Pills label="Setting" list={parts.settings} value={config.setting} onPick={(setting) => patch({ setting })} />
                   {config.setting !== 'bezel' ? (
                     <div className={css.row}>
                       <span className={base.sub}>Prongs</span>
@@ -300,6 +358,18 @@ export function JewelBody({
                     </div>
                   ) : null}
                 </Sec>
+                {config.kind === 'necklace' ? (
+                  <Sec title="The bail" hint="What holds the pendant on the chain">
+                    <div className={base.pills} role="radiogroup" aria-label="Bail">
+                      {NECK_BAILS.map((x) => (
+                        <button key={x.id} type="button" role="radio" aria-checked={config.bail === x.id} className={base.pill} onClick={() => patchNeck({ bail: x.id })}>
+                          <b>{x.label}</b>
+                          <small>{x.line}</small>
+                        </button>
+                      ))}
+                    </div>
+                  </Sec>
+                ) : null}
               </>
             ) : null}
 
@@ -307,7 +377,7 @@ export function JewelBody({
               <>
                 <Sec title="Metal">
                   <div className={base.swl} role="radiogroup" aria-label="Metal">
-                    {ear.metals.map((m) => (
+                    {parts.metals.map((m) => (
                       <button key={m.id} type="button" role="radio" aria-checked={config.metal === m.id} className={base.sw} onClick={() => patch({ metal: m.id })}>
                         <i style={{ background: m.id === 'two' ? TWO_TONE_SWATCH : m.hex }} />
                         <b>{m.label}</b>
@@ -316,7 +386,7 @@ export function JewelBody({
                   </div>
                 </Sec>
                 <Sec title="Finish">
-                  <Pills label="Finish" list={ear.finishes} value={config.finish} onPick={(finish) => patch({ finish })} />
+                  <Pills label="Finish" list={parts.finishes} value={config.finish} onPick={(finish) => patch({ finish })} />
                 </Sec>
               </>
             ) : null}
@@ -374,12 +444,12 @@ export function JewelBody({
             ) : (
               <>
                 <div className={base.tot}>
-                  <small>Your {kind}</small>
+                  <small>Your {noun}</small>
                   <b data-ring-title="">{name}</b>
                   <small>{shopName} prices it in the chat</small>
                 </div>
                 {next ? (
-                  <ActionButton tone="brand" main icon={ArrowRight} label={`Next: ${STEP_NAME[next]}`} onClick={() => goStep(next)} data-ring-next="" />
+                  <ActionButton tone="brand" main icon={ArrowRight} label={`Next: ${words[next]}`} onClick={() => goStep(next)} data-ring-next="" />
                 ) : !send || preview ? (
                   <ActionButton tone="neutral" icon={Send} label="Preview: sending is off" disabled data-ring-preview="" />
                 ) : (

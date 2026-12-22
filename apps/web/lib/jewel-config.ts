@@ -45,6 +45,7 @@ export const JEWEL_KINDS = [
   { id: 'ring', label: 'Rings', one: 'ring' },
   { id: 'earrings', label: 'Earrings', one: 'pair of earrings' },
   { id: 'necklace', label: 'Necklaces', one: 'necklace' },
+  { id: 'headpiece', label: 'Headpieces', one: 'headpiece' },
 ] as const;
 export type JewelKind = (typeof JEWEL_KINDS)[number]['id'];
 /** The kinds a design other than a ring can be. */
@@ -187,8 +188,107 @@ export function startingNecklace(): NecklaceConfig {
   return { v: JEWEL_CONFIG_VERSION, kind: 'necklace', chain: 'cable', length: 45, width: 1.4, clasp: 'lobster', metal: 'white', finish: 'polished', gem: 'diamond', pendant: true, shape: 'oval', stone: 8, setting: 'halo', prongs: 4, bail: 'fixed', notes: '' };
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Bridal headpieces and flower-girl tiaras (V2, step 3)
+// ─────────────────────────────────────────────────────────────────────────────
+
+export const HEAD_BASES = [
+  { id: 'tiara', label: 'Tiara', line: 'Rises to a peak at the front' },
+  { id: 'band', label: 'Headband', line: 'A low band worn over the head' },
+  { id: 'comb', label: 'Hair comb', line: 'A spray on a comb, slid into the hair' },
+] as const;
+export type HeadBase = (typeof HEAD_BASES)[number]['id'];
+
+export const HEAD_WEARERS = [
+  { id: 'bride', label: 'Bride', line: 'An adult’s head' },
+  { id: 'child', label: 'Flower girl', line: 'A child’s head, smaller and lighter' },
+] as const;
+export type HeadWearer = (typeof HEAD_WEARERS)[number]['id'];
+
+/** The metal shapes worked along the frame. */
+export const HEAD_MOTIFS = [
+  { id: 'leaf', label: 'Leaves', line: 'Small metal leaves along the top' },
+  { id: 'vine', label: 'Vine', line: 'A winding vine with leaves' },
+  { id: 'scroll', label: 'Scrolls', line: 'Curled scrolls, a vintage line' },
+  { id: 'bars', label: 'Clean bars', line: 'Straight uprights, modern' },
+] as const;
+export type HeadMotif = (typeof HEAD_MOTIFS)[number]['id'];
+
+export const HEAD_ACCENTS = [
+  { id: 'stones', label: 'Stones' },
+  { id: 'pearls', label: 'Pearls' },
+  { id: 'both', label: 'Stones & pearls' },
+  { id: 'none', label: 'Metal only' },
+] as const;
+export type HeadAccent = (typeof HEAD_ACCENTS)[number]['id'];
+
+/** The span across the front, straight end to end, mm, by wearer (a comb is the comb's own width). */
+export const HEAD_SPAN_MM = { bride: { min: 60, max: 150 }, child: { min: 50, max: 125 } } as const;
+/** The height above the band at its highest, mm (a headband's motif stays low). */
+export const HEAD_HEIGHT_MM = { min: 6, max: 60 } as const;
+export const HEAD_STONE_MM = { min: 1.5, max: 5 } as const;
+export const HEAD_PEARL_MM = { min: 3, max: 8 } as const;
+/** A flower girl's tiara above this height is heavy and tall for a child. */
+export const HEAD_CHILD_HEIGHT_MAX = 35;
+
+export type HeadpieceConfig = {
+  v: typeof JEWEL_CONFIG_VERSION;
+  kind: 'headpiece';
+  base: HeadBase;
+  wearer: HeadWearer;
+  /** mm across the front. */
+  span: number;
+  /** mm at the highest point. */
+  height: number;
+  motif: HeadMotif;
+  accent: HeadAccent;
+  gem: RingGem;
+  /** The small stones' size, mm. */
+  stone: number;
+  /** The pearls' size, mm. */
+  pearl: number;
+  metal: RingMetal;
+  finish: RingFinish;
+  notes: string;
+};
+
+export function startingHeadpiece(wearer: HeadWearer = 'bride'): HeadpieceConfig {
+  return wearer === 'child'
+    ? { v: JEWEL_CONFIG_VERSION, kind: 'headpiece', base: 'tiara', wearer, span: 95, height: 22, motif: 'leaf', accent: 'pearls', gem: 'diamond', stone: 2, pearl: 4, metal: 'white', finish: 'polished', notes: '' }
+    : { v: JEWEL_CONFIG_VERSION, kind: 'headpiece', base: 'tiara', wearer, span: 120, height: 34, motif: 'vine', accent: 'both', gem: 'diamond', stone: 2.5, pearl: 5, metal: 'white', finish: 'polished', notes: '' };
+}
+
+/** The headpiece's outline in numbers, the one source the 3D, the counts and the sheet share. */
+export function headLayout(c: Pick<HeadpieceConfig, 'base' | 'wearer' | 'span' | 'height' | 'accent' | 'stone' | 'pearl'>) {
+  const rx = c.wearer === 'child' ? 62 : 75;
+  const rz = c.wearer === 'child' ? 80 : 95;
+  const phi = Math.asin(Math.min(1, c.span / 2 / rx));
+  /** The arc's length along the front, mm (the band's own length). */
+  let arc = 0;
+  for (let i = 0, n = 64, px = 0, pz = -rz; i <= n; i++) {
+    const a = -phi + (2 * phi * i) / n, x = rx * Math.sin(a), z = -rz * Math.cos(a);
+    if (i) arc += Math.hypot(x - px, z - pz);
+    px = x;
+    pz = z;
+  }
+  const H = c.base === 'band' ? Math.min(c.height, 14) : c.height;
+  /** Where the accents sit along the arc (−1…1), spaced by their own size. */
+  const pitch = (mm: number) => Math.max(mm * 1.9, 4);
+  const along = (mm: number) => {
+    const n = Math.max(1, Math.floor((c.base === 'comb' ? arc * 0.8 : arc) / pitch(mm)));
+    return Array.from({ length: n }, (_, i) => (n === 1 ? 0 : -1 + (2 * i) / (n - 1)));
+  };
+  const stones = c.accent === 'stones' || c.accent === 'both' ? along(c.stone * (c.accent === 'both' ? 2 : 1)) : [];
+  const pearls = c.accent === 'pearls' || c.accent === 'both' ? along(c.pearl * (c.accent === 'both' ? 1.6 : 1)) : [];
+  return { rx, rz, phi, arc, H, stones, pearls, tines: c.base === 'comb' ? Math.max(5, Math.floor(c.span / 3.2)) : 0, tineMm: c.wearer === 'child' ? 18 : 26 };
+}
+
+/** The height of the frame at u (−1…1 along the arc): a tiara peaks at the front, a band and a comb stay even. */
+export const headHeightAt = (c: Pick<HeadpieceConfig, 'base'>, H: number, u: number) =>
+  c.base === 'tiara' ? 4 + (H - 4) * Math.cos((u * Math.PI) / 2) ** 1.6 : c.base === 'comb' ? H * (0.55 + 0.45 * Math.cos((u * Math.PI) / 2)) : H;
+
 /** Every design other than a ring. */
-export type JewelConfig = EarringConfig | NecklaceConfig;
+export type JewelConfig = EarringConfig | NecklaceConfig | HeadpieceConfig;
 
 export const EAR_PRESETS = {
   stud: { style: 'stud', shape: 'round', stone: 5.5, setting: 'prong', prongs: 4, back: 'screw' },
@@ -206,6 +306,8 @@ export function startingJewel(kind: OtherJewelKind): JewelConfig {
       return startingEarrings();
     case 'necklace':
       return startingNecklace();
+    case 'headpiece':
+      return startingHeadpiece();
   }
 }
 
@@ -288,8 +390,42 @@ export function necklaceRows(c: NecklaceConfig): JewelDesignRow[] {
   return rows;
 }
 
-export const jewelTitle = (c: JewelConfig): string => (c.kind === 'necklace' ? necklaceTitle(c) : earringTitle(c));
-export const jewelRows = (c: JewelConfig): JewelDesignRow[] => (c.kind === 'necklace' ? necklaceRows(c) : earringRows(c));
+export const headBaseLabel = (id: HeadBase) => labelIn(HEAD_BASES, id);
+export const headMotifLabel = (id: HeadMotif) => labelIn(HEAD_MOTIFS, id);
+
+/** "Bridal tiara", "Flower-girl headband". */
+export function headpieceName(c: Pick<HeadpieceConfig, 'base' | 'wearer'>): string {
+  const what = c.base === 'tiara' ? 'tiara' : c.base === 'band' ? 'headband' : 'hair comb';
+  return `${c.wearer === 'child' ? 'Flower-girl' : 'Bridal'} ${what}`;
+}
+
+export function headpieceTitle(c: HeadpieceConfig): string {
+  return `${headpieceName(c)} · ${metalLabel(c.metal).toLowerCase()}, ${finishLabel(c.finish).toLowerCase()}`;
+}
+
+/** The accents in words, with their counts from the layout. */
+export function headAccentWords(c: HeadpieceConfig): string {
+  const l = headLayout(c);
+  const parts = [
+    l.stones.length ? `about ${l.stones.length} ${gemLabel(c.gem).toLowerCase()} stones, ${f1(c.stone)} mm` : null,
+    l.pearls.length ? `about ${l.pearls.length} pearls, ${f1(c.pearl)} mm` : null,
+  ].filter(Boolean);
+  return parts.length ? parts.join(' and ') : 'metal only';
+}
+
+export function headpieceRows(c: HeadpieceConfig): JewelDesignRow[] {
+  const rows: JewelDesignRow[] = [
+    { label: 'Headpiece', words: `${headpieceName(c)}, ${f1(c.span)} mm across the front${c.base !== 'band' ? `, ${f1(c.height)} mm high` : ''}` },
+    { label: 'Motif', words: headMotifLabel(c.motif) },
+    { label: 'Accents', words: headAccentWords(c) },
+    { label: 'Metal', words: `${metalLabel(c.metal)} · ${finishLabel(c.finish).toLowerCase()}` },
+  ];
+  if (c.notes) rows.push({ label: 'Notes', words: c.notes.replace(/[\r\n]+/g, ' ') });
+  return rows;
+}
+
+export const jewelTitle = (c: JewelConfig): string => (c.kind === 'necklace' ? necklaceTitle(c) : c.kind === 'headpiece' ? headpieceTitle(c) : earringTitle(c));
+export const jewelRows = (c: JewelConfig): JewelDesignRow[] => (c.kind === 'necklace' ? necklaceRows(c) : c.kind === 'headpiece' ? headpieceRows(c) : earringRows(c));
 
 // ─────────────────────────────────────────────────────────────────────────────
 // The rules (a block stops the send; the server asks the blocks again)
@@ -298,7 +434,22 @@ export const jewelRows = (c: JewelConfig): JewelDesignRow[] => (c.kind === 'neck
 export type JewelChecks = { blocks: string[]; warns: string[]; oks: string[] };
 
 export function jewelChecks(c: JewelConfig): JewelChecks {
-  return c.kind === 'necklace' ? necklaceChecks(c) : earringChecks(c);
+  return c.kind === 'necklace' ? necklaceChecks(c) : c.kind === 'headpiece' ? headpieceChecks(c) : earringChecks(c);
+}
+
+export function headpieceChecks(c: HeadpieceConfig): JewelChecks {
+  const blocks: string[] = [];
+  const warns: string[] = [];
+  const oks: string[] = [];
+  const span = HEAD_SPAN_MM[c.wearer];
+  if (c.span > span.max) blocks.push(`${f1(c.span)} mm is wider than a ${c.wearer === 'child' ? 'child’s' : 'bride’s'} head (up to ${f1(span.max)} mm across the front).`);
+  else oks.push(`${f1(c.span)} mm across the front, sized for ${c.wearer === 'child' ? 'a flower girl' : 'a bride'}.`);
+  if (c.base === 'comb' && c.span > 100) warns.push('a comb wider than 100 mm can lift out of the hair. Two smaller combs hold better.');
+  if (c.wearer === 'child' && c.base === 'tiara' && c.height > HEAD_CHILD_HEIGHT_MAX) warns.push(`a tiara over ${HEAD_CHILD_HEIGHT_MAX} mm is tall and heavy for a child. A lower one stays put.`);
+  if (c.base === 'tiara' && c.height > c.span * 0.45) warns.push('a tiara much taller than it is wide can tip forward. A wider base steadies it.');
+  if (c.accent === 'both' && c.pearl < c.stone + 1) warns.push('pearls this small sit lost among the stones. A size up shows them.');
+  if (c.wearer === 'child' && c.metal !== 'white' && c.metal !== 'yellow' && c.metal !== 'rose') warns.push('a lighter metal is kinder for a child to wear.');
+  return { blocks, warns, oks };
 }
 
 export function necklaceChecks(c: NecklaceConfig): JewelChecks {
@@ -358,6 +509,11 @@ export type JewelOffer = RingOffer & {
   neckChains: readonly NeckChain[];
   neckClasps: readonly NeckClasp[];
   pendants: boolean;
+  /** Headpieces (V2 step 3): the bases, the motifs, pearls, and who they are made for. */
+  headBases: readonly HeadBase[];
+  headMotifs: readonly HeadMotif[];
+  pearls: boolean;
+  headWearers: readonly HeadWearer[];
 };
 
 export const fullJewelOffer = (): JewelOffer => ({
@@ -368,13 +524,17 @@ export const fullJewelOffer = (): JewelOffer => ({
   neckChains: NECK_CHAINS.map((c) => c.id),
   neckClasps: NECK_CLASPS.map((c) => c.id),
   pendants: true,
+  headBases: HEAD_BASES.map((b) => b.id),
+  headMotifs: HEAD_MOTIFS.map((m) => m.id),
+  pearls: true,
+  headWearers: HEAD_WEARERS.map((w) => w.id),
 });
 
 /** An offer read from anywhere (an older open, the admin preview) as a full JewelOffer: no pieces listed = rings only. */
 export function jewelOfferFrom(o: RingOffer | JewelOffer | undefined): JewelOffer {
   if (!o) return fullJewelOffer();
   const j = o as Partial<JewelOffer>;
-  return { ...o, pieces: j.pieces ?? ['ring'], earStyles: j.earStyles ?? [], earBacks: j.earBacks ?? [], neckChains: j.neckChains ?? [], neckClasps: j.neckClasps ?? [], pendants: j.pendants ?? false };
+  return { ...o, pieces: j.pieces ?? ['ring'], earStyles: j.earStyles ?? [], earBacks: j.earBacks ?? [], neckChains: j.neckChains ?? [], neckClasps: j.neckClasps ?? [], pendants: j.pendants ?? false, headBases: j.headBases ?? [], headMotifs: j.headMotifs ?? [], pearls: j.pearls ?? false, headWearers: j.headWearers ?? [] };
 }
 
 /** What an earring may be made of, from the offer. */
@@ -405,6 +565,19 @@ export function neckOffer(o: JewelOffer) {
   };
 }
 
+/** What a headpiece may be made of, from the offer. */
+export function headOffer(o: JewelOffer) {
+  return {
+    bases: HEAD_BASES.filter((b) => o.headBases.includes(b.id)),
+    motifs: HEAD_MOTIFS.filter((m) => o.headMotifs.includes(m.id)),
+    wearers: HEAD_WEARERS.filter((w) => o.headWearers.includes(w.id)),
+    accents: HEAD_ACCENTS.filter((a) => (a.id !== 'pearls' && a.id !== 'both') || o.pearls).filter((a) => (a.id !== 'stones' && a.id !== 'both') || o.gems.length > 0),
+    finishes: RING_FINISHES.filter((f) => (EAR_FINISHES as readonly string[]).includes(f.id) && o.finishes.includes(f.id)),
+    gems: RING_GEMS.filter((g) => o.gems.includes(g.id)),
+    metals: RING_METALS.filter((m) => o.metals.includes(m.id)),
+  };
+}
+
 export type JewelConfigRefusal = 'shape' | 'not_offered' | 'blocked';
 
 const isNum = (v: unknown, min: number, max: number): v is number => typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max;
@@ -418,6 +591,7 @@ export function sanitizeJewelConfig(input: unknown, offer: JewelOffer): { ok: tr
   const r = input as Record<string, unknown>;
   if (r.v !== JEWEL_CONFIG_VERSION) return no('shape');
   if (r.kind === 'necklace') return sanitizeNecklace(r, offer);
+  if (r.kind === 'headpiece') return sanitizeHeadpiece(r, offer);
   if (r.kind !== 'earrings') return no('shape');
   if (!isIn(ids(EAR_STYLES), r.style) || !isIn(ids(EAR_BACKS), r.back) || !isIn(ids(RING_METALS), r.metal) || !isIn(EAR_FINISHES, r.finish) || !isIn(ids(RING_GEMS), r.gem)) return no('shape');
   if (!isIn(ids(RING_SHAPES), r.shape) || !isIn(EAR_SETTINGS, r.setting) || (r.prongs !== 4 && r.prongs !== 6) || !isIn(EAR_ROWS, r.row) || typeof r.top !== 'boolean') return no('shape');
@@ -483,12 +657,60 @@ function sanitizeNecklace(r: Record<string, unknown>, offer: JewelOffer): { ok: 
   return { ok: true, config };
 }
 
+function sanitizeHeadpiece(r: Record<string, unknown>, offer: JewelOffer): { ok: true; config: JewelConfig } | { ok: false; reason: JewelConfigRefusal } {
+  const no = (reason: JewelConfigRefusal) => ({ ok: false as const, reason });
+  if (!isIn(ids(HEAD_BASES), r.base) || !isIn(ids(HEAD_WEARERS), r.wearer) || !isIn(ids(HEAD_MOTIFS), r.motif) || !isIn(ids(HEAD_ACCENTS), r.accent)) return no('shape');
+  if (!isIn(ids(RING_METALS), r.metal) || !isIn(EAR_FINISHES, r.finish) || !isIn(ids(RING_GEMS), r.gem) || typeof r.notes !== 'string') return no('shape');
+  if (!isNum(r.span, HEAD_SPAN_MM.child.min, HEAD_SPAN_MM.bride.max) || !isNum(r.height, HEAD_HEIGHT_MM.min, HEAD_HEIGHT_MM.max)) return no('shape');
+  if (!isNum(r.stone, HEAD_STONE_MM.min, HEAD_STONE_MM.max) || !isNum(r.pearl, HEAD_PEARL_MM.min, HEAD_PEARL_MM.max)) return no('shape');
+  if (r.span < HEAD_SPAN_MM[r.wearer].min) return no('shape');
+  if (!offer.pieces.includes('headpiece') || !isIn(offer.headBases, r.base) || !isIn(offer.headMotifs, r.motif) || !isIn(offer.headWearers, r.wearer)) return no('not_offered');
+  if (!isIn(offer.metals, r.metal) || !isIn(offer.finishes, r.finish)) return no('not_offered');
+  const stones = r.accent === 'stones' || r.accent === 'both';
+  const pearls = r.accent === 'pearls' || r.accent === 'both';
+  if ((stones && !isIn(offer.gems, r.gem)) || (pearls && !offer.pearls)) return no('not_offered');
+  const config: HeadpieceConfig = {
+    v: JEWEL_CONFIG_VERSION,
+    kind: 'headpiece',
+    base: r.base,
+    wearer: r.wearer,
+    span: Math.round(r.span),
+    height: Math.round(r.height),
+    motif: r.motif,
+    accent: r.accent,
+    gem: r.gem,
+    stone: Math.round(r.stone * 10) / 10,
+    pearl: Math.round(r.pearl * 10) / 10,
+    metal: r.metal,
+    finish: r.finish,
+    notes: r.notes.replace(/\r/g, '').trim().slice(0, JEWEL_NOTES_MAX),
+  };
+  if (jewelChecks(config).blocks.length) return no('blocked');
+  return { ok: true, config };
+}
+
 /**
  * Keep a design inside the jeweller's offer while it is being made: a pick the jeweller does not offer moves to their
  * first offered one, and the back follows the style. Never used on the server (it refuses).
  */
 export function fitJewelConfig(c: JewelConfig, offer: JewelOffer): JewelConfig {
   const pick = <T extends string>(list: readonly T[], v: T): T => (list.includes(v) ? v : (list[0] ?? v));
+  if (c.kind === 'headpiece') {
+    const h = headOffer(offer);
+    const wearer = pick(h.wearers.map((x) => x.id), c.wearer);
+    const span = HEAD_SPAN_MM[wearer];
+    return {
+      ...c,
+      base: pick(h.bases.map((x) => x.id), c.base),
+      motif: pick(h.motifs.map((x) => x.id), c.motif),
+      wearer,
+      span: Math.min(span.max, Math.max(span.min, c.span)),
+      accent: pick(h.accents.map((x) => x.id), c.accent),
+      metal: pick(h.metals.map((m) => m.id), c.metal),
+      finish: pick(h.finishes.map((f) => f.id), c.finish),
+      gem: pick(h.gems.map((g) => g.id), c.gem),
+    };
+  }
   if (c.kind === 'necklace') {
     const n = neckOffer(offer);
     return {

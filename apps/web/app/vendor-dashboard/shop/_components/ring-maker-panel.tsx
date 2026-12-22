@@ -28,7 +28,7 @@ import { MAKER_LOCKED_WORDS } from '@/lib/special-tools';
 import { routes } from '@/lib/routes';
 import { RING_FINISHES, RING_GEMS, RING_METALS, RING_PROFILES, RING_ROWS, RING_SETTINGS, RING_SHAPES, RING_SIZE_MM } from '@/lib/ring-config';
 import { RING_CHART_MAX, RING_PURITIES, RING_RULES_MAX, piecesOf, ringShopTemplate, type RingPrice, type RingShopOptions } from '@/lib/ring-maker';
-import { EAR_BACKS, EAR_STYLES, JEWEL_KINDS, NECK_CHAINS, NECK_CLASPS } from '@/lib/jewel-config';
+import { EAR_BACKS, EAR_STYLES, HEAD_BASES, HEAD_MOTIFS, HEAD_WEARERS, JEWEL_KINDS, NECK_CHAINS, NECK_CLASPS } from '@/lib/jewel-config';
 import { ringAction } from '@/app/_components/ring-maker/ring-call';
 
 type Load = { s: 'loading' } | { s: 'failed'; message: string } | { s: 'ok'; options: RingShopOptions; saved: boolean; locked: boolean };
@@ -139,6 +139,8 @@ function RingMakerEditor({ start, saved }: { start: RingShopOptions; saved: bool
   const setEar = (next: NonNullable<RingShopOptions['earrings']>) => setO((p) => ({ ...p, earrings: next }));
   const neck = o.necklaces ?? ringShopTemplate().necklaces!;
   const setNeck = (next: NonNullable<RingShopOptions['necklaces']>) => setO((p) => ({ ...p, necklaces: next }));
+  const head = o.headpieces ?? ringShopTemplate().headpieces!;
+  const setHead = (next: NonNullable<RingShopOptions['headpieces']>) => setO((p) => ({ ...p, headpieces: next }));
 
   return (
     <div className="space-y-5" data-ring-maker="editor">
@@ -157,7 +159,7 @@ function RingMakerEditor({ start, saved }: { start: RingShopOptions; saved: bool
                 setO((p) => {
                   const now = piecesOf(p);
                   const next = on ? JEWEL_KINDS.map((x) => x.id).filter((x) => x === k.id || now.includes(x)) : now.filter((x) => x !== k.id);
-                  return { ...p, pieces: next, ...(k.id === 'earrings' && on && !p.earrings ? { earrings: ringShopTemplate().earrings } : {}), ...(k.id === 'necklace' && on && !p.necklaces ? { necklaces: ringShopTemplate().necklaces } : {}) };
+                  return { ...p, pieces: next, ...(k.id === 'earrings' && on && !p.earrings ? { earrings: ringShopTemplate().earrings } : {}), ...(k.id === 'necklace' && on && !p.necklaces ? { necklaces: ringShopTemplate().necklaces } : {}), ...(k.id === 'headpiece' && on && !p.headpieces ? { headpieces: ringShopTemplate().headpieces } : {}) };
                 })
               }
               data="ring-piece"
@@ -258,6 +260,70 @@ function RingMakerEditor({ start, saved }: { start: RingShopOptions; saved: bool
                 data="ring-neck-pendant-price"
               />
             ) : null}
+          </FormRows>
+        </section>
+      ) : null}
+
+      {pieces.includes('headpiece') ? (
+        <section className="space-y-1" data-ring-group="headpieces">
+          <H>Headpieces</H>
+          <p className="text-sn-base text-ink/70">Tiaras, headbands and combs. Metal is priced by weight; small stones at your small-stone price.</p>
+          <FormRows>
+            {HEAD_BASES.map((b) => {
+              const mine = head.bases.find((x) => x.id === b.id);
+              return (
+                <div key={b.id}>
+                  <SwitchRow name={b.label} on={!!mine} onChange={(on) => setHead({ ...head, bases: on ? [...head.bases, { id: b.id, labourCentavos: null }] : head.bases.filter((x) => x.id !== b.id) })} data="ring-head-base" />
+                  {mine ? (
+                    <TypedRow
+                      name={`${b.label}: making it`}
+                      amount
+                      value={priceText(mine.labourCentavos)}
+                      empty="Not priced"
+                      onKeep={(v) => setHead({ ...head, bases: head.bases.map((x) => (x.id === b.id ? { ...x, labourCentavos: priceOf(v) } : x)) })}
+                      data="ring-head-base-price"
+                    />
+                  ) : null}
+                </div>
+              );
+            })}
+          </FormRows>
+          <p className="pt-2 text-sn-md font-semibold text-ink">Motifs</p>
+          <FormRows>
+            {HEAD_MOTIFS.map((m) => {
+              const mine = head.motifs.find((x) => x.id === m.id);
+              return (
+                <div key={m.id}>
+                  <SwitchRow name={m.label} on={!!mine} onChange={(on) => setHead({ ...head, motifs: on ? [...head.motifs, { id: m.id, labourCentavos: null }] : head.motifs.filter((x) => x.id !== m.id) })} data="ring-head-motif" />
+                  {mine ? (
+                    <TypedRow
+                      name={`${m.label}: the work`}
+                      amount
+                      value={priceText(mine.labourCentavos)}
+                      empty="Not priced"
+                      onKeep={(v) => setHead({ ...head, motifs: head.motifs.map((x) => (x.id === m.id ? { ...x, labourCentavos: priceOf(v) } : x)) })}
+                      data="ring-head-motif-price"
+                    />
+                  ) : null}
+                </div>
+              );
+            })}
+          </FormRows>
+          <p className="pt-2 text-sn-md font-semibold text-ink">Pearls and sizes</p>
+          <FormRows>
+            <SwitchRow name="I set pearls" on={!!head.pearl} onChange={(on) => setHead({ ...head, pearl: on ? { centavos: null } : null })} data="ring-head-pearls" />
+            {head.pearl ? (
+              <TypedRow name="Each pearl" amount value={priceText(head.pearl.centavos)} empty="Not priced" onKeep={(v) => setHead({ ...head, pearl: { centavos: priceOf(v) } })} data="ring-head-pearl-price" />
+            ) : null}
+            {HEAD_WEARERS.map((w) => (
+              <SwitchRow
+                key={w.id}
+                name={w.id === 'child' ? 'Flower-girl sizes' : 'Bridal sizes'}
+                on={head.wearers.includes(w.id)}
+                onChange={(on) => setHead({ ...head, wearers: on ? HEAD_WEARERS.map((x) => x.id).filter((x) => x === w.id || head.wearers.includes(x)) : head.wearers.filter((x) => x !== w.id) })}
+                data="ring-head-wearer"
+              />
+            ))}
           </FormRows>
         </section>
       ) : null}

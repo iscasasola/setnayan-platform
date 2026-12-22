@@ -31,6 +31,12 @@ import {
   type EarringConfig,
   type JewelConfig,
   type NecklaceConfig,
+  headAccentWords,
+  headHeightAt,
+  headLayout,
+  headMotifLabel,
+  headpieceName,
+  type HeadpieceConfig,
 } from '@/lib/jewel-config';
 import { dayWords, purityOf, type RingDesign, type RingQuoteLine, type RingShopOptions } from '@/lib/ring-maker';
 
@@ -86,6 +92,21 @@ export function pendantMm3(c: NecklaceConfig): number {
   return headMm3(c.setting, c.shape, c.stone, c.prongs) + (c.bail === 'sliding' ? torusMm3(5.2, 1) : rodMm3(1, 9) + 6);
 }
 
+const MOTIF_FILL: Record<HeadpieceConfig['motif'], number> = { leaf: 0.34, vine: 0.3, scroll: 0.4, bars: 0.22 };
+
+/** A headpiece's metal, mm³: its base rail, its top rail, the motif between, the stones' cups and pearls' pegs, a comb's tines. */
+export function headpieceMm3(c: HeadpieceConfig): number {
+  const l = headLayout(c);
+  let avgH = 0;
+  for (let i = 0; i <= 20; i++) avgH += headHeightAt(c, l.H, -1 + i / 10) / 21;
+  const base = rodMm3(c.wearer === 'child' ? 1.8 : 2.2, l.arc);
+  const top = rodMm3(1.3, l.arc * 1.08);
+  const fill = l.arc * avgH * MOTIF_FILL[c.motif];
+  const cups = l.stones.length * (c.stone ** 2 * 0.9 + 1.5) + l.pearls.length * 2.5;
+  const tines = l.tines * rodMm3(1.2, l.tineMm);
+  return base + top + fill + cups + tines;
+}
+
 /** The small stones on one earring: a halo's, the stone at the ear, a hoop's row. */
 export function earringSmallStones(c: EarringConfig): number {
   if (c.style === 'hoop') return hoopRow(c).angles.length;
@@ -99,7 +120,8 @@ export function earringSmallStones(c: EarringConfig): number {
 /** What the build sheet draws at 1:1 (lib/ring-print.ts `jewelBuildSheetBook`). */
 export type JewelDrawing =
   | { kind: 'earrings'; style: EarringConfig['style']; shape: RingShape; L: number; W: number; halo: boolean; drop: number; top: boolean; hoop: number; wire: number; stones: number }
-  | { kind: 'necklace'; chain: NecklaceConfig['chain']; length: number; width: number; pendant: boolean; shape: RingShape; L: number; W: number; halo: boolean; bail: NecklaceConfig['bail'] };
+  | { kind: 'necklace'; chain: NecklaceConfig['chain']; length: number; width: number; pendant: boolean; shape: RingShape; L: number; W: number; halo: boolean; bail: NecklaceConfig['bail'] }
+  | { kind: 'headpiece'; base: HeadpieceConfig['base']; span: number; rx: number; phi: number; heights: number[]; stones: number[]; pearls: number[]; stone: number; pearl: number; tines: number; tineMm: number };
 
 export type JewelSheet = {
   /** "Drop earrings", "A pair". */
@@ -121,7 +143,64 @@ export type JewelQuote = {
 };
 
 export function jewelQuoteOf(o: RingShopOptions, c: JewelConfig): JewelQuote {
-  return c.kind === 'necklace' ? necklaceQuoteOf(o, c) : earringQuoteOf(o, c);
+  return c.kind === 'necklace' ? necklaceQuoteOf(o, c) : c.kind === 'headpiece' ? headpieceQuoteOf(o, c) : earringQuoteOf(o, c);
+}
+
+function headpieceQuoteOf(o: RingShopOptions, c: HeadpieceConfig): JewelQuote {
+  const lines: RingQuoteLine[] = [];
+  const notPriced: string[] = [];
+  const price = (label: string, centavos: number | null) => {
+    if (centavos == null) notPriced.push(label);
+    else if (centavos > 0) lines.push({ label: label.slice(0, 160), centavos: Math.round(centavos) });
+  };
+  const m = o.metals.find((x) => x.id === c.metal);
+  const pur = m ? purityOf(m.purity) : purityOf('18k');
+  const metalWords = `${pur.label} ${metalLabel(c.metal).toLowerCase()}`;
+  const grams = (headpieceMm3(c) / 1000) * pur.density;
+  const dates = m?.pricedOn ? [dayWords(m.pricedOn)] : [];
+  const l = headLayout(c);
+  const name = headpieceName(c);
+
+  const base = o.headpieces?.bases.find((x) => x.id === c.base);
+  price(`Making the ${name.toLowerCase()}`, base?.labourCentavos ?? null);
+  const motif = o.headpieces?.motifs.find((x) => x.id === c.motif);
+  price(`${headMotifLabel(c.motif)} motif`, motif?.labourCentavos ?? null);
+  price(`Metal · ${metalWords} · ${grams.toFixed(1)} g est.`, m?.perGramCentavos == null ? null : m.perGramCentavos * grams);
+  if (l.stones.length) price(`Small stones · about ${l.stones.length}`, o.sideStoneCentavos == null ? null : o.sideStoneCentavos * l.stones.length);
+  if (l.pearls.length) price(`Pearls · about ${l.pearls.length} × ${f1(c.pearl)} mm`, o.headpieces?.pearl?.centavos == null ? null : o.headpieces.pearl.centavos * l.pearls.length);
+  if (c.finish !== 'polished') {
+    const f = o.finishes.find((x) => x.id === c.finish);
+    price(`${finishLabel(c.finish)} finish`, f?.extraCentavos ?? null);
+  }
+  const facts = [
+    `${name} · ${metalWords}, ${finishLabel(c.finish).toLowerCase()}`,
+    `${f1(c.span)} mm across the front (${f1(l.arc)} mm along the band)${c.base !== 'band' ? `, ${f1(l.H)} mm at the highest` : `, ${f1(l.H)} mm high`}`,
+    `Motif: ${headMotifLabel(c.motif)}`,
+    `Accents: ${headAccentWords(c)}`,
+    ...(l.tines ? [`Comb: ${l.tines} teeth, ${f1(l.tineMm)} mm long`] : []),
+    `Metal about ${grams.toFixed(1)} g est. (from its own sizes and the metal)`,
+    ...(c.notes ? [`Notes: ${c.notes}`] : []),
+  ];
+  const totalCentavos = lines.reduce((a, x) => a + x.centavos, 0);
+  const note = [jewelTitle(c), ...jewelRows(c).map((r) => `${r.label}: ${r.words}`), dates.length ? `Metal prices of ${dates.join(', ')}.` : null, notPriced.length ? `Not priced: ${notPriced.join('; ')}.` : null]
+    .filter(Boolean)
+    .join('\n')
+    .slice(0, 500);
+  return {
+    lines,
+    notPriced,
+    totalCentavos,
+    metalDates: dates,
+    sheet: {
+      name,
+      facts,
+      drawing: { kind: 'headpiece', base: c.base, span: c.span, rx: l.rx, phi: l.phi, heights: Array.from({ length: 41 }, (_, i) => headHeightAt(c, l.H, -1 + i / 20)), stones: l.stones, pearls: l.pearls, stone: c.stone, pearl: c.pearl, tines: l.tines, tineMm: l.tineMm },
+      gramsEst: grams,
+    },
+    houseRules: o.houseRules,
+    resize: null,
+    note,
+  };
 }
 
 function necklaceQuoteOf(o: RingShopOptions, c: NecklaceConfig): JewelQuote {

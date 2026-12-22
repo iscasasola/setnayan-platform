@@ -114,6 +114,7 @@ export type RingDesignerProps = {
 export function designerTitle(pieces: readonly JewelKind[]): string {
   if (pieces.length === 1 && pieces[0] === 'earrings') return 'Design earrings';
   if (pieces.length === 1 && pieces[0] === 'necklace') return 'Design a necklace';
+  if (pieces.length === 1 && pieces[0] === 'headpiece') return 'Design a headpiece';
   return pieces.length > 1 ? 'Design jewellery' : 'Design a ring';
 }
 

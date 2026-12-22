@@ -14,7 +14,9 @@ import { logQueryError } from '@/lib/supabase/error-detect';
 import { readShopMakerOpen } from '@/lib/makers.server';
 import type { Read } from '@/lib/cake-maker.server';
 import { fullRingOffer, sanitizeRingConfig, type RingConfig, type RingConfigRefusal } from '@/lib/ring-config';
-import { ringDesignOf, ringOfferOf, sanitizeRingShopOptions, shopRingCardsOf, type RingDesign, type RingShopOptions, type ShopRingCard, type ShopRingCardRow } from '@/lib/ring-maker';
+import { jewelOfferOf, ringDesignOf, ringOfferOf, sanitizeRingShopOptions, shopRingCardsOf, type RingDesign, type RingShopOptions, type ShopRingCard, type ShopRingCardRow } from '@/lib/ring-maker';
+import { fullJewelOffer, kindOfDesign, sanitizeJewelConfig, type JewelConfig, type JewelConfigRefusal, type JewelKind } from '@/lib/jewel-config';
+import { jewelDesignOf } from '@/lib/jewel-maker';
 
 /** The jeweller's library. `none` = never set up; a stored row that no longer reads is `unread`. */
 export async function readShopRingMaker(client: SupabaseClient, vendorProfileId: string): Promise<Read<RingShopOptions>> {
@@ -47,7 +49,7 @@ export async function readShopRingCards(client: SupabaseClient, vendorProfileId:
   return { status: 'ok', data: shopRingCardsOf((data ?? []) as ShopRingCardRow[]) };
 }
 
-export type BuiltRingDesign = { config: RingConfig; design: RingDesign };
+export type BuiltRingDesign = { config: RingConfig | JewelConfig; design: RingDesign };
 
 /**
  * A design the browser sent, re-checked on the server against the jeweller's OWN library and the shop's maker gate.
@@ -62,9 +64,28 @@ export async function buildRingDesign(admin: SupabaseClient, args: { vendorProfi
   return { ok: true, built: { config: checked.config, design: ringDesignOf(checked.config, options.data.sizeScale) } };
 }
 
-/** Stores a checked design once (service role — no browser writes). Its id, or null when the write failed. */
+/**
+ * 💎 A design for any other piece the jeweller makes (earrings, V2 — owner 22 Dec 2026, "keep building the next versions
+ * of the makers"): the same gate and the same library as a ring, checked by `sanitizeJewelConfig` against what the shop
+ * ticked it makes. Refused — never thinned — as a ring is.
+ */
+export async function buildJewelDesign(admin: SupabaseClient, args: { vendorProfileId: string; eventId: string; config: unknown }): Promise<{ ok: true; built: BuiltRingDesign } | { ok: false; reason: JewelConfigRefusal | 'unread' }> {
+  const [options, allowed] = await Promise.all([readShopRingMaker(admin, args.vendorProfileId), readShopRingToolOpen(admin, args.vendorProfileId, args.eventId)]);
+  if (options.status === 'unread' || allowed.status === 'unread') return { ok: false, reason: 'unread' };
+  if (options.status !== 'ok' || allowed.status !== 'ok' || !allowed.data) return { ok: false, reason: 'not_offered' };
+  const checked = sanitizeJewelConfig(args.config, jewelOfferOf(options.data));
+  if (!checked.ok) return { ok: false, reason: checked.reason };
+  return { ok: true, built: { config: checked.config, design: jewelDesignOf(checked.config) } };
+}
+
+/**
+ * Stores a checked design once (service role — no browser writes). Its id, or null when the write failed. A ring is
+ * written exactly as before (its `piece_kind` is the column's default, 'ring'); any other piece names its kind.
+ */
 export async function storeRingDesign(admin: SupabaseClient, args: { threadId: string; built: BuiltRingDesign; userId: string | null }): Promise<string | null> {
-  const { data, error } = await admin.from('ring_designs').insert({ thread_id: args.threadId, config: args.built.config, design: args.built.design, created_by: args.userId }).select('design_id').single();
+  const kind = kindOfDesign(args.built.config);
+  const row = { thread_id: args.threadId, config: args.built.config, design: args.built.design, created_by: args.userId, ...(kind === 'ring' ? {} : { piece_kind: kind }) };
+  const { data, error } = await admin.from('ring_designs').insert(row).select('design_id').single();
   if (error || !data) {
     if (error) logQueryError('storeRingDesign', error, { thread_id: args.threadId }, 'graceful_degrade');
     return null;
@@ -78,7 +99,7 @@ export async function dropRingDesign(admin: SupabaseClient, designId: string): P
   if (error) logQueryError('dropRingDesign', error, { design_id: designId }, 'graceful_degrade');
 }
 
-export type StoredRingDesign = { designId: string; config: RingConfig; design: RingDesign; createdAt: string };
+export type StoredRingDesign = { designId: string; kind: JewelKind; config: RingConfig | JewelConfig; design: RingDesign; createdAt: string };
 
 const isDesign = (v: unknown): v is RingDesign => {
   const d = v as Partial<RingDesign> | null;
@@ -94,13 +115,15 @@ export async function readStoredRingDesign(supabase: SupabaseClient, args: { thr
   }
   if (!data) return { status: 'none' };
   const row = data as { design_id: string; config: unknown; design: unknown; created_at: string };
-  // Re-checked against the whole catalogue (the send checked it against the jeweller's library at the time).
-  const checked = sanitizeRingConfig(row.config, fullRingOffer());
+  // Re-checked against the whole catalogue (the send checked it against the jeweller's library at the time). The
+  // stored config says which piece it is (a ring's carries no kind), so this read never needs the newer column.
+  const kind = kindOfDesign(row.config);
+  const checked = kind === 'ring' ? sanitizeRingConfig(row.config, fullRingOffer()) : sanitizeJewelConfig(row.config, fullJewelOffer());
   if (!checked.ok || !isDesign(row.design)) {
     logQueryError('readStoredRingDesign.shape', { message: checked.ok ? 'design' : checked.reason }, { design_id: args.designId }, 'graceful_degrade');
     return { status: 'unread' };
   }
-  return { status: 'ok', data: { designId: row.design_id, config: checked.config, design: row.design, createdAt: row.created_at } };
+  return { status: 'ok', data: { designId: row.design_id, kind, config: checked.config, design: row.design, createdAt: row.created_at } };
 }
 
 /** Saves the jeweller's library (service role, after the caller checked the gate and the shop). False = not saved. */

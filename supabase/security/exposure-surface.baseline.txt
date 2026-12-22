@@ -4629,6 +4629,7 @@ col	public.ring_designs.created_at	anon=- authenticated=S
 col	public.ring_designs.created_by	anon=- authenticated=S
 col	public.ring_designs.design	anon=- authenticated=S
 col	public.ring_designs.design_id	anon=- authenticated=S
+col	public.ring_designs.piece_kind	anon=- authenticated=S
 col	public.ring_designs.thread_id	anon=- authenticated=S
 col	public.samahan_messages.body	anon=- authenticated=SIU
 col	public.samahan_messages.community_id	anon=- authenticated=SIU

@@ -14,23 +14,28 @@
  *                    quote (their own prices; anything unpriced is said, never guessed) · Reply.
  *
  * A replaced design says so. A failed read says so with Try again; it is never shown as an empty design.
+ *
+ * 💎 A Jewellery set (V2 — several pieces sent together) draws as ONE card: every piece under its own name; the
+ * jeweller's Make a quote prefills ONE quote with a section per piece, and the build sheet prints every piece.
  */
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { AlertCircle, FileText, Gem, MessageCircle, Printer, RotateCw } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { ringAction } from '@/app/_components/ring-maker/ring-call';
-import type { RingDesignRead } from '@/app/_components/ring-maker/ring-actions';
+import type { RingDesignRead, RingSetRead } from '@/app/_components/ring-maker/ring-actions';
 import { RingMakerFromChat } from '@/app/_components/ring-maker/ring-plus';
 import { RING_CARD_WORDS as W, ringQuotePrefill, type RingQuote } from '@/lib/ring-maker';
 import { isJewelConfig } from '@/lib/jewel-config';
 import type { JewelQuote } from '@/lib/jewel-maker';
+import { jewelSetTitle, setPartLabel } from '@/lib/jewel-set';
+import type { JewelSetSheetPart } from '@/lib/ring-print';
 import { MakeQuoteCard } from './make-quote-card';
 import css from './cake-design-card.module.css';
 
 // The build sheet (plan §7, R4) — the page engine and pdf-lib load only when it opens.
 const RingPages = lazy(() => import('@/app/_components/ring-maker/ring-pages').then((m) => ({ default: m.RingPages })));
 
-type ReadState = { at: 'loading' } | { at: 'failed' } | { at: 'ok'; data: RingDesignRead };
+type ReadState = { at: 'loading' } | { at: 'failed' } | { at: 'ok'; data: RingDesignRead | RingSetRead };
 
 export function RingDesignCard({
   threadId,
@@ -48,7 +53,7 @@ export function RingDesignCard({
   /** The jeweller's sheet names the order by the chat's own name for the client. */
   who?: string;
   /** Labs only: a design to draw without a read (or 'failed' to draw the refused read). */
-  seed?: RingDesignRead | 'failed';
+  seed?: RingDesignRead | RingSetRead | 'failed';
 }) {
   const [read, setRead] = useState<ReadState>(seed === 'failed' ? { at: 'failed' } : seed ? { at: 'ok', data: seed } : { at: 'loading' });
   const [quoting, setQuoting] = useState(false);
@@ -57,7 +62,7 @@ export function RingDesignCard({
   const load = useCallback(() => {
     setRead({ at: 'loading' });
     void ringAction({ op: 'design', threadId, messageId })
-      .then((r) => setRead(r.ok && r.op === 'design' ? { at: 'ok', data: r } : { at: 'failed' }))
+      .then((r) => setRead(r.ok && (r.op === 'design' || r.op === 'set') ? { at: 'ok', data: r } : { at: 'failed' }))
       .catch(() => setRead({ at: 'failed' }));
   }, [threadId, messageId]);
   useEffect(() => {
@@ -90,6 +95,7 @@ export function RingDesignCard({
     );
   }
 
+  if (read.data.op === 'set') return <SetCard threadId={threadId} eventDate={eventDate} stamp={stamp} who={who} data={read.data} />;
   const { viewer, design, quote, cards, replaced, config } = read.data;
   const couple = viewer === 'couple';
   // 💎 V2: a ring set, or another piece (earrings). The same card; its words name the piece, its sheet draws it.
@@ -155,6 +161,86 @@ export function RingDesignCard({
               onClose={() => setSheet(false)}
             />
           ) : null}
+        </Suspense>
+      ) : null}
+      {stamp ? <p className={css.meta}>{stamp}</p> : null}
+    </section>
+  );
+}
+
+/** 💎 One Jewellery set: every piece under its own name, one quote, one build sheet (the same card's words and doors). */
+function SetCard({ threadId, eventDate, stamp, who, data }: { threadId: string; eventDate: string | null; stamp: string | null; who: string; data: RingSetRead }) {
+  const [quoting, setQuoting] = useState(false);
+  const [reopen, setReopen] = useState(false);
+  const [sheet, setSheet] = useState(false);
+  const { viewer, parts, quote, partQuotes, cards, replaced } = data;
+  const couple = viewer === 'couple';
+  if (quoting && !couple && quote) {
+    return <MakeQuoteCard threadId={threadId} eventDate={eventDate} onClose={() => setQuoting(false)} prefill={ringQuotePrefill(quote, cards)} />;
+  }
+  const title = couple ? 'Your jewellery set' : 'Jewellery set';
+  const sheetParts: JewelSetSheetPart[] = [];
+  if (partQuotes) {
+    parts.forEach((p, i) => {
+      const q = partQuotes[i];
+      const label = setPartLabel(p.kind);
+      if (q && 'sheet' in q) sheetParts.push({ kind: 'jewel', label, sheet: { title: p.design.title, who, sheet: q.sheet, metalDates: q.metalDates, houseRules: q.houseRules } });
+      else if (q && 'pieces' in q && !isJewelConfig(p.config))
+        sheetParts.push({ kind: 'sheet', label, sheet: { title: p.design.title, who, quote: { pieces: q.pieces, order: q.order, engraving: q.engraving, resize: q.resize, houseRules: q.houseRules, metalDates: q.metalDates }, hands: p.config.pieces.map((x) => x.w) } });
+    });
+  }
+  return (
+    <section className={`${css.rcard} ${replaced ? css.old : ''}`} aria-label={title} data-ring-design={viewer} data-ring-set={parts.length} data-ring-replaced={replaced ? '' : undefined}>
+      <div className={css.rh}>
+        <Gem aria-hidden width={18} height={18} className={css.ic} />
+        <b>{title}</b>
+        <span className={css.chip}>{replaced ? W.replaced : couple ? W.sent : W.fresh}</span>
+      </div>
+      {replaced ? <p className={css.lline}>{couple ? 'You sent a newer set below. This one is kept for the record.' : 'They sent a newer set below. Quote from that one.'}</p> : null}
+      <p className={css.lline}>{jewelSetTitle(parts.map((p) => p.kind))}</p>
+      {parts.map((p) => (
+        <div key={p.kind} data-ring-set-part={p.kind}>
+          <p className={css.lline}>
+            <b>{setPartLabel(p.kind)}</b> · {p.design.title}
+          </p>
+          {p.design.rows.map((r, i) => (
+            <div key={`${r.label}-${i}`} className={css.rr}>
+              <span>{r.label}</span>
+              <b>{r.words}</b>
+            </div>
+          ))}
+        </div>
+      ))}
+      {parts.some((p) => p.design.sizeToConfirm) ? <p className={css.lline} data-ring-size-to-confirm="">{W.sizeToConfirm}</p> : null}
+      {!couple && quote && quote.notPriced.length > 0 ? (
+        <p className={css.lline} data-ring-not-priced="">Not priced in your library: {quote.notPriced.join(', ')}</p>
+      ) : null}
+      <p className={css.lline}>{couple ? W.coupleAsk : 'Quote the set from their design: one quote, a section per piece. The build sheet has every piece.'}</p>
+      {couple ? (
+        <div className={css.ra}>
+          <ActionButton tone="neutral" icon={Gem} label="Open in Jewellery Maker" onClick={() => setReopen(true)} data-ring-reopen="" />
+        </div>
+      ) : null}
+      {reopen ? <RingMakerFromChat threadId={threadId} start={parts.map((p) => p.config)} onClose={() => setReopen(false)} /> : null}
+      {!couple && !replaced && quote ? (
+        <div className={css.ra}>
+          <ActionButton tone="brand" main icon={FileText} label="Make a quote" onClick={() => setQuoting(true)} data-ring-quote="" />
+          {sheetParts.length === parts.length ? <ActionButton tone="neutral" icon={Printer} label={W.sheet} onClick={() => setSheet(true)} data-ring-sheet="" /> : null}
+          <ActionButton
+            tone="neutral"
+            icon={MessageCircle}
+            label="Reply"
+            onClick={() => {
+              const box = document.querySelector<HTMLTextAreaElement>('[data-chat-composer-row] textarea');
+              box?.scrollIntoView({ block: 'nearest' });
+              box?.focus();
+            }}
+          />
+        </div>
+      ) : null}
+      {sheet && sheetParts.length === parts.length ? (
+        <Suspense fallback={null}>
+          <RingPages what={{ kind: 'set', who, parts: sheetParts }} onClose={() => setSheet(false)} />
         </Suspense>
       ) : null}
       {stamp ? <p className={css.meta}>{stamp}</p> : null}

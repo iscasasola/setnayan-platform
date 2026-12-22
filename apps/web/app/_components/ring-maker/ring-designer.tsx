@@ -18,7 +18,7 @@
  * the server's gated `open`), and by Admin › Studio › Makers as a preview (Send off, nothing saved).
  */
 import dynamic from 'next/dynamic';
-import { Suspense, lazy, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { RiseScreen, useRiseClose } from '@/app/_components/rise/rise-screen';
 import { AlertCircle, ArrowLeft, ArrowRight, Check, Gem, RotateCcw, Send, Sparkles, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
@@ -68,13 +68,14 @@ import {
   sanitizeRingConfig,
 } from '@/lib/ring-config';
 import { ringDesignOf, ringSizeWords, type RingSizeScale } from '@/lib/ring-maker';
-import { JEWEL_KINDS, isJewelConfig, jewelOfferFrom, kindOfDesign, type JewelConfig, type JewelKind, type JewelOffer, type OtherJewelKind } from '@/lib/jewel-config';
+import { JEWEL_KINDS, isJewelConfig, jewelOfferFrom, kindOfDesign, sanitizeJewelConfig, type JewelConfig, type JewelKind, type JewelOffer, type OtherJewelKind } from '@/lib/jewel-config';
 import type { RingHandFits, RingLook } from '@/lib/ring-3d/types';
 import type { RingFigureHandle } from './ring-figure-3d';
 import { JewelBody } from './jewel-designer';
 import base from '../cake-maker/cake-designer.module.css';
 import css from './ring-designer.module.css';
-import { CheckLines, MeasuredSize, Pills, Range, Row, Sec } from './ring-parts';
+import { CheckLines, MeasuredSize, Pills, Range, Row, Sec, SetPicker, type JewelSetSend } from './ring-parts';
+import { setPartLabel } from '@/lib/jewel-set';
 
 // The two size screens (plan §6, R4) load only when opened.
 const SizerSize = lazy(() => import('./ring-size-screens').then((m) => ({ default: m.SizerSize })));
@@ -101,8 +102,10 @@ export type RingDesignerProps = {
   sizeScale?: RingSizeScale | null;
   /** With `send`: the last button sends the design to the jeweller. */
   send?: (config: RingConfig | JewelConfig) => Promise<RingSendResult>;
-  /** Start from this design (Open in Ring Maker) instead of a fresh set — a ring set or another piece. */
-  start?: RingConfig | JewelConfig | null;
+  /** Start from this design (Open in Ring Maker) instead of a fresh set — a ring set or another piece (💎 or a whole set). */
+  start?: RingConfig | JewelConfig | readonly (RingConfig | JewelConfig)[] | null;
+  /** 💎 V2: sends several pieces together as one Jewellery set. Absent: each piece is sent on its own. */
+  sendSet?: (configs: (RingConfig | JewelConfig)[]) => Promise<RingSendResult>;
   /** The event's monogram letters, offered for the engraving. */
   monogramText?: string | null;
   /** 🛡 Admin › Studio › Makers: a Setnayan admin opens the maker on a sample shop. Nothing is sent or saved. */
@@ -134,12 +137,37 @@ export function RingDesigner(props: RingDesignerProps) {
  */
 function Designer(props: RingDesignerProps) {
   const offer = useMemo(() => jewelOfferFrom(props.offer), [props.offer]);
-  const startKind = kindOfDesign(props.start);
+  // 💎 A set reopens with every piece as its draft; the first piece shows first.
+  const starts = props.start == null ? [] : Array.isArray(props.start) ? (props.start as (RingConfig | JewelConfig)[]) : [props.start as RingConfig | JewelConfig];
+  const startKind = kindOfDesign(starts[0] ?? null);
   const [kind, setKind] = useState<JewelKind>(offer.pieces.includes(startKind) ? startKind : (offer.pieces[0] ?? 'ring'));
   const drafts = useRef<{ ring: RingConfig | null; other: Partial<Record<OtherJewelKind, JewelConfig>> }>({
-    ring: props.start && !isJewelConfig(props.start) ? props.start : null,
-    other: isJewelConfig(props.start) ? { [props.start.kind]: props.start } : {},
+    ring: (starts.find((c) => !isJewelConfig(c)) as RingConfig | undefined) ?? null,
+    other: Object.fromEntries(starts.filter(isJewelConfig).map((c) => [c.kind, c])),
   });
+  // 💎 Send together as a set (V2): the other pieces designed here, ticked to go with this one.
+  const [picked, setPicked] = useState<JewelKind[]>(() => (starts.length > 1 ? starts.map(kindOfDesign) : []));
+  const draftOf = (k: JewelKind): RingConfig | JewelConfig | null => (k === 'ring' ? drafts.current.ring : (drafts.current.other[k] ?? null));
+  const others = offer.pieces.filter((k) => k !== kind && draftOf(k) != null);
+  const sendSet = props.sendSet;
+  const set: JewelSetSend | null =
+    sendSet && !props.preview && others.length > 0
+      ? {
+          others: others.map((k) => ({ kind: k, label: setPartLabel(k) })),
+          picked: picked.filter((k) => others.includes(k)),
+          toggle: (k) => setPicked((p) => (p.includes(k as JewelKind) ? p.filter((x) => x !== k) : [...p, k as JewelKind])),
+          send: async (current) => {
+            const configs: (RingConfig | JewelConfig)[] = [current as RingConfig | JewelConfig];
+            for (const k of picked.filter((x) => others.includes(x))) {
+              const d = draftOf(k);
+              const ok = d == null ? false : isJewelConfig(d) ? sanitizeJewelConfig(d, offer).ok : sanitizeRingConfig(d, offer).ok;
+              if (!ok || d == null) return { ok: false, message: `Your ${setPartLabel(k).toLowerCase()} need a fix. Open ${setPartLabel(k)}, then Check.` };
+              configs.push(d);
+            }
+            return sendSet(configs);
+          },
+        }
+      : null;
   const title = designerTitle(offer.pieces);
   const kinds =
     offer.pieces.length > 1 ? (
@@ -151,7 +179,7 @@ function Designer(props: RingDesignerProps) {
         ))}
       </div>
     ) : null;
-  if (kind === 'ring') return <RingBody {...props} offer={offer} start={drafts.current.ring} title={title} kinds={kinds} onDraft={(c) => (drafts.current.ring = c)} />;
+  if (kind === 'ring') return <RingBody {...props} offer={offer} start={drafts.current.ring} title={title} kinds={kinds} set={set} onDraft={(c) => (drafts.current.ring = c)} />;
   return (
     <JewelBody
       key={kind}
@@ -165,6 +193,7 @@ function Designer(props: RingDesignerProps) {
       brand={props.brand}
       title={title}
       kinds={kinds}
+      set={set}
       onDraft={(c) => (drafts.current.other[kind] = c)}
       figure={(p) => <RingFigure3D {...p} brand={props.brand ?? MAKER_BRAND_DEFAULT} />}
     />
@@ -183,11 +212,16 @@ function RingBody({
   brand = MAKER_BRAND_DEFAULT,
   title,
   kinds,
+  set = null,
   onDraft,
-}: Omit<RingDesignerProps, 'start'> & { start: RingConfig | null; title: string; kinds: React.ReactNode; onDraft: (c: RingConfig) => void }) {
+}: Omit<RingDesignerProps, 'start'> & { start: RingConfig | null; title: string; kinds: React.ReactNode; set?: JewelSetSend | null; onDraft: (c: RingConfig) => void }) {
   const close = useRiseClose() ?? onClose;
   const offer = useMemo(() => offerProp ?? fullRingOffer(), [offerProp]);
   const [config, setConfig] = useState<RingConfig>(() => fitRingConfig(start ?? startingRingConfig(), offer));
+  // 💎 The rings looked at count as designed: they can go in a set from another piece's Send.
+  useEffect(() => {
+    onDraft(config);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- once, as the piece opens
   const [step, setStep] = useState<Step>('set');
   const [look, setLook] = useState<RingLook>({ view: 'front', cam: null, who: 'a', alone: false, sel: config.pieces[0]!.id, spin: false });
   const [sizeW, setSizeW] = useState<RingHand>('a');
@@ -274,7 +308,7 @@ function RingBody({
     if (!send || preview) return;
     setState({ s: 'sending' });
     try {
-      const r = await send(checked.config);
+      const r = set && set.picked.length ? await set.send(checked.config) : await send(checked.config);
       setState(r.ok ? { s: 'sent' } : { s: 'failed', message: r.message });
     } catch {
       setState({ s: 'failed', message: 'Your design didn’t go across. It is kept here. Send it again.' });
@@ -665,6 +699,7 @@ function RingBody({
                     <small>{formatCount(RING_NOTES_MAX - config.notes.length)} letters left</small>
                   </label>
                 </Sec>
+                {set ? <SetPicker set={set} /> : null}
                 {blocked ? <CheckLines checks={{ blocks: checks.blocks, warns: [], oks: [] }} /> : null}
               </>
             ) : null}
@@ -674,7 +709,7 @@ function RingBody({
             {state.s === 'sent' ? (
               <div className={base.sent} role="status" data-ring-sent="">
                 <Check aria-hidden className="h-4 w-4 flex-none" />
-                <span>Sent to {shopName}. Your design is in the message.</span>
+                <span>Sent to {shopName}. Your {set && set.picked.length ? 'set' : 'design'} is in the message.</span>
                 <ActionButton tone="neutral" icon={X} label="Close" onClick={close} />
               </div>
             ) : (
@@ -693,7 +728,7 @@ function RingBody({
                     tone="brand"
                     main
                     icon={Send}
-                    label={state.s === 'sending' ? 'Sending…' : state.s === 'failed' ? 'Send again' : `Send to ${shopName}`}
+                    label={state.s === 'sending' ? 'Sending…' : state.s === 'failed' ? 'Send again' : set && set.picked.length ? `Send the set to ${shopName}` : `Send to ${shopName}`}
                     onClick={finish}
                     disabled={state.s === 'sending' || blocked}
                     data-ring-send=""

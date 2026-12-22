@@ -60,7 +60,7 @@ export async function askForRingDesign(threadId: string): Promise<string | null>
 type Open = { at: 'loading' } | { at: 'failed'; message: string } | { at: 'ok'; data: RingOpenRead };
 
 /** The couple's maker, opened from the ＋ tile, the invite card or "Open in Ring Maker" — only on the server's yes. */
-export function RingMakerFromChat({ threadId, start = null, onClose }: { threadId: string; start?: RingConfig | JewelConfig | null; onClose: () => void }) {
+export function RingMakerFromChat({ threadId, start = null, onClose }: { threadId: string; start?: RingConfig | JewelConfig | readonly (RingConfig | JewelConfig)[] | null; onClose: () => void }) {
   const router = useRouter();
   const [open, setOpen] = useState<Open>({ at: 'loading' });
   const [attempt, setAttempt] = useState(0);
@@ -91,6 +91,16 @@ export function RingMakerFromChat({ threadId, start = null, onClose }: { threadI
               const r = await ringAction({ op: 'send', threadId, config });
               if (r.ok) {
                 // one-render: keep (no-revalidate) — the ring op revalidates nothing; the sent design card must appear.
+                router.refresh();
+                return { ok: true };
+              }
+              return { ok: false, message: r.message };
+            }}
+            sendSet={async (configs) => {
+              // 💎 V2: several pieces sent together, as one Jewellery set message.
+              const r = await ringAction({ op: 'send_set', threadId, configs });
+              if (r.ok) {
+                // one-render: keep (no-revalidate) — the ring op revalidates nothing; the sent set card must appear.
                 router.refresh();
                 return { ok: true };
               }

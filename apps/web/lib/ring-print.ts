@@ -316,3 +316,33 @@ export function jewelBuildSheetBook(input: JewelSheetInput, paper: GownPaper): G
   tail.forEach((l, k) => ops.push(text(2, y + 6 + k * 4.4, 3.1, l)));
   return book(paper, [{ kind: 'tile', label: 'Build sheet 1', head: `Page ${formatCount(1)} of ${formatCount(1)}`, ops: [...ops, text(aw - 2, 7, 3, `Page ${formatCount(1)} of ${formatCount(1)}`, { anchor: 'end', color: I.grey }), ...testSquare(aw - 54, ah - 54)], square: [aw - 54, ah - 54] }]);
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 💎 A Jewellery set's build sheet (V2 — owner 22 Dec 2026, "keep building the next versions of the makers")
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** One piece of a set, as its own sheet takes it. */
+export type JewelSetSheetPart = ({ kind: 'sheet'; sheet: RingSheetInput } | { kind: 'jewel'; sheet: JewelSheetInput }) & { /** "Rings", "Earrings"… */ label: string };
+
+const PAGE_WORDS = /^Page \d[\d,]* of \d[\d,]*$/;
+
+/**
+ * 🧾 The set's build sheet: every piece's own pages, one after another (each drawn exactly as its single sheet is),
+ * numbered across the whole set, each page naming its piece ("Page 2 of 4 · Earrings").
+ */
+export function jewelSetBuildSheetBook(parts: readonly JewelSetSheetPart[], paper: GownPaper): GownPatternBook {
+  const pages = parts.flatMap((p, at) => {
+    const b = p.kind === 'sheet' ? ringBuildSheetBook(p.sheet, paper) : jewelBuildSheetBook(p.sheet, paper);
+    return b.pages.map((page) => ({ page, at }));
+  });
+  const n = pages.length;
+  return book(
+    paper,
+    pages.map(({ page, at }, i) => {
+      const words = `Page ${formatCount(i + 1)} of ${formatCount(n)}`;
+      const named = `${words} · ${parts[at]!.label.slice(0, 20)}`;
+      const ops = page.ops.map((op) => (op.k === 'text' && PAGE_WORDS.test(op.text) ? { ...op, text: named } : op));
+      return { ...page, label: `Build sheet ${i + 1}`, head: words, ops };
+    }),
+  );
+}

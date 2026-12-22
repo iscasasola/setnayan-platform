@@ -39,6 +39,7 @@ import {
   CUPCAKE_PLACEMENTS,
   cakeFigureSpec,
   resizeCakeTiers,
+  sanitizeCakeConfig,
   startingCakeConfig,
   type CakeConfig,
   type CakeTierConfig,
@@ -48,6 +49,7 @@ import { CakeView } from '@/app/_components/plan3d/kit/cake-view';
 import { cakeAction } from './cake-call';
 import type { CakeOpenRead, CakePhoto } from './cake-actions';
 import css from './cake-designer.module.css';
+import { MakerDraftLine, useMakerDraft } from '@/app/_components/maker-design-draft';
 
 type Step = 'shape' | 'tiers' | 'colours' | 'accents' | 'monogram' | 'cupcakes' | 'message';
 const STEP_NAME: Record<Step, string> = { shape: 'Shape', tiers: 'Tiers', colours: 'Colours', accents: 'Accents', monogram: 'Monogram', cupcakes: 'Cupcakes', message: 'Message' };
@@ -89,12 +91,30 @@ export function CakeDesigner({
   useEffect(() => {
     if (!seed) load();
   }, [load, seed]);
+  // 📝 The design in progress is kept on this device until Send (lib/maker-design-draft.ts); previews and labs keep nothing.
+  const draft = useMakerDraft<CakeDesignerStart>({ maker: 'cake', threadId, start, off: preview || seed != null });
+  const restored = read.s === 'ok' ? draft.restore((raw) => cakeDraftOf(raw, read.data)) : null;
 
   return (
     <div className={css.over} data-cake-designer="">
       <div ref={ref} className={css.root} role="dialog" aria-modal="true" aria-labelledby="cake-designer-h" tabIndex={-1}>
         {read.s === 'ok' ? (
-          <Designer data={read.data} threadId={threadId} start={start} onClose={onClose} onSent={onSent} preview={preview} />
+          <>
+            <Designer
+              key={draft.round}
+              data={read.data}
+              threadId={threadId}
+              start={restored ?? start}
+              onClose={onClose}
+              onSent={() => {
+                draft.clear();
+                onSent?.();
+              }}
+              onDraft={draft.keep}
+              preview={preview}
+            />
+            <MakerDraftLine show={draft.showLine && restored != null} onStartFresh={draft.startFresh} />
+          </>
         ) : (
           <>
             <Head shop={null} sub={read.s === 'failed' ? undefined : 'Opening…'} onClose={onClose} />
@@ -116,6 +136,16 @@ export function CakeDesigner({
       </div>
     </div>
   );
+}
+
+/** A kept draft, as the shop's offer allows it today (the server's own check), or null. */
+function cakeDraftOf(raw: unknown, data: CakeOpenRead): CakeDesignerStart | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as { config?: unknown; cardId?: unknown };
+  const checked = sanitizeCakeConfig(r.config, cakeOfferOf(data.options));
+  if (!checked.ok) return null;
+  const cardId = typeof r.cardId === 'string' && data.cards.some((c) => c.id === r.cardId) ? r.cardId : null;
+  return { config: checked.config, cardId };
 }
 
 /** The head's line in a preview (Admin › Studio › Makers, the shop's own See what couples see): no chat behind it. */
@@ -146,7 +176,7 @@ function Head({ shop, sub, onClose, onReset }: { shop: string | null; sub?: stri
   );
 }
 
-function Designer({ data, threadId, start, onClose, onSent, preview = false }: { data: CakeOpenRead; threadId: string; start: CakeDesignerStart | null; onClose: () => void; onSent?: () => void; preview?: boolean }) {
+function Designer({ data, threadId, start, onClose, onSent, onDraft, preview = false }: { data: CakeOpenRead; threadId: string; start: CakeDesignerStart | null; onClose: () => void; onSent?: () => void; onDraft?: (d: CakeDesignerStart) => void; preview?: boolean }) {
   const o = data.options;
   const offer = useMemo(() => cakeOfferOf(o), [o]);
   const fresh = useCallback(
@@ -161,6 +191,10 @@ function Designer({ data, threadId, start, onClose, onSent, preview = false }: {
   const [tier, setTier] = useState<number>(() => (start?.config ?? fresh()).tiers.length - 1);
   const [capHit, setCapHit] = useState(false);
   const [send, setSend] = useState<Send>({ s: 'idle' });
+  // 📝 Every change is kept as the draft (the first is the design it opened with).
+  useEffect(() => {
+    onDraft?.({ config, cardId });
+  }, [config, cardId, onDraft]);
   const patch = (over: Partial<CakeConfig>) => {
     setConfig((c) => ({ ...c, ...over }));
     if (send.s !== 'sending') setSend({ s: 'idle' });

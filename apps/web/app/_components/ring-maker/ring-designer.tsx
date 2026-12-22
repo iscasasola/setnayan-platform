@@ -111,6 +111,10 @@ export type RingDesignerProps = {
   /** 🛡 Admin › Studio › Makers: a Setnayan admin opens the maker on a sample shop. Nothing is sent or saved. */
   preview?: boolean;
   brand?: MakerBrand;
+  /** 📝 Every change of the piece being designed, kept as the draft until Send (app/_components/maker-design-draft.tsx). */
+  onDraftChange?: (c: RingConfig | JewelConfig) => void;
+  /** 📝 Start fresh bumps this: the designer opens again from its own start. */
+  round?: number;
 };
 
 /** The screen's name: "Design a ring" for a jeweller who makes rings only, else the pieces they make. */
@@ -123,7 +127,7 @@ export function RingDesigner(props: RingDesignerProps) {
   const title = designerTitle(jewelOfferFrom(props.offer).pieces);
   return (
     <RiseScreen bare={title} kind="zoom" data="ring-designer" onClose={props.onClose}>
-      <Designer {...props} />
+      <Designer key={props.round ?? 0} {...props} />
     </RiseScreen>
   );
 }
@@ -208,7 +212,21 @@ function Designer(props: RingDesignerProps) {
         ))}
       </div>
     ) : null;
-  if (kind === 'ring') return <RingBody {...props} offer={offer} start={drafts.current.ring} title={title} kinds={kinds} set={set} onDraft={(c) => (drafts.current.ring = c)} />;
+  if (kind === 'ring')
+    return (
+      <RingBody
+        {...props}
+        offer={offer}
+        start={drafts.current.ring}
+        title={title}
+        kinds={kinds}
+        set={set}
+        onDraft={(c) => {
+          drafts.current.ring = c;
+          props.onDraftChange?.(c);
+        }}
+      />
+    );
   return (
     <JewelBody
       key={kind}
@@ -223,7 +241,10 @@ function Designer(props: RingDesignerProps) {
       title={title}
       kinds={kinds}
       set={set}
-      onDraft={(c) => (drafts.current.other[kind] = c)}
+      onDraft={(c) => {
+        drafts.current.other[kind] = c;
+        props.onDraftChange?.(c);
+      }}
       figure={(p) => <RingFigure3D {...p} brand={props.brand ?? MAKER_BRAND_DEFAULT} />}
     />
   );

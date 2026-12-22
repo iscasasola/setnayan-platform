@@ -54,6 +54,7 @@ import {
   type BagConfig,
   type BagDims,
   type BagLevel,
+  sanitizeBagConfig,
 } from '@/lib/bag-config';
 import { BAG_DESIGN_NOT_SENT, BAG_PRICED_IN_CHAT } from '@/lib/bag-maker';
 import type { BagStudioView } from '@/lib/bag-3d/types';
@@ -62,6 +63,7 @@ import { bagAction } from './bag-call';
 import type { BagOpenRead } from './bag-actions';
 import css from '../cake-maker/cake-designer.module.css';
 import own from './bag-designer.module.css';
+import { MakerDraftLine, useMakerDraft } from '@/app/_components/maker-design-draft';
 
 type Step = 'shape' | 'size' | 'body' | 'closure' | 'details' | 'copies' | 'check';
 const STEP_NAME: Record<Step, string> = { shape: 'Shape', size: 'Size', body: 'Body', closure: 'Closure & strap', details: 'Details', copies: 'Copies', check: 'Check' };
@@ -130,12 +132,31 @@ function Opened({
   useEffect(() => {
     if (!seed) load();
   }, [load, seed]);
+  // 📝 The design in progress is kept on this device until Send (lib/maker-design-draft.ts); previews and labs keep nothing.
+  const draft = useMakerDraft<BagConfig>({ maker: 'bag', threadId, start, off: preview || seed != null });
+  const restored = read.s === 'ok' ? draft.restore((raw) => bagDraftOf(raw, read.data)) : null;
 
   return (
     <div className={`${css.root} ${own.root}`} data-bag-designer="">
       <div className="contents">
         {read.s === 'ok' ? (
-          <Designer data={read.data} threadId={threadId} start={start} onClose={onClose} onSent={onSent} preview={preview} startLook={startLook} />
+          <>
+            <Designer
+              key={draft.round}
+              data={read.data}
+              threadId={threadId}
+              start={restored ?? start}
+              onClose={onClose}
+              onSent={() => {
+                draft.clear();
+                onSent?.();
+              }}
+              onDraft={draft.keep}
+              preview={preview}
+              startLook={startLook}
+            />
+            <MakerDraftLine show={draft.showLine && restored != null} onStartFresh={draft.startFresh} />
+          </>
         ) : (
           <>
             <Head shop={null} sub={read.s === 'failed' ? undefined : 'Opening…'} onClose={onClose} />
@@ -157,6 +178,12 @@ function Opened({
       </div>
     </div>
   );
+}
+
+/** A kept draft, as the shop's offer allows it today (the server's own check), or null. */
+function bagDraftOf(raw: unknown, data: BagOpenRead): BagConfig | null {
+  const checked = sanitizeBagConfig(raw, data.offer);
+  return checked.ok ? checked.config : null;
 }
 
 /** `sub` replaces "<shop> · from your chat": "Opening…" while it loads, "nothing is sent or saved" in a preview. */
@@ -185,12 +212,16 @@ function Head({ shop, sub, onClose, onReset }: { shop: string | null; sub?: stri
 
 const sameHex = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
-function Designer({ data, threadId, start, onClose, onSent, preview, startLook }: { data: BagOpenRead; threadId: string; start: BagConfig | null; onClose: () => void; onSent?: () => void; preview: boolean; startLook?: StartLook }) {
+function Designer({ data, threadId, start, onClose, onSent, onDraft, preview, startLook }: { data: BagOpenRead; threadId: string; start: BagConfig | null; onClose: () => void; onSent?: () => void; onDraft?: (c: BagConfig) => void; preview: boolean; startLook?: StartLook }) {
   const o = data.offer;
   const fresh = useCallback(() => startingBagConfig(o), [o]);
   const [config, setConfig] = useState<BagConfig>(() => start ?? fresh());
   const [step, setStep] = useState<Step>('shape');
   const [send, setSend] = useState<SendState>({ s: 'idle' });
+  // 📝 Every change is kept as the draft (the first is the design it opened with).
+  useEffect(() => {
+    onDraft?.(config);
+  }, [config, onDraft]);
   const [look, setLook] = useState<{ view: 'stand' | 'hand' | 'copies'; open: boolean; spin: boolean }>({ view: startLook?.view ?? 'stand', open: startLook?.open ?? false, spin: false });
   const patch = (over: Partial<BagConfig>) => {
     setConfig((c) => ({ ...c, ...over }));

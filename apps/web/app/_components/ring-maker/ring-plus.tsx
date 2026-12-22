@@ -18,8 +18,9 @@ import { RotateCw, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { OverlayBackdrop } from '@/app/_components/overlay-backdrop';
 import { RING_TILE_LINES, RING_TILE_WORDS, ringTileText, type RingTileText } from '@/lib/ring-maker';
-import type { RingConfig } from '@/lib/ring-config';
-import type { JewelConfig } from '@/lib/jewel-config';
+import { sanitizeRingConfig, type RingConfig } from '@/lib/ring-config';
+import { isJewelConfig, sanitizeJewelConfig, type JewelConfig, type JewelOffer } from '@/lib/jewel-config';
+import { MakerDraftLine, useMakerDraft } from '@/app/_components/maker-design-draft';
 import type { RingOpenRead } from './ring-actions';
 import { ringAction } from './ring-call';
 
@@ -65,6 +66,16 @@ export async function askForRingDesign(threadId: string): Promise<string | null>
   return r.ok ? null : r.message;
 }
 
+/** A kept draft (the piece being designed), through the server's own check against the jeweller's offer, or null. */
+function ringDraftOf(raw: unknown, offer: JewelOffer): RingConfig | JewelConfig | null {
+  if (isJewelConfig(raw)) {
+    const j = sanitizeJewelConfig(raw, offer);
+    return j.ok ? j.config : null;
+  }
+  const r = sanitizeRingConfig(raw, offer);
+  return r.ok ? r.config : null;
+}
+
 type Open = { at: 'loading' } | { at: 'failed'; message: string } | { at: 'ok'; data: RingOpenRead };
 
 /** The couple's maker, opened from the ＋ tile, the invite card or "Open in Ring Maker" — only on the server's yes. */
@@ -83,6 +94,9 @@ export function RingMakerFromChat({ threadId, start = null, onClose }: { threadI
       live = false;
     };
   }, [threadId, attempt]);
+  // 📝 The piece in progress is kept on this device until Send (lib/maker-design-draft.ts).
+  const draft = useMakerDraft<RingConfig | JewelConfig>({ maker: 'jewellery', threadId, start });
+  const restored = open.at === 'ok' ? draft.restore((raw) => ringDraftOf(raw, open.data.offer)) : null;
   return createPortal(
     <div className="relative z-[var(--sn-z-panel)]" data-ring-plus-layer="">
       {open.at === 'ok' ? (
@@ -93,11 +107,14 @@ export function RingMakerFromChat({ threadId, start = null, onClose }: { threadI
             sizeScale={open.data.sizeScale}
             monogramText={open.data.monogramText}
             brand={{ logoUrl: open.data.logoUrl, floor: open.data.floorLogo }}
-            start={start}
+            start={restored ?? start}
+            round={draft.round}
+            onDraftChange={draft.keep}
             onClose={onClose}
             send={async (config) => {
               const r = await ringAction({ op: 'send', threadId, config });
               if (r.ok) {
+                draft.clear();
                 // one-render: keep (no-revalidate) — the ring op revalidates nothing; the sent design card must appear.
                 router.refresh();
                 return { ok: true };
@@ -108,6 +125,7 @@ export function RingMakerFromChat({ threadId, start = null, onClose }: { threadI
               // 💎 V2: several pieces sent together, as one Jewellery set message.
               const r = await ringAction({ op: 'send_set', threadId, configs });
               if (r.ok) {
+                draft.clear();
                 // one-render: keep (no-revalidate) — the ring op revalidates nothing; the sent set card must appear.
                 router.refresh();
                 return { ok: true };
@@ -115,6 +133,7 @@ export function RingMakerFromChat({ threadId, start = null, onClose }: { threadI
               return { ok: false, message: r.message };
             }}
           />
+          <MakerDraftLine show={draft.showLine && restored != null} onStartFresh={draft.startFresh} />
         </Suspense>
       ) : (
         <div className="fixed inset-0 grid place-items-center p-4" role={open.at === 'failed' ? 'alert' : 'status'} data-ring-open={open.at}>

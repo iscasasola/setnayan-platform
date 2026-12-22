@@ -126,7 +126,7 @@ function SetLines({ set, extras }: { set: JewelSetQuoteGroup; extras: MakeQuoteE
     ...extras.map((x) => ({ ...setLinePiece(x.label, set.pieces), centavos: x.centavos })),
   ];
   return (
-    <section className="grid gap-1 rounded-xl border border-mulberry/25 bg-mulberry/[0.04] px-3 py-2 text-sn-md text-ink/75" aria-label="Jewellery set" data-make-quote-set={set.pieces.length}>
+    <section className="grid gap-1 rounded-xl bg-mulberry/[0.05] px-3 py-2 text-sn-md text-ink/75" aria-label="Jewellery set" data-make-quote-set={set.pieces.length}>
       <p className="text-ink">
         <b>💍 Jewellery set</b> · {set.title}
       </p>

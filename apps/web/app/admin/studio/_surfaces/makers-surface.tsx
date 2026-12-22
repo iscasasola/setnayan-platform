@@ -14,7 +14,7 @@
  *     step is Done. No price is invented — the sample shop has no cake card, so the total says the shop quotes it.
  *   · The rows come from `MAKERS` (lib/makers.ts) and open through `canOpenMaker` — "and all future makers" (owner).
  *   · The Shoe Maker (owner, 20 Dec 2026: "gown, cake, shoemaker, ring maker, bag maker") opens the same way: on the
- *     sample shop, without `send`, so its last button is Done. It is not on sale yet, and its row says so.
+ *     sample shop, without `send`, so its last button is Done. On sale since 21 Dec 2026 (its row reads like the others).
  *   · The Bag Maker (owner, 21 Dec 2026: "make ring maker and other makers live") opens on the sample shop with every
  *     pick in the catalog (`fullBagOffer`) and `preview` (Send is off). It never shows a price.
  *

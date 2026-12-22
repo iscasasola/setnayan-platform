@@ -84,7 +84,7 @@ export function RingMakerPanel({ seed }: { seed?: { options: RingShopOptions; sa
         <span className="min-w-0 flex-1">
           <b className="block text-sn-md text-ink">{MAKER_LOCKED_WORDS}</b>
           <small className="block text-sn-base text-ink/70">
-            Couples design their rings in your chat, and you quote from your own prices. {load.saved ? 'Your saved library is kept as it is.' : ''}
+            Couples design their rings and jewellery in your chat, and you quote from your own prices. {load.saved ? 'Your saved library is kept as it is.' : ''}
           </small>
         </span>
         <Link href={routes.vendorDashboard.shop.store.item('tools', 'jewelry_tool')} className="text-sn-base font-semibold text-link underline" data-web-only="">

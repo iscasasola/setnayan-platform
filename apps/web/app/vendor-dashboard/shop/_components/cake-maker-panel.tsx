@@ -27,7 +27,7 @@ import { SWITCH_BUTTON, SwitchTrack } from '@/app/_components/switch-track';
 import { SwipeToDelete } from '@/app/_components/swipe-to-delete';
 import { pushUndo } from '@/app/dashboard/[eventId]/guests/_components/undo-store';
 import { hexForColorName } from '@/lib/color-names';
-import { formatCount } from '@/lib/format-number';
+import { countNoun, formatCount } from '@/lib/format-number';
 import { groupThousands, parseAmountInput } from '@/lib/service-customization-draft';
 import {
   CAKE_ACCENTS,
@@ -186,13 +186,13 @@ function CakeMakerEditor({ start, saved: savedAtStart }: { start: CakeShopOption
         What couples pick when they design a cake in your chat. Extras add to your cake card’s one price.
       </p>
       <div className={styles.frame}>
-        <Part id="arrangements" title="Arrangements" line={`${formatCount(o.arrangements.length)} ways the tiers sit · Stacked in the price`} chip="They pick" open={open === 'arrangements'} onToggle={() => toggle('arrangements')}>
+        <Part id="arrangements" title="Arrangements" line={`${countNoun(o.arrangements.length, 'way', 'ways')} the tiers sit · Stacked in the price`} chip="They pick" open={open === 'arrangements'} onToggle={() => toggle('arrangements')}>
           <ArrangementsBody o={o} onChange={(arrangements) => patch({ arrangements })} />
         </Part>
         <Part id="tiers" title="Tiers" line={sizesLineOf(o)} chip="They pick" open={open === 'tiers'} onToggle={() => toggle('tiers')}>
           <TiersBody o={o} patch={patch} />
         </Part>
-        <Part id="flavours" title="Flavour" line={`${formatCount(o.flavours.length)} flavours · one for each tier`} chip="They pick" open={open === 'flavours'} onToggle={() => toggle('flavours')}>
+        <Part id="flavours" title="Flavour" line={`${countNoun(o.flavours.length, 'flavour', 'flavours')} · one for each tier`} chip="They pick" open={open === 'flavours'} onToggle={() => toggle('flavours')}>
           <p className={styles.ol}>Couples pick one for each tier</p>
           <FlavourList o={o} patch={patch} />
         </Part>
@@ -230,10 +230,10 @@ function CakeMakerEditor({ start, saved: savedAtStart }: { start: CakeShopOption
             onChange={(finishes) => patch({ finishes, standardFinish: finishes.some((f) => f.id === o.standardFinish) ? o.standardFinish : (finishes[0]?.id ?? o.standardFinish) })}
           />
         </Part>
-        <Part id="colours" title="Colours" line={`${formatCount(o.colours.length)} colours · their Mood Board first`} chip={`Choose 1–${formatCount(o.colourPick)}`} open={open === 'colours'} onToggle={() => toggle('colours')}>
+        <Part id="colours" title="Colours" line={`${countNoun(o.colours.length, 'colour', 'colours')} · their Mood Board first`} chip={`Choose 1–${formatCount(o.colourPick)}`} open={open === 'colours'} onToggle={() => toggle('colours')}>
           <ColoursBody o={o} patch={patch} />
         </Part>
-        <Part id="accents" title="Accents for each tier" line={`${formatCount(o.accents.length)} accents · ${label(CAKE_ACCENTS, o.standardAccent)} in the price`} chip="They pick" open={open === 'accents'} onToggle={() => toggle('accents')}>
+        <Part id="accents" title="Accents for each tier" line={`${countNoun(o.accents.length, 'accent', 'accents')} · ${label(CAKE_ACCENTS, o.standardAccent)} in the price`} chip="They pick" open={open === 'accents'} onToggle={() => toggle('accents')}>
           <TickList
             catalog={CAKE_ACCENTS}
             list={o.accents}
@@ -245,7 +245,7 @@ function CakeMakerEditor({ start, saved: savedAtStart }: { start: CakeShopOption
           />
           <Note>Each extra is charged per tier it’s on.</Note>
         </Part>
-        <Part id="flowing" title="Flowing accents" line={o.flowing.length ? `Across the tiers · ${formatCount(o.flowing.length)} kinds` : 'None yet'} chip="Optional" open={open === 'flowing'} onToggle={() => toggle('flowing')}>
+        <Part id="flowing" title="Flowing accents" line={o.flowing.length ? `Across the tiers · ${countNoun(o.flowing.length, 'kind', 'kinds')}` : 'None yet'} chip="Optional" open={open === 'flowing'} onToggle={() => toggle('flowing')}>
           <TickList catalog={CAKE_FLOWING.filter((f) => f.id !== 'none')} list={o.flowing} onChange={(flowing) => patch({ flowing: flowing as CakeShopOptions['flowing'] })} />
           <Note>Couples choose where it starts and ends.</Note>
         </Part>
@@ -263,7 +263,7 @@ function CakeMakerEditor({ start, saved: savedAtStart }: { start: CakeShopOption
           ) : null}
           <Note>It is the event’s own monogram — the couple never uploads one.</Note>
         </Part>
-        <Part id="topper" title="Topper" line={o.toppers.length ? `${formatCount(o.toppers.length)} toppers · none in the price` : 'None yet'} chip="Optional" open={open === 'topper'} onToggle={() => toggle('topper')}>
+        <Part id="topper" title="Topper" line={o.toppers.length ? `${countNoun(o.toppers.length, 'topper', 'toppers')} · none in the price` : 'None yet'} chip="Optional" open={open === 'topper'} onToggle={() => toggle('topper')}>
           <TickList catalog={CAKE_TOPPERS.filter((t) => t.id !== 'none')} list={o.toppers} onChange={(toppers) => patch({ toppers: toppers as CakeShopOptions['toppers'] })} />
         </Part>
         <Part
@@ -691,7 +691,7 @@ function CupcakesBody({ o, patch }: { o: CakeShopOptions; patch: (p: Partial<Cak
               </button>
             ) : null}
           </div>
-          <p className={styles.ol}>Flavours · the same list as your cake ({formatCount(o.flavours.length)} flavours)</p>
+          <p className={styles.ol}>Flavours · the same list as your cake ({countNoun(o.flavours.length, 'flavour', 'flavours')})</p>
           <Switch label="You make a cupcake tower" hint="Otherwise couples only see “Around the base”." on={cc.tower} onChange={(tower) => patch({ cupcakes: { ...cc, tower } })} />
           <Note>“Match my cake” uses their colours and a small version of the tier accent.</Note>
         </>

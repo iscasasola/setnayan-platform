@@ -11,8 +11,8 @@
  *     makers from the Toolkit"), read through `readShopMakerOpen` (`lib/makers.server.ts`), which asks this same rule.
  *     A supplier's own shop admin is NOT a Setnayan admin: it is the shop, and it buys.
  *   · A maker that is only a prototype (`built: 'prototype'`) opens for nobody in the app — there is nothing to open.
- *   · A maker in the app with `tool: null` (the Shoe Maker today) is built but not on sale: an admin opens it, and no
- *     shop can hold it, because there is nothing to buy (`readShopMakerOpen` answers false).
+ *   · A maker in the app with `tool: null` would be built but not on sale: an admin opens it, and no shop can hold it,
+ *     because there is nothing to buy (`readShopMakerOpen` answers false). None is today: all five are on sale.
  *
  * 🔒 app/admin/studio/makers-open-for-admins-only.test.ts — also fails if a maker's tool gate is read anywhere except
  *    through `readShopMakerOpen`.

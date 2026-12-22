@@ -27,6 +27,13 @@ import { MAKER_LOCKED_WORDS } from '@/lib/special-tools';
 import { SHOE_TILE_WORDS } from '@/lib/shoe-maker';
 import { shoeAction } from '@/app/_components/shoe-maker/shoe-call';
 
+/**
+ * A type's name on the shop's list: two types can share a name across lines (the men's Loafer and the kids' Loafer), so a
+ * shared name says its line — the list read "Loafer" twice, with two prices and no way to tell them apart.
+ */
+const shoeTypeShopLabel = (t: (typeof SHOE_TYPES)[number]): string =>
+  SHOE_TYPES.some((o) => o.id !== t.id && o.label === t.label) ? `${t.label} · ${t.line}` : t.label;
+
 const ShoeDesigner = lazy(() => import('@/app/_components/shoe-maker/shoe-designer').then((m) => ({ default: m.ShoeDesigner })));
 
 type Loaded = { shopName: string; locked: boolean; options: ShoeShopOptions; saved: boolean; canEdit: boolean };
@@ -143,7 +150,7 @@ function ShoeLibraryEditor({ start, onSaved }: { start: ShoeShopOptions; onSaved
   };
 
   const groups = [
-    { key: 'types' as const, price: 'type' as const, title: 'Types you make', priceNote: 'Your starting price', list: SHOE_TYPES.map((t) => ({ id: t.id, label: t.label })) },
+    { key: 'types' as const, price: 'type' as const, title: 'Types you make', priceNote: 'Your starting price', list: SHOE_TYPES.map((t) => ({ id: t.id, label: shoeTypeShopLabel(t) })) },
     { key: 'materials' as const, price: 'material' as const, title: 'Materials you work in', priceNote: 'What it adds', list: SHOE_MATERIALS.map((m) => ({ id: m.id, label: m.label })) },
     {
       key: 'embellishments' as const,

@@ -120,8 +120,8 @@ export const SPECIALIZED_TOOLS: readonly SpecializedTool[] = [
   // for custom-made shoes. Set once per shop here; clients design their pair in the chat.
   { key: 'shoe_tool', title: 'Shoe Maker', line: 'Clients design their shoes in your chat', door: { kind: 'shoe_tool' }, hubKeys: [], shelves: ['chat', 'present'] },
   // 💍 Owner 21 Dec 2026, "make ring maker and other makers live" (specs RING_MAKER_PLAN_2026-12-12 R5): the Jewellery
-  // Maker, for jewellers (rings in V1). The library is set once per shop here; couples design their rings in the chat.
-  { key: 'jewelry_tool', title: 'Jewellery Maker', line: 'Couples design their rings in your chat', door: { kind: 'jewelry_tool' }, hubKeys: [], shelves: ['chat', 'present'] },
+  // Maker, for jewellers (rings, then earrings, necklaces and headpieces in V2). The library is set once per shop here; couples design their rings in the chat.
+  { key: 'jewelry_tool', title: 'Jewellery Maker', line: 'Couples design their rings and jewellery in your chat', door: { kind: 'jewelry_tool' }, hubKeys: [], shelves: ['chat', 'present'] },
   // 👜 Specs BAG_MAKER_PLAN_2026-12-12 §2: the library and prices are set ONCE per shop here; brides design in the chat.
   { key: 'bag_tool', title: 'Bag Maker', line: 'Brides design their bag in your chat', door: { kind: 'bag_tool' }, hubKeys: [], shelves: ['chat', 'present'] },
   { key: 'song_bank', title: 'Song bank', line: 'The songs you play; couples request and preview', door: { kind: 'page', href: '/vendor-dashboard/repertoire' }, hubKeys: [], shelves: ['chat', 'present', 'shop_page'] },

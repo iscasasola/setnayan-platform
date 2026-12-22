@@ -138,7 +138,7 @@ function Opened({
           <Designer data={read.data} threadId={threadId} start={start} onClose={onClose} onSent={onSent} preview={preview} startLook={startLook} />
         ) : (
           <>
-            <Head shop={read.s === 'failed' ? null : 'Opening…'} onClose={onClose} />
+            <Head shop={null} sub={read.s === 'failed' ? undefined : 'Opening…'} onClose={onClose} />
             {read.s === 'loading' ? (
               <div className={css.body} aria-busy="true">
                 <div className={`skeleton ${css.ghost}`} />
@@ -159,7 +159,8 @@ function Opened({
   );
 }
 
-function Head({ shop, onClose, onReset }: { shop: string | null; onClose: () => void; onReset?: () => void }) {
+/** `sub` replaces "<shop> · from your chat": "Opening…" while it loads, "nothing is sent or saved" in a preview. */
+function Head({ shop, sub, onClose, onReset }: { shop: string | null; sub?: string; onClose: () => void; onReset?: () => void }) {
   return (
     <header className={css.head}>
       <button type="button" className={`${css.iconBtn} ${css.phoneOnly}`} aria-label="Close" onClick={onClose}>
@@ -170,7 +171,7 @@ function Head({ shop, onClose, onReset }: { shop: string | null; onClose: () => 
       </button>
       <span className={css.headT}>
         <h2 id="bag-designer-h">Design a bag</h2>
-        {shop ? <small>{shop} · from your chat</small> : null}
+        {sub ? <small>{sub}</small> : shop ? <small>{shop} · from your chat</small> : null}
       </span>
       {onReset ? (
         <button type="button" className={css.reset} onClick={onReset} data-bag-reset="">
@@ -249,6 +250,7 @@ function Designer({ data, threadId, start, onClose, onSent, preview, startLook }
     <>
       <Head
         shop={data.shopName}
+        sub={preview ? `${data.shopName} · nothing is sent or saved` : undefined}
         onClose={onClose}
         onReset={() => {
           setConfig({ ...fresh(), level: config.level });

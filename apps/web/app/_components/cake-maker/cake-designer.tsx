@@ -97,7 +97,7 @@ export function CakeDesigner({
           <Designer data={read.data} threadId={threadId} start={start} onClose={onClose} onSent={onSent} preview={preview} />
         ) : (
           <>
-            <Head shop={read.s === 'failed' ? null : 'Opening…'} onClose={onClose} />
+            <Head shop={null} sub={read.s === 'failed' ? undefined : 'Opening…'} onClose={onClose} />
             {read.s === 'loading' ? (
               <div className={css.body} aria-busy="true">
                 <div className={`skeleton ${css.ghost}`} />
@@ -117,6 +117,9 @@ export function CakeDesigner({
     </div>
   );
 }
+
+/** The head's line in a preview (Admin › Studio › Makers, the shop's own See what couples see): no chat behind it. */
+const previewSub = (shop: string) => `${shop} · nothing is sent or saved`;
 
 function Head({ shop, sub, onClose, onReset }: { shop: string | null; sub?: string; onClose: () => void; onReset?: () => void }) {
   // v6 pinned row: ✕ on a phone (full screen) · a back arrow on a computer (the right column, the chat on the left) ·
@@ -175,6 +178,7 @@ function Designer({ data, threadId, start, onClose, onSent, preview = false }: {
     return (
       <StartScreen
         shop={data.shopName}
+        sub={preview ? previewSub(data.shopName) : undefined}
         photos={data.photos}
         plainTiers={o.standardSize}
         onClose={onClose}
@@ -205,6 +209,7 @@ function Designer({ data, threadId, start, onClose, onSent, preview = false }: {
     <>
       <Head
         shop={data.shopName}
+        sub={preview ? previewSub(data.shopName) : undefined}
         onClose={onClose}
         onReset={() => {
           const c = { ...fresh(), inspirationRef: config.inspirationRef };
@@ -479,14 +484,14 @@ function Designer({ data, threadId, start, onClose, onSent, preview = false }: {
 
 /* ── the two starts ────────────────────────────────────────────────────── */
 
-function StartScreen({ shop, photos, plainTiers, onClose, onStart }: { shop: string; photos: CakePhoto[]; plainTiers: number; onClose: () => void; onStart: (inspirationRef: string | null) => void }) {
+function StartScreen({ shop, sub, photos, plainTiers, onClose, onStart }: { shop: string; sub?: string; photos: CakePhoto[]; plainTiers: number; onClose: () => void; onStart: (inspirationRef: string | null) => void }) {
   const [way, setWay] = useState<'own' | 'photo' | null>(null);
   const [pick, setPick] = useState<string | null>(null);
   const shopPhotos = photos.filter((p) => p.from === 'shop');
   const yours = photos.filter((p) => p.from === 'yours');
   return (
     <>
-      <Head shop={shop} onClose={onClose} />
+      <Head shop={shop} sub={sub} onClose={onClose} />
       <div className={css.body} data-cake-start="">
         <h3 className={css.lab}>How do you want to start?</h3>
         <div className={css.ways} role="radiogroup" aria-label="How do you want to start?">

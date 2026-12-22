@@ -67,7 +67,8 @@ export const WIDGET_GUIDES: Record<SpecializedToolKey, WidgetGuide> = {
     key: 'shoe_tool',
     title: 'Shoe Maker',
     steps: [
-      step('Open your Shoe Maker', 'Tap Shoe Maker in Your widgets. It is for custom-made shoes.'),
+      step('Set your library', 'Tap Shoe Maker in Your widgets. Tick the types, materials and embellishments you make, with your own prices, your making days and pairs on one design. An empty price stays unpriced.'),
+      step('Check what clients see, then save', 'See what clients see opens the designer as a client meets it. Tap Save: clients see Design shoes in your chat once your library is saved.'),
       step('Let clients design in your chat', 'Clients find Design shoes under ＋ in your chat. You can also send Ask for a shoe design from ＋ in the chat.'),
       step('Quote from their design', 'Their pair arrives as a card in the chat. Tap Make a quote and price it yourself.'),
     ],

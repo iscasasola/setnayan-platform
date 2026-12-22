@@ -19,6 +19,10 @@
  *      admin tab draws its rows from `MAKERS` through `canOpenMaker` — no maker is hard-coded around the rule.
  *   8. THE BAG MAKER (owner, 21 Dec 2026: "make ring maker and other makers live"): in the app and sold as `bag_tool`;
  *      its admin preview is seeded with every pick in the catalog, in `preview`, and shows no price.
+ *   9. THE BOUQUET MAKER, PHASE B1 (owner, 22 Dec 2026: "keep building the next versions of the makers"; specs
+ *      BOUQUET_MAKER_PLAN_2026-12-22): in the app for a Setnayan admin ONLY — `tool: null`, so no shop can hold it,
+ *      no Toolkit tool, no price row and no migration names it; its row says "Not on sale"; it opens on the sample
+ *      florist in `preview`, sends and saves nothing, and shows no price.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -173,4 +177,38 @@ test('8 · the Bag Maker is in the app, sold as bag_tool, and its admin preview 
   const bagDesigner = read('app/_components/bag-maker/bag-designer.tsx');
   assert.match(bagDesigner, /if \(preview \|\| checks\.blocks\.length/, 'a preview press never sends');
   assert.match(bagDesigner, /\{preview \? \(\s*<ActionButton[^>]*label="Preview: sending is off"[^>]*disabled/, 'preview shows no Send');
+});
+
+test('9 · the Bouquet Maker (B1) opens for an admin only: not on sale, nothing to buy, nothing sent or saved', async () => {
+  // Owner, 22 Dec 2026: "keep building the next versions of the makers" — B1 is admin only; the sale is a later phase.
+  const bouquet = MAKERS.find((m) => m.key === 'bouquet');
+  assert.equal(bouquet?.built, 'app');
+  assert.equal(bouquet?.tool, null, 'B1: there is nothing to buy');
+  assert.equal(canOpenMaker({ setnayanAdmin: true }, bouquet!), true, 'a Setnayan admin opens it');
+  assert.equal(canOpenMaker({ setnayanAdmin: false, shopHolds: false }, bouquet!), false);
+  // No shop can hold it: no Toolkit tool, and its two price rows — stored OFF since 1 Dec 2026 (migration 20271373136246,
+  // "Not on sale until the Bouquet Maker is built") — are switched on by no migration. That switch is its sale phase.
+  assert.ok(!(PAID_STORE_TOOLS as readonly string[]).some((t) => /bouquet|flor/.test(t)), 'a bouquet tool is on sale in the Toolkit');
+  assert.doesNotMatch(read('lib/supplier-store.ts'), /bouquet/i, 'the Toolkit names the Bouquet Maker');
+  const dir = join(web, '..', '..', 'supabase', 'migrations');
+  const stored = readFileSync(join(dir, '20271373136246_maker_prices_reset_and_four_makers_priced.sql'), 'utf8');
+  for (const sku of ['vendor_tool_bouquet_tool', 'vendor_tool_bouquet_tool_year']) {
+    assert.match(stored, new RegExp(`\\('${sku}',[^\\n]*'custom_addon', FALSE,`), `${sku} is stored off`);
+  }
+  for (const f of readdirSync(dir)) {
+    const sql = readFileSync(join(dir, f), 'utf8').replace(/--.*$/gm, '');
+    assert.doesNotMatch(sql, /is_active\s*=\s*TRUE[\s\S]{0,400}vendor_tool_bouquet_tool/i, `${f} switches the Bouquet Maker's price rows on`);
+  }
+  // The admin row says it is not on sale, and the preview sends nothing and carries no price.
+  assert.match(surface, /m\.tool \? MAKERS_PREVIEW_LINE : MAKER_NOT_ON_SALE_LINE/);
+  const { bouquetPreviewRead } = await import('./_surfaces/makers-surface');
+  const r = bouquetPreviewRead();
+  assert.equal(r.logoUrl, null);
+  assert.ok(r.offer.flowers.length > 0 && r.offer.shapes.length > 0, 'the sample library is the whole catalogue');
+  assert.doesNotMatch(JSON.stringify(r), /centavos|price|₱/i, 'the preview read carries no price');
+  assert.match(surface, /<BouquetDesigner[^>]*\bseed=\{bouquetSeed\}[^>]*\bpreview\b/, 'the Bouquet Maker opens seeded, in preview');
+  const designer = read('app/_components/bouquet-maker/bouquet-designer.tsx');
+  assert.match(designer, /preview: true;/, 'B1: the designer only opens as a preview');
+  assert.match(designer, /<ActionButton[^>]*label="Preview: sending is off"[^>]*disabled/, 'its last step shows Send off');
+  assert.doesNotMatch(designer, /Action\(|supabase|fetch\(|localStorage|sendChatMessage/, 'B1 sends or saves something');
 });

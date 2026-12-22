@@ -243,7 +243,9 @@ export function mountBagStudio(canvas, opts) { /* typed as MountBagStudio in ./t
      Built in mm; handed out in cm. Local frame: x across the knuckles (thumb side +x), y from the wrist toward the fingers, z out of
      the back of the hand. Kept per pose. */
   const D2R = PI / 180, HAND_CACHE = new Map(), HAND_R = 8.4;
-  let HAND_FAN = [6, 2, -1, -2], HAND_ROLL = .06, HAND_THUMB = { d: [.36, .93, -.02], n: [.75, -.3, .6], b: [6, 10, 12] };
+  /* V2: the thumb on a handle lies ALONG it: it reaches past the index finger and rests its pad on the handle's top, so the whole
+     thumb shows from the thumb's side (solved against the handle and the curled fingers so it touches neither) */
+  let HAND_FAN = [6, 2, -1, -2], HAND_ROLL = .06, HAND_THUMB = { d: [.565, .807, -.174], n: [.789, -.59, -.171], b: [0, 30, 20] };
   const v3 = { add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], mul: (a, s) => [a[0] * s, a[1] * s, a[2] * s], dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
     crs: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], nrm: a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; } };
   /* the bones of the hand at rest (mm): knuckle, radius, the three bone lengths and how far each finger fans out (degrees, + toward the thumb) */
@@ -281,7 +283,12 @@ export function mountBagStudio(canvas, opts) { /* typed as MountBagStudio in ./t
     /* a finger (or the thumb): three bones bending toward the palm by the given angles, each joint a little fuller than the bone */
     const digit = (K, d0, n0, Ls, bends, r, g, thumb, lat) => { const rad = fingerRad(r, thumb), { W, F } = fingerChain(K, d0, n0, Ls, bends, rad, lat), fy = thumb ? .9 : .87;
       for (let i = 0; i < 3; i++) FL.push({ c: cone(W[i], W[i + 1], rad[i] * (i ? .97 : 1), rad[i + 1] * (i < 2 ? .95 : 1), fy, F[i].n), g, k: thumb ? 1.8 : 1.2, m: thumb ? 12 : 9.5 });
-      for (let i = 1; i < 3; i++) { const nn = nrm(add(F[i - 1].n, F[i].n)); FL.push({ c: cone(W[i], add(W[i], mul(F[i].d, .05)), rad[i] * .93, rad[i] * .93, fy, nn), g, k: thumb ? 1.8 : 1.2, m: thumb ? 12 : 9.5 }); }
+      /* V2: a joint is bone, not a ball. A slimmer core, the two condyles as a short bar ACROSS the finger set toward its back,
+         and a small hard point where the bend is sharpest: a bent finger shows an angled, bony knuckle from behind */
+      for (let i = 1; i < 3; i++) { const nn = nrm(add(F[i - 1].n, F[i].n)), sJ = nrm(crs(F[i].d, nn)), bend = clamp(1 - dot(F[i - 1].d, F[i].d), 0, 1), rr = rad[i], kk2 = thumb ? 1.8 : 1.2;
+        if (thumb) FL.push({ c: cone(W[i], add(W[i], mul(F[i].d, .05)), rr * .93, rr * .93, fy, nn), g, k: kk2, m: 12 });   // a finger's two bones already round the joint; the bar below is its fullness
+        const cb = add(add(W[i], mul(nn, rr * (.3 + .1 * bend))), mul(F[i - 1].d, -rr * .12)); if (!thumb) FL.push({ c: cone(add(cb, mul(sJ, -rr * .4)), add(cb, mul(sJ, rr * .4)), rr * .6, rr * .6), g, k: kk2 * .8, m: 8 });
+        if (!thumb && bend > .15) FL.push({ c: cone(add(W[i], mul(nn, rr * (.62 + .14 * bend))), add(W[i], mul(nn, rr * (.62 + .14 * bend) + .01)), rr * .34, rr * .34), g, k: .9, m: 6 }); }
       fingers.push({ W, F, rad, thumb }); return W; };
     const kn = [];
     for (let i = 0; i < 4; i++) { const f = HB.f[i], { K, d0, n0 } = fingerBase(i, pose); kn.push(K); digit(K, d0, n0, f.L, pose.f[i], f.r, i, false, pose.lat && pose.lat[i]); }
@@ -325,7 +332,7 @@ export function mountBagStudio(canvas, opts) { /* typed as MountBagStudio in ./t
     const nv = P.length / 3, nail = new Float32Array(nv * 2), cre = new Float32Array(nv), ao = new Float32Array(nv), fade = new Float32Array(nv), e = .3, grad = (x, y, z, d0) => { const gx = sdf(x + e, y, z) - d0, gy = sdf(x, y + e, z) - d0, gz = sdf(x, y, z + e) - d0, l = Math.hypot(gx, gy, gz) || 1; return [gx / l, gy / l, gz / l]; };
     const ss = sstep;
     for (let v = 0; v < nv; v++) { let x = P[v * 3], y = P[v * 3 + 1], z = P[v * 3 + 2]; const d0 = sdf(x, y, z), g = grad(x, y, z, d0); x -= g[0] * d0; y -= g[1] * d0; z -= g[2] * d0;
-      let o = 0; for (const s of [1.5, 4, 8]) o += Math.max(0, s - sdf(x + g[0] * s, y + g[1] * s, z + g[2] * s)) / s; ao[v] = clamp(1 - o * .42, .3, 1);
+      let o = 0; for (const s of [2.2, 7]) o += Math.max(0, s - sdf(x + g[0] * s, y + g[1] * s, z + g[2] * s)) / s; ao[v] = clamp(1 - o * .63, .3, 1);   // V2: two probes, not three (the build stays as fast with the bonier joints)
       let nl = 0, fe = 0, cr = 0, bump = 0;
       for (const f of fingers) { if (x < f.lo[0] || x > f.hi[0] || y < f.lo[1] || y > f.hi[1] || z < f.lo[2] || z > f.hi[2]) continue; const { D, u, L, rt, sd, up } = f;
         const w = [x - D[0], y - D[1], z - D[2]], t = dot(w, u) / L, lat = dot(w, sd) / rt, ver = dot(w, up) / rt;
@@ -432,14 +439,14 @@ export function mountBagStudio(canvas, opts) { /* typed as MountBagStudio in ./t
       slider: extr(stad(.16, .2), .2, .04), tab: extr(tab, .045, .02), bail: new THREE.TorusGeometry(.15, .04, 6, 16), stop: new THREE.BoxGeometry(.22, .14, .5),
       dring: new THREE.TorusGeometry(.55, .085, 8, 28), grommet: new THREE.TorusGeometry(.36, .1, 8, 22),
       block: extr(rr, .34, .06), button: lathe([[0, 0], [.42, 0], [.44, .1], [.36, .26], [.2, .36], [0, .39]], 24),   // the box clasp: a bar and a push button
-      aglet: lathe([[0, 0], [.2, .04], [.26, .5], [.22, 1.1], [.12, 1.3], [0, 1.32]], 16),
-      tassel: lathe([[0, 0], [.5, .03], [.48, .5], [.42, 1.3], [.3, 1.75], [.26, 1.9], [.36, 2.02], [.36, 2.2], [.24, 2.42], [0, 2.46]], 18) }; })();
+      aglet: lathe([[0, 0], [.2, .04], [.26, .5], [.22, 1.1], [.12, 1.3], [0, 1.32]], 16) }; })();
   const mAt = (x, y, z, rx = 0, ry = 0, rz = 0, s = 1) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), typeof s === 'number' ? new THREE.Vector3(s, s, s) : new THREE.Vector3(...s));
   function bakeInto(acc, geo, m) { const g = geo.index ? geo.toNonIndexed() : geo, p = g.attributes.position, n = g.attributes.normal, v = new THREE.Vector3(), nm = m ? new THREE.Matrix3().getNormalMatrix(m) : null;
     for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); if (m) v.applyMatrix4(m); acc.P.push(v.x, v.y, v.z); v.fromBufferAttribute(n, i); if (m) v.applyMatrix3(nm).normalize(); acc.N.push(v.x, v.y, v.z); } if (g !== geo) g.dispose(); }
   const bakedGeo = acc => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(acc.P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(acc.N, 3)); return g; };
   const BEAD_GEO = { pearls: new THREE.SphereGeometry(.22, 14, 10), beads: new THREE.SphereGeometry(.12, 8, 6), crystals: lathe([[0, 0], [.25, 0], [.25, .05], [.14, .15], [0, .15]], 8), sequins: lathe([[0, .05], [.1, .045], [.29, 0]], 14) };
   const CHAIN_GEO = new THREE.TorusGeometry(.36, .085, 6, 16).scale(1.45, 1, 1), CHAIN_PITCH = .8;
+  const TASSEL_HEAD = lathe([[0, .9], [.2, .86], [.3, .7], [.33, .45], [.3, .2], [.36, .08], [.38, 0], [0, 0]].reverse(), 18), TASSEL_STRAND = new THREE.CylinderGeometry(.045, .035, 1, 5, 1);
   const STITCH_GEO = new THREE.CylinderGeometry(.036, .036, .24, 5, 1).rotateZ(PI / 2);
   /* B4: a satin rose, built the way a fabric rose sits. The cupped heart: every petal is a patch of its own shell (scaled copies of one bowl
      about one centre, a little larger petal by petal round the spiral), so no two petals can cross or flicker through each other; the
@@ -451,17 +458,19 @@ export function mountBagStudio(canvas, opts) { /* typed as MountBagStudio in ./t
     const hz = (i, m) => (Math.sin(i * 12.9898 + rot * 78.233 + m * 3.7) * 43758.5453 % 1 + 1) % 1 - .5,   // a fixed scatter per petal, so no two match
       shell = q => R * (.12 + .53 * Math.pow(q, 1.05)), psE = q => lerp(3.05, 1.62, Math.pow(q, .55)), rimZ = q => zc - b * shell(q) * Math.cos(psE(q)), pts = [];
     for (let k = 0; k < nc; k++) { const q = k / (nc - 1), rho = shell(q), ps = Math.max(.22, Math.acos(clamp((zc - .015 * R) / (b * rho), -1, 1))), pe = psE(q);   // the cupped heart
-      pts.push({ az0: rot + k * GA, dA: lerp(.85, .5, Math.pow(q, .7)) * PI * (1 + .12 * hz(k, 1)), tipR: lerp(.02, .4, Math.sqrt(q)), t0: lerp(.86, .72, q), curl: lerp(.2, 1.3, q) * (1 + .5 * hz(k, 2)), side: lerp(.1, 1.1, q), wav: R * .01 * q, k, cupK: true, ps,
+      pts.push({ az0: rot + k * GA, dA: lerp(.85, .5, Math.pow(q, .7)) * PI * (1 + .12 * hz(k, 1)), tipR: lerp(.02, .4, Math.sqrt(q)), t0: lerp(.86, .72, q), curl: lerp(.12, 1.05, Math.pow(q, 1.3)) * (1 + .4 * hz(k, 2)), side: lerp(.1, 1.1, q), wav: R * .01 * q, k, cupK: true, ps,
         zCov: k < nc - 1 ? rimZ(Math.min(1, (k + 1.6) / (nc - 1))) : .3 * R, prof: (s, tf) => { const ps2 = ps + (pe - ps) * tf, sp = Math.sin(ps2), cp = Math.cos(ps2), ml = Math.hypot(a * cp, b * sp);
           return [a * rho * sp, zc - b * rho * cp, a * cp / ml, b * sp / ml, rho * ml * (pe - ps), ps2]; } }); }
     for (let j = 0; j < no; j++) { const q = j / (no - 1), ra = R * lerp(.47, .62, q), th0 = lerp(.62, .2, q) + .025 * hz(j, 3), kap = lerp(.42, .3, q), Lo = R * lerp(.56, .7, q) * (1 + .22 * hz(j, 4));   // the open petals round it
       pts.push({ az0: rot + .7 + j * GA + .3 * hz(j, 5), dA: lerp(.34, .3, q) * PI * (1 + .2 * hz(j, 6)), tipR: .4, t0: lerp(.74, .68, q) + .06 * hz(j, 7), curl: lerp(1.5, 2, q) * (1 + .5 * hz(j, 8)), side: lerp(1.3, 1.7, q), s0: .5, wav: R * .014, k: nc + j, open: true, ra, Lo, cup: R * .05,
         prof: (s, tf) => { const l = Lo * tf, th = th0 + kap * tf; return [ra + Lo / kap * (Math.sin(th) - Math.sin(th0)), .04 * R + Lo / kap * (Math.cos(th0) - Math.cos(th)), Math.cos(th), Math.sin(th), Lo]; } }); }
     for (const pp of pts) { const o = P.length / 3, { az0, dA, tipR, t0, curl, side, wav, k } = pp;
-      const pt = (s, t) => { const tf = t * (1 - tipR * s * s - .04 * Math.exp(-((s / .16) ** 2)) * sstep(.6, 1, t)), wp = .45 + .55 * sstep(0, .55, t) - .14 * sstep(.62, 1, t), az = az0 + s * dA * wp, [r, z, mr, mz, L0, psi] = pp.prof(s, tf),
+      /* V2: a petal's top is ROUND (its width falls away over the last third, so no corner is left to roll into a shard), the tip
+         rolls back less toward the sides, and the side roll eases off toward the tip: the two rolls never stack at a corner */
+      const pt = (s, t) => { const tf = t * (1 - tipR * s * s - .04 * Math.exp(-((s / .16) ** 2)) * sstep(.6, 1, t)), wp = (.45 + .55 * sstep(0, .55, t)) * Math.sqrt(1 - .78 * sstep(.5, 1, t) ** 2), az = az0 + s * dA * wp, [r, z, mr, mz, L0, psi] = pp.prof(s, tf),
           ca = Math.cos(az), sa = Math.sin(az), n = [mz * ca, mz * sa, -mr], m = [mr * ca, mr * sa, mz], e = [-sa, ca, 0], L = L0 * (1 - tipR * s * s);
-        const u = Math.max(0, t - t0) * L, rr = (1 - t0) * L / Math.max(.05, curl), th = u / rr,   // the tip rolls back over radius rr
-          W = Math.max(.01, r * dA * wp), s0 = pp.s0 || .6, w = Math.max(0, Math.abs(s) - s0) * W, sAng = side * sstep(.15, .9, t), r2 = (1 - s0) * W / Math.max(.05, sAng), th2 = w / r2, sg = Math.sign(s);
+        const u = Math.max(0, t - t0) * L, rr = (1 - t0) * L / Math.max(.05, curl) * (1 + 1.4 * s * s), th = u / rr,   // the tip rolls back over radius rr (wider toward the sides)
+          W = Math.max(.01, r * dA * wp), s0 = pp.s0 || .6, w = Math.max(0, Math.abs(s) - s0) * W, sAng = side * sstep(.15, .9, t) * (1 - .6 * sstep(.62, 1, t)), r2 = (1 - s0) * W / Math.max(.05, sAng), th2 = w / r2, sg = Math.sign(s);
         const dm = rr * Math.sin(th) - u, dn = rr * (1 - Math.cos(th)) + r2 * (1 - Math.cos(th2)) + wav * Math.sin(3.1 * s + k * 1.7) * t - (pp.cup || 0) * s * s * sstep(.1, .6, t), de = sg * (r2 * Math.sin(th2) - w);
         const x = r * ca, y = r * sa, X = x + m[0] * dm + n[0] * dn + e[0] * de, Y = y + m[1] * dm + n[1] * dn + e[1] * de, Z = z + m[2] * dm + n[2] * dn;
         const ex = pp.open ? sstep(pp.ra + .05 * R, pp.ra + .4 * R, r) : sstep(pp.zCov - .3 * R, pp.zCov + .04 * R, z) * lerp(.3, 1, sstep(.35, 1.35, psi)), ao = (.4 + .6 * ex) * (.72 + .28 * sstep(0, .2 * R, Z));   // shade: under the petals outside it, at the face
@@ -472,10 +481,14 @@ export function mountBagStudio(canvas, opts) { /* typed as MountBagStudio in ./t
         P.push(at[0] + x, at[1] + y, at[2] + z + zOf(at[0] + x, at[1] + y)); U.push(x, y); C.push(.3, .3, .3); }
       for (let j = 0; j < 5; j++) for (let i = 0; i < 32; i++) { const A = o + j * 32 + i, B = o + j * 32 + (i + 1) % 32, Cc = A + 32, Dd = B + 32; I.push(A, B, Cc, B, Dd, Cc); } }
     return { P, I, U, C }; }
-  /* B4: a satin leaf tucked under a rose: pointed, folded down its vein, arched, its tip dipping to the bag */
-  function leafGeo(L, Wd, ang, at, zOf, z0) { const P = [], I = [], U = [], C = [], NU = 15, NV = 19, ca = Math.cos(ang), sa = Math.sin(ang);
-    for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) { const s = -1 + 2 * i / (NU - 1), t = j / (NV - 1), hw = Wd * Math.max(.04, Math.pow(Math.sin(PI * Math.pow(t * .985 + .01, .75)), .8)), x = L * t, y = s * hw,
-        z = z0 + L * (.09 * Math.sin(PI * t * .85) - .025 * t * t) + .28 * hw * Math.abs(s) * (1 - .4 * s * s) + L * .012 * Math.sin(5 * t + s), X = at[0] + x * ca - y * sa, Y = at[1] + x * sa + y * ca, ao = .62 + .38 * sstep(.15, .55, t);
+  /* B4: a satin leaf tucked under a rose: pointed, folded down its vein, arched, its tip dipping to the bag.
+     V2: it has veins (the midrib pressed in, side veins running out and up to the edge, each a shallow groove that holds a
+     little shade) and its edge curls gently, a little differently on each leaf, with a fine wave like a cut satin edge. */
+  function leafGeo(L, Wd, ang, at, zOf, z0, k = 0) { const P = [], I = [], U = [], C = [], NU = 23, NV = 29, ca = Math.cos(ang), sa = Math.sin(ang), cu = .2 + .12 * Math.sin(k * 2.3 + 1);
+    for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) { const s = -1 + 2 * i / (NU - 1), t = j / (NV - 1), as = Math.abs(s), hw = Wd * Math.max(.04, Math.pow(Math.sin(PI * Math.pow(t * .985 + .01, .75)), .8)) * (1 - .05 * Math.pow(Math.abs(Math.sin(t * PI * 8 + k)), 3) * sstep(.12, .3, t) * sstep(.75, 1, as)), x = L * t, y = s * hw;
+        const vq = t * 5.2 - as * 1.25 + .15 * k, vein = Math.exp(-(((vq - Math.round(vq)) / .07) ** 2)) * sstep(.08, .25, as) * (1 - sstep(.82, .98, as)) * sstep(.08, .2, t) * (1 - sstep(.9, 1, t)), rib = Math.exp(-((s / .07) ** 2)) * (1 - sstep(.85, 1, t));
+        const z = z0 + L * (.09 * Math.sin(PI * t * .85) - .025 * t * t) + .28 * hw * as * (1 - .4 * s * s) + L * .012 * Math.sin(5 * t + s) - hw * (.05 * rib + .035 * vein) + cu * hw * sstep(.62, 1, as) ** 2 * (.65 + .35 * Math.sin(t * 9 + k * 1.7)) * sstep(.05, .3, t),
+          X = at[0] + x * ca - y * sa, Y = at[1] + x * sa + y * ca, ao = (.62 + .38 * sstep(.15, .55, t)) * (1 - .2 * vein - .22 * rib);
       P.push(X, Y, at[2] + z + zOf(X, Y)); U.push(x, y); C.push(ao * .93, ao * .95, ao * .9); }
     for (let j = 0; j < NV - 1; j++) for (let i = 0; i < NU - 1; i++) { const A = j * NU + i, B = A + 1, Cc = A + NU, Dd = Cc + 1; I.push(A, B, Cc, B, Dd, Cc); }
     return { P, I, U, C }; }
@@ -490,7 +503,7 @@ export function mountBagStudio(canvas, opts) { /* typed as MountBagStudio in ./t
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I); g.computeVertexNormals(); g.computeTangents(); return g; }   // smooth tangents, so the satin's narrow sheen runs smooth across the facets
   /* B3: the fabric flowers' cloth: satin (its sheen along each petal), with the light that comes through a thin petal: the rims and the
      undersides glow a little warmer instead of going dark */
-  function petalMat(hex) { const m = clothMat('satin', hex, THREE.DoubleSide, 1.06, true), base = m.onBeforeCompile; m.map = null; m.bumpMap = null; m.bumpScale = 0; m.roughness = .3;
+  function petalMat(hex) { const m = clothMat('satin', hex, THREE.DoubleSide, 1.06, true), base = m.onBeforeCompile; m.map = null; m.bumpMap = null; m.bumpScale = 0; m.roughness = .36; m.userData.band = [.3, 12];   // V2: a broad, soft band: a narrow one drew thin bright crescents along every rolled rim
     m.onBeforeCompile = function (sh, r) { base.call(this, sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
     { float pv = clamp( dot( normal, normalize( vViewPosition ) ), 0., 1. ); vec3 kd = normalize( ( viewMatrix * vec4( ${KEY_DIR.x.toFixed(3)}, ${KEY_DIR.y.toFixed(3)}, ${KEY_DIR.z.toFixed(3)}, 0. ) ).xyz );
       float through = max( 0., -dot( normal, kd ) ); reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3( 1., .93, .9 ) * ( .08 + .14 * pow( 1. - pv, 2. ) + .22 * through ) * vColor.r;
@@ -659,20 +672,23 @@ export function mountBagStudio(canvas, opts) { /* typed as MountBagStudio in ./t
       /* the handle of the top-handle bag: a firm, stitched arch in the bag's own cloth, on two rings at the back of the top */
       if (D.shape === 'tophandle') { const rx = w * .27, ry = Math.max(6, h * .55), hz = flap ? -(eZ[mIdx[mIdx.length >> 1]] + .1) : 0, y0 = h + (slot === 'kiss' ? .75 : .45), se = a => { const c = Math.cos(a), s2 = Math.sin(a); return [Math.sign(c) * Math.abs(c) ** (2 / 3) * rx, y0 + Math.abs(s2) ** (2 / 3) * ry]; }, arc = (r2, zz) => Array.from({ length: 41 }, (_, i) => { const a = PI - i / 40 * PI, p = se(a); return [p[0], p[1], zz]; });   // B3: a little squarer than a half circle, as such handles are: the hand has a level top to hold
         handleArc = arc(1, hz); trimPart(tubeAlong(handleArc, 1.3, .8, { raw: true, B: [0, 0, 1] })); handleTop = [0, y0 + ry, hz];
-        for (const sz of [-1, 1]) stitches(Array.from({ length: 41 }, (_, i) => { const a = PI - i / 40 * PI, p = se(a), q = se(a - .01), r = se(a + .01), tx = q[0] - r[0], ty = q[1] - r[1], l = Math.hypot(tx, ty) || 1; return [p[0] - ty / l * .43, p[1] + tx / l * .43, hz + sz * .42]; }).slice(2, -2));
+        for (const sz of [-1, 1]) stitches(Array.from({ length: 41 }, (_, i) => { const a = PI - i / 40 * PI, p = se(a), q = se(a - .01), r = se(a + .01), tx = q[0] - r[0], ty = q[1] - r[1], l = Math.hypot(tx, ty) || 1; return [p[0] - ty / l * .385, p[1] + tx / l * .385, hz + sz * .42]; })   /* V2: on the handle's skin, not floating off it */.slice(2, -2));
         for (const sx of [-1, 1]) hw(HW.dring, sx * rx, y0 - .05, hz, 0, PI / 2, 0, 1.05); }
     } else {
       /* ── the soft, round shapes: cloth gathered by a cord ── */
       const yk = 1 - .03 * k;
-      if (D.shape === 'pouch') { vc = .7; const neck = lerp(.33, .8, open), gath = 1 - open * .62;   // a potli: a flat round base, a soft full sack that slumps a little, gathers that start at the cord and fade down the belly, and a ruffle above the cord that flares open
-        prof = (v, th) => { const t = clamp((v - vc) / (1 - vc), 0, 1), u = clamp((v - .24) / (vc - .24), 0, 1);
-          const base = v < .06 ? .72 * Math.sin(PI / 2 * v / .06) : v < .24 ? lerp(.72, 1.03, Math.sin(PI / 2 * (v - .06) / .18)) : v < vc ? neck + (1.03 - neck) * (1 + Math.cos(PI * Math.pow(u, 1.15))) / 2 : neck + (.55 - .2 * open) * (1 - (1 - t) ** 2.2);
-          const y = (v < .06 ? .02 * Math.pow(v / .06, 2) : v < vc ? .02 + (vc - .02) * (v - .06) / (vc - .06) : vc + (1 - vc) * t * (1 + .14 * t * Math.sin(5 * th + 2) + .07 * t * Math.sin(9 * th + 1))) * h * yk;
-          const ph = 7 * th + .8 * Math.sin(2 * th + 1) + .45 * Math.sin(5 * th + 2) + .6 * Math.sin(3 * th + 6 * v) * (1 - t), valley = Math.pow(1 - Math.abs(Math.sin(ph)), 1.4), irr = 1 + .35 * Math.sin(2 * th + .7) + .22 * Math.sin(3 * th + 4);
-          const ph2 = 5 * th + .7 * Math.sin(3 * th + 2) + .3 * Math.sin(7 * th), ruff = Math.pow(1 - Math.abs(Math.sin(ph2)), 1.2);
-          const amp = v < vc ? .34 * Math.pow(sstep(.3, vc, v), 1.9) * irr * gath : lerp(.34 * gath, .3, t);
-          const slump = .035 * k * Math.sin(2 * th + 1) * sstep(.08, .3, v) * (1 - sstep(.4, vc, v)) + .03 * Math.sin(th - .4) * sstep(.06, .2, v) * (1 - sstep(.3, .55, v));
-          return [R0 * base * (1 - (v < vc ? amp * valley : lerp(amp * valley, amp * ruff, sstep(0, .35, t))) + slump), y]; };
+      if (D.shape === 'pouch') { vc = .76; const neck = lerp(.3, .78, open), gath = 1 - open * .62;   // a potli: a flat round base, a soft full sack that slumps a little, gathers that start at the cord and fade down the belly, and a ruffle above the cord that flares open
+        /* V2: the weight settles: the base sits flat and the fullness is low; many fine gathers run from the cord well down the belly,
+           crossed by a few soft drape folds; the ruffle is shorter and its cloth flops outward and over at the edge, each lobe its own */
+        prof = (v, th) => { const t = clamp((v - vc) / (1 - vc), 0, 1), u = clamp((v - .2) / (vc - .2), 0, 1);
+          const base = v < .05 ? .8 * Math.sin(PI / 2 * v / .05) : v < .2 ? lerp(.8, 1.06, Math.sin(PI / 2 * (v - .05) / .15)) : v < vc ? neck + (1.06 - neck) * (1 + Math.cos(PI * Math.pow(u, 1.35))) / 2 : neck + (.5 - .18 * open) * (1 + .22 * Math.sin(3 * th + 1)) * Math.pow(Math.sin(PI / 2 * t), .85) + .1 * t * t * t * (1 + Math.sin(4 * th + 2));
+          const flop = Math.sin(1.95 * t) - .1 * t * t * (1 + Math.sin(4 * th + 2)), y = (v < .05 ? .015 * Math.pow(v / .05, 2) : v < vc ? .015 + (vc - .015) * (v - .05) / (vc - .05) : vc + (1 - vc) * flop * (1 + .12 * Math.sin(5 * th + 2) + .06 * Math.sin(9 * th + 1))) * h * yk;
+          const ph = 11 * th + .9 * Math.sin(2 * th + 1) + .5 * Math.sin(5 * th + 2) + .7 * Math.sin(3 * th + 5 * v) * (1 - t), valley = Math.pow(1 - Math.abs(Math.sin(ph)), 1.6), irr = 1 + .35 * Math.sin(2 * th + .7) + .22 * Math.sin(3 * th + 4);
+          const ph2 = 9 * th + .8 * Math.sin(3 * th + 2) + .4 * Math.sin(7 * th), ruff = Math.pow(1 - Math.abs(Math.sin(ph2)), 1.3);
+          const amp = v < vc ? (.3 * Math.pow(sstep(.1, vc, v), 1.5) + .06 * sstep(.25, .5, v)) * irr * gath : lerp(.3 * gath, .26, t);
+          const slump = .035 * k * Math.sin(2 * th + 1) * sstep(.08, .3, v) * (1 - sstep(.4, vc, v)) + .03 * Math.sin(th - .4) * sstep(.05, .18, v) * (1 - sstep(.28, .5, v)),
+            drape = .035 * Math.sin(3 * th + 2.2 + 2.5 * v) * sstep(.12, .4, v) * (1 - sstep(.5, vc, v)) * (.6 + .4 * Math.sin(5 * th));
+          return [R0 * base * (1 - (v < vc ? amp * valley : lerp(amp * valley, amp * ruff, sstep(0, .3, t))) + slump + drape), y]; };
         cordAt = [vc, R0 * neck * (1 - .1 * gath) + .1]; }
       else { const Rb = R0 * .84, draw = D.closure === 'drawstring', cinch = draw ? .22 * (1 - open * .85) : 0; vc = .84;   // a bucket: a round base, a body that opens upward, drawn in near the top when it has a cord
         prof = (v, th) => { const y = v * h * yk, base = v < .05 ? Rb * Math.sin(PI / 2 * v / .05) : lerp(Rb, R0, (v - .05) / .95), pinch = 1 - cinch * Math.exp(-(((v - vc) / .1) ** 2));
@@ -691,10 +707,17 @@ export function mountBagStudio(canvas, opts) { /* typed as MountBagStudio in ./t
         const cord = (pts, closed) => { const F = frames(pts.map(V3), closed), n = pts.length; for (const ph of [0, PI]) trimPart(tubeAlong(pts.map((p, i) => { const a = ph + i * .75, c = Math.cos(a) * .13, s = Math.sin(a) * .13; return [p[0] + F.B[i].x * c + F.N[i].x * s, p[1] + F.B[i].y * c + F.N[i].y * s, p[2] + F.B[i].z * c + F.N[i].z * s]; }), .27, .27, { raw: true, closed, M: 5 })); };
         const ring = (yo, n = 150) => Array.from({ length: n }, (_, i) => { const a = i / n * TAU - PI / 2, r = rc + wv * Math.sin(nG / 2 * (a + PI / 2)); return [r * Math.cos(a), y + yo, r * Math.sin(a) * dz * 1.02]; });
         cord(ring(0), true); if (pouch) cord(ring(.5), true);
+        if (pouch) for (const dv of [-.035, .03]) { const rg = ringAt(vc + dv, .03, 120); stitches(rg.concat([rg[0]])); }   // V2: the casing the cord runs in, stitched above and below it
         if (!pouch) for (let i = 0; i < nG; i++) { const a = i / nG * TAU, p = surf(a, vc); hw(HW.grommet, p[0] * 1.01, p[1], p[2] * 1.01, 0, -a + PI / 2, 0); }
         for (const sx of [-1, 1]) { const zc = rc * dz + .25, zs = (xx, yy) => { const r = prof(clamp(yy / (h * yk), 0, 1), PI / 2 - sx * .25)[0]; return Math.max(zc, r * dz * Math.sqrt(Math.max(.2, 1 - (xx / Math.max(r, 1)) ** 2)) + .45); }, cp = [[sx * .5, y + (pouch ? .25 : 0)], [sx * (pouch ? 1.5 : 1.3), y - (pouch ? 1.1 : 1.4)], [sx * (pouch ? 2.9 : 2), y - (pouch ? h * .11 : 3)], [sx * (pouch ? 3.7 : 2.2), y - (pouch ? h * .17 : 5)]].map((q, i) => [q[0], q[1], Math.max(zs(q[0], q[1]), pouch && i > 1 ? zs(q[0], q[1] - (i - 1) * 1.3) : 0)]), end = cp[3], pts = curvePts(cp, 26, false).map(p => [p.x, p.y, p.z]); cord(pts, false);
-          if (pouch) { const tm = new THREE.Mesh(HW.tassel, M.trim); tm.position.set(end[0], end[1] - 2.4, end[2]); G.add(tm); hw(HW.button, end[0], end[1] + .12, end[2], PI, 0, 0, .8); } else hw(HW.aglet, end[0], end[1] + .1, end[2], PI, 0, 0); }
+          if (pouch) { tasselAt(end, sx); hw(HW.button, end[0], end[1] + .12, end[2], PI, 0, 0, .8); } else hw(HW.aglet, end[0], end[1] + .1, end[2], PI, 0, 0); }
         if (pouch) hw(HW.ball, 0, y + .25, rc * dz + .3, 0, 0, 0, [1.15, 1.5, 1]); } }
+    /* V2: a tassel is threads: a wrapped head, then a skirt of fine strands that fall and spread a little, each its own length */
+    function tasselAt(end, sx) { const acc = { P: [], N: [] }, n = 22, top = [end[0], end[1] - .35, end[2]];
+      bakeInto(acc, TASSEL_HEAD, mAt(top[0], top[1] - .45, top[2]));
+      for (let i = 0; i < n; i++) { const a = i / n * TAU + sx, rr = .2 + .05 * Math.sin(i * 7.1), L = 1.9 + .25 * Math.sin(i * 3.7 + sx), tilt = .1 + .05 * Math.sin(i * 5.3);
+        bakeInto(acc, TASSEL_STRAND, mAt(top[0] + Math.cos(a) * rr, top[1] - .85 - L / 2, top[2] + Math.sin(a) * rr, Math.sin(a) * tilt, 0, -Math.cos(a) * tilt, [1, L, 1])); }
+      G.add(new THREE.Mesh(keepG(bakedGeo(acc)), keepG(new THREE.MeshStandardMaterial({ color: shade(D.colour, .95), roughness: .48, envMapIntensity: .6 })))); }
     function trimLin(pts, key) { const part = mxXf(tubeAlong(pts.filter(Boolean), .16, .16, { raw: true, M: 5 }), (x, y, z) => off(key, x, y, z)); part.cm = true; groups[key].add(new THREE.Mesh(keepG(clothGeo(part)), M.lin2)); }
     const top0 = h, ya = Math.min(h * .8, (slot === 'kiss' ? (D.shape === 'frame' ? h * .7 : h - clamp(h * .22, 2.2, 3.4)) : h) - .9), xs = round ? prof(ya / h, 0)[0] : sideX(ya), xl = info.xl;
     /* ── the strap: a D-ring on a cloth tab each side, then a chain, a soft strap or a wrist loop, always drawn at its true length ── */
@@ -763,7 +786,7 @@ export function mountBagStudio(canvas, opts) { /* typed as MountBagStudio in ./t
       if (Q) G.quaternion.copy(Q); }
     /* ── details: lace placed on the cloth, initials embroidered, beads sewn in borders and a lattice, fabric flowers ── */
     const text = (D.mono ? (D.monoText || '') : (D.initials || '')).slice(0, D.mono ? 5 : 3), th = clamp(h * .26, 2.2, 3.4), tw = th * 2; let initBox = null, initOnFlap = false;
-    if (text) { const tipY = flapS ? flapS.tipY : top0; initOnFlap = !!flapS && D.initPos === 'flap'; const cy0 = th / 2 + Math.max(.9, h * .07), corner = D.initPos === 'corner' && !round && D.shape !== 'halfmoon' && D.shape !== 'frame', cx = corner ? sideX(cy0) * .93 - tw / 2 - .5 : 0, cy = round ? h * (D.shape === 'pouch' ? .27 : .4) : initOnFlap ? (flapS.style === 'point' ? top0 * (1 - sh.flap[1] * .4) : (top0 + tipY) / 2 - .3) : corner ? cy0 : Math.max(th / 2 + .6, Math.min(h * .45, tipY - th / 2 - .5));
+    if (text) { const tipY = flapS ? flapS.tipY : top0; initOnFlap = !!flapS && D.initPos === 'flap'; const cy0 = th / 2 + Math.max(.9, h * .07), corner = D.initPos === 'corner' && !round && D.shape !== 'halfmoon' && D.shape !== 'frame', cx = corner ? sideX(cy0) * .93 - tw / 2 - .5 : round && D.flowers ? -R0 * .36 : 0, /* V2: on a round bag with roses, the initials move left of them */ cy = round ? h * (D.shape === 'pouch' ? .27 : .4) : initOnFlap ? (flapS.style === 'point' ? top0 * (1 - sh.flap[1] * .4) : (top0 + tipY) / 2 - .3) : corner ? cy0 : Math.max(th / 2 + .6, Math.min(h * .45, tipY - th / 2 - .5));
       const tex = keepG(initialsTex(text, D.thread === 'metal' ? METALS[D.metal][1] : D.thread === 'white' ? '#fbfaf6' : '#' + shade(D.colour, new THREE.Color(D.colour).getHSL({}).l > .5 ? .62 : 1.5).getHexString(), D.mono)), mat = keepG(new THREE.MeshStandardMaterial({ map: tex, bumpMap: tex, bumpScale: .5, transparent: true, alphaTest: .05, roughness: .45, metalness: D.thread === 'metal' ? .4 : 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
       const g = initOnFlap ? flapS.geo : bodyMesh.geometry, par = initOnFlap ? flapS.G : bodyMesh.parent, of = initOnFlap ? flapS.hinge : [0, 0, 0], inb = (x, y) => Math.abs(x + of[0] - cx) < tw / 2 + 1.5 && Math.abs(y + of[1] - cy) < th / 2 + 1.5, og = overlayFrom(g, (x, y) => [(x + of[0] - cx) / tw + .5, (y + of[1] - cy) / th + .5], inb, .05);
       if (og) { keepG(og); const m = new THREE.Mesh(og, mat); m.renderOrder = 2; par.add(m); } info.initials = text; initBox = [cx, cy, tw / 2 + .5, th / 2 + .4]; }
@@ -777,13 +800,14 @@ export function mountBagStudio(canvas, opts) { /* typed as MountBagStudio in ./t
         mat = lm(placedLace(D.lace, w, h, edge, D.shape === 'box' || D.shape === 'envelope' || D.shape === 'wristlet' || D.shape === 'crossbody' || D.shape === 'tophandle' ? null : clip, [D.lace, D.shape, D.dim, 'b', D.closure, D.structure].join('|'))); og = overlayFrom(bodyMesh.geometry, (x, y) => [x / w + .5, y / h], null, .045); }
       else { mat = lm(laceTile(D.lace)); og = overlayFrom(bodyMesh.geometry, (x, y) => [x, y], null, .05); }
       if (og) { keepG(og); const m = new THREE.Mesh(og, mat); m.renderOrder = 1; par.add(m); } }
-    /* flowers: three satin roses with a few satin leaves tucked under them, low on the side away from the initials (B4: roseGeo) */
+    /* flowers: three satin roses with a few satin leaves tucked under them, low on the side away from the initials (B4: roseGeo).
+       V2: on a round bag they sit low on the right, clear of the cradling hand's fingers (up the left of its front) and the cord's ends */
     let flowerZone = null;
-    if (D.flowers) { const Rm = clamp(h * .16, 1.5, 2.3), fl = [], onF = !!flapS, bx = onF ? -flapS.xf * .52 : round ? -R0 * .42 : -xl * .5, by = onF ? Math.min(flapS.topY(bx) - Rm * 1.9, (flapS.edgeY(bx) + flapS.topY(bx)) / 2) : round ? h * .34 : Math.max(2.6, h * .3);
+    if (D.flowers) { const Rm = clamp(h * .16, 1.5, 2.3), fl = [], onF = !!flapS, bx = onF ? -flapS.xf * .52 : round ? R0 * .5 : -xl * .5, by = onF ? Math.min(flapS.topY(bx) - Rm * 1.9, (flapS.edgeY(bx) + flapS.topY(bx)) / 2) : round ? h * .32 : Math.max(2.6, h * .3);
       const zAt = (x, y) => round ? prof(clamp(y / h, 0, 1), 0)[0] * dz * Math.sqrt(Math.max(.05, 1 - (x / prof(clamp(y / h, 0, 1), 0)[0]) ** 2)) : ((faceP(x, y) || [0, 0, C])[2] + (onF ? flapS.lift : 0));
       const roses = [[0, 0, Rm, .2, [[3.75, 1], [2.75, .82]]], [Rm * 1.6, -Rm * .72, Rm * .7, 1.1, [[-.55, .85]]], [Rm * 1.02, Rm * 1.22, Rm * .6, 2.3, [[1.05, .8]]]];
       for (const [dx, dy, R, rot, leaves] of roses) { const x = bx + dx, y = by + dy, z0 = zAt(x, y), at = [x, y, z0 + .05], zOf = (u, v) => zAt(u, v) - z0;
-        for (const [a, s] of leaves) fl.push(leafGeo(R * 1.3 * s, R * .4 * s, a, [x + Math.cos(a) * R * .62, y + Math.sin(a) * R * .62, z0], zOf, .07));
+        for (const [a, s] of leaves) fl.push(leafGeo(R * 1.3 * s, R * .4 * s, a, [x + Math.cos(a) * R * .62, y + Math.sin(a) * R * .62, z0], zOf, .07, a * 3 + rot));
         fl.push(roseGeo(R, rot, at, zOf)); }
       const fm = new THREE.Mesh(keepG(flowerMesh(fl, (x, y, z) => off(onF ? 'flap' : 'G', x, y, z))), keepG(petalMat(D.colour))); (onF ? flapS.G : bodyMesh.parent).add(fm); flowerZone = [bx + Rm * .75, by + Rm * .2, Rm * 2.6]; }
     /* beads: a border that follows the edge, then a diamond lattice inside it. The spacing opens up rather than the pattern being cut short at the bead cap */
@@ -792,9 +816,9 @@ export function mountBagStudio(canvas, opts) { /* typed as MountBagStudio in ./t
       const clear = (x, y) => !(initBox && initOnFlap === !!flapS && Math.abs(x - initBox[0]) < initBox[2] && Math.abs(y - initBox[1]) < initBox[3]) && !(flowerZone && Math.hypot(x - flowerZone[0], y - flowerZone[1]) < flowerZone[2]) && !(flapS && D.closure === 'clasp' && Math.hypot(x - flapS.at[0], y - flapS.at[1]) < 1.7);
       const walk = (line, pt, alt) => { let acc = 0, q = 0; for (let i = 1; i < line.length; i++) { const a = line[i - 1], b = line[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]); while (acc <= L) { const x = lerp(a[0], b[0], acc / L), y = lerp(a[1], b[1], acc / L); pt(x, y, alt && (q++ & 1) ? .55 : 1); acc += pitch * (alt ? .8 : 1); } acc -= L; } };
       let lattice, border = [];
-      if (round) { const S = beadSurf, add = (thv, v, s) => { const p = S.surf(thv, v), n = S.surfN(thv, v); border.push({ p: V3(p).addScaledVector(n, liftB * s), n, s }); };
+      if (round) { const S = beadSurf, front = p => !(p[2] > 0 && !clear(p[0], p[1])), add = (thv, v, s) => { const p = S.surf(thv, v), n = S.surfN(thv, v); if (!front(p)) return; border.push({ p: V3(p).addScaledVector(n, liftB * s), n, s }); };
         for (const v of [.1, vc - .1]) { const r = prof(v, 0)[0], n = Math.round(TAU * r * (1 + dz) / 2 / pitch); for (let i = 0; i < n; i++) add(i / n * TAU, v, kind === 'pearls' && i & 1 ? .55 : 1); }
-        lattice = sp => { const out = [], v0 = .17, v1 = vc - .17, rows = Math.max(1, Math.round((v1 - v0) * h / (sp * .866))), n = Math.max(6, Math.round(PI * w * (1 + dz) / 2 / sp)); for (let j = 0; j <= rows; j++) { const v = lerp(v0, v1, rows ? j / rows : 0); for (let i = 0; i < n; i++) { const t = (i + (j & 1 ? .5 : 0)) / n * TAU, p = S.surf(t, v), nn = S.surfN(t, v); out.push({ p: V3(p).addScaledVector(nn, liftB), n: nn, s: 1 }); } } return out; }; }
+        lattice = sp => { const out = [], v0 = .17, v1 = vc - .17, rows = Math.max(1, Math.round((v1 - v0) * h / (sp * .866))), n = Math.max(6, Math.round(PI * w * (1 + dz) / 2 / sp)); for (let j = 0; j <= rows; j++) { const v = lerp(v0, v1, rows ? j / rows : 0); for (let i = 0; i < n; i++) { const t = (i + (j & 1 ? .5 : 0)) / n * TAU, p = S.surf(t, v), nn = S.surfN(t, v); if (front(p)) out.push({ p: V3(p).addScaledVector(nn, liftB), n: nn, s: 1 }); } } return out; }; }
       else { const F = flapS, lf = F ? F.lift : 0, add = (list, x, y, s) => { if (!clear(x, y)) return; const p = faceP(x, y, lf + liftB * s); if (!p) return; list.push({ p: V3(p), n: faceN(x, y), s }); }, m = .85;
         if (F) { const xi = F.xf - m, line = []; for (let q = 0; q <= 8; q++) { const y = lerp(F.topY(-xi), F.edgeY(-xi) + m, q / 8); if (y >= F.edgeY(-xi) + m) line.push([-xi, y]); } for (let q = 0; q <= 80; q++) { const x = lerp(-xi, xi, q / 80); line.push([x, Math.min(F.edgeY(x) + m, F.topY(x))]); } for (let q = 0; q <= 8; q++) { const y = lerp(F.edgeY(xi) + m, F.topY(xi), q / 8); line.push([xi, y]); }
           walk(line, (x, y, s) => add(border, x, y, s), kind === 'pearls');
@@ -860,7 +884,7 @@ export function mountBagStudio(canvas, opts) { /* typed as MountBagStudio in ./t
     if (mode === 'stand') { built.box.min.y = FLOOR; built.box.max.z = Math.max(built.box.max.z, BRAND.mesh.position.z + BRAND.Dd * BRAND.mesh.scale.x / 2); }
     dirty = true; }
   function frame(anim) { const b = built.box, ct = b.getCenter(new THREE.Vector3()), r = b.getSize(new THREE.Vector3()).length() / 2;
-    let az = UI.view === 'copies' ? .3 : UI.view === 'hand' && built.infos && built.infos[0] && built.infos[0].thumbSide ? -.32 : .5,   // B4: a handle held is seen from the thumb's side, so the thumb shows
+    let az = UI.view === 'copies' ? .3 : UI.view === 'hand' && built.infos && built.infos[0] && built.infos[0].thumbSide ? -.6 : .5,   // B4: a handle held is seen from the thumb's side, so the thumb shows (V2: further round, so all of it does)
       el = UI.view === 'copies' ? .42 : UI.view === 'hand' ? .1 : .24; if (UI.open) el = Math.max(el, .62);
     if (UI.cam === 'front') { az = 0; el = .1; } else if (UI.cam === 'side') { az = PI / 2; el = .1; } else if (UI.cam === 'back') { az = PI - .35; el = .2; }
     const dir = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)), half = camera.fov * PI / 360, lim = Math.min(half, Math.atan(Math.tan(half) * camera.aspect)), dist = r / Math.sin(lim) * .98, to = ct.clone().addScaledVector(dir, dist);

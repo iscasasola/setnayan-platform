@@ -205,6 +205,32 @@ export const SHOE_SIZE_CHART: Readonly<Record<ShoeLine, readonly ShoeSizeRow[]>>
 
 export const SHOE_NOTES_MAX = 600;
 
+/**
+ * 👯 ENTOURAGE PAIRS (v2, specs SHOE_MAKER_PLAN_2026-12-12 §4.2, owner 12 Dec: yes): one design, a pair per person, each
+ * with its own name, size and width. A pair's role is on the design's own line (a women's design is copied for the
+ * maid of honour and bridesmaids; a men's one for the best man and groomsmen; a children's one for flower girls and
+ * ring bearers). Feet are personal, so each pair has its own size (an estimate the shoemaker confirms at the fitting).
+ */
+export type ShoePairRole = 'maid_of_honour' | 'matron_of_honour' | 'bridesmaid' | 'mother' | 'best_man' | 'best_woman' | 'groomsman' | 'father' | 'flower_girl' | 'ring_bearer' | 'other';
+export const SHOE_PAIR_ROLES: readonly (Pick<ShoePairRole> & { lines: readonly ShoeLine[] })[] = [
+  { id: 'maid_of_honour', label: 'Maid of honour', lines: ['women'] },
+  { id: 'matron_of_honour', label: 'Matron of honour', lines: ['women'] },
+  { id: 'bridesmaid', label: 'Bridesmaid', lines: ['women'] },
+  { id: 'mother', label: 'Mother', lines: ['women'] },
+  { id: 'best_man', label: 'Best man', lines: ['men'] },
+  // the best woman stands where the best man stands (owner 2026-09-30): her pair may be from either line
+  { id: 'best_woman', label: 'Best woman', lines: ['women', 'men'] },
+  { id: 'groomsman', label: 'Groomsman', lines: ['men'] },
+  { id: 'father', label: 'Father', lines: ['men'] },
+  { id: 'flower_girl', label: 'Flower girl', lines: ['kids'] },
+  { id: 'ring_bearer', label: 'Ring bearer', lines: ['kids'] },
+  { id: 'other', label: 'Other', lines: ['women', 'men', 'kids'] },
+];
+/** The most extra pairs one design can carry (the catalog's cap; a shop sets its own, up to this). */
+export const SHOE_PAIRS_MAX = 24;
+export type ShoePair = { role: ShoePairRole; name: string; size: string | null; width: ShoeWidth };
+export const shoePairRolesFor = (line: ShoeLine) => SHOE_PAIR_ROLES.filter((r) => r.lines.includes(line));
+
 export type ShoeConfig = {
   wearer: ShoeWearer;
   type: ShoeType;
@@ -228,6 +254,8 @@ export type ShoeConfig = {
    * Changing the colour, material, embellishment or lace afterwards clears it. Older designs read as null.
    */
   matched: string | null;
+  /** v2 · Entourage pairs: the same design for more people, each with a name and their own size. Older designs: none. */
+  pairs: ShoePair[];
 };
 
 export const shoeTypeOf = (id: ShoeType): ShoeTypeDef => SHOE_TYPES.find((t) => t.id === id) ?? SHOE_TYPES[0]!;
@@ -253,6 +281,11 @@ export function fitShoeConfig(c: ShoeConfig): ShoeConfig {
     size: shoeSizeRowOf(type.line, c.size) ? c.size : null,
     lace: shoeTakesLace(c) ? (c.lace ?? 'none') : 'none',
     matched: c.matched ?? null,
+    pairs: (c.pairs ?? []).slice(0, SHOE_PAIRS_MAX).map((p) => ({
+      ...p,
+      role: shoePairRolesFor(type.line).some((r) => r.id === p.role) ? p.role : shoePairRolesFor(type.line)[0]!.id,
+      size: shoeSizeRowOf(type.line, p.size) ? p.size : null,
+    })),
   };
 }
 
@@ -277,6 +310,7 @@ export function startingShoeConfig(wearer: ShoeWearer = 'bride'): ShoeConfig {
     notes: '',
     lace: 'none',
     matched: null,
+    pairs: [],
   });
 }
 
@@ -318,6 +352,21 @@ export function sanitizeShoeConfig(input: unknown): { ok: true; config: ShoeConf
   const m = r.matched ?? null;
   if (m !== null && typeof m !== 'string') return no('This shoe design could not be read.');
   const matched = m === null ? null : m.replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, SHOE_MATCHED_MAX) || null;
+  // v2 · entourage pairs: absent on a design sent before them.
+  const rawPairs = r.pairs ?? [];
+  if (!Array.isArray(rawPairs)) return no('This shoe design could not be read.');
+  if (rawPairs.length > SHOE_PAIRS_MAX) return no(`A design can carry up to ${SHOE_PAIRS_MAX} entourage pairs.`);
+  const pairs: ShoePair[] = [];
+  for (const raw of rawPairs) {
+    const p = (raw ?? {}) as Record<string, unknown>;
+    if (!has(SHOE_PAIR_ROLES, p.role) || !shoePairRolesFor(type.line).some((x) => x.id === p.role)) return no(`Pick who each entourage pair is for: a role that wears ${type.label.toLowerCase()}.`);
+    const pairName = typeof p.name === 'string' ? cleanShoeLabel(p.name) : '';
+    if (!pairName) return no('Give each entourage pair a name, so the shoemaker knows whose it is.');
+    const ps = p.size ?? null;
+    if (ps !== null && (typeof ps !== 'string' || !shoeSizeRowOf(type.line, ps))) return no(`${pairName}’s size is not on this chart. Pick a size, or leave it for the shoemaker to measure.`);
+    if (!has(SHOE_WIDTHS, p.width)) return no(`Pick a width for ${pairName}.`);
+    pairs.push({ role: p.role, name: pairName, size: ps as string | null, width: p.width });
+  }
   return {
     ok: true,
     config: {
@@ -336,6 +385,7 @@ export function sanitizeShoeConfig(input: unknown): { ok: true; config: ShoeConf
       notes: r.notes.trim(),
       lace,
       matched,
+      pairs,
     },
   };
 }

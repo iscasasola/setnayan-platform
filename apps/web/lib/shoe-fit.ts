@@ -16,8 +16,8 @@
  *
  * Every `sanitize*` REFUSES, never repairs. Pure: no React, no database.
  */
-import { SHOE_HEELS, shoeSizeRowOf, shoeTypeOf, type ShoeConfig, type ShoeHeel, type ShoeWidth } from '@/lib/shoe-config';
-import { embellishmentLabel, materialLabel } from '@/lib/shoe-maker';
+import { SHOE_HEELS, shoeSizeRowOf, shoeTypeOf, type ShoeConfig, type ShoeHeel, type ShoePair, type ShoeWidth } from '@/lib/shoe-config';
+import { embellishmentLabel, materialLabel, shoePairCount } from '@/lib/shoe-maker';
 import type { ShoeShopOptions } from '@/lib/shoe-shop';
 
 export const SHOE_FEET_VERSION = 1;
@@ -77,6 +77,17 @@ export function shoeFeetFromSize(c: ShoeConfig, conditions: readonly ShoeFootCon
   const length = Number(row.cm);
   const foot = (): ShoeFoot => ({ lengthCm: length, widthCm: Math.round(length * WIDTH_SHARE[c.width] * 10) / 10, ballCm: null, instepCm: null });
   return { v: SHOE_FEET_VERSION, left: foot(), right: foot(), conditions: [...conditions], source: 'estimated' };
+}
+
+/**
+ * 👯 An entourage pair's feet, from its own size and width: an ESTIMATE (length = the chart row's foot length; width
+ * from the width pick). Null when no size is picked — the shoemaker measures at the fitting.
+ */
+export function shoePairFeetEstimate(c: ShoeConfig, p: ShoePair): { lengthCm: number; widthCm: number } | null {
+  const row = shoeSizeRowOf(shoeTypeOf(c.type).line, p.size);
+  if (!row) return null;
+  const length = Number(row.cm);
+  return { lengthCm: length, widthCm: Math.round(length * WIDTH_SHARE[p.width] * 10) / 10 };
 }
 
 const isFootKey = (k: string): k is ShoeFootKey => SHOE_FOOT_MEASURES.some((m) => m.key === k);
@@ -222,6 +233,10 @@ export function shoeFitWarnings(c: ShoeConfig, client: ShoeFeet | null, fit: Sho
   const row = shoeSizeRowOf(shoeTypeOf(c.type).line, c.size);
   const measured = Math.max(lenL ?? 0, lenR ?? 0);
   if (row && measured > 0 && Math.abs(Number(row.cm) - measured) > 0.7) out.push({ id: 'size_mismatch', words: `The size they picked (${row.cm} cm on the guide) is not their measured length. Build to the measurement.`, blocks: false });
+  // 👯 Entourage pairs ADVISE only: the three that block are the client's own feet (the rule stands).
+  const unsized = c.pairs.filter((p) => !shoeSizeRowOf(shoeTypeOf(c.type).line, p.size));
+  if (unsized.length) out.push({ id: 'pairs_no_size', words: `No size yet for ${unsized.map((p) => p.name).join(', ')}. Measure ${unsized.length === 1 ? 'that pair' : 'those pairs'} at the fitting.`, blocks: false });
+  if (c.pairs.length > unsized.length) out.push({ id: 'pairs_estimates', words: 'Entourage pairs are sized from the chart (est.). Measure each person before you cut.', blocks: false });
   return out;
 }
 
@@ -237,11 +252,14 @@ export type ShoeQuotePrefill = { offerCentavos: number; note: string; lines: { l
  */
 export function shoeQuotePrefill(c: ShoeConfig, options: ShoeShopOptions | null, note: string): ShoeQuotePrefill {
   const p = options?.prices;
+  // 👯 Each entourage pair is the same design: every price counts once per pair, and a line says how many.
+  const n = shoePairCount(c);
+  const times = n > 1 ? ` × ${n} pairs` : '';
   const base = p?.type[c.type] ?? 0;
   const lines: ShoeQuotePrefill['lines'] = [];
   const mat = p?.material[c.material] ?? 0;
-  if (mat > 0) lines.push({ label: `${materialLabel(c.material)} upper`, centavos: mat });
+  if (mat > 0) lines.push({ label: `${materialLabel(c.material)} upper${times}`, centavos: mat * n });
   const emb = c.embellishment !== 'none' ? (p?.embellishment[c.embellishment] ?? 0) : 0;
-  if (emb > 0) lines.push({ label: embellishmentLabel(c.embellishment), centavos: emb });
-  return { offerCentavos: base + mat + emb, note, lines };
+  if (emb > 0) lines.push({ label: `${embellishmentLabel(c.embellishment)}${times}`, centavos: emb * n });
+  return { offerCentavos: (base + mat + emb) * n, note, lines };
 }

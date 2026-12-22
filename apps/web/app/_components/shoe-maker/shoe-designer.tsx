@@ -26,7 +26,8 @@
  */
 import { useId, useMemo, useRef, useState } from 'react';
 import { RiseScreen, useRiseClose } from '@/app/_components/rise/rise-screen';
-import { AlertCircle, ArrowLeft, ArrowRight, Check, RotateCcw, Send, X } from 'lucide-react';
+import { AlertCircle, ArrowLeft, ArrowRight, Check, Plus, RotateCcw, Send, Trash2, X } from 'lucide-react';
+import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { ActionButton } from '@/components/action-button';
 import { formatCount } from '@/lib/format-number';
 import {
@@ -36,6 +37,7 @@ import {
   SHOE_LACES,
   SHOE_MATERIALS,
   SHOE_NOTES_MAX,
+  SHOE_PAIRS_MAX,
   SHOE_SIZE_CHART,
   SHOE_SIZE_SYSTEMS,
   SHOE_SOLES,
@@ -46,13 +48,14 @@ import {
   fitShoeConfig,
   sanitizeShoeConfig,
   shoeFigureSpec,
+  shoePairRolesFor,
   shoeTakesLace,
   shoeTypeOf,
   shoeTypesFor,
   startingShoeConfig,
   type ShoeConfig,
 } from '@/lib/shoe-config';
-import { SHOE_MATCH_GOWN, SHOE_SIZE_GUIDE_LINE, shoeDesignRows, shoeDesignTitle } from '@/lib/shoe-maker';
+import { SHOE_MATCH_GOWN, SHOE_SIZE_GUIDE_LINE, shoeDesignRows, shoeDesignTitle, shoePairCount } from '@/lib/shoe-maker';
 import { SHOE_MATCH_KEYS, applyShoeGownMatch, type ShoeGownMatch } from '@/lib/shoe-gown';
 import { fitShoeConfigTo, shoeTypesOffered, shoeWearersOffered, type ShoeOffer } from '@/lib/shoe-shop';
 import { emptyShoeFeet, sanitizeShoeFeet, shoeFeetFromSize, shoeFeetMeasured, type ShoeFeet } from '@/lib/shoe-fit';
@@ -62,9 +65,8 @@ import { MakerCornerMark } from '@/app/_components/plan3d/kit/maker-brand';
 import { ShoeFigure } from './shoe-figure';
 import css from './shoe-designer.module.css';
 
-type Step = 'who' | 'shape' | 'look' | 'size' | 'notes';
-const STEPS: readonly Step[] = ['who', 'shape', 'look', 'size', 'notes'];
-const STEP_NAME: Record<Step, string> = { who: 'For', shape: 'Shape', look: 'Look', size: 'Size', notes: 'Notes' };
+type Step = 'who' | 'shape' | 'look' | 'size' | 'pairs' | 'notes';
+const STEP_NAME: Record<Step, string> = { who: 'For', shape: 'Shape', look: 'Look', size: 'Size', pairs: 'Entourage', notes: 'Notes' };
 
 export type ShoeSendResult = { ok: true } | { ok: false; message: string };
 type SendState = { s: 'idle' } | { s: 'sending' } | { s: 'sent' } | { s: 'failed'; message: string };
@@ -137,6 +139,9 @@ function Designer({ shopName, onClose, send, start = null, moodColours = [], pre
     if (state.s !== 'sending') setState({ s: 'idle' });
   };
 
+  // 👯 Entourage pairs (v2): a step only when the shop makes more than one pair on a design (the catalog's cap without a shop).
+  const pairsMax = offer ? offer.pairsMax : SHOE_PAIRS_MAX + 1;
+  const STEPS: readonly Step[] = pairsMax > 1 ? ['who', 'shape', 'look', 'size', 'pairs', 'notes'] : ['who', 'shape', 'look', 'size', 'notes'];
   const type = shoeTypeOf(config.type);
   const spec = useMemo(() => shoeFigureSpec(config), [config]);
   const rows = useMemo(() => shoeDesignRows(config), [config]);
@@ -382,6 +387,49 @@ function Designer({ shopName, onClose, send, start = null, moodColours = [], pre
                 </>
               ) : null}
 
+              {step === 'pairs' && pairsMax > 1 ? (
+                <Sec title="Pairs for your entourage" hint={`the same design, up to ${pairsMax} pairs in all`}>
+                  <p className={base.note}>Each pair is your design with its own name and size. The shoemaker measures each person at the fitting.</p>
+                  {config.pairs.map((p, i) => {
+                    const setPair = (over: Partial<typeof p>) => patch({ pairs: config.pairs.map((x, k) => (k === i ? { ...x, ...over } : x)) });
+                    return (
+                      <div key={i} className={base.tier} data-shoe-pair={i}>
+                        <PickMenu label="For" value={p.role} options={shoePairRolesFor(type.line).map((r) => ({ key: r.id, label: r.label }))} onPick={(role) => setPair({ role: role as typeof p.role })} />
+                        <label className={base.box}>
+                          <input // field-ok: the pair's own name, so the shoemaker knows whose pair it is
+                            value={p.name}
+                            maxLength={40}
+                            aria-label={`Name for pair ${i + 2}`}
+                            placeholder="Name (needed)"
+                            onChange={(e) => setPair({ name: e.target.value.slice(0, 40) })}
+                          />
+                        </label>
+                        <PickMenu
+                          label="Size"
+                          value={p.size ?? ''}
+                          options={[{ key: '', label: 'Not sure: the shoemaker measures' }, ...chart.map((r) => ({ key: r.ref, label: `${config.sizeSystem.toUpperCase()} ${r[config.sizeSystem]} · ${r.cm} cm` }))]}
+                          onPick={(k) => setPair({ size: k || null })}
+                        />
+                        <PickMenu label="Width" value={p.width} options={SHOE_WIDTHS.map((w) => ({ key: w.id, label: w.label }))} onPick={(k) => setPair({ width: k as typeof p.width })} />
+                        <button type="button" className={base.iconBtn} aria-label={`Remove pair ${i + 2}`} onClick={() => patch({ pairs: config.pairs.filter((_, k) => k !== i) })}>
+                          <Trash2 aria-hidden className="h-4 w-4" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                  {shoePairCount(config) < pairsMax ? (
+                    <ActionButton
+                      tone="neutral"
+                      icon={Plus}
+                      label="Add a pair"
+                      onClick={() => patch({ pairs: [...config.pairs, { role: shoePairRolesFor(type.line)[type.line !== 'kids' && config.pairs.length ? 1 : 0]!.id, name: '', size: null, width: 'standard' }] })}
+                      data-shoe-add-pair=""
+                    />
+                  ) : null}
+                  <p className={base.note}>{SHOE_SIZE_GUIDE_LINE}</p>
+                </Sec>
+              ) : null}
+
               {step === 'notes' ? (
                 <>
                   <Sec title="Anything else the shoemaker should know?" hint="Optional">
@@ -425,7 +473,7 @@ function Designer({ shopName, onClose, send, start = null, moodColours = [], pre
               ) : (
                 <>
                   <div className={base.tot}>
-                    <small>Your pair</small>
+                    <small>{config.pairs.length ? `${shoePairCount(config)} pairs` : 'Your pair'}</small>
                     <b data-shoe-title="">{type.label}</b>
                     <small>{shopName} quotes the price</small>
                   </div>

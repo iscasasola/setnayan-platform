@@ -53,7 +53,7 @@ import {
   type RingSetting,
   type RingShape,
 } from '@/lib/ring-config';
-import { EAR_BACKS, EAR_STYLES, JEWEL_KINDS, earBacksFor, earStyleLabel, type EarBack, type EarStyle, type JewelKind, type JewelOffer } from '@/lib/jewel-config';
+import { EAR_BACKS, EAR_STYLES, JEWEL_KINDS, NECK_CHAINS, NECK_CLASPS, earBacksFor, earStyleLabel, type EarBack, type EarStyle, type JewelKind, type JewelOffer, type NeckChain, type NeckClasp } from '@/lib/jewel-config';
 
 /**
  * The jewellery kinds — the shops the Ring Maker is for (owner 2026-12-01, specs DECISION_LOG "WHICH SUPPLIER SERVICES
@@ -130,6 +130,12 @@ export type RingShopOptions = {
   pieces?: JewelKind[];
   /** Earrings: the styles made, each with the jeweller's own labour for making a pair, and the backs offered. */
   earrings?: { styles: { id: EarStyle; labourCentavos: RingPrice }[]; backs: EarBack[] };
+  /**
+   * Necklaces (V2 step 2): the chains made, each with the jeweller's labour for making the chain (its metal is priced
+   * by weight like a ring's); the clasps, each with its own price; and pendants — null = no pendants, else the labour
+   * for the pendant's bail and finishing (its stone and setting are priced from the lists the rings use).
+   */
+  necklaces?: { chains: { id: NeckChain; labourCentavos: RingPrice }[]; clasps: { id: NeckClasp; centavos: RingPrice }[]; pendant: { labourCentavos: RingPrice } | null };
 };
 
 /** The pieces a library makes (a library saved before V2 makes rings only). */
@@ -154,6 +160,7 @@ export function ringShopTemplate(): RingShopOptions {
     houseRules: '',
     pieces: ['ring'],
     earrings: { styles: EAR_STYLES.map((s) => ({ id: s.id, labourCentavos: null })), backs: EAR_BACKS.map((b) => b.id) },
+    necklaces: { chains: NECK_CHAINS.map((c) => ({ id: c.id, labourCentavos: null })), clasps: NECK_CLASPS.map((c) => ({ id: c.id, centavos: null })), pendant: { labourCentavos: null } },
   };
 }
 
@@ -266,6 +273,25 @@ export function sanitizeRingShopOptions(input: unknown): { ok: true; options: Ri
     if (typeof backs === 'string') return no(backs);
     earrings = { styles, backs };
   }
+  let necklaces: RingShopOptions['necklaces'];
+  if (r.necklaces !== undefined) {
+    const n = (r.necklaces ?? {}) as Record<string, unknown>;
+    const chains = priced<NeckChain, 'labourCentavos'>('chain', n.chains, NECK_CHAINS, 'labourCentavos', 0);
+    if (typeof chains === 'string') return no(chains);
+    const clasps = priced<NeckClasp, 'centavos'>('clasp', n.clasps, NECK_CLASPS, 'centavos', 0);
+    if (typeof clasps === 'string') return no(clasps);
+    let pendant: { labourCentavos: RingPrice } | null = null;
+    if (n.pendant !== null) {
+      const pl = (n.pendant ?? {}) as Record<string, unknown>;
+      if (!isPrice(pl.labourCentavos)) return no('Your pendant price could not be read.');
+      pendant = { labourCentavos: pl.labourCentavos };
+    }
+    necklaces = { chains, clasps, pendant };
+  }
+  if (pieces?.includes('necklace')) {
+    if (!necklaces || necklaces.chains.length < 1) return no('Tick at least one chain you make.');
+    if (necklaces.clasps.length < 1) return no('Offer at least one clasp.');
+  }
   if (pieces?.includes('earrings')) {
     const ear = earrings;
     if (!ear || ear.styles.length < 1) return no('Tick at least one earring style you make.');
@@ -291,6 +317,7 @@ export function sanitizeRingShopOptions(input: unknown): { ok: true; options: Ri
       ...(r.floorLogo === false ? { floorLogo: false } : {}),
       ...(pieces ? { pieces } : {}),
       ...(earrings ? { earrings } : {}),
+      ...(necklaces ? { necklaces } : {}),
     },
   };
 }
@@ -313,7 +340,16 @@ export function ringOfferOf(o: RingShopOptions): RingOffer {
 export function jewelOfferOf(o: RingShopOptions): JewelOffer {
   const pieces = piecesOf(o);
   const ear = pieces.includes('earrings') ? o.earrings : undefined;
-  return { ...ringOfferOf(o), pieces, earStyles: ear?.styles.map((s) => s.id) ?? [], earBacks: ear?.backs ?? [] };
+  const neck = pieces.includes('necklace') ? o.necklaces : undefined;
+  return {
+    ...ringOfferOf(o),
+    pieces,
+    earStyles: ear?.styles.map((s) => s.id) ?? [],
+    earBacks: ear?.backs ?? [],
+    neckChains: neck?.chains.map((c) => c.id) ?? [],
+    neckClasps: neck?.clasps.map((c) => c.id) ?? [],
+    pendants: !!neck?.pendant,
+  };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

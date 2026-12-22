@@ -748,14 +748,53 @@ function earring(E, acc, c) { const head = metalMat(jHead(c), 'polished'), body 
   /* the stone's own small stones (a halo) are flushed into its own group, so they hang with it */
   const D = new THREE.Group(), dacc = { gem: [], sq: [], bead: new Map(), grain: new Map(), prong: new Map() }; D.position.z = -(c.drop - L / 2); E.add(D); const h = buildHead(D, dacc, main, 0, c.gem); flush(D, dacc, c.gem, head.color);
   return { at: new THREE.Vector3(0, h.yg, -(c.drop - L / 2)), r: Math.max(6, L * 1.4) }; }
+/* 💎 a necklace (V2 step 2) is laid flat on the studio floor, as a jeweller lays one out: the chain in a soft drop shape
+   at its true length, the clasp at the top, the pendant (the ring's own head and stone, face up) at the bottom. The
+   links are instanced (hundreds of links are one draw), so it stays quick on a phone. */
+function necklacePath(lenMm) { const P = (A, n = 240) => { const pts = []; for (let i = 0; i < n; i++) { const t = i / n * TAU, pinch = .8 + .2 * (1 + Math.cos(t)) / 2; pts.push(new THREE.Vector3(A * Math.sin(t) * pinch, 0, A * 1.08 * Math.cos(t))); } return pts; };
+  const per = pts => pts.reduce((a, p, i) => a + p.distanceTo(pts[(i + 1) % pts.length]), 0); const A = lenMm / per(P(1));
+  return new THREE.CatmullRomCurve3(P(A), true, 'centripetal'); }
+function necklace(G, acc, c) { const body = metalMat(jBody(c), c.finish), head = metalMat(jHead(c), 'polished'), w = c.width, curve = necklacePath(c.length * 10), L = curve.getLength(), y = w / 2;
+  const at = u => curve.getPointAt(((u % 1) + 1) % 1), tan = u => curve.getTangentAt(((u % 1) + 1) % 1);
+  /* where the chain leaves room for the clasp (at the top); it runs on through the pendant's bail */
+  const gapClasp = 7 / L, fixed = c.pendant && c.bail === 'fixed';
+  const skip = u => Math.min(u, 1 - u) < gapClasp;
+  if (c.chain === 'snake' || c.chain === 'rope') { const pts = curve.getSpacedPoints(Math.ceil(L / .6)).slice(0, -1);
+    const strand = (off, ph) => { const out = []; for (let i = 0; i < pts.length; i++) { const u = i / pts.length; if (skip(u)) continue; const p = pts[i], t = tan(u), n = new THREE.Vector3(-t.z, 0, t.x), a = ph + u * L / (w * 1.9) * TAU; out.push(p.clone().addScaledVector(n, Math.cos(a) * off).setY(y + Math.sin(a) * off)); } return out; };
+    const tube = (pts2, r) => { const segs = []; let run = [pts2[0]]; for (let i = 1; i < pts2.length; i++) { if (pts2[i].distanceTo(pts2[i - 1]) > 2) { segs.push(run); run = []; } run.push(pts2[i]); } segs.push(run);
+      for (const sg of segs) if (sg.length > 3) G.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(sg), sg.length * 2, r, c.chain === 'snake' ? 12 : 8, false), body)); };
+    if (c.chain === 'snake') tube(strand(0, 0), w / 2); else for (const ph of [0, PI * 2 / 3, PI * 4 / 3]) tube(strand(w * .24, ph), w * .27);
+  } else { const d = c.chain === 'box' ? w * .2 : c.chain === 'curb' ? w * .28 : w * .24, len = c.chain === 'box' ? w : w * 1.45, pitch = c.chain === 'box' ? w * .52 : len - 2 * d * (c.chain === 'curb' ? .7 : 1);
+    const geo = c.chain === 'box' ? new THREE.TorusGeometry(w / 2 - d / 2, d / 2, 4, 4) : new THREE.TorusGeometry(1, d / 2 / (len / 2 - d / 2) , 6, 18);
+    const n = Math.floor(L / pitch), mats = []; for (let i = 0; i < n; i++) { const u = (i + .5) / n; if (skip(u)) continue; const p = at(u), t = tan(u), yaw = Math.atan2(t.x, t.z);
+      const stand = c.chain === 'curb' ? .25 * (i % 2 ? 1 : -1) : i % 2 ? PI / 2 : 0, q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw - PI / 2, 0, 'YXZ')).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), PI / 2 + stand));
+      const sc = c.chain === 'box' ? _sc.set(1, 1, 1) : _sc.set(len / 2 - d / 2, (w / 2 - d / 2) * (c.chain === 'curb' ? 1.15 : 1), len / 2 - d / 2);
+      mats.push(new THREE.Matrix4().compose(_v.set(p.x, c.chain === 'curb' ? d / 2 + .02 : (i % 2 ? w / 2 : d / 2 + .02), p.z), c.chain === 'box' ? q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), PI / 4)) : q, sc).clone()); }
+    const im = new THREE.InstancedMesh(geo, body, mats.length); mats.forEach((m, i) => im.setMatrixAt(i, m)); im.instanceMatrix.needsUpdate = true; G.add(im); }
+  /* the clasp at the top, along the chain */
+  const top = at(0), tq = tan(0), ax = new THREE.Vector3(tq.x, 0, tq.z).normalize(), a0 = top.clone().addScaledVector(ax, -6), a1 = top.clone().addScaledVector(ax, 6);
+  if (c.clasp === 'box') { const m = new THREE.Mesh(new THREE.BoxGeometry(Math.max(3, w * 2.4), Math.max(2, w * 1.6), 7), head); m.position.copy(top).setY(Math.max(1, w * .8)); m.rotation.y = Math.atan2(ax.x, ax.z); G.add(m); }
+  else { const r = c.clasp === 'spring' ? 2.6 : 2.2, ring = new THREE.Mesh(new THREE.TorusGeometry(r, .45, 8, 28), head); ring.position.copy(a0.clone().lerp(top, .55)).setY(.5); ring.rotation.x = PI / 2; ring.scale.set(c.clasp === 'lobster' ? .75 : 1, 1, 1); ring.rotation.z = -Math.atan2(ax.z, ax.x); G.add(ring); if (c.clasp === 'lobster') ball(G, ring.position.clone().addScaledVector(ax, -r).setY(.8), .9, head, .7); }
+  const ring2 = new THREE.Mesh(new THREE.TorusGeometry(1.4, .4, 8, 20), head); ring2.position.copy(a1.clone().lerp(top, .4)).setY(.45); ring2.rotation.x = PI / 2; G.add(ring2);
+  if (!c.pendant) { const b = at(.5); return { at: new THREE.Vector3(b.x, y, b.z), r: Math.max(8, w * 8) }; }
+  /* the pendant: the ring's own head, face up, hanging from its bail at the lowest point (nearest the camera) */
+  const p = jPiece(c, c.shape, c.stone, c.setting, c.prongs), { L: sL } = stoneDims(p), b = at(.5), halo = c.setting === 'halo' ? 1.8 : .5, D = new THREE.Group(), dacc = { gem: [], sq: [], bead: new Map(), grain: new Map(), prong: new Map() };
+  const loopR = Math.max(1.6, w * .9), zc = b.z - loopR - .6 - sL / 2 - halo;
+  if (fixed) { const lp = new THREE.Mesh(new THREE.TorusGeometry(loopR, .45, 8, 24), head); lp.position.set(b.x, loopR * .7, b.z - .2); lp.rotation.y = PI / 2; G.add(lp); }
+  else { const lp = new THREE.Mesh(new THREE.TorusGeometry(loopR + w * .3, .55, 8, 24), head); lp.position.set(b.x, .6, b.z - loopR * .3); lp.rotation.x = PI / 2; lp.scale.set(.7, 1, 1); G.add(lp); }
+  rod(G, new THREE.Vector3(b.x, .5, b.z - loopR - .2), new THREE.Vector3(b.x, .5, zc + sL / 2 + halo * .6), .45, .45, head);
+  D.position.set(b.x, 0, zc); G.add(D); const h = buildHead(D, dacc, p, 0, c.gem); flush(D, dacc, c.gem, head.color);
+  return { at: new THREE.Vector3(b.x, h.yg, zc), r: Math.max(7, sL * 1.5) }; }
 function buildJewel() { disposeTree(root); disposeTree(handG); built.infos = {}; const c = S, G = new THREE.Group(), acc = () => ({ gem: [], sq: [], bead: new Map(), grain: new Map(), prong: new Map() });
   let focus = null;
   if (c.kind === 'earrings') { const span = c.style === 'hoop' ? c.hoop : stoneDims(jPiece(c, c.shape, c.stone, c.setting, c.prongs)).W + (c.setting === 'halo' ? 4 : 1.6), dx = span / 2 + Math.max(4, span * .3);
     for (const sx of [-1, 1]) { const E = new THREE.Group(), a = acc(), f = earring(E, a, c); flush(E, a, c.gem, metalMat(jHead(c), 'polished').color); E.rotation.x = -PI / 2; E.position.x = sx * dx; G.add(E); if (sx < 0) focus = f && { at: new THREE.Vector3(-dx + f.at.x, f.at.z, -f.at.y), r: f.r }; } }
+  if (c.kind === 'necklace') { const a = acc(); focus = necklace(G, a, c); flush(G, a, c.gem, metalMat(jHead(c), 'polished').color); }
   root.add(G); built.focus = focus;
   built.box.setFromObject(root); if (built.box.isEmpty()) built.box.set(new THREE.Vector3(-10, -10, -3), new THREE.Vector3(10, 10, 3));
-  const sz = built.box.getSize(new THREE.Vector3()), ct = built.box.getCenter(new THREE.Vector3()), fy = built.box.min.y - 3, bb = built.box.clone(); bb.min.y = fy;
-  floorG.visible = true; BRAND.mesh.material.opacity = MAKER_FLOOR_PRINT.opacity; floorG.position.y = fy; shadow.position.set(ct.x, 0, ct.z); reflG.visible = false; bakeFloor(bb, fy); controls.maxPolarAngle = PI * .55;
+  /* a flat-laid necklace rests on the floor; a pair of earrings stands just above it */
+  const flat = c.kind === 'necklace', sz = built.box.getSize(new THREE.Vector3()), ct = built.box.getCenter(new THREE.Vector3()), fy = built.box.min.y - (flat ? .05 : 3), bb = built.box.clone(); bb.min.y = fy;
+  floorG.visible = true; BRAND.mesh.material.opacity = MAKER_FLOOR_PRINT.opacity; floorG.position.y = fy; shadow.position.set(ct.x, 0, ct.z); reflG.visible = false; bakeFloor(bb, fy); controls.maxPolarAngle = flat ? PI * .47 : PI * .55;
   if (UI.view === 'side') { BRAND.mesh.quaternion.copy(BRAND.qSide); BRAND.mesh.position.set(built.box.max.x + 5 + BRAND.Dd / 2, .02, ct.z); } else { BRAND.mesh.quaternion.copy(BRAND.qFront); BRAND.mesh.position.set(ct.x, .02, built.box.min.z - 5 - BRAND.Dd / 2); }
   const rad = sz.length() / 2; if (Math.abs(rad - built.rad) / built.rad > .12) { built.rad = rad; frame(false); } built.rad0 = rad; dirty = true; }
 
@@ -765,7 +804,7 @@ const VIEW = { front: [0, .93, -.37], side: [.93, .3, -.22], hand: [-.1, .9, -.4
 const JVIEW = { front: [0, .3, -.95], side: [.9, .26, -.35], close: [.22, .26, -.94] };
 const PR0 = Math.min(window.devicePixelRatio || 1, PRCAP); let curPR = PR0, slow = 0, lastDraw = 0; const setPR = v => { if (v === curPR) return; curPR = v; renderer.setPixelRatio(v); renderer.setSize(stage.clientWidth, stage.clientHeight, false); };
 let stillBusy = false, lastMove = 0, wasMoving = false, camAnim = null, dirty = true, lastAct = performance.now(), lastT = 0, frames = 0;
-function frame(anim = true, v = UI.cam || UI.view) { const jewel = !ringSet(); if (jewel && !JVIEW[v]) v = 'front'; const dir = new THREE.Vector3(...(jewel ? JVIEW : VIEW)[v]).normalize(), ct = built.box.getCenter(new THREE.Vector3()), sz = built.box.getSize(new THREE.Vector3()); let rad = sz.length() / 2, tgt = ct.clone(); if (v === 'front' || v === 'side') { const bx = built.box.clone(); if (v === 'side') bx.max.x += 5 + BRAND.Dd; else bx.min.z -= 5 + BRAND.Dd; bx.getCenter(tgt); tgt.y = ct.y; rad = bx.getSize(new THREE.Vector3()).length() / 2 * .88; }
+function frame(anim = true, v = UI.cam || UI.view) { const jewel = !ringSet(), stand = jewel && S.kind !== 'necklace'; if (jewel && !JVIEW[v]) v = 'front'; const dir = new THREE.Vector3(...(stand ? JVIEW : VIEW)[v]).normalize(), ct = built.box.getCenter(new THREE.Vector3()), sz = built.box.getSize(new THREE.Vector3()); let rad = sz.length() / 2, tgt = ct.clone(); if (v === 'front' || v === 'side') { const bx = built.box.clone(); if (v === 'side') bx.max.x += 5 + BRAND.Dd; else bx.min.z -= 5 + BRAND.Dd; bx.getCenter(tgt); tgt.y = ct.y; rad = bx.getSize(new THREE.Vector3()).length() / 2 * .88; }
   const R = circOf(UI.who) / TAU; if (jewel && v === 'close' && built.focus) { rad = built.focus.r; tgt.copy(built.focus.at); } else if (v === 'hand') { rad = R * 7; tgt.set(-R * 1.2, R, R * 1.2); } if (v === 'inside') { rad *= .8; tgt.y -= R * .5; } if (v === 'close' && !jewel) { const h = built.infos[UI.who]?.head; rad = h ? Math.max(6, h.L * 1.1) : rad * .6; if (h) tgt.set(ct.x, h.yg, 0); }
   const asp = camera.aspect, half = camera.fov * D2R / 2, lim = Math.min(half, Math.atan(Math.tan(half) * asp)), dist = rad / Math.sin(lim) * (v === 'front' || v === 'side' ? 1.12 : 1), to = tgt.clone().addScaledVector(dir, dist);
   controls.minDistance = dist * .3; controls.maxDistance = dist * 2.2;

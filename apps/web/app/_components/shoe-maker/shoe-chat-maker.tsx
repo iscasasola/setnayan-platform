@@ -18,10 +18,17 @@ import { RiseScreen } from '@/app/_components/rise/rise-screen';
 import { ErrorState } from '@/app/_components/states/error-state';
 import { useToast } from '@/app/_components/toast/toast-provider';
 import { Sk } from '@/components/skeletons';
-import type { ShoeConfig } from '@/lib/shoe-config';
+import { sanitizeShoeConfig, type ShoeConfig } from '@/lib/shoe-config';
+import { MakerDraftLine, useMakerDraft } from '@/app/_components/maker-design-draft';
 import { ShoeDesigner } from './shoe-designer';
 import { shoeAction } from './shoe-call';
 import type { ShoeOpenRead } from './shoe-actions';
+
+/** A kept draft, through the server's own check (the designer then fits it to the shop's library), or null. */
+function shoeDraftOf(raw: unknown): ShoeConfig | null {
+  const checked = sanitizeShoeConfig(raw);
+  return checked.ok ? checked.config : null;
+}
 
 type ReadState = { s: 'loading' } | { s: 'failed'; message: string } | { s: 'ok'; data: ShoeOpenRead };
 
@@ -55,34 +62,43 @@ export function ShoeChatMaker({
   useEffect(() => {
     if (!seed) load();
   }, [load, seed]);
+  // 📝 The design in progress is kept on this device until Send (lib/maker-design-draft.ts); labs keep nothing.
+  const draft = useMakerDraft<ShoeConfig>({ maker: 'shoe', threadId, start, off: seed != null });
+  const restored = read.s === 'ok' ? draft.restore((raw) => shoeDraftOf(raw)) : null;
 
   if (read.s === 'ok') {
     return (
-      <ShoeDesigner
-        shopName={read.data.shopName}
-        logoUrl={read.data.logoUrl}
-        floorLogo={read.data.floorLogo !== false}
-        moodColours={read.data.mood}
-        offer={read.data.offer}
-        houseRules={read.data.houseRules}
-        keptFeet={read.data.keptFeet}
-        gown={read.data.gown}
-        onForgetFeet={async () => {
-          const r = await shoeAction({ op: 'forget' });
-          if (r.ok) toast.success('Your kept feet are forgotten');
-          return r.ok;
-        }}
-        start={start}
-        onClose={onClose}
-        send={async (config, { feet, keep }) => {
-          const r = await shoeAction({ op: 'send', threadId, config, feet, keep });
-          if (!r.ok) return { ok: false, message: r.message };
-          // The design went across; only keeping the feet on their record failed. Said, never hidden.
-          if (r.op === 'send' && r.keepFailed) toast.error('Sent. Your feet weren’t kept on your record; tick Keep again next time.');
-          onSent?.();
-          return { ok: true };
-        }}
-      />
+      <>
+        <MakerDraftLine show={draft.showLine && restored != null} onStartFresh={draft.startFresh} />
+        <ShoeDesigner
+          round={draft.round}
+          onDraft={draft.keep}
+          shopName={read.data.shopName}
+          logoUrl={read.data.logoUrl}
+          floorLogo={read.data.floorLogo !== false}
+          moodColours={read.data.mood}
+          offer={read.data.offer}
+          houseRules={read.data.houseRules}
+          keptFeet={read.data.keptFeet}
+          gown={read.data.gown}
+          onForgetFeet={async () => {
+            const r = await shoeAction({ op: 'forget' });
+            if (r.ok) toast.success('Your kept feet are forgotten');
+            return r.ok;
+          }}
+          start={restored ?? start}
+          onClose={onClose}
+          send={async (config, { feet, keep }) => {
+            const r = await shoeAction({ op: 'send', threadId, config, feet, keep });
+            if (!r.ok) return { ok: false, message: r.message };
+            // The design went across; only keeping the feet on their record failed. Said, never hidden.
+            if (r.op === 'send' && r.keepFailed) toast.error('Sent. Your feet weren’t kept on your record; tick Keep again next time.');
+            draft.clear();
+            onSent?.();
+            return { ok: true };
+          }}
+        />
+      </>
     );
   }
   const shopName = knownShop;

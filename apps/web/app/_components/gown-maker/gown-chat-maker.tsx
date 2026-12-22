@@ -21,8 +21,9 @@ import { RiseScreen } from '@/app/_components/rise/rise-screen';
 import { ErrorState } from '@/app/_components/states/error-state';
 import { Sk } from '@/components/skeletons';
 import { useToast } from '@/app/_components/toast/toast-provider';
-import { GOWN_STOCK_FABRICS, startingGownBody, startingGownConfig, type GownBody, type GownConfig } from '@/lib/gown-config';
-import { GownDesigner } from './gown-designer';
+import { GOWN_STOCK_FABRICS, sanitizeGownBody, sanitizeGownConfig, startingGownBody, startingGownConfig, type GownBody, type GownConfig, type GownOffer } from '@/lib/gown-config';
+import { MakerDraftLine, useMakerDraft } from '@/app/_components/maker-design-draft';
+import { GownDesigner, type GownDesignerState } from './gown-designer';
 import { gownAction } from './gown-call';
 import type { GownOpenRead } from './gown-actions';
 
@@ -51,6 +52,15 @@ function firstOpenHere(threadId: string): boolean {
 function seedConfig(config: unknown): GownConfig {
   const raw = config && typeof config === 'object' ? (config as Partial<GownConfig>) : {};
   return { ...startingGownConfig(), ...raw };
+}
+
+/** A kept draft (her design and her measurements), through the server's own checks against the shop's offer, or null. */
+function gownDraftOf(raw: unknown, offer: GownOffer): GownDesignerState | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as { config?: unknown; body?: unknown };
+  const config = sanitizeGownConfig(r.config, offer);
+  const body = sanitizeGownBody(r.body);
+  return config.ok && body.ok ? { config: config.config, body: body.body } : null;
 }
 
 export function GownChatMaker({
@@ -104,12 +114,16 @@ export function GownChatMaker({
 
   const shopName = read.s === 'ok' ? read.data.shopName : knownShop;
   const ready = read.s === 'ok' ? read.data : null;
+  // 📝 Her design in progress is kept on this device until Send (lib/maker-design-draft.ts); labs keep nothing.
+  const draft = useMakerDraft<GownDesignerState>({ maker: 'gown', threadId, start, off: seed != null });
+  const restored = ready ? draft.restore((raw) => gownDraftOf(raw, ready.offer)) : null;
   const startAt = useMemo(() => {
     if (!ready) return null;
+    if (restored) return { config: restored.config, body: restored.body, tab: 'design' as const };
     if (start?.kind === 'design') return { config: seedConfig(start.config), body: start.body ?? startingGownBody(), tab: start.body ? ('design' as const) : ('meas' as const) };
     const look = start?.kind === 'look' ? ready.looks.find((l) => l.id === start.lookId) : null;
     return { config: seedConfig(look?.config), body: startingGownBody(), tab: 'meas' as const };
-  }, [ready, start]);
+  }, [ready, start, restored]);
   // The Fabric step lists the types this shop works in, by their names (the stock list, then the registry's groups).
   const fabrics = useMemo(() => {
     if (!ready) return [];
@@ -153,7 +167,10 @@ export function GownChatMaker({
         </div>
       ) : startAt ? (
         <div className="relative min-h-0 flex-1" data-gown-chat-maker="">
+          <MakerDraftLine show={draft.showLine && restored != null} onStartFresh={draft.startFresh} />
           <GownDesigner
+            key={draft.round}
+            onChange={draft.keep}
             contained
             onUndo={setUndo}
             shopChip={{ name: read.data.shopName, logoUrl: read.data.logoUrl }}
@@ -176,6 +193,7 @@ export function GownChatMaker({
               shopName: read.data.shopName,
               anon: seedAnon,
               onSent: () => {
+                draft.clear();
                 toast.success(`Sent to ${read.data.shopName}`);
                 onSent?.();
                 onClose();

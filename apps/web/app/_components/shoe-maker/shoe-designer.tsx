@@ -109,6 +109,10 @@ export type ShoeDesignerProps = {
   preview?: boolean;
   /** The shop's own logo for the corner mark (signed by the server); null = the Setnayan line alone. */
   logoUrl?: string | null;
+  /** 📝 Every change of the design, kept as the draft until Send (app/_components/maker-design-draft.tsx). */
+  onDraft?: (c: ShoeConfig) => void;
+  /** 📝 Start fresh bumps this: the designer opens again from its own start. */
+  round?: number;
   /** The shop's "Logo on the floor" switch (`makerFloorLogoOn`): off = no floor print; the corner mark stays. */
   floorLogo?: boolean;
   /** What this shop makes (its library's lists): every list shows only these. Without it, the whole catalog. */
@@ -133,17 +137,21 @@ export function ShoeDesigner(props: ShoeDesignerProps) {
         else props.onClose();
       }}
     >
-      <Designer {...props} onFinished={(config) => (done.current = config)} />
+      <Designer key={props.round ?? 0} {...props} onFinished={(config) => (done.current = config)} />
     </RiseScreen>
   );
 }
 
-function Designer({ shopName, onClose, send, start = null, moodColours = [], preview = false, logoUrl = null, floorLogo = true, offer = null, houseRules = '', keptFeet = null, onForgetFeet, gown = null, onFinished }: ShoeDesignerProps & { onFinished: (config: ShoeConfig) => void }) {
+function Designer({ shopName, onClose, send, start = null, moodColours = [], preview = false, logoUrl = null, floorLogo = true, onDraft, offer = null, houseRules = '', keptFeet = null, onForgetFeet, gown = null, onFinished }: ShoeDesignerProps & { onFinished: (config: ShoeConfig) => void }) {
   const close = useRiseClose() ?? onClose;
   const figureId = useId().replace(/[^a-zA-Z0-9]/g, '');
   // The shop's library snaps every pick to what it makes; without one, the type's own rules alone.
   const fit = (c: ShoeConfig) => (offer ? fitShoeConfigTo(c, offer) : fitShoeConfig(c));
   const [config, setConfig] = useState<ShoeConfig>(() => fit(start ?? startingShoeConfig()));
+  // 📝 Every change is kept as the draft (the first is the design it opened with).
+  useEffect(() => {
+    onDraft?.(config);
+  }, [config, onDraft]);
   const [step, setStep] = useState<Step>('who');
   const [state, setState] = useState<SendState>({ s: 'idle' });
   const [problem, setProblem] = useState<string | null>(null);

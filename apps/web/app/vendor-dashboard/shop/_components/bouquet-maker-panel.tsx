@@ -26,6 +26,7 @@ import { BOUQUET_COPIES_HARD_MAX, BQ_ACCENTS, BQ_FLOWERS, BQ_FOCAL, BQ_GREENS, B
 import type { BouquetPrice, BouquetPriced, BouquetShopOptions } from '@/lib/bouquet-maker';
 import { bouquetAction } from '@/app/_components/bouquet-maker/bouquet-call';
 import { makerFloorLogoOn } from '@/lib/maker-brand';
+import { formatCount } from '@/lib/format-number';
 
 /** Said when the Bouquet Maker is not on sale — no Toolkit door yet. */
 export const BOUQUET_NOT_ON_SALE_WORDS = 'The Bouquet Maker isn’t on sale yet';
@@ -219,7 +220,7 @@ function BouquetMakerEditor({ start, saved, preview }: { start: BouquetShopOptio
                       name={`${F.n}: colours you get`}
                       value={null}
                       picked={row.cols}
-                      buttonText={row.cols.length === F.pal.length ? 'Every colour' : `${row.cols.length} of ${F.pal.length}`}
+                      buttonText={row.cols.length === F.pal.length ? 'Every colour' : `${formatCount(row.cols.length)} of ${formatCount(F.pal.length)}`}
                       options={F.pal.map((k) => ({
                         key: k,
                         label: BQ_PAL[k]![1],

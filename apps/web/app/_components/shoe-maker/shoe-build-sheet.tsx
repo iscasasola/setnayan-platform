@@ -24,7 +24,7 @@ import { isTouch, printInPlace } from '@/app/vendor-dashboard/clients/[eventId]/
 import { GOWN_PAPER_OPTIONS, type GownPaper } from '@/lib/gown-pattern/words';
 import type { GownPatternBook } from '@/lib/gown-pattern/export';
 import type { ShoeConfig } from '@/lib/shoe-config';
-import { SHOE_FIT_NOTES_MAX, SHOE_FOOT_MEASURES, SHOE_LAST_MAX, SHOE_SIDES, emptyShoeFit, shoeFitWarnings, type ShoeFeet, type ShoeFit, type ShoeFootKey, type ShoeSide } from '@/lib/shoe-fit';
+import { SHOE_FIT_NOTES_MAX, SHOE_FOOT_MEASURES, SHOE_LAST_MAX, SHOE_SIDES, emptyShoeFit, shoeFeetAreEstimate, shoeFitWarnings, type ShoeFeet, type ShoeFit, type ShoeFootKey, type ShoeSide } from '@/lib/shoe-fit';
 import { shoeCmOf } from './shoe-feet-step';
 import { shoeAction } from './shoe-call';
 
@@ -136,7 +136,7 @@ export function ShoeBuildSheet({
                   key={`${s.id}-${m.key}`}
                   name={`${s.label} ${m.label.toLowerCase()}`}
                   value={shown(fit[s.id][m.key])}
-                  empty={clientFeet?.[s.id][m.key] != null ? `Theirs: ${clientFeet[s.id][m.key]}${clientFeet.source === 'estimated' ? ' est.' : ''}` : 'Not measured'}
+                  empty={clientFeet?.[s.id][m.key] != null ? `Theirs: ${clientFeet[s.id][m.key]}${shoeFeetAreEstimate(clientFeet) ? ' est.' : ''}` : 'Not measured'}
                   inputMode="text"
                   onKeep={(v) => setCm(s.id, m.key, v)}
                   note="cm"

@@ -210,17 +210,17 @@ function Designer({ shopName, onClose, send, start = null, moodColours = [], pre
       return close();
     }
     if (preview) return;
-    // The feet: measured ones as typed; nothing measured and a size picked → the size with estimates; conditions alone
-    // still go. Checked here for the sentence, and again on the server.
+    // The feet: measured ones as typed (traced ones stay marked traced, an estimate); nothing measured and a size picked
+    // → the size with estimates; conditions alone still go. Checked here for the sentence, and again on the server.
     const measured = shoeFeetMeasured(feet);
-    const out = measured ? { ...feet, source: 'measured' as const } : (shoeFeetFromSize(checked.config, feet.conditions) ?? (feet.conditions.length ? feet : null));
+    const out = measured ? { ...feet, source: feet.source === 'traced' ? ('traced' as const) : ('measured' as const) } : (shoeFeetFromSize(checked.config, feet.conditions) ?? (feet.conditions.length ? feet : null));
     if (out) {
       const f = sanitizeShoeFeet(out);
       if (!f.ok) return setProblem(f.problem);
     }
     setState({ s: 'sending' });
     try {
-      const r = await send(checked.config, { feet: out, keep: keep && measured });
+      const r = await send(checked.config, { feet: out, keep: keep && measured && out?.source === 'measured' });
       setState(r.ok ? { s: 'sent' } : { s: 'failed', message: r.message });
     } catch {
       setState({ s: 'failed', message: 'Your design didn’t go across. It is kept here. Send it again.' });

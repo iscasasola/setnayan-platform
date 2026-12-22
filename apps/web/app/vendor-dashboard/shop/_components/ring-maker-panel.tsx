@@ -146,7 +146,7 @@ function RingMakerEditor({ start, saved }: { start: RingShopOptions; saved: bool
 
       <section className="space-y-1" data-ring-group="pieces">
         <H>What you make</H>
-        <p className="text-sn-base text-ink/70">Couples design only the pieces you tick. Every piece uses your metals, stones, settings and finishes below.</p>
+        <p className="text-sn-base text-ink/70">Couples design only the pieces you tick. Each uses your metals, stones, settings and finishes.</p>
         <FormRows>
           {JEWEL_KINDS.map((k) => (
             <SwitchRow
@@ -203,7 +203,7 @@ function RingMakerEditor({ start, saved }: { start: RingShopOptions; saved: bool
       {pieces.includes('necklace') ? (
         <section className="space-y-1" data-ring-group="necklaces">
           <H>Necklaces</H>
-          <p className="text-sn-base text-ink/70">Your labour for making each chain. Its metal is priced by weight from your metals below; a pendant’s stone and setting from your lists.</p>
+          <p className="text-sn-base text-ink/70">Your labour for each chain. Metal is priced by weight; a pendant’s stone and setting from your lists.</p>
           <FormRows>
             {NECK_CHAINS.map((ch) => {
               const mine = neck.chains.find((x) => x.id === ch.id);

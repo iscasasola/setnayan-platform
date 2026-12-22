@@ -31,3 +31,16 @@ test('both jewellery designers put the chips and the mark straight on that stage
   }
   assert.match(read('app/_components/plan3d/kit/maker-brand.tsx'), /data-maker-brand-mark=/);
 });
+
+/**
+ * The bottom bar (same walkthrough): its title is the design's whole name ("Bridal tiara · white gold, polished"), set
+ * in the Cake Maker's 20 px total — three lines on a phone, a fifth of the screen. The jewellery bar's title is smaller
+ * and never more than two lines; the full name stays under the stage.
+ */
+test('the jewellery bar’s title is at most two lines, in both designers', () => {
+  const css = read('app/_components/ring-maker/ring-designer.module.css');
+  assert.match(css, /\.tot b \{[^}]*font-size: 17px;[^}]*-webkit-line-clamp: 2;[^}]*overflow: hidden;[^}]*\}/);
+  for (const f of ['app/_components/ring-maker/ring-designer.tsx', 'app/_components/ring-maker/jewel-designer.tsx']) {
+    assert.match(read(f), /<div className=\{`\$\{base\.tot\} \$\{css\.tot\}`\}>\s*<small>Your /, `${f}: the bar wears the clamp`);
+  }
+});

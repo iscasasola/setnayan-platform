@@ -187,3 +187,16 @@
   color: #3c342c;
   font-size: 13px;
 }
+
+/* The bottom bar's title is the design's whole name ("Bridal tiara · white gold, polished"), not the Cake Maker's short
+   total its 20 px was set for: on a phone it ran to three lines and the bar took a fifth of the screen. Smaller, and
+   never more than two lines (the full name is under the stage and in Check). Walkthrough 22 Dec 2026. */
+.tot b {
+  font-size: 17px;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}

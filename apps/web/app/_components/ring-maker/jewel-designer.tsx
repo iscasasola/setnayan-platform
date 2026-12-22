@@ -528,7 +528,7 @@ export function JewelBody({
               </div>
             ) : (
               <>
-                <div className={base.tot}>
+                <div className={`${base.tot} ${css.tot}`}>
                   <small>Your {noun}</small>
                   <b data-ring-title="">{name}</b>
                   <small>{shopName} prices it in the chat</small>

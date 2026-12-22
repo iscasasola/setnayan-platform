@@ -743,7 +743,7 @@ function RingBody({
               </div>
             ) : (
               <>
-                <div className={base.tot}>
+                <div className={`${base.tot} ${css.tot}`}>
                   <small>Your set</small>
                   <b data-ring-title="">{design.title}</b>
                   <small>{shopName} prices it in the chat</small>

@@ -67,7 +67,7 @@ import {
   type RingPresetKey,
   sanitizeRingConfig,
 } from '@/lib/ring-config';
-import { ringDesignOf, ringSizeWords, type RingSizeScale } from '@/lib/ring-maker';
+import { ringDesignOf, ringSizeWords, ringTileText, type RingSizeScale } from '@/lib/ring-maker';
 import { JEWEL_KINDS, isJewelConfig, jewelOfferFrom, kindOfDesign, type JewelConfig, type JewelKind, type JewelOffer, type OtherJewelKind } from '@/lib/jewel-config';
 import type { RingHandFits, RingLook } from '@/lib/ring-3d/types';
 import type { RingFigureHandle } from './ring-figure-3d';
@@ -112,10 +112,8 @@ export type RingDesignerProps = {
 
 /** The screen's name: "Design a ring" for a jeweller who makes rings only, else the pieces they make. */
 export function designerTitle(pieces: readonly JewelKind[]): string {
-  if (pieces.length === 1 && pieces[0] === 'earrings') return 'Design earrings';
-  if (pieces.length === 1 && pieces[0] === 'necklace') return 'Design a necklace';
-  if (pieces.length === 1 && pieces[0] === 'headpiece') return 'Design a headpiece';
-  return pieces.length > 1 ? 'Design jewellery' : 'Design a ring';
+  // 💎 The same words as the chat's ＋ tile (lib/ring-maker.ts `ringTileText`), so the tile and the screen agree.
+  return ringTileText(pieces).words.couple;
 }
 
 export function RingDesigner(props: RingDesignerProps) {

@@ -171,7 +171,7 @@ import { CHAT_READ_BROADCAST, countsAsUnreadFor, createReadDebouncer, latestRead
 import { markThreadRead } from '@/lib/chat-actions';
 import { isCoHostMessage, ownsBubble } from '@/lib/chat-bubble-owner';
 import { LIVE_LINE_REFRESH_MS, refreshesTheChat } from '@/lib/chat-live-refresh';
-import { answeredBookAsks, cakeDesignAt, formLineTitle, isCakeInvite, isGownDesign, isGownInvite, isGownLook, isRingDesign, isRingInvite, isBagDesign, isBagInvite, isShoeDesign, isShoeInvite, streamLineKind } from '@/lib/chat-card-lines';
+import { answeredBookAsks, cakeDesignAt, formLineTitle, isCakeInvite, isGownDesign, isGownInvite, isGownLook, isRingDesign, isRingInvite, isJewelInvite, isBagDesign, isBagInvite, isShoeDesign, isShoeInvite, streamLineKind } from '@/lib/chat-card-lines';
 import { AskChangeDoor, CakeDesignCard, CakeInviteCard, DealSheet, GownDesignCard, GownInviteCard, GownLookCard, RingDesignCard, RingInviteCard, BagDesignCard, BagInviteCard, ShoeDesignCard, ShoeInviteCard, DroppedOfferCard, FormAnswerCard, InquiryCard, StreamLineCard, ToolShareCard } from './chat/cards/lazy-cards';
 import { approvedToolShares, toolShareFromLine } from '@/lib/chat-tool-share';
 import { StayForm } from '@/app/_components/stay-form';
@@ -3377,6 +3377,7 @@ export function ChatMessageStream({
                     viewer={viewerRole === 'vendor' ? 'vendor' : 'couple'}
                     shopName={viewerRole === 'vendor' ? 'Your shop' : counterpartyLabel}
                     stamp={`${viewerRole === 'vendor' ? 'You' : counterpartyLabel} · ${formatChatTimestamp(m.created_at)}`}
+                    jewellery={isJewelInvite(m.body)}
                   />
                 </li>
               ) : null}

@@ -69,6 +69,7 @@ import {
   type HeadBase,
   type HeadMotif,
   type HeadWearer,
+  jewelKindLabel,
   type JewelKind,
   type JewelOffer,
   type NeckChain,
@@ -653,6 +654,13 @@ export const RING_DESIGN_HEAD = '💍 Ring design · ';
 export const JEWEL_DESIGN_HEAD = '💍 Jewellery design · ';
 /** The jeweller's invite — starts with `RING_INVITE_WORDS` (lib/chat-card-lines.ts, pinned by test). */
 export const RING_INVITE_BODY = '💍 Design your rings with us. The set, the stones, the metal and the fit, in 3D. We’ll quote from your design.';
+/**
+ * 💎 The invite of a jeweller who makes more than rings (V2) — starts with `JEWEL_INVITE_WORDS` (lib/chat-card-lines.ts,
+ * pinned by test). A rings-only shop keeps `RING_INVITE_BODY` word for word; invites already in chats read as before.
+ */
+export const JEWEL_INVITE_BODY = '💍 Design your jewellery with us. The pieces, the stones, the metal and the fit, in 3D. We’ll quote from your design.';
+/** The invite the shop's ＋ posts, by what it makes. */
+export const ringInviteBodyFor = (pieces: readonly JewelKind[]): string => (makesMoreThanRings(pieces) ? JEWEL_INVITE_BODY : RING_INVITE_BODY);
 export const RING_DESIGN_REF = 'Design ref: ';
 export const RING_DESIGN_PRICED_IN_CHAT = 'The jeweller prices this design in the chat.';
 export const RING_DESIGN_NOT_SENT = 'Your design didn’t go into the chat. It is kept here, so send it again.';
@@ -706,3 +714,38 @@ export const RING_CARD_WORDS = {
 
 export const RING_TILE_WORDS = { couple: 'Design a ring', vendor: 'Ask for a ring design' } as const;
 export const RING_TILE_LINES = { couple: 'The set, stones, metal · send it to the jeweller', vendor: 'They design it in your Ring Maker · it lands here' } as const;
+
+/**
+ * 💎 The chat's ＋ tiles follow what the shop makes (Jewellery Maker V2; owner 22 Dec 2026, "keep building the next
+ * versions of the makers"): a shop that makes rings only keeps "Design a ring" (the shipped words above, unchanged);
+ * a shop that makes one other piece names it; a shop that makes more than one piece says "Design jewellery". The
+ * maker's own screen title (`designerTitle`) is the same words.
+ */
+export const JEWEL_TILE_WORDS = { couple: 'Design jewellery', vendor: 'Ask for a jewellery design' } as const;
+
+export type RingTileText = { words: { couple: string; vendor: string }; lines: { couple: string; vendor: string } };
+
+const ONE_PIECE_TILE: Record<Exclude<JewelKind, 'ring'>, { couple: string; vendor: string; line: string }> = {
+  earrings: { couple: 'Design earrings', vendor: 'Ask for an earring design', line: 'The style, stones, metal · send it to the jeweller' },
+  necklace: { couple: 'Design a necklace', vendor: 'Ask for a necklace design', line: 'The chain, pendant, metal · send it to the jeweller' },
+  headpiece: { couple: 'Design a headpiece', vendor: 'Ask for a headpiece design', line: 'The base, motifs, pearls · send it to the jeweller' },
+};
+
+/** The ＋ tiles' words for a shop that makes `pieces` (a library saved before V2 makes rings only). */
+export function ringTileText(pieces: readonly JewelKind[]): RingTileText {
+  const made = pieces.length ? pieces : (['ring'] as const);
+  if (made.length === 1 && made[0] === 'ring') return { words: { ...RING_TILE_WORDS }, lines: { ...RING_TILE_LINES } };
+  if (made.length === 1) {
+    const one = ONE_PIECE_TILE[made[0] as Exclude<JewelKind, 'ring'>];
+    return { words: { couple: one.couple, vendor: one.vendor }, lines: { couple: one.line, vendor: RING_TILE_LINES.vendor.replace('Ring Maker', 'Jewellery Maker') } };
+  }
+  const list = made.map((k) => jewelKindLabel(k).toLowerCase());
+  const named = `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`;
+  return {
+    words: { ...JEWEL_TILE_WORDS },
+    lines: { couple: `${named.charAt(0).toUpperCase()}${named.slice(1)} · send it to the jeweller`, vendor: 'They design it in your Jewellery Maker · it lands here' },
+  };
+}
+
+/** True when the shop makes more than rings: its invite asks for jewellery, not rings. */
+export const makesMoreThanRings = (pieces: readonly JewelKind[]): boolean => pieces.some((k) => k !== 'ring');

@@ -33,6 +33,7 @@ import { HERO_MONOGRAM_COLUMNS } from '@/lib/hero-monogram-columns';
 import { RING_CONFIG_REFUSAL_WORDS, type RingConfig } from '@/lib/ring-config';
 import { JEWEL_CONFIG_REFUSAL_WORDS, isJewelConfig, kindOfDesign, type JewelConfig, type JewelKind, type JewelOffer } from '@/lib/jewel-config';
 import { jewelQuoteOf, type JewelQuote } from '@/lib/jewel-maker';
+import { makerShopLogoForOpen } from '@/lib/maker-brand.server';
 import { JEWEL_SET_REFUSAL_WORDS, checkSetKinds, formatJewelSetBlock, jewelSetQuoteOf, jewelSetRefOf, setPartLabel, type JewelSetQuote } from '@/lib/jewel-set';
 import {
   JEWEL_DESIGN_HEAD,
@@ -319,8 +320,8 @@ export async function runRingAction(input: RingActionInput): Promise<RingActionR
     offer: jewelOfferOf(options.data),
     sizeScale: options.data.sizeScale,
     monogramText: ev ? resolveMonogram(ev).text || null : null,
-    // `logo_url` is not always a URL (an upload holds a storage key) — only a plain https URL is drawn; else the shop name.
-    logoUrl: shop?.logo_url && /^https:\/\//.test(shop.logo_url) ? shop.logo_url : null,
+    // The one maker rule (`makerShopLogoForOpen`): a pasted https URL, or an uploaded logo signed; else the shop name.
+    logoUrl: await makerShopLogoForOpen(shop?.logo_url),
     floorLogo: options.data.floorLogo !== false,
   };
 }

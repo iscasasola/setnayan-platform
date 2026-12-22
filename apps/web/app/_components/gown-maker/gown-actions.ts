@@ -112,13 +112,14 @@ import { buildVendorInviteUrl, coerceVendorCategory } from '@/lib/vendor-couple-
 import { gownCutContext, type GownCutContext } from '@/lib/gown-pattern/cutting-list';
 import type { GownSeamAllow } from '@/lib/gown-pattern/allowance';
 import type { GownPaper } from '@/lib/gown-pattern/export';
-import { makerFloorLogoOn, makerShopLogoUrl } from '@/lib/maker-brand';
+import { makerFloorLogoOn } from '@/lib/maker-brand';
+import { makerShopLogoForOpen } from '@/lib/maker-brand.server';
 
 export type GownOpenRead = {
   ok: true;
   op: 'open';
   shopName: string;
-  /** The shop's own logo (a plain https URL only, `makerShopLogoUrl`) for the floor print and the shop chip; null = none. */
+  /** The shop's own logo (`makerShopLogoForOpen`: a pasted https URL, or an upload signed) for the floor print and the shop chip; null = none. */
   logoUrl: string | null;
   /** The shop's switch for the floor print (absent in its options = on). */
   floorLogo: boolean;
@@ -557,7 +558,7 @@ export async function runGownAction(input: GownActionInput): Promise<GownActionR
     ok: true,
     op: 'open',
     shopName: ((shopRes.data as { business_name: string | null } | null)?.business_name ?? '').trim() || 'the shop',
-    logoUrl: makerShopLogoUrl((shopRes.data as { logo_url: string | null } | null)?.logo_url),
+    logoUrl: await makerShopLogoForOpen((shopRes.data as { logo_url: string | null } | null)?.logo_url),
     floorLogo: makerFloorLogoOn(options.data),
     offer: gownOfferOf(types.data.map((x) => x.id), fabrics.data, looks.data),
     // B15: the Fabric step's choices, grouped by type and only what suits each garment part (A wires the step).

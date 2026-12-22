@@ -8,6 +8,10 @@
  *   1. One rule for which logo a maker may draw: `vendor_profiles.logo_url` only when it is a plain https URL (the
  *      Ring Maker's rule) — an upload's storage key is never handed to the browser raw.
  *   2. The bag, cake and gown open reads carry it; each designer passes it into its 3D as `brand`.
+ *   2b. Maker walkthrough 1 (22 Dec 2026): the Shoe Maker signed an UPLOADED logo and showed it, the other four did not,
+ *      so a shop that uploaded its logo saw it in one maker only. All five open reads now go through ONE server rule,
+ *      `makerShopLogoForOpen` (lib/maker-brand.server.ts): a pasted https URL as it is, an `r2://` upload signed by the
+ *      public-bucket-only signer (never the raw key), anything else null.
  *   3. The bag engine draws it on the label sewn inside (`setLabelLogo`); none, or one that fails, keeps "SHOP LOGO".
  *   4. Pictures load CORS-safe (`crossOrigin = 'anonymous'`), and a shop logo that fails to load falls back to the
  *      Setnayan mark on the floor, never a bare floor.
@@ -29,12 +33,18 @@ test('1 · only a plain https URL is a logo a maker draws', () => {
     assert.equal(makerShopLogoUrl(bad), null, String(bad));
 });
 
-test('2 · the bag, cake and gown open reads carry the shop logo through the one rule', () => {
-  for (const f of ['app/_components/bag-maker/bag-actions.ts', 'app/_components/cake-maker/cake-actions.ts', 'app/_components/gown-maker/gown-actions.ts']) {
+test('2 · all five makers’ open reads carry the shop logo through the one rule', () => {
+  for (const f of ['app/_components/bag-maker/bag-actions.ts', 'app/_components/cake-maker/cake-actions.ts', 'app/_components/gown-maker/gown-actions.ts', 'app/_components/ring-maker/ring-actions.ts']) {
     const s = src(f);
     const open = s.slice(s.indexOf("if (op !== 'open')"));
     assert.match(open, /select\('business_name, logo_url'\)/, `${f} reads the logo`);
-    assert.match(open, /logoUrl: makerShopLogoUrl\(/, `${f} hands it through makerShopLogoUrl`);
+    assert.match(open, /logoUrl: await makerShopLogoForOpen\(/, `${f} hands it through makerShopLogoForOpen`);
+  }
+  const shoe = src('app/_components/shoe-maker/shoe-actions.ts');
+  assert.match(shoe, /const logoUrl = await makerShopLogoForOpen\(shop\?\.logo_url\);/, 'the Shoe Maker keeps its own logo rule');
+  for (const f of ['bag-maker/bag-actions.ts', 'cake-maker/cake-actions.ts', 'gown-maker/gown-actions.ts', 'ring-maker/ring-actions.ts', 'shoe-maker/shoe-actions.ts']) {
+    const s = src(`app/_components/${f}`);
+    assert.doesNotMatch(s, /displayLogoUrl\(|makerShopLogoUrl\(|logo_url\) \?/, `${f} draws the logo by a rule of its own`);
   }
   assert.match(src('app/_components/gown-maker/gown-actions.ts'), /floorLogo: makerFloorLogoOn\(options\.data\)/);
 });
@@ -63,4 +73,14 @@ test('5 · pictures load CORS-safe, and a failed shop logo falls back to the Set
   assert.match(kit, /im\.crossOrigin = 'anonymous'/);
   assert.match(kit, /im\.onerror = \(\) => live && setPic\(\{ img: null, failed: true \}\)/);
   assert.match(kit, /const useMark = brand\.floor && \(!brand\.logoUrl \|\| own\.failed\)/);
+});
+
+test('6 · the one server rule: a pasted https URL as it is, an upload signed by the public-only signer, else null', () => {
+  const rule = src('lib/maker-brand.server.ts');
+  assert.match(rule, /^import 'server-only';/);
+  assert.match(rule, /const plain = makerShopLogoUrl\(raw\);\s*if \(plain\) return plain;/);
+  assert.match(rule, /if \(typeof raw !== 'string' \|\| !raw\.trim\(\)\.startsWith\('r2:\/\/'\)\) return null;/, 'only an upload is signed');
+  assert.match(rule, /return makerShopLogoUrl\(await displayLogoUrl\(\{ logo_url: raw\.trim\(\) \}\)\.catch\(\(\) => null\)\);/, 'the signed URL is checked by the same rule, and a failed sign is null');
+  // `displayLogoUrl` signs through the public-bucket-only signer (lib/the-generic-signer-is-public-only.test.ts).
+  assert.match(src('lib/uploads.ts'), /export async function displayLogoUrl[\s\S]{0,200}displayUrlForStoredAsset\(/);
 });

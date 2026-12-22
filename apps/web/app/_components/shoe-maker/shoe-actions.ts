@@ -31,7 +31,7 @@ import { sendChatMessageCore } from '@/lib/chat-send';
 import { plusGateRefusal } from '@/lib/shop-plus-gate';
 import { shopPlusGate } from '@/lib/shop-plus-gate.server';
 import { readMoodCakeColours } from '@/lib/cake-maker.server';
-import { displayLogoUrl } from '@/lib/uploads';
+import { makerShopLogoForOpen } from '@/lib/maker-brand.server';
 import { canManageVendor, resolveVendorRoleForProfile } from '@/lib/vendor-role';
 import { sanitizeShoeConfig } from '@/lib/shoe-config';
 import { SHOE_DESIGN_NOT_SENT, SHOE_INVITE_BODY, formatShoeDesignBlock, shoeDesignOf, shoeDesignRefOf, shoeQuoteNote, type ShoeDesignRow } from '@/lib/shoe-maker';
@@ -333,8 +333,9 @@ export async function runShoeAction(input: ShoeActionInput): Promise<ShoeActionR
   }
   if (options.status !== 'ok' || allowed.status !== 'ok' || !allowed.data) return fail('This shop’s Shoe Maker isn’t on.');
   const shop = shopRes.data as { business_name: string | null; logo_url: string | null } | null;
-  // A stored logo is an `r2://` tag: signed here, never handed to the browser raw. A failed sign leaves the line alone.
-  const logoUrl = await displayLogoUrl({ logo_url: shop?.logo_url ?? null }).catch(() => null);
+  // The one maker rule (`makerShopLogoForOpen`): a pasted https URL, or an uploaded logo signed, never handed to the
+  // browser raw. A failed sign leaves the line alone.
+  const logoUrl = await makerShopLogoForOpen(shop?.logo_url);
   return {
     ok: true,
     op: 'open',

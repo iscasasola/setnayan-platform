@@ -16,17 +16,22 @@
  * again. It is never shown as sent.
  *
  * 🏷 The ONE maker branding (lib/maker-brand.ts, owner 2 Dec: *"including cake and shoe maker"*): the corner mark sits
- * bottom-left of the drawing — the shop's logo, or the Setnayan line. The shoe is a flat drawing, not a 3D stage, so it
- * has no floor to print on; the corner mark is its whole branding.
+ * bottom-left of the stage — the shop's logo, or the Setnayan line. The flat drawing has no floor; the 3D view (v2) lays
+ * the floor print in front of the pair, as every 3D maker does.
+ *
+ * 👟 v2 · "See it real" (plan §9.2: on the phone only, with an honest "too slow" message): the stage's 3D button loads
+ * the pair in 3D (`shoe-figure-3d.tsx`, next/dynamic, only when tapped), with its views, and See it real makes a finer
+ * still of it on this device. No WebGL → the drawing stays and says so; nothing is uploaded or made on a server.
  *
  * 🧵 In a chat, the shop's own library narrows every list (`offer`, lib/shoe-shop.ts): only the wearers, types,
  * materials and embellishments it makes, and its house rules before Send. The server checks the design again on Send.
  *
  * 💰 No price is shown or invented: the shop quotes a pair.
  */
-import { useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { RiseScreen, useRiseClose } from '@/app/_components/rise/rise-screen';
-import { AlertCircle, ArrowLeft, ArrowRight, Check, Plus, RotateCcw, Send, Trash2, X } from 'lucide-react';
+import { AlertCircle, ArrowLeft, ArrowRight, Box, Camera, Check, PenLine, Plus, RotateCcw, Send, Trash2, X } from 'lucide-react';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { ActionButton } from '@/components/action-button';
 import { formatCount } from '@/lib/format-number';
@@ -63,6 +68,19 @@ import { ShoeFeetStep, type ShoeKeptFeet } from './shoe-feet-step';
 import base from '../cake-maker/cake-designer.module.css';
 import { MakerCornerMark } from '@/app/_components/plan3d/kit/maker-brand';
 import { ShoeFigure } from './shoe-figure';
+import type { ShoeFigureHandle } from './shoe-figure-3d';
+import type { ShoeView } from '@/lib/shoe-3d/engine';
+
+/** 👟 v2 · the pair in 3D: loaded only when the person taps 3D, so three.js never rides the designer's first load. */
+const ShoeFigure3D = dynamic(() => import('./shoe-figure-3d'), { ssr: false, loading: () => null });
+const SHOE_VIEWS: readonly { key: ShoeView; label: string }[] = [
+  { key: 'pair', label: 'The pair' },
+  { key: 'side', label: 'Side' },
+  { key: 'front', label: 'Front' },
+  { key: 'back', label: 'Back' },
+  { key: 'top', label: 'Top' },
+];
+type Still = { at: 'making'; p: number } | { at: 'ready'; url: string; w: number; h: number } | { at: 'slow' } | { at: 'failed' };
 import css from './shoe-designer.module.css';
 
 type Step = 'who' | 'shape' | 'look' | 'size' | 'pairs' | 'notes';
@@ -130,6 +148,40 @@ function Designer({ shopName, onClose, send, start = null, moodColours = [], pre
   const [feet, setFeet] = useState<ShoeFeet>(emptyShoeFeet);
   const [keep, setKeep] = useState(false);
   const [kept, setKept] = useState<ShoeKeptFeet | null>(keptFeet);
+  // 👟 v2 · "See it real": the drawing by default; 3D only when asked; a finer still on top of the 3D.
+  const [look3d, setLook3d] = useState(false);
+  const [view, setView] = useState<ShoeView>('pair');
+  const [no3d, setNo3d] = useState(false);
+  const [still, setStill] = useState<Still | null>(null);
+  const handle = useRef<ShoeFigureHandle | null>(null);
+  const stillOff = useRef(false);
+  const stillUrl = useRef<string | null>(null);
+  useEffect(
+    () => () => {
+      stillOff.current = true;
+      if (stillUrl.current) URL.revokeObjectURL(stillUrl.current);
+    },
+    [],
+  );
+  const closeStill = () => {
+    stillOff.current = true;
+    if (stillUrl.current) URL.revokeObjectURL(stillUrl.current);
+    stillUrl.current = null;
+    setStill(null);
+  };
+  const seeReal = async () => {
+    const h = handle.current;
+    if (!h || still?.at === 'making') return;
+    stillOff.current = false;
+    setStill({ at: 'making', p: 0 });
+    const r = await h.seeReal((p) => !stillOff.current && setStill({ at: 'making', p }), () => stillOff.current);
+    if (stillOff.current) {
+      if (r?.ok) URL.revokeObjectURL(r.still.url);
+      return;
+    }
+    if (r?.ok) stillUrl.current = r.still.url;
+    setStill(r === null ? null : r.ok ? { at: 'ready', url: r.still.url, w: r.still.w, h: r.still.h } : { at: r.why === 'slow' ? 'slow' : 'failed' });
+  };
 
   const patch = (over: Partial<ShoeConfig>) => {
     // 🧵 A pair matched to her gown stops being "matched" once she changes what was matched.
@@ -207,8 +259,69 @@ function Designer({ shopName, onClose, send, start = null, moodColours = [], pre
         <div className={base.split}>
           <div className={base.stageCol}>
             <div className={`${base.stage} ${css.stageBox}`}>
-              <ShoeFigure spec={spec} title={`Your shoes: ${shoeDesignTitle(config)}`} idBase={`shoe${figureId}`} />
+              {look3d && !no3d ? (
+                <ShoeFigure3D
+                  config={config}
+                  view={view}
+                  brand={{ logoUrl, floor: true }}
+                  label={`Your shoes in 3D: ${shoeDesignTitle(config)}`}
+                  onNo3d={() => setNo3d(true)}
+                  onHandle={(h) => (handle.current = h)}
+                />
+              ) : (
+                <ShoeFigure spec={spec} title={`Your shoes: ${shoeDesignTitle(config)}`} idBase={`shoe${figureId}`} />
+              )}
               <MakerCornerMark logoUrl={logoUrl} shopName={shopName} maker="shoe" />
+              <div className={css.stageBar} data-shoe-stage-bar="">
+                {look3d && !no3d ? (
+                  <>
+                    <PickMenu label="View" value={view} options={SHOE_VIEWS} onPick={(k) => setView(k as ShoeView)} />
+                    <button type="button" className={css.chip3d} onClick={seeReal} disabled={still?.at === 'making'} data-shoe-see-real="">
+                      <Camera aria-hidden className="h-4 w-4" /> See it real
+                    </button>
+                  </>
+                ) : null}
+                <button
+                  type="button"
+                  className={css.chip3d}
+                  aria-pressed={look3d}
+                  data-shoe-3d=""
+                  onClick={() => {
+                    closeStill();
+                    setLook3d((v) => !v);
+                  }}
+                >
+                  {look3d ? <PenLine aria-hidden className="h-4 w-4" /> : <Box aria-hidden className="h-4 w-4" />}
+                  {look3d ? 'Drawing' : '3D'}
+                </button>
+              </div>
+              {look3d && no3d ? (
+                <p className={css.no3d} role="status" data-shoe-no-3d="">
+                  This device can’t draw the 3D. The drawing and the words show your design.
+                </p>
+              ) : null}
+              {still ? (
+                <div className={css.still} role="region" aria-label="See it real" data-shoe-still={still.at}>
+                  {still.at === 'ready' ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- a picture made in this browser (a blob: URL), never uploaded
+                    <img src={still.url} alt={`A finer picture of your shoes: ${shoeDesignTitle(config)}`} />
+                  ) : (
+                    <p role="status">
+                      {still.at === 'making'
+                        ? `Making the picture… ${Math.round(still.p * 100)}%`
+                        : still.at === 'slow'
+                          ? 'This phone is too slow to finish the picture. Your live 3D view is unchanged.'
+                          : 'The picture could not be made on this device. Your live 3D view is unchanged.'}
+                    </p>
+                  )}
+                  <div className={css.stillBar}>
+                    {still.at === 'ready' ? <span>A guide picture of your design, made on this device.</span> : null}
+                    <button type="button" className={css.chip3d} onClick={closeStill} data-shoe-still-close="">
+                      <X aria-hidden className="h-4 w-4" /> Close
+                    </button>
+                  </div>
+                </div>
+              ) : null}
             </div>
             <p className={base.cap}>{shoeDesignTitle(config)}</p>
           </div>

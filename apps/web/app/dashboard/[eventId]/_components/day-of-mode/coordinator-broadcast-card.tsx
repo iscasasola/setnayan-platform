@@ -216,15 +216,18 @@ function CoordinatorBroadcastStub() {
       <header className="flex min-h-11 items-center justify-between gap-2">
         <h2 id="day-of-broadcast" className={LABEL}>
           <Megaphone aria-hidden className="h-3.5 w-3.5 text-terracotta" strokeWidth={2} />
+          {/* 🗣 Plain words (couple walk, 22 Dec 2026): the ⓘ read "Composer ships with iteration 0019 (force-majeure
+              comms) and 0023 (admin escalation)" — a build note — and the line promised updates "on the day" while
+              nothing here can send one. It says what is true: not on yet. 🔒 lib/the-couple-walk-says-plain-words.test.ts */}
           <InfoTip label="Coordinator broadcast" labelAs="span" align="start">
-            Composer ships with iteration 0019 (force-majeure comms) and 0023 (admin escalation).
+            Short updates from your coordinator to everyone running the day, in one place. It isn’t on for your event yet.
           </InfoTip>
         </h2>
         <Badge tone="quiet">Coming soon</Badge>
       </header>
 
       <p className="py-2 text-sm text-ink/75">
-        No broadcast yet — your coordinator can send updates here on the day.
+        Not on yet — updates from your coordinator can’t be sent here for now.
       </p>
 
     </section>

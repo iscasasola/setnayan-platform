@@ -2,7 +2,7 @@
 
 /** The Bouquet Maker lab's body (see page.lab.tsx). Fixture data only: the sample florist, the sample library, no prices. */
 import { useState } from 'react';
-import { BQ_SHAPE_IDS, fullBouquetOffer, newBouquetCopy, startingBouquetConfig, type BouquetConfig, type BqShape } from '@/lib/bouquet-config';
+import { BQ_PAL, BQ_SHAPE_IDS, fullBouquetOffer, newBouquetCopy, startingBouquetConfig, type BouquetConfig, type BqShape } from '@/lib/bouquet-config';
 import { makerShopLogoUrl } from '@/lib/maker-brand';
 import { BouquetDesigner } from '@/app/_components/bouquet-maker/bouquet-designer';
 import { BouquetView } from '@/app/_components/bouquet-maker/bouquet-view';
@@ -16,9 +16,9 @@ const SHOP = 'Sample florist';
 const OFFER = fullBouquetOffer();
 /** A sample Mood Board (the bride's bouquet colour first, then the reception's), for `?mood=1`. */
 const MOOD: BouquetOpenRead['mood'] = [
-  { hex: '#F4C2C2', name: 'Blush', slot: 'Bridal bouquet' },
-  { hex: '#FFFFF0', name: 'Ivory', slot: 'Dominant' },
-  { hex: '#9CAF88', name: 'Sage', slot: 'Supporting' },
+  { hex: BQ_PAL.blush![0], name: 'Blush', slot: 'Bridal bouquet' },
+  { hex: BQ_PAL.ivory![0], name: 'Ivory', slot: 'Dominant' },
+  { hex: BQ_PAL.deep![0], name: 'Deep green', slot: 'Supporting' },
 ];
 const SAMPLE_COUNTS = { rose: 9, ranunculus: 5 };
 

@@ -16,9 +16,9 @@ import { useToast } from '@/app/_components/toast/toast-provider';
 import { isTouch, printInPlace } from '@/app/vendor-dashboard/clients/[eventId]/_components/gown-pattern-pages';
 import { GOWN_PAPER_OPTIONS, type GownPaper } from '@/lib/gown-pattern/words';
 import type { GownPatternBook } from '@/lib/gown-pattern/export';
-import type { RingSheetInput } from '@/lib/ring-print';
+import type { JewelSheetInput, RingSheetInput } from '@/lib/ring-print';
 
-export type RingPagesWhat = { kind: 'sizer' } | { kind: 'sheet'; sheet: RingSheetInput };
+export type RingPagesWhat = { kind: 'sizer' } | { kind: 'sheet'; sheet: RingSheetInput } | { kind: 'jewel'; sheet: JewelSheetInput };
 
 type Built = { s: 'building' } | { s: 'failed' } | { s: 'ok'; book: GownPatternBook; svgs: string[]; pdf: File | null };
 
@@ -38,7 +38,7 @@ export function RingPages({ what, onClose, lead }: { what: RingPagesWhat; onClos
     setBuilt({ s: 'building' });
     Promise.all([import('@/lib/ring-print'), import('@/lib/gown-pattern/export')])
       .then(async ([rp, gp]) => {
-        const book = w.kind === 'sizer' ? rp.ringSizerBook(paper) : rp.ringBuildSheetBook(w.sheet, paper);
+        const book = w.kind === 'sizer' ? rp.ringSizerBook(paper) : w.kind === 'jewel' ? rp.jewelBuildSheetBook(w.sheet, paper) : rp.ringBuildSheetBook(w.sheet, paper);
         const svgs = book.pages.map((p, i) => gp.gownPageSvg(p.ops, book.aw, book.ah, `${title}, page ${i + 1}`));
         if (!live) return;
         setBuilt({ s: 'ok', book, svgs, pdf: null });

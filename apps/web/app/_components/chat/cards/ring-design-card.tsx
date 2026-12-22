@@ -21,7 +21,9 @@ import { ActionButton } from '@/components/action-button';
 import { ringAction } from '@/app/_components/ring-maker/ring-call';
 import type { RingDesignRead } from '@/app/_components/ring-maker/ring-actions';
 import { RingMakerFromChat } from '@/app/_components/ring-maker/ring-plus';
-import { RING_CARD_WORDS as W, ringQuotePrefill } from '@/lib/ring-maker';
+import { RING_CARD_WORDS as W, ringQuotePrefill, type RingQuote } from '@/lib/ring-maker';
+import { isJewelConfig } from '@/lib/jewel-config';
+import type { JewelQuote } from '@/lib/jewel-maker';
 import { MakeQuoteCard } from './make-quote-card';
 import css from './cake-design-card.module.css';
 
@@ -90,12 +92,17 @@ export function RingDesignCard({
 
   const { viewer, design, quote, cards, replaced, config } = read.data;
   const couple = viewer === 'couple';
+  // 💎 V2: a ring set, or another piece (earrings). The same card; its words name the piece, its sheet draws it.
+  const jewel = isJewelConfig(config);
+  const jewelQuote = jewel && quote && 'sheet' in quote ? (quote as JewelQuote) : null;
+  const ringQuote = !jewel && quote && 'pieces' in quote ? (quote as RingQuote) : null;
+  const words = jewel ? { shopTitle: 'Jewellery design', coupleTitle: 'Your jewellery design', open: 'Open in Jewellery Maker' } : { shopTitle: W.shopTitle, coupleTitle: W.coupleTitle, open: W.open };
 
   if (quoting && !couple && quote) {
     return <MakeQuoteCard threadId={threadId} eventDate={eventDate} onClose={() => setQuoting(false)} prefill={ringQuotePrefill(quote, cards)} />;
   }
 
-  const title = couple ? W.coupleTitle : W.shopTitle;
+  const title = couple ? words.coupleTitle : words.shopTitle;
   return (
     <section className={`${css.rcard} ${replaced ? css.old : ''}`} aria-label={title} data-ring-design={viewer} data-ring-replaced={replaced ? '' : undefined}>
       <div className={css.rh}>
@@ -118,7 +125,7 @@ export function RingDesignCard({
       <p className={css.lline}>{couple ? W.coupleAsk : W.shopAsk}</p>
       {couple ? (
         <div className={css.ra}>
-          <ActionButton tone="neutral" icon={Gem} label={W.open} onClick={() => setReopen(true)} data-ring-reopen="" />
+          <ActionButton tone="neutral" icon={Gem} label={words.open} onClick={() => setReopen(true)} data-ring-reopen="" />
         </div>
       ) : null}
       {reopen ? <RingMakerFromChat threadId={threadId} start={config} onClose={() => setReopen(false)} /> : null}
@@ -140,10 +147,14 @@ export function RingDesignCard({
       ) : null}
       {sheet && quote ? (
         <Suspense fallback={null}>
-          <RingPages
-            what={{ kind: 'sheet', sheet: { title: design.title, who, quote: { pieces: quote.pieces, order: quote.order, engraving: quote.engraving, resize: quote.resize, houseRules: quote.houseRules, metalDates: quote.metalDates }, hands: config.pieces.map((p) => p.w) } }}
-            onClose={() => setSheet(false)}
-          />
+          {jewelQuote ? (
+            <RingPages what={{ kind: 'jewel', sheet: { title: design.title, who, sheet: jewelQuote.sheet, metalDates: jewelQuote.metalDates, houseRules: jewelQuote.houseRules } }} onClose={() => setSheet(false)} />
+          ) : ringQuote && !isJewelConfig(config) ? (
+            <RingPages
+              what={{ kind: 'sheet', sheet: { title: design.title, who, quote: { pieces: ringQuote.pieces, order: ringQuote.order, engraving: ringQuote.engraving, resize: ringQuote.resize, houseRules: ringQuote.houseRules, metalDates: ringQuote.metalDates }, hands: config.pieces.map((p) => p.w) } }}
+              onClose={() => setSheet(false)}
+            />
+          ) : null}
         </Suspense>
       ) : null}
       {stamp ? <p className={css.meta}>{stamp}</p> : null}

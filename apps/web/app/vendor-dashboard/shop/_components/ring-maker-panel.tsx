@@ -27,7 +27,8 @@ import { formatAmountInput, parseAmountInput } from '@/lib/service-customization
 import { MAKER_LOCKED_WORDS } from '@/lib/special-tools';
 import { routes } from '@/lib/routes';
 import { RING_FINISHES, RING_GEMS, RING_METALS, RING_PROFILES, RING_ROWS, RING_SETTINGS, RING_SHAPES, RING_SIZE_MM } from '@/lib/ring-config';
-import { RING_CHART_MAX, RING_PURITIES, RING_RULES_MAX, type RingPrice, type RingShopOptions } from '@/lib/ring-maker';
+import { RING_CHART_MAX, RING_PURITIES, RING_RULES_MAX, piecesOf, ringShopTemplate, type RingPrice, type RingShopOptions } from '@/lib/ring-maker';
+import { EAR_BACKS, EAR_STYLES, JEWEL_KINDS } from '@/lib/jewel-config';
 import { ringAction } from '@/app/_components/ring-maker/ring-call';
 
 type Load = { s: 'loading' } | { s: 'failed'; message: string } | { s: 'ok'; options: RingShopOptions; saved: boolean; locked: boolean };
@@ -131,9 +132,71 @@ function RingMakerEditor({ start, saved }: { start: RingShopOptions; saved: bool
     }
   };
 
+  // 💎 V2 (owner 22 Dec 2026, "keep building the next versions of the makers"): the pieces this shop makes. A library
+  // saved before V2 makes rings only; the earrings' own list starts from the template the first time it is ticked.
+  const pieces = piecesOf(o);
+  const ear = o.earrings ?? ringShopTemplate().earrings!;
+  const setEar = (next: NonNullable<RingShopOptions['earrings']>) => setO((p) => ({ ...p, earrings: next }));
+
   return (
     <div className="space-y-5" data-ring-maker="editor">
       {saved ? null : <p className="text-sn-base text-ink/70">Set what you make and your own prices once. Couples only see what you offer, and never a price.</p>}
+
+      <section className="space-y-1" data-ring-group="pieces">
+        <H>What you make</H>
+        <p className="text-sn-base text-ink/70">Couples design only the pieces you tick. Every piece uses your metals, stones, settings and finishes below.</p>
+        <FormRows>
+          {JEWEL_KINDS.map((k) => (
+            <SwitchRow
+              key={k.id}
+              name={k.label}
+              on={pieces.includes(k.id)}
+              onChange={(on) =>
+                setO((p) => {
+                  const now = piecesOf(p);
+                  const next = on ? JEWEL_KINDS.map((x) => x.id).filter((x) => x === k.id || now.includes(x)) : now.filter((x) => x !== k.id);
+                  return { ...p, pieces: next, ...(k.id === 'earrings' && on && !p.earrings ? { earrings: ringShopTemplate().earrings } : {}) };
+                })
+              }
+              data="ring-piece"
+              attrs={{ 'data-ring-piece': k.id }}
+            />
+          ))}
+        </FormRows>
+      </section>
+
+      {pieces.includes('earrings') ? (
+        <section className="space-y-1" data-ring-group="earrings">
+          <H>Earrings</H>
+          <p className="text-sn-base text-ink/70">Your labour for making a pair of each. The metal, stones and settings are priced from your lists below.</p>
+          <FormRows>
+            {EAR_STYLES.map((st) => {
+              const mine = ear.styles.find((x) => x.id === st.id);
+              return (
+                <div key={st.id}>
+                  <SwitchRow name={st.label} on={!!mine} onChange={(on) => setEar({ ...ear, styles: on ? [...ear.styles, { id: st.id, labourCentavos: null }] : ear.styles.filter((x) => x.id !== st.id) })} data="ring-ear-style" />
+                  {mine ? (
+                    <TypedRow
+                      name={`${st.label}: making a pair`}
+                      amount
+                      value={priceText(mine.labourCentavos)}
+                      empty="Not priced"
+                      onKeep={(v) => setEar({ ...ear, styles: ear.styles.map((x) => (x.id === st.id ? { ...x, labourCentavos: priceOf(v) } : x)) })}
+                      data="ring-ear-style-price"
+                    />
+                  ) : null}
+                </div>
+              );
+            })}
+          </FormRows>
+          <p className="pt-2 text-sn-md font-semibold text-ink">Backs</p>
+          <FormRows>
+            {EAR_BACKS.map((b) => (
+              <SwitchRow key={b.id} name={b.label} on={ear.backs.includes(b.id)} onChange={(on) => setEar({ ...ear, backs: on ? [...new Set([...ear.backs, b.id])] : ear.backs.filter((x) => x !== b.id) })} data="ring-ear-back" />
+            ))}
+          </FormRows>
+        </section>
+      ) : null}
 
       <section className="space-y-1" data-ring-group="metals">
         <H>Metals</H>

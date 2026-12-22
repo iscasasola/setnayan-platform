@@ -17,6 +17,8 @@ import { sanitizeShoeConfig, type ShoeConfig } from '@/lib/shoe-config';
 import { sanitizeShoeShopOptions, type ShoeShopOptions } from '@/lib/shoe-shop';
 import type { ShoeDesign, ShoeDesignRow } from '@/lib/shoe-maker';
 import { sanitizeShoeFeet, sanitizeShoeFit, type ShoeFeet, type ShoeFit } from '@/lib/shoe-fit';
+import { shoeGownMatchOf } from '@/lib/shoe-gown-read';
+import type { ShoeGownMatch } from '@/lib/shoe-gown';
 
 /** The Shoe Maker's gate — the one answer (held in the Toolkit AND on Pro or Ultra) for `shoe_tool`. */
 export function readShopShoeToolOpen(admin: SupabaseClient, vendorProfileId: string, eventId: string | null = null): Promise<Read<boolean>> {
@@ -188,4 +190,30 @@ export async function forgetShoeFeet(admin: SupabaseClient, userId: string): Pro
     return false;
   }
   return true;
+}
+
+// ── v2: Match my gown ─────────────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Her latest gown design in this event's chats, read on HER session (RLS: `gown_designs_member_read` admits the event's
+ * hosts), reduced to `ShoeGownMatch` — the Bag Maker's rule (`readBagGownMatch`). Only `config` is selected, and of it
+ * only the colour, fabric and lace are read (lib/shoe-gown-read.ts). Never her measurements, never the gown shop's prices.
+ */
+export async function readShoeGownMatch(supabase: SupabaseClient, eventId: string): Promise<Read<ShoeGownMatch>> {
+  const threads = await supabase.from('chat_threads').select('thread_id').eq('event_id', eventId);
+  if (threads.error) {
+    logQueryError('readShoeGownMatch.threads', threads.error, { event_id: eventId }, 'graceful_degrade');
+    return { status: 'unread' };
+  }
+  const ids = ((threads.data ?? []) as { thread_id: string }[]).map((t) => t.thread_id);
+  if (ids.length === 0) return { status: 'none' };
+  const { data, error } = await supabase.from('gown_designs').select('config').in('thread_id', ids).order('created_at', { ascending: false }).limit(1);
+  if (error) {
+    logQueryError('readShoeGownMatch', error, { event_id: eventId }, 'graceful_degrade');
+    return { status: 'unread' };
+  }
+  const row = ((data ?? []) as { config: unknown }[])[0];
+  if (!row) return { status: 'none' };
+  const match = shoeGownMatchOf(row.config);
+  return match ? { status: 'ok', data: match } : { status: 'none' };
 }

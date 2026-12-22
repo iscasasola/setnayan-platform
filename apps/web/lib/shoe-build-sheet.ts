@@ -172,7 +172,7 @@ export function shoeBuildSheetBook(input: ShoeSheetInput): GownPatternBook {
     if (!input.warnings.length) line('No warnings.');
     y += 3;
     line('Materials', { bold: true, size: 3.6 });
-    for (const r of shoeDesignRows(input.config).filter((r) => ['Material', 'Embellishment', 'Strap', 'Sole'].includes(r.label))) line(`- ${r.label}: ${r.words}`);
+    for (const r of shoeDesignRows(input.config).filter((r) => ['Material', 'Embellishment', 'Lace', 'Matches', 'Strap', 'Sole'].includes(r.label))) line(`- ${r.label}: ${r.words}`);
     if (input.fit?.notes) {
       y += 3;
       line('Your notes', { bold: true, size: 3.6 });

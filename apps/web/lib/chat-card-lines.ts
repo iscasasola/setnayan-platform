@@ -320,9 +320,16 @@ export function isShoeInvite(body: string | null | undefined): boolean {
 /** The head line of a couple's "Ring design" message — the SAME words as `RING_DESIGN_HEAD` (lib/ring-maker.ts, pinned). */
 export const RING_DESIGN_HEAD_WORDS = '💍 Ring design · ';
 
-/** Is this message a design the couple sent from the Ring Maker? (Its card: "Your ring design" · the pieces.) */
+/**
+ * 💎 The head line of a couple's design for any other piece the Jewellery Maker makes (earrings, V2 — owner 22 Dec 2026,
+ * "keep building the next versions of the makers") — the SAME words as `JEWEL_DESIGN_HEAD` (lib/ring-maker.ts, pinned).
+ */
+export const JEWEL_DESIGN_HEAD_WORDS = '💍 Jewellery design · ';
+
+/** Is this message a design the couple sent from the Ring (Jewellery) Maker? (Its card: "Your ring design" · the pieces.) */
 export function isRingDesign(body: string | null | undefined): boolean {
-  return (body ?? '').startsWith(RING_DESIGN_HEAD_WORDS);
+  const b = body ?? '';
+  return b.startsWith(RING_DESIGN_HEAD_WORDS) || b.startsWith(JEWEL_DESIGN_HEAD_WORDS);
 }
 
 /** The jeweller's "Ask for a ring design" invite — the SAME words as `RING_INVITE_BODY` (lib/ring-maker.ts, pinned). */

@@ -19,6 +19,7 @@
 import { GOWN_PAPERS, GOWN_PAT_INK, GOWN_PAT_MARGIN, GOWN_TEST_SQUARE_MM, type GownDraw, type GownInk, type GownPaper, type GownPatternBook } from './gown-pattern/export';
 import { RING_DRAWN_MM, RING_SIZE_MM, f1, type RingHand } from './ring-config';
 import type { RingQuote } from './ring-maker';
+import type { JewelDrawing, JewelSheet } from './jewel-maker';
 import { formatCount } from './format-number';
 
 const I = GOWN_PAT_INK;
@@ -199,4 +200,81 @@ export function ringBuildSheetBook(input: RingSheetInput, paper: GownPaper): Gow
     paper,
     pages.map((p, i) => ({ ...p, head: `Page ${formatCount(i + 1)} of ${formatCount(n)}`, ops: [...p.ops, text(aw - 2, 7, 3, `Page ${formatCount(i + 1)} of ${formatCount(n)}`, { anchor: 'end', color: I.grey }), ...testSquare(aw - 54, ah - 54)] })),
   );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 💎 The other pieces' build sheet (V2 — owner 22 Dec 2026, "keep building the next versions of the makers")
+// ─────────────────────────────────────────────────────────────────────────────
+
+export type JewelSheetInput = {
+  /** The design's title ("Drop earrings · white gold, polished"). */
+  title: string;
+  /** Who it is for, as the jeweller's own chat names them. */
+  who: string;
+  sheet: JewelSheet;
+  metalDates: string[];
+  houseRules: string;
+};
+
+const SQUARE_SHAPES = new Set(['princess', 'emerald', 'radiant', 'cushion']);
+/** A stone's outline seen from the front, 1:1: an oval, or a rounded oblong for the square cuts. */
+function stoneOutline(shape: string, cx: number, cy: number, W: number, L: number): Pt[] {
+  if (!SQUARE_SHAPES.has(shape)) return Array.from({ length: 72 }, (_, i) => [cx + (W / 2) * Math.cos((2 * Math.PI * i) / 72), cy + (L / 2) * Math.sin((2 * Math.PI * i) / 72)] as Pt);
+  const k = shape === 'cushion' ? 3.6 : 14;
+  return Array.from({ length: 96 }, (_, i) => {
+    const a = (2 * Math.PI * i) / 96, c = Math.cos(a), s = Math.sin(a);
+    return [cx + (W / 2) * Math.sign(c) * Math.abs(c) ** (2 / k), cy + (L / 2) * Math.sign(s) * Math.abs(s) ** (2 / k)] as Pt;
+  });
+}
+
+/** One piece's front view at 1:1, from its own numbers. */
+function jewelViews(d: JewelDrawing, ox: number, oy: number): { ops: GownDraw[]; h: number } {
+  const ops: GownDraw[] = [];
+  if (d.style === 'hoop') {
+    const r = d.hoop / 2;
+    ops.push({ k: 'path', pts: circle(ox + r, oy + r, r), closed: true, stroke: I.ink, width: 0.3, fill: I.paper }, { k: 'path', pts: circle(ox + r, oy + r, r - d.wire), closed: true, stroke: I.ink, width: 0.3, fill: I.white });
+    ops.push(text(ox + r, oy + d.hoop + 4, 2.6, `front · ${f1(d.hoop)} mm across`, { anchor: 'middle', color: I.grey }));
+    return { ops, h: d.hoop + 6 };
+  }
+  const cx = ox + Math.max(d.W, 8) / 2 + 2;
+  if (d.style === 'stud') {
+    if (d.halo) ops.push({ k: 'path', pts: stoneOutline(d.shape, cx, oy + d.L / 2 + 2, d.W + 3, d.L + 3), closed: true, stroke: I.ink, width: 0.25, fill: I.paper });
+    ops.push({ k: 'path', pts: stoneOutline(d.shape, cx, oy + d.L / 2 + 2, d.W, d.L), closed: true, stroke: I.ink, width: 0.3, fill: I.white });
+    ops.push(text(cx, oy + d.L + 8, 2.6, `front · ${f1(d.L)} × ${f1(d.W)} mm`, { anchor: 'middle', color: I.grey }));
+    return { ops, h: d.L + 10 };
+  }
+  // A drop: the ear at the top, the stone's bottom at the drop's length.
+  const yEar = oy + 2;
+  if (d.top) ops.push({ k: 'path', pts: circle(cx, yEar + 1.5, 1.5), closed: true, stroke: I.ink, width: 0.25, fill: I.white });
+  const top = yEar + d.drop - d.L;
+  ops.push(line([cx, yEar + (d.top ? 3 : 0)], [cx, top], 0.3));
+  if (d.halo) ops.push({ k: 'path', pts: stoneOutline(d.shape, cx, top + d.L / 2, d.W + 3, d.L + 3), closed: true, stroke: I.ink, width: 0.25, fill: I.paper });
+  ops.push({ k: 'path', pts: stoneOutline(d.shape, cx, top + d.L / 2, d.W, d.L), closed: true, stroke: I.ink, width: 0.3, fill: I.white });
+  const dx = cx + Math.max(d.W, 8) / 2 + 4;
+  ops.push(line([dx, yEar], [dx, yEar + d.drop], 0.2, I.blue), line([dx - 1.5, yEar], [dx + 1.5, yEar], 0.2, I.blue), line([dx - 1.5, yEar + d.drop], [dx + 1.5, yEar + d.drop], 0.2, I.blue));
+  ops.push(text(dx + 2.5, yEar + d.drop / 2, 2.8, `${f1(d.drop)} mm`, { color: I.blue }));
+  return { ops, h: d.drop + 6 };
+}
+
+/** 🧾 The jeweller's build sheet for a piece other than a ring: its facts and a 1:1 front view. */
+export function jewelBuildSheetBook(input: JewelSheetInput, paper: GownPaper): GownPatternBook {
+  const pp = GOWN_PAPERS[paper], aw = pp.w - 2 * GOWN_PAT_MARGIN, ah = pp.h - 2 * GOWN_PAT_MARGIN, who = input.who.slice(0, 40) || 'Client';
+  const head = wrap(input.title, 90);
+  const ops: GownDraw[] = [text(2, 7, 4.6, `Build sheet · ${who}`, { bold: true }), ...head.map((l, i) => text(2, 13 + i * 4.4, 3.4, l))];
+  let y = 13 + head.length * 4.4 + 4;
+  ops.push(text(2, y + 4, 3.8, input.sheet.name, { bold: true }));
+  y += 8;
+  const facts = input.sheet.facts.flatMap((t) => wrap(t, 64));
+  facts.forEach((l, k) => ops.push(text(2, y + k * 4.2, 3, l)));
+  const v = jewelViews(input.sheet.drawing, aw - 60, y - 4);
+  ops.push(...v.ops);
+  y += Math.max(facts.length * 4.2, v.h) + 6;
+  ops.push(line([0, y], [aw, y], 0.15, I.faint));
+  const tail = [
+    ...(input.metalDates.length ? [`Metal prices of ${input.metalDates.join(', ')}`] : []),
+    ...(input.houseRules ? [`House rules: ${input.houseRules}`] : []),
+    'The view is 1:1, one of the pair. Weights are estimates.',
+  ].flatMap((t) => wrap(t, 100));
+  tail.forEach((l, k) => ops.push(text(2, y + 6 + k * 4.4, 3.1, l)));
+  return book(paper, [{ kind: 'tile', label: 'Build sheet 1', head: `Page ${formatCount(1)} of ${formatCount(1)}`, ops: [...ops, text(aw - 2, 7, 3, `Page ${formatCount(1)} of ${formatCount(1)}`, { anchor: 'end', color: I.grey }), ...testSquare(aw - 54, ah - 54)], square: [aw - 54, ah - 54] }]);
 }

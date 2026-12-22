@@ -10,6 +10,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import type { RingConfig } from '@/lib/ring-config';
+import type { JewelConfig } from '@/lib/jewel-config';
 import { mountRingStudio, type RingHandFits, type RingLook, type RingStill, type RingStudio } from '@/lib/ring-3d';
 import { ContextLostNotice, isPhoneGpu } from '@/app/_components/plan3d/phone-gpu-budget';
 import { MAKER_BRAND_DEFAULT, type MakerBrand } from '@/lib/maker-brand';
@@ -21,7 +22,8 @@ export type RingFigureHandle = {
 };
 
 type Props = {
-  config: RingConfig;
+  /** A ring set, or (💎 V2) another piece the jeweller makes. */
+  config: RingConfig | JewelConfig;
   look: RingLook;
   /** After every build: how each band sits on its setting (for the Fit and Check lines). */
   onFits?: (fits: Partial<Record<'a' | 'b', RingHandFits>>) => void;
@@ -119,5 +121,5 @@ export default function RingFigure3D({ config, look, onFits, onNo3d, brand = MAK
         }}
       />
     );
-  return <div ref={boxRef} className={css.canvasBox} data-ring-figure-3d={config.pieces.length} />;
+  return <div ref={boxRef} className={css.canvasBox} data-ring-figure-3d={'pieces' in config ? config.pieces.length : config.kind} />;
 }

@@ -27,13 +27,17 @@ import { plusGateRefusal } from '@/lib/shop-plus-gate';
 import { shopPlusGate } from '@/lib/shop-plus-gate.server';
 import { resolveMonogram } from '@/lib/monogram';
 import { HERO_MONOGRAM_COLUMNS } from '@/lib/hero-monogram-columns';
-import { RING_CONFIG_REFUSAL_WORDS, type RingConfig, type RingOffer } from '@/lib/ring-config';
+import { RING_CONFIG_REFUSAL_WORDS, type RingConfig } from '@/lib/ring-config';
+import { JEWEL_CONFIG_REFUSAL_WORDS, isJewelConfig, type JewelConfig, type JewelKind, type JewelOffer } from '@/lib/jewel-config';
+import { jewelQuoteOf, type JewelQuote } from '@/lib/jewel-maker';
 import {
+  JEWEL_DESIGN_HEAD,
+  RING_DESIGN_HEAD,
   RING_DESIGN_NOT_SENT,
   RING_INVITE_BODY,
   formatRingDesignBlock,
+  jewelOfferOf,
   ringDesignRefOf,
-  ringOfferOf,
   ringQuoteOf,
   ringShopTemplate,
   sanitizeRingShopOptions,
@@ -44,6 +48,7 @@ import {
   type ShopRingCard,
 } from '@/lib/ring-maker';
 import {
+  buildJewelDesign,
   buildRingDesign,
   dropRingDesign,
   readRingMakerOn,
@@ -59,10 +64,12 @@ export type RingDesignRead = {
   ok: true;
   op: 'design';
   viewer: 'vendor' | 'couple';
+  /** 💎 Which piece (V2): a ring set, or earrings. */
+  kind: JewelKind;
   design: RingDesign;
-  config: RingConfig;
+  config: RingConfig | JewelConfig;
   /** The jeweller's side only: the quote from their library now (null for the couple, or when the library is unread). */
-  quote: RingQuote | null;
+  quote: RingQuote | JewelQuote | null;
   /** The jeweller's side only: their jewellery cards, for Make a quote. */
   cards: ShopRingCard[];
   /** A newer design from the couple in this chat — this card says it was replaced. */
@@ -70,7 +77,7 @@ export type RingDesignRead = {
   sentAt: string;
 };
 
-export type RingOpenRead = { ok: true; op: 'open'; shopName: string; offer: RingOffer; sizeScale: RingSizeScale | null; monogramText: string | null; logoUrl: string | null; floorLogo: boolean };
+export type RingOpenRead = { ok: true; op: 'open'; shopName: string; offer: JewelOffer; sizeScale: RingSizeScale | null; monogramText: string | null; logoUrl: string | null; floorLogo: boolean };
 
 export type RingActionInput =
   | { op: 'design'; threadId: string; messageId: string }
@@ -177,21 +184,24 @@ export async function runRingAction(input: RingActionInput): Promise<RingActionR
     const [stored, profile, newer] = await Promise.all([
       readStoredRingDesign(supabase, { threadId, designId: ref }),
       fetchOwnVendorProfile(supabase, user.id),
-      supabase.from('ring_designs').select('design_id').eq('thread_id', threadId).gt('created_at', msg.created_at).limit(1),
+      supabase.from('ring_designs').select('design_id, config').eq('thread_id', threadId).gt('created_at', msg.created_at).limit(20),
     ]);
     if (stored.status !== 'ok' || newer.error) return fail();
+    // 💎 A newer design replaces this one only when it is the same piece (new earrings never replace the rings).
+    const kindOf = (c: unknown): JewelKind => (isJewelConfig(c) ? c.kind : 'ring');
+    const replaced = ((newer.data ?? []) as { config: unknown }[]).some((r) => kindOf(r.config) === stored.data.kind);
     const viewer = profile && profile.vendor_profile_id === thread.vendor_profile_id ? 'vendor' : 'couple';
-    let quote: RingQuote | null = null;
+    let quote: RingQuote | JewelQuote | null = null;
     let cards: ShopRingCard[] = [];
     if (viewer === 'vendor') {
       // 💰 The quote is the jeweller's alone, priced from their library as it stands now (a refused read leaves the
       // card without Make a quote and is logged — never a quote from a guessed price).
       const admin = createAdminClient();
       const [lib, cardRead] = await Promise.all([readShopRingMaker(admin, thread.vendor_profile_id), readShopRingCards(admin, thread.vendor_profile_id)]);
-      if (lib.status === 'ok') quote = ringQuoteOf(lib.data, stored.data.config);
+      if (lib.status === 'ok') quote = !isJewelConfig(stored.data.config) ? ringQuoteOf(lib.data, stored.data.config) : jewelQuoteOf(lib.data, stored.data.config);
       if (cardRead.status === 'ok') cards = cardRead.data;
     }
-    return { ok: true, op: 'design', viewer, design: stored.data.design, config: stored.data.config, quote, cards, replaced: (newer.data ?? []).length > 0, sentAt: msg.created_at };
+    return { ok: true, op: 'design', viewer, kind: stored.data.kind, design: stored.data.design, config: stored.data.config, quote, cards, replaced, sentAt: msg.created_at };
   }
 
   // ── The couple's side: their own chat with a jeweller ────────────────────
@@ -205,11 +215,16 @@ export async function runRingAction(input: RingActionInput): Promise<RingActionR
   const admin = createAdminClient();
 
   if (op === 'send') {
-    const built = await buildRingDesign(admin, { vendorProfileId: t.vendor_profile_id, eventId: t.event_id, config: (input as { config: unknown }).config });
-    if (!built.ok) return fail(RING_CONFIG_REFUSAL_WORDS[built.reason]);
+    const config = (input as { config: unknown }).config;
+    // 💎 A ring goes through the ring's own check; any other piece through the jewel check (same gate, same library).
+    const jewel = isJewelConfig(config);
+    const built = jewel
+      ? await buildJewelDesign(admin, { vendorProfileId: t.vendor_profile_id, eventId: t.event_id, config })
+      : await buildRingDesign(admin, { vendorProfileId: t.vendor_profile_id, eventId: t.event_id, config });
+    if (!built.ok) return fail(jewel ? JEWEL_CONFIG_REFUSAL_WORDS[built.reason as keyof typeof JEWEL_CONFIG_REFUSAL_WORDS] : RING_CONFIG_REFUSAL_WORDS[built.reason as keyof typeof RING_CONFIG_REFUSAL_WORDS]);
     const id = await storeRingDesign(admin, { threadId, built: built.built, userId: user.id });
     if (!id) return fail(RING_DESIGN_NOT_SENT);
-    const sent = await sendChatMessageCore(supabase, { threadId, body: formatRingDesignBlock(built.built.design, id) });
+    const sent = await sendChatMessageCore(supabase, { threadId, body: formatRingDesignBlock(built.built.design, id, jewel ? JEWEL_DESIGN_HEAD : RING_DESIGN_HEAD) });
     if (!sent.ok) {
       await dropRingDesign(admin, id);
       return fail(RING_DESIGN_NOT_SENT);
@@ -235,7 +250,7 @@ export async function runRingAction(input: RingActionInput): Promise<RingActionR
     ok: true,
     op: 'open',
     shopName: (shop?.business_name ?? '').trim() || 'the jeweller',
-    offer: ringOfferOf(options.data),
+    offer: jewelOfferOf(options.data),
     sizeScale: options.data.sizeScale,
     monogramText: ev ? resolveMonogram(ev).text || null : null,
     // `logo_url` is not always a URL (an upload holds a storage key) — only a plain https URL is drawn; else the shop name.

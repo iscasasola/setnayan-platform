@@ -18,6 +18,7 @@ import { ActionButton } from '@/components/action-button';
 import { OverlayBackdrop } from '@/app/_components/overlay-backdrop';
 import { RING_TILE_LINES, RING_TILE_WORDS } from '@/lib/ring-maker';
 import type { RingConfig } from '@/lib/ring-config';
+import type { JewelConfig } from '@/lib/jewel-config';
 import type { RingOpenRead } from './ring-actions';
 import { ringAction } from './ring-call';
 
@@ -59,7 +60,7 @@ export async function askForRingDesign(threadId: string): Promise<string | null>
 type Open = { at: 'loading' } | { at: 'failed'; message: string } | { at: 'ok'; data: RingOpenRead };
 
 /** The couple's maker, opened from the ＋ tile, the invite card or "Open in Ring Maker" — only on the server's yes. */
-export function RingMakerFromChat({ threadId, start = null, onClose }: { threadId: string; start?: RingConfig | null; onClose: () => void }) {
+export function RingMakerFromChat({ threadId, start = null, onClose }: { threadId: string; start?: RingConfig | JewelConfig | null; onClose: () => void }) {
   const router = useRouter();
   const [open, setOpen] = useState<Open>({ at: 'loading' });
   const [attempt, setAttempt] = useState(0);

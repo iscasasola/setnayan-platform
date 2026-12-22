@@ -5,7 +5,7 @@
  * size screens (RING_MAKER_PLAN_2026-12-12 §4, §6). Kept apart so the size screens load only when opened.
  */
 import { useState } from 'react';
-import { ArrowLeft, Check } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Check, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { RING_SIZE_MM, f1 } from '@/lib/ring-config';
 import base from '../cake-maker/cake-designer.module.css';
@@ -65,5 +65,54 @@ export function MeasuredSize({ start, onUse, onBack, title = 'Your jeweller meas
         <ActionButton tone="neutral" icon={ArrowLeft} label="Back" onClick={onBack} />
       </div>
     </Sec>
+  );
+}
+
+export function CheckLines({ checks }: { checks: { blocks: string[]; warns: string[]; oks: string[] } }) {
+  const cap = (t: string) => t[0]!.toUpperCase() + t.slice(1);
+  return (
+    <ul className={css.lines} data-ring-checks="">
+      {checks.blocks.map((t) => (
+        <li key={`b${t}`} className={css.bad} data-ring-check="block">
+          <X aria-hidden className="h-4 w-4" />
+          <span>{cap(t)}</span>
+        </li>
+      ))}
+      {checks.warns.map((t) => (
+        <li key={`w${t}`} className={css.warnLine} data-ring-check="warn">
+          <AlertCircle aria-hidden className="h-4 w-4" />
+          <span>{cap(t)}</span>
+        </li>
+      ))}
+      {checks.oks.map((t) => (
+        <li key={`o${t}`} className={css.ok} data-ring-check="ok">
+          <Check aria-hidden className="h-4 w-4" />
+          <span>{cap(t)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+
+export function Row({ label, words }: { label: string; words: string }) {
+  return (
+    <>
+      <dt>{label}</dt>
+      <dd>{words}</dd>
+    </>
+  );
+}
+
+
+export function Pills<T extends string, O extends { id: T; label: string }>({ label, list, value, onPick }: { label: string; list: readonly O[]; value: T; onPick: (id: T) => void }) {
+  return (
+    <div className={base.pills} role="radiogroup" aria-label={label}>
+      {list.map((x) => (
+        <button key={x.id} type="button" role="radio" aria-checked={x.id === value} className={base.pill} onClick={() => onPick(x.id)}>
+          <b>{x.label}</b>
+        </button>
+      ))}
+    </div>
   );
 }

@@ -16,12 +16,14 @@ import { GOWN_CARD_WORDS } from '@/lib/gown-maker';
 import { RING_CARD_WORDS } from '@/lib/ring-maker';
 import { BAG_CARD_WORDS } from '@/lib/bag-maker';
 import { SHOE_CARD_WORDS } from '@/lib/shoe-maker';
+import { BOUQUET_CARD_WORDS } from '@/lib/bouquet-maker';
 
 const WEB = join(__dirname, '..');
 const src = (f: string) => stripComments(readFileSync(join(WEB, f), 'utf8'));
 
 test('the four card word sets say Change my design', () => {
-  for (const w of [GOWN_CARD_WORDS, RING_CARD_WORDS, BAG_CARD_WORDS, SHOE_CARD_WORDS]) assert.equal(w.open, 'Change my design');
+  // 💐 The Bouquet Maker's card (B2, 22 Dec 2026) says the same from its first day.
+  for (const w of [GOWN_CARD_WORDS, RING_CARD_WORDS, BAG_CARD_WORDS, SHOE_CARD_WORDS, BOUQUET_CARD_WORDS]) assert.equal(w.open, 'Change my design');
   assert.equal(GOWN_CARD_WORDS.lookOpen, 'Open in Gown Maker', 'the shop’s shared look is not her design yet');
 });
 
@@ -31,12 +33,13 @@ test('each reopen button draws those words, and no card names its maker on the r
   assert.match(src('app/_components/chat/cards/gown-design-card.tsx'), /label=\{W\.lookOpen\} onClick=\{\(\) => setOpen\(true\)\} data-gown-look-open/);
   assert.match(src('app/_components/chat/cards/shoe-design-card.tsx'), /label=\{W\.open\} onClick=\{\(\) => setReopen\(true\)\} data-shoe-reopen/);
   assert.match(src('app/_components/chat/cards/bag-design-card.tsx'), /label=\{W\.open\} onClick=\{\(\) => setReopen\(true\)\} data-bag-reopen/);
+  assert.match(src('app/_components/chat/cards/bouquet-design-card.tsx'), /label=\{W\.open\} onClick=\{\(\) => setReopen\(true\)\} data-bouquet-reopen/);
   const ring = src('app/_components/chat/cards/ring-design-card.tsx');
   assert.equal((ring.match(/data-ring-reopen=""/g) ?? []).length, 2, 'a ring set and a jewellery set');
   const labels = [...ring.matchAll(/label=\{?([^ ]+?)\}? onClick=\{\(\) => setReopen\(true\)\} data-ring-reopen/g)].map((m) => m[1]);
   assert.deepEqual(labels.sort(), ['W.open', 'words.open']);
   assert.match(ring, /open: W\.open \}/);
-  for (const f of ['bag', 'cake', 'gown', 'ring', 'shoe']) {
+  for (const f of ['bag', 'bouquet', 'cake', 'gown', 'ring', 'shoe']) {
     assert.doesNotMatch(src(`app/_components/chat/cards/${f}-design-card.tsx`), /'Open in (Ring|Jewellery|Bag) Maker'|"Open in (Ring|Jewellery|Bag) Maker"/);
   }
 });

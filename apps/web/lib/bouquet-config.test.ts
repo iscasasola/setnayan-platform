@@ -89,14 +89,16 @@ function walk(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-test('3 · the engine is reached only through the lazy figure; the designer opens only from the admin tab and the lab', () => {
+test('3 · the engine is reached only through the lazy figure; the designer opens from the chat (B2), the admin tab and the lab', () => {
   const SOURCES = [...walk(join(WEB, 'app')), ...walk(join(WEB, 'lib')), ...walk(join(WEB, 'components'))];
   const importers = (re: RegExp) => SOURCES.filter((f) => re.test(read(f))).sort();
   assert.deepEqual(importers(/from '@\/lib\/bouquet-3d(?:\/engine)?'/), ['app/_components/bouquet-maker/bouquet-figure-3d.tsx']);
   assert.deepEqual(importers(/bouquet-3d\/engine'/), [], 'nothing reaches past lib/bouquet-3d/index.ts');
   assert.deepEqual(importers(/import\('\.\/bouquet-figure-3d'\)|bouquet-maker\/bouquet-figure-3d'/), ['app/_components/bouquet-maker/bouquet-view.tsx']);
   assert.match(read('app/_components/bouquet-maker/bouquet-view.tsx'), /dynamic\(\(\) => import\('\.\/bouquet-figure-3d'\), \{\s*ssr: false/);
-  assert.deepEqual(importers(/bouquet-maker\/bouquet-designer'/), ['app/admin/studio/_surfaces/makers-surface.tsx', 'app/dev/bouquet-maker-lab/lab.tsx']);
+  // B2 (22 Dec 2026): the chat's invite card opens it too; the ＋ tile and "Change my design" reach it through bouquet-plus.
+  assert.deepEqual(importers(/bouquet-maker\/bouquet-designer'/), ['app/_components/chat/cards/bouquet-invite-card.tsx', 'app/admin/studio/_surfaces/makers-surface.tsx', 'app/dev/bouquet-maker-lab/lab.tsx']);
+  assert.deepEqual(importers(/import\('\.\/bouquet-designer'\)/), ['app/_components/bouquet-maker/bouquet-plus.tsx']);
   assert.match(read('app/admin/studio/_surfaces/makers-surface.tsx'), /open && canOpenMaker\(viewer, makerOf\(open\)\) \? <MakerPreview/, 'the admin tab opens a maker through canOpenMaker');
 });
 

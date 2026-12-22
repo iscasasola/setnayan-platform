@@ -179,11 +179,12 @@ test('8 · the Bag Maker is in the app, sold as bag_tool, and its admin preview 
   assert.match(bagDesigner, /\{preview \? \(\s*<ActionButton[^>]*label="Preview: sending is off"[^>]*disabled/, 'preview shows no Send');
 });
 
-test('9 · the Bouquet Maker (B1) opens for an admin only: not on sale, nothing to buy, nothing sent or saved', async () => {
-  // Owner, 22 Dec 2026: "keep building the next versions of the makers" — B1 is admin only; the sale is a later phase.
+test('9 · the Bouquet Maker is still not on sale (B2): an admin opens it, no shop does, nothing to buy', async () => {
+  // Owner, 22 Dec 2026: "keep building the next versions of the makers" — B2 builds the florist's library and the chat
+  // doors, but the sale is B3: no shop opens it until then (the Ring Maker R2's way: `tool: null`).
   const bouquet = MAKERS.find((m) => m.key === 'bouquet');
   assert.equal(bouquet?.built, 'app');
-  assert.equal(bouquet?.tool, null, 'B1: there is nothing to buy');
+  assert.equal(bouquet?.tool, null, 'B2: there is nothing to buy');
   assert.equal(canOpenMaker({ setnayanAdmin: true }, bouquet!), true, 'a Setnayan admin opens it');
   assert.equal(canOpenMaker({ setnayanAdmin: false, shopHolds: false }, bouquet!), false);
   // No shop can hold it: no Toolkit tool, and its two price rows — stored OFF since 1 Dec 2026 (migration 20271373136246,
@@ -204,11 +205,16 @@ test('9 · the Bouquet Maker (B1) opens for an admin only: not on sale, nothing 
   const { bouquetPreviewRead } = await import('./_surfaces/makers-surface');
   const r = bouquetPreviewRead();
   assert.equal(r.logoUrl, null);
+  assert.deepEqual(r.mood, [], 'the preview reads no couple');
   assert.ok(r.offer.flowers.length > 0 && r.offer.shapes.length > 0, 'the sample library is the whole catalogue');
   assert.doesNotMatch(JSON.stringify(r), /centavos|price|₱/i, 'the preview read carries no price');
   assert.match(surface, /<BouquetDesigner[^>]*\bseed=\{bouquetSeed\}[^>]*\bpreview\b/, 'the Bouquet Maker opens seeded, in preview');
+  // The designer: Send is off in a preview; it reaches the server only through the one action (no direct writes).
   const designer = read('app/_components/bouquet-maker/bouquet-designer.tsx');
-  assert.match(designer, /preview: true;/, 'B1: the designer only opens as a preview');
-  assert.match(designer, /<ActionButton[^>]*label="Preview: sending is off"[^>]*disabled/, 'its last step shows Send off');
-  assert.doesNotMatch(designer, /Action\(|supabase|fetch\(|localStorage|sendChatMessage/, 'B1 sends or saves something');
+  assert.match(designer, /<ActionButton[^>]*label="Preview: sending is off"[^>]*disabled/, 'its preview shows Send off');
+  assert.match(designer, /if \(preview \|\| checks\.blocks\.length/, 'a preview sends');
+  assert.match(designer, /off: preview \|\| seed != null/, 'a preview keeps a draft');
+  assert.doesNotMatch(designer, /supabase|fetch\(|localStorage|sendChatMessage/, 'the designer writes around the action');
+  // Every chat door asks the server, and the server's one gate says no for every shop while `tool` is null.
+  assert.match(read('lib/bouquet-maker.server.ts'), /readShopMakerOpen\(admin, vendorProfileId, 'bouquet', eventId\)/);
 });

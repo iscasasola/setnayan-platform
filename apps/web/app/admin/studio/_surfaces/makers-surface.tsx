@@ -70,7 +70,7 @@ export function bagPreviewRead(): BagOpenRead {
 
 /** The Bouquet Maker's read without a call: the sample florist, the prototype's sample library, no logo, no price. */
 export function bouquetPreviewRead(): BouquetOpenRead {
-  return { shopName: MAKERS_PREVIEW_SHOP, logoUrl: null, offer: fullBouquetOffer() };
+  return { ok: true, op: 'open', shopName: MAKERS_PREVIEW_SHOP, logoUrl: null, offer: fullBouquetOffer(), mood: [] };
 }
 
 const ICONS: Record<MakerKey, typeof Cake> = { cake: Cake, gown: Shirt, shoe: Footprints, jewellery: Gem, bag: ShoppingBag, bouquet: Flower2 };
@@ -176,12 +176,12 @@ function BagPreview({ onClose }: PreviewProps) {
   );
 }
 
-/** The Bouquet Maker (B1, not on sale): the sample florist, every pick in the sample library, sending off (`preview`). */
+/** The Bouquet Maker (not on sale): the sample florist, every pick in the sample library, sending off (`preview`). */
 function BouquetPreview({ onClose }: PreviewProps) {
   const bouquetSeed = useMemo(() => bouquetPreviewRead(), []);
   return (
     <Suspense fallback={<div className="fixed inset-0 z-50 bg-paper skeleton" aria-busy="true" />}>
-      <BouquetDesigner seed={bouquetSeed} preview onClose={onClose} />
+      <BouquetDesigner threadId="admin-preview" seed={bouquetSeed} preview onClose={onClose} />
     </Suspense>
   );
 }

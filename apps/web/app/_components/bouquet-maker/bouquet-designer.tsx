@@ -1,22 +1,29 @@
 'use client';
 
 /**
- * 💐 DESIGN A BOUQUET — the Bouquet Maker's designer (specs BOUQUET_MAKER_PLAN_2026-12-22; the approved prototype
- * bouquet-maker-p0 P5). Owner, 22 Dec 2026: *"keep building the next versions of the makers"*.
- *
- * PHASE B1: a Setnayan admin opens it from Admin › Studio › Makers (and `/dev/bouquet-maker-lab` in development), on a
- * sample florist with the prototype's sample library. It is not on sale (`lib/makers.ts`, `tool: null`): no shop holds
- * it, nothing is sent and nothing is saved — so `preview` is the only way it opens today, and Send stays off.
+ * 💐 DESIGN A BOUQUET — the bride's designer, opened FROM THE CHAT (specs BOUQUET_MAKER_PLAN_2026-12-22 B2; the approved
+ * prototype bouquet-maker-p0 P5). Owner, 22 Dec 2026: *"keep building the next versions of the makers"*. The Bag
+ * Maker's way in: the ＋ tile, the florist's invite card, or "Change my design" on her own design card (starts from that
+ * design — Send posts a NEW version).
  *
  * The house layout of the Bag Maker: full screen on a phone (✕ goes back), the split view on a computer — the 3D
  * bouquet on the left, the steps on the right — floating as the shared full-screen tool (`RiseScreen`, `bare`). Three
  * levels (Basic · Complete · Expert) show more or fewer choices; every level makes a whole bouquet. The steps are the
- * prototype's: Shape · Size · Flowers · Accents & greens · Wrap · Copies · Check (its Send card is on Check).
+ * prototype's: Shape · Size · Flowers · Accents & greens · Wrap · Copies · Check.
  *
+ *   · Only what the florist offers shows (its library, read on the server — `bouquetOfferOf`): its shapes, its flowers
+ *     in the colours it gets each in, its accents, greens and wraps, pearl pins, "Any colour" if it allows it.
+ *   · Her Mood Board colours come first on each flower: the florist's nearest colour to each of hers.
+ *   · Send → `bouquetAction({ op: 'send' })` re-reads the florist's library, re-checks every pick and posts ONE card in
+ *     this chat. A design that did not go across says so and offers Send again — it is never shown as sent.
+ *   · The design in progress is kept on this device until Send (`useMakerDraft`, lib/maker-design-draft.ts).
+ *
+ * 🔒 NOT ON SALE YET (B2): no shop holds the Bouquet Maker, so no chat opens it. A Setnayan admin opens it from Admin ›
+ *    Studio › Makers on a sample florist (`preview`: Send is off, nothing is kept), and `/dev/bouquet-maker-lab` too.
  * 💰 No price here, ever (the makers' rule): the florist prices a design in the chat.
  */
-import { useEffect, useMemo, useState } from 'react';
-import { AlertCircle, ArrowLeft, ArrowRight, Check, Plus, RotateCcw, Send, Trash2, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AlertCircle, ArrowLeft, ArrowRight, Check, MessageCircle, Plus, RotateCcw, RotateCw, Send, Trash2, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { RiseScreen, useRiseClose } from '@/app/_components/rise/rise-screen';
 import {
@@ -41,6 +48,7 @@ import {
   bqColOf,
   newBouquetCopy,
   offeredColours,
+  sanitizeBouquetConfig,
   startingBouquetConfig,
   type BouquetBuiltInfo,
   type BouquetConfig,
@@ -52,17 +60,21 @@ import {
   type BqShape,
   type BqSize,
 } from '@/lib/bouquet-config';
+import { BOUQUET_DESIGN_NOT_SENT, BOUQUET_PRICED_IN_CHAT } from '@/lib/bouquet-maker';
 import type { BouquetStudioView } from '@/lib/bouquet-3d/types';
+import { MakerDraftLine, useMakerDraft } from '@/app/_components/maker-design-draft';
 import { BouquetView } from './bouquet-view';
+import { bouquetAction } from './bouquet-call';
+import type { BouquetOpenRead } from './bouquet-actions';
 import css from '../cake-maker/cake-designer.module.css';
 import own from './bouquet-designer.module.css';
 
-/** What the designer opens on: the florist's name, its own logo (`makerShopLogoUrl`, or null for the mark), its library. */
-export type BouquetOpenRead = { shopName: string; logoUrl: string | null; offer: BouquetOffer };
+export type { BouquetOpenRead };
 
 type Step = 'shape' | 'size' | 'flowers' | 'accents' | 'wrap' | 'copies' | 'check';
 const STEP_NAME: Record<Step, string> = { shape: 'Shape', size: 'Size', flowers: 'Flowers', accents: 'Accents & greens', wrap: 'Wrap', copies: 'Copies', check: 'Check' };
 type Look = { view: 'stand' | 'hand' | 'copies'; cam: BouquetStudioView['cam']; spin: boolean };
+type SendState = { s: 'idle' } | { s: 'sending' } | { s: 'sent' } | { s: 'failed'; message: string };
 const CAMS: readonly [NonNullable<BouquetStudioView['cam']>, string][] = [
   ['front', 'Front'],
   ['side', 'Side'],
@@ -71,63 +83,194 @@ const CAMS: readonly [NonNullable<BouquetStudioView['cam']>, string][] = [
 ];
 
 export function BouquetDesigner({
-  seed,
+  threadId,
   onClose,
+  onSent,
   start = null,
+  seed,
+  preview = false,
   startLook,
 }: {
-  /** The florist's read — in B1 always a sample (the admin preview, the lab). */
-  seed: BouquetOpenRead;
+  threadId: string;
   onClose: () => void;
-  /** Labs only: start from this design. */
+  /** After a design is posted — the chat refreshes its messages. */
+  onSent?: () => void;
+  /** "Change my design" on her own card: start from that design (Send posts a new version). Labs: a sample design. */
   start?: BouquetConfig | null;
+  /** Labs and the admin preview — the florist's read without a call (or 'failed' to draw the refused read). */
+  seed?: BouquetOpenRead | 'failed';
+  /** 🛡 Admin › Studio › Makers and the lab: a sample florist. Send is off — nothing is posted or kept. */
+  preview?: boolean;
   /** Labs only: start in a hand, or with every copy. */
   startLook?: Look['view'];
-  /** 🛡 B1: always a preview — Send is off, nothing is posted or saved. B2 adds the chat's send. */
-  preview: true;
 }) {
   return (
     <RiseScreen bare="Design a bouquet" kind="zoom" data="bouquet-designer" onClose={onClose}>
-      <Opened seed={seed} onClose={onClose} start={start} startLook={startLook} />
+      <Opened threadId={threadId} onClose={onClose} onSent={onSent} start={start} seed={seed} preview={preview} startLook={startLook} />
     </RiseScreen>
   );
 }
 
-function Opened({ seed, onClose: onGone, start, startLook }: { seed: BouquetOpenRead; onClose: () => void; start: BouquetConfig | null; startLook?: Look['view'] }) {
+function Opened({
+  threadId,
+  onClose: onGone,
+  onSent,
+  start,
+  seed,
+  preview,
+  startLook,
+}: {
+  threadId: string;
+  onClose: () => void;
+  onSent?: () => void;
+  start: BouquetConfig | null;
+  seed?: BouquetOpenRead | 'failed';
+  preview: boolean;
+  startLook?: Look['view'];
+}) {
+  // ✕ and "View the conversation" step out through the screen (its reverse, its Back entry).
   const onClose = useRiseClose() ?? onGone;
+  const [read, setRead] = useState<{ s: 'loading' } | { s: 'failed'; message: string } | { s: 'ok'; data: BouquetOpenRead }>(
+    seed === 'failed' ? { s: 'failed', message: 'Couldn’t open the Bouquet Maker.' } : seed ? { s: 'ok', data: seed } : { s: 'loading' },
+  );
+  const load = useCallback(() => {
+    setRead({ s: 'loading' });
+    bouquetAction({ op: 'open', threadId })
+      .then((r) => setRead(r.ok && r.op === 'open' ? { s: 'ok', data: r } : { s: 'failed', message: r.ok ? 'Couldn’t open the Bouquet Maker.' : r.message }))
+      .catch(() => setRead({ s: 'failed', message: 'Couldn’t open the Bouquet Maker.' }));
+  }, [threadId]);
+  useEffect(() => {
+    if (!seed) load();
+  }, [load, seed]);
+  // 📝 The design in progress is kept on this device until Send (lib/maker-design-draft.ts); previews and labs keep nothing.
+  const draft = useMakerDraft<BouquetConfig>({ maker: 'bouquet', threadId, start, off: preview || seed != null });
+  const restored = read.s === 'ok' ? draft.restore((raw) => bouquetDraftOf(raw, read.data.offer)) : null;
+
   return (
     <div className={`${css.root} ${own.root}`} data-bouquet-designer="">
       <div className="contents">
-        <Designer data={seed} start={start} onClose={onClose} startLook={startLook} />
+        {read.s === 'ok' ? (
+          <>
+            <Designer
+              key={draft.round}
+              data={read.data}
+              threadId={threadId}
+              start={restored ?? start}
+              onClose={onClose}
+              onSent={() => {
+                draft.clear();
+                onSent?.();
+              }}
+              onDraft={draft.keep}
+              preview={preview}
+              startLook={startLook}
+            />
+            <MakerDraftLine show={draft.showLine && restored != null} onStartFresh={draft.startFresh} />
+          </>
+        ) : (
+          <>
+            <Head shop={null} sub={read.s === 'failed' ? undefined : 'Opening…'} onClose={onClose} />
+            {read.s === 'loading' ? (
+              <div className={css.body} aria-busy="true">
+                <div className={`skeleton ${css.ghost}`} />
+              </div>
+            ) : (
+              <div className={css.body} role="alert" data-bouquet-designer-failed="">
+                <p className={css.failT}>
+                  <AlertCircle aria-hidden className="h-4 w-4" /> {read.message}
+                </p>
+                <p className={css.note}>Nothing was sent.</p>
+                <ActionButton tone="neutral" icon={RotateCw} label="Try again" onClick={load} />
+              </div>
+            )}
+          </>
+        )}
       </div>
     </div>
   );
 }
 
-function Head({ sub, onClose, onReset }: { sub: string; onClose: () => void; onReset: () => void }) {
+/** A kept draft, as the florist's library allows it today (the server's own check), or null. */
+function bouquetDraftOf(raw: unknown, offer: BouquetOffer): BouquetConfig | null {
+  const checked = sanitizeBouquetConfig(raw, offer);
+  return checked.ok ? checked.config : null;
+}
+
+/** How close a florist's colour must be to hers to stand for it (RGB distance) — a sage board never offers a pink rose as "hers". */
+const MOOD_NEAR = 45;
+
+/** Her Mood Board colour → the florist's nearest colour for this flower (its offered `BQ_PAL` keys), or null if none is near. */
+function nearestOf(hex: string, keys: readonly string[]): string | null {
+  const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const [r, g, b] = rgb(hex);
+  let best: string | null = null;
+  let bestD = Infinity;
+  for (const k of keys) {
+    const [R, G, B] = rgb(BQ_PAL[k]![0]);
+    const d = (r! - R!) ** 2 + (g! - G!) ** 2 + (b! - B!) ** 2;
+    if (d < bestD) {
+      bestD = d;
+      best = k;
+    }
+  }
+  return bestD <= MOOD_NEAR * MOOD_NEAR ? best : null;
+}
+
+/** `sub` replaces "<florist> · from your chat": "Opening…" while it loads, "nothing is sent or saved" in a preview. */
+function Head({ shop, sub, onClose, onReset }: { shop: string | null; sub?: string; onClose: () => void; onReset?: () => void }) {
   return (
     <header className={css.head}>
       <button type="button" className={`${css.iconBtn} ${css.phoneOnly}`} aria-label="Close" onClick={onClose}>
         <X aria-hidden className="h-5 w-5" />
       </button>
-      <button type="button" className={`${css.iconBtn} ${css.wideOnly}`} aria-label="Back" onClick={onClose}>
+      <button type="button" className={`${css.iconBtn} ${css.wideOnly}`} aria-label="Back to the chat" onClick={onClose}>
         <ArrowLeft aria-hidden className="h-5 w-5" />
       </button>
       <span className={css.headT}>
         <h2 id="bouquet-designer-h">Design a bouquet</h2>
-        <small>{sub}</small>
+        {sub ? <small>{sub}</small> : shop ? <small>{shop} · from your chat</small> : null}
       </span>
-      <button type="button" className={css.reset} onClick={onReset} data-bouquet-reset="">
-        <RotateCcw aria-hidden className="h-4 w-4" />
-        Start over
-      </button>
+      {onReset ? (
+        <button type="button" className={css.reset} onClick={onReset} data-bouquet-reset="">
+          <RotateCcw aria-hidden className="h-4 w-4" />
+          Start over
+        </button>
+      ) : null}
     </header>
   );
 }
 
-function Designer({ data, start, onClose, startLook }: { data: BouquetOpenRead; start: BouquetConfig | null; onClose: () => void; startLook?: Look['view'] }) {
+function Designer({
+  data,
+  threadId,
+  start,
+  onClose,
+  onSent,
+  onDraft,
+  preview,
+  startLook,
+}: {
+  data: BouquetOpenRead;
+  threadId: string;
+  start: BouquetConfig | null;
+  onClose: () => void;
+  onSent?: () => void;
+  onDraft?: (c: BouquetConfig) => void;
+  preview: boolean;
+  startLook?: Look['view'];
+}) {
   const o = data.offer;
-  const [config, setConfig] = useState<BouquetConfig>(() => start ?? startingBouquetConfig(o));
+  const [config, setConfigRaw] = useState<BouquetConfig>(() => start ?? startingBouquetConfig(o));
+  const [send, setSend] = useState<SendState>({ s: 'idle' });
+  // Any change after a failed send clears the failure (a design in flight keeps its state).
+  const setConfig: typeof setConfigRaw = (v) => {
+    setConfigRaw(v);
+    setSend((x) => (x.s === 'sending' ? x : { s: 'idle' }));
+  };
+  // 📝 Every change is kept as the draft (the first is the design it opened with).
+  useEffect(() => {
+    onDraft?.(config);
+  }, [config, onDraft]);
   const [step, setStep] = useState<Step>('shape');
   const [look, setLook] = useState<Look>({ view: startLook ?? 'stand', cam: null, spin: false });
   const [info, setInfo] = useState<BouquetBuiltInfo | null>(null);
@@ -143,6 +286,30 @@ function Designer({ data, start, onClose, startLook }: { data: BouquetOpenRead; 
   const steps: Step[] = ['shape', 'size', 'flowers', 'accents', 'wrap', ...(o.copies.max > 1 ? (['copies'] as const) : []), 'check'];
   const at = steps.indexOf(step);
   const recipe = bouquetRecipe(info);
+  // Her Mood Board colours, as the florist's nearest colour for each flower (one swatch per colour it lands on).
+  const moodFor = (t: BqFocal) => {
+    const keys = offeredColours(o, t);
+    const out: { key: string; slot: string }[] = [];
+    for (const m of data.mood) {
+      const k = nearestOf(m.hex, keys);
+      if (k && !out.some((x) => x.key === k)) out.push({ key: k, slot: m.slot });
+    }
+    return out;
+  };
+
+  const doSend = async () => {
+    if (preview || checks.blocks.length || send.s === 'sending') return;
+    setSend({ s: 'sending' });
+    try {
+      const r = await bouquetAction({ op: 'send', threadId, config, counts: info?.counts ?? {} });
+      if (r.ok) {
+        setSend({ s: 'sent' });
+        onSent?.();
+      } else setSend({ s: 'failed', message: r.message });
+    } catch {
+      setSend({ s: 'failed', message: BOUQUET_DESIGN_NOT_SENT });
+    }
+  };
 
   // The copies view needs copies; without them the stand shows.
   const shownView = look.view === 'copies' && !config.copies.length ? 'stand' : look.view;
@@ -182,12 +349,14 @@ function Designer({ data, start, onClose, startLook }: { data: BouquetOpenRead; 
   return (
     <>
       <Head
-        sub={`${data.shopName} · nothing is sent or saved`}
+        shop={data.shopName}
+        sub={preview ? `${data.shopName} · nothing is sent or saved` : undefined}
         onClose={onClose}
         onReset={() => {
           setConfig({ ...startingBouquetConfig(o), level: config.level });
           setFin({ auto: false, user: 'wrapped' });
           setStep('shape');
+          setSend({ s: 'idle' });
         }}
       />
       <div className={css.split}>
@@ -198,7 +367,7 @@ function Designer({ data, start, onClose, startLook }: { data: BouquetOpenRead; 
               config={config}
               view={view}
               shopName={data.shopName}
-              brand={{ logoUrl: data.logoUrl, floor: true }}
+              brand={{ logoUrl: data.logoUrl, floor: data.floorLogo !== false }}
               title={`Your bouquet — ${sh.n}, size ${config.size.toUpperCase()}`}
               onBuilt={(i) => setInfo((was) => (JSON.stringify(was) === JSON.stringify(i) ? was : i))}
             />
@@ -289,6 +458,18 @@ function Designer({ data, start, onClose, startLook }: { data: BouquetOpenRead; 
                       <Row name={F.n} sub={F.sub} on={s.on} onClick={() => setFlower(t, { on: !s.on })} />
                       {s.on ? (
                         <>
+                          {moodFor(t).length ? (
+                            <>
+                              <p className={css.note}>From your Mood Board</p>
+                              <Swatches
+                                label={`${F.n}, from your Mood Board`}
+                                items={moodFor(t).map(({ key, slot }) => [key, BQ_PAL[key]![0], `${BQ_PAL[key]![1]} · ${slot}`] as const)}
+                                on={s.col}
+                                onPick={(col) => setFlower(t, { col })}
+                              />
+                              <p className={css.note}>All its colours</p>
+                            </>
+                          ) : null}
                           <Swatches label={`${F.n} colour`} items={offeredColours(o, t).map((k) => [k, BQ_PAL[k]![0], BQ_PAL[k]![1]] as const)} on={s.col} onPick={(col) => setFlower(t, { col })} />
                           {atLeast('expert') && o.anyColour ? <AnyColour label={`${F.n}, any colour`} value={bqColOf(s.col)} onPick={(col) => setFlower(t, { col })} /> : null}
                           {atLeast('complete') && !bout ? <Amounts label={`How many ${F.n.toLowerCase()}`} on={s.amt} onPick={(amt) => setFlower(t, { amt })} /> : null}
@@ -525,18 +706,43 @@ function Designer({ data, start, onClose, startLook }: { data: BouquetOpenRead; 
           </div>
 
           <footer className={css.bar}>
-            <div className={css.tot}>
-              <small>{config.copies.length ? `${config.copies.length + 1} pieces` : 'One bouquet'}</small>
-              <small>Your florist confirms what is in season.</small>
-            </div>
-            {at < steps.length - 1 ? (
-              <ActionButton tone="brand" main icon={ArrowRight} label={`Next: ${STEP_NAME[steps[at + 1]!]}`} onClick={() => setStep(steps[at + 1]!)} data-bouquet-next="" />
+            {send.s === 'sent' ? (
+              <div className={css.sent} role="status" data-bouquet-sent="">
+                <Check aria-hidden className="h-4 w-4 flex-none" />
+                <span>Sent to {data.shopName} — your design is in the message.</span>
+                <ActionButton tone="neutral" icon={MessageCircle} label="View the conversation" onClick={onClose} />
+              </div>
             ) : (
-              <ActionButton tone="neutral" icon={Send} label="Preview: sending is off" disabled data-bouquet-preview="" />
+              <>
+                <div className={css.tot}>
+                  <small>{config.copies.length ? `${config.copies.length + 1} pieces` : 'One bouquet'}</small>
+                  <small>{at < steps.length - 1 ? 'Your florist confirms what is in season.' : BOUQUET_PRICED_IN_CHAT}</small>
+                </div>
+                {at < steps.length - 1 ? (
+                  <ActionButton tone="brand" main icon={ArrowRight} label={`Next: ${STEP_NAME[steps[at + 1]!]}`} onClick={() => setStep(steps[at + 1]!)} data-bouquet-next="" />
+                ) : preview ? (
+                  <ActionButton tone="neutral" icon={Send} label="Preview: sending is off" disabled data-bouquet-preview="" />
+                ) : (
+                  <ActionButton
+                    tone="brand"
+                    main
+                    icon={Send}
+                    label={send.s === 'sending' ? 'Sending…' : send.s === 'failed' ? 'Send again' : `Send to ${data.shopName}`}
+                    onClick={doSend}
+                    disabled={checks.blocks.length > 0 || send.s === 'sending'}
+                    data-bouquet-send=""
+                  />
+                )}
+              </>
             )}
-            {checks.blocks.length ? (
+            {checks.blocks.length && send.s !== 'sent' ? (
               <p className={css.warn} role="status">
                 <AlertCircle aria-hidden className="h-3.5 w-3.5" /> {checks.blocks[0]}
+              </p>
+            ) : null}
+            {send.s === 'failed' ? (
+              <p className={css.warn} role="alert" data-bouquet-not-sent="">
+                <AlertCircle aria-hidden className="h-3.5 w-3.5" /> Not delivered: {send.message}
               </p>
             ) : null}
           </footer>

@@ -1,0 +1,130 @@
+'use client';
+
+/**
+ * 💐 THE BOUQUET DESIGN CARD — one card in the couple–florist chat for every design a bride sends from the Bouquet
+ * Maker (specs BOUQUET_MAKER_PLAN_2026-12-22 B2, the Bag design card's way).
+ *
+ * It reads the stored design through `bouquetAction({ op: 'design' })` (RLS: only a member of this chat), never the
+ * browser's copy. The rows and the quote are built on the server; the bride's device never holds a cost:
+ *
+ *   · the bride   → "Your bouquet design · Sent", her choices, "Your florist prices this design in the chat" · Change my
+ *                   design (reopens her design to change and send again) · a replaced one says so.
+ *   · the florist → "Bouquet design · New", the same rows · Make a quote opens the shipped quote card PREFILLED from the
+ *                   florist's own list (parts it has no price for, and the copies' flowers, are named in the note —
+ *                   never guessed) · Reply.
+ *
+ * A failed read says so with Try again; it is never shown as an empty design.
+ */
+import { useCallback, useEffect, useState } from 'react';
+import { AlertCircle, FileText, Flower2, MessageCircle, RotateCw } from 'lucide-react';
+import { ActionButton } from '@/components/action-button';
+import { bouquetAction } from '@/app/_components/bouquet-maker/bouquet-call';
+import type { BouquetDesignRead } from '@/app/_components/bouquet-maker/bouquet-actions';
+import { BouquetMakerFromChat } from '@/app/_components/bouquet-maker/bouquet-plus';
+import { BOUQUET_CARD_WORDS as W } from '@/lib/bouquet-maker';
+import { MakeQuoteCard } from './make-quote-card';
+import css from './cake-design-card.module.css';
+
+type ReadState = { at: 'loading' } | { at: 'failed' } | { at: 'ok'; data: BouquetDesignRead };
+
+export function BouquetDesignCard({
+  threadId,
+  messageId,
+  eventDate = null,
+  stamp = null,
+  seed,
+}: {
+  threadId: string;
+  messageId: string;
+  eventDate?: string | null;
+  stamp?: string | null;
+  /** Labs only: a design to draw without a read (or 'failed' to draw the refused read). */
+  seed?: BouquetDesignRead | 'failed';
+}) {
+  const [read, setRead] = useState<ReadState>(seed === 'failed' ? { at: 'failed' } : seed ? { at: 'ok', data: seed } : { at: 'loading' });
+  const [quoting, setQuoting] = useState(false);
+  const [reopen, setReopen] = useState(false);
+  const load = useCallback(() => {
+    setRead({ at: 'loading' });
+    void bouquetAction({ op: 'design', threadId, messageId })
+      .then((r) => setRead(r.ok && r.op === 'design' ? { at: 'ok', data: r } : { at: 'failed' }))
+      .catch(() => setRead({ at: 'failed' }));
+  }, [threadId, messageId]);
+  useEffect(() => {
+    if (!seed) load();
+  }, [load, seed]);
+
+  if (read.at === 'loading') {
+    return (
+      <section className={css.rcard} aria-busy="true" aria-label={W.shopTitle}>
+        <div className={css.rh}>
+          <Flower2 aria-hidden width={18} height={18} className={css.ic} />
+          <b>{W.shopTitle}</b>
+        </div>
+        <div className={`skeleton ${css.ghost}`} />
+      </section>
+    );
+  }
+  if (read.at === 'failed') {
+    return (
+      <section className={`${css.rcard} ${css.fail}`} aria-label={W.shopTitle} data-bouquet-design="failed">
+        <div className={css.rh}>
+          <AlertCircle aria-hidden width={18} height={18} className={css.icFail} />
+          <b>{W.unread}</b>
+        </div>
+        <p className={css.lline}>{W.unreadWhy}</p>
+        <div className={css.ra}>
+          <ActionButton tone="neutral" icon={RotateCw} label="Try again" onClick={load} />
+        </div>
+      </section>
+    );
+  }
+
+  const { viewer, rows, quote, replaced, config } = read.data;
+  const bride = viewer === 'couple';
+
+  if (quoting && !bride && quote) {
+    return <MakeQuoteCard threadId={threadId} eventDate={eventDate} onClose={() => setQuoting(false)} prefill={{ picked: [], ...quote.prefill }} />;
+  }
+
+  const title = bride ? W.brideTitle : W.shopTitle;
+  return (
+    <section className={`${css.rcard} ${replaced ? css.old : ''}`} aria-label={title} data-bouquet-design={viewer} data-bouquet-replaced={replaced ? '' : undefined}>
+      <div className={css.rh}>
+        <Flower2 aria-hidden width={18} height={18} className={css.ic} />
+        <b>{title}</b>
+        <span className={css.chip}>{replaced ? W.replaced : bride ? W.sent : W.fresh}</span>
+      </div>
+      {replaced ? <p className={css.lline}>{bride ? W.brideReplaced : W.shopReplaced}</p> : null}
+      {rows.map((r) => (
+        <div key={r.label} className={css.rr}>
+          <span>{r.label}</span>
+          <b>{r.words}</b>
+        </div>
+      ))}
+      <p className={css.lline}>{bride ? W.brideAsk : W.shopAsk}</p>
+      {bride ? (
+        <div className={css.ra}>
+          <ActionButton tone="neutral" icon={Flower2} label={W.open} onClick={() => setReopen(true)} data-bouquet-reopen="" />
+        </div>
+      ) : null}
+      {reopen ? <BouquetMakerFromChat threadId={threadId} start={config} onClose={() => setReopen(false)} /> : null}
+      {!bride && !replaced ? (
+        <div className={css.ra}>
+          {quote ? <ActionButton tone="brand" main icon={FileText} label="Make a quote" onClick={() => setQuoting(true)} data-bouquet-quote="" /> : null}
+          <ActionButton
+            tone="neutral"
+            icon={MessageCircle}
+            label="Reply"
+            onClick={() => {
+              const box = document.querySelector<HTMLTextAreaElement>('[data-chat-composer-row] textarea');
+              box?.scrollIntoView({ block: 'nearest' });
+              box?.focus();
+            }}
+          />
+        </div>
+      ) : null}
+      {stamp ? <p className={css.meta}>{stamp}</p> : null}
+    </section>
+  );
+}

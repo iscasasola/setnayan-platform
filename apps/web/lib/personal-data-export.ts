@@ -327,6 +327,7 @@ export async function buildPersonalDataExport(
     ownGownDesignsRes,
     ownRingDesignsRes,
     ownBagDesignsRes,
+    ownBouquetDesignsRes,
     ownGownFittingsRes,
     ownShoeDesignsRes,
     ownShoeFittingsRes,
@@ -937,6 +938,14 @@ export async function buildPersonalDataExport(
       .select('design_id, thread_id, config, created_at')
       .eq('created_by', user.id)
       .order('created_at', { ascending: true }),
+    // RA 10173 (2026-12-22) — THE BOUQUET DESIGNS THIS SUBJECT SENT from the chat's Bouquet Maker (specs
+    // BOUQUET_MAKER_PLAN_2026-12-22 B2). AUTHOR-scoped on created_by: her own design (shape, flowers and colours, wrap,
+    // the names on her entourage's copies) and the flower counts she saw. No price is stored on this row.
+    supabase
+      .from('bouquet_designs')
+      .select('design_id, thread_id, config, counts, created_at')
+      .eq('created_by', user.id)
+      .order('created_at', { ascending: true }),
     // RA 10173 (2026-11-27, coordinator ruling) — THE DESIGNER'S TAPE ON HER GOWN DESIGNS. Her body, measured by the
     // shop: personal data about her, so it is in her file. Read-only here; in the app it stays shop-only (its RLS admits
     // the shop alone), so it is read on the SERVICE-ROLE client, scoped by an inner join to the designs SHE sent.
@@ -1354,6 +1363,7 @@ export async function buildPersonalDataExport(
   const ownGownDesigns = listOutcome('gown_designs_sent', ownGownDesignsRes);
   const ownRingDesigns = listOutcome('ring_designs_sent', ownRingDesignsRes);
   const ownBagDesigns = listOutcome('bag_designs_sent', ownBagDesignsRes);
+  const ownBouquetDesigns = listOutcome('bouquet_designs_sent', ownBouquetDesignsRes);
   const ownGownFittings = listOutcome('gown_fittings_of_her_designs', ownGownFittingsRes, adminUnavailable);
   const ownShoeDesigns = listOutcome('shoe_designs_sent', ownShoeDesignsRes);
   const ownShoeFittings = listOutcome('shoe_fittings_of_their_designs', ownShoeFittingsRes, adminUnavailable);
@@ -1527,6 +1537,7 @@ export async function buildPersonalDataExport(
     ownGownDesigns,
     ownRingDesigns,
     ownBagDesigns,
+    ownBouquetDesigns,
     ownGownFittings,
     ownShoeDesigns,
     ownShoeFittings,
@@ -1725,6 +1736,8 @@ export async function buildPersonalDataExport(
     ring_designs_sent: ownRingDesigns.rows,
     // 👜 The bag designs the subject sent from the chat's Bag Maker (her design and her copies' names). Author-scoped.
     bag_designs_sent: ownBagDesigns.rows,
+    // 💐 The bouquet designs the subject sent from the chat's Bouquet Maker (her design, her copies' names). Author-scoped.
+    bouquet_designs_sent: ownBouquetDesigns.rows,
     // 📏 The designer's tape on the gown designs she sent (her body, measured by the shop). Read-only; the shop's
     // own staff id is not in the projection.
     gown_fittings_of_her_designs: ownGownFittings.rows.map((r) => {

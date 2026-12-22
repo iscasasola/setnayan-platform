@@ -8,6 +8,8 @@
  *       &look=hand|copies                start in a hand, or with two sample copies beside the bride's
  *       &logo=https://…                  the florist's own logo (through `makerShopLogoUrl`, as a shop's would be)
  *   ?view=figure&shape=…&look=stand|hand|copies   one bouquet in 3D, filling the screen (for close looks)
+ *   ?view=setup                          the florist's shop setup page (B2) on the fresh library, Save off
+ *       &look=locked                     as a shop that does not hold the maker sees it (not on sale yet)
  *
  * No amount is shown anywhere: a bouquet design carries no price.
  */

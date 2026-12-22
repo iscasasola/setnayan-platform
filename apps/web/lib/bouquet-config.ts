@@ -149,27 +149,48 @@ export type BouquetConfig = {
   copies: BouquetCopy[];
 };
 
-/** What a florist offers (B2: ticked by the shop). Catalog ids only — never a price. */
+/** The most pieces one order can hold (the bride's own counted) — bounds a typo in a florist's library, nothing else. */
+export const BOUQUET_COPIES_HARD_MAX = 30;
+
+/**
+ * What a florist offers (B2: ticked by the shop on Shop › Your widgets › Bouquet Maker, `lib/bouquet-maker.ts`).
+ * Catalog ids only — never a price.
+ */
 export type BouquetOffer = {
   shapes: BqShape[];
   flowers: BqFocal[];
+  /** The colours the florist gets each offered flower in (`BQ_PAL` keys from that flower's own `pal`), at least one each. */
+  colours: Partial<Record<BqFocal, string[]>>;
   accents: BqAccent[];
   greens: BqGreen[];
   wraps: BqWrap[];
+  /** Pearl pins in the handle. */
+  pearls: boolean;
+  /** Expert's "Any colour" for a flower or a ribbon — the florist says yes, then confirms what it can do in the chat. */
+  anyColour: boolean;
   /** Copies for the entourage: at most `max` pieces in one order (the bride's own counted), a name on each if asked. */
   copies: { max: number; nameRequired: boolean };
 };
 
-/** The prototype's sample library: everything, up to 12 pieces, a name on every copy. */
+/** The prototype's sample library: everything, every colour, up to 12 pieces, a name on every copy. */
 export function fullBouquetOffer(): BouquetOffer {
   return {
     shapes: [...BQ_SHAPE_IDS],
     flowers: [...BQ_FOCAL],
+    colours: Object.fromEntries(BQ_FOCAL.map((t) => [t, [...BQ_FLOWERS[t].pal]])) as BouquetOffer['colours'],
     accents: ['gyp', 'samp'],
     greens: ['euc', 'rus'],
     wraps: ['satin', 'lace', 'twine'],
+    pearls: true,
+    anyColour: true,
     copies: { max: 12, nameRequired: true },
   };
+}
+
+/** The colours this florist gets a flower in, in the flower's own order (its whole palette when the library names none). */
+export function offeredColours(offer: BouquetOffer, t: BqFocal): readonly string[] {
+  const own = offer.colours[t];
+  return own && own.length ? BQ_FLOWERS[t].pal.filter((k) => own.includes(k)) : BQ_FLOWERS[t].pal;
 }
 
 /** The prototype's opening design (blush roses and peonies, baby's breath, eucalyptus and ruscus, ivory satin), kept to the offer. */
@@ -202,6 +223,12 @@ export function startingBouquetConfig(offer: BouquetOffer = fullBouquetOffer()):
   };
   if (!offer.shapes.includes(c.shape) && offer.shapes[0]) c.shape = offer.shapes[0];
   for (const t of BQ_FOCAL) if (!offer.flowers.includes(t)) c.fl[t].on = false;
+  // Each flower starts in a colour this florist gets it in.
+  for (const t of BQ_FOCAL) {
+    const cols = offeredColours(offer, t);
+    if (!cols.includes(c.fl[t].col) && cols[0]) c.fl[t].col = cols[0];
+  }
+  if (!offer.pearls) c.pearls = false;
   if (!BQ_FOCAL.some((t) => c.fl[t].on) && offer.flowers[0]) c.fl[offer.flowers[0]].on = true;
   if (!offer.accents.includes('gyp')) c.gyp.on = false;
   for (const g of ['euc', 'rus'] as const) if (!offer.greens.includes(g)) c[g].on = false;
@@ -320,4 +347,119 @@ export function newBouquetCopy(c: Pick<BouquetConfig, 'shape' | 'size'>, role: s
   const smaller: BqSize = ({ l: 'm', m: 's', s: 's' } as const)[c.size];
   const piece: BqPiece = r[1] === 'same' && BQ_SHAPES[c.shape].g ? 'posy' : r[1];
   return { role: r[0], name: '', piece, size: piece === 'posy' && r[0] === 'Flower girl' ? 's' : smaller };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// B2 · the server's check on a design the bride sends — refuses, never repairs
+// ─────────────────────────────────────────────────────────────────────────────
+
+export type BouquetConfigRefusal = { ok: false; problem: string };
+const HEX6 = /^#[0-9a-f]{6}$/i;
+const isKey = <T extends string>(keys: readonly T[], v: unknown): v is T => typeof v === 'string' && (keys as readonly string[]).includes(v);
+const AMOUNTS: readonly BqAmount[] = [1, 2, 3];
+const SIZES: readonly BqSize[] = ['s', 'm', 'l'];
+const PIECES: readonly BqPiece[] = ['same', 'posy', 'bout'];
+/** A copy's name or role as the florist's card shows it: one line, no doubled spaces, 40 letters at most. */
+export const cleanBouquetLabel = (v: string): string => v.replace(/\s+/g, ' ').trim().slice(0, 40);
+
+/**
+ * A design the browser sent, checked against THIS florist's library (`offer`): every shape, flower, colour, accent,
+ * green, wrap and copy must be one the florist offers. Every refusal is a sentence the bride reads. The stored design is
+ * re-checked against `fullBouquetOffer()` when a card reads it.
+ */
+export function sanitizeBouquetConfig(input: unknown, o: BouquetOffer): { ok: true; config: BouquetConfig } | BouquetConfigRefusal {
+  const no = (problem: string): BouquetConfigRefusal => ({ ok: false, problem });
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return no('This bouquet design could not be read.');
+  const r = input as Record<string, unknown>;
+  if (!isKey(BOUQUET_LEVELS.map((l) => l.id), r.level)) return no('This bouquet design could not be read.');
+  if (!isKey(BQ_SHAPE_IDS, r.shape) || !o.shapes.includes(r.shape)) return no('Pick one of the florist’s shapes.');
+  if (!isKey(SIZES, r.size)) return no('Pick a size.');
+  if (!isKey(Object.keys(BQ_SETTINGS) as BqSetting[], r.setting)) return no('Say where the wedding is.');
+  const colourOk = (t: BqFocal, col: unknown): col is string =>
+    typeof col === 'string' && (offeredColours(o, t).includes(col) || (o.anyColour && HEX6.test(col)));
+  const flIn = (r.fl ?? {}) as Record<string, unknown>;
+  if (typeof r.fl !== 'object' || r.fl === null || Array.isArray(r.fl)) return no('The flowers could not be read.');
+  const fl = {} as BouquetConfig['fl'];
+  for (const t of BQ_FOCAL) {
+    const p = (flIn[t] ?? {}) as Record<string, unknown>;
+    if (typeof p.on !== 'boolean' || !AMOUNTS.includes(p.amt as BqAmount) || typeof p.col !== 'string') return no('The flowers could not be read.');
+    if (p.on && !o.flowers.includes(t)) return no(`This florist does not offer ${BQ_FLOWERS[t].n.toLowerCase()}.`);
+    if (p.on && !colourOk(t, p.col)) return no(`Pick one of the florist’s colours for the ${BQ_FLOWERS[t].n.toLowerCase()}.`);
+    fl[t] = { on: p.on, amt: p.amt as BqAmount, col: HEX6.test(p.col) ? p.col.toUpperCase() : p.col };
+  }
+  if (!BQ_FOCAL.some((t) => fl[t].on)) return no('Choose at least one flower.');
+  const gyp = (r.gyp ?? {}) as Record<string, unknown>;
+  if (typeof gyp.on !== 'boolean' || !AMOUNTS.includes(gyp.amt as BqAmount) || !isKey(BQ_ACCENTS.gyp.pal, gyp.col)) return no('The baby’s breath could not be read.');
+  if (gyp.on && !o.accents.includes('gyp')) return no('This florist does not add baby’s breath.');
+  const samp = (r.samp ?? {}) as Record<string, unknown>;
+  if (typeof samp.on !== 'boolean' || !isKey(BQ_ACCENTS.samp.pal, samp.col)) return no('The sampaguita could not be read.');
+  if (samp.on && !o.accents.includes('samp')) return no('This florist does not string sampaguita.');
+  const green = (g: BqGreen) => {
+    const v = (r[g] ?? {}) as Record<string, unknown>;
+    if (typeof v.on !== 'boolean' || !AMOUNTS.includes(v.amt as BqAmount) || typeof v.col !== 'number' || !Number.isInteger(v.col) || v.col < 0 || v.col >= BQ_GREENS[g].pal.length) return null;
+    return { on: v.on, amt: v.amt as BqAmount, col: v.col };
+  };
+  const euc = green('euc');
+  const rus = green('rus');
+  if (!euc || !rus) return no('The greens could not be read.');
+  for (const [g, v] of [['euc', euc], ['rus', rus]] as const) if (v.on && !o.greens.includes(g)) return no(`This florist does not add ${BQ_GREENS[g].n.toLowerCase()}.`);
+  if (!isKey(Object.keys(BQ_WRAPS) as BqWrap[], r.wrap) || !o.wraps.includes(r.wrap)) return no('Pick one of the florist’s wraps.');
+  if (typeof r.ribbon !== 'string' || !(BQ_RIBBONS.some(([h]) => h.toLowerCase() === String(r.ribbon).toLowerCase()) || (o.anyColour && HEX6.test(r.ribbon)))) return no('Pick a ribbon colour.');
+  if (typeof r.twine !== 'string' || !BQ_TWINES.some(([h]) => h.toLowerCase() === String(r.twine).toLowerCase())) return no('Pick a twine.');
+  if (r.finish !== 'wrapped' && r.finish !== 'exposed') return no('Say how the stems are finished.');
+  if (typeof r.pearls !== 'boolean' || (r.pearls && !o.pearls)) return no('This florist does not add pearl pins.');
+  if (typeof r.bow !== 'boolean') return no('This bouquet design could not be read.');
+  if (!Array.isArray(r.copies)) return no('The copies could not be read.');
+  if (r.copies.length + 1 > o.copies.max) return no(`This florist takes up to ${o.copies.max} ${o.copies.max === 1 ? 'piece' : 'pieces'} in one order.`);
+  const copies: BouquetCopy[] = [];
+  let blank = 0;
+  for (const x of r.copies as unknown[]) {
+    const c = (x ?? {}) as Record<string, unknown>;
+    if (typeof c.role !== 'string' || typeof c.name !== 'string' || !isKey(PIECES, c.piece) || !isKey(SIZES, c.size)) return no('The copies could not be read.');
+    const role = cleanBouquetLabel(c.role);
+    if (!role) return no('Say who each copy is for.');
+    const name = cleanBouquetLabel(c.name);
+    if (!name) blank += 1;
+    copies.push({ role, name, piece: c.piece, size: c.size });
+  }
+  if (o.copies.nameRequired && blank > 0) return no(`${blank} ${blank > 1 ? 'copies have' : 'copy has'} no name. This florist needs a name on every copy.`);
+  return {
+    ok: true,
+    config: {
+      level: r.level,
+      shape: r.shape,
+      size: r.size,
+      setting: r.setting,
+      fl,
+      gyp: { on: gyp.on, amt: gyp.amt as BqAmount, col: gyp.col },
+      samp: { on: samp.on, col: samp.col },
+      euc,
+      rus,
+      wrap: r.wrap,
+      ribbon: HEX6.test(r.ribbon) ? r.ribbon.toUpperCase() : r.ribbon,
+      twine: r.twine.toUpperCase(),
+      finish: r.finish,
+      pearls: r.pearls,
+      bow: r.bow,
+      copies,
+    },
+  };
+}
+
+/** The most heads of one flower a counted bouquet can hold — bounds a bad number from the browser, nothing else. */
+export const BOUQUET_COUNT_MAX = 400;
+
+/**
+ * The flower counts the bride saw ("About 9 roses and 2 peonies"), as the 3D handed them back, kept to the flowers that
+ * are in her design. Words only — the florist settles the final count. Anything unreadable is left out, never guessed.
+ */
+export function sanitizeBouquetCounts(input: unknown, c: BouquetConfig): Partial<Record<BqFocal, number>> {
+  const out: Partial<Record<BqFocal, number>> = {};
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return out;
+  const r = input as Record<string, unknown>;
+  for (const t of BQ_FOCAL) {
+    const n = r[t];
+    if (c.fl[t].on && typeof n === 'number' && Number.isInteger(n) && n > 0 && n <= BOUQUET_COUNT_MAX) out[t] = n;
+  }
+  return out;
 }

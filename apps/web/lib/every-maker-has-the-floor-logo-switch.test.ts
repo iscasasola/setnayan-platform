@@ -19,6 +19,7 @@ import { stripComments } from '@/lib/strip-comments';
 import { makerFloorLogoOn } from '@/lib/maker-brand';
 import { cakeShopTemplate, sanitizeCakeShopOptions } from '@/lib/cake-maker';
 import { bagShopTemplate, sanitizeBagShopOptions } from '@/lib/bag-maker';
+import { bouquetShopTemplate, sanitizeBouquetShopOptions } from '@/lib/bouquet-maker';
 import { sanitizeShoeShopOptions, shoeShopTemplate } from '@/lib/shoe-shop';
 
 const WEB = join(__dirname, '..');
@@ -28,6 +29,8 @@ const SANITIZERS = {
   cake: { template: cakeShopTemplate, check: sanitizeCakeShopOptions },
   bag: { template: bagShopTemplate, check: sanitizeBagShopOptions },
   shoe: { template: shoeShopTemplate, check: sanitizeShoeShopOptions },
+  // 💐 The Bouquet Maker's library (B2, 22 Dec 2026) keeps the same switch from its first day.
+  bouquet: { template: bouquetShopTemplate, check: sanitizeBouquetShopOptions },
 } as const;
 
 test('cake, bag and shoe keep the switch: off is stored, on is the default, anything else is refused', () => {
@@ -55,18 +58,18 @@ test('cake, bag and shoe keep the switch: off is stored, on is the default, anyt
 });
 
 test('every shop panel shows "Logo on the floor" and writes floorLogo', () => {
-  for (const f of ['cake', 'shoe', 'bag', 'gown', 'ring']) {
+  for (const f of ['cake', 'shoe', 'bag', 'gown', 'ring', 'bouquet']) {
     const panel = src(`app/vendor-dashboard/shop/_components/${f}-maker-panel.tsx`);
     assert.match(panel, /"Logo on the floor"/, `${f}: the switch is on the panel`);
     assert.match(panel, /floorLogo/, `${f}: it writes floorLogo`);
   }
-  for (const f of ['cake', 'shoe', 'bag']) {
+  for (const f of ['cake', 'shoe', 'bag', 'bouquet']) {
     assert.match(src(`app/vendor-dashboard/shop/_components/${f}-maker-panel.tsx`), /makerFloorLogoOn\(o\)/, `${f}: read through the one rule`);
   }
 });
 
 test('every open read hands the switch on, and every designer draws the floor by it', () => {
-  for (const f of ['bag-maker/bag-actions.ts', 'shoe-maker/shoe-actions.ts', 'gown-maker/gown-actions.ts']) {
+  for (const f of ['bag-maker/bag-actions.ts', 'shoe-maker/shoe-actions.ts', 'gown-maker/gown-actions.ts', 'bouquet-maker/bouquet-actions.ts']) {
     assert.match(src(`app/_components/${f}`), /floorLogo: makerFloorLogoOn\(options\.data\)/, f);
   }
   assert.match(src('app/_components/ring-maker/ring-actions.ts'), /floorLogo: options\.data\.floorLogo !== false/);

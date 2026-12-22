@@ -66,6 +66,8 @@ import own from './bag-designer.module.css';
 type Step = 'shape' | 'size' | 'body' | 'closure' | 'details' | 'copies' | 'check';
 const STEP_NAME: Record<Step, string> = { shape: 'Shape', size: 'Size', body: 'Body', closure: 'Closure & strap', details: 'Details', copies: 'Copies', check: 'Check' };
 
+type StartLook = { view?: 'stand' | 'hand'; open?: boolean };
+
 type SendState = { s: 'idle' } | { s: 'sending' } | { s: 'sent' } | { s: 'failed'; message: string };
 
 export function BagDesigner({
@@ -75,6 +77,7 @@ export function BagDesigner({
   start = null,
   seed,
   preview = false,
+  startLook,
 }: {
   threadId: string;
   onClose: () => void;
@@ -86,10 +89,12 @@ export function BagDesigner({
   seed?: BagOpenRead | 'failed';
   /** 🛡 Admin › Studio › Makers: a Setnayan admin opens the maker on a sample shop. Send is off — nothing is posted. */
   preview?: boolean;
+  /** Labs only: start in a hand, or open (the same as pressing those chips). */
+  startLook?: StartLook;
 }) {
   return (
     <RiseScreen bare="Design a bag" kind="zoom" data="bag-designer" onClose={onClose}>
-      <Opened threadId={threadId} onClose={onClose} onSent={onSent} start={start} seed={seed} preview={preview} />
+      <Opened threadId={threadId} onClose={onClose} onSent={onSent} start={start} seed={seed} preview={preview} startLook={startLook} />
     </RiseScreen>
   );
 }
@@ -101,6 +106,7 @@ function Opened({
   start,
   seed,
   preview,
+  startLook,
 }: {
   threadId: string;
   onClose: () => void;
@@ -108,6 +114,7 @@ function Opened({
   start: BagConfig | null;
   seed?: BagOpenRead | 'failed';
   preview: boolean;
+  startLook?: StartLook;
 }) {
   // ✕ and "View the conversation" step out through the screen (its reverse, its Back entry).
   const onClose = useRiseClose() ?? onGone;
@@ -128,7 +135,7 @@ function Opened({
     <div className={`${css.root} ${own.root}`} data-bag-designer="">
       <div className="contents">
         {read.s === 'ok' ? (
-          <Designer data={read.data} threadId={threadId} start={start} onClose={onClose} onSent={onSent} preview={preview} />
+          <Designer data={read.data} threadId={threadId} start={start} onClose={onClose} onSent={onSent} preview={preview} startLook={startLook} />
         ) : (
           <>
             <Head shop={read.s === 'failed' ? null : 'Opening…'} onClose={onClose} />
@@ -177,13 +184,13 @@ function Head({ shop, onClose, onReset }: { shop: string | null; onClose: () => 
 
 const sameHex = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
-function Designer({ data, threadId, start, onClose, onSent, preview }: { data: BagOpenRead; threadId: string; start: BagConfig | null; onClose: () => void; onSent?: () => void; preview: boolean }) {
+function Designer({ data, threadId, start, onClose, onSent, preview, startLook }: { data: BagOpenRead; threadId: string; start: BagConfig | null; onClose: () => void; onSent?: () => void; preview: boolean; startLook?: StartLook }) {
   const o = data.offer;
   const fresh = useCallback(() => startingBagConfig(o), [o]);
   const [config, setConfig] = useState<BagConfig>(() => start ?? fresh());
   const [step, setStep] = useState<Step>('shape');
   const [send, setSend] = useState<SendState>({ s: 'idle' });
-  const [look, setLook] = useState<{ view: 'stand' | 'hand' | 'copies'; open: boolean; spin: boolean }>({ view: 'stand', open: false, spin: false });
+  const [look, setLook] = useState<{ view: 'stand' | 'hand' | 'copies'; open: boolean; spin: boolean }>({ view: startLook?.view ?? 'stand', open: startLook?.open ?? false, spin: false });
   const patch = (over: Partial<BagConfig>) => {
     setConfig((c) => ({ ...c, ...over }));
     if (send.s !== 'sending') setSend({ s: 'idle' });

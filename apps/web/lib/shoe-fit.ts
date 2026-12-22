@@ -57,8 +57,11 @@ export type ShoeFeet = {
   left: ShoeFoot;
   right: ShoeFoot;
   conditions: ShoeFootCondition[];
-  /** `measured` = typed by the person; `estimated` = from the size chart ("est." on every sheet). */
-  source: 'measured' | 'estimated';
+  /**
+   * `measured` = typed by the person; `estimated` = from the size chart; `traced` = read from a photo of the foot on A4
+   * paper (lib/shoe-trace.ts). Estimated and traced both say "est." on every sheet.
+   */
+  source: 'measured' | 'estimated' | 'traced';
 };
 
 export const emptyShoeFoot = (): ShoeFoot => ({ lengthCm: null, widthCm: null, ballCm: null, instepCm: null });
@@ -118,12 +121,15 @@ export function sanitizeShoeFeet(input: unknown): { ok: true; feet: ShoeFeet } |
   }
   const conds = r.conditions ?? [];
   if (!Array.isArray(conds) || !conds.every((c) => SHOE_FOOT_CONDITIONS.some((x) => x.id === c))) return no('A foot condition could not be read.');
-  const source = r.source === 'estimated' ? 'estimated' : r.source === 'measured' || r.source === undefined ? 'measured' : null;
+  const source = r.source === 'estimated' || r.source === 'traced' ? r.source : r.source === 'measured' || r.source === undefined ? 'measured' : null;
   if (!source) return no('Your feet could not be read.');
   const feet: ShoeFeet = { v: SHOE_FEET_VERSION, left, right, conditions: SHOE_FOOT_CONDITIONS.map((c) => c.id).filter((id) => conds.includes(id)), source };
   if (new TextEncoder().encode(JSON.stringify(feet)).length > SHOE_FEET_MAX_BYTES) return no('Your feet could not be read.');
   return { ok: true, feet };
 }
+
+/** True when the numbers are an estimate (from the size chart, or traced from a photo): "est." wherever they show. */
+export const shoeFeetAreEstimate = (f: Pick<ShoeFeet, 'source'>): boolean => f.source === 'estimated' || f.source === 'traced';
 
 /** True when at least one measurement or condition is in. An empty pair is sent as no feet: the shoemaker measures. */
 export const shoeFeetHasAny = (f: ShoeFeet): boolean => f.conditions.length > 0 || shoeFeetMeasured(f);
@@ -175,7 +181,7 @@ export function shoeFeetForSheet(client: ShoeFeet | null, fit: ShoeFit | null): 
     for (const m of SHOE_FOOT_MEASURES) {
       const shop = fit?.[s][m.key] ?? null;
       const theirs = client?.[s][m.key] ?? null;
-      out[m.key] = shop !== null ? { cm: shop, from: 'shop' } : theirs !== null ? { cm: theirs, from: client!.source === 'estimated' ? 'est' : 'client' } : { cm: null, from: null };
+      out[m.key] = shop !== null ? { cm: shop, from: 'shop' } : theirs !== null ? { cm: theirs, from: shoeFeetAreEstimate(client!) ? 'est' : 'client' } : { cm: null, from: null };
     }
     return out;
   };

@@ -102,7 +102,7 @@ export function ShoeDesignCard({
       ? 'Their feet couldn’t be read just now.'
       : feet.s === 'none'
         ? 'No feet sent: measure them at the fitting.'
-        : SHOE_SIDES.map((s) => `${s.label} ${feet.feet[s.id].lengthCm === null ? '—' : `${feet.feet[s.id].lengthCm} cm`}`).join(' · ') + (feet.feet.source === 'estimated' ? ' (est. from the size)' : '');
+        : SHOE_SIDES.map((s) => `${s.label} ${feet.feet[s.id].lengthCm === null ? '—' : `${feet.feet[s.id].lengthCm} cm`}`).join(' · ') + (feet.feet.source === 'estimated' ? ' (est. from the size)' : feet.feet.source === 'traced' ? ' (est. traced from a photo)' : '');
   const saveFit = (fit: ShoeFit) =>
     setRead((r) => (r.at === 'ok' && r.data.forShop ? { at: 'ok', data: { ...r.data, forShop: { ...r.data.forShop, fit: { s: 'ok', fit, fitAt: new Date().toISOString() } } } } : r));
 

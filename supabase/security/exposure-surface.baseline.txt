@@ -9,13 +9,13 @@
 # See README.md next to this file before changing it. Adding lines is a
 # WIDENING and fails CI; removing lines is a NARROWING and does not.
 #
-# facts: 8797
+# facts: 8811
 #   schema    4
 #   rls       0
 #   rlsforce  0
-#   tpriv     701
-#   col       6356
-#   policy    1279
+#   tpriv     703
+#   col       6366
+#   policy    1281
 #   view      9
 #   func      448
 #
@@ -58,6 +58,7 @@ tpriv	public.booking_fee_ledger|authenticated	SIUD
 tpriv	public.booking_gift_lines|authenticated	S
 tpriv	public.booking_handovers|anon	SIUD
 tpriv	public.booking_handovers|authenticated	SIUD
+tpriv	public.bouquet_designs|authenticated	S
 tpriv	public.budget_allocation_config|anon	SIUD
 tpriv	public.budget_allocation_config|authenticated	SIUD
 tpriv	public.budget_allocation_decisions|authenticated	SIUD
@@ -546,6 +547,7 @@ tpriv	public.vendor_bot_config|anon	SIUD
 tpriv	public.vendor_bot_config|authenticated	SIUD
 tpriv	public.vendor_bot_replies|anon	SIUD
 tpriv	public.vendor_bot_replies|authenticated	SIUD
+tpriv	public.vendor_bouquet_makers|authenticated	S
 tpriv	public.vendor_branch_papers|authenticated	S
 tpriv	public.vendor_branches|authenticated	SIUD
 tpriv	public.vendor_cake_makers|authenticated	S
@@ -986,6 +988,12 @@ col	public.booking_handovers.label	anon=SIU authenticated=SIU
 col	public.booking_handovers.payload	anon=SIU authenticated=SIU
 col	public.booking_handovers.status	anon=SIU authenticated=SIU
 col	public.booking_handovers.vendor_profile_id	anon=SIU authenticated=SIU
+col	public.bouquet_designs.config	anon=- authenticated=S
+col	public.bouquet_designs.counts	anon=- authenticated=S
+col	public.bouquet_designs.created_at	anon=- authenticated=S
+col	public.bouquet_designs.created_by	anon=- authenticated=S
+col	public.bouquet_designs.design_id	anon=- authenticated=S
+col	public.bouquet_designs.thread_id	anon=- authenticated=S
 col	public.budget_allocation_config.band_pct	anon=SIU authenticated=SIU
 col	public.budget_allocation_config.config_key	anon=SIU authenticated=SIU
 col	public.budget_allocation_config.high_confidence_n	anon=SIU authenticated=SIU
@@ -5468,6 +5476,10 @@ col	public.vendor_bot_replies.message_id	anon=SIU authenticated=SIU
 col	public.vendor_bot_replies.thread_id	anon=SIU authenticated=SIU
 col	public.vendor_bot_replies.vendor_profile_id	anon=SIU authenticated=SIU
 col	public.vendor_bot_replies.was_llm	anon=SIU authenticated=SIU
+col	public.vendor_bouquet_makers.options	anon=- authenticated=S
+col	public.vendor_bouquet_makers.updated_at	anon=- authenticated=S
+col	public.vendor_bouquet_makers.updated_by	anon=- authenticated=S
+col	public.vendor_bouquet_makers.vendor_profile_id	anon=- authenticated=S
 col	public.vendor_branch_papers.branch_id	anon=- authenticated=S
 col	public.vendor_branch_papers.created_at	anon=- authenticated=S
 col	public.vendor_branch_papers.doc_uploads	anon=- authenticated=S
@@ -7142,6 +7154,7 @@ policy	public.booking_gift_lines|booking_gift_lines_read	mode=PERMISSIVE cmd=SEL
 policy	public.booking_handovers|booking_handovers_couple_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((event_id IN ( SELECT current_couple_or_coordinator_event_ids() AS current_couple_or_coordinator_event_ids)) OR ( SELECT is_admin() AS is_admin)) check=NULL
 policy	public.booking_handovers|booking_handovers_vendor_insert	mode=PERMISSIVE cmd=INSERT roles=authenticated using=NULL check=((event_id IN ( SELECT current_vendor_booked_event_ids() AS current_vendor_booked_event_ids)) AND (vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) AND (status = 'delivered'::text))
 policy	public.booking_handovers|booking_handovers_vendor_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) check=NULL
+policy	public.bouquet_designs|bouquet_designs_member_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(thread_id IN ( SELECT t.thread_id FROM chat_threads t WHERE ((t.event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) OR (t.vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) OR ((t.vendor_profile_id IN ( SELECT current_vendor_ids('viewer'::text) AS current_vendor_ids)) AND (t.event_id IN ( SELECT agent_customer_event_ids() AS agent_customer_event_ids)))))) check=NULL
 policy	public.budget_allocation_config|budget_allocation_config_admin_all	mode=PERMISSIVE cmd=ALL roles=PUBLIC using=( SELECT is_admin() AS is_admin) check=( SELECT is_admin() AS is_admin)
 policy	public.budget_allocation_config|budget_allocation_config_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=true check=NULL
 policy	public.budget_allocation_decisions|couple_deletes_budget_allocation_decisions	mode=PERMISSIVE cmd=DELETE roles=authenticated using=(event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) check=NULL
@@ -8031,6 +8044,7 @@ policy	public.vendor_bot_config|vendor_bot_config_read	mode=PERMISSIVE cmd=SELEC
 policy	public.vendor_bot_config|vendor_bot_config_write	mode=PERMISSIVE cmd=ALL roles=authenticated using=((vendor_profile_id IN ( SELECT current_vendor_ids('admin'::text) AS current_vendor_ids)) OR ( SELECT is_admin() AS is_admin)) check=((vendor_profile_id IN ( SELECT current_vendor_ids('admin'::text) AS current_vendor_ids)) OR ( SELECT is_admin() AS is_admin))
 policy	public.vendor_bot_replies|vendor_bot_replies_admin	mode=PERMISSIVE cmd=ALL roles=authenticated using=( SELECT is_admin() AS is_admin) check=( SELECT is_admin() AS is_admin)
 policy	public.vendor_bot_replies|vendor_bot_replies_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((vendor_profile_id IN ( SELECT current_vendor_ids('viewer'::text) AS current_vendor_ids)) OR ( SELECT is_admin() AS is_admin)) check=NULL
+policy	public.vendor_bouquet_makers|vendor_bouquet_makers_own_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) check=NULL
 policy	public.vendor_branch_papers|vendor_branch_papers_admin_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=( SELECT is_admin() AS is_admin) check=NULL
 policy	public.vendor_branch_papers|vendor_branch_papers_shop_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(vendor_profile_id IN ( SELECT current_vendor_ids('admin'::text) AS current_vendor_ids)) check=NULL
 policy	public.vendor_branches|vendor_branches_admin_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=( SELECT is_admin() AS is_admin) check=NULL

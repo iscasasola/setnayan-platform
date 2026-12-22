@@ -40,6 +40,7 @@ import {
   bouquetSizeLine,
   bqColOf,
   newBouquetCopy,
+  offeredColours,
   startingBouquetConfig,
   type BouquetBuiltInfo,
   type BouquetConfig,
@@ -288,8 +289,8 @@ function Designer({ data, start, onClose, startLook }: { data: BouquetOpenRead; 
                       <Row name={F.n} sub={F.sub} on={s.on} onClick={() => setFlower(t, { on: !s.on })} />
                       {s.on ? (
                         <>
-                          <Swatches label={`${F.n} colour`} items={F.pal.map((k) => [k, BQ_PAL[k]![0], BQ_PAL[k]![1]] as const)} on={s.col} onPick={(col) => setFlower(t, { col })} />
-                          {atLeast('expert') ? <AnyColour label={`${F.n}, any colour`} value={bqColOf(s.col)} onPick={(col) => setFlower(t, { col })} /> : null}
+                          <Swatches label={`${F.n} colour`} items={offeredColours(o, t).map((k) => [k, BQ_PAL[k]![0], BQ_PAL[k]![1]] as const)} on={s.col} onPick={(col) => setFlower(t, { col })} />
+                          {atLeast('expert') && o.anyColour ? <AnyColour label={`${F.n}, any colour`} value={bqColOf(s.col)} onPick={(col) => setFlower(t, { col })} /> : null}
                           {atLeast('complete') && !bout ? <Amounts label={`How many ${F.n.toLowerCase()}`} on={s.amt} onPick={(amt) => setFlower(t, { amt })} /> : null}
                           {t === 'waling' ? <p className={css.note}>The look of the native Vanda sanderiana, made with nursery-grown hybrids.</p> : null}
                         </>
@@ -363,7 +364,7 @@ function Designer({ data, start, onClose, startLook }: { data: BouquetOpenRead; 
                   ) : (
                     <>
                       <Swatches label="Ribbon colour" items={BQ_RIBBONS.map(([hex, n]) => [hex, hex, n] as const)} on={config.ribbon} onPick={(ribbon) => patch({ ribbon })} />
-                      {atLeast('expert') ? <AnyColour label="Ribbon, any colour" value={config.ribbon} onPick={(ribbon) => patch({ ribbon })} /> : null}
+                      {atLeast('expert') && o.anyColour ? <AnyColour label="Ribbon, any colour" value={config.ribbon} onPick={(ribbon) => patch({ ribbon })} /> : null}
                     </>
                   )}
                 </Sec>
@@ -389,12 +390,14 @@ function Designer({ data, start, onClose, startLook }: { data: BouquetOpenRead; 
                     </div>
                   </Sec>
                 ) : null}
-                <Sec title="Finishing">
-                  <div className={css.pills}>
-                    <Toggle on={config.pearls} label={bout ? 'Pearl pin' : 'Pearl pins'} onClick={() => patch({ pearls: !config.pearls })} />
-                    {!bout ? <Toggle on={config.bow} label="A bow" onClick={() => patch({ bow: !config.bow })} /> : null}
-                  </div>
-                </Sec>
+                {o.pearls || !bout ? (
+                  <Sec title="Finishing">
+                    <div className={css.pills}>
+                      {o.pearls ? <Toggle on={config.pearls} label={bout ? 'Pearl pin' : 'Pearl pins'} onClick={() => patch({ pearls: !config.pearls })} /> : null}
+                      {!bout ? <Toggle on={config.bow} label="A bow" onClick={() => patch({ bow: !config.bow })} /> : null}
+                    </div>
+                  </Sec>
+                ) : null}
               </>
             ) : null}
 

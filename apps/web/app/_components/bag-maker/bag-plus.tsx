@@ -57,7 +57,7 @@ export async function askForBagDesign(threadId: string): Promise<string | null> 
   return r.ok ? null : r.message;
 }
 
-/** The bride's designer, opened from the ＋ tile, the invite card or her own design card ("Open in Bag Maker"). */
+/** The bride's designer, opened from the ＋ tile, the invite card or her own design card ("Change my design"). */
 export function BagMakerFromChat({ threadId, start = null, onClose }: { threadId: string; start?: BagConfig | null; onClose: () => void }) {
   const router = useRouter();
   return createPortal(

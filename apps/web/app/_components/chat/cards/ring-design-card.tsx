@@ -9,7 +9,7 @@
  * a cost (plan §3, as on the Gown Maker):
  *
  *   · the couple   → "Your ring design · Sent", the pieces, "size to confirm" when a size is not set, "The jeweller
- *                    prices this design in the chat" · Open in Ring Maker (reopens it to change and send again).
+ *                    prices this design in the chat" · Change my design (reopens it to change and send again).
  *   · the jeweller → "Ring design · New", the same rows · Make a quote opens the shipped quote card PREFILLED from the
  *                    quote (their own prices; anything unpriced is said, never guessed) · Reply.
  *
@@ -102,7 +102,7 @@ export function RingDesignCard({
   const jewel = isJewelConfig(config);
   const jewelQuote = jewel && quote && 'sheet' in quote ? (quote as JewelQuote) : null;
   const ringQuote = !jewel && quote && 'pieces' in quote ? (quote as RingQuote) : null;
-  const words = jewel ? { shopTitle: 'Jewellery design', coupleTitle: 'Your jewellery design', open: 'Open in Jewellery Maker' } : { shopTitle: W.shopTitle, coupleTitle: W.coupleTitle, open: W.open };
+  const words = jewel ? { shopTitle: 'Jewellery design', coupleTitle: 'Your jewellery design', open: W.open } : { shopTitle: W.shopTitle, coupleTitle: W.coupleTitle, open: W.open };
 
   if (quoting && !couple && quote) {
     return <MakeQuoteCard threadId={threadId} eventDate={eventDate} onClose={() => setQuoting(false)} prefill={ringQuotePrefill(quote, cards)} />;
@@ -218,7 +218,7 @@ function SetCard({ threadId, eventDate, stamp, who, data }: { threadId: string; 
       <p className={css.lline}>{couple ? W.coupleAsk : 'Quote the set from their design: one quote, a section per piece. The build sheet has every piece.'}</p>
       {couple ? (
         <div className={css.ra}>
-          <ActionButton tone="neutral" icon={Gem} label="Open in Jewellery Maker" onClick={() => setReopen(true)} data-ring-reopen="" />
+          <ActionButton tone="neutral" icon={Gem} label={W.open} onClick={() => setReopen(true)} data-ring-reopen="" />
         </div>
       ) : null}
       {reopen ? <RingMakerFromChat threadId={threadId} start={parts.map((p) => p.config)} onClose={() => setReopen(false)} /> : null}

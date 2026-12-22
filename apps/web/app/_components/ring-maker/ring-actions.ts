@@ -15,7 +15,7 @@ import 'server-only';
  *                 as `send` checks one, stored with one shared set id, posted as ONE "Jewellery set" message. `design`
  *                 reads it back as `op: 'set'` (every piece, and the jeweller's one quote for the set).
  *   · `invite`  — the jeweller's "Ask for a ring design": posts the invite card in their own chat.
- *   · `status`  — the chat's ＋ tray asks whether to draw the Ring tile, and for which side.
+ *   · `status`  — the chat's ＋ tray asks whether to draw the Ring tile, for which side, and (V2) the pieces it makes.
  *   · `options` / `save` — Shop › Specialized tools › Ring Maker: read and save the library (the shop's managers).
  *
  * Every refused read is `{ ok: false }` with the words to show — never an empty design or an empty library.
@@ -38,7 +38,7 @@ import {
   JEWEL_DESIGN_HEAD,
   RING_DESIGN_HEAD,
   RING_DESIGN_NOT_SENT,
-  RING_INVITE_BODY,
+  ringInviteBodyFor,
   formatRingDesignBlock,
   jewelOfferOf,
   piecesOf,
@@ -117,7 +117,7 @@ export type RingActionResult =
   | RingSetRead
   | RingOpenRead
   | { ok: true; op: 'send' | 'send_set' | 'invite' | 'save' }
-  | { ok: true; op: 'status'; on: boolean; side: 'couple' | 'vendor' }
+  | { ok: true; op: 'status'; on: boolean; side: 'couple' | 'vendor'; /** 💎 The pieces the shop makes (V2) — the tile's words follow them. */ pieces: JewelKind[] }
   | { ok: true; op: 'options'; options: RingShopOptions; saved: boolean; locked: boolean }
   | { ok: false; message: string };
 
@@ -168,7 +168,8 @@ export async function runRingAction(input: RingActionInput): Promise<RingActionR
     // 🪪 A ＋ tool needs a verified shop — asked HERE, at the server, before the invite is written.
     const plusRefusal = plusGateRefusal(await shopPlusGate(admin, shop));
     if (plusRefusal) return fail(plusRefusal);
-    const sent = await sendChatMessageCore(supabase, { threadId, body: RING_INVITE_BODY, asSide: 'vendor' });
+    // 💎 A rings-only shop keeps the shipped ring invite; a shop that makes more asks for jewellery (V2).
+    const sent = await sendChatMessageCore(supabase, { threadId, body: ringInviteBodyFor(piecesOf(options.data)), asSide: 'vendor' });
     return sent.ok ? { ok: true, op } : fail('The invite didn’t send. Try again.');
   }
 
@@ -185,7 +186,7 @@ export async function runRingAction(input: RingActionInput): Promise<RingActionR
     if (!shop) return fail();
     const on = await readRingMakerOn(createAdminClient(), shop);
     if (on.status !== 'ok') return fail();
-    return { ok: true, op: 'status', on: on.data, side: profile && profile.vendor_profile_id === shop ? 'vendor' : 'couple' };
+    return { ok: true, op: 'status', on: on.data !== null, pieces: on.data ?? [], side: profile && profile.vendor_profile_id === shop ? 'vendor' : 'couple' };
   }
 
   // ── A design's card (either side of the chat) ────────────────────────────

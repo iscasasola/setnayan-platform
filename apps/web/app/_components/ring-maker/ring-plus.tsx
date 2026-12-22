@@ -4,6 +4,7 @@
  * 💍 THE RING MAKER'S DOORS IN A CHAT (specs RING_MAKER_PLAN_2026-12-12 §3, R2): the Cake and Gown Makers' pair.
  *   · couple — ＋ › "Design a ring", one full-width tile at the end of Ask (jewellers only), opens the maker;
  *   · jeweller — ＋ › For your service › "Ask for a ring design", posts the invite card the couple taps.
+ *   (💎 V2: "Design jewellery" / "Ask for a jewellery design" when the shop makes more than rings — `useRingTile`.)
  *
  * Whether to draw either is the shop's own maker, read once per chat through the ONE existing dispatcher
  * (`ringAction` op `status`) — no new action. A failed read draws neither tile (never a dead door). The maker opens
@@ -16,7 +17,7 @@ import { useRouter } from 'next/navigation';
 import { RotateCw, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { OverlayBackdrop } from '@/app/_components/overlay-backdrop';
-import { RING_TILE_LINES, RING_TILE_WORDS } from '@/lib/ring-maker';
+import { RING_TILE_LINES, RING_TILE_WORDS, ringTileText, type RingTileText } from '@/lib/ring-maker';
 import type { RingConfig } from '@/lib/ring-config';
 import type { JewelConfig } from '@/lib/jewel-config';
 import type { RingOpenRead } from './ring-actions';
@@ -25,24 +26,31 @@ import { ringAction } from './ring-call';
 const RingDesigner = lazy(() => import('./ring-designer').then((m) => ({ default: m.RingDesigner })));
 
 /** One read per chat per page life — reopening the ＋ does not ask again. */
-const SEEN = new Map<string, 'couple' | 'vendor' | 'off'>();
+const SEEN = new Map<string, { side: 'couple' | 'vendor'; text: RingTileText } | 'off'>();
 
-/** True when this chat's shop has its Ring Maker on and this viewer is on `side` (false while unread or on a failed read). */
-export function useRingTile(threadId: string | undefined, side: 'couple' | 'vendor'): boolean {
-  const [on, setOn] = useState(() => (threadId ? SEEN.get(threadId) === side : false));
+const tileFor = (seen: { side: 'couple' | 'vendor'; text: RingTileText } | 'off' | undefined, side: 'couple' | 'vendor'): RingTileText | null =>
+  seen && seen !== 'off' && seen.side === side ? seen.text : null;
+
+/**
+ * The tile's words when this chat's shop has its Ring Maker on and this viewer is on `side` (null while unread or on a
+ * failed read — never a dead door). 💎 V2: the words follow what the shop makes — "Design a ring" for a rings-only shop,
+ * "Design jewellery" for one that makes more (`ringTileText`).
+ */
+export function useRingTile(threadId: string | undefined, side: 'couple' | 'vendor'): RingTileText | null {
+  const [on, setOn] = useState<RingTileText | null>(() => (threadId ? tileFor(SEEN.get(threadId), side) : null));
   useEffect(() => {
     if (!threadId) return;
     const known = SEEN.get(threadId);
     if (known) {
-      setOn(known === side);
+      setOn(tileFor(known, side));
       return;
     }
     let live = true;
     void ringAction({ op: 'status', threadId }).then((r) => {
       if (!r.ok || r.op !== 'status') return;
-      const v = r.on ? r.side : 'off';
+      const v = r.on ? { side: r.side, text: ringTileText(r.pieces ?? []) } : ('off' as const);
       SEEN.set(threadId, v);
-      if (live) setOn(v === side);
+      if (live) setOn(tileFor(v, side));
     });
     return () => {
       live = false;
@@ -125,4 +133,4 @@ export function RingMakerFromChat({ threadId, start = null, onClose }: { threadI
   );
 }
 
-export { RING_TILE_LINES, RING_TILE_WORDS };
+export { RING_TILE_LINES, RING_TILE_WORDS, ringTileText, type RingTileText };

@@ -14,7 +14,7 @@ import { logQueryError } from '@/lib/supabase/error-detect';
 import { readShopMakerOpen } from '@/lib/makers.server';
 import type { Read } from '@/lib/cake-maker.server';
 import { fullRingOffer, sanitizeRingConfig, type RingConfig, type RingConfigRefusal } from '@/lib/ring-config';
-import { jewelOfferOf, ringDesignOf, ringOfferOf, sanitizeRingShopOptions, shopRingCardsOf, type RingDesign, type RingShopOptions, type ShopRingCard, type ShopRingCardRow } from '@/lib/ring-maker';
+import { jewelOfferOf, piecesOf, ringDesignOf, ringOfferOf, sanitizeRingShopOptions, shopRingCardsOf, type RingDesign, type RingShopOptions, type ShopRingCard, type ShopRingCardRow } from '@/lib/ring-maker';
 import { fullJewelOffer, kindOfDesign, sanitizeJewelConfig, type JewelConfig, type JewelConfigRefusal, type JewelKind } from '@/lib/jewel-config';
 import { jewelDesignOf } from '@/lib/jewel-maker';
 import { JEWEL_SET_MAX, orderSetParts } from '@/lib/jewel-set';
@@ -172,9 +172,13 @@ export async function saveShopRingMaker(admin: SupabaseClient, args: { vendorPro
   return true;
 }
 
-/** 💍 Is "Design a ring" offered in a chat with this shop? Its library is set up AND the shop holds the maker. */
-export async function readRingMakerOn(admin: SupabaseClient, vendorProfileId: string): Promise<Read<boolean>> {
+/**
+ * 💍 Is "Design a ring" offered in a chat with this shop? Its library is set up AND the shop holds the maker. 💎 When
+ * it is, the pieces the library makes come with it (V2), so the ＋ tile says "Design a ring" or "Design jewellery".
+ * `null` = off.
+ */
+export async function readRingMakerOn(admin: SupabaseClient, vendorProfileId: string): Promise<Read<JewelKind[] | null>> {
   const [options, allowed] = await Promise.all([readShopRingMaker(admin, vendorProfileId), readShopRingToolOpen(admin, vendorProfileId)]);
   if (options.status === 'unread' || allowed.status === 'unread') return { status: 'unread' };
-  return { status: 'ok', data: options.status === 'ok' && allowed.status === 'ok' && allowed.data };
+  return { status: 'ok', data: options.status === 'ok' && allowed.status === 'ok' && allowed.data ? piecesOf(options.data) : null };
 }

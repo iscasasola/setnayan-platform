@@ -16,6 +16,7 @@ import Link from 'next/link';
 import { ArrowRight, FileText, MessageCircle } from 'lucide-react';
 import { actionButtonClass } from '@/components/action-button-class';
 import { statusLabel, type ContractStatus } from '@/lib/contracts';
+import { manilaDay } from '@/lib/manila-clock';
 
 /**
  * Status → badge tone classes. Repurposed under the upload-only scope
@@ -90,11 +91,9 @@ export function ContractCard({
           </div>
           <p className="text-xs text-ink/55">
             {subtitlePrefix} {subtitleName} ·{' '}
-            {new Date(createdAt).toLocaleDateString('en-PH', {
-              year: 'numeric',
-              month: 'short',
-              day: 'numeric',
-            })}
+            {/* 🕗 Manila's day (couple walk, 22 Dec 2026): drawn on the server, a plain formatter said the UTC day — a
+                contract made before 8 AM Manila read as the day before. */}
+            {manilaDay(createdAt)}
           </p>
         </div>
         <ArrowRight

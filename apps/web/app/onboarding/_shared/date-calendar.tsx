@@ -48,6 +48,7 @@ import { CalendarRange, ChevronLeft, ChevronRight, Minus, Plus, X } from 'lucide
 import { ActionButton } from '@/components/action-button';
 import { StepPick } from '@/app/onboarding/_shared/step-field';
 import { countNoun } from '@/lib/format-number';
+import { manilaDayKey } from '@/lib/manila-clock';
 import { heatTier, monthDemand } from '@/lib/hot-date';
 import {
   asksHowManyDays,
@@ -207,11 +208,10 @@ export function DateCalendar({
   /* The window a shared-day tap offers ("Make it a window") — shown under the refusal line until answered. */
   const [offer, setOffer] = useState<{ windowStart: string; windowEnd: string } | null>(null);
   const daysLabId = useId();
-  const today = useMemo(() => {
-    const t = new Date();
-    t.setHours(0, 0, 0, 0);
-    return t;
-  }, []);
+  /* 🕗 TODAY IS MANILA'S DAY (couple walk, 22 Dec 2026 — the Ship's ruling in lib/manila-clock.ts: hosts see Manila
+     time everywhere). It was the phone's own midnight: a couple abroad could still pick a day Manila had already left,
+     and the server's first paint (UTC) and a Manila phone disagreed on "today" from midnight to 8 AM. */
+  const today = useMemo(() => fromISO(manilaDayKey()), []);
   const maxD = useMemo(() => {
     const d = new Date(today);
     d.setFullYear(d.getFullYear() + 3);

@@ -11,7 +11,8 @@
  *      way to tell them apart. A shared name now says its line.
  *   4. The Jewellery Maker makes earrings, necklaces and headpieces too: the Toolkit line and its locked panel said
  *      "Couples design their rings".
- *   5. The Shoe Maker's How to use it guide skipped its library (it now has one to tick, price and save).
+ *   5. The Shoe Maker's How to use it guide skipped its library (it now has one to tick, price and save), and said
+ *      "Make a quote and price it yourself" — Make a quote opens with the library's prices filled in.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -61,4 +62,12 @@ test('4 · the Jewellery Maker is for rings and jewellery, in the Toolkit and on
 test('5 · the Shoe Maker guide sets the library and saves it', () => {
   const steps = WIDGET_GUIDES.shoe_tool.steps.map((s) => s.title);
   assert.deepEqual(steps.slice(0, 2), ['Set your library', 'Check what clients see, then save']);
+});
+
+test('5b · the Shoe Maker guide says Make a quote opens with the library’s prices, as the shoe design card does', () => {
+  const quote = WIDGET_GUIDES.shoe_tool.steps.find((s) => s.title === 'Quote from their design');
+  assert.ok(quote, 'the quote step is gone');
+  assert.match(quote.body, /Make a quote opens with your library’s prices filled in/);
+  assert.doesNotMatch(quote.body, /price it yourself/);
+  assert.match(src('app/_components/chat/cards/shoe-design-card.tsx'), /prefill=\{q \? \{ picked: \[\], offerCentavos: q\.offerCentavos, note: q\.note, lines: q\.lines \}/);
 });

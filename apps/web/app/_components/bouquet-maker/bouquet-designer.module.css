@@ -1,0 +1,47 @@
+/* 💐 The Bouquet Maker's designer wears the Cake Maker's look (`cake-designer.module.css`) inside the shared full-screen
+   tool (`RiseScreen`), as the Bag Maker does, so the screen owns the size, the scrim and the motion. Only the flower
+   row (name, one line, In / Add), a copy's name row and the "Any colour" picker are its own. */
+.root.root {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  border: 0;
+  box-shadow: none;
+  animation: none;
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.rowT {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.rowT small {
+  color: var(--cake-ink2);
+}
+.copyHead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  gap: 6px;
+  align-items: center;
+}
+.any {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.any input {
+  width: 44px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.any small {
+  color: var(--cake-ink2);
+}

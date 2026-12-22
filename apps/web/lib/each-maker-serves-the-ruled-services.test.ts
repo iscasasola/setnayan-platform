@@ -116,9 +116,13 @@ test('the planned makers carry the ruled services, and none of them shows in Adm
     assert.ok(TAXONOMY_MAP[k] || sql.includes(`'${k}'`), `${k} is not a service anywhere`);
   }
   // Admin › Studio › Makers draws one row per MAKERS entry: no row for a maker that is not built.
-  for (const k of ['stylist', 'bouquet']) {
+  for (const k of ['stylist']) {
     assert.ok(!MAKERS.some((m) => (m.key as string) === k), `${k} has a row in MAKERS and would show in Admin › Studio`);
   }
+  // 💐 The Bouquet Maker is built, phase B1 (owner 22 Dec 2026, "keep building the next versions of the makers"; specs
+  // BOUQUET_MAKER_PLAN_2026-12-22): its row is the app's own, ADMIN ONLY — `tool: null`, nothing to buy, so its four
+  // services stay recorded here and nothing sells it to them yet.
+  assert.ok(MAKERS.some((m) => m.key === 'bouquet' && m.built === 'app' && m.tool === null), 'the Bouquet Maker row is in the app and not on sale');
   // 👜 The Bag Maker is built (owner 21 Dec 2026, "make ring maker and other makers live"): its row is the app's own.
   assert.ok(MAKERS.some((m) => m.key === 'bag' && m.built === 'app' && m.tool === 'bag_tool'), 'the Bag Maker row is built in the app');
 });

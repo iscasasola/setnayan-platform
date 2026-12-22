@@ -12,14 +12,15 @@
  *     A supplier's own shop admin is NOT a Setnayan admin: it is the shop, and it buys.
  *   · A maker that is only a prototype (`built: 'prototype'`) opens for nobody in the app — there is nothing to open.
  *   · A maker in the app with `tool: null` would be built but not on sale: an admin opens it, and no shop can hold it,
- *     because there is nothing to buy (`readShopMakerOpen` answers false). None is today: all five are on sale.
+ *     because there is nothing to buy (`readShopMakerOpen` answers false). The Bouquet Maker is (phase B1, 22 Dec 2026);
+ *     the other five are on sale.
  *
  * 🔒 app/admin/studio/makers-open-for-admins-only.test.ts — also fails if a maker's tool gate is read anywhere except
  *    through `readShopMakerOpen`.
  */
 import type { PaidStoreTool } from '@/lib/supplier-store';
 
-export type MakerKey = 'cake' | 'gown' | 'shoe' | 'jewellery' | 'bag';
+export type MakerKey = 'cake' | 'gown' | 'shoe' | 'jewellery' | 'bag' | 'bouquet';
 
 export type Maker = {
   key: MakerKey;
@@ -47,6 +48,11 @@ export const MAKERS: readonly Maker[] = [
   // BAG_MAKER_PLAN_2026-12-12 B2–B4) and sold in the Toolkit as `bag_tool`, for `bridal_bags_clutches` shops
   // (`BAG_KINDS`, lib/bag-maker.ts).
   { key: 'bag', title: 'Bag Maker', built: 'app', tool: 'bag_tool' },
+  // 💐 Owner, 22 Dec 2026: "keep building the next versions of the makers" — the Bouquet Maker's approved prototype (P5)
+  // is in the app, phase B1 of specs BOUQUET_MAKER_PLAN_2026-12-22: ADMIN ONLY, NOT ON SALE. `tool: null` — there is no
+  // Toolkit tool, no price row and no migration, so no shop can hold it (`readShopMakerOpen` answers false); a Setnayan
+  // admin opens it on a sample florist. Its services stay in `PLANNED_MAKER_SERVICES.bouquet` until it is sold (B3).
+  { key: 'bouquet', title: 'Bouquet Maker', built: 'app', tool: null },
 ];
 
 /**
@@ -54,9 +60,11 @@ export const MAKERS: readonly Maker[] = [
  * MAKER IS FOR" (taxonomy service keys). RECORDED, NOT WIRED: nothing reads this until a maker is built, and that build
  * turns its list into the maker's own gate (as `CAKE_KINDS` in lib/cake-maker.ts and `GOWN_KINDS` in lib/gown-maker.ts
  * are for the two live makers; those are the one source for Cake and Gown, so they are not copied here).
- *   · Stylist and Bouquet have no row in `MAKERS` on purpose: Admin › Studio › Makers draws one row per
+ *   · Stylist has no row in `MAKERS` on purpose: Admin › Studio › Makers draws one row per
  *     entry, so a row would show a maker that does not exist yet. Each gets its row when it is built. Jewellery got
  *     its row 21 Dec 2026 (the Ring Maker), and so did Bag (the Bag Maker); the Ring's list is `JEWELLERY_KINDS` in lib/ring-maker.ts, pinned equal to this.
+ *     Bouquet got its row 22 Dec 2026 (B1, admin only, `tool: null`); its list below is still only recorded — nothing
+ *     sells it to these services until its sale phase (specs BOUQUET_MAKER_PLAN_2026-12-22, B3).
  *   · Jewellery: the headpiece and tiara were offered as "maybe"; the owner added them the same day ("include headpiece
  *     and tiara too"). Veil, garter and corsage are out.
  *   · Bag: `bridal_bags_clutches` is the new service the same ruling adds (`loot_bags` are giveaways, not bags). The Bag

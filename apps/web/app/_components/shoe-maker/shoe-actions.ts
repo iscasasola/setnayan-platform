@@ -31,6 +31,7 @@ import { sendChatMessageCore } from '@/lib/chat-send';
 import { plusGateRefusal } from '@/lib/shop-plus-gate';
 import { shopPlusGate } from '@/lib/shop-plus-gate.server';
 import { readMoodCakeColours } from '@/lib/cake-maker.server';
+import { makerFloorLogoOn } from '@/lib/maker-brand';
 import { makerShopLogoForOpen } from '@/lib/maker-brand.server';
 import { canManageVendor, resolveVendorRoleForProfile } from '@/lib/vendor-role';
 import { sanitizeShoeConfig } from '@/lib/shoe-config';
@@ -61,6 +62,8 @@ export type ShoeOpenRead = {
   shopName: string;
   /** The shop's own logo for the maker's corner mark (lib/maker-brand.ts); null = the Setnayan line alone. */
   logoUrl: string | null;
+  /** The shop's "Logo on the floor" switch (`makerFloorLogoOn`); left out = on (previews and labs). The corner mark always shows. */
+  floorLogo?: boolean;
   /** The event's own Mood Board colours, offered before the house list. */
   mood: { hex: string; name: string }[];
   /** What this shop makes — the lists only, never its prices. */
@@ -341,6 +344,7 @@ export async function runShoeAction(input: ShoeActionInput): Promise<ShoeActionR
     op: 'open',
     shopName: (shop?.business_name ?? '').trim() || 'the shop',
     logoUrl,
+    floorLogo: makerFloorLogoOn(options.data),
     mood: mood.status === 'ok' ? mood.data.map((c) => ({ hex: c.hex, name: c.name })) : [],
     // 🔒 The lists only: never the shop's prices.
     offer: shoeOfferOf(options.data),

@@ -45,6 +45,7 @@ import {
 } from '@/lib/cake-config';
 import { cakeDesignOf, cakeOfferOf, cupcakeCountOf, extraWords, flavourLabelOf, packRef, servesWords, tierName, type CakePriced, type CakeShopOptions } from '@/lib/cake-maker';
 import { CakeView } from '@/app/_components/plan3d/kit/cake-view';
+import { makerFloorLogoOn } from '@/lib/maker-brand';
 import { cakeAction } from './cake-call';
 import type { CakeOpenRead, CakePhoto } from './cake-actions';
 import css from './cake-designer.module.css';
@@ -234,7 +235,7 @@ function Designer({ data, threadId, start, onClose, onSent, preview = false }: {
           <div className={css.stage}>
             <CakeView fill
               shopName={data.shopName}
-              brand={{ logoUrl: data.logoUrl, floor: true }}
+              brand={{ logoUrl: data.logoUrl, floor: makerFloorLogoOn(data.options) }}
               spec={spec}
               monogramText={data.monogramText}
               title={`Your cake — ${design.sizeWords}`}

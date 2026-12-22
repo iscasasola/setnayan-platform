@@ -46,6 +46,8 @@ export type ShoeShopOptions = {
   prices: ShoeShopPrices;
   /** The most pairs on one design (the client's own and the entourage's); 1 = no entourage pairs. */
   pairsMax: number;
+  /** The maker branding's floor logo (lib/maker-brand.ts `makerFloorLogoOn`): absent = on; only `false` is stored. */
+  floorLogo?: boolean;
 };
 
 /** A new shop starts from everything in the catalog, unpriced: it un-ticks what it does not make. */
@@ -102,7 +104,8 @@ export function sanitizeShoeShopOptions(input: unknown): { ok: true; options: Sh
   if (!type || !material || !embellishment) return no('A price could not be read. Type a whole amount, or leave it empty.');
   const pairsMax = r.pairsMax ?? SHOE_PAIRS_DEFAULT;
   if (typeof pairsMax !== 'number' || !Number.isInteger(pairsMax) || pairsMax < 1 || pairsMax > SHOE_PAIRS_TOTAL_MAX) return no(`Pairs on one design is a whole number from 1 to ${SHOE_PAIRS_TOTAL_MAX}.`);
-  const options: ShoeShopOptions = { v: SHOE_SHOP_OPTIONS_VERSION, types, materials, embellishments, makingDays: days as number | null, houseRules: r.houseRules.trim(), prices: { type, material, embellishment }, pairsMax };
+  if (r.floorLogo !== undefined && typeof r.floorLogo !== 'boolean') return no('Logo on the floor: choose on or off.');
+  const options: ShoeShopOptions = { v: SHOE_SHOP_OPTIONS_VERSION, types, materials, embellishments, makingDays: days as number | null, houseRules: r.houseRules.trim(), prices: { type, material, embellishment }, pairsMax, ...(r.floorLogo === false ? { floorLogo: false } : {}) };
   if (new TextEncoder().encode(JSON.stringify(options)).length > SHOE_SHOP_OPTIONS_MAX_BYTES) return no('Your Shoe Maker is too long to save. Shorten your house rules.');
   return { ok: true, options };
 }

@@ -25,6 +25,7 @@ import { routes } from '@/lib/routes';
 import { BAG_BEADS, BAG_CLOSURES, BAG_COPIES_HARD_MAX, BAG_DIM_BOUNDS, BAG_FABRICS, BAG_METALS, BAG_SHAPES, BAG_STRAPS } from '@/lib/bag-config';
 import type { BagPrice, BagPriced, BagShopOptions } from '@/lib/bag-maker';
 import { bagAction } from '@/app/_components/bag-maker/bag-call';
+import { makerFloorLogoOn } from '@/lib/maker-brand';
 
 type Load = { s: 'loading' } | { s: 'failed'; message: string } | { s: 'ok'; options: BagShopOptions; saved: boolean; locked: boolean };
 
@@ -282,6 +283,20 @@ function BagMakerEditor({ start, saved }: { start: BagShopOptions; saved: boolea
           />
           <SwitchRow name="A name on every copy" on={o.copies.nameRequired} onChange={(nameRequired) => patch({ copies: { ...o.copies, nameRequired } })} data="bag-copies-name" />
           <SwitchRow name="A colour per copy" on={o.copies.colourPerCopy} onChange={(colourPerCopy) => patch({ copies: { ...o.copies, colourPerCopy } })} data="bag-copies-colour" />
+        </FormRows>
+      </section>
+
+      <section className="space-y-2" data-bag-group="branding">
+        <h3 className="text-sn-sm font-semibold uppercase tracking-wide text-ink/70">Shop branding</h3>
+        <p className="text-sn-base text-ink/70">Your logo sits in the stage&rsquo;s corner, with &ldquo;made with Setnayan&rdquo; under it.</p>
+        <FormRows>
+          <SwitchRow
+            name="Logo on the floor"
+            on={makerFloorLogoOn(o)}
+            onChange={(on) => patch({ floorLogo: on })}
+            note={makerFloorLogoOn(o) ? 'Printed on the floor in front of the bag: your logo, or the Setnayan mark if you have none.' : 'Off: the corner mark stays.'}
+            data="bag-floor-logo"
+          />
         </FormRows>
       </section>
 

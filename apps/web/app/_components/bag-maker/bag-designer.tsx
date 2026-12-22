@@ -261,7 +261,7 @@ function Designer({ data, threadId, start, onClose, onSent, preview, startLook }
       <div className={css.split}>
         <div className={css.stageCol}>
           <div className={css.stage}>
-            <BagView fill specs={specs} view={view} shopName={data.shopName} brand={{ logoUrl: data.logoUrl, floor: true }} title={`Your bag — ${sh.label}, ${dimsWords(config.dims)} cm`} />
+            <BagView fill specs={specs} view={view} shopName={data.shopName} brand={{ logoUrl: data.logoUrl, floor: data.floorLogo !== false }} title={`Your bag — ${sh.label}, ${dimsWords(config.dims)} cm`} />
           </div>
           <div className={css.pills} role="group" aria-label="How to see it" data-bag-look="">
             <button type="button" aria-pressed={look.view === 'stand'} className={css.chipBtn} onClick={() => setLook((l) => ({ ...l, view: 'stand' }))}>

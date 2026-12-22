@@ -161,7 +161,7 @@ export function MakerDraftLine({ show, onStartFresh }: { show: boolean; onStartF
   useEffect(() => setHost(document.body), []);
   if (!show || !host) return null;
   return createPortal(
-    <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+64px)] z-[100] flex justify-center px-3" data-design-draft-line="">
+    <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+64px)] z-[100] flex justify-center pl-[max(0.75rem,var(--sn-safe-l))] pr-[max(0.75rem,var(--sn-safe-r))]" data-design-draft-line="">
       <p role="status" className="pointer-events-auto flex max-w-full items-center gap-1 rounded-full bg-ink px-3 py-1.5 text-sn-sm text-cream shadow-lg">
         <span className="truncate">{MAKER_DRAFT_WORDS.restored}</span>
         <span aria-hidden>·</span>

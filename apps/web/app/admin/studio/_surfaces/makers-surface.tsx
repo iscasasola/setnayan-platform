@@ -49,12 +49,12 @@ export const MAKER_NOT_ON_SALE_LINE = 'Opens on a sample shop. Not on sale to sh
 
 /** The Cake Maker's read without a call: the shop template, no cards (no invented price), no couple data. */
 export function cakePreviewRead(): CakeOpenRead {
-  return { ok: true, op: 'open', shopName: MAKERS_PREVIEW_SHOP, options: cakeShopTemplate(), cards: [], mood: [], monogramText: null, guests: null, photos: [] };
+  return { ok: true, op: 'open', shopName: MAKERS_PREVIEW_SHOP, logoUrl: null, options: cakeShopTemplate(), cards: [], mood: [], monogramText: null, guests: null, photos: [] };
 }
 
 /** The Bag Maker's read without a call: every pick in the catalog, no prices (it shows none), no couple data. */
 export function bagPreviewRead(): BagOpenRead {
-  return { ok: true, op: 'open', shopName: MAKERS_PREVIEW_SHOP, offer: fullBagOffer(), shopColours: [], mood: [], gown: null, monogramText: null };
+  return { ok: true, op: 'open', shopName: MAKERS_PREVIEW_SHOP, logoUrl: null, offer: fullBagOffer(), shopColours: [], mood: [], gown: null, monogramText: null };
 }
 
 const ICONS: Record<MakerKey, typeof Cake> = { cake: Cake, gown: Shirt, shoe: Footprints, jewellery: Gem, bag: ShoppingBag };

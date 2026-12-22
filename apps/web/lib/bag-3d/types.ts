@@ -32,6 +32,8 @@ export type BagStudio = {
   show: (specs: readonly BagFigureSpec[], view?: BagStudioView) => void;
   /** The maker branding's floor print, painted on a canvas (`useMakerFloorPicture`), or null for none. */
   setFloorPrint: (print: HTMLCanvasElement | null) => void;
+  /** The shop's logo on the label sewn inside (a picture loaded CORS-safe), or null for the placeholder. */
+  setLabelLogo: (logo: HTMLImageElement | null) => void;
   /** The current frame as a webp data URL. */
   capture: () => string;
   resize: () => void;

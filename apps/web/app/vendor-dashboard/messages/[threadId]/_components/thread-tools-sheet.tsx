@@ -22,6 +22,7 @@ import {
   Shapes,
   Shirt,
   ShoppingBag,
+  Flower2,
   Star,
   Store,
   type LucideIcon,
@@ -58,6 +59,7 @@ import { GOWN_TILE_LINES, GOWN_TILE_WORDS, GownMakerFromChat, askForGownDesign, 
 import { SHOE_TILE_LINES, SHOE_TILE_WORDS, ShoeMakerFromChat, askForShoeDesign, useShoeTile } from '@/app/_components/shoe-maker/shoe-plus';
 import { RingMakerFromChat, askForRingDesign, useRingTile } from '@/app/_components/ring-maker/ring-plus';
 import { BAG_TILE_LINES, BAG_TILE_WORDS, BagMakerFromChat, askForBagDesign, useBagTile } from '@/app/_components/bag-maker/bag-plus';
+import { BOUQUET_TILE_LINES, BOUQUET_TILE_WORDS, BouquetMakerFromChat, askForBouquetDesign, useBouquetTile } from '@/app/_components/bouquet-maker/bouquet-plus';
 import { SHEET_LABEL } from '@/app/_components/sheet-groups';
 
 /**
@@ -259,6 +261,10 @@ export function ToolsSheetButton({
   const bagOn = useBagTile(cake ? threadId : undefined, cake ?? 'couple');
   const [bagOpen, setBagOpen] = useState(false);
   const [bagAsk, setBagAsk] = useState<{ s: 'idle' | 'sending' } | { s: 'failed'; message: string }>({ s: 'idle' });
+  // 💐 The Bouquet Maker's pair (BOUQUET_MAKER_PLAN B2): the same side, its own florist switch (off for every shop until the sale).
+  const bouquetOn = useBouquetTile(cake ? threadId : undefined, cake ?? 'couple');
+  const [bouquetOpen, setBouquetOpen] = useState(false);
+  const [bouquetAsk, setBouquetAsk] = useState<{ s: 'idle' | 'sending' } | { s: 'failed'; message: string }>({ s: 'idle' });
   // The supplier's second level (For your service) and the invite's own state.
   const [level, setLevel] = useState<'top' | 'service' | 'tools'>('top');
   const [ask, setAsk] = useState<{ s: 'idle' | 'sending' } | { s: 'failed'; message: string }>({ s: 'idle' });
@@ -617,11 +623,42 @@ export function ToolsSheetButton({
     if (at < 0) items.push(tile);
     else items.splice(at, 0, tile);
   }
-  if ((cakeOn || gownOn || shoeOn || ringOn || bagOn) && threadId && cake === 'vendor') {
+  const bouquetLead = (
+    <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[color:var(--m-paper)] text-sn-accent">
+      <Flower2 className="h-[17px] w-[17px]" strokeWidth={1.75} />
+    </span>
+  );
+  if (bouquetOn && threadId && cake === 'couple') {
+    // 💐 Full width, at the end of Ask (the Cake, Gown and Bag tiles' place).
+    const at = endOfAsk();
+    const tile = (
+      <li key="bouquet-design" data-thread-tool-row="bouquet-design" data-bouquet-plus="couple" className="col-span-2">
+        <button
+          type="button"
+          title={BOUQUET_TILE_LINES.couple}
+          className={`sn-press ${tileClass}`}
+          onClick={() => {
+            const holds = open && Boolean(layerHolder(window.history.state));
+            close();
+            afterSheetStepsBack(() => setBouquetOpen(true), holds);
+          }}
+        >
+          {bouquetLead}
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sn-base font-bold leading-tight text-ink">{BOUQUET_TILE_WORDS.couple}</span>
+            <span className="mt-0.5 block truncate text-sn-md leading-tight text-[color:var(--m-slate-2)]">{BOUQUET_TILE_LINES.couple}</span>
+          </span>
+        </button>
+      </li>
+    );
+    if (at < 0) items.push(tile);
+    else items.splice(at, 0, tile);
+  }
+  if ((cakeOn || gownOn || shoeOn || ringOn || bagOn || bouquetOn) && threadId && cake === 'vendor') {
     items.push(
       <li key="for-your-service" data-thread-tool-row="for-your-service" data-cake-plus="service">
         <button type="button" title="Asks only your shop can make" className={`sn-press ${tileClass}`} onClick={() => setLevel('service')}>
-          {cakeOn ? cakeLead : gownOn ? gownLead : shoeOn ? shoeLead : ringOn ? ringLead : bagLead}
+          {cakeOn ? cakeLead : gownOn ? gownLead : shoeOn ? shoeLead : ringOn ? ringLead : bagOn ? bagLead : bouquetLead}
           <span className="min-w-0 flex-1 text-sn-base font-bold leading-tight text-ink">For your service</span>
           <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-[color:var(--m-slate-2)]" strokeWidth={1.9} />
         </button>
@@ -630,7 +667,7 @@ export function ToolsSheetButton({
   }
   // 🎂 For your service — the supplier's second level: Ask for a cake design posts the invite card.
   const serviceLevel =
-    (cakeOn || gownOn || shoeOn || ringOn || bagOn) && threadId && cake === 'vendor' ? (
+    (cakeOn || gownOn || shoeOn || ringOn || bagOn || bouquetOn) && threadId && cake === 'vendor' ? (
       <div data-plus-level="service">
         <button type="button" onClick={() => setLevel('top')} className="sn-press -ml-1 mb-2 inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-[14px] font-semibold text-ink">
           <ArrowLeft aria-hidden className="h-4 w-4" strokeWidth={2} />
@@ -795,6 +832,38 @@ export function ToolsSheetButton({
               </button>
             </li>
           ) : null}
+          {bouquetOn ? (
+            // 💐 Posts the invite card through op:'invite'; a refusal says why, the tile kept to try again.
+            <li data-thread-tool-row="bouquet-ask" data-bouquet-plus="vendor" className="col-span-2">
+              <button
+                type="button"
+                aria-busy={bouquetAsk.s === 'sending' || undefined}
+                title={BOUQUET_TILE_LINES.vendor}
+                className={`sn-press ${tileClass}`}
+                onClick={async () => {
+                  if (bouquetAsk.s === 'sending') return;
+                  setBouquetAsk({ s: 'sending' });
+                  const failed = await askForBouquetDesign(threadId);
+                  if (failed) {
+                    setBouquetAsk({ s: 'failed', message: failed });
+                    return;
+                  }
+                  setBouquetAsk({ s: 'idle' });
+                  close();
+                  // one-render: keep (no-revalidate) — the bouquet op revalidates nothing; the posted invite card must appear.
+                  router.refresh();
+                }}
+              >
+                {bouquetLead}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sn-base font-bold leading-tight text-ink">{BOUQUET_TILE_WORDS.vendor}</span>
+                  <span className="mt-0.5 block truncate text-sn-md leading-tight text-[color:var(--m-slate-2)]">
+                    {bouquetAsk.s === 'sending' ? 'Sending…' : BOUQUET_TILE_LINES.vendor}
+                  </span>
+                </span>
+              </button>
+            </li>
+          ) : null}
         </ul>
         {shoeAsk.s === 'failed' ? (
           <p role="alert" className="mt-2 text-sn-md text-danger-700" data-shoe-ask-failed="">
@@ -809,6 +878,11 @@ export function ToolsSheetButton({
         {bagAsk.s === 'failed' ? (
           <p role="alert" className="mt-2 text-sn-md text-danger-700" data-bag-ask-failed="">
             {bagAsk.message}
+          </p>
+        ) : null}
+        {bouquetAsk.s === 'failed' ? (
+          <p role="alert" className="mt-2 text-sn-md text-danger-700" data-bouquet-ask-failed="">
+            {bouquetAsk.message}
           </p>
         ) : null}
         {gownAsk.s === 'failed' ? (
@@ -971,6 +1045,7 @@ export function ToolsSheetButton({
       {shoeOpen && threadId ? <ShoeMakerFromChat threadId={threadId} onClose={() => setShoeOpen(false)} /> : null}
       {ringOpen && threadId ? <RingMakerFromChat threadId={threadId} onClose={() => setRingOpen(false)} /> : null}
       {bagOpen && threadId ? <BagMakerFromChat threadId={threadId} onClose={() => setBagOpen(false)} /> : null}
+      {bouquetOpen && threadId ? <BouquetMakerFromChat threadId={threadId} onClose={() => setBouquetOpen(false)} /> : null}
     </>
   );
 }

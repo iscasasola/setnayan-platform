@@ -217,3 +217,47 @@ test('8 · the shop setup page: a shop not holding it saves nothing; an admin se
   // No shop page mounts it yet: the Toolkit tile comes with the sale.
   assert.doesNotMatch(read('app/vendor-dashboard/shop/_components/shop-makers.tsx'), /bouquet/i);
 });
+
+test('10 · the chat knows the two cards: the same words, each drawn as its card instead of a bubble', async () => {
+  // Owner, 22 Dec 2026: "keep building the next versions of the makers" — B2's chat side, the Bag Maker's way.
+  const lines = await import('./chat-card-lines');
+  const maker = await import('./bouquet-maker');
+  assert.equal(lines.BOUQUET_DESIGN_HEAD_WORDS, maker.BOUQUET_DESIGN_HEAD, 'the design head drifted from the card detector');
+  assert.ok(maker.BOUQUET_INVITE_BODY.startsWith(lines.BOUQUET_INVITE_WORDS), 'the invite body drifted from the card detector');
+  const c = startingBouquetConfig(fullBouquetOffer());
+  assert.ok(lines.isBouquetDesign(maker.formatBouquetDesignBlock(c, {}, '00000000-0000-4000-8000-000000000000')));
+  assert.ok(lines.isBouquetInvite(maker.BOUQUET_INVITE_BODY));
+  assert.ok(!lines.isBouquetDesign('Bouquet design please') && !lines.isBouquetInvite(null));
+  const stream = stripComments(read('app/_components/chat-message-stream.tsx'));
+  assert.match(stream, /const bouquetDesign = m\.sender_role === 'couple' && isBouquetDesign\(m\.body\);/, 'only the bride’s message is a design');
+  assert.match(stream, /const bouquetInvite = m\.sender_role === 'vendor' && isBouquetInvite\(m\.body\);/, 'only the florist’s message is an invite');
+  assert.match(stream, /bouquetDesign \|\| bouquetInvite \|\| sharedTool\) return null;/, 'a card message is also drawn as a bubble');
+  assert.match(stream, /<BouquetDesignCard\s/);
+  assert.match(stream, /<BouquetInviteCard\s/);
+  const lazy = read('app/_components/chat/cards/lazy-cards.tsx');
+  assert.match(lazy, /export const BouquetDesignCard = dynamic\([^\n]*ssr: false/);
+  assert.match(lazy, /export const BouquetInviteCard = dynamic\([^\n]*ssr: false/);
+});
+
+test('11 · the doors: the ＋ tiles ask the server first, the cards keep the bride from any price', () => {
+  const sheet = stripComments(read('app/vendor-dashboard/messages/[threadId]/_components/thread-tools-sheet.tsx'));
+  assert.match(sheet, /const bouquetOn = useBouquetTile\(cake \? threadId : undefined, cake \?\? 'couple'\);/);
+  assert.match(sheet, /if \(bouquetOn && threadId && cake === 'couple'\)/, 'the bride’s tile is not behind the florist’s switch');
+  assert.match(sheet, /\{bouquetOn \? \(/, 'the florist’s tile is not behind its switch');
+  assert.match(sheet, /await askForBouquetDesign\(threadId\)/);
+  const plus = stripComments(read('app/_components/bouquet-maker/bouquet-plus.tsx'));
+  assert.match(plus, /bouquetAction\(\{ op: 'status', threadId \}\)/, 'the tile is drawn without the server’s yes');
+  assert.match(plus, /if \(!r\.ok \|\| r\.op !== 'status'\) return;/, 'a failed read draws a tile');
+  assert.match(plus, /BOUQUET_TILE_WORDS = \{ couple: 'Design a bouquet', vendor: 'Ask for a bouquet design' \}/);
+  const card = stripComments(read('app/_components/chat/cards/bouquet-design-card.tsx'));
+  assert.match(card, /bouquetAction\(\{ op: 'design', threadId, messageId \}\)/, 'the card reads the browser’s copy');
+  assert.match(card, /if \(quoting && !bride && quote\)/, 'the bride reaches Make a quote');
+  assert.match(card, /prefill=\{\{ picked: \[\], \.\.\.quote\.prefill \}\}/);
+  assert.match(card, /<BouquetMakerFromChat threadId=\{threadId\} start=\{config\}/, 'Change my design does not start from her design');
+  assert.doesNotMatch(card, /centavos|₱/, 'the card draws a price itself');
+  // The designer sends the design and the counts it showed; her Mood Board colours come first on each flower.
+  const designer = stripComments(read('app/_components/bouquet-maker/bouquet-designer.tsx'));
+  assert.match(designer, /bouquetAction\(\{ op: 'send', threadId, config, counts: info\?\.counts \?\? \{\} \}\)/);
+  assert.match(designer, /for \(const m of data\.mood\)/);
+  assert.match(designer, /floor: data\.floorLogo !== false/, 'the florist’s floor-logo switch is not honoured');
+});

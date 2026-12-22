@@ -376,6 +376,24 @@ export function isBagInvite(body: string | null | undefined): boolean {
   return (body ?? '').startsWith(BAG_INVITE_WORDS);
 }
 
+// ── 💐 The Bouquet Maker's design (BOUQUET_MAKER_PLAN_2026-12-22 B2) ────────────────────────────────────────────────
+
+/** The head line of a bride's "Bouquet design" message — the SAME words as `BOUQUET_DESIGN_HEAD` (lib/bouquet-maker.ts, pinned). */
+export const BOUQUET_DESIGN_HEAD_WORDS = '💐 Bouquet design · ';
+
+/** Is this message a design the bride sent from the Bouquet Maker? (Its card: "Your bouquet design" · the rows.) */
+export function isBouquetDesign(body: string | null | undefined): boolean {
+  return (body ?? '').startsWith(BOUQUET_DESIGN_HEAD_WORDS);
+}
+
+/** The florist's "Ask for a bouquet design" invite — the SAME words as `BOUQUET_INVITE_BODY` (lib/bouquet-maker.ts, pinned). */
+export const BOUQUET_INVITE_WORDS = '💐 Design your bouquet with us';
+
+/** Is this message the florist's Bouquet Maker invite? (Its card: "Design your bouquet with us" · Design your bouquet.) */
+export function isBouquetInvite(body: string | null | undefined): boolean {
+  return (body ?? '').startsWith(BOUQUET_INVITE_WORDS);
+}
+
 /**
  * Where a message's cake design block starts (the index of its head line), or -1 when the message carries none. The
  * words before it are the couple's own lead-in, which stays a bubble; the block itself is drawn as the design card.

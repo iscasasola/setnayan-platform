@@ -171,8 +171,8 @@ import { CHAT_READ_BROADCAST, countsAsUnreadFor, createReadDebouncer, latestRead
 import { markThreadRead } from '@/lib/chat-actions';
 import { isCoHostMessage, ownsBubble } from '@/lib/chat-bubble-owner';
 import { LIVE_LINE_REFRESH_MS, refreshesTheChat } from '@/lib/chat-live-refresh';
-import { answeredBookAsks, cakeDesignAt, formLineTitle, isCakeInvite, isGownDesign, isGownInvite, isGownLook, isRingDesign, isRingInvite, isJewelInvite, isBagDesign, isBagInvite, isShoeDesign, isShoeInvite, streamLineKind } from '@/lib/chat-card-lines';
-import { AskChangeDoor, CakeDesignCard, CakeInviteCard, DealSheet, GownDesignCard, GownInviteCard, GownLookCard, RingDesignCard, RingInviteCard, BagDesignCard, BagInviteCard, ShoeDesignCard, ShoeInviteCard, DroppedOfferCard, FormAnswerCard, InquiryCard, StreamLineCard, ToolShareCard } from './chat/cards/lazy-cards';
+import { answeredBookAsks, cakeDesignAt, formLineTitle, isCakeInvite, isGownDesign, isGownInvite, isGownLook, isRingDesign, isRingInvite, isJewelInvite, isBagDesign, isBagInvite, isBouquetDesign, isBouquetInvite, isShoeDesign, isShoeInvite, streamLineKind } from '@/lib/chat-card-lines';
+import { AskChangeDoor, CakeDesignCard, CakeInviteCard, DealSheet, GownDesignCard, GownInviteCard, GownLookCard, RingDesignCard, RingInviteCard, BagDesignCard, BagInviteCard, BouquetDesignCard, BouquetInviteCard, ShoeDesignCard, ShoeInviteCard, DroppedOfferCard, FormAnswerCard, InquiryCard, StreamLineCard, ToolShareCard } from './chat/cards/lazy-cards';
 import { approvedToolShares, toolShareFromLine } from '@/lib/chat-tool-share';
 import { StayForm } from '@/app/_components/stay-form';
 
@@ -2358,10 +2358,14 @@ export function ChatMessageStream({
           // card INSTEAD of a bubble, the Gown Maker's way.
           const bagDesign = m.sender_role === 'couple' && isBagDesign(m.body);
           const bagInvite = m.sender_role === 'vendor' && isBagInvite(m.body);
+          // 💐 A bride's bouquet design and the florist's "Design your bouquet with us" invite (Bouquet Maker B2): each its
+          // card INSTEAD of a bubble, the Bag Maker's way.
+          const bouquetDesign = m.sender_role === 'couple' && isBouquetDesign(m.body);
+          const bouquetInvite = m.sender_role === 'vendor' && isBouquetInvite(m.body);
           // 🧰 A tool the shop shared ("Share from your widgets") is drawn as its card INSTEAD of a bubble.
           const sharedTool = m.sender_role === 'vendor' ? toolShareFromLine(m.body) : null;
           const node = (() => {
-          if (cakeInvite || gownDesign || gownInvite || gownLook || shoeInvite || shoeDesign || ringDesign || ringInvite || bagDesign || bagInvite || sharedTool) return null;
+          if (cakeInvite || gownDesign || gownInvite || gownLook || shoeInvite || shoeDesign || ringDesign || ringInvite || bagDesign || bagInvite || bouquetDesign || bouquetInvite || sharedTool) return null;
           // Proposal cards — a vendor-sent structured proposal lands in the
           // thread. Render the card (title · price · status + a Review/View
           // link to the existing /proposals page) instead of a plain bubble;
@@ -3400,6 +3404,30 @@ export function ChatMessageStream({
                     stamp={`${viewerRole === 'vendor' ? 'You' : counterpartyLabel} · ${formatChatTimestamp(m.created_at)}`}
                     onSent={() => {
                       // one-render: keep (no-revalidate) — bagAction's send revalidates nothing; the sent design must appear.
+                      router.refresh();
+                    }}
+                  />
+                </li>
+              ) : null}
+              {bouquetDesign ? (
+                <li data-bouquet-design-card="">
+                  <BouquetDesignCard
+                    threadId={threadId}
+                    messageId={m.message_id}
+                    eventDate={eventDate}
+                    stamp={`${viewerRole === 'vendor' ? `${counterpartyLabel} · sent from the Bouquet Maker` : 'You · sent from the Bouquet Maker'} · ${formatChatTimestamp(m.created_at)}`}
+                  />
+                </li>
+              ) : null}
+              {bouquetInvite ? (
+                <li data-bouquet-invite-card="">
+                  <BouquetInviteCard
+                    threadId={threadId}
+                    viewer={viewerRole === 'vendor' ? 'vendor' : 'couple'}
+                    shopName={viewerRole === 'vendor' ? 'Your shop' : counterpartyLabel}
+                    stamp={`${viewerRole === 'vendor' ? 'You' : counterpartyLabel} · ${formatChatTimestamp(m.created_at)}`}
+                    onSent={() => {
+                      // one-render: keep (no-revalidate) — bouquetAction's send revalidates nothing; the sent design must appear.
                       router.refresh();
                     }}
                   />

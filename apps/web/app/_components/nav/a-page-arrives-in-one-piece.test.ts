@@ -115,6 +115,7 @@ const OPENS_ON_PRESS = new Set([
   'app/_components/ring-maker/ring-plus.tsx',
   // 👜 The Bag Maker's designer, opened from the ＋ tile, the invite card or her design card — a press each time.
   'app/_components/bag-maker/bag-plus.tsx',
+  'app/_components/bouquet-maker/bouquet-plus.tsx',
   // 📝 "Picked up where you left off · Start fresh" — drawn only inside a maker the couple opened with a press.
   'app/_components/maker-design-draft.tsx',
   'app/_components/calendar.tsx',

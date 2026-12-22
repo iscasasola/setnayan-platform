@@ -7,10 +7,10 @@
 # migrations in [ledger] below and asserts the result matches [columns]
 # AND that the same columns are NOT NULL on both sides ([notnull]).
 #
-# ledger: 2125
+# ledger: 2127
 # tables: 591
-# columns: 7037
-# notnull: 4231
+# columns: 7038
+# notnull: 4232
 [ledger]
 20260512000000
 20260513000000
@@ -2133,10 +2133,12 @@
 20271387244169
 20271387412785
 20271387468867
+20271387797192
 20271387876315
 20271388261163
 20271388628040
 20271388725076
+20271388959189
 [columns]
 account_deletion_requests.admin_note
 account_deletion_requests.created_at
@@ -6596,6 +6598,7 @@ ring_designs.created_at
 ring_designs.created_by
 ring_designs.design
 ring_designs.design_id
+ring_designs.piece_kind
 ring_designs.thread_id
 samahan_messages.body
 samahan_messages.community_id
@@ -11794,6 +11797,7 @@ ring_designs.config
 ring_designs.created_at
 ring_designs.design
 ring_designs.design_id
+ring_designs.piece_kind
 ring_designs.thread_id
 samahan_messages.body
 samahan_messages.community_id

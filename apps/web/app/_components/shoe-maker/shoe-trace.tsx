@@ -193,6 +193,7 @@ export function ShoeTrace({ side, sideLabel, onUse, onClose }: { side: ShoeSide;
           ) : null}
           <input
             ref={file}
+            tabIndex={-1}
             type="file"
             accept="image/*"
             capture="environment"

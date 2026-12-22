@@ -42,6 +42,7 @@ import { loadCardAvailability, loadCardsForMakeQuote } from './card-calls';
 import { CouldNotLoad, EditorShell, EmptyLine, Loading, Problem, type EditorFrame, type Read } from './card-bits';
 import { LowestRow, UnderLowestLine } from './lowest-price';
 import { QuoteReceipt, ReceiptPlanRow, receiptPlanProblem, receiptSchedule } from './quote-receipt';
+import type { JewelSetQuoteGroup } from '@/lib/jewel-set';
 
 export const MAKE_A_QUOTE_TITLE = 'Make a quote';
 
@@ -67,7 +68,7 @@ export function MakeQuoteCard({
    * and the design as the note. Every field stays the supplier's to change before Send quote. v6 §03: `lines` are the
    * design's priced picks, one quote line each after the card's own line (the card's line is the offer less them).
    */
-  prefill?: { picked: string[]; offerCentavos: number; note: string; lines?: MakeQuoteExtraLine[] };
+  prefill?: { picked: string[]; offerCentavos: number; note: string; lines?: MakeQuoteExtraLine[]; set?: JewelSetQuoteGroup };
 }) {
   const [read, setRead] = useState<Read<MakeQuoteCardOption[]>>(seed ? { at: 'ok', data: seed.cards } : { at: 'loading' });
   const load = useCallback(() => {
@@ -103,8 +104,50 @@ export function MakeQuoteCard({
         startOffer={prefill && prefill.offerCentavos > 0 ? prefill.offerCentavos : null}
         startNote={prefill?.note ?? ''}
         extras={prefill?.lines ?? []}
+        set={prefill?.set ?? null}
       />
     ),
+  );
+}
+
+/**
+ * 💎 A Jewellery set's lines in Make a quote: one box that says these came together as ONE set, then every line under
+ * its piece (Rings, Earrings, …). The first piece's first line is the card's own line (the rest of the offer), so it
+ * is named, not priced, as a single design's quote does.
+ */
+function SetLines({ set, extras }: { set: JewelSetQuoteGroup; extras: MakeQuoteExtraLine[] }) {
+  // "Earrings · Making the pair" → under Earrings, "Making the pair" (the set's quote names each line by its piece).
+  const setLinePiece = (label: string, pieces: readonly string[]): { piece: string | null; words: string } => {
+    for (const p of pieces) if (label.startsWith(`${p} · `)) return { piece: p, words: label.slice(p.length + 3) };
+    return { piece: null, words: label };
+  };
+  const rows: { piece: string | null; words: string; centavos: number | null }[] = [
+    ...(set.cardLine ? [{ ...setLinePiece(set.cardLine, set.pieces), centavos: null }] : []),
+    ...extras.map((x) => ({ ...setLinePiece(x.label, set.pieces), centavos: x.centavos })),
+  ];
+  return (
+    <section className="grid gap-1 rounded-xl border border-mulberry/25 bg-mulberry/[0.04] px-3 py-2 text-sn-md text-ink/75" aria-label="Jewellery set" data-make-quote-set={set.pieces.length}>
+      <p className="text-ink">
+        <b>💍 Jewellery set</b> · {set.title}
+      </p>
+      <p className="text-sn-sm text-ink/60">These lines came together as one set. Each sits under its piece.</p>
+      <ul className="grid gap-1" aria-label="In your offer" data-make-quote-extras="">
+        {rows.map((r, i) => (
+          <li key={i} className="grid gap-0.5">
+            {r.piece && r.piece !== rows[i - 1]?.piece ? (
+              <b className="pt-1 text-sn-sm font-semibold text-ink" data-make-quote-set-piece={r.piece}>
+                {r.piece}
+              </b>
+            ) : null}
+            <span className="flex items-baseline gap-2">
+              <span className="min-w-0 flex-1">{r.words}</span>
+              <span className="font-mono text-sn-sm">{r.centavos == null ? 'your card’s line' : `+${formatCentavosPhp(r.centavos)}`}</span>
+            </span>
+          </li>
+        ))}
+        {extras.length > 0 ? <li className="text-sn-sm text-ink/55">Each one is its own line on the quote; your card’s line is the rest of your offer.</li> : null}
+      </ul>
+    </section>
   );
 }
 
@@ -135,6 +178,7 @@ function MakeQuoteForm({
   startOffer = null,
   startNote = '',
   extras = [],
+  set = null,
 }: {
   cards: MakeQuoteCardOption[];
   threadId: string;
@@ -147,6 +191,11 @@ function MakeQuoteForm({
   startNote?: string;
   /** 🎂 A cake design's priced picks — listed under the offer and sent as their own lines. */
   extras?: MakeQuoteExtraLine[];
+  /**
+   * 💎 A couple's Jewellery set (Jewellery Maker V2.1, owner 22 Dec 2026): the lines came together as ONE set — said
+   * above them, each under its piece. Null for any other quote, which is drawn exactly as before.
+   */
+  set?: JewelSetQuoteGroup | null;
 }) {
   const formId = useId();
   const today = manilaTodayIsoFor(Date.now());
@@ -257,7 +306,8 @@ function MakeQuoteForm({
             onKeep={(v) => setTyped(v)}
             data="make-quote-offer"
           />
-          {extras.length > 0 ? (
+          {set ? <SetLines set={set} extras={extras} /> : null}
+          {extras.length > 0 && !set ? (
             <ul className="grid gap-1 rounded-xl bg-ink/[0.04] px-3 py-2 text-[13px] text-ink/75" aria-label="In your offer" data-make-quote-extras="">
               {extras.map((x, i) => (
                 <li key={i} className="flex items-baseline gap-2">
@@ -270,7 +320,7 @@ function MakeQuoteForm({
           ) : null}
           {/* Itemise builds the receipt from the cards alone, so with a cake design's lines on the offer it would drop them
               silently (ship review 22 Nov). Those quotes stay as the offer with its own lines. */}
-          {chosen.length > 0 && extras.length === 0 ? (
+          {chosen.length > 0 && extras.length === 0 && !set ? (
             <div className="flex">
               {/* Same parts, your price: a typed offer under the cards' own prices opens as a Discount on the receipt. */}
               <ActionButton

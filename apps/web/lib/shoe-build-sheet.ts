@@ -7,6 +7,8 @@
  *   · Page 1, the sheet: the design in words, both feet side by side (each number marked with where it came from: the
  *     shoemaker's, the client's, or "est."), the foot conditions, the heel, the last, the warnings (the three that block
  *     an order first), the materials list and the shoemaker's notes.
+ *   · (v2) The entourage pairs, when the design has them: one row per pair — its name, role, size, width and the
+ *     estimated foot length and width from that size ("est."), with a tick box for the fitting.
  *   · Then one page per foot at TRUE SIZE: an outline from its length and width (a guide to start the last from — the
  *     shoemaker traces the real foot at the fitting).
  *   · Then the side drawing at TRUE SIZE: the sole line, the heel at its height and the toe spring.
@@ -15,8 +17,8 @@
  */
 import { GOWN_PAPERS, GOWN_PAT_INK as I, GOWN_PAT_MARGIN, GOWN_TEST_SQUARE_MM, type GownDraw, type GownPaper, type GownPatternBook, type GownPatternPage } from '@/lib/gown-pattern/export';
 import type { ShoeConfig } from '@/lib/shoe-config';
-import { shoeDesignRows, shoeDesignTitle } from '@/lib/shoe-maker';
-import { SHOE_FOOT_CONDITIONS, SHOE_FOOT_MEASURES, SHOE_SIDES, shoeFeetForSheet, shoeHeelMm, shoeHeelWords, shoeSheetWords, type ShoeFeet, type ShoeFit, type ShoeSide, type ShoeWarning } from '@/lib/shoe-fit';
+import { pairRoleLabel, shoeDesignRows, shoeDesignTitle, shoePairCount, shoePairSizeWords, widthLabel } from '@/lib/shoe-maker';
+import { SHOE_FOOT_CONDITIONS, SHOE_FOOT_MEASURES, SHOE_SIDES, shoeFeetForSheet, shoePairFeetEstimate, shoeHeelMm, shoeHeelWords, shoeSheetWords, type ShoeFeet, type ShoeFit, type ShoeSide, type ShoeWarning } from '@/lib/shoe-fit';
 
 type Pt = [number, number];
 
@@ -181,6 +183,35 @@ export function shoeBuildSheetBook(input: ShoeSheetInput): GownPatternBook {
     const sy = Math.max(y + 4, ah - GOWN_TEST_SQUARE_MM - 4);
     ops.push(sq(aw - GOWN_TEST_SQUARE_MM - 2, Math.min(sy, ah - GOWN_TEST_SQUARE_MM - 2)), sqWords(aw - GOWN_TEST_SQUARE_MM - 2, Math.min(sy, ah - GOWN_TEST_SQUARE_MM - 2)));
     pages.push({ kind: 'diagram', label: 'Build sheet', head: `Build sheet · ${who}`, ops, square: [aw - GOWN_TEST_SQUARE_MM - 2, Math.min(sy, ah - GOWN_TEST_SQUARE_MM - 2)] });
+  }
+
+  // ── 👯 The entourage pairs: one row each ──
+  if (input.config.pairs.length) {
+    const c = input.config;
+    const ops: GownDraw[] = head(`Entourage pairs · ${who}`);
+    let y = 14;
+    ops.push({ k: 'text', x: 2, y, size: 3.2, color: I.ink, text: `${shoePairCount(c)} pairs of this design: ${who}'s own and ${c.pairs.length} for the entourage.` });
+    y += 5;
+    ops.push({ k: 'text', x: 2, y, size: 2.8, color: I.grey, text: 'Sizes are from the guide chart (est.). Measure each person and tick them off at the fitting.' });
+    y += 7;
+    const col = [2, 9, 56, 90, 112, 134, 156];
+    const headWords = ['#', 'Name', 'Role', 'Size', 'Width', 'Length', 'Width cm'];
+    headWords.forEach((t, i) => ops.push({ k: 'text', x: col[i]!, y, size: 3, bold: true, color: I.ink, text: t }));
+    y += 1.5;
+    ops.push({ k: 'path', pts: [[2, y], [aw - 2, y]], closed: false, stroke: I.grey, width: 0.25 });
+    y += 4.5;
+    c.pairs.forEach((p, i) => {
+      const est = shoePairFeetEstimate(c, p);
+      const cells = [String(i + 2), p.name, pairRoleLabel(p.role), shoePairSizeWords(c, p), widthLabel(p.width), est ? `${est.lengthCm.toFixed(1)} est.` : '—', est ? `${est.widthCm.toFixed(1)} est.` : '—'];
+      cells.forEach((t, k) => ops.push({ k: 'text', x: col[k]!, y, size: 3, color: I.ink, text: t.slice(0, k === 1 ? 26 : 18) }));
+      ops.push({ k: 'rect', x: aw - 7, y: y - 3, w: 3.5, h: 3.5, stroke: I.ink, width: 0.25 });
+      y += 5.2;
+    });
+    const qx = aw - GOWN_TEST_SQUARE_MM - 2;
+    const qy = Math.max(y + 4, ah - GOWN_TEST_SQUARE_MM - 2);
+    const sqY = Math.min(qy, ah - GOWN_TEST_SQUARE_MM - 2);
+    ops.push(sq(qx, sqY), sqWords(qx, sqY));
+    pages.push({ kind: 'diagram', label: 'Entourage pairs', head: `Entourage pairs · ${who}`, ops, square: [qx, sqY] });
   }
 
   // ── One page per foot, true size ──

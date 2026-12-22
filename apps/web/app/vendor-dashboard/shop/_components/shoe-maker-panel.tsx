@@ -21,7 +21,7 @@ import { FormRows, SwitchRow, TypedRow } from '@/app/_components/form-row';
 import { useToast } from '@/app/_components/toast/toast-provider';
 import { formatAmountInput, parseAmountInput } from '@/lib/service-customization-draft';
 import { SHOE_EMBELLISHMENTS, SHOE_MATERIALS, SHOE_TYPES } from '@/lib/shoe-config';
-import { SHOE_HOUSE_RULES_MAX, shoeOfferOf, type ShoeShopOptions } from '@/lib/shoe-shop';
+import { SHOE_HOUSE_RULES_MAX, SHOE_PAIRS_TOTAL_MAX, shoeOfferOf, type ShoeShopOptions } from '@/lib/shoe-shop';
 import { routes } from '@/lib/routes';
 import { MAKER_LOCKED_WORDS } from '@/lib/special-tools';
 import { SHOE_TILE_WORDS } from '@/lib/shoe-maker';
@@ -199,6 +199,18 @@ function ShoeLibraryEditor({ start, onSaved }: { start: ShoeShopOptions; onSaved
             }}
             note="days for one pair. Only you see this."
             data="shoe-making-days"
+          />
+          <TypedRow
+            name="Pairs on one design"
+            value={String(o.pairsMax)}
+            empty="1"
+            inputMode="numeric"
+            onKeep={(v) => {
+              const n = Number(v.replace(/\D/g, ''));
+              setO((p) => ({ ...p, pairsMax: n >= 1 ? Math.min(SHOE_PAIRS_TOTAL_MAX, n) : 1 }));
+            }}
+            note={`the client's own and their entourage's, up to ${SHOE_PAIRS_TOTAL_MAX}. 1 = no entourage pairs.`}
+            data="shoe-pairs-max"
           />
           <TypedRow
             name="House rules"

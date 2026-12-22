@@ -11,9 +11,12 @@
  *     price, and what a material or an embellishment adds. They become lines on the shop's own quote; the client sees
  *     only that quote (plan §1: *"she sees only the shoemaker's own quote"*).
  *
+ *   · `pairsMax` (v2): the most pairs the shop makes on one design — the client's own and her entourage's. 1 = no
+ *     entourage pairs. A library saved before v2 reads as `SHOE_PAIRS_DEFAULT`.
+ *
  * `sanitizeShoeShopOptions` REFUSES, never repairs. Pure: no React, no database.
  */
-import { SHOE_EMBELLISHMENTS, SHOE_MATERIALS, SHOE_TYPES, SHOE_WEARERS, fitShoeConfig, shoeLinesFor, shoeTypeOf, shoeTypesFor, type ShoeConfig, type ShoeEmbellishment, type ShoeMaterial, type ShoeType, type ShoeWearer } from '@/lib/shoe-config';
+import { SHOE_EMBELLISHMENTS, SHOE_MATERIALS, SHOE_PAIRS_MAX, SHOE_TYPES, SHOE_WEARERS, fitShoeConfig, shoeLinesFor, shoeTypeOf, shoeTypesFor, type ShoeConfig, type ShoeEmbellishment, type ShoeMaterial, type ShoeType, type ShoeWearer } from '@/lib/shoe-config';
 
 export const SHOE_SHOP_OPTIONS_VERSION = 1;
 export const SHOE_HOUSE_RULES_MAX = 600;
@@ -21,6 +24,10 @@ export const SHOE_HOUSE_RULES_MAX = 600;
 export const SHOE_SHOP_OPTIONS_MAX_BYTES = 16384;
 /** A price the shop types: whole centavos, under a sanity cap on what can be typed (not a price). */
 export const SHOE_PRICE_MAX_CENTAVOS = 1_000_000_000;
+/** Pairs on one design when the shop has not said (its own pair and 11 entourage pairs). */
+export const SHOE_PAIRS_DEFAULT = 12;
+/** The most pairs a shop can allow on one design: its own pair and the catalog's cap. */
+export const SHOE_PAIRS_TOTAL_MAX = SHOE_PAIRS_MAX + 1;
 
 export type ShoeShopPrices = {
   type: Partial<Record<ShoeType, number>>;
@@ -37,6 +44,8 @@ export type ShoeShopOptions = {
   makingDays: number | null;
   houseRules: string;
   prices: ShoeShopPrices;
+  /** The most pairs on one design (the client's own and the entourage's); 1 = no entourage pairs. */
+  pairsMax: number;
 };
 
 /** A new shop starts from everything in the catalog, unpriced: it un-ticks what it does not make. */
@@ -49,6 +58,7 @@ export function shoeShopTemplate(): ShoeShopOptions {
     makingDays: null,
     houseRules: '',
     prices: { type: {}, material: {}, embellishment: {} },
+    pairsMax: SHOE_PAIRS_DEFAULT,
   };
 }
 
@@ -90,14 +100,16 @@ export function sanitizeShoeShopOptions(input: unknown): { ok: true; options: Sh
   const material = cleanPrices(p.material, SHOE_MATERIALS);
   const embellishment = cleanPrices(p.embellishment, SHOE_EMBELLISHMENTS);
   if (!type || !material || !embellishment) return no('A price could not be read. Type a whole amount, or leave it empty.');
-  const options: ShoeShopOptions = { v: SHOE_SHOP_OPTIONS_VERSION, types, materials, embellishments, makingDays: days as number | null, houseRules: r.houseRules.trim(), prices: { type, material, embellishment } };
+  const pairsMax = r.pairsMax ?? SHOE_PAIRS_DEFAULT;
+  if (typeof pairsMax !== 'number' || !Number.isInteger(pairsMax) || pairsMax < 1 || pairsMax > SHOE_PAIRS_TOTAL_MAX) return no(`Pairs on one design is a whole number from 1 to ${SHOE_PAIRS_TOTAL_MAX}.`);
+  const options: ShoeShopOptions = { v: SHOE_SHOP_OPTIONS_VERSION, types, materials, embellishments, makingDays: days as number | null, houseRules: r.houseRules.trim(), prices: { type, material, embellishment }, pairsMax };
   if (new TextEncoder().encode(JSON.stringify(options)).length > SHOE_SHOP_OPTIONS_MAX_BYTES) return no('Your Shoe Maker is too long to save. Shorten your house rules.');
   return { ok: true, options };
 }
 
 /** What a client may pick in this shop's designer: the shop's own lists ("none" always). */
-export type ShoeOffer = { types: readonly ShoeType[]; materials: readonly ShoeMaterial[]; embellishments: readonly ShoeEmbellishment[] };
-export const shoeOfferOf = (o: ShoeShopOptions): ShoeOffer => ({ types: o.types, materials: o.materials, embellishments: ['none', ...o.embellishments] });
+export type ShoeOffer = { types: readonly ShoeType[]; materials: readonly ShoeMaterial[]; embellishments: readonly ShoeEmbellishment[]; pairsMax: number };
+export const shoeOfferOf = (o: ShoeShopOptions): ShoeOffer => ({ types: o.types, materials: o.materials, embellishments: ['none', ...o.embellishments], pairsMax: o.pairsMax });
 
 /** The wearers this shop can make a pair for: at least one of its types is on their lines. */
 export function shoeWearersOffered(offer: ShoeOffer): ShoeWearer[] {
@@ -109,6 +121,7 @@ export function shoeOfferProblem(c: ShoeConfig, offer: ShoeOffer): string | null
   if (!offer.types.includes(c.type)) return `This shop doesn’t make ${shoeTypeOf(c.type).label.toLowerCase()}. Pick another type.`;
   if (!offer.materials.includes(c.material)) return 'This shop doesn’t work in that material. Pick another.';
   if (!offer.embellishments.includes(c.embellishment)) return 'This shop doesn’t offer that embellishment. Pick another, or None.';
+  if (1 + c.pairs.length > offer.pairsMax) return offer.pairsMax === 1 ? 'This shop makes one pair per design. Remove the entourage pairs, or ask the shop in the chat.' : `This shop makes up to ${offer.pairsMax} pairs on one design. Remove some entourage pairs.`;
   return null;
 }
 
@@ -130,5 +143,6 @@ export function fitShoeConfigTo(c: ShoeConfig, offer: ShoeOffer): ShoeConfig {
     type,
     material: offer.materials.includes(c.material) ? c.material : (offer.materials[0] ?? c.material),
     embellishment: offer.embellishments.includes(c.embellishment) ? c.embellishment : 'none',
+    pairs: c.pairs.slice(0, Math.max(0, offer.pairsMax - 1)),
   });
 }

@@ -18,6 +18,7 @@ import {
   SHOE_HEELS,
   SHOE_LACES,
   SHOE_MATERIALS,
+  SHOE_PAIR_ROLES,
   SHOE_SIZE_SYSTEMS,
   SHOE_SOLES,
   SHOE_STRAPS,
@@ -27,6 +28,7 @@ import {
   shoeSizeRowOf,
   shoeTypeOf,
   type ShoeConfig,
+  type ShoePair,
   type ShoeSizeRow,
   type ShoeSizeSystem,
 } from '@/lib/shoe-config';
@@ -61,6 +63,18 @@ export const embellishmentLabel = (id: string) => labelOf(SHOE_EMBELLISHMENTS, i
 export const soleLabel = (id: string) => labelOf(SHOE_SOLES, id);
 export const widthLabel = (id: string) => labelOf(SHOE_WIDTHS, id);
 export const laceLabel = (id: string) => labelOf(SHOE_LACES, id);
+export const pairRoleLabel = (id: string) => labelOf(SHOE_PAIR_ROLES, id);
+
+/** How many pairs one design makes: hers (or his) and each entourage pair. */
+export const shoePairCount = (c: Pick<ShoeConfig, 'pairs'>): number => 1 + c.pairs.length;
+/** "PH 7" in the system the person reads sizes in, or "size not picked". */
+export function shoePairSizeWords(c: ShoeConfig, p: ShoePair): string {
+  const row = shoeSizeRowOf(shoeTypeOf(c.type).line, p.size);
+  return row ? `${c.sizeSystem.toUpperCase()} ${row[c.sizeSystem]}` : 'size not picked';
+}
+/** "Ana, Maid of honour, PH 7, wide" — one entourage pair in words (the width only when not standard). */
+export const shoePairWords = (c: ShoeConfig, p: ShoePair): string =>
+  [p.name, pairRoleLabel(p.role), shoePairSizeWords(c, p), p.width === 'standard' ? null : widthLabel(p.width).toLowerCase()].filter(Boolean).join(', ');
 
 /** The Match my gown button's words, and the row a matched pair carries. */
 export const SHOE_MATCH_GOWN = 'Match my gown';
@@ -96,6 +110,7 @@ export function shoeDesignRows(c: ShoeConfig): ShoeDesignRow[] {
   const row = shoeSizeRowOf(type.line, c.size);
   out.push({ label: 'Size', words: row ? `${shoeSizeWords(row, c.sizeSystem)} · ${widthLabel(c.width).toLowerCase()} width` : `${SHOE_SIZE_UNPICKED} ${widthLabel(c.width)} width.` });
   if (c.matched) out.push({ label: SHOE_MATCHED_LABEL, words: c.matched });
+  if (c.pairs.length) out.push({ label: 'Entourage', words: `${c.pairs.length} more pair${c.pairs.length === 1 ? '' : 's'}: ${c.pairs.map((p) => shoePairWords(c, p)).join(' · ')}` });
   if (c.notes) out.push({ label: 'Notes', words: c.notes.replace(/[\r\n]+/g, ' ') });
   return out;
 }

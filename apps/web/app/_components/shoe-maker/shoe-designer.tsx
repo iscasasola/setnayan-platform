@@ -33,6 +33,7 @@ import {
   SHOE_COLOURS,
   SHOE_EMBELLISHMENTS,
   SHOE_HEELS,
+  SHOE_LACES,
   SHOE_MATERIALS,
   SHOE_NOTES_MAX,
   SHOE_SIZE_CHART,
@@ -45,12 +46,14 @@ import {
   fitShoeConfig,
   sanitizeShoeConfig,
   shoeFigureSpec,
+  shoeTakesLace,
   shoeTypeOf,
   shoeTypesFor,
   startingShoeConfig,
   type ShoeConfig,
 } from '@/lib/shoe-config';
-import { SHOE_SIZE_GUIDE_LINE, shoeDesignRows, shoeDesignTitle } from '@/lib/shoe-maker';
+import { SHOE_MATCH_GOWN, SHOE_SIZE_GUIDE_LINE, shoeDesignRows, shoeDesignTitle } from '@/lib/shoe-maker';
+import { SHOE_MATCH_KEYS, applyShoeGownMatch, type ShoeGownMatch } from '@/lib/shoe-gown';
 import { fitShoeConfigTo, shoeTypesOffered, shoeWearersOffered, type ShoeOffer } from '@/lib/shoe-shop';
 import { emptyShoeFeet, sanitizeShoeFeet, shoeFeetFromSize, shoeFeetMeasured, type ShoeFeet } from '@/lib/shoe-fit';
 import { ShoeFeetStep, type ShoeKeptFeet } from './shoe-feet-step';
@@ -90,6 +93,8 @@ export type ShoeDesignerProps = {
   offer?: ShoeOffer | null;
   /** The shop's own house rules, shown before Send. */
   houseRules?: string;
+  /** v2 · Match my gown: her gown's colour, fabric and lace (read on her session, in a chat). Null: no button. */
+  gown?: ShoeGownMatch | null;
 };
 
 export function ShoeDesigner(props: ShoeDesignerProps) {
@@ -111,7 +116,7 @@ export function ShoeDesigner(props: ShoeDesignerProps) {
   );
 }
 
-function Designer({ shopName, onClose, send, start = null, moodColours = [], preview = false, logoUrl = null, offer = null, houseRules = '', keptFeet = null, onForgetFeet, onFinished }: ShoeDesignerProps & { onFinished: (config: ShoeConfig) => void }) {
+function Designer({ shopName, onClose, send, start = null, moodColours = [], preview = false, logoUrl = null, offer = null, houseRules = '', keptFeet = null, onForgetFeet, gown = null, onFinished }: ShoeDesignerProps & { onFinished: (config: ShoeConfig) => void }) {
   const close = useRiseClose() ?? onClose;
   const figureId = useId().replace(/[^a-zA-Z0-9]/g, '');
   // The shop's library snaps every pick to what it makes; without one, the type's own rules alone.
@@ -125,6 +130,8 @@ function Designer({ shopName, onClose, send, start = null, moodColours = [], pre
   const [kept, setKept] = useState<ShoeKeptFeet | null>(keptFeet);
 
   const patch = (over: Partial<ShoeConfig>) => {
+    // 🧵 A pair matched to her gown stops being "matched" once she changes what was matched.
+    if (!('matched' in over) && SHOE_MATCH_KEYS.some((k) => k in over)) over = { ...over, matched: null };
     setConfig((c) => fit({ ...c, ...over }));
     setProblem(null);
     if (state.s !== 'sending') setState({ s: 'idle' });
@@ -249,6 +256,24 @@ function Designer({ shopName, onClose, send, start = null, moodColours = [], pre
 
               {step === 'look' ? (
                 <>
+                  {gown && config.wearer === 'bride' ? (
+                    <Sec title="Your gown">
+                      <button
+                        type="button"
+                        className={base.chipBtn}
+                        aria-pressed={config.matched !== null}
+                        data-shoe-match-gown=""
+                        onClick={() => {
+                          setConfig((c) => fit(applyShoeGownMatch(c, gown, offer)));
+                          setProblem(null);
+                          if (state.s !== 'sending') setState({ s: 'idle' });
+                        }}
+                      >
+                        {SHOE_MATCH_GOWN} · {gown.words}
+                      </button>
+                      <p className={base.note}>Takes your gown’s colour, fabric and lace. Nothing else is read from it.</p>
+                    </Sec>
+                  ) : null}
                   <Sec title="Material">
                     <Pills label="Material" list={offer ? SHOE_MATERIALS.filter((m) => offer.materials.includes(m.id)) : SHOE_MATERIALS} value={config.material} onPick={(material) => patch({ material })} />
                   </Sec>
@@ -274,6 +299,11 @@ function Designer({ shopName, onClose, send, start = null, moodColours = [], pre
                   <Sec title="Embellishment">
                     <Pills label="Embellishment" list={offer ? SHOE_EMBELLISHMENTS.filter((e) => offer.embellishments.includes(e.id)) : SHOE_EMBELLISHMENTS} value={config.embellishment} onPick={(embellishment) => patch({ embellishment })} />
                   </Sec>
+                  {shoeTakesLace(config) ? (
+                    <Sec title="Lace">
+                      <Pills label="Lace" list={SHOE_LACES} value={config.lace} onPick={(lace) => patch({ lace })} />
+                    </Sec>
+                  ) : null}
                   <Sec title="Sole colour">
                     <Pills label="Sole colour" list={SHOE_SOLES} value={config.sole} onPick={(sole) => patch({ sole })} />
                   </Sec>

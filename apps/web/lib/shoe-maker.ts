@@ -16,6 +16,7 @@
 import {
   SHOE_EMBELLISHMENTS,
   SHOE_HEELS,
+  SHOE_LACES,
   SHOE_MATERIALS,
   SHOE_SIZE_SYSTEMS,
   SHOE_SOLES,
@@ -59,6 +60,11 @@ export const materialLabel = (id: string) => labelOf(SHOE_MATERIALS, id);
 export const embellishmentLabel = (id: string) => labelOf(SHOE_EMBELLISHMENTS, id);
 export const soleLabel = (id: string) => labelOf(SHOE_SOLES, id);
 export const widthLabel = (id: string) => labelOf(SHOE_WIDTHS, id);
+export const laceLabel = (id: string) => labelOf(SHOE_LACES, id);
+
+/** The Match my gown button's words, and the row a matched pair carries. */
+export const SHOE_MATCH_GOWN = 'Match my gown';
+export const SHOE_MATCHED_LABEL = 'Matches';
 
 /** Said wherever a size is shown or picked. */
 export const SHOE_SIZE_GUIDE_LINE = 'A guide only. Your shoemaker measures your feet for the real fit.';
@@ -84,10 +90,12 @@ export function shoeDesignRows(c: ShoeConfig): ShoeDesignRow[] {
   out.push({ label: 'Toe', words: toeLabel(c.toe) });
   out.push({ label: 'Material', words: `${materialLabel(c.material)} · ${c.colour.name}` });
   if (c.embellishment !== 'none') out.push({ label: 'Embellishment', words: embellishmentLabel(c.embellishment) });
+  if (c.lace !== 'none') out.push({ label: 'Lace', words: `${laceLabel(c.lace)} lace` });
   if (c.strap !== 'none') out.push({ label: 'Strap', words: strapLabel(c.strap) });
   out.push({ label: 'Sole', words: soleLabel(c.sole) });
   const row = shoeSizeRowOf(type.line, c.size);
   out.push({ label: 'Size', words: row ? `${shoeSizeWords(row, c.sizeSystem)} · ${widthLabel(c.width).toLowerCase()} width` : `${SHOE_SIZE_UNPICKED} ${widthLabel(c.width)} width.` });
+  if (c.matched) out.push({ label: SHOE_MATCHED_LABEL, words: c.matched });
   if (c.notes) out.push({ label: 'Notes', words: c.notes.replace(/[\r\n]+/g, ' ') });
   return out;
 }

@@ -95,6 +95,26 @@ export const SHOE_EMBELLISHMENTS: readonly Pick<ShoeEmbellishment>[] = [
   { id: 'embroidery', label: 'Embroidery' },
 ];
 
+/**
+ * 🧵 The lace a pair can carry — on a lace upper or as a lace overlay (v2, owner 22 Dec 2026: *"keep building the next
+ * versions of the makers"*). The same stock motifs as the gown (`GOWN_LACES`), so "Match my gown" carries her lace
+ * across by id. `none` on any pair without lace (`fitShoeConfig` clears it).
+ */
+export type ShoeLace = 'none' | 'floral' | 'alencon' | 'chantilly' | 'guipure' | 'leaf' | 'scallop';
+export const SHOE_LACES: readonly Pick<ShoeLace>[] = [
+  { id: 'none', label: 'None' },
+  { id: 'floral', label: 'Floral' },
+  { id: 'alencon', label: 'Alençon' },
+  { id: 'chantilly', label: 'Chantilly' },
+  { id: 'guipure', label: 'Guipure' },
+  { id: 'leaf', label: 'Leaf' },
+  { id: 'scallop', label: 'Scallop border' },
+];
+/** A pair carries lace when its upper is lace or it has a lace overlay. */
+export const shoeTakesLace = (c: { material: ShoeMaterial; embellishment: ShoeEmbellishment }): boolean => c.material === 'lace' || c.embellishment === 'lace_overlay';
+/** "Her gown: Ivory · Crepe · Alençon lace" — at most this long. */
+export const SHOE_MATCHED_MAX = 100;
+
 /** The colours a pair starts from — product data, drawn as the shoe's own colour. A Mood Board colour is also taken. */
 export const SHOE_COLOURS: readonly { name: string; hex: string }[] = [
   { name: 'Ivory', hex: '#F4EDE0' },
@@ -201,6 +221,13 @@ export type ShoeConfig = {
   size: string | null;
   width: ShoeWidth;
   notes: string;
+  /** The lace motif, on a lace upper or overlay; `none` otherwise. Older designs without it read as `none`. */
+  lace: ShoeLace;
+  /**
+   * Matched to her gown ("Match my gown"): the words of what was taken from it — colour, fabric name, lace — or null.
+   * Changing the colour, material, embellishment or lace afterwards clears it. Older designs read as null.
+   */
+  matched: string | null;
 };
 
 export const shoeTypeOf = (id: ShoeType): ShoeTypeDef => SHOE_TYPES.find((t) => t.id === id) ?? SHOE_TYPES[0]!;
@@ -224,6 +251,8 @@ export function fitShoeConfig(c: ShoeConfig): ShoeConfig {
     toe: type.toes.includes(c.toe) ? c.toe : type.toes[0]!,
     strap: type.straps.includes(c.strap) ? c.strap : type.straps[0]!,
     size: shoeSizeRowOf(type.line, c.size) ? c.size : null,
+    lace: shoeTakesLace(c) ? (c.lace ?? 'none') : 'none',
+    matched: c.matched ?? null,
   };
 }
 
@@ -246,6 +275,8 @@ export function startingShoeConfig(wearer: ShoeWearer = 'bride'): ShoeConfig {
     size: null,
     width: 'standard',
     notes: '',
+    lace: 'none',
+    matched: null,
   });
 }
 
@@ -280,6 +311,13 @@ export function sanitizeShoeConfig(input: unknown): { ok: true; config: ShoeConf
   if (size !== null && (typeof size !== 'string' || !shoeSizeRowOf(type.line, size))) return no('That size is not on this chart. Pick a size, or leave it for the shoemaker to measure.');
   if (typeof r.notes !== 'string') return no('The notes could not be read.');
   if (r.notes.length > SHOE_NOTES_MAX) return no(`Notes can be up to ${SHOE_NOTES_MAX} letters.`);
+  // v2 fields: a design sent before them has neither, and reads as no lace and not matched.
+  const lace = r.lace === undefined ? 'none' : r.lace;
+  if (!has(SHOE_LACES, lace)) return no('Pick a lace, or None.');
+  if (lace !== 'none' && !shoeTakesLace({ material: r.material, embellishment: r.embellishment })) return no('Lace goes on a lace upper or a lace overlay. Pick one, or set lace to None.');
+  const m = r.matched ?? null;
+  if (m !== null && typeof m !== 'string') return no('This shoe design could not be read.');
+  const matched = m === null ? null : m.replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, SHOE_MATCHED_MAX) || null;
   return {
     ok: true,
     config: {
@@ -296,6 +334,8 @@ export function sanitizeShoeConfig(input: unknown): { ok: true; config: ShoeConf
       size: size as string | null,
       width: r.width,
       notes: r.notes.trim(),
+      lace,
+      matched,
     },
   };
 }

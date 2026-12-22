@@ -7,7 +7,8 @@ import 'server-only';
  * The client calls `shoeAction` from `./shoe-call`.
  *
  *   · `status` — the chat's ＋ tray asks: is this chat's shop's Shoe Maker open, and which side is asking?
- *   · `open`   — the client opens "Design shoes" in their chat: the shop's name and logo, their Mood Board colours.
+ *   · `open`   — the client opens "Design shoes" in their chat: the shop's name and logo, their Mood Board colours, and
+ *                 (v2) her gown's colour, fabric and lace for Match my gown.
  *   · `invite` — the shop's "Ask for a shoe design": posts the invite card in its own chat (a verified shop only).
  *   · `options` / `save` — Shop › Your widgets › Shoe Maker: the shop's library (the types, materials and embellishments
  *                 it makes, its making days, house rules and its own prices). Reading: any member; saving: the Shop Manager
@@ -40,6 +41,7 @@ import {
   forgetShoeFeet,
   keepShoeFeet,
   readKeptShoeFeet,
+  readShoeGownMatch,
   readShoeFitting,
   readShoeMakerOn,
   saveShopShoeMaker,
@@ -50,6 +52,7 @@ import {
   shoeStoredFeetOf,
   storeShoeDesign,
 } from '@/lib/shoe-maker.server';
+import type { ShoeGownMatch } from '@/lib/shoe-gown';
 import { sanitizeShoeFeet, sanitizeShoeFit, shoeFeetHasAny, shoeFeetMeasured, shoeFitWarnings, shoeQuotePrefill, type ShoeFeet, type ShoeFit, type ShoeQuotePrefill, type ShoeWarning } from '@/lib/shoe-fit';
 
 export type ShoeOpenRead = {
@@ -66,6 +69,8 @@ export type ShoeOpenRead = {
   houseRules: string;
   /** The client's own kept feet (their record): offered, used only when they pick them. `unread` is said, never "none". */
   keptFeet: { s: 'ok'; feet: ShoeFeet } | { s: 'none' } | { s: 'unread' };
+  /** v2 · Match my gown: her gown's colour, fabric and lace when she has a gown design in this event; null otherwise. */
+  gown: ShoeGownMatch | null;
 };
 
 export type ShoeDesignRead = {
@@ -313,12 +318,14 @@ export async function runShoeAction(input: ShoeActionInput): Promise<ShoeActionR
     return { ok: true, op: 'send', keepFailed };
   }
 
-  const [options, allowed, mood, shopRes, kept] = await Promise.all([
+  const [options, allowed, mood, shopRes, kept, gown] = await Promise.all([
     readShopShoeMaker(admin, t.vendor_profile_id),
     readShopShoeToolOpen(admin, t.vendor_profile_id, t.event_id),
     readMoodCakeColours(supabase, t.event_id),
     admin.from('vendor_profiles').select('business_name, logo_url').eq('vendor_profile_id', t.vendor_profile_id).maybeSingle(),
     readKeptShoeFeet(supabase, user.id),
+    // 🧵 Match my gown: on HER session, the Bag Maker's rule. A refused read leaves the button out (logged), never blocks.
+    readShoeGownMatch(supabase, t.event_id),
   ]);
   if (options.status === 'unread' || allowed.status === 'unread' || mood.status === 'unread' || shopRes.error) {
     if (shopRes.error) logQueryError('shoeAction.open', shopRes.error, { thread_id: threadId }, 'graceful_degrade');
@@ -338,5 +345,6 @@ export async function runShoeAction(input: ShoeActionInput): Promise<ShoeActionR
     offer: shoeOfferOf(options.data),
     houseRules: options.data.houseRules,
     keptFeet: kept.status === 'ok' ? { s: 'ok', feet: kept.data } : kept.status === 'none' ? { s: 'none' } : { s: 'unread' },
+    gown: gown.status === 'ok' ? gown.data : null,
   };
 }

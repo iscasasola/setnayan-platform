@@ -63,7 +63,7 @@ test('3 · the server rides the existing dispatcher; the invite asks the plan ga
   assert.match(status, /if \(on\.status !== 'ok'\) return fail\(\);/, 'a refused status read draws "off" instead of nothing');
   const open = actions.slice(actions.lastIndexOf("if (op !== 'open' && op !== 'send') return fail();"));
   assert.match(open, /if \(options\.status !== 'ok' \|\| allowed\.status !== 'ok' \|\| !allowed\.data\) return fail\('This shop’s Shoe Maker isn’t on\.'\);/);
-  assert.match(open, /displayLogoUrl\(/, 'the stored logo reaches the browser unsigned');
+  assert.match(open, /makerShopLogoForOpen\(/, 'the stored logo reaches the browser unsigned (the one maker rule signs it)');
 });
 
 test('4 · the chat: the tiles only through the status op; the invite drawn as its card', () => {

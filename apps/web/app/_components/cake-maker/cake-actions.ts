@@ -27,7 +27,7 @@ import { shopPlusGate } from '@/lib/shop-plus-gate.server';
 import { resolveMonogram } from '@/lib/monogram';
 import { HERO_MONOGRAM_COLUMNS } from '@/lib/hero-monogram-columns';
 import { galleryImageUrl } from '@/lib/moodboard-gallery';
-import { makerShopLogoUrl } from '@/lib/maker-brand';
+import { makerShopLogoForOpen } from '@/lib/maker-brand.server';
 import { CAKE_CONFIG_REFUSAL_WORDS, type CakeConfig } from '@/lib/cake-config';
 import {
   CAKE_DESIGN_UNREADABLE,
@@ -77,7 +77,7 @@ export type CakeOpenRead = {
   ok: true;
   op: 'open';
   shopName: string;
-  /** The shop's own logo (a plain https URL only, `makerShopLogoUrl`) for the floor print; null = the Setnayan mark. */
+  /** The shop's own logo (`makerShopLogoForOpen`: a pasted https URL, or an upload signed) for the floor print; null = the Setnayan mark. */
   logoUrl: string | null;
   options: CakeShopOptions;
   cards: ShopCakeCard[];
@@ -305,7 +305,7 @@ export async function runCakeAction(input: CakeActionInput): Promise<CakeActionR
     ok: true,
     op: 'open',
     shopName: ((shopRes.data as { business_name: string | null } | null)?.business_name ?? '').trim() || 'the shop',
-    logoUrl: makerShopLogoUrl((shopRes.data as { logo_url: string | null } | null)?.logo_url),
+    logoUrl: await makerShopLogoForOpen((shopRes.data as { logo_url: string | null } | null)?.logo_url),
     options: options.data,
     cards: cards.data,
     mood: mood.status === 'ok' ? mood.data : [],

@@ -378,11 +378,20 @@ export function mountBagStudio(canvas, opts) { /* typed as MountBagStudio in ./t
     n.dispose(); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(Nn, 3)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2));
     g.addGroup(0, bins[0].length * 3, 0); g.addGroup(bins[0].length * 3, bins[1].length * 3, 1); g.userData.front = front.map(f => ({ i: remap.get(f.t), a: f.a, nz: f.nz })); return g; }
   const plainGeo = p => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p.P, 3)); g.setIndex(p.I); g.computeVertexNormals(); return g; };
-  function initialsTex(text, colour, mono) { return canvasTex(512, 256, (g, w, h) => { g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `italic 600 ${mono ? 118 : 150}px "Playfair Display", Georgia, "Times New Roman", serif`;
-      g.fillStyle = colour; g.fillText(text, w / 2, h / 2 + 4); if (mono) { g.strokeStyle = colour; g.lineWidth = 5; g.beginPath(); g.ellipse(w / 2, h / 2, 236, 108, 0, 0, TAU); g.stroke(); g.lineWidth = 2; g.beginPath(); g.ellipse(w / 2, h / 2, 222, 96, 0, 0, TAU); g.stroke(); }
-      g.globalCompositeOperation = 'source-atop'; let i = 0; for (let x = -200; x < w; x += 4) { g.strokeStyle = (i++ & 1) ? 'rgba(255,255,255,.4)' : 'rgba(0,0,0,.2)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, h); g.lineTo(x + 120, 0); g.stroke(); }   // satin stitches laid on the slant
-      g.globalCompositeOperation = 'destination-over'; g.fillStyle = 'rgba(0,0,0,.3)'; g.fillText(text, w / 2 + 3, h / 2 + 8);
-    }, { colorSpace: THREE.SRGBColorSpace, anisotropy: 4 }); }
+  /* V2: initials are EMBROIDERED, not printed. Each letter is padded (a raised, domed underlay), covered in close satin
+     stitches laid on a steep slant with a fine split-stitch edge, and catches the light thread by thread. The colour and the
+     raise are two pictures: `map` carries the thread, `bump` carries the padding and each stitch's ridge. */
+  function initialsTex(text, colour, mono) {
+    const W = 1024, H = 512, font = `italic 600 ${mono ? 236 : 300}px "Playfair Display", Georgia, "Times New Roman", serif`, ring = g => { g.beginPath(); g.ellipse(W / 2, H / 2, 472, 216, 0, 0, TAU); g.stroke(); g.lineWidth = 4; g.beginPath(); g.ellipse(W / 2, H / 2, 444, 192, 0, 0, TAU); g.stroke(); };
+    const glyphs = (g, fill) => { g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = font; g.fillStyle = fill; g.fillText(text, W / 2, H / 2 + 8); if (mono) { g.strokeStyle = fill; g.lineWidth = 10; ring(g); } };
+    const satin = (g, a, b, pitch) => { let i = 0; for (let x = -320; x < W + 40; x += pitch) { const j = Math.sin(i * 12.9898) * .5; g.strokeStyle = (i++ & 1) ? a : b; g.lineWidth = pitch * .62; g.beginPath(); g.moveTo(x + j, H); g.lineTo(x + j + 260, 0); g.stroke(); } };
+    const map = canvasTex(W, H, g => { glyphs(g, colour); g.globalCompositeOperation = 'source-atop'; satin(g, 'rgba(255,255,255,.34)', 'rgba(0,0,0,.16)', 5);
+      g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.28)'; g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.strokeText(text, W / 2, H / 2 + 8);   // the split-stitch edge that outlines each letter
+      g.globalCompositeOperation = 'destination-over'; g.fillStyle = 'rgba(0,0,0,.32)'; g.fillText(text, W / 2 + 5, H / 2 + 15); }, { colorSpace: THREE.SRGBColorSpace, anisotropy: 4 });
+    const bump = canvasTex(W, H, g => { g.fillStyle = '#000'; g.fillRect(0, 0, W, H); glyphs(g, '#e6e6e6'); g.globalCompositeOperation = 'source-atop'; g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle';
+      for (const [lw, c] of [[16, '#8a8a8a'], [9, '#a8a8a8'], [4, '#c8c8c8']]) { g.lineWidth = lw; g.strokeStyle = c; g.strokeText(text, W / 2, H / 2 + 8); }   // the padding: low at each letter's edge, high along its middle (no blur: cheap on a phone)
+      satin(g, 'rgba(255,255,255,.45)', 'rgba(0,0,0,.3)', 5); }, { anisotropy: 4 });
+    map.userData.bump = bump; return map; }
   const labelTex = canvasTex(256, 128, (g, w, h) => { g.fillStyle = '#fbf8f1'; g.fillRect(0, 0, w, h); g.strokeStyle = '#b89a62'; g.lineWidth = 3; g.setLineDash([8, 6]); g.strokeRect(8, 8, w - 16, h - 16); g.fillStyle = '#6e6a62'; g.font = '600 26px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('SHOP LOGO', w / 2, h / 2); }, { colorSpace: THREE.SRGBColorSpace });
   /* ═══ B1 geometry: sewn panels, not blobs ═══
      A flat bag is built the way it is sewn: a front panel and a back panel (pillowed by the structure), turned over a small
@@ -446,6 +455,7 @@ export function mountBagStudio(canvas, opts) { /* typed as MountBagStudio in ./t
   const bakedGeo = acc => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(acc.P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(acc.N, 3)); return g; };
   const BEAD_GEO = { pearls: new THREE.SphereGeometry(.22, 14, 10), beads: new THREE.SphereGeometry(.12, 8, 6), crystals: lathe([[0, 0], [.25, 0], [.25, .05], [.14, .15], [0, .15]], 8), sequins: lathe([[0, .05], [.1, .045], [.29, 0]], 14) };
   const CHAIN_GEO = new THREE.TorusGeometry(.36, .085, 6, 16).scale(1.45, 1, 1), CHAIN_PITCH = .8;
+  const JEWEL = new THREE.SphereGeometry(.36, 20, 10, 0, TAU, 0, PI / 2).scale(1, .6, 1);
   const TASSEL_HEAD = lathe([[0, .9], [.2, .86], [.3, .7], [.33, .45], [.3, .2], [.36, .08], [.38, 0], [0, 0]].reverse(), 18), TASSEL_STRAND = new THREE.CylinderGeometry(.045, .035, 1, 5, 1);
   const STITCH_GEO = new THREE.CylinderGeometry(.036, .036, .24, 5, 1).rotateZ(PI / 2);
   /* B4: a satin rose, built the way a fabric rose sits. The cupped heart: every petal is a patch of its own shell (scaled copies of one bowl
@@ -617,7 +627,9 @@ export function mountBagStudio(canvas, opts) { /* typed as MountBagStudio in ./t
         for (const [key, sg] of [['lidF', 1], ['lidB', -1]]) hwPart(tubeAlong(OL.map((p, i) => [p[0] + nx[i] * .05, p[1] + ny[i] * .05, sg * .15]), .3, .5, { raw: true, closed: true, B: [0, 0, 1], M: 8 }), key);
         lidF.rotation.x = boxTh; lidB.rotation.x = -boxTh; info.lift = e0 * Math.sin(boxTh); frontPar = lidF;
         if (D.closure === 'kisslock') { for (const [key, sx] of [['lidF', -.46], ['lidB', .46]]) { hw(HW.stem, sx, h + .08, 0, 0, 0, 0, 1, key); hw(HW.ball, sx, h + .08 + .78, 0, 0, 0, 0, 1, key); } }
-        else { hw(HW.block, 0, h + .2, .06, 0, 0, 0, 1, 'lidF'); hw(HW.button, 0, h + .18, -.32, 0, 0, 0, 1.05, 'lidB'); }
+        else { hw(HW.block, 0, h + .2, .06, 0, 0, 0, 1, 'lidF'); hw(HW.button, 0, h + .18, -.32, 0, 0, 0, 1.05, 'lidB');
+          /* V2: a minaudière's push clasp carries a stone: a metal bezel on the clasp's face, and a domed pearl cabochon set in it */
+          hw(HW.rivet, 0, h + .2, .5, PI / 2, 0, 0, 1.45, 'lidF'); const jw = new THREE.Mesh(JEWEL, keepG(pearlMat())), jp = off('lidF', 0, h + .2, .62); jw.position.set(jp[0], jp[1], jp[2]); jw.rotation.x = PI / 2; groups.lidF.add(jw); }
         for (const sx of [-1, 1]) hw(HW.rivet, sx * A * .45, -.02, 0, PI, 0, 0, 1.2);   // the hinge barrels under the base
       } else { bodyMesh = addShell(fr.concat(gusRows, bk), G);
         /* seams: piping when chosen, else a turned seam; then a row of topstitching 4 mm in, front and back */
@@ -637,7 +649,11 @@ export function mountBagStudio(canvas, opts) { /* typed as MountBagStudio in ./t
       if (slot === 'kiss') {   // a kiss-lock frame: two rails that follow the top of the bag down to a hinge pin each side, and two balls that pass each other
         const yb = OL[mIdx[(mIdx.length - 1) >> 1]][1];
         for (const [key, sg] of [['frF', 1], ['frB', -1]]) { const g = grp(key, [0, yHg, 0]); g.rotation.x = sg * TH; hwPart(tubeAlong(mIdx.map(i => [OL[i][0] + nx[i] * .1, OL[i][1] + ny[i] * .1, sg * .21]), .42, .62, { raw: true, B: [0, 0, 1], M: 10 }), key);
-          hw(HW.stem, -sg * .46, yb + .36, sg * .1, sg * -.12, 0, 0, 1, key); hw(HW.ball, -sg * .46, yb + .36 + .76, sg * .02, 0, 0, 0, 1, key); }
+          hw(HW.stem, -sg * .46, yb + .36, sg * .1, sg * -.12, 0, 0, 1, key); hw(HW.ball, -sg * .46, yb + .36 + .76, sg * .02, 0, 0, 0, 1, key);
+          /* V2: the cloth is held in the frame's channel by small domed rivets along each rail, evenly spaced, clear of the clasp */
+          const rl = mIdx.map(i => [OL[i][0] + nx[i] * .1, OL[i][1] + ny[i] * .1]), cs = [0]; for (let i = 1; i < rl.length; i++) cs.push(cs[i - 1] + Math.hypot(rl[i][0] - rl[i - 1][0], rl[i][1] - rl[i - 1][1]));
+          const tot = cs[cs.length - 1], nR = Math.max(2, Math.round(tot / 2.3)); for (let r = 0; r <= nR; r++) { const at = (r + .5) / (nR + 1) * tot; let i = 1; while (i < cs.length - 1 && cs[i] < at) i++; const f = (at - cs[i - 1]) / Math.max(1e-6, cs[i] - cs[i - 1]), x = lerp(rl[i - 1][0], rl[i][0], f), y = lerp(rl[i - 1][1], rl[i][1], f);
+            if (Math.abs(x) > .9) hw(HW.rivet, x, y, sg * .41, sg * PI / 2, 0, 0, .55, key); } }
         for (const sx of [-1, 1]) hw(HW.rivet, sx * (xm + .2), yHg + .05, 0, 0, 0, -sx * PI / 2, 1.25); }
       /* ── the flap: from a hinge along the back of the top, over the mouth, round the turned edge and down the front to its own edge ── */
       if (flap) { const [style, dep] = flap, nu = 33, nT = 4, nC = 3, nF = 12, xf = sideX(h - rt - .1) - .1, eTop = eZ[mIdx[mIdx.length >> 1]], lift = .16;
@@ -787,7 +803,7 @@ export function mountBagStudio(canvas, opts) { /* typed as MountBagStudio in ./t
     /* ── details: lace placed on the cloth, initials embroidered, beads sewn in borders and a lattice, fabric flowers ── */
     const text = (D.mono ? (D.monoText || '') : (D.initials || '')).slice(0, D.mono ? 5 : 3), th = clamp(h * .26, 2.2, 3.4), tw = th * 2; let initBox = null, initOnFlap = false;
     if (text) { const tipY = flapS ? flapS.tipY : top0; initOnFlap = !!flapS && D.initPos === 'flap'; const cy0 = th / 2 + Math.max(.9, h * .07), corner = D.initPos === 'corner' && !round && D.shape !== 'halfmoon' && D.shape !== 'frame', cx = corner ? sideX(cy0) * .93 - tw / 2 - .5 : round && D.flowers ? -R0 * .36 : 0, /* V2: on a round bag with roses, the initials move left of them */ cy = round ? h * (D.shape === 'pouch' ? .27 : .4) : initOnFlap ? (flapS.style === 'point' ? top0 * (1 - sh.flap[1] * .4) : (top0 + tipY) / 2 - .3) : corner ? cy0 : Math.max(th / 2 + .6, Math.min(h * .45, tipY - th / 2 - .5));
-      const tex = keepG(initialsTex(text, D.thread === 'metal' ? METALS[D.metal][1] : D.thread === 'white' ? '#fbfaf6' : '#' + shade(D.colour, new THREE.Color(D.colour).getHSL({}).l > .5 ? .62 : 1.5).getHexString(), D.mono)), mat = keepG(new THREE.MeshStandardMaterial({ map: tex, bumpMap: tex, bumpScale: .5, transparent: true, alphaTest: .05, roughness: .45, metalness: D.thread === 'metal' ? .4 : 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
+      const tex = keepG(initialsTex(text, D.thread === 'metal' ? METALS[D.metal][1] : D.thread === 'white' ? '#fbfaf6' : '#' + shade(D.colour, new THREE.Color(D.colour).getHSL({}).l > .5 ? .62 : 1.5).getHexString(), D.mono)), mat = keepG(new THREE.MeshStandardMaterial({ map: tex, bumpMap: keepG(tex.userData.bump), bumpScale: 1.6, transparent: true, alphaTest: .05, roughness: D.thread === 'metal' ? .32 : .5, metalness: D.thread === 'metal' ? .7 : 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
       const g = initOnFlap ? flapS.geo : bodyMesh.geometry, par = initOnFlap ? flapS.G : bodyMesh.parent, of = initOnFlap ? flapS.hinge : [0, 0, 0], inb = (x, y) => Math.abs(x + of[0] - cx) < tw / 2 + 1.5 && Math.abs(y + of[1] - cy) < th / 2 + 1.5, og = overlayFrom(g, (x, y) => [(x + of[0] - cx) / tw + .5, (y + of[1] - cy) / th + .5], inb, .05);
       if (og) { keepG(og); const m = new THREE.Mesh(og, mat); m.renderOrder = 2; par.add(m); } info.initials = text; initBox = [cx, cy, tw / 2 + .5, th / 2 + .4]; }
     if (D.lace !== 'none') { const lm = tex => keepG(new THREE.MeshStandardMaterial({ map: tex, bumpMap: tex, bumpScale: .7, color: shade(D.colour, new THREE.Color(D.colour).getHSL({}).l > .6 ? 1.3 : 1.6), transparent: true, alphaTest: .04, roughness: .8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));

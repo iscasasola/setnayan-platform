@@ -8,7 +8,7 @@ import { parseTakedownReason } from '@/lib/article-moderation';
 import { putBack, takeDown, type ReviewTarget } from '@/lib/article-take-down.server';
 import { DID_NOT_SAVE, REPORT_ACTION, REPORT_DONE, isDeskIntent, type DeskAnswer } from '@/lib/articles-desk-acts';
 import { parsePostLimit } from '@/lib/articles-post-limit';
-import { GLOBAL_SETTINGS_TAGS } from '@/lib/platform-settings';
+import { GLOBAL_SETTINGS_TAGS } from '@/lib/global-settings-tags';
 import { resolveReport } from '@/app/admin/user-reports/actions';
 
 /**

@@ -15,7 +15,7 @@ import { readGuestSessionForEvent } from '@/lib/guest-one-path.server';
 import { guestDisplayName } from '@/lib/guests';
 import { eventWordsFor } from '../../_lib/event-words';
 import type { GiftRecordReader } from '../_components/wish-list';
-import { giftCardsFor, type GiftPageContent } from './gift-cards';
+import { giftCardsFor, giftPageAfterTheDay, type GiftPageContent } from './gift-cards';
 
 /**
  * 🎁 THE ONE READER OF THE E-GIFTS CONTENT — `/[slug]/pabuya` and the Welcome page's E-Gifts both call this, so what a
@@ -41,6 +41,8 @@ export type GiftPageEvent = {
   /** Handed in when the caller already holds it (the gift page reads it; the Maker's canvas has the DRAFT's). */
   pabuya_message?: string | null;
   gift_registry_url?: string | null;
+  /** The event's day (`events.event_date`), for the empty state's after-the-day words (`giftPageAfterTheDay`). */
+  event_date?: string | null;
 };
 
 export async function loadGiftPage(admin: SupabaseClient, event: GiftPageEvent): Promise<GiftPageContent> {
@@ -147,6 +149,7 @@ export async function loadGiftPage(admin: SupabaseClient, event: GiftPageEvent):
     cards,
     identifiersWithheld,
     howToSend,
+    afterTheDay: giftPageAfterTheDay(event.event_date),
     reader: giftReader,
   };
 }

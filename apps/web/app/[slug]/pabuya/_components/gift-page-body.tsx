@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import Link from 'next/link';
 import { hasntAfter } from '../../_lib/names-verb';
 import { WishList } from './wish-list';
 import { GiftTell } from './gift-tell';
@@ -19,8 +20,12 @@ export function GiftPageBody({
   content,
   wishLimit,
   kit = null,
+  pageHref,
 }: {
   content: GiftPageContent;
+  /** 🔗 The couple's page (`/[slug]`), for the empty state's "visit their page". Absent (the Welcome page, which IS
+   *  their page) → the words without a link. */
+  pageHref?: string;
   wishLimit?: number;
   /** 🕯 The look's art kit on the main ways-to-give list's card (`PabuyaCardList` `kit`). Absent → as before. */
   kit?: ReactNode;
@@ -104,9 +109,31 @@ export function GiftPageBody({
           <GiftTell hostName={hostName} record={content.reader} />
         </div>
       ) : registryHref ? null : (
-        <p className="rounded-2xl border border-dashed border-ink/20 bg-cream/60 px-4 py-10 text-center text-sm text-ink/70">
-          {hostName} {hasntAfter(content.displayName, words.twoPeople)} set up e-gifts yet. Check back soon — or
-          visit their page in the meantime.
+        /* 🗓 OWNER 23 Dec 2026, "yes to all": "Check back soon" only BEFORE the event's day (Manila's calendar,
+           `afterTheDay`). After it, nothing is coming: the page says only that they haven't set up e-gifts, with the
+           way to their page. */
+        <p data-gift-empty={content.afterTheDay ? 'after' : 'before'} className="rounded-2xl border border-dashed border-ink/20 bg-cream/60 px-4 py-10 text-center text-sm text-ink/70">
+          {content.afterTheDay ? (
+            <>
+              {hostName} {hasntAfter(content.displayName, words.twoPeople)} set up e-gifts.{' '}
+              {pageHref ? (
+                <Link href={pageHref} className="font-semibold text-ink underline underline-offset-4">Visit their page</Link>
+              ) : (
+                'Visit their page'
+              )}
+              .
+            </>
+          ) : (
+            <>
+              {hostName} {hasntAfter(content.displayName, words.twoPeople)} set up e-gifts yet. Check back soon — or{' '}
+              {pageHref ? (
+                <Link href={pageHref} className="font-semibold text-ink underline underline-offset-4">visit their page</Link>
+              ) : (
+                'visit their page'
+              )}{' '}
+              in the meantime.
+            </>
+          )}
         </p>
       )}
 

@@ -568,7 +568,8 @@ export async function fetchGrowLines(supabase: SupabaseClient): Promise<GrowLine
 // ---------------------------------------------------------------------------
 // 🕶 ARTICLES' POST LIMIT (migration 20271379713767, re-stated by 20271384112618; owner 5 Dec 2026: the owner sets the
 // numbers). How many public posts one account may publish inside a window of minutes. NULL = not set = every post is
-// REFUSED (`articles_limit_not_set`): the database fails closed and no default lives in code. Replies have no window
+// REFUSED (`articles_limit_not_set`): the database fails closed and no default lives in code. The owner's default,
+// 3 posts per 1440 minutes ("yes to all", 23 Dec 2026), lives in migration 20271391366874. Replies have no window
 // limit (owner's comment rule, 6 Dec). `read: false` = it could not be read, which is NOT "not set": the admin fields
 // are then locked, as drive speed is. Edited on Admin › Business with the owner's other numbers. Carried over from
 // PR #8816, on #8815's columns.

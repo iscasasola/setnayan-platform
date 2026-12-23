@@ -498,7 +498,8 @@ export async function createReplayedDb(opts: ReplayOptions = {}): Promise<Replay
   /*
     📰 THE ARTICLES LIMITS ARE SET HERE, FOR EVERY TEST BUT THE ONES ABOUT THEM (2026-12-05, Articles Stage 1).
 
-    The migration ships the three limits NULL — the OWNER's numbers, not set — and while any is NULL the trigger
+    Since 23 Dec 2026 (owner "yes to all", migration 20271391366874) the replay arrives at the owner's 3 posts per
+    1440 minutes; before that the limits shipped NULL — and while any is NULL the trigger
     `article_rate_guard` refuses every public post and reply (fail closed). Several db tests publish a chapter or
     reply as a signed-in person to test something else (slugs, audiences, reports); each would fail on the limit
     instead of on its own subject. So the replay sets a TEST allowance far above any one test's posting, and the

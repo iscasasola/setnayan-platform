@@ -227,13 +227,36 @@ test('5 · the post limit fails closed while unset, refuses over the owner’s n
   await db.query(`UPDATE public.platform_settings SET articles_posts_per_window = 1000, articles_limit_window_minutes = 60 WHERE id = 1`);
 });
 
-test('6 · as migrated, the two limits are NULL: no number is typed in the migration', async () => {
+// 🕶 OWNER 23 Dec 2026, "yes to all": the limit is 3 posts per 1440 minutes (a day) — set by migration
+// 20271391366874, filling only what is unset. Before that ruling the two shipped NULL (this test said so).
+const DEFAULT_MIGRATION = '../../../../supabase/migrations/20271391366874_articles_post_limit_default_three_a_day.sql';
+
+test('6 · as migrated, the limit is the owner’s 3 posts per 1440 minutes (23 Dec 2026)', async () => {
   const fresh = await createReplayedDb({ articleLimitsAsMigrated: true });
   try {
     const row = (await fresh.db.query<Record<string, number | null>>(
       `SELECT articles_posts_per_window AS p, articles_limit_window_minutes AS w
          FROM public.platform_settings WHERE id = 1`)).rows[0]!;
-    assert.deepEqual(row, { p: null, w: null });
+    assert.deepEqual(row, { p: 3, w: 1440 });
+  } finally {
+    await fresh.db.close();
+  }
+});
+
+test('6b · the default never overwrites a number the admin typed, and the admin can still change it', async () => {
+  const fresh = await createReplayedDb({ articleLimitsAsMigrated: true });
+  try {
+    const sql = readFileSync(join(__dirname, DEFAULT_MIGRATION), 'utf8');
+    await fresh.db.query(`UPDATE public.platform_settings SET articles_posts_per_window = 5, articles_limit_window_minutes = 60 WHERE id = 1`);
+    await fresh.db.exec(sql); // re-applied: idempotent, and the admin's numbers stand
+    const kept = (await fresh.db.query<Record<string, number | null>>(
+      `SELECT articles_posts_per_window AS p, articles_limit_window_minutes AS w FROM public.platform_settings WHERE id = 1`)).rows[0]!;
+    assert.deepEqual(kept, { p: 5, w: 60 });
+    await fresh.db.query(`UPDATE public.platform_settings SET articles_posts_per_window = NULL, articles_limit_window_minutes = NULL WHERE id = 1`);
+    await fresh.db.exec(sql); // unset again → the owner's default fills it
+    const filled = (await fresh.db.query<Record<string, number | null>>(
+      `SELECT articles_posts_per_window AS p, articles_limit_window_minutes AS w FROM public.platform_settings WHERE id = 1`)).rows[0]!;
+    assert.deepEqual(filled, { p: 3, w: 1440 });
   } finally {
     await fresh.db.close();
   }

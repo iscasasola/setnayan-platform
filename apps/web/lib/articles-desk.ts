@@ -7,7 +7,7 @@
  */
 import { routes } from '@/lib/routes';
 
-export type DeskView = 'to-review' | 'all';
+export type DeskView = 'to-review' | 'all' | 'rules';
 export type DeskState = 'public' | 'to-come' | 'held' | 'down';
 export type DeskShow = 'everything' | 'setnayan' | 'people' | 'to-come' | 'held' | 'down';
 export type DeskSort = 'newest' | 'replies' | 'reports';
@@ -51,7 +51,7 @@ export function deskParams(raw: Raw): DeskParams {
   const only = one(raw.only);
   const n = Number.parseInt(one(raw.n), 10);
   return {
-    view: one(raw.view) === 'all' ? 'all' : 'to-review',
+    view: one(raw.view) === 'all' ? 'all' : one(raw.view) === 'rules' ? 'rules' : 'to-review',
     item: /^[A-Za-z0-9-]{6,64}$/.test(one(raw.item)) ? one(raw.item) : null,
     show: DESK_SHOWS.find((s) => s.key === one(raw.show))?.key ?? 'everything',
     sort: DESK_SORTS.find((s) => s.key === one(raw.sort))?.key ?? 'newest',

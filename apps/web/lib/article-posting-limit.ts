@@ -7,7 +7,7 @@
  *
  * The DATABASE decides (`article_rate_limit_check`, migration 20271384112618): the account's public posts by
  * `published_at`, inside a rolling window. This repeats its count only to say when a place opens; it never lets a post in.
- * Both numbers come from Admin › Business, never from here. Pure; said on Manila's clock.
+ * Both numbers come from Admin › Catalogue › Articles › Rules, never from here. Pure; said on Manila's clock.
  */
 import { manilaDay, manilaDayKey, manilaTime } from './manila-clock';
 

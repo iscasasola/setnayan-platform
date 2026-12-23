@@ -290,7 +290,7 @@ async function postArticle(formData: FormData, supabase: Awaited<ReturnType<type
     .single();
   // A refusal the writer can act on (slow down · posting paused · a shop speaks as the shop) is named; the words stay.
   if (error?.message.includes('articles_slow_down')) {
-    // The real limit and the real time (Admin › Business holds the numbers), never "wait a moment" for a day's window.
+    // The real limit and the real time (Admin › Catalogue › Articles › Rules holds the numbers), never "wait a moment" for a day's window.
     const wait = await myPostingWait(supabase, userId);
     if (wait) {
       const said = postingWaitWords(wait);

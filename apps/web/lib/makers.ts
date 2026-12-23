@@ -12,8 +12,7 @@
  *     A supplier's own shop admin is NOT a Setnayan admin: it is the shop, and it buys.
  *   · A maker that is only a prototype (`built: 'prototype'`) opens for nobody in the app — there is nothing to open.
  *   · A maker in the app with `tool: null` would be built but not on sale: an admin opens it, and no shop can hold it,
- *     because there is nothing to buy (`readShopMakerOpen` answers false). The Bouquet Maker is (phase B1, 22 Dec 2026);
- *     the other five are on sale.
+ *     because there is nothing to buy (`readShopMakerOpen` answers false). None is today: all six are on sale.
  *
  * 🔒 app/admin/studio/makers-open-for-admins-only.test.ts — also fails if a maker's tool gate is read anywhere except
  *    through `readShopMakerOpen`.
@@ -56,36 +55,24 @@ export const MAKERS: readonly Maker[] = [
 ];
 
 /**
- * 🧵 THE SERVICES EACH MAKER NOT YET BUILT IS FOR — owner 2026-12-01, specs DECISION_LOG "WHICH SUPPLIER SERVICES EACH
- * MAKER IS FOR" (taxonomy service keys). RECORDED, NOT WIRED: nothing reads this until a maker is built, and that build
- * turns its list into the maker's own gate (as `CAKE_KINDS` in lib/cake-maker.ts and `GOWN_KINDS` in lib/gown-maker.ts
- * are for the two live makers; those are the one source for Cake and Gown, so they are not copied here).
- *   · Stylist has no row in `MAKERS` on purpose: Admin › Studio › Makers draws one row per
- *     entry, so a row would show a maker that does not exist yet. Each gets its row when it is built. Jewellery got
- *     its row 21 Dec 2026 (the Ring Maker), and so did Bag (the Bag Maker); the Ring's list is `JEWELLERY_KINDS` in lib/ring-maker.ts, pinned equal to this.
- *     Bouquet got its row 22 Dec 2026 (B1) and went on sale 23 Dec 2026 (B3); its list is `BOUQUET_KINDS` in
- *     lib/bouquet-maker.ts, read from this one.
+ * 🧵 THE SERVICES FOUR OF THE MAKERS ARE FOR — owner 2026-12-01, specs DECISION_LOG "WHICH SUPPLIER SERVICES EACH
+ * MAKER IS FOR" (taxonomy service keys). Recorded before those makers were built; all four are built and on sale now, and
+ * each one's own gate is this list (`SHOE_KINDS`, `BAG_KINDS`, `JEWELLERY_KINDS`, `BOUQUET_KINDS`, pinned by test). Cake
+ * and Gown keep theirs in `CAKE_KINDS` (lib/cake-maker.ts) and `GOWN_KINDS` (lib/gown-maker.ts), so they are not here.
+ *   · ⛔ NO STYLIST MAKER. Owner, 23 Dec 2026: "i don't think this is a feasible maker for us" · "each stylist has a
+ *     unique approach of designing". It was planned on 1 Dec with ten styling services; that plan is withdrawn. No row
+ *     in `MAKERS`, no list here, nothing in the Toolkit, and no screen promises one.
+ *   · ⛔ NO HAIR-AND-MAKEUP MAKER. Owner, 23 Dec 2026: "we do not need HMUA maker".
+ *   · So no maker is planned today: the six in `MAKERS` are the whole set until the owner names another.
  *   · Jewellery: the headpiece and tiara were offered as "maybe"; the owner added them the same day ("include headpiece
  *     and tiara too"). Veil, garter and corsage are out.
  *   · Bag: `bridal_bags_clutches` is the new service the same ruling adds (`loot_bags` are giveaways, not bags). The Bag
  *     Maker is built now; `BAG_KINDS` (lib/bag-maker.ts) is its gate.
  */
-export type PlannedMakerKey = 'shoe' | 'bag' | 'stylist' | 'bouquet' | 'jewellery';
+export type PlannedMakerKey = 'shoe' | 'bag' | 'bouquet' | 'jewellery';
 export const PLANNED_MAKER_SERVICES: Readonly<Record<PlannedMakerKey, readonly string[]>> = {
   shoe: ['custom_made_shoes'],
   bag: ['bridal_bags_clutches'],
-  stylist: [
-    'stylist_decorator',
-    'proposal_setup',
-    'balloon_decor',
-    'capiz_native_decor',
-    'hacienda_heritage_decor',
-    'mandap_decor',
-    'maranao_okir_decor',
-    'double_happiness_decor',
-    'chuppah_rental',
-    'tea_set_styling',
-  ],
   bouquet: ['bridal_bouquet_specialty', 'florals', 'garden_wedding_florist', 'beach_wedding_florist'],
   jewellery: ['engagement_ring', 'wedding_ring', 'bridal_jewellery', 'bridal_headpiece', 'flower_girl_tiara'],
 };

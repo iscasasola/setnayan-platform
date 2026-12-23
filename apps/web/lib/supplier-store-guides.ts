@@ -14,7 +14,7 @@ import type { GuideShot, GuideStep } from '@/lib/help/guides';
  * ✍ EVERY STEP SAYS WHAT THE CODE DOES TODAY, in the screen's own words (each tool's anchor is in the comment above it).
  * No feature is promised. A widget with no screen of its own says so instead of inventing steps.
  *
- * 🖼 `shot: null` = no real capture yet: the view draws an empty frame, never a stand-in. A capture lands as a real
+ * 🖼 `shot: null` = no real capture yet: the step shows its words alone, never a stand-in. A capture lands as a real
  * 375 px screen in `public/guides/widgets/<key>-<n>.jpg` and is named here.
  * 🔒 app/vendor-dashboard/shop/store/the-store-is-the-drawing.test.ts (8).
  */

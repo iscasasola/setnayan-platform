@@ -243,7 +243,7 @@ export function StoreFront({ d }: { d: StoreData }) {
       {paid.length > 0 ? (
         <section className="mt-[18px]" data-store-block="" data-store-with-plan="">
           <h2 className="hc-k2">With a plan</h2>
-          <p className="text-sn-base text-[color:var(--m-slate-2)]" data-web-only="">Plus or higher. Buy once; it works while you stay on a plan.</p>
+          <p className="text-sn-base text-[color:var(--m-slate-2)]" data-web-only="">{withPlanWords(paid)}</p>
           <div className="mt-2" data-store-list="">
             <TemplateRows label="With a plan">
               {paid.map((r) => (
@@ -284,6 +284,18 @@ export function StoreFront({ d }: { d: StoreData }) {
       <StoreThumb name="front" placeholder="Search the Toolkit" />
     </>
   );
+}
+
+/**
+ * The line over "With a plan", true of the rows under it: the makers are paid by the month or the year and need Pro or
+ * Ultra; the other paid widgets are bought once and need Plus or higher (`lib/special-tools.ts`, no new rule here).
+ */
+function withPlanWords(paid: readonly StoreToolRow[]): string {
+  const makers = paid.some((r) => isMakerStoreTool(r.tool.key));
+  const once = paid.some((r) => !isMakerStoreTool(r.tool.key));
+  const makerWords = 'Makers are paid by the month or year, on Pro or Ultra.';
+  if (!makers) return 'Plus or higher. Buy once; it works while you stay on a plan.';
+  return once ? `${makerWords} The rest you buy once, on Plus or higher.` : makerWords;
 }
 
 /** The featured card: a paid widget for the shop's own services. (The "New · Recommended" graph is Business's — 19 Dec 2026.) */
@@ -373,7 +385,7 @@ export function StoreShelfScreen({ shelf, d }: { shelf: StoreShelf; d: StoreData
             { key: 'all', label: 'All' },
             { key: 'yours', label: 'Yours' },
             { key: 'free', label: 'Free' },
-            { key: 'paid', label: 'One-time' },
+            { key: 'paid', label: 'Paid' },
           ]}
         />
       ) : isWidgetShelf(shelf) || shelf === 'yours' ? (
@@ -751,6 +763,20 @@ function addsOf(key: string, line: string): { icon: ReactNode; title: string; li
       { ...tile, line: 'Set what you make and your own prices once.' },
       { icon: <MessageSquare aria-hidden className="h-4 w-4" strokeWidth={1.9} />, title: 'A card in your chat', line: 'The couple designs their rings in 3D and sends them to you.' },
       { icon: <ReceiptText aria-hidden className="h-4 w-4" strokeWidth={1.9} />, title: 'A quote and a build sheet', line: 'You quote from their design and print it for your workshop.' },
+    ];
+  }
+  if (key === 'attire_tool') {
+    return [
+      { ...tile, line: 'Set your price list and your add-ons once.' },
+      { icon: <MessageSquare aria-hidden className="h-4 w-4" strokeWidth={1.9} />, title: 'A card in your chat', line: 'The bride designs her gown and sends it to you.' },
+      { icon: <ReceiptText aria-hidden className="h-4 w-4" strokeWidth={1.9} />, title: 'A line on your quote', line: 'You quote from her design.' },
+    ];
+  }
+  if (key === 'bag_tool') {
+    return [
+      { ...tile, line: 'Set what you make and your own prices once.' },
+      { icon: <MessageSquare aria-hidden className="h-4 w-4" strokeWidth={1.9} />, title: 'A card in your chat', line: 'The bride designs her bag and sends it to you.' },
+      { icon: <ReceiptText aria-hidden className="h-4 w-4" strokeWidth={1.9} />, title: 'A line on your quote', line: 'You quote from her design.' },
     ];
   }
   if (key === 'bouquet_tool') {
@@ -1199,7 +1225,7 @@ function ItemStrip({ cells }: { cells: readonly { k: string; v: string }[] }) {
       {cells.map((c) => (
         <div key={c.k} className="min-w-0 px-2">
           <dt className="text-sn-sm font-semibold uppercase tracking-wide text-[color:var(--m-slate-2)]">{c.k}</dt>
-          <dd className="mt-0.5 truncate text-sn-base font-semibold text-ink">{c.v}</dd>
+          <dd className="mt-0.5 text-sn-base font-semibold leading-tight text-ink [overflow-wrap:anywhere]">{c.v}</dd>
         </div>
       ))}
     </dl>

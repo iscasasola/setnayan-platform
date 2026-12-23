@@ -1,4 +1,5 @@
 import 'server-only';
+import { cityFromAddress } from '@/lib/city-from-address';
 
 import { createAdminClient } from '@/lib/supabase/admin';
 import {
@@ -34,15 +35,7 @@ function monthYear(iso: string | null): string | null {
 }
 
 function deriveCity(venueName: string | null, venueAddress: string | null): string | null {
-  const addr = venueAddress?.trim();
-  if (addr) {
-    const parts = addr.split(',').map((p) => p.trim()).filter(Boolean);
-    if (parts.length >= 2) {
-      const candidate = parts[parts.length - 2];
-      if (candidate && !/^\d+$/.test(candidate)) return candidate;
-    }
-  }
-  return venueName?.trim() || null;
+  return cityFromAddress(venueAddress) ?? (venueName?.trim() || null);
 }
 
 export type VendorRecap = {

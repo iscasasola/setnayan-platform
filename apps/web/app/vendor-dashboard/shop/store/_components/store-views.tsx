@@ -15,6 +15,7 @@ import {
   groupChipKey,
   INSTALLED_WORD,
   INSTALL_WORD,
+  MAKER_TRIAL_DAYS,
   buyPressWords,
   isMakerBuy,
   needsPlanWords,
@@ -107,7 +108,7 @@ export function StoreTile({
 export function ToolArt({ toolKey }: { toolKey: StoreToolRow['tool']['key'] }) {
   const Icon = toolIcon(toolKey);
   return (
-    <span aria-hidden className="grid h-10 w-10 place-items-center rounded-lg bg-[color-mix(in_srgb,rgb(var(--sn-accent))_12%,transparent)] text-ink">
+    <span aria-hidden className="grid h-10 w-10 flex-none place-items-center rounded-lg bg-[color-mix(in_srgb,rgb(var(--sn-accent))_12%,transparent)] text-ink">
       <Icon className="h-5 w-5" strokeWidth={1.75} />
     </span>
   );
@@ -331,7 +332,9 @@ export function ToolShelfRow({ row, yours }: { row: StoreToolRow; yours: readonl
   } else {
     right = <ToolChip tone="wait">Couldn’t load</ToolChip>;
   }
-  const foot = s.kind === 'buy' ? (s.needsPlan ? needsPlanWords(s) : null) : a.kind === 'installed' && a.builtIn ? 'Built in' : toolFootWords(s, php);
+  // 🛠 A maker is never "one-time" (owner 2026-12-01, e3d4af51: by the month or the year): its row says its own terms —
+  // the plan it needs, the free week still open, or that it is paused — beside the month price on the button.
+  const foot = s.kind === 'buy' ? (s.needsPlan ? needsPlanWords(s) : isMakerBuy(s) ? (s.trial ? (s.trial.kind === 'available' ? `${MAKER_TRIAL_DAYS} days free first` : 'Paused') : 'Monthly or yearly') : null) : a.kind === 'installed' && a.builtIn ? 'Built in' : toolFootWords(s, php);
   return (
       <ToolRow
         attrs={{ 'data-store-row': '', 'data-store-name': row.tool.title, 'data-store-show': toolShowTags(row), 'data-store-tool': k }}
@@ -341,7 +344,7 @@ export function ToolShelfRow({ row, yours }: { row: StoreToolRow; yours: readonl
             {row.tool.title}
           </Link>
         }
-        lines={[s.kind === 'buy' ? `${row.tool.line} · one-time` : row.tool.line, foot, <TagChips key="tags" tags={row.tags} />]}
+        lines={[s.kind === 'buy' && !isMakerBuy(s) ? `${row.tool.line} · one-time` : row.tool.line, foot, <TagChips key="tags" tags={row.tags} />]}
         right={right}
       />
   );

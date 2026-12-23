@@ -7,7 +7,7 @@ Step-by-step videos and PDFs for couples planning their wedding, for a shop that
 ```
 index.html     Help page that plays every video and links every PDF
 videos/
-  Setnayan_Couple_Guide.mp4         Couples: sign-up › dashboard tour › date, budget, co-host › guests and RSVP › suppliers and chats › Event Hub › check-in › Memories (7:40)
+  Setnayan_Couple_Guide.mp4         Couples: sign-up › dashboard tour › date, budget, co-host › guests and RSVP › suppliers and chats › Event Hub › check-in › Memories (8:15)
   Setnayan_Shop_01_Getting_Started.mp4  For all suppliers: account › open shop › dashboard tour › details › documents › first client (5:50)
   Setnayan_Shop_02_Service_Cards.mp4    Creating service cards (2:50)
   Setnayan_Shop_03_QR_Codes.mp4         Using your QR codes (3:15)
@@ -21,7 +21,7 @@ videos/
   *.jpg   Cover for each video (also the video's first 2 seconds)
   *.srt   Subtitles (for YouTube, Facebook and similar; captions are also on screen)
 pdf/
-  Setnayan_Couple_Guide.pdf         28 steps in order, for couples (15 pages)
+  Setnayan_Couple_Guide.pdf         29 steps in order, for couples (16 pages)
   Setnayan_Shop_01 … 07 *.pdf        One step-by-step PDF per shop guide (7–14 pages each)
   Setnayan_Supplier_Guide.pdf       29 steps in order, with the screen and the tap path for each (16 pages)
   Setnayan_Coordinator_Guide.pdf    22 steps in order (12 pages)

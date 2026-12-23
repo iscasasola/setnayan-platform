@@ -3334,7 +3334,11 @@ export async function SiteBody({
        ticket — the names ride on the ticket's top line ("Maria & Jose · Today"), so a cover above it was a screen of
        what the guest already knows between them and their table. */
     const guestCoverDrawn = !dayTemplate && (plan.body === 'normal' || (plan.body === 'save_the_date' && !isMakerCanvas)) && plan.heroShouldRender;
-    const guestSpotlight = dayTemplate ? null : plan.spotlight;
+    /* 📬 "RSVP for the event" IS FOR A GUEST WHO STILL OWES A REPLY (guest walk, 24 Dec 2026): it stood under
+       "You're coming ✓", and under "Replies are closed", as if nothing had been said — and led to a page with no form.
+       The one reply reading (`replyCard`) decides; the Maker's canvas, which has no guest, still draws the block. */
+    const rsvpCardIsSpent = plan.spotlight?.kind === 'rsvp' && !isMakerCanvas && replyCard?.kind !== 'ask';
+    const guestSpotlight = dayTemplate || rsvpCardIsSpent ? null : plan.spotlight;
     /** The event stage, said on the cover (drawing: a quiet "Save the date" pill) — the Save the Date only: the
      *  Invitation's cover carries the RSVP button, and the day has its own banner. */
     const guestStageBadge =

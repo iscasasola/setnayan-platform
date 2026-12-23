@@ -13,7 +13,7 @@ import {
 import { unstable_rethrow } from 'next/navigation';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { REPLY_NOT_SENT, makeReplySender, replyAnswerMissing } from '@/lib/reply-send';
-import { MOBILE_NEEDED, mobileIsEnough, mobileNeededForPress } from '@/lib/mobile-number';
+import { MOBILE_NEEDED, MOBILE_TOO_SHORT, mobileDigits, mobileIsEnough, mobileNeededForPress } from '@/lib/mobile-number';
 
 /**
  * THE REPLY CARD'S `<form>` — the same element, with the press caught.
@@ -100,7 +100,7 @@ export function ReplyForm({
   const [sending, setSending] = useState(false);
   const [notSent, setNotSent] = useState(false);
   /** A yes with no usable mobile number: nothing is sent, and the form says why (lib/mobile-number.ts). */
-  const [mobileNeeded, setMobileNeeded] = useState(false);
+  const [mobileNeeded, setMobileNeeded] = useState<false | 'none' | 'short'>(false);
   const [signal, setSignal] = useState<{ thrown: unknown } | null>(null);
   /* ✋ SEND WAITS FOR YES OR NO (MASTER-PLAN B8). Read off the form once it is in the page and on every change — never
      on the server: the card's HTML stays the recorded bytes, and without a script the radios' own `required` holds. */
@@ -154,7 +154,8 @@ export function ReplyForm({
       });
     if (mobile && needed && !mobileIsEnough(mobile.value)) {
       setNotSent(false);
-      setMobileNeeded(true);
+      // A number that is there but too short is told so: "Please add your mobile number" read as if nothing was typed.
+      setMobileNeeded(mobileDigits(mobile.value) > 0 ? 'short' : 'none');
       mobile.focus();
       return;
     }
@@ -211,7 +212,7 @@ export function ReplyForm({
         ) : null}
         {mobileNeeded && !notSent ? (
           <p ref={line} role="alert" data-reply-mobile-needed="" className="scroll-mb-6 text-sm font-medium text-terracotta-700">
-            {MOBILE_NEEDED}
+            {mobileNeeded === 'short' ? <>{MOBILE_TOO_SHORT}. Your reply has not been saved yet.</> : <>{MOBILE_NEEDED}</>}
           </p>
         ) : null}
       </form>

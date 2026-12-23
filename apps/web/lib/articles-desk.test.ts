@@ -94,3 +94,12 @@ test('6 · down and back: once, in the log, and nobody’s words are touched', (
   const files = ['lib/article-take-down.server.ts', 'lib/articles-desk.server.ts', 'app/admin/articles/actions.ts', ...readdirSync(join(WEB, 'app/admin/articles/_components')).map((f) => `app/admin/articles/_components/${f}`)];
   for (const f of files) for (const m of read(f).matchAll(/\.update\(\{([^}]*)\}\)/g)) assert.doesNotMatch(m[1]!, /\b(body|title|tags|space_key|slug)\b/, `${f} edits somebody's post`);
 });
+
+test('8 · taken down means everywhere: no reader of published chapters forgets it', () => {
+  const readers: Record<string, number> = { 'lib/creator-public.ts': 3, 'lib/storytellers.ts': 4, 'lib/chapters-on-this-day.ts': 1, 'lib/creator-offers.ts': 1 };
+  for (const [f, n] of Object.entries(readers)) {
+    const reads = read(f).split("from('creator_chapters')").slice(1).map((q) => q.slice(0, q.indexOf(';'))).filter((q) => /'published'/.test(q));
+    assert.equal(reads.length, n, `${f} has a new public read: check it leaves out what was taken down`);
+    for (const q of reads) assert.match(q, /\.is\('removed_at', null\)/, `${f} still shows an article that was taken down`);
+  }
+});

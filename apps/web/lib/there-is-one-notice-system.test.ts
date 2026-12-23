@@ -170,7 +170,6 @@ const CLOSE_WORDS_THAT_ARE_NOT_NOTICES: Record<string, { n: number; why: string 
   'app/admin/moodboard-library/_components/library-editor.tsx': { n: 3, why: ADMIN },
   'app/admin/repost-watch/page.tsx': { n: 1, why: ADMIN },
   'app/admin/ugat/_components/ugat-console.tsx': { n: 2, why: ADMIN },
-  'app/admin/user-reports/page.tsx': { n: 1, why: ADMIN },
   'app/dashboard/(account)/life-flash/_components/story-people.tsx': { n: 1, why: FLOW },
   'app/dashboard/[eventId]/guests/_components/not-counted-result.tsx': { n: 1, why: FLOW },
   'app/dashboard/[eventId]/guests/_components/overlay-primitives.tsx': { n: 1, why: SHEET },

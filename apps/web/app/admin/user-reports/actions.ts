@@ -6,6 +6,8 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { everyCopyIsNowStale } from '@/lib/a-withdrawal-reaches-every-copy.server';
 import { hideReportedPhoto, isSupplierOwned, type ReportedPhotoTable } from '@/lib/hide-a-reported-photo';
 import { tellTheSupplierItCameDown } from '@/lib/tell-the-supplier-it-came-down';
+import { parseTakedownReason } from '@/lib/article-moderation';
+import { tellTheWriter } from '@/lib/tell-the-writer.server';
 import { deletePageCopyAfterTakedown } from '@/lib/supplier-page-notice.server';
 
 // Shared admin gate (require-admin.ts) — identical contract to the local
@@ -50,6 +52,12 @@ const ACTION_STATUS: Record<Action, 'open' | 'actioned' | 'dismissed'> = {
   show: 'actioned',
 };
 
+/** Who wrote a comment, and the article it sits under (its title and address, for the notice). */
+function replyWriter(r: { user_id: unknown; creator_chapters: unknown }) {
+  const on = (Array.isArray(r.creator_chapters) ? r.creator_chapters[0] : r.creator_chapters) as { title: string | null; slug: string | null } | null | undefined;
+  return { userId: r.user_id as string | null, title: on?.title ?? null, slug: on?.slug ?? null };
+}
+
 /**
  * Resolve a UGC report. Optionally hides the reported photo and/or blocks the
  * uploading guest (event-scoped), then stamps status + action_taken + reviewer.
@@ -66,6 +74,9 @@ export async function resolveReport(formData: FormData) {
     throw new Error('Pick an action');
   }
 
+  // 📰 An article or comment comes down with a reason the writer is told (owner 8 Dec 2026, pick 1: "always with a reason").
+  const writerReason = parseTakedownReason(formData.get('writer_reason'));
+
   const admin = createAdminClient();
 
   // Load the report so we know the target + event.
@@ -76,6 +87,11 @@ export async function resolveReport(formData: FormData) {
     .maybeSingle();
   if (loadError || !report) {
     throw new Error('Report not found');
+  }
+
+  const isArticleReport = report.target_type === 'chapter' || report.target_type === 'chapter_reply';
+  if (action === 'hide' && isArticleReport && !writerReason) {
+    throw new Error('Pick a reason. The writer is told it.');
   }
 
   // Side effects for the content-action lanes. A 'photo' hide targets the
@@ -108,7 +124,8 @@ export async function resolveReport(formData: FormData) {
       the public feed, so the hide also takes it DOWN (`removed_at`) — it leaves the public read, the
       feed and the article sitemap. Its author still sees it in their own chapters.
     */
-    const { error: hideError } = await admin
+    // Only a post still up comes down here, so its writer is told once however many reports name it.
+    const { data: downed, error: hideError } = await admin
       .from('creator_chapters')
       .update({
         showcase_featured_at: null,
@@ -116,8 +133,16 @@ export async function resolveReport(formData: FormData) {
         removed_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       })
-      .eq('public_id', report.target_id as string);
+      .eq('public_id', report.target_id as string)
+      .is('removed_at', null)
+      .select('user_id, title, slug, is_journal');
     if (hideError) throw new Error(hideError.message);
+    for (const c of downed ?? []) {
+      await tellTheWriter(
+        { did: 'taken_down', kind: 'article', reason: writerReason! },
+        { userId: c.user_id as string | null, title: c.title as string | null, slug: c.slug as string | null, isJournal: Boolean(c.is_journal) },
+      );
+    }
     // The home page remembers this for 60 s — forget it now (lib/home-shelf-clear.ts).
     clearHomeShelf('stories');
     // 🔎 A HIDDEN ARTICLE LEAVES GOOGLE AND AI ANSWERS TOO (owner 17 Nov): hide sets `removed_at`, so the article
@@ -129,11 +154,16 @@ export async function resolveReport(formData: FormData) {
 
   // 📰 A reply under an article (Build 2): hide = take that reply down. It leaves the public read at once.
   if (action === 'hide' && report.target_type === 'chapter_reply') {
-    const { error: hideError } = await admin
+    const { data: downed, error: hideError } = await admin
       .from('creator_chapter_replies')
       .update({ removed_at: new Date().toISOString() })
-      .eq('reply_id', report.target_id as string);
+      .eq('reply_id', report.target_id as string)
+      .is('removed_at', null)
+      .select('user_id, creator_chapters ( title, slug )');
     if (hideError) throw new Error(hideError.message);
+    for (const r of downed ?? []) {
+      await tellTheWriter({ did: 'taken_down', kind: 'comment', reason: writerReason! }, replyWriter(r));
+    }
   }
 
   /*
@@ -146,11 +176,35 @@ export async function resolveReport(formData: FormData) {
     if (report.target_type !== 'chapter' && report.target_type !== 'chapter_reply') {
       throw new Error('Only a held article or reply can be shown.');
     }
-    const { error: showError } =
-      report.target_type === 'chapter'
-        ? await admin.from('creator_chapters').update({ held_at: null }).eq('public_id', report.target_id as string)
-        : await admin.from('creator_chapter_replies').update({ held_at: null }).eq('reply_id', report.target_id as string);
-    if (showError) throw new Error(`Couldn’t show it — the report stays open. (${showError.message})`);
+    // Only what is still held is lifted here, so the writer is told once.
+    if (report.target_type === 'chapter') {
+      const { data: shown, error: showError } = await admin
+        .from('creator_chapters')
+        .update({ held_at: null })
+        .eq('public_id', report.target_id as string)
+        .not('held_at', 'is', null)
+        .select('user_id, title, slug, is_journal, removed_at');
+      if (showError) throw new Error(`Couldn’t show it — the report stays open. (${showError.message})`);
+      for (const c of shown ?? []) {
+        if (c.removed_at) continue; // taken down as well: it is not showing, so nobody is told it is
+        await tellTheWriter(
+          { did: 'shown', kind: 'article' },
+          { userId: c.user_id as string | null, title: c.title as string | null, slug: c.slug as string | null, isJournal: Boolean(c.is_journal) },
+        );
+      }
+    } else {
+      const { data: shown, error: showError } = await admin
+        .from('creator_chapter_replies')
+        .update({ held_at: null })
+        .eq('reply_id', report.target_id as string)
+        .not('held_at', 'is', null)
+        .select('user_id, removed_at, creator_chapters ( title, slug )');
+      if (showError) throw new Error(`Couldn’t show it — the report stays open. (${showError.message})`);
+      for (const r of shown ?? []) {
+        if (r.removed_at) continue;
+        await tellTheWriter({ did: 'shown', kind: 'comment' }, replyWriter(r));
+      }
+    }
     revalidatePath('/articles');
     revalidatePath('/sitemap-articles.xml');
   }
@@ -235,7 +289,9 @@ export async function resolveReport(formData: FormData) {
         ? 'Reply taken down by a Setnayan moderator.'
       : action === 'hide' && report.target_type === 'photo' && !hiddenIn
         ? 'Nothing hidden — the reported photo was not found in this event.'
-        : ACTION_NOTE[action];
+        : action === 'dismiss' && isArticleReport
+          ? 'Left up — no policy violation found.'
+          : ACTION_NOTE[action];
 
   const { error: updateError } = await admin
     .from('user_reports')

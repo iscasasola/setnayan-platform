@@ -23,7 +23,7 @@
  * arrives before any of it is used.
  */
 
-import { createContext, useContext, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 
 import { ServicesStep } from '@/app/onboarding/_shared/services-step';
 import type { ServicesStepView } from '@/lib/onboarding/services-step-data';
@@ -49,14 +49,27 @@ import {
  */
 export const SimpleSuppliersOnContext = createContext<boolean>(true);
 
+/**
+ * The picks while this tab is open. They are a purchase, so they are never in the draft; but a refused save draws the
+ * page again, and the person who just pressed "Create event" must not find their picks gone. A reload starts empty.
+ */
+let picksInHand: ServicesStepSelection | null = null;
+
 export function PapicStepFields({
   view,
   className,
+  keepPicks = false,
 }: {
   view: ServicesStepView;
   className?: string;
+  /** Drawn again by a refused save, back on this screen. */
+  keepPicks?: boolean;
 }) {
   const [selection, setSelection] = useState<ServicesStepSelection>(EMPTY_SERVICES_SELECTION);
+  useEffect(() => {
+    if (keepPicks && picksInHand) setSelection(picksInHand);
+    else picksInHand = null;
+  }, [keepPicks]);
   const suppliersOn = useContext(SimpleSuppliersOnContext);
   // An AI pick never posts while Setnayan AI is not offered (commitSimpleEvent drops it again, server-side).
   const aiPosted = selection.ai && setnayanAiOffered({ suppliers: suppliersOn });
@@ -66,7 +79,10 @@ export function PapicStepFields({
       <ServicesStep
         view={view}
         selection={selection}
-        onSelectionChange={setSelection}
+        onSelectionChange={(next) => {
+          picksInHand = next;
+          setSelection(next);
+        }}
         suppliersOn={suppliersOn}
       />
       {/* Empty strings rather than omitted inputs: a field that is always present

@@ -24,11 +24,18 @@
  *                        "Which one is you?" — owner 2026-11-08), on the same wedding profile fixture.
  *   ?run=1               any other type on the guided first login (DECISION_LOG 2026-12-07): a brand-new account's
  *                        three questions — who or what · when · where — as Steps 3–5 of 5, ending on "Create my event".
+ *   ?type=simple_event   the Get-together's form with the draft it keeps: `&save=refused` or `&save=broken` picks how the
+ *                        pretend save answers (default: made), `&owner=<any>` is the signed-in account, `&engine=0` the
+ *                        plain two-box form.
  */
 import { notFound } from 'next/navigation';
 import { GenericOnboarding } from '@/app/onboarding/[type]/_components/generic-onboarding';
 import { OnboardingShell } from '@/app/onboarding/wedding/_components/onboarding-shell';
 import type { OnboardingPricing } from '@/app/onboarding/wedding/_components/onboarding-pricing';
+import { CarriedHonoreeFields } from '@/app/onboarding/simple/_components/carried-honoree-fields';
+import { PapicStepFields } from '@/app/onboarding/simple/_components/papic-step-fields';
+import { SubmitButton } from '@/app/_components/submit-button';
+import { SimpleLabForm } from './simple-lab-form';
 import { SimpleSetupFlow } from '@/app/onboarding/simple/_components/simple-setup-flow';
 import { toProfile, type ProfileRow } from '@/lib/event-type-profile';
 import { CREATION_ASKS, resolveOnboardingFlow, resolveSetupSteps } from '@/lib/onboarding/flow-config';
@@ -69,7 +76,7 @@ const LABEL: Record<string, { label: string; emoji: string }> = {
 export default async function OnboardingLabPage({
   searchParams,
 }: {
-  searchParams: Promise<{ type?: string; services?: string; self?: string; flow?: string; run?: string }>;
+  searchParams: Promise<{ type?: string; services?: string; self?: string; flow?: string; run?: string; save?: string; owner?: string; engine?: string; error?: string }>;
 }) {
   if (process.env.NODE_ENV === 'production') notFound();
   const sp = await searchParams;
@@ -116,21 +123,48 @@ export default async function OnboardingLabPage({
   const view = setupViewForProfile(profile);
   const row = LABEL[type]!;
 
+  const servicesView =
+    sp.services === '1'
+      ? buildServicesStepView({
+          eventWord: profile.terminology.eventWord,
+          poolTiers: [],
+          oneTiers: [],
+          pricePhpByCode: new Map(),
+          freeOnePoints: 0,
+          // Lab placeholder only (never a price): the card needs a figure to draw at all.
+          aiPricePhp: profile.marketplaceEnabled ? 999 : null,
+          hubPro: null,
+        })
+      : null;
+
   if (type === 'simple_event') {
     return (
       <div className="mx-auto w-full max-w-xl px-4 py-10 sm:px-6 lg:px-8" data-onboarding-lab="simple">
-        {/* A plain GET back to the lab — nothing is created here. */}
-        <form action="/dev/onboarding-lab" method="get" className="space-y-6">
-          <input type="hidden" name="type" value="simple_event" />
+        {/* A pretend save — nothing is created here. */}
+        <SimpleLabForm save={sp.save ?? 'made'} owner={sp.owner ?? 'lab-one'} refused={sp.error !== undefined}>
+          <CarriedHonoreeFields />
           <SimpleSetupFlow
-            view={view}
+            view={sp.engine === '0' ? null : view}
             steps={resolveSetupSteps(view, CREATION_ASKS.simple)}
             label={row.label}
             marketplace={false}
-            start={null}
-            finish={<p className="text-sm text-ink/60">(The Papic picks and Create event follow here.)</p>}
+            openAtFirst={sp.error === 'missing_date'}
+            start={
+              <>
+                <input className="input-field" name="display_name" aria-label="Event name" /* field-ok: the plain form's own box (onboarding/simple/page.tsx) */ />
+                <input className="input-field" name="event_date" type="date" aria-label="Date" />
+              </>
+            }
+            finish={
+              <>
+                {servicesView ? <PapicStepFields view={servicesView} keepPicks={sp.error !== undefined && sp.error !== 'missing_date'} /> : null}
+                <SubmitButton className="button-primary w-full" pendingLabel="Creating event…">
+                  Create event
+                </SubmitButton>
+              </>
+            }
           />
-        </form>
+        </SimpleLabForm>
       </div>
     );
   }
@@ -162,20 +196,7 @@ export default async function OnboardingLabPage({
       todayISO={manilaToday()}
       setupView={view}
       setupSteps={resolveSetupSteps(view, CREATION_ASKS.generic)}
-      servicesStepView={
-        sp.services === '1'
-          ? buildServicesStepView({
-              eventWord: profile.terminology.eventWord,
-              poolTiers: [],
-              oneTiers: [],
-              pricePhpByCode: new Map(),
-              freeOnePoints: 0,
-              // Lab placeholder only (never a price): the card needs a figure to draw at all.
-              aiPricePhp: profile.marketplaceEnabled ? 999 : null,
-              hubPro: null,
-            })
-          : null
-      }
+      servicesStepView={servicesView}
     />
   );
 }

@@ -318,8 +318,9 @@ test('the simple page posts the picker INSIDE its form, or the picks go nowhere'
   // the couple's pick evaporates with no error anywhere. That is exactly where
   // the read-only card used to sit, so it is a one-line regression away.
   const simple = read('app/onboarding/simple/page.tsx');
-  const openForm = simple.indexOf('<form');
-  const closeForm = simple.indexOf('</form>');
+  // <SimpleForm> is the page's <form> with its draft (simple-form.tsx).
+  const openForm = simple.indexOf('<SimpleForm ');
+  const closeForm = simple.indexOf('</SimpleForm>');
   const picker = simple.indexOf('<PapicStepFields');
   assert.ok(openForm >= 0 && closeForm > openForm, 'the simple page must still have a form');
   assert.ok(picker > openForm, '<PapicStepFields> must come after <form>');

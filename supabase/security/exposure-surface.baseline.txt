@@ -8012,7 +8012,7 @@ policy	public.user_follows|follower_owns_follow	mode=PERMISSIVE cmd=ALL roles=au
 policy	public.user_follows|user_follows_followed_reads_own	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(followed_user_id = ( SELECT auth.uid() AS uid)) check=NULL
 policy	public.user_reports|user_reports_admin_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=( SELECT is_admin() AS is_admin) check=NULL
 policy	public.user_reports|user_reports_admin_update	mode=PERMISSIVE cmd=UPDATE roles=authenticated using=( SELECT is_admin() AS is_admin) check=( SELECT is_admin() AS is_admin)
-policy	public.user_reports|user_reports_couple_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) check=NULL
+policy	public.user_reports|user_reports_couple_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((target_type = 'photo'::text) AND (event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids))) check=NULL
 policy	public.user_reports|user_reports_reporter_insert	mode=PERMISSIVE cmd=INSERT roles=authenticated using=NULL check=(reporter_user_id = ( SELECT auth.uid() AS uid))
 policy	public.user_reports|user_reports_reporter_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(reporter_user_id = ( SELECT auth.uid() AS uid)) check=NULL
 policy	public.user_unfollows|user_unfollows_own_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(follower_user_id = ( SELECT auth.uid() AS uid)) check=NULL

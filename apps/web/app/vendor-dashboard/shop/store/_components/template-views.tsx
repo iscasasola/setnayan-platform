@@ -26,7 +26,7 @@ function TemplateArt({ row, small }: { row: StoreTemplateRow; small?: boolean })
   return <CalendarDays aria-hidden className="h-6 w-6 text-ink" strokeWidth={1.75} />;
 }
 
-/** "Payment plan · 2 parts · 20 · 80" · "Availability · One booking a day · AV-DAY". */
+/** "Payment plan · 2 parts · 20 · 80" · "Availability · One booking a day". */
 export function templateLine(row: StoreTemplateRow): string {
   return row.of === 'pay' ? partsLine(row.t) : avStyleLine(row.t);
 }

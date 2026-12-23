@@ -25,7 +25,7 @@
  */
 import { formatCount } from './format-number';
 import { MAX_SCHEDULE_ITEMS, pctToBps, type DueAnchor } from './vendor-service-payment-schedules';
-import { availabilityLabel, availabilityName, isCardPickableStyle, type AvailabilityStyle } from './availability-styles';
+import { availabilityName, isCardPickableStyle, type AvailabilityStyle } from './availability-styles';
 import type { PayPlanItem } from './vendor-pay-plans';
 
 // ── PAYMENT PLANS ───────────────────────────────────────────────────────────
@@ -190,9 +190,9 @@ export const AV_TEMPLATES: readonly AvTemplate[] = [
   { key: 'always', name: 'Always available', style: 'none', leadDays: null, perDay: null, forCategories: ['Digital Services'] },
 ];
 
-/** "One booking a day · AV-DAY" — the tile's line after the kind word. */
+/** "One booking a day" — the tile's line after the kind word. Never the style's code (AV-DAY): that is ours, not a shop's. */
 export function avStyleLine(t: AvTemplate): string {
-  return `${availabilityName(t.style)} · ${availabilityLabel(t.style)}`;
+  return availabilityName(t.style);
 }
 
 /** What is inside an availability template, as the item page lists it (drawing frame 3). */

@@ -137,7 +137,7 @@ export function WriteSheet({
           boxed
           required
           maxLength={160}
-          placeholder={shopName ? 'What to ask before you book a caterer' : 'Garden or church in Tagaytay for 150 guests?'}
+          placeholder={shopName ? 'What to ask before you book a caterer' : 'Garden or church in Tagaytay in June?'}
           onType={setTitle}
           onKeep={(t) => setTitle(t)}
           below={<AlreadyAsked title={title} spaceNames={spaceNames} />}

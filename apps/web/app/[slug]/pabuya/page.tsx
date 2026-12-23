@@ -48,7 +48,7 @@ const fetchEvent = cache(async (slug: string) => {
     admin
       .from('events')
       .select(
-        'event_id, slug, display_name, event_type, role_palette, invite_theme, std_background, monogram_text, monogram_color, site_button_color, landing_page_visibility, pabuya_message, gifts_on, gift_registry_url, style_preferences',
+        'event_id, slug, display_name, event_type, role_palette, invite_theme, std_background, monogram_text, monogram_color, site_button_color, landing_page_visibility, pabuya_message, gifts_on, gift_registry_url, style_preferences, event_date',
       )
       .ilike('slug', slug)
       .maybeSingle(),
@@ -64,6 +64,7 @@ const fetchEvent = cache(async (slug: string) => {
     gifts_on?: boolean | null;
     gift_registry_url?: string | null;
     style_preferences?: unknown;
+    event_date: string | null;
   } | null;
 });
 
@@ -181,7 +182,7 @@ export default async function PabuyaPublicPage({
           </p>
         </div>
 
-        <GiftPageBody content={content} />
+        <GiftPageBody content={content} pageHref={`/${slug}`} />
 
         <footer className="mt-12 border-t border-ink/10 pt-8 text-center">
           <p className="font-display text-xl italic text-mulberry">

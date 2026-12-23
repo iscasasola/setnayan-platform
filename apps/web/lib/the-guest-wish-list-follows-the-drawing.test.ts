@@ -187,7 +187,7 @@ test('5 · the door’s extra line: only with a door, only while a wish is open,
 test('6 · the page: above the ways to give, by the one-setting rule, in the picked look, with the page’s own cards', () => {
   /* 🏠 (2026-10-14) The page's content is ONE reader and ONE body — the gift page and the Welcome page's E-Gifts both
      draw it (`gift-page.server.ts` · `gift-page-body.tsx`); `page` is the reader, `body` the drawing. */
-  assert.match(flat('app/[slug]/pabuya/page.tsx'), /const content = await loadGiftPage\(admin, event\);[\s\S]*<GiftPageBody content=\{content\} \/>/);
+  assert.match(flat('app/[slug]/pabuya/page.tsx'), /const content = await loadGiftPage\(admin, event\);[\s\S]*<GiftPageBody content=\{content\} pageHref=\{`\/\$\{slug\}`\} \/>/); // 🗓 + the empty state's link to their page (owner 23 Dec 2026)
   const page = flat('app/[slug]/pabuya/_lib/gift-page.server.ts');
   const drawn = flat('app/[slug]/pabuya/_components/gift-page-body.tsx');
   const body = drawn.slice(drawn.indexOf('return ( <div data-gift-page-body'));

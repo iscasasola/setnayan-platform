@@ -2,6 +2,7 @@ import type { PabuyaMethodCard } from '@/app/_components/pabuya/pabuya-card-list
 import type { GiftRecordReader } from '../_components/wish-list';
 import type { GuestWish, WishListShape } from '@/lib/wish-list-guest';
 import type { EventWords } from '../../_lib/event-words';
+import { manilaDaysUntil } from '@/lib/manila-clock';
 
 /**
  * 🎁 THE E-GIFTS CONTENT, AS ONE THING — what `/[slug]/pabuya` shows, and what the Welcome page now shows in place
@@ -36,7 +37,21 @@ export type GiftPageContent = {
   howToSend: string | null;
   /** Who is reading, for "I sent it". */
   reader: GiftRecordReader;
+  /**
+   * 🗓 Is the event's day over, on MANILA's calendar (`manilaDaysUntil` < 0)? Owner 23 Dec 2026, "yes to all": with no
+   * e-gifts set up, "Check back soon" is said only BEFORE the day; after it the page says only that they haven't set
+   * up e-gifts. No date, or an unreadable one → false (the before-the-day words, as before). Absent (the dev labs'
+   * hand-built content) reads as false.
+   */
+  afterTheDay?: boolean;
 };
+
+/** The Manila-day rule behind `afterTheDay`. Pure, so its test runs it. */
+export function giftPageAfterTheDay(eventDate: string | null | undefined, now: Date = new Date()): boolean {
+  if (!eventDate) return false;
+  const left = manilaDaysUntil(String(eventDate).slice(0, 10), now);
+  return left !== null && left < 0;
+}
 
 /** The fields of an e-gift method this rule reads — `EgiftMethodView` (lib/egift.ts) has them all. */
 export type GiftMethodForCard = {

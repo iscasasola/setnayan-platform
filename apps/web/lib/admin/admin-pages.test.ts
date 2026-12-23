@@ -110,8 +110,8 @@ test('4 · a forward keeps the visitor’s query, and the target’s view wins',
   assert.equal(adminMergedForward('/admin/approvals/123', ''), null, 'only exact paths forward');
 });
 
-test('5 · eighteen pages, seven places, and no view claimed twice', () => {
-  assert.equal(ADMIN_MERGED_PAGES.length, 18);
+test('5 · nineteen pages, seven places, and no view claimed twice', () => {
+  assert.equal(ADMIN_MERGED_PAGES.length, 19); // + Articles, the Articles desk (owner 8 Dec 2026)
   assert.deepEqual([...new Set(ADMIN_MERGED_PAGES.map((p) => p.place))], ['focus', 'work', 'money', 'people', 'catalogue', 'insights', 'setup']);
   const hrefs = ADMIN_MERGED_PAGES.flatMap((p) => p.views.map((v) => v.href));
   assert.deepEqual(hrefs.filter((h, i) => hrefs.indexOf(h) !== i), []);

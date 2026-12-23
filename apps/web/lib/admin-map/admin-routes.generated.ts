@@ -2,8 +2,8 @@
 // Regenerate with: pnpm --filter @setnayan/web admin:map
 //
 // Every place inside /admin a person can land, scanned from the route tree.
-// 107 destinations (69 real pages, 38 redirect stubs)
-// as of 6a7f96b94. admin-map-is-generated.test.ts fails if this drifts from the tree.
+// 108 destinations (70 real pages, 38 redirect stubs)
+// as of 3024fa1dd1. admin-map-is-generated.test.ts fails if this drifts from the tree.
 
 import type { AdminRoute } from './scan-admin-routes';
 
@@ -46,6 +46,12 @@ export const ADMIN_ROUTES: readonly AdminRoute[] = [
   },
   {
     "path": "/admin/approvals",
+    "kind": "page",
+    "redirectsTo": null,
+    "inMenuSource": true
+  },
+  {
+    "path": "/admin/articles",
     "kind": "page",
     "redirectsTo": null,
     "inMenuSource": true

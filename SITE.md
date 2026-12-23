@@ -12,11 +12,11 @@
 > `/vendor-invite/*`, `/vendors/*`, `/services`, `/add-ons`, `/explore/compare`, the doors and subdomains); they are not
 > listed here yet.
 
-**393 pages · 185 forwards.**
+**394 pages · 185 forwards.**
 
 ## Pages
 
-### Admin (83)
+### Admin (84)
 
 | Address | Page file |
 |---|---|
@@ -26,6 +26,7 @@
 | `/admin/admin-log` | `apps/web/app/admin/admin-log/page.tsx` |
 | `/admin/app-performance` | `apps/web/app/admin/app-performance/page.tsx` |
 | `/admin/approvals` | `apps/web/app/admin/approvals/page.tsx` |
+| `/admin/articles` | `apps/web/app/admin/articles/page.tsx` |
 | `/admin/ask` | `apps/web/app/admin/ask/page.tsx` |
 | `/admin/background-videos` | `apps/web/app/admin/background-videos/page.tsx` |
 | `/admin/booking-fees` | `apps/web/app/admin/booking-fees/page.tsx` |

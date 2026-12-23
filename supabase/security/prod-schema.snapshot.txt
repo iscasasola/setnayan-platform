@@ -7,10 +7,10 @@
 # migrations in [ledger] below and asserts the result matches [columns]
 # AND that the same columns are NOT NULL on both sides ([notnull]).
 #
-# ledger: 2128
-# tables: 591
-# columns: 7039
-# notnull: 4232
+# ledger: 2129
+# tables: 593
+# columns: 7049
+# notnull: 4240
 [ledger]
 20260512000000
 20260513000000
@@ -2140,6 +2140,7 @@
 20271388725076
 20271388959189
 20271389554680
+20271390199781
 [columns]
 account_deletion_requests.admin_note
 account_deletion_requests.created_at
@@ -2508,6 +2509,12 @@ booking_handovers.label
 booking_handovers.payload
 booking_handovers.status
 booking_handovers.vendor_profile_id
+bouquet_designs.config
+bouquet_designs.counts
+bouquet_designs.created_at
+bouquet_designs.created_by
+bouquet_designs.design_id
+bouquet_designs.thread_id
 budget_allocation_config.band_pct
 budget_allocation_config.config_key
 budget_allocation_config.high_confidence_n
@@ -7504,6 +7511,10 @@ vendor_bot_replies.message_id
 vendor_bot_replies.thread_id
 vendor_bot_replies.vendor_profile_id
 vendor_bot_replies.was_llm
+vendor_bouquet_makers.options
+vendor_bouquet_makers.updated_at
+vendor_bouquet_makers.updated_by
+vendor_bouquet_makers.vendor_profile_id
 vendor_branch_papers.branch_id
 vendor_branch_papers.created_at
 vendor_branch_papers.doc_uploads
@@ -9399,6 +9410,11 @@ booking_handovers.event_vendor_id
 booking_handovers.handover_id
 booking_handovers.kind
 booking_handovers.status
+bouquet_designs.config
+bouquet_designs.counts
+bouquet_designs.created_at
+bouquet_designs.design_id
+bouquet_designs.thread_id
 budget_allocation_config.band_pct
 budget_allocation_config.config_key
 budget_allocation_config.high_confidence_n
@@ -12401,6 +12417,9 @@ vendor_bot_replies.id
 vendor_bot_replies.thread_id
 vendor_bot_replies.vendor_profile_id
 vendor_bot_replies.was_llm
+vendor_bouquet_makers.options
+vendor_bouquet_makers.updated_at
+vendor_bouquet_makers.vendor_profile_id
 vendor_branch_papers.branch_id
 vendor_branch_papers.created_at
 vendor_branch_papers.doc_uploads

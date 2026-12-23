@@ -79,7 +79,7 @@ test('(3) the browser does not send it either: the form stops the press on the s
   // It stops BEFORE the send is started, and before the form is marked as pressed (so the next press works).
   assert.ok(check < handler.indexOf('pressed.current = true;'), 'a refused press leaves the form unable to send again');
   assert.ok(check < handler.indexOf('.press('), 'the reply is sent before the number is checked');
-  assert.match(handler.slice(check, check + 220), /setMobileNeeded\(true\);[\s\S]*?return;/);
+  assert.match(handler.slice(check, check + 340), /setMobileNeeded\(mobileDigits\(mobile\.value\) > 0 \? 'short' : 'none'\);[\s\S]*?return;/);
   assert.match(form, /\{MOBILE_NEEDED\}/, 'the refusal is not said');
   // The card marks the box required for a yes only (the fact the handler reads) — and never on a closed list.
   const widget = code('app/[slug]/_components/rsvp-widget.tsx');

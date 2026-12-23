@@ -62,21 +62,28 @@ export async function hiddenPartDoors(
       .maybeSingle(),
   );
   if (!facts) return NO_PART;
-  const e = facts as {
-    event_date: string | null;
-    event_end_date: string | null;
-    venue_latitude: number | null;
-    venue_longitude: number | null;
-    launch_mode: string | null;
-    manual_phase: string | null;
-    std_invitation_launch_date: string | null;
-  };
-  const stage = solemnAdjustedPhase(
+  const e = facts as EventStageRow;
+  const stage = eventStageOf(e, profile.terminology.register === 'solemn');
+  return partsHiddenOn(widgets, stage, phasesEnabled);
+}
+
+type EventStageRow = {
+  event_date: string | null;
+  event_end_date: string | null;
+  venue_latitude: number | null;
+  venue_longitude: number | null;
+  launch_mode: string | null;
+  manual_phase: string | null;
+  std_invitation_launch_date: string | null;
+};
+
+/** The stage the EVENT is at (never a preview's): the couple's pin, else the venue's clock, then the solemn adjustment. */
+export function eventStageOf(e: EventStageRow, solemn: boolean): LifecyclePhase {
+  return solemnAdjustedPhase(
     manualLaunchPhase(e.launch_mode, e.manual_phase) ??
       getLifecyclePhase(e.event_date, eventTimezoneFromCoords(e.venue_latitude, e.venue_longitude), e.event_end_date ?? null, undefined, e.std_invitation_launch_date ?? null),
-    profile.terminology.register === 'solemn',
+    solemn,
   );
-  return partsHiddenOn(widgets, stage, phasesEnabled);
 }
 
 const NO_PART: ReadonlySet<FixedPart> = new Set();

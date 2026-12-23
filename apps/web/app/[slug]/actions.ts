@@ -927,7 +927,7 @@ export async function submitRsvp(
         );
       }
       if (changed.includes('mobile')) {
-        parts.push(contactMobile ? 'They added their mobile number.' : 'They removed their mobile number.');
+        parts.push(contactMobile ? (before?.mobile ? 'They updated their mobile number.' : 'They added their mobile number.') : 'They removed their mobile number.');
       }
       if (changed.includes('name')) {
         parts.push(contactName ? 'They told you what to call them.' : 'They cleared what to call them.');

@@ -364,7 +364,7 @@ test('9 · the real guest page on the day: the first screen in order, and every 
   // Source: the removed pieces are not mounted on the day.
   assert.doesNotMatch(body, /<DayOfBanner[^>]*kind="live"/, 'the "Live now" box is gone');
   assert.doesNotMatch(body, /<PapicGuestCapture\b/, 'no second camera on Live');
-  assert.match(body, /const guestSpotlight = dayTemplate \? null : plan\.spotlight;/, 'a second "Happening now · Watch live" card on the day');
+  assert.match(body, /const guestSpotlight = dayTemplate \|\| rsvpCardIsSpent \? null : plan\.spotlight;/, 'a second "Happening now · Watch live" card on the day');
   assert.match(body, /\{guestSpotlight \? <SpotlightCard spotlight=\{guestSpotlight\}/);
   assert.match(body, /const guestCoverDrawn = !dayTemplate && \(/, 'the cover above the ticket on the day');
   assert.match(body, /const storyOffHere = \(pageStage === 'event' && SCENES_OFF_THE_DAY\.includes\('our_love_story'\)\) \|\|/, 'Our love story leaves the day');

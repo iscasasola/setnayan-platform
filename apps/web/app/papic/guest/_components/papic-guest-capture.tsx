@@ -45,6 +45,8 @@ import { SWITCH_BUTTON, SwitchTrack } from '@/app/_components/switch-track';
 import { ShutterIris, type ShutterIrisHandle } from './shutter-iris';
 import { CameraSettingsSheet, type FlashSetting } from './camera-settings-sheet';
 import { AddFromPhoneSheet } from './add-from-phone-sheet';
+import { CameraPhotoMoments } from './camera-photo-moments';
+import type { PhotoMomentsConfig } from '@/app/dashboard/[eventId]/website/photo-moments/config';
 import { focusPointFromTap, PAPIC_GRID_STORAGE_KEY, zoomSteps } from '@/lib/papic-camera-steps';
 import { ChallengeBanner, ChallengeBoard, ChallengeWin, ChallengesPill, useGuestChallenges } from './papic-challenge-panel';
 import { haptic } from '@/lib/haptics';
@@ -382,6 +384,8 @@ type Props = {
    * the camera, and every shot carries its id — the server asks again at the shutter. Null: the whole event.
    */
   chapter?: { blockId: string; label: string } | null;
+  /** 📸 The hosts' photo moments, on the day only (`cameraPhotoMoments`). Null: none to show, so no door. */
+  photoMoments?: PhotoMomentsConfig | null;
   /**
    * 📷 A claimed SEAT camera on this ONE camera (owner 2026-11-22: *"we only have one camera interface and that
    * should be it"*). The host's own camera and every camera a host hands out open here, not on a second screen.
@@ -456,6 +460,7 @@ function announceOutOfShots(): void {
 
 export function PapicGuestCapture({
   chapter = null,
+  photoMoments = null,
   eventName,
   eventId,
   uploadOwner,
@@ -2438,11 +2443,23 @@ export function PapicGuestCapture({
         ) : null}
         {/* The chapter these shots go into, the anonymous seat's save line and the face step — a stack at the top. */}
         <div className="absolute inset-x-3 top-3 z-[6] flex flex-col items-start gap-2">
+          {chapter || photoMoments ? (
+          <div className="flex w-full items-center gap-2">
           {chapter ? (
             <span className="inline-flex min-w-0 max-w-[13rem] items-center gap-1.5 rounded-full bg-ink/65 px-3 py-1 text-sn-sm font-medium text-cream" data-papic-camera-chapter={chapter.blockId}>
               <BookOpen aria-hidden className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
               <span className="truncate">{chapter.label}</span>
             </span>
+          ) : null}
+          {/* 📸 The hosts' photo moments. ONE overlay on the first frame (owner 13 Dec 2026: "too many buttons to press"):
+              the door waits for the face chip, and gives the picture back to a recording, a tag scan and an open challenge. */}
+          {photoMoments ? (
+            <CameraPhotoMoments
+              config={photoMoments}
+              shown={ready && !exhausted && !recording && !tagging && !(live && !challenges.collapsed) && !(needsFaceEnroll && !enrolled && !promptDismissed)}
+            />
+          ) : null}
+          </div>
           ) : null}
       {seat?.isAnon ? (
         <a

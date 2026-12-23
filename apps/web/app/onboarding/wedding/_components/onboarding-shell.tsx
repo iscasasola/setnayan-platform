@@ -4784,9 +4784,10 @@ export function OnboardingShell({
             commit moved to step 16 (Services summary), which renders its OWN
             Purchase Now / continue-free buttons → the global button is hidden there
             (like the account gate at 11, hidden for anonymous visitors). */}
-        <div className="bottom">
+        {/* The refusal takes its own row (`basis-full`): beside the button it pushed "Create my event" off a phone. */}
+        <div className="bottom flex-wrap">
           {commitError && (
-            <p style={{ color: 'var(--mulberry)', fontSize: 13, margin: '0 0 8px', textAlign: 'center' }}>
+            <p role="alert" className="basis-full text-center text-sn-md text-danger-700" data-commit-error="">
               {commitError}
             </p>
           )}

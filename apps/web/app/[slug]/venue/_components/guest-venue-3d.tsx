@@ -1789,13 +1789,13 @@ export default function GuestVenue3D({
           Greeting waves at the whole room; the wave plays on the sender's figure. */}
       {sharedRoom.enabled && sharedRoom.onlineCount > 1 ? (
         <div className="absolute right-4 top-4 flex flex-col items-end gap-2">
-          <span className="rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-medium text-white backdrop-blur-md">
+          <span className="rounded-full border border-white/15 bg-black/65 px-3 py-1 text-xs font-medium text-white backdrop-blur-md">
             {formatCount(sharedRoom.onlineCount)} here now
           </span>
           <button
             type="button"
             onClick={() => sharedRoom.greet(null)}
-            className="pointer-events-auto rounded-full border border-white/20 bg-white/15 px-4 py-2 text-sm font-medium text-white backdrop-blur-md transition hover:bg-white/25 active:scale-95"
+            className="pointer-events-auto rounded-full border border-white/20 bg-black/65 px-4 py-2 text-sm font-medium text-white backdrop-blur-md transition hover:bg-black/75 active:scale-95"
           >
             👋 Say hi
           </button>
@@ -1804,8 +1804,10 @@ export default function GuestVenue3D({
 
       {/* HUD — on /venue only; embedded, the page above already says where they sit. */}
       {embedded ? null : (
+      /* 🌑 DARK GLASS, as the couple's own room tools wear: on white glass the words vanished as soon as a guest zoomed
+         in and the pale floor filled the screen (guest walk, 24 Dec 2026). */
       <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center px-4">
-        <div className="rounded-2xl border border-white/15 bg-white/10 px-4 py-2.5 text-center text-sm text-white backdrop-blur-md">
+        <div className="rounded-2xl border border-white/15 bg-black/65 px-4 py-2.5 text-center text-sm text-white backdrop-blur-md">
           {scene.you ? (
             <>
               <p className="font-medium">You&rsquo;re at {youAreAtWords(scene.you)}</p>

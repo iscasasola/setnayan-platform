@@ -65,6 +65,16 @@ const LAB_NO_ORDERS = { pending: [], justSettled: null };
 
 const LAB_CHAPTER = { blockId: '00000000-0000-4000-8000-0000000c4a01', label: 'Meeting with caterer' };
 
+/** `&moments=1` — the hosts' photo moments, as the page hands them (`cameraPhotoMoments`). */
+const LAB_MOMENTS = {
+  intro_copy: 'Put your phone away for the vows. We will share every photo after.',
+  moments: [
+    { time_label: 'During the ceremony', title: 'The vows', note: 'Our photographers have this one.', mode: 'phone_down' as const },
+    { time_label: 'Just after dinner', title: 'The toasts', note: '', mode: 'camera_ok' as const },
+    { time_label: '', title: 'First dance', note: 'Please keep the floor clear.', mode: 'papic_only' as const },
+  ],
+};
+
 /** `?lane=seat&challenges=1` — a seat camera's board, as its page hands it (`fetchSeatChallenges`). */
 const labMission = (id: string, slot: number, prompt: string, kind: 'photo' | 'clip') => ({
   mission_id: id,
@@ -90,7 +100,7 @@ const LAB_SEAT_BOARD = {
   paused: false,
 };
 
-export function LabCamera({ lane, pro = false, buy = false, chapter = false, ceilingZero = false, phone = false, challenges = false, faceA = false, share = false }: { lane: 'guest' | 'vendor' | 'seat'; pro?: boolean; buy?: boolean; chapter?: boolean; ceilingZero?: boolean; phone?: boolean; challenges?: boolean; faceA?: boolean; share?: boolean | null }) {
+export function LabCamera({ lane, pro = false, buy = false, chapter = false, ceilingZero = false, phone = false, challenges = false, faceA = false, share = false, moments = false }: { lane: 'guest' | 'vendor' | 'seat'; pro?: boolean; buy?: boolean; chapter?: boolean; ceilingZero?: boolean; phone?: boolean; challenges?: boolean; faceA?: boolean; share?: boolean | null; moments?: boolean }) {
   const [snap, setSnap] = useState<UploaderSnapshot | null>(null);
   useEffect(() => papicUploader().subscribe(setSnap), []);
   // The walk's probes reach the real modules through this (lab only).
@@ -163,6 +173,7 @@ export function LabCamera({ lane, pro = false, buy = false, chapter = false, cei
           dress={pro ? { pro: true, tint: LAB_TINT, logo: LAB_LOGO } : { pro: false, tint: CAMERA_PLAIN_TINT, logo: null }}
           photoMark={pro ? { kind: 'monogram', svg: null, text: 'A&B', ink: LAB_TINT } : { kind: 'setnayan' }}
           chapter={chapter ? LAB_CHAPTER : null}
+          photoMoments={moments ? LAB_MOMENTS : null}
           seat={{ token: 'lab-seat', geoEnabled: false }}
           seatChallenges={challenges ? LAB_SEAT_BOARD : null}
         />
@@ -185,6 +196,7 @@ export function LabCamera({ lane, pro = false, buy = false, chapter = false, cei
           dress={pro ? { pro: true, tint: LAB_TINT, logo: LAB_LOGO } : { pro: false, tint: '#FFFFFF', logo: null }}
           photoMark={pro ? { kind: 'monogram', svg: null, text: 'A&B', ink: LAB_TINT } : { kind: 'setnayan' }}
           chapter={chapter ? LAB_CHAPTER : null}
+          photoMoments={moments ? LAB_MOMENTS : null}
           shareChoice={share}
         />
       ) : (

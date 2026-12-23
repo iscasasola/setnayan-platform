@@ -21,6 +21,7 @@ import { PRICE_UNREAD } from '@/lib/php';
 import { formatPhp } from '@/lib/php';
 import { getIapGate } from '@/lib/request-platform';
 import { formatEventDate } from '@/lib/events';
+import { daysToGoCount } from '@/lib/countdown-target';
 import { TimelineReadProblem } from '@/app/_components/timeline-read-problem';
 import { displayUrlForStoredAsset } from '@/lib/uploads';
 import { siteMediaServeRef } from '@/lib/site-media-ref';
@@ -301,7 +302,8 @@ export default async function OurStoryEditorPage({
     names: event.display_name ?? '',
     partners,
     eyebrow: event.event_date ? formatEventDate(event.event_date) : 'Our Event Hub',
-    daysToTheDay: daysToTheDay(event.event_date, event.timezone),
+    // The same count Home and Schedule print (`daysToGoCount`): this page said 27 beside Home's 26.
+    daysToTheDay: daysToGoCount(event.event_date, event.timezone, Date.now()),
     themeName: theme.name,
     motionLabel: HUB_MOTION_PRESET_LABEL[theme.motion],
     makerHref: `${base}/launch`,
@@ -415,19 +417,4 @@ export default async function OurStoryEditorPage({
       ) : null}
     </section>
   );
-}
-
-/** Whole days from the venue's today to the event date; null when unknown. */
-function daysToTheDay(eventDate: string | null, timezone: string | null): number | null {
-  if (!eventDate || !/^\d{4}-\d{2}-\d{2}/.test(eventDate)) return null;
-  let today: string;
-  try {
-    today = new Intl.DateTimeFormat('en-CA', { timeZone: timezone || 'Asia/Manila' }).format(new Date());
-  } catch {
-    today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' }).format(new Date());
-  }
-  const a = Date.parse(`${today}T00:00:00Z`);
-  const b = Date.parse(`${eventDate.slice(0, 10)}T00:00:00Z`);
-  if (Number.isNaN(a) || Number.isNaN(b)) return null;
-  return Math.round((b - a) / 86_400_000);
 }

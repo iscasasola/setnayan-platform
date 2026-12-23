@@ -76,6 +76,10 @@ export type GownDesignerProps = {
   send?: { threadId: string; shopName: string; hand?: GownHand; onSent: () => void; /** Labs only: draw A8 (no account yet) without a session. */ anon?: boolean };
   /** Where she lands (a design she saved opens on the design; the lab opens any part). Measurements first by default. */
   start?: Tab;
+  /** 📝 A kept draft reopens on the step where she stopped (with `start`); left out, each part opens on its first step. */
+  startPlace?: GownPlace | null;
+  /** 📝 Where she is (part, step, fine-tune), kept beside the draft — owner 23 Dec 2026: "reopen on the step where she stopped". */
+  onPlace?: (p: GownPlace) => void;
   /** Carmina branding: the shop's logo and its floor switch. Left out = no shop logo, the Setnayan mark on the floor. */
   brand?: GownBrand;
   /** The shop's name, for the corner logo's alt text. */
@@ -98,9 +102,21 @@ export type GownDesignerProps = {
 
 export type GownDesignerTab = 'meas' | 'design' | 'send';
 type Tab = GownDesignerTab;
+/** 📝 Where she is in the maker: the part, the step in Measurements and in Design, and whether fine-tune is on. */
+export type GownPlace = { tab: Tab; mi: number; di: number; fine: boolean };
+
+/** A kept place, read back (anything else = null: the maker opens on the part's first step). */
+export function gownPlaceOf(raw: unknown): GownPlace | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const p = raw as Partial<GownPlace>;
+  const step = (n: unknown) => (typeof n === 'number' && Number.isInteger(n) && n >= 0 && n < 100 ? n : null);
+  const mi = step(p.mi), di = step(p.di);
+  if ((p.tab !== 'meas' && p.tab !== 'design' && p.tab !== 'send') || mi == null || di == null) return null;
+  return { tab: p.tab, mi, di, fine: p.fine === true };
+}
 const GIRTHS = ['bust', 'waist', 'hips', 'underbust', 'shoulders'] as const;
 
-export function GownDesigner({ seed, fabrics, onChange, onDone, send, start = 'meas', brand = { logoUrl: null, floor: true }, shopName, shopCloths, firstNote, contained = false, onUndo, shopChip }: GownDesignerProps) {
+export function GownDesigner({ seed, fabrics, onChange, onDone, send, start = 'meas', startPlace = null, onPlace, brand = { logoUrl: null, floor: true }, shopName, shopCloths, firstNote, contained = false, onUndo, shopChip }: GownDesignerProps) {
   const toast = useToast();
   // Carmina quality: Auto until this device's kept choice is read (after mount, so the server and first paint agree).
   const [quality, setQuality] = useState<GownQuality>('auto');
@@ -117,10 +133,11 @@ export function GownDesigner({ seed, fabrics, onChange, onDone, send, start = 'm
   const [tileState, setTileState] = useState<GownShopTileState>('none');
   const [tileTry, setTileTry] = useState(0);
   const [body, setBody] = useState(seed.body);
-  const [tab, setTab] = useState<Tab>(start);
-  const [fineOn, setFineOn] = useState(false);
-  const [mi, setMi] = useState(0);
-  const [di, setDi] = useState(0);
+  // 📝 A kept draft reopens where she stopped (Review and send only where there is a send).
+  const [tab, setTab] = useState<Tab>(() => (startPlace ? (startPlace.tab === 'send' && !send ? 'design' : startPlace.tab) : start));
+  const [fineOn, setFineOn] = useState(startPlace?.fine ?? false);
+  const [mi, setMi] = useState(startPlace?.mi ?? 0);
+  const [di, setDi] = useState(startPlace?.di ?? 0);
   const [units, setUnits] = useState<GownUnits>({ len: 'cm', mass: 'kg' });
   const [undo, setUndo] = useState<GownMoment[]>([]);
   const [hipWant, setHipWant] = useState<number | null>(null);
@@ -166,6 +183,8 @@ export function GownDesigner({ seed, fabrics, onChange, onDone, send, start = 'm
   const steps = tab === 'meas' ? msSteps : dsSteps, at = tab === 'meas' ? Math.min(mi, msSteps.length - 1) : Math.min(di, dsSteps.length - 1);
 
   useEffect(() => { onChange?.({ config, body }); }, [config, body, onChange]);
+  const placeMi = Math.min(mi, msSteps.length - 1), placeDi = Math.min(di, dsSteps.length - 1);
+  useEffect(() => { onPlace?.({ tab, mi: placeMi, di: placeDi, fine: fineOn }); }, [tab, placeMi, placeDi, fineOn, onPlace]);
   // Each step opens on its own close-up: a measurement step holds it for the whole step (v204).
   const stepKey = tab === 'meas' ? `m:${ms.id}` : `d:${ds.id}`;
   useEffect(() => {

@@ -184,8 +184,7 @@ function headpieceQuoteOf(o: RingShopOptions, c: HeadpieceConfig): JewelQuote {
   const totalCentavos = lines.reduce((a, x) => a + x.centavos, 0);
   const note = [jewelTitle(c), ...jewelRows(c).map((r) => `${r.label}: ${r.words}`), dates.length ? `Metal prices of ${dates.join(', ')}.` : null]
     .filter(Boolean)
-    .join('\n')
-    .slice(0, 500);
+    .join('\n');
   return {
     lines,
     notPriced,
@@ -252,8 +251,7 @@ function necklaceQuoteOf(o: RingShopOptions, c: NecklaceConfig): JewelQuote {
   const totalCentavos = lines.reduce((a, l) => a + l.centavos, 0);
   const note = [jewelTitle(c), ...jewelRows(c).map((r) => `${r.label}: ${r.words}`), dates.length ? `Metal prices of ${dates.join(', ')}.` : null]
     .filter(Boolean)
-    .join('\n')
-    .slice(0, 500);
+    .join('\n');
   return {
     lines,
     notPriced,
@@ -322,8 +320,7 @@ function earringQuoteOf(o: RingShopOptions, c: EarringConfig): JewelQuote {
   const totalCentavos = lines.reduce((a, l) => a + l.centavos, 0);
   const note = [jewelTitle(c), ...jewelRows(c).map((r) => `${r.label}: ${r.words}`), dates.length ? `Metal prices of ${dates.join(', ')}.` : null]
     .filter(Boolean)
-    .join('\n')
-    .slice(0, 500);
+    .join('\n');
   return {
     lines,
     notPriced,

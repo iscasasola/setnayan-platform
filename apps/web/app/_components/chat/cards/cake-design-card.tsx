@@ -110,7 +110,7 @@ export function CakeDesignCard({
         prefill={{
           picked: cardId ? [cardId] : [],
           offerCentavos: design.estimateCentavos ?? 0,
-          note: cakeQuoteNote(design).slice(0, 500),
+          note: cakeQuoteNote(design),
           lines: extras,
         }}
       />

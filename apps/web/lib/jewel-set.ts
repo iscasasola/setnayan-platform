@@ -101,8 +101,7 @@ export function jewelSetQuoteOf(parts: readonly { kind: JewelKind; title: string
     metalDates.length ? `Metal prices of ${metalDates.join(', ')}.` : null,
   ]
     .filter(Boolean)
-    .join('\n')
-    .slice(0, 500);
+    .join('\n');
   return { lines, notPriced, totalCentavos, metalDates, note };
 }
 

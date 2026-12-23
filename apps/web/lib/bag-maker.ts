@@ -321,7 +321,7 @@ export function bagQuoteOf(o: BagShopOptions, c: BagConfig): BagQuote {
  */
 export function bagQuotePrefill(q: BagQuote, rows: readonly { label: string; words: string }[]): { offerCentavos: number; note: string; lines: BagQuoteLine[] } {
   const words = rows.map((r) => `${r.label}: ${r.words}`);
-  return { offerCentavos: q.totalCentavos, note: words.join('\n').slice(0, 500), lines: q.lines };
+  return { offerCentavos: q.totalCentavos, note: words.join('\n'), lines: q.lines };
 }
 
 /** A price as the shop list shows it: "Not priced", or its peso amount. */

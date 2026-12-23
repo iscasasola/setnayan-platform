@@ -184,7 +184,8 @@ export function TodayRow({ href, label, line, pill, lineTone, marker, rowIcon, a
     <Link href={href} className={`home-row min-h-11${rowIcon ? ' !grid-cols-[36px_minmax(0,1fr)_auto]' : ''}`} {...(marker ? { 'data-today-row': marker } : {})} {...attrs}>
       {rowIcon ? <RowIcon name={rowIcon} /> : null}
       <span className="min-w-0">
-        <span className="home-t block truncate text-[15px] leading-tight text-ink">{label}</span>
+        {/* 📱 A long job name takes a second line, never "…" (360 px: "Get an alert for every new inqui…", 23 Dec 2026). */}
+        <span className="home-t line-clamp-2 text-[15px] leading-tight text-ink">{label}</span>
         {line ? (
           <span className="block truncate text-[13px] text-[color:var(--m-slate-2)]" style={lineTone ? { color: LINE_TONE[lineTone] } : undefined}>
             {line}

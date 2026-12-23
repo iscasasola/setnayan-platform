@@ -26,6 +26,7 @@
  *
  * Every action here is a stand-in that writes nothing.
  */
+import '@/app/vendor-dashboard/_components/supplier-frame.css';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { CustomersPin, type CustomersDoor, type CustomersQuick } from '@/app/vendor-dashboard/customers/_components/customers-pin';

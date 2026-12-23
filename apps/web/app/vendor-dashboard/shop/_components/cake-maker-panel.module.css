@@ -482,6 +482,10 @@
 .switchRow .st {
   flex: 1;
 }
+/* An explanation, not a summary: it wraps on a phone, never "…" (23 Dec 2026). */
+.switchRow .st small {
+  white-space: normal;
+}
 .problem {
   margin-top: 8px;
   font-size: 13px;

@@ -65,7 +65,7 @@ test('F-W1-67/73 · a tab switch on the picked screen is written so the router k
 test('F-W1-69 · "Send link" sends once per press and says it was sent', () => {
   const stay = code('app/_components/stay-form.tsx');
   assert.match(stay, /if \(inFlight\.current\) return;\s*inFlight\.current = true;/, 'a second press while sending is ignored');
-  assert.match(stay, /finally \{\s*inFlight\.current = false;/);
+  assert.match(stay, /finally \{\s*if \(!leaving\) inFlight\.current = false;/);
   assert.match(stay, /if \(r\.note\) setNote\(r\.note\);/);
   assert.match(stay, /\{sayNote \? stay\.saved : null\}/);
   assert.match(code('app/_actions/stay-registry/supClients.ts'), /note: \(q\) => \(q\.get\('handover'\) === 'sent' \? HANDOVER_SENT : null\)/);

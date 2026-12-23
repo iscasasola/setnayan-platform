@@ -52,7 +52,7 @@ test('2 · a refusal flips it back; a landed save keeps the new state until the 
   assert.match(ROW, /if \(pendingTo !== null && isActive === pendingTo\) \{\s*setPendingTo\(null\);\s*setLanded\(false\);\s*\}/);
   // StayForm calls onRefused on every refusal, including a send that failed.
   assert.match(STAY, /if \(!r\.ok\) \{\s*setError\(r\.error\);\s*onRefused\?\.\(\);/, 'StayForm does not report a refusal');
-  assert.match(STAY, /await save\(door, fd\)\.catch\(\(\) => \(\{ ok: false as const, error: COULD_NOT_SAVE \}\)\)/, 'a failed send is not a refusal');
+  assert.match(STAY, /await save\(door, fd\)\.catch\([\s\S]{0,160}return \{ ok: false as const, error: COULD_NOT_SAVE \};/, 'a failed send is not a refusal');
 });
 
 test('3 · the bundle card flips its own switch at once and back on a refusal', () => {

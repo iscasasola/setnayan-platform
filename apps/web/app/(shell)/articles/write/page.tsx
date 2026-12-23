@@ -5,6 +5,9 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { listSpaces, writerState } from '@/lib/articles.server';
+import { postingWaitWords } from '@/lib/article-posting-limit';
+import { myPostingWait } from '@/lib/article-posting-limit.server';
+import { createClient } from '@/lib/supabase/server';
 import { WriteSheet } from '../_components/write-sheet';
 
 export const metadata: Metadata = {
@@ -18,6 +21,8 @@ export default async function WritePage({ searchParams }: Props) {
   const [writer, spaces, sp] = await Promise.all([writerState(), listSpaces(), searchParams]);
   if (!writer.signedIn) redirect(`/login?next=${encodeURIComponent(`/articles/write${sp.space ? `?space=${sp.space}` : ''}`)}`);
   const { error } = sp;
+  // The daily limit is said before anyone types, not after they press Post.
+  const wait = await myPostingWait(await createClient(), writer.userId);
   // From inside a space, it is already picked (Stage 3, drawing screen 09).
   const picked = spaces.ok && spaces.data.some((s) => s.key === sp.space) ? sp.space! : null;
 
@@ -38,6 +43,7 @@ export default async function WritePage({ searchParams }: Props) {
             space={picked}
             eventLine={writer.shopName ? null : writer.eventLine ?? null}
             proofMarks={writer.shopName ? undefined : writer.proofMarks ?? false}
+            wait={wait ? postingWaitWords(wait) : null}
             error={typeof error === 'string' ? error.slice(0, 200) : null}
           />
         </div>

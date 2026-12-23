@@ -35,6 +35,7 @@ export function StayForm({
   resetOnSaved,
   save,
   sayNote,
+  refusalFirst,
   ref,
   children,
   ...rest
@@ -56,15 +57,19 @@ export function StayForm({
   /** ✅ Say the door's own news line (`StayWords.note`) under the form once a save lands — for a press whose result is
    *  not otherwise visible on the page (walk 13 Nov 2026, F-W1-69: "Send link" sent with no word that it had). */
   sayNote?: boolean;
+  /** Say a refusal ABOVE the form instead of under it — a tall form whose button sits at its top (Articles' Post): under
+   *  the form the line was below the screen. */
+  refusalFirst?: boolean;
   children: ReactNode;
 } & Omit<FormHTMLAttributes<HTMLFormElement>, 'action' | 'onSubmit' | 'children'>) {
   const stay = useStaySubmit(door, onSaved, resetOnSaved, save, onRefused);
   return (
     <>
+      {refusalFirst ? stay.refusal : null}
       <form {...rest} ref={ref} action={action as (fd: FormData) => void} data-stay={door} aria-busy={stay.pending || undefined} onSubmit={stay.onSubmit}>
         {children}
       </form>
-      {stay.refusal}
+      {refusalFirst ? null : stay.refusal}
       {sayNote ? stay.saved : null}
     </>
   );

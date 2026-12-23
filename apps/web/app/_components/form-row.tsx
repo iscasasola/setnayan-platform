@@ -833,7 +833,7 @@ export function TypedRow({
             onClick={open}
           >
             <span data-form-row-words="" className={`line-clamp-4 whitespace-pre-wrap break-words ${words ? 'text-ink' : 'text-ink/45'}`}>
-              {words || empty}
+              {words || placeholder || empty}
             </span>
           </button>
         </div>

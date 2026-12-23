@@ -2,7 +2,8 @@
  * 📰 WHAT A REFUSED POST OR REPLY SAYS (Articles Stage 1, drawing 5 Dec 2026 "Slow down"). The database refuses; this
  * names the refusal in a person's words. One home, so the reply box and Write a post never say it two ways.
  *
- *   articles_slow_down          — a post over the owner's limit (platform_settings.articles_*): one line, no number.
+ *   articles_slow_down          — a post over the owner's limit (platform_settings.articles_*): one line, no number
+ *                                 (Write a post says when the next one can go out: lib/article-posting-limit.ts).
  *   articles_limit_not_set      — the owner has not set the limits yet: posting fails closed, and says so plainly.
  *   article_shop_speaks_as_shop — a shop account tried to post as Anonymous (the screen never offers it).
  *   articles_wait_for_a_reply   — a second comment on one post before anyone answered the first (owner 6 Dec 2026).
@@ -21,7 +22,8 @@ export const COMMENT_WAITS: ArticleRefusal = {
 const REFUSALS: Record<string, ArticleRefusal> = {
   articles_slow_down: {
     lead: 'Slow down a little.',
-    rest: 'You’re posting quickly. Wait a moment, then send again. Your words are kept.',
+    // Said only when the real time could not be read (lib/article-posting-limit.ts says the time).
+    rest: 'You’ve posted as many times as you can for now. Try again later. Your words are kept.',
   },
   articles_limit_not_set: {
     lead: 'Posting is paused for now.',

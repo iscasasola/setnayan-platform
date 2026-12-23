@@ -865,7 +865,8 @@ export type ArticleAnonymousListed =
 
 export type ArticlesBy = {
   head:
-    | { kind: 'person'; name: string | null; isMe: boolean }
+    /** `shopName`: on your own page only, the shop you post as (a supplier account always posts as its shop). */
+    | { kind: 'person'; name: string | null; isMe: boolean; shopName?: string | null }
     | { kind: 'shop'; name: string; slug: string; city: string | null };
   posts: ArticleCard[];
   replies: ArticleReplyListed[];
@@ -929,6 +930,16 @@ export async function articlesBy(
     if (!data) return { ok: true, data: null };
     uid = data.user_id as string;
     head = { kind: 'person', name: (data.posting_name as string | null) ?? null, isMe: uid === viewer };
+    if (who.kind === 'me') {
+      // A supplier account always posts as its shop, so its own page is about the shop's words, not a posting name.
+      const shop = await supabase.rpc('article_shop_of', { p_user_id: uid });
+      const shopRow = shop.data ? await admin.from('vendor_profiles').select('business_name').eq('vendor_profile_id', shop.data as string).maybeSingle() : null;
+      if (shop.error || shopRow?.error) {
+        logQueryError('articles.articlesBy (your shop)', shop.error ?? shopRow?.error);
+        return { ok: false };
+      }
+      if (shop.data) head.shopName = (shopRow?.data?.business_name as string | undefined) ?? 'Your shop';
+    }
   }
   const isMe = head.kind === 'person' && head.isMe;
 
@@ -950,6 +961,11 @@ export async function articlesBy(
   if (shopId) {
     posts = posts.eq('posted_as_vendor_id', shopId);
     replies = replies.eq('posted_as_vendor_id', shopId);
+  } else if (who.kind === 'me') {
+    // YOUR posts, the ones that went out as your shop included: without them a shop that had just posted read "No posts
+    // under this name yet" here (supplier walk 4, 23 Dec 2026). Only you are served this page.
+    posts = posts.eq('user_id', uid!);
+    replies = replies.eq('user_id', uid!);
   } else {
     posts = posts.eq('user_id', uid!).is('posted_as_vendor_id', null);
     replies = replies.eq('user_id', uid!).is('posted_as_vendor_id', null);
@@ -1033,7 +1049,8 @@ export async function articlesBy(
         votedByMe: mine.has(r.chapter_id),
       })),
       replies: listedReplies,
-      anonymous,
+      // A shop cannot post as Anonymous, so it has no such list (unless it wrote some before it was a shop).
+      anonymous: head.kind === 'person' && head.shopName && !anonymous?.length ? null : anonymous,
       emailMeToo: isMe ? Boolean(optin.data) : null,
       signedIn: viewer !== null,
     },

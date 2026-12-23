@@ -14,6 +14,7 @@ import { HeldNote } from '../_components/held-note';
 import { HelpfulButton } from '../_components/helpful-button';
 import { ShareButton } from '../_components/share-button';
 import { PollCard } from '../_components/poll-card';
+import { OwnPost } from '../_components/own-post';
 import { LinkPickMenu } from '@/app/_components/link-pick-menu';
 import { THREAD_SORTS, type ThreadSort } from '@/lib/article-thread';
 import { formatCount } from '@/lib/format-number';
@@ -147,6 +148,7 @@ export function ArticleView({ res, writer }: { res: ArticleRead<Article>; writer
             )}
           </div>
         )}
+        {a.viewerIsAuthor && !a.isJournal ? <OwnPost chapterId={a.chapterId} title={a.title} body={a.body} hasReplies={shownCount > 0} /> : null}
         <p className="mt-3 text-sn-sm text-ink/70">{PUBLIC_POSTS_ARE_FINDABLE}</p>
       </article>
 

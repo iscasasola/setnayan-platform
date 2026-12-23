@@ -40,7 +40,9 @@ export function ArticlesPersonView({
   const head = by?.head ?? null;
   const isMe = head?.kind === 'person' && head.isMe;
   const shown: PersonList = list === 'anonymous' && !by?.anonymous ? 'posts' : list;
-  const name = head ? (head.kind === 'shop' ? head.name : head.name ?? 'You') : '';
+  // Your own page when you post as a shop: the shop's name, not a posting name you never use.
+  const myShop = head?.kind === 'person' && head.isMe ? head.shopName ?? null : null;
+  const name = head ? (head.kind === 'shop' ? head.name : myShop ?? head.name ?? 'You') : '';
 
   return (
     <main className="mx-auto w-full max-w-2xl px-4 pb-24 pt-4 sm:px-6">
@@ -88,6 +90,8 @@ export function ArticlesPersonView({
                 <p className="mt-1 text-sn-lg">
                   {!isMe
                     ? 'A posting name on Articles'
+                    : myShop
+                      ? 'You post and reply as your shop.'
                     : head.name
                       ? 'Your posting name. It shows only when you choose it.'
                       : 'You have no posting name yet. You pick one when you post under a name.'}
@@ -98,6 +102,8 @@ export function ArticlesPersonView({
           <p className="mt-3 text-sn-base text-ink/70">
             {head.kind === 'shop'
               ? 'A shop always posts as the shop.'
+              : myShop
+                ? 'What you posted and replied as the shop. Open a post to edit or delete it.'
               : 'Only what was posted under this name shows here. Anonymous posts and replies never do. No real name, no photo, no events, no totals.'}
           </p>
 
@@ -171,7 +177,7 @@ export function ArticlesPersonView({
             </ul>
           ) : (
             <div className="sn-frame mt-4">
-              <EmptyState Icon={Newspaper} title="No posts under this name yet" blurb="Posts written under this name show here." readPermitted />
+              <EmptyState Icon={Newspaper} title={myShop ? 'No posts yet' : 'No posts under this name yet'} blurb={myShop ? 'Posts you write as your shop show here.' : 'Posts written under this name show here.'} readPermitted />
             </div>
           )}
 

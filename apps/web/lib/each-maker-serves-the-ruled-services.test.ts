@@ -1,7 +1,7 @@
 /**
  * 🧵 WHICH SUPPLIER SERVICES EACH MAKER IS FOR — owner 2026-12-01, specs DECISION_LOG (approved: "yes apply them
- * accordingly"). Cake and Gown are live, so their lists are their gates; Shoe, Bag, Stylist, Bouquet and Jewellery are
- * recorded for when each is built.
+ * accordingly"). Cake and Gown keep their own lists; Shoe, Bag, Bouquet and Jewellery read `PLANNED_MAKER_SERVICES`. All six
+ * are on sale. There is no Stylist Maker and no hair-and-makeup maker (owner 23 Dec 2026, below).
  *
  * What this holds, per live kind, end to end:
  *   · the Toolkit suggests the maker to a shop that offers the service, and a card of that service serves it;
@@ -9,8 +9,7 @@
  *     with its one price as the first line, then the priced picks (`cakeQuoteLines`);
  *   · GOWN: the Make a quote pre-fill (`gownQuotePrefill`) is built from the design alone, never the card's service, so
  *     every gown kind the gate lets in gets the same pre-fill. Held here by reading the quote path for a kind gate.
- * And: no rental is on the gown list; the planned makers' services are real taxonomy keys (or the new bag service);
- * no unbuilt maker shows in Admin › Studio › Makers.
+ * And: no rental is on the gown list; the listed services are real taxonomy keys (or the new bag service).
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -101,12 +100,11 @@ test('👗 every gown service: suggested and served; the quote pre-fill reads no
   assert.match(read('app/_components/gown-maker/gown-actions.ts'), /quote: isShop \? gownQuotePrefill\(/);
 });
 
-test('the planned makers carry the ruled services, and none of them shows in Admin › Studio › Makers', () => {
+test('the four makers read from the ruled list carry the ruled services, each with its own row in the app', () => {
   assert.deepEqual(PLANNED_MAKER_SERVICES.shoe, ['custom_made_shoes']);
   assert.deepEqual(PLANNED_MAKER_SERVICES.bag, ['bridal_bags_clutches']);
   // + headpiece and tiara: owner 2026-12-01, "include headpiece and tiara too" (via the controller).
   assert.deepEqual(PLANNED_MAKER_SERVICES.jewellery, ['engagement_ring', 'wedding_ring', 'bridal_jewellery', 'bridal_headpiece', 'flower_girl_tiara']);
-  assert.equal(PLANNED_MAKER_SERVICES.stylist.length, 10);
   assert.equal(PLANNED_MAKER_SERVICES.bouquet.length, 4);
   for (const no of ['wedding_veil', 'wedding_garter', 'sponsor_corsage']) {
     assert.ok(!PLANNED_MAKER_SERVICES.jewellery.includes(no), `${no} is not on the Jewellery Maker`);
@@ -116,16 +114,22 @@ test('the planned makers carry the ruled services, and none of them shows in Adm
   for (const k of Object.values(PLANNED_MAKER_SERVICES).flat()) {
     assert.ok(TAXONOMY_MAP[k] || sql.includes(`'${k}'`), `${k} is not a service anywhere`);
   }
-  // Admin › Studio › Makers draws one row per MAKERS entry: no row for a maker that is not built.
-  for (const k of ['stylist']) {
-    assert.ok(!MAKERS.some((m) => (m.key as string) === k), `${k} has a row in MAKERS and would show in Admin › Studio`);
-  }
   // 💐 The Bouquet Maker is built (owner 22 Dec 2026, "keep building the next versions of the makers"; specs
   // BOUQUET_MAKER_PLAN_2026-12-22) and ON SALE since B3 (owner 23 Dec 2026, "Put Bouquet on sale"): its row is the app's
   // own and names its Toolkit tool. Its four services stay listed here — `BOUQUET_KINDS` reads them (as the Ring does).
   assert.ok(MAKERS.some((m) => m.key === 'bouquet' && m.built === 'app' && m.tool === 'bouquet_tool'), 'the Bouquet Maker row is in the app and on sale');
   // 👜 The Bag Maker is built (owner 21 Dec 2026, "make ring maker and other makers live"): its row is the app's own.
   assert.ok(MAKERS.some((m) => m.key === 'bag' && m.built === 'app' && m.tool === 'bag_tool'), 'the Bag Maker row is built in the app');
+});
+
+// ⛔ Owner, 23 Dec 2026, on the Stylist Maker: "i don't think this is a feasible maker for us" · "each stylist has a unique
+// approach of designing"; and on hair and makeup: "we do not need HMUA maker". Neither is planned, built or sold.
+test('⛔ no Stylist Maker and no hair-and-makeup maker: not planned, not in the Toolkit', () => {
+  assert.deepEqual(Object.keys(PLANNED_MAKER_SERVICES).sort(), ['bag', 'bouquet', 'jewellery', 'shoe']);
+  assert.deepEqual(MAKERS.map((m) => m.key), ['cake', 'gown', 'shoe', 'jewellery', 'bag', 'bouquet'], 'the six makers are the whole set');
+  const named = /(styl(e|ist|ing)|hair|make-?up|hmua)[\s_-]*(and[\s_-]*make-?up[\s_-]*)?(maker|tool)/i;
+  for (const m of MAKERS) assert.doesNotMatch(`${m.title} ${m.toolkitTitle ?? ''} ${m.tool ?? ''}`, named);
+  for (const t of SPECIALIZED_TOOLS) assert.doesNotMatch(`${t.key} ${t.title}`, named, `${t.key} promises a maker the owner ruled out`);
 });
 
 // 💍 Owner, 21 Dec 2026: "make ring maker and other makers live". The Ring (Jewellery) Maker is in the app now; its

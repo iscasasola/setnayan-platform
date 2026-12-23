@@ -1,12 +1,12 @@
 /**
- * 🛡 EVERY MAKER KEEPS THE DESIGN IN PROGRESS ON THIS DEVICE UNTIL SEND — ONE HELPER, ALL FIVE MAKERS.
+ * 🛡 EVERY MAKER KEEPS THE DESIGN IN PROGRESS ON THIS DEVICE UNTIL SEND — ONE HELPER, ALL SIX MAKERS.
  *
  * Owner, 22 Dec 2026: "keep building the next versions of the makers" — the maker walkthrough's leftovers: closing a
  * designer before Send lost the design. Now (lib/maker-design-draft.ts + app/_components/maker-design-draft.tsx):
  *
  *   1. A draft lives in this browser's localStorage only (no table), keyed by maker + chat thread + where the design
  *      started (fresh, or the sent design / shared look it was opened from). Kept 30 days; refused storage = no draft.
- *   2. Each of the five makers (Cake, Gown, Shoe, Jewellery, Bag) reads it through the ONE hook, checks it with its own
+ *   2. Each of the six makers (Cake, Gown, Shoe, Jewellery, Bag, Bouquet) reads it through the ONE hook, checks it with its own
  *      server check against the shop's offer, opens on it with "Picked up where you left off · Start fresh", keeps every
  *      change, and forgets it on Send. Previews and labs keep nothing.
  */
@@ -85,15 +85,17 @@ test('1 · the hook: the opening design is never kept on its own, and Send forge
   assert.doesNotMatch(src('lib/maker-design-draft.ts'), /supabase|\.from\(/, 'no table: this device only');
 });
 
+// 💐 Owner, 23 Dec 2026: "Put Bouquet on sale" — the sixth maker is held to the same rule.
 const MAKERS = [
   { maker: 'cake', file: 'app/_components/cake-maker/cake-designer.tsx', check: /sanitizeCakeConfig\(/, off: /off: preview \|\| seed != null/ },
   { maker: 'bag', file: 'app/_components/bag-maker/bag-designer.tsx', check: /sanitizeBagConfig\(raw, data\.offer\)/, off: /off: preview \|\| seed != null/ },
+  { maker: 'bouquet', file: 'app/_components/bouquet-maker/bouquet-designer.tsx', check: /bouquetDraftOf\(raw, read\.data\.offer\)[\s\S]*sanitizeBouquetConfig\(raw, offer\)/, off: /off: preview \|\| seed != null/ },
   { maker: 'shoe', file: 'app/_components/shoe-maker/shoe-chat-maker.tsx', check: /sanitizeShoeConfig\(raw\)/, off: /off: seed != null/ },
   { maker: 'gown', file: 'app/_components/gown-maker/gown-chat-maker.tsx', check: /sanitizeGownConfig\(r\.config, offer\)/, off: /off: seed != null/ },
   { maker: 'jewellery', file: 'app/_components/ring-maker/ring-plus.tsx', check: /sanitizeJewelConfig\(raw, offer\)[\s\S]*sanitizeRingConfig\(raw, offer\)/, off: null },
 ] as const;
 
-test('2 · all five makers use the one hook, check the draft, show the line, keep changes and forget on Send', () => {
+test('2 · all six makers use the one hook, check the draft, show the line, keep changes and forget on Send', () => {
   for (const m of MAKERS) {
     const s = src(m.file);
     assert.match(s, new RegExp(`useMakerDraft<[^>]+>\\(\\{ maker: '${m.maker}', threadId, start`), `${m.maker}: the one hook`);
@@ -109,6 +111,7 @@ test('2 · all five makers use the one hook, check the draft, show the line, kee
   // Every designer reports its changes.
   assert.match(src('app/_components/cake-maker/cake-designer.tsx'), /onDraft\?\.\(\{ config, cardId \}\);/);
   assert.match(src('app/_components/bag-maker/bag-designer.tsx'), /onDraft\?\.\(config\);/);
+  assert.match(src('app/_components/bouquet-maker/bouquet-designer.tsx'), /onDraft\?\.\(config\);/);
   assert.match(src('app/_components/shoe-maker/shoe-designer.tsx'), /onDraft\?\.\(config\);/);
   assert.match(src('app/_components/shoe-maker/shoe-designer.tsx'), /<Designer key=\{props\.round \?\? 0\}/);
   const ring = src('app/_components/ring-maker/ring-designer.tsx');

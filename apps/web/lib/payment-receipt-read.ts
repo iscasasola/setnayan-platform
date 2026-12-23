@@ -593,7 +593,12 @@ export const RECEIPT_DATE_MAX_AGE_DAYS = 60;
  * keeps today). A date in the FUTURE, or older than
  * `RECEIPT_DATE_MAX_AGE_DAYS`, is a misread (an expiry, a birthday, a 2-digit
  * year) — `paid_at` is printed on the payer's receipt page and history, so a
- * wrong one is worse than today's. One day of slack covers Manila vs UTC.
+ * wrong one is worse than today's.
+ *
+ * 🗓 OWNER 23 Dec 2026, "yes to all": NO future slack. The window is measured
+ * from Manila's day, so the one day of slack that covered Manila vs UTC is
+ * gone: a receipt dated after today's Manila day is flagged (NULL). The
+ * 60-day age is unchanged.
  */
 export function receiptPaidOnToLog(
   seenPaidOn: string | null | undefined,
@@ -604,9 +609,10 @@ export function receiptPaidOnToLog(
   if (!Number.isFinite(t)) return null;
   const day = 86_400_000;
   // 🗓 The window is measured from MANILA's day (20 Dec 2026): the UTC day is
-  // still yesterday until 8 a.m. here. The slack and the age are unchanged.
+  // still yesterday until 8 a.m. here. No future slack (owner 23 Dec 2026):
+  // a day after today's Manila day is a misread.
   const today = Date.parse(`${manilaTodayISO(now)}T00:00:00Z`);
-  if (t > today + day) return null;
+  if (t > today) return null;
   if (t < today - RECEIPT_DATE_MAX_AGE_DAYS * day) return null;
   return seenPaidOn;
 }

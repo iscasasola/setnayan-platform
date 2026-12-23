@@ -129,7 +129,9 @@ test('the pay action and the checkout drawer both gate the read through readRefe
 test('a receipt date in the future or older than the window is not stored as paid_at', () => {
   const now = new Date('2026-11-18T03:00:00Z');
   assert.equal(receiptPaidOnToLog('2026-11-17', now), '2026-11-17');
-  assert.equal(receiptPaidOnToLog('2026-11-19', now), '2026-11-19'); // Manila is ahead of UTC
+  assert.equal(receiptPaidOnToLog('2026-11-18', now), '2026-11-18'); // today, on Manila's day
+  // No future slack (owner 23 Dec 2026, "yes to all"): tomorrow's date is flagged.
+  assert.equal(receiptPaidOnToLog('2026-11-19', now), null);
   assert.equal(receiptPaidOnToLog('2026-11-21', now), null);
   assert.equal(receiptPaidOnToLog('2099-01-01', now), null);
   assert.equal(receiptPaidOnToLog('2026-01-01', now), null);

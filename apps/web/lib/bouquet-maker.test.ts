@@ -147,7 +147,7 @@ test('3 · the quote reads only the florist’s list: unpriced parts are named, 
   assert.ok(noCount.notPriced.includes('Rose · stems not counted'));
   const prefill = bouquetQuotePrefill(q, bouquetDesignRows(design, { rose: 9 }));
   assert.equal(prefill.offerCentavos, q.totalCentavos);
-  assert.match(prefill.note, /^Not priced on your list: /);
+  assert.doesNotMatch(prefill.note, /not priced/i, 'the bride reads the note');
   assert.match(prefill.note, /Copy 1: Bridesmaid · One/);
 });
 
@@ -270,7 +270,7 @@ test('11 · the doors: the ＋ tiles ask the server first, the cards keep the br
   const card = stripComments(read('app/_components/chat/cards/bouquet-design-card.tsx'));
   assert.match(card, /bouquetAction\(\{ op: 'design', threadId, messageId \}\)/, 'the card reads the browser’s copy');
   assert.match(card, /if \(quoting && !bride && quote\)/, 'the bride reaches Make a quote');
-  assert.match(card, /prefill=\{\{ picked: \[\], \.\.\.quote\.prefill \}\}/);
+  assert.match(card, /prefill=\{\{ picked: \[\], \.\.\.quote\.prefill, notPriced: quote\.notPriced \}\}/);
   assert.match(card, /<BouquetMakerFromChat threadId=\{threadId\} start=\{config\}/, 'Change my design does not start from her design');
   assert.doesNotMatch(card, /centavos|₱/, 'the card draws a price itself');
   // The designer sends the design and the counts it showed; her Mood Board colours come first on each flower.

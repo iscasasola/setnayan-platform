@@ -68,7 +68,7 @@ export function MakeQuoteCard({
    * and the design as the note. Every field stays the supplier's to change before Send quote. v6 §03: `lines` are the
    * design's priced picks, one quote line each after the card's own line (the card's line is the offer less them).
    */
-  prefill?: { picked: string[]; offerCentavos: number; note: string; lines?: MakeQuoteExtraLine[]; set?: JewelSetQuoteGroup };
+  prefill?: { picked: string[]; offerCentavos: number; note: string; lines?: MakeQuoteExtraLine[]; set?: JewelSetQuoteGroup; /** Parts of the design with no price on the shop's own list: said to the shop here, never put in the note (the couple reads the note). */ notPriced?: string[] };
 }) {
   const [read, setRead] = useState<Read<MakeQuoteCardOption[]>>(seed ? { at: 'ok', data: seed.cards } : { at: 'loading' });
   const load = useCallback(() => {
@@ -88,7 +88,7 @@ export function MakeQuoteCard({
   if (read.at === 'failed') return shell(<CouldNotLoad what="your service cards" onRetry={load} />);
   return shell(
     read.data.length === 0 ? (
-      <div className="grid gap-3">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
         <EmptyLine line="You have no service card on yet — make the quote in Full quotation." />
         <FullQuotation onClose={onClose} />
       </div>
@@ -105,6 +105,8 @@ export function MakeQuoteCard({
         startNote={prefill?.note ?? ''}
         extras={prefill?.lines ?? []}
         set={prefill?.set ?? null}
+        notPriced={prefill?.notPriced ?? []}
+        fromDesign={!!prefill}
       />
     ),
   );
@@ -179,6 +181,8 @@ function MakeQuoteForm({
   startNote = '',
   extras = [],
   set = null,
+  notPriced = [],
+  fromDesign = false,
 }: {
   cards: MakeQuoteCardOption[];
   threadId: string;
@@ -196,6 +200,9 @@ function MakeQuoteForm({
    * above them, each under its piece. Null for any other quote, which is drawn exactly as before.
    */
   set?: JewelSetQuoteGroup | null;
+  notPriced?: string[];
+  /** Opened from a design card: what is still missing is said from the start (Send quote was greyed with no reason). */
+  fromDesign?: boolean;
 }) {
   const formId = useId();
   const today = manilaTodayIsoFor(Date.now());
@@ -256,7 +263,7 @@ function MakeQuoteForm({
     <form
       id={formId}
       data-make-quote=""
-      className="grid gap-3"
+      className="grid grid-cols-[minmax(0,1fr)] gap-3"
       action={async (fd) => {
         if (refusal) return;
         setSending(true);
@@ -266,7 +273,7 @@ function MakeQuoteForm({
     >
       <input type="hidden" name="thread_id" value={threadId} />
       <input type="hidden" name="payload" value={payload} />
-      <ul role="group" aria-label="Your cards" className="grid gap-1.5" data-make-quote-cards="">
+      <ul role="group" aria-label="Your cards" className="grid grid-cols-[minmax(0,1fr)] gap-1.5" data-make-quote-cards="">
         {cards.map((c) => {
           const on = picked.includes(c.id);
           return (
@@ -318,6 +325,11 @@ function MakeQuoteForm({
               <li className="text-[12px] text-ink/55">Each one is its own line on the quote; your card’s line is the rest of your offer.</li>
             </ul>
           ) : null}
+          {notPriced.length > 0 ? (
+            <p className="text-sn-base text-ink/70" data-make-quote-not-priced="">
+              Not in your offer yet, because your list has no price for: {notPriced.join(', ')}. Only you see this.
+            </p>
+          ) : null}
           {/* Itemise builds the receipt from the cards alone, so with a cake design's lines on the offer it would drop them
               silently (ship review 22 Nov). Those quotes stay as the offer with its own lines. */}
           {chosen.length > 0 && extras.length === 0 && !set ? (
@@ -349,7 +361,7 @@ function MakeQuoteForm({
         data="make-quote-good-until"
       />
       <TypedRow name="Note" value={note} empty="Optional" placeholder="A short message that appears above the quote." long maxLength={500} onType={setNote} onKeep={setNote} data="make-quote-note" />
-      {refusal && (chosen.length > 0 || typed != null) ? <Problem text={refusal} /> : null}
+      {refusal && (fromDesign || chosen.length > 0 || typed != null) ? <Problem text={refusal} /> : null}
       <div className="flex flex-wrap items-center gap-2 border-t border-ink/10 pt-3">
         <span className="mr-auto inline-flex items-center gap-1 text-[13px] text-ink/55">
           The rest is in Full quotation

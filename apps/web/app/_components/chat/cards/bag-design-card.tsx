@@ -88,7 +88,7 @@ export function BagDesignCard({
   const bride = viewer === 'couple';
 
   if (quoting && !bride && quote) {
-    return <MakeQuoteCard threadId={threadId} eventDate={eventDate} onClose={() => setQuoting(false)} prefill={{ picked: [], ...quote.prefill }} />;
+    return <MakeQuoteCard threadId={threadId} eventDate={eventDate} onClose={() => setQuoting(false)} prefill={{ picked: [], ...quote.prefill, notPriced: quote.notPriced }} />;
   }
 
   const title = bride ? W.brideTitle : W.shopTitle;
@@ -106,6 +106,9 @@ export function BagDesignCard({
           <b>{r.words}</b>
         </div>
       ))}
+      {!bride && quote && quote.notPriced.length > 0 ? (
+        <p className={css.lline} data-bag-not-priced="">Not priced on your list: {quote.notPriced.join(', ')}</p>
+      ) : null}
       <p className={css.lline}>{bride ? W.brideAsk : W.shopAsk}</p>
       {bride ? (
         <div className={css.ra}>

@@ -315,11 +315,13 @@ export function bagQuoteOf(o: BagShopOptions, c: BagConfig): BagQuote {
   return { lines, notPriced, totalCentavos: lines.reduce((a, l) => a + l.centavos, 0), bags };
 }
 
-/** What Make a quote opens with: the total as the offer, the priced lines, and the design (and what is not priced) as the note. */
+/**
+ * What Make a quote opens with: the total as the offer, the priced lines, and the design as the note. The couple reads
+ * the note, so what the shop has not priced is never in it (`notPriced`, said on the shop's own form).
+ */
 export function bagQuotePrefill(q: BagQuote, rows: readonly { label: string; words: string }[]): { offerCentavos: number; note: string; lines: BagQuoteLine[] } {
   const words = rows.map((r) => `${r.label}: ${r.words}`);
-  const head = q.notPriced.length ? [`Not priced on your list: ${q.notPriced.join(' · ')}`] : [];
-  return { offerCentavos: q.totalCentavos, note: [...head, ...words].join('\n').slice(0, 500), lines: q.lines };
+  return { offerCentavos: q.totalCentavos, note: words.join('\n').slice(0, 500), lines: q.lines };
 }
 
 /** A price as the shop list shows it: "Not priced", or its peso amount. */

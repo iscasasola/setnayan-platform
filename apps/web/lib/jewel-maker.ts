@@ -182,7 +182,7 @@ function headpieceQuoteOf(o: RingShopOptions, c: HeadpieceConfig): JewelQuote {
     ...(c.notes ? [`Notes: ${c.notes}`] : []),
   ];
   const totalCentavos = lines.reduce((a, x) => a + x.centavos, 0);
-  const note = [jewelTitle(c), ...jewelRows(c).map((r) => `${r.label}: ${r.words}`), dates.length ? `Metal prices of ${dates.join(', ')}.` : null, notPriced.length ? `Not priced: ${notPriced.join('; ')}.` : null]
+  const note = [jewelTitle(c), ...jewelRows(c).map((r) => `${r.label}: ${r.words}`), dates.length ? `Metal prices of ${dates.join(', ')}.` : null]
     .filter(Boolean)
     .join('\n')
     .slice(0, 500);
@@ -250,7 +250,7 @@ function necklaceQuoteOf(o: RingShopOptions, c: NecklaceConfig): JewelQuote {
   facts.push(`Metal about ${grams.toFixed(1)} g est. (chain ${chainG.toFixed(1)} g${c.pendant ? `, pendant ${pendG.toFixed(1)} g` : ''}; from its own sizes and the metal)`);
   if (c.notes) facts.push(`Notes: ${c.notes}`);
   const totalCentavos = lines.reduce((a, l) => a + l.centavos, 0);
-  const note = [jewelTitle(c), ...jewelRows(c).map((r) => `${r.label}: ${r.words}`), dates.length ? `Metal prices of ${dates.join(', ')}.` : null, notPriced.length ? `Not priced: ${notPriced.join('; ')}.` : null]
+  const note = [jewelTitle(c), ...jewelRows(c).map((r) => `${r.label}: ${r.words}`), dates.length ? `Metal prices of ${dates.join(', ')}.` : null]
     .filter(Boolean)
     .join('\n')
     .slice(0, 500);
@@ -320,7 +320,7 @@ function earringQuoteOf(o: RingShopOptions, c: EarringConfig): JewelQuote {
     ...(c.notes ? [`Notes: ${c.notes}`] : []),
   ];
   const totalCentavos = lines.reduce((a, l) => a + l.centavos, 0);
-  const note = [jewelTitle(c), ...jewelRows(c).map((r) => `${r.label}: ${r.words}`), dates.length ? `Metal prices of ${dates.join(', ')}.` : null, notPriced.length ? `Not priced: ${notPriced.join('; ')}.` : null]
+  const note = [jewelTitle(c), ...jewelRows(c).map((r) => `${r.label}: ${r.words}`), dates.length ? `Metal prices of ${dates.join(', ')}.` : null]
     .filter(Boolean)
     .join('\n')
     .slice(0, 500);

@@ -2,9 +2,10 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { Archive, ArchiveRestore, Ban, CalendarDays, ClipboardList, Flag, FolderOpen, MoreVertical, Receipt, RotateCcw, TriangleAlert, UserRound, Wallet, X, type LucideIcon } from 'lucide-react';
+import { Archive, ArchiveRestore, Ban, CalendarDays, ClipboardList, Flag, FolderOpen, LogOut, MoreVertical, Receipt, RotateCcw, TriangleAlert, UserRound, Wallet, X, type LucideIcon } from 'lucide-react';
 import { archiveThread, blockUser, reportUser, unarchiveThread, unblockUser } from '@/lib/chat-actions';
 import { StayForm } from '@/app/_components/stay-form';
+import { LeaveChatDialog } from '@/app/_components/chat/leave-chat-dialogs';
 import { useOneOpen } from '@/lib/one-open';
 import { useBackCloses } from '@/lib/use-back-closes';
 import { actionButtonClass } from '@/components/action-button';
@@ -46,10 +47,17 @@ export type ChatMenuIcon = keyof typeof CHAT_MENU_ICONS;
 export function ChatThreadMenu({
   threadId,
   returnTo,
-  blockedByMe,
+  blockedByMe = false,
   links = [],
   archive = null,
+  group = null,
 }: {
+  /**
+   * 👥 AN EVENT GROUP CHAT (owner 2026-12-08, Phase 8 layouts question 3): Report this conversation, and Leave this chat
+   * for whoever may leave (hosts — the same `leave` their own face in the strip runs). No Block: that is one person to
+   * one person.
+   */
+  group?: { leave: ((note: string | null) => Promise<void>) | null } | null;
   /**
    * ARCHIVE — the supplier's chat (owner 2026-10-28: Customers' list IS the messages, so archive moved from the
    * retired Messages fold's rows into the chat it archives). The shipped `archiveThread` / `unarchiveThread`; it comes
@@ -58,7 +66,7 @@ export function ChatThreadMenu({
   archive?: { archived: boolean; returnTo: string } | null;
   threadId: string;
   returnTo: string;
-  blockedByMe: boolean;
+  blockedByMe?: boolean;
   /**
    * Destinations that leave the conversation, listed above Report / Block.
    * One Chat Box (2026-09-18): the header keeps one control, ⋮, and anything
@@ -69,11 +77,16 @@ export function ChatThreadMenu({
 }) {
   const [open, setOpen] = useState(false);
   const [showReport, setShowReport] = useState(false);
+  const [reported, setReported] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const [leaveRefused, setLeaveRefused] = useState(false);
   useOneOpen(open, setOpen); // one open at a time — lib/one-open.ts
 
   const close = () => {
     setOpen(false);
     setShowReport(false);
+    setReported(false);
+    setLeaveRefused(false);
   };
   // 🔙 The phone's Back closes the menu, not the chat (`useBackCloses`, stacked over a sheet the chat may sit in).
   useBackCloses(open, close, { over: true });
@@ -83,8 +96,8 @@ export function ChatThreadMenu({
       <button
         type="button"
         onClick={() => {
-          setOpen((v) => !v);
-          setShowReport(false);
+          if (open) close();
+          else setOpen(true);
         }}
         aria-haspopup="menu"
         aria-expanded={open}
@@ -109,7 +122,11 @@ export function ChatThreadMenu({
             role="menu"
             className="absolute right-0 z-50 mt-2 w-64 overflow-hidden rounded-xl border border-[color:var(--m-line)] bg-cream p-1 shadow-lg"
           >
-            {!showReport ? (
+            {reported ? (
+              <p role="status" className="px-3 py-2.5 text-sm text-ink" data-chat-reported="">
+                Report sent. Our team reviews every report.
+              </p>
+            ) : !showReport ? (
               <>
                 {links.map((l) => {
                   const Icon = CHAT_MENU_ICONS[l.icon];
@@ -162,6 +179,27 @@ export function ChatThreadMenu({
                   <Flag aria-hidden className="h-4 w-4 text-[color:var(--m-slate-2)]" strokeWidth={2} />
                   Report this conversation
                 </button>
+                {group?.leave ? (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      close();
+                      setLeaving(true);
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm text-mulberry hover:bg-mulberry/5"
+                    data-chat-menu-leave=""
+                  >
+                    <LogOut aria-hidden className="h-4 w-4" strokeWidth={2} />
+                    Leave this chat
+                  </button>
+                ) : null}
+                {leaveRefused ? (
+                  <p role="alert" className="px-3 py-2 text-sm text-terracotta">
+                    You did not leave the chat just now. Try again.
+                  </p>
+                ) : null}
+                {group ? null : (
                 <StayForm
                   door={blockedByMe ? 'pubChat.unblockUser' : 'pubChat.blockUser'}
                   action={blockedByMe ? unblockUser : blockUser}
@@ -187,9 +225,10 @@ export function ChatThreadMenu({
                     )}
                   </button>
                 </StayForm>
+                )}
               </>
             ) : (
-              <StayForm door="pubChat.reportUser" action={reportUser} onSaved={close} className="space-y-2 p-2">
+              <StayForm door="pubChat.reportUser" action={reportUser} onSaved={() => setReported(true)} className="space-y-2 p-2">
                 <input type="hidden" name="thread_id" value={threadId} />
                 <input type="hidden" name="return_to" value={returnTo} />
                 <div className="flex items-center justify-between">
@@ -227,7 +266,8 @@ export function ChatThreadMenu({
                   name="details"
                   rows={2}
                   maxLength={1000}
-                  placeholder="Add details (optional)"
+                  // Setnayan's team cannot read a chat's messages, and a group is many people: ask for the who.
+                  placeholder={group ? 'Who, and what happened (optional)' : 'Add details (optional)'}
                   className="w-full rounded-xl border border-[color:var(--m-line)] bg-white px-2.5 py-1.5 text-sm text-ink placeholder:text-[color:var(--m-slate-3)] focus:border-mulberry focus:outline-none dark:bg-raised"
                 />
                 {/* The button piece (rule 3) — outlined; the chat's Send stays the screen's one filled button. */}
@@ -242,6 +282,22 @@ export function ChatThreadMenu({
             )}
           </div>
         </>
+      ) : null}
+      {group?.leave ? (
+        <LeaveChatDialog
+          open={leaving}
+          onCancel={() => setLeaving(false)}
+          onLeave={async (note) => {
+            setLeaving(false);
+            try {
+              await group.leave?.(note);
+            } catch {
+              // A refused leave is said, as on the strip: you are still in the chat.
+              setLeaveRefused(true);
+              setOpen(true);
+            }
+          }}
+        />
       ) : null}
     </div>
   );

@@ -48,7 +48,8 @@ type ReportRow = {
     | 'user_profile'
     | 'chapter'
     | 'vendor'
-    | 'chapter_reply';
+    | 'chapter_reply'
+    | 'group_chat';
   target_id: string;
   reason: string;
   details: string | null;
@@ -107,6 +108,7 @@ const TARGET_PHRASE: Record<ReportRow['target_type'], string> = {
   chapter: 'an article',
   vendor: 'a supplier’s shop',
   chapter_reply: 'a reply under an article',
+  group_chat: 'a group chat',
 };
 const TARGET_SHORT: Record<ReportRow['target_type'], string> = {
   photo: 'photo',
@@ -118,6 +120,7 @@ const TARGET_SHORT: Record<ReportRow['target_type'], string> = {
   chapter: 'article',
   vendor: 'shop',
   chapter_reply: 'reply',
+  group_chat: 'group chat',
 };
 
 const STATUS_FILTERS: { value: StatusFilter; label: string }[] = [
@@ -405,6 +408,34 @@ export default async function AdminUserReportsPage({
     };
   };
 
+  /*
+    👥 GROUP CHAT REPORTS: the group's name and its event, never its messages (`lint:chat-guard` — staff do not read
+    chats). The report itself names no event, because an event's hosts could then read who reported them.
+  */
+  const groupTargetIds = Array.from(
+    new Set(rows.filter((r) => r.target_type === 'group_chat').map((r) => r.target_id)),
+  );
+  const { data: groupData, error: groupLookupError } = groupTargetIds.length
+    ? await admin
+        .from('chat_threads')
+        .select('thread_id, group_name, events ( display_name )')
+        .eq('kind', 'group')
+        .in('thread_id', groupTargetIds)
+    : { data: [] as unknown[], error: null };
+  if (groupLookupError) logQueryError('AdminUserReportsPage (group chats lookup)', groupLookupError);
+  const groupMeta = new Map<string, { name: string; event: string }>();
+  for (const g of (groupData ?? []) as {
+    thread_id: string;
+    group_name: string | null;
+    events: { display_name: string | null } | { display_name: string | null }[] | null;
+  }[]) {
+    const event = Array.isArray(g.events) ? g.events[0] : g.events;
+    groupMeta.set(g.thread_id, {
+      name: g.group_name ?? 'Group chat',
+      event: (event?.display_name ?? '').trim() || 'Untitled event',
+    });
+  }
+
   const thumbEntries = await Promise.all(
     [...captureMeta.keys()].map(async (id) => {
       const ref = captureMeta.get(id)?.ref ?? null;
@@ -427,7 +458,7 @@ export default async function AdminUserReportsPage({
         <div>
           <InfoTip label="What this page does" align="start" labelClassName="text-[13px] font-semibold text-ink/70">
             Reports filed against guest Memories content (Papic), Setnayan AI
-          output (Play GenAI policy), and public pages (an invitation page,
+          output (Play GenAI policy), group chats, and public pages (an invitation page,
           a profile, or a creator chapter). Hide the photo, block the uploader
           for that event, escalate for owner/legal review, or dismiss. The
           latest 200 matching the filter, newest first.
@@ -577,6 +608,22 @@ export default async function AdminUserReportsPage({
                         ) : (
                           <span className="text-ink/50">
                             {replyLookupError ? 'Couldn’t look up this reply' : 'Reply no longer exists'}
+                          </span>
+                        )}
+                      </p>
+                    );
+                  })()}
+                  {r.target_type === 'group_chat' && (() => {
+                    const g = groupMeta.get(r.target_id);
+                    return (
+                      <p className="text-xs text-ink/65">
+                        {g ? (
+                          <>
+                            <span className="font-medium">“{g.name}”</span> · {g.event}
+                          </>
+                        ) : (
+                          <span className="text-ink/50">
+                            {groupLookupError ? 'Couldn’t look up this group' : 'Group no longer exists'}
                           </span>
                         )}
                       </p>

@@ -97,7 +97,7 @@ export function AddFromPhoneSheet({
   const [phase, setPhase] = useState<Phase>('loading');
   const [items, setItems] = useState<Item[]>([]);
   const [trimming, setTrimming] = useState<string | null>(null);
-  const [sent, setSent] = useState({ done: 0, of: 0, failed: 0 });
+  const [sent, setSent] = useState({ done: 0, of: 0, photos: 0, clips: 0 });
   const inputRef = useRef<HTMLInputElement>(null);
 
   // Read the couple's settings each time the sheet opens — a stale "on" is a door that will refuse.
@@ -128,7 +128,7 @@ export function AddFromPhoneSheet({
       return [];
     });
     setTrimming(null);
-    setSent({ done: 0, of: 0, failed: 0 });
+    setSent({ done: 0, of: 0, photos: 0, clips: 0 });
   }, []);
 
   const close = useCallback(() => {
@@ -192,8 +192,10 @@ export function AddFromPhoneSheet({
     // Out of Credits is said BEFORE anything is sent — nothing is half-added (ruling 1, 14 Nov).
     if (creditsLeft !== null && cost > creditsLeft) return setPhase('out');
     setPhase('sending');
-    setSent({ done: 0, of: going.length, failed: 0 });
-    let failed = 0;
+    setSent({ done: 0, of: going.length, photos: 0, clips: 0 });
+    // What was left behind, by kind: a photo is never "cut", so it is never told it could not be.
+    let photos = 0;
+    let clips = 0;
     for (const it of going) {
       try {
         const id = newClientCaptureId();
@@ -227,9 +229,10 @@ export function AddFromPhoneSheet({
           onAdded?.({ id, url: URL.createObjectURL(probe.poster), media: 'clip', durationMs, note });
         }
       } catch {
-        failed += 1;
+        if (it.kind === 'photo') photos += 1;
+        else clips += 1;
       }
-      setSent((s) => ({ ...s, done: s.done + 1, failed }));
+      setSent((s) => ({ ...s, done: s.done + 1, photos, clips }));
     }
     setPhase('done');
   }, [going, creditsLeft, cost, config?.held, hosts, eventId, uploadOwner, mark, onAdded]);
@@ -385,14 +388,19 @@ export function AddFromPhoneSheet({
       </p>
     );
   } else if (phase === 'done') {
-    const ok = sent.of - sent.failed;
+    const ok = sent.of - sent.photos - sent.clips;
     body = (
       <div className="space-y-2 py-4" role="status" data-phone-upload-done="">
-        <p className="text-[15px] font-semibold text-ink">{formatCount(ok)} added to {hosts}’s Memories.</p>
-        <p className="text-[14px] text-ink/70">
-          {config?.held ? `${hosts} will check them before they show.` : 'They show in the event’s Memories as each one sends.'}
-        </p>
-        {sent.failed ? <p className="text-[14px] text-danger-700">{countNoun(sent.failed, 'video', 'videos')} couldn’t be cut on this phone — not sent.</p> : null}
+        {/* 📤 They are in this phone's queue, not in Memories yet: with no signal or a failed send, "added" stood over
+            the camera's own "Not sent · 1 on this phone" (guest walk, 24 Dec 2026). And nothing kept is not "0 added". */}
+        <p className="text-sn-lg font-semibold text-ink">{ok > 0 ? `${formatCount(ok)} going to ${hosts}’s Memories.` : 'Nothing was added.'}</p>
+        {ok > 0 ? (
+          <p className="text-sn-base text-ink/70">
+            {config?.held ? `${hosts} will check them before they show.` : 'They show in the event’s Memories as each one sends.'}
+          </p>
+        ) : null}
+        {sent.photos ? <p className="text-sn-base text-danger-700">{countNoun(sent.photos, 'photo', 'photos')} couldn’t be kept on this phone — not sent. Try {sent.photos === 1 ? 'it' : 'them'} again.</p> : null}
+        {sent.clips ? <p className="text-sn-base text-danger-700">{countNoun(sent.clips, 'video', 'videos')} couldn’t be cut on this phone — not sent.</p> : null}
       </div>
     );
     foot = <ActionButton tone="brand" main icon={Check} label="Done" onClick={close} />;

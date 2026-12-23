@@ -328,7 +328,7 @@ Applies to: 0011 Live Studio (Panood), 0012 Papic, future time-budgeted SKUs. **
 
 ## Stack quick-reference
 
-- **Repo:** https://github.com/iscasasola/setnayan-platform (public, AGPL-3.0)
+- **Repo:** https://github.com/iscasasola/setnayan-platform (public, all rights reserved — not open source, see `LICENSE`)
 - **Hosting:** Vercel — auto-deploys from `main` (`deploy-prod.yml` + Vercel's native git webhook)
 - **Domain:** `setnayan.com`. **We do not own `setnayan.ph`** — it is unregistered; buying it is an open owner call, not a fact to assume, Vercel-managed SSL.
 - **DB:** Supabase (Singapore region, project `setnayan-prod`) — migrations via `supabase db push --include-all` (the pipeline only; never apply one directly, see `CLAUDE.md`); `deploy-drift-monitor.yml` + a "migration timestamp guard" required check keep prod and disk in sync. **1,376 migration files** on disk as of this refresh.

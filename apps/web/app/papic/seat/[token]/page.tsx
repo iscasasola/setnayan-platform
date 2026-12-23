@@ -21,6 +21,7 @@ import { papicGuestBuyEnabled } from '@/lib/papic-guest-buy-flag';
 import { envFlagEnabled } from '@/lib/env-flag';
 import { CAMERA_BRIDGE_SHOWN_ON_CAMERA } from '@/lib/hidden-guest-extras';
 import { papicCameraChapter } from '@/lib/papic-chapter.server';
+import { cameraPhotoMoments } from '@/lib/camera-photo-moments.server';
 import { captureWindowState } from '@/lib/papic-window';
 import { eventAcceptsNewCaptures } from '@/lib/event-accepts-captures';
 import { seatGateWords } from '@/lib/papic-guest-gate-words';
@@ -205,13 +206,14 @@ export default async function PapicSeatPage({ params, searchParams }: Props) {
   } catch {
     /* neutral words — never a raw token */
   }
-  const [board, pause] = await Promise.all([
+  const [board, pause, photoMoments] = await Promise.all([
     fetchSeatChallenges(admin, {
       eventId: seat.event_id as string,
       guestId: more.guest_id ?? null,
       words: { organizer, eventWord },
     }),
     fetchPauseState(admin, seat.event_id as string),
+    cameraPhotoMoments(admin, seat.event_id as string),
   ]);
   const seatChallenges = board.measured ? { missions: board.missions, paused: isPaused(pause) } : null;
 
@@ -242,6 +244,7 @@ export default async function PapicSeatPage({ params, searchParams }: Props) {
         dress={cameraDress}
         photoMark={photoMarkOfEvent(dressRow, pro)}
         chapter={chapter}
+        photoMoments={photoMoments}
         seat={{ token, geoEnabled, isAnon: Boolean(user.is_anonymous) }}
         lastShotUrl={ownShots?.shots[0]?.url ?? null}
         myShots={ownShots?.shots ?? null}

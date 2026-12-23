@@ -42,6 +42,7 @@ import { photoMarkOfEvent } from '@/lib/papic-photo-mark-of-event';
 import { EventMonogram } from '@/app/_components/event-monogram';
 import { HERO_MONOGRAM_COLUMNS } from '@/lib/hero-monogram-data';
 import { papicCameraChapter } from '@/lib/papic-chapter.server';
+import { cameraPhotoMoments } from '@/lib/camera-photo-moments.server';
 import '@/app/papic/guest/_components/papic-challenges.css';
 
 // Papic · guest camera (PAPIC_GUEST — "Every guest's phone, a candid camera").
@@ -462,13 +463,14 @@ export default async function PapicGuestPage({
   // Pro (the event's Logo & QR part or Full Pro — the existing part gate) = the
   // event's logo on the shutter, the theme's colour, and their monogram on the
   // copies. A failed read is the free camera — never a guess at Pro.
-  const [dressRead, pro] = await Promise.all([
+  const [dressRead, pro, photoMoments] = await Promise.all([
     admin
       .from('events')
       .select(`${HERO_MONOGRAM_COLUMNS}, logo_wanted, invite_theme, role_palette`)
       .eq('event_id', session.event_id)
       .maybeSingle(),
     cameraProFor(admin, session.event_id),
+    cameraPhotoMoments(admin, session.event_id),
   ]);
   if (dressRead.error) console.error('[supabase-error] app/papic/guest/page.tsx · from:events.select (camera dress)', dressRead.error);
   const dressRow = (dressRead.data ?? null) as
@@ -528,6 +530,7 @@ export default async function PapicGuestPage({
       myShotsUnread={ownShots === null}
       softStopPct={softStopPct}
       chapter={chapter}
+      photoMoments={photoMoments}
       shareChoice={shareChoice}
     />
     {/* ✍ "WRITE A COLUMN" ON THE DAY LIVES IN THE CAMERA (owner 2026-10-04,

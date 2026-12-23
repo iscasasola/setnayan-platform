@@ -19,6 +19,7 @@
  *   ?lane=challenges the REAL Challenges-page rows on fixture missions — a couple's own deletes by its swipe (2026-11-03)
  *   ?lane=host-tiles 🏆 the host's ten challenge slots as board tiles (prototype v10) — a tile opens the real sheet
  *   &chapter=1      📷 the camera shoots into a chapter ("Meeting with caterer", owner 2026-11-01) — named on it
+ *   &moments=1      📸 the hosts' photo moments — the small door over the picture and its sheet (day template § 6)
  *   &ceiling=0      🔒 the host gave this guest NO shots (a ceiling of 0) — "The host hasn't opened your camera yet"
  *   &phone=1        📲 the guest holds a camera of their own → My shots draws "Add from your phone" (guest upload v2)
  *   ?lane=phone-review 📲 the couple's side on fixtures — "Photos from guests' phones" choice + the Recap's check
@@ -61,7 +62,7 @@ export default async function PapicCameraLabPage({
   // &spot=1 — the camera's first-visit spotlight (guest_papic_camera_v2), first run, nothing recorded.
   return (
     <>
-      <LabCamera lane={lane} pro={sp.pro === '1'} buy={sp.buy === '1'} chapter={sp.chapter === '1'} ceilingZero={sp.ceiling === '0'} phone={sp.phone === '1'} challenges={sp.challenges === '1'} faceA={sp.face === 'a'} share={sp.share === 'ask' ? null : sp.share === 'yes' ? true : false} />
+      <LabCamera lane={lane} pro={sp.pro === '1'} buy={sp.buy === '1'} chapter={sp.chapter === '1'} ceilingZero={sp.ceiling === '0'} phone={sp.phone === '1'} challenges={sp.challenges === '1'} faceA={sp.face === 'a'} moments={sp.moments === '1'} share={sp.share === 'ask' ? null : sp.share === 'yes' ? true : false} />
       {/* &cam=real is for filming on a phone: the dev badge would sit on the camera's thumb, so it hides. */}
       {sp.cam === 'real' ? <style>{'nextjs-portal{display:none!important}'}</style> : null}
       {sp.spot === '1' && lane === 'guest' ? <LabPageSpotlight tourKey="guest_papic_camera_v2" script={TOURS.guest_papic_camera_v2.spotlight!} /> : null}

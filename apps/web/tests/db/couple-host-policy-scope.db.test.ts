@@ -210,13 +210,32 @@ test('T2 · a GUEST cannot read harassment reports on their event', async () => 
   assert.equal(n, 0, 'a report must never be readable by an ordinary member — including its reporter');
 });
 
-test('T3 · the COUPLE can still read reports on their own event', async () => {
-  const n = await countAs(
-    F.couple,
-    `SELECT reporter_user_id FROM public.user_reports WHERE event_id = $1`,
-    [F.eventId],
+test('T3 · the COUPLE reads the PHOTO reports on their event, and no report about a person or the page', async () => {
+  // The reporter is the GUEST, never the couple: a reporter always reads their own, which would hide a leak here.
+  const rows = await db.query<{ report_id: string }>(
+    `INSERT INTO public.user_reports (reporter_user_id, event_id, target_type, target_id, reason)
+     VALUES ($1::uuid,$2::uuid,'photo',gen_random_uuid()::text,'other'),
+            ($1::uuid,$2::uuid,'user',$3::text,'hate_harassment'),
+            ($1::uuid,$2::uuid,'event',$2::text,'spam')
+     RETURNING report_id`,
+    [F.guest, F.eventId, F.couple],
   );
-  assert.equal(n, 1, 'narrowing must not lock the couple out of their own moderation data');
+  const ids = rows.rows.map((r) => r.report_id);
+  const kinds = async (uid: string) => {
+    await asUser(uid);
+    const r = await db.query<{ target_type: string }>(
+      `SELECT target_type FROM public.user_reports WHERE report_id = ANY($1) ORDER BY target_type`, [ids]);
+    await reset();
+    return r.rows.map((x) => x.target_type);
+  };
+  try {
+    assert.deepEqual(await kinds(F.couple), ['photo'], 'a host can read who reported them');
+    assert.deepEqual(await kinds(F.guest), ['event', 'photo', 'user'], 'the reporter reads their own');
+    assert.deepEqual(await kinds(F.coordinator), []);
+  } finally {
+    await reset();
+    await db.query(`DELETE FROM public.user_reports WHERE report_id = ANY($1)`, [ids]);
+  }
 });
 
 test('T4 · a GUEST cannot read or write the coordinator checkout-consent record', async () => {
@@ -272,7 +291,7 @@ test('T6 · NEUTRALISATION: restoring the member-wide policy lets the guest read
   await db.exec(`
     CREATE POLICY user_reports_couple_read ON public.user_reports
       FOR SELECT TO authenticated
-      USING (event_id IN (SELECT public.current_couple_event_ids()))`);
+      USING (target_type = 'photo' AND event_id IN (SELECT public.current_couple_event_ids()))`);
 
   assert.equal(
     n,

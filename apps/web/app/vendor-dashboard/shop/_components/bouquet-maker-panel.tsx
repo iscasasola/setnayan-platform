@@ -12,11 +12,13 @@
  * `bouquetAction({ op: 'save' })`, which runs the same `sanitizeBouquetShopOptions` — a refusal is the sentence shown
  * here. Brides never see this page or any amount on it: the florist prices her design in the chat.
  *
- * 🔒 NOT ON SALE YET (B2): no shop holds the Bouquet Maker, so the read says `locked` and this page says so and saves
- *    nothing. The Toolkit tile that opens it here comes with the sale (B3). Today a Setnayan admin sees it on the
- *    sample florist from Admin › Studio › Makers (`preview`: Save is off).
+ * 🔒 ON SALE since B3 (owner 23 Dec 2026, "Put Bouquet on sale"): a shop that does not hold the Bouquet Maker reads
+ *    `locked`; this page says so, saves nothing and sends it to the Toolkit item (its saved library is kept), the Bag
+ *    Maker panel's way. A Setnayan admin also sees it on the sample florist from Admin › Studio › Makers (`preview`:
+ *    Save is off).
  */
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { Lock, RotateCw, Save } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { ChosenRow, FormRows, SwitchRow, TypedRow } from '@/app/_components/form-row';
@@ -26,10 +28,9 @@ import { BOUQUET_COPIES_HARD_MAX, BQ_ACCENTS, BQ_FLOWERS, BQ_FOCAL, BQ_GREENS, B
 import type { BouquetPrice, BouquetPriced, BouquetShopOptions } from '@/lib/bouquet-maker';
 import { bouquetAction } from '@/app/_components/bouquet-maker/bouquet-call';
 import { makerFloorLogoOn } from '@/lib/maker-brand';
+import { MAKER_LOCKED_WORDS } from '@/lib/special-tools';
+import { routes } from '@/lib/routes';
 import { formatCount } from '@/lib/format-number';
-
-/** Said when the Bouquet Maker is not on sale — no Toolkit door yet. */
-export const BOUQUET_NOT_ON_SALE_WORDS = 'The Bouquet Maker isn’t on sale yet';
 
 type Seed = { options: BouquetShopOptions; saved: boolean; locked: boolean };
 type Load = { s: 'loading' } | { s: 'failed'; message: string } | ({ s: 'ok' } & Seed);
@@ -70,11 +71,14 @@ export function BouquetMakerPanel({ seed, preview = false }: { seed?: Seed; /** 
       <div className="sn-frame flex items-start gap-3 p-4" data-bouquet-maker="locked">
         <Lock aria-hidden className="mt-0.5 h-4 w-4 flex-none" />
         <span className="min-w-0 flex-1">
-          <b className="block text-sn-md text-ink">{BOUQUET_NOT_ON_SALE_WORDS}</b>
+          <b className="block text-sn-md text-ink">{MAKER_LOCKED_WORDS}</b>
           <small className="block text-sn-base text-ink/70">
-            Brides will design their bouquet in your chat, priced from your own list. {load.saved ? 'Your saved library is kept as it is.' : ''}
+            Brides design their bouquet in your chat, priced from your own list. {load.saved ? 'Your saved library is kept as it is.' : ''}
           </small>
         </span>
+        <Link href={routes.vendorDashboard.shop.store.item('tools', 'bouquet_tool')} className="text-sn-base font-semibold text-link underline" data-web-only="">
+          See in the Toolkit
+        </Link>
       </div>
     );
   }

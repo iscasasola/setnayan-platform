@@ -7,8 +7,9 @@ import 'server-only';
  * library is read SERVER-SIDE for a bride, with the admin client scoped to the shop of her own chat (the caller proves
  * the thread first, on her own session). Nothing here trusts the browser's word for a shop, a flower or a price.
  *
- * 🔒 The gate is the makers' one door (`readShopMakerOpen`, lib/makers.server.ts) for `bouquet`. While the Bouquet
- *    Maker is not on sale (`tool: null` in lib/makers.ts) it answers false for every shop: no ＋ tile, no invite, no send.
+ * 🔒 The gate is the makers' one door (`readShopMakerOpen`, lib/makers.server.ts) for `bouquet`. On sale since B3
+ *    (owner 23 Dec 2026, "Put Bouquet on sale"; `tool: 'bouquet_tool'` in lib/makers.ts): it answers true only while
+ *    the shop holds the Toolkit's Bouquet Maker — otherwise no ＋ tile, no invite, no send.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { logQueryError } from '@/lib/supabase/error-detect';

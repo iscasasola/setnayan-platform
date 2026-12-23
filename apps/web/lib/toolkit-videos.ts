@@ -18,6 +18,7 @@ export const TOOL_VIDEO_KEYS: Readonly<Record<PaidStoreTool, string | null>> = {
   shoe_tool: null,
   jewelry_tool: null,
   bag_tool: null,
+  bouquet_tool: null,
   song_bank: null,
   papic_challenge: null,
   plan_3d: null,

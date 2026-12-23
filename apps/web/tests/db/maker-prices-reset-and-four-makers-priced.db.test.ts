@@ -5,7 +5,8 @@
  *   1 · Each maker's month and year row holds the owner's price, read from the ruling's table below (the test pins the
  *       ruling, the code never types it). The year is 10× the month.
  *   2 · Cake and Attire are on sale, and Jewellery, Shoe and Bag since each was built (21 Dec 2026; the Bag's two rows
- *       are turned on by 20271387797192). Stylist and Bouquet stay INACTIVE until each is built.
+ *       are turned on by 20271387797192), and Bouquet since 23 Dec 2026 (owner: "Put Bouquet on sale";
+ *       20271390968424). Stylist stays INACTIVE until it is built.
  *   3 · `vendor_maker_sku_months` knows every maker SKU: 1 for the month row, 12 for the year row.
  *   4 · Re-running the migration keeps the prices and never turns a row on or off.
  *
@@ -38,7 +39,7 @@ const RULING: Record<string, [number, number, boolean]> = {
   shoe_tool: [999, 9990, true], // S6, owner 21 Dec 2026 "make ring maker and other makers live" — 20271388628040
   bag_tool: [999, 9990, true], // B6, owner 21 Dec 2026 "make ring maker and other makers live" — 20271387797192
   styling_tool: [2490, 24900, false],
-  bouquet_tool: [999, 9990, false],
+  bouquet_tool: [999, 9990, true], // B3, owner 23 Dec 2026 "Put Bouquet on sale" — 20271390968424
   jewelry_tool: [999, 9990, true], // on sale since the Ring Maker was built (owner 21 Dec 2026, migration *_jewellery_maker_on_sale)
 };
 

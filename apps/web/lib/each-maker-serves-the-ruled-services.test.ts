@@ -19,6 +19,7 @@ import { join } from 'node:path';
 import { CAKE_KINDS, cakeDesignOf, cakeOfferOf, cakeQuoteLines, cakeShopTemplate, isCakeKind, shopCakeCardsOf, type CakeShopOptions } from './cake-maker';
 import { GOWN_KINDS, isGownKind } from './gown-maker';
 import { JEWELLERY_KINDS, isJewelleryKind } from './ring-maker';
+import { BOUQUET_KINDS, isBouquetKind } from './bouquet-maker';
 import { MAKERS, PLANNED_MAKER_SERVICES } from './makers';
 import { SPECIALIZED_TOOLS, suggestedFor } from './specialized-tools';
 import { toolServedByCards } from './supplier-store';
@@ -119,10 +120,10 @@ test('the planned makers carry the ruled services, and none of them shows in Adm
   for (const k of ['stylist']) {
     assert.ok(!MAKERS.some((m) => (m.key as string) === k), `${k} has a row in MAKERS and would show in Admin › Studio`);
   }
-  // 💐 The Bouquet Maker is built, phase B1 (owner 22 Dec 2026, "keep building the next versions of the makers"; specs
-  // BOUQUET_MAKER_PLAN_2026-12-22): its row is the app's own, ADMIN ONLY — `tool: null`, nothing to buy, so its four
-  // services stay recorded here and nothing sells it to them yet.
-  assert.ok(MAKERS.some((m) => m.key === 'bouquet' && m.built === 'app' && m.tool === null), 'the Bouquet Maker row is in the app and not on sale');
+  // 💐 The Bouquet Maker is built (owner 22 Dec 2026, "keep building the next versions of the makers"; specs
+  // BOUQUET_MAKER_PLAN_2026-12-22) and ON SALE since B3 (owner 23 Dec 2026, "Put Bouquet on sale"): its row is the app's
+  // own and names its Toolkit tool. Its four services stay listed here — `BOUQUET_KINDS` reads them (as the Ring does).
+  assert.ok(MAKERS.some((m) => m.key === 'bouquet' && m.built === 'app' && m.tool === 'bouquet_tool'), 'the Bouquet Maker row is in the app and on sale');
   // 👜 The Bag Maker is built (owner 21 Dec 2026, "make ring maker and other makers live"): its row is the app's own.
   assert.ok(MAKERS.some((m) => m.key === 'bag' && m.built === 'app' && m.tool === 'bag_tool'), 'the Bag Maker row is built in the app');
 });
@@ -169,5 +170,22 @@ test('💍 every jewellery service: the Jewellery Maker is suggested and served;
   }
   for (const no of ['wedding_veil', 'bridal_bags_clutches', 'custom_made_shoes', 'wedding_cake', 'wedding_gown']) {
     assert.ok(!suggestedFor(jewellery, [], [no]) && !toolServedByCards(jewellery, [], [no]), `${no} does not get the Jewellery Maker`);
+  }
+});
+
+// 💐 B3, owner 23 Dec 2026: "Put Bouquet on sale". The Toolkit's Bouquet Maker is suggested to, and served by, exactly
+// the four ruled florist services, read from the one ruled list; nothing else gets it.
+test('💐 every florist service: the Bouquet Maker is suggested and served; nothing else is', () => {
+  assert.deepEqual([...BOUQUET_KINDS], PLANNED_MAKER_SERVICES.bouquet);
+  const bouquet = SPECIALIZED_TOOLS.find((t) => t.key === 'bouquet_tool');
+  assert.ok(bouquet, 'the Bouquet Maker is a widget');
+  for (const kind of PLANNED_MAKER_SERVICES.bouquet) {
+    assert.ok(isBouquetKind(kind), `${kind} opens the Bouquet Maker`);
+    assert.ok(suggestedFor(bouquet!, [], [kind]), `${kind}: the Bouquet Maker is not suggested`);
+    assert.ok(toolServedByCards(bouquet!, [], [kind]), `${kind}: a card of this service does not serve the Bouquet Maker`);
+  }
+  for (const no of ['wedding_cake', 'bridal_bags_clutches', 'custom_made_shoes', 'wedding_ring', 'stylist_decorator', null, undefined, '']) {
+    assert.ok(!isBouquetKind(no as string | null), `${String(no)} does not open the Bouquet Maker`);
+    if (no) assert.ok(!suggestedFor(bouquet!, [], [no]) && !toolServedByCards(bouquet!, [], [no]), `${no} does not get the Bouquet Maker`);
   }
 });

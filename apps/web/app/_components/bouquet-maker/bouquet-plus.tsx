@@ -6,8 +6,8 @@
  *   · the florist — ＋ › For your service › "Ask for a bouquet design", posts the invite card she taps.
  *
  * Whether to draw either is the florist's own switch, read once per chat through the ONE existing server action
- * (`bouquetAction` op `status`) — no new action. A failed read draws neither tile (never a dead door). While the
- * Bouquet Maker is not on sale the read says off for every shop, so neither tile is drawn anywhere. The designer is
+ * (`bouquetAction` op `status`) — no new action. A failed read draws neither tile (never a dead door). On sale since
+ * B3 (owner 23 Dec 2026, "Put Bouquet on sale"): the read says on only for a florist that holds it and set it up. The designer is
  * lazy (three.js loads only when it opens) and is portalled to the body, on the panel layer.
  */
 import { lazy, Suspense, useEffect, useState } from 'react';

@@ -239,3 +239,19 @@ test('(5) no NEW whole-page reload or push to the page you are on', () => {
   const stale = Object.keys(RELOAD_ALLOWED).filter((r) => !hits.has(r));
   assert.deepEqual(stale, [], 'These no longer reload — take them off RELOAD_ALLOWED.');
 });
+
+/**
+ * ↪ A PRESS THAT LEAVES THE SCREEN IS NOT A FAILURE (supplier walk 4, 23 Dec 2026). The door lets a redirect through for a
+ * press that must go somewhere (a new article to its own page, a signed-out press to sign-in). In the browser that is a
+ * REJECTED call carrying Next's redirect. The form caught it as "That could not be saved just now", over a post that had
+ * landed, and freed its button to post it again until the new page was drawn. Seen on screen with a real server action.
+ */
+test('a press that navigates is handed back to the router, never said as a failed save, and cannot be sent twice', () => {
+  const form = stripComments(readFileSync(join(WEB, 'app/_components/stay-form.tsx'), 'utf8'));
+  assert.match(
+    form,
+    /await save\(door, fd\)\.catch\(\(e: unknown\) => \{\s*leaving = true;\s*unstable_rethrow\(e\);\s*leaving = false;\s*return \{ ok: false as const, error: COULD_NOT_SAVE \};/,
+    'the redirect is rethrown before the failure is said',
+  );
+  assert.match(form, /if \(!leaving\) inFlight\.current = false;/, 'a press that is leaving stays spent');
+});

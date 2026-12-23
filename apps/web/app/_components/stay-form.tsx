@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState, useTransition, type ComponentProps, type FormEvent, type FormHTMLAttributes, type ReactNode, type Ref } from 'react';
+import { unstable_rethrow } from 'next/navigation';
 import { saveInPlace } from '@/app/_actions/save-in-place';
 import { COULD_NOT_SAVE, type StayResult } from '@/lib/save-in-place';
 import { ConfirmForm } from './confirm-form';
@@ -124,8 +125,18 @@ export function useStaySubmit(
     setError(null);
     setNote(null);
     start(async () => {
+      /* ↪ A press that LEAVES the screen (a new article, a sign-in) comes back as Next's own redirect, which rejects the
+         call. Caught as a failure it said "That could not be saved" over a save that landed, and freed the button for a
+         second one, until the next page was drawn (23 Dec 2026, the first posts on Articles). It is handed back to the
+         router (`lib/not-through.ts` has the same rule), and the press stays spent. */
+      let leaving = false;
       try {
-        const r = await save(door, fd).catch(() => ({ ok: false as const, error: COULD_NOT_SAVE }));
+        const r = await save(door, fd).catch((e: unknown) => {
+          leaving = true;
+          unstable_rethrow(e);
+          leaving = false;
+          return { ok: false as const, error: COULD_NOT_SAVE };
+        });
         if (!r.ok) {
           setError(r.error);
           onRefused?.();
@@ -135,7 +146,7 @@ export function useStaySubmit(
           onSaved?.();
         }
       } finally {
-        inFlight.current = false;
+        if (!leaving) inFlight.current = false;
       }
     });
   };

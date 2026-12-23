@@ -11,7 +11,8 @@
  *
  * Outside Guests (the Studio, the lab's other parts) there is no lens: a maker draws its own shipped chrome.
  */
-import { createContext, useContext } from 'react';
+import { createContext, useContext, useMemo } from 'react';
+import { useHydrated } from '@/lib/use-hydrated';
 import type { SeatingRows } from './seating-rows-context';
 import type { GuestsFilter } from '@/lib/guests-filter';
 import type { ThumbRow } from '@/components/thumb-row';
@@ -105,8 +106,22 @@ export type SeatsChannel = {
 
 export const GuestsLensContext = createContext<GuestsLens | null>(null);
 
-/** The lens for one maker view — null when this maker is not inside Guests, or its view is not the one on screen. */
+/**
+ * The lens for one maker view — null when this maker is not inside Guests, or its view is not the one on screen.
+ *
+ * 💧 THE SEATS WAIT UNTIL THIS MAKER HAS HYDRATED (live, Admin › Problems, 6–23 Dec 2026: React #418 on direct loads
+ * of `?gview=seats` and `?gview=march`, whenever the maker arrived after the screen had mounted). Seats and March stream in their own Suspense boundary, so the Guests screen can
+ * be mounted — its seats real elements — BEFORE the maker's first render here. The server drew no portal; a maker
+ * handed a seat at once drew one in its hydration pass, and React threw the server's page away and drew it again. So
+ * while this boundary hydrates every seat reads null, exactly as on the server. A maker opened by a tap is not
+ * hydrating: it gets its seats in its first render. 🔒 guests/a-maker-waits-for-its-seats.test.ts
+ */
 export function useGuestsLens(view: GuestsView): GuestsLens | null {
   const lens = useContext(GuestsLensContext);
-  return lens && lens.view === view ? lens : null;
+  const hydrated = useHydrated();
+  const mine = lens && lens.view === view ? lens : null;
+  return useMemo(
+    () => (mine && !hydrated ? { ...mine, slot: null, toolsSlot: null, countsSlot: null } : mine),
+    [mine, hydrated],
+  );
 }

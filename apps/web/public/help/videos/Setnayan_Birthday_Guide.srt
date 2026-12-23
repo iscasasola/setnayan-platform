@@ -1,0 +1,360 @@
+1
+00:00:02,700 --> 00:00:05,455
+Hi po, at happy birthday sa celebrant!
+
+2
+00:00:05,455 --> 00:00:07,630
+Bago pa lang kayo sa Setnayan?
+
+3
+00:00:07,630 --> 00:00:20,028
+Sa guide na ito, gagawa tayo ng birthday event, iikutin ang dashboard, at isa-isahin ang mga unang gagawin, para man sa sarili ninyong birthday, sa anak ninyo, o kay Lola.
+
+4
+00:00:21,728 --> 00:00:23,966
+Mag-sign up sa setnayan.com.
+
+5
+00:00:23,966 --> 00:00:27,244
+Ang unang tanong: How should we call you?
+
+6
+00:00:27,244 --> 00:00:31,880
+I-type ang pangalan ninyo sa Display name, tapos Continue.
+
+7
+00:00:33,580 --> 00:00:35,824
+Step 2: anong klaseng event?
+
+8
+00:00:35,824 --> 00:00:38,069
+Birthday ang pipiliin natin.
+
+9
+00:00:38,069 --> 00:00:45,604
+Pero tingnan muna ang Who is it for sa taas, dahil doon ninyo sasabihin kung kanino ang party.
+
+10
+00:00:47,304 --> 00:00:50,528
+Naka-You ito kung sarili ninyong birthday.
+
+11
+00:00:50,528 --> 00:00:56,746
+Kung para sa anak, sa magulang, o kay Lola, i-tap ito at piliin ang Someone else.
+
+12
+00:00:56,746 --> 00:00:58,896
+Tapos i-tap na ang Birthday.
+
+13
+00:01:00,596 --> 00:01:02,929
+Step 3: Who are we celebrating?
+
+14
+00:01:02,929 --> 00:01:07,821
+First name lang ang kailangan, gaya ng Lola Rosa, tapos Continue.
+
+15
+00:01:07,821 --> 00:01:14,444
+Kung sarili ninyong birthday, wala nang ita-type, dahil nakalagay na ang pangalan ninyo.
+
+16
+00:01:16,144 --> 00:01:24,913
+Step 4: When is it? Kung may petsa na, Specific dates: pumili ng isa hanggang apat na araw sa calendar.
+
+17
+00:01:24,913 --> 00:01:31,043
+Hindi pa sigurado? Piliin ang Not sure yet, at tutulungan kayong pumili.
+
+18
+00:01:31,043 --> 00:01:32,320
+Tapos Continue.
+
+19
+00:01:34,020 --> 00:01:36,349
+Step 5: Where is it happening?
+
+20
+00:01:36,349 --> 00:01:42,248
+Piliin ang region ninyo, para malapit sa inyo ang mga supplier na ipapakita.
+
+21
+00:01:42,248 --> 00:01:47,604
+Tapos i-tap ang Create my event, at gawa na ang birthday event ninyo.
+
+22
+00:01:49,304 --> 00:01:56,327
+Pagkagawa ng event, may maikling welcome sa Today: nakalista na rito ang kailangan ng party ninyo.
+
+23
+00:01:56,327 --> 00:01:59,408
+I-tap ang Finish, o Skip, at handa na kayo.
+
+24
+00:02:01,108 --> 00:02:04,239
+Ito ang Today ng birthday event ninyo.
+
+25
+00:02:04,239 --> 00:02:10,665
+Nasa Needs you today ang mga susunod na gagawin, gaya ng Set your party theme.
+
+26
+00:02:10,665 --> 00:02:14,455
+Sa ibaba, limang tabs. Today, ang mga gagawin.
+
+27
+00:02:14,455 --> 00:02:17,586
+Guests, ang mga bisita at invitations.
+
+28
+00:02:17,586 --> 00:02:20,634
+Suppliers, para maghanap at mag-book.
+
+29
+00:02:20,634 --> 00:02:23,518
+Memories, ang mga litrato at video.
+
+30
+00:02:23,518 --> 00:02:28,708
+At Hub, kung saan ninyo inaayos ang page na makikita ng guests.
+
+31
+00:02:30,408 --> 00:02:38,768
+Sa ilalim ng pangalan ng event, ang days to go hanggang sa party, ang to pay, ang schedule, at ang plan ninyo.
+
+32
+00:02:38,768 --> 00:02:40,440
+Free Event ang simula.
+
+33
+00:02:42,140 --> 00:02:48,938
+Sa taas, ang speech bubble ay ang chats ninyo sa suppliers, at ang bell ay ang notifications.
+
+34
+00:02:48,938 --> 00:02:52,666
+Ang gear sa tabi ng pangalan ay ang Event settings.
+
+35
+00:02:52,666 --> 00:02:56,540
+At ang bilog na may initials ninyo, ang account menu.
+
+36
+00:02:58,240 --> 00:03:04,816
+Sa account menu, nandito ang Video guides, gaya nitong pinapanood ninyo, at ang Help.
+
+37
+00:03:04,816 --> 00:03:08,221
+May Show me around din para ulitin ang tour.
+
+38
+00:03:08,221 --> 00:03:10,000
+Nasa dulo ang Sign out.
+
+39
+00:03:11,700 --> 00:03:14,587
+Hindi kailangang tapusin lahat ngayon.
+
+40
+00:03:14,587 --> 00:03:24,540
+Ito ang magandang pagkakasunod: petsa at venue, kung paano papasok ang guests, budget, ang program, suppliers, tapos ang Event Hub.
+
+41
+00:03:26,240 --> 00:03:29,605
+Una, i-tap ang gear para sa Event settings.
+
+42
+00:03:29,605 --> 00:03:36,884
+Nandito ang Event Name, ang Date ng birthday, at ang Venues, bahay man ninyo o function hall.
+
+43
+00:03:36,884 --> 00:03:41,815
+Sa ibaba, ang People with access, para sa kapamilyang tutulong.
+
+44
+00:03:41,815 --> 00:03:43,928
+I-tap ang Done kapag tapos.
+
+45
+00:03:45,628 --> 00:03:55,868
+Sa birthday, One QR for everyone ang simula: isang link at isang QR para sa lahat ng bisita, kaya hindi kailangan ng guest list.
+
+46
+00:03:55,868 --> 00:03:58,828
+I-tap ito para makita ang link ninyo.
+
+47
+00:04:00,528 --> 00:04:03,185
+Makikita rin ito sa gear ng Guests.
+
+48
+00:04:03,185 --> 00:04:06,829
+Sa How guests get in, naka-Anyone with the link.
+
+49
+00:04:06,829 --> 00:04:15,408
+Sa Your one link, i-tap ang Copy o Share para ipadala sa group chat ng pamilya, o ipa-print ang QR sa invitation.
+
+50
+00:04:17,108 --> 00:04:27,860
+Kung gusto ninyo ng listahan at RSVP, halimbawa sa seventh birthday ng anak ninyo o sa eightieth ni Lola, i-tap ang Switch on more sa Today, tapos Guest list.
+
+51
+00:04:29,560 --> 00:04:33,518
+Ang Set your budget sa Today ay nagbubukas ng Budget.
+
+52
+00:04:33,518 --> 00:04:44,944
+I-tap ang Set a target. Dito rin makikita ang Due next, ang mga booked suppliers, at ang Record para sa sarili ninyong gastos, gaya ng lobo at loot bags.
+
+53
+00:04:46,644 --> 00:04:48,916
+I-tap ang Start your schedule.
+
+54
+00:04:48,916 --> 00:04:59,140
+May panimulang program na para sa birthday: guest arrival, games, kainan, blowing of candles at cake, message ng celebrant, at socials.
+
+55
+00:04:59,140 --> 00:05:03,684
+Palitan lang ang oras, at idagdag ang sarili ninyong pakulo.
+
+56
+00:05:05,384 --> 00:05:09,445
+Kapag naka-on na ang guest list, buksan ang Guests tab.
+
+57
+00:05:09,445 --> 00:05:15,055
+I-tap ang search sa ibaba, i-type ang pangalan, tapos Enter, at nadagdag na.
+
+58
+00:05:15,055 --> 00:05:19,928
+May Import a file din para sa listahang nasa Excel o Google Sheet.
+
+59
+00:05:21,628 --> 00:05:26,482
+Kapag may laman na, makikita ang coming, to invite, at no reply.
+
+60
+00:05:26,482 --> 00:05:34,900
+Sa Needs you, i-tap ang Send 8 invites para ipadala isa-isa, at Nudge para paalalahanan ang hindi pa sumasagot.
+
+61
+00:05:36,600 --> 00:05:43,901
+Sa gear ng Guests, sa How guests get in, piliin ang Only my list at They reply para may RSVP.
+
+62
+00:05:43,901 --> 00:05:47,513
+Itakda ang Reply by, ang huling araw ng sagot.
+
+63
+00:05:47,513 --> 00:05:50,496
+At kapag kumpleto na, Lock guest list.
+
+64
+00:05:52,196 --> 00:06:04,663
+Sa Suppliers, sa Find a supplier, gamitin ang search, o tingnan ang Popular for birthdays: Cakes & Desserts, Photobooths, Kids’ Party Entertainers, at Catering.
+
+65
+00:06:04,663 --> 00:06:09,260
+I-tap ang isang category para makita ang mga supplier nito.
+
+66
+00:06:10,960 --> 00:06:13,885
+Sa page ng supplier, i-tap ang Inquire.
+
+67
+00:06:13,885 --> 00:06:20,635
+Sa Which services, piliin ang gusto ninyo, tapos Next, at piliin ang birthday event ninyo.
+
+68
+00:06:20,635 --> 00:06:25,210
+Isang send lang, at magbubukas na ang chat ninyo sa supplier.
+
+69
+00:06:25,210 --> 00:06:28,960
+Doon darating ang quote, at doon din ang pag-book.
+
+70
+00:06:30,660 --> 00:06:39,226
+Sa My list, nakalista ang suppliers ninyo bawat category, at kung nasaan na ang bawat isa, gaya ng Not asked yet.
+
+71
+00:06:39,226 --> 00:06:42,334
+I-tap ang Compare para paghambingin sila.
+
+72
+00:06:42,334 --> 00:06:45,972
+At kapag may babayaran, lalabas ito sa row nila.
+
+73
+00:06:47,672 --> 00:06:55,633
+Ang Hub ay ang Event Hub Maker, kung saan ninyo inaayos ang page na bubuksan ng guests mula sa link o QR.
+
+74
+00:06:55,633 --> 00:07:02,912
+I-tap ang Pages. May mata sa tabi ng bawat page: doon ninyo pipiliin kung ano ang makikita nila.
+
+75
+00:07:04,612 --> 00:07:15,163
+Sa What guests see, i-check kung ano ang makikita nila sa bawat yugto, gaya ng Invitation at The Day: ang program ng araw, ang Map, at ang Dress code.
+
+76
+00:07:15,163 --> 00:07:18,117
+I-tap ang Keep, tapos Done sa taas ng Hub.
+
+77
+00:07:18,117 --> 00:07:22,900
+Makikita lang ng guests ang pagbabago kapag pinindot ninyo ang Done.
+
+78
+00:07:24,600 --> 00:07:33,456
+Bago i-share ang link, i-tap ang mata sa taas ng Hub, tapos Preview as a guest, para makita ang page gaya ng makikita nila.
+
+79
+00:07:33,456 --> 00:07:37,992
+Ang Open the live page naman, ang nakikita na ng guests ngayon.
+
+80
+00:07:39,692 --> 00:07:49,257
+Sa araw ng party, kung may guest list kayo, gamit ang tablet o computer, buksan ang Guests, tapos Day-of check-in.
+
+81
+00:07:49,257 --> 00:07:53,788
+I-tap ang Scan a guest’s QR pagdating ng bawat bisita.
+
+82
+00:07:53,788 --> 00:07:58,151
+Walang QR? Hanapin ang pangalan, tapos Mark arrived.
+
+83
+00:07:58,151 --> 00:08:00,668
+Kusang nabibilang ang Arrived.
+
+84
+00:08:02,368 --> 00:08:06,126
+Pagkatapos ng party, i-tap ang Memories sa ibaba.
+
+85
+00:08:06,126 --> 00:08:11,187
+Nandito ang mga litrato at video ng event, ayon sa araw na kinuha.
+
+86
+00:08:11,187 --> 00:08:17,936
+Sa All chapters, pwedeng piliin ang isang bahagi ng program, gaya ng blowing of candles.
+
+87
+00:08:17,936 --> 00:08:22,000
+Nandito rin ang Magazine, Recap, Flash, at Thank You.
+
+88
+00:08:23,700 --> 00:08:26,563
+Tandaan po: laging magsimula sa Today.
+
+89
+00:08:26,563 --> 00:08:36,884
+One QR para sa mabilisang imbitasyon, Switch on more kung gusto ninyo ng guest list, Suppliers para sa booking, at Help kapag may tanong.
+
+90
+00:08:36,884 --> 00:08:41,028
+Happy birthday po sa celebrant, at enjoy sa pagpaplano!
+

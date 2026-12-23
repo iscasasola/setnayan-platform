@@ -373,6 +373,7 @@ export const ADMIN_MERGED_PAGES: readonly AdminMergedPage[] = [
     views: [
       v('to-review', 'To review', '/admin/articles', { match: ['/admin/articles'], tip: 'Held comments and reports on articles, oldest first.' }),
       v('all', 'All articles', '/admin/articles?view=all', { match: ['/admin/articles?view=all'] }),
+      v('rules', 'Rules', '/admin/articles?view=rules', { match: ['/admin/articles?view=rules'], tip: 'The post limit, and the comment and hold rules.' }),
     ],
   },
   {

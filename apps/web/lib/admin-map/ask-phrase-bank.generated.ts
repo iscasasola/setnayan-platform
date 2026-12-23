@@ -2,7 +2,7 @@
 // Regenerate with: pnpm --filter @setnayan/web admin:phrases
 //
 // The ⌘K box's phrase bank: every phrase and the ONE place its first row must open.
-// 1803 phrases — 436 page names · 366 job phrasings · 986 keyword-table phrasings · 15 misspellings.
+// 1807 phrases — 440 page names · 366 job phrasings · 986 keyword-table phrasings · 15 misspellings.
 // ask-phrase-bank.test.ts fails if this drifts from buildPhraseBank(), and holds the box's accuracy over it.
 
 import { parsePhraseBank } from './ask-phrase-bank';
@@ -310,6 +310,10 @@ all articles	/admin/articles?view=all	page
 open all articles	/admin/articles?view=all	page
 where is all articles	/admin/articles?view=all	page
 hanapin all articles	/admin/articles?view=all	page
+rules	/admin/articles?view=rules	page
+open rules	/admin/articles?view=rules	page
+where is rules	/admin/articles?view=rules	page
+hanapin rules	/admin/articles?view=rules	page
 menus & icons	/admin/ugat	page
 open menus & icons	/admin/ugat	page
 where is menus & icons	/admin/ugat	page

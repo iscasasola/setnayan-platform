@@ -57,6 +57,7 @@ export const ADMIN_SEARCH_WORDS: ReadonlyMap<string, AdminSearchWords> = new Map
   ['/admin/studio?tab=songs', { name: 'Songs', about: 'The owned music-track library that scores rendered videos. Manage tracks and categories.', aliases: '' }],
   ['/admin/studio?tab=moodboard-library', { name: 'Moodboard library', about: 'Curated location and figure imagery for the 3-pillar mood board. Manage palettes and tags.', aliases: '' }],
   ['/admin/articles', { name: 'Articles', about: 'The Articles desk: held comments, reports on articles, and every article. Take one down with a reason or put it back.', aliases: 'moderation comments held reported take down journal blog posts' }],
+  ['/admin/articles?view=rules', { name: 'Articles · Rules', about: 'How many posts one account may publish on Articles, and the comment and hold rules.', aliases: 'post limit posting paused spam' }],
   ['/admin/studio?tab=social-queue', { name: 'Social queue', about: 'Ready-to-post couple creations and supplier features, plus take-downs.', aliases: '' }],
   ['/admin/studio?tab=spotlight-awards', { name: 'Spotlight Awards', about: 'The supplier Spotlight Awards program — nominate and feature.', aliases: '' }],
   ['/admin/studio?tab=journal-spotlights', { name: 'Journal Spotlights', about: 'Journal Spotlight features — curate and order.', aliases: '' }],

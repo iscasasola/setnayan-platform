@@ -22,7 +22,7 @@ import { NO_ANSWER, type DeskAct, type DeskIntent } from '@/lib/articles-desk-ac
 const ICONS = { show: Eye, check: Check, flag: Flag, undo: Undo2 } as const;
 
 /** Run one press. `after` closes what is open; `next` is the address the desk moves to once it saved. */
-function useDeskPress(act: DeskAct, next: string | null) {
+export function useDeskPress(act: DeskAct, next: string | null) {
   const router = useRouter();
   const toast = useToast();
   const [busy, start] = useTransition();
@@ -56,7 +56,7 @@ function useDeskPress(act: DeskAct, next: string | null) {
   return { busy, problem, press };
 }
 
-function Problem({ words, again }: { words: string; again: () => void }) {
+export function Problem({ words, again }: { words: string; again: () => void }) {
   return (
     <div role="alert" className="flex w-full flex-wrap items-center gap-2 text-sn-base text-ink" data-desk-problem="">
       <span className="min-w-0 flex-1 basis-52">{words}</span>
@@ -78,7 +78,7 @@ export function DeskButton({
   next,
 }: {
   act: DeskAct;
-  intent: Exclude<DeskIntent, 'take_down'>;
+  intent: Exclude<DeskIntent, 'take_down' | 'save_limit'>;
   fields: Readonly<Record<string, string>>;
   label: string;
   working: string;

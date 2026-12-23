@@ -2,7 +2,7 @@
 export type DeskAnswer = { ok: boolean; message: string };
 export type DeskAct = (formData: FormData) => Promise<DeskAnswer>;
 
-export const DESK_INTENTS = ['take_down', 'put_back', 'show', 'leave_up', 'escalate'] as const;
+export const DESK_INTENTS = ['take_down', 'put_back', 'show', 'leave_up', 'escalate', 'save_limit'] as const;
 export type DeskIntent = (typeof DESK_INTENTS)[number];
 export const isDeskIntent = (v: unknown): v is DeskIntent => (DESK_INTENTS as readonly unknown[]).includes(v);
 

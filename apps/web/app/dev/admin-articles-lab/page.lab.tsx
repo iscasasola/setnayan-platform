@@ -6,6 +6,7 @@
  *   (plain)              To review, five waiting        ?item=<id>        that card open (a sheet on a phone)
  *   ?view=all            All articles                   ?view=all&show=…&sort=…&q=…&item=…
  *   &state=empty|fail    nothing there · a read refused
+ *   ?view=rules          Rules                &limit=off|fail     not set (paused, noted on every view) · unread
  *   &press=fail          every press is refused, so the card says so
  */
 import { notFound } from 'next/navigation';
@@ -16,6 +17,7 @@ import { AdminBottomNav } from '@/app/admin/_components/admin-bottom-nav';
 import { AdminPinnedRow, AdminThumbRow } from '@/app/admin/_components/admin-tab-rows';
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { AllView } from '@/app/admin/articles/_components/all-view';
+import { PausedNote, RulesView } from '@/app/admin/articles/_components/rules-view';
 import { ReviewView } from '@/app/admin/articles/_components/review-view';
 import { deskParams, pickArticles } from '@/lib/articles-desk';
 import type { DeskAnswer } from '@/lib/articles-desk-acts';
@@ -43,7 +45,9 @@ export default async function AdminArticlesLab({ searchParams }: { searchParams:
   const at = `/admin/articles?${new URLSearchParams(Object.entries(sp).filter((e): e is [string, string] => Boolean(e[1]))).toString()}`;
 
   let body;
-  if (params.view === 'all') {
+  const limit = sp.limit === 'fail' ? ({ read: false } as const) : { read: true as const, postsPerWindow: sp.limit === 'off' ? null : 3, windowMinutes: sp.limit === 'off' ? null : 1440 };
+  if (params.view === 'rules') body = <RulesView limit={limit} params={params} act={act} />;
+  else if (params.view === 'all') {
     const articles = sp.state === 'empty' ? [] : labArticles(now);
     const picked = pickArticles(articles, params);
     const article = picked.find((a) => a.publicId === params.item) ?? picked[0];
@@ -69,6 +73,7 @@ export default async function AdminArticlesLab({ searchParams }: { searchParams:
           <AdminPinnedRow queueCounts={{}} at={at} />
           <div className="mx-auto w-full max-w-6xl px-4 pb-8 sm:px-6">
             <PageMasthead title="Articles" />
+            <PausedNote limit={limit} act={act} />
             {body}
           </div>
         </div>

@@ -5,6 +5,7 @@
  *   3 · its one action asks who is pressing before anything else, and refuses a take-down with no reason;
  *   4 · To review is the User reports rows, settled by User reports' own action: never a second queue;
  *   5 · the booked fact is asked of a held row only, and of the account's own events (pick 6);
+ *   7 · Rules is the post limit's one editor, and an empty number pauses posting;
  *   6 · a take-down or a put-back changes only a row in the other state, is kept in the Admin log, and nothing here can
  *       edit anybody's words.
  */
@@ -14,6 +15,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { stripComments } from './strip-comments';
 import { bookedFact, countStates, deskHref, deskParams, deskState, isLate, markShop, pickArticles, reviewLine, type DeskArticle, type ReviewItem } from './articles-desk';
+import { parsePostLimit, postLimitWords } from './articles-post-limit';
 import { writerNotice } from './article-moderation';
 
 const WEB = join(__dirname, '..');
@@ -93,6 +95,24 @@ test('6 · down and back: once, in the log, and nobody’s words are touched', (
   assert.match(src, /from\('admin_audit_log'\)\.insert\(/);
   const files = ['lib/article-take-down.server.ts', 'lib/articles-desk.server.ts', 'app/admin/articles/actions.ts', ...readdirSync(join(WEB, 'app/admin/articles/_components')).map((f) => `app/admin/articles/_components/${f}`)];
   for (const f of files) for (const m of read(f).matchAll(/\.update\(\{([^}]*)\}\)/g)) assert.doesNotMatch(m[1]!, /\b(body|title|tags|space_key|slug)\b/, `${f} edits somebody's post`);
+});
+
+test('7 · Rules sets the post limit, and it has one editor', () => {
+  assert.deepEqual(parsePostLimit('3', '1440'), { posts: 3, minutes: 1440 });
+  assert.deepEqual(parsePostLimit(' ', '1440'), { posts: null, minutes: null }, 'an empty number pauses posting: both columns, never half');
+  for (const [p, m] of [['0', '1440'], ['3.5', '1440'], ['10001', '60'], ['3', '10081'], ['3', ''], ['x', '60'], [null, '60']] as const) assert.equal(parsePostLimit(p, m), null, `${p} / ${m}`);
+  assert.equal(postLimitWords(3, 1440), '3 posts a day');
+  assert.equal(postLimitWords(1, 90), '1 post every 90 minutes');
+  assert.equal(postLimitWords(3, null), null, 'half set is not set');
+
+  const action = read('app/admin/articles/actions.ts');
+  const save = action.slice(action.indexOf("intent === 'save_limit'"), action.indexOf("intent === 'take_down' || intent === 'put_back'"));
+  assert.match(save, /revalidateTag\(GLOBAL_SETTINGS_TAGS\.platformSettings\)/);
+  assert.match(save, /from\('admin_audit_log'\)\s*\.insert\(/);
+  for (const old of ['app/admin/business/page.tsx', 'app/admin/business/_components/business-identity-form.tsx', 'app/admin/settings/actions.ts']) {
+    assert.doesNotMatch(read(old), /articles_(posts_per_window|limit_window_minutes)/, `${old} still edits the post limit`);
+  }
+  assert.match(read('app/admin/articles/page.tsx'), /<PausedNote limit=\{limit\}/, 'the paused note stands on every view');
 });
 
 test('8 · taken down means everywhere: no reader of published chapters forgets it', () => {

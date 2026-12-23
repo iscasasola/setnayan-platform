@@ -10,6 +10,8 @@ import { relativeTime } from '@/lib/activity';
 import { displayUrlForStoredAsset } from '@/lib/uploads';
 import { resolveStillRef } from '@/lib/papic-display-ref';
 import { resolveReport } from './actions';
+import { PickField } from '@/app/admin/team/_components/team-fields';
+import { TAKEDOWN_REASONS, takedownReasonFor } from '@/lib/article-moderation';
 import { FormFlash } from '@/app/_components/forms/form-flash';
 import { SubmitButton } from '@/app/_components/submit-button';
 
@@ -58,6 +60,9 @@ type ReportRow = {
   reviewed_at: string | null;
   created_at: string;
 };
+
+/** On an article report "Dismiss" says what it does: "Leave it up" (owner 8 Dec 2026, the Articles desk). */
+const isArticleReport = (r: ReportRow) => r.target_type === 'chapter' || r.target_type === 'chapter_reply';
 
 type StatusFilter = 'all' | 'open' | 'actioned' | 'dismissed';
 
@@ -693,32 +698,16 @@ export default async function AdminUserReportsPage({
                           </SubmitButton>
                         </form>
                       )}
-                      {/* Chapter "hide" = unfeature (Storytellers PR-D · the
-                          S0 seam wired): the resolution atomically clears
-                          showcase_featured_at so the chapter drops off the
-                          /realstories shelf instantly; it stays published on
-                          the creator's own page. */}
-                      {r.target_type === 'chapter' && (
-                        <form action={resolveReport}>
+                      {/* 📰 Taken down with a reason, and the writer is told it on their bell (owner 8 Dec 2026, picks 1 and 3). */}
+                      {(r.target_type === 'chapter' || r.target_type === 'chapter_reply') && (
+                        <form action={resolveReport} className="flex w-full flex-wrap items-end gap-2" data-take-down="">
                           <input type="hidden" name="report_id" value={r.report_id} />
                           <input type="hidden" name="action" value="hide" />
-                          <SubmitButton
-                            className={actionButtonClass('neutral')}
-                            pendingLabel="Removing…"
-                          >
-                            <EyeOff aria-hidden strokeWidth={2} /> <span className="lbl">Take the article down</span>
-                          </SubmitButton>
-                        </form>
-                      )}
-                      {r.target_type === 'chapter_reply' && (
-                        <form action={resolveReport}>
-                          <input type="hidden" name="report_id" value={r.report_id} />
-                          <input type="hidden" name="action" value="hide" />
-                          <SubmitButton
-                            className={actionButtonClass('neutral')}
-                            pendingLabel="Removing…"
-                          >
-                            <EyeOff aria-hidden strokeWidth={2} /> <span className="lbl">Take the reply down</span>
+                          <div className="w-full sm:w-auto">
+                            <PickField fieldName="writer_reason" label="Reason, told to the writer" options={TAKEDOWN_REASONS} initial={takedownReasonFor(r.reason)} data="writer-reason" />
+                          </div>
+                          <SubmitButton className={actionButtonClass('neutral')} pendingLabel="Taking down…">
+                            <EyeOff aria-hidden strokeWidth={2} /> <span className="lbl">{r.target_type === 'chapter' ? 'Take the article down' : 'Take the reply down'}</span>
                           </SubmitButton>
                         </form>
                       )}
@@ -753,9 +742,9 @@ export default async function AdminUserReportsPage({
                         <input type="hidden" name="action" value="dismiss" />
                         <SubmitButton
                           className={actionButtonClass('neutral', { quiet: true })}
-                          pendingLabel="Dismissing…"
+                          pendingLabel={isArticleReport(r) ? 'Leaving it up…' : 'Dismissing…'}
                         >
-                          <X aria-hidden strokeWidth={2} /> <span className="lbl">Dismiss</span>
+                          <X aria-hidden strokeWidth={2} /> <span className="lbl">{isArticleReport(r) ? 'Leave it up' : 'Dismiss'}</span>
                         </SubmitButton>
                       </form>
                       )}

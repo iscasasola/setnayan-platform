@@ -6,6 +6,16 @@
  * and glance formatters, so what it shows is what the Home shows.
  *
  *   ?next=guide|date|guests|invite|papic|ai|plan   which Next card (default: guide)
+ *   ?type=birthday|gender_reveal|christening|debut|wake|corporate|gala_night|grand_opening
+ *     [&name=Mateo] [&age=7] [&title=…]  🎂 Today for an event of THAT type (`lab-event-type.ts`): a fixture event row of
+ *                                    the type — named by the guided run's own namer ("Mateo’s Christening", "Lola Rosa
+ *                                    turns 80"), dated 60 days out — fed to the real `homeCoverWords` (eyebrow · name),
+ *                                    `homeFacts` (countdown), `eventNoun` (the Next card), the type's starting needs
+ *                                    (`defaultPresetFor` — a birthday / wake is an open event: One QR · Switch on more),
+ *                                    its own plan tasks (`checklistDefForEventType` → `planningProgress`) and the real
+ *                                    first-run gate (`&run=1` draws none of the wedding's setup rows). `&settings=1`
+ *                                    opens Event settings on that type's words. Absent / `wedding`: the lab as it was.
+ *                                    The Schedule fact is "none yet" unless `&sched=` asks (the sample chapters are a wedding's).
  *   ?unread=1 (or ?fail=1)           every read failed — said so, with ⟳ Reload (H3)
  *   ?hidden=1                        the budget is not shared with this viewer
  *   ?pays=none                       💸 money still owed but no payment dated (Walkthrough 5 C5: never "Nothing to settle")
@@ -108,6 +118,8 @@ import { eventTodayAsks } from '@/app/dashboard/[eventId]/_components/event-toda
 import { firstRunHomeRows } from '@/lib/first-run-home';
 import { manilaToday } from '@/lib/chat-cards';
 import { labEventSettingsRows, labYourAccessRows } from './lab-event-settings';
+import { labTypeNeeds, labTypeTodo, labTypedEvent } from './lab-event-type';
+import { eventNoun } from '@/lib/event-noun';
 import { PapicBuySheet } from '@/app/dashboard/[eventId]/studio/papic/_components/papic-buy-sheet';
 import { PapicCameraSettings } from '@/app/dashboard/[eventId]/studio/papic/_components/papic-camera-settings';
 import { PapicHeadPicker } from '@/app/dashboard/[eventId]/studio/papic/_components/papic-head-picker';
@@ -412,13 +424,15 @@ const LAB_HUB_PICK: HomeHubPickRead = { ok: true, pinned: null, byDate: 'rsvp' }
 export default async function HomeLab({
   searchParams,
 }: {
-  searchParams: Promise<{ on?: string; stage?: string; photos?: string; bought?: string; v11?: string; proto?: string; next?: string; unread?: string; fail?: string; hidden?: string; store?: string; papic?: string; view?: string; early?: string; shots?: string; needs?: string; apple?: string; live?: string; screen?: string; shell?: string; paid?: string; order?: string; spot?: string; face?: string; before?: string; type?: string; phase?: string; for?: string; one?: string; coord?: string; level?: string; shop?: string; card?: string; cardphase?: string; head?: string; save?: string; challenges?: string; open?: string; need?: string; state?: string; browser?: string; desk?: string; prints?: string; settings?: string; row?: string; date?: string; nodate?: string; picked?: string; as?: string; asked?: string; person?: string; whos?: string; chapter?: string; sched?: string; plan?: string; times?: string; schedule?: string; moved?: string; page?: string; empty?: string; tomorrow?: string; es?: string; done?: string; isday?: string; board?: string; hubvis?: string; pays?: string; held?: string; photo?: string; logo?: string; ground?: string; run?: string; dayban?: string }>;
+  searchParams: Promise<{ on?: string; stage?: string; photos?: string; bought?: string; v11?: string; proto?: string; next?: string; unread?: string; fail?: string; hidden?: string; store?: string; papic?: string; view?: string; early?: string; shots?: string; needs?: string; apple?: string; live?: string; screen?: string; shell?: string; paid?: string; order?: string; spot?: string; face?: string; before?: string; type?: string; phase?: string; for?: string; one?: string; coord?: string; level?: string; shop?: string; card?: string; cardphase?: string; head?: string; save?: string; challenges?: string; open?: string; need?: string; state?: string; browser?: string; desk?: string; prints?: string; settings?: string; row?: string; date?: string; nodate?: string; name?: string; age?: string; title?: string; picked?: string; as?: string; asked?: string; person?: string; whos?: string; chapter?: string; sched?: string; plan?: string; times?: string; schedule?: string; moved?: string; page?: string; empty?: string; tomorrow?: string; es?: string; done?: string; isday?: string; board?: string; hubvis?: string; pays?: string; held?: string; photo?: string; logo?: string; ground?: string; run?: string; dayban?: string }>;
 }) {
   if (process.env.NODE_ENV === 'production') notFound();
   const q = await searchParams;
   const labAs = q.as === 'helper' || q.as === 'coordinator' ? q.as : null;
   const unread = q.unread === '1' || q.fail === '1';
   const proto = q.proto === '1';
+  /* 🎂 `?type=` — the lab's event of that type (`lab-event-type.ts`); null for a wedding, and the lab is as it was. */
+  const T = labTypedEvent(q.type, { name: q.name, age: q.age, title: q.title });
   /* The prototype's own figures, for the side-by-side (prototypes/home_and_guests_2026-10-07_fable.html). */
   const F0 = proto
     ? { eyebrow: 'Wedding · Fri, Dec 18, 2026', shortDate: 'Dec 18', name: 'Cale & Ice', days: 72, coming: 7, noReply: 2, paid: 0, owing: 1056000 }
@@ -445,17 +459,20 @@ export default async function HomeLab({
               for_tag: q.for === 'shop' ? LAB_SHOP_TAG : LAB_PERSON_TAG,
             }),
           }
-        : F0;
+        : T
+          ? { ...F0, ...homeCoverWords({ event_type: T.type, event_date: T.eventDate, display_name: T.displayName }) }
+          : F0;
   /* 🗓 `?nodate=1` / `?picked=` — the event's date as the lab's date door left it (owner 2026-11-05): no date yet, or the
      day just picked, worded by the REAL `homeCoverWords` and counted down by the REAL `homeFacts`. */
   const dayOf = (v: string | undefined) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
-  const pickedDay = dayOf(q.picked) ?? (q.nodate === '1' ? dayOf((await cookies()).get('lab_home_date')?.value) : null);
+  // 🎂 A typed event's own date stands in where none was picked, so its countdown is the real `homeFacts` too.
+  const pickedDay = dayOf(q.picked) ?? (q.nodate === '1' ? dayOf((await cookies()).get('lab_home_date')?.value) : T?.eventDate ?? null);
   const labDated = pickedDay
     ? homeFacts({ eventDate: pickedDay, precision: 'day', timezone: null, guests: { stats: LAB_NO_GUEST_STATS, measured: false, noReply: 0, coming: 0 }, money: 'hidden' })
     : null;
   const labDate: { cover: Partial<typeof F>; countdown: { value: string; label: string; days: number | null; hasDate: boolean; long: string; placeLine: string } } | null = pickedDay && labDated
     ? {
-        cover: homeCoverWords({ event_type: 'wedding', event_date: pickedDay, display_name: F.name }),
+        cover: homeCoverWords({ event_type: T?.type ?? 'wedding', event_date: pickedDay, display_name: F.name }),
         countdown: {
           ...labDated.days,
           days: labDated.figures.days,
@@ -465,14 +482,16 @@ export default async function HomeLab({
         },
       }
     : q.nodate === '1'
-      ? { cover: { eyebrow: 'Wedding', shortDate: '' }, countdown: { value: '—', label: 'No date yet', days: null, hasDate: false, long: '', placeLine: 'Tagaytay' } }
+      ? { cover: { eyebrow: T ? homeCoverWords({ event_type: T.type }).eyebrow : 'Wedding', shortDate: '' }, countdown: { value: '—', label: 'No date yet', days: null, hasDate: false, long: '', placeLine: 'Tagaytay' } }
       : null;
   const labForWho: ForTag | undefined = 'forWho' in F ? (F.forWho as ForTag | undefined) : undefined;
   // 🏷 The Events board's Planning posters (owner 22 Oct 2026) — the real card parts on fixture facts.
   if (q.view === 'board') return <LabBoard tagged={q.for === '1'} one={q.one === '1'} />;
-  const picked = proto
+  const picked0 = proto
     ? { guide: null, hasDate: true, guests: { total: 14, unsent: 3 }, noun: 'wedding' as const, papicReady: false, aiOffer: false }
     : STATES[q.next ?? 'guide'] ?? STATES.guide!;
+  // 🎂 The Next card's noun is the event's (`eventNoun`: "Set your event date"), and an undated event has no date.
+  const picked: HomeNextInput = T ? { ...picked0, noun: eventNoun(T.type), hasDate: picked0.hasDate && q.nodate !== '1' } : picked0;
   const E = '00000000-0000-4000-8000-000000000000';
   // 👻 `?view=memories-loading` — Memories' loading file in the event's shell (Phase 8 · Host 2, board 5 "Memories · Loading").
   if (q.view === 'memories-loading') {
@@ -489,7 +508,7 @@ export default async function HomeLab({
     return (
       <LabShell eventId={E}>
         <LabPathname path={`/dashboard/${E}`} child={q.on === 'child'}>
-          <HomeCoverWordsProvider eventId={E} words={homeCoverWords({ event_type: 'wedding', event_date: '2027-03-14', display_name: 'Carmina & Paolo' })}>
+          <HomeCoverWordsProvider eventId={E} words={T ? homeCoverWords({ event_type: T.type, event_date: T.eventDate, display_name: T.displayName }) : homeCoverWords({ event_type: 'wedding', event_date: '2027-03-14', display_name: 'Carmina & Paolo' })}>
             <EventSectionLoading />
           </HomeCoverWordsProvider>
         </LabPathname>
@@ -525,7 +544,7 @@ export default async function HomeLab({
     );
   }
   // 🗓 Home's "Parts of the page" switches over the real What-guests-see table — "The day's program" row (2026-11-06).
-  if (q.view === 'guests-see') return <LabGuestsSee page={q.page} eventId={E} />;
+  if (q.view === 'guests-see') return <LabGuestsSee page={q.page} eventId={E} typed={T} />;
   // 💎 Host 5 — far from the lab's Papic ladder seed, whose figures are not Event Pro's.
   if (q.view === 'pro') {
     const offer = resolveHubProOffer({ channel: 'save_the_date', phase: 'plan', ownsPro: false });
@@ -758,8 +777,14 @@ export default async function HomeLab({
   // 🚪 What the event needs — a preset's needs read back exactly as the dashboard reads the columns.
   const labNeeds =
     q.needs && (NEED_PRESETS as readonly string[]).includes(q.needs)
-      ? readEventNeeds(needsColumns(needsForPreset(q.needs as NeedPreset, { marketplace: true })))
-      : null;
+      ? T
+        ? labTypeNeeds(T, q.needs as NeedPreset)
+        : readEventNeeds(needsColumns(needsForPreset(q.needs as NeedPreset, { marketplace: true })))
+      : // 🎂 A typed event starts on its type's own preset (`DEFAULT_PRESET_BY_TYPE`), as its creation writes it.
+        T
+        ? labTypeNeeds(T)
+        : null;
+  const labMarketplace = T ? T.profile.marketplaceEnabled === true : true;
   const input0: HomeNextInput = unread ? { ...base, guide: null, guests: null } : base;
   const input: HomeNextInput = labNeeds ? { ...input0, needs: labNeeds } : input0;
   const next = pickHomeNext(input);
@@ -773,7 +798,8 @@ export default async function HomeLab({
       ? null
       : unread || q.sched === 'unread'
         ? ('unread' as const)
-        : q.sched === 'none'
+        : /* 🎂 A typed event has no chapters yet unless `&sched=` asks: the sample chapters are a wedding's. */
+          q.sched === 'none' || (T && !q.sched)
           ? { chapters: 0, now: [], next: [], then: [], toApprove: 0, needYou: 0, oweTimes: 0, pro: false }
           : /* 📅 Today's schedule fact (3 Dec 2026): `untimed` — no chapter keeps a clock yet · `after` — every chapter has passed. */
             q.sched === 'untimed'
@@ -803,7 +829,21 @@ export default async function HomeLab({
                 : null;
   /* 👻 `?empty=1` — THE EMPTY LOOK (Build 5 Lane H): a new event, every read answered and empty — each widget's honest
      face with its greyed Example under it (`fixtureControlEmpty`, the same fixture the guard renders). */
-  const labControl = q.empty === '1' ? fixtureControlEmpty(E) : (unread ? fixtureControlUnread : fixtureControl)(E, {
+  const labControl = q.empty === '1'
+    ? fixtureControlEmpty(
+        E,
+        /* 🎂 A NEW event of the type: empty, but for what its creation wrote — the date and the type's plan tasks. */
+        T
+          ? {
+              // Nothing started: no guide round, nobody on the list — the picker's own answer for that.
+              next: q.next ? next : pickHomeNext({ ...input, guide: null, guests: { total: 0, unsent: 0 } }),
+              checklist: labTypeTodo(T),
+              ...(labDate ? { countdown: labDate.countdown } : {}),
+              ...(labNeeds?.guestList === false ? { guests: null } : {}),
+            }
+          : {},
+      )
+    : (unread ? fixtureControlUnread : fixtureControl)(E, {
     next,
     schedule: labSchedule,
     countdown: labDate
@@ -815,12 +855,16 @@ export default async function HomeLab({
     ...(q.hidden === '1' ? { budget: null } : unread ? {} : { budget: { paidPhp: F.paid, owingPhp: F.owing, pays: q.pays === 'none' ? [] : fixturePays() } }),
     /* ✅ To do (owner 2026-11-01, "Checklist merges into Planning Stage"): the SAME fixture list `/dev/schedule-lab?view=
        preparation` draws, counted by the SAME rule (`planningProgress`) — so the tile here and the list there agree. */
-    ...(unread ? {} : { checklist: labTodoFacts() }),
+    ...(unread ? {} : { checklist: T ? labTypeTodo(T) : labTodoFacts() }),
   });
   /* 🌐 `&hubvis=unlisted|private` — the Event Hub tile over an Unlisted / Private Hub: it names its reach, never "live"
      (L5 · C6, `hubReachOf`). */
+  /* 🎂 The Event Hub's address is the typed event's own (`slugify` over its name), never the sample couple's. */
+  if (T && labControl.hub && labControl.hub !== 'unread' && labControl.hub.publicUrl) {
+    labControl.hub = { ...labControl.hub, publicUrl: `https://setnayan.com/${T.slug}`, where: `setnayan.com/${T.slug} · Public` };
+  }
   if ((q.hubvis === 'unlisted' || q.hubvis === 'private') && labControl.hub && labControl.hub !== 'unread') {
-    labControl.hub = { ...labControl.hub, visibility: q.hubvis, where: `setnayan.com/ana-and-miguel · ${q.hubvis === 'unlisted' ? 'Unlisted' : 'Private'}` };
+    labControl.hub = { ...labControl.hub, visibility: q.hubvis, where: `setnayan.com/${T?.slug ?? 'ana-and-miguel'} · ${q.hubvis === 'unlisted' ? 'Unlisted' : 'Private'}` };
   }
   /* 🏠 `&moved=1|unread` — the lines for what moved (event-menu reorganisation): Guests' "N without a seat" (→ Guests ›
      Seats) and Suppliers' "N looks on your board" (→ Find's board), or both reads refused. */
@@ -871,7 +915,11 @@ export default async function HomeLab({
              rows for what the wedding no longer asks; `&run=kept` once a moment is kept and the rest answered;
              `&run=fail` the one read refused. */
           firstRun:
-            q.run === '1'
+            /* 🎂 Any other type: `readFirstRunHome` answers null for an event that is not a wedding (its first line),
+               and the real rows of a null read are none — no Love Story, no co-host, no ceremony row. */
+            T && q.run
+              ? firstRunHomeRows({ eventId: E, read: null, pax: null, budgetTargetPhp: null, guide: null })
+              : q.run === '1'
               ? firstRunHomeRows({ eventId: E, read: { ok: true, runOn: true, loveStoryKept: false, ceremonyLocked: false, partnerJoined: false, partnerName: 'Marco' }, pax: null, budgetTargetPhp: null, guide: { hero: 'left', theme: 'left' } })
               : q.run === 'kept'
                 ? firstRunHomeRows({ eventId: E, read: { ok: true, runOn: false, loveStoryKept: true, ceremonyLocked: true, partnerJoined: true, partnerName: 'Marco' }, pax: 120, budgetTargetPhp: 1, guide: null })
@@ -887,7 +935,7 @@ export default async function HomeLab({
         /* `&as=helper|coordinator` — 🪪 a helper's ⚙ (owner 2026-10-31): the same sheet, "Your access" alone, read-only. */
         eventSettings={labAs === null}
         helperSettings={labAs !== null}
-        eventSettingsRows={labAs ? labYourAccessRows(E, labAs, q.asked === '1') : labEventSettingsRows(E, q.asked === '1')}
+        eventSettingsRows={labAs ? labYourAccessRows(E, labAs, q.asked === '1') : labEventSettingsRows(E, q.asked === '1', T)}
         /* `?settings=1[&row=access]` — the sheet opens with the page, as Home's own link does (the ☰'s mark). */
         dateFinderOpen={q.date === 'find'}
         eventSettingsLink={{
@@ -905,7 +953,7 @@ export default async function HomeLab({
           ...(labForWho ? { forWho: labForWho } : {}),
         }}
         /* 🖼 `&ground=image|paper` — the Event Hub's main background under the name (`lib/home-cover.ts`); `&photo=1` — main's photo cover; absent = colour. */
-        ground={q.ground === 'image' ? { kind: 'image', src: '/event-types/wedding.webp', ink: 'rgb(var(--color-ink))', scrim: 'rgb(var(--color-page) / 0.6)' } : q.ground === 'paper' ? { kind: 'paper', background: 'rgb(var(--color-raised))', ink: 'rgb(var(--color-ink))' } : q.photo === '1' ? { kind: 'image', src: '/event-types/wedding.webp', ink: 'rgb(251 250 247)', scrim: 'rgba(20,14,10,.62)' } : null}
+        ground={q.ground === 'image' ? { kind: 'image', src: `/event-types/${T?.type ?? 'wedding'}.webp`, ink: 'rgb(var(--color-ink))', scrim: 'rgb(var(--color-page) / 0.6)' } : q.ground === 'paper' ? { kind: 'paper', background: 'rgb(var(--color-raised))', ink: 'rgb(var(--color-ink))' } : q.photo === '1' ? { kind: 'image', src: `/event-types/${T?.type ?? 'wedding'}.webp`, ink: 'rgb(251 250 247)', scrim: 'rgba(20,14,10,.62)' } : null}
         next={next}
         control={labControl}
         /* ⭐ The plan fact (3 Dec 2026): `&held=free|plus|pro|ultra|unread` — the held plan as the one reader names it
@@ -914,7 +962,7 @@ export default async function HomeLab({
           held: q.held === 'unread' || unread ? null : labHeldPlan(q.held),
           href: q.store === '1' && !labApple ? null : routes.dashboard.eventServices(E),
         }}
-        needs={labNeeds ? { ...labNeeds, switchOn: switchOnRows(labNeeds, { marketplace: true }) } : null}
+        needs={labNeeds ? { ...labNeeds, switchOn: switchOnRows(labNeeds, { marketplace: labMarketplace }) } : null}
         services={homeServices({
           next: next.kind,
           storeShell: q.store === '1',

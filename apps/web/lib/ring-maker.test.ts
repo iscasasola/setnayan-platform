@@ -64,7 +64,7 @@ test('3 · an empty library prices nothing and says so', () => {
   assert.deepEqual(q.lines, [], 'no line from a null price');
   assert.equal(q.totalCentavos, 0);
   assert.ok(q.notPriced.length > 0, 'the unpriced items are said');
-  assert.match(q.note, /Not priced:/);
+  assert.doesNotMatch(q.note, /not priced/i, "the couple reads the note (supplier walk 4, 23 Dec 2026)");
 });
 
 test('3b · a priced library gives only its own priced lines', () => {

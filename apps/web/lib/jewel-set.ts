@@ -99,7 +99,6 @@ export function jewelSetQuoteOf(parts: readonly { kind: JewelKind; title: string
     `Jewellery set: ${jewelSetTitle(ordered.map((p) => p.kind)).toLowerCase()}`,
     ...ordered.map((p) => `${LABEL[p.kind]}: ${p.title}`),
     metalDates.length ? `Metal prices of ${metalDates.join(', ')}.` : null,
-    notPriced.length ? `Not priced: ${notPriced.join('; ')}.` : null,
   ]
     .filter(Boolean)
     .join('\n')

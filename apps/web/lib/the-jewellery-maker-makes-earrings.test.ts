@@ -105,7 +105,7 @@ test('5 · prices are the jeweller’s own; the couple never sees one', () => {
   assert.deepEqual(empty.lines, [], 'no line from a null price');
   assert.equal(empty.totalCentavos, 0);
   assert.ok(empty.notPriced.some((l) => /Making the pair/.test(l)));
-  assert.match(empty.note, /Not priced:/);
+  assert.doesNotMatch(empty.note, /not priced/i, "the couple reads the note (supplier walk 4, 23 Dec 2026)");
   o.earrings!.styles = o.earrings!.styles.map((s) => ({ ...s, labourCentavos: 150_000 }));
   o.gems = o.gems.map((g) => ({ ...g, perCaratCentavos: 2_000_000 }));
   o.sideStoneCentavos = 5_000;

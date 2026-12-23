@@ -633,7 +633,6 @@ export function ringQuoteOf(o: RingShopOptions, c: RingConfig): RingQuote {
     ringDesignTitle(c),
     ...c.pieces.map((p) => describeRingPiece(c, p)),
     metalDates.length ? `Metal prices of ${metalDates.join(', ')}.` : null,
-    notPriced.length ? `Not priced: ${notPriced.join('; ')}.` : null,
   ]
     .filter(Boolean)
     .join('\n')
@@ -686,12 +685,13 @@ export function ringDesignRefOf(body: string | null | undefined): string | null 
  * offer, and its priced lines after the first as the extras (the first — the lead piece — rides the card's own line,
  * so no line is ever drawn at ₱0 and the offer is never below the extras).
  */
-export function ringQuotePrefill(quote: Pick<RingQuote, 'lines' | 'totalCentavos' | 'note'>, cards: readonly ShopRingCard[]): { picked: string[]; offerCentavos: number; note: string; lines: RingQuoteLine[] } {
+export function ringQuotePrefill(quote: Pick<RingQuote, 'lines' | 'totalCentavos' | 'note' | 'notPriced'>, cards: readonly ShopRingCard[]): { picked: string[]; offerCentavos: number; note: string; lines: RingQuoteLine[]; notPriced: string[] } {
   return {
     picked: cards.length === 1 ? [cards[0]!.id] : [],
     offerCentavos: quote.totalCentavos,
     note: quote.note,
     lines: quote.lines.slice(1),
+    notPriced: quote.notPriced,
   };
 }
 

@@ -91,7 +91,7 @@ test('3 · the quote reads only the shop list: unpriced parts are named, priced 
   assert.equal(q.lines[0]!.centavos, SAMPLE * 2, 'the making line counts every bag');
   const pre = bagQuotePrefill(q, bagDesignRows(c));
   assert.equal(pre.offerCentavos, q.totalCentavos);
-  assert.match(pre.note, /^Not priced on your list:/);
+  assert.doesNotMatch(pre.note, /not priced/i, 'the bride reads the note');
   const y = bagYardage(c, 2);
   assert.ok(y.outer[0]!.metres > 0 && y.lining > 0);
 });

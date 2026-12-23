@@ -78,6 +78,7 @@ export function PahinaKeepsake({
   tableLabel,
   venueName,
   eventDate,
+  photosHere = true,
 }: {
   /** 'accepted' = the RSVPed reward state; 'attended' = the after-event memento. */
   variant: 'accepted' | 'attended';
@@ -86,6 +87,8 @@ export function PahinaKeepsake({
   tableLabel: string | null;
   venueName: string | null;
   eventDate: string | null;
+  /** The page still draws the guest's photos (the day and the day after); after that they are under Me. */
+  photosHere?: boolean;
 }) {
   const stamp = variant === 'accepted' ? 'Joyfully accepted' : 'You were there';
   const roman = romanDate(eventDate);
@@ -147,7 +150,9 @@ export function PahinaKeepsake({
       <p className="text-sm leading-relaxed text-ink/70">
         {variant === 'accepted'
           ? 'Keep this page — it’s your invitation, your seat, and your QR on the day.'
-          : 'Thank you for being there. Your photos from the day are on this page.'}
+          : photosHere
+            ? 'Thank you for being there. Your photos from the day are on this page.'
+            : 'Thank you for being there. Your photos from the day are under Me.'}
       </p>
     </section>
   );

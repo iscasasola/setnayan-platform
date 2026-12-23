@@ -265,8 +265,8 @@ test('6b · the default never overwrites a number the admin typed, and the admin
 test('7 · the moderator’s Show it, as the service role: the hold lifts, it stays Anonymous, the report is actioned', async () => {
   // The exact writes of `resolveReport` (app/admin/user-reports/actions.ts, action `show`) through the admin client.
   const action = readFileSync(join(__dirname, '../../app/admin/user-reports/actions.ts'), 'utf8');
-  assert.match(action, /from\('creator_chapters'\)\.update\(\{ held_at: null \}\)\.eq\('public_id', report\.target_id/);
-  assert.match(action, /from\('creator_chapter_replies'\)\.update\(\{ held_at: null \}\)\.eq\('reply_id', report\.target_id/);
+  assert.match(action, /from\('creator_chapters'\)\s*\.update\(\{ held_at: null \}\)\s*\.eq\('public_id', report\.target_id/);
+  assert.match(action, /from\('creator_chapter_replies'\)\s*\.update\(\{ held_at: null \}\)\s*\.eq\('reply_id', report\.target_id/);
   assert.match(action, /show: 'actioned'/);
   const show = async (targetType: 'chapter' | 'chapter_reply', targetId: string) => {
     await db.exec('SET ROLE service_role');

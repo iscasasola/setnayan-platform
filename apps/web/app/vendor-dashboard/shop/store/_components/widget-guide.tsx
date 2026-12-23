@@ -1,5 +1,4 @@
 import Image from 'next/image';
-import { ImageIcon } from 'lucide-react';
 import { stepsLine } from '@/lib/help/guides';
 import type { WidgetGuide } from '@/lib/supplier-store-guides';
 
@@ -9,8 +8,9 @@ import type { WidgetGuide } from '@/lib/supplier-store-guides';
  * screen's picture. Owner 23 Nov 2026 via the controller: *"Yes, guides only"* — no trial, no "Try it first"; every
  * widget gets this guide, opened from its Store page (`#guide`) and from its panel in Your tools ("How to use it").
  *
- * 🖼 A step with no captured screen yet draws an EMPTY picture frame (an icon, no words, no stand-in drawing) — never a
- * fake shot. The pictures land as real 375 px captures in `public/` and are named in `lib/supplier-store-guides.ts`.
+ * 🖼 A step with no captured screen yet draws its words alone — no empty frame (four blank picture boxes on every
+ * widget's page read as a broken page, supplier walk 4, 23 Dec 2026) and never a fake shot. The pictures land as real 375 px
+ * captures in `public/` and are named in `lib/supplier-store-guides.ts`.
  */
 export function WidgetGuideSteps({ guide }: { guide: WidgetGuide }) {
   if (guide.steps.length === 0) {
@@ -45,11 +45,7 @@ export function WidgetGuideSteps({ guide }: { guide: WidgetGuide }) {
                   className="sn-frame mt-3 h-48 w-full object-cover object-top"
                   data-guide-shot=""
                 />
-              ) : (
-                <span role="img" aria-label="No picture of this step yet" className="sn-frame mt-3 grid h-32 w-full place-items-center text-[color:var(--m-slate-2)]" data-guide-shot-missing="">
-                  <ImageIcon aria-hidden className="h-6 w-6" strokeWidth={1.5} />
-                </span>
-              )}
+              ) : null}
             </div>
           </li>
         ))}

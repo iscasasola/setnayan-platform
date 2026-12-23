@@ -148,6 +148,7 @@ test('8 · every widget has its How to use it guide — on its Toolkit page and 
   const makers = read('app/vendor-dashboard/shop/_components/shop-makers.tsx');
   assert.match(makers, /label="How to use it" href=\{`\$\{routes\.vendorDashboard\.shop\.store\.item\('tools', picked\.key\)\}#guide`\}/, 'a widget’s panel lost its How to use it door');
   const view = read('app/vendor-dashboard/shop/store/_components/widget-guide.tsx');
-  assert.match(view, /data-guide-shot-missing/, 'a missing picture must draw an empty frame');
+  // Supplier walk 4, 23 Dec 2026: no picture yet = the words alone. An empty frame on every step read as a broken page.
+  assert.doesNotMatch(view, /data-guide-shot-missing|ImageIcon/, 'an empty picture frame is back');
   assert.doesNotMatch(view, /placeholder|sample|example\.(png|jpg)/i, 'a stand-in picture');
 });

@@ -411,6 +411,19 @@ export const EVERY_SERVICE_TAG: ToolTag = { label: 'Every service', group: null 
 /** A seed category's service kind, the way the kind keys are spelt ("Live Band" → live_band). */
 const kindOf = (category: string) => nameKey(category).replace(/ /g, '_');
 
+/**
+ * Who a maker is for, where the category table has no row spelt like its services (the Cake Maker's "Cake" is a row; a
+ * gown, shoe, ring, bag or bouquet shop is not). Without this its page said "For: Any shop" — it serves one kind of
+ * shop, and the card gate below already keeps it to that kind. Words only: never a gate.
+ */
+const MAKER_FOR_TAG: Partial<Record<SpecializedToolKey, ToolTag>> = {
+  attire_tool: { label: 'Custom Gown', group: null },
+  shoe_tool: { label: 'Custom Shoes', group: null },
+  jewelry_tool: { label: 'Jewellery', group: null },
+  bag_tool: { label: 'Bridal Bag', group: null },
+  bouquet_tool: { label: 'Florals', group: null },
+};
+
 /** Which supplier types this tool is for, in the table's order. */
 export function toolTags(tool: SpecializedTool, overrides: HubOverrides = new Map()): ToolTag[] {
   if (tool.key === 'scanner') return [EVERY_SERVICE_TAG];
@@ -424,7 +437,9 @@ export function toolTags(tool: SpecializedTool, overrides: HubOverrides = new Ma
     if (tool.key === 'song_bank') return isMusicToolCategory([kindOf(category)]);
     return tool.hubKeys.some((k) => tools.includes(k));
   };
-  return HUB_TOOLS_SEED.filter((r) => fits(r.category, overrides.get(nameKey(r.category)) ?? r.tools)).map((r) => ({ label: r.category, group: r.group }));
+  const tags = HUB_TOOLS_SEED.filter((r) => fits(r.category, overrides.get(nameKey(r.category)) ?? r.tools)).map((r) => ({ label: r.category, group: r.group }));
+  const maker = MAKER_FOR_TAG[tool.key];
+  return tags.length === 0 && maker ? [maker] : tags;
 }
 
 /**

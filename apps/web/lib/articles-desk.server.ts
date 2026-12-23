@@ -309,6 +309,11 @@ export type DeskComment = { replyId: string; by: string; words: string; at: stri
 export type OpenArticle = {
   words: string;
   tags: string[];
+  spaceKey: string | null;
+  /** The version that was opened: an edit is kept only on this one. */
+  updatedAt: string;
+  /** When the team last edited it after it went public. */
+  editedAt: string | null;
   /** Null = the count could not be read. */
   helpful: number | null;
   /** Held or reported posts only, for moderation. `undefined` = not shown for this post; null = couldn't read. */
@@ -321,7 +326,7 @@ const COMMENTS_MAX = 100;
 
 export async function readOpenArticle(a: DeskArticle): Promise<DeskRead<OpenArticle>> {
   const admin = createAdminClient();
-  const { data, error } = await admin.from('creator_chapters').select('chapter_id, body, tags, user_id, is_journal').eq('public_id', a.publicId).maybeSingle();
+  const { data, error } = await admin.from('creator_chapters').select('chapter_id, body, tags, user_id, is_journal, space_key, updated_at, edited_at').eq('public_id', a.publicId).maybeSingle();
   if (error || !data) {
     if (error) logQueryError('articles desk (one article)', error);
     return { ok: false };
@@ -363,6 +368,9 @@ export async function readOpenArticle(a: DeskArticle): Promise<DeskRead<OpenArti
     data: {
       words: (data.body as string | null) ?? '',
       tags: (data.tags as string[] | null) ?? [],
+      spaceKey: (data.space_key as string | null) ?? null,
+      updatedAt: data.updated_at as string,
+      editedAt: (data.edited_at as string | null) ?? null,
       helpful: votes.error ? null : (votes.count ?? 0),
       account: showAccount ? (people.ok ? accountName(person.get(data.user_id as string)) : null) : undefined,
       down: log.error
@@ -396,4 +404,14 @@ export async function readOpenArticle(a: DeskArticle): Promise<DeskRead<OpenArti
             },
     },
   };
+}
+
+/** The eight spaces, in Setnayan's order, for the write form. */
+export async function readSpaceChoices(): Promise<DeskRead<{ key: string; name: string }[]>> {
+  const { data, error } = await createAdminClient().from('article_spaces').select('space_key, name').order('sort_order');
+  if (error) {
+    logQueryError('articles desk (space choices)', error);
+    return { ok: false };
+  }
+  return { ok: true, data: (data ?? []).map((s) => ({ key: s.space_key as string, name: s.name as string })) };
 }

@@ -6,7 +6,7 @@
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { requireAdmin } from '@/lib/admin/require-admin';
 import { deskParams, pickArticles } from '@/lib/articles-desk';
-import { readAllArticles, readBooked, readOpenArticle, readToReview } from '@/lib/articles-desk.server';
+import { readAllArticles, readBooked, readOpenArticle, readSpaceChoices, readToReview } from '@/lib/articles-desk.server';
 import { fetchArticlesPostLimit } from '@/lib/platform-settings';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { deskAct } from './actions';
@@ -26,10 +26,10 @@ export default async function AdminArticlesPage({ searchParams }: { searchParams
   let body;
   if (params.view === 'rules') body = <RulesView limit={limit} params={params} act={deskAct} />;
   else if (params.view === 'all') {
-    const read = await readAllArticles(now);
+    const [read, spaces] = await Promise.all([readAllArticles(now), readSpaceChoices()]);
     const picked = read.ok ? pickArticles(read.data.articles, params) : [];
     const article = picked.find((a) => a.publicId === params.item) ?? picked[0];
-    body = <AllView read={read} params={params} open={article ? { article, read: await readOpenArticle(article) } : null} act={deskAct} />;
+    body = <AllView read={read} params={params} open={article ? { article, read: await readOpenArticle(article) } : null} spaces={spaces.ok ? spaces.data : null} act={deskAct} />;
   } else {
     const read = await readToReview();
     const shown = read.ok ? read.data.items.filter((i) => !params.only || i.held === (params.only === 'held')) : [];

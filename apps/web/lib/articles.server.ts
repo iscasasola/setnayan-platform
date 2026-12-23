@@ -65,6 +65,8 @@ export type ArticleCard = {
   votedByMe: boolean;
   publishedAt: string | null;
   updatedAt: string;
+  /** When the team last edited one of Setnayan's own articles after it went public (owner 8 Dec 2026, pick 5). */
+  editedAt: string | null;
   /** The writer's event, as they chose to show it (Stage 5b): ranges and the month only. Null = none. */
   eventLine: EventLine | null;
 };
@@ -160,7 +162,7 @@ export type Article = ArticleCard & {
 export type ArticleSort = FeedSort;
 
 const ARTICLE_COLS =
-  'chapter_id, public_id, slug, title, body, tags, is_journal, posted_as_vendor_id, user_id, published_at, updated_at, ' +
+  'chapter_id, public_id, slug, title, body, tags, is_journal, posted_as_vendor_id, user_id, published_at, updated_at, edited_at, ' +
   'posted_anonymously, held_at, space_key, event_line_type, event_line_pax, event_line_region, event_line_month';
 
 type ArticleRow = {
@@ -175,6 +177,7 @@ type ArticleRow = {
   user_id: string;
   published_at: string | null;
   updated_at: string;
+  edited_at: string | null;
   posted_anonymously: boolean;
   held_at: string | null;
   space_key: string | null;
@@ -295,6 +298,7 @@ function toCard(row: ArticleRow, names: Parameters<typeof bylineFor>[1], replies
     votedByMe: false,
     publishedAt: row.published_at,
     updatedAt: row.updated_at,
+    editedAt: row.is_journal ? row.edited_at : null,
     // 🕶 Never on an Anonymous post: the event line can tell a supplier who wrote it. The database stamps none on one
     // (creator_chapters_event_line_stamp); this is the second lock, so no row read here can carry one out.
     eventLine:

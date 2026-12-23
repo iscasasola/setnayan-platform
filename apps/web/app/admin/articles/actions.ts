@@ -7,6 +7,7 @@ import { requireAdminAction } from '@/lib/admin/require-admin';
 import { parseTakedownReason } from '@/lib/article-moderation';
 import { putBack, takeDown, type ReviewTarget } from '@/lib/article-take-down.server';
 import { DID_NOT_SAVE, REPORT_ACTION, REPORT_DONE, isDeskIntent, type DeskAnswer } from '@/lib/articles-desk-acts';
+import { saveOwnArticle } from '@/lib/articles-own.server';
 import { parsePostLimit } from '@/lib/articles-post-limit';
 import { GLOBAL_SETTINGS_TAGS } from '@/lib/platform-settings';
 import { resolveReport } from '@/app/admin/user-reports/actions';
@@ -17,6 +18,7 @@ import { resolveReport } from '@/app/admin/user-reports/actions';
  * 7): the same gate, asked first, before anything is read.
  *
  *   show · leave_up · escalate   run User reports' own `resolveReport` on the same row;
+ *   save_article                 write or edit one of Setnayan's own, never a person's post (`lib/articles-own.server.ts`);
  *   save_limit                   the post limit (Rules), both columns together;
  *   take_down · put_back         any article or comment, reported or not (`lib/article-take-down.server.ts`).
  *
@@ -27,6 +29,19 @@ export async function deskAct(formData: FormData): Promise<DeskAnswer> {
   const intent = formData.get('intent');
   if (!isDeskIntent(intent)) return { ok: false, message: DID_NOT_SAVE };
   const admin = createAdminClient();
+
+  if (intent === 'save_article') {
+    const said = (k: string) => String(formData.get(k) ?? '');
+    const publicId = said('id');
+    const answer = await saveOwnArticle(
+      admin,
+      publicId ? { publicId, seen: said('seen') } : { newId: said('new_id') },
+      { title: said('title'), words: said('words'), space: said('space'), tags: said('tags'), day: said('day'), time: said('time') },
+      userId,
+    );
+    if (answer.ok) revalidatePath('/admin/articles');
+    return answer;
+  }
 
   if (intent === 'save_limit') {
     const limit = parsePostLimit(formData.get('posts'), formData.get('minutes'));

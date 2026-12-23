@@ -35,6 +35,9 @@ export function labOpenArticle(a: DeskArticle, now: Date): OpenArticle {
   return {
     words: 'We asked ten couples the same question.\n\nMost waited four to six weeks. Two waited three months, and both had no date in the contract.\n\n• Ask for the date in writing\n• Ask what happens if it slips',
     tags: ['photos', 'contracts'],
+    spaceKey: 'suppliers',
+    updatedAt: ago(now, 30),
+    editedAt: a.own && a.state === 'public' ? ago(now, 30) : null,
     helpful: 12,
     account: a.state === 'held' || a.state === 'down' || a.reports ? 'Sample Account Five' : undefined,
     down: { ok: true, data: a.state === 'down' ? { reason: 'Spam', by: 'Sample Admin', at: ago(now, 40) } : null },

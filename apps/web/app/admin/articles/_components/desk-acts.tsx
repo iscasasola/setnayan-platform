@@ -78,7 +78,7 @@ export function DeskButton({
   next,
 }: {
   act: DeskAct;
-  intent: Exclude<DeskIntent, 'take_down' | 'save_limit'>;
+  intent: Exclude<DeskIntent, 'take_down' | 'save_limit' | 'save_article'>;
   fields: Readonly<Record<string, string>>;
   label: string;
   working: string;

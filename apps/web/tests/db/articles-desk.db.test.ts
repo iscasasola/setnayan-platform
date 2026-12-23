@@ -35,7 +35,7 @@ after(async () => {
 test('1 · every column the desk names exists', async () => {
   const columns = new Set((await db.query<{ c: string }>(`SELECT table_name || '.' || column_name AS c FROM information_schema.columns WHERE table_schema = 'public'`)).rows.map((r) => r.c));
   let seen = 0;
-  for (const file of ['lib/articles-desk.server.ts', 'lib/article-take-down.server.ts']) {
+  for (const file of ['lib/articles-desk.server.ts', 'lib/article-take-down.server.ts', 'lib/articles-own.server.ts']) {
     const src = readFileSync(join(__dirname, '..', '..', file), 'utf8');
     for (const q of src.split(/\.from\('/).slice(1)) {
       const table = q.slice(0, q.indexOf("'"));
@@ -96,4 +96,21 @@ test('3 · the Admin log takes the desk’s actions', async () => {
   for (const [action, table] of [['article_taken_down', 'creator_chapters'], ['article_put_back', 'creator_chapters'], ['comment_taken_down', 'creator_chapter_replies'], ['comment_put_back', 'creator_chapter_replies']]) {
     await db.query(`INSERT INTO public.admin_audit_log (action, target_table, target_id, actor_user_id, reason) VALUES ($1, $2, 'S89C-0000000001', $3, 'spam')`, [action, table, admin]);
   }
+});
+
+test('4 · an article the team writes: its row is taken as sent, gets an address, and the same form never posts twice', async () => {
+  await db.query(`UPDATE public.users SET is_internal = TRUE WHERE user_id = $1`, [admin]);
+  const write = () =>
+    db.query<{ public_id: string; slug: string; updated_at: string }>(
+      `INSERT INTO public.creator_chapters (chapter_id, user_id, kind, is_journal, status, title, body, tags, space_key, published_at)
+       VALUES ('11111111-1111-4111-8111-111111111111', $1, 'wedding', TRUE, 'published', 'What to ask first', 'Words.', '{venues}', 'budget', now() + interval '3 days')
+       RETURNING public_id, slug, updated_at`,
+      [admin],
+    );
+  const row = (await write()).rows[0]!;
+  assert.match(row.slug, /^what-to-ask-first/);
+  const twice = await s.refusal(write);
+  assert.match(twice ?? '', /chapter_id/, 'the refusal the action reads as "already saved"');
+  const edit = await db.query(`UPDATE public.creator_chapters SET title = 'New words', updated_at = now() WHERE public_id = $1 AND is_journal AND updated_at = $2 RETURNING slug`, [row.public_id, row.updated_at]);
+  assert.deepEqual(edit.rows, [{ slug: row.slug }], 'an edit keeps the address');
 });

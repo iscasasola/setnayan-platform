@@ -56,6 +56,7 @@ export default async function AdminArticlesLab({ searchParams }: { searchParams:
         read={sp.state === 'fail' ? { ok: false } : { ok: true, data: { articles, more: false } }}
         params={params}
         open={article ? { article, read: { ok: true, data: labOpenArticle(article, now) } } : null}
+        spaces={[{ key: 'weddings', name: 'Weddings' }, { key: 'suppliers', name: 'Suppliers' }, { key: 'budget', name: 'Budget' }]}
         act={act}
       />
     );

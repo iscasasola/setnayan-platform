@@ -1,0 +1,344 @@
+1
+00:00:02,700 --> 00:00:07,045
+Magandang araw po, at nakikiramay po kami sa inyong pamilya.
+
+2
+00:00:07,045 --> 00:00:20,298
+Sa guide na ito, ituturo namin kung paano gamitin ang Setnayan para sa lamay: ang paggawa ng event, ang pagbabahagi ng detalye sa pamilya at mga kaibigan, at ang paghahanap ng tulong.
+
+3
+00:00:20,298 --> 00:00:23,484
+Dahan-dahan lang po, isa-isa nating gagawin.
+
+4
+00:00:25,184 --> 00:00:27,422
+Mag-sign up sa setnayan.com.
+
+5
+00:00:27,422 --> 00:00:30,700
+Ang unang tanong: How should we call you?
+
+6
+00:00:30,700 --> 00:00:35,336
+I-type ang pangalan ninyo sa Display name, tapos Continue.
+
+7
+00:00:37,036 --> 00:00:39,536
+Step 2: anong klaseng event?
+
+8
+00:00:39,536 --> 00:00:42,303
+Tingnan muna ang Who is it for.
+
+9
+00:00:42,303 --> 00:00:48,820
+Naka-You ito sa simula. I-tap ito, at piliin ang Someone who passed away.
+
+10
+00:00:50,520 --> 00:00:52,946
+Dalawa na lang ang lalabas.
+
+11
+00:00:52,946 --> 00:00:58,248
+Piliin ang Wake. Ito ang para sa lamay, hanggang sa libing.
+
+12
+00:00:59,948 --> 00:01:02,940
+Step 3: What should we call your wake?
+
+13
+00:01:02,940 --> 00:01:09,396
+I-type ang pangalan ng mahal ninyo sa buhay, halimbawa, Lola Nena, tapos Continue.
+
+14
+00:01:09,396 --> 00:01:12,860
+Ito ang makikita ng pamilya at mga kaibigan.
+
+15
+00:01:14,560 --> 00:01:19,825
+Step 4: When is it? Piliin ang petsa sa kalendaryo, tapos Continue.
+
+16
+00:01:19,825 --> 00:01:26,584
+Kung hindi pa sigurado, pwede itong iwanang blangko, at pwede pa itong baguhin mamaya.
+
+17
+00:01:28,284 --> 00:01:30,815
+Step 5: Where is it happening?
+
+18
+00:01:30,815 --> 00:01:36,552
+Piliin ang region ninyo, para malapit ang mga supplier na ipapakita.
+
+19
+00:01:36,552 --> 00:01:39,252
+Tapos i-tap ang Create my event.
+
+20
+00:01:40,952 --> 00:01:51,401
+Ito ang Today. Nasa Needs you today ang mga susunod na gagawin, gaya ng Arrange with the funeral home at Secure the papers.
+
+21
+00:01:51,401 --> 00:01:55,309
+Sa ibaba, limang tabs. Today, ang mga gagawin.
+
+22
+00:01:55,309 --> 00:01:57,773
+Guests, para sa mga darating.
+
+23
+00:01:57,773 --> 00:02:00,746
+Suppliers, para maghanap ng tulong.
+
+24
+00:02:00,746 --> 00:02:02,955
+Memories, ang mga litrato.
+
+25
+00:02:02,955 --> 00:02:07,712
+At Hub, ang page na bubuksan ng pamilya at mga kaibigan.
+
+26
+00:02:09,412 --> 00:02:17,806
+Sa ilalim ng pangalan, makikita ang petsa, ang to pay o natitirang bayarin, ang schedule, at ang plan ninyo.
+
+27
+00:02:17,806 --> 00:02:19,516
+Free Event ang simula.
+
+28
+00:02:21,216 --> 00:02:27,122
+Sa taas, ang speech bubble ay ang chats ninyo, at ang bell ay ang notifications.
+
+29
+00:02:27,122 --> 00:02:30,887
+Ang gear sa tabi ng pangalan ay ang Event settings.
+
+30
+00:02:30,887 --> 00:02:34,800
+At ang bilog na may initials ninyo, ang account menu.
+
+31
+00:02:36,500 --> 00:02:43,076
+Sa account menu, nandito ang Video guides, gaya nitong pinapanood ninyo, at ang Help.
+
+32
+00:02:43,076 --> 00:02:46,481
+May Show me around din para ulitin ang tour.
+
+33
+00:02:46,481 --> 00:02:48,260
+Nasa dulo ang Sign out.
+
+34
+00:02:49,960 --> 00:02:54,395
+Sa Help, i-type lang ang tanong ninyo, English o Tagalog.
+
+35
+00:02:54,395 --> 00:02:56,728
+Nasa Start here ang mga gabay.
+
+36
+00:02:56,728 --> 00:03:01,552
+At kung gusto ninyong may taong sumagot, i-tap ang Message us.
+
+37
+00:03:03,252 --> 00:03:06,164
+Hindi po kailangang gawin lahat ngayon.
+
+38
+00:03:06,164 --> 00:03:15,947
+Ito ang maayos na pagkakasunod: petsa at lugar, schedule, ang link para sa pamilya at mga kaibigan, suppliers, tapos ang Event Hub.
+
+39
+00:03:15,947 --> 00:03:19,308
+Pwede rin pong ipagawa ang ilan sa kapamilya.
+
+40
+00:03:21,008 --> 00:03:23,349
+Sa gear, ang Event settings.
+
+41
+00:03:23,349 --> 00:03:26,694
+Nandito ang Event Name at ang Wake date.
+
+42
+00:03:26,694 --> 00:03:32,046
+Sa Venues, ilagay kung saan ang lamay, sa chapel man o sa bahay.
+
+43
+00:03:32,046 --> 00:03:34,304
+I-tap ang Done kapag tapos.
+
+44
+00:03:36,004 --> 00:03:39,803
+Sa ibaba ng Event settings, ang People with access.
+
+45
+00:03:39,803 --> 00:03:42,708
+Dito makikita ang Hosts at ang Helpers.
+
+46
+00:03:42,708 --> 00:03:51,796
+I-tap ang Add a person sa dulo, para may kapamilyang makatulong sa pag-aayos, at piliin kung ano ang pwede niyang baguhin.
+
+47
+00:03:53,496 --> 00:03:55,635
+I-tap ang Start your schedule.
+
+48
+00:03:55,635 --> 00:04:07,968
+May nakahanda nang program para sa araw ng libing: ang pagtanggap ng pamilya sa mga darating, ang Funeral service, ang prusisyon, ang Interment, at ang salu-salo pagkatapos.
+
+49
+00:04:07,968 --> 00:04:12,744
+Palitan lang ang oras, at idagdag ang mga gabi ng lamay o ng dasal.
+
+50
+00:04:14,444 --> 00:04:17,893
+I-tap ang to pay sa Today para buksan ang Budget.
+
+51
+00:04:17,893 --> 00:04:20,920
+Pwedeng maglagay ng halaga sa Set a target.
+
+52
+00:04:20,920 --> 00:04:28,100
+Makikita rin dito ang Due next, ang mga booked suppliers, at ang Record para sa sarili ninyong gastos.
+
+53
+00:04:29,800 --> 00:04:33,013
+Walang guest list ang lamay sa simula.
+
+54
+00:04:33,013 --> 00:04:40,876
+Sa halip, may One QR for everyone: isang link at isang QR para sa lahat ng gustong makiramay.
+
+55
+00:04:40,876 --> 00:04:42,736
+I-tap ito para buksan.
+
+56
+00:04:44,436 --> 00:04:46,584
+Nandito ang Your one link.
+
+57
+00:04:46,584 --> 00:04:52,780
+I-tap ang Copy para i-paste sa group chat ng pamilya, o Share para ipadala.
+
+58
+00:04:52,780 --> 00:04:56,828
+Ang QR, pwedeng i-print at ilagay sa may pintuan.
+
+59
+00:04:56,828 --> 00:05:00,876
+Pagbukas nila, makikita nila kung saan at kailan.
+
+60
+00:05:02,576 --> 00:05:10,104
+Kung gusto ninyong may listahan ng mga darating, buksan ang Switch on more sa Today, at i-tap ang Guest list.
+
+61
+00:05:10,104 --> 00:05:15,560
+Hindi po ito kailangan. Para lang ito sa pamilyang gustong may bilang at sagot.
+
+62
+00:05:17,260 --> 00:05:20,795
+Sa Suppliers tab, nasa Find ang paghahanap.
+
+63
+00:05:20,795 --> 00:05:29,674
+Para sa lamay, nasa taas ang What families usually need: Funeral Home, Memorial Park, Cremation, at Florist.
+
+64
+00:05:29,674 --> 00:05:34,690
+Kasunod ang The service. Nasa ibaba pa ang pagkain at iba pa.
+
+65
+00:05:34,690 --> 00:05:37,156
+Pwede ring mag-type sa Search.
+
+66
+00:05:38,856 --> 00:05:43,049
+Sa page ng supplier, i-tap ang Inquire para magtanong.
+
+67
+00:05:43,049 --> 00:05:47,785
+Bubukas ang usapan ninyo sa chats, ang speech bubble sa taas.
+
+68
+00:05:47,785 --> 00:05:52,056
+Dito sila sasagot, at dito rin darating ang quote nila.
+
+69
+00:05:53,756 --> 00:06:01,275
+Ang Hub ay ang Event Hub Maker, kung saan inaayos ang page na bubuksan ng pamilya at mga kaibigan.
+
+70
+00:06:01,275 --> 00:06:08,180
+I-tap ang Pages. May mata sa tabi ng bawat page: doon pipiliin kung ano ang makikita nila.
+
+71
+00:06:09,880 --> 00:06:17,639
+Sa What guests see, i-check kung ano ang ipapakita, gaya ng program ng araw, at ng Map papunta sa lugar.
+
+72
+00:06:17,639 --> 00:06:20,772
+I-tap ang Keep, tapos Done sa taas ng Hub.
+
+73
+00:06:20,772 --> 00:06:25,024
+Makikita lang nila ang pagbabago kapag pinindot ang Done.
+
+74
+00:06:26,724 --> 00:06:29,493
+Para sa abuloy, nasa E-Gifts ito.
+
+75
+00:06:29,493 --> 00:06:35,116
+Ilagay ang GCash o bank details ng pamilya, at diretso ito sa inyo.
+
+76
+00:06:35,116 --> 00:06:38,724
+Sa page, A gift of sympathy ang tawag dito.
+
+77
+00:06:40,424 --> 00:06:43,552
+Sa parehong listahan, sa ibaba, may Live.
+
+78
+00:06:43,552 --> 00:06:48,817
+Para ito sa kapamilyang nasa malayo, para mapanood nila ang serbisyo.
+
+79
+00:06:48,817 --> 00:06:52,784
+May Camera din, para sa mga litrato ng mga darating.
+
+80
+00:06:54,484 --> 00:07:00,195
+Sa Memories tab, naiipon ang mga litrato at video, ayon sa araw na kinuha.
+
+81
+00:07:00,195 --> 00:07:04,132
+Pwede ring magdagdag ng sarili ninyong mga litrato.
+
+82
+00:07:04,132 --> 00:07:08,068
+Maiiwan ang lahat ng ito sa pamilya, bilang alaala.
+
+83
+00:07:09,768 --> 00:07:12,695
+Tandaan po: laging magsimula sa Today.
+
+84
+00:07:12,695 --> 00:07:18,241
+One QR para sa link, Suppliers para sa tulong, at Help kapag may tanong.
+
+85
+00:07:18,241 --> 00:07:25,944
+Hindi po ninyo kailangang gawin itong mag-isa: pwedeng magdagdag ng kapamilya sa People with access.
+
+86
+00:07:25,944 --> 00:07:29,256
+Muli po, ang aming taos-pusong pakikiramay.
+

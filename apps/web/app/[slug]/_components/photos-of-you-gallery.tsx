@@ -141,8 +141,9 @@ export function PhotosOfYouGallery({
       {/* Post-event grace (Invite/Join v2): a no-login guest can still save
           their photos for ~24h after the wedding, then it closes — an account
           keeps them forever. The claim-account box already sits near the top of
-          the page for accountless viewers. */}
-      {isPost && showClaimAccountCta ? (
+          the page for accountless viewers. Only over photos that are there: "Save the ones you want now" above
+          "No photos of you were tagged" asked for something nobody could do (guest walk, 24 Dec 2026). */}
+      {isPost && showClaimAccountCta && photos.length > 0 ? (
         <p className="sn-gal-text mt-3 rounded-lg border-l-2 border-[var(--sn-ob-gold)] bg-[rgb(203_167_102/0.12)] px-3 py-2 text-sm">
           These close about a day after the {eventWord}. Save the ones you want now.
         </p>

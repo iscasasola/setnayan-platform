@@ -50,7 +50,7 @@ export function HubSuppliersMadeThisDay({
           {flash}
         </p>
       ) : null}
-      <ul className="mt-2.5 grid gap-2">
+      <ul className="mt-2.5 grid grid-cols-1 gap-2">
         {credits.map((v) => {
           const kept =
             favorites?.kept.includes(favoriteKey(v.vendorProfileId, v.serviceId)) ||

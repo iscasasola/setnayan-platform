@@ -302,6 +302,7 @@ function HideableWidgetBody({
       return (
         <YourPhotosWidget words={words}
           limited={isLimitedPlusOne}
+          over={guestView && stage === 'editorial'}
           eventId={event.event_id}
           eventPublicId={event.public_id}
           eventNoun={eventNounOf(event)}

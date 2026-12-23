@@ -28,11 +28,14 @@ export function YourPhotosWidget({
   eventNoun,
   words,
   hostPitch = false,
+  over = false,
 }: {
   words: EventWords;
   /** Only once the invitation is linked to their account (owner 2026-09-25). */
   hostPitch?: boolean;
   limited: boolean;
+  /** 📅 The day is behind us (the page's `editorial` stage): the promises about the day are not made after it. */
+  over?: boolean;
   eventId: string;
   eventPublicId: string;
   eventNoun: string;
@@ -49,9 +52,12 @@ export function YourPhotosWidget({
       </header>
 
       <div className="sn-gal-soft rounded-lg border border-dashed border-[rgb(251_250_247/0.22)] p-5 text-center text-sm">
-        All your photos will appear here after the event.
+        {over
+          ? 'Photos you were tagged in are under Me.'
+          : 'All your photos will appear here after the event.'}
       </div>
 
+      {over ? null : (
       <div className="rounded-lg border border-[rgb(251_250_247/0.12)] p-5 text-sm">
         <p className="sn-gal-text font-medium">
           Make sure a shutterbug snaps you on the {eventNoun} day
@@ -60,12 +66,13 @@ export function YourPhotosWidget({
           Your first tagged photo automatically becomes your profile picture in Memories.
         </p>
       </div>
+      )}
 
       {limited ? (
         <p className="sn-gal-soft text-xs">
           Your photos will be visible in your inviter&rsquo;s Memories.
         </p>
-      ) : (
+      ) : over ? null : (
         <div className="rounded-lg border border-[rgb(203_167_102/0.35)] bg-[rgb(203_167_102/0.10)] p-5 text-sm">
           <p className="sn-gal-text font-medium">Add more via Shutter</p>
           <p className="sn-gal-soft mt-1">

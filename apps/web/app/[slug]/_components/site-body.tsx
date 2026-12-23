@@ -175,6 +175,7 @@ import { PhotosOfYouGallery } from './photos-of-you-gallery';
 import { SupplierPageNoticeLine } from './supplier-page-notice-line';
 import { YourShotsGallery } from './your-shots-gallery';
 import { phoneDoorAfterTheDay } from '@/lib/after-the-day-adds';
+import { AddPhonePhotosLink } from '@/app/papic/_components/add-phone-photos-link';
 import { YourSeatBlock } from './your-seat-block';
 import { HubSeatPicture } from './hub-seat-picture';
 import { SeatDoorLine } from './seat-door-line';
@@ -3373,6 +3374,10 @@ export async function SiteBody({
                 <WatchLiveBlock watchLive={watchLive} slug={event.slug ?? ''} occasion={clientWords.occasion} />
                 </>
               ) : streamUnreadableNote, { chapters: true, className: 'space-y-12 scroll-mt-24', id: SITE_WATCH_LIVE_ANCHOR });
+    /** 📲 The phone-photo door once the galleries have left the page. The gate answers null before the day, past the 30
+     *  days and for a put-away event, so nothing here counts a day (`lib/after-the-day-adds.ts`). */
+    const laterPhoneDoor =
+      !isLive && !isPost && papicGuest && guest.qr_token && guestCameraHref ? phoneDoorAfterTheDay(event, guestCameraHref) : null;
     /** 🖼 The guest's gallery block — Photos of you, Your shots, the supplier notice — as ONE mount, drawn in one of
      *  two places (on the day: where it always stood; before the day: after the stage's scenes). A function, so it is
      *  built where it is drawn, in the page's order. */
@@ -3420,6 +3425,14 @@ export async function SiteBody({
                   cameraHref={guestCameraHref}
                   strip
                 />
+              ) : laterPhoneDoor ? (
+                /* 📲 DAY 2 TO DAY 30 (owner 20 Dec 2026: "yes give guests 30 days for phone photos"). The galleries above
+                   leave the page a day after the event, and this door left with them — so the hub offered it for one
+                   day of the thirty. It stands on its own until the ONE gate closes it (guest walk, 24 Dec 2026). */
+                <section aria-label="Your shots" data-your-shots="" className="space-y-3">
+                  <p className="sn-eye text-ink/70">Your shots</p>
+                  <AddPhonePhotosLink href={laterPhoneDoor.href} untilWords={laterPhoneDoor.untilWords} />
+                </section>
               ) : null}
               {/* 📣 THE 7-DAY GUEST NOTICE (owner 2026-10-03): a supplier at this event will show photos from it on its
                   own page — one quiet line per supplier, "See them", each photo with Remove. Not gated on the day: a
@@ -4523,6 +4536,7 @@ export async function SiteBody({
               tableLabel={guestHubData.tableLabel}
               venueName={venueLine}
               eventDate={event.event_date}
+              photosHere={isLive || isPost}
             />
           ) : null}
           {/* ✍ "WRITE A COLUMN" IN THE RECAP (owner 2026-10-04, DECISION_LOG

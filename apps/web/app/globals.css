@@ -8512,7 +8512,8 @@ html.dark :is(.m-btn-primary, .m-btn-orange, .sn-btn-primary) { color: rgb(var(-
    ========================================================================== */
 
 .sn-gal {
-  background: var(--sn-ob-page);
+  /* light words: never on the hub's paper */
+  background: var(--sn-ob-page) !important;
   color: var(--sn-ob-text);
   border: 1px solid rgb(251 250 247 / 0.10);
   border-radius: 16px;

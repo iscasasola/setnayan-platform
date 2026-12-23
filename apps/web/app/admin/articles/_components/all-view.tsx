@@ -17,6 +17,9 @@ import { ArticlesShowSort } from './articles-show-sort';
 import { DeskCardHead, DeskColumns, DeskCounts, DeskFacts, DeskFailed, DeskList, DeskNone, DeskRow, OutLink, StateBadge } from './desk-bits';
 
 const kind = (a: DeskArticle) => (a.own ? 'Setnayan' : a.shop ? `${a.by} · Supplier` : a.by);
+/** "By Setnayan · Suppliers" · "Posted as Anonymous · Weddings · Dec 21, 2026". */
+const byline = (a: DeskArticle) =>
+  [a.own ? 'By Setnayan' : `Posted as ${kind(a)}`, a.space, a.state === 'to-come' ? null : manilaDay(a.publishedAt)].filter(Boolean).join(' · ');
 const line = (a: DeskArticle) =>
   [kind(a), a.space, a.replies > 0 ? `${formatCount(a.replies)} ${a.replies === 1 ? 'reply' : 'replies'}` : a.state === 'to-come' ? null : manilaDay(a.publishedAt), a.reports > 0 ? `${formatCount(a.reports)} reported` : null]
     .filter(Boolean)
@@ -134,7 +137,7 @@ function ArticleCard({ article: a, read, act, retryHref, head }: { article: Desk
       <div>
         <p className="text-sn-xl font-semibold text-ink [overflow-wrap:anywhere]">{a.title}</p>
         <p className="text-sn-md text-ink/70">
-          {[a.own ? 'By Setnayan' : `Posted as ${kind(a)}`, a.space, a.state === 'to-come' ? null : manilaDay(a.publishedAt)].filter(Boolean).join(' · ')}
+          {byline(a)}
         </p>
       </div>
       {!read.ok ? (

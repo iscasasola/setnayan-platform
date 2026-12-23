@@ -11,7 +11,7 @@ import { manilaStamp } from '@/lib/manila-clock';
 /** "Under review" counts at the right of the head: each a link to its rows. A read that failed says so, never 0. */
 export function DeskCounts({ items }: { items: readonly { n: number; word: string; href?: string; on?: boolean }[] | null }) {
   return (
-    <p className="flex min-h-11 flex-wrap items-center gap-x-4 text-sn-md text-ink" data-desk-counts="">
+    <div className="flex min-h-11 flex-wrap items-center gap-x-4 text-sn-md text-ink" data-desk-counts="">
       {items === null
         ? 'Couldn’t read'
         : items.map((i) => {
@@ -30,7 +30,7 @@ export function DeskCounts({ items }: { items: readonly { n: number; word: strin
               </span>
             );
           })}
-    </p>
+    </div>
   );
 }
 

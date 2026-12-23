@@ -27,6 +27,7 @@ import { startingEarrings, startingNecklace, startingHeadpiece } from './jewel-c
 import { startingRingConfig } from './ring-config';
 import { jewelDesignOf, jewelQuoteOf } from './jewel-maker';
 import { JEWEL_DESIGN_HEAD, formatRingDesignBlock, ringDesignOf, ringDesignRefOf, ringQuoteOf, ringQuotePrefill, ringShopTemplate } from './ring-maker';
+import { QUOTE_NOTE_MAX } from './make-a-quote';
 import { JEWEL_SET_HEAD, checkSetKinds, formatJewelSetBlock, jewelSetQuoteOf, jewelSetRefOf, jewelSetTitle } from './jewel-set';
 import { JEWEL_SET_HEAD_WORDS, isRingDesign } from './chat-card-lines';
 import { jewelBuildSheetBook, jewelSetBuildSheetBook, ringBuildSheetBook } from './ring-print';
@@ -93,7 +94,7 @@ test('3 · one quote, a section per piece, from the jeweller’s own prices', ()
   assert.deepEqual(q.metalDates, [...new Set([...rq.metalDates, ...eq.metalDates, ...nq.metalDates])], 'each date once');
   assert.ok(q.metalDates.length > 0);
   assert.match(q.note, /^Jewellery set: rings, earrings and a necklace/);
-  assert.ok(q.note.length <= 500);
+  assert.ok(q.note.length <= QUOTE_NOTE_MAX);
   const pre = ringQuotePrefill(q, []);
   assert.equal(pre.offerCentavos, q.totalCentavos);
   assert.deepEqual(pre.lines, q.lines.slice(1));

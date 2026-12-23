@@ -334,7 +334,7 @@ export function bouquetQuoteOf(o: BouquetShopOptions, c: BouquetConfig, counts: 
  */
 export function bouquetQuotePrefill(q: BouquetQuote, rows: readonly { label: string; words: string }[]): { offerCentavos: number; note: string; lines: BouquetQuoteLine[] } {
   const words = rows.map((r) => `${r.label}: ${r.words}`);
-  return { offerCentavos: q.totalCentavos, note: words.join('\n').slice(0, 500), lines: q.lines };
+  return { offerCentavos: q.totalCentavos, note: words.join('\n'), lines: q.lines };
 }
 
 /** A price as the florist's list shows it: "Not priced", or its peso amount. */

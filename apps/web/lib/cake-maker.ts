@@ -535,7 +535,7 @@ export function cakeDesignRefOf(body: string | null | undefined): string | null 
 
 /** The prefilled quote's note — the design's own words. */
 export function cakeQuoteNote(d: CakeDesign): string {
-  return cakeDesignLines(d).join('\n').slice(0, 500);
+  return cakeDesignLines(d).join('\n');
 }
 
 /** "3 tiers serve about 90 · for your 180 guests, pick 5 or more" — servings beside the couple's own guest count. */

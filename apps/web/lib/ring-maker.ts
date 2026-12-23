@@ -635,8 +635,7 @@ export function ringQuoteOf(o: RingShopOptions, c: RingConfig): RingQuote {
     metalDates.length ? `Metal prices of ${metalDates.join(', ')}.` : null,
   ]
     .filter(Boolean)
-    .join('\n')
-    .slice(0, 500);
+    .join('\n');
   return { lines, notPriced, totalCentavos, metalDates, pieces, order, engraving, resize, houseRules: o.houseRules, note };
 }
 

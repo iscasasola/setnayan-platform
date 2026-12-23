@@ -947,7 +947,7 @@ export function gownQuotePrefill(estimateCentavos: number | null, forShop: GownD
   const extras = lines.reduce((a, l) => a + l.centavos, 0);
   return {
     offerCentavos: Math.max(0, offer),
-    note: rows.map((r) => `${r.label}: ${r.words}`).join('\n').slice(0, 500),
+    note: rows.map((r) => `${r.label}: ${r.words}`).join('\n'),
     lines: extras <= offer ? lines : [],
   };
 }

@@ -35,6 +35,8 @@ import {
   makeQuoteOfferStart,
   makeQuoteRefusal,
   type MakeQuoteCardOption,
+  openingQuoteNote,
+  QUOTE_NOTE_MAX,
 } from '@/lib/make-a-quote';
 import { fitReceiptToTarget, receiptFromCards, receiptKey, receiptMoney, receiptPlanChoices, receiptRefusal, type ReceiptDraft } from '@/lib/quote-receipt';
 import type { AvailabilityStyle } from '@/lib/availability-styles';
@@ -216,7 +218,8 @@ function MakeQuoteForm({
   const receipt = useMemo(() => (draft ? receiptMoney(draft) : null), [draft]);
   const offerC = receipt ? receipt.net : typed == null ? makeQuoteOfferStart(chosen) : Math.round(Number(typed.replace(/[^\d.]/g, '')) * 100) || 0;
   const [validUntil, setValidUntil] = useState<string | null>(() => makeQuoteGoodUntil(today, eventDate));
-  const [note, setNote] = useState(startNote.slice(0, 500));
+  const [opening] = useState(() => openingQuoteNote(startNote));
+  const [note, setNote] = useState(opening.note);
   const [sending, setSending] = useState(false);
   const plans = useMemo(() => receiptPlanChoices(null, false), []);
   const [planKey, setPlanKey] = useState(plans[0]!.key);
@@ -263,7 +266,8 @@ function MakeQuoteForm({
     <form
       id={formId}
       data-make-quote=""
-      className="grid grid-cols-[minmax(0,1fr)] gap-3"
+      /* 📱 On a small phone this card is ~270 px inside: the answers step down so "Good until" and its (i) never touch. */
+      className="grid grid-cols-[minmax(0,1fr)] gap-3 max-[419px]:[&_[data-form-row-pill]]:w-[172px]"
       action={async (fd) => {
         if (refusal) return;
         setSending(true);
@@ -360,7 +364,12 @@ function MakeQuoteForm({
         onKeep={(d) => setValidUntil(d)}
         data="make-quote-good-until"
       />
-      <TypedRow name="Note" value={note} empty="Optional" placeholder="A short message that appears above the quote." long maxLength={500} onType={setNote} onKeep={setNote} data="make-quote-note" />
+      <TypedRow name="Note" value={note} empty="Optional" placeholder="A short message that appears above the quote." long maxLength={QUOTE_NOTE_MAX} onType={setNote} onKeep={setNote} data="make-quote-note" />
+      {opening.cut ? (
+        <p className="text-sn-base text-ink/70" data-make-quote-note-cut="">
+          The design was too long for the note, so its last lines are not in it. The whole design stays in this chat.
+        </p>
+      ) : null}
       {refusal && (fromDesign || chosen.length > 0 || typed != null) ? <Problem text={refusal} /> : null}
       <div className="flex flex-wrap items-center gap-2 border-t border-ink/10 pt-3">
         <span className="mr-auto inline-flex items-center gap-1 text-[13px] text-ink/55">

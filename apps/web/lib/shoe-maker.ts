@@ -167,5 +167,5 @@ export const SHOE_CARD_WORDS = {
 
 /** What the shop's Make a quote opens with: the design in words as the note. The shop types its own offer. */
 export function shoeQuoteNote(d: ShoeDesign): string {
-  return [d.title, ...d.rows.map((r) => `${r.label}: ${r.words}`)].join('\n').slice(0, 500);
+  return [d.title, ...d.rows.map((r) => `${r.label}: ${r.words}`)].join('\n');
 }

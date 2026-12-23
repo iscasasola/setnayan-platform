@@ -11,6 +11,21 @@ import { addDaysIso, validUntilRefusal } from './quote-valid-until';
 /** How long a quote made here is good for unless the supplier changes it (owner's cut 7: "14 days"). */
 export const MAKE_A_QUOTE_GOOD_FOR_DAYS = 14;
 
+/**
+ * How long the note above a quote may be. It was 500, and a long maker design (its words ARE the note) lost its end with
+ * nothing said (23 Dec 2026). The column is unlimited text, the send keeps 20,000 (`proposal-send.ts`), and the quote page
+ * and its print wrap and flow, so the form is the only limit. Makers hand the whole design in; ONLY the form clips it.
+ */
+export const QUOTE_NOTE_MAX = 4000;
+
+/** The note the form opens with: whole when it fits, else its last whole line that fits, and `cut` so the form can say it. */
+export function openingQuoteNote(text: string, max: number = QUOTE_NOTE_MAX): { note: string; cut: boolean } {
+  if (text.length <= max) return { note: text, cut: false };
+  const head = text.slice(0, max + 1);
+  const at = head.lastIndexOf('\n');
+  return { note: (at > 0 ? head.slice(0, at) : text.slice(0, max)).trimEnd(), cut: true };
+}
+
 /** A shop card as the short card lists it — its own name and its own "from" price. */
 export type MakeQuoteCardOption = { id: string; name: string; fromCentavos: number | null };
 

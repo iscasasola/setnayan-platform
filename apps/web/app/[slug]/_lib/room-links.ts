@@ -68,6 +68,8 @@ export type RoomLinksInput = {
   /** May guests see their seats? `guestsMaySeeSeatsFor` (lib/guests-may-see-seats.ts) — on the
    *  event's day, or earlier by the couple's switch. The seat rooms' own gate. */
   seatingPublished: boolean;
+  /** Has The Day closed (`theDayClosed`)? Then there is no seat left to find; the 3D room and the rest stay. */
+  dayOver: boolean;
   /** Is a room plan posted? The 3D room's second question (`loadDoorwayFacts.venueRoomPosted`); the finder's is not. */
   venueRoomPosted: boolean;
   /** `PABUYA_PUBLIC_ROUTE_ENABLED`. Off ⇒ the route 404s, so never listed. */
@@ -149,8 +151,8 @@ export function resolveRoomLinks(input: RoomLinksInput): RoomLink[] {
 
   // The seat rooms. `/find-seat` is the FREE public finder, so it is the honest
   // one to offer a visitor who may hold no token; the paid map and the personal
-  // pass are reached from it.
-  if (input.seatingSurfaceEnabled && input.seatingPublished) {
+  // pass are reached from it. Gone once The Day has closed: it would only say "No table was set for you".
+  if (input.seatingSurfaceEnabled && input.seatingPublished && !input.dayOver) {
     all.push({ key: 'seat', label: 'Find your seat', href: `${base}/find-seat` });
   }
 

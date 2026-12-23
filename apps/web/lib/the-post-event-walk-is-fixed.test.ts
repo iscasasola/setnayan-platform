@@ -55,7 +55,7 @@ test('F-W2-53 · after the day the story replaces the invitation: no "Swipe up" 
   assert.match(body, /const storyLeads = plan\.body === 'editorial';/);
   assert.match(body, /const coverHoldsDoor = !storyLeads && \(plan\.anonymousHeroBanner \|\| !hasHeroMedia\);/, 'the invitation’s cover holds the door under the story again');
   assert.match(body, /\{!hasHeroMedia && !storyLeads \? \(\s*<PahinaMasthead/, 'the invitation’s text cover is drawn under the story again');
-  assert.match(body, /insideAllowed && !storyLeads && doorwayFacts\?\.seatingSurfaceEnabled && doorwayFacts\?\.seatingPublished/, '"Find your seat" is drawn under the story again');
+  assert.match(body, /insideAllowed && !storyLeads && !seatFinderOver && doorwayFacts\?\.seatingSurfaceEnabled && doorwayFacts\?\.seatingPublished/, '"Find your seat" is drawn under the story again');
 });
 
 test('F-W2-45 · the cover counts the replies that said yes in their own words', () => {

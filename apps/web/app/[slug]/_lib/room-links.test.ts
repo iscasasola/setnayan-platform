@@ -28,7 +28,7 @@ function open(over: Partial<RoomLinksInput> = {}): RoomLinksInput {
     current: null,
     guestToken: null,
     seatingSurfaceEnabled: true,
-    seatingPublished: true,
+    seatingPublished: true, dayOver: false,
     venueRoomPosted: true,
     pabuyaRouteEnabled: true,
     enabledEgiftCount: 2,
@@ -54,7 +54,7 @@ test('a room is never offered to itself — the one link guaranteed to do nothin
 test('the event page is ALWAYS offered — a room must never be a dead end', () => {
   const bare = open({
     seatingSurfaceEnabled: false,
-    seatingPublished: false,
+    seatingPublished: false, dayOver: false,
     pabuyaRouteEnabled: false,
     enabledEgiftCount: 0,
     recapPublished: false,

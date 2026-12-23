@@ -20,6 +20,7 @@
 // ============================================================================
 
 import { publicEventPath } from '@/lib/public-event-url';
+import { watchLiveOccasion } from '@/lib/watch-live-occasion';
 import { Fragment, type CSSProperties, type ReactElement, type ReactNode } from 'react';
 import { isPaidSize } from '@/lib/vendor-tier-caps';
 import { Printer } from 'lucide-react';
@@ -1524,7 +1525,7 @@ function HeroPhoto({
         />
       ) : null}
       <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink/70 to-transparent px-3 pb-2 pt-5 font-mono text-xs uppercase tracking-[0.08em] text-cream">
-        {names}, from the celebration — captured on the day.
+        {names}, from the {watchLiveOccasion(w.eventWord)} — captured on the day.
       </figcaption>
     </figure>
   );
@@ -1809,7 +1810,7 @@ function LivePhotoWall({
         Powered by Setnayan
         {typeof photoCount === 'number' && photoCount > 0
           ? ` · ${photoCount.toLocaleString('en-PH')} photos captured live`
-          : ' · captured live during the celebration'}
+          : ' · captured live on the day'}
       </p>
       <div className="gap-2 [column-fill:_balance] columns-2 sm:columns-3 lg:columns-4">
         {photos.slice(0, 24).map((url, i) => (

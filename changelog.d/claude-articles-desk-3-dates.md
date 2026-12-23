@@ -6,3 +6,5 @@
 - Guard: `tests/db/articles-never-early.db.test.ts`.
 
 SPEC IMPACT: None. Builds the approved Articles desk (DECISION_LOG 8 Dec 2026).
+
+The exposure baseline gains `creator_chapters.edited_at` (readers see "Updated") and records the narrower policy.

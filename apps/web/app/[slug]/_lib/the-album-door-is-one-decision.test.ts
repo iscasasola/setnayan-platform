@@ -74,7 +74,7 @@ function footerInput(recapPublished: boolean): RoomLinksInput {
     current: null,
     guestToken: null,
     seatingSurfaceEnabled: true,
-    seatingPublished: true,
+    seatingPublished: true, dayOver: false,
     venueRoomPosted: true,
     pabuyaRouteEnabled: true,
     enabledEgiftCount: 2,

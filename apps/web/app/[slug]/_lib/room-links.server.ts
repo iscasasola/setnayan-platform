@@ -1,7 +1,7 @@
 import 'server-only';
 
 import { createAdminClient } from '@/lib/supabase/admin';
-import { clockPartOpen, type EventClockRow } from '@/lib/event-clock';
+import { clockPartOpen, theDayClosed, type EventClockRow } from '@/lib/event-clock';
 import { eventClockNow } from '@/lib/event-clock.server';
 
 import { albumDoorPublished } from './album-door.server';
@@ -63,9 +63,8 @@ export async function loadRoomLinks(input: {
   // with no zone and no last day: noon the day before until two and a half days later, in the server's UTC.
   //
   // ⚠ An event with NO DATE is not "happening now" — it is unscheduled; the clock's date stage is never The Day then.
-  const liveHubOpen = event.event_date
-    ? clockPartOpen(eventClockNow({ ...event, event_date: event.event_date }), 'hub')
-    : false;
+  const clock = event.event_date ? eventClockNow({ ...event, event_date: event.event_date }) : null;
+  const liveHubOpen = clock ? clockPartOpen(clock, 'hub') : false;
 
   return resolveRoomLinks({
     slug: event.slug,
@@ -73,6 +72,7 @@ export async function loadRoomLinks(input: {
     guestToken: input.guestToken ?? null,
     seatingSurfaceEnabled: facts.seatingSurfaceEnabled,
     seatingPublished: facts.seatingPublished && !partsOff.has('seat'),
+    dayOver: clock ? theDayClosed(clock) : false,
     venueRoomPosted: facts.venueRoomPosted,
     pabuyaRouteEnabled: facts.pabuyaRouteEnabled,
     enabledEgiftCount: partsOff.has('gifts') ? 0 : facts.enabledEgiftCount,

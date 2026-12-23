@@ -22,7 +22,7 @@ videos/
   *.jpg   Cover for each video (also the video's first 2 seconds)
   *.srt   Subtitles (for YouTube, Facebook and similar; captions are also on screen)
 pdf/
-  Setnayan_Debut_Guide.pdf          30 steps in order, for debuts (17 pages)
+  Setnayan_Debut_Guide.pdf          32 steps in order, for debuts (17 pages)
   Setnayan_Couple_Guide.pdf         29 steps in order, for couples (16 pages)
   Setnayan_Shop_01 … 07 *.pdf        One step-by-step PDF per shop guide (7–14 pages each)
   Setnayan_Supplier_Guide.pdf       29 steps in order, with the screen and the tap path for each (16 pages)

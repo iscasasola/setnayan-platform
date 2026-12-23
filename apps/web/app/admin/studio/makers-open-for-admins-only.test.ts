@@ -179,28 +179,30 @@ test('8 · the Bag Maker is in the app, sold as bag_tool, and its admin preview 
   assert.match(bagDesigner, /\{preview \? \(\s*<ActionButton[^>]*label="Preview: sending is off"[^>]*disabled/, 'preview shows no Send');
 });
 
-test('9 · the Bouquet Maker is still not on sale (B2): an admin opens it, no shop does, nothing to buy', async () => {
-  // Owner, 22 Dec 2026: "keep building the next versions of the makers" — B2 builds the florist's library and the chat
-  // doors, but the sale is B3: no shop opens it until then (the Ring Maker R2's way: `tool: null`).
+test('9 · the Bouquet Maker is on sale (B3): an admin opens it, a shop opens it only while it holds it', async () => {
+  // Owner, 22 Dec 2026: "keep building the next versions of the makers" — B1/B2 built the designer, the florist's
+  // library and the chat doors. Owner, 23 Dec 2026: "Put Bouquet on sale" — B3 names its Toolkit tool and switches on
+  // its two stored price rows (the Shoe, Bag and Jewellery makers' way), naming no amount.
   const bouquet = MAKERS.find((m) => m.key === 'bouquet');
   assert.equal(bouquet?.built, 'app');
-  assert.equal(bouquet?.tool, null, 'B2: there is nothing to buy');
+  assert.equal(bouquet?.tool, 'bouquet_tool', 'B3: the Bouquet Maker is on sale in the Toolkit');
   assert.equal(canOpenMaker({ setnayanAdmin: true }, bouquet!), true, 'a Setnayan admin opens it');
-  assert.equal(canOpenMaker({ setnayanAdmin: false, shopHolds: false }, bouquet!), false);
-  // No shop can hold it: no Toolkit tool, and its two price rows — stored OFF since 1 Dec 2026 (migration 20271373136246,
-  // "Not on sale until the Bouquet Maker is built") — are switched on by no migration. That switch is its sale phase.
-  assert.ok(!(PAID_STORE_TOOLS as readonly string[]).some((t) => /bouquet|flor/.test(t)), 'a bouquet tool is on sale in the Toolkit');
-  assert.doesNotMatch(read('lib/supplier-store.ts'), /bouquet/i, 'the Toolkit names the Bouquet Maker');
+  assert.equal(canOpenMaker({ setnayanAdmin: false, shopHolds: true }, bouquet!), true, 'a shop that holds it opens it');
+  assert.equal(canOpenMaker({ setnayanAdmin: false, shopHolds: false }, bouquet!), false, 'a shop that does not hold it does not');
+  assert.ok((PAID_STORE_TOOLS as readonly string[]).includes('bouquet_tool'), 'the Toolkit sells the Bouquet Maker');
+  // Its two price rows were stored OFF on 1 Dec 2026 (migration 20271373136246); 20271390968424 switches them on and
+  // names no price, so the stored amounts stand.
   const dir = join(web, '..', '..', 'supabase', 'migrations');
   const stored = readFileSync(join(dir, '20271373136246_maker_prices_reset_and_four_makers_priced.sql'), 'utf8');
   for (const sku of ['vendor_tool_bouquet_tool', 'vendor_tool_bouquet_tool_year']) {
-    assert.match(stored, new RegExp(`\\('${sku}',[^\\n]*'custom_addon', FALSE,`), `${sku} is stored off`);
+    assert.match(stored, new RegExp(`\\('${sku}',[^\\n]*'custom_addon', FALSE,`), `${sku} was stored off`);
   }
-  for (const f of readdirSync(dir)) {
-    const sql = readFileSync(join(dir, f), 'utf8').replace(/--.*$/gm, '');
-    assert.doesNotMatch(sql, /is_active\s*=\s*TRUE[\s\S]{0,400}vendor_tool_bouquet_tool/i, `${f} switches the Bouquet Maker's price rows on`);
+  const onSale = readFileSync(join(dir, '20271390968424_bouquet_maker_on_sale.sql'), 'utf8').replace(/--.*$/gm, '');
+  for (const sku of ['vendor_tool_bouquet_tool', 'vendor_tool_bouquet_tool_year']) {
+    assert.match(onSale, new RegExp(`SET is_active = TRUE,[\\s\\S]*?WHERE sku_code = '${sku}';`), `${sku} is switched on`);
   }
-  // The admin row says it is not on sale, and the preview sends nothing and carries no price.
+  assert.doesNotMatch(onSale, /price_php/, 'switching the Bouquet Maker on names no price');
+  // The admin row's line follows `tool`, and the preview sends nothing and carries no price.
   assert.match(surface, /m\.tool \? MAKERS_PREVIEW_LINE : MAKER_NOT_ON_SALE_LINE/);
   const { bouquetPreviewRead } = await import('./_surfaces/makers-surface');
   const r = bouquetPreviewRead();
@@ -215,6 +217,6 @@ test('9 · the Bouquet Maker is still not on sale (B2): an admin opens it, no sh
   assert.match(designer, /if \(preview \|\| checks\.blocks\.length/, 'a preview sends');
   assert.match(designer, /off: preview \|\| seed != null/, 'a preview keeps a draft');
   assert.doesNotMatch(designer, /supabase|fetch\(|localStorage|sendChatMessage/, 'the designer writes around the action');
-  // Every chat door asks the server, and the server's one gate says no for every shop while `tool` is null.
+  // Every chat door asks the server, and the server's one gate says yes only while the shop holds the tool.
   assert.match(read('lib/bouquet-maker.server.ts'), /readShopMakerOpen\(admin, vendorProfileId, 'bouquet', eventId\)/);
 });

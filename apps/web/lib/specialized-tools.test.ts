@@ -19,7 +19,7 @@ test('the widgets, Scanner first: the owner’s eleven (Cake Maker joined 21 Nov
   assert.deepEqual(
     SPECIALIZED_TOOLS.map((t) => t.title),
     [
-      'Scanner', 'Cake Maker', 'Attire Maker', 'Shoe Maker', 'Jewellery Maker', 'Bag Maker', 'Song bank', 'Song Desk', 'Emcee script', 'Floor Command + March', 'Run of show', 'Headcount', 'Live Watch', 'Papic challenge', '3D plan', 'Spaces',
+      'Scanner', 'Cake Maker', 'Attire Maker', 'Shoe Maker', 'Jewellery Maker', 'Bag Maker', 'Bouquet Maker', 'Song bank', 'Song Desk', 'Emcee script', 'Floor Command + March', 'Run of show', 'Headcount', 'Live Watch', 'Papic challenge', '3D plan', 'Spaces',
       'Shot list', 'Issues log', 'Production sheet', 'Live reviews', 'Hand over to the couple', 'Seat plan', 'Papic camera',
     ],
   );

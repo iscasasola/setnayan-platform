@@ -95,6 +95,17 @@ export const WIDGET_GUIDES: Record<SpecializedToolKey, WidgetGuide> = {
       step('Quote from her design', 'Her design lands in your chat as a card. Make a quote opens with your list’s prices filled in.'),
     ],
   },
+  // ToolBody bouquet_tool · bouquet-maker-panel.tsx · bouquet-plus.tsx · bouquet-invite-card.tsx · bouquet-design-card.tsx
+  bouquet_tool: {
+    key: 'bouquet_tool',
+    title: 'Bouquet Maker',
+    steps: [
+      step('Choose what you arrange', 'Tap Bouquet Maker in Your widgets. Tick the shapes you arrange, the flowers and the colours you get each in, and the accents, greens and wraps you use.'),
+      step('Fill your own prices', 'Type your arranging price per shape and size, and your price per stem. Leave a line empty and it stays unpriced; brides never see your prices.'),
+      step('Turn it on', 'Tap Save. Brides find Design a bouquet under ＋ in your chat, or you send Ask for a bouquet design from ＋.'),
+      step('Quote from her design', 'Her design lands in your chat as a card. Make a quote opens with your list’s prices filled in.'),
+    ],
+  },
   // repertoire-view.tsx · repertoire-tools.tsx · app/v/[slug] performance_url · isMusicVendor
   song_bank: {
     key: 'song_bank',

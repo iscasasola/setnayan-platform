@@ -3,7 +3,7 @@
  * Maker), the design's words, the quote the florist opens prefilled, and the chat's words.
  *
  * Owner, 22 Dec 2026: *"keep building the next versions of the makers"*. Plan: specs BOUQUET_MAKER_PLAN_2026-12-22, phase
- * B2 (shop designs, NOT on sale). It is built as the Bag Maker was (lib/bag-maker.ts):
+ * B2 (shop designs); on sale since B3 (owner 23 Dec 2026, "Put Bouquet on sale"). Built as the Bag Maker was (lib/bag-maker.ts):
  *
  *   · `BouquetShopOptions` — ONE jsonb row per shop (`vendor_bouquet_makers.options`), checked by
  *     `sanitizeBouquetShopOptions`, which refuses and never repairs. Only what the florist ticks shows to the bride:
@@ -16,6 +16,7 @@
  * Pure: no React, no database. 🔒 lib/bouquet-maker.test.ts
  */
 import { formatCentavosPhp } from '@/lib/vendor-packages';
+import { PLANNED_MAKER_SERVICES } from '@/lib/makers';
 import {
   BOUQUET_COPIES_HARD_MAX,
   BQ_ACCENTS,
@@ -38,6 +39,16 @@ import {
   type BqSize,
   type BqWrap,
 } from '@/lib/bouquet-config';
+
+/**
+ * The florist kinds — the shops the Bouquet Maker is for (owner 2026-12-01, specs DECISION_LOG "WHICH SUPPLIER SERVICES
+ * EACH MAKER IS FOR"; read from `PLANNED_MAKER_SERVICES.bouquet` in lib/makers.ts, the one ruled list, pinned by test).
+ * Owner, 23 Dec 2026: "Put Bouquet on sale" — the Toolkit shows it to, and a card of, these services only.
+ */
+export const BOUQUET_KINDS: ReadonlySet<string> = new Set(PLANNED_MAKER_SERVICES.bouquet);
+export function isBouquetKind(kind: string | null | undefined): boolean {
+  return typeof kind === 'string' && BOUQUET_KINDS.has(kind);
+}
 
 export const BOUQUET_OPTIONS_VERSION = 1;
 export const BOUQUET_OPTIONS_MAX_BYTES = 16_384;

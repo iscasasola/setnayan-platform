@@ -48,11 +48,11 @@ export const MAKERS: readonly Maker[] = [
   // BAG_MAKER_PLAN_2026-12-12 B2–B4) and sold in the Toolkit as `bag_tool`, for `bridal_bags_clutches` shops
   // (`BAG_KINDS`, lib/bag-maker.ts).
   { key: 'bag', title: 'Bag Maker', built: 'app', tool: 'bag_tool' },
-  // 💐 Owner, 22 Dec 2026: "keep building the next versions of the makers" — the Bouquet Maker's approved prototype (P5)
-  // is in the app, phase B1 of specs BOUQUET_MAKER_PLAN_2026-12-22: ADMIN ONLY, NOT ON SALE. `tool: null` — there is no
-  // Toolkit tool, no price row and no migration, so no shop can hold it (`readShopMakerOpen` answers false); a Setnayan
-  // admin opens it on a sample florist. Its services stay in `PLANNED_MAKER_SERVICES.bouquet` until it is sold (B3).
-  { key: 'bouquet', title: 'Bouquet Maker', built: 'app', tool: null },
+  // 💐 Owner, 22 Dec 2026: "keep building the next versions of the makers" — the Bouquet Maker is in the app (specs
+  // BOUQUET_MAKER_PLAN_2026-12-22 B1–B2). Owner, 23 Dec 2026: "Put Bouquet on sale" — ON SALE (B3) in the Toolkit as
+  // `bouquet_tool`, for the florist services (`BOUQUET_KINDS`, lib/bouquet-maker.ts, read from
+  // `PLANNED_MAKER_SERVICES.bouquet`); its two stored price rows are switched on by migration 20271390968424.
+  { key: 'bouquet', title: 'Bouquet Maker', built: 'app', tool: 'bouquet_tool' },
 ];
 
 /**
@@ -63,8 +63,8 @@ export const MAKERS: readonly Maker[] = [
  *   · Stylist has no row in `MAKERS` on purpose: Admin › Studio › Makers draws one row per
  *     entry, so a row would show a maker that does not exist yet. Each gets its row when it is built. Jewellery got
  *     its row 21 Dec 2026 (the Ring Maker), and so did Bag (the Bag Maker); the Ring's list is `JEWELLERY_KINDS` in lib/ring-maker.ts, pinned equal to this.
- *     Bouquet got its row 22 Dec 2026 (B1, admin only, `tool: null`); its list below is still only recorded — nothing
- *     sells it to these services until its sale phase (specs BOUQUET_MAKER_PLAN_2026-12-22, B3).
+ *     Bouquet got its row 22 Dec 2026 (B1) and went on sale 23 Dec 2026 (B3); its list is `BOUQUET_KINDS` in
+ *     lib/bouquet-maker.ts, read from this one.
  *   · Jewellery: the headpiece and tiara were offered as "maybe"; the owner added them the same day ("include headpiece
  *     and tiara too"). Veil, garter and corsage are out.
  *   · Bag: `bridal_bags_clutches` is the new service the same ruling adds (`loot_bags` are giveaways, not bags). The Bag

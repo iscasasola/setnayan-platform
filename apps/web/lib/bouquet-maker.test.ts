@@ -1,5 +1,5 @@
 /**
- * 💐 THE BOUQUET MAKER'S SHOP DESIGNS (specs BOUQUET_MAKER_PLAN_2026-12-22, phase B2 — not on sale).
+ * 💐 THE BOUQUET MAKER'S SHOP DESIGNS (specs BOUQUET_MAKER_PLAN_2026-12-22, phase B2; on sale since B3).
  *
  * Owner, 22 Dec 2026, verbatim: *"keep building the next versions of the makers"*. Earlier rulings this follows: admins
  * open every maker, shops buy them (30 Nov, "suppliers need to purchase these"); the bride never sees a price (every
@@ -12,7 +12,8 @@
  *   3. The quote is figured only from the florist's list: an unpriced part is named, never guessed.
  *   4. The bride never sees a cost: her design, her message and her read carry none.
  *   5. The chat words; the design message names its stored row.
- *   6. STILL NOT ON SALE: `tool: null`, no Toolkit tool, the gate goes through the one door, no price row switched on.
+ *   6. ON SALE (B3, owner 23 Dec 2026: "Put Bouquet on sale"): `tool: 'bouquet_tool'`, a maker sold by the month or
+ *      the year; the gate goes through the one door; the switch-on migration turns on exactly its two rows, no amount.
  *   7. The migration: both tables have RLS, the design table has no price column, only the server writes.
  */
 import { test } from 'node:test';
@@ -34,7 +35,7 @@ import {
 } from './bouquet-maker';
 import { BQ_FOCAL, BQ_SHAPE_IDS, fullBouquetOffer, newBouquetCopy, offeredColours, sanitizeBouquetConfig, sanitizeBouquetCounts, startingBouquetConfig } from './bouquet-config';
 import { MAKERS } from './makers';
-import { PAID_STORE_TOOLS } from './supplier-store';
+import { MAKER_STORE_TOOLS, PAID_STORE_TOOLS, isMakerStoreTool, makerSku, storeToolSku } from './supplier-store';
 
 const WEB = process.cwd();
 const read = (p: string) => readFileSync(join(WEB, p), 'utf8');
@@ -172,18 +173,34 @@ test('5 · the chat words: the design names its stored row, an invite is plain w
   assert.equal(bouquetDesignRows(c)[0]?.words, 'Round, size M · about 27 cm across');
 });
 
-test('6 · still not on sale: no Toolkit tool, the gate is the one door, no price row switched on', () => {
+test('6 · on sale (B3): the Toolkit sells it by the month or the year, the gate is the one door', () => {
+  // Owner, 23 Dec 2026, verbatim: "Put Bouquet on sale".
   const bouquet = MAKERS.find((m) => m.key === 'bouquet');
-  assert.equal(bouquet?.tool, null, 'B2 sells nothing — the sale is B3');
-  assert.ok(!(PAID_STORE_TOOLS as readonly string[]).some((t) => /bouquet/.test(t)));
+  assert.equal(bouquet?.tool, 'bouquet_tool', 'B3: the Bouquet Maker is on sale');
+  assert.ok((PAID_STORE_TOOLS as readonly string[]).includes('bouquet_tool'));
+  assert.ok((MAKER_STORE_TOOLS as readonly string[]).includes('bouquet_tool'));
+  assert.ok(isMakerStoreTool('bouquet_tool'), 'the trial and renewals key off MAKER_STORE_TOOLS');
+  assert.equal(storeToolSku('bouquet_tool'), 'vendor_tool_bouquet_tool');
+  assert.equal(makerSku('bouquet_tool', 'year'), 'vendor_tool_bouquet_tool_year');
   const server = stripComments(read('lib/bouquet-maker.server.ts'));
   assert.match(server, /readShopMakerOpen\(admin, vendorProfileId, 'bouquet', eventId\)/, 'the gate goes through the makers’ one door');
   const actions = stripComments(read('app/_components/bouquet-maker/bouquet-actions.ts'));
   assert.match(actions, /if \(!allowed\.data\) return fail\(/, 'save and invite refuse a shop that does not hold it');
   assert.match(actions, /locked: !allowed\.data/);
   assert.match(stripComments(read('app/_actions/supplier-scan-actions.ts')), /case 'bouquet_tool':\s*return \{ op: 'bouquet_tool', result: await runBouquetAction\(req\.input\) \}/, 'it rides the existing dispatcher — zero new actions');
+  // The switch-on migration: exactly the two stored rows, no price, no row added or removed.
   const dir = join(WEB, '..', '..', 'supabase', 'migrations');
-  for (const f of readdirSync(dir)) {
+  const file = readdirSync(dir).find((f) => f.endsWith('_bouquet_maker_on_sale.sql'));
+  assert.ok(file, 'the switch-on migration is missing');
+  const raw = readFileSync(join(dir, file!), 'utf8');
+  assert.match(raw, /Put Bouquet on sale/, 'the migration cites the owner');
+  const code = raw.replace(/--[^\n]*/g, '');
+  assert.doesNotMatch(code, /price_php|INSERT|DELETE|\b\d{3,}\b/, 'the switch-on writes no price and no row');
+  const updates = [...code.matchAll(/UPDATE public\.vendor_billing_catalog[\s\S]*?WHERE sku_code = '([a-z_]+)';/g)].map((m) => m[1]);
+  assert.deepEqual(updates.sort(), ['vendor_tool_bouquet_tool', 'vendor_tool_bouquet_tool_year']);
+  assert.equal((code.match(/is_active = TRUE/g) ?? []).length, 2);
+  // No other migration switches them on.
+  for (const f of readdirSync(dir).filter((x) => x !== file)) {
     const sql = readFileSync(join(dir, f), 'utf8').replace(/--.*$/gm, '');
     assert.doesNotMatch(sql, /is_active\s*=\s*TRUE[\s\S]{0,400}vendor_tool_bouquet_tool/i, `${f} switches the Bouquet Maker's price rows on`);
   }
@@ -203,10 +220,13 @@ test('7 · the migration: both tables have RLS, the design table has no price co
   assert.doesNotMatch(sql, /vendor_tool_bouquet_tool|UPDATE public\.|INSERT INTO/i, 'no price row, no data touched');
 });
 
-test('8 · the shop setup page: a shop not holding it saves nothing; an admin sees it on the sample florist, Save off', () => {
+test('8 · the shop setup page: a shop not holding it saves nothing and is sent to the Toolkit; an admin sees it on the sample florist, Save off', () => {
   const panel = stripComments(read('app/vendor-dashboard/shop/_components/bouquet-maker-panel.tsx'));
-  assert.match(panel, /if \(load\.locked && !preview\) \{[\s\S]{0,600}BOUQUET_NOT_ON_SALE_WORDS/, 'locked says it is not on sale');
-  assert.doesNotMatch(panel, /store\.item\(/, 'no Toolkit door until the sale (B3)');
+  assert.match(panel, /if \(load\.locked && !preview\) \{[\s\S]{0,600}MAKER_LOCKED_WORDS/, 'locked says how it is paid');
+  assert.match(panel, /routes\.vendorDashboard\.shop\.store\.item\('tools', 'bouquet_tool'\)/, 'a shop without it is sent to the Toolkit item (B3)');
+  assert.doesNotMatch(panel, /₱\s*\d/, 'no peso amount typed in the panel');
+  const makers = read('app/vendor-dashboard/shop/_components/shop-makers.tsx');
+  assert.match(makers, /tool\.door\.kind === 'bouquet_tool'[\s\S]*?<BouquetMakerPanel \/>/, 'Shop › Your widgets opens the setup panel');
   assert.match(panel, /const save = async \(\) => \{\s*if \(preview\) return;/, 'a preview never saves');
   assert.match(panel, /preview \? \(\s*<ActionButton tone="neutral" icon=\{Save\} label="Preview: saving is off" disabled/);
   const surface = stripComments(read('app/admin/studio/_surfaces/makers-surface.tsx'));
@@ -214,8 +234,6 @@ test('8 · the shop setup page: a shop not holding it saves nothing; an admin se
   assert.match(surface, /options: bouquetShopTemplate\(\), saved: false, locked: false/, 'the sample florist: the fresh library, nothing priced');
   assert.match(surface, /<BouquetMakerPanel seed=\{seed\} preview \/>/);
   assert.match(surface, /setup && canOpenMaker\(viewer, makerOf\(setup\)\) \? <SetupPreview/, 'it opens through canOpenMaker, like the makers');
-  // No shop page mounts it yet: the Toolkit tile comes with the sale.
-  assert.doesNotMatch(read('app/vendor-dashboard/shop/_components/shop-makers.tsx'), /bouquet/i);
 });
 
 test('10 · the chat knows the two cards: the same words, each drawn as its card instead of a bubble', async () => {

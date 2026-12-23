@@ -18,10 +18,10 @@
  *   · The Bag Maker (owner, 21 Dec 2026: "make ring maker and other makers live") opens on the sample shop with every
  *     pick in the catalog (`fullBagOffer`) and `preview` (Send is off). It never shows a price.
  *   · The Bouquet Maker (owner, 22 Dec 2026: "keep building the next versions of the makers"; specs
- *     BOUQUET_MAKER_PLAN_2026-12-22 B1) is in the app but NOT on sale (`tool: null`): its row says so, and it opens on
+ *     BOUQUET_MAKER_PLAN_2026-12-22 B1) is in the app, ON SALE since 23 Dec 2026 (B3, "Put Bouquet on sale"); it opens on
  *     the sample florist with the prototype's sample library (`fullBouquetOffer`), in `preview`. No price, no send, no save.
- *     B2 (shop designs) adds its shop setup page, which no shop reaches until the sale: "Shop setup" opens it here on the
- *     sample florist (`bouquetShopTemplate`, nothing priced) with Save off.
+ *     B2 (shop designs) added its shop setup page; "Shop setup" still opens it here on the sample florist
+ *     (`bouquetShopTemplate`, nothing priced) with Save off, so an admin can check it without a florist's shop.
  *
  * 🔒 admin/studio/makers-open-for-admins-only.test.ts
  */
@@ -134,8 +134,8 @@ function MakerPreview({ makerKey, onClose }: { makerKey: MakerKey; onClose: () =
 }
 
 /**
- * A maker's shop setup page that no shop reaches yet (not on sale), opened on the sample florist with Save off. The
- * makers on sale have theirs in Shop › Your widgets, so they have none here.
+ * A maker's shop setup page, opened on the sample florist with Save off (the Bouquet Maker's, kept here since B2 so an
+ * admin can check it without a florist's shop). The other makers have theirs only in Shop › Your widgets.
  */
 const SETUPS: Partial<Record<MakerKey, (p: PreviewProps) => ReactNode>> = { bouquet: BouquetSetupPreview };
 
@@ -176,7 +176,7 @@ function BagPreview({ onClose }: PreviewProps) {
   );
 }
 
-/** The Bouquet Maker (not on sale): the sample florist, every pick in the sample library, sending off (`preview`). */
+/** The Bouquet Maker: the sample florist, every pick in the sample library, sending off (`preview`). */
 function BouquetPreview({ onClose }: PreviewProps) {
   const bouquetSeed = useMemo(() => bouquetPreviewRead(), []);
   return (

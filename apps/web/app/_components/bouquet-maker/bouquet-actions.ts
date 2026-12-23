@@ -133,7 +133,7 @@ export async function runBouquetAction(input: BouquetActionInput): Promise<Bouqu
       if (read.status === 'unread') return fail('Couldn’t load your Bouquet Maker — try again.');
       return { ok: true, op, options: read.status === 'ok' ? read.data : bouquetShopTemplate(), saved: read.status === 'ok', locked: !allowed.data };
     }
-    if (!allowed.data) return fail('The Bouquet Maker isn’t on sale yet. Your saved library is kept.');
+    if (!allowed.data) return fail('The Bouquet Maker is in your Toolkit. Get it there to change it — your saved library is kept.');
     if (op === 'save') {
       const checked = sanitizeBouquetShopOptions((input as { options: unknown }).options);
       if (!checked.ok) return fail(checked.problem);

@@ -753,6 +753,13 @@ function addsOf(key: string, line: string): { icon: ReactNode; title: string; li
       { icon: <ReceiptText aria-hidden className="h-4 w-4" strokeWidth={1.9} />, title: 'A quote and a build sheet', line: 'You quote from their design and print it for your workshop.' },
     ];
   }
+  if (key === 'bouquet_tool') {
+    return [
+      { ...tile, line: 'Set what you arrange and your own prices once.' },
+      { icon: <MessageSquare aria-hidden className="h-4 w-4" strokeWidth={1.9} />, title: 'A card in your chat', line: 'The bride designs her bouquet in 3D and sends it to you.' },
+      { icon: <ReceiptText aria-hidden className="h-4 w-4" strokeWidth={1.9} />, title: 'A line on your quote', line: 'You quote from her design.' },
+    ];
+  }
   return [tile];
 }
 

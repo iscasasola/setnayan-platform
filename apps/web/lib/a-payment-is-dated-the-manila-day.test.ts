@@ -23,7 +23,8 @@ import { stripComments } from '@/lib/strip-comments';
  *   · `receiptPaidOnToLog`, which measured its "not future, not stale" window from the UTC today.
  *
  * MUTATION: put `new Date().toISOString().slice(0, 10)` back on any `paid_at`, or measure the receipt window from
- * `Date.UTC(now.getUTCFullYear(), …)` → this fails.
+ * `Date.UTC(now.getUTCFullYear(), …)` → this fails. Put back the one day of future slack (removed by the owner's
+ * "yes to all", 23 Dec 2026) → this fails too.
  */
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -85,7 +86,21 @@ test('the receipt window is measured from the Manila day', () => {
   assert.equal(RECEIPT_DATE_MAX_AGE_DAYS, 60);
   assert.equal(receiptPaidOnToLog('2026-10-22', now), '2026-10-22');
   assert.equal(receiptPaidOnToLog('2026-10-21', now), null);
-  // The one day of slack is unchanged, and counted from the Manila day too.
-  assert.equal(receiptPaidOnToLog('2026-12-22', now), '2026-12-22');
+  // 🗓 OWNER 23 Dec 2026, "yes to all": no future slack. A receipt dated after today's Manila day is flagged.
+  assert.equal(receiptPaidOnToLog('2026-12-22', now), null);
   assert.equal(receiptPaidOnToLog('2026-12-23', now), null);
+});
+
+test('a receipt dated after the Manila day is flagged — no future slack (owner 23 Dec 2026, "yes to all")', () => {
+  // 23:30 on 23 Dec in Manila (15:30 UTC): today is the 23rd, tomorrow is the 24th.
+  const now = new Date('2026-12-23T15:30:00Z');
+  assert.equal(receiptPaidOnToLog('2026-12-23', now), '2026-12-23');
+  assert.equal(receiptPaidOnToLog('2026-12-24', now), null);
+  // 00:10 on 24 Dec in Manila (still the 23rd in UTC): the 24th is today now, so it is kept.
+  const after = new Date('2026-12-23T16:10:00Z');
+  assert.equal(receiptPaidOnToLog('2026-12-24', after), '2026-12-24');
+  assert.equal(receiptPaidOnToLog('2026-12-25', after), null);
+  // The source has no slack term left: MUTATION `t > today + day` → this fails.
+  const src = stripComments(readFileSync(join(WEB, 'lib/payment-receipt-read.ts'), 'utf8'));
+  assert.match(src, /if \(t > today\) return null;/);
 });

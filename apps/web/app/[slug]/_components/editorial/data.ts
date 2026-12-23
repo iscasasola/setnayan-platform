@@ -48,6 +48,9 @@ import { scheduleWindows, labelForCapture } from '@/lib/moments-from-the-schedul
 import { DEFAULT_EVENT_TZ, onlyWhatGuestsMaySee } from '@/lib/schedule';
 import { storyDayWindow, manilaDayOf, allocateChapterCounts, capturedOnTheDay } from '@/lib/story-day-window';
 import { guestFullName } from '@/lib/guests';
+import { cityFromAddress } from '@/lib/city-from-address';
+import { BOOKED_BY_PAYMENT_EMBED, withEmbeddedPayments, type BookedByPaymentRow } from '@/lib/booked-by-payment';
+import { isBookedStatus } from '@/lib/booked-status';
 
 // ── Tunable constants (admin-tunable later · §6.8 + §6.4 M3) ────────────────
 
@@ -109,6 +112,9 @@ export const EDITORIAL_PAPIC_CLIP_CAP = 14;
  * throw 276 away is the shape that made the gallery slow.
  */
 export const EDITORIAL_CHALLENGE_ANSWER_CAP = 24;
+
+/** How many finished broadcasts to look back through for the day's own (tests after the day are possible too). */
+const REPLAY_LOOKBACK = 20;
 
 /**
  * How many clean Papic PHOTOS to sample for the "As the Day Unfolded" timeline.
@@ -747,25 +753,18 @@ function asPositiveInt(v: unknown): number | null {
   return Number.isFinite(n) && n >= 1 ? Math.floor(n) : null;
 }
 
+/** An `event_vendors` row as the credits read it: the booked rule's columns, and what a credit prints. */
+type SupplierRow = BookedByPaymentRow & {
+  vendor_payments?: ReadonlyArray<{ payment_refused_at?: string | null }> | null;
+} & Record<string, unknown>;
+
 /** Pull a city-ish token out of a free-text venue name/address. */
 function deriveCity(venueName: string | null, venueAddress: string | null): string | null {
+  const fromAddress = cityFromAddress(venueAddress);
+  if (fromAddress) return fromAddress;
+  // A one-word address is the town itself ("Tagaytay"); a one-line street is not.
   const addr = venueAddress?.trim();
-  if (addr) {
-    // Heuristic: take the segment before the last comma, or the last comma part
-    // if it looks like a city (no digits). Comma-delimited PH addresses usually
-    // read "<street>, <city>, <region>".
-    const parts = addr
-      .split(',')
-      .map((p) => p.trim())
-      .filter(Boolean);
-    if (parts.length >= 2) {
-      // Prefer the 2nd-from-last segment (commonly the city/municipality).
-      const candidate = parts[parts.length - 2];
-      if (candidate && !/^\d+$/.test(candidate)) return candidate;
-    }
-    const only = parts[0];
-    if (parts.length === 1 && only && !/^\d/.test(only)) return only;
-  }
+  if (addr && !addr.includes(',') && !/^\d/.test(addr)) return addr;
   const name = venueName?.trim();
   if (name) {
     // If the venue name itself ends in ", City" use that.
@@ -967,7 +966,9 @@ async function loadEditorialDataUncached(eventId: string): Promise<EditorialData
     supplierRows: early(() =>
       admin
       .from('event_vendors')
-      .select('vendor_name, category, selection_match_rank, linked_vendor_profile_id')
+      .select(
+        `vendor_id, vendor_name, category, status, marketplace_vendor_id, manual_vendor_id, selection_match_rank, linked_vendor_profile_id, ${BOOKED_BY_PAYMENT_EMBED}`,
+      )
       .eq('event_id', eventId)),
     consentVeto: early(() =>
       loadConsentVetoedPapicIds(admin, eventId)),
@@ -1218,16 +1219,20 @@ async function loadEditorialDataUncached(eventId: string): Promise<EditorialData
   }
 
   // 4. Vendors + first-pick rate (best-effort). The first-pick + services
-  // metrics count ALL event_vendors (the couple planned them all with
-  // Setnayan, regardless of vendor tier). The DISPLAYED team list, however,
+  // metrics count every BOOKED supplier (regardless of vendor tier). The DISPLAYED team list, however,
   // hides Free vendors and gives Pro/Enterprise a richer card — §3.
   const vendors: VendorCredit[] = [];
   let ultraAlbums: UltraAlbum[] = [];
   let firstPickNum = 0;
   let firstPickDen = 0;
   try {
-    const { data: rows } = await ahead.supplierRows;
-    if (Array.isArray(rows)) {
+    const { data: listed, error: suppliersError } = await ahead.supplierRows;
+    if (suppliersError) console.error('[supabase-error] editorial/data.ts · from:event_vendors.select', suppliersError);
+    if (Array.isArray(listed)) {
+      /* 📌 ONLY WHO THE COUPLE BOOKED (Dec 2026, the first real wedding): the list also holds every supplier they were
+         still considering, and the story credited all 27 — "The team", and "27 suppliers" in the numbers — when 7 were
+         booked. Booked is the app's one rule: a booked status, or a recorded payment to a hand-added supplier. */
+      const rows = withEmbeddedPayments(listed as unknown as SupplierRow[]).filter((r) => isBookedStatus(r.status));
       firstPickDen = rows.length;
 
       // Resolve linked marketplace profiles (tier + logo + slug) in one query.
@@ -1316,7 +1321,7 @@ async function loadEditorialDataUncached(eventId: string): Promise<EditorialData
   } catch {
     // leave vendors empty
   }
-  const servicesSetnayan = firstPickDen; // count of event_vendors = services planned with Setnayan
+  const servicesSetnayan = firstPickDen; // the booked suppliers
 
   // 4-bis. RA 10173 consent veto (gap audit B3). The set of papic_photos whose
   // tagged guests include anyone who opted OUT of photos — withheld from EVERY
@@ -2913,22 +2918,27 @@ async function loadEditorialDataUncached(eventId: string): Promise<EditorialData
       }
 
       if (!videoId) {
-        const { data: broadcastRow, error: broadcastErr } = await admin
+        const { data: broadcastRows, error: broadcastErr } = await admin
           .from('panood_broadcasts')
-          .select('broadcast_id')
+          .select('broadcast_id, went_live_at, scheduled_start_at, ended_at')
           .eq('event_id', eventId)
           .eq('status', 'complete')
           .order('ended_at', { ascending: false })
-          .limit(1)
-          .maybeSingle();
+          .limit(REPLAY_LOOKBACK);
         if (broadcastErr) {
           console.error(
             '[supabase-error] app/[slug]/_components/editorial/data.ts · from:panood_broadcasts.select',
             broadcastErr,
           );
         }
+        /* 🎥 THE DAY'S OWN STREAM, NEVER A REHEARSAL (Dec 2026): the newest finished broadcast was a four-minute test
+           from September, and the story offered it as the wedding's replay. It is judged by when it STARTED, so a
+           reception that streams past midnight is still the day's. */
+        const broadcastRow = ((broadcastRows ?? []) as Array<Record<string, unknown>>).find((r) =>
+          capturedOnTheDay(asString(r.went_live_at) ?? asString(r.scheduled_start_at) ?? asString(r.ended_at), dayWindow),
+        );
         if (!broadcastErr && broadcastRow) {
-          const rawId = (broadcastRow as Record<string, unknown>).broadcast_id;
+          const rawId = broadcastRow.broadcast_id;
           if (isYouTubeVideoId(rawId)) videoId = rawId;
         }
       }

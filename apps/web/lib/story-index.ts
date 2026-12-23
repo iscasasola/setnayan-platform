@@ -321,7 +321,11 @@ export function buildStoryIndex(input: StoryIndexInput): IndexTab[] {
     layer: 'guest',
     entries: captureEntries,
     note: `A guest who asked not to be shown is not here, or appears blurred — and is never named as the one who shot a photo. Their choice beats the ${words.host}'s curation.`,
-    empty: `Nothing was shot at this ${words.occasion}, or nothing has cleared the screen yet.`,
+    /* The day's photos can all be on Memory lane, one tab along: "nothing was shot" beside fifteen of them is untrue. */
+    empty:
+      input.wallActive && input.wall.length > 0
+        ? 'The photos from the day are on Memory lane.'
+        : `Nothing was shot at this ${words.occasion}, or nothing has cleared the screen yet.`,
   });
 
   // ── 2 · VOICES ────────────────────────────────────────────────────────────

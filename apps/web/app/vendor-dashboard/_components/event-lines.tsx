@@ -199,7 +199,7 @@ export function InquiryAnswers({
   const chat = chatHref ?? supplierChatHref(null, threadId);
   return (
     <div
-      className={`flex flex-wrap items-center justify-end gap-2 border-t border-ink/10 pt-3 ${pinned ? 'sticky bottom-0 z-[1] pb-2' : ''}`}
+      className={`flex flex-wrap items-center justify-end gap-2 border-t border-ink/10 pt-3 ${pinned ? 'sticky -bottom-2 z-[1] -mx-3 px-3 pb-3 max-sm:gap-1.5 max-sm:pt-2 max-sm:[&_button]:px-3' : ''}`}
       style={pinned ? { background: 'var(--sn-canvas)' } : undefined}
       data-inquiry-answers=""
     >

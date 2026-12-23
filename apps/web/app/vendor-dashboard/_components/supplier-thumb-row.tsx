@@ -48,6 +48,7 @@
 import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { afterPageArrives } from '@/lib/page-arrival';
+import { useThumbRoom } from '@/lib/thumb-room';
 import { usePathname } from 'next/navigation';
 import { useFitRow } from '@/components/action-button';
 import { InSheet } from '@/app/_components/sheet';
@@ -186,6 +187,8 @@ export function SupplierThumbRow({
 function ThumbFit({ children }: { children: ReactNode }) {
   const fitRef = useRef<HTMLDivElement>(null);
   useFitRow(fitRef);
+  // ⬇ The page under a glass row leaves room for it too, as `<ThumbRow>` already does (its last lines sat under the row).
+  useThumbRoom(fitRef);
   return (
     <div ref={fitRef} className={styles.thumb} data-fit-row="">
       {children}

@@ -36,7 +36,7 @@
  * 🔒 vendor-dashboard/customers/the-picked-client-opens-over-the-list.test.ts · app/_components/picked/one-picked-shell.test.ts
  *    · vendor-dashboard/clients/[eventId]/the-more-menu-holds-places-to-go.test.ts
  */
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { onItsOwnLayer } from '@/lib/rise-layer';
 import { useRouter } from 'next/navigation';
@@ -253,6 +253,10 @@ function hashId(hash: string): string {
 
 const NO_MORE_ROWS: readonly never[] = [];
 
+/** 📌 A row drawn inside a risen page stands at the screen's foot: the phone's bottom menu is UNDER this full screen, and room left for
+ *  it showed a strip of the page below the row (the Schedule's "My times · My moment", 360 px, 23 Dec 2026). */
+const AT_THE_FOOT = { '--sn-bottomdock-h': 'env(safe-area-inset-bottom, 0px)' } as CSSProperties;
+
 export function PickedShell<P extends string>({
   pickedId,
   title,
@@ -327,7 +331,11 @@ export function PickedShell<P extends string>({
   // 💬 The chat is home (`chatHome`): once the page is awake on a phone, the chat is the one body and any other page
   // rises over it. Before that (the server's paint, a computer) the page is drawn where it always was.
   const [awake, setAwake] = useState(false);
-  useEffect(() => setAwake(true), []);
+  // 🥞 Only once this screen is on <body>: risen in the same commit, the page's own layer went on <body> BEFORE it, so a
+  // phone landing on `?tab=details` or `?tab=schedule` showed the chat with the page hidden under it (23 Dec 2026).
+  useEffect(() => {
+    if (host) setAwake(true);
+  }, [host]);
   const homePage = chatHome?.page ?? null;
   const rises = homePage !== null && awake && !split;
   const risenPage: P | null = rises && page !== homePage ? page : null;
@@ -738,18 +746,20 @@ export function PickedShell<P extends string>({
       <div className="shrink-0 bg-[rgb(var(--color-cream))] pt-[env(safe-area-inset-top)]">
         <div ref={split ? undefined : setThumbColumn} className={`${frame} relative flex items-center gap-2 px-4 pt-2`} data-picked-pin="">
           <div className="min-w-0 flex-1">
-            <h1 id={headingId} className="truncate text-[20px] font-bold leading-tight text-ink" data-pin-word="">
+            {/* 📱 On a small phone ⋯ · ⚙ · ✕ leave the name about half the row, and one line read "Reyes…" (360 px, 23 Dec 2026).
+                There it steps down one size and may take a second line; both lines fit the row's own 44 px. */}
+            <h1 id={headingId} className={`${chatHome ? 'max-[419px]:text-sn-xl' : 'truncate'} text-[20px] font-bold leading-tight text-ink`} data-pin-word="">
               {chatHome ? (
                 // 💬 The name is the door to Details (drawing v3, screen 2) — the words are the press, so no frame.
                 <button
                   type="button"
                   onClick={() => nav.select(chatHome.titleOpens)}
-                  className="sn-press -my-1 inline-flex min-h-11 max-w-full items-center truncate text-left"
+                  className="sn-press -my-1 inline-flex min-h-11 max-w-full items-center text-left"
                   aria-label={`${title} · open ${menu.find((m) => m.id === chatHome.titleOpens)?.label ?? 'details'}`}
                   data-picked-title-door={chatHome.titleOpens}
                   data-tour={chatHome.titleTour}
                 >
-                  <span className="truncate">{title}</span>
+                  <span className="min-w-0 truncate max-[419px]:line-clamp-2 max-[419px]:whitespace-normal max-[419px]:break-words" data-picked-title="">{title}</span>
                   {titleMark}
                 </button>
               ) : (
@@ -992,7 +1002,7 @@ export function PickedShell<P extends string>({
           onClose={landHome}
         >
           <RiseCloser into={riseCloseRef} />
-          <div className="px-4 pb-[var(--sn-thumb-room,0px)] pt-3" data-picked-page-body={risenPage} data-picked-risen="">
+          <div className="px-4 pb-[var(--sn-thumb-room,0px)] pt-3" data-picked-page-body={risenPage} data-picked-risen="" style={AT_THE_FOOT}>
             <PickedHeadContext.Provider value={null}>
               <PickedHeadLineContext.Provider value={null}>
                 <ThumbLayerContext.Provider value={risenThumbLayer}>{bodies[risenPage]}</ThumbLayerContext.Provider>
@@ -1006,7 +1016,7 @@ export function PickedShell<P extends string>({
       {extra !== null && chatHome && !paneOn ? (
         <RiseScreen title={extra.label} line={chatHome.line} data="picked-more-page" onClose={() => setExtraId(null)}>
           <RiseCloser into={riseCloseRef} />
-          <div className="px-4 pb-[var(--sn-thumb-room,0px)] pt-3" data-picked-more-page={extra.id}>
+          <div className="px-4 pb-[var(--sn-thumb-room,0px)] pt-3" data-picked-more-page={extra.id} style={AT_THE_FOOT}>
             <PickedHeadContext.Provider value={null}>
               <PickedHeadLineContext.Provider value={null}>
                 <ThumbLayerContext.Provider value={risenThumbLayer}>{extra.body}</ThumbLayerContext.Provider>

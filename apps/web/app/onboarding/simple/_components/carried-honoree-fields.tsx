@@ -15,15 +15,21 @@
  * ⚖ "For · You" rides too, as `for_whom` (owner 2026-11-23): the answer is kept on the event, because only a For-you
  * event may have its booking fee waived. A record carried here (a business or a person) posts `someone`.
  */
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { takeHonoree, type HonoreeCarry } from '@/lib/onboarding/honoree-handoff';
+import { SimpleDraftContext } from './simple-form';
 
 export function CarriedHonoreeFields() {
   const [carried, setCarried] = useState<HonoreeCarry | null>(null);
+  const draft = useContext(SimpleDraftContext);
   useEffect(() => {
-    const c = takeHonoree();
-    if (c?.dependentId || c?.forSelf) setCarried(c);
-  }, []);
+    const fresh = takeHonoree();
+    // The carry is read once, so a refresh finds it in the draft.
+    const c = fresh ?? draft?.read()?.carried ?? null;
+    if (!c?.dependentId && !c?.forSelf) return;
+    setCarried(c);
+    if (fresh) draft?.keep({ carried: fresh });
+  }, [draft]);
   if (carried?.forSelf) return <input type="hidden" name="for_whom" value="self" />;
   if (!carried?.dependentId) return null;
   return (

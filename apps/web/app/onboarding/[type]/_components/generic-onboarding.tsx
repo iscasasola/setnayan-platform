@@ -42,6 +42,7 @@ import {
   ordinal,
 } from '@/lib/anchor-celebration-dates';
 import { takeHonoree, type HonoreeCarry } from '@/lib/onboarding/honoree-handoff';
+import { forgetOnboardingDraft, onboardingDraftKey, readOnboardingDraft, writeOnboardingDraft } from '@/lib/onboarding/draft';
 import { takeMoment } from '@/lib/onboarding/moment-handoff';
 import { birthdayWhoFromAge } from '@/lib/onboarding/birthday-who-from-age';
 import { birthdayMilestoneFromAge } from '@/lib/onboarding/birthday-milestone-from-age';
@@ -256,8 +257,6 @@ type Draft = {
   needs?: EventNeeds;
 };
 
-const DRAFT_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
-
 /** The top-left control: a 44px tap target drawn as a 34px ring (✕ on step 0, ‹ after). */
 const TOP_RING =
   '-my-1.5 -ml-1.5 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink disabled:opacity-40 focus-visible:outline-none [&:focus-visible>span]:ring-2 [&:focus-visible>span]:ring-mulberry';
@@ -304,7 +303,7 @@ export function GenericOnboarding(props: Props) {
   const run = firstRun && authed;
   const router = useRouter();
   const today = todayISO ?? manilaToday();
-  const draftKey = `setnayan_onboarding_generic_${eventType}_draft_v1`;
+  const draftKey = onboardingDraftKey(eventType);
 
   const [step, setStep] = useState(0);
   // ↩ The screen a saved draft was left on, until the restored answers have rebuilt the list it is looked up in.
@@ -540,39 +539,34 @@ export function GenericOnboarding(props: Props) {
     /** Where the saved draft was left — dropped when this visit is a new start. */
     let left: { screen: string | null; forSelf: boolean } | null = null;
     try {
-      const raw = localStorage.getItem(draftKey);
-      if (raw) {
-        const d = JSON.parse(raw) as Draft;
-        if (d && d.v === 1 && Date.now() - d.startedAt < DRAFT_TTL_MS) {
-          setDisplayName(d.displayName ?? '');
-          setHonoree(d.honoree ?? '');
-          setAnchorDate(d.anchorDate ?? '');
-          setDateMode(d.dateMode ?? 'specific');
-          setDateMonths(Array.isArray(d.dateMonths) ? d.dateMonths : []);
-          setDateCandidates(d.dateCandidates ?? []);
-          setWindowStart(d.windowStart ?? null);
-          setWindowEnd(d.windowEnd ?? null);
-          setEventDays(typeof d.eventDays === 'number' ? d.eventDays : 1);
-          setAnchorOrigin(d.anchorOrigin ?? 'wedding');
-          setRecurs(d.recurs === true);
-          setDateValue(d.dateValue ?? '');
-          setPax(d.pax || (startGuests ? String(startGuests) : ''));
-          setRegion(d.region ?? '');
-          setAxes(d.axes ?? {});
-          seededDetails = { ...prefillDetails, ...(d.details ?? {}) };
-          seededSpecialty = { ...prefillSpecialty, ...(d.specialtyValues ?? {}) };
-          if (d.setup && setupView) {
-            const saved = d.setup;
-            setSetupAnswers({ ...setupDefaults(setupView), ...saved });
-          }
-          if (d.preset && d.needs && setupView) {
-            setPreset(d.preset);
-            setNeeds(d.needs);
-          }
-          left = { screen: resume ? 'congrats' : d.screen ?? null, forSelf: d.momentForSelf === true };
-        } else {
-          localStorage.removeItem(draftKey);
+      const d = readOnboardingDraft<Draft>(draftKey);
+      if (d) {
+        setDisplayName(d.displayName ?? '');
+        setHonoree(d.honoree ?? '');
+        setAnchorDate(d.anchorDate ?? '');
+        setDateMode(d.dateMode ?? 'specific');
+        setDateMonths(Array.isArray(d.dateMonths) ? d.dateMonths : []);
+        setDateCandidates(d.dateCandidates ?? []);
+        setWindowStart(d.windowStart ?? null);
+        setWindowEnd(d.windowEnd ?? null);
+        setEventDays(typeof d.eventDays === 'number' ? d.eventDays : 1);
+        setAnchorOrigin(d.anchorOrigin ?? 'wedding');
+        setRecurs(d.recurs === true);
+        setDateValue(d.dateValue ?? '');
+        setPax(d.pax || (startGuests ? String(startGuests) : ''));
+        setRegion(d.region ?? '');
+        setAxes(d.axes ?? {});
+        seededDetails = { ...prefillDetails, ...(d.details ?? {}) };
+        seededSpecialty = { ...prefillSpecialty, ...(d.specialtyValues ?? {}) };
+        if (d.setup && setupView) {
+          const saved = d.setup;
+          setSetupAnswers({ ...setupDefaults(setupView), ...saved });
         }
+        if (d.preset && d.needs && setupView) {
+          setPreset(d.preset);
+          setNeeds(d.needs);
+        }
+        left = { screen: resume ? 'congrats' : d.screen ?? null, forSelf: d.momentForSelf === true };
       }
     } catch {
       /* ignore corrupt draft */
@@ -661,12 +655,8 @@ export function GenericOnboarding(props: Props) {
   // -- Persist the draft on every change (after hydration). --
   useEffect(() => {
     if (!hydrated || returnTo !== null) return;
-    try {
-      const d: Draft = { v: 1, startedAt: Date.now(), screen: draftScreen, momentForSelf, displayName, honoree, anchorDate, anchorOrigin, recurs, dateValue, dateMode, dateMonths, dateCandidates, windowStart, windowEnd, eventDays, pax, region, axes, details, specialtyValues, ...(setupAnswers ? { setup: setupAnswers } : {}), ...(engine ? { preset, needs } : {}) };
-      localStorage.setItem(draftKey, JSON.stringify(d));
-    } catch {
-      /* quota / private mode — non-fatal */
-    }
+    const d: Draft = { v: 1, startedAt: Date.now(), screen: draftScreen, momentForSelf, displayName, honoree, anchorDate, anchorOrigin, recurs, dateValue, dateMode, dateMonths, dateCandidates, windowStart, windowEnd, eventDays, pax, region, axes, details, specialtyValues, ...(setupAnswers ? { setup: setupAnswers } : {}), ...(engine ? { preset, needs } : {}) };
+    writeOnboardingDraft(draftKey, d);
   }, [hydrated, returnTo, draftKey, draftScreen, momentForSelf, displayName, honoree, anchorDate, anchorOrigin, recurs, dateValue, dateMode, dateMonths, dateCandidates, windowStart, windowEnd, eventDays, pax, region, axes, details, specialtyValues, setupAnswers, engine, preset, needs]);
 
   // ── ANCHOR ≠ CELEBRATION ────────────────────────────────────────────────────
@@ -1224,11 +1214,7 @@ export function GenericOnboarding(props: Props) {
       payload.captchaToken = await mintTurnstileToken('onboarding');
       const res = await commitOnboardingEvent(payload);
       if (res.ok) {
-        try {
-          localStorage.removeItem(draftKey);
-        } catch {
-          /* ignore */
-        }
+        forgetOnboardingDraft(draftKey);
       // Plain "continue free" finish: if the couple was sent here from a
       // vendor-invite claim to create their first event, return them to it
       // (/vendor-invite/[slug]) to finish shortlisting; else land on the

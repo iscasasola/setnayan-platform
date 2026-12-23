@@ -8,6 +8,7 @@ import { onboardingServicesStepEnabled } from '@/lib/onboarding/services-step-fl
 import { readServicesStepView } from '@/lib/onboarding/services-step-server';
 import { PapicStepFields } from './_components/papic-step-fields';
 import { SimpleSetupFlow } from './_components/simple-setup-flow';
+import { SimpleForm } from './_components/simple-form';
 import { commitSimpleEvent } from './actions';
 import { CarriedHonoreeFields } from './_components/carried-honoree-fields';
 import { resolveProfile } from '@/lib/event-type-profile';
@@ -39,6 +40,9 @@ const ERROR_COPY: Record<string, string> = {
 const GENERIC_ERROR =
   'We couldn’t create that event. Nothing was charged — please try again.';
 
+/** What is answered on the first screen: a save refused for one of these comes back there, not to the last one. */
+const FIRST_SCREEN_ERRORS = new Set(['missing_name', 'missing_date', 'event_date_before_first_event']);
+
 type SearchParams = Promise<{ error?: string }>;
 
 /**
@@ -54,12 +58,15 @@ export default async function SimpleOnboardingPage({
   searchParams: SearchParams;
 }) {
   // Sign-in and "type not live" were decided by ./layout.tsx before streaming; same request, same answer.
-  const { supabase, typeRow } = await gateSimpleOnboarding();
+  const { supabase, typeRow, user } = await gateSimpleOnboarding();
 
   const params = await searchParams;
   // 💍 The date rule's message is said beside the date (below), never twice.
   const errorMessage =
     params.error && params.error !== 'event_date_before_first_event' ? (ERROR_COPY[params.error] ?? GENERIC_ERROR) : null;
+  // 💾 A refused save gives back everything typed, at the screen that can fix it (`simple-form.tsx`).
+  const refused = params.error !== undefined;
+  const fixOnFirst = refused && FIRST_SCREEN_ERRORS.has(params.error!);
   const dateExempt = await viewerIsInternal().catch(() => false);
 
   // The services step. This route is NOT a wizard — it is one form — so "adding
@@ -122,7 +129,7 @@ export default async function SimpleOnboardingPage({
         </p>
       ) : null}
 
-      <form action={commitSimpleEvent} className="space-y-6">
+      <SimpleForm action={commitSimpleEvent} owner={user.id} refused={refused} className="space-y-6">
         {/* The shop "For ▾" named, when it named one (owner 2026-10-22). */}
         <CarriedHonoreeFields />
         {/* Paced by the setup engine when the type is admitted; with `view` null
@@ -133,6 +140,7 @@ export default async function SimpleOnboardingPage({
           label={typeRow?.label ?? 'Get-together'}
           marketplace={profile.marketplaceEnabled === true}
           dateExempt={dateExempt}
+          openAtFirst={fixOnFirst}
           start={
             <>
               <div className="space-y-1.5">
@@ -180,7 +188,7 @@ export default async function SimpleOnboardingPage({
                   sits ABOVE the submit button because it is now a question being
                   asked, not a note being left after the decision. */}
               {servicesStepView ? (
-                <PapicStepFields className="pt-2" view={servicesStepView} />
+                <PapicStepFields className="pt-2" view={servicesStepView} keepPicks={refused && !fixOnFirst} />
               ) : null}
 
               <div className="flex flex-col gap-3 sm:flex-row">
@@ -194,7 +202,7 @@ export default async function SimpleOnboardingPage({
             </>
           }
         />
-      </form>
+      </SimpleForm>
     </div>
   );
 }

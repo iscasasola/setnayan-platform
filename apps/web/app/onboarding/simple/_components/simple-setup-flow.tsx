@@ -17,7 +17,7 @@
  * view (`sanitizeSetupAnswers`, `sanitizeNeeds`).
  */
 
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { SetupCard } from '@/app/onboarding/_shared/setup-card';
 import { NeedsStep } from '@/app/onboarding/_shared/needs-step';
 import { SubmitButton } from '@/app/_components/submit-button';
@@ -27,6 +27,7 @@ import { StepBar } from '@/app/onboarding/_shared/step-bar';
 import { nudgeFormRows } from '@/app/_components/form-row';
 import {
   setupCardAnswered,
+  sanitizeSetupAnswers,
   setupDefaults,
   type SetupAnswers,
   type SetupCardId,
@@ -40,10 +41,13 @@ import {
   needsForPreset,
   applyNeedsToSetup,
   toggleNeed,
+  sanitizeNeeds,
+  NEED_PRESETS,
   type EventNeeds,
   type NeedPreset,
 } from '@/lib/event-needs';
 import { SIMPLE_NEEDS_FIELD, SIMPLE_SETUP_FIELD } from './simple-setup-field';
+import { SimpleDraftContext } from './simple-form';
 import { SimpleSuppliersOnContext } from './papic-step-fields';
 import { FirstRunStepSeen } from '@/app/_components/first-run-beacon';
 import { firstRunScreen } from '@/lib/first-run-steps';
@@ -62,23 +66,47 @@ type Props = {
   marketplace?: boolean;
   /** 💍 The founders' (is_internal) account — any date (lib/event-date-floor.ts). */
   dateExempt?: boolean;
+  /** A save was refused for something asked on the first screen: open there, with everything else kept. */
+  openAtFirst?: boolean;
 };
 
-export function SimpleSetupFlow({ view, steps, start, finish, label = 'event', marketplace = false, dateExempt = false }: Props) {
+export function SimpleSetupFlow({ view, steps, start, finish, label = 'event', marketplace = false, dateExempt = false, openAtFirst = false }: Props) {
   if (!view) {
     return (
       <>
         {/* 👣 First-run step record (lib/first-run-steps.ts): the one-form flow is one screen. */}
         <FirstRunStepSeen step="wizard" detail={firstRunScreen('simple_event', 'form')} eventType="simple_event" />
-        {start}
+        <PlainStart>{start}</PlainStart>
         {finish}
       </>
     );
   }
-  return <Paced view={view} steps={steps} start={start} finish={finish} label={label} marketplace={marketplace} dateExempt={dateExempt} />;
+  return <Paced view={view} steps={steps} start={start} finish={finish} label={label} marketplace={marketplace} dateExempt={dateExempt} openAtFirst={openAtFirst} />;
 }
 
-function Paced({ view, steps, finish, label, marketplace, dateExempt = false }: Props & { view: SetupView; label: string; marketplace: boolean }) {
+/** The unpaced form's two plain boxes, kept as they are typed and given back on a refresh. */
+function PlainStart({ children }: { children: ReactNode }) {
+  const draft = useContext(SimpleDraftContext);
+  const box = useRef<HTMLDivElement>(null);
+  const field = (n: string) => box.current?.querySelector<HTMLInputElement>(`input[name="${n}"]`) ?? null;
+  useEffect(() => {
+    const d = draft?.read();
+    const [name, when] = [field('display_name'), field('event_date')];
+    if (name && !name.value && d?.name) name.value = d.name;
+    if (when && !when.value && d?.when) when.value = d.when;
+  }, [draft]);
+  return (
+    <div
+      ref={box}
+      className="space-y-6"
+      onInput={() => draft?.keep({ name: field('display_name')?.value ?? '', when: field('event_date')?.value ?? '' })}
+    >
+      {children}
+    </div>
+  );
+}
+
+function Paced({ view, steps, finish, label, marketplace, dateExempt = false, openAtFirst = false }: Props & { view: SetupView; label: string; marketplace: boolean }) {
   const scope = useMemo(() => ({ marketplace }), [marketplace]);
   const [answers, setAnswers] = useState<SetupAnswers>(() => setupDefaults(view));
   const [preset, setPreset] = useState<NeedPreset>(() => defaultPresetFor(view.eventType));
@@ -89,9 +117,48 @@ function Paced({ view, steps, finish, label, marketplace, dateExempt = false }: 
   const startRef = useRef<HTMLDivElement>(null);
   const only = needsAreTheWholeOnboarding(needs);
   // The cards the rows leave: never the place (asked on the needs screen), never "Add your guests" without a list.
-  const cards = only ? [] : steps.filter((c) => c !== 'setup_where' && (needs.guestList || c !== 'setup_guests'));
+  const cards = useMemo(
+    () => (only ? [] : steps.filter((c) => c !== 'setup_where' && (needs.guestList || c !== 'setup_guests'))),
+    [only, steps, needs.guestList],
+  );
   const last = cards.length + 1;
   const card = step >= 1 && step <= cards.length ? cards[step - 1]! : null;
+
+  // 💾 The draft (`simple-draft.ts`): read once, then written on every change, as /onboarding/[type] does.
+  const draft = useContext(SimpleDraftContext);
+  const [hydrated, setHydrated] = useState(false);
+  // ↩ The screen it was left on, until the restored rows have rebuilt the cards it is looked up in.
+  const [returnTo, setReturnTo] = useState<string | null>(null);
+  const hydratedOnce = useRef(false);
+  useEffect(() => {
+    if (hydratedOnce.current) return;
+    hydratedOnce.current = true;
+    const d = draft?.read();
+    if (d) {
+      setName(d.name ?? '');
+      setWhen(d.when ?? '');
+      if (d.preset && NEED_PRESETS.includes(d.preset)) {
+        setPreset(d.preset);
+        setNeeds(sanitizeNeeds(d.needs, needsForPreset(d.preset, scope), scope));
+      }
+      const saved = sanitizeSetupAnswers(d.setup, view);
+      if (saved) setAnswers(saved);
+      setReturnTo(openAtFirst ? null : d.screen ?? null);
+    }
+    setHydrated(true);
+  }, [draft, openAtFirst, scope, view]);
+  const screenId = step === 0 ? 'needs' : card ?? 'finish';
+  useEffect(() => {
+    if (!hydrated || returnTo === null) return;
+    setReturnTo(null);
+    // Looked up by name in the list the restored rows leave; a screen no longer asked opens the first one.
+    const at = only ? 0 : ['needs', ...cards, 'finish'].indexOf(returnTo);
+    if (at > 0) setStep(at);
+  }, [hydrated, returnTo, only, cards]);
+  useEffect(() => {
+    if (!hydrated || returnTo !== null) return;
+    draft?.keep({ screen: only ? 'needs' : screenId, name, when, preset, needs, setup: answers });
+  }, [draft, hydrated, returnTo, only, screenId, name, when, preset, needs, answers]);
 
   // What posts: the cards' answers as the needs screen leaves them (its "Where", its rows).
   const place = answers.whereText.trim();
@@ -117,11 +184,9 @@ function Paced({ view, steps, finish, label, marketplace, dateExempt = false }: 
     setStep((s) => Math.min(last, s + 1));
   }
 
-  // 👣 First-run step record (lib/first-run-steps.ts): each paced screen as it is reached.
-  const screenId = step === 0 ? 'needs' : card ?? 'finish';
-
   return (
     <>
+      {/* 👣 First-run step record (lib/first-run-steps.ts): each paced screen as it is reached. */}
       <FirstRunStepSeen step="wizard" detail={firstRunScreen(view.eventType, screenId)} eventType={view.eventType} />
       <input type="hidden" name={SIMPLE_SETUP_FIELD} value={JSON.stringify(posted)} />
       <input type="hidden" name={SIMPLE_NEEDS_FIELD} value={JSON.stringify(needs)} />

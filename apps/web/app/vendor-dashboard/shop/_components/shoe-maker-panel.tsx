@@ -15,13 +15,14 @@
  */
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Eye, Lock, RotateCw, Save } from 'lucide-react';
+import { Eye, Lock, RotateCw } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { FormRows, SwitchRow, TypedRow } from '@/app/_components/form-row';
 import { useToast } from '@/app/_components/toast/toast-provider';
 import { formatAmountInput, parseAmountInput } from '@/lib/service-customization-draft';
 import { SHOE_EMBELLISHMENTS, SHOE_MATERIALS, SHOE_TYPES } from '@/lib/shoe-config';
 import { SHOE_HOUSE_RULES_MAX, SHOE_PAIRS_TOTAL_MAX, shoeOfferOf, type ShoeShopOptions } from '@/lib/shoe-shop';
+import { MakerSaveBar, useMakerSaved } from './maker-save-bar';
 import { routes } from '@/lib/routes';
 import { MAKER_LOCKED_WORDS } from '@/lib/special-tools';
 import { SHOE_TILE_WORDS } from '@/lib/shoe-maker';
@@ -120,6 +121,7 @@ type PriceGroup = 'type' | 'material' | 'embellishment';
 function ShoeLibraryEditor({ start, onSaved }: { start: ShoeShopOptions; onSaved: (o: ShoeShopOptions) => void }) {
   const toast = useToast();
   const [o, setO] = useState<ShoeShopOptions>(start);
+  const kept = useMakerSaved(o, true);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -143,6 +145,7 @@ function ShoeLibraryEditor({ start, onSaved }: { start: ShoeShopOptions; onSaved
     setSaving(false);
     if (r.ok) {
       toast.success('Shoe Maker saved');
+      kept.markSaved(o);
       onSaved(o);
     } else {
       setProblem(r.message);
@@ -247,12 +250,7 @@ function ShoeLibraryEditor({ start, onSaved }: { start: ShoeShopOptions; onSaved
         </FormRows>
       </section>
 
-      {problem ? (
-        <p role="alert" className="text-sn-base font-semibold text-danger-700">
-          {problem}
-        </p>
-      ) : null}
-      <ActionButton tone="brand" icon={Save} label={saving ? 'Saving…' : 'Save'} onClick={save} disabled={saving} className="w-full" data-shoe-save="" />
+      <MakerSaveBar dirty={kept.dirty} saving={saving} problem={problem} label={'Save'} onSave={save} data="data-shoe-save" />
     </div>
   );
 }

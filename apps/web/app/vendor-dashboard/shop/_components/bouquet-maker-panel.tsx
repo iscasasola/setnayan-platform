@@ -29,6 +29,7 @@ import type { BouquetPrice, BouquetPriced, BouquetShopOptions } from '@/lib/bouq
 import { bouquetAction } from '@/app/_components/bouquet-maker/bouquet-call';
 import { makerFloorLogoOn } from '@/lib/maker-brand';
 import { MAKER_LOCKED_WORDS } from '@/lib/special-tools';
+import { MakerSaveBar, useMakerSaved } from './maker-save-bar';
 import { routes } from '@/lib/routes';
 import { formatCount } from '@/lib/format-number';
 
@@ -142,6 +143,7 @@ const SIZE_NAME: Record<BqSize, string> = { s: 'S', m: 'M', l: 'L' };
 function BouquetMakerEditor({ start, saved, preview }: { start: BouquetShopOptions; saved: boolean; preview: boolean }) {
   const toast = useToast();
   const [o, setO] = useState<BouquetShopOptions>(start);
+  const kept = useMakerSaved(o, saved);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const patch = (over: Partial<BouquetShopOptions>) => setO((p) => ({ ...p, ...over }));
@@ -152,8 +154,10 @@ function BouquetMakerEditor({ start, saved, preview }: { start: BouquetShopOptio
     setProblem(null);
     const r = await bouquetAction({ op: 'save', options: o });
     setSaving(false);
-    if (r.ok) toast.success('Bouquet Maker saved');
-    else {
+    if (r.ok) {
+      kept.markSaved(o);
+      toast.success('Bouquet Maker saved');
+    } else {
       setProblem(r.message);
       toast.error(r.message);
     }
@@ -302,15 +306,10 @@ function BouquetMakerEditor({ start, saved, preview }: { start: BouquetShopOptio
         </FormRows>
       </section>
 
-      {problem ? (
-        <p role="alert" className="text-sn-base font-semibold text-danger-700">
-          {problem}
-        </p>
-      ) : null}
       {preview ? (
         <ActionButton tone="neutral" icon={Save} label="Preview: saving is off" disabled className="w-full" data-bouquet-save-preview="" />
       ) : (
-        <ActionButton tone="brand" icon={Save} label={saving ? 'Saving…' : saved ? 'Save' : 'Turn on Bouquet Maker'} onClick={save} disabled={saving} className="w-full" data-bouquet-save="" />
+        <MakerSaveBar dirty={kept.dirty} saving={saving} problem={problem} label={kept.on ? 'Save' : 'Turn on Bouquet Maker'} onSave={save} data="data-bouquet-save" />
       )}
     </div>
   );

@@ -15,12 +15,13 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Lock, RotateCw, Save } from 'lucide-react';
+import { Lock, RotateCw } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { FormRows, SwitchRow, TypedRow } from '@/app/_components/form-row';
 import { useToast } from '@/app/_components/toast/toast-provider';
 import { formatAmountInput, parseAmountInput } from '@/lib/service-customization-draft';
 import { MAKER_LOCKED_WORDS } from '@/lib/special-tools';
+import { MakerSaveBar, useMakerSaved } from './maker-save-bar';
 import { routes } from '@/lib/routes';
 import { BAG_BEADS, BAG_CLOSURES, BAG_COPIES_HARD_MAX, BAG_DIM_BOUNDS, BAG_FABRICS, BAG_METALS, BAG_SHAPES, BAG_STRAPS } from '@/lib/bag-config';
 import type { BagPrice, BagPriced, BagShopOptions } from '@/lib/bag-maker';
@@ -160,6 +161,7 @@ function readRange(raw: string, bounds: [number, number], was: [number, number])
 function BagMakerEditor({ start, saved }: { start: BagShopOptions; saved: boolean }) {
   const toast = useToast();
   const [o, setO] = useState<BagShopOptions>(start);
+  const kept = useMakerSaved(o, saved);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const patch = (over: Partial<BagShopOptions>) => setO((p) => ({ ...p, ...over }));
@@ -169,8 +171,10 @@ function BagMakerEditor({ start, saved }: { start: BagShopOptions; saved: boolea
     setProblem(null);
     const r = await bagAction({ op: 'save', options: o });
     setSaving(false);
-    if (r.ok) toast.success('Bag Maker saved');
-    else {
+    if (r.ok) {
+      kept.markSaved(o);
+      toast.success('Bag Maker saved');
+    } else {
       setProblem(r.message);
       toast.error(r.message);
     }
@@ -300,12 +304,7 @@ function BagMakerEditor({ start, saved }: { start: BagShopOptions; saved: boolea
         </FormRows>
       </section>
 
-      {problem ? (
-        <p role="alert" className="text-sn-base font-semibold text-danger-700">
-          {problem}
-        </p>
-      ) : null}
-      <ActionButton tone="brand" icon={Save} label={saving ? 'Saving…' : saved ? 'Save' : 'Turn on Bag Maker'} onClick={save} disabled={saving} className="w-full" data-bag-save="" />
+      <MakerSaveBar dirty={kept.dirty} saving={saving} problem={problem} label={kept.on ? 'Save' : 'Turn on Bag Maker'} onSave={save} data="data-bag-save" />
     </div>
   );
 }

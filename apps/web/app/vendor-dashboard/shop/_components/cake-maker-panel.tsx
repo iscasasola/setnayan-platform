@@ -295,7 +295,7 @@ function CakeMakerEditor({ start, saved: savedAtStart }: { start: CakeShopOption
       <h3 className={styles.lab}>What couples see</h3>
       <CakeSummary o={o} />
 
-      <div className={styles.saveRow}>
+      <div className={styles.saveRow} data-unsaved={JSON.stringify(o) !== base ? '' : undefined}>
         {state.s === 'refused' ? (
           <p role="alert" className={styles.problem} data-cake-problem="">
             {state.message}

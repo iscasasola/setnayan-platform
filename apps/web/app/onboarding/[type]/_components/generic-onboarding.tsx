@@ -1655,7 +1655,8 @@ export function GenericOnboarding(props: Props) {
             </p>
           ) : (
             <p className="mt-2 text-ink/55">
-              You can change this later — leave it blank if you’re not sure yet.
+              {/* Not "leave it blank": a date or its months are needed here (owner 2026-11-17), and Continue waits for them. */}
+              You can change this later. Not sure yet? Pick that instead of specific dates.
             </p>
           )}
           {anchorOptions && onTheDayLabel ? (

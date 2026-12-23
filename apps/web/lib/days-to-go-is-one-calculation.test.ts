@@ -38,3 +38,9 @@ test('2 · Schedule reads the shared calculation and keeps no calendar-day copy 
   assert.match(page, /const daysLeft = eventDateKey \? daysToGoCount\(/, 'Schedule no longer reads daysToGoCount');
   assert.doesNotMatch(page, /daysBetween\(/, 'Schedule counts calendar days again');
 });
+
+test('3 · Our love story prints the same count (it said 27 beside Home\u2019s 26, walk of 24 Dec 2026)', () => {
+  const page = read('app/dashboard/[eventId]/website/our-story/page.tsx');
+  assert.match(page, /daysToTheDay: daysToGoCount\(/);
+  assert.doesNotMatch(page, /86_400_000/, 'the page keeps a calendar-day copy again');
+});

@@ -318,6 +318,8 @@ export function SpotlightTour({
   const scrolledFor = useRef<number>(-1);
   const insets = useRef<{ top: number; bottom: number }>({ top: 0, bottom: 0 });
   const keyboardRef = useRef(false);
+  /** The person has entered a field of an `until` stop's form: its card and dim stay out of their way. */
+  const answering = useRef(false);
   const iRef = useRef(i);
   iRef.current = i;
   /** Steps dropped because their page is on screen without them (`lib/spotlight-drops.ts`). */
@@ -445,6 +447,7 @@ export function SpotlightTour({
         return;
       }
       if (!drawn(step.anchor)) {
+        answering.current = false;
         targetRef.current = null;
         setLitFor(-1);
         setBox(null);
@@ -459,6 +462,14 @@ export function SpotlightTour({
         }
         return;
       }
+      if (answering.current) {
+        targetRef.current = null;
+        setLitFor(-1);
+        setBox(null);
+        return;
+      }
+    } else {
+      answering.current = false;
     }
 
     /* 🚪 The page on screen is missing a step — or a doorway, and so the page behind it: drop them, once each has
@@ -592,6 +603,23 @@ export function SpotlightTour({
   }, [place]);
 
   // A newly lit step: the tip pops in, focus moves to Next, the hand glides in and taps.
+  /* ✍ …AND THE CARD STEPS ASIDE ONCE THEY START ANSWERING (guest walk, 24 Dec 2026, 360 px). An `until` stop waits for
+     the person to fill in the lit form, and its card sat on that form's own Year box: a year was typed blind, and
+     "Please fill out this field" pointed at a box under the card. The first field they enter lifts it; the run still
+     ends on the marker, and closing the form brings the stop back (`place`). */
+  useEffect(() => {
+    const onField = (e: FocusEvent) => {
+      const step = steps[iRef.current];
+      if (!step?.until || !(e.target instanceof HTMLElement) || !e.target.matches('input, textarea, select')) return;
+      const el = drawn(step.anchor);
+      if (!el || !(el.closest('form') ?? el).contains(e.target)) return;
+      answering.current = true;
+      place();
+    };
+    document.addEventListener('focusin', onField);
+    return () => document.removeEventListener('focusin', onField);
+  }, [place, steps]);
+
   const boxRef = useRef(box);
   boxRef.current = box;
   useEffect(() => {

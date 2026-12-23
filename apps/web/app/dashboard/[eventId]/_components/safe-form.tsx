@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useRef, useState, type ComponentPropsWithoutRef, type Ref } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentPropsWithoutRef, type Ref } from 'react';
 import { announceMakerSave } from '@/lib/maker-save-status';
 import { FORM_NOT_SAVED, guardFormAction, keepWhatWasTyped } from '@/lib/safe-form';
 
@@ -42,6 +42,12 @@ export function SafeForm({
 }: Omit<ComponentPropsWithoutRef<'form'>, 'action'> & { action: FormAction; ref?: Ref<HTMLFormElement> }) {
   const own = useRef<HTMLFormElement | null>(null);
   const [failed, setFailed] = useState(false);
+  const said = useRef<HTMLParagraphElement>(null);
+  /* The line is the form's last row, under the button just pressed: in a sheet it landed below the fold and the press
+     read as nothing (walk, 24 Dec 2026). `nearest` moves nothing that already shows it. */
+  useEffect(() => {
+    if (failed) said.current?.scrollIntoView({ block: 'nearest' });
+  }, [failed]);
   const guarded = useCallback(
     (formData: FormData) => {
       setFailed(false);
@@ -65,7 +71,7 @@ export function SafeForm({
     <form {...rest} ref={setRef} action={guarded}>
       {children}
       {failed ? (
-        <p role="alert" data-form-not-saved="" className="basis-full pt-1 text-xs font-medium text-terracotta-700">
+        <p role="alert" data-form-not-saved="" ref={said} className="scroll-mb-6 basis-full pt-1 text-xs font-medium text-terracotta-700">
           {FORM_NOT_SAVED}
         </p>
       ) : null}

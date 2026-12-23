@@ -2,6 +2,8 @@
 
 import { normalizePostingName, normalizeTags } from '@/lib/article-links';
 import { articleRefusalLine } from '@/lib/article-refusals';
+import { postingWaitWords } from '@/lib/article-posting-limit';
+import { myPostingWait } from '@/lib/article-posting-limit.server';
 import { articleHref } from '@/lib/journal-move';
 import { after } from 'next/server';
 import { revalidatePath } from 'next/cache';
@@ -287,6 +289,14 @@ async function postArticle(formData: FormData, supabase: Awaited<ReturnType<type
     .select('slug, chapter_id')
     .single();
   // A refusal the writer can act on (slow down · posting paused · a shop speaks as the shop) is named; the words stay.
+  if (error?.message.includes('articles_slow_down')) {
+    // The real limit and the real time (Admin › Business holds the numbers), never "wait a moment" for a day's window.
+    const wait = await myPostingWait(supabase, userId);
+    if (wait) {
+      const said = postingWaitWords(wait);
+      fail(`${said.lead} ${said.rest} Your words are kept.`, WRITE_SHEET);
+    }
+  }
   if (error || !data?.slug) fail(articleRefusalLine(error?.message) ?? 'That didn’t post. Please try again.', WRITE_SHEET);
   if (poll) {
     // Through the writer's own session (RLS: the post's writer, while it is open). A poll that will not save takes
@@ -354,10 +364,50 @@ export async function createChapter(formData: FormData) {
   redirect(`${SURFACE}?created=1`);
 }
 
+/**
+ * ✏️ EDIT YOUR OWN ARTICLE from the article itself (supplier walk 4, 23 Dec 2026). Title and words only: its space, tags,
+ * poll, byline and address stay, and it is not counted again toward the posting limit (the database keeps the day it went
+ * out). An Anonymous post whose new words name a supplier is held again by the database, as a new one is.
+ */
+async function editArticle(
+  formData: FormData,
+  supabase: Awaited<ReturnType<typeof requireUser>>['supabase'],
+  userId: string,
+  chapterId: string,
+): Promise<never> {
+  const rawTitle = formData.get('title');
+  const title = typeof rawTitle === 'string' ? rawTitle.trim().slice(0, 160) : '';
+  if (!title) fail('Your post needs a title.');
+  const body = normalizeChapterBody(formData.get('body'));
+  if (!body) fail('Write your post first.');
+  const { data, error } = await supabase
+    .from('creator_chapters')
+    .update({ title, body, updated_at: new Date().toISOString() })
+    .eq('chapter_id', chapterId)
+    .eq('user_id', userId)
+    .select('chapter_id');
+  if (error || !data?.length) {
+    if (error) console.error('[supabase-error] creator/actions.ts · from:creator_chapters.update (article)', error);
+    fail('That didn’t save. Please try again.');
+  }
+  clearHomeShelf('stories');
+  revalidateArticles();
+  redirect(`${SURFACE}?saved=1`);
+}
+
+/** An article changed or left: the feed, its page, and the two crawler files (as Admin's Hide does). */
+function revalidateArticles() {
+  revalidatePath('/articles');
+  revalidatePath('/articles/[slug]', 'page');
+  revalidatePath('/sitemap-articles.xml');
+  revalidatePath('/llms.txt');
+}
+
 export async function updateChapter(formData: FormData) {
   const { supabase, userId } = await requireUser();
   const chapterId = formData.get('chapter_id');
   if (typeof chapterId !== 'string' || !chapterId) fail('Missing chapter.');
+  if (formData.get('surface') === 'articles') return editArticle(formData, supabase, userId, chapterId);
 
   const update: Record<string, unknown> = {
     title: readTitle(formData),
@@ -656,6 +706,15 @@ export async function deleteChapter(formData: FormData) {
     .eq('user_id', userId);
   // The home page remembers this for 60 s — forget it now (lib/home-shelf-clear.ts).
   clearHomeShelf('stories');
+  if (formData.get('surface') === 'articles') {
+    // Deleted from the article's own page: that page is gone, so the press goes to the feed.
+    if (error) {
+      console.error('[supabase-error] creator/actions.ts · from:creator_chapters.delete (article)', error);
+      fail('That didn’t delete. Please try again.');
+    }
+    revalidateArticles();
+    redirect('/articles');
+  }
   if (error) fail(error.message);
 
   revalidatePath(SURFACE);

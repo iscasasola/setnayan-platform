@@ -42,7 +42,7 @@ const BASE = 'https://www.setnayan.com';
 
 const member: IndexedArticle = {
   slug: 'garden-or-church-in-tagaytay',
-  title: 'Garden or church in Tagaytay for 150 guests?',
+  title: 'Garden or church in Tagaytay in June?',
   byline: { kind: 'person', name: 'tagaytaybride' },
   publishedAt: '2026-11-17T02:00:00.000Z',
   updatedAt: '2026-11-17T03:00:00.000Z',

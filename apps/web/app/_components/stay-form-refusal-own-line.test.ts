@@ -33,7 +33,9 @@ const decl = (body: string, prop: string) => body.match(new RegExp(`(?:^|[;\\s])
 test('StayForm marks its refusal with data-stay-error, outside the form', () => {
   assert.match(stay, /<p role="alert"[^>]*data-stay-error=\{door\}/, 'the refusal lost its data-stay-error hook');
   // The refusal is drawn after the form closes (`</form>` then `{stay.refusal}`), never among the form's children.
-  assert.match(stay, /<\/form>\s*\{stay\.refusal\}/, 'StayForm no longer prints its refusal right after the form');
+  // `refusalFirst` (Articles' Post, 23 Dec 2026) says it above the form instead: still a sibling, never inside.
+  assert.match(stay, /<\/form>\s*\{refusalFirst \? null : stay\.refusal\}/, 'StayForm no longer prints its refusal right after the form');
+  assert.match(stay, /<>\s*\{refusalFirst \? stay\.refusal : null\}\s*<form /, 'a refusal said first is not beside the form');
   assert.doesNotMatch(stay, /\{children\}\s*\{stay\.refusal\}/, 'the refusal moved INSIDE the form');
   assert.match(stay, /<ConfirmForm [^>]*\/>\s*\{stay\.refusal\}/, 'StayConfirmForm no longer prints its refusal after the form');
 });

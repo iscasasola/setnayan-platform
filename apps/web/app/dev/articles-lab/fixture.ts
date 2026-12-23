@@ -77,7 +77,7 @@ export const LAB_FEED: ArticleCard[] = [
     spaceKey: 'weddings',
     slug: 'garden-or-church-in-tagaytay-for-150-guests',
     publicId: 'S89C-LAB0000001',
-    title: 'Garden or church in Tagaytay for 150 guests?',
+    title: 'Garden or church in Tagaytay in June?',
     excerpt: 'We’re torn between two and the dates are close. What did you pick, and why?',
     tags: ['venues', 'tagaytay'],
     byline: { kind: 'person', name: 'tagaytaybride' },
@@ -171,7 +171,7 @@ export const LAB_SIGNED_OUT: WriterState = { signedIn: false };
 export const LAB_THREAD: Article = {
   slug: 'garden-or-church-in-tagaytay-for-150-guests',
   publicId: 'S89C-LAB0000001',
-  title: 'Garden or church in Tagaytay for 150 guests?',
+  title: 'Garden or church in Tagaytay in June?',
   excerpt: null,
   tags: ['tagaytay', 'venues'],
   byline: { kind: 'anonymous', name: 'Anonymous 1' },

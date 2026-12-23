@@ -14,6 +14,8 @@ import { PostingAs } from './posting-as';
 import { AlreadyAsked } from './already-asked';
 import { AddMyEvent } from './add-my-event';
 import type { EventLine } from '@/lib/article-event-line';
+import { MY_ARTICLES_HREF } from '@/lib/journal-move';
+import { actionButtonClass } from '@/components/action-button-class';
 
 /**
  * Write a post (drawing v15 "Write a post", approved 17 Nov · rises full screen). Text and links. No photos or
@@ -36,6 +38,7 @@ export function WriteSheet({
   space: pickedSpace = null,
   eventLine = null,
   proofMarks,
+  wait = null,
   error,
 }: {
   shopName: string | null;
@@ -46,6 +49,8 @@ export function WriteSheet({
   eventLine?: EventLine | null;
   /** Stage 5b: the writer's "Show my proof mark" switch (absent for a shop). */
   proofMarks?: boolean;
+  /** The writer is at the posting limit: how many went out and when the next can (said in place of the form). */
+  wait?: { lead: string; rest: string } | null;
   error: string | null;
 }) {
   const [space, setSpace] = useState<string | null>(pickedSpace);
@@ -61,22 +66,42 @@ export function WriteSheet({
   const [pollOn, setPollOn] = useState(false);
   const [choices, setChoices] = useState<string[]>(['', '']);
 
+  if (wait) {
+    return (
+      <div className="space-y-4" data-write-sheet>
+        <div className="flex items-center gap-2">
+          <CloseLink />
+          <h1 className="flex-1 text-lg font-semibold text-ink">Write a post</h1>
+        </div>
+        <p role="status" className="sn-tile p-4 text-sn-base text-ink/75" data-posting-wait>
+          <span className="font-semibold text-ink">{wait.lead}</span> {wait.rest}
+        </p>
+        <Link href={MY_ARTICLES_HREF} className={actionButtonClass('neutral')}>
+          Your posts
+        </Link>
+      </div>
+    );
+  }
+
   return (
-    <StayForm door="accCreator.createChapter" action={createChapter} className="space-y-4" data-write-sheet>
+    <StayForm door="accCreator.createChapter" action={createChapter} className="space-y-4" refusalFirst data-write-sheet>
       <input type="hidden" name="surface" value="articles" />
       <input type="hidden" name="posted_anonymously" value={!shopName && anonymous ? '1' : '0'} />
       <input type="hidden" name="space_key" value={space ?? ''} />
       {pollOn ? <input type="hidden" name="poll" value="1" /> : null}
       {/* The sheet's head, as drawn: ✕ · the title · Post — Post sits where the thumb finishes, not under the form. */}
       <div className="flex items-center gap-2">
-        <Link href="/articles" aria-label="Close" className="inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-ink/[0.06]">
-          <X aria-hidden className="h-5 w-5" strokeWidth={2} />
-        </Link>
+        <CloseLink />
         <h1 className="flex-1 text-lg font-semibold text-ink">Write a post</h1>
         <SubmitButton className="ab ab-brand ab-main inline-flex min-h-11 items-center justify-center" pendingLabel="Posting…">
           Post
         </SubmitButton>
       </div>
+      {error ? (
+        <p role="alert" className="text-sm text-danger-700">
+          {error}
+        </p>
+      ) : null}
       <p className="text-sm text-ink/75">Text and links. No photos or videos.</p>
 
       <PostingAs shopName={shopName} postingName={postingName} anonymous={anonymous} onChange={setAnonymous} proofMarks={proofMarks} />
@@ -112,7 +137,7 @@ export function WriteSheet({
           boxed
           required
           maxLength={160}
-          placeholder="Garden or church in Tagaytay for 150 guests?"
+          placeholder={shopName ? 'What to ask before you book a caterer' : 'Garden or church in Tagaytay in June?'}
           onType={setTitle}
           onKeep={(t) => setTitle(t)}
           below={<AlreadyAsked title={title} spaceNames={spaceNames} />}
@@ -148,7 +173,7 @@ export function WriteSheet({
           boxed
           required
           maxLength={CHAPTER_BODY_MAX}
-          placeholder="We’re torn between these two. Has anyone booked them? Paste a link as it is."
+          placeholder={shopName ? 'Share what you know, in your own words. Paste a link as it is.' : 'We’re torn between these two. Has anyone booked them? Paste a link as it is.'}
           onType={setBody}
           onKeep={(t) => {
             setBody(t);
@@ -224,13 +249,15 @@ export function WriteSheet({
         </div>
       ) : null}
 
-      {error ? (
-        <p role="alert" className="text-sm text-danger-700">
-          {error}
-        </p>
-      ) : null}
-
       <p className="text-sn-sm text-ink/70">{PUBLIC_POSTS_ARE_FINDABLE}</p>
     </StayForm>
+  );
+}
+
+function CloseLink() {
+  return (
+    <Link href="/articles" aria-label="Close" className="inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-ink/[0.06]">
+      <X aria-hidden className="h-5 w-5" strokeWidth={2} />
+    </Link>
   );
 }

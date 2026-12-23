@@ -7,6 +7,9 @@
  *   ?screen=article   an article: two paragraphs, a setnayan.com card, an outside link as text, four replies
  *   ?screen=write     Write a post, a first post (asks "Post as")
  *   ?screen=write-shop Write a post as a shop (no name asked — always the shop)
+ *   ?screen=write-wait Write a post at the daily limit: how many went out, and when the next can
+ *   ?screen=me-shop   your own page when you post as a shop: the shop's posts are on it
+ *   ?screen=own-post  the writer's own post: Edit and Delete under it
  *   ?screen=refused   the feed's read was refused — said, never "No posts yet"
  *   ?screen=signed-out the article, signed out ("Sign in to reply")
  *   ?screen=thread    Stage 1: an Anonymous thread; the reader's own held reply ("Waiting for review")
@@ -33,6 +36,7 @@
 import { notFound } from 'next/navigation';
 import { ArticlesFeedView } from '@/app/(shell)/articles/_components/feed-view';
 import { ArticleView } from '@/app/(shell)/articles/[slug]/article-view';
+import { postingWaitWords } from '@/lib/article-posting-limit';
 import { WriteSheet } from '@/app/(shell)/articles/_components/write-sheet';
 import { ArticlesPersonView } from '@/app/(shell)/articles/_components/person-view';
 import {
@@ -106,6 +110,15 @@ export default async function ArticlesLabPage({ searchParams }: { searchParams: 
     );
   if (screen === 'me')
     return <ArticlesPersonView res={{ ok: true, data: LAB_ME }} here="/articles/by/me" list="anonymous" spaceNames={names} />;
+  if (screen === 'me-shop')
+    return (
+      <ArticlesPersonView
+        res={{ ok: true, data: { ...LAB_SHOP_PAGE, head: { kind: 'person', name: null, isMe: true, shopName: 'Tala Studio' }, emailMeToo: false } }}
+        here="/articles/by/me"
+        list="posts"
+        spaceNames={names}
+      />
+    );
   if (screen === 'shop-page')
     return <ArticlesPersonView res={{ ok: true, data: LAB_SHOP_PAGE }} here="/articles/shop/tala-studio" list="posts" spaceNames={names} />;
   if (screen === 'person-refused')
@@ -113,6 +126,22 @@ export default async function ArticlesLabPage({ searchParams }: { searchParams: 
   const all = { space: null, view: 'all', tag: null, sort: 'hot' } as const;
   const feed = (articles = LAB_FEED, following: string[] | null = ['weddings', 'budget']) =>
     ({ ok: true, data: { articles, tags: LAB_TAGS, spaces: LAB_SPACES, following } }) as const;
+  if (screen === 'own-post')
+    return <ArticleView res={{ ok: true, data: { ...LAB_ARTICLE, isJournal: false, viewerIsAuthor: true, byline: { kind: 'shop', name: 'Tala Studio', slug: 'tala-studio' } } }} writer={LAB_WRITER_SHOP} />;
+  if (screen === 'write-wait') {
+    const now = new Date();
+    return (
+      <main className="mx-auto w-full max-w-2xl px-4 pb-24 pt-4 sm:px-6">
+        <WriteSheet
+          shopName="Tala Studio"
+          postingName={null}
+          spaces={LAB_SPACES}
+          wait={postingWaitWords({ posts: 3, windowMinutes: 1440, opensAt: new Date(now.getTime() + 20 * 3_600_000) }, now)}
+          error={null}
+        />
+      </main>
+    );
+  }
   if (screen === 'refused') return <ArticlesFeedView res={{ ok: false }} query={all} signedIn />;
   if (screen === 'like-mine')
     return <ArticlesFeedView res={feed(LAB_LIKE_MINE)} query={{ ...all, view: 'like' }} signedIn eventType="wedding" />;

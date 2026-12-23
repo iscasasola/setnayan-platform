@@ -854,7 +854,12 @@ export async function reportUser(formData: FormData) {
   } = await supabase.auth.getUser();
   if (!user) redirect('/login');
   const thread = await fetchThreadById(supabase, threadId);
-  if (!thread) throw new Error('Thread not found');
+  if (!thread) {
+    // 👥 A group chat is invisible to table reads, so it lands here; `chat_group_head` answers its members only.
+    await reportGroupChat(supabase, { threadId, userId: user.id, reason, details });
+    returnAfterReport(formData);
+    return;
+  }
   const role = await resolveThreadRole(supabase, thread, user.id);
   if (!role) throw new Error('Not a member of this thread');
 
@@ -875,11 +880,40 @@ export async function reportUser(formData: FormData) {
   });
   if (error) throw new Error(error.message);
 
+  returnAfterReport(formData);
+}
+
+function returnAfterReport(formData: FormData) {
   const dest = safeReturn(formData.get('return_to'), 'reported=1');
   if (dest) {
     revalidatePath(dest);
     redirect(dest);
   }
+}
+
+/**
+ * 🚩 Report an event group chat (owner 2026-12-08). The report names the CONVERSATION, not a person: a group has no one
+ * counterparty. `event_id` stays null — hosts can read the reports that name their event, and the person reported may
+ * be a host (the database refuses one that names it: `user_reports_group_chat_names_no_event_check`).
+ */
+async function reportGroupChat(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  report: { threadId: string; userId: string; reason: string; details: FormDataEntryValue | null },
+) {
+  const { data, error: headError } = await supabase.rpc('chat_group_head', { p_thread_id: report.threadId });
+  if (headError) throw new Error('Your report was not sent. Try again.');
+  if (!((data ?? []) as { is_member: boolean }[])[0]?.is_member) throw new Error('Not a member of this thread');
+
+  const { error } = await supabase.from('user_reports').insert({
+    reporter_user_id: report.userId,
+    event_id: null,
+    target_type: 'group_chat',
+    target_id: report.threadId,
+    reason: report.reason,
+    details:
+      typeof report.details === 'string' && report.details.trim() ? report.details.trim().slice(0, 1000) : null,
+  });
+  if (error) throw new Error('Your report was not sent. Try again.');
 }
 
 export async function blockUser(formData: FormData) {

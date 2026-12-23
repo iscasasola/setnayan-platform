@@ -15,7 +15,7 @@ const PUB_CHAT_INBOX_WORDS: StayWords = { within: [/^\/dashboard\/[^/]+\/message
 const pubChatInbox = kind(PUB_CHAT_INBOX_WORDS, false);
 
 /** Report / Block / Unblock come back to the conversation they were pressed in (`?reported=1`, `?blocked=1`, …). */
-const PUB_CHAT_THREAD_WORDS: StayWords = { within: [/^\/dashboard\/[^/]+\/messages\/[^/]+$/, /^\/vendor-dashboard\/messages\/[^/]+$/] };
+const PUB_CHAT_THREAD_WORDS: StayWords = { within: [/^\/dashboard\/[^/]+\/messages\/[^/]+$/, /^\/vendor-dashboard\/messages\/[^/]+$/, /^\/samahan\/chat\/[^/]+$/] };
 const pubChatThread = kind(PUB_CHAT_THREAD_WORDS, false);
 
 export const PUB_CHAT: Readonly<Record<PubChatStayDoor, Door>> = {

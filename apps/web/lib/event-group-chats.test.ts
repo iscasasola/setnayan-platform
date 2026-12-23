@@ -19,6 +19,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { stripComments } from './strip-comments';
 import { GROUP_MONEY_ROW_LABEL, groupPlusRows, sheetSlashRows } from './chat-plus';
 import { ownsBubble, isCoHostMessage } from './chat-bubble-owner';
 import {
@@ -34,6 +35,7 @@ import {
 
 const WEB = join(import.meta.dirname, '..');
 const read = (rel: string) => readFileSync(join(WEB, rel), 'utf8');
+const readCode = (rel: string) => stripComments(read(rel));
 
 test('1 · a group\'s (+) has no money card; the money row is a quiet pointer, never a door', () => {
   const rows = groupPlusRows({ pollOpen: false });
@@ -114,4 +116,26 @@ test('6 · a person who LEFT a group keeps their name on their past lines, marke
   const page = readFileSync(join(__dirname, '..', 'app/samahan/chat/[threadId]/page.tsx'), 'utf8');
   assert.match(page, /readGroupFormerMembers\(supabase, threadId\)/);
   assert.match(page, /former=\{former\}/);
+});
+
+test('7 · 🚩 a group’s ⋮ reports it; Leave is the hosts’; the desk names the group and never its messages (owner 8 Dec)', () => {
+  const view = readCode('app/samahan/chat/[threadId]/_components/group-chat-view.tsx');
+  assert.match(view, /actions=\{<ChatThreadMenu threadId=\{threadId\} returnTo=\{groupChatHref\(threadId\)\} group=\{\{ leave \}\} \/>\}/);
+  const menu = readCode('app/_components/chat-thread-menu.tsx');
+  assert.match(menu, /\{group\?\.leave \? \(\s*<button/, 'Leave is offered to someone who may not leave');
+  assert.match(menu, /\{group \? null : \(\s*<StayForm\s+door=\{blockedByMe/, 'Block (one person to one person) is in a group');
+  assert.match(menu, /onSaved=\{\(\) => setReported\(true\)\}/, 'a sent report closes without a word');
+
+  // The save is answered in place only for an address the door knows.
+  assert.match(readCode('app/_actions/stay-registry/pubChat.ts'), /PUB_CHAT_THREAD_WORDS[^;]*\\\/samahan\\\/chat\\\/\[\^\/\]\+\$/);
+
+  const actions = readCode('lib/chat-actions.ts');
+  const at = actions.indexOf('async function reportGroupChat');
+  const fn = actions.slice(at, actions.indexOf('\n}\n', at));
+  assert.ok(at > 0 && fn.indexOf('is_member') < fn.indexOf(".from('user_reports')"), 'a report is written before membership is checked');
+  assert.match(fn, /event_id: null/, 'a report that names its event is readable by the hosts it may be about');
+
+  const desk = readCode('app/admin/user-reports/page.tsx');
+  assert.equal((desk.match(/\n {2}group_chat: '[^']+',/g) ?? []).length, 2, 'the desk cannot name a group report');
+  assert.match(desk, /\.select\('thread_id, group_name, events \( display_name \)'\)/);
 });

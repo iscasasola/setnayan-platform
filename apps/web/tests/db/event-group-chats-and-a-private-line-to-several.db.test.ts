@@ -579,3 +579,45 @@ test('a person added to a group is told who added them and where — the adder, 
   assert.equal(await rpc(w.hostB, `SELECT public.chat_group_add($1,$2) AS r`, [crew, [w.hostB]]), 'rejoined');
   assert.equal((await notices(w.hostB)).length, 1, 'coming back by yourself is not news');
 });
+
+// ── report a group (owner 2026-12-08: "group chats get ⋯ Report / Leave"; migration 20271391667068) ─────────
+test('anyone in a group can report it, and no host can see that they did', async () => {
+  const w = await newWorld();
+  const g = await openGeneral(w);
+  const crew = await rpc(w.hostA, `SELECT public.chat_group_create($1,'Day-of crew',$2) AS r`, [w.eventId, [w.supplier]]);
+  const file = (thread: string, eventId: string | null = null) => () =>
+    db.query(
+      `INSERT INTO public.user_reports (reporter_user_id, event_id, target_type, target_id, reason, details)
+       VALUES (auth.uid(), $2, 'group_chat', $1, 'hate_harassment', 'Ana wrote it')`, [thread, eventId]);
+  assert.equal(await attempt(w.attending, file(g)), null, 'a guest reports General');
+  assert.equal(await attempt(w.supplier, file(crew)), null, 'a supplier reports a made group');
+
+  const seen = (uid: string) => as(uid, async () =>
+    (await db.query(`SELECT 1 FROM public.user_reports WHERE target_type = 'group_chat' AND target_id = ANY($1)`, [[g, crew]])).rows.length);
+  for (const host of [w.hostA, w.hostB, w.moderator]) assert.equal(await seen(host), 0, 'a host reads who reported the group');
+  assert.equal(await seen(w.attending), 1, 'the reporter still reads their own');
+
+  assert.match((await attempt(w.attending, file(g, w.eventId))) ?? '', /user_reports_group_chat_names_no_event_check/,
+    'a group report that names its event would be readable by its hosts');
+});
+
+test('the action’s own question — "are you in this group?" — is yes for a member and nothing for a stranger', async () => {
+  const w = await newWorld();
+  const g = await openGeneral(w);
+  const member = (uid: string) => as(uid, async () =>
+    (await db.query<{ is_member: boolean }>(`SELECT is_member FROM public.chat_group_head($1)`, [g])).rows[0]?.is_member ?? null);
+  assert.equal(await member(w.attending), true);
+  assert.equal(await member(w.stranger), null);
+  assert.equal(await member(w.supplier), null, 'a supplier is not in General');
+  const table = await as(w.attending, async () =>
+    (await db.query(`SELECT 1 FROM public.chat_threads WHERE thread_id = $1`, [g])).rows.length);
+  assert.equal(table, 0, 'a group read from the table would go down the one-to-one path of reportUser');
+});
+
+test('every report kind that worked before still does', async () => {
+  const def = (await db.query<{ d: string }>(
+    `SELECT pg_get_constraintdef(oid) AS d FROM pg_constraint WHERE conname = 'user_reports_target_type_check'`)).rows[0]!.d;
+  for (const t of ['photo', 'comment', 'user', 'ai_output', 'event', 'user_profile', 'chapter', 'vendor', 'chapter_reply', 'group_chat']) {
+    assert.ok(def.includes(`'${t}'`), `${t} was dropped`);
+  }
+});

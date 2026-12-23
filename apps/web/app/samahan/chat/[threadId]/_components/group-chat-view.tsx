@@ -16,6 +16,7 @@
 import dynamic from 'next/dynamic';
 import { ChatBox } from '@/app/_components/chat/chat-box';
 import { ChatThreadHead } from '@/app/_components/chat/chat-thread-head';
+import { ChatThreadMenu } from '@/app/_components/chat-thread-menu';
 import { ChatMessageStream } from '@/app/_components/chat-message-stream';
 import { ChatSendForm } from '@/app/_components/chat-send-form';
 import { BackButton } from '@/app/_components/back-button';
@@ -24,7 +25,7 @@ import type { ChatHost } from '@/lib/chat-hosts';
 import type { ChatMessageRow } from '@/lib/chat';
 import type { DealEntry } from '@/lib/deal-entry';
 import type { AddableHost } from '@/app/_components/chat/chat-host-strip';
-import { formerMemberNames, groupHeadLine, type GroupFormerMember, type GroupHead, type GroupMember, type GroupPersonKind } from '@/lib/chat-groups';
+import { formerMemberNames, groupChatHref, groupHeadLine, type GroupFormerMember, type GroupHead, type GroupMember, type GroupPersonKind } from '@/lib/chat-groups';
 import type { SwitcherGroup } from './group-switcher';
 
 const GroupSwitcher = dynamic(() => import('./group-switcher'));
@@ -111,7 +112,8 @@ export function GroupChatView({
           name={switcher ? <GroupSwitcher name={head.group_name} currentId={threadId} groups={switcher} /> : head.group_name}
           initials={head.group_kind === 'general' ? 'All' : head.group_name.slice(0, 2).toUpperCase()}
           line={<span data-group-head-line="">{groupHeadLine(head)}</span>}
-          actions={null}
+          // ⋮ Report this conversation (everyone in it) · Leave this chat (hosts) — owner 8 Dec 2026.
+          actions={<ChatThreadMenu threadId={threadId} returnTo={groupChatHref(threadId)} group={{ leave }} />}
         />
       }
       composer={

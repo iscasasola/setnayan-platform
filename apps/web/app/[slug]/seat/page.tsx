@@ -285,7 +285,7 @@ export default async function SeatPassPage({ params, searchParams }: Props) {
   const linkedAhead = linkedProfileNamesForEvent(admin, event.event_id);
   const { data: guestRowAsTyped, error: guestErr } = await admin
     .from('guests')
-    .select('guest_id, first_name, last_name, event_id')
+    .select('guest_id, first_name, last_name, event_id, rsvp_status')
     .eq('event_id', event.event_id)
     .eq('guest_id', session.guest_id)
     .is('deleted_at', null)
@@ -419,7 +419,7 @@ async function PersonalPass({
   admin: ReturnType<typeof createAdminClient>;
   event: EventRow;
   slug: string;
-  guest: { guest_id: string; first_name: string | null; last_name: string | null };
+  guest: { guest_id: string; first_name: string | null; last_name: string | null; rsvp_status: string | null };
   tables: EventTableRow[];
   entrance: EntrancePos;
   /** 🧊 The room's real shape (`readRoomShape`); null = the plain 4:3 map. */
@@ -447,7 +447,7 @@ async function PersonalPass({
     // 🪑 The one waiting state, for a named guest too (owner 2026-10-11) — this branch had a card of its own, with
     // no word that an event with no date has no day yet.
     return (
-      <SeatPassShell eventId={event.event_id} roomLinks={roomLinks} displayName={event.display_name} slug={slug} eventDate={theDayFor(event)}>
+      <SeatPassShell eventId={event.event_id} roomLinks={roomLinks} displayName={event.display_name} slug={slug} eventDate={theDayFor(event)} notComing={guest.rsvp_status === 'declined'}>
         <SeatsShowOnTheDay eventDate={event.event_date} />
       </SeatPassShell>
     );
@@ -494,7 +494,7 @@ async function PersonalPass({
 
   if (tables.length === 0) {
     return (
-      <SeatPassShell eventId={event.event_id} roomLinks={roomLinks} displayName={event.display_name} slug={slug} eventDate={theDayFor(event)}>
+      <SeatPassShell eventId={event.event_id} roomLinks={roomLinks} displayName={event.display_name} slug={slug} eventDate={theDayFor(event)} notComing={guest.rsvp_status === 'declined'}>
         <PromptCard
           title="The floor plan is on its way"
           body={`${words.TheHost} is still arranging the venue layout. Check back closer to the day — your seat pass will appear here.`}
@@ -504,7 +504,7 @@ async function PersonalPass({
   }
 
   return (
-    <SeatPassShell eventId={event.event_id} roomLinks={roomLinks} displayName={event.display_name} slug={slug} eventDate={theDayFor(event)} pulseGuest={{ eventId: event.event_id, guestId: guest.guest_id }}>
+    <SeatPassShell eventId={event.event_id} roomLinks={roomLinks} displayName={event.display_name} slug={slug} eventDate={theDayFor(event)} notComing={guest.rsvp_status === 'declined'} pulseGuest={{ eventId: event.event_id, guestId: guest.guest_id }}>
       <div className="space-y-6">
         <ArrivalBloom
           firstName={firstName}
@@ -753,6 +753,7 @@ function SeatPassShell({
   roomLinks,
   avatarHref = null,
   pulseGuest = null,
+  notComing = false,
   children,
 }: {
   /** 🏷 The event — its plan decides the Setnayan mark (`EventSetnayanMarkLine`, Build 6 Lane L). */
@@ -763,6 +764,8 @@ function SeatPassShell({
   eventDate: TheDayWhen;
   /** The seated guest, when this state shows their pass — their own arrival re-draws it (live-day polling). */
   pulseGuest?: { eventId: string; guestId: string } | null;
+  /** This guest said they cannot come — "See you soon." is not said to them. */
+  notComing?: boolean;
   /** THE SECOND DOOR into the avatar maker (owner 2026-09-06). The venue page's
    *  header link was the only one; a guest who opens their seat pass and never
    *  the 3D room never learned they could make an avatar. Null → no link (the
@@ -794,9 +797,9 @@ function SeatPassShell({
       <div className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6 sm:py-14">{children}</div>
       <footer className="border-t border-ink/10 px-4 py-8 text-center">
         {/* 🕯 "See you soon." is a promise of a day still ahead — hidden once The Day has closed (owner 20 Dec 2026:
-            "hide it"). Before and on the day it is unchanged. */}
-        {dayOver ? null : <p className="font-serif text-lg italic text-terracotta-700">See you soon.</p>}
-        <EventSetnayanMarkLine eventId={eventId} className={`${dayOver ? '' : 'mt-3 '}text-xs text-ink/70`} />
+            "hide it"), and never said to a guest who is not coming. */}
+        {dayOver || notComing ? null : <p className="font-serif text-lg italic text-terracotta-700">See you soon.</p>}
+        <EventSetnayanMarkLine eventId={eventId} className={`${dayOver || notComing ? '' : 'mt-3 '}text-xs text-ink/70`} />
       </footer>
       {avatarHref ? (
         <p className="px-4 pb-4 text-center text-sm">

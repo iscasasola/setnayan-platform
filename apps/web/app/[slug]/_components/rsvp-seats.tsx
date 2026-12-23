@@ -74,8 +74,8 @@ function SeatTile({ tag, sub, you = false }: { tag: string; sub: string; you?: b
         <path d="M8 22v6M26 22v6" />
       </svg>
       <b className="block text-sm font-semibold text-ink">{tag}</b>
-      {/* Two lines: four seats on a phone cut "not named yet" to "not na…". */}
-      <span className="line-clamp-2 break-words">{sub}</span>
+      {/* Three lines: with five seats (the most there are) on a 360 px phone it is one word a line — two cut it to "not na…". */}
+      <span className="line-clamp-3 break-words">{sub}</span>
     </li>
   );
 }

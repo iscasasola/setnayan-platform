@@ -788,6 +788,10 @@ export async function SiteBody({
       };
     }
   }
+  // 🪑 After The Day has closed (the one clock's instant: 06:00 the morning after the last day, at the venue, so never
+  // at midnight while the event still runs) "Find your seat" leads to "No table was set for you" — it is not offered.
+  // The Maker's canvas keeps it, so the part can still be edited.
+  const seatFinderOver = storyDayOver && !isEditorCanvas;
   // 🎨 SECTION BACKGROUNDS — signed ONCE for the whole page.
   // Every arranged section's `config_json.canvas.media` is an `r2://` ref, held
   // to the public bucket by `siteMediaServeRef` on the way in. They are
@@ -2075,7 +2079,7 @@ export async function SiteBody({
       remindersOn: dayWelcomeFacts.remindersOn && dayRemindersPublic,
     });
     const findSeatShown = Boolean(
-      insideAllowed && doorwayFacts?.seatingSurfaceEnabled && doorwayFacts?.seatingPublished,
+      insideAllowed && !seatFinderOver && doorwayFacts?.seatingSurfaceEnabled && doorwayFacts?.seatingPublished,
     );
     const anonBar = resolveSiteNav({
         /*
@@ -2498,12 +2502,13 @@ export async function SiteBody({
             {/* 🪑 2026-09-30 (owner: "seat plan is only on the day"): shown only
                 once guests may see their seats — the one rule
                 (lib/guests-may-see-seats.ts, via `doorwayFacts.seatingPublished`),
-                never a door to a "not yet" page. */}
+                never a door to a "not yet" page. After The Day has closed it goes
+                (`seatFinderOver`): there is no seat left to find. */}
             {/* 🏠 The day's Welcome begins here — the seat finder is its table.
                 📱 For a reader whose bar has a Me the finder is Me's (owner 2026-10-08; prototype: Me · seats);
                 the Stages canvas keeps it where it drew it. */}
             {pageStage === 'event' ? group('home', <div id={SITE_WELCOME_ANCHOR} aria-hidden className="scroll-mt-6" />, { quiet: true }) : null}
-            {group(stagesPages ? 'home' : readerAt('f:find_your_seat', 'home'), <>{insideAllowed && !storyLeads && doorwayFacts?.seatingSurfaceEnabled && doorwayFacts?.seatingPublished ? (
+            {group(stagesPages ? 'home' : readerAt('f:find_your_seat', 'home'), <>{insideAllowed && !storyLeads && !seatFinderOver && doorwayFacts?.seatingSurfaceEnabled && doorwayFacts?.seatingPublished ? (
             <div className="mt-8 text-center">
               <Link
                 href={`${publicEventPath(event.slug)}/find-seat`}
@@ -4448,7 +4453,7 @@ export async function SiteBody({
                   (`page.tsx` `meSlotFor`), so where the seat is Me's and Me is drawn by the page, that ONE
                   line is it — never the same line twice on one page. */}
               {seatOnMe && typeof meSection === 'function' ? null : group(seatTab, <>{seatPassActive && !isMakerCanvas && !seatMap ? (
-                <SeatDoorLine slug={event.slug ?? ''} tableLabel={guestHubData.tableLabel} unreadable={guestHubData.seatUnreadable} />
+                <SeatDoorLine slug={event.slug ?? ''} tableLabel={guestHubData.tableLabel} unreadable={guestHubData.seatUnreadable} dayOver={seatFinderOver} />
               ) : null}</>, { chapters: true, className: 'space-y-12' })}
               {/* 🎬 Scroll · Scrub per section (owner 2026-09-24). Byte-identical
                   children unless a section scrubs AND the event owns Event
@@ -4856,8 +4861,9 @@ export async function SiteBody({
          (`lib/closing-line.ts`, owner 2026-10-17). Draft-overlaid on the Maker's canvas like every cover word. */
       closingLine={heroCanvas.elements?.closing ?? null}
       /* 🕯 After the day the default "See you soon." is not drawn (guest walk round 2, 20 Dec 2026) — the page's own
-         "is the day over" (`storyDayOver`: 06:00 the morning after the last day, at the venue). */
-      closingDayOver={storyDayOver}
+         "is the day over" (`storyDayOver`: 06:00 the morning after the last day, at the venue). Nor for a guest who
+         said they cannot come (guest walk, 24 Dec 2026): nobody will see them soon. The couple's own words stay. */
+      closingDayOver={storyDayOver || (identity.kind === 'guest' && identity.guest.rsvp_status === 'declined')}
       /* 🕯 The art kit's closing — the couple's OWN cover photo (`heroPhotoUrl`, signed for this event) or their mark.
          Drawn when the Closing's Accent is on (the oval), AND on a kit look whose Closing picked None (owner
          2026-10-17: None keeps "See you soon." and the band, without the oval — `KitClosing` draws no oval then). */

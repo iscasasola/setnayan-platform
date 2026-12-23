@@ -10,6 +10,7 @@ import { SavePhotoButton } from '@/app/_components/save-photo-button';
 import { GalleryCredit } from '@/app/_components/gallery/gallery-credit';
 import { GalleryLightbox } from '@/app/_components/gallery/gallery-lightbox';
 import { LightboxSaveButton } from '@/app/_components/gallery/lightbox-save-button';
+import { watchLiveOccasion } from '@/lib/watch-live-occasion';
 
 /**
  * LiveWallBlock — the Salamisim Live Photo Wall, mirrored onto the guest's
@@ -255,7 +256,7 @@ export function LiveWallBlock({
             ? // Said plainly, and without blame. The wall did not break and the
               // guest did nothing wrong — the couple chose to keep it to the
               // room. A card that simply emptied itself would read as a fault.
-              `Memory lane is playing on the screens at the venue. ${w.TheOrganizer} has kept it off phones for this ${w.occasion}.`
+              `Memory lane is playing on the screens at the venue. ${w.TheOrganizer} has kept it off phones for this ${watchLiveOccasion(w.occasion)}.`
             : stalled
               ? 'We can’t reach Memory lane right now — this venue’s signal may be busy. It keeps trying, and photos appear the moment it reconnects.'
               : 'Memory lane is warming up — photos appear here the moment they’re taken.'}

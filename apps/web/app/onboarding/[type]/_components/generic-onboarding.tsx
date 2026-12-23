@@ -222,6 +222,11 @@ type Props = {
 type Draft = {
   v: 1;
   startedAt: number;
+  /** ↩ The screen they were on, by NAME (the list of screens grows and shrinks with their answers, so a number could
+   *  point at another question). Optional: an older draft opens on the first screen. */
+  screen?: string;
+  /** "For you" — kept because a refresh no longer passes the screen that asked it. Never an id (see `honoreeDependentId`). */
+  momentForSelf?: boolean;
   displayName: string;
   honoree: string;
   anchorDate: string;
@@ -302,6 +307,8 @@ export function GenericOnboarding(props: Props) {
   const draftKey = `setnayan_onboarding_generic_${eventType}_draft_v1`;
 
   const [step, setStep] = useState(0);
+  // ↩ The screen a saved draft was left on, until the restored answers have rebuilt the list it is looked up in.
+  const [returnTo, setReturnTo] = useState<string | null>(null);
   // Seeded from the server's entrance check (owner ruling 2026-09-11) so the
   // notice is on screen from the very first render, not only after a failed
   // commit. Naming a different celebrant on the 'honoree' screen still clears
@@ -530,6 +537,8 @@ export function GenericOnboarding(props: Props) {
     // per-key so a resumed session and any user edit always win over the prefill.
     let seededDetails: Record<string, string> = { ...prefillDetails };
     let seededSpecialty: Record<string, unknown> = { ...prefillSpecialty };
+    /** Where the saved draft was left — dropped when this visit is a new start. */
+    let left: { screen: string | null; forSelf: boolean } | null = null;
     try {
       const raw = localStorage.getItem(draftKey);
       if (raw) {
@@ -560,8 +569,7 @@ export function GenericOnboarding(props: Props) {
             setPreset(d.preset);
             setNeeds(d.needs);
           }
-          // On the Simple shape the needs screen holds the create button — there is no congrats.
-          if (resume) setStep(Math.max(0, screens.indexOf('congrats')));
+          left = { screen: resume ? 'congrats' : d.screen ?? null, forSelf: d.momentForSelf === true };
         } else {
           localStorage.removeItem(draftKey);
         }
@@ -576,6 +584,7 @@ export function GenericOnboarding(props: Props) {
     if (asksHonoree) {
       const carried = takeHonoree();
       if (carried) {
+        left = null;
         setHonoree(carried.name);
         // "For · You" on the grid (owner 2026-10-26): the celebrant is the account
         // holder — show the settled "This one's yours" chip, never the empty box.
@@ -587,6 +596,7 @@ export function GenericOnboarding(props: Props) {
       }
     } else {
       const carried = takeHonoree();
+      if (carried) left = null;
       if (carried?.dependentId) setCarriedLink(carried);
       if (carried?.forSelf) carriedForSelf.current = true;
     }
@@ -602,6 +612,7 @@ export function GenericOnboarding(props: Props) {
     // later index, and `?resume=1` navigates BY index (just above).
     const moment = takeMoment();
     if (moment) {
+      left = null;
       // The draft wins: a day the person actually chose on an earlier visit is
       // never overwritten by the suggestion that brought them here.
       if (moment.celebrationISO) setDateValue((v) => v || moment.celebrationISO!);
@@ -620,21 +631,43 @@ export function GenericOnboarding(props: Props) {
       // The age itself is what crosses; the answer is derived below, in one
       // place, so the carry and the profile cannot disagree about the mapping.
     }
+    // ↩ A refresh midway comes back to the same screen, as the wedding flow does (walk of 24 Dec 2026); after sign-in it
+    // is still the final one. An event just started from the grid or from a Year row begins at the first screen.
+    if (left) {
+      if (left.forSelf) setMomentForSelf(true);
+      setReturnTo(left.screen);
+    }
     setDetails(seededDetails);
     setSpecialtyValues(seededSpecialty);
     setHydrated(true);
   }, [draftKey, resume, screens, prefillDetails, prefillSpecialty, asksHonoree, setupView]);
 
+  // The Papic picks are never kept (see `servicesSelection`), so a person who had picked something and moved on comes back
+  // to that screen and picks again, rather than past it with the picks silently gone.
+  const pickedServices = servicesSelection.poolRungKey !== null || servicesSelection.ai || servicesSelection.hubPro;
+  const servicesAt = screens.indexOf('services');
+  const draftAt = Math.min(step, screens.length - 1);
+  const draftScreen = screens[pickedServices && servicesAt >= 0 && draftAt > servicesAt ? servicesAt : draftAt];
+
+  // ↩ Back to the screen the draft was left on — run once the restored answers are in, because "What do you need?"
+  //    decides which screens there are. A screen that is no longer asked opens the first one.
+  useEffect(() => {
+    if (!hydrated || returnTo === null) return;
+    setReturnTo(null);
+    const at = screens.indexOf(returnTo);
+    if (at > 0) setStep(at);
+  }, [hydrated, returnTo, screens]);
+
   // -- Persist the draft on every change (after hydration). --
   useEffect(() => {
-    if (!hydrated) return;
+    if (!hydrated || returnTo !== null) return;
     try {
-      const d: Draft = { v: 1, startedAt: Date.now(), displayName, honoree, anchorDate, anchorOrigin, recurs, dateValue, dateMode, dateMonths, dateCandidates, windowStart, windowEnd, eventDays, pax, region, axes, details, specialtyValues, ...(setupAnswers ? { setup: setupAnswers } : {}), ...(engine ? { preset, needs } : {}) };
+      const d: Draft = { v: 1, startedAt: Date.now(), screen: draftScreen, momentForSelf, displayName, honoree, anchorDate, anchorOrigin, recurs, dateValue, dateMode, dateMonths, dateCandidates, windowStart, windowEnd, eventDays, pax, region, axes, details, specialtyValues, ...(setupAnswers ? { setup: setupAnswers } : {}), ...(engine ? { preset, needs } : {}) };
       localStorage.setItem(draftKey, JSON.stringify(d));
     } catch {
       /* quota / private mode — non-fatal */
     }
-  }, [hydrated, draftKey, displayName, honoree, anchorDate, anchorOrigin, recurs, dateValue, dateMode, dateMonths, dateCandidates, windowStart, windowEnd, eventDays, pax, region, axes, details, specialtyValues, setupAnswers, engine, preset, needs]);
+  }, [hydrated, returnTo, draftKey, draftScreen, momentForSelf, displayName, honoree, anchorDate, anchorOrigin, recurs, dateValue, dateMode, dateMonths, dateCandidates, windowStart, windowEnd, eventDays, pax, region, axes, details, specialtyValues, setupAnswers, engine, preset, needs]);
 
   // ── ANCHOR ≠ CELEBRATION ────────────────────────────────────────────────────
   // `anchor_date` is what the event commemorates; `event_date` is when it is

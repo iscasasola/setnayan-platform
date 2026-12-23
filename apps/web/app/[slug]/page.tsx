@@ -2753,7 +2753,7 @@ async function invitationBody({
     {/* 🪑 Me repeats the seat (owner 2026-09-27, "FIND YOUR SEAT, REDESIGNED"
         (4)) — the same line the Details scene carries; never a bar slot. */}
     {seatPassActive ? (
-      <SeatDoorLine slug={event.slug ?? slug} tableLabel={guestHubData.tableLabel} unreadable={guestHubData.seatUnreadable} className="mb-3" />
+      <SeatDoorLine slug={event.slug ?? slug} tableLabel={guestHubData.tableLabel} unreadable={guestHubData.seatUnreadable} dayOver={eventIsPast} className="mb-3" />
     ) : null}
     {/* 🎟 The same claim stubs Live carries, on Me (claim stubs drawing 2026-12-07, frame B). */}
     <YourNumberCard

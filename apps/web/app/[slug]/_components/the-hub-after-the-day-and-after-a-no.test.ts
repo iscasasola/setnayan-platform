@@ -95,7 +95,7 @@ test('2 · "See you soon." is not said to a guest who declined; the couple’s o
   const { SeatFrame } = await import('../find-seat/_components/seat-frame');
   const { renderToStaticMarkup } = await import('react-dom/server');
   const frame = (notComing: boolean) =>
-    renderToStaticMarkup(React.createElement(SeatFrame, { slug: 'fx', backHref: '/fx', who: 'Ana', names: 'Maria & Juan', roomFooter: null, notComing, children: null }));
+    renderToStaticMarkup(React.createElement(SeatFrame, { slug: 'fx', backHref: '/fx', who: 'Ana', names: 'Maria & Juan', roomFooter: null, notComing } as React.ComponentProps<typeof SeatFrame>, null));
   assert.match(frame(false), /See you soon\./);
   assert.doesNotMatch(frame(true), /See you soon/);
   assert.match(read('../find-seat/page.tsx'), /notComing=\{guest\.rsvp_status === 'declined'\}/);

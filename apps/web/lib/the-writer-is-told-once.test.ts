@@ -19,6 +19,8 @@ import { TAKEDOWN_REASONS, parseTakedownReason, takedownReasonFor, writerNotice 
 const WEB = join(__dirname, '..');
 const read = (rel: string) => stripComments(readFileSync(join(WEB, rel), 'utf8'));
 const ACTIONS = read('app/admin/user-reports/actions.ts');
+/** The take-down itself, shared by User reports and the Articles desk (since the desk was built, 23 Dec 2026). */
+const REVIEW = read('lib/article-take-down.server.ts');
 
 test('1 · neutral words, with the reason, never who reported it', () => {
   assert.deepEqual(writerNotice({ did: 'taken_down', kind: 'article', reason: 'spam' }, 'April weekends'), {
@@ -40,10 +42,13 @@ test('1 · neutral words, with the reason, never who reported it', () => {
 
 test('2 · told only for the row this write changed, and to the account that wrote it', () => {
   for (const [table, kind] of [['creator_chapters', 'article'], ['creator_chapter_replies', 'comment']] as const) {
-    assert.match(ACTIONS, new RegExp(`from\\('${table}'\\)\\s*\\.update\\(\\{[^}]*removed_at: new Date\\(\\)[^}]*\\}\\)\\s*\\.eq\\([^\\n]*\\)\\s*\\.is\\('removed_at', null\\)\\s*\\.select\\('user_id`), `${table}: a second take-down would tell the writer again`);
+    assert.match(REVIEW, new RegExp(`from\\('${table}'\\)\\s*\\.update\\(\\{[^}]*removed_at: now[^}]*\\}\\)\\s*\\.eq\\([^\\n]*\\)\\s*\\.is\\('removed_at', null\\)\\s*\\.select\\('user_id`), `${table}: a second take-down would tell the writer again`);
     assert.match(ACTIONS, new RegExp(`from\\('${table}'\\)\\s*\\.update\\(\\{ held_at: null \\}\\)\\s*\\.eq\\([^\\n]*\\)\\s*\\.not\\('held_at', 'is', null\\)`), `${table}: a second "Show it" would tell the writer again`);
-    for (const did of ['taken_down', 'shown']) assert.match(ACTIONS, new RegExp(`\\{ did: '${did}', kind: '${kind}'`));
+    assert.match(ACTIONS, new RegExp(`\\{ did: 'shown', kind: '${kind}'`));
   }
+  // Told inside the loop over the rows the write changed, never outside it.
+  assert.match(REVIEW, /for \(const row of rows\) \{[^}]*tellTheWriter\(\{ did: 'taken_down', kind: target\.kind, reason \}, writer\)/);
+  assert.match(ACTIONS, /if \(action === 'hide' && isArticleReport\) \{\s*const down = await takeDown\(/, 'User reports takes one down its own way again');
   const tell = read('lib/tell-the-writer.server.ts');
   assert.match(tell, /if \(!to\.userId \|\| to\.isJournal\) return;/);
   assert.doesNotMatch(tell, /report/i, 'the notice must know nothing of the report');

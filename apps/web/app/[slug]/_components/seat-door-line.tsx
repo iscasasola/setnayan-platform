@@ -8,7 +8,9 @@ import { SeatReloadButton } from './seat-reload-button';
  *
  *   · a guest we know, seated  → "Your seat · Table 3 →"
  *   · a guest whose seat read FAILED → "Couldn't load your seat — Reload"
- *   · anyone else              → "Find your seat →"
+ *   · anyone else              → "Find your seat →", until The Day has closed (`dayOver`): there is no seat
+ *     to find then, and the page behind it says "No table was set for you" (guest walk, 24 Dec 2026).
+ *     A seated guest keeps "Your seat · Table 3 →" — it is true, and it opens their table.
  *
  * The caller decides WHETHER it shows (the event seats people and the plan is
  * published — the destination's own questions); this only says it, the same
@@ -23,6 +25,7 @@ export function SeatDoorLine({
   slug,
   tableLabel,
   unreadable = false,
+  dayOver = false,
   className = '',
 }: {
   slug: string;
@@ -30,6 +33,8 @@ export function SeatDoorLine({
   tableLabel: string | null;
   /** The guest's seat read failed (`guestHubData.seatUnreadable`). */
   unreadable?: boolean;
+  /** The Day has closed (06:00 the morning after the last day, at the venue — `lib/event-clock.ts`). */
+  dayOver?: boolean;
   className?: string;
 }) {
   if (unreadable && !tableLabel?.trim()) {
@@ -40,6 +45,7 @@ export function SeatDoorLine({
       </p>
     );
   }
+  if (dayOver && !tableLabel?.trim()) return null;
   const label = tableLabel?.trim() ? `Your seat · ${tableLabel.trim()}` : 'Find your seat';
   return (
     <p className={`text-center ${className}`} data-seat-door>

@@ -11,6 +11,7 @@
 import { type ReactElement, type ReactNode } from 'react';
 import { HeroMonogram } from '@/app/_components/hero-monogram';
 import type { HeroMonogramData } from '@/lib/hero-monogram-data';
+import { watchLiveOccasion } from '@/lib/watch-live-occasion';
 import type { ComposedCopy } from '../_components/editorial/compose';
 import type { EditorialData, DayChapter } from '../_components/editorial/data';
 import type { EventWords } from '../_lib/event-words';
@@ -318,7 +319,7 @@ export function PrintSheet({
         <figure className="k-hero">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={heroStill} alt={`${data.firstNames}, from the ${words.eventWord}`} loading="eager" decoding="sync" />
-          <figcaption>{data.firstNames}, from the celebration — captured on the day.</figcaption>
+          <figcaption>{data.firstNames}, from the {watchLiveOccasion(words.eventWord)} — captured on the day.</figcaption>
         </figure>
       ) : null}
 

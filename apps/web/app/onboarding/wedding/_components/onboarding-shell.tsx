@@ -2,6 +2,7 @@
 
 import { dateMonthsWords } from '@/lib/event-date-options';
 import { EVENT_DATE_FLOOR_MESSAGE } from '@/lib/event-date-floor';
+import { daysToGoCount } from '@/lib/countdown-target';
 import { DateCalendar, M_FULL } from '@/app/onboarding/_shared/date-calendar';
 
 /**
@@ -2600,10 +2601,9 @@ export function OnboardingShell({
     // countdown days to the nearest picked date (earliest candidate · window start)
     const days = (() => {
       if (!earliestDateISO) return null;
-      const d = new Date(earliestDateISO.slice(0, 10) + 'T00:00:00');
-      if (Number.isNaN(d.getTime())) return null;
-      const n = Math.round((d.getTime() - Date.now()) / 86400000);
-      return n > 0 ? n : null;
+      // 🔢 Home's own count, on Manila's day (it rounded the phone's clock, and could say one day more than Home).
+      const n = daysToGoCount(earliestDateISO.slice(0, 10), null, Date.now());
+      return n !== null && n > 0 ? n : null;
     })();
 
     // the live wedding page is "live" the moment names exist — always the first chip,

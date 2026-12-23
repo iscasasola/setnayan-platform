@@ -209,7 +209,7 @@ export default async function FindSeatPage({ params, searchParams }: Props) {
   const [{ data: guestAsTyped, error: guestErr }, { data: assignment, error: assignmentErr }, { data: seatRowsAsTyped, error: seatRowsErr }] = await Promise.all([
     admin
       .from('guests')
-      .select('guest_id, name_prefix, first_name, middle_name, last_name, name_suffix, display_name, qr_token, plus_one_allowed, plus_one_name')
+      .select('guest_id, name_prefix, first_name, middle_name, last_name, name_suffix, display_name, qr_token, plus_one_allowed, plus_one_name, rsvp_status')
       .eq('event_id', event.event_id)
       .eq('guest_id', guestId)
       .is('deleted_at', null)
@@ -381,6 +381,7 @@ export default async function FindSeatPage({ params, searchParams }: Props) {
       names={names}
       footer={!(dayOf && table)}
       dayOver={theDayIsOverAt(theDayFor(event))}
+      notComing={guest.rsvp_status === 'declined'}
     >
       {/* 📶 R18 — saved for offline with the rest of this guest's Event Hub (the viewer's own copy only). */}
       <RoomSavedMark slug={slug} />

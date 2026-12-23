@@ -2,6 +2,7 @@ import { giftIsMoneyDance, type EventWords } from '../_lib/event-words';
 import { wishDoorLine } from '@/lib/wish-list-guest';
 import Link from 'next/link';
 import { ArrowRight, Gift, Heart, Radio } from 'lucide-react';
+import { watchLiveOccasion } from '@/lib/watch-live-occasion';
 
 /**
  * GuestDoorwayStrip — the E-Gifts door (where Welcome does not already carry
@@ -126,7 +127,7 @@ export function GuestDoorwayStrip({
               Watching from afar
             </span>
             <span className="mt-0.5 block text-sm text-ink/75">
-              This {words.occasion} will be streamed live
+              This {watchLiveOccasion(words.occasion)} will be streamed live
               {dateLabel ? <> on {dateLabel}</> : null}. Come back to this page
               on the day — the player appears right here, so there is nothing to
               install and nothing to open yet.

@@ -66,7 +66,7 @@ test('H2 · the Hub’s foot drops the default "See you soon." after the day; th
   assert.match(draw({ dayOver: true, line: { word: 'Salamat sa lahat.' } }), /Salamat sa lahat\./, 'their own words stay');
   assert.match(draw({ dayOver: true, stamp: true }), /See you soon\./, 'the Maker’s canvas still draws it, to be edited');
   // Wired from the page’s one "is the day over" through the shell to both sign-offs.
-  assert.match(read('app/[slug]/_components/site-body.tsx'), /closingDayOver=\{storyDayOver\}/);
+  assert.match(read('app/[slug]/_components/site-body.tsx'), /closingDayOver=\{storyDayOver \|\| \(identity\.kind === 'guest' && identity\.guest\.rsvp_status === 'declined'\)\}/);
   const shell = read('app/[slug]/_components/invitation-shell.tsx');
   assert.equal(shell.match(/dayOver=\{closingDayOver\}/g)?.length, 2, 'the plain footer and the kit’s closing');
   assert.match(read('app/[slug]/_components/kit-piece.tsx'), /<ClosingLine line=\{line\} stamp=\{stamp\} dayOver=\{dayOver\}/);

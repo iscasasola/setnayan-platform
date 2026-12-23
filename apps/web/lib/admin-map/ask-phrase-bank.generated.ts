@@ -2,7 +2,7 @@
 // Regenerate with: pnpm --filter @setnayan/web admin:phrases
 //
 // The ⌘K box's phrase bank: every phrase and the ONE place its first row must open.
-// 1794 phrases — 428 page names · 365 job phrasings · 986 keyword-table phrasings · 15 misspellings.
+// 1807 phrases — 440 page names · 366 job phrasings · 986 keyword-table phrasings · 15 misspellings.
 // ask-phrase-bank.test.ts fails if this drifts from buildPhraseBank(), and holds the box's accuracy over it.
 
 import { parsePhraseBank } from './ask-phrase-bank';
@@ -302,6 +302,18 @@ facebook ads	/admin/studio?tab=facebook-ads	page
 open facebook ads	/admin/studio?tab=facebook-ads	page
 where is facebook ads	/admin/studio?tab=facebook-ads	page
 hanapin facebook ads	/admin/studio?tab=facebook-ads	page
+to review	/admin/articles	page
+open to review	/admin/articles	page
+where is to review	/admin/articles	page
+hanapin to review	/admin/articles	page
+all articles	/admin/articles?view=all	page
+open all articles	/admin/articles?view=all	page
+where is all articles	/admin/articles?view=all	page
+hanapin all articles	/admin/articles?view=all	page
+rules	/admin/articles?view=rules	page
+open rules	/admin/articles?view=rules	page
+where is rules	/admin/articles?view=rules	page
+hanapin rules	/admin/articles?view=rules	page
 menus & icons	/admin/ugat	page
 open menus & icons	/admin/ugat	page
 where is menus & icons	/admin/ugat	page
@@ -639,6 +651,7 @@ delete tradition item	/admin/categories	job
 delete user	/admin/accounts?tab=users	job
 delete venue	/admin/accounts?tab=venues	job
 delete verification doc	/admin/verification-docs	job
+desk act	/admin/articles	job
 disable discount code	/admin/offers?view=discount-codes	job
 dismiss review flag	/admin/work?view=all	job
 dismiss vendor signals	/admin/work?view=all	job

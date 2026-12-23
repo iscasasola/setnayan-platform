@@ -10,6 +10,7 @@ import { GalleryCredit } from '@/app/_components/gallery/gallery-credit';
 import { GalleryLightbox } from '@/app/_components/gallery/gallery-lightbox';
 import { LightboxSaveButton } from '@/app/_components/gallery/lightbox-save-button';
 import { PhotosOfYouLead, PhotosOfYouPolaroids } from './photos-of-you-styles';
+import { watchLiveOccasion } from '@/lib/watch-live-occasion';
 
 /**
  * "PHOTOS OF YOU" — the guest's own photographs on the event's public page.
@@ -161,7 +162,7 @@ export function PhotosOfYouGallery({
         <p className="sn-gal-soft mt-4 rounded-lg border border-[rgb(251_250_247/0.12)] px-3 py-3 text-sm">
           {isLive
             ? 'No one has tagged you yet — your photos appear here as they’re taken.'
-            : `No photos of you were tagged at this ${occasion}.`}
+            : `No photos of you were tagged at this ${watchLiveOccasion(occasion)}.`}
         </p>
       ) : null}
 
@@ -187,7 +188,7 @@ export function PhotosOfYouGallery({
       {photos.length > 0 ? (
         <p className="sn-gal-soft mt-3 text-sm">
           {isLive
-            ? `More arrive as the day unfolds — and every photo of you is yours to keep after the ${occasion}.`
+            ? `More arrive as the day unfolds — and every photo of you is yours to keep after the ${watchLiveOccasion(occasion)}.`
             : 'Tap any photo to open it full size and save it.'}{' '}
           Open a photo that isn&rsquo;t you and tap{' '}
           <span className="sn-gal-text font-medium">Not me</span>.{' '}

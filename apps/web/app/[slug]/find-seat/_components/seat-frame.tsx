@@ -24,6 +24,7 @@ export function SeatFrame({
   names,
   footer = true,
   dayOver = false,
+  notComing = false,
   children,
 }: {
   slug: string;
@@ -44,6 +45,8 @@ export function SeatFrame({
   footer?: boolean;
   /** The Day has closed (`theDayIsOverAt(theDayFor(event))`) — the sign-off's "See you soon." is not drawn. */
   dayOver?: boolean;
+  /** This guest said they cannot come — "See you soon." is not said to them. */
+  notComing?: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -69,7 +72,7 @@ export function SeatFrame({
       {footer ? (
         <p className="px-6 pb-2 pt-4 text-center text-xs text-ink/70">
           {/* Hidden once The Day has closed (owner 20 Dec 2026: "hide it") — the names line stays. */}
-          {dayOver ? null : (
+          {dayOver || notComing ? null : (
             <span aria-hidden className="block font-serif text-2xl italic leading-tight text-terracotta-700">
               See you soon.
             </span>

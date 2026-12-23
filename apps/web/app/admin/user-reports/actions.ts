@@ -13,7 +13,7 @@ import { deletePageCopyAfterTakedown } from '@/lib/supplier-page-notice.server';
 // Shared admin gate (require-admin.ts) — identical contract to the local
 // requireAdmin this file used to duplicate (login redirect · Forbidden throw).
 import { requireAdminAction as requireAdmin } from '@/lib/admin/require-admin';
-import { clearHomeShelf } from '@/lib/home-shelf-clear';
+import { takeDown } from '@/lib/article-take-down.server';
 // /admin/user-reports actions — moderator resolution path for the UGC report
 // queue (Apple guideline 1.2 / Google Play UGC). A report can be:
 //   · hidden     — hide the reported photo (papic_photos OR papic_guest_captures
@@ -117,53 +117,22 @@ export async function resolveReport(formData: FormData) {
     hiddenIn = await hideReportedPhoto(admin, report.event_id as string, report.target_id as string);
   }
 
-  if (action === 'hide' && report.target_type === 'chapter') {
-    /*
-      📰 2026-11-17 (Build 2, Q6 "Report takes one down"): a chapter is now also an ARTICLE at
-      /articles/{slug}, readable by anyone. Unfeaturing alone would leave a reported article standing on
-      the public feed, so the hide also takes it DOWN (`removed_at`) — it leaves the public read, the
-      feed and the article sitemap. Its author still sees it in their own chapters.
-    */
-    // Only a post still up comes down here, so its writer is told once however many reports name it.
-    const { data: downed, error: hideError } = await admin
-      .from('creator_chapters')
-      .update({
-        showcase_featured_at: null,
-        showcase_feature_rank: null,
-        removed_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      })
-      .eq('public_id', report.target_id as string)
-      .is('removed_at', null)
-      .select('user_id, title, slug, is_journal');
-    if (hideError) throw new Error(hideError.message);
-    for (const c of downed ?? []) {
-      await tellTheWriter(
-        { did: 'taken_down', kind: 'article', reason: writerReason! },
-        { userId: c.user_id as string | null, title: c.title as string | null, slug: c.slug as string | null, isJournal: Boolean(c.is_journal) },
-      );
-    }
-    // The home page remembers this for 60 s — forget it now (lib/home-shelf-clear.ts).
-    clearHomeShelf('stories');
-    // 🔎 A HIDDEN ARTICLE LEAVES GOOGLE AND AI ANSWERS TOO (owner 17 Nov): hide sets `removed_at`, so the article
-    // leaves its page, sitemap-articles.xml, Discover and llms.txt — every read filters `removed_at is null`
-    // (lib/articles.server.ts). Refresh the two crawler files now rather than at their hourly revalidate.
-    revalidatePath('/sitemap-articles.xml');
-    revalidatePath('/llms.txt');
-  }
-
-  // 📰 A reply under an article (Build 2): hide = take that reply down. It leaves the public read at once.
-  if (action === 'hide' && report.target_type === 'chapter_reply') {
-    const { data: downed, error: hideError } = await admin
-      .from('creator_chapter_replies')
-      .update({ removed_at: new Date().toISOString() })
-      .eq('reply_id', report.target_id as string)
-      .is('removed_at', null)
-      .select('user_id, creator_chapters ( title, slug )');
-    if (hideError) throw new Error(hideError.message);
-    for (const r of downed ?? []) {
-      await tellTheWriter({ did: 'taken_down', kind: 'comment', reason: writerReason! }, replyWriter(r));
-    }
+  /*
+    📰 AN ARTICLE OR A COMMENT COMES DOWN (Build 2, Q6 "Report takes one down"; owner 8 Dec 2026, always with a reason).
+    The write itself is `takeDown` (lib/article-take-down.server.ts), shared with Admin › Articles, so the two doors can
+    never do it two ways: off the public read, the shelf, the sitemap and llms.txt; the writer told once; the reason kept
+    in the Admin log.
+  */
+  if (action === 'hide' && isArticleReport) {
+    const down = await takeDown(
+      admin,
+      report.target_type === 'chapter'
+        ? { kind: 'article', publicId: report.target_id as string }
+        : { kind: 'comment', replyId: report.target_id as string },
+      writerReason!,
+      userId,
+    );
+    if (!down.ok) throw new Error(down.message);
   }
 
   /*
@@ -305,4 +274,6 @@ export async function resolveReport(formData: FormData) {
   if (updateError) throw new Error(updateError.message);
 
   revalidatePath('/admin/user-reports');
+  // The same rows, seen from Admin › Articles.
+  if (isArticleReport) revalidatePath('/admin/articles');
 }

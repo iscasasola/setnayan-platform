@@ -37,9 +37,8 @@ const PRESENT_COPY: Record<EmptySectionKind, string> = {
   // the organiser's word from `_lib/event-words.ts`, as every other room does.
 };
 
-// "for this ___" — filled from EventWords.occasion. 'celebration' for every
-// pre-existing type (the default keeps an unwired call site byte-identical);
-// 'gathering' for the funeral, where "celebration" is the defect.
+// "for this ___" — EventWords.occasion said through `watchLiveOccasion`: "event" (owner, 2026-10-04:
+// *"yes, use event everywhere"*), or the funeral's 'gathering'.
 const PAST_COPY: Record<EmptySectionKind, (occasion: string) => string> = {
   details: (o) => `No program was published for this ${o}.`,
   story: (o) => `No story was shared for this ${o}.`,
@@ -62,7 +61,7 @@ export function SectionEmptyPlate({
   /** EventWords.occasion — 'celebration' (default) or the funeral's 'gathering'. */
   occasion?: string;
 }) {
-  const copy = pastTense ? PAST_COPY[kind](occasion) : PRESENT_COPY[kind];
+  const copy = pastTense ? PAST_COPY[kind](watchLiveOccasion(occasion)) : PRESENT_COPY[kind];
   return (
     <div className="rounded-2xl border border-dashed border-ink/15 bg-cream/40 px-6 py-10 text-center">
       <p className="font-serif text-base italic text-ink/70">{copy}</p>
@@ -98,7 +97,7 @@ export function FindModeCard({
         ? 'We couldn’t find that invitation'
         : 'Have an invitation?';
   const body = pastTense
-    ? `Claim your photos from this ${occasion}.`
+    ? `Claim your photos from this ${watchLiveOccasion(occasion)}.`
     : reason
       ? 'Double-check your link, or open your personal invite again.'
       : 'Open your invite link, or scan your personal QR to see your greeting, seat, and RSVP.';

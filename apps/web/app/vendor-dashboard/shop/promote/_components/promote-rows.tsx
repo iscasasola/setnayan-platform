@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, type ReactNode } from 'react';
-import { Gift, Printer, QrCode, ScanQrCode } from 'lucide-react';
+import { Gift, Newspaper, Printer, QrCode, ScanQrCode } from 'lucide-react';
 import { routes } from '@/lib/routes';
 import { RiseScreen } from '@/app/_components/rise/rise-screen';
 import { DatesRow } from '../../../customers/_components/dates-row';
@@ -9,7 +9,7 @@ import { RowIcon } from '../../../_components/row-icon';
 
 /**
  * 📣 SHOP › PROMOTE IS THE DRAWN 3-ROW LIST (five-tab drawing `supplier_five_tabs_2026-12-01`, frame `shop-promote`):
- * My QRs · Prints · Gifts — plus QR designs, a door to the shelf that moved here from the Toolkit (19 Dec 2026). Each row raises its SHIPPED section in the one full screen (`RiseScreen`) — the same
+ * My QRs · Prints · Gifts — plus two doors: QR designs, the shelf that moved here from the Toolkit (19 Dec 2026), and Articles (23 Dec 2026). Each row raises its SHIPPED section in the one full screen (`RiseScreen`) — the same
  * `MyQrsList`, `ShopPrintsSection` and `ShopGiftsSection`, server-drawn and handed in; nothing re-coded.
  *
  * Every old way in still lands: `#my-qrs` · `#prints` · `#gifts` open their screen on arrival, and a code page's
@@ -54,6 +54,9 @@ export function PromoteRows({ qrs, prints, gifts, open: openAtFirst = null }: { 
             the shop promotes itself). The shelf — which codes show in My QRs — moved here from the Toolkit front; its
             page keeps its address. 🔒 shop/each-shop-tile-holds-one-kind.test.ts */}
         <DatesRow data="promote-qr-designs" lead={<RowIcon icon={ScanQrCode} />} title="QR designs" line="Choose which codes show in My QRs" href={routes.vendorDashboard.shop.store.shelf('qr')} />
+        {/* 📰 ARTICLES (23 Dec 2026): a shop may post there as itself, and nothing in the supplier dashboard led to it. It is
+            how a shop is read about, so it is a door here, never a tab. */}
+        <DatesRow data="promote-articles" lead={<RowIcon icon={Newspaper} />} title="Articles" line="Read, or post as your shop" href="/articles" />
       </nav>
       {cur ? (
         <RiseScreen title={cur.title} line={cur.line} onClose={close} data={`promote-${cur.key}`} kind="zoom">

@@ -1,338 +1,338 @@
 {
- "_about": "RECORDED AGAIN 2026-11-27 (lane L2, MASTER-PLAN B8 — the owner’s “the terms links wrap with a gap”: the Terms line’s two links ride one unbreakable group, each a 44 px box handing its extra height back to a 20 px line, so a wrapped line no longer stands 44 px tall and “Privacy Notice” can never stack under “Terms”; meant for every guest). Before that RECORDED AGAIN 2026-10-25 (rd/plus-ones-are-rows: the owner’s “Each plus shouldn’t come from a drop down…”, “one at a time”, “Tick only shows when there is name written. and that is required. If you are not yet sure, delete name” and “Yes, build the +1 screens as shown.” — each +1 is its own screen (its own step, “+N · Not sure yet? Leave the name empty.”), the “Filling in for” picker gone; a named +1 gets the required “They’re coming” tick (the house tick, shared with the Terms line, whose box now fills with the page’s paper instead of white); meant for every guest). Before that RECORDED AGAIN 2026-10-25 (rd/rsvp-seats-first: the owner’s approved RSVP seats-first prototype, “all as recommended” — after “Joyfully accepts” the card says the seats first (“We reserved N seats for you”, tiles You · +1 · +2, one line + ⓘ), then the You step (the name read-only with “Wrong name? Tell the couple”, then “What should we call you?” and Mobile — the contact boxes moved up from the end), then the +1 names (its line now names the seats, the count line and the summary line gone), then the tagging question, then the rest; a No keeps its contact step after the note, posted as `declined_contact_*`; meant for every guest). Before that RECORDED AGAIN 2026-10-24 (rd/held-pass-reply-identity: the card’s default question reads “Will you join us?” — the Event Hub Reply card’s own words, “event” never “celebration” — in place of “Will you celebrate with us?”; a couple’s own question is unchanged; meant for every guest whose couple typed none). Before that RECORDED AGAIN 2026-10-21 (rd/every-hub-button-works: the guest-to-host line under the card is a 44 px press, `min-h-[40px]` → `min-h-[44px]` in guest-to-host-cta.tsx — the Hub button walk; only the three “a host pitch” cases move, same byte length; meant for every guest). Before that RECORDED AGAIN 2026-10-13 (rd/hub-leftovers item 2 again, batch-4 walk: the terms line is a wrapping flex row whose links are 44px boxes of their own — no two press zones overlap when “Privacy Notice” wraps; meant for every guest). Before that RECORDED AGAIN 2026-10-13 (rd/hub-leftovers item 2: the terms line’s two links are positioned above the sentence text and “Privacy Notice” does not break — meant for every guest). Before that RECORDED AGAIN 2026-10-13 (rd/hub-leftovers item 1: every later step’s question — tagging, plus-ones, meal, dietary, song, note, contact — wears step 1’s 32 px question line, one-at-a-time cards only; meant for every guest). Before that RECORDED AGAIN 2026-10-13 (release batch 3 joining main: #6488 guest-leftovers-2 — the Terms line one shared piece and faint ink /45–/60 → /70, meant for every guest — together with main’s rd/reply-steps-one-look below; both sides had re-recorded, the join is recorded once). Before that 2026-10-13 (rd/reply-steps-one-look: the tagging question’s answers wear the card’s own answer — the style’s one class, the Look › Buttons hook and, on the reply card, the couple’s Yes / No look — meant for every guest asked it; only the three “the tagging question asked” cases move). Before that 2026-10-12 (rd/release-leftovers: the terms line’s two links pressable at 44px, its “Required” readable at 4.5:1 — meant for every guest). First recorded 2026-10-10 from RsvpWidget AS IT STOOD at origin/main 64746f064, BEFORE the reply card’s lines were drawn from a list (the RSVP stage’s ＋, drag and Group). Each case is the sha-256 and the byte length of the whole card’s HTML (react-dom/server renderToStaticMarkup); `inFull` keeps the reply’s own fieldset of two cases so a person can read it. `widgetSha256` is rsvp-widget.tsx at recording — compare with `git show 64746f064:\"apps/web/app/[slug]/_components/rsvp-widget.tsx\" | shasum -a 256`. Held by the-reply-card-is-todays-page.test.ts. Record again ONLY when the card is meant to change for every guest.",
- "widgetSha256": "78c6537cd302f158b4d0aadad69f9569f1681374458edf550a170bb030e5cf89",
+ "_about": "RECORDED AGAIN 2026-12-24 (guest walk at 360 px: the words under a seat take two lines — four seats cut “not named yet” to “not na…”; one class on one span of rsvp-seats.tsx, `truncate` → `line-clamp-2 break-words`; meant for every guest). Before that RECORDED AGAIN 2026-11-27 (lane L2, MASTER-PLAN B8 — the owner’s “the terms links wrap with a gap”: the Terms line’s two links ride one unbreakable group, each a 44 px box handing its extra height back to a 20 px line, so a wrapped line no longer stands 44 px tall and “Privacy Notice” can never stack under “Terms”; meant for every guest). Before that RECORDED AGAIN 2026-10-25 (rd/plus-ones-are-rows: the owner’s “Each plus shouldn’t come from a drop down…”, “one at a time”, “Tick only shows when there is name written. and that is required. If you are not yet sure, delete name” and “Yes, build the +1 screens as shown.” — each +1 is its own screen (its own step, “+N · Not sure yet? Leave the name empty.”), the “Filling in for” picker gone; a named +1 gets the required “They’re coming” tick (the house tick, shared with the Terms line, whose box now fills with the page’s paper instead of white); meant for every guest). Before that RECORDED AGAIN 2026-10-25 (rd/rsvp-seats-first: the owner’s approved RSVP seats-first prototype, “all as recommended” — after “Joyfully accepts” the card says the seats first (“We reserved N seats for you”, tiles You · +1 · +2, one line + ⓘ), then the You step (the name read-only with “Wrong name? Tell the couple”, then “What should we call you?” and Mobile — the contact boxes moved up from the end), then the +1 names (its line now names the seats, the count line and the summary line gone), then the tagging question, then the rest; a No keeps its contact step after the note, posted as `declined_contact_*`; meant for every guest). Before that RECORDED AGAIN 2026-10-24 (rd/held-pass-reply-identity: the card’s default question reads “Will you join us?” — the Event Hub Reply card’s own words, “event” never “celebration” — in place of “Will you celebrate with us?”; a couple’s own question is unchanged; meant for every guest whose couple typed none). Before that RECORDED AGAIN 2026-10-21 (rd/every-hub-button-works: the guest-to-host line under the card is a 44 px press, `min-h-[40px]` → `min-h-[44px]` in guest-to-host-cta.tsx — the Hub button walk; only the three “a host pitch” cases move, same byte length; meant for every guest). Before that RECORDED AGAIN 2026-10-13 (rd/hub-leftovers item 2 again, batch-4 walk: the terms line is a wrapping flex row whose links are 44px boxes of their own — no two press zones overlap when “Privacy Notice” wraps; meant for every guest). Before that RECORDED AGAIN 2026-10-13 (rd/hub-leftovers item 2: the terms line’s two links are positioned above the sentence text and “Privacy Notice” does not break — meant for every guest). Before that RECORDED AGAIN 2026-10-13 (rd/hub-leftovers item 1: every later step’s question — tagging, plus-ones, meal, dietary, song, note, contact — wears step 1’s 32 px question line, one-at-a-time cards only; meant for every guest). Before that RECORDED AGAIN 2026-10-13 (release batch 3 joining main: #6488 guest-leftovers-2 — the Terms line one shared piece and faint ink /45–/60 → /70, meant for every guest — together with main’s rd/reply-steps-one-look below; both sides had re-recorded, the join is recorded once). Before that 2026-10-13 (rd/reply-steps-one-look: the tagging question’s answers wear the card’s own answer — the style’s one class, the Look › Buttons hook and, on the reply card, the couple’s Yes / No look — meant for every guest asked it; only the three “the tagging question asked” cases move). Before that 2026-10-12 (rd/release-leftovers: the terms line’s two links pressable at 44px, its “Required” readable at 4.5:1 — meant for every guest). First recorded 2026-10-10 from RsvpWidget AS IT STOOD at origin/main 64746f064, BEFORE the reply card’s lines were drawn from a list (the RSVP stage’s ＋, drag and Group). Each case is the sha-256 and the byte length of the whole card’s HTML (react-dom/server renderToStaticMarkup); `inFull` keeps the reply’s own fieldset of two cases so a person can read it. `widgetSha256` is rsvp-widget.tsx at recording — compare with `git show 64746f064:\"apps/web/app/[slug]/_components/rsvp-widget.tsx\" | shasum -a 256`. Held by the-reply-card-is-todays-page.test.ts. Record again ONLY when the card is meant to change for every guest.",
+ "widgetSha256": "07fbc80f58b2e94465056ac668aff43931472efb92187b449cd0b3eb794477e5",
  "cases": {
   "reply-card · celebratory · the Event Hub sheet · one page · a guest": {
-   "sha256": "33c6010052e4cfe07e8915adca176f9bb60a97cbd151768c935607f395b4f98e",
-   "bytes": 17542
+   "sha256": "13f6c669bd23459bc8962db1d152edf7fae02f6c6b4059c8ca04366f3c5a6333",
+   "bytes": 17562
   },
   "reply-card · celebratory · the Event Hub sheet · one page · the Maker’s sample": {
-   "sha256": "b861c1fc1446f8b5899a1b1a69c8835aaec6ec02c132023afd8827e2699ad959",
-   "bytes": 16543
+   "sha256": "baffb7faa4519228501a026111a52310ce1a578317cdb79bf4b5299c9e9f51b4",
+   "bytes": 16563
   },
   "reply-card · celebratory · the Event Hub sheet · one at a time · a guest": {
-   "sha256": "0e8a7a4726d5a78b1a57c894124bff8b99e9b8f754268b9372613e2a4ffccb4e",
-   "bytes": 18876
+   "sha256": "8ae6c295a1d853b3439521d82e830ec585ad90727b8cc22614246d1f2fa6d90b",
+   "bytes": 18896
   },
   "reply-card · celebratory · the Event Hub sheet · one at a time · the Maker’s sample": {
-   "sha256": "ab400dd6bfb5899d935a27548847f5cfe87168ed3102c064186e3df0d367b1ab",
-   "bytes": 17828
+   "sha256": "ca26ddd1b5acacec4a1c25c31c9855e4402812b18663f6694d10f44092890263",
+   "bytes": 17848
   },
   "reply-card · celebratory · the Reply door · one page · a guest": {
-   "sha256": "15d3ccdf914bd141ab2d128a0b42dfb0ba11473cab272a69b40f3899e26e5ab6",
-   "bytes": 16976
+   "sha256": "bd72747b0a0153ba67f251bdc715198fad0bd69df367b9d21bf75512ed2fcee4",
+   "bytes": 16996
   },
   "reply-card · celebratory · the Reply door · one page · the Maker’s sample": {
-   "sha256": "1445b871993e5c4b31abd6487ab126ea74974d773456fa2a7c09aa7b4ab56535",
-   "bytes": 15977
+   "sha256": "3ad3c6561310245c2c71b00282db78190892f267e64646401e4e9cfbf82e5edd",
+   "bytes": 15997
   },
   "reply-card · celebratory · the Reply door · one at a time · a guest": {
-   "sha256": "c0691ad8f503a875053ba0daa58f72c291c1dd5aeb1e8fc7bacc3e4675866bf5",
-   "bytes": 18289
+   "sha256": "5030c7364bca701748fa4ad5d36020e5d7c2f1ffbe23d94970b7a8a02d00faae",
+   "bytes": 18309
   },
   "reply-card · celebratory · the Reply door · one at a time · the Maker’s sample": {
-   "sha256": "a7078ad9ffa0174adb6d51f723faee7212b1672426876752abd845f3ec424869",
-   "bytes": 17241
+   "sha256": "dd2bd8fff9c0914bccc37bd2f39adb37eb4f1d15015738dd1156da896650cbb4",
+   "bytes": 17261
   },
   "reply-card · solemn · the Event Hub sheet · one page · a guest": {
-   "sha256": "bf80d2016981f7c9a08611884b91683c3b8f9e51e84928818215c93df2e0aaf9",
-   "bytes": 17539
+   "sha256": "aa5fe867e930b545d5948f7bbb3f709fca6ffa792b27ff9bdb5a1cc33f5a9bd2",
+   "bytes": 17559
   },
   "reply-card · solemn · the Event Hub sheet · one page · the Maker’s sample": {
-   "sha256": "489960c1462744d9abf5c51a64dba84eaedeb07f95e41d50b58bd879392b73bb",
-   "bytes": 16540
+   "sha256": "ae0b4d877a7151cfc41df562f073c6f15831c3c190e7eee3e26eb7ef31716f84",
+   "bytes": 16560
   },
   "reply-card · solemn · the Event Hub sheet · one at a time · a guest": {
-   "sha256": "6f16721e7bb76bbd3614405f0b589d40fbf627552b5baa670d19d1a05ca249ab",
-   "bytes": 18873
+   "sha256": "2db18efa7f1a7922b732e74b5018c2ff94843ebce747231bc580503e8b284d1f",
+   "bytes": 18893
   },
   "reply-card · solemn · the Event Hub sheet · one at a time · the Maker’s sample": {
-   "sha256": "aa98068651db707068b2763a298db9dbb386efa29ced5628a6ac7b48c62653cc",
-   "bytes": 17825
+   "sha256": "f6f82644c5f663beda3ace576988dda3b46004b9655d971e9e42e4fd7e582a6d",
+   "bytes": 17845
   },
   "reply-card · solemn · the Reply door · one page · a guest": {
-   "sha256": "bd8a34065e75745cb8fdcf5c48173ec539281508c2ff37b11bcae0abd30b5ca4",
-   "bytes": 16973
+   "sha256": "3ff17317dbeca770e56329670dc0eec80c0a648231a5bfae2825fbbf9d6f4d11",
+   "bytes": 16993
   },
   "reply-card · solemn · the Reply door · one page · the Maker’s sample": {
-   "sha256": "c55fcd8dc92b1ba4d19733de8a71869057143752d790532bb63ae1e610b3676e",
-   "bytes": 15974
+   "sha256": "005ae7ef5945fee79cf3fc05f442baccfa052da73fb2e0a1e1fb87676d5d26a7",
+   "bytes": 15994
   },
   "reply-card · solemn · the Reply door · one at a time · a guest": {
-   "sha256": "02646b6f2e08e98e81bc615df268a3cde91a6da466c8be2ee7b65aeabb5f4523",
-   "bytes": 18286
+   "sha256": "1471e00b5604708d0a9450021fd523f87df1377a699da1774aae6b19a77db709",
+   "bytes": 18306
   },
   "reply-card · solemn · the Reply door · one at a time · the Maker’s sample": {
-   "sha256": "aebff43e9b14b04dd5bac8f5a24e337f79d7255c991d6a5f7074da8d0f4b0335",
-   "bytes": 17238
+   "sha256": "3d7b4d58972299dc4cf7c7f6e998d20f9b5ff402cfa0b0b7cb60509819bf8f44",
+   "bytes": 17258
   },
   "question · celebratory · the Event Hub sheet · one page · a guest": {
-   "sha256": "57707357bc1cd29c67a914017ba6dd42f02f9007de3cf4e77974ab8e3a60b99a",
-   "bytes": 17009
+   "sha256": "51856d6d021221ff2f755c8054225ed23b09481d86ab70afee38d5ec31016b3d",
+   "bytes": 17029
   },
   "question · celebratory · the Event Hub sheet · one page · the Maker’s sample": {
-   "sha256": "da00ce65607b145eba0c65fe90f9bc8ae537e37115d3730617fa3af35148081c",
-   "bytes": 16010
+   "sha256": "f1cde65ffb79fb3e647b8e18ba4f6f729c3bc6062623559a88c2027cdd3dc159",
+   "bytes": 16030
   },
   "question · celebratory · the Event Hub sheet · one at a time · a guest": {
-   "sha256": "43eb4ad11880efd426dc240a5fd7177f7c5598d10e1ce1c69176bac0659da6c2",
-   "bytes": 18322
+   "sha256": "0778773e5aa5ecb840d9c90126b80559b35188517ed2af533114e8c1bcbc8ddd",
+   "bytes": 18342
   },
   "question · celebratory · the Event Hub sheet · one at a time · the Maker’s sample": {
-   "sha256": "416ab6bbe602027fe79c5dab68164ac2805bb1a24276deccea8a7e537a7821ef",
-   "bytes": 17274
+   "sha256": "922c811ad9dfea3dd87f85f2f85fbf221c8604c6609bddd694f4ffccc8a46d76",
+   "bytes": 17294
   },
   "question · celebratory · the Reply door · one page · a guest": {
-   "sha256": "67f995a116df2ed23b6c18b4c4b5447f6cd9667a51fa783475100632d64e8f2d",
-   "bytes": 16525
+   "sha256": "d22bdd7cfc437be4e94fc947d78d4587ad17276fcd4b1efd787368705817540c",
+   "bytes": 16545
   },
   "question · celebratory · the Reply door · one page · the Maker’s sample": {
-   "sha256": "ce4bedec1bff7b7a61f1fe200cc93b45cddd24c7b2965ad20afbc7f9e3d1b52c",
-   "bytes": 15526
+   "sha256": "a080f66eafe21169f3b173d01bfe40ba92539d05f79352c6520166cd953016f7",
+   "bytes": 15546
   },
   "question · celebratory · the Reply door · one at a time · a guest": {
-   "sha256": "7d81de46be2592f01e121c55dd4ce0d8479e2bacdefe8c2c2a88e5809248e0a6",
-   "bytes": 17838
+   "sha256": "2211501edd00042307a41c20c331a8efd5a0df3a4b37e6813e6540c7055b0278",
+   "bytes": 17858
   },
   "question · celebratory · the Reply door · one at a time · the Maker’s sample": {
-   "sha256": "afc522319b8a2029a651b8767002378eefdd4bee58481e3ceca54e6a18e2a8ec",
-   "bytes": 16790
+   "sha256": "e6e89ad477e86e85cc830931cefcea2d6e580e6fff222203921d7be80e929aaa",
+   "bytes": 16810
   },
   "question · solemn · the Event Hub sheet · one page · a guest": {
-   "sha256": "532383722318aa7e5e2aa4e35c0b773dc09fcac199108cc677cf29095582dc40",
-   "bytes": 17004
+   "sha256": "23711e2ddad51934c416d693521df14c5a08e9c5b1f42c522e56cc9b668e7b3f",
+   "bytes": 17024
   },
   "question · solemn · the Event Hub sheet · one page · the Maker’s sample": {
-   "sha256": "a400fca752954aae97807610d28a79ad612206481c472eaf914d1ad6774a5586",
-   "bytes": 16005
+   "sha256": "08a71974386a98c51b5c66b123f09003ae10e042dfcdf294a07ab4ad973636b2",
+   "bytes": 16025
   },
   "question · solemn · the Event Hub sheet · one at a time · a guest": {
-   "sha256": "9efd1609a3218792d9f956534d2ebc96bf6ee5bc4016f6fddc6da74df1e00b93",
-   "bytes": 18317
+   "sha256": "0d62f3059711ef94f87b2d973f173219a136726b96b1ede74701b27fc140f697",
+   "bytes": 18337
   },
   "question · solemn · the Event Hub sheet · one at a time · the Maker’s sample": {
-   "sha256": "c9ea002b3a9db3af011f4d19e09d80f67c66109f458cb30cc5c70f237209ec67",
-   "bytes": 17269
+   "sha256": "2ce9655ade912f9d092de5d78b080635e829d48dceab8ceaa457468f710bd007",
+   "bytes": 17289
   },
   "question · solemn · the Reply door · one page · a guest": {
-   "sha256": "5dd5e308d3406f6cb4fbf3b8496d3ffacf709db15db7c0d976af7618e1582d48",
-   "bytes": 16518
+   "sha256": "910b3ff15d3fc4039de96034a6da86cc3c111233e57f2a88d784ec95da24d3b6",
+   "bytes": 16538
   },
   "question · solemn · the Reply door · one page · the Maker’s sample": {
-   "sha256": "3ee36cdd4286ada9471565e26d463ea4f8e82eeba479fffe8e33aff9c7147e48",
-   "bytes": 15519
+   "sha256": "53f7bfee9cf43c337d723aa56c607893cc5e7b676feb156e24ee56623e34b00e",
+   "bytes": 15539
   },
   "question · solemn · the Reply door · one at a time · a guest": {
-   "sha256": "0493fbc07e8595a920bce4a9c1417d419b265db7c6818baff1962e88d58161f1",
-   "bytes": 17831
+   "sha256": "e9daa065b3a9d5c399e7d3c632386a3fcd168b57574d9f548b079626a1352f5f",
+   "bytes": 17851
   },
   "question · solemn · the Reply door · one at a time · the Maker’s sample": {
-   "sha256": "b4e81ebb586bf52f06ccdccae09e0c7a31cc0899e1ce196b310da01794249d30",
-   "bytes": 16783
+   "sha256": "e5aaa6f8131a0585a9b6296a64eea0c67a6079e7dce90bddc2eebbc720faaef1",
+   "bytes": 16803
   },
   "ticket · celebratory · the Event Hub sheet · one page · a guest": {
-   "sha256": "ed22491b80975e95d7bc52a6cd8b0092326a62591b8cde7068f7c3da9f2d79d7",
-   "bytes": 17715
+   "sha256": "884befd666dd5cce17dbccb0895e05c2b9a44e0c93412ac0251bab0ccf06be72",
+   "bytes": 17735
   },
   "ticket · celebratory · the Event Hub sheet · one page · the Maker’s sample": {
-   "sha256": "365e5b1fd9525a5f9ac4248a3a4e11baca1c51ab35a300b386b5778a1a8fcc27",
-   "bytes": 16716
+   "sha256": "dc2ee6fb7b0af50f61a543b478df8a6719ee903df097d7c58d2045f3ae194a19",
+   "bytes": 16736
   },
   "ticket · celebratory · the Event Hub sheet · one at a time · a guest": {
-   "sha256": "d5dcc6efb4b41a4d7e32a36637a83996e2db73ad3f232b2d5907a3cda86c7af5",
-   "bytes": 19028
+   "sha256": "2d00191870f8694b55ea4d2540ded66d6772b4515dea9a87ae9255338df432fe",
+   "bytes": 19048
   },
   "ticket · celebratory · the Event Hub sheet · one at a time · the Maker’s sample": {
-   "sha256": "e6a692161a004dadc6716702fe2bbb0171f9dd8dd66baa50a321bc9c17b9c2a7",
-   "bytes": 17980
+   "sha256": "305f8910c1984727646ae09722d0d2042e8a541148b5a51b57f9c040526a2679",
+   "bytes": 18000
   },
   "ticket · celebratory · the Reply door · one page · a guest": {
-   "sha256": "47f3b9c4c5ecef124f04fd9ba0e65865ee73775a133288ff25a5fb198e184f2c",
-   "bytes": 16849
+   "sha256": "93ae54a9ad342ebfa066dea5b1822666525190557906e0c725aacadd42c44f8e",
+   "bytes": 16869
   },
   "ticket · celebratory · the Reply door · one page · the Maker’s sample": {
-   "sha256": "7274caded749000b7740e1378304f07b66c32ca7ff2abfdb9f86e8142336cb64",
-   "bytes": 15850
+   "sha256": "9791fbc8c7b6e2d77495f3c76803e30dcaced9b465a767bd1fbe995a36bef75b",
+   "bytes": 15870
   },
   "ticket · celebratory · the Reply door · one at a time · a guest": {
-   "sha256": "17c9c29464c9b4aeb7a9fbd321c9e4f5196f059f912d963491884c8db4684d51",
-   "bytes": 18162
+   "sha256": "5f19b665519dba1703947f1a3274e7227ba9f272d078896bb05d94fdfbf216db",
+   "bytes": 18182
   },
   "ticket · celebratory · the Reply door · one at a time · the Maker’s sample": {
-   "sha256": "f2169fd38888a04ae1b9a6ea54a6d999a2859512dd43bb26ea51ad75c8356d87",
-   "bytes": 17114
+   "sha256": "071b4a173ae127b009ebdb20a1d1da2079499a8f9007dcc529c20cd6250203a6",
+   "bytes": 17134
   },
   "ticket · solemn · the Event Hub sheet · one page · a guest": {
-   "sha256": "678c4251358fda7ab9c6b3fc80ca950baffab773afaeb7f79f84222b6e69437e",
-   "bytes": 17706
+   "sha256": "4cb238eb75596da0aa2c61c700a27032cbc7f2ac20572cb66dd3824114babe3b",
+   "bytes": 17726
   },
   "ticket · solemn · the Event Hub sheet · one page · the Maker’s sample": {
-   "sha256": "c244cda2e34560856cfde1138535cd4df3b2befc94f76b9881e3dbe404b8718b",
-   "bytes": 16707
+   "sha256": "5201b28a8b6cf7bf15135233c1e687abb58b41766637cf0a100efda891ff374b",
+   "bytes": 16727
   },
   "ticket · solemn · the Event Hub sheet · one at a time · a guest": {
-   "sha256": "57dd80a55adf57f3744a9b5837058e806ff66005b304da76122f3cbf3142b334",
-   "bytes": 19019
+   "sha256": "2bc84b0b05b9e2d96f53a9b6928201f2164d35f40830df69ece5aaeae1b63024",
+   "bytes": 19039
   },
   "ticket · solemn · the Event Hub sheet · one at a time · the Maker’s sample": {
-   "sha256": "ab98e6e8cc277699f68be0b3e32fc4630ce3b721861a96a5cdb88258a22b3c58",
-   "bytes": 17971
+   "sha256": "8618d4db12d1f909ddb31ff37d9a159c2449bc60ffab6c9e81612db54a428c1b",
+   "bytes": 17991
   },
   "ticket · solemn · the Reply door · one page · a guest": {
-   "sha256": "6093567376b94a17115de2778d3e2454b6cc369f5fcba3ebf5e2e72a7ed307a3",
-   "bytes": 16840
+   "sha256": "3ca65b1e790fc53857e52cbb83173188354847433afd233d14f76582dc481e83",
+   "bytes": 16860
   },
   "ticket · solemn · the Reply door · one page · the Maker’s sample": {
-   "sha256": "c56b318351406bb10e400e0e996f463be768892fc44d6b98dc5b296fd9ccfb3b",
-   "bytes": 15841
+   "sha256": "70cd3d47e1f7954ab793b64556f9b16fe133510b6a7048fce8a28b5a0f85b7d3",
+   "bytes": 15861
   },
   "ticket · solemn · the Reply door · one at a time · a guest": {
-   "sha256": "8aa6757515a062aeb3f521519d5c0dfb6b154dfd1b3db5d5b6245a1194f5a6e2",
-   "bytes": 18153
+   "sha256": "40580d9266383e6e3a48ab702a09d945afe360439b730327b560ec3094a3df87",
+   "bytes": 18173
   },
   "ticket · solemn · the Reply door · one at a time · the Maker’s sample": {
-   "sha256": "8815c7eb65385c05a1b5b928ae63793466645061f3eb96938fccfe633fd62033",
-   "bytes": 17105
+   "sha256": "236a1a2c4d184de5aa80c2a3843b90130e402f249b2623341e5e8ff3ca31e117",
+   "bytes": 17125
   },
   "reply-card · already attending": {
-   "sha256": "deb9588682ce181536a132aba6e481564448c1933e1dc90f23d39181c0d0335a",
-   "bytes": 17195
+   "sha256": "51a1e565074b5795e14c22149de60d22f27d51f63dce8c3cfe685702ed5090d8",
+   "bytes": 17215
   },
   "reply-card · already declined": {
-   "sha256": "ab6065e3ca57ed8c35ceaf5ba8a134a05cb0084b754a55236898a9cb407bd40b",
-   "bytes": 16987
+   "sha256": "7967ed6d29e4cbef14d6895e3a6efc81b0dc798f0bdfe7d131afd9f7203e13fd",
+   "bytes": 17007
   },
   "reply-card · already maybe": {
-   "sha256": "15d3ccdf914bd141ab2d128a0b42dfb0ba11473cab272a69b40f3899e26e5ab6",
-   "bytes": 16976
+   "sha256": "bd72747b0a0153ba67f251bdc715198fad0bd69df367b9d21bf75512ed2fcee4",
+   "bytes": 16996
   },
   "reply-card · the guest list is closed, attending": {
-   "sha256": "906d8acca25e8c328603cc0360dd3f5272f8f7237a12725e6e74dd4575a46da3",
-   "bytes": 9296
+   "sha256": "d4bfe8ea1a9b6bccaa5dc1dd08b7a5a02b456787a2307bc2dddaa085e5cc6d4d",
+   "bytes": 9316
   },
   "reply-card · the guest list is closed, declined": {
    "sha256": "a477f60af5a2b9df1b939421fff834057514a14f63713def2884244dc8d0f01d",
    "bytes": 4387
   },
   "reply-card · the couple’s own words": {
-   "sha256": "0e4b12973ad8ec74cf64398f3118db851ca9cfb006fa70163fe9839d8e177ded",
-   "bytes": 16982
+   "sha256": "f7d4bb30fc56ea7f674e957391ab4c5a53e8bfc502d72ddfb52e49982238a11b",
+   "bytes": 17002
   },
   "reply-card · the couple’s own words, one at a time": {
-   "sha256": "48b716eb23bd828e93baeb48972c1410a2361a324eb49f931293c773b3e2ca88",
-   "bytes": 18295
+   "sha256": "5076d95c679199e7f3d6c0c479e5cd1274fd3adc392435e262baf92a7b58a087",
+   "bytes": 18315
   },
   "reply-card · the couple’s own words, the Maker’s sample": {
-   "sha256": "2c81742cd94bfa31e16203f3880654b25acb4fe9460b065fd914147ac258544d",
-   "bytes": 17247
+   "sha256": "0e718ec374bfa535f39060fb532cb6acb8bc5346b5b58ed227c0a54c9a3a51c1",
+   "bytes": 17267
   },
   "reply-card · every question switched off": {
-   "sha256": "58ffb24f34c3c8ad71bf3157060ac057f4fc85d4f28887403f65e9fb27176ff5",
-   "bytes": 10002
+   "sha256": "e232c741685f352b7ebd36fbbc719bc0464ad6fb1b148ddc1e2db5bb25afd5bd",
+   "bytes": 10022
   },
   "reply-card · the tagging question asked": {
-   "sha256": "2bf168fa0c21b6ea3ab7c01c9b5eadef56264ed85e69ab14c8e1ac7174aca8a3",
-   "bytes": 18127
+   "sha256": "fafcd44bbdccb06544d478b46cdab2105d3ae6e9c9a4df01f3091f5b4253944f",
+   "bytes": 18147
   },
   "reply-card · a flash, a host pitch, no terms": {
-   "sha256": "bdd9140236cd3fda782f871e8c9ff9f26e9ea84ffc2bfe799d23cf5cb2eba981",
-   "bytes": 16417
+   "sha256": "eb4e49fa9c05b682ec5bac860bf59752d8f846ab0fa49e2025dad0473d640e19",
+   "bytes": 16437
   },
   "question · already attending": {
-   "sha256": "6a49344722f690464434061fa838b52c293665c943bc1564ee73f400a887dc76",
-   "bytes": 16744
+   "sha256": "1dd7b87c7d5c28e3b7f1cbc5a75058daf64bab3aecd240481db3c908d1f3d749",
+   "bytes": 16764
   },
   "question · already declined": {
-   "sha256": "b09316d6ef48e07b5eb358ac17fa86932e74b6999f9adb00d7e7d5e7046da7d9",
-   "bytes": 16536
+   "sha256": "3a9246df685768c4aecda08db5ad98626a22d794fe4bd0ed457d907c8fd5c0e1",
+   "bytes": 16556
   },
   "question · already maybe": {
-   "sha256": "67f995a116df2ed23b6c18b4c4b5447f6cd9667a51fa783475100632d64e8f2d",
-   "bytes": 16525
+   "sha256": "d22bdd7cfc437be4e94fc947d78d4587ad17276fcd4b1efd787368705817540c",
+   "bytes": 16545
   },
   "question · the guest list is closed, attending": {
-   "sha256": "906d8acca25e8c328603cc0360dd3f5272f8f7237a12725e6e74dd4575a46da3",
-   "bytes": 9296
+   "sha256": "d4bfe8ea1a9b6bccaa5dc1dd08b7a5a02b456787a2307bc2dddaa085e5cc6d4d",
+   "bytes": 9316
   },
   "question · the guest list is closed, declined": {
    "sha256": "66c5772db511c7c050a604b031816bf5dec7cd237fc60488b070f17b362fbe49",
    "bytes": 4330
   },
   "question · the couple’s own words": {
-   "sha256": "c5afdaaf07d7c7d9292bd8713e378b7e2b1efcd2358c31751a854b9768dfe8ad",
-   "bytes": 16516
+   "sha256": "3341d06fc36c7c1d1d5bdea4d8ea5570d4f7f1cbdb627565085ff4e2ef5e7b44",
+   "bytes": 16536
   },
   "question · the couple’s own words, one at a time": {
-   "sha256": "c882f01e11370e214361704e2d03cb6feb36f6b338de8ff41970f4210989b2d2",
-   "bytes": 17829
+   "sha256": "79ecf1e3d6d3e519f8e94ccd8f13e9e20bb39c1c9b2634e57f5cfcd942befa84",
+   "bytes": 17849
   },
   "question · the couple’s own words, the Maker’s sample": {
-   "sha256": "c7e179b176a2265ca0846d34f6bcce60e01f5fd7c22592223ae8d7b10b1ef2f2",
-   "bytes": 16781
+   "sha256": "88590c6e2fef28d9f10e56534e3c5b075e1a95a72923190f0c720a036eb00cab",
+   "bytes": 16801
   },
   "question · every question switched off": {
-   "sha256": "1b9cf6e219137c055e6db9da106a35deecab8b8230e475b9c38ec35ec63eeef8",
-   "bytes": 9551
+   "sha256": "4abec0dc97efeb88209a8492c703e6123dc0f87a5a90afc254c7680be0797682",
+   "bytes": 9571
   },
   "question · the tagging question asked": {
-   "sha256": "8c6dd9dda60d6f277417e66c512668b9ce75772a92a2ae5e406d03bced336834",
-   "bytes": 17613
+   "sha256": "e06527d851b20cae71a36f14de66ac92465996e59bbb26fb2d48539e09709a04",
+   "bytes": 17633
   },
   "question · a flash, a host pitch, no terms": {
-   "sha256": "5afbd4f5e858e45a7c957b97d47bced936b89fa09e4194c08741ed13c55d3cd9",
-   "bytes": 15884
+   "sha256": "ed3d4a637c4190ab081a425c2a541424ce5b4687b8fba34e59a790ce2325e2ae",
+   "bytes": 15904
   },
   "ticket · already attending": {
-   "sha256": "2d85477054325bd3cee175f448a2f748467a86f5807c976fac6701d67ab8f45c",
-   "bytes": 17068
+   "sha256": "44310f9237c6976e31cddabdca5ecf5586bc0f616816c5fe46526dd15aa708b9",
+   "bytes": 17088
   },
   "ticket · already declined": {
-   "sha256": "b1f9b66bc88246b128061aa80681c8486b5d4c6c7335a52ad8a807c638f43b8d",
-   "bytes": 16860
+   "sha256": "eccb37ea621afad64112041c7e7e36573aad701e78a77695cf602027a651aa76",
+   "bytes": 16880
   },
   "ticket · already maybe": {
-   "sha256": "47f3b9c4c5ecef124f04fd9ba0e65865ee73775a133288ff25a5fb198e184f2c",
-   "bytes": 16849
+   "sha256": "93ae54a9ad342ebfa066dea5b1822666525190557906e0c725aacadd42c44f8e",
+   "bytes": 16869
   },
   "ticket · the guest list is closed, attending": {
-   "sha256": "906d8acca25e8c328603cc0360dd3f5272f8f7237a12725e6e74dd4575a46da3",
-   "bytes": 9296
+   "sha256": "d4bfe8ea1a9b6bccaa5dc1dd08b7a5a02b456787a2307bc2dddaa085e5cc6d4d",
+   "bytes": 9316
   },
   "ticket · the guest list is closed, declined": {
    "sha256": "58330fa4963ec9e3e9910c1605b7afd6f879efd5b9a38156eb609e97e0025281",
    "bytes": 4687
   },
   "ticket · the couple’s own words": {
-   "sha256": "dcec0278eb610f0ab17927663882097365554890b9280fb509ab63c6f00eb38a",
-   "bytes": 16840
+   "sha256": "7c0f5cb90afd3c428ed0d2d94695589d700758e4ee6272b9b9d78f6240aa9bcd",
+   "bytes": 16860
   },
   "ticket · the couple’s own words, one at a time": {
-   "sha256": "b6c08218f1bdf049d49a460df80f2fdaa182e28632a21a61563610d577fe546c",
-   "bytes": 18153
+   "sha256": "a2fa0067b4bd90116cb1611c75477453240791ed91cd92e3d8bf374304332fb1",
+   "bytes": 18173
   },
   "ticket · the couple’s own words, the Maker’s sample": {
-   "sha256": "2541b34e6b03b309c1803165bb615dbecf8fd42f1d45c30905b9669eed8bd242",
-   "bytes": 17105
+   "sha256": "8231ee352ee83647a67bcc70ea7d8775408814dea9ab7bd6f6efa0a037e3ec74",
+   "bytes": 17125
   },
   "ticket · every question switched off": {
-   "sha256": "04fabaeef0ad5f61027824c80f09e588a0fdd9b8f46c18507740f38f27726f69",
-   "bytes": 9875
+   "sha256": "13a3a7494aeaaac5c38732ca868b04def25d89f2ba59bbada0d8a306aa16ae2f",
+   "bytes": 9895
   },
   "ticket · the tagging question asked": {
-   "sha256": "1e6aded54dcdedafb9b2819636018a48853cc03d1440529de83bd0a02c5a1e5d",
-   "bytes": 18234
+   "sha256": "ce1b55218d1baab6c22b77298bfd40942cbd9f8ac2f37254cc3af8dba685ce3d",
+   "bytes": 18254
   },
   "ticket · a flash, a host pitch, no terms": {
-   "sha256": "904b63e6994d52ca85cf48a3ab03b8ffaabe5a33929e70d25bd7390a13159298",
-   "bytes": 16590
+   "sha256": "db61e49e83bb6730ef4522e3822a1b32f8ffb486a0b6339038e0e16cc46d54f8",
+   "bytes": 16610
   },
   "the key gate · only the meal is missing": {
    "sha256": "4f6910b6593c2536f5b44e997f41ad3f5b5c0aba45de2505c8e5749b17976a03",
    "bytes": 4408
   },
   "the key gate · the answer is missing": {
-   "sha256": "15d3ccdf914bd141ab2d128a0b42dfb0ba11473cab272a69b40f3899e26e5ab6",
-   "bytes": 16976
+   "sha256": "bd72747b0a0153ba67f251bdc715198fad0bd69df367b9d21bf75512ed2fcee4",
+   "bytes": 16996
   }
  },
  "inFull": {

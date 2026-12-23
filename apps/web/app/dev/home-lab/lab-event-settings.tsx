@@ -9,6 +9,8 @@ import { ACCESS_LAB_ROWS } from '@/app/dev/details-lab/access-grant-lab';
 import { ownAccessOf } from '@/lib/people-with-access';
 import { COORDINATOR_AREAS } from '@/lib/delegate-areas';
 import { LIMITED_AREAS } from '@/lib/coordinator-access-level';
+import { parentsOffered, peopleLabels, yourEventDateDisplay, yourEventDateLabel } from '@/lib/details-your-event';
+import type { LabTypedEvent } from './lab-event-type';
 
 /**
  * 🧪 THE HOME LAB'S EVENT SETTINGS (`/dev/home-lab`) — the SAME rows the ⚙ draws (`EventSettingsRows`), on a fixture
@@ -17,10 +19,10 @@ import { LIMITED_AREAS } from '@/lib/coordinator-access-level';
  * editors' own saves still go to their real doors, which refuse the lab's made-up event — the lab shows the sheet, its
  * rows and their editors, not a save.
  */
-export function labEventSettingsRows(eventId: string, asked = false) {
+export function labEventSettingsRows(eventId: string, asked = false, typed: LabTypedEvent | null = null) {
   const profile = WEDDING_PROFILE;
   const words = eventWordsFromProfile(profile);
-  const input: YourEventInput = {
+  const input: YourEventInput = typed ? labTypedYourEvent(typed) : {
     kind: {
       words: { twoPeople: hasTwoNamedPeople(profile), solemn: words.solemn, eventWord: words.eventWord },
       offeredRoles: resolveRoleSet(profile.roleSetKey).offeredRoles,
@@ -74,10 +76,15 @@ export function labEventSettingsRows(eventId: string, asked = false) {
     <EventSettingsRows
       eventId={eventId}
       input={input}
-      parents={[
-        { guestId: null, name: 'Rosa Buanhog' },
-        { guestId: null, name: 'Ramon Casasola' },
-      ]}
+      /* 🎂 A typed event is new: nobody is named on its invitation yet (the row draws only where its role set offers parents). */
+      parents={
+        typed
+          ? []
+          : [
+              { guestId: null, name: 'Rosa Buanhog' },
+              { guestId: null, name: 'Ramon Casasola' },
+            ]
+      }
       /* The Maker's own Undo · Apply — the client toolbar `HubDraftDock` mounts, on a one-change summary (the dock's
          server half reads the database, which the lab has none of). */
       dock={
@@ -102,9 +109,68 @@ export function labEventSettingsRows(eventId: string, asked = false) {
       }}
       /* The moved Event Details parts that need no database to draw: Plan it myself and Put this away (the kind · area ·
          guests editor and the one code read the event, so the lab leaves them out). */
-      more={{ settings: null, planMyself: false, oneCode: false, putAway: { archived: false, eventName: 'Claire & Indalecio' } }}
+      more={{ settings: null, planMyself: false, oneCode: false, putAway: { archived: false, eventName: typed ? typed.displayName : 'Claire & Indalecio' } }}
     />
   );
+}
+
+/**
+ * 🎂 EVENT SETTINGS FOR AN EVENT OF ANOTHER TYPE (`?type=`, `lab-event-type.ts`) — composed the way the real loader
+ * composes it (`readYourEventFacts` → `loadYourEvent`), from the type's profile: the words (`eventWordsFromProfile`),
+ * the role set's offered roles, a two-person Names item only where the type names two people (`peopleLabels` — else
+ * the one Name box over `display_name`), the date's label (`yourEventDateLabel`), and ONE "Venue" card where the type
+ * has no ceremony + reception pair. A new event: one typed venue, nobody on the invitation, no march.
+ */
+function labTypedYourEvent(typed: LabTypedEvent): YourEventInput {
+  const profile = typed.profile;
+  const words = eventWordsFromProfile(profile);
+  const kind = { words, offeredRoles: resolveRoleSet(profile.roleSetKey).offeredRoles };
+  const people = peopleLabels(profile.terminology.personA, profile.terminology.personB);
+  const row = { event_date: typed.eventDate, date_mode: null, date_candidates: null, date_window_start: null, date_window_end: null, event_days: null };
+  const reception = {
+    slot: 'reception' as const,
+    booked: null,
+    columns: { name: 'std_film_venue_name', address: 'venue_address', lat: 'venue_latitude', lng: 'venue_longitude' } as const,
+    // The place typed at sign-up; a wake's is left for the family to enter.
+    typed: words.solemn ? '' : 'The Garden at Tagaytay',
+    address: '',
+    pin: null,
+    choice: { source: 'own' as const },
+    photoUrls: {},
+  };
+  return {
+    kind,
+    facts: {
+      names: ['', ''],
+      oneName: people ? null : typed.displayName,
+      date: { value: typed.eventDate, dayPrecise: true },
+      venueCount: words.solemn ? 0 : 1,
+      parentCount: 0,
+      hostCount: parentsOffered(kind) ? 0 : 1,
+      marchLines: 0,
+    },
+    names: people ? { people, initial: [{ first: '', last: '' }, { first: '', last: '' }], storedName: typed.displayName, wholeForm: null } : null,
+    oneName: people ? null : { initial: typed.displayName, hint: `Guests read it on your ${words.eventWord} page, on every print and on every pass.` },
+    date: {
+      confirmedVendorCount: 0,
+      dateDisplay: yourEventDateDisplay(row, 'day'),
+      dateValue: typed.eventDate,
+      label: yourEventDateLabel(words),
+      matrix: Promise.resolve(null),
+      nudge: null,
+    },
+    venues: {
+      resolved: [],
+      slots: words.twoPeople
+        ? [
+            { ...reception, label: 'Ceremony', slot: 'ceremony' as const, columns: { name: 'std_film_ceremony_name', address: 'ceremony_venue_address', lat: 'ceremony_venue_latitude', lng: 'ceremony_venue_longitude' } as const, typed: '' },
+            { ...reception, label: 'Reception' },
+          ]
+        : [{ ...reception, label: 'Venue' }],
+      city: null,
+    },
+    march: { sections: [] },
+  };
 }
 
 /**

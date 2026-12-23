@@ -21,6 +21,7 @@ import { STUDIO_TILE_KEYS, STUDIO_TILES } from '@/lib/studio-tiles';
 import { printsPageItem } from '@/lib/prints-page';
 import { LAB_BAR_COOKIE, LAB_OWN_COOKIE, LAB_PASS_COOKIE, LAB_ROWS_COOKIE, labBarFromCookie, labDraftedRows, labOwnKind } from './lab-draft';
 import { labNavigatorInput } from './lab-navigator';
+import { labTypeNeeds, labTypedEvent } from '../home-lab/lab-event-type';
 import { REVEAL_NONE, revealAllowedFor } from '@/lib/reveal-access';
 import { INVITE_THEMES } from '@/lib/invite-themes';
 import { REVEAL_TEMPLATE_IDS, type RevealTemplateId } from '@/lib/reveal-config-pure';
@@ -67,10 +68,20 @@ const LAB_CLIPS = ['jack-jill-vclip', 'jack-rose-vclip', 'maria-juan-vclip', 'jo
 export default async function MakerLabPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   if (process.env.NODE_ENV === 'production') notFound();
   const sp = await searchParams;
+  /* 🎂 `?type=birthday|gender_reveal|christening|debut|wake|corporate|gala_night|grand_opening[&name=…]` — the Maker
+     for an event of that type (`home-lab/lab-event-type.ts`): Pages and "What guests see" ask the real rules of that
+     type's profile (no Love Story where there are not two named people), on its starting needs; the bar is its own.
+     The canvas beside it is still the sample couple's page. Absent / `wedding`: the lab as it was. */
+  const one = (k: string) => (typeof sp[k] === 'string' ? (sp[k] as string) : undefined);
+  const T = labTypedEvent(one('type'), { name: one('name'), age: one('age'), title: one('title') });
   const labNeeds =
     typeof sp.needs === 'string' && (NEED_PRESETS as readonly string[]).includes(sp.needs)
-      ? readEventNeeds(needsColumns(needsForPreset(sp.needs as NeedPreset, { marketplace: true })))
-      : null;
+      ? T
+        ? labTypeNeeds(T, sp.needs as NeedPreset)
+        : readEventNeeds(needsColumns(needsForPreset(sp.needs as NeedPreset, { marketplace: true })))
+      : T
+        ? labTypeNeeds(T)
+        : null;
   /* ⏱ `?slow=1`: a whole-Maker render takes as long as production's (3–6 s). */
   if (sp.slow === '1') await new Promise((r) => setTimeout(r, 4000));
   /* 🧾 The sample's rows WITH THE LAB'S DRAFT LAID OVER THEM — a scene's place on a stage, its eye, its Auto · Hidden
@@ -82,7 +93,7 @@ export default async function MakerLabPage({ searchParams }: { searchParams: Pro
   const labPostEvent = labPostEventRead(labEditorialDraft((await cookies()).get(LAB_EDITORIAL_COOKIE)?.value));
   const navigator = buildMakerNavigatorData({
     postEvent: labPostEvent,
-    ...labNavigatorInput(rows),
+    ...labNavigatorInput(rows, T),
   });
   /* 🎨 The lab's draft of each scene's canvas (`lab_widgets`, set by the lab's
      save stand-in) — the "server" canvases every render hands the work area. */
@@ -183,7 +194,7 @@ export default async function MakerLabPage({ searchParams }: { searchParams: Pro
     <LastSeenScope userId="lab-viewer" eventId={EVENT}>
     {/* 🧭 THE HUB KEEPS THE APP'S NAV (owner 2026-10-30): the Maker is drawn inside the REAL app chrome — top bar, rail
         from 701, bottom nav with Hub lit — as the event layout draws it (`LabShell`, no sign-in, no database). */}
-    <LabShell eventId={EVENT} gutter={false} eventBar={labEventBar({ needs: typeof sp.needs === 'string' ? sp.needs : undefined })} hubAt="/dev/maker-lab">
+    <LabShell eventId={EVENT} gutter={false} eventBar={labEventBar({ type: T?.type, needs: typeof sp.needs === 'string' ? sp.needs : undefined })} hubAt="/dev/maker-lab">
     <MakerLabShell
       eventId={EVENT}
       tourHint={sp.spot === '1'}

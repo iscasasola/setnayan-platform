@@ -33,6 +33,8 @@
  *                       pin (owner 2026-11-09). Photos = what the migrations write (`seed-photos.ts`, measured by replay)
  *   &nophotos=1         …no category has a photo: every header is the plain text row
  *   &type=wake          …a wake's list ("The service" has no photo in the seed → its text row)
+ *   &type=birthday|gender_reveal|christening|debut|corporate|gala_night|grand_opening
+ *                       …that type's list: its own scope and its own "Popular for …" (the real `buildFindList`)
  *   ?tab=budget         open on My list — Sets ▾ is the REAL `SetsControl` on fixtures (`lab-sets.tsx`)
  *   &build=garden       …with "Garden build" open · &build=none (nothing yet)
  *                       · &build=unread (the saved sets could not be read)
@@ -76,6 +78,8 @@
  * Run with `NEXT_PUBLIC_EXPLORE_REPLAN_ENABLED=true` — the one-screen page is
  * behind that flag, and a client bundle reads it at build time.
  */
+import { labEventType, labTypeProfile } from '../home-lab/lab-event-type';
+import { eventWordsFromProfile } from '@/app/[slug]/_lib/event-words';
 import { notFound } from 'next/navigation';
 import { DatePlaceLine } from '@/app/dashboard/[eventId]/vendors/_components/date-place-line';
 import { buildShortlistFolders, categoryKeyForAdd } from '@/lib/shortlist-taxonomy';
@@ -148,8 +152,13 @@ export default async function SuppliersLabPage({
   const one = (k: string) => (typeof sp[k] === 'string' ? (sp[k] as string) : null);
   // 🖼 `?find=page` — the Find page's list, its photo group headers pinning, in the real One Shell.
   if (one('find') === 'page') {
-    const wake = one('type') === 'wake';
-    const eventType = wake ? 'wake' : 'wedding';
+    // 🎂 `&type=birthday|gender_reveal|christening|debut|wake|corporate|gala_night|grand_opening` — the list for an
+    // event of that type (`home-lab/lab-event-type.ts`): its own scope (`buildShortlistFolders`), its own "Popular for …"
+    // (`buildFindList`) and its profile's register. Absent: a wedding, as before.
+    const typed = labEventType(one('type') ?? undefined);
+    const wake = typed === 'wake';
+    const eventType = typed ?? 'wedding';
+    const solemn = typed ? eventWordsFromProfile(labTypeProfile(typed)).solemn : false;
     const bookedTiles = one('findfail') === '1' ? null : new Set(['reception', 'photo_video']);
     const list = buildFindList({
       // No database: no Admin › Scope categories — a wedding drops a wake's own services the way its scope does.
@@ -158,7 +167,7 @@ export default async function SuppliersLabPage({
         tiles: wake ? f.tiles : f.tiles.filter((t) => (FIND_GROUP_OF_TILE as Record<string, string>)[t.tile] !== 'farewell'),
       })),
       eventType,
-      solemn: wake,
+      solemn,
       booked: bookedTiles,
       counts: LAB_FIND_COUNTS,
     });
@@ -182,7 +191,7 @@ export default async function SuppliersLabPage({
               className="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-ink/40"
             />
           </label>
-          <FindCategoryList eventId={LAB_EVENT} list={withPhotos} bookedMeasured={bookedTiles !== null} eventType={eventType} solemn={wake} />
+          <FindCategoryList eventId={LAB_EVENT} list={withPhotos} bookedMeasured={bookedTiles !== null} eventType={eventType} solemn={solemn} />
         </div>
       </LabShell>
     );

@@ -445,8 +445,9 @@
 }
 .saveRow {
   position: sticky;
-  bottom: 0;
-  padding: 12px 0 4px;
+  /* through the in-body panel's 24px foot, so no row shows under the button */
+  bottom: -24px;
+  padding: 12px 0 28px;
   display: flex;
   flex-direction: column;
   gap: 8px;

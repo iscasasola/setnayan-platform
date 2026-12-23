@@ -20,7 +20,7 @@ import dynamic from 'next/dynamic';
 import type { ComponentProps } from 'react';
 import type { GownStockPanel as GownStockPanelType } from './gown-stock-panel';
 import Link from 'next/link';
-import { Lock, RotateCcw, RotateCw, Save } from 'lucide-react';
+import { Lock, RotateCcw, RotateCw } from 'lucide-react';
 import { GownSeamAllowRows } from './gown-seam-allow';
 import { GOWN_SEAM_ALLOW_DEFAULT, GOWN_SEAM_ALLOW_INTRO, GOWN_SEAM_KINDS } from '@/lib/gown-pattern/allowance';
 import { GOWN_PAPER_OPTIONS } from '@/lib/gown-pattern/words';
@@ -31,6 +31,7 @@ import { PillSelector } from '@/app/_components/pill-selector';
 import { useToast } from '@/app/_components/toast/toast-provider';
 import { formatAmountInput, parseAmountInput } from '@/lib/service-customization-draft';
 import { MAKER_LOCKED_WORDS } from '@/lib/special-tools';
+import { MakerSaveBar, useMakerSaved } from './maker-save-bar';
 import { routes } from '@/lib/routes';
 import {
   GOWN_ADD_ONS,
@@ -116,7 +117,7 @@ export function GownMakerPanel({
     );
   }
   const picker = <PillSelector label="Attire Maker" value={view} options={VIEWS} onPick={(k) => setView(k)} data="gown-view" />;
-  if (view !== 'prices') {
+  if (view !== 'prices' && load.locked) {
     return (
       <div className="space-y-4">
         {picker}
@@ -143,7 +144,12 @@ export function GownMakerPanel({
   return (
     <div className="space-y-4">
       {picker}
-      <GownMakerEditor start={load.options} />
+      {view !== 'prices' ? <GownStockPanel view={view} seed={stockSeed} /> : null}
+      {/* The price list stays mounted behind Fabrics and Looks: prices typed and not saved yet are still there on the
+          way back (a look at Fabrics used to drop them). */}
+      <div hidden={view !== 'prices'}>
+        <GownMakerEditor start={load.options} />
+      </div>
     </div>
   );
 }
@@ -151,6 +157,7 @@ export function GownMakerPanel({
 function GownMakerEditor({ start }: { start: GownShopOptions }) {
   const toast = useToast();
   const [o, setO] = useState<GownShopOptions>(start);
+  const kept = useMakerSaved(o, true);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const extras = o.mode === 'extras';
@@ -177,8 +184,10 @@ function GownMakerEditor({ start }: { start: GownShopOptions }) {
     setProblem(null);
     const r = await gownAction({ op: 'save', options: o });
     setSaving(false);
-    if (r.ok) toast.success('Price list saved');
-    else {
+    if (r.ok) {
+      kept.markSaved(o);
+      toast.success('Price list saved');
+    } else {
       setProblem(r.message);
       toast.error(r.message);
     }
@@ -324,12 +333,7 @@ function GownMakerEditor({ start }: { start: GownShopOptions }) {
         </FormRows>
       </section>
 
-      {problem ? (
-        <p role="alert" className="text-sn-base font-semibold text-danger-700">
-          {problem}
-        </p>
-      ) : null}
-      <ActionButton tone="brand" icon={Save} label={saving ? 'Saving…' : 'Save'} onClick={save} disabled={saving} className="w-full" data-gown-save="" />
+      <MakerSaveBar dirty={kept.dirty} saving={saving} problem={problem} label={'Save'} onSave={save} data="data-gown-save" />
     </div>
   );
 }

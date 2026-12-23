@@ -19,12 +19,13 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Lock, Plus, RotateCw, Save, X } from 'lucide-react';
+import { Lock, Plus, RotateCw, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { ChosenRow, FormRows, SwitchRow, TypedRow } from '@/app/_components/form-row';
 import { useToast } from '@/app/_components/toast/toast-provider';
 import { formatAmountInput, parseAmountInput } from '@/lib/service-customization-draft';
 import { MAKER_LOCKED_WORDS } from '@/lib/special-tools';
+import { MakerSaveBar, useMakerSaved } from './maker-save-bar';
 import { routes } from '@/lib/routes';
 import { RING_FINISHES, RING_GEMS, RING_METALS, RING_PROFILES, RING_ROWS, RING_SETTINGS, RING_SHAPES, RING_SIZE_MM } from '@/lib/ring-config';
 import { RING_CHART_MAX, RING_PURITIES, RING_RULES_MAX, piecesOf, ringShopTemplate, type RingPrice, type RingShopOptions } from '@/lib/ring-maker';
@@ -99,6 +100,7 @@ export function RingMakerPanel({ seed }: { seed?: { options: RingShopOptions; sa
 function RingMakerEditor({ start, saved }: { start: RingShopOptions; saved: boolean }) {
   const toast = useToast();
   const [o, setO] = useState<RingShopOptions>(start);
+  const kept = useMakerSaved(o, true);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -125,8 +127,10 @@ function RingMakerEditor({ start, saved }: { start: RingShopOptions; saved: bool
     setProblem(null);
     const r = await ringAction({ op: 'save', options: o });
     setSaving(false);
-    if (r.ok) toast.success('Library saved');
-    else {
+    if (r.ok) {
+      kept.markSaved(o);
+      toast.success('Library saved');
+    } else {
       setProblem(r.message);
       toast.error(r.message);
     }
@@ -549,12 +553,7 @@ function RingMakerEditor({ start, saved }: { start: RingShopOptions; saved: bool
         </FormRows>
       </section>
 
-      {problem ? (
-        <p role="alert" className="text-sn-base font-semibold text-danger-700">
-          {problem}
-        </p>
-      ) : null}
-      <ActionButton tone="brand" icon={Save} label={saving ? 'Saving…' : 'Save'} onClick={save} disabled={saving} className="w-full" data-ring-save="" />
+      <MakerSaveBar dirty={kept.dirty} saving={saving} problem={problem} label={'Save'} onSave={save} data="data-ring-save" />
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { X } from 'lucide-react';
 import { RISE_EASE, RISE_MS, RISE_REDUCED_MS } from '@/lib/rise-motion';
 import { bodyPanelBox, panelClip, type PanelBox } from '@/lib/body-panel';
 import { anyModalOpen } from '@/lib/use-modal-a11y';
+import { ConfirmDialog } from '@/app/_components/confirm-dialog';
 
 /**
  * 🗂 THE IN-BODY PANEL — ONE part for Shop › Makers (THE ONE BUILD §10 #33, owner 8 Nov: *"should share a single row…
@@ -20,6 +21,8 @@ import { anyModalOpen } from '@/lib/use-modal-a11y';
  *   CLOSE   × (or Escape) plays the exact reverse back INTO the same tile/row, then unmounts; the page under it was
  *           never scrolled (its scroll is held while the panel is up and put back to the pixel on close — the return
  *           rule, §10 #27). A tap on the bottom nav closes it at once (it is leaving anyway).
+ *   UNSAVED a part inside it that carries `data-unsaved` (a maker's prices not saved yet) is never closed over in
+ *           silence: ×, Escape and a tap on the bottom nav ask first (supplier walk 4, 23 Dec 2026).
  *   REDUCED a 120 ms cross-fade both ways, no movement.
  *   LAYERS  the pop layer (`--sn-z-pop`): over the thumb row, beside (never over) the bar; a Sheet opened from inside
  *           it is at `--sn-z-modal`, above it (spec §10 #23).
@@ -63,6 +66,7 @@ export function BodyPanel({
   const closing = useRef(false);
   const [box, setBox] = useState<PanelBox | null>(null);
   const [mounted, setMounted] = useState(false);
+  const [asking, setAsking] = useState(false);
 
   useEffect(() => setMounted(true), []);
 
@@ -149,14 +153,28 @@ export function BodyPanel({
     [box, onClose, origin],
   );
 
+  /** Closing would drop something typed here and not saved: ask, and say so to the caller. */
+  const askFirst = useCallback(() => {
+    if (closing.current || !panelRef.current?.querySelector('[data-unsaved]')) return false;
+    setAsking(true);
+    return true;
+  }, []);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       // A Sheet opened from inside the panel takes Escape first — the shared modal stack says one is up.
-      if (e.key === 'Escape' && !anyModalOpen()) close();
+      if (e.key !== 'Escape' || anyModalOpen() || document.querySelector('dialog[open]')) return;
+      // The same press would also dismiss the question it has just opened.
+      if (askFirst()) e.preventDefault();
+      else close();
     };
     // A tap on the bottom nav leaves the page — the panel goes at once (the prototype's `mkClose(true)`).
     const onDock = (e: Event) => {
-      if ((e.target as Element | null)?.closest?.('[data-bottom-dock]')) close(true);
+      if (!(e.target as Element | null)?.closest?.('[data-bottom-dock]')) return;
+      if (askFirst()) {
+        e.preventDefault();
+        e.stopPropagation();
+      } else close(true);
     };
     window.addEventListener('keydown', onKey);
     document.addEventListener('click', onDock, true);
@@ -164,7 +182,7 @@ export function BodyPanel({
       window.removeEventListener('keydown', onKey);
       document.removeEventListener('click', onDock, true);
     };
-  }, [close]);
+  }, [close, askFirst]);
 
   if (!mounted || !box) return null;
   return createPortal(
@@ -188,7 +206,7 @@ export function BodyPanel({
           <button
             ref={closeRef}
             type="button"
-            onClick={() => close()}
+            onClick={() => (askFirst() ? undefined : close())}
             aria-label={`Close ${title}`}
             className="grid h-11 w-11 flex-none place-items-center rounded-full border border-[color:var(--m-line)] text-ink"
             data-body-panel-close=""
@@ -200,6 +218,20 @@ export function BodyPanel({
           {children}
         </div>
       </div>
+      <ConfirmDialog
+        open={asking}
+        title="Leave without saving?"
+        body="What you changed here is not saved yet."
+        confirmLabel="Leave"
+        cancelLabel="Keep editing"
+        destructive
+        confirmIcon={X}
+        onConfirm={() => {
+          setAsking(false);
+          close();
+        }}
+        onCancel={() => setAsking(false)}
+      />
     </div>,
     document.body,
   );

@@ -4,17 +4,23 @@
  */
 import { articleHref } from '@/lib/journal-move';
 import { formatCount } from '@/lib/format-number';
-import { manilaDay, manilaStamp } from '@/lib/manila-clock';
+import { manilaDatetimeLocal, manilaDay, manilaStamp } from '@/lib/manila-clock';
 import { countStates, deskHref, pickArticles, type DeskArticle, type DeskParams } from '@/lib/articles-desk';
 import type { DeskAct } from '@/lib/articles-desk-acts';
 import type { DeskComment, DeskRead, OpenArticle } from '@/lib/articles-desk.server';
 import { ActionButton } from '@/components/action-button';
 import { SearchBox } from '@/app/_components/search-box';
 import { Search } from 'lucide-react';
+import { ArticleParagraph } from '@/app/(shell)/articles/_components/article-bits';
+import { splitChapterParagraphs } from '@/lib/creator-chapters';
+import { OWN_TIME } from '@/lib/articles-own';
+import { OwnArticleButton } from './own-article-form';
 import { DeskButton, Happens, TakeDown } from './desk-acts';
 import { DeskCardPlace } from './desk-card-place';
 import { ArticlesShowSort } from './articles-show-sort';
 import { DeskCardHead, DeskColumns, DeskCounts, DeskFacts, DeskFailed, DeskList, DeskNone, DeskRow, OutLink, StateBadge } from './desk-bits';
+
+type Spaces = readonly { key: string; name: string }[] | null;
 
 const kind = (a: DeskArticle) => (a.own ? 'Setnayan' : a.shop ? `${a.by} · Supplier` : a.by);
 /** "By Setnayan · Suppliers" · "Posted as Anonymous · Weddings · Dec 21, 2026". */
@@ -29,12 +35,15 @@ export function AllView({
   read,
   params,
   open,
+  spaces,
   act,
 }: {
   read: DeskRead<{ articles: DeskArticle[]; more: boolean }>;
   params: DeskParams;
   /** The open article's own read: the one at `?item=`, or the first in the list. */
   open: { article: DeskArticle; read: DeskRead<OpenArticle> } | null;
+  /** Null = they could not be read: nothing can be written or edited then, and the card says so. */
+  spaces: Spaces;
   act: DeskAct;
 }) {
   if (!read.ok) {
@@ -64,8 +73,18 @@ export function AllView({
             ...(counts.held ? [{ n: counts.held, word: 'held', href: show('held'), on: params.show === 'held' }] : []),
           ]}
         />
-        <span className="ml-auto">
+        <span className="ml-auto flex items-center">
           <ArticlesShowSort params={params} found={picked.length} />
+          {spaces ? (
+            <>
+              <span className="lg:hidden">
+                <OwnArticleButton act={act} spaces={spaces} compact />
+              </span>
+              <span className="ml-2 hidden lg:inline-flex">
+                <OwnArticleButton act={act} spaces={spaces} />
+              </span>
+            </>
+          ) : null}
         </span>
       </div>
       {articles.length === 0 ? (
@@ -108,6 +127,7 @@ export function AllView({
                   key={open.article.publicId}
                   article={open.article}
                   read={open.read}
+                  spaces={spaces}
                   act={act}
                   retryHref={deskHref(params, { item: open.article.publicId })}
                   head={
@@ -129,7 +149,7 @@ export function AllView({
   );
 }
 
-function ArticleCard({ article: a, read, act, retryHref, head }: { article: DeskArticle; read: DeskRead<OpenArticle>; act: DeskAct; retryHref: string; head: React.ReactNode }) {
+function ArticleCard({ article: a, read, spaces, act, retryHref, head }: { article: DeskArticle; read: DeskRead<OpenArticle>; spaces: Spaces; act: DeskAct; retryHref: string; head: React.ReactNode }) {
   const target = { kind: 'article', id: a.publicId };
   return (
     <div className="space-y-4" data-article-card={a.state}>
@@ -148,6 +168,7 @@ function ArticleCard({ article: a, read, act, retryHref, head }: { article: Desk
             rows={[
               { name: 'State', value: a.state === 'down' ? 'Taken down by Setnayan' : <StateBadge state={a.state} publishedAt={null} /> },
               a.own || a.state === 'to-come' ? { name: a.state === 'to-come' ? 'Shows on' : 'Shown since', value: a.publishedAt ? manilaStamp(a.publishedAt) : 'No date' } : null,
+              a.own && read.data.editedAt ? { name: 'Updated', value: manilaStamp(read.data.editedAt) } : null,
               ...(a.state === 'down' ? downFacts(read.data.down) : []),
               { name: 'Replies', value: formatCount(a.replies) },
               { name: 'Helpful', value: read.data.helpful === null ? 'Couldn’t read' : formatCount(read.data.helpful) },
@@ -158,8 +179,10 @@ function ArticleCard({ article: a, read, act, retryHref, head }: { article: Desk
                 : { name: 'Account, for moderation only', value: read.data.account === undefined ? 'Shows only on a held or reported post' : (read.data.account ?? 'Couldn’t read') },
             ]}
           />
-          <div className="max-h-72 overflow-y-auto whitespace-pre-line border-l-2 border-ink/15 pl-3 text-sn-base text-ink [overflow-wrap:anywhere]" tabIndex={0} role="group" aria-label="The words" data-desk-words="">
-            {read.data.words || 'No words.'}
+          <div className="max-h-72 space-y-3 overflow-y-auto border-l-2 border-ink/15 pl-3 [overflow-wrap:anywhere]" tabIndex={0} role="group" aria-label="The words, as readers see them" data-desk-words="">
+            {splitChapterParagraphs(read.data.words).map((p, i) => (
+              <ArticleParagraph key={i} text={p} />
+            ))}
           </div>
           {a.state === 'public' && a.slug ? <OutLink href={articleHref(a.slug)}>Open on Articles</OutLink> : null}
           <div className="flex flex-wrap items-center justify-end gap-2">
@@ -168,12 +191,30 @@ function ArticleCard({ article: a, read, act, retryHref, head }: { article: Desk
             ) : (
               <TakeDown act={act} kind="article" id={a.publicId} words={a.title} repliesStay={<Happens>Its comments leave with it. You can put it back.</Happens>} over />
             )}
+            {a.own && a.state !== 'down' ? (
+              spaces ? (
+                <OwnArticleButton
+                  key={read.data.updatedAt}
+                  act={act}
+                  spaces={spaces}
+                  edit={{ publicId: a.publicId, seen: read.data.updatedAt, public: a.state === 'public', form: formOf(a, read.data) }}
+                />
+              ) : (
+                <p role="alert" className="text-sn-base text-ink">Couldn’t read the spaces, so it can’t be edited right now.</p>
+              )
+            ) : null}
           </div>
           <Comments read={read.data.comments} act={act} />
         </>
       )}
     </div>
   );
+}
+
+/** The article as the form opens it. A date it already has is kept only while it is still to come. */
+function formOf(a: DeskArticle, o: OpenArticle) {
+  const at = a.state === 'to-come' ? manilaDatetimeLocal(a.publishedAt) : '';
+  return { title: a.title, words: o.words, space: o.spaceKey ?? '', tags: o.tags.join(', '), day: at.slice(0, 10), time: at.slice(11, 16) || OWN_TIME };
 }
 
 function downFacts(down: OpenArticle['down']) {

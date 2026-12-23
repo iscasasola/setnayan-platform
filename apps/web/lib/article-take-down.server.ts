@@ -50,7 +50,7 @@ function writerOf(target: ReviewTarget, row: ChangedRow) {
 }
 
 /** The feed, the sitemap and the AI-answers file are refreshed now, not at their hourly revalidate. */
-function refreshArticles(slug: string | null): void {
+export function refreshArticles(slug: string | null): void {
   clearHomeShelf('stories');
   revalidatePath('/articles');
   if (slug) revalidatePath(`/articles/${slug}`);

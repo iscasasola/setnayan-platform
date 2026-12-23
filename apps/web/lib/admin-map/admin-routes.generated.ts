@@ -3,7 +3,7 @@
 //
 // Every place inside /admin a person can land, scanned from the route tree.
 // 108 destinations (70 real pages, 38 redirect stubs)
-// as of 0f45efe539. admin-map-is-generated.test.ts fails if this drifts from the tree.
+// as of 1487818fd1. admin-map-is-generated.test.ts fails if this drifts from the tree.
 
 import type { AdminRoute } from './scan-admin-routes';
 

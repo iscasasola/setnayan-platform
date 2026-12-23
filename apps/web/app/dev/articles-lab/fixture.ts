@@ -67,6 +67,7 @@ function journalCard(a: typeof months, replies: number): ArticleCard {
     votedByMe: false,
     publishedAt: '2026-11-17T00:00:00Z',
     updatedAt: '2026-11-17T00:00:00Z',
+    editedAt: '2026-12-10T00:00:00Z', // the team edited it: the page says Updated
     eventLine: null,
   };
 }
@@ -86,6 +87,7 @@ export const LAB_FEED: ArticleCard[] = [
     votedByMe: true,
     publishedAt: ago(2 * H),
     updatedAt: ago(2 * H),
+    editedAt: null,
     eventLine: null,
   },
   journalCard(months, 4),
@@ -103,6 +105,7 @@ export const LAB_FEED: ArticleCard[] = [
     votedByMe: false,
     publishedAt: ago(26 * H),
     updatedAt: ago(26 * H),
+    editedAt: null,
     eventLine: null,
   },
   journalCard(guests, 9),
@@ -120,6 +123,7 @@ export const LAB_FEED: ArticleCard[] = [
     votedByMe: false,
     publishedAt: ago(72 * H),
     updatedAt: ago(72 * H),
+    editedAt: null,
     eventLine: null,
   },
 ];
@@ -181,6 +185,7 @@ export const LAB_THREAD: Article = {
   replySort: 'best',
   publishedAt: ago(3 * H),
   updatedAt: ago(3 * H),
+  editedAt: null,
   eventLine: null,
   chapterId: '00000000-0000-0000-0000-000000000002',
   spaceKey: 'weddings',
@@ -258,6 +263,7 @@ const culture: ArticleCard = {
   votedByMe: false,
   publishedAt: ago(48 * H),
   updatedAt: ago(48 * H),
+  editedAt: null,
   eventLine: null,
 };
 const firstLook = { slug: 'first-look-sulit-ba', title: 'First look: sulit ba?' };

@@ -5,6 +5,7 @@
  *   3 · its one action asks who is pressing before anything else, and refuses a take-down with no reason;
  *   4 · To review is the User reports rows, settled by User reports' own action: never a second queue;
  *   5 · the booked fact is asked of a held row only, and of the account's own events (pick 6);
+ *   9 · the team writes and edits Setnayan's own articles, on a Manila show-on date, and never a person's post;
  *   7 · Rules is the post limit's one editor, and an empty number pauses posting;
  *   6 · a take-down or a put-back changes only a row in the other state, is kept in the Admin log, and nothing here can
  *       edit anybody's words.
@@ -15,6 +16,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { stripComments } from './strip-comments';
 import { bookedFact, countStates, deskHref, deskParams, deskState, isLate, markShop, pickArticles, reviewLine, type DeskArticle, type ReviewItem } from './articles-desk';
+import { readOwnArticle } from './articles-own';
 import { parsePostLimit, postLimitWords } from './articles-post-limit';
 import { writerNotice } from './article-moderation';
 
@@ -93,6 +95,7 @@ test('6 · down and back: once, in the log, and nobody’s words are touched', (
   assert.equal(src.match(/\.is\('removed_at', null\)/g)?.length, 2);
   assert.equal(src.match(/\.not\('removed_at', 'is', null\)/g)?.length, 2);
   assert.match(src, /from\('admin_audit_log'\)\.insert\(/);
+  // Setnayan's own articles are written in one file only (`lib/articles-own.server.ts`, test 9).
   const files = ['lib/article-take-down.server.ts', 'lib/articles-desk.server.ts', 'app/admin/articles/actions.ts', ...readdirSync(join(WEB, 'app/admin/articles/_components')).map((f) => `app/admin/articles/_components/${f}`)];
   for (const f of files) for (const m of read(f).matchAll(/\.update\(\{([^}]*)\}\)/g)) assert.doesNotMatch(m[1]!, /\b(body|title|tags|space_key|slug)\b/, `${f} edits somebody's post`);
 });
@@ -122,4 +125,33 @@ test('8 · taken down means everywhere: no reader of published chapters forgets 
     assert.equal(reads.length, n, `${f} has a new public read: check it leaves out what was taken down`);
     for (const q of reads) assert.match(q, /\.is\('removed_at', null\)/, `${f} still shows an article that was taken down`);
   }
+});
+
+test('9 · Setnayan’s own articles: Manila dates, and never a person’s post', () => {
+  const form = { title: '  A   title ', words: 'One.\n\n\n\nTwo.', space: 'budget', tags: 'Venues, venues, a, b, c', day: '2026-12-24', time: '' };
+  const ok = readOwnArticle(form, ['budget'], true, NOW);
+  assert.deepEqual(ok, { ok: true, value: { title: 'A title', body: 'One.\n\nTwo.', spaceKey: 'budget', tags: ['venues', 'a', 'b'], showAt: '2026-12-24T00:00:00.000Z' } }, '8:00 AM in Manila is midnight UTC');
+  const says = (more: Partial<typeof form>, dated = true) => {
+    const r = readOwnArticle({ ...form, ...more }, ['budget'], dated, NOW);
+    return r.ok ? r.value.showAt : r.message;
+  };
+  assert.equal(says({ day: '' }), null, 'no date shows it now');
+  assert.match(says({ day: '2026-12-23', time: '11:59' }) ?? '', /has passed/, 'a time that has passed is refused, never shown now by surprise');
+  assert.equal(says({ day: '2026-12-23', time: '12:01' }), '2026-12-23T04:01:00.000Z');
+  assert.equal(says({ day: '2020-01-01' }, false), null, 'once public, the date is not read at all');
+  assert.match(says({ day: 'soon' }) ?? '', /can’t be read/);
+  assert.match(says({ title: ' ' }) ?? '', /title/);
+  assert.match(says({ words: ' \n ' }) ?? '', /words/);
+  assert.match(says({ words: 'x'.repeat(20001) }) ?? '', /too long/, 'never cut short in silence');
+  assert.match(says({ space: 'made-up' }) ?? '', /space/);
+
+  const own = read('lib/articles-own.server.ts');
+  const edit = own.slice(own.indexOf('.update('), own.indexOf(".select('public_id')"));
+  for (const must of ["eq('is_journal', true)", "eq('updated_at', target.seen)", "is('removed_at', null)"]) assert.ok(edit.includes(must), `the edit lost ${must}`);
+  assert.equal(own.split('.update(').length, 2);
+  assert.match(own, /\.insert\(\{[^}]*is_journal: true/);
+  assert.match(own, /edited_at: out \? now\.toISOString\(\) : null/, 'only an article already public says Updated');
+  assert.match(read('lib/articles.server.ts'), /editedAt: row\.is_journal \? row\.edited_at : null/);
+  assert.match(read('app/(shell)/articles/[slug]/article-view.tsx'), /a\.editedAt \?[\s\S]{0,200}Updated \{articleWhen\(a\.editedAt, undefined, true\)\}/);
+  assert.match(read('app/admin/articles/_components/all-view.tsx'), /a\.own && a\.state !== 'down' \?/, 'Edit stands on Setnayan’s own only');
 });

@@ -77,6 +77,12 @@ export function ArticleView({ res, writer }: { res: ArticleRead<Article>; writer
           {a.proof ? <ProofMark text={a.proof} /> : null}
           <span aria-hidden>·</span>
           <span>{articleWhen(a.publishedAt, undefined, a.byline.kind === 'journal')}</span>
+          {a.editedAt ? (
+            <>
+              <span aria-hidden>·</span>
+              <span data-article-updated="">Updated {articleWhen(a.editedAt, undefined, true)}</span>
+            </>
+          ) : null}
         </p>
         <h1 className="mt-1 text-xl font-semibold leading-snug text-ink">{a.title}</h1>
         {a.eventLine ? (

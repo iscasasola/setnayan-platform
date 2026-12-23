@@ -36,8 +36,9 @@ import { ActionButton } from '@/components/action-button';
 /** One round glass tool: 44 px, a frame because it is pressable. */
 const TOOL =
   'pointer-events-auto inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-full border border-white/20 bg-black/45 px-3 text-sm font-medium text-white backdrop-blur-md transition hover:bg-black/60 aria-pressed:bg-raised aria-pressed:text-ink';
-/** The main row's tools: one size each, icon and word. */
-const MAIN = `${TOOL} min-w-0 flex-1 basis-0 whitespace-nowrap`;
+/** The main row's tools: one size each, icon and word. Never narrower than its own words: at 360 px "See from Table 1"
+ *  was cut at both ends of its pill, so the row takes a second line instead. */
+const MAIN = `${TOOL} min-w-max flex-1 basis-0 whitespace-nowrap`;
 
 export type RoomViewToolsProps = {
   /** A guest is being guided to their seat (the room plays): the line above the row offers Stop. */
@@ -124,7 +125,7 @@ export function RoomViewTools(p: RoomViewToolsProps) {
           <span className="block space-y-2 text-xs">{p.about}</span>
         </div>
       ) : null}
-      <div data-room-tools-row="" className="flex items-center gap-2">
+      <div data-room-tools-row="" className="flex flex-wrap items-center gap-2">
         {p.seatView ? (
           <button type="button" onClick={p.seatView.toggle} className={MAIN} data-room-seat-view={p.seatView.atTable ? 'table' : 'above'}>
             {p.seatView.atTable ? <Box className="h-4 w-4" aria-hidden /> : <Armchair className="h-4 w-4" aria-hidden />}

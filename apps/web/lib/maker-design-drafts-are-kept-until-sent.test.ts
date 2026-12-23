@@ -104,7 +104,7 @@ test('2 · all five makers use the one hook, check the draft, show the line, kee
     assert.match(s, /draft\.clear\(\);/, `${m.maker}: Send forgets it`);
     assert.match(s, /restored \?\? start|if \(restored\) return/, `${m.maker}: opens on the draft`);
     assert.match(s, /round=\{draft\.round\}|key=\{draft\.round\}/, `${m.maker}: Start fresh opens again from its own start`);
-    assert.match(s, /=\{draft\.keep\}/, `${m.maker}: every change is kept`);
+    assert.match(s, m.maker === 'gown' ? /onChange=\{keepDesign\}/ : /=\{draft\.keep\}/, `${m.maker}: every change is kept`);
   }
   // Every designer reports its changes.
   assert.match(src('app/_components/cake-maker/cake-designer.tsx'), /onDraft\?\.\(\{ config, cardId \}\);/);
@@ -112,7 +112,7 @@ test('2 · all five makers use the one hook, check the draft, show the line, kee
   assert.match(src('app/_components/shoe-maker/shoe-designer.tsx'), /onDraft\?\.\(config\);/);
   assert.match(src('app/_components/shoe-maker/shoe-designer.tsx'), /<Designer key=\{props\.round \?\? 0\}/);
   const ring = src('app/_components/ring-maker/ring-designer.tsx');
-  assert.equal((ring.match(/props\.onDraftChange\?\.\(c\);/g) ?? []).length, 2, 'a ring and every other piece');
+  assert.equal((ring.match(/drafts\.current\.(ring|other\[kind\]) = c;\s*reportDraft\(\);/g) ?? []).length, 2, 'a ring and every other piece');
   assert.match(ring, /<Designer key=\{props\.round \?\? 0\}/);
   assert.match(src('app/_components/gown-maker/gown-designer.tsx'), /onChange\?\.\(\{ config, body \}\)/);
 });

@@ -111,8 +111,12 @@ export type RingDesignerProps = {
   /** 🛡 Admin › Studio › Makers: a Setnayan admin opens the maker on a sample shop. Nothing is sent or saved. */
   preview?: boolean;
   brand?: MakerBrand;
-  /** 📝 Every change of the piece being designed, kept as the draft until Send (app/_components/maker-design-draft.tsx). */
-  onDraftChange?: (c: RingConfig | JewelConfig) => void;
+  /**
+   * 📝 Every change of the piece being designed, kept as the draft until Send (app/_components/maker-design-draft.tsx).
+   * With other pieces ticked to go with it as a set, the whole set: this piece first, then the ticked ones (the same
+   * shape `start` reopens as a set) — owner 23 Dec 2026, the drafts' follow-ups: keep the set selection in the draft.
+   */
+  onDraftChange?: (c: RingConfig | JewelConfig | (RingConfig | JewelConfig)[]) => void;
   /** 📝 Start fresh bumps this: the designer opens again from its own start. */
   round?: number;
 };
@@ -152,6 +156,19 @@ function Designer(props: RingDesignerProps) {
   // 💎 Pieces added to the set from Send with the maker's starting design, not opened since (their note offers Open).
   const [added, setAdded] = useState<JewelKind[]>([]);
   const draftOf = (k: JewelKind): RingConfig | JewelConfig | null => (k === 'ring' ? drafts.current.ring : (drafts.current.other[k] ?? null));
+  // 📝 The draft: the piece being designed, or — with pieces ticked to go with it — the set, this piece first.
+  const onDraftChange = props.onDraftChange;
+  const setNow = useRef({ kind, picked });
+  setNow.current = { kind, picked };
+  const reportDraft = () => {
+    const now = setNow.current;
+    const current = draftOf(now.kind);
+    if (!onDraftChange || current == null) return;
+    const withIt = now.picked.filter((k) => k !== now.kind).map(draftOf).filter((d): d is RingConfig | JewelConfig => d != null);
+    onDraftChange(withIt.length > 0 ? [current, ...withIt] : current);
+  };
+  // Ticking a piece in or out changes the draft too (the piece's own changes report from its body).
+  useEffect(reportDraft, [picked]); // eslint-disable-line react-hooks/exhaustive-deps
   /** Opening a piece (its tab, or Open from Send) makes its starting design the couple's own. */
   const openPiece = (k: JewelKind) => {
     setAdded((a) => a.filter((x) => x !== k));
@@ -223,7 +240,7 @@ function Designer(props: RingDesignerProps) {
         set={set}
         onDraft={(c) => {
           drafts.current.ring = c;
-          props.onDraftChange?.(c);
+          reportDraft();
         }}
       />
     );
@@ -243,7 +260,7 @@ function Designer(props: RingDesignerProps) {
       set={set}
       onDraft={(c) => {
         drafts.current.other[kind] = c;
-        props.onDraftChange?.(c);
+        reportDraft();
       }}
       figure={(p) => <RingFigure3D {...p} brand={props.brand ?? MAKER_BRAND_DEFAULT} />}
     />

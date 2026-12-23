@@ -48,10 +48,20 @@ export function makerDraftKey(maker: MakerKey, threadId: string, start: unknown)
   return `${MAKER_DRAFT_PREFIX}${maker}:${threadId}:${makerDraftFrom(start)}`;
 }
 
-type DraftRecord = { v: 1; at: number; value: unknown };
+/**
+ * `aside`: kept with the design but not part of it — where she was in the maker (the Gown Maker's step). Moving around
+ * alone never makes a draft; it rides along with one. (Owner, 23 Dec 2026, the drafts' follow-ups: "reopen on the step
+ * where she stopped".)
+ */
+type DraftRecord = { v: 1; at: number; value: unknown; aside?: unknown };
 
 /** The stored design, unchecked (each maker checks it against the shop's offer), or null. */
 export function readMakerDraft(store: Storage | null, key: string, now = Date.now()): unknown | null {
+  return readMakerDraftRecord(store, key, now)?.value ?? null;
+}
+
+/** The stored design and what was kept aside with it (unchecked), or null. */
+export function readMakerDraftRecord(store: Storage | null, key: string, now = Date.now()): { value: unknown; aside: unknown } | null {
   if (!store) return null;
   try {
     const raw = store.getItem(key);
@@ -61,16 +71,16 @@ export function readMakerDraft(store: Storage | null, key: string, now = Date.no
       store.removeItem(key);
       return null;
     }
-    return rec.value;
+    return { value: rec.value, aside: rec.aside ?? null };
   } catch {
     return null;
   }
 }
 
-export function writeMakerDraft(store: Storage | null, key: string, value: unknown, now = Date.now()): boolean {
+export function writeMakerDraft(store: Storage | null, key: string, value: unknown, now = Date.now(), aside?: unknown): boolean {
   if (!store) return false;
   try {
-    const raw = JSON.stringify({ v: 1, at: now, value } satisfies DraftRecord);
+    const raw = JSON.stringify((aside === undefined ? { v: 1, at: now, value } : { v: 1, at: now, value, aside }) satisfies DraftRecord);
     if (raw.length > MAKER_DRAFT_MAX_CHARS) return false;
     store.setItem(key, raw);
     return true;

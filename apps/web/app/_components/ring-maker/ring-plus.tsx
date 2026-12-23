@@ -66,14 +66,34 @@ export async function askForRingDesign(threadId: string): Promise<string | null>
   return r.ok ? null : r.message;
 }
 
-/** A kept draft (the piece being designed), through the server's own check against the jeweller's offer, or null. */
-function ringDraftOf(raw: unknown, offer: JewelOffer): RingConfig | JewelConfig | null {
+/** One kept piece, through the server's own check against the jeweller's offer, or null. */
+function ringPieceOf(raw: unknown, offer: JewelOffer): RingConfig | JewelConfig | null {
   if (isJewelConfig(raw)) {
     const j = sanitizeJewelConfig(raw, offer);
     return j.ok ? j.config : null;
   }
   const r = sanitizeRingConfig(raw, offer);
   return r.ok ? r.config : null;
+}
+
+/**
+ * A kept draft — the piece being designed, or the set (that piece first, then the pieces ticked to go with it; owner
+ * 23 Dec 2026: keep the set selection in the draft) — through the server's own check, or null. A ticked piece the
+ * jeweller no longer allows leaves the set; the piece being designed must still fit, or there is no draft.
+ */
+function ringDraftOf(raw: unknown, offer: JewelOffer): RingConfig | JewelConfig | (RingConfig | JewelConfig)[] | null {
+  if (!Array.isArray(raw)) return ringPieceOf(raw, offer);
+  const pieces: (RingConfig | JewelConfig)[] = [];
+  const kinds = new Set<string>();
+  for (const one of raw.slice(0, 8)) {
+    const p = ringPieceOf(one, offer);
+    const kind = p == null ? null : isJewelConfig(p) ? p.kind : 'ring';
+    if (pieces.length === 0 && p == null) return null;
+    if (p == null || kind == null || kinds.has(kind)) continue;
+    kinds.add(kind);
+    pieces.push(p);
+  }
+  return pieces.length === 0 ? null : pieces.length === 1 ? pieces[0]! : pieces;
 }
 
 type Open = { at: 'loading' } | { at: 'failed'; message: string } | { at: 'ok'; data: RingOpenRead };
@@ -94,8 +114,8 @@ export function RingMakerFromChat({ threadId, start = null, onClose }: { threadI
       live = false;
     };
   }, [threadId, attempt]);
-  // 📝 The piece in progress is kept on this device until Send (lib/maker-design-draft.ts).
-  const draft = useMakerDraft<RingConfig | JewelConfig>({ maker: 'jewellery', threadId, start });
+  // 📝 The piece in progress (with the pieces ticked to go with it as a set) is kept on this device until Send (lib/maker-design-draft.ts).
+  const draft = useMakerDraft<RingConfig | JewelConfig | (RingConfig | JewelConfig)[]>({ maker: 'jewellery', threadId, start });
   const restored = open.at === 'ok' ? draft.restore((raw) => ringDraftOf(raw, open.data.offer)) : null;
   return createPortal(
     <div className="relative z-[var(--sn-z-panel)]" data-ring-plus-layer="">

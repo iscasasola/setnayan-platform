@@ -2,7 +2,7 @@
 // Regenerate with: pnpm --filter @setnayan/web admin:jobs
 //
 // Every job the admin can perform and what it asks for, read out of the action
-// that performs it. 342 jobs, 217 of them form-driven, as of e12d11867.
+// that performs it. 342 jobs, 217 of them form-driven, as of ac704ec498.
 // admin-jobs-are-generated.test.ts fails if this drifts from the code.
 
 import type { AdminJob } from './scan-admin-jobs';
@@ -2255,9 +2255,12 @@ export const ADMIN_JOBS: readonly AdminJob[] = [
     "resolvedPath": "/admin/user-reports",
     "fields": [
       "report_id",
-      "action"
+      "action",
+      "writer_reason"
     ],
-    "refusedWhenEmpty": [],
+    "refusedWhenEmpty": [
+      "writer_reason"
+    ],
     "destructive": false
   },
   {

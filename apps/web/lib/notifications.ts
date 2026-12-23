@@ -407,6 +407,13 @@ export type NotificationType =
   */
   | 'service_card_moderated'
   /*
+    Setnayan took a writer's article or comment down after a review, or showed
+    one it had held — with the reason, never who reported it
+    (lib/article-moderation.ts). In-app only: deliberately NOT on
+    EMAIL_ENABLED_TYPES (owner 8 Dec 2026, pick 3: "No email."). Low push.
+  */
+  | 'article_moderated'
+  /*
     A booking landed inside the shop's free 5, so Setnayan billed them NOTHING
     (owner 2026-09-20: *"yes, add the email receipt for waived bookings."*).
     ⚠ Also an ENUM value in Postgres — 20271235690341. A TS-only member
@@ -774,6 +781,7 @@ export const NOTIFICATION_TYPE_LABEL: Record<NotificationType, string> = {
   samahan_join: 'Someone joined your group',
   guest_takedown_honored: 'Photo taken down at a guest’s request',
   service_card_moderated: 'Setnayan changed one of your service cards',
+  article_moderated: 'Your article or comment was reviewed',
   // Tray copy for the free-5 receipt. It says WAIVED, not "Free" — a row that
   // reads only "Free" teaches the shop there is no fee, and booking 6 then
   // arrives as a surprise charge (owner 2026-09-20, the whole reason the
@@ -1020,6 +1028,8 @@ export const NOTIFICATION_TYPE_TONE: Record<NotificationType, string> = {
   guest_takedown_honored: 'bg-ink/15 text-ink/70',
   // Warn: the card (or a photo on it) is off until the supplier acts on the reason.
   service_card_moderated: 'bg-warn-100 text-warn-900',
+  // Neutral: a review ended. It is news, never an accusation.
+  article_moderated: 'bg-ink/15 text-ink/70',
   /*
     Success, and nothing else would be honest: the shop owed a fee and owes it
     no longer. Amber would read as "action needed" on a receipt with no action
@@ -1429,6 +1439,7 @@ export const NOTIFICATION_TYPE_ICON: Partial<Record<NotificationType, Notificati
   photo_delivery_failed: 'image',
   guest_takedown_honored: 'image',
   service_card_moderated: 'image',
+  article_moderated: 'message',
   review_request: 'star',
   review_received: 'star',
   badge_earned: 'gift',

@@ -84,7 +84,7 @@ test('SEC-1 · a guest cannot get another guest’s selfie signed', () => {
   const otherGuest = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
   assert.equal(
     parseClientRef(
-      `r2://setnayan-media/events/${EVENT_A}/guest-selfies/${otherGuest}/uuid.jpg`,
+      `r2://setnayan-thread-files/events/${EVENT_A}/guest-selfies/${otherGuest}/uuid.jpg`,
       guestSelfiePolicy(EVENT_A, GUEST_A),
     ),
     null,
@@ -271,7 +271,7 @@ test('legit · every real uploader prefix is accepted by its own policy', () => 
     // /api/patiktok/upload
     [`patiktok/clips/${EVENT_A}/uuid.webm`, patiktokClipPolicy(EVENT_A)],
     // /api/guest-selfie
-    [`events/${EVENT_A}/guest-selfies/${GUEST_A}/uuid.jpg`, guestSelfiePolicy(EVENT_A, GUEST_A)],
+    [`events/${EVENT_A}/guest-selfies/${GUEST_A}/uuid.jpg`, guestSelfiePolicy(EVENT_A, GUEST_A), 'setnayan-thread-files'],
     // add-payment-method.tsx
     // Moved 2026-09-17 to a PRIVATE bucket under its own root — see
     // vendorPaymentQrPolicy. The old `vendors/<id>/payment-qr/` shape is now

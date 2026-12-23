@@ -113,7 +113,12 @@ test('the enrollment’s own selfie is deletable; another guest’s, another eve
     asset_url: `r2://setnayan-media/events/${FE}/guest-selfies/${FG}/s.jpg`,
   });
   assert.equal(own?.ok, true);
+  // The private bucket, where a selfie is written since 2026-12-23.
+  const priv = `r2://setnayan-thread-files/events/${FE}/guest-selfies/${FG}/s.jpg`;
+  assert.equal(planFaceSelfieDelete({ event_id: FE, guest_id: FG, asset_url: priv })?.ok, true);
   for (const foreign of [
+    `r2://setnayan-thread-files/events/${FE}/guest-selfies/fa000000-0000-4000-8000-0000000000bb/s.jpg`,
+    `r2://setnayan-thread-files/payments/${FE}/s.jpg`,
     `r2://setnayan-media/events/${FE}/guest-selfies/fa000000-0000-4000-8000-0000000000bb/s.jpg`,
     `r2://setnayan-media/events/fa000000-0000-4000-8000-000000000002/guest-selfies/${FG}/s.jpg`,
     'r2://setnayan-vendor-verification/vendors/victim/verification/gov.png',

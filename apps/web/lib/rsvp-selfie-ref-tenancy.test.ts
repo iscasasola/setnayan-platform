@@ -34,7 +34,7 @@ const OTHER_GUEST = '99999999-8888-7777-6666-555555555555';
 test('the guest keeps their own selfie', () => {
   assert.ok(
     parseClientRef(
-      `r2://setnayan-media/events/${EVENT}/guest-selfies/${GUEST}/abc.jpg`,
+      `r2://setnayan-thread-files/events/${EVENT}/guest-selfies/${GUEST}/abc.jpg`,
       guestSelfiePolicy(EVENT, GUEST),
     ),
   );
@@ -56,15 +56,25 @@ test("🔴 a PRIVATE-bucket key cannot become a guest's avatar", () => {
   }
 });
 
+test('🔴 a selfie is never written to the PUBLIC bucket again', () => {
+  assert.equal(
+    parseClientRef(`r2://setnayan-media/events/${EVENT}/guest-selfies/${GUEST}/abc.jpg`, guestSelfiePolicy(EVENT, GUEST)),
+    null,
+  );
+  const route = stripComments(readFileSync(join(import.meta.dirname, '../app/api/guest-selfie/route.ts'), 'utf8'));
+  assert.match(route, /const bucketName = R2_BUCKETS\.threadFiles;/);
+  assert.doesNotMatch(route, /R2_BUCKETS\.media/);
+});
+
 test("another guest's selfie, and another event's, are both refused", () => {
   const policy = guestSelfiePolicy(EVENT, GUEST);
   assert.equal(
-    parseClientRef(`r2://setnayan-media/events/${EVENT}/guest-selfies/${OTHER_GUEST}/x.jpg`, policy),
+    parseClientRef(`r2://setnayan-thread-files/events/${EVENT}/guest-selfies/${OTHER_GUEST}/x.jpg`, policy),
     null,
     'a guest must not be able to claim another guest\'s selfie as their own',
   );
   assert.equal(
-    parseClientRef(`r2://setnayan-media/events/${OTHER_EVENT}/guest-selfies/${GUEST}/x.jpg`, policy),
+    parseClientRef(`r2://setnayan-thread-files/events/${OTHER_EVENT}/guest-selfies/${GUEST}/x.jpg`, policy),
     null,
     'nor reach across events',
   );

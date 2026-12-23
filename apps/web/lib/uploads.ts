@@ -6,7 +6,7 @@ import {
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { publicAssetTarget } from '@/lib/stored-asset-public-url';
 import { publicBucketServeRef } from '@/lib/site-media-ref';
-import { catalogueArtPolicy, parseClientRef, type ClientRefPolicy } from '@/lib/r2-client-ref';
+import { catalogueArtPolicy, guestSelfieEventPolicy, parseClientRef, type ClientRefPolicy } from '@/lib/r2-client-ref';
 import {
   R2_BUCKETS,
   type R2BucketKey,
@@ -224,6 +224,20 @@ export function publicUrlForStoredAsset(
 }
 
 /**
+ * One guest's photo → a display URL: a public photo or avatar through the public signer, a selfie through the private
+ * one, held to this event's own selfie folder.
+ */
+export async function displayUrlForGuestPhoto(
+  value: string | null | undefined,
+  eventId: string | null,
+): Promise<string | null> {
+  return (
+    (await displayUrlForStoredAsset(value)) ??
+    (eventId ? await displayUrlForPrivateStoredAsset(value, guestSelfieEventPolicy(eventId)) : null)
+  );
+}
+
+/**
  * Every stored photo ref in a guest list → a display URL, keyed by the STORED
  * value so a caller looks each row up by the same string the database holds.
  *
@@ -247,9 +261,13 @@ export function publicUrlForStoredAsset(
  * A Google avatar passes through verbatim; a ref that cannot be signed is
  * dropped, so a caller's lookup misses and it falls back to initials — never a
  * broken image.
+ *
+ * `eventId` is the event the caller has already been allowed to see the guests of: a selfie lives in the private
+ * bucket and is signed only from that event's own folder. `null` for photos that belong to no event (an account's).
  */
 export async function guestPhotoDisplayUrls(
   rows: ReadonlyArray<{ photo_url: string | null }>,
+  eventId: string | null,
 ): Promise<Record<string, string>> {
   return Object.fromEntries(
     (
@@ -258,7 +276,7 @@ export async function guestPhotoDisplayUrls(
           .filter((g) => g.photo_url)
           .map(
             async (g) =>
-              [g.photo_url!, await displayUrlForStoredAsset(g.photo_url)] as const,
+              [g.photo_url!, await displayUrlForGuestPhoto(g.photo_url, eventId)] as const,
           ),
       )
     ).filter((e): e is [string, string] => e[1] !== null),

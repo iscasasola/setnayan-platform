@@ -456,9 +456,22 @@ export function patiktokClipPolicy(eventId: string): ClientRefPolicy {
   return { prefixes: [`patiktok/clips/${eventId}/`] };
 }
 
-/** A guest's own day-of selfie, scoped to their event + guest row. */
+/**
+ * A guest's own day-of selfie, scoped to their event + guest row. PRIVATE bucket since 2026-12-23: a selfie is face
+ * data, so it is shown only through a signed link (`displayUrlForGuestPhoto`, lib/uploads.ts).
+ */
 export function guestSelfiePolicy(eventId: string, guestId: string): ClientRefPolicy {
+  return { bucket: 'setnayan-thread-files', prefixes: [`events/${eventId}/guest-selfies/${guestId}/`] };
+}
+
+/** Where selfies were written before 2026-12-23. For DELETING only — nothing may write a new one here. */
+export function legacyGuestSelfiePolicy(eventId: string, guestId: string): ClientRefPolicy {
   return { prefixes: [`events/${eventId}/guest-selfies/${guestId}/`] };
+}
+
+/** Every selfie of ONE event — for a surface already allowed to show that event's guests. */
+export function guestSelfieEventPolicy(eventId: string): ClientRefPolicy {
+  return { bucket: 'setnayan-thread-files', prefixes: [`events/${eventId}/guest-selfies/`] };
 }
 
 /**

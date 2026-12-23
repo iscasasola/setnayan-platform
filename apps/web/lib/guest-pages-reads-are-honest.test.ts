@@ -266,7 +266,7 @@ test('6 · the entrance chart, the 3D plan and the tea ceremony never draw from 
   const chart = src('app/dashboard/[eventId]/seating/chart/page.tsx');
   before(chart, 'if (!guestsRead.measured) {', 'seatingUnits(tables, assignments, guests)', 'the chart counts "0 seated" first');
   const lab = src('app/dashboard/[eventId]/seating/lab/_components/seating-room.tsx');
-  before(lab, 'if (!guestsRead.measured) {', 'guestPhotoDisplayUrls(guestsRaw)', 'the 3D plan draws first');
+  before(lab, 'if (!guestsRead.measured) {', 'guestPhotoDisplayUrls(guestsRaw, eventId)', 'the 3D plan draws first');
   const tea = src('app/dashboard/[eventId]/guests/tea-ceremony/page.tsx');
   before(tea, '{!guestsRead.measured ? (', '<EmptyState eventId={eventId} />', 'the tea ceremony says "add your families" first');
 });

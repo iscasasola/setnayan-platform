@@ -87,7 +87,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  const bucketName = R2_BUCKETS.media;
+  // PRIVATE bucket: a selfie is face data. `guestSelfiePolicy` holds the write that records it to this same folder.
+  const bucketName = R2_BUCKETS.threadFiles;
   const ext = baseType === 'image/png' ? 'png' : baseType === 'image/webp' ? 'webp' : 'jpg';
   // Key is derived from the SESSION, never from client input — a guest can
   // only ever write under their own event/guest prefix.

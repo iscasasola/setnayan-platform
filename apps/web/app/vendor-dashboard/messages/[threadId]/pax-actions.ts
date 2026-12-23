@@ -19,6 +19,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { emitNotification } from '@/lib/notification-emit';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
+import { mayChangeClient } from '@/lib/vendor-role';
 import { PAX_UNREAD, resolveLivePax, computeAddedPaxSurcharge } from '@/lib/pax';
 import { formatCount } from '@/lib/format-number';
 import { formatPhp } from '@/lib/php';
@@ -63,6 +64,8 @@ async function resolve(formData: FormData): Promise<Resolved | null> {
     .maybeSingle();
   // Ownership gate: the vendor may only touch a booking that is theirs.
   if (!ev || ev.marketplace_vendor_id !== profile.vendor_profile_id) return null;
+  // …and only by someone who handles this client: this moves the couple's total with the service role.
+  if (!(await mayChangeClient(supabase, user.id, profile.vendor_profile_id, ev.event_id))) return null;
 
   const livePaxRead = await resolveLivePax(admin, ev.event_id);
   // ⚖ OWNER ADD 35: an unread guest count prices NOTHING — no surcharge is computed, nothing is written or charged.

@@ -268,6 +268,7 @@ export async function readAdminVendorContext(
     .eq('vendor_profile_id', activeShopId)
     .eq('user_id', userId)
     .in('role', ['admin', 'owner'])
+    .is('deactivated_at', null)
     .limit(1)
     .maybeSingle();
   if (membershipError) {

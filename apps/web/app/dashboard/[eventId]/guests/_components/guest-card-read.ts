@@ -62,12 +62,12 @@ export async function readGuestCard(
     /* The face. `guests.photo_url` holds an `r2://…` REFERENCE — both sources go through the one resolver, and the
        couple's own upload wins over the linked account's photo (owner 2026-09-20). */
     (async () => {
-      const own = await guestPhotoDisplayUrls([guest]);
+      const own = await guestPhotoDisplayUrls([guest], eventId);
       if (own[guest.photo_url ?? '']) return own[guest.photo_url ?? '']!;
       if (!viewerUserId) return null;
       const accountRef = (await accountPhotoRefsByGuest(supabase, eventId, viewerUserId))[guest.guest_id];
       if (!accountRef) return null;
-      return (await guestPhotoDisplayUrls([{ photo_url: accountRef }]))[accountRef] ?? null;
+      return (await guestPhotoDisplayUrls([{ photo_url: accountRef }], null))[accountRef] ?? null;
     })(),
   ]);
   return {

@@ -25,6 +25,7 @@ export function DatesRow({
   download = false,
   tour,
   onOpen,
+  wrap = false,
 }: {
   title: ReactNode;
   line?: ReactNode;
@@ -46,6 +47,8 @@ export function DatesRow({
   /** The row opens something in place (a sheet) instead of going somewhere — the whole row is one button. Ignored
    *  with `href` or `end`, so a press still means one thing. */
   onOpen?: () => void;
+  /** The quiet line may take a second row instead of ending in "…" — for a line whose END is the fact (a due date). */
+  wrap?: boolean;
 }) {
   const inner = (
     <>
@@ -53,7 +56,7 @@ export function DatesRow({
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[15px] font-medium leading-tight text-ink">{title}</span>
         {line ? (
-          <span className="mt-0.5 block truncate text-[13px] text-[color:var(--m-slate-2)]" data-dates-row-line="">
+          <span className={`mt-0.5 text-[13px] text-[color:var(--m-slate-2)] ${wrap ? 'line-clamp-2' : 'block truncate'}`} data-dates-row-line="">
             {line}
           </span>
         ) : null}

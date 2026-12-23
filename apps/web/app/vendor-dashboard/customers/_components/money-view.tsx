@@ -168,8 +168,10 @@ export function MoneyView({ data }: { data: MoneyViewData }) {
                 <RememberPickedOrigin key={r.key} to={data.rowHref(r.eventId)}>
                   <DatesRow
                     data="money-row"
+                    wrap
                     title={r.title}
-                    line={r.line}
+                    // The due date stays in one piece when the line wraps ("due Sep 28", never "due Sep" / "28").
+                    line={r.line.replace(/ · ([^·]+)$/, (_, due: string) => ` · ${due.replace(/ /g, '\u00a0')}`)}
                     strong={<span className="text-[15px]">{formatPhp(r.amountPhp)}</span>}
                     badge={r.badge}
                     href={data.rowHref(r.eventId)}

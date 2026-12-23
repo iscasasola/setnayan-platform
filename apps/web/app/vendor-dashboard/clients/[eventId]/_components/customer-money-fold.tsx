@@ -6,7 +6,7 @@
  *
  *   Money
  *   PAID ₱31,350              DUE ₱94,050
- *   ▓▓▓▓▓░░░░░░░░░░░░  received of ₱125,400
+ *   ▓▓▓▓▓░░░░░░░░░░░░  ₱0 received of ₱125,400
  *   Downpayment                    ₱31,350   [Received ✓]
  *   Second payment · Nov 12        ₱31,350   [Waiting for you]
  *   Balance                        ₱62,700   [Due Dec 5]
@@ -122,7 +122,7 @@ export function CustomerMoneyFold({
               <div className="relative h-1.5 overflow-hidden rounded-full bg-ink/10" role="presentation">
                 <Fill value={pct} id={`cm-meter-${eventId}`} className="absolute inset-y-0 left-0 bg-success-600" />
               </div>
-              <p className="text-[13px] text-ink/70">received of {formatPhp(figures.total)}</p>
+              <p className="text-[13px] text-ink/70">{formatPhp(figures.paid)} received of {formatPhp(figures.total)}</p>
             </>
           ) : null}
         </>

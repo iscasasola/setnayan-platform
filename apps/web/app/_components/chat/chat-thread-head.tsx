@@ -49,7 +49,7 @@ export function ChatThreadHead({
       {back}
       <span
         aria-hidden
-        className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[color:var(--m-paper-2)] text-[13px] font-semibold text-ink"
+        className="grid h-9 w-9 shrink-0 place-items-center max-[399px]:hidden rounded-full bg-[color:var(--m-paper-2)] text-[13px] font-semibold text-ink"
         data-chat-head-avatar=""
       >
         {initials}
@@ -66,10 +66,13 @@ export function ChatThreadHead({
         )}
         {line ? (
           /* Every piece wears its own "·" in a 12px lead, and the row is pulled 12px left inside a clipping box: a
-             piece that WRAPS to the start of a row has its dot clipped away, so no row ever opens on a stray "·". */
+             piece that WRAPS to the start of a row has its dot clipped away, so no row ever opens on a stray "·".
+             A piece breaks inside itself ONLY when the whole row is too narrow for it (a flex child shrinks last): kept
+             on one line it was sliced instead — "December 12," and "Planning for ~" at 360 px, 23 Dec 2026. The avatar
+             steps aside under 400 px, so the date fits whole there. */
           <p className="min-w-0 overflow-hidden text-[13px] leading-tight text-[color:var(--m-slate-2)]">
             <span
-              className="-ml-3 flex flex-wrap items-center [&>*]:whitespace-nowrap [&>*]:before:inline-block [&>*]:before:w-3 [&>*]:before:text-center [&>*]:before:content-['·']"
+              className="-ml-3 flex flex-wrap items-center [&>*]:min-w-0 [&>*]:max-w-full [&>*]:pl-3 [&>*]:before:-ml-3 [&>*]:before:inline-block [&>*]:before:w-3 [&>*]:before:text-center [&>*]:before:content-['·']"
               data-chat-head-line=""
             >
               {line}

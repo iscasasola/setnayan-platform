@@ -76,5 +76,8 @@ test('🔑 the muted line wraps between its pieces, never through the date', () 
   }
   assert.doesNotMatch(row, /(?:^|\s)overflow-hidden(?:\s|$)/, 'the row that holds the pieces clips them');
   assert.match(row, /(?:^|\s)flex-wrap(?:\s|$)/, 'the line no longer wraps — a long service name pushes the date off the edge');
-  assert.match(row, /\[&>\*\]:whitespace-nowrap/, 'each piece of the line may break inside itself ("December" / "12, 2026")');
+  // Supplier walk 4, 23 Dec 2026, at 360 px: pieces forced onto one line were SLICED by the clipping box ("December 12,",
+  // "Planning for ~"). A piece wider than the whole row now wraps; the avatar steps aside so the date still fits whole.
+  assert.doesNotMatch(row, /whitespace-nowrap/, 'a piece wider than the row is sliced again');
+  assert.match(unescape(classOf(html, 'data-chat-head-avatar')), /max-\[399px\]:hidden/, 'the avatar takes the date\'s room on a small phone');
 });

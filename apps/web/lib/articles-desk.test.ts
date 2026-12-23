@@ -149,8 +149,8 @@ test('9 · Setnayan’s own articles: Manila dates, and never a person’s post'
   const edit = own.slice(own.indexOf('.update('), own.indexOf(".select('public_id')"));
   for (const must of ["eq('is_journal', true)", "eq('updated_at', target.seen)", "is('removed_at', null)"]) assert.ok(edit.includes(must), `the edit lost ${must}`);
   assert.equal(own.split('.update(').length, 2);
-  assert.match(own, /\.insert\(\{ \.\.\.row,[^}]*is_journal: true/);
-  assert.match(own, /out \? \{ edited_at/, 'only an article already public says Updated');
+  assert.match(own, /\.insert\(\{[^}]*is_journal: true/);
+  assert.match(own, /edited_at: out \? now\.toISOString\(\) : null/, 'only an article already public says Updated');
   assert.match(read('lib/articles.server.ts'), /editedAt: row\.is_journal \? row\.edited_at : null/);
   assert.match(read('app/(shell)/articles/[slug]/article-view.tsx'), /a\.editedAt \?[\s\S]{0,200}Updated \{articleWhen\(a\.editedAt, undefined, true\)\}/);
   assert.match(read('app/admin/articles/_components/all-view.tsx'), /a\.own && a\.state !== 'down' \?/, 'Edit stands on Setnayan’s own only');

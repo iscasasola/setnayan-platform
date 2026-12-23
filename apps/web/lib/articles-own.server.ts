@@ -57,7 +57,18 @@ export async function saveOwnArticle(
     const row = { title: v.title, body: v.body, tags: v.tags, space_key: v.spaceKey, published_at: v.showAt ?? now.toISOString() };
     const { data, error } = await admin
       .from('creator_chapters')
-      .insert({ ...row, chapter_id: target.newId, user_id: owner.user_id, kind: 'wedding', is_journal: true, status: 'published' })
+      .insert({
+        chapter_id: target.newId,
+        user_id: owner.user_id,
+        kind: 'wedding',
+        is_journal: true,
+        status: 'published',
+        title: row.title,
+        body: row.body,
+        tags: row.tags,
+        space_key: row.space_key,
+        published_at: row.published_at,
+      })
       .select('public_id, slug')
       .single();
     // The same form pressed twice: the first press already posted it.
@@ -83,7 +94,15 @@ export async function saveOwnArticle(
   const after = { title: v.title, body: v.body, tags: v.tags, space_key: v.spaceKey, published_at: out ? before.published_at : (v.showAt ?? now.toISOString()) };
   const { data: saved, error } = await admin
     .from('creator_chapters')
-    .update({ ...after, updated_at: now.toISOString(), ...(out ? { edited_at: now.toISOString() } : {}) })
+    .update({
+      title: after.title,
+      body: after.body,
+      tags: after.tags,
+      space_key: after.space_key,
+      published_at: after.published_at,
+      updated_at: now.toISOString(),
+      edited_at: out ? now.toISOString() : null, // an article already public says "Updated"
+    })
     .eq('public_id', target.publicId)
     .eq('is_journal', true)
     .eq('updated_at', target.seen)

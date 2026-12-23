@@ -989,7 +989,7 @@ export default async function GuestsPage({ params, searchParams }: Props) {
   // the open card below reuses, so a row and the card can never word it apart.
   // (`invitationBase` and `inviteSetup` — read in the one wait above.)
 
-  const photoDisplayUrls = await guestPhotoDisplayUrls(guests);
+  const photoDisplayUrls = await guestPhotoDisplayUrls(guests, eventId);
 
   /* ⚖ Owner 2026-09-20: "so when users create their accounts, when they have a
      profile photo, it will show here too". A guest whose row is linked to an
@@ -999,6 +999,7 @@ export default async function GuestsPage({ params, searchParams }: Props) {
   // (`accountRefByGuest` — read in the one wait above, as the viewer.)
   const accountRefUrls = await guestPhotoDisplayUrls(
     Object.values(accountRefByGuest).map((ref) => ({ photo_url: ref })),
+    null,
   );
   const accountFaceByGuest: Record<string, string> = Object.fromEntries(
     Object.entries(accountRefByGuest)

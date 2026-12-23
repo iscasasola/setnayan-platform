@@ -134,7 +134,7 @@ export default async function PatiktokBoothDashboard({
   // ⚠ RESOLVE THE REF — see the note in the check-in desk. A raw `r2://` in an
   // <img src> is a broken-image glyph, and this sheet is used at the booth, on a
   // phone, by somebody trying to identify a guest by their face.
-  const photoDisplayUrls = await guestPhotoDisplayUrls(guestRows);
+  const photoDisplayUrls = await guestPhotoDisplayUrls(guestRows, eventId);
   const guests: BoothGuest[] = guestRows.map((g) => ({
     guestId: g.guest_id,
     name: guestDisplayName(g),

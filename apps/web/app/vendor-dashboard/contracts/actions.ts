@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
+import { mayChangeClient } from '@/lib/vendor-role';
 import { r2Upload, R2_BUCKETS } from '@/lib/r2';
 import { validateContractFile } from '@/lib/contracts';
 import { revalidateContractViews } from '@/lib/contract-views';
@@ -23,6 +24,9 @@ async function ensureVendor() {
   if (!profile) redirect('/vendor-dashboard');
   return { supabase, user, profile };
 }
+
+// These actions write with the service role, so the person's role is asked here — nothing below asks it again.
+const NOT_YOUR_CLIENT = 'Only a Shop Manager, or the manager who handles this client, can do this.';
 
 function safeFileName(name: string): string {
   // Strip path traversals + collapse to a safe filename, max 80 chars.
@@ -118,6 +122,10 @@ export async function uploadVendorContract(formData: FormData) {
     );
   }
 
+  if (!(await mayChangeClient(supabase, user.id, profile.vendor_profile_id, eventId))) {
+    throw new Error(NOT_YOUR_CLIENT);
+  }
+
   // Booking↔contract linkage. Resolve the event_vendors booking this contract
   // covers — match on (event_id, marketplace_vendor_id == vendor_profile_id) —
   // so the couple's booking surface can show its contract status and a signed
@@ -130,6 +138,19 @@ export async function uploadVendorContract(formData: FormData) {
     eventId,
     profile.vendor_profile_id,
   );
+
+  const admin = createAdminClient();
+  // An order id is a form value: it is linked only when it is this shop's order for this event.
+  if (orderId) {
+    const { data: order, error: orderError } = await admin
+      .from('orders')
+      .select('order_id')
+      .eq('order_id', orderId)
+      .eq('event_id', eventId)
+      .eq('vendor_profile_id', profile.vendor_profile_id)
+      .maybeSingle();
+    if (orderError || !order) throw new Error('We couldn’t match that order to this event. Nothing was saved.');
+  }
 
   // Push the PDF to R2. Key path: <vendor_profile_id>/<timestamp>_<rand>/<filename>
   const buffer = Buffer.from(await file.arrayBuffer());
@@ -150,7 +171,6 @@ export async function uploadVendorContract(formData: FormData) {
     throw new Error('Could not upload the file. Try again.');
   }
 
-  const admin = createAdminClient();
   const insertRow: Record<string, unknown> = {
     vendor_profile_id: profile.vendor_profile_id,
     event_id: eventId,
@@ -203,7 +223,7 @@ export async function uploadVendorContract(formData: FormData) {
 // ----------------------------------------------------------------------------
 
 export async function publishContractToCouple(formData: FormData) {
-  const { profile } = await ensureVendor();
+  const { supabase, user, profile } = await ensureVendor();
   const contractId = String(formData.get('contract_id') ?? '').trim();
   if (!contractId) throw new Error('Missing contract id.');
 
@@ -215,6 +235,9 @@ export async function publishContractToCouple(formData: FormData) {
     .maybeSingle();
   if (!row || row.vendor_profile_id !== profile.vendor_profile_id) {
     throw new Error('Contract not found.');
+  }
+  if (!(await mayChangeClient(supabase, user.id, profile.vendor_profile_id, row.event_id))) {
+    throw new Error(NOT_YOUR_CLIENT);
   }
   if (row.status === 'cancelled') {
     throw new Error('Cancelled contracts cannot be re-published.');
@@ -244,7 +267,7 @@ export async function publishContractToCouple(formData: FormData) {
 // ----------------------------------------------------------------------------
 
 export async function cancelContract(formData: FormData) {
-  const { user, profile } = await ensureVendor();
+  const { supabase, user, profile } = await ensureVendor();
   const contractId = String(formData.get('contract_id') ?? '').trim();
   const reason = String(formData.get('reason') ?? '').trim().slice(0, 500) || null;
   if (!contractId) throw new Error('Missing contract id.');
@@ -257,6 +280,9 @@ export async function cancelContract(formData: FormData) {
     .maybeSingle();
   if (!row || row.vendor_profile_id !== profile.vendor_profile_id) {
     throw new Error('Contract not found.');
+  }
+  if (!(await mayChangeClient(supabase, user.id, profile.vendor_profile_id, row.event_id))) {
+    throw new Error(NOT_YOUR_CLIENT);
   }
   if (row.status === 'cancelled') return; // idempotent
 

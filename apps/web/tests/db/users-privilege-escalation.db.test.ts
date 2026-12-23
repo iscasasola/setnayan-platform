@@ -382,31 +382,46 @@ test('NEUTRALISATION: with BOTH halves removed the original escalation succeeds 
   }
 });
 
-test('NEUTRALISATION: an admin session is still allowed to set these columns', async () => {
-  // The guard must not lock out the people it exists to protect. A real admin
-  // creating or flagging an internal account has to keep working, or the fix
-  // has broken the § 10a / team-pool surfaces instead of protecting them.
+test('an admin BROWSER session has its privileged columns neutralised; the server still sets them', async () => {
+  // RE-ARGUED 2026-12-23 (migration 20271391662865). This used to assert that an admin session IS let through. Admin
+  // accounts now carry areas and levels, which `is_admin()` does not know; the console asks `can(area, level)` and
+  // then writes as service_role. So the browser route is closed for everyone, and the route the console uses is not.
   await db.exec(`BEGIN`);
   try {
     await db.query(`UPDATE public.users SET account_type='admin' WHERE user_id=$1`, [F.attacker]);
     assert.equal(await isAdmin(F.attacker), true, 'the seeded admin is not seen as an admin');
 
+    // Its own row: the ordinary column saves, the privileged ones do not move, and it stays an admin.
+    assert.equal(
+      await attempt(F.attacker, `UPDATE public.users SET display_name='Staff', is_internal=true, is_team_member=true WHERE user_id=$1`, [F.attacker]),
+      null,
+    );
+    const own = await db.query<{ display_name: string | null }>(`SELECT display_name FROM public.users WHERE user_id=$1`, [F.attacker]);
+    assert.equal(own.rows[0]!.display_name, 'Staff', 'an admin can no longer edit their own profile');
+    const s = await shapeOf(F.attacker);
+    assert.deepEqual({ at: s.account_type, ii: s.is_internal, tm: s.is_team_member }, { at: 'admin', ii: false, tm: false });
+
+    // A new row, with the grant restored so the TRIGGER is what is measured.
     await db.exec(`GRANT INSERT ON public.users TO authenticated`);
     const target = await signup('admin-created@test.test');
     await db.query(`DELETE FROM public.users WHERE user_id=$1`, [target]);
-    const ins = await attempt(
-      F.attacker,
-      `INSERT INTO public.users (user_id,email,account_type,is_internal,is_team_member)
-       VALUES ($1,'admin-created@test.test','admin',true,true)`,
-      [target],
-    );
-    assert.equal(ins, null, `an admin session could not insert a users row: ${ins}`);
-    const s = await shapeOf(target);
+    const insert = `INSERT INTO public.users (user_id,email,account_type,is_internal,is_team_member)
+       VALUES ($1,'admin-created@test.test','admin',true,true)`;
+    await attempt(F.attacker, insert, [target]);
+    const made = await shapeOf(target);
+    assert.notEqual(made.account_type, 'admin', 'an admin browser session minted another admin');
+    assert.notEqual(made.is_internal, true);
+
+    // The server's route is untouched.
+    await db.query(`DELETE FROM public.users WHERE user_id=$1`, [target]);
+    await setAuthRole('service_role');
+    await db.exec(`SET ROLE service_role`);
+    await db.query(insert, [target]);
+    const served = await shapeOf(target);
     assert.deepEqual(
-      { at: s.account_type, ii: s.is_internal, tm: s.is_team_member },
+      { at: served.account_type, ii: served.is_internal, tm: served.is_team_member },
       { at: 'admin', ii: true, tm: true },
-      'an ADMIN session had its privileged columns neutralised — the guard is now stopping the ' +
-        'people it is supposed to let through',
+      'the service role was neutralised — the admin console can no longer add staff',
     );
   } finally {
     await rollbackAndReset();

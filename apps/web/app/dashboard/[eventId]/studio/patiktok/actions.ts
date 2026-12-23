@@ -25,6 +25,7 @@ import {
   serializeBoothTemplates,
 } from '@/lib/patiktok-booth-templates';
 import { refuseLimitedHelper } from '@/lib/host-gate';
+import { viewerHostsThisEvent } from '@/lib/event-entitlement-client.server';
 
 // Iteration 0017 Phase 2 — Patiktok render-job submission.
 //
@@ -262,7 +263,7 @@ export async function recordPatiktokClip(input: {
  * auto-fill (kind='auto') or surface a "Looks like…?" confirm (kind='suggest').
  *
  * Per-event scoped (the vector store is never reused across weddings) and gated
- * to event members. Never throws — returns null on any miss so the booth simply
+ * to the event's hosts. Never throws — returns null on any miss so the booth simply
  * falls back to manual / QR tagging.
  */
 export async function matchPatiktokFace(input: {
@@ -278,15 +279,8 @@ export async function matchPatiktokFace(input: {
   } = await supabase.auth.getUser();
   if (!user) return null;
 
-  // Event-membership gate (RLS-scoped read of the caller's own membership row)
-  // so enrollment vectors are only ever matched by someone on the event.
-  const { data: member } = await supabase
-    .from('event_members')
-    .select('event_id')
-    .eq('event_id', input.eventId)
-    .eq('user_id', user.id)
-    .maybeSingle();
-  if (!member) return null;
+  // Hosts only — the same question the booth page asks. A guest's membership row is not enough to match faces.
+  if (!(await viewerHostsThisEvent(input.eventId))) return null;
 
   // FAIL-CLOSED BIOMETRIC GATES (One-Pool spec §3.4), same backstop as the Papic
   // matcher (lib/face-match.ts): the /admin/data-privacy 'face_enrollment'

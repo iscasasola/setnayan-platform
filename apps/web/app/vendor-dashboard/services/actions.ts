@@ -28,6 +28,8 @@ import {
   type VendorCategory,
 } from '@/lib/vendors';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
+import { canManageVendor, resolveVendorStandingForProfile } from '@/lib/vendor-role';
+import { dutyMay } from '@/lib/vendor-duties';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { BOOKINGS_UNREAD, openBookingsRefusal, readCardBookings, refuseEditOfBookedCard, CARD_EDIT_UNREAD } from '@/lib/service-open-bookings';
 import { cardCountHasNoCap, isCardPickableStyle, type AvailabilityStyle } from '@/lib/availability-styles';
@@ -500,7 +502,7 @@ async function ensureProfile() {
   if (!user) redirect('/login');
   const profile = await fetchOwnVendorProfile(supabase, user.id);
   if (!profile) redirect('/vendor-dashboard');
-  return { supabase, profile };
+  return { supabase, profile, userId: user.id };
 }
 
 /**
@@ -1689,7 +1691,7 @@ async function titleForCard(
  * they keep addServiceTimeSlot/deleteServiceTimeSlot (Enterprise + booking lock).
  */
 export async function commitVendorService(formData: FormData) {
-  const { supabase, profile } = await ensureProfile();
+  const { supabase, profile, userId } = await ensureProfile();
 
   const idRaw = formData.get('vendor_service_id');
   const serviceId =
@@ -1753,6 +1755,14 @@ export async function commitVendorService(formData: FormData) {
     }
     return redirect(`${await servicesReturnBase()}?error=${encodeURIComponent(msg)}`);
   };
+
+  // 🧑‍🤝‍🧑 WHO MAY SAVE A CARD. `save_vendor_service` runs with the service role, so no row policy stands behind this
+  // save. A Shop Manager saves everything. Marketing changes a card's words and photos only (owner 19 Nov 2026; the
+  // `vendor_services_marketing_content_only` trigger is the fence, so their save goes through their own session).
+  const standing = await resolveVendorStandingForProfile(supabase, userId, profile.vendor_profile_id);
+  if (!dutyMay(standing?.duty, 'shop_page')) return back('Only a Shop Manager or Marketing can change service cards.');
+  const wordsAndPhotosOnly = !canManageVendor(standing?.role);
+  if (wordsAndPhotosOnly && isCreate) return back('Only a Shop Manager can make a new card.');
 
   // ---- Tier + caps (read once) ----
   const { data: tierRow } = await supabase
@@ -2299,7 +2309,7 @@ export async function commitVendorService(formData: FormData) {
   // from an argument the database was willing to believe.
   // 🎁 A card moving OFF a pack drops it BEFORE the RPC: the one-gift CHECK refuses a row holding both, so turning the
   // Setnayan gift on over a stored pack must clear the pack first. Owner-scoped like every write here.
-  if (!isCreate && giftPackCode === null) {
+  if (!isCreate && giftPackCode === null && !wordsAndPhotosOnly) {
     const { error: clearErr } = await supabase
       .from('vendor_services')
       .update({ gift_pack_code: null })
@@ -2307,17 +2317,25 @@ export async function commitVendorService(formData: FormData) {
       .eq('vendor_profile_id', profile.vendor_profile_id);
     if (clearErr) return back('Your gift could not be changed just now — try again.');
   }
-  const { data: savedId, error } = await createAdminClient().rpc('save_vendor_service', {
-    p_vendor_profile_id: profile.vendor_profile_id,
-    p_service_id: serviceId,
-    p_fields: fields,
-    p_links: links,
-    p_schedule: schedule,
-    p_discounts: svcDiscounts,
-    p_brackets: svcBrackets,
-    p_inclusions: svcInclusions,
-    p_publish: publish,
-  });
+  const { data: savedId, error } = wordsAndPhotosOnly
+    ? await saveCardWordsAndPhotos(supabase, profile.vendor_profile_id, serviceId as string, {
+        title: fields.title,
+        primary_photo_r2_key: fields.primary_photo_r2_key,
+        showcase_photo_r2_keys: fields.showcase_photo_r2_keys,
+        showcase_video_r2_key: fields.showcase_video_r2_key,
+        ...(about.present && about.ok ? about.about : {}),
+      })
+    : await createAdminClient().rpc('save_vendor_service', {
+        p_vendor_profile_id: profile.vendor_profile_id,
+        p_service_id: serviceId,
+        p_fields: fields,
+        p_links: links,
+        p_schedule: schedule,
+        p_discounts: svcDiscounts,
+        p_brackets: svcBrackets,
+        p_inclusions: svcInclusions,
+        p_publish: publish,
+      });
   if (error) return back(error.message);
 
   // ---- THE PARTS THAT USED TO NEED THEIR OWN SAVE (supplier-easy step 3, 2026-10-14) ----
@@ -2326,7 +2344,7 @@ export async function commitVendorService(formData: FormData) {
   // fails is SAID on arrival — the card itself is saved, so it is never a bounce that invites a second card.
   const partProblems: string[] = [];
   const cardId = typeof savedId === 'string' && savedId.length > 0 ? savedId : null;
-  if (cardId) {
+  if (cardId && !wordsAndPhotosOnly) {
     if (availability) {
       const { error: availErr } = await supabase
         .from('vendor_services')
@@ -2456,7 +2474,7 @@ export async function commitVendorService(formData: FormData) {
   // saved, and on the claim path `back()` re-renders the wizard, which would
   // invite a re-submit and a duplicate service. Report it and move on.
   let customizationError: string | null = null;
-  if (customizationItems.length > 0) {
+  if (customizationItems.length > 0 && !wordsAndPhotosOnly) {
     const res = await savePackage({
       ...toPackageDraft(customizationItems, {
         packageName: (fields.title as string | null) ?? displayServiceLabel(category),
@@ -2601,7 +2619,34 @@ export async function commitVendorService(formData: FormData) {
       `${await servicesReturnBase()}?error=${encodeURIComponent(heldHiddenMessage(heldHidden))}#service-${savedId ?? ''}`,
     );
   }
+  if (wordsAndPhotosOnly) {
+    // Said, not dropped in silence: the maker also shows fields this person's save leaves as they were.
+    redirect(
+      `${await servicesReturnBase()}?error=${encodeURIComponent(
+        'The card’s words and photos were saved. Anything else on it — price, what’s included, going live — is for a Shop Manager to change.',
+      )}#service-${savedId ?? ''}`,
+    );
+  }
   redirect(`${await servicesReturnBase()}?saved=1${made}${named}#service-${savedId ?? ''}`);
+}
+
+/** Marketing's save: the card's words and photos, on the person's OWN session — price, branch and status stay as stored. */
+async function saveCardWordsAndPhotos(
+  supabase: Awaited<ReturnType<typeof ensureProfile>>['supabase'],
+  vendorProfileId: string,
+  serviceId: string,
+  content: Record<string, unknown>,
+): Promise<{ data: string | null; error: { message: string } | null }> {
+  const { data, error } = await supabase
+    .from('vendor_services')
+    .update({ ...content, updated_at: new Date().toISOString() })
+    .eq('vendor_service_id', serviceId)
+    .eq('vendor_profile_id', vendorProfileId)
+    .select('vendor_service_id')
+    .maybeSingle();
+  if (error) return { data: null, error };
+  if (!data) return { data: null, error: { message: 'This card could not be saved. Nothing was changed.' } };
+  return { data: data.vendor_service_id as string, error: null };
 }
 
 /**

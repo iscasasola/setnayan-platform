@@ -43,6 +43,7 @@ import { isRelationshipWorkspaceEnabled } from '@/lib/relationship-workspace-fla
 import { uploadPublicAsset } from '@/lib/storage';
 import { recordServerShopUpload } from '@/lib/supplier-storage.server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
+import { mayChangeClient } from '@/lib/vendor-role';
 import { callerEventFeeBlocksAction } from '@/lib/caller-event-fee-gate.server';
 import { isSupplierDateAnswer } from '@/lib/date-change';
 import { answerDateChange } from '@/lib/date-change.server';
@@ -102,6 +103,15 @@ export async function vendorMarkServiceComplete(formData: FormData) {
   if (!user) redirect('/login');
   const profile = await fetchOwnVendorProfile(supabase, user.id);
   if (!profile) redirect('/vendor-dashboard');
+  // The write below runs with the service role, so the person's role is asked first.
+  if (!(await mayChangeClient(supabase, user.id, profile.vendor_profile_id, eventId))) {
+    redirect(
+      vendorClientSurfaceHref(eventId, 'completion', {
+        shellOn: isRelationshipWorkspaceEnabled(),
+        query: { completed: 'notyours' },
+      }),
+    );
+  }
 
   const admin = createAdminClient();
   const { data: ev, error: evError } = await admin

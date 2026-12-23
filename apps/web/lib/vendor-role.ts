@@ -93,7 +93,8 @@ export async function resolveVendorRoleForProfile(
     .from('vendor_team_members')
     .select('role')
     .eq('user_id', userId)
-    .eq('vendor_profile_id', vendorProfileId);
+    .eq('vendor_profile_id', vendorProfileId)
+    .is('deactivated_at', null); // a paused seat carries no role
 
   const roles = (memberships ?? [])
     .map((m) => (m as { role: VendorTeamRole }).role)
@@ -147,7 +148,8 @@ export async function resolveVendorStandingForProfile(
     .from('vendor_team_members')
     .select('role,duty,branch_id')
     .eq('user_id', userId)
-    .eq('vendor_profile_id', vendorProfileId);
+    .eq('vendor_profile_id', vendorProfileId)
+    .is('deactivated_at', null);
   if (error) {
     // A refused read denies (null) — and says why in the log, never silently.
     console.error('[supabase-error] lib/vendor-role.ts · resolveVendorStandingForProfile', error.message);
@@ -177,6 +179,31 @@ export async function mayOnProfile(
 ): Promise<boolean> {
   const standing = await resolveVendorStandingForProfile(supabase, userId, vendorProfileId);
   return dutyMay(standing?.duty ?? null, capability);
+}
+
+/**
+ * May this person CHANGE this client's booking — its contract, its completion, its price? For an action that writes with
+ * the server's rights, where no row policy stands behind it. The same line the database draws for chats and bookings:
+ * a Shop Manager reaches every client; a Branch or Account Manager reaches the events that booked a card they hold
+ * (`agent_customer_event_ids`, which skips a paused seat). A Helper sees clients and changes nothing, so the `clients`
+ * capability alone is not enough — the seat must rank `agent`. A refused read answers NO.
+ */
+export async function mayChangeClient(
+  supabase: SupabaseClient,
+  userId: string,
+  vendorProfileId: string,
+  eventId: string,
+): Promise<boolean> {
+  const standing = await resolveVendorStandingForProfile(supabase, userId, vendorProfileId);
+  if (!standing) return false;
+  if (dutyMay(standing.duty, 'all_clients')) return true;
+  if (standing.role !== 'agent' || !dutyMay(standing.duty, 'clients')) return false;
+  const { data, error } = await supabase.rpc('agent_customer_event_ids');
+  if (error) {
+    console.error('[supabase-error] lib/vendor-role.ts · mayChangeClient', error.message);
+    return false;
+  }
+  return Array.isArray(data) && data.includes(eventId);
 }
 
 /**

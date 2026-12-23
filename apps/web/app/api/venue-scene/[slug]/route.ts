@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { displayUrlForStoredAsset } from '@/lib/uploads';
+import { displayUrlForGuestPhoto, displayUrlForStoredAsset } from '@/lib/uploads';
 import { resolveBoothStudioContent } from '@/lib/booth-studio';
 import { withYourTableName } from '@/lib/venue-your-table';
 import type { VenueSceneTable } from '@/lib/seating-3d';
@@ -14,14 +14,14 @@ import { readShownTableNames } from '@/lib/table-auto-name.server';
 // here before returning. The RPC already privacy-gates WHICH photos appear; this
 // is purely ref → display URL. Failed refs drop to null (→ initials fallback).
 type PhotoEntry = { table: string; seatNumber: number; photoUrl: string | null };
-async function resolveScenePhotos(data: unknown): Promise<unknown> {
+async function resolveScenePhotos(data: unknown, eventId: string | null): Promise<unknown> {
   if (!data || typeof data !== 'object') return data;
   const photos = (data as { photos?: PhotoEntry[] | null }).photos;
   if (!photos || photos.length === 0) return data;
   const distinct = [...new Set(photos.map((p) => p.photoUrl).filter((r): r is string => !!r))];
   const resolved: Record<string, string> = Object.fromEntries(
     (
-      await Promise.all(distinct.map(async (ref) => [ref, await displayUrlForStoredAsset(ref)] as const))
+      await Promise.all(distinct.map(async (ref) => [ref, await displayUrlForGuestPhoto(ref, eventId)] as const))
     ).filter((e): e is [string, string] => e[1] !== null),
   );
   return {
@@ -138,7 +138,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   // so a live refresh never puts the code back in the caption.
   const named = await withYourTableName(admin, data as { you?: { table: string } | null }, readShownTableNames);
   const row = eventRow.data as { event_id?: string | null; role_palette?: unknown } | null;
-  const resolved = (await resolveBoothLogos(await resolveScenePhotos(named))) as Record<string, unknown>;
+  const resolved = (await resolveBoothLogos(await resolveScenePhotos(named, row?.event_id ?? null))) as Record<string, unknown>;
   if (resolved.published === false) return NextResponse.json(resolved);
   // A7-01: the booth shop facts and the couple's colours — the page's own joins, so a refresh changes nothing that
   // did not really move.

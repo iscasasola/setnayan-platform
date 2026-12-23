@@ -130,6 +130,25 @@ test('3 · a forged or foreign shop id never opens — it falls back to her own'
   assert.deepEqual(await S.resolveActiveShop(as(CAT), CAT, SHOP_A), { vendorProfileId: SHOP_B, owned: false });
 });
 
+test('3b · a PAUSED seat opens nothing and carries no role; un-pausing gives both back', async () => {
+  const role = await import('../../lib/vendor-role');
+  const pause = (v: string) =>
+    db.query(`UPDATE public.vendor_team_members SET deactivated_at = ${v} WHERE vendor_profile_id = $1 AND user_id = $2`, [SHOP_B, CAT]);
+  assert.equal((await role.resolveVendorStandingForProfile(as(CAT), CAT, SHOP_B))?.role, 'admin');
+  await pause('now()');
+  try {
+    assert.equal(await S.resolveActiveShop(as(CAT), CAT, SHOP_B), null);
+    assert.equal(await role.resolveVendorRoleForProfile(as(CAT), CAT, SHOP_B), null);
+    assert.equal(await role.resolveVendorStandingForProfile(as(CAT), CAT, SHOP_B), null);
+    assert.equal(await role.mayOnProfile(as(CAT), CAT, SHOP_B, 'clients'), false);
+    // The owner is not touched by somebody else's pause.
+    assert.equal((await role.resolveVendorStandingForProfile(as(BEN), BEN, SHOP_B))?.duty, 'shop_manager');
+  } finally {
+    await pause('NULL');
+  }
+  assert.deepEqual(await S.resolveActiveShop(as(CAT), CAT, SHOP_B), { vendorProfileId: SHOP_B, owned: false });
+});
+
 test('4 · a write after switching lands on the switched shop — and switching back moves the next one', async () => {
   const before = { a: await segmentsOf(SHOP_A), b: await segmentsOf(SHOP_B) };
 
@@ -185,6 +204,7 @@ test('6 · a refused shop read throws — never "you have no shop"', async () =>
       const q = {
         select: () => q,
         eq: () => q,
+        is: () => q,
         order: () => Promise.resolve({ data: null, error: { message: 'permission denied' } }),
       };
       return q;

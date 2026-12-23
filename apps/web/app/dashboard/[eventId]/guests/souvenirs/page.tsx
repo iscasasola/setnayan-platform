@@ -138,6 +138,7 @@ export default async function SouvenirTablePage({ params }: Props) {
   // that would otherwise have passed through verbatim.
   const photoDisplayUrls = await guestPhotoDisplayUrls(
     (guestsRaw ?? []) as GuestRow[],
+    eventId,
   );
 
   const roster = (guestsRaw ?? []) as GuestRow[];

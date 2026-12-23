@@ -63,6 +63,7 @@
 import type { R2BucketName } from '@/lib/r2';
 import {
   guestSelfiePolicy,
+  legacyGuestSelfiePolicy,
   paperworkScanPolicy,
   parseClientRef,
   stdSealedPolicy,
@@ -298,7 +299,11 @@ export function guestSelfieScope(eventId: unknown, guestId: unknown): CleanupSco
   const e = safeId(eventId);
   const g = safeId(guestId);
   if (!e || !g) return emptyScope('guest_face_enrollments');
-  return mintScope(`guest_face_enrollments:${e}:${g}`, [guestSelfiePolicy(e, g)]);
+  return mintScope(`guest_face_enrollments:${e}:${g}`, [
+    guestSelfiePolicy(e, g),
+    // Selfies taken before 2026-12-23 sit in the public bucket. Dropping this line would leave them undeletable.
+    legacyGuestSelfiePolicy(e, g),
+  ]);
 }
 
 /**

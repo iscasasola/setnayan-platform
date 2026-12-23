@@ -79,7 +79,7 @@ type ReadResult = { data: unknown; error: unknown };
 function stubClient(self: ReadResult, memberships: ReadResult) {
   const builder = (result: ReadResult) => {
     const chain: Record<string, unknown> = {};
-    for (const method of ['select', 'eq', 'order', 'limit']) {
+    for (const method of ['select', 'eq', 'is', 'order', 'limit']) {
       chain[method] = () => chain;
     }
     chain.maybeSingle = async () => result;

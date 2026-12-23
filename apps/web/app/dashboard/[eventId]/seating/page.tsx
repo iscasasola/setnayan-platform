@@ -250,7 +250,7 @@ export default async function SeatingPage({ params, searchParams }: Props) {
 
   // Guest photo_url is a stored r2:// ref (or a raw avatar URL) — resolve each
   // to a display URL the same way the guest list does, signing in parallel.
-  const photoDisplayUrls = await guestPhotoDisplayUrls(guests);
+  const photoDisplayUrls = await guestPhotoDisplayUrls(guests, eventId);
 
   // Deterministic per-group accent colour, indexed by the group's position in
   // the event's group list (no schema column needed). Drives the sidebar dots,

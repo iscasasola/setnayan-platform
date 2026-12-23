@@ -62,7 +62,7 @@ import {
 } from '@/lib/personalization-conflicts';
 import { formatCount } from '@/lib/format-number';
 import { eventDetailsToWrite } from '@/lib/event-details-merge';
-import { refuseLimitedHelper } from '@/lib/host-gate';
+import { refuseLimitedHelper, requireHostMembershipOrThrow } from '@/lib/host-gate';
 import { getCreatableEventTypes } from '@/lib/event-types-db';
 import { maySwitchEventKind, type EventTypeRequestRow } from '@/lib/event-type-requests';
 
@@ -396,27 +396,15 @@ export async function setPlanningMode(formData: FormData) {
   if (typeof eventId !== 'string') throw new Error('event_id required');
   const mode = modeRaw === 'manual' ? 'manual' : 'guided';
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect('/login');
+  // Hosts only. Being able to READ the event is not enough: a booked supplier or a guest can read it too.
+  await requireHostMembershipOrThrow(eventId);
 
-  // Membership gate (user-scoped read RLS): if the caller can READ this event,
-  // they're a member and may flip its planning mode.
-  const { data: membership } = await supabase
-    .from('events')
-    .select('event_id')
-    .eq('event_id', eventId)
-    .maybeSingle();
-  if (!membership) throw new Error('not a member of this event');
-
-  // Apply via the admin client AFTER the membership gate above. Why not the
+  // Apply via the admin client AFTER the host gate above. Why not the
   // user client: the `couple_can_update_event` policy keys on
   // event_members.member_type='couple', which is absent for seeded / host /
   // multi-host events — a user-client UPDATE then silently affects 0 rows (no
-  // error), so the "Switch to manual" toggle appeared to do nothing. Gating on
-  // read + writing via admin lands the flip for every legitimate member.
+  // error), so the "Switch to manual" toggle appeared to do nothing. The host gate
+  // + writing via admin lands the flip for every host.
   const admin = createAdminClient();
   const { error } = await admin
     .from('events')

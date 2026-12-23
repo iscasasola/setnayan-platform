@@ -145,7 +145,13 @@ test('the list, logo and guest-photo helpers all go through the gated signer', (
     assert.doesNotMatch(body, /presignDisplayUrl\(/, `${name} presigns directly`);
   }
   const guest = fnBody('lib/uploads.ts', 'guestPhotoDisplayUrls');
-  assert.match(guest, /displayUrlForStoredAsset\(g\.photo_url\)/);
+  assert.match(guest, /displayUrlForGuestPhoto\(g\.photo_url, eventId\)/);
+  assert.doesNotMatch(guest, /presignDisplayUrl\(/);
+  // A selfie is face data in the PRIVATE bucket (2026-12-23): public signer first, then this event's selfie folder only.
+  const one = fnBody('lib/uploads.ts', 'displayUrlForGuestPhoto');
+  assert.match(one, /displayUrlForStoredAsset\(value\)/);
+  assert.match(one, /displayUrlForPrivateStoredAsset\(value, guestSelfieEventPolicy\(eventId\)\)/);
+  assert.doesNotMatch(one, /presignDisplayUrl\(/);
 });
 
 /* ── 3 · EVERY PRIVATE READ HAS ITS OWN SCOPED SIGNER ───────────────────── */

@@ -106,6 +106,7 @@ export const resolveActiveShop = cache(
         .from('vendor_team_members')
         .select('vendor_profile_id')
         .eq('user_id', userId)
+        .is('deactivated_at', null) // a paused seat opens nothing — the database says the same (`current_vendor_ids`)
         .order('created_at', { ascending: true }),
       chosen === undefined ? readActiveShopCookie() : Promise.resolve(chosen),
     ]);

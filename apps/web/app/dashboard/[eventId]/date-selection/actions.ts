@@ -42,7 +42,7 @@ import {
   type MeaningfulDateKind,
 } from '@/lib/auspicious-date';
 import { isChineseWedding } from '@/lib/chinese-wedding';
-import { refuseLimitedHelper } from '@/lib/host-gate';
+import { getHostUserId, refuseLimitedHelper } from '@/lib/host-gate';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { updateEventDate } from '@/app/dashboard/[eventId]/actions';
 
@@ -348,11 +348,9 @@ export async function setCeremonyTypeFromFlow(
   }
   const ceremonyType = ceremonyRaw as CeremonyType;
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect('/login');
+  // The write below runs with the service role, so only a host of THIS event may reach it.
+  const hostUserId = await getHostUserId(eventId);
+  if (!hostUserId) return { ok: false, message: 'Only a host of this event can change this.' };
 
   // Vendor-lock guard mirrors the parent setEventCeremonyType. Even
   // though Phase 0 is typically pre-vendor, defense-in-depth: a host who
@@ -402,7 +400,7 @@ export async function setCeremonyTypeFromFlow(
     .update({
       ceremony_type: ceremonyType,
       ceremony_type_locked_at: nowIso,
-      ceremony_type_locked_by: user.id,
+      ceremony_type_locked_by: hostUserId,
     })
     .eq('event_id', eventId);
   if (updateError) {
@@ -423,7 +421,7 @@ export async function setCeremonyTypeFromFlow(
       source: 'phase_0_four_question_flow',
     },
     after_json: { ceremony_type: ceremonyType, ceremony_type_locked_at: nowIso },
-    actor_user_id: user.id,
+    actor_user_id: hostUserId,
   });
 
   revalidatePath(`/dashboard/${eventId}`);

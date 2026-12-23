@@ -1,5 +1,6 @@
 import { Notice } from '@/app/_components/notices/notices';
 import { getCoupleFreeWindowBanners } from '@/lib/promo-free-windows';
+import { MANILA_TZ } from '@/lib/manila-clock';
 
 /**
  * Couple-facing announcement banner for a live "free this weekend" promo window
@@ -17,9 +18,12 @@ export async function PromoFreeWindowBanner() {
   const promo = banners[0];
   if (!promo) return null;
 
+  // 🗓 The Manila day the window ends (owner 23 Dec 2026, "yes to all"). Drawn on the server, a formatter with no
+  // `timeZone` said UTC's day. Display only: when the promo actually ends (`ends_at`) is unchanged.
   const endsLabel = new Intl.DateTimeFormat('en-PH', {
     month: 'short',
     day: 'numeric',
+    timeZone: MANILA_TZ,
   }).format(new Date(promo.ends_at));
 
   // 🔔 Inventory #3 · #15 — ONE offer line for both sides (one notice system, owner approved 14 Nov 2026: "Merge"):

@@ -41,6 +41,7 @@
 // never holds funds. Recording does NOT change the order status (orthogonal).
 // ==========================================================================
 
+import { manilaDay } from '@/lib/manila-clock';
 import { useId, useState, useTransition } from 'react';
 import { CalendarCheck, FileText, Loader2, X } from 'lucide-react';
 import { ActionButton, EqualRow } from '@/components/action-button';
@@ -122,17 +123,11 @@ type Props = {
   logInSheet?: boolean;
 };
 
+// 🗓 The Manila day, like the rest of the app (owner 23 Dec 2026, "yes to all"). Display only: a formatter with no
+// `timeZone` said the browser's zone (or the server's UTC on first paint), so a deposit logged before 8 AM Manila read
+// as the day before. `manilaDay` is '' for a missing or unreadable value, as before.
 function fmtDate(iso: string | null): string {
-  if (!iso) return '';
-  try {
-    return new Date(iso).toLocaleDateString('en-PH', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-    });
-  } catch {
-    return '';
-  }
+  return manilaDay(iso);
 }
 
 export function DepositReservation({

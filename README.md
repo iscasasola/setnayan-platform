@@ -136,4 +136,4 @@ PR titles include the iteration number in the same `iter(NNNN):` form.
 
 ## License
 
-Private. © Setnayan.
+All rights reserved. This repo is publicly visible but not open source. See [`LICENSE`](LICENSE).

@@ -32,7 +32,8 @@ test('one finger or a drag turns the room; two fingers zoom and slide, inside th
   assert.match(fence, /addEventListener\('change', hold\)/);
   // Zoom stays within limits; the room is turned round a fixed centre.
   assert.match(orbit, /minDistance=\{6\}/);
-  assert.match(orbit, /maxDistance=\{Math\.max\(/);
+  assert.match(orbit, /maxDistance=\{maxOrbit\}/);
+  assert.match(room, /const maxOrbit = Math\.max\(room\.d \* 3, bounds\.span \* 1\.4\)/);
   assert.match(orbit, /target=\{\[0, 0\.5, 0\]\}/);
   // No idle spin (reduced motion or not).
   assert.doesNotMatch(room, /autoRotate/, 'the room spins by itself');

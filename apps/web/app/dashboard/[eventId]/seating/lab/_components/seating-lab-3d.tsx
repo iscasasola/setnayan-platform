@@ -94,6 +94,7 @@ import { SEAT_MANNEQUIN_READY, seatLookFromAttire, type SeatLook } from '@/lib/s
 import { SEAT_PLAN_SHOW_VIEW_EVENT } from '@/lib/seat-plan-views';
 import { RoomViewTools } from './room-view-tools';
 import { planTouchIsPinch } from '@/lib/plan-pinch';
+import { onRoomResized, restWithinOrbit } from '@/lib/room-camera-hold';
 import { fenceTarget, type FenceBox } from '@/lib/room-orbit-fence';
 import { AccentsSheet } from './accents-sheet';
 import { useSeatingLiveRefresh } from '@/app/dashboard/[eventId]/seating/_components/use-seating-live-refresh';
@@ -602,9 +603,17 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
     const onTouch = (e: TouchEvent) => {
       if (planTouchIsPinch(e.touches.length) && e.cancelable) e.preventDefault();
     };
+    /* 🖱 A trackpad pinch arrives as a ctrl+wheel. The orbit cancels it only while it is awake; parked, it let the
+       browser zoom the whole page (owner, 23 Dec 2026). Over the room it is always the room's. A plain scroll is not
+       touched, and the page's own zoom still works everywhere else. */
+    const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey && e.cancelable) e.preventDefault();
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
     el.addEventListener('touchstart', onTouch, { passive: false });
     el.addEventListener('touchmove', onTouch, { passive: false });
     return () => {
+      el.removeEventListener('wheel', onWheel);
       el.removeEventListener('touchstart', onTouch);
       el.removeEventListener('touchmove', onTouch);
     };
@@ -725,6 +734,8 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
   // room, so let the camera zoom out far enough to take the WHOLE layout in
   // (not just the fixed venue rectangle). Drives OrbitControls maxDistance.
   const bounds = useMemo(() => contentBounds(tables, room), [tables, room]);
+  // The orbit's furthest zoom. The opening view stands inside it too (`restWithinOrbit`), or the orbit snaps it in.
+  const maxOrbit = Math.max(room.d * 3, bounds.span * 1.4);
 
   // One SeatToken (colour + FigureSpec) per guest, memoised on the guest rows
   // ONLY — walker/crowd/mover/seat state changes must NOT mint fresh spec
@@ -1397,17 +1408,17 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
           <TableEyeCamera eye={eye} look={look} reduced={reduced} invalidateRef={invalidateRef} />
         ) : (
         <>
-        <CameraRig mode={mode} room={room} onBusy={setCamBusy} reduced={reduced} glidingRef={glidingRef} />
+        <CameraRig mode={mode} room={room} maxOrbit={maxOrbit} onBusy={setCamBusy} reduced={reduced} glidingRef={glidingRef} />
         <OrbitFence box={bounds} />
         {/* 📐 The top view lands on the 2D plan's own box: on a grown free board that is part of the room, off centre. */}
-        <RoomGlide room={room} planBox={board.box} reduced={reduced} glidingRef={glidingRef} rest={(aspect) => restCameraPosition(mode, room, aspect)} />
+        <RoomGlide room={room} planBox={board.box} reduced={reduced} glidingRef={glidingRef} rest={(aspect) => restCameraPosition(mode, room, aspect, maxOrbit)} />
         <OrbitControls
           makeDefault
           enabled={!camBusy}
           enableDamping={!reduced}
           dampingFactor={0.08}
           minDistance={6}
-          maxDistance={Math.max(room.d * 3, bounds.span * 1.4)}
+          maxDistance={maxOrbit}
           minPolarAngle={mode === 'build' ? 0.05 : 0.18}
           maxPolarAngle={mode === 'build' ? ROOM_VIEW_TILT + 0.2 : Math.PI / 2 - 0.04}
           target={[0, 0.5, 0]}
@@ -1637,14 +1648,18 @@ const ROOM_VIEW_TILT = 0.72;
 
 /** Where the camera rests in each mode (the rig eases here; the glide lands here). It looks at (0, 0.5, 0). The room
  *  view is pulled back until the near wall fits the screen's width (`aspect` = width / height). */
-function restCameraPosition(mode: 'build' | 'play', room: { w: number; d: number }, aspect = 0.55): THREE.Vector3 {
-  if (mode === 'play') return new THREE.Vector3(0, room.d * 1.05 + 6, room.d * 0.95 + 6);
+function restCameraPosition(mode: 'build' | 'play', room: { w: number; d: number }, aspect: number, maxOrbit: number): THREE.Vector3 {
+  const within = (x: number, y: number, z: number) => {
+    const p = restWithinOrbit({ x, y, z }, maxOrbit);
+    return new THREE.Vector3(p.x, p.y, p.z);
+  };
+  if (mode === 'play') return within(0, room.d * 1.05 + 6, room.d * 0.95 + 6);
   const halfW = Math.atan(Math.tan((42 * Math.PI) / 360) * Math.max(0.2, aspect));
   const dist = Math.max(
     Math.hypot(room.d * 0.95 + 6, room.d * 1.05 + 5.5),
     (room.w / 2 + 0.6) / Math.tan(halfW) + (room.d / 2) * Math.sin(ROOM_VIEW_TILT),
   );
-  return new THREE.Vector3(0, 0.5 + dist * Math.cos(ROOM_VIEW_TILT), dist * Math.sin(ROOM_VIEW_TILT));
+  return within(0, 0.5 + dist * Math.cos(ROOM_VIEW_TILT), dist * Math.sin(ROOM_VIEW_TILT));
 }
 
 /* ----------------------- 🪑 The room from a table ----------------------- */
@@ -1709,20 +1724,26 @@ function TableEyeCamera({
 function CameraRig({
   mode,
   room,
+  maxOrbit,
   onBusy,
   reduced,
   glidingRef,
 }: {
   mode: 'build' | 'play';
   room: { w: number; d: number };
+  /** The orbit's furthest zoom: the opening view never stands past it. */
+  maxOrbit: number;
   onBusy: (b: boolean) => void;
   reduced: boolean;
   glidingRef: { current: boolean };
 }) {
-  const { camera, size } = useThree();
+  const { camera, size, invalidate } = useThree();
   const aspect = size.width / Math.max(1, size.height);
   const target = useRef(new THREE.Vector3());
   const easing = useRef(false);
+  // 🎥 What the opening view is worked out from, read live: only a new composition starts an ease (`room-camera-hold.ts`).
+  const live = useRef({ aspect, maxOrbit });
+  live.current = { aspect, maxOrbit };
   // Mirror the reduced flag into a ref so the useFrame loop reads it live
   // (a hook can't be called inside useFrame).
   const reducedRef = useRef(reduced);
@@ -1731,8 +1752,9 @@ function CameraRig({
   }, [reduced]);
   // 🧭 A slid view (`OrbitFence`) comes back to the room's centre with each new composition: the rig looks at it.
   const controls = useThree((st) => st.controls) as unknown as { target: THREE.Vector3 } | null;
+  const { w, d } = room; // the room's SIZE, not its object: the plan's rows re-read make a new object of the same room
   useEffect(() => {
-    target.current.copy(restCameraPosition(mode, room, aspect));
+    target.current.copy(restCameraPosition(mode, { w, d }, live.current.aspect, live.current.maxOrbit));
     controls?.target.set(0, 0.5, 0);
     if (reducedRef.current) {
       // Reduced motion: SNAP to the final composition (no fly-through), but
@@ -1745,7 +1767,20 @@ function CameraRig({
     }
     easing.current = true;
     onBusy(true);
-  }, [mode, room, onBusy, camera, aspect, controls]);
+  }, [mode, w, d, onBusy, camera, controls]);
+  // 🎥 A new box size never starts the ease again and never parks the orbit: a view the person turned to is theirs.
+  const fitted = useRef(aspect);
+  useEffect(() => {
+    if (fitted.current === aspect) return;
+    fitted.current = aspect;
+    const act = onRoomResized({ easing: easing.current, camera: camera.position, lookAt: controls?.target ?? null, rest: target.current });
+    if (act === 'keep') return;
+    target.current.copy(restCameraPosition(mode, { w, d }, aspect, live.current.maxOrbit));
+    if (act === 'retarget' || glidingRef.current) return;
+    camera.position.copy(target.current);
+    camera.lookAt(0, 0.5, 0);
+    invalidate();
+  }, [aspect, mode, w, d, camera, controls, glidingRef, invalidate]);
   useFrame((_, dt) => {
     if (!easing.current || glidingRef.current) return;
     if (reducedRef.current) {

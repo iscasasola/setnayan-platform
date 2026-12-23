@@ -167,7 +167,17 @@ type WallFeedRow = {
   source_id?: string | null;
 };
 
+/**
+ * 🖼 MEMORY LANE IS PHOTOS ONLY (the P1 rule `wall_ingest` states). It reads a supplier camera's `photo_type`, but calls
+ * every GUEST capture a photo, so a guest's clip reached the feed and drew as a broken picture. Refused here, at the one
+ * place every wall surface turns a row into a tile, so the rows already filed are covered as well as new ones.
+ */
+export function isVideoKey(ref: string): boolean {
+  return /\.(mp4|m4v|mov|webm|3gp)$/i.test(ref);
+}
+
 async function rowToTile(row: WallFeedRow): Promise<WallTile | null> {
+  if (isVideoKey(row.wall_safe_r2_key)) return null;
   const url = await displayUrlForStoredAsset(row.wall_safe_r2_key, {
     ttlSeconds: TILE_URL_TTL_SECONDS,
   });

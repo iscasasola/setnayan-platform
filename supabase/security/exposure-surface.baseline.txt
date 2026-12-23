@@ -9,12 +9,12 @@
 # See README.md next to this file before changing it. Adding lines is a
 # WIDENING and fails CI; removing lines is a NARROWING and does not.
 #
-# facts: 8811
+# facts: 8812
 #   schema    4
 #   rls       0
 #   rlsforce  0
 #   tpriv     703
-#   col       6366
+#   col       6367
 #   policy    1281
 #   view      9
 #   func      448
@@ -1461,6 +1461,7 @@ col	public.creator_chapter_replies.user_id	anon=S authenticated=SI
 col	public.creator_chapters.body	anon=SIU authenticated=SIU
 col	public.creator_chapters.chapter_id	anon=SIU authenticated=SIU
 col	public.creator_chapters.created_at	anon=SIU authenticated=SIU
+col	public.creator_chapters.edited_at	anon=SIU authenticated=SIU
 col	public.creator_chapters.embed_provider	anon=SIU authenticated=SIU
 col	public.creator_chapters.embed_url	anon=SIU authenticated=SIU
 col	public.creator_chapters.event_id	anon=SIU authenticated=SIU
@@ -7267,7 +7268,7 @@ policy	public.creator_chapter_replies|replies_public_read	mode=PERMISSIVE cmd=SE
 policy	public.creator_chapters|admin_full_access_creator_chapters	mode=PERMISSIVE cmd=ALL roles=authenticated using=( SELECT is_admin() AS is_admin) check=( SELECT is_admin() AS is_admin)
 policy	public.creator_chapters|creator_owns_chapter	mode=PERMISSIVE cmd=ALL roles=authenticated using=(user_id = ( SELECT auth.uid() AS uid)) check=(user_id = ( SELECT auth.uid() AS uid))
 policy	public.creator_chapters|public_can_read_published_article	mode=PERMISSIVE cmd=SELECT roles=anon,authenticated using=((status = 'published'::text) AND (slug IS NOT NULL) AND (removed_at IS NULL) AND (published_at <= now()) AND (NOT posted_anonymously) AND (held_at IS NULL) AND article_author_is_public(user_id, is_journal, posted_as_vendor_id)) check=NULL
-policy	public.creator_chapters|public_can_read_published_chapter	mode=PERMISSIVE cmd=SELECT roles=anon,authenticated using=((status = 'published'::text) AND (NOT posted_anonymously) AND (held_at IS NULL) AND (EXISTS ( SELECT 1 FROM users u WHERE ((u.user_id = creator_chapters.user_id) AND (u.public_profile_enabled = true))))) check=NULL
+policy	public.creator_chapters|public_can_read_published_chapter	mode=PERMISSIVE cmd=SELECT roles=anon,authenticated using=((status = 'published'::text) AND (NOT posted_anonymously) AND (held_at IS NULL) AND (removed_at IS NULL) AND ((published_at <= now()) OR ((published_at IS NULL) AND (NOT is_journal))) AND (EXISTS ( SELECT 1 FROM users u WHERE ((u.user_id = creator_chapters.user_id) AND (u.public_profile_enabled = true))))) check=NULL
 policy	public.cron_job_runs|cron_job_runs_admin_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=( SELECT is_admin() AS is_admin) check=NULL
 policy	public.csp_violation_reports|csp_violation_reports_admin_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=( SELECT is_admin() AS is_admin) check=NULL
 policy	public.custom_domains|admin_full_access_domains	mode=PERMISSIVE cmd=ALL roles=authenticated using=( SELECT is_admin() AS is_admin) check=( SELECT is_admin() AS is_admin)

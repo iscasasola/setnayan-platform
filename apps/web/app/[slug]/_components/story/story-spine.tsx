@@ -73,6 +73,7 @@ import { ArrangedSheet } from './arranged-sheet';
 import { placeSheetsOnDays, refsOnSheets, withoutPlacedMedia } from '@/lib/story-sheet';
 import type { DrawnSheet } from '@/lib/story-pages';
 import { countNoun } from '@/lib/format-number';
+import { watchLiveOccasion } from '@/lib/watch-live-occasion';
 
 /** The tallest a bar is drawn, in axis units. `BASELINE_Y` in the clock is 50. */
 const MAX_BAR = 46;
@@ -660,7 +661,7 @@ export function StorySpine({
     palette: facts.palette,
     madeWith: data.servicesAvailed.map((name) => ({
       name,
-      note: `Used for this ${words.occasion}.`,
+      note: `Used for this ${watchLiveOccasion(words.occasion)}.`,
       stamps: [],
     })),
     /*
@@ -684,7 +685,7 @@ export function StorySpine({
       )
       .map((f) => ({ value: f.n.toLocaleString('en-PH'), label: f.label, note: null })),
     captureCount: countForLayer(data.metrics.photos, guestOpen),
-    words: { host: words.host, occasion: words.occasion },
+    words: { host: words.host, occasion: watchLiveOccasion(words.occasion) },
   });
 
   /*
@@ -754,7 +755,7 @@ export function StorySpine({
           anchors={anchors}
           windowMs={windowMs}
           eventId={eventId}
-          occasion={words.occasion}
+          occasion={watchLiveOccasion(words.occasion)}
           host={words.host}
           storyCard={storyCard}
           keptUntil={keptUntil}
@@ -800,7 +801,7 @@ export function StorySpine({
               through on the one event that must never show it.
             */}
             {words.solemn ? null : (
-              <Relive slides={reliveSlides} label={`Relive this ${words.occasion}`} />
+              <Relive slides={reliveSlides} label={`Relive this ${watchLiveOccasion(words.occasion)}`} />
             )}
             {actions}
           </div>
@@ -867,7 +868,7 @@ export function StorySpine({
             openingSuffix={opening?.stampSuffix ?? ''}
             openingLabel={opening?.title ?? 'The road to the day'}
             withheldNote={`What was shot at this minute is filling in for the people of this event. It publishes here when the ${words.host} says so.`}
-            find={<FindInThisDay occasion={words.occasion} />}
+            find={<FindInThisDay occasion={watchLiveOccasion(words.occasion)} />}
           />
         </div>
       ) : null}
@@ -1437,7 +1438,8 @@ function coverSentence(data: EditorialData, words: EventWords): string {
   if (own) return own;
   const first = data.draft?.leadParagraphs?.[0]?.trim() ?? data.loveStoryParagraphs[0]?.trim();
   if (first) return first.length > 260 ? `${first.slice(0, 257)}…` : first;
-  return `A ${words.occasion} doesn't start on the day. Everything here is filed under the moment it happened — scroll, and the clock moves with it.`;
+  const thing = watchLiveOccasion(words.occasion);
+  return `${/^[aeiou]/i.test(thing) ? 'An' : 'A'} ${thing} doesn't start on the day. Everything here is filed under the moment it happened — scroll, and the clock moves with it.`;
 }
 
 /** How wide a net a minute casts when it gathers the voices that are about it. */

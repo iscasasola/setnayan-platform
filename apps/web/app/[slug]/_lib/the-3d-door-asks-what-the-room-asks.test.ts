@@ -39,7 +39,7 @@ const rooms = (over: Partial<RoomLinksInput> = {}): RoomLinksInput => ({
   current: null,
   guestToken: null,
   seatingSurfaceEnabled: true,
-  seatingPublished: true,
+  seatingPublished: true, dayOver: false,
   venueRoomPosted: true,
   pabuyaRouteEnabled: false,
   enabledEgiftCount: 0,

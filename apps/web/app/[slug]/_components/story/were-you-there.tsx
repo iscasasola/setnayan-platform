@@ -62,7 +62,7 @@ export function WereYouThere({
   anchors: readonly IndexAnchor[];
   windowMs: number;
   eventId: string;
-  /** "wedding", "celebration" — resolved by the caller from the event's words. */
+  /** "event", or a funeral's "gathering" — resolved by the caller (`watchLiveOccasion`). */
   occasion: string;
   /** "couple", "host", "celebrant". */
   host: string;

@@ -66,7 +66,7 @@ test('G1 · the seat pass hides "See you soon." once the day has closed — and 
   assert.equal((findSeat.match(/<SeatFrame\b/g) ?? []).length, (findSeat.match(/dayOver=\{theDayIsOverAt\(theDayFor\(event\)\)\}/g) ?? []).length, 'a SeatFrame is not told the day is over');
   const pass = read('app/[slug]/seat/page.tsx');
   assert.match(pass, /const dayOver = theDayIsOverAt\(eventDate\);/);
-  assert.match(pass, /\{dayOver \? null : <p [^>]*>See you soon\.<\/p>\}/);
+  assert.match(pass, /\{dayOver \|\| notComing \? null : <p [^>]*>See you soon\.<\/p>\}/);
   assert.doesNotMatch(pass + findSeat + read('app/[slug]/find-seat/_components/seat-frame.tsx'), /Thank you for celebrating/, 'the owner said hide it, not replace it');
 });
 

@@ -49,6 +49,7 @@ import { ActionButton } from '@/components/action-button';
 import { StepPick } from '@/app/onboarding/_shared/step-field';
 import { countNoun } from '@/lib/format-number';
 import { manilaDayKey } from '@/lib/manila-clock';
+import { daysToGoCount } from '@/lib/countdown-target';
 import { heatTier, monthDemand } from '@/lib/hot-date';
 import {
   asksHowManyDays,
@@ -491,7 +492,9 @@ export function DateCalendar({
     if (multi.length === 0) {
       pickHtml = 'Pick your date — or up to 4 within 3 months';
     } else if (multi.length === 1) {
-      const dd = daysBetween(today, sorted[0]!);
+      /* 🔢 Home's own count (`daysToGoCount`: whole days of real time left, Manila) — this subtracted calendar days and
+         read one more than Home for the same date (walk of 24 Dec 2026). */
+      const dd = daysToGoCount(toISO(sorted[0]!), null, Date.now()) ?? 0;
       pickHtml = (
         <>
           Your date: <b>{fmtFull(sorted[0]!)}</b> · {dd <= 0 ? 'today' : countNoun(dd, 'day', 'days')}{' '}

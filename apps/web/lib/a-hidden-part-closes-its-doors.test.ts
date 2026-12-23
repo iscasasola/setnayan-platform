@@ -33,7 +33,7 @@ const src = (rel: string) => stripComments(readFileSync(join(__dirname, '..', re
 
 test('1 · the rail: a seat plan that is withheld, and a gift count of none, draw no door', () => {
   const open: RoomLinksInput = {
-    slug: 'fx', current: null, guestToken: null, seatingSurfaceEnabled: true, seatingPublished: true, venueRoomPosted: true,
+    slug: 'fx', current: null, guestToken: null, seatingSurfaceEnabled: true, seatingPublished: true, dayOver: false, venueRoomPosted: true,
     pabuyaRouteEnabled: true, enabledEgiftCount: 2, pabuyaViewerAllowed: true, recapPublished: false, liveHubOpen: false,
   };
   const keys = (i: RoomLinksInput) => resolveRoomLinks(i).map((l) => l.key);

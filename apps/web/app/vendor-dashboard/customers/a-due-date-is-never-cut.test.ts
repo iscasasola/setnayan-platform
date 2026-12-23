@@ -19,3 +19,9 @@ test('1 · a payment row’s line wraps, so its due date is whole', () => {
 test('2 · the meter names what was received, not only what it is out of', () => {
   assert.match(read('clients/[eventId]/_components/customer-money-fold.tsx'), /\{formatPhp\(figures\.paid\)\} received of \{formatPhp\(figures\.total\)\}/);
 });
+
+test('3 · beside a list of clients, the right column never says there are none', () => {
+  // Show › To collect, Overdue and Schedules draw rows that go to the client's page and never open in the column, so
+  // its resting words stood next to a full list: "No clients here yet." The empty list has its own words.
+  assert.doesNotMatch(read('customers/page.tsx'), /columns=\{\{ rest: 'No clients/);
+});

@@ -1222,7 +1222,7 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
               body={search.gear === '1' ? <CustomersSettingsBody seg="events" search={search} daysTools={monthPart.folds} /> : null}
             />
           }
-          columns={{ rest: 'No clients here yet. New inquiries and bookings show here, by date.' }}
+          columns={{ rest: 'Pick a client from the list to see them here.' }}
           between={
             paydayIncomplete ? (
               <p role="status" className="mb-2 text-sn-md text-[color:var(--m-slate-2)]">

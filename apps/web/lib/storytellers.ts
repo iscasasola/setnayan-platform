@@ -222,6 +222,8 @@ export async function loadFeaturedChaptersResult(
       // 🕶 The shelf names each story's writer, so an anonymous post (Articles Stage 1) is never on it.
       .eq('posted_anonymously', false)
       .is('held_at', null)
+      .is('removed_at', null)
+      .lte('published_at', new Date().toISOString())
       .not('showcase_featured_at', 'is', null)
       .order('showcase_feature_rank', { ascending: true, nullsFirst: false })
       .order('showcase_featured_at', { ascending: false })
@@ -303,6 +305,7 @@ export async function loadChapterCutsForEvents(
       // ⚠ A chapter written by the host stamps itself included (DB trigger), so
       // this never hides a couple's own story from their own day.
       .not('host_included_at', 'is', null)
+      .is('removed_at', null)
       .order('published_at', { ascending: false });
     const rows = (data ?? []) as Pick<
       ChapterRow,
@@ -358,6 +361,8 @@ export async function loadFeaturedChaptersCreditingVendor(vendorKeys: {
       // 🕶 The shelf names each story's writer, so an anonymous post (Articles Stage 1) is never on it.
       .eq('posted_anonymously', false)
       .is('held_at', null)
+      .is('removed_at', null)
+      .lte('published_at', new Date().toISOString())
       .not('showcase_featured_at', 'is', null)
       .order('showcase_feature_rank', { ascending: true, nullsFirst: false })
       .order('showcase_featured_at', { ascending: false })
@@ -583,6 +588,7 @@ export async function loadStorytellerCandidatesForAdmin(
       .select(FEATURED_FIELDS)
       .eq('status', 'published')
       .eq('is_journal', false) // 📰 the Journal is Setnayan's articles, never a storyteller candidate
+      .is('removed_at', null) // taken down by Setnayan: nothing to feature
       .order('published_at', { ascending: false })
       .limit(limit);
     if (error) {

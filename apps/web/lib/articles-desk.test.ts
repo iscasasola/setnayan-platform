@@ -114,3 +114,12 @@ test('7 · Rules sets the post limit, and it has one editor', () => {
   }
   assert.match(read('app/admin/articles/page.tsx'), /<PausedNote limit=\{limit\}/, 'the paused note stands on every view');
 });
+
+test('8 · taken down means everywhere: no reader of published chapters forgets it', () => {
+  const readers: Record<string, number> = { 'lib/creator-public.ts': 3, 'lib/storytellers.ts': 4, 'lib/chapters-on-this-day.ts': 1, 'lib/creator-offers.ts': 1 };
+  for (const [f, n] of Object.entries(readers)) {
+    const reads = read(f).split("from('creator_chapters')").slice(1).map((q) => q.slice(0, q.indexOf(';'))).filter((q) => /'published'/.test(q));
+    assert.equal(reads.length, n, `${f} has a new public read: check it leaves out what was taken down`);
+    for (const q of reads) assert.match(q, /\.is\('removed_at', null\)/, `${f} still shows an article that was taken down`);
+  }
+});

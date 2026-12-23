@@ -32,7 +32,9 @@ export const takedownReasonLabel = (r: TakedownReason): string => TAKEDOWN_REASO
 
 export type WriterNoticeWhat =
   | { did: 'taken_down'; kind: 'article' | 'comment'; reason: TakedownReason }
-  | { did: 'shown'; kind: 'article' | 'comment' };
+  | { did: 'shown'; kind: 'article' | 'comment' }
+  /** A take-down reversed (pick 2). They were told it came down, so they are told it is back. */
+  | { did: 'put_back'; kind: 'article' | 'comment' };
 
 /** `title` is the article's own title: theirs, or the one their comment sits under. */
 export function writerNotice(what: WriterNoticeWhat, title: string | null): { title: string; body: string } {
@@ -40,6 +42,7 @@ export function writerNotice(what: WriterNoticeWhat, title: string | null): { ti
   const it = what.kind === 'article' ? (named ? `your article ${named}` : 'your article') : named ? `your comment on ${named}` : 'your comment';
   const It = it.charAt(0).toUpperCase() + it.slice(1);
   const kind = what.kind === 'article' ? 'article' : 'comment';
+  if (what.did === 'put_back') return { title: `Your ${kind} is showing again`, body: `After a second look, ${it} is showing again.` };
   return what.did === 'taken_down'
     ? { title: `Your ${kind} was taken down`, body: `After a review, ${it} was taken down. Reason: ${takedownReasonLabel(what.reason)}.` }
     : { title: `Your ${kind} is showing now`, body: `${It} was held for a quick check. It is showing now.` };

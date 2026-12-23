@@ -10,7 +10,7 @@
  *   Work       Queue · Kind ▾  (all 17 queues, disputes and fraud included)  ·  Messages · From ▾
  *   Money      To approve · Records · Prices · Offers & gifts (/admin/offers, NEW)
  *   People     Look up · Papers · Ties
- *   Catalogue  Services · Studio · How the app finds things
+ *   Catalogue  Services · Studio · Articles · How the app finds things
  *   Insights   one page, View ▾
  *   Setup      Team · Switches & delivery · Business, keys & privacy · Help   (under the avatar, owner-only)
  *
@@ -359,6 +359,20 @@ export const ADMIN_MERGED_PAGES: readonly AdminMergedPage[] = [
       // 📣 Walkthrough 4 (1 Dec 2026): with no view of its own, `?tab=facebook-ads` fell to the bare `/admin/studio`
       // match and the header read "Studio · Website" over the Facebook ads surface.
       v('facebook-ads', 'Facebook ads', '/admin/studio?tab=facebook-ads', { kindGroup: 'Stories & social' }),
+    ],
+  },
+  // 📰 The Articles desk (owner 8 Dec 2026, "Approve all picks"). To review is a second door to the User reports rows on
+  // articles; it wears no queue count here, because that queue also counts photo and chat reports.
+  {
+    key: 'articles',
+    place: 'catalogue',
+    label: 'Articles',
+    picker: 'View',
+    href: '/admin/articles',
+    line: 'Held comments, reports, and every article: take one down with a reason, or put it back.',
+    views: [
+      v('to-review', 'To review', '/admin/articles', { match: ['/admin/articles'], tip: 'Held comments and reports on articles, oldest first.' }),
+      v('all', 'All articles', '/admin/articles?view=all', { match: ['/admin/articles?view=all'] }),
     ],
   },
   {

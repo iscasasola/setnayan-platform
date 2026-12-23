@@ -60,6 +60,7 @@ export async function loadChaptersOnThisDay(
     .eq('event_id', eventId)
     .in('status', ['event', 'published'])
     .not('host_included_at', 'is', null)
+    .is('removed_at', null)
     .order('published_at', { ascending: false });
   if (error) {
     // Rejected, not thrown — the only symptom of a phantom column or a refused

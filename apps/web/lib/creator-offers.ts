@@ -152,7 +152,8 @@ export async function fetchEligibleCreators(opts?: {
     // 🕶 Articles Stage 1 (20271379713767; carried over from PR #8816): an anonymous post is never its writer's own. A
     // supplier reads this count, so counting one would tell them the person posted anonymously.
     .eq('posted_anonymously', false)
-    .is('held_at', null);
+    .is('held_at', null)
+    .is('removed_at', null);
   if (chapterError) {
     console.error('[supabase-error] lib/creator-offers.ts · fetchEligibleCreators chapters', chapterError.message);
     return null;

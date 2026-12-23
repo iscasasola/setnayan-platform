@@ -154,6 +154,7 @@ export const ADMIN_TAB_MAP: readonly AdminTabEntry[] = [
     tab: 'catalogue',
     note: 'What each kind of supplier is offered to recommend — a catalogue map, not money.',
   },
+  { route: '/admin/articles', tab: 'catalogue', note: 'The Articles desk: held comments, reports and every article (owner 8 Dec 2026).' },
   { route: '/admin/studio', tab: 'catalogue', note: 'Templates & media; several of its tabs are mapped elsewhere by content.' },
   { route: '/admin/hub-music', tab: 'catalogue' },
   { route: '/admin/background-videos', tab: 'catalogue', note: 'Design kit › Backgrounds extends this.' },

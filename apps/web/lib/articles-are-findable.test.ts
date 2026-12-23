@@ -79,7 +79,9 @@ test('1 · one address: Build 2’s /articles/{slug}, never spelled by hand', ()
 });
 
 test('2 · a hidden post is a removed post: Hide sets removed_at, and every list’s read filters it', () => {
-  const action = src('app/admin/user-reports/actions.ts');
+  // Since 23 Dec 2026 the take-down lives in one file that User reports and the Articles desk both call.
+  assert.match(src('app/admin/user-reports/actions.ts'), /await takeDown\(/, 'an admin Hide must take the article down');
+  const action = src('lib/article-take-down.server.ts');
   assert.match(action, /from\('creator_chapters'\)\s*\.update\(\{[^}]*removed_at:/, 'an admin Hide must take the article down');
   assert.match(action, /revalidatePath\('\/sitemap-articles\.xml'\)/, 'a Hide must refresh the sitemap at once');
   assert.match(action, /revalidatePath\('\/llms\.txt'\)/, 'a Hide must refresh llms.txt at once');
@@ -98,7 +100,7 @@ test('2 · a hidden post is a removed post: Hide sets removed_at, and every list
     const body = fnBody(reads, fn);
     assert.match(body, /onlyPublicArticles\(\s*supabase\s*\.from\('creator_chapters'\)/, `${fn} lists a removed post or a draft — it skips onlyPublicArticles`);
   }
-  for (const rel of ['lib/articles-index.ts', 'lib/articles-index.server.ts', 'app/admin/user-reports/actions.ts']) {
+  for (const rel of ['lib/articles-index.ts', 'lib/articles-index.server.ts', 'app/admin/user-reports/actions.ts', 'lib/article-take-down.server.ts']) {
     assert.doesNotMatch(src(rel), /CHAPTER_HIDE_NOTE|hiddenChapterIds/, `${rel} keeps a second “hidden” test beside removed_at`);
   }
 });

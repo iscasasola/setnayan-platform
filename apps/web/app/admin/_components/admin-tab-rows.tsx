@@ -46,6 +46,8 @@ import { useAdminAddress } from './admin-address';
 import css from './admin-tab-rows.module.css';
 import { PeopleShowSort } from '../directory/_components/people-show-sort';
 import { PayoutsShowSort } from '../payouts/payouts-show-sort';
+import { SearchBox } from '@/app/_components/search-box';
+import { deskHref, deskParams } from '@/lib/articles-desk';
 
 /** A read that failed is never a 0. */
 export const COUNT_REFUSED = 'Couldn’t count — not the same as none';
@@ -208,6 +210,8 @@ export function AdminThumbRow({ at }: { /** Lab only. */ at?: string } = {}) {
   const { params } = useAdminAddress(at);
   if (!place || (place.kind !== 'tab' && place.kind !== 'landing')) return null;
   const { tab } = place;
+  // 📰 All articles looks through its own list (drawing 8 Dec 2026, "Search articles"); every other view keeps the console's.
+  const articles = place.kind === 'tab' && place.view.key === 'articles.all' ? deskParams(Object.fromEntries(['view', 'show', 'sort', 'q'].map((k) => [k, params?.get(k) ?? undefined]))) : null;
   return (
     // From 1024 the top bar's own search box is the search; the dock would draw a second one in the page.
     <div className="lg:hidden" data-admin-thumb={tab.key}>
@@ -215,7 +219,9 @@ export function AdminThumbRow({ at }: { /** Lab only. */ at?: string } = {}) {
         <ThumbRow
           name={`admin-${tab.key}`}
           field={{
-            node: (
+            node: articles ? (
+              <SearchBox placeholder="Search articles" defaultValue={articles.q} keep={deskHref({ ...articles, q: '', item: null }).split('?')[1] ?? ''} data="articles-desk-phone" />
+            ) : (
               /* It LOOKS like the field and IS a button: the console's search is one panel (⌘K on a computer), and
                  a real input here would be a second box whose first keystroke lands somewhere about to vanish. */
               <button
@@ -238,6 +244,9 @@ export function AdminThumbRow({ at }: { /** Lab only. */ at?: string } = {}) {
               : // 📐 Admin clean port (owner 19 Nov 2026): Payouts' four filters sit behind this round, as People's do.
                 place.kind === 'tab' && place.view.key === 'to-approve.payouts'
                 ? { node: <PayoutsShowSort params={params} /> }
+                : // 📰 The Catalogue's ＋ makes a category: never on the Articles desk.
+                place.kind === 'tab' && place.view.key.startsWith('articles.')
+                ? null
                 : tab.create
                 ? { icon: Plus, label: tab.create.label, href: tab.create.href }
                 : null

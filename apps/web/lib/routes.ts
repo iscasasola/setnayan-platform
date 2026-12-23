@@ -40,6 +40,8 @@ export const routes = {
       pricingReport: () => `/admin/addons/pricing-report`,
     },
     approvals: () => `/admin/approvals`,
+    /** Catalogue › Articles, the Articles desk (owner 8 Dec 2026). */
+    articles: () => `/admin/articles`,
     brain: () => `/admin/ugat?tab=brain`,
     budgetPlanner: () => `/admin/budget-planner`,
     connectionLogs: () => `/admin/app-performance?tab=connection-logs`,

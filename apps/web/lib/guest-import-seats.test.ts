@@ -306,8 +306,10 @@ test('6c · the lock: free → held for the writes and let go; someone else, or 
   const fn = src.slice(src.indexOf('async function writeSeatPart('));
   assert.match(fn, /rpc\('acquire_seating_editor_lock'/);
   assert.match(fn, /if \(lock\.status === 'held_by_other'\) return \{ done: 0, skipped: 0, wait: 'other' \};/);
-  assert.match(fn, /if \(lock\.status === 'refreshed'\) return \{ done: 0, skipped: 0, wait: 'me' \};/, 'a lock this upload did not take is written under');
+  assert.match(fn, /if \(lock\.status === 'refreshed' && before\.who !== 'free'\) return \{ done: 0, skipped: 0, wait: 'me' \};/, 'a lock this upload did not take is written under');
   assert.match(fn, /finally \{\s*await supabase\.rpc\('release_seating_editor_lock', \{ p_lock_id: lockId \}\);/);
+  // The couple's own lock with no live window behind it (closed without Done, 90 s gone) is taken, as anyone else's is.
+  assert.ok(fn.indexOf('const before = await seatPlanEditorNow(') < fn.indexOf("rpc('acquire_seating_editor_lock'"));
   assert.ok(fn.indexOf("wait: 'me'") < fn.indexOf('try {'), 'the lock is let go only when this upload took it');
   // Each write carries the lock, so the seat plan's own check (`assertSeatingLockHeld`) passes for this holder only.
   assert.match(fn, /fd\.set\('lock_id', lockId\);/);

@@ -1,6 +1,6 @@
 'use client';
 
-import { useContext } from 'react';
+import { useContext, useRef } from 'react';
 import { useGuestActions } from './guest-actions-context';
 import { StayForm } from '@/app/_components/stay-form';
 import { TEAM_SIDE_LABELS, type GuestGroupTeamSide } from '@/lib/guests';
@@ -14,11 +14,15 @@ export function NewGroupInlineForm({
   eventId,
   selectedIds,
   onClose,
+  onMade,
 }: {
   eventId: string;
   selectedIds: string[];
   onClose: () => void;
+  /** Saved: the group's name, so the list can say it was made (the sheet closes and the rows look the same). */
+  onMade: (name: string) => void;
 }) {
+  const name = useRef<HTMLInputElement>(null);
   // A sideless event's group has no team side to pick: the action stores
   // 'both' when the field is absent (createGuestGroup).
   const hasSides = useContext(GuestListHasSidesContext);
@@ -29,7 +33,8 @@ export function NewGroupInlineForm({
       door="guests.createGuestGroup"
       action={createGuestGroup.bind(null, eventId)}
       save={stay}
-      onSaved={onClose}
+      resetOnSaved={false}
+      onSaved={() => onMade(name.current?.value.trim() || 'Group')}
       className="mt-3 flex flex-wrap items-end gap-2 rounded-md border border-ink/10 bg-cream/60 p-3"
     >
       <input type="hidden" name="event_id" value={eventId} />
@@ -41,6 +46,7 @@ export function NewGroupInlineForm({
           Group name
         </label>
         <input
+          ref={name}
           type="text"
           name="label"
           maxLength={64}

@@ -93,6 +93,6 @@ test('9 · a refusal below the fold is brought into sight', () => {
 
 test('10 · a guest file that could not be sent is said, and stays chosen', () => {
   const src = read(`${EV}/guests/import/import-form.tsx`);
-  assert.match(src, /catch \(e\) \{\s*if \(isNextControlFlow\(e\)\) throw e;\s*keepWhatWasTyped\(upload\.current\);\s*setUnsent\(thrownWords\(/);
+  assert.match(src, /catch \(e\) \{\s*if \(isNextControlFlow\(e\)\) \{\s*saved\.current = true;\s*throw e;\s*\}\s*keepWhatWasTyped\(upload\.current\);\s*setUnsent\(thrownWords\(/);
   assert.equal(src.match(/<p role="alert" className="text-sn-base text-terracotta-700">/g)?.length, 2, 'the upload and the preview both say it');
 });

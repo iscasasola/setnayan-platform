@@ -165,6 +165,9 @@ async function writeSeatPart(
     (user.user_metadata?.full_name as string | undefined) ||
     user.email?.split('@')[0] ||
     'Someone';
+  // Their own lock is answered "refreshed" however old it is, and that answer makes it live again. So whether a window
+  // really still holds it is asked first: a plan closed without Done must not hold the upload back for good.
+  const before = await seatPlanEditorNow(supabase, eventId, user.id);
   const { data: held, error: lockErr } = await supabase.rpc('acquire_seating_editor_lock', { p_event_id: eventId, p_label: label });
   const lock = (held ?? null) as { status?: string; lock_id?: string } | null;
   if (lockErr || !lock?.status) {
@@ -172,8 +175,8 @@ async function writeSeatPart(
     return { done: 0, skipped: 0, wait: 'unread' };
   }
   if (lock.status === 'held_by_other') return { done: 0, skipped: 0, wait: 'other' };
-  if (lock.status === 'refreshed') return { done: 0, skipped: 0, wait: 'me' };
-  if ((lock.status !== 'acquired' && lock.status !== 'took_over') || !lock.lock_id) return { done: 0, skipped: 0, wait: 'denied' };
+  if (lock.status === 'refreshed' && before.who !== 'free') return { done: 0, skipped: 0, wait: 'me' };
+  if (!['acquired', 'took_over', 'refreshed'].includes(lock.status) || !lock.lock_id) return { done: 0, skipped: 0, wait: 'denied' };
   const lockId = lock.lock_id;
   try {
     const { data: fresh, error } = await supabase.from('guests').select(GUEST_COLUMNS).eq('event_id', eventId).is('deleted_at', null);

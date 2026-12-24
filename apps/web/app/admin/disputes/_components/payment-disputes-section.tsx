@@ -3,10 +3,12 @@ import { Receipt } from 'lucide-react';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { relativeTime } from '@/lib/activity';
+import { shortDate } from '@/lib/budget-page-view';
 import { displayUrlForPrivateStoredAsset } from '@/lib/uploads';
 import { budgetPaymentProofPolicy } from '@/lib/r2-client-ref';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { settlePaymentDispute } from '../actions';
+import { SENT_AGAIN_CLOSE, SENT_AGAIN_UNREAD, sentAgainLine, type SentAgain } from '@/lib/admin/payment-sent-again';
 import { FullAdminSettles } from './full-admin-settles';
 import { KeptForm } from '@/app/admin/_components/kept-form';
 
@@ -69,6 +71,16 @@ export async function PaymentDisputesSection({ canSettle }: { canSettle: boolean
     }
   }
 
+  // 🔁 Sent again since? The later payment already carries the money, so this one may only be closed. `null` = unread.
+  let again: Map<string, SentAgain> | null = new Map();
+  if (rows && rows.length > 0) {
+    const { data: sent, error: sentErr } = await admin.rpc('refused_payments_sent_again', {
+      p_payment_ids: rows.map((r) => r.payment_id),
+    });
+    if (sentErr) logQueryError('AdminDisputesPage (payments sent again)', sentErr);
+    again = sentErr ? null : new Map(((sent ?? []) as SentAgain[]).map((a) => [a.refused_payment_id, a]));
+  }
+
   // The couple's receipt sits in the PRIVATE thread-files bucket; sign it from
   // the one folder its writer accepts, exactly as the supplier's card does.
   // A8·E-4: a receipt on file that could not be signed is 'unsigned' — said as such, never "no receipt on file".
@@ -114,6 +126,7 @@ export async function PaymentDisputesSection({ canSettle }: { canSettle: boolean
         <ul className="flex flex-col gap-3">
           {rows.map((r) => {
             const receipt = receiptByPayment.get(r.payment_id) ?? null;
+            const sentAgain = again?.get(r.payment_id) ?? null;
             return (
               <li key={r.payment_id} className="py-4 border-t border-ink/10">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -150,6 +163,15 @@ export async function PaymentDisputesSection({ canSettle }: { canSettle: boolean
                   <p className="mt-2 text-xs text-ink/50">The supplier gave no reason.</p>
                 )}
 
+                {sentAgain ? (
+                  <p className="mt-2 text-xs text-ink" data-sent-again={sentAgain.confirmed ? 'confirmed' : 'waiting'}>
+                    {sentAgainLine(sentAgain, peso(Number(sentAgain.amount_php)), sentAgain.paid_at ? shortDate(sentAgain.paid_at) : null)}{' '}
+                    {SENT_AGAIN_CLOSE}
+                  </p>
+                ) : again === null ? (
+                  <p className="mt-2 text-xs text-ink/70" data-sent-again="unread">{SENT_AGAIN_UNREAD}</p>
+                ) : null}
+
                 {canSettle ? (
                   <KeptForm action={settlePaymentDispute} className="mt-3 flex flex-col gap-2">
                     <input type="hidden" name="payment_id" value={r.payment_id} />
@@ -166,13 +188,15 @@ export async function PaymentDisputesSection({ canSettle }: { canSettle: boolean
                       className="w-full rounded-lg border border-ink/15 px-3 py-2 text-xs text-ink"
                     />
                     <div className="flex flex-wrap gap-2">
-                      <SubmitButton
-                        name="outcome"
-                        value="payment_stands"
-                        className="rounded-lg bg-ink px-3 py-2 text-xs text-white"
-                      >
-                        The payment stands
-                      </SubmitButton>
+                      {sentAgain ? null : (
+                        <SubmitButton
+                          name="outcome"
+                          value="payment_stands"
+                          className="rounded-lg bg-ink px-3 py-2 text-xs text-white"
+                        >
+                          The payment stands
+                        </SubmitButton>
+                      )}
                       <SubmitButton
                         name="outcome"
                         value="not_received"

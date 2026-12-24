@@ -1,7 +1,7 @@
 'use server';
 
 /**
- * The couple's hand-made order for ONE bench category — read, write, reset.
+ * The couple's hand-made order for ONE bench category. Saving an empty pin set resets it.
  *
  * Owner 2026-09-09: *"per category"* and *"all hosts of that event see the same
  * order."* So the arrangement lives on the celebration (unlike the sort lens,
@@ -100,41 +100,6 @@ export async function saveBenchArrangement(input: {
       .insert(rows);
     if (insertError) return { ok: false, error: insertError.message };
   }
-
-  revalidatePath(`/dashboard/${eventId}/vendors`);
-  return { ok: true };
-}
-
-/**
- * Reset — give ONE category's rail back to the lens.
- *
- * ⚠ ONE CATEGORY. That is not a detail of the implementation, it is the owner's
- * ruling: an arrangement is per category, so the control that undoes it reaches
- * exactly as far. A couple who arranged their caterers three weeks ago must not
- * lose that by tidying their florists today.
- */
-export async function resetBenchArrangement(input: {
-  eventId: string;
-  tile: string;
-}): Promise<ArrangementResult> {
-  const helperRefusal = await limitedHelperRefusal(input.eventId, 'vendors');
-  if (helperRefusal) return { ok: false, error: helperRefusal };
-  const eventId = String(input.eventId ?? '').trim();
-  const tile = cleanTile(input.tile);
-  if (!eventId || !tile) return { ok: false, error: 'Missing event or category.' };
-
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return { ok: false, error: 'Please sign in.' };
-
-  const { error } = await supabase
-    .from('event_bench_arrangement')
-    .delete()
-    .eq('event_id', eventId)
-    .eq('tile', tile);
-  if (error) return { ok: false, error: error.message };
 
   revalidatePath(`/dashboard/${eventId}/vendors`);
   return { ok: true };

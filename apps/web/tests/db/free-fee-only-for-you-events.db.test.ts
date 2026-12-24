@@ -6,10 +6,10 @@
  * are the celebrant) once a supplier comes in, it is locked that way."* Confirmed: *"Yes, that's it"*.
  *
  *   1 · ONE READER, TWO HALVES: `booking_fee_event_is_for_you` and `isForYouEvent` answer the same for every word.
- *   2 · EVERY FREE PATH on an event made for someone else (or never recorded) is BILLED — the import, the launch
- *       offer, a free-fee window, the every-Nth booking fee, a free booking fee ticket — and the pure twin
+ *   2 · EVERY FREE PATH BUT ONE on an event made for someone else (or never recorded) is BILLED — the launch offer, a free-fee window, the every-Nth booking fee, a free booking fee ticket — and the pure twin
  *       `decideLockFee` says the same reason for every case. On a For-you event each one still waives.
- *   3 · FOR YOU + IMPORT → free (`waived_import`).
+ *   3 · THE ONE: a client a VERIFIED SHOP brought is free whoever the event is for (owner 9 Dec 2026, 7 + 24 Dec;
+ *       migration 20271393170031) — `waived_import`.
  *   4 · A WAIVER ALREADY GRANTED IS NEVER TAKEN BACK: a live waived charge is reused even if the event no longer reads
  *       For you; a ticket is not spent on a booking it cannot pay.
  *   5 · LOCKED: once an event_vendors row exists, any change to for_whom is refused — NULL → self included, and for
@@ -87,7 +87,7 @@ async function newEvent(forWhom: Word): Promise<string> {
   return e.event_id;
 }
 
-/** A booking the supplier brought: the event's first import (its own Locked QR) — attribution 'import'. */
+/** A booking the supplier brought (its own Locked QR) — attribution 'import'. */
 async function importBooking(shop: string, forWhom: Word) {
   const eventId = await newEvent(forWhom);
   const ev = await one<{ vendor_id: string }>(
@@ -173,14 +173,17 @@ type Path = {
   twin: () => Promise<Partial<Parameters<typeof decideLockFee>[0]>>;
   /** The reason a For-you event gets. */
   freeReason: LockFeeReason;
+  /** 24 Dec 2026: a client a verified shop brought is free whoever the event is for. */
+  freeForAnyone?: boolean;
 };
 
 const PATHS: Path[] = [
   {
-    name: "the import ('vendor_locked_qr', the event's first import)",
+    name: "the import ('vendor_locked_qr', brought by a verified shop)",
     arrange: (shop, w) => importBooking(shop, w),
-    twin: async () => ({ attribution: 'import' }),
+    twin: async () => ({ attribution: 'import', broughtByVerifiedShop: true }),
     freeReason: 'not_sourced',
+    freeForAnyone: true,
   },
   {
     name: 'the launch offer',
@@ -259,7 +262,7 @@ const TWIN_BASE: Parameters<typeof decideLockFee>[0] = {
   ticketWaiting: false,
 };
 
-test('2 · every free path: For you waives it; someone else, a business, a memorial or no answer pays the full fee', async () => {
+test('2 · every free path: For you waives it; for anyone else all but the verified shop’s own client pay the full fee', async () => {
   assert.equal(decideLockFee({ ...TWIN_BASE, forYou: true }).computedFeePhp * 100, FEE_CENTAVOS, 'the fixture fee drifted');
   for (const path of PATHS) {
     for (const w of WORDS) {
@@ -280,9 +283,9 @@ test('2 · every free path: For you waives it; someone else, a business, a memor
 
       assert.equal(r.for_you, forYou, `${label}: the RPC read For you as ${r.for_you}`);
       assert.equal(reasonOf(r), twin.reason, `${label}: SQL said ${reasonOf(r)} (${r.status}), TS said ${twin.reason}`);
-      if (forYou) {
-        assert.equal(reasonOf(r), path.freeReason, `${label}: a For-you event lost its waiver`);
-        assert.equal(r.amount_charged_centavos ?? 0, 0, `${label}: a For-you waiver billed a peso`);
+      if (forYou || path.freeForAnyone) {
+        assert.equal(reasonOf(r), path.freeReason, `${label}: lost its waiver`);
+        assert.equal(r.amount_charged_centavos ?? 0, 0, `${label}: a waiver billed a peso`);
       } else {
         assert.equal(r.status, 'pending', `${label}: an event made for someone else was not billed (${r.status})`);
         assert.equal(r.amount_charged_centavos, FEE_CENTAVOS, `${label}: billed ${r.amount_charged_centavos}`);
@@ -297,7 +300,6 @@ test('2 · every free path: For you waives it; someone else, a business, a memor
         assert.equal(unused.n, '1', `${label}: the ticket was spent on a booking it could not pay`);
       }
       if (twinArgs.attribution === 'import') {
-        // The attribution stays honest: an import is still an import, only the waiver is withheld.
         assert.equal(r.attribution, 'import', `${label}: the RPC re-labelled the import ${r.attribution}`);
       }
     }
@@ -314,6 +316,8 @@ test('3 · a For-you event with the supplier’s own client books with no fee (w
   assert.equal(r.amount_charged_centavos, 0);
   assert.equal(r.computed_fee_centavos, 0);
   assert.equal(decideLockFee({ ...TWIN_BASE, attribution: 'import', forYou: true }).reason, 'not_sourced');
+  // An import no verified shop brought (the couple's own invite made the shop) still needs a For-you event.
+  assert.equal(decideLockFee({ ...TWIN_BASE, attribution: 'import', forYou: false }).reason, 'billed');
 });
 
 /* ── 4 · A WAIVER ALREADY GRANTED IS NEVER TAKEN BACK ───────────────────────────────────────────────────────────── */

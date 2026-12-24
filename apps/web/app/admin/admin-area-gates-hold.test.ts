@@ -161,6 +161,7 @@ const MONEY_DESKS: Record<string, Record<string, RegExp>> = {
   'app/admin/booking-fees/actions.ts': {
     saveFeeReviewMin: gateFor('prices_promos', 'escalated'),
     setBookingsOpen: gateFor('prices_promos', 'escalated'),
+    confirmBookingIsOff: gateFor('payments', 'escalated'),
   },
   'app/admin/payment-options/actions.ts': {
     approvePaymentMethod: gateFor('verification', 'escalated'),

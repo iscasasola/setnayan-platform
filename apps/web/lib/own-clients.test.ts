@@ -185,8 +185,8 @@ test('🪪 an unverified shop keeps the QR, but its import is never free, and it
 test('owner "7. Yes" / "8. Yes" (#7889): the three re-worded lines, and the own link tells a verified shop first', () => {
   const lib = readFileSync(join(process.cwd(), 'lib/own-clients.ts'), 'utf8');
   assert.match(lib, /OWN_CLIENT_PROMISE = 'Your clients can book you free\.'/);
-  assert.match(lib, /ADD_CLIENT_LEAD = 'Clients new to Setnayan book you free for a year\. Each one comes with a Setnayan gift from you\.'/);
-  assert.match(lib, /CONFIRM_BOOKING_FEE = 'None if they are new to Setnayan, or you are the first supplier on their event'/);
+  assert.match(lib, /ADD_CLIENT_LEAD = 'Clients you bring book you free, every time\. Each one comes with a Setnayan gift from you\.'/);
+  assert.match(lib, /CONFIRM_BOOKING_FEE = 'None, if you are verified and they did not find you on Setnayan first'/);
   assert.match(lib, /OWN_LINK_ADD_GIFT = 'Add a gift to your link so your clients book free\.'/);
   const block = readFileSync(join(process.cwd(), 'app/vendor-dashboard/invite/_components/own-client-gift.tsx'), 'utf8');
   assert.match(block, /v=\{CONFIRM_BOOKING_FEE\}/);

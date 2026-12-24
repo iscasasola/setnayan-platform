@@ -8,8 +8,8 @@
  * same day (specs DECISION_LOG 2026-11-16): the Shortlist QR is an IMPORT QR under the first-supplier rule (1abf35b,
  * superseding d7f4b97f) and an earlier Setnayan contact makes it a Setnayan booking (d4899cd5 point 4, 9fe95ebe). So:
  *   2a · a couple Setnayan showed the shop first stays SOURCED even when the shop then sends its address;
- *   2b · through the public address only the FIRST shop on the event is the free import — a second shop pays (#7841's
- *        "only the first importer is free", now the owner's d4899cd5 (3)).
+ *   2b · ⟲ through the public address every VERIFIED shop that brings the couple is free (owner 9 Dec 2026, 7 — it was
+ *        only the first, d4899cd5 (3)); an unverified shop still pays.
  *
  * Fixtures write exactly the row the importer writes (the constant it uses), and a source scan pins the importer to
  * that constant — so the fixture cannot drift from the app.
@@ -156,16 +156,21 @@ test('CLOSED · 2a — a couple Setnayan showed the shop to, then sent the shop\
   );
 });
 
-test('CLOSED · 2b — through the public address only the first shop is the free import; a second shop pays', async () => {
+test('⟲ 2b — through the public address every VERIFIED shop that brings the couple is free; an unverified one pays', async () => {
   const first = await newShop();
   const second = await newShop();
   const eventId = await newCoupleEvent();
 
   await importedByInviteLink(first, eventId, LATER);
-  // The first imported supplier on the event (d4899cd5 / 9fe95ebe; verified shop, imported after verification).
-  assert.equal(await attribution(first, eventId), 'import', 'the first shop through the public address is the free import');
+  // Owner 9 Dec 2026 (7), migration 20271393170031: a verified shop that brings the couple is free, every time. The one
+  // free import an event is gone, so 2b is no longer a hole by ruling; 2a above (a found couple) stays closed.
+  assert.equal(await attribution(first, eventId), 'import', 'the first shop through the public address');
 
   await importedByInviteLink(second, eventId, LATEST);
-  // CLOSED (was HOLE OPEN 'import').
-  assert.equal(await attribution(second, eventId), 'sourced', 'a second shop through the public address pays the fee');
+  assert.equal(await attribution(second, eventId), 'import', 'a second verified shop through the public address');
+
+  const unverified = await newShop();
+  await db.query(`UPDATE public.vendor_profiles SET verification_state = 'unverified', last_verified_at = NULL WHERE vendor_profile_id = $1`, [unverified]);
+  await importedByInviteLink(unverified, eventId, LATEST);
+  assert.equal(await attribution(unverified, eventId), 'sourced', 'an unverified shop was given a free booking');
 });

@@ -38,6 +38,7 @@ import { CEREMONY_LABEL, VENUE_LABEL, titleCase } from '@/lib/personalized-menu'
 import { CEREMONY_VENUE_SETTING_SHORT_LABEL } from '@/lib/venue-settings';
 import { fetchScheduleBlocks } from '@/lib/schedule';
 import { blockTime, ceremonyBlock, firstBlockOf } from '@/lib/print-pieces';
+import { ceremonyRowLabel } from '@/lib/ceremony-time-label';
 import { guestsArriveFrom, guestsArriveSource } from '@/lib/guests-arrive';
 import { formatWallClock } from '@/lib/schedule-datetime-local';
 import { computeGuestStats, fetchGuestsByEventMeasured, seatsNotYetOnTheList } from '@/lib/guests';
@@ -369,6 +370,8 @@ export default async function EventDetailsPage({
   // ── Key dates, soonest first ──────────────────────────────────────────────
   const blocks = scheduleRead.ok ? scheduleRead.v : [];
   const ceremony = ceremonyBlock(blocks);
+  /* 🕒 The row follows the type's program — "Baptism", "Funeral service"…, and no row where the program has no ceremony. */
+  const ceremonyRow = ceremonyRowLabel(str('event_type'), Boolean(ceremony));
   const reception = firstBlockOf(blocks, 'reception');
   /* ⏰ "Guests arrive" — THE one guests' time (`lib/guests-arrive.ts`): the invitation's first moment, which the dress
      code's Guests row reads as its CALL TIME (owner 2026-10-19) — said "· from Ceremony" when it is borrowed. */
@@ -741,7 +744,9 @@ export default async function EventDetailsPage({
             />
             {scheduleRead.ok ? (
               <>
-                <Row row="ceremony-time" label="Ceremony" value={ceremonyTime} open={opens('ceremony-time')} record={record} waiting={draftedCeremonyTime !== null} />
+                {ceremonyRow ? (
+                  <Row row="ceremony-time" label={ceremonyRow} value={ceremonyTime} open={opens('ceremony-time')} record={record} waiting={draftedCeremonyTime !== null} />
+                ) : null}
                 <Row row="arrive" fact="arrive" label="Guests arrive" value={arrive ? `${blockTime(arrive.moment) ?? ''}${arrive.own ? '' : ` · from ${guestsArriveFrom(blocks)}`}` : null} tool={`${base}/schedule`} />
                 <Row row="reception-time" label="Reception" value={reception ? blockTime(reception) : null} tool={`${base}/schedule`} />
               </>

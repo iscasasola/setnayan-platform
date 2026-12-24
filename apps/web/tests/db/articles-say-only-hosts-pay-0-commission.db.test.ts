@@ -99,7 +99,11 @@ test('1 · import, then every post-import edit in order: every Journal row reads
   await db.exec(read(IMPORT));
   const edits = [...new Set(JOURNAL_EDITS_AFTER_IMPORT.map((e) => e.migration))].sort();
   assert.ok(edits.includes(THIS), 'this migration carries listed edits');
+  // An edit file may also re-create a function whose helper a LATER migration dropped (20271356623783 calls
+  // `booking_fee_is_first_import`, gone since 20271393170031). Only the rows matter here, so bodies are not checked.
+  await db.exec(`SET check_function_bodies = off`);
   for (const file of edits) await db.exec(read(file));
+  await db.exec(`RESET check_function_bodies`);
 
   const rows = await journalRows();
   assert.equal(rows.size, ALL_BLOG_ARTICLES.length, 'every post, once');

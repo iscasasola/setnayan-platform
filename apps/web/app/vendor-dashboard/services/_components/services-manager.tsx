@@ -948,11 +948,9 @@ export async function VendorServicesManager({
                           looks like. all we want is for that to show instead of
                           this."
 
-                          `detailsEnabled={false}` and no `onOpen`: this list is
-                          a server component and the card here is to be LOOKED
-                          at. Every interactive branch in the view is already
-                          gated on `detailsEnabled`, so it renders inert without
-                          a client wrapper existing only to satisfy a type. */}
+                          One door, the face's own: a tap on the card opens the
+                          Card Maker, and the footer's Edit, Share and switch
+                          stay above it. */}
                       <ServiceCardView
                         card={toServiceCard(
                           svc,
@@ -974,16 +972,12 @@ export async function VendorServicesManager({
                           null,
                           false,
                         )}
-                        detailsEnabled={false}
+                        detailsEnabled
+                        detailsHref={editHref}
+                        doorLabel={`Open ${cardName} in the Card Maker`}
                         path={displayServiceLabel(svc.category)}
                         coverUrl={svc.primary_photo_r2_key ? showcaseDisplayUrls[svc.primary_photo_r2_key] ?? null : null}
                         footer={<ServiceCardItemFooter />}
-                      />
-                      <Link
-                        href={editHref}
-                        aria-label={`Open ${cardName} in the Card Maker`}
-                        className="absolute inset-0 rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta"
-                        data-card-face-opens=""
                       />
                     </div>
                   }

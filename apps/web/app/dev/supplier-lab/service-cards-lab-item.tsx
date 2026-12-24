@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { ServiceCardView } from '@/app/_components/service-card-view';
 import { ServiceCardItem, ServiceCardItemFooter } from '@/app/vendor-dashboard/services/_components/service-card-item';
 import { toggleVendorServiceActive } from '@/app/vendor-dashboard/services/actions';
@@ -25,8 +24,7 @@ export function LabServiceCardItem({ id, name, live, card, facts, editHref }: { 
       nameLower={name.toLowerCase()}
       face={
         <div className="relative" data-card-face={id}>
-          <ServiceCardView card={card} detailsEnabled={false} footer={<ServiceCardItemFooter />} />
-          <Link href={editHref} aria-label={`Open ${name} in the Card Maker`} className="absolute inset-0 rounded-xl" data-card-face-opens="" />
+          <ServiceCardView card={card} detailsEnabled detailsHref={editHref} doorLabel={`Open ${name} in the Card Maker`} footer={<ServiceCardItemFooter />} />
         </div>
       }
       row={{ vendorServiceId: id, cardName: name, isActive: live, held: false, editHref, share: { targets: [], share: async () => ({ status: 'ok', notified: 0 }) } }}

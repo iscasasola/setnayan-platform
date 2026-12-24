@@ -221,7 +221,7 @@ test('7 · every avatar row rises its page — one screen, the same page, the sh
     assert.ok(Object.prototype.hasOwnProperty.call(rows, m[1]!), `the avatar row to /vendor-dashboard/${m[1]} does not rise`);
   }
   // The slot is drawn by the supplier layout and clears on every other navigation.
-  assert.match(code('app/vendor-dashboard/layout.tsx'), /\{children\}<\/BasicSetupHold>\s*\{rise\}/, 'the supplier layout does not draw the rise slot');
+  assert.match(code('app/vendor-dashboard/layout.tsx'), /\{children\}<\/BasicSetupHold>\s*(\{\s*\}\s*)?<Arriving>\{rise\}<\/Arriving>/, 'the supplier layout does not draw the rise slot');
   // `page.tsx` and `[...rest]` draw only the panel a tab's `?panel=` names (#8843, `lib/supplier-panels.ts`), and nothing
   // when none is named — so a tab tap still clears the slot.
   assert.match(code(`${SLOT}/default.tsx`), /return null;/, 'default.tsx: the slot keeps a risen page up after a tab tap');

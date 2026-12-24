@@ -39,7 +39,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { onItsOwnLayer } from '@/lib/rise-layer';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft, MoreHorizontal, Search, X, type LucideIcon } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
@@ -54,7 +54,7 @@ import { EASE_SETTLE, MOVE_MS, QUICK_MS } from '@/lib/motion-table';
 import { useModalA11y } from '@/lib/use-modal-a11y';
 import { formatCount } from '@/lib/format-number';
 import { nextPanelTabId, PICKED_CHAT_SEARCH_EVENT, PickedCoveredContext, PickedHeadContext, PickedHeadLineContext, PickedNavContext, type PickedShellNav } from './picked-nav';
-import { pickedPageFromUrl } from './picked-url-page';
+import { ownPageDoor, pickedPageFromUrl } from './picked-url-page';
 import { ThumbLayerContext, type ThumbLayer } from '@/app/vendor-dashboard/_components/thumb-layer';
 import {
   PICKED_OPEN_MS,
@@ -706,6 +706,34 @@ export function PickedShell<P extends string>({
     }),
     [workPage, select, menu, pageOf, anchorOf, rises, risenPage],
   );
+  /* 🔗 A LINK TO ANOTHER PAGE OF THIS SAME SCREEN TURNS TO IT (shop walk, 24 Dec 2026). Every page is already here, and the
+     screen reads its address once, on arrival: so "Update this quote", "Send a new quotation" and the pay row's door moved
+     the address to `?tab=quote` and the chat stayed as it was, a dead press. The press now does what the menu does. */
+  useEffect(() => {
+    const onPress = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const link = (e.target as Element | null)?.closest?.<HTMLAnchorElement>('a[href]');
+      if (!link || (link.target && link.target !== '_self') || link.hasAttribute('download')) return;
+      const door = ownPageDoor(link.href, window.location.origin, pagePath);
+      if (!door || !(menu.some((m) => m.id === door.tab) || pageOf?.(door.tab))) return;
+      e.preventDefault();
+      nav.select(door.tab);
+      if (door.part) window.setTimeout(() => scrollToPart(door.part), prefersReducedMotion() ? 60 : PICKED_OPEN_MS);
+    };
+    document.addEventListener('click', onPress, true);
+    return () => document.removeEventListener('click', onPress, true);
+  }, [menu, nav, pageOf, pagePath]);
+  // …and an address the ROUTER moved (an answer that comes back on `?tab=details&…`) opens its page too.
+  const tabNow = useSearchParams()?.get('tab') ?? null;
+  const tabHeard = useRef(tabNow);
+  useEffect(() => {
+    if (tabNow === tabHeard.current) return;
+    tabHeard.current = tabNow;
+    // Already the page on show, or an address this screen has itself moved on from since: nothing to turn.
+    if (!tabNow || new URLSearchParams(window.location.search).get('tab') !== tabNow) return;
+    const target = menu.some((m) => m.id === tabNow) ? tabNow : pageOf?.(tabNow);
+    if (target && target !== nav.page) nav.select(tabNow);
+  }, [tabNow, menu, nav, pageOf]);
   // 🥞 On a computer the page rows span the work column, not the whole frame (the chat column has none).
   const bodyRefCb = useCallback(
     (el: HTMLDivElement | null) => {

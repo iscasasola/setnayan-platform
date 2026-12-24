@@ -40,3 +40,21 @@ export function pickedPageFromUrl<P extends string>(
   const p = resolve(raw);
   return p ? { page: p, fromHash: true } : null;
 }
+
+/**
+ * 🔗 Whether a pressed link is a door to another page of the picked screen it sits in: the screen's own address with a
+ * `?tab=` and nothing else asked of the server. Its tab, and the part its hash names. Any other link is null and goes
+ * where it says (pure).
+ */
+export function ownPageDoor(href: string, origin: string, pagePath: string): { tab: string; part: string } | null {
+  let url: URL;
+  try {
+    url = new URL(href, origin);
+  } catch {
+    return null;
+  }
+  if (url.origin !== origin || url.pathname !== pagePath) return null;
+  const keys = [...url.searchParams.keys()];
+  const tab = url.searchParams.get('tab');
+  return tab && keys.length === 1 ? { tab, part: url.hash.slice(1) } : null;
+}

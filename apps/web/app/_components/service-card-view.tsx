@@ -60,6 +60,7 @@ export function ServiceCardView({
   detailsEnabled,
   onOpen,
   detailsHref,
+  doorLabel,
   shop,
   path = null,
   pathLead = null,
@@ -73,6 +74,12 @@ export function ServiceCardView({
   onOpen?: (from: HTMLElement | null) => void;
   /** The marketplace NAVIGATES to the details (a server component cannot hand a callback down). */
   detailsHref?: string | null;
+  /**
+   * What the door says when it is not the details — the shop's own list opens the Card Maker. A caller never lays its
+   * own link over the card: the face is its own stacking context, so an outside link covers the footer's buttons too
+   * (Share and the Online switch opened the Card Maker, walk 24 Dec 2026).
+   */
+  doorLabel?: string;
   /** The shop this card belongs to. Omit on the shop's own surfaces. */
   shop?: ServiceCardShop;
   /** "Mobile Bar · Booths, carts & bars" — the card's category, said on the face. */
@@ -96,7 +103,7 @@ export function ServiceCardView({
   const door: ServiceFaceDoor | undefined = !detailsEnabled
     ? undefined
     : detailsHref
-      ? { href: detailsHref, label: `View details for ${c.label}` }
+      ? { href: detailsHref, label: doorLabel ?? `View details for ${c.label}` }
       : onOpen
         ? { onOpen, label: `View details for ${c.label}`, hasPopup: true }
         : undefined;

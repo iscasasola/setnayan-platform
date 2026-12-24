@@ -73,8 +73,7 @@ export function LabRows({ cards, now, targets }: { cards: LabCard[]; now: boolea
               nameLower={c.name.toLowerCase()}
               face={
                 <div className="relative" data-card-face={c.id}>
-                  <ServiceCardView card={c.card} detailsEnabled={false} footer={<ServiceCardItemFooter />} />
-                  <Link href="#" aria-label={`Open ${c.name} in the Card Maker`} className="absolute inset-0 rounded-xl" data-card-face-opens="" />
+                  <ServiceCardView card={c.card} detailsEnabled detailsHref="#" doorLabel={`Open ${c.name} in the Card Maker`} footer={<ServiceCardItemFooter />} />
                 </div>
               }
               row={{

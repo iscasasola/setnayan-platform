@@ -3,6 +3,7 @@
 import React, { useId } from 'react';
 import type { MonogramMotionKey } from '@/lib/monogram-motion';
 import { splitInitials } from '@/lib/monogram';
+import { hashId } from '@/lib/figure-rig';
 
 /**
  * AnimatedMonogramHero — the paid ANIMATED_MONOGRAM SKU's render
@@ -143,9 +144,15 @@ export function AnimatedMonogramHero({
 }) {
   const px = SIZE_PX[size];
   // Unique per-instance ids so multiple monograms on one page (defensive)
-  // don't share the same <style> scope / gradient namespace.
-  const uid = useId().replace(/[:]/g, '');
-  const sc = `am-${uid}`;
+  // don't share the same gradient / clip namespace.
+  const ids = `am-${useId().replace(/[:]/g, '')}`;
+  /*
+    🔴 THE <style> IS SCOPED BY WHAT IS DRAWN, NEVER BY useId() (guest page, 24 Dec 2026). A guest who opened their
+    invitation again got React #418 on most loads: the id moves with the Suspense boundaries above (here the page's own
+    late parts), and an id written INTO a <style> is text React compares. It threw the whole server page away and drew it
+    a second time on the phone. Two marks that draw alike share the same rules, which is harmless.
+  */
+  const sc = `am-${hashId([text, color, size, motion, fontFamily, fontStyle, lockupStyle, letterSpacing].join('|')).toString(36)}`;
 
   const [iA, iB] = splitInitials(text);
   // A lockup render needs a type-only style AND both initials. framed /
@@ -156,6 +163,7 @@ export function AnimatedMonogramHero({
     return (
       <LockupAnimated
         sc={sc}
+        ids={ids}
         a={iA}
         b={iB}
         style={lockupStyle}
@@ -221,10 +229,10 @@ export function AnimatedMonogramHero({
     body = (
       <>
         <defs>
-          <clipPath id={`${sc}-clip`}>
+          <clipPath id={`${ids}-clip`}>
             <text {...glyphProps}>{text}</text>
           </clipPath>
-          <linearGradient id={`${sc}-grad`} x1="0" y1="0" x2="1" y2="0">
+          <linearGradient id={`${ids}-grad`} x1="0" y1="0" x2="1" y2="0">
             <stop offset="0.3" stopColor="#FFF7E0" stopOpacity="0" />
             <stop offset="0.5" stopColor="#FFF7E0" stopOpacity="0.95" />
             <stop offset="0.7" stopColor="#FFF7E0" stopOpacity="0" />
@@ -233,14 +241,14 @@ export function AnimatedMonogramHero({
         <text className="am-base" {...glyphProps}>
           {text}
         </text>
-        <g clipPath={`url(#${sc}-clip)`}>
+        <g clipPath={`url(#${ids}-clip)`}>
           <rect
             className="am-sheen"
             x={0}
             y={0}
             width={px}
             height={px}
-            fill={`url(#${sc}-grad)`}
+            fill={`url(#${ids}-grad)`}
           />
         </g>
       </>
@@ -274,7 +282,7 @@ export function AnimatedMonogramHero({
     body = (
       <>
         <defs>
-          <clipPath id={`${sc}-clip`}>
+          <clipPath id={`${ids}-clip`}>
             <circle
               className="am-bloomclip"
               cx={px / 2}
@@ -283,7 +291,7 @@ export function AnimatedMonogramHero({
             />
           </clipPath>
         </defs>
-        <g clipPath={`url(#${sc}-clip)`}>
+        <g clipPath={`url(#${ids}-clip)`}>
           <text className="am-bloom" {...glyphProps}>
             {text}
           </text>
@@ -504,6 +512,7 @@ export function AnimatedMonogramHero({
  * ──────────────────────────────────────────────────────────────────────── */
 function LockupAnimated({
   sc,
+  ids,
   a,
   b,
   style,
@@ -517,7 +526,10 @@ function LockupAnimated({
   className,
   title,
 }: {
+  /** The scope of the rules: the same for two marks drawn alike. */
   sc: string;
+  /** This instance's own gradient and clip ids. */
+  ids: string;
   a: string;
   b: string;
   style: LockupStyle;
@@ -554,7 +566,7 @@ function LockupAnimated({
     textAnchor: 'middle' as const,
   };
 
-  const goldGradId = `${sc}-gold`;
+  const goldGradId = `${ids}-gold`;
 
   // ── The static lockup geometry (filled steady state) ───────────────────
   function lockupGlyphs(): React.ReactNode {
@@ -649,21 +661,21 @@ function LockupAnimated({
     overlay = (
       <>
         <defs>
-          <clipPath id={`${sc}-foilclip`}>{lockupGlyphs()}</clipPath>
-          <linearGradient id={`${sc}-foilgrad`} x1="0" y1="0" x2="1" y2="0">
+          <clipPath id={`${ids}-foilclip`}>{lockupGlyphs()}</clipPath>
+          <linearGradient id={`${ids}-foilgrad`} x1="0" y1="0" x2="1" y2="0">
             <stop offset="0.3" stopColor="#FFF7E0" stopOpacity="0" />
             <stop offset="0.5" stopColor="#FFF7E0" stopOpacity="0.95" />
             <stop offset="0.7" stopColor="#FFF7E0" stopOpacity="0" />
           </linearGradient>
         </defs>
-        <g clipPath={`url(#${sc}-foilclip)`}>
+        <g clipPath={`url(#${ids}-foilclip)`}>
           <rect
             className="lk-sheen"
             x={vbX - vbW * 0.35}
             y={vbY - vbH * 0.2}
             width={vbW * 0.7}
             height={vbH * 1.4}
-            fill={`url(#${sc}-foilgrad)`}
+            fill={`url(#${ids}-foilgrad)`}
           />
         </g>
       </>
@@ -839,11 +851,11 @@ function LockupAnimated({
     motion === 'bloom' ? (
       <>
         <defs>
-          <clipPath id={`${sc}-bloomclip`}>
+          <clipPath id={`${ids}-bloomclip`}>
             <circle className="lk-bloomclip" cx={cx} cy={cy} r={Math.hypot(vbW, vbH) * 0.6} />
           </clipPath>
         </defs>
-        <g className={glyphWrapClass} clipPath={`url(#${sc}-bloomclip)`}>
+        <g className={glyphWrapClass} clipPath={`url(#${ids}-bloomclip)`}>
           {lockupGlyphs()}
         </g>
       </>

@@ -955,11 +955,16 @@ export function FileUpload({
           // error string rejects the file; a validator crash fails OPEN so a
           // broken metadata read can never brick the upload path. Surface the
           // existing `optimizing` strip while it awaits.
-          if (validateFile || qrGuard || audioGuard) {
+          if (validateFile || qrGuard || audioGuard || isImage(file.type)) {
             let problem: string | null = null;
             setOptimizing({ label: `Checking ${file.name}…`, pct: 0 });
             try {
-              if (validateFile) problem = await validateFile(file);
+              // A file that only calls itself a photo is refused before it is sent: it would draw broken for every guest.
+              if (isImage(file.type)) {
+                const { validateOpensAsPicture } = await import('@/lib/picture-guard-client');
+                problem = await validateOpensAsPicture(file);
+              }
+              if (!problem && validateFile) problem = await validateFile(file);
               // QR-in-media guard composes AFTER the caller's validator: reject
               // vendor-funnel QR codes embedded in website media. Lazy import so
               // jsQR never loads for the (majority) uploads without the guard.

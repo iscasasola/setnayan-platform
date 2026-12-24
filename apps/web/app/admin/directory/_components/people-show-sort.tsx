@@ -20,12 +20,14 @@ import { ChosenRow } from '@/app/_components/form-row';
 import { ShowSortSheet, ShowSortTopic } from '@/app/_components/show-sort-sheet';
 import { FilterFace } from '@/app/dashboard/[eventId]/guests/_components/guests-filter-menu';
 import { PEOPLE_SHOW } from './people-show';
+import { markLeaving } from '@/lib/use-back-closes';
 
 
 export function PeopleShowSort({ show }: { show: string }) {
   const [open, setOpen] = useState(false);
   const router = useRouter();
   const go = (key: string) => {
+    markLeaving();
     setOpen(false);
     router.push(key === 'everyone' ? '/admin/directory?show=everyone' : `/admin/directory?show=${key}`);
   };

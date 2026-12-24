@@ -160,3 +160,14 @@ test('P6 — the write: the one draft door, the whole canvas with its base, held
   assert.match(row, /forgetCanvasSent\(type\);/, 'a refused send is not forgotten');
   assert.doesNotMatch(row, /router\.refresh|makerSave\(/, 'a slot pick re-renders the whole Maker');
 });
+
+test('P9 — a photo another slot holds changes places with this one: no copy, no lost photo, the words stay', () => {
+  const r = (k: string) => `r2://setnayan-media/events/e-1/x/${k}.jpg`;
+  const before = { template: 19, slots: [{ media: r('red'), head: 'One' }, { media: r('green') }, { media: r('blue') }] } as never;
+  assert.equal(photos.slotHolding((before as { slots: never }).slots, r('blue'), 0), 2);
+  assert.equal(photos.slotHolding((before as { slots: never }).slots, r('red'), 0), null, 'a slot swaps with itself');
+  const next = photos.slotCanvasSwap(before, 0, 2);
+  assert.deepEqual(next?.slots?.map((s) => s.media), [r('blue'), r('green'), r('red')]);
+  assert.equal(next?.slots?.[0]?.head, 'One');
+  assert.equal(next?.slots?.[2]?.head, undefined);
+});

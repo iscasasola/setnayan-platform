@@ -308,6 +308,8 @@ export async function loadStorySpineFacts(args: {
   writtenMinutesMs?: readonly number[];
   /** Written minutes' instants, so the road knows where to stop. */
   createdAtMs: number | null;
+  /** 🔒 False = the schedule's typed places are kept back (`venueIsOpen`, lib/venue-disclosure.ts). */
+  placesOpen?: boolean;
 }): Promise<StorySpineFacts> {
   const window = storyDayWindow(args.eventDate, args.eventEndDate);
   if (!window) return EMPTY_SPINE_FACTS;
@@ -600,7 +602,7 @@ export async function loadStorySpineFacts(args: {
         blockType: asString(b.block_type),
         startMs,
         endMs: endMs ?? Number.NaN,
-        location: asString(b.location),
+        location: args.placesOpen === false ? null : asString(b.location),
         vendorNames: ids
           .map((id) => vendorNameById.get(asString(id) ?? ''))
           .filter((n): n is string => Boolean(n)),

@@ -203,8 +203,12 @@ export function RunOfShowHeader({
       try {
         const res = await fetch(`/api/live/run-of-show/${encodeURIComponent(eventId)}`);
         if (!res.ok) throw new Error(String(res.status)); // a refusal or a blip: keep what is shown, ask again later
-        const answer = (await res.json()) as { blocks?: RunOfShowBlock[] };
-        if (alive && Array.isArray(answer.blocks)) setBlocks(answer.blocks);
+        const answer = (await res.json()) as { blocks?: (RunOfShowBlock & { place_withheld?: boolean })[] };
+        // 🔒 Before the day the one shared answer keeps the typed places back; what this page was already given stays.
+        if (alive && Array.isArray(answer.blocks)) {
+          const known = new Map(blocksRef.current.map((b) => [b.block_id, b.location]));
+          setBlocks(answer.blocks.map((b) => (b.place_withheld ? { ...b, location: known.get(b.block_id) ?? null } : b)));
+        }
         if (alive) setLive(true);
       } catch {
         // Venue Wi-Fi — the next ask covers it.

@@ -40,6 +40,7 @@ import {
 } from './schedule-chapters';
 import { isOnTheGuestsSchedule } from './schedule-audience';
 import { momentClockWords, runRank } from './moment-order';
+import { PLACE_AFTER_REPLY } from './venue-disclosure';
 import { guestInvitedTo } from './schedule-view-as';
 
 /** A moment (a chapter's child block) as the card reads it. */
@@ -51,6 +52,8 @@ export type YourMoment = {
   end_at: string | null;
   location: string | null;
   spot?: string | null;
+  /** 🔒 It has a place this guest reads only after they reply (`withheldPlaces`, lib/venue-disclosure.ts). */
+  place_withheld?: boolean;
   is_public: boolean;
   audience: string | null;
   /** A coordinator's unreleased prep — never drawn to a guest, not even their own line in it. */
@@ -85,7 +88,7 @@ export type YourScheduleInput = {
   /** Every moment the read handed in — those every guest may see, and those holding this guest's own lines. */
   moments: readonly YourMoment[];
   /** Tasks that MAY be this guest's (the read asks broadly; `isMine` decides). */
-  tasks: readonly TaskRow[];
+  tasks: readonly (TaskRow & { place_withheld?: boolean })[];
   viewer: YourScheduleViewer;
   /** Released AND the event holds Pro. On Free this is false, always (§3b). */
   released: boolean;
@@ -182,7 +185,7 @@ export function yourSchedule(i: YourScheduleInput): YourSchedule {
   const momentById = new Map(i.moments.map((m) => [m.block_id, m]));
 
   // My tasks, each with the chapter and moment it sits in. A task on a staged moment is never drawn.
-  type Mine = { task: TaskRow; chapter: Chapter; moment: YourMoment | null };
+  type Mine = { task: TaskRow & { place_withheld?: boolean }; chapter: Chapter; moment: YourMoment | null };
   const mine: Mine[] = [];
   for (const t of i.tasks) {
     if (!isMine(t, i.viewer)) continue;
@@ -215,7 +218,7 @@ export function yourSchedule(i: YourScheduleInput): YourSchedule {
       call = {
         label: YOUR_SCHEDULE_WORDS.callExact,
         time: clockWords(shiftWall(timed.at, -lead)),
-        note: `${place ?? chapterWhere(timed.chapter)} · ${leadWords(lead)}`,
+        note: `${place ?? (timed.task.place_withheld || timed.moment?.place_withheld ? PLACE_AFTER_REPLY : chapterWhere(timed.chapter))} · ${leadWords(lead)}`,
       };
     } else {
       call = { label: YOUR_SCHEDULE_WORDS.callExact, time: TIME_TBA, note: null };

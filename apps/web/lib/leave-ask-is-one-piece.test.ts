@@ -59,8 +59,8 @@ test('2 · the X: one quiet icon button named "Close", the one ActionButton', as
 test('3 · the hook: nothing unsaved goes at once; Save and Discard hand go back; links ask before leaving the page', () => {
   const hook = SRC.slice(SRC.indexOf('export function useLeaveAsk'), SRC.indexOf('export function LeaveClose'));
   assert.match(hook, /if \(!latest\.current\.dirty\) return false;\s*setHeld\(\{ go, ctx \}\);\s*return true;/, 'ask opens with nothing unsaved');
-  assert.match(hook, /if \(h\) latest\.current\.onSave\(h\.go, h\.ctx\);/, 'Save does not hand go back to the maker');
-  assert.match(hook, /if \(h\) latest\.current\.onDiscard\(h\.go, h\.ctx\);/, 'Discard does not hand go back to the maker');
+  assert.match(hook, /if \(h\) latest\.current\.onSave\(\(\) => goOnceLayerCloses\(h\.go\), h\.ctx\);/, 'Save does not hand go back to the maker');
+  assert.match(hook, /if \(h\) latest\.current\.onDiscard\(\(\) => goOnceLayerCloses\(h\.go\), h\.ctx\);/, 'Discard does not hand go back to the maker');
   assert.match(hook, /keep: \(\) => setHeld\(null\)/);
   // links: a capture-phase press on a link to another page asks, then goes by the router.
   assert.match(hook, /if \(!links\) return;/);

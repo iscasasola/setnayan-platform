@@ -61,7 +61,7 @@ import { renderVendorBySlug, vendorMetadataBySlug } from '@/app/v/[slug]/page';
 import { readGuestPassStanding } from '@/lib/guest-session';
 import { HeldPassLine } from './_components/held-pass-line';
 import { heldPassFirstNameFor } from './_lib/held-pass-name';
-import { venueForViewer, venueIsOpen, withheldVenue } from '@/lib/venue-disclosure';
+import { placesForViewer, venueForViewer, venueIsOpen, withheldPlaces, withheldVenue, type VenueViewer } from '@/lib/venue-disclosure';
 import { eventSongRequestDoor } from '@/lib/guest-song-request';
 import { findGuestSeatForUserMeasured } from '@/lib/guest-membership-session';
 import { guestAccountState, guestAnswersRead, moreAnswersOf, resolveGuestViewer, rsvpGate } from '@/lib/guest-one-path';
@@ -1831,6 +1831,17 @@ async function invitationBody({
      moderators, `loadHostMembership`), on the host's own look: never the Maker's canvas, a See as sample (`?as=`) or a
      guest's pass the host opened on purpose (`host_preview`) — those show what a GUEST sees. */
   const hostSeesOwnVenue = Boolean(ownerCapability) && !isEditorCanvas && search.as === undefined;
+  /* 🔒 THE SCHEDULE'S TYPED PLACES WAIT WITH THE VENUE (owner 25 Dec 2026 Manila): what the host typed beside each part
+     — often the street address — is dropped here, on the server, for anyone who has not replied, by the venue's own
+     `venueIsOpen`. The host reads their whole schedule, the Maker's canvas included (they are editing it); a See as
+     sample and a guest's pass are given their own answer below. */
+  const hostSeesOwnPlaces = Boolean(ownerCapability) && search.as === undefined;
+  const placeViewer = (viewer: Pick<VenueViewer, 'isHost' | 'rsvpStatus'>): VenueViewer => ({
+    ...viewer,
+    eventDate: event.event_date,
+    // The VENUE's day, not the server's — this runs in UTC on Vercel.
+    timeZone: venueTz,
+  });
   const siteProps = {
     // 🪪 Drawn under the host's / a signed-in stranger's cover (the guest tree draws it in Me, below).
     heldPassSlot: heldPassNode,
@@ -1868,9 +1879,9 @@ async function invitationBody({
     ownsStdReveal,
     ourPhotoUrls,
     widgets,
-    scheduleBlocks,
+    scheduleBlocks: placesForViewer(scheduleBlocks, placeViewer({ isHost: hostSeesOwnPlaces })),
     scheduleUnreadable,
-    invitationChapters,
+    invitationChapters: invitationChapters ? placesForViewer(invitationChapters, placeViewer({ isHost: hostSeesOwnPlaces })) : invitationChapters,
     backdrop,
     liveWall,
     /* 🔑 A failed read reaches the render (#8907 review 1): the wall's flag was read by the loader and dropped here. */
@@ -2126,6 +2137,9 @@ async function invitationBody({
         <SiteBody
           {...asSample}
           identity={sampleIdentity}
+          /* 🔒 The schedule as a guest with the sample's own answer reads it. */
+          scheduleBlocks={placesForViewer(scheduleBlocks, placeViewer({ rsvpStatus: sampleIdentity.guest.rsvp_status }))}
+          invitationChapters={invitationChapters ? placesForViewer(invitationChapters, placeViewer({ rsvpStatus: sampleIdentity.guest.rsvp_status })) : invitationChapters}
           /* 👤 ME, DRAWN FOR A SAMPLE GUEST (calm audit PR-E · PR-10) — the
              guest page's own Me section and ticket, the ticket's picture the
              host's own preview (the sample has no ticket session). */
@@ -2303,6 +2317,7 @@ async function invitationBody({
             (r): r is string => typeof r === 'string' && r.trim().length > 0,
           ),
           guestsArriveBy: guestsArriveTime(scheduleBlocks),
+          viewer: placeViewer({ isHost: hostSeesOwnPlaces && passStandingNow.standing !== 'host_preview', rsvpStatus: guest.rsvp_status }),
         }).catch((): YourScheduleRead => ({ kind: 'unread' })),
       );
   /* ⚡ Speed pass (2026-11-18): two more of this guest's reads that need nothing from the ones below — the 7-day
@@ -2864,6 +2879,9 @@ async function invitationBody({
     timeZone: venueTz,
   });
 
+  // 🔒 The schedule's typed places open with it — and, for the host, on the Maker's canvas too.
+  const placesOpen = venueOpen || (hostSeesOwnPlaces && passStandingNow.standing !== 'host_preview');
+
   /* ✉ THIS GUEST'S OWN ANSWERS PER CHAPTER (Step 5) — read only when the invitation has chapters, then the names of
      any they said yes to that left it (ruled 1 Nov: they are told, once). Their own rows, by their own guest id. */
   /* ✉ …AND ONLY THE CHAPTERS THEY ARE INVITED TO (owner 2026-11-02, "Invited to"): the hosts may take one guest off a part
@@ -2871,7 +2889,9 @@ async function invitationBody({
      one narrowed list. A refused read of what they were taken off is `null` — the page then draws as it does with no
      chapters, never the whole invitation to a guest who was taken off part of it. */
   const notInvitedHere = notInvitedAhead ? await notInvitedAhead : new Set<string>();
-  const guestChapters = invitationChapters && notInvitedHere ? chaptersForGuest(invitationChapters, notInvitedHere) : null;
+  const invitedChapters = invitationChapters && notInvitedHere ? chaptersForGuest(invitationChapters, notInvitedHere) : null;
+  // 🔒 Their typed places leave the server only once this guest has replied (above).
+  const guestChapters = invitedChapters && !placesOpen ? withheldPlaces(invitedChapters) : invitedChapters;
   const chapterReplies = chapterRepliesAhead ? await chapterRepliesAhead : null;
   const removedChapterLabels = await readRemovedChapterLabels(admin, event.event_id, chapterReplies, guestChapters);
   /* 🚪 "WHO MADE THE DAY?" (prototype 6 Nov § 8, door 2) — after the day only, and only for a guest the door checked in
@@ -2888,6 +2908,7 @@ async function invitationBody({
       <SiteBody
         {...siteProps}
         invitationChapters={guestChapters}
+        scheduleBlocks={placesOpen ? scheduleBlocks : withheldPlaces(scheduleBlocks)}
         /* 🚪 SIGNED IN AND ON THIS LIST (owner 2026-11-03): no door — the server answered with their seat and this is
            their invitation — plus "Not [first name]? Switch account" under the cover's button. Only when the signed-in
            account's OWN seat is the guest drawn (a pass held for somebody else has its own line, `heldPassNode`). */

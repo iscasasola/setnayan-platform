@@ -31,7 +31,7 @@ test('the layer on top takes it; an entry already marked, or no layer open, is l
 });
 
 test('a layer is “open” from the moment it holds its entry until it closes or unmounts', () => {
-  assert.match(src, /pushed\.current = true;\s*const mine = id\.current;\s*layerUp\(mine\);/);
+  assert.match(src, /pushed\.current = true;\s*layerUp\(mine\);/);
   assert.match(src, /pushed\.current = false;\s*layerDown\(mine\);\s*closeRef\.current\(\);/, 'a layer closed by Back still counts as open');
   assert.match(src, /window\.removeEventListener\('popstate', onPop\);\s*layerDown\(mine\);/, 'a layer that unmounted still counts as open');
   assert.match(src, /const next = entryMarkFor\(window\.history\.state, openLayers\);\s*if \(next\) window\.history\.replaceState\(next, ''\);/);

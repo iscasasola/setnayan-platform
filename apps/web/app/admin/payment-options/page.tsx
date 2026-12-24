@@ -132,7 +132,7 @@ export default async function AdminPaymentOptionsPage() {
             removed.
           </TemplateEmpty>
         ) : (
-          <ul className="grid gap-3">
+          <ul className="grid grid-cols-1 gap-3">
             {needsReview.map((r) => (
               <li key={r.payment_method_id}>
                 <PaymentMethodCard row={r} surface="needs_review" />
@@ -159,7 +159,7 @@ export default async function AdminPaymentOptionsPage() {
             No approved links or QR codes yet.
           </TemplateEmpty>
         ) : (
-          <ul className="grid gap-3">
+          <ul className="grid grid-cols-1 gap-3">
             {published.map((r) => (
               <li key={r.payment_method_id}>
                 <PaymentMethodCard row={r} surface="published" />

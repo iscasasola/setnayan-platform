@@ -26,7 +26,7 @@
 
 import Link from 'next/link';
 import { ChevronRight, RotateCw } from 'lucide-react';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
 import { ActionButton } from '@/components/action-button';
 
@@ -157,10 +157,12 @@ export function TemplateRow({
 
 /** Read-only numbers in one lifted frame (rule 2/13, 16 Nov — never a card per number). */
 export function TemplateNums({ items }: { items: readonly { label: string; value: ReactNode; tone?: 'warn' | 'danger' | 'ok' }[] }) {
+  // Three or more numbers where one is long ("₱5,998.00") printed over each other on a phone: two to a line there.
+  const longOnes = items.length > 2 && items.some((it) => typeof it.value === 'string' && it.value.length > 8);
   return (
     <dl
-      className="sn-frame my-2.5 grid gap-1 px-2 py-3 text-center"
-      style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}
+      className={`sn-frame my-2.5 grid gap-1 px-2 py-3 text-center ${longOnes ? 'grid-cols-2 gap-y-3 sm:gap-y-1 sm:[grid-template-columns:var(--nums)]' : '[grid-template-columns:var(--nums)]'}`}
+      style={{ '--nums': `repeat(${items.length}, minmax(0, 1fr))` } as CSSProperties}
     >
       {items.map((it) => (
         <div key={it.label} className="grid min-h-11 content-center gap-0.5">

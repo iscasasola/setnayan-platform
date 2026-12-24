@@ -308,10 +308,10 @@ export default async function AdminSubscriptionsPage({ searchParams }: Props) {
                     </form>
                     <form
                       action={rejectSubscription}
-                      className="flex min-w-0 flex-1 items-center gap-2 sm:max-w-sm"
+                      className="flex min-w-0 flex-1 flex-wrap items-center gap-2 max-sm:basis-full sm:max-w-sm sm:flex-nowrap"
                     >
                       <input type="hidden" name="purchase_id" value={p.purchase_id} />
-                      <div className="min-w-0 flex-1">
+                      <div className="w-full min-w-0 sm:w-auto sm:flex-1">
                         {/* The house typed row, posted with the form under the same name (`reason`). */}
                         <PostedFieldRow name="Reason (optional)" fieldName="reason" />
                       </div>

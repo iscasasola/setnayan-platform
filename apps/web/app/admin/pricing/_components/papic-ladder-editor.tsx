@@ -116,7 +116,7 @@ export function PapicLadderEditor({
       {/* 📐 Clean port (19 Nov): the lede is behind the ⓘ; the ladder stays one frame. */}
       <form action={ladderFormAction}>
         <div className={`${ADMIN_FRAME} overflow-hidden`}>
-          <div className={`grid grid-cols-[1fr_auto_auto_auto] items-center gap-3 border-b border-[color:var(--sn-divider)] px-4 py-2.5 ${TEMPLATE_SUBLINE}`}>
+          <div className={`grid grid-cols-[minmax(0,1fr)_auto_auto_auto] items-center gap-2 sm:gap-3 border-b border-[color:var(--sn-divider)] px-4 py-2.5 ${TEMPLATE_SUBLINE}`}>
             <span>Shots</span>
             <span className="text-right">Regular price</span>
             <span className="text-right">Per shot</span>
@@ -135,11 +135,11 @@ export function PapicLadderEditor({
             return (
               <div
                 key={rung.shots}
-                className={`grid grid-cols-[1fr_auto_auto_auto] items-center gap-3 border-b border-[color:var(--sn-divider)] px-4 py-2.5 last:border-b-0 ${
+                className={`grid grid-cols-[minmax(0,1fr)_auto_auto_auto] items-center gap-2 sm:gap-3 border-b border-[color:var(--sn-divider)] px-4 py-2.5 last:border-b-0 ${
                   ownsAnInput ? '' : 'bg-ink/[0.02]'
                 }`}
               >
-                <span className="flex items-center gap-2 text-[14px] font-semibold tabular-nums">
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[14px] font-semibold tabular-nums">
                   {rung.shots.toLocaleString('en-PH')}
                   {ownsAnInput ? (
                     <Badge tone="wait">you set this</Badge>
@@ -151,7 +151,7 @@ export function PapicLadderEditor({
                   )}
                 </span>
 
-                <span className="w-32 text-right">
+                <span className="w-24 text-right sm:w-32">
                   {ownsAnInput ? (
                     <span className="relative inline-block">
                       <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[13px] text-ink/50">
@@ -166,7 +166,7 @@ export function PapicLadderEditor({
                         onChange={(e) =>
                           setAnchorPhp((p) => ({ ...p, [rung.shots]: e.target.value }))
                         }
-                        className="input-field h-9 w-32 pl-6 text-right tabular-nums"
+                        className="input-field h-9 w-24 pl-6 sm:w-32 text-right tabular-nums"
                         aria-label={`Regular price for ${formatCount(rung.shots)} credits`}
                       />
                     </span>
@@ -181,11 +181,11 @@ export function PapicLadderEditor({
                   )}
                 </span>
 
-                <span className="w-20 text-right text-[12.5px] tabular-nums text-ink/55">
+                <span className="w-14 text-right text-[12.5px] sm:w-20 tabular-nums text-ink/55">
                   {rung.ratePerCredit == null ? '—' : `₱${rung.ratePerCredit.toFixed(3)}`}
                 </span>
 
-                <span className="w-24 text-right text-[12.5px] tabular-nums text-ink/55">
+                <span className="w-14 text-right text-[12.5px] sm:w-24 tabular-nums text-ink/55">
                   {signup == null ? '—' : peso(signup)}
                 </span>
               </div>

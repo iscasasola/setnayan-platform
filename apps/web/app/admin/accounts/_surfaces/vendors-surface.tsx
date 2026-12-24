@@ -446,7 +446,7 @@ export async function VendorsSurface({
               ) : null}
             </p>
           </header>
-          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {unclaimedRows.map((v) => {
               const claimUrl =
                 v.claim_token ? `${siteUrl}/vendor/claim/${v.claim_token}` : null;
@@ -565,7 +565,7 @@ export async function VendorsSurface({
           name="q"
           defaultValue={q}
           placeholder="name · slug · email · S89B-…"
-          className="input-field flex-1"
+          className="input-field shrink-0 sm:shrink sm:flex-1"
         />
         <select
           name="status"
@@ -602,7 +602,7 @@ export async function VendorsSurface({
           migration it names is the thing to check.
         </p>
       ) : (
-      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {vendors.length === 0 ? (
           <li className="rounded-xl border border-dashed border-ink/15 bg-white/50 p-8 text-center text-sm text-ink/70 sm:col-span-2 lg:col-span-3">
             No supplier profiles match.

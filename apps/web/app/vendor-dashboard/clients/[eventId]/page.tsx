@@ -88,7 +88,7 @@ import {
   quoteStatusNow,
   type ProposalStatus,
 } from '@/lib/vendor-proposals';
-import { cancelledQuoteIds } from '@/lib/cancelled-quote';
+import { cancelledQuoteIdsInLists } from '@/lib/cancelled-quote-lists.server';
 import { manilaTodayIsoFor } from '@/lib/quote-valid-until';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { RunOfShowHeader } from '@/app/_components/run-of-show-header';
@@ -881,7 +881,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         .maybeSingle(),
       supabase
         .from('vendor_proposals')
-        .select('proposal_id, public_id, title, status, total_centavos, valid_until, valid_until_legacy, sent_at, created_at, line_items, payment_schedule')
+        .select('proposal_id, public_id, title, status, total_centavos, valid_until, valid_until_legacy, sent_at, created_at, resolved_at, line_items, payment_schedule')
         .eq('vendor_profile_id', profile.vendor_profile_id)
         .eq('event_id', eventId)
         .order('created_at', { ascending: false }),
@@ -1939,7 +1939,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
 
   // ---- Activity feed events (merged, newest-first done in the component) ----
   const activityEvents: ActivityEvent[] = [];
-  const cancelledIds = cancelledQuoteIds(proposals);
+  const cancelledIds = await cancelledQuoteIdsInLists(admin, profile.vendor_profile_id, proposals.map((p) => ({ ...p, event_id: eventId })));
   for (const p of proposals) {
     if (p.status === 'draft') continue;
     const at = p.sent_at ?? p.created_at;
@@ -2509,6 +2509,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     <QuoteTab
       eventId={eventId}
       proposals={proposals}
+      cancelledIds={cancelledIds}
       isBooked={isBooked}
       planStepRows={planStepRows}
       // Only what still waits on the supplier — a refused payment is Setnayan's.
@@ -4073,6 +4074,8 @@ function OverviewTab(props: {
 function QuoteTab(props: {
   eventId: string;
   proposals: ProposalRow[];
+  /** The ids that read "Cancelled" (`cancelledQuoteIdsInLists`). */
+  cancelledIds: ReadonlySet<string>;
   isBooked: boolean;
   planStepRows: Awaited<ReturnType<typeof fetchPlanProgressForVendor>>[number] | null;
   pendingPayments: Awaited<ReturnType<typeof fetchPendingVendorPayments>>;
@@ -4093,6 +4096,7 @@ function QuoteTab(props: {
   const {
     eventId,
     proposals,
+    cancelledIds,
     isBooked,
     planStepRows,
     pendingPayments,
@@ -4133,7 +4137,7 @@ function QuoteTab(props: {
                 <span
                   className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ${PROPOSAL_STATUS_TONE[p.status]}`}
                 >
-                  {proposalStatusWord(p.status, cancelledQuoteIds(proposals).has(p.proposal_id))}
+                  {proposalStatusWord(p.status, cancelledIds.has(p.proposal_id))}
                 </span>
                 <Link
                   href={`/proposals/${p.public_id}`}

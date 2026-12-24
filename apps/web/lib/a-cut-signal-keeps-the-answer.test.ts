@@ -84,3 +84,8 @@ test('the shop reads a region by its name, never its code', () => {
   const page = read('app/vendor-dashboard/clients/[eventId]/page.tsx');
   assert.doesNotMatch(page.replace(/regionLabel\(brief\.event\.region\)/g, ''), /brief\.event\.region/);
 });
+
+test('a yes the server refuses is said inside the full-screen ask that covers the chat', () => {
+  const page = read('app/vendor-dashboard/messages/[threadId]/page.tsx');
+  assert.match(page, /\{lockAnswer\?\.tone === 'refused' \? <LockAnswerLine notice=\{lockAnswer\} \/> : null\}\s*<LockRequestAnswer\s*layout="blocker"/);
+});

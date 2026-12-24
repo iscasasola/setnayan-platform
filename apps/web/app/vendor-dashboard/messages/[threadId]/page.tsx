@@ -168,7 +168,7 @@ import { CHAT_ATTACH_INPUT_ID } from '@/lib/chat-attach-input-id';
 import { QuickReplies, quickRepliesFor, ThreadAnswerLine, ThreadAskRow } from './_components/thread-answer-line';
 import { PickedHeadLine } from '@/app/_components/picked/picked-head-line';
 import { BlockerChangeRow } from '@/app/_components/chat/blocker-change-row';
-import { LockRequestAnswer } from '../../clients/[eventId]/_components/booking-ask-panel';
+import { LockAnswerLine, LockRequestAnswer } from '../../clients/[eventId]/_components/booking-ask-panel';
 import { fetchAgreeGiftBasis } from '@/lib/agree-gifts.server';
 import { agreeGiftOutcomeLine } from '@/lib/agree-gifts';
 import { readThreadDayAnswer } from '@/lib/thread-day-answer.server';
@@ -1684,19 +1684,24 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
         title: 'They asked to book you',
         why: 'Nothing is booked, and their date is not held for you, until you answer.',
         action: (
-          <LockRequestAnswer
-            layout="blocker"
-            eventVendorId={lockHandshake.eventVendorId}
-            expiresAt={lockHandshake.expiresAt}
-            payoutReadiness={payoutReadiness}
-            feeForecast={chatFeeForecast}
-            returnTo={supplierThreadPageHref(threadId)}
-            agreeLock={vendorAgreeToLock}
-            declineLock={vendorDeclineLock}
-            dayCheck={dayCheck}
-            waitlistAsk={vendorWaitlistTheAsk}
-            heldService={heldAskService}
-          />
+          <>
+            {/* A yes the server refused ("Every booking needs at least 1 gift. Buy one ›") lands back on this thread with
+                the ask still open, so this blocker covers the page's own line: it is said here too (walk, 24 Dec 2026). */}
+            {lockAnswer?.tone === 'refused' ? <LockAnswerLine notice={lockAnswer} /> : null}
+            <LockRequestAnswer
+              layout="blocker"
+              eventVendorId={lockHandshake.eventVendorId}
+              expiresAt={lockHandshake.expiresAt}
+              payoutReadiness={payoutReadiness}
+              feeForecast={chatFeeForecast}
+              returnTo={supplierThreadPageHref(threadId)}
+              agreeLock={vendorAgreeToLock}
+              declineLock={vendorDeclineLock}
+              dayCheck={dayCheck}
+              waitlistAsk={vendorWaitlistTheAsk}
+              heldService={heldAskService}
+            />
+          </>
         ),
       };
     }

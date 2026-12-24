@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useRef, useState, type ComponentPropsWithoutRef, type Ref } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentPropsWithoutRef, type Ref } from 'react';
 import { NOT_THROUGH } from '@/lib/not-through';
 import { guardFormAction, keepWhatWasTyped } from '@/lib/safe-form';
 import { NotThroughLine } from './not-through-line';
@@ -49,6 +49,11 @@ export function NotThroughForm({
 }: Omit<ComponentPropsWithoutRef<'form'>, 'action'> & { action: FormAction; ref?: Ref<HTMLFormElement> }) {
   const own = useRef<HTMLFormElement | null>(null);
   const [lost, setLost] = useState(false);
+  /* The line is the form's last row, under the button just pressed: with that button at the screen's foot the press read
+     as nothing ("Agree and book", walk, 24 Dec 2026). `nearest` moves nothing that already shows it. */
+  useEffect(() => {
+    if (lost) own.current?.querySelector('[data-not-through], [role="alert"]')?.scrollIntoView({ block: 'nearest' });
+  }, [lost]);
   const guarded = useCallback(
     (formData: FormData) => {
       setLost(false);

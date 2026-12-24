@@ -13,7 +13,7 @@ import { createReplayedDb, setAuthUid, type ReplayResult } from './replay-migrat
 let replay: ReplayResult;
 let db: PGlite;
 
-const MIGRATION_FILE = '20271392884131_a_confirmed_payment_keeps_its_amount.sql';
+const MIGRATION_FILE = '20271394105517_a_confirmed_payment_keeps_its_amount.sql';
 
 before(async () => {
   replay = await createReplayedDb();

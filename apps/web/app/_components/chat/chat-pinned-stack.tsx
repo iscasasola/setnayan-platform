@@ -19,6 +19,10 @@
  * boundary that fits, never mid-row — a pin cut in half under the first date divider read as broken, not as "scrolls".
  * The leftover sliver goes back to the messages; the cap is still the ceiling, only rounded DOWN to a row.
  *
+ * 🖐 AN OPENED PIN IS WHOLE (walk, 24 Dec 2026). With the summary strip above it, a 360 × 740 phone left the pins 43 px, so
+ * "Answer ›" opened "Confirm received · Not received" out of sight: a press that did nothing. While one pin is open the
+ * cap gives way to that ONE row, as it already does to the fixed part, up to 2/3 of the screen; folded, 4/9 is back.
+ *
  * `isolate` gives the stack its own stacking context: nothing pinned can paint over an open panel below it.
  * 🔒 lib/the-pinned-stack-keeps-five-ninths.test.ts
  */
@@ -29,13 +33,19 @@ export const PINNED_STACK_CAP = 'calc(100dvh * 4 / 9)';
 /** Room the stack keeps even under a tall head, so a pin is never cut to nothing (it scrolls instead). */
 const PINNED_STACK_FLOOR = '4.5rem';
 
-export function pinnedStackMaxHeight(aboveTopPx: number, fixedPx = 0): string {
+/** The most an opened pin may stretch the stack to, head included. */
+const OPEN_PIN_CAP = 'calc(100dvh * 2 / 3)';
+
+export function pinnedStackMaxHeight(aboveTopPx: number, fixedPx = 0, openPx = 0): string {
   const above = Math.max(0, Math.round(aboveTopPx));
   const fixed = Math.max(0, Math.round(fixedPx));
   // 📌 The FIXED part (strip + switch) is never clipped: on a short screen the cap gives way to it, and only the
   // scrolling region below it (the pins) shrinks — to nothing if it must (v8.3 pinned audit, 320×568).
-  const floor = fixed > 0 ? `${fixed}px, ${PINNED_STACK_FLOOR}` : PINNED_STACK_FLOOR;
-  return above > 0 || fixed > 0 ? `max(${floor}, calc(${PINNED_STACK_CAP} - ${above}px))` : PINNED_STACK_CAP;
+  const open = Math.max(0, Math.ceil(openPx));
+  const floor =
+    (fixed > 0 ? `${fixed}px, ${PINNED_STACK_FLOOR}` : PINNED_STACK_FLOOR) +
+    (open > 0 ? `, min(${fixed + open}px, calc(${OPEN_PIN_CAP} - ${above}px))` : '');
+  return above > 0 || fixed > 0 || open > 0 ? `max(${floor}, calc(${PINNED_STACK_CAP} - ${above}px))` : PINNED_STACK_CAP;
 }
 
 export function ChatPinnedStack({ fixed, children }: { fixed: ReactNode; children?: ReactNode }) {
@@ -45,6 +55,7 @@ export function ChatPinnedStack({ fixed, children }: { fixed: ReactNode; childre
   const [fixedH, setFixedH] = useState(0);
   const scrollRef = useRef<HTMLDivElement>(null);
   const [rowsH, setRowsH] = useState<number | null>(null);
+  const [openH, setOpenH] = useState(0);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -76,6 +87,14 @@ export function ChatPinnedStack({ fixed, children }: { fixed: ReactNode; childre
       const cap = parseFloat(getComputedStyle(stack).maxHeight);
       const fixed = fixedRef.current?.getBoundingClientRect().height ?? 0;
       const room = cap - fixed;
+      const opened = sc.querySelector('[data-chat-pin-open]');
+      const h = opened?.getBoundingClientRect().height ?? 0;
+      setOpenH((was) => (Math.abs(was - h) > 1 ? h : was));
+      if (opened && sc.scrollHeight > room + 1) {
+        // Its question at the top of the region, its answer under it.
+        sc.scrollTop += opened.getBoundingClientRect().top - sc.getBoundingClientRect().top;
+        return setRowsH(null);
+      }
       if (!Number.isFinite(room) || sc.scrollHeight <= room + 1) return setRowsH(null);
       const top = sc.getBoundingClientRect().top - sc.scrollTop;
       let best = 0;
@@ -98,12 +117,12 @@ export function ChatPinnedStack({ fixed, children }: { fixed: ReactNode; childre
       ro.disconnect();
       window.removeEventListener('resize', fit);
     };
-  }, [above, fixedH]);
+  }, [above, fixedH, openH]);
   return (
     <div
       ref={ref}
       className="isolate flex shrink-0 flex-col overflow-hidden"
-      style={{ maxHeight: pinnedStackMaxHeight(above, fixedH) }}
+      style={{ maxHeight: pinnedStackMaxHeight(above, fixedH, openH) }}
       data-chat-pinned-stack=""
     >
       <div ref={fixedRef} className="shrink-0" data-chat-pinned-fixed="">

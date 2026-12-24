@@ -78,7 +78,7 @@ export function NewFlagForm({
 
         <fieldset className="space-y-2">
           <legend className="sn-eye">
-            Flag type
+            What is it about?
           </legend>
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {FLAG_TYPES.map((t, idx) => (
@@ -150,7 +150,7 @@ export function NewFlagForm({
             bucket="thread-files"
             pathPrefix={`events/${eventId}/disputes/incoming`}
             name="evidence_refs"
-            unsavedHint="press File flag below"
+            unsavedHint="press Send report below"
             multiple
             maxFiles={5}
             maxSizeMB={10}
@@ -170,7 +170,7 @@ export function NewFlagForm({
         </div>
 
         <SubmitButton className="button-primary" pendingLabel="Filing…">
-          File flag
+          Send report
         </SubmitButton>
       </StayForm>
     </details>

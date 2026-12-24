@@ -118,6 +118,7 @@ export function labPaySheet(vendorId: string, stage: MoneyStage = 'due'): LoadPa
           totalCentavos: own ? null : 19_000_000,
           viewer: 'couple',
           otherName: name,
+          supplierConfirms: true,
         }),
       },
     };
@@ -147,7 +148,7 @@ export function labPaySheet(vendorId: string, stage: MoneyStage = 'due'): LoadPa
         requestedFirstPaymentSentence: null,
         requestedTermsUnreadable: false,
         step: moneyStep({ terms: null, booked: true, today: TODAY, deposit, ledger: { count: 1, paidCentavos: 8_500_000, recordedFirstCentavos: 8_500_000 } }),
-        history: paymentHistory({ rowsOrNull: rows, totalCentavos: 8_500_000, viewer: 'couple', otherName: name }),
+        history: paymentHistory({ rowsOrNull: rows, totalCentavos: 8_500_000, viewer: 'couple', otherName: name, supplierConfirms: true }),
       },
     };
   }

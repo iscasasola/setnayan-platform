@@ -711,6 +711,8 @@ export function SpotlightTour({
   const shownN = rawOf > 0 ? rawN + lead : rawN;
   const counted = rawOf > 0 ? rawOf + lead : rawOf;
   const last = nextKept(steps, i, dropped) === null;
+  // The last stop's button reads "Finish", so its line does too (it said "press Next" over a Finish button).
+  const hintLine = (step?.hint ?? 'Tap it yourself — or press Next').replace(/\b(p)ress Next$/i, (_, c) => `${c}ress ${last ? 'Finish' : 'Next'}`);
   const title = step?.welcome
     ? name?.trim()
       ? step.title.replace('{name}', name.trim())
@@ -833,7 +835,7 @@ export function SpotlightTour({
             <div className="sn-spot-step">{stepLine}</div>
             <h4 id="sn-spot-title">{title}</h4>
             {step.body ? <p>{step.body}</p> : null}
-            {step.welcome || step.until || step.hint === '' ? null : <div className="sn-spot-hint">{step.hint ?? 'Tap it yourself — or press Next'}</div>}
+            {step.welcome || step.until || step.hint === '' ? null : <div className="sn-spot-hint">{hintLine}</div>}
             <div className="sn-spot-row">
               <button type="button" className="sn-spot-skip" onClick={skip}>
                 Skip

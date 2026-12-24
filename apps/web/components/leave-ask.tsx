@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Check, Pencil, Trash2, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { Sheet } from '@/app/_components/sheet';
+import { goOnceLayerCloses } from '@/lib/use-back-closes';
 
 /**
  * ✕ LEAVING A MAKER WITH CHANGES NOT SAVED: the ONE piece (owner, 10 Dec 2026: "on seats and event hub maker. they
@@ -72,12 +73,12 @@ export function useLeaveAsk<C = undefined>(opts: {
     save: () => {
       const h = held;
       setHeld(null);
-      if (h) latest.current.onSave(h.go, h.ctx);
+      if (h) latest.current.onSave(() => goOnceLayerCloses(h.go), h.ctx);
     },
     discard: () => {
       const h = held;
       setHeld(null);
-      if (h) latest.current.onDiscard(h.go, h.ctx);
+      if (h) latest.current.onDiscard(() => goOnceLayerCloses(h.go), h.ctx);
     },
     keep: () => setHeld(null),
   };

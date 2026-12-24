@@ -9,7 +9,7 @@ import { sceneBackgroundPathPrefix } from '@/lib/scene-media-choices';
 import { SCENE_TEMPLATES } from '@/lib/scene-templates';
 import type { HubSectionCanvas } from '@/lib/hub-canvas';
 import type { SlotPatch } from '@/lib/scene-writes';
-import { slotCanvasNext, slotName, slotTakesClips } from '@/lib/scene-slot-pick';
+import { slotCanvasNext, slotCanvasSwap, slotHolding, slotName, slotTakesClips } from '@/lib/scene-slot-pick';
 import { canvasFingerprint, canvasWriteKey, draftedCanvasOr, forgetCanvasSent, noteDraftedCanvas, sendCanvasBase } from '@/lib/maker-draft-store';
 import { HUB_DRAFT_BAR_FIELD, SUPERSEDED, makerLatestWrite, makerRedrawSave, requestMakerRefresh } from '@/lib/maker-refresh';
 import type { HubDraftActionResult } from '@/lib/hub-draft';
@@ -120,7 +120,7 @@ export function ScenePhotoRow({
   const urlOf = (ref: string | undefined) => (ref ? (choices.find((c) => c.ref === ref)?.url ?? local[ref] ?? null) : null);
   const slots = canvas.slots ?? [];
 
-  const write = async (index: number, patch: SlotPatch): Promise<boolean> => {
+  const write = async (index: number, patch: SlotPatch, swapWith: number | null = null): Promise<boolean> => {
     const o = ask();
     if (!o?.draftAction) {
       onRefused('That could not be saved just now. Please try again.');
@@ -128,7 +128,7 @@ export function ScenePhotoRow({
     }
     const srv = (o.canvases?.[type] ?? null) as HubSectionCanvas | null;
     const before = draftedCanvasOr(type, srv);
-    const next = slotCanvasNext(before, index, patch);
+    const next = swapWith === null ? slotCanvasNext(before, index, patch) : slotCanvasSwap(before, index, swapWith);
     if (!next) return true;
     noteDraftedCanvas(type, next, srv);
     setTick((n) => n + 1);
@@ -210,6 +210,9 @@ export function ScenePhotoRow({
               name={slotName(t.id, sheet)}
               current={slots[sheet]?.media ?? null}
               choices={choices}
+              /* ⇄ In a filled slot, a photo another slot holds changes places with this one. An empty slot just takes it. */
+              heldBy={(ref) => (slots[sheet]?.media ? slotHolding(slots, ref, sheet) : null)}
+              slotWord={(i) => slotName(t.id, i)}
               clips={clips}
               onClose={() => setSheet(null)}
               onUploaded={(ref, url) => {
@@ -221,7 +224,8 @@ export function ScenePhotoRow({
               onPick={(c) => {
                 const at = sheet;
                 setSheet(null);
-                void write(at, c.kind === 'snippet' ? { media: c.ref, kind: 'snippet' } : { media: c.ref });
+                const other = slots[at]?.media ? slotHolding(slots, c.ref, at) : null;
+                void write(at, c.kind === 'snippet' ? { media: c.ref, kind: 'snippet' } : { media: c.ref }, other);
               }}
               onRemove={() => {
                 const at = sheet;
@@ -242,6 +246,8 @@ function ScenePhotoSheet({
   name,
   current,
   choices,
+  heldBy,
+  slotWord,
   clips,
   onClose,
   onUploaded,
@@ -252,6 +258,9 @@ function ScenePhotoSheet({
   name: string;
   current: string | null;
   choices: readonly Choice[];
+  /** The other slot that holds this picture, when picking it would swap the two. */
+  heldBy: (ref: string) => number | null;
+  slotWord: (index: number) => string;
   clips: boolean;
   onClose: () => void;
   onUploaded: (ref: string, localUrl: string | null) => void;
@@ -290,12 +299,14 @@ function ScenePhotoSheet({
           <div className="space-y-1.5">
             <p className="text-[13px] font-medium text-[var(--sp-ink)]">{clips ? 'Your photos and videos' : 'Your photos'}</p>
             <div role="group" aria-label="Your media" className={`${SP_BG_STRIP} h-14`} data-scene-photo-choices="">
-              {choices.map((c) => (
+              {choices.map((c) => {
+                const other = c.ref === current ? null : heldBy(c.ref);
+                return (
                 <button
                   key={c.ref}
                   type="button"
                   aria-pressed={c.ref === current}
-                  aria-label={c.ref === current ? `${c.name} — in this ${name.toLowerCase()} now` : `Use this ${c.kind === 'snippet' ? 'clip' : 'photo'}`}
+                  aria-label={c.ref === current ? `${c.name} — in this ${name.toLowerCase()} now` : other !== null ? `Swap with ${slotWord(other).toLowerCase()}` : `Use this ${c.kind === 'snippet' ? 'clip' : 'photo'}`}
                   data-scene-photo-choice={c.kind}
                   onClick={() => (c.ref === current ? onClose() : onPick(c))}
                   className={SP_BG_TILE}
@@ -304,11 +315,12 @@ function ScenePhotoSheet({
                     <span aria-hidden data-tile-fade="" className={SP_BG_TILE_FADE.white} />
                     <span className={`${SP_BG_TILE_NAME} ${SP_BG_TILE_TONE.white}`}>
                       {c.kind === 'snippet' ? '▶ ' : ''}
-                      {c.name}
+                      {other !== null ? `⇄ ${slotWord(other)}` : c.name}
                     </span>
                   </span>
                 </button>
-              ))}
+                );
+              })}
             </div>
           </div>
         ) : null}

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { layerHolder } from '@/lib/use-back-closes';
+import { keepLayerMark, keepThroughRewrites, layerHolder } from '@/lib/use-back-closes';
 
 /**
  * ← BACK ASKS BEFORE IT LEAVES A MAKER WITH CHANGES WAITING (owner, 10 Dec 2026, drawing PR #8962 frame 6: "Android
@@ -48,20 +48,14 @@ export function keepAskKey(current: unknown, next: unknown): unknown {
   return { ...st, [BACK_ASKS_KEY]: had };
 }
 
-/** Puts `keepAskKey` under every rewrite of the entry; the returned call takes it off again. */
-function keepKeyThroughRewrites(): () => void {
-  const before = window.history.replaceState;
-  let on = true;
-  const kept: typeof before = function (this: History, data, unused, url) {
-    const stays = url == null || new URL(url, window.location.href).href === window.location.href;
-    return before.call(window.history, on && stays ? keepAskKey(window.history.state, data) : data, unused, url);
-  };
-  window.history.replaceState = kept;
-  return () => {
-    on = false;
-    // Someone wrapped it after us: theirs stays, ours only passes through.
-    if (window.history.replaceState === kept) window.history.replaceState = before;
-  };
+/**
+ * The same for a rewrite the page makes ITSELF while it stays put (`?item=` following the editor's tabs): the keys Back
+ * reads, without the router's own (it adds those to a state it is handed). Null when the entry carries neither.
+ */
+export function keepBackKeys(state: unknown): Record<string, unknown> | null {
+  const ask = (state as HistoryState)?.[BACK_ASKS_KEY];
+  const mark = keepLayerMark(state);
+  return ask || mark ? { ...(mark ?? {}), ...(ask ? { [BACK_ASKS_KEY]: ask } : {}) } : null;
 }
 
 let nextGuard = 0;
@@ -79,7 +73,7 @@ export function useBackAsks(armed: boolean, onBack: () => void): void {
     /* The guard's own id never changes for this hook; read once, so the deferred cleanup sees the same one. */
     const mine = id.current;
     let timer = 0;
-    const letGo = keepKeyThroughRewrites();
+    const letGo = keepThroughRewrites(keepAskKey);
     const arm = () => {
       window.clearTimeout(timer);
       timer = window.setTimeout(() => {

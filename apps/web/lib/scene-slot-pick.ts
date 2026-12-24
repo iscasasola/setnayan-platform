@@ -33,3 +33,27 @@ export function slotCanvasNext(before: HubSectionCanvas, index: number, patch: S
   return canvasFingerprint(before) === canvasFingerprint(next) ? null : next;
 }
 
+
+/** The OTHER slot of this scene a picture is in now, or null — the picker names it, and picking it swaps the two. */
+export function slotHolding(slots: HubSectionCanvas['slots'], ref: string, not: number): number | null {
+  const at = (slots ?? []).findIndex((s, i) => i !== not && s.media === ref);
+  return at < 0 ? null : at;
+}
+
+/**
+ * ⇄ TWO SLOTS CHANGE PLACES — how a group of photos is put in order. A pick used to copy: the photo stood twice, and the
+ * one it replaced was gone from the scene (walk, 24 Dec 2026). The words under each slot stay where they were typed.
+ */
+export function slotCanvasSwap(before: HubSectionCanvas, a: number, b: number): HubSectionCanvas | null {
+  const slots = (before.slots ?? []).map((s) => ({ ...s }));
+  while (slots.length <= Math.max(a, b)) slots.push({});
+  const put = (i: number, from: { media?: string; kind?: 'photo' | 'snippet' }) => {
+    const { media: _m, kind: _k, ...words } = slots[i]!;
+    slots[i] = { ...words, ...(from.media ? { media: from.media } : {}), ...(from.kind ? { kind: from.kind } : {}) };
+  };
+  const [first, second] = [{ ...slots[a]! }, { ...slots[b]! }];
+  put(a, second);
+  put(b, first);
+  const next = sanitizeHubCanvas({ canvas: { ...before, slots } });
+  return canvasFingerprint(before) === canvasFingerprint(next) ? null : next;
+}

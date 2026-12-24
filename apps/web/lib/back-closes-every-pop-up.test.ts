@@ -179,7 +179,7 @@ test('the hook stacks by the open set, and keeps the page where it stands throug
   assert.match(src, /const over = layerStacks\(st, new Set\(openLayers\), overAsked\)/);
   assert.match(src, /layerUp\(mine\)/);
   assert.match(src, /layerDown\(mine\)/);
-  assert.match(src, /keepScrollThroughStep\(\);\s*window\.history\.back\(\);/);
+  assert.match(src, /keepScrollThroughStep\(\);\s*stepBack\(\);/);
 });
 
 test('🔒 a step back under a LOCKED pop-up leaves the scroll to the lock (a Sheet’s ✕ must not jump the page to the top)', () => {

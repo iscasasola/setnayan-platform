@@ -4,7 +4,7 @@ import { BellRing, CalendarX2, ChevronLeft, Clock, MapPin, MessageSquare, QrCode
 import { ActionButton } from '@/components/action-button';
 import { SWITCH_BUTTON, SwitchTrack } from '@/app/_components/switch-track';
 import { CALENDAR_HATCH } from '@/lib/calendar-grid';
-import { dayLongWords, rangeWords, SET_HOW_MANY_A_DAY_HREF, type DayAnswer, type DayGroup } from '@/lib/vendor-dates';
+import { closureReason, dayLongWords, rangeWords, SET_HOW_MANY_A_DAY_HREF, type DayAnswer, type DayGroup } from '@/lib/vendor-dates';
 import { formatCount } from '@/lib/format-number';
 import { SupplierSubmit } from '../../_components/supplier-submit';
 import { DatesRow, RowTile } from './dates-row';
@@ -279,7 +279,7 @@ export function DaySheet({
             data="block-switch"
             lead={<RowTile><CalendarX2 strokeWidth={1.75} /></RowTile>}
             title="Not available"
-            line={single ? `${single.label} · ${single.repeatWords || rangeWords(single.startDate, single.endDate, today)}` : 'Nothing new can take it'}
+            line={single ? [closureReason(single.label), single.repeatWords || rangeWords(single.startDate, single.endDate, today)].filter(Boolean).join(' · ') : 'Nothing new can take it'}
             end={
               single ? (
                 <StayConfirmForm door="supCalendar.removeBlock" action={actions.removeBlock} title="Open this day again?" confirmLabel="Open it" destructive={false} message={openMessage(single, today)}>

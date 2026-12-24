@@ -61,6 +61,11 @@ export type ThreadLockHandshake = {
    * (`withCategoryBooked`); absent when none is booked or the read failed, and then Lock asks nothing.
    */
   categoryBooked?: CategoryBooked;
+  /**
+   * 25 Dec 2026 · the read SUCCEEDED and this shop is no longer on the event's suppliers. Beside an accepted quote that
+   * means its booking was cancelled (`lib/cancelled-quote.ts`). Never set on a failed read.
+   */
+  bookingGone?: boolean;
 };
 
 export type LockFreezeInput = {

@@ -7,6 +7,7 @@
  * tokens render as an explicit placeholder — never silently blank, never
  * guessed (admit-unknown house rule). Zero LLM.
  */
+import { QUOTE_CANCELLED_WORD } from './cancelled-quote';
 
 export const PROPOSAL_TOKENS = [
   'couple_name',
@@ -130,12 +131,18 @@ export const PROPOSAL_STATUS_LABEL: Record<ProposalStatus, string> = {
   superseded: 'Superseded',
 };
 
+/** The status word a screen prints: "Cancelled" when its booking was (lib/cancelled-quote.ts), else the label above. */
+export function proposalStatusWord(status: ProposalStatus, cancelled: boolean): string {
+  return cancelled ? QUOTE_CANCELLED_WORD : PROPOSAL_STATUS_LABEL[status];
+}
+
 /**
  * The line a PRINTED quote carries when it is not a live offer. The status badge sits in the bar that print hides, so
  * a declined, expired or superseded quote printed exactly like a live one (coordinator walk, 2026-10-23). A live quote
  * (sent · viewed) and an accepted one (its "Accepted on …" line prints) carry none.
  */
-export function proposalPaperStatus(status: ProposalStatus): string | null {
+export function proposalPaperStatus(status: ProposalStatus, cancelled = false): string | null {
+  if (cancelled) return `${QUOTE_CANCELLED_WORD} — this quote no longer stands`;
   switch (status) {
     case 'draft':
       return 'Draft — not sent yet';

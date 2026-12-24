@@ -62,7 +62,8 @@ import {
 import { manilaTodayISO } from '@/lib/event-board';
 import { formatPhp } from '@/lib/orders';
 import { formatLongDate } from '@/lib/format-date';
-import { paymentNoteWords } from '@/lib/payment-note-words';
+import { paymentNoteLabel, paymentNoteWords } from '@/lib/payment-note-words';
+import { paymentRemovable, paymentStanding, standingWords } from '@/lib/budget-page-view';
 import {
   VENDOR_CATEGORY_LABEL,
   VENDOR_STATUS_LABEL,
@@ -940,8 +941,50 @@ function PaymentSection({
         <ul className="divide-y divide-ink/10">
           {payments.map((p) => {
             const line = lineItems.find((li) => li.line_item_id === p.line_item_id);
+            // The supplier's answer, not the note written the day it was logged: a confirmed first payment still read
+            // "waiting for the supplier to confirm", and a refused one stood in green (walk, 24 Dec 2026).
+            const standing = paymentStanding({
+              onSetnayan: paymentDoor === 'amount_to_pay',
+              vendorConfirmedAt: p.vendor_confirmed_at,
+              paymentRefusedAt: p.payment_refused_at,
+            });
+            const answered = standing === 'confirmed' || standing === 'refused';
+            const words = answered ? standingWords(standing, vendorName) : null;
             const fallbackLabel =
-              !line && p.notes && p.notes.length > 0 ? paymentNoteWords(p.notes) : 'Payment';
+              !line && p.notes && p.notes.length > 0
+                ? answered
+                  ? paymentNoteLabel(p.notes)
+                  : paymentNoteWords(p.notes)
+                : 'Payment';
+            const body = (
+              <>
+                <div className="min-w-0 space-y-0.5">
+                  <p className="truncate font-semibold text-ink">
+                    {line ? line.label : fallbackLabel}
+                  </p>
+                  <p className="text-[13px] text-ink/70">
+                    {formatLongDate(p.paid_at)}
+                    {p.method ? ` · ${p.method}` : ''}
+                    {p.reference ? ` · ref ${p.reference}` : ''}
+                  </p>
+                  {words ? (
+                    <p className={`text-sn-md ${standing === 'refused' ? 'text-danger-700' : 'text-success-700'}`}>{words}</p>
+                  ) : null}
+                </div>
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`text-[15px] font-bold tabular-nums ${
+                      standing === 'refused' ? 'text-ink/70 line-through' : 'text-[rgb(var(--color-ok))]'
+                    }`}
+                  >
+                    {formatPhp(p.amount_php)}
+                  </span>
+                </div>
+              </>
+            );
+            const rowClass = 'flex min-h-14 items-start justify-between gap-2 py-2.5 text-[15px]';
+            // A confirmed payment stays (3 Dec 2026): no Delete to swipe to, since the save would refuse it.
+            if (!paymentRemovable(standing)) return <li key={p.payment_id} className={rowClass}>{body}</li>;
             return (
               /* 👈 A logged payment's Delete is its swipe (owner 2026-11-03) — the same ask, then Undo. */
               <ConfirmSwipe
@@ -953,23 +996,9 @@ function PaymentSection({
                 confirmLabel="Delete"
                 label={`Delete the payment ${line ? line.label : fallbackLabel}`}
                 undoLabel="Payment removed"
-                className="flex min-h-14 items-start justify-between gap-2 py-2.5 text-[15px]"
+                className={rowClass}
               >
-                <div className="min-w-0 space-y-0.5">
-                  <p className="truncate font-semibold text-ink">
-                    {line ? line.label : fallbackLabel}
-                  </p>
-                  <p className="text-[13px] text-ink/70">
-                    {formatLongDate(p.paid_at)}
-                    {p.method ? ` · ${p.method}` : ''}
-                    {p.reference ? ` · ref ${p.reference}` : ''}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-[15px] font-bold tabular-nums text-[rgb(var(--color-ok))]">
-                    {formatPhp(p.amount_php)}
-                  </span>
-                </div>
+                {body}
               </ConfirmSwipe>
             );
           })}

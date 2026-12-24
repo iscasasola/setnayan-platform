@@ -53,7 +53,8 @@ export function ThreadToolRise({
             setRisen(false);
           }}
         >
-          {children}
+          {/* The page's own side room: the panel drew flush to both edges of the phone (shop walk, 390 px, 24 Dec 2026). */}
+          <div className="px-4 pb-4" data-thread-tool-rise-body="">{children}</div>
         </RiseScreen>
       ) : null}
     </>

@@ -23,7 +23,8 @@ import {
   legacyCommittedVendorsPhp,
 } from '@/lib/budget-page-money';
 import { CONFIRMED_VENDOR_STATUSES } from '@/lib/events';
-import { COUPLE_ORDERS_HIDE_VENDOR_FILTER } from '@/lib/orders';
+import { COUPLE_ORDERS_HIDE_VENDOR_FILTER, orderTotalShown } from '@/lib/orders';
+import { getEffectiveVatRatePct } from '@/lib/platform-settings';
 import { ShareBudgetBandToggle } from './_components/share-budget-band-toggle';
 import { BudgetScreen, type DueNextView, type SupplierExtras } from './_components/budget-screen';
 import {
@@ -138,7 +139,7 @@ export default async function BudgetPage({ params, searchParams }: Props) {
   // extra query, so the page's cost profile is unchanged in production.
   const budgetTruth = isBudgetTruthEnabled();
 
-  const [eventRes, snapshot, paidOrdersRes, moneyRead, allocInputs, savedPlan] = await Promise.all([
+  const [eventRes, snapshot, paidOrdersRes, moneyRead, allocInputs, savedPlan, vatRatePct] = await Promise.all([
     supabase
       // SEC-2b: public.events_host, not public.events — this select names a column
       // (budget / birth data / Drive folder) that is SELECT-denied to `authenticated`
@@ -175,6 +176,8 @@ export default async function BudgetPage({ params, searchParams }: Props) {
         })
       : Promise.resolve(null),
     budgetTruth ? fetchSavedAllocationPlan(supabase, eventId) : Promise.resolve(new Map<string, number | null>()),
+    // Setnayan orders count at what the couple pays, VAT included, as on Orders (owner, 25 Dec 2026).
+    getEffectiveVatRatePct(supabase),
   ]);
 
   // ── A PARTIAL LEDGER IS NOT A LEDGER (B0) ─────────────────────────────────
@@ -283,8 +286,7 @@ export default async function BudgetPage({ params, searchParams }: Props) {
       confirmed_total_php: number | null;
       status: string;
     };
-    const v = r.confirmed_total_php ?? r.requested_total_php ?? 0;
-    return acc + (Number.isFinite(Number(v)) ? Number(v) : 0);
+    return acc + (orderTotalShown(r, vatRatePct) ?? 0);
   }, 0);
   // ── AND THE CHANGES AGREED SINCE (owner 2026-09-09) ──────────────────────
   // The arithmetic moved to `legacyCommittedVendorsPhp` so it can be tested:

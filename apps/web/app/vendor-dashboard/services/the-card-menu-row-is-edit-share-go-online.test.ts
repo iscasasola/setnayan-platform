@@ -78,7 +78,10 @@ test('NO FRAME: the card and its row sit in an <li> that draws nothing', () => {
 test('the card face opens the Card Maker — the same door as Edit', () => {
   const item = managerItem();
   assert.match(item, /<ServiceCardView\b/, 'the list stopped drawing the couple’s own card');
-  assert.match(item, /href=\{editHref\}[\s\S]{0,300}data-card-face-opens=""/, 'tapping the card face no longer opens the maker');
+  assert.match(item, /detailsHref=\{editHref\}\s+doorLabel=\{`Open \$\{cardName\} in the Card Maker`\}/, 'tapping the card face no longer opens the maker');
+  // 24 Dec 2026: the link was laid over the whole card from outside, and a tap on Share or the Online switch opened the
+  // Card Maker. The face's own door sits under its footer.
+  assert.doesNotMatch(item, /<Link\b/, 'a link is laid over the card again, on top of Share and the Online switch');
   assert.match(item, /\n\s+editHref,/, 'Edit and the card face point at different places');
   assert.match(MANAGER, /const editHref = `\/vendor-dashboard\/services\/\$\{svc\.vendor_service_id\}/, 'editHref is not the Card Maker');
   assert.doesNotMatch(MANAGER, /Edit · every field/, 'the old "Edit · every field" row is back');

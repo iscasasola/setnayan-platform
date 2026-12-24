@@ -237,7 +237,7 @@ type Props = {
 };
 
 const PROPOSAL_NOTICE: Record<string, string> = {
-  proposal_sent: 'Quote sent — it’s in the conversation below.',
+  proposal_sent: 'Quote sent — it’s in the conversation.',
   proposal_failed: 'Couldn’t send that quote. Please try again.',
   proposal_needs_template: 'Pick a template to send a quote.',
   proposal_tier_free: 'Get your account verified to send quotes to couples.',
@@ -1875,7 +1875,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
   /* 📅 CHAT-09 (DECISION_LOG 2026-11-16): the date and the day's word sit UNDER THE TITLE in the head — the separate row
      ("TW · Mon, Nov 16 · ✓ Free") goes. Inside the picked client they go into the shell's head line (`PickedHeadLine`);
      full screen, the head's own line already says the date, so only the word joins it. While their booking ask is open,
-     "They asked to book" keeps a slim row of its own in the band (`askRow`). */
+     "They asked to book" keeps a slim row of its own in the band (`askRow`), unless the pin says it. */
   const answerInHead = (showDate: boolean) => (
     <ThreadAnswerLine
       initials={railInitials}
@@ -1887,7 +1887,9 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
       showDate={showDate}
     />
   );
-  const askRow = askOpen && toolsMounted ? <ThreadAskRow /> : null;
+  // 📌 With the red "They asked to book you" pin on show the row says the same thing twice, one line apart, and each opens
+  // a different answer screen (shop walk, 24 Dec 2026): the pin is the one door; the row stands only where there is none.
+  const askRow = askOpen && toolsMounted && !askPin ? <ThreadAskRow /> : null;
 
   /* QUICK REPLIES — offered only while the couple spoke last, so they never sit over a conversation the supplier
      already answered; "Yes po, that day is free" only on an open day (`quickRepliesFor`). */
@@ -2149,8 +2151,8 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
               className="max-h-[40dvh] space-y-2 overflow-y-auto scroll-mt-24 border-b border-[color:var(--m-line)] px-3 py-2 empty:hidden sm:px-4"
             >
       {/* 📋 THEIR ASK — the inquiry card at the top of a first chat (supplier dashboard v13): the event's fixed lines, then
-          Decline · Ask a question · Accept (Accept starts a quote here). The band under the conversation keeps the
-          shipped "Talk to them" — the same answer, one more door. */}
+          Decline · Ask a question · Accept (Accept starts a quote here). One answer bar (walk, 24 Dec 2026): the band under
+          the conversation keeps its own buttons and facts only when this card could not be read. */}
       {askLines && thread.inquiry_status === 'pending' ? (
         <section data-chat-inquiry-card="" aria-label="Their ask" className="pb-2">
           <p className="home-k2 pt-1">
@@ -2365,7 +2367,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
               NON-IDENTIFYING fields for a masked lead; they now come from the
               same admin-scoped `events` read that feeds the header, so the name
               above and the chips here can no longer disagree. Null-safe. */}
-          {event ? (
+          {event && !askLines ? (
             // Rule 5 · facts are a dark-grey line (a chip only tells a status), the parts joined by a middot.
             <div className={`flex flex-wrap items-center gap-x-1.5 gap-y-1 [&>span+span]:before:mr-1.5 [&>span+span]:before:content-['·'] ${TEMPLATE_SUBLINE}`}>
               {event.event_date ? (
@@ -2468,6 +2470,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
             </p>
           ) : null}
           <PipelinePressureLine pressure={pipelinePressure} />
+          {askLines ? null : (
           <div className="flex flex-wrap gap-2">
             <NotThroughForm action={acceptInquiry}>
               <input type="hidden" name="thread_id" value={threadId} />
@@ -2502,6 +2505,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
               />
             </NotThroughForm>
           </div>
+          )}
         </div>
       ) : (
         <div className="space-y-3">

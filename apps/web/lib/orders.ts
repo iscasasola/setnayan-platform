@@ -291,6 +291,29 @@ export function isVatInclusiveServiceKey(serviceKey: string | null | undefined):
 }
 
 /**
+ * WHAT A COUPLE READS AS THE TOTAL OF ONE SETNAYAN ORDER — VAT included, everywhere (owner, 25 Dec 2026). Orders said
+ * ₱1,120 while Budget and Documents said ₱1,000 for the same order. This is the figure Orders has always printed
+ * (`computeVatFromBase(…).gross`), in one place, so no page can print the stored pre-VAT base by itself.
+ *
+ * DISPLAY ONLY: nothing stored, charged or receipted is computed here. A supplier's bill (`vendor_…`) is already
+ * all-in, so it is returned as it is. NULL = there is no readable amount, never ₱0.
+ */
+export function orderTotalShown(
+  order: {
+    requested_total_php: number | string | null | undefined;
+    confirmed_total_php?: number | string | null;
+    service_key?: string | null;
+  },
+  /** `getEffectiveVatRatePct` — required on purpose, like `computeVatFromBase`'s. */
+  vatRatePct: number,
+): number | null {
+  const raw = order.confirmed_total_php ?? order.requested_total_php;
+  const base = raw === null || raw === undefined ? NaN : Number(raw);
+  if (!Number.isFinite(base)) return null;
+  return isVatInclusiveServiceKey(order.service_key) ? base : computeVatFromBase(base, vatRatePct).gross;
+}
+
+/**
  * The GROSS amount owed on an order, net of any applied voucher. Base =
  * `confirmed_total_php` once an admin has confirmed it; otherwise the requested
  * quote minus the voucher discount (`requested_total_php` stores the PRE-voucher

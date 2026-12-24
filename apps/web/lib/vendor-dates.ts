@@ -271,7 +271,7 @@ export function dayRowsOf(
         kind: 'blocked',
         title: notAvailableTitle(b),
         line: [
-          b.label?.trim() && b.label.trim() !== 'Unavailable' ? b.label.trim() : '',
+          closureReason(b.label),
           (b.repeat ?? 'once') === 'once' ? rangeWords(b.startDate, b.endDate, today) : repeatWords(b).toLowerCase(),
           b.poolId === null ? (namePools ? 'every schedule' : '') : namePools ? poolLabel(b.poolId) : '',
         ]
@@ -334,6 +334,15 @@ export function clockWords(t: string): string {
 export function hoursOf(part: DayPart | null | undefined): string | null {
   if (!part || part === 'all_day') return null;
   return DAY_PART_WORDS[part].split(' · ')[1] ?? null;
+}
+
+/**
+ * A closure's own words, or "" when they only repeat the status. The day switch files its block as "Not available", and
+ * the day's screen then said "Not available · Not available" (walk, 24 Dec 2026).
+ */
+export function closureReason(label: string | null | undefined): string {
+  const words = label?.trim() ?? '';
+  return words === 'Unavailable' || words === 'Not available' ? '' : words;
 }
 
 /** "Not available" · "Not available · morning" — a closure's row title (prototype dayRowsFor). */
@@ -409,7 +418,7 @@ export function dayAnswerOf(input: {
 }): DayAnswer | null {
   if (input.schedules === 0) return null;
   const part = input.partWords.length > 0 ? ` · ${input.partWords.join(', ')} not available` : '';
-  if (input.closedWhy !== null) return { tone: 'warn', word: 'Not available', line: input.closedWhy || 'nothing new can take it' };
+  if (input.closedWhy !== null) return { tone: 'warn', word: 'Not available', line: closureReason(input.closedWhy) || 'nothing new can take it' };
   if (input.capacity > 0 && input.taken >= input.capacity) {
     return { tone: 'bad', word: 'Full', line: `${plural(input.taken, 'booking', 'bookings')} already${part}` };
   }

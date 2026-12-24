@@ -11,7 +11,8 @@
  * a day count against a threshold of its own.
  */
 import { shopInitials } from '@/lib/shop-initials';
-import { OTHER_BUCKET, bucketLabel, type EventMoney, type MoneyLine } from './budget-truth';
+import { OTHER_BUCKET, bucketLabel } from './budget-buckets';
+import type { EventMoney, MoneyLine } from './budget-truth';
 import { paymentsStillOwed } from './payments-still-owed';
 
 /** The summary's ONE "Next" line — the earliest dated payment still owed. */

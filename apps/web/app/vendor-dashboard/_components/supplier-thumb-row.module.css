@@ -27,6 +27,12 @@
 .lower[data-on='true'] {
   transform: none;
 }
+/* 📌 The quote's own bar (Total · Save · Send quote) is the foot of the screen while it is up. In the picked client both
+   stand on that edge: the round "Ask for payment" covered Send quote at 390 px (walk, 24 Dec 2026). The row steps down;
+   its door is still on the page ("Ask for a payment"). On <body> the bar stands above the row, so nothing changes. */
+:global(html:has([data-quote-pinned-bar][data-on-the-edge])) .lower[data-supplier-thumb='client-payment'] {
+  transform: translateY(140%);
+}
 .lower > * {
   pointer-events: auto;
 }

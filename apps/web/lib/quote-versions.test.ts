@@ -232,16 +232,17 @@ test('the couple accepts the update through the existing respondToProposal, and 
 
 test('a replaced quote is compact — no lines, no buttons, no "· Superseded" beside the price (prototype)', () => {
   const s = read(STREAM);
+  // 25 Dec 2026: a cancelled booking's quote is as compact, and keeps one row: "Ask this shop again" and View quote.
   assert.equal(count(s, /const replaced = card\?\.status === 'superseded';/g), 1);
   // Ruling 6076: on the hosts' live quote the lines are the ask's door (`AskChangeDoor lines={items}`), else the plain lines — neither on a replaced card.
   assert.equal(
-    count(s, /\{replaced \? null : askOnLines \? \(\s*<AskChangeDoor[^>]*?lines=\{items\}[\s\S]{0,200}?\) : \(\s*<QuoteCardLines items=\{items\} \/>\s*\)\}/g),
+    count(s, /\{replaced \|\| cancelled \? null : askOnLines \? \(\s*<AskChangeDoor[^>]*?lines=\{items\}[\s\S]{0,200}?\) : \(\s*<QuoteCardLines items=\{items\} \/>\s*\)\}/g),
     1,
     'a replaced card draws its lines',
   );
   assert.equal(count(s, /const askOnLines = !replaced && /g), 1, 'the ask door can open on a replaced card');
-  assert.equal(count(s, /\{replaced \? null : \(\s*<div className="mt-2 flex flex-wrap items-center gap-2">/g), 1, 'a replaced card draws buttons');
-  assert.equal(count(s, /\{replaced \? null : \(\s*<>\s*\{quoteState\.note\?\.startsWith/g), 1, 'a replaced card repeats its status');
+  assert.equal(count(s, /\{replaced && !cancelled \? null : \(\s*<div className="mt-2 flex flex-wrap items-center gap-2">/g), 1, 'a replaced card draws buttons');
+  assert.equal(count(s, /\{replaced \|\| cancelled \? null : \(\s*<>\s*\{quoteState\.note\?\.startsWith/g), 1, 'a replaced card repeats its status');
 });
 
 /* ── 5 · SEE EVERY VERSION · SIDE BY SIDE (PR-4, owner 2026-11-12) ─────────────
@@ -297,4 +298,14 @@ test('side by side is drawn from versionsSideBySide only — the sheet never com
   assert.equal(count(sheet, /versionsSideBySide\(/g), 1);
   assert.equal(count(sheet, /quoteChanges\(|\.lines\.filter\(|new Map\(/g), 0, 'the comparison sheet computes a diff of its own');
   assert.match(read('app/_components/quote-version-line.tsx'), /<QuoteVersionsCompareDoor versions=\{versionsOldestFirst\(versions, latest\.proposalId\)\} \/>/);
+});
+
+test('a line known by its card on one version and only by its name on the other is the same line (walk, 24 Dec 2026)', () => {
+  const card = { label: 'Rehearsal half-day package', amount_centavos: 3_500_000, card_id: 'c1' };
+  const typed = { label: 'Rehearsal half-day package', amount_centavos: 3_500_000 };
+  const side = (lines: object[]) => ({ lines: lines as never, plan: null, totalCentavos: 3_500_000 });
+  assert.deepEqual(quoteChanges(side([card]), side([typed])).lines, []);
+  assert.deepEqual(quoteChanges(side([typed]), side([card])).lines, []);
+  // Two different cards of one name stay two lines.
+  assert.equal(quoteChanges(side([card]), side([{ ...card, card_id: 'c2' }])).lines.length, 2);
 });

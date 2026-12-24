@@ -355,7 +355,7 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
     fetchVendorThreadsDetailed(supabase, vendorProfileId),
     // Frozen installment plan across all booked events (ownership-gated RPC),
     // paged to the server's exact count — see `lib/vendor-payday-read.ts`.
-    readVendorPaydayInstallments(supabase),
+    readVendorPaydayInstallments(supabase, { ledgerAdmin: rosterAdmin }),
     /*
       🗓 SCHEDULES (v113 tile, spec §9 #7) — the shop's meetings still to come: tastings, ocular visits, run-throughs
       (`event_appointments`, its own vendor-read policy). Counted exactly; the first 200 are listed.

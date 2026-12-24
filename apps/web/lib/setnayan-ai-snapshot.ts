@@ -559,7 +559,9 @@ export async function buildPlanningSnapshot(
     admin
       .from('event_vendor_payments')
       .select('amount_php, line_item_id')
-      .eq('event_id', eventId),
+      .eq('event_id', eventId)
+      // A payment the supplier says never arrived settles nothing: its reminder stays.
+      .is('payment_refused_at', null),
     // GRD-05 · the couple's money, from the one calculator. `orders` are read
     // in here too — under the resolver's rules, which exclude a vendor-payer
     // booking fee stamped with this event_id and file a `submitted` order as an

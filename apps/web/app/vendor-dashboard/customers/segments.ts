@@ -168,6 +168,8 @@ export const CUSTOMER_SEGMENT_HREFS: Readonly<Record<CustomersSegment, string>> 
  */
 export function monthOnArrival(sp: Record<string, string | string[] | undefined>): boolean {
   if (one(sp.day)) return false;
+  // A save that lands here says so on the page: the sheet over it hid "Booking from outside added." (walk, 24 Dec 2026).
+  if (one(sp.notice)) return false;
   if (one(sp.seg) === 'dates') return true;
   if (one(sp.cal) === 'month') return true;
   const named = one(sp.tab) || one(sp.open);

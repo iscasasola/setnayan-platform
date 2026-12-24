@@ -62,6 +62,8 @@ import { demoBookingRefusal, demoRefusalFromDbError } from '@/lib/demo-scope';
 import { after } from 'next/server';
 import { routeInquiry } from '@/lib/inquiry-routing.server';
 import { saveVendorToPicks } from '@/app/(shell)/explore/actions';
+import { ASK_AGAIN_MESSAGE } from '@/lib/cancelled-quote';
+import { retireQuoteOfCancelledBooking } from '@/lib/cancelled-quote.server';
 import {
   eventVendorCategoryForCardKind,
   eventVendorCategoryKeyForCardKind,
@@ -289,6 +291,11 @@ export async function startServiceInquiry(input: {
    */
   inquiryVia?: string | null;
   inquiryUtm?: string | null;
+  /**
+   * 🔁 "Ask this shop again" on a quote whose booking was cancelled (owner, 25 Dec 2026). The SAME ask: same
+   * conversation, same suppliers row. It retires the old accepted quote first, and posts the couple's one line.
+   */
+  askAgain?: boolean;
 }): Promise<StartServiceInquiryResult> {
   const vendorProfileId = String(input.vendorProfileId ?? '').trim();
   const initialServiceId = String(input.initialServiceId ?? '').trim();
@@ -463,6 +470,14 @@ export async function startServiceInquiry(input: {
   const packagePicksBlock = formatPackagePicksBlock(
     sanitizePackagePicks(input.requirements?.packagePicks),
   );
+
+  // 🔁 Before the shop is back on the list: a quote accepted for the cancelled booking must not price the new one. If it
+  // could not be retired nothing else happens, and the couple can press again.
+  if (input.askAgain) {
+    const old = await retireQuoteOfCancelledBooking(admin, { eventId, vendorProfileId });
+    if (old === 'kept') return { status: 'error', message: 'This booking is still open, so there is nothing to ask again.' };
+    if (old === 'failed') return { status: 'error', message: INQUIRY_NOT_SENT };
+  }
 
   // follow → upsert thread → first message (best-effort message). Mirrors the
   // canonical inquiry pattern in unlock-category.ts.
@@ -660,6 +675,27 @@ export async function startServiceInquiry(input: {
       `${PACKAGE_ASK_BODY}${packagePicksBlock}`,
     );
     posted = buildDelivery.ok;
+  } else if (input.askAgain) {
+    // One line per quote: a second press after the same quote opens the conversation and posts nothing twice.
+    const [{ data: lastAsk, error: lastAskErr }, { data: lastQuote, error: lastQuoteErr }] = await Promise.all([
+      admin.from('chat_messages').select('created_at').eq('thread_id', threadId).eq('body', ASK_AGAIN_MESSAGE)
+        .order('created_at', { ascending: false }).limit(1).maybeSingle(),
+      admin.from('chat_messages').select('created_at').eq('thread_id', threadId).not('proposal_id', 'is', null)
+        .order('created_at', { ascending: false }).limit(1).maybeSingle(),
+    ]);
+    const readErr = lastAskErr ?? lastQuoteErr;
+    if (readErr) {
+      reportNotSent('count', readErr.message, { eventId, vendorProfileId, threadId });
+      return { status: 'error', message: INQUIRY_NOT_SENT };
+    }
+    if (!lastAsk || (lastQuote && lastAsk.created_at < lastQuote.created_at)) {
+      const again = await postThreadMessage(supabase, threadId, ASK_AGAIN_MESSAGE);
+      if (!again.ok) {
+        reportNotSent('resumed_words', `${again.reason}: ${again.message}`, { eventId, vendorProfileId, threadId });
+        return { status: 'error', message: inquiryNotSentLine(again.reason, again.message) };
+      }
+      posted = true;
+    }
   } else if (requirementsBlock) {
     // ── The couple's own words, on a thread that already has messages ──────
     // Same reasoning as the build above: the canned opening is not repeated, but what the couple just TYPED (the
@@ -950,6 +986,8 @@ export async function startServiceInquiry(input: {
       // with no deploy; a taxonomy that could not be read degrades to the
       // branch/`misc` rungs rather than to a value the database refuses.
       const cardKind = ownedById.get(initialServiceId) ?? null;
+      // Back on the list after a cancelled booking: the old accepted quote books nothing (owner, 25 Dec 2026).
+      await retireQuoteOfCancelledBooking(admin, { eventId, vendorProfileId });
       if (cardKind) {
         let tileForKind: string | null = null;
         // The same snapshot answers the coarse category (③0-c: `service_categories.coarse_category`).

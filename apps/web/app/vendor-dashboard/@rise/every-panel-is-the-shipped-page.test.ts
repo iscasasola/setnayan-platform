@@ -42,7 +42,7 @@ const borrowsOuterLoader = (code: string) => /^export \{ default \} from '(?:\.\
 
 test('1 · the layout carries the slot and the doors; the slot draws the panel its query names', () => {
   const layout = src(join(VD, 'layout.tsx'));
-  assert.match(layout, /<BasicSetupHold hold=\{setupHold\}>\{children\}<\/BasicSetupHold>\s*\{rise\}\s*(?:\{\s*\}\s*)?<SupplierPanelDoors \/>/);
+  assert.match(layout, /<BasicSetupHold hold=\{setupHold\}>\{children\}<\/BasicSetupHold>\s*(?:\{\s*\}\s*)?<Arriving>\{rise\}<\/Arriving>\s*(?:\{\s*\}\s*)?<SupplierPanelDoors \/>/);
   for (const f of ['default.tsx', 'loading.tsx']) assert.match(src(join(SLOT, f)), /return null;/, `@rise/${f} draws something`);
   for (const f of ['page.tsx', '[...rest]/page.tsx']) {
     assert.match(src(join(SLOT, f)), /<SupplierPanelFromQuery searchParams=\{searchParams\} \/>/, `@rise/${f}`);

@@ -10,8 +10,8 @@ import {
   ORDER_STATUS_TONE,
   fetchOrdersForEvent,
   formatPhp,
+  orderTotalShown,
 } from '@/lib/orders';
-import { computeVatFromBase } from '@/lib/receipts';
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { BackButton } from '@/app/_components/back-button';
 import { isStoreShellRequest } from '@/lib/request-platform';
@@ -135,12 +135,7 @@ export default async function CoupleOrdersPage({ params, searchParams }: Props) 
                 </div>
                 <div className="flex shrink-0 items-center gap-3">
                   <span className="text-sm text-ink">
-                    {formatPhp(
-                      computeVatFromBase(
-                        Number(o.confirmed_total_php ?? o.requested_total_php),
-                        vatRatePct,
-                      ).gross,
-                    )}
+                    {formatPhp(orderTotalShown(o, vatRatePct) ?? 0)}
                     <span className="ml-1 text-xs uppercase tracking-[0.06em] text-ink/70">
                       incl. VAT
                     </span>

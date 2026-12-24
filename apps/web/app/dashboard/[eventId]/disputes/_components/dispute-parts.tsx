@@ -1,3 +1,4 @@
+import { formatLongTimestamp } from '@/lib/format-date';
 import { Paperclip, Plus } from 'lucide-react';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { PostedPick } from '@/app/dashboard/[eventId]/_components/posted-pick';
@@ -49,6 +50,7 @@ export function NewFlagForm({
   eventId,
   vendors = [],
   supplier = null,
+  about = null,
   onSaved,
 }: {
   eventId: string;
@@ -58,11 +60,14 @@ export function NewFlagForm({
    * this one supplier — the supplier is filled in (a hidden field, said in one line), never picked from a list.
    */
   supplier?: { id: string; name: string } | null;
+  /** The supplier whose "Report a problem" was pressed (`?supplier=`): the form opens with them chosen, still a pick. */
+  about?: string | null;
   /** After a report lands (the Report page says so in a line under the form; the Disputes page re-draws its list). */
   onSaved?: () => void;
 }) {
+  const chosen = about && vendors.some((v) => v.vendor_id === about) ? about : '';
   return (
-    <details className="sn-row" open={supplier ? true : undefined} data-report-supplier={supplier ? supplier.id : undefined}>
+    <details className="sn-row" open={supplier || chosen ? true : undefined} data-report-supplier={supplier ? supplier.id : undefined}>
       <summary className="flex min-h-[44px] cursor-pointer items-center gap-2 px-4 py-3 text-sm font-medium">
         <Plus aria-hidden className="h-4 w-4 text-terracotta" strokeWidth={2} />
         {supplier ? 'Report a problem' : 'Open a new dispute'}
@@ -90,7 +95,7 @@ export function NewFlagForm({
                   type="radio"
                   name="flag_type"
                   value={t}
-                  defaultChecked={supplier ? t === 'other' : idx === 0}
+                  defaultChecked={supplier || chosen ? t === 'other' : idx === 0}
                   required
                   className="mt-0.5"
                 />
@@ -129,9 +134,10 @@ export function NewFlagForm({
             <PostedPick
               name="event_vendor_id"
               label="Affects which supplier?"
+              initial={chosen}
               options={[
                 { key: '', label: 'Whole event (no specific supplier)' },
-                ...vendors.map((v) => ({ key: v.vendor_id, label: `${v.vendor_name} · ${v.status.replace(/_/g, ' ')}` })),
+                ...vendors.map((v) => ({ key: v.vendor_id, label: `${v.vendor_name} · ${v.status === 'shortlisted' ? 'on your list' : 'booked'}` })),
               ]}
             />
             {vendors.length === 0 ? (
@@ -203,7 +209,7 @@ export function FlagCard({
         <div className="min-w-0 space-y-0.5">
           <p className="text-xs uppercase tracking-[0.06em] text-ink/70">
             {flag.public_id} · {FLAG_TYPE_LABEL[flag.flag_type]} ·{' '}
-            {flag.created_at.slice(0, 10)}
+            {formatLongTimestamp(flag.created_at)}
           </p>
           <p className="text-sm font-medium text-ink">
             {vendor ? `Affects ${vendor.vendor_name}` : 'Whole event'}
@@ -252,7 +258,7 @@ export function FlagCard({
 
       <p className="text-xs uppercase tracking-[0.06em] text-ink/70">
         {flag.resolved_at
-          ? `Resolved ${flag.resolved_at.slice(0, 10)}`
+          ? `Resolved ${formatLongTimestamp(flag.resolved_at)}`
           : countdown
             ? `Auto-resolve: ${countdown}`
             : 'In progress'}

@@ -135,6 +135,8 @@ test('6b · Details writes its place so Next’s router hears it — never with 
   const writes = [...ws.matchAll(/window\.history\.replaceState\(([^,]+),/g)].map((m) => m[1]!.trim());
   assert.ok(writes.length > 0, 'Details no longer keeps its place in the address — re-read this guard');
   for (const first of writes) {
+    // `keepBackKeys` hands over the two keys Back reads and never `__NA` (lib/a-save-in-a-layer-leaves-no-entry.test.ts).
+    if (first === 'keepBackKeys(window.history.state)') continue;
     assert.doesNotMatch(first, /history\.state/, 'Details writes the address with Next’s own state — the router keeps the landing, and a save lands on the stage list');
   }
 });

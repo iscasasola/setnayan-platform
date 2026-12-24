@@ -9,6 +9,9 @@ import { resolveEffectiveVisibility } from '@/lib/launch-save-the-date';
 import { onlyWhatGuestsMaySee } from '@/lib/schedule';
 import { withoutSkipped } from '@/lib/change-the-schedule';
 import { liveEdgeHeaders, NOT_HELD, rememberedLiveRead } from '@/lib/live-day-cache';
+import { EVENT_CLOCK_COLUMNS } from '@/lib/event-clock';
+import { venueIsOpen, withheldPlaces } from '@/lib/venue-disclosure';
+import { eventTimezoneFromCoords } from '@/lib/event-timezone.server';
 import type { RunOfShowBlock, RunState } from '@/lib/run-of-show';
 
 /**
@@ -73,7 +76,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ eventId
   if (!UUID.test(eventId)) return NextResponse.json({ error: 'not_found' }, { status: 404, headers: NOT_HELD });
   const { data: event, error } = await createAdminClient()
     .from('events')
-    .select('event_id, landing_page_visibility, launch_mode, scheduled_launch_at')
+    .select(`event_id, landing_page_visibility, scheduled_launch_at, ${EVENT_CLOCK_COLUMNS}`)
     .eq('event_id', eventId)
     .maybeSingle();
   if (error) return NextResponse.json({ error: 'unavailable' }, { status: 503, headers: NOT_HELD });
@@ -85,6 +88,13 @@ export async function GET(_req: Request, { params }: { params: Promise<{ eventId
   }
   try {
     const blocks = await rememberedLiveRead(`run-of-show-guests-v1:${eventId}`, eventId, () => guestLines(eventId));
+    // 🔒 ONE ANSWER FOR EVERY PHONE, so it carries a typed place only once the venue is open to everyone — the day
+    // itself (`venueIsOpen`, lib/venue-disclosure.ts). Before it, a phone that already holds the places keeps them.
+    const dayIsHere = venueIsOpen({
+      eventDate: event.event_date as string | null,
+      timeZone: eventTimezoneFromCoords(event.venue_latitude as number | null, event.venue_longitude as number | null),
+    });
+    if (!dayIsHere) return NextResponse.json({ blocks: withheldPlaces(blocks) }, { headers: open ? EDGE : NOT_HELD });
     return NextResponse.json({ blocks }, { headers: open ? EDGE : NOT_HELD });
   } catch {
     return NextResponse.json({ error: 'unavailable' }, { status: 503, headers: NOT_HELD });

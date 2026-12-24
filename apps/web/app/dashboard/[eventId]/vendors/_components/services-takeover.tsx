@@ -400,7 +400,7 @@ export function ServicesTakeover({
 
       {factsSlot || waitsLine || gear ? (
         <div className="flex items-center gap-2" data-suppliers-facts-row="">
-          <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-1.5 pt-1" data-suppliers-facts="">
+          <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 pt-1" data-suppliers-facts="">
             {factsSlot}
             {waitsLine ? (
               <button
@@ -409,7 +409,8 @@ export function ServicesTakeover({
                 data-suppliers-waits=""
                 onClick={() => goToBuildTab(SUPPLIERS_MODE_TAB.list)}
               >
-                · {waitsLine}
+                {/* No dot before it: on a phone this takes the next line, which then began with one (24 Dec 2026). */}
+                {waitsLine}
               </button>
             ) : null}
           </div>

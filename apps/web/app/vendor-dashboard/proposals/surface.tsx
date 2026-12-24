@@ -7,7 +7,7 @@ import { fetchVendorPoolBookings } from '@/lib/vendor-schedule';
 import {
   PROPOSAL_TOKENS,
   TOKEN_HINTS,
-  PROPOSAL_STATUS_LABEL,
+  proposalStatusWord,
   PROPOSAL_STATUS_TONE,
   formatCentavos,
   quoteStatusNow,
@@ -15,6 +15,7 @@ import {
 } from '@/lib/vendor-proposals';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { ValidUntilPicker } from '@/app/_components/valid-until-picker';
+import { cancelledQuoteIds } from '@/lib/cancelled-quote';
 import { manilaTodayIsoFor } from '@/lib/quote-valid-until';
 import { createProposal, saveTemplate } from './actions';
 import { TemplateList } from './_components/template-list';
@@ -147,6 +148,15 @@ export default async function VendorProposalsPage({ searchParams }: Props) {
   // ⏳ Expiry wins (N9): a live quote past its date is "Expired" here too, as the chat says.
   const quoteDay = manilaTodayIsoFor(Date.now());
   const proposals = ((proposalRows ?? []) as ProposalRow[]).map((p) => ({ ...p, status: quoteStatusNow(p, quoteDay) }));
+  // "Cancelled" is the newest quote of a pair, retired with nothing after it. This page holds one page of rows, so the
+  // events behind its retired rows are read whole; a refused read leaves the plain word.
+  const retiredEvents = [...new Set(proposals.filter((p) => p.status === 'superseded' && p.event_id).map((p) => p.event_id as string))];
+  const { data: pairRows, error: pairRowsError } = retiredEvents.length > 0
+    ? await supabase.from('vendor_proposals').select('proposal_id, status, created_at, event_id')
+        .eq('vendor_profile_id', profile.vendor_profile_id).in('event_id', retiredEvents)
+    : { data: [], error: null };
+  if (pairRowsError) logQueryError('VendorProposalsSurface.retired', pairRowsError, { vendorProfileId: profile.vendor_profile_id }, 'graceful_degrade');
+  const cancelledIds = cancelledQuoteIds((pairRows ?? []) as { proposal_id: string; status: string; created_at: string; event_id: string | null }[]);
   if (proposalRowsError) {
     logQueryError(
       'VendorProposalsSurface.rows',
@@ -286,7 +296,7 @@ export default async function VendorProposalsPage({ searchParams }: Props) {
                   <span
                     className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${PROPOSAL_STATUS_TONE[p.status]}`}
                   >
-                    {PROPOSAL_STATUS_LABEL[p.status]}
+                    {proposalStatusWord(p.status, cancelledIds.has(p.proposal_id))}
                   </span>
                 </div>
               </li>

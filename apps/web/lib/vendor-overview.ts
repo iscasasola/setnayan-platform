@@ -1181,7 +1181,7 @@ export async function fetchVendorEarningsSummary(
     (async () => {
       // Paged to the server's exact count (`lib/vendor-payday-read.ts`): one
       // capped request made these totals silently short past 1,000 rows.
-      const read = await readVendorPaydayInstallments(supabase);
+      const read = await readVendorPaydayInstallments(supabase, { ledgerAdmin: admin });
       if (!read.complete) {
         logQueryError('vendor-overview: vendor_payday_installments', {
           message: read.error ?? `read ${read.rows.length} rows without reaching the server count`,

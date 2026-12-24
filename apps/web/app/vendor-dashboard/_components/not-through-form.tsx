@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type ComponentPropsWithoutRef, type Ref } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ComponentPropsWithoutRef, type Ref } from 'react';
 import { NOT_THROUGH } from '@/lib/not-through';
 import { guardFormAction, keepWhatWasTyped } from '@/lib/safe-form';
 import { NotThroughLine } from './not-through-line';
@@ -41,12 +41,22 @@ function showItsRowAgain(form: HTMLFormElement | null) {
   if (row) row.hidden = false;
 }
 
+/**
+ * 📌 A form whose buttons stand in a bar pinned over its foot (`QuotePinnedBar`) says the line IN that bar: as the
+ * form's last row it sat behind the bar, and a quote that never left read as a dead Send (shop walk, 390 px, 24 Dec 2026).
+ */
+const LostContext = createContext(false);
+export function NotThroughInBar() {
+  return <NotThroughLine said={useContext(LostContext) ? NOT_THROUGH : null} className="mb-2" />;
+}
+
 export function NotThroughForm({
   action,
   children,
   ref,
+  saidInBar = false,
   ...rest
-}: Omit<ComponentPropsWithoutRef<'form'>, 'action'> & { action: FormAction; ref?: Ref<HTMLFormElement> }) {
+}: Omit<ComponentPropsWithoutRef<'form'>, 'action'> & { action: FormAction; ref?: Ref<HTMLFormElement>; saidInBar?: boolean }) {
   const own = useRef<HTMLFormElement | null>(null);
   const [lost, setLost] = useState(false);
   /* The line is the form's last row, under the button just pressed: with that button at the screen's foot the press read
@@ -77,8 +87,8 @@ export function NotThroughForm({
     // A form that is itself a row (a button beside a field) wraps while it holds the line, so the sentence sits under
     // the row instead of squeezing the button; in a grid form it spans every column. On a block form neither does anything.
     <form {...rest} style={lost ? { ...rest.style, flexWrap: 'wrap' } : rest.style} ref={setRef} action={guarded}>
-      {children}
-      <NotThroughLine said={lost ? NOT_THROUGH : null} className="col-span-full mt-2 basis-full text-left" />
+      <LostContext.Provider value={lost}>{children}</LostContext.Provider>
+      <NotThroughLine said={lost && !saidInBar ? NOT_THROUGH : null} className="col-span-full mt-2 basis-full text-left" />
     </form>
   );
 }

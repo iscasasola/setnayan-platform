@@ -1,6 +1,8 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { isLockHandshakeEnabled } from '@/lib/lock-handshake-flag';
+import { bookingUndoneAt } from './cancelled-quote';
 import { lockRequestStateOf } from '@/lib/lock-request-state';
 import type { ThreadLockHandshake } from '@/lib/lock-freeze-copy';
 import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/vendor-funnel';
@@ -53,7 +55,7 @@ export async function fetchThreadLockHandshake(
 
   const { data, error } = await client
     .from('event_vendors')
-    .select('vendor_id, status, lock_request_state, lock_request_expires_at, lock_requested_at, category, category_key')
+    .select('vendor_id, status, lock_request_state, lock_request_expires_at, lock_requested_at, lock_agreed_at, lock_request_cancelled_at, category, category_key')
     .eq('event_id', eventId)
     .eq('marketplace_vendor_id', vendorProfileId)
     // A covered cascade line carries no request of its own — only the anchor is
@@ -79,19 +81,53 @@ export async function fetchThreadLockHandshake(
         status: string | null;
         lock_request_state: string | null;
         lock_request_expires_at: string | null;
+        lock_agreed_at: string | null;
+        lock_request_cancelled_at: string | null;
         category: string | null;
         category_key: string | null;
       }
     | undefined;
-  if (!row) return null;
+  if (!row) {
+    // Nobody on the list — or a helper whose part does not open Suppliers, for whom an empty read proves nothing. So the
+    // yes/no is asked once more past that gate, and only the yes/no leaves here. A pick set aside because another shop
+    // was booked (`archived_by_lock_of`) is not a cancel: it comes back by itself.
+    const { data: still, error: stillError } = await createAdminClient()
+      .from('event_vendors')
+      .select('vendor_id')
+      .eq('event_id', eventId)
+      .eq('marketplace_vendor_id', vendorProfileId)
+      .or('archived_at.is.null,archived_by_lock_of.not.is.null')
+      .limit(1);
+    if (stillError) console.error('[thread-lock-handshake] could not check whether the shop is still on the list', stillError);
+    if (stillError || (still ?? []).length > 0) return null;
+    return { state: 'none', expiresAt: null, eventVendorId: null, bookingGone: true };
+  }
 
   const categoryBooked = args.withCategoryBooked && row.vendor_id ? await readCategoryBooked(client, eventId, row) : null;
 
+  const state = lockRequestStateOf(
+    { status: row.status, lock_request_state: row.lock_request_state },
+    isLockHandshakeEnabled(),
+  );
+  // The shop had agreed and the couple undid it: a cancelled booking, though the shop is still on the list. A quote they
+  // accepted SINCE then is a new one, waiting to be booked, and is never called cancelled.
+  const undoneAt = state === 'cancelled' ? bookingUndoneAt(row) : null;
+  let bookingGone = false;
+  if (undoneAt) {
+    const { data: since, error: sinceError } = await client
+      .from('vendor_proposals')
+      .select('proposal_id')
+      .eq('event_id', eventId)
+      .eq('vendor_profile_id', vendorProfileId)
+      .eq('status', 'accepted')
+      .gte('resolved_at', undoneAt)
+      .limit(1);
+    if (sinceError) console.error('[thread-lock-handshake] could not read the quotes accepted since the cancel', sinceError);
+    bookingGone = !sinceError && (since ?? []).length === 0;
+  }
   return {
-    state: lockRequestStateOf(
-      { status: row.status, lock_request_state: row.lock_request_state },
-      isLockHandshakeEnabled(),
-    ),
+    state,
+    ...(bookingGone ? { bookingGone: true } : {}),
     expiresAt: row.lock_request_expires_at ?? null,
     eventVendorId: row.vendor_id ?? null,
     ...(categoryBooked ? { categoryBooked } : {}),

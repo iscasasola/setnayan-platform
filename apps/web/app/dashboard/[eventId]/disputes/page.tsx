@@ -21,7 +21,7 @@ const DISPUTE_ERROR_COPY: Record<string, string> = {
 
 type Props = {
   params: Promise<{ eventId: string }>;
-  searchParams: Promise<{ filed?: string; error?: string }>;
+  searchParams: Promise<{ filed?: string; error?: string; supplier?: string }>;
 };
 
 export default async function CoupleDisputesPage({ params, searchParams }: Props) {
@@ -116,7 +116,7 @@ export default async function CoupleDisputesPage({ params, searchParams }: Props
       ) : null}
 
       {vendorsRefused ? <ReadRefusedNotice what="your booked suppliers" /> : null}
-      <NewFlagForm eventId={eventId} vendors={vendors} />
+      <NewFlagForm eventId={eventId} vendors={vendors} about={typeof search.supplier === 'string' ? search.supplier : null} />
 
       <section aria-labelledby="existing-flags" className="space-y-3">
         <h2

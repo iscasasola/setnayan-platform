@@ -82,12 +82,13 @@ import { yourBookingView, type YourBookingView } from '@/lib/your-booking';
 import { quotePlanLine } from '@/lib/quote-top-lines';
 import { ruleRoleLabels, ruleWords } from '@/lib/supplier-count';
 import {
-  PROPOSAL_STATUS_LABEL,
+  proposalStatusWord,
   PROPOSAL_STATUS_TONE,
   formatCentavos,
   quoteStatusNow,
   type ProposalStatus,
 } from '@/lib/vendor-proposals';
+import { cancelledQuoteIds } from '@/lib/cancelled-quote';
 import { manilaTodayIsoFor } from '@/lib/quote-valid-until';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { RunOfShowHeader } from '@/app/_components/run-of-show-header';
@@ -1175,7 +1176,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       }),
       // This event's rows only, paged to the server's exact count
       // (`lib/vendor-payday-read.ts`) — never one capped request.
-      readVendorPaydayInstallments(supabase, { eventId }),
+      readVendorPaydayInstallments(supabase, { eventId, ledgerAdmin: admin }),
     ])) : null;
   const refundsP = isBooked && eventVendorId ? startRead(supabase
       .from('event_vendor_refunds')
@@ -1938,13 +1939,14 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
 
   // ---- Activity feed events (merged, newest-first done in the component) ----
   const activityEvents: ActivityEvent[] = [];
+  const cancelledIds = cancelledQuoteIds(proposals);
   for (const p of proposals) {
     if (p.status === 'draft') continue;
     const at = p.sent_at ?? p.created_at;
     activityEvents.push({
       id: `prop-${p.proposal_id}`,
       kind: 'proposal',
-      title: `Quote ${PROPOSAL_STATUS_LABEL[p.status].toLowerCase()}`,
+      title: `Quote ${proposalStatusWord(p.status, cancelledIds.has(p.proposal_id)).toLowerCase()}`,
       detail: `${formatCentavos(p.total_centavos)}${
         p.valid_until ? ` · valid until ${fmtShortDate(p.valid_until)}` : ''
       }`,
@@ -4131,7 +4133,7 @@ function QuoteTab(props: {
                 <span
                   className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ${PROPOSAL_STATUS_TONE[p.status]}`}
                 >
-                  {PROPOSAL_STATUS_LABEL[p.status]}
+                  {proposalStatusWord(p.status, cancelledQuoteIds(proposals).has(p.proposal_id))}
                 </span>
                 <Link
                   href={`/proposals/${p.public_id}`}

@@ -3,11 +3,13 @@ import {
   GOING_CHAPTER_FIELD,
   GOING_POSTED_FIELD,
   chapterWhen,
+  chapterWhenWhere,
   chapterWhere,
   joinChapterNames,
   type ChapterAnswer,
   type InvitationChapter,
 } from '@/lib/invitation-chapters';
+import { SCHEDULE_PLACES_WITHHELD_LINE } from '@/lib/venue-disclosure';
 import { YouWillBeAt } from './you-will-be-at';
 
 /**
@@ -53,13 +55,25 @@ export function RsvpChapterList({
             <li key={c.block_id} data-rsvp-chapter={c.block_id} className="flex min-w-0 items-baseline gap-1.5 py-1.5 text-sm">
               <span className="shrink-0 font-medium text-ink">{c.label}</span>
               <span className="min-w-0 truncate text-ink/70">
-                · <span data-chapter-when="">{chapterWhen(c)}</span> · <span data-chapter-where="">{chapterWhere(c)}</span>
+                · <span data-chapter-when="">{chapterWhen(c)}</span>
+                {c.place_withheld ? null : (
+                  <>
+                    {' '}
+                    · <span data-chapter-where="">{chapterWhere(c)}</span>
+                  </>
+                )}
               </span>
               {answer ? <span className="ml-auto shrink-0 text-xs font-medium text-mulberry">{answer}</span> : null}
             </li>
           );
         })}
       </ul>
+      {/* 🔒 The typed places wait for the reply, with the venue's address (lib/venue-disclosure.ts). */}
+      {chapters.some((c) => c.place_withheld) ? (
+        <p data-places-withheld="" className="text-xs text-ink/70">
+          {SCHEDULE_PLACES_WITHHELD_LINE}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -90,7 +104,7 @@ export function RsvpCantPick({
             <span className="min-w-0">
               <span className="block text-sm font-medium text-ink">{c.label}</span>
               <span className="block truncate text-xs text-ink/70">
-                {chapterWhen(c)} · {chapterWhere(c)}
+                {chapterWhenWhere(c)}
               </span>
             </span>
             <input
@@ -142,7 +156,7 @@ export function RsvpGoingPick({
               <span className="min-w-0">
                 <span className="block text-sm font-medium text-ink">{c.label}</span>
                 <span className="block truncate text-xs text-ink/70">
-                  {chapterWhen(c)} · {chapterWhere(c)}
+                  {chapterWhenWhere(c)}
                   {locked ? ' · Required' : ''}
                 </span>
               </span>

@@ -1,5 +1,7 @@
 'use server';
 
+import { orderTotalShown } from '@/lib/orders';
+import { getEffectiveVatRatePct } from '@/lib/platform-settings';
 import { revalidatePath } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
@@ -282,8 +284,10 @@ export async function getEventDeletionImpact(
   */
   const { data: orderRows, error: orderErr } = await admin
     .from('orders')
-    .select('order_id, status, description, requested_total_php, confirmed_total_php')
+    .select('order_id, status, description, requested_total_php, confirmed_total_php, service_key')
     .eq('event_id', trimmed);
+  // The amounts named in the panel are the ones Orders prints, VAT included (owner, 25 Dec 2026).
+  const vatRatePct = await getEffectiveVatRatePct(admin);
 
   let paymentRows: number | null = null;
   let receiptRows: number | null = null;
@@ -317,6 +321,7 @@ export async function getEventDeletionImpact(
       description: string | null;
       requested_total_php: number | string | null;
       confirmed_total_php: number | string | null;
+      service_key: string | null;
     }[];
     const orderIds = orders.map((r) => r.order_id);
 
@@ -329,11 +334,9 @@ export async function getEventDeletionImpact(
     */
     for (const o of orders) {
       if (o.status === 'cancelled' || o.status === 'draft') continue;
-      const raw = o.confirmed_total_php ?? o.requested_total_php;
-      const n = raw === null || raw === undefined ? NaN : Number(raw);
       paidItems.push({
         description: o.description?.trim() || 'A Setnayan service',
-        amountPhp: Number.isFinite(n) ? n : null,
+        amountPhp: orderTotalShown(o, vatRatePct),
       });
     }
 

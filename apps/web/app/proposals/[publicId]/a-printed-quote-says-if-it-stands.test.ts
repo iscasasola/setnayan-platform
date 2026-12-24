@@ -27,7 +27,7 @@ test('⓵ every status that is not a live offer says so on paper; a live or acce
   // The line is in the LETTERHEAD (which prints), shown only on paper — never inside the print:hidden bar.
   const header = PAGE.slice(PAGE.indexOf('<header'), PAGE.indexOf('</header>'));
   assert.match(header, /\{paperStatus\s*\?\s*\(\s*<p[^>]*\bhidden\b[^>]*\bprint:block\b/, 'the paper status line left the letterhead');
-  assert.match(PAGE, /const paperStatus = proposalPaperStatus\(proposal\.status\)/);
+  assert.match(PAGE, /const paperStatus = proposalPaperStatus\(proposal\.status, cancelled\)/);
 });
 
 test('⓶ no row of the quote splits across a page break', () => {

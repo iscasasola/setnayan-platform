@@ -33,6 +33,7 @@ import { getTaxonomy } from '@/lib/taxonomy-db';
 import { hasClaimAsk } from '@/lib/move-supplier-category.server';
 import { ABSENT_IS_FINE_HEADER } from '@/lib/supabase/db-error-log';
 import { createAdminClient, createMoneyWriterClient } from '@/lib/supabase/admin';
+import { retireQuoteOfCancelledBooking } from '@/lib/cancelled-quote.server';
 import { postThreadSystemLine } from '@/lib/chat-system-line.server';
 import { coupleMoneyNotYet } from '@/lib/couple-booked-and-settled.server';
 import { openTheCoordinatorsSeatForBooking } from '@/lib/coordinator-grant';
@@ -98,7 +99,7 @@ import {
   type PaymentScheduleItemRow,
   type PolicySnapshot,
 } from '@/lib/vendor-service-payment-schedules';
-import { snapshotPolicyAcknowledgement } from '@/lib/vendor-service-payment-schedules.server';
+import { installmentForPayment, snapshotPolicyAcknowledgement } from '@/lib/vendor-service-payment-schedules.server';
 import { fetchPublishedMethodsForCouple } from '@/lib/vendor-payment-methods.server';
 import type { CoupleFacingMethod } from '@/lib/vendor-payment-methods';
 import { isPaymentGatedLockEnabled } from '@/lib/payment-gated-lock';
@@ -598,6 +599,13 @@ export async function deleteVendor(formData: FormData) {
     .eq('vendor_id', vendorId)
     .eq('event_id', eventId);
   if (error) throw new Error(error.message);
+
+  // The quote they had accepted goes with the LAST pick of this shop: its price must not come back as a booking (owner,
+  // 25 Dec 2026). While another pick of the shop is still here nothing was cancelled, and the quote stands.
+  await retireQuoteOfCancelledBooking(createAdminClient(), {
+    eventId,
+    vendorProfileId: (removing as { marketplace_vendor_id?: string | null } | null)?.marketplace_vendor_id ?? null,
+  });
 
   // 🔴 THE ROW JUST DELETED MAY HAVE CARRIED A BOOKING REQUEST THE SUPPLIER WAS
   // ASKED TO ANSWER. Deleting it takes the request away exactly as Withdraw
@@ -2925,6 +2933,8 @@ export async function finalizeVendor(
           event_id: eventId,
           vendor_id: vendorId,
           amount_php: dpAmountPhp ?? 0,
+          // 🗓 Manila's day: the column's own default is the server's, so before 8 AM a payment read as yesterday's.
+          paid_at: manilaTodayIso(),
           method: methodLabel,
           reference: nullIfBlank(formData.get('reference')),
           notes: 'Downpayment (lock · awaiting vendor confirmation)',
@@ -3274,6 +3284,15 @@ export async function revertVendorToConsidering(
     .eq('event_id', eventId);
   if (revertErr) {
     return { status: 'error', message: revertErr.message };
+  }
+
+  // A booking the shop had AGREED to is now cancelled: its accepted quote is retired with it (owner, 25 Dec 2026).
+  if (current.lock_request_state === 'agreed') {
+    await retireQuoteOfCancelledBooking(createAdminClient(), {
+      eventId,
+      vendorProfileId: (current as { marketplace_vendor_id?: string | null }).marketplace_vendor_id ?? null,
+      cancelled: true,
+    });
   }
 
   // ── UN-ARCHIVE the picks THIS lock displaced ─────────────────────────────
@@ -4676,6 +4695,9 @@ export async function cancelBookingAsHost(
   // erase a wedding date. Same shared conditions as the other two exits.
   await releaseForcedDate(supabase, { eventId: eventIdRaw, vendorId: vendorIdRaw });
 
+  // The accepted quote is retired with the booking, so it reads "Cancelled" and its price books nothing (owner, 25 Dec 2026).
+  await retireQuoteOfCancelledBooking(createAdminClient(), { eventId: eventIdRaw, vendorProfileId: ev.marketplace_vendor_id, cancelled: true });
+
   // 💬 THE CHAT SAYS IT TOO (walk, 24 Dec 2026). The shop's chat went on ending with "Booked · The booking is
   // confirmed." after the couple had cancelled. The shared line, never blocking the cancel.
   if (ev.marketplace_vendor_id) {
@@ -5046,6 +5068,8 @@ export async function recordDeposit(
       .from('event_vendor_payments')
       .update({
         amount_php: amountPhp,
+        // The instalment the NEW amount finishes (none for part of one): the old amount's name would call it settled.
+        schedule_instance_seq: await installmentForPayment(rowClient, eventId, vendorId, amountPhp),
         method: nullIfBlank(formData.get('method')),
         reference: nullIfBlank(formData.get('reference')),
       })
@@ -5120,13 +5144,17 @@ export async function recordDeposit(
       !callerIsCouple && (await isCoordinatorConsentGateEnabled())
         ? createAdminClient()
         : supabase;
+    const instalmentSeq = await installmentForPayment(ledgerClient, eventId, vendorId, amountPhp);
     const { error: payErr } = await ledgerClient.from('event_vendor_payments').insert({
       event_id: eventId,
       vendor_id: vendorId,
       amount_php: amountPhp,
+      // 🗓 Manila's day: the column's own default is the server's, so before 8 AM a payment read as yesterday's.
+      paid_at: manilaTodayIso(),
       method: nullIfBlank(formData.get('method')),
       reference: nullIfBlank(formData.get('reference')),
       notes: 'Deposit (date held · awaiting vendor confirmation)',
+      schedule_instance_seq: instalmentSeq,
     });
     if (payErr) {
       // eslint-disable-next-line no-console

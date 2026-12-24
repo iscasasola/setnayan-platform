@@ -1,4 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { orderTotalShown } from '@/lib/orders';
+import { getEffectiveVatRatePct } from '@/lib/platform-settings';
 import { awaitsReply, isToInvite } from '@/lib/guest-roster-view';
 
 export type ActivityItem = {
@@ -32,7 +34,7 @@ export async function fetchEventActivityMeasured(
 ): Promise<ActivityRead> {
   const perSource = Math.min(Math.max(limit, 20), 200);
 
-  const [guestsRes, vendorsRes, ordersRes, blocksRes] = await Promise.all([
+  const [guestsRes, vendorsRes, ordersRes, blocksRes, vatRatePct] = await Promise.all([
     supabase
       .from('guests')
       .select('guest_id, first_name, last_name, rsvp_status, created_at, updated_at, role, entry_source, passed_away, invitation_sent_at, plus_one_of_guest_id, plus_one_name_confirmed_at')
@@ -47,7 +49,7 @@ export async function fetchEventActivityMeasured(
       .limit(perSource),
     supabase
       .from('orders')
-      .select('order_id, description, status, requested_total_php, created_at')
+      .select('order_id, description, status, service_key, requested_total_php, created_at')
       .eq('event_id', eventId)
       .order('created_at', { ascending: false })
       .limit(perSource),
@@ -57,6 +59,7 @@ export async function fetchEventActivityMeasured(
       .eq('event_id', eventId)
       .order('created_at', { ascending: false })
       .limit(perSource),
+    getEffectiveVatRatePct(supabase),
   ]);
 
   const rows: Row[] = [];
@@ -90,7 +93,7 @@ export async function fetchEventActivityMeasured(
   }
 
   for (const o of ordersRes.data ?? []) {
-    const peso = formatPeso(o.requested_total_php);
+    const peso = formatPeso(orderTotalShown({ service_key: o.service_key, requested_total_php: o.requested_total_php }, vatRatePct));
     rows.push({
       id: `order-${o.order_id}`,
       at: o.created_at,

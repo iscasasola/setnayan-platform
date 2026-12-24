@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { didNotSendWords, NOT_SAVED, NOT_SENT, redirectSaysNo } from '@/lib/admin/kept-form';
+import { didNotSendWords, NOT_SAVED, NOT_SENT, redirectSaysNo, refusalIn } from '@/lib/admin/kept-form';
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), 'utf8');
 const to = (url: string) => ({ digest: `NEXT_REDIRECT;push;${url};307;` });
@@ -24,6 +24,8 @@ test('where the action went says whether the words may be cleared', () => {
   assert.equal(redirectSaysNo(to('/admin/disputes?settled=ok')), false);
   assert.equal(redirectSaysNo(to('/admin/reviews?rejected=1')), false);
   assert.equal(redirectSaysNo(new Error('boom')), null);
+  assert.equal(refusalIn(to('/admin/verify?error=Pick%20the%20paper')), 'Pick the paper');
+  assert.equal(refusalIn(to('/admin/disputes?settled=needs_notes')), null);
 });
 
 test('the forms an admin writes in are kept forms', () => {

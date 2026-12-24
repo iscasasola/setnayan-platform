@@ -5,6 +5,7 @@ import { approvePaymentFromWorkList } from '@/app/admin/work/actions';
 import { formatCentavosPhp } from '@/lib/payouts';
 import { formatCount } from '@/lib/format-number';
 import type { PaymentLightRow } from '@/lib/admin/green-payments';
+import { AreaFence } from '@/app/admin/_components/area-fence';
 
 /** What the Work page hands the payments row: the sorted rows, or a failed read. */
 export type GreenBatch = { ok: true; rows: PaymentLightRow[] } | { ok: false };
@@ -42,46 +43,48 @@ export function GreenBatchAction({ batch, backTo }: { batch: GreenBatch; backTo:
         <CheckCircle2 aria-hidden className="h-4 w-4" strokeWidth={1.75} style={{ color: 'var(--sn-success)' }} />
         {formatCount(n)} {n === 1 ? 'payment is' : 'payments are'} a clean match
       </span>
-      <ConfirmForm
-        action={approvePaymentFromWorkList}
-        title={`Approve ${formatCount(n)} green ${n === 1 ? 'payment' : 'payments'}?`}
-        confirmLabel={label}
-        destructive={false}
-        message={
-          <div className="space-y-3 text-sm">
-            <ul className="space-y-1">
-              {green.map((r) => (
-                <li key={r.paymentId}>
-                  <strong>{formatCentavosPhp(Math.round(r.amountPhp * 100))}</strong> · {r.who}
-                  {r.referenceNumber ? ` · ref ${r.referenceNumber}` : ''}
-                </li>
-              ))}
-            </ul>
-            <p>
-              ✓ Each order is marked paid and switched on, with its receipt — the same as confirming it on its
-              own.
-            </p>
-            <p>
-              ✗ Held (amber) payments are not in this list — they open one by one. Each one is checked again
-              before it is approved; any that is no longer a clean match is left for you.
-            </p>
-            <p style={{ color: 'var(--sn-ink-500)' }}>Still check your bank app — a screenshot is not proof the money arrived.</p>
-          </div>
-        }
-      >
-        <input type="hidden" name="intent" value="approve-green" />
-        <input type="hidden" name="back" value={backTo} />
-        {green.map((r) => (
-          <input key={r.paymentId} type="hidden" name="batch_payment_ids" value={r.paymentId} />
-        ))}
-        <SubmitButton
-          pendingLabel="Approving…"
-          className="min-h-[44px] rounded-md px-3 py-1.5 text-xs font-semibold"
-          style={{ background: 'var(--sn-accent)', color: 'var(--sn-on-accent)' }}
+      <AreaFence area="payments" level="basic">
+        <ConfirmForm
+          action={approvePaymentFromWorkList}
+          title={`Approve ${formatCount(n)} green ${n === 1 ? 'payment' : 'payments'}?`}
+          confirmLabel={label}
+          destructive={false}
+          message={
+            <div className="space-y-3 text-sm">
+              <ul className="space-y-1">
+                {green.map((r) => (
+                  <li key={r.paymentId}>
+                    <strong>{formatCentavosPhp(Math.round(r.amountPhp * 100))}</strong> · {r.who}
+                    {r.referenceNumber ? ` · ref ${r.referenceNumber}` : ''}
+                  </li>
+                ))}
+              </ul>
+              <p>
+                ✓ Each order is marked paid and switched on, with its receipt — the same as confirming it on its
+                own.
+              </p>
+              <p>
+                ✗ Held (amber) payments are not in this list — they open one by one. Each one is checked again
+                before it is approved; any that is no longer a clean match is left for you.
+              </p>
+              <p style={{ color: 'var(--sn-ink-500)' }}>Still check your bank app — a screenshot is not proof the money arrived.</p>
+            </div>
+          }
         >
-          {label}
-        </SubmitButton>
-      </ConfirmForm>
+          <input type="hidden" name="intent" value="approve-green" />
+          <input type="hidden" name="back" value={backTo} />
+          {green.map((r) => (
+            <input key={r.paymentId} type="hidden" name="batch_payment_ids" value={r.paymentId} />
+          ))}
+          <SubmitButton
+            pendingLabel="Approving…"
+            className="min-h-[44px] rounded-md px-3 py-1.5 text-xs font-semibold"
+            style={{ background: 'var(--sn-accent)', color: 'var(--sn-on-accent)' }}
+          >
+            {label}
+          </SubmitButton>
+        </ConfirmForm>
+      </AreaFence>
     </div>
   );
 }

@@ -12,6 +12,7 @@ import {
   launchProEndsAtNow,
 } from '@/lib/launch-offer';
 import { FreeFeeWindowForm, LaunchOfferNumbersForm, SpecialToolsDateForm } from './launch-offer-form';
+import { AreaFence } from '@/app/admin/_components/area-fence';
 
 export const dynamic = 'force-dynamic';
 
@@ -126,13 +127,15 @@ export default async function AdminLaunchOfferPage() {
           </TemplateSection>
 
           <TemplateSection label="The offer" data="offer">
-            <LaunchOfferNumbersForm
-              cap={offer.cap}
-              papicCredits={offer.papicCredits}
-              cycleDays={offer.cycleDays}
-              enabled={offer.enabled}
-              closed={Boolean(offer.closedAt)}
-            />
+            <AreaFence area="prices_promos" level="escalated">
+              <LaunchOfferNumbersForm
+                cap={offer.cap}
+                papicCredits={offer.papicCredits}
+                cycleDays={offer.cycleDays}
+                enabled={offer.enabled}
+                closed={Boolean(offer.closedAt)}
+              />
+            </AreaFence>
           </TemplateSection>
         </>
       )}
@@ -143,11 +146,13 @@ export default async function AdminLaunchOfferPage() {
             Could not load the free-fee window right now — refresh to try again.
           </TemplateFail>
         ) : (
-          <FreeFeeWindowForm
-            from={isoToManilaLocal(w.booking_fee_free_from ?? null)}
-            until={isoToManilaLocal(w.booking_fee_free_until ?? null)}
-            reason={storedReason}
-          />
+          <AreaFence area="prices_promos" level="escalated">
+            <FreeFeeWindowForm
+              from={isoToManilaLocal(w.booking_fee_free_from ?? null)}
+              until={isoToManilaLocal(w.booking_fee_free_until ?? null)}
+              reason={storedReason}
+            />
+          </AreaFence>
         )}
       </TemplateSection>
 
@@ -155,7 +160,9 @@ export default async function AdminLaunchOfferPage() {
         {winErr ? (
           <TemplateFail data="special-tools">Could not load the date right now — refresh to try again.</TemplateFail>
         ) : (
-          <SpecialToolsDateForm from={isoToManilaLocal(w.special_tools_paid_from ?? null)} />
+          <AreaFence area="prices_promos" level="escalated">
+            <SpecialToolsDateForm from={isoToManilaLocal(w.special_tools_paid_from ?? null)} />
+          </AreaFence>
         )}
       </TemplateSection>
     </div>

@@ -1,3 +1,4 @@
+import { AreaFence } from '@/app/admin/_components/area-fence';
 import Image from 'next/image';
 import { vendorPaymentQrDisplayUrl } from '@/lib/vendor-payment-qr-url.server';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -340,48 +341,50 @@ function ActionRow({
   return (
     <div className="flex flex-wrap items-center gap-2 border-t border-ink/10 pt-4">
       <DirectPayPreviewButton vendorName={row.business_name} methods={[previewMethod]} />
-      {surface === 'needs_review' && row.moderation_status !== 'approved' ? (
-        <form action={approvePaymentMethod}>
-          <input
-            type="hidden"
-            name="payment_method_id"
-            value={row.payment_method_id}
-          />
-          <SubmitButton className={actionButtonClass('ok', { main: true })} pendingLabel="Approving…">
-            Approve
-          </SubmitButton>
-        </form>
-      ) : null}
+      <AreaFence area="verification" level="escalated">
+        {surface === 'needs_review' && row.moderation_status !== 'approved' ? (
+          <form action={approvePaymentMethod}>
+            <input
+              type="hidden"
+              name="payment_method_id"
+              value={row.payment_method_id}
+            />
+            <SubmitButton className={actionButtonClass('ok', { main: true })} pendingLabel="Approving…">
+              Approve
+            </SubmitButton>
+          </form>
+        ) : null}
 
-      {row.moderation_status !== 'held' ? (
-        <form action={holdPaymentMethod}>
+        {row.moderation_status !== 'held' ? (
+          <form action={holdPaymentMethod}>
+            <input
+              type="hidden"
+              name="payment_method_id"
+              value={row.payment_method_id}
+            />
+            <SubmitButton
+              className={actionButtonClass('warn')}
+              pendingLabel="Holding…"
+            >
+              Hold
+            </SubmitButton>
+          </form>
+        ) : null}
+
+        <form action={removePaymentMethod}>
           <input
             type="hidden"
             name="payment_method_id"
             value={row.payment_method_id}
           />
           <SubmitButton
-            className={actionButtonClass('warn')}
-            pendingLabel="Holding…"
+            className={actionButtonClass('danger')}
+            pendingLabel="Removing…"
           >
-            Hold
+            Remove
           </SubmitButton>
         </form>
-      ) : null}
-
-      <form action={removePaymentMethod}>
-        <input
-          type="hidden"
-          name="payment_method_id"
-          value={row.payment_method_id}
-        />
-        <SubmitButton
-          className={actionButtonClass('danger')}
-          pendingLabel="Removing…"
-        >
-          Remove
-        </SubmitButton>
-      </form>
+      </AreaFence>
     </div>
   );
 }

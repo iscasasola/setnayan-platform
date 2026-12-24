@@ -24,6 +24,7 @@ import {
 } from './free-windows-actions';
 import { FREE_WINDOW_CREATE_ERROR_COPY } from './free-windows-copy';
 import { isVendorDealAudience } from '@/lib/promo-free-windows';
+import { AreaFence } from '@/app/admin/_components/area-fence';
 
 /**
  * Catalog Studio · Free windows tab — admin-scheduled "these services are free
@@ -225,150 +226,152 @@ export async function FreeWindowsSurface({ searchParams }: Props) {
           </>
         }
       >
-      <form
-        action={createFreeWindow}
-        className={`${ADMIN_FRAME} space-y-4 p-5`}
-      >
-        <input type="hidden" name="audience_type" value="all_couples" />
+      <AreaFence area="prices_promos" level="escalated">
+        <form
+          action={createFreeWindow}
+          className={`${ADMIN_FRAME} space-y-4 p-5`}
+        >
+          <input type="hidden" name="audience_type" value="all_couples" />
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="block text-sm">
-            <span className="mb-1 block font-medium text-ink/80">Title</span>
-            <input
-              name="title"
-              required
-              maxLength={120}
-              placeholder="Free Papic weekend"
-              className="input-field w-full"
-            />
-          </label>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="block text-sm">
+              <span className="mb-1 block font-medium text-ink/80">Title</span>
+              <input
+                name="title"
+                required
+                maxLength={120}
+                placeholder="Free Papic weekend"
+                className="input-field w-full"
+              />
+            </label>
+            <label className="block text-sm">
+              <span className="mb-1 block font-medium text-ink/80">
+                Banner blurb <span className="text-ink/45">(optional)</span>
+              </span>
+              <input
+                name="blurb"
+                maxLength={240}
+                placeholder="Every Papic camera is on us this weekend."
+                className="input-field w-full"
+              />
+            </label>
+            <label className="block text-sm">
+              <span className="mb-1 block font-medium text-ink/80">
+                Starts <span className="text-ink/45">(PH time)</span>
+              </span>
+              <input
+                type="datetime-local"
+                name="starts_at"
+                required
+                className="input-field w-full"
+              />
+            </label>
+            <label className="block text-sm">
+              <span className="mb-1 block font-medium text-ink/80">
+                Ends <span className="text-ink/45">(PH time)</span>
+              </span>
+              <input
+                type="datetime-local"
+                name="ends_at"
+                required
+                className="input-field w-full"
+              />
+            </label>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="block text-sm">
+              <span className="mb-1 block font-medium text-ink/80">
+                Only for events dated <span className="text-ink/45">(optional)</span>
+              </span>
+              <input
+                type="date"
+                name="event_date_from"
+                className="input-field w-full"
+              />
+            </label>
+            <label className="block text-sm">
+              <span className="mb-1 block font-medium text-ink/80">
+                through <span className="text-ink/45">(optional)</span>
+              </span>
+              <input
+                type="date"
+                name="event_date_to"
+                className="input-field w-full"
+              />
+            </label>
+          </div>
+
+          <fieldset className="space-y-2">
+            <legend className="text-sm font-medium text-ink/80">
+              Services to make free
+            </legend>
+            {catalogFailed ? (
+              <ReadFailed what="the services — Create is off until they load" />
+            ) : catalog.length === 0 ? (
+              <p className="text-xs text-ink/55">
+                No live customer SKUs found in the catalog.
+              </p>
+            ) : (
+              <div className="grid gap-1.5 sm:grid-cols-2">
+                {catalog.map((s: V2CustomerSku) => (
+                  <label
+                    key={s.service_code}
+                    className="flex items-center gap-2 rounded-md border border-ink/10 px-2.5 py-1.5 text-sm hover:bg-ink/[0.02]"
+                  >
+                    <input
+                      type="checkbox"
+                      name="service_keys"
+                      value={s.service_code}
+                      className="h-4 w-4 rounded border-ink/30 text-mulberry focus:ring-mulberry"
+                    />
+                    <span className="min-w-0 flex-1 truncate text-ink">
+                      {s.title}
+                    </span>
+                    <span className="shrink-0 text-[12px] tabular-nums text-ink/50">
+                      ₱{formatPeso(s.retail_price_php)}
+                    </span>
+                  </label>
+                ))}
+              </div>
+            )}
+          </fieldset>
+
           <label className="block text-sm">
             <span className="mb-1 block font-medium text-ink/80">
-              Banner blurb <span className="text-ink/45">(optional)</span>
+              Reason <span className="text-ink/45">(logged, min. 10 characters)</span>
             </span>
             <input
-              name="blurb"
+              name="reason"
+              required
+              minLength={10}
               maxLength={240}
-              placeholder="Every Papic camera is on us this weekend."
               className="input-field w-full"
             />
           </label>
-          <label className="block text-sm">
-            <span className="mb-1 block font-medium text-ink/80">
-              Starts <span className="text-ink/45">(PH time)</span>
-            </span>
+
+          <label className="flex items-center gap-2 text-sm text-ink/80">
             <input
-              type="datetime-local"
-              name="starts_at"
-              required
-              className="input-field w-full"
+              type="checkbox"
+              name="show_banner"
+              defaultChecked
+              className="h-4 w-4 rounded border-ink/30 text-mulberry focus:ring-mulberry"
             />
+            Show the announcement banner to couples while it&rsquo;s live
           </label>
-          <label className="block text-sm">
-            <span className="mb-1 block font-medium text-ink/80">
-              Ends <span className="text-ink/45">(PH time)</span>
-            </span>
-            <input
-              type="datetime-local"
-              name="ends_at"
-              required
-              className="input-field w-full"
-            />
-          </label>
-        </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="block text-sm">
-            <span className="mb-1 block font-medium text-ink/80">
-              Only for events dated <span className="text-ink/45">(optional)</span>
-            </span>
-            <input
-              type="date"
-              name="event_date_from"
-              className="input-field w-full"
-            />
-          </label>
-          <label className="block text-sm">
-            <span className="mb-1 block font-medium text-ink/80">
-              through <span className="text-ink/45">(optional)</span>
-            </span>
-            <input
-              type="date"
-              name="event_date_to"
-              className="input-field w-full"
-            />
-          </label>
-        </div>
-
-        <fieldset className="space-y-2">
-          <legend className="text-sm font-medium text-ink/80">
-            Services to make free
-          </legend>
-          {catalogFailed ? (
-            <ReadFailed what="the services — Create is off until they load" />
-          ) : catalog.length === 0 ? (
-            <p className="text-xs text-ink/55">
-              No live customer SKUs found in the catalog.
-            </p>
-          ) : (
-            <div className="grid gap-1.5 sm:grid-cols-2">
-              {catalog.map((s: V2CustomerSku) => (
-                <label
-                  key={s.service_code}
-                  className="flex items-center gap-2 rounded-md border border-ink/10 px-2.5 py-1.5 text-sm hover:bg-ink/[0.02]"
-                >
-                  <input
-                    type="checkbox"
-                    name="service_keys"
-                    value={s.service_code}
-                    className="h-4 w-4 rounded border-ink/30 text-mulberry focus:ring-mulberry"
-                  />
-                  <span className="min-w-0 flex-1 truncate text-ink">
-                    {s.title}
-                  </span>
-                  <span className="shrink-0 text-[12px] tabular-nums text-ink/50">
-                    ₱{formatPeso(s.retail_price_php)}
-                  </span>
-                </label>
-              ))}
-            </div>
-          )}
-        </fieldset>
-
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium text-ink/80">
-            Reason <span className="text-ink/45">(logged, min. 10 characters)</span>
-          </span>
-          <input
-            name="reason"
-            required
-            minLength={10}
-            maxLength={240}
-            className="input-field w-full"
-          />
-        </label>
-
-        <label className="flex items-center gap-2 text-sm text-ink/80">
-          <input
-            type="checkbox"
-            name="show_banner"
-            defaultChecked
-            className="h-4 w-4 rounded border-ink/30 text-mulberry focus:ring-mulberry"
-          />
-          Show the announcement banner to couples while it&rsquo;s live
-        </label>
-
-        <div className="flex items-center gap-3 pt-1">
-          <SubmitButton
-            className={actionButtonClass('brand', { main: true })}
-            pendingLabel="Creating…"
-            disabled={catalogFailed}
-          >
-            Create couple free window
-          </SubmitButton>
-          <span className="text-xs text-ink/50">Audience: all couples.</span>
-        </div>
-      </form>
+          <div className="flex items-center gap-3 pt-1">
+            <SubmitButton
+              className={actionButtonClass('brand', { main: true })}
+              pendingLabel="Creating…"
+              disabled={catalogFailed}
+            >
+              Create couple free window
+            </SubmitButton>
+            <span className="text-xs text-ink/50">Audience: all couples.</span>
+          </div>
+        </form>
+      </AreaFence>
       </TemplateSection>
 
       {/* Create form — vendors */}
@@ -387,92 +390,94 @@ export async function FreeWindowsSurface({ searchParams }: Props) {
           </>
         }
       >
-      <form action={createFreeWindow} className={`${ADMIN_FRAME} space-y-4 p-5`}>
-        <input type="hidden" name="audience_type" value="all_vendors" />
+      <AreaFence area="prices_promos" level="escalated">
+        <form action={createFreeWindow} className={`${ADMIN_FRAME} space-y-4 p-5`}>
+          <input type="hidden" name="audience_type" value="all_vendors" />
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="block text-sm">
-            <span className="mb-1 block font-medium text-ink/80">Title</span>
-            <input
-              name="title"
-              required
-              maxLength={120}
-              placeholder="Free Pro month for all suppliers"
-              className="input-field w-full"
-            />
-          </label>
-          <label className="block text-sm">
-            <span className="mb-1 block font-medium text-ink/80">
-              Give suppliers this tier
-            </span>
-            <FieldPick
-              name="promoted_vendor_tier"
-              required
-              label="Give suppliers this tier"
-              defaultValue="solo"
-              className="min-h-11 w-full"
-              options={[
-                { key: 'solo', label: 'Plus' },
-                { key: 'pro', label: 'Pro' },
-                { key: 'enterprise', label: 'Ultra' },
-              ]}
-            />
-          </label>
-          <label className="block text-sm">
-            <span className="mb-1 block font-medium text-ink/80">
-              Banner blurb <span className="text-ink/45">(optional)</span>
-            </span>
-            <input
-              name="blurb"
-              maxLength={240}
-              placeholder="Pro is on us all month — no charge."
-              className="input-field w-full"
-            />
-          </label>
-          <div className="hidden sm:block" aria-hidden />
-          <label className="block text-sm">
-            <span className="mb-1 block font-medium text-ink/80">
-              Starts <span className="text-ink/45">(PH time)</span>
-            </span>
-            <input type="datetime-local" name="starts_at" required className="input-field w-full" />
-          </label>
-          <label className="block text-sm">
-            <span className="mb-1 block font-medium text-ink/80">
-              Ends <span className="text-ink/45">(PH time)</span>
-            </span>
-            <input type="datetime-local" name="ends_at" required className="input-field w-full" />
-          </label>
-          <label className="block text-sm sm:col-span-2">
-            <span className="mb-1 block font-medium text-ink/80">
-              Reason <span className="text-ink/45">(logged, min. 10 characters)</span>
-            </span>
-            <input
-              name="reason"
-              required
-              minLength={10}
-              maxLength={240}
-              className="input-field w-full"
-            />
-          </label>
-        </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="block text-sm">
+              <span className="mb-1 block font-medium text-ink/80">Title</span>
+              <input
+                name="title"
+                required
+                maxLength={120}
+                placeholder="Free Pro month for all suppliers"
+                className="input-field w-full"
+              />
+            </label>
+            <label className="block text-sm">
+              <span className="mb-1 block font-medium text-ink/80">
+                Give suppliers this tier
+              </span>
+              <FieldPick
+                name="promoted_vendor_tier"
+                required
+                label="Give suppliers this tier"
+                defaultValue="solo"
+                className="min-h-11 w-full"
+                options={[
+                  { key: 'solo', label: 'Plus' },
+                  { key: 'pro', label: 'Pro' },
+                  { key: 'enterprise', label: 'Ultra' },
+                ]}
+              />
+            </label>
+            <label className="block text-sm">
+              <span className="mb-1 block font-medium text-ink/80">
+                Banner blurb <span className="text-ink/45">(optional)</span>
+              </span>
+              <input
+                name="blurb"
+                maxLength={240}
+                placeholder="Pro is on us all month — no charge."
+                className="input-field w-full"
+              />
+            </label>
+            <div className="hidden sm:block" aria-hidden />
+            <label className="block text-sm">
+              <span className="mb-1 block font-medium text-ink/80">
+                Starts <span className="text-ink/45">(PH time)</span>
+              </span>
+              <input type="datetime-local" name="starts_at" required className="input-field w-full" />
+            </label>
+            <label className="block text-sm">
+              <span className="mb-1 block font-medium text-ink/80">
+                Ends <span className="text-ink/45">(PH time)</span>
+              </span>
+              <input type="datetime-local" name="ends_at" required className="input-field w-full" />
+            </label>
+            <label className="block text-sm sm:col-span-2">
+              <span className="mb-1 block font-medium text-ink/80">
+                Reason <span className="text-ink/45">(logged, min. 10 characters)</span>
+              </span>
+              <input
+                name="reason"
+                required
+                minLength={10}
+                maxLength={240}
+                className="input-field w-full"
+              />
+            </label>
+          </div>
 
-        <label className="flex items-center gap-2 text-sm text-ink/80">
-          <input
-            type="checkbox"
-            name="show_banner"
-            defaultChecked
-            className="h-4 w-4 rounded border-ink/30 text-mulberry focus:ring-mulberry"
-          />
-          Show the announcement banner to suppliers while it&rsquo;s live
-        </label>
+          <label className="flex items-center gap-2 text-sm text-ink/80">
+            <input
+              type="checkbox"
+              name="show_banner"
+              defaultChecked
+              className="h-4 w-4 rounded border-ink/30 text-mulberry focus:ring-mulberry"
+            />
+            Show the announcement banner to suppliers while it&rsquo;s live
+          </label>
 
-        <div className="flex items-center gap-3 pt-1">
-          <SubmitButton className={actionButtonClass('brand', { main: true })} pendingLabel="Creating…">
-            Create supplier free window
-          </SubmitButton>
-          <span className="text-xs text-ink/50">Audience: all verified suppliers.</span>
-        </div>
-      </form>
+          <div className="flex items-center gap-3 pt-1">
+            <SubmitButton className={actionButtonClass('brand', { main: true })} pendingLabel="Creating…">
+              Create supplier free window
+            </SubmitButton>
+            <span className="text-xs text-ink/50">Audience: all verified suppliers.</span>
+          </div>
+        </form>
+      </AreaFence>
       </TemplateSection>
 
       {/* Existing windows */}
@@ -539,37 +544,41 @@ export async function FreeWindowsSurface({ searchParams }: Props) {
                     </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
-                    <form action={setFreeWindowActive}>
-                      <input
-                        type="hidden"
-                        name="promo_window_id"
-                        value={row.promo_window_id}
-                      />
-                      <input
-                        type="hidden"
-                        name="is_active"
-                        value={row.is_active ? 'false' : 'true'}
-                      />
-                      <SubmitButton
-                        className={actionButtonClass('neutral')}
-                        pendingLabel="…"
-                      >
-                        {row.is_active ? 'Deactivate' : 'Activate'}
-                      </SubmitButton>
-                    </form>
-                    <form action={deleteFreeWindow}>
-                      <input
-                        type="hidden"
-                        name="promo_window_id"
-                        value={row.promo_window_id}
-                      />
-                      <SubmitButton
-                        className={actionButtonClass('danger', { quiet: true })}
-                        pendingLabel="…"
-                      >
-                        Delete
-                      </SubmitButton>
-                    </form>
+                    <AreaFence area="prices_promos" level="escalated" note="none">
+                      <form action={setFreeWindowActive}>
+                        <input
+                          type="hidden"
+                          name="promo_window_id"
+                          value={row.promo_window_id}
+                        />
+                        <input
+                          type="hidden"
+                          name="is_active"
+                          value={row.is_active ? 'false' : 'true'}
+                        />
+                        <SubmitButton
+                          className={actionButtonClass('neutral')}
+                          pendingLabel="…"
+                        >
+                          {row.is_active ? 'Deactivate' : 'Activate'}
+                        </SubmitButton>
+                      </form>
+                    </AreaFence>
+                    <AreaFence area="prices_promos" level="escalated" note="none">
+                      <form action={deleteFreeWindow}>
+                        <input
+                          type="hidden"
+                          name="promo_window_id"
+                          value={row.promo_window_id}
+                        />
+                        <SubmitButton
+                          className={actionButtonClass('danger', { quiet: true })}
+                          pendingLabel="…"
+                        >
+                          Delete
+                        </SubmitButton>
+                      </form>
+                    </AreaFence>
                   </div>
                 </div>
               </li>

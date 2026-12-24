@@ -14,6 +14,7 @@ import { FormRows } from '@/app/_components/form-row';
 import { TEMPLATE_SUBLINE, TemplateRow, TemplateRows, TemplateSection } from '@/app/_components/template-rows';
 import { actionButtonClass } from '@/components/action-button-class';
 import { ConfirmForm } from '@/app/_components/confirm-form';
+import { AreaFence } from '@/app/admin/_components/area-fence';
 
 export const metadata = { title: 'Founder seats · Admin' };
 export const dynamic = 'force-dynamic';
@@ -106,17 +107,19 @@ export default async function AdminFounderSeatsPage({ searchParams }: Props) {
             : `${formatCount(openSeats)} of ${formatCount(FOUNDER_SEAT_CAP)} open`
         }
       >
-        <form action={grantFounderSeat} className={`${ADMIN_FRAME} px-4 py-2`}>
-          <FormRows width="wide">
-            <PostedFieldRow name="Account email" fieldName="email" empty="name@example.com" />
-            <PostedFieldRow name="Label (optional)" fieldName="label" />
-          </FormRows>
-          <div className="flex justify-end pb-2 pt-1">
-            <SubmitButton pendingLabel="Granting…" className={actionButtonClass('brand', { main: true })}>
-              Grant seat
-            </SubmitButton>
-          </div>
-        </form>
+        <AreaFence area="gifts_comps" level="escalated">
+          <form action={grantFounderSeat} className={`${ADMIN_FRAME} px-4 py-2`}>
+            <FormRows width="wide">
+              <PostedFieldRow name="Account email" fieldName="email" empty="name@example.com" />
+              <PostedFieldRow name="Label (optional)" fieldName="label" />
+            </FormRows>
+            <div className="flex justify-end pb-2 pt-1">
+              <SubmitButton pendingLabel="Granting…" className={actionButtonClass('brand', { main: true })}>
+                Grant seat
+              </SubmitButton>
+            </div>
+          </form>
+        </AreaFence>
       </TemplateSection>
 
       <TemplateSection label="Seats" data="seats">
@@ -145,17 +148,19 @@ export default async function AdminFounderSeatsPage({ searchParams }: Props) {
                   }
                   right={
                     seat ? (
-                      <ConfirmForm
-                        action={revokeFounderSeat}
-                        title="Revoke this founder seat?"
-                        confirmLabel="Revoke"
-                        message={`${seat.label || seat.users?.email || 'This account'} loses what the seat gives: their founder badge, and the paid services on their events that came with it. You can grant the seat again.`}
-                      >
-                        <input type="hidden" name="seat_no" value={n} />
-                        <SubmitButton pendingLabel="Revoking…" className={actionButtonClass('danger')}>
-                          Revoke
-                        </SubmitButton>
-                      </ConfirmForm>
+                      <AreaFence area="gifts_comps" level="escalated" note="none">
+                        <ConfirmForm
+                          action={revokeFounderSeat}
+                          title="Revoke this founder seat?"
+                          confirmLabel="Revoke"
+                          message={`${seat.label || seat.users?.email || 'This account'} loses what the seat gives: their founder badge, and the paid services on their events that came with it. You can grant the seat again.`}
+                        >
+                          <input type="hidden" name="seat_no" value={n} />
+                          <SubmitButton pendingLabel="Revoking…" className={actionButtonClass('danger')}>
+                            Revoke
+                          </SubmitButton>
+                        </ConfirmForm>
+                      </AreaFence>
                     ) : undefined
                   }
                 />

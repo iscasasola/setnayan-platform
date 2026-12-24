@@ -21,6 +21,7 @@ import {
 import { requireAdmin } from '@/lib/admin/require-admin';
 import { KeptForm } from '@/app/admin/_components/kept-form';
 import { manilaDayLabel } from '@/lib/admin/manila-stamp';
+import { AreaFence } from '@/app/admin/_components/area-fence';
 export const metadata = { title: 'Account deletions · Admin' };
 
 /**
@@ -223,62 +224,68 @@ export default async function AdminAccountDeletionsPage({ searchParams }: Props)
 
                   <div className="flex flex-wrap items-center gap-2">
                     {/* Approve → erase (email freed for re-signup). */}
-                    <ConfirmForm
-                      action={approveAndDelete}
-                      title="Approve and delete?"
-                      message={`Erase ${u?.email ?? 'this account'}? ${ERASURE_WORDS} Their email is freed, so they can sign up again. Make sure there are no active events, bookings or unpaid balances first. This can't be undone.`}
-                      confirmLabel="Approve + delete"
-                    >
-                      <input type="hidden" name="request_id" value={req.request_id} />
-                      <SubmitButton
-                        className={actionButtonClass('danger', { main: true })}
-                        pendingLabel="Deleting…"
+                    <AreaFence area="deletions" level="escalated">
+                      <ConfirmForm
+                        action={approveAndDelete}
+                        title="Approve and delete?"
+                        message={`Erase ${u?.email ?? 'this account'}? ${ERASURE_WORDS} Their email is freed, so they can sign up again. Make sure there are no active events, bookings or unpaid balances first. This can't be undone.`}
+                        confirmLabel="Approve + delete"
                       >
-                        <Trash2 className="h-3.5 w-3.5" strokeWidth={2} />
-                        Approve + delete
-                      </SubmitButton>
-                    </ConfirmForm>
+                        <input type="hidden" name="request_id" value={req.request_id} />
+                        <SubmitButton
+                          className={actionButtonClass('danger', { main: true })}
+                          pendingLabel="Deleting…"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" strokeWidth={2} />
+                          Approve + delete
+                        </SubmitButton>
+                      </ConfirmForm>
+                    </AreaFence>
 
                     {/* Approve → delete AND blacklist the email permanently. */}
-                    <ConfirmForm
-                      action={approveAndBlacklist}
-                      title="Approve, delete and blacklist?"
-                      message={`Erase ${u?.email ?? 'this account'} and block this email from signing up again? ${ERASURE_WORDS} Use this for abusive accounts. The block (not the erasure) can be lifted in Users → Blacklisted.`}
-                      confirmLabel="Approve + blacklist"
-                    >
-                      <input type="hidden" name="request_id" value={req.request_id} />
-                      <SubmitButton
-                        className={actionButtonClass('danger')}
-                        pendingLabel="…"
+                    <AreaFence area="fraud" level="escalated">
+                      <ConfirmForm
+                        action={approveAndBlacklist}
+                        title="Approve, delete and blacklist?"
+                        message={`Erase ${u?.email ?? 'this account'} and block this email from signing up again? ${ERASURE_WORDS} Use this for abusive accounts. The block (not the erasure) can be lifted in Users → Blacklisted.`}
+                        confirmLabel="Approve + blacklist"
                       >
-                        <Ban className="h-3.5 w-3.5" strokeWidth={2} />
-                        Approve + blacklist
-                      </SubmitButton>
-                    </ConfirmForm>
+                        <input type="hidden" name="request_id" value={req.request_id} />
+                        <SubmitButton
+                          className={actionButtonClass('danger')}
+                          pendingLabel="…"
+                        >
+                          <Ban className="h-3.5 w-3.5" strokeWidth={2} />
+                          Approve + blacklist
+                        </SubmitButton>
+                      </ConfirmForm>
+                    </AreaFence>
                   </div>
 
                   {/* Reject — account stays active. The note is required and
                       becomes the audit reason, so it lives inside the reject
                       form (approve doesn't need a note). */}
-                  <KeptForm action={rejectRequest} className="flex flex-col gap-2 sm:flex-row sm:items-end">
-                    <input type="hidden" name="request_id" value={req.request_id} />
-                    <label className="flex-1 space-y-1">
-                      <span className="block text-xs font-medium text-ink/70">
-                        Rejection note (required)
-                      </span>
-                      <textarea
-                        name="admin_note"
-                        rows={2}
-                        className="input-field text-sm"
-                      />
-                    </label>
-                    <SubmitButton
-                      className={actionButtonClass('neutral')}
-                      pendingLabel="…"
-                    >
-                      Reject (keep account)
-                    </SubmitButton>
-                  </KeptForm>
+                  <AreaFence area="deletions" level="escalated">
+                    <KeptForm action={rejectRequest} className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                      <input type="hidden" name="request_id" value={req.request_id} />
+                      <label className="flex-1 space-y-1">
+                        <span className="block text-xs font-medium text-ink/70">
+                          Rejection note (required)
+                        </span>
+                        <textarea
+                          name="admin_note"
+                          rows={2}
+                          className="input-field text-sm"
+                        />
+                      </label>
+                      <SubmitButton
+                        className={actionButtonClass('neutral')}
+                        pendingLabel="…"
+                      >
+                        Reject (keep account)
+                      </SubmitButton>
+                    </KeptForm>
+                  </AreaFence>
                 </li>
               );
             })}
@@ -356,22 +363,24 @@ export default async function AdminAccountDeletionsPage({ searchParams }: Props)
                 const u = usersById.get(req.user_id);
                 if (!u || u.deleted_at) return <span className="text-xs text-ink/70">Yes</span>;
                 return (
-                  <ConfirmForm
-                    action={approveAndDelete}
-                    title="Run erasure again?"
-                    confirmLabel="Run erasure again"
-                    destructive
-                    message={`This request was approved but ${u.email ?? 'the account'} was never erased. ${ERASURE_WORDS} This can't be undone.`}
-                  >
-                    <input type="hidden" name="intent" value="rerun" />
-                    <input type="hidden" name="request_id" value={req.request_id} />
-                    <SubmitButton
-                      className={actionButtonClass('danger')}
-                      pendingLabel="Erasing…"
+                  <AreaFence area="deletions" level="escalated">
+                    <ConfirmForm
+                      action={approveAndDelete}
+                      title="Run erasure again?"
+                      confirmLabel="Run erasure again"
+                      destructive
+                      message={`This request was approved but ${u.email ?? 'the account'} was never erased. ${ERASURE_WORDS} This can't be undone.`}
                     >
-                      Run erasure again
-                    </SubmitButton>
-                  </ConfirmForm>
+                      <input type="hidden" name="intent" value="rerun" />
+                      <input type="hidden" name="request_id" value={req.request_id} />
+                      <SubmitButton
+                        className={actionButtonClass('danger')}
+                        pendingLabel="Erasing…"
+                      >
+                        Run erasure again
+                      </SubmitButton>
+                    </ConfirmForm>
+                  </AreaFence>
                 );
               },
             },

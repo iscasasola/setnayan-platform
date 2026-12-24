@@ -1,3 +1,5 @@
+import { AdminPowersProvider } from '@/app/admin/_components/area-fence';
+import { getAdminPowersFor } from '@/lib/admin/can.server';
 import { getUserRow } from '@/lib/user-row';
 import { WorkSectionLink } from '@/app/admin/_components/work-section-link';
 import { WORK_SECTIONS } from '@/lib/admin/work-sections';
@@ -336,9 +338,10 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   // Fails open to {}. cache()'d, so the /admin/work command center shares this
   // exact fetch in the same request. Counts feed the badge number; urgency
   // feeds the badge TONE (red only when actually overdue) + the topbar pill.
-  const [navSlots, digest] = await Promise.all([
+  const [navSlots, digest, powers] = await Promise.all([
     getNavSlotMap(),
     getAdminQueueDigest().catch(() => ({}) as AdminQueueDigest),
+    getAdminPowersFor(user.id),
   ]);
   const queueCounts: AdminQueueCounts = Object.fromEntries(
     Object.entries(digest).map(([k, v]) => [k, v.count]),
@@ -522,9 +525,12 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             on safe-area devices (council fix #4). The desktop offset is the
             shell's grid now, so there is no padding math left here. */}
         <div className="sn-vt-page pb-[calc(env(safe-area-inset-bottom)+92px+var(--sn-thumb-room,0px))] lg:pb-0">
-          {/* T2 — `Page · View ▾` and the tab's ⚙, at the top of every admin page (owner 13 Nov 2026). */}
-          <AdminPinnedRow queueCounts={queueCounts} focus={mode === 'focus'} />
-          {children}
+          {/* What this admin may decide: a button outside it is drawn disabled, with the reason (`AreaFence`). */}
+          <AdminPowersProvider powers={{ isOwner: powers.isOwner, scopes: powers.scopes }}>
+            {/* T2 — `Page · View ▾` and the tab's ⚙, at the top of every admin page (owner 13 Nov 2026). */}
+            <AdminPinnedRow queueCounts={queueCounts} focus={mode === 'focus'} />
+            {children}
+          </AdminPowersProvider>
         </div>
       </AppRailShell>
       {/* Mobile BottomNav — auto-hides at lg via lg:hidden inside the

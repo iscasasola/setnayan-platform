@@ -12,6 +12,9 @@
  *
  * Server Component: the card is drawn on the server; only the footer (the reason sheet) is a client island.
  */
+import type { ReactNode } from 'react';
+import { AreaFence } from '@/app/admin/_components/area-fence';
+import type { AdminArea, AdminLevel } from '@/lib/admin/areas';
 import Link from 'next/link';
 import { ArrowUpRight, ChevronRight, ImageOff, Star } from 'lucide-react';
 import { Badge } from '@/app/_components/badge';
@@ -32,6 +35,25 @@ import { settleVerificationFromWorkList } from '@/app/admin/verify/actions';
 import { CardDecide } from './card-decide';
 
 /** Which EXISTING Work action each card posts, and the id field it reads. One table — no new server action. */
+/** The kinds whose action asks an area first; the others only ask for an admin. */
+const CARD_AREA: Partial<Record<CardActionKind, { area: AdminArea; level: AdminLevel }>> = {
+  payment: { area: 'payments', level: 'basic' },
+  payout: { area: 'payments', level: 'escalated' },
+  subscription: { area: 'payments', level: 'basic' },
+  'payment-option': { area: 'verification', level: 'escalated' },
+};
+
+function CardFence({ kind, children }: { kind: CardActionKind; children: ReactNode }) {
+  const need = CARD_AREA[kind];
+  return need ? (
+    <AreaFence area={need.area} level={need.level}>
+      {children}
+    </AreaFence>
+  ) : (
+    <>{children}</>
+  );
+}
+
 const CARD_ACTIONS: Record<CardActionKind, { fn: (fd: FormData) => Promise<void>; field: string }> = {
   payment: { fn: approvePaymentFromWorkList, field: 'payment_id' },
   verify: { fn: settleVerificationFromWorkList, field: 'application_id' },
@@ -243,15 +265,17 @@ export function RequestCardView({
       </p>
 
       {card.act && act ? (
-        <CardDecide
-          action={act.fn}
-          idField={act.field}
-          id={card.act.id}
-          back={back}
-          buttons={card.act.buttons}
-          fields={card.act.fields}
-          options={options}
-        />
+        <CardFence kind={card.act.kind}>
+          <CardDecide
+            action={act.fn}
+            idField={act.field}
+            id={card.act.id}
+            back={back}
+            buttons={card.act.buttons}
+            fields={card.act.fields}
+            options={options}
+          />
+        </CardFence>
       ) : card.footNote ? (
         <p className="mt-2 text-sm text-[color:var(--sn-ink-500)]">{card.footNote}</p>
       ) : null}

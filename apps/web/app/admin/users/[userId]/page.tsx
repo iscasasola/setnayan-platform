@@ -69,6 +69,7 @@ import { adminFindAndHelp } from '../../find-and-help-actions';
 import { ERASE_WORD, PERSON_REASONS, personErrorWords, personSavedWords } from '@/lib/admin-help/person';
 import { formatCount } from '@/lib/format-number';
 import { readLastFirstRunStep } from '@/lib/admin/first-run';
+import { AreaFence } from '@/app/admin/_components/area-fence';
 
 export const metadata = { title: 'Account · Admin' };
 
@@ -732,16 +733,18 @@ export default async function AdminAccountCardPage({ params, searchParams }: Pro
                   } · ${fmtDate(g.created_at)}${g.revoked_at ? ` · revoked ${fmtDate(g.revoked_at)}` : ''}`}
                   right={
                     g.revoked_at ? null : (
-                      <ConfirmForm
-                        action={revokeCompGrant}
-                        title="Revoke this grant?"
-                        confirmLabel="Revoke"
-                        message={`Revoke comp grant ${g.public_id}? This stops future uses but doesn't refund any order that's already used it.`}
-                      >
-                        <input type="hidden" name="grant_id" value={g.grant_id} />
-                        <input type="hidden" name="reason" value="Revoked from the admin person record" />
-                        <ActionButton tone="danger" icon={<XCircle aria-hidden strokeWidth={1.9} />} label="Revoke" type="submit" />
-                      </ConfirmForm>
+                      <AreaFence area="gifts_comps" level="escalated" note="side">
+                        <ConfirmForm
+                          action={revokeCompGrant}
+                          title="Revoke this grant?"
+                          confirmLabel="Revoke"
+                          message={`Revoke comp grant ${g.public_id}? This stops future uses but doesn't refund any order that's already used it.`}
+                        >
+                          <input type="hidden" name="grant_id" value={g.grant_id} />
+                          <input type="hidden" name="reason" value="Revoked from the admin person record" />
+                          <ActionButton tone="danger" icon={<XCircle aria-hidden strokeWidth={1.9} />} label="Revoke" type="submit" />
+                        </ConfirmForm>
+                      </AreaFence>
                     )
                   }
                 />
@@ -858,26 +861,30 @@ export default async function AdminAccountCardPage({ params, searchParams }: Pro
                   title="Confirm email"
                   line="Force-confirm (idempotent — useful when the email doesn’t arrive)"
                   right={
-                    <form action={confirmUserEmail}>
-                      <input type="hidden" name="user_id" value={userId} />
-                      <ActionButton tone="neutral" icon={<MailCheck aria-hidden strokeWidth={1.9} />} label="Confirm email" type="submit" />
-                    </form>
+                    <AreaFence area="help" level="basic" note="side">
+                      <form action={confirmUserEmail}>
+                        <input type="hidden" name="user_id" value={userId} />
+                        <ActionButton tone="neutral" icon={<MailCheck aria-hidden strokeWidth={1.9} />} label="Confirm email" type="submit" />
+                      </form>
+                    </AreaFence>
                   }
                 />
                 <RecordRow
                   title="Temporary password"
                   line="Shown once, at the top of People › Accounts · copy it then"
                   right={
-                    <ConfirmForm
-                      action={resetUserPassword}
-                      title="Generate a temporary password?"
-                      confirmLabel="Generate"
-                      destructive={false}
-                      message={`A temporary password for ${email ?? 'this user'} is shown once, at the top of People › Accounts. Share it via a secure channel (DM, in person, encrypted); they sign in with it, then change it from Profile → Personal info → Change password. Never in the URL, never emailed.`}
-                    >
-                      <input type="hidden" name="user_id" value={userId} />
-                      <ActionButton tone="warn" icon={<KeyRound aria-hidden strokeWidth={1.9} />} label="Generate" type="submit" />
-                    </ConfirmForm>
+                    <AreaFence area="help" level="basic" note="side">
+                      <ConfirmForm
+                        action={resetUserPassword}
+                        title="Generate a temporary password?"
+                        confirmLabel="Generate"
+                        destructive={false}
+                        message={`A temporary password for ${email ?? 'this user'} is shown once, at the top of People › Accounts. Share it via a secure channel (DM, in person, encrypted); they sign in with it, then change it from Profile → Personal info → Change password. Never in the URL, never emailed.`}
+                      >
+                        <input type="hidden" name="user_id" value={userId} />
+                        <ActionButton tone="warn" icon={<KeyRound aria-hidden strokeWidth={1.9} />} label="Generate" type="submit" />
+                      </ConfirmForm>
+                    </AreaFence>
                   }
                 />
                 {/* Ruling 10: a sign-in link to their OWN inbox, beside the temporary password. */}
@@ -904,15 +911,17 @@ export default async function AdminAccountCardPage({ params, searchParams }: Pro
                   title="Sign out everywhere"
                   line="Every device · data untouched · for compromised accounts"
                   right={
-                    <ConfirmForm
-                      action={forceSignOutUser}
-                      title="Revoke all sessions?"
-                      confirmLabel="Sign out everywhere"
-                      message={`Force sign-out ${email ?? 'this user'}? They are signed out on EVERY device immediately — use for compromised accounts. Their data is untouched; they can log back in.`}
-                    >
-                      <input type="hidden" name="user_id" value={userId} />
-                      <ActionButton tone="danger" icon={<LogOut aria-hidden strokeWidth={1.9} />} label="Sign out" type="submit" />
-                    </ConfirmForm>
+                    <AreaFence area="fraud" level="escalated" note="side">
+                      <ConfirmForm
+                        action={forceSignOutUser}
+                        title="Revoke all sessions?"
+                        confirmLabel="Sign out everywhere"
+                        message={`Force sign-out ${email ?? 'this user'}? They are signed out on EVERY device immediately — use for compromised accounts. Their data is untouched; they can log back in.`}
+                      >
+                        <input type="hidden" name="user_id" value={userId} />
+                        <ActionButton tone="danger" icon={<LogOut aria-hidden strokeWidth={1.9} />} label="Sign out" type="submit" />
+                      </ConfirmForm>
+                    </AreaFence>
                   }
                 />
               </>
@@ -1031,16 +1040,18 @@ export default async function AdminAccountCardPage({ params, searchParams }: Pro
                     !user.is_team_member && teamGrantPending ? (
                       <ActionButton tone="neutral" icon={<UserPlus aria-hidden strokeWidth={1.9} />} label="Team · waiting on 2nd admin" href="/admin/approvals" />
                     ) : (
-                      <form action={toggleTeamMember}>
-                        <input type="hidden" name="user_id" value={userId} />
-                        <input type="hidden" name="desired" value={user.is_team_member ? 'false' : 'true'} />
-                        <ActionButton
-                          tone="neutral"
-                          icon={user.is_team_member ? <UserMinus aria-hidden strokeWidth={1.9} /> : <UserPlus aria-hidden strokeWidth={1.9} />}
-                          label={user.is_team_member ? 'Remove from team' : 'Add to team'}
-                          type="submit"
-                        />
-                      </form>
+                      <AreaFence area="team" level="escalated" note="side">
+                        <form action={toggleTeamMember}>
+                          <input type="hidden" name="user_id" value={userId} />
+                          <input type="hidden" name="desired" value={user.is_team_member ? 'false' : 'true'} />
+                          <ActionButton
+                            tone="neutral"
+                            icon={user.is_team_member ? <UserMinus aria-hidden strokeWidth={1.9} /> : <UserPlus aria-hidden strokeWidth={1.9} />}
+                            label={user.is_team_member ? 'Remove from team' : 'Add to team'}
+                            type="submit"
+                          />
+                        </form>
+                      </AreaFence>
                     )
                   }
                 />
@@ -1048,32 +1059,36 @@ export default async function AdminAccountCardPage({ params, searchParams }: Pro
                   title="Blacklist"
                   line="Erase the account AND block the email from signing up again. The block can be lifted from People › Blocked → Unblacklist."
                   right={
-                    <ConfirmForm
-                      action={blacklistUser}
-                      title="Blacklist this email?"
-                      confirmLabel="Blacklist & delete"
-                      message={`Blacklist ${email ?? 'this user'}? ${ERASURE_WORDS} The email is also blocked from signing up again. The block (not the erasure) can be lifted from the Blacklisted filter → Unblacklist.`}
-                    >
-                      <input type="hidden" name="user_id" value={userId} />
-                      <ActionButton tone="danger" icon={<Ban aria-hidden strokeWidth={1.9} />} label="Blacklist" type="submit" />
-                    </ConfirmForm>
+                    <AreaFence area="fraud" level="escalated" note="side">
+                      <ConfirmForm
+                        action={blacklistUser}
+                        title="Blacklist this email?"
+                        confirmLabel="Blacklist & delete"
+                        message={`Blacklist ${email ?? 'this user'}? ${ERASURE_WORDS} The email is also blocked from signing up again. The block (not the erasure) can be lifted from the Blacklisted filter → Unblacklist.`}
+                      >
+                        <input type="hidden" name="user_id" value={userId} />
+                        <ActionButton tone="danger" icon={<Ban aria-hidden strokeWidth={1.9} />} label="Blacklist" type="submit" />
+                      </ConfirmForm>
+                    </AreaFence>
                   }
                 />
                 <RecordRow
                   title="Delete account"
                   line="Erased, not deleted: orders and payments are kept without their name · the email is freed · not reversible from here"
                   right={
-                    <PersonActSheet
-                      action={deleteUser}
-                      userId={userId}
-                      trigger={{ label: 'Delete', icon: 'trash', danger: true }}
-                      title="Erase this account?"
-                      subject={email ? `${displayName} · ${email}` : displayName}
-                      typedWord={ERASE_WORD}
-                      happens={[ERASURE_WORDS, 'The email is free to sign up again.']}
-                      doesNot={['Receipts and orders are kept as the law asks.', 'It cannot be undone from here.']}
-                      submit={{ label: 'Erase account', icon: 'trash', danger: true }}
-                    />
+                    <AreaFence area="deletions" level="escalated" note="side">
+                      <PersonActSheet
+                        action={deleteUser}
+                        userId={userId}
+                        trigger={{ label: 'Delete', icon: 'trash', danger: true }}
+                        title="Erase this account?"
+                        subject={email ? `${displayName} · ${email}` : displayName}
+                        typedWord={ERASE_WORD}
+                        happens={[ERASURE_WORDS, 'The email is free to sign up again.']}
+                        doesNot={['Receipts and orders are kept as the law asks.', 'It cannot be undone from here.']}
+                        submit={{ label: 'Erase account', icon: 'trash', danger: true }}
+                      />
+                    </AreaFence>
                   }
                 />
                 {/* Ruling 11: two admins. This account is the one KEPT; a second admin approves before anything moves. */}

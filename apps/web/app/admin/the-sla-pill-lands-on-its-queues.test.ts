@@ -23,8 +23,10 @@ test('1 · each pill names its own section, same words', () => {
   assert.equal(WORK_PATH, '/admin/work');
   const layout = src('app/admin/layout.tsx');
   assert.doesNotMatch(layout, /href="\/admin\/work"/, 'a pill still reloads the top of Work');
-  assert.match(layout, /section=\{WORK_SECTIONS\.overdue\}[\s\S]*?past SLA — show them[\s\S]*?\{urgency\.overdue\} overdue/);
-  assert.match(layout, /section=\{WORK_SECTIONS\.dueSoon\}[\s\S]*?approaching SLA — show them[\s\S]*?\{urgency\.dueSoon\} due soon/);
+  assert.match(layout, /section=\{WORK_SECTIONS\.overdue\}[\s\S]*?overdue — show them[\s\S]*?\{urgency\.overdue\}<span className="max-sm:hidden"> overdue<\/span>/);
+  assert.match(layout, /section=\{WORK_SECTIONS\.dueSoon\}[\s\S]*?due soon — show them[\s\S]*?\{urgency\.dueSoon\}<span className="max-sm:hidden"> due soon<\/span>/);
+  // 📱 24 Dec 2026: at 390 px the words were cut and the pill read "10 …" on every admin page. A phone shows the sign and
+  // the number; the word is there from `sm` up and always in the pill's spoken name.
   assert.match(layout, /section=\{WORK_SECTIONS\.unread\}[\s\S]*?unavailable — show them[\s\S]*?Queue counts unavailable/);
 });
 
@@ -43,4 +45,10 @@ test('3 · on Work the tap lands without navigating; elsewhere it is a plain lin
   assert.match(link, /scrollIntoView[\s\S]*?focus\(\{ preventScroll: true \}\)[\s\S]*?setAttribute\('data-arrived', ''\)[\s\S]*?SHEEN_MS/);
   const css = readFileSync(join(WEB, 'app/admin/_components/work-section.css'), 'utf8');
   assert.match(css, /\.sn-work-section\[data-arrived\] \{[\s\S]*?outline-offset: 6px;[\s\S]*?var\(--sn-m-sheen\)/);
+});
+
+test('the narrowest phone shows the whole number, not its first digit', () => {
+  // At 360 px the pill had 44 px for the sign, a gap and "10", and read "1". The sign gives way, never the number.
+  const src = readFileSync(join(process.cwd(), 'app/admin/layout.tsx'), 'utf8');
+  assert.equal((src.match(/fd-urgency [^"]*max-\[379px\]:\[&>svg\]:hidden/g) ?? []).length, 3);
 });

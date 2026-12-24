@@ -139,7 +139,7 @@ export function FocusRow({
             {mark}
           </span>
           <span className="grid min-w-0 flex-1">
-            <span className="truncate text-[15px] font-semibold text-[color:var(--sn-ink-900)]">{title}</span>
+            <span className="line-clamp-2 text-[15px] font-semibold text-[color:var(--sn-ink-900)]">{title}</span>
             <span className="truncate text-[13px]" style={{ color: red ? 'var(--sn-danger)' : 'var(--sn-ink-500)', fontWeight: red ? 600 : 400 }}>
               {sub}
             </span>

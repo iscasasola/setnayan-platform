@@ -93,7 +93,7 @@ import {
   addLineItem,
   deleteLineItem,
   deletePayment,
-  logPayment,
+  logScheduledPayment,
 } from '@/app/dashboard/[eventId]/budget/actions';
 
 export type VendorItemizationCardProps = {
@@ -1010,7 +1010,7 @@ function PaymentSection({
           Log a payment
         </summary>
         <SafeForm
-          action={logPayment}
+          action={logScheduledPayment}
           notSaved="We couldn’t confirm the payment was recorded. Check the payments here before recording it again."
           className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4"
         >

@@ -12,6 +12,7 @@
  * server-side) — a raw `r2://` ref will not render, so pass the resolved URL or
  * null. Decorative (`aria-hidden`): the business name is always adjacent text.
  */
+import { shopInitials } from '@/lib/shop-initials';
 import { PHOTO_ARRIVES } from '@/lib/photo-arrives';
 import { logoFrameStyle, type LogoFrame } from '@/lib/open-shop-logo';
 
@@ -61,8 +62,5 @@ export function VendorAvatar({
  * vendor-dashboard/layout.tsx and shop/page.tsx.
  */
 export function deriveVendorInitials(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return 'SN';
-  if (words.length === 1) return (words[0]!.slice(0, 2) || 'SN').toUpperCase();
-  return (words[0]![0]! + words[1]![0]!).toUpperCase();
+  return shopInitials(name, 2, 'SN');
 }

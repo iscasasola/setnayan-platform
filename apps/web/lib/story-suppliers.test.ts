@@ -107,7 +107,7 @@ describe('a small story', () => {
     assert.equal(supplierInitials('Talulot Florals'), 'TF');
     assert.equal(supplierInitials('The Ridge, Tagaytay'), 'TR');
     assert.equal(supplierInitials('Tita Baby’s Cakes'), 'TB');
-    assert.equal(supplierInitials('Emcee'), 'E');
+    assert.equal(supplierInitials('Emcee'), 'EM');
   });
 });
 

@@ -11,7 +11,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { createElement } from 'react';
+import * as React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { TemplateNums } from '@/app/_components/template-rows';
 import { stripComments } from '@/lib/strip-comments';
+
+// The JSX runtime under `tsx --test` reads a global React.
+(globalThis as { React?: typeof React }).React = React;
 
 const src = (rel: string) => stripComments(readFileSync(join(process.cwd(), rel), 'utf8'));
 
@@ -22,7 +29,7 @@ test('Verify: no decision box is pinned to an edge below sm', () => {
 });
 
 test('Verify and Look up › Shops: a list of cards never takes its width from a long name', () => {
-  for (const rel of ['app/admin/verify/page.tsx', 'app/admin/accounts/_surfaces/vendors-surface.tsx']) {
+  for (const rel of ['app/admin/verify/page.tsx', 'app/admin/accounts/_surfaces/vendors-surface.tsx', 'app/admin/payment-options/page.tsx']) {
     assert.doesNotMatch(src(rel), /<ul className="grid (?!grid-cols-)/, rel);
   }
 });
@@ -40,4 +47,10 @@ test('the page switcher may shorten, so a long page name never widens the page',
 
 test('the reviewer is never shown a decision-log reference', () => {
   assert.doesNotMatch(src('lib/verification-checks.ts'), /DECISION_LOG/);
+});
+
+test('money numbers in one frame never print over each other on a phone', () => {
+  const html = (value: string) => renderToStaticMarkup(createElement(TemplateNums, { items: [1, 2, 3, 4].map((n) => ({ label: `n${n}`, value })) }));
+  assert.match(html('₱5,998.00'), /grid-cols-2/);
+  assert.doesNotMatch(html('12'), /grid-cols-2/);
 });

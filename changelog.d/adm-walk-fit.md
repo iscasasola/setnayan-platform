@@ -8,6 +8,7 @@ Found walking the admin side at 390 px.
 - **Subscriptions › Reject** and **Plan contents:** the field sits under its label's own line on a phone, so the two no longer overlap.
 - **Papic shots:** the "At set-up" column is on screen again.
 - A verification note no longer quotes an internal log.
+- Money figures that share one frame (Receipts) printed over each other on a phone; they now stand two to a line there, and a long supplier name no longer widens Payment options.
 - Guard: `admin-pages-fit-a-phone.test.ts`.
 
 SPEC IMPACT: None.

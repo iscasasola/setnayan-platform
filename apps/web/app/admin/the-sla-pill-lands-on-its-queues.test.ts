@@ -46,3 +46,9 @@ test('3 · on Work the tap lands without navigating; elsewhere it is a plain lin
   const css = readFileSync(join(WEB, 'app/admin/_components/work-section.css'), 'utf8');
   assert.match(css, /\.sn-work-section\[data-arrived\] \{[\s\S]*?outline-offset: 6px;[\s\S]*?var\(--sn-m-sheen\)/);
 });
+
+test('the narrowest phone shows the whole number, not its first digit', () => {
+  // At 360 px the pill had 44 px for the sign, a gap and "10", and read "1". The sign gives way, never the number.
+  const src = readFileSync(join(process.cwd(), 'app/admin/layout.tsx'), 'utf8');
+  assert.equal((src.match(/fd-urgency [^"]*max-\[379px\]:\[&>svg\]:hidden/g) ?? []).length, 3);
+});

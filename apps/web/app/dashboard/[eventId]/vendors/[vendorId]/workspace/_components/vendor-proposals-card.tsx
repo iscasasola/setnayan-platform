@@ -7,11 +7,12 @@ import { Badge, type BadgeTone } from '@/app/_components/badge';
 import { InfoTip } from '@/app/_components/info-tip';
 import { createClient } from '@/lib/supabase/server';
 import {
-  PROPOSAL_STATUS_LABEL,
+  proposalStatusWord,
   formatCentavos,
   quoteStatusNow,
   type ProposalStatus,
 } from '@/lib/vendor-proposals';
+import { cancelledQuoteIds } from '@/lib/cancelled-quote';
 import { manilaTodayIsoFor } from '@/lib/quote-valid-until';
 import { formatCalendarDate } from '@/lib/events';
 
@@ -34,6 +35,7 @@ type Row = {
   valid_until: string | null;
   valid_until_legacy: boolean | null;
   sent_at: string | null;
+  created_at: string;
 };
 
 function fmtDate(iso: string | null): string | null {
@@ -62,7 +64,7 @@ export async function VendorProposalsCard({
   const supabase = await createClient();
   const { data, error } = await supabase
     .from('vendor_proposals')
-    .select('proposal_id, public_id, title, status, total_centavos, valid_until, valid_until_legacy, sent_at')
+    .select('proposal_id, public_id, title, status, total_centavos, valid_until, valid_until_legacy, sent_at, created_at')
     .eq('event_id', eventId)
     .eq('vendor_profile_id', marketplaceVendorId)
     .order('created_at', { ascending: false });
@@ -80,6 +82,7 @@ export async function VendorProposalsCard({
   const quoteDay = manilaTodayIsoFor(Date.now());
   const proposals = ((data ?? []) as Row[]).map((p) => ({ ...p, status: quoteStatusNow(p, quoteDay) }));
   if (proposals.length === 0) return whenEmpty;
+  const cancelledIds = cancelledQuoteIds(proposals);
 
   // 📐 DESIGN TEMPLATE (14 Nov 2026, rules 2 · 5 · 7 · 13 · 14): no card — the section's grey capitals, then one
   // plain row per quote: the whole row opens it (terracotta ›), the money bold on the right, the status a soft chip
@@ -117,7 +120,7 @@ export async function VendorProposalsCard({
                   <span className="text-[15px] font-bold tabular-nums">{formatCentavos(p.total_centavos)}</span>
                 ) : null}
                 <Badge tone={PROPOSAL_BADGE_TONE[p.status]}>
-                  {p.status === 'sent' ? 'Awaiting your reply' : PROPOSAL_STATUS_LABEL[p.status]}
+                  {p.status === 'sent' ? 'Awaiting your reply' : proposalStatusWord(p.status, cancelledIds.has(p.proposal_id))}
                 </Badge>
               </span>
               <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-sn-accent" strokeWidth={1.75} />

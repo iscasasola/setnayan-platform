@@ -33,6 +33,7 @@ import { getTaxonomy } from '@/lib/taxonomy-db';
 import { hasClaimAsk } from '@/lib/move-supplier-category.server';
 import { ABSENT_IS_FINE_HEADER } from '@/lib/supabase/db-error-log';
 import { createAdminClient, createMoneyWriterClient } from '@/lib/supabase/admin';
+import { retireQuoteOfCancelledBooking } from '@/lib/cancelled-quote.server';
 import { postThreadSystemLine } from '@/lib/chat-system-line.server';
 import { coupleMoneyNotYet } from '@/lib/couple-booked-and-settled.server';
 import { openTheCoordinatorsSeatForBooking } from '@/lib/coordinator-grant';
@@ -598,6 +599,12 @@ export async function deleteVendor(formData: FormData) {
     .eq('vendor_id', vendorId)
     .eq('event_id', eventId);
   if (error) throw new Error(error.message);
+
+  // The quote they had accepted goes with it: its price must not come back as a booking (owner, 25 Dec 2026).
+  await retireQuoteOfCancelledBooking(createAdminClient(), {
+    eventId,
+    vendorProfileId: (removing as { marketplace_vendor_id?: string | null } | null)?.marketplace_vendor_id ?? null,
+  });
 
   // 🔴 THE ROW JUST DELETED MAY HAVE CARRIED A BOOKING REQUEST THE SUPPLIER WAS
   // ASKED TO ANSWER. Deleting it takes the request away exactly as Withdraw
@@ -3276,6 +3283,14 @@ export async function revertVendorToConsidering(
     return { status: 'error', message: revertErr.message };
   }
 
+  // A booking the shop had AGREED to is now cancelled: its accepted quote is retired with it (owner, 25 Dec 2026).
+  if (current.lock_request_state === 'agreed') {
+    await retireQuoteOfCancelledBooking(createAdminClient(), {
+      eventId,
+      vendorProfileId: (current as { marketplace_vendor_id?: string | null }).marketplace_vendor_id ?? null,
+    });
+  }
+
   // ── UN-ARCHIVE the picks THIS lock displaced ─────────────────────────────
   // finalizeVendor archives every other considering/shortlisted pick in the
   // won category. Until 2026-07-26 nothing reversed that, so undoing a lock
@@ -4675,6 +4690,9 @@ export async function cancelBookingAsHost(
   // 'downpaid_use_dispute_flow' far above, and a dispute must never quietly
   // erase a wedding date. Same shared conditions as the other two exits.
   await releaseForcedDate(supabase, { eventId: eventIdRaw, vendorId: vendorIdRaw });
+
+  // The accepted quote is retired with the booking, so it reads "Cancelled" and its price books nothing (owner, 25 Dec 2026).
+  await retireQuoteOfCancelledBooking(createAdminClient(), { eventId: eventIdRaw, vendorProfileId: ev.marketplace_vendor_id });
 
   // 💬 THE CHAT SAYS IT TOO (walk, 24 Dec 2026). The shop's chat went on ending with "Booked · The booking is
   // confirmed." after the couple had cancelled. The shared line, never blocking the cancel.

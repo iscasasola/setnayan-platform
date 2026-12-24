@@ -63,6 +63,8 @@ import { AccordionLockButton } from '@/app/dashboard/[eventId]/vendors/_componen
 import { LockAnswerForms } from './lock-answer-forms';
 import { QuoteCardLines } from './quote-card-lines';
 import type { FeeDisclosure } from '@/lib/booking-fee-disclosure';
+import { ContactShortlistVendorButton } from '@/app/dashboard/[eventId]/vendors/_components/contact-shortlist-vendor-button';
+import { ASK_AGAIN_MESSAGE, ASK_THIS_SHOP_AGAIN, ASKED_AGAIN_LINE, mayAskAgain, quoteWasCancelled } from '@/lib/cancelled-quote';
 import { DepositReservation } from '@/app/dashboard/[eventId]/vendors/[vendorId]/workspace/_components/deposit-reservation';
 import { moneyStepLine, type MoneyStep } from '@/lib/accepted-quote-terms';
 import { PaymentHistoryList } from '@/app/_components/payment-history-list';
@@ -2395,6 +2397,11 @@ export function ChatMessageStream({
               quote (supplier); accepted → no accept, a Lock pointer (couple);
               superseded or any earlier quote → history, view only.
             */
+            // Its booking was cancelled: "Cancelled" to both sides, and the couple may ask again (owner, 25 Dec 2026).
+            const quoteFacts = { status: card?.status ?? '', isLatest: isLatestProposal, handshake: lockHandshake };
+            const cancelled = quoteWasCancelled(quoteFacts);
+            const askAgain = viewerRole === 'couple' && mayAskAgain(quoteFacts);
+            const askedAgain = askAgain && messages.some((x) => x.body === ASK_AGAIN_MESSAGE && x.created_at > m.created_at);
             const quoteState = card
               ? quoteCardState({
                   status: card.status,
@@ -2402,6 +2409,7 @@ export function ChatMessageStream({
                   viewer: viewerRole,
                   handshake: lockHandshake?.state ?? null,
                   version: quoteVersion?.version ?? null,
+                  cancelled,
                 })
               : null;
             // The live card's "What changed since version N-1" — from `quoteChanges`, the one diff.
@@ -2413,7 +2421,7 @@ export function ChatMessageStream({
             */
             const replaced = card?.status === 'superseded';
             // 💬 Lane C · the hosts' side never edits a price — they ask, from the part (6076; a lazy chunk, live quote only).
-            const askOnLines = !replaced && viewerRole === 'couple' && isLatestProposal && !!card && ['sent', 'viewed', 'accepted'].includes(card.status);
+            const askOnLines = !replaced && viewerRole === 'couple' && isLatestProposal && !!card && ['sent', 'viewed', 'accepted'].includes(card.status) && !cancelled;
             return (
               <li
                 key={m.message_id}
@@ -2455,7 +2463,7 @@ export function ChatMessageStream({
                             Accepted · booked". When the note below already
                             opens with the status, the price line does not
                             repeat it. */}
-                        {replaced ? null : (
+                        {replaced || cancelled ? null : (
                           <>
                             {quoteState.note?.startsWith(statusLabelOf(card.status))
                               ? null
@@ -2481,7 +2489,7 @@ export function ChatMessageStream({
                           hosts' live quote the lines ARE the ask's door (ruling 6076 — an ask starts from the part it
                           changes): tap a line, or the payment plan, and "Ask for a change" opens attached to it. A
                           lazy chunk, so the lines are handed to it instead of drawn here twice. */}
-                      {replaced ? null : askOnLines ? (
+                      {replaced || cancelled ? null : askOnLines ? (
                         <AskChangeDoor
                           threadId={threadId}
                           supplierName={counterpartyLabel}
@@ -2493,11 +2501,26 @@ export function ChatMessageStream({
                       ) : (
                         <QuoteCardLines items={items} />
                       )}
-                      {quoteDiff && quoteVersion?.previous ? (
+                      {!cancelled && quoteDiff && quoteVersion?.previous ? (
                         <QuoteWhatChanged changes={quoteDiff} sinceVersion={quoteVersion.previous.version} />
                       ) : null}
-                      {replaced ? null : (
+                      {askedAgain ? (
+                        <p role="status" className="mt-1.5 text-sn-md text-[color:var(--m-slate-2)]">{ASKED_AGAIN_LINE}</p>
+                      ) : null}
+                      {replaced && !cancelled ? null : (
                       <div className="mt-2 flex flex-wrap items-center gap-2">
+                        {/* 🔁 The one ask (`contactVendorProfile`), from a cancelled booking's quote (owner, 25 Dec 2026). */}
+                        {askAgain && !askedAgain ? (
+                          <ContactShortlistVendorButton
+                            eventId={m.event_id}
+                            vendorProfileId={m.vendor_profile_id}
+                            askAgain={{ serviceIds: Array.isArray(card.serviceCardIds) ? card.serviceCardIds.map(String) : null }}
+                            label={ASK_THIS_SHOP_AGAIN}
+                            pendingLabel="Asking…"
+                            className={actionButtonClass('brand', { filled: true, extra: 'min-h-11' })}
+                            wrapperClassName=""
+                          />
+                        ) : null}
                         <Link
                           href={`/proposals/${card.publicId}`}
                           className={

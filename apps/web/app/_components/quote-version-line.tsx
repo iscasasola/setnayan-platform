@@ -3,6 +3,7 @@
 import { QuoteVersionsRow } from './quote-versions-sheet';
 import { QuoteVersionsCompareDoor } from './quote-versions-compare';
 import { orderQuoteVersions, versionDay, versionsNewestFirst, versionsOldestFirst, type QuoteVersionRow } from '@/lib/quote-versions';
+import { QUOTE_CANCELLED_WORD, quoteWasCancelled } from '@/lib/cancelled-quote';
 import { PROPOSAL_STATUS_LABEL, type ProposalStatus } from '@/lib/vendor-proposals';
 
 /**
@@ -35,7 +36,10 @@ export function QuoteVersionLine({
   );
   if (!latest) return null;
   const chain = versionsNewestFirst(versions, latest.proposalId);
-  const status = PROPOSAL_STATUS_LABEL[latest.status as ProposalStatus] ?? latest.status;
+  // The newest version, retired with nothing after it: its booking was cancelled (lib/cancelled-quote.ts).
+  const status = quoteWasCancelled({ status: latest.status, isLatest: true })
+    ? QUOTE_CANCELLED_WORD
+    : (PROPOSAL_STATUS_LABEL[latest.status as ProposalStatus] ?? latest.status);
   return (
     <div className="flex flex-wrap items-center gap-x-2 px-4 py-2 text-sm text-ink/70" data-quote-version-line="">
       <span>

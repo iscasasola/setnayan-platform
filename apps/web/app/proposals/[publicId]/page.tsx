@@ -20,6 +20,7 @@ import { SubmitButton } from '@/app/_components/submit-button';
 import {
   PROPOSAL_STATUS_LABEL,
   PROPOSAL_STATUS_TONE,
+  proposalStatusWord,
   formatCentavos,
   proposalPaperStatus,
   quoteStatusNow,
@@ -44,6 +45,9 @@ import { readThreadShopVerifiedNote } from '@/lib/not-yet-verified.server';
 import { isLockHandshakeEnabled } from '@/lib/lock-handshake-flag';
 import { AccordionLockButton } from '@/app/dashboard/[eventId]/vendors/_components/accordion-lock';
 import { proposalBackDoor } from '@/lib/proposal-back';
+import { fetchThreadLockHandshake } from '@/lib/thread-lock-handshake.server';
+import { ASK_THIS_SHOP_AGAIN, mayAskAgain, quoteWasCancelled } from '@/lib/cancelled-quote';
+import { ContactShortlistVendorButton } from '@/app/dashboard/[eventId]/vendors/_components/contact-shortlist-vendor-button';
 import { readBookedMoney, type BookedMoney } from '@/lib/booked-money-step.server';
 import { moneyStepLine, quoteNoteShown } from '@/lib/accepted-quote-terms';
 import { depositStepHref } from '@/lib/deposit-pay-step';
@@ -99,6 +103,7 @@ type ProposalRow = {
    * they accept — see the defect note on `quoteSetnayanGift`.
    */
   includes_setnayan_gift: boolean | null;
+  service_card_ids: unknown;
 };
 
 function fmtDate(iso: string | null): string | null {
@@ -365,7 +370,36 @@ export default async function ProposalDetailPage({ params, searchParams }: Props
     }
   }
 
-  const paperStatus = proposalPaperStatus(proposal.status);
+  /*
+    ITS BOOKING WAS CANCELLED (owner, 25 Dec 2026): the page says "Cancelled" to both sides, and the couple can ask the
+    shop again from here. A refused read leaves the page as it was — never a guessed "Cancelled".
+  */
+  let cancelled = false;
+  let askAgain = false;
+  if (proposal.event_id && !bookedMoney && (proposal.status === 'accepted' || proposal.status === 'superseded')) {
+    const reader = isVendorSide ? createAdminClient() : supabase;
+    const [handshake, newer] = await Promise.all([
+      fetchThreadLockHandshake(reader, { eventId: proposal.event_id, vendorProfileId: proposal.vendor_profile_id }),
+      reader
+        .from('vendor_proposals')
+        .select('proposal_id')
+        .eq('event_id', proposal.event_id)
+        .eq('vendor_profile_id', proposal.vendor_profile_id)
+        .neq('status', 'draft')
+        .gt('created_at', proposal.created_at)
+        .limit(1),
+    ]);
+    if (newer.error) {
+      logQueryError('proposals/[publicId]:newerQuote', newer.error, { eventId: proposal.event_id });
+    } else {
+      const facts = { status: proposal.status, isLatest: (newer.data ?? []).length === 0, handshake };
+      cancelled = quoteWasCancelled(facts);
+      askAgain = !isVendorSide && mayAskAgain(facts);
+    }
+    if (cancelled) lockTarget = null;
+  }
+
+  const paperStatus = proposalPaperStatus(proposal.status, cancelled);
 
   /*
     📍 WHERE, ON THE QUOTE (owner 2026-11-01: *"The can set it even on quotation"* — DECISION_LOG "MANY VENUES PER
@@ -395,9 +429,10 @@ export default async function ProposalDetailPage({ params, searchParams }: Props
         </Link>
         <div className="flex items-center gap-2">
           <span
-            className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${PROPOSAL_STATUS_TONE[proposal.status]}`}
+            className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${PROPOSAL_STATUS_TONE[cancelled ? 'superseded' : proposal.status]}`}
+            data-quote-cancelled={cancelled ? '' : undefined}
           >
-            {PROPOSAL_STATUS_LABEL[proposal.status]}
+            {proposalStatusWord(proposal.status, cancelled)}
           </span>
           <PrintButton label="Print" />
         </div>
@@ -737,7 +772,7 @@ export default async function ProposalDetailPage({ params, searchParams }: Props
         </div>
       ) : null}
 
-      {proposal.resolved_at ? (
+      {proposal.resolved_at && !cancelled ? (
         <p className="text-xs text-ink/50 print:hidden">
           {PROPOSAL_STATUS_LABEL[proposal.status]} on {fmtDate(proposal.resolved_at)}.
         </p>
@@ -763,6 +798,26 @@ export default async function ProposalDetailPage({ params, searchParams }: Props
             >
               Amount to pay <ArrowRight aria-hidden className="h-4 w-4" />
             </Link>
+          ) : null}
+        </section>
+      ) : cancelled ? (
+        <section className="rounded-xl bg-frame p-4 shadow-sn-frame print:hidden">
+          <p className="text-sm font-semibold">This booking was cancelled.</p>
+          <p className="mt-1 text-sm text-ink/80">
+            {isVendorSide
+              ? 'This price no longer stands. If the couple asks again, send a new quote.'
+              : `This price no longer stands. Ask ${businessName} for a new quote.`}
+          </p>
+          {askAgain && proposal.event_id ? (
+            <ContactShortlistVendorButton
+              eventId={proposal.event_id}
+              vendorProfileId={proposal.vendor_profile_id}
+              askAgain={{ serviceIds: Array.isArray(proposal.service_card_ids) ? proposal.service_card_ids.map(String) : null }}
+              label={ASK_THIS_SHOP_AGAIN}
+              pendingLabel="Asking…"
+              className={actionButtonClass('brand', { filled: true, extra: 'min-h-11' })}
+              wrapperClassName="mt-3"
+            />
           ) : null}
         </section>
       ) : lockTarget ? (

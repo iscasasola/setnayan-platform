@@ -27,6 +27,7 @@ const MONEY = new RegExp(`\\b(${BOOKING_MONEY_COLUMNS.join('|')})\\b`);
 
 /** Files whose event_vendors selects of an amount run on the SERVICE ROLE — each one checked by hand (#5936). */
 const SERVICE_ROLE_READS: Record<string, string> = {
+  'lib/cancelled-quote.server.ts': 'retireQuoteOfCancelledBooking(admin) — every caller passes createAdminClient()',
   'app/admin/disputes/actions.ts': 'admin console — createAdminClient',
   'app/admin/disputes/_components/deposit-disputes-section.tsx': 'admin console — createAdminClient',
   'app/dashboard/[eventId]/delete-actions.ts': 'createAdminClient after the host gate',

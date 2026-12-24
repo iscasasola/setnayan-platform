@@ -1,5 +1,6 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { isLockHandshakeEnabled } from '@/lib/lock-handshake-flag';
 import { lockRequestStateOf } from '@/lib/lock-request-state';
 import type { ThreadLockHandshake } from '@/lib/lock-freeze-copy';
@@ -53,7 +54,7 @@ export async function fetchThreadLockHandshake(
 
   const { data, error } = await client
     .from('event_vendors')
-    .select('vendor_id, status, lock_request_state, lock_request_expires_at, lock_requested_at, category, category_key')
+    .select('vendor_id, status, lock_request_state, lock_request_expires_at, lock_requested_at, lock_agreed_at, category, category_key')
     .eq('event_id', eventId)
     .eq('marketplace_vendor_id', vendorProfileId)
     // A covered cascade line carries no request of its own — only the anchor is
@@ -79,19 +80,36 @@ export async function fetchThreadLockHandshake(
         status: string | null;
         lock_request_state: string | null;
         lock_request_expires_at: string | null;
+        lock_agreed_at: string | null;
         category: string | null;
         category_key: string | null;
       }
     | undefined;
-  if (!row) return null;
+  if (!row) {
+    // Nobody on the list — or a helper whose part does not open Suppliers, for whom an empty read proves nothing. So the
+    // yes/no is asked once more past that gate, and only the yes/no leaves here. A pick set aside because another shop
+    // was booked (`archived_by_lock_of`) is not a cancel: it comes back by itself.
+    const { data: still, error: stillError } = await createAdminClient()
+      .from('event_vendors')
+      .select('vendor_id')
+      .eq('event_id', eventId)
+      .eq('marketplace_vendor_id', vendorProfileId)
+      .or('archived_at.is.null,archived_by_lock_of.not.is.null')
+      .limit(1);
+    if (stillError || (still ?? []).length > 0) return null;
+    return { state: 'none', expiresAt: null, eventVendorId: null, bookingGone: true };
+  }
 
   const categoryBooked = args.withCategoryBooked && row.vendor_id ? await readCategoryBooked(client, eventId, row) : null;
 
+  const state = lockRequestStateOf(
+    { status: row.status, lock_request_state: row.lock_request_state },
+    isLockHandshakeEnabled(),
+  );
   return {
-    state: lockRequestStateOf(
-      { status: row.status, lock_request_state: row.lock_request_state },
-      isLockHandshakeEnabled(),
-    ),
+    state,
+    // The shop had agreed and the couple undid it: a cancelled booking, though the shop is still on the list.
+    ...(state === 'cancelled' && row.lock_agreed_at ? { bookingGone: true } : {}),
     expiresAt: row.lock_request_expires_at ?? null,
     eventVendorId: row.vendor_id ?? null,
     ...(categoryBooked ? { categoryBooked } : {}),

@@ -189,6 +189,8 @@ export async function contactShortlistVendor(input: {
 export async function contactVendorProfile(input: {
   eventId: string;
   vendorProfileId: string;
+  /** 🔁 "Ask this shop again" on a cancelled booking's quote. `serviceIds` = that quote's own cards, tried first. */
+  askAgain?: { serviceIds?: readonly string[] | null };
 }): Promise<StartServiceInquiryResult> {
   await refuseLimitedHelper(input.eventId, 'vendors');
   const eventId = String(input.eventId ?? '').trim();
@@ -204,7 +206,7 @@ export async function contactVendorProfile(input: {
   if (!user) return { status: 'not_signed_in' };
 
   const admin = createAdminClient();
-  const resolved = await resolveActiveServiceForVendor(admin, vendorProfileId);
+  const resolved = await resolveActiveServiceForVendor(admin, vendorProfileId, input.askAgain?.serviceIds?.[0] ?? null);
   if (!resolved) {
     return {
       status: 'error',
@@ -218,6 +220,7 @@ export async function contactVendorProfile(input: {
     initialServiceId: resolved.vendorServiceId,
     initialCategoryKey: resolved.categoryKey,
     alsoServiceIds: [],
+    ...(input.askAgain ? { askAgain: true } : {}),
     inquirySource: 'search',
   });
 }

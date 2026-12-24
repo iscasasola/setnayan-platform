@@ -18,6 +18,7 @@ import { getCanonicalBuckets, servicesInTile } from '@/lib/vendor-counts';
 import { cardForTile, type ShopCard } from '@/lib/bench-save-card';
 import { getEventTypeVocab } from '@/lib/event-types-db';
 import { demoBookingRefusal, demoRefusalFromDbError } from '@/lib/demo-scope';
+import { retireQuoteOfCancelledBooking } from '@/lib/cancelled-quote.server';
 
 // Iteration 0041 — email capture for Coming-Soon event_type interest.
 // Mirrors the 0043 `notifyWhenWeddingTypeLaunches` pattern but indexed by
@@ -355,6 +356,9 @@ export async function saveVendorToPicks(formData: FormData): Promise<SaveVendorR
   if (iError || !inserted) {
     return { status: 'error', message: demoRefusalFromDbError(iError) ?? iError?.message ?? 'Insert failed' };
   }
+
+  // A shop coming back onto the event starts fresh: a quote accepted before its booking was cancelled books nothing.
+  await retireQuoteOfCancelledBooking(admin, { eventId: primaryEvent.event_id, vendorProfileId });
 
   // 5. Re-anchor "ground 0" — the reception venue every other vendor's
   // distance is measured from (CLAUDE.md 2026-06-02 directive 3 · the anchor

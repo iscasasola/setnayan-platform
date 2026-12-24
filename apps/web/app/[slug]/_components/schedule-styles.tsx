@@ -94,7 +94,7 @@ export function ScheduleOneChapter({ moments, currentIndex, upNextIndex }: BodyP
               <p className="mt-2 font-pahina text-4xl font-light leading-tight text-ink">{m.label}</p>
               {m.location ? (
                 <p className="mt-3 inline-flex items-center gap-1.5 text-sm text-ink/65">
-                  <MapPin aria-hidden className="h-3.5 w-3.5 text-gild" strokeWidth={1.5} />
+                  <MapPin aria-hidden className="h-3.5 w-3.5 shrink-0 text-gild" strokeWidth={1.5} />
                   {m.location}
                 </p>
               ) : null}
@@ -241,7 +241,7 @@ export function ScheduleClockFace({
           <p className="mt-1 font-pahina text-2xl font-light leading-snug text-ink">{open.label}</p>
           {open.location ? (
             <p className="mt-1 inline-flex items-center gap-1.5 text-sm text-ink/65">
-              <MapPin aria-hidden className="h-3.5 w-3.5 text-gild" strokeWidth={1.5} />
+              <MapPin aria-hidden className="h-3.5 w-3.5 shrink-0 text-gild" strokeWidth={1.5} />
               {open.location}
             </p>
           ) : null}

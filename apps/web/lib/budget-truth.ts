@@ -98,10 +98,13 @@ import {
   paymentDueState,
   type PaymentDueState,
 } from './setnayan-ai-triggers';
+import { OTHER_BUCKET, SETNAYAN_BUCKET, bucketLabel } from './budget-buckets';
 import { PLAN_GROUPS } from './wedding-plan-groups';
 import type { EventVendorRow, VendorCategory } from './vendors';
 import { formatCentavosPhp, formatPhp } from './php';
 import { logQueryError } from './supabase/error-detect';
+import { orderTotalShown } from './orders';
+import { getEffectiveVatRatePct } from './platform-settings';
 
 // ── Public shape ─────────────────────────────────────────────────────────────
 
@@ -544,23 +547,15 @@ const ORDER_PAID_STATUSES = new Set(['paid', 'fulfilled']);
  */
 const ORDER_ESTIMATE_STATUSES = new Set(['submitted']);
 
-export const OTHER_BUCKET = 'other';
-export const SETNAYAN_BUCKET = 'setnayan_services';
+// The bucket ids and their names live in `budget-buckets.ts`, which a browser component can read without this file's
+// server reads coming along.
+export { OTHER_BUCKET, SETNAYAN_BUCKET, bucketLabel };
 
-const BUCKET_LABEL: Record<string, string> = {
-  [OTHER_BUCKET]: 'Other',
-  [SETNAYAN_BUCKET]: 'Setnayan services',
-};
 const BUCKET_BY_CATEGORY = new Map<string, string>();
 for (const group of PLAN_GROUPS) {
-  BUCKET_LABEL[group.id] = group.label;
   for (const cat of group.categories) {
     if (!BUCKET_BY_CATEGORY.has(cat)) BUCKET_BY_CATEGORY.set(cat, group.id);
   }
-}
-
-export function bucketLabel(bucketId: string): string {
-  return BUCKET_LABEL[bucketId] ?? bucketId;
 }
 
 /** plan-group id → the vendor categories it lists (empty for the entry-point cards). */
@@ -1746,7 +1741,7 @@ export async function resolveEventMoney(
   supabase: SupabaseClient,
   eventId: string,
 ): Promise<EventMoney> {
-  const [eventRes, vendorsRes, lineItemsRes, paymentsRes, ordersRes, benchmarksRes, costsRes, moneyRes] =
+  const [eventRes, vendorsRes, lineItemsRes, paymentsRes, ordersRes, benchmarksRes, costsRes, moneyRes, vatRatePct] =
     await Promise.all([
       // SEC-2b: events_host, not events — estimated_budget_centavos is
       // SELECT-denied to `authenticated` on the base table by 20271008731642.
@@ -1794,6 +1789,8 @@ export async function resolveEventMoney(
         (money) => ({ money, error: null as unknown }),
         (error: unknown) => ({ money: null, error }),
       ),
+      // A Setnayan order counts at what the couple pays, VAT included, as on Orders (owner, 25 Dec 2026).
+      getEffectiveVatRatePct(supabase),
     ]);
 
   // ── WHICH SOURCES ANSWERED (B0 · 2026-10-08) ─────────────────────────────
@@ -1929,7 +1926,8 @@ export async function resolveEventMoney(
     vendors: suppliersOk ? (vendorRows ?? noRows()) : noRows(),
     lineItems: suppliersOk ? (lineItemRows ?? noRows()) : noRows(),
     payments: suppliersOk ? (paymentRows ?? noRows()) : noRows(),
-    orders: orderRows ?? noRows(),
+    // Supplier amounts above are never touched: they are not Setnayan orders.
+    orders: (orderRows ?? noRows<OrderMoneyRow>()).map((o) => ({ ...o, confirmed_total_php: orderTotalShown(o, vatRatePct) })),
     costs: costRows ?? noRows(),
     pricing: suppliersOk ? pricing : (new Map() as VendorPricingLookup),
     packageLockedCentavos,

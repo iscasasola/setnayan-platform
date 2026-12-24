@@ -32,7 +32,7 @@ import { SwipeToDelete } from '@/app/_components/swipe-to-delete';
 import { deleteWithUndo } from '@/app/_components/undo/delete-with-undo';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { ContactShortlistVendorButton } from '@/app/dashboard/[eventId]/vendors/_components/contact-shortlist-vendor-button';
-import { OTHER_BUCKET } from '@/lib/budget-truth';
+import { OTHER_BUCKET } from '@/lib/budget-buckets';
 import { keepPesoTyping } from '@/lib/peso-as-you-type';
 import {
   dueDayWords,

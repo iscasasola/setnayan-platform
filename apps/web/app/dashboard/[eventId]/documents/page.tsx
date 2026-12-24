@@ -37,7 +37,9 @@ import {
   fetchOrdersForEvent,
   formatPhp,
   type OrderStatus,
+  orderTotalShown,
 } from '@/lib/orders';
+import { getEffectiveVatRatePct } from '@/lib/platform-settings';
 import { formatCount } from '@/lib/format-number';
 
 // Iteration 0053 P4 Unit 3: per-event-type page title. Wedding → byte-identical
@@ -97,7 +99,7 @@ export default async function EventDocumentsPage({ params }: Props) {
   // RLS scopes every read to the host's events; orders + receipts
   // additionally filter by event_id on the SELECT side.
   // A2-I5: every source keeps its failure. `null` = refused, so a refused read is said, never drawn as "no documents".
-  const [eventRes, paperworkRead, contractsRead, ordersRead] = await Promise.all([
+  const [eventRes, paperworkRead, contractsRead, ordersRead, vatRatePct] = await Promise.all([
     eventRowOnce(supabase, eventId, 'event_id, display_name, event_date, ceremony_type, event_type', () =>
       supabase
       .from('events')
@@ -107,6 +109,7 @@ export default async function EventDocumentsPage({ params }: Props) {
     readEventPaperwork(supabase, eventId).catch(() => null),
     readEventContracts(supabase, eventId).catch(() => null),
     fetchOrdersForEvent(supabase, eventId).catch(() => null),
+    getEffectiveVatRatePct(supabase),
   ]);
   const paperworkRows = paperworkRead ?? [];
   const contracts = contractsRead ?? [];
@@ -242,8 +245,8 @@ export default async function EventDocumentsPage({ params }: Props) {
             rows={contracts}
             vendorMap={vendorMap}
           />
-          <CreationsSection eventId={eventId} rows={creationOrders} />
-          <OrdersSection eventId={eventId} rows={otherPaidOrders} />
+          <CreationsSection eventId={eventId} rows={creationOrders} vatRatePct={vatRatePct} />
+          <OrdersSection eventId={eventId} rows={otherPaidOrders} vatRatePct={vatRatePct} />
           <ReceiptsSection
             eventId={eventId}
             receipts={receipts}
@@ -479,9 +482,12 @@ const CREATION_SKU_LABEL: Record<string, string> = {
 function CreationsSection({
   eventId,
   rows,
+  vatRatePct,
 }: {
   eventId: string;
   rows: Awaited<ReturnType<typeof fetchOrdersForEvent>>;
+  /** `getEffectiveVatRatePct` — the amounts match Orders, VAT included (owner, 25 Dec 2026). */
+  vatRatePct: number;
 }) {
   return (
     <section aria-labelledby="creations-section-heading" className="space-y-3">
@@ -522,9 +528,7 @@ function CreationsSection({
                       />
                     </div>
                     <p className="text-xs text-ink/70">
-                      {formatPhp(
-                        order.confirmed_total_php ?? order.requested_total_php,
-                      )}{' '}
+                      {formatPhp(orderTotalShown(order, vatRatePct) ?? 0)} incl. VAT{' '}
                       · {formatRelativeDate(order.created_at)} · Ref{' '}
                       {order.reference_code}
                     </p>
@@ -549,9 +553,12 @@ function CreationsSection({
 function OrdersSection({
   eventId,
   rows,
+  vatRatePct,
 }: {
   eventId: string;
   rows: Awaited<ReturnType<typeof fetchOrdersForEvent>>;
+  /** `getEffectiveVatRatePct` — the amounts match Orders, VAT included (owner, 25 Dec 2026). */
+  vatRatePct: number;
 }) {
   return (
     <section aria-labelledby="orders-section-heading" className="space-y-3">
@@ -588,9 +595,7 @@ function OrdersSection({
                     />
                   </div>
                   <p className="text-xs text-ink/70">
-                    {formatPhp(
-                      order.confirmed_total_php ?? order.requested_total_php,
-                    )}{' '}
+                    {formatPhp(orderTotalShown(order, vatRatePct) ?? 0)} incl. VAT{' '}
                     · {formatRelativeDate(order.created_at)} · Ref{' '}
                     {order.reference_code}
                   </p>

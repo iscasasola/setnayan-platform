@@ -56,7 +56,8 @@ import {
   DOCUMENT_META as PAPERWORK_DOCUMENT_META,
   type PaperworkRow,
 } from '@/lib/paperwork';
-import { COUPLE_ORDERS_HIDE_VENDOR_FILTER } from '@/lib/orders';
+import { COUPLE_ORDERS_HIDE_VENDOR_FILTER, orderTotalShown } from '@/lib/orders';
+import { getEffectiveVatRatePct } from '@/lib/platform-settings';
 import { fetchUpcomingItems, type UpcomingItem, type UpcomingItemSource } from '@/lib/upcoming-items';
 import {
   fetchScheduleBlocks,
@@ -352,6 +353,7 @@ export async function EventDashboard({
     checklistProgress,
     handoversRes,
     helperActivity,
+    vatRatePct,
   ] = await Promise.all([
     // Event row — lean select of exactly what this surface reads, with the
     // Overview's fallback-to-'*' pattern for migration drift.
@@ -733,6 +735,7 @@ export async function EventDashboard({
       if ((me as { member_type?: string } | null)?.member_type !== 'couple') return null;
       return fetchDelegateActivity(adminClient, eventId, 5);
     })(),
+    getEffectiveVatRatePct(supabase),
   ]);
 
   // The helpers feed shows when there is something to say: lines, or that we
@@ -1005,10 +1008,8 @@ export async function EventDashboard({
     status: string | null;
   }>;
   const paidOrdersTotalPhp = paidOrders.reduce<number>((acc, r) => {
-    const confirmed = r.confirmed_total_php !== null ? Number(r.confirmed_total_php) : null;
-    const requested = r.requested_total_php !== null ? Number(r.requested_total_php) : null;
-    const amount = confirmed ?? requested ?? 0;
-    return acc + (Number.isFinite(amount) ? amount : 0);
+    // VAT included, as on Orders and Budget (owner, 25 Dec 2026).
+    return acc + (orderTotalShown(r, vatRatePct) ?? 0);
   }, 0);
   const contractedVendorsTotalPhp = eventVendors.reduce<number>((acc, row) => {
     if (!CONFIRMED_VENDOR_SET.has(row.status ?? '')) return acc;
@@ -1266,7 +1267,7 @@ export async function EventDashboard({
   // iPhone app asks nobody to settle one and lists none of them (App Review
   // 3.1.1; `lib/the-app-names-no-paid-service.test.ts`).
   const payItems: DecisionItemView[] = (storeShell ? [] : pendingOrders).map((o) => {
-    const amount = o.requested_total_php !== null ? Number(o.requested_total_php) : 0;
+    const amount = orderTotalShown(o, vatRatePct) ?? 0;
     return {
       id: `pay:${o.order_id}`,
       label: serviceLabel(o.service_key),

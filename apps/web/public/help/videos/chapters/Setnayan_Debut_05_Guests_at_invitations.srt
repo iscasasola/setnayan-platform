@@ -1,0 +1,56 @@
+1
+00:00:02,700 --> 00:00:07,116
+Debut guide, part five: Guests at invitations.
+
+2
+00:00:08,816 --> 00:00:13,185
+Ngayon, ang guest list. Sa Guests tab, wala pang laman.
+
+3
+00:00:13,185 --> 00:00:19,222
+I-tap ang search sa ibaba, i-type ang pangalan, tapos Enter, at nadagdag na.
+
+4
+00:00:19,222 --> 00:00:24,464
+May Import a file din para sa listahang nasa Excel o Google Sheet.
+
+5
+00:00:26,164 --> 00:00:31,018
+Kapag may laman na, makikita ang coming, to invite, at no reply.
+
+6
+00:00:31,018 --> 00:00:39,436
+Sa Needs you, i-tap ang Send 8 invites para ipadala isa-isa, at Nudge para paalalahanan ang hindi pa sumasagot.
+
+7
+00:00:41,136 --> 00:00:44,836
+I-tap ang pangalan ng isang guest para sa card niya.
+
+8
+00:00:44,836 --> 00:00:51,027
+May Send invite doon, at ang Their ticket, ang QR pass niya na ipapakita niya sa pinto.
+
+9
+00:00:51,027 --> 00:00:59,352
+Sa Access naman ng card ginagawang Co-host ang isang guest, gaya ng magulang, kapag naka-sign in na siya sa Setnayan.
+
+10
+00:01:01,052 --> 00:01:04,299
+Sa gear ng Guests, ang settings ng RSVP.
+
+11
+00:01:04,299 --> 00:01:09,089
+Sa How guests get in, piliin kung sino ang makakapag-reply.
+
+12
+00:01:09,089 --> 00:01:12,823
+Itakda ang Reply by, ang huling araw ng sagot.
+
+13
+00:01:12,823 --> 00:01:15,908
+At kapag kumpleto na, Lock guest list.
+
+14
+00:01:17,608 --> 00:01:20,704
+Sa susunod na video: Suppliers.
+

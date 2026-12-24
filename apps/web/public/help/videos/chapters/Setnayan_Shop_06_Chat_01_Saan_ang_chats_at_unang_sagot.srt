@@ -1,0 +1,44 @@
+1
+00:00:02,700 --> 00:00:09,012
+Hi po! Shop guide six, part one: Saan ang chats at unang sagot.
+
+2
+00:00:10,712 --> 00:00:13,849
+Mula sa Today, i-tap ang Clients sa ibaba.
+
+3
+00:00:13,849 --> 00:00:18,704
+Pwede rin ang envelope sa taas ng screen, para sa lahat ng chats.
+
+4
+00:00:20,404 --> 00:00:23,092
+Sa Chats, isang row bawat event.
+
+5
+00:00:23,092 --> 00:00:26,956
+Nasa taas ang Unread, at sa ilalim ang Recent.
+
+6
+00:00:26,956 --> 00:00:29,140
+I-tap ang row para buksan.
+
+7
+00:00:30,840 --> 00:00:34,394
+Sa bagong inquiry, makikita muna ang Their ask.
+
+8
+00:00:34,394 --> 00:00:41,880
+I-tap ang Accept para mag-quote, Ask a question para makipag-chat muna, o Decline kung hindi pwede.
+
+9
+00:00:43,580 --> 00:00:49,900
+May mga handang sagot sa ibabaw ng message box, gaya ng Let me check and reply today.
+
+10
+00:00:49,900 --> 00:00:55,700
+Isang tap lang, send na. Mas mabilis sumagot, mas mataas ang tsansang ma-book.
+
+11
+00:00:57,400 --> 00:01:00,880
+Sa susunod na video: Mga feature ng chat.
+

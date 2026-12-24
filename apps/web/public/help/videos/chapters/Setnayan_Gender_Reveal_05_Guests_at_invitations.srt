@@ -1,0 +1,44 @@
+1
+00:00:02,700 --> 00:00:07,596
+Gender reveal guide, part five: Guests at invitations.
+
+2
+00:00:09,296 --> 00:00:18,186
+Ngayon, ang guest list. Sa Guests tab, i-tap ang search sa ibaba, i-type ang pangalan, tapos Enter, at nadagdag na.
+
+3
+00:00:18,186 --> 00:00:23,288
+May Import a file din para sa listahang nasa Excel o Google Sheet.
+
+4
+00:00:24,988 --> 00:00:30,100
+Kapag may laman na, makikita ang coming, to invite, at no reply.
+
+5
+00:00:30,100 --> 00:00:37,290
+Sa Needs you, i-tap ang Send 8 invites para ipadala isa-isa, kasama ang QR ng bawat guest.
+
+6
+00:00:37,290 --> 00:00:41,044
+Ang Nudge naman, paalala sa hindi pa sumasagot.
+
+7
+00:00:42,744 --> 00:00:45,991
+Sa gear ng Guests, ang settings ng RSVP.
+
+8
+00:00:45,991 --> 00:00:50,781
+Sa How guests get in, piliin kung sino ang makakapag-reply.
+
+9
+00:00:50,781 --> 00:00:54,515
+Itakda ang Reply by, ang huling araw ng sagot.
+
+10
+00:00:54,515 --> 00:00:57,600
+At kapag kumpleto na, Lock guest list.
+
+11
+00:00:59,300 --> 00:01:02,396
+Sa susunod na video: Suppliers.
+

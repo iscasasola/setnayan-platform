@@ -1,0 +1,48 @@
+1
+00:00:02,700 --> 00:00:05,988
+Wedding guide, part six: Event Hub.
+
+2
+00:00:07,688 --> 00:00:13,798
+Ang Hub ay ang Event Hub Maker, kung saan ninyo inaayos ang page ng guests ninyo.
+
+3
+00:00:13,798 --> 00:00:21,416
+I-tap ang Pages. May mata sa tabi ng bawat page: doon ninyo pipiliin kung ano ang makikita ng guests.
+
+4
+00:00:23,116 --> 00:00:32,692
+Sa What guests see, i-check kung ano ang makikita nila sa bawat yugto, gaya ng Invitation: ang Countdown, ang Love Story, at ang Map.
+
+5
+00:00:32,692 --> 00:00:35,716
+I-tap ang Keep, tapos Done sa taas ng Hub.
+
+6
+00:00:35,716 --> 00:00:40,612
+Makikita lang ng guests ang pagbabago kapag pinindot ninyo ang Done.
+
+7
+00:00:42,312 --> 00:00:48,303
+Ganito ang Event Hub sa phone ng guest: ang pangalan ninyo, ang petsa, at ang lugar.
+
+8
+00:00:48,303 --> 00:00:54,936
+Dito sila magre-reply gamit ang Confirm attendance, at mag-swipe up para sa detalye ng event.
+
+9
+00:00:56,636 --> 00:01:00,719
+Ito ang makikita ng guest: ang ticket niya na may QR.
+
+10
+00:01:00,719 --> 00:01:06,806
+Show this at the door: ii-scan ito pagdating, at isang beses lang ito gumagana.
+
+11
+00:01:06,806 --> 00:01:11,660
+Pwede rin nila itong i-save sa phone, gamit ang Save my ticket.
+
+12
+00:01:13,360 --> 00:01:17,512
+Sa susunod na video: Sa araw ng kasal at Memories.
+

@@ -1,0 +1,40 @@
+1
+00:00:02,700 --> 00:00:06,756
+Shop guide six, part three: Quote at booking.
+
+2
+00:00:08,456 --> 00:00:11,611
+Para sa quote, sa plus, piliin ang quote.
+
+3
+00:00:11,611 --> 00:00:18,152
+I-tap ang Pick service cards para kunin ang presyo mula sa cards ninyo, tapos i-send.
+
+4
+00:00:19,852 --> 00:00:25,579
+Kapag pumayag ang client at nag-request mag-book, i-tap ang Agree to this booking.
+
+5
+00:00:25,579 --> 00:00:28,372
+Doon pa lang hawak ninyo ang petsa nila.
+
+6
+00:00:30,072 --> 00:00:37,944
+Pag booked na, pwede kayong idagdag ng hosts o coordinator sa Day-of crew group chat, kasama ang ibang suppliers.
+
+7
+00:00:39,644 --> 00:00:42,947
+Tandaan po: ang chats ay nasa Clients.
+
+8
+00:00:42,947 --> 00:00:46,685
+Ang plus ay para sa quote, bayad, at files.
+
+9
+00:00:46,685 --> 00:00:52,248
+At sumagot agad, dahil mas mabilis sumagot, mas madalas ma-book.
+
+10
+00:00:52,248 --> 00:00:53,204
+Salamat po!
+

@@ -7,22 +7,23 @@ Step-by-step videos and PDFs for couples planning their wedding, for a shop that
 ```
 index.html     Help page that plays every video and links every PDF
 videos/
-  Setnayan_Debut_Guide.mp4          Debuts: sign-up › dashboard tour › settings and helpers › budget › debut program › guests › suppliers › Event Hub › check-in › Memories (9:25)
-  Setnayan_Birthday_Guide.mp4       Birthdays: sign-up › dashboard tour › One QR or a guest list › budget › party program › suppliers › Event Hub › check-in › Memories (8:40)
-  Setnayan_Gender_Reveal_Guide.mp4  Gender reveals: sign-up › tour › settings and co-host › budget › reveal plan and program › guests › suppliers › Event Hub › check-in › Memories (8:40)
-  Setnayan_Christening_Guide.mp4    Christenings (binyag): sign-up › tour › parish and program › budget › guests, ninong and ninang › suppliers › Event Hub › check-in › Memories (8:35)
-  Setnayan_Wake_Guide.mp4           Wakes (lamay): sign-up › tour › funeral home, papers, schedule › one link and QR › suppliers › Event Hub, gift of sympathy, Live › Memories (7:30, calm music)
-  Setnayan_Corporate_Guide.mp4      Company events: sign-up › tour › settings and team › program and budget › attendee import › registration › suppliers › Event Hub › QR check-in › Memories › receipts (8:12)
-  Setnayan_Couple_Guide.mp4         Couples: sign-up › dashboard tour › date, budget, co-host › guests and RSVP › suppliers and chats › Event Hub › check-in › Memories (8:15)
-  Setnayan_Shop_01_Getting_Started.mp4  For all suppliers: account › open shop › dashboard tour › details › documents › first client (5:50)
-  Setnayan_Shop_02_Service_Cards.mp4    Creating service cards (2:50)
-  Setnayan_Shop_03_QR_Codes.mp4         Using your QR codes (3:15)
-  Setnayan_Shop_04_Printing.mp4         Printing your materials (2:40)
-  Setnayan_Shop_05_Website.mp4          Setting up your website (2:55)
-  Setnayan_Shop_06_Chat.mp4             Chatting with customers and chat features (3:10)
-  Setnayan_Shop_07_Branches_and_Team.mp4 Adding branches and team members (3:20)
-  Setnayan_Supplier_Guide.mp4       New shop: sign-up › dashboard tour › scanner setup › event day › messaging › offline (6:00)
-  Setnayan_Coordinator_Guide.mp4    Coordinators: find your events › couple's event › check-in › seat finder › announce › chats (4:50)
+  chapters/   Every guide as short parts, 1–2 minutes each (1080×1920, cover on frame 1, .jpg cover, .srt captions):
+    Setnayan_Couple_NN_*.mp4  Setnayan Wedding Guide: Simula: account at event › Tour ng dashboard › Unang setup › Guests at invitations › Suppliers › Event Hub › Sa araw ng kasal at Memories (7 parts)
+    Setnayan_Debut_NN_*.mp4  Setnayan Debut Guide: Simula: account at event › Tour ng dashboard › Unang setup › Ang debut program › Guests at invitations › Suppliers › Event Hub › Sa araw ng debut at Memories (8 parts)
+    Setnayan_Birthday_NN_*.mp4  Setnayan Birthday Guide: Simula: account at event › Tour ng dashboard › Unang setup at ang link › Guest list, budget at program › Guest list at RSVP › Suppliers › Event Hub › Sa araw ng party at Memories (8 parts)
+    Setnayan_Gender_Reveal_NN_*.mp4  Setnayan Gender Reveal Guide: Simula: account at event › Tour ng dashboard › Unang setup › Plano at program › Guests at invitations › Suppliers › Event Hub › Sa araw ng reveal at Memories (8 parts)
+    Setnayan_Christening_NN_*.mp4  Setnayan Christening Guide: Simula: account at event › Tour ng dashboard › Unang setup › Plano at program › Guests, ninong at ninang › Suppliers › Event Hub › Sa araw ng binyag at Memories (8 parts)
+    Setnayan_Wake_NN_*.mp4  Setnayan Wake (Lamay) Guide: Simula: paggawa ng event › Tour ng dashboard › Ang unang aayusin › Para sa mga darating › Suppliers › Event Hub at Memories (6 parts)
+    Setnayan_Corporate_NN_*.mp4  Setnayan Corporate Event Guide: Simula: account at event › Tour ng dashboard › Unang setup › Mga dadalo › Suppliers › Event Hub › Sa araw ng event at receipts (7 parts)
+    Setnayan_Shop_01_Getting_Started_NN_*.mp4  Setnayan Shop Guide 1: Getting Started: Buksan ang shop › Tour ng dashboard › Details, bayad at documents › Service card, page at QR › Unang inquiry at booking (5 parts)
+    Setnayan_Shop_02_Service_Cards_NN_*.mp4  Setnayan Shop Guide 2: Service Cards: Gumawa ng service card › Tapusin at i-publish (2 parts)
+    Setnayan_Shop_03_QR_Codes_NN_*.mp4  Setnayan Shop Guide 3: QR Codes: Ang QR ng shop › Shortlist, check a date at print › QR para sa booking at crew (3 parts)
+    Setnayan_Shop_04_Printing_NN_*.mp4  Setnayan Shop Guide 4: Printing: Design at QR › I-save at i-print (2 parts)
+    Setnayan_Shop_05_Website_NN_*.mp4  Setnayan Shop Guide 5: Your Website: Ang page ninyo › Web address at pag-share (2 parts)
+    Setnayan_Shop_06_Chat_NN_*.mp4  Setnayan Shop Guide 6: Chat: Saan ang chats at unang sagot › Mga feature ng chat › Quote at booking (3 parts)
+    Setnayan_Shop_07_Branches_and_Team_NN_*.mp4  Setnayan Shop Guide 7: Branches and Team: Mag-invite ng team members › Magdagdag ng branch (2 parts)
+    Setnayan_Supplier_NN_*.mp4  Setnayan Supplier Scanner Guide: Simula at tour ng dashboard › Shop details at service card › Scanner setup sa Hub › Sa araw ng event: pag-scan › Messaging at walang signal (5 parts)
+    Setnayan_Coordinator_NN_*.mp4  Setnayan Coordinator Guide: Simula at tour ng dashboard › Buksan ang event ng client › Sa araw ng event › Messaging at walang signal (4 parts)
   Setnayan_Scanner_01_Once.mp4 … 05_Roaming.mp4   One video per scanner type, each starting from the dashboard (1:20–2:00)
   *.jpg   Cover for each video (also the video's first 2 seconds)
   *.srt   Subtitles (for YouTube, Facebook and similar; captions are also on screen)
@@ -61,7 +62,7 @@ The videos are 1080×1920 vertical (9:16), H.264/AAC, with a Taglish voice-over,
 ## How to deploy
 
 - **Help page:** upload the whole folder as is to any static host, or to `apps/web/public/help/` in the Setnayan app, where it will be served at `/help/`. All links are relative.
-- **Social or YouTube:** upload the MP4s, use the matching `.jpg` as the thumbnail, and add the `.srt` as Filipino subtitles.
+- **Social or YouTube:** upload the MP4s in `videos/chapters/` (one playlist per guide, parts in order), use the matching `.jpg` as the thumbnail, and add the `.srt` as Filipino subtitles. Vertical videos under 3 minutes show as YouTube Shorts.
 - **Print or Messenger:** share the PDFs.
 
 ## Notes

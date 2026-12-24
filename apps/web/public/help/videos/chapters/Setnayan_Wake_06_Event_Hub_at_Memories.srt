@@ -1,0 +1,76 @@
+1
+00:00:02,700 --> 00:00:06,948
+Gabay sa lamay, part six: Event Hub at Memories.
+
+2
+00:00:08,648 --> 00:00:16,167
+Ang Hub ay ang Event Hub Maker, kung saan inaayos ang page na bubuksan ng pamilya at mga kaibigan.
+
+3
+00:00:16,167 --> 00:00:23,072
+I-tap ang Pages. May mata sa tabi ng bawat page: doon pipiliin kung ano ang makikita nila.
+
+4
+00:00:24,772 --> 00:00:32,531
+Sa What guests see, i-check kung ano ang ipapakita, gaya ng program ng araw, at ng Map papunta sa lugar.
+
+5
+00:00:32,531 --> 00:00:35,664
+I-tap ang Keep, tapos Done sa taas ng Hub.
+
+6
+00:00:35,664 --> 00:00:39,916
+Makikita lang nila ang pagbabago kapag pinindot ang Done.
+
+7
+00:00:41,616 --> 00:00:44,385
+Para sa abuloy, nasa E-Gifts ito.
+
+8
+00:00:44,385 --> 00:00:50,008
+Ilagay ang GCash o bank details ng pamilya, at diretso ito sa inyo.
+
+9
+00:00:50,008 --> 00:00:53,616
+Sa page, A gift of sympathy ang tawag dito.
+
+10
+00:00:55,316 --> 00:00:58,444
+Sa parehong listahan, sa ibaba, may Live.
+
+11
+00:00:58,444 --> 00:01:03,709
+Para ito sa kapamilyang nasa malayo, para mapanood nila ang serbisyo.
+
+12
+00:01:03,709 --> 00:01:07,676
+May Camera din, para sa mga litrato ng mga darating.
+
+13
+00:01:09,376 --> 00:01:15,087
+Sa Memories tab, naiipon ang mga litrato at video, ayon sa araw na kinuha.
+
+14
+00:01:15,087 --> 00:01:19,024
+Pwede ring magdagdag ng sarili ninyong mga litrato.
+
+15
+00:01:19,024 --> 00:01:22,960
+Maiiwan ang lahat ng ito sa pamilya, bilang alaala.
+
+16
+00:01:24,660 --> 00:01:27,587
+Tandaan po: laging magsimula sa Today.
+
+17
+00:01:27,587 --> 00:01:33,133
+One QR para sa link, Suppliers para sa tulong, at Help kapag may tanong.
+
+18
+00:01:33,133 --> 00:01:40,836
+Hindi po ninyo kailangang gawin itong mag-isa: pwedeng magdagdag ng kapamilya sa People with access.
+
+19
+00:01:40,836 --> 00:01:44,148
+Muli po, ang aming taos-pusong pakikiramay.
+

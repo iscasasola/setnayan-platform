@@ -1,0 +1,76 @@
+1
+00:00:02,700 --> 00:00:06,900
+Supplier guide, part three: Scanner setup sa Hub.
+
+2
+00:00:08,600 --> 00:00:14,072
+Ngayon, ang scanner. I-tap ang Shop sa ibaba, tapos Toolkit.
+
+3
+00:00:15,772 --> 00:00:19,684
+Hanapin ang Scanner, at i-tap ito para buksan.
+
+4
+00:00:21,384 --> 00:00:24,689
+Sa tabi ng service, i-tap ang dropdown.
+
+5
+00:00:24,689 --> 00:00:30,112
+Once, isa bawat guest. Ordered to Received, para sa ginagawa pa.
+
+6
+00:00:30,112 --> 00:00:32,400
+Unlimited, pwedeng bumalik.
+
+7
+00:00:32,400 --> 00:00:35,366
+Group session, para sa photo booth.
+
+8
+00:00:35,366 --> 00:00:37,739
+Roaming, para sa naglilibot.
+
+9
+00:00:37,739 --> 00:00:43,416
+Wala nang idadagdag sa Hub: lalabas ito nang kusa sa araw ng event.
+
+10
+00:00:45,116 --> 00:00:47,223
+Wala sa bottom bar ang Hub.
+
+11
+00:00:47,223 --> 00:00:54,404
+Pumunta sa Clients, i-tap ang booked na client, i-tap ang tatlong tuldok sa taas, tapos Hub.
+
+12
+00:00:56,104 --> 00:01:01,776
+Sa Hub, nasa Tools for this event ang run of show, headcount, at iba pa.
+
+13
+00:01:01,776 --> 00:01:05,558
+Dito rin ang Post an update, gaya ng Setup done.
+
+14
+00:01:05,558 --> 00:01:10,048
+Bubukas ang live Hub alas-sais ng umaga sa araw ng event.
+
+15
+00:01:11,748 --> 00:01:18,180
+Sa Hub, piliin ang Crew. Ipa-scan sa staff ang Crew QR, tapos i-tap ang Allow.
+
+16
+00:01:18,180 --> 00:01:23,292
+Ang Helper ay scanner lang, ang Member ay may run of show din.
+
+17
+00:01:24,992 --> 00:01:31,377
+Bago pumunta sa venue, buksan ang Hub habang may signal, at i-tap ang Update now.
+
+18
+00:01:31,377 --> 00:01:35,240
+Gamitin ang Setnayan app, o i-Add to Home Screen.
+
+19
+00:01:36,940 --> 00:01:41,164
+Sa susunod na video: Sa araw ng event: pag-scan.
+

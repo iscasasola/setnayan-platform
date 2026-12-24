@@ -1,0 +1,56 @@
+1
+00:00:02,700 --> 00:00:06,924
+Wedding guide, part four: Guests at invitations.
+
+2
+00:00:08,624 --> 00:00:12,993
+Ngayon, ang guest list. Sa Guests tab, wala pang laman.
+
+3
+00:00:12,993 --> 00:00:19,030
+I-tap ang search sa ibaba, i-type ang pangalan, tapos Enter, at nadagdag na.
+
+4
+00:00:19,030 --> 00:00:24,272
+May Import a file din para sa listahang nasa Excel o Google Sheet.
+
+5
+00:00:25,972 --> 00:00:30,826
+Kapag may laman na, makikita ang coming, to invite, at no reply.
+
+6
+00:00:30,826 --> 00:00:39,244
+Sa Needs you, i-tap ang Send 8 invites para ipadala isa-isa, at Nudge para paalalahanan ang hindi pa sumasagot.
+
+7
+00:00:40,944 --> 00:00:44,082
+I-tap ang isang guest para sa card niya.
+
+8
+00:00:44,082 --> 00:00:50,750
+Ang Send invite ay magbubukas ng share ng phone ninyo, kasama ang message at QR niya.
+
+9
+00:00:50,750 --> 00:00:53,496
+Nasa Their ticket ang QR pass niya.
+
+10
+00:00:55,196 --> 00:00:58,443
+Sa gear ng Guests, ang settings ng RSVP.
+
+11
+00:00:58,443 --> 00:01:03,233
+Sa How guests get in, piliin kung sino ang makakapag-reply.
+
+12
+00:01:03,233 --> 00:01:06,967
+Itakda ang Reply by, ang huling araw ng sagot.
+
+13
+00:01:06,967 --> 00:01:10,052
+At kapag kumpleto na, Lock guest list.
+
+14
+00:01:11,752 --> 00:01:14,848
+Sa susunod na video: Suppliers.
+

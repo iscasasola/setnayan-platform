@@ -1,0 +1,92 @@
+1
+00:00:02,700 --> 00:00:06,245
+Hi po, at happy eighteenth sa debutante!
+
+2
+00:00:06,245 --> 00:00:10,500
+Debut guide, part one: Simula: account at event.
+
+3
+00:00:12,200 --> 00:00:14,438
+Mag-sign up sa setnayan.com.
+
+4
+00:00:14,438 --> 00:00:17,716
+Ang unang tanong: How should we call you?
+
+5
+00:00:17,716 --> 00:00:22,352
+I-type ang pangalan ninyo sa Display name, tapos Continue.
+
+6
+00:00:24,052 --> 00:00:27,437
+Step 2: What kind of event are you planning?
+
+7
+00:00:27,437 --> 00:00:31,283
+Ang pipiliin natin ay Debut, ang grand eighteenth.
+
+8
+00:00:31,283 --> 00:00:36,052
+Pero bago i-tap, tingnan muna ang Who is it for sa itaas nito.
+
+9
+00:00:37,752 --> 00:00:43,244
+I-tap ang Who is it for. Kung kayo mismo ang debutante, iwan sa You.
+
+10
+00:00:43,244 --> 00:00:49,382
+Kung magulang kayo at para sa anak ninyo ang debut, piliin ang Someone else.
+
+11
+00:00:49,382 --> 00:00:51,240
+Tapos, i-tap ang Debut.
+
+12
+00:00:52,940 --> 00:00:55,408
+Step 3: Who are we celebrating?
+
+13
+00:00:55,408 --> 00:00:59,469
+I-type ang first name ng debutante, tapos Continue.
+
+14
+00:00:59,469 --> 00:01:04,724
+Kung You ang pinili ninyo kanina, pangalan na ninyo ang nakalagay.
+
+15
+00:01:06,424 --> 00:01:10,085
+Step 4: When is it? I-tap ang araw sa calendar.
+
+16
+00:01:10,085 --> 00:01:19,432
+Kung wala pang tiyak na petsa, buksan ang Specific dates sa itaas ng calendar, at piliin ang Some months o Not sure yet.
+
+17
+00:01:21,132 --> 00:01:23,553
+Step 5: Where is it happening?
+
+18
+00:01:23,553 --> 00:01:28,555
+Piliin ang region, para maihanap kayo ng suppliers na malapit.
+
+19
+00:01:28,555 --> 00:01:33,396
+Tapos i-tap ang Create my event, at gawa na ang debut ninyo.
+
+20
+00:01:35,096 --> 00:01:38,614
+Pagkagawa ng event, sasalubong ang Welcome.
+
+21
+00:01:38,614 --> 00:01:43,851
+Itinuturo nito ang Needs you today, ang listahan ng mga gagawin.
+
+22
+00:01:43,851 --> 00:01:45,896
+I-tap ang Finish, o Skip.
+
+23
+00:01:47,596 --> 00:01:50,836
+Sa susunod na video: Tour ng dashboard.
+

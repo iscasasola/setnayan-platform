@@ -85,6 +85,8 @@ export type YourEventInput = {
     ceremonyTime?: string | null;
     /** ⏰ The live ceremony's time is TBA (and nothing is drafted) — the box says so and stays empty. */
     ceremonyTba?: boolean;
+    /** 🕒 The box's words for this event type — null = this type has no ceremony, so no box; absent = "Ceremony time". */
+    ceremonyLabel?: string | null;
   };
   venues: {
     resolved: readonly EventVenue[];
@@ -307,6 +309,7 @@ export function yourEventFactEditors({
         helpFirst={input.date.helpFirst}
         ceremonyTime={input.date.ceremonyTime ?? null}
         ceremonyTba={input.date.ceremonyTba === true}
+        ceremonyLabel={input.date.ceremonyLabel === undefined ? 'Ceremony time' : input.date.ceremonyLabel}
       />
     ),
     venues: venuesEditorFor(eventId, input),

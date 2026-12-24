@@ -1,5 +1,6 @@
 import { eventWordsFromProfile } from '@/app/[slug]/_lib/event-words';
 import { WEDDING_PROFILE } from '@/lib/event-type-profile';
+import { ceremonyTimeLabel } from '@/lib/ceremony-time-label';
 import { resolveRoleSet } from '@/lib/role-sets';
 import { hasTwoNamedPeople } from '@/lib/two-named-people';
 import { EventSettingsRows } from '@/app/dashboard/[eventId]/_components/event-settings-rows';
@@ -158,6 +159,8 @@ function labTypedYourEvent(typed: LabTypedEvent): YourEventInput {
       label: yourEventDateLabel(words),
       matrix: Promise.resolve(null),
       nudge: null,
+      // 🕒 The ceremony-time box as the loader decides it: a new event's Schedule is the type's seeded program.
+      ceremonyLabel: ceremonyTimeLabel(profile.eventType, false),
     },
     venues: {
       resolved: [],

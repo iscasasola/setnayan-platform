@@ -237,10 +237,21 @@ function pairLines(
   const after = identities(next);
   const beforeByKey = new Map(before.map((b) => [b.key, b.line]));
   const afterKeys = new Set(after.map((a) => a.key));
-  return [
-    ...after.map(({ key, line }) => ({ key, before: beforeByKey.get(key) ?? null, after: line })),
-    ...before.filter(({ key }) => !afterKeys.has(key)).map(({ key, line }) => ({ key, before: line, after: null })),
-  ];
+  /*
+    🔁 THE SAME LINE, KNOWN BY ITS CARD ON ONE SIDE ONLY (walk, 24 Dec 2026). A line typed again on an update carries no
+    card, so an unchanged "Rehearsal half-day package · ₱35,000" was told to the couple as one line added and one line
+    dropped. What no key matched is matched once more by name, only where one of the two has no card.
+  */
+  const lost = before.filter((b) => !afterKeys.has(b.key));
+  const bare = (key: string) => key.startsWith('name:');
+  const nameKey = (line: QuoteVersionLine) => lineLabel(line).toLowerCase().replace(/\s+/g, ' ');
+  const rows = after.map(({ key, line }) => {
+    const same = beforeByKey.get(key);
+    if (same) return { key, before: same, after: line };
+    const at = lost.findIndex((b) => nameKey(b.line) === nameKey(line) && (bare(b.key) || bare(key)));
+    return { key, before: at < 0 ? null : lost.splice(at, 1)[0]!.line, after: line };
+  });
+  return [...rows, ...lost.map(({ key, line }) => ({ key, before: line, after: null }))];
 }
 
 export function quoteChanges(prev: QuoteSide, next: QuoteSide): QuoteChanges {

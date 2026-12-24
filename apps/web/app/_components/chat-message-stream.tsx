@@ -562,6 +562,11 @@ export function ChatMessageStream({
   const [messages, setMessages] = useState<ChatMessageRow[]>(initialMessages);
   // The lab's stand-in for the removal options reads a message's own time from here (never during render).
   const messagesRef = useRef<ChatMessageRow[]>(initialMessages);
+  /* 🔁 THE SERVER DREW THIS PAGE AGAIN (couple walk, 24 Dec 2026). The quote, meeting and change cards are read here, once
+     per change of the messages: "Accept the update" landed, no message came with it, and the card still offered Accept;
+     pressed again it said "That didn’t go through" of a quote already accepted. A press that saved redraws the page, which
+     hands this a fresh array, so the cards are read again with it. */
+  const serverDraw = initialMessages;
   useEffect(() => {
     messagesRef.current = messages;
   }, [messages]);
@@ -1004,7 +1009,7 @@ export function ChatMessageStream({
     return () => {
       cancelled = true;
     };
-  }, [messages, supabase, moneyHidden]);
+  }, [messages, supabase, moneyHidden, serverDraw]);
 
   // Appointment cards (negotiation auto-reader Phase 1): a message with
   // appointment_id renders as a schedule request card. Fetch the appointment's
@@ -1072,7 +1077,7 @@ export function ChatMessageStream({
     return () => {
       cancelled = true;
     };
-  }, [messages, supabase, negotiationOn]);
+  }, [messages, supabase, negotiationOn, serverDraw]);
 
 
   // Amendment cards (negotiation Phase 3): a message with amendment_id renders a
@@ -1173,7 +1178,7 @@ export function ChatMessageStream({
     return () => {
       cancelled = true;
     };
-  }, [messages, supabase, negotiationOn, moneyHidden]);
+  }, [messages, supabase, negotiationOn, moneyHidden, serverDraw]);
 
   // ---------------------------------------------------------------------------
   // All · Decisions · Files

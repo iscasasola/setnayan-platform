@@ -1,3 +1,5 @@
+import { Suspense } from 'react';
+import { Arriving } from '@/components/page-enter';
 import { getUserRow } from '@/lib/user-row';
 import Link from 'next/link';
 import { bookedEventIdsOf } from '@/lib/new-inquiry';
@@ -671,12 +673,17 @@ export default async function VendorDashboardLayout({
                 Today, whose top sits under the photo (badge-earned-line.tsx). */}
             <VendorNoticeTop />
             <BasicSetupHold hold={setupHold}>{children}</BasicSetupHold>
-            {rise}
+            {/* ⚠ Never bare in this <div>: a late child here has React begin the <div> again (see `Arriving`). */}
+            <Arriving>{rise}</Arriving>
             {/* 🚪 A press on a link to a page that opens on top opens it over this screen (`lib/supplier-panels.ts`). */}
             <SupplierPanelDoors />
             {/* Live vendor deal — an OFFER, registered for the END of the page (one notice system). Self-gates to null when
                 PROMO_FREE_WINDOWS_ENABLED is off or nothing is granting THIS vendor right now. */}
-            <PromoFreeWindowBannerVendor facts={tierProbe.dealFacts} />
+            {/* ⚠ ITS OWN BOUNDARY. This one reads the database, so on a slow read it is a late child of this <div>
+                too, and the page need not wait for an offer. */}
+            <Suspense fallback={null}>
+              <PromoFreeWindowBannerVendor facts={tierProbe.dealFacts} />
+            </Suspense>
             <NoticeSlot place="end" className="mt-6 px-4" />
           </div>
         </main>

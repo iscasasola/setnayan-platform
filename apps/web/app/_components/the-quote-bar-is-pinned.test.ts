@@ -77,3 +77,10 @@ test('5 · every control in the portaled bar names the form', () => {
   assert.match(maker, /<NotThroughForm\s+ref=\{formRef\}\s+id=\{formId\}/, 'the form lost the id its portaled controls name');
   assert.match(maker, /<QuotePinnedBar formRef=\{formRef\}>/);
 });
+
+test('the shop\'s "Ask for payment" button steps down while the quote\'s bar is the foot of the screen (walk, 24 Dec 2026: it covered Send quote)', () => {
+  assert.match(bar, /data-on-the-edge=\{where\.standsOn === ON_THE_EDGE \? '' : undefined\}/);
+  const css = readFileSync(join(__dirname, '../vendor-dashboard/_components/supplier-thumb-row.module.css'), 'utf8');
+  assert.match(css, /html:has\(\[data-quote-pinned-bar\]\[data-on-the-edge\]\)\) \.lower\[data-supplier-thumb='client-payment'\] \{\s*transform: translateY\(140%\)/);
+  assert.match(readFileSync(join(__dirname, '../vendor-dashboard/clients/[eventId]/_pages/payment.tsx'), 'utf8'), /name="client-payment"/);
+});

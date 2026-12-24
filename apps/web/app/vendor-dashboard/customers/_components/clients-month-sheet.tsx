@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState, type ComponentProps } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, CalendarDays } from 'lucide-react';
 import { Sheet } from '@/app/_components/sheet';
@@ -8,6 +8,7 @@ import { ActionButton } from '@/components/action-button';
 import { dayLongWords } from '@/lib/vendor-dates';
 import { CLIENTS_FROM_PARAM, CLIENTS_MONTH_EVENT } from '../clients-show-sort';
 import { CustomersCalendar } from './customers-calendar';
+import { markLeaving } from '@/lib/use-back-closes';
 
 /**
  * 📅 THE MONTH, ONE TAP AWAY (five tabs, owner 1 Dec 2026 — drawing `supplier_five_tabs_2026-12-01` clients-month): the
@@ -41,10 +42,23 @@ export function ClientsMonthSheet({
     return () => window.removeEventListener(CLIENTS_MONTH_EVENT, on);
   }, []);
   const onPicked = useCallback((d: string | null) => setDay(d), []);
+  const part = useRef<HTMLDivElement>(null);
+  // On a phone the picked day is drawn under the whole month, below the fold: a tap on a day read as only a mark on it
+  // (walk, 24 Dec 2026). The sheet's own body scrolls just enough to show the day.
+  useEffect(() => {
+    if (!open || !day) return;
+    const id = requestAnimationFrame(() => {
+      const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      part.current?.querySelector('[data-dates-picked-col]')?.scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' });
+    });
+    return () => cancelAnimationFrame(id);
+  }, [open, day]);
   const showFrom = (d: string) => {
     const q = new URLSearchParams(keep);
     q.delete('page');
     q.set(CLIENTS_FROM_PARAM, d);
+    // The sheet's own step back would undo the push: the list never moved to the day (walk, 24 Dec 2026).
+    markLeaving();
     setOpen(false);
     router.push(`/vendor-dashboard/customers?${q.toString()}#customers`, { scroll: false });
   };
@@ -66,7 +80,8 @@ export function ClientsMonthSheet({
         <h2 id="clients-month-title" className="sr-only">
           The month
         </h2>
-        <div className="pb-4" data-clients-month-sheet="">
+        {/* The month is drawn for a page with 16 px at its sides (its week strip reaches out by as much). */}
+        <div ref={part} className="px-4 pb-4 sm:px-6 lg:px-8" data-clients-month-sheet="">
           {open ? <CustomersCalendar {...month} initialDay={null} oneScreen initialWholeMonth onPicked={onPicked} /> : null}
           {day ? (
             <div className="mt-3 flex justify-end">

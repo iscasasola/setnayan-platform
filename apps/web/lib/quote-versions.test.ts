@@ -298,3 +298,13 @@ test('side by side is drawn from versionsSideBySide only — the sheet never com
   assert.equal(count(sheet, /quoteChanges\(|\.lines\.filter\(|new Map\(/g), 0, 'the comparison sheet computes a diff of its own');
   assert.match(read('app/_components/quote-version-line.tsx'), /<QuoteVersionsCompareDoor versions=\{versionsOldestFirst\(versions, latest\.proposalId\)\} \/>/);
 });
+
+test('a line known by its card on one version and only by its name on the other is the same line (walk, 24 Dec 2026)', () => {
+  const card = { label: 'Rehearsal half-day package', amount_centavos: 3_500_000, card_id: 'c1' };
+  const typed = { label: 'Rehearsal half-day package', amount_centavos: 3_500_000 };
+  const side = (lines: object[]) => ({ lines: lines as never, plan: null, totalCentavos: 3_500_000 });
+  assert.deepEqual(quoteChanges(side([card]), side([typed])).lines, []);
+  assert.deepEqual(quoteChanges(side([typed]), side([card])).lines, []);
+  // Two different cards of one name stay two lines.
+  assert.equal(quoteChanges(side([card]), side([{ ...card, card_id: 'c2' }])).lines.length, 2);
+});

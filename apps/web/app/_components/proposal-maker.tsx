@@ -92,7 +92,7 @@ import { parseSavedQuoteDraft } from '@/lib/saved-quote';
 import type { QuoteBundleSeed } from '@/lib/quote-from-bundle';
 import type { QuoteDoors } from '@/lib/quote-doors';
 import type { ShopGiftQuoteBasis } from '@/lib/shop-gifts';
-import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
+import { NotThroughForm, NotThroughInBar } from '@/app/vendor-dashboard/_components/not-through-form';
 
 /**
  * Vendor Proposal Maker — the in-thread quote editor.
@@ -1567,6 +1567,7 @@ export function ProposalMaker({
       ref={formRef}
       id={formId}
       action={sendCustomProposalFromChat}
+      saidInBar
       onSubmit={keepQuoteOnSend}
       // data-flow — the Problems list counts open → edit → send → sent here
       // (lib/telemetry/flows.ts, "supplier_quote").
@@ -3056,6 +3057,7 @@ export function ProposalMaker({
           stuck to the chat tool panel's 55dvh scroll box and floated mid-page (live, 12 Nov 2026). Portaled, so each
           control names the form (`form={formId}`) — outside the form's DOM, an unnamed Send would post nothing. */}
       <QuotePinnedBar formRef={formRef}>
+        <NotThroughInBar />
         <div className="flex items-center gap-2">
           <span className="min-w-0 flex-1" data-quote-answer="">
             <span className="block text-[11px] text-ink/55">Total</span>

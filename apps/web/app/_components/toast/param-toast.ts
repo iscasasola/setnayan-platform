@@ -48,11 +48,13 @@ export const PAGE_SETTLE_MS = 3000;
 
 /**
  * ⏳ Walkthrough 4 (1 Dec 2026): wait while the page is still loading, up to `PAGE_SETTLE_MS` — the page that arrives
- * may print the error itself (a `role="alert"`), and then it gets no second, vaguer toast. A page that is not loading
- * is judged at once, as before.
+ * may print the error itself (a `role="alert"`), and then it gets no second, vaguer toast.
+ * A page with no loading screen gets a short while too (walk, 24 Dec 2026): Service cards said "Your plan shows 1
+ * service card live." and, over it, "Something went wrong — please try again."; its line had arrived after the address.
  */
+export const PAGE_ARRIVES_MS = 1200;
 export function waitForPage(pageLoading: boolean, waitedMs: number): boolean {
-  return pageLoading && waitedMs < PAGE_SETTLE_MS;
+  return waitedMs < (pageLoading ? PAGE_SETTLE_MS : PAGE_ARRIVES_MS);
 }
 
 /** `tool:scanner`, `graph:views` — a marker the page itself reads (rule 4): never this bridge's to toast or remove. */

@@ -39,7 +39,18 @@ export function PageEnter({ children, ...rest }: { children: ReactNode } & Recor
   }, []);
   return (
     <div ref={ref} className="sn-page-enter" data-enter={entrance} {...rest}>
-      {children}
+      <Arriving>{children}</Arriving>
     </div>
   );
+}
+
+/**
+ * ⚠ KEEP THIS STEP between the <div> and the page. The page is a late child on a first load; a late child DIRECTLY in an
+ * element makes React begin that element again, by then holding its own first child, so it takes the child for itself:
+ * error #418, and the whole screen is thrown away and drawn again (walk, 24 Dec 2026: 3 loads in 13 of a supplier
+ * page). A component in between is what is begun again, and it holds nothing. A layout that draws a slot directly in an
+ * element wraps it the same way (`app/vendor-dashboard/layout.tsx`).
+ */
+export function Arriving({ children }: { children: ReactNode }) {
+  return children;
 }

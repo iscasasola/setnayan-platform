@@ -129,6 +129,7 @@ export function QuotePinnedBar({
             <div
               ref={setBar}
               data-quote-pinned-bar=""
+              data-on-the-edge={where.standsOn === ON_THE_EDGE ? '' : undefined}
               // Page layer through the foundation's z scale (`z-sn-sticky`, under the thumb row and the nav — spec §10
               // #23 "page < thumb row < bottom nav < pop-ups"), never a raw z. Inside a full-screen layer the z counts
               // within that layer, over its page.

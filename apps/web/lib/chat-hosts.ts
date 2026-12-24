@@ -47,8 +47,9 @@ export function hostFirstName(h: Pick<ChatHost, 'firstName' | 'name'>): string {
 
 /** Two initials for the circle (initials, never a photo — a profile photo is consent-gated, B1 drift #8). */
 export function hostInitials(h: Pick<ChatHost, 'firstName' | 'name'>): string {
-  const words = (h.name ?? h.firstName ?? '').trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return '·';
+  // No name yet: the word beside the circle is "Host" (`hostFirstName`), so its letter is that word's, never a lone dot.
+  const words = (h.name ?? h.firstName ?? hostFirstName(h)).trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return 'H';
   const first = words[0]![0] ?? '';
   const last = words.length > 1 ? (words[words.length - 1]![0] ?? '') : '';
   return (first + last).toUpperCase();

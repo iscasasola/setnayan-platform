@@ -10,13 +10,14 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { PAGE_SETTLE_MS, waitForPage } from './param-toast';
+import { PAGE_ARRIVES_MS, PAGE_SETTLE_MS, waitForPage } from './param-toast';
 
-test('1 · wait only while the page is loading, and never past the cap', () => {
+test('1 · wait while the page is loading, a short while when it is not, and never past the cap', () => {
   assert.equal(waitForPage(true, 0), true);
   assert.equal(waitForPage(true, PAGE_SETTLE_MS - 1), true);
   assert.equal(waitForPage(true, PAGE_SETTLE_MS), false, 'a page that never settles still gets its toast');
-  assert.equal(waitForPage(false, 0), false, 'a page already drawn is judged at once');
+  assert.equal(waitForPage(false, 0), true, 'the page’s own line may arrive just after the address');
+  assert.equal(waitForPage(false, PAGE_ARRIVES_MS), false, 'a page that says nothing gets its toast');
 });
 
 test('2 · the bridge asks the rule before deciding an error, and re-decides after an interrupted wait', () => {

@@ -281,7 +281,12 @@ test('the plain-form wrapper is the shared catch and the shared line — said in
   assert.match(src, /const HELD_ROW = '\[data-today-ask\]\[hidden\], \[data-today-row-item\]\[hidden\]';/);
   assert.match(src, /const row = form\?\.closest<HTMLElement>\(HELD_ROW\);\s*if \(row\) row\.hidden = false;/);
   assert.match(read('app/vendor-dashboard/_components/undoable-answers.tsx'), /form\.closest\('\[data-today-ask\],\[data-today-row-item\]'\)[^;]*;\s*if \(row\) row\.hidden = true;/);
-  assert.match(src, /<form \{\.\.\.rest\} style=\{[^\n]*\} ref=\{setRef\} action=\{guarded\}>\s*\{children\}\s*<NotThroughLine said=\{lost \? NOT_THROUGH : null\}/);
+  assert.match(src, /<form \{\.\.\.rest\} style=\{[^\n]*\} ref=\{setRef\} action=\{guarded\}>\s*<LostContext\.Provider value=\{lost\}>\{children\}<\/LostContext\.Provider>\s*<NotThroughLine said=\{lost && !saidInBar \? NOT_THROUGH : null\}/);
+  // 📌 A form with its buttons in a pinned bar says the line in the bar, never behind it (shop walk, 24 Dec 2026: "Send
+  // quote" with no signal said nothing on a 390 px phone). A form that asks for that must draw it there.
+  const quote = read('app/_components/proposal-maker.tsx');
+  assert.match(quote, /action=\{sendCustomProposalFromChat\}\s*saidInBar/);
+  assert.match(quote, /<QuotePinnedBar formRef=\{formRef\}>\s*<NotThroughInBar \/>/);
   assert.match(src, /setLost\(false\);\s*return guardFormAction/, 'the next press clears the line');
   // …and in a form that is a row, the line wraps under the row instead of squeezing the button — on the form itself,
   // only while it holds the line (no bytes in the stylesheet every page parses).

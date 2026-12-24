@@ -200,14 +200,14 @@ test('2 · worked examples through the lock RPC — the first booking is billed'
   assert.equal(ub.amount_charged_centavos, 100_000 * 100, 'the unverified flat rate is not locked at ₱100,000');
 });
 
-test('3 · Setnayan-brought pays, self-brought (the event\'s first import) does not', async () => {
+test('3 · Setnayan-brought pays, self-brought does not', async () => {
   const shop = await newShop(true);
   const setnayan = await lock((await sourcedBooking(shop, 100_000)).eventVendorId);
   assert.equal(setnayan.status, 'pending');
   assert.equal(setnayan.amount_charged_centavos, 500_000);
 
   const own = await lock((await selfBroughtBooking(shop, 100_000)).eventVendorId);
-  assert.equal(own.attribution, 'import', `a self-brought first import was attributed ${own.attribution}`);
+  assert.equal(own.attribution, 'import', `a self-brought booking was attributed ${own.attribution}`);
   assert.equal(own.status, 'waived_import');
   assert.equal(own.amount_charged_centavos, 0);
   const n = await one<{ n: string | null }>(`SELECT platform_fee_number AS n FROM public.booking_fee_charges WHERE charge_id = $1`, [

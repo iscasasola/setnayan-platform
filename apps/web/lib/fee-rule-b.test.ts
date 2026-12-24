@@ -25,7 +25,7 @@ test('every rule-B case gives the answer the owner ruled', () => {
 
 // 🎟 Owner 2026-11-16 (DECISION_LOG d4899cd5 point 4) reversed "a row the supplier brought is never sourced": an
 // earlier Setnayan contact makes it a Setnayan booking. Whether an import with nothing earlier is FREE is decided in SQL
-// (one year / first import on the event — tests/db/imported-clients-free-one-year-or-first-import.db.test.ts).
+// (a verified shop brought them — tests/db/imported-clients-are-who-the-shop-brought.db.test.ts).
 test('a row the supplier brought is sourced when Setnayan showed the couple the shop first (save or view)', () => {
   for (const rowSource of ['vendor_invite', 'vendor_locked_qr', 'reuse_accept']) {
     const base: BookingAttributionFacts = {

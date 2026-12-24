@@ -405,8 +405,9 @@ test('the fee hub and the receipt read the SAME waiver list as the collector', (
   );
   // ⚖ 20 NOV: the one list is the waived statuses PLUS Setnayan's every-Nth booking fee (a ₱0 `paid` flagged
   // `free_by_platform_count`) — one filter, read by both the hub and the receipt.
+  // ⚖ 24 DEC: plus a fee an earlier carried-over fee paid in full: ₱0 cash, `carried_in_centavos` > 0.
   const reads = server.match(/\.or\(WAIVED_FILTER\)/g) ?? [];
   assert.equal(reads.length, 2, `expected both waived reads on the one list, found ${reads.length}`);
-  assert.match(server, /WAIVED_FILTER = `status\.in\.\(\$\{WAIVED_STATUSES\.join\(','\)\}\),free_by_platform_count\.eq\.true`/);
+  assert.match(server, /WAIVED_FILTER = `status\.in\.\(\$\{WAIVED_STATUSES\.join\(','\)\}\),free_by_platform_count\.eq\.true,and\(status\.eq\.paid,amount_charged_centavos\.eq\.0,carried_in_centavos\.gt\.0\)`/);
   assert.ok(server.includes('[...WAIVED_FEE_RECEIPT_STATUSES]'), 'the hub list is not the receipt list');
 });

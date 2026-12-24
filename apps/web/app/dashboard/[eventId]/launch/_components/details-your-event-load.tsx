@@ -18,6 +18,7 @@ import { nameStyleOfPrintDetails } from '@/lib/name-style';
 import { coord } from '@/lib/event-venues';
 import { readLiveCeremony } from '@/lib/ceremony-time.server';
 import { ceremonyTimeBox } from '@/lib/ceremony-time';
+import { ceremonyTimeLabel } from '@/lib/ceremony-time-label';
 
 /**
  * Everything Details › Your event reads, for the couple's own Maker (Details
@@ -192,6 +193,8 @@ export async function loadYourEvent({
       helpFirst,
       ceremonyTime,
       ceremonyTba,
+      /* 🕒 Only a type whose program has a ceremony (or a Schedule the host gave one) gets the box, in its own words. */
+      ceremonyLabel: ceremonyTimeLabel(row.event_type, Boolean(liveCeremony && (liveCeremony.time || liveCeremony.tba))),
     },
     venues: {
       resolved: venues,

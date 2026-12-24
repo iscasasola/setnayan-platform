@@ -25,7 +25,9 @@ export async function RevenueSummary() {
     // switched off when its value became Papic credits (owner 2026-11-05). Only a
     // `paid` order is ever lapsed, and nothing was sent back — so it stays revenue.
     admin.from('orders').select('requested_total_php, status, service_key').in('status', ['paid', 'fulfilled', 'lapsed']),
-    admin.from('booking_fee_charges').select('charge_id, amount_charged_centavos').eq('status', 'paid'),
+    admin.from('booking_fee_charges').select('charge_id, amount_charged_centavos')
+      // `carried_over` was paid in cash too (owner 2026-12-09, 6); the later fee it covers counts only its own cash.
+      .in('status', ['paid', 'carried_over']),
     admin.from('order_refunds').select('refund_amount_centavos'),
     admin.from('receipts').select('gross_total_php'),
   ]);

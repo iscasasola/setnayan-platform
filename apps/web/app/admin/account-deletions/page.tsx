@@ -19,6 +19,7 @@ import {
 } from './actions';
 
 import { requireAdmin } from '@/lib/admin/require-admin';
+import { KeptForm } from '@/app/admin/_components/kept-form';
 export const metadata = { title: 'Account deletions · Admin' };
 
 /**
@@ -258,7 +259,7 @@ export default async function AdminAccountDeletionsPage({ searchParams }: Props)
                   {/* Reject — account stays active. The note is required and
                       becomes the audit reason, so it lives inside the reject
                       form (approve doesn't need a note). */}
-                  <form action={rejectRequest} className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                  <KeptForm action={rejectRequest} className="flex flex-col gap-2 sm:flex-row sm:items-end">
                     <input type="hidden" name="request_id" value={req.request_id} />
                     <label className="flex-1 space-y-1">
                       <span className="block text-xs font-medium text-ink/70">
@@ -276,7 +277,7 @@ export default async function AdminAccountDeletionsPage({ searchParams }: Props)
                     >
                       Reject (keep account)
                     </SubmitButton>
-                  </form>
+                  </KeptForm>
                 </li>
               );
             })}

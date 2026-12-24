@@ -35,6 +35,7 @@ import {
 } from '@/lib/package-pricing-snapshot';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { ContactShortlistVendorButton } from '../../_components/contact-shortlist-vendor-button';
+import { SafeForm } from '@/app/dashboard/[eventId]/_components/safe-form';
 
 export const dynamic = 'force-dynamic';
 
@@ -503,7 +504,7 @@ export default async function PackageBookingPage({ params }: Props) {
         </div>
 
         {isLocked ? (
-          <form action={releasePackage}>
+          <SafeForm action={releasePackage}>
             <input type="hidden" name="event_id" value={eventId} />
             <input
               type="hidden"
@@ -511,7 +512,7 @@ export default async function PackageBookingPage({ params }: Props) {
               value={typedBooking.booking_id}
             />
             <SubmitButton pendingLabel="Releasing…" className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-danger-300/60 bg-cream px-4 py-2 text-sm font-medium text-danger-800 transition-colors hover:bg-danger-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger-500">Release this package</SubmitButton>
-          </form>
+          </SafeForm>
         ) : null}
       </section>
     </div>

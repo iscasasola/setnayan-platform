@@ -60,7 +60,10 @@ export function SeatPlanSteps({
   return (
     <div data-seat-plan-steps="" data-seat-step={stop} data-plan-mode="edit" className="flex shrink-0 flex-col gap-1.5 px-4 pb-2 pt-1">
       <div className="flex min-h-11 min-w-0 items-center gap-2">
-        <PillSelector label="Edit the plan" grow={false} value={grid?.on ? 'grid' : stop} options={choices} onPick={pick} data="data-seat-plan-step" />
+        {/* 360 px: the chip's held seat and Done leave 114 px here, and "Grid" stood outside its own track. */}
+        <div className="flex min-w-0 max-[380px]:[&_button]:px-1">
+          <PillSelector label="Edit the plan" grow={false} value={grid?.on ? 'grid' : stop} options={choices} onPick={pick} data="data-seat-plan-step" />
+        </div>
         <span className="ml-auto flex min-w-0 shrink-0 items-center gap-2">{trailing}</span>
       </div>
       {status}

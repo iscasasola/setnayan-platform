@@ -72,6 +72,9 @@ import { randomUUID } from 'node:crypto';
 import { computeVatFromBase } from '@/lib/receipts';
 import { formatCount } from '@/lib/format-number';
 import type { RemedyDesk, RemedyDeskRow } from '@/lib/admin/service-remedies.server';
+import { manilaDayLabel } from '@/lib/admin/manila-stamp';
+import { KeptForm } from '@/app/admin/_components/kept-form';
+import { AreaFence } from '@/app/admin/_components/area-fence';
 
 /** 💳 A payment Maya's API confirmed (owner 2026-11-21) — the Maya id is its reference. */
 const MAYA_TAG = 'Paid via Maya';
@@ -371,35 +374,37 @@ export function OrdersNeedingQuote({
               {o.reference_code ? <CopyButton value={o.reference_code} label="Copy ref" /> : null}
             </div>
             <Fold title="Confirm total" line="Moves it to awaiting payment" data="payments-quote-confirm">
-              <form action={confirmOrderTotal} className="space-y-2">
-                <input type="hidden" name="order_id" value={o.order_id} />
-                <label className="block space-y-1 text-[14px] text-ink">
-                  {vatApplies ? 'Confirmed pre-VAT total (PHP)' : 'Confirmed total (PHP)'}
-                  <input
-                    name="confirmed_total_php"
-                    type="number"
-                    min={0}
-                    step="0.01"
-                    defaultValue={String(o.requested_total_php)}
-                    required
-                    className="sn-input min-h-11 w-full tabular-nums"
-                  />
-                  <span className={`block ${TEMPLATE_SUBLINE}`}>
-                    {vatApplies ? `Buyer pays this plus ${vatRatePct}% VAT` : 'This is exactly what the buyer pays'}
-                  </span>
-                </label>
-                <label className="block space-y-1 text-[14px] text-ink">
-                  Note to couple
-                  <input
-                    name="admin_notes"
-                    placeholder="Inclusions, terms, payment instructions"
-                    className="sn-input min-h-11 w-full"
-                  />
-                </label>
-                <SubmitButton className="ab ab-brand ab-main w-full" pendingLabel="Confirming…">
-                  Confirm quote · move to awaiting payment
-                </SubmitButton>
-              </form>
+              <AreaFence area="payments" level="basic">
+                <form action={confirmOrderTotal} className="space-y-2">
+                  <input type="hidden" name="order_id" value={o.order_id} />
+                  <label className="block space-y-1 text-[14px] text-ink">
+                    {vatApplies ? 'Confirmed pre-VAT total (PHP)' : 'Confirmed total (PHP)'}
+                    <input
+                      name="confirmed_total_php"
+                      type="number"
+                      min={0}
+                      step="0.01"
+                      defaultValue={String(o.requested_total_php)}
+                      required
+                      className="sn-input min-h-11 w-full tabular-nums"
+                    />
+                    <span className={`block ${TEMPLATE_SUBLINE}`}>
+                      {vatApplies ? `Buyer pays this plus ${vatRatePct}% VAT` : 'This is exactly what the buyer pays'}
+                    </span>
+                  </label>
+                  <label className="block space-y-1 text-[14px] text-ink">
+                    Note to couple
+                    <input
+                      name="admin_notes"
+                      placeholder="Inclusions, terms, payment instructions"
+                      className="sn-input min-h-11 w-full"
+                    />
+                  </label>
+                  <SubmitButton className="ab ab-brand ab-main w-full" pendingLabel="Confirming…">
+                    Confirm quote · move to awaiting payment
+                  </SubmitButton>
+                </form>
+              </AreaFence>
             </Fold>
           </li>
         ))}
@@ -648,7 +653,9 @@ export function PaymentsList({
         </p>
       ) : null}
       <div className="mt-3">
-        <BatchApproveBar action={batchApprovePayments} totalCleanMatches={totalCleanMatches} />
+        <AreaFence area="payments" level="basic">
+          <BatchApproveBar action={batchApprovePayments} totalCleanMatches={totalCleanMatches} />
+        </AreaFence>
       </div>
       {STATUS_SECTIONS.map(({ status, label }, i) => {
         const rows = ordered.filter((d) => d.p.status === status);
@@ -745,7 +752,9 @@ export function PaymentRow({
             style={{ background: sameDay ? 'rgb(var(--color-danger))' : 'var(--m-orange)' }}
           />
         ) : null}
-        {decisive ? <BatchApproveCheckbox paymentId={p.payment_id} /> : null}
+        {decisive ? <AreaFence area="payments" level="basic" note="none">
+          <BatchApproveCheckbox paymentId={p.payment_id} />
+        </AreaFence> : null}
         <Link href={openHref} prefetch={false} className="sn-press min-w-0 flex-1">
           <b className="block truncate text-[15px] font-semibold leading-tight text-ink">
             {buyerLabel(p.user?.email, p.user_id)} · <span className={TEMPLATE_MONEY}>{formatPhp(p.amount_php)}</span>
@@ -770,18 +779,20 @@ export function PaymentRow({
             forced on because a clean match fully reconciles); if the amount ever
             fails to reconcile at write time the guard refuses to promote.
           */
-          <form action={approvePayment} className="flex-none">
-            <input type="hidden" name="payment_id" value={p.payment_id} />
-            <input type="hidden" name="q" value={query} />
-            <input type="hidden" name="promote_order" value="on" />
-            <SubmitButton
-              className="ab ab-ok ab-main"
-              pendingLabel="Approving…"
-              aria-label="One-click approve · clean match. Reference matches and the amount fully covers what’s owed — confirm the transfer in your inbox first."
-            >
-              Confirm
-            </SubmitButton>
-          </form>
+          <AreaFence area="payments" level="basic" note="side">
+            <form action={approvePayment} className="flex-none">
+              <input type="hidden" name="payment_id" value={p.payment_id} />
+              <input type="hidden" name="q" value={query} />
+              <input type="hidden" name="promote_order" value="on" />
+              <SubmitButton
+                className="ab ab-ok ab-main"
+                pendingLabel="Approving…"
+                aria-label="One-click approve · clean match. Reference matches and the amount fully covers what’s owed — confirm the transfer in your inbox first."
+              >
+                Confirm
+              </SubmitButton>
+            </form>
+          </AreaFence>
         ) : p.status === 'pending' ? (
           <Link href={openHref} prefetch={false} className="ab ab-neutral flex-none">
             Open
@@ -933,6 +944,11 @@ export function OpenedPayment({
         <div className="mt-3">
           <ProofImage url={screenshotUrlMap[p.payment_id] as string} alt="Payment screenshot" />
         </div>
+      ) : p.screenshot_url ? (
+        /* A picture we hold but could not open is said, never left out: the page read as if they sent none. */
+        <p role="alert" data-proof-unopened="" className="mt-3 text-sn-base text-ink">
+          Their picture couldn’t be opened. Reload the page, or ask them to resubmit.
+        </p>
       ) : null}
 
       <ReceiptReadCard
@@ -1013,7 +1029,7 @@ export function OpenedPayment({
       {p.status === 'resubmit_requested' && p.admin_resubmit_notice ? (
         <TemplateSection label="Resubmit notice sent to couple" data="payment-resubmit-notice">
           <p className="whitespace-pre-wrap text-[14px] text-ink">{p.admin_resubmit_notice}</p>
-          {p.reviewed_at ? <p className={TEMPLATE_SUBLINE}>Requested {p.reviewed_at.slice(0, 10)}</p> : null}
+          {p.reviewed_at ? <p className={TEMPLATE_SUBLINE}>Requested {manilaDayLabel(p.reviewed_at)}</p> : null}
         </TemplateSection>
       ) : null}
 
@@ -1021,7 +1037,7 @@ export function OpenedPayment({
         <TemplateSection label="Note" data="payment-note">
           <p className="text-[14px] text-ink">
             {p.admin_notes}
-            {p.reviewed_at ? <span className={TEMPLATE_SUBLINE}> · reviewed {p.reviewed_at.slice(0, 10)}</span> : null}
+            {p.reviewed_at ? <span className={TEMPLATE_SUBLINE}> · reviewed {manilaDayLabel(p.reviewed_at)}</span> : null}
           </p>
         </TemplateSection>
       ) : null}
@@ -1105,80 +1121,84 @@ export function PendingDecision({
           a single click on a payment the admin has reviewed. It still runs the
           SAME approvePayment → shortfall guard → provisioning path.
         */
-        <form action={approvePayment} className="space-y-1 py-2">
-          <input type="hidden" name="payment_id" value={p.payment_id} />
-          <input type="hidden" name="q" value={query} />
-          <input type="hidden" name="promote_order" value="on" />
-          <SubmitButton className="ab ab-ok ab-main w-full" pendingLabel="Approving…">
-            One-click approve · clean match
-          </SubmitButton>
-          <p className={TEMPLATE_SUBLINE}>
-            Reference matches and the amount fully covers what&rsquo;s owed. Confirm the transfer in your inbox first.
-          </p>
-        </form>
-      ) : (
-        <Fold title="Confirm" line="Approve · matched" data="payment-confirm" defaultOpen>
-          <ConfirmForm
-            action={approvePayment}
-            title="Approve this payment?"
-            confirmLabel="Approve · matched"
-            destructive={false}
-            message="This marks the payment matched (and, if checked, the order paid) — it issues the receipt, unlocks the couple's purchase, and releases the supplier payout. Approve only after you've confirmed the transfer in the bank/GCash inbox."
-            className="space-y-2"
-          >
+        <AreaFence area="payments" level="basic">
+          <form action={approvePayment} className="space-y-1 py-2">
             <input type="hidden" name="payment_id" value={p.payment_id} />
             <input type="hidden" name="q" value={query} />
-            <input
-              name="admin_notes"
-              placeholder="Optional note"
-              aria-label="Note (admin only)"
-              className="sn-input min-h-11 w-full"
-            />
-            <label className="flex min-h-11 items-center gap-2 text-[14px] text-ink">
-              <input type="checkbox" name="promote_order" defaultChecked className="h-5 w-5 cursor-pointer accent-terracotta" />
-              Also mark order as paid
-            </label>
-            {/*
-              THE ACKNOWLEDGEMENT ONLY RENDERS WHEN THERE IS SOMETHING TO
-              ACKNOWLEDGE (owner 2026-08-28). `dup` is derived with the SAME rule
-              approvePaymentCore consults, so the box appears exactly when the
-              guard would warn — and it names the other order. Unticked by
-              default, always. 🔑 It cannot unlock the same-order case.
-            */}
-            {dup?.kind === 'other_order' ? (
-              <label className="flex items-start gap-2 py-1 text-[14px]" style={{ color: 'rgb(var(--color-warn))' }}>
-                <input type="checkbox" name="acknowledge_duplicate" className="mt-0.5 h-5 w-5 cursor-pointer accent-terracotta" />
-                <span>
-                  This reference is already counted on order{' '}
-                  <span className="font-semibold">{dup.otherOrderPublicId ?? 'another order'}</span>
-                  {dup.otherAmountPhp != null ? <> ({formatPhp(dup.otherAmountPhp)} counted there)</> : null}. Tick only if
-                  one transfer really covers both — check the bank first.
-                </span>
-              </label>
-            ) : dup?.kind === 'same_order' ? (
-              <div className="py-1 text-[14px]" style={{ color: 'rgb(var(--color-warn))' }}>
-                {/* 📐 Admin clean port (19 Nov 2026): the fact stays on the row, the why behind its ⓘ — words unchanged. */}
-                <InfoTip label="This reference is already counted on THIS order." align="start">
-                  Approving it again would count one transfer twice, so the
-                  approval will be refused — there is no override for this case.
-                </InfoTip>
-              </div>
-            ) : dupFailed ? (
-              /* The collision check could not run — the approval guard will
-                 refuse with its own message, but the way out of that refusal
-                 needs the box to exist. Say why it shows. */
-              <label className="flex items-center gap-2 py-1 text-[14px] text-ink">
-                <input type="checkbox" name="acknowledge_duplicate" className="h-5 w-5 cursor-pointer accent-terracotta" />
-                One transfer really covers two orders — I checked the bank (we could not check past payments automatically
-                just now)
-              </label>
-            ) : p.reference_number ? (
-              <p className={TEMPLATE_SUBLINE}>Duplicate check: no confirmed payment carries this reference.</p>
-            ) : null}
+            <input type="hidden" name="promote_order" value="on" />
             <SubmitButton className="ab ab-ok ab-main w-full" pendingLabel="Approving…">
-              Approve · matched
+              One-click approve · clean match
             </SubmitButton>
-          </ConfirmForm>
+            <p className={TEMPLATE_SUBLINE}>
+              Reference matches and the amount fully covers what&rsquo;s owed. Confirm the transfer in your inbox first.
+            </p>
+          </form>
+        </AreaFence>
+      ) : (
+        <Fold title="Confirm" line="Approve · matched" data="payment-confirm" defaultOpen>
+          <AreaFence area="payments" level="basic">
+            <ConfirmForm
+              action={approvePayment}
+              title="Approve this payment?"
+              confirmLabel="Approve · matched"
+              destructive={false}
+              message="This marks the payment matched (and, if checked, the order paid) — it issues the receipt, unlocks the couple's purchase, and releases the supplier payout. Approve only after you've confirmed the transfer in the bank/GCash inbox."
+              className="space-y-2"
+            >
+              <input type="hidden" name="payment_id" value={p.payment_id} />
+              <input type="hidden" name="q" value={query} />
+              <input
+                name="admin_notes"
+                placeholder="Optional note"
+                aria-label="Note (admin only)"
+                className="sn-input min-h-11 w-full"
+              />
+              <label className="flex min-h-11 items-center gap-2 text-[14px] text-ink">
+                <input type="checkbox" name="promote_order" defaultChecked className="h-5 w-5 cursor-pointer accent-terracotta" />
+                Also mark order as paid
+              </label>
+              {/*
+                THE ACKNOWLEDGEMENT ONLY RENDERS WHEN THERE IS SOMETHING TO
+                ACKNOWLEDGE (owner 2026-08-28). `dup` is derived with the SAME rule
+                approvePaymentCore consults, so the box appears exactly when the
+                guard would warn — and it names the other order. Unticked by
+                default, always. 🔑 It cannot unlock the same-order case.
+              */}
+              {dup?.kind === 'other_order' ? (
+                <label className="flex items-start gap-2 py-1 text-[14px]" style={{ color: 'rgb(var(--color-warn))' }}>
+                  <input type="checkbox" name="acknowledge_duplicate" className="mt-0.5 h-5 w-5 cursor-pointer accent-terracotta" />
+                  <span>
+                    This reference is already counted on order{' '}
+                    <span className="font-semibold">{dup.otherOrderPublicId ?? 'another order'}</span>
+                    {dup.otherAmountPhp != null ? <> ({formatPhp(dup.otherAmountPhp)} counted there)</> : null}. Tick only if
+                    one transfer really covers both — check the bank first.
+                  </span>
+                </label>
+              ) : dup?.kind === 'same_order' ? (
+                <div className="py-1 text-[14px]" style={{ color: 'rgb(var(--color-warn))' }}>
+                  {/* 📐 Admin clean port (19 Nov 2026): the fact stays on the row, the why behind its ⓘ — words unchanged. */}
+                  <InfoTip label="This reference is already counted on THIS order." align="start">
+                    Approving it again would count one transfer twice, so the
+                    approval will be refused — there is no override for this case.
+                  </InfoTip>
+                </div>
+              ) : dupFailed ? (
+                /* The collision check could not run — the approval guard will
+                   refuse with its own message, but the way out of that refusal
+                   needs the box to exist. Say why it shows. */
+                <label className="flex items-center gap-2 py-1 text-[14px] text-ink">
+                  <input type="checkbox" name="acknowledge_duplicate" className="h-5 w-5 cursor-pointer accent-terracotta" />
+                  One transfer really covers two orders — I checked the bank (we could not check past payments automatically
+                  just now)
+                </label>
+              ) : p.reference_number ? (
+                <p className={TEMPLATE_SUBLINE}>Duplicate check: no confirmed payment carries this reference.</p>
+              ) : null}
+              <SubmitButton className="ab ab-ok ab-main w-full" pendingLabel="Approving…">
+                Approve · matched
+              </SubmitButton>
+            </ConfirmForm>
+          </AreaFence>
         </Fold>
       )}
       {/*
@@ -1188,42 +1208,46 @@ export function PendingDecision({
         and emailed verbatim to the couple.
       */}
       <Fold title="Ask to resubmit" line="Nothing is rejected · no access is lost" data="payment-resubmit">
-        <form action={requestPaymentResubmit} className="space-y-2">
-          <input type="hidden" name="payment_id" value={p.payment_id} />
-          <textarea
-            name="admin_resubmit_notice"
-            placeholder="What does the couple need to fix?"
-            aria-label="What does the couple need to fix?"
-            required
-            minLength={10}
-            maxLength={2000}
-            rows={2}
-            className="sn-input min-h-[72px] w-full py-2"
-          />
-          <SubmitButton className="ab ab-info ab-main w-full" pendingLabel="Requesting resubmit…">
-            Request resubmit
-          </SubmitButton>
-        </form>
+        <AreaFence area="payments" level="basic">
+          <KeptForm action={requestPaymentResubmit} className="space-y-2">
+            <input type="hidden" name="payment_id" value={p.payment_id} />
+            <textarea
+              name="admin_resubmit_notice"
+              placeholder="What does the couple need to fix?"
+              aria-label="What does the couple need to fix?"
+              required
+              minLength={10}
+              maxLength={2000}
+              rows={2}
+              className="sn-input min-h-[72px] w-full py-2"
+            />
+            <SubmitButton className="ab ab-info ab-main w-full" pendingLabel="Requesting resubmit…">
+              Request resubmit
+            </SubmitButton>
+          </KeptForm>
+        </AreaFence>
       </Fold>
       <Fold title="Reject" line="Cancels the linked order" data="payment-reject" danger>
-        <ConfirmForm
-          action={rejectPayment}
-          title="Reject this payment?"
-          confirmLabel="Reject"
-          message="This rejects the payment and CANCELS the linked order — the couple loses any access it unlocked and is notified with your reason. For a 'needs more proof' case use Request resubmit instead."
-          className="space-y-2"
-        >
-          <input type="hidden" name="payment_id" value={p.payment_id} />
-          <input
-            name="admin_notes"
-            placeholder="Why is this rejected?"
-            aria-label="Why is this rejected?"
-            className="sn-input min-h-11 w-full"
-          />
-          <SubmitButton className="ab ab-danger ab-main w-full" pendingLabel="Rejecting…">
-            Reject
-          </SubmitButton>
-        </ConfirmForm>
+        <AreaFence area="payments" level="basic">
+          <ConfirmForm
+            action={rejectPayment}
+            title="Reject this payment?"
+            confirmLabel="Reject"
+            message="This rejects the payment and CANCELS the linked order — the couple loses any access it unlocked and is notified with your reason. For a 'needs more proof' case use Request resubmit instead."
+            className="space-y-2"
+          >
+            <input type="hidden" name="payment_id" value={p.payment_id} />
+            <input
+              name="admin_notes"
+              placeholder="Why is this rejected?"
+              aria-label="Why is this rejected?"
+              className="sn-input min-h-11 w-full"
+            />
+            <SubmitButton className="ab ab-danger ab-main w-full" pendingLabel="Rejecting…">
+              Reject
+            </SubmitButton>
+          </ConfirmForm>
+        </AreaFence>
       </Fold>
     </TemplateSection>
   );
@@ -1293,7 +1317,7 @@ export function ServiceRemedyForms({
                 ? `Converted to ${formatCount(d.credits ?? 0)} Papic credits`
                 : `Moved from ${d.fromEventName ? `“${d.fromEventName}”` : 'an earlier event'} to ${d.toEventName ? `“${d.toEventName}”` : 'their next event'}`}
               <span className={`ml-1 ${TEMPLATE_SUBLINE}`}>
-                · {d.createdAt.slice(0, 10)}
+                · {manilaDayLabel(d.createdAt)}
               </span>
               <span className={`block ${TEMPLATE_SUBLINE}`}>{d.reason}</span>
             </li>
@@ -1303,50 +1327,54 @@ export function ServiceRemedyForms({
 
       {closed || row.converted || !row.credits ? null : (
         <Fold title="Convert to Papic credits" line="No money is sent back" data="payment-convert">
-          <ConfirmForm
-            action={refundOrder}
-            title={`Convert to ${formatCount(row.credits)} Papic credits?`}
-            confirmLabel="Convert · tell the couple"
-            message="Adds the credits to their event and switches this service off. Records who did it and why, and tells the couple in the app. No money is sent back. It can be done once per order."
-            className="mt-2 space-y-2"
-          >
-            <input type="hidden" name="intent" value="convert_to_papic_credits" />
-            <input type="hidden" name="order_id" value={orderId} />
-            {query ? <input type="hidden" name="q" value={query} /> : null}
-            <input type="hidden" name="expected_credits" value={String(row.credits ?? '')} />
-            <p className={hint}>
-              They paid {formatPhp(row.paidPhp)}.{' '}
-              {creditsLine}
-            </p>
-            {reasonBox('E.g. The live video could not start on the day — our encoder failed.')}
-            <SubmitButton className={button} pendingLabel="Converting…">
-              Convert · tell the couple
-            </SubmitButton>
-          </ConfirmForm>
+          <AreaFence area="refunds" level="escalated">
+            <ConfirmForm
+              action={refundOrder}
+              title={`Convert to ${formatCount(row.credits)} Papic credits?`}
+              confirmLabel="Convert · tell the couple"
+              message="Adds the credits to their event and switches this service off. Records who did it and why, and tells the couple in the app. No money is sent back. It can be done once per order."
+              className="mt-2 space-y-2"
+            >
+              <input type="hidden" name="intent" value="convert_to_papic_credits" />
+              <input type="hidden" name="order_id" value={orderId} />
+              {query ? <input type="hidden" name="q" value={query} /> : null}
+              <input type="hidden" name="expected_credits" value={String(row.credits ?? '')} />
+              <p className={hint}>
+                They paid {formatPhp(row.paidPhp)}.{' '}
+                {creditsLine}
+              </p>
+              {reasonBox('E.g. The live video could not start on the day — our encoder failed.')}
+              <SubmitButton className={button} pendingLabel="Converting…">
+                Convert · tell the couple
+              </SubmitButton>
+            </ConfirmForm>
+          </AreaFence>
         </Fold>
       )}
 
       {closed || row.converted ? null : row.nextEvent ? (
         <Fold title="Move to their next event" line="Only if they haven’t used it" data="payment-move">
-          <ConfirmForm
-            action={refundOrder}
-            title={`Move to “${row.nextEvent.name ?? 'their next event'}”?`}
-            confirmLabel="Move · tell the couple"
-            message={`Order ${orderPublicId} leaves this event and goes to their next one. Only if they haven’t used it. Records who did it and why, and tells the couple in the app.`}
-            className="mt-2 space-y-2"
-          >
-            <input type="hidden" name="intent" value="move_to_next_event" />
-            <input type="hidden" name="order_id" value={orderId} />
-            <input type="hidden" name="to_event_id" value={row.nextEvent.id} />
-            {query ? <input type="hidden" name="q" value={query} /> : null}
-            <p className={hint}>
-              Their next event: <span className="font-medium text-ink">{row.nextEvent.name ?? 'Untitled event'}</span>
-            </p>
-            {reasonBox('E.g. Their wedding was called off before they used it.')}
-            <SubmitButton className={button} pendingLabel="Moving…">
-              Move · tell the couple
-            </SubmitButton>
-          </ConfirmForm>
+          <AreaFence area="refunds" level="escalated">
+            <ConfirmForm
+              action={refundOrder}
+              title={`Move to “${row.nextEvent.name ?? 'their next event'}”?`}
+              confirmLabel="Move · tell the couple"
+              message={`Order ${orderPublicId} leaves this event and goes to their next one. Only if they haven’t used it. Records who did it and why, and tells the couple in the app.`}
+              className="mt-2 space-y-2"
+            >
+              <input type="hidden" name="intent" value="move_to_next_event" />
+              <input type="hidden" name="order_id" value={orderId} />
+              <input type="hidden" name="to_event_id" value={row.nextEvent.id} />
+              {query ? <input type="hidden" name="q" value={query} /> : null}
+              <p className={hint}>
+                Their next event: <span className="font-medium text-ink">{row.nextEvent.name ?? 'Untitled event'}</span>
+              </p>
+              {reasonBox('E.g. Their wedding was called off before they used it.')}
+              <SubmitButton className={button} pendingLabel="Moving…">
+                Move · tell the couple
+              </SubmitButton>
+            </ConfirmForm>
+          </AreaFence>
         </Fold>
       ) : (
         <p className={hint}>Unused? It waits for their next event — they haven’t created one yet.</p>
@@ -1385,54 +1413,56 @@ export function RefundForm({
 }) {
   return (
     <Fold title={`Record a refund for order ${orderPublicId}`} line="Money you already sent back by hand" data="payment-refund" danger>
-      <ConfirmForm
-        action={refundOrder}
-        title="Record this refund?"
-        confirmLabel="Record refund · notify couple"
-        message="This permanently marks the order refunded, revokes any access it granted, writes an audit row, and notifies the couple. Send the reverse transfer first — this can't be undone here."
-        className="mt-2 space-y-2"
-      >
-        <input type="hidden" name="order_id" value={orderId} />
-        <label className="block space-y-1">
-          <span className="block text-[14px] text-ink">Amount refunded (PHP)</span>
-          <input
-            name="refund_amount_php"
-            type="number"
-            min={0.01}
-            step="0.01"
-            defaultValue={String(defaultAmountPhp)}
-            required
-            className="sn-input min-h-11 w-full"
-          />
-          <span className={`block ${TEMPLATE_SUBLINE}`}>
-            Pre-filled with the order total — edit if you sent back a different amount.
-          </span>
-        </label>
-        <label className="block space-y-1">
-          <span className="block text-[14px] text-ink">Reason (at least 20 characters)</span>
-          <textarea
-            name="reason"
-            required
-            minLength={20}
-            maxLength={2000}
-            placeholder="E.g. Couple double-paid via GCash on June 4 — reversed transfer GCash ref 99887766 sent back to their original number."
-            rows={2}
-            className="sn-input min-h-[72px] w-full py-2"
-          />
-        </label>
-        <label className="block space-y-1">
-          <span className="block text-[14px] text-ink">Proof URL (optional)</span>
-          <input
-            name="proof_url"
-            type="url"
-            placeholder="Link to the reverse-transfer screenshot — you can add this later."
-            className="sn-input min-h-11 w-full"
-          />
-        </label>
-        <SubmitButton className="ab ab-danger ab-main w-full" pendingLabel="Recording refund…">
-          Record refund · notify couple
-        </SubmitButton>
-      </ConfirmForm>
+      <AreaFence area="refunds" level="escalated">
+        <ConfirmForm
+          action={refundOrder}
+          title="Record this refund?"
+          confirmLabel="Record refund · notify couple"
+          message="This permanently marks the order refunded, revokes any access it granted, writes an audit row, and notifies the couple. Send the reverse transfer first — this can't be undone here."
+          className="mt-2 space-y-2"
+        >
+          <input type="hidden" name="order_id" value={orderId} />
+          <label className="block space-y-1">
+            <span className="block text-[14px] text-ink">Amount refunded (PHP)</span>
+            <input
+              name="refund_amount_php"
+              type="number"
+              min={0.01}
+              step="0.01"
+              defaultValue={String(defaultAmountPhp)}
+              required
+              className="sn-input min-h-11 w-full"
+            />
+            <span className={`block ${TEMPLATE_SUBLINE}`}>
+              Pre-filled with the order total — edit if you sent back a different amount.
+            </span>
+          </label>
+          <label className="block space-y-1">
+            <span className="block text-[14px] text-ink">Reason (at least 20 characters)</span>
+            <textarea
+              name="reason"
+              required
+              minLength={20}
+              maxLength={2000}
+              placeholder="E.g. Couple double-paid via GCash on June 4 — reversed transfer GCash ref 99887766 sent back to their original number."
+              rows={2}
+              className="sn-input min-h-[72px] w-full py-2"
+            />
+          </label>
+          <label className="block space-y-1">
+            <span className="block text-[14px] text-ink">Proof URL (optional)</span>
+            <input
+              name="proof_url"
+              type="url"
+              placeholder="Link to the reverse-transfer screenshot — you can add this later."
+              className="sn-input min-h-11 w-full"
+            />
+          </label>
+          <SubmitButton className="ab ab-danger ab-main w-full" pendingLabel="Recording refund…">
+            Record refund · notify couple
+          </SubmitButton>
+        </ConfirmForm>
+      </AreaFence>
     </Fold>
   );
 }
@@ -1472,25 +1502,27 @@ export function MayaReversalForm({
         : `Maya already shows ${amount} handed back — record it here`;
   return (
     <Fold title={`${word} order ${orderPublicId} through Maya`} line={line} data="payment-maya-reversal" danger>
-      <ConfirmForm
-        action={refundOrder}
-        title={read.kind === 'already' ? 'Record Maya’s refund?' : `${word} ${amount} through Maya?`}
-        confirmLabel={read.kind === 'already' ? 'Record · notify couple' : `${word} · notify couple`}
-        message={
-          read.kind === 'already'
-            ? 'Maya already returned this payment. This marks the order refunded, revokes any access it granted, writes an audit row, and notifies the couple.'
-            : `Maya returns the whole ${amount}. Only when Maya says yes is the order marked refunded, its access revoked, an audit row written and the couple notified. This can't be undone.`
-        }
-        className="mt-2 space-y-2"
-      >
-        <input type="hidden" name="intent" value="maya_reverse" />
-        <input type="hidden" name="order_id" value={orderId} />
-        {/* The ONE Field template, posting `reason` (the server checks the 20 characters again). */}
-        <RemedyReasonRow placeholder="E.g. Couple paid twice through Maya on June 4 — returning the second payment." />
-        <SubmitButton className="ab ab-danger ab-main w-full" pendingLabel="Asking Maya…">
-          {word}
-        </SubmitButton>
-      </ConfirmForm>
+      <AreaFence area="refunds" level="escalated">
+        <ConfirmForm
+          action={refundOrder}
+          title={read.kind === 'already' ? 'Record Maya’s refund?' : `${word} ${amount} through Maya?`}
+          confirmLabel={read.kind === 'already' ? 'Record · notify couple' : `${word} · notify couple`}
+          message={
+            read.kind === 'already'
+              ? 'Maya already returned this payment. This marks the order refunded, revokes any access it granted, writes an audit row, and notifies the couple.'
+              : `Maya returns the whole ${amount}. Only when Maya says yes is the order marked refunded, its access revoked, an audit row written and the couple notified. This can't be undone.`
+          }
+          className="mt-2 space-y-2"
+        >
+          <input type="hidden" name="intent" value="maya_reverse" />
+          <input type="hidden" name="order_id" value={orderId} />
+          {/* The ONE Field template, posting `reason` (the server checks the 20 characters again). */}
+          <RemedyReasonRow placeholder="E.g. Couple paid twice through Maya on June 4 — returning the second payment." />
+          <SubmitButton className="ab ab-danger ab-main w-full" pendingLabel="Asking Maya…">
+            {word}
+          </SubmitButton>
+        </ConfirmForm>
+      </AreaFence>
     </Fold>
   );
 }
@@ -1851,46 +1883,48 @@ export function RecordPaymentCard({ record, query }: { record: RecordTarget; que
         Money arrived for <b className="text-ink">{label}</b>? Record it here and it&rsquo;s confirmed.
         {orderTotalLine}
       </p>
-      <form id="record-payment-form" action={approvePayment} className="mt-2 grid gap-3 sm:grid-cols-2">
-        <input type="hidden" name="intent" value="record" />
-        <input type="hidden" name="order_id" value={record.orderId} />
-        <input type="hidden" name="q" value={query} />
-        {/* One key per render: a double tap or a retry records ONE payment. */}
-        <input type="hidden" name="client_idempotency_key" value={randomUUID()} />
-        <label className={field}>
-          Amount received (₱)
-          <input name="amount_php" required inputMode="decimal" className="sn-input min-h-11 w-full tabular-nums" />
-        </label>
-        <div className={field}>
-          <span className="block">Paid into</span>
-          {/* The house dropdown — any set of choices is one PickMenu, never a raw select (T2). */}
-          <FormPick
-            name="channel"
-            form="record-payment-form"
-            label="Paid into"
-            placeholder="Pick our account"
-            dataAttr="record-payment-channel"
-            options={record.accounts.map((a) => ({ key: a.id, label: `${a.label}${a.enabled ? '' : ' (off)'}` }))}
-          />
-        </div>
-        <div className="sm:self-end">
-          {/* The app's one date row (T21) — it carries its own label — never a native date box. Money cannot arrive tomorrow. */}
-          <FormDate name="paid_at" label="Date received" today={manilaTodayISO()} max={manilaTodayISO()} data="record-payment-date" />
-        </div>
-        <label className={field}>
-          Bank reference
-          <input name="reference_number" maxLength={64} className="sn-input min-h-11 w-full tabular-nums" />
-        </label>
-        <label className={`${field} sm:col-span-2`}>
-          Note
-          <input name="admin_notes" maxLength={500} className="sn-input min-h-11 w-full" />
-        </label>
-        <div className="sm:col-span-2">
-          <SubmitButton className="ab ab-ok ab-main w-full" pendingLabel="Recording…">
-            Record and confirm
-          </SubmitButton>
-        </div>
-      </form>
+      <AreaFence area="payments" level="basic">
+        <form id="record-payment-form" action={approvePayment} className="mt-2 grid gap-3 sm:grid-cols-2">
+          <input type="hidden" name="intent" value="record" />
+          <input type="hidden" name="order_id" value={record.orderId} />
+          <input type="hidden" name="q" value={query} />
+          {/* One key per render: a double tap or a retry records ONE payment. */}
+          <input type="hidden" name="client_idempotency_key" value={randomUUID()} />
+          <label className={field}>
+            Amount received (₱)
+            <input name="amount_php" required inputMode="decimal" className="sn-input min-h-11 w-full tabular-nums" />
+          </label>
+          <div className={field}>
+            <span className="block">Paid into</span>
+            {/* The house dropdown — any set of choices is one PickMenu, never a raw select (T2). */}
+            <FormPick
+              name="channel"
+              form="record-payment-form"
+              label="Paid into"
+              placeholder="Pick our account"
+              dataAttr="record-payment-channel"
+              options={record.accounts.map((a) => ({ key: a.id, label: `${a.label}${a.enabled ? '' : ' (off)'}` }))}
+            />
+          </div>
+          <div className="sm:self-end">
+            {/* The app's one date row (T21) — it carries its own label — never a native date box. Money cannot arrive tomorrow. */}
+            <FormDate name="paid_at" label="Date received" today={manilaTodayISO()} max={manilaTodayISO()} data="record-payment-date" />
+          </div>
+          <label className={field}>
+            Bank reference
+            <input name="reference_number" maxLength={64} className="sn-input min-h-11 w-full tabular-nums" />
+          </label>
+          <label className={`${field} sm:col-span-2`}>
+            Note
+            <input name="admin_notes" maxLength={500} className="sn-input min-h-11 w-full" />
+          </label>
+          <div className="sm:col-span-2">
+            <SubmitButton className="ab ab-ok ab-main w-full" pendingLabel="Recording…">
+              Record and confirm
+            </SubmitButton>
+          </div>
+        </form>
+      </AreaFence>
     </TemplateSection>
   );
 }

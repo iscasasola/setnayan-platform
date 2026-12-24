@@ -313,7 +313,7 @@ function PaperworkSection({
       />
       {rows.length === 0 ? (
         <SectionEmpty
-          message="No paperwork rows yet. The paperwork page seeds your ceremony's required documents on first open."
+          message="No paperwork yet. Open Paperwork and we list the documents your ceremony needs."
           ctaLabel="Open paperwork"
           href={`/dashboard/${eventId}/paperwork`}
         />
@@ -493,7 +493,7 @@ function CreationsSection({
       />
       {rows.length === 0 ? (
         <SectionEmpty
-          message="No Setnayan creations yet. Design a monogram from the YOUR PLAN section on Today."
+          message="Nothing made on Setnayan yet. Start with your logo."
           ctaLabel="Browse add-ons"
           href={studioHubHref(eventId)}
         />
@@ -643,7 +643,7 @@ function ReceiptsSection({
       />
       {receipts.length === 0 ? (
         <SectionEmpty
-          message="No transaction receipts yet. These auto-issue when a Setnayan payment is matched. BIR Official Receipts are issued separately by the operations team."
+          message="No transaction receipts yet. Each one appears here once your Setnayan payment is confirmed. BIR Official Receipts are issued separately by the operations team."
           ctaLabel="Open orders"
           href={`/dashboard/${eventId}/orders`}
         />

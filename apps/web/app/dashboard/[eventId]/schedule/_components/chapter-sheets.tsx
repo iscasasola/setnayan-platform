@@ -199,7 +199,7 @@ export function NewChapterSheet({
               empty="Not set"
               maxLength={120}
               required
-              openAsk={typing}
+              openNow
               onKeep={(t) => {
                 setLabel(t.trim());
                 return { ok: true };
@@ -657,7 +657,7 @@ export function ChapterSheet({
                   value=""
                   empty="Type the venue"
                   maxLength={200}
-                  openAsk={1}
+                  openNow
                   onKeep={async (t) => {
                     const answer = await keep({ location: t.trim() }, { location: t.trim() || null });
                     if (answer.ok) setOther(false);

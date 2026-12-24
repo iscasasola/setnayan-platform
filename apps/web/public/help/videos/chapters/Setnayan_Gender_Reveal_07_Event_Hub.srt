@@ -1,0 +1,32 @@
+1
+00:00:02,700 --> 00:00:06,684
+Gender reveal guide, part seven: Event Hub.
+
+2
+00:00:08,384 --> 00:00:14,494
+Ang Hub ay ang Event Hub Maker, kung saan ninyo inaayos ang page ng guests ninyo.
+
+3
+00:00:14,494 --> 00:00:22,112
+I-tap ang Pages. May mata sa tabi ng bawat page: doon ninyo pipiliin kung ano ang makikita ng guests.
+
+4
+00:00:23,812 --> 00:00:35,131
+Sa What guests see, i-check kung ano ang makikita nila sa bawat yugto, gaya ng Invitation: ang Map at ang Dress code, halimbawa pink o blue ayon sa hula nila.
+
+5
+00:00:35,131 --> 00:00:38,140
+I-tap ang Keep, tapos Done sa taas ng Hub.
+
+6
+00:00:39,840 --> 00:00:48,696
+Bago i-share ang link, i-tap ang mata sa taas ng Hub, tapos Preview as a guest, para makita ang page gaya ng makikita nila.
+
+7
+00:00:48,696 --> 00:00:53,232
+Ang Open the live page naman, ang nakikita na ng guests ngayon.
+
+8
+00:00:54,932 --> 00:00:59,228
+Sa susunod na video: Sa araw ng reveal at Memories.
+

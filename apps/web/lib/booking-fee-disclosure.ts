@@ -50,7 +50,7 @@ import { monthDay } from '@/lib/format-date';
 import { feeEnforcementSentence } from '@/lib/event-access-stage';
 import { freeWindowEndsLabel } from './booking-fee-free-window';
 import { TOP_UP_WORDS, topUpStage } from './booking-fee-top-up';
-import { FEE_FREE_RULE, feeFreeRuleInApp } from '@/lib/booking-fee-who-words';
+import { FEE_FREE_RULE, FEE_FREE_RULE_IN_APP } from '@/lib/booking-fee-who-words';
 
 /* ═══════════════════════════════════════════════════════════════════════════
    1 · WHERE A SUPPLIER STANDS WITH THE FEE, ON ONE BOOKING
@@ -73,11 +73,7 @@ export type BookingFeeStanding =
   | { kind: 'silent' }
   /** 🎉 An admin waived the booking fee for every shop on this event (owner 13 Dec 2026, migration 20271386054196). */
   | { kind: 'event_waived' }
-  /**
-   * `newClientFreeMonths` — the new-client window's length (`platform_settings.booking_fee_new_client_free_months`),
-   * so the notice before Agree can name it in the supplier's own app. Absent = not read: the words name no months.
-   */
-  | { kind: 'not_sourced'; newClientFreeMonths?: number }
+  | { kind: 'not_sourced' }
   /**
    * Inside the free-5. ⚠ CARRIES THE SCHEDULE, like `billable` — owner,
    * 2026-09-20: *"still tell them that there should be a booking fee. but this
@@ -333,9 +329,8 @@ export function bookingFeeForecast(
           // every repeat, so the old line (every returning client is free) was untrue. Say who is free, by how they found you.
           // ⟲ 16 Nov (d4899cd5 · 9fe95ebe · answer 3): a free booking is now one of the three free cases, not "found
           // outside Setnayan" — say the rule, from the one place the words live.
-          // 📅 The supplier's own app: the new-client window is named with its length, read from settings
-          // (2026-11-16 "A NEW ACCOUNT IS FREE FOR ONE YEAR"; never on a public page — 2026-11-19 PROMOTION PAGES (4)).
-          'This booking is one of your free ones. ' + feeFreeRuleInApp(standing.newClientFreeMonths),
+          // ⟲ 9 Dec 2026: a client a verified shop brings is free every time — no months to name.
+          'This booking is one of your free ones. ' + FEE_FREE_RULE_IN_APP,
       };
 
     /*

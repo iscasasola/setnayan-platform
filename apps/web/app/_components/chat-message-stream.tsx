@@ -21,6 +21,7 @@
 // resubscribe we refetch the latest messages so any inserts that happened
 // while we were offline catch up without a page reload.
 
+import { shopInitials } from '@/lib/shop-initials';
 import { supplierThreadPageHref } from '@/lib/upcoming-schedule-door';
 import { BOOKINGS_CLOSED_COUPLE_MESSAGE, BOOKINGS_OPEN_SOON } from '@/lib/bookings-open';
 import Link from 'next/link';
@@ -175,6 +176,7 @@ import { answeredBookAsks, cakeDesignAt, formLineTitle, isCakeInvite, isGownDesi
 import { AskChangeDoor, CakeDesignCard, CakeInviteCard, DealSheet, GownDesignCard, GownInviteCard, GownLookCard, RingDesignCard, RingInviteCard, BagDesignCard, BagInviteCard, BouquetDesignCard, BouquetInviteCard, ShoeDesignCard, ShoeInviteCard, DroppedOfferCard, FormAnswerCard, InquiryCard, StreamLineCard, ToolShareCard } from './chat/cards/lazy-cards';
 import { approvedToolShares, toolShareFromLine } from '@/lib/chat-tool-share';
 import { StayForm } from '@/app/_components/stay-form';
+import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
 /** Display data for the in-thread proposal card, fetched by proposal_id. */
 type ProposalLineItem = {
@@ -2679,7 +2681,7 @@ export function ChatMessageStream({
                           bookedStep.kind === 'first_payment_sent' &&
                           supplierFirstPaymentRowId &&
                           supplierReplyActions?.confirmPayment ? (
-                            <form action={supplierReplyActions.confirmPayment}>
+                            <NotThroughForm action={supplierReplyActions.confirmPayment}>
                               <input type="hidden" name="payment_id" value={supplierFirstPaymentRowId} />
                               <input type="hidden" name="thread_id" value={threadId} />
                               <button
@@ -2688,7 +2690,7 @@ export function ChatMessageStream({
                               >
                                 Confirm it reached you
                               </button>
-                            </form>
+                            </NotThroughForm>
                           ) : null}
                           {/* WHAT THE COUPLE HAS ALREADY PAID — the supplier's
                               end. The couple's end rides inside the mounted
@@ -3032,7 +3034,7 @@ export function ChatMessageStream({
                       aria-hidden
                       className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[color:var(--m-paper-2)] text-[12px] font-semibold text-ink"
                     >
-                      {host ? hostInitials(host) : coHost ? initialsOf(senderNames[m.sender_user_id ?? ''] ?? 'Co host') : initialsOf(counterpartyLabel)}
+                      {host ? hostInitials(host) : coHost ? initialsOf(senderNames[m.sender_user_id ?? ''] ?? 'Co host') : shopInitials(counterpartyLabel)}
                     </span>
                   )
                 ) : (

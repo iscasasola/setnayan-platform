@@ -319,6 +319,7 @@ const RECEIPT_SEAM = [
   'app/pay/[reference]/actions.ts',
   'app/dashboard/[eventId]/checkout/actions.ts',
   'app/admin/payments/actions.ts',
+  'app/admin/payments/approve-payment.server.ts',
   'app/_components/payment/receipt-read-fields.tsx',
   'app/admin/payments/_components/reread-on-this-phone.tsx',
 ] as const;

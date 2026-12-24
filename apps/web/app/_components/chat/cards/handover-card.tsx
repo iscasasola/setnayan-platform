@@ -20,6 +20,7 @@ import { markDay } from '@/lib/supplier-schedule-marks';
 import { Sheet } from '@/app/_components/sheet';
 import { confirmHandoverFromChat, loadHandover, loadReview } from './deal-end-calls';
 import { CouldNotLoad, EqualRow, KindCard, Loading, Problem, type Read } from './card-bits';
+import { heard } from '@/lib/heard';
 
 type GotHandover = { handover: HandoverRow | null; eventId: string };
 
@@ -60,7 +61,7 @@ export function HandoverCard({
     if (read.at !== 'ok' || !h) return;
     setBusy(true);
     setProblem(null);
-    const r = await confirmHandoverFromChat({ handoverId: h.handover_id, eventId: read.data.eventId, eventVendorId: h.event_vendor_id });
+    const r = await heard(confirmHandoverFromChat({ handoverId: h.handover_id, eventId: read.data.eventId, eventVendorId: h.event_vendor_id }));
     setBusy(false);
     if (r.ok) setRead({ at: 'ok', data: { ...read.data, handover: { ...h, status: 'acknowledged', couple_acknowledged_at: new Date().toISOString() } } });
     else setProblem(r.message);

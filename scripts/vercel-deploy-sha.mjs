@@ -115,6 +115,7 @@ async function main() {
   const API = process.env.VERCEL_API_URL || 'https://api.vercel.com';
   const GH_API = process.env.GITHUB_API_URL || 'https://api.github.com';
   const POLL_MS = Number(process.env.POLL_MS || 15000);
+  const READ_TIMEOUT_MS = Number(process.env.READ_TIMEOUT_MS || 30_000);
   const HEALTH_TRIES = Number(process.env.HEALTH_TRIES || 12);
   const fail = (msg) => {
     console.error(`::error title=pinned deploy::${msg}`);
@@ -138,6 +139,27 @@ async function main() {
     const text = await res.text();
     if (!res.ok) fail(`Vercel answered ${res.status} to ${method} ${path.split('?')[0]}: ${text.slice(0, 300)}`);
     return JSON.parse(text);
+  };
+
+  /**
+   * One look at a build that is already running. A look that got no answer (network, timeout, 429 or 5xx)
+   * says nothing about the build, so it returns null and the caller looks again until its own deadline.
+   * 24 Dec 2026: one dropped look turned a good deploy red while production served it, and the unmoved
+   * marker would have paid for a second build. Only this read is retried, NEVER the POST that creates a deployment.
+   */
+  const readBuild = async (id) => {
+    const path = `/v13/deployments/${encodeURIComponent(id)}`;
+    let res;
+    try {
+      res = await fetch(`${API}${path}?${team}`, { headers: { authorization: `Bearer ${VERCEL_TOKEN}` }, signal: AbortSignal.timeout(READ_TIMEOUT_MS) });
+      if (res.ok) return await res.json();
+    } catch (e) {
+      console.log(`  could not read the build (${e?.message ?? e}); looking again.`);
+      return null;
+    }
+    if (res.status !== 429 && res.status < 500) fail(`Vercel answered ${res.status} to GET ${path}. Check ${id} in Vercel; the marker is not moved.`);
+    console.log(`  Vercel answered ${res.status} while building; looking again.`);
+    return null;
   };
 
   // Refuse a bad sha or repo id BEFORE any network call.
@@ -203,7 +225,7 @@ async function main() {
     if (state === 'failed') fail(`Vercel deployment ${d.id} ended ${d.readyState ?? d.status}. Production still serves the previous deployment.`);
     if (Date.now() > deadline) fail(`Vercel deployment ${d.id} was not READY after ${WAIT_MIN} min (still ${d.readyState ?? d.status}). Check it in Vercel; the marker is not moved.`);
     await sleep(POLL_MS);
-    d = await vercel('GET', `/v13/deployments/${encodeURIComponent(d.id)}`);
+    d = (await readBuild(d.id)) ?? d;
   }
   const asked = builtWhatWasAsked(d, DEPLOY_SHA);
   if (!asked.ok) fail(`Vercel built ${asked.built ?? 'an unknown commit'}, not ${DEPLOY_SHA} — the commit whose migrations were pushed.`);

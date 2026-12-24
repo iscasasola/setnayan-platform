@@ -7,6 +7,7 @@ import { ActionButton } from '@/components/action-button';
 import { Badge } from '@/app/_components/badge';
 import { TEMPLATE_SUBLINE, TemplateSection } from '@/app/_components/template-rows';
 import { Save } from 'lucide-react';
+import { AreaFence } from '@/app/admin/_components/area-fence';
 
 export type PapicProductRow = {
   serviceCode: string;
@@ -72,41 +73,43 @@ function ProductRow({
   });
 
   return (
-    <form
-      action={formAction}
-      className="flex flex-wrap items-center gap-3 border-b border-[color:var(--sn-divider)] p-4 last:border-b-0"
-    >
-      <input type="hidden" name="service_code" value={row.serviceCode} />
-      <div className="min-w-0 flex-1">
-        <p className="text-[15px] font-semibold leading-snug">{row.title}</p>
-        <p className="mt-0.5 flex flex-wrap items-center gap-1.5">
-          <code className={TEMPLATE_SUBLINE}>{row.serviceCode}</code>
-          {row.isActive ? <Badge tone="ok">On sale</Badge> : <Badge tone="quiet">Switched off</Badge>}
-        </p>
-        {state.message && (
-          <p className={`mt-1 text-[11.5px] font-semibold ${state.ok ? 'text-success-800' : 'text-danger-700'}`}>
-            {state.message}
+    <AreaFence area="prices_promos" level="escalated" note="none">
+      <form
+        action={formAction}
+        className="flex flex-wrap items-center gap-3 border-b border-[color:var(--sn-divider)] p-4 last:border-b-0"
+      >
+        <input type="hidden" name="service_code" value={row.serviceCode} />
+        <div className="min-w-0 flex-1">
+          <p className="text-[15px] font-semibold leading-snug">{row.title}</p>
+          <p className="mt-0.5 flex flex-wrap items-center gap-1.5">
+            <code className={TEMPLATE_SUBLINE}>{row.serviceCode}</code>
+            {row.isActive ? <Badge tone="ok">On sale</Badge> : <Badge tone="quiet">Switched off</Badge>}
           </p>
-        )}
-      </div>
-      <div className="flex items-center gap-2">
-        <div className="relative">
-          <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[12px] text-ink/45">
-            ₱
-          </span>
-          <input
-            name="regular_price_php"
-            type="number"
-            min="0"
-            step="1"
-            defaultValue={String(row.regularPhp)}
-            aria-label={`Price for ${row.title}`}
-            className="input-field h-9 w-32 pl-5 text-right text-[14px] tabular-nums"
-          />
+          {state.message && (
+            <p className={`mt-1 text-[11.5px] font-semibold ${state.ok ? 'text-success-800' : 'text-danger-700'}`}>
+              {state.message}
+            </p>
+          )}
         </div>
-        <ActionButton tone="neutral" type="submit" icon={<Save aria-hidden strokeWidth={1.9} />} label="Save" />
-      </div>
-      <span className="sr-only">Currently {peso(row.regularPhp)}</span>
-    </form>
+        <div className="flex items-center gap-2">
+          <div className="relative">
+            <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[12px] text-ink/45">
+              ₱
+            </span>
+            <input
+              name="regular_price_php"
+              type="number"
+              min="0"
+              step="1"
+              defaultValue={String(row.regularPhp)}
+              aria-label={`Price for ${row.title}`}
+              className="input-field h-9 w-32 pl-5 text-right text-[14px] tabular-nums"
+            />
+          </div>
+          <ActionButton tone="neutral" type="submit" icon={<Save aria-hidden strokeWidth={1.9} />} label="Save" />
+        </div>
+        <span className="sr-only">Currently {peso(row.regularPhp)}</span>
+      </form>
+    </AreaFence>
   );
 }

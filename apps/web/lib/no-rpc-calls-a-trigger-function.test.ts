@@ -93,7 +93,7 @@ test('no file under app/ or lib/ calls a RETURNS trigger function through .rpc()
 });
 
 test('the fraud action reads { error } from every refresh, never a bare await', () => {
-  const code = stripComments(readFileSync(join(WEB, 'app', 'admin', 'fraud', 'actions.ts'), 'utf8'));
+  const code = ['actions.ts', 'apply-wipe-ban.server.ts'].map((f) => stripComments(readFileSync(join(WEB, 'app', 'admin', 'fraud', f), 'utf8'))).join('\n');
   const calls = [...code.matchAll(/^.*\badmin\.rpc\(.*$/gm)].map((m) => m[0]);
   assert.ok(calls.length >= 2, `expected the dismiss + wipe refresh calls, found ${calls.length}`);
   for (const line of calls) assert.match(line, /const \{ error: \w+ \} = await admin\.rpc\(/, `ignores { error }: ${line.trim()}`);
@@ -111,6 +111,6 @@ test('the wipe refreshes the raw review stats through the callable refresh_vendo
     /CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+public\.refresh_vendor_review_stats_now\(\)\s*RETURNS\s+VOID/i.test(sql.replace(/--[^\n]*/g, '')),
   );
   assert.ok(callable, 'refresh_vendor_review_stats_now() is not defined as a callable (RETURNS void) function');
-  const code = stripComments(readFileSync(join(WEB, 'app', 'admin', 'fraud', 'actions.ts'), 'utf8'));
+  const code = ['actions.ts', 'apply-wipe-ban.server.ts'].map((f) => stripComments(readFileSync(join(WEB, 'app', 'admin', 'fraud', f), 'utf8'))).join('\n');
   assert.match(code, /['"]refresh_vendor_review_stats_now['"]/, 'the wipe no longer refreshes vendor_review_stats');
 });

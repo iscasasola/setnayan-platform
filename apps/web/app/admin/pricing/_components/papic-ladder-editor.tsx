@@ -17,6 +17,7 @@ import { ActionButton } from '@/components/action-button';
 import { Badge } from '@/app/_components/badge';
 import { InfoTip } from '@/app/_components/info-tip';
 import { TEMPLATE_SUBLINE, TemplateSection } from '@/app/_components/template-rows';
+import { AreaFence } from '@/app/admin/_components/area-fence';
 
 export type PapicRungRow = {
   serviceCode: string;
@@ -114,140 +115,142 @@ export function PapicLadderEditor({
       }
     >
       {/* 📐 Clean port (19 Nov): the lede is behind the ⓘ; the ladder stays one frame. */}
-      <form action={ladderFormAction}>
-        <div className={`${ADMIN_FRAME} overflow-hidden`}>
-          <div className={`grid grid-cols-[1fr_auto_auto_auto] items-center gap-3 border-b border-[color:var(--sn-divider)] px-4 py-2.5 ${TEMPLATE_SUBLINE}`}>
-            <span>Shots</span>
-            <span className="text-right">Regular price</span>
-            <span className="text-right">Per shot</span>
-            <span className="text-right">At set-up</span>
-          </div>
+      <AreaFence area="prices_promos" level="escalated" note="none">
+        <form action={ladderFormAction}>
+          <div className={`${ADMIN_FRAME} overflow-hidden`}>
+            <div className={`grid grid-cols-[minmax(0,1fr)_auto_auto_auto] items-center gap-2 sm:gap-3 border-b border-[color:var(--sn-divider)] px-4 py-2.5 ${TEMPLATE_SUBLINE}`}>
+              <span>Shots</span>
+              <span className="text-right">Regular price</span>
+              <span className="text-right">Per shot</span>
+              <span className="text-right">At set-up</span>
+            </div>
 
-          {ladder.map((rung) => {
-            const row = rows.find((r) => r.shots === rung.shots);
-            const stored = row?.regularPhp ?? null;
-            const willMove = rung.php != null && stored != null && rung.php !== stored;
-            // NOT `rung.isAnchor` — that follows what is typed, so an emptied
-            // box would take its own input away. See the note on `anchors`.
-            const ownsAnInput = anchorShots.has(rung.shots);
-            const signup = rung.php != null ? signupPriceFor(rung.php, discountPct) : null;
+            {ladder.map((rung) => {
+              const row = rows.find((r) => r.shots === rung.shots);
+              const stored = row?.regularPhp ?? null;
+              const willMove = rung.php != null && stored != null && rung.php !== stored;
+              // NOT `rung.isAnchor` — that follows what is typed, so an emptied
+              // box would take its own input away. See the note on `anchors`.
+              const ownsAnInput = anchorShots.has(rung.shots);
+              const signup = rung.php != null ? signupPriceFor(rung.php, discountPct) : null;
 
-            return (
-              <div
-                key={rung.shots}
-                className={`grid grid-cols-[1fr_auto_auto_auto] items-center gap-3 border-b border-[color:var(--sn-divider)] px-4 py-2.5 last:border-b-0 ${
-                  ownsAnInput ? '' : 'bg-ink/[0.02]'
-                }`}
-              >
-                <span className="flex items-center gap-2 text-[14px] font-semibold tabular-nums">
-                  {rung.shots.toLocaleString('en-PH')}
-                  {ownsAnInput ? (
-                    <Badge tone="wait">you set this</Badge>
-                  ) : (
-                    <span className={`inline-flex items-center gap-1 ${TEMPLATE_SUBLINE}`}>
-                      <Lock className="h-3 w-3" strokeWidth={2} aria-hidden />
-                      works itself out
-                    </span>
-                  )}
-                </span>
-
-                <span className="w-32 text-right">
-                  {ownsAnInput ? (
-                    <span className="relative inline-block">
-                      <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[13px] text-ink/50">
-                        ₱
+              return (
+                <div
+                  key={rung.shots}
+                  className={`grid grid-cols-[minmax(0,1fr)_auto_auto_auto] items-center gap-2 sm:gap-3 border-b border-[color:var(--sn-divider)] px-4 py-2.5 last:border-b-0 ${
+                    ownsAnInput ? '' : 'bg-ink/[0.02]'
+                  }`}
+                >
+                  <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[14px] font-semibold tabular-nums">
+                    {rung.shots.toLocaleString('en-PH')}
+                    {ownsAnInput ? (
+                      <Badge tone="wait">you set this</Badge>
+                    ) : (
+                      <span className={`inline-flex items-center gap-1 ${TEMPLATE_SUBLINE}`}>
+                        <Lock className="h-3 w-3" strokeWidth={2} aria-hidden />
+                        works itself out
                       </span>
-                      <input
-                        name={`anchor_${rung.shots}`}
-                        type="number"
-                        step="1"
-                        min="1"
-                        value={anchorPhp[rung.shots] ?? ''}
-                        onChange={(e) =>
-                          setAnchorPhp((p) => ({ ...p, [rung.shots]: e.target.value }))
-                        }
-                        className="input-field h-9 w-32 pl-6 text-right tabular-nums"
-                        aria-label={`Regular price for ${formatCount(rung.shots)} credits`}
-                      />
-                    </span>
-                  ) : (
-                    <span
-                      className={`text-[14px] tabular-nums ${
-                        willMove ? 'font-bold text-danger-700' : 'text-ink/75'
-                      }`}
-                    >
-                      {rung.php == null ? '—' : peso(rung.php)}
-                    </span>
-                  )}
-                </span>
+                    )}
+                  </span>
 
-                <span className="w-20 text-right text-[12.5px] tabular-nums text-ink/55">
-                  {rung.ratePerCredit == null ? '—' : `₱${rung.ratePerCredit.toFixed(3)}`}
-                </span>
+                  <span className="w-24 text-right sm:w-32">
+                    {ownsAnInput ? (
+                      <span className="relative inline-block">
+                        <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[13px] text-ink/50">
+                          ₱
+                        </span>
+                        <input
+                          name={`anchor_${rung.shots}`}
+                          type="number"
+                          step="1"
+                          min="1"
+                          value={anchorPhp[rung.shots] ?? ''}
+                          onChange={(e) =>
+                            setAnchorPhp((p) => ({ ...p, [rung.shots]: e.target.value }))
+                          }
+                          className="input-field h-9 w-24 pl-6 sm:w-32 text-right tabular-nums"
+                          aria-label={`Regular price for ${formatCount(rung.shots)} credits`}
+                        />
+                      </span>
+                    ) : (
+                      <span
+                        className={`text-[14px] tabular-nums ${
+                          willMove ? 'font-bold text-danger-700' : 'text-ink/75'
+                        }`}
+                      >
+                        {rung.php == null ? '—' : peso(rung.php)}
+                      </span>
+                    )}
+                  </span>
 
-                <span className="w-24 text-right text-[12.5px] tabular-nums text-ink/55">
-                  {signup == null ? '—' : peso(signup)}
-                </span>
-              </div>
-            );
-          })}
-        </div>
+                  <span className="w-14 text-right text-[12.5px] sm:w-20 tabular-nums text-ink/55">
+                    {rung.ratePerCredit == null ? '—' : `₱${rung.ratePerCredit.toFixed(3)}`}
+                  </span>
 
-        {/*
-          An empty anchor is not a broken ladder — it is an unfinished edit, and
-          it must READ that way. Without this the rungs beneath simply go blank
-          and nothing on screen says why, which is the state the owner met.
-        */}
-        {emptyAnchors.length > 0 && (
-          <div className="mt-3 py-1 text-[13px] font-bold text-warn-700">
-            <InfoTip
-              label={
-                emptyAnchors.length === 1
-                  ? 'One price is empty'
-                  : `${emptyAnchors.length} prices are empty`
-              }
-              align="start"
-            >
-              {emptyAnchors.map((s) => s.toLocaleString('en-PH')).join(', ')} —{' '}
-              {emptyAnchors.length === 1 ? 'this rung sets' : 'these rungs set'} the rate for
-              everything below, so those prices stay blank until{' '}
-              {emptyAnchors.length === 1 ? 'it has' : 'they have'} a number. Nothing is saved
-              until you press save.
-            </InfoTip>
+                  <span className="w-14 text-right text-[12.5px] sm:w-24 tabular-nums text-ink/55">
+                    {signup == null ? '—' : peso(signup)}
+                  </span>
+                </div>
+              );
+            })}
           </div>
-        )}
 
-        {complaints.length > 0 && (
-          <div className="mt-3 py-1">
-            <div className="flex items-center gap-2 text-[13px] font-bold text-danger-700">
-              <AlertTriangle className="h-4 w-4" strokeWidth={2} aria-hidden />
-              <InfoTip label="This ladder would not make sense" align="start">
-                A rung that costs more per shot than a smaller one is one nobody would ever buy — they
-                would buy the smaller one twice. This will not save.
+          {/*
+            An empty anchor is not a broken ladder — it is an unfinished edit, and
+            it must READ that way. Without this the rungs beneath simply go blank
+            and nothing on screen says why, which is the state the owner met.
+          */}
+          {emptyAnchors.length > 0 && (
+            <div className="mt-3 py-1 text-[13px] font-bold text-warn-700">
+              <InfoTip
+                label={
+                  emptyAnchors.length === 1
+                    ? 'One price is empty'
+                    : `${emptyAnchors.length} prices are empty`
+                }
+                align="start"
+              >
+                {emptyAnchors.map((s) => s.toLocaleString('en-PH')).join(', ')} —{' '}
+                {emptyAnchors.length === 1 ? 'this rung sets' : 'these rungs set'} the rate for
+                everything below, so those prices stay blank until{' '}
+                {emptyAnchors.length === 1 ? 'it has' : 'they have'} a number. Nothing is saved
+                until you press save.
               </InfoTip>
             </div>
-            <ul className="mt-1.5 space-y-1 text-[12.5px] text-ink/75">
-              {complaints.map((c, i) => (
-                <li key={`${c.kind}-${i}`}>{c.message}</li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        <div className="mt-3 flex flex-wrap items-center gap-3">
-          <ActionButton tone="brand" main type="submit" icon={<Save aria-hidden strokeWidth={1.9} />} label="Save shot prices" />
-          <span className={TEMPLATE_SUBLINE}>
-            {changedCount === 0
-              ? 'No price would change.'
-              : `${formatCount(changedCount)} of ${formatCount(rows.length)} prices would change.`}
-          </span>
-          {ladderState.message && (
-            <span className={`text-xs ${ladderState.ok ? 'text-success-800' : 'text-danger-700'}`}>
-              {ladderState.message}
-            </span>
           )}
-        </div>
-      </form>
+
+          {complaints.length > 0 && (
+            <div className="mt-3 py-1">
+              <div className="flex items-center gap-2 text-[13px] font-bold text-danger-700">
+                <AlertTriangle className="h-4 w-4" strokeWidth={2} aria-hidden />
+                <InfoTip label="This ladder would not make sense" align="start">
+                  A rung that costs more per shot than a smaller one is one nobody would ever buy — they
+                  would buy the smaller one twice. This will not save.
+                </InfoTip>
+              </div>
+              <ul className="mt-1.5 space-y-1 text-[12.5px] text-ink/75">
+                {complaints.map((c, i) => (
+                  <li key={`${c.kind}-${i}`}>{c.message}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <ActionButton tone="brand" main type="submit" icon={<Save aria-hidden strokeWidth={1.9} />} label="Save shot prices" />
+            <span className={TEMPLATE_SUBLINE}>
+              {changedCount === 0
+                ? 'No price would change.'
+                : `${formatCount(changedCount)} of ${formatCount(rows.length)} prices would change.`}
+            </span>
+            {ladderState.message && (
+              <span className={`text-xs ${ladderState.ok ? 'text-success-800' : 'text-danger-700'}`}>
+                {ladderState.message}
+              </span>
+            )}
+          </div>
+        </form>
+      </AreaFence>
     </TemplateSection>
   );
 }

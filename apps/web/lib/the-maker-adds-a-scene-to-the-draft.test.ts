@@ -272,3 +272,10 @@ test('S · ＋ Add a scene shows ONLY on a stage — hidden on every page (owner
   const doors = shell.slice(shell.indexOf('const stageAdd'));
   assert.doesNotMatch(doors, /<AddSceneTool addScene=\{addScene\}|addScene\?\.kind === 'ready'|addScene\?\.kind === 'refused'/, 'a door reads the registration without asking the stage rule');
 });
+
+test('U · the scene just added is the one being edited: Stages picks it once the page that draws it is up (walk, 24 Dec 2026)', () => {
+  const shell = readFileSync(new URL('../app/dashboard/[eventId]/website/editor/_components/editor-shell.tsx', import.meta.url), 'utf8');
+  assert.match(shell, /if \(stagesStudioRef\.current\) pickOnceDrawn\.current = `w:\$\{added\.type\}`;/, 'the added scene is not remembered');
+  const swapped = shell.slice(shell.indexOf('const onCanvasSwapped = '), shell.indexOf('const [shownBothKey'));
+  assert.match(swapped, /order\.includes\(fresh\)\) \{\s*pickOnceDrawn\.current = null;\s*window\.dispatchEvent\(new CustomEvent\(MAKER_STAGE_PICK_EVENT, \{ detail: \{ key: fresh \} \}\)\);/, 'the new scene is not picked when it is drawn');
+});

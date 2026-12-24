@@ -546,7 +546,11 @@ export async function logPayment(formData: FormData) {
     proof_r2_key: proofR2Key,
     schedule_instance_seq: scheduleInstanceSeq,
   });
-  if (error) throw new Error(error.message);
+  if (error) {
+    // Said to the couple, so in plain words; the database's own go to the log.
+    console.error('[supabase-error] budget/actions.ts · from:event_vendor_payments.insert', error);
+    throw new Error('That payment could not be recorded. Please try again.');
+  }
 
   // Phase 2 PR-C — notify the VENDOR a payment was logged against their
   // booking so they can confirm receipt in the thread. Best-effort: a failed
@@ -608,7 +612,8 @@ export async function logPayment(formData: FormData) {
 export async function logScheduledPayment(
   formData: FormData,
 ): Promise<{ status: 'ok' } | { status: 'error'; message: string }> {
-  await refuseLimitedHelper(formData.get('event_id'), 'budget');
+  const refusal = await limitedHelperRefusal(formData.get('event_id'), 'budget');
+  if (refusal) return { status: 'error', message: refusal };
   try {
     await logPayment(formData);
     return { status: 'ok' };

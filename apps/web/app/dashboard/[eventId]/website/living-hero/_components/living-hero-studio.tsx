@@ -16,6 +16,7 @@ import {
   type BakeResult,
 } from '@/lib/boomerang-encoder';
 import { saveLivingHero } from '../actions';
+import { thrownWords } from '@/lib/thrown-words';
 
 type Phase = 'idle' | 'ready' | 'baking' | 'preview' | 'saving' | 'done' | 'error';
 
@@ -132,7 +133,7 @@ export function LivingHeroStudio({
         await onUsePhoto();
         return;
       }
-      setError(err instanceof Error ? err.message : 'Something went wrong.');
+      setError(thrownWords(err, 'Something went wrong.'));
       setPhase('error');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -148,7 +149,7 @@ export function LivingHeroStudio({
       if (!r.ok) throw new Error(r.error || 'Could not save.');
       setPhase('done');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not save.');
+      setError(thrownWords(err, 'Could not save.'));
       setPhase('error');
     }
   };
@@ -163,7 +164,7 @@ export function LivingHeroStudio({
       if (!r.ok) throw new Error(r.error || 'Could not save.');
       setPhase('done');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not save.');
+      setError(thrownWords(err, 'Could not save.'));
       setPhase('error');
     }
   };

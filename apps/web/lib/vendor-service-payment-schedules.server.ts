@@ -7,6 +7,7 @@
  * the server boundary, matching vendor-payment-methods.server.ts.
  */
 import 'server-only';
+import { isStoredPaymentNote } from './payment-note-words';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import {
@@ -443,7 +444,7 @@ export async function readPendingVendorPayments(opts: {
         paidAt: p.paid_at,
         method: p.method,
         reference: p.reference,
-        notes: p.notes,
+        notes: isStoredPaymentNote(p.notes) ? null : p.notes,
         installmentLabel: label,
         proofUrl,
         isDepositRecord: p.is_deposit_record === true,

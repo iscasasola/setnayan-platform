@@ -1,0 +1,64 @@
+1
+00:00:02,700 --> 00:00:06,204
+Debut guide, part three: Unang setup.
+
+2
+00:00:07,904 --> 00:00:10,737
+Hindi kailangang tapusin lahat ngayon.
+
+3
+00:00:10,737 --> 00:00:21,248
+Ito ang magandang pagkakasunod: petsa at venue, sino ang katulong ninyo, budget, ang debut program, guests at suppliers, tapos ang Event Hub.
+
+4
+00:00:22,948 --> 00:00:25,286
+Una, ang mga detalye ng debut.
+
+5
+00:00:25,286 --> 00:00:31,132
+I-tap ang gear sa tabi ng pangalan ng event, at bubukas ang Event settings.
+
+6
+00:00:32,832 --> 00:00:36,999
+Nandito ang Event Name, na pwede ninyong palitan.
+
+7
+00:00:36,999 --> 00:00:40,570
+Sa Date, itakda ang araw at oras ng debut.
+
+8
+00:00:40,570 --> 00:00:42,951
+Sa Venues, ilagay ang lugar.
+
+9
+00:00:42,951 --> 00:00:46,608
+Tapos, i-tap ang Done sa taas para ma-save.
+
+10
+00:00:48,308 --> 00:00:57,587
+Sa ibaba pa ng Event settings, ang People with access: sino ang makakapagbukas ng event, at ano ang pwede nilang baguhin.
+
+11
+00:00:57,587 --> 00:01:03,721
+Sa Helpers, bawat bahagi, gaya ng Guests o Budget, ay pwedeng Edit, View, o Off.
+
+12
+00:01:03,721 --> 00:01:08,782
+Ang co-host, gaya ng magulang, ay sa card niya sa Guests ginagawa.
+
+13
+00:01:08,782 --> 00:01:10,316
+Ipapakita ko mamaya.
+
+14
+00:01:12,016 --> 00:01:16,990
+Para sa budget, i-tap ang to pay sa Today, at bubukas ang Budget.
+
+15
+00:01:16,990 --> 00:01:26,632
+I-tap ang Set a target. Dito rin makikita ang Due next, ang mga booked suppliers, at ang Record para sa sarili ninyong gastos.
+
+16
+00:01:28,332 --> 00:01:31,860
+Sa susunod na video: Ang debut program.
+

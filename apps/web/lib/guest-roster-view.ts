@@ -27,6 +27,7 @@
 
 import {
   countsTowardEvent,
+  GROUP_CATEGORY_LABELS,
   guestDisplayName,
   guestStatusOption,
   SIDE_LABELS,
@@ -661,7 +662,15 @@ export function rosterSections(
     for (const n of names) {
       push(n, n, { kind: 'letter', letter: (n.charAt(0) || '·').toUpperCase() }, rest.filter((g) => groupOf(g)[0] === n));
     }
-    push('none', 'No group', { kind: 'icon', icon: 'none' }, rest.filter((g) => groupOf(g).length === 0));
+    // A guest in none of the couple's own groups stands under their standard one (Family, Friends, Work…), as their card
+    // says. "Other" is what a guest starts as, so it is "No group" (walk, 24 Dec 2026: 77 of 81 read "No group").
+    const loose = rest.filter((g) => groupOf(g).length === 0);
+    const standardOf = (g: GuestRow) => at(g).group_category ?? 'other';
+    for (const [key, label] of Object.entries(GROUP_CATEGORY_LABELS)) {
+      if (key === 'other') continue;
+      push(`standard:${key}`, label, { kind: 'letter', letter: label.charAt(0) }, loose.filter((g) => standardOf(g) === key));
+    }
+    push('none', 'No group', { kind: 'icon', icon: 'none' }, loose.filter((g) => !(standardOf(g) in GROUP_CATEGORY_LABELS) || standardOf(g) === 'other'));
   } else {
     // ⚖ The ONE view that reads the +1's OWN answer: a heading here is a reply, and a +1 who has not answered is
     // not "Attending" because their guest is. Beside their guest when they share the heading; named with them always.

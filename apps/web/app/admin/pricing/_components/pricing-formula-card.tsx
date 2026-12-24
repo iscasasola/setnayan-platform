@@ -20,6 +20,7 @@
  * per-row save as a typed edit — live at once, audited (owner 23 Nov 2026: no second admin for a price).
  */
 
+import { AreaFence } from '@/app/admin/_components/area-fence';
 import { createContext, useActionState, useContext, useMemo, useState } from 'react';
 import { Calculator, Save, Send, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
@@ -184,30 +185,32 @@ export function PricingFormulaCard({ rows }: { rows: FormulaCandidateRow[] }) {
           </div>
         </form>
       ) : (
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          {!editing && (
+        <AreaFence area="prices_promos" level="escalated">
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {!editing && (
+              <ActionButton
+                tone="neutral"
+                icon={<Calculator aria-hidden strokeWidth={1.9} />}
+                label="Change the numbers"
+                onClick={() => setEditing(true)}
+              />
+            )}
             <ActionButton
-              tone="neutral"
-              icon={<Calculator aria-hidden strokeWidth={1.9} />}
-              label="Change the numbers"
-              onClick={() => setEditing(true)}
+              tone="brand"
+              disabled={changes.length === 0}
+              icon={<Send aria-hidden strokeWidth={1.9} />}
+              label="Apply to all rows with a cost"
+              onClick={() => setConfirming(true)}
             />
-          )}
-          <ActionButton
-            tone="brand"
-            disabled={changes.length === 0}
-            icon={<Send aria-hidden strokeWidth={1.9} />}
-            label="Apply to all rows with a cost"
-            onClick={() => setConfirming(true)}
-          />
-          <span className="text-[12px] text-ink/55">
-            {withCost === 0
-              ? 'No price on sale has a cost yet.'
-              : changes.length === 0
-                ? `All ${formatCount(withCost)} with a cost already match.`
-                : `${formatCount(changes.length)} of ${formatCount(withCost)} with a cost would move.`}
-          </span>
-        </div>
+            <span className="text-[12px] text-ink/55">
+              {withCost === 0
+                ? 'No price on sale has a cost yet.'
+                : changes.length === 0
+                  ? `All ${formatCount(withCost)} with a cost already match.`
+                  : `${formatCount(changes.length)} of ${formatCount(withCost)} with a cost would move.`}
+            </span>
+          </div>
+        </AreaFence>
       )}
       {applyState.message && (
         <p className={`mt-2 text-xs ${applyState.ok ? 'text-success-800' : 'text-danger-700'}`}>{applyState.message}</p>

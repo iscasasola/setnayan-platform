@@ -17,6 +17,16 @@
   }
 }
 
+/* 📱 The longest page name ("Business, keys & privacy · Receiving accounts (GCash · BDO QR)") ran the page 8 px past a
+   390-px screen: the shared row holds its picker at full width. Here the picker may shorten with "…", after the count
+   beside it has given its room. */
+.stick :global([data-pinned-pick]) {
+  flex: 0 1 auto;
+}
+.stick :global([data-pinned-doors]) {
+  flex-shrink: 100;
+}
+
 /* A ⚙ sheet row: the whole row presses, 44 px floor, a hairline between rows. */
 .settingRow {
   display: flex;

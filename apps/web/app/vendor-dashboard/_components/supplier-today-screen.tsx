@@ -53,7 +53,7 @@ export function SupplierTodayScreen({
       {/* 💸 Every unpaid booking fee, each with its own Pay (owner 2026-09-20: "i never saw the payment screen to pay
           us"). The assembled list draws each bill as its own row (`BillRow`); this is the same bills' shipped rows. */}
       <BookingFeeBills today bills={view.bills} copyFor={view.billCopy} />
-      {view.needs.length === 0 && view.bills.length === 0 ? <TodayNoteRow label="Nothing waiting on you" line="New asks land here first" rowIcon="check" marker="waiting-empty" /> : null}
+      {view.needs.length === 0 && view.bills.length === 0 ? <TodayNoteRow label="Nothing waiting on you" line="New asks wait in Clients" rowIcon="check" marker="waiting-empty" /> : null}
     </>
   );
   return (

@@ -71,9 +71,9 @@ export function CategoryCompare({
         />
       }
     >
-      <div className="flex snap-x snap-mandatory overflow-x-auto px-4 pb-6 pt-3" data-category-compare="">
+      <div className="flex snap-x snap-mandatory scroll-pl-28 overflow-x-auto px-4 pb-6 pt-3" data-category-compare="">
         {/* The row names stay put while the columns swipe. */}
-        <dl className="sticky left-0 z-[1] w-24 shrink-0 bg-page pr-2 text-sn-sm text-ink/70" aria-hidden>
+        <dl className="sticky left-0 z-[1] w-24 shrink-0 bg-cream pr-2 text-sn-sm text-ink/70" aria-hidden>
           <dt className="h-16" />
           {lines.map((l) => (
             <dd key={l.key} className="flex min-h-12 items-start border-t border-ink/10 py-2">
@@ -105,7 +105,9 @@ export function CategoryCompare({
                   </div>
                 ))}
               </dl>
-              <div className="flex items-center gap-1 border-t border-ink/10 pt-2">
+              {/* A phone's column is about 104 px: the star stands over the press and its words wrap. Side by side they ran
+                  over the next supplier's, and the overflow pushed the first column under the row names. */}
+              <div className="flex flex-col items-start gap-1 border-t border-ink/10 pt-2 sm:flex-row sm:items-center">
                 {col.planGroupId ? (
                   <button
                     type="button"
@@ -127,6 +129,7 @@ export function CategoryCompare({
                     name={`${ACTION_WORDS[col.action.kind]} — ${col.name}`}
                     href={col.action.href}
                     data-compare-action={col.action.kind}
+                    className="max-sm:!max-w-full max-sm:!whitespace-normal max-sm:!px-3 max-sm:!text-center max-sm:!leading-tight max-sm:[&_svg]:!hidden"
                   />
                 ) : null}
               </div>

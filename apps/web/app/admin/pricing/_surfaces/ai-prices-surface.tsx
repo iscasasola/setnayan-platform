@@ -1,3 +1,4 @@
+import { AreaNote } from '@/app/admin/_components/area-fence';
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { TemplateFail } from '@/app/_components/template-rows';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -122,6 +123,8 @@ export async function AiPricesSurface(_props: Props) {
       {/* The masthead renders its title for screen readers only (owner-locked);
           the visible lede lives in the editor below, where the numbers are. */}
       <PageMasthead title="Setnayan AI prices" />
+      {/* Every price on this tab is Prices & promos · Escalated: the reason once, here. */}
+      <AreaNote area="prices_promos" level="escalated" />
 
       {/* 🛑 VISIBLE, NOT BEHIND AN ⓘ (controller review of #8018): saving over a half-read
           price list is the one mistake this screen can make, so the warning is a line you

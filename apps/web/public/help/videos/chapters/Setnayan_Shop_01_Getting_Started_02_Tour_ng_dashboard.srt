@@ -1,0 +1,100 @@
+1
+00:00:02,700 --> 00:00:06,636
+Shop guide one, part two: Tour ng dashboard.
+
+2
+00:00:08,336 --> 00:00:11,676
+Sa ibaba ng screen, may limang tabs.
+
+3
+00:00:11,676 --> 00:00:14,088
+Today, mga gagawin ngayon.
+
+4
+00:00:14,088 --> 00:00:16,963
+Clients, mga customer at chats.
+
+5
+00:00:16,963 --> 00:00:20,025
+Service cards, mga inaalok ninyo.
+
+6
+00:00:20,025 --> 00:00:22,993
+Shop, ang page at tools ng shop.
+
+7
+00:00:22,993 --> 00:00:26,240
+At Portfolio, mga litrato at video.
+
+8
+00:00:27,940 --> 00:00:34,779
+Sa Clients, makikita ang bawat event na nag-inquire o nag-book: Asking, Booked, o Done.
+
+9
+00:00:34,779 --> 00:00:37,924
+I-tap ang isa para buksan ang chat nila.
+
+10
+00:00:39,624 --> 00:00:46,068
+Sa Service cards, nandito ang bawat service na inaalok ninyo, may presyo at litrato.
+
+11
+00:00:46,068 --> 00:00:48,216
+Dito nagbu-book ang clients.
+
+12
+00:00:49,916 --> 00:00:52,840
+Sa Shop, may anim na buttons.
+
+13
+00:00:52,840 --> 00:00:55,764
+Business, mga numero ng shop.
+
+14
+00:00:55,764 --> 00:00:58,587
+Promote, QR codes at prints.
+
+15
+00:00:58,587 --> 00:01:02,015
+Toolkit, mga tool gaya ng Scanner.
+
+16
+00:01:02,015 --> 00:01:05,342
+Badges, mga nakuha ninyong badge.
+
+17
+00:01:05,342 --> 00:01:08,972
+Plan, ang subscription. At Settings.
+
+18
+00:01:10,672 --> 00:01:15,626
+Sa Portfolio, ilagay ang mga litrato at video ng trabaho ninyo.
+
+19
+00:01:15,626 --> 00:01:18,928
+Ito ang makikita ng couples sa page ninyo.
+
+20
+00:01:20,628 --> 00:01:28,032
+Sa taas ng screen, ang envelope ay para sa lahat ng chats, at ang bell ay para sa notifications.
+
+21
+00:01:28,032 --> 00:01:30,732
+Sa dulo, ang profile picture ninyo.
+
+22
+00:01:32,432 --> 00:01:37,454
+I-tap ang profile picture para sa View page, Settings, at Help.
+
+23
+00:01:37,454 --> 00:01:41,599
+May Show me around din, para ulitin ang tour sa app.
+
+24
+00:01:41,599 --> 00:01:43,592
+Nandito rin ang Sign out.
+
+25
+00:01:45,292 --> 00:01:49,780
+Sa susunod na video: Details, bayad at documents.
+

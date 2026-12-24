@@ -144,7 +144,7 @@ export async function addAwardManually(formData: FormData): Promise<void> {
   const awardType = String(formData.get('award_type') ?? '') as SpotlightAwardType;
   const period = String(formData.get('period_month') ?? '') || currentPeriodMonth();
 
-  if (!UUID_RE.test(vendorId)) back('error', 'Enter a valid supplier profile ID (UUID).');
+  if (!UUID_RE.test(vendorId)) back('error', 'Pick a supplier.');
   if (!AWARD_TYPES.has(awardType)) back('error', 'Invalid award type.');
 
   const admin = createAdminClient();
@@ -155,7 +155,7 @@ export async function addAwardManually(formData: FormData): Promise<void> {
     .select('vendor_profile_id, business_name')
     .eq('vendor_profile_id', vendorId)
     .maybeSingle();
-  if (!vendor) back('error', 'No supplier profile with that ID.');
+  if (!vendor) back('error', 'That supplier is not here any more. Pick another.');
 
   const { error } = await admin.from('vendor_spotlight_awards').upsert(
     {

@@ -27,6 +27,7 @@ import { FORM_NOT_SAVED, guardFormAction, keepWhatWasTyped } from '@/lib/safe-fo
  * ⚠ What it does not do: it cannot tell a request that never LEFT from one whose ANSWER was lost — the save may
  * have landed. The line says "did not save" because that is what the person must act on (look, then press again);
  * every form here writes the value it shows, so pressing again is the same write, not a second one.
+ * An action that ANSWERS with a refusal (`{ status: 'error', message }`) is said in its own words, fields kept.
  * A submitter's own `formAction` is NOT wrapped (React hands it to the button, not the form).
  *
  * Usable from a server component: `action` may be a server action reference (bound or not).
@@ -38,10 +39,16 @@ export function SafeForm({
   action,
   children,
   ref,
+  notSaved = FORM_NOT_SAVED,
   ...rest
-}: Omit<ComponentPropsWithoutRef<'form'>, 'action'> & { action: FormAction; ref?: Ref<HTMLFormElement> }) {
+}: Omit<ComponentPropsWithoutRef<'form'>, 'action'> & {
+  action: FormAction;
+  ref?: Ref<HTMLFormElement>;
+  /** What to say when the post never answered — a payment says "look before you press again", never just "try again". */
+  notSaved?: string;
+}) {
   const own = useRef<HTMLFormElement | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
   const said = useRef<HTMLParagraphElement>(null);
   /* The line is the form's last row, under the button just pressed: in a sheet it landed below the fold and the press
      read as nothing (walk, 24 Dec 2026). `nearest` moves nothing that already shows it. */
@@ -50,14 +57,15 @@ export function SafeForm({
   }, [failed]);
   const guarded = useCallback(
     (formData: FormData) => {
-      setFailed(false);
-      return guardFormAction(action, () => {
+      setFailed(null);
+      const say = (words: string) => {
         keepWhatWasTyped(own.current);
-        setFailed(true);
-        announceMakerSave({ state: 'error', text: FORM_NOT_SAVED });
-      })(formData);
+        setFailed(words);
+        announceMakerSave({ state: 'error', text: words });
+      };
+      return guardFormAction(action, () => say(notSaved), say)(formData);
     },
-    [action],
+    [action, notSaved],
   );
   const setRef = useCallback(
     (node: HTMLFormElement | null) => {
@@ -72,7 +80,7 @@ export function SafeForm({
       {children}
       {failed ? (
         <p role="alert" data-form-not-saved="" ref={said} className="scroll-mb-6 basis-full pt-1 text-xs font-medium text-terracotta-700">
-          {FORM_NOT_SAVED}
+          {failed}
         </p>
       ) : null}
     </form>

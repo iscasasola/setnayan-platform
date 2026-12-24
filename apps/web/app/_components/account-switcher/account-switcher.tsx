@@ -1,5 +1,6 @@
 'use client';
 
+import { shopInitials } from '@/lib/shop-initials';
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
@@ -177,15 +178,6 @@ function Trail({ on }: { on: boolean }) {
   ) : (
     <ChevronRight aria-hidden className="h-[17px] w-[17px] shrink-0 text-[var(--m-slate-3)]" strokeWidth={2} />
   );
-}
-
-/** A shop's initials for its round mark when it has no logo ("SetnaProd" → "SP"). */
-function shopInitials(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  if (words.length > 1) return (words[0]!.charAt(0) + words[1]!.charAt(0)).toUpperCase();
-  const w = words[0] ?? '?';
-  const caps = w.replace(/[^A-Z]/g, '');
-  return (caps.length >= 2 ? caps.slice(0, 2) : w.slice(0, 2)).replace(/^./, (c) => c.toUpperCase());
 }
 
 /* 📝 NAMES ARE WHOLE (owner-approved 16 Nov 2026, profile menu drawing — event dashboard v13 #profile-menu): shipped,

@@ -9,7 +9,7 @@
  * The sentence was written for /dashboard/profile, whose button IS Save, and
  * then rendered on every one of the 38 places the widget is mounted with a
  * form `name` — the You card ("Done"), the receipt log ("Log"), the dispute
- * ("File flag"), the checkout ("Submit request"), the story editor (a rung).
+ * ("Send report"), the checkout ("Submit request"), the story editor (a rung).
  *
  * ── THE RULE ──────────────────────────────────────────────────────────────
  * The widget owns the CLAIM ("not saved yet"), because that part is true

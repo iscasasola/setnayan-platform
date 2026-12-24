@@ -1,0 +1,56 @@
+1
+00:00:02,700 --> 00:00:07,788
+Shop guide one, part three: Details, bayad at documents.
+
+2
+00:00:09,488 --> 00:00:12,602
+Ito po ang mga pangunahing feature.
+
+3
+00:00:12,602 --> 00:00:15,361
+Service cards para sa mga alok.
+
+4
+00:00:15,361 --> 00:00:18,030
+Chat at quote para sa clients.
+
+5
+00:00:18,030 --> 00:00:20,788
+QR at prints para sa marketing.
+
+6
+00:00:20,788 --> 00:00:26,216
+Sariling page ng shop. Event Hub at Scanner sa araw ng event.
+
+7
+00:00:26,216 --> 00:00:29,864
+At team at branches kapag lumaki na kayo.
+
+8
+00:00:31,564 --> 00:00:36,839
+Ngayon, ang setup. Mula sa Today, i-tap ang Finish your details.
+
+9
+00:00:36,839 --> 00:00:44,092
+I-tap ang Add what is left, at punan ang pangalan, serbisyo, address, at contact number.
+
+10
+00:00:45,792 --> 00:00:52,680
+Sa parehong page, buksan ang How clients pay you, at ilagay ang GCash o bank account ninyo.
+
+11
+00:00:52,680 --> 00:00:55,632
+Direkta sa inyo magbabayad ang clients.
+
+12
+00:00:57,332 --> 00:01:00,927
+Balik sa Today, i-tap ang Send your 4 documents.
+
+13
+00:01:00,927 --> 00:01:07,892
+Kapag na-check na ng Setnayan, verified na ang shop, at lalabas na kayo sa search ng couples.
+
+14
+00:01:09,592 --> 00:01:14,128
+Sa susunod na video: Service card, page at QR.
+

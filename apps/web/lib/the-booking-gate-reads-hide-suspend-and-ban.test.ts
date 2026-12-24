@@ -101,7 +101,7 @@ test('3 · the latest definition of the DB trigger function asks all four column
 });
 
 test('4 · the fraud wipe+ban demotes a verified shop', () => {
-  const src = stripComments(readFileSync(join(WEB, 'app/admin/fraud/actions.ts'), 'utf8'));
+  const src = stripComments(readFileSync(join(WEB, 'app/admin/fraud/apply-wipe-ban.server.ts'), 'utf8'));
   const start = src.indexOf('export async function executeFraudWipeBan');
   assert.ok(start >= 0, 'executeFraudWipeBan must exist');
   const fn = src.slice(start, src.indexOf('\nexport ', start + 10) === -1 ? undefined : src.indexOf('\nexport ', start + 10));

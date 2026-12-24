@@ -12,6 +12,7 @@ import { Check, X } from 'lucide-react';
 
 import { AskSubmit } from '@/app/_components/ask-submit';
 import { respondAmendmentFromChat } from '@/app/_components/negotiation-actions';
+import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
 const ico = { 'aria-hidden': true, strokeWidth: 1.9 } as const;
 
@@ -26,14 +27,14 @@ export function BlockerChangeRow({ threadId, amendmentId, returnTo }: { threadId
   );
   return (
     <div className="mt-3 grid grid-cols-2 gap-2" data-blocker-change-row="">
-      <form action={respondAmendmentFromChat} className="contents">
+      <NotThroughForm action={respondAmendmentFromChat} className="contents">
         {hidden('decline')}
         <AskSubmit tone="danger" icon={<X {...ico} />} label="Decline" pendingLabel="Sending…" className="w-full" />
-      </form>
-      <form action={respondAmendmentFromChat} className="contents">
+      </NotThroughForm>
+      <NotThroughForm action={respondAmendmentFromChat} className="contents">
         {hidden('accept')}
         <AskSubmit tone="ok" main icon={<Check {...ico} />} label="Accept the change" pendingLabel="Accepting…" className="w-full" />
-      </form>
+      </NotThroughForm>
     </div>
   );
 }

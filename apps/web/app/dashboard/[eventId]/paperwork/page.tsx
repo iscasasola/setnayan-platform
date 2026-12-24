@@ -444,7 +444,7 @@ function NoDatePrompt({ eventId }: { eventId: string }) {
 function DeadlineHint({ eventDate }: { eventDate: string }) {
   return (
     <p className="text-xs uppercase tracking-[0.06em] text-ink/70">
-      Anchored to {formatLongDate(eventDate)}
+      Dates count back from {formatLongDate(eventDate)}
     </p>
   );
 }
@@ -466,8 +466,8 @@ function SeedPrompt({
         Start your checklist
       </h2>
       <p className="mt-2 text-sm text-ink/75">
-        We&rsquo;ll set up the document rows that apply to a {ceremonyLabel} ceremony.
-        You can mark progress + upload scans as each one lands.
+        We&rsquo;ll list the documents a {ceremonyLabel} ceremony needs.
+        Mark each one as you go, and keep a scan when it arrives.
       </p>
       <SubmitButton
         className="ab ab-brand ab-main inline-flex min-h-11 items-center justify-center gap-1.5 mt-3 disabled:opacity-70"

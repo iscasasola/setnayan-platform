@@ -19,6 +19,7 @@ import {
   cancelVendorReuseForm,
 } from '../_actions/reuse-actions';
 import { ReuseRequestForm } from './reuse-request-form';
+import { SafeForm } from '@/app/dashboard/[eventId]/_components/safe-form';
 
 function peso(n: number | null): string {
   if (n == null) return '—';
@@ -78,16 +79,16 @@ export async function ReuseBookingsPanel() {
                   <span className="flex shrink-0 items-center gap-2">
                     <Badge tone={st.tone}>{st.word}</Badge>
                     {r.status === 'quoted' ? (
-                      <form action={acceptVendorReuseForm}>
+                      <SafeForm action={acceptVendorReuseForm}>
                         <input type="hidden" name="request_id" value={r.requestId} />
                         <ActionButton tone="ok" type="submit" icon={<Check aria-hidden />} label="Accept" />
-                      </form>
+                      </SafeForm>
                     ) : null}
                     {r.status === 'pending' || r.status === 'quoted' ? (
-                      <form action={cancelVendorReuseForm}>
+                      <SafeForm action={cancelVendorReuseForm}>
                         <input type="hidden" name="request_id" value={r.requestId} />
                         <ActionButton tone="neutral" quiet type="submit" icon={<X aria-hidden />} label="Cancel" />
-                      </form>
+                      </SafeForm>
                     ) : null}
                   </span>
                 </div>

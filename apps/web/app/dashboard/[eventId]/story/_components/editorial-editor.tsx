@@ -81,6 +81,7 @@ import { sanitizeStoryTheme, type StoryTheme } from '@/lib/story-theme';
 import { PaidMark } from '@/app/_components/paid-mark';
 import { paidMarkLabel } from '@/lib/paid-mark';
 import { formatCount } from '@/lib/format-number';
+import { thrownWords } from '@/lib/thrown-words';
 
 // FREE couple-uploaded editorial imagery (no Papic required).
 const GALLERY_UPLOADS_MAX = 30;
@@ -733,7 +734,7 @@ export function EditorialEditor({
       setPhase('done');
       return true;
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not save.');
+      setError(thrownWords(e, 'Could not save.'));
       setPhase('error');
       return false;
     }
@@ -775,7 +776,7 @@ export function EditorialEditor({
       );
     } catch (e) {
       setFeatured(!next); // rollback
-      toast.error(e instanceof Error ? e.message : 'Could not update.');
+      toast.error(thrownWords(e, 'Could not update.'));
     } finally {
       setFeaturing(false);
     }

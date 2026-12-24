@@ -1,0 +1,44 @@
+1
+00:00:02,700 --> 00:00:06,156
+Binyag guide, part three: Unang setup.
+
+2
+00:00:07,856 --> 00:00:10,752
+Hindi kailangang tapusin lahat ngayon.
+
+3
+00:00:10,752 --> 00:00:19,592
+Ito ang magandang pagkakasunod: petsa at simbahan, plano at program, budget, guests, suppliers, tapos ang Event Hub.
+
+4
+00:00:21,292 --> 00:00:24,755
+Una, i-tap ang gear para sa Event settings.
+
+5
+00:00:24,755 --> 00:00:31,761
+Nandito ang Event Name, ang Date, at ang Ceremony time, ang oras ng binyag sa simbahan.
+
+6
+00:00:31,761 --> 00:00:36,110
+Sa Venues, ilagay ang simbahan o ang lugar ng handaan.
+
+7
+00:00:36,110 --> 00:00:38,284
+I-tap ang Done kapag tapos.
+
+8
+00:00:39,984 --> 00:00:44,107
+Sa ibaba ng Event settings, ang People with access.
+
+9
+00:00:44,107 --> 00:00:53,970
+Kayo ang nasa Hosts. Para sa asawa ninyo, i-tap ang Add a person, piliin siya mula sa guest list, at gawin siyang Co-host.
+
+10
+00:00:53,970 --> 00:00:58,416
+Ang Helpers, gaya ni lola, limitado ang kayang baguhin.
+
+11
+00:01:00,116 --> 00:01:03,596
+Sa susunod na video: Plano at program.
+

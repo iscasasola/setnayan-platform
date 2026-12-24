@@ -74,6 +74,6 @@ test('5 · every control in the portaled bar names the form', () => {
   const named = (kids.match(/<(?:button|SubmitButton)\b[^>]*?\bform=\{formId\}/g) ?? []).length;
   assert.ok(controls >= 2, `expected Save and Send in the bar, saw ${controls}`);
   assert.equal(named, controls, `${controls - named} control(s) in the portaled bar do not name the form — Send would post nothing`);
-  assert.match(maker, /<form\s+ref=\{formRef\}\s+id=\{formId\}/, 'the form lost the id its portaled controls name');
+  assert.match(maker, /<NotThroughForm\s+ref=\{formRef\}\s+id=\{formId\}/, 'the form lost the id its portaled controls name');
   assert.match(maker, /<QuotePinnedBar formRef=\{formRef\}>/);
 });

@@ -1,0 +1,84 @@
+1
+00:00:02,700 --> 00:00:08,628
+Hi po! Supplier guide, part one: Simula at tour ng dashboard.
+
+2
+00:00:10,328 --> 00:00:13,564
+Sa setnayan.com, i-tap ang Open your shop.
+
+3
+00:00:13,564 --> 00:00:19,112
+I-type ang pangalan ng shop, sagutin ang What do you do, tapos Continue.
+
+4
+00:00:20,812 --> 00:00:26,020
+Gumawa ng account gamit ang email ninyo, at i-tap ang Open my shop.
+
+5
+00:00:27,720 --> 00:00:31,576
+Pag-login, dito kayo laging babagsak: ang Today.
+
+6
+00:00:31,576 --> 00:00:34,147
+Listahan ito ng mga dapat gawin.
+
+7
+00:00:34,147 --> 00:00:39,048
+Para sa bagong shop, una sa listahan ang Finish your details.
+
+8
+00:00:40,748 --> 00:00:44,065
+Sa ibaba ng screen, may limang tabs.
+
+9
+00:00:44,065 --> 00:00:46,461
+Today, mga gagawin ngayon.
+
+10
+00:00:46,461 --> 00:00:49,870
+Clients, mga couple, events at chats.
+
+11
+00:00:49,870 --> 00:00:52,911
+Service cards, mga inaalok ninyo.
+
+12
+00:00:52,911 --> 00:00:55,859
+Shop, ang page at tools ng shop.
+
+13
+00:00:55,859 --> 00:00:59,084
+At Portfolio, mga litrato at video.
+
+14
+00:01:00,784 --> 00:01:05,623
+Sa Clients, makikita ang bawat client na nag-inquire o nag-book.
+
+15
+00:01:05,623 --> 00:01:10,840
+I-tap ang client para buksan ang chat, details, at Hub ng event nila.
+
+16
+00:01:12,540 --> 00:01:19,056
+Sa Service cards, nandito ang bawat service na inaalok ninyo, may presyo at litrato.
+
+17
+00:01:19,056 --> 00:01:21,228
+I-tap ang Edit para baguhin.
+
+18
+00:01:22,928 --> 00:01:31,366
+Sa Shop, makikita ang page ninyo at anim na buttons: Business, Promote, Toolkit, Badges, Plan, at Settings.
+
+19
+00:01:31,366 --> 00:01:35,072
+Tandaan ang Toolkit, dahil nandoon ang Scanner.
+
+20
+00:01:36,772 --> 00:01:44,020
+Sa taas, i-tap ang profile picture ninyo para sa Settings, notifications, help, at sign out.
+
+21
+00:01:45,720 --> 00:01:49,920
+Sa susunod na video: Shop details at service card.
+

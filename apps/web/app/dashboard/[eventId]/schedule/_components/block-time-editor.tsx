@@ -9,6 +9,7 @@ import { useState, useTransition } from 'react';
 import { Clock, Check, X, Pencil } from 'lucide-react';
 import { updateScheduleBlock } from '../actions';
 import { useSaveLoader } from '@/components/sd-loader';
+import { thrownWords } from '@/lib/thrown-words';
 
 /**
  * BlockTimeEditor — inline time-range edit affordance on BlockCard
@@ -111,7 +112,7 @@ export function BlockTimeEditor({
             setErrorMessage(null);
           } catch (err) {
             const msg =
-              err instanceof Error ? err.message : 'Could not save changes';
+              thrownWords(err, 'Could not save changes');
             setErrorMessage(msg);
           }
         });

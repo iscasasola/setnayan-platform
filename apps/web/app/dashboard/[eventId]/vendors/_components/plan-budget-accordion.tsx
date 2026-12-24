@@ -77,6 +77,7 @@ import { eventNoun } from '@/lib/event-noun';
 import { formatCount } from '@/lib/format-number';
 import { budgetPageHref } from '@/lib/pillar-parts';
 import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
+import { SafeForm } from '@/app/dashboard/[eventId]/_components/safe-form';
 
 const LOCKED = new Set<string>(BOOKED_EVENT_VENDOR_STATUSES);
 
@@ -1721,7 +1722,7 @@ function VendorCardAtom({
       {!locked &&
         (confirmRemove ? (
           <>
-            <form action={deleteVendor} style={{ display: 'contents' }}>
+            <SafeForm action={deleteVendor} style={{ display: 'contents' }}>
               <input type="hidden" name="event_id" value={eventId} />
               <input type="hidden" name="vendor_id" value={pick.vendor_id} />
               <SubmitButton
@@ -1732,7 +1733,7 @@ function VendorCardAtom({
               >
                 Remove
               </SubmitButton>
-            </form>
+            </SafeForm>
             <button
               type="button"
               className="vx-keep"

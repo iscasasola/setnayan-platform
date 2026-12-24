@@ -1178,7 +1178,7 @@ function TaskEditor({
             value=""
             empty="Seda banquet captain"
             maxLength={120}
-            openAsk={1}
+            openNow
             onKeep={async (t) => {
               const f: WhoFields = { who_kind: 'label', who_ref: t.trim(), crew: '' };
               if (!t.trim()) return { ok: false as const, error: 'Type who does it.' };

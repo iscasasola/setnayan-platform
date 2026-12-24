@@ -16,6 +16,7 @@ import {
 } from '@/lib/vendor-working-notes';
 import { addWorkingNoteAction } from '../actions';
 import { WorkingNoteSwipe } from './working-note-swipe';
+import { SafeForm } from '@/app/dashboard/[eventId]/_components/safe-form';
 
 /**
  * Working folder — notes (Coordinator P4 · corpus
@@ -137,7 +138,7 @@ export async function WorkingFolderNotes({
       </h2>
 
       {/* Composer — append-only; visibility chosen at write time. */}
-      <form action={addWorkingNoteAction} className="space-y-3">
+      <SafeForm action={addWorkingNoteAction} className="space-y-3">
         <input type="hidden" name="event_id" value={eventId} />
         <input type="hidden" name="vendor_id" value={vendorId} />
         <label htmlFor="working-folder-body" className="sr-only">
@@ -190,7 +191,7 @@ export async function WorkingFolderNotes({
             Add note
           </SubmitButton>
         </div>
-      </form>
+      </SafeForm>
 
       {notes.length === 0 ? (
         <p className="py-2 text-sm text-ink/70">No notes in this folder yet.</p>

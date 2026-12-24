@@ -1,0 +1,52 @@
+1
+00:00:02,700 --> 00:00:07,140
+Birthday guide, part three: Unang setup at ang link.
+
+2
+00:00:08,840 --> 00:00:11,727
+Hindi kailangang tapusin lahat ngayon.
+
+3
+00:00:11,727 --> 00:00:21,680
+Ito ang magandang pagkakasunod: petsa at venue, kung paano papasok ang guests, budget, ang program, suppliers, tapos ang Event Hub.
+
+4
+00:00:23,380 --> 00:00:26,745
+Una, i-tap ang gear para sa Event settings.
+
+5
+00:00:26,745 --> 00:00:34,024
+Nandito ang Event Name, ang Date ng birthday, at ang Venues, bahay man ninyo o function hall.
+
+6
+00:00:34,024 --> 00:00:38,955
+Sa ibaba, ang People with access, para sa kapamilyang tutulong.
+
+7
+00:00:38,955 --> 00:00:41,068
+I-tap ang Done kapag tapos.
+
+8
+00:00:42,768 --> 00:00:53,008
+Sa birthday, One QR for everyone ang simula: isang link at isang QR para sa lahat ng bisita, kaya hindi kailangan ng guest list.
+
+9
+00:00:53,008 --> 00:00:55,968
+I-tap ito para makita ang link ninyo.
+
+10
+00:00:57,668 --> 00:01:00,325
+Makikita rin ito sa gear ng Guests.
+
+11
+00:01:00,325 --> 00:01:03,969
+Sa How guests get in, naka-Anyone with the link.
+
+12
+00:01:03,969 --> 00:01:12,548
+Sa Your one link, i-tap ang Copy o Share para ipadala sa group chat ng pamilya, o ipa-print ang QR sa invitation.
+
+13
+00:01:14,248 --> 00:01:18,688
+Sa susunod na video: Guest list, budget at program.
+

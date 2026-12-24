@@ -467,7 +467,7 @@ function checkRegistrationNumber(f: CheckFacts): CheckResult {
       key,
       label,
       'No registration number is on file yet.',
-      'Since 2026-11-14 the shop is never asked to type the number (DECISION_LOG "VERIFICATION IS THREE PAPERS AND ONE SUBMIT"); it is read off the DTI/SEC paper. Nothing has been read yet, so there is nothing to compare. Read it off the certificate.',
+      'The shop is never asked to type it: it is read off the DTI/SEC paper. Nothing has been read yet, so there is nothing to compare. Read it off the certificate.',
     );
   }
   if (f.registrationNumberDuplicate) {

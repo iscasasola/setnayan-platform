@@ -34,6 +34,7 @@ import { ReceivedDropTile } from './received-drop-tile';
 import { ReceivedMatchPick } from './received-match-pick';
 import { ReceivedHeldList } from './received-held';
 import type { HeldRow } from '../received-auto';
+import { AreaFence } from '@/app/admin/_components/area-fence';
 
 export type ReceivedOpenRow = {
   received_id: number;
@@ -269,20 +270,22 @@ export function ReceivedCard({
       {lead ? <p className="mt-2 text-[14px] text-ink">{lead}</p> : null}
 
       {options.length > 0 ? (
-        <form action={approvePayment} className="mt-2 flex flex-wrap items-center gap-2">
-          <input type="hidden" name="intent" value="received-match" />
-          <input type="hidden" name="received_id" value={row.received_id} />
-          <input type="hidden" name="q" value={query} />
-          {next ? <input type="hidden" name="next" value={next} /> : null}
-          <ReceivedMatchPick
-            name="payment_id"
-            label="Match to"
-            placeholder="Match to"
-            dataAttr={`received-match-pick-${row.received_id}`}
-            options={options}
-            verb="Match to"
-          />
-        </form>
+        <AreaFence area="payments" level="basic">
+          <form action={approvePayment} className="mt-2 flex flex-wrap items-center gap-2">
+            <input type="hidden" name="intent" value="received-match" />
+            <input type="hidden" name="received_id" value={row.received_id} />
+            <input type="hidden" name="q" value={query} />
+            {next ? <input type="hidden" name="next" value={next} /> : null}
+            <ReceivedMatchPick
+              name="payment_id"
+              label="Match to"
+              placeholder="Match to"
+              dataAttr={`received-match-pick-${row.received_id}`}
+              options={options}
+              verb="Match to"
+            />
+          </form>
+        </AreaFence>
       ) : (
         <p className={`mt-2 ${TEMPLATE_SUBLINE}`}>No payment is waiting.</p>
       )}
@@ -290,25 +293,27 @@ export function ReceivedCard({
         <p className={`mt-1 ${TEMPLATE_SUBLINE}`}>Only the exact amount confirms here. A different amount opens their payment.</p>
       ) : null}
 
-      <form id={leaveForm} action={approvePayment} className="mt-2 flex flex-wrap items-center gap-2">
-        <input type="hidden" name="intent" value="received-leave" />
-        <input type="hidden" name="received_id" value={row.received_id} />
-        {next ? <input type="hidden" name="next" value={next} /> : null}
-        <FormPick
-          name="reason"
-          form={leaveForm}
-          label="Set aside"
-          placeholder="Set aside"
-          dataAttr={`received-leave-pick-${row.received_id}`}
-          options={[
-            { key: 'later', label: 'Leave for the next drop' },
-            { key: 'not_setnayan', label: 'Not a Setnayan payment' },
-          ]}
-        />
-        <SubmitButton className="ab min-h-11" pendingLabel="Saving…">
-          Set aside
-        </SubmitButton>
-      </form>
+      <AreaFence area="payments" level="basic">
+        <form id={leaveForm} action={approvePayment} className="mt-2 flex flex-wrap items-center gap-2">
+          <input type="hidden" name="intent" value="received-leave" />
+          <input type="hidden" name="received_id" value={row.received_id} />
+          {next ? <input type="hidden" name="next" value={next} /> : null}
+          <FormPick
+            name="reason"
+            form={leaveForm}
+            label="Set aside"
+            placeholder="Set aside"
+            dataAttr={`received-leave-pick-${row.received_id}`}
+            options={[
+              { key: 'later', label: 'Leave for the next drop' },
+              { key: 'not_setnayan', label: 'Not a Setnayan payment' },
+            ]}
+          />
+          <SubmitButton className="ab min-h-11" pendingLabel="Saving…">
+            Set aside
+          </SubmitButton>
+        </form>
+      </AreaFence>
     </div>
   );
 }
@@ -350,50 +355,54 @@ export function BuyerSaysPaidCard({
       </p>
 
       {matches.length > 0 ? (
-        <form action={approvePayment} className="mt-2 flex flex-wrap items-center gap-2">
-          <input type="hidden" name="intent" value="received-match" />
+        <AreaFence area="payments" level="basic">
+          <form action={approvePayment} className="mt-2 flex flex-wrap items-center gap-2">
+            <input type="hidden" name="intent" value="received-match" />
+            <input type="hidden" name="payment_id" value={payment.payment_id} />
+            <input type="hidden" name="q" value={query} />
+            {next ? <input type="hidden" name="next" value={next} /> : null}
+            <ReceivedMatchPick
+              name="received_id"
+              label="Match to a received one"
+              placeholder="Match to a received one"
+              dataAttr={`buyer-match-pick-${payment.payment_id}`}
+              options={matches.map(({ row, c }) => ({
+                key: String(row.received_id),
+                label: [
+                  row.amount_php != null ? formatPhp(Number(row.amount_php)) : 'Amount not read',
+                  manilaWhen(row.received_at),
+                  shortReference(row.reference),
+                  ...c.reasons.filter((x) => x !== 'Same amount'),
+                ]
+                  .filter(Boolean)
+                  .join(' · '),
+                who: payment.label,
+              }))}
+              verb="Confirm payment"
+            />
+          </form>
+        </AreaFence>
+      ) : null}
+
+      <AreaFence area="payments" level="basic">
+        <form id={notForm} action={approvePayment} className="mt-2 flex flex-wrap items-center gap-2">
+          <input type="hidden" name="intent" value="received-not" />
           <input type="hidden" name="payment_id" value={payment.payment_id} />
           <input type="hidden" name="q" value={query} />
           {next ? <input type="hidden" name="next" value={next} /> : null}
-          <ReceivedMatchPick
-            name="received_id"
-            label="Match to a received one"
-            placeholder="Match to a received one"
-            dataAttr={`buyer-match-pick-${payment.payment_id}`}
-            options={matches.map(({ row, c }) => ({
-              key: String(row.received_id),
-              label: [
-                row.amount_php != null ? formatPhp(Number(row.amount_php)) : 'Amount not read',
-                manilaWhen(row.received_at),
-                shortReference(row.reference),
-                ...c.reasons.filter((x) => x !== 'Same amount'),
-              ]
-                .filter(Boolean)
-                .join(' · '),
-              who: payment.label,
-            }))}
-            verb="Confirm payment"
+          <FormPick
+            name="reason"
+            form={notForm}
+            label="Not received"
+            placeholder="Not received"
+            dataAttr={`buyer-not-pick-${payment.payment_id}`}
+            options={Object.entries(NOT_RECEIVED_REASONS).map(([key, v]) => ({ key, label: v.label }))}
           />
+          <SubmitButton className="ab min-h-11" pendingLabel="Saving…">
+            Not received
+          </SubmitButton>
         </form>
-      ) : null}
-
-      <form id={notForm} action={approvePayment} className="mt-2 flex flex-wrap items-center gap-2">
-        <input type="hidden" name="intent" value="received-not" />
-        <input type="hidden" name="payment_id" value={payment.payment_id} />
-        <input type="hidden" name="q" value={query} />
-        {next ? <input type="hidden" name="next" value={next} /> : null}
-        <FormPick
-          name="reason"
-          form={notForm}
-          label="Not received"
-          placeholder="Not received"
-          dataAttr={`buyer-not-pick-${payment.payment_id}`}
-          options={Object.entries(NOT_RECEIVED_REASONS).map(([key, v]) => ({ key, label: v.label }))}
-        />
-        <SubmitButton className="ab min-h-11" pendingLabel="Saving…">
-          Not received
-        </SubmitButton>
-      </form>
+      </AreaFence>
     </div>
   );
 }

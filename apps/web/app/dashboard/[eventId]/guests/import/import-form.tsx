@@ -13,10 +13,12 @@
  * section ("Seat at Table 19" · "Move from Table 3 to Table 19" · "Take off their seat …"), and a seat change that
  * cannot be made is listed for its row and left as it is. An unread seat plan is said — never drawn as "no changes".
  */
-import { useActionState } from 'react';
+import { useActionState, useEffect, useRef, useState, type RefObject } from 'react';
 import { useFormStatus } from 'react-dom';
 import type { GuestImportSeats, GuestImportState } from './actions';
 import { InfoTip } from '@/app/_components/info-tip';
+import { isNextControlFlow, keepWhatWasTyped } from '@/lib/safe-form';
+import { thrownWords } from '@/lib/thrown-words';
 
 type Action = (prev: GuestImportState, formData: FormData) => Promise<GuestImportState>;
 
@@ -34,15 +36,41 @@ function Submit({ label, pending }: { label: string; pending: string }) {
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 export function GuestImportForm({ action }: { action: Action }) {
-  const [state, run] = useActionState(action, IDLE);
-  if (state.stage === 'preview') return <GuestImportPreview state={state} run={run} />;
-  return <GuestImportUpload state={state} run={run} />;
+  /* 📵 A post that never answered used to throw the screen away: the chosen file gone, the page back at its top, no
+     word of it (couple walk, 24 Dec 2026). Now the step stands as it was, the file still chosen, and says so. */
+  const upload = useRef<HTMLFormElement>(null);
+  const [unsent, setUnsent] = useState<string | null>(null);
+  /* The guest list opened as far down as the long preview was, with "Imported 2 guests" above the screen (walk, 24 Dec
+     2026). Leaving because it was saved starts the list at its top. */
+  const saved = useRef(false);
+  useEffect(
+    () => () => {
+      if (saved.current) window.scrollTo({ top: 0 });
+    },
+    [],
+  );
+  const [state, run] = useActionState(async (prev: GuestImportState, formData: FormData) => {
+    setUnsent(null);
+    try {
+      return await action(prev, formData);
+    } catch (e) {
+      if (isNextControlFlow(e)) {
+        saved.current = true;
+        throw e;
+      }
+      keepWhatWasTyped(upload.current);
+      setUnsent(thrownWords(e, 'That didn’t go through. Please try again.'));
+      return prev;
+    }
+  }, IDLE);
+  if (state.stage === 'preview') return <GuestImportPreview state={state} run={run} unsent={unsent} />;
+  return <GuestImportUpload state={state} run={run} unsent={unsent} form={upload} />;
 }
 
 type Preview = Extract<GuestImportState, { stage: 'preview' }>;
 
 /** The preview between the two clicks — drawn by the form, and by `/dev/guests-lab?part=import-preview`. */
-export function GuestImportPreview({ state, run }: { state: Preview; run: (formData: FormData) => void }) {
+export function GuestImportPreview({ state, run, unsent = null }: { state: Preview; run: (formData: FormData) => void; unsent?: string | null }) {
   const { counts, rows } = state;
   const found = counts.new + counts.changed + counts.same;
   const ready = counts.new + counts.changed;
@@ -110,6 +138,12 @@ export function GuestImportPreview({ state, run }: { state: Preview; run: (formD
 
       <SeatSection seats={seats} />
 
+      {unsent ? (
+        // An answer can be lost after the save landed: the server matches the list again, so a second press is safe.
+        <p role="alert" className="text-sn-base text-terracotta-700">
+          {unsent} Nobody is added twice.
+        </p>
+      ) : null}
       <div className="flex flex-col gap-3 sm:flex-row">
         {ready || seatChanges ? (
           <form action={run}>
@@ -130,9 +164,9 @@ export function GuestImportPreview({ state, run }: { state: Preview; run: (formD
   );
 }
 
-function GuestImportUpload({ state, run }: { state: GuestImportState; run: (formData: FormData) => void }) {
+function GuestImportUpload({ state, run, unsent, form }: { state: GuestImportState; run: (formData: FormData) => void; unsent: string | null; form: RefObject<HTMLFormElement | null> }) {
   return (
-    <form action={run} className="space-y-3">
+    <form ref={form} action={run} className="space-y-3">
       <h2 className="text-base font-semibold text-ink">3 · Upload it again</h2>
       <div className="text-sm text-ink/70">
         <InfoTip label="Upload the Excel file, or a CSV." labelAs="span" labelClassName="text-ink/70" align="start">
@@ -156,6 +190,11 @@ function GuestImportUpload({ state, run }: { state: GuestImportState; run: (form
         className="block w-full text-sm text-ink file:mr-3 file:rounded-md file:border-0 file:bg-ink/10 file:px-3 file:py-2 file:text-sm file:font-medium"
       />
       <Submit label="Check the file" pending="Reading…" />
+      {unsent ? (
+        <p role="alert" className="text-sn-base text-terracotta-700">
+          {unsent}
+        </p>
+      ) : null}
     </form>
   );
 }

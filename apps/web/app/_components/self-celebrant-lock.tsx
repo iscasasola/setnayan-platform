@@ -38,7 +38,7 @@ export function SelfCelebrantLock({
   inputClassName: string;
   /** Leave for the For ▾ row on another page (the onboarding wizards). */
   changeHref?: string;
-  /** Or open the For ▾ row on THIS page (the grid's inline form). */
+  /** Or open the For ▾ row on THIS page (the grid's inline form). With `changeHref`: run on the way out. */
   onChange?: () => void;
   /** One more quiet line under the field (e.g. "Turning 40"). */
   note?: string | null;
@@ -68,7 +68,7 @@ export function SelfCelebrantLock({
       <p className="mt-2 text-xs text-ink/55" data-self-celebrant-line>
         {SELF_CELEBRANT_LINE} ·{' '}
         {changeHref ? (
-          <Link className="font-medium text-ink/70 underline underline-offset-2 hover:text-ink" href={changeHref}>
+          <Link className="font-medium text-ink/70 underline underline-offset-2 hover:text-ink" href={changeHref} onClick={onChange}>
             {SELF_CELEBRANT_CHANGE}
           </Link>
         ) : (

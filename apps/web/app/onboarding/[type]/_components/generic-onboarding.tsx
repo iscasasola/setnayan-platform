@@ -42,7 +42,7 @@ import {
   ordinal,
 } from '@/lib/anchor-celebration-dates';
 import { takeHonoree, type HonoreeCarry } from '@/lib/onboarding/honoree-handoff';
-import { forgetOnboardingDraft, onboardingDraftKey, readOnboardingDraft, writeOnboardingDraft } from '@/lib/onboarding/draft';
+import { markChangingWho, onboardingDraftFor, onboardingDraftKey, takeArrival } from '@/lib/onboarding/draft';
 import { takeMoment } from '@/lib/onboarding/moment-handoff';
 import { birthdayWhoFromAge } from '@/lib/onboarding/birthday-who-from-age';
 import { birthdayMilestoneFromAge } from '@/lib/onboarding/birthday-milestone-from-age';
@@ -129,6 +129,8 @@ type Props = {
   revealByPersona: Record<string, GenericPersonaReveal>;
   quizAxes: ExpAxis[];
   authed: boolean;
+  /** The signed-in account's id, or null — whose draft this is (lib/onboarding/draft.ts). */
+  draftOwner: string | null;
   anonEnabled: boolean;
   resume: boolean;
   /**
@@ -280,6 +282,7 @@ export function GenericOnboarding(props: Props) {
     revealByPersona,
     quizAxes,
     authed,
+    draftOwner,
     resume,
     firstRun = false,
     nextPath = null,
@@ -303,7 +306,8 @@ export function GenericOnboarding(props: Props) {
   const run = firstRun && authed;
   const router = useRouter();
   const today = todayISO ?? manilaToday();
-  const draftKey = onboardingDraftKey(eventType);
+  // 💾 Whose draft this is, and which one they may see: lib/onboarding/draft.ts.
+  const [draft] = useState(() => onboardingDraftFor<Draft>(onboardingDraftKey(eventType), draftOwner));
 
   const [step, setStep] = useState(0);
   // ↩ The screen a saved draft was left on, until the restored answers have rebuilt the list it is looked up in.
@@ -536,10 +540,18 @@ export function GenericOnboarding(props: Props) {
     // per-key so a resumed session and any user edit always win over the prefill.
     let seededDetails: Record<string, string> = { ...prefillDetails };
     let seededSpecialty: Record<string, unknown> = { ...prefillSpecialty };
-    /** Where the saved draft was left — dropped when this visit is a new start. */
+    // A NEW START OPENS EMPTY: picked on the create grid, or tapped on a Year row. Only what that start itself says is
+    // filled in; an earlier draft of this type is dropped. A refresh or a sign-in carries none of these, and restores.
+    // "Change who it’s for" comes back through the same grid with the answers kept, on the first screen.
+    const carried = takeHonoree();
+    const moment = takeMoment();
+    const arrival = takeArrival(eventType);
+    const newStart = arrival !== 'changing_who' && (arrival !== null || carried !== null || moment !== null);
+    if (newStart) draft.startAfresh();
+    /** Where the saved draft was left. */
     let left: { screen: string | null; forSelf: boolean } | null = null;
     try {
-      const d = readOnboardingDraft<Draft>(draftKey);
+      const d = newStart ? null : draft.read(resume);
       if (d) {
         setDisplayName(d.displayName ?? '');
         setHonoree(d.honoree ?? '');
@@ -566,7 +578,7 @@ export function GenericOnboarding(props: Props) {
           setPreset(d.preset);
           setNeeds(d.needs);
         }
-        left = { screen: resume ? 'congrats' : d.screen ?? null, forSelf: d.momentForSelf === true };
+        if (arrival === null) left = { screen: resume ? 'congrats' : d.screen ?? null, forSelf: d.momentForSelf === true };
       }
     } catch {
       /* ignore corrupt draft */
@@ -576,9 +588,7 @@ export function GenericOnboarding(props: Props) {
     // name never touches the URL) so this flow CONFIRMS the celebrant instead of
     // asking the same question twice. Only for the types that actually ask.
     if (asksHonoree) {
-      const carried = takeHonoree();
       if (carried) {
-        left = null;
         setHonoree(carried.name);
         // "For · You" on the grid (owner 2026-10-26): the celebrant is the account
         // holder — show the settled "This one's yours" chip, never the empty box.
@@ -589,8 +599,6 @@ export function GenericOnboarding(props: Props) {
         setHonoreeDependentId(carried.dependentId);
       }
     } else {
-      const carried = takeHonoree();
-      if (carried) left = null;
       if (carried?.dependentId) setCarriedLink(carried);
       if (carried?.forSelf) carriedForSelf.current = true;
     }
@@ -604,12 +612,8 @@ export function GenericOnboarding(props: Props) {
     // in it, changeable, and the celebrant line still has its field. Nothing is
     // removed from the sequence — dropping a screen here would shift every
     // later index, and `?resume=1` navigates BY index (just above).
-    const moment = takeMoment();
     if (moment) {
-      left = null;
-      // The draft wins: a day the person actually chose on an earlier visit is
-      // never overwritten by the suggestion that brought them here.
-      if (moment.celebrationISO) setDateValue((v) => v || moment.celebrationISO!);
+      if (moment.celebrationISO) setDateValue(moment.celebrationISO);
       if (moment.forSelf) setMomentForSelf(true);
       // The day the moment is ABOUT — kept apart from `anchorDate` on purpose;
       // see the knownDayISO note below for why pouring it in there would print
@@ -619,14 +623,12 @@ export function GenericOnboarding(props: Props) {
       if (moment.age != null) setCarriedAge(moment.age);
       // ── ANSWER THE AGE-BRACKET QUESTION FROM THE AGE WE WERE HANDED ───────
       // The Year row printed "turning 40" and the wizard then asked which
-      // bracket the birthday was in. Seeded ONLY when the draft has no answer
-      // of its own: a bracket the person actually chose on an earlier visit
-      // always wins over one derived for them.
+      // bracket the birthday was in.
       // The age itself is what crosses; the answer is derived below, in one
       // place, so the carry and the profile cannot disagree about the mapping.
     }
     // ↩ A refresh midway comes back to the same screen, as the wedding flow does (walk of 24 Dec 2026); after sign-in it
-    // is still the final one. An event just started from the grid or from a Year row begins at the first screen.
+    // is still the final one.
     if (left) {
       if (left.forSelf) setMomentForSelf(true);
       setReturnTo(left.screen);
@@ -634,7 +636,7 @@ export function GenericOnboarding(props: Props) {
     setDetails(seededDetails);
     setSpecialtyValues(seededSpecialty);
     setHydrated(true);
-  }, [draftKey, resume, screens, prefillDetails, prefillSpecialty, asksHonoree, setupView]);
+  }, [draft, eventType, resume, screens, prefillDetails, prefillSpecialty, asksHonoree, setupView]);
 
   // The Papic picks are never kept (see `servicesSelection`), so a person who had picked something and moved on comes back
   // to that screen and picks again, rather than past it with the picks silently gone.
@@ -656,8 +658,8 @@ export function GenericOnboarding(props: Props) {
   useEffect(() => {
     if (!hydrated || returnTo !== null) return;
     const d: Draft = { v: 1, startedAt: Date.now(), screen: draftScreen, momentForSelf, displayName, honoree, anchorDate, anchorOrigin, recurs, dateValue, dateMode, dateMonths, dateCandidates, windowStart, windowEnd, eventDays, pax, region, axes, details, specialtyValues, ...(setupAnswers ? { setup: setupAnswers } : {}), ...(engine ? { preset, needs } : {}) };
-    writeOnboardingDraft(draftKey, d);
-  }, [hydrated, returnTo, draftKey, draftScreen, momentForSelf, displayName, honoree, anchorDate, anchorOrigin, recurs, dateValue, dateMode, dateMonths, dateCandidates, windowStart, windowEnd, eventDays, pax, region, axes, details, specialtyValues, setupAnswers, engine, preset, needs]);
+    draft.keep(d);
+  }, [hydrated, returnTo, draft, draftScreen, momentForSelf, displayName, honoree, anchorDate, anchorOrigin, recurs, dateValue, dateMode, dateMonths, dateCandidates, windowStart, windowEnd, eventDays, pax, region, axes, details, specialtyValues, setupAnswers, engine, preset, needs]);
 
   // ── ANCHOR ≠ CELEBRATION ────────────────────────────────────────────────────
   // `anchor_date` is what the event commemorates; `event_date` is when it is
@@ -1214,7 +1216,7 @@ export function GenericOnboarding(props: Props) {
       payload.captchaToken = await mintTurnstileToken('onboarding');
       const res = await commitOnboardingEvent(payload);
       if (res.ok) {
-        forgetOnboardingDraft(draftKey);
+        draft.forget();
       // Plain "continue free" finish: if the couple was sent here from a
       // vendor-invite claim to create their first event, return them to it
       // (/vendor-invite/[slug]) to finish shortlisting; else land on the
@@ -1513,6 +1515,7 @@ export function GenericOnboarding(props: Props) {
                   changeHref={
                     nextPath ? `/dashboard/create-event?next=${encodeURIComponent(nextPath)}` : '/dashboard/create-event'
                   }
+                  onChange={() => markChangingWho(eventType)}
                   note={momentAge != null ? `Turning ${momentAge}` : null}
                 />
               </div>

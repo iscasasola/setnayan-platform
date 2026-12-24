@@ -354,7 +354,10 @@ export function CardSaveState({ copy }: { copy?: Record<string, string> }) {
   useEffect(() => {
     const form = anchor.current?.closest('form');
     if (!form) return;
-    setSlot(form.id ? document.getElementById(`${form.id}-saved`) : null);
+    /* The slot of THIS card. The panel is drawn twice — the side rail and the phone's sheet, one of them hidden — with the
+       same ids, so an id looked up in the page answered with the hidden one: on a phone "Saving…", "Saved" and "Couldn’t
+       save. Try again" were drawn where nobody could see them (couple walk, 24 Dec 2026). */
+    setSlot((form.closest('[data-guest-card-root]') ?? form).querySelector<HTMLElement>('[data-guest-card-save-slot]'));
     const heard = () => setEdited(true);
     form.addEventListener('input', heard);
     form.addEventListener('change', heard);
@@ -377,8 +380,14 @@ export function CardSaveState({ copy }: { copy?: Record<string, string> }) {
   useEffect(() => {
     if (edited) setShown(false);
   }, [edited]);
+  /* A save that failed is brought into sight: the slot heads the card, and the row just typed is often far below it. */
+  const lineRef = useRef<HTMLSpanElement>(null);
+  const failedNow = outcome.kind === 'failed' && !pending;
+  useEffect(() => {
+    if (failedNow) lineRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [failedNow, outcome]);
   const line = (
-    <span role={outcome.kind === 'failed' && !pending ? 'alert' : 'status'} aria-live="polite" data-autosave-line="" className="inline-flex min-h-[1.25rem] flex-wrap items-center justify-end gap-x-2 text-xs text-ink/55">
+    <span ref={lineRef} role={outcome.kind === 'failed' && !pending ? 'alert' : 'status'} aria-live="polite" data-autosave-line="" className="scroll-mt-32 inline-flex min-h-[1.25rem] flex-wrap items-center justify-end gap-x-2 text-xs text-ink/55">
       {pending ? (
         'Saving…'
       ) : outcome.kind === 'failed' ? (

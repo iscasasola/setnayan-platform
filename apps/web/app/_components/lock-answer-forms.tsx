@@ -3,6 +3,7 @@ import { AskSubmit } from '@/app/_components/ask-submit';
 import dynamic from 'next/dynamic';
 import { BookingFeeNotice } from '@/app/_components/booking-fee-notice';
 import type { FeeDisclosure } from '@/lib/booking-fee-disclosure';
+import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
 /**
  * ⚡ LOADED WHEN IT IS FIRST NEEDED. The decline's Why ▾ + note are a Field-template row (`TypedRow`), and this card rides
@@ -57,25 +58,25 @@ export function LockAnswerForms({
   return (
     <div className="w-full">
       <BookingFeeNotice disclosure={feeForecast} />
-      <form action={agreeLock}>
+      <NotThroughForm action={agreeLock}>
         <input type="hidden" name="vendor_id" value={eventVendorId} />
         <input type="hidden" name="return_to" value={returnTo} />
         {/* 2026-10-12 look calls: the main answer is terracotta, 44 px — the
             customer card's Agree (`booking-ask-panel.tsx`) is the same button. */}
         <AskSubmit tone="brand" main icon={<Check aria-hidden strokeWidth={1.9} />} label="Agree to this booking" pendingLabel="Agreeing…" />
-      </form>
+      </NotThroughForm>
       <details className="mt-2">
         <summary className="flex min-h-11 cursor-pointer items-center text-sm text-ink/60">
           Can&rsquo;t take this booking?
         </summary>
-        <form action={declineLock} className="mt-2 flex flex-wrap items-center gap-2">
+        <NotThroughForm action={declineLock} className="mt-2 flex flex-wrap items-center gap-2">
           <input type="hidden" name="vendor_id" value={eventVendorId} />
           <input type="hidden" name="return_to" value={returnTo} />
           {/* Why ▾ + an optional line, joined into the one \`reason\` field the action reads (no Undo — the couple
               is told at once). */}
           <DeclineReasonFields />
           <AskSubmit tone="neutral" icon={<X aria-hidden strokeWidth={1.9} />} label="Turn it down" pendingLabel="Sending…" />
-        </form>
+        </NotThroughForm>
       </details>
     </div>
   );

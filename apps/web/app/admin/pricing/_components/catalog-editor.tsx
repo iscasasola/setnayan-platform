@@ -62,6 +62,7 @@ import {
   PricingFormulaContext,
   usePricingFormula,
 } from '@/app/admin/pricing/_components/pricing-formula-card';
+import { AreaFence } from '@/app/admin/_components/area-fence';
 
 // ─── Shared row shape ──────────────────────────────────────────────────────
 
@@ -563,27 +564,31 @@ function RemoveAllBar({ count }: { count: number }) {
   return (
     <div className="flex flex-wrap items-center gap-2.5 border-b border-ink/5 py-2.5">
       {!confirming ? (
-        <ActionButton
-          tone="danger"
-          icon={<Trash2 aria-hidden strokeWidth={1.9} />}
-          label={`Remove all ${formatCount(count)} for good`}
-          onClick={() => setConfirming(true)}
-        />
-      ) : (
-        <form action={formAction} className="flex flex-wrap items-center gap-2.5">
-          <span className="text-xs text-ink/70">
-            None of these has ever been sold and nothing points at them. This cannot be undone.
-          </span>
-          <ActionButton tone="neutral" quiet icon={<X aria-hidden strokeWidth={1.9} />} label="Cancel" onClick={() => setConfirming(false)} />
+        <AreaFence area="prices_promos" level="escalated">
           <ActionButton
             tone="danger"
-            main
-            type="submit"
-            disabled={pending}
             icon={<Trash2 aria-hidden strokeWidth={1.9} />}
-            label={pending ? 'Removing…' : `Remove all ${formatCount(count)}`}
+            label={`Remove all ${formatCount(count)} for good`}
+            onClick={() => setConfirming(true)}
           />
-        </form>
+        </AreaFence>
+      ) : (
+        <AreaFence area="prices_promos" level="escalated">
+          <form action={formAction} className="flex flex-wrap items-center gap-2.5">
+            <span className="text-xs text-ink/70">
+              None of these has ever been sold and nothing points at them. This cannot be undone.
+            </span>
+            <ActionButton tone="neutral" quiet icon={<X aria-hidden strokeWidth={1.9} />} label="Cancel" onClick={() => setConfirming(false)} />
+            <ActionButton
+              tone="danger"
+              main
+              type="submit"
+              disabled={pending}
+              icon={<Trash2 aria-hidden strokeWidth={1.9} />}
+              label={pending ? 'Removing…' : `Remove all ${formatCount(count)}`}
+            />
+          </form>
+        </AreaFence>
       )}
       <span className="text-[11px] text-ink/45">This is the broom — it is your press, on your day.</span>
     </div>
@@ -827,177 +832,179 @@ function SaveSection({ row }: { row: PriceRowProp }) {
   const [priceBoxKey, setPriceBoxKey] = useState(0);
 
   return (
-    <form action={formAction} id={`form-save-${row.code}`}>
-      <input type="hidden" name={row.kind === 'retail' ? 'service_code' : row.kind === 'bundle' ? 'package_code' : 'sku_code'} value={row.code} />
+    <AreaFence area="prices_promos" level="escalated">
+      <form action={formAction} id={`form-save-${row.code}`}>
+        <input type="hidden" name={row.kind === 'retail' ? 'service_code' : row.kind === 'bundle' ? 'package_code' : 'sku_code'} value={row.code} />
 
-      <div className="border-b border-ink/10 p-4">
-        <h4 className="mb-2.5 text-[11.5px] font-bold uppercase tracking-[0.1em] text-[color:var(--m-slate-2)]">What it is</h4>
-        {/* Row 22 (2026-10-01): supplier plans are renamed here too — the
-            name used to be fixed in code, and nothing keys on it. */}
-        <div className="mb-3">
-          <FieldLabel>{row.kind === 'vendor' ? 'Name suppliers see' : 'Name customers see'}</FieldLabel>
-          <input name="title" required defaultValue={row.title} className="input-field h-9 w-full text-sm" />
-        </div>
-        <div>
-          <FieldLabel>What this is for</FieldLabel>
-          <textarea
-            name="desc"
-            defaultValue={row.description ?? ''}
-            rows={2}
-            placeholder="Say it the way you'd say it to a customer."
-            className="input-field min-h-[52px] w-full py-2 text-sm leading-relaxed"
-          />
-          <span className="mt-1 block text-[11px] text-ink/45">
-            Always in this form while the card is open — it can no longer be saved away by accident.
-          </span>
-        </div>
-      </div>
-
-      <div className="border-b border-ink/10 p-4">
-        <h4 className="mb-2.5 text-[11.5px] font-bold uppercase tracking-[0.1em] text-[color:var(--m-slate-2)]">
-          What it costs {row.kind === 'vendor' ? 'a supplier' : 'them'}
-        </h4>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="border-b border-ink/10 p-4">
+          <h4 className="mb-2.5 text-[11.5px] font-bold uppercase tracking-[0.1em] text-[color:var(--m-slate-2)]">What it is</h4>
+          {/* Row 22 (2026-10-01): supplier plans are renamed here too — the
+              name used to be fixed in code, and nothing keys on it. */}
+          <div className="mb-3">
+            <FieldLabel>{row.kind === 'vendor' ? 'Name suppliers see' : 'Name customers see'}</FieldLabel>
+            <input name="title" required defaultValue={row.title} className="input-field h-9 w-full text-sm" />
+          </div>
           <div>
-            <FieldLabel>Price</FieldLabel>
-            <MoneyField key={priceBoxKey} name="price" defaultValue={price} onChange={setPrice} />
+            <FieldLabel>What this is for</FieldLabel>
+            <textarea
+              name="desc"
+              defaultValue={row.description ?? ''}
+              rows={2}
+              placeholder="Say it the way you'd say it to a customer."
+              className="input-field min-h-[52px] w-full py-2 text-sm leading-relaxed"
+            />
+            <span className="mt-1 block text-[11px] text-ink/45">
+              Always in this form while the card is open — it can no longer be saved away by accident.
+            </span>
           </div>
-          {row.kind === 'retail' && (
-            <div>
-              <FieldLabel>Sign-up price</FieldLabel>
-              <MoneyField
-                name="onboarding_price"
-                defaultValue={row.onboardingPrice != null ? String(row.onboardingPrice) : ''}
-                placeholder="leave blank if there isn't one"
-              />
-              <span className="mt-1 block text-[11px] text-ink/45">
-                Charged when bought during event sign-up. Most prices have none.
-              </span>
-            </div>
-          )}
         </div>
-        {row.kind === 'retail' && (
-          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <FormRows data="price-billing">
-                <ChosenRow
-                  data="price-billing"
-                  name="Charged"
-                  value={billing}
-                  options={[
-                    { key: 'one_time', label: 'Once' },
-                    { key: 'per_day', label: 'Per day of the event' },
-                    { key: 'per_year', label: 'Per year' },
-                    { key: 'per_28d', label: 'Every 28 days' },
-                  ]}
-                  onPick={setBilling}
-                  dataAttr="data-price-billing"
-                />
-              </FormRows>
-              <input type="hidden" name="billing_period" value={billing} />
-            </div>
-            <div>
-              <FieldLabel>Priced per head?</FieldLabel>
-              <label className="flex h-9 items-center gap-2 text-sm text-ink/70">
-                <input
-                  type="checkbox"
-                  name="is_pax_priced"
-                  defaultChecked={row.isPaxPriced}
-                  onChange={(e) => setPaxOn(e.target.checked)}
-                  className="h-4 w-4 rounded border-ink/30"
-                />
-                Scales with guest count
-              </label>
-            </div>
-          </div>
-        )}
-        {row.kind === 'retail' && paxOn && (
-          <div className="mt-3 grid grid-cols-2 gap-3 rounded-lg border border-ink/10 bg-ink/[0.02] p-3 sm:grid-cols-4">
-            <div>
-              <FieldLabel>Floor (guests)</FieldLabel>
-              <input
-                name="pax_floor"
-                type="number"
-                min="1"
-                defaultValue={row.paxFloor ?? ''}
-                className="input-field h-9 w-full text-sm"
-              />
-            </div>
-            <div>
-              <FieldLabel>Floor price</FieldLabel>
-              <MoneyField name="pax_floor_price" defaultValue={row.paxFloorPrice != null ? String(row.paxFloorPrice) : ''} />
-            </div>
-            <div>
-              <FieldLabel>Step size</FieldLabel>
-              <input
-                name="pax_increment_size"
-                type="number"
-                min="1"
-                defaultValue={row.paxIncrementSize ?? ''}
-                className="input-field h-9 w-full text-sm"
-              />
-            </div>
-            <div>
-              <FieldLabel>Step price</FieldLabel>
-              <MoneyField
-                name="pax_increment_price"
-                defaultValue={row.paxIncrementPrice != null ? String(row.paxIncrementPrice) : ''}
-              />
-            </div>
-          </div>
-        )}
-      </div>
 
-      {row.kind === 'retail' && (
         <div className="border-b border-ink/10 p-4">
           <h4 className="mb-2.5 text-[11.5px] font-bold uppercase tracking-[0.1em] text-[color:var(--m-slate-2)]">
-            What it costs us
+            What it costs {row.kind === 'vendor' ? 'a supplier' : 'them'}
           </h4>
-          <div className="max-w-[230px]">
-            <FieldLabel>Base cost (what it costs us)</FieldLabel>
-            <MoneyField name="cost" defaultValue={cost} placeholder="blank" onChange={setCost} />
-          </div>
-          <p className="mt-2 text-[13px] text-ink/60">
-            {margin !== null ? (
-              <>
-                Margin <b className="tabular-nums text-ink">{margin}%</b>
-              </>
-            ) : (
-              "No cost recorded — no margin shown."
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <FieldLabel>Price</FieldLabel>
+              <MoneyField key={priceBoxKey} name="price" defaultValue={price} onChange={setPrice} />
+            </div>
+            {row.kind === 'retail' && (
+              <div>
+                <FieldLabel>Sign-up price</FieldLabel>
+                <MoneyField
+                  name="onboarding_price"
+                  defaultValue={row.onboardingPrice != null ? String(row.onboardingPrice) : ''}
+                  placeholder="leave blank if there isn't one"
+                />
+                <span className="mt-1 block text-[11px] text-ink/45">
+                  Charged when bought during event sign-up. Most prices have none.
+                </span>
+              </div>
             )}
-          </p>
-          {formulaFor != null && (
-            <div className="mt-2 flex flex-wrap items-center gap-2 text-[13px] text-ink/60" data-formula-use="">
-              <span className="tabular-nums">
-                Formula price <b className="text-ink">₱{formulaFor.toLocaleString('en-PH')}</b>
-              </span>
-              {String(formulaFor) === price && String(row.price) !== price && (
-                <span className="text-[12px] text-ink/55">In the Price box — press Save this price to send it.</span>
-              )}
-              {String(formulaFor) !== price && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPrice(String(formulaFor));
-                    setPriceBoxKey((k) => k + 1);
-                  }}
-                  className="rounded-md border border-ink/20 px-3 py-1 text-xs font-medium text-ink/70 transition hover:bg-ink/5"
-                >
-                  Use formula price
-                </button>
-              )}
+          </div>
+          {row.kind === 'retail' && (
+            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <FormRows data="price-billing">
+                  <ChosenRow
+                    data="price-billing"
+                    name="Charged"
+                    value={billing}
+                    options={[
+                      { key: 'one_time', label: 'Once' },
+                      { key: 'per_day', label: 'Per day of the event' },
+                      { key: 'per_year', label: 'Per year' },
+                      { key: 'per_28d', label: 'Every 28 days' },
+                    ]}
+                    onPick={setBilling}
+                    dataAttr="data-price-billing"
+                  />
+                </FormRows>
+                <input type="hidden" name="billing_period" value={billing} />
+              </div>
+              <div>
+                <FieldLabel>Priced per head?</FieldLabel>
+                <label className="flex h-9 items-center gap-2 text-sm text-ink/70">
+                  <input
+                    type="checkbox"
+                    name="is_pax_priced"
+                    defaultChecked={row.isPaxPriced}
+                    onChange={(e) => setPaxOn(e.target.checked)}
+                    className="h-4 w-4 rounded border-ink/30"
+                  />
+                  Scales with guest count
+                </label>
+              </div>
+            </div>
+          )}
+          {row.kind === 'retail' && paxOn && (
+            <div className="mt-3 grid grid-cols-2 gap-3 rounded-lg border border-ink/10 bg-ink/[0.02] p-3 sm:grid-cols-4">
+              <div>
+                <FieldLabel>Floor (guests)</FieldLabel>
+                <input
+                  name="pax_floor"
+                  type="number"
+                  min="1"
+                  defaultValue={row.paxFloor ?? ''}
+                  className="input-field h-9 w-full text-sm"
+                />
+              </div>
+              <div>
+                <FieldLabel>Floor price</FieldLabel>
+                <MoneyField name="pax_floor_price" defaultValue={row.paxFloorPrice != null ? String(row.paxFloorPrice) : ''} />
+              </div>
+              <div>
+                <FieldLabel>Step size</FieldLabel>
+                <input
+                  name="pax_increment_size"
+                  type="number"
+                  min="1"
+                  defaultValue={row.paxIncrementSize ?? ''}
+                  className="input-field h-9 w-full text-sm"
+                />
+              </div>
+              <div>
+                <FieldLabel>Step price</FieldLabel>
+                <MoneyField
+                  name="pax_increment_price"
+                  defaultValue={row.paxIncrementPrice != null ? String(row.paxIncrementPrice) : ''}
+                />
+              </div>
             </div>
           )}
         </div>
-      )}
 
-      <div className="flex items-center gap-2 p-4">
-        <ActionButton tone="brand" main type="submit" icon={<Save aria-hidden strokeWidth={1.9} />} label="Save this price" />
-        {state.message && (
-          <span className={`text-xs ${state.ok ? 'text-success-800' : 'text-danger-700'}`}>{state.message}</span>
+        {row.kind === 'retail' && (
+          <div className="border-b border-ink/10 p-4">
+            <h4 className="mb-2.5 text-[11.5px] font-bold uppercase tracking-[0.1em] text-[color:var(--m-slate-2)]">
+              What it costs us
+            </h4>
+            <div className="max-w-[230px]">
+              <FieldLabel>Base cost (what it costs us)</FieldLabel>
+              <MoneyField name="cost" defaultValue={cost} placeholder="blank" onChange={setCost} />
+            </div>
+            <p className="mt-2 text-[13px] text-ink/60">
+              {margin !== null ? (
+                <>
+                  Margin <b className="tabular-nums text-ink">{margin}%</b>
+                </>
+              ) : (
+                "No cost recorded — no margin shown."
+              )}
+            </p>
+            {formulaFor != null && (
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-[13px] text-ink/60" data-formula-use="">
+                <span className="tabular-nums">
+                  Formula price <b className="text-ink">₱{formulaFor.toLocaleString('en-PH')}</b>
+                </span>
+                {String(formulaFor) === price && String(row.price) !== price && (
+                  <span className="text-[12px] text-ink/55">In the Price box — press Save this price to send it.</span>
+                )}
+                {String(formulaFor) !== price && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPrice(String(formulaFor));
+                      setPriceBoxKey((k) => k + 1);
+                    }}
+                    className="rounded-md border border-ink/20 px-3 py-1 text-xs font-medium text-ink/70 transition hover:bg-ink/5"
+                  >
+                    Use formula price
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
         )}
-      </div>
-    </form>
+
+        <div className="flex items-center gap-2 p-4">
+          <ActionButton tone="brand" main type="submit" icon={<Save aria-hidden strokeWidth={1.9} />} label="Save this price" />
+          {state.message && (
+            <span className={`text-xs ${state.ok ? 'text-success-800' : 'text-danger-700'}`}>{state.message}</span>
+          )}
+        </div>
+      </form>
+    </AreaFence>
   );
 }
 
@@ -1079,7 +1086,9 @@ function CardFooter({
   return (
     <div className="p-4">
       {view === 'sale' && !retiring && (
-        <ActionButton tone="neutral" icon={<Archive aria-hidden strokeWidth={1.9} />} label="Retire this price" onClick={() => setRetiring(true)} />
+        <AreaFence area="prices_promos" level="escalated">
+          <ActionButton tone="neutral" icon={<Archive aria-hidden strokeWidth={1.9} />} label="Retire this price" onClick={() => setRetiring(true)} />
+        </AreaFence>
       )}
       {view === 'sale' && retiring && (
         <form action={retireFormAction} className="space-y-2.5">
@@ -1125,19 +1134,23 @@ function CardFooter({
       )}
 
       {view !== 'sale' && (
-        <form action={reactivateFormAction} className="inline-flex items-center gap-2">
-          <input type="hidden" name={codeField} value={row.code} />
-          <ActionButton tone="ok" type="submit" icon={<RotateCcw aria-hidden strokeWidth={1.9} />} label="Put back on sale" />
-          {reactivateState.message && (
-            <span className={`text-xs ${reactivateState.ok ? 'text-success-800' : 'text-danger-700'}`}>{reactivateState.message}</span>
-          )}
-        </form>
+        <AreaFence area="prices_promos" level="escalated">
+          <form action={reactivateFormAction} className="inline-flex items-center gap-2">
+            <input type="hidden" name={codeField} value={row.code} />
+            <ActionButton tone="ok" type="submit" icon={<RotateCcw aria-hidden strokeWidth={1.9} />} label="Put back on sale" />
+            {reactivateState.message && (
+              <span className={`text-xs ${reactivateState.ok ? 'text-success-800' : 'text-danger-700'}`}>{reactivateState.message}</span>
+            )}
+          </form>
+        </AreaFence>
       )}
 
       {canOfferRemove && (
         <div className="mt-2.5">
           {!removing ? (
-            <ActionButton tone="danger" icon={<Trash2 aria-hidden strokeWidth={1.9} />} label="Remove for good" onClick={() => setRemoving(true)} />
+            <AreaFence area="prices_promos" level="escalated">
+              <ActionButton tone="danger" icon={<Trash2 aria-hidden strokeWidth={1.9} />} label="Remove for good" onClick={() => setRemoving(true)} />
+            </AreaFence>
           ) : (
             <form action={removeFormAction} className="space-y-2">
               <input type="hidden" name="service_code" value={row.code} />

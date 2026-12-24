@@ -14,6 +14,7 @@ import { fetchUserEvents, formatEventDate, userEventsReadRefused, type EventWith
 import { readOwnNotifications, readUnreadNotificationCount } from '@/lib/notifications';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
+import { manilaDayLabel } from '@/lib/admin/manila-stamp';
 
 export const metadata = { title: 'View as · Admin' };
 
@@ -125,7 +126,7 @@ export default async function ViewAsPersonPage({ params }: { params: Promise<{ u
             items={[
               ['Name', name],
               ['Username', u?.slug ? `@${u.slug}` : 'None yet'],
-              ['Joined', u?.created_at ? formatEventDate(u.created_at.slice(0, 10)) : 'Not recorded'],
+              ['Joined', u?.created_at ? manilaDayLabel(u.created_at) : 'Not recorded'],
             ]}
           />
         )}

@@ -35,6 +35,35 @@ export function backAsksMayArm(state: unknown, id: string): boolean {
   return st?.[BACK_ASKS_KEY] !== id && !layerHolder(st);
 }
 
+/**
+ * 🔖 THE ROUTER'S OWN REWRITE KEEPS THE GUARD'S KEY (walk, 24 Dec 2026). A save that refreshes the page makes Next
+ * rewrite the entry on top with ITS state alone (`__NA`), and the key was lost with it. Every sheet opened after that
+ * copied an entry without the key, so CLOSING one read as leaving: "Save your 5 changes?", with Discard beside it, over
+ * a couple who had only added a scene or a photo. The state to write (pure): the router's, with the key put back.
+ */
+export function keepAskKey(current: unknown, next: unknown): unknown {
+  const had = (current as HistoryState)?.[BACK_ASKS_KEY];
+  const st = next as HistoryState;
+  if (!had || !st || !st.__NA || st[BACK_ASKS_KEY]) return next;
+  return { ...st, [BACK_ASKS_KEY]: had };
+}
+
+/** Puts `keepAskKey` under every rewrite of the entry; the returned call takes it off again. */
+function keepKeyThroughRewrites(): () => void {
+  const before = window.history.replaceState;
+  let on = true;
+  const kept: typeof before = function (this: History, data, unused, url) {
+    const stays = url == null || new URL(url, window.location.href).href === window.location.href;
+    return before.call(window.history, on && stays ? keepAskKey(window.history.state, data) : data, unused, url);
+  };
+  window.history.replaceState = kept;
+  return () => {
+    on = false;
+    // Someone wrapped it after us: theirs stays, ours only passes through.
+    if (window.history.replaceState === kept) window.history.replaceState = before;
+  };
+}
+
 let nextGuard = 0;
 
 export function useBackAsks(armed: boolean, onBack: () => void): void {
@@ -50,6 +79,7 @@ export function useBackAsks(armed: boolean, onBack: () => void): void {
     /* The guard's own id never changes for this hook; read once, so the deferred cleanup sees the same one. */
     const mine = id.current;
     let timer = 0;
+    const letGo = keepKeyThroughRewrites();
     const arm = () => {
       window.clearTimeout(timer);
       timer = window.setTimeout(() => {
@@ -81,6 +111,7 @@ export function useBackAsks(armed: boolean, onBack: () => void): void {
     return () => {
       window.clearTimeout(timer);
       window.removeEventListener('popstate', onPop);
+      letGo();
       /* Nothing waits any more (Done): take the entry off, so the next Back leaves as it should. Deferred one tick
          (React's dev double-effect); only while the entry is still the top one and no layer stands on it. */
       window.setTimeout(() => {

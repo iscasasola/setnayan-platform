@@ -74,7 +74,7 @@ const REMOVE_NOW: readonly { what: string; pattern: RegExp; why: string; heldOn?
   {
     what: '"suppliers pay only on clients Setnayan brings"',
     pattern: /only on (?:the )?(?:clients|couples) Setnayan brings/i,
-    why: 'replaced on 16 Nov (lib/booking-fee-who-words.ts): every booking carries the fee unless the supplier is the first to bring the event',
+    why: 'replaced on 16 Nov (lib/booking-fee-who-words.ts): every booking carries the fee unless a verified supplier brings the client',
   },
   {
     what: 'Pabuya',

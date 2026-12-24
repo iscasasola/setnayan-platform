@@ -346,20 +346,20 @@ export default async function LiveWallConsolePage({
             event?.live_photo_wall_visibility as string | null,
           )}
         />
-        <InfoTip labelAs="p" label="Projector URL: /wall/" labelNode={<>Projector URL:{' '} <span className="font-mono text-[12px] text-ink/70">/wall/{eventId}</span></>} labelClassName="text-xs text-ink/70" className="mt-3" align="start">
-          open
-          it on any TV or projector browser and enter a screen code. Memory lane also
+        <InfoTip labelAs="p" label="Open the screen page" labelNode={<Link href={`/wall/${eventId}`} target="_blank" className="inline-flex min-h-11 items-center font-medium text-mulberry underline underline-offset-2">Open the screen page</Link>} labelClassName="text-xs text-ink/70" className="mt-3" align="start">
+          Open
+          it in the browser of any TV or projector and enter a screen code. Memory lane also
           plays on your guests&rsquo; own phones unless you switch that off above.
         </InfoTip>
       </section>
 
       <section className="border-t border-ink/10 bg-surface py-5 sm:p-6">
-        <div className="flex items-start justify-between gap-4">
-          <div>
+        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3 sm:flex-nowrap">
+          <div className="basis-full sm:basis-auto">
             <h2 className="text-sm font-semibold text-ink">Guest Stories (Photo Notes)</h2>
-            <InfoTip labelAs="p" label="Flash stories (⚡, ≤50 chars) can auto-post to Memory lane after 5 seconds" labelClassName="text-xs text-ink/70" className="mt-0.5" align="start">
-              you can
-              kill any one from the queue. Stories (≤280 chars) always go to review first.
+            <InfoTip labelAs="p" label="Flash stories (up to 50 letters) can go to Memory lane by themselves after 5 seconds" labelClassName="text-xs text-ink/70" className="mt-0.5" align="start">
+              You can
+              take any one down from the list below. Longer stories (up to 280 letters) always wait for you first.
             </InfoTip>
           </div>
           {eventError ? null : <FlashAutoWallToggle eventId={eventId} enabled={flashAutoWall} />}

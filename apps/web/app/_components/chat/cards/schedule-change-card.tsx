@@ -18,6 +18,7 @@ import { scheduleChangeHeadline } from '@/lib/schedule-hand-in-hand';
 import { markDay } from '@/lib/supplier-schedule-marks';
 import { loadScheduleSeen, markScheduleSeenFromChat } from './card-calls';
 import { KindCard, Problem } from './card-bits';
+import { heard } from '@/lib/heard';
 
 export function ScheduleChangeCard({
   threadId,
@@ -66,7 +67,7 @@ export function ScheduleChangeCard({
     if (!seen) return;
     setBusy(true);
     setProblem(null);
-    const r = await markScheduleSeenFromChat(seen.eventId);
+    const r = await heard(markScheduleSeenFromChat(seen.eventId));
     setBusy(false);
     if (r.ok) setSeen({ ...seen, seenAt: new Date().toISOString() });
     else setProblem(r.message);

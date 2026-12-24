@@ -45,6 +45,7 @@ import { CouldNotLoad, EditorShell, EmptyLine, Loading, Problem, type EditorFram
 import { LowestRow, UnderLowestLine } from './lowest-price';
 import { QuoteReceipt, ReceiptPlanRow, receiptPlanProblem, receiptSchedule } from './quote-receipt';
 import type { JewelSetQuoteGroup } from '@/lib/jewel-set';
+import { heardOrLeft } from '@/lib/heard';
 
 export const MAKE_A_QUOTE_TITLE = 'Make a quote';
 
@@ -221,6 +222,7 @@ function MakeQuoteForm({
   const [opening] = useState(() => openingQuoteNote(startNote));
   const [note, setNote] = useState(opening.note);
   const [sending, setSending] = useState(false);
+  const [unsent, setUnsent] = useState<string | null>(null);
   const plans = useMemo(() => receiptPlanChoices(null, false), []);
   const [planKey, setPlanKey] = useState(plans[0]!.key);
   const plan = (plans.find((c) => c.key === planKey) ?? plans[0]!).plan;
@@ -271,8 +273,10 @@ function MakeQuoteForm({
       action={async (fd) => {
         if (refusal) return;
         setSending(true);
-        onSent?.();
-        await sendCustomProposalFromChat(fd);
+        setUnsent(null);
+        // The card closes when the quote has gone, never before: a lost signal keeps every line of it here.
+        setUnsent(await heardOrLeft(sendCustomProposalFromChat(fd), onSent));
+        setSending(false);
       }}
     >
       <input type="hidden" name="thread_id" value={threadId} />
@@ -371,6 +375,7 @@ function MakeQuoteForm({
         </p>
       ) : null}
       {refusal && (fromDesign || chosen.length > 0 || typed != null) ? <Problem text={refusal} /> : null}
+      <Problem text={unsent} />
       <div className="flex flex-wrap items-center gap-2 border-t border-ink/10 pt-3">
         <span className="mr-auto inline-flex items-center gap-1 text-[13px] text-ink/55">
           The rest is in Full quotation

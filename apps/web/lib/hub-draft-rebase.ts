@@ -68,6 +68,17 @@ export function hubDraftRebaseNeeds(current: HubDraft, patch: HubDraftPatch, bas
 }
 
 /**
+ * An empty box and words never written are the same thing (walk, 24 Dec 2026): a new scene holds no `title`, its screen
+ * sends the empty one it drew, and the first words of EVERY new scene were answered with "Changed on another screen a
+ * moment ago". A key the base holds as "" and the held value does not hold at all reads as "".
+ */
+function withBlanks(base: unknown, theirs: unknown): unknown {
+  if (!isPlainObj(base) || !isPlainObj(theirs)) return theirs;
+  const blanks = Object.keys(base).filter((k) => base[k] === '' && (theirs[k] === undefined || theirs[k] === null));
+  return blanks.length ? { ...theirs, ...Object.fromEntries(blanks.map((k) => [k, ''])) } : theirs;
+}
+
+/**
  * The save, merged from its base onto `current` (the draft as it is now). `rawBase === undefined` (an older page, or a
  * writer that sends single values): the patch exactly as sent.
  */
@@ -126,7 +137,7 @@ export function rebaseHubDraftPatch(current: HubDraft, patch: HubDraftPatch, raw
       const drafted = (current.widgets[type] as Record<string, unknown> | undefined)?.[f];
       const theirs = drafted !== undefined ? drafted : live.fields?.[type]?.[f];
       if (theirs === undefined && !live.fields) continue; // not read: taken as sent
-      const m = w[f] === null ? mergeFromBase(b, null, theirs ?? null) : mergeFromBase(b ?? {}, w[f], theirs ?? {});
+      const m = w[f] === null ? mergeFromBase(b, null, theirs ?? null) : mergeFromBase(b ?? {}, w[f], withBlanks(b, theirs ?? {}));
       const outW = out.widgets as Record<string, Record<string, unknown> | undefined>;
       outW[type] = { ...(outW[type] ?? {}), [f]: m.value };
       for (const pth of m.clashed) clashed.push(`${f}:${type}.${pth}`);

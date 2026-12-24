@@ -52,3 +52,10 @@ test('4 · a list worked on its own page is one tap to that page', () => {
   assert.match(HOME, /goes=\{r\.goes === true\}/);
   assert.match(ROW, /onClick=\{goes \? undefined : intend\}/, 'a list row still tries to open a card in place');
 });
+
+/** Admin walk, 24 Dec 2026: every item of a late list was "Overdue", a message 22 minutes old included. */
+test('5 · an item is late by its own age, and its title keeps the amount on a phone', () => {
+  assert.match(HOME, /const due = focusItemDue\(it\.card!\.at, q\.slaHours, q\.dueState, nowMs\);/);
+  assert.match(HOME, /opened = \{ item: it, late: itemLate,/);
+  assert.match(ROW, /line-clamp-2 [^"]*">\{title\}/, 'a title is one line again: "… sent ₱2,0…" on a phone');
+});

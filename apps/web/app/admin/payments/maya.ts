@@ -7,7 +7,7 @@ import { startMakerSubscriptionForCheckout, vaultCardOfCheckout } from '@/lib/ma
 import { orderReferenceOfRrn } from '@/lib/maker-renewals';
 import { noteRenewalSettle } from '@/lib/maker-renewals.server';
 import { settleMayaPayment, type ApproveOutcome, type MayaSettleResult } from '@/lib/maya-settle';
-import { approvePaymentCore } from './actions';
+import { approvePaymentCore } from './approve-payment.server';
 
 /**
  * 💳 THE ONE PLACE A MAYA PAYMENT REACHES THE MONEY PATH (owner 2026-11-21).

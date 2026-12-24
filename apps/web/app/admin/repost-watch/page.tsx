@@ -339,7 +339,7 @@ export default async function AdminRepostWatchPage({
                   <span
                     className={`rounded-full px-2 py-0.5 text-[12px] font-medium ${distanceTone(r.hamming_distance)}`}
                   >
-                    Hamming {r.hamming_distance}/64
+                    {r.hamming_distance === 0 ? 'Same picture' : `${Math.round((1 - r.hamming_distance / 64) * 100)}% alike`}
                   </span>
                   <span className="text-[12px] text-ink/45 tabular-nums">{r.public_id}</span>
                   <span className="text-[12px] text-ink/50">
@@ -413,7 +413,7 @@ export default async function AdminRepostWatchPage({
                         name="note"
                         placeholder="Optional note…"
                         maxLength={500}
-                        className="min-w-0 flex-1 rounded-md border border-ink/15 bg-white/70 px-2.5 py-1.5 text-xs text-ink/80 placeholder:text-ink/40 sm:w-48 sm:flex-none"
+                        className="min-h-11 w-full rounded-md border border-ink/15 bg-white/70 px-2.5 py-1.5 text-base text-ink/80 placeholder:text-ink/40 sm:w-48 sm:text-xs"
                       />
                       <ActionButton tone="danger" type="submit" formName="action" value="confirm_theft" icon={<ShieldAlert aria-hidden />} label="Confirm theft" />
                       <ActionButton tone="warn" type="submit" formName="action" value="escalate" icon={<ArrowUpRight aria-hidden />} label="Escalate" />

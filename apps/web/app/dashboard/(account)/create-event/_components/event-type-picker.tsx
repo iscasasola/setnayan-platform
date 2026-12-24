@@ -50,7 +50,7 @@ import { PostedPick } from '@/app/dashboard/[eventId]/_components/posted-pick';
 import { InfoTip } from '@/app/_components/info-tip';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { pickArrowClass } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu-place';
-import { forgetOnboardingDraft, onboardingDraftKey } from '@/lib/onboarding/draft';
+import { forgetOnboardingDraft, markNewStart, onboardingDraftKey } from '@/lib/onboarding/draft';
 import { stashHonoree } from '@/lib/onboarding/honoree-handoff';
 import { SelfCelebrantLock } from '@/app/_components/self-celebrant-lock';
 import { stashCouple, type CoupleCarry } from '@/lib/onboarding/couple-handoff';
@@ -261,8 +261,10 @@ export function EventTypePicker({
     // ONE rule, shared with the public `/start` picker (`onboardingRouteFor`).
     const route = onboardingRouteFor(type, experienceQuizEnabled());
     if (route) {
-      // Picking a Get-together here starts a new one: its form keeps a draft for a refresh, not for this.
+      // Picking a type here starts a new one: a form keeps its draft for a refresh, not for this.
+      // The wedding's opens where the couple left it: one wedding is in planning at a time.
       if (type.key === 'simple_event') forgetOnboardingDraft(onboardingDraftKey(type.key));
+      else if (type.key !== 'wedding') markNewStart(type.key);
       // REPLACE (not push) so this legacy event-type picker never lingers in history
       // as a Back target behind the tailored onboarding — backing out of onboarding at
       // its first screen returns to the dashboard, never "the old onboarding page".

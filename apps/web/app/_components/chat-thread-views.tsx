@@ -51,6 +51,7 @@ import { CHAT_FILE_EXPIRED_LABEL } from '@/lib/chat-file-rules';
 
 import type { ThreadView } from '@/lib/thread-view';
 import { formatCount } from '@/lib/format-number';
+import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 export type { ThreadView } from '@/lib/thread-view';
 
 const VIEW_HINT: Partial<Record<ThreadView, string>> = {
@@ -330,20 +331,20 @@ export function ReplyControls({ reply, ctx }: { reply: DecisionReply; ctx: Reply
       );
       return (
         <div className="mt-2.5 flex flex-wrap gap-2">
-          <form action={respondAmendmentFromChat}>
+          <NotThroughForm action={respondAmendmentFromChat}>
             {hidden}
             <input type="hidden" name="decision" value="accept" />
             <SubmitButton className={PRIMARY} pendingLabel="Accepting…">
               Accept
             </SubmitButton>
-          </form>
-          <form action={respondAmendmentFromChat}>
+          </NotThroughForm>
+          <NotThroughForm action={respondAmendmentFromChat}>
             {hidden}
             <input type="hidden" name="decision" value="decline" />
             <SubmitButton className={QUIET} pendingLabel="Declining…">
               Decline
             </SubmitButton>
-          </form>
+          </NotThroughForm>
         </div>
       );
     }
@@ -364,20 +365,20 @@ export function ReplyControls({ reply, ctx }: { reply: DecisionReply; ctx: Reply
       const s = reply.surchargePhp;
       return (
         <div className="mt-2.5 flex flex-wrap gap-2">
-          <form action={apply}>
+          <NotThroughForm action={apply}>
             {hidden}
             <SubmitButton className={PRIMARY} pendingLabel="Applying…">
               {s != null && s !== 0
                 ? `Apply ${s > 0 ? '+' : '−'}${formatPhp(Math.abs(s))}`
                 : 'Apply the new count'}
             </SubmitButton>
-          </form>
-          <form action={hold}>
+          </NotThroughForm>
+          <NotThroughForm action={hold}>
             {hidden}
             <SubmitButton className={QUIET} pendingLabel="Holding…">
               Hold the price
             </SubmitButton>
-          </form>
+          </NotThroughForm>
         </div>
       );
     }
@@ -483,12 +484,12 @@ function PaymentReply({
   return (
     <div className="mt-2.5">
       <div className="flex flex-wrap gap-2">
-        <form action={confirm}>
+        <NotThroughForm action={confirm}>
           {hidden}
           <SubmitButton className={PRIMARY} pendingLabel="Confirming…">
             Confirm received
           </SubmitButton>
-        </form>
+        </NotThroughForm>
         {refuse ? (
           <button
             type="button"
@@ -546,13 +547,13 @@ function MeetingReply({
   return (
     <div className="mt-2.5">
       <div className="flex flex-wrap gap-2">
-        <form action={respondAppointment}>
+        <NotThroughForm action={respondAppointment}>
           {hidden}
           <input type="hidden" name="decision" value="confirm" />
           <SubmitButton className={PRIMARY} pendingLabel="Confirming…">
             Confirm
           </SubmitButton>
-        </form>
+        </NotThroughForm>
         <button
           type="button"
           onClick={() => setNewTimeOpen((v) => !v)}
@@ -561,13 +562,13 @@ function MeetingReply({
         >
           New time
         </button>
-        <form action={respondAppointment}>
+        <NotThroughForm action={respondAppointment}>
           {hidden}
           <input type="hidden" name="decision" value="decline" />
           <SubmitButton className={QUIET} pendingLabel="Declining…">
             Decline
           </SubmitButton>
-        </form>
+        </NotThroughForm>
       </div>
       {newTimeOpen ? (
         <ProposeNewTimeForm

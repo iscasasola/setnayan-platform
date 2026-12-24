@@ -180,7 +180,7 @@ async function executeApproved(
   if (row.action_type === 'approve_fraud_wipe_ban') {
     if (!row.target_id) throw new Error('Fraud wipe request has no target supplier');
     if (!row.decided_by) throw new Error('Fraud wipe request has no confirming admin');
-    const { executeFraudWipeBan } = await import('@/app/admin/fraud/actions');
+    const { executeFraudWipeBan } = await import('@/app/admin/fraud/apply-wipe-ban.server');
     await executeFraudWipeBan(admin, {
       vendorProfileId: row.target_id,
       confirmingAdminId: row.decided_by,
@@ -246,7 +246,7 @@ async function executeApproved(
     // path cannot pass `null` into an audited money record.
     const compReason = payload.reason ?? row.rationale ?? '';
     if (!compReason) throw new Error('Comp approval has no reason');
-    const { executeVendorSkuComp } = await import('@/app/admin/vendors/actions');
+    const { executeVendorSkuComp } = await import('@/app/admin/vendors/apply-sku-comp.server');
     await executeVendorSkuComp(admin, {
       vendorProfileId: row.target_id,
       sku: payload.sku,
@@ -282,7 +282,7 @@ async function executeApproved(
     // can carry `null` as its reason.
     const refundReason = payload.reason ?? row.rationale ?? '';
     if (!refundReason) throw new Error('Refund approval has no reason');
-    const { executeLargeRefund } = await import('@/app/admin/payments/actions');
+    const { executeLargeRefund } = await import('@/app/admin/payments/apply-refund.server');
     await executeLargeRefund(admin, {
       orderId: row.target_id,
       reason: refundReason,
@@ -304,7 +304,7 @@ async function executeApproved(
     if (!row.decided_by) throw new Error('Payment approval has no confirming admin');
     if (!row.initiated_by) throw new Error('Payment approval has no initiating admin');
     if (!row.payload) throw new Error('Payment approval has no payload');
-    const { executePaymentAccountChange } = await import('@/app/admin/settings/actions');
+    const { executePaymentAccountChange } = await import('@/app/admin/settings/apply-account-change.server');
     await executePaymentAccountChange(admin, {
       payload: row.payload,
       initiatedByAdminId: row.initiated_by,
@@ -321,7 +321,7 @@ async function executeApproved(
     if (!row.decided_by) throw new Error('Price approval has no confirming admin');
     if (!row.initiated_by) throw new Error('Price approval has no initiating admin');
     if (!row.payload) throw new Error('Price approval has no payload');
-    const { executeRetailPriceChange } = await import('@/app/admin/pricing/actions');
+    const { executeRetailPriceChange } = await import('@/app/admin/pricing/apply-price-change.server');
     await executeRetailPriceChange(admin, {
       payload: row.payload,
       initiatedByAdminId: row.initiated_by,

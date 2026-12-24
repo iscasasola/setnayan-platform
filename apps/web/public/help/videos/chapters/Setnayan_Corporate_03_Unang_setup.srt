@@ -1,0 +1,68 @@
+1
+00:00:02,700 --> 00:00:06,828
+Corporate event guide, part three: Unang setup.
+
+2
+00:00:08,528 --> 00:00:11,382
+Hindi kailangang tapusin lahat ngayon.
+
+3
+00:00:11,382 --> 00:00:21,896
+Ito ang magandang pagkakasunod: detalye ng event, ang team ninyo, program at budget, listahan ng mga dadalo, suppliers, tapos ang Event Hub.
+
+4
+00:00:23,596 --> 00:00:26,540
+I-tap ang gear para sa Event settings.
+
+5
+00:00:26,540 --> 00:00:32,119
+Sa Event Name, palitan ang pangalan ng event, halimbawa, Year-End Party.
+
+6
+00:00:32,119 --> 00:00:38,472
+Nandito rin ang Date, at ang Venues, kung saan ilalagay ang hotel o function hall.
+
+7
+00:00:38,472 --> 00:00:40,564
+I-tap ang Done kapag tapos.
+
+8
+00:00:42,264 --> 00:00:45,887
+Sa dulo ng Event settings, ang People with access.
+
+9
+00:00:45,887 --> 00:00:50,960
+I-tap ang Add a person, at pumili ng ka-team mula sa guest list ninyo.
+
+10
+00:00:50,960 --> 00:00:57,264
+Mapupunta siya sa Helpers, na nakakakita lang, hanggang dagdagan ninyo ang access niya.
+
+11
+00:00:58,964 --> 00:01:01,245
+I-tap ang Start your schedule.
+
+12
+00:01:01,245 --> 00:01:11,434
+May nakahanda nang program para sa company event: Registration at cocktails, Opening, Dinner, Program at awarding, Raffle, at Socials.
+
+13
+00:01:11,434 --> 00:01:16,148
+Palitan lang ang oras at ang mga bahagi, ayon sa agenda ninyo.
+
+14
+00:01:17,848 --> 00:01:21,436
+I-tap ang to pay sa Today para buksan ang Budget.
+
+15
+00:01:21,436 --> 00:01:25,023
+I-tap ang Set a target para sa aprubadong budget.
+
+16
+00:01:25,023 --> 00:01:33,736
+Dito rin makikita ang Due next, ang mga booked suppliers, at ang Record para sa iba pang gastos, gaya ng raffle prizes.
+
+17
+00:01:35,436 --> 00:01:38,580
+Sa susunod na video: Mga dadalo.
+

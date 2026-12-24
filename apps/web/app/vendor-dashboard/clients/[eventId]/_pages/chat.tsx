@@ -1,5 +1,6 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
+import { ChevronDown } from 'lucide-react';
 import { SupplierThreadBody } from '@/app/vendor-dashboard/messages/[threadId]/_components/supplier-thread-body';
 import { SUPPLIER_CHATS_HREF } from '@/app/vendor-dashboard/customers/anchors';
 import { ChatHomeTop } from '@/app/_components/chat/chat-home';
@@ -9,6 +10,18 @@ import { CoordinatorPane, TheirEventColumn } from '../_components/their-event-pa
 import { TheirEventPartBody } from '../_components/their-event-part-body';
 import { SupplierColumns } from '@/app/vendor-dashboard/_components/supplier-columns';
 import { COLUMN_PARTS, theirEventColumnHref } from '@/lib/their-event';
+
+/**
+ * 📐 THE SPLIT FILLS THE SHELL (walk, 24 Dec 2026). The client shell hands the chat a box that does not scroll and the
+ * chat takes what is left (`flex-1`). The two columns were plain blocks in between, so for every BOOKED supplier "what is
+ * left" was nothing: a blank column on a computer, a cut-off chat under the list on a phone. Each layer passes the height
+ * on: a column of its own below 701, one full-height row from 701.
+ */
+const SPLIT_FILLS =
+  'flex min-h-0 flex-1 flex-col [&>.sn-cols]:flex [&>.sn-cols]:min-h-0 [&>.sn-cols]:flex-1 [&>.sn-cols]:flex-col ' +
+  '[&_.sn-cols-list]:flex [&_.sn-cols-list]:min-h-0 [&_.sn-cols-list]:flex-1 [&_.sn-cols-list]:flex-col ' +
+  'tab:[&>.sn-cols]:grid tab:[&>.sn-cols]:grid-rows-[minmax(0,1fr)] tab:[&>.sn-cols]:items-stretch ' +
+  'tab:[&_.sn-cols-pane]:h-auto tab:[&_.sn-cols-pane]:min-h-0';
 
 /**
  * CHAT — the picked client's page (THE ONE BUILD, v111 "Chat lives in the client"; spec plans/supplier_one_build_2026-11-08
@@ -40,12 +53,20 @@ export function ChatPage({ ctx }: PickedPageProps) {
     );
   }
   const rows = ctx.theirEventRows && ctx.theirEventRows.length > 0 ? ctx.theirEventRows : null;
-  // 📱 On a phone the list stays above the chat, every row to its own full-screen page (as approved). From 701 it moves
-  // into the right column (below), so it is not drawn twice.
+  // 📱 On a phone the list stays above the chat, every row to its own full-screen page (as approved), FOLDED to one row:
+  // open, its five rows take 380 px of a 680 px screen and the chat under it is a sliver (walk at 360, 24 Dec 2026).
+  // From 701 it moves into the right column (below), so it is not drawn twice.
   const theirEvent = rows ? (
-    <div className="px-4 pt-3 tab:hidden">
-      <TheirEventList eventId={ctx.eventId} rows={rows} />
-    </div>
+    <details className="group shrink-0 border-b border-ink/10 px-4 tab:hidden" data-their-event-fold="">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-semibold text-ink [&::-webkit-details-marker]:hidden">
+        Their event
+        <span className="min-w-0 flex-1 truncate text-sn-sm font-normal text-ink/60">{rows.map((r) => r.name).join(' · ')}</span>
+        <ChevronDown aria-hidden className="h-4 w-4 shrink-0 text-ink/60 transition-transform group-open:rotate-180" strokeWidth={1.9} />
+      </summary>
+      <div className="max-h-[45svh] overflow-y-auto overscroll-contain">
+        <TheirEventList eventId={ctx.eventId} rows={rows} heading={false} />
+      </div>
+    </details>
   ) : null;
   const chat = (
     <>
@@ -98,7 +119,7 @@ export function ChatPage({ ctx }: PickedPageProps) {
   ) : null;
   if (!pane) return chat;
   return (
-    <div className="tab:[&_.sn-cols-pane]:h-auto" data-chat-split="">
+    <div className={SPLIT_FILLS} data-chat-split="">
       <SupplierColumns name="client-chat" list={chat} pane={pane} paneLabel={`Their event · ${ctx.eventName}`} />
     </div>
   );

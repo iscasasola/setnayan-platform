@@ -1,4 +1,5 @@
 import { createAdminClient } from '@/lib/supabase/admin';
+import { manilaTodayISO } from '@/lib/event-board';
 
 /**
  * Expenses & Receipts — fetcher for Zone 2 of the App Performance cockpit
@@ -116,7 +117,7 @@ export async function fetchExpensesOverview(): Promise<ExpensesOverview> {
       .select(
         'expense_id, expensed_on, vendor_name, category, amount_php, note, receipt_r2_key, recurs_monthly, next_due_on',
       )
-      .or(`expensed_on.gte.${since},next_due_on.gte.${now.toISOString().slice(0, 10)}`)
+      .or(`expensed_on.gte.${since},next_due_on.gte.${manilaTodayISO(now)}`)
       .order('expensed_on', { ascending: false })
       .limit(ROW_CAP);
     if (error) throw new Error(error.message);
@@ -153,7 +154,7 @@ export async function fetchExpensesOverview(): Promise<ExpensesOverview> {
     }
 
     const withReceipt = inWindow.filter((r) => r.receipt_r2_key !== null).length;
-    const todayIso = now.toISOString().slice(0, 10);
+    const todayIso = manilaTodayISO(now);
 
     return {
       months: monthKeys.map(

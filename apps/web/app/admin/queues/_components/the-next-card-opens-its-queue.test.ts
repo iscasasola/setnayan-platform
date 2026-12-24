@@ -1,7 +1,7 @@
 /**
  * 👁 THE NEXT CARD'S "OPEN" OPENS THE QUEUE — LIVE FIX (owner, /admin/work on 027f641, 16 Nov 2026).
  *
- * Found: the top card read "Next · Oldest 47h · past SLA — Payments · 1 waiting", and its dark Open did nothing.
+ * Found: the top card read "Next · Oldest 47h · overdue — Payments · 1 waiting", and its dark Open did nothing.
  * `/admin/payments` opened fine typed in by hand. Cause: the card's Open took the ROW's toggle link whenever the queue
  * can unfold in place — `/admin/work?open=payments`. That unfolds a drawer on the Payments row far down the list (under
  * the notices, the suppliers' inbox, the strip and the chips), out of sight on a phone and on a desk, so the page
@@ -43,7 +43,7 @@ const payments: TriageItem = {
   description: 'Payments to match',
   count: 1,
   dueState: 'overdue',
-  ageLabel: 'Oldest 47h · past SLA',
+  ageLabel: 'Oldest 47h · overdue',
 };
 const other: TriageItem = { key: 'reports', label: 'Reports', href: '/admin/user-reports', icon: Inbox, description: 'Reports', count: 0 };
 

@@ -1,0 +1,64 @@
+1
+00:00:02,700 --> 00:00:07,428
+Shop guide one, part five: Unang inquiry at booking.
+
+2
+00:00:09,128 --> 00:00:15,532
+Kapag may nag-inquire, lalabas ito sa Today bilang Reply to, kasama ang pangalan nila.
+
+3
+00:00:15,532 --> 00:00:17,840
+I-tap ito para buksan ang chat.
+
+4
+00:00:19,540 --> 00:00:25,408
+Sa taas ng chat, makikita ang Their ask: petsa, lugar, at bilang ng guests.
+
+5
+00:00:25,408 --> 00:00:31,588
+I-tap ang Accept para mag-quote, Ask a question para magtanong muna, o Decline.
+
+6
+00:00:33,288 --> 00:00:38,557
+Kapag nag-request na silang mag-book, lalabas ang Agree to this booking.
+
+7
+00:00:38,557 --> 00:00:42,947
+Makikita muna ang booking fee ng Setnayan bago kayo pumayag.
+
+8
+00:00:42,947 --> 00:00:45,216
+Kung hindi pwede, Turn it down.
+
+9
+00:00:46,916 --> 00:00:53,657
+Pag booked na, nasa chat na ng client ang lahat: bayad, schedule, forms, at files.
+
+10
+00:00:53,657 --> 00:00:57,932
+Sa tatlong tuldok sa taas, nandoon ang Hub ng event.
+
+11
+00:00:59,632 --> 00:01:02,779
+Sa mismong araw, nasa Today na ang event.
+
+12
+00:01:02,779 --> 00:01:08,152
+I-tap ang row na nagsasabing is today, para buksan ang Hub at Scanner.
+
+13
+00:01:09,852 --> 00:01:13,006
+Tandaan po: laging magsimula sa Today.
+
+14
+00:01:13,006 --> 00:01:20,475
+Tapusin ang details at documents, gumawa ng service card, at i-share ang page at QR ninyo.
+
+15
+00:01:20,475 --> 00:01:24,707
+Panoorin ang iba pang guides para sa bawat feature.
+
+16
+00:01:24,707 --> 00:01:25,620
+Salamat po!
+

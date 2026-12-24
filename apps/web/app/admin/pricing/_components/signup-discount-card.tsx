@@ -10,6 +10,7 @@ import {
 } from '@/lib/onboarding-family-discount';
 import { ActionButton } from '@/components/action-button';
 import { TEMPLATE_SUBLINE, TemplateSection } from '@/app/_components/template-rows';
+import { AreaFence } from '@/app/admin/_components/area-fence';
 
 const peso = (n: number) => `₱${n.toLocaleString('en-PH')}`;
 
@@ -48,67 +49,69 @@ export function SignupDiscountCard({
   // the % field and Save — with its warnings and the before → after list under it, inside the same frame.
   return (
     <TemplateSection label="Sign-up discount" first data="signup-discount">
-      <form action={formAction} className="sn-frame sn-frame-flush px-4" data-signup-discount="">
-        <div className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-2 py-2">
-          <b className="min-w-0 flex-1 text-[15px] font-semibold leading-tight text-ink">Off everything bought during sign-up</b>
-          <span className="flex flex-none items-center gap-2">
-            <label className="relative block">
-              <span className="sr-only">Sign-up discount</span>
-              <input
-                name="discount_pct"
-                type="number"
-                step="0.01"
-                min={PAPIC_DISCOUNT_FLOOR_PCT}
-                max="99.99"
-                value={pct}
-                onChange={(e) => setPct(e.target.value)}
-                className="input-field w-24 pr-7 text-right tabular-nums"
-              />
-              <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[13px] text-ink/50">
-                %
-              </span>
-            </label>
-            <ActionButton tone="brand" type="submit" icon={<Save aria-hidden strokeWidth={1.9} />} label="Save" />
-          </span>
-        </div>
-
-        {complaints.map((c) => (
-          <p
-            key={c.kind}
-            className="pb-2 text-[13px] font-semibold"
-            style={{ color: c.kind === 'not_a_discount' ? 'rgb(var(--color-warn))' : 'rgb(var(--color-danger))' }}
-          >
-            {c.message}
-          </p>
-        ))}
-
-        {moving.length > 0 && (
-          <div className="border-t border-[color:var(--sn-divider)] py-2.5">
-            <p className="flex items-center gap-2 text-[13px] font-bold" style={{ color: 'rgb(var(--color-danger))' }}>
-              <AlertTriangle className="h-4 w-4" strokeWidth={2} aria-hidden />
-              Saving this changes {moving.length} sign-up price{moving.length === 1 ? '' : 's'}
-            </p>
-            <ul className="mt-1.5 grid grid-cols-1 gap-x-6 gap-y-1 text-[13px] text-ink/75 sm:grid-cols-2">
-              {moving.map((p) => (
-                <li key={p.serviceCode} className="tabular-nums">
-                  <span className="font-semibold">{p.title}</span>{' '}
-                  <span>{p.currentSignupPhp == null ? 'none' : peso(p.currentSignupPhp)}</span>{' '}
-                  →{' '}
-                  <span className="font-bold" style={{ color: 'rgb(var(--color-danger))' }}>
-                    {p.nextSignupPhp == null ? 'none' : peso(p.nextSignupPhp)}
-                  </span>
-                </li>
-              ))}
-            </ul>
+      <AreaFence area="prices_promos" level="escalated">
+        <form action={formAction} className="sn-frame sn-frame-flush px-4" data-signup-discount="">
+          <div className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-2 py-2">
+            <b className="min-w-0 flex-1 text-[15px] font-semibold leading-tight text-ink">Off everything bought during sign-up</b>
+            <span className="flex flex-none items-center gap-2">
+              <label className="relative block">
+                <span className="sr-only">Sign-up discount</span>
+                <input
+                  name="discount_pct"
+                  type="number"
+                  step="0.01"
+                  min={PAPIC_DISCOUNT_FLOOR_PCT}
+                  max="99.99"
+                  value={pct}
+                  onChange={(e) => setPct(e.target.value)}
+                  className="input-field w-24 pr-7 text-right tabular-nums"
+                />
+                <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[13px] text-ink/50">
+                  %
+                </span>
+              </label>
+              <ActionButton tone="brand" type="submit" icon={<Save aria-hidden strokeWidth={1.9} />} label="Save" />
+            </span>
           </div>
-        )}
 
-        {state.message && (
-          <p className={`pb-2.5 ${TEMPLATE_SUBLINE}`} style={{ color: state.ok ? 'rgb(var(--color-ok))' : 'rgb(var(--color-danger))' }}>
-            {state.message}
-          </p>
-        )}
-      </form>
+          {complaints.map((c) => (
+            <p
+              key={c.kind}
+              className="pb-2 text-[13px] font-semibold"
+              style={{ color: c.kind === 'not_a_discount' ? 'rgb(var(--color-warn))' : 'rgb(var(--color-danger))' }}
+            >
+              {c.message}
+            </p>
+          ))}
+
+          {moving.length > 0 && (
+            <div className="border-t border-[color:var(--sn-divider)] py-2.5">
+              <p className="flex items-center gap-2 text-[13px] font-bold" style={{ color: 'rgb(var(--color-danger))' }}>
+                <AlertTriangle className="h-4 w-4" strokeWidth={2} aria-hidden />
+                Saving this changes {moving.length} sign-up price{moving.length === 1 ? '' : 's'}
+              </p>
+              <ul className="mt-1.5 grid grid-cols-1 gap-x-6 gap-y-1 text-[13px] text-ink/75 sm:grid-cols-2">
+                {moving.map((p) => (
+                  <li key={p.serviceCode} className="tabular-nums">
+                    <span className="font-semibold">{p.title}</span>{' '}
+                    <span>{p.currentSignupPhp == null ? 'none' : peso(p.currentSignupPhp)}</span>{' '}
+                    →{' '}
+                    <span className="font-bold" style={{ color: 'rgb(var(--color-danger))' }}>
+                      {p.nextSignupPhp == null ? 'none' : peso(p.nextSignupPhp)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {state.message && (
+            <p className={`pb-2.5 ${TEMPLATE_SUBLINE}`} style={{ color: state.ok ? 'rgb(var(--color-ok))' : 'rgb(var(--color-danger))' }}>
+              {state.message}
+            </p>
+          )}
+        </form>
+      </AreaFence>
     </TemplateSection>
   );
 }

@@ -19,6 +19,7 @@ import { manilaTodayIsoFor } from '@/lib/quote-valid-until';
 import { ChatCardShell, ChatStepCard, type ChatCardStep } from '../chat-step-card';
 import { loadLogPaymentTarget, logPaymentFromChat } from './card-calls';
 import { CouldNotLoad, EmptyLine, Loading, Problem, type Read } from './card-bits';
+import { heard } from '@/lib/heard';
 
 const METHODS = ['GCash', 'Maya', 'Bank transfer', 'Cash', 'Check'].map((m) => ({ key: m, label: m }));
 
@@ -145,7 +146,7 @@ function LogSteps({
       action={async (fd) => {
         setSending(true);
         setProblem(null);
-        const r = await logPaymentFromChat(fd);
+        const r = await heard(logPaymentFromChat(fd));
         setSending(false);
         if (r.ok) onSent?.();
         else setProblem(r.message);

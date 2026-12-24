@@ -153,11 +153,13 @@ async function requireAdmin() {
 
 /**
  * Admin: update a `planning_deadlines` row's offset (the recommended lock-by
- * deadline the Home reminders read). RLS (`is_admin()`) gates the write — a
- * non-admin's UPDATE matches zero rows, so this is safe even though the form
- * posts from a page that's already admin-gated by the admin layout.
+ * deadline the Home reminders read). It asks `requireAdmin()` like every other
+ * action here, and the row rules stand behind it. An UPDATE that matches no row
+ * is not an error to Postgres, so the row is read back: "Deadline saved." is
+ * said only when one changed.
  */
 export async function updatePlanningDeadline(formData: FormData) {
+  await requireAdmin();
   const deadlineId = formData.get('deadline_id');
   const offsetValue = Number(formData.get('offset_value'));
   const offsetUnit = formData.get('offset_unit');
@@ -173,21 +175,23 @@ export async function updatePlanningDeadline(formData: FormData) {
   }
 
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect('/login');
-
-  const { error } = await supabase
+  const { data: saved, error } = await supabase
     .from('planning_deadlines')
     .update({
       offset_value: offsetValue,
       offset_unit: offsetUnit,
       updated_at: new Date().toISOString(),
     })
-    .eq('deadline_id', deadlineId);
+    .eq('deadline_id', deadlineId)
+    .select('deadline_id');
 
-  if (error) throw new Error(error.message);
+  if (error) {
+    console.error('[admin/categories] planning deadline not saved:', error.message);
+    redirectBack(formData, 'error', 'Couldn’t save the deadline. Nothing changed. Try again.');
+  }
+  if (!saved?.length) {
+    redirectBack(formData, 'error', 'That deadline is no longer there, so nothing was saved. Reload the page.');
+  }
 
   revalidatePath(BASE);
   redirectBack(formData, 'ok', 'Deadline saved.');

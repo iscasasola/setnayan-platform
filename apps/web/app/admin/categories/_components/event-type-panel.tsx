@@ -228,6 +228,7 @@ export async function EventTypePanel({
             }))}
             action={setEventTypeStatus}
             field="status"
+            needs={{ area: 'catalogue', level: 'escalated', keys: ['hidden', 'retired'] }}
             hidden={{ ...back, event_type: eventType }}
           />
         </KeyRow>

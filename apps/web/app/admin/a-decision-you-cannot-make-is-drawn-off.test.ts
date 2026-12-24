@@ -139,3 +139,30 @@ test('the layout hands down the caller’s own areas, and only those', () => {
   assert.match(layout, /<AdminPowersProvider powers=\{\{ isOwner: powers\.isOwner, scopes: powers\.scopes \}\}>/);
   assert.ok(layout.indexOf('await requireAdmin()') < layout.indexOf('getAdminPowersFor(user.id)'), 'read after the admin gate');
 });
+
+/**
+ * 24 Dec 2026, the walk after: the choices that ask only for ONE value (a status of Hidden or Retired, the mark that
+ * hides a trade) and the doors that post by name (the prepared card, the Categories drawer) looked live too.
+ */
+test('in Categories, what hides or retires for everyone is off where only that choice needs the area', () => {
+  const C = 'app/admin/categories/_components/';
+  const actions = read('app/admin/categories/actions.ts');
+  const bodyOf = (n: string) => actions.split(`export async function ${n}(`)[1]?.split(/^export async function /m)[0] ?? '';
+  const card = read(`${C}prepared-job-card.tsx`);
+  const need = /PREPARED_JOB_NEEDS_ESCALATED[^=]*= \{([\s\S]*?)\n\};/.exec(card)?.[1] ?? '';
+  const jobs = [...(/PREPARED_JOB_ACTIONS[^=]*= \{([\s\S]*?)\n\};/.exec(card)?.[1] ?? '').matchAll(/^ {2}(\w+),$/gm)].map((m) => m[1]!);
+  assert.ok(jobs.length >= 15, `only ${jobs.length} prepared jobs read`);
+  for (const j of jobs) {
+    // A few live in another module; the gate they carry is read where they live.
+    const gated = /requireCatalogueEscalated\(formData\)/.test(bodyOf(j));
+    assert.equal(new RegExp(`^ {2}${j}:`, 'm').test(need), gated, `${j}: the card's list and the action disagree`);
+  }
+  assert.match(bodyOf('setEventTypeStatus'), /askedWord === 'retired' \|\| askedWord === 'hidden'/);
+  assert.match(read(`${C}event-type-panel.tsx`), /needs=\{\{ area: 'catalogue', level: 'escalated', keys: \['hidden', 'retired'\] \}\}/);
+  assert.match(read(`${C}category-panels.tsx`), /<AreaFence area="catalogue" level="escalated">\s*<InPlaceSwitch\s*label="Hidden from couples"/);
+  assert.match(read(`${C}category-panels.tsx`), /m\.flag === 'marketplace_hidden' \? \(\s*<AreaFence key=\{m\.flag\} area="catalogue" level="escalated">/);
+  const fill = read(`${C}what-suppliers-fill-in.tsx`);
+  for (const k of ['field-retire', 'field-option-retire']) {
+    assert.match(fill, new RegExp(`<AreaFence area="catalogue" level="escalated" note="none">\\s*<FormInPlace kind="${k}"`), k);
+  }
+});

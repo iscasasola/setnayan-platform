@@ -26,6 +26,7 @@
  * very feature recently passed while the button it described was dead.
  */
 
+import type { ReactNode } from 'react';
 import { Sparkles, X } from 'lucide-react';
 
 import { SubmitButton } from '@/app/_components/submit-button';
@@ -58,6 +59,7 @@ import type {
   PreparedValues,
 } from './prepared-jobs';
 import { ActionButton } from '@/components/action-button';
+import { AreaFence, AreaNote, useAreaRefusal } from '@/app/admin/_components/area-fence';
 
 /** Anything Next will accept as a `<form action=…>`. */
 type FormAction = (formData: FormData) => void | Promise<void> | Promise<never>;
@@ -91,13 +93,23 @@ export const PREPARED_JOB_ACTIONS: Record<string, FormAction> = {
   resolveCategoryRequest,
 };
 
+/**
+ * The jobs here that ask for Catalogue · Escalated (`requireCatalogueEscalated` in ../actions.ts): the whole card, or
+ * only when one field holds one of `values`. The guard reads the same list off the actions.
+ */
+export const PREPARED_JOB_NEEDS_ESCALATED: Record<string, 'all' | { field: string; values: readonly string[] }> = {
+  setCategoryHidden: 'all',
+  setEventTypeStatus: { field: 'status', values: ['hidden', 'retired'] },
+  setServiceFlag: { field: 'flag', values: ['marketplace_hidden'] },
+};
+
 const INPUT =
   'mt-0.5 w-full rounded-md border border-ink/15 bg-white px-2 py-1.5 text-sm text-ink';
 
 export function PreparedJobCard({
   jobName,
   spec,
-  prepared,
+  prepared: asked,
   catalogs,
   onDiscard,
 }: {
@@ -108,6 +120,15 @@ export function PreparedJobCard({
   onDiscard: () => void;
 }) {
   const action = PREPARED_JOB_ACTIONS[jobName];
+  const need = PREPARED_JOB_NEEDS_ESCALATED[jobName];
+  const some = need && need !== 'all' ? need : null;
+  const why = useAreaRefusal('catalogue', 'escalated');
+  /** A choice this admin may not save: off in the list, and never the one the card opens on (`prepared`). */
+  const isOff = (field: string, value: string) => Boolean(why && some?.field === field && some.values.includes(value));
+  const prepared: PreparedValues =
+    some && isOff(some.field, asked.values[some.field] ?? '') ? { ...asked, values: { ...asked.values, [some.field]: '' } } : asked;
+  const fence = (node: ReactNode) =>
+    need === 'all' ? <AreaFence area="catalogue" level="escalated" note="none">{node}</AreaFence> : node;
   // A descriptor with no action would render a button that silently does
   // nothing — exactly the dead end this feature exists to remove. Render
   // nothing at all rather than a card that cannot work.
@@ -140,7 +161,7 @@ export function PreparedJobCard({
       </p>
 
       <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-end">
-        {spec.fields.map((f) => {
+        {fence(spec.fields.map((f) => {
           if (f.kind === 'carry') {
             // Hidden plumbing, carried verbatim so no gathered answer is binned.
             return (
@@ -166,7 +187,7 @@ export function PreparedJobCard({
                 >
                   <option value="">{emptyLabel}</option>
                   {options.map((o) => (
-                    <option key={o.value} value={o.value}>
+                    <option key={o.value} value={o.value} disabled={isOff(f.field, o.value)}>
                       {o.label}
                     </option>
                   ))}
@@ -201,18 +222,27 @@ export function PreparedJobCard({
               />
             </label>
           );
-        })}
+        }))}
 
         <div className="flex items-center gap-2">
-          <SubmitButton
-            className="rounded-md bg-success-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-success-700"
-            pendingLabel="Working…"
-          >
-            {spec.verb}
-          </SubmitButton>
+          {fence(
+            <SubmitButton
+              className="rounded-md bg-success-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-success-700"
+              pendingLabel="Working…"
+            >
+              {spec.verb}
+            </SubmitButton>,
+          )}
           <ActionButton tone="neutral" quiet icon={X} onClick={onDiscard} label="Discard" />
         </div>
       </div>
+
+      {need === 'all' ? <AreaNote area="catalogue" level="escalated" /> : null}
+      {some && why ? (
+        <p className="mt-2 text-sn-sm text-[color:var(--m-slate-2)]" data-area-note="catalogue">
+          Some choices are off. {why}
+        </p>
+      ) : null}
 
       {/* A miss is SAID OUT LOUD — silence here is how the wrong record gets
           picked without anybody deciding to pick it. */}

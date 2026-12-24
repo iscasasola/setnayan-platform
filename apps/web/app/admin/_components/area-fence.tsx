@@ -22,7 +22,8 @@ export function AdminPowersProvider({ powers, children }: { powers: Powers; chil
   return <PowersContext.Provider value={powers}>{children}</PowersContext.Provider>;
 }
 
-function useAreaRefusal(area: AdminArea, level: AdminLevel): string | null {
+/** The reason on its own, for a control where only some of the choices need the area (`SavePick needs`). */
+export function useAreaRefusal(area: AdminArea, level: AdminLevel): string | null {
   const powers = useContext(PowersContext);
   const already = useContext(ShutContext);
   if (!powers || already || canWith({ userId: '', ...powers }, area, level)) return null;

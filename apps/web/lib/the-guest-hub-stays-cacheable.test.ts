@@ -483,7 +483,10 @@ test('§4 · the guests’ run of show polls a shared answer; only the event’s
   const route = code('app/api/live/run-of-show/[eventId]/route.ts');
   assert.match(route, /rememberedLiveRead\(`run-of-show-guests-v\d+:\$\{eventId\}`/, 'one read per event, not per phone');
   assert.match(route, /onlyWhatGuestsMaySee\(read\)/, 'the guests’ fence');
-  assert.doesNotMatch(route, /createAdminClient\(\)\s*\.from\('event_schedule_blocks'\)/, 'never the service role for the lines themselves');
+  // The one exception (25 Dec 2026): the typed place, which a signed-out session need not be able to read.
+  const service = [...route.matchAll(/createAdminClient\(\)\s*\.from\('event_schedule_blocks'\)\s*\.select\('([^']*)'\)/g)].map((m) => m[1]);
+  assert.deepEqual(service, ['block_id, location'], 'never the service role for the lines themselves — only for the place');
+  assert.match(route, /const read = anon\s*\.from\('event_schedule_blocks'\)\s*\.select\('(?!\*)(?![^']*\blocation\b)[^']*'\)/, 'the signed-out read asks for a place');
 });
 
 test('§4 · the announcement: no socket, one remembered answer, the gate per phone', () => {

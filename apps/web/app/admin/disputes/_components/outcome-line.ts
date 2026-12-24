@@ -17,6 +17,8 @@ const SETTLED: Record<string, OutcomeLine> = {
   no_dispute: { tone: 'warn', text: 'There is no open dispute on that any more — it may have been sent again. Nothing was changed.' },
   not_found: { tone: 'warn', text: 'That dispute could not be found. Refresh the list.' },
   needs_notes: { tone: 'warn', text: 'Write what was decided and why, then press again. Nothing was changed.' },
+  not_admin: { tone: 'warn', text: 'Only a full admin can settle this. Nothing was changed.' },
+  failed: { tone: 'warn', text: 'That could not be saved. Nothing was changed. Try again.' },
   invalid: { tone: 'warn', text: 'Pick an outcome, then press again. Nothing was changed.' },
 };
 

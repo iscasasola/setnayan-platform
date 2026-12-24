@@ -34,7 +34,7 @@ import { maybeRunPhotoDeliveryDrain } from '@/lib/photo-delivery-drain';
 import { maybeRunEmailDeliveryCheck } from '@/lib/email-delivery.server';
 import { maybeRunBadgeRewardSweep } from '@/lib/badge-earned.server';
 import { maybeReleaseReceivedHolds } from '@/app/admin/payments/received-auto';
-import { approvePaymentCore } from '@/app/admin/payments/actions';
+import { approvePaymentCore } from '@/app/admin/payments/approve-payment.server';
 import { getCurrentUser, loginRedirectPath } from '@/lib/auth';
 import { requireAdmin } from '@/lib/admin/require-admin';
 import { countUnread } from '@/lib/notifications';

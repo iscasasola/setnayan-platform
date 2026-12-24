@@ -43,6 +43,8 @@ import {
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WEB = resolve(HERE, '..');
 const SETTINGS = 'app/admin/settings/actions.ts';
+/** The executor's own file: a server module, never a callable action (24 Dec 2026). */
+const EXECUTOR = 'app/admin/settings/apply-account-change.server.ts';
 const DISPATCHER = 'app/admin/approvals/actions.ts';
 
 const read = (rel: string) => stripComments(readFileSync(join(WEB, rel), 'utf8'));
@@ -115,7 +117,9 @@ test('EVERY write path to a destination column is gated — all three doors', ()
 
   assert.deepEqual(
     writers.sort(),
-    [SETTINGS],
+    // The approved change is applied from its own server-only module (24 Dec 2026); its only caller is the
+    // approvals dispatcher, held by the test below.
+    [SETTINGS, EXECUTOR].sort(),
     'A file outside the gated settings action writes the BDO/GCash receiving account or its QR. ' +
       'That is a fourth door onto payment redirection, and a gate with another door is ' +
       'decoration. Route it through approve_payment_account_change.\n  ' + writers.join('\n  '),
@@ -172,8 +176,10 @@ test('the rail controls still save WITHOUT an approval', () => {
 
   // The two legacy switches stay mirrored from the list, so the fall-back read
   // can never re-open an account the owner closed.
-  const writerStart = src.indexOf('async function writeAccountList');
-  const writer = src.slice(writerStart, src.indexOf('\n}', writerStart));
+  const executor = read(EXECUTOR);
+  const writerStart = executor.indexOf('async function writeAccountList');
+  assert.ok(writerStart >= 0, 'writeAccountList moved — re-anchor this');
+  const writer = executor.slice(writerStart, executor.indexOf('\n}', writerStart));
   for (const sw of ['gcash_enabled', 'bdo_enabled']) {
     assert.match(writer, new RegExp(`${sw}: mirrored\\(`), `writeAccountList stopped mirroring ${sw}`);
   }
@@ -199,7 +205,7 @@ test('the EXECUTOR is reachable only from the approvals dispatcher', () => {
       if (!/\.(ts|tsx)$/.test(entry) || entry.includes('.test.')) continue;
       scanned += 1;
       const rel = abs.slice(WEB.length + 1);
-      if (rel === SETTINGS) continue; // its definition
+      if (rel === EXECUTOR) continue; // its definition
       const body = stripComments(readFileSync(abs, 'utf8'));
       if (!body.includes('executePaymentAccountChange')) continue;
       // Naming is not reaching: a generated registry lists every exported
@@ -221,11 +227,10 @@ test('the EXECUTOR is reachable only from the approvals dispatcher', () => {
 });
 
 test('the executor writes only destination columns, and records both admins', () => {
-  const src = read(SETTINGS);
+  const src = read(EXECUTOR);
   const start = src.indexOf('export async function executePaymentAccountChange');
-  const end = src.indexOf('export async function uploadBrandIcon', start);
-  assert.ok(start >= 0 && end > start, 'the executor moved');
-  const body = src.slice(start, end);
+  assert.ok(start >= 0, 'the executor moved');
+  const body = src.slice(start);
 
   // A payload that names its own target column is a write primitive. The
   // executor must refuse anything outside the destination set.

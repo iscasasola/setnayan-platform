@@ -65,7 +65,7 @@ test('3 · the retired SKU is named only where an order bought before 2026-11-24
   const ALLOWED = new Set([
     'lib/vendor-deep-search-addon.ts', // the constant itself
     'lib/sku-activation.ts', // runs a search an order already paid for
-    'app/admin/payments/actions.ts', // approving that order
+    'app/admin/payments/approve-payment.server.ts', // approving that order
   ]);
   const hits: string[] = [];
   const walk = (dir: string) => {

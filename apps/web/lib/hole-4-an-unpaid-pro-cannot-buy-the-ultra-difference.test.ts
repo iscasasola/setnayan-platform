@@ -98,7 +98,7 @@ test('CLOSED · 4b — cancelling an unpaid Pro takes nothing back, because no c
   assert.doesNotMatch(cancelBody, /ULTRA|Ultra|readUltraUpgradeCharge|event_ultra_upgrade/);
 
   // Nothing else in the tree reads the Ultra upgrade outside the charge and the drawer's quote.
-  for (const rel of ['lib/sku-activation.ts', 'app/admin/payments/actions.ts']) {
+  for (const rel of ['lib/sku-activation.ts', 'app/admin/payments/actions.ts', 'app/admin/payments/approve-payment.server.ts']) {
     assert.doesNotMatch(read(rel), /readUltraUpgradeCharge|event_ultra_upgrade/, `${rel} re-checks the Ultra credit`);
   }
 

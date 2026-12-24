@@ -111,7 +111,7 @@ test('a refusal names the status that caused it', () => {
 // SABOTAGE: remove `.in('status', PROMOTABLE_ORDER_STATUSES)` → RED.
 // SABOTAGE: remove `.select('order_id')` → RED (a zero-row update is success-shaped).
 test('the admin door carries the rule in BOTH the guard and the WHERE clause', () => {
-  const src = read('app/admin/payments/actions.ts');
+  const src = ['app/admin/payments/actions.ts', 'app/admin/payments/approve-payment.server.ts', 'app/admin/payments/apply-refund.server.ts'].map((f) => read(f)).join('\n');
   assert.equal(
     count(src, /canPromoteOrderToPaid\(order\?\.status\)/),
     1,

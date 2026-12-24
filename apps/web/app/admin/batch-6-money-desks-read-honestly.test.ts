@@ -48,7 +48,7 @@ test('F-1 · an unread gift limit is not the default, and Save is held back', ()
 });
 
 test('A-3 · an unread payments list is not "₱0 received"', () => {
-  const src = code('app/admin/payments/actions.ts');
+  const src = ['app/admin/payments/actions.ts', 'app/admin/payments/approve-payment.server.ts', 'app/admin/payments/apply-refund.server.ts'].map((f) => code(f)).join('\n');
   const check = src.indexOf('if (orderPaymentsErr)');
   assert.ok(check >= 0 && check < src.indexOf('const matchedTotal'), 'checked before the total is summed');
 });

@@ -119,7 +119,7 @@ export async function notifyVendorStatusChange(args: {
     SUP-31 — the last three are LISTING decisions, not verification ones.
     Measured on origin/main 2026-09-15: four admin surfaces move a shop in or
     out of the marketplace and only `/admin/verify` ever told it. A shop whose
-    vouched badge was withdrawn by hand, or whose listing was un-published off
+    vouched badge was withdrawn by hand, or whose listing was taken down off
     an integrity flag, learned by finding its own page gone.
 
     They ride THIS function rather than a sibling because everything that makes
@@ -131,7 +131,7 @@ export async function notifyVendorStatusChange(args: {
     and its allowlist entry are two halves of one mechanism, and having one is
     indistinguishable from having neither.
   */
-  decision: 'approved' | 'rejected' | 'demoted' | 'listed' | 'hidden' | 'unpublished' | 'branch_accepted' | 'branch_sent_back';
+  decision: 'approved' | 'rejected' | 'demoted' | 'listed' | 'hidden' | 'branch_accepted' | 'branch_sent_back';
   reason?: string | null;
   /**
    * 🏬 Branch decisions only (owner 8 Dec 2026, "papers first, one at a time"): the branch's name. Same type
@@ -193,14 +193,9 @@ export async function notifyVendorStatusChange(args: {
                   title: 'Your shop is live in the marketplace',
                   body: `Setnayan has listed your shop — couples can find it and send you enquiries now.${reasonSuffix}`,
                 }
-              : args.decision === 'hidden'
-                ? {
+              : {
                     title: 'Your shop is no longer shown to couples',
                     body: `Setnayan has hidden your shop from the marketplace, so it no longer appears in search or on your public page.${reasonSuffix} Your shop, services and messages are all still here. Reach the Setnayan team if you have questions.`,
-                  }
-                : {
-                    title: 'Your listing was taken down',
-                    body: `Setnayan has un-published your listing, so couples can no longer find it.${reasonSuffix} Nothing has been deleted — your shop and its services are intact. Reach the Setnayan team if you have questions.`,
                   };
 
     await emitNotification({
@@ -216,8 +211,7 @@ export async function notifyVendorStatusChange(args: {
       */
       relatedUrl:
         args.decision === 'listed' ||
-        args.decision === 'hidden' ||
-        args.decision === 'unpublished'
+        args.decision === 'hidden'
           ? '/vendor-dashboard/shop'
           : args.decision === 'branch_accepted' || args.decision === 'branch_sent_back'
             ? routes.vendorDashboard.branches()

@@ -11,9 +11,9 @@ import { plausibilityScannerEnabled } from '@/lib/plausibility-scanner-flag';
 // Shared admin gate (require-admin.ts) — identical contract to the local
 // requireAdmin this file used to duplicate (login redirect · Forbidden throw).
 import { requireAdminAction as requireAdmin } from '@/lib/admin/require-admin';
-import { notifyVendorStatusChange } from '@/lib/vendor-status-notify';
+import { applyShopStatus } from '@/lib/shop-status.server';
+import { shopStatusRefusalForAdmin } from '@/lib/shop-status';
 import { revalidateShopPage } from '@/lib/shop-page-cache';
-import { clearHomeShelf } from '@/lib/home-shelf-clear';
 /**
  * /admin/integrity-watch actions — moderator resolution path for the unified
  * review-fraud + ghost-listing queue (integrity_flags, migration 20270412000042).
@@ -23,9 +23,9 @@ import { clearHomeShelf } from '@/lib/home-shelf-clear';
  *   · confirm_fraud   — records the verdict + notes on a review_fraud flag ONLY.
  *                       NO auto-delete: any action against the review or vendor
  *                       is a separate, deliberate admin step. status=confirmed_fraud.
- *   · hide_listing    — ghost_listing flag ONLY: un-publishes the ghost listing
- *                       (vendor_profiles.public_visibility = 'hidden', the
- *                       column every public read asks) AND records the verdict. status=listing_hidden. This is the one action
+ *   · hide_listing    — ghost_listing flag ONLY: PAUSES the shop (the admin's
+ *                       Hide became Pause, owner 2026-11-16: one control, for
+ *                       verified and unverified shops alike) AND records the verdict. status=listing_hidden. This is the one action
  *                       that touches the subject — an explicit, logged admin
  *                       decision, never automatic.
  *
@@ -50,7 +50,7 @@ const ACTION_NOTE: Record<Action, string> = {
   dismiss: 'Dismissed — not fraudulent / acceptable listing.',
   confirm_fraud:
     'Confirmed review fraud. Verdict recorded; any action on the review is a separate admin step.',
-  hide_listing: 'Ghost listing hidden — un-published from the marketplace.',
+  hide_listing: 'Shop paused — it left every list and takes nothing new.',
 };
 
 /** Kind-aware resolution note (confirm_fraud reads differently per kind — a
@@ -68,7 +68,7 @@ function resolutionNote(action: Action, kind: string): string {
 
 /**
  * Resolve an integrity flag. For hide_listing (ghost_listing flags only) also
- * un-publishes the subject vendor_profiles row. NEVER auto-deletes a review.
+ * pauses the subject shop. NEVER auto-deletes a review.
  * Logs to admin_audit_log. Idempotent via the `.eq('status','open')` guard.
  */
 export async function resolveIntegrityFlag(formData: FormData) {
@@ -120,9 +120,9 @@ export async function resolveIntegrityFlag(formData: FormData) {
 
   // Resolve the flag FIRST, guarded on status='open' (idempotency), and capture
   // whether it actually transitioned a still-open flag. The destructive
-  // un-publish below must ONLY run when this click transitioned an open flag —
+  // pause below must ONLY run when this click transitioned an open flag —
   // otherwise a stale click on an already-resolved flag (e.g. the listing has
-  // since recovered and the flag auto-dismissed) would un-publish a legitimate,
+  // since recovered and the flag auto-dismissed) would pause a legitimate,
   // recovered listing off a no-op status update.
   const { data: transitioned, error } = await admin
     .from('integrity_flags')
@@ -137,18 +137,18 @@ export async function resolveIntegrityFlag(formData: FormData) {
     .select('id');
   if (error) throw new Error(error.message);
 
-  // hide_listing: un-publish the ghost listing ONLY when THIS click actually
-  // transitioned a still-open flag. Idempotent — a re-hide of an
-  // already-resolved flag is a no-op and never touches the subject.
+  // hide_listing: pause the shop ONLY when THIS click transitioned a still-open flag — a re-hide of a resolved flag
+  // touches nothing and tells nobody. Until 24 Dec 2026 this wrote only `is_published`, which nothing public reads, so
+  // the shop was told it came down and stayed listed. `applyShopStatus` is the one door: it writes its own audit row,
+  // tells the shop, and Unpause on Verify undoes it.
   if (action === 'hide_listing' && transitioned && transitioned.length > 0) {
     const vendorId = (flag as { subject_vendor_id: string }).subject_vendor_id;
-    const { error: hideErr } = await admin
-      .from('vendor_profiles')
-      // `public_visibility` is what takes it down. Until 24 Dec 2026 this wrote only `is_published`, which nothing
-      // public reads, so the shop was told it came down and stayed listed. It comes back by a vouch on Verify.
-      .update({ public_visibility: 'hidden', is_published: false })
-      .eq('vendor_profile_id', vendorId);
-    if (hideErr) {
+    const paused = await applyShopStatus({
+      vendorProfileId: vendorId,
+      status: 'paused',
+      reason: resolutionNote(action, kind) + extraNote,
+    });
+    if (!paused.ok) {
       // Still listed, so the flag opens again: a closed one could not be pressed a second time.
       const { error: reopenErr } = await admin
         .from('integrity_flags')
@@ -156,16 +156,9 @@ export async function resolveIntegrityFlag(formData: FormData) {
         .eq('id', Number(flagId))
         .eq('status', 'listing_hidden');
       if (reopenErr) console.error('[resolveIntegrityFlag] flag not reopened', reopenErr.message);
-      throw new Error(`Failed to hide listing: ${hideErr.message}`);
+      redirect(`/admin/integrity-watch?tab=listings&error=${encodeURIComponent(shopStatusRefusalForAdmin(paused.reason))}`);
     }
-    clearHomeShelf('shops');
-    revalidateShopPage(vendorId);
     revalidatePath('/'); // the marketplace lives on Discover
-
-    // SUP-31 — tell the shop its listing came down. Inside the `transitioned`
-    // guard on purpose: the un-publish is idempotent and a re-hide of an
-    // already-resolved flag touches nothing, so it must not notify twice either.
-    await notifyVendorStatusChange({ vendorProfileId: vendorId, decision: 'unpublished' });
   }
 
   // Audit — every admin mutation logs to admin_audit_log (§ 9.1 discipline).

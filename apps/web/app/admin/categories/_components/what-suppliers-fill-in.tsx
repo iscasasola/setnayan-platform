@@ -21,6 +21,7 @@ import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/p
 import type { SupplierField } from './model';
 import { FormInPlace, INPUT_IN_PLACE } from './drawer-kit';
 import { ActionButton } from '@/components/action-button';
+import { AreaFence, AreaNote } from '@/app/admin/_components/area-fence';
 
 type ServiceRef = {
   canonical: string;
@@ -36,11 +37,15 @@ export function WhatSuppliersFillIn({ service }: { service: ServiceRef }) {
       {service.fields.length === 0 ? (
         <p className="text-sm text-ink/70">No fields yet.</p>
       ) : (
+        <>
+        {/* Retiring a field or an option asks for Catalogue · Escalated: said once, above the list. */}
+        <AreaNote area="catalogue" level="escalated" />
         <ul className="divide-y divide-ink/10">
           {service.fields.map((f) => (
             <LeafFieldCard key={f.key} service={service} field={f} />
           ))}
         </ul>
+        </>
       )}
       {service.sharedGroups.length > 0 ? (
         <p className="flex flex-wrap items-center gap-1.5 text-xs text-ink/70">
@@ -110,12 +115,14 @@ function LeafFieldCard({ service, field }: { service: ServiceRef; field: Supplie
         </FormInPlace>
 
         {/* Retire / restore the whole field */}
-        <FormInPlace kind="field-retire" what={field.retired ? 'Restored' : 'Retired'} said={field.retired ? `Restored — ${field.label}` : `Retired — ${field.label}`} className="shrink-0">
-          <ServiceBack service={service} />
-          <input type="hidden" name="field_key" value={field.key} />
-          <input type="hidden" name="retired" value={field.retired ? 'false' : 'true'} />
-          <ActionButton tone="neutral" quiet icon={field.retired ? Undo2 : Archive} type="submit" label={field.retired ? 'Restore' : 'Retire'} />
-        </FormInPlace>
+        <AreaFence area="catalogue" level="escalated" note="none">
+          <FormInPlace kind="field-retire" what={field.retired ? 'Restored' : 'Retired'} said={field.retired ? `Restored — ${field.label}` : `Retired — ${field.label}`} className="shrink-0">
+            <ServiceBack service={service} />
+            <input type="hidden" name="field_key" value={field.key} />
+            <input type="hidden" name="retired" value={field.retired ? 'false' : 'true'} />
+            <ActionButton tone="neutral" quiet icon={field.retired ? Undo2 : Archive} type="submit" label={field.retired ? 'Restore' : 'Retire'} />
+          </FormInPlace>
+        </AreaFence>
       </div>
 
       {/* Options (enum / multi_select) */}
@@ -130,20 +137,22 @@ function LeafFieldCard({ service, field }: { service: ServiceRef; field: Supplie
               }`}
             >
               <span>{humanize(opt.value)}</span>
-              <FormInPlace kind="field-option-retire" what="Option" said={opt.retired ? `Restored — ${humanize(opt.value)}` : `Retired — ${humanize(opt.value)}`} className="inline-flex">
-                <ServiceBack service={service} />
-                <input type="hidden" name="field_key" value={field.key} />
-                <input type="hidden" name="option" value={opt.value} />
-                <input type="hidden" name="retired" value={opt.retired ? 'false' : 'true'} />
-                <button
-                  type="submit"
-                  className="sn-press sn-hit grid h-8 w-8 place-items-center rounded-full text-ink/60"
-                  aria-label={opt.retired ? `Restore option ${opt.value}` : `Retire option ${opt.value}`}
-                  title={opt.retired ? 'Restore option' : 'Retire option (kept for saved answers)'}
-                >
-                  {opt.retired ? <Undo2 className="h-3.5 w-3.5" aria-hidden /> : <X className="h-3.5 w-3.5" aria-hidden />}
-                </button>
-              </FormInPlace>
+              <AreaFence area="catalogue" level="escalated" note="none">
+                <FormInPlace kind="field-option-retire" what="Option" said={opt.retired ? `Restored — ${humanize(opt.value)}` : `Retired — ${humanize(opt.value)}`} className="inline-flex">
+                  <ServiceBack service={service} />
+                  <input type="hidden" name="field_key" value={field.key} />
+                  <input type="hidden" name="option" value={opt.value} />
+                  <input type="hidden" name="retired" value={opt.retired ? 'false' : 'true'} />
+                  <button
+                    type="submit"
+                    className="sn-press sn-hit grid h-8 w-8 place-items-center rounded-full text-ink/60"
+                    aria-label={opt.retired ? `Restore option ${opt.value}` : `Retire option ${opt.value}`}
+                    title={opt.retired ? 'Restore option' : 'Retire option (kept for saved answers)'}
+                  >
+                    {opt.retired ? <Undo2 className="h-3.5 w-3.5" aria-hidden /> : <X className="h-3.5 w-3.5" aria-hidden />}
+                  </button>
+                </FormInPlace>
+              </AreaFence>
             </span>
           ))}
           {addingOption ? (

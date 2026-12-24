@@ -493,12 +493,14 @@ export function CategoryPanel({
           Shows for <b>{shows}</b>
         </Says>
         <Quiet>Set on the event type (Event types list) — read-only here.</Quiet>
-        <InPlaceSwitch
-          label="Hidden from couples"
-          on={category.hidden}
-          door={{ form: 'category-hidden', hidden: { category_id: category.id }, field: 'hidden' }}
-          help="Hidden on /explore, the Suppliers page and the Inspiration board. Shops keep their cards."
-        />
+        <AreaFence area="catalogue" level="escalated">
+          <InPlaceSwitch
+            label="Hidden from couples"
+            on={category.hidden}
+            door={{ form: 'category-hidden', hidden: { category_id: category.id }, field: 'hidden' }}
+            help="Hidden on /explore, the Suppliers page and the Inspiration board. Shops keep their cards."
+          />
+        </AreaFence>
       </PanelFold>
 
       <PanelFold id="one" title="One per event" summary={one == null ? 'Couldn’t read' : one ? 'On' : 'Off'}>
@@ -742,14 +744,24 @@ export function ServicePanel({
       </PanelFold>
 
       <PanelFold id="marks" title="Marks" summary={onMarks.length ? onMarks.join(' · ') : 'None'}>
-        {MARKS.map((m) => (
-          <InPlaceSwitch
-            key={m.flag}
-            label={m.label}
-            on={m.on(service)}
-            door={{ form: 'service-flag', hidden: { canonical_service: service.canonical, flag: m.flag }, field: 'value' }}
-          />
-        ))}
+        {MARKS.map((m) => {
+          const mark = (
+            <InPlaceSwitch
+              key={m.flag}
+              label={m.label}
+              on={m.on(service)}
+              door={{ form: 'service-flag', hidden: { canonical_service: service.canonical, flag: m.flag }, field: 'value' }}
+            />
+          );
+          // Hiding a trade for everyone is the one mark that asks for Catalogue · Escalated (`setServiceFlag`).
+          return m.flag === 'marketplace_hidden' ? (
+            <AreaFence key={m.flag} area="catalogue" level="escalated">
+              {mark}
+            </AreaFence>
+          ) : (
+            mark
+          );
+        })}
       </PanelFold>
 
       <PanelFold id="religion" title="Religion" summary={religion ? `${religion.label} only` : 'Everyone'}>

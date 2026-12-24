@@ -594,6 +594,9 @@ test('an EXPLICIT schedule argument still wins (the fix changed only the default
   const charge = await openLockCharge(evId);
   await db.query(`SELECT public.booking_fee_settle_charge($1,'manual','ORD-P')`, [charge.charge_id!]);
 
+  // ⚖ 24 Dec 2026: un-booking a PAID booking carries its fee over, so this one is a booking the couple has already paid
+  // on: its fee stays put until an admin says it is off, and stands again when the booking is.
+  await db.query(`UPDATE public.event_vendors SET deposit_recorded_at = NOW() WHERE vendor_id = $1`, [evId]);
   // status-only UPDATE: does not mention total_cost_php, so `AFTER UPDATE OF
   // total_cost_php` cannot fire on it.
   await db.query(`UPDATE public.event_vendors SET status = 'shortlisted' WHERE vendor_id = $1`, [evId]);

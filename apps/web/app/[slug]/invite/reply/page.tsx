@@ -2,6 +2,8 @@ import { Suspense } from 'react';
 import { guestDisplayName } from '@/lib/guests';
 import { realNameOrNull } from '@/lib/no-name';
 import { readGuestChapterReplies, readInvitationChapters } from '@/lib/invitation-chapters.server';
+import { placesForViewer } from '@/lib/venue-disclosure';
+import type { RsvpStatus } from '@/lib/guests';
 import { readGuestStandIn } from '@/lib/guest-proxy.server';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
@@ -520,7 +522,16 @@ async function inviteReplyPage({ params, searchParams }: Props) {
           replyLocked={replyLocked}
           profileDetails={profileDetails}
           doorAction={submitInviteReply.bind(null, event.event_id as string, guest.guest_id as string)}
-          chapters={replyChapters[0]}
+          /* 🔒 Where each part is opens with the venue's address, by the one rule (owner 25 Dec 2026 · lib/venue-disclosure.ts). */
+          chapters={
+            replyChapters[0] &&
+            placesForViewer(replyChapters[0], {
+              isHost: canvas,
+              rsvpStatus: guest.rsvp_status as RsvpStatus | null,
+              eventDate: event.event_date as string | null,
+              timeZone: eventTimezoneFromCoords((event.venue_latitude as number | null) ?? null, (event.venue_longitude as number | null) ?? null),
+            })
+          }
           chapterReplies={replyChapters[1]}
           /* 🏷 THE QUESTION AT THE INVITATION, THE SELFIE ON THE DAY (owner
              2026-09-30, "go"; DECISION_LOG "THE TAGGING QUESTION AT RSVP, THE

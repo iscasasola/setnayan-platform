@@ -373,7 +373,7 @@ export function WaivedFeeRows({
               <BadgeCheck aria-hidden className="h-4 w-4 shrink-0" strokeWidth={1.75} style={{ color: TONE.good.accent }} />
               <p className="min-w-0 flex-1 text-[15px] font-medium leading-snug text-ink">{copy.headline}</p>
               <Badge tone="ok" data="fee-waived">
-                Waived
+                {c.reason === 'carry' ? 'Paid' : 'Waived'}
               </Badge>
             </div>
           );

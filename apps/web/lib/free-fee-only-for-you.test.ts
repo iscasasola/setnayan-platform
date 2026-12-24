@@ -12,7 +12,7 @@
  *   4 · the supplier's fee preview asks the same reader as the charge, so it never promises a waiver the bill won't
  *       give.
  *
- * SABOTAGE (2026-11-23): dropping `&& forYou` from the import arm of `decideLockFee` turned test 2 RED; restored →
+ * SABOTAGE (2026-11-23): dropping the For-you half of the import arm of `decideLockFee` turned test 2 RED; restored →
  * GREEN.
  */
 import { test } from 'node:test';
@@ -155,7 +155,8 @@ test('4 · the supplier’s fee preview asks the same "For you" reader as the ch
   const src = stripComments(read('lib/booking-fee-disclosure.server.ts'));
   assert.match(src, /admin\.rpc\('booking_fee_event_is_for_you', \{ p_event_id: args\.eventId \}\)/);
   assert.match(src, /if \(forYouRead\.error \|\| typeof forYouRead\.data !== 'boolean'\) \{[\s\S]{0,160}?return \{ kind: 'unreadable' \}/);
-  assert.match(src, /attribution === 'import' && forYou/, 'an import is said free only For you');
+  // ⟲ 24 Dec 2026: an import is free when `booking_fee_import_is_free` says so — the function the charge asks too.
+  assert.match(src, /if \(attribution === 'import'\) \{[\s\S]{0,900}?if \(importFreeRead\.data\) return \{ kind: 'not_sourced' \}/);
   assert.match(src, /isLaunchBooking \|\| \(ordinal === null && forYou\)/, 'a new launch place only For you');
   assert.match(src, /forYou && isBookingFeeFreeWindowActive/, 'a window only For you');
   assert.match(src, /badgeRead === 'next' && !forYou \? null/, 'a waiting ticket is not promised for someone else');

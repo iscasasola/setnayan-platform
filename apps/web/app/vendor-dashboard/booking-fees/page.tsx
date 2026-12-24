@@ -11,11 +11,11 @@ import { BookingFeesBody } from './booking-fees-body';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import {
-  fetchWaivedFeeCharges,
+  fetchWaivedFeeCharges, readFeeCarryWaiting,
   FEE_BILLS_UNREADABLE,
 } from '@/lib/booking-fee-disclosure.server';
 import type { WaivedFeeCharge } from '@/lib/booking-fee-disclosure';
-import { feeFreeRuleInApp, feeNewClientLine } from '@/lib/booking-fee-who-words';
+import { FEE_FREE_RULE_IN_APP } from '@/lib/booking-fee-who-words';
 import { getLiveBookingFeeSchedule } from '@/lib/booking-fee-settings.server';
 import { readLaunchOffer } from '@/lib/launch-offer.server';
 import { launchOfferFeesLine } from '@/lib/launch-offer';
@@ -71,6 +71,12 @@ export default async function VendorBookingFeesPage() {
     )) ?? FEE_BILLS_UNREADABLE;
   const waived: WaivedFeeCharge[] = waivedRead === FEE_BILLS_UNREADABLE ? [] : waivedRead;
 
+  // ♻ Paid on a cancelled booking, waiting for the next fee (owner 2026-12-09, 6). null = could not be read.
+  const carryWaiting =
+    isBookingFeeEnabled() && profile?.vendor_profile_id
+      ? await readFeeCarryWaiting(createAdminClient(), profile.vendor_profile_id)
+      : 0;
+
   // `null` when ANY due order's total could not be read — the banner then names
   // the count and says the amount is unreadable, instead of printing a sum that
   // silently counted the unreadable one as ₱0.
@@ -79,9 +85,6 @@ export default async function VendorBookingFeesPage() {
   // The owner's LIVE rate for the fee line below (`feeSchedule`, read in the batch) — null prints no rate, never the
   // code default. 🎁 F-W1-30: the launch offer, said where the supplier reads their fees — from the live settings.
   const launchLine = launchOfferFeesLine(await readLaunchOffer(createAdminClient()).catch(() => null), Date.now());
-  // 📅 The new-client window (owner 2026-11-16, #8086), named with its length from settings — the supplier's own app
-  // only. Unread → no line (never a guessed number).
-  const newClientLine = feeNewClientLine(feeSchedule?.newClientFreeMonths);
 
   return (
     <BookingFeesBody
@@ -93,8 +96,8 @@ export default async function VendorBookingFeesPage() {
       waived={waivedRead === FEE_BILLS_UNREADABLE ? null : waived}
       schedule={feeSchedule}
       launchLine={launchLine}
-      newClientLine={newClientLine}
-      freeRule={feeFreeRuleInApp(feeSchedule?.newClientFreeMonths)}
+      carryWaiting={carryWaiting}
+      freeRule={FEE_FREE_RULE_IN_APP}
     />
   );
 }

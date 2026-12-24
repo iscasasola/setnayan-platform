@@ -103,7 +103,7 @@ import { resolveHero } from '@/lib/event-hero';
 import { resolveStdMedia, stdVideoNeedsGrandfatherHeal } from '@/lib/std-media';
 import { loadStdNsfwVerdict, stdVideoServeUrls } from '@/lib/std-video-gate';
 import { loadVenueBookings, resolveEventVenues } from '@/lib/event-venues';
-import { stdFilmOwnCity } from '@/lib/venue-disclosure';
+import { stdFilmOwnCity, withheldPlaces } from '@/lib/venue-disclosure';
 import { eventStdOpeningsActive } from '@/lib/std-openings';
 import { parseRsvpBackdropConfig, type RsvpBackdropConfig } from '@/lib/spatial-backdrop';
 import { readHubDraftForHostPreview } from '@/lib/hub-draft-store';
@@ -2236,7 +2236,8 @@ export const loadGuestContext = cache(
       dietaryRestrictions: guest.dietary_restrictions,
       // "Coming up" follows the host-set run-of-show pointer when the trigger
       // flag is on (owner directive 2026-07-23); wall-clock inference otherwise.
-      nextScheduleBlock: pickNextScheduleBlock(await scheduleBlocksAhead, {
+      // 🔒 No place here: this object is read before the reply is weighed, and nothing draws the next moment's place.
+      nextScheduleBlock: pickNextScheduleBlock(withheldPlaces(await scheduleBlocksAhead), {
         preferRunState: isGuestNowTriggerEnabled(),
       }),
       slug,

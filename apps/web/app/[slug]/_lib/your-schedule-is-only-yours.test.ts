@@ -155,7 +155,7 @@ function theDay(releasedAt: string | null): void {
 }
 
 async function pamsCard() {
-  const r = await read.readYourSchedule(memoryClient() as never, { eventId: EVENT, guestId: PAM, roles: ['bridesmaid'], guestsArriveBy: '4:45 PM' });
+  const r = await read.readYourSchedule(memoryClient() as never, { eventId: EVENT, guestId: PAM, roles: ['bridesmaid'], guestsArriveBy: '4:45 PM', viewer: { rsvpStatus: 'attending' } });
   assert.equal(r.kind, 'ok');
   if (r.kind !== 'ok' || r.schedule.kind !== 'ok') throw new Error('Pam has a schedule');
   return r.schedule;
@@ -187,7 +187,7 @@ test('1 · a guest never sees another person’s lines', async () => {
 test('1b · a plain guest sees the moments for everyone, and no one’s lines', async () => {
   PRO = true;
   theDay('2026-12-11T09:00:00Z');
-  const r = await read.readYourSchedule(memoryClient() as never, { eventId: EVENT, guestId: 'g-plain', roles: [], guestsArriveBy: '4:45 PM' });
+  const r = await read.readYourSchedule(memoryClient() as never, { eventId: EVENT, guestId: 'g-plain', roles: [], guestsArriveBy: '4:45 PM', viewer: { rsvpStatus: 'attending' } });
   assert.ok(r.kind === 'ok' && r.schedule.kind === 'ok');
   if (r.kind !== 'ok' || r.schedule.kind !== 'ok') return;
   const lines = every(r.schedule);

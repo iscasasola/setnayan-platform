@@ -8,7 +8,7 @@
  * source". The facts are unchanged; the sentence now reads
  *
  *   **Your first booking through Setnayan is free.** After that: 5% up to
- *   ₱100,000, 1% above — unless you are the first to bring the event. ⓘ
+ *   ₱100,000, 1% above — unless you bring the client. ⓘ
  *
  * and the ⓘ holds "Minimum fee ₱50 per booking. Bookings you bring in yourself
  * are never charged."
@@ -42,8 +42,7 @@ export function BookingFeeLine({
   /** Style for the bold lead sentence (a page's own ink colour). */
   leadStyle?: CSSProperties;
   /**
-   * Who books free, behind the ⓘ. Defaults to the PUBLIC words (no duration). The supplier's own pages pass
-   * `feeFreeRuleInApp(fee?.newClientFreeMonths)`, which names the new-client window's length from settings.
+   * Who books free, behind the ⓘ. Defaults to the PUBLIC words. The supplier's own pages pass `FEE_FREE_RULE_IN_APP`.
    */
   freeRule?: string;
 }) {

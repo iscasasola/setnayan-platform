@@ -68,6 +68,7 @@ import { OAuthTermsLine } from '@/app/_components/auth/oauth-terms-line';
 import { GoogleAddressDoor } from '@/app/_components/auth/google-address-door';
 import { TERMS_FIELD } from '@/lib/terms-agreement';
 import { signUp } from '@/app/signup/actions';
+import { onboardingDraftFor } from '@/lib/onboarding/draft';
 import { TurnstileField } from '@/app/_components/auth/turnstile-field';
 import { mintTurnstileToken } from '@/lib/turnstile-client';
 import { SubmitButton } from '@/app/_components/submit-button';
@@ -88,7 +89,6 @@ import {
 import {
   EMPTY_ONBOARDING_STATE,
   ONBOARDING_DRAFT_KEY,
-  ONBOARDING_DRAFT_TTL_DAYS,
   type OnboardingFaith,
   type OnboardingKind,
   type OnboardingRole,
@@ -1139,6 +1139,7 @@ const ANALYZING_STAGES = [
 
 export function OnboardingShell({
   authed,
+  draftOwner,
   resume,
   pickup = false,
   activeFaiths = null,
@@ -1163,6 +1164,8 @@ export function OnboardingShell({
   /** 💍 The founders' (is_internal) account — any date; everyone else from December 19, 2026. */
   dateExempt?: boolean;
   authed: boolean;
+  /** The signed-in account's id, or null — whose draft this is (lib/onboarding/draft.ts). */
+  draftOwner: string | null;
   resume: boolean;
   /** 🧭 A sign-in landed here to resume the guided first login (`?pickup=1`, the account's own step record): the
    *  screen it opens on says "Pick up where you left off" (drawing § Resume). */
@@ -1269,6 +1272,9 @@ export function OnboardingShell({
     setupSteps.length > 0 ? { ...EMPTY_ONBOARDING_STATE, pax: ESTIMATE_START } : EMPTY_ONBOARDING_STATE,
   );
   const [hydrated, setHydrated] = useState(false);
+  // 💾 Whose draft this is, and which one they may see: lib/onboarding/draft.ts.
+  const [draft] = useState(() => onboardingDraftFor<OnboardingState>(ONBOARDING_DRAFT_KEY, draftOwner));
+  const draftRestored = useRef(false);
 
   /* ── budget feel-band ladder (DB-backed prop · owner 2026-06-19) ────────────
      The band ladder now arrives as the `budgetBands` prop (DB-first via
@@ -1455,32 +1461,30 @@ export function OnboardingShell({
      preloads. */
   const [finishing, setFinishing] = useState(false);
 
-  /* Hydrate from localStorage on mount (30-day TTL auto-clear). */
+  /* Hydrate the kept draft on mount — this person's, or the signed-out one they have just signed in from. */
+  const hydratedOnce = useRef(false);
   useEffect(() => {
+    if (hydratedOnce.current) return;
+    hydratedOnce.current = true;
     try {
-      const raw = localStorage.getItem(ONBOARDING_DRAFT_KEY);
-      if (raw) {
-        const saved = JSON.parse(raw) as OnboardingState;
-        const ageMs = Date.now() - new Date(saved.lastSavedAt || 0).getTime();
-        const ttlMs = ONBOARDING_DRAFT_TTL_DAYS * 24 * 60 * 60 * 1000;
-        if (saved.lastSavedAt && ageMs < ttlMs) {
-          // Keep the original start time on resume UNLESS the draft sat idle a while (a fresh
-          // sitting) — so "you did all this in X min" reflects active time, not wall-clock.
-          const idleGap = Date.now() - new Date(saved.lastSavedAt).getTime();
-          const startedAt = saved.startedAt && idleGap < 30 * 60 * 1000 ? saved.startedAt : Date.now();
-          // Clamp the restored step into the current sequence so a stale index (e.g. a
-          // draft saved before a fork flipped) can't point past the end. authed may be
-          // false at hydrate — that's fine, activeId re-derives the filtered seq each render.
-          const clampedStep = Math.min(
-            Math.max(0, saved.step ?? 0),
-            // Pass saved.ai (PR-1 field; legacy drafts saved before PR-1 fall back to null
-            // = AI not yet asked → picker/prefs filtered out until they tap Yes on aigate).
-            buildSequence(saved.kind, authed, saved.loveSkipped ?? false, saved.ai ?? null, saved.picks ?? [], setupSteps, storeShell).length - 1,
-          );
-          setState({ ...EMPTY_ONBOARDING_STATE, ...saved, step: clampedStep, startedAt });
-        } else {
-          localStorage.removeItem(ONBOARDING_DRAFT_KEY);
-        }
+      const found = draft.read(resume);
+      if (found) {
+        const { owner: _owner, ...saved } = found;
+        // Keep the original start time on resume UNLESS the draft sat idle a while (a fresh
+        // sitting) — so "you did all this in X min" reflects active time, not wall-clock.
+        const idleGap = Date.now() - new Date(saved.lastSavedAt).getTime();
+        const startedAt = saved.startedAt && idleGap < 30 * 60 * 1000 ? saved.startedAt : Date.now();
+        // Clamp the restored step into the current sequence so a stale index (e.g. a
+        // draft saved before a fork flipped) can't point past the end. authed may be
+        // false at hydrate — that's fine, activeId re-derives the filtered seq each render.
+        const clampedStep = Math.min(
+          Math.max(0, saved.step ?? 0),
+          // Pass saved.ai (PR-1 field; legacy drafts saved before PR-1 fall back to null
+          // = AI not yet asked → picker/prefs filtered out until they tap Yes on aigate).
+          buildSequence(saved.kind, authed, saved.loveSkipped ?? false, saved.ai ?? null, saved.picks ?? [], setupSteps, storeShell).length - 1,
+        );
+        setState({ ...EMPTY_ONBOARDING_STATE, ...saved, step: clampedStep, startedAt });
+        draftRestored.current = true;
       }
     } catch {
       /* corrupt draft — ignore, start fresh */
@@ -1496,15 +1500,8 @@ export function OnboardingShell({
      persisted"). handleFinish removes the key; this guard keeps it removed. */
   useEffect(() => {
     if (!hydrated || committedEventId) return;
-    try {
-      localStorage.setItem(
-        ONBOARDING_DRAFT_KEY,
-        JSON.stringify({ ...state, lastSavedAt: new Date().toISOString() }),
-      );
-    } catch {
-      /* storage full / blocked — non-fatal */
-    }
-  }, [state, hydrated, committedEventId]);
+    draft.keep({ ...state, lastSavedAt: new Date().toISOString() });
+  }, [state, hydrated, committedEventId, draft]);
 
   /* Phase-5 resume: an anonymous visitor authenticated at the account gate and
      bounced back via ?resume=1. The hydrate effect restored their draft (parked at
@@ -1512,9 +1509,11 @@ export function OnboardingShell({
      ⚠ account now follows the Dream Team chapter (find → team_payoff → aigate → …
      → account), so jumping back to 'find' would re-walk the chapter. Target 'congrats'
      instead — the first screen AFTER the (now-later) account gate — so an authenticated
-     returner lands past the gate, not before it (account-reposition consequence · PR-2). */
+     returner lands past the gate, not before it (account-reposition consequence · PR-2).
+     Only with the draft: another account on this address, or a link opened on another device, has no answers to finish
+     with and starts at the first question. */
   useEffect(() => {
-    if (hydrated && resume && authed) {
+    if (hydrated && resume && authed && draftRestored.current) {
       setState((s) => {
         const sq = buildSequence(s.kind, authed, s.loveSkipped, s.ai, s.picks, setupSteps, storeShell);
         // 🧭 The guided first login has no congrats screen (the Home welcome replaced it): a returner lands on the
@@ -2933,11 +2932,7 @@ export function OnboardingShell({
     // Idempotent: event already exists (back-then-forward) — show the overlay + go.
     if (committedEventId) {
       setFinishing(true);
-      try {
-        localStorage.removeItem(ONBOARDING_DRAFT_KEY);
-      } catch {
-        /* non-fatal */
-      }
+      draft.forget();
       goToDashboard(committedEventId, purchase);
       return;
     }
@@ -2970,11 +2965,7 @@ export function OnboardingShell({
       setCommitting(false);
       if (res.ok) {
         setCommittedEventId(res.eventId);
-        try {
-          localStorage.removeItem(ONBOARDING_DRAFT_KEY);
-        } catch {
-          /* non-fatal */
-        }
+        draft.forget();
         // DON'T reset the in-memory state here. setState({...EMPTY_ONBOARDING_STATE})
         // flips step→0, which flashed the welcome screen under the overlay before
         // navigation (owner 2026-06-02: "it initially loaded to the first screen of
@@ -3049,7 +3040,7 @@ export function OnboardingShell({
     // captured on its last render — in practice the empty one, so the couple's
     // choice silently evaporates and they are charged nothing. Nothing errors;
     // the order simply never exists. Caught by react-hooks/exhaustive-deps.
-  }, [committedEventId, state, buildCommitPayload, router, goToId, nextPath, servicesSelection, weddingExists, setupView, setupAnswers]);
+  }, [committedEventId, state, buildCommitPayload, router, goToId, nextPath, servicesSelection, weddingExists, setupView, setupAnswers, draft]);
 
   return (
     // data-flow-screen — the Problems list counts how far couples get through

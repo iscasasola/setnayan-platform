@@ -25,8 +25,9 @@
  *   ?run=1               any other type on the guided first login (DECISION_LOG 2026-12-07): a brand-new account's
  *                        three questions — who or what · when · where — as Steps 3–5 of 5, ending on "Create my event".
  *   ?type=simple_event   the Get-together's form with the draft it keeps: `&save=refused` or `&save=broken` picks how the
- *                        pretend save answers (default: made), `&owner=<any>` is the signed-in account, `&engine=0` the
- *                        plain two-box form.
+ *                        pretend save answers (default: made), `&engine=0` the plain two-box form.
+ *   ?owner=<any>         the signed-in account, on every flow: whose draft it is. `owner=out` is a signed-out visitor
+ *                        (not the Get-together, which is signed-in only); `&resume=1` is the return from the flow's sign-in.
  */
 import { notFound } from 'next/navigation';
 import { GenericOnboarding } from '@/app/onboarding/[type]/_components/generic-onboarding';
@@ -76,10 +77,11 @@ const LABEL: Record<string, { label: string; emoji: string }> = {
 export default async function OnboardingLabPage({
   searchParams,
 }: {
-  searchParams: Promise<{ type?: string; services?: string; self?: string; flow?: string; run?: string; save?: string; owner?: string; engine?: string; error?: string }>;
+  searchParams: Promise<{ type?: string; services?: string; self?: string; flow?: string; run?: string; save?: string; owner?: string; engine?: string; error?: string; resume?: string }>;
 }) {
   if (process.env.NODE_ENV === 'production') notFound();
   const sp = await searchParams;
+  const draftOwner = sp.owner === 'out' ? null : (sp.owner ?? 'lab-one');
   const selfName = sp.self?.trim().slice(0, 80) || null;
   // The wedding is its own wizard (matrix §3) — mounted as itself, on an empty catalogue.
   if (sp.type === 'wedding') {
@@ -99,8 +101,9 @@ export default async function OnboardingLabPage({
         : null;
     return (
       <OnboardingShell
-        authed
-        resume={false}
+        authed={draftOwner !== null}
+        draftOwner={draftOwner}
+        resume={sp.resume === '1'}
         pricing={EMPTY_CATALOGUE}
         selfName={selfName}
         setupView={weddingView}
@@ -187,9 +190,10 @@ export default async function OnboardingLabPage({
       register={profile.terminology.register}
       revealByPersona={{}}
       quizAxes={[]}
-      authed
+      authed={draftOwner !== null}
+      draftOwner={draftOwner}
       anonEnabled={false}
-      resume={false}
+      resume={sp.resume === '1'}
       firstRun={sp.run === '1'}
       nextPath={null}
       selfName={selfName}

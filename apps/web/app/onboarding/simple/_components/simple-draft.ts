@@ -2,15 +2,15 @@
  * simple-draft.ts — what the Get-together's form keeps in this browser (lib/onboarding/draft.ts), and the three
  * questions that decide whether it is given back. No React, so the rules are tested as they run.
  *
- * 🔒 ONE PERSON'S. The form is signed-in only, so the draft carries whose it is. Another account on the same device
- * finds nothing, and the earlier person's draft is removed.
+ * 🔒 ONE PERSON'S. The form is signed-in only, so the draft carries whose it is (`readDraftFor`): another account on
+ * the same device finds nothing, and the earlier person's draft is removed.
  * 💳 The Papic picks are never here: they are a purchase, and nobody should come back days later to one.
  */
 import {
   forgetOnboardingDraft,
   onboardingDraftKey,
-  readOnboardingDraft,
-  writeOnboardingDraft,
+  readDraftFor,
+  writeDraftFor,
 } from '@/lib/onboarding/draft';
 import type { EventNeeds, NeedPreset } from '@/lib/event-needs';
 import type { SetupAnswers } from '@/lib/onboarding/setup-answers';
@@ -54,9 +54,8 @@ export function redirectTarget(thrown: unknown): string | null {
 
 /** `refused`: the page was opened by a save that was refused (`?error=`). */
 export function readSimpleDraft(owner: string, refused: boolean): SimpleDraft | null {
-  const d = readOnboardingDraft<SimpleDraft>(SIMPLE_DRAFT_KEY);
-  if (!d) return null;
-  if (d.owner !== owner || (d.answered && !refused)) {
+  const d = readDraftFor<SimpleDraft>(SIMPLE_DRAFT_KEY, owner);
+  if (d?.answered && !refused) {
     forgetOnboardingDraft(SIMPLE_DRAFT_KEY);
     return null;
   }
@@ -65,14 +64,12 @@ export function readSimpleDraft(owner: string, refused: boolean): SimpleDraft | 
 
 /** Adds these answers to what is already kept. */
 export function keepSimpleDraft(owner: string, patch: Partial<Omit<SimpleDraft, 'v' | 'startedAt' | 'owner'>>): void {
-  const now = readOnboardingDraft<SimpleDraft>(SIMPLE_DRAFT_KEY);
-  writeOnboardingDraft(SIMPLE_DRAFT_KEY, {
-    ...(now?.owner === owner ? now : {}),
+  writeDraftFor(SIMPLE_DRAFT_KEY, owner, {
+    ...readDraftFor<SimpleDraft>(SIMPLE_DRAFT_KEY, owner),
     answered: false,
     ...patch,
     v: 1,
     startedAt: Date.now(),
-    owner,
   } as SimpleDraft);
 }
 

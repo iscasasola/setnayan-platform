@@ -34,8 +34,10 @@ test('1 · the draft remembers the screen by name, and the flow goes back to it'
 });
 
 test('1b · an event started afresh from the grid or a Year row begins at the first screen', () => {
-  assert.equal(FLOW.match(/left = null;/g)?.length, 3, 'who it is for (both kinds of type) and the Year row');
-  assert.match(FLOW, /if \(moment\) \{\s*left = null;/);
+  // No draft is read on a new start, so there is no place to go back to (who it is for, and the Year row).
+  assert.match(FLOW, /carried !== null \|\| moment !== null\);/);
+  assert.match(FLOW, /const d = newStart \? null : draft\.read\(resume\);/);
+  assert.match(FLOW, /if \(arrival === null\) left = /, '“Change who it’s for” opens the first screen too');
 });
 
 test('1c · Papic picks are never kept, so a person who had some comes back to that screen', () => {

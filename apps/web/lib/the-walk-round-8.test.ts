@@ -61,7 +61,7 @@ test('F-W1-61 · admin prints a stored moment in Manila time, never the server�
   };
   walk('app/admin');
   assert.deepEqual(offenders, [], 'an admin page prints a stored time without Manila');
-  assert.match(code('app/admin/verify/page.tsx'), /Submitted\{' '\}\s*\{new Date\(application\.submitted_at\)\.toLocaleString\('en-PH', \{ timeZone: 'Asia\/Manila' \}\)\}/);
+  assert.match(code('app/admin/verify/page.tsx'), /Submitted\{' '\}\s*\{manilaStampLabel\(application\.submitted_at\)\}/);
 });
 
 test('RW-167 · one service, one row: an older spelling of the same key is not a ghost service', async () => {

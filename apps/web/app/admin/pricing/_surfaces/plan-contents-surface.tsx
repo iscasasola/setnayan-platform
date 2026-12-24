@@ -211,7 +211,7 @@ async function SupplierPlan({ plan, admin }: { plan: VendorTier; admin: ReturnTy
                       <input type="hidden" name="kind" value="supplier" />
                       <input type="hidden" name="plan" value={plan} />
                       <input type="hidden" name="key" value={def.key} />
-                      <div className="min-w-[14rem] flex-1">
+                      <div className="w-full sm:w-auto sm:min-w-[14rem] sm:flex-1">
                         <PostedFieldRow
                           name={`New number · ${def.label}`}
                           empty={stored === null ? 'No limit' : String(stored)}
@@ -373,7 +373,7 @@ async function EventPlan({
                 <form action={requestPlanContentsChange} className="mt-2 flex flex-wrap items-center gap-2">
                   <input type="hidden" name="kind" value="event" />
                   <input type="hidden" name="service_code" value={code ?? ''} />
-                  <div className="min-w-[14rem] flex-1">
+                  <div className="w-full sm:w-auto sm:min-w-[14rem] sm:flex-1">
                     <PostedFieldRow
                       name="New number · Papic credits included"
                       empty={String(row.included_papic_credits ?? 0)}

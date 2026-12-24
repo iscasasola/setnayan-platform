@@ -20,6 +20,7 @@ import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/p
 import { askHostForAccess } from '@/app/vendor-dashboard/on-the-day/live/[eventId]/_components/floor-command/access-actions';
 import { ChatStepCard, type ChatCardStep } from '../chat-step-card';
 import { Problem } from './card-bits';
+import { heard } from '@/lib/heard';
 
 export function AccessStepCard({ eventId, onClose, onSent }: { eventId: string; onClose?: () => void; onSent?: () => void }) {
   const formId = useId();
@@ -63,7 +64,7 @@ export function AccessStepCard({ eventId, onClose, onSent }: { eventId: string; 
       action={async () => {
         setSending(true);
         setProblem(null);
-        const r = await askHostForAccess(eventId, picked, null);
+        const r = await heard(askHostForAccess(eventId, picked, null));
         setSending(false);
         if (!r.ok) return setProblem(r.error ?? 'Could not send that.');
         // No refresh: the ask revalidates, and its Setnayan line re-draws the open chat once (`lib/chat-live-refresh.ts`).

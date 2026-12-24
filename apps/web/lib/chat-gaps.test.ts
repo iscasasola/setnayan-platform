@@ -243,7 +243,7 @@ test('6 · Ask for access LEFT the supplier (+) (owner 21 Nov: one door for aski
 
 test('6 · the card is the SHIPPED ask, one dropdown — and the ask posts a plain line in the chat', () => {
   const card = read('app/_components/chat/cards/access-step-card.tsx');
-  assert.match(card, /await askHostForAccess\(eventId, picked, null\)/, 'the card is a second ask, not the shipped one');
+  assert.match(card, /await heard\(askHostForAccess\(eventId, picked, null\)\)/, 'the card is a second ask, not the shipped one');
   assert.equal((card.match(/<PickMenu\b/g) ?? []).length, 1, 'the parts are not one dropdown');
   assert.doesNotMatch(card, /^'use server'/m);
   const draft = read('app/_components/chat/plus-draft.tsx');

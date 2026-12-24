@@ -9,6 +9,7 @@ import { Eye } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { loadScheduleSeen, markScheduleSeenFromChat } from './card-calls';
 import { Problem } from './card-bits';
+import { heard } from '@/lib/heard';
 
 export function ScheduleSeenBody({ threadId, postedAtMs }: { threadId: string; postedAtMs: number }) {
   const [eventId, setEventId] = useState<string | null>(null);
@@ -36,7 +37,7 @@ export function ScheduleSeenBody({ threadId, postedAtMs }: { threadId: string; p
           if (!eventId) return;
           setBusy(true);
           setProblem(null);
-          const r = await markScheduleSeenFromChat(eventId);
+          const r = await heard(markScheduleSeenFromChat(eventId));
           setBusy(false);
           if (r.ok) setDone(true);
           else setProblem(r.message);

@@ -25,6 +25,7 @@ import {
   dayBeforeEventIso,
 } from '@/lib/appointment-slots';
 import { MeetingHowFields } from './meeting-how-fields';
+import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
 type Mode = null | 'menu' | 'deal' | 'meeting';
 
@@ -139,7 +140,7 @@ export function NegotiationComposerMenu({
 
   // meeting
   return (
-    <form
+    <NotThroughForm
       action={createScheduleRequestFromChat}
       className="mb-1.5 flex flex-col gap-2 rounded-xl border border-mulberry/20 bg-mulberry/[0.04] p-2.5"
     >
@@ -193,6 +194,6 @@ export function NegotiationComposerMenu({
           Cancel
         </button>
       </div>
-    </form>
+    </NotThroughForm>
   );
 }

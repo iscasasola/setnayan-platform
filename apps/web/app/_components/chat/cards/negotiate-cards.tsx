@@ -52,6 +52,7 @@ import { CouldNotLoad, EditorShell, EmptyLine, EqualRow, KindCard, KindTag, Load
 import { Sheet } from '@/app/_components/sheet';
 import { UnderLowestLine } from './lowest-price';
 import { isUnderLowest, loadLowest, useLowestState } from './lowest-calls';
+import { heard } from '@/lib/heard';
 
 export type NegotiateKind = 'ask' | 'counter' | 'plan';
 type Viewer = 'vendor' | 'couple';
@@ -199,7 +200,7 @@ function AskBody({
     fd.set('note', note);
     fd.set('proposal_id', quote.proposalId);
     fd.set('return_to', returnPath);
-    const r = await askForAChangeFromChat(fd);
+    const r = await heard(askForAChangeFromChat(fd));
     setBusy(false);
     if (r.ok) onSent?.();
     else setProblem(r.message);
@@ -356,15 +357,17 @@ function CounterBody({
   const send = async () => {
     setBusy(true);
     setProblem(null);
-    const r = await counterFromChat({
-      threadId,
-      proposalId: quote.proposalId,
-      amountCentavos: cents,
-      scopeLabel: scope,
-      goodUntil: choices.find((c) => c.key === until)?.date ?? null,
-      note,
-      counters: counters ?? null,
-    });
+    const r = await heard(
+      counterFromChat({
+        threadId,
+        proposalId: quote.proposalId,
+        amountCentavos: cents,
+        scopeLabel: scope,
+        goodUntil: choices.find((c) => c.key === until)?.date ?? null,
+        note,
+        counters: counters ?? null,
+      }),
+    );
     setBusy(false);
     if (r.ok) onSent?.();
     else setProblem(r.message);
@@ -531,13 +534,15 @@ function PlanBody({
     if (!ok) return;
     setBusy(true);
     setProblem(null);
-    const r = await proposePlanFromChat({
-      threadId,
-      proposalId: quote.proposalId,
-      rows,
-      goodUntil: choices.find((c) => c.key === until)?.date ?? null,
-      note: '',
-    });
+    const r = await heard(
+      proposePlanFromChat({
+        threadId,
+        proposalId: quote.proposalId,
+        rows,
+        goodUntil: choices.find((c) => c.key === until)?.date ?? null,
+        note: '',
+      }),
+    );
     setBusy(false);
     if (r.ok) onSent?.();
     else setProblem(r.message);
@@ -758,7 +763,7 @@ export function NegotiationCard({
     const fd = new FormData();
     fd.set('ask_id', ask.askId);
     fd.set('answer', a);
-    const r = await answerChangeAskFromChat(fd);
+    const r = await heard(answerChangeAskFromChat(fd));
     setBusy(false);
     if (!r.ok) return setProblem(r.message);
     setRead({ at: 'ok', data: { ask: { ...ask, status: a }, quote, asks } });

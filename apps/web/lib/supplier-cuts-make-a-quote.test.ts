@@ -64,7 +64,7 @@ test('(2b) 🎂 a cake design’s priced picks are their own lines; the card lin
 
 test('(3) it sends through the shipped writer — no new server action', () => {
   const card = read('app/_components/chat/cards/make-quote-card.tsx');
-  assert.match(card, /await sendCustomProposalFromChat\(fd\)/);
+  assert.match(card, /await (?:heardOrLeft\()?sendCustomProposalFromChat\(fd\)/);
   assert.doesNotMatch(card, /['"]use server['"]/);
   assert.match(card, /lineItems: makeQuoteLines\(chosen, offerC(, extras)?\)/);
   assert.match(card, /serviceCardIds: chosen\.map\(\(c\) => c\.id\)/);

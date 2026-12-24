@@ -7,6 +7,7 @@
 - A cash refund takes the unused carry back, so the same money is never given twice.
 - Cancelling by deleting a booking now also re-opens the day its settled fee was holding on the supplier's calendar.
 - Suppliers see it on the fees list, on the bill, and before they agree. Hosts and guests see nothing.
+- Retired `resetBenchArrangement`: nothing called it, and saving an empty arrangement does the same. It frees the server-action slot the admin confirm needs (ceiling stays 1,252).
 - Unchanged: the rates, the ₱50 minimum, the ₱100,000 maximum. No new emails.
 - Migration `20271393921031_a_paid_fee_carries_over.sql`. Tests: `tests/db/a-paid-fee-carries-over.db.test.ts`, `lib/a-paid-fee-carries-over.test.ts`.
 

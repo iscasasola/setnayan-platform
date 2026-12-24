@@ -91,27 +91,15 @@ test('granting a vouch tells the shop it is live', () => {
   );
 });
 
-test('an integrity flag taking a listing down tells the shop', () => {
-  const src = code(INTEGRITY);
-  assert.match(
-    src,
-    /notifyVendorStatusChange\(\{ vendorProfileId: vendorId, decision: 'unpublished' \}\)/,
-  );
-});
-
-test('the un-publish notice sits INSIDE the idempotency guard', () => {
-  // The un-publish only runs when THIS click transitioned a still-open flag.
-  // A notice outside that guard would re-notify on every re-hide of an
-  // already-resolved flag — the shop told twice about one takedown.
+test('an integrity flag taking a listing down goes through the door that tells the shop, once', () => {
+  // `applyShopStatus` sends the notice. It sits INSIDE the idempotency guard: a re-hide of a resolved flag is a no-op.
   const src = code(INTEGRITY);
   const guard = src.indexOf("action === 'hide_listing' && transitioned");
-  const notify = src.indexOf("decision: 'unpublished'");
-  const close = src.indexOf('\n  }', guard);
+  const pause = src.indexOf('applyShopStatus({');
+  const close = src.indexOf('\n  }\n', guard);
   assert.ok(guard > -1, 'the idempotency guard moved — re-aim this guard');
-  assert.ok(
-    notify > guard && notify < close,
-    'the un-publish notice escaped the idempotency guard and can fire on a no-op',
-  );
+  assert.ok(pause > guard && pause < close, 'the pause escaped the idempotency guard and can tell the shop twice');
+  assert.match(code(join(WEB, 'lib/shop-status.server.ts')), /emitNotification\(\{[\s\S]{0,120}type: 'vendor_status_change'/);
 });
 
 test('every listing decision reaches My Shop, not the retired verify route', () => {
@@ -119,7 +107,7 @@ test('every listing decision reaches My Shop, not the retired verify route', () 
   // on the page where the listing state actually lives.
   const src = code(NOTIFY);
   assert.match(src, /'\/vendor-dashboard\/shop'/);
-  for (const decision of ['listed', 'hidden', 'unpublished']) {
+  for (const decision of ['listed', 'hidden']) {
     assert.match(
       src,
       new RegExp(`args\\.decision === '${decision}'`),

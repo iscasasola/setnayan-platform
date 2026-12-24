@@ -60,7 +60,7 @@ export const dynamic = 'force-dynamic';
  *     identity). Populated by the "Rescan listings" action.
  *
  * Detect-and-review ONLY: resolving a flag records a verdict; the only action
- * that touches a subject is "Hide listing" (un-publishes a confirmed ghost),
+ * that touches a subject is "Pause shop" (takes a confirmed ghost off every list),
  * always an explicit admin click. A review flag NEVER auto-deletes the review.
  *
  * Auth is enforced at the layout level (app/admin/layout.tsx → notFound() for
@@ -100,7 +100,7 @@ const STATUS_LABEL: Record<FlagStatus, string> = {
   open: 'Open',
   dismissed: 'Dismissed',
   confirmed_fraud: 'Confirmed fraud',
-  listing_hidden: 'Listing hidden',
+  listing_hidden: 'Shop paused',
 };
 const STATUS_TONE: Record<FlagStatus, string> = {
   open: 'bg-warn-100 text-warn-900',
@@ -222,6 +222,7 @@ export default async function AdminIntegrityWatchPage({
     status?: string;
     scanned?: string;
     flagged?: string;
+    error?: string;
   }>;
 }) {
   await requireAdmin();
@@ -341,7 +342,7 @@ export default async function AdminIntegrityWatchPage({
           <span className="font-medium">Inquiries</span> flags a linked identity-cluster
           spraying one supplier with fake inquiries (the supplier is the victim —
           never penalized). Detect-and-review only — resolving records a verdict; a
-          review flag never auto-deletes the review, and a listing is only hidden
+          review flag never auto-deletes the review, and a shop is only paused
           on an explicit click. Demo suppliers are excluded.
           </InfoTip>
         </span>
@@ -355,6 +356,11 @@ export default async function AdminIntegrityWatchPage({
         ) : null}
       </div>
 
+      {search.error ? (
+        <div className="mb-4">
+          <FormFlash tone="error">{search.error}</FormFlash>
+        </div>
+      ) : null}
       {search.scanned !== undefined && (
         <div className="mb-4">
           <FormFlash tone="success">
@@ -487,11 +493,11 @@ export default async function AdminIntegrityWatchPage({
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     <ConfirmForm
                       action={resolveIntegrityFlag}
-                      // Only Hide listing asks first (admin phone walk, 24 Dec 2026); a verdict and Dismiss go straight through.
+                      // Only Pause shop asks first (admin phone walk, 24 Dec 2026); a verdict and Dismiss go straight through.
                       askOnValue="hide_listing"
-                      title="Hide this listing?"
-                      confirmLabel="Hide listing"
-                      message={`Marks ${name}’s listing as taken down and tells the shop so. The flag closes, with your note on it.`}
+                      title="Pause this shop?"
+                      confirmLabel="Pause shop"
+                      message={`${name} leaves every list and takes no new bookings, and is told so. Couples who already booked keep their bookings. The flag closes, with your note on it. Unpause any time on Verify.`}
                       className="flex flex-wrap items-center gap-2"
                     >
                       <input type="hidden" name="flag_id" value={r.id} />
@@ -505,7 +511,7 @@ export default async function AdminIntegrityWatchPage({
                       {r.kind === 'review_fraud' ? (
                         <ActionButton tone="danger" type="submit" formName="action" value="confirm_fraud" icon={<ShieldAlert aria-hidden />} label="Confirm fraud" />
                       ) : r.kind === 'ghost_listing' ? (
-                        <ActionButton tone="danger" type="submit" formName="action" value="hide_listing" icon={<EyeOff aria-hidden />} label="Hide listing" />
+                        <ActionButton tone="danger" type="submit" formName="action" value="hide_listing" icon={<EyeOff aria-hidden />} label="Pause shop" />
                       ) : r.kind === 'price_underdeclaration' ? (
                         // price_underdeclaration: confirm the under-declaration
                         // (VERDICT only — records the flag; never adjusts the

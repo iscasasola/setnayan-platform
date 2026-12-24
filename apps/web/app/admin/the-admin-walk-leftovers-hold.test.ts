@@ -18,6 +18,16 @@ test('Hide listing asks first; the other buttons of the same form do not', () =>
   assert.match(form, /requestSubmit\(askOnValue !== undefined && pressed\?\.isConnected \? pressed : undefined\)/);
 });
 
+test('a ghost listing is taken down by the one Pause door, and a refused pause leaves the flag open', () => {
+  const src = read('app/admin/integrity-watch/actions.ts');
+  const hide = src.slice(src.indexOf("action === 'hide_listing' && transitioned"), src.indexOf("from('admin_audit_log')"));
+  assert.match(hide, /applyShopStatus\(\{\s*vendorProfileId: vendorId,\s*status: 'paused'/);
+  assert.match(hide, /if \(!paused\.ok\) \{[\s\S]*status: 'open'[\s\S]*redirect\(/);
+  // `is_published` hides nothing: no public read asks it.
+  assert.doesNotMatch(src, /is_published/);
+  assert.match(read('app/admin/integrity-watch/page.tsx'), /value="hide_listing"[^\n]*label="Pause shop"/);
+});
+
 test('Look up › Shops shows the shops before the invite form, with a way down to it', () => {
   const src = read('app/admin/accounts/_surfaces/vendors-surface.tsx');
   const list = src.indexOf('Claimed suppliers ·');

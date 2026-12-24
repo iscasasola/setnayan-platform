@@ -195,11 +195,10 @@ export default async function AdminApprovalsPage() {
 
       {adminCount !== null && adminCount < 2 ? (
         <div className="mb-8 rounded-xl border border-warn-300/60 bg-warn-50/60 p-4 text-sm text-warn-900">
-          <strong>Four-eyes needs at least two admins.</strong> There{' '}
+          <strong>This needs at least two admins.</strong> There{' '}
           {adminCount === 1 ? 'is currently 1 admin' : 'are currently 0 admins'} on
-          the platform. The first additional admin is provisioned outside this
-          queue (owner bootstrap · §4.1); once two admins exist, this queue
-          governs every further grant — and no admin can approve their own
+          Setnayan. The first extra admin is added outside this page; once there are
+          two, every further grant is decided here, and no admin can approve their own
           request, except the owner: he types {SELF_APPROVAL_WORD} on his own
           request and it runs after a 24-hour wait.
         </div>
@@ -334,7 +333,8 @@ export default async function AdminApprovalsPage() {
                           {approvalActionBadge(r.action_type)}
                         </span>
                         <span className="text-sm font-semibold text-ink">
-                          {approvalActionLabel(r.action_type)} → {targetLabel(r)}
+                          {approvalActionLabel(r.action_type)}
+                          {r.target_id || r.target_user_id ? <> → {targetLabel(r)}</> : null}
                         </span>
                       </div>
                       <p className="mt-1 text-xs text-ink/55">
@@ -344,7 +344,7 @@ export default async function AdminApprovalsPage() {
                       <p className="mt-2 text-sm text-ink/80">{r.rationale}</p>
                     </div>
 
-                    <div className="flex shrink-0 flex-col items-end gap-2">
+                    <div className="flex w-full flex-col items-start gap-2 sm:w-auto sm:shrink-0 sm:items-end">
                       {mine ? (
                         powers.isOwner ? (
                           (() => {
@@ -427,7 +427,7 @@ export default async function AdminApprovalsPage() {
                           const esc = escalationFor(r.approval_id);
                           return (
                             <>
-                              <form className="flex flex-col items-end gap-2">
+                              <form className="flex w-full flex-col items-start gap-2 sm:w-auto sm:items-end">
                                 <input type="hidden" name="approval_id" value={r.approval_id} />
                                 <SubmitButton
                                   formAction={approveRequest}
@@ -435,14 +435,15 @@ export default async function AdminApprovalsPage() {
                                   pendingLabel="Approving…"
                                   className="min-h-11 rounded-md bg-success-600 px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-success-700 disabled:cursor-not-allowed disabled:opacity-40"
                                 >
-                                  ✓ Approve &amp; execute
+                                  ✓ Approve and run it
                                 </SubmitButton>
                                 <input
                                   type="text"
                                   name="reason"
                                   disabled={!canDecide}
-                                  placeholder="reason (for reject)"
-                                  className="w-44 rounded-md border border-ink/15 bg-white px-2 py-1 text-xs disabled:opacity-40"
+                                  placeholder="Reason, if you reject it"
+                                  aria-label="Reason, if you reject it"
+                                  className="min-h-11 w-full rounded-md border border-ink/15 bg-white px-3 py-1 text-base disabled:opacity-40 sm:w-56 sm:text-sm"
                                 />
                                 <SubmitButton
                                   formAction={adminTeamAct}

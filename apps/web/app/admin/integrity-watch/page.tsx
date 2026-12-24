@@ -150,6 +150,9 @@ function reasonLabel(kind: FlagRow['kind'], reason: string): string {
   return map[reason] ?? reason;
 }
 
+/** "1 review", "3 reviews". */
+const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
+
 /** Compact non-PII evidence chips from the detail JSONB. */
 function evidenceChips(row: FlagRow): string[] {
   const d = row.detail as Record<string, unknown>;
@@ -158,14 +161,14 @@ function evidenceChips(row: FlagRow): string[] {
     const rd = d as unknown as ReviewFraudDetail;
     if (rd.burst?.others_in_window)
       chips.push(
-        `${rd.burst.others_in_window} other review(s) in ${rd.burst.window_hours}h`,
+        `${plural(rd.burst.others_in_window, 'other review')} in ${rd.burst.window_hours} hours`,
       );
     if (rd.anomaly?.delta != null && rd.anomaly.vendor_mean != null)
       chips.push(
         `rating off norm by ${rd.anomaly.delta.toFixed(1)} (mean ${rd.anomaly.vendor_mean.toFixed(1)})`,
       );
     if (rd.linkage?.peer_reviewer_count)
-      chips.push(`shares a device with ${rd.linkage.peer_reviewer_count} reviewer(s)`);
+      chips.push(`shares a device with ${plural(rd.linkage.peer_reviewer_count, 'reviewer')}`);
     // 🛡 Owner 2026-11-23 (DECISION_LOG b89e2420 D): the flag HOLDS the review — off the shop's page and its counts —
     // until Dismiss releases it (migration 20271361301072). Confirm keeps it held.
     if (row.status === 'open' || row.status === 'confirmed_fraud')
@@ -175,9 +178,9 @@ function evidenceChips(row: FlagRow): string[] {
     if (gd.has_logo === false) chips.push('no logo');
     if (gd.active_service_count === 0) chips.push('no active services');
     if (gd.unanswered)
-      chips.push(`${gd.inbound_message_count} message(s), 0 replies`);
+      chips.push(`${plural(gd.inbound_message_count, 'message')}, no replies`);
     if (gd.dormant_days > 120) chips.push(`dormant ${gd.dormant_days}d`);
-    if (gd.duplicate_of_count) chips.push(`duplicate of ${gd.duplicate_of_count} listing(s)`);
+    if (gd.duplicate_of_count) chips.push(`same as ${plural(gd.duplicate_of_count, 'other listing')}`);
   } else if (row.kind === 'price_underdeclaration') {
     // Non-PII: this lock's own figure + this vendor's own reference aggregates.
     const pd = d as unknown as PlausibilityDetail;
@@ -223,8 +226,38 @@ export default async function AdminIntegrityWatchPage({
   await requireAdmin();
   const search = await searchParams;
   const pricesEnabled = plausibilityScannerEnabled();
-  const tab = normalizeTab(search.tab, pricesEnabled);
   const status = normalizeStatus(search.status);
+  const admin = createAdminClient();
+
+  // Open counts per tab (for the tab badges). One batched read. A8·F-24: a refused count is `null` and the badge
+  // says "—", which is not the same as no badge (= none open).
+  const openCount = (kind: string) =>
+    admin.from('integrity_flags').select('id', { count: 'exact', head: true }).eq('kind', kind).eq('status', 'open');
+  const [revRes, lisRes, inqRes, priRes] = await Promise.all([
+    openCount('review_fraud'),
+    openCount('ghost_listing'),
+    openCount('inquiry_concentration'),
+    // Only counted when the scanner is enabled (dark otherwise).
+    pricesEnabled ? openCount('price_underdeclaration') : Promise.resolve({ count: 0, error: null }),
+  ]);
+  const countOrNull = (r: { count: number | null; error: unknown }) => (r.error ? null : r.count);
+  const openReviews = countOrNull(revRes);
+  const openListings = countOrNull(lisRes);
+  const openInquiries = countOrNull(inqRes);
+  const openPrices = countOrNull(priRes);
+
+  // With no tab asked for, open the first one that has something waiting: Work sends you here for "2 waiting", and the
+  // page used to answer "No flags" from Reviews while both sat on another tab. A count that could not be read moves
+  // nobody.
+  const waitingTab = (
+    [
+      ['reviews', openReviews],
+      ['listings', openListings],
+      ['inquiries', openInquiries],
+      ['prices', openPrices],
+    ] as const
+  ).find(([, n]) => n === null || n > 0)?.[0];
+  const tab = search.tab ? normalizeTab(search.tab, pricesEnabled) : normalizeTab(waitingTab, pricesEnabled);
   const kind =
     tab === 'reviews'
       ? 'review_fraud'
@@ -233,8 +266,6 @@ export default async function AdminIntegrityWatchPage({
         : tab === 'prices'
           ? 'price_underdeclaration'
           : 'inquiry_concentration';
-
-  const admin = createAdminClient();
 
   let listQuery = admin
     .from('integrity_flags')
@@ -270,23 +301,6 @@ export default async function AdminIntegrityWatchPage({
       ((v.business_name as string | null) ?? '').trim() || 'Unnamed supplier',
     );
   }
-
-  // Open counts per tab (for the tab badges). One batched read. A8·F-24: a refused count is `null` and the badge
-  // says "—", which is not the same as no badge (= none open).
-  const openCount = (kind: string) =>
-    admin.from('integrity_flags').select('id', { count: 'exact', head: true }).eq('kind', kind).eq('status', 'open');
-  const [revRes, lisRes, inqRes, priRes] = await Promise.all([
-    openCount('review_fraud'),
-    openCount('ghost_listing'),
-    openCount('inquiry_concentration'),
-    // Only counted when the scanner is enabled (dark otherwise).
-    pricesEnabled ? openCount('price_underdeclaration') : Promise.resolve({ count: 0, error: null }),
-  ]);
-  const countOrNull = (r: { count: number | null; error: unknown }) => (r.error ? null : r.count);
-  const openReviews = countOrNull(revRes);
-  const openListings = countOrNull(lisRes);
-  const openInquiries = countOrNull(inqRes);
-  const openPrices = countOrNull(priRes);
 
   // Inquiries have no rescan — they're raised by the cron-free fraud-cluster
   // sweep, not an on-demand backfill.
@@ -343,10 +357,8 @@ export default async function AdminIntegrityWatchPage({
       {search.scanned !== undefined && (
         <div className="mb-4">
           <FormFlash tone="success">
-            Rescan complete — {search.scanned ?? '0'}{' '}
-            {tab === 'reviews' ? 'review(s)' : tab === 'prices' ? 'lock(s)' : 'listing(s)'}{' '}
-            scanned;{' '}
-            {search.flagged ?? '0'} new flag(s). New matches (if any) appear below.
+            Scan done: {plural(Number(search.scanned) || 0, tab === 'reviews' ? 'review' : tab === 'prices' ? 'booking' : 'listing')} checked,{' '}
+            {plural(Number(search.flagged) || 0, 'new flag')}. Anything new is listed below.
           </FormFlash>
         </div>
       )}

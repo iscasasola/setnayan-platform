@@ -88,7 +88,7 @@ const NON_PICKER_ACTION_LABEL: Record<string, string> = {
   approve_journal_spotlight: 'Publish sponsored journal spotlight',
   approve_large_refund: 'Approve refund over ₱25,000 (money)',
   approve_payment_account_change: 'Change a receiving account (money)',
-  approve_retail_price_change: 'Change what a customer pays for a SKU (money)',
+  approve_retail_price_change: 'Change what a customer pays (money)',
   grant_admin_escalated: 'Give an admin the Escalated level',
   approve_plan_contents_change: 'Change what a supplier plan includes',
   reset_admin_two_step: "Reset an admin's two-step sign-in",
@@ -110,21 +110,21 @@ export const APPROVAL_ACTIONS: ApprovalActionMeta[] = [
     type: 'grant_internal_account',
     label: 'Grant Internal account',
     description:
-      'Owner/spouse tier (§10a) — permanent unlimited-use grant, bypasses billing. Sets the account internal and clears the team-member flag.',
+      'For the owner and his wife: everything is free, for good. It also takes the account off the team list.',
     badge: '🟣 Internal',
   },
   {
     type: 'promote_to_admin',
     label: 'Promote to admin',
     description:
-      'Sets account type to admin — full console access (and is_admin() RLS). Privilege escalation; irreversible damage potential.',
+      'Makes the account an admin, with full access to this console.',
     badge: 'Admin',
   },
   {
     type: 'grant_team_member',
     label: 'Add to team',
     description:
-      'Sets the team-member flag — full Setnayan HQ console access, the same as an admin. Privilege escalation under § 9.1. Removing someone from the team needs only one admin.',
+      'Full access to this console, the same as an admin. Removing someone from the team needs only one admin.',
     badge: '🟢 Team',
   },
 ];
@@ -149,5 +149,6 @@ export function approvalActionBadge(type: string): string {
   if (type === 'approve_comp_grant') return '💸 Comp';
   if (type === 'grant_team_pool') return 'Retired';
   if (type === 'grant_admin_escalated') return '🔐 Escalated';
-  return approvalActionMeta(type)?.badge ?? type;
+  // Never the stored code: a request nobody wrote a badge for says what kind it is.
+  return approvalActionMeta(type)?.badge ?? (approvalActionLabel(type).endsWith('(money)') ? 'Money' : 'Request');
 }

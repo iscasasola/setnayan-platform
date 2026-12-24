@@ -4,11 +4,12 @@ import { TEMPLATE_SUBLINE, TemplateEmpty, TemplateFail, TemplateSection } from '
 import { actionButtonClass } from '@/components/action-button-class';
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { formatEventDate } from '@/lib/events';
+import { manilaDayLabel } from '@/lib/admin/manila-stamp';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { ReadFailed } from '../_components/read-failed';
 import { SubmitButton } from '@/app/_components/submit-button';
 import {
-  SELF_REVIEW_SIGNAL_LABEL,
   SELF_REVIEW_SIGNAL_TONE,
   type SelfReviewSignal,
 } from '@/lib/self-review-gate';
@@ -85,6 +86,15 @@ const SIGNAL_LABEL_SHORT: Record<SelfReviewSignal, string> = {
   household_match: 'Household match',
 };
 
+/** Why the review was held, said to the ADMIN. `SELF_REVIEW_SIGNAL_LABEL` speaks to the reviewer ("between you and …"). */
+const SIGNAL_FOR_ADMIN: Record<SelfReviewSignal, string> = {
+  owner_self: 'The reviewer owns this shop.',
+  team_member: 'The reviewer is on this shop’s team.',
+  payment_match: 'The reviewer and the shop’s owner share a payment method.',
+  device_match: 'The reviewer and the shop’s owner used the same device.',
+  household_match: 'The reviewer and the shop’s owner share an address.',
+};
+
 const DECISION_LABEL: Record<NonNullable<AppealRow['decision']>, string> = {
   override_published: 'Override-published',
   rejected: 'Rejected',
@@ -141,16 +151,20 @@ export default async function AdminReviewsPage({ searchParams }: Props) {
   );
   const eventIds = Array.from(new Set(appeals.map((a) => a.event_id).filter(Boolean)));
 
-  const vendorMap = new Map<string, { business_name: string; user_id: string }>();
+  const vendorMap = new Map<string, { business_name: string; user_id: string | null }>();
+  // A refused lookup is not "Unknown user": each one says which it was.
+  const unread = { suppliers: false, people: false, events: false };
   if (vendorIds.length > 0) {
-    const { data } = await admin
+    const { data, error } = await admin
       .from('vendor_profiles')
       .select('vendor_profile_id, business_name, user_id')
       .in('vendor_profile_id', vendorIds);
+    if (error) logQueryError('AdminReviewsPage (appeal suppliers)', error);
+    unread.suppliers = Boolean(error);
     for (const v of data ?? []) {
       vendorMap.set(v.vendor_profile_id as string, {
         business_name: (v.business_name as string) || 'Unnamed supplier',
-        user_id: v.user_id as string,
+        user_id: (v.user_id as string | null) ?? null,
       });
     }
   }
@@ -158,14 +172,18 @@ export default async function AdminReviewsPage({ searchParams }: Props) {
   const allUserIds = Array.from(
     new Set([
       ...reviewerIds,
-      ...Array.from(vendorMap.values()).map((v) => v.user_id),
+      // A shop nobody has claimed yet has no owner. One empty id made the whole lookup fail, and every reviewer on the
+      // page read "Unknown user".
+      ...Array.from(vendorMap.values()).map((v) => v.user_id).filter((id): id is string => Boolean(id)),
     ]),
   );
   if (allUserIds.length > 0) {
-    const { data } = await admin
+    const { data, error } = await admin
       .from('users')
       .select('user_id, display_name, email, account_type')
       .in('user_id', allUserIds);
+    if (error) logQueryError('AdminReviewsPage (appeal people)', error);
+    unread.people = Boolean(error);
     for (const u of data ?? []) {
       userMap.set(u.user_id as string, {
         display_name: (u.display_name as string | null) ?? null,
@@ -176,10 +194,12 @@ export default async function AdminReviewsPage({ searchParams }: Props) {
   }
   const eventMap = new Map<string, { display_name: string; event_date: string | null }>();
   if (eventIds.length > 0) {
-    const { data } = await admin
+    const { data, error } = await admin
       .from('events')
       .select('event_id, display_name, event_date')
       .in('event_id', eventIds);
+    if (error) logQueryError('AdminReviewsPage (appeal events)', error);
+    unread.events = Boolean(error);
     for (const e of data ?? []) {
       eventMap.set(e.event_id as string, {
         display_name: (e.display_name as string) || 'Untitled event',
@@ -316,7 +336,7 @@ export default async function AdminReviewsPage({ searchParams }: Props) {
         first
         data="fake-flags"
         right={!fakeFlagError && fakeFlags.length > 0 ? fakeFlags.length : undefined}
-        tip="Suppliers flag reviews they believe are fake or fraudulent. Read the review, then dismiss the flag to close it. SLA: 48 hours."
+        tip="Suppliers flag reviews they believe are fake or fraudulent. Read the review, then dismiss the flag to close it. Aim to answer within 48 hours."
       >
 
         {fakeFlagError ? (
@@ -337,7 +357,7 @@ export default async function AdminReviewsPage({ searchParams }: Props) {
       <TemplateSection
         label="Self-review appeals"
         data="self-review-appeals"
-        tip="Single-admin authority. SLA: 48 hours."
+        tip="One admin can decide. Answer within 48 hours."
         right={
           <LinkPickMenu
             label="Show"
@@ -365,13 +385,10 @@ export default async function AdminReviewsPage({ searchParams }: Props) {
                 key={a.appeal_id}
                 appeal={a}
                 vendor={vendorMap.get(a.vendor_profile_id) ?? null}
-                vendorOwner={
-                  vendorMap.get(a.vendor_profile_id)?.user_id
-                    ? (userMap.get(vendorMap.get(a.vendor_profile_id)!.user_id) ?? null)
-                    : null
-                }
+                vendorOwner={userMap.get(vendorMap.get(a.vendor_profile_id)?.user_id ?? '') ?? null}
                 reviewer={userMap.get(a.reviewer_user_id) ?? null}
                 event={eventMap.get(a.event_id) ?? null}
+                unread={unread}
               />
             ))}
           </ul>
@@ -395,7 +412,7 @@ export default async function AdminReviewsPage({ searchParams }: Props) {
                 className="space-y-1 py-3 text-xs text-ink/70"
               >
                 <p className={TEMPLATE_SUBLINE}>
-                  {r.public_id} · {r.rating_overall}★ · {r.created_at.slice(0, 10)}
+                  {r.public_id} · {r.rating_overall}★ · {manilaDayLabel(r.created_at)}
                 </p>
                 {r.body ? <p className="text-sm text-ink">&ldquo;{r.body}&rdquo;</p> : null}
                 <p className="text-xs italic text-ink/55">
@@ -419,7 +436,7 @@ const APPEAL_FILTERS: ReadonlyArray<{ key: 'pending' | 'decided' | 'all'; label:
 
 type AppealCardProps = {
   appeal: AppealRow;
-  vendor: { business_name: string; user_id: string } | null;
+  vendor: { business_name: string; user_id: string | null } | null;
   vendorOwner: {
     display_name: string | null;
     email: string;
@@ -431,6 +448,7 @@ type AppealCardProps = {
     account_type: string;
   } | null;
   event: { display_name: string; event_date: string | null } | null;
+  unread: { suppliers: boolean; people: boolean; events: boolean };
 };
 
 function AppealCard({
@@ -439,6 +457,7 @@ function AppealCard({
   vendorOwner,
   reviewer,
   event,
+  unread,
 }: AppealCardProps) {
   const tone = SELF_REVIEW_SIGNAL_TONE[appeal.matched_signal];
   const isHardSignal = tone === 'hard';
@@ -456,7 +475,7 @@ function AppealCard({
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
           <p className={`inline-flex items-center gap-2 ${TEMPLATE_SUBLINE}`}>
-            {appeal.appeal_id.slice(0, 8)} · filed {appeal.submitted_at.slice(0, 10)}
+            Sent {manilaDayLabel(appeal.submitted_at)}
           </p>
           <p className="text-sm">
             <span
@@ -466,7 +485,7 @@ function AppealCard({
             >
               {SIGNAL_LABEL_SHORT[appeal.matched_signal]}
             </span>{' '}
-            {SELF_REVIEW_SIGNAL_LABEL[appeal.matched_signal]}
+            {SIGNAL_FOR_ADMIN[appeal.matched_signal]}
           </p>
         </div>
         {(decided || appeal.decision === 'escalated') && appeal.decision ? (
@@ -483,7 +502,7 @@ function AppealCard({
       <dl className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2 lg:grid-cols-3">
         <Cell label="Supplier">
           <p className="text-sm font-medium text-ink">
-            {vendor?.business_name ?? 'Unknown supplier'}
+            {vendor?.business_name ?? (unread.suppliers ? 'Couldn’t read the supplier' : 'Unknown supplier')}
           </p>
           {vendorOwner ? (
             <p className="text-xs text-ink/55">
@@ -493,15 +512,15 @@ function AppealCard({
         </Cell>
         <Cell label="Reviewer">
           <p className="text-sm font-medium text-ink">
-            {reviewer?.display_name ?? reviewer?.email ?? 'Unknown user'}
+            {reviewer?.display_name ?? reviewer?.email ?? (unread.people ? 'Couldn’t read the reviewer' : 'Account no longer exists')}
           </p>
           <p className="text-xs text-ink/55">{reviewer?.account_type ?? '—'}</p>
         </Cell>
         <Cell label="Event">
           <p className="text-sm text-ink">
-            {event?.display_name ?? '—'}
+            {event?.display_name ?? (unread.events ? 'Couldn’t read the event' : '—')}
           </p>
-          <p className="text-xs text-ink/55">{event?.event_date ?? '—'}</p>
+          <p className="text-xs text-ink/55">{event?.event_date ? formatEventDate(event.event_date) : 'No date yet'}</p>
         </Cell>
       </dl>
 
@@ -517,7 +536,7 @@ function AppealCard({
       {payloadRating !== null || payloadBody ? (
         <div className="rounded-lg border border-warn-200 bg-warn-50/60 p-3 text-xs">
           <p className={TEMPLATE_SUBLINE}>
-            Would-be review payload
+            The review they want to post
           </p>
           {payloadRating !== null ? (
             <p className="mt-1 text-sm text-warn-950">
@@ -537,8 +556,7 @@ function AppealCard({
           {isHardSignal ? (
             <div className="flex-1 rounded-lg border border-danger-200 bg-danger-50 p-3 text-xs text-danger-900">
               <strong>Override-publish is disabled for {SIGNAL_LABEL_SHORT[appeal.matched_signal]}.</strong>{' '}
-              Owners and team members can never review the supplier they run — the trigger
-              refuses even with bypass. Reject or escalate this appeal.
+              Owners and team members can never review the shop they run. Reject or escalate this appeal.
             </div>
           ) : (
             <form action={overridePublishReview} className="flex-1 space-y-2">
@@ -548,7 +566,7 @@ function AppealCard({
                 required
                 maxLength={4000}
                 rows={2}
-                placeholder="Reason for override (logged on the review row + admin_audit_log)…"
+                placeholder="Why publish it? (kept with the review)"
                 className="input-field min-h-[60px] w-full py-2 text-xs"
               />
               <SubmitButton className={actionButtonClass('ok', { main: true })} pendingLabel="Publishing…">
@@ -589,7 +607,7 @@ function AppealCard({
         </div>
       ) : (
         <div className="border-t border-ink/10 pt-3 text-xs text-ink/55">
-          Decided {appeal.decided_at?.slice(0, 10)}. Reason: {appeal.decision_reason ?? '—'}
+          Decided {appeal.decided_at ? manilaDayLabel(appeal.decided_at) : '—'}. Reason: {appeal.decision_reason ?? '—'}
         </div>
       )}
     </li>
@@ -602,7 +620,7 @@ function VendorFakeFlagCard({ flag }: { flag: VendorFakeFlagRow }) {
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-0.5">
           <p className={TEMPLATE_SUBLINE}>
-            Flag {flag.flag_id.slice(0, 8)} · {flag.created_at.slice(0, 10)}
+            Flagged {manilaDayLabel(flag.created_at)}
           </p>
           <p className="text-sm font-medium text-ink">
             {flag.vendor_business_name ?? 'Unknown supplier'} flagged review{' '}

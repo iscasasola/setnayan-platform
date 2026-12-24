@@ -1,3 +1,4 @@
+import { manilaDayLabel } from '@/lib/admin/manila-stamp';
 import { TEMPLATE_SUBLINE, TemplateEmpty, TemplateSection } from '@/app/_components/template-rows';
 import { actionButtonClass } from '@/components/action-button-class';
 import { SubmitButton } from '@/app/_components/submit-button';
@@ -47,7 +48,7 @@ function GuestReviewAdminRow({ row }: { row: AdminGuestReviewRow }) {
     >
       <div className="min-w-0 space-y-1">
         <p className={TEMPLATE_SUBLINE}>
-          {row.rating_overall}★ · {row.vendor_name ?? 'A shop'} · {row.shown_name} · {row.created_at.slice(0, 10)}
+          {row.rating_overall}★ · {row.vendor_name ?? 'A shop'} · {row.shown_name} · {manilaDayLabel(row.created_at)}
           {hidden ? ' · hidden' : ''}
         </p>
         {row.service_title ? <p>For {row.service_title}</p> : null}

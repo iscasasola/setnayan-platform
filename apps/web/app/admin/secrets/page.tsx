@@ -214,21 +214,11 @@ export default async function AdminSecretsPage({
           <b>
             {formatCount(alarming.length)} item{alarming.length === 1 ? '' : 's'} need{alarming.length === 1 ? 's' : ''} attention
           </b>{' '}
-          ·{' '}
-          {alarming.map((r, i) => (
-            <span key={r.def.id}>
-              {i > 0 ? ' · ' : ''}
-              <a href={`#${r.def.id}`} className="underline underline-offset-2">
-                {r.def.label}
-              </a>{' '}
-              —{' '}
-              {r.status === 'overdue'
-                ? 'past its window'
-                : r.status === 'failed'
-                  ? 'the last run failed'
-                  : 'never recorded'}
-            </span>
-          ))}
+          · each is marked in the list below.{' '}
+          {/* The first one is one tap away; the old line named every one, a red paragraph a phone screen long. */}
+          <a href={`#${alarming[0]!.def.id}`} className="underline underline-offset-2">
+            Go to the first
+          </a>
         </div>
       ) : (
         <p role="status" className="py-2 text-[14px] text-[rgb(var(--color-ok))]">

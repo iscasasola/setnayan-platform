@@ -1,3 +1,4 @@
+import { actionButtonClass } from '@/components/action-button-class';
 import { RenewalsList } from './renewals-list';
 import Link from 'next/link';
 import { displayAccountEmail } from '@/lib/erasure/display-email';
@@ -312,236 +313,23 @@ export async function VendorsSurface({
         title="Suppliers"
       />
 
-      {invitePricesRead ? null : <ReadFailed what="the plan prices for the invite" />}
-      <InviteVendorForm prices={invitePrices} categories={inviteCategories} />
-      <AdminInviteList list={adminInvites} limit={ADMIN_INVITE_ROW_LIMIT} />
-
-      {photoMarks.ok ? <PhotoMarksButton pending={photoMarks.pending} /> : <ReadFailed what="which supplier photos still wear an old mark" />}
-
-      {/* New vendor requests — couples' manual-adds awaiting a vendor claim
-          (owner 2026-06-09). Each is a couple-source pending invite minted by
-          the Shortlist "Add manually" flow.
-          ⚖ Hidden on a MEASURED zero — an empty pending list is not news. NOT
-          hidden when the read failed: that is the case where a couple is waiting
-          on the other end and the section used to disappear without a trace. */}
-      {requestRows === null || requestRows.length > 0 ? (
-        <section className="mb-8 space-y-3">
-          <header>
-            <h2 className="text-base font-semibold tracking-tight">
-              New supplier requests
-              <span className="ml-2 rounded-full bg-warn-100 px-2 py-0.5 text-xs font-medium text-warn-900">
-                {requestRows === null ? 'not measured' : requestRows.length}
-              </span>
-            </h2>
-            <p className="text-sm text-ink/70">
-              Suppliers a couple added by hand on their plan — waiting for the supplier to claim the
-              invite. Reach out to help them onboard.
-            </p>
-          </header>
-          <ConsoleTable
-            rows={requestRows}
-            readPermitted
-            readError={requestError}
-            reads="the new supplier requests"
-            cap={REQUEST_ROW_LIMIT}
-            label="New supplier requests"
-            minWidth="42rem"
-            rowKey={(r) => r.invite_id}
-            empty={{
-              Icon: Users,
-              title: 'No supplier requests waiting',
-              blurb:
-                'Nothing is pending a supplier claim right now. When a couple adds a supplier by hand on their plan, the invite appears here.',
-            }}
-            columns={[
-              {
-                header: 'Business',
-                cell: (r) => (
-                  <span className="font-medium text-ink">{r.business_name ?? '—'}</span>
-                ),
-              },
-              {
-                header: 'Category',
-                hideBelow: 'md',
-                cell: (r) => (
-                  <span className="text-ink/70">
-                    {r.service_category ? displayServiceLabel(r.service_category) : '—'}
-                  </span>
-                ),
-              },
-              {
-                header: 'Contact',
-                cell: (r) => <span className="text-ink/70">{displayAccountEmail(r.email) ?? '—'}</span>,
-              },
-              {
-                header: 'Requested',
-                hideBelow: 'md',
-                mono: true,
-                cell: (r) => (
-                  <span className="text-ink/70">
-                    {r.sent_at ? new Date(r.sent_at).toLocaleDateString('en-PH', { timeZone: 'Asia/Manila' }) : '—'}
-                  </span>
-                ),
-              },
-              {
-                header: 'Claim link',
-                align: 'right',
-                cell: (r) =>
-                  r.claim_token ? (
-                    <Link
-                      href={`${siteUrl}/vendor/claim/${r.claim_token}`}
-                      className="text-mulberry hover:underline"
-                      target="_blank"
-                    >
-                      Open
-                    </Link>
-                  ) : (
-                    <span className="text-ink/70">—</span>
-                  ),
-              },
-            ]}
-          />
-        </section>
-      ) : null}
-
-      {unclaimedRows === null ? (
-        <section className="mb-8 space-y-2">
-          <h2 className="text-base font-semibold tracking-tight">Pending claim</h2>
-          <p className="rounded-xl border border-dashed border-warn-300/60 bg-warn-50/30 px-4 py-4 text-sm text-ink/70">
-            The staged (unclaimed) supplier profiles could not be read on this load,
-            so none are listed. This is <strong>not</strong> a statement that there
-            are none waiting — and each one holds the claim link a supplier needs to
-            take their shop over. Reload; if it repeats, the read is being refused
-            rather than returning nothing.
-          </p>
-        </section>
-      ) : null}
-
-      {unclaimedRows !== null && unclaimedRows.length > 0 ? (
-        <section className="mb-8 space-y-3">
-          <header>
-            <h2 className="text-base font-semibold tracking-tight">
-              Pending claim · {unclaimedRows.length}
-            </h2>
-            <p className="text-xs text-ink/70">
-              You staged these supplier profiles. They&rsquo;re unclaimed until the
-              supplier signs up via their link. You can edit them like a supplier would
-              and even publish them to the marketplace.
-              {unclaimedRows.length >= UNCLAIMED_ROW_LIMIT ? (
-                <>
-                  {' '}
-                  <strong>
-                    Showing the first {UNCLAIMED_ROW_LIMIT} — there are more.
-                  </strong>
-                </>
-              ) : null}
-              {!invitesMeasured ? (
-                <>
-                  {' '}
-                  <strong>
-                    The claim invites could not be read on this load, so no claim
-                    link is shown below even where one exists.
-                  </strong>
-                </>
-              ) : null}
-            </p>
-          </header>
-          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {unclaimedRows.map((v) => {
-              const claimUrl =
-                v.claim_token ? `${siteUrl}/vendor/claim/${v.claim_token}` : null;
-              return (
-                <li
-                  key={v.vendor_profile_id}
-                  className="flex flex-col gap-3 rounded-xl border border-dashed border-warn-300/60 bg-warn-50/30 p-4"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex min-w-0 items-center gap-3">
-                      <Avatar
-                        logoUrl={logoByProfileId.get(v.vendor_profile_id) ?? null}
-                        name={v.business_name || 'Supplier'}
-                      />
-                      <div className="min-w-0">
-                        <VendorCardTitle
-                          vendorProfileId={v.vendor_profile_id}
-                          name={v.business_name}
-                        />
-                        {v.contact_email ? (
-                          <p className="truncate text-[11px] text-ink/55">
-                            Shop contact · {v.contact_email}
-                          </p>
-                        ) : null}
-                      </div>
-                    </div>
-                    <span className="shrink-0 rounded-full bg-warn-100 px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.15em] text-warn-900">
-                      Unclaimed
-                    </span>
-                  </div>
-
-                  {v.location_city ? (
-                    <p className="text-xs text-ink/65">📍 {v.location_city}</p>
-                  ) : null}
-                  {v.services.length > 0 ? (
-                    <p className="text-xs text-ink/65">
-                      🧰{' '}
-                      {v.services.slice(0, 3).map(displayServiceLabel).join(', ')}
-                      {v.services.length > 3 ? ` +${v.services.length - 3}` : ''}
-                    </p>
-                  ) : null}
-
-                  {claimUrl ? (
-                    <details className="rounded-md bg-white/70 p-2 text-[11px] text-ink/70 ring-1 ring-inset ring-warn-200">
-                      <summary className="cursor-pointer font-medium text-ink/80">
-                        Claim link
-                      </summary>
-                      <code className="mt-2 block break-all font-mono text-[10px] text-ink/65">
-                        {claimUrl}
-                      </code>
-                      {v.expires_at ? (
-                        <p className="mt-1 text-ink/45">
-                          Expires {new Date(v.expires_at).toLocaleDateString('en-PH', { timeZone: 'Asia/Manila' })}
-                        </p>
-                      ) : null}
-                    </details>
-                  ) : null}
-
-                  <div className="mt-auto flex items-center gap-2">
-                    <Link
-                      href={`/admin/vendors/${v.vendor_profile_id}/edit`}
-                      className="inline-flex min-h-[44px] items-center gap-1 rounded-md bg-ink/5 px-2.5 py-1.5 text-xs font-medium text-ink hover:bg-ink/10"
-                    >
-                      <Pencil className="h-3 w-3" strokeWidth={2} />
-                      Edit
-                    </Link>
-                    {v.invite_id ? (
-                      <ConfirmForm
-                        action={revokeAdminVendorInvite}
-                        message={`Revoke this invite and delete the staged profile for "${v.business_name}"? The supplier can no longer claim via the existing link.`}
-                      >
-                        <input type="hidden" name="invite_id" value={v.invite_id} />
-                        <SubmitButton
-                          className="inline-flex min-h-[44px] items-center gap-1 rounded-md bg-ink/5 px-2.5 py-1.5 text-xs font-medium text-ink/70 hover:bg-danger-100 hover:text-danger-900"
-                          pendingLabel="Revoking…"
-                        >
-                          <Trash2 className="h-3 w-3" strokeWidth={2} />
-                          Revoke
-                        </SubmitButton>
-                      </ConfirmForm>
-                    ) : null}
-                    {/* Was `v.is_published` — the dead column, so this badge
-                        never appeared on ANY shop, however thoroughly approved. */}
-                    {isShopLive(v) ? (
-                      <span className="ml-auto rounded-full bg-success-100 px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.1em] text-success-800">
-                        Published
-                      </span>
-                    ) : null}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      ) : null}
+      {/* The shops first (admin phone walk, 24 Dec 2026): the search and its results opened under a screen-long invite form.
+          What moved below is one tap away, with its count. */}
+      <nav aria-label="Below the list" className="mb-3 flex flex-wrap gap-2" data-shops-below="">
+        <a href="#invite-a-supplier" className={actionButtonClass('neutral', { quiet: true })}>
+          Invite a supplier
+        </a>
+        {requestRows !== null && requestRows.length > 0 ? (
+          <a href="#supplier-requests" className={actionButtonClass('neutral', { quiet: true })}>
+            {requestRows.length} new request{requestRows.length === 1 ? '' : 's'}
+          </a>
+        ) : null}
+        {unclaimedRows !== null && unclaimedRows.length > 0 ? (
+          <a href="#pending-claim" className={actionButtonClass('neutral', { quiet: true })}>
+            {unclaimedRows.length} pending claim
+          </a>
+        ) : null}
+      </nav>
 
       <header className="mb-3">
         <h2 className="text-base font-semibold tracking-tight">
@@ -708,6 +496,239 @@ export async function VendorsSurface({
         )}
       </ul>
       )}
+
+      {/* New vendor requests — couples' manual-adds awaiting a vendor claim
+          (owner 2026-06-09). Each is a couple-source pending invite minted by
+          the Shortlist "Add manually" flow.
+          ⚖ Hidden on a MEASURED zero — an empty pending list is not news. NOT
+          hidden when the read failed: that is the case where a couple is waiting
+          on the other end and the section used to disappear without a trace. */}
+      {requestRows === null || requestRows.length > 0 ? (
+        <section id="supplier-requests" className="mb-8 mt-8 scroll-mt-24 space-y-3">
+          <header>
+            <h2 className="text-base font-semibold tracking-tight">
+              New supplier requests
+              <span className="ml-2 rounded-full bg-warn-100 px-2 py-0.5 text-xs font-medium text-warn-900">
+                {requestRows === null ? 'not measured' : requestRows.length}
+              </span>
+            </h2>
+            <p className="text-sm text-ink/70">
+              Suppliers a couple added by hand on their plan — waiting for the supplier to claim the
+              invite. Reach out to help them onboard.
+            </p>
+          </header>
+          <ConsoleTable
+            rows={requestRows}
+            readPermitted
+            readError={requestError}
+            reads="the new supplier requests"
+            cap={REQUEST_ROW_LIMIT}
+            label="New supplier requests"
+            minWidth="42rem"
+            rowKey={(r) => r.invite_id}
+            empty={{
+              Icon: Users,
+              title: 'No supplier requests waiting',
+              blurb:
+                'Nothing is pending a supplier claim right now. When a couple adds a supplier by hand on their plan, the invite appears here.',
+            }}
+            columns={[
+              {
+                header: 'Business',
+                cell: (r) => (
+                  <span className="font-medium text-ink">{r.business_name ?? '—'}</span>
+                ),
+              },
+              {
+                header: 'Category',
+                hideBelow: 'md',
+                cell: (r) => (
+                  <span className="text-ink/70">
+                    {r.service_category ? displayServiceLabel(r.service_category) : '—'}
+                  </span>
+                ),
+              },
+              {
+                header: 'Contact',
+                cell: (r) => <span className="text-ink/70">{displayAccountEmail(r.email) ?? '—'}</span>,
+              },
+              {
+                header: 'Requested',
+                hideBelow: 'md',
+                mono: true,
+                cell: (r) => (
+                  <span className="text-ink/70">
+                    {r.sent_at ? new Date(r.sent_at).toLocaleDateString('en-PH', { timeZone: 'Asia/Manila' }) : '—'}
+                  </span>
+                ),
+              },
+              {
+                header: 'Claim link',
+                align: 'right',
+                cell: (r) =>
+                  r.claim_token ? (
+                    <Link
+                      href={`${siteUrl}/vendor/claim/${r.claim_token}`}
+                      className="text-mulberry hover:underline"
+                      target="_blank"
+                    >
+                      Open
+                    </Link>
+                  ) : (
+                    <span className="text-ink/70">—</span>
+                  ),
+              },
+            ]}
+          />
+        </section>
+      ) : null}
+
+      {unclaimedRows === null ? (
+        <section className="mb-8 space-y-2">
+          <h2 className="text-base font-semibold tracking-tight">Pending claim</h2>
+          <p className="rounded-xl border border-dashed border-warn-300/60 bg-warn-50/30 px-4 py-4 text-sm text-ink/70">
+            The staged (unclaimed) supplier profiles could not be read on this load,
+            so none are listed. This is <strong>not</strong> a statement that there
+            are none waiting — and each one holds the claim link a supplier needs to
+            take their shop over. Reload; if it repeats, the read is being refused
+            rather than returning nothing.
+          </p>
+        </section>
+      ) : null}
+
+      {unclaimedRows !== null && unclaimedRows.length > 0 ? (
+        <section id="pending-claim" className="mb-8 mt-8 scroll-mt-24 space-y-3">
+          <header>
+            <h2 className="text-base font-semibold tracking-tight">
+              Pending claim · {unclaimedRows.length}
+            </h2>
+            <p className="text-xs text-ink/70">
+              You staged these supplier profiles. They&rsquo;re unclaimed until the
+              supplier signs up via their link. You can edit them like a supplier would
+              and even publish them to the marketplace.
+              {unclaimedRows.length >= UNCLAIMED_ROW_LIMIT ? (
+                <>
+                  {' '}
+                  <strong>
+                    Showing the first {UNCLAIMED_ROW_LIMIT} — there are more.
+                  </strong>
+                </>
+              ) : null}
+              {!invitesMeasured ? (
+                <>
+                  {' '}
+                  <strong>
+                    The claim invites could not be read on this load, so no claim
+                    link is shown below even where one exists.
+                  </strong>
+                </>
+              ) : null}
+            </p>
+          </header>
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {unclaimedRows.map((v) => {
+              const claimUrl =
+                v.claim_token ? `${siteUrl}/vendor/claim/${v.claim_token}` : null;
+              return (
+                <li
+                  key={v.vendor_profile_id}
+                  className="flex flex-col gap-3 rounded-xl border border-dashed border-warn-300/60 bg-warn-50/30 p-4"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <Avatar
+                        logoUrl={logoByProfileId.get(v.vendor_profile_id) ?? null}
+                        name={v.business_name || 'Supplier'}
+                      />
+                      <div className="min-w-0">
+                        <VendorCardTitle
+                          vendorProfileId={v.vendor_profile_id}
+                          name={v.business_name}
+                        />
+                        {v.contact_email ? (
+                          <p className="truncate text-[11px] text-ink/55">
+                            Shop contact · {v.contact_email}
+                          </p>
+                        ) : null}
+                      </div>
+                    </div>
+                    <span className="shrink-0 rounded-full bg-warn-100 px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.15em] text-warn-900">
+                      Unclaimed
+                    </span>
+                  </div>
+
+                  {v.location_city ? (
+                    <p className="text-xs text-ink/65">📍 {v.location_city}</p>
+                  ) : null}
+                  {v.services.length > 0 ? (
+                    <p className="text-xs text-ink/65">
+                      🧰{' '}
+                      {v.services.slice(0, 3).map(displayServiceLabel).join(', ')}
+                      {v.services.length > 3 ? ` +${v.services.length - 3}` : ''}
+                    </p>
+                  ) : null}
+
+                  {claimUrl ? (
+                    <details className="rounded-md bg-white/70 p-2 text-[11px] text-ink/70 ring-1 ring-inset ring-warn-200">
+                      <summary className="cursor-pointer font-medium text-ink/80">
+                        Claim link
+                      </summary>
+                      <code className="mt-2 block break-all font-mono text-[10px] text-ink/65">
+                        {claimUrl}
+                      </code>
+                      {v.expires_at ? (
+                        <p className="mt-1 text-ink/45">
+                          Expires {new Date(v.expires_at).toLocaleDateString('en-PH', { timeZone: 'Asia/Manila' })}
+                        </p>
+                      ) : null}
+                    </details>
+                  ) : null}
+
+                  <div className="mt-auto flex items-center gap-2">
+                    <Link
+                      href={`/admin/vendors/${v.vendor_profile_id}/edit`}
+                      className="inline-flex min-h-[44px] items-center gap-1 rounded-md bg-ink/5 px-2.5 py-1.5 text-xs font-medium text-ink hover:bg-ink/10"
+                    >
+                      <Pencil className="h-3 w-3" strokeWidth={2} />
+                      Edit
+                    </Link>
+                    {v.invite_id ? (
+                      <ConfirmForm
+                        action={revokeAdminVendorInvite}
+                        message={`Revoke this invite and delete the staged profile for "${v.business_name}"? The supplier can no longer claim via the existing link.`}
+                      >
+                        <input type="hidden" name="invite_id" value={v.invite_id} />
+                        <SubmitButton
+                          className="inline-flex min-h-[44px] items-center gap-1 rounded-md bg-ink/5 px-2.5 py-1.5 text-xs font-medium text-ink/70 hover:bg-danger-100 hover:text-danger-900"
+                          pendingLabel="Revoking…"
+                        >
+                          <Trash2 className="h-3 w-3" strokeWidth={2} />
+                          Revoke
+                        </SubmitButton>
+                      </ConfirmForm>
+                    ) : null}
+                    {/* Was `v.is_published` — the dead column, so this badge
+                        never appeared on ANY shop, however thoroughly approved. */}
+                    {isShopLive(v) ? (
+                      <span className="ml-auto rounded-full bg-success-100 px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.1em] text-success-800">
+                        Published
+                      </span>
+                    ) : null}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
+
+      <section id="invite-a-supplier" className="mt-8 scroll-mt-24" aria-label="Invite a supplier">
+        {invitePricesRead ? null : <ReadFailed what="the plan prices for the invite" />}
+        <InviteVendorForm prices={invitePrices} categories={inviteCategories} />
+        <AdminInviteList list={adminInvites} limit={ADMIN_INVITE_ROW_LIMIT} />
+      </section>
+
+      {photoMarks.ok ? <PhotoMarksButton pending={photoMarks.pending} /> : <ReadFailed what="which supplier photos still wear an old mark" />}
     </div>
   );
 }

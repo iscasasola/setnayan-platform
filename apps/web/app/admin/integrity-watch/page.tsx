@@ -1,3 +1,4 @@
+import { ConfirmForm } from '@/app/_components/confirm-form';
 import { InfoTip } from '@/app/_components/info-tip';
 import {
   Star,
@@ -484,8 +485,13 @@ export default async function AdminIntegrityWatchPage({
 
                 {r.status === 'open' && (
                   <div className="mt-3 flex flex-wrap items-center gap-2">
-                    <form
+                    <ConfirmForm
                       action={resolveIntegrityFlag}
+                      // Only Hide listing asks first (admin phone walk, 24 Dec 2026); a verdict and Dismiss go straight through.
+                      askOnValue="hide_listing"
+                      title="Hide this listing?"
+                      confirmLabel="Hide listing"
+                      message={`Marks ${name}’s listing as taken down and tells the shop so. The flag closes, with your note on it.`}
                       className="flex flex-wrap items-center gap-2"
                     >
                       <input type="hidden" name="flag_id" value={r.id} />
@@ -511,7 +517,7 @@ export default async function AdminIntegrityWatchPage({
                         <ActionButton tone="danger" type="submit" formName="action" value="confirm_fraud" icon={<ShieldAlert aria-hidden />} label="Confirm attack" />
                       )}
                       <ActionButton tone="neutral" type="submit" formName="action" value="dismiss" icon={<X aria-hidden />} label="Dismiss" />
-                    </form>
+                    </ConfirmForm>
                     <Link
                       // The supplier's own admin page (2026-10-01). /edit bounced
                       // every CLAIMED shop to the unfiltered list, losing it.

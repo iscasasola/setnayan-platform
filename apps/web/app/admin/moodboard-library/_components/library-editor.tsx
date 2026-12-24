@@ -638,6 +638,8 @@ export function LibraryEditor({ initialAssets, partLabels = {}, tagsUnread = fal
             ) : null}
 
             <ColorRangeManipulator
+              // One editor per picture: without it the last picture's samples were carried onto the next one, and Save kept them.
+              key={selected.asset_id}
               imageSrc={selected.public_url}
               initialMap={localMaps[selected.asset_id] ?? {}}
               onChange={setMapForSelected}

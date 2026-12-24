@@ -38,6 +38,11 @@ type Props = {
    * Use this prop + an external trigger button instead.
    */
   formId?: string;
+  /**
+   * A form with several submit buttons, only one of which is destructive ("Hide listing" beside "Dismiss"): the button
+   * whose `value` is this asks, every other one goes straight through. The confirmed press posts the same button.
+   */
+  askOnValue?: string;
   /** Runs on the CONFIRMED submit instead of letting the browser post it (`StayConfirmForm` saves it in place). */
   onConfirmedSubmit?: (event: FormEvent<HTMLFormElement>) => void;
   /** Extra attributes for the `<form>` (`data-stay`, `aria-busy`). */
@@ -71,6 +76,7 @@ export function ConfirmForm({
   destructive,
   className,
   formId,
+  askOnValue,
   onConfirmedSubmit,
   formProps,
   children,
@@ -81,6 +87,8 @@ export function ConfirmForm({
   // tick as the requestSubmit() call — a state update wouldn't have flushed
   // yet by the time the onSubmit handler re-runs.
   const hasConfirmedRef = useRef(false);
+  /** The button that was pressed: the confirmed submit posts its name and value again. */
+  const pressedRef = useRef<HTMLButtonElement | null>(null);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     if (hasConfirmedRef.current) {
@@ -90,6 +98,9 @@ export function ConfirmForm({
       onConfirmedSubmit?.(event);
       return;
     }
+    const pressed = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+    if (askOnValue !== undefined && pressed?.value !== askOnValue) return;
+    pressedRef.current = pressed;
     event.preventDefault();
     setOpen(true);
   }
@@ -100,7 +111,8 @@ export function ConfirmForm({
     // Defer to next tick so React processes the setOpen(false) state update
     // + the dialog close before we re-fire the form submit.
     queueMicrotask(() => {
-      formRef.current?.requestSubmit();
+      const pressed = pressedRef.current;
+      formRef.current?.requestSubmit(askOnValue !== undefined && pressed?.isConnected ? pressed : undefined);
     });
   }
 

@@ -83,6 +83,7 @@ function fake(tables: Record<string, Row[]>) {
         select: () => q,
         update: (p: Row) => ((patch = p), q),
         eq: (k: string, v: unknown) => (filters.push((r) => r[k] === v), q),
+        lt: (k: string, v: string) => (filters.push((r) => r[k] != null && String(r[k]) < v), q),
         is: (k: string, v: unknown) => (filters.push((r) => (r[k] ?? null) === v), q),
         then: (ok: (v: unknown) => unknown, no?: (e: unknown) => unknown) => Promise.resolve().then(run).then(ok, no),
       };
@@ -91,11 +92,11 @@ function fake(tables: Record<string, Row[]>) {
   };
 }
 
-test('7 · retiring: the accepted quote goes and its price leaves the list; a standing booking is never touched', async () => {
-  const quote = (): Row => ({ event_id: 'e', vendor_profile_id: 'v', status: 'accepted', total_centavos: 5_000_000 });
-  const pick = (over: Row = {}): Row => ({ vendor_id: 'p', event_id: 'e', marketplace_vendor_id: 'v', status: 'considering', lock_request_state: 'cancelled', total_cost_php: 50000, ...over });
-  const go = (db: Record<string, Row[]>) => retire(fake(db) as never, { eventId: 'e', vendorProfileId: 'v' });
+const quote = (): Row => ({ event_id: 'e', vendor_profile_id: 'v', status: 'accepted', total_centavos: 5_000_000, resolved_at: '2026-12-10' });
+const pick = (over: Row = {}): Row => ({ vendor_id: 'p', event_id: 'e', marketplace_vendor_id: 'v', status: 'considering', lock_request_state: 'cancelled', lock_agreed_at: '2026-12-11', lock_request_cancelled_at: '2026-12-12', total_cost_php: 50000, ...over });
+const go = (db: Record<string, Row[]>, cancelled = false) => retire(fake(db) as never, { eventId: 'e', vendorProfileId: 'v', cancelled });
 
+test('7 · retiring: the accepted quote goes and its price leaves the list; a standing booking is never touched', async () => {
   const gone = { event_vendors: [] as Row[], vendor_proposals: [quote()] };
   assert.equal(await go(gone), 'retired');
   assert.equal(gone.vendor_proposals[0]!.status, 'superseded');
@@ -116,6 +117,40 @@ test('7 · retiring: the accepted quote goes and its price leaves the list; a st
   }
 });
 
+/** Accepted, not booked yet: the pick has never been asked to book. */
+const waiting = { lock_request_state: null, lock_agreed_at: null, lock_request_cancelled_at: null };
+
+test('7a · adding the same shop again beside a pick it already has keeps an accepted quote that was never booked', async () => {
+  // `saveVendorToPicks` asks before it inserts: what is on the event at that moment decides.
+  for (const over of [waiting, { ...waiting, archived_at: '2026-12-11', archived_by_lock_of: 'other' }]) {
+    const db = { event_vendors: [pick(over)], vendor_proposals: [quote()] };
+    assert.equal(await go(db), 'kept');
+    assert.equal(db.vendor_proposals[0]!.status, 'accepted');
+    assert.equal(db.event_vendors[0]!.total_cost_php, 50000, 'its price was cleared');
+  }
+  const src = read('app/(shell)/explore/actions.ts');
+  assert.ok(src.indexOf('await retireQuoteOfCancelledBooking(') < src.indexOf('const { data: inserted, error: iError }'), 'asked after the pick was added');
+});
+
+test('7b · removing one of two picks of a shop keeps the quote; removing the last one retires it', async () => {
+  const db = { event_vendors: [pick(waiting), pick({ ...waiting, vendor_id: 'p2', total_cost_php: null })], vendor_proposals: [quote()] };
+  db.event_vendors.pop();
+  assert.equal(await go(db), 'kept');
+  assert.equal(db.vendor_proposals[0]!.status, 'accepted');
+  assert.equal(db.event_vendors[0]!.total_cost_php, 50000);
+  db.event_vendors.pop();
+  assert.equal(await go(db), 'retired');
+});
+
+test('7c · a real cancel retires it whatever else is on the list, and a quote accepted after an undo is a new one', async () => {
+  const cancelled = { event_vendors: [pick(waiting)], vendor_proposals: [quote()] };
+  assert.equal(await go(cancelled, true), 'retired');
+  const since = { event_vendors: [pick()], vendor_proposals: [{ ...quote(), resolved_at: '2026-12-20' } as Row] };
+  assert.equal(await go(since), 'none');
+  assert.equal(since.vendor_proposals[0]!.status, 'accepted');
+  assert.match(read('lib/thread-lock-handshake.server.ts'), /\.eq\('status', 'accepted'\)\s*\.gte\('resolved_at', undoneAt\)/);
+});
+
 test('8 · every way a booking is cancelled, and every way the shop comes back, retires the old quote', () => {
   const vendors = read('app/dashboard/[eventId]/vendors/actions.ts');
   const body = (name: string) => {
@@ -125,6 +160,8 @@ test('8 · every way a booking is cancelled, and every way the shop comes back, 
   };
   for (const name of ['cancelBookingAsHost', 'deleteVendor', 'revertVendorToConsidering'])
     assert.match(body(name), /await retireQuoteOfCancelledBooking\(createAdminClient\(\)/, name);
+  for (const name of ['cancelBookingAsHost', 'revertVendorToConsidering']) assert.match(body(name), /cancelled: true/, name);
+  assert.doesNotMatch(body('deleteVendor'), /cancelled: true/, 'taking one pick off is not by itself a cancel');
   assert.match(read('app/(shell)/explore/actions.ts'), /await retireQuoteOfCancelledBooking\(admin,/);
 
   const ask = read('app/v/[slug]/inquiry-actions.ts');

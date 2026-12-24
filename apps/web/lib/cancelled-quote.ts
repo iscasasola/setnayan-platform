@@ -10,7 +10,8 @@
  *     reader of "the accepted quote" already ignores). A quote retired by a NEWER quote is never the newest, so the
  *     newest quote being `superseded` means: its booking was cancelled and nothing has replaced it.
  *   · A booking cancelled before this shipped still has an `accepted` quote. Accepting always puts the shop on the
- *     event's suppliers in the same transaction, so `accepted` with no supplier row (`bookingGone`) means the same.
+ *     event's suppliers in the same transaction, so `accepted` with no supplier row (`bookingGone`) means the same. So does a pick whose
+ *     agreed booking was undone AFTER the quote was accepted.
  *
  * Pure. `bookingGone` is set only by a read that SUCCEEDED; unknown is never "cancelled".
  */
@@ -33,6 +34,15 @@ export function quoteWasCancelled({ status, isLatest, handshake = null }: Cancel
   if (!isLatest) return false;
   if (status === 'superseded') return true;
   return status === 'accepted' && handshake?.bookingGone === true;
+}
+
+/** When a pick's AGREED booking was undone while the shop stayed on the list; null when it was not. */
+export function bookingUndoneAt(row: {
+  lock_request_state: string | null;
+  lock_agreed_at: string | null;
+  lock_request_cancelled_at: string | null;
+}): string | null {
+  return row.lock_request_state === 'cancelled' && row.lock_agreed_at ? row.lock_request_cancelled_at : null;
 }
 
 /** Ask again only while no booking stands and none is being asked for. */

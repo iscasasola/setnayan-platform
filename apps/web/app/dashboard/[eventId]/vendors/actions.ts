@@ -600,7 +600,8 @@ export async function deleteVendor(formData: FormData) {
     .eq('event_id', eventId);
   if (error) throw new Error(error.message);
 
-  // The quote they had accepted goes with it: its price must not come back as a booking (owner, 25 Dec 2026).
+  // The quote they had accepted goes with the LAST pick of this shop: its price must not come back as a booking (owner,
+  // 25 Dec 2026). While another pick of the shop is still here nothing was cancelled, and the quote stands.
   await retireQuoteOfCancelledBooking(createAdminClient(), {
     eventId,
     vendorProfileId: (removing as { marketplace_vendor_id?: string | null } | null)?.marketplace_vendor_id ?? null,
@@ -3288,6 +3289,7 @@ export async function revertVendorToConsidering(
     await retireQuoteOfCancelledBooking(createAdminClient(), {
       eventId,
       vendorProfileId: (current as { marketplace_vendor_id?: string | null }).marketplace_vendor_id ?? null,
+      cancelled: true,
     });
   }
 
@@ -4692,7 +4694,7 @@ export async function cancelBookingAsHost(
   await releaseForcedDate(supabase, { eventId: eventIdRaw, vendorId: vendorIdRaw });
 
   // The accepted quote is retired with the booking, so it reads "Cancelled" and its price books nothing (owner, 25 Dec 2026).
-  await retireQuoteOfCancelledBooking(createAdminClient(), { eventId: eventIdRaw, vendorProfileId: ev.marketplace_vendor_id });
+  await retireQuoteOfCancelledBooking(createAdminClient(), { eventId: eventIdRaw, vendorProfileId: ev.marketplace_vendor_id, cancelled: true });
 
   // 💬 THE CHAT SAYS IT TOO (walk, 24 Dec 2026). The shop's chat went on ending with "Booked · The booking is
   // confirmed." after the couple had cancelled. The shared line, never blocking the cancel.

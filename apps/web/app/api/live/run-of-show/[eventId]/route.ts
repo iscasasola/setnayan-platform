@@ -9,6 +9,7 @@ import { resolveEffectiveVisibility } from '@/lib/launch-save-the-date';
 import { onlyWhatGuestsMaySee } from '@/lib/schedule';
 import { withoutSkipped } from '@/lib/change-the-schedule';
 import { liveEdgeHeaders, NOT_HELD, rememberedLiveRead } from '@/lib/live-day-cache';
+import { EVENT_CLOCK_COLUMNS } from '@/lib/event-clock';
 import { venueIsOpen, withheldPlaces } from '@/lib/venue-disclosure';
 import { eventTimezoneFromCoords } from '@/lib/event-timezone.server';
 import type { RunOfShowBlock, RunState } from '@/lib/run-of-show';
@@ -75,7 +76,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ eventId
   if (!UUID.test(eventId)) return NextResponse.json({ error: 'not_found' }, { status: 404, headers: NOT_HELD });
   const { data: event, error } = await createAdminClient()
     .from('events')
-    .select('event_id, landing_page_visibility, launch_mode, scheduled_launch_at, event_date, venue_latitude, venue_longitude')
+    .select(`event_id, landing_page_visibility, scheduled_launch_at, ${EVENT_CLOCK_COLUMNS}`)
     .eq('event_id', eventId)
     .maybeSingle();
   if (error) return NextResponse.json({ error: 'unavailable' }, { status: 503, headers: NOT_HELD });

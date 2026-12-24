@@ -167,14 +167,11 @@ function deskUrl(q: string | null, notice?: string, warn = false): string {
  * sentence; it lands back on the opened payment (or the searched order) as a
  * warn notice. Redirects and not-found pass straight through.
  */
-async function sayRefusalOnTheDesk(formData: FormData, run: () => Promise<unknown>): Promise<void> {
+async function sayRefusalOnTheDesk<T>(formData: FormData, run: () => Promise<T>): Promise<T> {
   // A server caller that shows the refusal in its own place (Admin › Work) asks for the throw.
-  if (formData.get('refusal') === 'throw') {
-    await run();
-    return;
-  }
+  if (formData.get('refusal') === 'throw') return run();
   try {
-    await run();
+    return await run();
   } catch (err) {
     if (isRedirectError(err) || !(err instanceof Error)) throw err;
     const paymentId = nullIfBlank(formData.get('payment_id'));
@@ -185,6 +182,16 @@ async function sayRefusalOnTheDesk(formData: FormData, run: () => Promise<unknow
     }
     redirect(deskUrl(deskQuery(formData.get('q')), err.message, true));
   }
+}
+
+/** What to say when somebody decided this payment first. */
+function alreadyDecidedWords(status: string): string {
+  const how: Record<string, string> = {
+    matched: 'It is approved.',
+    rejected: 'It was rejected.',
+    resubmit_requested: 'They were asked for a clearer proof.',
+  };
+  return `This payment was already decided. ${how[status] ?? ''}`.trim();
 }
 
 /** A Focus `next` address — only `/admin` or `/admin?card=…`, never a URL from elsewhere. */
@@ -288,17 +295,20 @@ export async function approvePayment(formData: FormData) {
   if (typeof paymentId !== 'string') throw new Error('Invalid input');
 
   const admin = createAdminClient();
-  const outcome = await approvePaymentCore({
-    admin,
-    userId,
-    paymentId,
-    adminNotes,
-    promoteOrder,
-    // Only ever true because the admin ticked the box after READING the
-    // warning that named the other order. It cannot unlock the same-order
-    // case, which the core refuses regardless.
-    acknowledgeDuplicate: formData.get('acknowledge_duplicate') === 'on',
-  });
+  // Another admin (or a second tab) decided it first, or the save failed: said on the desk, never the crash page.
+  const outcome = await sayRefusalOnTheDesk(formData, () =>
+    approvePaymentCore({
+      admin,
+      userId,
+      paymentId,
+      adminNotes,
+      promoteOrder,
+      // Only ever true because the admin ticked the box after READING the
+      // warning that named the other order. It cannot unlock the same-order
+      // case, which the core refuses regardless.
+      acknowledgeDuplicate: formData.get('acknowledge_duplicate') === 'on',
+    }),
+  );
   if (!outcome.ok) {
     // Shortfall or duplicate — surface the same inline warn notice + URL the guard used
     // before it was hoisted into the core helper. A NEXT_REDIRECT control exit,
@@ -686,7 +696,7 @@ export async function approvePaymentCore(args: {
       .maybeSingle();
     if (!existing) throw new Error('Payment not found');
     throw new Error(
-      `Payment already resolved (status: ${existing.status}). Refresh the page.`,
+      alreadyDecidedWords(existing.status),
     );
   }
 
@@ -1415,7 +1425,7 @@ export async function rejectPayment(formData: FormData) {
         .maybeSingle();
       if (!existing) throw new Error('Payment not found');
       throw new Error(
-        `Payment already resolved (status: ${existing.status}). Refresh the page.`,
+        alreadyDecidedWords(existing.status),
       );
     }
 
@@ -1614,7 +1624,7 @@ export async function requestPaymentResubmit(formData: FormData) {
         .maybeSingle();
       if (!existing) throw new Error('Payment not found');
       throw new Error(
-        `Payment already resolved (status: ${existing.status}). Refresh the page.`,
+        alreadyDecidedWords(existing.status),
       );
     }
 

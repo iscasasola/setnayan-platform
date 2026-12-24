@@ -15,6 +15,7 @@
 import { useEffect } from 'react';
 import Link from 'next/link';
 import { recoverStaleTab } from '@/lib/stale-bundle';
+import { areaRefusalFrom } from '@/lib/admin/area-refusal';
 import { CopyButton } from '@/app/_components/copy-button';
 import { ActionButton } from '@/components/action-button';
 import { RotateCcw } from 'lucide-react';
@@ -26,7 +27,10 @@ export default function AdminError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const refusal = areaRefusalFrom(error);
   useEffect(() => {
+    // Not a fault: the admin's areas do not cover this. Nothing to report.
+    if (refusal) return;
     // 🔁 A stale open tab reloads once instead of drawing this card (Build 5 F6 — `recoverStaleTab`).
     if (recoverStaleTab(error)) return;
     // Mirror to the console for DevTools copy/paste.
@@ -38,7 +42,23 @@ export default function AdminError({
     void import('@/lib/telemetry/report-crash')
       .then((m) => m.reportCrash(error, 'admin'))
       .catch(() => {});
-  }, [error]);
+  }, [error, refusal]);
+
+  if (refusal) {
+    return (
+      <main
+        data-admin-area-refusal=""
+        className="mx-auto flex min-h-[70vh] w-full max-w-2xl flex-col items-center justify-center gap-4 px-6 text-center"
+      >
+        <h1 className="text-2xl font-bold tracking-tight text-ink">Not one of your areas</h1>
+        <p role="alert" className="max-w-md text-sn-base text-ink/75">
+          {refusal}
+        </p>
+        <p className="max-w-md text-sn-base text-ink/75">Nothing was changed.</p>
+        <ActionButton tone="brand" main icon={<RotateCcw aria-hidden strokeWidth={1.9} />} onClick={reset} label="Back to the page" />
+      </main>
+    );
+  }
 
   return (
     <main className="mx-auto flex min-h-[70vh] w-full max-w-2xl flex-col items-center justify-center gap-5 px-6 text-center">

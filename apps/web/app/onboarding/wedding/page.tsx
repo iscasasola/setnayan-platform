@@ -26,6 +26,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
 import { safeNext, getCurrentUser } from '@/lib/auth';
+import { draftOwnerOf } from '@/lib/onboarding/draft';
 import { getSelfPersonalization } from '@/lib/self-personalization';
 import { fetchActiveCeremonyTypes } from '@/lib/religion-readiness';
 import { fetchV2CustomerCatalog, fetchV2BundleCatalog } from '@/lib/v2-catalog';
@@ -226,6 +227,7 @@ export default async function OnboardingWeddingPage({
       servicesStepView={servicesStepView}
       servicesStepAiValue={servicesStepAiValue}
       authed={!!user}
+      draftOwner={draftOwnerOf(user)}
       dateExempt={user ? await viewerIsInternal().catch(() => false) : false}
       resume={sp.resume === '1'}
       pickup={sp.pickup === '1'}

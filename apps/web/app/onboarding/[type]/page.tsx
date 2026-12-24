@@ -40,6 +40,7 @@ import { anonOnboardingEnabled } from '@/lib/anon-onboarding';
 import { onboardingV2BriefEnabled } from '@/lib/onboarding-v2-brief-flag';
 import { getSelfPersonalization } from '@/lib/self-personalization';
 import { nextBirthday } from '@/lib/event-anchor';
+import { draftOwnerOf } from '@/lib/onboarding/draft';
 import { deriveOnboardingPrefill, EMPTY_PREFILL } from '@/lib/onboarding/prefill';
 import { onboardingServicesStepEnabled } from '@/lib/onboarding/services-step-flag';
 import { readServicesStepView } from '@/lib/onboarding/services-step-server';
@@ -249,6 +250,7 @@ export default async function GenericOnboardingPage({
       revealByPersona={spec.revealByPersona}
       quizAxes={spec.axes}
       authed={!!user}
+      draftOwner={draftOwnerOf(user)}
       anonEnabled={anonOnboardingEnabled()}
       resume={sp.resume === '1'}
       firstRun={firstRun}

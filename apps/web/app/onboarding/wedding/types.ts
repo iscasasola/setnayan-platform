@@ -412,11 +412,8 @@ export interface OnboardingPrefs {
  */
 export const FLOW_TOTAL = 17;
 
-/** Localstorage key for the in-flight draft. Single namespace per browser. */
+/** Browser-storage key for the in-flight draft — whose it is, and how long it is kept: lib/onboarding/draft.ts. */
 export const ONBOARDING_DRAFT_KEY = 'setnayan_onboarding_wedding_draft_v1';
-
-/** localStorage TTL: drafts older than this (in days) are auto-cleared on load. */
-export const ONBOARDING_DRAFT_TTL_DAYS = 30;
 
 /**
  * Production-blank seed. The /proto prototype (Onboarding_Wedding_Flow_2026-06-01.html)

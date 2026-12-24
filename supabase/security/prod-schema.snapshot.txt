@@ -7,10 +7,10 @@
 # migrations in [ledger] below and asserts the result matches [columns]
 # AND that the same columns are NOT NULL on both sides ([notnull]).
 #
-# ledger: 2136
+# ledger: 2138
 # tables: 593
-# columns: 7050
-# notnull: 4240
+# columns: 7055
+# notnull: 4243
 [ledger]
 20260512000000
 20260513000000
@@ -2148,6 +2148,8 @@
 20271392110189
 20271392173293
 20271392599322
+20271393170031
+20271393921031
 [columns]
 account_deletion_requests.admin_note
 account_deletion_requests.created_at
@@ -2424,6 +2426,11 @@ booking_changes.to_value
 booking_changes.vendor_profile_id
 booking_fee_charges.amount_charged_centavos
 booking_fee_charges.badge_reward_id
+booking_fee_charges.booking_ended_at
+booking_fee_charges.carried_in_centavos
+booking_fee_charges.carried_over_at
+booking_fee_charges.carry_over_centavos
+booking_fee_charges.carry_used_centavos
 booking_fee_charges.charge_id
 booking_fee_charges.computed_fee_centavos
 booking_fee_charges.created_at
@@ -9362,6 +9369,9 @@ booking_changes.changed_at
 booking_changes.event_id
 booking_changes.field
 booking_fee_charges.amount_charged_centavos
+booking_fee_charges.carried_in_centavos
+booking_fee_charges.carry_over_centavos
+booking_fee_charges.carry_used_centavos
 booking_fee_charges.charge_id
 booking_fee_charges.computed_fee_centavos
 booking_fee_charges.created_at

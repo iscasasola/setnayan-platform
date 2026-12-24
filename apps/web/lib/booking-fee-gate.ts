@@ -174,9 +174,9 @@ export function decideFeeGate(charge: OpenChargeResult | null): FeeGateResult {
 /**
  * 🔖 THE SHORTLIST QR IS AN IMPORT QR (owner 2026-11-16, DECISION_LOG 1abf35b — supersedes d7f4b97f "the Shortlist QR
  * stays free but is not an import"). Shop › Promote's "Shortlist" QR (`/vendor-invite/<slug>` →
- * `importVendorToEventShortlist`) is one of the supplier's own QRs, so it follows the first-supplier rule
- * (d4899cd5 / 9fe95ebe): a verified shop that is the first imported supplier on the event books it free; every other
- * supplier on that event pays; an unverified shop always pays (99b6ab50). SQL decides that (`booking_fee_attribution_for`).
+ * `importVendorToEventShortlist`) is one of the supplier's own QRs, so it follows the import rule
+ * (owner 9 Dec 2026, 7): a verified shop that brings the couple books them free, every time; an unverified shop always
+ * pays (99b6ab50). SQL decides that (`booking_fee_attribution_for`).
  */
 export const SHORTLIST_QR_SOURCE = 'vendor_shortlist_qr';
 export const SETNAYAN_SAVE_SOURCES: ReadonlySet<string> = new Set(['host_marketplace_search', 'auto_cascade_from_finalize']);
@@ -202,9 +202,9 @@ export function bookingFeeAttributionFromFacts(f: BookingAttributionFacts): Book
   if (f.threadSources.some((s) => bookingFeeAttribution(s) === 'sourced')) return 'sourced';
   // 🎟 Owner 2026-11-16 (DECISION_LOG d4899cd5 point 4): a row the supplier brought is a Setnayan booking when Setnayan
   // showed the couple the shop FIRST — an earlier save on Setnayan or a Setnayan profile view. Otherwise this per-event
-  // mirror says 'import', meaning only "no Setnayan fact here": whether the import is FREE (the import brought the
-  // client onto Setnayan within 12 months, or this is the first imported supplier on the event) is decided in SQL by
-  // `booking_fee_attribution_for`, which reads across events and other shops.
+  // mirror says 'import', meaning only "no Setnayan fact here": whether the import is FREE (the shop was verified
+  // when it brought them, and Setnayan had not found them for it on an earlier event) is decided in SQL by
+  // `booking_fee_attribution_for` + `booking_fee_import_is_free`, which read across events.
   if (f.rowSource && SUPPLIER_BROUGHT_SOURCES.has(f.rowSource)) {
     if (f.savesBefore.some((s) => s != null && SETNAYAN_SAVE_SOURCES.has(s))) return 'sourced';
     if (f.viewSourcesBefore.some((s) => bookingFeeAttribution(s) === 'sourced')) return 'sourced';

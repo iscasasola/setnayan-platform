@@ -1,20 +1,15 @@
 /**
- * IMPORTED CLIENTS — owner 2026-11-16, specs DECISION_LOG d4899cd5, amended by 9fe95ebe. SUPERSEDES "AN IMPORTED
- * CLIENT BOOKS FREE FOR LIFE".
+ * IMPORTED CLIENTS — who a shop "brought", read from the order of the facts (owner 2026-11-16, d4899cd5 · 9fe95ebe).
  *
- *   (1) the import created the client's account → no booking fee for 12 months from the import, on every booking that
- *       client makes with that supplier;
- *   (2) the client already had an account → free FOR THAT EVENT when this supplier is the FIRST imported supplier on
- *       it, new event or one already on Setnayan (9fe95ebe);
- *   (3) every other supplier on that event pays the normal fee, even when imported too;
- *   (4) an earlier Setnayan contact with the supplier makes it a Setnayan booking.
- *
- * Also the later rulings of the same day: 34909f12 + 99b6ab50 (waivers only for a VERIFIED shop, and only for imports
- * made after verification; an unverified shop always pays) · 993cdb9 (a cancelled first supplier still uses the free
- * slot) · 1abf35b (the Shortlist QR is an import QR; a couple's own Find invite is free only when it created the shop).
+ * ⟲ 9 Dec 2026 (7), built 24 Dec (migration 20271393170031): "a booking a verified shop brings is always free, every
+ * time". The two LIMITS these tests used to hold are gone — 12 months for a new client, and one free import an event —
+ * so their expectations flipped here. What did not change is still held: an earlier Setnayan contact makes it a
+ * Setnayan booking · an unverified shop pays, and so does an import made before verification (34909f12 + 99b6ab50) ·
+ * the Shortlist QR is an import QR and a couple's own Find invite is an import only when it created the shop (1abf35b)
+ * · a booking nobody brought pays.
  *
  * The fix is migrations 20271352882666 + 20271352968519 (`booking_fee_attribution_for` + `booking_fee_import_at` ·
- * `booking_fee_is_first_import` · `booking_fee_import_created_account`). Every fixture sets its own timestamps, so the
+ * `booking_fee_import_created_account`). Every fixture sets its own timestamps, so the
  * order of facts is the test, not the order the statements happen to run in.
  */
 import { test, before, after } from 'node:test';
@@ -88,7 +83,7 @@ async function fee(shop: string, eventId: string): Promise<string> {
   return r.rows[0]!.a;
 }
 
-test('(1) the import brought the client onto Setnayan → free with that supplier on every event for 12 months', async () => {
+test('(1) the import brought the client onto Setnayan → free with that supplier on every event', async () => {
   const shop = await newShop();
   const other = await newShop();
   const couple = await newUser('new-client');
@@ -96,28 +91,27 @@ test('(1) the import brought the client onto Setnayan → free with that supplie
   await row(first, shop, 'vendor_invite', ago(60 - 0.01));
   assert.equal(await fee(shop, first), 'import', 'the event the import brought');
 
-  // A later celebration: the couple finds the same shop on Setnayan this time. Still inside the 12 months.
+  // A later celebration: the couple finds the same shop on Setnayan this time.
   const later = await newEvent(couple, ago(20));
   await row(later, shop, 'host_marketplace_search', ago(19));
-  assert.equal(await fee(shop, later), 'import', 'every booking with THAT supplier is free for a year');
+  assert.equal(await fee(shop, later), 'import', 'every booking with THAT supplier is free');
   // Another shop on that later event is not covered by somebody else's import.
   await row(later, other, 'host_marketplace_search', ago(18));
   assert.equal(await fee(other, later), 'sourced');
 });
 
-test('(1) after 12 months the year is over: a later Setnayan booking with the same supplier pays', async () => {
+test('(1) no end date: 400 days on, a later booking with the same supplier is still free', async () => {
   const shop = await newShop();
   const couple = await newUser('old-client');
   const first = await newEvent(couple, ago(400));
   await row(first, shop, 'vendor_invite', ago(400 - 0.01));
   const later = await newEvent(couple, ago(10));
   await row(later, shop, 'host_marketplace_search', ago(9));
-  assert.equal(await fee(shop, later), 'sourced', 'past the year, a Find save pays the fee');
-  // The original event keeps (2): that supplier was its first import.
+  assert.equal(await fee(shop, later), 'import', 'the 12-month limit is back');
   assert.equal(await fee(shop, first), 'import');
 });
 
-test('(2)+(3) amendment 9fe95ebe — an existing event with two Setnayan-found suppliers + one import: the import is free, the two pay; a second import pays', async () => {
+test('(2)+(3) amendment 9fe95ebe — an existing event with two Setnayan-found suppliers + one import: the import is free, the two pay; a second import is free too', async () => {
   const found1 = await newShop();
   const found2 = await newShop();
   const imported = await newShop();
@@ -130,24 +124,24 @@ test('(2)+(3) amendment 9fe95ebe — an existing event with two Setnayan-found s
   await row(eventId, imported, 'vendor_locked_qr', ago(60));
   await row(eventId, secondImport, 'vendor_invite', ago(50));
 
-  assert.equal(await fee(imported, eventId), 'import', 'the first imported supplier on the event is free');
+  assert.equal(await fee(imported, eventId), 'import', 'the imported supplier is free');
   assert.equal(await fee(found1, eventId), 'sourced');
   assert.equal(await fee(found2, eventId), 'sourced');
-  assert.equal(await fee(secondImport, eventId), 'sourced', 'a second import on the same event pays');
+  assert.equal(await fee(secondImport, eventId), 'import', 'the second verified shop that brings the event is free too (9 Dec)');
 });
 
-test('(2) an existing account: the first import is free for THAT event only — the next event pays unless it is first again', async () => {
+test('(2) an existing account: free on each event the shop brings; an event Setnayan found it for pays, and so does every repeat after', async () => {
   const shop = await newShop();
   const couple = await newUser('existing');
   await newEvent(couple, ago(300));
   const a = await newEvent(couple, ago(100));
   await row(a, shop, 'vendor_invite', ago(99));
   assert.equal(await fee(shop, a), 'import');
-  // Imported first onto another event, it is free there again ("always first, always free").
+  // Brought onto another event, it is free there again.
   const c = await newEvent(couple, ago(50));
   await row(c, shop, 'reuse_accept', ago(49));
   assert.equal(await fee(shop, c), 'import');
-  // Not a new account, so no year: the same supplier found on Setnayan for the next event pays.
+  // The shop did not bring this client onto Setnayan: the same supplier found on Setnayan for the next event pays.
   const b = await newEvent(couple, ago(30));
   await row(b, shop, 'host_marketplace_search', ago(29));
   assert.equal(await fee(shop, b), 'sourced');
@@ -157,7 +151,7 @@ test('(2) an existing account: the first import is free for THAT event only — 
   assert.equal(await fee(shop, d), 'sourced');
 });
 
-test('(4) Setnayan showed the couple the shop before the import → a Setnayan booking, even as the first import', async () => {
+test('(4) Setnayan showed the couple the shop before the import → a Setnayan booking, even though the shop invited them too', async () => {
   const shop = await newShop();
   const couple = await newUser('found-first');
   const eventId = await newEvent(couple, ago(40));
@@ -186,7 +180,7 @@ test('owner answer 3 (16 Nov) — a booking with nothing from Setnayan and nothi
 
 /* ── the later rulings of 16 Nov ── */
 
-test('99b6ab50 — an unverified shop pays on everything; once verified, its next first-import event is free', async () => {
+test('99b6ab50 — an unverified shop pays on everything; once verified, the next event it brings is free', async () => {
   const shop = await newShop('unverified');
   const couple = await newUser('new-client');
   const first = await newEvent(couple, ago(30));
@@ -201,10 +195,10 @@ test('99b6ab50 — an unverified shop pays on everything; once verified, its nex
   assert.equal(await fee(shop, first), 'sourced', 'the import made before verification keeps paying');
   const next = await newEvent(await newUser('existing'), ago(3));
   await row(next, shop, 'vendor_invite', ago(2));
-  assert.equal(await fee(shop, next), 'import', 'the next first-import event after verification is free');
+  assert.equal(await fee(shop, next), 'import', 'the next event it brings after verification is free');
 });
 
-test('993cdb9 (2) — the first imported supplier cancels: the slot is used up, the next import on that event pays', async () => {
+test('⟲ 993cdb9 (2) — a supplier that brought the event cancels: the next one that brings it is free on its own account', async () => {
   const first = await newShop();
   const next = await newShop();
   const couple = await newUser('existing');
@@ -212,13 +206,13 @@ test('993cdb9 (2) — the first imported supplier cancels: the slot is used up, 
   const eventId = await newEvent(couple, ago(40));
   await row(eventId, first, 'vendor_invite', ago(39));
   assert.equal(await fee(first, eventId), 'import');
-  // Removing a supplier deletes its row (vendors/actions.ts) — the slot must outlive it.
+  // Removing a supplier deletes its row (vendors/actions.ts); there is no one free slot left to use up.
   await db.query(`DELETE FROM public.event_vendors WHERE event_id = $1 AND marketplace_vendor_id = $2`, [eventId, first]);
   await row(eventId, next, 'vendor_locked_qr', ago(20));
-  assert.equal(await fee(next, eventId), 'sourced', 'no later supplier gets the cancelled one\'s free slot');
+  assert.equal(await fee(next, eventId), 'import');
 });
 
-test('1abf35b (1) — the Shortlist QR is an import QR: the first shop through it is free, a second pays', async () => {
+test('1abf35b (1) — the Shortlist QR is an import QR: every verified shop through it is free', async () => {
   const a = await newShop();
   const b = await newShop();
   const couple = await newUser('existing');
@@ -227,7 +221,7 @@ test('1abf35b (1) — the Shortlist QR is an import QR: the first shop through i
   await row(eventId, a, 'vendor_shortlist_qr', ago(39));
   await row(eventId, b, 'vendor_shortlist_qr', ago(38));
   assert.equal(await fee(a, eventId), 'import');
-  assert.equal(await fee(b, eventId), 'sourced');
+  assert.equal(await fee(b, eventId), 'import');
 });
 
 async function coupleInvite(eventId: string, shop: string, sentAt: string): Promise<void> {
@@ -274,7 +268,7 @@ async function userMadeAt(at: string): Promise<string> {
   return id;
 }
 
-test('Q1 — a Locked QR issued BEFORE the client had an account: the import made the account → the free year', async () => {
+test('Q1 — a Locked QR issued BEFORE the client had an account: the import made the account → free with that shop from then on', async () => {
   const shop = await newShop();
   const couple = await userMadeAt(ago(59));
   const first = await newEvent(couple, ago(59));
@@ -282,24 +276,24 @@ test('Q1 — a Locked QR issued BEFORE the client had an account: the import mad
   await row(first, shop, 'vendor_locked_qr', ago(58));
   const later = await newEvent(couple, ago(20));
   await row(later, shop, 'host_marketplace_search', ago(19));
-  assert.equal(await fee(shop, later), 'import', 'free with that supplier for a year');
+  assert.equal(await fee(shop, later), 'import', 'free with that supplier on a later event');
 });
 
-test('Q1 — a Locked QR issued AFTER the client already had an account: an existing client, no free year', async () => {
+test('Q1 — a Locked QR issued AFTER the client already had an account: an existing client: only what the shop brings is free', async () => {
   const shop = await newShop();
   const couple = await userMadeAt(ago(400)); // on Setnayan long before, never made an event
   const first = await newEvent(couple, ago(59));
   await lockedQrToken(shop, first, ago(60));
   await row(first, shop, 'vendor_locked_qr', ago(58));
-  assert.equal(await fee(shop, first), 'import', 'still the first imported supplier on that event');
+  assert.equal(await fee(shop, first), 'import', 'the shop brought this event');
   const later = await newEvent(couple, ago(20));
   await row(later, shop, 'host_marketplace_search', ago(19));
-  assert.equal(await fee(shop, later), 'sourced', 'no year: the account was older than the invite');
+  assert.equal(await fee(shop, later), 'sourced', 'the account was older than the invite, and nobody brought this event');
 });
 
-test('34909f1 / 1abf35b (1) — a chat through the shop\'s OWN LINK is an import: it takes the event\'s free slot, a later import pays', async () => {
-  // Opus money review (2026-11-18): the own-link door had no test. `chat_threads_take_import_slot` must give the slot to
-  // the own-link shop, and a supplier-brought row that lands later on the same event must find the slot taken.
+test('34909f1 / 1abf35b (1) — a chat through the shop\'s OWN LINK is an import and books free; so does a later shop that brings the event', async () => {
+  // Opus money review (2026-11-18): the own-link door had no test. The slot is still recorded (history); it no longer
+  // decides who pays.
   const own = await newShop();
   const later = await newShop();
   const couple = await newUser('existing');
@@ -315,7 +309,7 @@ test('34909f1 / 1abf35b (1) — a chat through the shop\'s OWN LINK is an import
     [eventId],
   );
   assert.equal(slot.rows[0]?.vendor_profile_id, own, 'the own-link chat took the slot');
-  assert.equal(await fee(own, eventId), 'import', 'the own-link shop is the event\'s free first import');
+  assert.equal(await fee(own, eventId), 'import', 'the own-link shop brought the couple');
   await row(eventId, later, 'vendor_invite', ago(20));
-  assert.equal(await fee(later, eventId), 'sourced', 'a later import on the same event pays');
+  assert.equal(await fee(later, eventId), 'import', 'a later verified shop that brings the event is free too');
 });

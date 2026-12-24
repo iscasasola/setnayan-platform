@@ -11,6 +11,7 @@ import { InsightsParamPick } from '@/app/admin/app-performance/_components/insig
 import { requireAdmin } from '@/lib/admin/require-admin';
 import { formatCount } from '@/lib/format-number';
 import { manilaMonthLabel, manilaMonthRange, manilaMonthsSince } from '@/lib/receipt-months';
+import { manilaDayLabel } from '@/lib/admin/manila-stamp';
 export const metadata = { title: 'Receipts · Admin' };
 
 /** One number, read by the query AND disclosed by the table. Never two hand-typed copies. */
@@ -159,7 +160,7 @@ export default async function AdminReceiptsPage({ searchParams }: Props) {
             header: 'Issued',
             mono: true,
             hideBelow: 'md',
-            cell: (r) => r.issued_at.slice(0, 10),
+            cell: (r) => manilaDayLabel(r.issued_at),
           },
           {
             header: 'Customer',

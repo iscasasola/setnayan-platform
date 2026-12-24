@@ -29,9 +29,24 @@ test('where the action went says whether the words may be cleared', () => {
 test('the forms an admin writes in are kept forms', () => {
   assert.match(read('app/admin/help/_components/help-messenger.tsx'), /<KeptForm action=\{action\}[^>]*data-help-composer/);
   assert.match(read('app/admin/account-deletions/page.tsx'), /<KeptForm action=\{rejectRequest\}/);
+  for (const [file, acts] of [
+    ['app/admin/verify/page.tsx', ['rejectApplication', 'demoteVendor']],
+    ['app/admin/reviews/page.tsx', ['rejectAppeal', 'escalateAppeal', 'dismissReviewFlag']],
+    ['app/admin/payments/_components/desk.tsx', ['requestPaymentResubmit']],
+  ] as const) {
+    for (const a of acts) {
+      assert.match(read(file), new RegExp(`<KeptForm\\s+action=\\{${a}\\}`), a);
+      assert.doesNotMatch(read(file), new RegExp(`<form\\s+action=\\{${a}\\}`), a);
+    }
+  }
 });
 
 test('taking a founder seat away asks first', () => {
   assert.match(read('app/admin/founder-seats/page.tsx'), /<ConfirmForm\s+action=\{revokeFounderSeat\}/);
   assert.doesNotMatch(read('app/admin/founder-seats/page.tsx'), /<form action=\{revokeFounderSeat\}/);
+});
+
+test('a dropped connection is not called a crash', () => {
+  const page = read('app/admin/error.tsx');
+  assert.ok(page.indexOf('if (isInterruptedRequestError(error))') > 0 && page.indexOf('if (isInterruptedRequestError(error))') < page.indexOf('This surface crashed'));
 });

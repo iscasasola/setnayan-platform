@@ -72,6 +72,8 @@ import { randomUUID } from 'node:crypto';
 import { computeVatFromBase } from '@/lib/receipts';
 import { formatCount } from '@/lib/format-number';
 import type { RemedyDesk, RemedyDeskRow } from '@/lib/admin/service-remedies.server';
+import { manilaDayLabel } from '@/lib/admin/manila-stamp';
+import { KeptForm } from '@/app/admin/_components/kept-form';
 
 /** 💳 A payment Maya's API confirmed (owner 2026-11-21) — the Maya id is its reference. */
 const MAYA_TAG = 'Paid via Maya';
@@ -1018,7 +1020,7 @@ export function OpenedPayment({
       {p.status === 'resubmit_requested' && p.admin_resubmit_notice ? (
         <TemplateSection label="Resubmit notice sent to couple" data="payment-resubmit-notice">
           <p className="whitespace-pre-wrap text-[14px] text-ink">{p.admin_resubmit_notice}</p>
-          {p.reviewed_at ? <p className={TEMPLATE_SUBLINE}>Requested {p.reviewed_at.slice(0, 10)}</p> : null}
+          {p.reviewed_at ? <p className={TEMPLATE_SUBLINE}>Requested {manilaDayLabel(p.reviewed_at)}</p> : null}
         </TemplateSection>
       ) : null}
 
@@ -1026,7 +1028,7 @@ export function OpenedPayment({
         <TemplateSection label="Note" data="payment-note">
           <p className="text-[14px] text-ink">
             {p.admin_notes}
-            {p.reviewed_at ? <span className={TEMPLATE_SUBLINE}> · reviewed {p.reviewed_at.slice(0, 10)}</span> : null}
+            {p.reviewed_at ? <span className={TEMPLATE_SUBLINE}> · reviewed {manilaDayLabel(p.reviewed_at)}</span> : null}
           </p>
         </TemplateSection>
       ) : null}
@@ -1193,7 +1195,7 @@ export function PendingDecision({
         and emailed verbatim to the couple.
       */}
       <Fold title="Ask to resubmit" line="Nothing is rejected · no access is lost" data="payment-resubmit">
-        <form action={requestPaymentResubmit} className="space-y-2">
+        <KeptForm action={requestPaymentResubmit} className="space-y-2">
           <input type="hidden" name="payment_id" value={p.payment_id} />
           <textarea
             name="admin_resubmit_notice"
@@ -1208,7 +1210,7 @@ export function PendingDecision({
           <SubmitButton className="ab ab-info ab-main w-full" pendingLabel="Requesting resubmit…">
             Request resubmit
           </SubmitButton>
-        </form>
+        </KeptForm>
       </Fold>
       <Fold title="Reject" line="Cancels the linked order" data="payment-reject" danger>
         <ConfirmForm
@@ -1298,7 +1300,7 @@ export function ServiceRemedyForms({
                 ? `Converted to ${formatCount(d.credits ?? 0)} Papic credits`
                 : `Moved from ${d.fromEventName ? `“${d.fromEventName}”` : 'an earlier event'} to ${d.toEventName ? `“${d.toEventName}”` : 'their next event'}`}
               <span className={`ml-1 ${TEMPLATE_SUBLINE}`}>
-                · {d.createdAt.slice(0, 10)}
+                · {manilaDayLabel(d.createdAt)}
               </span>
               <span className={`block ${TEMPLATE_SUBLINE}`}>{d.reason}</span>
             </li>

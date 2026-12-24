@@ -119,6 +119,7 @@ import {
   type QrVerdict,
 } from '@/lib/verification-paper-read';
 import { manilaStampLabel } from '@/lib/admin/manila-stamp';
+import { KeptForm } from '@/app/admin/_components/kept-form';
 export const metadata = { title: 'Verification queue · Admin' };
 
 /**
@@ -2053,7 +2054,7 @@ function ActionRow({
           <summary className="inline-flex h-9 cursor-pointer items-center rounded-md border border-terracotta/30 bg-terracotta/5 px-3 text-xs text-terracotta-700">
             Reject…
           </summary>
-          <form
+          <KeptForm
             action={rejectApplication}
             className="mt-2 w-full space-y-2 sm:absolute sm:right-0 sm:z-10 sm:w-72 rounded-md border border-ink/15 bg-cream p-3 shadow-lg"
           >
@@ -2093,7 +2094,7 @@ function ActionRow({
             >
               Confirm reject
             </SubmitButton>
-          </form>
+          </KeptForm>
         </details>
       ) : null}
 
@@ -2102,7 +2103,7 @@ function ActionRow({
           <summary className="inline-flex h-9 cursor-pointer items-center rounded-md border border-warn-300 bg-warn-50 px-3 text-xs text-warn-900">
             Demote…
           </summary>
-          <form
+          <KeptForm
             action={demoteVendor}
             className="mt-2 w-full space-y-2 sm:absolute sm:right-0 sm:z-10 sm:w-72 rounded-md border border-ink/15 bg-cream p-3 shadow-lg"
           >
@@ -2136,7 +2137,7 @@ function ActionRow({
             >
               Confirm demote
             </SubmitButton>
-          </form>
+          </KeptForm>
         </details>
       ) : null}
     </div>

@@ -54,6 +54,7 @@ import { PageMasthead } from '@/app/_components/page-masthead';
 import { COMP_GRANT_CO_REVIEW_PESOS } from '@/lib/rule-constants';
 import { formatCount } from '@/lib/format-number';
 import { holdDateWords } from '@/lib/account-suspension';
+import { manilaDayLabel } from '@/lib/admin/manila-stamp';
 
 /**
  * The ceiling on BOTH reads this surface makes — the account list and the
@@ -840,7 +841,7 @@ function BlacklistTable({
           hideBelow: 'md',
           mono: true,
           cell: (b) => (
-            <span className="text-ink/70">{b.blacklisted_at.slice(0, 10)}</span>
+            <span className="text-ink/70">{manilaDayLabel(b.blacklisted_at)}</span>
           ),
         },
         {
@@ -1126,10 +1127,10 @@ function GrantCard({ grant, revoked }: { grant: CompGrantRow; revoked: boolean }
             </p>
           ) : null}
           <p className="text-[11px] text-ink/45">
-            Issued {grant.created_at.slice(0, 10)}
-            {grant.expiry ? ` · expires ${grant.expiry.slice(0, 10)}` : ' · no expiry'}
+            Issued {manilaDayLabel(grant.created_at)}
+            {grant.expiry ? ` · expires ${manilaDayLabel(grant.expiry)}` : ' · no expiry'}
             {revoked && grant.revoked_at
-              ? ` · revoked ${grant.revoked_at.slice(0, 10)}`
+              ? ` · revoked ${manilaDayLabel(grant.revoked_at)}`
               : null}
           </p>
         </div>

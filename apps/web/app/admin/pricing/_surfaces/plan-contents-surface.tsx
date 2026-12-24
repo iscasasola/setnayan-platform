@@ -27,6 +27,7 @@ import {
   type PlanContentRow,
 } from '@/lib/vendor-plan-contents';
 import { requestPlanContentsChange } from '@/app/admin/pricing/plan-contents-actions';
+import { manilaDayLabel } from '@/lib/admin/manila-stamp';
 
 /**
  * CATALOGUE › PLAN CONTENTS — what each supplier and event plan includes.
@@ -275,7 +276,7 @@ async function SupplierPlan({ plan, admin }: { plan: VendorTier; admin: ReturnTy
                 <span className="text-ink">
                   {labelOf.get(h.key) ?? h.key}: {planValueWords(h.old_value)} → {planValueWords(h.new_value)}
                 </span>
-                <span className="text-xs text-ink/55">{h.changed_at.slice(0, 10)}</span>
+                <span className="text-xs text-ink/55">{manilaDayLabel(h.changed_at)}</span>
               </li>
             ))}
           </TemplateRows>

@@ -20,6 +20,7 @@ import {
 
 import { requireAdmin } from '@/lib/admin/require-admin';
 import { KeptForm } from '@/app/admin/_components/kept-form';
+import { manilaDayLabel } from '@/lib/admin/manila-stamp';
 export const metadata = { title: 'Account deletions · Admin' };
 
 /**
@@ -337,7 +338,7 @@ export default async function AdminAccountDeletionsPage({ searchParams }: Props)
               mono: true,
               cell: (req) => (
                 <span className="whitespace-nowrap text-ink/70">
-                  {req.reviewed_at ? req.reviewed_at.slice(0, 10) : '—'}
+                  {req.reviewed_at ? manilaDayLabel(req.reviewed_at) : '—'}
                 </span>
               ),
             },

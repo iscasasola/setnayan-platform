@@ -7,6 +7,7 @@ import { displayUrlForPrivateStoredAsset } from '@/lib/uploads';
 import { budgetPaymentProofPolicy } from '@/lib/r2-client-ref';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { settlePaymentDispute } from '../actions';
+import { KeptForm } from '@/app/admin/_components/kept-form';
 
 /**
  * "This payment never reached me" — for an INSTALLMENT. H4.
@@ -148,7 +149,7 @@ export async function PaymentDisputesSection() {
                   <p className="mt-2 text-xs text-ink/50">The supplier gave no reason.</p>
                 )}
 
-                <form action={settlePaymentDispute} className="mt-3 flex flex-col gap-2">
+                <KeptForm action={settlePaymentDispute} className="mt-3 flex flex-col gap-2">
                   <input type="hidden" name="payment_id" value={r.payment_id} />
                   <label className="sr-only" htmlFor={`pay-note-${r.payment_id}`}>
                     What Setnayan confirmed
@@ -178,7 +179,7 @@ export async function PaymentDisputesSection() {
                       It did not arrive
                     </SubmitButton>
                   </div>
-                </form>
+                </KeptForm>
               </li>
             );
           })}

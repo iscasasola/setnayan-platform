@@ -399,6 +399,9 @@ export default async function ProposalDetailPage({ params, searchParams }: Props
     if (cancelled) lockTarget = null;
   }
 
+  const cancelledLine = isVendorSide
+    ? 'This price no longer stands. If the couple asks again, send a new quote.'
+    : `This price no longer stands. Ask ${businessName} for a new quote.`;
   const paperStatus = proposalPaperStatus(proposal.status, cancelled);
 
   /*
@@ -803,11 +806,7 @@ export default async function ProposalDetailPage({ params, searchParams }: Props
       ) : cancelled ? (
         <section className="rounded-xl bg-frame p-4 shadow-sn-frame print:hidden">
           <p className="text-sm font-semibold">This booking was cancelled.</p>
-          <p className="mt-1 text-sm text-ink/80">
-            {isVendorSide
-              ? 'This price no longer stands. If the couple asks again, send a new quote.'
-              : `This price no longer stands. Ask ${businessName} for a new quote.`}
-          </p>
+          <p className="mt-1 text-sm text-ink/80">{cancelledLine}</p>
           {askAgain && proposal.event_id ? (
             <ContactShortlistVendorButton
               eventId={proposal.event_id}

@@ -142,7 +142,7 @@ test('6 · ONE list, mounted on the customer page and in the chat; Guests read o
   // 🖥 The chat draws the SAME list: above the chat on a phone, in the right column from 701 (DESKTOP SPLIT VIEW, 21 Nov).
   const chat = code('app/vendor-dashboard/clients/[eventId]/_pages/chat.tsx');
   assert.match(chat, /const rows = ctx\.theirEventRows && ctx\.theirEventRows\.length > 0 \? ctx\.theirEventRows : null;/);
-  assert.match(chat, /<TheirEventList eventId=\{ctx\.eventId\} rows=\{rows\} \/>/);
+  assert.match(chat, /<TheirEventList eventId=\{ctx\.eventId\} rows=\{rows\} heading=\{false\} \/>/);
   assert.match(chat, /<TheirEventColumn\b[\s\S]*?rows=\{rows\}/, 'the right column draws another list');
   const part = code('app/vendor-dashboard/clients/[eventId]/their-event/[part]/page.tsx');
   assert.match(part, /if \(brief\.stage !== 'booked'\) redirect\(clientHref\);/);

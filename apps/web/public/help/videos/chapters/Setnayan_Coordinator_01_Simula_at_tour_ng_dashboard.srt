@@ -1,0 +1,56 @@
+1
+00:00:02,700 --> 00:00:09,756
+Hi po, coordinators! Coordinator guide, part one: Simula at tour ng dashboard.
+
+2
+00:00:11,456 --> 00:00:15,227
+Ang coordinator ay may sariling shop sa Setnayan.
+
+3
+00:00:15,227 --> 00:00:21,462
+Sa pag-register, piliin ang Wedding Coordination bilang serbisyo, tapos Continue.
+
+4
+00:00:21,462 --> 00:00:24,848
+Gumawa ng account at i-tap ang Open my shop.
+
+5
+00:00:26,548 --> 00:00:28,635
+Pag-login, nasa Today kayo.
+
+6
+00:00:28,635 --> 00:00:34,276
+Unahin ang Finish your details, para mabuksan ang lahat ng pages ng shop.
+
+7
+00:00:35,976 --> 00:00:39,428
+Limang tabs sa ibaba. Today, mga gagawin.
+
+8
+00:00:39,428 --> 00:00:45,827
+Clients, mga couple at events, dito rin ang events na kino-coordinate ninyo.
+
+9
+00:00:45,827 --> 00:00:51,384
+Service cards, Shop, at Portfolio, para sa sarili ninyong negosyo.
+
+10
+00:00:53,084 --> 00:00:56,977
+Sa Shop ang page ninyo, ang Toolkit, at Settings.
+
+11
+00:00:56,977 --> 00:01:01,028
+Sa profile picture sa taas ang account at sign out.
+
+12
+00:01:02,728 --> 00:01:07,861
+Kapag lumabas ang Finish your basic setup first, i-tap ang Back to setup.
+
+13
+00:01:07,861 --> 00:01:12,712
+Bukas pa rin ang Clients at ang event ng couple kahit hindi pa tapos.
+
+14
+00:01:14,412 --> 00:01:18,372
+Sa susunod na video: Buksan ang event ng client.
+

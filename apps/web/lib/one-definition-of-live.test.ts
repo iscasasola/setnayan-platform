@@ -101,12 +101,6 @@ const ALLOWED_FILTERS: ReadonlyMap<string, string> = new Map([
     'app/admin/hub-music/actions.ts',
     'The writer for that other table.',
   ],
-  [
-    'app/admin/integrity-watch/actions.ts',
-    'Writes is_published = false as one belt-and-braces half of taking a shop ' +
-      'down. Harmless while the column is inert, and removing a takedown lever ' +
-      'is not this guard\'s call — it must never be the thing a shop is READ by.',
-  ],
 ]);
 
 // ── THE DETECTOR ───────────────────────────────────────────────────────────

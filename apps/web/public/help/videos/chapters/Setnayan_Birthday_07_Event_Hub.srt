@@ -1,0 +1,36 @@
+1
+00:00:02,700 --> 00:00:06,300
+Birthday guide, part seven: Event Hub.
+
+2
+00:00:08,000 --> 00:00:15,961
+Ang Hub ay ang Event Hub Maker, kung saan ninyo inaayos ang page na bubuksan ng guests mula sa link o QR.
+
+3
+00:00:15,961 --> 00:00:23,240
+I-tap ang Pages. May mata sa tabi ng bawat page: doon ninyo pipiliin kung ano ang makikita nila.
+
+4
+00:00:24,940 --> 00:00:35,491
+Sa What guests see, i-check kung ano ang makikita nila sa bawat yugto, gaya ng Invitation at The Day: ang program ng araw, ang Map, at ang Dress code.
+
+5
+00:00:35,491 --> 00:00:38,445
+I-tap ang Keep, tapos Done sa taas ng Hub.
+
+6
+00:00:38,445 --> 00:00:43,228
+Makikita lang ng guests ang pagbabago kapag pinindot ninyo ang Done.
+
+7
+00:00:44,928 --> 00:00:53,784
+Bago i-share ang link, i-tap ang mata sa taas ng Hub, tapos Preview as a guest, para makita ang page gaya ng makikita nila.
+
+8
+00:00:53,784 --> 00:00:58,320
+Ang Open the live page naman, ang nakikita na ng guests ngayon.
+
+9
+00:01:00,020 --> 00:01:04,268
+Sa susunod na video: Sa araw ng party at Memories.
+

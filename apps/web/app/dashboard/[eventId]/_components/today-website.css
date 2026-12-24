@@ -731,7 +731,7 @@ html:not(.dark) [data-home-first-screen] [data-home-cover='image'] :is(.hc-glanc
 }
 @media (min-width: 1024px) {
   [data-home-first-screen] .hc-glance {
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); /* 3 : 2 cut "Preparations · 8:0…" and "Free Ev…" at 1440 */
   }
   [data-home-first-screen] .hc-glance:has(.hc-glance-r1[data-cols='2']) {
     grid-template-columns: minmax(0, 2fr) minmax(0, 2fr);
@@ -819,4 +819,10 @@ html.dark [data-home-first-screen] .hc-pin-chip {
 /* 🌙 Dark: the plain band (no Event Hub ground) keeps the one top-block glow (house standard K2) — the page stays flat. */
 html.dark [data-home-first-screen] .hc-ecard-plain {
   background: var(--color-band-glow, none), rgb(var(--sn-page-bg));
+}
+
+/* 📱 At 360 px the date and the plan's name fit whole ("FEBRUARY 22, 2…" · "Free Eve…", couple walk 24 Dec 2026). */
+@media (max-width: 379.98px) {
+  [data-home-first-screen] .hc-ecard-kick { letter-spacing: 0.06em; }
+  [data-home-first-screen] .hc-glance-r2 { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
 }

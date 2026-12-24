@@ -33,6 +33,7 @@ import {
   TemplateSection,
 } from '@/app/_components/template-rows';
 import { actionButtonClass } from '@/components/action-button-class';
+import { AreaFence } from '@/app/admin/_components/area-fence';
 export const metadata = { title: 'Fraud queue · Admin' };
 export const dynamic = 'force-dynamic';
 
@@ -355,42 +356,48 @@ export default async function AdminFraudQueuePage({
                 ) : (
                   <div className="flex flex-wrap items-center gap-2 pb-3">
                     {/* Dismiss (false positive) */}
-                    <form action={dismissVendorSignals} className="flex items-center gap-2">
-                      <input type="hidden" name="vendor_profile_id" value={s.vendor_profile_id} />
-                      <input
-                        type="text"
-                        name="reason"
-                        placeholder="reason (optional)"
-                        className="input-field h-11 w-40 py-1 text-[13px]"
-                      />
-                      <SubmitButton
-                        pendingLabel="Dismissing…"
-                        className={actionButtonClass('ok')}
-                      >
-                        <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                        Dismiss (false positive)
-                      </SubmitButton>
-                    </form>
+                    <AreaFence area="fraud" level="basic">
+                      <form action={dismissVendorSignals} className="flex items-center gap-2">
+                        <input type="hidden" name="vendor_profile_id" value={s.vendor_profile_id} />
+                        <input
+                          type="text"
+                          name="reason"
+                          placeholder="reason (optional)"
+                          className="input-field h-11 w-40 py-1 text-[13px]"
+                        />
+                        <SubmitButton
+                          pendingLabel="Dismissing…"
+                          className={actionButtonClass('ok')}
+                        >
+                          <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                          Dismiss (false positive)
+                        </SubmitButton>
+                      </form>
+                    </AreaFence>
 
                     {/* Un-suspend (only when currently suspended) */}
                     {state === 'suspended' ? (
-                      <form action={unsuspendVendor}>
-                        <input type="hidden" name="vendor_profile_id" value={s.vendor_profile_id} />
-                        <SubmitButton
-                          pendingLabel="Un-suspending…"
-                          className={actionButtonClass('neutral')}
-                        >
-                          <Snowflake className="h-3.5 w-3.5" aria-hidden="true" />
-                          Un-suspend (keep watching)
-                        </SubmitButton>
-                      </form>
+                      <AreaFence area="fraud" level="escalated">
+                        <form action={unsuspendVendor}>
+                          <input type="hidden" name="vendor_profile_id" value={s.vendor_profile_id} />
+                          <SubmitButton
+                            pendingLabel="Un-suspending…"
+                            className={actionButtonClass('neutral')}
+                          >
+                            <Snowflake className="h-3.5 w-3.5" aria-hidden="true" />
+                            Un-suspend (keep watching)
+                          </SubmitButton>
+                        </form>
+                      </AreaFence>
                     ) : null}
 
                     {/* Wipe + ban (two-admin gate, typed confirmation) */}
-                    <WipeBanDialog
-                      vendorProfileId={s.vendor_profile_id}
-                      businessName={meta?.name && meta.name !== '(unnamed supplier)' ? meta.name : ''}
-                    />
+                    <AreaFence area="fraud" level="escalated">
+                      <WipeBanDialog
+                        vendorProfileId={s.vendor_profile_id}
+                        businessName={meta?.name && meta.name !== '(unnamed supplier)' ? meta.name : ''}
+                      />
+                    </AreaFence>
                   </div>
                 )}
               </li>

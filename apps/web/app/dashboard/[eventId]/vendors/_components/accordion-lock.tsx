@@ -43,6 +43,7 @@ import { isExploreReplanEnabled } from '@/lib/explore-replan-flag';
 import { markCategoryComplete } from '../category-decision-actions';
 import { formatCount } from '@/lib/format-number';
 import { BOOKINGS_CLOSED_COUPLE_MESSAGE } from '@/lib/bookings-open';
+import { thrownWords } from '@/lib/thrown-words';
 
 /** 📵 What a press says when its request never answered. */
 const UNHEARD = 'We couldn’t reach Setnayan — nothing changed. Check your connection and try again.';
@@ -303,7 +304,7 @@ export function AccordionLockButton({
         setState({
           kind: 'error',
           message:
-            err instanceof Error ? err.message : 'Something went wrong. Try again.',
+            thrownWords(err, 'Something went wrong. Try again.'),
         });
         return;
       }
@@ -508,7 +509,7 @@ export function AccordionLockButton({
           {state.byThePiece
             ? piecesAskSentLine(state.vendorName)
             : <>Booking requested — waiting for {state.vendorName} to agree.</>}
-          <WithdrawAskButton vendorId={vendorId} vendorName={state.vendorName} label="Undo" className="ml-1 underline" />
+          <WithdrawAskButton vendorId={vendorId} vendorName={state.vendorName} label="Undo" className="ml-1 inline-flex items-center gap-1 align-middle underline" />
         </p>
       </div>
     );

@@ -123,14 +123,14 @@ export default async function CoupleDisputesPage({ params, searchParams }: Props
           id="existing-flags"
           className="sn-eye"
         >
-          {flagsRefused ? 'Existing flags' : `Existing flags (${flags.length})`}
+          {flagsRefused ? 'Your disputes' : `Your disputes (${flags.length})`}
         </h2>
         {flagsRefused ? (
           <ReadRefusedNotice what="your disputes" />
         ) : flags.length === 0 ? (
           <div className="sn-row border-dashed p-8 text-center text-sm text-ink/70">
-            No disputes on record. Open one above when something goes
-            sideways.
+            No disputes on record. Open one above if something goes
+            wrong with a supplier.
           </div>
         ) : (
           <ul className="space-y-3">

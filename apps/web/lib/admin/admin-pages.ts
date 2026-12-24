@@ -188,7 +188,7 @@ export const ADMIN_MERGED_PAGES: readonly AdminMergedPage[] = [
     label: 'Prices',
     picker: 'What',
     href: '/admin/pricing',
-    line: 'Every price in one place (already merged on the site; two old addresses forward).',
+    line: 'Every price in one place.',
     views: [
       v('prices', 'Prices', '/admin/pricing', { match: ['/admin/pricing', '/admin/pricing?tab=pricing', '/admin/addons'] }),
       v('ai-prices', 'AI prices', '/admin/pricing?tab=setnayan-ai'),

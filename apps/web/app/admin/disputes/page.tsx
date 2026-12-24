@@ -697,7 +697,7 @@ function DisputesTable({
           cell: (r) =>
             r.status === 'open' ? (
               <details className="min-w-[12rem]">
-                <summary className="cursor-pointer select-none text-xs font-medium text-mulberry">
+                <summary className="flex min-h-11 cursor-pointer select-none items-center text-sm font-medium text-mulberry sm:min-h-0 sm:text-xs">
                   Resolve
                 </summary>
                 <ConfirmForm

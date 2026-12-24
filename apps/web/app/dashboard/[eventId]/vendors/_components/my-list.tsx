@@ -48,6 +48,7 @@ import { removeBuildPick, setBuildPick } from '../build-pick-actions';
 import { contactShortlistVendor } from '../_actions/contact-shortlist-vendor';
 import { loadSelfAddedSupplier, type SelfAddedSupplierPrefill } from '../actions';
 import { NewManualVendorModal } from '@/app/dashboard/[eventId]/_components/new-manual-vendor-modal';
+import { shopInitials } from '@/lib/shop-initials';
 
 /** The drawing's colour by job: orange = pay now · green = a quote is in · amber = waiting · grey = not asked. */
 const TONE_CLASS: Record<(typeof LIST_STATE_TONE)[keyof typeof LIST_STATE_TONE], string> = {
@@ -149,7 +150,9 @@ export function MyList({
                       // eslint-disable-next-line @next/next/no-img-element -- a stored display URL, the bench's own thumbnails
                       <img src={r.photoUrl} alt="" className="h-11 w-11 shrink-0 rounded-[var(--m-r-8)] object-cover" />
                     ) : (
-                      <span className="h-11 w-11 shrink-0 rounded-[var(--m-r-8)] bg-ink/[0.06]" aria-hidden />
+                      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[var(--m-r-8)] bg-ink/[0.06] text-sn-sm font-semibold text-ink/60" aria-hidden>
+                        {shopInitials(r.name)}
+                      </span>
                     )}
                     <span className="min-w-0">
                       <span className="flex min-w-0 items-center gap-1.5">

@@ -1,0 +1,56 @@
+1
+00:00:02,700 --> 00:00:06,708
+Corporate event guide, part four: Mga dadalo.
+
+2
+00:00:08,408 --> 00:00:11,323
+Ngayon, ang listahan ng mga dadalo.
+
+3
+00:00:11,323 --> 00:00:17,568
+Sa Guests tab, i-tap ang search sa ibaba, i-type ang pangalan, tapos Enter.
+
+4
+00:00:17,568 --> 00:00:23,397
+Para igrupo ayon sa department, lagyan ng hashtag, gaya ng hashtag HR.
+
+5
+00:00:23,397 --> 00:00:26,312
+At i-type ang VIP para sa mga boss.
+
+6
+00:00:28,012 --> 00:00:33,764
+Mahaba ang listahan? Sa search box, i-tap ang Guest, tapos Import a file.
+
+7
+00:00:33,764 --> 00:00:41,407
+I-download ang blank file, ilagay ang mga pangalan sa Excel o Google Sheets, tapos i-upload ulit.
+
+8
+00:00:41,407 --> 00:00:45,820
+Makikita muna ninyo ang bawat pagbabago bago ito i-save.
+
+9
+00:00:47,520 --> 00:00:54,233
+Sa itaas ng Guests, makikita kung ilan ang coming, ilan ang to invite, at ilan ang no reply.
+
+10
+00:00:54,233 --> 00:01:01,968
+I-tap ang Send invites para ipadala ang invitation, at ang Nudge para paalalahanan ang hindi pa sumasagot.
+
+11
+00:01:03,668 --> 00:01:06,756
+Sa gear ng Guests, ang How guests get in.
+
+12
+00:01:06,756 --> 00:01:16,849
+Para sa registration link, piliin ang My list plus requests: kahit sino na may link ay pwedeng mag-request, at kayo ang mag-a-approve.
+
+13
+00:01:16,849 --> 00:01:20,012
+Lagyan din ng Reply by, para may deadline.
+
+14
+00:01:21,712 --> 00:01:24,808
+Sa susunod na video: Suppliers.
+

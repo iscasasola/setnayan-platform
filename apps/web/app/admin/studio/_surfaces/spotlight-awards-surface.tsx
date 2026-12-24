@@ -1,3 +1,5 @@
+import { SupplierFieldPick } from '@/app/admin/_components/supplier-field-pick';
+import { fetchVendorPickerOptions, type VendorPickerResult } from '@/app/admin/app-performance/_components/funnel-vendor-picker';
 import { InfoTip } from '@/app/_components/info-tip';
 import { FieldPick } from '@/app/admin/_components/field-pick';
 import { ActionButton } from '@/components/action-button';
@@ -90,6 +92,7 @@ export async function SpotlightAwardsSurface({
   const supabase = await createClient();
   const period = currentPeriodMonth();
   // A8·G-9: `null` = the read failed. The counts say "—" and the list says "Couldn't read", never "no awards".
+  const suppliers = await fetchVendorPickerOptions();
   const read = await readSpotlightAwards(supabase, { periodMonth: period });
   const readFailed = read === null;
   const rows = read ?? [];
@@ -213,7 +216,7 @@ export async function SpotlightAwardsSurface({
           profile ID.
           </InfoTip>
         </div>
-        <ManualAddForm period={period} />
+        <ManualAddForm period={period} suppliers={suppliers} />
       </section>
     </div>
   );
@@ -233,18 +236,13 @@ function Stat({ label, value }: { label: string; value: number | string }) {
  * no client JS needed). Lives inline here because it's a single form; the
  * row-level toggle/remove buttons are the client component.
  */
-function ManualAddForm({ period }: { period: string }) {
+function ManualAddForm({ period, suppliers }: { period: string; suppliers: VendorPickerResult }) {
   return (
     <form action={addAwardManually} className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
       <input type="hidden" name="period_month" value={period} />
       <label className="flex-1 text-sm">
-        <span className="mb-1 block font-medium text-ink/80">Supplier profile ID</span>
-        <input
-          name="vendor_profile_id"
-          required
-          placeholder="00000000-0000-0000-0000-000000000000"
-          className="w-full rounded-lg border border-ink/15 bg-white px-3 py-2 text-xs text-ink outline-none focus:border-terracotta tabular-nums"
-        />
+        <span className="mb-1 block font-medium text-ink/80">Supplier</span>
+        <SupplierFieldPick result={suppliers} />
       </label>
       <label className="text-sm">
         <span className="mb-1 block font-medium text-ink/80">Award</span>

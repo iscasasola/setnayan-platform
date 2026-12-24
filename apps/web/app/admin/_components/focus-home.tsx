@@ -48,7 +48,7 @@ export const FOCUS_ASK_ANSWERS: Record<string, { question: string; queue?: strin
 };
 import { FocusList, FocusRow } from './focus-row';
 import { createClient } from '@/lib/supabase/server';
-import { focusLevel, orderFocusRows, splitFocusPutOffs, type FocusLevel } from '@/lib/admin/focus-urgency';
+import { focusItemDue, focusLevel, orderFocusRows, splitFocusPutOffs, type FocusLevel } from '@/lib/admin/focus-urgency';
 import { FOCUS_PUT_OFF_KEY, PUT_OFF_WORDS, activePutOffs } from '@/lib/today-put-off';
 import { manilaToday } from '@/lib/chat-cards';
 import { FocusReceived } from './focus-received';
@@ -104,7 +104,7 @@ export async function FocusHome({
     const d = digest[base.key] ?? { count: null, oldestAt: null };
     const meta = ADMIN_QUEUE_META[base.key];
     const dueState = computeDueState(d, meta ? meta.slaHours : 48, nowMs);
-    return { ...base, index, count: d.count, oldestAt: d.oldestAt, dueState, watchOnly: meta?.watchOnly === true };
+    return { ...base, index, slaHours: meta ? meta.slaHours : 48, count: d.count, oldestAt: d.oldestAt, dueState, watchOnly: meta?.watchOnly === true };
   })
     .filter((q) => !q.watchOnly)
     .sort((a, b) => compareQueuePriority(a, b) || a.index - b.index);
@@ -130,7 +130,9 @@ export async function FocusHome({
     const items = (peek?.items ?? []).filter((it) => it.card);
     for (const it of items) {
       const key = `${q.key}:${it.id}`;
-      if (key === cardKey) opened = { item: it, late, queueLabel: q.label };
+      const due = focusItemDue(it.card!.at, q.slaHours, q.dueState, nowMs);
+      const itemLate = due === 'overdue';
+      if (key === cardKey) opened = { item: it, late: itemLate, queueLabel: q.label };
       const ago = agoWords(it.card!.at, nowMs);
       rows.push({
         key,
@@ -138,8 +140,8 @@ export async function FocusHome({
         title: it.card!.title,
         sub: [it.card!.chip, ago].filter(Boolean).join(' · '),
         href: `/admin?card=${encodeURIComponent(key)}`,
-        late,
-        level,
+        late: itemLate,
+        level: focusLevel(due),
         pageHref: q.href,
       });
     }

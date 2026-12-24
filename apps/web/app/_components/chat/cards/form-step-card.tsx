@@ -23,6 +23,7 @@ import { ChatCardShell, ChatStepCard, isStepEnter, type ChatCardStep } from '../
 import { loadSentFormForAnswer, loadShopFormsForCard, type FormToAnswer } from './card-calls';
 import { CouldNotLoad, EmptyLine, KindCard, Loading, Problem, ProgressRing, type Read } from './card-bits';
 import { AskChangeDoor } from './ask-change-card';
+import { heard } from '@/lib/heard';
 
 type LibForm = { formId: string; title: string; questions: string[] };
 
@@ -107,7 +108,7 @@ export function FormStepCard({
       action={async (fd) => {
         setSending(true);
         setProblem(null);
-        const r = await formsAction({ status: 'idle' }, fd);
+        const r = await heard(formsAction({ status: 'idle' }, fd));
         setSending(false);
         if (r.status === 'sent') onSent?.();
         else setProblem(r.status === 'error' ? r.message : "Couldn't send that. Try again.");
@@ -218,7 +219,7 @@ function Answering({ form, threadId, returnPath }: { form: FormToAnswer; threadI
     fd.set('return_path', returnPath);
     fd.set(`${HOST_ANSWER_FIELD}${q.id}`, v);
     fd.set(`${HOST_ANSWER_BASE_FIELD}${q.id}`, answers[at] ?? '');
-    const r = await saveSupplierAnswers({ status: 'idle' }, fd);
+    const r = await heard(saveSupplierAnswers({ status: 'idle' }, fd));
     setSaving(false);
     if (r.status !== 'saved') return setProblem(r.status === 'error' ? r.message : "Couldn't save that. Try again.");
     const next = answers.map((a, i) => (i === at ? v : a));

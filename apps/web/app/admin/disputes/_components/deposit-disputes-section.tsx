@@ -16,6 +16,7 @@ import {
   type DepositRefusalHistoryRow,
 } from '@/lib/deposit-refusal-history';
 import { ADMIN_FRAME } from '@/app/admin/_components/admin-frame';
+import { KeptForm } from '@/app/admin/_components/kept-form';
 
 /** How far back "answered by sending it again" reaches. */
 const RESENT_WINDOW_DAYS = 30;
@@ -233,7 +234,7 @@ export async function DepositDisputesSection() {
                 </div>
               ) : null}
 
-              <form action={settleDepositDispute} className="mt-3 flex flex-col gap-2">
+              <KeptForm action={settleDepositDispute} className="mt-3 flex flex-col gap-2">
                 <input type="hidden" name="event_vendor_id" value={r.vendor_id} />
                 <label className="sr-only" htmlFor={`note-${r.vendor_id}`}>
                   What Setnayan confirmed
@@ -262,7 +263,7 @@ export async function DepositDisputesSection() {
                     It did not arrive
                   </SubmitButton>
                 </div>
-              </form>
+              </KeptForm>
             </li>
           ))}
         </ul>

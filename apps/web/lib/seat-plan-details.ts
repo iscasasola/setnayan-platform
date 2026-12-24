@@ -408,7 +408,7 @@ export function starterDraftHint(input: {
   const coming = input.guests.filter((g) => g.rsvp_status !== 'declined' && !g.seated_table_id);
   const draftable = coming.filter((g) => !input.coupleRoles.has(g.role)).length;
   const unseated = coming.length;
-  if (draftable === 0) return { draftable, unseated, hint: 'Add guests first' };
+  if (draftable === 0) return { draftable, unseated, hint: unseated > 0 ? 'Add more guests first. This seats everyone but the hosts.' : 'Add guests first' };
   const plural = draftable === 1 ? 'guest' : 'guests';
   if (draftable === unseated) return { draftable, unseated, hint: `Seat your ${formatCount(draftable)} ${plural} by role` };
   return {

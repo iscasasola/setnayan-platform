@@ -1,5 +1,6 @@
 'use client';
 
+import { shopInitials } from '@/lib/shop-initials';
 import { manilaTodayISO } from '@/lib/event-board';
 import { eventDateMinFor } from '@/lib/event-date-floor';
 import { useEffect, useRef, useState, useTransition } from 'react';
@@ -27,6 +28,7 @@ import type { ConflictField, ConflictService } from '@/lib/personalization-confl
 import { ceremonyChoicesFor } from '@/lib/ceremony-choices';
 
 import { InfoTip } from '@/app/_components/info-tip';
+import { thrownWords } from '@/lib/thrown-words';
 /**
  * GovernedFields — the four governed personalization fields on the
  * Personalization page, with the change-flow conflict warning.
@@ -462,7 +464,7 @@ export function GovernedFields({
       try {
         await deleteVendor(fd);
       } catch (e) {
-        setError(e instanceof Error ? e.message : 'Could not remove that service');
+        setError(thrownWords(e, 'Could not remove that service'));
         return;
       }
       // Re-run the preview so the list reflects the removal.
@@ -507,7 +509,7 @@ export function GovernedFields({
             }
           />
         ))}
-        <InfoTip labelAs="p" label="Your set, because a supplier is booked on it. Contact support to change it" labelNode={<>Your {names.join(' and ')} {names.length === 1 ? 'is' : 'are'} set, because a supplier is booked on it.{' '} <Link href="/help" className="font-medium text-terracotta underline-offset-2 hover:underline"> Contact support </Link>{' '} to change it</>} labelClassName="text-xs text-ink/70" align="start">
+        <InfoTip labelAs="p" label="Your set, because a supplier is booked on it. Contact support to change it" labelNode={<>Your {new Intl.ListFormat('en', { type: 'conjunction' }).format(names)} {names.length === 1 ? 'is' : 'are'} set, because a supplier is booked on it.{' '} <Link href="/help" className="font-medium text-terracotta underline-offset-2 hover:underline"> Contact support </Link>{' '} to change it</>} labelClassName="text-xs text-ink/70" align="start">
           we’ll work it out with your booked suppliers.
         </InfoTip>
       </div>
@@ -936,10 +938,5 @@ function ceremonyVenueDisplay(value: string | null): string | null {
 }
 
 function initials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  const first = parts[0] ?? '';
-  if (!first) return '?';
-  if (parts.length === 1) return first.slice(0, 2).toUpperCase() || '?';
-  const last = parts[parts.length - 1] ?? '';
-  return ((first[0] ?? '') + (last[0] ?? '')).toUpperCase() || '?';
+  return shopInitials(name, 2, '?');
 }

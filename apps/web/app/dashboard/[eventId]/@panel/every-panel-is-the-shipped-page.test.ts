@@ -23,6 +23,7 @@ import {
   EVENT_PANELS,
   EVENT_PANELS_LEFT_AS_THEY_ARE,
   eventPanelForPath,
+  onAddressPanel,
   eventPanelHref,
   readEventPanel,
   type EventPanel,
@@ -155,4 +156,13 @@ test('5 · every page left as it is is named with its reason', () => {
     assert.ok(!(k in EVENT_PANELS), `${k}: both a panel and left as it is`);
     assert.ok(why.length > 40, `${k}: no reason given`);
   }
+});
+
+test('from a page that keeps its own address, a link goes to the page itself — its intercept would swallow the panel', () => {
+  const id = '11111111-1111-4111-8111-111111111111';
+  const at = (rel: string) => onAddressPanel(`/dashboard/${id}/${rel}`, id);
+  for (const rel of ['schedule', 'sponsors', 'story', 'vendors/categories', 'vendors/abc/workspace']) assert.equal(at(rel), true, rel);
+  for (const rel of ['vendors', 'guests', 'budget', 'vendors/abc/review', '']) assert.equal(at(rel), false, rel);
+  const listen = readFileSync(join(__dirname, '../_components/event-panel-listen.ts'), 'utf8');
+  assert.match(listen, /if \(onAddressPanel\(here\.pathname, eventId\)\) return null;/);
 });

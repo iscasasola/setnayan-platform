@@ -174,7 +174,13 @@ export async function readBookedMoney(
       is_deposit_record: boolean | null;
       vendor_confirmed_at: string | null;
     })[];
-    historyRows = pays;
+    // 🚫 The first payment's "Not received" stands on the BOOKING (`deposit_declined_at`), never on its row: the history is
+    // told, or it goes on reading "Awaiting their confirmation" under "Hasn't reached them" (walk, 24 Dec 2026).
+    historyRows = pays.map((p) =>
+      p.is_deposit_record === true && !p.vendor_confirmed_at && booking.deposit_declined_at
+        ? { ...p, payment_refused_at: p.payment_refused_at ?? booking.deposit_declined_at }
+        : p,
+    );
     const c = (v: number | string | null) => {
       const n = Number(v);
       return Number.isFinite(n) ? Math.round(n * 100) : 0;
@@ -183,7 +189,8 @@ export async function readBookedMoney(
     firstPaymentRowId = first.find((p) => !p.vendor_confirmed_at)?.payment_id ?? null;
     ledger = {
       count: pays.length,
-      paidCentavos: pays.reduce((sum, p) => sum + c(p.amount_php), 0),
+      // 🚫 A payment the shop says never arrived pays for nothing: the instalment it was for is still the next one.
+      paidCentavos: pays.reduce((sum, p) => sum + (p.payment_refused_at ? 0 : c(p.amount_php)), 0),
       recordedFirstCentavos: first.length > 0 ? first.reduce((s, p) => s + c(p.amount_php), 0) : null,
     };
   }
@@ -208,6 +215,7 @@ export async function readBookedMoney(
       totalCentavos: terms?.totalCentavos ?? null,
       viewer,
       otherName,
+      supplierConfirms: Boolean(booking.marketplace_vendor_id),
     }),
     terms,
     termsUnreadable,

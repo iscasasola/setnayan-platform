@@ -55,9 +55,10 @@ export function NeedsYou({ needs }: { needs: ReactNode }) {
       {needs}
       <ul>
         {waiting.map((s) => (
-          <li key={s.id} data-people-needs-chapter={s.id} className="flex min-h-14 items-center gap-2.5 border-b border-ink/10 py-2">
+          <li key={s.id} data-people-needs-chapter={s.id} className="flex min-h-14 flex-wrap items-center gap-2.5 border-b border-ink/10 py-2">
             <Face name={s.name} dashed />
-            <span className="min-w-0 flex-1">
+            {/* In the narrow side column the press goes under the name: beside it, the name had one word to a line. */}
+            <span className="min-w-0 flex-[1_1_9rem]">
               <span className="block text-sn-base font-semibold text-ink">{s.name}</span>
               <span className="block text-xs text-ink/70">Needs a chapter</span>
             </span>
@@ -69,7 +70,7 @@ export function NeedsYou({ needs }: { needs: ReactNode }) {
                   label={`Add to ${s.chapterLabel}`}
                   data-people-add-to={s.chapterId}
                   onClick={() => ch.addToChapter(s.id, s.chapterId!)}
-                  className="shrink-0"
+                  className="ml-auto shrink-0"
                 />
               ) : ch.chapters.length > 0 ? (
                 <PickMenu

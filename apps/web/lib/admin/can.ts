@@ -52,3 +52,12 @@ export function refusalFor(powers: AdminPowers, area: AdminArea | string, level:
   }
   return `${label} isn’t one of your areas. Ask the owner to add it on the Team screen.`;
 }
+
+/** The same answer in one short line, for the space beside a disabled button. `refusalFor` stays the server's sentence. */
+export function shortRefusalFor(powers: Pick<AdminPowers, 'isOwner' | 'scopes'>, area: AdminArea, level: AdminLevel): string {
+  const label = adminAreaLabel(area);
+  if (!powers.scopes && !powers.isOwner) return 'Couldn’t read your admin areas. Reload and try again.';
+  return level === 'escalated' && canWith({ userId: '', ...powers }, area, 'basic')
+    ? `Needs Escalated in ${label}. You have Basic.`
+    : `${label} isn’t one of your areas. Ask the owner.`;
+}

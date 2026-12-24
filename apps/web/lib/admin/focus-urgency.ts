@@ -6,12 +6,12 @@
  * headings (each row keeps its ↩ or ! mark). Drawing `Today, tap opens a card` v3.5, V3 · 4.
  *
  * Where the level comes from — only clocks the code already has (`computeDueState` on `ADMIN_QUEUE_META[…].slaHours`):
- *   · red · Overdue — the queue's oldest item is past its clock;
+ *   · red · Overdue — the item (for a list's own row: its oldest item) is past the queue's clock;
  *   · amber · Soon — three quarters of the clock (`due-soon`), which existed and Focus did not show;
  *   · no clock (`slaHours: null`) or anything else — normal. "Today" has no admin source (clocks are in hours).
  * 🔒 lib/admin/focus-urgency.test.ts · app/admin/focus-opens-in-place.test.ts
  */
-import type { AdminQueueDueState } from '@/lib/admin/queue-counts';
+import { computeDueState, type AdminQueueDueState } from '@/lib/admin/queue-counts';
 
 export type FocusLevel = { level: 'red' | 'amber'; word: 'Overdue' | 'Soon' };
 
@@ -19,6 +19,16 @@ export function focusLevel(due: AdminQueueDueState): FocusLevel | null {
   if (due === 'overdue') return { level: 'red', word: 'Overdue' };
   if (due === 'due-soon') return { level: 'amber', word: 'Soon' };
   return null;
+}
+
+/**
+ * ONE ITEM'S LEVEL, FROM ITS OWN AGE (admin walk, 24 Dec 2026). A list is Overdue as soon as its OLDEST item is, and
+ * Focus gave that word to every item in it: "Overdue · Help · 22 min ago". The item is held to the same clock as its
+ * list, from when IT arrived. An item with no time on record keeps its list's word: nothing late is made to look calm.
+ */
+export function focusItemDue(at: string | null | undefined, slaHours: number | null, listDue: AdminQueueDueState, nowMs: number): AdminQueueDueState {
+  if (!at || Number.isNaN(Date.parse(at))) return listDue;
+  return computeDueState({ count: 1, oldestAt: at }, slaHours, nowMs);
 }
 
 const RANK = { red: 0, amber: 1 } as const;

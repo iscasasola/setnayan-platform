@@ -52,6 +52,7 @@ import { LiveInboxRefresh } from '@/app/_components/live-inbox-refresh';
 import { EventGroups } from './_components/event-groups';
 import { ChatPanes } from './_components/chat-panes';
 import { ThreadArrival } from '@/app/_components/chat/thread-arrival';
+import { SafeForm } from '@/app/dashboard/[eventId]/_components/safe-form';
 
 export const metadata = { title: 'Chats' };
 
@@ -368,7 +369,7 @@ export default async function CoupleMessagesPage({ params, searchParams }: Props
             see vendor-itemization-card.tsx). If that address belongs to a shop,
             this opens it; otherwise the action says so. No arrival → no box. */}
         {search.prefill_vendor_email ? (
-          <form action={startThreadByVendorEmail} className="mt-3">
+          <SafeForm action={startThreadByVendorEmail} className="mt-3">
             <input type="hidden" name="event_id" value={eventId} />
             <input type="hidden" name="vendor_email" value={search.prefill_vendor_email} />
             <SubmitButton
@@ -378,7 +379,7 @@ export default async function CoupleMessagesPage({ params, searchParams }: Props
               <Plus aria-hidden className="h-4 w-4" strokeWidth={2} />
               Look for {search.prefill_vendor_email} on Setnayan
             </SubmitButton>
-          </form>
+          </SafeForm>
         ) : null}
       </section>
     </section>

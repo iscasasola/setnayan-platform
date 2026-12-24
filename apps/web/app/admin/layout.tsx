@@ -1,3 +1,5 @@
+import { AdminPowersProvider } from '@/app/admin/_components/area-fence';
+import { getAdminPowersFor } from '@/lib/admin/can.server';
 import { getUserRow } from '@/lib/user-row';
 import { WorkSectionLink } from '@/app/admin/_components/work-section-link';
 import { WORK_SECTIONS } from '@/lib/admin/work-sections';
@@ -34,7 +36,7 @@ import { maybeRunPhotoDeliveryDrain } from '@/lib/photo-delivery-drain';
 import { maybeRunEmailDeliveryCheck } from '@/lib/email-delivery.server';
 import { maybeRunBadgeRewardSweep } from '@/lib/badge-earned.server';
 import { maybeReleaseReceivedHolds } from '@/app/admin/payments/received-auto';
-import { approvePaymentCore } from '@/app/admin/payments/actions';
+import { approvePaymentCore } from '@/app/admin/payments/approve-payment.server';
 import { getCurrentUser, loginRedirectPath } from '@/lib/auth';
 import { requireAdmin } from '@/lib/admin/require-admin';
 import { countUnread } from '@/lib/notifications';
@@ -336,9 +338,10 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   // Fails open to {}. cache()'d, so the /admin/work command center shares this
   // exact fetch in the same request. Counts feed the badge number; urgency
   // feeds the badge TONE (red only when actually overdue) + the topbar pill.
-  const [navSlots, digest] = await Promise.all([
+  const [navSlots, digest, powers] = await Promise.all([
     getNavSlotMap(),
     getAdminQueueDigest().catch(() => ({}) as AdminQueueDigest),
+    getAdminPowersFor(user.id),
   ]);
   const queueCounts: AdminQueueCounts = Object.fromEntries(
     Object.entries(digest).map(([k, v]) => [k, v.count]),
@@ -379,29 +382,30 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       {urgency.overdue > 0 ? (
         <WorkSectionLink
           section={WORK_SECTIONS.overdue}
-          className="fd-urgency sn-hit relative inline-flex min-w-0 items-center gap-1.5 rounded-full bg-red-100 px-2.5 py-1 text-xs font-semibold text-red-800 transition-opacity hover:opacity-90"
-          aria-label={`${urgency.overdue} ${urgency.overdue === 1 ? 'queue is' : 'queues are'} past SLA — show them`}
+          className="fd-urgency sn-hit relative inline-flex min-w-0 items-center gap-1 rounded-full bg-red-100 px-2 max-[379px]:[&>svg]:hidden sm:gap-1.5 sm:px-2.5 py-1 text-xs font-semibold text-red-800 transition-opacity hover:opacity-90"
+          aria-label={`${urgency.overdue} ${urgency.overdue === 1 ? 'queue is' : 'queues are'} overdue — show them`}
         >
           <TriangleAlert aria-hidden className="h-3.5 w-3.5" strokeWidth={2.25} />
-          <span className="truncate">{urgency.overdue} overdue</span>
+          <span className="truncate">{urgency.overdue}<span className="max-sm:hidden"> overdue</span></span>
         </WorkSectionLink>
       ) : urgency.dueSoon > 0 ? (
         <WorkSectionLink
           section={WORK_SECTIONS.dueSoon}
-          className="fd-urgency relative inline-flex min-w-0 items-center gap-1.5 rounded-full bg-warn-100 px-2.5 py-1 text-xs font-semibold text-warn-800 transition-opacity before:absolute before:-inset-x-1 before:-inset-y-2.5 before:content-[''] hover:opacity-90"
-          aria-label={`${urgency.dueSoon} ${urgency.dueSoon === 1 ? 'queue is' : 'queues are'} approaching SLA — show them`}
+          className="fd-urgency relative inline-flex min-w-0 items-center gap-1 rounded-full bg-warn-100 px-2 max-[379px]:[&>svg]:hidden sm:gap-1.5 sm:px-2.5 py-1 text-xs font-semibold text-warn-800 transition-opacity before:absolute before:-inset-x-1 before:-inset-y-2.5 before:content-[''] hover:opacity-90"
+          aria-label={`${urgency.dueSoon} ${urgency.dueSoon === 1 ? 'queue is' : 'queues are'} due soon — show them`}
         >
           <Clock aria-hidden className="h-3.5 w-3.5" strokeWidth={2.25} />
-          <span className="truncate">{urgency.dueSoon} due soon</span>
+          <span className="truncate">{urgency.dueSoon}<span className="max-sm:hidden"> due soon</span></span>
         </WorkSectionLink>
       ) : urgency.unknownCount > 0 ? (
         <WorkSectionLink
           section={WORK_SECTIONS.unread}
-          className="fd-urgency relative inline-flex min-w-0 items-center gap-1.5 rounded-full bg-ink/10 px-2.5 py-1 text-xs font-semibold text-ink/70 transition-opacity before:absolute before:-inset-x-1 before:-inset-y-2.5 before:content-[''] hover:opacity-90"
+          className="fd-urgency relative inline-flex min-w-0 items-center gap-1 rounded-full bg-ink/10 px-2 max-[379px]:[&>svg]:hidden sm:gap-1.5 sm:px-2.5 py-1 text-xs font-semibold text-ink/70 transition-opacity before:absolute before:-inset-x-1 before:-inset-y-2.5 before:content-[''] hover:opacity-90"
           aria-label={`${formatCount(urgency.unknownCount)} queue ${urgency.unknownCount === 1 ? 'count is' : 'counts are'} unavailable — show them`}
         >
           <TriangleAlert aria-hidden className="h-3.5 w-3.5" strokeWidth={2.25} />
-          <span className="truncate">Queue counts unavailable</span>
+          <span className="sm:hidden">?</span>
+          <span className="truncate max-sm:hidden">Queue counts unavailable</span>
         </WorkSectionLink>
       ) : null}
       <UnreadBellBadge
@@ -521,9 +525,12 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             on safe-area devices (council fix #4). The desktop offset is the
             shell's grid now, so there is no padding math left here. */}
         <div className="sn-vt-page pb-[calc(env(safe-area-inset-bottom)+92px+var(--sn-thumb-room,0px))] lg:pb-0">
-          {/* T2 — `Page · View ▾` and the tab's ⚙, at the top of every admin page (owner 13 Nov 2026). */}
-          <AdminPinnedRow queueCounts={queueCounts} focus={mode === 'focus'} />
-          {children}
+          {/* What this admin may decide: a button outside it is drawn disabled, with the reason (`AreaFence`). */}
+          <AdminPowersProvider powers={{ isOwner: powers.isOwner, scopes: powers.scopes }}>
+            {/* T2 — `Page · View ▾` and the tab's ⚙, at the top of every admin page (owner 13 Nov 2026). */}
+            <AdminPinnedRow queueCounts={queueCounts} focus={mode === 'focus'} />
+            {children}
+          </AdminPowersProvider>
         </div>
       </AppRailShell>
       {/* Mobile BottomNav — auto-hides at lg via lg:hidden inside the

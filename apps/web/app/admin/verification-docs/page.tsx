@@ -20,6 +20,7 @@ import {
   TemplateRows,
   TemplateSection,
 } from '@/app/_components/template-rows';
+import { AreaFence } from '@/app/admin/_components/area-fence';
 
 /**
  * ADMIN · Vendor verification documents.
@@ -245,22 +246,26 @@ function Group({
               }
               right={
                 <>
-                  <form action={viewVerificationDoc}>
-                    <input type="hidden" name="key" value={d.key} />
-                    <SubmitButton pendingLabel="Opening…" className={actionButtonClass('neutral')}>
-                      Download
-                    </SubmitButton>
-                  </form>
-                  {deletable ? (
-                    <ConfirmForm
-                      action={deleteVerificationDoc}
-                      message={`Permanently delete this file?\n\n${d.key}\n\nThis is someone's identity document. It cannot be recovered.`}
-                    >
+                  <AreaFence area="verification" level="basic" note="side">
+                    <form action={viewVerificationDoc}>
                       <input type="hidden" name="key" value={d.key} />
-                      <SubmitButton pendingLabel="Deleting…" className={actionButtonClass('danger', { quiet: true })}>
-                        Delete
+                      <SubmitButton pendingLabel="Opening…" className={actionButtonClass('neutral')}>
+                        Download
                       </SubmitButton>
-                    </ConfirmForm>
+                    </form>
+                  </AreaFence>
+                  {deletable ? (
+                    <AreaFence area="verification" level="escalated" note="side">
+                      <ConfirmForm
+                        action={deleteVerificationDoc}
+                        message={`Permanently delete this file?\n\n${d.key}\n\nThis is someone's identity document. It cannot be recovered.`}
+                      >
+                        <input type="hidden" name="key" value={d.key} />
+                        <SubmitButton pendingLabel="Deleting…" className={actionButtonClass('danger', { quiet: true })}>
+                          Delete
+                        </SubmitButton>
+                      </ConfirmForm>
+                    </AreaFence>
                   ) : null}
                 </>
               }

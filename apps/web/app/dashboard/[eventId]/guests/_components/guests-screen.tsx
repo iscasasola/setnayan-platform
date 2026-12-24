@@ -1179,6 +1179,12 @@ export function GuestsScreen(props: GuestsScreenProps) {
     const r = await stay('guests.bulkApplyRoleAndGroup', fd);
     if (!r.ok) guestToast.error(r.error);
     else if (r.note) toast.info(r.note);
+    else {
+      // The rows show a group or a side only when the list is arranged by it, so the save is said (walk, 24 Dec 2026).
+      const picked = setOptions.find((o) => o.key === `${field === 'group_id' ? 'group' : field}:${value || 'none'}`)?.label;
+      const n = selected.size;
+      if (picked) toast.success(`${formatCount(n)} ${n === 1 ? 'guest' : 'guests'} · ${picked}`);
+    }
   };
 
   // ── ✋ Set reply ▾ (owner 2026-10-21) — the ONE host reply write (`setGuestRsvp`): drawn at once, one Undo for all.
@@ -2766,7 +2772,15 @@ export function GuestsScreen(props: GuestsScreenProps) {
             <h2 id="gs-new-group-title" className="font-display text-xl">
               New group for {selected.size} {selected.size === 1 ? 'guest' : 'guests'}
             </h2>
-            <NewGroupInlineForm eventId={eventId} selectedIds={selectedIds} onClose={() => setNewGroup(false)} />
+            <NewGroupInlineForm
+              eventId={eventId}
+              selectedIds={selectedIds}
+              onClose={() => setNewGroup(false)}
+              onMade={(name) => {
+                setNewGroup(false);
+                toast.success(`${name} made · ${formatCount(selected.size)} ${selected.size === 1 ? 'guest' : 'guests'} in it`);
+              }}
+            />
           </div>
         </GuestPopup>
         ) : null}

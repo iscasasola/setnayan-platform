@@ -105,8 +105,8 @@ const PRICE_WRITES = [
   'app/admin/pricing/price-control-actions.ts',
   'app/admin/pricing/_surfaces/free-windows-actions.ts',
 ];
-/** Exported but not a press: called by the gated saveRetailRow and the approvals dispatcher with a client already in hand. */
-const PRICE_HELPERS = new Set(['executeRetailPriceChange']);
+/** Every export of these files is a press. The one price executor is a server module, not an action (24 Dec 2026). */
+const PRICE_HELPERS = new Set<string>();
 
 test('A8·B-2 · every exported price write asks Prices & promos · Escalated before it reads', () => {
   let seen = 0;

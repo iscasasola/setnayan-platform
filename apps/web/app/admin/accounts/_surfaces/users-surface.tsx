@@ -54,6 +54,8 @@ import { PageMasthead } from '@/app/_components/page-masthead';
 import { COMP_GRANT_CO_REVIEW_PESOS } from '@/lib/rule-constants';
 import { formatCount } from '@/lib/format-number';
 import { holdDateWords } from '@/lib/account-suspension';
+import { manilaDayLabel } from '@/lib/admin/manila-stamp';
+import { AreaFence } from '@/app/admin/_components/area-fence';
 
 /**
  * The ceiling on BOTH reads this surface makes — the account list and the
@@ -537,37 +539,43 @@ function PersonActions({
               Team · waiting on 2nd admin {go}
             </Link>
           ) : (
-            <form action={toggleTeamMember}>
+            <AreaFence area="team" level="escalated">
+              <form action={toggleTeamMember}>
+                <input type="hidden" name="user_id" value={u.user_id} />
+                <input type="hidden" name="desired" value={u.is_team_member ? 'false' : 'true'} />
+                <SubmitButton className={MENU_ROW} pendingLabel="…">
+                  <Sparkle aria-hidden className="h-4 w-4 flex-none" strokeWidth={2} />
+                  {u.is_team_member ? 'Remove from team' : 'Add to team'}
+                </SubmitButton>
+              </form>
+            </AreaFence>
+          )}
+          <AreaFence area="help" level="basic">
+            <form action={confirmUserEmail}>
               <input type="hidden" name="user_id" value={u.user_id} />
-              <input type="hidden" name="desired" value={u.is_team_member ? 'false' : 'true'} />
-              <SubmitButton className={MENU_ROW} pendingLabel="…">
-                <Sparkle aria-hidden className="h-4 w-4 flex-none" strokeWidth={2} />
-                {u.is_team_member ? 'Remove from team' : 'Add to team'}
+              <SubmitButton
+                title="Force-confirm this user's email (idempotent — useful when Supabase email doesn't arrive)"
+                className={MENU_ROW}
+                pendingLabel="…"
+              >
+                <MailCheck aria-hidden className="h-4 w-4 flex-none" strokeWidth={2} />
+                Confirm email
               </SubmitButton>
             </form>
-          )}
-          <form action={confirmUserEmail}>
-            <input type="hidden" name="user_id" value={u.user_id} />
-            <SubmitButton
-              title="Force-confirm this user's email (idempotent — useful when Supabase email doesn't arrive)"
-              className={MENU_ROW}
-              pendingLabel="…"
-            >
-              <MailCheck aria-hidden className="h-4 w-4 flex-none" strokeWidth={2} />
-              Confirm email
-            </SubmitButton>
-          </form>
-          <form action={resetUserPassword}>
-            <input type="hidden" name="user_id" value={u.user_id} />
-            <SubmitButton
-              title="Generate a temporary password to share with this user. Shown once at the top of the page."
-              className={MENU_ROW}
-              pendingLabel="Generating…"
-            >
-              <KeyRound aria-hidden className="h-4 w-4 flex-none" strokeWidth={2} />
-              Reset password
-            </SubmitButton>
-          </form>
+          </AreaFence>
+          <AreaFence area="help" level="basic">
+            <form action={resetUserPassword}>
+              <input type="hidden" name="user_id" value={u.user_id} />
+              <SubmitButton
+                title="Generate a temporary password to share with this user. Shown once at the top of the page."
+                className={MENU_ROW}
+                pendingLabel="Generating…"
+              >
+                <KeyRound aria-hidden className="h-4 w-4 flex-none" strokeWidth={2} />
+                Reset password
+              </SubmitButton>
+            </form>
+          </AreaFence>
           <Link
             href={grantsHref}
             className={MENU_ROW}
@@ -584,33 +592,37 @@ function PersonActions({
           >
             Danger · each asks you first
           </p>
-          <ConfirmForm
-            action={forceSignOutUser}
-            title="Revoke all sessions?"
-            confirmLabel="Sign out everywhere"
-            message={`Force sign-out ${u.email ?? 'this user'}? They are signed out on EVERY device immediately — use for compromised accounts. Their data is untouched; they can log back in.`}
-          >
-            <input type="hidden" name="user_id" value={u.user_id} />
-            <SubmitButton
-              title="Revoke every session for this user (compromised-account remedy). Audit-logged."
-              className={`${MENU_ROW} border-t-0`}
-              style={{ color: 'rgb(var(--color-danger))' }}
-              pendingLabel="Signing out…"
+          <AreaFence area="fraud" level="escalated">
+            <ConfirmForm
+              action={forceSignOutUser}
+              title="Revoke all sessions?"
+              confirmLabel="Sign out everywhere"
+              message={`Force sign-out ${u.email ?? 'this user'}? They are signed out on EVERY device immediately — use for compromised accounts. Their data is untouched; they can log back in.`}
             >
-              <LogOut aria-hidden className="h-4 w-4 flex-none" strokeWidth={2} />
-              Sign out everywhere
-            </SubmitButton>
-          </ConfirmForm>
+              <input type="hidden" name="user_id" value={u.user_id} />
+              <SubmitButton
+                title="Revoke every session for this user (compromised-account remedy). Audit-logged."
+                className={`${MENU_ROW} border-t-0`}
+                style={{ color: 'rgb(var(--color-danger))' }}
+                pendingLabel="Signing out…"
+              >
+                <LogOut aria-hidden className="h-4 w-4 flex-none" strokeWidth={2} />
+                Sign out everywhere
+              </SubmitButton>
+            </ConfirmForm>
+          </AreaFence>
           {/* 🔑 Lost phone (plan #8879 § 4.1): what was checked is typed first; an admin's reset waits for a second admin. */}
-          <ConfirmForm
-            action={resetTwoStepSignIn}
-            title="Reset two-step sign-in?"
-            confirmLabel="Reset two-step sign-in"
-            message={`Remove ${u.email ?? 'this user'}'s authenticator, backup codes and Face ID sign-in, and sign them out everywhere? They set it up again after signing in. ${isAdminProfile(u) ? 'They are an admin, so a second admin must approve it first.' : 'They get an email saying so.'}`}
-          >
-            <input type="hidden" name="user_id" value={u.user_id} />
-            <ResetTwoStepFields />
-          </ConfirmForm>
+          <AreaFence area="fraud" level="escalated">
+            <ConfirmForm
+              action={resetTwoStepSignIn}
+              title="Reset two-step sign-in?"
+              confirmLabel="Reset two-step sign-in"
+              message={`Remove ${u.email ?? 'this user'}'s authenticator, backup codes and Face ID sign-in, and sign them out everywhere? They set it up again after signing in. ${isAdminProfile(u) ? 'They are an admin, so a second admin must approve it first.' : 'They get an email saying so.'}`}
+            >
+              <input type="hidden" name="user_id" value={u.user_id} />
+              <ResetTwoStepFields />
+            </ConfirmForm>
+          </AreaFence>
           {/* Erasing asks for a typed word now (owner 11 Dec 2026, ADMIN FIND AND HELP ANYONE) — the one confirm sheet
               lives on the person record's Flags fold, so this row opens it there. */}
           <Link
@@ -622,23 +634,25 @@ function PersonActions({
             <Trash2 aria-hidden className="h-4 w-4 flex-none" strokeWidth={2} />
             Delete account
           </Link>
-          <ConfirmForm
-            action={blacklistUser}
-            title="Blacklist this email?"
-            confirmLabel="Blacklist & delete"
-            message={`Blacklist ${u.email ?? 'this user'}? ${ERASURE_WORDS} The email is also blocked from signing up again. The block (not the erasure) can be lifted from the Blacklisted filter → Unblacklist.`}
-          >
-            <input type="hidden" name="user_id" value={u.user_id} />
-            <SubmitButton
-              title="Delete the user AND permanently block this email from re-registering."
-              className={MENU_ROW}
-              style={{ color: 'rgb(var(--color-danger))' }}
-              pendingLabel="…"
+          <AreaFence area="fraud" level="escalated">
+            <ConfirmForm
+              action={blacklistUser}
+              title="Blacklist this email?"
+              confirmLabel="Blacklist & delete"
+              message={`Blacklist ${u.email ?? 'this user'}? ${ERASURE_WORDS} The email is also blocked from signing up again. The block (not the erasure) can be lifted from the Blacklisted filter → Unblacklist.`}
             >
-              <Ban aria-hidden className="h-4 w-4 flex-none" strokeWidth={2} />
-              Delete and block this email
-            </SubmitButton>
-          </ConfirmForm>
+              <input type="hidden" name="user_id" value={u.user_id} />
+              <SubmitButton
+                title="Delete the user AND permanently block this email from re-registering."
+                className={MENU_ROW}
+                style={{ color: 'rgb(var(--color-danger))' }}
+                pendingLabel="…"
+              >
+                <Ban aria-hidden className="h-4 w-4 flex-none" strokeWidth={2} />
+                Delete and block this email
+              </SubmitButton>
+            </ConfirmForm>
+          </AreaFence>
         </>
       )}
     </div>
@@ -840,29 +854,31 @@ function BlacklistTable({
           hideBelow: 'md',
           mono: true,
           cell: (b) => (
-            <span className="text-ink/70">{b.blacklisted_at.slice(0, 10)}</span>
+            <span className="text-ink/70">{manilaDayLabel(b.blacklisted_at)}</span>
           ),
         },
         {
           header: 'Actions',
           align: 'right',
           cell: (b) => (
-            <ConfirmForm
-              action={unblacklistEmail}
-              title="Allow signup again?"
-              confirmLabel="Unblacklist"
-              destructive={false}
-              message={`Remove ${b.email} from the blacklist? This email will be able to sign up again.`}
-            >
-              <input type="hidden" name="blacklist_id" value={b.id} />
-              <SubmitButton
-                className="inline-flex items-center gap-1 rounded-md bg-success-100 px-2 py-1 text-xs font-medium text-success-900 hover:bg-success-200 disabled:opacity-60"
-                pendingLabel="…"
+            <AreaFence area="fraud" level="escalated" note="side">
+              <ConfirmForm
+                action={unblacklistEmail}
+                title="Allow signup again?"
+                confirmLabel="Unblacklist"
+                destructive={false}
+                message={`Remove ${b.email} from the blacklist? This email will be able to sign up again.`}
               >
-                <Undo2 className="h-3 w-3" strokeWidth={2} />
-                Unblacklist
-              </SubmitButton>
-            </ConfirmForm>
+                <input type="hidden" name="blacklist_id" value={b.id} />
+                <SubmitButton
+                  className="inline-flex items-center gap-1 rounded-md bg-success-100 px-2 py-1 text-xs font-medium text-success-900 hover:bg-success-200 disabled:opacity-60"
+                  pendingLabel="…"
+                >
+                  <Undo2 className="h-3 w-3" strokeWidth={2} />
+                  Unblacklist
+                </SubmitButton>
+              </ConfirmForm>
+            </AreaFence>
           ),
         },
       ]}
@@ -940,145 +956,147 @@ function CompGrantsPanel({
       </div>
       <div>
         <h3 className="mb-3 text-sm font-semibold text-ink">Issue a comp grant</h3>
-        <form action={issueCompGrant} className="space-y-3 rounded-xl border border-ink/10 bg-white p-4">
-          <input type="hidden" name="user_id" value={userId} />
-          <div>
-            <label
-              htmlFor={`scope-${userId}`}
-              className="mb-1 block text-xs font-medium text-ink/70"
-            >
-              Scope
-            </label>
-            <select
-              id={`scope-${userId}`}
-              name="scope"
-              required
-              defaultValue="specific_skus"
-              className="input-field"
-            >
-              <option value="specific_skus">Specific services</option>
-              <option value="all_services">Every Setnayan service</option>
-            </select>
-            <p className="mt-1 text-xs text-ink/55">
-              &ldquo;Every service&rdquo; is broad — usually reserved for goodwill remediation.
-            </p>
-          </div>
-          <div>
-            <p className="mb-2 text-xs font-medium text-ink/70">
-              Services (only when scope is specific services)
-            </p>
-            {services === null ? (
-              <p className="rounded-md border border-danger-300/60 bg-danger-50/60 px-3 py-2 text-xs text-danger-900">
-                The service catalog could not be read, so there is nothing to tick
-                here. That is a failed read, <strong>not</strong> an empty
-                catalog — issuing a specific-services grant now would scope it to
-                nothing.
+        <AreaFence area="gifts_comps" level="escalated">
+          <form action={issueCompGrant} className="space-y-3 rounded-xl border border-ink/10 bg-white p-4">
+            <input type="hidden" name="user_id" value={userId} />
+            <div>
+              <label
+                htmlFor={`scope-${userId}`}
+                className="mb-1 block text-xs font-medium text-ink/70"
+              >
+                Scope
+              </label>
+              <select
+                id={`scope-${userId}`}
+                name="scope"
+                required
+                defaultValue="specific_skus"
+                className="input-field"
+              >
+                <option value="specific_skus">Specific services</option>
+                <option value="all_services">Every Setnayan service</option>
+              </select>
+              <p className="mt-1 text-xs text-ink/55">
+                &ldquo;Every service&rdquo; is broad — usually reserved for goodwill remediation.
               </p>
-            ) : grouped.size === 0 ? (
-              <p className="text-xs text-ink/70">No catalog SKUs found.</p>
-            ) : (
-              <div className="max-h-56 space-y-4 overflow-y-auto rounded-lg border border-ink/10 bg-white p-3">
-                {Array.from(grouped.entries()).map(([category, skus]) => (
-                  <div key={category}>
-                    <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-ink/45">
-                      {category}
-                    </p>
-                    <div className="space-y-1.5">
-                      {skus.map((s) => (
-                        <label
-                          key={s.sku_code}
-                          className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-xs hover:bg-ink/[0.03]"
-                        >
-                          <input
-                            type="checkbox"
-                            name="scoped_skus"
-                            value={s.sku_code}
-                            className="h-3.5 w-3.5 accent-terracotta-600"
-                          />
-                          <span className="flex-1 text-ink">{s.display_name}</span>
-                          <span className="font-mono text-[10px] text-ink/40">
-                            {s.sku_code}
-                          </span>
-                          <span className="text-ink/55">
-                            ₱{(s.price_centavos / 100).toLocaleString()}
-                          </span>
-                        </label>
-                      ))}
+            </div>
+            <div>
+              <p className="mb-2 text-xs font-medium text-ink/70">
+                Services (only when scope is specific services)
+              </p>
+              {services === null ? (
+                <p className="rounded-md border border-danger-300/60 bg-danger-50/60 px-3 py-2 text-xs text-danger-900">
+                  The service catalog could not be read, so there is nothing to tick
+                  here. That is a failed read, <strong>not</strong> an empty
+                  catalog — issuing a specific-services grant now would scope it to
+                  nothing.
+                </p>
+              ) : grouped.size === 0 ? (
+                <p className="text-xs text-ink/70">No catalog SKUs found.</p>
+              ) : (
+                <div className="max-h-56 space-y-4 overflow-y-auto rounded-lg border border-ink/10 bg-white p-3">
+                  {Array.from(grouped.entries()).map(([category, skus]) => (
+                    <div key={category}>
+                      <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-ink/45">
+                        {category}
+                      </p>
+                      <div className="space-y-1.5">
+                        {skus.map((s) => (
+                          <label
+                            key={s.sku_code}
+                            className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-xs hover:bg-ink/[0.03]"
+                          >
+                            <input
+                              type="checkbox"
+                              name="scoped_skus"
+                              value={s.sku_code}
+                              className="h-3.5 w-3.5 accent-terracotta-600"
+                            />
+                            <span className="flex-1 text-ink">{s.display_name}</span>
+                            <span className="font-mono text-[10px] text-ink/40">
+                              {s.sku_code}
+                            </span>
+                            <span className="text-ink/55">
+                              ₱{(s.price_centavos / 100).toLocaleString()}
+                            </span>
+                          </label>
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  ))}
+                </div>
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label
+                  htmlFor={`retail-${userId}`}
+                  className="mb-1 block text-xs font-medium text-ink/70"
+                >
+                  Retail value (₱)
+                </label>
+                <input
+                  id={`retail-${userId}`}
+                  name="retail_value_php"
+                  type="number"
+                  min="0"
+                  step="1"
+                  placeholder="2499"
+                  className="input-field"
+                />
+                <p className="mt-1 text-xs text-ink/55">
+                  Optional but recommended for audit. A grant worth more than ₱{formatCount(COMP_GRANT_CO_REVIEW_PESOS)} waits
+                  for a second admin on Approvals. Nothing is granted until another admin approves it.
+                </p>
               </div>
-            )}
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label
-                htmlFor={`retail-${userId}`}
-                className="mb-1 block text-xs font-medium text-ink/70"
-              >
-                Retail value (₱)
-              </label>
-              <input
-                id={`retail-${userId}`}
-                name="retail_value_php"
-                type="number"
-                min="0"
-                step="1"
-                placeholder="2499"
-                className="input-field"
-              />
-              <p className="mt-1 text-xs text-ink/55">
-                Optional but recommended for audit. A grant worth more than ₱{formatCount(COMP_GRANT_CO_REVIEW_PESOS)} waits
-                for a second admin on Approvals. Nothing is granted until another admin approves it.
-              </p>
+              <div>
+                <label
+                  htmlFor={`expiry-${userId}`}
+                  className="mb-1 block text-xs font-medium text-ink/70"
+                >
+                  Expires
+                </label>
+                <input
+                  id={`expiry-${userId}`}
+                  name="expiry_at"
+                  type="datetime-local"
+                  className="input-field"
+                />
+                <p className="mt-1 text-xs text-ink/55">
+                  Leave blank to grant lifetime access.
+                </p>
+              </div>
             </div>
             <div>
               <label
-                htmlFor={`expiry-${userId}`}
+                htmlFor={`rationale-${userId}`}
                 className="mb-1 block text-xs font-medium text-ink/70"
               >
-                Expires
+                Rationale (min 20 characters)
               </label>
-              <input
-                id={`expiry-${userId}`}
-                name="expiry_at"
-                type="datetime-local"
+              <textarea
+                id={`rationale-${userId}`}
+                name="rationale"
+                rows={3}
+                required
+                minLength={20}
+                placeholder="Couple was bound to wrong test event during pilot · gifting Animated Monogram as remediation."
                 className="input-field"
               />
               <p className="mt-1 text-xs text-ink/55">
-                Leave blank to grant lifetime access.
+                Audit-grade · shows up in the admin activity record so any
+                future review can see why the comp landed.
               </p>
             </div>
-          </div>
-          <div>
-            <label
-              htmlFor={`rationale-${userId}`}
-              className="mb-1 block text-xs font-medium text-ink/70"
+            <SubmitButton
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md bg-mulberry px-3 py-1.5 text-sm font-medium text-cream hover:bg-mulberry-700 disabled:opacity-60"
+              pendingLabel="Issuing…"
             >
-              Rationale (min 20 characters)
-            </label>
-            <textarea
-              id={`rationale-${userId}`}
-              name="rationale"
-              rows={3}
-              required
-              minLength={20}
-              placeholder="Couple was bound to wrong test event during pilot · gifting Animated Monogram as remediation."
-              className="input-field"
-            />
-            <p className="mt-1 text-xs text-ink/55">
-              Audit-grade · shows up in the admin activity record so any
-              future review can see why the comp landed.
-            </p>
-          </div>
-          <SubmitButton
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md bg-mulberry px-3 py-1.5 text-sm font-medium text-cream hover:bg-mulberry-700 disabled:opacity-60"
-            pendingLabel="Issuing…"
-          >
-            <Gift className="h-3.5 w-3.5" strokeWidth={2} />
-            Issue comp grant
-          </SubmitButton>
-        </form>
+              <Gift className="h-3.5 w-3.5" strokeWidth={2} />
+              Issue comp grant
+            </SubmitButton>
+          </form>
+        </AreaFence>
       </div>
     </div>
   );
@@ -1126,36 +1144,38 @@ function GrantCard({ grant, revoked }: { grant: CompGrantRow; revoked: boolean }
             </p>
           ) : null}
           <p className="text-[11px] text-ink/45">
-            Issued {grant.created_at.slice(0, 10)}
-            {grant.expiry ? ` · expires ${grant.expiry.slice(0, 10)}` : ' · no expiry'}
+            Issued {manilaDayLabel(grant.created_at)}
+            {grant.expiry ? ` · expires ${manilaDayLabel(grant.expiry)}` : ' · no expiry'}
             {revoked && grant.revoked_at
-              ? ` · revoked ${grant.revoked_at.slice(0, 10)}`
+              ? ` · revoked ${manilaDayLabel(grant.revoked_at)}`
               : null}
           </p>
         </div>
         {!revoked ? (
-          <ConfirmForm
-            action={revokeCompGrant}
-            title="Revoke this grant?"
-            confirmLabel="Revoke"
-            message={`Revoke comp grant ${grant.public_id}? This stops future uses but doesn't refund any order that's already used it. Reason is required.`}
-            className="shrink-0"
-          >
-            <input type="hidden" name="grant_id" value={grant.grant_id} />
-            <input
-              type="hidden"
-              name="reason"
-              value="Revoked from admin/users panel"
-            />
-            <SubmitButton
-              title="Revoke this grant. The audit log captures it."
-              className="inline-flex items-center gap-1 rounded-md bg-ink/5 px-2 py-1 text-xs font-medium text-ink/70 hover:bg-danger-100 hover:text-danger-900 disabled:opacity-60"
-              pendingLabel="…"
+          <AreaFence area="gifts_comps" level="escalated" note="side">
+            <ConfirmForm
+              action={revokeCompGrant}
+              title="Revoke this grant?"
+              confirmLabel="Revoke"
+              message={`Revoke comp grant ${grant.public_id}? This stops future uses but doesn't refund any order that's already used it. Reason is required.`}
+              className="shrink-0"
             >
-              <XCircle className="h-3 w-3" strokeWidth={2} />
-              Revoke
-            </SubmitButton>
-          </ConfirmForm>
+              <input type="hidden" name="grant_id" value={grant.grant_id} />
+              <input
+                type="hidden"
+                name="reason"
+                value="Revoked from admin/users panel"
+              />
+              <SubmitButton
+                title="Revoke this grant. The audit log captures it."
+                className="inline-flex items-center gap-1 rounded-md bg-ink/5 px-2 py-1 text-xs font-medium text-ink/70 hover:bg-danger-100 hover:text-danger-900 disabled:opacity-60"
+                pendingLabel="…"
+              >
+                <XCircle className="h-3 w-3" strokeWidth={2} />
+                Revoke
+              </SubmitButton>
+            </ConfirmForm>
+          </AreaFence>
         ) : null}
       </div>
     </li>

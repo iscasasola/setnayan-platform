@@ -12,7 +12,9 @@ import { join } from 'node:path';
  * actually consults it, at the only moment where consulting it helps.
  */
 
-const ACTIONS = readFileSync(join(process.cwd(), 'app/admin/payments/actions.ts'), 'utf8');
+const ACTIONS = ['actions.ts', 'approve-payment.server.ts']
+  .map((f) => readFileSync(join(process.cwd(), 'app/admin/payments', f), 'utf8'))
+  .join('\n');
 // The desk is two files since the admin Money drawing (2026-11-14): the page reads, `_components/desk.tsx` draws.
 const PAGE =
   readFileSync(join(process.cwd(), 'app/admin/payments/page.tsx'), 'utf8') +

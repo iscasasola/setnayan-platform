@@ -142,7 +142,7 @@ export function PreparationAgendaView({
         >
           <h2
             id={`prep-month-${group.key}`}
-            className="sticky top-0 z-[1] -mx-1 bg-cream/85 px-1 py-1 text-xs uppercase tracking-[0.06em] text-ink/70 backdrop-blur"
+            className="sticky top-0 z-[1] -mx-1 bg-page/85 px-1 py-1 text-xs uppercase tracking-[0.06em] text-ink/70 backdrop-blur"
           >
             {group.label}
             <span className="ml-2 text-ink/35 group-data-[plan-filter=todo]/plan:hidden">
@@ -233,7 +233,7 @@ function PreparationRow({
         {preparationDay(item)?.toUpperCase() ?? 'No date'}
       </span>
       <span
-        className={`mt-0.5 font-mono text-xs uppercase tracking-[0.06em] ${
+        className={`mt-0.5 text-center font-mono text-sn-xs uppercase leading-tight tracking-normal ${
           done || eventIsOver ? 'text-ink/40' : overdue ? 'text-danger-600' : 'text-terracotta'
         }`}
       >

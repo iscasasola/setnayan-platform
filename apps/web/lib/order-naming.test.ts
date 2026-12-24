@@ -39,10 +39,9 @@ test('ONE order, ONE number: every customer notice agrees', async () => {
   //   "Payment of ₱2,499 matched"              (nothing at all)
   // Derived from SOURCE so a fourth notice cannot quietly pick a third scheme.
   const fs = await import('node:fs');
-  const src = fs.readFileSync(
-    new URL('../app/admin/payments/actions.ts', import.meta.url),
-    'utf8',
-  );
+  const src = ['actions.ts', 'approve-payment.server.ts', 'apply-refund.server.ts']
+    .map((f) => fs.readFileSync(new URL(`../app/admin/payments/${f}`, import.meta.url), 'utf8'))
+    .join('\n');
   // Strip comments first: the docblocks explaining this fix quote the old
   // broken form verbatim, and a raw match reports the defect it just removed.
   const stripped = src

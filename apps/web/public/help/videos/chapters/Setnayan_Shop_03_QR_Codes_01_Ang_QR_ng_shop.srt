@@ -1,0 +1,52 @@
+1
+00:00:02,700 --> 00:00:08,772
+Hi po! Shop guide three, part one: Ang QR ng shop.
+
+2
+00:00:10,472 --> 00:00:13,856
+Mula sa Today, i-tap ang Shop sa ibaba.
+
+3
+00:00:15,556 --> 00:00:23,137
+I-tap ang Promote. Tatlo ang laman nito: My QRs, Prints, at Gifts.
+
+4
+00:00:23,137 --> 00:00:25,204
+Piliin ang My QRs.
+
+5
+00:00:26,904 --> 00:00:32,104
+Apat ang QR ng shop. Your page, bubukas ang page ninyo.
+
+6
+00:00:32,104 --> 00:00:34,468
+Reviews, para sa reviews.
+
+7
+00:00:34,468 --> 00:00:38,156
+Shortlist, para ma-save kayo ng couple.
+
+8
+00:00:38,156 --> 00:00:42,600
+At Check a date, para makita kung bakante kayo.
+
+9
+00:00:44,300 --> 00:00:56,732
+I-tap ang Your page. Sa ilalim ng QR, may tatlong buttons: Download QR para i-save ang image, Share para ipadala, at Copy link para sa link lang.
+
+10
+00:00:58,432 --> 00:01:05,416
+Pwede ring i-tap ang mismong QR para lumaki ito sa screen, at ipa-scan sa couple nang harapan.
+
+11
+00:01:07,116 --> 00:01:12,593
+Sa Scan or tap, kung may NFC tag kayo, parehong link ang dala nito.
+
+12
+00:01:12,593 --> 00:01:15,372
+Gamitin ang Tap test para subukan.
+
+13
+00:01:17,072 --> 00:01:21,608
+Sa susunod na video: Shortlist, check a date at print.
+

@@ -70,6 +70,7 @@ import { saveGiftLimitPct } from './gift-limit-actions';
 import { getGiftLimitPctRead } from '@/lib/gift-limit-settings.server';
 import { readShopGiftsForAdmin } from '@/lib/setnayan-shop-gift.server';
 import { SHOP_GIFT_MAX_UNITS, SHOP_GIFT_PLAN_TIERS, adminGiftLine } from '@/lib/setnayan-shop-gift';
+import { AreaFence } from '@/app/admin/_components/area-fence';
 
 /**
  * One row of the vendor list — a single comped vendor, or one cohort DEAL
@@ -423,123 +424,129 @@ export default async function AdminGiftsPage({ searchParams }: Props) {
                 Cancel
               </Link>
             </p>
-            <form action={setVendorTier}>
-              <input type="hidden" name="vendor_id" value={grantVendor.vendor_profile_id} />
-              <input type="hidden" name="return_to" value="/admin/gifts" />
-              <FormRows width="wide">
-                <PostedPickRow
-                  name="Tier"
-                  fieldName="tier_state"
-                  initial={asVendorTier(grantVendor.tier_state)}
-                  options={VENDOR_TIER_SETTABLE.map((t) => ({ key: t, label: TIER_LABEL[t] }))}
-                  data="tier_state"
-                />
-                <FormRow name="Ends (optional)">
-                  <input type="date" id="tier_expires_at" aria-label="Ends (optional)" name="tier_expires_at" className={FIELD} />
-                </FormRow>
-                <PostedTypedRow
-                  name="Reason (logged, min. 10 characters)"
-                  fieldName="reason"
-                  data="tier-reason"
-                />
-              </FormRows>
-              <div className="flex justify-end pb-2 pt-1">
-                <SubmitButton className={actionButtonClass('brand', { main: true })} pendingLabel="Saving…">
-                  Set tier
-                </SubmitButton>
-              </div>
-            </form>
+            <AreaFence area="plans" level="escalated">
+              <form action={setVendorTier}>
+                <input type="hidden" name="vendor_id" value={grantVendor.vendor_profile_id} />
+                <input type="hidden" name="return_to" value="/admin/gifts" />
+                <FormRows width="wide">
+                  <PostedPickRow
+                    name="Tier"
+                    fieldName="tier_state"
+                    initial={asVendorTier(grantVendor.tier_state)}
+                    options={VENDOR_TIER_SETTABLE.map((t) => ({ key: t, label: TIER_LABEL[t] }))}
+                    data="tier_state"
+                  />
+                  <FormRow name="Ends (optional)">
+                    <input type="date" id="tier_expires_at" aria-label="Ends (optional)" name="tier_expires_at" className={FIELD} />
+                  </FormRow>
+                  <PostedTypedRow
+                    name="Reason (logged, min. 10 characters)"
+                    fieldName="reason"
+                    data="tier-reason"
+                  />
+                </FormRows>
+                <div className="flex justify-end pb-2 pt-1">
+                  <SubmitButton className={actionButtonClass('brand', { main: true })} pendingLabel="Saving…">
+                    Set tier
+                  </SubmitButton>
+                </div>
+              </form>
+            </AreaFence>
 
             {/* SKU-level, not the whole tier — comps ONE add-on
                 (comp_grants.vendor_profile_id, source='external_promo', never
                 'vendor_self_comp' — see issueVendorSkuComp's docblock for the
                 self-comp-quota trigger this deliberately never trips). */}
-            <form action={issueVendorSkuComp} className="border-t border-ink/10 pt-2">
-              <input type="hidden" name="vendor_id" value={grantVendor.vendor_profile_id} />
-              <input type="hidden" name="sku" value={VENDOR_PHOTO_CHALLENGE_SKU_CODE} />
-              <input type="hidden" name="return_to" value="/admin/gifts" />
-              <p className={`py-1 ${TEMPLATE_SUBLINE}`}>
-                Or comp Papic Challenges only ({VENDOR_PHOTO_CHALLENGE_PERIOD_DAYS} days,
-                stacking) — no tier change.
-              </p>
-              <FormRows width="wide">
-                <PostedTypedRow
-                  name="Reason"
-                  fieldName="reason"
-                  placeholder="Reason (logged, min. 10 characters)"
-                  data="papic-comp-reason"
-                />
-              </FormRows>
-              <div className="flex justify-end pb-2 pt-1">
-                <SubmitButton className={actionButtonClass('brand')} pendingLabel="Saving…">
-                  Comp Papic Challenges
-                </SubmitButton>
-              </div>
-            </form>
+            <AreaFence area="gifts_comps" level="escalated">
+              <form action={issueVendorSkuComp} className="border-t border-ink/10 pt-2">
+                <input type="hidden" name="vendor_id" value={grantVendor.vendor_profile_id} />
+                <input type="hidden" name="sku" value={VENDOR_PHOTO_CHALLENGE_SKU_CODE} />
+                <input type="hidden" name="return_to" value="/admin/gifts" />
+                <p className={`py-1 ${TEMPLATE_SUBLINE}`}>
+                  Or comp Papic Challenges only ({VENDOR_PHOTO_CHALLENGE_PERIOD_DAYS} days,
+                  stacking) — no tier change.
+                </p>
+                <FormRows width="wide">
+                  <PostedTypedRow
+                    name="Reason"
+                    fieldName="reason"
+                    placeholder="Reason (logged, min. 10 characters)"
+                    data="papic-comp-reason"
+                  />
+                </FormRows>
+                <div className="flex justify-end pb-2 pt-1">
+                  <SubmitButton className={actionButtonClass('brand')} pendingLabel="Saving…">
+                    Comp Papic Challenges
+                  </SubmitButton>
+                </div>
+              </form>
+            </AreaFence>
 
             {/* 🎁 SEND A SETNAYAN GIFT (owner 14 Nov 2026) — gift stock to give couples (outside the 40% limit, like a
                 badge reward), or 28 days of Plus / Pro / Ultra the shop chooses when to start. Nothing is
                 granted here: the shop opens it on Today, and its press is the claim (exactly once). */}
-            <form
-              id="setnayan-shop-gift"
-              action={setVendorTier}
-              className="mt-4 space-y-3 border-t border-ink/10 pt-4"
-              data-admin-setnayan-shop-gift=""
-            >
-              <input type="hidden" name="op" value="setnayan_gift" />
-              <input type="hidden" name="vendor_id" value={grantVendor.vendor_profile_id} />
-              <p className="text-xs font-medium text-ink/70">
-                Or send a gift from Setnayan — the shop taps it open on Today.
-              </p>
-              {sp.shop_gift ? (
-                <p role="status" className={`text-sm ${sp.shop_gift === 'sent' ? 'text-success-700' : 'text-danger-700'}`}>
-                  {sp.shop_gift === 'sent' ? 'Sent. It waits on the shop’s Today until they open it.' : sp.shop_gift}
+            <AreaFence area="plans" level="escalated">
+              <form
+                id="setnayan-shop-gift"
+                action={setVendorTier}
+                className="mt-4 space-y-3 border-t border-ink/10 pt-4"
+                data-admin-setnayan-shop-gift=""
+              >
+                <input type="hidden" name="op" value="setnayan_gift" />
+                <input type="hidden" name="vendor_id" value={grantVendor.vendor_profile_id} />
+                <p className="text-xs font-medium text-ink/70">
+                  Or send a gift from Setnayan — the shop taps it open on Today.
                 </p>
-              ) : null}
-              <SetnayanGiftPicks
-                maxUnits={SHOP_GIFT_MAX_UNITS}
-                gifts={[
-                  ...(giftPacks ?? []).map((p) => ({ key: `stock:${p.code}`, label: `${p.title} · gift stock` })),
-                  ...SHOP_GIFT_PLAN_TIERS.map((t) => ({ key: `plan:${t}`, label: `28 days of ${TIER_LABEL[t]}` })),
-                ]}
-              />
-              {giftPacks === null ? (
-                <p className="text-xs text-danger-700">The gift catalogue couldn’t be read — only plan time can be sent now.</p>
-              ) : null}
-              <SubmitButton className="button-secondary h-11 px-4 text-sm" pendingLabel="Sending…">
-                Send the gift
-              </SubmitButton>
-              {sentShopGifts === null ? (
-                <p className="text-xs text-danger-700">This shop’s Setnayan gifts couldn’t be read.</p>
-              ) : sentShopGifts.length > 0 ? (
-                <ul className="divide-y divide-ink/10 rounded-md border border-ink/10 text-sm">
-                  {sentShopGifts.map((g) => (
-                    <li key={g.gift_id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
-                      <span>
-                        {adminGiftLine({
-                          type: g.gift_type,
-                          stockLine: g.stockLine ?? undefined,
-                          planTier: g.plan_tier,
-                          planDays: g.plan_days,
-                        })}{' '}
-                        <span className="text-xs text-ink/50">· sent {fmtDay(g.sent_at)}</span>
-                      </span>
-                      <span className="text-xs text-ink/70">
-                        {!g.claimed_at
-                          ? 'Waiting to be opened'
-                          : g.finished_at
-                            ? `Ended · ${g.finish_reason ?? 'done'}`
-                            : g.claim_choice === 'after' && !g.plan_starts_at
-                              ? 'Starts when their plan ends'
-                              : g.plan_ends_at
-                                ? `Opened · runs to ${fmtDay(g.plan_ends_at)}`
-                                : 'Opened'}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-            </form>
+                {sp.shop_gift ? (
+                  <p role="status" className={`text-sm ${sp.shop_gift === 'sent' ? 'text-success-700' : 'text-danger-700'}`}>
+                    {sp.shop_gift === 'sent' ? 'Sent. It waits on the shop’s Today until they open it.' : sp.shop_gift}
+                  </p>
+                ) : null}
+                <SetnayanGiftPicks
+                  maxUnits={SHOP_GIFT_MAX_UNITS}
+                  gifts={[
+                    ...(giftPacks ?? []).map((p) => ({ key: `stock:${p.code}`, label: `${p.title} · gift stock` })),
+                    ...SHOP_GIFT_PLAN_TIERS.map((t) => ({ key: `plan:${t}`, label: `28 days of ${TIER_LABEL[t]}` })),
+                  ]}
+                />
+                {giftPacks === null ? (
+                  <p className="text-xs text-danger-700">The gift catalogue couldn’t be read — only plan time can be sent now.</p>
+                ) : null}
+                <SubmitButton className="button-secondary h-11 px-4 text-sm" pendingLabel="Sending…">
+                  Send the gift
+                </SubmitButton>
+                {sentShopGifts === null ? (
+                  <p className="text-xs text-danger-700">This shop’s Setnayan gifts couldn’t be read.</p>
+                ) : sentShopGifts.length > 0 ? (
+                  <ul className="divide-y divide-ink/10 rounded-md border border-ink/10 text-sm">
+                    {sentShopGifts.map((g) => (
+                      <li key={g.gift_id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+                        <span>
+                          {adminGiftLine({
+                            type: g.gift_type,
+                            stockLine: g.stockLine ?? undefined,
+                            planTier: g.plan_tier,
+                            planDays: g.plan_days,
+                          })}{' '}
+                          <span className="text-xs text-ink/50">· sent {fmtDay(g.sent_at)}</span>
+                        </span>
+                        <span className="text-xs text-ink/70">
+                          {!g.claimed_at
+                            ? 'Waiting to be opened'
+                            : g.finished_at
+                              ? `Ended · ${g.finish_reason ?? 'done'}`
+                              : g.claim_choice === 'after' && !g.plan_starts_at
+                                ? 'Starts when their plan ends'
+                                : g.plan_ends_at
+                                  ? `Opened · runs to ${fmtDay(g.plan_ends_at)}`
+                                  : 'Opened'}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </form>
+            </AreaFence>
           </div>
         )}
 
@@ -596,18 +603,20 @@ export default async function AdminGiftsPage({ searchParams }: Props) {
               // cell — the archetype offers no actions API, on purpose.
               cell: (r) =>
                 r.kind === 'window' ? (
-                  <form action={setFreeWindowActive} className="inline-flex items-center gap-2">
-                    <input type="hidden" name="return_to" value="/admin/gifts" />
-                    <input type="hidden" name="promo_window_id" value={r.promo_window_id} />
-                    <input type="hidden" name="is_active" value="false" />
-                    <SubmitButton
-                      className="text-xs font-medium text-mulberry hover:underline"
-                      overlay={false}
-                      pendingLabel="…"
-                    >
-                      End deal
-                    </SubmitButton>
-                  </form>
+                  <AreaFence area="prices_promos" level="escalated" note="side">
+                    <form action={setFreeWindowActive} className="inline-flex items-center gap-2">
+                      <input type="hidden" name="return_to" value="/admin/gifts" />
+                      <input type="hidden" name="promo_window_id" value={r.promo_window_id} />
+                      <input type="hidden" name="is_active" value="false" />
+                      <SubmitButton
+                        className="text-xs font-medium text-mulberry hover:underline"
+                        overlay={false}
+                        pendingLabel="…"
+                      >
+                        End deal
+                      </SubmitButton>
+                    </form>
+                  </AreaFence>
                 ) : (
                   <Link
                     href={`/admin/vendors/${r.vendor_profile_id}/plan`}
@@ -670,118 +679,120 @@ export default async function AdminGiftsPage({ searchParams }: Props) {
           </p>
         )}
 
-        <form action={createFreeWindow} className={FRAME}>
-          <input type="hidden" name="return_to" value="/admin/gifts" />
-          <FormRows width="wide">
-            <PostedPickRow
-              name="Who qualifies"
-              fieldName="audience_type"
-              initial="all_vendors"
-              options={[
-                { key: 'all_vendors', label: 'Every verified supplier' },
-                { key: 'new_verified_vendors', label: 'Suppliers who register and get verified inside the window' },
-              ]}
-              about={{
-                words: (
-                  <>
-                    Both mean <strong>verified</strong> suppliers only — a pending or unverified shop
-                    never qualifies.
-                  </>
-                ),
-              }}
-              data="deal-audience"
-            />
-            <PostedTypedRow
-              name="Title"
-              fieldName="title"
-              required
-              maxLength={120}
-              placeholder="Founding shops — free Pro for the September intake"
-              data="deal-title"
-            />
-            <PostedTypedRow
-              name="Banner blurb (optional)"
-              fieldName="blurb"
-              maxLength={240}
-              placeholder="Pro is on us while you set up your shop."
-              data="deal-blurb"
-            />
-            <FormRow name="Window opens">
-              <input type="datetime-local" id="deal_starts" aria-label="Window opens" name="starts_at" required className={FIELD} />
-            </FormRow>
-            <FormRow name="Window closes">
-              <input type="datetime-local" id="deal_ends" aria-label="Window closes" name="ends_at" required className={FIELD} />
-            </FormRow>
-            <FormRow
-              name="Each supplier keeps it (days, optional)"
-              about={{
-                words: (
-                  <>
-                    The window decides <strong>who gets in</strong>; this decides{' '}
-                    <strong>how long each of them keeps it</strong>, counted from the moment they
-                    qualify. Leave it blank and the deal simply runs until the window closes.
-                  </>
-                ),
-              }}
-            >
-              <input
-                type="number"
-                id="deal_length"
-                aria-label="Each supplier keeps it (days, optional)"
-                name="deal_length_days"
-                min={1}
-                max={365}
-                placeholder="28"
-                className="input-field w-[120px] flex-none rounded-full"
+        <AreaFence area="prices_promos" level="escalated">
+          <form action={createFreeWindow} className={FRAME}>
+            <input type="hidden" name="return_to" value="/admin/gifts" />
+            <FormRows width="wide">
+              <PostedPickRow
+                name="Who qualifies"
+                fieldName="audience_type"
+                initial="all_vendors"
+                options={[
+                  { key: 'all_vendors', label: 'Every verified supplier' },
+                  { key: 'new_verified_vendors', label: 'Suppliers who register and get verified inside the window' },
+                ]}
+                about={{
+                  words: (
+                    <>
+                      Both mean <strong>verified</strong> suppliers only — a pending or unverified shop
+                      never qualifies.
+                    </>
+                  ),
+                }}
+                data="deal-audience"
               />
-            </FormRow>
-            <FormRow
-              name="What’s free"
-              about={{
-                words: (
-                  <>
-                    Prices come from the live supplier catalogue, never from code. Only <strong>tier</strong>{' '}
-                    plans can be given away: a supplier add-on can never be ₱0 (the catalogue CHECKs
-                    <code className="font-mono text-[11px]"> price_php &gt; 0</code>) and each add-on has its
-                    own gate, so freeing one is not a thing this deal can do. The highest tier you tick
-                    is the one suppliers get; the rest are kept on the record so the deal shows what it
-                    waived.
-                  </>
-                ),
-              }}
-              below={
-                <div className="flex flex-wrap gap-x-4 gap-y-2 pb-3">
-                  {vendorCatalogRead ? null : <ReadFailed what="the supplier catalogue — Create deal is off until it loads" />}
-                  {tierSkus.map((sku: V2VendorSku) => (
-                    <label key={sku.sku_code} className="text-sm">
-                      <input type="checkbox" name="service_keys" value={sku.sku_code} />{' '}
-                      {sku.title} <span className="text-ink/50">₱{formatPeso(sku.price_php)}</span>
-                    </label>
-                  ))}
-                </div>
-              }
-            />
-            <PostedTypedRow
-              name="Reason (logged, min. 10 characters)"
-              fieldName="reason"
-              placeholder="Founding-shop intake incentive, approved by ops"
-              data="deal-reason"
-            />
-          </FormRows>
+              <PostedTypedRow
+                name="Title"
+                fieldName="title"
+                required
+                maxLength={120}
+                placeholder="Founding shops — free Pro for the September intake"
+                data="deal-title"
+              />
+              <PostedTypedRow
+                name="Banner blurb (optional)"
+                fieldName="blurb"
+                maxLength={240}
+                placeholder="Pro is on us while you set up your shop."
+                data="deal-blurb"
+              />
+              <FormRow name="Window opens">
+                <input type="datetime-local" id="deal_starts" aria-label="Window opens" name="starts_at" required className={FIELD} />
+              </FormRow>
+              <FormRow name="Window closes">
+                <input type="datetime-local" id="deal_ends" aria-label="Window closes" name="ends_at" required className={FIELD} />
+              </FormRow>
+              <FormRow
+                name="Each supplier keeps it (days, optional)"
+                about={{
+                  words: (
+                    <>
+                      The window decides <strong>who gets in</strong>; this decides{' '}
+                      <strong>how long each of them keeps it</strong>, counted from the moment they
+                      qualify. Leave it blank and the deal simply runs until the window closes.
+                    </>
+                  ),
+                }}
+              >
+                <input
+                  type="number"
+                  id="deal_length"
+                  aria-label="Each supplier keeps it (days, optional)"
+                  name="deal_length_days"
+                  min={1}
+                  max={365}
+                  placeholder="28"
+                  className="input-field w-[120px] flex-none rounded-full"
+                />
+              </FormRow>
+              <FormRow
+                name="What’s free"
+                about={{
+                  words: (
+                    <>
+                      Prices come from the live supplier catalogue, never from code. Only <strong>tier</strong>{' '}
+                      plans can be given away: a supplier add-on can never be ₱0 (the catalogue CHECKs
+                      <code className="font-mono text-[11px]"> price_php &gt; 0</code>) and each add-on has its
+                      own gate, so freeing one is not a thing this deal can do. The highest tier you tick
+                      is the one suppliers get; the rest are kept on the record so the deal shows what it
+                      waived.
+                    </>
+                  ),
+                }}
+                below={
+                  <div className="flex flex-wrap gap-x-4 gap-y-2 pb-3">
+                    {vendorCatalogRead ? null : <ReadFailed what="the supplier catalogue — Create deal is off until it loads" />}
+                    {tierSkus.map((sku: V2VendorSku) => (
+                      <label key={sku.sku_code} className="text-sm">
+                        <input type="checkbox" name="service_keys" value={sku.sku_code} />{' '}
+                        {sku.title} <span className="text-ink/50">₱{formatPeso(sku.price_php)}</span>
+                      </label>
+                    ))}
+                  </div>
+                }
+              />
+              <PostedTypedRow
+                name="Reason (logged, min. 10 characters)"
+                fieldName="reason"
+                placeholder="Founding-shop intake incentive, approved by ops"
+                data="deal-reason"
+              />
+            </FormRows>
 
-          <div className="flex flex-wrap items-center justify-end gap-3 pb-2 pt-1">
-            <label className="text-xs text-ink/60">
-              <input type="checkbox" name="show_banner" /> Show a banner to suppliers
-            </label>
-            <SubmitButton
-              className={actionButtonClass('brand', { main: true })}
-              pendingLabel="Creating…"
-              disabled={!vendorCatalogRead}
-            >
-              Create deal
-            </SubmitButton>
-          </div>
-        </form>
+            <div className="flex flex-wrap items-center justify-end gap-3 pb-2 pt-1">
+              <label className="text-xs text-ink/60">
+                <input type="checkbox" name="show_banner" /> Show a banner to suppliers
+              </label>
+              <SubmitButton
+                className={actionButtonClass('brand', { main: true })}
+                pendingLabel="Creating…"
+                disabled={!vendorCatalogRead}
+              >
+                Create deal
+              </SubmitButton>
+            </div>
+          </form>
+        </AreaFence>
       </TemplateSection>
 
       {/* ══════════════════ COUPLE FREE WINDOWS (G5) ══════════════════
@@ -873,102 +884,106 @@ export default async function AdminGiftsPage({ searchParams }: Props) {
               header: 'Manage',
               align: 'right',
               cell: (w) => (
-                <form action={setFreeWindowActive} className="inline-flex items-center gap-2">
-                  <input type="hidden" name="return_to" value="/admin/gifts" />
-                  <input type="hidden" name="promo_window_id" value={w.promo_window_id} />
-                  <input type="hidden" name="is_active" value="false" />
-                  <SubmitButton
-                    className="text-xs font-medium text-mulberry hover:underline"
-                    overlay={false}
-                    pendingLabel="…"
-                  >
-                    End window
-                  </SubmitButton>
-                </form>
+                <AreaFence area="prices_promos" level="escalated" note="side">
+                  <form action={setFreeWindowActive} className="inline-flex items-center gap-2">
+                    <input type="hidden" name="return_to" value="/admin/gifts" />
+                    <input type="hidden" name="promo_window_id" value={w.promo_window_id} />
+                    <input type="hidden" name="is_active" value="false" />
+                    <SubmitButton
+                      className="text-xs font-medium text-mulberry hover:underline"
+                      overlay={false}
+                      pendingLabel="…"
+                    >
+                      End window
+                    </SubmitButton>
+                  </form>
+                </AreaFence>
               ),
             },
           ]}
         />
 
-        <form action={createFreeWindow} className={`${FRAME} mt-2.5`}>
-          <input type="hidden" name="return_to" value="/admin/gifts" />
-          <input type="hidden" name="audience_type" value="all_couples" />
-          <FormRows width="wide">
-            <PostedTypedRow
-              name="Title"
-              fieldName="title"
-              required
-              maxLength={120}
-              placeholder="Free Papic for December weddings"
-              data="couple-title"
-            />
-            <PostedTypedRow
-              name="Banner blurb (optional)"
-              fieldName="blurb"
-              maxLength={240}
-              placeholder="Every Papic camera is on us this weekend."
-              data="couple-blurb"
-            />
-            <FormRow name="Starts (PH time)">
-              <input type="datetime-local" id="couple_starts" aria-label="Starts (PH time)" name="starts_at" required className={FIELD} />
-            </FormRow>
-            <FormRow name="Ends (PH time)">
-              <input type="datetime-local" id="couple_ends" aria-label="Ends (PH time)" name="ends_at" required className={FIELD} />
-            </FormRow>
-            <FormRow
-              name="Only for events dated (optional)"
-              about={{
-                words: (
-                  <>
-                    Leave both blank to free these services for <strong>any event</strong>. Set one or
-                    both to restrict the freebie to couples whose event date falls in that range
-                    (inclusive) — use the same date in both fields for one specific date. An event with
-                    no locked date yet does not qualify for a date-restricted window.
-                  </>
-                ),
-              }}
-            >
-              <input type="date" id="couple_event_from" aria-label="Only for events dated (optional)" name="event_date_from" className={FIELD} />
-            </FormRow>
-            <FormRow name="through (optional)">
-              <input type="date" id="couple_event_to" aria-label="through (optional)" name="event_date_to" className={FIELD} />
-            </FormRow>
-            <FormRow
-              name="Services to make free"
-              below={
-                <div className="flex flex-wrap gap-x-4 gap-y-2 pb-3">
-                  {customerCatalogRead ? null : <ReadFailed what="the services — Create free window is off until they load" />}
-                  {customerCatalog.map((s: V2CustomerSku) => (
-                    <label key={s.service_code} className="text-sm">
-                      <input type="checkbox" name="service_keys" value={s.service_code} />{' '}
-                      {s.title} <span className="text-ink/50">₱{formatPeso(s.retail_price_php)}</span>
-                    </label>
-                  ))}
-                </div>
-              }
-            />
-            <PostedTypedRow
-              name="Reason (logged, min. 10 characters)"
-              fieldName="reason"
-              required
-              placeholder="Launch promo, approved by ops"
-              data="couple-reason"
-            />
-          </FormRows>
+        <AreaFence area="prices_promos" level="escalated">
+          <form action={createFreeWindow} className={`${FRAME} mt-2.5`}>
+            <input type="hidden" name="return_to" value="/admin/gifts" />
+            <input type="hidden" name="audience_type" value="all_couples" />
+            <FormRows width="wide">
+              <PostedTypedRow
+                name="Title"
+                fieldName="title"
+                required
+                maxLength={120}
+                placeholder="Free Papic for December weddings"
+                data="couple-title"
+              />
+              <PostedTypedRow
+                name="Banner blurb (optional)"
+                fieldName="blurb"
+                maxLength={240}
+                placeholder="Every Papic camera is on us this weekend."
+                data="couple-blurb"
+              />
+              <FormRow name="Starts (PH time)">
+                <input type="datetime-local" id="couple_starts" aria-label="Starts (PH time)" name="starts_at" required className={FIELD} />
+              </FormRow>
+              <FormRow name="Ends (PH time)">
+                <input type="datetime-local" id="couple_ends" aria-label="Ends (PH time)" name="ends_at" required className={FIELD} />
+              </FormRow>
+              <FormRow
+                name="Only for events dated (optional)"
+                about={{
+                  words: (
+                    <>
+                      Leave both blank to free these services for <strong>any event</strong>. Set one or
+                      both to restrict the freebie to couples whose event date falls in that range
+                      (inclusive) — use the same date in both fields for one specific date. An event with
+                      no locked date yet does not qualify for a date-restricted window.
+                    </>
+                  ),
+                }}
+              >
+                <input type="date" id="couple_event_from" aria-label="Only for events dated (optional)" name="event_date_from" className={FIELD} />
+              </FormRow>
+              <FormRow name="through (optional)">
+                <input type="date" id="couple_event_to" aria-label="through (optional)" name="event_date_to" className={FIELD} />
+              </FormRow>
+              <FormRow
+                name="Services to make free"
+                below={
+                  <div className="flex flex-wrap gap-x-4 gap-y-2 pb-3">
+                    {customerCatalogRead ? null : <ReadFailed what="the services — Create free window is off until they load" />}
+                    {customerCatalog.map((s: V2CustomerSku) => (
+                      <label key={s.service_code} className="text-sm">
+                        <input type="checkbox" name="service_keys" value={s.service_code} />{' '}
+                        {s.title} <span className="text-ink/50">₱{formatPeso(s.retail_price_php)}</span>
+                      </label>
+                    ))}
+                  </div>
+                }
+              />
+              <PostedTypedRow
+                name="Reason (logged, min. 10 characters)"
+                fieldName="reason"
+                required
+                placeholder="Launch promo, approved by ops"
+                data="couple-reason"
+              />
+            </FormRows>
 
-          <div className="flex flex-wrap items-center justify-end gap-3 pb-2 pt-1">
-            <label className="text-xs text-ink/60">
-              <input type="checkbox" name="show_banner" defaultChecked /> Show a banner to couples
-            </label>
-            <SubmitButton
-              className={actionButtonClass('brand', { main: true })}
-              pendingLabel="Creating…"
-              disabled={!customerCatalogRead}
-            >
-              Create free window
-            </SubmitButton>
-          </div>
-        </form>
+            <div className="flex flex-wrap items-center justify-end gap-3 pb-2 pt-1">
+              <label className="text-xs text-ink/60">
+                <input type="checkbox" name="show_banner" defaultChecked /> Show a banner to couples
+              </label>
+              <SubmitButton
+                className={actionButtonClass('brand', { main: true })}
+                pendingLabel="Creating…"
+                disabled={!customerCatalogRead}
+              >
+                Create free window
+              </SubmitButton>
+            </div>
+          </form>
+        </AreaFence>
       </TemplateSection>
 
       {/* 🎁 SUPPLIER GIFTS (owner 2026-11-04) — shops buy gifts as stock, put them on quotes, and they leave the stock
@@ -1036,83 +1051,85 @@ export default async function AdminGiftsPage({ searchParams }: Props) {
                 Cancel
               </Link>
             </p>
-            <form action={issueCompGrant}>
-              <input type="hidden" name="user_id" value={grantUser.user_id} />
-              <input type="hidden" name="return_to" value="/admin/gifts" />
-              <FormRows width="wide">
-                {grantUserEvents.length === 0 ? (
-                  <FormRow
-                    name="Applies to"
-                    about={{
-                      words:
-                        'This account hosts no events yet — the comp will apply account-wide, to whichever event they create next.',
-                    }}
-                  >
-                    <span className={TEMPLATE_SUBLINE}>This account hosts no events yet</span>
-                  </FormRow>
-                ) : (
+            <AreaFence area="gifts_comps" level="escalated">
+              <form action={issueCompGrant}>
+                <input type="hidden" name="user_id" value={grantUser.user_id} />
+                <input type="hidden" name="return_to" value="/admin/gifts" />
+                <FormRows width="wide">
+                  {grantUserEvents.length === 0 ? (
+                    <FormRow
+                      name="Applies to"
+                      about={{
+                        words:
+                          'This account hosts no events yet — the comp will apply account-wide, to whichever event they create next.',
+                      }}
+                    >
+                      <span className={TEMPLATE_SUBLINE}>This account hosts no events yet</span>
+                    </FormRow>
+                  ) : (
+                    <PostedPickRow
+                      name="Applies to"
+                      fieldName="event_id"
+                      initial={EVERY_EVENT}
+                      blankKey={EVERY_EVENT}
+                      options={[
+                        { key: EVERY_EVENT, label: 'Every event this account hosts' },
+                        ...grantUserEvents.map((e) => ({
+                          key: e.event_id,
+                          label: `${e.display_name} (${typeName(e.event_type)}${
+                            e.event_date
+                              ? `, ${new Date(e.event_date).toLocaleDateString('en-PH', { timeZone: 'Asia/Manila', year: 'numeric', month: 'short', day: 'numeric' })}`
+                              : ''
+                          })`,
+                        })),
+                      ]}
+                      data="event_id"
+                    />
+                  )}
                   <PostedPickRow
-                    name="Applies to"
-                    fieldName="event_id"
-                    initial={EVERY_EVENT}
-                    blankKey={EVERY_EVENT}
+                    name="Scope"
+                    fieldName="scope"
+                    initial="all_services"
                     options={[
-                      { key: EVERY_EVENT, label: 'Every event this account hosts' },
-                      ...grantUserEvents.map((e) => ({
-                        key: e.event_id,
-                        label: `${e.display_name} (${typeName(e.event_type)}${
-                          e.event_date
-                            ? `, ${new Date(e.event_date).toLocaleDateString('en-PH', { timeZone: 'Asia/Manila', year: 'numeric', month: 'short', day: 'numeric' })}`
-                            : ''
-                        })`,
-                      })),
+                      { key: 'all_services', label: 'All services' },
+                      { key: 'specific_skus', label: 'Specific services (comma-separated SKUs below)' },
                     ]}
-                    data="event_id"
+                    data="scope"
                   />
-                )}
-                <PostedPickRow
-                  name="Scope"
-                  fieldName="scope"
-                  initial="all_services"
-                  options={[
-                    { key: 'all_services', label: 'All services' },
-                    { key: 'specific_skus', label: 'Specific services (comma-separated SKUs below)' },
-                  ]}
-                  data="scope"
-                />
-                <PostedTypedRow
-                  name="SKUs"
-                  fieldName="scoped_skus"
-                  about={{ words: '(only used when scope is specific services)' }}
-                  data="scoped_skus"
-                />
-                <FormRow name="Expires (optional, blank = lifetime)">
-                  <input type="datetime-local" id="expiry_at" aria-label="Expires (optional, blank = lifetime)" name="expiry_at" className={FIELD} />
-                </FormRow>
-                <FormRow name="Retail value, ₱ (optional)">
-                  <input
-                    type="number"
-                    id="retail_value_php"
-                    aria-label="Retail value, ₱ (optional)"
-                    name="retail_value_php"
-                    min={0}
-                    className="input-field w-[120px] flex-none rounded-full"
+                  <PostedTypedRow
+                    name="SKUs"
+                    fieldName="scoped_skus"
+                    about={{ words: '(only used when scope is specific services)' }}
+                    data="scoped_skus"
                   />
-                </FormRow>
-                <PostedTypedRow
-                  name="Rationale (logged, min. 20 characters)"
-                  fieldName="rationale"
-                  long
-                  placeholder="Why this account, why this scope, who approved it."
-                  data="rationale"
-                />
-              </FormRows>
-              <div className="flex justify-end pb-2 pt-1">
-                <SubmitButton className={actionButtonClass('brand', { main: true })} pendingLabel="Saving…">
-                  Issue comp
-                </SubmitButton>
-              </div>
-            </form>
+                  <FormRow name="Expires (optional, blank = lifetime)">
+                    <input type="datetime-local" id="expiry_at" aria-label="Expires (optional, blank = lifetime)" name="expiry_at" className={FIELD} />
+                  </FormRow>
+                  <FormRow name="Retail value, ₱ (optional)">
+                    <input
+                      type="number"
+                      id="retail_value_php"
+                      aria-label="Retail value, ₱ (optional)"
+                      name="retail_value_php"
+                      min={0}
+                      className="input-field w-[120px] flex-none rounded-full"
+                    />
+                  </FormRow>
+                  <PostedTypedRow
+                    name="Rationale (logged, min. 20 characters)"
+                    fieldName="rationale"
+                    long
+                    placeholder="Why this account, why this scope, who approved it."
+                    data="rationale"
+                  />
+                </FormRows>
+                <div className="flex justify-end pb-2 pt-1">
+                  <SubmitButton className={actionButtonClass('brand', { main: true })} pendingLabel="Saving…">
+                    Issue comp
+                  </SubmitButton>
+                </div>
+              </form>
+            </AreaFence>
           </div>
         )}
 
@@ -1171,24 +1188,26 @@ export default async function AdminGiftsPage({ searchParams }: Props) {
               // A row that settles on one click renders its own form in its own
               // cell — the archetype offers no actions API, on purpose.
               cell: (g) => (
-                <form action={revokeCompGrant} className="inline-flex items-center gap-1">
-                  <input type="hidden" name="grant_id" value={g.grant_id} />
-                  <input
-                    type="text"
-                    name="reason"
-                    placeholder="Revoke reason…"
-                    required
-                    minLength={10}
-                    className="w-32 rounded-md border border-ink/15 bg-paper px-2 py-1 text-xs"
-                  />
-                  <SubmitButton
-                    className="text-xs font-medium text-mulberry hover:underline"
-                    overlay={false}
-                    pendingLabel="…"
-                  >
-                    Revoke
-                  </SubmitButton>
-                </form>
+                <AreaFence area="gifts_comps" level="escalated" note="side">
+                  <form action={revokeCompGrant} className="inline-flex items-center gap-1">
+                    <input type="hidden" name="grant_id" value={g.grant_id} />
+                    <input
+                      type="text"
+                      name="reason"
+                      placeholder="Revoke reason…"
+                      required
+                      minLength={10}
+                      className="w-32 rounded-md border border-ink/15 bg-paper px-2 py-1 text-xs"
+                    />
+                    <SubmitButton
+                      className="text-xs font-medium text-mulberry hover:underline"
+                      overlay={false}
+                      pendingLabel="…"
+                    >
+                      Revoke
+                    </SubmitButton>
+                  </form>
+                </AreaFence>
               ),
             },
           ]}

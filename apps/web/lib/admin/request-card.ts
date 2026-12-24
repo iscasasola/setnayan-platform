@@ -21,7 +21,7 @@
  * Pure: no React, no database — so the words can be tested by calling them.
  */
 
-import { LOCKED_FIELD_LABEL, isLockedIdentityFieldKey } from '@/lib/vendor-corrections';
+import { isLockedIdentityFieldKey, lockedFieldInSentence } from '@/lib/vendor-corrections';
 import { SUPPLIER_WORK_REASONS, correctionReasonList, type ReasonList } from '@/lib/admin/supplier-work';
 import { PLAN_PERIOD } from '@/lib/vendor-plan-change-words';
 
@@ -105,8 +105,7 @@ export function correctionAsk(fieldKey: string | null | undefined): string {
     case 'business_slug':
       return 'wants a new web address';
     default: {
-      const label = isLockedIdentityFieldKey(fieldKey) ? LOCKED_FIELD_LABEL[fieldKey] : null;
-      return label ? `wants to change its ${label.charAt(0).toLowerCase()}${label.slice(1)}` : 'wants to change a locked detail';
+      return isLockedIdentityFieldKey(fieldKey) ? `wants to change its ${lockedFieldInSentence(fieldKey)}` : 'wants to change a locked detail';
     }
   }
 }
@@ -125,7 +124,7 @@ export function readableValue(fieldKey: string | null | undefined, raw: string |
 
 /** The decline sheet for a correction: its title, who reads it, and the list that FITS the field. */
 export function correctionDecline(fieldKey: string | null | undefined, shopName: string): CardButton['reasons'] {
-  const label = isLockedIdentityFieldKey(fieldKey) ? LOCKED_FIELD_LABEL[fieldKey].toLowerCase() : 'change';
+  const label = isLockedIdentityFieldKey(fieldKey) ? lockedFieldInSentence(fieldKey) : 'change';
   return {
     title: fieldKey === 'logo_url' ? 'Why are you declining the new logo?' : `Why are you declining the new ${label}?`,
     reader: `${shopName} will read this.`,

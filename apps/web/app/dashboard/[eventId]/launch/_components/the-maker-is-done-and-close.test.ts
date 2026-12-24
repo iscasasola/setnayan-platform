@@ -222,7 +222,13 @@ test('4c · a phone’s or a browser’s Back asks the same, and closing a layer
   assert.equal(backAsksMayArm(null, id), true);
   assert.equal(backAsksMayArm({ snLayer: 'layer-3' }, id), false);
   assert.equal(backAsksMayArm({ [BACK_ASKS_KEY]: id }, id), false);
+  // A save that refreshes the page: the router rewrites the entry with its own state alone, and the key stays (24 Dec 2026).
+  const { keepAskKey } = await import('@/lib/use-back-asks');
+  assert.deepEqual(keepAskKey({ [BACK_ASKS_KEY]: id, snLayer: 'layer-3' }, { __NA: true }), { __NA: true, [BACK_ASKS_KEY]: id });
+  assert.deepEqual(keepAskKey(null, { __NA: true }), { __NA: true });
+  assert.deepEqual(keepAskKey({ [BACK_ASKS_KEY]: id }, { mine: 1 }), { mine: 1 }, 'a rewrite that is not the router’s is left alone');
   const hook = code('lib/use-back-asks.ts');
+  assert.match(hook, /const letGo = keepKeyThroughRewrites\(\);/);
   assert.match(hook, /if \(!backAsksMayArm\(st, mine\)\) return;\s*window\.history\.pushState\(\{ \.\.\.\(st \?\? \{\}\), \[BACK_ASKS_KEY\]: mine \}, ''\);/);
   assert.match(hook, /guarded\.current = false;\s*onBackRef\.current\(\);/);
 });

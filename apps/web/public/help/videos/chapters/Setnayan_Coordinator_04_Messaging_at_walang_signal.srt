@@ -1,0 +1,52 @@
+1
+00:00:02,700 --> 00:00:07,380
+Coordinator guide, part four: Messaging at walang signal.
+
+2
+00:00:09,080 --> 00:00:15,255
+Para sa announcement sa lahat ng guests, piliin ang Announce sa dropdown ng Event Hub.
+
+3
+00:00:15,255 --> 00:00:17,768
+Lalabas ito sa page ng bawat guest.
+
+4
+00:00:19,468 --> 00:00:22,292
+Para sa hosts, i-tap ang Chats sa event.
+
+5
+00:00:22,292 --> 00:00:26,668
+Sa loob ng event ng couple, nasa chats din ang bawat supplier.
+
+6
+00:00:28,368 --> 00:00:32,240
+Sa chats ng event, sa Groups, buksan ang Day-of crew.
+
+7
+00:00:32,240 --> 00:00:38,304
+Kayo at ang hosts ang pwedeng magdagdag ng suppliers dito, para sa load-in at cues.
+
+8
+00:00:40,004 --> 00:00:46,837
+Bago ang event, sa Home ng event, hanapin ang Ready for no signal at i-tap ang Update now.
+
+9
+00:00:46,837 --> 00:00:51,620
+Mase-save ang guest list, seat plan, at Check-in desk sa phone.
+
+10
+00:00:53,320 --> 00:00:58,412
+Tandaan po: ang events ninyo ay nasa Clients, Coordinating.
+
+11
+00:00:58,412 --> 00:01:02,296
+Ang Check-in ay nasa taas ng event ng couple.
+
+12
+00:01:02,296 --> 00:01:05,403
+At i-tap ang Update now bago umalis.
+
+13
+00:01:05,403 --> 00:01:06,352
+Salamat po!
+

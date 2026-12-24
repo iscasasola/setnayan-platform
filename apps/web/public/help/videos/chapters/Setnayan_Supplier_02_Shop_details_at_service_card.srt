@@ -1,0 +1,36 @@
+1
+00:00:02,700 --> 00:00:07,524
+Supplier guide, part two: Shop details at service card.
+
+2
+00:00:09,224 --> 00:00:14,466
+Ngayon, ang setup. Mula sa Today, i-tap ang Finish your details.
+
+3
+00:00:14,466 --> 00:00:21,920
+I-tap ang Add what is left, at punan ang address, contact number, email, at taon ng simula.
+
+4
+00:00:23,620 --> 00:00:29,143
+Kapag lumabas ang Finish your basic setup first, kulang pa ang details.
+
+5
+00:00:29,143 --> 00:00:34,900
+I-tap ang Back to setup. Hindi kailangang verified ang shop para mag-scan.
+
+6
+00:00:36,600 --> 00:00:40,815
+Balik sa Today, i-tap ang Make your first service card.
+
+7
+00:00:40,815 --> 00:00:44,416
+Pumili ng service, lagyan ng presyo at litrato.
+
+8
+00:00:44,416 --> 00:00:47,328
+Bawat service ay may sariling scanner.
+
+9
+00:00:49,028 --> 00:00:52,748
+Sa susunod na video: Scanner setup sa Hub.
+

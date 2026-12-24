@@ -6,6 +6,7 @@ import { PageMasthead } from '@/app/_components/page-masthead';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { deletionReasonLabel } from '@/lib/event-deletion-reasons';
 import { approveEventDeletion, rejectEventDeletion } from './actions';
+import { AreaFence } from '@/app/admin/_components/area-fence';
 
 export const dynamic = 'force-dynamic';
 
@@ -114,40 +115,42 @@ export default async function EventDeletionsPage() {
                 note is not admin bookkeeping, it is the reply. Two boxes would
                 mean one of them is always the wrong one to have typed in.
               */}
-              <form className="mt-3 grid gap-2">
-                <input type="hidden" name="request_id" value={r.id as string} />
-                <label className="block text-[13px] font-semibold text-ink/70">
-                  What you did about the money — they read this
-                  <textarea
-                    name="admin_note"
-                    required
-                    rows={2}
-                    maxLength={2000}
-                    className="mt-1 w-full rounded-lg border border-ink/20 bg-cream px-2.5 py-1.5 text-sm font-normal text-ink outline-none focus:border-mulberry"
-                  />
-                </label>
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="submit"
-                    formAction={approveEventDeletion}
-                    className={actionButtonClass('danger', { main: true })}
-                  >
-                    <Trash2 aria-hidden strokeWidth={1.9} />
-                    <span className="lbl">Remove it for good</span>
-                  </button>
-                  <button
-                    type="submit"
-                    formAction={rejectEventDeletion}
-                    className={actionButtonClass('neutral')}
-                  >
-                    <Undo2 aria-hidden strokeWidth={1.9} />
-                    <span className="lbl">Keep it, and tell them why</span>
-                  </button>
-                  <span className="text-[12px] text-ink/50">
-                    Removing destroys its photos and ends what was paid for.
-                  </span>
-                </div>
-              </form>
+              <AreaFence area="deletions" level="escalated">
+                <form className="mt-3 grid gap-2">
+                  <input type="hidden" name="request_id" value={r.id as string} />
+                  <label className="block text-[13px] font-semibold text-ink/70">
+                    What you did about the money — they read this
+                    <textarea
+                      name="admin_note"
+                      required
+                      rows={2}
+                      maxLength={2000}
+                      className="mt-1 w-full rounded-lg border border-ink/20 bg-cream px-2.5 py-1.5 text-sm font-normal text-ink outline-none focus:border-mulberry"
+                    />
+                  </label>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="submit"
+                      formAction={approveEventDeletion}
+                      className={actionButtonClass('danger', { main: true })}
+                    >
+                      <Trash2 aria-hidden strokeWidth={1.9} />
+                      <span className="lbl">Remove it for good</span>
+                    </button>
+                    <button
+                      type="submit"
+                      formAction={rejectEventDeletion}
+                      className={actionButtonClass('neutral')}
+                    >
+                      <Undo2 aria-hidden strokeWidth={1.9} />
+                      <span className="lbl">Keep it, and tell them why</span>
+                    </button>
+                    <span className="text-[12px] text-ink/50">
+                      Removing destroys its photos and ends what was paid for.
+                    </span>
+                  </div>
+                </form>
+              </AreaFence>
             </li>
           ))}
         </ul>

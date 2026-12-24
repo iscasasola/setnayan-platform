@@ -80,6 +80,12 @@ export const LOCKED_FIELD_LABEL: Record<LockedIdentityFieldKey, string> = {
   business_slug: 'Web address',
 };
 
+/** The label inside a sentence: "Shop name" reads "shop name", and "HQ address" keeps its capitals. */
+export function lockedFieldInSentence(fieldKey: LockedIdentityFieldKey): string {
+  const label = LOCKED_FIELD_LABEL[fieldKey];
+  return /^[A-Z]{2}/.test(label) ? label : `${label.charAt(0).toLowerCase()}${label.slice(1)}`;
+}
+
 /** The exact copy surfaced when a verified vendor tries to edit a locked field. */
 export const VERIFIED_LOCK_ERROR =
   'Your shop is verified, so these details are locked. Request a correction instead.';

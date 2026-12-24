@@ -1,0 +1,76 @@
+1
+00:00:02,700 --> 00:00:07,474
+Magandang araw po, at nakikiramay po kami sa inyong pamilya.
+
+2
+00:00:07,474 --> 00:00:11,532
+Gabay sa lamay, part one: Simula: paggawa ng event.
+
+3
+00:00:13,232 --> 00:00:15,470
+Mag-sign up sa setnayan.com.
+
+4
+00:00:15,470 --> 00:00:18,748
+Ang unang tanong: How should we call you?
+
+5
+00:00:18,748 --> 00:00:23,384
+I-type ang pangalan ninyo sa Display name, tapos Continue.
+
+6
+00:00:25,084 --> 00:00:27,584
+Step 2: anong klaseng event?
+
+7
+00:00:27,584 --> 00:00:30,351
+Tingnan muna ang Who is it for.
+
+8
+00:00:30,351 --> 00:00:36,868
+Naka-You ito sa simula. I-tap ito, at piliin ang Someone who passed away.
+
+9
+00:00:38,568 --> 00:00:40,994
+Dalawa na lang ang lalabas.
+
+10
+00:00:40,994 --> 00:00:46,296
+Piliin ang Wake. Ito ang para sa lamay, hanggang sa libing.
+
+11
+00:00:47,996 --> 00:00:50,988
+Step 3: What should we call your wake?
+
+12
+00:00:50,988 --> 00:00:57,444
+I-type ang pangalan ng mahal ninyo sa buhay, halimbawa, Lola Nena, tapos Continue.
+
+13
+00:00:57,444 --> 00:01:00,908
+Ito ang makikita ng pamilya at mga kaibigan.
+
+14
+00:01:02,608 --> 00:01:07,873
+Step 4: When is it? Piliin ang petsa sa kalendaryo, tapos Continue.
+
+15
+00:01:07,873 --> 00:01:14,632
+Kung hindi pa sigurado, pwede itong iwanang blangko, at pwede pa itong baguhin mamaya.
+
+16
+00:01:16,332 --> 00:01:18,863
+Step 5: Where is it happening?
+
+17
+00:01:18,863 --> 00:01:24,600
+Piliin ang region ninyo, para malapit ang mga supplier na ipapakita.
+
+18
+00:01:24,600 --> 00:01:27,300
+Tapos i-tap ang Create my event.
+
+19
+00:01:29,000 --> 00:01:32,240
+Sa susunod na video: Tour ng dashboard.
+

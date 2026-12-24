@@ -1,3 +1,4 @@
+import { AreaFence, AreaNote } from '@/app/admin/_components/area-fence';
 import { ArrowDown, ArrowUp, Plus, Trash2, Wallet } from 'lucide-react';
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { BackButton } from '@/app/_components/back-button';
@@ -259,6 +260,9 @@ export default async function PaymentMethodsAdminPage({ searchParams }: Props) {
         </FormFlash>
       ) : null}
 
+      {/* Every control from here down is Receiving accounts · Escalated: one reason, then the whole list off. */}
+      <AreaNote area="receiving_accounts" level="escalated" />
+      <AreaFence area="receiving_accounts" level="escalated" note="none">
       {/* ── THE LIST (owner 2026-10-01) ───────────────────────────────────── */}
       <section className="space-y-4" aria-labelledby="our-accounts">
         <div className="flex items-center gap-2">
@@ -409,6 +413,7 @@ export default async function PaymentMethodsAdminPage({ searchParams }: Props) {
           Save
         </SubmitButton>
       </form>
+      </AreaFence>
 
       <div className="mt-10 space-y-2 border-t border-ink/10 pt-8">
         <h2 className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink/55">

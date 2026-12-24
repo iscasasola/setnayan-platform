@@ -178,12 +178,9 @@ function buttonLike(el: Opening): boolean {
 
 /**
  * Nested buttons that were there BEFORE this guard, each with its reason. The list may only shrink.
- * · The admin palette slot (`color-range-manipulator.tsx`): the slot card is a <button> holding its Load and Clear
- *   buttons. Untangling it changes the card's layout, so it waits for its own fix.
+ * Empty since 24 Dec 2026: the admin palette slot's Load and Clear became the slot button's siblings.
  */
-const KNOWN_NESTED: Record<string, number> = {
-  'app/admin/moodboard-library/_components/color-range-manipulator.tsx': 2,
-};
+const KNOWN_NESTED: Record<string, number> = {};
 
 test('4. no button inside a button, and a surface that took role="button" for the keyboard keeps its own look', () => {
   const nested: string[] = [];

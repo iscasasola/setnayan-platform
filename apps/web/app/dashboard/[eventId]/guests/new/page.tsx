@@ -32,31 +32,11 @@ import { NewGuestGroupField, NewGuestRolesField } from '../_components/new-guest
 import type { OwnGroup } from '../_components/guest-group-picker';
 import { pickItems } from '@/lib/role-alternatives';
 import { createGuest } from './actions';
+import { newGuestErrorWords } from './error-words';
+import { StayForm } from '@/app/_components/stay-form';
 import { HOST_NOTE_MAX } from '@/lib/guest-host-note';
 
 export const metadata = { title: 'Add guest' };
-
-const ERROR_COPY: Record<string, string> = {
-  missing_name: 'Please enter both first and last name.',
-  missing_side: 'Choose which side this guest is on.',
-  missing_group: 'Choose a group category for this guest.',
-  invalid_role: 'Invalid role selection.',
-  invalid_rsvp: 'Invalid RSVP status.',
-  invalid_meal: 'Invalid meal preference.',
-  finalized: 'Your guest list is finalized — the guest count is locked and can no longer be changed.',
-  save_failed: 'Couldn’t add this guest — nothing was saved. Try again.',
-  plus_one_failed: 'The guest was added, but their plus-one couldn’t be saved. Add the plus-one from their card.',
-};
-
-/** A2-D7 (SW-RAWDB): fixed words for a known key; `dup_<role>` names the role; anything else is the fallback. The
- *  address bar's own text is never printed. */
-function errorWords(raw: string): string {
-  const known = ERROR_COPY[raw];
-  if (known) return known;
-  const dup = /^dup_(bride|groom|wali|imam|wakil)$/.exec(raw);
-  if (dup) return singletonRoleDuplicateMessage(dup[1] as GuestRole);
-  return 'Couldn’t add this guest — nothing was saved. Try again.';
-}
 
 const SIDE_OPTIONS: GuestSide[] = ['bride', 'groom', 'both'];
 const RSVP_OPTIONS: RsvpStatus[] = ['pending', 'attending', 'declined', 'maybe'];
@@ -72,7 +52,7 @@ type Props = {
 export default async function NewGuestPage({ params, searchParams }: Props) {
   const { eventId } = await params;
   const search = await searchParams;
-  const errorMessage = search.error ? errorWords(search.error) : null;
+  const errorMessage = search.error ? newGuestErrorWords(search.error) : null;
 
   // Hide bride/groom from the dropdown when already assigned in the event;
   // the DB partial unique indexes (migration 20260531010000) make a second
@@ -173,7 +153,10 @@ export default async function NewGuestPage({ params, searchParams }: Props) {
         </p>
       ) : null}
 
-      <form action={action} className="space-y-5">
+      {/* Sent in place: with no signal, or refused, every field keeps what was typed and the reason is said by the button
+          (couple walk, 24 Dec 2026 — a lost request emptied the whole form without a word). */}
+      <StayForm door="guests.createGuest" action={action} resetOnSaved={false} className="space-y-5">
+        <input type="hidden" name="event_id" value={eventId} />
         <GuestNameFields eventId={eventId} pool={namePool} hasSides={hasSides} />
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -328,7 +311,7 @@ export default async function NewGuestPage({ params, searchParams }: Props) {
             Cancel
           </Link>
         </div>
-      </form>
+      </StayForm>
     </div>
     </RoleNamesProvider>
   );

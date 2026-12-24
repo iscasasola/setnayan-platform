@@ -42,6 +42,7 @@ import { resolveEventMonogramSvg } from '@/lib/monogram-svg-safe';
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { formatCount } from '@/lib/format-number';
 import { HANDOFF_STUCK_MS, isUnconfirmedHandOff } from '@/lib/social/fb-queue';
+import { manilaDayLabel } from '@/lib/admin/manila-stamp';
 
 /**
  * SocialQueueSurface — the Social Sharing & Featuring Program mission control,
@@ -587,7 +588,7 @@ export async function SocialQueueSurface({
                       {ev?.display_name || 'Unnamed event'}
                     </p>
                     <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-ink/70">
-                      Revoked {c.revoked_at?.slice(0, 10)} · posted {c.posted_at?.slice(0, 10)}
+                      Revoked {c.revoked_at ? manilaDayLabel(c.revoked_at) : ''} · posted {c.posted_at ? manilaDayLabel(c.posted_at) : ''}
                     </p>
                   </header>
                   <p className="text-xs text-ink/70">
@@ -605,7 +606,7 @@ export async function SocialQueueSurface({
                   ) : (
                     <p className="text-xs text-ink/55">
                       No post URL on file — find it on the page timeline near{' '}
-                      {c.posted_at?.slice(0, 10)}.
+                      {c.posted_at ? manilaDayLabel(c.posted_at) : ''}.
                     </p>
                   )}
                   <form action={markConsentTakenDown}>

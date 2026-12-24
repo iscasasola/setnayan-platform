@@ -1,12 +1,13 @@
 'use client';
 
+import { AreaFence } from '@/app/admin/_components/area-fence';
 import { useId, useState } from 'react';
 import { AtSign, Merge, Send, ShieldOff, Trash2, X, type LucideIcon } from 'lucide-react';
 
 import { ActionButton, EqualRow } from '@/components/action-button';
 import { FormRows, TypedRow } from '@/app/_components/form-row';
 import { Sheet } from '@/app/_components/sheet';
-import { OTHER_REASON, cleanNewEmail, parseMergeTarget } from '@/lib/admin-help/person';
+import { OTHER_REASON, PERSON_OP_LEVEL, cleanNewEmail, isPersonOp, parseMergeTarget } from '@/lib/admin-help/person';
 
 /**
  * 🧾 THE ONE CONFIRM SHEET for the person record's help acts (owner 11 Dec 2026, ADMIN FIND AND HELP ANYONE; drawing
@@ -58,18 +59,27 @@ export function PersonActSheet(props: {
 
   const close = () => setOpen(false);
   const TriggerIcon = ICONS[props.trigger.icon];
+  const trigger = (
+    <ActionButton
+      tone={props.trigger.danger ? 'danger' : 'neutral'}
+      icon={TriggerIcon}
+      label={props.trigger.label}
+      type="button"
+      aria-haspopup="dialog"
+      onClick={() => setOpen(true)}
+    />
+  );
   const SubmitIcon = ICONS[props.submit.icon];
 
   return (
     <>
-      <ActionButton
-        tone={props.trigger.danger ? 'danger' : 'neutral'}
-        icon={TriggerIcon}
-        label={props.trigger.label}
-        type="button"
-        aria-haspopup="dialog"
-        onClick={() => setOpen(true)}
-      />
+      {props.op && isPersonOp(props.op) ? (
+        <AreaFence area="help" level={PERSON_OP_LEVEL[props.op]} note="side">
+          {trigger}
+        </AreaFence>
+      ) : (
+        trigger
+      )}
       <Sheet open={open} onClose={close} labelledById={titleId} rise>
         <form action={props.action} className="px-4 pb-5 pt-1">
           {props.op ? <input type="hidden" name="op" value={props.op} /> : null}

@@ -1,3 +1,4 @@
+import { AreaFence } from '@/app/admin/_components/area-fence';
 import { getCurrentUser } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
@@ -299,30 +300,32 @@ export default async function AdminSubscriptionsPage({ searchParams }: Props) {
                     </span>
                   </p>
 
-                  <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-                    <form action={approveSubscription}>
-                      <input type="hidden" name="purchase_id" value={p.purchase_id} />
-                      <SubmitButton className={actionButtonClass('ok', { main: true })} pendingLabel="Confirming…">
-                        Confirm payment &amp; activate plan
-                      </SubmitButton>
-                    </form>
-                    <form
-                      action={rejectSubscription}
-                      className="flex min-w-0 flex-1 items-center gap-2 sm:max-w-sm"
-                    >
-                      <input type="hidden" name="purchase_id" value={p.purchase_id} />
-                      <div className="min-w-0 flex-1">
-                        {/* The house typed row, posted with the form under the same name (`reason`). */}
-                        <PostedFieldRow name="Reason (optional)" fieldName="reason" />
-                      </div>
-                      <SubmitButton
-                        pendingLabel="Rejecting…"
-                        className={actionButtonClass('danger')}
+                  <AreaFence area="payments" level="basic">
+                    <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+                      <form action={approveSubscription}>
+                        <input type="hidden" name="purchase_id" value={p.purchase_id} />
+                        <SubmitButton className={actionButtonClass('ok', { main: true })} pendingLabel="Confirming…">
+                          Confirm payment &amp; activate plan
+                        </SubmitButton>
+                      </form>
+                      <form
+                        action={rejectSubscription}
+                        className="flex min-w-0 flex-1 flex-wrap items-center gap-2 max-sm:basis-full sm:max-w-sm sm:flex-nowrap"
                       >
-                        Reject
-                      </SubmitButton>
-                    </form>
-                  </div>
+                        <input type="hidden" name="purchase_id" value={p.purchase_id} />
+                        <div className="w-full min-w-0 sm:w-auto sm:flex-1">
+                          {/* The house typed row, posted with the form under the same name (`reason`). */}
+                          <PostedFieldRow name="Reason (optional)" fieldName="reason" />
+                        </div>
+                        <SubmitButton
+                          pendingLabel="Rejecting…"
+                          className={actionButtonClass('danger')}
+                        >
+                          Reject
+                        </SubmitButton>
+                      </form>
+                    </div>
+                  </AreaFence>
                 </li>
               );
             })}

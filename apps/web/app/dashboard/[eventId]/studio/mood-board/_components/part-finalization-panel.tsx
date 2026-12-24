@@ -48,6 +48,7 @@ import {
   liveByPart,
   type PartFinalizationRecord,
 } from '@/lib/moodboard-finalization-rows';
+import { thrownWords } from '@/lib/thrown-words';
 
 /**
  * One row of the panel, RESOLVED ON THE SERVER.
@@ -117,7 +118,7 @@ export function PartFinalizationPanel({
         // renders identically to success.
         if (r.status !== 'ok') setMessage(refusalText(r.status));
       } catch (e) {
-        setMessage(e instanceof Error ? e.message : 'Something went wrong.');
+        setMessage(thrownWords(e, 'Something went wrong.'));
       } finally {
         setPendingPart(null);
       }

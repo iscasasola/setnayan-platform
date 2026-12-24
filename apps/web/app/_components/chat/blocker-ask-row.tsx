@@ -15,6 +15,7 @@ import { Check, X } from 'lucide-react';
 
 import { ActionButton } from '@/components/action-button';
 import { AskSubmit } from '@/app/_components/ask-submit';
+import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
 const DeclineReasonFields = dynamic(() => import('@/app/_components/decline-reason-fields').then((m) => m.DeclineReasonFields));
 
@@ -34,7 +35,7 @@ export function BlockerAskRow({
   const [declining, setDeclining] = useState(false);
   if (declining) {
     return (
-      <form action={declineLock} className="mt-3" data-blocker-ask-row="declining">
+      <NotThroughForm action={declineLock} className="mt-3" data-blocker-ask-row="declining">
         <input type="hidden" name="vendor_id" value={eventVendorId} />
         <input type="hidden" name="return_to" value={returnTo} />
         <DeclineReasonFields />
@@ -42,17 +43,17 @@ export function BlockerAskRow({
           <ActionButton tone="neutral" quiet icon={<X {...ico} />} label="Not now" onClick={() => setDeclining(false)} className="!h-11 !min-h-11 w-full" />
           <AskSubmit tone="danger" main icon={<X {...ico} />} label="Turn it down" pendingLabel="Sending…" className="w-full" />
         </div>
-      </form>
+      </NotThroughForm>
     );
   }
   return (
     <div className="mt-3 grid grid-cols-2 gap-2" data-blocker-ask-row="">
       <ActionButton tone="danger" icon={<X {...ico} />} label="Turn down" onClick={() => setDeclining(true)} className="!h-11 !min-h-11 w-full" />
-      <form action={agreeLock} className="contents">
+      <NotThroughForm action={agreeLock} className="contents">
         <input type="hidden" name="vendor_id" value={eventVendorId} />
         <input type="hidden" name="return_to" value={returnTo} />
         <AskSubmit tone="ok" main icon={<Check {...ico} />} label="Agree and book" pendingLabel="Agreeing…" className="w-full" />
-      </form>
+      </NotThroughForm>
     </div>
   );
 }

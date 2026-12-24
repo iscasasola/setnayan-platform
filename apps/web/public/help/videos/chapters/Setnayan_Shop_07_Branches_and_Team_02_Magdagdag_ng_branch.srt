@@ -1,0 +1,72 @@
+1
+00:00:02,700 --> 00:00:07,020
+Shop guide seven, part two: Magdagdag ng branch.
+
+2
+00:00:08,720 --> 00:00:14,471
+Ngayon, ang branches. Kailangang tanggap na muna ang papers ng main shop.
+
+3
+00:00:14,471 --> 00:00:19,592
+Mula sa Settings, i-tap ang Papers para bumukas ang Your details.
+
+4
+00:00:21,292 --> 00:00:24,532
+Sa Your details, buksan ang Where you work.
+
+5
+00:00:24,532 --> 00:00:28,300
+Nandito ang main location ninyo at ang mga branch.
+
+6
+00:00:30,000 --> 00:00:35,372
+I-tap ang Add a branch, i-type ang Branch name, tapos Add branch.
+
+7
+00:00:35,372 --> 00:00:38,760
+Kasama ang branches sa Pro at Ultra plan.
+
+8
+00:00:40,460 --> 00:00:46,446
+I-upload ang sariling BIR 2303 at Mayor’s permit ng branch.
+
+9
+00:00:46,446 --> 00:00:50,708
+Kapag kumpleto, i-tap ang Send for review.
+
+10
+00:00:52,408 --> 00:00:56,144
+Makikita ang Waiting for Setnayan habang chine-check.
+
+11
+00:00:56,144 --> 00:01:01,432
+Isa-isa lang ang branch: hintaying matanggap ito bago magdagdag ng susunod.
+
+12
+00:01:03,132 --> 00:01:05,398
+Huwag ipagkamali sa Crew QR.
+
+13
+00:01:05,398 --> 00:01:09,444
+Ang Team ay may account at tuloy-tuloy ang access.
+
+14
+00:01:09,444 --> 00:01:17,940
+Ang Crew QR ay para sa staff sa isang event lang: scan, i-tap ang Allow, at tapos na pagkatapos ng event.
+
+15
+00:01:19,640 --> 00:01:23,991
+Tandaan po: ang Team ay nasa Shop, Settings, Team.
+
+16
+00:01:23,991 --> 00:01:28,168
+Ang branch ay nasa Your details, Where you work.
+
+17
+00:01:28,168 --> 00:01:32,171
+At para sa staff ng isang event lang, Crew QR.
+
+18
+00:01:32,171 --> 00:01:33,128
+Salamat po!
+

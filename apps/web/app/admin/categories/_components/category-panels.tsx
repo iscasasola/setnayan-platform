@@ -55,6 +55,7 @@ import { QuickFormsPane } from './quick-forms-pane';
 import { CategoryAvailabilityPick, ServiceAvailabilityPick } from './availability-picks';
 import { AVAILABILITY_CHOICES } from './availability-choices';
 import { AVAILABILITY_STYLES, availabilityName, mostCommonAvailability } from '@/lib/availability-styles';
+import { AreaFence } from '@/app/admin/_components/area-fence';
 
 type PlanGroupRef = { id: string; label: string; catalogTile?: string | null; catalogFolder?: string | null };
 
@@ -492,12 +493,14 @@ export function CategoryPanel({
           Shows for <b>{shows}</b>
         </Says>
         <Quiet>Set on the event type (Event types list) — read-only here.</Quiet>
-        <InPlaceSwitch
-          label="Hidden from couples"
-          on={category.hidden}
-          door={{ form: 'category-hidden', hidden: { category_id: category.id }, field: 'hidden' }}
-          help="Hidden on /explore, the Suppliers page and the Inspiration board. Shops keep their cards."
-        />
+        <AreaFence area="catalogue" level="escalated">
+          <InPlaceSwitch
+            label="Hidden from couples"
+            on={category.hidden}
+            door={{ form: 'category-hidden', hidden: { category_id: category.id }, field: 'hidden' }}
+            help="Hidden on /explore, the Suppliers page and the Inspiration board. Shops keep their cards."
+          />
+        </AreaFence>
       </PanelFold>
 
       <PanelFold id="one" title="One per event" summary={one == null ? 'Couldn’t read' : one ? 'On' : 'Off'}>
@@ -540,13 +543,15 @@ export function CategoryPanel({
 
       <PanelFold id="danger" title="Delete category…" summary={`Holds ${plural(category.serviceCount, 'service')} · ${plural(category.refinementCount, 'card')}`} danger last>
         <Says>Everything it holds moves to the category you pick — nothing is stranded. Keys and links stay the same.</Says>
-        <DeleteCategory
-          label={category.label}
-          holds={holds}
-          destinations={destinations}
-          remove={deleteTileWithDestination.bind(null, category.id)}
-          goToAfter={categoriesHref({ ...state, open: `g:${category.groupId}` })}
-        />
+        <AreaFence area="catalogue" level="escalated">
+          <DeleteCategory
+            label={category.label}
+            holds={holds}
+            destinations={destinations}
+            remove={deleteTileWithDestination.bind(null, category.id)}
+            goToAfter={categoriesHref({ ...state, open: `g:${category.groupId}` })}
+          />
+        </AreaFence>
       </PanelFold>
     </article>
   );
@@ -739,14 +744,24 @@ export function ServicePanel({
       </PanelFold>
 
       <PanelFold id="marks" title="Marks" summary={onMarks.length ? onMarks.join(' · ') : 'None'}>
-        {MARKS.map((m) => (
-          <InPlaceSwitch
-            key={m.flag}
-            label={m.label}
-            on={m.on(service)}
-            door={{ form: 'service-flag', hidden: { canonical_service: service.canonical, flag: m.flag }, field: 'value' }}
-          />
-        ))}
+        {MARKS.map((m) => {
+          const mark = (
+            <InPlaceSwitch
+              key={m.flag}
+              label={m.label}
+              on={m.on(service)}
+              door={{ form: 'service-flag', hidden: { canonical_service: service.canonical, flag: m.flag }, field: 'value' }}
+            />
+          );
+          // Hiding a trade for everyone is the one mark that asks for Catalogue · Escalated (`setServiceFlag`).
+          return m.flag === 'marketplace_hidden' ? (
+            <AreaFence key={m.flag} area="catalogue" level="escalated">
+              {mark}
+            </AreaFence>
+          ) : (
+            mark
+          );
+        })}
       </PanelFold>
 
       <PanelFold id="religion" title="Religion" summary={religion ? `${religion.label} only` : 'Everyone'}>
@@ -781,7 +796,9 @@ export function ServicePanel({
         <Says>
           Every supplier under {service.en} moves to the service you pick. The old name keeps working on links already out there. <b>This cannot be undone.</b>
         </Says>
-        <CombineService name={service.en} targets={siblings} combine={mergeCanonicalService.bind(null, service.canonical)} />
+        <AreaFence area="catalogue" level="escalated">
+          <CombineService name={service.en} targets={siblings} combine={mergeCanonicalService.bind(null, service.canonical)} />
+        </AreaFence>
       </PanelFold>
     </article>
   );

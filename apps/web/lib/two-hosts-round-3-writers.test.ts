@@ -226,3 +226,14 @@ test('maker · Every scene’s background: ONE save says every scene’s base, n
   sendCanvasBase(fd, 'rsvp', c(20), c(90), c(20));
   assert.deepEqual(JSON.parse(String(fd.get(MERGE_BASE_FIELD))), { widgets: { countdown: { canvas: { focal: 10 } }, rsvp: { canvas: { focal: 20 } } } }, 'a second scene’s base wiped the first’s');
 });
+
+test('the first words of a new scene are nobody else’s change (walk, 24 Dec 2026)', async () => {
+  const { rebaseHubDraftPatch } = await import('./hub-draft-rebase');
+  const { emptyHubDraft } = await import('./hub-draft');
+  // A scene just added holds no words; its screen sends the empty boxes it drew as the base.
+  const empty = { events: {}, canvas: {}, fields: { custom_2: { custom: {} } } } as never;
+  const r = rebaseHubDraftPatch(emptyHubDraft(), { widgets: { custom_2: { custom: { title: 'Our song', body: '' } } } } as never, { widgets: { custom_2: { custom: { title: '', body: '' } } } }, empty);
+  assert.equal(r.moved, false, 'the couple is told another screen changed it');
+  assert.deepEqual(r.clashed, []);
+  assert.deepEqual((r.patch.widgets as Record<string, { custom?: unknown }>).custom_2?.custom, { title: 'Our song', body: '' });
+});

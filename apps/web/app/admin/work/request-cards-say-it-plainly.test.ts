@@ -44,6 +44,8 @@ test('1 · a card never says a field key or a storage address', () => {
     assert.equal(looksRaw(sheet!.title), false, `"${sheet!.title}" reads like a database word`);
   }
   assert.equal(correctionAsk('logo_url'), 'wants a new logo');
+  assert.equal(correctionAsk('hq_address'), 'wants to change its HQ address', '"hQ address" is back');
+  assert.match(correctionDecline('hq_address', 'Liwanag')?.title ?? '', /the new HQ address\?/);
   assert.equal(readableValue('logo_url', R2), null, 'a logo is shown as a picture, never its address');
   assert.equal(readableValue('hq_address', R2), null, 'an r2:// value is never text, whatever the field');
   assert.equal(readableValue('business_slug', 'liwanag'), 'setnayan.com/liwanag');

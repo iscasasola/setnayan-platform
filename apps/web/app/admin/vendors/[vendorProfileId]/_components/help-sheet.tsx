@@ -1,5 +1,7 @@
 'use client';
 
+import { SUPPLIER_OP_GATE, type SupplierOp } from '@/lib/admin-help/supplier';
+import { AreaFence } from '@/app/admin/_components/area-fence';
 import { useId, useState, type ReactNode } from 'react';
 import { BadgeCheck, Ban, Pencil, Undo2, X, type LucideIcon } from 'lucide-react';
 
@@ -32,7 +34,7 @@ export function HelpSheet({
   ready = true,
   children,
 }: {
-  op: string;
+  op: SupplierOp;
   shopId: string;
   hidden?: Record<string, string>;
   trigger: { label: string; icon: HelpIcon; tone: ActionTone; name?: string };
@@ -51,15 +53,17 @@ export function HelpSheet({
   const titleId = useId();
   return (
     <>
-      <ActionButton
-        tone={trigger.tone}
-        icon={ICONS[trigger.icon]}
-        label={trigger.label}
-        name={trigger.name}
-        type="button"
-        aria-haspopup="dialog"
-        onClick={() => setOpen(true)}
-      />
+      <AreaFence area={SUPPLIER_OP_GATE[op].area} level={SUPPLIER_OP_GATE[op].level} note="side">
+        <ActionButton
+          tone={trigger.tone}
+          icon={ICONS[trigger.icon]}
+          label={trigger.label}
+          name={trigger.name}
+          type="button"
+          aria-haspopup="dialog"
+          onClick={() => setOpen(true)}
+        />
+      </AreaFence>
       <Sheet open={open} onClose={() => setOpen(false)} labelledById={titleId} rise>
         <form action={adminFindAndHelp} className="px-4 pb-5 pt-1">
           <input type="hidden" name="op" value={op} />

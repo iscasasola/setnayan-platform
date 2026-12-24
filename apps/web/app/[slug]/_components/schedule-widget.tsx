@@ -327,7 +327,7 @@ export function ScheduleWidget({
                 </p>
                 {place ? (
                   <p className="mt-1.5 inline-flex items-center gap-1.5 text-sm text-ink/65">
-                    <MapPin aria-hidden className="h-3.5 w-3.5 text-gild" strokeWidth={1.5} />
+                    <MapPin aria-hidden className="h-3.5 w-3.5 shrink-0 text-gild" strokeWidth={1.5} />
                     <span data-schedule-location="">{place}</span>
                   </p>
                 ) : null}

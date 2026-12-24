@@ -1,3 +1,5 @@
+import { SupplierFieldPick } from '@/app/admin/_components/supplier-field-pick';
+import { fetchVendorPickerOptions } from '@/app/admin/app-performance/_components/funnel-vendor-picker';
 import { InfoTip } from '@/app/_components/info-tip';
 import { FieldPick } from '@/app/admin/_components/field-pick';
 import { ActionButton } from '@/components/action-button';
@@ -84,6 +86,7 @@ export async function JournalSpotlightsSurface({
   // rows from the session client); pending approvals + the slot price come from
   // the same client.
   const admin = createAdminClient();
+  const suppliers = await fetchVendorPickerOptions();
   const [rows, price, pendingRes] = await Promise.all([
     fetchAllSpotlightsForAdmin(admin),
     fetchSponsoredSlotPrice(admin),
@@ -171,7 +174,7 @@ export async function JournalSpotlightsSurface({
         <h2 className="text-base font-semibold text-ink">Credit a supplier in an article</h2>
         <div className="mt-1">
           <InfoTip label="How to credit a supplier" align="start" labelClassName="text-[13px] font-semibold text-ink/70">
-            Pick a Journal article and paste the supplier&rsquo;s profile ID. The
+            Pick a Journal article and the supplier. The
           credit starts as a draft (hidden) until approved.
           </InfoTip>
         </div>
@@ -184,13 +187,8 @@ export async function JournalSpotlightsSurface({
             <FieldPick name="blog_slug" label="Journal article" placeholder="Choose an article…" required className="min-h-11 w-full" options={ALL_BLOG_ARTICLES.map((a) => ({ key: a.slug, label: a.title }))} />
           </label>
           <label className="text-sm">
-            <span className="mb-1 block font-medium text-ink/80">Supplier profile ID</span>
-            <input
-              name="vendor_profile_id"
-              required
-              placeholder="00000000-0000-0000-0000-000000000000"
-              className="w-full rounded-lg border border-ink/15 bg-white px-3 py-2 text-xs text-ink outline-none focus:border-terracotta tabular-nums"
-            />
+            <span className="mb-1 block font-medium text-ink/80">Supplier</span>
+            <SupplierFieldPick result={suppliers} />
           </label>
           <label className="text-sm">
             <span className="mb-1 block font-medium text-ink/80">Placement</span>

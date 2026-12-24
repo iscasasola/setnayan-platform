@@ -33,6 +33,7 @@ import { getTaxonomy } from '@/lib/taxonomy-db';
 import { hasClaimAsk } from '@/lib/move-supplier-category.server';
 import { ABSENT_IS_FINE_HEADER } from '@/lib/supabase/db-error-log';
 import { createAdminClient, createMoneyWriterClient } from '@/lib/supabase/admin';
+import { postThreadSystemLine } from '@/lib/chat-system-line.server';
 import { coupleMoneyNotYet } from '@/lib/couple-booked-and-settled.server';
 import { openTheCoordinatorsSeatForBooking } from '@/lib/coordinator-grant';
 import { emitNotification } from '@/lib/notification-emit';
@@ -4570,22 +4571,18 @@ export async function cancelBookingAsHost(
   }
 
   // Resolve host display name BEFORE the delete so the notification copy
-  // reads "Maria Santos cancelled..." not "Someone cancelled...". Falls
-  // back to email-local-part when display_name is null — every signed-in
-  // user has at least one of those two via the signup flow.
-  let hostDisplay: string = 'A host';
+  // reads "Maria Santos cancelled..." not "Someone cancelled...". With no name
+  // on file it is the event's own name (below), never the first half of their
+  // email address: the reader is a shop, and that address is not theirs to have.
+  let hostDisplay: string = '';
   {
     const { data: hostRow } = await supabase
       .from('users')
-      .select('display_name, email')
+      .select('display_name')
       .eq('user_id', user.id)
       .maybeSingle();
     if (hostRow) {
-      const row = hostRow as { display_name: string | null; email: string };
-      hostDisplay =
-        row.display_name?.trim() ||
-        row.email.split('@')[0] ||
-        'A host';
+      hostDisplay = (hostRow as { display_name: string | null }).display_name?.trim() || '';
     }
   }
 
@@ -4611,6 +4608,8 @@ export async function cancelBookingAsHost(
       eventDateIso = row.event_date;
     }
   }
+
+  if (!hostDisplay) hostDisplay = eventDisplay === 'their event' ? 'A host' : eventDisplay;
 
   // Pre-resolve chat thread (when marketplace-linked) so the
   // notification deep-links the vendor straight to the conversation
@@ -4676,6 +4675,16 @@ export async function cancelBookingAsHost(
   // 'downpaid_use_dispute_flow' far above, and a dispute must never quietly
   // erase a wedding date. Same shared conditions as the other two exits.
   await releaseForcedDate(supabase, { eventId: eventIdRaw, vendorId: vendorIdRaw });
+
+  // 💬 THE CHAT SAYS IT TOO (walk, 24 Dec 2026). The shop's chat went on ending with "Booked · The booking is
+  // confirmed." after the couple had cancelled. The shared line, never blocking the cancel.
+  if (ev.marketplace_vendor_id) {
+    await postThreadSystemLine(createAdminClient(), {
+      eventId: eventIdRaw,
+      vendorProfileId: ev.marketplace_vendor_id,
+      body: 'Booking cancelled by the hosts · no payment was recorded',
+    });
+  }
 
   // BEST-EFFORT NOTIFICATION — fire-and-forget. Any failure here (vendor
   // user missing, Resend rate-limited, etc.) MUST NOT roll back the cancel;
@@ -4837,7 +4846,7 @@ export async function recordDeposit(
   const { data: row, error: readErr } = await supabase
     .from('event_vendors')
     .select(
-      'vendor_id, vendor_name, marketplace_vendor_id, service_id, category, deposit_recorded_at, contact_email',
+      'vendor_id, vendor_name, marketplace_vendor_id, service_id, category, deposit_recorded_at, deposit_declined_at, contact_email',
     )
     .eq('vendor_id', vendorId)
     .eq('event_id', eventId)
@@ -4852,6 +4861,7 @@ export async function recordDeposit(
     service_id: string | null;
     category: string | null;
     deposit_recorded_at: string | null;
+    deposit_declined_at: string | null;
     contact_email: string | null;
   };
 
@@ -5022,6 +5032,32 @@ export async function recordDeposit(
       await releaseSchedulePools(supabase, vendorId, 'status_downgrade');
     }
     return { status: 'error', message: updateErr.message };
+  }
+
+  /*
+    💰 SENT AGAIN, WITH THE AMOUNT TYPED NOW (walk, 24 Dec 2026). A re-send adds no second row (`decideDepositRecord`),
+    and it used to change nothing on the first one either: ₱60,000 typed by mistake, answered "Not received" and sent
+    again as ₱17,500 still asked the shop to confirm ₱60,000. The one deposit row takes what was typed this time. Only
+    after a refusal, only while unconfirmed; BEFORE the refusal is cleared, so a failure leaves the question as it stood.
+  */
+  if (!depositRecord.insertLedgerRow && ev.deposit_declined_at) {
+    const rowClient = !callerIsCouple && (await isCoordinatorConsentGateEnabled()) ? createAdminClient() : supabase;
+    const { error: resentErr } = await rowClient
+      .from('event_vendor_payments')
+      .update({
+        amount_php: amountPhp,
+        method: nullIfBlank(formData.get('method')),
+        reference: nullIfBlank(formData.get('reference')),
+      })
+      .eq('event_id', eventId)
+      .eq('vendor_id', vendorId)
+      .eq('is_deposit_record', true)
+      .is('vendor_confirmed_at', null);
+    if (resentErr) {
+      // eslint-disable-next-line no-console
+      console.error(`[recordDeposit] re-send amount not saved for vendor_id=${vendorId}:`, resentErr.message);
+      return { status: 'error', message: 'Could not save the new amount, so nothing was sent. Please try again.' };
+    }
   }
 
   /*

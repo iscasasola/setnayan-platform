@@ -130,6 +130,7 @@ const ROSTER: Record<string, Fence> = {
   'app/dashboard/[eventId]/checkout/actions.ts': { kind: 'asks-shell' },
   'app/dashboard/[eventId]/_components/inline-checkout-drawer.tsx': { kind: 'asks-shell' },
   'app/admin/pricing/actions.ts': { kind: 'admin' },
+  'app/admin/pricing/apply-price-change.server.ts': { kind: 'admin' },
   'app/admin/pricing/price-control-actions.ts': { kind: 'admin' },
   'app/admin/pricing/_surfaces/pricing-surface.tsx': { kind: 'admin' },
   'app/admin/pricing/_surfaces/papic-ladder-surface.tsx': { kind: 'admin' },

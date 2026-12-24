@@ -1,0 +1,80 @@
+1
+00:00:02,700 --> 00:00:06,372
+Wedding guide, part two: Tour ng dashboard.
+
+2
+00:00:08,072 --> 00:00:10,548
+Ito ang Today ng event ninyo.
+
+3
+00:00:10,548 --> 00:00:15,414
+Nasa Needs you today ang mga susunod na gagawin, isa-isa.
+
+4
+00:00:15,414 --> 00:00:19,342
+Sa ibaba, limang tabs. Today, ang mga gagawin.
+
+5
+00:00:19,342 --> 00:00:22,074
+Guests, ang guest list at seats.
+
+6
+00:00:22,074 --> 00:00:25,233
+Suppliers, para maghanap at mag-book.
+
+7
+00:00:25,233 --> 00:00:28,221
+Memories, ang mga litrato at video.
+
+8
+00:00:28,221 --> 00:00:34,112
+At Hub, kung saan ninyo inaayos ang page na makikita ng guests ninyo.
+
+9
+00:00:35,812 --> 00:00:43,888
+Sa ilalim ng pangalan ninyo, ang countdown, ilan ang coming, ang to pay, ang schedule, at ang plan ninyo.
+
+10
+00:00:43,888 --> 00:00:45,580
+Free Event ang simula.
+
+11
+00:00:47,280 --> 00:00:53,111
+Sa taas, ang speech bubble ay ang chats ninyo, at ang bell ay ang notifications.
+
+12
+00:00:53,111 --> 00:00:57,265
+Ang gear sa tabi ng pangalan ninyo ay ang Event settings.
+
+13
+00:00:57,265 --> 00:01:01,128
+At ang bilog na may initials ninyo, ang account menu.
+
+14
+00:01:02,828 --> 00:01:09,404
+Sa account menu, nandito ang Video guides, gaya nitong pinapanood ninyo, at ang Help.
+
+15
+00:01:09,404 --> 00:01:12,809
+May Show me around din para ulitin ang tour.
+
+16
+00:01:12,809 --> 00:01:14,588
+Nasa dulo ang Sign out.
+
+17
+00:01:16,288 --> 00:01:20,461
+Sa Help, i-type lang ang tanong ninyo, English o Tagalog.
+
+18
+00:01:20,461 --> 00:01:24,853
+Nasa Start here ang mga gabay, gaya ng Make your guest list.
+
+19
+00:01:24,853 --> 00:01:29,392
+At kung gusto ninyong may taong sumagot, i-tap ang Message us.
+
+20
+00:01:31,092 --> 00:01:34,212
+Sa susunod na video: Unang setup.
+

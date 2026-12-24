@@ -101,9 +101,16 @@ export function ColorRangeManipulator({ imageSrc, initialMap = {}, onChange, pre
   }, [imageSrc]);
 
   // ---- bubble-up changes ----
+  // Told when the MAP changes, never because the caller redrew: a fresh `onChange` each render used to report, redraw and
+  // report again without end ("Maximum update depth exceeded").
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+  const toldRef = useRef(map);
   useEffect(() => {
-    onChange?.(map);
-  }, [map, onChange]);
+    if (toldRef.current === map) return;
+    toldRef.current = map;
+    onChangeRef.current?.(map);
+  }, [map]);
 
   // ---- render mask overlay whenever picked color or tolerance changes ----
   useEffect(() => {
@@ -353,58 +360,59 @@ export function ColorRangeManipulator({ imageSrc, initialMap = {}, onChange, pre
             const slot = map[slotId];
             const isActive = slotId === activeSlot;
             return (
-              <button
+              /* The slot is one button and Load / Clear are its siblings (24 Dec 2026): a button inside a button is not
+                 HTML, the browser moved the inner one out, and React redrew the whole page on arrival (#418). */
+              <div
                 key={slotId}
-                type="button"
-                onClick={() => setActiveSlot(slotId)}
-                className={`flex flex-col items-center gap-1 rounded-lg border p-2 transition ${
+                className={`flex flex-col items-center gap-1 rounded-lg border transition ${ // no-card-ok: a slot is a control (its face is the <button> inside)
                   isActive
                     ? 'border-terracotta bg-terracotta/10'
                     : 'border-ink/15 bg-cream hover:border-ink/30'
                 }`}
               >
-                <div className="flex items-center gap-1.5">
-                  <span className="text-[12px] font-semibold uppercase tracking-[0.06em] text-ink/70">
-                    Slot {slotId}
+                <button
+                  type="button"
+                  onClick={() => setActiveSlot(slotId)}
+                  aria-pressed={isActive}
+                  className="flex w-full flex-1 flex-col items-center gap-1 p-2"
+                >
+                  <span className="flex items-center gap-1.5">
+                    <span className="text-[12px] font-semibold uppercase tracking-[0.06em] text-ink/70">
+                      Slot {slotId}
+                    </span>
+                    <ColorChip hex={slot?.sampledHex ?? null} small />
                   </span>
-                  <ColorChip hex={slot?.sampledHex ?? null} small />
-                </div>
+                  {slot ? (
+                    <span className="block text-center text-[12px] text-ink/55">
+                      {slot.sampledHex}
+                      <br />
+                      {slot.regionLabel ?? 'no label'}
+                      <br />
+                      tol {slot.toleranceDe}
+                    </span>
+                  ) : (
+                    <span className="block text-center text-[12px] text-ink/40">empty</span>
+                  )}
+                </button>
                 {slot ? (
-                  <div className="text-center text-[12px] text-ink/55">
-                    {slot.sampledHex}
-                    <br />
-                    {slot.regionLabel ?? 'no label'}
-                    <br />
-                    tol {slot.toleranceDe}
-                  </div>
-                ) : (
-                  <div className="text-center text-[12px] text-ink/40">empty</div>
-                )}
-                {slot && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      loadSlot(slotId);
-                    }}
-                    className="text-[12px] uppercase tracking-[0.15em] text-mulberry hover:underline"
-                  >
-                    Load
-                  </button>
-                )}
-                {slot && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      clearSlot(slotId);
-                    }}
-                    className="text-[12px] uppercase tracking-[0.15em] text-ink/50 hover:underline"
-                  >
-                    Clear
-                  </button>
-                )}
-              </button>
+                  <span className="flex flex-wrap justify-center gap-x-3 px-2 pb-2">
+                    <button
+                      type="button"
+                      onClick={() => loadSlot(slotId)}
+                      className="min-h-11 text-[12px] uppercase tracking-[0.15em] text-mulberry hover:underline"
+                    >
+                      Load
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => clearSlot(slotId)}
+                      className="min-h-11 text-[12px] uppercase tracking-[0.15em] text-ink/50 hover:underline"
+                    >
+                      Clear
+                    </button>
+                  </span>
+                ) : null}
+              </div>
             );
           })}
         </div>
@@ -423,11 +431,11 @@ export function ColorRangeManipulator({ imageSrc, initialMap = {}, onChange, pre
 function ColorChip({ hex, small }: { hex: string | null; small?: boolean }) {
   const size = small ? 'h-3 w-3' : 'h-5 w-5';
   if (!hex) {
-    return <div className={`${size} rounded border border-dashed border-ink/30 bg-cream`} />;
+    return <span className={`block ${size} rounded border border-dashed border-ink/30 bg-cream`} />;
   }
   return (
-    <div
-      className={`${size} rounded border border-ink/20`}
+    <span
+      className={`block ${size} rounded border border-ink/20`}
       style={{ backgroundColor: hex }}
     />
   );

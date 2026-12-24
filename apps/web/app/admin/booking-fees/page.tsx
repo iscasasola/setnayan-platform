@@ -25,6 +25,7 @@ import { ReviewMinForm } from './review-min-form';
 import { BookingsOpenForm } from './bookings-open-form';
 import { bookingsOpenFromSetting } from '@/lib/bookings-open';
 import { PageMasthead } from '@/app/_components/page-masthead';
+import { AreaFence } from '@/app/admin/_components/area-fence';
 
 export const metadata = { title: 'Fees owed · Admin' };
 
@@ -223,7 +224,8 @@ export default async function AdminBookingFeesPage() {
   if (switchErr) logQueryError('admin/booking-fees.bookings_open', switchErr);
   const bookingsOpen = switchErr ? null : bookingsOpenFromSetting((switchRow as { bookings_open?: unknown } | null)?.bookings_open);
   /* 💸 F-A-23 (admin walk 13 Nov 2026): the empty state said fees start "once the booking fee is switched on" while
-     `platform_settings.booking_fee_minting_live` was already true. It reads the real setting now; null = unread. */
+     `platform_settings.booking_fee_minting_live` was already true. It reads the real setting now; null = unread, or never recorded
+     (the column starts empty and the live site writes it: a fresh database is not a failed read, 24 Dec 2026). */
   const mintingRaw = (switchRow as { booking_fee_minting_live?: unknown } | null)?.booking_fee_minting_live;
   const feesMinting: boolean | null = switchErr ? null : mintingRaw === true ? true : mintingRaw === false ? false : null;
 
@@ -262,7 +264,9 @@ export default async function AdminBookingFeesPage() {
                   : 'No booking can be made from any door and no fee is made. Shop pages, packages and prices still show, with “Bookings open soon”.'}
             </InfoTip>
           </span>
-          {bookingsOpen === null ? null : <BookingsOpenForm open={bookingsOpen} />}
+          {bookingsOpen === null ? null : <AreaFence area="prices_promos" level="escalated" note="side">
+            <BookingsOpenForm open={bookingsOpen} />
+          </AreaFence>}
         </div>
         {bookingsOpen === null ? (
           <TemplateFail retryHref="/admin/booking-fees" data="bookings">
@@ -312,7 +316,9 @@ export default async function AdminBookingFeesPage() {
                 ? 'Nobody owes a booking fee right now. The booking fee is on, so a booking that owes one shows here as soon as it is locked.'
                 : feesMinting === false
                   ? 'Nobody owes a booking fee right now. The booking fee is off, so this page stays empty even when bookings are being locked.'
-                  : 'Nobody owes a booking fee right now. Whether the booking fee is on could not be read just now.'}
+                  : switchErr
+                    ? 'Nobody owes a booking fee right now. Whether the booking fee is on could not be read just now.'
+                    : 'Nobody owes a booking fee right now. Whether the booking fee is on has not been recorded yet; the live site records it when it starts.'}
             </span>
           </TemplateEmpty>
         ) : null}
@@ -387,7 +393,9 @@ export default async function AdminBookingFeesPage() {
         tip="Suppliers with several events their couples treat as booked — a booked status or a payment recorded — and no settled booking fee. For review only."
         data="review"
       >
-        <ReviewMinForm value={review.ok ? review.minEvents : null} />
+        <AreaFence area="prices_promos" level="escalated">
+          <ReviewMinForm value={review.ok ? review.minEvents : null} />
+        </AreaFence>
         {!review.ok ? (
           <TemplateFail retryHref="/admin/booking-fees" data="review">
             Couldn&rsquo;t read {review.why} &mdash; not the same as nobody to review.

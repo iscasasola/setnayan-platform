@@ -7,7 +7,7 @@
  * YET — PRESS SAVE BELOW" and the button on that step is Continue. The
  * sentence was written for /dashboard/profile and then rendered, verbatim, on
  * every one of the widget's form-bound mounts — the You card (Done), the
- * receipt log (Log), the dispute (File flag), the checkout (Submit request).
+ * receipt log (Log), the dispute (Send report), the checkout (Submit request).
  *
  * THE MECHANISM. `FileUploadFormBinding` makes `unsavedHint` REQUIRED the
  * moment `name` is passed, so tsc refuses a new form-bound mount with no

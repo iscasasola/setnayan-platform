@@ -85,6 +85,8 @@ export type ScheduleBlockRow = {
   start_at: string;
   end_at: string | null;
   location: string | null;
+  /** 🔒 It has a place this viewer may not read yet (`withheldPlaces`, lib/venue-disclosure.ts). */
+  place_withheld?: boolean;
   notes: string | null;
   is_public: boolean;
   sort_order: number;

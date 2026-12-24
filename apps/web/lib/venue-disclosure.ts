@@ -172,6 +172,53 @@ export function venueForViewer<T extends VenueFields>(event: T, viewer: VenueVie
 /** What a viewer who has not replied is told where the map would be. */
 export const VENUE_WITHHELD_LINE = 'The address and directions open as soon as you reply.';
 
+// ── THE SCHEDULE'S OWN PLACES (owner, 25 Dec 2026 Manila) ───────────────────
+//
+// The page kept the venue's address behind a reply while its schedule printed
+// whatever place the host typed beside each part — often the street address.
+// The typed place now closes and opens with the venue: the SAME `venueIsOpen`,
+// never a second rule. The text itself is dropped on the server, so nothing a
+// browser receives holds it; `place_withheld` says only that a place exists.
+
+/** What a schedule says once, in place of the places it is keeping. */
+export const SCHEDULE_PLACES_WITHHELD_LINE = 'The place of each part opens as soon as you reply.';
+/** The same, where one part stands alone. */
+export const PLACE_AFTER_REPLY = 'Place opens after you reply';
+
+/** Every column of a schedule row that says where. */
+export type SchedulePlaceFields = {
+  location?: string | null;
+  spot?: string | null;
+  travel_from?: string | null;
+  travel_to?: string | null;
+  /** A task's own place. */
+  place?: string | null;
+  /** This row has a place, and this viewer may not read it yet. */
+  place_withheld?: boolean;
+};
+
+const PLACE_KEYS = ['location', 'spot', 'travel_from', 'travel_to', 'place'] as const;
+
+/** The rows with every typed place dropped. Never mutates. */
+export function withheldPlaces<T extends object>(rows: readonly T[]): (T & { place_withheld?: boolean })[] {
+  return rows.map((row) => {
+    const closed = { ...row } as Record<string, unknown>;
+    let had = false;
+    for (const key of PLACE_KEYS) {
+      if (!(key in closed)) continue;
+      if (typeof closed[key] === 'string' && (closed[key] as string).trim()) had = true;
+      closed[key] = null;
+    }
+    if (had) closed.place_withheld = true;
+    return closed as T & { place_withheld?: boolean };
+  });
+}
+
+/** The schedule as THIS viewer may see it — open exactly when the venue is (`venueIsOpen`). */
+export function placesForViewer<T extends object>(rows: readonly T[], viewer: VenueViewer): (T & { place_withheld?: boolean })[] {
+  return venueIsOpen(viewer) ? [...rows] : withheldPlaces(rows);
+}
+
 // ── THE SAVE-THE-DATE FILM'S PLACE LINE (2026-09-27) ────────────────────────
 //
 // The film prints one small line under the reception name — "Tagaytay", say.

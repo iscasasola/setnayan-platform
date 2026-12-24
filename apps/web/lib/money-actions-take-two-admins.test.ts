@@ -47,6 +47,8 @@ import { stripComments } from './strip-comments';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WEB = resolve(HERE, '..');
 const VENDORS = 'app/admin/vendors/actions.ts';
+/** Where the comp executor lives: a server module, so it is not itself a door the browser can knock on (24 Dec 2026). */
+const COMP_EXECUTOR = 'app/admin/vendors/apply-sku-comp.server.ts';
 
 const read = (rel: string) => stripComments(readFileSync(join(WEB, rel), 'utf8'));
 
@@ -98,7 +100,7 @@ test('the comp EXECUTOR is reachable only from the approvals dispatcher', () => 
       if (!/\.(ts|tsx)$/.test(entry) || entry.includes('.test.')) continue;
       scanned += 1;
       const rel = abs.slice(WEB.length + 1);
-      if (rel === VENDORS) continue; // its definition
+      if (rel === COMP_EXECUTOR) continue; // its definition
       const body = stripComments(readFileSync(abs, 'utf8'));
       if (!body.includes('executeVendorSkuComp')) continue;
 
@@ -148,7 +150,7 @@ test('the comp EXECUTOR is reachable only from the approvals dispatcher', () => 
 });
 
 test('the executor records the SECOND admin — approved_by is the confirmer', () => {
-  const body = bodyOf(read(VENDORS), 'executeVendorSkuComp');
+  const body = bodyOf(read(COMP_EXECUTOR), 'executeVendorSkuComp');
 
   assert.match(
     body,
@@ -177,6 +179,7 @@ test('the executor records the SECOND admin — approved_by is the confirmer', (
  * approvals dispatcher.
  */
 const PAYMENTS = 'app/admin/payments/actions.ts';
+const REFUND_EXECUTOR = 'app/admin/payments/apply-refund.server.ts';
 
 test('the refund REQUEST path refunds nothing above the threshold', () => {
   const src = read(PAYMENTS);
@@ -227,7 +230,7 @@ test('the refund EXECUTOR is reachable only from the approvals dispatcher', () =
       if (!/\.(ts|tsx)$/.test(entry) || entry.includes('.test.')) continue;
       scanned += 1;
       const rel = abs.slice(WEB.length + 1);
-      if (rel === PAYMENTS) continue; // its definition
+      if (rel === REFUND_EXECUTOR) continue; // its definition
       const body = stripComments(readFileSync(abs, 'utf8'));
       if (!body.includes('executeLargeRefund')) continue;
 
@@ -257,7 +260,7 @@ test('the refund EXECUTOR is reachable only from the approvals dispatcher', () =
 });
 
 test('the refund executor records the CONFIRMING admin, not the initiator', () => {
-  const body = bodyOf(read(PAYMENTS), 'executeLargeRefund');
+  const body = bodyOf(read(REFUND_EXECUTOR), 'executeLargeRefund');
   assert.match(
     body,
     /actingAdminId: confirmingAdminId/,

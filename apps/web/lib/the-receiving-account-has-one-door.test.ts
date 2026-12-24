@@ -43,6 +43,8 @@ import {
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WEB = resolve(HERE, '..');
 const SETTINGS = 'app/admin/settings/actions.ts';
+/** The executor's own file: a server module, never a callable action (24 Dec 2026). */
+const EXECUTOR = 'app/admin/settings/apply-account-change.server.ts';
 const DISPATCHER = 'app/admin/approvals/actions.ts';
 
 const read = (rel: string) => stripComments(readFileSync(join(WEB, rel), 'utf8'));
@@ -199,7 +201,7 @@ test('the EXECUTOR is reachable only from the approvals dispatcher', () => {
       if (!/\.(ts|tsx)$/.test(entry) || entry.includes('.test.')) continue;
       scanned += 1;
       const rel = abs.slice(WEB.length + 1);
-      if (rel === SETTINGS) continue; // its definition
+      if (rel === EXECUTOR) continue; // its definition
       const body = stripComments(readFileSync(abs, 'utf8'));
       if (!body.includes('executePaymentAccountChange')) continue;
       // Naming is not reaching: a generated registry lists every exported
@@ -221,11 +223,10 @@ test('the EXECUTOR is reachable only from the approvals dispatcher', () => {
 });
 
 test('the executor writes only destination columns, and records both admins', () => {
-  const src = read(SETTINGS);
+  const src = read(EXECUTOR);
   const start = src.indexOf('export async function executePaymentAccountChange');
-  const end = src.indexOf('export async function uploadBrandIcon', start);
-  assert.ok(start >= 0 && end > start, 'the executor moved');
-  const body = src.slice(start, end);
+  assert.ok(start >= 0, 'the executor moved');
+  const body = src.slice(start);
 
   // A payload that names its own target column is a write primitive. The
   // executor must refuse anything outside the destination set.

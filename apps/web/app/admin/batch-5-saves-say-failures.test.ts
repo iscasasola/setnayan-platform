@@ -52,7 +52,7 @@ test('D-10 · face mode: the accounts page shows the saved / refused notice', ()
 });
 
 test('A-10 · payments: a receipt that did not issue is said on approval', () => {
-  const src = code('app/admin/payments/actions.ts');
+  const src = ['app/admin/payments/actions.ts', 'app/admin/payments/approve-payment.server.ts', 'app/admin/payments/apply-refund.server.ts'].map((f) => code(f)).join('\n');
   assert.ok(src.includes("'failed'"), 'issueReceiptForOrder can report failure');
   assert.ok(src.includes('receiptFailed: true'), 'approvePaymentCore passes it on');
   assert.ok(src.includes('receipt did not issue'), 'the admin is told');

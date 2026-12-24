@@ -2,7 +2,7 @@
 // Regenerate with: pnpm --filter @setnayan/web admin:jobs
 //
 // Every job the admin can perform and what it asks for, read out of the action
-// that performs it. 343 jobs, 218 of them form-driven, as of 1487818fd1.
+// that performs it. 337 jobs, 218 of them form-driven, as of bb45f3e2dc.
 // admin-jobs-are-generated.test.ts fails if this drifts from the code.
 
 import type { AdminJob } from './scan-admin-jobs';
@@ -308,15 +308,6 @@ export const ADMIN_JOBS: readonly AdminJob[] = [
     "refusedWhenEmpty": [
       "payment_id"
     ],
-    "destructive": false
-  },
-  {
-    "name": "approvePaymentCore",
-    "phrase": "approve payment core",
-    "ownerPath": "/admin/payments",
-    "resolvedPath": "/admin/payments",
-    "fields": [],
-    "refusedWhenEmpty": [],
     "destructive": false
   },
   {
@@ -1039,51 +1030,6 @@ export const ADMIN_JOBS: readonly AdminJob[] = [
     "refusedWhenEmpty": [
       "reason"
     ],
-    "destructive": false
-  },
-  {
-    "name": "executeFraudWipeBan",
-    "phrase": "execute fraud wipe ban",
-    "ownerPath": "/admin/fraud",
-    "resolvedPath": "/admin/fraud",
-    "fields": [],
-    "refusedWhenEmpty": [],
-    "destructive": false
-  },
-  {
-    "name": "executeLargeRefund",
-    "phrase": "execute large refund",
-    "ownerPath": "/admin/payments",
-    "resolvedPath": "/admin/payments",
-    "fields": [],
-    "refusedWhenEmpty": [],
-    "destructive": false
-  },
-  {
-    "name": "executePaymentAccountChange",
-    "phrase": "execute payment account change",
-    "ownerPath": "/admin/settings",
-    "resolvedPath": "/admin/settings",
-    "fields": [],
-    "refusedWhenEmpty": [],
-    "destructive": false
-  },
-  {
-    "name": "executeRetailPriceChange",
-    "phrase": "execute retail price change",
-    "ownerPath": "/admin/pricing",
-    "resolvedPath": "/admin/pricing",
-    "fields": [],
-    "refusedWhenEmpty": [],
-    "destructive": false
-  },
-  {
-    "name": "executeVendorSkuComp",
-    "phrase": "execute vendor sku comp",
-    "ownerPath": "/admin/vendors",
-    "resolvedPath": "/admin/vendors",
-    "fields": [],
-    "refusedWhenEmpty": [],
     "destructive": false
   },
   {

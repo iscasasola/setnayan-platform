@@ -78,7 +78,7 @@ import { stripComments } from '@/lib/strip-comments';
 const WEB = process.cwd();
 const read = (rel: string) => readFileSync(join(WEB, rel), 'utf8');
 
-const ACTIONS = stripComments(read('app/admin/payments/actions.ts'));
+const ACTIONS = ['app/admin/payments/actions.ts', 'app/admin/payments/approve-payment.server.ts', 'app/admin/payments/apply-refund.server.ts'].map((f) => stripComments(read(f))).join('\n');
 const EMIT = stripComments(read('lib/notification-emit.ts'));
 const LAYOUT = stripComments(read('app/dashboard/[eventId]/layout.tsx'));
 

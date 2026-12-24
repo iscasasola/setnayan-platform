@@ -1,3 +1,5 @@
+import Link from 'next/link';
+import { isUuid } from '@/lib/is-uuid';
 import { articleHref } from '@/lib/journal-move';
 import { InfoTip } from '@/app/_components/info-tip';
 import { PillLink, PillTrack } from '@/app/_components/pill-track';
@@ -167,10 +169,12 @@ export default async function AdminUserReportsPage({
   // Resolve context: event names, reporter names, and a thumbnail for each
   // photo target. One parallel batch keyed on the visible page.
   const eventIds = Array.from(
-    new Set(rows.map((r) => r.event_id).filter((v): v is string => Boolean(v))),
+    // The reported event too: its row named it by its id, never by its name.
+    new Set(rows.flatMap((r) => [r.event_id, r.target_type === 'event' ? r.target_id : null]).filter(isUuid)),
   );
   const reporterIds = Array.from(
-    new Set(rows.map((r) => r.reporter_user_id).filter((v): v is string => Boolean(v))),
+    // And the person whose profile was reported.
+    new Set(rows.flatMap((r) => [r.reporter_user_id, r.target_type === 'user_profile' ? r.target_id : null]).filter(isUuid)),
   );
   const photoTargetIds = Array.from(
     new Set(rows.filter((r) => r.target_type === 'photo').map((r) => r.target_id)),
@@ -553,8 +557,21 @@ export default async function AdminUserReportsPage({
                     <span className="text-ink/50">{relativeTime(r.created_at)}</span>
                   </p>
                   {(r.target_type === 'event' || r.target_type === 'user_profile') && (
-                    <p className="text-[12px] text-ink/45 tabular-nums">
-                      {r.target_type === 'event' ? 'event' : 'user'} {r.target_id}
+                    <p className="text-xs text-ink/65">
+                      {r.target_type === 'event' ? 'Event' : 'Profile'}:{' '}
+                      {(() => {
+                        const name = r.target_type === 'event' ? eventName.get(r.target_id) : reporterName.get(r.target_id);
+                        const failed = r.target_type === 'event' ? eventLookupError : reporterLookupError;
+                        if (!name) return <span className="text-ink/50">{failed ? 'couldn’t look it up' : 'no longer exists'}</span>;
+                        return (
+                          <Link
+                            href={`/admin/${r.target_type === 'event' ? 'events' : 'users'}/${r.target_id}`}
+                            className="sn-hit relative font-medium underline underline-offset-2 hover:text-terracotta-700"
+                          >
+                            {name}
+                          </Link>
+                        );
+                      })()}
                     </p>
                   )}
                   {r.target_type === 'chapter' && (() => {
@@ -662,7 +679,7 @@ export default async function AdminUserReportsPage({
                     );
                   })()}
                   {r.details && (
-                    <p className="text-sm text-ink/70">
+                    <p className="text-sm text-ink/70 [overflow-wrap:anywhere]">
                       “{r.details}”
                     </p>
                   )}

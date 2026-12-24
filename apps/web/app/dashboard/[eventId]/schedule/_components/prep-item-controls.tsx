@@ -34,6 +34,10 @@ import { PREP_KIND_OPTIONS, type PrepKind } from './prep-kind-picker';
 import { ScheduleAddPill, ScheduleSheet, SheetChoice, SheetField, SheetFoot } from './schedule-sheet';
 import { ActionButton } from '@/components/action-button';
 import { PickMenu } from '../../website/editor/_components/pick-menu';
+import { thrownWords } from '@/lib/thrown-words';
+
+/** The refusal is the sheet's last line, below the fold on a phone: it is shown as it is drawn. */
+const bringIntoSight = (line: HTMLElement | null) => line?.scrollIntoView({ block: 'nearest' });
 
 // ── Add ─────────────────────────────────────────────────────────────────
 
@@ -74,7 +78,7 @@ export function AddPreparationItem({ eventId, door = 'button', hidden = false }:
         setKind('task');
       } catch (err) {
         setErrorMessage(
-          err instanceof Error ? err.message : 'Could not add this item.',
+          thrownWords(err, 'Could not add this item.'),
         );
       }
     });
@@ -171,7 +175,7 @@ export function AddPreparationItem({ eventId, door = 'button', hidden = false }:
           </SheetField>
 
           {errorMessage ? (
-            <p role="alert" className="text-xs text-danger-700">
+            <p role="alert" ref={bringIntoSight} className="scroll-mb-6 text-xs text-danger-700">
               {errorMessage}
             </p>
           ) : null}

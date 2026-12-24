@@ -27,6 +27,7 @@ import type { ConflictField, ConflictService } from '@/lib/personalization-confl
 import { ceremonyChoicesFor } from '@/lib/ceremony-choices';
 
 import { InfoTip } from '@/app/_components/info-tip';
+import { thrownWords } from '@/lib/thrown-words';
 /**
  * GovernedFields — the four governed personalization fields on the
  * Personalization page, with the change-flow conflict warning.
@@ -462,7 +463,7 @@ export function GovernedFields({
       try {
         await deleteVendor(fd);
       } catch (e) {
-        setError(e instanceof Error ? e.message : 'Could not remove that service');
+        setError(thrownWords(e, 'Could not remove that service'));
         return;
       }
       // Re-run the preview so the list reflects the removal.

@@ -130,9 +130,10 @@ const read = (rel: string) => fs.readFileSync(path.join(WEB, rel), 'utf8');
 test('3 · SafeForm is those two and a line', () => {
   const src = stripComments(read(SAFE_FORM));
   assert.match(src, /^\s*'use client';/);
-  assert.match(src, /return guardFormAction\(action, \(\) => \{\s*keepWhatWasTyped\(own\.current\);\s*setFailed\(true\);\s*announceMakerSave\(\{ state: 'error', text: FORM_NOT_SAVED \}\);\s*\}\)\(formData\);/);
+  assert.match(src, /return guardFormAction\(action, \(\) => \{\s*keepWhatWasTyped\(own\.current\);\s*setFailed\(true\);\s*announceMakerSave\(\{ state: 'error', text: notSaved \}\);\s*\}\)\(formData\);/);
   assert.match(src, /<form \{\.\.\.rest\} ref=\{setRef\} action=\{guarded\}>/, 'the form posts the bare action');
-  assert.match(src, /\{failed \? \(\s*<p role="alert" data-form-not-saved=""[^>]*>\s*\{FORM_NOT_SAVED\}\s*<\/p>\s*\) : null\}/);
+  assert.match(src, /\{failed \? \(\s*<p role="alert" data-form-not-saved=""[^>]*>\s*\{notSaved\}\s*<\/p>\s*\) : null\}/);
+  assert.match(src, /notSaved = FORM_NOT_SAVED,/);
   assert.equal(FORM_NOT_SAVED, 'That did not save. Please try again.');
 });
 

@@ -209,7 +209,7 @@ export function GuestProxyRow({
           empty="Type a name"
           placeholder="First and last name"
           autoCapitalize="words"
-          openAsk={1}
+          openNow
           onKeep={async (text) => {
             const why = await run({ kind: 'add', name: text });
             return why ? { ok: false as const, error: why } : { ok: true as const };

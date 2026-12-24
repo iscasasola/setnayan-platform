@@ -61,6 +61,7 @@ import {
 } from '@/lib/budget';
 import { manilaTodayISO } from '@/lib/event-board';
 import { formatPhp } from '@/lib/orders';
+import { formatLongDate } from '@/lib/format-date';
 import { paymentNoteWords } from '@/lib/payment-note-words';
 import {
   VENDOR_CATEGORY_LABEL,
@@ -75,6 +76,7 @@ import { SubmitButton } from '@/app/_components/submit-button';
 import { Badge, type BadgeTone } from '@/app/_components/badge';
 import { PostedPick } from './posted-pick';
 import { ConfirmSwipe } from './confirm-swipe';
+import { SafeForm } from './safe-form';
 import { FileUpload } from '@/app/_components/file-upload';
 import { VendorDirectPay } from '@/app/dashboard/[eventId]/_components/vendor-direct-pay';
 import { SuggestMilestonesButton } from '@/app/dashboard/[eventId]/budget/_components/suggest-milestones-button';
@@ -722,7 +724,7 @@ function LineItemSection({
                   {li.due_date ? (
                     <p className="inline-flex items-center gap-1 text-[13px] text-ink/70">
                       <Calendar className="h-3.5 w-3.5" strokeWidth={1.75} />
-                      Due {li.due_date}
+                      Due {formatLongDate(li.due_date)}
                     </p>
                   ) : null}
                 </div>
@@ -765,7 +767,7 @@ function LineItemSection({
                   {li.due_date ? (
                     <p className="inline-flex items-center gap-1 text-[13px] text-ink/70">
                       <Calendar className="h-3.5 w-3.5" strokeWidth={1.75} />
-                      Due {li.due_date}
+                      Due {formatLongDate(li.due_date)}
                     </p>
                   ) : null}
                 </div>
@@ -805,7 +807,7 @@ function LineItemSection({
               ) : null}
             </div>
           ) : null}
-          <form
+          <SafeForm
             action={addLineItem}
             className="grid grid-cols-2 gap-2 border-t border-ink/10 pt-3 sm:grid-cols-4"
           >
@@ -840,7 +842,7 @@ function LineItemSection({
               <Plus aria-hidden className="h-4 w-4" strokeWidth={2} />
               Add line item
             </SubmitButton>
-          </form>
+          </SafeForm>
         </>
       ) : (
         // Vendor-controlled / pending — quiet "add an extra" path for
@@ -852,7 +854,7 @@ function LineItemSection({
             <PencilLine aria-hidden className="h-4 w-4" strokeWidth={1.75} />
             Add an extra not on the supplier&rsquo;s catalog
           </summary>
-          <form action={addLineItem} className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <SafeForm action={addLineItem} className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
             <input type="hidden" name="event_id" value={eventId} />
             <input type="hidden" name="vendor_id" value={vendorId} />
             <input
@@ -884,7 +886,7 @@ function LineItemSection({
               <Plus aria-hidden className="h-4 w-4" strokeWidth={2} />
               Add extra
             </SubmitButton>
-          </form>
+          </SafeForm>
         </details>
       )}
     </section>
@@ -939,7 +941,7 @@ function PaymentSection({
           {payments.map((p) => {
             const line = lineItems.find((li) => li.line_item_id === p.line_item_id);
             const fallbackLabel =
-              !line && p.notes && p.notes.length > 0 ? paymentNoteWords(p.notes) : 'Generic payment';
+              !line && p.notes && p.notes.length > 0 ? paymentNoteWords(p.notes) : 'Payment';
             return (
               /* 👈 A logged payment's Delete is its swipe (owner 2026-11-03) — the same ask, then Undo. */
               <ConfirmSwipe
@@ -958,7 +960,7 @@ function PaymentSection({
                     {line ? line.label : fallbackLabel}
                   </p>
                   <p className="text-[13px] text-ink/70">
-                    {p.paid_at}
+                    {formatLongDate(p.paid_at)}
                     {p.method ? ` · ${p.method}` : ''}
                     {p.reference ? ` · ref ${p.reference}` : ''}
                   </p>
@@ -1007,8 +1009,9 @@ function PaymentSection({
           <Plus aria-hidden className="h-4 w-4" strokeWidth={2} />
           Log a payment
         </summary>
-        <form
+        <SafeForm
           action={logPayment}
+          notSaved="We couldn’t confirm the payment was recorded. Check the payments here before recording it again."
           className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4"
         >
         <input type="hidden" name="event_id" value={eventId} />
@@ -1120,7 +1123,7 @@ function PaymentSection({
           <Plus aria-hidden className="h-4 w-4" strokeWidth={2} />
           Log
         </SubmitButton>
-        </form>
+        </SafeForm>
       </details>
       )}
     </section>

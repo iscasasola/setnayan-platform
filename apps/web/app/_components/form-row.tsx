@@ -483,6 +483,7 @@ export function TypedRow({
   note,
   below,
   openAsk = 0,
+  openNow = false,
   fieldName,
   boxed = false,
   counts = false,
@@ -507,6 +508,9 @@ export function TypedRow({
   fieldName?: string;
   /** Bumped by the screen to open this row's field (a jump from elsewhere that lands ON this fact). 0 = never asked. */
   openAsk?: number;
+  /** This row was put on screen BY a press ("Another name…", "Other place…"), so it opens as it arrives. A row that is
+   *  simply part of a page never sets it: opening a page opens no field. */
+  openNow?: boolean;
   /**
    * ✍ AN ANSWER SHOWN AS A BOX, AT REST TOO: its name ABOVE, and the words in a box under it — the same box the open field
    * is — instead of a pill beside a name squeezed into a narrow column. A tap opens the field, as the pill does.
@@ -616,6 +620,12 @@ export function TypedRow({
     // Only the ask itself opens it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openAsk]);
+  /* Before the paint, inside the press that drew this row, so a phone still raises its keyboard. */
+  useLayoutEffect(() => {
+    if (openNow) open();
+    // Once, as it arrives.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   /* One row open at a time: when another row of the list opens, this one keeps what it holds and closes (its field's
      own tap-out has usually done so already — `done` in the field makes the second ask a no-op). */
   const field = useRef<{ end: (exit: FieldExit) => void } | null>(null);

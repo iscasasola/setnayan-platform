@@ -5,6 +5,7 @@ import { Plus, X } from 'lucide-react';
 import { postManpowerGig } from '@/app/vendor-dashboard/manpower/actions';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { ActionButton } from '@/components/action-button';
+import { SafeForm } from '@/app/dashboard/[eventId]/_components/safe-form';
 
 /**
  * V2 Phase F · Post-gig drawer (host-side).
@@ -49,7 +50,7 @@ export function PostGigDrawer({ eventId }: { eventId: string }) {
             </button>
           </div>
 
-          <form action={postManpowerGig} className="mt-4 space-y-4">
+          <SafeForm action={postManpowerGig} className="mt-4 space-y-4">
             <input type="hidden" name="event_id" value={eventId} />
 
             <label className="block">
@@ -135,7 +136,7 @@ export function PostGigDrawer({ eventId }: { eventId: string }) {
                 Post gig
               </SubmitButton>
             </div>
-          </form>
+          </SafeForm>
         </div>
       )}
     </div>

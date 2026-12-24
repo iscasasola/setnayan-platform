@@ -29,6 +29,8 @@ import {
   type MeaningfulDate,
 } from '@/lib/auspicious-date';
 import { isChineseWedding } from '@/lib/chinese-wedding';
+import { isNextControlFlow } from '@/lib/safe-form';
+import { thrownWords } from '@/lib/thrown-words';
 
 type Props = {
   /** 💍 The founders' (is_internal) account — any date; everyone else from December 19, 2026 (lib/event-date-floor.ts). */
@@ -119,14 +121,11 @@ export function DatePicker({
           return;
         }
       } catch (e) {
-        const message = e instanceof Error ? e.message : 'Something went wrong — please try again';
+        const message = thrownWords(e, 'Something went wrong — please try again');
         // NEXT_REDIRECT errors are thrown by the server action's redirect()
         // call and ARE the success path; the navigation will fire as the
         // transition resolves. Don't surface them as a banner.
-        if (
-          typeof message === 'string' &&
-          (message.includes('NEXT_REDIRECT') || message.includes('NEXT_NOT_FOUND'))
-        ) {
+        if (isNextControlFlow(e)) {
           return;
         }
         setError(message);

@@ -21,7 +21,6 @@ export const STAY_NAVIGATION: Readonly<Record<string, string>> = {
   "app/dashboard/[eventId]/date-selection/actions.ts › lockEventDate": "date wizard → Home",
   "app/dashboard/[eventId]/date-selection/actions.ts › markDateUndecided": "date wizard → Home",
   "app/dashboard/[eventId]/guests/import/actions.ts › importGuestsCsv": "import page → guest list",
-  "app/dashboard/[eventId]/guests/new/actions.ts › createGuest": "add-guest page → guest list",
   "app/dashboard/[eventId]/messages/actions.ts › startThreadByVendorEmail": "start thread → thread page",
   "app/dashboard/[eventId]/messages/actions.ts › openGroupChat": "open a group on a tap → that group's chat (or back to the list with ?group=unopened when refused)",
   "app/dashboard/[eventId]/messages/actions.ts › withdrawInquiry": "withdraw → messages list (leave)",

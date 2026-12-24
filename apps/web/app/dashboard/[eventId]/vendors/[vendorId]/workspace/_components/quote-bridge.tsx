@@ -30,6 +30,7 @@ import { InfoTip } from '@/app/_components/info-tip';
 import { Sheet } from '@/app/_components/sheet';
 import { updateVendorCosts } from '../../../actions';
 import { useSaveLoader } from '@/components/sd-loader';
+import { thrownWords } from '@/lib/thrown-words';
 
 /** A candidate quote the couple can choose to log. */
 export type QuoteCandidate = {
@@ -155,7 +156,7 @@ export function QuoteBridge({
         setOpen(false);
       } catch (err) {
         setErrorMsg(
-          err instanceof Error ? err.message : 'Could not save — please try again.',
+          thrownWords(err, 'Could not save — please try again.'),
         );
       }
     });

@@ -16,6 +16,7 @@ import { TypedRow } from '@/app/_components/form-row';
 import { ChatStepCard, type ChatCardStep } from '../chat-step-card';
 import { openDecisionFromChat } from './card-calls';
 import { Problem } from './card-bits';
+import { heard } from '@/lib/heard';
 
 export function DecisionStepCard({ threadId, onClose, onSent }: { threadId: string; onClose?: () => void; onSent?: () => void }) {
   const formId = useId();
@@ -43,7 +44,7 @@ export function DecisionStepCard({ threadId, onClose, onSent }: { threadId: stri
       action={async (fd) => {
         setSending(true);
         setProblem(null);
-        const r = await openDecisionFromChat(fd);
+        const r = await heard(openDecisionFromChat(fd));
         setSending(false);
         if (!r.ok) return setProblem(r.message);
         // one-render: keep (client-write) — the topic is a new pin; re-read so the pin row shows it.

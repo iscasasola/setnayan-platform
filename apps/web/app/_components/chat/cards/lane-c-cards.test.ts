@@ -45,10 +45,10 @@ test('🪫 every card that reads says "Couldn\'t load" on a refusal — never an
 });
 
 test('🧾 every Send is the SHIPPED writer', () => {
-  assert.match(read(`${CARDS}/quote-step-card.tsx`), /await sendCustomProposalFromChat\(fd\)/);
-  assert.match(read(`${CARDS}/guest-recount-card.tsx`), /await sendCustomProposalFromChat\(fd\)/);
-  assert.match(read(`${CARDS}/form-step-card.tsx`), /await formsAction\(/);
-  assert.match(read(`${CARDS}/form-step-card.tsx`), /await saveSupplierAnswers\(/);
+  assert.match(read(`${CARDS}/quote-step-card.tsx`), /await (?:heardOrLeft\()?sendCustomProposalFromChat\(fd\)/);
+  assert.match(read(`${CARDS}/guest-recount-card.tsx`), /await (?:heardOrLeft\()?sendCustomProposalFromChat\(fd\)/);
+  assert.match(read(`${CARDS}/form-step-card.tsx`), /await heard\(formsAction\(/);
+  assert.match(read(`${CARDS}/form-step-card.tsx`), /await heard\(saveSupplierAnswers\(/);
   const actions = read(`${CARDS}/card-calls.ts`);
   assert.match(actions, /await logPayment\(formData\)/);
   assert.match(actions, /formData\.set\('inline', '1'\);[\s\S]{0,200}const res = \(await vendorAskForPayment\(formData\)\) as unknown as PaymentAskOutcome \| undefined;/);

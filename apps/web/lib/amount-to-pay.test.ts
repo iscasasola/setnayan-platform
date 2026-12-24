@@ -375,7 +375,7 @@ test('both chat cards MOUNT the existing controls on a booked quote', () => {
   const money = block.slice(0, end);
   assert.match(money, /moneyStepLine\(bookedStep, viewerRole, counterpartyLabel\)/);
   assert.match(money, /<DepositReservation \{\.\.\.couplePay\} step=\{bookedStep\} compact \/>/);
-  assert.match(money, /<form action=\{supplierReplyActions\.confirmPayment\}>/);
+  assert.match(money, /<NotThroughForm action=\{supplierReplyActions\.confirmPayment\}>/);
   assert.match(money, /name="payment_id" value=\{supplierFirstPaymentRowId\}/);
   assert.doesNotMatch(money, /recordDeposit|logPayment|\.rpc\(/, 'the card grew its own writer');
 

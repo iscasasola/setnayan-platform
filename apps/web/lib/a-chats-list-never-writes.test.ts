@@ -87,7 +87,7 @@ test('the Chats list component names no opener and no write — only a form post
   for (const banned of [/chat_group_open/, /\bopenOneGroup\b/, /\bopenEventGroups\b/, /\.(insert|upsert|update|delete)\(/]) {
     assert.equal(banned.test(src), false, `event-groups.tsx must not call ${banned} while rendering`);
   }
-  assert.match(src, /<form action=\{openGroupChat\}>/, 'an unopened group opens on a tap — a POST, never a link (a link is prefetched)');
+  assert.match(src, /<SafeForm action=\{openGroupChat\}>/, 'an unopened group opens on a tap — a POST, never a link (a link is prefetched)');
   const lib = stripComments(readFileSync(join(__dirname, 'chat-groups.ts'), 'utf8'));
   assert.equal(/export async function openEventGroups\b/.test(lib), false, 'the open-everything-on-render helper stays gone');
 });

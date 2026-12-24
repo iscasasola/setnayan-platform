@@ -13,6 +13,7 @@ import {
   isMoneyKind,
   type AmendmentItemKind,
 } from '@/lib/proposal-amendments';
+import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
 type Row = { kind: AmendmentItemKind; label: string; amount: string };
 
@@ -54,7 +55,7 @@ export function AmendmentBuilder({
     setRows((rs) => (rs.length > 1 ? rs.filter((_, idx) => idx !== i) : rs));
 
   return (
-    <form
+    <NotThroughForm
       action={action}
       className="mt-1.5 flex w-full flex-col gap-2 rounded-xl border border-mulberry/20 bg-mulberry/[0.04] p-2.5"
     >
@@ -139,7 +140,7 @@ export function AmendmentBuilder({
           </button>
         ) : null}
       </div>
-    </form>
+    </NotThroughForm>
   );
 }
 

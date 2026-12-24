@@ -56,6 +56,7 @@ import {
   proposeAppointment,
   respondAppointment,
 } from '@/app/_components/appointments-actions';
+import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
 type Role = 'vendor' | 'couple';
 
@@ -151,7 +152,7 @@ function Scheduler({
   }
 
   return (
-    <form action={proposeAppointment} className="space-y-3 rounded-xl border border-ink/10 bg-white p-4">
+    <NotThroughForm action={proposeAppointment} className="space-y-3 rounded-xl border border-ink/10 bg-white p-4">
       <input type="hidden" name="event_id" value={eventId} />
       <input type="hidden" name="vendor_profile_id" value={vendorProfileId} />
       <input type="hidden" name="return_path" value={returnPath} />
@@ -289,7 +290,7 @@ function Scheduler({
           Cancel
         </button>
       </div>
-    </form>
+    </NotThroughForm>
   );
 }
 
@@ -410,7 +411,7 @@ function AppointmentCard({
         <div className="mt-2.5 border-t border-ink/10 pt-2.5">
           {!proposingNew ? (
             <div className="flex flex-wrap items-center gap-2">
-              <form action={respondAppointment}>
+              <NotThroughForm action={respondAppointment}>
                 {hidden}
                 <input type="hidden" name="decision" value="confirm" />
                 <SubmitButton
@@ -419,7 +420,7 @@ function AppointmentCard({
                 >
                   <CheckCircle2 aria-hidden className="h-3.5 w-3.5" strokeWidth={2} /> Confirm
                 </SubmitButton>
-              </form>
+              </NotThroughForm>
               <button
                 type="button"
                 onClick={() => setProposingNew(true)}
@@ -427,7 +428,7 @@ function AppointmentCard({
               >
                 <CalendarClock aria-hidden className="h-3.5 w-3.5" strokeWidth={1.75} /> Propose new time
               </button>
-              <form action={respondAppointment}>
+              <NotThroughForm action={respondAppointment}>
                 {hidden}
                 <input type="hidden" name="decision" value="decline" />
                 <SubmitButton
@@ -437,10 +438,10 @@ function AppointmentCard({
                 >
                   <X aria-hidden className="h-3.5 w-3.5" strokeWidth={2} /> Decline
                 </SubmitButton>
-              </form>
+              </NotThroughForm>
             </div>
           ) : (
-            <form action={respondAppointment} className="flex flex-wrap items-end gap-2">
+            <NotThroughForm action={respondAppointment} className="flex flex-wrap items-end gap-2">
               {hidden}
               <input type="hidden" name="decision" value="propose_new" />
               <div>
@@ -467,7 +468,7 @@ function AppointmentCard({
               >
                 Cancel
               </button>
-            </form>
+            </NotThroughForm>
           )}
         </div>
       ) : null}
@@ -476,7 +477,7 @@ function AppointmentCard({
       {a.status === 'proposed' && iMadeIt ? (
         <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-ink/10 pt-2.5">
           <span className="text-[11px] text-ink/55">Waiting for the other side to confirm.</span>
-          <form action={respondAppointment}>
+          <NotThroughForm action={respondAppointment}>
             {hidden}
             <input type="hidden" name="decision" value="cancel" />
             <SubmitButton
@@ -486,14 +487,14 @@ function AppointmentCard({
             >
               Withdraw
             </SubmitButton>
-          </form>
+          </NotThroughForm>
         </div>
       ) : null}
 
       {/* Confirmed — allow either side to cancel. */}
       {a.status === 'confirmed' ? (
         <div className="mt-2 flex justify-end">
-          <form action={respondAppointment}>
+          <NotThroughForm action={respondAppointment}>
             {hidden}
             <input type="hidden" name="decision" value="cancel" />
             <SubmitButton
@@ -503,7 +504,7 @@ function AppointmentCard({
             >
               Cancel meeting
             </SubmitButton>
-          </form>
+          </NotThroughForm>
         </div>
       ) : null}
     </li>

@@ -24,6 +24,7 @@ import { applyRefusal, coupleSeesDrop, dayWords, dropPicks, dropSavesWords, drop
 import { ChatCardShell, ChatStepCard, type ChatCardStep } from '../chat-step-card';
 import { dropOfferIntoChat, loadDroppedOffer, loadMyOffers, type DropContext, type DroppableOffer, type DroppedOffer } from './offer-calls';
 import { CouldNotLoad, EmptyLine, EqualRow, KindCard, KindTag, Loading, Problem, type Read } from './card-bits';
+import { heard } from '@/lib/heard';
 
 function addDays(day: string, n: number): string {
   const d = new Date(`${day}T00:00:00Z`);
@@ -139,7 +140,7 @@ export function OfferDropCard({
         if (!chosen) return;
         setSending(true);
         setProblem(null);
-        const r = await dropOfferIntoChat({ threadId, rowId: chosen.rowId, offer: chosen.offer, goodUntil: goodUntil ?? shown });
+        const r = await heard(dropOfferIntoChat({ threadId, rowId: chosen.rowId, offer: chosen.offer, goodUntil: goodUntil ?? shown }));
         setSending(false);
         if (r.ok) {
           onDropped?.();
@@ -216,7 +217,7 @@ export function DroppedOfferCard({
     if (early) return setProblem(early);
     setBusy(true);
     setProblem(null);
-    const r = await applyDroppedOffer(d.messageId);
+    const r = await heard(applyDroppedOffer(d.messageId));
     setBusy(false);
     if (r.ok) void load();
     else setProblem(r.message);

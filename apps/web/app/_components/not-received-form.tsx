@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
 /**
  * not-received-form.tsx — ONE form for "this payment never reached me". H4.
@@ -32,7 +33,7 @@ export function NotReceivedForm({
   submit: ReactNode;
 }) {
   return (
-    <form action={action} className="mt-2 flex w-full flex-col gap-2">
+    <NotThroughForm action={action} className="mt-2 flex w-full flex-col gap-2">
       {hidden}
       <label className="flex flex-col gap-1 text-[11px] font-medium text-ink/60">
         What you see on your side (optional — the couple is shown this)
@@ -47,6 +48,6 @@ export function NotReceivedForm({
         Nothing the couple sent is deleted. Setnayan checks it with both of you.
       </p>
       {submit}
-    </form>
+    </NotThroughForm>
   );
 }

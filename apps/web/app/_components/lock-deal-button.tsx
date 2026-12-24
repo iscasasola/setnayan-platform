@@ -15,6 +15,7 @@ import { ActionButton } from '@/components/action-button';
 import { ScheduleSheet, SheetFoot } from '@/app/dashboard/[eventId]/schedule/_components/schedule-sheet';
 import { BOOK_BOTH_WORDS, type bookBothAskOf } from '@/lib/book-both';
 import { lockDeal } from './negotiation-actions';
+import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
 export function LockDealButton({
   threadId,
@@ -41,10 +42,10 @@ export function LockDealButton({
   );
   if (!ask) {
     return (
-      <form action={lockDeal}>
+      <NotThroughForm action={lockDeal}>
         {fields}
         <ActionButton tone="brand" main type="submit" icon={Lock} label={label} />
-      </form>
+      </NotThroughForm>
     );
   }
   return (
@@ -64,13 +65,13 @@ export function LockDealButton({
         <p className="text-sn-base text-ink/70">{ask.line}</p>
         {/* Book both posts the SAME lock form; Not now only closes — nothing is written, the quote stays in the chat.
             In the body, as Sets' answers are: the sheet pins a body's foot to its edges. */}
-        <form action={lockDeal}>
+        <NotThroughForm action={lockDeal}>
           {fields}
           <SheetFoot>
             <ActionButton tone="neutral" quiet label={BOOK_BOTH_WORDS.notNow} icon={X} onClick={() => setAsking(false)} />
             <ActionButton tone="brand" main type="submit" icon={Lock} label={ask.confirm} />
           </SheetFoot>
-        </form>
+        </NotThroughForm>
       </ScheduleSheet>
     </>
   );

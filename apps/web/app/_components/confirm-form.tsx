@@ -2,6 +2,7 @@
 
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ConfirmDialog } from './confirm-dialog';
+import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
 type Props = {
   action: (formData: FormData) => void | Promise<void>;
@@ -122,9 +123,9 @@ export function ConfirmForm({
 
   return (
     <>
-      <form ref={formRef} id={formId} action={action} onSubmit={handleSubmit} className={className} {...formProps}>
+      <NotThroughForm ref={formRef} id={formId} action={action} onSubmit={handleSubmit} className={className} {...formProps}>
         {children}
-      </form>
+      </NotThroughForm>
       <ConfirmDialog
         open={open}
         title={title ?? 'Confirm action'}

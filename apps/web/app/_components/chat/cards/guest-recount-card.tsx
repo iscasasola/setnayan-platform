@@ -23,6 +23,7 @@ import { deltaWords, guestRecount, recountedLines, type PerPaxLine, type Recount
 import { manilaTodayIsoFor } from '@/lib/quote-valid-until';
 import { keepPriceFromChat, loadRecount, type QuoteForCard } from './card-calls';
 import { CouldNotLoad, EqualRow, KindCard, KindTag, Loading, Problem, type Read } from './card-bits';
+import { heardOrLeft, heard } from '@/lib/heard';
 
 export function GuestRecountCard({
   threadId,
@@ -100,7 +101,8 @@ export function GuestRecountCard({
         serviceCardIds: q.serviceCardIds,
       }),
     );
-    await sendCustomProposalFromChat(fd); // the shipped send ends on its own notice; it never returns here on success
+    // The shipped send ends on its own notice; it only returns here when it never arrived.
+    setProblem(await heardOrLeft(sendCustomProposalFromChat(fd)));
     setBusy(false);
   };
   const keep = async () => {
@@ -110,7 +112,7 @@ export function GuestRecountCard({
     fd.set('thread_id', threadId);
     fd.set('total_words', formatCentavosPhp(q.totalCentavos));
     fd.set('guests', String(to));
-    const res = await keepPriceFromChat(fd);
+    const res = await heard(keepPriceFromChat(fd));
     setBusy(false);
     if (res.ok) setDone(`Price kept at ${formatCentavosPhp(q.totalCentavos)}`);
     else setProblem(res.message);

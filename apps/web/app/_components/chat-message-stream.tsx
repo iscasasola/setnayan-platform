@@ -176,6 +176,7 @@ import { answeredBookAsks, cakeDesignAt, formLineTitle, isCakeInvite, isGownDesi
 import { AskChangeDoor, CakeDesignCard, CakeInviteCard, DealSheet, GownDesignCard, GownInviteCard, GownLookCard, RingDesignCard, RingInviteCard, BagDesignCard, BagInviteCard, BouquetDesignCard, BouquetInviteCard, ShoeDesignCard, ShoeInviteCard, DroppedOfferCard, FormAnswerCard, InquiryCard, StreamLineCard, ToolShareCard } from './chat/cards/lazy-cards';
 import { approvedToolShares, toolShareFromLine } from '@/lib/chat-tool-share';
 import { StayForm } from '@/app/_components/stay-form';
+import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
 /** Display data for the in-thread proposal card, fetched by proposal_id. */
 type ProposalLineItem = {
@@ -2680,7 +2681,7 @@ export function ChatMessageStream({
                           bookedStep.kind === 'first_payment_sent' &&
                           supplierFirstPaymentRowId &&
                           supplierReplyActions?.confirmPayment ? (
-                            <form action={supplierReplyActions.confirmPayment}>
+                            <NotThroughForm action={supplierReplyActions.confirmPayment}>
                               <input type="hidden" name="payment_id" value={supplierFirstPaymentRowId} />
                               <input type="hidden" name="thread_id" value={threadId} />
                               <button
@@ -2689,7 +2690,7 @@ export function ChatMessageStream({
                               >
                                 Confirm it reached you
                               </button>
-                            </form>
+                            </NotThroughForm>
                           ) : null}
                           {/* WHAT THE COUPLE HAS ALREADY PAID — the supplier's
                               end. The couple's end rides inside the mounted

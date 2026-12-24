@@ -30,6 +30,7 @@ import {
   type GroupListRow,
   type GroupPersonKind,
 } from '@/lib/chat-groups';
+import { SafeForm } from '@/app/dashboard/[eventId]/_components/safe-form';
 
 const GROUP_HEAD = 'pb-0.5 pt-2 text-[12px] font-semibold uppercase tracking-[0.08em] text-ink/70';
 
@@ -141,7 +142,7 @@ export function GroupsList({
             const Icon = g.kind === 'general' ? Users : Hash;
             return (
               <li key={`open:${g.kind}:${g.key ?? ''}`}>
-                <form action={openGroupChat}>
+                <SafeForm action={openGroupChat}>
                   <input type="hidden" name="event_id" value={eventId} />
                   <input type="hidden" name="group_kind" value={g.kind} />
                   {g.key ? <input type="hidden" name="group_key" value={g.key} /> : null}
@@ -159,7 +160,7 @@ export function GroupsList({
                       <span className="block truncate text-[12px] text-ink/55">{groupListLine({ group_kind: g.kind, made_by_name: null })}</span>
                     </span>
                   </button>
-                </form>
+                </SafeForm>
               </li>
             );
           })}

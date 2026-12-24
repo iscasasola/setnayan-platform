@@ -60,7 +60,7 @@ export function ChatPage({ ctx }: PickedPageProps) {
     <details className="group shrink-0 border-b border-ink/10 px-4 tab:hidden" data-their-event-fold="">
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-semibold text-ink [&::-webkit-details-marker]:hidden">
         Their event
-        <span className="min-w-0 flex-1 truncate text-[13px] font-normal text-ink/60">{rows.map((r) => r.name).join(' · ')}</span>
+        <span className="min-w-0 flex-1 truncate text-sn-sm font-normal text-ink/60">{rows.map((r) => r.name).join(' · ')}</span>
         <ChevronDown aria-hidden className="h-4 w-4 shrink-0 text-ink/60 transition-transform group-open:rotate-180" strokeWidth={1.9} />
       </summary>
       <div className="max-h-[45svh] overflow-y-auto overscroll-contain">

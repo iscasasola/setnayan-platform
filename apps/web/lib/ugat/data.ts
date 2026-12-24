@@ -426,6 +426,12 @@ export { UGAT_TABLE_KEYS, type UgatTableKey } from './data-pure';
 import type { UgatTableKey as UgatTableKeyLocal } from './data-pure';
 import { formatCount } from '@/lib/format-number';
 import { routes } from '@/lib/routes';
+import { ORDER_STATUS_LABEL, type OrderStatus } from '@/lib/orders';
+import { displayServiceLabel } from '@/lib/vendors';
+
+/** "Order · Awaiting payment" — a search row says an order's state in words, never `awaiting_payment` or a price code. */
+const orderStateWords = (status: string | null | undefined): string =>
+  `Order · ${ORDER_STATUS_LABEL[status as OrderStatus] ?? 'state not known'}`;
 type UgatTableKey = UgatTableKeyLocal;
 
 /** A generic display row. `cells` are pre-formatted strings the table renders. */
@@ -1157,7 +1163,7 @@ async function ugatSearchInner(query: string): Promise<UgatSearchGroup[]> {
   pushGroup(groups, 'People', userHits, users.failed || payUsers.failed);
 
   const orderHits: UgatSearchHit[] = [
-    ...(payOrders.rows as any[]).map((o) => ({ ...orderHit(o, 100), sub: `Order · ${o.status ?? '—'} · this payment is on it` })),
+    ...(payOrders.rows as any[]).map((o) => ({ ...orderHit(o, 100), sub: `${orderStateWords(o.status)} · this payment is on it` })),
     ...(orders.rows as any[])
       .filter((o) => !payOrderIds.includes(o.order_id))
       .map((o) => orderHit(o, scoreUgatMatch(`${o.reference_code ?? ''} ${o.service_key ?? ''}`, q))),
@@ -1168,8 +1174,8 @@ async function ugatSearchInner(query: string): Promise<UgatSearchGroup[]> {
     .map((t) => ({
       id: t.canonical_service,
       type: 'taxonomy' as const,
-      title: t.canonical_service,
-      sub: `Taxonomy leaf · tile ${t.tile_id ?? '—'}`,
+      title: displayServiceLabel(t.canonical_service ?? ''),
+      sub: 'Service in the catalogue',
       href: ugatRecordHref({
         kind: 'taxonomy',
         tileId: t.tile_id ?? null,
@@ -1333,7 +1339,7 @@ function orderHit(o: any, score: number): UgatSearchHit {
     id: o.public_id ?? o.order_id,
     type: 'order',
     title: o.reference_code || o.public_id || 'Order',
-    sub: `${o.service_key ?? '—'} · ${o.status ?? '—'}`,
+    sub: orderStateWords(o.status),
     href: ugatRecordHref({ kind: 'order', publicId: o.public_id ?? null }),
     publicId: o.public_id ?? null,
     score,

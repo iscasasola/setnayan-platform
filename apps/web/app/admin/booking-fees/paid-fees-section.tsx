@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
+import { AreaFence } from '@/app/admin/_components/area-fence';
 import { Badge } from '@/app/_components/badge';
 import { TemplateEmpty, TemplateFail, TemplateRow, TemplateRows, TemplateSection } from '@/app/_components/template-rows';
 import { carryCentavos } from '@/lib/booking-fee-carry';
@@ -87,7 +88,9 @@ export async function PaidFeesSection({ admin }: { admin: SupabaseClient }) {
                 right={
                   <>
                     {r.booking_ended_at ? <Badge tone="wait">Booking cancelled</Badge> : null}
-                    <BookingOffButton chargeId={r.charge_id} supplier={supplier} paidCentavos={paid} />
+                    <AreaFence area="payments" level="escalated" note="side">
+                      <BookingOffButton chargeId={r.charge_id} supplier={supplier} paidCentavos={paid} />
+                    </AreaFence>
                   </>
                 }
               />

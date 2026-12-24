@@ -556,24 +556,24 @@ export default async function AdminUserReportsPage({
                     {' · '}
                     <span className="text-ink/50">{relativeTime(r.created_at)}</span>
                   </p>
-                  {(r.target_type === 'event' || r.target_type === 'user_profile') && (
-                    <p className="text-xs text-ink/65">
-                      {r.target_type === 'event' ? 'Event' : 'Profile'}:{' '}
-                      {(() => {
-                        const name = r.target_type === 'event' ? eventName.get(r.target_id) : reporterName.get(r.target_id);
-                        const failed = r.target_type === 'event' ? eventLookupError : reporterLookupError;
-                        if (!name) return <span className="text-ink/50">{failed ? 'couldn’t look it up' : 'no longer exists'}</span>;
-                        return (
-                          <Link
-                            href={`/admin/${r.target_type === 'event' ? 'events' : 'users'}/${r.target_id}`}
-                            className="sn-hit relative font-medium underline underline-offset-2 hover:text-terracotta-700"
-                          >
+                  {(r.target_type === 'event' || r.target_type === 'user_profile') && (() => {
+                    const isEvent = r.target_type === 'event';
+                    const name = (isEvent ? eventName : reporterName).get(r.target_id);
+                    const missing = (isEvent ? eventLookupError : reporterLookupError) ? 'couldn’t look it up' : 'no longer exists';
+                    const href = `/admin/${isEvent ? 'events' : 'users'}/${r.target_id}`;
+                    return (
+                      <p className="text-xs text-ink/65">
+                        {isEvent ? 'Event' : 'Profile'}:{' '}
+                        {name ? (
+                          <Link href={href} className="sn-hit relative font-medium underline underline-offset-2 hover:text-terracotta-700">
                             {name}
                           </Link>
-                        );
-                      })()}
-                    </p>
-                  )}
+                        ) : (
+                          <span className="text-ink/50">{missing}</span>
+                        )}
+                      </p>
+                    );
+                  })()}
                   {r.target_type === 'chapter' && (() => {
                     const chap = chapterMeta.get(r.target_id);
                     return (

@@ -117,7 +117,9 @@ test('EVERY write path to a destination column is gated — all three doors', ()
 
   assert.deepEqual(
     writers.sort(),
-    [SETTINGS],
+    // The approved change is applied from its own server-only module (24 Dec 2026); its only caller is the
+    // approvals dispatcher, held by the test below.
+    [SETTINGS, EXECUTOR].sort(),
     'A file outside the gated settings action writes the BDO/GCash receiving account or its QR. ' +
       'That is a fourth door onto payment redirection, and a gate with another door is ' +
       'decoration. Route it through approve_payment_account_change.\n  ' + writers.join('\n  '),
@@ -174,8 +176,10 @@ test('the rail controls still save WITHOUT an approval', () => {
 
   // The two legacy switches stay mirrored from the list, so the fall-back read
   // can never re-open an account the owner closed.
-  const writerStart = src.indexOf('async function writeAccountList');
-  const writer = src.slice(writerStart, src.indexOf('\n}', writerStart));
+  const executor = read(EXECUTOR);
+  const writerStart = executor.indexOf('async function writeAccountList');
+  assert.ok(writerStart >= 0, 'writeAccountList moved — re-anchor this');
+  const writer = executor.slice(writerStart, executor.indexOf('\n}', writerStart));
   for (const sw of ['gcash_enabled', 'bdo_enabled']) {
     assert.match(writer, new RegExp(`${sw}: mirrored\\(`), `writeAccountList stopped mirroring ${sw}`);
   }

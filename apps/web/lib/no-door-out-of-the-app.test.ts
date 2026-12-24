@@ -368,7 +368,7 @@ const SHOP_CONTACT_READ_BILL: ReadonlyMap<string, { count: number; why: string }
     },
   ],
   [
-    'app/admin/fraud/actions.ts',
+    'app/admin/fraud/apply-wipe-ban.server.ts',
     {
       count: 1,
       why:

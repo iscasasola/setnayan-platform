@@ -78,6 +78,9 @@ const EXEMPT: Readonly<Record<string, string>> = {
   'app/admin/verification-docs/actions.ts':
     'Admin-pressed orphan cleaner for the verification bucket: keys come from a LISTING and it ' +
     'refuses any object a verification row still references — the opposite of reading a row key.',
+  'app/admin/settings/apply-account-change.server.ts':
+    'Replaces a receiving account’s old QR once two admins agree. The old value is read from ' +
+    'platform_settings, which only an admin can write.',
   'app/admin/settings/actions.ts':
     'Replaces platform brand icons. The old value is read from platform_settings, which only an ' +
     'admin can write.',

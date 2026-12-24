@@ -43,7 +43,7 @@ import { computeVatFromBase, computeVatFromGross } from './receipts';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WEB = join(HERE, '..');
 
-const WRITER = 'app/admin/payments/actions.ts';
+const WRITER = 'app/admin/payments/approve-payment.server.ts';
 const RENDERER = 'app/receipts/[receiptId]/page.tsx';
 
 function strip(rel: string): string {

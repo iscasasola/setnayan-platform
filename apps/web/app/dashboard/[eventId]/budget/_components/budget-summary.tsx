@@ -94,6 +94,8 @@ export function BudgetSummary({
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const saveSeq = useRef(0);
+  /** The amount typed did not land: it stays in the field beside "not saved", ready to be sent again. */
+  const [unsent, setUnsent] = useState(false);
   const [retrying, startRetry] = useTransition();
 
   // A fresh server render (another device, a refresh) wins — unless the hosts are mid-type.
@@ -149,8 +151,10 @@ export function BudgetSummary({
     if (seq !== saveSeq.current) return;
     if (!ok) {
       setTargetPhp(before);
-      setText(targetText(before));
+      // A removal that failed puts the old target back; an amount that failed keeps what was typed.
+      if (next === null) setText(targetText(before));
     }
+    setUnsent(!ok && next !== null);
     showFlash(ok ? 'saved' : 'bad');
   }
 
@@ -183,6 +187,7 @@ export function BudgetSummary({
 
   function revert() {
     setText(targetText(targetPhp));
+    setUnsent(false);
     setAsking(false);
     setEditing(false);
     inputRef.current?.blur();
@@ -204,7 +209,7 @@ export function BudgetSummary({
     <div className={`${styles.v} ${styles.num}`}>
       {targetPhp === null ? <span className={styles.vUnread}>Not set yet</span> : <Peso value={targetPhp} id="budget-target" />}
     </div>
-  ) : targetPhp === null && !editing ? (
+  ) : targetPhp === null && !editing && !unsent ? (
     <div className={styles.v}>
       <button type="button" className={styles.setTarget} onClick={() => setEditing(true)} data-budget-set-target="">
         Set a target <Pencil className="h-4 w-4" aria-hidden />

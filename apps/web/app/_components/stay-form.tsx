@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState, useTransition, type ComponentProps, type FormEvent, type FormHTMLAttributes, type ReactNode, type Ref } from 'react';
+import { useEffect, useRef, useState, useTransition, type ComponentProps, type FormEvent, type FormHTMLAttributes, type ReactNode, type Ref } from 'react';
 import { unstable_rethrow } from 'next/navigation';
 import { saveInPlace } from '@/app/_actions/save-in-place';
 import { COULD_NOT_SAVE, type StayResult } from '@/lib/save-in-place';
@@ -155,11 +155,17 @@ export function useStaySubmit(
       }
     });
   };
+  /* The line is drawn under the form: in a tall sheet that is below the fold, and the press read as nothing (Add sponsor,
+     couple walk 24 Dec 2026). `nearest` moves nothing that already shows it — `SafeForm`'s own rule. */
+  const said = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (error) said.current?.scrollIntoView({ block: 'nearest' });
+  }, [error]);
   // 🔁 The refusal is a SIBLING of the form, so in a flex row it is one more flex item. `[data-stay-error]` is the hook
   // `app/globals.css` uses to wrap that row and give the line the full width under it — keep the attribute on this `<p>`.
   // 🔒 app/_components/stay-form-refusal-own-line.test.ts
   const refusal = error ? (
-    <p role="alert" className="whitespace-pre-line text-[12.5px] leading-snug text-terracotta-700" data-stay-error={door}>
+    <p role="alert" ref={said} className="scroll-mb-24 whitespace-pre-line text-[12.5px] leading-snug text-terracotta-700" data-stay-error={door}>
       {error}
     </p>
   ) : null;

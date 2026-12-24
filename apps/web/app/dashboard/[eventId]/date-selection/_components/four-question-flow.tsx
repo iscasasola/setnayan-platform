@@ -50,6 +50,8 @@ import {
 } from '@/lib/auspicious-date';
 import { ceremonyChoicesFor } from '@/lib/ceremony-choices';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
+import { isNextControlFlow } from '@/lib/safe-form';
+import { thrownWords } from '@/lib/thrown-words';
 
 type Props = {
   eventId: string;
@@ -241,7 +243,7 @@ export function FourQuestionFlow({
         if (onSuccess) onSuccess();
       } catch (e) {
         const message =
-          e instanceof Error ? e.message : 'Could not save your wedding type — please try again';
+          thrownWords(e, 'Could not save your wedding type — please try again');
         setError(message);
       }
     });
@@ -278,7 +280,7 @@ export function FourQuestionFlow({
         await setMeaningfulDates(form);
         if (onSuccess) onSuccess();
       } catch (e) {
-        const message = e instanceof Error ? e.message : 'Could not save your dates — please try again';
+        const message = thrownWords(e, 'Could not save your dates — please try again');
         setError(message);
       }
     });
@@ -301,11 +303,8 @@ export function FourQuestionFlow({
           return;
         }
       } catch (e) {
-        const message = e instanceof Error ? e.message : 'Could not lock the date — please try again';
-        if (
-          typeof message === 'string' &&
-          (message.includes('NEXT_REDIRECT') || message.includes('NEXT_NOT_FOUND'))
-        ) {
+        const message = thrownWords(e, 'Could not lock the date — please try again');
+        if (isNextControlFlow(e)) {
           return;
         }
         setError(message);

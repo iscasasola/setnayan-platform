@@ -38,8 +38,14 @@ export function SafeForm({
   action,
   children,
   ref,
+  notSaved = FORM_NOT_SAVED,
   ...rest
-}: Omit<ComponentPropsWithoutRef<'form'>, 'action'> & { action: FormAction; ref?: Ref<HTMLFormElement> }) {
+}: Omit<ComponentPropsWithoutRef<'form'>, 'action'> & {
+  action: FormAction;
+  ref?: Ref<HTMLFormElement>;
+  /** What to say when the post never answered — a payment says "look before you press again", never just "try again". */
+  notSaved?: string;
+}) {
   const own = useRef<HTMLFormElement | null>(null);
   const [failed, setFailed] = useState(false);
   const said = useRef<HTMLParagraphElement>(null);
@@ -54,10 +60,10 @@ export function SafeForm({
       return guardFormAction(action, () => {
         keepWhatWasTyped(own.current);
         setFailed(true);
-        announceMakerSave({ state: 'error', text: FORM_NOT_SAVED });
+        announceMakerSave({ state: 'error', text: notSaved });
       })(formData);
     },
-    [action],
+    [action, notSaved],
   );
   const setRef = useCallback(
     (node: HTMLFormElement | null) => {
@@ -72,7 +78,7 @@ export function SafeForm({
       {children}
       {failed ? (
         <p role="alert" data-form-not-saved="" ref={said} className="scroll-mb-6 basis-full pt-1 text-xs font-medium text-terracotta-700">
-          {FORM_NOT_SAVED}
+          {notSaved}
         </p>
       ) : null}
     </form>

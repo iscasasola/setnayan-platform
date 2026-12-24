@@ -624,7 +624,7 @@ function LaterInstallment({
       >
         {line ?? `${label}${amountCentavos !== null ? ` · ${pesoFromCentavos(amountCentavos)}` : ''}`}
       </p>
-      <p className="sr-only">Pay {vendorName} through one of the destinations above, then record it.</p>
+      <p className="sr-only">Pay {vendorName}, then record it.</p>
       {!open ? (
         notDueYet ? (
           // QUIETER ON PURPOSE: nothing is owed today, so this is an offer, not

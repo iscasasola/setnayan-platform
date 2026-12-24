@@ -29,3 +29,9 @@ test('a payment picture that cannot be opened is said, not left out', () => {
     /\) : p\.screenshot_url \? \([\s\S]{0,260}data-proof-unopened/,
   );
 });
+
+test('approving a payment somebody already decided is said on the desk, not a crash', () => {
+  const src = read('app/admin/payments/actions.ts');
+  assert.match(src, /const outcome = await sayRefusalOnTheDesk\(formData, \(\) =>\s*approvePaymentCore\(/);
+  assert.doesNotMatch(src, /already resolved \(status:/);
+});

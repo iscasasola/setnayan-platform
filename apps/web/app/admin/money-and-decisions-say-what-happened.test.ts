@@ -39,7 +39,7 @@ test('A8·A-2 · refund, reject, ask-again and confirm-total refusals land on th
     );
   }
   assert.doesNotMatch(s, /\b(?:rejectPayment|requestPaymentResubmit|confirmOrderTotal)Core\b/, 'no hidden core the checklist cannot read');
-  const say = body(s, 'sayRefusalOnTheDesk');
+  const say = body(s, 'sayRefusalOnTheDesk<T>');
   assert.match(say, /if \(isRedirectError\(err\) \|\| !\(err instanceof Error\)\) throw err;/, 'redirects pass straight through');
   assert.match(say, /notice=\$\{encodeURIComponent\(err\.message\)\}&noticeType=warn/, 'the sentence reaches the opened payment');
   assert.match(say, /deskUrl\(deskQuery\(formData\.get\('q'\)\), err\.message, true\)/);

@@ -933,6 +933,11 @@ export function OpenedPayment({
         <div className="mt-3">
           <ProofImage url={screenshotUrlMap[p.payment_id] as string} alt="Payment screenshot" />
         </div>
+      ) : p.screenshot_url ? (
+        /* A picture we hold but could not open is said, never left out: the page read as if they sent none. */
+        <p role="alert" data-proof-unopened="" className="mt-3 text-sn-base text-ink">
+          They sent a picture, but it couldn’t be opened. Reload the page. If it still doesn’t open, use Ask to resubmit below.
+        </p>
       ) : null}
 
       <ReceiptReadCard

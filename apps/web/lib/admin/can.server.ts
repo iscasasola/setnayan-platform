@@ -4,6 +4,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { requireAdminAction } from './require-admin';
 import { readIsPlatformOwner } from './owner.server';
+import { areaRefusalDigest } from './area-refusal';
 import { canWith, refusalFor, type AdminPowers, type AdminScopeRow } from './can';
 import type { AdminArea, AdminLevel } from './areas';
 
@@ -42,9 +43,12 @@ export async function getMyAdminPowers(): Promise<AdminPowers> {
 
 /** Thrown by requireAdminCan — the message is the plain sentence to show. */
 export class AdminAreaRefusal extends Error {
+  /** Carries the sentence to app/admin/error.tsx: a production build hides `message` (lib/admin/area-refusal.ts). */
+  readonly digest: string;
   constructor(message: string) {
     super(message);
     this.name = 'AdminAreaRefusal';
+    this.digest = areaRefusalDigest(message);
   }
 }
 

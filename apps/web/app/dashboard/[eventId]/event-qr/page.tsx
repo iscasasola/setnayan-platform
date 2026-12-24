@@ -112,7 +112,7 @@ export default async function EventQrPage({ params, searchParams }: Props) {
         />
         <div className="space-y-3 border-t border-ink/10 pt-4">
           <div className="space-y-1">
-            <InfoTip label="Token prefix" labelAs="span" labelClassName="text-xs font-semibold uppercase tracking-[0.06em] text-ink/70" align="start">
+            <InfoTip label="Check code" labelAs="span" labelClassName="text-xs font-semibold uppercase tracking-[0.06em] text-ink/70" align="start">
               Confirm this matches what your supplier&rsquo;s device shows after pairing — a quick sanity check that you
               handed them the right event&rsquo;s QR.
             </InfoTip>
@@ -154,22 +154,18 @@ export default async function EventQrPage({ params, searchParams }: Props) {
         <ol className="mt-3 space-y-2 text-sm leading-relaxed text-ink/75">
           <li>
             <span className="font-medium text-ink">1.</span> Your supplier
-            opens the Setnayan app on their capture device and taps
-            <span className="mx-1 font-semibold text-ink">
-              Pair to event
-            </span>
-            .
+            opens the Setnayan app on their camera phone and taps{' '}
+            <span className="font-semibold text-ink">Pair to event</span>.
           </li>
           <li>
             <span className="font-medium text-ink">2.</span> They scan the QR
-            above. The device registers itself with your event and your
+            above. Their phone is now part of your event, under your
             supplier&rsquo;s account.
           </li>
           <li>
-            <span className="font-medium text-ink">3.</span> Each new supplier
-            who pairs starts with 0 of their 5 device slots used. Your
-            event&rsquo;s QR is the same for everyone — suppliers are kept
-            separate by their account.
+            <span className="font-medium text-ink">3.</span> Each supplier can
+            pair up to 5 phones. Your event&rsquo;s QR is the same for
+            everyone; suppliers are kept apart by their account.
           </li>
         </ol>
       </div>

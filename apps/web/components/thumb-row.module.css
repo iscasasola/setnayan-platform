@@ -119,6 +119,10 @@
    🔒 lib/search-grows-is-one-shared-part.test.ts */
 .row:not([data-search-force='open']) > [data-thumb-seat='field']:not(:focus-within):has(input[type='search']:placeholder-shown) > .clearIn,
 .row[data-search-force='rest'] > [data-thumb-seat='field']:has(input[type='search']) > .clearIn { margin: 0; }
+/* At rest the round IS its magnifier: the ≤ 360 px rule above hides the glyph to give the WORDS its room, and at rest
+   there are no words — the Seat plan's search was an empty circle at 360 (couple walk, 24 Dec 2026). */
+.row:not([data-search-force='open']) > [data-thumb-seat='field']:not(:focus-within):has(input[type='search']:placeholder-shown) > .glyph,
+.row[data-search-force='rest'] > [data-thumb-seat='field']:has(input[type='search']) > .glyph { display: block; }
 /* A seat holding a SHIPPED search box (`ThumbNode` — the supplier's Clients, People, admin) rests the same way: the box's
    own left padding, gap and trailing spacer step aside, so its magnifier is centred too (it sat 2 px right on Clients). */
 .row:not([data-search-force='open']) > .fieldNode:not(:focus-within):has(input[type='search']:placeholder-shown) > *,

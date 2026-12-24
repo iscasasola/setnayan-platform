@@ -98,7 +98,8 @@ export function FloorStartButtons({
   const seatOff = off ?? seatEveryoneNote ?? null;
   return (
     <div data-floor-start="steps" className="flex min-w-0 flex-col gap-1.5">
-      <div className="grid grid-cols-2 gap-2">
+      {/* Two buttons side by side, or one over the other when the words need the room (the label left its pill at 360). */}
+      <div className="flex flex-wrap gap-2">
         <ActionButton
           tone="brand"
           main
@@ -109,11 +110,12 @@ export function FloorStartButtons({
           disabled={Boolean(seatOff) && !busy}
           title={seatOff ?? undefined}
           data-floor-seat-everyone=""
-          className="w-full"
+          className="flex-auto"
         />
-        <ActionButton tone="neutral" icon={Plus} label="Add a table" onClick={onAddTable} disabled={!canEdit || busy} title={off ?? undefined} data-floor-add-table="" className="w-full" />
+        <ActionButton tone="neutral" icon={Plus} label="Add a table" onClick={onAddTable} disabled={!canEdit || busy} title={off ?? undefined} data-floor-add-table="" className="flex-auto" />
       </div>
-      {seatOff && toSeat === 0 ? (
+      {/* Off always says why: a brand-new event read "2 guests to seat" (the two of you) over a dead button. */}
+      {seatOff ? (
         <p className="text-xs text-ink/70" data-floor-start-note="">
           {seatOff}
         </p>

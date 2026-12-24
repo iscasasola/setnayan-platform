@@ -165,6 +165,7 @@ async function deployAgainst(o = {}) {
   const calls = [];
   let polls = 0;
   const states = o.states ?? ['QUEUED', 'BUILDING', 'READY'];
+  let looks = 0;
   const server = http.createServer((req, res) => {
     let raw = '';
     req.on('data', (d) => (raw += d));
@@ -184,7 +185,13 @@ async function deployAgainst(o = {}) {
       }
       if (req.method === 'GET' && req.url.startsWith('/v9/projects/prj_1?teamId=team_1')) return send(200, { name: 'setnayan-platform-web' });
       if (req.method === 'POST' && req.url === '/v13/deployments?teamId=team_1') return send(200, dep(states[0]));
-      if (req.method === 'GET' && req.url.startsWith('/v13/deployments/dpl_1?teamId=team_1')) return send(200, dep(states[Math.min(++polls, states.length - 1)]));
+      if (req.method === 'GET' && req.url.startsWith('/v13/deployments/dpl_1?teamId=team_1')) {
+        const blip = (o.blips ?? [])[looks++] ?? (o.alwaysBlip || null);
+        if (blip === 'drop') return req.socket.destroy();
+        if (blip === 'hang') return undefined;
+        if (blip) return send(blip, {});
+        return send(200, dep(states[Math.min(++polls, states.length - 1)]));
+      }
       if (req.method === 'GET' && req.url.startsWith('/api/health')) {
         const created = calls.some((c) => c.method === 'POST');
         return send(200, { ok: true, version: (created ? o.served ?? SHA : o.prod ?? OTHER).slice(0, 7) });
@@ -206,6 +213,7 @@ async function deployAgainst(o = {}) {
     child.stderr.on('data', (d) => (text += d));
     child.on('close', (status) => resolve({ status, text }));
   });
+  server.closeAllConnections();
   server.close();
   return { ...out, calls, creates: calls.filter((c) => c.method === 'POST') };
 }
@@ -260,4 +268,19 @@ test('🚨 end to end: a branch name, a short sha or missing secrets deploy NOTH
   const r = await deployAgainst({ env: { VERCEL_TOKEN: '' } });
   assert.equal(r.status, 1);
   assert.equal(r.calls.length, 0);
+});
+
+test('🔒 end to end: a look at the build that gets no answer is looked at again, and creates nothing twice', async () => {
+  const r = await deployAgainst({ blips: ['drop', 502, 'hang', 429], env: { READ_TIMEOUT_MS: '200' } });
+  assert.equal(r.status, 0, r.text);
+  assert.equal(r.creates.length, 1, 'one deployment, however many looks failed');
+});
+
+test('🚨 end to end: never an answer, or a refusal, is still red', async () => {
+  const silent = await deployAgainst({ alwaysBlip: 'drop', env: { WAIT_MIN: '0.01' } });
+  assert.equal(silent.status, 1, silent.text);
+  assert.match(silent.text, /not READY after/);
+  const refused = await deployAgainst({ blips: [403] });
+  assert.equal(refused.status, 1, refused.text);
+  assert.match(refused.text, /answered 403/);
 });

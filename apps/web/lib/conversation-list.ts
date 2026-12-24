@@ -732,7 +732,8 @@ export async function readStandingExtras(
       .from('event_vendors')
       .select('marketplace_vendor_id')
       .eq('event_id', eventId)
-      .eq('status', 'deposit_paid')
+      // Paid by its status, or confirmed by the shop: a confirm stamps the booking and leaves `contracted` as it is.
+      .or('status.eq.deposit_paid,and(status.eq.contracted,deposit_acknowledged_at.not.is.null)')
       .in('marketplace_vendor_id', vendorProfileIds),
     client
       .from('event_appointments')

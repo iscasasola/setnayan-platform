@@ -114,8 +114,8 @@ async function readEventKinds(session: SupabaseClient, vendorProfileId: string):
   return { kinds: k.kinds.map((x) => ({ key: x.key || 'other', label: x.label, count: x.count })), total: k.total, atLeast: k.atLeast };
 }
 
-async function readOwed(session: SupabaseClient, nowMs: number): Promise<OwedTotals | null> {
-  const read = await readVendorPaydayInstallments(session);
+async function readOwed(session: SupabaseClient, admin: SupabaseClient, nowMs: number): Promise<OwedTotals | null> {
+  const read = await readVendorPaydayInstallments(session, { ledgerAdmin: admin });
   // A read that did not reach the end is not a smaller total (lib/vendor-payday-read.ts).
   if (!read.complete) return null;
   const t = moneyPicture(read.rows, 'all', manilaDay(nowMs)).totals;
@@ -161,7 +161,7 @@ export async function readStoreGraphs(input: {
     soft(fetchInquiryHeatmap(session, vendorProfileId, since12), 'whenask'),
     soft(fetchInquiryMissed(session, vendorProfileId, since30), 'missed30'),
     soft(fetchInquiryMissed(session, vendorProfileId, since12), 'missed12'),
-    soft(readOwed(session, nowMs), 'owed'),
+    soft(readOwed(session, admin, nowMs), 'owed'),
     soft(fetchLeadTime(session, vendorProfileId, since12), 'lead'),
     soft(readEventKinds(session, vendorProfileId), 'types'),
     soft(fetchReviewMonthly(session, vendorProfileId, 12), 'revmonth'),

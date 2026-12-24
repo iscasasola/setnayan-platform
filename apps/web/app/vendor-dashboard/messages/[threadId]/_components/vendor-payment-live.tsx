@@ -39,6 +39,7 @@ import {
   getVendorPaymentState,
   refuseVendorPayment,
 } from '../pay-confirm-actions';
+import { formatLongDate } from '@/lib/format-date';
 import { NotReceivedForm } from '@/app/_components/not-received-form';
 import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
@@ -281,7 +282,7 @@ export function VendorPaymentLive({
       </p>
       <p className={`mt-1 ${TEMPLATE_SUBLINE}`}>
         {p.installmentLabel ? `For ${p.installmentLabel} · ` : ''}
-        Paid {p.paidAt}
+        Paid {formatLongDate(p.paidAt)}
         {p.method ? ` · ${p.method}` : ''}
         {p.reference ? ` · ref ${p.reference}` : ''}.
         {p.notes ? ` “${p.notes}”` : ''}
@@ -357,7 +358,7 @@ export function VendorPaymentLive({
       ? planFoldLine(lead.rollup, lead.cleared, lead.steps.length > 0, todayIso)
       : `${peso(pending.reduce((sum, p) => sum + p.amountPhp, 0))} to confirm`;
     return (
-      <div className="bg-cream px-3 py-0.5 sm:px-4" data-chat-plan-fold={foldOpen ? 'open' : 'closed'}>
+      <div className="bg-cream px-3 py-0.5 sm:px-4" data-chat-plan-fold={foldOpen ? 'open' : 'closed'} data-chat-pin-open={foldOpen ? '' : undefined}>
         <button
           type="button"
           aria-expanded={foldOpen}

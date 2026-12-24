@@ -273,6 +273,18 @@ const LIB_COUPLE_READERS: Record<string, { side: 'couple' | 'shop'; why: string 
   'lib/vendor-invite-actions.ts#connectExistingVendorProfile': { side: 'couple', why: 'Couple links a row to a shop (own session).' },
   'lib/vendor-invite-actions.ts#sendVendorInvite': { side: 'couple', why: 'Couple invites a supplier (own session).' },
   'lib/vendor-payment-methods.server.ts#readPublishedMethodsForCouple': { side: 'couple', why: 'Pay sheet on the couple side.' },
+  'lib/vendor-payday-read.ts#settleFromLedger': {
+    side: 'shop',
+    why: 'The payday rows settled by the payments themselves, on the bookings the ownership-gated RPC returned.',
+  },
+  'lib/vendor-service-payment-schedules.server.ts#fetchPlanProgressForCouple': {
+    side: 'couple',
+    why: 'The couple’s plan on the workspace and the pay sheet; a refused first payment stands on the booking.',
+  },
+  'lib/vendor-service-payment-schedules.server.ts#installmentForPayment': {
+    side: 'couple',
+    why: 'The couple logs a payment (budget and Suppliers actions); its instalment is named from their own rows.',
+  },
   'lib/vendor-service-payment-schedules.server.ts#fetchScheduleForCouple': { side: 'couple', why: 'Couple-side payment schedule.' },
   'lib/vendor-services.ts#fetchBoothCardItems': { side: 'couple', why: 'Couple 3D seating booths; the demo passes admin.' },
   'lib/vendor-time-slots.ts#fetchSlotsForCoupleBooking': { side: 'couple', why: 'Couple picks a supplier time slot.' },

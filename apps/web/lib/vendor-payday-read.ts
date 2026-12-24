@@ -20,8 +20,10 @@
  * and must say "some payments couldn't load" rather than add up what arrived.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { readAllPages } from '@/lib/read-all-pages';
+import { readAllPages, readInChunks } from '@/lib/read-all-pages';
 import type { PaydayInstallmentRow } from '@/lib/vendor-cashflow';
+import { PLAN_PAYMENT_COLUMNS, planPaymentOf, type PlanPaymentRow } from '@/lib/plan-payments';
+import { settleInstallments } from '@/lib/vendor-service-payment-schedules';
 
 export type PaydayRead = {
   rows: PaydayInstallmentRow[];
@@ -34,10 +36,12 @@ export type PaydayRead = {
  * @param client   the supplier's OWN session client — the RPC resolves the shop
  *                 from `auth.uid()` inside, so an admin client would read nothing.
  * @param opts.eventId  narrow to one event's rows (one customer's page).
+ * @param opts.ledgerAdmin  a service client: the payments themselves, on the bookings the RPC just proved are this shop's
+ *                 (`paydayRowsSettled`). Every screen passes it; without it a plan row is only what the RPC said.
  */
 export async function readVendorPaydayInstallments(
   client: SupabaseClient,
-  opts?: { eventId?: string },
+  opts?: { eventId?: string; ledgerAdmin?: SupabaseClient },
 ): Promise<PaydayRead> {
   const read = await readAllPages(
     async (from, to) => {
@@ -55,9 +59,80 @@ export async function readVendorPaydayInstallments(
     },
     { pageSize: 1000 },
   );
+  const rows = read.rows as PaydayInstallmentRow[];
+  if (!opts?.ledgerAdmin || !read.complete || rows.length === 0) return { rows, error: read.error, complete: read.complete };
+  return settleFromLedger(opts.ledgerAdmin, rows);
+}
+
+/**
+ * 💰 A PLAN ROW IS PAID WHEN THE MONEY COVERS IT (walk, 24 Dec 2026). The RPC's plan arm knows a paid instalment only by a
+ * confirmed payment that NAMES it, and the payments of a booking made from an accepted quote name none: a shop that had
+ * confirmed ₱7,000 read "₱0 received · 0% of ₱70,000 · Due today ₱7,000" over "This year ₱7,000 received". The rows of a
+ * booking with a plan are settled by the one fold every other screen uses (`settleInstallments`). A part-paid instalment
+ * becomes two rows, what came in and what is still to come, so the totals and the list agree.
+ */
+export function paydayRowsSettled(
+  rows: readonly PaydayInstallmentRow[],
+  ledger: { planned: ReadonlySet<string>; payments: readonly (PlanPaymentRow & { vendor_id: string })[]; declinedAt: ReadonlyMap<string, string | null> },
+): PaydayInstallmentRow[] {
+  const byBooking = new Map<string, PaydayInstallmentRow[]>();
+  for (const r of rows) byBooking.set(r.event_vendor_id, [...(byBooking.get(r.event_vendor_id) ?? []), r]);
+  const paid = new Map<string, (PlanPaymentRow & { vendor_id: string })[]>();
+  for (const p of ledger.payments) paid.set(p.vendor_id, [...(paid.get(p.vendor_id) ?? []), p]);
+  return [...byBooking].flatMap(([id, mine]) => {
+    if (!ledger.planned.has(id)) return mine;
+    const settled = settleInstallments(mine, (paid.get(id) ?? []).map((p) => planPaymentOf(p, ledger.declinedAt.get(id))));
+    return mine.flatMap((r): PaydayInstallmentRow[] => {
+      const s = settled.get(r.seq)!;
+      const total = Number(r.amount_php) || 0;
+      if (s.state === 'paid' || s.receivedPhp <= 0) return [{ ...r, confirmed: s.state === 'paid' }];
+      return [
+        // Half a step before its rest: (booking, seq) stays unique.
+        { ...r, seq: r.seq - 0.5, amount_php: s.receivedPhp, confirmed: true },
+        { ...r, amount_php: Math.round((total - s.receivedPhp) * 100) / 100, confirmed: false },
+      ];
+    });
+  });
+}
+
+async function settleFromLedger(ledger: SupabaseClient, rows: PaydayInstallmentRow[]): Promise<PaydayRead> {
+  const ids = [...new Set(rows.map((r) => r.event_vendor_id))];
+  const [plans, bookings, payments] = await Promise.all([
+    readInChunks<{ event_vendor_id: string; instances_json: unknown }>(ids, (part) =>
+      ledger.from('event_vendor_payment_plan').select('event_vendor_id, instances_json').in('event_vendor_id', part),
+    ),
+    readInChunks<{ vendor_id: string; deposit_declined_at: string | null }>(ids, (part) =>
+      ledger.from('event_vendors').select('vendor_id, deposit_declined_at').in('vendor_id', part),
+    ),
+    readInChunks<PlanPaymentRow & { vendor_id: string }>(ids, async (part) => {
+      const chunk = await readAllPages(
+        async (from, to) => {
+          const { data, error, count } = await ledger
+            .from('event_vendor_payments')
+            .select(`vendor_id, ${PLAN_PAYMENT_COLUMNS}`, { count: 'exact' })
+            .in('vendor_id', part)
+            .order('payment_id', { ascending: true })
+            .range(from, to);
+          return { rows: (data as unknown[] | null) ?? null, error: error ? error.message : null, total: count };
+        },
+        { pageSize: 1000 },
+      );
+      return {
+        data: chunk.rows as (PlanPaymentRow & { vendor_id: string })[],
+        error: chunk.complete ? null : { message: chunk.error ?? 'read did not reach the server count' },
+      };
+    }),
+  ]);
+  const failed = plans.error ?? bookings.error ?? payments.error;
+  // Never a smaller total: a ledger that could not be read is "couldn't load", as a refused RPC is.
+  if (failed) return { rows, error: failed.message, complete: false };
   return {
-    rows: read.rows as PaydayInstallmentRow[],
-    error: read.error,
-    complete: read.complete,
+    rows: paydayRowsSettled(rows, {
+      planned: new Set(plans.rows.filter((p) => Array.isArray(p.instances_json) && p.instances_json.length > 0).map((p) => p.event_vendor_id)),
+      payments: payments.rows,
+      declinedAt: new Map(bookings.rows.map((b) => [b.vendor_id, b.deposit_declined_at])),
+    }),
+    error: null,
+    complete: true,
   };
 }

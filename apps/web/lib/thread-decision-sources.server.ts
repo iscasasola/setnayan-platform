@@ -45,6 +45,7 @@ type PaymentRow = LedgerDisputeRow & {
   amount_php: number;
   paid_at: string | null;
   method: string | null;
+  reference: string | null;
   notes: string | null;
   vendor_confirmed_at: string | null;
 };
@@ -105,7 +106,7 @@ export async function fetchThreadPayments(opts: {
   const { data, error } = await adminClient
     .from('event_vendor_payments')
     .select(
-      `payment_id, vendor_id, amount_php, paid_at, method, notes, vendor_confirmed_at, ${LEDGER_DISPUTE_COLUMNS}`,
+      `payment_id, vendor_id, amount_php, paid_at, method, reference, notes, vendor_confirmed_at, ${LEDGER_DISPUTE_COLUMNS}`,
     )
     .in('vendor_id', ids);
 
@@ -127,6 +128,7 @@ export async function fetchThreadPayments(opts: {
         loggedAtMs,
         amountPhp: p.amount_php,
         method: p.method,
+        reference: p.reference,
         label: paymentNoteLabel(p.notes),
         confirmedAtMs: Number.isFinite(confirmed) ? confirmed : null,
         ofTotalPhp: totalByBooking.get(p.vendor_id) ?? null,

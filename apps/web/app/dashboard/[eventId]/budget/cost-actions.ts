@@ -33,6 +33,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
+import { manilaTodayISO } from '@/lib/event-board';
 import {
   parseCostAmountPhp,
   readCostDraft,
@@ -139,6 +140,7 @@ async function recordWithSupplier(
       event_id: eventId,
       vendor_id: eventVendorId,
       amount_php: draft.paidPhp,
+      paid_at: manilaTodayISO(), // Manila's day, not the server's
       method: 'Recorded on the budget page',
     });
     if (payErr) {

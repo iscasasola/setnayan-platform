@@ -98,7 +98,7 @@ import {
   type PaymentScheduleItemRow,
   type PolicySnapshot,
 } from '@/lib/vendor-service-payment-schedules';
-import { snapshotPolicyAcknowledgement } from '@/lib/vendor-service-payment-schedules.server';
+import { installmentForPayment, snapshotPolicyAcknowledgement } from '@/lib/vendor-service-payment-schedules.server';
 import { fetchPublishedMethodsForCouple } from '@/lib/vendor-payment-methods.server';
 import type { CoupleFacingMethod } from '@/lib/vendor-payment-methods';
 import { isPaymentGatedLockEnabled } from '@/lib/payment-gated-lock';
@@ -2925,6 +2925,8 @@ export async function finalizeVendor(
           event_id: eventId,
           vendor_id: vendorId,
           amount_php: dpAmountPhp ?? 0,
+          // 🗓 Manila's day: the column's own default is the server's, so before 8 AM a payment read as yesterday's.
+          paid_at: manilaTodayIso(),
           method: methodLabel,
           reference: nullIfBlank(formData.get('reference')),
           notes: 'Downpayment (lock · awaiting vendor confirmation)',
@@ -5046,6 +5048,8 @@ export async function recordDeposit(
       .from('event_vendor_payments')
       .update({
         amount_php: amountPhp,
+        // The instalment the NEW amount finishes (none for part of one): the old amount's name would call it settled.
+        schedule_instance_seq: await installmentForPayment(rowClient, eventId, vendorId, amountPhp),
         method: nullIfBlank(formData.get('method')),
         reference: nullIfBlank(formData.get('reference')),
       })
@@ -5120,13 +5124,17 @@ export async function recordDeposit(
       !callerIsCouple && (await isCoordinatorConsentGateEnabled())
         ? createAdminClient()
         : supabase;
+    const instalmentSeq = await installmentForPayment(ledgerClient, eventId, vendorId, amountPhp);
     const { error: payErr } = await ledgerClient.from('event_vendor_payments').insert({
       event_id: eventId,
       vendor_id: vendorId,
       amount_php: amountPhp,
+      // 🗓 Manila's day: the column's own default is the server's, so before 8 AM a payment read as yesterday's.
+      paid_at: manilaTodayIso(),
       method: nullIfBlank(formData.get('method')),
       reference: nullIfBlank(formData.get('reference')),
       notes: 'Deposit (date held · awaiting vendor confirmation)',
+      schedule_instance_seq: instalmentSeq,
     });
     if (payErr) {
       // eslint-disable-next-line no-console

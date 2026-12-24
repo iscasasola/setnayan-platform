@@ -28,7 +28,7 @@
  *
  * Pure: no React, no I/O. `today` is a parameter.
  */
-import type { StepperInstallment } from './vendor-service-payment-schedules';
+import { stepOpenPhp, stepReceivedPhp, type StepperInstallment } from './vendor-service-payment-schedules';
 
 export type PriceSummaryViewer = 'couple' | 'supplier';
 export type PriceBadgeTone = 'ok' | 'warn' | 'soft' | 'late';
@@ -38,6 +38,8 @@ export type PriceSummaryRow = {
   label: string;
   /** The resolved amount; `null` when the plan has not resolved one. */
   amountPhp: number | null;
+  /** What of it is still to come, or waits on the shop (`stepOpenPhp`): a part-paid row owes only its rest. */
+  openPhp: number | null;
   /** What to print when `amountPhp` is null — why there is no figure, never ₱0. */
   amountWords: string | null;
   /** ISO `YYYY-MM-DD`, or null when the plan has no date for it yet. */
@@ -66,11 +68,16 @@ export const PRICE_BADGE: Record<PriceSummaryViewer, Record<StepperInstallment['
   supplier: { paid: 'Received ✓', pending: 'Waiting for you', due: 'Due' },
 };
 
-/** "Oct 5" — a due day, read by its parts so it never drifts across a timezone. */
-export function priceDueText(iso: string): string {
+/** "Oct 5" — a due day, read by its parts so it never drifts across a timezone. In another year than today it says so:
+ *  a final balance of October 2028 read "Due Oct 31" (walk, 24 Dec 2026). */
+export function priceDueText(iso: string, today: string = priceToday()): string {
   const [y, m, d] = iso.split('-').map(Number);
   if (!y || !m || !d) return iso;
-  return new Date(y, m - 1, d).toLocaleDateString('en-PH', { month: 'short', day: 'numeric' });
+  return new Date(y, m - 1, d).toLocaleDateString('en-PH', {
+    month: 'short',
+    day: 'numeric',
+    ...(today.startsWith(`${y}-`) ? {} : { year: 'numeric' }),
+  });
 }
 
 const cents = (php: number) => Math.round(php * 100);
@@ -97,8 +104,10 @@ export function priceSummaryOf(
       if (amount === null) unresolved = true;
       else {
         totalC += cents(amount);
-        if (s.state === 'paid') paidC += cents(amount);
-        else leftC += cents(amount);
+        // What is confirmed of it, part-paid rows included (`settleInstallments`).
+        const got = cents(stepReceivedPhp(s));
+        paidC += got;
+        leftC += cents(amount) - got;
       }
       if (s.state === 'pending') waiting += 1;
       const late = s.state === 'due' && s.due_date !== null && s.due_date < opts.today;
@@ -107,6 +116,7 @@ export function priceSummaryOf(
         seq: s.seq,
         label: s.label,
         amountPhp: amount,
+        openPhp: amount === null ? null : stepOpenPhp(s),
         amountWords:
           amount !== null
             ? null
@@ -118,7 +128,7 @@ export function priceSummaryOf(
         badge:
           s.state === 'due'
             ? {
-                text: s.due_date ? `${late ? 'Was due' : 'Due'} ${priceDueText(s.due_date)}` : words,
+                text: s.due_date ? `${late ? 'Was due' : 'Due'} ${priceDueText(s.due_date, opts.today)}` : words,
                 tone: late ? 'late' : 'soft',
               }
             : { text: words, tone: s.state === 'paid' ? 'ok' : 'warn' },

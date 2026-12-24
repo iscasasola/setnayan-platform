@@ -57,7 +57,8 @@ test('Suppliers: the "·" before the place sits inside the place\'s piece, never
   // No bare dot span left as a direct item of the line, before the place's piece.
   const before = line.slice(0, line.indexOf('data-fact-sep="place"'));
   assert.doesNotMatch(before.slice(before.lastIndexOf('</button>')), /<span aria-hidden[^>]*>\s*·\s*<\/span>/);
-  // What waits ("· 2 quotes in") keeps its dot inside its own button.
+  // What waits ("2 quotes in") draws no dot at all: at 360 px its button wraps, and the line began "· ₱35,000 to pay"
+  // (walk, 24 Dec 2026).
   const shell = code('app/dashboard/[eventId]/vendors/_components/services-takeover.tsx');
-  assert.match(shell, /data-suppliers-waits=""[\s\S]*?>\s*· \{waitsLine\}\s*<\/button>/);
+  assert.match(shell, /data-suppliers-waits=""[\s\S]*?>\s*(?:\{\s*\}\s*)?\{waitsLine\}\s*<\/button>/);
 });

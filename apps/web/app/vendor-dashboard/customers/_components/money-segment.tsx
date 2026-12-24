@@ -108,7 +108,7 @@ export async function CustomersMoney({ search }: { search: SP }) {
   const yearLocked = isVendorFeatureGateEnabled() && !canUseSoloBusinessTools(tier);
 
   const [paydayRead, feeBillsRead, waivedRead, earningsRead, payoutRead, feeSchedule, feeEnforced, wallet] = await Promise.all([
-    readVendorPaydayInstallments(supabase),
+    readVendorPaydayInstallments(supabase, { ledgerAdmin: admin }),
     // UNREADABLE renders a "couldn't load" row; it must never read as "you owe nothing".
     fetchDueFeeBills(supabase, user.id).catch(() => FEE_BILLS_UNREADABLE),
     fetchWaivedFeeCharges(admin, vendorProfileId).catch(() => FEE_BILLS_UNREADABLE),

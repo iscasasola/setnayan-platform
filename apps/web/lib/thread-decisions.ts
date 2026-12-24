@@ -378,6 +378,8 @@ export type PaymentFact = {
   loggedAtMs: number;
   amountPhp: number;
   method: string | null;
+  /** What the couple typed as its reference. */
+  reference?: string | null;
   label: string | null;
   /** Non-null once the supplier confirmed it reached them. */
   confirmedAtMs: number | null;
@@ -837,7 +839,8 @@ export function buildThreadDecisions(facts: ThreadDecisionFacts): DecisionEntry[
   }
 
   for (const p of facts.payments) {
-    const parts = [formatPhp(p.amountPhp), p.method, p.label].filter(Boolean);
+    // The reference is what the shop looks up in its own account before it says the money came.
+    const parts = [formatPhp(p.amountPhp), p.method, p.reference ? `ref ${p.reference}` : null, p.label].filter(Boolean);
     entries.push({
       key: `payment:${p.paymentId}`,
       kind: 'payment',

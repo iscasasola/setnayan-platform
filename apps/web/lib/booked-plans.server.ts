@@ -7,6 +7,7 @@ import {
   type PlanInstance,
   type PlanProgress,
 } from './vendor-service-payment-schedules';
+import { PLAN_PAYMENT_COLUMNS, planPaymentOf, type PlanPaymentRow } from './plan-payments';
 
 /**
  * EVERY BOOKED SUPPLIER'S PAYMENT PLAN, IN TWO READS — for the Booked body's
@@ -33,7 +34,7 @@ export async function readBookedPlans(
   const out = new Map<string, PlanProgress>();
   if (vendorIds.length === 0) return out;
   const ids = [...new Set(vendorIds)];
-  const [plans, pays] = await Promise.all([
+  const [plans, pays, bookings] = await Promise.all([
     supabase
       .from('event_vendor_payment_plan')
       .select('event_vendor_id, instances_json, cleared_at, is_default_seeded')
@@ -41,27 +42,20 @@ export async function readBookedPlans(
       .in('event_vendor_id', ids),
     supabase
       .from('event_vendor_payments')
-      .select('vendor_id, schedule_instance_seq, vendor_confirmed_at, payment_refused_at')
+      .select(`vendor_id, ${PLAN_PAYMENT_COLUMNS}`)
       .eq('event_id', eventId)
       .in('vendor_id', ids),
+    supabase.from('event_vendors').select('vendor_id, deposit_declined_at').eq('event_id', eventId).in('vendor_id', ids),
   ]);
-  if (plans.error || pays.error) {
-    logQueryError('readBookedPlans', plans.error ?? pays.error, { event_id: eventId }, 'graceful_degrade');
+  if (plans.error || pays.error || bookings.error) {
+    logQueryError('readBookedPlans', plans.error ?? pays.error ?? bookings.error, { event_id: eventId }, 'graceful_degrade');
     return null;
   }
   const paymentsByVendor = new Map<string, PaymentSeqState[]>();
-  for (const p of (pays.data ?? []) as Array<{
-    vendor_id: string;
-    schedule_instance_seq: number | null;
-    vendor_confirmed_at: string | null;
-    payment_refused_at: string | null;
-  }>) {
+  const declinedBy = new Map(((bookings.data ?? []) as Array<{ vendor_id: string; deposit_declined_at: string | null }>).map((b) => [b.vendor_id, b.deposit_declined_at]));
+  for (const p of (pays.data ?? []) as unknown as Array<PlanPaymentRow & { vendor_id: string }>) {
     const mine = paymentsByVendor.get(p.vendor_id) ?? [];
-    mine.push({
-      schedule_instance_seq: p.schedule_instance_seq,
-      vendor_confirmed: p.vendor_confirmed_at != null,
-      refused: p.payment_refused_at != null,
-    });
+    mine.push(planPaymentOf(p, declinedBy.get(p.vendor_id)));
     paymentsByVendor.set(p.vendor_id, mine);
   }
   for (const row of (plans.data ?? []) as Array<{

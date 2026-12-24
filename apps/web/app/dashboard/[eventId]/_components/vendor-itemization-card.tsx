@@ -41,6 +41,7 @@
 //     when the per-vendor VendorBudgetSummary loads.
 // ============================================================================
 
+import { DOT } from '@/lib/dot';
 import Link from 'next/link';
 import {
   Plus,
@@ -964,8 +965,8 @@ function PaymentSection({
                   </p>
                   <p className="text-[13px] text-ink/70">
                     {formatLongDate(p.paid_at)}
-                    {p.method ? ` · ${p.method}` : ''}
-                    {p.reference ? ` · ref ${p.reference}` : ''}
+                    {p.method ? `${DOT}${p.method}` : ''}
+                    {p.reference ? `${DOT}ref ${p.reference}` : ''}
                   </p>
                   {words ? (
                     <p className={`text-sn-md ${standing === 'refused' ? 'text-danger-700' : 'text-success-700'}`}>{words}</p>

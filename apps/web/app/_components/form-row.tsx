@@ -92,9 +92,9 @@ export type FormPillWidth = keyof typeof FORM_PILL_WIDTH;
  *  is the approved card colour (`dark:bg-raised`, the template's `--surf` #232019) — white stayed white there under light ink,
  *  and the page's own ground (`bg-cream`, #6492) read as a hole in a card. It presses at 44 (`sn-hit`). */
 export const FORM_PILL_CLASS =
-  'sn-row-pill sn-press sn-press-ring sn-hit inline-flex h-10 min-h-10 flex-none items-center justify-between gap-1.5 rounded-full border bg-white pl-3.5 pr-2.5 text-left dark:bg-raised text-[14px] font-medium text-ink transition-colors duration-sn-control ease-sn';
+  'sn-row-pill sn-press sn-press-ring sn-hit inline-flex h-10 min-h-10 min-w-0 shrink items-center justify-between gap-1.5 rounded-full border bg-white pl-3.5 pr-2.5 text-left dark:bg-raised text-[14px] font-medium text-ink transition-colors duration-sn-control ease-sn';
 /** The same pill on the house dropdown (`PickMenu` keeps its own button; these lay the row's look over it). */
-export const FORM_PICK_CLASS = '!h-10 !min-h-10 flex-none justify-between !gap-1.5 border border-ink/15 !bg-white dark:!bg-raised !pl-3.5 !pr-2.5 !text-[14px] !font-medium';
+export const FORM_PICK_CLASS = '!h-10 !min-h-10 min-w-0 shrink justify-between !gap-1.5 border border-ink/15 !bg-white dark:!bg-raised !pl-3.5 !pr-2.5 !text-[14px] !font-medium';
 /** The small mark at a pill's right. */
 const MARK = 'h-4 w-4 flex-none';
 /** The clear ✕'s disc inside an open field: the house disc (`ClearButton`), a pencil's step larger. */
@@ -177,7 +177,8 @@ export type FormRowAbout = { title?: string; words: ReactNode };
 export const FORM_ROW_BAND = `${FORM_ROW_RULE} first:border-t-0`;
 export const FORM_ROW_LINE = 'flex min-h-[52px] items-center gap-2.5';
 
-/** The name on the left, with "Required" under it while it is still needed, and its ⓘ beside it. */
+/** The name on the left, with "Required" under it while it is still needed, and its ⓘ beside it.
+ *  `min-w-min`: on a narrow row the pill gives way, never the name — a word squeezed under its own width ran over its ⓘ. */
 function RowName({
   name,
   about,
@@ -197,7 +198,7 @@ function RowName({
   trail?: ReactNode;
 }) {
   return (
-    <span data-form-row-name="" className="sn-row-name flex min-w-0 flex-1 items-center">
+    <span data-form-row-name="" className="sn-row-name flex min-w-min flex-1 items-center">
       <span className="min-w-0">
         <span id={nameId} className="block text-[15px] font-medium leading-tight text-ink">
           {name}

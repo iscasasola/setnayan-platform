@@ -53,7 +53,7 @@ test('1 · rows sized by content, the line between them, dashed faces and "Happe
   assert.equal(prep.end, 'to 1:30 PM');
   assert.equal(prep.length, '4h 30m');
   const cer = rows.find((r) => r.id === 'cer');
-  assert.ok(cer?.kind === 'chapter' && cer.faces.some((f) => f.picking && f.initials === 'PV'), 'a supplier who has not picked is not a dashed face');
+  assert.ok(cer?.kind === 'chapter' && cer.faces.some((f) => f.picking && f.initials === 'PC'), 'a supplier who has not picked is not a dashed face');
   assert.equal(cer?.kind === 'chapter' && cer.facesWords, '1 supplier · 1 picking');
   const rec = rows.find((r) => r.id === 'rec');
   assert.ok(rec?.kind === 'chapter' && rec.now, 'the running chapter is not "now"');

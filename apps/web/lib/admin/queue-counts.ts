@@ -587,6 +587,9 @@ const QUEUE_DEFS: QueueDef[] = [
     table: 'vendor_verification_applications',
     lane: 'trust',
     slaHours: 48,
+    // The clock starts when the shop SENDS its papers. The row is created with the first upload, days before, so a shop
+    // that took a week to gather them read "Overdue" the minute it submitted.
+    tsCol: 'submitted_at',
     filter: (q) => q.eq('status', 'pending_review'),
   },
   {

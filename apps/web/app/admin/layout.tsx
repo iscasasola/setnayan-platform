@@ -380,19 +380,19 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         <WorkSectionLink
           section={WORK_SECTIONS.overdue}
           className="fd-urgency sn-hit relative inline-flex min-w-0 items-center gap-1.5 rounded-full bg-red-100 px-2.5 py-1 text-xs font-semibold text-red-800 transition-opacity hover:opacity-90"
-          aria-label={`${urgency.overdue} ${urgency.overdue === 1 ? 'queue is' : 'queues are'} past SLA — show them`}
+          aria-label={`${urgency.overdue} ${urgency.overdue === 1 ? 'queue is' : 'queues are'} overdue — show them`}
         >
           <TriangleAlert aria-hidden className="h-3.5 w-3.5" strokeWidth={2.25} />
-          <span className="truncate">{urgency.overdue} overdue</span>
+          <span className="truncate">{urgency.overdue}<span className="max-sm:hidden"> overdue</span></span>
         </WorkSectionLink>
       ) : urgency.dueSoon > 0 ? (
         <WorkSectionLink
           section={WORK_SECTIONS.dueSoon}
           className="fd-urgency relative inline-flex min-w-0 items-center gap-1.5 rounded-full bg-warn-100 px-2.5 py-1 text-xs font-semibold text-warn-800 transition-opacity before:absolute before:-inset-x-1 before:-inset-y-2.5 before:content-[''] hover:opacity-90"
-          aria-label={`${urgency.dueSoon} ${urgency.dueSoon === 1 ? 'queue is' : 'queues are'} approaching SLA — show them`}
+          aria-label={`${urgency.dueSoon} ${urgency.dueSoon === 1 ? 'queue is' : 'queues are'} due soon — show them`}
         >
           <Clock aria-hidden className="h-3.5 w-3.5" strokeWidth={2.25} />
-          <span className="truncate">{urgency.dueSoon} due soon</span>
+          <span className="truncate">{urgency.dueSoon}<span className="max-sm:hidden"> due soon</span></span>
         </WorkSectionLink>
       ) : urgency.unknownCount > 0 ? (
         <WorkSectionLink
@@ -401,7 +401,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           aria-label={`${formatCount(urgency.unknownCount)} queue ${urgency.unknownCount === 1 ? 'count is' : 'counts are'} unavailable — show them`}
         >
           <TriangleAlert aria-hidden className="h-3.5 w-3.5" strokeWidth={2.25} />
-          <span className="truncate">Queue counts unavailable</span>
+          <span className="sm:hidden">?</span>
+          <span className="truncate max-sm:hidden">Queue counts unavailable</span>
         </WorkSectionLink>
       ) : null}
       <UnreadBellBadge

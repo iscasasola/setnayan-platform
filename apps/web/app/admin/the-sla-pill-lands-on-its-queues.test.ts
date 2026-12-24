@@ -23,8 +23,10 @@ test('1 · each pill names its own section, same words', () => {
   assert.equal(WORK_PATH, '/admin/work');
   const layout = src('app/admin/layout.tsx');
   assert.doesNotMatch(layout, /href="\/admin\/work"/, 'a pill still reloads the top of Work');
-  assert.match(layout, /section=\{WORK_SECTIONS\.overdue\}[\s\S]*?past SLA — show them[\s\S]*?\{urgency\.overdue\} overdue/);
-  assert.match(layout, /section=\{WORK_SECTIONS\.dueSoon\}[\s\S]*?approaching SLA — show them[\s\S]*?\{urgency\.dueSoon\} due soon/);
+  assert.match(layout, /section=\{WORK_SECTIONS\.overdue\}[\s\S]*?overdue — show them[\s\S]*?\{urgency\.overdue\}<span className="max-sm:hidden"> overdue<\/span>/);
+  assert.match(layout, /section=\{WORK_SECTIONS\.dueSoon\}[\s\S]*?due soon — show them[\s\S]*?\{urgency\.dueSoon\}<span className="max-sm:hidden"> due soon<\/span>/);
+  // 📱 24 Dec 2026: at 390 px the words were cut and the pill read "10 …" on every admin page. A phone shows the sign and
+  // the number; the word is there from `sm` up and always in the pill's spoken name.
   assert.match(layout, /section=\{WORK_SECTIONS\.unread\}[\s\S]*?unavailable — show them[\s\S]*?Queue counts unavailable/);
 });
 

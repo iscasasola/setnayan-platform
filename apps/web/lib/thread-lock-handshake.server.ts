@@ -98,6 +98,7 @@ export async function fetchThreadLockHandshake(
       .eq('marketplace_vendor_id', vendorProfileId)
       .or('archived_at.is.null,archived_by_lock_of.not.is.null')
       .limit(1);
+    if (stillError) console.error('[thread-lock-handshake] could not check whether the shop is still on the list', stillError);
     if (stillError || (still ?? []).length > 0) return null;
     return { state: 'none', expiresAt: null, eventVendorId: null, bookingGone: true };
   }
@@ -121,6 +122,7 @@ export async function fetchThreadLockHandshake(
       .eq('status', 'accepted')
       .gte('resolved_at', undoneAt)
       .limit(1);
+    if (sinceError) console.error('[thread-lock-handshake] could not read the quotes accepted since the cancel', sinceError);
     bookingGone = !sinceError && (since ?? []).length === 0;
   }
   return {

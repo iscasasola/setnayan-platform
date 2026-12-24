@@ -800,7 +800,7 @@ export default async function ProposalDetailPage({ params, searchParams }: Props
 
       {/* Standing payment disclosure — every payment-adjacent surface. */}
       <footer className="border-t border-ink/10 pt-3 text-[11px] leading-relaxed text-ink/45">
-        Prices on this quote are set by {businessName}. You pay the supplier directly —
+        Prices on this quote are set by {businessName.replace(/\.$/, '')}. You pay the supplier directly —
         Setnayan never holds this money. Verify account details with your supplier through a
         channel you trust before paying.
       </footer>

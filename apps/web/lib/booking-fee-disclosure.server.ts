@@ -1,5 +1,6 @@
 import 'server-only';
 import { quoteSetnayanGift } from '@/lib/setnayan-gift.server';
+import { carryBeforeTheYes, carryCentavos } from '@/lib/booking-fee-carry';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { isBookingFeeEnabled } from '@/lib/booking-fee-gate';
@@ -451,10 +452,41 @@ export async function forecastForBooking(
         );
       }
     }
+    // ♻ A FEE THAT CARRIED OVER (owner 2026-12-09, 6) comes off this one, exactly where the charge takes it: below the
+    // every-Nth and the free ticket, on a fee that would really be billed.
+    if (
+      forecast &&
+      standing.kind === 'billable' &&
+      !standing.badgeReward &&
+      standing.platformFree == null &&
+      args.vendorProfileId &&
+      Number.isFinite(total) &&
+      total > 0
+    ) {
+      const line = carryBeforeTheYes({
+        feeCentavos: Math.round(bookingFeePhpFor(total, standing.schedule, { verified: !standing.unverified }) * 100),
+        waitingCentavos: (await readFeeCarryWaiting(admin, args.vendorProfileId)) ?? 0,
+      });
+      if (line) return { ...forecast, detail: `${line} ${forecast.detail}` };
+    }
     return forecast;
   } catch {
     return bookingFeeForecast({ kind: 'unreadable' }, null);
   }
+}
+
+/**
+ * What this shop has waiting from cancelled bookings, in centavos (`booking_fee_carry_available`, the figure the charge
+ * itself takes from). `null` = the read was refused, never "nothing": the fees list says so, and the line before Agree
+ * then simply quotes the whole fee, which can over-warn but never under-bill.
+ */
+export async function readFeeCarryWaiting(admin: SupabaseClient, vendorProfileId: string): Promise<number | null> {
+  const { data, error } = await admin.rpc('booking_fee_carry_available', { p_vendor_profile_id: vendorProfileId });
+  if (error) {
+    logQueryError('booking-fee-disclosure: carried-over fees', error);
+    return null;
+  }
+  return carryCentavos(data);
 }
 
 /**
@@ -503,16 +535,17 @@ export async function forecastsForBookings(
  * count computed on this side (owner, 2026-09-20).
  */
 const WAIVED_CHARGE_SELECT =
-  'charge_id,status,event_id,computed_fee_centavos,created_at,platform_fee_number,free_by_platform_count,ledger:booking_fee_ledger!inner(booking_ordinal,launch_offer_number)';
+  'charge_id,status,event_id,computed_fee_centavos,created_at,platform_fee_number,free_by_platform_count,carried_in_centavos,ledger:booking_fee_ledger!inner(booking_ordinal,launch_offer_number)';
 
 /** Every waiver a supplier is shown and sent a receipt for — one list. */
 const WAIVED_STATUSES = [...WAIVED_FEE_RECEIPT_STATUSES];
 
 /**
  * The PostgREST filter for "a waived charge": a status on the list, OR Setnayan's every-Nth booking fee (owner
- * 2026-11-20), which is a ₱0 `paid` charge flagged `free_by_platform_count` (the badge reward's settled shape).
+ * 2026-11-20), which is a ₱0 `paid` charge flagged `free_by_platform_count` (the badge reward's settled shape), OR a
+ * fee an earlier carried-over fee paid in full (owner 2026-12-09, 6). None of them has a bill, so this list is their only place.
  */
-const WAIVED_FILTER = `status.in.(${WAIVED_STATUSES.join(',')}),free_by_platform_count.eq.true`;
+const WAIVED_FILTER = `status.in.(${WAIVED_STATUSES.join(',')}),free_by_platform_count.eq.true,and(status.eq.paid,amount_charged_centavos.eq.0,carried_in_centavos.gt.0)`;
 
 type WaivedChargeRow = {
   charge_id: string;
@@ -522,6 +555,7 @@ type WaivedChargeRow = {
   created_at: string | null;
   platform_fee_number?: number | string | null;
   free_by_platform_count?: boolean | null;
+  carried_in_centavos?: number | string | null;
   ledger:
     | { booking_ordinal: number | null; launch_offer_number?: number | null }
     | Array<{ booking_ordinal: number | null; launch_offer_number?: number | null }>
@@ -546,7 +580,7 @@ function toWaivedFeeCharge(
   const centavos = Number(r.computed_fee_centavos);
   return {
     chargeId: r.charge_id,
-    reason: waivedFeeReasonOf(r.status, r.free_by_platform_count === true),
+    reason: waivedFeeReasonOf(r.status, r.free_by_platform_count === true, carryCentavos(r.carried_in_centavos) > 0),
     eventId: r.event_id ?? null,
     coupleName,
     // ⚠ A NON-FINITE COLUMN IS NULL, NEVER 0. The copy then prints no number.

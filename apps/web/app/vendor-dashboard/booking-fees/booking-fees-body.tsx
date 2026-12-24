@@ -1,7 +1,8 @@
-import { Info, ReceiptText } from 'lucide-react';
+import { Check, Info, ReceiptText } from 'lucide-react';
 import { ORDER_STATUS_LABEL, formatPhp, type OrderRow, type OrderStatus } from '@/lib/orders';
 import { feeOrderDescriptionNow, feeOrderTotalPhp, vendorBookingFeePayPath } from '@/lib/vendor-booking-fees';
 import type { WaivedFeeCharge } from '@/lib/booking-fee-disclosure';
+import { carryWaitingLine } from '@/lib/booking-fee-carry';
 import type { BookingFeeSchedule } from '@/lib/booking-fee';
 import { WaivedFeeRows } from '@/app/_components/booking-fee-notice';
 import { BookingFeeLine } from '@/app/_components/booking-fee-line';
@@ -43,6 +44,7 @@ export function BookingFeesBody({
   schedule,
   launchLine,
   freeRule,
+  carryWaiting = 0,
 }: {
   orders: readonly OrderRow[] | null;
   due: readonly OrderRow[];
@@ -55,7 +57,15 @@ export function BookingFeesBody({
   launchLine: string | null;
   /** #8086: the in-app free rule the empty state's fee line carries. */
   freeRule?: string;
+  /** ♻ Centavos paid on a cancelled booking, waiting for the next fee. null = could not be read, and is said. */
+  carryWaiting?: number | null;
 }) {
+  const carryLine = carryWaiting === null ? null : carryWaitingLine(carryWaiting);
+  // A fee an earlier one paid is not a waiver, so it has its own heading.
+  const nothingOwed = [
+    { title: 'Paid by a fee that carried over', charges: waived?.filter((c) => c.reason === 'carry') ?? [] },
+    { title: 'Waived — nothing owed', charges: waived?.filter((c) => c.reason !== 'carry') ?? [] },
+  ];
   return (
     <PartPage column="mx-auto w-full tab:max-w-3xl" mark="booking-fees">
       <PartPin route={ROUTE} title="Booking fees" />
@@ -73,6 +83,16 @@ export function BookingFeesBody({
           </InfoTip>
         </span>
       </PartText>
+
+      {carryLine ? (
+        <PartNote tone="ok" icon={Check}>
+          <span data-fees-carry="">{carryLine}</span>
+        </PartNote>
+      ) : carryWaiting === null ? (
+        <ReadFailedNote mark="booking-fees-carry">
+          We couldn&rsquo;t check for a fee carried over from a cancelled booking. If you have one, it still comes off your next fee.
+        </ReadFailedNote>
+      ) : null}
 
       {due.length > 0 ? (
         <PartNote tone="warn" icon={ReceiptText}>
@@ -120,12 +140,16 @@ export function BookingFeesBody({
           </ReadFailedNote>
         </>
       ) : waived.length > 0 ? (
-        <section>
-          <PartSec>Waived — nothing owed</PartSec>
-          <div className="px-3 pt-2 tab:px-0">
-            <WaivedFeeRows charges={waived} />
-          </div>
-        </section>
+        nothingOwed.map((g) =>
+          g.charges.length > 0 ? (
+            <section key={g.title}>
+              <PartSec>{g.title}</PartSec>
+              <div className="px-3 pt-2 tab:px-0">
+                <WaivedFeeRows charges={g.charges} />
+              </div>
+            </section>
+          ) : null,
+        )
       ) : null}
     </PartPage>
   );

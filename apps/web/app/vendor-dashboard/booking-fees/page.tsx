@@ -11,7 +11,7 @@ import { BookingFeesBody } from './booking-fees-body';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import {
-  fetchWaivedFeeCharges,
+  fetchWaivedFeeCharges, readFeeCarryWaiting,
   FEE_BILLS_UNREADABLE,
 } from '@/lib/booking-fee-disclosure.server';
 import type { WaivedFeeCharge } from '@/lib/booking-fee-disclosure';
@@ -71,6 +71,12 @@ export default async function VendorBookingFeesPage() {
     )) ?? FEE_BILLS_UNREADABLE;
   const waived: WaivedFeeCharge[] = waivedRead === FEE_BILLS_UNREADABLE ? [] : waivedRead;
 
+  // ♻ Paid on a cancelled booking, waiting for the next fee (owner 2026-12-09, 6). null = could not be read.
+  const carryWaiting =
+    isBookingFeeEnabled() && profile?.vendor_profile_id
+      ? await readFeeCarryWaiting(createAdminClient(), profile.vendor_profile_id)
+      : 0;
+
   // `null` when ANY due order's total could not be read — the banner then names
   // the count and says the amount is unreadable, instead of printing a sum that
   // silently counted the unreadable one as ₱0.
@@ -90,6 +96,7 @@ export default async function VendorBookingFeesPage() {
       waived={waivedRead === FEE_BILLS_UNREADABLE ? null : waived}
       schedule={feeSchedule}
       launchLine={launchLine}
+      carryWaiting={carryWaiting}
       freeRule={FEE_FREE_RULE_IN_APP}
     />
   );

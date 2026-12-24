@@ -197,7 +197,7 @@ export const JUDGEMENT_QUEUES: Record<string, string> = {
  */
 export const SETTLED_ELSEWHERE: Record<string, string> = {
   'booking-fees':
-    'A fee is confirmed on Payments, where the supplier’s receipt is — this list only shows who has not paid yet.',
+    'A fee is confirmed on Payments, where the supplier’s receipt is — this list shows who has not paid yet, and paid fees whose booking was cancelled.',
   'vendor-partnerships':
     'These wait on the other supplier, not on us. The only thing we can do is veto one, and that opens the file.',
   /* Added 2026-11-13 with their counts (admin slice 4). */

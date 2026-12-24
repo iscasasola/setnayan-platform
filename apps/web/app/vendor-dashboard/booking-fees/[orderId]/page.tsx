@@ -1,3 +1,4 @@
+import { carryCentavos, carryOnTheBill } from '@/lib/booking-fee-carry';
 import { openAccounts } from '@/lib/payment-channels';
 import { paymentWasLogged } from '@/lib/payment-logged';
 import { notFound, redirect } from 'next/navigation';
@@ -146,6 +147,8 @@ export default async function VendorBookingFeeDetailPage({ params, searchParams 
   */
   let disputeViewCount: number | null = null;
   let foundLine: string | null = null;
+  // ♻ The part an earlier, cancelled booking's fee already paid (owner 2026-12-09, 6).
+  let carryLine: string | null = null;
   // 💸 A TOP-UP (owner 2026-11-12, `lib/booking-fee-top-up.ts`): the fee grew with a booked quote. It is due on the
   // event day — "Settle early" before it (rule 2), "Due today" on it, overdue after. A6-61(c): THIS bill's own charge is
   // read ONCE (service role, proven the caller's above) for both the found-you line and the top-up; a failed read is
@@ -155,11 +158,11 @@ export default async function VendorBookingFeeDetailPage({ params, searchParams 
     const admin = createAdminClient();
     const { data: charge, error: chargeErr } = await admin
       .from('booking_fee_charges')
-      .select('event_id, vendor_profile_id, kind, expires_at')
+      .select('event_id, vendor_profile_id, kind, expires_at, computed_fee_centavos, carried_in_centavos')
       .eq('charge_id', chargeId)
       .maybeSingle();
     if (chargeErr) logQueryError('booking-fees/[orderId]: the bill’s charge', chargeErr);
-    const c = charge as { event_id: string | null; vendor_profile_id: string; kind: string | null; expires_at: string | null } | null;
+    const c = charge as { event_id: string | null; vendor_profile_id: string; kind: string | null; expires_at: string | null; computed_fee_centavos: unknown; carried_in_centavos: unknown } | null;
     if (c?.event_id) {
       const { data: found, error: foundErr } = await admin
         .from('event_vendor_found')
@@ -171,6 +174,12 @@ export default async function VendorBookingFeeDetailPage({ params, searchParams 
       const f = found as { view_count?: number; first_found_at?: string | null; first_source?: string | null } | null;
       if (disputeStatus === 'auto_accepted') disputeViewCount = f?.view_count ?? null;
       foundLine = foundYouLine(f?.first_found_at, f?.first_source);
+    }
+    if (c && c.kind !== TOP_UP_CHARGE_KIND) {
+      carryLine = carryOnTheBill({
+        feeCentavos: carryCentavos(c.computed_fee_centavos),
+        carriedCentavos: carryCentavos(c.carried_in_centavos),
+      });
     }
     if (payable && c?.kind === TOP_UP_CHARGE_KIND) {
       const dueOn = c.expires_at ? c.expires_at.slice(0, 10) : null;
@@ -202,6 +211,7 @@ export default async function VendorBookingFeeDetailPage({ params, searchParams 
       headlineTotal={totals.headlineTotal}
       payable={payable}
       foundLine={foundLine}
+      carryLine={carryLine}
       topUp={topUp}
       pointer={feeWords.pointer}
       settings={settings}

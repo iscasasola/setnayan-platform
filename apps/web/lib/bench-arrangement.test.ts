@@ -256,7 +256,7 @@ test('the note names the lens Reset would give the rail back to', () => {
 
 // Owner 3 Dec 2026: retire the old bench — the rail this arranged left with it; My list draws no hand-moved rail.
 
-test('Reset reaches ONE category, and a save replaces rather than merges', async () => {
+test('a save reaches ONE category, and replaces rather than merges', async () => {
   const { readFileSync } = await import('node:fs');
   const { join } = await import('node:path');
   const { stripComments } = await import('@/lib/strip-comments');
@@ -270,7 +270,8 @@ test('Reset reaches ONE category, and a save replaces rather than merges', async
   // arrangement on the bench — a couple tidying their florists would silently
   // lose the caterers they arranged three weeks ago.
   const deletes = src.match(/\.delete\(\)[\s\S]{0,200}?;/g) ?? [];
-  assert.equal(deletes.length, 2, 'expected exactly two scoped deletes (save + reset)');
+  // 24 Dec 2026: the unused Reset action was retired with the bench; a save with no pins is the reset.
+  assert.equal(deletes.length, 1, 'expected exactly one scoped delete (the save)');
   for (const d of deletes) {
     assert.match(d, /\.eq\('event_id'/, 'a delete is not scoped to the event');
     assert.match(d, /\.eq\('tile'/, 'a delete is not scoped to ONE category');

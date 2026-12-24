@@ -23,6 +23,7 @@ import { qrWords } from '@/lib/qr-amount-truth';
 import { payAmount } from '@/lib/pay-amount';
 import type { OrderRow, PaymentRow } from '@/lib/orders';
 import type { PlatformSettingsRow } from '@/lib/platform-settings';
+import { carryOnTheBill } from '@/lib/booking-fee-carry';
 import type { WaivedFeeCharge } from '@/lib/booking-fee-disclosure';
 import { CocktailBody, CocktailReadFailed } from '@/app/vendor-dashboard/clients/[eventId]/cocktail/cocktail-body';
 import type { CocktailEditorData } from '@/app/vendor-dashboard/clients/[eventId]/cocktail/cocktail-editor';
@@ -197,6 +198,7 @@ const FEE_PAID: OrderRow = { ...FEE_DUE, order_id: '00000000-0000-4000-8000-0000
 const WAIVED: WaivedFeeCharge[] = [
   { chargeId: 'w1', reason: 'free5', eventId: null, coupleName: 'Reyes & Santos', computedPhp: 612.5, ordinal: 1, waivedOn: '2026-10-20' },
 ];
+const COVERED: WaivedFeeCharge = { chargeId: 'w2', reason: 'carry', eventId: null, coupleName: 'Cruz & Lim', computedPhp: 1000, ordinal: null, waivedOn: '2026-12-20' };
 const SETTINGS = {} as PlatformSettingsRow;
 const LOGGED: PaymentRow[] = [];
 const feeView = (order: OrderRow, extra: Partial<Parameters<typeof BookingFeeBody>[0]> = {}) => (
@@ -225,6 +227,10 @@ const STATES: Record<string, { label: string; draw: () => ReactNode }> = {
     label: 'Booking fees · due, paid, waived',
     draw: () => <BookingFeesBody orders={[FEE_DUE, FEE_PAID]} due={[FEE_DUE]} settled={[FEE_PAID]} closed={[]} totalDue={837.5} waived={WAIVED} schedule={BOOKING_FEE} launchLine={null} />,
   },
+  'fees-carry': {
+    label: 'Booking fees · a paid fee carried over (24 Dec 2026)',
+    draw: () => <BookingFeesBody orders={[FEE_PAID]} due={[]} settled={[FEE_PAID]} closed={[]} totalDue={0} waived={[COVERED, ...WAIVED]} schedule={BOOKING_FEE} launchLine={null} carryWaiting={150000} />,
+  },
   'fees-empty': {
     label: 'Booking fees · nothing to pay yet',
     draw: () => <BookingFeesBody orders={[]} due={[]} settled={[]} closed={[]} totalDue={0} waived={[]} schedule={BOOKING_FEE} launchLine={null} freeRule={FEE_FREE_RULE_IN_APP} />,
@@ -238,6 +244,10 @@ const STATES: Record<string, { label: string; draw: () => ReactNode }> = {
     draw: () => <BookingFeesBody orders={[FEE_DUE, FEE_PAID]} due={[FEE_DUE]} settled={[FEE_PAID]} closed={[]} totalDue={837.5} waived={null} schedule={BOOKING_FEE} launchLine={null} />,
   },
   fee: { label: 'Booking fee · one fee to pay', draw: () => feeView(FEE_DUE) },
+  'fee-carry': {
+    label: 'Booking fee · part paid by a carried-over fee (24 Dec 2026)',
+    draw: () => feeView(FEE_DUE, { carryLine: carryOnTheBill({ feeCentavos: 333750, carriedCentavos: 250000 }) }),
+  },
   'fee-maya': {
     label: 'Booking fee · Maya is the route (plan #8939 § 8 item 4 · new)',
     draw: () => feeView(FEE_DUE, { mayaOpen: true }),

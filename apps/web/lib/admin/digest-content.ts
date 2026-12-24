@@ -99,7 +99,7 @@ export function buildDigestEmail(
 
   const headline =
     urgency.overdue > 0
-      ? `${urgency.totalOpen} ${urgency.totalOpen === 1 ? 'item' : 'items'} waiting · ${urgency.overdue} past SLA`
+      ? `${urgency.totalOpen} ${urgency.totalOpen === 1 ? 'item' : 'items'} waiting · ${urgency.overdue} overdue`
       : `${urgency.totalOpen} ${urgency.totalOpen === 1 ? 'item' : 'items'} waiting across your queues`;
 
   const laneLines = lanes.map((l) => {

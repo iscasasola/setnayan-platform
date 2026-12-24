@@ -181,7 +181,7 @@ export default async function AdminPayoutsPage({ searchParams }: Props) {
   const back = makeHref({ filter, vendor, from, to });
   const opened = search.open ? rows.find((r) => r.payout_id === search.open) ?? null : null;
   const filterLabel = PAYOUT_FILTERS.find((t) => t.key === filter)?.label ?? 'Pending';
-  const count = (n: number) => `${n} payout(s)`;
+  const count = (n: number) => `${n} ${n === 1 ? 'payout' : 'payouts'}`;
 
   return (
     <div className="mx-auto w-full max-w-[760px] px-4 pb-8 pt-2 sm:px-6" data-payouts="">

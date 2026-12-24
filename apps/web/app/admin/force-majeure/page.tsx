@@ -20,6 +20,7 @@ import { MiniTour } from '@/app/_components/mini-tour';
 import { ConsoleTable } from '@/app/admin/_components/console-table';
 
 import { requireAdmin } from '@/lib/admin/require-admin';
+import { manilaDayLabel } from '@/lib/admin/manila-stamp';
 export const metadata = { title: 'Force majeure · Admin' };
 
 /** One number: the query reads it and ConsoleTable discloses it. Never two copies. */
@@ -271,7 +272,7 @@ export default async function AdminForceMajeurePage({ searchParams }: Props) {
             header: 'Created',
             hideBelow: 'md',
             mono: true,
-            cell: (f) => <span className="text-ink/70">{f.created_at.slice(0, 10)}</span>,
+            cell: (f) => <span className="text-ink/70">{manilaDayLabel(f.created_at)}</span>,
           },
           {
             header: 'SLA',
@@ -279,7 +280,7 @@ export default async function AdminForceMajeurePage({ searchParams }: Props) {
             cell: (f) => (
               <span className="whitespace-nowrap text-xs text-ink/70">
                 {(f.resolved_at
-                  ? `Resolved ${f.resolved_at.slice(0, 10)}`
+                  ? `Resolved ${manilaDayLabel(f.resolved_at)}`
                   : formatAutoResolveCountdown(f.auto_resolve_at)) ?? '—'}
               </span>
             ),

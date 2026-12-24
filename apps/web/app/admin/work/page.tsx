@@ -135,7 +135,7 @@ async function WorkAllList({
 
     let ageLabel: string | undefined;
     if (meta?.watchOnly) ageLabel = 'In the last 7 days — you only watch these';
-    else if (age && dueState === 'overdue') ageLabel = `Oldest ${age} · past SLA`;
+    else if (age && dueState === 'overdue') ageLabel = `Oldest ${age} · overdue`;
     else if (age && dueState === 'due-soon') ageLabel = `Oldest ${age} · due soon`;
     // ⏳ F-A-05: a queue with no promise says so — its oldest item is not "on pace", it has no clock at all.
     else if (age && dueState === 'ok' && meta?.slaHours === null) ageLabel = `Oldest ${age} · no set time`;

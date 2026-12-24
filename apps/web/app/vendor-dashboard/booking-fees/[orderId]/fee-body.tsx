@@ -52,6 +52,7 @@ export function BookingFeeBody({
   headlineTotal,
   payable,
   foundLine,
+  carryLine = null,
   topUp,
   pointer,
   settings,
@@ -69,6 +70,8 @@ export function BookingFeeBody({
   headlineTotal: number;
   payable: boolean;
   foundLine: string | null;
+  /** ♻ `carryOnTheBill`: the fee, what a cancelled booking's fee already paid of it, and what is left. */
+  carryLine?: string | null;
   topUp: { stage: TopUpStage; dueOn: string | null } | null;
   /** The resolver's own sentence about what the payment page's code carries (`qrWords(...).pointer`). */
   pointer: ReactNode;
@@ -127,6 +130,11 @@ export function BookingFeeBody({
             {foundLine ? (
               <p data-found-you="" className="mt-1.5 font-bold !text-sn-accent">
                 ★ {foundLine}
+              </p>
+            ) : null}
+            {carryLine ? (
+              <p data-fee-carry="" className="mt-1.5">
+                {carryLine}
               </p>
             ) : null}
             <div className="mt-3">

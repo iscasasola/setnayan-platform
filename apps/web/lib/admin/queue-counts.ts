@@ -520,7 +520,9 @@ const QUEUE_DEFS: QueueDef[] = [
     table: 'booking_fee_charges',
     lane: 'money',
     slaHours: 48,
-    filter: (q) => q.eq('status', 'pending'),
+    // ♻ Plus a paid fee whose booking was cancelled after the couple paid: it waits for an admin (owner 24 Dec 2026).
+    filter: (q) =>
+      q.or('status.eq.pending,and(status.eq.paid,kind.eq.primary,booking_ended_at.not.is.null,carried_over_at.is.null)'),
   },
   {
     /*

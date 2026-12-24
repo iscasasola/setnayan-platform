@@ -524,14 +524,16 @@ export const WAIVED_FEE_RECEIPT_STATUSES: ReadonlySet<string> = new Set([
 ]);
 
 /** Why a waived charge was waived, from its status. */
-export type WaivedFeeReason = 'free5' | 'promo' | 'launch' | 'platform';
+export type WaivedFeeReason = 'free5' | 'promo' | 'launch' | 'platform' | 'carry';
 
 /**
  * Why a waived charge was waived. `freeByPlatformCount` is `booking_fee_charges.free_by_platform_count`: Setnayan's
  * every-Nth booking fee is a ₱0 `paid` charge (the badge reward's shape), so its status alone cannot say it.
  */
-export function waivedFeeReasonOf(status: string | null | undefined, freeByPlatformCount = false): WaivedFeeReason {
+export function waivedFeeReasonOf(status: string | null | undefined, freeByPlatformCount = false, coveredByCarry = false): WaivedFeeReason {
   if (freeByPlatformCount) return 'platform';
+  // Paid in full by an earlier fee that carried over (owner 2026-12-09, 6): also a ₱0 `paid` charge, but never waived.
+  if (coveredByCarry) return 'carry';
   if (status === 'waived_promo') return 'promo';
   if (status === 'waived_launch') return 'launch';
   return 'free5';
@@ -565,6 +567,15 @@ export type WaivedFeeCharge = {
  */
 export function waivedFeeCopy(charge: WaivedFeeCharge): FeeDisclosure {
   const who = charge.coupleName?.trim() ? ` for ${charge.coupleName.trim()}` : '';
+  // NOT A WAIVER: the shop paid this money, on a booking that was cancelled. The words must not call it free.
+  if (charge.reason === 'carry') {
+    const paid = typeof charge.computedPhp === 'number' && Number.isFinite(charge.computedPhp) ? ` ${feePesos(charge.computedPhp)}` : '';
+    return {
+      tone: 'good',
+      headline: `Booking fee${paid}${who} — already paid`,
+      detail: 'The fee you paid on a cancelled booking carried over and covered this one. Nothing is owed on it.',
+    };
+  }
   // ⚠ HOW MANY ARE LEFT IS PART OF THE POSITION, not a separate sentence bolted
   // on by one caller. The in-app row and the emailed receipt read this SAME
   // function, so "4 more free bookings after this one" cannot say one thing on

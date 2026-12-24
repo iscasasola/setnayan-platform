@@ -174,8 +174,9 @@ export const FEE_SETTLED_STATUSES: ReadonlySet<string> = new Set([
  * expire unbilled). Such a row says nothing about the booking in front of us:
  * it is read as NO charge, never as a settled one — a couple who cancels and
  * re-books the same shop must not hand it the event on the old row.
+ * `carried_over` (owner 2026-12-09, 6) is the same booking-that-ended, with its paid fee moved to the shop's next one.
  */
-export const FEE_VOID_STATUSES: ReadonlySet<string> = new Set(['cancelled_unbilled']);
+export const FEE_VOID_STATUSES: ReadonlySet<string> = new Set(['cancelled_unbilled', 'carried_over']);
 
 export type EventAccessReason =
   | 'flag_off'

@@ -65,7 +65,9 @@ export type BookingFeeChargeStatus =
   /** The launch offer — one of the first N Setnayan-sourced bookings. */
   | 'waived_launch'
   /** Owner 2026-10-12 #9 — a booking cancelled before its event, fee unpaid. */
-  | 'cancelled_unbilled';
+  | 'cancelled_unbilled'
+  /** Owner 2026-12-09 (6) — paid, its booking ended, its money moved to the shop's next fee. */
+  | 'carried_over';
 
 export type OpenChargeResult = {
   charge_id: string;

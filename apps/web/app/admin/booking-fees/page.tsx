@@ -20,6 +20,7 @@ import {
 } from '@/app/_components/template-rows';
 import { FeeRowMore } from './fee-row-more';
 import { readSuppliersToReview } from '@/lib/admin/suppliers-to-review.server';
+import { PaidFeesSection } from './paid-fees-section';
 import { ReviewMinForm } from './review-min-form';
 import { BookingsOpenForm } from './bookings-open-form';
 import { bookingsOpenFromSetting } from '@/lib/bookings-open';
@@ -377,6 +378,8 @@ export default async function AdminBookingFeesPage() {
           </TemplateRows>
         ) : null}
       </TemplateSection>
+
+      <PaidFeesSection admin={admin} />
 
       {/* ⚖ SUPPLIERS TO REVIEW — lists; it charges and tells nobody. */}
       <TemplateSection

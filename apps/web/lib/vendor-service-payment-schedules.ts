@@ -396,8 +396,6 @@ export type StepperInstallment = PlanInstance & {
   received_php?: number;
   /** What of it is logged and waiting on the supplier (PHP). */
   pending_php?: number;
-  /** A confirmed payment names this instalment by its `seq`, or can be given its name (`paymentsToName`): what the database's own clear gate asks for. */
-  confirmed_by_seq?: boolean;
 };
 
 /** What of this step is confirmed, in pesos. */
@@ -450,6 +448,9 @@ const planCentavos = (php: number | string | null | undefined): number | null =>
  *   · 'pending' — confirmed and logged payments together cover it;
  *   · 'due'     — anything less. A refused payment covers nothing.
  * An instalment with no amount yet is settled only by a payment that names it, and nothing unnamed reaches past it.
+ *
+ * 👯 `public.settle_plan_installments` is this fold in SQL (the payday timeline and the clear gate read it). Change both.
+ * 🔒 tests/db/payday-pays-the-plan-down-by-the-money.db.test.ts holds them equal.
  */
 export function settleInstallments<T extends Pick<PlanInstance, 'seq' | 'label' | 'due_date' | 'amount_php'>>(
   instances: readonly T[],
@@ -520,19 +521,19 @@ export function computeStepper(
   payments: PaymentSeqState[],
 ): StepperInstallment[] {
   const settled = settleInstallments(instances, payments);
-  const nameable = new Set(paymentsToName(instances, payments).map((n) => n.seq));
   return [...instances]
     .sort((a, b) => a.seq - b.seq)
     .map((inst): StepperInstallment => {
       const s = settled.get(inst.seq)!;
-      return { ...inst, state: s.state, received_php: s.receivedPhp, pending_php: s.pendingPhp, confirmed_by_seq: s.confirmedBySeq || nameable.has(inst.seq) };
+      return { ...inst, state: s.state, received_php: s.receivedPhp, pending_php: s.pendingPhp };
     });
 }
 
 /**
  * The confirmed payments that name no instalment yet and the paid instalment each can be given, in the order they are
  * paid. "Mark payment cleared" writes them first (`clearVendorPaymentPlan`): every first payment made on an accepted
- * quote before 24 Dec 2026 went unnamed, and the database would refuse to clear a plan that was paid in full.
+ * quote before 24 Dec 2026 went unnamed. The clear gate no longer needs the name (migration 20271394938812); the
+ * readers that hold a paid instalment still while a price is re-split do.
  */
 export function paymentsToName(instances: readonly PlanInstance[], payments: readonly PaymentSeqState[]): Array<{ index: number; seq: number }> {
   const settled = settleInstallments(instances, payments);
@@ -545,8 +546,7 @@ export function paymentsToName(instances: readonly PlanInstance[], payments: rea
 
 /**
  * The instalment a payment being logged now would finish, so its row can name it (`schedule_instance_seq`): the
- * database's own readers (the shop's Money page, "Mark payment cleared", a re-split plan) know a paid instalment by
- * that name alone. Null when it finishes none (part of one), or when any amount is unknown. The first one it finishes is
+ * database's readers that re-split a plan after a price change know a paid instalment by that name alone. Null when it finishes none (part of one), or when any amount is unknown. The first one it finishes is
  * named when it covers several.
  */
 export function installmentAPaymentFinishes(
@@ -654,7 +654,7 @@ export function computePlanRollup(steps: StepperInstallment[]): PlanRollup {
  */
 export function canClearPlan(steps: StepperInstallment[]): boolean {
   if (steps.length === 0) return true;
-  return steps.every((s) => s.state === 'paid' && s.confirmed_by_seq !== false);
+  return steps.every((s) => s.state === 'paid');
 }
 
 /** The full per-booking plan progress: installments + states + cleared flag. */

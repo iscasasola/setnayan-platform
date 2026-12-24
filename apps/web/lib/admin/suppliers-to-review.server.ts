@@ -2,11 +2,12 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { readAllPages, readInChunks } from '@/lib/read-all-pages';
+import { PLAN_PAYMENT_COLUMNS, type PlanPaymentRow } from '@/lib/plan-payments';
 import {
+  reviewPayments,
   suppliersToReview,
   type ReviewBookingRow,
   type ReviewChargeRow,
-  type ReviewPaymentRow,
   type SupplierToReview,
 } from '@/lib/admin/suppliers-to-review';
 
@@ -38,7 +39,7 @@ export async function readSuppliersToReview(admin: SupabaseClient): Promise<Supp
     async (from, to) => {
       const { data, error, count } = await admin
         .from('event_vendors')
-        .select('vendor_id, event_id, marketplace_vendor_id, status', { count: 'exact' })
+        .select('vendor_id, event_id, marketplace_vendor_id, status, deposit_declined_at', { count: 'exact' })
         .not('marketplace_vendor_id', 'is', null)
         .is('archived_at', null)
         .or('package_role.is.null,package_role.neq.covered')
@@ -52,9 +53,15 @@ export async function readSuppliersToReview(admin: SupabaseClient): Promise<Supp
     console.error('[admin/suppliers-to-review] bookings read', bookings.error);
     return { ok: false, why: 'the bookings' };
   }
-  const bookingRows: ReviewBookingRow[] = (
-    bookings.rows as Array<{ vendor_id: string; event_id: string | null; marketplace_vendor_id: string; status: string }>
-  ).map((b) => ({
+  const read = bookings.rows as Array<{
+    vendor_id: string;
+    event_id: string | null;
+    marketplace_vendor_id: string;
+    status: string;
+    deposit_declined_at: string | null;
+  }>;
+  const declinedAt = new Map(read.map((b) => [b.vendor_id, b.deposit_declined_at]));
+  const bookingRows: ReviewBookingRow[] = read.map((b) => ({
     eventVendorId: b.vendor_id,
     eventId: b.event_id,
     vendorProfileId: b.marketplace_vendor_id,
@@ -62,8 +69,8 @@ export async function readSuppliersToReview(admin: SupabaseClient): Promise<Supp
   }));
   const ids = bookingRows.map((b) => b.eventVendorId);
 
-  const pays = await readInChunks<{ vendor_id: string; amount_php: number | string | null }>(ids, (part) =>
-    admin.from('event_vendor_payments').select('vendor_id, amount_php').in('vendor_id', part),
+  const pays = await readInChunks<PlanPaymentRow & { vendor_id: string }>(ids, (part) =>
+    admin.from('event_vendor_payments').select(`vendor_id, ${PLAN_PAYMENT_COLUMNS}`).in('vendor_id', part),
   );
   if (pays.error) {
     logQueryError('admin/suppliers-to-review.payments', pays.error);
@@ -86,7 +93,7 @@ export async function readSuppliersToReview(admin: SupabaseClient): Promise<Supp
 
   const rows = suppliersToReview({
     bookings: bookingRows,
-    payments: pays.rows.map((p): ReviewPaymentRow => ({ eventVendorId: p.vendor_id, amountPhp: Number(p.amount_php) })),
+    payments: reviewPayments(pays.rows, declinedAt),
     charges: charges.rows.map(
       (c): ReviewChargeRow => ({
         eventVendorId: c.event_vendor_id,

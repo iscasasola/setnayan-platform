@@ -15,6 +15,7 @@
  */
 import { FEE_SETTLED_STATUSES } from '@/lib/event-access-stage';
 import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
+import { planPaymentOf, type PlanPaymentRow } from '@/lib/plan-payments';
 
 /** Statuses on `event_vendors` that mean "booked" from the couple's side. */
 export const COUPLE_SIDE_BOOKED_STATUSES: ReadonlySet<string> = new Set<string>(BOOKED_EVENT_VENDOR_STATUSES);
@@ -32,11 +33,24 @@ export type SupplierToReview = {
   vendorProfileId: string;
   /** Distinct events booked on the couple's side with no settled fee. */
   events: number;
-  /** Payments the couple recorded on those bookings, in pesos. */
+  /** Payments the couple recorded on those bookings and the supplier did not refuse, in pesos. */
   paymentsPhp: number;
   /** Booking fees billed and not yet paid on those bookings, in centavos. */
   owedCentavos: number;
 };
+
+/**
+ * 🚫 A payment the supplier refused is not money paid (walk, 24 Dec 2026): it was summed into "payments recorded" and could
+ * by itself make a booking count as booked. The first payment's refusal stands on the booking (`planPaymentOf`).
+ */
+export function reviewPayments(
+  rows: readonly (PlanPaymentRow & { vendor_id: string })[],
+  declinedAt: ReadonlyMap<string, string | null>,
+): ReviewPaymentRow[] {
+  return rows
+    .filter((p) => !planPaymentOf(p, declinedAt.get(p.vendor_id)).refused)
+    .map((p) => ({ eventVendorId: p.vendor_id, amountPhp: Number(p.amount_php) }));
+}
 
 export function suppliersToReview(args: {
   bookings: readonly ReviewBookingRow[];

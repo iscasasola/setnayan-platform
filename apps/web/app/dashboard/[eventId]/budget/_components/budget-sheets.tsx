@@ -21,6 +21,7 @@
  * through Suppliers' Pay sheet (`onPay`) — one door (20 Sep, #5717).
  */
 
+import { DOT } from '@/lib/dot';
 import { manilaDayKey } from '@/lib/manila-clock';
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ArrowLeft, Check, ExternalLink, MessageCircle, Plus, Trash2 } from 'lucide-react';
@@ -298,7 +299,7 @@ function SupplierView({
           <div className={styles.pl} data-budget-payment={p.standing}>
             <span>
               {shortDate(p.paidAt)}
-              {p.method ? ` · ${p.method}` : ''}
+              {p.method ? `${DOT}${p.method}` : ''}
               {words ? <small className={p.standing === 'refused' ? styles.bad : undefined}>{words}</small> : null}
             </span>
             <span className={`${styles.plA} ${styles.num}`} data-refused={p.standing === 'refused'}>

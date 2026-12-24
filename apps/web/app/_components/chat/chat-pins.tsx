@@ -272,7 +272,8 @@ export function ChatPins({
                 pinKey="due-collapsed"
                 topic={PIN_TOPIC[topDue.kind]}
                 tone="due"
-                kicker="Due now"
+                // The folded row stands for the Waiting line too, so it counts it: nothing waits out of sight unsaid.
+                kicker={wLine ? `Due now · ${wLine}` : 'Due now'}
                 line={collapsedLine(stack.due, now) ?? ''}
                 action={<ChevronDown aria-label="Show all" className="h-4 w-4" strokeWidth={2} />}
                 expanded={false}

@@ -14,6 +14,7 @@
  * own confirm/clear actions also revalidate the page, which re-seeds `initial`.
  */
 
+import { DOT } from '@/lib/dot';
 import { useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { BadgeCheck, ChevronDown, CircleCheck, ShieldCheck, Undo2, Wallet } from 'lucide-react';
@@ -281,10 +282,10 @@ export function VendorPaymentLive({
         The couple logged a <span className={TEMPLATE_MONEY}>{peso(p.amountPhp)}</span> payment
       </p>
       <p className={`mt-1 ${TEMPLATE_SUBLINE}`}>
-        {p.installmentLabel ? `For ${p.installmentLabel} · ` : ''}
+        {p.installmentLabel ? `For ${p.installmentLabel}${DOT}` : ''}
         Paid {formatLongDate(p.paidAt)}
-        {p.method ? ` · ${p.method}` : ''}
-        {p.reference ? ` · ref ${p.reference}` : ''}.
+        {p.method ? `${DOT}${p.method}` : ''}
+        {p.reference ? `${DOT}ref ${p.reference}` : ''}.
         {p.notes ? ` “${p.notes}”` : ''}
       </p>
       {p.proofUrl ? (

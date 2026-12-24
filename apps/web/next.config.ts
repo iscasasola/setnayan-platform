@@ -484,6 +484,16 @@ const nextConfig: NextConfig = {
     config.resolve.alias.jsdom = false;
     config.resolve.alias.canvas = false;
     config.resolve.alias['jsdom/lib/jsdom/living/generated/utils'] = false;
+    // 👆 A TAP ALWAYS LANDS (24 Dec 2026). Next's own copy of React loses a "your data is here" that arrives while it is
+    // drawing, and the tapped page never appears: 5 taps in 6 on a fast connection. One condition, browser build only.
+    // Why + measurements: lib/react-keeps-a-ping.loader.cjs · 🛡 lib/a-tap-always-lands.test.ts.
+    if (!isServer) {
+      config.module.rules.push({
+        test: /[\\/]next[\\/]dist[\\/]compiled[\\/]react-dom(-experimental)?[\\/]cjs[\\/]react-dom-client\.(production|development)\.js$/,
+        enforce: 'pre',
+        use: path.join(__dirname, 'lib', 'react-keeps-a-ping.loader.cjs'),
+      });
+    }
     // ⏱ NO WEBPACK DISK CACHE IN A PRODUCTION BUILD (2026-11-04).
     // Next writes webpack's filesystem cache to .next/cache/webpack when the
     // compile ends. Measured on main 78112195 (clean build, 4 cores): the

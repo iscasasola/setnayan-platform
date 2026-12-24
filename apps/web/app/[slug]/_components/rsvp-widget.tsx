@@ -22,7 +22,8 @@ import {
 // Shared with the keepsake ticket so the reply card and the keepsake always
 // print the SAME Nº for a given guest.
 import { stubNo } from './pahina-keepsake';
-import { TermsTick } from './terms-tick';
+import { PrivacyNoticeLine, TermsTick } from './terms-tick';
+import { TermsUnlessDeclining } from './terms-unless-declining';
 import type { RsvpAnswer } from '@/lib/guest-one-path';
 import { RsvpOneAtATime } from './rsvp-one-at-a-time';
 import { ReplyForm, ReplySubmit } from './reply-form';
@@ -1018,15 +1019,18 @@ export function RsvpWidget({
       <div data-rsvp-step className="space-y-5">
       {termsOnSend ? (
         /* THE RSVP PAGE's last step (owner 2026-09-27): the Terms tick, then ONE
-           button. Unticked and required — the browser will not send without it,
-           and `submitInviteReply` refuses a POST that lacks it.
+           button. Unticked and required — the browser will not send a yes without
+           it, and `submitInviteReply` refuses a yes that lacks it.
            🔑 NOT A STEP OF ITS OWN — it already sits inside the Send step that
            opens above. A step inside a step is counted twice by "one question
            at a time": the outer one is shown with the inner one hidden, and the
            guest meets a BLANK "8 of 9" (owner, 2026-09-28). Pinned by
            the-rsvp-page-follows-the-maker.test.ts § 9. */
         <div className="space-y-5">
-          <RsvpTermsTick />
+          {/* A guest who declines is not asked (owner 2026-12-24); `submitInviteReply` never asked one. */}
+          <TermsUnlessDeclining parts={inviteChapters.length} instead={<PrivacyNoticeLine />}>
+            <RsvpTermsTick />
+          </TermsUnlessDeclining>
           <ReplySubmit className="button-primary min-h-[48px] w-full" pendingLabel="Sending…">
             Send my reply
           </ReplySubmit>

@@ -50,7 +50,7 @@ import { monthDay } from '@/lib/format-date';
 import { feeEnforcementSentence } from '@/lib/event-access-stage';
 import { freeWindowEndsLabel } from './booking-fee-free-window';
 import { TOP_UP_WORDS, topUpStage } from './booking-fee-top-up';
-import { FEE_FREE_RULE, feeFreeRuleInApp } from '@/lib/booking-fee-who-words';
+import { FEE_FREE_RULE, FEE_FREE_RULE_IN_APP } from '@/lib/booking-fee-who-words';
 
 /* ═══════════════════════════════════════════════════════════════════════════
    1 · WHERE A SUPPLIER STANDS WITH THE FEE, ON ONE BOOKING
@@ -73,11 +73,7 @@ export type BookingFeeStanding =
   | { kind: 'silent' }
   /** 🎉 An admin waived the booking fee for every shop on this event (owner 13 Dec 2026, migration 20271386054196). */
   | { kind: 'event_waived' }
-  /**
-   * `newClientFreeMonths` — the new-client window's length (`platform_settings.booking_fee_new_client_free_months`),
-   * so the notice before Agree can name it in the supplier's own app. Absent = not read: the words name no months.
-   */
-  | { kind: 'not_sourced'; newClientFreeMonths?: number }
+  | { kind: 'not_sourced' }
   /**
    * Inside the free-5. ⚠ CARRIES THE SCHEDULE, like `billable` — owner,
    * 2026-09-20: *"still tell them that there should be a booking fee. but this
@@ -333,9 +329,8 @@ export function bookingFeeForecast(
           // every repeat, so the old line (every returning client is free) was untrue. Say who is free, by how they found you.
           // ⟲ 16 Nov (d4899cd5 · 9fe95ebe · answer 3): a free booking is now one of the three free cases, not "found
           // outside Setnayan" — say the rule, from the one place the words live.
-          // 📅 The supplier's own app: the new-client window is named with its length, read from settings
-          // (2026-11-16 "A NEW ACCOUNT IS FREE FOR ONE YEAR"; never on a public page — 2026-11-19 PROMOTION PAGES (4)).
-          'This booking is one of your free ones. ' + feeFreeRuleInApp(standing.newClientFreeMonths),
+          // ⟲ 9 Dec 2026: a client a verified shop brings is free every time — no months to name.
+          'This booking is one of your free ones. ' + FEE_FREE_RULE_IN_APP,
       };
 
     /*
@@ -529,14 +524,16 @@ export const WAIVED_FEE_RECEIPT_STATUSES: ReadonlySet<string> = new Set([
 ]);
 
 /** Why a waived charge was waived, from its status. */
-export type WaivedFeeReason = 'free5' | 'promo' | 'launch' | 'platform';
+export type WaivedFeeReason = 'free5' | 'promo' | 'launch' | 'platform' | 'carry';
 
 /**
  * Why a waived charge was waived. `freeByPlatformCount` is `booking_fee_charges.free_by_platform_count`: Setnayan's
  * every-Nth booking fee is a ₱0 `paid` charge (the badge reward's shape), so its status alone cannot say it.
  */
-export function waivedFeeReasonOf(status: string | null | undefined, freeByPlatformCount = false): WaivedFeeReason {
+export function waivedFeeReasonOf(status: string | null | undefined, freeByPlatformCount = false, coveredByCarry = false): WaivedFeeReason {
   if (freeByPlatformCount) return 'platform';
+  // Paid in full by an earlier fee that carried over (owner 2026-12-09, 6): also a ₱0 `paid` charge, but never waived.
+  if (coveredByCarry) return 'carry';
   if (status === 'waived_promo') return 'promo';
   if (status === 'waived_launch') return 'launch';
   return 'free5';
@@ -570,6 +567,15 @@ export type WaivedFeeCharge = {
  */
 export function waivedFeeCopy(charge: WaivedFeeCharge): FeeDisclosure {
   const who = charge.coupleName?.trim() ? ` for ${charge.coupleName.trim()}` : '';
+  // NOT A WAIVER: the shop paid this money, on a booking that was cancelled. The words must not call it free.
+  if (charge.reason === 'carry') {
+    const paid = typeof charge.computedPhp === 'number' && Number.isFinite(charge.computedPhp) ? ` ${feePesos(charge.computedPhp)}` : '';
+    return {
+      tone: 'good',
+      headline: `Booking fee${paid}${who} — already paid`,
+      detail: 'The fee you paid on a cancelled booking carried over and covered this one. Nothing is owed on it.',
+    };
+  }
   // ⚠ HOW MANY ARE LEFT IS PART OF THE POSITION, not a separate sentence bolted
   // on by one caller. The in-app row and the emailed receipt read this SAME
   // function, so "4 more free bookings after this one" cannot say one thing on

@@ -8,7 +8,7 @@
  *       two readings of one event's facts may never disagree). ⟲ Since the owner's 16 Nov answers
  *       the BILL (`booking_fee_attribution_for`) adds what one event's facts cannot say — the free
  *       year, the event's one free import slot, the verified gate, and "nothing imported pays"
- *       (answer 3) — so it is held by `imported-clients-free-one-year-or-first-import.db.test.ts`,
+ *       (answer 3) — so it is held by `imported-clients-are-who-the-shop-brought.db.test.ts`,
  *       not by this per-event mirror;
  *   2 · `platform_settings.fee_leak_price_tolerance` is the owner's 0.10;
  *   3 · a couple's own session cannot write or clear the match stamp, the

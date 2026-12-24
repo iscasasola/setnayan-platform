@@ -27,15 +27,17 @@ export async function tellCoupleTheBookingIsConfirmed(
   try {
     const { data: charge, error } = await admin
       .from('booking_fee_charges')
-      .select('event_vendor_id, kind, source')
+      .select('event_vendor_id, kind, source, booking_ended_at')
       .eq('charge_id', chargeId)
       .maybeSingle();
     if (error) {
       logQueryError('couple-booking-confirmed.charge', error, { chargeId });
       return;
     }
-    const c = charge as { event_vendor_id?: string | null; kind?: string; source?: string } | null;
+    const c = charge as { event_vendor_id?: string | null; kind?: string; source?: string; booking_ended_at?: string | null } | null;
     if (!c?.event_vendor_id || c.kind !== 'primary' || c.source !== 'lock') return;
+    // The booking ended before this payment was checked: the money carries over, and nobody said yes to anything.
+    if (c.booking_ended_at) return;
 
     const { data: ev, error: evErr } = await admin
       .from('event_vendors')

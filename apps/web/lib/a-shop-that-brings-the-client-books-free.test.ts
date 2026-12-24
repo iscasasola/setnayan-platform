@@ -1,0 +1,60 @@
+/**
+ * A SHOP THAT BRINGS THE CLIENT BOOKS THEM FREE — the words (specs DECISION_LOG 9 Dec 2026, 7). The bill itself is
+ * `tests/db/a-booking-a-verified-shop-brings-is-free.db.test.ts`.
+ *
+ *   · No length of time and no "first" in any free-booking sentence: both limits are gone.
+ *   · Every rule sentence that promises "free" to a supplier says verified, and the app names the one surprise (a
+ *     couple who found the shop on Setnayan first).
+ *   · The retired 12-month setting is read by no screen.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import * as words from './booking-fee-who-words';
+import { bookingFeeForecast } from './booking-fee-disclosure';
+import { ADD_CLIENT_LEAD, CONFIRM_BOOKING_FEE, OWN_CLIENT_PROMISE_TIP } from './own-clients';
+
+const read = (p: string) => readFileSync(join(__dirname, '..', p), 'utf8');
+
+test('no free-booking sentence names a length of time or a "first supplier"', () => {
+  const all = { ...words, ADD_CLIENT_LEAD, CONFIRM_BOOKING_FEE, OWN_CLIENT_PROMISE_TIP } as Record<string, unknown>;
+  const said = Object.entries(all).filter((e): e is [string, string] => typeof e[1] === 'string');
+  assert.ok(said.length >= 12, `anti-vacuity: read only ${said.length} sentences`);
+  for (const [name, text] of said) {
+    assert.doesNotMatch(text, /\b(a|one|isang|\d+)\s+(years?|months?|taon|buwan)\b/i, `${name} names a length: ${text}`);
+    assert.doesNotMatch(text, /first (supplier|to bring)|unang (nagdala|magdala)|brings? .* in first/i, `${name} still says "first": ${text}`);
+  }
+});
+
+test('the rule says verified everywhere it is said in full', () => {
+  for (const k of ['FEE_FREE_RULE', 'FEE_FREE_RULE_TL', 'FEE_FREE_RULE_THIRD', 'FEE_OWN_CLIENT_LINE', 'FEE_FREE_RULE_IN_APP'] as const) {
+    assert.match(words[k], /verified/i, k);
+  }
+  assert.match(CONFIRM_BOOKING_FEE, /verified/);
+});
+
+test('the notice before Agree and the Booking fees page say the rule and its one surprise', () => {
+  const f = bookingFeeForecast({ kind: 'not_sourced' }, 100_000);
+  assert.ok(f && f.detail.includes(words.FEE_FREE_RULE) && f.detail.includes(words.FEE_FREE_DETAIL), f?.detail);
+  assert.match(read('app/vendor-dashboard/booking-fees/page.tsx'), /freeRule=\{FEE_FREE_RULE_IN_APP\}/);
+  assert.match(read('app/vendor-dashboard/booking-fees/booking-fees-body.tsx'), /label=\{FEE_FREE_RULE\}[\s\S]{0,80}\{FEE_FREE_DETAIL\}/);
+});
+
+test('the forecast asks the function the bill asks, and a refused read is never "free"', () => {
+  const src = read('lib/booking-fee-disclosure.server.ts');
+  assert.match(src, /rpc\('booking_fee_import_is_free'/);
+  assert.match(src, /importFreeRead\.error \|\| typeof importFreeRead\.data !== 'boolean'[\s\S]{0,220}kind: 'unreadable'/);
+});
+
+test('no screen reads the retired 12-month setting', () => {
+  for (const p of [
+    'lib/booking-fee.ts',
+    'lib/booking-fee-settings.server.ts',
+    'lib/booking-fee-disclosure.server.ts',
+    'app/admin/pricing/_surfaces/pricing-surface.tsx',
+    'app/admin/pricing/_components/booking-fee-form.tsx',
+  ]) {
+    assert.doesNotMatch(read(p), /booking_fee_new_client_free_months|newClientFreeMonths/, p);
+  }
+});

@@ -55,9 +55,9 @@ export const ADD_CLIENT_ROW_LINE = 'Their invite comes with a Setnayan gift from
 export const OWN_CLIENT_PROMISE = 'Your clients can book you free.';
 export const OWN_CLIENT_PROMISE_LINE = 'Each one comes with at least one Setnayan gift from you';
 export const OWN_CLIENT_PROMISE_TIP =
-  'Each client you add comes with a Setnayan gift from your stock — one is used when they join; an invite nobody uses costs nothing more. A client new to Setnayan books you with no booking fee for 12 months. A client already on Setnayan books free only for an event you are the first supplier to add them to. Gifts from a badge reward don’t count here.';
-export const ADD_CLIENT_LEAD = 'Clients new to Setnayan book you free for a year. Each one comes with a Setnayan gift from you.';
-export const CONFIRM_BOOKING_FEE = 'None if they are new to Setnayan, or you are the first supplier on their event';
+  'Each client you add comes with a Setnayan gift from your stock — one is used when they join; an invite nobody uses costs nothing more. Once you are verified, every client you bring books you with no booking fee, unless they first found your shop on Setnayan. Gifts from a badge reward don’t count here.';
+export const ADD_CLIENT_LEAD = 'Clients you bring book you free, every time. Each one comes with a Setnayan gift from you.';
+export const CONFIRM_BOOKING_FEE = 'None, if you are verified and they did not find you on Setnayan first';
 export const GIFT_FROM_YOU = 'Gift from you';
 /** The shipped Buy gifts sheet's added line on "Buy and add" (the drawing, part 2). */
 export const BUY_AND_ADD_NOTE = 'This client is added with one of them.';

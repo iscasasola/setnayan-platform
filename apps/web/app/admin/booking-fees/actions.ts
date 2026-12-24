@@ -6,6 +6,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { requireAdminAction } from '@/lib/admin/require-admin';
 import { adminCanRefusal } from '@/lib/admin/can.server';
 import { logQueryError } from '@/lib/supabase/error-detect';
+import { carryCentavos, carryConfirmed } from '@/lib/booking-fee-carry';
 
 export type ReviewMinState = { ok: boolean; message: string | null };
 
@@ -88,4 +89,36 @@ export async function setBookingsOpen(_prev: BookingsOpenState, formData: FormDa
   if (auditErr) logQueryError('admin/booking-fees.setBookingsOpen.audit', auditErr);
   revalidatePath('/admin/booking-fees');
   return { ok: true, message: value ? 'Bookings are open.' : 'Bookings are closed.' };
+}
+
+export type CarryFeeState = { ok: boolean; message: string };
+
+/**
+ * ♻ THE BOOKING IS OFF, SO ITS PAID FEE CARRIES OVER (owner 24 Dec 2026). Only for a fee that did not move by itself:
+ * the couple had already paid the supplier. The database hands the money on, once, to the shop's next booking fee
+ * (`booking_fee_confirm_booking_off`); nothing is refunded and nobody is messaged. Audited.
+ */
+export async function confirmBookingIsOff(chargeId: string): Promise<CarryFeeState> {
+  const { userId: adminUserId } = await requireAdminAction();
+  const refused = await adminCanRefusal('payments', 'escalated');
+  if (refused) return { ok: false, message: refused };
+  if (!/^[0-9a-f-]{36}$/i.test(chargeId)) return carryConfirmed(undefined, 0);
+  const admin = createAdminClient();
+  const { data, error } = await admin.rpc('booking_fee_confirm_booking_off', { p_charge_id: chargeId });
+  if (error) {
+    logQueryError('admin/booking-fees.confirmBookingIsOff', error, { chargeId });
+    return { ok: false, message: 'That didn’t go through. Nothing was changed. Please try again.' };
+  }
+  const res = (data ?? {}) as { result?: string; carried_centavos?: number | string };
+  if (res.result === 'carried') {
+    const { error: auditErr } = await admin.from('admin_audit_log').insert({
+      action: 'booking_fee_carried_over',
+      target_id: chargeId,
+      actor_user_id: adminUserId,
+      metadata: { table: 'booking_fee_charges', carried_centavos: carryCentavos(res.carried_centavos) },
+    });
+    if (auditErr) logQueryError('admin/booking-fees.confirmBookingIsOff.audit', auditErr);
+  }
+  revalidatePath('/admin/booking-fees');
+  return carryConfirmed(res.result, res.carried_centavos);
 }

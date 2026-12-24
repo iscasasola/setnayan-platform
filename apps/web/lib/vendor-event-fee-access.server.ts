@@ -113,7 +113,7 @@ async function readFeeEnforcementSwitch(): Promise<boolean | null> {
 }
 
 /** The charge columns the rule needs. Nothing about the event, by design. */
-const CHARGE_SELECT = 'charge_id, event_id, status, kind, amount_charged_centavos, expires_at';
+const CHARGE_SELECT = 'charge_id, event_id, status, kind, amount_charged_centavos, expires_at, booking_ended_at';
 
 type ChargeRow = {
   charge_id: string;
@@ -122,6 +122,7 @@ type ChargeRow = {
   kind?: string | null;
   amount_charged_centavos: number | string | null;
   expires_at: string | null;
+  booking_ended_at?: string | null;
 };
 
 /**
@@ -201,6 +202,9 @@ export async function readEventFeeCharges(
     // moved again) — read as owed, it locked a booking over a bill that no
     // longer exists. The SQL gate skips the same rows.
     if (r.kind === 'amendment_delta' && r.status === 'expired') continue;
+    // ⚖ Nor does a bill kept open only because the supplier had already sent the money when that booking ended (owner
+    // 24 Dec 2026; it carries over once checked). The SQL gate skips the same rows.
+    if (r.status === 'pending' && r.booking_ended_at) continue;
     const current = best.get(r.event_id);
     if (!current) {
       best.set(r.event_id, r);

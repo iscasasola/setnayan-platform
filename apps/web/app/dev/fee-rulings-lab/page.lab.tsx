@@ -5,7 +5,6 @@
  *
  *   ?screen=fees            /vendor-dashboard/booking-fees, nothing due — the empty state with the live fee line
  *   ?screen=fees&waived=1   …plus "Waived — nothing owed": Setnayan's every-Nth fee, a ticket, a place frozen free
- *   ?screen=fees&months=unread  …the new-client window's length could not be read: no window line, no months named
  *   ?screen=admin           Admin › Pricing › Supplier booking fee — the form with the lock and the every-Nth count
  *
  * The Plan row and the fee notice before Agree live in their own labs: /dev/supplier-plan-lab?s=plan (&unverified=1,
@@ -20,7 +19,7 @@ import { PageMasthead } from '@/app/_components/page-masthead';
 import { WaivedFeeRows } from '@/app/_components/booking-fee-notice';
 import { BookingFeeLine } from '@/app/_components/booking-fee-line';
 import { InfoTip } from '@/app/_components/info-tip';
-import { FEE_NEW_CLIENT_DETAIL, feeFreeRuleInApp, feeNewClientLine } from '@/lib/booking-fee-who-words';
+import { FEE_FREE_DETAIL, FEE_FREE_RULE, FEE_FREE_RULE_IN_APP } from '@/lib/booking-fee-who-words';
 import { BookingFeeForm } from '@/app/admin/pricing/_components/booking-fee-form';
 import { saveBookingFeeSchedule } from '@/app/admin/pricing/price-control-actions';
 import { BOOKING_FEE, bookingFeePhp } from '@/lib/booking-fee';
@@ -28,13 +27,6 @@ import { FeeSteps } from '@/app/for-suppliers/_components/supplier-front-client'
 import { feeRowWords, feeSteps } from '@/app/for-suppliers/_components/supplier-front-data';
 import s from '@/app/for-suppliers/_components/supplier-front.module.css';
 import type { WaivedFeeCharge } from '@/lib/booking-fee-disclosure';
-
-/**
- * The live schedule as the settings read hands it over, with the new-client window's length. 12 is a SAMPLE of
- * `platform_settings.booking_fee_new_client_free_months` (its migration default) — dev lab only. `&months=unread`
- * draws the page when that read failed: no line, and the ⓘ falls back to the public words.
- */
-const LAB_NEW_CLIENT_FREE_MONTHS = 12;
 
 const WAIVED: WaivedFeeCharge[] = [
   {
@@ -102,7 +94,6 @@ export default async function FeeRulingsLabPage({
             tier1LimitPhp={BOOKING_FEE.tier1LimitPhp}
             capPhp={BOOKING_FEE.capPhp ?? null}
             freeEveryNth={100_000}
-            newClientFreeMonths={LAB_NEW_CLIENT_FREE_MONTHS}
             minPhp={BOOKING_FEE.minPhp}
             isFromDb
             enabled
@@ -113,18 +104,15 @@ export default async function FeeRulingsLabPage({
   }
 
   const waived = sp.waived === '1' ? WAIVED : [];
-  const fee = sp.months === 'unread' ? BOOKING_FEE : { ...BOOKING_FEE, newClientFreeMonths: LAB_NEW_CLIENT_FREE_MONTHS };
-  const newClientLine = feeNewClientLine(fee.newClientFreeMonths);
+  const fee = BOOKING_FEE;
   return (
     <div className="mx-auto w-full max-w-3xl px-4 pb-24 pt-6" data-lab-fee-rulings="fees">
       <PageMasthead title="Booking fees" />
-      {newClientLine ? (
-        <p className="mt-3 text-sm text-ink/70" data-fees-new-client-window="">
-          <InfoTip label={newClientLine} ariaLabel="About free bookings for new clients">
-            {FEE_NEW_CLIENT_DETAIL}
-          </InfoTip>
-        </p>
-      ) : null}
+      <p className="mt-3 text-sm text-ink/70" data-fees-own-clients="">
+        <InfoTip label={FEE_FREE_RULE} ariaLabel="About free bookings">
+          {FEE_FREE_DETAIL}
+        </InfoTip>
+      </p>
       <div className="sn-tile mt-6 p-8 text-center sm:mt-8">
         <ReceiptText className="mx-auto h-8 w-8 text-ink/30" strokeWidth={1.5} aria-hidden />
         <p className="mt-3 text-sm font-medium text-ink">Nothing to pay yet.</p>
@@ -132,7 +120,7 @@ export default async function FeeRulingsLabPage({
           <BookingFeeLine
             fee={fee}
             leadStyle={{ color: 'var(--sn-ink-700)' }}
-            freeRule={feeFreeRuleInApp(fee.newClientFreeMonths)}
+            freeRule={FEE_FREE_RULE_IN_APP}
           />{' '}
           A free booking fee ticket pays your next fee by itself.
         </p>

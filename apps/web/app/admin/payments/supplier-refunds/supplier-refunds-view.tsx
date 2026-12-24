@@ -13,6 +13,7 @@ import {
 import { formatPhp } from '@/lib/orders';
 import { REFUND_TWO_ADMIN_THRESHOLD_PHP } from '@/lib/two-admin-promise';
 import { refundDayWords, refundedTotalPhp } from '@/lib/client-refunds';
+import { manilaDayLabel } from '@/lib/admin/manila-stamp';
 
 /** One number, read by the query AND disclosed by the table. */
 export const SUPPLIER_REFUNDS_ROW_LIMIT = 200;
@@ -106,7 +107,7 @@ export function SupplierRefundsView({
                 <TemplateRow
                   key={r.refundId}
                   title={`Order ${r.orderPublicId ?? '—'} · ${formatPhp(r.amountPhp)}`}
-                  line={`${r.refundedAt.slice(0, 10)} · ${r.proofAttached ? 'Proof attached' : 'No proof attached'} · ${r.reason}`}
+                  line={`${manilaDayLabel(r.refundedAt)} · ${r.proofAttached ? 'Proof attached' : 'No proof attached'} · ${r.reason}`}
                   href={r.orderPublicId ? `/admin/payments?filter=all&q=${encodeURIComponent(r.orderPublicId)}` : undefined}
                 />
               ))}
@@ -135,7 +136,7 @@ export function SupplierRefundsView({
                   key={w.approvalId}
                   edge="due"
                   title={`Order ${w.orderPublicId ?? '—'} · ${w.amountPhp === null ? 'amount unread' : formatPhp(w.amountPhp)}`}
-                  line={[w.expiresAt ? `expires ${w.expiresAt.slice(0, 10)}` : null, w.reason].filter(Boolean).join(' · ')}
+                  line={[w.expiresAt ? `expires ${manilaDayLabel(w.expiresAt)}` : null, w.reason].filter(Boolean).join(' · ')}
                   href="/admin/approvals"
                 />
               ))}
@@ -205,7 +206,7 @@ export function SupplierRefundsView({
             hideBelow: 'md',
             cell: (r) => (
               <span className="text-xs text-ink/70">
-                {r.removed_at ? `Removed by the supplier · ${r.removed_at.slice(0, 10)}` : `Recorded ${r.created_at.slice(0, 10)}`}
+                {r.removed_at ? `Removed by the supplier · ${manilaDayLabel(r.removed_at)}` : `Recorded ${manilaDayLabel(r.created_at)}`}
               </span>
             ),
           },

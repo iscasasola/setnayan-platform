@@ -192,7 +192,7 @@ function TriageRow({
           <span
             className="inline-flex h-7 min-w-[1.75rem] shrink-0 items-center justify-center rounded-full px-2 text-sm font-semibold"
             style={{ background: badgeColor(item.dueState), color: 'white' }}
-            aria-label={`${formatCount(item.count)} waiting${item.dueState === 'overdue' ? ', past SLA' : ''}`}
+            aria-label={`${formatCount(item.count)} waiting${item.dueState === 'overdue' ? ', overdue' : ''}`}
           >
             {formatCount(item.count)}
           </span>

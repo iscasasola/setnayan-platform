@@ -24,6 +24,7 @@ import {
 import { resolveFlag, takeOwnership } from '../actions';
 
 import { requireAdmin } from '@/lib/admin/require-admin';
+import { manilaDayLabel } from '@/lib/admin/manila-stamp';
 export const metadata = { title: 'Force majeure flag · Admin' };
 
 type FlagRow = {
@@ -195,7 +196,7 @@ export default async function AdminForceMajeureDetailPage({ params }: Props) {
 
   const isResolved = Boolean(row.resolved_at);
   const countdown = isResolved
-    ? `Resolved ${row.resolved_at?.slice(0, 10) ?? ''}`
+    ? `Resolved ${row.resolved_at ? manilaDayLabel(row.resolved_at) : ''}`
     : formatAutoResolveCountdown(row.auto_resolve_at);
 
   return (
@@ -220,7 +221,7 @@ export default async function AdminForceMajeureDetailPage({ params }: Props) {
           </span>
           <div className="min-w-0 flex-1">
             <p className={`truncate ${RECORD_SUBLINE}`}>
-              {FLAG_TYPE_LABEL[row.flag_type]} · filed {row.created_at.slice(0, 10)}{' '}
+              {FLAG_TYPE_LABEL[row.flag_type]} · filed {manilaDayLabel(row.created_at)}{' '}
               {countdown ? `· ${countdown}` : ''}
             </p>
             <p className="text-[24px] font-extrabold leading-tight text-ink [overflow-wrap:anywhere]">
@@ -327,12 +328,12 @@ export default async function AdminForceMajeureDetailPage({ params }: Props) {
                 <div className="text-ink/75">
                   {vendor.deposit_acknowledged_at ? (
                     <span className="font-medium text-ink">
-                      Acknowledged by supplier ({vendor.deposit_acknowledged_at.slice(0, 10)})
+                      Acknowledged by supplier ({manilaDayLabel(vendor.deposit_acknowledged_at)})
                     </span>
                   ) : (
                     <span className="font-medium text-ink">
                       Recorded · date held, awaiting supplier confirmation (
-                      {vendor.deposit_recorded_at.slice(0, 10)})
+                      {manilaDayLabel(vendor.deposit_recorded_at)})
                     </span>
                   )}
                   {/* THE RECEIPT, SHOWN (owner, live, 2026-09-20). An admin
@@ -400,8 +401,8 @@ export default async function AdminForceMajeureDetailPage({ params }: Props) {
                       <span className={RECORD_SUBLINE}>{co.status}</span>
                     </div>
                     <p className="mt-0.5 text-[12px] text-ink/55">
-                      Raised by {co.raised_by} · {co.created_at.slice(0, 10)}
-                      {co.acknowledged_at ? ` · acknowledged ${co.acknowledged_at.slice(0, 10)}` : ''}
+                      Raised by {co.raised_by} · {manilaDayLabel(co.created_at)}
+                      {co.acknowledged_at ? ` · acknowledged ${manilaDayLabel(co.acknowledged_at)}` : ''}
                     </p>
                     {co.status === 'declined' && co.decline_reason ? (
                       <p className="mt-0.5 text-[12px] text-ink/55">Reason: {co.decline_reason}</p>

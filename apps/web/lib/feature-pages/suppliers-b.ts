@@ -179,14 +179,14 @@ export const SUPPLIERS_B_FEATURES: readonly FeaturePageEntry[] = [
       ],
       tl: [
         'Direkta kang binabayaran ng couples sa GCash o bank mo; hindi kumukuha ang Setnayan ng parte sa deal.',
-        'May booking fee ang bawat booking, maliban kung ikaw ang unang nagdala ng event.',
+        'May booking fee ang bawat booking, maliban kung ikaw ang nagdala ng kliyente.',
         FEE_FREE_RULE_TL,
         'Walang kusang nagre-renew: lumaktaw ng bayad at babalik ka sa Free.',
       ],
     },
     worksWith: [
       { slug: 'supplier-verified', how: { en: 'Verified is the free step that puts you in search.', tl: 'Ang Verified ang libreng hakbang na naglalagay sa iyo sa search.' } },
-      { slug: 'supplier-qr-codes', how: { en: 'Be the first to bring an event with your own codes and that booking is free.', tl: 'Maging unang magdala ng event gamit ang sarili mong code at libre ang booking na iyon.' } },
+      { slug: 'supplier-qr-codes', how: { en: 'Bring a client with your own codes and, once you are verified, that booking is free.', tl: 'Magdala ng kliyente gamit ang sarili mong code at, kapag verified ka na, libre ang booking na iyon.' } },
       { slug: 'supplier-calendar', how: { en: 'Your plan sets bookings a day per service card and the waiting list per date.', tl: 'Itinatakda ng plan mo ang bookings sa isang araw bawat service card at ang waiting list bawat petsa.' } },
     ],
     faq: {
@@ -198,7 +198,7 @@ export const SUPPLIERS_B_FEATURES: readonly FeaturePageEntry[] = [
       ],
       tl: [
         { q: 'Libre ba ang Setnayan para sa suppliers?', a: 'Oo. Libre ang Free, kasama ang Verified, at kasama ang buong dashboard: calendar, inquiries, quotes, bookings, tala ng bayad, contracts at public page mo.' },
-        { q: 'Kumukuha ba ng commission ang Setnayan?', a: `Hindi kumukuha ang Setnayan ng parte sa deal. May booking fee ang bawat booking, maliban kung ikaw ang unang nagdala ng event. ${FEE_FREE_RULE_TL} Nasa For Suppliers page ang kasalukuyang rate.` },
+        { q: 'Kumukuha ba ng commission ang Setnayan?', a: `Hindi kumukuha ang Setnayan ng parte sa deal. May booking fee ang bawat booking, maliban kung ikaw ang nagdala ng kliyente. ${FEE_FREE_RULE_TL} Nasa For Suppliers page ang kasalukuyang rate.` },
         { q: 'Kusa bang nagre-renew ang paid plans?', a: 'Hindi. Prepaid ang Plus, Pro at Ultra, buwan-buwan. Lumaktaw ng susunod na bayad at nasa Free ka na.' },
         { q: 'Ano ang idinadagdag ng paid plans?', a: 'Mas maraming categories at service cards, team seats at branches, at sariling web address. Hindi plan ang abot: sa pagpa-Verified ito nanggagaling, libre.' },
       ],

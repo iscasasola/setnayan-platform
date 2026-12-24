@@ -33,7 +33,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { CreditCard, LogOut } from 'lucide-react';
 import type { BookingFeeSchedule } from '@/lib/booking-fee';
-import { FEE_FIRST_SUPPLIER_LINE } from '@/lib/booking-fee-who-words';
+import { FEE_OWN_CLIENT_LINE } from '@/lib/booking-fee-who-words';
 import { SPECIALIZED_TOOLS } from '@/lib/specialized-tools';
 import { OPEN_SHOP_VERIFIED_HREF, openShopWithPlanHref } from '@/lib/supplier-plan-offer';
 import { doorOpenShopHref, onSiteHref } from '@/lib/doors';
@@ -274,7 +274,7 @@ export function SupplierFrontPage({
             {fee.enabled ? 'Couldn’t read the booking fee just now. It is shown in full before you agree to any booking.' : 'There is no booking fee while it is switched off.'}
           </p>
         )}
-        <p className={s.rule}>{FEE_FIRST_SUPPLIER_LINE}</p>
+        <p className={s.rule}>{FEE_OWN_CLIENT_LINE}</p>
       </Part>
 
       {/* #verified */}

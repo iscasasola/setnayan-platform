@@ -6,7 +6,7 @@ import type { BookingFeeSchedule } from '@/lib/booking-fee';
 import { WaivedFeeRows } from '@/app/_components/booking-fee-notice';
 import { BookingFeeLine } from '@/app/_components/booking-fee-line';
 import { InfoTip } from '@/app/_components/info-tip';
-import { FEE_NEW_CLIENT_DETAIL } from '@/lib/booking-fee-who-words';
+import { FEE_FREE_DETAIL, FEE_FREE_RULE } from '@/lib/booking-fee-who-words';
 import { ShopPill, type ShopPillTone } from '../_components/kit';
 import { PartList, PartNote, PartPage, PartPin, PartRef, PartRow, PartSec, PartText } from '../_components/set-two/parts';
 import { MONEY_NOT_OWED, ReadFailedNote } from '../_components/set-two/read-failed';
@@ -42,7 +42,6 @@ export function BookingFeesBody({
   waived,
   schedule,
   launchLine,
-  newClientLine = null,
   freeRule,
 }: {
   orders: readonly OrderRow[] | null;
@@ -54,8 +53,6 @@ export function BookingFeesBody({
   waived: readonly WaivedFeeCharge[] | null;
   schedule: BookingFeeSchedule | null;
   launchLine: string | null;
-  /** 📅 #8086: the new-client free window, from settings. null = unread or unset → no line. */
-  newClientLine?: string | null;
   /** #8086: the in-app free rule the empty state's fee line carries. */
   freeRule?: string;
 }) {
@@ -69,15 +66,13 @@ export function BookingFeesBody({
         </PartText>
       ) : null}
 
-      {newClientLine ? (
-        <PartText>
-          <span data-fees-new-client-window="">
-            <InfoTip label={newClientLine} ariaLabel="About free bookings for new clients">
-              {FEE_NEW_CLIENT_DETAIL}
-            </InfoTip>
-          </span>
-        </PartText>
-      ) : null}
+      <PartText>
+        <span data-fees-own-clients="">
+          <InfoTip label={FEE_FREE_RULE} ariaLabel="About free bookings">
+            {FEE_FREE_DETAIL}
+          </InfoTip>
+        </span>
+      </PartText>
 
       {due.length > 0 ? (
         <PartNote tone="warn" icon={ReceiptText}>

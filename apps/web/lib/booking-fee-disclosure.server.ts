@@ -78,17 +78,18 @@ export async function resolveBookingFeeStanding(
   if (!args.vendorProfileId) return { kind: 'silent' };
 
   // ⚖ 23 NOV — A WAIVER NEEDS A "FOR YOU" EVENT (specs DECISION_LOG "Free booking fee only on 'For you' events, locked
-  // once a supplier joins"): every free arm below is said only when the event's creator is its celebrant — the same
+  // once a supplier joins"): every free arm below except the import is said only when the event's creator is its celebrant — the same
   // `booking_fee_event_is_for_you` the charge asks. A refused read is `unreadable`, never "free". With no event (the
   // shop-level plan screen) there is no booking to judge, so the shop's general standing is said, as before.
   let forYou = true;
-  // Attribution: 'import' (a client the shop brought) carries no fee on a For-you event. The
+  // Attribution: 'import' (a client the shop brought) carries no fee when a verified shop brought them. The
   // SQL function IS the rule — re-implementing `inquiry_source` matching in TS
   // would be a second source of truth for who counts as Setnayan-sourced.
   if (args.eventId) {
-    const [{ data: attribution, error: aErr }, forYouRead, waived] = await Promise.all([
+    const [{ data: attribution, error: aErr }, forYouRead, importFreeRead, waived] = await Promise.all([
       admin.rpc('booking_fee_attribution_for', { p_vendor_profile_id: args.vendorProfileId, p_event_id: args.eventId }),
       admin.rpc('booking_fee_event_is_for_you', { p_event_id: args.eventId }),
+      admin.rpc('booking_fee_import_is_free', { p_vendor_profile_id: args.vendorProfileId, p_event_id: args.eventId }),
       readWaivedEventIds(admin, [args.eventId]),
     ]);
     // 🎉 An event whose fee an admin waived (owner 13 Dec 2026) says so before anything else is weighed.
@@ -102,10 +103,14 @@ export async function resolveBookingFeeStanding(
       return { kind: 'unreadable' };
     }
     forYou = forYouRead.data === true;
-    if (attribution === 'import' && forYou) {
-      // 📅 The window's length for the notice's words — the same remembered settings read every fee screen makes.
-      const months = (await getBookingFeeSchedule(admin)).newClientFreeMonths;
-      return months ? { kind: 'not_sourced', newClientFreeMonths: months } : { kind: 'not_sourced' };
+    if (attribution === 'import') {
+      // ⚖ 9 + 24 Dec 2026: a client a verified shop brought books free WHOEVER the event is for. The charge asks the
+      // same function (`booking_fee_import_is_free`), so the words and the bill cannot disagree. Refused ≠ free.
+      if (importFreeRead.error || typeof importFreeRead.data !== 'boolean') {
+        if (importFreeRead.error) logQueryError('booking-fee-disclosure: import is free', importFreeRead.error);
+        return { kind: 'unreadable' };
+      }
+      if (importFreeRead.data) return { kind: 'not_sourced' };
     }
   }
 

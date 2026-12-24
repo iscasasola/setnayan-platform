@@ -17,7 +17,9 @@
  * free-fee window, Setnayan's every-Nth booking fee, and a free booking fee
  * ticket (auto-claimed — never redeemed at will).
  *
- * ⚖ 23 NOV — EVERY ONE OF THOSE FREE PATHS NEEDS A "FOR YOU" EVENT (specs DECISION_LOG "Free booking fee only on
+ * ⚖ 9 DEC — A CLIENT A VERIFIED SHOP BRINGS IS FREE, EVERY TIME, whoever the event is for (24 Dec).
+ *
+ * ⚖ 23 NOV — EVERY OTHER FREE PATH NEEDS A "FOR YOU" EVENT (specs DECISION_LOG "Free booking fee only on
  * 'For you' events, locked once a supplier joins"): the account that made the event is its celebrant
  * (`events.for_whom = 'self'`, lib/event-for-whom.ts). An event made for someone else always pays. A ledger place
  * frozen free, or already in the launch offer, before that day is never taken back.
@@ -179,48 +181,11 @@ export function isPlatformFreeNumber(platformFeeNumber: number | null | undefine
   return platformFeeNumber % freeEveryNth === 0;
 }
 
-/**
- * THE NEW-CLIENT FREE WINDOW (owner 2026-11-16, specs DECISION_LOG "IMPORTED CLIENTS: A NEW ACCOUNT IS FREE FOR ONE
- * YEAR WITH THAT SUPPLIER"): an import that CREATED the client's Setnayan account frees every booking that client makes
- * with that shop while the import is less than `months` before the booking. At exactly `months`, and after, the fee
- * applies. Twin of `public.booking_fee_new_client_window_covers` (migration 20271356623783), which
- * `booking_fee_attribution_for` calls with NOW() — so this window is part of the ATTRIBUTION `decideLockFee` receives,
- * not an arm of its own. `months` is `platform_settings.booking_fee_new_client_free_months`, passed in — never typed.
- *
- * Calendar months, in UTC, as Postgres `timestamptz - make_interval(months => n)`: the day clamps to the month's last
- * day (31 Mar − 1 month = 28/29 Feb). Anything missing or nonsense → false (the fee), as the SQL's COALESCE(…, false).
- */
-export function newClientWindowCovers(
-  importAt: string | Date | null | undefined,
-  at: string | Date | null | undefined,
-  months: number | null | undefined,
-): boolean {
-  if (importAt == null || at == null) return false;
-  if (typeof months !== 'number' || !Number.isInteger(months) || months <= 0) return false;
-  const imp = new Date(importAt).getTime();
-  const now = new Date(at);
-  if (!Number.isFinite(imp) || !Number.isFinite(now.getTime())) return false;
-  const total = now.getUTCFullYear() * 12 + now.getUTCMonth() - months;
-  const y = Math.floor(total / 12);
-  const m = total - y * 12;
-  const lastDay = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
-  const start = Date.UTC(
-    y,
-    m,
-    Math.min(now.getUTCDate(), lastDay),
-    now.getUTCHours(),
-    now.getUTCMinutes(),
-    now.getUTCSeconds(),
-    now.getUTCMilliseconds(),
-  );
-  return imp > start;
-}
-
 /** Why a lock decision came out the way it did — one word per arm of `booking_fee_open_lock_charge`. */
 export type LockFeeReason =
   | 'off'          // flag off, or no marketplace shop — no charge row at all
   | 'test_run'     // every couple and the shop's owner are test accounts — no fee at all (owner 30 Nov)
-  | 'not_sourced'  // attribution 'import' — the 16 Nov rule: no fee, ever, on this booking
+  | 'not_sourced'  // attribution 'import' and free: a verified shop brought the client (9 Dec), or a For-you event
   | 'launch_offer' // one of the launch offer's bookings
   | 'frozen_free'  // a ledger place frozen free before 20 Nov — a waiver already granted stays granted
   | 'zero'         // a ₱0 / barter total
@@ -246,7 +211,7 @@ export type LockFeeDecision = {
 };
 
 /**
- * The pure LOCK-fee decision — the mirror of `booking_fee_open_lock_charge` (migration 20271370485360, which adds the
+ * The pure LOCK-fee decision — the mirror of `booking_fee_open_lock_charge` (migration 20271393170031, over 20271370485360, which adds the
  * 30 Nov test-run arm to 20271360986087, which
  * re-created 20271356196197's body with the 23 Nov gate), arm for arm and in the same order. Deterministic, no I/O.
  * Every number arrives as an argument (the schedule and N come from `platform_settings`); nothing here types a rate,
@@ -254,7 +219,8 @@ export type LockFeeDecision = {
  *
  *   1 · flag OFF or no marketplace shop      → no charge
  *   1b · a TEST RUN (30 Nov)                 → waived, no fee recorded (`waived_import`), before every other arm
- *   2 · attribution 'import', FOR YOU        → waived, no fee recorded (the 16 Nov import rule)
+ *   2 · attribution 'import', FREE           → waived, no fee recorded (9 Dec: a verified shop brought the client,
+ *                                              whoever the event is for; or a For-you event)
  *   3 · launch offer: a place already held,
  *       or a new one on a FOR YOU event      → waived, fee recorded
  *   4 · a place frozen free (pre-20 Nov)     → waived, fee recorded (never taken back)
@@ -266,8 +232,9 @@ export type LockFeeDecision = {
  *         else                               → billed, with an order
  *
  * ⚖ 23 NOV: `forYou` false (someone else, a business, a memorial, or never recorded) skips every waiver except the
- * two that were already granted (a frozen free place, a launch place already held). An import on such an event is
- * billed like any other booking — its attribution stays 'import'; only the waiver is withheld.
+ * two that were already granted (a frozen free place, a launch place already held).
+ * ⚖ 9 + 24 DEC: and except a client a VERIFIED SHOP brought (`broughtByVerifiedShop`), free on every event. An import
+ * nobody's shop brought (the couple's own invite created the shop) still needs a For-you event.
  *
  * The fee is the verified taper or, for an unverified shop, the flat rate — both locked (`bookingFeePhpFor`).
  */
@@ -279,6 +246,8 @@ export function decideLockFee(args: {
   attribution: 'sourced' | 'import';
   /** `booking_fee_event_is_for_you(event)` — the event's creator is its celebrant (`events.for_whom = 'self'`). */
   forYou: boolean;
+  /** The 9 Dec half of `booking_fee_import_is_free`: a verified shop brought this client. Absent ⇒ not known ⇒ false. */
+  broughtByVerifiedShop?: boolean;
   /** `booking_fee_is_test_run(event, shop)` — lib/booking-fee-test-run.ts `isTestRunBooking`. Absent ⇒ not a test run. */
   testRun?: boolean;
   /** `booking_fee_shop_verified_since(shop) IS NOT NULL` — picks the taper over the flat rate. */
@@ -312,7 +281,7 @@ export function decideLockFee(args: {
   // ⟵ 30 NOV (owner: "yes waive all fees on test run"): above every other arm, like the RPC.
   if (args.testRun === true) return none('test_run');
   const forYou = args.forYou === true;
-  if (args.attribution === 'import' && forYou) return none('not_sourced');
+  if (args.attribution === 'import' && (forYou || args.broughtByVerifiedShop === true)) return none('not_sourced');
   const fee = bookingFeePhpFor(Number(args.agreedTotalPhp ?? 0), args.schedule, { verified: args.shopVerified });
   if (args.launchOfferHeld === true || (args.launchOffer && forYou)) return none('launch_offer', fee);
   if (args.frozenFree) return none('frozen_free', fee);

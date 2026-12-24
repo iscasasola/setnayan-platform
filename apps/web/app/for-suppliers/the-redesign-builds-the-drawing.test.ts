@@ -25,7 +25,7 @@ import { BUILT_IN_WIDGETS, PAID_STORE_TOOLS, toolkitItems } from '@/lib/supplier
 import { SPECIALIZED_TOOLS_PUBLIC_TIERS } from '@/lib/specialized-tools-access';
 import { CARD_ORDER } from '@/app/vendor-dashboard/performance/_components/analytics-cards';
 import { bundleFreePacks, type ShopGiftPack } from '@/lib/shop-gifts';
-import { FEE_FIRST_SUPPLIER_LINE } from '@/lib/booking-fee-who-words';
+import { FEE_OWN_CLIENT_LINE } from '@/lib/booking-fee-who-words';
 import {
   BADGE_ROW,
   FEE_STEP_BOOKINGS,
@@ -65,8 +65,8 @@ test('the parts are the drawing’s, in its order', () => {
   for (let i = 1; i < at.length; i++) assert.ok(at[i]! > at[i - 1]!, `${order[i]} is out of the drawing’s order`);
   assert.equal(FRONT_MEDIA.beats.length, 3, 'the drawing has three beats');
   assert.match(PAGE, /<OpenShopFollow href=\{door\.href\} label=\{door\.cta\} watch=\{\[HERO_CTA_ID, CLOSE_CTA_ID\]\} \/>/);
-  assert.match(PAGE, /\{FEE_FIRST_SUPPLIER_LINE\}/);
-  assert.equal(FEE_FIRST_SUPPLIER_LINE, 'Free only for the supplier who brings the couple in first.');
+  assert.match(PAGE, /\{FEE_OWN_CLIENT_LINE\}/);
+  assert.equal(FEE_OWN_CLIENT_LINE, 'Free for the clients you bring. Verified shops only.');
 });
 
 test('the fee steps are bookingFeePhp on the schedule handed in — ₱0, then the usual fee, then a big booking’s', () => {

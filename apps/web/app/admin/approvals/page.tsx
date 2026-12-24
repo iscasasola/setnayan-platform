@@ -23,6 +23,7 @@ import { ConsoleTable } from '@/app/admin/_components/console-table';
 
 import { requireAdmin } from '@/lib/admin/require-admin';
 import { PageMasthead } from '@/app/_components/page-masthead';
+import { AreaFence } from '@/app/admin/_components/area-fence';
 export const metadata = { title: 'Approvals · Admin' };
 
 /** One number: the query reads it and ConsoleTable discloses it. It was 10, silently. */
@@ -216,53 +217,55 @@ export default async function AdminApprovalsPage() {
             request, until he types {SELF_APPROVAL_WORD} and 24 hours pass.
           </InfoTip>
         </div>
-        <form action={requestPrivilegedGrant} className="grid gap-4 sm:grid-cols-2">
-          <label className="flex flex-col gap-1 text-sm">
-            <span className="font-semibold text-ink">Action</span>
-            <select
-              name="action_type"
-              required
-              defaultValue="grant_internal_account"
-              className="rounded-md border border-ink/15 bg-white px-3 py-2 text-sm"
-            >
-              {APPROVAL_ACTIONS.map((a) => (
-                <option key={a.type} value={a.type}>
-                  {a.label} ({a.badge})
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1 text-sm">
-            <span className="font-semibold text-ink">Target account email</span>
-            <input
-              autoComplete="off"
-              type="email"
-              name="target_email"
-              required
-              placeholder="person@example.com"
-              className="rounded-md border border-ink/15 bg-white px-3 py-2 text-sm"
-            />
-          </label>
-          <label className="flex flex-col gap-1 text-sm sm:col-span-2">
-            <span className="font-semibold text-ink">Rationale</span>
-            <textarea
-              name="rationale"
-              required
-              minLength={3}
-              rows={2}
-              placeholder="Why this grant is needed (recorded in the audit log)…"
-              className="rounded-md border border-ink/15 bg-white px-3 py-2 text-sm"
-            />
-          </label>
-          <div className="sm:col-span-2">
-            <SubmitButton
-              pendingLabel="Submitting…"
-              className="min-h-11 rounded-md bg-ink px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-ink/90"
-            >
-              Submit for two-admin approval
-            </SubmitButton>
-          </div>
-        </form>
+        <AreaFence area="team" level="basic">
+          <form action={requestPrivilegedGrant} className="grid gap-4 sm:grid-cols-2">
+            <label className="flex flex-col gap-1 text-sm">
+              <span className="font-semibold text-ink">Action</span>
+              <select
+                name="action_type"
+                required
+                defaultValue="grant_internal_account"
+                className="rounded-md border border-ink/15 bg-white px-3 py-2 text-sm"
+              >
+                {APPROVAL_ACTIONS.map((a) => (
+                  <option key={a.type} value={a.type}>
+                    {a.label} ({a.badge})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1 text-sm">
+              <span className="font-semibold text-ink">Target account email</span>
+              <input
+                autoComplete="off"
+                type="email"
+                name="target_email"
+                required
+                placeholder="person@example.com"
+                className="rounded-md border border-ink/15 bg-white px-3 py-2 text-sm"
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-sm sm:col-span-2">
+              <span className="font-semibold text-ink">Rationale</span>
+              <textarea
+                name="rationale"
+                required
+                minLength={3}
+                rows={2}
+                placeholder="Why this grant is needed (recorded in the audit log)…"
+                className="rounded-md border border-ink/15 bg-white px-3 py-2 text-sm"
+              />
+            </label>
+            <div className="sm:col-span-2">
+              <SubmitButton
+                pendingLabel="Submitting…"
+                className="min-h-11 rounded-md bg-ink px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-ink/90"
+              >
+                Submit for two-admin approval
+              </SubmitButton>
+            </div>
+          </form>
+        </AreaFence>
         <ul className="mt-4 space-y-1 text-xs text-ink/55">
           {APPROVAL_ACTIONS.map((a) => (
             <li key={a.type}>

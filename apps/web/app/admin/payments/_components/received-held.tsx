@@ -19,6 +19,7 @@ import { shortReference } from '@/lib/admin/received-match';
 import { approvePayment } from '../actions';
 import type { HeldRow } from '../received-auto';
 import { HeldToast } from './received-held-toast';
+import { AreaFence } from '@/app/admin/_components/area-fence';
 
 export function ReceivedHeldList({ held, query, next, now = new Date() }: { held: HeldRow[] | null; query: string; next?: string; now?: Date }) {
   if (held === null) {
@@ -59,15 +60,17 @@ export function ReceivedHeldList({ held, query, next, now = new Date() }: { held
                 </p>
               </div>
               {open ? (
-                <form action={approvePayment}>
-                  <input type="hidden" name="intent" value="received-undo" />
-                  <input type="hidden" name="received_id" value={h.received_id} />
-                  <input type="hidden" name="q" value={query} />
-                  {next ? <input type="hidden" name="next" value={next} /> : null}
-                  <SubmitButton className="ab min-h-11" pendingLabel="Undoing…">
-                    Undo
-                  </SubmitButton>
-                </form>
+                <AreaFence area="payments" level="basic" note="side">
+                  <form action={approvePayment}>
+                    <input type="hidden" name="intent" value="received-undo" />
+                    <input type="hidden" name="received_id" value={h.received_id} />
+                    <input type="hidden" name="q" value={query} />
+                    {next ? <input type="hidden" name="next" value={next} /> : null}
+                    <SubmitButton className="ab min-h-11" pendingLabel="Undoing…">
+                      Undo
+                    </SubmitButton>
+                  </form>
+                </AreaFence>
               ) : null}
             </li>
           );

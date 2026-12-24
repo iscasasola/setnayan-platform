@@ -10,6 +10,7 @@ import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/p
 import type { Choice } from './pickers';
 import { mapWrite } from '../four-level-actions';
 import { InPlaceFields, InPlaceSwitch, SaidLine, useInPlace, type WriteResult } from './drawer-kit';
+import { AreaFence } from '@/app/admin/_components/area-fence';
 
 export function RenamePart({ slotKey, label }: { slotKey: string; label: string }) {
   return <InPlaceFields kind="rename-part" hidden={{ slot_key: slotKey }} fields={[{ name: 'label', label: 'Name', value: label, what: 'Name', maxLength: 60 }]} />;
@@ -38,5 +39,7 @@ export function MovePartHomePick({ slotKey, home, choices }: { slotKey: string; 
 }
 
 export function PartHiddenSwitch({ slotKey, hidden }: { slotKey: string; hidden: boolean }) {
-  return <InPlaceSwitch label="Hidden from couples" on={hidden} door={{ op: 'hidePart', slotKey }} help="Hiding keeps every saved photo." />;
+  return <AreaFence area="catalogue" level="escalated">
+    <InPlaceSwitch label="Hidden from couples" on={hidden} door={{ op: 'hidePart', slotKey }} help="Hiding keeps every saved photo." />
+  </AreaFence>;
 }

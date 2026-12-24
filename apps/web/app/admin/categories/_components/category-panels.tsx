@@ -55,6 +55,7 @@ import { QuickFormsPane } from './quick-forms-pane';
 import { CategoryAvailabilityPick, ServiceAvailabilityPick } from './availability-picks';
 import { AVAILABILITY_CHOICES } from './availability-choices';
 import { AVAILABILITY_STYLES, availabilityName, mostCommonAvailability } from '@/lib/availability-styles';
+import { AreaFence } from '@/app/admin/_components/area-fence';
 
 type PlanGroupRef = { id: string; label: string; catalogTile?: string | null; catalogFolder?: string | null };
 
@@ -540,13 +541,15 @@ export function CategoryPanel({
 
       <PanelFold id="danger" title="Delete category…" summary={`Holds ${plural(category.serviceCount, 'service')} · ${plural(category.refinementCount, 'card')}`} danger last>
         <Says>Everything it holds moves to the category you pick — nothing is stranded. Keys and links stay the same.</Says>
-        <DeleteCategory
-          label={category.label}
-          holds={holds}
-          destinations={destinations}
-          remove={deleteTileWithDestination.bind(null, category.id)}
-          goToAfter={categoriesHref({ ...state, open: `g:${category.groupId}` })}
-        />
+        <AreaFence area="catalogue" level="escalated">
+          <DeleteCategory
+            label={category.label}
+            holds={holds}
+            destinations={destinations}
+            remove={deleteTileWithDestination.bind(null, category.id)}
+            goToAfter={categoriesHref({ ...state, open: `g:${category.groupId}` })}
+          />
+        </AreaFence>
       </PanelFold>
     </article>
   );
@@ -781,7 +784,9 @@ export function ServicePanel({
         <Says>
           Every supplier under {service.en} moves to the service you pick. The old name keeps working on links already out there. <b>This cannot be undone.</b>
         </Says>
-        <CombineService name={service.en} targets={siblings} combine={mergeCanonicalService.bind(null, service.canonical)} />
+        <AreaFence area="catalogue" level="escalated">
+          <CombineService name={service.en} targets={siblings} combine={mergeCanonicalService.bind(null, service.canonical)} />
+        </AreaFence>
       </PanelFold>
     </article>
   );

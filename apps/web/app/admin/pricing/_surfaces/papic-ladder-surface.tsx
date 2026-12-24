@@ -1,3 +1,4 @@
+import { AreaNote } from '@/app/admin/_components/area-fence';
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { InfoTip } from '@/app/_components/info-tip';
 import { TemplateFail } from '@/app/_components/template-rows';
@@ -199,6 +200,8 @@ export async function PapicLadderSurface(_props: Props) {
   return (
     <div>
       <PageMasthead title="Papic credit prices" />
+      {/* Every price on this tab is Prices & promos · Escalated: the reason once, here. */}
+      <AreaNote area="prices_promos" level="escalated" />
 
       {unreadable && (
         <TemplateFail data="papic-ladder">

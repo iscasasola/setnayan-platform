@@ -8,6 +8,7 @@ import { ActionButton } from '@/components/action-button';
 import { InfoTip } from '@/app/_components/info-tip';
 import { TEMPLATE_SUBLINE, TemplateSection } from '@/app/_components/template-rows';
 import { RefreshCw, Save } from 'lucide-react';
+import { AreaFence } from '@/app/admin/_components/area-fence';
 
 export type PapicTypeSizingRow = {
   eventType: string;
@@ -94,9 +95,11 @@ export function PapicTypeSizingEditor({
               recomputes on its own.
             </InfoTip>
           </div>
-          <form action={recompute}>
-            <ActionButton tone="neutral" type="submit" disabled={recomputing} className="shrink-0" icon={<RefreshCw aria-hidden strokeWidth={1.9} />} label={recomputing ? 'Recomputing…' : 'Recompute from finished events'} />
-          </form>
+          <AreaFence area="prices_promos" level="escalated" note="none">
+            <form action={recompute}>
+              <ActionButton tone="neutral" type="submit" disabled={recomputing} className="shrink-0" icon={<RefreshCw aria-hidden strokeWidth={1.9} />} label={recomputing ? 'Recomputing…' : 'Recompute from finished events'} />
+            </form>
+          </AreaFence>
         </div>
         {recomputeState.message ? (
           <p
@@ -127,54 +130,56 @@ function TypeRow({
   const learned = row.inForceSource === 'learned';
 
   return (
-    <form action={save} className="space-y-2 p-4 sm:p-5">
-      <input type="hidden" name="config_key" value={row.eventType} />
+    <AreaFence area="prices_promos" level="escalated" note="none">
+      <form action={save} className="space-y-2 p-4 sm:p-5">
+        <input type="hidden" name="config_key" value={row.eventType} />
 
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <p className="text-[15px] font-semibold text-ink">{row.label}</p>
-        <p className={TEMPLATE_SUBLINE}>
-          {/* THE ANSWER TO "what is a couple actually told", first. */}
-          {row.inForce} a head ·{' '}
-          <span className={learned ? 'text-mulberry-600' : 'text-ink/55'}>
-            {learned ? 'learned' : 'yours'}
-          </span>
-        </p>
-      </div>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <p className="text-[15px] font-semibold text-ink">{row.label}</p>
+          <p className={TEMPLATE_SUBLINE}>
+            {/* THE ANSWER TO "what is a couple actually told", first. */}
+            {row.inForce} a head ·{' '}
+            <span className={learned ? 'text-mulberry-600' : 'text-ink/55'}>
+              {learned ? 'learned' : 'yours'}
+            </span>
+          </p>
+        </div>
 
-      <div className="flex flex-wrap items-end gap-3">
-        <Field
-          name="points_per_guest"
-          label="Per head"
-          defaultValue={row.initialPerGuest}
-          hint={learned ? 'your figure — still the fallback' : 'in force'}
-        />
-        <Field name="floor_points" label="At least" defaultValue={row.floorPoints} />
-        <Field name="ceiling_points" label="At most" defaultValue={row.ceilingPoints} />
-        <ActionButton tone="neutral" type="submit" disabled={saving} icon={<Save aria-hidden strokeWidth={1.9} />} label={saving ? 'Saving…' : 'Save'} />
-      </div>
+        <div className="flex flex-wrap items-end gap-3">
+          <Field
+            name="points_per_guest"
+            label="Per head"
+            defaultValue={row.initialPerGuest}
+            hint={learned ? 'your figure — still the fallback' : 'in force'}
+          />
+          <Field name="floor_points" label="At least" defaultValue={row.floorPoints} />
+          <Field name="ceiling_points" label="At most" defaultValue={row.ceilingPoints} />
+          <ActionButton tone="neutral" type="submit" disabled={saving} icon={<Save aria-hidden strokeWidth={1.9} />} label={saving ? 'Saving…' : 'Save'} />
+        </div>
 
-      <div className={TEMPLATE_SUBLINE}>
-        {learned ? (
-          <>
-            Quoting <span className="font-medium text-ink/75">{row.learnedPerGuest}</span> a head,
-            learned from {row.sampleSize} finished event
-            {row.sampleSize === 1 ? '' : 's'}
-            {row.censoredCount > 0
-              ? ` (${formatCount(row.censoredCount)} more ran out of credits and only raised it)`
-              : ''}
-            . Your own figure of {row.initialPerGuest} stays as the fallback.
-          </>
-        ) : (
-          <>{row.candidateReason}</>
-        )}
-      </div>
+        <div className={TEMPLATE_SUBLINE}>
+          {learned ? (
+            <>
+              Quoting <span className="font-medium text-ink/75">{row.learnedPerGuest}</span> a head,
+              learned from {row.sampleSize} finished event
+              {row.sampleSize === 1 ? '' : 's'}
+              {row.censoredCount > 0
+                ? ` (${formatCount(row.censoredCount)} more ran out of credits and only raised it)`
+                : ''}
+              . Your own figure of {row.initialPerGuest} stays as the fallback.
+            </>
+          ) : (
+            <>{row.candidateReason}</>
+          )}
+        </div>
 
-      {state.message ? (
-        <p className={`text-[13px] ${state.ok ? 'text-ink/70' : 'text-danger-900'}`}>
-          {state.message}
-        </p>
-      ) : null}
-    </form>
+        {state.message ? (
+          <p className={`text-[13px] ${state.ok ? 'text-ink/70' : 'text-danger-900'}`}>
+            {state.message}
+          </p>
+        ) : null}
+      </form>
+    </AreaFence>
   );
 }
 

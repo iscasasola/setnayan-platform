@@ -22,6 +22,7 @@ import { requireAdmin } from '@/lib/admin/require-admin';
 import { vendorProfileKey } from '@/lib/vendor-profile-key';
 import { PLAN_PERIOD, oneCalendarMonthOnMs } from '@/lib/vendor-plan-change-words';
 import { logQueryError } from '@/lib/supabase/error-detect';
+import { AreaFence } from '@/app/admin/_components/area-fence';
 export const metadata = {
   title: 'Supplier plan · Admin',
   robots: { index: false, follow: false },
@@ -196,69 +197,71 @@ export default async function AdminVendorPlanPage({
           . Set Pro/Ultra after confirming an off-platform subscription payment
           (self-serve checkout is a later phase).
         </p>
-        <form action={setVendorTier} className="space-y-3">
-          <input type="hidden" name="vendor_id" value={vendor.vendor_profile_id} />
-          <div className="flex flex-wrap items-end gap-3">
-            <div>
-              <label htmlFor="tier_state" className="block text-xs font-medium text-ink/70 mb-1">
-                Tier
-              </label>
-              <select
-                id="tier_state"
-                name="tier_state"
-                defaultValue={currentTier}
-                className="rounded-md border border-ink/15 bg-paper px-3 py-2 text-sm"
-              >
-                {VENDOR_TIER_SETTABLE.map((t) => (
-                  <option key={t} value={t}>
-                    {TIER_LABEL[t]}
-                  </option>
-                ))}
-              </select>
+        <AreaFence area="plans" level="escalated">
+          <form action={setVendorTier} className="space-y-3">
+            <input type="hidden" name="vendor_id" value={vendor.vendor_profile_id} />
+            <div className="flex flex-wrap items-end gap-3">
+              <div>
+                <label htmlFor="tier_state" className="block text-xs font-medium text-ink/70 mb-1">
+                  Tier
+                </label>
+                <select
+                  id="tier_state"
+                  name="tier_state"
+                  defaultValue={currentTier}
+                  className="rounded-md border border-ink/15 bg-paper px-3 py-2 text-sm"
+                >
+                  {VENDOR_TIER_SETTABLE.map((t) => (
+                    <option key={t} value={t}>
+                      {TIER_LABEL[t]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="tier_expires_at" className="block text-xs font-medium text-ink/70 mb-1">
+                  Subscription ends <span className="text-ink/50">(optional)</span>
+                </label>
+                <input
+                  type="date"
+                  id="tier_expires_at"
+                  name="tier_expires_at"
+                  defaultValue={
+                    currentTierExpiresAt
+                      ? currentTierExpiresAt.slice(0, 10)
+                      : ''
+                  }
+                  className="rounded-md border border-ink/15 bg-paper px-3 py-2 text-sm"
+                />
+              </div>
             </div>
-            <div>
-              <label htmlFor="tier_expires_at" className="block text-xs font-medium text-ink/70 mb-1">
-                Subscription ends <span className="text-ink/50">(optional)</span>
+            <div className="mt-3">
+              <label htmlFor="reason" className="block text-xs font-medium text-ink/70 mb-1">
+                Reason <span className="text-ink/50">(logged, min. 10 characters)</span>
               </label>
               <input
-                type="date"
-                id="tier_expires_at"
-                name="tier_expires_at"
-                defaultValue={
-                  currentTierExpiresAt
-                    ? currentTierExpiresAt.slice(0, 10)
-                    : ''
-                }
-                className="rounded-md border border-ink/15 bg-paper px-3 py-2 text-sm"
+                type="text"
+                id="reason"
+                name="reason"
+                className="w-full max-w-md rounded-md border border-ink/15 bg-paper px-3 py-2 text-sm"
               />
             </div>
-          </div>
-          <div className="mt-3">
-            <label htmlFor="reason" className="block text-xs font-medium text-ink/70 mb-1">
-              Reason <span className="text-ink/50">(logged, min. 10 characters)</span>
-            </label>
-            <input
-              type="text"
-              id="reason"
-              name="reason"
-              className="w-full max-w-md rounded-md border border-ink/15 bg-paper px-3 py-2 text-sm"
-            />
-          </div>
-          <div className="mt-3">
-            <SubmitButton className="button-secondary h-10 px-4 text-sm" pendingLabel="Saving…">
-              Set tier
-            </SubmitButton>
-          </div>
-          <p className="text-xs text-ink/50">
-            Leave end date blank for open-ended comp access (you&rsquo;ll need to revert manually).
-            Plans are {PLAN_PERIOD.billed} — 1 {PLAN_PERIOD.unit} from today ={' '}
-            {new Date(oneCalendarMonthOnMs(Date.now())).toLocaleDateString('en-PH', { timeZone: 'Asia/Manila',
-              month: 'short',
-              day: 'numeric',
-              year: 'numeric',
-            })}.
-          </p>
-        </form>
+            <div className="mt-3">
+              <SubmitButton className="button-secondary h-10 px-4 text-sm" pendingLabel="Saving…">
+                Set tier
+              </SubmitButton>
+            </div>
+            <p className="text-xs text-ink/50">
+              Leave end date blank for open-ended comp access (you&rsquo;ll need to revert manually).
+              Plans are {PLAN_PERIOD.billed} — 1 {PLAN_PERIOD.unit} from today ={' '}
+              {new Date(oneCalendarMonthOnMs(Date.now())).toLocaleDateString('en-PH', { timeZone: 'Asia/Manila',
+                month: 'short',
+                day: 'numeric',
+                year: 'numeric',
+              })}.
+            </p>
+          </form>
+        </AreaFence>
       </section>
 
       {/* Founding supplier — the handle for `vendor_profiles.is_founder`. The
@@ -290,16 +293,18 @@ export default async function AdminVendorPlanPage({
               unlimited services within each one, whatever their plan allows.
               Everything else — billing, verification, visibility — is unchanged.
             </p>
-            <form action={setVendorFoundingSupplier}>
-              <input type="hidden" name="vendor_id" value={vendor.vendor_profile_id} />
-              <input type="hidden" name="is_founder" value={isFounder ? 'off' : 'on'} />
-              <SubmitButton
-                className="button-secondary h-10 px-4 text-sm"
-                pendingLabel="Saving…"
-              >
-                {isFounder ? 'Remove founding supplier' : 'Mark as founding supplier'}
-              </SubmitButton>
-            </form>
+            <AreaFence area="gifts_comps" level="escalated">
+              <form action={setVendorFoundingSupplier}>
+                <input type="hidden" name="vendor_id" value={vendor.vendor_profile_id} />
+                <input type="hidden" name="is_founder" value={isFounder ? 'off' : 'on'} />
+                <SubmitButton
+                  className="button-secondary h-10 px-4 text-sm"
+                  pendingLabel="Saving…"
+                >
+                  {isFounder ? 'Remove founding supplier' : 'Mark as founding supplier'}
+                </SubmitButton>
+              </form>
+            </AreaFence>
           </>
         )}
       </section>
@@ -337,24 +342,26 @@ export default async function AdminVendorPlanPage({
           . Grants one {VENDOR_PHOTO_CHALLENGE_PERIOD_DAYS}-day cycle, stacking onto any
           time already live.
         </p>
-        <form action={issueVendorSkuComp} className="space-y-3">
-          <input type="hidden" name="vendor_id" value={vendor.vendor_profile_id} />
-          <input type="hidden" name="sku" value={VENDOR_PHOTO_CHALLENGE_SKU_CODE} />
-          <div>
-            <label htmlFor="sku_reason" className="block text-xs font-medium text-ink/70 mb-1">
-              Reason <span className="text-ink/50">(logged, min. 10 characters)</span>
-            </label>
-            <input
-              type="text"
-              id="sku_reason"
-              name="reason"
-              className="w-full max-w-md rounded-md border border-ink/15 bg-paper px-3 py-2 text-sm"
-            />
-          </div>
-          <SubmitButton className="button-secondary h-10 px-4 text-sm" pendingLabel="Saving…">
-            Comp {VENDOR_PHOTO_CHALLENGE_PERIOD_DAYS} days
-          </SubmitButton>
-        </form>
+        <AreaFence area="gifts_comps" level="escalated">
+          <form action={issueVendorSkuComp} className="space-y-3">
+            <input type="hidden" name="vendor_id" value={vendor.vendor_profile_id} />
+            <input type="hidden" name="sku" value={VENDOR_PHOTO_CHALLENGE_SKU_CODE} />
+            <div>
+              <label htmlFor="sku_reason" className="block text-xs font-medium text-ink/70 mb-1">
+                Reason <span className="text-ink/50">(logged, min. 10 characters)</span>
+              </label>
+              <input
+                type="text"
+                id="sku_reason"
+                name="reason"
+                className="w-full max-w-md rounded-md border border-ink/15 bg-paper px-3 py-2 text-sm"
+              />
+            </div>
+            <SubmitButton className="button-secondary h-10 px-4 text-sm" pendingLabel="Saving…">
+              Comp {VENDOR_PHOTO_CHALLENGE_PERIOD_DAYS} days
+            </SubmitButton>
+          </form>
+        </AreaFence>
       </section>
 
       {!isClaimed && (

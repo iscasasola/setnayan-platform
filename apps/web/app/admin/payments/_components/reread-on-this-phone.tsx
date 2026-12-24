@@ -13,6 +13,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { rereadPaymentReceipt } from '../actions';
 import { RECEIPT_FIELDS } from '@/lib/receipt-fields';
+import { AreaFence } from '@/app/admin/_components/area-fence';
 
 type Read = { status: 'ok' | 'failed'; text: string };
 
@@ -55,24 +56,26 @@ export function RereadOnThisPhone({
   }
 
   return (
-    <form ref={form} action={rereadPaymentReceipt} className="inline-flex flex-col items-end gap-1">
-      <input type="hidden" name="payment_id" value={paymentId} />
-      {read ? <input type="hidden" name={RECEIPT_FIELDS.status} value={read.status} /> : null}
-      {read?.status === 'ok' ? <input type="hidden" name={RECEIPT_FIELDS.text} value={read.text} /> : null}
-      <button
-        type="button"
-        className="ab ab-neutral"
-        disabled={busy || !imageUrl}
-        aria-busy={busy}
-        onClick={() => void readHere()}
-      >
-        {busy ? 'Reading…' : label}
-      </button>
-      {error ? (
-        <span role="alert" className="text-[13px]" style={{ color: 'rgb(var(--color-warn))' }}>
-          {error}
-        </span>
-      ) : null}
-    </form>
+    <AreaFence area="payments" level="basic" note="side">
+      <form ref={form} action={rereadPaymentReceipt} className="inline-flex flex-col items-end gap-1">
+        <input type="hidden" name="payment_id" value={paymentId} />
+        {read ? <input type="hidden" name={RECEIPT_FIELDS.status} value={read.status} /> : null}
+        {read?.status === 'ok' ? <input type="hidden" name={RECEIPT_FIELDS.text} value={read.text} /> : null}
+        <button
+          type="button"
+          className="ab ab-neutral"
+          disabled={busy || !imageUrl}
+          aria-busy={busy}
+          onClick={() => void readHere()}
+        >
+          {busy ? 'Reading…' : label}
+        </button>
+        {error ? (
+          <span role="alert" className="text-[13px]" style={{ color: 'rgb(var(--color-warn))' }}>
+            {error}
+          </span>
+        ) : null}
+      </form>
+    </AreaFence>
   );
 }

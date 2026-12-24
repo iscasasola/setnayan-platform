@@ -1,5 +1,6 @@
 import { isOrMinutes, isTimeShape, type TimeShape } from './time-shape';
 import { TIME_TBA, isTimeTba } from './time-tba';
+import { PLACE_AFTER_REPLY } from './venue-disclosure';
 
 /**
  * 📖 CHAPTERS, MOMENTS AND THEIR PARALLEL TASKS — the pure half (owner 2026-11-01, DECISION_LOG "SCHEDULE AND
@@ -74,6 +75,8 @@ export type Chapter = {
   location: string | null;
   /** Exact spot inside it (bridal suite, ballroom). */
   spot: string | null;
+  /** 🔒 It has a place this guest reads only after they reply (`withheldPlaces`, lib/venue-disclosure.ts). */
+  place_withheld?: boolean;
   notes: string | null;
   ingress_minutes_before: number | null;
   egress_minutes_after: number | null;
@@ -122,6 +125,7 @@ export function chaptersFromBlocks(rows: readonly BlockRow[]): Chapter[] {
       end_at: isoOf(r.end_at),
       location: blankToNull(r.location),
       spot: blankToNull(r.spot),
+      ...(r.place_withheld === true ? { place_withheld: true } : {}),
       notes: blankToNull(r.notes),
       ingress_minutes_before: typeof r.ingress_minutes_before === 'number' ? r.ingress_minutes_before : null,
       egress_minutes_after: typeof r.egress_minutes_after === 'number' ? r.egress_minutes_after : null,
@@ -277,7 +281,8 @@ export function clockWords(iso: string | null | undefined): string {
 }
 
 /** Where a chapter is: "Seda, bridal suite" · "San Vicente Parish" · "Venue TBA". */
-export function chapterWhere(c: Pick<Chapter, 'location' | 'spot'>): string {
+export function chapterWhere(c: Pick<Chapter, 'location' | 'spot' | 'place_withheld'>): string {
+  if (c.place_withheld) return PLACE_AFTER_REPLY;
   return c.location ? (c.spot ? `${c.location}, ${c.spot}` : c.location) : VENUE_TBA;
 }
 

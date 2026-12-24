@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { chaptersFromBlocks, TASK_COLUMNS, type TaskRow } from '@/lib/schedule-chapters';
 import { yourSchedule, type YourMoment, type YourSchedule } from '@/lib/guest-your-schedule';
+import { placesForViewer, type VenueViewer } from '@/lib/venue-disclosure';
 import { proPlanActiveFor } from './hub-look';
 
 /**
@@ -58,7 +59,7 @@ type BlockRow = {
 
 export async function readYourSchedule(
   admin: SupabaseClient,
-  input: { eventId: string; guestId: string; roles: readonly string[]; guestsArriveBy: string | null },
+  input: { eventId: string; guestId: string; roles: readonly string[]; guestsArriveBy: string | null; viewer: VenueViewer },
 ): Promise<YourScheduleRead> {
   const { eventId, guestId } = input;
   const [blocksRes, eventRes, tasksRes, groupsRes, notInvitedRes, pro] = await Promise.all([
@@ -88,7 +89,8 @@ export async function readYourSchedule(
     logQueryError('readYourSchedule', failed, { event_id: eventId }, 'graceful_degrade');
     return { kind: 'unread' };
   }
-  const rows = (blocksRes.data ?? []) as unknown as BlockRow[];
+  // 🔒 Where each part is opens with the venue's address, by the one rule (owner 25 Dec 2026 · lib/venue-disclosure.ts).
+  const rows = placesForViewer((blocksRes.data ?? []) as unknown as BlockRow[], input.viewer);
   const chapters = chaptersFromBlocks(rows);
   if (chapters.length === 0) return { kind: 'ok', schedule: { kind: 'none' } };
   const moments: YourMoment[] = rows.flatMap((r) =>
@@ -102,6 +104,7 @@ export async function readYourSchedule(
             end_at: r.end_at,
             location: r.location,
             spot: r.spot,
+            place_withheld: r.place_withheld,
             is_public: r.is_public === true,
             audience: r.audience ?? null,
             staged: r.visibility === 'coordinator_only',
@@ -124,7 +127,7 @@ export async function readYourSchedule(
     schedule: yourSchedule({
       chapters,
       moments,
-      tasks: (tasksRes.data ?? []) as unknown as TaskRow[],
+      tasks: placesForViewer((tasksRes.data ?? []) as unknown as TaskRow[], input.viewer),
       viewer: {
         guestId,
         roles: input.roles,

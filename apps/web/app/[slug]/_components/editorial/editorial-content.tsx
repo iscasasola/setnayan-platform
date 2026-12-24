@@ -134,7 +134,13 @@ export async function EditorialContent({
   hostPreview = false,
   sharedStyles = null,
   storyReading = false,
+  placesOpen = true,
 }: {
+  /**
+   * 🔒 May this reader see where each part was? The page's own venue answer (`venueIsOpen`, lib/venue-disclosure.ts) —
+   * false only for someone who has not replied, on a story opened before its day.
+   */
+  placesOpen?: boolean;
   /**
    * 📖 STORY READING (owner 2026-11-13, DECISION_LOG "POST EVENT = A STORY (ONE SCENE PER SCREEN) — SIX CALLS
    * SETTLED" (1)) — the Event Hub's Post Event reads one scene per screen, with progress bars on top, unless the couple
@@ -462,6 +468,7 @@ export async function EditorialContent({
           eventDate: data.eventDate,
           eventEndDate: data.eventEndDate,
           createdAtMs: null,
+          placesOpen,
           /*
             The minutes the story writes up, so the lens's heat is read for
             those instants and no others (`08` step 2.3). Taken from the payload

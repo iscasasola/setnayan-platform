@@ -32,6 +32,8 @@ export type InvitationChapter = {
   /** Blank = "Venue TBA" — still on the invitation, still replied to. */
   location: string | null;
   spot: string | null;
+  /** 🔒 It has a place this guest reads only after they reply (`withheldPlaces`, lib/venue-disclosure.ts). */
+  place_withheld?: boolean;
   time_tba: boolean;
   sort_order: number;
   /** The hosts require every invited guest at this chapter: the RSVP locks it on (migration 20271370448938). */
@@ -40,6 +42,7 @@ export type InvitationChapter = {
 
 /** The columns a guest-facing chapter read selects — and not one more (no notes, no suppliers, no photo rules). */
 import { isBackstage } from './chapter-section';
+import { PLACE_AFTER_REPLY } from './venue-disclosure';
 
 export const INVITATION_CHAPTER_FIELDS = 'block_id, parent_block_id, label, start_at, end_at, location, spot, time_tba, on_invitation, sort_order, required';
 
@@ -150,8 +153,9 @@ export function invitationChapters(rows: readonly ChapterRowIn[], notInvited?: R
     });
 }
 
-/** "Seda · Ballroom", or "Venue TBA". */
-export function chapterWhere(c: Pick<InvitationChapter, 'location' | 'spot'>): string {
+/** "Seda · Ballroom", or "Venue TBA" — or, before a reply, that it opens with one. */
+export function chapterWhere(c: Pick<InvitationChapter, 'location' | 'spot' | 'place_withheld'>): string {
+  if (c.place_withheld) return PLACE_AFTER_REPLY;
   if (!c.location) return VENUE_TBA;
   return c.spot ? `${c.location} · ${c.spot}` : c.location;
 }
@@ -160,6 +164,11 @@ export function chapterWhere(c: Pick<InvitationChapter, 'location' | 'spot'>): s
 export function chapterWhen(c: Pick<InvitationChapter, 'start_at' | 'end_at' | 'time_tba'>): string {
   if (c.time_tba) return TIME_TBA;
   return formatBlockTimeRange(c.start_at, c.end_at) || TIME_TBA;
+}
+
+/** "3:00 PM – 4:30 PM · Seda" — only the time while the place waits for the reply (the list says so once). */
+export function chapterWhenWhere(c: Pick<InvitationChapter, 'start_at' | 'end_at' | 'time_tba' | 'location' | 'spot' | 'place_withheld'>): string {
+  return c.place_withheld ? chapterWhen(c) : `${chapterWhen(c)} · ${chapterWhere(c)}`;
 }
 
 /** "Ceremony", "Ceremony and Reception", "Ceremony, Reception and After party". */
@@ -333,7 +342,8 @@ export function guestScheduleByChapter(
       audience: null,
       time_tba: c.time_tba,
       chapter_heading: true,
-      where_line: chapterWhere(c),
+      // 🔒 A place kept until the reply is said ONCE by the widget, not on every line.
+      ...(c.place_withheld ? { place_withheld: true } : { where_line: chapterWhere(c) }),
     });
     const moments = blocks
       // 🎭 Backstage (Ingress · Egress) never reaches a guest — only the chapter's front-of-house moments.

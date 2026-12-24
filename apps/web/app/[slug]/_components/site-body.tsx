@@ -21,7 +21,7 @@ import { MapPin, Shirt } from 'lucide-react';
 import { resolveDayOfLead } from '@/lib/day-of-lead';
 import { hasVenueContent } from '@/lib/website-section-content';
 import { firstVenue, receptionVenue, venueNamesLine } from '@/lib/event-venues';
-import { stdFilmPlaceLine } from '@/lib/venue-disclosure';
+import { eventDayHasArrived, stdFilmPlaceLine } from '@/lib/venue-disclosure';
 import { formatEventDate, formatEventDateWithPrecision } from '@/lib/events';
 import type { ChapterOnThisDay } from '@/lib/chapters-on-this-day';
 // The event hub's sanctioned column widths — a page-level column outside the
@@ -1693,6 +1693,7 @@ export async function SiteBody({
             a supplier who worked the day.
           */
           viewer={storyViewer}
+          placesOpen={!event.venue_withheld || eventDayHasArrived(event.event_date) || Boolean(isEditorCanvas)}
           /* ✈ The other end of the same column the shell reads above. */
           magicTraveller={magicTraveller}
           /* 📖 Post Event's scene markers — the Maker's canvas only, the same

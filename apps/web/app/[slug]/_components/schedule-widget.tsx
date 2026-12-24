@@ -19,6 +19,7 @@ import { ProgressRing } from '@/app/_components/progress-ring';
 import { formatCount } from '@/lib/format-number';
 import { ScheduleClockFace, ScheduleOneChapter, type ScheduleMomentView } from './schedule-styles';
 import { withoutBackstage } from '@/lib/chapter-section';
+import { SCHEDULE_PLACES_WITHHELD_LINE } from '@/lib/venue-disclosure';
 import { TIME_TBA, guestScheduleByChapter, type GuestScheduleRow, type InvitationChapter } from '@/lib/invitation-chapters';
 
 type Props = {
@@ -222,6 +223,12 @@ export function ScheduleWidget({
                would contradict each other. */
             <p className="font-mono text-[0.66rem] uppercase tracking-[0.28em] text-ink/70">
               Estimated program · times may shift on the day
+            </p>
+          ) : null}
+          {ordered.some((b) => b.place_withheld) ? (
+            /* 🔒 The typed places wait for the reply, with the venue's address (owner 25 Dec 2026 · lib/venue-disclosure.ts). */
+            <p className="text-sm leading-relaxed text-ink/70" data-places-withheld="">
+              {SCHEDULE_PLACES_WITHHELD_LINE}
             </p>
           ) : null}
           {inViewerClock ? (

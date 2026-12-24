@@ -211,7 +211,7 @@ test('📦 Book’s three statuses (owner 2026-11-17, Q10): asked → their answ
 
 test('initials for the logo square', () => {
   assert.equal(initialsOf('Lumina Studio'), 'LS');
-  assert.equal(initialsOf('Kusina ni Tita'), 'KT');
+  assert.equal(initialsOf('Kusina ni Tita'), 'KN');
   assert.equal(initialsOf('DJ'), 'DJ');
   assert.equal(initialsOf('  '), '·');
 });

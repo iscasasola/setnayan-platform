@@ -10,6 +10,7 @@
  * once by the resolver (`paymentDueState`, the one clock); nothing here compares
  * a day count against a threshold of its own.
  */
+import { shopInitials } from '@/lib/shop-initials';
 import { OTHER_BUCKET, bucketLabel, type EventMoney, type MoneyLine } from './budget-truth';
 import { paymentsStillOwed } from './payments-still-owed';
 
@@ -216,13 +217,7 @@ export type BudgetList = {
 
 /** "Seda Vertis North" → "SV" · "Catering" → "CA". Never empty. */
 export function initialsOf(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return '·';
-  const letters =
-    words.length === 1
-      ? Array.from(words[0]!).slice(0, 2).join('')
-      : `${Array.from(words[0]!)[0] ?? ''}${Array.from(words[1]!)[0] ?? ''}`;
-  return letters.toUpperCase();
+  return shopInitials(name);
 }
 
 /** "Church offering" → "CH". Never empty. */

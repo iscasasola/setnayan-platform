@@ -25,6 +25,7 @@
  * 🛑 A FAILED READ IS SAID, NEVER DRAWN AS NO CHAPTERS (`{ measured: false }`).
  * 🔒 app/dashboard/[eventId]/schedule/chapters-live-on-the-schedule.test.ts
  */
+import { shopInitials } from '@/lib/shop-initials';
 import { VenueWindowBar } from '@/app/_components/venue-window-bar';
 import { venueWindowOf, venueWindowWords, windowSetByWords } from '@/lib/venue-window';
 import type { ChapterCount } from '@/lib/invitation-chapters';
@@ -131,11 +132,6 @@ export type TaskWhoList = {
   crews: { vendorId: string; crew: string }[];
 };
 
-/** "Bituin Catering" → "BC". */
-function twoLetterInitials(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  return ((words[0]?.[0] ?? '') + (words.length > 1 ? (words[words.length - 1]?.[0] ?? '') : (words[0]?.[1] ?? ''))).toUpperCase();
-}
 
 export type ChaptersInput =
   | {
@@ -1380,7 +1376,7 @@ function ChapterPage({
             {suppliers.map((s) => (
               <li key={s.id} data-chapter-supplier={s.id} className="flex min-h-14 items-center gap-3 border-t border-ink/10 py-2">
                 <span aria-hidden className="grid h-11 w-11 flex-none place-items-center rounded-full bg-ink/[0.05] text-[14px] font-semibold text-ink/65">
-                  {twoLetterInitials(s.name)}
+                  {shopInitials(s.name)}
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-[15px] font-semibold text-ink">{s.name}</span>
@@ -1392,7 +1388,7 @@ function ChapterPage({
             {picking.map((s) => (
               <li key={`picking:${s.id}`} data-chapter-supplier-picking={s.id} className="flex min-h-14 items-center gap-3 border-t border-ink/10 py-2">
                 <span aria-hidden className="grid h-11 w-11 flex-none place-items-center rounded-full border border-dashed border-ink/35 text-sn-base font-semibold text-ink/60">
-                  {twoLetterInitials(s.name)}
+                  {shopInitials(s.name)}
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-sn-lg font-semibold text-ink">{s.name}</span>

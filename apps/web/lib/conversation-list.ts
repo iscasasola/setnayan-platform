@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { shopInitials } from '@/lib/shop-initials';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import {
   isCancelledInquiryStatus,
@@ -587,7 +588,7 @@ export const SUPPLIER_NAME_UNREADABLE = 'Couldn’t load name';
 
 /** The avatar for a row whose name did not load — a question mark, never initials of the sentence ("CL"). */
 export function initialsForSupplierName(name: string): string {
-  return name === SUPPLIER_NAME_UNREADABLE ? '?' : initialsFor(name);
+  return name === SUPPLIER_NAME_UNREADABLE ? '?' : shopInitials(name);
 }
 
 type CoupleThreadInput = {

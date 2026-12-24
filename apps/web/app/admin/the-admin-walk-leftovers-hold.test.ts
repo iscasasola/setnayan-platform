@@ -18,6 +18,14 @@ test('Hide listing asks first; the other buttons of the same form do not', () =>
   assert.match(form, /requestSubmit\(askOnValue !== undefined && pressed\?\.isConnected \? pressed : undefined\)/);
 });
 
+test('Hide listing takes the shop off the public pages, and a hide that failed leaves the flag open', () => {
+  const src = read('app/admin/integrity-watch/actions.ts');
+  const hide = src.slice(src.indexOf("action === 'hide_listing' && transitioned"), src.indexOf("decision: 'unpublished'"));
+  // `is_published` alone hides nothing: every public read asks `public_visibility`.
+  assert.match(hide, /\.update\(\{ public_visibility: 'hidden', is_published: false \}\)/);
+  assert.match(hide, /if \(hideErr\) \{[\s\S]*status: 'open'[\s\S]*throw new Error/);
+});
+
 test('Look up › Shops shows the shops before the invite form, with a way down to it', () => {
   const src = read('app/admin/accounts/_surfaces/vendors-surface.tsx');
   const list = src.indexOf('Claimed suppliers ·');

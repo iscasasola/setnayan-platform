@@ -13,6 +13,7 @@ import { plausibilityScannerEnabled } from '@/lib/plausibility-scanner-flag';
 import { requireAdminAction as requireAdmin } from '@/lib/admin/require-admin';
 import { notifyVendorStatusChange } from '@/lib/vendor-status-notify';
 import { revalidateShopPage } from '@/lib/shop-page-cache';
+import { clearHomeShelf } from '@/lib/home-shelf-clear';
 /**
  * /admin/integrity-watch actions — moderator resolution path for the unified
  * review-fraud + ghost-listing queue (integrity_flags, migration 20270412000042).
@@ -23,8 +24,8 @@ import { revalidateShopPage } from '@/lib/shop-page-cache';
  *                       NO auto-delete: any action against the review or vendor
  *                       is a separate, deliberate admin step. status=confirmed_fraud.
  *   · hide_listing    — ghost_listing flag ONLY: un-publishes the ghost listing
- *                       (vendor_profiles.is_published = FALSE) AND records the
- *                       verdict. status=listing_hidden. This is the one action
+ *                       (vendor_profiles.public_visibility = 'hidden', the
+ *                       column every public read asks) AND records the verdict. status=listing_hidden. This is the one action
  *                       that touches the subject — an explicit, logged admin
  *                       decision, never automatic.
  *
@@ -143,10 +144,23 @@ export async function resolveIntegrityFlag(formData: FormData) {
     const vendorId = (flag as { subject_vendor_id: string }).subject_vendor_id;
     const { error: hideErr } = await admin
       .from('vendor_profiles')
-      .update({ is_published: false })
+      // `public_visibility` is what takes it down. Until 24 Dec 2026 this wrote only `is_published`, which nothing
+      // public reads, so the shop was told it came down and stayed listed. It comes back by a vouch on Verify.
+      .update({ public_visibility: 'hidden', is_published: false })
       .eq('vendor_profile_id', vendorId);
-    if (hideErr) throw new Error(`Failed to hide listing: ${hideErr.message}`);
+    if (hideErr) {
+      // Still listed, so the flag opens again: a closed one could not be pressed a second time.
+      const { error: reopenErr } = await admin
+        .from('integrity_flags')
+        .update({ status: 'open', resolution_notes: null, reviewed_by: null, reviewed_at: null })
+        .eq('id', Number(flagId))
+        .eq('status', 'listing_hidden');
+      if (reopenErr) console.error('[resolveIntegrityFlag] flag not reopened', reopenErr.message);
+      throw new Error(`Failed to hide listing: ${hideErr.message}`);
+    }
+    clearHomeShelf('shops');
     revalidateShopPage(vendorId);
+    revalidatePath('/'); // the marketplace lives on Discover
 
     // SUP-31 — tell the shop its listing came down. Inside the `transitioned`
     // guard on purpose: the un-publish is idempotent and a re-hide of an

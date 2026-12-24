@@ -491,7 +491,7 @@ export default async function AdminIntegrityWatchPage({
                       askOnValue="hide_listing"
                       title="Hide this listing?"
                       confirmLabel="Hide listing"
-                      message={`Marks ${name}’s listing as taken down and tells the shop so. The flag closes, with your note on it.`}
+                      message={`Takes ${name}’s listing down, so couples can no longer find it, and tells the shop so. The flag closes, with your note on it.`}
                       className="flex flex-wrap items-center gap-2"
                     >
                       <input type="hidden" name="flag_id" value={r.id} />

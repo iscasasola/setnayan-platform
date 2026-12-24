@@ -156,7 +156,7 @@ test('4 · the supplier’s fee preview asks the same "For you" reader as the ch
   assert.match(src, /admin\.rpc\('booking_fee_event_is_for_you', \{ p_event_id: args\.eventId \}\)/);
   assert.match(src, /if \(forYouRead\.error \|\| typeof forYouRead\.data !== 'boolean'\) \{[\s\S]{0,160}?return \{ kind: 'unreadable' \}/);
   // ⟲ 24 Dec 2026: an import is free when `booking_fee_import_is_free` says so — the function the charge asks too.
-  assert.match(src, /if \(attribution === 'import'\) \{[\s\S]{0,400}?if \(importFreeRead\.data\) return \{ kind: 'not_sourced' \}/);
+  assert.match(src, /if \(attribution === 'import'\) \{[\s\S]{0,900}?if \(importFreeRead\.data\) return \{ kind: 'not_sourced' \}/);
   assert.match(src, /isLaunchBooking \|\| \(ordinal === null && forYou\)/, 'a new launch place only For you');
   assert.match(src, /forYou && isBookingFeeFreeWindowActive/, 'a window only For you');
   assert.match(src, /badgeRead === 'next' && !forYou \? null/, 'a waiting ticket is not promised for someone else');

@@ -293,7 +293,7 @@ export async function EventsSurface({
           name="q"
           defaultValue={q}
           placeholder="display name · slug · S89E-…"
-          className="input-field flex-1"
+          className="input-field shrink-0 sm:shrink sm:flex-1"
         />
         <label className="inline-flex items-center gap-2 text-sm text-ink/70">
           <input

@@ -608,6 +608,8 @@ export function StylistLibraryEditor({
             {/* Picture leads (the drawing): the photo first; its name, where it sits and a refusal's reason right under it;
                 then the colour-region tags. */}
             <ColorRangeManipulator
+              // One editor per picture: without it the last picture's samples were carried onto the next one, and Save kept them.
+              key={selected.asset_id}
               imageSrc={selected.public_url}
               initialMap={localMaps[selected.asset_id] ?? {}}
               onChange={setMapForSelected}

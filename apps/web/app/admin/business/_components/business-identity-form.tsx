@@ -67,7 +67,7 @@ export function BusinessIdentityForm({ values, readFailed }: { values: BusinessI
   if (readFailed) {
     return (
       <div data-business-identity="" data-business-unread="">
-        <FormRows width="wide" data="business-identity">
+        <FormRows width="short" data="business-identity">
           {[
             'Business name',
             'TIN',
@@ -89,7 +89,9 @@ export function BusinessIdentityForm({ values, readFailed }: { values: BusinessI
   }
   return (
     <form action={saveBusinessIdentity} data-business-identity="">
-      <FormRows width="wide" data="business-identity">
+      {/* Two widths, so a name reads on a phone (24 Dec 2026): the four words rows keep the 200 pill, the numbers get
+          120. With 200 on every row the longer names were squeezed to a word a line. */}
+      <FormRows data="business-identity">
         <TypedRow name="Business name" value={values.business_name} fieldName="business_name" required onKeep={keep} maxLength={120} />
         <TypedRow
           name="TIN"
@@ -103,6 +105,8 @@ export function BusinessIdentityForm({ values, readFailed }: { values: BusinessI
         />
         <TypedRow name="Business address" value={values.business_address} fieldName="business_address" long onKeep={keep} maxLength={300} />
         <TypedRow name="Business email" value={values.business_email} fieldName="business_email" inputMode="email" onKeep={keep} />
+      </FormRows>
+      <FormRows width="narrow" data="business-identity-numbers">
         <TypedRow
           name="Default VAT rate (%)"
           about={{ words: 'Use the Philippine standard VAT rate. 0–100. Receipts already issued won’t be re-rated.' }}

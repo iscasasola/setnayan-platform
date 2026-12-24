@@ -14,7 +14,7 @@
 
 import { useEffect } from 'react';
 import Link from 'next/link';
-import { recoverStaleTab } from '@/lib/stale-bundle';
+import { isInterruptedRequestError, recoverStaleTab } from '@/lib/stale-bundle';
 import { areaRefusalFrom } from '@/lib/admin/area-refusal';
 import { CopyButton } from '@/app/_components/copy-button';
 import { ActionButton } from '@/components/action-button';
@@ -56,6 +56,22 @@ export default function AdminError({
         </p>
         <p className="max-w-md text-sn-base text-ink/75">Nothing was changed.</p>
         <ActionButton tone="brand" main icon={<RotateCcw aria-hidden strokeWidth={1.9} />} onClick={reset} label="Back to the page" />
+      </main>
+    );
+  }
+
+  // The signal dropped mid-press. Not a crash, and the page cannot know whether the press landed.
+  if (isInterruptedRequestError(error)) {
+    return (
+      <main
+        data-admin-not-sent=""
+        className="mx-auto flex min-h-[70vh] w-full max-w-2xl flex-col items-center justify-center gap-4 px-6 text-center"
+      >
+        <h1 className="text-2xl font-bold tracking-tight text-ink">The connection dropped</h1>
+        <p role="alert" className="max-w-md text-sn-base text-ink/75">
+          Check your signal, then reload. If your last press is not there, press it again.
+        </p>
+        <ActionButton tone="brand" main icon={<RotateCcw aria-hidden strokeWidth={1.9} />} onClick={() => window.location.reload()} label="Reload" />
       </main>
     );
   }

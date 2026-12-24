@@ -13,6 +13,7 @@ import { ADMIN_FRAME } from '../_components/admin-frame';
 import { FormRows } from '@/app/_components/form-row';
 import { TEMPLATE_SUBLINE, TemplateRow, TemplateRows, TemplateSection } from '@/app/_components/template-rows';
 import { actionButtonClass } from '@/components/action-button-class';
+import { ConfirmForm } from '@/app/_components/confirm-form';
 
 export const metadata = { title: 'Founder seats · Admin' };
 export const dynamic = 'force-dynamic';
@@ -144,12 +145,17 @@ export default async function AdminFounderSeatsPage({ searchParams }: Props) {
                   }
                   right={
                     seat ? (
-                      <form action={revokeFounderSeat}>
+                      <ConfirmForm
+                        action={revokeFounderSeat}
+                        title="Revoke this founder seat?"
+                        confirmLabel="Revoke"
+                        message={`${seat.label || seat.users?.email || 'This account'} loses what the seat gives: their founder badge, and the paid services on their events that came with it. You can grant the seat again.`}
+                      >
                         <input type="hidden" name="seat_no" value={n} />
                         <SubmitButton pendingLabel="Revoking…" className={actionButtonClass('danger')}>
                           Revoke
                         </SubmitButton>
-                      </form>
+                      </ConfirmForm>
                     ) : undefined
                   }
                 />

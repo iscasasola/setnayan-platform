@@ -73,6 +73,7 @@ import { computeVatFromBase } from '@/lib/receipts';
 import { formatCount } from '@/lib/format-number';
 import type { RemedyDesk, RemedyDeskRow } from '@/lib/admin/service-remedies.server';
 import { manilaDayLabel } from '@/lib/admin/manila-stamp';
+import { KeptForm } from '@/app/admin/_components/kept-form';
 
 /** 💳 A payment Maya's API confirmed (owner 2026-11-21) — the Maya id is its reference. */
 const MAYA_TAG = 'Paid via Maya';
@@ -1194,7 +1195,7 @@ export function PendingDecision({
         and emailed verbatim to the couple.
       */}
       <Fold title="Ask to resubmit" line="Nothing is rejected · no access is lost" data="payment-resubmit">
-        <form action={requestPaymentResubmit} className="space-y-2">
+        <KeptForm action={requestPaymentResubmit} className="space-y-2">
           <input type="hidden" name="payment_id" value={p.payment_id} />
           <textarea
             name="admin_resubmit_notice"
@@ -1209,7 +1210,7 @@ export function PendingDecision({
           <SubmitButton className="ab ab-info ab-main w-full" pendingLabel="Requesting resubmit…">
             Request resubmit
           </SubmitButton>
-        </form>
+        </KeptForm>
       </Fold>
       <Fold title="Reject" line="Cancels the linked order" data="payment-reject" danger>
         <ConfirmForm

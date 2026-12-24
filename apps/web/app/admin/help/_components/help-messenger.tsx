@@ -19,6 +19,7 @@ import { ageShort } from '@/lib/admin/queue-counts';
 import { ADMIN_FRAME } from '@/app/admin/_components/admin-frame';
 import { LinkPickMenu } from '@/app/_components/link-pick-menu';
 import { TemplateFail, TemplateSection } from '@/app/_components/template-rows';
+import { KeptForm } from '@/app/admin/_components/kept-form';
 
 export type HelpThread = {
   message_id: string;
@@ -188,7 +189,7 @@ export function HelpMessenger({
                 />
               }
               composer={
-                <form action={action} className="flex items-center gap-2" data-help-composer="">
+                <KeptForm action={action} className="flex items-center gap-2" data-help-composer="">
                   <input type="hidden" name="message_id" value={open.message_id} />
                   <input type="hidden" name="status" value="in_progress" />
                   <label className="sr-only" htmlFor={`reply-${open.message_id}`}>
@@ -204,7 +205,7 @@ export function HelpMessenger({
                     className="h-11 min-w-0 flex-1 rounded-full bg-ink/[0.05] px-4 text-[14px] text-ink placeholder:text-ink/60"
                   />
                   <ActionButton type="submit" tone="info" main icon={<Send />} label="Send" />
-                </form>
+                </KeptForm>
               }
             >
               <div className="flex flex-1 flex-col gap-1.5 overflow-y-auto py-3" data-chat-flow="">

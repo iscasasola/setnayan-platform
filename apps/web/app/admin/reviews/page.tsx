@@ -23,6 +23,7 @@ import { readGuestReviewsForAdmin } from '@/lib/guest-reviews';
 import { GuestReviewsQueue } from './_components/guest-reviews-queue';
 
 import { requireAdmin } from '@/lib/admin/require-admin';
+import { KeptForm } from '@/app/admin/_components/kept-form';
 export const metadata = { title: 'Reviews · Admin' };
 
 type AppealRow = {
@@ -559,7 +560,7 @@ function AppealCard({
               Owners and team members can never review the shop they run. Reject or escalate this appeal.
             </div>
           ) : (
-            <form action={overridePublishReview} className="flex-1 space-y-2">
+            <KeptForm action={overridePublishReview} className="flex-1 space-y-2">
               <input type="hidden" name="appeal_id" value={appeal.appeal_id} />
               <textarea
                 name="reason"
@@ -572,10 +573,10 @@ function AppealCard({
               <SubmitButton className={actionButtonClass('ok', { main: true })} pendingLabel="Publishing…">
                 Override-publish
               </SubmitButton>
-            </form>
+            </KeptForm>
           )}
 
-          <form action={rejectAppeal} className="flex-1 space-y-2">
+          <KeptForm action={rejectAppeal} className="flex-1 space-y-2">
             <input type="hidden" name="appeal_id" value={appeal.appeal_id} />
             <textarea
               name="reason"
@@ -588,9 +589,9 @@ function AppealCard({
             <SubmitButton className={actionButtonClass('danger')} pendingLabel="Rejecting…">
               Reject appeal
             </SubmitButton>
-          </form>
+          </KeptForm>
 
-          <form action={escalateAppeal} className="flex-1 space-y-2">
+          <KeptForm action={escalateAppeal} className="flex-1 space-y-2">
             <input type="hidden" name="appeal_id" value={appeal.appeal_id} />
             <textarea
               name="reason"
@@ -603,7 +604,7 @@ function AppealCard({
             <SubmitButton className={actionButtonClass('info')} pendingLabel="Escalating…">
               Escalate
             </SubmitButton>
-          </form>
+          </KeptForm>
         </div>
       ) : (
         <div className="border-t border-ink/10 pt-3 text-xs text-ink/55">
@@ -660,7 +661,7 @@ function VendorFakeFlagCard({ flag }: { flag: VendorFakeFlagRow }) {
       </div>
 
       <div className="flex flex-col gap-3 border-t border-ink/10 pt-3 sm:flex-row sm:items-end">
-        <form action={dismissReviewFlag} className="flex-1 space-y-2">
+        <KeptForm action={dismissReviewFlag} className="flex-1 space-y-2">
           <input type="hidden" name="flag_id" value={flag.flag_id} />
           <textarea
             name="admin_note"
@@ -672,7 +673,7 @@ function VendorFakeFlagCard({ flag }: { flag: VendorFakeFlagRow }) {
           <SubmitButton className={actionButtonClass('neutral')} pendingLabel="Dismissing…">
             Dismiss flag
           </SubmitButton>
-        </form>
+        </KeptForm>
         <div className="flex-1 rounded-lg border border-warn-200 bg-warn-50/60 p-3 text-xs text-warn-900">
           <p className="font-medium">To escalate:</p>
           <div className="mt-0.5">

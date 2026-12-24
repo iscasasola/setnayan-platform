@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useId } from 'react';
+import React from 'react';
 
 /**
  * BespokeMonogramMark — renders an applied Setnayan-AI bespoke monogram
@@ -62,8 +62,9 @@ export function BespokeMonogramMark({
   plate?: boolean;
 }) {
   const px = pxOverride ?? SIZE_PX[size];
-  const uid = useId().replace(/[:]/g, '');
-  const sc = `bm-${uid}`;
+  // One name for one rule: the entrance is the same for every mark that plays it. Never useId(): inside a <style> an id is text React
+  // compares, and it moves with the Suspense boundaries above (`animated-monogram-hero.tsx`).
+  const sc = entrance ? 'bm-enter' : 'bm-still';
   const dataUri = `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 
   return (

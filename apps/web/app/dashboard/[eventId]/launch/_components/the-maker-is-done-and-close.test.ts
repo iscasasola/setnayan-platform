@@ -228,7 +228,7 @@ test('4c · a phone’s or a browser’s Back asks the same, and closing a layer
   assert.deepEqual(keepAskKey(null, { __NA: true }), { __NA: true });
   assert.deepEqual(keepAskKey({ [BACK_ASKS_KEY]: id }, { mine: 1 }), { mine: 1 }, 'a rewrite that is not the router’s is left alone');
   const hook = code('lib/use-back-asks.ts');
-  assert.match(hook, /const letGo = keepKeyThroughRewrites\(\);/);
+  assert.match(hook, /const letGo = keepThroughRewrites\(keepAskKey\);/);
   assert.match(hook, /if \(!backAsksMayArm\(st, mine\)\) return;\s*window\.history\.pushState\(\{ \.\.\.\(st \?\? \{\}\), \[BACK_ASKS_KEY\]: mine \}, ''\);/);
   assert.match(hook, /guarded\.current = false;\s*onBackRef\.current\(\);/);
 });

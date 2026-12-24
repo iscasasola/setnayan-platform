@@ -32,6 +32,7 @@ import { CaptureBar } from './capture-bar';
 import { JustAdded } from './just-added';
 import { openAddFromPeople } from './add-from-people-sheet';
 import { SHEET_LABEL } from '@/app/_components/sheet-groups';
+import { markLeaving } from '@/lib/use-back-closes';
 
 const OPEN_EVENT = 'setnayan:add-guest-open';
 
@@ -202,6 +203,8 @@ export function AddGuestSheet({
             options={ADD_WAYS.map((o) => ({ key: o.key, label: o.label }))}
             dataAttr="data-add-another-way"
             onPick={(key) => {
+              // Import is a page: the pop-up's own step back would undo the move to it.
+              if (key !== 'people') markLeaving();
               setOpen(false);
               openAddWay(key as AddWayKey, eventId, (href) => router.push(href));
             }}

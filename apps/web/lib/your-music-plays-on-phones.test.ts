@@ -158,7 +158,7 @@ test('4 · the widget checks the song before it uploads, and refuses in its own 
   assert.ok(guard > 0 && read > guard, 'the reader is loaded only when a song is picked');
   assert.ok(refuse > read, 'a problem becomes the widget’s error line and the file is skipped');
   assert.ok(upload > refuse, 'all of it before the upload starts');
-  assert.match(src.slice(src.indexOf('if (validateFile || qrGuard || audioGuard) {'), guard), /setOptimizing\(\{ label: `Checking \$\{file\.name\}…`, pct: 0 \}\);/);
+  assert.match(src.slice(src.indexOf('if (validateFile || qrGuard || audioGuard || isImage(file.type)) {'), guard), /setOptimizing\(\{ label: `Checking \$\{file\.name\}…`, pct: 0 \}\);/);
   // The error line is the widget's own, drawn in place.
   assert.match(src, /\{error \? \(\s*<[a-z]+\s+role="alert"/);
 });

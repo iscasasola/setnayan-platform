@@ -188,6 +188,7 @@ test('(3) the rows start from the top and nothing scrolls up and down; Edit: the
   assert.ok(cls.includes('gap-y-[var(--sp-rg)]'));
   assert.ok(cls.includes('auto-rows-[0]'), 'a fifth row would have height');
   assert.ok(cls.includes('overflow-hidden'), 'the rows are not cut to four');
+  assert.ok(cls.includes('supports-[overflow:clip]:overflow-clip'), 'focus on a strip’s last tile slides every row sideways');
   assert.ok(!cls.some((c) => /^overflow-(y-)?(auto|scroll)$/.test(c)), 'the rows scroll up and down');
   assert.ok(!cls.some((c) => /^(content-|place-content-|items-center$|justify-center$)/.test(c)), 'the rows are centred — "the rule is always start from the top"');
 

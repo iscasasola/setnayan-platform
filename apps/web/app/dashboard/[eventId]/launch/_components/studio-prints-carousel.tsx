@@ -39,6 +39,7 @@ import { usePassLookPick } from './pass-card-design-picker';
 import { SeatingFoldPick, VipTablesLine } from './seating-fold-pick';
 import { DEFAULT_PASS_CARD_DESIGN, PASS_CARD_DESIGNS, PASS_CARD_DESIGN_LABEL, PASS_CARD_WORDS, type PassCardDesign } from '@/lib/pass-card';
 import { setPrintOnScreen, usePrintGuest, usePrintSlides, type AllInOneF, type PrintSlide } from './prints-view-store';
+import { markLeaving } from '@/lib/use-back-closes';
 
 /**
  * 🎠 STUDIO › PRINTS IS A SWIPE CAROUSEL — owner, verbatim, 2026-10-26, looking at the Prints screen: *"So we can make like a swipe
@@ -1225,6 +1226,7 @@ function ProNote({ door, onClose }: { door: Extract<AllInOneF, { kind: 'door' }>
       cancelLabel="Not now"
       onConfirm={() => {
         const href = door?.href;
+        if (href) markLeaving();
         onClose();
         if (!href) return;
         if (router) router.push(href);

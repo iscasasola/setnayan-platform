@@ -84,6 +84,38 @@ export function keepLayerMark(state: unknown): Record<string, unknown> | null {
 }
 
 /**
+ * 🔖 THE ROUTER'S OWN REWRITE KEEPS THE LAYER'S MARK (walk, 24 Dec 2026). A save that refreshes the page makes Next
+ * rewrite the entry on top with ITS state alone (`__NA`). The mark went with it, so the ✕ (or Done, or Save) that closed
+ * the layer no longer knew the entry as its own and left it behind: after a save in an Event Hub editor the couple's Back
+ * did nothing, once for each. The state to write (pure): the router's, with the mark put back.
+ */
+export function keepMark(current: unknown, next: unknown): unknown {
+  const held = layerHolder(current);
+  const st = next as Record<string, unknown> | null;
+  if (!held || !st || !st.__NA || layerHolder(st)) return next;
+  return { ...st, [MARK]: held };
+}
+
+/**
+ * Puts `keep` under every rewrite of the entry that stays on its address; the returned call takes it off again. A
+ * rewrite to another address is a move, and leaves both the mark and the guard's key (`use-back-asks.ts`) behind.
+ */
+export function keepThroughRewrites(keep: (current: unknown, next: unknown) => unknown): () => void {
+  const before = window.history.replaceState;
+  let on = true;
+  const kept: typeof before = function (this: History, data, unused, url) {
+    const stays = url == null || new URL(url, window.location.href).href === window.location.href;
+    return before.call(window.history, on && stays ? keep(window.history.state, data) : data, unused, url);
+  };
+  window.history.replaceState = kept;
+  return () => {
+    on = false;
+    // Someone wrapped it after us: theirs stays, ours only passes through.
+    if (window.history.replaceState === kept) window.history.replaceState = before;
+  };
+}
+
+/**
  * 🔗 A PRESS ON A LINK THAT LEAVES THIS PAGE (live fault 30 Nov 2026, build 1f7be94: Home's event card menu →
  * "Open Dashboard" closed the sheet and went nowhere). A sheet whose row is a link closes on the same press that
  * navigates. Its clean-up used to step back through the layer's entry one tick later — and the slides
@@ -195,13 +227,60 @@ function keepScrollThroughStep() {
   window.addEventListener('popstate', onPop);
 }
 
+/**
+ * ⏳ A LAYER THAT OPENS WHILE ANOTHER'S STEP BACK IS STILL ON ITS WAY WAITS FOR IT TO LAND (walk, 24 Dec 2026). The Maker's
+ * Pages list closes and picks the scene a moment later: `history.back()` was already asked for, its `popstate` had not
+ * come, and the scene's toolbar took over the entry that was about to go. The pop then closed the toolbar too: the page
+ * moved to the scene and nothing was selected, on most taps. The browser gives no promise for a step back, so this is
+ * ours: the next `popstate` lands it, or `STEP_LANDS_MS` if none comes.
+ */
+const STEP_LANDS_MS = 600;
+let stepAsked = false;
+const afterStep = new Set<() => void>();
+export function stepBack() {
+  stepAsked = true;
+  let timer = 0;
+  const landed = () => {
+    window.clearTimeout(timer);
+    window.removeEventListener('popstate', onPop);
+    stepAsked = false;
+    const waiting = [...afterStep];
+    afterStep.clear();
+    waiting.forEach((open) => open());
+  };
+  /* One tick on, so every layer listening to this same pop has heard it first. */
+  const onPop = () => window.setTimeout(landed, 0);
+  timer = window.setTimeout(landed, STEP_LANDS_MS);
+  window.addEventListener('popstate', onPop, { once: true });
+  window.history.back();
+}
+/** Run now, or once the step back on its way has landed. Returns the call that takes it back. */
+export function onceStepLands(open: () => void): () => void {
+  if (!stepAsked) {
+    open();
+    return () => undefined;
+  }
+  afterStep.add(open);
+  return () => void afterStep.delete(open);
+}
+
+/**
+ * 🚪 LEAVE ONCE THE LAYER THAT ASKED IS GONE (walk, 24 Dec 2026: ✕ in the Event Hub → "Save your 5 changes?" → Save closed
+ * the question and stayed in the Maker). A question that closes and then moves the page raced its own step back: the
+ * Back landed after the router's push and undid it. Call `go` from the press; it runs after the layer's clean-up (one
+ * tick) has asked for its step and that step has landed.
+ */
+export function goOnceLayerCloses(go: () => void): void {
+  window.setTimeout(() => onceStepLands(go), 30);
+}
+
 /** Step back through the layer's entry — unless a link press is taking the page elsewhere; then only drop the mark. */
 function closeStep(id: string): boolean {
   const st = window.history.state as Record<string, unknown> | null;
   const step = layerCloseStep(st, id, leaving());
   if (step === 'back') {
     keepScrollThroughStep();
-    window.history.back();
+    stepBack();
   }
   else if (step === 'strip') {
     const { [MARK]: _mark, ...rest } = st ?? {};
@@ -235,12 +314,17 @@ export function markEntryForOpenLayer(): void {
   if (next) window.history.replaceState(next, '');
 }
 
+let letMarksGo: (() => void) | null = null;
 const layerUp = (id: string) => {
   if (!openLayers.includes(id)) openLayers.push(id);
+  letMarksGo ??= keepThroughRewrites(keepMark);
 };
 const layerDown = (id: string) => {
   const i = openLayers.indexOf(id);
   if (i >= 0) openLayers.splice(i, 1);
+  if (openLayers.length > 0) return;
+  letMarksGo?.();
+  letMarksGo = null;
 };
 
 export function useBackCloses(open: boolean, onClose: () => void, { over: overAsked = false }: { over?: boolean } = {}): () => void {
@@ -258,17 +342,20 @@ export function useBackCloses(open: boolean, onClose: () => void, { over: overAs
   useEffect(() => {
     if (!open) return;
     watchPresses();
-    const st = window.history.state as Record<string, unknown> | null;
-    /* React's dev double-effect must not stack two entries for one opening. */
-    // An entry another layer marked (the screen this one replaced) is taken over, so that layer's clean-up leaves it be.
-    // Over a layer still up → stack; over one already closing (a swap) → take its entry over.
-    const over = layerStacks(st, new Set(openLayers), overAsked);
-    const step = layerOpens(st, id.current, over);
-    if (step && 'push' in step) window.history.pushState(step.push, '');
-    else if (step) window.history.replaceState(step.replace, '');
-    pushed.current = true;
     const mine = id.current;
-    layerUp(mine);
+    const takeEntry = () => {
+      const st = window.history.state as Record<string, unknown> | null;
+      /* React's dev double-effect must not stack two entries for one opening. */
+      // An entry another layer marked (the screen this one replaced) is taken over, so that layer's clean-up leaves it be.
+      // Over a layer still up → stack; over one already closing (a swap) → take its entry over.
+      const over = layerStacks(st, new Set(openLayers), overAsked);
+      const step = layerOpens(st, id.current, over);
+      if (step && 'push' in step) window.history.pushState(step.push, '');
+      else if (step) window.history.replaceState(step.replace, '');
+      pushed.current = true;
+      layerUp(mine);
+    };
+    const letWaitGo = onceStepLands(takeEntry);
     const onPop = () => {
       if (!pushed.current) return;
       if (!layerPopCloses(window.history.state, id.current)) return;
@@ -278,6 +365,7 @@ export function useBackCloses(open: boolean, onClose: () => void, { over: overAs
     };
     window.addEventListener('popstate', onPop);
     return () => {
+      letWaitGo();
       window.removeEventListener('popstate', onPop);
       layerDown(mine);
       /* 🧹 CLOSED BY ITS OWNER, NOT BY BACK — a sheet whose `open` prop went false (a Save, a Cancel the caller wired

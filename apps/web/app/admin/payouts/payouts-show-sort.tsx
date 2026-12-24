@@ -20,6 +20,7 @@ import { DateRow } from '@/app/_components/form-row-date';
 import { ShowSortSheet, ShowSortTopic } from '@/app/_components/show-sort-sheet';
 import { FilterFace } from '@/app/dashboard/[eventId]/guests/_components/guests-filter-menu';
 import { PAYOUT_FILTERS, parsePayoutFilter, payoutsHref, type PayoutFilters } from './payouts-filters';
+import { markLeaving } from '@/lib/use-back-closes';
 
 export function PayoutsShowSort({ params }: { params: { get(k: string): string | null } | null }) {
   const [open, setOpen] = useState(false);
@@ -52,6 +53,7 @@ export function PayoutsShowSort({ params }: { params: { get(k: string): string |
           applied={applied}
           rows="payouts-filter"
           onClearAll={() => {
+            markLeaving();
             setOpen(false);
             router.push(payoutsHref({ filter: now.filter, vendor: '', from: '', to: '' }));
           }}

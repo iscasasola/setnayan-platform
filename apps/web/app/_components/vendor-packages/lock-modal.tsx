@@ -44,6 +44,7 @@ import {
 import { lockPackage, type LockPackageResult } from '../../dashboard/[eventId]/vendors/packages/actions';
 import { BOOKINGS_CLOSED_COUPLE_MESSAGE } from '@/lib/bookings-open';
 import { OverlayBackdrop } from '@/app/_components/overlay-backdrop';
+import { markLeaving } from '@/lib/use-back-closes';
 
 /**
  * Customize-and-lock modal for a vendor package (owner directive
@@ -382,6 +383,8 @@ export function LockPackageModal({
         result.status === 'already_locked' ||
         result.status === 'lock_requested'
       ) {
+        // The pop-up's own step back would undo the push (`markLeaving`).
+        markLeaving();
         setOpen(false);
         // ⚡ The action revalidated (the router cache is cleared with it), so the push reads a fresh page — no refresh.
         router.push(`/dashboard/${eventId}/vendors/packages/${result.bookingId}`);
@@ -913,6 +916,7 @@ export function LockPackageModal({
                       type="button"
                       onClick={() => {
                         const href = askState.threadHref;
+                        markLeaving();
                         setOpen(false);
                         router.push(href);
                         // one-render: keep (navigation) — a plain push to the thread, no write: within `staleTimes.dynamic` (60 s) the router could serve a stale copy.

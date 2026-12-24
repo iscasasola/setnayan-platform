@@ -36,6 +36,7 @@ import { MakerHalfSheet } from './maker-sheet';
 import { useMaker, useMakerTool } from './maker-context';
 import { IntoLowerThird, LOWER_THIRD_TILE, LOWER_THIRD_TILE_ON, LOWER_THIRD_TILE_PART, LOWER_THIRD_TILE_PLAIN } from './maker-lower-third';
 import { SheetSections } from './sheet-sections';
+import { keepBackKeys } from '@/lib/use-back-asks';
 
 /** `DetailsItemModel` (`lib/maker-details-items.ts`) plus its small picture. */
 export type DetailsNavItem = DetailsItemModel & {
@@ -555,9 +556,10 @@ export function DetailsWorkspace({
          kept the landing address (`/launch`, no item) while the bar showed this
          one: every save re-rendered the page AT THE LANDING (the address bar
          snapped back to it) and the next reload or remount opened the flow's
-         stage list. With `null` Next hears the address (it copies its own
+         stage list. Without that key Next hears the address (it copies its own
          state in) and a save, a refresh or a reload stays on this item. */
-      window.history.replaceState(null, '', url);
+      // With the keys Back reads: a bare null left the editor's entry behind, and Back needed one press more.
+      window.history.replaceState(keepBackKeys(window.history.state), '', url);
     } catch {
       /* the address is a convenience; the page works without it */
     }

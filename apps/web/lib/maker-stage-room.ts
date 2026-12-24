@@ -170,8 +170,10 @@ export const STAGE_BAR_ABOUT = 'absolute right-0.5 top-0 z-[2] inline-flex h-[38
  * 🧱 THE FOUR ROWS (prototype `.g4`): a grid of exactly four rows — *"the rule is always start from the top"*: a tool
  * fills from row 1, its empty rows are at the bottom, nothing is centred up and down and nothing scrolls up and down
  * (a fifth row has no height: `auto-rows-[0]`). A cards strip may swipe sideways inside its own rows.
+ * CLIPPED, not only hidden: a strip reaches 10 px past its row, and focus coming back to its last tile slid the whole
+ * grid by that much, cutting "Words" to "ords" (walk, 24 Dec 2026). A clipped box cannot be scrolled at all.
  */
-export const SP_ROWS = 'grid min-h-0 grid-rows-[repeat(4,var(--sp-rh))] auto-rows-[0] gap-y-[var(--sp-rg)] overflow-hidden';
+export const SP_ROWS = 'grid min-h-0 grid-rows-[repeat(4,var(--sp-rh))] auto-rows-[0] gap-y-[var(--sp-rg)] overflow-hidden supports-[overflow:clip]:overflow-clip';
 /** One of the four rows: its controls side by side, 44 px tall, in the row's middle. */
 export const SP_ROWS_ROW = 'flex min-w-0 items-center gap-2';
 

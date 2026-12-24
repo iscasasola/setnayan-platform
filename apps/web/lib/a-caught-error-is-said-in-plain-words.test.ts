@@ -90,3 +90,9 @@ test('9 · a refusal below the fold is brought into sight', () => {
   // The save status is an absolute chip under its bar: with no positioned bar it hung off the bottom of the whole sheet.
   assert.match(read(`${EV}/_components/event-settings-rows.tsx`), /data-event-settings-dock="" className="relative /);
 });
+
+test('10 · a guest file that could not be sent is said, and stays chosen', () => {
+  const src = read(`${EV}/guests/import/import-form.tsx`);
+  assert.match(src, /catch \(e\) \{\s*if \(isNextControlFlow\(e\)\) throw e;\s*keepWhatWasTyped\(upload\.current\);\s*setUnsent\(thrownWords\(/);
+  assert.equal(src.match(/<p role="alert" className="text-sn-base text-terracotta-700">/g)?.length, 2, 'the upload and the preview both say it');
+});

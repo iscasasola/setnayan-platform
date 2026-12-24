@@ -1,0 +1,32 @@
+1
+00:00:02,700 --> 00:00:06,252
+Binyag guide, part seven: Event Hub.
+
+2
+00:00:07,952 --> 00:00:12,715
+Ang Hub ay ang Event Hub Maker, para sa page ng guests ninyo.
+
+3
+00:00:12,715 --> 00:00:20,600
+I-tap ang Pages. May mata sa tabi ng bawat page: doon ninyo pipiliin kung ano ang makikita ng guests.
+
+4
+00:00:22,300 --> 00:00:34,717
+Sa What guests see, i-check kung ano ang makikita nila sa bawat yugto, gaya ng Invitation: ang program ng araw, ang Map papunta sa simbahan at sa handaan, at ang Dress code.
+
+5
+00:00:34,717 --> 00:00:37,732
+I-tap ang Keep, tapos Done sa taas ng Hub.
+
+6
+00:00:39,432 --> 00:00:45,307
+Bago i-share ang link, i-tap ang mata sa taas ng Hub, tapos Preview as a guest.
+
+7
+00:00:45,307 --> 00:00:49,992
+Ang Open the live page naman, ang nakikita na ng guests ngayon.
+
+8
+00:00:51,692 --> 00:00:55,940
+Sa susunod na video: Sa araw ng binyag at Memories.
+

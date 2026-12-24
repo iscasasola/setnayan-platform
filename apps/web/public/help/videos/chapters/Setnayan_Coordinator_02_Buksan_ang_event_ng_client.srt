@@ -1,0 +1,80 @@
+1
+00:00:02,700 --> 00:00:07,404
+Coordinator guide, part two: Buksan ang event ng client.
+
+2
+00:00:09,104 --> 00:00:14,418
+Ang hosts ang maglalagay sa shop ninyo bilang coordinator ng event nila.
+
+3
+00:00:14,418 --> 00:00:18,920
+Kapag naka-on ang access, lalabas ang event sa account ninyo.
+
+4
+00:00:20,620 --> 00:00:28,876
+Para makita ang events ninyo: pumunta sa Clients, i-tap ang Show and sort, at sa Show, piliin ang Coordinating.
+
+5
+00:00:30,576 --> 00:00:33,602
+Bawat event ay may tatlong buttons.
+
+6
+00:00:33,602 --> 00:00:37,320
+Dashboard, para buksan ang event ng couple.
+
+7
+00:00:37,320 --> 00:00:40,519
+Chats, para sa usapan ninyo ng hosts.
+
+8
+00:00:40,519 --> 00:00:43,632
+At Hub, para sa guest page ng event.
+
+9
+00:00:45,332 --> 00:00:47,702
+Pwede rin mula sa client mismo.
+
+10
+00:00:47,702 --> 00:00:51,984
+May Coordinator na tatak, at i-tap ang Open their event.
+
+11
+00:00:51,984 --> 00:00:53,972
+Katabi nito ang Open chat.
+
+12
+00:00:55,672 --> 00:01:00,591
+Sa taas, may dark na linya: Coordinating, at ang pangalan ng event.
+
+13
+00:01:00,591 --> 00:01:03,748
+Lahat sa ilalim ay ang dashboard ng couple.
+
+14
+00:01:03,748 --> 00:01:06,832
+Para bumalik, i-tap ang Back to your shop.
+
+15
+00:01:08,532 --> 00:01:12,036
+Sa loob ng event, iba ang tabs sa ibaba.
+
+16
+00:01:12,036 --> 00:01:14,926
+Today, mga gagawin para sa event.
+
+17
+00:01:14,926 --> 00:01:17,729
+Guests, ang guest list at seats.
+
+18
+00:01:17,729 --> 00:01:20,707
+Suppliers, ang lahat ng suppliers.
+
+19
+00:01:20,707 --> 00:01:25,524
+Memories, mga litrato. At Hub, ang guest page ng event.
+
+20
+00:01:27,224 --> 00:01:30,656
+Sa susunod na video: Sa araw ng event.
+

@@ -1,0 +1,28 @@
+1
+00:00:02,700 --> 00:00:06,540
+Corporate event guide, part six: Event Hub.
+
+2
+00:00:08,240 --> 00:00:12,662
+Sa Hub ninyo inaayos ang page na makikita ng mga dadalo.
+
+3
+00:00:12,662 --> 00:00:19,928
+I-tap ang Pages. May mata sa tabi ng bawat page: doon ninyo pipiliin kung ano ang ipapakita.
+
+4
+00:00:21,628 --> 00:00:32,514
+Sa What guests see, i-check kung ano ang makikita sa bawat yugto, gaya ng Invitation: ang program ng araw, ang Map papunta sa venue, at ang Dress code.
+
+5
+00:00:32,514 --> 00:00:35,542
+I-tap ang Keep, tapos Done sa taas ng Hub.
+
+6
+00:00:35,542 --> 00:00:40,012
+Makikita lang ito ng mga dadalo kapag pinindot ninyo ang Done.
+
+7
+00:00:41,712 --> 00:00:45,960
+Sa susunod na video: Sa araw ng event at receipts.
+

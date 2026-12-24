@@ -1,0 +1,40 @@
+1
+00:00:02,700 --> 00:00:06,180
+Debut guide, part seven: Event Hub.
+
+2
+00:00:07,880 --> 00:00:13,607
+Ang Hub ay ang Event Hub Maker, kung saan ninyo inaayos ang page ng guests.
+
+3
+00:00:13,607 --> 00:00:21,320
+I-tap ang Pages. May mata sa tabi ng bawat page: doon ninyo pipiliin kung ano ang makikita ng guests.
+
+4
+00:00:23,020 --> 00:00:33,571
+Sa What guests see, i-check kung ano ang makikita nila sa bawat yugto, gaya ng Invitation at The Day: ang program ng araw, ang Map, at ang Dress code.
+
+5
+00:00:33,571 --> 00:00:36,525
+I-tap ang Keep, tapos Done sa taas ng Hub.
+
+6
+00:00:36,525 --> 00:00:41,308
+Makikita lang ng guests ang pagbabago kapag pinindot ninyo ang Done.
+
+7
+00:00:43,008 --> 00:00:47,968
+Para makita ang itsura nito sa guests, i-tap ang mata sa taas ng Hub.
+
+8
+00:00:47,968 --> 00:00:53,287
+Ang Preview as a guest ay ipapakita ang mga binago ninyo bago pa ang Done.
+
+9
+00:00:53,287 --> 00:00:57,744
+Ang Open the live page naman ay ang nakikita ng guests ngayon.
+
+10
+00:00:59,444 --> 00:01:03,668
+Sa susunod na video: Sa araw ng debut at Memories.
+

@@ -1,0 +1,68 @@
+1
+00:00:02,700 --> 00:00:06,540
+Birthday guide, part two: Tour ng dashboard.
+
+2
+00:00:08,240 --> 00:00:11,371
+Ito ang Today ng birthday event ninyo.
+
+3
+00:00:11,371 --> 00:00:17,797
+Nasa Needs you today ang mga susunod na gagawin, gaya ng Set your party theme.
+
+4
+00:00:17,797 --> 00:00:21,587
+Sa ibaba, limang tabs. Today, ang mga gagawin.
+
+5
+00:00:21,587 --> 00:00:24,718
+Guests, ang mga bisita at invitations.
+
+6
+00:00:24,718 --> 00:00:27,766
+Suppliers, para maghanap at mag-book.
+
+7
+00:00:27,766 --> 00:00:30,650
+Memories, ang mga litrato at video.
+
+8
+00:00:30,650 --> 00:00:35,840
+At Hub, kung saan ninyo inaayos ang page na makikita ng guests.
+
+9
+00:00:37,540 --> 00:00:45,900
+Sa ilalim ng pangalan ng event, ang days to go hanggang sa party, ang to pay, ang schedule, at ang plan ninyo.
+
+10
+00:00:45,900 --> 00:00:47,572
+Free Event ang simula.
+
+11
+00:00:49,272 --> 00:00:56,070
+Sa taas, ang speech bubble ay ang chats ninyo sa suppliers, at ang bell ay ang notifications.
+
+12
+00:00:56,070 --> 00:00:59,798
+Ang gear sa tabi ng pangalan ay ang Event settings.
+
+13
+00:00:59,798 --> 00:01:03,672
+At ang bilog na may initials ninyo, ang account menu.
+
+14
+00:01:05,372 --> 00:01:11,948
+Sa account menu, nandito ang Video guides, gaya nitong pinapanood ninyo, at ang Help.
+
+15
+00:01:11,948 --> 00:01:15,353
+May Show me around din para ulitin ang tour.
+
+16
+00:01:15,353 --> 00:01:17,132
+Nasa dulo ang Sign out.
+
+17
+00:01:18,832 --> 00:01:22,744
+Sa susunod na video: Unang setup at ang link.
+

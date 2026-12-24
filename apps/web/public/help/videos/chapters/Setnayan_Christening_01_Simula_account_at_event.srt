@@ -1,0 +1,88 @@
+1
+00:00:02,700 --> 00:00:07,435
+Hi po, mga magulang, at congrats sa bagong blessing ninyo!
+
+2
+00:00:07,435 --> 00:00:11,436
+Binyag guide, part one: Simula: account at event.
+
+3
+00:00:13,136 --> 00:00:15,374
+Mag-sign up sa setnayan.com.
+
+4
+00:00:15,374 --> 00:00:18,652
+Ang unang tanong: How should we call you?
+
+5
+00:00:18,652 --> 00:00:23,288
+I-type ang pangalan ninyo sa Display name, tapos Continue.
+
+6
+00:00:24,988 --> 00:00:27,321
+Step 2: anong klaseng event?
+
+7
+00:00:27,321 --> 00:00:30,404
+Sa Who is it for, naka-You sa simula.
+
+8
+00:00:30,404 --> 00:00:36,820
+Pero ang binyag ay para kay baby, kaya i-tap ito, at piliin ang Someone else.
+
+9
+00:00:38,520 --> 00:00:45,280
+Mag-scroll pababa, at lalabas na ang Christening, ang tawag ng Setnayan sa binyag.
+
+10
+00:00:45,280 --> 00:00:46,104
+I-tap ito.
+
+11
+00:00:47,804 --> 00:00:50,429
+Step 3: Who are we celebrating?
+
+12
+00:00:50,429 --> 00:00:54,323
+I-type ang first name ni baby, tapos Continue.
+
+13
+00:00:54,323 --> 00:00:59,996
+Dito kukunin ang pangalan ng event, halimbawa, Mateo’s Christening.
+
+14
+00:01:01,696 --> 00:01:07,149
+Step 4: When is it? Sa Specific dates, pumili ng araw sa calendar.
+
+15
+00:01:07,149 --> 00:01:15,577
+Kung hinihintay pa ang schedule ng simbahan, pwedeng hanggang apat na araw, o piliin ang Not sure yet.
+
+16
+00:01:15,577 --> 00:01:16,816
+Tapos Continue.
+
+17
+00:01:18,516 --> 00:01:20,837
+Step 5: Where is it happening?
+
+18
+00:01:20,837 --> 00:01:24,782
+Piliin ang region, tapos i-tap ang Create my event.
+
+19
+00:01:24,782 --> 00:01:29,268
+Gagawin na ang event ng binyag, at dadalhin kayo sa Today.
+
+20
+00:01:30,968 --> 00:01:34,701
+Pagkagawa ng event, may maikling welcome sa Today.
+
+21
+00:01:34,701 --> 00:01:39,032
+I-tap ang Finish, o Skip kung gusto ninyong mag-ikot muna.
+
+22
+00:01:40,732 --> 00:01:43,972
+Sa susunod na video: Tour ng dashboard.
+

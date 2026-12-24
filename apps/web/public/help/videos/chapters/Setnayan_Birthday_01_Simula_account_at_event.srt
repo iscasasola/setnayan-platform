@@ -1,0 +1,92 @@
+1
+00:00:02,700 --> 00:00:06,020
+Hi po, at happy birthday sa celebrant!
+
+2
+00:00:06,020 --> 00:00:10,476
+Birthday guide, part one: Simula: account at event.
+
+3
+00:00:12,176 --> 00:00:14,414
+Mag-sign up sa setnayan.com.
+
+4
+00:00:14,414 --> 00:00:17,692
+Ang unang tanong: How should we call you?
+
+5
+00:00:17,692 --> 00:00:22,328
+I-type ang pangalan ninyo sa Display name, tapos Continue.
+
+6
+00:00:24,028 --> 00:00:26,272
+Step 2: anong klaseng event?
+
+7
+00:00:26,272 --> 00:00:28,517
+Birthday ang pipiliin natin.
+
+8
+00:00:28,517 --> 00:00:36,052
+Pero tingnan muna ang Who is it for sa taas, dahil doon ninyo sasabihin kung kanino ang party.
+
+9
+00:00:37,752 --> 00:00:40,976
+Naka-You ito kung sarili ninyong birthday.
+
+10
+00:00:40,976 --> 00:00:47,194
+Kung para sa anak, sa magulang, o kay Lola, i-tap ito at piliin ang Someone else.
+
+11
+00:00:47,194 --> 00:00:49,344
+Tapos i-tap na ang Birthday.
+
+12
+00:00:51,044 --> 00:00:53,377
+Step 3: Who are we celebrating?
+
+13
+00:00:53,377 --> 00:00:58,269
+First name lang ang kailangan, gaya ng Lola Rosa, tapos Continue.
+
+14
+00:00:58,269 --> 00:01:04,892
+Kung sarili ninyong birthday, wala nang ita-type, dahil nakalagay na ang pangalan ninyo.
+
+15
+00:01:06,592 --> 00:01:15,361
+Step 4: When is it? Kung may petsa na, Specific dates: pumili ng isa hanggang apat na araw sa calendar.
+
+16
+00:01:15,361 --> 00:01:21,491
+Hindi pa sigurado? Piliin ang Not sure yet, at tutulungan kayong pumili.
+
+17
+00:01:21,491 --> 00:01:22,768
+Tapos Continue.
+
+18
+00:01:24,468 --> 00:01:26,797
+Step 5: Where is it happening?
+
+19
+00:01:26,797 --> 00:01:32,696
+Piliin ang region ninyo, para malapit sa inyo ang mga supplier na ipapakita.
+
+20
+00:01:32,696 --> 00:01:38,052
+Tapos i-tap ang Create my event, at gawa na ang birthday event ninyo.
+
+21
+00:01:39,752 --> 00:01:46,775
+Pagkagawa ng event, may maikling welcome sa Today: nakalista na rito ang kailangan ng party ninyo.
+
+22
+00:01:46,775 --> 00:01:49,856
+I-tap ang Finish, o Skip, at handa na kayo.
+
+23
+00:01:51,556 --> 00:01:54,796
+Sa susunod na video: Tour ng dashboard.
+

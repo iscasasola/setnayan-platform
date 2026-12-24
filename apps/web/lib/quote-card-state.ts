@@ -49,6 +49,8 @@ export type QuoteCardInput = {
    * nothing about versions and behaves exactly as before.
    */
   version?: number | null;
+  /** 25 Dec 2026 · its booking was cancelled (`quoteWasCancelled`, lib/cancelled-quote.ts). Absent = not known to be. */
+  cancelled?: boolean;
 };
 
 export type QuoteCardPrimary =
@@ -108,11 +110,28 @@ export type QuoteCardState = {
 const CONFIRMED_HANDSHAKE: ReadonlySet<LockRequestState> = new Set(['locked', 'requested']);
 
 export function quoteCardState(input: QuoteCardInput): QuoteCardState {
-  const { status, isLatest, viewer, handshake = null, version = null } = input;
+  const { status, isLatest, viewer, handshake = null, version = null, cancelled = false } = input;
   const couple = viewer === 'couple';
   const updated = typeof version === 'number' && version > 1;
   const reviseLabel: QuoteCardState['reviseLabel'] = updated ? 'Update again' : 'Update this quote';
   const view: QuoteCardPrimary = { kind: 'view', label: 'View quote' };
+
+  // ── ITS BOOKING WAS CANCELLED: both sides read "Cancelled", nothing here books. The couple's "Ask this shop again" is
+  // the card's own (lib/cancelled-quote.ts); the shop answers it with a new quote.
+  if (cancelled) {
+    return {
+      primary: view,
+      offerCounter: false,
+      offerRevise: false,
+      offerLock: false,
+      offerLockAnswer: false,
+      note: 'Cancelled',
+      history: true,
+      badge: null,
+      offerAcceptUpdate: false,
+      reviseLabel,
+    };
+  }
 
   // ── HISTORY: anything that is not the live quote. A superseded row stays in
   // the thread so the trail of what changed is legible; an earlier row that

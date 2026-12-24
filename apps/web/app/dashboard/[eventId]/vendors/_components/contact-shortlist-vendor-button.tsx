@@ -33,6 +33,7 @@ export function ContactShortlistVendorButton({
   eventId,
   vendorId,
   vendorProfileId,
+  askAgain,
   label = 'Contact supplier',
   pendingLabel = 'Opening…',
   ariaLabel,
@@ -47,6 +48,8 @@ export function ContactShortlistVendorButton({
   /** A marketplace vendor_profiles id, with no shortlist row to resolve it
    *  through — the follow-gate's public-profile / search-card entry point. */
   vendorProfileId?: string;
+  /** 🔁 With `vendorProfileId`: "Ask this shop again" after a cancelled booking (`contactVendorProfile`). */
+  askAgain?: { serviceIds?: readonly string[] | null };
   /**
    * Presentation props (Explore Replan slice D). The bench's three-action card
    * PORTS this shipped primitive rather than mounting a second composer, so it
@@ -75,7 +78,7 @@ export function ContactShortlistVendorButton({
       // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`) — with its Try again.
       const unheard = () => ({ status: 'error' as const, message: 'Could not open the conversation. Check your connection and try again.' });
       const res = vendorProfileId
-        ? await contactVendorProfile({ eventId, vendorProfileId }).catch(unheard)
+        ? await contactVendorProfile({ eventId, vendorProfileId, ...(askAgain ? { askAgain } : {}) }).catch(unheard)
         : await contactShortlistVendor({ eventId, vendorId: vendorId! }).catch(unheard);
       if (res.status === 'ok') {
         router.push(`/dashboard/${res.eventId}/messages/${res.threadId}`);

@@ -936,7 +936,7 @@ export function OpenedPayment({
       ) : p.screenshot_url ? (
         /* A picture we hold but could not open is said, never left out: the page read as if they sent none. */
         <p role="alert" data-proof-unopened="" className="mt-3 text-sn-base text-ink">
-          They sent a picture, but it couldn’t be opened. Reload the page. If it still doesn’t open, use Ask to resubmit below.
+          Their picture couldn’t be opened. Reload the page, or ask them to resubmit.
         </p>
       ) : null}
 

@@ -280,7 +280,7 @@ export function buildBudgetLiveSummary(
       if (!li.due_date) continue;
       const amount = Number(li.amount_php);
       const paidForLine = s.payments
-        .filter((p) => p.line_item_id === li.line_item_id)
+        .filter((p) => p.line_item_id === li.line_item_id && !p.payment_refused_at)
         .reduce((acc, p) => acc + Number(p.amount_php), 0);
       const remainingForLine = amount - paidForLine;
       if (remainingForLine <= 0) continue;
@@ -606,7 +606,8 @@ export async function fetchVendorBudgetSummary(
     supabase
       .from('event_vendor_payments')
       .select(
-        'payment_id,event_id,vendor_id,line_item_id,amount_php,paid_at,method,reference,notes,created_at',
+        // Both answers are read: without `vendor_confirmed_at` a confirmed payment counts as ₱0 (`paymentCounts`).
+        'payment_id,event_id,vendor_id,line_item_id,amount_php,paid_at,method,reference,notes,created_at,payment_refused_at,vendor_confirmed_at',
       )
       .eq('event_id', eventId)
       .eq('vendor_id', vendorId)
@@ -910,7 +911,7 @@ export function renderBudgetIcs(args: {
       // Skip line items that are fully covered by payments to keep the
       // calendar focused on still-owed money.
       const paidForLine = summary.payments
-        .filter((p) => p.line_item_id === li.line_item_id)
+        .filter((p) => p.line_item_id === li.line_item_id && !p.payment_refused_at)
         .reduce((acc, p) => acc + Number(p.amount_php), 0);
       const isFullyPaid = paidForLine >= Number(li.amount_php) && Number(li.amount_php) > 0;
       if (isFullyPaid) continue;

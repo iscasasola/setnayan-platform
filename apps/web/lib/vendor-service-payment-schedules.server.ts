@@ -11,6 +11,7 @@ import { isStoredPaymentNote } from './payment-note-words';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import {
+  installmentAPaymentFinishes,
   computeStepper,
   rowToCoupleFacing,
   type CoupleFacingScheduleItem,
@@ -20,6 +21,7 @@ import {
   type PlanProgress,
   type PolicySnapshot,
 } from '@/lib/vendor-service-payment-schedules';
+import { PLAN_PAYMENT_COLUMNS, planPaymentOf, type PlanPaymentRow } from '@/lib/plan-payments';
 import { displayUrlForPrivateStoredAsset } from '@/lib/uploads';
 import { budgetPaymentProofPolicy } from '@/lib/r2-client-ref';
 import {
@@ -156,23 +158,42 @@ export async function fetchPlanProgressForCouple(opts: {
 
   // The couple's logged payments on this booking (couple-RLS) — only the seq +
   // confirmation flag matter for the stepper.
-  const { data: payRows, error: payError } = await authedClient
-    .from('event_vendor_payments')
-    .select('schedule_instance_seq, vendor_confirmed_at, payment_refused_at')
-    .eq('event_id', eventId)
-    .eq('vendor_id', eventVendorId);
-  const payments: PaymentSeqState[] = ((payRows ?? []) as Array<{
-    schedule_instance_seq: number | null;
-    vendor_confirmed_at: string | null;
-    payment_refused_at: string | null;
-  }>).map((p) => ({
-    schedule_instance_seq: p.schedule_instance_seq,
-    vendor_confirmed: p.vendor_confirmed_at != null,
-    refused: p.payment_refused_at != null,
-  }));
+  const [{ data: payRows, error: payError }, { data: booking, error: bookingError }] = await Promise.all([
+    authedClient
+      .from('event_vendor_payments')
+      .select(PLAN_PAYMENT_COLUMNS)
+      .eq('event_id', eventId)
+      .eq('vendor_id', eventVendorId),
+    authedClient.from('event_vendors').select('deposit_declined_at').eq('event_id', eventId).eq('vendor_id', eventVendorId).maybeSingle(),
+  ]);
+  const declinedAt = (booking as { deposit_declined_at: string | null } | null)?.deposit_declined_at ?? null;
+  const payments: PaymentSeqState[] = ((payRows ?? []) as unknown as PlanPaymentRow[]).map((p) => planPaymentOf(p, declinedAt));
 
   // A refused payments read folds as "nothing paid" — every installment would read 'due'. Said, not hidden.
-  return { steps: computeStepper(instances, payments), clearedAt, isDefaultSeeded, readComplete: !payError };
+  return { steps: computeStepper(instances, payments), clearedAt, isDefaultSeeded, readComplete: !payError && !bookingError };
+}
+
+/**
+ * The plan instalment a payment about to be logged finishes, for its `schedule_instance_seq`: the shop's Money page and
+ * the "Mark payment cleared" gate read a paid instalment by that name (`installmentAPaymentFinishes`). Null with no
+ * plan, for part of an instalment, or when a read is refused: the payment is recorded either way, only unnamed.
+ */
+export async function installmentForPayment(client: SupabaseClient, eventId: string, eventVendorId: string, amountPhp: number): Promise<number | null> {
+  const [plan, pays, booking] = await Promise.all([
+    client.from('event_vendor_payment_plan').select('instances_json').eq('event_id', eventId).eq('event_vendor_id', eventVendorId).maybeSingle(),
+    client.from('event_vendor_payments').select(PLAN_PAYMENT_COLUMNS).eq('event_id', eventId).eq('vendor_id', eventVendorId),
+    client.from('event_vendors').select('deposit_declined_at').eq('event_id', eventId).eq('vendor_id', eventVendorId).maybeSingle(),
+  ]);
+  const failed = plan.error ?? pays.error ?? booking.error;
+  if (failed) {
+    logQueryError('installmentForPayment', failed, { eventId, eventVendorId }, 'graceful_degrade');
+    return null;
+  }
+  const raw = (plan.data as { instances_json: unknown } | null)?.instances_json;
+  if (!Array.isArray(raw) || raw.length === 0) return null;
+  const declinedAt = (booking.data as { deposit_declined_at: string | null } | null)?.deposit_declined_at ?? null;
+  const logged = ((pays.data ?? []) as unknown as PlanPaymentRow[]).map((p) => planPaymentOf(p, declinedAt));
+  return installmentAPaymentFinishes(raw as PlanInstance[], logged, amountPhp);
 }
 
 /**
@@ -217,10 +238,10 @@ export async function readPlanProgressForVendor(opts: {
   // 1. The vendor's bookings on this event (ownership-scoped).
   const { data: bookings, error: bookingsError } = await adminClient
     .from('event_vendors')
-    .select('vendor_id, vendor_name')
+    .select('vendor_id, vendor_name, deposit_declined_at')
     .eq('event_id', eventId)
     .eq('marketplace_vendor_id', vendorProfileId);
-  const evRows = (bookings ?? []) as Array<{ vendor_id: string; vendor_name: string | null }>;
+  const evRows = (bookings ?? []) as Array<{ vendor_id: string; vendor_name: string | null; deposit_declined_at: string | null }>;
   if (bookingsError) {
     logQueryError('readPlanProgressForVendor.bookings', bookingsError, { eventId, vendorProfileId }, 'graceful_degrade');
     return { plans: [], complete: false };
@@ -248,21 +269,13 @@ export async function readPlanProgressForVendor(opts: {
   // 3. All logged payments on those bookings (seq + confirm flag).
   const { data: payRows, error: payError } = await adminClient
     .from('event_vendor_payments')
-    .select('vendor_id, schedule_instance_seq, vendor_confirmed_at, payment_refused_at')
+    .select(`vendor_id, ${PLAN_PAYMENT_COLUMNS}`)
     .in('vendor_id', eventVendorIds);
   const paymentsByVendor = new Map<string, PaymentSeqState[]>();
-  for (const p of (payRows ?? []) as Array<{
-    vendor_id: string;
-    schedule_instance_seq: number | null;
-    vendor_confirmed_at: string | null;
-    payment_refused_at: string | null;
-  }>) {
+  const declinedBy = new Map(evRows.map((b) => [b.vendor_id, b.deposit_declined_at]));
+  for (const p of (payRows ?? []) as unknown as Array<PlanPaymentRow & { vendor_id: string }>) {
     const list = paymentsByVendor.get(p.vendor_id) ?? [];
-    list.push({
-      schedule_instance_seq: p.schedule_instance_seq,
-      vendor_confirmed: p.vendor_confirmed_at != null,
-      refused: p.payment_refused_at != null,
-    });
+    list.push(planPaymentOf(p, declinedBy.get(p.vendor_id)));
     paymentsByVendor.set(p.vendor_id, list);
   }
 

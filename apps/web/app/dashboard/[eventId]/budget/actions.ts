@@ -15,6 +15,7 @@ import { isRedirectError } from 'next/dist/client/components/redirect-error';
 import { refuseLimitedHelper, limitedHelperRefusal } from '@/lib/host-gate';
 import { readOneBookingMoney } from '@/lib/event-vendor-money';
 import { manilaTodayISO } from '@/lib/event-board';
+import { installmentForPayment } from '@/lib/vendor-service-payment-schedules.server';
 
 // Hard upper bound on the budget setter (₱100,000,000 = 10_000_000_000
 // centavos). Captures real-world Filipino wedding budgets without
@@ -533,6 +534,9 @@ export async function logPayment(formData: FormData) {
   // is booked and settled as the couple sees it. Never a word about a fee (R12).
   const notYet = await coupleMoneyNotYet(createAdminClient(), vendorId, isLockHandshakeEnabled());
   if (notYet) throw new Error(notYet);
+
+  // The form names an instalment only where it asks; else the one this payment finishes.
+  scheduleInstanceSeq ??= await installmentForPayment(supabase, eventId, vendorId, amount);
 
   const { error } = await supabase.from('event_vendor_payments').insert({
     event_id: eventId,

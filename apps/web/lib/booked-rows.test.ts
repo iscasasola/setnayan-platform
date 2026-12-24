@@ -169,7 +169,7 @@ test('the workspace door to the same flow says the same words — "Report a prob
   const at = src.indexOf('export function DisputeLinkButton');
   assert.ok(at > 0, 'DisputeLinkButton moved — re-anchor this guard, do not drop it');
   const door = src.slice(at, src.indexOf('\n}\n', at));
-  assert.match(door, /href=\{`\/dashboard\/\$\{eventId\}\/disputes`\}/, 'the door still opens the disputes flow');
+  assert.match(door, /href=\{`\/dashboard\/\$\{eventId\}\/disputes\?supplier=\$\{vendorId\}`\}/, 'the door still opens the disputes flow, on this supplier');
   assert.match(door, />\s*Report a problem\s*</, 'the door must read "Report a problem"');
   assert.doesNotMatch(src, /refund/i, 'a cancel/dispute door must never promise a refund (owner 2026-10-08)');
 });

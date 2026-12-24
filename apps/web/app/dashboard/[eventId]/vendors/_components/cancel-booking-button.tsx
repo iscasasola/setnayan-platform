@@ -135,7 +135,7 @@ export function CancelBookingButton({
           // the submit. Push the host to the dispute flow. Server already
           // declined the delete so the row is intact.
           setDialog({ kind: 'closed' });
-          router.push(`/dashboard/${eventId}/disputes`);
+          router.push(`/dashboard/${eventId}/disputes?supplier=${vendorId}`);
           return;
         case 'has_logged_payments':
           // SUP-67: payments are logged against this supplier. The row is
@@ -226,14 +226,17 @@ export function CancelBookingButton({
 
 export function DisputeLinkButton({
   eventId,
+  vendorId,
   variant = 'pill',
 }: {
   eventId: string;
+  /** The booking pressed: the report opens with this supplier already chosen. */
+  vendorId: string;
   variant?: 'pill' | 'cta';
 }) {
   const className = actionButtonClass('warn', { quiet: variant !== 'cta' });
   return (
-    <Link href={`/dashboard/${eventId}/disputes`} className={className}>
+    <Link href={`/dashboard/${eventId}/disputes?supplier=${vendorId}`} className={className}>
       <AlertTriangle aria-hidden strokeWidth={1.9} />
       <span className="lbl">Report a problem</span>
     </Link>

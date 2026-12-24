@@ -4,6 +4,7 @@ import { logQueryError } from '@/lib/supabase/error-detect';
 import { manilaMidnightIso } from '@/lib/supplier-today-v2.server';
 import { readChecklistDoneSince } from '@/lib/checklist';
 import type { EventTodayDone } from '@/lib/event-today';
+import { paymentWaitsForConfirm } from '@/lib/paid-to-vendor';
 
 /**
  * lib/event-today-done.server.ts — WHAT THIS EVENT FINISHED TODAY, for the greyed rows at the end of Today's list
@@ -27,7 +28,7 @@ export async function readEventDoneToday(supabase: SupabaseClient, eventId: stri
     // The plan's own table is read beside its one reader (`lib/checklist.ts`), never here.
     readChecklistDoneSince(supabase, eventId, since),
     supabase.from('event_preparation_items').select('item_id, label').eq('event_id', eventId).gte('completed_at', since).order('completed_at', { ascending: true }),
-    supabase.from('event_vendor_payments').select('payment_id, vendor_id').eq('event_id', eventId).is('payment_refused_at', null).gte('created_at', since).order('created_at', { ascending: true }),
+    supabase.from('event_vendor_payments').select('payment_id, vendor_id, vendor_confirmed_at, payment_refused_at, is_deposit_record').eq('event_id', eventId).is('payment_refused_at', null).gte('created_at', since).order('created_at', { ascending: true }),
   ]);
   if (tasks === null) return null;
   const bad = [steps, pays].find((r) => r.error);
@@ -35,19 +36,33 @@ export async function readEventDoneToday(supabase: SupabaseClient, eventId: stri
     logQueryError('event-today: done today', bad.error, { event_id: eventId }, 'graceful_degrade');
     return null;
   }
-  const payRows = (pays.data ?? []) as Array<{ payment_id: string; vendor_id: string }>;
+  const payRows = (pays.data ?? []) as Array<{ payment_id: string; vendor_id: string; vendor_confirmed_at: string | null; payment_refused_at: string | null; is_deposit_record: boolean | null }>;
   let names = new Map<string, string>();
+  const shopConfirms = new Set<string>();
+  const refusedFirst = new Set<string>();
   if (payRows.length > 0) {
     const ids = [...new Set(payRows.map((p) => p.vendor_id))];
-    const vendors = await supabase.from('event_vendors').select('vendor_id, vendor_name').in('vendor_id', ids);
+    const vendors = await supabase.from('event_vendors').select('vendor_id, vendor_name, marketplace_vendor_id, deposit_declined_at').in('vendor_id', ids);
     if (vendors.error) {
       logQueryError('event-today: done today (suppliers)', vendors.error, { event_id: eventId }, 'graceful_degrade');
       return null;
     }
+    for (const v of (vendors.data ?? []) as Array<{ vendor_id: string; marketplace_vendor_id: string | null; deposit_declined_at: string | null }>) {
+      if (v.marketplace_vendor_id) shopConfirms.add(v.vendor_id);
+      if (v.deposit_declined_at) refusedFirst.add(v.vendor_id);
+    }
     names = new Map(((vendors.data ?? []) as Array<{ vendor_id: string; vendor_name: string | null }>).map((v) => [v.vendor_id, v.vendor_name?.trim() || 'your supplier']));
   }
   return [
-    ...payRows.map((p) => ({ key: `done:pay:${p.payment_id}`, title: `Pay ${names.get(p.vendor_id) ?? 'your supplier'}`, line: 'Paid · Done' })),
+    // A first payment the shop said never came is not done (its "no" sits on the booking, not on the row); one it has not
+    // answered yet is recorded, not paid: Budget beside this read ₱0 paid (couple walk, 24 Dec 2026).
+    ...payRows
+      .filter((p) => !(p.is_deposit_record && refusedFirst.has(p.vendor_id)))
+      .map((p) => ({
+        key: `done:pay:${p.payment_id}`,
+        title: `Pay ${names.get(p.vendor_id) ?? 'your supplier'}`,
+        line: paymentWaitsForConfirm(p, shopConfirms.has(p.vendor_id)) ? 'Recorded · waiting for them to confirm' : 'Paid · Done',
+      })),
     ...tasks.map((t) => ({ key: `done:task:${t.item_id}`, title: t.title?.trim() || 'A plan task', line: 'Done' })),
     ...((steps.data ?? []) as Array<{ item_id: string; label: string | null }>).map((t) => ({ key: `done:step:${t.item_id}`, title: t.label?.trim() || 'A plan step', line: 'Done' })),
   ];

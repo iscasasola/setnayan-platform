@@ -62,10 +62,11 @@ export function PaymentHistoryList({
             className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 border-t border-ink/10 pt-1 text-[11px] text-ink/70 first:border-t-0 first:pt-0"
           >
             <span className="font-medium text-ink">{pesoFromCentavos(r.amountCentavos)}</span>
-            <span>{r.paidOn}</span>
-            {r.method ? <span>· {r.method}</span> : null}
+            {/* Each dot ends its own words, so a row that wraps never starts a line with one. */}
+            <span>{r.paidOn} ·</span>
+            {r.method ? <span>{r.method} ·</span> : null}
             <span className={r.refused ? 'text-danger-700' : r.confirmed ? 'text-success-700' : 'text-ink/55'}>
-              · {r.statusLine}
+              {r.statusLine}
             </span>
           </li>
         ))}

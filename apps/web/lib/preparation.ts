@@ -353,7 +353,9 @@ async function fetchPaymentItems(
     supabase
       .from('event_vendor_payments')
       .select('line_item_id, amount_php')
-      .eq('event_id', eventId),
+      .eq('event_id', eventId)
+      // A payment the supplier says never arrived settles nothing: its milestone is still owed.
+      .is('payment_refused_at', null),
   ]);
 
   if (lineItemsRes.error) {

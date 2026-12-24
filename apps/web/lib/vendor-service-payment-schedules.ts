@@ -380,7 +380,7 @@ export function defaultPaymentScheduleRows(): PaymentScheduleItemRow[] {
 // the couple + vendor steppers render. No I/O — the server fetchers below shape
 // the inputs.
 //
-//   • 'due'     — no payment logged against this installment seq yet.
+//   • 'due'     — the payments logged do not cover this installment yet.
 //   • 'pending' — a payment is logged but the vendor hasn't confirmed it.
 //   • 'paid'    — a payment for this seq is vendor-confirmed.
 // Plus the plan-level `cleared_at` = the whole booking is settled.
@@ -390,11 +390,31 @@ export function defaultPaymentScheduleRows(): PaymentScheduleItemRow[] {
 export type InstallmentState = 'due' | 'pending' | 'paid';
 
 /** A plan installment enriched with its current settlement state. */
-export type StepperInstallment = PlanInstance & { state: InstallmentState };
+export type StepperInstallment = PlanInstance & {
+  state: InstallmentState;
+  /** What of it the supplier has confirmed (PHP). Absent on hand-made steps: `stepReceivedPhp` reads the state. */
+  received_php?: number;
+  /** What of it is logged and waiting on the supplier (PHP). */
+  pending_php?: number;
+  /** A confirmed payment names this instalment by its `seq`, or can be given its name (`paymentsToName`): what the database's own clear gate asks for. */
+  confirmed_by_seq?: boolean;
+};
+
+/** What of this step is confirmed, in pesos. */
+export function stepReceivedPhp(s: Pick<StepperInstallment, 'state' | 'amount_php' | 'received_php'>): number {
+  return s.received_php ?? (s.state === 'paid' ? Number(s.amount_php) || 0 : 0);
+}
+
+/** What of this step nobody has paid or logged yet, in pesos. */
+export function stepOpenPhp(s: Pick<StepperInstallment, 'state' | 'amount_php' | 'received_php' | 'pending_php'>): number {
+  const open = (Number(s.amount_php) || 0) - stepReceivedPhp(s) - (s.pending_php ?? 0);
+  // A step waiting on a confirm is fully logged: what waits is what is left of it.
+  return open > 0 ? Math.round(open * 100) / 100 : s.pending_php || Number(s.amount_php) || 0;
+}
 
 /**
- * The minimal payment shape the stepper needs: which installment a payment is
- * attributed to (seq) + whether the vendor has confirmed it.
+ * The payment shape the stepper needs: which installment it names (seq), how much it was, and whether the vendor has
+ * confirmed it.
  */
 export type PaymentSeqState = {
   schedule_instance_seq: number | null;
@@ -406,37 +426,138 @@ export type PaymentSeqState = {
    * `payment_stands` confirms the row, which makes it 'paid'. Absent = false.
    */
   refused?: boolean;
+  /** How much it was. Absent (a hand-made row) = the whole of the instalment it names. */
+  amount_php?: number | string | null;
+};
+
+const planCentavos = (php: number | string | null | undefined): number | null => {
+  if (php === null || php === undefined || php === '') return null;
+  const n = Number(php);
+  return Number.isFinite(n) ? Math.round(n * 100) : null;
 };
 
 /**
- * Fold a plan + its payments into per-installment states.
+ * 💰 HOW FAR THE PAYMENTS REACH DOWN A PLAN — the one fold (walk, 24 Dec 2026).
  *
- * For each plan installment (by seq): 'paid' if ANY payment with that seq is
- * vendor-confirmed, else 'pending' if ANY payment with that seq is logged,
- * unconfirmed and NOT refused (H4), else 'due'. Pure + total.
+ * On a booking made from an accepted quote neither the first payment nor a later one is logged against an instalment
+ * (`schedule_instance_seq` is null), and this fold used to skip such a row: the shop confirmed ₱7,000 and its own Book &
+ * Budget went on reading Paid ₱0 · To collect ₱35,000 · Next ₱7,000, with "Ask for ₱7,000" beside it, while the couple's
+ * budget read ₱7,000 paid. So a payment that names no instalment pays them down in the order they are paid, the way the
+ * couple's own "Amount to pay" already counts (`moneyStep`); and an instalment part-paid is not paid, its form says "the
+ * rest stays due".
+ *
+ *   · 'paid'    — confirmed payments cover it;
+ *   · 'pending' — confirmed and logged payments together cover it;
+ *   · 'due'     — anything less. A refused payment covers nothing.
+ * An instalment with no amount yet is settled only by a payment that names it, and nothing unnamed reaches past it.
  */
+export function settleInstallments<T extends Pick<PlanInstance, 'seq' | 'label' | 'due_date' | 'amount_php'>>(
+  instances: readonly T[],
+  payments: readonly PaymentSeqState[],
+): Map<number, { state: InstallmentState; receivedPhp: number; pendingPhp: number; confirmedBySeq: boolean }> {
+  type Named = { confirmed: number; pending: number; anyConfirmed: boolean; anyPending: boolean; whole: 'paid' | 'pending' | null };
+  const named = new Map<number, Named>();
+  const known = new Set(instances.map((i) => i.seq));
+  let confirmedPool = 0;
+  let pendingPool = 0;
+  for (const p of payments) {
+    if (p.refused && !p.vendor_confirmed) continue;
+    const c = planCentavos(p.amount_php);
+    const seq = p.schedule_instance_seq;
+    if (seq === null || seq === undefined || !known.has(seq)) {
+      if (p.vendor_confirmed) confirmedPool += c ?? 0;
+      else pendingPool += c ?? 0;
+      continue;
+    }
+    const n = named.get(seq) ?? { confirmed: 0, pending: 0, anyConfirmed: false, anyPending: false, whole: null };
+    if (p.vendor_confirmed) {
+      n.anyConfirmed = true;
+      if (c === null) n.whole = 'paid';
+      else n.confirmed += c;
+    } else {
+      n.anyPending = true;
+      if (c === null) n.whole ??= 'pending';
+      else n.pending += c;
+    }
+    named.set(seq, n);
+  }
+
+  const out = new Map<number, { state: InstallmentState; receivedPhp: number; pendingPhp: number; confirmedBySeq: boolean }>();
+  for (const inst of orderPlanSteps([...instances])) {
+    const n = named.get(inst.seq);
+    const need = planCentavos(inst.amount_php);
+    const confirmedBySeq = n?.anyConfirmed ?? false;
+    if (need === null || need <= 0) {
+      out.set(inst.seq, { state: n?.anyConfirmed ? 'paid' : n?.anyPending ? 'pending' : 'due', receivedPhp: 0, pendingPhp: 0, confirmedBySeq });
+      if (need === null) confirmedPool = pendingPool = 0;
+      continue;
+    }
+    // More than it needed carries on to the next one.
+    confirmedPool += Math.max(0, (n?.confirmed ?? 0) - need);
+    let got = n?.whole === 'paid' ? need : Math.min(need, n?.confirmed ?? 0);
+    const more = Math.min(confirmedPool, need - got);
+    got += more;
+    confirmedPool -= more;
+    const left = need - got;
+    pendingPool += Math.max(0, (n?.pending ?? 0) - left);
+    let waits = n?.whole === 'pending' ? left : Math.min(left, n?.pending ?? 0);
+    const moreWaits = Math.min(pendingPool, left - waits);
+    waits += moreWaits;
+    pendingPool -= moreWaits;
+    out.set(inst.seq, {
+      state: got >= need ? 'paid' : got + waits >= need ? 'pending' : 'due',
+      receivedPhp: got / 100,
+      pendingPhp: waits / 100,
+      confirmedBySeq,
+    });
+  }
+  return out;
+}
+
+/** Fold a plan + its payments into per-installment states (`settleInstallments`), in seq order. Pure + total. */
 export function computeStepper(
   instances: PlanInstance[],
   payments: PaymentSeqState[],
 ): StepperInstallment[] {
-  const confirmedSeqs = new Set<number>();
-  const loggedSeqs = new Set<number>();
-  for (const p of payments) {
-    if (p.schedule_instance_seq == null) continue;
-    if (p.vendor_confirmed) confirmedSeqs.add(p.schedule_instance_seq);
-    else if (p.refused) continue;
-    loggedSeqs.add(p.schedule_instance_seq);
-  }
+  const settled = settleInstallments(instances, payments);
+  const nameable = new Set(paymentsToName(instances, payments).map((n) => n.seq));
   return [...instances]
     .sort((a, b) => a.seq - b.seq)
-    .map((inst): StepperInstallment => ({
-      ...inst,
-      state: confirmedSeqs.has(inst.seq)
-        ? 'paid'
-        : loggedSeqs.has(inst.seq)
-          ? 'pending'
-          : 'due',
-    }));
+    .map((inst): StepperInstallment => {
+      const s = settled.get(inst.seq)!;
+      return { ...inst, state: s.state, received_php: s.receivedPhp, pending_php: s.pendingPhp, confirmed_by_seq: s.confirmedBySeq || nameable.has(inst.seq) };
+    });
+}
+
+/**
+ * The confirmed payments that name no instalment yet and the paid instalment each can be given, in the order they are
+ * paid. "Mark payment cleared" writes them first (`clearVendorPaymentPlan`): every first payment made on an accepted
+ * quote before 24 Dec 2026 went unnamed, and the database would refuse to clear a plan that was paid in full.
+ */
+export function paymentsToName(instances: readonly PlanInstance[], payments: readonly PaymentSeqState[]): Array<{ index: number; seq: number }> {
+  const settled = settleInstallments(instances, payments);
+  const known = new Set(instances.map((i) => i.seq));
+  const free = payments.flatMap((p, index) => (p.vendor_confirmed && (p.schedule_instance_seq == null || !known.has(p.schedule_instance_seq)) ? [index] : []));
+  return orderPlanSteps([...instances])
+    .filter((i) => settled.get(i.seq)!.state === 'paid' && !settled.get(i.seq)!.confirmedBySeq)
+    .flatMap((i, k) => (free[k] === undefined ? [] : [{ index: free[k]!, seq: i.seq }]));
+}
+
+/**
+ * The instalment a payment being logged now would finish, so its row can name it (`schedule_instance_seq`): the
+ * database's own readers (the shop's Money page, "Mark payment cleared", a re-split plan) know a paid instalment by
+ * that name alone. Null when it finishes none (part of one), or when any amount is unknown. The first one it finishes is
+ * named when it covers several.
+ */
+export function installmentAPaymentFinishes(
+  instances: readonly PlanInstance[],
+  logged: readonly PaymentSeqState[],
+  amountPhp: number,
+): number | null {
+  const before = settleInstallments(instances, logged);
+  const after = settleInstallments(instances, [...logged, { schedule_instance_seq: null, vendor_confirmed: false, amount_php: amountPhp }]);
+  const finished = orderPlanSteps([...instances]).filter((i) => before.get(i.seq)!.state === 'due' && after.get(i.seq)!.state === 'pending');
+  return finished[0]?.seq ?? null;
 }
 
 /**
@@ -449,9 +570,9 @@ export function computeStepper(
 export type PlanRollup = {
   /** Σ of every installment's resolved amount (PHP). Null amounts count as 0. */
   total: number;
-  /** Σ of vendor-confirmed installments (state 'paid'). */
+  /** Σ of what the vendor has confirmed (a part-paid installment counts its part). */
   received: number;
-  /** Σ of logged-but-unconfirmed installments (state 'pending'). */
+  /** Σ of what is logged and not yet confirmed. */
   pending: number;
   /** Whole-number percent received (0–100); 0 when total is 0. */
   percentReceived: number;
@@ -509,8 +630,8 @@ export function computePlanRollup(steps: StepperInstallment[]): PlanRollup {
   for (const s of steps) {
     const amt = Number(s.amount_php) || 0;
     total += amt;
-    if (s.state === 'paid') received += amt;
-    else if (s.state === 'pending') pending += amt;
+    received += stepReceivedPhp(s);
+    pending += s.pending_php ?? (s.state === 'pending' ? amt : 0);
   }
   const percentReceived =
     total > 0 ? Math.min(100, Math.round((received / total) * 100)) : 0;
@@ -520,7 +641,7 @@ export function computePlanRollup(steps: StepperInstallment[]): PlanRollup {
   const open = orderPlanSteps(steps).filter((s) => s.state !== 'paid');
   const n = open[0];
   const next = n
-    ? { label: n.label, amountPhp: Number(n.amount_php) || 0, dueDate: n.due_date ?? null }
+    ? { label: n.label, amountPhp: stepOpenPhp(n), dueDate: n.due_date ?? null }
     : null;
 
   return { total, received, pending, percentReceived, next };
@@ -533,7 +654,7 @@ export function computePlanRollup(steps: StepperInstallment[]): PlanRollup {
  */
 export function canClearPlan(steps: StepperInstallment[]): boolean {
   if (steps.length === 0) return true;
-  return steps.every((s) => s.state === 'paid');
+  return steps.every((s) => s.state === 'paid' && s.confirmed_by_seq !== false);
 }
 
 /** The full per-booking plan progress: installments + states + cleared flag. */

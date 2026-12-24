@@ -28,6 +28,8 @@ import { lockAnswerReturnTo } from '@/lib/lock-answer-notice';
 import { parseClientRef, lockedQrProofPolicy } from '@/lib/r2-client-ref';
 import { refundDayWords, refundRefusalWords, type RefundAnswer } from '@/lib/client-refunds';
 import { formatPhp } from '@/lib/php';
+import { PLAN_PAYMENT_COLUMNS, planPaymentOf, type PlanPaymentRow } from '@/lib/plan-payments';
+import { paymentsToName, type PlanInstance } from '@/lib/vendor-service-payment-schedules';
 import {
   fetchPendingVendorPayments,
   readPendingVendorPayments,
@@ -289,11 +291,31 @@ export async function clearVendorPaymentPlan(formData: FormData): Promise<void> 
   // Was it already cleared? Skip the couple notify on a re-clear (idempotent).
   const { data: plan } = await admin
     .from('event_vendor_payment_plan')
-    .select('cleared_at')
+    .select('cleared_at, instances_json')
     .eq('event_id', ev.event_id)
     .eq('event_vendor_id', eventVendorId)
     .maybeSingle();
   const wasUncleared = plan != null && plan.cleared_at == null;
+
+  // A confirmed payment that names no instalment is given the one it paid, so the database's gate below can see it.
+  // Scoped to the booking checked above; if it cannot be written, the gate refuses as it did before.
+  if (wasUncleared && Array.isArray(plan.instances_json)) {
+    const { data: rows } = await admin
+      .from('event_vendor_payments')
+      .select(`payment_id, ${PLAN_PAYMENT_COLUMNS}`)
+      .eq('event_id', ev.event_id)
+      .eq('vendor_id', eventVendorId)
+      .order('created_at', { ascending: true });
+    const paid = (rows ?? []) as unknown as Array<PlanPaymentRow & { payment_id: string }>;
+    for (const n of paymentsToName(plan.instances_json as PlanInstance[], paid.map((p) => planPaymentOf(p, null)))) {
+      const { error: nameErr } = await admin
+        .from('event_vendor_payments')
+        .update({ schedule_instance_seq: n.seq })
+        .eq('payment_id', paid[n.index]!.payment_id)
+        .eq('vendor_id', eventVendorId);
+      if (nameErr) console.error('[pay-clear] payment not named:', nameErr.message);
+    }
+  }
 
   // The DB guard. SECURITY DEFINER + re-checks ownership + gates on no
   // unconfirmed installments; sets only cleared_at/by; idempotent. EXECUTE is

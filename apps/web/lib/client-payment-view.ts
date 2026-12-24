@@ -92,7 +92,8 @@ function grossPaymentView(input: ClientPaymentInput): ClientPaymentView {
       meter: { agreedPct: agreed && agreed > 0 ? 100 : 0, paidPct, overPct: 0 },
       next: first
         ? {
-            amountPhp: first.amountPhp!,
+            // The part of it still to come (or waiting on the shop), never the whole of a part-paid row.
+            amountPhp: first.openPhp!,
             name: first.label,
             dueDate: first.dueDate,
             check: first.state === 'pending',
@@ -130,5 +131,5 @@ function grossPaymentView(input: ClientPaymentInput): ClientPaymentView {
 /** The ledger's Next line, worded exactly as a plan row's badge would word it (`priceSummaryOf`'s "Was due" rule). */
 function ledgerNext(amountPhp: number, name: string, dueDate: string | null, today: string): NonNullable<ClientPaymentView['next']> {
   const late = dueDate !== null && dueDate < today;
-  return { amountPhp, name, dueDate, check: false, late, dueText: dueDate ? `${late ? 'Was due' : 'Due'} ${priceDueText(dueDate)}` : null };
+  return { amountPhp, name, dueDate, check: false, late, dueText: dueDate ? `${late ? 'Was due' : 'Due'} ${priceDueText(dueDate, today)}` : null };
 }

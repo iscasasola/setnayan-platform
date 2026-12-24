@@ -271,7 +271,7 @@ function VerbRow({
           </span>
         );
       case 'dispute':
-        return <ActionButton key={v.key} {...common} icon={AlertTriangle} href={`/dashboard/${eventId}/disputes`} prefetch={false} />;
+        return <ActionButton key={v.key} {...common} icon={AlertTriangle} href={`/dashboard/${eventId}/disputes?supplier=${vendorId}`} prefetch={false} />;
       default:
         return null;
     }

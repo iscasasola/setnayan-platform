@@ -1272,7 +1272,8 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   // in the same change, so the key is inert on the POST path too.
   // --------------------------------------------------------------------------
 
-  const stage = inferStage(ev.status);
+  // Nothing moves the status when a shop confirms the first payment: its own stamp says it (walk, 24 Dec 2026).
+  const stage = inferStage(ev.status === 'contracted' && ev.deposit_acknowledged_at ? 'deposit_paid' : ev.status);
   // "Paid so far" through the ONE paid rule (`lib/paid-to-vendor.ts`): the
   // summary's `paidTotal` already applies it (log wins, legacy
   // `deposit_paid_php` only with no logged payment). Only when the summary
@@ -1672,7 +1673,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
             // deposit (deposit_recorded_at, no deposit_paid_php) offers the
             // dispute, never a "Cancel booking" the server can only refuse.
             if (bookingMoneyMoved(ev)) {
-              return <DisputeLinkButton eventId={eventId} variant="cta" />;
+              return <DisputeLinkButton eventId={eventId} vendorId={vendorId} variant="cta" />;
             }
             if (ev.status === 'contracted') {
               return (
@@ -2026,9 +2027,10 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
                   aria-current={stage === st ? 'step' : undefined}
                   className={reached ? 'font-semibold text-ink' : 'text-[color:var(--m-slate-2)]'}
                 >
-                  {idx > 0 ? <span aria-hidden className="mr-1.5 text-[color:var(--m-slate-2)]">—</span> : null}
                   {reached ? <CheckCircle2 aria-hidden className="mr-1 inline h-4 w-4 align-[-3px]" style={{ color: 'rgb(var(--color-ok))' }} strokeWidth={2} /> : null}
                   {STAGE_LABEL[st]}
+                  {/* The dash ends the step before it: at 360 px the last step wrapped as "— Delivered". */}
+                  {idx < STAGE_ORDER.length - 1 ? <span aria-hidden className="ml-1.5 text-[color:var(--m-slate-2)]">—</span> : null}
                 </li>
               );
             })}

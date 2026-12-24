@@ -54,6 +54,9 @@ test('1 · one cap, 4/9 of the screen; the stack scrolls inside itself and never
   assert.equal(pinnedStackMaxHeight(0), PINNED_STACK_CAP);
   // The fixed part (strip + switch) is never clipped: on a short screen the cap gives way to it.
   assert.equal(pinnedStackMaxHeight(161, 155), 'max(155px, 4.5rem, calc(calc(100dvh * 4 / 9) - 161px))');
+  // 🖐 One OPENED pin is drawn whole (walk, 24 Dec 2026: "Answer ›" opened its two buttons out of sight), up to 2/3.
+  assert.equal(pinnedStackMaxHeight(93, 190, 114), 'max(190px, 4.5rem, min(304px, calc(calc(100dvh * 2 / 3) - 93px)), calc(calc(100dvh * 4 / 9) - 93px))');
+  assert.match(read('app/_components/chat/chat-pins.tsx'), /<li key=\{f\.key\} data-chat-pin-open=\{body && openKey === f\.key \? '' : undefined\}>/);
 });
 
 test('2 · the stream pins the strip, Lane B\'s pins, the switch and the expiry line INSIDE the one stack', () => {

@@ -1,3 +1,4 @@
+import { paymentNoteLabel } from './payment-note-words';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import {
@@ -126,7 +127,7 @@ export async function fetchThreadPayments(opts: {
         loggedAtMs,
         amountPhp: p.amount_php,
         method: p.method,
-        label: p.notes,
+        label: paymentNoteLabel(p.notes),
         confirmedAtMs: Number.isFinite(confirmed) ? confirmed : null,
         ofTotalPhp: totalByBooking.get(p.vendor_id) ?? null,
         dispute: readPaymentDispute(p, bookingById.get(p.vendor_id)),

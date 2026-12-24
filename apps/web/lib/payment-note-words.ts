@@ -15,3 +15,9 @@ export function paymentNoteWords(note: string): string {
   if (note === LOCK_NOTE) return 'Reservation fee · waiting for the supplier to confirm';
   return note;
 }
+
+/** The two notes the app writes itself — never the couple's words, so never drawn in quotes as if they had typed them. */
+export const isStoredPaymentNote = (note: string | null | undefined): boolean => note === DATE_HELD_NOTE || note === LOCK_NOTE;
+
+/** What a payment is called on one short row (a chat pin): "₱17,500 · Reservation fee". */
+export const paymentNoteLabel = (note: string | null): string | null => (isStoredPaymentNote(note) ? 'Reservation fee' : note);

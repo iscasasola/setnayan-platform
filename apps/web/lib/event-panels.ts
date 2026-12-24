@@ -167,6 +167,19 @@ export function eventPanelForPath(pathname: string, search: string, eventId: str
   return null;
 }
 
+/**
+ * Whether this address is one of the `address` panels' own (Schedule, Sponsors, Story Maker, Find a supplier, a supplier's
+ * workspace). A soft step to such an address, a `?panel=` on it included, is caught by its intercept, which draws that page
+ * again and never the panel: "Report a problem" on a paid booking did nothing (walk, 24 Dec 2026). A link pressed there
+ * goes to the page itself.
+ */
+export function onAddressPanel(pathname: string, eventId: string): boolean {
+  const base = `/dashboard/${eventId}/`;
+  if (!pathname.startsWith(base)) return false;
+  const rel = pathname.slice(base.length);
+  return (Object.keys(EVENT_PANELS) as EventPanelKey[]).some((k) => (EVENT_PANELS[k] as EventPanel).via === 'address' && matchKey(k, rel) !== null);
+}
+
 /** The open panel named by a tab's `?panel=` (pure): its key, its page's params and its page's own search. */
 export function readEventPanel(
   value: string | string[] | undefined,

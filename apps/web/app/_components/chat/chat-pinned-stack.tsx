@@ -21,7 +21,10 @@
  *
  * 🖐 AN OPENED PIN IS WHOLE (walk, 24 Dec 2026). With the summary strip above it, a 360 × 740 phone left the pins 43 px, so
  * "Answer ›" opened "Confirm received · Not received" out of sight: a press that did nothing. While one pin is open the
- * cap gives way to that ONE row, as it already does to the fixed part, up to 2/3 of the screen; folded, 4/9 is back.
+ * cap gives way to that ONE row, as it already does to the fixed part, up to 4/5 of the screen; folded, 4/9 is back.
+ *
+ * 👁 ONE ROW ALWAYS SHOWS (same walk). On that phone the fixed part alone filled the 4/9, so "₱17,500 · Answer ›" had no
+ * height at all when the chat opened. The first row that waits on you keeps its own height, and the region opens on it.
  *
  * `isolate` gives the stack its own stacking context: nothing pinned can paint over an open panel below it.
  * 🔒 lib/the-pinned-stack-keeps-five-ninths.test.ts
@@ -34,16 +37,16 @@ export const PINNED_STACK_CAP = 'calc(100dvh * 4 / 9)';
 const PINNED_STACK_FLOOR = '4.5rem';
 
 /** The most an opened pin may stretch the stack to, head included. */
-const OPEN_PIN_CAP = 'calc(100dvh * 2 / 3)';
+const OPEN_PIN_CAP = 'calc(100dvh * 4 / 5)';
 
-export function pinnedStackMaxHeight(aboveTopPx: number, fixedPx = 0, openPx = 0): string {
+export function pinnedStackMaxHeight(aboveTopPx: number, fixedPx = 0, openPx = 0, rowPx = 0): string {
   const above = Math.max(0, Math.round(aboveTopPx));
   const fixed = Math.max(0, Math.round(fixedPx));
   // 📌 The FIXED part (strip + switch) is never clipped: on a short screen the cap gives way to it, and only the
   // scrolling region below it (the pins) shrinks — to nothing if it must (v8.3 pinned audit, 320×568).
   const open = Math.max(0, Math.ceil(openPx));
   const floor =
-    (fixed > 0 ? `${fixed}px, ${PINNED_STACK_FLOOR}` : PINNED_STACK_FLOOR) +
+    (fixed > 0 ? `${fixed + Math.max(0, Math.ceil(rowPx))}px, ${PINNED_STACK_FLOOR}` : PINNED_STACK_FLOOR) +
     (open > 0 ? `, min(${fixed + open}px, calc(${OPEN_PIN_CAP} - ${above}px))` : '');
   return above > 0 || fixed > 0 || open > 0 ? `max(${floor}, calc(${PINNED_STACK_CAP} - ${above}px))` : PINNED_STACK_CAP;
 }
@@ -56,6 +59,9 @@ export function ChatPinnedStack({ fixed, children }: { fixed: ReactNode; childre
   const scrollRef = useRef<HTMLDivElement>(null);
   const [rowsH, setRowsH] = useState<number | null>(null);
   const [openH, setOpenH] = useState(0);
+  const [rowH, setRowH] = useState(0);
+  /** Which row the region was last opened on, so a person's own scroll is never undone. */
+  const shownRef = useRef<string | null>(null);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -93,10 +99,23 @@ export function ChatPinnedStack({ fixed, children }: { fixed: ReactNode; childre
       if (opened && sc.scrollHeight > room + 1) {
         // Its question at the top of the region, its answer under it.
         sc.scrollTop += opened.getBoundingClientRect().top - sc.getBoundingClientRect().top;
+        shownRef.current = null;
         return setRowsH(null);
       }
+      // The first row that waits on this reader: never without height, and the region opens on it when it would not fit.
+      const first = opened ? null : sc.querySelector<HTMLElement>('[data-chat-pin="blocker"], [data-chat-pin="due"]');
+      const firstH = first?.getBoundingClientRect().height ?? 0;
+      setRowH((was) => (Math.abs(was - firstH) > 1 ? firstH : was));
       if (!Number.isFinite(room) || sc.scrollHeight <= room + 1) return setRowsH(null);
-      const top = sc.getBoundingClientRect().top - sc.scrollTop;
+      const contentTop = sc.getBoundingClientRect().top - sc.scrollTop;
+      const firstBox = first?.getBoundingClientRect();
+      const from = firstBox && firstBox.bottom - contentTop > room + 0.5 ? firstBox.top - contentTop : 0;
+      const key = `${first?.dataset.chatPinKey ?? ''}:${from > 0}`;
+      if (first && shownRef.current !== key) {
+        sc.scrollTop = from;
+        shownRef.current = key;
+      }
+      const top = contentTop + from;
       let best = 0;
       for (const el of sc.querySelectorAll('li, button')) {
         const b = el.getBoundingClientRect();
@@ -117,12 +136,12 @@ export function ChatPinnedStack({ fixed, children }: { fixed: ReactNode; childre
       ro.disconnect();
       window.removeEventListener('resize', fit);
     };
-  }, [above, fixedH, openH]);
+  }, [above, fixedH, openH, rowH]);
   return (
     <div
       ref={ref}
       className="isolate flex shrink-0 flex-col overflow-hidden"
-      style={{ maxHeight: pinnedStackMaxHeight(above, fixedH, openH) }}
+      style={{ maxHeight: pinnedStackMaxHeight(above, fixedH, openH, rowH) }}
       data-chat-pinned-stack=""
     >
       <div ref={fixedRef} className="shrink-0" data-chat-pinned-fixed="">

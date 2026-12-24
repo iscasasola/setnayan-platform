@@ -508,7 +508,7 @@ export function GovernedFields({
             }
           />
         ))}
-        <InfoTip labelAs="p" label="Your set, because a supplier is booked on it. Contact support to change it" labelNode={<>Your {names.join(' and ')} {names.length === 1 ? 'is' : 'are'} set, because a supplier is booked on it.{' '} <Link href="/help" className="font-medium text-terracotta underline-offset-2 hover:underline"> Contact support </Link>{' '} to change it</>} labelClassName="text-xs text-ink/70" align="start">
+        <InfoTip labelAs="p" label="Your set, because a supplier is booked on it. Contact support to change it" labelNode={<>Your {new Intl.ListFormat('en', { type: 'conjunction' }).format(names)} {names.length === 1 ? 'is' : 'are'} set, because a supplier is booked on it.{' '} <Link href="/help" className="font-medium text-terracotta underline-offset-2 hover:underline"> Contact support </Link>{' '} to change it</>} labelClassName="text-xs text-ink/70" align="start">
           we’ll work it out with your booked suppliers.
         </InfoTip>
       </div>

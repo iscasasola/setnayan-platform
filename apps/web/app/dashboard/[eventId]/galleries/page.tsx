@@ -238,9 +238,10 @@ export default async function GalleriesHubPage({ params }: Props) {
             <article
               key={s.key}
               data-reveal-item
-              className="sn-row flex items-center justify-between gap-4 p-4 sm:p-5"
+              className="sn-row flex flex-wrap items-center justify-between gap-x-4 gap-y-3 p-4 sm:flex-nowrap sm:p-5"
             >
-              <div className="flex min-w-0 items-start gap-3">
+              {/* On a phone the button goes under the words: beside it they had a column 80 px wide. */}
+              <div className="flex min-w-0 basis-full items-start gap-3 sm:basis-auto">
                 <span className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-terracotta/10 text-terracotta">
                   <Icon aria-hidden className="h-5 w-5" strokeWidth={1.75} />
                 </span>
@@ -276,7 +277,7 @@ export default async function GalleriesHubPage({ params }: Props) {
                   under the floor for a control; `text-ink/70` is 5.40:1. */}
               <Link
                 href={s.viewHref}
-                className={`sn-hit inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium transition-colors ${
+                className={`sn-hit inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 ml-auto text-sm font-medium transition-colors ${
                   ready
                     ? 'bg-mulberry text-cream hover:bg-mulberry-600'
                     : 'border border-ink/15 text-ink/70 hover:bg-ink/5 hover:text-ink'

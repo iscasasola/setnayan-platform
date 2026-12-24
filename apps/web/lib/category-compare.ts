@@ -118,11 +118,11 @@ export function compareColumnOf(row: ListRow, quotePhp: number | null, facts: Co
         : COMPARE_WORDS.none;
   const action: CompareColumn['action'] =
     quotePhp != null && row.threadId
-      ? { kind: 'quote', href: row.href }
+      ? { kind: 'quote', href: row.chatHref ?? row.href }
       : row.marketplaceVendorId && row.state === 'not_asked'
         ? { kind: 'ask', href: row.href }
         : row.threadId
-          ? { kind: 'chat', href: row.href }
+          ? { kind: 'chat', href: row.chatHref ?? row.href }
           : null;
   return {
     vendorId: row.vendorId,

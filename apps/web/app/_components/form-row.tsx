@@ -85,7 +85,7 @@ import { formatCount } from '@/lib/format-number';
 /* ── the list ──────────────────────────────────────────────────────────── */
 
 /** The pill's width in a list — one of a few standard sizes (owner: "should dropdown have a consistent width?"). */
-export const FORM_PILL_WIDTH = { narrow: 'w-[120px]', short: 'w-[150px]', wide: 'w-[200px]', auto: 'w-auto max-w-full' } as const;
+export const FORM_PILL_WIDTH = { narrow: 'w-[120px]', short: 'w-[150px]', wide: 'w-[200px]', auto: 'w-auto !max-w-[72%]' } as const;
 export type FormPillWidth = keyof typeof FORM_PILL_WIDTH;
 
 /** The white pill an answer wears (the dropdown button's own shape: a full pill, 40 px, the mark pinned right). In dark mode it

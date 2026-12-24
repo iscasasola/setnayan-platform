@@ -130,11 +130,22 @@ const read = (rel: string) => fs.readFileSync(path.join(WEB, rel), 'utf8');
 test('3 · SafeForm is those two and a line', () => {
   const src = stripComments(read(SAFE_FORM));
   assert.match(src, /^\s*'use client';/);
-  assert.match(src, /return guardFormAction\(action, \(\) => \{\s*keepWhatWasTyped\(own\.current\);\s*setFailed\(true\);\s*announceMakerSave\(\{ state: 'error', text: notSaved \}\);\s*\}\)\(formData\);/);
+  assert.match(src, /const say = \(words: string\) => \{\s*keepWhatWasTyped\(own\.current\);\s*setFailed\(words\);\s*announceMakerSave\(\{ state: 'error', text: words \}\);\s*\};/);
+  assert.match(src, /return guardFormAction\(action, \(\) => say\(notSaved\), say\)\(formData\);/);
   assert.match(src, /<form \{\.\.\.rest\} ref=\{setRef\} action=\{guarded\}>/, 'the form posts the bare action');
-  assert.match(src, /\{failed \? \(\s*<p role="alert" data-form-not-saved=""[^>]*>\s*\{notSaved\}\s*<\/p>\s*\) : null\}/);
+  assert.match(src, /\{failed \? \(\s*<p role="alert" data-form-not-saved=""[^>]*>\s*\{failed\}\s*<\/p>\s*\) : null\}/);
   assert.match(src, /notSaved = FORM_NOT_SAVED,/);
   assert.equal(FORM_NOT_SAVED, 'That did not save. Please try again.');
+});
+
+test('3b · an action that ANSWERS with a refusal is said in its own words, and nothing else is', async () => {
+  const said: string[] = [];
+  const run = (answer: unknown) => guardFormAction(async () => answer, () => said.push('general'), (w) => said.push(w))(new FormData());
+  await run({ status: 'error', message: 'This is your first payment to Rehearsal Venue.' });
+  for (const ok of [undefined, null, { status: 'ok' }, { ok: true }, { status: 'error', message: ' ' }]) await run(ok);
+  assert.deepEqual(said, ['This is your first payment to Rehearsal Venue.']);
+  const card = stripComments(read(`${EVENT}/_components/vendor-itemization-card.tsx`));
+  assert.match(card, /action=\{logScheduledPayment\}/, 'the payment form dropped the reason: a thrown message is masked in production');
 });
 
 function walkDir(rel: string, out: string[] = []): string[] {

@@ -375,7 +375,7 @@ test('both chat cards MOUNT the existing controls on a booked quote', () => {
   const money = block.slice(0, end);
   assert.match(money, /moneyStepLine\(bookedStep, viewerRole, counterpartyLabel\)/);
   assert.match(money, /<DepositReservation \{\.\.\.couplePay\} step=\{bookedStep\} compact \/>/);
-  assert.match(money, /<form action=\{supplierReplyActions\.confirmPayment\}>/);
+  assert.match(money, /<NotThroughForm action=\{supplierReplyActions\.confirmPayment\}>/);
   assert.match(money, /name="payment_id" value=\{supplierFirstPaymentRowId\}/);
   assert.doesNotMatch(money, /recordDeposit|logPayment|\.rpc\(/, 'the card grew its own writer');
 
@@ -390,7 +390,7 @@ test('both chat cards MOUNT the existing controls on a booked quote', () => {
 test('the itemization log is replaced, not duplicated, for a Setnayan supplier', () => {
   const card = src('app/dashboard/[eventId]/_components/vendor-itemization-card.tsx');
   const door = card.indexOf("paymentDoor === 'amount_to_pay' ?");
-  const log = card.indexOf('action={logPayment}');
+  const log = card.indexOf('action={logScheduledPayment}');
   const unknown = card.indexOf("paymentDoor === 'unknown' ?");
   assert.ok(door > 0 && unknown > door && log > unknown, 'the log form is not behind the door');
   // ⤷ 2026-10-08 (Budget B2): the Budget page draws a supplier as ONE ROW that

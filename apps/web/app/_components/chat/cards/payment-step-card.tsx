@@ -18,6 +18,7 @@ import { manilaTodayIsoFor } from '@/lib/quote-valid-until';
 import { ChatCardShell, ChatStepCard, type ChatCardStep } from '../chat-step-card';
 import { askForPaymentFromChat, loadQuoteForCard } from './card-calls';
 import { CouldNotLoad, LedgerStrip, Loading, Problem, type Read } from './card-bits';
+import { heard } from '@/lib/heard';
 
 export function PaymentStepCard({
   threadId,
@@ -148,7 +149,7 @@ function PaymentSteps({
       action={async (fd) => {
         setSending(true);
         setProblem(null);
-        const r = await askForPaymentFromChat(fd);
+        const r = await heard(askForPaymentFromChat(fd));
         setSending(false);
         if (r.ok) onSent?.();
         else setProblem(r.message);

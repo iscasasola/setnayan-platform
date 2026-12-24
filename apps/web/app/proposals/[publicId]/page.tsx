@@ -52,6 +52,7 @@ import { BookedWhere, QuoteWhereFact } from '@/app/dashboard/[eventId]/vendors/_
 import { StayForm } from '@/app/_components/stay-form';
 import { formatRecordedAt } from '@/lib/recorded-at';
 import { ProposalUnreadable, gateProposal } from './gate';
+import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
 export const metadata = { title: 'Quote' };
 
@@ -673,7 +674,7 @@ export default async function ProposalDetailPage({ params, searchParams }: Props
       {/* Actions */}
       {isVendorSide && proposal.status === 'draft' ? (
         <div className="flex flex-wrap items-center gap-2 print:hidden">
-          <form action={sendProposal}>
+          <NotThroughForm action={sendProposal}>
             <input type="hidden" name="proposal_id" value={proposal.proposal_id} />
             <input type="hidden" name="public_id" value={proposal.public_id} />
             <SubmitButton
@@ -682,8 +683,8 @@ export default async function ProposalDetailPage({ params, searchParams }: Props
             >
               <Send aria-hidden className="h-4 w-4" /> Send to couple
             </SubmitButton>
-          </form>
-          <form action={deleteDraftProposal}>
+          </NotThroughForm>
+          <NotThroughForm action={deleteDraftProposal}>
             <input type="hidden" name="proposal_id" value={proposal.proposal_id} />
             <SubmitButton
               pendingLabel="Removing…"
@@ -691,7 +692,7 @@ export default async function ProposalDetailPage({ params, searchParams }: Props
             >
               <Trash2 aria-hidden className="h-4 w-4" /> Delete draft
             </SubmitButton>
-          </form>
+          </NotThroughForm>
           <p className="w-full text-xs text-ink/45">
             Sending freezes these numbers — RSVP changes after today won&rsquo;t alter this
             quote.

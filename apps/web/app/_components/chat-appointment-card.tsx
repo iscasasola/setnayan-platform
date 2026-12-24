@@ -14,6 +14,7 @@ import { parseVirtualLocation, virtualSummary } from '@/lib/virtual-meeting';
 import { AppointmentJoin } from './appointment-join';
 import { ProposeNewTimeForm } from './propose-new-time-form';
 import { NegotiationCardShell, type NegRow, type NegStatusTone } from './negotiation-card-shell';
+import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
 export type ChatAppointmentData = {
   appointment_id: string;
@@ -125,13 +126,13 @@ export function ChatAppointmentCard({
 
   const actions = canAct ? (
     <>
-      <form action={respondAppointment}>
+      <NotThroughForm action={respondAppointment}>
         {hidden}
         <input type="hidden" name="decision" value="confirm" />
         <button className="inline-flex h-9 items-center rounded-lg bg-mulberry px-3.5 text-sm font-medium text-cream hover:bg-mulberry-600">
           Accept
         </button>
-      </form>
+      </NotThroughForm>
       <button
         type="button"
         onClick={() => setReviseOpen((v) => !v)}
@@ -139,13 +140,13 @@ export function ChatAppointmentCard({
       >
         Propose new time
       </button>
-      <form action={respondAppointment}>
+      <NotThroughForm action={respondAppointment}>
         {hidden}
         <input type="hidden" name="decision" value="decline" />
         <button className="inline-flex h-9 items-center rounded-lg border border-ink/15 px-3.5 text-sm font-medium text-terracotta hover:bg-terracotta/5">
           Decline
         </button>
-      </form>
+      </NotThroughForm>
       {reviseOpen ? (
         <ProposeNewTimeForm
           hidden={hidden}

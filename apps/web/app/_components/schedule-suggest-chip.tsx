@@ -15,6 +15,7 @@ import {
   dayBeforeEventIso,
   isoDate,
 } from '@/lib/appointment-slots';
+import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
 /** Best-effort prefill from the detected excerpt, clamped to the window + the
  *  nearest available slot. Unparseable → empty (the user picks). */
@@ -72,7 +73,7 @@ export function ScheduleSuggestChip({
   }
 
   return (
-    <form
+    <NotThroughForm
       action={createScheduleRequestFromChat}
       className="mt-1.5 flex flex-col gap-2 rounded-xl border border-mulberry/20 bg-mulberry/[0.04] p-2.5"
     >
@@ -133,6 +134,6 @@ export function ScheduleSuggestChip({
           Cancel
         </button>
       </div>
-    </form>
+    </NotThroughForm>
   );
 }

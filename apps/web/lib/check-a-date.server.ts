@@ -1,3 +1,4 @@
+import { shopInitials } from '@/lib/shop-initials';
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { cache } from 'react';
@@ -94,8 +95,7 @@ const SHOP_COLS =
   'vendor_profile_id, business_name, business_slug, services, location_city, public_visibility, verification_state, next_renewal_due_at, is_demo, name_revealed_at, screen_name, tier_state, booking_min_days, booking_max_months';
 
 function initialsOf(name: string): string {
-  const words = name.replace(/[^\p{L}\p{N}\s]/gu, ' ').trim().split(/\s+/).filter(Boolean);
-  return ((words[0]?.[0] ?? 'S') + (words[1]?.[0] ?? '')).toUpperCase();
+  return shopInitials(name, 2, 'S');
 }
 
 /** Today in the Philippines (no DST — exact). */

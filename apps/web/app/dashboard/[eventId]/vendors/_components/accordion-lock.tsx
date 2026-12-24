@@ -509,7 +509,7 @@ export function AccordionLockButton({
           {state.byThePiece
             ? piecesAskSentLine(state.vendorName)
             : <>Booking requested — waiting for {state.vendorName} to agree.</>}
-          <WithdrawAskButton vendorId={vendorId} vendorName={state.vendorName} label="Undo" className="ml-1 underline" />
+          <WithdrawAskButton vendorId={vendorId} vendorName={state.vendorName} label="Undo" className="ml-1 inline-flex items-center gap-1 align-middle underline" />
         </p>
       </div>
     );

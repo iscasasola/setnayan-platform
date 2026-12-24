@@ -20,7 +20,9 @@ import { MeetingHowFields } from '@/app/_components/meeting-how-fields';
 import { createScheduleRequestFromChat } from '@/app/_components/negotiation-actions';
 import { TIME_SLOTS, dayBeforeEventIso, todayIsoLocal } from '@/lib/appointment-slots';
 import { ChatStepCard, type ChatCardStep } from './chat-step-card';
+import { Problem } from './cards/card-bits';
 import { dayWords } from '@/lib/agreed-now';
+import { heardOrLeft } from '@/lib/heard';
 
 const KINDS = [
   { key: 'Ocular visit', label: 'Ocular visit' },
@@ -56,6 +58,7 @@ export function MeetingStepCard({
   const [date, setDate] = useState<string | null>(seed?.date ?? null);
   const [time, setTime] = useState<string | null>(seed?.time ?? null);
   const [sending, setSending] = useState(false);
+  const [unsent, setUnsent] = useState<string | null>(null);
   const today = todayIsoLocal();
   const lastDay = dayBeforeEventIso(eventDate);
   const title = kind === 'other' ? name.trim() || 'Meeting' : kind ?? 'Meeting';
@@ -129,7 +132,12 @@ export function MeetingStepCard({
     {
       title: 'How will you meet?',
       sub: date && timeLabel ? `${title} · ${dayWords(date) ?? date} · ${timeLabel}` : undefined,
-      body: <MeetingHowFields />,
+      body: (
+        <>
+          <MeetingHowFields />
+          <Problem text={unsent} />
+        </>
+      ),
       ok: true,
     },
   ];
@@ -139,8 +147,9 @@ export function MeetingStepCard({
       id={formId}
       action={async (fd) => {
         setSending(true);
-        onSent?.();
-        await createScheduleRequestFromChat(fd);
+        setUnsent(null);
+        setUnsent(await heardOrLeft(createScheduleRequestFromChat(fd), onSent));
+        setSending(false);
       }}
     >
       <input type="hidden" name="thread_id" value={threadId} />

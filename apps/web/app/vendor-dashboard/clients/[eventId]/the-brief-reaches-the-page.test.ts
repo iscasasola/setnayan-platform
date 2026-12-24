@@ -47,7 +47,7 @@ test('no lock row says the brief’s data unlocks on booking', () => {
 test('the venue and the pre-agreement run-of-show render from the brief', () => {
   const venue = PAGE.match(/\{brief\.event\.venue_name \|\| brief\.event\.venue_address \? \(/g) ?? [];
   assert.equal(venue.length, 1, `the venue block must key on the data, not isBooked (found ${venue.length})`);
-  const meta = PAGE.match(/brief\.event\.venue_name \?\? brief\.event\.region \?\? null,/g) ?? [];
+  const meta = PAGE.match(/brief\.event\.venue_name \?\? regionLabel\(brief\.event\.region\),/g) ?? [];
   assert.equal(meta.length, 1, `the header meta must show the venue at every stage (found ${meta.length})`);
   const preTimeline = PAGE.match(/if \(preAgreement\) \{\s*const timeline = props\.brief\.timeline \?\? \[\];/g) ?? [];
   assert.equal(preTimeline.length, 1, `the pre-agreement schedule must read brief.timeline (found ${preTimeline.length})`);

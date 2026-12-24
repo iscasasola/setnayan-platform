@@ -92,6 +92,7 @@ import { parseSavedQuoteDraft } from '@/lib/saved-quote';
 import type { QuoteBundleSeed } from '@/lib/quote-from-bundle';
 import type { QuoteDoors } from '@/lib/quote-doors';
 import type { ShopGiftQuoteBasis } from '@/lib/shop-gifts';
+import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
 /**
  * Vendor Proposal Maker — the in-thread quote editor.
@@ -1562,7 +1563,7 @@ export function ProposalMaker({
 
   return (
     <div ref={rootRef}>
-    <form
+    <NotThroughForm
       ref={formRef}
       id={formId}
       action={sendCustomProposalFromChat}
@@ -3112,7 +3113,7 @@ export function ProposalMaker({
           )}
         </div>
       </QuotePinnedBar>
-    </form>
+    </NotThroughForm>
     </div>
   );
 }

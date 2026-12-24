@@ -10,6 +10,7 @@
  * The data is the hour rail's own (start, end, venue, kind) — only the drawing changes. Pure: no I/O, no React.
  * The screen is `app/dashboard/[eventId]/schedule/_components/day-list.tsx`.
  */
+import { shopInitials } from '@/lib/shop-initials';
 import { formatCount } from './format-number';
 import { RIGHT_AFTER } from './moment-order';
 import { TIME_TBA, clockWords, isBackstage } from './schedule-chapters';
@@ -82,10 +83,9 @@ export function shortClock(iso: string): string {
   return clockWords(iso).replace(':00 ', ' ');
 }
 
-/** "GH" for Glow HMUA, "LF" for Lumen Films, "D" for a one-word name. */
+/** "GH" for Glow HMUA, "LF" for Lumen Films, "DE" for a one-word "Dex". */
 export function initialsOf(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  return (words.slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') || '?').slice(0, 2);
+  return shopInitials(name, 2, '?');
 }
 
 /** "2 suppliers · 1 picking" · "1 supplier" · "No supplier yet". */

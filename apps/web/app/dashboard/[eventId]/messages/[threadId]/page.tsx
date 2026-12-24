@@ -70,6 +70,7 @@ import { MarkReadWhenShown } from '@/app/vendor-dashboard/messages/[threadId]/_c
 import { displayLogoUrl } from '@/lib/uploads';
 import { areBookingsOpen } from '@/lib/bookings-open.server';
 import { fetchEventViewer } from '@/lib/event-viewer.server';
+import { SafeForm } from '@/app/dashboard/[eventId]/_components/safe-form';
 
 export const metadata = { title: 'Thread' };
 
@@ -942,11 +943,11 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
                   {vendorLabel} to accept before your chat opens. We&rsquo;ll notify you
                   the moment they reply.
                 </p>
-                <form action={withdrawInquiry}>
+                <SafeForm action={withdrawInquiry}>
                   <input type="hidden" name="event_id" value={eventId} />
                   <input type="hidden" name="thread_id" value={threadId} />
                   <SubmitButton pendingLabel="Withdrawing…" className="text-[12px] uppercase tracking-[0.15em] text-ink/70 underline-offset-2 hover:text-terracotta hover:underline">Withdraw inquiry</SubmitButton>
-                </form>
+                </SafeForm>
               </div>
             ) : (
               <div className="space-y-3 rounded-xl border border-ink/10 bg-ink/[0.03] p-4">
@@ -962,13 +963,13 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
                       </Link>
                     ) : null}
                     {closing.showWithdraw ? (
-                      <form action={withdrawInquiry}>
+                      <SafeForm action={withdrawInquiry}>
                         <input type="hidden" name="event_id" value={eventId} />
                         <input type="hidden" name="thread_id" value={threadId} />
                         <SubmitButton pendingLabel="Withdrawing…" className="text-[12px] uppercase tracking-[0.15em] text-ink/70 underline-offset-2 hover:text-terracotta hover:underline">
                           Withdraw inquiry
                         </SubmitButton>
-                      </form>
+                      </SafeForm>
                     ) : null}
                   </div>
                 ) : null}

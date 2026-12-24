@@ -11,6 +11,7 @@ import { RefreshCw } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { requestVendorReuseForm } from '../_actions/reuse-actions';
+import { SafeForm } from '@/app/dashboard/[eventId]/_components/safe-form';
 
 export function ReuseRequestForm({
   sources,
@@ -22,7 +23,7 @@ export function ReuseRequestForm({
   const [source, setSource] = useState('');
   const [target, setTarget] = useState('');
   return (
-    <form action={requestVendorReuseForm} className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+    <SafeForm action={requestVendorReuseForm} className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
       <input type="hidden" name="source_event_vendor_id" value={source} />
       <input type="hidden" name="target_event_id" value={target} />
       <PickMenu
@@ -44,6 +45,6 @@ export function ReuseRequestForm({
         className="w-full !min-h-11"
       />
       <ActionButton tone="brand" main type="submit" icon={RefreshCw} label="Request" disabled={!source || !target} />
-    </form>
+    </SafeForm>
   );
 }

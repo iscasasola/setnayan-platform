@@ -358,7 +358,7 @@ export function TodayV2Needs({
         <TodayDoneRow key={x.key} label={x.label} line="Done" marker={x.key} />
       ))}
       {nothing && !billsUnread && !eventsUnread && !split.unread ? (
-        <TodayNoteRow label="Nothing waiting on you" line="New asks land here first" rowIcon="check" marker="waiting-empty" />
+        <TodayNoteRow label="Nothing waiting on you" line="New asks wait in Clients" rowIcon="check" marker="waiting-empty" />
       ) : null}
       {/* ⏭ TOMORROW (v3 part 2): what was put off — not counted today, back by itself tomorrow. */}
       {split.tomorrow.length + tomorrowMore.length > 0 ? (

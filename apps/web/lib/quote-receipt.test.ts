@@ -177,7 +177,7 @@ test('5 · How they pay: the maker’s default first; a revision keeps its plan;
 test('the receipt reaches the server only through the shipped writer, and is hosted two ways', () => {
   const card = (f: string) => readFileSync(join(HERE, '..', 'app/_components/chat/cards', f), 'utf8');
   for (const f of ['quote-step-card.tsx', 'make-quote-card.tsx']) {
-    assert.match(card(f), /await sendCustomProposalFromChat\(fd\)/, `${f} grew a second write path`);
+    assert.match(card(f), /await (?:heardOrLeft\()?sendCustomProposalFromChat\(fd\)/, `${f} grew a second write path`);
     assert.match(card(f), /<EditorShell frame=\{frame\} topic="quote"/, `${f} can no longer sit inside the text box`);
   }
   assert.doesNotMatch(card('quote-receipt.tsx'), /supabase|['"]use server['"]|sendCustomProposal/, 'the receipt is fields only — it reads and writes nothing');

@@ -29,6 +29,7 @@ import {
 } from '@/lib/proposal-amendments';
 import { formatCount } from '@/lib/format-number';
 import { HOSTS_ONLY } from '@/lib/money-mask';
+import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
 export type AmendmentItemView = {
   item_id: string;
@@ -174,14 +175,14 @@ export function ChatAmendmentCard({
                     <Check className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden /> Delivered
                   </span>
                 ) : viewerRole === 'vendor' ? (
-                  <form action={markAmendmentItemDelivered}>
+                  <NotThroughForm action={markAmendmentItemDelivered}>
                     <input type="hidden" name="thread_id" value={threadId} />
                     <input type="hidden" name="item_id" value={it.item_id} />
                     <input type="hidden" name="return_to" value={returnPath} />
                     <button className="rounded-md border border-ink/15 px-2 py-0.5 text-[11px] font-medium text-ink/70 hover:bg-ink/[0.04]">
                       Mark delivered
                     </button>
-                  </form>
+                  </NotThroughForm>
                 ) : (
                   <span className="text-[11px] text-ink/45">Pending</span>
                 )
@@ -207,13 +208,13 @@ export function ChatAmendmentCard({
 
       {canAct ? (
         <div className="flex flex-wrap gap-2 border-t border-ink/10 bg-ink/[0.02] px-3.5 py-2.5">
-          <form action={respondAmendmentFromChat}>
+          <NotThroughForm action={respondAmendmentFromChat}>
             {hidden}
             <input type="hidden" name="decision" value="accept" />
             <button className="inline-flex h-9 items-center rounded-lg bg-mulberry px-3.5 text-sm font-medium text-cream hover:bg-mulberry-600">
               Accept all
             </button>
-          </form>
+          </NotThroughForm>
           <button
             type="button"
             onClick={() => setCounterOpen((v) => !v)}
@@ -221,13 +222,13 @@ export function ChatAmendmentCard({
           >
             Counter
           </button>
-          <form action={respondAmendmentFromChat}>
+          <NotThroughForm action={respondAmendmentFromChat}>
             {hidden}
             <input type="hidden" name="decision" value="decline" />
             <button className="inline-flex h-9 items-center rounded-lg border border-ink/15 px-3.5 text-sm font-medium text-terracotta hover:bg-terracotta/5">
               Decline
             </button>
-          </form>
+          </NotThroughForm>
           {counterOpen ? (
             <AmendmentBuilder
               action={counterAmendmentFromChat}

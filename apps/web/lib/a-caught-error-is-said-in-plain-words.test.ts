@@ -79,8 +79,8 @@ test('7 · a typed row put up by a press opens at once', () => {
 
 test('8 · the money and gig forms keep their words, and a payment never says just "try again"', () => {
   const card = read(`${EV}/_components/vendor-itemization-card.tsx`);
-  assert.doesNotMatch(card, /<form\s+action=\{(addLineItem|logPayment)\}/);
-  assert.match(card, /action=\{logPayment\}\s*notSaved="We couldn’t confirm the payment was recorded\. Check the payments here before recording it again\."/);
+  assert.doesNotMatch(card, /<form\s+action=\{(addLineItem|logPayment|logScheduledPayment)\}/);
+  assert.match(card, /action=\{logScheduledPayment\}\s*notSaved="We couldn’t confirm the payment was recorded\. Check the payments here before recording it again\."/);
   assert.match(read(`${EV}/manpower/_components/post-gig-drawer.tsx`), /<SafeForm action=\{postManpowerGig\}/);
 });
 

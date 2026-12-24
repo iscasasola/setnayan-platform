@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from 'react';
 import { respondAppointment } from './appointments-actions';
 import { TIME_SLOTS, todayIsoLocal, dayBeforeEventIso } from '@/lib/appointment-slots';
+import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
 /**
  * propose-new-time-form.tsx — ONE form for "that time doesn't work, how about…".
@@ -41,7 +42,7 @@ export function ProposeNewTimeForm({
   const when = date && time ? `${date}T${time}:00` : '';
 
   return (
-    <form action={respondAppointment} className="mt-1 flex w-full flex-col gap-2">
+    <NotThroughForm action={respondAppointment} className="mt-1 flex w-full flex-col gap-2">
       {hidden}
       <input type="hidden" name="decision" value="propose_new" />
       <input type="hidden" name="scheduled_at" value={when} />
@@ -78,6 +79,6 @@ export function ProposeNewTimeForm({
         </label>
       </div>
       {submit}
-    </form>
+    </NotThroughForm>
   );
 }

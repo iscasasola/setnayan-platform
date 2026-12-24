@@ -1,5 +1,6 @@
 'use client';
 
+import { shopInitials } from '@/lib/shop-initials';
 import { manilaTodayISO } from '@/lib/event-board';
 import { eventDateMinFor } from '@/lib/event-date-floor';
 import { useEffect, useRef, useState, useTransition } from 'react';
@@ -937,10 +938,5 @@ function ceremonyVenueDisplay(value: string | null): string | null {
 }
 
 function initials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  const first = parts[0] ?? '';
-  if (!first) return '?';
-  if (parts.length === 1) return first.slice(0, 2).toUpperCase() || '?';
-  const last = parts[parts.length - 1] ?? '';
-  return ((first[0] ?? '') + (last[0] ?? '')).toUpperCase() || '?';
+  return shopInitials(name, 2, '?');
 }

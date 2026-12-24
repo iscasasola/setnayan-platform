@@ -16,6 +16,7 @@ import { TypedRow } from '@/app/_components/form-row';
 import { InfoTip } from '@/app/_components/info-tip';
 import { formatCentavosPhp } from '@/lib/php';
 import { isUnderLowest, loadLowest, saveLowest, useLowestState } from './lowest-calls';
+import { heard } from '@/lib/heard';
 
 export function UnderLowestLine({ threadId, totalCentavos }: { threadId: string; totalCentavos: number }) {
   const state = useLowestState(threadId);
@@ -58,7 +59,7 @@ export function LowestRow({ threadId }: { threadId: string }) {
       empty="Set"
       onKeep={async (v) => {
         const centavos = Math.round((Number(String(v).replace(/[^0-9.]/g, '')) || 0) * 100);
-        const r = await saveLowest(threadId, centavos > 0 ? centavos : null);
+        const r = await heard(saveLowest(threadId, centavos > 0 ? centavos : null));
         return r.ok ? { ok: true } : { ok: false, error: r.message };
       }}
       data="lowest"

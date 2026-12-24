@@ -43,6 +43,7 @@ import { resolveProfile } from '@/lib/event-type-profile';
 import { StayForm } from '@/app/_components/stay-form';
 import { formatRecordedAt } from '@/lib/recorded-at';
 import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
+import { SafeForm } from '@/app/dashboard/[eventId]/_components/safe-form';
 
 function parseBlockedSignal(raw: string | undefined): SelfReviewSignal | null {
   if (!raw) return null;
@@ -446,7 +447,7 @@ export default async function CoupleReviewVendorPage({ params, searchParams }: P
         </p>
       </header>
 
-      <form
+      <SafeForm
         action={submitCoupleReview}
         className="space-y-6 bg-[rgb(var(--sn-frame-bg))] rounded-[var(--sn-frame-radius)] shadow-sn-frame p-6"
       >
@@ -512,7 +513,7 @@ export default async function CoupleReviewVendorPage({ params, searchParams }: P
             Submit review
           </SubmitButton>
         </div>
-      </form>
+      </SafeForm>
 
       {recommendCard}
     </section>
@@ -735,7 +736,7 @@ function AppealForm({
   signal: SelfReviewSignal;
 }) {
   return (
-    <form
+    <SafeForm
       action={submitReviewAppeal}
       className="space-y-4 rounded-xl border border-warn-200 bg-warn-50 p-5"
     >
@@ -811,7 +812,7 @@ function AppealForm({
           File appeal
         </SubmitButton>
       </div>
-    </form>
+    </SafeForm>
   );
 }
 

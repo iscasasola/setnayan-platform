@@ -310,6 +310,7 @@ import { StayForm } from '@/app/_components/stay-form';
 import { eventTypeWord } from '@/lib/event-vocabulary';
 import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 import { MANILA_TZ } from '@/lib/manila-clock';
+import { regionLabel } from '@/lib/region-source';
 
 export const metadata = { title: 'Customer Card · Supplier' };
 
@@ -1932,7 +1933,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   const runsThisEvent = runThisEvent !== null;
   const metaBits = [
     fmtShortDate(brief.event.event_date) || null,
-    brief.event.venue_name ?? brief.event.region ?? null,
+    brief.event.venue_name ?? regionLabel(brief.event.region),
   ].filter(Boolean);
 
   // ---- Activity feed events (merged, newest-first done in the component) ----
@@ -2573,7 +2574,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     // 🧾 Details › Agreed now, as drawn (part G, 20 Nov): Venue · Hosts · Coordinator · Supplier · Stage — every one a
     // fact this page already read; the Event row is the card's own (it reads the event's type). No new read here.
     agreedFacts: agreedFacts({
-      venue: brief.event.venue_name || brief.event.region || null,
+      venue: brief.event.venue_name || regionLabel(brief.event.region),
       hosts: hostRows(brief.hosts)?.map((h) => h.name),
       roster: isBooked ? (brief as { vendor_roster?: unknown }).vendor_roster : undefined,
       coordinatorTrade: COORDINATOR_TRADE_SERVICES,
@@ -3083,7 +3084,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     ? {
         date: brief.event.event_date ?? null,
         guests: paxAsked && paxAsked > 0 ? `~${paxAsked.toLocaleString('en-PH')}` : brief.pax.invited > 0 ? brief.pax.invited.toLocaleString('en-PH') : null,
-        venue: brief.event.venue_name || brief.event.region || null,
+        venue: brief.event.venue_name || regionLabel(brief.event.region),
         budget: brief.budget_band ? `${fmtPesoCentavos(brief.budget_band.lo_centavos)} – ${fmtPesoCentavos(brief.budget_band.hi_centavos)}` : null,
         hasQuote: proposalRowsError ? null : Boolean(sentQuote),
       }
@@ -3564,7 +3565,7 @@ function OverviewTab(props: {
               <div className="flex items-center justify-between gap-3">
                 <dt className="text-ink/55">Area</dt>
                 <dd className="text-right font-medium">
-                  {brief.event.region ?? 'Not shared yet'}
+                  {regionLabel(brief.event.region) ?? 'Not shared yet'}
                 </dd>
               </div>
             )}

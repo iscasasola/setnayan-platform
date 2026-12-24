@@ -16,6 +16,7 @@ import {
   type DepositRefusalHistoryRow,
 } from '@/lib/deposit-refusal-history';
 import { ADMIN_FRAME } from '@/app/admin/_components/admin-frame';
+import { FullAdminSettles } from './full-admin-settles';
 import { KeptForm } from '@/app/admin/_components/kept-form';
 
 /** How far back "answered by sending it again" reaches. */
@@ -54,7 +55,7 @@ type OpenDepositDispute = {
 const peso = (n: number | null) =>
   typeof n === 'number' ? `₱${n.toLocaleString('en-PH')}` : '—';
 
-export async function DepositDisputesSection() {
+export async function DepositDisputesSection({ canSettle }: { canSettle: boolean }) {
   const admin = createAdminClient();
   const { data, error } = await admin
     .from('event_vendors')
@@ -234,36 +235,40 @@ export async function DepositDisputesSection() {
                 </div>
               ) : null}
 
-              <KeptForm action={settleDepositDispute} className="mt-3 flex flex-col gap-2">
-                <input type="hidden" name="event_vendor_id" value={r.vendor_id} />
-                <label className="sr-only" htmlFor={`note-${r.vendor_id}`}>
-                  What Setnayan confirmed
-                </label>
-                <textarea
-                  id={`note-${r.vendor_id}`}
-                  name="note"
-                  required
-                  rows={2}
-                  placeholder="What you confirmed against the bank record — both parties are shown this."
-                  className="w-full rounded-lg border border-ink/15 px-3 py-2 text-xs text-ink"
-                />
-                <div className="flex flex-wrap gap-2">
-                  <SubmitButton
-                    name="outcome"
-                    value="payment_stands"
-                    className="rounded-lg bg-ink px-3 py-2 text-xs text-white"
-                  >
-                    The payment stands
-                  </SubmitButton>
-                  <SubmitButton
-                    name="outcome"
-                    value="not_received"
-                    className="rounded-lg border border-ink/20 px-3 py-2 text-xs text-ink"
-                  >
-                    It did not arrive
-                  </SubmitButton>
-                </div>
-              </KeptForm>
+              {canSettle ? (
+                <KeptForm action={settleDepositDispute} className="mt-3 flex flex-col gap-2">
+                  <input type="hidden" name="event_vendor_id" value={r.vendor_id} />
+                  <label className="sr-only" htmlFor={`note-${r.vendor_id}`}>
+                    What Setnayan confirmed
+                  </label>
+                  <textarea
+                    id={`note-${r.vendor_id}`}
+                    name="note"
+                    required
+                    rows={2}
+                    placeholder="What you confirmed against the bank record — both parties are shown this."
+                    className="w-full rounded-lg border border-ink/15 px-3 py-2 text-xs text-ink"
+                  />
+                  <div className="flex flex-wrap gap-2">
+                    <SubmitButton
+                      name="outcome"
+                      value="payment_stands"
+                      className="rounded-lg bg-ink px-3 py-2 text-xs text-white"
+                    >
+                      The payment stands
+                    </SubmitButton>
+                    <SubmitButton
+                      name="outcome"
+                      value="not_received"
+                      className="rounded-lg border border-ink/20 px-3 py-2 text-xs text-ink"
+                    >
+                      It did not arrive
+                    </SubmitButton>
+                  </div>
+                </KeptForm>
+              ) : (
+                <FullAdminSettles what="settles this" />
+              )}
             </li>
           ))}
         </ul>

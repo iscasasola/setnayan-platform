@@ -49,3 +49,15 @@ export function TermsTick({ id, children }: { id?: string; children?: ReactNode 
     </div>
   );
 }
+
+/** Where the tick was, for a guest who declines: the Privacy Notice to read, and nothing to agree to. */
+export function PrivacyNoticeLine() {
+  return (
+    <p className="text-sm text-ink/80" data-privacy-line="">
+      Read our{' '}
+      <Link href="/privacy" className="relative -mx-1.5 -my-3 inline-flex min-h-[44px] items-center whitespace-nowrap px-1.5 font-medium text-link underline underline-offset-2">
+        Privacy Notice
+      </Link>
+    </p>
+  );
+}

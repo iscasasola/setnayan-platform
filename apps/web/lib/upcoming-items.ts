@@ -49,6 +49,8 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { findSku } from './sku-catalog';
+import { orderTotalShown } from './orders';
+import { getEffectiveVatRatePct } from './platform-settings';
 import {
   resolveAppointmentLabel,
   APPOINTMENT_KIND_LABEL,
@@ -468,6 +470,7 @@ async function fetchSkuRenewalItems(
     return refusedSource();
   }
   if (!data) return [];
+  const vatRatePct = await getEffectiveVatRatePct(supabase);
 
   return (data as SubscriptionOrderRow[])
     .filter((row) => row.expires_at !== null)
@@ -476,7 +479,7 @@ async function fetchSkuRenewalItems(
       const sku = row.service_key ? findSku(row.service_key) : undefined;
       const displayName = sku?.displayName ?? row.description;
       // Total — confirmed if admin reconciled, requested otherwise.
-      const amountCentavos = toCentavos(row.confirmed_total_php ?? row.requested_total_php);
+      const amountCentavos = toCentavos(orderTotalShown(row, vatRatePct) ?? 0);
       return {
         id: `setnayan_sku_expiry:${row.order_id}`,
         source: 'setnayan_sku_expiry' as const,

@@ -46,8 +46,7 @@ import { isBudgetTruthEnabled } from '@/lib/budget-truth-flag';
 import { resolveEventMoney } from '@/lib/budget-truth';
 import { buildBudgetLiveSummary, fetchBudgetSnapshot } from '@/lib/budget';
 import { legacyCommittedVendorsPhp } from '@/lib/budget-page-money';
-import { ORDER_STATUS_LABEL, fetchOrdersForEvent } from '@/lib/orders';
-import { computeVatFromBase } from '@/lib/receipts';
+import { ORDER_STATUS_LABEL, fetchOrdersForEvent, orderTotalShown } from '@/lib/orders';
 import { getEffectiveVatRatePct } from '@/lib/platform-settings';
 import { formatPhp, formatPhpRounded } from '@/lib/php';
 import { LastSeenCapture } from '@/app/_components/last-seen/last-seen-capture';
@@ -393,16 +392,16 @@ export default async function EventDetailsPage({
   const orders = ordersRead && ordersRead.ok ? ordersRead.v : null;
   const vat = vatRead && vatRead.ok ? vatRead.v : null;
   const grossOf = (o: { confirmed_total_php: number | null; requested_total_php: number }) =>
-    vat == null ? null : computeVatFromBase(Number(o.confirmed_total_php ?? o.requested_total_php), vat).gross;
+    vat == null ? null : orderTotalShown(o, vat);
   let money: { target: number | null; agreed: number; paid: number; owed: number } | null = null;
   if (moneyRead && moneyRead.ok) {
     money = { target: moneyRead.v.targetPhp, agreed: moneyRead.v.committed, paid: moneyRead.v.paid, owed: moneyRead.v.stillOwed };
-  } else if (snapshotRead && snapshotRead.ok && orders) {
+  } else if (snapshotRead && snapshotRead.ok && orders && vat != null) {
     // Flag OFF (or the resolver refused): `/budget`'s legacy arithmetic — paid
     // orders + confirmed suppliers for Agreed, the live summary for Paid/Owed.
     const paidOrders = orders
       .filter((o) => o.status === 'paid' || o.status === 'fulfilled')
-      .reduce((n, o) => n + Number(o.confirmed_total_php ?? o.requested_total_php ?? 0), 0);
+      .reduce((n, o) => n + (grossOf(o) ?? 0), 0);
     const live = buildBudgetLiveSummary(snapshotRead.v);
     money = {
       target: targetCentavos != null && targetCentavos > 0 ? targetCentavos / 100 : null,

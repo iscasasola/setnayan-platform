@@ -13,7 +13,7 @@
  * section ("Seat at Table 19" · "Move from Table 3 to Table 19" · "Take off their seat …"), and a seat change that
  * cannot be made is listed for its row and left as it is. An unread seat plan is said — never drawn as "no changes".
  */
-import { useActionState, useRef, useState, type RefObject } from 'react';
+import { useActionState, useEffect, useRef, useState, type RefObject } from 'react';
 import { useFormStatus } from 'react-dom';
 import type { GuestImportSeats, GuestImportState } from './actions';
 import { InfoTip } from '@/app/_components/info-tip';
@@ -40,12 +40,24 @@ export function GuestImportForm({ action }: { action: Action }) {
      word of it (couple walk, 24 Dec 2026). Now the step stands as it was, the file still chosen, and says so. */
   const upload = useRef<HTMLFormElement>(null);
   const [unsent, setUnsent] = useState<string | null>(null);
+  /* The guest list opened as far down as the long preview was, with "Imported 2 guests" above the screen (walk, 24 Dec
+     2026). Leaving because it was saved starts the list at its top. */
+  const saved = useRef(false);
+  useEffect(
+    () => () => {
+      if (saved.current) window.scrollTo({ top: 0 });
+    },
+    [],
+  );
   const [state, run] = useActionState(async (prev: GuestImportState, formData: FormData) => {
     setUnsent(null);
     try {
       return await action(prev, formData);
     } catch (e) {
-      if (isNextControlFlow(e)) throw e;
+      if (isNextControlFlow(e)) {
+        saved.current = true;
+        throw e;
+      }
       keepWhatWasTyped(upload.current);
       setUnsent(thrownWords(e, 'That didn’t go through. Please try again.'));
       return prev;

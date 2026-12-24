@@ -43,11 +43,15 @@ const NICKMAP: Record<string, string> = {
   jun: 'junior',
 };
 
-/** Lowercase + strip everything but a-z so punctuation/spacing/casing
- *  don't change a match. Exported because the quick-add sheet also keys
+/** Lowercase, accents folded, and only letters and digits kept, so punctuation/spacing/casing
+ *  don't change a match. A digit is part of a name: "Cousin 1" and "Cousin 2" are two people
+ *  (walk, 24 Dec 2026: a downloaded list with numbered guests came back as one person, 40 times).
+ *  A letter of any script is kept too, so a name with no a-z in it is not an empty one. Exported because the quick-add sheet also keys
  *  its session-dedup pool on this. */
 export const norm = (s: string) =>
-  (s || '').trim().toLowerCase().replace(/[^a-z]/g, '');
+  (s || '').normalize('NFD').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+
+const digits = (s: string) => norm(s).replace(/\P{N}/gu, '');
 
 const canonFirst = (s: string) => {
   const n = norm(s);
@@ -90,6 +94,8 @@ function nameMatch(a: string, b: string, allowNick: boolean): MatchKind {
     nb = norm(b);
   if (!na || !nb) return false;
   if (na === nb) return 'exact';
+  // A different number is a different person, never a typo.
+  if (digits(a) !== digits(b)) return false;
   if (allowNick && canonFirst(a) === canonFirst(b)) return 'nick';
   if (lev(a, b) <= Math.min(lenTol(a), lenTol(b))) return 'typo';
   return false;

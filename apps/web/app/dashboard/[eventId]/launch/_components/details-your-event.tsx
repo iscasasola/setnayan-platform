@@ -327,9 +327,12 @@ export function DateEditor({
   helpFirst = false,
   ceremonyTime = null,
   ceremonyTba = false,
+  ceremonyLabel = 'Ceremony time',
 }: {
   eventId: string;
   governed: GovernedDate;
+  /** 🕒 The ceremony-time box's words for this event type — null = no box (`ceremonyTimeLabel`, lib/ceremony-time-label.ts). */
+  ceremonyLabel?: string | null;
   /** 🕒 The Ceremony block's start, `HH:MM` on the venue's wall clock — as drafted, else live (null = none yet). */
   ceremonyTime?: string | null;
   /** ⏰ The live ceremony's time is TBA — the box says "Time TBA" and stays empty. */
@@ -457,7 +460,9 @@ export function DateEditor({
           embedded
           saveDate={saveDay}
         />
-        <CeremonyTimeEditor eventId={eventId} initial={ceremonyTime} tba={ceremonyTba} hasDay={Boolean(governed.dateValue)} />
+        {ceremonyLabel ? (
+          <CeremonyTimeEditor eventId={eventId} label={ceremonyLabel} initial={ceremonyTime} tba={ceremonyTba} hasDay={Boolean(governed.dateValue)} />
+        ) : null}
         </>
       ) : (
         <Suspense fallback={<p className="text-sm text-ink/60">Checking your suppliers’ calendars…</p>}>
@@ -484,7 +489,20 @@ export function DateEditor({
  * block is made on the day if there is none, else its time moves. Ceremony
  * only — the reception's time stays in the Schedule (owner, answer 3).
  */
-function CeremonyTimeEditor({ eventId, initial, tba = false, hasDay }: { eventId: string; initial: string | null; tba?: boolean; hasDay: boolean }) {
+function CeremonyTimeEditor({
+  eventId,
+  label,
+  initial,
+  tba = false,
+  hasDay,
+}: {
+  eventId: string;
+  /** The type's own words — "Ceremony time", "Baptism time", "Funeral service time"… (`ceremonyTimeLabel`). */
+  label: string;
+  initial: string | null;
+  tba?: boolean;
+  hasDay: boolean;
+}) {
   const [time, setTime] = useState(initial ?? '');
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -505,7 +523,7 @@ function CeremonyTimeEditor({ eventId, initial, tba = false, hasDay }: { eventId
     <section data-details-ceremony-time="" className="flex flex-col gap-2">
       <label className="flex flex-col gap-1.5">
         <span className="text-xs font-medium text-ink/70">
-          Ceremony time
+          {label}
           {/* ⏰ TIME TBA (follow-up to #7158): the Schedule has no time yet. The box stays empty — never its
               placeholder 00:00 — and nothing is saved until a time is typed, which clears the TBA at Apply. */}
           {tba && !time ? <span data-ceremony-time-tba="" className="font-normal text-ink/60"> · {TIME_TBA}</span> : null}
@@ -514,7 +532,7 @@ function CeremonyTimeEditor({ eventId, initial, tba = false, hasDay }: { eventId
           type="time"
           value={time}
           onChange={(e) => setTime(e.target.value)}
-          aria-label="Ceremony time"
+          aria-label={label}
           className="min-h-11 rounded-md border border-ink/15 bg-raised px-3 text-[16px] text-ink"
         />
       </label>

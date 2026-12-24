@@ -36,6 +36,7 @@
  *
  * Pure: no React, no I/O, no env. The flag arrives as a parameter.
  */
+import { shopInitials } from '@/lib/shop-initials';
 import { lockRequestStateOf, lockRequestFuseLabel } from '@/lib/lock-request-state';
 import { depositStepHref, type DepositStep } from '@/lib/deposit-pay-step';
 import { formatPhpRounded } from '@/lib/php';
@@ -140,16 +141,10 @@ export const BOOK_PAYMENT_REFUSED = 'Payment not received';
 
 const GROUP_ORDER: Record<TeamRowGroup, number> = { booked: 0, asked: 1, deciding: 2, waiting: 3 };
 
-/** Two letters for the logo square when there is no logo — first and last word
- *  ("Lumina Studio" → "LS", "Kusina ni Tita" → "KT", as the prototype draws them). */
+/** Two letters for the logo square when there is no logo — the one shared rule, so a shop is the same two letters here, in its
+ *  chapter and in Chats ("Lumina Studio" → "LS"). */
 export function initialsOf(name: string): string {
-  const words = name
-    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
-    .split(/\s+/)
-    .filter(Boolean);
-  if (words.length === 0) return '·';
-  if (words.length === 1) return words[0]!.slice(0, 2).toUpperCase();
-  return (words[0]![0]! + words[words.length - 1]![0]!).toUpperCase();
+  return shopInitials(name);
 }
 
 function threadHref(eventId: string, threadId: string | null): string | null {

@@ -28,6 +28,7 @@ import { SwipeToDelete } from '@/app/_components/swipe-to-delete';
 import { deleteWithUndo } from '@/app/_components/undo/delete-with-undo';
 import { UndoToastHost } from '@/app/dashboard/[eventId]/guests/_components/undo-toast';
 import { formatCount } from '@/lib/format-number';
+import { thrownWords } from '@/lib/thrown-words';
 
 export type ZoneVM = {
   zoneId: string;
@@ -65,7 +66,7 @@ export function WalkthroughManager({
           hint: 'Saving',
         });
       } catch (e) {
-        setError(e instanceof Error ? e.message : 'Something went wrong.');
+        setError(thrownWords(e, 'Something went wrong.'));
         onError?.();
       }
     });

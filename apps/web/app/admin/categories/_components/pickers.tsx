@@ -21,6 +21,8 @@ import { useRouter } from 'next/navigation';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import type { PickOption } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu-types';
 import { useInPlace, type WriteResult } from './drawer-kit';
+import { useAreaRefusal } from '@/app/admin/_components/area-fence';
+import type { AdminArea, AdminLevel } from '@/lib/admin/areas';
 
 /** A door that answers in place (`mapWriteForm`, the drawer) — vs a shipped redirect-back form (the other lists). */
 const asResult = (r: unknown): WriteResult =>
@@ -58,6 +60,7 @@ export function SavePick({
   buttonText,
   compact = true,
   what,
+  needs,
 }: {
   label: string;
   value: string;
@@ -67,18 +70,22 @@ export function SavePick({
   hidden?: Record<string, string>;
   buttonText?: string;
   compact?: boolean;
+  /** Only `keys` ask for the area: without it those rows are off with the reason, the rest still save. */
+  needs?: { area: AdminArea; level: AdminLevel; keys: readonly string[] };
   /** IN PLACE (the drawer): the door answers JSON — say "Saved — <what>" with an Undo to the old value. */
   what?: string;
 }) {
   const [pendingOld, start] = useTransition();
   const inPlace = useInPlace();
   const pending = pendingOld || inPlace.pending;
+  const why = useAreaRefusal(needs?.area ?? 'catalogue', needs?.level ?? 'basic');
+  const shown = needs && why ? choices.map((c) => (needs.keys.includes(c.key) && c.key !== value && !c.disabledNote ? { ...c, disabledNote: why } : c)) : choices;
   return (
     <span className={pending ? 'opacity-60' : undefined} data-save-pick={field}>
       <PickMenu
         label={label}
         value={value}
-        options={toOptions(choices)}
+        options={toOptions(shown)}
         buttonText={pending ? 'Saving…' : buttonText}
         compact={compact}
         className="border border-ink/15"

@@ -95,7 +95,9 @@ waits	invitation_widgets	app/dashboard/[eventId]/website/widgets/actions.ts	1
 waits	invitation_widgets	lib/own-scene-delete.ts	1
 waits	invitation_widgets	lib/widget-config-write.ts	1
 waits	orders	app/admin/event-deletions/actions.ts	1
-waits	orders	app/admin/payments/actions.ts	4
+waits	orders	app/admin/payments/actions.ts	2
+waits	orders	app/admin/payments/apply-refund.server.ts	1
+waits	orders	app/admin/payments/approve-payment.server.ts	1
 waits	orders	app/dashboard/[eventId]/checkout/actions.ts	3
 waits	orders	app/dashboard/[eventId]/delete-actions.ts	1
 waits	orders	app/dashboard/[eventId]/orders/actions.ts	1

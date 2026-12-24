@@ -67,10 +67,10 @@ test('5 · Not now only closes; Book both posts the same lock form; the question
   const src = read('app/_components/lock-deal-button.tsx');
   assert.match(src, /<ActionButton tone="neutral" quiet label=\{BOOK_BOTH_WORDS\.notNow\} icon=\{X\} onClick=\{\(\) => setAsking\(false\)\} \/>/);
   assert.match(src, /<ActionButton tone="brand" main type="submit" icon=\{Lock\} label=\{ask\.confirm\} \/>/);
-  assert.equal((src.match(/<form action=\{lockDeal\}>/g) ?? []).length, 2, 'the plain Lock and Book both — one action');
+  assert.equal((src.match(/<NotThroughForm action=\{lockDeal\}>/g) ?? []).length, 2, 'the plain Lock and Book both — one action');
   assert.match(src, /<ScheduleSheet\b/);
   assert.doesNotMatch(src, /aria-modal|<Sheet\b/);
-  assert.match(src, /if \(!ask\) \{[\s\S]{0,200}<form action=\{lockDeal\}>/, 'with nothing to ask, Lock must lock as it shipped');
+  assert.match(src, /if \(!ask\) \{[\s\S]{0,200}<NotThroughForm action=\{lockDeal\}>/, 'with nothing to ask, Lock must lock as it shipped');
 });
 
 test('6 · the chat card mounts the one Lock, with the question built from the read', () => {

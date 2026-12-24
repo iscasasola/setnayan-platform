@@ -189,7 +189,7 @@ export function discountComplaints(
       kind: 'below_floor',
       message:
         `Papic sign-up prices have to be at least ${PAPIC_DISCOUNT_FLOOR_PCT}% off the regular price. ` +
-        `${discountPct}% is less than that, so this was not saved.`,
+        `${discountPct}% is less than that, so it cannot be saved.`,
     });
   }
 

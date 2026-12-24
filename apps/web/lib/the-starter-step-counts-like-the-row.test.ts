@@ -39,7 +39,7 @@ test('no couple on the list: one number, the same as the row', () => {
 });
 
 test('only the couple (or nobody coming): the step asks for guests', () => {
-  assert.equal(starterDraftHint({ guests: [g('bride'), g('groom')], coupleRoles: COUPLE }).hint, 'Add guests first');
+  assert.equal(starterDraftHint({ guests: [g('bride'), g('groom')], coupleRoles: COUPLE }).hint, 'Add more guests first. This seats everyone but the hosts.');
   assert.equal(starterDraftHint({ guests: [g('guest', 'declined')], coupleRoles: COUPLE }).hint, 'Add guests first');
 });
 

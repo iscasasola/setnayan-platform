@@ -16,6 +16,7 @@ import { stripComments } from '@/lib/strip-comments';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { resolve, dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
 
 const adminDir = dirname(fileURLToPath(import.meta.url));
 const web = resolve(adminDir, '..', '..');
@@ -57,4 +58,74 @@ test('every admin page that renders or reads calls requireAdmin() itself', () =>
     })
     .map((p) => relative(web, p));
   assert.deepEqual(missing, [], `these admin pages lean on the layout gate alone:\n${missing.join('\n')}`);
+});
+
+/* ── AND EVERY ACTION (24 Dec 2026) ─────────────────────────────────────────────────────────────────────────────────
+ * The same rule for server actions: each one asks for itself. The scan reads every 'use server' file under /admin and
+ * follows same-file calls, so a new action is covered the day it ships.
+ */
+const GATE = /\b(requireAdmin\w*|assertAdmin|asAdmin|fetchUgatSearch)\b|account_type === 'admin'/;
+
+function files(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const p = join(dir, name);
+    if (statSync(p).isDirectory()) return files(p);
+    return /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name) ? [p] : [];
+  });
+}
+
+/** The exported functions of one 'use server' source that no admin check stands in front of. */
+function ungated(src: string, name = 'actions.ts'): string[] {
+  const fns = new Map<string, { exported: boolean; code: string; params: string }>();
+  const file = ts.createSourceFile(name, src, ts.ScriptTarget.Latest, true);
+  const isExported = (n: ts.HasModifiers) => (ts.getModifiers(n) ?? []).some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
+  file.forEachChild((n) => {
+    if (ts.isFunctionDeclaration(n) && n.name) {
+      const params = n.parameters.map((x) => x.getText()).join(', ');
+      fns.set(n.name.text, { exported: isExported(n), code: strip(n.body?.getText() ?? ''), params });
+    }
+    if (ts.isVariableStatement(n)) {
+      for (const d of n.declarationList.declarations) {
+        if (d.initializer && (ts.isArrowFunction(d.initializer) || ts.isCallExpression(d.initializer))) {
+          fns.set(d.name.getText(), { exported: isExported(n), code: strip(d.initializer.getText()), params: '' });
+        }
+      }
+    }
+  });
+  const gated = (fn: string, seen = new Set<string>()): boolean => {
+    if (seen.has(fn)) return false;
+    seen.add(fn);
+    const code = fns.get(fn)!.code;
+    if (GATE.test(code)) return true;
+    return [...fns.keys()].some((k) => k !== fn && new RegExp(`\\b${k}\\(`).test(code) && gated(k, seen));
+  };
+  // A core that is HANDED the server's own database client is called by a gated action, never by a browser: a client
+  // cannot be sent over the wire. Its callers are what the scan checks.
+  const isCore = (params: string) => /\badmin: (AdminClient|ReturnType<typeof createAdminClient>)/.test(params);
+  return [...fns].filter(([fn, f]) => f.exported && !isCore(f.params) && !gated(fn)).map(([fn]) => fn);
+}
+
+test('every admin server action asks for an admin itself', () => {
+  const actionFiles = files(adminDir).filter((p) => /^\s*['"]use server['"]/.test(strip(readFileSync(p, 'utf8'))));
+  assert.ok(actionFiles.length > 40, `expected the admin actions, found ${actionFiles.length} files`);
+  const missing = actionFiles.flatMap((p) => ungated(readFileSync(p, 'utf8'), p).map((fn) => `${relative(web, p)} · ${fn}`));
+  assert.deepEqual(missing, [], `these admin actions check no admin:\n${missing.join('\n')}`);
+});
+
+test('the action scan is not vacuous: a sign-in alone is not an admin check', () => {
+  assert.deepEqual(
+    ungated(`'use server';
+      async function requireAdmin() {}
+      export async function a() { await requireAdmin(); }
+      export async function b() { return a(); }
+      export async function c() { const { data: { user } } = await supabase.auth.getUser(); if (!user) redirect('/login'); }`),
+    ['c'],
+  );
+});
+
+test('a deadline is called saved only when a row changed', () => {
+  const src = strip(readFileSync(join(adminDir, 'categories', 'actions.ts'), 'utf8'));
+  const body = src.slice(src.indexOf('export async function updatePlanningDeadline'), src.indexOf('export async function setLastMinuteStart'));
+  assert.match(body, /\.select\('deadline_id'\)/);
+  assert.match(body, /if \(!saved\?\.length\) \{\s*redirectBack\(formData, 'error'/);
 });

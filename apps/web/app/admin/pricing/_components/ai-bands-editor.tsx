@@ -14,6 +14,7 @@ import { InfoTip } from '@/app/_components/info-tip';
 import { TEMPLATE_SUBLINE, TemplateNums, TemplateSection } from '@/app/_components/template-rows';
 import { ADMIN_FRAME } from '@/app/admin/_components/admin-frame';
 import { FieldPick } from '@/app/admin/_components/field-pick';
+import { AreaFence } from '@/app/admin/_components/area-fence';
 
 export type EventKindView = {
   eventType: string;
@@ -285,30 +286,32 @@ function BandCard({
         {/* ⚡ No refresh beside the write: `setEventTypeBand` revalidates, so its own answer redraws the bands. (The
             refresh that sat here was fired WITHOUT waiting for the write — a second render that could even read the
             row before it changed.) */}
-        <form
-          action={formAction}
-          className="mt-3 flex flex-wrap items-center gap-2"
-        >
-          <input type="hidden" name="band" value={band.band} />
-          <span className={TEMPLATE_SUBLINE}>Move a kind here</span>
-          {/* Only kinds NOT already here — moving a kind into the band it is
-              already in is a no-op the action would report as "no changes".
-              📐 Clean port: the ▾ house pick, still posting `event_type`. */}
-          <FieldPick
-            name="event_type"
-            required
-            label={`Move a kind of event into band ${band.band}`}
-            placeholder="Choose an event…"
-            className="min-h-9 max-w-[15rem]"
-            options={allKinds
-              .filter((k) => k.band !== band.band)
-              .map((k) => ({
-                key: k.eventType,
-                label: `${k.emoji} ${k.label}${k.band == null ? ' — no band yet' : ` — now in ${k.band}`}`,
-              }))}
-          />
-          <ActionButton tone="neutral" type="submit" icon={<ArrowRightLeft aria-hidden strokeWidth={1.9} />} label="Move" disabled={locked} />
-        </form>
+        <AreaFence area="prices_promos" level="escalated" note="none">
+          <form
+            action={formAction}
+            className="mt-3 flex flex-wrap items-center gap-2"
+          >
+            <input type="hidden" name="band" value={band.band} />
+            <span className={TEMPLATE_SUBLINE}>Move a kind here</span>
+            {/* Only kinds NOT already here — moving a kind into the band it is
+                already in is a no-op the action would report as "no changes".
+                📐 Clean port: the ▾ house pick, still posting `event_type`. */}
+            <FieldPick
+              name="event_type"
+              required
+              label={`Move a kind of event into band ${band.band}`}
+              placeholder="Choose an event…"
+              className="min-h-9 max-w-[15rem]"
+              options={allKinds
+                .filter((k) => k.band !== band.band)
+                .map((k) => ({
+                  key: k.eventType,
+                  label: `${k.emoji} ${k.label}${k.band == null ? ' — no band yet' : ` — now in ${k.band}`}`,
+                }))}
+            />
+            <ActionButton tone="neutral" type="submit" icon={<ArrowRightLeft aria-hidden strokeWidth={1.9} />} label="Move" disabled={locked} />
+          </form>
+        </AreaFence>
       </div>
     </section>
   );
@@ -350,42 +353,44 @@ function BandPriceField({
   });
 
   return (
-    <form
-      // ⚡ `saveAiBandPrice` revalidates: its own answer redraws the page — no refresh beside it.
-      action={formAction}
-      className="w-40"
-    >
-      <input type="hidden" name="band" value={band} />
-      <label className={`mb-1 block ${TEMPLATE_SUBLINE}`} htmlFor={`ai-band-price-${band}`}>
-        Regular price
-      </label>
-      <div className="flex items-center gap-1.5">
-        <div className="relative">
-          <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[12px] text-ink/45">
-            ₱
-          </span>
-          <input
-            id={`ai-band-price-${band}`}
-            name="regular_price_php"
-            type="number"
-            min="1"
-            step="1"
-            defaultValue={String(regularPhp)}
-            className="input-field h-9 w-28 pl-5 text-right text-[14px] tabular-nums"
-            aria-label={`Regular price for band ${band}`}
-          />
+    <AreaFence area="prices_promos" level="escalated" note="none">
+      <form
+        // ⚡ `saveAiBandPrice` revalidates: its own answer redraws the page — no refresh beside it.
+        action={formAction}
+        className="w-40"
+      >
+        <input type="hidden" name="band" value={band} />
+        <label className={`mb-1 block ${TEMPLATE_SUBLINE}`} htmlFor={`ai-band-price-${band}`}>
+          Regular price
+        </label>
+        <div className="flex items-center gap-1.5">
+          <div className="relative">
+            <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[12px] text-ink/45">
+              ₱
+            </span>
+            <input
+              id={`ai-band-price-${band}`}
+              name="regular_price_php"
+              type="number"
+              min="1"
+              step="1"
+              defaultValue={String(regularPhp)}
+              className="input-field h-9 w-28 pl-5 text-right text-[14px] tabular-nums"
+              aria-label={`Regular price for band ${band}`}
+            />
+          </div>
+          <ActionButton tone="neutral" type="submit" icon={<Save aria-hidden strokeWidth={1.9} />} label="Save" disabled={locked} />
         </div>
-        <ActionButton tone="neutral" type="submit" icon={<Save aria-hidden strokeWidth={1.9} />} label="Save" disabled={locked} />
-      </div>
-      {state.message && (
-        <span
-          className={`mt-1 block text-[11px] font-semibold ${
-            state.ok ? 'text-success-800' : 'text-danger-700'
-          }`}
-        >
-          {state.message}
-        </span>
-      )}
-    </form>
+        {state.message && (
+          <span
+            className={`mt-1 block text-[11px] font-semibold ${
+              state.ok ? 'text-success-800' : 'text-danger-700'
+            }`}
+          >
+            {state.message}
+          </span>
+        )}
+      </form>
+    </AreaFence>
   );
 }

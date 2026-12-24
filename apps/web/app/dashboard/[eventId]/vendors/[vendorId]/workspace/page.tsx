@@ -64,6 +64,7 @@ import {
   type AcceptedQuoteTerms,
 } from '@/lib/accepted-quote-terms';
 import Link from 'next/link';
+import { shopInitials } from '@/lib/shop-initials';
 import { notFound, redirect } from 'next/navigation';
 import {
   ArrowLeft,
@@ -1574,7 +1575,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
                   />
                 ) : (
                   <span className="font-display text-xs text-ink/55 italic">
-                    {displayName.charAt(0).toUpperCase()}
+                    {shopInitials(displayName)}
                   </span>
                 )}
               </div>

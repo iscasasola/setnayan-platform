@@ -364,8 +364,10 @@ export function GuestGroupPicker({
       {word} <span className="font-medium normal-case tracking-normal text-ink/45">· {how}</span>
     </p>
   );
+  /* A group's name is typed here, saved by its own Save: it is not a field of the guest card, so the card's autosave must
+     not hear it (with no signal it said "Couldn’t save" on the card, and still did after the name was saved). */
   const strip = (danger: boolean, children: ReactNode) => (
-    <div className={`mx-1 my-1 space-y-1.5 rounded-xl p-2.5 ${danger ? 'bg-danger-700/5' : 'bg-terracotta/10'}`}>{children}</div>
+    <div onChange={(e) => e.stopPropagation()} onInput={(e) => e.stopPropagation()} className={`mx-1 my-1 space-y-1.5 rounded-xl p-2.5 ${danger ? 'bg-danger-700/5' : 'bg-terracotta/10'}`}>{children}</div>
   );
 
   const ownRow = (g: OwnGroup, offSide: 'bride' | 'groom' | null) => {
@@ -378,12 +380,12 @@ export function GuestGroupPicker({
             false,
             <>
               <div className="flex flex-wrap items-center gap-2">
-                <input ref={inputRef} value={draft} onChange={(e) => { setDraft(e.target.value); setErr(null); }} onKeyDown={keys(() => rename(g.groupId))} aria-label="Group name" autoComplete="off" maxLength={64} className="input-field min-w-[11rem] flex-1" />
+                <input ref={inputRef} value={draft} onChange={(e) => { setDraft(e.target.value); setErr(null); }} onKeyDown={keys(() => rename(g.groupId))} aria-label="Group name" autoComplete="off" maxLength={64} className="input-field min-w-[7.5rem] flex-1" />
                 <ActionButton tone="brand" main icon={Check} label={pending ? 'Saving…' : 'Save'} onClick={() => rename(g.groupId)} disabled={pending || !draft.trim()} />
                 <ActionButton tone="neutral" quiet iconOnly icon={X} label="Cancel rename" onClick={back} disabled={pending} />
               </div>
               <p className="flex flex-wrap items-center gap-x-1.5 text-[11px] text-ink/55">
-                <span>Enter saves · Esc cancels ·</span>
+                <span className="hidden [@media(hover:hover)]:inline">Enter saves · Esc cancels ·</span>
                 <ActionButton tone="danger" icon={Trash2} label="Delete group…" onClick={() => askDelete(g.groupId)} disabled={pending} />
               </p>
               {said}

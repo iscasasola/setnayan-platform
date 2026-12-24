@@ -64,6 +64,8 @@ export type ListRow = {
   marketplaceVendorId: string | null;
   /** The chat — where the row's unread count is read from (the bench's own `benchUnreadFrom`). */
   threadId: string | null;
+  /** Their chat, whatever `href` leads to: a booked row's `href` is its next payment, never "Open chat". */
+  chatHref?: string | null;
   /** The supplier's calendar says they are taken on the date: "Taken on Dec 12" under the line (calendar truth). */
   takenOn: string | null;
   /** A supplier the couple added by hand: where their claim link stands (`supplierInviteStatus`). `unread` = the read
@@ -233,6 +235,7 @@ export function buildMyList(args: {
           href: listHrefOf({ eventId: args.eventId, state, v, cardHref: args.cardHrefByVendorId?.[v.vendorId] ?? null, payHref }),
           marketplaceVendorId: v.marketplaceVendorId,
           threadId: v.threadId,
+          chatHref: v.threadId ? routes.dashboard.messages.detail(args.eventId, v.threadId) : null,
           // A booking outranks the calendar: only a supplier still in play is said to be taken.
           // The card's own predicate (`isUnavailableOnDate`): a couple's own pending ask is never "taken".
           takenOn: state !== 'booked' && isUnavailableOnDate(true, v) ? (args.takenOnLabel ?? LIST_WORDS.takenThatDay) : null,

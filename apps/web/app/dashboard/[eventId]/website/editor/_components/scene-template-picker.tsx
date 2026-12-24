@@ -235,7 +235,7 @@ export function SceneTemplatePicker({
           {presets ? null : (
           <>
           <p className="mt-1 text-[12px] text-ink/75">
-            ★ the four approved arrangements · shown{' '}
+            ★ our four favourites · shown{' '}
             {view === 'desktop' ? 'as on a desktop' : view === 'phone' ? 'as on a phone' : 'desktop · phone'} · each
             comes with its own effect, and you can change it
           </p>

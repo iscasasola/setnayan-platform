@@ -737,7 +737,7 @@ export async function sendCustomProposalCore(
     // committing to any of them. Measured on the first real quote: accepted
     // 06:46, event_vendor_line_items 0 — the behaviour was right and only the
     // sentence was wrong.
-    `Quote from ${profile.business_name ?? 'your supplier'}. Review the line items below. ${DEFAULT_QUOTE_NOTE_TAIL}`;
+    `Quote from ${(profile.business_name ?? 'your supplier').replace(/\.$/, '')}. Review the line items below. ${DEFAULT_QUOTE_NOTE_TAIL}`;
 
   const validUntil = (input.validUntil ?? '').trim();
   // 📅 No lifetime quotation (2026-11-09) — refused at the door, before a row is written. The event-day bound is the

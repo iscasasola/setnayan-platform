@@ -8185,7 +8185,8 @@ export function SeatingEditor({
   if (dayOfLive) {
     bannerItems.push({ key: 'dayof', node: <DayOfEditingBanner eventDate={dayWhen} /> });
   }
-  if (seatShortfall > 0) {
+  // No tables at all is the empty floor's own card ("N guests to seat" · Add a table), not a second warning.
+  if (seatShortfall > 0 && tables.length > 0) {
     bannerItems.push({
       key: 'capacity',
       node: (
@@ -8193,9 +8194,8 @@ export function SeatingEditor({
           <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-warn-700" />
           <span className="min-w-0 flex-1 truncate">
             <span className="font-medium text-warn-800">Not enough seats:</span>{' '}
-            <span className="">{formatCount(nonDeclinedCount)}</span> guests but only{' '}
-            <span className="">{formatCount(totalSeats)}</span> {totalSeats === 1 ? 'seat' : 'seats'} — add
-            more tables{autoplaceEnabled ? ' (auto-seating fills them as you add)' : ''}.
+            {formatCount(nonDeclinedCount)} guests, {formatCount(totalSeats)} {totalSeats === 1 ? 'seat' : 'seats'}. Add a table
+            {autoplaceEnabled ? <span className="hidden sm:inline"> (auto-seating fills it as you add)</span> : null}.
           </span>
         </div>
       ),

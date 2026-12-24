@@ -9,6 +9,7 @@ import { routes } from '@/lib/routes';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getCurrentUser } from '@/lib/auth';
+import { plusOneOfWords, plusOneSeatIndexes } from '@/lib/plus-one-of';
 import { fetchGuestsByEventMeasured, guestDisplayName, guestNameAsGiven, guestRoleLabel, RSVP_LABELS } from '@/lib/guests';
 import { loadRoleNames } from '@/lib/role-names.server';
 import { buildInvitationUrl, renderInvitationQrSvg } from '@/lib/qr';
@@ -152,7 +153,15 @@ export default async function InvitationAdminPage({ params, searchParams }: Prop
     })),
   );
   const qrByGuest = new Map(qrEntries.map((e) => [e.guestId, e]));
-  const nameByGuest = new Map(guests.map((g) => [g.guest_id, guestDisplayName(g)]));
+  /* An unnamed +1 is named by who brings them ("Pacita Reyes’s +1 · TBA"), as on the guest list: a card that read
+     only "+1 · TBA" beside a QR could not be handed to anyone. */
+  const guestById = new Map(guests.map((g) => [g.guest_id, g]));
+  const seatIndex = plusOneSeatIndexes(guests.map((g) => ({ guest_id: g.guest_id, plus_one_of: g.plus_one_of_guest_id })));
+  const shownName = (g: (typeof guests)[number]): string => {
+    const host = g.plus_one_of_guest_id ? guestById.get(g.plus_one_of_guest_id) : undefined;
+    return (host && plusOneOfWords(g, host, seatIndex.get(g.guest_id) ?? 0).name) || guestDisplayName(g);
+  };
+  const nameByGuest = new Map(guests.map((g) => [g.guest_id, shownName(g)]));
 
   const reissuedGuestId = search.reissued ?? null;
   const reissueError = search.reissue_error ?? null;
@@ -494,7 +503,7 @@ export default async function InvitationAdminPage({ params, searchParams }: Prop
                 <tr key={guest.guest_id} className="border-t border-ink/5 align-top">
                   <td className="px-4 py-3">
                     <div
-                      aria-label={`QR for ${guestDisplayName(guest)}`}
+                      aria-label={`QR for ${shownName(guest)}`}
                       className="qr-slot inline-block h-16 w-16 overflow-hidden rounded bg-white p-1 [&_svg]:h-full [&_svg]:w-full"
                       dangerouslySetInnerHTML={{ __html: qr?.svg ?? '' }}
                     />
@@ -504,7 +513,7 @@ export default async function InvitationAdminPage({ params, searchParams }: Prop
                       href={`/dashboard/${eventId}/guests/${guest.guest_id}`}
                       className="font-medium text-ink hover:text-terracotta"
                     >
-                      {guestDisplayName(guest)}
+                      {shownName(guest)}
                     </Link>
                     <p className="text-xs text-ink/55">{guest.email ?? guest.mobile ?? '—'}</p>
                   </td>
@@ -533,14 +542,14 @@ export default async function InvitationAdminPage({ params, searchParams }: Prop
                           sending is the ordinary weekly act and re-issuing is the rare
                           repair. The common control goes first. */}
                       <GuestInviteModal
-                        guestName={guestDisplayName(guest)}
+                        guestName={shownName(guest)}
                         message={inviteMessage}
                         sentAt={guest.invitation_sent_at}
                         markSent={markSentAction}
                       />
                       <ReissueQrButton
                         action={reissueAction}
-                        guestName={guestDisplayName(guest)}
+                        guestName={shownName(guest)}
                         hasEmail={Boolean(guest.email)}
                         dayOfLive={dayOfLive}
                         rotatedAt={rotatedAtByGuest.get(guest.guest_id) ?? null}
@@ -577,7 +586,7 @@ export default async function InvitationAdminPage({ params, searchParams }: Prop
             >
               <div className="flex items-start gap-3">
                 <div
-                  aria-label={`QR for ${guestDisplayName(guest)}`}
+                  aria-label={`QR for ${shownName(guest)}`}
                   className="qr-slot h-20 w-20 shrink-0 overflow-hidden rounded bg-white p-1 [&_svg]:h-full [&_svg]:w-full"
                   dangerouslySetInnerHTML={{ __html: qr?.svg ?? '' }}
                 />
@@ -586,10 +595,10 @@ export default async function InvitationAdminPage({ params, searchParams }: Prop
                     href={`/dashboard/${eventId}/guests/${guest.guest_id}`}
                     className="inline-flex min-h-11 items-center font-medium text-ink hover:text-terracotta"
                   >
-                    {guestDisplayName(guest)}
+                    {shownName(guest)}
                   </Link>
                   <p className="text-xs text-ink/55">{guestRoleLabel(guest.role, roleNames)}</p>
-                  <p className="text-xs text-ink/55">RSVP: {RSVP_LABELS[guest.rsvp_status]}</p>
+                  <p className="text-xs text-ink/55">Reply: {RSVP_LABELS[guest.rsvp_status]}</p>
                 </div>
               </div>
               <div className="flex items-center gap-4">
@@ -597,14 +606,14 @@ export default async function InvitationAdminPage({ params, searchParams }: Prop
                     sending is the ordinary weekly act and re-issuing is the rare
                     repair. The common control goes first. */}
                 <GuestInviteModal
-                  guestName={guestDisplayName(guest)}
+                  guestName={shownName(guest)}
                   message={inviteMessage}
                   sentAt={guest.invitation_sent_at}
                   markSent={markSentAction}
                 />
                 <ReissueQrButton
                   action={reissueAction}
-                  guestName={guestDisplayName(guest)}
+                  guestName={shownName(guest)}
                   hasEmail={Boolean(guest.email)}
                   dayOfLive={dayOfLive}
                   rotatedAt={rotatedAtByGuest.get(guest.guest_id) ?? null}

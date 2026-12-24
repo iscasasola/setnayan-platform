@@ -1,0 +1,68 @@
+1
+00:00:02,700 --> 00:00:06,996
+Shop guide two, part two: Tapusin at i-publish.
+
+2
+00:00:08,696 --> 00:00:13,447
+Sa What’s included, ilista ang mga kasama sa presyo, isa-isa.
+
+3
+00:00:13,447 --> 00:00:17,264
+Mas malinaw ito, mas kaunti ang tanong ng client.
+
+4
+00:00:18,964 --> 00:00:25,996
+Sa How clients book, piliin ang Schedule ng service, at kung gaano kaaga dapat mag-book ang client.
+
+5
+00:00:27,696 --> 00:00:33,487
+Sa More settings, pwedeng magdagdag ng Extras, Discounts, at Payment schedule.
+
+6
+00:00:33,487 --> 00:00:38,016
+Kung may branches kayo, dito rin pinipili ang Branch ng card.
+
+7
+00:00:39,716 --> 00:00:47,173
+Tandaan ang Hidden until: hindi makikita ang card hangga’t walang cover photo, presyo, at kasama.
+
+8
+00:00:47,173 --> 00:00:49,940
+Kapag kumpleto na, i-tap ang Create.
+
+9
+00:00:51,640 --> 00:00:56,297
+Balik sa Service cards, bawat card ay may switch.
+
+10
+00:00:56,297 --> 00:00:58,958
+Online, nakikita ng couples.
+
+11
+00:00:58,958 --> 00:01:01,144
+Offline, nakatago muna.
+
+12
+00:01:02,844 --> 00:01:06,489
+Para baguhin ang card, i-tap ang lapis na Edit.
+
+13
+00:01:06,489 --> 00:01:11,220
+Katabi nito ang share, para ipadala ang card sa isang client.
+
+14
+00:01:12,920 --> 00:01:22,424
+Sa gear sa taas ng Service cards, nandito ang Bundles, para pagsamahin ang cards, ang Offers para sa promo, at ang Payment plans.
+
+15
+00:01:24,124 --> 00:01:28,716
+Tandaan po: Service cards, tapos Add a service card.
+
+16
+00:01:28,716 --> 00:01:34,985
+Kailangan ng cover photo, presyo, at kasama para makita ito ng couples.
+
+17
+00:01:34,985 --> 00:01:35,956
+Salamat po!
+

@@ -113,7 +113,7 @@
  */
 
 import type { LucideIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
 import { EmptyState } from '@/app/_components/states/empty-state';
 import { ErrorState } from '@/app/_components/states/error-state';
@@ -126,10 +126,17 @@ import { ADMIN_FRAME } from '@/app/admin/_components/admin-frame';
  * text, so a computed `md:table-cell` would be dropped from the build and the
  * column would simply never come back on a wide screen.
  */
+/**
+ * 📱 ON A PHONE A ROW IS A CARD (admin walk, 24 Dec 2026 — the owner runs this from an iPhone). At 390 px a 48–72rem
+ * table showed one or two columns: a dispute read as a code, with no description, no status and no way to see there was
+ * more to the right. Below `sm` every cell is a line of its own beside its column's name, the columns `hideBelow` drops
+ * on a tablet included — there is room for them once they stack. From `sm` up nothing changed.
+ * The explicit roles keep it a table to a screen reader: `display: block` drops the built-in ones.
+ */
 const HIDE_BELOW = {
-  md: 'hidden md:table-cell',
-  lg: 'hidden lg:table-cell',
-  xl: 'hidden xl:table-cell',
+  md: 'max-sm:grid sm:hidden md:table-cell',
+  lg: 'max-sm:grid sm:hidden lg:table-cell',
+  xl: 'max-sm:grid sm:hidden xl:table-cell',
 } as const;
 
 export type ConsoleColumn<Row> = {
@@ -138,10 +145,9 @@ export type ConsoleColumn<Row> = {
   /** Renders one cell. Free-form so a row can carry its own link or form. */
   cell: (row: Row) => ReactNode;
   /**
-   * Drop the column below this breakpoint — the shipped `hidden md:table-cell`
-   * idiom. Admin is used on a phone (there is an admin bottom nav and a mobile
-   * landing grid), and 20 of the 34 tables set no min-width at all, so they
-   * crush instead of scrolling. Mark everything but the identifying columns.
+   * Drop the column between `sm` and this breakpoint — the shipped
+   * `hidden md:table-cell` idiom, for a tablet's width. On a phone the row
+   * stacks (see HIDE_BELOW) and every column shows again.
    */
   hideBelow?: keyof typeof HIDE_BELOW;
   /** Right-align numerics so they compare down the column. */
@@ -179,7 +185,7 @@ type Props<Row> = {
   reads?: string;
   /** The `.limit(...)` the read applied, so a full page can disclose itself. */
   cap?: number;
-  /** Horizontal floor before the wrapper scrolls instead of crushing columns. */
+  /** Horizontal floor (from `sm` up) before the wrapper scrolls instead of crushing columns. */
   minWidth?: string;
   /**
    * The sentence that sits where buttons would be on a judgement queue. Its
@@ -259,11 +265,12 @@ export function ConsoleTable<Row>({
 
       <div className={`${ADMIN_FRAME} overflow-x-auto`}>
         <table
+          role="table"
           aria-label={label}
-          className="w-full text-left text-sm"
-          style={{ minWidth }}
+          className="w-full text-left text-sm max-sm:block sm:min-w-[var(--console-table-min)]"
+          style={{ '--console-table-min': minWidth } as CSSProperties}
         >
-          <thead className="bg-ink/[0.03] text-[11px] uppercase tracking-[0.12em] text-ink/70">
+          <thead className="max-sm:hidden bg-ink/[0.03] text-[11px] uppercase tracking-[0.12em] text-ink/70">
             <tr>
               {columns.map((col) => (
                 <th
@@ -282,25 +289,29 @@ export function ConsoleTable<Row>({
               ))}
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup" className="max-sm:block">
             {list.map((row, index) => (
               <tr
                 key={rowKey(row, index)}
-                className="border-t border-ink/5 align-top hover:bg-terracotta/[0.04]"
+                role="row"
+                className="max-sm:block max-sm:py-2 max-sm:first:border-t-0 border-t border-ink/5 align-top hover:bg-terracotta/[0.04]"
               >
                 {columns.map((col) => (
                   <td
                     key={col.header}
+                    role="cell"
                     className={[
-                      'px-3 py-3',
-                      col.align === 'right' ? 'text-right tabular-nums' : '',
+                      'px-3 py-1.5 sm:py-3',
+                      col.align === 'right' ? 'sm:text-right tabular-nums' : '',
                       col.mono ? 'font-mono text-xs' : '',
-                      col.hideBelow ? HIDE_BELOW[col.hideBelow] : '',
+                      col.hideBelow ? HIDE_BELOW[col.hideBelow] : 'max-sm:grid',
+                      col.header ? 'max-sm:grid-cols-[6.5rem_minmax(0,1fr)] max-sm:gap-x-3' : '',
                     ]
                       .filter(Boolean)
                       .join(' ')}
                   >
-                    {col.cell(row)}
+                    {col.header ? <span className="pt-0.5 font-sans text-xs text-ink/70 sm:hidden">{col.header}</span> : null}
+                    <div className="min-w-0 max-sm:[overflow-wrap:anywhere]">{col.cell(row)}</div>
                   </td>
                 ))}
               </tr>

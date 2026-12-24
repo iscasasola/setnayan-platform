@@ -4,6 +4,8 @@ import { eventScreen, type StayWords } from '@/lib/save-in-place';
 import { formatCount } from '@/lib/format-number';
 import { guestListErrorCopy } from '@/app/dashboard/[eventId]/guests/_components/guest-list-error-copy';
 import { bulkApplyRoleAndGroup, createGuestGroup } from '@/app/dashboard/[eventId]/guests/groups-actions';
+import { createGuest } from '@/app/dashboard/[eventId]/guests/new/actions';
+import { newGuestErrorWords } from '@/app/dashboard/[eventId]/guests/new/error-words';
 import { kind, onEvent, type Door } from './_door';
 
 /**
@@ -23,7 +25,19 @@ const GUESTS_WORDS: StayWords = {
 };
 const guests = kind(GUESTS_WORDS, 'guest_list');
 
+/** Add a guest: only a refusal stays on the form. A guest who was added goes to the list, as before (the list is not
+ *  `within`, so its redirect is let through). */
+const NEW_GUEST_WORDS: StayWords = {
+  within: [eventScreen('guests/new')],
+  refuse: (q) => {
+    const e = q.get('error');
+    return e ? newGuestErrorWords(e) : null;
+  },
+};
+const newGuest = kind(NEW_GUEST_WORDS, 'guest_list');
+
 export const GUESTS: Readonly<Record<GuestsStayDoor, Door>> = {
   'guests.bulkApplyRoleAndGroup': guests(onEvent(bulkApplyRoleAndGroup)),
   'guests.createGuestGroup': guests(onEvent(createGuestGroup)),
+  'guests.createGuest': newGuest(onEvent(createGuest)),
 };

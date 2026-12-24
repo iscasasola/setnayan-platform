@@ -45,6 +45,8 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { AlertTriangle, Trash2, X } from 'lucide-react';
 import { actionButtonClass } from '@/components/action-button';
+import { isNextControlFlow } from '@/lib/safe-form';
+import { thrownWords } from '@/lib/thrown-words';
 import { ConfirmDialog } from '@/app/_components/confirm-dialog';
 import { useToast } from '@/app/_components/toast/toast-provider';
 import {
@@ -113,14 +115,9 @@ export function CancelBookingButton({
       let result: CancelBookingAsHostResult;
       try {
         result = await cancelBookingAsHost(fd);
-      } catch (err) {
-        setDialog({
-          kind: 'error',
-          message:
-            err instanceof Error
-              ? err.message
-              : 'Something went wrong. Try again.',
-        });
+      } catch (e) {
+        if (isNextControlFlow(e)) throw e;
+        setDialog({ kind: 'error', message: thrownWords(e, 'Something went wrong. Try again.') });
         return;
       }
       switch (result.status) {

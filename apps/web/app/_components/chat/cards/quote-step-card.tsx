@@ -37,6 +37,7 @@ import { MakeQuoteCard } from './make-quote-card';
 import { CouldNotLoad, EditorShell, EmptyLine, Loading, Problem, type EditorFrame, type Read } from './card-bits';
 import { UnderLowestLine } from './lowest-price';
 import { QuoteReceipt, ReceiptPlanRow, receiptPlanProblem, receiptSchedule } from './quote-receipt';
+import { heardOrLeft } from '@/lib/heard';
 
 /** The locked-quote sentence (CHAT-19) — drawn with its door to the change orders. */
 const DEAL_LOCKED_LINE = 'This booking is already locked at the accepted quote — a change now goes through a change order.';
@@ -131,6 +132,7 @@ function QuoteReceiptForm({
   );
   const [note, setNote] = useState('');
   const [sending, setSending] = useState(false);
+  const [unsent, setUnsent] = useState<string | null>(null);
   // How each card books — a refused read leaves the lines without a tag (never "one a day" by default).
   const [tags, setTags] = useState<Record<string, AvailabilityStyle> | null>(null);
   useEffect(() => {
@@ -170,8 +172,10 @@ function QuoteReceiptForm({
       action={async (fd) => {
         if (refusal || !changed) return;
         setSending(true);
-        onSent?.();
-        await sendCustomProposalFromChat(fd);
+        setUnsent(null);
+        // The card closes when the quote has gone, never before: a lost signal keeps every line of it here.
+        setUnsent(await heardOrLeft(sendCustomProposalFromChat(fd), onSent));
+        setSending(false);
       }}
     >
       <input type="hidden" name="thread_id" value={threadId} />
@@ -208,6 +212,7 @@ function QuoteReceiptForm({
         data="change-quote-valid-until"
       />
       <TypedRow name="Note" value={note} empty="Optional" placeholder="A short message that appears above the quote." long maxLength={500} onType={setNote} onKeep={setNote} data="change-quote-note" />
+      <Problem text={unsent} />
       {changed ? <Problem text={refusal} /> : <p className="text-[14px] text-ink/70">No change yet.</p>}
       <EqualRow>
         <ActionButton tone="neutral" icon={X} label="Cancel" onClick={() => onClose?.()} />

@@ -16,6 +16,7 @@
  *
  * PURE: no I/O, no React. 🔒 lib/story-suppliers.test.ts
  */
+import { shopInitials } from '@/lib/shop-initials';
 import { asVendorTier, isPaidSize, tierRank, type VendorTier } from './vendor-tier-caps';
 import { planWord } from './vendor-plan-change-words';
 
@@ -138,9 +139,7 @@ export function ultraSuppliers<T extends StorySupplierRanked>(list: readonly T[]
 
 /** The two letters a supplier's round mark carries when there is no logo ("Talulot Florals" → "TF"). */
 export function supplierInitials(name: string): string {
-  const words = name.replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean);
-  const letters = (words.length > 1 ? [words[0]!, words[1]!] : words.slice(0, 1)).map((w) => w[0]!.toUpperCase());
-  return letters.join('') || '·';
+  return shopInitials(name);
 }
 
 /** The rich card's facts (every one READ — see lib/story-suppliers.server.ts). */

@@ -105,7 +105,7 @@ export function EventSettingsRows({
         </FactRow>
       ) : null}
       {dock ? (
-        <div data-event-settings-dock="" className="flex items-center justify-end gap-1.5">
+        <div data-event-settings-dock="" className="relative z-10 flex items-center justify-end gap-1.5">
           {dock}
         </div>
       ) : null}

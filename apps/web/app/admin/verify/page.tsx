@@ -118,6 +118,8 @@ import {
   slotR2Key,
   type QrVerdict,
 } from '@/lib/verification-paper-read';
+import { manilaStampLabel } from '@/lib/admin/manila-stamp';
+import { KeptForm } from '@/app/admin/_components/kept-form';
 export const metadata = { title: 'Verification queue · Admin' };
 
 /**
@@ -822,7 +824,7 @@ async function ApplicationsSurface({
         )
       ) : (
         <>
-          <ul className="grid gap-3">
+          <ul className="grid grid-cols-1 gap-3">
             {shownRows.map((r) => (
               <li key={r.application_id}>
                 <ApplicationCard
@@ -841,7 +843,7 @@ async function ApplicationsSurface({
               <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink/55">
                 Currently demoted (no pending application)
               </p>
-              <ul className="grid gap-3 sm:grid-cols-2">
+              <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {demotedFallback.map((v) => (
                   <li key={v.vendor_profile_id}>
                     <DemotedVendorCard
@@ -1119,13 +1121,13 @@ function ApplicationCard({
           {application.submitted_at ? (
             <p>
               Submitted{' '}
-              {new Date(application.submitted_at).toLocaleString('en-PH', { timeZone: 'Asia/Manila' })}
+              {manilaStampLabel(application.submitted_at)}
             </p>
           ) : null}
           {application.decided_at ? (
             <p>
               Decided{' '}
-              {new Date(application.decided_at).toLocaleString('en-PH', { timeZone: 'Asia/Manila' })}
+              {manilaStampLabel(application.decided_at)}
             </p>
           ) : null}
           {application.vendor.demotion_count > 0 ? (
@@ -1304,7 +1306,7 @@ function DeepSearchBlock({
 
       {dossierRow?.status === 'running' ? (
         <p className="text-xs text-ink/55">
-          A run started {new Date(dossierRow.created_at).toLocaleString('en-PH', { timeZone: 'Asia/Manila' })}{' '}
+          A run started {manilaStampLabel(dossierRow.created_at)}{' '}
           and hasn&rsquo;t finished — if it&rsquo;s been more than a few minutes,
           re-run it.
         </p>
@@ -1321,7 +1323,7 @@ function DeepSearchBlock({
             </span>
             {dossierRow?.completed_at ? (
               <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-ink/45">
-                {new Date(dossierRow.completed_at).toLocaleString('en-PH', { timeZone: 'Asia/Manila' })}
+                {manilaStampLabel(dossierRow.completed_at)}
               </span>
             ) : null}
           </div>
@@ -2048,13 +2050,13 @@ function ActionRow({
       ) : null}
 
       {isPendingOrReview ? (
-        <details className="relative">
+        <details className="relative max-sm:w-full">
           <summary className="inline-flex h-9 cursor-pointer items-center rounded-md border border-terracotta/30 bg-terracotta/5 px-3 text-xs text-terracotta-700">
             Reject…
           </summary>
-          <form
+          <KeptForm
             action={rejectApplication}
-            className="absolute right-0 z-10 mt-2 w-72 space-y-2 rounded-md border border-ink/15 bg-cream p-3 shadow-lg"
+            className="mt-2 w-full space-y-2 sm:absolute sm:right-0 sm:z-10 sm:w-72 rounded-md border border-ink/15 bg-cream p-3 shadow-lg"
           >
             <input
               type="hidden"
@@ -2092,18 +2094,18 @@ function ActionRow({
             >
               Confirm reject
             </SubmitButton>
-          </form>
+          </KeptForm>
         </details>
       ) : null}
 
       {isApproved ? (
-        <details className="relative">
+        <details className="relative max-sm:w-full">
           <summary className="inline-flex h-9 cursor-pointer items-center rounded-md border border-warn-300 bg-warn-50 px-3 text-xs text-warn-900">
             Demote…
           </summary>
-          <form
+          <KeptForm
             action={demoteVendor}
-            className="absolute right-0 z-10 mt-2 w-72 space-y-2 rounded-md border border-ink/15 bg-cream p-3 shadow-lg"
+            className="mt-2 w-full space-y-2 sm:absolute sm:right-0 sm:z-10 sm:w-72 rounded-md border border-ink/15 bg-cream p-3 shadow-lg"
           >
             <input
               type="hidden"
@@ -2135,7 +2137,7 @@ function ActionRow({
             >
               Confirm demote
             </SubmitButton>
-          </form>
+          </KeptForm>
         </details>
       ) : null}
     </div>
@@ -2269,7 +2271,7 @@ async function VisibilitySurface({
           Queue is empty for this filter. Try widening the status.
         </p>
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {vendors.map((v, i) => (
             <li key={v.vendor_profile_id}>
               <VerifyCard
@@ -2409,13 +2411,13 @@ function VouchControls({
   if (alreadyListed) return null;
 
   return (
-    <details className="relative">
+    <details className="relative max-sm:w-full">
       <summary className="inline-flex h-9 cursor-pointer items-center rounded-md border border-ink/20 px-3 text-xs text-ink/70">
         Founders verification…
       </summary>
       <form
         action={grantVerificationBypass}
-        className="absolute right-0 z-10 mt-2 w-80 space-y-2 rounded-md border border-ink/15 bg-cream p-3 shadow-lg"
+        className="mt-2 w-full space-y-2 sm:absolute sm:right-0 sm:z-10 sm:w-80 rounded-md border border-ink/15 bg-cream p-3 shadow-lg"
       >
         <input type="hidden" name="vendor_profile_id" value={vendorProfileId} />
         <p className="text-[11px] leading-relaxed text-ink/70">
@@ -2671,9 +2673,9 @@ function SlaBadge({ tone, label }: { tone: SlaTone; label: string }) {
   return (
     <span
       className={`inline-flex items-center rounded-full border px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.15em] ${palette[tone]}`}
-      title="Setnayan SLA is 3–5 business days. Amber after 3 BD; red after 5 BD."
+      title="We answer in 3 to 5 business days. Amber after 3, red after 5."
     >
-      SLA · {label}
+      Our answer · {label}
     </span>
   );
 }

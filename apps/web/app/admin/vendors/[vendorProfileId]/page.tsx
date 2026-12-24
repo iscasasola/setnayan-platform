@@ -1,3 +1,4 @@
+import { AreaFence } from '@/app/admin/_components/area-fence';
 import { shopPath } from '@/lib/shop-address';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
@@ -484,12 +485,14 @@ export default async function AdminSupplierPage({ params, searchParams }: Props)
           <span className="min-w-0 flex-1">{helpNotice}</span>
           {/* ↩ Suspend can be undone (drawing: "the toast offers Undo") — offered while the suspension is still this door's. */}
           {sp.saved === 'help_shop_suspended' && suspendedBy === 'manual' ? (
-            <form action={adminFindAndHelp}>
-              <input type="hidden" name="op" value="supplier.unsuspend" />
-              <input type="hidden" name="vendor_profile_id" value={shopId} />
-              <input type="hidden" name="reason" value="Undone right after the suspend." />
-              <ActionButton tone="neutral" icon={<Undo2 aria-hidden strokeWidth={1.9} />} label="Undo" type="submit" />
-            </form>
+            <AreaFence area="help" level="escalated" note="side">
+              <form action={adminFindAndHelp}>
+                <input type="hidden" name="op" value="supplier.unsuspend" />
+                <input type="hidden" name="vendor_profile_id" value={shopId} />
+                <input type="hidden" name="reason" value="Undone right after the suspend." />
+                <ActionButton tone="neutral" icon={<Undo2 aria-hidden strokeWidth={1.9} />} label="Undo" type="submit" />
+              </form>
+            </AreaFence>
           ) : null}
         </div>
       ) : null}
@@ -546,22 +549,26 @@ export default async function AdminSupplierPage({ params, searchParams }: Props)
               title="Run the checks again"
               line="The automatic checks run on the latest papers. The result waits on the verification desk."
               right={
-                <form action={adminFindAndHelp}>
-                  <input type="hidden" name="op" value="supplier.rerun_checks" />
-                  <input type="hidden" name="vendor_profile_id" value={shopId} />
-                  <ActionButton tone="neutral" icon={<RotateCw aria-hidden strokeWidth={1.9} />} label="Run" name="Run the checks again" type="submit" />
-                </form>
+                <AreaFence area="verification" level="basic" note="side">
+                  <form action={adminFindAndHelp}>
+                    <input type="hidden" name="op" value="supplier.rerun_checks" />
+                    <input type="hidden" name="vendor_profile_id" value={shopId} />
+                    <ActionButton tone="neutral" icon={<RotateCw aria-hidden strokeWidth={1.9} />} label="Run" name="Run the checks again" type="submit" />
+                  </form>
+                </AreaFence>
               }
             />
             <RecordRow
               title="Read the papers again"
               line="Each paper is read again. The new reads show on the verification desk."
               right={
-                <form action={adminFindAndHelp}>
-                  <input type="hidden" name="op" value="supplier.reread_papers" />
-                  <input type="hidden" name="vendor_profile_id" value={shopId} />
-                  <ActionButton tone="neutral" icon={<FileSearch aria-hidden strokeWidth={1.9} />} label="Read" name="Read the papers again" type="submit" />
-                </form>
+                <AreaFence area="verification" level="basic" note="side">
+                  <form action={adminFindAndHelp}>
+                    <input type="hidden" name="op" value="supplier.reread_papers" />
+                    <input type="hidden" name="vendor_profile_id" value={shopId} />
+                    <ActionButton tone="neutral" icon={<FileSearch aria-hidden strokeWidth={1.9} />} label="Read" name="Read the papers again" type="submit" />
+                  </form>
+                </AreaFence>
               }
             />
           </RecordRows>

@@ -1,3 +1,4 @@
+import { ConfirmForm } from '@/app/_components/confirm-form';
 import { InfoTip } from '@/app/_components/info-tip';
 import {
   Star,
@@ -59,7 +60,7 @@ export const dynamic = 'force-dynamic';
  *     identity). Populated by the "Rescan listings" action.
  *
  * Detect-and-review ONLY: resolving a flag records a verdict; the only action
- * that touches a subject is "Hide listing" (un-publishes a confirmed ghost),
+ * that touches a subject is "Pause shop" (takes a confirmed ghost off every list),
  * always an explicit admin click. A review flag NEVER auto-deletes the review.
  *
  * Auth is enforced at the layout level (app/admin/layout.tsx → notFound() for
@@ -99,7 +100,7 @@ const STATUS_LABEL: Record<FlagStatus, string> = {
   open: 'Open',
   dismissed: 'Dismissed',
   confirmed_fraud: 'Confirmed fraud',
-  listing_hidden: 'Listing hidden',
+  listing_hidden: 'Shop paused',
 };
 const STATUS_TONE: Record<FlagStatus, string> = {
   open: 'bg-warn-100 text-warn-900',
@@ -150,6 +151,9 @@ function reasonLabel(kind: FlagRow['kind'], reason: string): string {
   return map[reason] ?? reason;
 }
 
+/** "1 review", "3 reviews". */
+const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
+
 /** Compact non-PII evidence chips from the detail JSONB. */
 function evidenceChips(row: FlagRow): string[] {
   const d = row.detail as Record<string, unknown>;
@@ -158,14 +162,14 @@ function evidenceChips(row: FlagRow): string[] {
     const rd = d as unknown as ReviewFraudDetail;
     if (rd.burst?.others_in_window)
       chips.push(
-        `${rd.burst.others_in_window} other review(s) in ${rd.burst.window_hours}h`,
+        `${plural(rd.burst.others_in_window, 'other review')} in ${rd.burst.window_hours} hours`,
       );
     if (rd.anomaly?.delta != null && rd.anomaly.vendor_mean != null)
       chips.push(
         `rating off norm by ${rd.anomaly.delta.toFixed(1)} (mean ${rd.anomaly.vendor_mean.toFixed(1)})`,
       );
     if (rd.linkage?.peer_reviewer_count)
-      chips.push(`shares a device with ${rd.linkage.peer_reviewer_count} reviewer(s)`);
+      chips.push(`shares a device with ${plural(rd.linkage.peer_reviewer_count, 'reviewer')}`);
     // 🛡 Owner 2026-11-23 (DECISION_LOG b89e2420 D): the flag HOLDS the review — off the shop's page and its counts —
     // until Dismiss releases it (migration 20271361301072). Confirm keeps it held.
     if (row.status === 'open' || row.status === 'confirmed_fraud')
@@ -175,9 +179,9 @@ function evidenceChips(row: FlagRow): string[] {
     if (gd.has_logo === false) chips.push('no logo');
     if (gd.active_service_count === 0) chips.push('no active services');
     if (gd.unanswered)
-      chips.push(`${gd.inbound_message_count} message(s), 0 replies`);
+      chips.push(`${plural(gd.inbound_message_count, 'message')}, no replies`);
     if (gd.dormant_days > 120) chips.push(`dormant ${gd.dormant_days}d`);
-    if (gd.duplicate_of_count) chips.push(`duplicate of ${gd.duplicate_of_count} listing(s)`);
+    if (gd.duplicate_of_count) chips.push(`same as ${plural(gd.duplicate_of_count, 'other listing')}`);
   } else if (row.kind === 'price_underdeclaration') {
     // Non-PII: this lock's own figure + this vendor's own reference aggregates.
     const pd = d as unknown as PlausibilityDetail;
@@ -218,13 +222,44 @@ export default async function AdminIntegrityWatchPage({
     status?: string;
     scanned?: string;
     flagged?: string;
+    error?: string;
   }>;
 }) {
   await requireAdmin();
   const search = await searchParams;
   const pricesEnabled = plausibilityScannerEnabled();
-  const tab = normalizeTab(search.tab, pricesEnabled);
   const status = normalizeStatus(search.status);
+  const admin = createAdminClient();
+
+  // Open counts per tab (for the tab badges). One batched read. A8·F-24: a refused count is `null` and the badge
+  // says "—", which is not the same as no badge (= none open).
+  const openCount = (kind: string) =>
+    admin.from('integrity_flags').select('id', { count: 'exact', head: true }).eq('kind', kind).eq('status', 'open');
+  const [revRes, lisRes, inqRes, priRes] = await Promise.all([
+    openCount('review_fraud'),
+    openCount('ghost_listing'),
+    openCount('inquiry_concentration'),
+    // Only counted when the scanner is enabled (dark otherwise).
+    pricesEnabled ? openCount('price_underdeclaration') : Promise.resolve({ count: 0, error: null }),
+  ]);
+  const countOrNull = (r: { count: number | null; error: unknown }) => (r.error ? null : r.count);
+  const openReviews = countOrNull(revRes);
+  const openListings = countOrNull(lisRes);
+  const openInquiries = countOrNull(inqRes);
+  const openPrices = countOrNull(priRes);
+
+  // With no tab asked for, open the first one that has something waiting: Work sends you here for "2 waiting", and the
+  // page used to answer "No flags" from Reviews while both sat on another tab. A count that could not be read moves
+  // nobody.
+  const waitingTab = (
+    [
+      ['reviews', openReviews],
+      ['listings', openListings],
+      ['inquiries', openInquiries],
+      ['prices', openPrices],
+    ] as const
+  ).find(([, n]) => n === null || n > 0)?.[0];
+  const tab = search.tab ? normalizeTab(search.tab, pricesEnabled) : normalizeTab(waitingTab, pricesEnabled);
   const kind =
     tab === 'reviews'
       ? 'review_fraud'
@@ -233,8 +268,6 @@ export default async function AdminIntegrityWatchPage({
         : tab === 'prices'
           ? 'price_underdeclaration'
           : 'inquiry_concentration';
-
-  const admin = createAdminClient();
 
   let listQuery = admin
     .from('integrity_flags')
@@ -270,23 +303,6 @@ export default async function AdminIntegrityWatchPage({
       ((v.business_name as string | null) ?? '').trim() || 'Unnamed supplier',
     );
   }
-
-  // Open counts per tab (for the tab badges). One batched read. A8·F-24: a refused count is `null` and the badge
-  // says "—", which is not the same as no badge (= none open).
-  const openCount = (kind: string) =>
-    admin.from('integrity_flags').select('id', { count: 'exact', head: true }).eq('kind', kind).eq('status', 'open');
-  const [revRes, lisRes, inqRes, priRes] = await Promise.all([
-    openCount('review_fraud'),
-    openCount('ghost_listing'),
-    openCount('inquiry_concentration'),
-    // Only counted when the scanner is enabled (dark otherwise).
-    pricesEnabled ? openCount('price_underdeclaration') : Promise.resolve({ count: 0, error: null }),
-  ]);
-  const countOrNull = (r: { count: number | null; error: unknown }) => (r.error ? null : r.count);
-  const openReviews = countOrNull(revRes);
-  const openListings = countOrNull(lisRes);
-  const openInquiries = countOrNull(inqRes);
-  const openPrices = countOrNull(priRes);
 
   // Inquiries have no rescan — they're raised by the cron-free fraud-cluster
   // sweep, not an on-demand backfill.
@@ -326,7 +342,7 @@ export default async function AdminIntegrityWatchPage({
           <span className="font-medium">Inquiries</span> flags a linked identity-cluster
           spraying one supplier with fake inquiries (the supplier is the victim —
           never penalized). Detect-and-review only — resolving records a verdict; a
-          review flag never auto-deletes the review, and a listing is only hidden
+          review flag never auto-deletes the review, and a shop is only paused
           on an explicit click. Demo suppliers are excluded.
           </InfoTip>
         </span>
@@ -340,13 +356,16 @@ export default async function AdminIntegrityWatchPage({
         ) : null}
       </div>
 
+      {search.error ? (
+        <div className="mb-4">
+          <FormFlash tone="error">{search.error}</FormFlash>
+        </div>
+      ) : null}
       {search.scanned !== undefined && (
         <div className="mb-4">
           <FormFlash tone="success">
-            Rescan complete — {search.scanned ?? '0'}{' '}
-            {tab === 'reviews' ? 'review(s)' : tab === 'prices' ? 'lock(s)' : 'listing(s)'}{' '}
-            scanned;{' '}
-            {search.flagged ?? '0'} new flag(s). New matches (if any) appear below.
+            Scan done: {plural(Number(search.scanned) || 0, tab === 'reviews' ? 'review' : tab === 'prices' ? 'booking' : 'listing')} checked,{' '}
+            {plural(Number(search.flagged) || 0, 'new flag')}. Anything new is listed below.
           </FormFlash>
         </div>
       )}
@@ -472,8 +491,13 @@ export default async function AdminIntegrityWatchPage({
 
                 {r.status === 'open' && (
                   <div className="mt-3 flex flex-wrap items-center gap-2">
-                    <form
+                    <ConfirmForm
                       action={resolveIntegrityFlag}
+                      // Only Pause shop asks first (admin phone walk, 24 Dec 2026); a verdict and Dismiss go straight through.
+                      askOnValue="hide_listing"
+                      title="Pause this shop?"
+                      confirmLabel="Pause shop"
+                      message={`${name} leaves every list and takes no new bookings, and is told so. Couples who already booked keep their bookings. The flag closes, with your note on it. Unpause any time on Verify.`}
                       className="flex flex-wrap items-center gap-2"
                     >
                       <input type="hidden" name="flag_id" value={r.id} />
@@ -487,7 +511,7 @@ export default async function AdminIntegrityWatchPage({
                       {r.kind === 'review_fraud' ? (
                         <ActionButton tone="danger" type="submit" formName="action" value="confirm_fraud" icon={<ShieldAlert aria-hidden />} label="Confirm fraud" />
                       ) : r.kind === 'ghost_listing' ? (
-                        <ActionButton tone="danger" type="submit" formName="action" value="hide_listing" icon={<EyeOff aria-hidden />} label="Hide listing" />
+                        <ActionButton tone="danger" type="submit" formName="action" value="hide_listing" icon={<EyeOff aria-hidden />} label="Pause shop" />
                       ) : r.kind === 'price_underdeclaration' ? (
                         // price_underdeclaration: confirm the under-declaration
                         // (VERDICT only — records the flag; never adjusts the
@@ -499,7 +523,7 @@ export default async function AdminIntegrityWatchPage({
                         <ActionButton tone="danger" type="submit" formName="action" value="confirm_fraud" icon={<ShieldAlert aria-hidden />} label="Confirm attack" />
                       )}
                       <ActionButton tone="neutral" type="submit" formName="action" value="dismiss" icon={<X aria-hidden />} label="Dismiss" />
-                    </form>
+                    </ConfirmForm>
                     <Link
                       // The supplier's own admin page (2026-10-01). /edit bounced
                       // every CLAIMED shop to the unfiltered list, losing it.

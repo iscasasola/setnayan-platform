@@ -89,7 +89,7 @@ export function DayList({
         ) : (
           <li key={r.id} className="border-b border-ink/10 last:border-b-0">
             {canEdit ? (
-              <SwipeToDelete label={`Delete ${r.chapter.label}`} onDelete={(close) => { close(); onDelete(r.id); }} radiusClass="rounded-none" surfaceClass="bg-cream">
+              <SwipeToDelete label={`Delete ${r.chapter.label}`} onDelete={(close) => { close(); onDelete(r.id); }} radiusClass="rounded-none" surfaceClass="bg-page">
                 <ChapterRow r={r} onOpen={onOpen} onMove={drag} shown={r.id === shownId} />
               </SwipeToDelete>
             ) : (
@@ -107,7 +107,7 @@ export function DayList({
             {unset.map((u) => (
               <li key={u.id} className="border-b border-ink/10">
                 {canEdit ? (
-                  <SwipeToDelete label={`Delete ${u.label}`} onDelete={(close) => { close(); onDelete(u.id); }} radiusClass="rounded-none" surfaceClass="bg-cream">
+                  <SwipeToDelete label={`Delete ${u.label}`} onDelete={(close) => { close(); onDelete(u.id); }} radiusClass="rounded-none" surfaceClass="bg-page">
                     <UnsetRow u={u} onOpen={onOpen} onSetTime={onSetTime} shown={u.id === shownId} />
                   </SwipeToDelete>
                 ) : (

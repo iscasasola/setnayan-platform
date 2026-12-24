@@ -255,7 +255,7 @@ test('the POST: secret key, the v2 route, the whole amount; Maya’s PY code is 
 // ── The action: Maya first, the record only after its yes ───────────────────────────────────────────────────────────
 
 test('refundOrder folds Maya in as an intent (no new action) and records ONLY after Maya’s yes', () => {
-  const src = code('app/admin/payments/actions.ts');
+  const src = ['app/admin/payments/actions.ts', 'app/admin/payments/approve-payment.server.ts', 'app/admin/payments/apply-refund.server.ts'].map((f) => code(f)).join('\n');
   assert.match(src, /if \(intent === 'maya_reverse'\) \{\s*return mayaReverse\(adminUserId, formData\);/);
   const body = src.slice(src.indexOf('async function mayaReverse('), src.indexOf('async function serviceRemedy('));
   assert.ok(body.length > 0, 'mayaReverse moved');
@@ -265,7 +265,7 @@ test('refundOrder folds Maya in as an intent (no new action) and records ONLY af
   assert.ok(body.indexOf('reverseOnMaya(') < refused, 'Maya must be asked before anything is recorded');
   assert.ok(body.indexOf('openLargeRefundApproval(') < body.indexOf('reverseOnMaya('), 'over ₱25,000 must open the two-admin request before Maya is asked');
   assert.match(body, /mayaPaymentIdForOrder\(admin, orderId\)/, 'the Maya id must come from the order, not the form');
-  const large = src.slice(src.indexOf('export async function executeLargeRefund('), src.indexOf('async function openLargeRefundApproval('));
+  const large = src.slice(src.indexOf('export async function executeLargeRefund('), src.indexOf('export async function applyRefund('));
   assert.ok(large.indexOf('reverseOnMaya(') > 0 && large.indexOf('reverseOnMaya(') < large.indexOf('await applyRefund('));
 });
 

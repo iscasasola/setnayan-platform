@@ -1,0 +1,64 @@
+1
+00:00:02,700 --> 00:00:07,404
+Supplier guide, part four: Sa araw ng event: pag-scan.
+
+2
+00:00:09,104 --> 00:00:13,631
+Sa mismong araw, pagbukas ng app, nasa Today na ang event.
+
+3
+00:00:13,631 --> 00:00:18,392
+I-tap ang row na nagsasabing is today, para dumiretso sa Hub.
+
+4
+00:00:20,092 --> 00:00:24,964
+Sa Hub, i-tap ang Open the Hub para buksan ang live Event Hub.
+
+5
+00:00:26,664 --> 00:00:31,007
+Sa taas, i-tap ang pangalan ng event na may arrow.
+
+6
+00:00:31,007 --> 00:00:35,784
+Piliin ang Scanner. Ang The Day ay para sa run of show.
+
+7
+00:00:37,484 --> 00:00:41,601
+Makikita ang service ninyo at ang bilang ng claimed.
+
+8
+00:00:41,601 --> 00:00:43,580
+I-tap ang Start scanning.
+
+9
+00:00:45,280 --> 00:00:49,771
+Itapat ang camera sa QR sa invitation o pass ng guest.
+
+10
+00:00:49,771 --> 00:00:53,680
+Kung naka-on ang NFC, pwede ring i-tap ang tag.
+
+11
+00:00:55,380 --> 00:00:58,728
+Kapag green na Claimed, ibigay na ang item.
+
+12
+00:00:58,728 --> 00:01:02,076
+Makikita ang number ng guest at ang bilang.
+
+13
+00:01:03,776 --> 00:01:08,519
+Kapag Already claimed, nakakuha na siya, huwag na pong bigyan ulit.
+
+14
+00:01:08,519 --> 00:01:12,200
+Kapag Not a guest of this event, walang nare-record.
+
+15
+00:01:13,900 --> 00:01:20,404
+Kung walang dalang QR ang guest, i-tap ang Find by name at hanapin ang pangalan niya.
+
+16
+00:01:22,104 --> 00:01:26,088
+Sa susunod na video: Messaging at walang signal.
+

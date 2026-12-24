@@ -88,7 +88,7 @@ export function GuestsFilterSheet({
         {applied > 0 ? (
           <span
             aria-hidden
-            className="pointer-events-none absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-mulberry px-1 text-sn-xs font-semibold tabular-nums text-cream"
+            className="pointer-events-none absolute right-1 top-1 grid h-4 min-w-4 place-items-center rounded-full bg-mulberry px-0.5 text-sn-xs font-semibold leading-none tabular-nums text-cream"
             data-sort-count=""
           >
             {applied}

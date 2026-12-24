@@ -857,6 +857,8 @@ export function MakerWork({
      cannot seed it; instead the work area remembers which scenes it had when
      the tile was tapped and picks the one that appeared. */
   const scenesBeforeAdd = useRef<Set<string> | null>(null);
+  /** The canvas key of a scene just added, waiting for the page that draws it. */
+  const pickOnceDrawn = useRef<string | null>(null);
   useEffect(() => {
     const before = scenesBeforeAdd.current;
     if (!before || !select) return;
@@ -867,6 +869,8 @@ export function MakerWork({
     scenesBeforeAdd.current = null;
     setAdding(false);
     select({ kind: 'scene', id: added.id });
+    /* …and in Stages its toolbar opens on it, once the page that draws it is up (`onCanvasSwapped`). */
+    if (stagesStudioRef.current) pickOnceDrawn.current = `w:${added.type}`;
   }, [scenes, select]);
   /* ⚡ THE TAP IS ANSWERED AT ONCE (owner 2026-09-29, "no slow response on the
      maker"): the navigator says the scene is on its way the moment a tile is
@@ -1485,6 +1489,14 @@ export function MakerWork({
   /** A buffered swap: the page kept its place, so only re-read and re-mark. */
   const onCanvasSwapped = (ready: unknown) => {
     scheduleSnapshots(700);
+    /* ＋ THE SCENE JUST ADDED IS THE ONE BEING EDITED (walk, 24 Dec 2026): "Adding your scene…" was followed by the page
+       at another place with nothing picked — the couple had to look for the scene they had made. The same pick a tap
+       makes; it brings the scene into view and opens its toolbar. */
+    const fresh = pickOnceDrawn.current;
+    if (fresh && (ready as { order?: unknown } | null)?.order instanceof Array && (ready as { order: unknown[] }).order.includes(fresh)) {
+      pickOnceDrawn.current = null;
+      window.dispatchEvent(new CustomEvent(MAKER_STAGE_PICK_EVENT, { detail: { key: fresh } }));
+    }
     const bar = (ready as { bar?: unknown } | null)?.bar;
     if (bar !== undefined) setCanvasBar(parseNavigatorBar(bar));
     const target = elementRef.current;

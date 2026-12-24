@@ -30,7 +30,7 @@ import { SIMULATED_GUEST_ID } from '@/lib/simulated-guest-preview';
  *   · 🔒 THE TERMS TICK IS REQUIRED HERE (owner 2026-09-27, "Terms tick on the
  *     RSVP page"). An unticked POST — which an unticked checkbox sends as NO key
  *     at all — is refused and returned to the page, never saved. The one
- *     exception is "Not coming after all?", which carries nothing new;
+ *     exception is a guest who declines, who is not asked (owner 2026-12-24);
  *   · the agreement is CARRIED, never re-asked: an httpOnly cookie holding the
  *     version, read by the Google/Apple callback and the emailed link when the
  *     guest taps "Save to my account" on the next screen

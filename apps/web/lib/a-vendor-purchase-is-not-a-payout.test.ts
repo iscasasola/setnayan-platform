@@ -125,7 +125,7 @@ test('a new supplier SKU cannot be added without classifying its direction', () 
 });
 
 test('the payout scheduler actually consults it', () => {
-  const src = stripComments(readFileSync(join(WEB, 'app/admin/payments/actions.ts'), 'utf8'));
+  const src = stripComments(readFileSync(join(WEB, 'app/admin/payments/approve-payment.server.ts'), 'utf8'));
   assert.match(
     src,
     /if \(vendorPaysSetnayan\(row\.service_key\)[^)]*\|\|[^)]*!row\.event_id/,

@@ -186,7 +186,7 @@ test('THE HISTORY · a refused ledger read never renders as zero payments', () =
   const ROWS: PaymentLedgerRow[] = [
     { payment_id: 'p1', amount_php: '3350.00', paid_at: '2026-09-20', method: 'GCash', vendor_confirmed_at: '2026-09-20T03:00:00Z', is_deposit_record: true },
   ];
-  const ok = paymentHistory({ rowsOrNull: ROWS, totalCentavos: 1675000, viewer: 'couple', otherName: 'Saysay' });
+  const ok = paymentHistory({ rowsOrNull: ROWS, totalCentavos: 1675000, viewer: 'couple', otherName: 'Saysay', supplierConfirms: true });
   assert.equal(ok.state, 'rows');
   if (ok.state !== 'rows') return;
   assert.equal(ok.summary, '₱3,350 paid of ₱16,750 · ₱13,400 remaining');
@@ -200,29 +200,39 @@ test('THE HISTORY · a refused ledger read never renders as zero payments', () =
     rowsOrNull: [{ ...ROWS[0]!, vendor_confirmed_at: null }],
     totalCentavos: 1675000,
     viewer: 'couple',
-    otherName: 'Saysay',
+    otherName: 'Saysay', supplierConfirms: true,
   });
   assert.equal(unconfirmed.state === 'rows' && unconfirmed.rows[0]!.statusLine, "Awaiting Saysay's confirmation");
 
-  const full = paymentHistory({ rowsOrNull: [{ ...ROWS[0]!, amount_php: 16750 }], totalCentavos: 1675000, viewer: 'couple', otherName: 'Saysay' });
+  // 💰 PAID IS WHAT ARRIVED (walk, 24 Dec 2026): waiting is said as waiting, a refused payment counts for nothing.
+  assert.equal(unconfirmed.state === 'rows' && unconfirmed.summary, '₱0 paid of ₱16,750 · ₱16,750 remaining · ₱3,350 waiting to be confirmed');
+  const notReceived = paymentHistory({ rowsOrNull: [{ ...ROWS[0]!, vendor_confirmed_at: null, payment_refused_at: '2026-09-21T03:00:00Z', amount_php: 60000 }], totalCentavos: 1675000, viewer: 'couple', otherName: 'Saysay', supplierConfirms: true });
+  assert.equal(notReceived.state === 'rows' && notReceived.summary, '₱0 paid of ₱16,750 · ₱16,750 remaining');
+  const over = paymentHistory({ rowsOrNull: [{ ...ROWS[0]!, amount_php: 20000 }], totalCentavos: 1675000, viewer: 'couple', otherName: 'Saysay', supplierConfirms: true });
+  assert.equal(over.state === 'rows' && over.summary, '₱20,000 paid of ₱16,750 · ₱3,250 over the price');
+  // A supplier the host added has nobody to confirm: the host's own log is the record.
+  const own = paymentHistory({ rowsOrNull: [{ ...ROWS[0]!, vendor_confirmed_at: null }], totalCentavos: 1675000, viewer: 'couple', otherName: 'Saysay', supplierConfirms: false });
+  assert.equal(own.state === 'rows' && own.summary, '₱3,350 paid of ₱16,750 · ₱13,400 remaining');
+
+  const full = paymentHistory({ rowsOrNull: [{ ...ROWS[0]!, amount_php: 16750 }], totalCentavos: 1675000, viewer: 'couple', otherName: 'Saysay', supplierConfirms: true });
   assert.equal(full.state === 'rows' && full.summary, '₱16,750 paid of ₱16,750 · paid in full');
 
   // 🔑 THE ONE THAT MATTERS. null = the read was REFUSED.
-  const refused = paymentHistory({ rowsOrNull: null, totalCentavos: 1675000, viewer: 'couple', otherName: 'Saysay' });
+  const refused = paymentHistory({ rowsOrNull: null, totalCentavos: 1675000, viewer: 'couple', otherName: 'Saysay', supplierConfirms: true });
   assert.equal(refused.state, 'unreadable');
   assert.doesNotMatch(refused.sentence, /no payments/i, 'a refused read claimed there were no payments');
   assert.match(refused.sentence, /couldn.t load/i);
-  const refusedVendor = paymentHistory({ rowsOrNull: null, totalCentavos: null, viewer: 'vendor', otherName: 'the couple' });
+  const refusedVendor = paymentHistory({ rowsOrNull: null, totalCentavos: null, viewer: 'vendor', otherName: 'the couple', supplierConfirms: true });
   assert.equal(refusedVendor.state, 'unreadable');
   assert.doesNotMatch(refusedVendor.sentence, /no payments/i);
 
   // An EMPTY ledger is a different sentence, and it is allowed to say so.
-  const none = paymentHistory({ rowsOrNull: [], totalCentavos: 1675000, viewer: 'couple', otherName: 'Saysay' });
+  const none = paymentHistory({ rowsOrNull: [], totalCentavos: 1675000, viewer: 'couple', otherName: 'Saysay', supplierConfirms: true });
   assert.equal(none.state, 'none');
   assert.notEqual(none.sentence, refused.sentence);
 
   // A total nobody stated is never invented, and ₱0 remaining is never printed.
-  const noTotal = paymentHistory({ rowsOrNull: ROWS, totalCentavos: null, viewer: 'couple', otherName: 'Saysay' });
+  const noTotal = paymentHistory({ rowsOrNull: ROWS, totalCentavos: null, viewer: 'couple', otherName: 'Saysay', supplierConfirms: true });
   assert.equal(noTotal.state === 'rows' && noTotal.summary, '₱3,350 paid');
 
   // A DATE is read off the string, never through `new Date(...)`.
@@ -246,6 +256,8 @@ test('the reader keeps a refused ledger apart from an empty one, and stamps Mani
     assert.ok(reader.includes(col), `the ledger select dropped ${col}`);
   }
   assert.match(reader, /rowsOrNull: historyRows/);
+  assert.match(reader, /sum \+ \(p\.payment_refused_at \? 0 : c\(p\.amount_php\)\)/, 'a refused payment pays for an instalment');
+  assert.match(reader, /supplierConfirms: Boolean\(booking\.marketplace_vendor_id\)/);
 });
 
 test('MOUNTS · the history renders on the couple\'s end and the supplier\'s', () => {

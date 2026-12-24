@@ -29,6 +29,7 @@ import { MarkPaidRows, ReasonRow } from './payout-form-rows';
 
 import { requireAdmin } from '@/lib/admin/require-admin';
 import { PageMasthead } from '@/app/_components/page-masthead';
+import { AreaFence } from '@/app/admin/_components/area-fence';
 export const metadata = { title: 'Payouts · Admin' };
 
 /*
@@ -181,7 +182,7 @@ export default async function AdminPayoutsPage({ searchParams }: Props) {
   const back = makeHref({ filter, vendor, from, to });
   const opened = search.open ? rows.find((r) => r.payout_id === search.open) ?? null : null;
   const filterLabel = PAYOUT_FILTERS.find((t) => t.key === filter)?.label ?? 'Pending';
-  const count = (n: number) => `${n} payout(s)`;
+  const count = (n: number) => `${n} ${n === 1 ? 'payout' : 'payouts'}`;
 
   return (
     <div className="mx-auto w-full max-w-[760px] px-4 pb-8 pt-2 sm:px-6" data-payouts="">
@@ -338,39 +339,43 @@ function OpenedPayout({ row, back }: { row: PayoutRow; back: string }) {
       {!isPaid ? (
         <>
           <RecordSection label="Mark paid">
-            <ConfirmForm
-              action={markPayoutPaidAction}
-              title="Mark this payout as paid?"
-              confirmLabel="Mark paid"
-              destructive={false}
-              message="This records the supplier's payout as sent (rail + reference) and emails them a payment confirmation. Do this only after the money has actually left your account."
-              className={`${ADMIN_FRAME} block px-4 pb-3`}
-            >
-              <input type="hidden" name="payout_id" value={row.payout_id} />
-              <MarkPaidRows defaultRail={row.payout_method ?? 'maya'} />
-              <SubmitButton className={actionButtonClass('brand', { main: true, extra: 'mt-2 w-full justify-center' })}>
-                <Banknote aria-hidden className="h-4 w-4" strokeWidth={1.9} />
-                Mark paid
-              </SubmitButton>
-            </ConfirmForm>
+            <AreaFence area="payments" level="escalated">
+              <ConfirmForm
+                action={markPayoutPaidAction}
+                title="Mark this payout as paid?"
+                confirmLabel="Mark paid"
+                destructive={false}
+                message="This records the supplier's payout as sent (rail + reference) and emails them a payment confirmation. Do this only after the money has actually left your account."
+                className={`${ADMIN_FRAME} block px-4 pb-3`}
+              >
+                <input type="hidden" name="payout_id" value={row.payout_id} />
+                <MarkPaidRows defaultRail={row.payout_method ?? 'maya'} />
+                <SubmitButton className={actionButtonClass('brand', { main: true, extra: 'mt-2 w-full justify-center' })}>
+                  <Banknote aria-hidden className="h-4 w-4" strokeWidth={1.9} />
+                  Mark paid
+                </SubmitButton>
+              </ConfirmForm>
+            </AreaFence>
           </RecordSection>
 
           {!isHeld ? (
             <RecordSection label="Place on hold">
-              <ConfirmForm
-                action={holdPayoutAction}
-                title="Place this payout on hold?"
-                confirmLabel="Place on hold"
-                message="This freezes the supplier's pending payout. There's no automatic release in V1 — it stays held until you lift it manually."
-                className={`${ADMIN_FRAME} block px-4 pb-3`}
-              >
-                <input type="hidden" name="payout_id" value={row.payout_id} />
-                <ReasonRow name="Hold reason" placeholder="Hold reason" required />
-                <SubmitButton className={actionButtonClass('neutral', { extra: 'mt-2 w-full justify-center' })}>
-                  <PauseCircle aria-hidden className="h-4 w-4" strokeWidth={1.9} />
-                  Place on hold
-                </SubmitButton>
-              </ConfirmForm>
+              <AreaFence area="payments" level="basic">
+                <ConfirmForm
+                  action={holdPayoutAction}
+                  title="Place this payout on hold?"
+                  confirmLabel="Place on hold"
+                  message="This freezes the supplier's pending payout. There's no automatic release in V1 — it stays held until you lift it manually."
+                  className={`${ADMIN_FRAME} block px-4 pb-3`}
+                >
+                  <input type="hidden" name="payout_id" value={row.payout_id} />
+                  <ReasonRow name="Hold reason" placeholder="Hold reason" required />
+                  <SubmitButton className={actionButtonClass('neutral', { extra: 'mt-2 w-full justify-center' })}>
+                    <PauseCircle aria-hidden className="h-4 w-4" strokeWidth={1.9} />
+                    Place on hold
+                  </SubmitButton>
+                </ConfirmForm>
+              </AreaFence>
             </RecordSection>
           ) : (
             /* 🚨 THE WAY BACK. Holding was fully wired and releasing was not:
@@ -384,20 +389,22 @@ function OpenedPayout({ row, back }: { row: PayoutRow; back: string }) {
              * A forward primitive with no inverse, and a promise the product
              * could not keep. */
             <RecordSection label="Release hold">
-              <ConfirmForm
-                action={releasePayoutHoldAction}
-                title="Release this hold?"
-                confirmLabel="Release hold"
-                message="The payout goes back to its normal schedule and the supplier can be paid again. The release is recorded against your account."
-                className={`${ADMIN_FRAME} block px-4 pb-3`}
-              >
-                <input type="hidden" name="payout_id" value={row.payout_id} />
-                <ReasonRow name="Why release? (optional)" placeholder="Why release? (optional)" />
-                <SubmitButton className={actionButtonClass('neutral', { extra: 'mt-2 w-full justify-center' })}>
-                  <PlayCircle aria-hidden className="h-4 w-4" strokeWidth={1.9} />
-                  Release hold
-                </SubmitButton>
-              </ConfirmForm>
+              <AreaFence area="payments" level="escalated">
+                <ConfirmForm
+                  action={releasePayoutHoldAction}
+                  title="Release this hold?"
+                  confirmLabel="Release hold"
+                  message="The payout goes back to its normal schedule and the supplier can be paid again. The release is recorded against your account."
+                  className={`${ADMIN_FRAME} block px-4 pb-3`}
+                >
+                  <input type="hidden" name="payout_id" value={row.payout_id} />
+                  <ReasonRow name="Why release? (optional)" placeholder="Why release? (optional)" />
+                  <SubmitButton className={actionButtonClass('neutral', { extra: 'mt-2 w-full justify-center' })}>
+                    <PlayCircle aria-hidden className="h-4 w-4" strokeWidth={1.9} />
+                    Release hold
+                  </SubmitButton>
+                </ConfirmForm>
+              </AreaFence>
             </RecordSection>
           )}
         </>

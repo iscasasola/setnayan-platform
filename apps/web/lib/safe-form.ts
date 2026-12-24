@@ -22,16 +22,29 @@ export function isNextControlFlow(error: unknown): boolean {
 }
 
 /**
+ * The sentence an action ANSWERED with when it refused (`{ status: 'error', message }`), or null. In production a
+ * thrown message is replaced by a general one, so an action that has a reason to give returns it; dropping the answer
+ * left a refused payment reading "we couldn't confirm" (walk, 24 Dec 2026).
+ */
+export function refusalWords(answer: unknown): string | null {
+  if (typeof answer !== 'object' || answer === null) return null;
+  const a = answer as { status?: unknown; message?: unknown };
+  return a.status === 'error' && typeof a.message === 'string' && a.message.trim() ? a.message : null;
+}
+
+/**
  * Wrap a form's action so a failure is ANSWERED instead of thrown into React's transition: the action's own result
  * when it answers; Next's control flow rethrown untouched; anything else handed to `onFailed` and swallowed.
  */
 export function guardFormAction(
   action: (formData: FormData) => void | Promise<unknown>,
   onFailed: (error: unknown) => void,
+  onRefused?: (words: string) => void,
 ): (formData: FormData) => Promise<void> {
   return async (formData) => {
     try {
-      await action(formData);
+      const refused = refusalWords(await action(formData));
+      if (refused && onRefused) onRefused(refused);
     } catch (e) {
       if (isNextControlFlow(e)) throw e;
       onFailed(e);

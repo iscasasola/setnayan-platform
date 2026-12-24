@@ -9,7 +9,34 @@
  * required, so a visually hidden twin carries the browser's own check).
  */
 import { useState } from 'react';
+import { Search } from 'lucide-react';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
+
+/** The search row, as the booking's own services picker draws it (`services-covered-picker.tsx`). */
+function SearchHead({ words, query, onQuery, empty }: { words: string; query: string; onQuery: (q: string) => void; empty: boolean }) {
+  return (
+    <li role="none" className="sticky top-0 z-[2] -mx-1.5 -mt-1.5 mb-1 bg-surface p-1.5">
+      <div className="relative">
+        <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink/70" strokeWidth={2} />
+        <input
+          type="search"
+          inputMode="search"
+          value={query}
+          onChange={(e) => onQuery(e.target.value)}
+          // The list is portalled, but React still sends its keys to the form: Enter here must not post it.
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') e.preventDefault();
+          }}
+          placeholder={words}
+          aria-label={words}
+          className="input-field min-h-11 w-full pl-9 text-base"
+          data-field-pick-search=""
+        />
+      </div>
+      {empty ? <p className="px-3 pt-2 text-sn-sm text-[color:var(--m-slate-2)]">Nothing by that name.</p> : null}
+    </li>
+  );
+}
 
 export function FieldPick({
   name,
@@ -20,22 +47,28 @@ export function FieldPick({
   required = false,
   form,
   dataAttr,
+  search,
   className = 'min-h-11 min-w-[12rem]',
 }: {
   name: string;
   /** What the control is, for a screen reader. */
   label: string;
-  options: ReadonlyArray<{ key: string; label: string }>;
+  options: ReadonlyArray<{ key: string; label: string; disabledNote?: string }>;
   defaultValue?: string;
   /** What the button says while nothing is picked. */
   placeholder?: string;
   required?: boolean;
   form?: string;
   dataAttr?: string;
+  /** A long list gets a search row at its top; this is what it says ("Search suppliers"). */
+  search?: string;
   className?: string;
 }) {
   const [value, setValue] = useState<string>(defaultValue);
+  const [query, setQuery] = useState('');
   const picked = options.find((o) => o.key === value);
+  const q = query.trim().toLowerCase();
+  const shown = search && q ? options.filter((o) => o.disabledNote || o.label.toLowerCase().includes(q)) : options;
   return (
     <>
       <input type="hidden" name={name} form={form} value={value} />
@@ -53,9 +86,13 @@ export function FieldPick({
       <PickMenu
         label={label}
         value={value || null}
-        options={options}
-        onPick={setValue}
-        buttonText={picked ? undefined : (placeholder ?? label)}
+        options={shown}
+        onPick={(key) => {
+          setValue(key);
+          setQuery('');
+        }}
+        buttonText={picked ? picked.label : (placeholder ?? label)}
+        head={search ? <SearchHead words={search} query={query} onQuery={setQuery} empty={q !== '' && shown.length === 0} /> : undefined}
         dataAttr={dataAttr}
         className={className}
       />

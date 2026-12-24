@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { stripComments } from '@/lib/strip-comments';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const src = stripComments(readFileSync(resolve(here, 'actions.ts'), 'utf8'));
+const src = stripComments(readFileSync(resolve(here, 'approve-payment.server.ts'), 'utf8'));
 const start = src.indexOf('export async function approvePaymentCore(');
 const body = src.slice(start, src.indexOf('\nexport ', start + 10));
 

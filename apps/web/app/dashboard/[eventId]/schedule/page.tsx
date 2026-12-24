@@ -156,6 +156,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { wholeMarchLabel } from '@/lib/schedule-chapters';
 import { PostedPick } from '@/app/dashboard/[eventId]/_components/posted-pick';
 import { InfoTip } from '@/app/_components/info-tip';
+import { SafeForm } from '@/app/dashboard/[eventId]/_components/safe-form';
 
 export const metadata = { title: 'Schedule' };
 
@@ -1591,8 +1592,9 @@ function AddBlockForm({
         <Plus aria-hidden className="h-4 w-4 text-terracotta" strokeWidth={2} />
         Add a block
       </summary>
-      <form
+      <SafeForm
         action={createScheduleBlock}
+        notSaved="That did not save. Check that it ends after it starts, then try again."
         className="grid gap-4 border-t border-ink/10 p-4 sm:grid-cols-2"
       >
         <input type="hidden" name="event_id" value={eventId} />
@@ -1690,7 +1692,7 @@ function AddBlockForm({
             Add block
           </SubmitButton>
         </div>
-      </form>
+      </SafeForm>
     </details>
   );
 }

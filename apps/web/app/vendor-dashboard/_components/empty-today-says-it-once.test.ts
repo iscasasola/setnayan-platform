@@ -1,7 +1,7 @@
 /**
  * 🪞 AN EMPTY TODAY SAYS "NOTHING WAITING" ONCE — owner 2026-10-28, live shot of www.setnayan.com/vendor-dashboard
  * at 390 px: the Next card read "YOUR NEXT STEP · Nothing waiting · No bookings yet… · [See the month]" and directly
- * under it a row "✓ Nothing waiting on you · New asks land here first" — the same empty state, said twice.
+ * under it a row "✓ Nothing waiting on you · New asks wait in Clients" — the same empty state, said twice.
  *
  * The rule (`supplier-today-first-screen.tsx`, `sayNothingWaiting`): when the Next card IS the empty state (`clear`)
  * the waiting list's "Nothing waiting on you" row is not drawn. Two controls keep it from being over-applied:
@@ -73,7 +73,7 @@ test('nothing waiting, read in full: the list says it — once', async () => {
   const html = await render({ deskIncomplete: false, owedPhp: 0 });
   const t = text(html);
   assert.match(html, /data-today-note="waiting-empty"/, 'anti-vacuity: the empty Needs-you row is drawn');
-  assert.match(t, /Nothing waiting on you New asks land here first/);
+  assert.match(t, /Nothing waiting on you New asks wait in Clients/);
   assert.equal((t.match(SAID) ?? []).length, 1, `the empty state is said more than once: ${t.slice(0, 500)}`);
   // Five tabs (owner 1 Dec 2026): the cover and its chip are gone from Today; the one title says "Today" until a
   // list is assembled, and an empty list says "Nothing waiting on you" once.

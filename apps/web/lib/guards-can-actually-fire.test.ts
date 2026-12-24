@@ -81,7 +81,7 @@ test('the duplicate lookup refuses when it cannot read, instead of passing', () 
   // 🔑 A MONEY GUARD THAT CANNOT READ MUST NOT PASS. Swallowing the error is
   // precisely what made bug #1 invisible: "found nothing" and "could not look"
   // produced identical, reassuring behaviour.
-  const src = read('app/admin/payments/actions.ts');
+  const src = read('app/admin/payments/approve-payment.server.ts');
   // ⚠ ANCHOR UPDATED 2026-09-22 (CTRL-B1 build 3), NOT RELAXED. The lookup used
   // to be one `const { data: others, error: othersErr } = await admin…`; it is
   // now a paged scan, because the un-ranged read silently returned an arbitrary

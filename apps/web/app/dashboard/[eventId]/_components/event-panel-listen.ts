@@ -1,7 +1,7 @@
 'use client';
 
 import { listenForPanelDoors } from '@/app/_components/panels/use-panel-doors';
-import { EVENT_PANEL_PARAM, eventPanelForPath, eventPanelHref } from '@/lib/event-panels';
+import { EVENT_PANEL_PARAM, eventPanelForPath, eventPanelHref, onAddressPanel } from '@/lib/event-panels';
 
 /**
  * 🚪 The event's doors, listening: a pressed link to a page that opens on top (`lib/event-panels.ts`) opens it over
@@ -13,6 +13,7 @@ export function listenForEventPanelDoors(router: Parameters<typeof listenForPane
     const hit = eventPanelForPath(url.pathname, url.search, eventId);
     if (!hit) return null;
     const here = new URL(window.location.href);
+    if (onAddressPanel(here.pathname, eventId)) return null;
     here.searchParams.delete(EVENT_PANEL_PARAM);
     return eventPanelHref(here.pathname, here.searchParams.toString(), hit.value);
   });

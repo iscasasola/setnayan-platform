@@ -1,0 +1,64 @@
+1
+00:00:02,700 --> 00:00:08,412
+Hi po! Shop guide two, part one: Gumawa ng service card.
+
+2
+00:00:10,112 --> 00:00:13,587
+Mula sa Today, i-tap ang Service cards sa ibaba.
+
+3
+00:00:13,587 --> 00:00:18,872
+Kung bagong shop kayo, pwede ring i-tap ang Make your first service card.
+
+4
+00:00:20,572 --> 00:00:24,854
+Sa Service cards, nakalista ang lahat ng cards ninyo.
+
+5
+00:00:24,854 --> 00:00:29,620
+Para gumawa ng bago, i-tap ang Add a service card sa ibaba.
+
+6
+00:00:31,320 --> 00:00:34,227
+Piliin kung ano ang inaalok ninyo.
+
+7
+00:00:34,227 --> 00:00:37,563
+Bawat piliin ay magiging sariling card.
+
+8
+00:00:37,563 --> 00:00:40,128
+Pwede ring Start a blank card.
+
+9
+00:00:41,828 --> 00:00:47,140
+Ito ang Card Maker. Sa Services, piliin ang klase ng service.
+
+10
+00:00:47,140 --> 00:00:52,364
+Sa Name, ilagay ang pangalan ng card na makikita ng couples.
+
+11
+00:00:54,064 --> 00:00:57,894
+Sa Photos, maglagay ng hanggang limang litrato.
+
+12
+00:00:57,894 --> 00:01:00,093
+Ang una ang magiging cover.
+
+13
+00:01:00,093 --> 00:01:03,760
+Sa Clip, pwedeng magdagdag ng maikling video.
+
+14
+00:01:05,460 --> 00:01:11,827
+Sa How the price works, piliin kung per guest, per oras, o isang presyo lang.
+
+15
+00:01:11,827 --> 00:01:16,788
+Tapos ilagay ang Price. Makikita ito ng couples bilang from.
+
+16
+00:01:18,488 --> 00:01:22,184
+Sa susunod na video: Tapusin at i-publish.
+

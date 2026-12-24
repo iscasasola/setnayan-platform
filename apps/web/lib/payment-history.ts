@@ -27,6 +27,7 @@
  * Pure: no I/O, no clock, no `Date`. Executed by `lib/not-due-yet.test.ts`.
  */
 import { pesoFromCentavos } from './accepted-quote-terms';
+import { paymentCounts, paymentWaitsForConfirm } from './paid-to-vendor';
 
 /** One `event_vendor_payments` row, in the shape the reader selects. */
 export type PaymentLedgerRow = {
@@ -60,6 +61,7 @@ export type PaymentHistory =
   | {
       state: 'rows';
       rows: PaymentHistoryRow[];
+      /** Confirmed money only (`paymentCounts`): never a refused payment, never one still waiting for the shop's yes. */
       paidCentavos: number;
       /** The accepted quote's total; null when no quote states one. */
       totalCentavos: number | null;
@@ -96,6 +98,8 @@ export function paymentHistory(args: {
   viewer: 'couple' | 'vendor';
   /** The OTHER party's name — the supplier for a couple, "the couple" for a supplier. */
   otherName: string;
+  /** The booking has a shop that can confirm (`marketplace_vendor_id`). False: the host's own log is the record. */
+  supplierConfirms: boolean;
 }): PaymentHistory {
   const { rowsOrNull, viewer, otherName } = args;
   if (rowsOrNull === null) {
@@ -112,7 +116,7 @@ export function paymentHistory(args: {
       state: 'none',
       sentence:
         viewer === 'couple'
-          ? `No payments recorded yet for ${otherName}.`
+          ? `No payments recorded yet for ${otherName.replace(/\.$/, '')}.`
           : 'The couple has recorded no payments yet.',
     };
   }
@@ -143,15 +147,27 @@ export function paymentHistory(args: {
     };
   });
 
-  const paidCentavos = rows.reduce((s, r) => s + r.amountCentavos, 0);
+  /*
+    💰 PAID IS WHAT ARRIVED (walk, 24 Dec 2026: ₱60,000 logged on a ₱35,000 booking read "paid in full" beside "Not
+    confirmed yet", and still did after the shop answered "Not received"). The one rule is `paymentCounts` (owner 3 and
+    6 Dec 2026): a refused payment is never paid, and one waiting for the shop's confirm is said as waiting.
+  */
+  const sum = (keep: (r: PaymentLedgerRow) => boolean) =>
+    rowsOrNull.reduce((s, r) => s + (keep(r) ? centavos(r.amount_php) : 0), 0);
+  const facts = (r: PaymentLedgerRow) => ({ payment_refused_at: r.payment_refused_at ?? null, vendor_confirmed_at: r.vendor_confirmed_at });
+  const paidCentavos = sum((r) => paymentCounts(facts(r), args.supplierConfirms));
+  const waitingCentavos = sum((r) => paymentWaitsForConfirm(facts(r), args.supplierConfirms));
   const total = args.totalCentavos !== null && args.totalCentavos > 0 ? args.totalCentavos : null;
   const remaining = total === null ? null : Math.max(0, total - paidCentavos);
-  const summary =
+  const waits = waitingCentavos > 0 ? ` · ${pesoFromCentavos(waitingCentavos)} waiting to be confirmed` : '';
+  const over = total !== null && paidCentavos > total ? ` · ${pesoFromCentavos(paidCentavos - total)} over the price` : '';
+  const counted =
     total === null
       ? `${pesoFromCentavos(paidCentavos)} paid`
       : remaining === null || remaining === 0
-        ? `${pesoFromCentavos(paidCentavos)} paid of ${pesoFromCentavos(total)} · paid in full`
+        ? `${pesoFromCentavos(paidCentavos)} paid of ${pesoFromCentavos(total)}${over || ' · paid in full'}`
         : `${pesoFromCentavos(paidCentavos)} paid of ${pesoFromCentavos(total)} · ${pesoFromCentavos(remaining)} remaining`;
+  const summary = `${counted}${waits}`;
 
   return { state: 'rows', rows, paidCentavos, totalCentavos: total, remainingCentavos: remaining, summary };
 }

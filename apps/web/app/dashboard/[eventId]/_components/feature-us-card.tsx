@@ -2,6 +2,7 @@ import { Check, Megaphone } from 'lucide-react';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { grantShareConsent } from '@/app/dashboard/[eventId]/_actions/share-consent';
 import type { ShareArtifactType } from '@/lib/social-sharing';
+import { SafeForm } from '@/app/dashboard/[eventId]/_components/safe-form';
 
 /**
  * FeatureUsCard — per-artifact opt-in for the Social Sharing & Featuring
@@ -65,7 +66,7 @@ export function FeatureUsCard({
           </p>
         </div>
       </div>
-      <form action={grantShareConsent} className="space-y-3">
+      <SafeForm action={grantShareConsent} className="space-y-3">
         <input type="hidden" name="event_id" value={eventId} />
         <input type="hidden" name="artifact_type" value={artifactType} />
         <input type="hidden" name="artifact_ref" value={artifactRef} />
@@ -94,7 +95,7 @@ export function FeatureUsCard({
         <SubmitButton className="button-secondary text-xs" pendingLabel="Saving…">
           Allow featuring
         </SubmitButton>
-      </form>
+      </SafeForm>
     </section>
   );
 }

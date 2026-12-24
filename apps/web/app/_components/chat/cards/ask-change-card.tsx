@@ -28,6 +28,7 @@ import { QuoteTermsLine } from './quote-terms-line';
 import { ChatStepCard, type ChatCardStep } from '../chat-step-card';
 import { answerChangeAskFromChat, askForAChangeFromChat, loadChangeAsks, type ChangeAskRow } from './card-calls';
 import { CouldNotLoad, EqualRow, KindCard, Loading, Problem, type Read } from './card-bits';
+import { heard } from '@/lib/heard';
 
 export function AskChangeDoor({
   threadId,
@@ -166,7 +167,7 @@ function AskSteps({
       action={async (fd) => {
         setSending(true);
         setProblem(null);
-        const r = await askForAChangeFromChat(fd);
+        const r = await heard(askForAChangeFromChat(fd));
         setSending(false);
         if (r.ok) onSent();
         else setProblem(r.message);
@@ -224,7 +225,7 @@ export function ChangeAskCard({
     fd.set('ask_id', ask.askId);
     fd.set('answer', a);
     fd.set('return_to', returnPath);
-    const r = await answerChangeAskFromChat(fd);
+    const r = await heard(answerChangeAskFromChat(fd));
     setBusy(false);
     if (!r.ok) return setProblem(r.message);
     setRead({ at: 'ok', data: { ...ask, status: a } });

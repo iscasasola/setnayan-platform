@@ -33,6 +33,8 @@ import {
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WEB = resolve(HERE, '..');
 const EDITOR = 'app/admin/pricing/actions.ts';
+/** THE executor's own file: a server module, never a callable action (24 Dec 2026). */
+const EXECUTOR = 'app/admin/pricing/apply-price-change.server.ts';
 const BULK = 'app/admin/pricing/price-control-actions.ts';
 const DISPATCHER = 'app/admin/approvals/actions.ts';
 // Owner 2026-11-13 (plan contents): writes ONE non-price column — `included_papic_credits`, what Event Plus / Event Pro
@@ -110,7 +112,7 @@ test('every writer of a customer-price column is known — exactly', () => {
 
   assert.deepEqual(
     writers.sort(),
-    [EDITOR, BULK, PLAN_CONTENTS].sort(),
+    [EDITOR, EXECUTOR, BULK, PLAN_CONTENTS].sort(),
     'A file outside the known pricing surfaces writes what a customer is charged. Route it through ' +
       'executeRetailPriceChange (one writer, one audit row), or add it here with a reason.\n  ' + writers.join('\n  '),
   );
@@ -119,7 +121,7 @@ test('every writer of a customer-price column is known — exactly', () => {
 test('the per-SKU editor applies a price at once, through the executor, and saves the copy', () => {
   const body = read(EDITOR);
   const start = body.indexOf('export async function saveRetailRow');
-  const end = body.indexOf('export async function executeRetailPriceChange', start);
+  const end = body.indexOf('export async function retireRetailRow', start);
   assert.ok(start >= 0 && end > start, 'saveRetailRow moved');
   const fn = body.slice(start, end);
 
@@ -158,7 +160,7 @@ test('the EXECUTOR is reached only from the editor and the approvals dispatcher'
       if (!/\.(ts|tsx)$/.test(abs) || abs.includes('.test.')) continue;
       scanned += 1;
       const rel = abs.slice(WEB.length + 1);
-      if (rel === EDITOR) continue;
+      if (rel === EDITOR || rel === EXECUTOR) continue;
       const body = stripComments(readFileSync(abs, 'utf8'));
       if (!body.includes('executeRetailPriceChange')) continue;
       // Naming is not reaching — a generated registry lists every exported
@@ -179,11 +181,10 @@ test('the EXECUTOR is reached only from the editor and the approvals dispatcher'
 });
 
 test('the executor writes only price columns, and records who and how', () => {
-  const body = read(EDITOR);
+  const body = read(EXECUTOR);
   const start = body.indexOf('export async function executeRetailPriceChange');
-  const end = body.indexOf('export async function retireRetailRow', start);
-  assert.ok(start >= 0 && end > start, 'the executor moved');
-  const fn = body.slice(start, end);
+  assert.ok(start >= 0, 'the executor moved');
+  const fn = body.slice(start);
 
   assert.match(
     fn,

@@ -197,7 +197,7 @@ export function ChatPins({
     const kicker =
       tone === 'blocker' ? 'Needs you first' : tone === 'due' ? (f.dueMs != null ? countdownLabel(f.dueMs, now) : 'Due now') : 'Waiting';
     return (
-      <li key={f.key}>
+      <li key={f.key} data-chat-pin-open={body && openKey === f.key ? '' : undefined}>
         <PinRow
           pinKey={f.key}
           topic={PIN_TOPIC[f.kind]}

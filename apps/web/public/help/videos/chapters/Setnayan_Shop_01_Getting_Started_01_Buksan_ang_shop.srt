@@ -1,0 +1,36 @@
+1
+00:00:02,700 --> 00:00:07,956
+Hi po! Shop guide one, part one: Buksan ang shop.
+
+2
+00:00:09,656 --> 00:00:12,892
+Sa setnayan.com, i-tap ang Open your shop.
+
+3
+00:00:12,892 --> 00:00:18,440
+I-type ang pangalan ng shop, sagutin ang What do you do, tapos Continue.
+
+4
+00:00:20,140 --> 00:00:25,528
+Gumawa ng account gamit ang email ninyo, at i-tap ang Open my shop.
+
+5
+00:00:25,528 --> 00:00:27,940
+Libre po ang pagbukas ng shop.
+
+6
+00:00:29,640 --> 00:00:33,677
+Pag-login, dito kayo laging babagsak: ang Today.
+
+7
+00:00:33,677 --> 00:00:36,368
+Listahan ito ng mga dapat gawin.
+
+8
+00:00:36,368 --> 00:00:39,816
+Lahat ng ituturo namin, dito magsisimula.
+
+9
+00:00:41,516 --> 00:00:44,756
+Sa susunod na video: Tour ng dashboard.
+

@@ -1,0 +1,60 @@
+1
+00:00:02,700 --> 00:00:07,836
+Shop guide three, part three: QR para sa booking at crew.
+
+2
+00:00:09,536 --> 00:00:16,451
+Iba ang Booked, one-use. Para ito sa client na nakausap na ninyo sa labas ng Setnayan.
+
+3
+00:00:16,451 --> 00:00:20,552
+Isang code, isang client, isang beses lang ma-scan.
+
+4
+00:00:22,252 --> 00:00:29,171
+Ilagay ang Client name, piliin ang service, at punan ang Quotation at Payment schedule.
+
+5
+00:00:29,171 --> 00:00:31,636
+Kapag kumpleto, lalabas ang QR.
+
+6
+00:00:33,336 --> 00:00:36,542
+Ibigay ang QR sa client na iyon lang.
+
+7
+00:00:36,542 --> 00:00:40,874
+Para sa susunod na client, i-tap ang Make another.
+
+8
+00:00:40,874 --> 00:00:45,120
+Sa Booked QRs, makikita kung alin ang nagamit na.
+
+9
+00:00:46,820 --> 00:00:50,572
+May isa pang QR: ang Crew QR sa Hub ng event.
+
+10
+00:00:50,572 --> 00:00:55,491
+Para ito sa staff ninyo sa araw ng event, hindi sa clients.
+
+11
+00:00:55,491 --> 00:00:58,076
+Pag-scan nila, i-tap ang Allow.
+
+12
+00:00:59,776 --> 00:01:08,320
+At kung kayo ang magsa-scan ng QR ng guests, gaya ng sa photo booth o souvenirs, nasa Shop, Toolkit, ang Scanner.
+
+13
+00:01:10,020 --> 00:01:15,198
+Tandaan po: ang QR ng shop ay nasa Shop, Promote, My QRs.
+
+14
+00:01:15,198 --> 00:01:23,373
+Your page para sa posts, Shortlist para sa fairs, at Booked para sa client na may deal na.
+
+15
+00:01:23,373 --> 00:01:24,372
+Salamat po!
+

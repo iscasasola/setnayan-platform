@@ -1,0 +1,40 @@
+1
+00:00:02,700 --> 00:00:07,116
+Birthday guide, part five: Guest list at RSVP.
+
+2
+00:00:08,816 --> 00:00:12,877
+Kapag naka-on na ang guest list, buksan ang Guests tab.
+
+3
+00:00:12,877 --> 00:00:18,487
+I-tap ang search sa ibaba, i-type ang pangalan, tapos Enter, at nadagdag na.
+
+4
+00:00:18,487 --> 00:00:23,360
+May Import a file din para sa listahang nasa Excel o Google Sheet.
+
+5
+00:00:25,060 --> 00:00:29,914
+Kapag may laman na, makikita ang coming, to invite, at no reply.
+
+6
+00:00:29,914 --> 00:00:38,332
+Sa Needs you, i-tap ang Send 8 invites para ipadala isa-isa, at Nudge para paalalahanan ang hindi pa sumasagot.
+
+7
+00:00:40,032 --> 00:00:47,333
+Sa gear ng Guests, sa How guests get in, piliin ang Only my list at They reply para may RSVP.
+
+8
+00:00:47,333 --> 00:00:50,945
+Itakda ang Reply by, ang huling araw ng sagot.
+
+9
+00:00:50,945 --> 00:00:53,928
+At kapag kumpleto na, Lock guest list.
+
+10
+00:00:55,628 --> 00:00:58,724
+Sa susunod na video: Suppliers.
+

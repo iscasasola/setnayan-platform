@@ -1,0 +1,44 @@
+1
+00:00:02,700 --> 00:00:07,236
+Supplier guide, part five: Messaging at walang signal.
+
+2
+00:00:08,936 --> 00:00:15,343
+Para mag-message sa couple at coordinator, i-tap ang chat button sa taas ng Event Hub.
+
+3
+00:00:15,343 --> 00:00:18,248
+Pwede rin sa Clients, tapos ang client.
+
+4
+00:00:19,948 --> 00:00:27,265
+Pwede kayong idagdag ng hosts o coordinator sa Day-of crew group chat, kasama ang ibang suppliers.
+
+5
+00:00:27,265 --> 00:00:29,356
+Makikita ito sa chats ninyo.
+
+6
+00:00:31,056 --> 00:00:34,966
+Kapag lumabas ang No signal, tuloy lang ang pag-scan.
+
+7
+00:00:34,966 --> 00:00:40,056
+Naka-save ang scans sa phone, at kusang mase-send pagbalik ng signal.
+
+8
+00:00:41,756 --> 00:00:45,258
+Tandaan po: laging magsimula sa Today.
+
+9
+00:00:45,258 --> 00:00:49,220
+Ang scanner ay nasa Shop, Toolkit, Scanner.
+
+10
+00:00:49,220 --> 00:00:55,118
+Ang Hub ay nasa Clients. At kahit walang signal, tuloy ang scan.
+
+11
+00:00:55,118 --> 00:00:56,132
+Salamat po!
+

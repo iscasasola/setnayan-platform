@@ -1,0 +1,68 @@
+1
+00:00:02,700 --> 00:00:07,932
+Corporate event guide, part seven: Sa araw ng event at receipts.
+
+2
+00:00:09,632 --> 00:00:12,965
+May sariling QR pass ang bawat dadalo.
+
+3
+00:00:12,965 --> 00:00:22,615
+Sa araw ng event, gamit ang tablet o computer sa registration table, buksan ang Guests, tapos Day-of check-in.
+
+4
+00:00:22,615 --> 00:00:25,071
+I-tap ang Scan a guest’s QR.
+
+5
+00:00:25,071 --> 00:00:29,632
+Walang QR? Hanapin ang pangalan, tapos Mark arrived.
+
+6
+00:00:29,632 --> 00:00:32,264
+Kusang nabibilang ang Arrived.
+
+7
+00:00:33,964 --> 00:00:37,841
+Pagkatapos ng event, i-tap ang Memories sa ibaba.
+
+8
+00:00:37,841 --> 00:00:42,351
+Nandito ang mga litrato at video, ayon sa araw na kinuha.
+
+9
+00:00:42,351 --> 00:00:47,098
+Sa All chapters, pwedeng piliin ang isang bahagi ng program.
+
+10
+00:00:47,098 --> 00:00:51,292
+Nandito rin ang Magazine, Recap, Flash, at Thank You.
+
+11
+00:00:52,992 --> 00:00:55,797
+Panghuli, para sa liquidation ninyo.
+
+12
+00:00:55,797 --> 00:00:59,382
+Sa account menu, i-tap ang Billing & receipts.
+
+13
+00:00:59,382 --> 00:01:07,253
+Nandito ang bawat binili ninyo sa Setnayan, at may resibo ang bawat isa na pwedeng i-save bilang PDF.
+
+14
+00:01:07,253 --> 00:01:13,176
+Ang nakasulat po sa resibo: Transaction receipt, not a BIR Official Receipt.
+
+15
+00:01:14,876 --> 00:01:17,899
+Tandaan po: laging magsimula sa Today.
+
+16
+00:01:17,899 --> 00:01:25,854
+Guests para sa listahan at invitations, Suppliers para sa venue at iba pa, at Help kapag may tanong.
+
+17
+00:01:25,854 --> 00:01:29,036
+Salamat po, at good luck sa event ninyo!
+

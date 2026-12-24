@@ -1,0 +1,68 @@
+1
+00:00:02,700 --> 00:00:06,876
+Coordinator guide, part three: Sa araw ng event.
+
+2
+00:00:08,576 --> 00:00:15,248
+Sa araw ng event, i-tap ang Check-in sa dark na linya sa taas para buksan ang Check-in desk.
+
+3
+00:00:16,948 --> 00:00:24,799
+Ito ang Check-in desk. I-tap ang Scan a guest, itapat sa invitation, at makikita ang table niya.
+
+4
+00:00:24,799 --> 00:00:27,580
+Kusa nang nabibilang ang dumating.
+
+5
+00:00:29,280 --> 00:00:34,057
+Nasa Hub din ng shop ninyo ang Check-in desk, i-tap ang Open.
+
+6
+00:00:34,057 --> 00:00:36,720
+Nandito rin ang Find a guest seat.
+
+7
+00:00:38,420 --> 00:00:42,338
+Sa Hub, makikita ang You run it, Coordinator.
+
+8
+00:00:42,338 --> 00:00:45,908
+Sa araw ng event, i-tap ang Open the Hub.
+
+9
+00:00:47,608 --> 00:00:52,548
+Sa Event Hub, nasa The Day ang Run of show: ano ang now at next.
+
+10
+00:00:52,548 --> 00:00:56,176
+Kapag may delay, i-tap ang Change the schedule.
+
+11
+00:00:57,876 --> 00:01:01,174
+Sa dropdown sa taas, piliin ang Scanner.
+
+12
+00:01:01,174 --> 00:01:07,524
+Dalawa ang para sa inyo: Find a guest seat, at Check-in desk, i-tap ang Open.
+
+13
+00:01:09,224 --> 00:01:11,224
+Tatlo ang scanner sa event.
+
+14
+00:01:11,224 --> 00:01:14,409
+Check-in desk, para sa pagdating ng guests.
+
+15
+00:01:14,409 --> 00:01:16,408
+Seat finder, para sa table.
+
+16
+00:01:16,408 --> 00:01:23,000
+At ang scanner ng bawat supplier, gaya ng photo booth o souvenirs, na sila ang may hawak.
+
+17
+00:01:24,700 --> 00:01:28,684
+Sa susunod na video: Messaging at walang signal.
+

@@ -1,0 +1,64 @@
+1
+00:00:02,700 --> 00:00:06,972
+Corporate event guide, part two: Tour ng dashboard.
+
+2
+00:00:08,672 --> 00:00:11,199
+Ito ang Today ng event ninyo.
+
+3
+00:00:11,199 --> 00:00:16,167
+Nasa Needs you today ang mga susunod na gagawin, isa-isa.
+
+4
+00:00:16,167 --> 00:00:20,176
+Sa ibaba, limang tabs. Today, ang mga gagawin.
+
+5
+00:00:20,176 --> 00:00:23,226
+Guests, ang listahan ng mga dadalo.
+
+6
+00:00:23,226 --> 00:00:26,450
+Suppliers, para maghanap at mag-book.
+
+7
+00:00:26,450 --> 00:00:29,501
+Memories, ang mga litrato at video.
+
+8
+00:00:29,501 --> 00:00:33,248
+At Hub, ang page na makikita ng mga dadalo.
+
+9
+00:00:34,948 --> 00:00:43,382
+Sa ilalim ng pangalan ng event, ang countdown, ilan ang coming, ang to pay, ang schedule, at ang plan ninyo.
+
+10
+00:00:43,382 --> 00:00:45,100
+Free Event ang simula.
+
+11
+00:00:46,800 --> 00:00:53,811
+Sa taas, ang speech bubble ay ang chats ninyo sa suppliers, at ang bell ay ang notifications.
+
+12
+00:00:53,811 --> 00:00:56,148
+Ang gear ay ang Event settings.
+
+13
+00:00:56,148 --> 00:01:00,144
+At ang bilog na may initials ninyo, ang account menu.
+
+14
+00:01:01,844 --> 00:01:09,429
+Sa account menu, nandito ang Video guides, gaya nitong pinapanood ninyo, at ang Help, kung may tanong kayo.
+
+15
+00:01:09,429 --> 00:01:12,548
+May Show me around din para ulitin ang tour.
+
+16
+00:01:14,248 --> 00:01:17,368
+Sa susunod na video: Unang setup.
+

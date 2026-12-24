@@ -1,0 +1,56 @@
+1
+00:00:02,700 --> 00:00:05,864
+Hi po, and congrats sa inyong dalawa!
+
+2
+00:00:05,864 --> 00:00:10,140
+Wedding guide, part one: Simula: account at event.
+
+3
+00:00:11,840 --> 00:00:14,078
+Mag-sign up sa setnayan.com.
+
+4
+00:00:14,078 --> 00:00:17,356
+Ang unang tanong: How should we call you?
+
+5
+00:00:17,356 --> 00:00:21,992
+I-type ang pangalan ninyo sa Display name, tapos Continue.
+
+6
+00:00:23,692 --> 00:00:26,292
+Step 2: anong klaseng event?
+
+7
+00:00:26,292 --> 00:00:31,213
+Sa Who is it for, naka-You na, dahil kasal ninyo ito.
+
+8
+00:00:31,213 --> 00:00:32,884
+I-tap ang Wedding.
+
+9
+00:00:34,584 --> 00:00:36,848
+Step 3: Who’s getting married?
+
+10
+00:00:36,848 --> 00:00:43,715
+Sa Which one is you, piliin kung Bride o Groom kayo, at i-type ang pangalan ninyong dalawa.
+
+11
+00:00:43,715 --> 00:00:49,224
+Sunod na itatanong ang petsa at ang lugar, at gagawin na ang event ninyo.
+
+12
+00:00:50,924 --> 00:00:53,751
+Pagkagawa ng event, may maikling tour.
+
+13
+00:00:53,751 --> 00:00:59,108
+I-tap ang Next para sundan ito, o Skip kung gusto ninyong mag-ikot muna.
+
+14
+00:01:00,808 --> 00:01:04,048
+Sa susunod na video: Tour ng dashboard.
+

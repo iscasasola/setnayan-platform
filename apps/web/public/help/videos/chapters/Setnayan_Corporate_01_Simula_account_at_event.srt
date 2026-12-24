@@ -1,0 +1,76 @@
+1
+00:00:02,700 --> 00:00:09,300
+Hi po! Corporate event guide, part one: Simula: account at event.
+
+2
+00:00:11,000 --> 00:00:13,199
+Mag-sign up sa setnayan.com.
+
+3
+00:00:13,199 --> 00:00:16,419
+Ang unang tanong: How should we call you?
+
+4
+00:00:16,419 --> 00:00:21,680
+I-type ang sarili ninyong pangalan sa Display name, tapos Continue.
+
+5
+00:00:23,380 --> 00:00:25,785
+Step 2: anong klaseng event?
+
+6
+00:00:25,785 --> 00:00:28,448
+Tingnan muna ang Who is it for.
+
+7
+00:00:28,448 --> 00:00:37,468
+Naka-You ito sa simula. I-tap ito, at piliin ang A business, para mga event ng kumpanya lang ang lalabas.
+
+8
+00:00:39,168 --> 00:00:46,918
+Piliin ang Corporate. Ito ang para sa Christmas party, team building, seminar, at product launch.
+
+9
+00:00:46,918 --> 00:00:51,552
+May sarili ring Anniversary, Gala Night, at Grand opening.
+
+10
+00:00:53,252 --> 00:00:56,033
+Step 3: Which business is this for?
+
+11
+00:00:56,033 --> 00:01:00,325
+I-type ang pangalan ng kumpanya ninyo, tapos Continue.
+
+12
+00:01:00,325 --> 00:01:05,252
+Dito kukunin ang pangalan ng event, at mapapalitan ito mamaya.
+
+13
+00:01:06,952 --> 00:01:11,205
+Step 4: When is it? Pumili ng petsa sa kalendaryo.
+
+14
+00:01:11,205 --> 00:01:16,648
+Kung hindi pa aprubado, pwedeng pumili ng hanggang apat na araw.
+
+15
+00:01:18,348 --> 00:01:20,795
+Step 5: Where is it happening?
+
+16
+00:01:20,795 --> 00:01:25,852
+Piliin ang region, para malapit ang mga supplier na ipapakita.
+
+17
+00:01:25,852 --> 00:01:28,462
+Tapos i-tap ang Create my event.
+
+18
+00:01:28,462 --> 00:01:30,420
+Gawa na ang event ninyo.
+
+19
+00:01:32,120 --> 00:01:35,360
+Sa susunod na video: Tour ng dashboard.
+

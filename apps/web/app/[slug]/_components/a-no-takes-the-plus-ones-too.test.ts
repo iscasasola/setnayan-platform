@@ -34,6 +34,17 @@ test('the card says who leaves with them, on a no only', async () => {
   assert.equal(line(await card([seat({ rsvp_status: 'declined' })])), null);
 });
 
+test('a plus-one with an account of their own: the card says their reply stays, on a no only (25 Dec 2026)', async () => {
+  const stay = (html: string) => html.match(/<p data-rsvp-plus-ones-stay="" class="([^"]*)">([^<]*)/);
+  const said = stay(await card([seat({ linked: true })]));
+  assert.ok(said, 'the card does not say what happens to a +1 with an account');
+  assert.match(said[1]!, /\bdeclined-reveal\b/, 'said to a guest who is coming');
+  assert.equal(said[2], 'Sample Partner has an account of their own, so their reply stays as it is.');
+  assert.equal(stay(await card([seat({})])), null, 'said of a +1 who does leave with them');
+  assert.equal(stay(await card([seat({ linked: true, rsvp_status: 'declined' })])), null);
+  assert.match(readFileSync(join(process.cwd(), 'app/[slug]/_components/rsvp-widget.tsx'), 'utf8'), /guest\.rsvp_status === 'attending' && keepsReply \? \(/, 'the "Not coming after all?" button does not say it');
+});
+
 test('a changed no declines them at the same moment, never a linked one, never on a closed list', () => {
   assert.match(submit, /!replyLocked && status === 'declined' && before\?\.rsvp_status !== 'declined' && !standInToWrite\s*\?\s*await declineTheirPlusOnes\(admin, eventId, guestId, answeredAt\)/);
   assert.match(submit, /: answeredAt\s*: null,/, 'the guest and their +1 no longer share the moment a later yes looks for');

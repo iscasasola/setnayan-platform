@@ -3,7 +3,7 @@ import { HUB_FX_LETTER_ATTR, HUB_FX_LINE_ATTR, HUB_FX_WORD_ATTR, hubFxCut, hubFx
 import { AMBIENT_PHOTO_LEAK_SPEC } from '@/lib/ambient-effects';
 import { AmbientEffectLayer } from './ambient-effect';
 import { splitCoupleNames } from '@/lib/split-names';
-import { formatEventDate } from '@/lib/events';
+import { formatEventDate } from '@/lib/event-date-words';
 import { formatHubDate, formatHubTime } from '@/lib/hub-date-formats';
 import {
   hubElementInlineStyle,

@@ -250,10 +250,10 @@ function StepShell({
           {done ? <Check className="h-4 w-4" strokeWidth={2.5} /> : n}
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-medium" style={{ color: 'var(--m-ink)' }}>
+          <span className="block text-sm font-medium leading-snug" style={{ color: 'var(--m-ink)' }}>
             {title}
           </span>
-          <span className="block truncate text-xs" style={{ color: 'var(--m-slate-3)' }}>
+          <span className="line-clamp-2 text-xs" style={{ color: 'var(--m-slate-3)' }}>
             {sub}
           </span>
         </span>
@@ -461,7 +461,7 @@ function SubmitBlock({ missing }: { missing: string[] }) {
       <p className="text-center text-xs" style={{ color: 'var(--m-slate-3)' }} aria-live="polite">
         {ready
           ? 'All set — after you submit, Setnayan checks your papers and confirms.'
-          : `To submit: ${missing.join(' · ').toLowerCase()}.`}
+          : `To submit: ${missing.map((m) => m.charAt(0).toLowerCase() + m.slice(1)).join(' · ')}.`}
       </p>
     </form>
   );

@@ -273,9 +273,10 @@ const ARRANGE_TITLE: Readonly<Record<LayoutRow, string>> = { graphs: 'Arrange An
  * A Shop row's "Edit" (v12 Edit frames · owner via the controller 23 Nov: add, remove, reorder). The link opens the
  * sheet "Arrange …": each item with its grip ⋮⋮ (drag with a finger or mouse; arrows on a keyboard), its picture, name and
  * line, and (−) to take it off the page. Done saves the row once (`storeAction` op=layout); nothing is saved before.
- * A paid tool taken off stays owned (the tools sheet says so). A save that fails keeps the sheet open and says why.
+ * `keep` = keys in the row that this page does not draw now; a save sends them back after the ones on screen, so
+ * arranging never drops what the shop could not see. A paid tool taken off stays owned (the tools sheet says so). A save that fails keeps the sheet open and says why.
  */
-export function ArrangeEdit({ row, items }: { row: LayoutRow; items: readonly ArrangeItem[] }) {
+export function ArrangeEdit({ row, items, keep = [] }: { row: LayoutRow; items: readonly ArrangeItem[]; keep?: readonly string[] }) {
   const toast = useToast();
   const titleId = useId();
   const [open, setOpen] = useState(false);
@@ -301,6 +302,7 @@ export function ArrangeEdit({ row, items }: { row: LayoutRow; items: readonly Ar
     fd.set('row', row);
     fd.set('intent', order.length < items.length ? 'remove' : 'order');
     for (const i of order) fd.append('key', i.key);
+    for (const k of keep) fd.append('key', k);
     for (const k of off) fd.append('off', k);
     start(async () => {
       const res = await storeAction({ status: 'idle' }, fd).catch(notThroughWith<StoreActionState>({ status: 'error', message: NOT_THROUGH }));

@@ -12,6 +12,9 @@ export const HOSTS_KEEP_THIS = 'The hosts keep this';
 
 export const MEMORIES_KEPT_WHY = 'Photos and videos of the day belong to the hosts. Coordinators do not open them.';
 
+export const ORDERS_KEPT_WHY =
+  'What was ordered and paid for this event is for the hosts to see. They can open it for you with Budget & payments.';
+
 export function HostsKeepThis({ title, kicker, why }: { title: string; kicker: string; why: string }) {
   return (
     <section className="sn-col space-y-6" data-hosts-keep-this="">

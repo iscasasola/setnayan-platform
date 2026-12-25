@@ -24,6 +24,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { readEventNeedsFor } from '@/lib/event-needs-read.server';
 import { switchOnRows } from '@/lib/event-needs';
+import { fetchEventViewer, isDelegateWithoutArea } from '@/lib/event-viewer.server';
 import { resolveProfile, surfaceEnabled } from '@/lib/event-type-profile';
 import { readHomeChecklist, readHomeHub, readHomeSuppliers } from '@/lib/home-control.server';
 import { readHomeSchedule } from '@/lib/home-schedule.server';
@@ -367,8 +368,16 @@ export function startEventTodayReads(
       .catch((): 'unread' => 'unread'),
   );
 
+  /* 🔒 A PART THE HOSTS KEPT CLOSED IS NOT AN EMPTY PART (25 Dec 2026): it reads as no rows, so Today told that person
+     "Add your guests — your list is empty" and "Start your schedule". Their Today leaves that part out, as an event
+     without it does. Asked from the render's own membership and seat reads. */
+  const closedRead = fetchEventViewer(supabase, eventId, userId)
+    .then((v) => ({ guests: isDelegateWithoutArea(v, 'guest_list'), schedule: isDelegateWithoutArea(v, 'schedule') }))
+    .catch(() => ({ guests: false, schedule: false }));
+
   const reads = {
     needs: early.needs,
+    closed: closedRead,
     access: early.access,
     mood: early.mood,
     dateChange: early.dateChange,
@@ -396,7 +405,7 @@ export function startEventTodayReads(
   /** Every read above, awaited together — the one batched wait. */
   const all = (async () => {
     const [needs, access, mood, dateChange, putOffs, done] = await Promise.all([early.needs, early.access, early.mood, early.dateChange, early.putOffs, early.done]);
-    const [guests, money, nikah, viewer, ai, storeShell, iapGate, apple, papicTile, guide, profile, paid, suppliers, moved, checklist, hub, firstRun, schedule] =
+    const [guests, money, nikah, viewer, ai, storeShell, iapGate, apple, papicTile, guide, profile, paid, suppliers, moved, checklist, hub, firstRun, closed, schedule] =
       await Promise.all([
         guestsRead,
         moneyRead,
@@ -415,12 +424,13 @@ export function startEventTodayReads(
         homeChecklistRead,
         homeHubRead,
         firstRunRead,
+        closedRead,
         homeScheduleRead,
       ]);
     return {
       needs, access, mood, dateChange, putOffs, done,
       guests, money, nikah, viewer, ai, storeShell, iapGate, apple, papicTile, guide, profile, paid, suppliers, moved, checklist,
-      schedule, hub, firstRun,
+      schedule, hub, firstRun, closed,
       eventId, event, phase, isNikahEvent, todayIso: early.todayIso,
     };
   })();
@@ -441,7 +451,8 @@ export function composeEventToday(raw: EventTodayRaw, now: Date = new Date()) {
   const { now: moneyNow, guard: guardMoney } = raw.money;
   const { nikahImamBooked } = raw.nikah;
   const { access: accessAsks, mood: moodAsks, dateChange, isNikahEvent } = raw;
-  const { guide: homeGuide, hub: homeHub, suppliers: homeSuppliers, checklist: homeChecklist, schedule: homeSchedule, moved: homeMoved, paid: homePaid } = raw;
+  const { guide: homeGuide, hub: homeHub, suppliers: homeSuppliers, checklist: homeChecklist, moved: homeMoved, paid: homePaid } = raw;
+  const homeSchedule = raw.closed.schedule ? null : raw.schedule;
   const { canViewPapicCounts, viewerMemberType } = raw.viewer;
   const { aiOffer, aiOfferSettings, paywallOn } = raw.ai;
   const { iap } = raw.iapGate;
@@ -472,8 +483,10 @@ export function composeEventToday(raw: EventTodayRaw, now: Date = new Date()) {
     ...eventNeeds,
     switchOn: switchOnRows(eventNeeds, { marketplace: needsProfile.marketplaceEnabled === true }),
   };
+  // What THIS person's Today speaks about: the event's needs, less a guest list that is closed to them.
+  const shownNeeds = { ...eventNeeds, guestList: eventNeeds.guestList && !raw.closed.guests };
   const homeNext = pickHomeNext({
-    needs: eventNeeds,
+    needs: shownNeeds,
     guide: homeGuide,
     hasDate: Boolean(event.event_date),
     // 👥 From the SAME measured guest read the numbers below use; a refused read is null.
@@ -575,7 +588,7 @@ export function composeEventToday(raw: EventTodayRaw, now: Date = new Date()) {
     daysN: facts.figures.days ?? null,
     eventDate: str('event_date'),
     venueName: str('venue_name'),
-    needs: homeNeeds,
+    needs: shownNeeds,
     roster: guestsMeasured ? homeRoster : null,
     money: moneyNow,
     ledger: guardMoney ? { allOk: moneyReadsAllOk(guardMoney), lines: guardMoney.lines } : null,

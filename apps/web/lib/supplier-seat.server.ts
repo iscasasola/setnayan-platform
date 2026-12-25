@@ -2,7 +2,8 @@ import 'server-only';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { logQueryError } from '@/lib/supabase/error-detect';
-import type { SupplierSeat } from '@/lib/supplier-seat';
+import { createAdminClient } from '@/lib/supabase/admin';
+import type { SupplierSeat, SupplierSeatKind } from '@/lib/supplier-seat';
 
 /**
  * Whose seats on this event are a supplier's (`supplier_seats`, service role). Fails soft to nobody: the words fall back
@@ -24,4 +25,9 @@ export async function readSupplierSeats(admin: SupabaseClient, eventId: string):
       { kind: r.coordination ? 'coordination' : 'supplier', vendorProfileId: r.vendor_profile_id, shopName: r.shop_name?.trim() || null },
     ]),
   );
+}
+
+/** The person's OWN seat, and nothing about anybody else's: which kind of supplier's seat it is, or null. */
+export async function readOwnSupplierSeat(eventId: string, userId: string): Promise<SupplierSeatKind | null> {
+  return (await readSupplierSeats(createAdminClient(), eventId)).get(userId)?.kind ?? null;
 }

@@ -18,6 +18,6 @@ test('no shop save hands the database’s own words to the screen', () => {
   assert.ok(files.length >= 8, 'the shop’s action files moved');
   for (const f of files) {
     const src = stripComments(readFileSync(join(dir, f), 'utf8'));
-    assert.doesNotMatch(src, /error: error\.message|:\s*error\.message;/, `${f} shows the raw database message`);
+    assert.doesNotMatch(src, /error: \w*[eE]rr(or)?\.message|:\s*error\.message;/, `${f} shows the raw database message`);
   }
 });

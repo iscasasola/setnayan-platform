@@ -1,3 +1,5 @@
+import { PartClosed } from '@/app/dashboard/[eventId]/_components/part-closed';
+import { partIsClosed } from '@/lib/part-closed.server';
 import { eventEntitlementClient, viewerHostsThisEvent } from '@/lib/event-entitlement-client.server';
 import { notFound, redirect } from 'next/navigation';
 import { InfoTip } from '@/app/_components/info-tip';
@@ -44,6 +46,7 @@ export default async function HeroPhotoEditorPage({
   searchParams: Promise<{ hero?: string }>;
 }) {
   const { eventId } = await params;
+  if (await partIsClosed(eventId, 'invitations')) return <PartClosed part="invitations" />;
   const heroNotSaved = (await searchParams).hero === 'not-saved';
   const supabase = await createClient();
 

@@ -1,3 +1,5 @@
+import { PartClosed } from '@/app/dashboard/[eventId]/_components/part-closed';
+import { partIsClosed } from '@/lib/part-closed.server';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { Check, Globe, Lock, EyeOff, Heart, CalendarClock, Rocket, Radio, Users } from 'lucide-react';
@@ -50,6 +52,7 @@ export default async function PrivacyEditorPage({
   searchParams: Promise<{ saved?: string; showcase?: string }>;
 }) {
   const { eventId } = await params;
+  if (await partIsClosed(eventId, 'invitations')) return <PartClosed part="invitations" />;
   const search = await searchParams;
   const user = await getCurrentUser();
   if (!user) redirect('/login');

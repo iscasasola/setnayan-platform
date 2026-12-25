@@ -27,10 +27,12 @@ import {
   DELEGATE_AREAS,
   DELEGATE_AREA_LABEL,
   areaChoices,
+  seatAreaChoices,
+  withArea,
   type ModeratorPermissions,
 } from './delegate-areas';
 import { delegateAccessLastDay } from './delegate-access-window';
-import { areaCells, buildPeopleWithAccess, coordinatorSwitchWrites, peopleWithAccessHref, type SeatInput } from './people-with-access';
+import { areaCells, askableParts, buildPeopleWithAccess, coordinatorSwitchWrites, helperCells, peopleWithAccessHref, supplierCells, type SeatInput } from './people-with-access';
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -79,6 +81,38 @@ test('🖼 Mood Board reads View until the hosts set Edit — never an Off nothi
   const off = coordinatorSwitchWrites(granted, false);
   assert.ok(off.every((w) => granted.find((c) => c.area === w.area)!.choices!.includes(w.choice)), 'OFF writes a level the area cannot take');
   assert.deepEqual(off.find((w) => w.area === 'mood_board'), { area: 'mood_board', choice: 'view' });
+});
+
+test('🔑 the Hub and the Mood Board have an Off on a helper’s and a supplier’s seat — never on the coordinator’s one switch', () => {
+  for (const holder of ['helper', 'supplier'] as const) {
+    assert.deepEqual(seatAreaChoices('invitations', holder), ['view', 'off'], holder);
+    assert.deepEqual(seatAreaChoices('mood_board', holder), ['edit', 'view', 'off'], holder);
+    assert.deepEqual(seatAreaChoices('budget', holder), areaChoices('budget'), 'the other parts keep their choices');
+  }
+  assert.equal(seatAreaChoices('invitations', 'coordinator'), null);
+  assert.deepEqual(seatAreaChoices('mood_board', 'coordinator'), ['edit', 'view']);
+
+  const flags = { edit_all: false, checkout: false, invite_hosts: false, remove_hosts: false };
+  const read = (cells: ReturnType<typeof areaCells>, area: string) => cells.find((c) => c.area === area);
+  // A helper: a part nobody set stays open to look at; a saved Off is Off.
+  const partial: ModeratorPermissions = { ...flags, areas: { guest_list: 'view' } };
+  for (const a of ['invitations', 'mood_board'] as const) {
+    assert.equal(read(helperCells(partial), a)!.choice, 'view', `${a} nobody set`);
+    const off = withArea(partial, a, null);
+    assert.equal(read(helperCells(off), a)!.choice, 'off', `${a} saved Off`);
+    assert.deepEqual(off.hosts_off, [a], 'the press itself is saved');
+    assert.deepEqual(withArea(off, 'schedule', 'edit').hosts_off, [a], 'another part leaves it');
+    assert.equal(withArea(off, a, 'view').hosts_off, undefined, 'and opening it takes it back');
+    const empty = { ...partial, areas: { ...partial.areas, [a]: null } };
+    assert.equal(read(helperCells(empty), a)!.choice, 'view', `${a} has no level, and no host pressed Off`);
+    assert.deepEqual(Object.keys(off.areas!).sort(), ['guest_list', a].sort(), 'setting one part answers no other');
+  }
+  assert.ok(!askableParts(helperCells(withArea(partial, 'invitations', null))).some((c) => c.area === 'invitations'), 'the ask has no Hub');
+  // A supplier: open only when it is set, and always drawn, so Off can be put back to View.
+  assert.equal(read(supplierCells(partial, 'supplier'), 'invitations')!.choice, 'off');
+  assert.equal(read(supplierCells(partial, 'supplier'), 'mood_board')!.choice, 'off');
+  assert.equal(read(supplierCells(withArea(partial, 'mood_board', 'view'), 'supplier'), 'mood_board')!.choice, 'view');
+  assert.deepEqual(read(supplierCells(partial, 'supplier'), 'mood_board')!.choices, ['view', 'off'], 'a supplier proposes, so no Edit');
 });
 
 test('a coordinator’s defaults read back as the owner set them', () => {

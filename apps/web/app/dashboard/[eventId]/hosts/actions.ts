@@ -6,9 +6,12 @@ import { redirect } from 'next/navigation';
 import { isRedirectError } from 'next/dist/client/components/redirect-error';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { readSupplierSeatKind } from '@/lib/supplier-seat.server';
 import {
   DELEGATE_AREAS,
   areaChoices,
+  seatAreaChoices,
+  SUPPLIER_SEAT_ROLE,
   levelOfChoice,
   withArea,
   type AreaChoice,
@@ -280,7 +283,8 @@ export async function setDelegateArea(
   if (area === ACCESS_LEVEL_AREA) return { ok: false, error: LEVEL_CHOICE_RETIRED };
   if (!(DELEGATE_AREAS as readonly string[]).includes(area)) return { ok: false, error: 'Unknown area.' };
   const a = area as DelegateArea;
-  const allowed = areaChoices(a);
+  // The widest set any seat takes; the seat itself is asked below, once it is read.
+  const allowed = seatAreaChoices(a, 'helper');
   if (!allowed) return { ok: false, error: 'This part cannot be changed yet.' };
   if (!(allowed as readonly string[]).includes(choice)) return { ok: false, error: 'Pick Edit, View or Off.' };
   const picked = choice as AreaChoice;
@@ -314,6 +318,11 @@ export async function setDelegateArea(
   // hosts' switch moves the planning parts, never these past the ruled grant.
   const coordinatorCap = coordinatorSeatRefusal(seat.role_subtype, a, picked);
   if (coordinatorCap) return { ok: false, error: coordinatorCap };
+  // The Hub and the Mood Board have an Off on a helper's or a supplier's seat; a coordinator has the one switch.
+  if (!(areaChoices(a) ?? []).includes(picked) && seat.role_subtype === SUPPLIER_SEAT_ROLE) {
+    const kind = seat.user_id ? await readSupplierSeatKind(eventId, seat.user_id) : null;
+    if (kind !== 'supplier') return { ok: false, error: 'A coordinator has one switch for every part. This part cannot be changed alone.' };
+  }
 
   /* 👥 TWO HOSTS NEVER OVERWRITE EACH OTHER (owner 2026-10-18, round 2): the one area is changed on the helper's
      access AS IT IS when the write lands (`updateJsonColumn`, a compare-and-set on the value) — the other co-host's

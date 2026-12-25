@@ -138,6 +138,17 @@ test('the booked coordinator, the hosts’ planner, a helper and a host with a b
   for (const who of ['host', 'planner', 'booked']) assert.equal(await sees(who, 'vendor_proposals'), '3', who);
 });
 
+test('the hosts’ list names each supplier’s seat by its shop, and the server alone asks', async () => {
+  const listed = async () =>
+    (await db.query<{ user_id: string; vendor_profile_id: string; shop_name: string; coordination: boolean }>(`SELECT * FROM public.supplier_seats($1)`, [event])).rows;
+  assert.deepEqual(await listed(), [{ user_id: uid.caterer, vendor_profile_id: shop.caterer, shop_name: 'Shop caterer', coordination: false }]);
+  assert.match(String(await as('host', `SELECT count(*)::text AS v FROM public.supplier_seats($1)`, [event])), /^refused/);
+  await db.exec('SAVEPOINT s');
+  await db.query(`UPDATE public.event_vendors SET status = 'considering' WHERE event_id = $1 AND marketplace_vendor_id = $2`, [event, shop.booked]);
+  assert.equal((await listed()).find((r) => r.user_id === uid.booked)?.coordination, true, 'a coordination shop not booked yet says so');
+  await db.exec('ROLLBACK TO SAVEPOINT s');
+});
+
 test('a coordination shop not yet booked has the parts it was given, and the rest once booked', async () => {
   const book = (status: string) => db.query(`UPDATE public.event_vendors SET status = $3::public.vendor_status WHERE event_id = $1 AND marketplace_vendor_id = $2`, [event, shop.booked, status]);
   await book('shortlisted');

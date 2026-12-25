@@ -30,7 +30,7 @@ import { openTheCoordinatorsSeatForBooking } from '@/lib/coordinator-grant';
 import type { AreaVerdict } from '@/lib/floor-command';
 import { COORDINATOR_AREAS } from '@/lib/delegate-areas';
 import { DELEGATE_AREAS, PERMISSION_TEMPLATES, type DelegateArea } from '@/lib/event-moderators';
-import { accessAnswerNotice, areaAnswerRefusal } from '@/lib/access-answer-notice';
+import { ASK_NOT_YOURS_NOW, accessAnswerNotice, areaAnswerRefusal, everyAskedPartGranted } from '@/lib/access-answer-notice';
 import { limitedHelperRefusal } from '@/lib/host-gate';
 import { mintBookingFeeForBooking } from '@/lib/booking-fee-mint.server';
 import { emitNotification } from '@/lib/notification-emit';
@@ -69,14 +69,17 @@ export async function answerAccessRequest(
 
   const { data: reqRow, error: reqErr } = await supabase
     .from('event_access_requests')
-    .select('request_id, requester_user_id, requested_areas, status, kind')
+    .select('request_id, requester_user_id, vendor_profile_id, requested_areas, status, kind')
     .eq('request_id', requestId)
     .eq('event_id', eventId)
     .maybeSingle();
 
-  if (reqErr || !reqRow) return { ok: false, error: 'Could not find that request.' };
+  if (reqErr) return { ok: false, error: 'We could not read that request just now. Nothing has changed. Please try again.' };
+  // Not the caller's to read any more: a request passes to the hosts when the person's access is removed.
+  if (!reqRow) return { ok: false, error: ASK_NOT_YOURS_NOW };
   const req = reqRow as {
     requester_user_id: string;
+    vendor_profile_id: string | null;
     requested_areas: string[];
     status: string;
     kind?: string | null;
@@ -105,6 +108,13 @@ export async function answerAccessRequest(
   if (Object.keys(decisions).length === 0) {
     return { ok: false, error: 'Choose share or decline for at least one thing.' };
   }
+
+  // 🚪 A BOOKED COORDINATOR'S SEAT COMES FROM THE BOOKING, NEVER FROM ONE PART OF AN ASK. One who asks without a seat gets
+  // what the booking gives first, through the one shared door (it asks the hosts' consent, leaves a live seat as it is
+  // and never re-opens one the hosts removed), then this answer on top. Every other supplier: the door says no.
+  // Only when EVERY part asked for is granted: a part declined or left unanswered stays closed, so nothing opens it.
+  const yesToAll = user.id !== req.requester_user_id && everyAskedPartGranted(asked, decisions);
+  if (yesToAll && req.vendor_profile_id) await openTheBookedCoordinatorsSeat(eventId, req.vendor_profile_id, user.id);
 
   const { data: answered, error: answerErr } = await supabase.rpc('answer_area_access_request', {
     p_request_id: requestId,
@@ -137,6 +147,33 @@ export async function answerAccessRequest(
   revalidatePath(`/vendor-dashboard/on-the-day/live/${eventId}`);
   revalidatePath(`/vendor-dashboard/clients/${eventId}`);
   return { ok: true };
+}
+
+/** The shop's bookings on this event, each through the one door that seats a booked coordinator. Hosts only. */
+async function openTheBookedCoordinatorsSeat(eventId: string, shopId: string, actorUserId: string): Promise<void> {
+  const supabase = await createClient();
+  // The caller's own reads: a host's membership, then the host's own bookings.
+  const { data: me } = await supabase
+    .from('event_members')
+    .select('user_id')
+    .eq('event_id', eventId)
+    .eq('user_id', actorUserId)
+    .eq('member_type', 'couple')
+    .maybeSingle();
+  if (!me) return;
+  const { data: bookings, error } = await supabase
+    .from('event_vendors')
+    .select('vendor_id')
+    .eq('event_id', eventId)
+    .eq('marketplace_vendor_id', shopId);
+  if (error) {
+    console.error('[access-requests] bookings unread — only the answered parts are given:', error.message, { event_id: eventId });
+    return;
+  }
+  const admin = createAdminClient();
+  for (const b of (bookings ?? []) as { vendor_id: string }[]) {
+    await openTheCoordinatorsSeatForBooking(admin, { eventVendorId: b.vendor_id, actorUserId });
+  }
 }
 
 /**

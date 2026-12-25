@@ -1,7 +1,8 @@
 /*
   SAVED PLANS LEFT BEHIND BY A GUEST RISE ARE CORRECTED ONCE
 
-  🛑 NOT TO BE MERGED UNTIL THE OWNER SAYS YES. Landing this file changes saved payment plans.
+  Owner, 25 Dec 2026: "Yes to all three", to "Old payment plans: run a one-time correction on plans that an earlier guest
+  count increase left wrong." Landing this file changes saved payment plans.
 
   Until 20271395237883 a booked per-guest quote rose with the guest list and the payment plan saved at booking stayed at
   the old price. That is fixed for every rise since. This corrects, once, the bookings an earlier rise left behind.

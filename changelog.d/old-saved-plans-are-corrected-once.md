@@ -1,6 +1,6 @@
 ## 2026-12-24 · fix(money): saved payment plans an earlier guest-list rise left behind are corrected, once
 
-Held for the owner's yes. A one-time migration, for bookings whose price rose with the guest list before the saved plan
+Owner, 25 Dec 2026: "Yes to all three". A one-time migration, for bookings whose price rose with the guest list before the saved plan
 followed it (20271395237883).
 
 - Corrects only a live, booked, accepted per-guest quote whose price the guest list moved and whose saved, uncleared

@@ -387,17 +387,32 @@ async function resolveEditableDraft(
     .insert({
       vendor_profile_id: vendorProfileId,
       application_type: recType,
-      fee_php_centavos: feeCentavos,
       status: 'draft',
       doc_uploads: seed,
-      docs_complete: requiredDocsComplete(seed),
     })
     .select('application_id')
     .maybeSingle();
   if (error || !inserted) {
     return { ok: false, error: error?.message ?? 'Could not start your application.' };
   }
-  return { ok: true, applicationId: (inserted as { application_id: string }).application_id, docMap: seed };
+  const applicationId = (inserted as { application_id: string }).application_id;
+  // The shop's own session starts the application; its fee is the server's to write.
+  if (feeCentavos > 0) {
+    const admin = createAdminClient();
+    const { error: feeErr } = await admin
+      .from('vendor_verification_applications')
+      .update({ fee_php_centavos: feeCentavos })
+      .eq('application_id', applicationId)
+      .eq('vendor_profile_id', vendorProfileId)
+      .eq('status', 'draft');
+    if (feeErr) {
+      logQueryError('inline-docs-actions.ts: draft-start fee', feeErr, { vendor_profile_id: vendorProfileId });
+      // Never a draft without its fee: take it back, so the next try starts over.
+      await admin.from('vendor_verification_applications').delete().eq('application_id', applicationId).eq('status', 'draft');
+      return { ok: false, error: 'Could not start your application. Please try again.' };
+    }
+  }
+  return { ok: true, applicationId, docMap: seed };
 }
 
 // ---------------------------------------------------------------------------

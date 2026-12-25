@@ -1,7 +1,7 @@
 ## 2026-12-25 · fix(hosts): an invitation works the second time
 
-- A coordinator who was removed from an event can accept a new invitation to it. One person has one seat per event, so the earlier seat is opened again with what the new invitation gives.
-- An invitation sent before the hosts removed that person opens nothing, and a seat somebody already holds stays as the hosts set it.
+- A person who was on an event before can accept a new invitation to it. One person has one seat per event, so that seat is opened again with what the new invitation gives, and nothing from before.
+- Accepting is one write in the database: the link is unused, in date and sent to that account. The hosts' latest word wins over an earlier invitation.
 - Declining says "Invitation declined", and a used or withdrawn link says so, in place of "This page doesn't exist".
 
 SPEC IMPACT: None.

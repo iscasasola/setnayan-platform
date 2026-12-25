@@ -352,12 +352,31 @@ test('O(recipients), never a scan — every lookup has an index led by its key',
     await db.query<{ src: string }>(`SELECT prosrc AS src FROM pg_proc WHERE proname = 'chat_message_recipient_ids'`)
   ).rows[0]!.src;
   assert.match(src, /ctm\.thread_id\s*=\s*p_thread_id[\s\S]*ctm\.left_at IS NULL/);
-  assert.match(src, /em\.event_id\s*=\s*p_event_id[\s\S]*member_type\s*=\s*'coordinator'/);
+  // The coordinators are one list, `chat_coordinator_ids(event)` (20271402568674) — so the look goes through the call.
+  assert.match(src, /public\.chat_coordinator_ids\(p_event_id\)/);
+  const inside = async (fn: string) =>
+    (await db.query<{ src: string }>(`SELECT prosrc AS src FROM pg_proc WHERE proname = $1`, [fn])).rows[0]!.src;
+  assert.match(await inside('chat_coordinator_ids'), /em\.event_id\s*=\s*p_event_id[\s\S]*member_type\s*=\s*'coordinator'/);
   assert.match(src, /SELECT p_recipient\s+WHERE p_recipient IS NOT NULL/, 'a private line must ping its recipient');
   assert.match(src, /WHERE p_recipient IS NULL\s+AND r\.user_id IS NOT NULL/, 'a private line must ping nobody else');
   assert.match(src, /vp\.vendor_profile_id\s*=\s*p_vendor_profile_id/);
   assert.match(src, /vtm\.vendor_profile_id\s*=\s*p_vendor_profile_id/);
   assert.doesNotMatch(src, /chat_threads|chat_messages/, 'the recipient lookup must not read the chat tables — the message already carries its keys');
+
+  // …and every function inside it answers from an index: asked not to scan, the planner never has to. The booked
+  // coordinator and the supplier's seat go from the PERSON to their shops, never through every shop or the event's list.
+  await db.exec('BEGIN; SET LOCAL enable_seqscan = off');
+  try {
+    for (const fn of ['chat_coordinator_ids', 'seat_is_a_suppliers', 'is_booked_coordinator_for']) {
+      const body = (await inside(fn)).replace(/;\s*$/, '').replace(/p_event_id/g, `'${F.eventId}'::uuid`).replace(/p_user_id/g, `'${F.bride}'::uuid`);
+      const plan = (await db.query<Record<string, string>>(`EXPLAIN ${body}`)).rows.map((r) => Object.values(r)[0]).join('\n');
+      assert.match(plan, /Index/, fn);
+      assert.doesNotMatch(plan, /Seq Scan/, `${fn} walks a table:\n${plan}`);
+    }
+  } finally {
+    await db.exec('ROLLBACK');
+  }
+  assert.doesNotMatch(await inside('is_booked_coordinator_for') + (await inside('seat_is_a_suppliers')), /vp\.user_id = p_user_id\s+OR/, 'an OR across two tables walks every shop');
 });
 
 test('a user only receives their own topic — and the predicate never raises', async () => {

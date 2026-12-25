@@ -149,6 +149,7 @@ export function PortfolioView({
         picked={picked}
         onPick={setPicked}
         onPlay={canShow ? () => setShowing(true) : null}
+        addPhotos={Boolean(gallery)}
         onSelectPhotos={select ? () => setSelectAsk((x) => x + 1) : null}
       />
     </span>

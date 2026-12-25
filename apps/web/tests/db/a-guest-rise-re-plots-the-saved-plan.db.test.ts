@@ -4,6 +4,7 @@
  * A booked per-guest quote rises with the guest list. The booking's total and the quote's schedule moved; the payment
  * plan saved at booking stayed at the old price, and that plan is what the couple's Payment plan, their "next payment"
  * and the supplier's payday read. Each case adds guests through the couple's own list, and:
+ *   · the saved plan reads the quote's own schedule, row for row; one of another shape takes the rise on its last unpaid row;
  *   · the plan adds up to the total; · a paid instalment keeps its amount; · the plan it replaced is kept;
  *   · the total, the quote, the chat line and the Setnayan fee are exactly what the old body wrote.
  */
@@ -13,8 +14,11 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { PGlite } from '@electric-sql/pglite';
 import { createReplayedDb } from './replay-migrations';
+import { scheduleRowsFromAcceptedQuote } from '../../lib/accepted-quote-plan';
+import { planMoney } from '../../lib/plan-payments';
 import { lastPlanReplot } from '../../lib/plan-replot';
-import { resolveSchedule } from '../../lib/proposal-payment-schedule';
+import { resolveSchedule, type InstallmentDraft } from '../../lib/proposal-payment-schedule';
+import { computePlanInstances } from '../../lib/vendor-service-payment-schedules';
 
 let db: PGlite;
 let n = 0;
@@ -42,16 +46,22 @@ const LINES = [
   { label: 'Buffet', detail: '100 pax', amount_centavos: 3_000_000, basis: 'per_pax', rate_centavos: 30_000 },
   { label: 'Cocktail hour', detail: null, amount_centavos: 500_000, basis: 'flat' },
 ];
-const SCHEDULE = resolveSchedule({
-  manual: [{ label: 'First payment', kind: 'percent', amountPhp: null, percent: 20, due: 'on_lock', offsetDays: 0 }],
-  autoBalance: { label: 'Final balance', due: 'before_event', offsetDays: 14 },
-  baseCentavos: 3_500_000,
-  creditCentavos: 0,
-});
+const part = (label: string, percent: number, due: 'on_lock' | 'before_event' = 'on_lock', offsetDays = 0): InstallmentDraft =>
+  ({ label, kind: 'percent', amountPhp: null, percent, due, offsetDays }) as InstallmentDraft;
+const scheduleOf = (manual: InstallmentDraft[]) =>
+  resolveSchedule({ manual, autoBalance: { label: 'Final balance', due: 'before_event', offsetDays: 14 }, baseCentavos: 3_500_000, creditCentavos: 0 });
+const SCHEDULE = scheduleOf([part('First payment', 20)]);
+/** ₱7,000 · ₱10,500 · ₱17,500. */
+const THREE = scheduleOf([part('First payment', 20), part('Second payment', 30, 'before_event', 60)]);
+/** Two halves the supplier wrote out: no Final balance row. */
+const HALVES = scheduleOf([part('First half', 50), part('Second half', 50, 'before_event', 30)]);
+/** The plan booking saves from a quote, by the app's own code. */
+const savedFrom = (schedule: unknown) =>
+  computePlanInstances({ scheduleRows: scheduleRowsFromAcceptedQuote(schedule), totalCostPhp: null, lockDateIso: '2030-01-02', eventDateIso: '2030-12-12' });
 
 type World = { event: string; shop: string; id: string };
 /** An accepted quote, booked. `for_whom = 'someone'` and an Explore inquiry: a booking that carries a real fee. */
-async function booked(opts: { plan?: Inst[] | null; status?: string; estimate?: boolean; pays?: Pay[] } = {}): Promise<World> {
+async function booked(opts: { plan?: Inst[] | null; status?: string; estimate?: boolean; pays?: Pay[]; schedule?: unknown } = {}): Promise<World> {
   const host = await user();
   const supplier = await user();
   const shop = (await one<{ id: string }>(
@@ -67,7 +77,7 @@ async function booked(opts: { plan?: Inst[] | null; status?: string; estimate?: 
   await db.query(
     `INSERT INTO public.vendor_proposals (event_id, vendor_profile_id, title, status, total_centavos, sent_at, line_items, merge_snapshot, valid_until, payment_schedule, resolved_at)
      VALUES ($1,$2,'Sample','accepted',3500000,NOW() - interval '1 hour',$3::jsonb,'{"min_pax":80,"billed_pax":100}'::jsonb,(NOW() AT TIME ZONE 'Asia/Manila')::date + 7,$4::jsonb,NOW())`,
-    [event, shop, JSON.stringify(LINES), JSON.stringify(SCHEDULE)]);
+    [event, shop, JSON.stringify(LINES), JSON.stringify(opts.schedule ?? SCHEDULE)]);
   if (opts.plan !== null) {
     await db.query(`INSERT INTO public.event_vendor_payment_plan (event_id, event_vendor_id, instances_json, is_default_seeded) VALUES ($1,$2,$3::jsonb,$4)`,
       [event, id, JSON.stringify(opts.plan ?? PLAN), opts.estimate ?? false]);
@@ -122,14 +132,14 @@ async function withOld<T>(f: () => Promise<T>): Promise<T> {
 }
 
 const CASES: Array<{ name: string; pays: Pay[]; plan: Row[] }> = [
-  { name: 'nothing paid', pays: [], plan: [{ seq: 0, php: 8800 }, { seq: 1, php: 35200 }] },
+  { name: 'nothing paid', pays: [], plan: [{ seq: 0, php: 7000 }, { seq: 1, php: 37000 }] },
   { name: 'the first paid, named', pays: [{ amount: 7000, seq: 0 }], plan: [{ seq: 0, php: 7000 }, { seq: 1, php: 37000 }] },
   { name: 'the first paid, no name', pays: [{ amount: 7000 }], plan: [{ seq: 0, php: 7000 }, { seq: 1, php: 37000 }] },
   { name: 'the first logged, not yet confirmed', pays: [{ amount: 7000, confirmed: false }], plan: [{ seq: 0, php: 7000 }, { seq: 1, php: 37000 }] },
   { name: 'the first and part of the last', pays: [{ amount: 12000 }], plan: [{ seq: 0, php: 7000 }, { seq: 1, php: 37000 }] },
-  { name: 'part of the first', pays: [{ amount: 3000, seq: 0 }], plan: [{ seq: 0, php: 8125 }, { seq: 1, php: 35875 }] },
+  { name: 'part of the first', pays: [{ amount: 3000, seq: 0 }], plan: [{ seq: 0, php: 7000 }, { seq: 1, php: 37000 }] },
   { name: 'paid in full', pays: [{ amount: 35000 }], plan: [{ seq: 0, php: 7000 }, { seq: 1, php: 28000 }, { seq: 2, php: 9000 }] },
-  { name: 'refused', pays: [{ amount: 7000, seq: 0, confirmed: false, refused: true }], plan: [{ seq: 0, php: 8800 }, { seq: 1, php: 35200 }] },
+  { name: 'refused', pays: [{ amount: 7000, seq: 0, confirmed: false, refused: true }], plan: [{ seq: 0, php: 7000 }, { seq: 1, php: 37000 }] },
 ];
 
 test('130 guests: the plan is the total, paid instalments keep their amounts, and the replaced plan is kept', async () => {
@@ -149,13 +159,85 @@ test('130 guests: the plan is the total, paid instalments keep their amounts, an
   }
 });
 
-test('once the first payment is covered, the saved plan and the quote\'s own schedule are the same rows', async () => {
-  for (const c of CASES.filter((x) => x.pays.some((p) => p.amount >= 7000 && !p.refused))) {
-    const w = await booked({ pays: c.pays });
+/** The saved plan IS what booking would save from the quote as it reads now: number, label, amount and day of every row. */
+async function sameAsQuote(w: World, name: string) {
+  const r = await one<{ plan: Inst[]; schedule: unknown }>(
+    `SELECT pl.instances_json AS plan, q.payment_schedule AS schedule FROM public.event_vendors ev
+       JOIN public.vendor_proposals q ON q.event_id = ev.event_id AND q.vendor_profile_id = ev.marketplace_vendor_id AND q.status = 'accepted'
+       JOIN public.event_vendor_payment_plan pl ON pl.event_vendor_id = ev.vendor_id WHERE ev.vendor_id = $1`, [w.id]);
+  assert.deepEqual(r.plan, savedFrom(r.schedule), `${name}: the saved plan and the quote read differently`);
+}
+
+test('ROW FOR ROW with the quote: two, three and hand-written rows, any payment, two rises, a payment between', async () => {
+  const shapes = [
+    { name: 'two', schedule: SCHEDULE, pays: [[], [{ amount: 7000 }], [{ amount: 3000, seq: 0 }], [{ amount: 12000 }], [{ amount: 35000 }], [{ amount: 28000, seq: 1 }]] },
+    { name: 'three', schedule: THREE, pays: [[], [{ amount: 7000 }], [{ amount: 9000 }], [{ amount: 17500 }], [{ amount: 20000 }], [{ amount: 35000 }], [{ amount: 17500, seq: 2 }]] },
+    { name: 'halves', schedule: HALVES, pays: [[], [{ amount: 17500 }], [{ amount: 35000 }]] },
+  ] as Array<{ name: string; schedule: { installments: unknown[] }; pays: Pay[][] }>;
+  for (const shape of shapes) {
+    for (const pays of shape.pays) {
+      for (const between of [[], [{ amount: 7000 }], [{ amount: 44000 }]] as Pay[][]) {
+        const name = `${shape.name} · ${JSON.stringify(pays)} · then ${JSON.stringify(between)}`;
+        const w = await booked({ schedule: shape.schedule, plan: savedFrom(shape.schedule) as Inst[], pays });
+        const before = await state(w);
+        await guests(w, 130);
+        const first = await state(w);
+        assert.deepEqual([first.total, sum(first.plan), first.history.length], [44000, 44000, 1], name);
+        await sameAsQuote(w, name);
+        // Only one row ever moves.
+        assert.ok(before.plan.filter((r) => first.plan.find((x) => x.seq === r.seq)?.php !== r.php).length <= 1, name);
+        await pay(w, between);
+        await guests(w, 20);
+        const second = await state(w);
+        assert.deepEqual([second.total, sum(second.plan), second.history.length], [50000, 50000, 2], name);
+        await sameAsQuote(w, `${name}, the second rise`);
+      }
+    }
+  }
+});
+
+test('a plan of another shape: the rise goes on the last unpaid instalment; all paid, a new Final balance as the quote', async () => {
+  const edited = [inst(0, 'Down', 5000), inst(1, 'Middle', 10000), inst(2, 'Last', 20000)];
+  const rows = async (pays: Pay[]) => {
+    const w = await booked({ plan: edited, pays });
     await guests(w, 130);
     const s = await state(w);
-    assert.equal(s.total, 44000, c.name);
-    assert.deepEqual(s.plan, s.quote, c.name);
+    assert.deepEqual([s.total, sum(s.plan), s.history.length], [44000, 44000, 1]);
+    return { w, php: s.plan.map((r) => r.php) };
+  };
+  assert.deepEqual((await rows([])).php, [5000, 10000, 29000]);
+  assert.deepEqual((await rows([{ amount: 5000 }])).php, [5000, 10000, 29000]);
+  assert.deepEqual((await rows([{ amount: 20000, seq: 2 }])).php, [5000, 19000, 20000], 'the last is paid: the one before it');
+  assert.deepEqual((await rows([{ amount: 20000, seq: 2 }, { amount: 4000, seq: 1 }])).php, [5000, 19000, 20000], 'part-paid');
+  const full = await rows([{ amount: 35000 }]);
+  assert.deepEqual(full.php, [5000, 10000, 20000, 9000]);
+  const added = (await one<{ i: Inst[] }>(`SELECT instances_json AS i FROM public.event_vendor_payment_plan WHERE event_vendor_id = $1`, [full.w.id])).i[3]!;
+  assert.deepEqual([added.seq, added.label, added.due_date], [3, 'Final balance', '2030-11-28']);
+});
+
+test('500 made-up plans and quotes: adds up, paid rows verbatim, no row under what it holds', async () => {
+  let x = 7;
+  const rnd = (k: number) => (x = (x * 1103515245 + 12345) % 2147483648) % k;
+  for (let k = 0; k < 500; k++) {
+    const mk = () => Array.from({ length: 1 + rnd(4) }, (_, i) => inst(i, `P${i}`, (1 + rnd(40)) * 250.25, rnd(3) ? null : 2500));
+    const plan = mk();
+    const q = (rnd(2) ? plan : mk()).map((i) => ({ seq: i.seq, amount_centavos: Math.round(i.amount_php * 100) }));
+    const up = q.map((i, at) => (at === q.length - 1 ? { ...i, amount_centavos: i.amount_centavos + 90000 } : i));
+    const after = rnd(3) ? up : [...q, { seq: q.length, amount_centavos: 90000, label: 'Final balance', due: 'before_event', offset_days: 14 }];
+    const pays = Array.from({ length: rnd(4) }, () => ({ seq: rnd(2) ? null : rnd(plan.length), confirmed: true, refused: false, amountPhp: (1 + rnd(40)) * 250.25 }));
+    const m = planMoney(plan, pays as unknown as Parameters<typeof planMoney>[1]);
+    const total = (1 + rnd(120)) * 500;
+    const r = await one<{ o: Inst[] }>(`SELECT public.plan_instances_follow_quote($1::jsonb,$2::int[],$3::jsonb,$4::numeric,$5::jsonb,$6::jsonb,'2030-12-12') AS o`,
+      [JSON.stringify(plan), `{${m.coveredSeqs.join(',')}}`, JSON.stringify(m.heldPhp), total, JSON.stringify(q), JSON.stringify(after)]);
+    const name = JSON.stringify({ plan: plan.map((i) => i.amount_php), q, after, pays, total });
+    const got = r.o.map((i) => ({ seq: i.seq, php: Number(i.amount_php) }));
+    const floor = plan.reduce((s, i) => s + (m.coveredSeqs.includes(i.seq) ? i.amount_php : (m.heldPhp[i.seq] ?? 0)), 0);
+    assert.equal(sum(got), Math.max(total, Math.round(floor * 100) / 100), name);
+    for (const i of plan) {
+      const g = r.o.find((o) => o.seq === i.seq);
+      if (m.coveredSeqs.includes(i.seq)) assert.deepEqual(g, i, name);
+      else assert.ok(Number(g?.amount_php ?? 0) >= (m.heldPhp[i.seq] ?? 0) - 0.001, name);
+    }
   }
 });
 
@@ -172,6 +254,17 @@ test('it follows every rise, and what does not move the price does not touch the
   assert.deepEqual(await state(w), s);
 });
 
+test('an accepted change keeps its own split, before and after the guest list', async () => {
+  const w = await booked();
+  const change = () => db.query(`INSERT INTO public.event_vendor_line_items (event_id, vendor_id, label, amount_php, is_change_delta) VALUES ($1,$2,'Extra table',2000,TRUE)`, [w.event, w.id]);
+  await change();
+  assert.deepEqual((await state(w)).plan.map((r) => r.php), [7400, 29600], 'spread over the open rows, as today');
+  await guests(w, 130);
+  assert.deepEqual((await state(w)).plan.map((r) => r.php), [7400, 38600], 'the rise on the last');
+  await change();
+  assert.deepEqual((await state(w)).plan.map((r) => r.php), [7722, 40278]);
+});
+
 test('an accepted change on top stays in the plan', async () => {
   const w = await booked({ pays: [{ amount: 7000 }] });
   await db.query(`INSERT INTO public.event_vendor_line_items (event_id, vendor_id, label, amount_php, is_change_delta) VALUES ($1,$2,'Extra table',2000,TRUE)`, [w.event, w.id]);
@@ -181,11 +274,11 @@ test('an accepted change on top stays in the plan', async () => {
   assert.deepEqual(s.plan, [{ seq: 0, php: 7000 }, { seq: 1, php: 39000 }], 'the plan is the agreed total: ₱44,000 + the ₱2,000 change');
 });
 
-test('an estimated 50/50 plan stays 50/50; a percent stays its percent', async () => {
+test('an estimated 50/50 plan: the rise on the last, still an estimate, and no row says 50% when it is not', async () => {
   const w = await booked({ estimate: true, plan: [inst(0, 'Deposit', 17500, 5000), inst(1, 'Balance', 17500, 5000)] });
   await guests(w, 130);
   const r = await one<{ i: Inst[]; e: boolean }>(`SELECT instances_json AS i, is_default_seeded AS e FROM public.event_vendor_payment_plan WHERE event_vendor_id = $1`, [w.id]);
-  assert.deepEqual(r.i.map((x) => [x.amount_php, x.amount_kind, x.percent_bps]), [[22000, 'percent', 5000], [22000, 'percent', 5000]]);
+  assert.deepEqual(r.i.map((x) => [x.amount_php, x.amount_kind, x.percent_bps]), [[17500, 'fixed', null], [26500, 'fixed', null]]);
   assert.equal(r.e, true);
 });
 
@@ -211,8 +304,8 @@ test('no plan, a settled plan and a finished job are left as they are', async ()
 
 test('a re-plot that fails never undoes the price or refuses the guest list', async () => {
   const w = await booked();
-  const now = (await one<{ d: string }>(`SELECT pg_get_functiondef('public.plan_replot_for_booking(uuid,text)'::regprocedure) AS d`)).d;
-  await db.exec(`CREATE OR REPLACE FUNCTION public.plan_replot_for_booking(p_event_vendor_id uuid, p_source text) RETURNS text LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'boom'; END $$`);
+  const now = (await one<{ d: string }>(`SELECT pg_get_functiondef('public.plan_follow_quote_for_booking(uuid,jsonb,jsonb)'::regprocedure) AS d`)).d;
+  await db.exec(`CREATE OR REPLACE FUNCTION public.plan_follow_quote_for_booking(p_event_vendor_id uuid, p_quote_before jsonb, p_quote_after jsonb) RETURNS text LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'boom'; END $$`);
   try {
     await guests(w, 130);
   } finally {
@@ -236,13 +329,30 @@ test('THE FAULT, and what heals it: the old body left the plan behind; the next 
     await guests(w, 1); // the 131st guest
     const s = await state(w);
     assert.deepEqual([s.total, sum(s.plan)], [44300, 44300]);
-    assert.equal(s.plan[0]!.php, paid ? 7000 : 8860);
+    assert.deepEqual(s.plan, s.quote, 'and it reads the quote again, row for row');
 
     // So does an accepted change.
     const c = await booked({ pays: paid ? [{ amount: 7000 }] : [] });
     await withOld(() => guests(c, 130));
     await db.query(`INSERT INTO public.event_vendor_line_items (event_id, vendor_id, label, amount_php, is_change_delta) VALUES ($1,$2,'Extra table',2000,TRUE)`, [c.event, c.id]);
     assert.equal(sum((await state(c)).plan), 46000);
+  }
+});
+
+test('the same function, called once by hand, puts an old booking right, and a second call does nothing', async () => {
+  for (const [schedule, pays] of [[SCHEDULE, []], [SCHEDULE, [{ amount: 7000 }]], [SCHEDULE, [{ amount: 35000 }]], [THREE, [{ amount: 7000 }]], [HALVES, []]] as Array<[{ installments: unknown[] }, Pay[]]>) {
+    const w = await booked({ schedule, plan: savedFrom(schedule) as Inst[], pays });
+    await withOld(() => guests(w, 130));
+    const before = await state(w);
+    assert.equal(sum(before.plan), 35000);
+    const call = async () =>
+      (await one<{ r: string }>(`SELECT public.plan_follow_quote_for_booking(ev.vendor_id, q.payment_schedule->'installments', q.payment_schedule->'installments') AS r
+         FROM public.event_vendors ev JOIN public.vendor_proposals q ON q.event_id = ev.event_id AND q.status = 'accepted' WHERE ev.vendor_id = $1`, [w.id])).r;
+    assert.equal(await call(), 'replotted');
+    const s = await state(w);
+    assert.deepEqual([s.total, sum(s.plan), s.quote, s.history.length], [44000, 44000, before.quote, 1]);
+    if (schedule !== HALVES && !pays.some((p) => p.amount === 35000)) assert.deepEqual(s.plan, s.quote);
+    assert.equal(await call(), 'unchanged');
   }
 });
 
@@ -276,8 +386,6 @@ async function story(feePaid: boolean, pays: Pay[]): Promise<Story> {
     charges: await rows(`SELECT (to_jsonb(c) - ARRAY(SELECT k FROM jsonb_object_keys(to_jsonb(c)) k WHERE k ~ '(_id|_at|fee_number)$')) AS charge, c.expires_at::text AS due FROM public.booking_fee_charges c WHERE event_vendor_id = $1 ORDER BY c.created_at, c.computed_fee_centavos`),
     orders: await rows(`SELECT o.status, (to_jsonb(o) - ARRAY(SELECT k FROM jsonb_object_keys(to_jsonb(o)) k WHERE k ~ '(_id|_at|service_key|reference|code)')) AS body FROM public.orders o WHERE o.service_key = ANY (SELECT 'vendor_booking_fee__' || charge_id::text FROM public.booking_fee_charges WHERE event_vendor_id = $1) ORDER BY o.created_at`),
   };
-  const plan = (await state(w)).plan;
-  assert.ok(plan.length >= 2);
   return s;
 }
 
@@ -292,6 +400,14 @@ test('THE FEE DOES NOT MOVE, nor the total, the quote, the chat line or a paymen
       assert.ok((now.orders as unknown[]).length > 0, name);
       if (pays.length) assert.ok(charges.some((c) => c.due), `${name}: a real due day`);
       assert.ok((now.chat as unknown[]).length >= 2, name);
+    }
+  }
+});
+
+test('no session may run any of it', async () => {
+  for (const sig of ['plan_instances_follow_quote(jsonb,integer[],jsonb,numeric,jsonb,jsonb,date)', 'plan_follow_quote_for_booking(uuid,jsonb,jsonb)']) {
+    for (const role of ['anon', 'authenticated']) {
+      assert.equal((await one<{ ok: boolean }>(`SELECT has_function_privilege($1, 'public.' || $2, 'EXECUTE') AS ok`, [role, sig])).ok, false, `${role} · ${sig}`);
     }
   }
 });

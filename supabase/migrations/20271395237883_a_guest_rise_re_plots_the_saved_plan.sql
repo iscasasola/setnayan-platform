@@ -6,10 +6,15 @@
   ₱7,000 + ₱28,000. The couple's Payment plan, their "next payment", and the supplier's payday and "to come in" read
   that plan, so both sides were short by the rise.
 
-  Now each booking whose total this function moves has its plan re-split by the shipped `plan_replot_for_booking`, as its
-  sibling `quote_follow_claimed_per_guest` and an accepted change already do: a paid instalment keeps its amount, only
-  open money re-splits, and the plan it replaced is kept in `replot_history` (source 'price').
+  Now each booking whose total this function moves has its saved plan follow the QUOTE'S OWN schedule:
+    · the plan has the quote's rows → the rise lands on the row the quote put it on, or on the new Final balance the
+      quote added, so the two read the same row for row;
+    · it has another shape (estimated, edited by hand, another number of rows) → the last unpaid instalment;
+    · every instalment is paid → one new Final balance, 14 days before the event, as the quote does.
+  A paid instalment keeps its amount, no instalment asks less than it holds, the plan adds up to the agreed total
+  (accepted changes included), and the plan it replaced is kept in `replot_history` (source 'price').
 
+  An accepted change keeps its own split: `plan_replot_for_booking` is not touched.
   Nothing else in the body moves: which quotes follow, when they rise, the new total, the quote's schedule, the chat line.
   The Setnayan fee reads the booking's total and its payments, never the plan.
   No row is changed when this lands: a booking already out of step is corrected the next time its price moves.
@@ -18,6 +23,180 @@
   Guard: apps/web/tests/db/a-guest-rise-re-plots-the-saved-plan.db.test.ts
 */
 
+-- 1 · the saved plan after the guest list moved its quote. Pure.
+CREATE OR REPLACE FUNCTION public.plan_instances_follow_quote(
+  p_instances JSONB, p_covered INTEGER[], p_held JSONB, p_total NUMERIC,
+  p_quote_before JSONB, p_quote_after JSONB, p_event_date DATE)
+RETURNS JSONB
+LANGUAGE plpgsql
+IMMUTABLE
+SET search_path = public, pg_temp
+AS $function$
+DECLARE
+  v_diff   NUMERIC;
+  v_target INTEGER := NULL;      -- the plan row (by seq) the rise lands on; NULL = a new row
+  v_moved  JSONB;                -- the quote row that rose
+  v_at     INTEGER;
+  v_same   BOOLEAN;
+  v_row    JSONB;
+  v_amt    NUMERIC;
+  v_take   NUMERIC;
+  v_new    JSONB := '{}'::jsonb; -- seq → its new amount
+  v_out    JSONB := '[]'::jsonb;
+  v_label  TEXT := 'Final balance';
+  v_offset INTEGER := 14;
+  v_last   JSONB;
+BEGIN
+  SELECT round(p_total - COALESCE(SUM((e->>'amount_php')::NUMERIC), 0), 2) INTO v_diff FROM jsonb_array_elements(p_instances) e;
+  IF abs(v_diff) < 0.005 THEN
+    RETURN p_instances;
+  END IF;
+
+  IF v_diff > 0 THEN
+    -- The quote's own rows, as booking copies them: the ones that ask for money, in order. Its rise moved one of them,
+    -- or added one. The saved plan has the same shape when every OTHER row asks the same.
+    SELECT a INTO v_moved
+      FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p_quote_after) = 'array' THEN p_quote_after ELSE '[]'::jsonb END) a
+     WHERE (a->>'amount_centavos')::NUMERIC > COALESCE((
+             SELECT (b->>'amount_centavos')::NUMERIC
+               FROM jsonb_array_elements(p_quote_before) b WHERE (b->>'seq')::INT = (a->>'seq')::INT), 0)
+     ORDER BY (a->>'seq')::INT DESC
+     LIMIT 1;
+    WITH q AS (
+      SELECT row_number() OVER (ORDER BY (b->>'seq')::INT) AS n, (b->>'seq')::INT AS seq, (b->>'amount_centavos')::NUMERIC / 100 AS php
+        FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p_quote_before) = 'array' THEN p_quote_before ELSE '[]'::jsonb END) b
+       WHERE (b->>'amount_centavos')::NUMERIC > 0
+    ), p AS (
+      SELECT row_number() OVER (ORDER BY (e->>'seq')::INT) AS n, (e->>'amount_php')::NUMERIC AS php FROM jsonb_array_elements(p_instances) e
+    )
+    SELECT v_moved IS NOT NULL AND COALESCE(bool_and(p.n IS NOT NULL AND q.n IS NOT NULL
+             AND (q.seq IS NOT DISTINCT FROM (v_moved->>'seq')::INT OR abs(COALESCE(p.php, 0) - q.php) < 0.005)), FALSE),
+           max(q.n) FILTER (WHERE q.seq = (v_moved->>'seq')::INT)
+      INTO v_same, v_at
+      FROM q FULL JOIN p ON p.n = q.n;
+
+    IF v_same AND v_at IS NOT NULL THEN
+      SELECT x.seq INTO v_target
+        FROM (SELECT (e->>'seq')::INT AS seq, row_number() OVER (ORDER BY (e->>'seq')::INT) AS n FROM jsonb_array_elements(p_instances) e) x
+       WHERE x.n = v_at AND NOT x.seq = ANY (p_covered);
+    END IF;
+    IF v_same AND v_at IS NULL THEN
+      -- The quote added a row: so does the plan, with the quote's words and day.
+      v_label  := COALESCE(NULLIF(v_moved->>'label', ''), v_label);
+      v_offset := CASE WHEN v_moved->>'due' = 'before_event' THEN COALESCE((v_moved->>'offset_days')::INT, v_offset) ELSE 0 END;
+    ELSIF v_target IS NULL THEN
+      SELECT max((e->>'seq')::INT) INTO v_target FROM jsonb_array_elements(p_instances) e WHERE NOT (e->>'seq')::INT = ANY (p_covered);
+    END IF;
+    IF v_target IS NOT NULL THEN
+      SELECT jsonb_build_object(v_target::TEXT, COALESCE((e->>'amount_php')::NUMERIC, 0) + v_diff)
+        INTO v_new FROM jsonb_array_elements(p_instances) e WHERE (e->>'seq')::INT = v_target;
+    END IF;
+  ELSE
+    -- The plan asks more than the price: off the open rows, latest first, as the quote's own fall; never under what one holds.
+    FOR v_row IN SELECT e FROM jsonb_array_elements(p_instances) e ORDER BY (e->>'seq')::INT DESC LOOP
+      EXIT WHEN v_diff >= 0;
+      CONTINUE WHEN (v_row->>'seq')::INT = ANY (p_covered);
+      v_amt  := COALESCE((v_row->>'amount_php')::NUMERIC, 0);
+      v_take := LEAST(-v_diff, GREATEST(0, v_amt - COALESCE((p_held->>(v_row->>'seq'))::NUMERIC, 0)));
+      v_new  := v_new || jsonb_build_object(v_row->>'seq', v_amt - v_take);
+      v_diff := v_diff + v_take;
+    END LOOP;
+  END IF;
+
+  FOR v_row IN SELECT e FROM jsonb_array_elements(p_instances) e ORDER BY (e->>'seq')::INT LOOP
+    v_last := v_row;
+    IF NOT (v_row->>'seq')::INT = ANY (p_covered) THEN
+      v_amt := COALESCE((v_new->>(v_row->>'seq'))::NUMERIC, (v_row->>'amount_php')::NUMERIC);
+      CONTINUE WHEN v_amt = 0 AND v_new ? (v_row->>'seq'); -- settled to nothing: the row goes
+      -- An open row says "50% of total" only while it is; else the amount itself (as `plan_replot_instances`).
+      IF v_amt IS NOT NULL AND NOT (v_row->>'amount_kind' IS NOT DISTINCT FROM 'percent' AND jsonb_typeof(v_row->'percent_bps') = 'number'
+              AND abs(round(p_total * (v_row->>'percent_bps')::NUMERIC / 100) / 100 - v_amt) < 0.005)
+         AND (v_new ? (v_row->>'seq') OR v_row->>'amount_kind' = 'percent') THEN
+        v_row := v_row || jsonb_build_object('amount_kind', 'fixed', 'percent_bps', NULL);
+        IF jsonb_typeof(v_row->'authored') = 'object' THEN
+          v_row := jsonb_set(v_row, '{authored}', (v_row->'authored') || jsonb_build_object('amount_kind', 'fixed', 'value', trim_scale(v_amt)::TEXT));
+        END IF;
+      END IF;
+      IF v_new ? (v_row->>'seq') THEN
+        v_row := v_row || jsonb_build_object('amount_php', trim_scale(v_amt));
+      END IF;
+    END IF;
+    v_out := v_out || jsonb_build_array(v_row);
+  END LOOP;
+
+  IF v_diff > 0 AND v_target IS NULL THEN
+    v_row := jsonb_build_object('seq', COALESCE((v_last->>'seq')::INT, -1) + 1, 'label', v_label, 'amount_php', trim_scale(v_diff),
+      'due_date', p_event_date - v_offset, 'amount_kind', 'fixed', 'percent_bps', NULL);
+    IF jsonb_typeof(v_last->'authored') = 'object' THEN
+      v_row := v_row || jsonb_build_object('authored', (v_last->'authored') || jsonb_build_object(
+        'amount_kind', 'fixed', 'value', trim_scale(v_diff)::TEXT, 'due_anchor', 'before_event', 'due_offset_days', v_offset::TEXT));
+    END IF;
+    v_out := v_out || jsonb_build_array(v_row);
+  END IF;
+  RETURN v_out;
+END;
+$function$;
+REVOKE ALL ON FUNCTION public.plan_instances_follow_quote(JSONB, INTEGER[], JSONB, NUMERIC, JSONB, JSONB, DATE) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.plan_instances_follow_quote(JSONB, INTEGER[], JSONB, NUMERIC, JSONB, JSONB, DATE) TO service_role;
+COMMENT ON FUNCTION public.plan_instances_follow_quote(JSONB, INTEGER[], JSONB, NUMERIC, JSONB, JSONB, DATE) IS
+  'A booking''s saved plan after the guest list moved its quote: the rise on the row the quote put it on, else the last unpaid row, else a new Final balance. Paid rows verbatim, no open row under what it holds, the sum = p_total.';
+
+-- 2 · one booking's saved plan. Reads the total, the changes and the money exactly as `plan_replot_for_booking` does.
+CREATE OR REPLACE FUNCTION public.plan_follow_quote_for_booking(p_event_vendor_id UUID, p_quote_before JSONB, p_quote_after JSONB)
+RETURNS TEXT
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $function$
+DECLARE
+  v_plan    RECORD;
+  v_total   NUMERIC;
+  v_date    DATE;
+  v_covered INTEGER[];
+  v_held    JSONB;
+  v_new     JSONB;
+BEGIN
+  SELECT plan_id, instances_json, cleared_at INTO v_plan
+    FROM public.event_vendor_payment_plan WHERE event_vendor_id = p_event_vendor_id FOR UPDATE;
+  IF NOT FOUND THEN RETURN 'no_plan'; END IF;
+  IF v_plan.cleared_at IS NOT NULL THEN RETURN 'cleared'; END IF;
+  IF jsonb_typeof(v_plan.instances_json) <> 'array' OR jsonb_array_length(v_plan.instances_json) = 0 THEN RETURN 'empty'; END IF;
+
+  SELECT COALESCE(ev.total_cost_php, 0) + COALESCE((
+           SELECT SUM(l.amount_php) FROM public.event_vendor_line_items l WHERE l.vendor_id = ev.vendor_id AND l.is_change_delta), 0),
+         e.event_date
+    INTO v_total, v_date
+    FROM public.event_vendors ev JOIN public.events e ON e.event_id = ev.event_id
+   WHERE ev.vendor_id = p_event_vendor_id;
+  IF COALESCE(v_total, 0) <= 0 THEN RETURN 'unpriced'; END IF;
+
+  SELECT COALESCE(array_agg(s.seq) FILTER (WHERE s.state <> 'due'), '{}'),
+         COALESCE(jsonb_object_agg(s.seq::text, s.received_php + s.pending_php) FILTER (WHERE s.received_php + s.pending_php > 0), '{}'::jsonb)
+    INTO v_covered, v_held
+    FROM public.plan_settlement(p_event_vendor_id) s;
+
+  v_new := public.plan_instances_follow_quote(v_plan.instances_json, v_covered, v_held, v_total, p_quote_before, p_quote_after, v_date);
+  IF v_new IS NOT DISTINCT FROM v_plan.instances_json THEN RETURN 'unchanged'; END IF;
+
+  UPDATE public.event_vendor_payment_plan
+     SET instances_json = v_new,
+         replot_history = replot_history || jsonb_build_array(jsonb_build_object(
+           'at', now(),
+           'from_php', (SELECT trim_scale(COALESCE(SUM((e->>'amount_php')::NUMERIC), 0)) FROM jsonb_array_elements(v_plan.instances_json) e),
+           'to_php', trim_scale(v_total),
+           'source', 'price',
+           'instances', v_plan.instances_json)),
+         updated_at = now()
+   WHERE plan_id = v_plan.plan_id;
+  RETURN 'replotted';
+END;
+$function$;
+REVOKE ALL ON FUNCTION public.plan_follow_quote_for_booking(UUID, JSONB, JSONB) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.plan_follow_quote_for_booking(UUID, JSONB, JSONB) TO service_role;
+COMMENT ON FUNCTION public.plan_follow_quote_for_booking(UUID, JSONB, JSONB) IS
+  'After the guest list moved an accepted quote: this booking''s saved plan follows it (plan_instances_follow_quote), with its line in replot_history. Called by quote_follow_guest_count only; an accepted change keeps plan_replot_for_booking.';
+
+-- 3 · the guest list moves the quote, the booking's total, and now the saved plan
 CREATE OR REPLACE FUNCTION public.quote_follow_guest_count(p_event_id uuid)
  RETURNS integer
  LANGUAGE plpgsql
@@ -225,7 +404,7 @@ BEGIN
      WHERE proposal_id = r.proposal_id;
 
     IF r.status = 'accepted' THEN
-      -- ⟵ THE SAVED PLAN FOLLOWS (24 Dec 2026): every booking whose total moved has its own payment plan re-split to it.
+      -- ⟵ THE SAVED PLAN FOLLOWS (24 Dec 2026): every booking whose total moved has its saved plan follow it.
       FOR v_moved_ev IN
         UPDATE public.event_vendors ev
            SET total_cost_php    = v_new_tot::NUMERIC / 100.0,
@@ -240,11 +419,11 @@ BEGIN
            AND ev.status NOT IN ('delivered', 'complete')
         RETURNING ev.vendor_id
       LOOP
-        -- The shipped re-plot: a paid instalment never changes. Its own fence, so a fault here never undoes the price.
+        -- Row for row with the quote's own schedule. Its own fence, so a fault here never undoes the price.
         BEGIN
-          PERFORM public.plan_replot_for_booking(v_moved_ev, 'price');
+          PERFORM public.plan_follow_quote_for_booking(v_moved_ev, r.payment_schedule -> 'installments', v_sched -> 'installments');
         EXCEPTION WHEN OTHERS THEN
-          RAISE WARNING 'plan_replot_for_booking failed for event_vendor % (quote follow): %', v_moved_ev, SQLERRM;
+          RAISE WARNING 'plan_follow_quote_for_booking failed for event_vendor % (quote follow): %', v_moved_ev, SQLERRM;
         END;
       END LOOP;
     END IF;

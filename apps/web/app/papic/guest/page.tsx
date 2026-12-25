@@ -2,7 +2,7 @@ import { papicOwnerTag } from '@/lib/papic-upload/owner-tag.server';
 import { readPoolSoftStopPct } from '@/lib/papic-event-pool';
 import { guestReusesAccountFace } from '@/lib/account-face-profile';
 import { guestGateWords } from '@/lib/papic-guest-gate-words';
-import { ADD_PHONE_PHOTOS_OVER_WORDS, addPhonePhotosUntilWords, afterTheDayAdds } from '@/lib/after-the-day-adds';
+import { ADD_PHONE_PHOTOS_OVER_WORDS, addPhonePhotosUntilWords, afterTheDayAdds, asksToAddPhonePhotos } from '@/lib/after-the-day-adds';
 import { AddPhonePhotosDoor } from './_components/add-phone-photos-door';
 import { actionButtonClass } from '@/components/action-button-class';
 import { Camera, Images, MailOpen } from 'lucide-react';
@@ -68,7 +68,7 @@ export const dynamic = 'force-dynamic';
 export default async function PapicGuestPage({
   searchParams,
 }: {
-  searchParams?: Promise<{ papic_buy_error?: string; papic_release?: string; from?: string; back?: string }>;
+  searchParams?: Promise<{ papic_buy_error?: string; papic_release?: string; from?: string; back?: string; add?: string }>;
 }) {
   const sp = await searchParams;
   const buyError = sp?.papic_buy_error ?? null;
@@ -310,7 +310,7 @@ export default async function PapicGuestPage({
         : null;
     const phoneDoor =
       adds?.state === 'open' && (ev as { papic_uploads_open?: boolean | null } | null)?.papic_uploads_open !== false
-        ? await phonePhotosDoor(admin, session, eventName, addPhonePhotosUntilWords(adds))
+        ? await phonePhotosDoor(admin, session, eventName, addPhonePhotosUntilWords(adds), asksToAddPhonePhotos(sp?.add))
         : null;
     return (
       <DoorShell
@@ -625,6 +625,7 @@ async function phonePhotosDoor(
   session: { event_id: string; guest_id: string },
   eventName: string,
   untilWords: string,
+  pressed: boolean,
 ) {
   const [{ data: guestRow, error: guestErr }, { data: blockRow, error: blockErr }, quota, dressRead, pro] = await Promise.all([
     admin.from('guests').select('ugc_terms_accepted_at').eq('guest_id', session.guest_id).maybeSingle(),
@@ -657,6 +658,7 @@ async function phonePhotosDoor(
       mark={photoMarkOfEvent(dressRow, pro)}
       termsAccepted={Boolean((guestRow as { ugc_terms_accepted_at?: string | null } | null)?.ugc_terms_accepted_at)}
       untilWords={untilWords}
+      pressed={pressed}
       creditsLeft={quota.capApplies ? quota.remaining : null}
       poolEmpty={quota.poolEmpty === true}
     />

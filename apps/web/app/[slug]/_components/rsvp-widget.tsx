@@ -567,6 +567,17 @@ export function RsvpWidget({
           />
         </div>
       ) : null;
+  /* 👥 Who leaves with them (`declineTheirPlusOnes`, actions.ts): said on the Send step, on a no only.
+     Not beside a stand-in's box: with one named, the +1 is left to the hosts. */
+  const alsoLeaving = (guest.plus_one_seats ?? [])
+    .filter((s) => !s.linked && s.rsvp_status !== 'declined')
+    .map((s) => (s.name ?? '').trim())
+    .filter(Boolean);
+  const plusOnesLeave = alsoLeaving.length && declineArm && !replyLocked && !standInAsk ? (
+    <p data-rsvp-plus-ones-leave="" className="declined-reveal text-sm text-ink/70">
+      {alsoLeaving.join(', ')} will be marked as not coming too.
+    </p>
+  ) : null;
   const declineDetails = !declineArm ? null : detailsAlreadyKnown ? (
         <details data-rsvp-step className={declineReveal || undefined}>
           <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm text-ink/80 hover:text-ink">
@@ -1017,6 +1028,7 @@ export function RsvpWidget({
       )}
 
       <div data-rsvp-step className="space-y-5">
+      {plusOnesLeave}
       {termsOnSend ? (
         /* THE RSVP PAGE's last step (owner 2026-09-27): the Terms tick, then ONE
            button. Unticked and required — the browser will not send a yes without

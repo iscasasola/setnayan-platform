@@ -115,6 +115,7 @@ current_community_ids | reviewed 2026-08-01 (CORRECTLY_FILTERED) — WHERE user_
 current_couple_event_ids | reviewed 2026-08-01 (CORRECTLY_FILTERED) — auth.uid() — returns only event_members rows for the calling session where member_type='couple'.
 current_couple_or_coordinator_event_ids | reviewed 2026-08-01 (CORRECTLY_FILTERED) — WHERE user_id = auth.uid() AND member_type IN ('couple','coordinator').
 current_event_ids | reviewed 2026-08-01 (CORRECTLY_FILTERED) — auth.uid() — SELECT event_id FROM event_members WHERE user_id = auth.uid().
+current_event_team_ids | takes no argument; answers from auth.uid() alone, so a signed-out caller gets no rows (some team policies are written for every role and need it callable)
 current_moderator_event_ids | reviewed 2026-08-01 (CORRECTLY_FILTERED) — event_moderators.user_id = auth.uid() AND accepted_at IS NOT NULL AND removed_at IS NULL.
 current_organizer_community_ids | reviewed 2026-08-01 (CORRECTLY_FILTERED) — auth.uid() — returns community_ids where the CALLER holds role='organizer' in community_members. Takes no arguments, so there is nothing to forge.
 current_spouse_user_ids | reviewed 2026-08-01 (CORRECTLY_FILTERED) — Self-scoped on auth.uid(): the query joins event_members me on me.user_id = auth.uid(). For anon that comparison is NULL and never true, so the function returns the empty set.

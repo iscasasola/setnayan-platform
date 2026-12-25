@@ -322,6 +322,15 @@
   [data-growth] .ag-wl { display: none; }
   [data-growth] .ag-ws { display: inline; }
 }
+/* The risen graph's head is outside [data-growth]: without its own rule it drew both faces ("30 days Month"), and the
+   graph's name was cut to "Ope…" at 360 (shop walk, 25 Dec 2026). A phone shows the short face; the button's name keeps
+   the full words. */
+.ag-head-sw .ag-ws { display: none; }
+.ag-head-sw .ag-when { font-size: 12px; color: var(--m-slate-2); white-space: nowrap; }
+@media (max-width: 639px) {
+  .ag-head-sw .ag-wl { display: none; }
+  .ag-head-sw .ag-ws { display: inline; }
+}
 [data-growth] .ag-fig { display: flex; flex-direction: column; line-height: 1.1; }
 [data-growth] .ag-fig b, [data-growth] .ag-fig .ag-fig-n { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
 [data-growth] .ag-fig small { font-size: 12px; color: var(--m-slate-2); }

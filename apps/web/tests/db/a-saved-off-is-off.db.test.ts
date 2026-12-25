@@ -138,3 +138,22 @@ test('the hosts and the shop are never asked', async () => {
   assert.equal(await one<number>(`SELECT count(*)::int AS v FROM (SELECT public.chat_message_recipient_ids($1, $2, $3, $4, NULL) x) q WHERE x = $5`, [thread.other, event, shop.other, uid.host, uid.owner]), 1);
   assert.equal(await reads('owner'), 'other');
 });
+
+test('the group chats: the whole switch ends the coordinator’s place, their shop’s place stays', async () => {
+  const booked = seatOf({ ...COORDINATOR_AREAS });
+  const kind = (who: string) => one<string>(`SELECT public.chat_group_person_kind($1, $2) AS v`, [event, uid[who]]);
+  await save('coord', booked);
+  assert.equal(await kind('coord'), 'coordinator');
+  await save('coord', withArea(booked, 'vendors', null));
+  assert.equal(await kind('coord'), 'coordinator', 'one part Off is not the switch');
+  await save('coord', coordinatorSwitchWrites(areaCells(booked), false).reduce((p, w) => withArea(p, w.area, levelOfChoice(w.choice)), booked));
+  assert.equal(await kind('coord'), 'supplier');
+  await setAuthUid(db, uid.coord!);
+  await db.exec('SAVEPOINT g; SET LOCAL ROLE authenticated');
+  await assert.rejects(db.query(`SELECT public.chat_group_open($1)`, [event]), /only the hosts and the coordinator/);
+  await db.exec('ROLLBACK TO SAVEPOINT g');
+  await setAuthUid(db, null);
+  await save('coord', booked);
+  await save('helper', withArea(seatOf({ guest_list: 'view' }), 'vendors', null));
+  assert.equal(await kind('helper'), 'coordinator', 'a helper’s Suppliers Off is about the supplier chats');
+});

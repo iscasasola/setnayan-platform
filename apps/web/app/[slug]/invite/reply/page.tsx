@@ -22,6 +22,7 @@ import { RsvpWidget } from '../../_components/rsvp-widget';
 import { NotYouSwitch } from '../../_components/not-you-switch';
 import { HeldPassLine } from '../../_components/held-pass-line';
 import { heldPassFirstNameFor } from '../../_lib/held-pass-name';
+import { readGuestSong } from '../../_lib/guest-song.server';
 import { readGuestPassStanding } from '@/lib/guest-session';
 import { submitInviteReply } from '../actions';
 import { rsvpGate } from '@/lib/guest-one-path';
@@ -243,7 +244,7 @@ async function inviteReplyPage({ params, searchParams }: Props) {
   // best-effort, like the layout's own: unread, the fallback is the house door.
   const loadingLook = await loadGuestLook(slug).catch(() => null);
   const InviteReplyBody = async () => {
-  const [words, faceTagging, supabase, hub, seats, animationOwned, replyStyle, replyChapters] = await Promise.all([
+  const [words, faceTagging, supabase, hub, seats, animationOwned, replyStyle, replyChapters, song] = await Promise.all([
     eventWordsFor(event.event_type as string),
     resolveFaceTagging(admin, event.event_id as string),
     createClient(),
@@ -264,6 +265,8 @@ async function inviteReplyPage({ params, searchParams }: Props) {
       readInvitationChapters(admin, event.event_id as string, canvas ? undefined : (guest.guest_id as string)),
       canvas ? Promise.resolve(null) : readGuestChapterReplies(admin, guest.guest_id as string),
     ]),
+    // 🎵 Their own earlier song, only where the couple asks for one.
+    canvas || !resolveRsvpAsk(event.rsvp_ask_config).song_request ? null : readGuestSong(admin, event.event_id as string, guest.guest_id as string),
   ]);
   // ▶ The crest plays the couple's layered logo exactly when the Event Hub hero
   // would: the animation is owned AND not switched to "Use Static Image".
@@ -546,6 +549,7 @@ async function inviteReplyPage({ params, searchParams }: Props) {
              there (owner 2026-09-30). No reply card draws a camera any more. */
           askTagging={faceTagging.askable}
           ask={resolveRsvpAsk(event.rsvp_ask_config)}
+          song={song}
           gate={gate.kind === 'ask' ? { missing: gate.missing, coupleMarked: gate.coupleMarked } : null}
           termsOnSend
           oneAtATime={askOneAtATime(event.rsvp_ask_config)}

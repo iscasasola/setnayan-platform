@@ -224,3 +224,125 @@ test('4 · who brought a booking reads the scan: the answers for a client and a 
     await db.query('ROLLBACK');
   }
 });
+
+test('5 · the contract and the service cards a code names are the shop’s own, in the database and in the copy the scan makes', async () => {
+  const otherUid = await newUser('other-shop');
+  const other = await one<{ id: string }>(
+    `INSERT INTO public.vendor_profiles (user_id, business_name, location_city, services) VALUES ($1, 'Iba', 'Manila', ARRAY['catering']::text[])
+     RETURNING vendor_profile_id AS id`,
+    [otherUid],
+  );
+  const contract = async (vp: string, uid: string) =>
+    (
+      await one<{ id: string }>(
+        `INSERT INTO public.vendor_contracts (vendor_profile_id, uploaded_by_user_id, title, file_url, file_name)
+         VALUES ($1, $2, 'Terms', 'https://files.test/terms.pdf', 'terms.pdf') RETURNING contract_id AS id`,
+        [vp, uid],
+      )
+    ).id;
+  const mine = await contract(shop, shopUid);
+  const theirs = await contract(other.id, otherUid);
+  const name = (id: string) =>
+    as(shopUid, () =>
+      db.query(
+        `INSERT INTO public.vendor_locked_qr_tokens (vendor_profile_id, created_by_user_id, category, source_contract_id) VALUES ($1, $2, 'catering', $3)`,
+        [shop, shopUid, id],
+      ),
+    );
+  const card = async (vp: string) =>
+    (
+      await one<{ id: string }>(
+        `INSERT INTO public.vendor_services (vendor_profile_id, category, title) VALUES ($1, 'catering', 'Buffet') RETURNING vendor_service_id AS id`,
+        [vp],
+      )
+    ).id;
+  const myCard = await card(shop);
+  const theirCard = await card(other.id);
+  const cards = (id: string | null, ids: string[]) =>
+    as(shopUid, () =>
+      db.query(
+        `INSERT INTO public.vendor_locked_qr_tokens (vendor_profile_id, created_by_user_id, category, vendor_service_id, vendor_service_ids)
+         VALUES ($1, $2, 'catering', $3, $4::jsonb)`,
+        [shop, shopUid, id, JSON.stringify(ids)],
+      ),
+    );
+  await cards(myCard, [myCard]);
+  await assert.rejects(cards(theirCard, []), /row-level security/);
+  await assert.rejects(cards(null, [myCard, theirCard]), /row-level security/);
+  await name(mine);
+  await assert.rejects(name(theirs), /row-level security/);
+  const copy = stripComments(readFileSync(new URL('../../app/vendor/lock/[token]/actions.ts', import.meta.url), 'utf8'));
+  assert.match(copy, /\.eq\('contract_id', sourceContractId\)\s*\.eq\('vendor_profile_id', t\.vendor_profile_id\)/);
+});
+
+test('6 · the owner, a manager on the team and a branch’s card all issue as the form does', async () => {
+  const managerUid = await newUser('manager');
+  await db.query(
+    `INSERT INTO public.vendor_team_members (vendor_profile_id, user_id, role, duty) VALUES ($1, $2, 'admin', 'shop_manager')`,
+    [shop, managerUid],
+  );
+  const branch = (
+    await one<{ id: string }>(
+      `INSERT INTO public.vendor_branches (parent_vendor_profile_id, branch_label, branch_city, branch_radius_km) VALUES ($1, 'Cebu', 'Cebu City', 25)
+       RETURNING branch_id AS id`,
+      [shop],
+    )
+  ).id;
+  // The form offers this shop's active cards, a branch's among them, and this shop's contracts. The card is hidden from the
+  // public here (its shop's page is not up), so only the shop's own reading lets it through.
+  await db.query(`UPDATE public.vendor_profiles SET public_visibility = 'hidden' WHERE vendor_profile_id = $1`, [shop]);
+  const branchCard = (
+    await one<{ id: string }>(
+      `INSERT INTO public.vendor_services (vendor_profile_id, category, title, branch_id) VALUES ($1, 'catering', 'Cebu buffet', $2)
+       RETURNING vendor_service_id AS id`,
+      [shop, branch],
+    )
+  ).id;
+  const paper = (
+    await one<{ id: string }>(
+      `INSERT INTO public.vendor_contracts (vendor_profile_id, uploaded_by_user_id, title, file_url, file_name)
+       VALUES ($1, $2, 'Terms', 'https://files.test/t.pdf', 't.pdf') RETURNING contract_id AS id`,
+      [shop, shopUid],
+    )
+  ).id;
+  for (const uid of [shopUid, managerUid]) {
+    const r = await as(uid, () =>
+      one<{ status: string }>(
+        `INSERT INTO public.vendor_locked_qr_tokens
+           (vendor_profile_id, created_by_user_id, category, vendor_service_id, vendor_service_ids, source_contract_id)
+         VALUES ($1, $2, 'catering', $3, $4::jsonb, $5) RETURNING status`,
+        [shop, uid, branchCard, JSON.stringify([branchCard]), paper],
+      ),
+    );
+    assert.equal(r.status, 'pending');
+  }
+  await db.query(`UPDATE public.vendor_profiles SET public_visibility = 'verified' WHERE vendor_profile_id = $1`, [shop]);
+});
+
+test('7 · a code that was already waiting still scans, whatever contract it names', async () => {
+  const otherUid = await newUser('older-shop');
+  const other = await one<{ id: string }>(
+    `INSERT INTO public.vendor_profiles (user_id, business_name, location_city, services) VALUES ($1, 'Dati', 'Manila', ARRAY['catering']::text[])
+     RETURNING vendor_profile_id AS id`,
+    [otherUid],
+  );
+  const theirs = await one<{ id: string }>(
+    `INSERT INTO public.vendor_contracts (vendor_profile_id, uploaded_by_user_id, title, file_url, file_name)
+     VALUES ($1, $2, 'Terms', 'https://files.test/o.pdf', 'o.pdf') RETURNING contract_id AS id`,
+    [other.id, otherUid],
+  );
+  const { token } = await one<{ token: string }>(
+    `INSERT INTO public.vendor_locked_qr_tokens (vendor_profile_id, created_by_user_id, category, event_date, total_php, initial_paid_php, source_contract_id)
+     VALUES ($1, $2, 'catering', $3, 1000, 100, $4) RETURNING token`,
+    [shop, shopUid, new Date(Date.now() + 300 * DAY).toISOString().slice(0, 10), theirs.id],
+  );
+  const eventId = await newEvent(coupleUid, ago(4));
+  const { o } = await as(coupleUid, () =>
+    one<{ o: { status: string; event_vendor_id?: string } }>(`SELECT public.vendor_claim_locked_qr($1, $2) AS o`, [token, eventId]),
+  );
+  assert.equal(o.status, 'ok', JSON.stringify(o));
+  assert.ok(o.event_vendor_id, 'the scan made no booking');
+  // The copy step after the scan leaves quietly when the contract is not the shop's own.
+  const copy = stripComments(readFileSync(new URL('../../app/vendor/lock/[token]/actions.ts', import.meta.url), 'utf8'));
+  assert.match(copy, /t\.vendor_profile_id\)\s*\.maybeSingle\(\);\s*if \(!src\) return;/);
+});

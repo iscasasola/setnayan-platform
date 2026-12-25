@@ -9,7 +9,8 @@
 --   · void      `vendor_void_locked_qr`, which runs AS THE SHOP: a waiting code becomes `void`, with its time.
 --
 -- The grants now say the same:
---   · INSERT   the columns the form fills, for a signed-in shop.
+--   · INSERT   the columns the form fills, for a signed-in shop. The contract and the
+--               service cards it names are its own.
 --   · UPDATE   `status` and `voided_at`, and the row must end as `void`.
 --   · DELETE   nobody signed in: a code is voided, never removed.
 --   · SELECT   as it was. The service role is as it was.
@@ -44,7 +45,24 @@ CREATE POLICY vendor_locked_qr_vendor_read ON public.vendor_locked_qr_tokens
 DROP POLICY IF EXISTS vendor_locked_qr_vendor_issue ON public.vendor_locked_qr_tokens;
 CREATE POLICY vendor_locked_qr_vendor_issue ON public.vendor_locked_qr_tokens
   FOR INSERT TO authenticated
-  WITH CHECK (vendor_profile_id IN (SELECT public.current_vendor_profile_ids()) AND status = 'pending');
+  WITH CHECK (
+    vendor_profile_id IN (SELECT public.current_vendor_profile_ids())
+    AND status = 'pending'
+    AND (source_contract_id IS NULL OR EXISTS (
+      SELECT 1 FROM public.vendor_contracts c
+       WHERE c.contract_id = vendor_locked_qr_tokens.source_contract_id
+         AND c.vendor_profile_id = vendor_locked_qr_tokens.vendor_profile_id))
+    AND (vendor_service_id IS NULL OR EXISTS (
+      SELECT 1 FROM public.vendor_services vs
+       WHERE vs.vendor_service_id = vendor_locked_qr_tokens.vendor_service_id
+         AND vs.vendor_profile_id = vendor_locked_qr_tokens.vendor_profile_id))
+    AND NOT EXISTS (
+      SELECT 1 FROM jsonb_array_elements_text(vendor_service_ids) AS named(id)
+       WHERE NOT EXISTS (
+         SELECT 1 FROM public.vendor_services vs
+          WHERE vs.vendor_service_id::text = named.id
+            AND vs.vendor_profile_id = vendor_locked_qr_tokens.vendor_profile_id))
+  );
 DROP POLICY IF EXISTS vendor_locked_qr_vendor_void ON public.vendor_locked_qr_tokens;
 CREATE POLICY vendor_locked_qr_vendor_void ON public.vendor_locked_qr_tokens
   FOR UPDATE TO authenticated

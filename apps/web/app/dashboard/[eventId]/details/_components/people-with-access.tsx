@@ -22,6 +22,7 @@ import {
   accessDayLabel as dayLabel,
   accessGroupOf,
   askedRowWords,
+  seatWaitsLine,
   coordinatorHasHostAccess,
   coordinatorSwitchWrites,
   type AreaCell,
@@ -435,9 +436,14 @@ function PersonItem({
           <p className="text-[12px] text-ink/70">
             {row.roleWord}
             {row.kind === 'co_host' ? ' · every part, Edit' : ''}
-            {!row.live ? ' · waiting to join' : ''}
+            {row.live ? '' : row.waitsBehind ? ' · waiting' : ' · waiting to join'}
             {row.ended ? ' · access ended' : row.lastDay ? ` · until ${dayLabel(row.lastDay)}` : ''}
           </p>
+          {row.waitsBehind ? (
+            <p className="text-sn-sm text-ink/70" data-person-waits={row.waitsBehind}>
+              {seatWaitsLine(row)}
+            </p>
+          ) : null}
           {/* 🪪 What this helper asked the hosts for (owner 2026-10-31, "Ask the hosts") — the notice lands here. */}
           {row.asked ? (
             <p className="text-[12px] font-medium text-terracotta-700" data-person-asked="">

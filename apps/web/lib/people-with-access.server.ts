@@ -48,7 +48,7 @@ export async function loadPeopleWithAccess(eventId: string, viewerUserId: string
     admin
       .from('event_moderators')
       .select(
-        'moderator_id, user_id, guest_id, role_subtype, display_label, invitation_email, invitation_token, invitation_expires_at, permissions_json, created_at',
+        'moderator_id, user_id, guest_id, role_subtype, display_label, invitation_email, invitation_token, invitation_expires_at, permissions_json, created_at, updated_at',
       )
       .eq('event_id', eventId)
       .is('removed_at', null)
@@ -96,6 +96,7 @@ export async function loadPeopleWithAccess(eventId: string, viewerUserId: string
     invitation_token: string | null;
     invitation_expires_at: string | null;
     permissions_json: ModeratorPermissions | null;
+    updated_at: string;
   }[];
   const guests = (guestsRes.data ?? []) as unknown as {
     guest_id: string;
@@ -132,6 +133,35 @@ export async function loadPeopleWithAccess(eventId: string, viewerUserId: string
       firstName: g.first_name?.trim() || guestName(g),
       role: g.role ?? 'guest',
     });
+  }
+
+  // A seat given from the guest list that is still waiting: whose account is it, if they have joined? Asked only then.
+  const waitingGuests = seatRows.filter((s) => !s.user_id && s.guest_id).map((s) => s.guest_id!);
+  const guestUsers = new Map<string, string>();
+  const givenBeforeRemoval = new Set<string>();
+  if (waitingGuests.length > 0) {
+    const { data: joined, error: joinedError } = await admin
+      .from('event_members')
+      .select('user_id, guest_id')
+      .eq('event_id', eventId)
+      .in('guest_id', waitingGuests);
+    // Unread, the row still says it waits; only the reason is missing.
+    if (joinedError) logQueryError('loadPeopleWithAccess.waiting', joinedError, { eventId }, 'graceful_degrade');
+    for (const j of (joined ?? []) as { user_id: string | null; guest_id: string }[]) if (j.user_id) guestUsers.set(j.guest_id, j.user_id);
+    if (guestUsers.size > 0) {
+      const { data: gone, error: goneError } = await admin
+        .from('event_moderators')
+        .select('user_id, removed_at')
+        .eq('event_id', eventId)
+        .in('user_id', [...guestUsers.values()])
+        .not('removed_at', 'is', null);
+      if (goneError) logQueryError('loadPeopleWithAccess.removed', goneError, { eventId }, 'graceful_degrade');
+      const removedAt = new Map(((gone ?? []) as { user_id: string; removed_at: string }[]).map((r) => [r.user_id, Date.parse(r.removed_at)]));
+      for (const s of seatRows) {
+        const at = !s.user_id && s.guest_id ? removedAt.get(guestUsers.get(s.guest_id) ?? '') : undefined;
+        if (at !== undefined && at >= Date.parse(s.updated_at)) givenBeforeRemoval.add(s.moderator_id);
+      }
+    }
   }
 
   const hosts: HostInput[] = members.map((m) => ({
@@ -181,6 +211,8 @@ export async function loadPeopleWithAccess(eventId: string, viewerUserId: string
     viewerUserId,
     now: new Date(),
     supplierSeats,
+    guestUsers,
+    givenBeforeRemoval,
   });
 
   // Anyone on the guest list without a seat can be added (owner 2026-09-28:

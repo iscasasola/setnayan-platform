@@ -117,6 +117,7 @@ import {
 import { lockAgreeFeeHeld, lockAgreeGiftBuy, lockAgreeHalls, lockAgreeNotice, lockAgreePayHref, lockDeclineNotice } from '@/lib/lock-answer-notice';
 import { parseThreadView } from '@/lib/thread-view';
 import { VendorPaymentLive } from './_components/vendor-payment-live';
+import { isRelationshipWorkspaceEnabled } from '@/lib/relationship-workspace-flag';
 import { customerCardHref, supplierThreadForward, supplierThreadNoticeSearch, supplierThreadPageHref } from '@/lib/upcoming-schedule-door';
 // ⚡ The heavy client parts load on demand (`./_components/on-demand.tsx`): the same components under the same names,
 // each in its own chunk — server-rendered and preloaded where they are on screen, so this page paints as before, and
@@ -370,7 +371,9 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
   // `closingCopy` says who closed it, and the client page may no longer open for this shop.
   const clientAdmits =
     thread.inquiry_status === 'accepted' || (thread.inquiry_status === 'pending' && !thread.archived_at);
-  if (!embedded && thread.event_id && clientAdmits) {
+  // The older client page (switch off) has no Chat page of its own: forwarding there and its "Open chat" back here was
+  // a loop with no chat box in it. With the switch off this page draws the chat.
+  if (!embedded && thread.event_id && clientAdmits && isRelationshipWorkspaceEnabled()) {
     const search = sp as Readonly<Record<string, string | string[] | undefined>> | undefined;
     // Only the thread the client's Chat draws (the event's newest) — an older or closed chat keeps this page.
     if (supplierThreadForward(thread.event_id, search, true)) {

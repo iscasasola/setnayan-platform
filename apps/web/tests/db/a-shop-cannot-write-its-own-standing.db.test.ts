@@ -114,13 +114,13 @@ for (const [column, set, wanted] of STANDING) {
 
     // An ordinary edit still saves while the column holds its value.
     await asVendor(uid);
-    await db.query(`UPDATE public.vendor_profiles SET business_name = 'Still Mine' WHERE vendor_profile_id = $1`, [vendorProfileId]);
+    await db.query(`UPDATE public.vendor_profiles SET tagline = 'Still Mine' WHERE vendor_profile_id = $1`, [vendorProfileId]);
     await reset();
-    const n = await db.query<{ business_name: string }>(
-      `SELECT business_name FROM public.vendor_profiles WHERE vendor_profile_id = $1`,
+    const n = await db.query<{ tagline: string }>(
+      `SELECT tagline FROM public.vendor_profiles WHERE vendor_profile_id = $1`,
       [vendorProfileId],
     );
-    assert.equal(n.rows[0]!.business_name, 'Still Mine');
+    assert.equal(n.rows[0]!.tagline, 'Still Mine');
 
     await asService();
     await db.query(`UPDATE public.vendor_profiles SET ${column} = ${wanted} WHERE vendor_profile_id = $1`, [vendorProfileId]);
@@ -140,13 +140,13 @@ test('a shop cannot be BORN with a standing it was not given', async () => {
   await assert.rejects(
     () =>
       db.query(
-        `INSERT INTO public.vendor_profiles (user_id, business_name, location_city, is_founder) VALUES ($1, 'Born Founder', 'Manila', TRUE)`,
+        `INSERT INTO public.vendor_profiles (user_id, location_city, is_founder) VALUES ($1, 'Manila', TRUE)`,
         [uid],
       ),
     /self-grant blocked/,
   );
   await reset();
   await asVendor(uid);
-  await db.query(`INSERT INTO public.vendor_profiles (user_id, business_name, location_city) VALUES ($1, 'Ordinary', 'Manila')`, [uid]);
+  await db.query(`INSERT INTO public.vendor_profiles (user_id, location_city) VALUES ($1, 'Manila')`, [uid]);
   await reset();
 });

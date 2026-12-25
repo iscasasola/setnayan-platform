@@ -38,6 +38,7 @@ import { formatCount } from '@/lib/format-number';
 import { InfoTip } from '@/app/_components/info-tip';
 import { PinBodyClose } from './chat-pins';
 import { AttachmentBlock } from './attachment-block';
+import { useChatReadOnly } from './chat-read-only';
 import { CHAT_FILE_EXPIRED_LABEL } from '@/lib/chat-file-rules';
 
 const UNDO_MS = 5000;
@@ -56,6 +57,7 @@ export function DecisionPanel({
   lab?: { filed: FiledMessage[]; me: string };
 }) {
   const router = useRouter();
+  const readOnly = useChatReadOnly();
   const back = useContext(PinBodyClose);
   const [filed, setFiled] = useState<FiledMessage[] | null | undefined>(lab ? lab.filed : undefined);
   const [me, setMe] = useState<string | null>(lab ? lab.me : null);
@@ -188,7 +190,7 @@ export function DecisionPanel({
             align="end"
             className="min-w-0 flex-1"
           >
-            Double-tap a message in the chat to file it here. Both sides see what is filed and who added it.
+            {readOnly ? '' : 'Double-tap a message in the chat to file it here. '}Both sides see what is filed and who added it.
           </InfoTip>
         </div>
         {editRow}
@@ -203,15 +205,8 @@ export function DecisionPanel({
           </div>
         ) : filed && filed.length > 0 ? (
           <ul className="grid" data-decision-filed="">
-            {filed.map((f) => (
-              <SwipeToDelete
-                key={f.messageId}
-                as="li"
-                word="Remove"
-                label="Remove from this decision"
-                icon={X}
-                onDelete={() => remove(f)}
-              >
+            {filed.map((f) => {
+              const row = (
                 <div className="grid gap-1 border-b border-ink/[0.07] px-1 py-3">
                   <FiledBody f={f} mine={f.senderUserId === me} />
                   <p className="text-[13px] text-ink/55">
@@ -220,14 +215,29 @@ export function DecisionPanel({
                     {formatChatTimestamp(f.addedAt)}
                   </p>
                 </div>
-              </SwipeToDelete>
-            ))}
+              );
+              return readOnly ? (
+                <li key={f.messageId}>{row}</li>
+              ) : (
+                <SwipeToDelete
+                  key={f.messageId}
+                  as="li"
+                  word="Remove"
+                  label="Remove from this decision"
+                  icon={X}
+                  onDelete={() => remove(f)}
+                >
+                  {row}
+                </SwipeToDelete>
+              );
+            })}
           </ul>
         ) : filed && filed.length === 0 ? (
-          <p className="py-8 text-center text-[14px] text-ink/55">Nothing filed yet. Double-tap a message in the chat to add it here.</p>
+          <p className="py-8 text-center text-[14px] text-ink/55">{readOnly ? 'Nothing filed yet.' : 'Nothing filed yet. Double-tap a message in the chat to add it here.'}</p>
         ) : null}
       </div>
 
+      {readOnly ? null : (
       <footer className="grid shrink-0 gap-2 border-t border-ink/10 px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3">
         <div className="grid grid-cols-2 gap-2">
           <ActionButton
@@ -259,6 +269,7 @@ export function DecisionPanel({
           <p className="text-center text-[12px] text-ink/50">Swipe a filed message left to take it out · Undo follows</p>
         )}
       </footer>
+      )}
     </section>,
     host,
   );

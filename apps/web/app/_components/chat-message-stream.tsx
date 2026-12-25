@@ -137,6 +137,7 @@ import { WHISPER_TYPING_WINDOW_EVENT, privateFilterLine, seenByWhoGotIt, whisper
 import { readWhisper, sendWhisperTyping, subscribeWhisper } from '@/app/_components/chat/whisper-mode';
 import { ChatHostStrip, type ChatHostAdd } from './chat/chat-host-strip';
 import { MessageHeart } from './chat/message-heart';
+import { useChatReadOnly } from './chat/chat-read-only';
 import { FiledChip, FileToDecisionMenu, type FilingDone } from './chat/file-to-decision-menu';
 import { attachmentTap, bubbleTap, NO_TAP, type LastTap } from '@/lib/chat-double-tap';
 import { AttachmentBlock } from './chat/attachment-block';
@@ -754,6 +755,8 @@ export function ChatMessageStream({
   // ⋯ UNICHAT H1 — Edit · Unsend · Remind me on one message (approved prototype v3, 20 Nov: "Hold your own new
   // message: Edit or Unsend."). Opened by holding a bubble (touch), a right-click, or the ⋯ beside it. A tap is still
   // a heart, and the 🔒 beside the message box is still the one private door — this menu carries neither.
+  // 👀 A view-only helper reads this chat (`chat-read-only.tsx`): no ♥, no filing, no edit.
+  const readOnly = useChatReadOnly();
   const [extrasFor, setExtrasFor] = useState<string | null>(null);
   const [extrasLine, setExtrasLine] = useState<{ messageId: string; text: string } | null>(null);
   const extrasTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -3086,6 +3089,7 @@ export function ChatMessageStream({
                   if (tapMeansHeart(e.target as Element)) {
                     const tap = bubbleTap(lastTap.current, m.message_id, performance.now());
                     lastTap.current = tap.next;
+                    if (readOnly) return;
                     toggleHeart(m.message_id);
                     if (tap.openPicker && privateWith === null) setFilePick(m.message_id);
                   }
@@ -3174,7 +3178,7 @@ export function ChatMessageStream({
                   messageId={m.message_id}
                   side={viewerRole}
                   alignEnd={mine}
-                  canEdit={mine && privateWith === null && canOfferEdit(m, currentUserId, Date.now())}
+                  canEdit={!readOnly && mine && privateWith === null && canOfferEdit(m, currentUserId, Date.now())}
                   canUnsend={mine && canOfferUnsend(m, currentUserId, Date.now())}
                   onClose={() => setExtrasFor(null)}
                   onEdit={() => startEdit(m)}
@@ -3202,6 +3206,7 @@ export function ChatMessageStream({
               ) : null}
               {privateWith !== null ? <PrivateTime at={m.created_at} alignEnd={mine} whisper={whisper} /> : null}
               <MessageHeart
+                readOnly={readOnly}
                 count={heartCount}
                 mine={heartSet?.has(currentUserId) ?? false}
                 onToggle={() => toggleHeart(m.message_id)}

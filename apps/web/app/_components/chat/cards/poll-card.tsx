@@ -41,6 +41,7 @@ import {
   type Poll,
 } from '@/lib/chat-polls';
 import { PLUS_NEEDS_VERIFIED } from '@/lib/shop-plus-gate';
+import { useChatReadOnly } from '../chat-read-only';
 import { ChatStepCard, type ChatCardStep } from '../chat-step-card';
 import { CouldNotLoad, EqualRow, KindCard, Loading, Problem, type CardTurn } from './card-bits';
 
@@ -144,6 +145,7 @@ export function PollCard({
   /** The stream's own names for the people in the chat. */
   nameOf: (userId: string) => string;
 }) {
+  const readOnly = useChatReadOnly();
   const [read, setRead] = useState<Read>({ state: 'loading' });
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -202,7 +204,7 @@ export function PollCard({
   const saved = closed && !!poll.savedDecisionId;
   return (
     <Shell
-      turn={saved ? 'done' : !closed && !rows.some((r) => r.mine) ? 'me' : 'wait'}
+      turn={saved ? 'done' : !readOnly && !closed && !rows.some((r) => r.mine) ? 'me' : 'wait'}
       settled={saved ? `${poll.question}${leaders.length === 1 ? ` → ${leaders[0]!.label}` : ''} · Saved as the decision` : undefined}
     >
       <div className="grid gap-2" data-poll={poll.pollId} data-poll-closed={closed ? '' : undefined}>
@@ -214,7 +216,7 @@ export function PollCard({
               <li key={r.choice.choiceId}>
                 <button
                   type="button"
-                  disabled={closed || busy}
+                  disabled={closed || busy || readOnly}
                   aria-pressed={r.mine}
                   onClick={() => void vote(r.choice.choiceId)}
                   data-poll-choice={r.choice.choiceId}
@@ -237,7 +239,9 @@ export function PollCard({
           })}
         </ul>
         <Problem text={problem} />
-        {!closed ? (
+        {readOnly ? (
+          poll.savedDecisionId ? <p className="text-[14px] text-ink/70" data-poll-saved="">Saved as the decision</p> : null
+        ) : !closed ? (
           <div className="flex">
             <ActionButton tone="neutral" icon={Lock} label="Close poll" onClick={() => void close()} waiting={busy} />
           </div>

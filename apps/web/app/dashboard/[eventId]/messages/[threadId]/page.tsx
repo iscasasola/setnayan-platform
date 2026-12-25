@@ -30,7 +30,9 @@ import {
 } from '@/lib/thread-decision-sources.server';
 import { ChatMessageStream } from '@/app/_components/chat-message-stream';
 import { fetchThreadLockHandshake } from '@/lib/thread-lock-handshake.server';
+import { ChatReadOnly } from '@/app/_components/chat/chat-read-only';
 import { ChatSendForm } from '@/app/_components/chat-send-form';
+import { CHAT_IS_READ_ONLY } from '@/lib/chat-write-right';
 import { NegotiationComposerMenu } from '@/app/_components/negotiation-composer-menu';
 import { ChatThreadMenu } from '@/app/_components/chat-thread-menu';
 import { ChatPrivacyTip, ChatSafetyBanner } from '@/app/_components/chat-privacy-notice';
@@ -609,7 +611,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
     });
   })().catch((e: unknown): ChatPinRead => {
     console.error('[couple thread] pin facts read failed', e);
-    return { facts: [], masked: false, streamMasked: false, mayAnswerQuotes: true, mayProposePrice: true, expiredQuoteId: null };
+    return { facts: [], masked: false, streamMasked: false, mayAnswerQuotes: true, mayProposePrice: true, mayWrite: true, expiredQuoteId: null };
   });
 
   // ═══ THE ONE WAIT ═══════════════════════════════════════════════════════════
@@ -825,8 +827,11 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
     390 → 391px, 1440 → 453px — against 32px at every width before #5584.
   */
   const blocked = blockState.blockedByMe || blockState.blockedByThem;
+  // 👀 A view-only helper reads: no box, plain words in its place (the database refuses the same writes).
+  const readOnly = !chatPins.mayWrite;
   const composerOpen =
     !blocked &&
+    !readOnly &&
     (thread.inquiry_status === 'accepted' ||
       (thread.inquiry_status === 'pending' && canFollowUpWhilePending));
   // The one tool panel this box carries (📵 no call panel since 2026-10-28). It is not mounted when it would open
@@ -916,6 +921,8 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
                   ? 'You blocked this person. Unblock from the ⋯ menu to message again.'
                   : 'You can no longer message in this conversation.'}
               </div>
+            ) : readOnly ? (
+              <p className="px-2 py-1 text-sm text-ink/70" data-chat-read-only="">{CHAT_IS_READ_ONLY}</p>
             ) : composerOpen ? (
               <div className="space-y-1.5">
                 {thread.inquiry_status === 'pending' && coupleMsgCount > 0 ? (
@@ -1064,7 +1071,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
       <div data-picked-supplier-page="chat" className="flex min-h-0 flex-1 flex-col">
         {/* The ONE place the picked supplier marks the conversation read — mounted only while Chat is shown. */}
         <MarkReadWhenShown threadId={threadId} />
-        {chatBox}
+        <ChatReadOnly value={readOnly}>{chatBox}</ChatReadOnly>
       </div>
     );
   }
@@ -1086,7 +1093,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
         />
       }
     >
-        {chatBox}
+        <ChatReadOnly value={readOnly}>{chatBox}</ChatReadOnly>
     </ChatThreadFrame>
   );
 }

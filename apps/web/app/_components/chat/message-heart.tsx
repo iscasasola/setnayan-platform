@@ -13,6 +13,7 @@ export function MessageHeart({
   mine,
   onToggle,
   alignEnd,
+  readOnly = false,
 }: {
   count: number;
   /** Your own heart is on. */
@@ -20,8 +21,22 @@ export function MessageHeart({
   onToggle: () => void;
   /** Under your own bubble (right-aligned). */
   alignEnd: boolean;
+  /** A reader sees the count and gives none (`chat-read-only.tsx`). */
+  readOnly?: boolean;
 }) {
   const chip = heartChip(count);
+  if (readOnly) {
+    return chip ? (
+      <span
+        role="img"
+        aria-label={chip}
+        data-chat-heart={count}
+        className={`-mt-1.5 inline-flex min-h-6 items-center rounded-full border border-ink/10 bg-white px-1.5 text-[12px] leading-5 text-ink/60 shadow-sm ${alignEnd ? 'mr-1 self-end' : 'ml-[38px]'}`}
+      >
+        {chip}
+      </span>
+    ) : null;
+  }
   return (
     <button
       type="button"

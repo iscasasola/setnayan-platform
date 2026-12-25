@@ -59,6 +59,7 @@ import { SubmitButton } from './submit-button';
 import { respondToProposal } from '@/app/vendor-dashboard/proposals/actions';
 import type { CoupleLockTarget } from '@/lib/lock-door';
 import { isLockHandshakeEnabled } from '@/lib/lock-handshake-flag';
+import { isCoordinatorProposeLockEnabled } from '@/lib/coordinator-propose-lock';
 import { AccordionLockButton } from '@/app/dashboard/[eventId]/vendors/_components/accordion-lock';
 import { LockAnswerForms } from './lock-answer-forms';
 import { QuoteCardLines } from './quote-card-lines';
@@ -2431,6 +2432,7 @@ export function ChatMessageStream({
                   version: quoteVersion?.version ?? null,
                   cancelled,
                   mayAnswer: mayAnswerQuotes,
+                  mayBook: mayAnswerQuotes || isCoordinatorProposeLockEnabled(),
                   mayCounter: mayProposePrice,
                 })
               : null;

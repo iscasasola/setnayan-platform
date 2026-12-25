@@ -285,13 +285,13 @@ export default async function LiveWallConsolePage({
       <section className="border-t border-ink/10 bg-surface py-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           {/* L-08 (final check): an unread event row is not "Auto" — the picker waits for a real read. */}
-          {eventError ? (
-            <ReadRefusedNotice what="what Memory lane is showing" />
-          ) : (
-            <PartControls area="photos" say>
+          <PartControls area="photos" say>
+            {eventError ? (
+              <ReadRefusedNotice what="what Memory lane is showing" />
+            ) : (
               <WallModeControl eventId={eventId} override={override} resolved={resolved} />
-            </PartControls>
-          )}
+            )}
+          </PartControls>
           <dl className="flex items-center gap-5">
             {stats.map((s) => (
               <div key={s.label} className="text-center">
@@ -368,11 +368,9 @@ export default async function LiveWallConsolePage({
               take any one down from the list below. Longer stories (up to 280 letters) always wait for you first.
             </InfoTip>
           </div>
-          {eventError ? null : (
-            <PartControls area="photos">
-              <FlashAutoWallToggle eventId={eventId} enabled={flashAutoWall} />
-            </PartControls>
-          )}
+          <PartControls area="photos">
+            {eventError ? null : <FlashAutoWallToggle eventId={eventId} enabled={flashAutoWall} />}
+          </PartControls>
         </div>
         <PartControls area="photos" className="mt-4">
           <KwentoQueue eventId={eventId} />

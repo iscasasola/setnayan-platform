@@ -321,7 +321,7 @@ export function HelpersView({
               <div className="space-y-3 pb-3">
                 {agents.map((m) => (
                   <div key={m.vendor_team_member_id} className="border-t border-ink/10 pt-3 first:border-t-0 first:pt-0">
-                    <StayForm door="supTeam.updateVendorTeamMember" action={actions.update} className="flex min-h-[60px] items-end gap-2">
+                    <StayForm door="supTeam.updateVendorTeamMember" action={actions.update} sayNote className="flex min-h-[60px] items-end gap-2">
                       <input type="hidden" name="vendor_team_member_id" value={m.vendor_team_member_id} />
                       <label className="block min-w-0 flex-1 space-y-1">
                         <span className="block text-[13px] text-ink/60">

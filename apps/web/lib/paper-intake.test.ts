@@ -276,3 +276,11 @@ test('🧑 the same OWNER printed surname first is the same shop — never "a di
   const stranger = mergeIntake(dti, [page('s', m({ registry: 'bir', accountName: 'SANTOS, MARIA L.', ownerName: 'SANTOS, MARIA L.', registrationNumber: '210334871000' }))], CTX);
   assert.equal(stranger.reports[0]!.outcome, 'different_name', 'a different person is still a different shop');
 });
+
+test('📄 the ten-pages line says what really happened to the paper: it is not filed, so it is not kept', () => {
+  const out = mergeIntake({}, [page('late', null, { skip: { outcome: 'daily_limit', message: INTAKE_MESSAGE.dailyLimit } })], CTX);
+  assert.deepEqual(out.touched, []);
+  assert.deepEqual(out.discard, [page('late', null).r2Key], 'the file is deleted');
+  assert.match(INTAKE_MESSAGE.dailyLimit, /it was not kept/);
+  assert.doesNotMatch(INTAKE_MESSAGE.dailyLimit, /what you sent is saved/);
+});

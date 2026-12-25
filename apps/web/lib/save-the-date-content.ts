@@ -19,7 +19,7 @@
  * photos) and passes them in; this only shapes them — so it's unit-testable and
  * safe to import from the client film component.
  */
-import { formatEventDate } from '@/lib/events';
+import { formatEventDate } from '@/lib/event-date-words';
 import { invitationOpensOn } from '@/lib/invitation-opens-on';
 import {
   googleCalendarUrl,

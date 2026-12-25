@@ -74,15 +74,12 @@ test('1 · every row’s activity is ONE request, with the per-group limits', as
   const u = urls[0]!;
   assert.match(u.pathname, /\/rest\/v1\/communities$/);
   const sel = u.searchParams.get('select') ?? '';
-  for (const embed of ['samahan_messages(', 'samahan_stories(', 'events(']) assert.ok(sel.includes(embed), `the one read does not embed ${embed}`);
+  for (const embed of ['samahan_messages(', 'samahan_stories(']) assert.ok(sel.includes(embed), `the one read does not embed ${embed}`);
   assert.equal(u.searchParams.get('community_id'), 'in.(g1,g2,g3,g4,g5)');
   assert.equal(u.searchParams.get('samahan_messages.limit'), '1', 'the newest message is not limited to one PER GROUP');
   assert.equal(u.searchParams.get('samahan_messages.order'), 'created_at.desc');
   assert.equal(u.searchParams.get('samahan_messages.deleted_at'), 'is.null', 'a taken-down message can be the last line');
   assert.equal(u.searchParams.get('samahan_stories.expires_at'), `gt.${NOW.toISOString()}`, 'an expired story can draw the ring');
-  assert.ok(Number(u.searchParams.get('events.limit')) > 1, 'the events are limited to one without an order — the "next" one would be arbitrary');
-  assert.equal(u.searchParams.get('events.event_date'), 'gte.2026-10-28', 'the next event is not counted from Manila’s today');
-  assert.equal(u.searchParams.get('events.archived'), 'eq.false');
   // No groups → no request at all.
   const none = fakeSupabase(() => []);
   assert.deepEqual(await readGroupActivity(none.client, [], NOW), []);
@@ -170,6 +167,23 @@ test('3 · the rows say what is stored — and a refusal is not a quiet group', 
 
   const refused = shapeGroupRows(BASE, null, new Map(), 'me', NOW);
   assert.ok(refused.every((r) => r.last === null && r.stories === 0), 'a refused read invented activity');
+});
+
+test('1b · every group’s events are ONE request beside it, from today, soonest first', async () => {
+  const { readGroupEvents } = await import('@/lib/people-group-rows');
+  const ev = (event_id: string, community_id: string) => ({ community_id, event_id, display_name: 'Reunion', event_date: '2026-11-01', archived: false });
+  const { client, urls } = fakeSupabase(() => [ev('e1', 'g1'), ev('e2', 'g2'), ev('e3', 'g1')]);
+  const by = await readGroupEvents(client, ['g1', 'g2'], NOW);
+  assert.equal(urls.length, 1);
+  const u = urls[0]!;
+  assert.match(u.pathname, /\/rest\/v1\/events$/);
+  assert.equal(u.searchParams.get('community_id'), 'in.(g1,g2)');
+  assert.equal(u.searchParams.get('event_date'), 'gte.2026-10-28', 'the next event is not counted from Manila’s today');
+  assert.equal(u.searchParams.get('archived'), 'eq.false');
+  assert.equal(u.searchParams.get('order'), 'event_date.asc');
+  assert.deepEqual(by?.get('g1')?.map((e) => e.event_id), ['e1', 'e3']);
+  const refused = fakeSupabase(() => null, 403);
+  assert.equal(await readGroupEvents(refused.client, ['g1'], NOW), null, 'a refused read is said, never "no events"');
 });
 
 test('4 · the reader never asks per row', () => {

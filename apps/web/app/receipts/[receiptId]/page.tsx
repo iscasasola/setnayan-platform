@@ -1,4 +1,5 @@
 import { notFound, redirect } from 'next/navigation';
+import { readOwnedEventName } from '@/lib/invited-event-reads.server';
 import { createClient } from '@/lib/supabase/server';
 import { loginRedirectPath, getCurrentUser } from '@/lib/auth';
 import { fetchPlatformSettings } from '@/lib/platform-settings';
@@ -44,8 +45,7 @@ export default async function ReceiptPageRoute({ params }: Props) {
   const paid = payments.find((p) => p.status === 'matched') ?? null;
   let eventName: string | null = null;
   if (order?.event_id && !isVatInclusiveServiceKey(order.service_key)) {
-    const { data } = await supabase.from('events').select('display_name').eq('event_id', order.event_id).maybeSingle();
-    eventName = (data as { display_name?: string | null } | null)?.display_name?.trim() || null;
+    eventName = await readOwnedEventName(order.event_id);
   }
 
   const receiptNumber = formatReceiptNumber(receipt.or_serial, receipt.issued_at);

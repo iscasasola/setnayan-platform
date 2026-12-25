@@ -14,8 +14,8 @@ import { manilaToday, shapeGroupRows, type GroupActivityRow, type GroupChatRow }
  * per request), ONE request to `communities` embeds, per group:
  *   · `samahan_messages` — the newest live message (ordered, limited to 1 PER GROUP by PostgREST's embedded limit);
  *   · `samahan_stories`  — the stories still inside their 24 h (RLS hides the rest; filtered here as well);
- *   · `events`           — the group's upcoming events (from Manila's today, not archived; the earliest is picked
- *                          when the row is shaped).
+ * and, beside it, ONE read of their upcoming events on the server's client (`readGroupEvents`; from Manila's today, not
+ * archived; the earliest is picked when the row is shaped).
  * Beside it, ONE unread call (`samahan_unread_counts()`, every group at once). Then ONE names read (admin client, `user_id → display_name` only — the split `fetchSamahanMessages` uses, for the
  * same RA 10173 reason) for the authors of those last lines. Three requests whatever the number of groups.
  * 🔒 lib/people-group-rows.test.ts counts the requests on a fake fetch.
@@ -34,7 +34,7 @@ export type PeopleGroupRows = {
 };
 
 export const GROUP_ACTIVITY_SELECT =
-  'community_id, samahan_messages(user_id, body, created_at, deleted_at), samahan_stories(story_id, expires_at), events(event_id, display_name, event_date, archived)';
+  'community_id, samahan_messages(user_id, body, created_at, deleted_at), samahan_stories(story_id, expires_at)';
 
 /** The one request — exported so the test can run it on a fake client and count what it sends. */
 export async function readGroupActivity(
@@ -51,17 +51,36 @@ export async function readGroupActivity(
     .order('created_at', { referencedTable: 'samahan_messages', ascending: false })
     .limit(1, { referencedTable: 'samahan_messages' })
     .gt('samahan_stories.expires_at', now.toISOString())
-    .limit(99, { referencedTable: 'samahan_stories' })
-    .eq('events.archived', false)
-    .gte('events.event_date', manilaToday(now))
-    // The earliest of these is picked in `shapeGroupRows` (a group holds a handful of upcoming events), so no embedded
-    // order is asked of PostgREST here.
-    .limit(20, { referencedTable: 'events' });
+    .limit(99, { referencedTable: 'samahan_stories' });
   if (error) {
     logQueryError('readGroupActivity', error, { groups: ids.length }, 'graceful_degrade');
     return null;
   }
   return (data ?? []) as unknown as GroupActivityRow[];
+}
+
+type GroupEvent = NonNullable<GroupActivityRow['events']>[number];
+
+/** The groups' upcoming events, by group. `ids` are groups this person's own session listed. null = refused. */
+export async function readGroupEvents(admin: SupabaseClient, ids: readonly string[], now: Date): Promise<Map<string, GroupEvent[]> | null> {
+  const byGroup = new Map<string, GroupEvent[]>();
+  if (ids.length === 0) return byGroup;
+  const { data, error } = await admin
+    .from('events')
+    .select('community_id, event_id, display_name, event_date, archived')
+    .in('community_id', [...ids])
+    .eq('archived', false)
+    .gte('event_date', manilaToday(now))
+    .order('event_date', { ascending: true })
+    .limit(20 * ids.length);
+  if (error) {
+    logQueryError('readGroupEvents', error, { groups: ids.length }, 'graceful_degrade');
+    return null;
+  }
+  for (const { community_id, ...event } of (data ?? []) as Array<GroupEvent & { community_id: string }>) {
+    byGroup.set(community_id, [...(byGroup.get(community_id) ?? []), event]);
+  }
+  return byGroup;
 }
 
 /**
@@ -94,10 +113,14 @@ export const readPeopleGroupRows = cache(
   async (supabase: SupabaseClient, admin: SupabaseClient, userId: string): Promise<PeopleGroupRows> => {
     const now = new Date();
     const groups = (await fetchUserCommunities(supabase, userId)).filter((c) => !c.archived);
-    const [activity, unread] = await Promise.all([
-      readGroupActivity(supabase, groups.map((g) => g.community_id), now),
+    const ids = groups.map((g) => g.community_id);
+    const [said, events, unread] = await Promise.all([
+      readGroupActivity(supabase, ids, now),
+      readGroupEvents(admin, ids, now),
       groups.length > 0 ? readUnreadCounts(supabase) : Promise.resolve(new Map<string, number>()),
     ]);
+    // Either half refused → the row says it couldn't load, as when they were one read.
+    const activity = said && events ? said.map((a) => ({ ...a, events: events.get(a.community_id) ?? [] })) : null;
     const authors = [
       ...new Set((activity ?? []).flatMap((a) => (a.samahan_messages ?? []).slice(0, 1).map((m) => m.user_id)).filter((id) => id !== userId)),
     ];

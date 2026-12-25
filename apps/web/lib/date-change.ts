@@ -21,7 +21,7 @@
  * TRACKING, NEVER FOR LIMITING"): nothing here reads a price, a plan total or a
  * budget, and no supplier is asked, dropped or released for money.
  */
-import { formatEventDateWithPrecision, type EventDatePrecision } from './events';
+import { formatEventDateWithPrecision, type EventDatePrecision } from './event-date-words';
 import { formatCount } from './format-number';
 import { DATE_CHANGE_DUE_DAYS } from './rule-constants';
 

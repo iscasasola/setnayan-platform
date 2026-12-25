@@ -50,7 +50,7 @@ export function listenForPanelDoors(
   router: { push: (href: string, options: { scroll: boolean }) => void },
   toPanel: (url: URL) => string | null,
 ): () => void {
-  let pending: { href: string; claimed: boolean } | null = null;
+  let pending: { href: string; hash: string; claimed: boolean } | null = null;
   const capture = (e: MouseEvent) => {
     pending = null;
     const raw = pressedDoor(e.target as Element | null, e);
@@ -64,7 +64,7 @@ export function listenForPanelDoors(
     if (url.origin !== window.location.origin) return;
     const href = toPanel(url);
     if (!href) return;
-    const mine = { href, claimed: false };
+    const mine = { href, hash: url.hash, claimed: false };
     pending = mine;
     e.preventDefault();
     // A handler after this one that stops the press too has a step of its own: note it, let it run.
@@ -80,7 +80,9 @@ export function listenForPanelDoors(
     // ↕ Where the tab stood: at this press's pointer-down, before anything in the press could move it
     // (`lib/panel-place.ts`); the frame it opens takes it, whether or not the address is written yet.
     notePress(window.scrollY, performance.now(), locked());
-    router.push(p.href, { scroll: false });
+    // The link's own `#part` goes along: the page inside opens on it ("150 gift credits" → Promote's Gifts). It is not
+    // part of the panel's address (`panelOpenedHere` is asked without it).
+    router.push(`${p.href}${p.hash}`, { scroll: false });
   };
   const down = () => notePointerDown(window.scrollY, performance.now(), locked());
   document.addEventListener('pointerdown', down, true);

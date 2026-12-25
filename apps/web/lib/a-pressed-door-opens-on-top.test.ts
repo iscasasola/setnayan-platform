@@ -36,7 +36,7 @@ test('stopped before every handler, opened after every handler, and only when no
   assert.match(hook, /document\.addEventListener\('click', capture, true\);\s*document\.addEventListener\('click', bubble\);/);
   assert.match(hook, /if \(!raw \|\| e\.defaultPrevented\) return;/, 'a press another capture listener already stopped is taken');
   assert.match(hook, /e\.preventDefault\(\);\s*e\.preventDefault = \(\) => \{\s*mine\.claimed = true;\s*\};/);
-  assert.match(hook, /if \(!p \|\| p\.claimed\) return;\s*openedHere\.add\(p\.href\);\s*notePress\(window\.scrollY, performance\.now\(\), locked\(\)\);\s*router\.push\(p\.href, \{ scroll: false \}\);/);
+  assert.match(hook, /if \(!p \|\| p\.claimed\) return;\s*openedHere\.add\(p\.href\);\s*notePress\(window\.scrollY, performance\.now\(\), locked\(\)\);\s*router\.push\(`\$\{p\.href\}\$\{p\.hash\}`, \{ scroll: false \}\);/);
   const link = readFileSync(join(web, 'node_modules/next/dist/client/app-dir/link.js'), 'utf8');
   assert.match(link, /onClick\(e\);[\s\S]{0,400}if \(e\.defaultPrevented\) \{\s*return;\s*\}\s*linkClicked\(/, "Next's <Link> no longer skips a prevented click: the doors would load the page AND open the panel");
   // The Prints row's door claims its first press for its note.
@@ -51,4 +51,12 @@ test('the tab under a panel keeps its place: held by lib/a-panel-keeps-the-tabs-
   assert.match(frame, /watch\.observe\(html, \{ attributes: true, attributeFilter: \['data-overlay-locked'\] \}\);/);
   const lock = src('lib/overlay-lock.ts');
   assert.match(lock, /export function holdPlaceAt\(y: number\): void \{\s*if \(!saved \|\| typeof document === 'undefined'\) return;\s*saved\.scrollY = y;\s*document\.body\.style\.top = `-\$\{y\}px`;/);
+});
+
+test('the part a link names goes along, and Promote already up opens it in place', () => {
+  // Shop walk, 25 Dec 2026: "150 gift credits" points at Promote's Gifts; the part was dropped and Promote opened over Promote.
+  assert.match(src('app/_components/panels/use-panel-doors.ts'), /const mine = \{ href, hash: url\.hash, claimed: false \};/);
+  const rows = src('app/vendor-dashboard/shop/promote/_components/promote-rows.tsx');
+  assert.match(rows, /const row = [^;]*promoteRowOfHash\(url\.hash\)[^;]*;\s*if \(!row\) return;\s*e\.preventDefault\(\);\s*setOpen\(row\);/);
+  assert.match(rows, /window\.addEventListener\('click', press, true\);/);
 });

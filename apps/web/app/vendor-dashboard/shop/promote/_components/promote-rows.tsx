@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Gift, Newspaper, Printer, QrCode, ScanQrCode } from 'lucide-react';
 import { routes } from '@/lib/routes';
+import { pressedDoor } from '@/app/_components/panels/use-panel-doors';
 import { RiseScreen } from '@/app/_components/rise/rise-screen';
 import { DatesRow } from '../../../customers/_components/dates-row';
 import { RowIcon } from '../../../_components/row-icon';
@@ -36,6 +37,21 @@ export function PromoteRows({ qrs, prints, gifts, open: openAtFirst = null }: { 
   useEffect(() => {
     const asked = promoteRowOfHash(window.location.hash);
     if (asked) setOpen(asked);
+  }, []);
+  // The same link pressed while Promote is already up ("150 gift credits" in its own head): the screen rises here. Left
+  // to the doors, it raised a second Promote over this one. On `window`, so it is asked before the doors' `document`.
+  useEffect(() => {
+    const press = (e: MouseEvent) => {
+      const raw = pressedDoor(e.target as Element | null, e);
+      if (!raw || e.defaultPrevented) return;
+      const url = new URL(raw, window.location.href);
+      const row = url.origin === window.location.origin && url.pathname === routes.vendorDashboard.shop.promote() ? promoteRowOfHash(url.hash) : null;
+      if (!row) return;
+      e.preventDefault();
+      setOpen(row);
+    };
+    window.addEventListener('click', press, true);
+    return () => window.removeEventListener('click', press, true);
   }, []);
   const close = () => {
     setOpen(null);

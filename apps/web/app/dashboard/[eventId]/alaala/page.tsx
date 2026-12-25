@@ -5,6 +5,8 @@ import { ADD_ONS, addOnHref } from '@/lib/add-ons-catalog';
 import { getKwentoDensity, type KwentoDensityRow } from '@/lib/kwento-density';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
+import { partIsClosed } from '@/lib/part-closed.server';
+import { PartClosed } from '../_components/part-closed';
 import { getCurrentUser } from '@/lib/auth';
 import { fetchEventViewer, isDelegateWithoutArea } from '@/lib/event-viewer.server';
 import { displayUrlForStoredAsset } from '@/lib/uploads';
@@ -120,6 +122,7 @@ export default async function AlaalaPage({ params }: Props) {
   // moderator RLS policies", which is true for a page that reads through the
   // caller's session and false for one that reads through the service role.
   const viewerUser = await getCurrentUser();
+  if (await partIsClosed(eventId, 'photos')) return <PartClosed part="photos" />;
   // ⚠ FAILS CLOSED WITH NO USER. `fetchEventViewer` on a missing id reads as a
   // stranger, and a stranger is not a delegate — so asking it that way would
   // have answered "yes, name them" for a caller with no session at all. The

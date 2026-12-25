@@ -5,7 +5,7 @@
 -- and an admin's own arms stay exactly as they are, and `service_role` is untouched. No page changes.
 --
 -- Left as they are on purpose: `events` (its own change), `coordinator_broadcasts` (announcements are for everyone on the
--- event), and `event_today_put_offs` / `first_run_steps` (a person's own rows).
+-- event), `event_inspiration_assets` (the Mood Board's photos, which every member sees), and `event_today_put_offs` / `first_run_steps` (a person's own rows).
 --
 -- Idempotent: a second run finds nothing to move.
 
@@ -56,10 +56,8 @@ BEGIN
 
   PERFORM set_config('search_path', path, true);
 
-  -- Two policies that asked `event_members` directly.
+  -- One policy that asked `event_members` directly.
   ALTER POLICY event_action_log_event_members_read ON public.event_action_log
-    USING (event_id IN (SELECT public.current_event_team_ids()));
-  ALTER POLICY event_inspiration_assets_host_select ON public.event_inspiration_assets
     USING (event_id IN (SELECT public.current_event_team_ids()));
 
   SELECT count(*) INTO n FROM pg_catalog.pg_policies

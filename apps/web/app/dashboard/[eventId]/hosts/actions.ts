@@ -6,7 +6,7 @@ import { redirect } from 'next/navigation';
 import { isRedirectError } from 'next/dist/client/components/redirect-error';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { readSupplierSeats } from '@/lib/supplier-seat.server';
+import { readSupplierSeatKind } from '@/lib/supplier-seat.server';
 import {
   DELEGATE_AREAS,
   areaChoices,
@@ -320,8 +320,8 @@ export async function setDelegateArea(
   if (coordinatorCap) return { ok: false, error: coordinatorCap };
   // The Hub and the Mood Board have an Off on a helper's or a supplier's seat; a coordinator has the one switch.
   if (!(areaChoices(a) ?? []).includes(picked) && seat.role_subtype === SUPPLIER_SEAT_ROLE) {
-    const held = seat.user_id ? (await readSupplierSeats(createAdminClient(), eventId))?.get(seat.user_id) : null;
-    if (held?.kind !== 'supplier') return { ok: false, error: 'A coordinator has one switch for every part. This part cannot be changed alone.' };
+    const kind = seat.user_id ? await readSupplierSeatKind(eventId, seat.user_id) : null;
+    if (kind !== 'supplier') return { ok: false, error: 'A coordinator has one switch for every part. This part cannot be changed alone.' };
   }
 
   /* 👥 TWO HOSTS NEVER OVERWRITE EACH OTHER (owner 2026-10-18, round 2): the one area is changed on the helper's

@@ -357,7 +357,8 @@ test('6 · a booked coordinator is given exactly the granted parts, on Edit', as
 });
 
 test('6 · a part declined, or left unanswered, stays closed to a booked coordinator beside the one granted', async () => {
-  for (const verdicts of [{ schedule: 'granted', guest_list: 'declined' }, { schedule: 'granted' }]) {
+  const answers: Record<string, string>[] = [{ schedule: 'granted', guest_list: 'declined' }, { schedule: 'granted' }];
+  for (const verdicts of answers) {
     await noSeat(W.coordinator2);
     const a = await ask(W.coordinator2, W.coordShop2, ['schedule', 'guest_list']);
     assert.equal(a.error, null, a.error ?? '');

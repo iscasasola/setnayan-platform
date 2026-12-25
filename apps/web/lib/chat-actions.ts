@@ -357,7 +357,7 @@ export async function notifyOtherParty(args: {
     if (told.hostsInApp.length > 0) {
       const writer = await admin.from('users').select('first_name, display_name').eq('user_id', args.senderUserId).maybeSingle();
       const w = writer.data as { first_name?: string | null; display_name?: string | null } | null;
-      const first = w?.first_name?.trim() || w?.display_name?.trim().split(/\s+/)[0] || 'A co-host';
+      const first = w?.first_name?.trim() || w?.display_name?.trim().split(/\s+/)[0] || (hostSide.coordinators.includes(args.senderUserId) ? 'The coordinator' : 'A co-host');
       for (const userId of told.hostsInApp) {
         await emitNotification({
           userId,

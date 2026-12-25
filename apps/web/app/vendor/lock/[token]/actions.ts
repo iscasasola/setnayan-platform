@@ -29,7 +29,7 @@ function backToLock(token: string, status: string): never {
  * booking (owner 2026-07: "pick a contract for this process"). Runs once, right
  * after a successful ('ok') claim — the single-use token guarantees no repeat.
  * Uses the admin client because the CLAIMER is the couple, who has no RLS write
- * path into vendor_contracts. Self-swallowing: a contract-copy hiccup must never
+ * path into vendor_contracts, and reads the shop's OWN contract only. Self-swallowing: a contract-copy hiccup must never
  * undo the (already-committed) lock. Reuses the same R2 file (no re-upload).
  */
 async function materializeLockedContract(
@@ -46,15 +46,16 @@ async function materializeLockedContract(
       .maybeSingle();
     const sourceContractId = (tok as { source_contract_id?: string } | null)?.source_contract_id;
     if (!tok || !sourceContractId) return;
+    const t = tok as { vendor_profile_id: string; created_by_user_id: string };
 
     const { data: src } = await admin
       .from('vendor_contracts')
       .select('title, description, file_url, file_name, file_size_bytes, mime_type')
       .eq('contract_id', sourceContractId)
+      .eq('vendor_profile_id', t.vendor_profile_id)
       .maybeSingle();
     if (!src) return;
 
-    const t = tok as { vendor_profile_id: string; created_by_user_id: string };
     await admin.from('vendor_contracts').insert({
       vendor_profile_id: t.vendor_profile_id,
       event_id: eventId,

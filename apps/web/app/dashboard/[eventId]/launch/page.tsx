@@ -1,3 +1,5 @@
+import { PartClosed } from '@/app/dashboard/[eventId]/_components/part-closed';
+import { partIsClosed } from '@/lib/part-closed.server';
 import { eventRowOnce } from '@/lib/event-row-once';
 import { PLAN_NAME } from '@/lib/plan-buy-doors';
 import { papicCardHref } from '@/lib/papic-home-href';
@@ -309,6 +311,7 @@ const one = (v: string | string[] | undefined): string | undefined =>
  */
 export default async function LaunchHubPage({ params, searchParams }: Props) {
   const { eventId } = await params;
+  if (await partIsClosed(eventId, 'invitations')) return <PartClosed part="invitations" />;
   const search = searchParams ? await searchParams : {};
   /* 🗂 R1 (owner 2026-10-28, "all mapping will be kept"): the Studio RSVP tile's item left for Guests ⚙ — its old address
      (`?tool=details&item=rsvp`) lands on the sheet's row, before anything is read (`MAKER_ITEMS_MOVED_TO_GUESTS`). */

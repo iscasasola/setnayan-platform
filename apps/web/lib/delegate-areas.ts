@@ -56,6 +56,8 @@ export type ModeratorPermissions = {
   invite_hosts: boolean;
   remove_hosts: boolean;
   areas?: Partial<Record<DelegateArea, AreaLevel>>;
+  /** The parts a host pressed Off, written by the switch alone ({@link withArea}). An empty level says only "not open". */
+  hosts_off?: DelegateArea[];
 };
 
 export const DELEGATE_AREAS: readonly DelegateArea[] = [
@@ -162,6 +164,29 @@ export function areaChoices(area: DelegateArea): readonly AreaChoice[] | null {
   }
 }
 
+/** Who holds the seat, for what a host may set on it. */
+export type SeatHolder = 'coordinator' | 'helper' | 'supplier';
+
+/**
+ * WHAT A HOST MAY SET ON THIS SEAT. {@link areaChoices}, and Off for the Hub and the Mood Board on a helper's or a
+ * supplier's seat: the rows behind the two ask `seat_closed_event_ids` (migration 20271403608614). A coordinator's one
+ * switch keeps both at View ({@link COORDINATOR_OFF_AREAS}).
+ */
+export function seatAreaChoices(area: DelegateArea, holder: SeatHolder): readonly AreaChoice[] | null {
+  if (holder === 'coordinator') return areaChoices(area);
+  if (area === 'invitations') return ['view', 'off'];
+  if (area === 'mood_board') return ['edit', 'view', 'off'];
+  return areaChoices(area);
+}
+
+/**
+ * A HOST PRESSED OFF on this part. An empty level is not enough: other writes save one too, for a part nobody answered.
+ * The database asks the same two things (`seat_closed_event_ids`, migration 20271403608614).
+ */
+export function areaIsSavedOff(perms: ModeratorPermissions | null | undefined, area: DelegateArea): boolean {
+  return Boolean(perms?.hosts_off?.includes(area)) && !perms!.areas?.[area];
+}
+
 /** What an area the host cannot set yet actually gives every delegate. */
 export const FIXED_AREA_LEVEL: Readonly<Partial<Record<DelegateArea, AreaChoice>>> = {
   invitations: 'view',
@@ -219,7 +244,7 @@ export const COORDINATOR_OFF_AREAS: Readonly<Record<DelegateArea, AreaLevel>> = 
 };
 
 /**
- * EVERY AREA THIS ROW HOLDS RIGHT NOW, WRITTEN OUT IN FULL.
+ * WHAT THIS ROW HOLDS RIGHT NOW — written out in full when it has no `areas` map; a map it has is kept as it stands.
  *
  * 🚨 THIS EXISTS BECAUSE A GRANT BUTTON BECAME A WITHDRAWAL ON 2026-08-25.
  * Four call sites edit one area of an existing grant by spreading
@@ -244,13 +269,15 @@ export const COORDINATOR_OFF_AREAS: Readonly<Record<DelegateArea, AreaLevel>> = 
 export function materializeAreas(
   perms: ModeratorPermissions,
 ): Partial<Record<DelegateArea, AreaLevel>> {
+  // A row that already has a map keeps it: a part nobody named stays unnamed, so "not set" is never saved as an Off.
+  if (perms.areas) return { ...perms.areas };
   const out: Partial<Record<DelegateArea, AreaLevel>> = {};
   for (const area of DELEGATE_AREAS) out[area] = resolveAreaLevel(perms, area);
   return out;
 }
 
 /**
- * Change ONE area of a grant without disturbing the others.
+ * Change ONE area of a grant without disturbing the others: the hosts' switch. Off is also named in `hosts_off`.
  *
  * The only safe way to edit an `areas` map, and the reason it is a function
  * rather than a spread at four call sites: the four had drifted into the same
@@ -261,7 +288,10 @@ export function withArea(
   area: DelegateArea,
   level: AreaLevel,
 ): ModeratorPermissions {
-  return { ...perms, areas: { ...materializeAreas(perms), [area]: level } };
+  const { hosts_off: before = [], ...rest } = perms;
+  const off = before.filter((a) => a !== area);
+  if (!level) off.push(area);
+  return { ...rest, areas: { ...materializeAreas(perms), [area]: level }, ...(off.length ? { hosts_off: off } : {}) };
 }
 
 /** The role a supplier's seat is written with (the access answer, the claim approval, the couple's planner invite). */

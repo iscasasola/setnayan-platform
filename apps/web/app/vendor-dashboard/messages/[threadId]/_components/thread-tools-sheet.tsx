@@ -1164,6 +1164,7 @@ export function CoupleThreadToolsSheet({
   threadId,
   canLogPayment = true,
   booked = false,
+  moneyHidden = false,
 }: {
   dealReveal?: readonly string[] | null;
   eventId: string;
@@ -1171,13 +1172,15 @@ export function CoupleThreadToolsSheet({
   canLogPayment?: boolean;
   /** 🔒 CHAT-19: booked at the accepted quote — "Counter with a price" is drawn shut with its reason (`hostPlusRows`). */
   booked?: boolean;
+  /** 🔒 This reader's amounts are withheld — the price rows are drawn shut with their reason. */
+  moneyHidden?: boolean;
 }) {
   // The entry decides whether a meeting can be proposed here (an open chat, negotiation on) — the shipped couple
   // rows say so: no deal row ⇒ the Meeting card is SHUT with its reason, never hidden and never a dead Send.
   const meetingOpen = coupleThreadTools(dealReveal).some((t) => t.key === 'deal-or-meeting');
   const { pollOpen } = usePlus(threadId ?? '');
   // ＋ FINAL: Log a payment waits for booking like the supplier's booking tools (`AFTER_BOOKING`).
-  const rows = plusSheetRows(hostPlusRows({ canLogPayment, pollOpen, booked }), 'couple', eventId, booked).map((r) =>
+  const rows = plusSheetRows(hostPlusRows({ canLogPayment, pollOpen, booked, moneyHidden }), 'couple', eventId, booked).map((r) =>
     r.key === 'meeting' && !meetingOpen ? { ...r, shut: { reason: 'Not open on this chat yet' } } : r,
   );
   return <ToolsSheetButton rows={rows} sheetMark="couple" threadId={threadId} cake="couple" />;

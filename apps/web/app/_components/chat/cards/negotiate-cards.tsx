@@ -68,7 +68,7 @@ function openingPrice(wasCentavos: number): string {
 }
 
 /** The live quote AND this chat's asks — the counter editor reads both (their ask · your quote · the gap). */
-type Deal = { quote: NegotiationQuote | null; asks: ChangeAskRow[] };
+type Deal = { quote: NegotiationQuote | null; asks: ChangeAskRow[]; moneyHidden: boolean };
 
 function useNegotiation(threadId: string, seed?: Deal) {
   const [read, setRead] = useState<Read<Deal>>(seed !== undefined ? { at: 'ok', data: seed } : { at: 'loading' });
@@ -76,7 +76,7 @@ function useNegotiation(threadId: string, seed?: Deal) {
     setRead({ at: 'loading' });
     // A refused read of the asks is a refused read: the editor never draws "nobody is asking" over an unread list.
     void Promise.all([loadNegotiation(threadId), loadChangeAsks(threadId)]).then(([q, a]) =>
-      setRead(q.ok && a.ok ? { at: 'ok', data: { quote: q.quote, asks: a.asks } } : { at: 'failed' }),
+      setRead(q.ok && a.ok ? { at: 'ok', data: { quote: q.quote, asks: a.asks, moneyHidden: q.moneyHidden } } : { at: 'failed' }),
     );
   }, [threadId]);
   useEffect(() => {
@@ -119,11 +119,11 @@ export function NegotiateDraft({
   onClose?: () => void;
   onSent?: () => void;
   /** Lab only: open on these facts, no read. */
-  seed?: { quote: NegotiationQuote | null; asks?: ChangeAskRow[]; today?: string; scope?: string | null; amount?: string };
+  seed?: { quote: NegotiationQuote | null; asks?: ChangeAskRow[]; moneyHidden?: boolean; today?: string; scope?: string | null; amount?: string };
   /** `bare` = hosted inside the text box (the composer owns the title and the ✕); `card` = the (+) card in the stream. */
   frame?: EditorFrame;
 }) {
-  const seeded = useMemo(() => (seed ? { quote: seed.quote, asks: seed.asks ?? [] } : undefined), [seed]);
+  const seeded = useMemo(() => (seed ? { quote: seed.quote, asks: seed.asks ?? [], moneyHidden: seed.moneyHidden === true } : undefined), [seed]);
   const { read, load } = useNegotiation(threadId, seeded);
   const quote = read.at === 'ok' ? read.data.quote : null;
   const body =
@@ -131,6 +131,9 @@ export function NegotiateDraft({
       <Loading />
     ) : read.at === 'failed' ? (
       <CouldNotLoad what="the quote" onRetry={load} />
+    ) : read.data.moneyHidden ? (
+      // 🔒 Withheld is not "none": a coordinator without Budget & payments is told whose it is, and is offered no price.
+      <p className="text-sn-lg text-ink/70" data-negotiate-hosts-only="">The price here is the hosts&rsquo; to see and change ({HOSTS_ONLY}).</p>
     ) : !quote ? (
       <EmptyLine line="No quote in this chat yet — there is nothing to negotiate." />
     ) : kind === 'ask' ? (
@@ -1040,9 +1043,10 @@ function Status({
   if (ask.status === 'countered') return line('Countered');
   if (ask.status !== 'open') return null;
   if (expired) return line(expiredWords ?? 'Expired · ask again');
-  if (stale) return line('The quote changed since — counter again on the new one');
   // 💰 Money withheld from this reader: they cannot weigh the price, so they do not answer it — the hosts do.
+  // Said before `stale`: the live quote is withheld from them too, so "the quote changed" would be a guess.
   if (ask.moneyHidden) return line('The hosts answer this one');
+  if (stale) return line('The quote changed since — counter again on the new one');
   if (mine) return line(`Waiting for ${viewer === 'vendor' ? 'the hosts' : 'the supplier'}`);
   if (textOnly) return line(blocked ? `Your turn · ${blocked}` : 'Your turn · Decline, Counter or Accept on the card');
   return (

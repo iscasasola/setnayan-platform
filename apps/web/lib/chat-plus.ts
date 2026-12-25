@@ -261,6 +261,8 @@ export const DROP_AN_OFFER_LABEL = 'Drop an offer';
 const CAMERA_ROW: PlusRow = { key: 'camera', label: 'Camera', line: 'Take a photo or a video now', card: null, door: null, attach: 'camera' };
 
 export const BOOKED_CHANGE_QUOTE_REASON = 'Booked at this quote · propose a change order on their Schedule';
+/** 🔒 A coordinator without Budget & payments: the price is the hosts' to see, so it is theirs to answer. */
+export const HOSTS_PRICE_REASON = 'The hosts see and change the price';
 export const BOOKED_COUNTER_REASON = 'Booked at this quote · ask for a change order in Details';
 
 /**
@@ -380,7 +382,10 @@ export function hostPlusRows(opts: {
    * hidden); a change after booking is a change order (Details' Change orders on the picked supplier).
    */
   booked?: boolean;
+  /** 🔒 The reader's amounts are withheld (`chat_money_hidden`): the two price rows are drawn SHUT with their reason. */
+  moneyHidden?: boolean;
 }): PlusRow[] {
+  const hostsPrice = opts.moneyHidden ? { shutNow: { reason: HOSTS_PRICE_REASON } } : null;
   // ✅ ＋ FINAL (owner 21 Nov): the host's ＋ is two jobs, ASK the shop for something and SHARE something of yours —
   // not the supplier's money-first set. Counter is the first ask and sits where the supplier's Change quote sits.
   // Controller call (DECISION_LOG, 21 Nov): Every version is NOT on the host ＋ — hosts reach it from the quote card.
@@ -393,9 +398,9 @@ export function hostPlusRows(opts: {
       line: 'Answer their quote with your own number',
       card: 'counter',
       door: null,
-      ...(opts.booked ? { shutNow: { reason: BOOKED_COUNTER_REASON } } : {}),
+      ...(hostsPrice ?? (opts.booked ? { shutNow: { reason: BOOKED_COUNTER_REASON } } : {})),
     },
-    { key: 'plan', label: 'Payment plan', line: 'Split the total into dated parts', card: 'plan', door: null },
+    { key: 'plan', label: 'Payment plan', line: 'Split the total into dated parts', card: 'plan', door: null, ...hostsPrice },
     { key: 'meeting', label: 'Dates & times', line: 'A meeting, a call, a time on the day', card: 'meeting', door: 'deal-or-meeting' },
     { key: 'decision', label: 'Decision', line: 'One question, one clear answer', card: 'decision', door: null },
     pollRow(opts.pollOpen),

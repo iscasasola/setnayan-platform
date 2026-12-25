@@ -52,7 +52,7 @@ test('CHAT-19 · a booked chat shows "Counter with a price" SHUT with its reason
 test('CHAT-19 · the sheets pass the booked fact the other booked rows read', () => {
   const sheet = read('vendor-dashboard/messages/[threadId]/_components/thread-tools-sheet.tsx');
   assert.match(sheet, /supplierPlusRows\(\{[^}]*booked: state\.hasAgreement/);
-  assert.match(sheet, /hostPlusRows\(\{[^}]*booked \}\)/);
+  assert.match(sheet, /hostPlusRows\(\{[^}]*booked, moneyHidden \}\)/);
   const couple = read('dashboard/[eventId]/messages/[threadId]/page.tsx');
   assert.match(couple, /<CoupleThreadToolsSheet[^>]*booked=\{THREAD_STAGE_HAS_AGREEMENT\[threadStage\]\}/);
 });

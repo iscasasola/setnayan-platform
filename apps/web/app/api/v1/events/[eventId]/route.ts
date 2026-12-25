@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { eventForMember } from '@/lib/api-event-access';
 import {
   apiErrorResponse,
   authenticateApiRequest,
@@ -48,10 +49,12 @@ export async function GET(req: Request, { params }: Params) {
        archived,
        venue_name,
        venue_address,
+       venue_latitude,
+       venue_longitude,
        geolocation_enabled,
        created_at,
        updated_at,
-       event_members!inner ( user_id, member_type )`,
+       event_members!inner ( user_id, member_type, guest_id )`,
     )
     .eq(idColumn, eventId)
     .eq('event_members.user_id', auth.userId)
@@ -75,11 +78,19 @@ export async function GET(req: Request, { params }: Params) {
       ? (callerMember as { member_type: string }).member_type
       : null;
 
+  const seen = await eventForMember(
+    admin,
+    data,
+    (callerMember as { member_type: string; guest_id: string | null } | undefined) ?? null,
+  );
+  // The pin is read only to know the venue's day; it was never part of the answer.
   const {
     event_members: _membersField,
+    venue_latitude: _lat,
+    venue_longitude: _lng,
     ...event
-  } = data as { event_members?: unknown; [k: string]: unknown };
-  void _membersField;
+  } = seen as { event_members?: unknown; venue_latitude?: unknown; venue_longitude?: unknown; [k: string]: unknown };
+  void [_membersField, _lat, _lng];
 
   return NextResponse.json(
     {

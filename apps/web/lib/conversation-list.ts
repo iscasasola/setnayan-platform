@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { isHostsSideLine } from '@/lib/chat-bubble-owner';
 import { shopInitials } from '@/lib/shop-initials';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import {
@@ -286,7 +287,8 @@ export function shortenGeneratedBody(body: string): string {
  * message that failed to load.
  */
 export function previewFor(
-  last: { sender_role: string; body: string | null } | null | undefined,
+  /** `by` = the first name of ANOTHER person on the reader's own side (`readHostsSideWriters`): the line is theirs, not "You". */
+  last: { sender_role: string; body: string | null; by?: string | null } | null | undefined,
   /**
    * Who is READING the column. The prototype prefixes the reader's own last
    * word with "You:" on both sides, so this cannot be hard-coded to 'vendor' —
@@ -295,11 +297,12 @@ export function previewFor(
   selfRole: 'vendor' | 'couple' = 'vendor',
 ): string {
   if (!last) return 'No messages yet';
-  const mine = last.sender_role === selfRole;
+  const mine = selfRole === 'couple' ? isHostsSideLine(last) : last.sender_role === selfRole;
+  const who = !mine ? null : (last.by ?? 'You');
   const body = (last.body ?? '').replace(/\s+/g, ' ').trim();
-  if (!body) return mine ? 'You sent an attachment' : 'Sent an attachment';
+  if (!body) return who ? `${who} sent an attachment` : 'Sent an attachment';
   const short = shortenGeneratedBody(body);
-  return mine ? `You: ${short}` : short;
+  return who ? `${who}: ${short}` : short;
 }
 
 /**
@@ -619,7 +622,7 @@ type CoupleBuildArgs = {
   displayNames: Map<string, string>;
   /** thread_id → the service they asked about, one grey tag. */
   labels: Map<string, string[]>;
-  lastMessages: Map<string, { sender_role: string; body: string | null }>;
+  lastMessages: Map<string, { sender_role: string; body: string | null; by?: string | null }>;
   unreadThreadIds: Set<string>;
   formatTime: (iso: string) => string;
 };

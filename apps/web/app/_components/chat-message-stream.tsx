@@ -2940,7 +2940,7 @@ export function ChatMessageStream({
           const staffName =
             !mine && run.first && m.sender_user_id
               ? viewerRole === 'couple'
-                ? senderNames[m.sender_user_id] ?? (coHost ? 'A co-host' : null)
+                ? senderNames[m.sender_user_id] ?? (coHost ? (m.sender_role === 'coordinator' ? 'The coordinator' : 'A co-host') : null)
                 : host
                   ? hostFirstName(host)
                   : null

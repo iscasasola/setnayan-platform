@@ -35,6 +35,7 @@ import { ThreadListAvatar } from '@/app/_components/chat/thread-list-card';
 import { ThreadArchiveToggle } from '@/app/_components/chat/thread-archive-toggle';
 import { nameForThread, readCoupleThreadSupplierNames } from '@/lib/chat-supplier-names';
 import { displayLogoUrl } from '@/lib/uploads';
+import { readHostsSideWriters } from '@/lib/chat-thread-receipts.server';
 import { buildCoupleConversationRows, type ConversationRow } from '@/lib/conversation-list';
 import { interestLabeller } from '@/lib/thread-interest-labels.server';
 import { coupleUnreadCount, isActiveInboxThread, readCoupleUnread } from '@/lib/couple-inbox';
@@ -153,7 +154,7 @@ export default async function CoupleMessagesPage({ params, searchParams }: Props
     threadIds.length > 0
       ? supabase
           .from('chat_messages')
-          .select('thread_id, sender_role, body, created_at')
+          .select('thread_id, sender_role, sender_user_id, body, created_at')
           .in('thread_id', threadIds)
           .order('created_at', { ascending: false })
           .limit(600)
@@ -180,10 +181,13 @@ export default async function CoupleMessagesPage({ params, searchParams }: Props
   if (lastRes.error) {
     logQueryError('CoupleMessagesPage.lastMessages', lastRes.error, { event_id: eventId }, 'graceful_degrade');
   }
-  const lastMessages = new Map<string, { sender_role: string; body: string | null }>();
-  for (const m of (lastRes.data ?? []) as Array<{ thread_id: string; sender_role: string; body: string | null }>) {
-    if (!lastMessages.has(m.thread_id)) lastMessages.set(m.thread_id, { sender_role: m.sender_role, body: m.body });
+  const lastMessages = new Map<string, { sender_role: string; sender_user_id: string | null; body: string | null; by?: string | null }>();
+  for (const m of (lastRes.data ?? []) as Array<{ thread_id: string; sender_role: string; sender_user_id: string | null; body: string | null }>) {
+    if (!lastMessages.has(m.thread_id)) lastMessages.set(m.thread_id, { sender_role: m.sender_role, sender_user_id: m.sender_user_id, body: m.body });
   }
+  // 🗣 Another host's or the coordinator's last word carries their name — "You" is the reader's alone.
+  const writerOf = await readHostsSideWriters(createAdminClient(), [...lastMessages.values()], user.id);
+  for (const last of lastMessages.values()) last.by = writerOf(last);
 
   if (interestRes.error) {
     logQueryError('CoupleMessagesPage.interests', interestRes.error, { event_id: eventId }, 'graceful_degrade');

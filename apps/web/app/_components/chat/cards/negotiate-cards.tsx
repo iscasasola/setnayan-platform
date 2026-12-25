@@ -353,6 +353,7 @@ function CounterBody({
     floorCentavos: quote.floorCentavos,
     planRows: quote.planRows,
     paidSeqs: new Set(quote.paidSeqs),
+    heldCentavos: quote.heldCentavos,
   });
   const send = async () => {
     setBusy(true);
@@ -754,6 +755,7 @@ export function NegotiationCard({
           floorCentavos: quote.floorCentavos,
           planRows: quote.planRows,
           paidSeqs: paid,
+          heldCentavos: quote.heldCentavos,
         })
       : null;
   const answer = async (a: 'accepted' | 'declined') => {

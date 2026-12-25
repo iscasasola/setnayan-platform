@@ -40,8 +40,10 @@ export type DatedRow = {
   amount: string;
   /** The instalment's `seq` — kept so payments logged against it stay attached. Null = new. */
   seq: number | null;
-  /** A payment is logged against it (and not refused) — the card keeps it as it is. */
+  /** The money logged (and not refused) covers it — the card keeps it as it is. */
   settled: boolean;
+  /** What a part-paid row already holds, in pesos: a price change never takes it under this. */
+  heldPhp?: number;
   rule: Omit<EditablePlanRow, 'label'> | null;
 };
 
@@ -81,7 +83,7 @@ export function amountWords(n: number | null): string {
 /** The card's rows from the stored ones (`planInstancesToRows`), their seqs, and which are settled. */
 export function rowsFromRules(
   rows: ReadonlyArray<EditablePlanRow>,
-  opts: { dates: PlanDates; totalPhp: number | null; seqs?: ReadonlyArray<number | null>; settledSeqs?: ReadonlyArray<number> },
+  opts: { dates: PlanDates; totalPhp: number | null; seqs?: ReadonlyArray<number | null>; settledSeqs?: ReadonlyArray<number>; heldPhp?: Readonly<Record<number, number>> },
 ): DatedRow[] {
   const settled = new Set(opts.settledSeqs ?? []);
   return rows.map((r, i) => {
@@ -93,6 +95,7 @@ export function rowsFromRules(
       amount: amountWords(ruleAmountPhp(r.kind, r.value, opts.totalPhp)),
       seq,
       settled: seq != null && settled.has(seq),
+      heldPhp: seq == null ? 0 : (opts.heldPhp?.[seq] ?? 0),
       rule: { kind: r.kind, value: r.value, anchor: r.anchor, days: r.days },
     };
   });

@@ -59,11 +59,11 @@ import { getSwitcherData } from '@/app/_components/account-switcher/get-switcher
 import type { SwitcherData } from '@/app/_components/account-switcher/get-switcher-data';
 import { PromoFreeWindowBanner } from '@/app/_components/promo-free-window-banner';
 import { CohostWelcome, cohostWelcomeNotice } from './_components/cohost-welcome';
-import { OpenedPartsLine, ViewOnlyLine } from './_components/view-only-line';
+import { OpenedPartsLine, SwitchedOffLine, ViewOnlyLine } from './_components/view-only-line';
 import { openedParts, type SupplierSeatKind } from '@/lib/supplier-seat';
 import { readSupplierSeats } from '@/lib/supplier-seat.server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { DELEGATE_AREAS, resolveAreaLevel, type DelegateArea, type ModeratorPermissions } from '@/lib/delegate-areas';
+import { DELEGATE_AREAS, coordinatorSwitchedOff, resolveAreaLevel, type DelegateArea, type ModeratorPermissions } from '@/lib/delegate-areas';
 import { resolveRailAccount } from '@/app/_components/frontdoor/rail-data';
 import { resolveCommandItems } from '@/app/_components/frontdoor/command-data';
 import { AppPreload } from '@/app/_components/app-preload';
@@ -262,6 +262,8 @@ export default async function EventLayout({ children, panel, params }: Props) {
   // a delegate below, no extra trip. Only decides whether to draw the "Coordinating … · Back to your shop" line; the
   // admission itself is the shipped check above and below, untouched.
   let coordinatorSeat = false;
+  // 🔀 …and whether the hosts switched it Off: one line says so, or every closed part would read as an empty one.
+  let switchedOff = false;
   // 🧩 …and whether that seat is a SUPPLIER's, open to some parts only (`supplier_seats`): the one line says which.
   let supplierSeatP: Promise<{ kind: SupplierSeatKind; parts: DelegateArea[] } | null> = Promise.resolve(null);
   // 🎫 …and whether that seat may open the shipped Check-in desk (owner 2026-10-28: "coordinators can also scan qr
@@ -342,6 +344,7 @@ export default async function EventLayout({ children, panel, params }: Props) {
     coordinatorSeat = seat.role_subtype === COORDINATOR_SEAT_ROLE;
     teamRole = teamRoleWord({ kind: 'seat', coordinator: coordinatorSeat, fullCohost: seatIsFullCohost(seat.role_subtype ?? '') });
     if (coordinatorSeat) {
+      switchedOff = coordinatorSwitchedOff(seat.permissions_json ?? null);
       supplierSeatP = readSupplierSeats(createAdminClient(), eventId)
         .then((seats) => {
           const kind = seats.get(user.id)?.kind;
@@ -913,6 +916,7 @@ export default async function EventLayout({ children, panel, params }: Props) {
                   (owner 2026-09-28). Renders nothing for everyone else. */}
               <CohostWelcome eventId={eventId} userId={user.id} />
               {limitedHelper ? <ViewOnlyLine editable={limitedHelper.editable} /> : null}
+              {switchedOff && !supplierSeat ? <SwitchedOffLine /> : null}
               {supplierSeat ? <OpenedPartsLine parts={supplierSeat.parts} kind={supplierSeat.kind} /> : null}
               {/* 💾 Whose last-seen data the five main pages keep and show
                   (owner 2026-10-02, DECISION_LOG "LAST-SEEN DATA SHOWS
@@ -922,7 +926,7 @@ export default async function EventLayout({ children, panel, params }: Props) {
                 {/* 👀 WHO'S HERE — the event's ONE presence channel, joined here so it lives while the person moves
                     between this event's pages (owner 2026-10-29). Home's card reads it; nothing else joins one. */}
                 <EventTeamPresence
-                  enabled={teamPresenceEnabled() && !supplierSeat}
+                  enabled={teamPresenceEnabled() && !supplierSeat && !switchedOff}
                   eventId={eventId}
                   me={{ id: user.id, name: firstName(switcherData.displayName), role: teamRole, photo: switcherData.photoUrl ?? null }}
                 >

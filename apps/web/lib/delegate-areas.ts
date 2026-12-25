@@ -348,3 +348,14 @@ export function resolveAreaLevel(
   return perms.edit_all ? 'edit' : 'view';
 }
 
+/**
+ * 🔀 THE HOSTS' ONE SWITCH IS OFF (owner 7 Oct 2026: "Off only provides them the initial information they received") —
+ * a coordinator's seat with an `areas` map that opens nothing past a look at the Hub and the Mood Board. A seat with no
+ * map, or with any other part open, is not Off. The mirror of `public.switched_off_event_ids` (20271403615161), which
+ * decides; this only says it on the screens.
+ */
+export function coordinatorSwitchedOff(permissions: ModeratorPermissions | null): boolean {
+  const areas = permissions?.areas;
+  if (!areas) return false;
+  return Object.entries(areas).every(([area, level]) => !level || (level !== 'edit' && (area === 'invitations' || area === 'mood_board')));
+}

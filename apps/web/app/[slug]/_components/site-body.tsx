@@ -2308,6 +2308,7 @@ export async function SiteBody({
             solemn: clientWords.solemn,
             window: repliesWindow,
             organizer: clientWords.theOrganizer,
+            listClosed: plan.guestListClosed,
           })
         : null;
     const strangerCoverRsvp = footDoor
@@ -3107,6 +3108,7 @@ export async function SiteBody({
             /* ✉️ Coming, with the couple's switched-on questions still unanswered: "N more answers" — here, on Me, and
                on the cover's button (owner 2026-10-20). N is the key gate's own missing set (`moreAnswersOf`, page.tsx). */
             moreAnswers: g.moreAnswers,
+            listClosed: plan.guestListClosed,
           })
         : null;
     /* ✉ ME'S ONE REPLY (owner 2026-10-24) — for EVERY guest on the Invitation: it replaces

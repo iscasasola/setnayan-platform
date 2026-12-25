@@ -334,7 +334,7 @@ test('🔴 the notification no longer keys on the ANSWER', () => {
   );
   assert.match(
     src,
-    /if \(answerChanged \|\| changed\.length > 0\) \{/,
+    /if \(answerChanged \|\| changed\.length > 0 \|\| standInNamed\) \{/,
     'the change-driven gate is gone',
   );
 });

@@ -40,6 +40,7 @@ import type { SmallPlane } from '@/lib/papic-upscale';
 import { GuestFocusSquare, GuestGridLines, GuestZoomPills } from './guest-camera-tools';
 import { TagScannerOverlay } from './tag-scanner-overlay';
 import { MyShotsSheet, ThumbUploadMarks, UploadLine, useThumbUploadState, type MyShot } from './my-shots-sheet';
+import { useShotsLeftFromBefore } from './waiting-shots';
 import { saveShareChoice } from './share-ask';
 import { SWITCH_BUTTON, SwitchTrack } from '@/app/_components/switch-track';
 import { ShutterIris, type ShutterIrisHandle } from './shutter-iris';
@@ -771,6 +772,8 @@ export function PapicGuestCapture({
   const [shotsOpen, setShotsOpen] = useState(false);
   // This visit's shots, newest first — small copies, kept for the sheet.
   const [sessionShots, setSessionShots] = useState<MyShot[]>([]);
+  // Shots a reload found still on the phone.
+  const shotsLeft = useShotsLeftFromBefore(lane, eventId, shotOwner);
   const snippetDownAtRef = useRef(0);
   const stopOnUpRef = useRef(false);
   const viewfinderRef = useRef<HTMLDivElement>(null);
@@ -2270,8 +2273,12 @@ export function PapicGuestCapture({
 
   /* 🖼 My shots: this visit's (a shot still on the phone marked "waiting"), then
      the earlier ones already in this event's Memories (the sheet marks waiting). */
+  const earlierIds = new Set((myShots ?? []).map((sh) => sh.id));
+  const drawnIds = new Set(sessionShots.map((sh) => sh.id));
   const myShotsList: MyShot[] = [
     ...sessionShots,
+    // …and the ones still sending when this page was opened, unless the event already listed them.
+    ...shotsLeft.filter((sh) => !drawnIds.has(sh.id) && !(sh.captureId && earlierIds.has(sh.captureId))),
     ...(myShots ?? []).map((sh) => ({ id: sh.id, url: sh.url, media: 'photo' as const })),
   ];
 

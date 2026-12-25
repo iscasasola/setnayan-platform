@@ -19,7 +19,7 @@ import { ActionButton, actionButtonClass } from '@/components/action-button';
 import { Badge } from '@/app/_components/badge';
 import { guestRoleLabel, RSVP_LIST_WORDS, type GuestRole, type GuestSide } from '@/lib/guests';
 import { useRoleNames } from '../../_components/role-names-context';
-import { arrivalsAmongComing, parseGuestQrPayload, guestInitials } from '@/lib/checkin';
+import { arrivalsAmongComing, parseGuestQrPayload, guestInitials, alreadyArrivedAt, CODE_LEFT_VIEW_MS } from '@/lib/checkin';
 import { guestTokenFromTag, nfcReadFailureCopy } from '@/lib/nfc-tag';
 import { useNfcEnabled } from '@/app/_components/use-nfc-enabled';
 import { useNfcTagReader } from '@/app/_components/use-nfc-tag-reader';
@@ -118,6 +118,11 @@ export function CheckinDesk({
   /** The selected guest was found on THIS PHONE'S saved list — the live check could not run. */
   const [savedListPick, setSavedListPick] = useState(false);
   const sending = useRef(false);
+  /** 🎟 The scanned guest was already in: the earlier time (`alreadyArrivedAt`). */
+  const [already, setAlready] = useState<string | null>(null);
+  // Read inside a scan without re-making the scanner on every arrival.
+  const checkinsRef = useRef(checkins);
+  checkinsRef.current = checkins;
 
   // ---- scanner ------------------------------------------------------------
   const [scanning, setScanning] = useState(false);
@@ -128,6 +133,8 @@ export function CheckinDesk({
   const rafRef = useRef<number>(0);
   const lastDecodeRef = useRef(0);
   const lastHitRef = useRef<string | null>(null);
+  const lastSeenRef = useRef(0);
+  const verdictRef = useRef<HTMLDivElement | null>(null);
 
   const guestByToken = useMemo(() => {
     const m = new Map<string, DeskGuest>();
@@ -173,6 +180,7 @@ export function CheckinDesk({
         const known = guestByToken.get(token);
         setLive(null);
         if (!known) {
+          setSelectedId(null); // the guest before this one is not the one being refused
           setNotice(
             via === 'nfc_tap'
               ? 'That tag isn’t on this phone’s saved list — check again when the signal is back.'
@@ -185,6 +193,7 @@ export function CheckinDesk({
         setQuery('');
         setSelectedVia(via);
         setSavedListPick(true);
+        setAlready(alreadyArrivedAt(checkinsRef.current.get(known.guestId)));
         setSelectedId(known.guestId);
         return;
       }
@@ -198,6 +207,7 @@ export function CheckinDesk({
         return;
       }
       if (check.verdict !== 'valid') {
+        setSelectedId(null);
         setNotice(
           via === 'nfc_tap'
             ? 'That tag isn’t a guest on this event’s list.'
@@ -225,6 +235,7 @@ export function CheckinDesk({
       setNotice(null);
       setQuery('');
       setSelectedVia(via);
+      setAlready(alreadyArrivedAt(checkinsRef.current.get(check.guestId)));
       setSelectedId(check.guestId);
     },
     [eventId, guestByToken, guestById],
@@ -317,9 +328,18 @@ export function CheckinDesk({
           inversionAttempts: 'dontInvert',
         });
         if (code?.data) {
+          lastSeenRef.current = now;
           const token = parseGuestQrPayload(code.data);
           if (token) void onToken(token);
-          else setNotice('That QR isn’t a Setnayan guest code.');
+          else if (lastHitRef.current !== code.data) {
+            lastHitRef.current = code.data;
+            setSelectedId(null);
+            setLive(null);
+            setNotice('That QR isn’t a Setnayan guest code.');
+          }
+        } else if (now - lastSeenRef.current > CODE_LEFT_VIEW_MS) {
+          // Taken away and shown again is a new scan: a used ticket says so, and "check again" really checks again.
+          lastHitRef.current = null;
         }
       }
       rafRef.current = requestAnimationFrame(tick);
@@ -333,6 +353,12 @@ export function CheckinDesk({
   }, [scanning, onToken]);
 
   useEffect(() => stopScanner, [stopScanner]);
+
+  // 📱 On a phone the answer is drawn under the camera, below the fold: bring it into view with each scan's answer.
+  useEffect(() => {
+    if (!scanning || (!selectedId && !notice && !live)) return;
+    verdictRef.current?.querySelector(':scope > *')?.scrollIntoView({ block: 'nearest' });
+  }, [scanning, selectedId, notice, live]);
 
   // ---- search ------------------------------------------------------------
   const matches = useMemo(() => {
@@ -358,6 +384,8 @@ export function CheckinDesk({
             const result = await checkInGuest(eventId, guestId, method);
             setOnline(true);
             if (result.ok) {
+              // Another phone at the door got there first: their time stands, and this one says so.
+              if (result.already) setAlready(result.checkedInAt);
               setCheckins((prev) => new Map(prev).set(guestId, result.checkedInAt));
             } else {
               setNotice(result.error);
@@ -385,7 +413,7 @@ export function CheckinDesk({
         }
       } finally {
         setBusy(false);
-        lastHitRef.current = null;
+        // The ticket just acted on is still under the camera: it is read again once it has left the view.
       }
     },
     [eventId, viewer, guestById, queue],
@@ -394,6 +422,7 @@ export function CheckinDesk({
   const doUndo = useCallback(
     async (guestId: string) => {
       setBusy(true);
+      setAlready(null);
       setNotice(null);
       try {
         // An unsent scan is undone on this phone: it leaves the queue and is never sent.
@@ -436,7 +465,6 @@ export function CheckinDesk({
         }
       } finally {
         setBusy(false);
-        lastHitRef.current = null;
       }
     },
     [eventId, queued, queue],
@@ -683,6 +711,7 @@ export function CheckinDesk({
                       setSavedListPick(false);
                       setSelectedId(g.guestId);
                       setLive(null);
+                      setAlready(null);
                       setQuery('');
                       lastHitRef.current = null;
                     }}
@@ -710,7 +739,7 @@ export function CheckinDesk({
 
       </div>
 
-      <div className="space-y-4" data-desk-column="arrivals">
+      <div ref={verdictRef} className="space-y-4 [&>*]:scroll-mb-28" data-desk-column="arrivals">
       {notice ? (
         <p role="status" className="rounded-xl bg-warn-50 px-4 py-2.5 text-sm text-warn-800">
           {notice}
@@ -780,13 +809,17 @@ export function CheckinDesk({
           <div className="flex items-start gap-4">
             <GuestAvatar guest={selected} size="lg" />
             <div className="min-w-0 flex-1">
-              {live?.verdict === 'valid' && live.guestId === selected.guestId ? (
+              {already ? (
+                <p className="inline-flex items-center gap-1 text-sm font-semibold text-warn-800" data-door-verdict="already">
+                  <CircleDot aria-hidden className="h-4 w-4 shrink-0" /> {DOOR_WORDS.already(timeLabel(already))}
+                </p>
+              ) : live?.verdict === 'valid' && live.guestId === selected.guestId ? (
                 <p className="inline-flex items-center gap-1 text-sm font-semibold text-success-700" data-door-verdict="valid">
                   <CircleCheck className="h-4 w-4" /> {DOOR_WORDS.valid}
                 </p>
               ) : savedListPick ? (
                 <p className="inline-flex items-center gap-1 text-sm font-semibold text-warn-800" data-door-verdict="saved-list">
-                  <CircleDot className="h-4 w-4" /> On this phone’s saved list · checked live when the signal is back
+                  <CircleDot aria-hidden className="h-4 w-4 shrink-0" /> On this phone’s saved list · checked live when the signal is back
                 </p>
               ) : null}
               <h2 className="truncate text-lg font-semibold text-ink">{selected.name}</h2>

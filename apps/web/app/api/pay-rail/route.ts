@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { pickPayerRail } from '@/lib/gcash-allowance';
+import { mayActForEvent } from '@/lib/event-upload-access';
 import { getGcashGate } from '@/lib/gcash-allowance.server';
 
 /**
@@ -8,8 +9,7 @@ import { getGcashGate } from '@/lib/gcash-allowance.server';
  * `{ rail: 'gcash' | 'bdo' }` by `pickPayerRail`. A READ, deliberately not a server action (the action budget is
  * near its ceiling, and this writes nothing).
  *
- * 🔒 Signed-in only; with `event`, only a member of that event (the `events` read runs under the caller's RLS, so a
- * foreign event returns no row). Eventless (per-user subscription checkout) needs only the sign-in. The answer is ONE
+ * 🔒 Signed-in only; with `event`, only somebody who may act for that event (`mayActForEvent`). Eventless (per-user subscription checkout) needs only the sign-in. The answer is ONE
  * word: the GCash gate's numbers (the month's total, the allowance) never leave the server.
  *
  * Display only — `submitOrderAction` asks the same rule again with the amount it computes itself and refuses a GCash
@@ -30,8 +30,7 @@ export async function GET(req: NextRequest) {
     } = await supabase.auth.getUser();
     if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
     if (eventId) {
-      const { data, error } = await supabase.from('events').select('event_id').eq('event_id', eventId).maybeSingle();
-      if (error || !data) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
+      if (!(await mayActForEvent(supabase, user.id, eventId))) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
     }
     const rail = pickPayerRail(amount, await getGcashGate());
     return NextResponse.json({ rail }, { headers: { 'Cache-Control': 'no-store' } });

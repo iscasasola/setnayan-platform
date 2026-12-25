@@ -871,7 +871,16 @@ export async function submitRsvp(
   // never be reported to the host as a reply that moved.
   const answerChanged = !replyLocked && before?.rsvp_status !== status;
 
-  if (answerChanged || changed.length > 0) {
+  // 🧍 A stand-in named now, or a different one: with the No, or on a later visit.
+  const standInNamed =
+    !replyLocked &&
+    status === 'declined' &&
+    standInToWrite &&
+    standInToWrite !== (before as { proxy_named_by_guest?: string | null } | null)?.proxy_named_by_guest
+      ? standInToWrite
+      : null;
+
+  if (answerChanged || changed.length > 0 || standInNamed) {
     try {
       const { data: guest } = await admin
         .from('guests')
@@ -897,6 +906,11 @@ export async function submitRsvp(
       const parts: string[] = [];
       if (leftWithThem > 0) {
         parts.push(leftWithThem === 1 ? 'Their plus-one is marked not attending too.' : `Their ${leftWithThem} plus-ones are marked not attending too.`);
+      }
+      // 🧍 The reply card promises "the couple will give them your seat". The name sat only inside a closed row of
+      // that guest's card, so nothing told the couple there was anything to do.
+      if (standInNamed) {
+        parts.push(`They named ${standInNamed} to stand in for them. Add them on their guest card, under Role and group.`);
       }
       // ⚠ EVERY MEMBER OF `changed` MUST PRODUCE A SENTENCE, or the couple gets
       // a heading with nothing under it. Clearing a meal (beef → no preference)

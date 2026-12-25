@@ -2,7 +2,8 @@
  * 💾 The db suite opens a saved copy of one real replay (./replay-migrations.ts, BUILD ONCE). Every other db test is
  * only worth what that copy is worth, so this file builds the database for real and compares the two.
  *
- * Row CONTENTS are not compared: migrations seed with now() and gen_random_uuid(), so two honest builds differ there.
+ * Both are replayed on ONE clock (`clockStart`): some migrations keep a row only while its time is still to come, so two
+ * builds minutes apart could honestly differ by a row. Row CONTENTS are not compared: gen_random_uuid() differs.
  */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -12,17 +13,17 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { after, before, test } from 'node:test';
 import type { PGlite } from '@electric-sql/pglite';
-import { createReplayedDb, saveReplayedDb, type ReplayResult } from './replay-migrations';
+import { createReplayedDb, savedReplayClock, saveReplayedDb, type ReplayOptions, type ReplayResult } from './replay-migrations';
 
 const given = process.env.REPLAYED_DB_COPY;
 let dir = '';
 let real: ReplayResult;
 let copy: ReplayResult;
 
-async function openWith(file: string | undefined): Promise<ReplayResult> {
+async function openWith(file: string | undefined, opts: ReplayOptions = {}): Promise<ReplayResult> {
   if (file) process.env.REPLAYED_DB_COPY = file;
   else delete process.env.REPLAYED_DB_COPY;
-  return createReplayedDb();
+  return createReplayedDb(opts);
 }
 
 before(async () => {
@@ -33,7 +34,7 @@ before(async () => {
     await saveReplayedDb(file);
   }
   copy = await openWith(file);
-  real = await openWith(undefined);
+  real = await openWith(undefined, { clockStart: savedReplayClock(file) });
   // An extension lists its settings only once its library is loaded: use both in each database, so both list them.
   for (const { db } of [copy, real]) {
     await db.exec(`DO $$ BEGIN PERFORM extensions.digest('x', 'sha256'); END $$;`);
@@ -87,6 +88,15 @@ test('the copy has the same number of rows in every table', async () => {
   const sql = tables.map((t) => `SELECT '${t.replace(/'/g, "''")}' AS t, count(*)::int AS n FROM ${t}`).join(' UNION ALL ');
   const counts = async (db: PGlite) => (await db.query(`${sql} ORDER BY 1`)).rows;
   assert.deepEqual(await counts(copy.db), await counts(real.db));
+});
+
+test('both were replayed on one clock, migration by migration, and it is not the machine’s', async () => {
+  const sql = `SELECT fname, applied_at::text AS at FROM public._replay_migrations ORDER BY 1`;
+  const want = (await real.db.query<{ at: string }>(sql)).rows;
+  assert.deepEqual((await copy.db.query(sql)).rows, want);
+  assert.ok(new Set(want.map((r) => r.at)).size > 100, 'the clock never moved');
+  const now = (await real.db.query<{ ms: number }>(`SELECT (extract(epoch FROM clock_timestamp()) * 1000)::float8 AS ms`)).rows[0]!.ms;
+  assert.ok(Math.abs(now - Date.now()) < 60_000, 'the database kept the replay’s clock after the replay');
 });
 
 test('the copy reports what the real replay reported', () => {

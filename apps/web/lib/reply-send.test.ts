@@ -250,7 +250,7 @@ test('7 · ReplyForm is the same form with the press caught — and its line is 
   const form = read('app/[slug]/_components/reply-form.tsx');
   assert.match(raw('app/[slug]/_components/reply-form.tsx'), /^'use client';/, 'ReplyForm is not a client component — onSubmit would never run');
   // The server action stays ON the element: the plain post with script off.
-  assert.match(form, /<form ref=\{formEl\} action=\{action\} onSubmit=\{onSubmit\} onChange=\{readAnswer\} \{\.\.\.rest\}>/, 'the form lost its own action (no-script post) or its caught press');
+  assert.match(form, /<form ref=\{formEl\} action=\{action\} onSubmit=\{onSubmit\} onChange=\{onEdit\} \{\.\.\.rest\}>/, 'the form lost its own action (no-script post) or its caught press');
   // React's own run of the action is prevented, before anything else.
   const submit = form.slice(form.indexOf('function onSubmit('), form.indexOf('return (', form.indexOf('function onSubmit(')));
   assert.match(submit, /^function onSubmit\([^)]*\) \{\s*e\.preventDefault\(\);/, 'the press is not caught: React runs the action and a failure reaches the error boundary');

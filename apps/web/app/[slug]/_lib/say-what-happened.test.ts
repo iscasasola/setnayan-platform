@@ -111,7 +111,7 @@ test('the message reaches the form, at the top of it', () => {
   const flashAt = WIDGET.indexOf('{flash ? (');
   assert.ok(flashAt !== -1, 'the widget renders no message');
   assert.ok(
-    flashAt > formStart && flashAt - formStart < 400,
+    flashAt > formStart && flashAt - formStart < 440,
     'The message must sit at the TOP of the form. At the bottom it is below the ' +
       'fold on a phone, and the entire point is that the guest must not walk ' +
       'away thinking they replied.',

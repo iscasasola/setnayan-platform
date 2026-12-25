@@ -153,7 +153,7 @@ export function shopGearBodyAlways(search: object) {
   return (
     <Suspense
       fallback={
-        <p role="status" className="py-4 text-[13.5px] text-ink/70" data-shop-settings-loading="">
+        <p role="status" className="py-4 text-sn-base text-ink/70" data-shop-settings-loading="">
           Opening your settings…
         </p>
       }

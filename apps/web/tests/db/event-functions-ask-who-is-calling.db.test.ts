@@ -162,7 +162,8 @@ test('a call time, a lock and the paid floor are for the host side and that supp
   const pair = [id.event, id.caterer];
   const may = [...HOST_SIDE, ...SHOP, 'admin'];
   assert.deepEqual(await answers(`SELECT public.chat_call_time_for($1, $2) IS NOT NULL AS v`, pair, true, false), may);
-  assert.deepEqual(await answers(`SELECT public.paid_quote_floor_centavos($1, $2)::text AS v`, pair, '10000000', null), may);
+  assert.deepEqual(await answers(`SELECT public.paid_quote_floor_centavos($1, $2)::text AS v`, pair, '10000000', null), ['host', ...SHOP, 'admin'],
+    'and not for a helper without Budget & payments (the-paid-floor-follows-the-hidden-amounts.db.test.ts)');
   assert.deepEqual(await answers(`SELECT public.supplier_lock_refusal('quote', $1, NULL) AS v`, [id.quote], 'quote_locked', 'not_found'), may);
 });
 

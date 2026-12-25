@@ -106,6 +106,14 @@ async function liveQuote(supabase: ReturnType<typeof createClient>, eventId: str
     .maybeSingle();
 }
 
+/**
+ * 🔒 Are this thread's amounts withheld from the reader? `chat_money_hidden` — the one answer every masked amount in the
+ * chat asks (a coordinator without Budget & payments). The floor comes back empty for them, so this is asked BESIDE it:
+ * "withheld" is never read as "no floor".
+ */
+const readMoneyHidden = (supabase: ReturnType<typeof createClient>, eventId: string, shop: string) =>
+  supabase.rpc('chat_money_hidden', { p_event_id: eventId, p_vendor_profile_id: shop });
+
 /** The supplier's live quote in this chat, shaped for the step-by-step Change quote card. */
 export type QuoteRead = { ok: true; quote: QuoteForCard | null } | Fail;
 
@@ -119,14 +127,17 @@ export async function loadQuoteForCard(threadId: string): Promise<QuoteRead> {
     .maybeSingle();
   if (tErr || !thread) return refused('quote · thread', tErr);
   const t = thread as { event_id: string; vendor_profile_id: string; pax_current: number | null };
-  const [{ data: q, error: qErr }, floorRes, extras, gate] = await Promise.all([
+  const [{ data: q, error: qErr }, floorRes, extras, gate, hidden] = await Promise.all([
     liveQuote(supabase, t.event_id, t.vendor_profile_id),
     supabase.rpc('paid_quote_floor_centavos', { p_event_id: t.event_id, p_vendor_profile_id: t.vendor_profile_id }),
     loadCatalogueExtrasForQuote().catch(() => []),
     supabase.rpc('vendor_may_requote', { p_event_id: t.event_id, p_vendor_profile_id: t.vendor_profile_id }),
+    readMoneyHidden(supabase, t.event_id, t.vendor_profile_id),
   ]);
   // A refused floor read must not pass as "no floor": the card would let a lower price through to the server.
   if (qErr || floorRes.error || gate.error) return refused('quote · read', qErr ?? floorRes.error ?? gate.error);
+  // Only the shop changes a quote and its own amounts are never withheld: anything but a plain "no" here is not a quote to price.
+  if (hidden.error || hidden.data !== false) return refused('quote · amounts', hidden.error);
   // No live quote in this chat: an honest empty, never a refusal.
   if (!q) return { ok: true, quote: null };
   const row = q as Record<string, unknown>;
@@ -373,24 +384,30 @@ export type NegotiationQuote = {
   locks: ItemLocks;
 };
 
-export async function loadNegotiation(threadId: string): Promise<{ ok: true; quote: NegotiationQuote | null } | Fail> {
+/** `moneyHidden` = the amounts are the hosts' to see: no quote comes back, and "none yet" would be untrue. */
+export type NegotiationRead = { ok: true; quote: NegotiationQuote | null; moneyHidden: boolean };
+
+export async function loadNegotiation(threadId: string): Promise<NegotiationRead | Fail> {
   const supabase = createClient();
   const { data: thread, error: tErr } = await supabase.from('chat_threads').select('event_id, vendor_profile_id').eq('thread_id', threadId).maybeSingle();
   if (tErr || !thread) return refused('negotiate · thread', tErr);
   const t = thread as { event_id: string; vendor_profile_id: string };
-  const [{ data: q, error: qErr }, floorRes] = await Promise.all([
+  const [{ data: q, error: qErr }, floorRes, hidden] = await Promise.all([
     liveQuote(supabase, t.event_id, t.vendor_profile_id),
     supabase.rpc('paid_quote_floor_centavos', { p_event_id: t.event_id, p_vendor_profile_id: t.vendor_profile_id }),
+    readMoneyHidden(supabase, t.event_id, t.vendor_profile_id),
   ]);
   // A refused floor read must not pass as "no floor" — the card would offer a counter the server refuses.
-  if (qErr || floorRes.error) return refused('negotiate · quote', qErr ?? floorRes.error);
-  if (!q) return { ok: true, quote: null };
+  if (qErr || floorRes.error || hidden.error) return refused('negotiate · quote', qErr ?? floorRes.error ?? hidden.error);
+  if (hidden.data === true) return { ok: true, quote: null, moneyHidden: true };
+  if (!q) return { ok: true, quote: null, moneyHidden: false };
   const row = q as Record<string, unknown>;
   const paid = await readQuotePlanMoney(supabase, t.event_id, t.vendor_profile_id, row.payment_schedule);
   if (!paid) return { ok: false };
   const sched = (row.payment_schedule ?? {}) as { installments?: StoredPlanRow[]; credit_centavos?: unknown };
   return {
     ok: true,
+    moneyHidden: false,
     quote: {
       proposalId: String(row.proposal_id),
       title: String(row.title ?? 'Quote'),

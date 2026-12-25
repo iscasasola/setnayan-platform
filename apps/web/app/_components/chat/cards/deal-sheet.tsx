@@ -24,6 +24,7 @@ import { counterOutcome, goodUntilWords, manilaToday } from '@/lib/chat-cards';
 import { gapWords, theirOpenAsk } from '@/lib/chat-deal';
 import { PLUS_CARD_TITLE, plusGate } from '@/lib/chat-plus';
 import { PLUS_DRAFT_ANCHOR, jumpTo, patchPlus, usePlus } from '@/lib/chat-plus-store';
+import { HOSTS_ONLY } from '@/lib/money-mask';
 import { formatCentavosPhp } from '@/lib/php';
 import { quoteLinePriceWords } from '@/lib/quote-line-price-words';
 import { versionDay, type QuoteVersion } from '@/lib/quote-versions';
@@ -44,11 +45,11 @@ export function DealSheet({
   onClose: () => void;
 }) {
   const today = manilaToday();
-  const [read, setRead] = useState<Read<{ asks: ChangeAskRow[]; quote: NegotiationQuote | null }>>({ at: 'loading' });
+  const [read, setRead] = useState<Read<{ asks: ChangeAskRow[]; quote: NegotiationQuote | null; moneyHidden: boolean }>>({ at: 'loading' });
   const load = useCallback(() => {
     setRead({ at: 'loading' });
     void Promise.all([loadChangeAsks(threadId), loadNegotiation(threadId)]).then(([a, q]) => {
-      setRead(a.ok && q.ok ? { at: 'ok', data: { asks: a.asks, quote: q.quote } } : { at: 'failed' });
+      setRead(a.ok && q.ok ? { at: 'ok', data: { asks: a.asks, quote: q.quote, moneyHidden: q.moneyHidden } } : { at: 'failed' });
     });
   }, [threadId]);
   useEffect(() => load(), [load]);
@@ -114,7 +115,7 @@ export function DealSheet({
       data="deal"
       onClose={onClose}
       thumb={
-        read.at === 'ok' && current && !booked ? (
+        read.at === 'ok' && !read.data.moneyHidden && current && !booked ? (
           <WithRiseClose fallback={onClose}>
             {(close) => (
               <EqualRow data="data-deal-actions">
@@ -135,6 +136,8 @@ export function DealSheet({
           <Loading />
         ) : read.at === 'failed' || versions === null ? (
           <CouldNotLoad what="the versions" onRetry={load} />
+        ) : read.data.moneyHidden ? (
+          <p className="text-[15px] text-ink/70" data-deal-hosts-only="">The versions are the hosts&rsquo; to see ({HOSTS_ONLY}).</p>
         ) : !current ? (
           <p className="text-[15px] text-ink/70">No quote in this chat yet.</p>
         ) : (

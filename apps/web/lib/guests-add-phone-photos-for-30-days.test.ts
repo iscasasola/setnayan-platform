@@ -44,7 +44,17 @@ import { eventDaysOf, phoneShotOnEventDay } from './papic-phone-uploads';
 import { DoorShell } from '../app/_components/door/door-shell';
 import { AddPhonePhotosDoor } from '../app/papic/guest/_components/add-phone-photos-door';
 import { AddPhonePhotosLink } from '../app/papic/_components/add-phone-photos-link';
-import { YourShotsGallery } from '../app/[slug]/_components/your-shots-gallery';
+
+/* `YourShotsGallery` draws the Memory-lane switch since 2026-12-24, whose action is server-only — a no-op out of webpack. */
+{
+  const Mod = require('node:module');
+  const load = Mod._load;
+  Mod._load = function (request: string, ...rest: unknown[]) {
+    if (request === 'server-only' || request === 'client-only') return {};
+    return load.call(this, request, ...rest);
+  };
+}
+const { YourShotsGallery } = require('../app/[slug]/_components/your-shots-gallery') as typeof import('../app/[slug]/_components/your-shots-gallery');
 
 // tsx compiles the components' JSX with the classic runtime outside Next, which reaches for a global React.
 (globalThis as unknown as { React: unknown }).React = React;

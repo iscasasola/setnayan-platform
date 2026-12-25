@@ -1590,13 +1590,16 @@ export async function setGuestFaceBlock(
     .maybeSingle();
   revalidatePath(`/dashboard/${eventId}/guests`);
   /*
-    ⚠ BEFORE THE `redirect`, WHICH THROWS. FaceBlock decides whether this
+    FaceBlock decides whether this
     guest's face is blurred wherever it appears and hides their photo messages
     with it — both of which the story renders — so it is a consent write like
     any other and comes down on every copy.
   */
   await everyCopyIsNowStale(eventId);
-  if (ev?.slug) redirect(`${publicEventPath(ev.slug)}?faceblock=${enabled ? 'on' : 'off'}`);
+  // The guest STAYS on Me (guest walk, 24 Dec 2026): the page is read again where they are, and the sentence and the
+  // button turning over are the confirmation. It used to redirect to `?faceblock=…`, which nothing reads — and which
+  // opened the page on its first tab.
+  if (ev?.slug) revalidatePath(publicEventPath(ev.slug));
 }
 
 /**
@@ -1645,13 +1648,14 @@ export async function setGuestScanTracking(
 
   // No `revalidatePath` for the couple: this flag appears on no host screen.
   // The control itself re-reads the stored value at render, so the sentence and
-  // the button the guest lands back on ARE the confirmation.
+  // the button turning over ARE the confirmation.
   const { data: ev } = await admin
     .from('events')
     .select('slug')
     .eq('event_id', eventId)
     .maybeSingle();
-  if (ev?.slug) redirect(`${publicEventPath(ev.slug)}?scan_trail=${optOut ? 'off' : 'on'}`);
+  // Read again IN PLACE, never a redirect: it threw the guest from Me to the page's first tab with no word.
+  if (ev?.slug) revalidatePath(publicEventPath(ev.slug));
 }
 
 /**

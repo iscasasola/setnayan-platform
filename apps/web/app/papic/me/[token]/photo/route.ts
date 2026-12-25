@@ -74,7 +74,14 @@ export async function GET(req: Request, ctx: { params: Promise<{ token: string }
           .eq('guest_id', guestId)
           .eq('capture_id', id)
           .maybeSingle()
-      : Promise.resolve({ data: null }),
+      : // …and a shot from a camera seat held as THIS guest is by them too (`readOwnShots` lists it beside the others).
+        admin
+          .from('papic_photos')
+          .select('photo_id, paparazzi_seats!inner(guest_id)')
+          .eq('event_id', eventId)
+          .eq('paparazzi_seats.guest_id', guestId)
+          .eq('photo_id', id)
+          .maybeSingle(),
   ]);
   if (!tag && !own) return NextResponse.json({ error: 'not_found' }, { status: 404 });
 

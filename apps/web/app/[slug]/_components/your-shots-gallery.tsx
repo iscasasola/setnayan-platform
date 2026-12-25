@@ -35,6 +35,7 @@ export function YourShotsGallery({
   cameraHref = null,
   strip = false,
   addFromPhone = null,
+  wallEventId = null,
 }: {
   shots: GuestOwnShots | null;
   /** The guest's own key — the Save link's credential. Null: the tiles do not link. */
@@ -59,6 +60,8 @@ export function YourShotsGallery({
    * gate says the 30 days are running (`afterTheDayAdds`); the caller asks. Null: no door, exactly as before.
    */
   addFromPhone?: { href: string; untilWords: string } | null;
+  /** 📺 The event whose Memory lane an own shot can be taken off — on a page that holds this guest's session. */
+  wallEventId?: string | null;
 }) {
   const phoneDoor = addFromPhone ? <AddPhonePhotosLink href={addFromPhone.href} untilWords={addFromPhone.untilWords} /> : null;
   const everyone = everyoneHref ? (
@@ -109,7 +112,8 @@ export function YourShotsGallery({
       <YourShotTile
         id={s.id}
         previewUrl={s.url}
-        saveUrl={`/papic/me/${encodeURIComponent(qrToken)}/photo?id=${encodeURIComponent(s.id)}&src=guest`}
+        saveUrl={`/papic/me/${encodeURIComponent(qrToken)}/photo?id=${encodeURIComponent(s.id)}&src=${s.sourceTable === 'papic_photos' ? 'seat' : 'guest'}`}
+        wall={wallEventId ? { eventId: wallEventId, sourceTable: s.sourceTable, state: s.wall } : null}
       />
     ) : (
       // eslint-disable-next-line @next/next/no-img-element

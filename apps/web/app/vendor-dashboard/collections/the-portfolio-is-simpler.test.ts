@@ -91,3 +91,11 @@ test('6 · a half-read count and unread places are SAID (the review hold on #799
   assert.match(read('page.tsx'), /placesUnread=\{d\.placesUnread\}/, 'the page does not hand the unread state to the view');
   assert.match(LIST, /\{placesUnread && needle \? \(\s*<p role="status"[^>]*data-portfolio-places-unread="">\s*\{PLACES_UNREAD_LINE\}/, 'a place search misses its matches without a word');
 });
+
+test('a shop that already has photos finds Add photos in the ⚙, and it opens the one gallery editor', () => {
+  // Shop walk, 25 Dec 2026: with one photo in, the page's only door was the ＋ of a search that matches nothing.
+  const settings = read('_components/portfolio-settings.tsx');
+  assert.match(settings, /onClick=\{\(\) => leaveFor\(openGalleryEditor\)\}[\s\S]{0,300}Add photos</);
+  assert.match(settings, /window\.location\.hash = 'gallery-media'/);
+  assert.match(VIEW, /addPhotos=\{Boolean\(gallery\)\}/);
+});

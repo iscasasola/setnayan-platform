@@ -166,6 +166,6 @@ test('4 · every old link still lands', () => {
   assert.match(face, /<ToolTile href=\{SHOP_TOOL_HREF\.settings\} icon=\{Settings\} word="Settings"/, 'the face lost its Settings tile');
   assert.doesNotMatch(src('shop', 'page.tsx'), /gearBody=|shopGearBodyAlways/, 'the cover ⚙ is back on the face');
   assert.match(src('shop', '_components', 'shop-sections.ts'), /if \(one\('gear'\)\) return SHOP_TOOL_HREF\.settings;/, 'an old ?gear=1 no longer lands on Settings');
-  assert.match(src('shop', '_components', 'shop-settings-body.tsx'), /export function shopGearBodyAlways\([^)]*\) \{\s*return <ShopSettingsBody\b/, 'the Shop tab’s ⚙ has no rows behind it');
+  assert.match(src('shop', '_components', 'shop-settings-body.tsx'), /export function shopGearBodyAlways\([^)]*\) \{\s*return \([\s\S]*?<Suspense[\s\S]*?<ShopSettingsBody\b/, 'the ⚙ of a page that rises has no rows behind it');
   assert.match(src('collections', '_components', 'portfolio-view.tsx'), /<PortfolioSettings\b/, 'the Portfolio tab lost its ⚙');
 });

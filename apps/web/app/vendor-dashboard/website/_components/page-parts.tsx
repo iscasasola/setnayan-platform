@@ -278,7 +278,7 @@ export function PageParts({
           lead={<RowIcon icon={Images} />}
           data="page-photos"
           title="Photos and videos"
-          line={`${formatCount(d.photoCount)} photos · ${formatCount(d.videoCount)} videos · from your collections`}
+          line={`${formatCount(d.photoCount)} ${d.photoCount === 1 ? 'photo' : 'photos'} · ${formatCount(d.videoCount)} ${d.videoCount === 1 ? 'video' : 'videos'}`}
           aside={
             <Badge tone={shown.sections.portfolio ? 'ok' : 'quiet'} data="page-photos">
               {shown.sections.portfolio ? 'Shown' : 'Hidden'}

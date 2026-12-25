@@ -35,7 +35,9 @@ test('1 · a pinned row in a tile is a plain row, and Promote keeps its ▾ with
   assert.match(css, new RegExp(`${esc(FOUR)}\\s+\\[data-panel-body\\]\\s+:is\\(\\[data-tool-pin\\], \\[data-shop-pin\\]\\) \\{\\s*position: static;\\s*background: transparent !important;\\s*box-shadow: none;`), 'a pinned row is a tinted band under the head again');
   const seg = code(`${SHOP}/_components/shop-segments.tsx`);
   assert.match(seg, /const risen = useRiseClose\(\) !== null;/);
-  assert.match(seg, /\{risen \? null : <ShopSettings body=\{gearBody\} \/>\}/, 'Promote’s tile draws a second ⚙');
+  // Details and Your page, risen by their own address, keep the ⚙'s sheet with NO button (25 Dec 2026: a link to the
+  // papers landed there on nothing). Promote's tile still gets neither.
+  assert.match(seg, /const rises = on === 'details' \|\| on === 'page';[\s\S]*\{risen && !rises \? null : <ShopSettings body=\{gearBody\} local=\{rises\} bare=\{risen\} \/>\}/, 'Promote’s tile draws a second ⚙');
   // The row itself is kept (owner: "no keep it"), on the page and so in the tile.
   assert.match(code(`${SHOP}/promote/page.tsx`), /<ShopSegments on="promote"/);
   assert.match(seg, /data-shop-pin=\{on\}/);

@@ -49,13 +49,15 @@ export function ShopSegments({
   /** The row's right end (a section's own round), when it has one. */
   end?: ReactNode;
   /**
-   * ⚙ The Shop ⚙'s rows (`ShopSettingsBody`), drawn by the page only while the sheet is open (`?gear=1`); null = closed,
-   * or still on its way. The ⚙ itself is always on the row's right end (owner 2026-10-31, "Shop ⚙").
+   * ⚙ The Shop ⚙'s rows (`ShopSettingsBody`), drawn with the page on Details and Your page (`shopGearBodyAlways`), and
+   * only while the sheet is open (`?gear=1`) on the others; null = closed, or still on its way. The ⚙ itself is always on the row's right end (owner 2026-10-31, "Shop ⚙").
    */
   gearBody?: ReactNode | null;
 }) {
   const router = useRouter();
   const risen = useRiseClose() !== null;
+  // Details and Your page also rise by their own address (`@rise/(.)profile`, `(.)website`): their ⚙'s rows come with them.
+  const rises = on === 'details' || on === 'page';
   const growth = useGrowthWindow();
   const shown = growth?.window === '12' && yearFigures ? yearFigures : figures;
   const pinRef = useRef<HTMLDivElement>(null);
@@ -91,8 +93,10 @@ export function ShopSegments({
         )}
         {end}
         {/* ⤴ Risen as the Promote tile (full screen, 15 Dec 2026) the row is a section switcher under the screen's head:
-            a second ⚙ there, two rows from the Settings tile, steps aside. On the page's own address it is drawn. */}
-        {risen ? null : <ShopSettings body={gearBody} />}
+            a second ⚙ there, two rows from the Settings tile, steps aside. On the page's own address it is drawn.
+            Details and Your page rise by their OWN address, so a link to one of the ⚙'s folds (`#docs`) lands on them
+            risen: there the sheet stays, without its button. */}
+        {risen && !rises ? null : <ShopSettings body={gearBody} local={rises} bare={risen} />}
       </div>
     </div>
   );

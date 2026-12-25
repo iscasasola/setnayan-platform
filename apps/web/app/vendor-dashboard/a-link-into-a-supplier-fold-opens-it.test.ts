@@ -45,7 +45,7 @@ const GEAR_ROWS = 'app/vendor-dashboard/shop/_components/shop-settings-rows.tsx'
 function landsInTheShopGear(href: string, path: string, file: string, hash: string): void {
   const page = `app${path}/page.tsx`;
   assert.match(src(file) + src(page), /<ShopSegments\b[^>]*\bgearBody=/, `${href}: ${path} does not draw the Shop ⚙`);
-  assert.match(src(page), /shopGearBody\(/, `${href}: ${page} never hands the ⚙ its rows, so it can never open`);
+  assert.match(src(page), /shopGearBodyAlways\(/, `${href}: ${page} never hands the ⚙ its rows, so it can never open`);
   assert.match(
     src('app/vendor-dashboard/shop/_components/shop-settings.tsx'),
     /SHOP_GEAR_SECTIONS as readonly string\[\]\)\.includes\(at\)\) go\(true, at\)/,

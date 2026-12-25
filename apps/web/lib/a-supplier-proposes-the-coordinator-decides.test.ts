@@ -33,7 +33,7 @@ import {
   proposableOps,
 } from './change-requests';
 import { answerLines, whoDecides } from './access-ask-words';
-import { accessAnswerNotice, areaAnswerRefusal } from './access-answer-notice';
+import { accessAnswerNotice, areaAnswerRefusal, everyAskedPartGranted } from './access-answer-notice';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WEB = join(HERE, '..');
@@ -155,6 +155,16 @@ test('3 · the words name who decides, and say every answer — never silent, ne
   ] as const) assert.match(areaAnswerRefusal(msg), want);
   assert.match(changeAnswerRefusal('answer_event_change_request: nothing changed — the guest or supplier is gone'), /is gone/);
   assert.match(changeAnswerRefusal('answer_event_change_request: nobody answers their own change'), /your own change/);
+});
+
+test('3 · the booking’s seat is opened only for a yes to every part asked for', () => {
+  assert.equal(everyAskedPartGranted(['schedule'], { schedule: 'granted' }), true);
+  assert.equal(everyAskedPartGranted(['schedule', 'guest_list'], { schedule: 'granted', guest_list: 'granted' }), true);
+  assert.equal(everyAskedPartGranted(['schedule', 'guest_list'], { schedule: 'granted', guest_list: 'declined' }), false, 'a part was declined');
+  assert.equal(everyAskedPartGranted(['schedule', 'guest_list'], { schedule: 'granted' }), false, 'a part was left unanswered');
+  assert.equal(everyAskedPartGranted([], {}), false);
+  const action = src('app/dashboard/[eventId]/access-requests/actions.ts');
+  assert.match(action, /const yesToAll = user\.id !== req\.requester_user_id && everyAskedPartGranted\(asked, decisions\);\s+if \(yesToAll && req\.vendor_profile_id\) await openTheBookedCoordinatorsSeat\(/);
 });
 
 // ─── 4 · the screens ─────────────────────────────────────────────────────

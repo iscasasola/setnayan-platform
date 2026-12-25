@@ -355,3 +355,15 @@ test('6 · a booked coordinator is given exactly the granted parts, on Edit', as
   }
   for (const p of EVERY_PART) assert.equal(await levelOf(W.coordinator2, p), p === 'guest_list' ? 'edit' : null, p);
 });
+
+test('6 · a part declined, or left unanswered, stays closed to a booked coordinator beside the one granted', async () => {
+  for (const verdicts of [{ schedule: 'granted', guest_list: 'declined' }, { schedule: 'granted' }]) {
+    await noSeat(W.coordinator2);
+    const a = await ask(W.coordinator2, W.coordShop2, ['schedule', 'guest_list']);
+    assert.equal(a.error, null, a.error ?? '');
+    assert.equal((await answer(W.host, a.id!, verdicts)).error, null);
+    assert.equal(await count(W.coordinator2, ROWS.guest_list!), 0, 'the guests opened');
+    assert.equal(await count(W.coordinator2, CONTACTS), 0, 'guest phones and emails opened');
+    for (const p of EVERY_PART) assert.equal(await levelOf(W.coordinator2, p), p === 'schedule' ? 'edit' : null, p);
+  }
+});

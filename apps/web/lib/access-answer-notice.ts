@@ -33,6 +33,11 @@ export function accessAnswerNotice(input: {
 }
 
 /** `answer_area_access_request`'s refusals, in the words a person reads. Nothing changed in any of them. */
+/** A yes to the whole ask: every part asked for was granted, none declined, none left unanswered. */
+export function everyAskedPartGranted(asked: readonly string[], decisions: Partial<Record<string, string>>): boolean {
+  return asked.length > 0 && asked.every((a) => decisions[a] === 'granted');
+}
+
 export function areaAnswerRefusal(message: string): string {
   if (/already answered/.test(message)) return 'That request was already answered.';
   if (/no such ask/.test(message)) return 'Could not find that request.';

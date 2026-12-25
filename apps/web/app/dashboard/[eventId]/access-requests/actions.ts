@@ -30,7 +30,7 @@ import { openTheCoordinatorsSeatForBooking } from '@/lib/coordinator-grant';
 import type { AreaVerdict } from '@/lib/floor-command';
 import { COORDINATOR_AREAS } from '@/lib/delegate-areas';
 import { DELEGATE_AREAS, PERMISSION_TEMPLATES, type DelegateArea } from '@/lib/event-moderators';
-import { accessAnswerNotice, areaAnswerRefusal } from '@/lib/access-answer-notice';
+import { accessAnswerNotice, areaAnswerRefusal, everyAskedPartGranted } from '@/lib/access-answer-notice';
 import { limitedHelperRefusal } from '@/lib/host-gate';
 import { mintBookingFeeForBooking } from '@/lib/booking-fee-mint.server';
 import { emitNotification } from '@/lib/notification-emit';
@@ -110,8 +110,9 @@ export async function answerAccessRequest(
   // 🚪 A BOOKED COORDINATOR'S SEAT COMES FROM THE BOOKING, NEVER FROM ONE PART OF AN ASK. One who asks without a seat gets
   // what the booking gives first, through the one shared door (it asks the hosts' consent, leaves a live seat as it is
   // and never re-opens one the hosts removed), then this answer on top. Every other supplier: the door says no.
-  const hostSaysYes = user.id !== req.requester_user_id && Object.values(decisions).includes('granted');
-  if (hostSaysYes && req.vendor_profile_id) await openTheBookedCoordinatorsSeat(eventId, req.vendor_profile_id, user.id);
+  // Only when EVERY part asked for is granted: a part declined or left unanswered stays closed, so nothing opens it.
+  const yesToAll = user.id !== req.requester_user_id && everyAskedPartGranted(asked, decisions);
+  if (yesToAll && req.vendor_profile_id) await openTheBookedCoordinatorsSeat(eventId, req.vendor_profile_id, user.id);
 
   const { data: answered, error: answerErr } = await supabase.rpc('answer_area_access_request', {
     p_request_id: requestId,

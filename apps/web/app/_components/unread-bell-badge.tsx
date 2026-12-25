@@ -105,6 +105,20 @@ type Props = {
   who?: PlaceWho | null;
 };
 
+/** The rows' events, by id. null = refused, and those rows say "Place didn't load". */
+async function fetchPlaces(rows: readonly NotificationRow[]): Promise<Map<string, EventPlaceFact> | null> {
+  const ids = [...new Set(rows.map((r) => r.event_id).filter(Boolean))];
+  if (ids.length === 0) return new Map();
+  try {
+    const res = await fetch(`/api/notifications/places?ids=${ids.join(',')}`, { cache: 'no-store' });
+    if (!res.ok) return null;
+    const { places } = (await res.json()) as { places: EventPlaceFact[] | null };
+    return places && new Map(places.map((e) => [e.event_id, e]));
+  } catch {
+    return null;
+  }
+}
+
 export function UnreadBellBadge({
   userId,
   initialUnread,
@@ -205,16 +219,16 @@ export function UnreadBellBadge({
     */
     void (async () => {
       try {
-        const [{ fetchOwnNotifications }, { fetchNotificationEventPlaces }, { createClient }] = await Promise.all([
+        const [{ fetchOwnNotifications }, { createClient }] = await Promise.all([
           import('@/lib/notifications'),
-          import('@/lib/notification-places'),
           import('@/lib/supabase/client'),
         ]);
         const supabase = createClient();
         const r = await fetchOwnNotifications(supabase, userId, 8);
         // 📍 Their places in ONE batch beside the rows — never a read per row. Drawn together, so a row never
         // flashes "Place didn't load" before its event arrives.
-        const ev = await fetchNotificationEventPlaces(supabase, userId, r);
+        // Asked of the server (`/api/notifications/places`): an invited row's event is read there.
+        const ev = await fetchPlaces(r);
         if (live) {
           setEvents(ev);
           setRows(r);

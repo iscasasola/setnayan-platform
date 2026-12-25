@@ -6,7 +6,16 @@ import {
 } from '@/lib/supabase/error-detect';
 import { anInvitationStillOnTheList } from '@/lib/event-board';
 import { BOOKED_EVENT_VENDOR_STATUSES, isBookedStatus } from '@/lib/booked-status';
+import type { EventDatePrecision } from '@/lib/event-date-words';
 import { isTransientReadError, schemaBlipError, withSchemaRetry } from '@/lib/read-retry';
+
+export {
+  formatCalendarDate,
+  formatEventCountdown,
+  formatEventDate,
+  formatEventDateWithPrecision,
+  type EventDatePrecision,
+} from '@/lib/event-date-words';
 
 export type EventRow = {
   event_id: string;
@@ -129,6 +138,7 @@ export type EventWithRole = EventRow & {
 type MembershipQueryRow = {
   member_type: EventWithRole['member_type'];
   auto_surfaced?: boolean | null;
+  event_id?: string | null;
   /** The guest row this membership was saved from (null for most hosts). */
   guest_id?: string | null;
   /** That row, read under the caller's RLS — null once it is removed. */
@@ -215,11 +225,14 @@ const readUserEvents = cache(async (
   if (memberType && PERSONAL_SHELVES.includes(memberType)) {
     const all = await readPersonalShelves(supabase, userId);
     if (all.error) return all;
+    // Only the invited shelf is empty when its own read is refused; the events you host still stand.
+    if (memberType === 'guest' && all.invitedError) return { events: [], error: all.invitedError, status: null };
     return { ...all, events: all.events.filter((e) => e.member_type === memberType) };
   }
   const { data, error, status } = await withSchemaRetry(() => buildUserEventsQuery(supabase, userId, memberType));
   if (error) return { events: [], error, status: status ?? null };
-  return { events: shapeUserEvents(data), error: null, status: status ?? null };
+  const filled = await withInvitedEvents(data);
+  return { events: shapeUserEvents(filled.rows), error: filled.error, status: status ?? null };
 });
 
 const PERSONAL_SHELVES: readonly EventWithRole['member_type'][] = ['couple', 'guest', 'coordinator'];
@@ -227,13 +240,30 @@ const PERSONAL_SHELVES: readonly EventWithRole['member_type'][] = ['couple', 'gu
 const readPersonalShelves = cache(async (
   supabase: SupabaseClient,
   userId: string,
-): Promise<{ events: EventWithRole[]; error: PostgrestError | null; status: number | null }> => {
+): Promise<{ events: EventWithRole[]; error: PostgrestError | null; invitedError?: PostgrestError | null; status: number | null }> => {
   const { data, error, status } = await withSchemaRetry(() =>
     buildUserEventsQuery(supabase, userId, undefined, PERSONAL_SHELVES),
   );
   if (error) return { events: [], error, status: status ?? null };
-  return { events: shapeUserEvents(data), error: null, status: status ?? null };
+  const filled = await withInvitedEvents(data);
+  return { events: shapeUserEvents(filled.rows), error: null, invitedError: filled.error, status: status ?? null };
 });
+
+/**
+ * 🎟 AN INVITED ROW'S EVENT IS READ ON THE SERVER. The memberships above came back on the person's own session, so the
+ * seats are theirs; an invited one whose event did not travel with it is read here, in one batch. Nobody invited
+ * anywhere pays for no second trip.
+ */
+async function withInvitedEvents(data: unknown): Promise<{ rows: MembershipQueryRow[]; error: PostgrestError | null }> {
+  const rows = (data ?? []) as unknown as MembershipQueryRow[];
+  const bare = rows.filter((r) => r.member_type === 'guest' && r.event_id && !r.events);
+  if (bare.length === 0) return { rows, error: null };
+  const { readInvitedEvents } = await import('@/lib/invited-event-reads.server');
+  const { data: events, error } = await readInvitedEvents<EventRow>(bare.map((r) => r.event_id as string), SHELF_EVENT_COLUMNS);
+  if (error) return { rows, error };
+  const byId = new Map(events.map((e) => [e.event_id, e]));
+  return { rows: rows.map((r) => (bare.includes(r) ? { ...r, events: byId.get(r.event_id as string) ?? null } : r)), error: null };
+}
 
 /**
  * 🏠 THE EVENTS ON YOUR HOME — every event My Home's Yours list holds: the ones you host (`couple`), help with
@@ -249,10 +279,17 @@ export async function readYoursEventIds(
   supabase: SupabaseClient,
   userId: string,
 ): Promise<{ ok: true; ids: ReadonlySet<string> } | { ok: false }> {
-  const { events, error } = await readPersonalShelves(supabase, userId);
-  if (error) return { ok: false };
+  const { events, error, invitedError } = await readPersonalShelves(supabase, userId);
+  if (error || invitedError) return { ok: false };
   return { ok: true, ids: new Set(events.map((e) => e.event_id)) };
 }
+
+/** What a shelf card draws. One list: the hosts' embed and the invited rows' server read below ask the same. */
+const SHELF_EVENT_COLUMNS = [
+  'event_id, public_id, event_type, display_name, event_date, event_end_date, is_primary, archived',
+  'venue_name, venue_address, monogram_text, monogram_color, monogram_frame_key, monogram_font_key, monogram_style',
+  'monogram_custom_svg, monogram_uploaded_svg, concierge_status, created_at, date_candidates, date_window_start, slug',
+].join(', ');
 
 function buildUserEventsQuery(
   supabase: SupabaseClient,
@@ -267,30 +304,8 @@ function buildUserEventsQuery(
        auto_surfaced,
        guest_id,
        seat:guests!event_members_guest_id_fkey ( guest_id ),
-       events:event_id (
-         event_id,
-         public_id,
-         event_type,
-         display_name,
-         event_date,
-         event_end_date,
-         is_primary,
-         archived,
-         venue_name,
-         venue_address,
-         monogram_text,
-         monogram_color,
-         monogram_frame_key,
-         monogram_font_key,
-         monogram_style,
-         monogram_custom_svg,
-         monogram_uploaded_svg,
-         concierge_status,
-         created_at,
-         date_candidates,
-         date_window_start,
-         slug
-       )`,
+       event_id,
+       events:event_id ( ${SHELF_EVENT_COLUMNS} )`,
     )
     .eq('user_id', userId);
 
@@ -377,6 +392,8 @@ function shapeUserEvents(data: unknown): EventWithRole[] {
           : [];
       return eventArray.map((e) => ({
         ...e,
+        // 🔒 An invited person's card never carries the street address (`lib/venue-disclosure.ts`); the name is enough.
+        ...(row.member_type === 'guest' ? { venue_address: null } : {}),
         member_type: row.member_type,
         auto_surfaced: row.auto_surfaced ?? false,
       }));
@@ -445,185 +462,6 @@ export function sortEventsForSwitcher<T extends EventRow>(events: T[]): T[] {
     return 0;
   });
   return [...active, ...expired];
-}
-
-/**
- * ANY calendar date (a DATE column), rendered without a timezone anywhere near it.
- *
- * ── THE RULE, ONCE, FOR ALL 61 OF THEM ──────────────────────────────────────
- * A DATE column is a day on a calendar: no time, no zone. `new Date('2026-12-12')`
- * turns it into midnight UTC, which is the EVENING OF THE 11th anywhere west of
- * Greenwich — so a due date, a wedding day or a proposal expiry reads a day early
- * to a reader in the Americas or Europe. Filipino weddings have exactly those
- * readers: the relatives booking flights.
- *
- * This parses the digits and renders them. There is no instant involved at any
- * point, so there is nothing for a timezone to shift.
- *
- * ⚠ Do NOT use this for a timestamp (`timestamptz`). A real instant SHOULD move
- * with the reader — that is what it is for. This is only for a value that names
- * a day.
- *
- * `new Date(`${iso}T00:00:00`)` is the other correct idiom and several surfaces
- * already use it — it pins the value to local midnight, so the calendar day
- * survives. Both work; this one is preferred because it cannot be written
- * half-right.
- */
-export function formatCalendarDate(
-  iso: string | null | undefined,
-  opts: Intl.DateTimeFormatOptions = { year: 'numeric', month: 'long', day: 'numeric' },
-  locale = 'en-PH',
-): string {
-  if (typeof iso !== 'string' || iso.length === 0) return '';
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
-  if (!m) return '';
-  const [, y, mo, d] = m;
-  // A LOCAL date built from the parts — the day the value names, whatever zone
-  // the reader is in.
-  return new Date(Number(y), Number(mo) - 1, Number(d)).toLocaleDateString(locale, opts);
-}
-
-/**
- * The event's date, as a long form ("December 12, 2026").
- *
- * ── WHY THE PARTS ARE PARSED BY HAND ────────────────────────────────────────
- * `events.event_date` is a **DATE** column — a calendar day, with no time and
- * no timezone. `new Date('2026-12-12')` turns it into midnight UTC, which is
- * the evening of **11 December** anywhere west of Greenwich. Rendered there,
- * a 12 December wedding read as **11 December**.
- *
- * That is not a rounding error to a Filipino family: the relatives most likely
- * to be reading a save-the-date on a US phone are exactly the ones flying in.
- * It appeared on the save-the-date card, the invitation and the countdown, and
- * it was invisible to everyone testing from the Philippines — and to CI, which
- * runs in UTC.
- *
- * `formatEventDateWithPrecision` directly below has always done this correctly
- * and says why in its own comment. This function, with 41 call sites to that
- * one's 6, never got the same treatment.
- */
-export function formatEventDate(iso: string | null, locale = 'en-US'): string {
-  if (!iso) return '';
-  const [yearStr, monthStr, dayStr] = iso.split('-');
-  const year = Number(yearStr);
-  const month = Number(monthStr);
-  const day = Number(dayStr);
-  // Fall back to the old parse for anything that is not a plain calendar day,
-  // so a caller passing a full timestamp is not silently mangled.
-  if (!year || !month || !day) {
-    const loose = new Date(iso);
-    if (Number.isNaN(loose.getTime())) return '';
-    return loose.toLocaleDateString(locale, { year: 'numeric', month: 'long', day: 'numeric' });
-  }
-  // A LOCAL date built from the parts: the day the couple picked survives
-  // whatever timezone the reader happens to be in.
-  return new Date(year, month - 1, day).toLocaleDateString(locale, {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  });
-}
-
-/**
- * Task #39 (2026-05-22) — render the event date with precision-aware
- * phrasing. Year precision reads as "Sometime in 2027"; month precision
- * reads as "August 2027"; day precision reads as the full long form
- * ("Friday, August 15, 2027"). For year/month modes, event_date stores
- * the first-day-of-range placeholder ('2027-01-01' / '2027-08-01') so we
- * parse parts manually to avoid timezone drift on the DATE column.
- *
- * Returns empty string when iso is null. The "Date to be confirmed"
- * empty-state copy is handled at the call site so the literal isn't
- * duplicated across surfaces.
- */
-export type EventDatePrecision = 'year' | 'month' | 'day';
-
-export function formatEventDateWithPrecision(
-  iso: string | null,
-  precision: EventDatePrecision,
-  locale = 'en-US',
-): string {
-  if (!iso) return '';
-  // Parse parts manually to avoid timezone drift on the DATE column.
-  const [yearStr, monthStr, dayStr] = iso.split('-');
-  const year = Number(yearStr);
-  const month = Number(monthStr);
-  const day = Number(dayStr);
-  if (!year || !month || !day) return iso;
-
-  if (precision === 'year') {
-    return `Sometime in ${year}`;
-  }
-  if (precision === 'month') {
-    const d = new Date(year, month - 1, 1);
-    return d.toLocaleDateString(locale, { year: 'numeric', month: 'long' });
-  }
-  // precision === 'day'
-  const d = new Date(year, month - 1, day);
-  return d.toLocaleDateString(locale, {
-    weekday: 'long',
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  });
-}
-
-/**
- * Task #39 — countdown phrasing per precision. Day-precision returns the
- * canonical "N days to go" / "today!" / "N days ago" string (matches the
- * existing WelcomeHeader behavior). Month-precision returns "in N months"
- * approximate. Year-precision returns "this year" if same calendar year,
- * "in N months" if next year is < 12 months away, or null when the year
- * is too distant for a meaningful countdown (the precision itself is
- * already the countdown signal).
- */
-export function formatEventCountdown(
-  iso: string | null,
-  precision: EventDatePrecision,
-  now: Date = new Date(),
-): string | null {
-  if (!iso) return null;
-  const [yearStr, monthStr, dayStr] = iso.split('-');
-  const year = Number(yearStr);
-  const month = Number(monthStr);
-  const day = Number(dayStr);
-  if (!year || !month || !day) return null;
-
-  if (precision === 'day') {
-    const event = new Date(year, month - 1, day);
-    event.setHours(0, 0, 0, 0);
-    const today = new Date(now);
-    today.setHours(0, 0, 0, 0);
-    const ms = event.getTime() - today.getTime();
-    const days = Math.round(ms / 86_400_000);
-    if (days > 0) return `${days} day${days === 1 ? '' : 's'} to go`;
-    if (days === 0) return 'today!';
-    const absDays = Math.abs(days);
-    return `${absDays} day${absDays === 1 ? '' : 's'} ago`;
-  }
-
-  if (precision === 'month') {
-    const event = new Date(year, month - 1, 1);
-    const today = new Date(now.getFullYear(), now.getMonth(), 1);
-    const months =
-      (event.getFullYear() - today.getFullYear()) * 12 + (event.getMonth() - today.getMonth());
-    if (months > 0) return `in ${months} month${months === 1 ? '' : 's'}`;
-    if (months === 0) return 'this month';
-    const absMonths = Math.abs(months);
-    return `${absMonths} month${absMonths === 1 ? '' : 's'} ago`;
-  }
-
-  // precision === 'year'
-  const nowYear = now.getFullYear();
-  if (year === nowYear) return 'this year';
-  if (year === nowYear + 1) {
-    // Approximate months to start of next year — never less than 1.
-    const monthsToYearStart = 12 - now.getMonth();
-    return `in ${monthsToYearStart} month${monthsToYearStart === 1 ? '' : 's'}`;
-  }
-  if (year < nowYear) return `${nowYear - year} year${nowYear - year === 1 ? '' : 's'} ago`;
-  // Year is 2+ years away — precision itself is the countdown. Skip.
-  return null;
 }
 
 /**

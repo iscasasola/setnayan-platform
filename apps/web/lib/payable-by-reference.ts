@@ -1,5 +1,6 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { readOwnedEventName } from '@/lib/invited-event-reads.server';
 import { purchaseIdFromVendorSubscriptionServiceKey } from './vendor-subscription-service-key';
 import { planAwarePayableStatus, type PayableStatus, type PlanRead } from './payable-status';
 import { isBasketOrderKey, readBasketLinesForPayer } from './onboarding-order-items';
@@ -306,13 +307,7 @@ async function fetchWho(
 ): Promise<string | null> {
   try {
     if (order.event_id) {
-      const { data } = await supabase
-        .from('events')
-        .select('display_name')
-        .eq('event_id', order.event_id)
-        .maybeSingle();
-      const name = (data as { display_name?: string | null } | null)?.display_name?.trim();
-      return name || null;
+      return await readOwnedEventName(order.event_id);
     }
     if (order.vendor_profile_id) {
       const { data } = await supabase

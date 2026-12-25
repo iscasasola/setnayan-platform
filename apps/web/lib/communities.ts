@@ -1,5 +1,6 @@
 import 'server-only';
 import { ACCOUNT_NAME_COLUMNS, accountPersonName, type AccountNameRow } from '@/lib/account-person-name';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { withPickedDate } from '@/lib/event-anchor';
 import { cache } from 'react';
 import { randomBytes } from 'node:crypto';
@@ -248,9 +249,9 @@ export async function fetchCommunityMeasured(
 }
 
 /**
- * The community's events — a plain SELECT under the USER's JWT; the
- * community_member_can_read_events policy is what makes these rows visible
- * to members who have no event_members row.
+ * The community's events — for a member. The person's own session must first
+ * be able to read the COMMUNITY (its policy admits members only); then the few
+ * columns a group's event row draws are read on the server.
  */
 export async function fetchCommunityEvents(
   supabase: SupabaseClient,
@@ -264,7 +265,9 @@ export async function readCommunityEvents(
   supabase: SupabaseClient,
   communityId: string,
 ): Promise<CommunityEventRow[] | null> {
-  const { data, error } = await supabase
+  const member = await supabase.from('communities').select('community_id').eq('community_id', communityId).maybeSingle();
+  if (!member.error && !member.data) return [];
+  const { data, error } = member.error ? { data: null, error: member.error } : await createAdminClient()
     .from('events')
     .select('event_id, display_name, event_type, event_date, date_candidates, archived, slug, created_at')
     .eq('community_id', communityId)

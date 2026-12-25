@@ -18,6 +18,7 @@
  */
 import 'server-only';
 import { cache } from 'react';
+import { createAdminClient } from '@/lib/supabase/admin';
 
 import { createClient } from '@/lib/supabase/server';
 import { getCurrentUser } from '@/lib/auth';
@@ -234,7 +235,9 @@ async function loadRailAccount(user: NonNullable<Awaited<ReturnType<typeof getCu
         must mean two cards to pick from, because the launcher now lands on the
         board exactly when there is more than one.
       */
-      supabase
+      // On the server's client: an invited seat's event does not travel on the person's own session. `user.id` is the
+      // verified user, so this counts only their own seats.
+      createAdminClient()
         .from('event_members')
         .select('event_id, events!inner(archived)')
         .eq('user_id', user.id)

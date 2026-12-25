@@ -56,7 +56,7 @@
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { CONFIRMED_VENDOR_STATUSES } from '@/lib/events';
+import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
 import { PUBLIC_R2_BUCKET } from '@/lib/r2-client-ref';
 import { isPubliclyVisible } from '@/lib/vendor-visibility';
 
@@ -378,7 +378,7 @@ export function pickVenueBookingRows(rows: readonly VenueBookingRow[]): {
   ceremony: VenueBookingRow | null;
   reception: VenueBookingRow | null;
 } {
-  const confirmed = new Set<string>(CONFIRMED_VENDOR_STATUSES as unknown as string[]);
+  const confirmed = new Set<string>(BOOKED_EVENT_VENDOR_STATUSES as unknown as string[]);
   const live = rows.filter(
     (r) => !r.archived_at && r.status != null && confirmed.has(r.status) && clean(r.vendor_name),
   );

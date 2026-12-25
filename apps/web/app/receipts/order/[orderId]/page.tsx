@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { readOwnedEventName } from '@/lib/invited-event-reads.server';
 import { getEffectiveVatRatePct } from '@/lib/platform-settings';
 import { ORDER_STATUS_LABEL, formatPhp, isVatInclusiveServiceKey, orderSlipLegal } from '@/lib/orders';
 import { computeVatFromBase, computeVatFromGross, formatPhpFromString } from '@/lib/receipts';
@@ -34,8 +35,7 @@ export default async function OrderSlipPage({ params }: Props) {
   const supplierBill = isVatInclusiveServiceKey(order.service_key);
   let eventName: string | null = null;
   if (order.event_id && !supplierBill) {
-    const { data } = await supabase.from('events').select('display_name').eq('event_id', order.event_id).maybeSingle();
-    eventName = (data as { display_name?: string | null } | null)?.display_name?.trim() || null;
+    eventName = await readOwnedEventName(order.event_id);
   }
 
   // The figures, by the same rules the order page charges: a customer SKU stores a pre-VAT base, a supplier's

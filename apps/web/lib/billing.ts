@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { readInvitedEvents } from '@/lib/invited-event-reads.server';
 import { isVatInclusiveServiceKey, orderGrossOwed, type OrderStatus } from '@/lib/orders';
 import { formatReceiptNumber } from '@/lib/receipts';
 import { logQueryError } from '@/lib/supabase/error-detect';
@@ -83,6 +84,8 @@ export async function fetchMyPurchasesMeasured(
   userId: string,
   /** Effective rate from platform_settings (`getEffectiveVatRatePct`) — never a hardcoded 12. */
   vatRatePct = 0,
+  /** Who reads the names of the payer's own events; the server's client unless a test hands one in. */
+  eventsClient?: SupabaseClient,
 ): Promise<PurchasesRead> {
   const [ordersRes, receiptsRes] = await Promise.all([
     supabase
@@ -111,7 +114,7 @@ export async function fetchMyPurchasesMeasured(
   ];
   const nameOf = new Map<string, string>();
   if (eventIds.length > 0) {
-    const { data: evs, error: evErr } = await supabase.from('events').select('event_id,display_name').in('event_id', eventIds);
+    const { data: evs, error: evErr } = await readInvitedEvents(eventIds, 'event_id, display_name', eventsClient);
     if (evErr || !Array.isArray(evs)) {
       // The rows still draw — their heading reads "An event" — but the refusal is recorded, never swallowed.
       logQueryError('lib/billing.ts: event names', evErr, { count: eventIds.length });

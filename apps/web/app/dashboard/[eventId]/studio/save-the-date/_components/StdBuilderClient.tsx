@@ -24,7 +24,7 @@ import { SaveTheDateFilm, type StdLockup } from '@/app/[slug]/_components/save-t
 import type { MonogramMotionKey } from '@/lib/monogram-motion';
 import type { StudioAnim } from '@/app/_components/studio-reveal-player';
 import { STD_THEMES, type StdThemeId } from '@/lib/std-themes';
-import { formatEventDate } from '@/lib/events';
+import { formatEventDate } from '@/lib/event-date-words';
 import { shortDate, defaultInvitationLaunchIso } from '@/lib/save-the-date-content';
 import { saveAllStdContent } from '../actions';
 import { LOOK_PRO_REQUIRED } from '@/lib/hub-look-pro';

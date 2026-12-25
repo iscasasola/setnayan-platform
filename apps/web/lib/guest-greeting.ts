@@ -21,7 +21,7 @@
 import type { ReplyCard } from './guest-me-parts';
 import type { EventVenue } from './event-venues';
 import { VENUE_ROLE_LABEL } from './event-venues';
-import { formatEventDate, formatEventDateWithPrecision } from './events';
+import { formatEventDate, formatEventDateWithPrecision } from './event-date-words';
 
 export type GuestGreetingAsk = {
   /** The line in the display face: "Will you join us?" · "You're coming" · "You can't make it" · a shut window's. */

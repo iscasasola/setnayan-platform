@@ -1,0 +1,7 @@
+## 2026-12-25 · fix(access): a supplier sees the parts opened to it
+
+- A supplier the hosts open a part of the event to reads that part, what its own shop holds, and what every booked supplier sees. Its changes are proposals, as before.
+- The team's "who is here" and a guest's message on the day are for the hosts, their coordinator and helpers.
+- The booked coordinator, the hosts' own planner, helpers and a host whose own shop is booked are where they were.
+
+SPEC IMPACT: None.

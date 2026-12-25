@@ -30,6 +30,9 @@ GRANT UPDATE (status, hidden_by_couple) ON TABLE public.editorial_vendor_media T
 
 DROP POLICY IF EXISTS editorial_vendor_media_vendor_insert ON public.editorial_vendor_media;
 DROP POLICY IF EXISTS editorial_vendor_media_vendor_update ON public.editorial_vendor_media;
+-- A helper's refusal to add (20271401975584) has nothing left to refuse: no signed-in session adds a row. Its UPDATE and
+-- DELETE refusals stay.
+DROP POLICY IF EXISTS lh_ro_ins_editorial_vendor_media ON public.editorial_vendor_media;
 
 DO $$
 DECLARE
@@ -46,5 +49,10 @@ BEGIN
      AND privilege_type = 'UPDATE';
   IF n <> 2 THEN
     RAISE EXCEPTION 'editorial_vendor_media: the hosts'' own choice (status, hidden_by_couple) is not writable';
+  END IF;
+  SELECT count(*) INTO n FROM pg_policies
+   WHERE schemaname = 'public' AND tablename = 'editorial_vendor_media' AND cmd = 'INSERT';
+  IF n <> 0 THEN
+    RAISE EXCEPTION 'editorial_vendor_media: % policy(ies) still name INSERT, which nobody signed in holds', n;
   END IF;
 END $$;

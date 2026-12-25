@@ -9,13 +9,13 @@
 # See README.md next to this file before changing it. Adding lines is a
 # WIDENING and fails CI; removing lines is a NARROWING and does not.
 #
-# facts: 8828
+# facts: 8825
 #   schema    4
 #   rls       0
 #   rlsforce  0
 #   tpriv     701
 #   col       6367
-#   policy    1300
+#   policy    1297
 #   view      9
 #   func      447
 #
@@ -1614,22 +1614,22 @@ col	public.earned_token_vouchers.tokens_granted	anon=- authenticated=SIU
 col	public.earned_token_vouchers.tokens_remaining	anon=- authenticated=SIU
 col	public.earned_token_vouchers.vendor_id	anon=- authenticated=SIU
 col	public.earned_token_vouchers.voucher_id	anon=- authenticated=SIU
-col	public.editorial_vendor_media.boomerang_r2_key	anon=S authenticated=SIU
-col	public.editorial_vendor_media.caption	anon=S authenticated=SIU
-col	public.editorial_vendor_media.created_at	anon=S authenticated=SIU
-col	public.editorial_vendor_media.created_by	anon=S authenticated=SIU
-col	public.editorial_vendor_media.event_id	anon=S authenticated=SIU
-col	public.editorial_vendor_media.event_vendor_id	anon=S authenticated=SIU
-col	public.editorial_vendor_media.hidden_by_couple	anon=S authenticated=SIU
-col	public.editorial_vendor_media.media_id	anon=S authenticated=SIU
-col	public.editorial_vendor_media.media_type	anon=S authenticated=SIU
+col	public.editorial_vendor_media.boomerang_r2_key	anon=S authenticated=S
+col	public.editorial_vendor_media.caption	anon=S authenticated=S
+col	public.editorial_vendor_media.created_at	anon=S authenticated=S
+col	public.editorial_vendor_media.created_by	anon=S authenticated=S
+col	public.editorial_vendor_media.event_id	anon=S authenticated=S
+col	public.editorial_vendor_media.event_vendor_id	anon=S authenticated=S
+col	public.editorial_vendor_media.hidden_by_couple	anon=S authenticated=SU
+col	public.editorial_vendor_media.media_id	anon=S authenticated=S
+col	public.editorial_vendor_media.media_type	anon=S authenticated=S
 col	public.editorial_vendor_media.moderation_state	anon=S authenticated=S
-col	public.editorial_vendor_media.public_id	anon=S authenticated=SIU
-col	public.editorial_vendor_media.sort_order	anon=S authenticated=SIU
+col	public.editorial_vendor_media.public_id	anon=S authenticated=S
+col	public.editorial_vendor_media.sort_order	anon=S authenticated=S
 col	public.editorial_vendor_media.status	anon=S authenticated=SU
-col	public.editorial_vendor_media.still_r2_key	anon=S authenticated=SIU
-col	public.editorial_vendor_media.updated_at	anon=S authenticated=SIU
-col	public.editorial_vendor_media.vendor_profile_id	anon=S authenticated=SIU
+col	public.editorial_vendor_media.still_r2_key	anon=S authenticated=S
+col	public.editorial_vendor_media.updated_at	anon=S authenticated=S
+col	public.editorial_vendor_media.vendor_profile_id	anon=S authenticated=S
 col	public.event_access_requests.answerable_by_coordinator	anon=- authenticated=S
 col	public.event_access_requests.created_at	anon=- authenticated=SIU
 col	public.event_access_requests.decided_at	anon=- authenticated=SIU
@@ -7294,11 +7294,8 @@ policy	public.editorial_vendor_media|editorial_vendor_media_couple_read	mode=PER
 policy	public.editorial_vendor_media|editorial_vendor_media_couple_update	mode=PERMISSIVE cmd=UPDATE roles=authenticated using=(event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) check=(event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids))
 policy	public.editorial_vendor_media|editorial_vendor_media_host_decides	mode=PERMISSIVE cmd=UPDATE roles=authenticated using=((event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) OR (event_id IN ( SELECT em.event_id FROM event_moderators em WHERE ((em.user_id = ( SELECT auth.uid() AS uid)) AND (em.accepted_at IS NOT NULL) AND (em.removed_at IS NULL))))) check=((event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) OR (event_id IN ( SELECT em.event_id FROM event_moderators em WHERE ((em.user_id = ( SELECT auth.uid() AS uid)) AND (em.accepted_at IS NOT NULL) AND (em.removed_at IS NULL)))))
 policy	public.editorial_vendor_media|editorial_vendor_media_vendor_delete	mode=PERMISSIVE cmd=DELETE roles=authenticated using=(vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) check=NULL
-policy	public.editorial_vendor_media|editorial_vendor_media_vendor_insert	mode=PERMISSIVE cmd=INSERT roles=authenticated using=NULL check=((vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) AND (event_id IN ( SELECT chat_threads.event_id FROM chat_threads WHERE ((chat_threads.vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) AND (chat_threads.inquiry_status = 'accepted'::chat_inquiry_status)))))
 policy	public.editorial_vendor_media|editorial_vendor_media_vendor_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) OR (event_id IN ( SELECT chat_threads.event_id FROM chat_threads WHERE ((chat_threads.vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) AND (chat_threads.inquiry_status = 'accepted'::chat_inquiry_status))))) check=NULL
-policy	public.editorial_vendor_media|editorial_vendor_media_vendor_update	mode=PERMISSIVE cmd=UPDATE roles=authenticated using=(vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) check=(vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids))
 policy	public.editorial_vendor_media|lh_ro_del_editorial_vendor_media	mode=RESTRICTIVE cmd=DELETE roles=authenticated using=((NOT is_limited_helper(event_id)) OR (vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids))) check=NULL
-policy	public.editorial_vendor_media|lh_ro_ins_editorial_vendor_media	mode=RESTRICTIVE cmd=INSERT roles=authenticated using=NULL check=((NOT is_limited_helper(event_id)) OR (vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)))
 policy	public.editorial_vendor_media|lh_ro_upd_editorial_vendor_media	mode=RESTRICTIVE cmd=UPDATE roles=authenticated using=((NOT is_limited_helper(event_id)) OR (vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids))) check=NULL
 policy	public.event_access_requests|event_access_requests_coordinator_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(answerable_by_coordinator AND (requester_user_id <> ( SELECT auth.uid() AS uid)) AND (event_id IN ( SELECT current_coordinator_booked_event_ids() AS current_coordinator_booked_event_ids))) check=NULL
 policy	public.event_access_requests|event_access_requests_host_answer	mode=PERMISSIVE cmd=UPDATE roles=authenticated using=(event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) check=NULL

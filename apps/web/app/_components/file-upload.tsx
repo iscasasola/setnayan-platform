@@ -1284,9 +1284,11 @@ export function FileUpload({
     let lib: typeof import('@/lib/upload-send') | null = null;
     const ended = (out: UploadOutcome) => {
       if (!isMountedRef.current) return;
-      // Whatever the ending, the tile that was in flight is no longer in flight.
-      setInFlight((prev) => prev.filter((i) => i.id !== id));
+      // Whatever the ending, the tile that was in flight is no longer in flight — except a photo still being paired with
+      // its clean copy (below): it is on its way until it has joined the value, so no save can leave without it.
+      const landed = () => setInFlight((prev) => prev.filter((i) => i.id !== id));
       const ending = lib ? lib.uploadEnding(out, keepsFailed) : keepsFailed ? 'tile' : 'line';
+      if (!(out.ok && ending === 'landed' && originalRef)) landed();
       if (out.ok && ending === 'landed') {
         // ⏳ Handed to the host's own grid — it never joins this widget's list (`handOff`).
         if (handOffRef.current && !originalRef) {
@@ -1318,9 +1320,14 @@ export function FileUpload({
         const pairing = import('./upload-mark').then((door) => door.pairWithOriginal(out.r2Ref, originalRef));
         void pairing.then(
           () => {
-            if (isMountedRef.current) keep();
+            if (!isMountedRef.current) return;
+            landed();
+            keep();
           },
-          (err: unknown) => refuseUnmarked(err),
+          (err: unknown) => {
+            if (isMountedRef.current) landed();
+            refuseUnmarked(err);
+          },
         );
         return;
       }

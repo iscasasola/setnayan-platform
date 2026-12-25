@@ -89,7 +89,7 @@ test('4 · the walk is bounded', () => {
 
 test('5 · the layer uses the walk, and ✕ says "Closing…" while it leaves', () => {
   const layer = stripComments(readFileSync(join(process.cwd(), 'app/open-shop/_components/open-shop-layer.tsx'), 'utf8'));
-  assert.match(layer, /else stepOutOfOpenShop\(window, \(\) => router\.replace\(HOME\)\);/);
+  assert.match(layer, /else stepOutOfOpenShop\(window, \(\) => go\(HOME\)\);/);
   assert.doesNotMatch(layer, /router\.back\(\)/, 'one step back can land on another /open-shop entry');
   assert.match(layer, /closing=\{leaving\}/);
   const rise = stripComments(readFileSync(join(process.cwd(), 'app/_components/rise/rise-screen.tsx'), 'utf8'));

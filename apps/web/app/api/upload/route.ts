@@ -49,12 +49,13 @@ import {
   STORAGE_UPGRADE_HREF,
   isEvidenceUpload,
   isMediaContentType,
+  isNotShopStorage,
   uploadIsLedgered,
 } from '@/lib/supplier-storage';
 import { checkSupplierStorage, recordShopUpload } from '@/lib/supplier-storage.server';
 import { hubMusicUploadRefusal, hubMusicUploadRule } from '@/lib/hub-music';
 import { isAdminProfile } from '@/lib/admin/admin-predicate';
-import { mayActForEvent } from '@/lib/event-upload-access';
+import { mayActForEvent, mayActForShop } from '@/lib/event-upload-access';
 
 /**
  * Presigned-URL endpoint used by `<FileUpload>` to upload files directly to
@@ -783,19 +784,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
                 .eq('order_id', tenancy.id)
                 .maybeSingle()
             : tenancy.kind === 'vendor'
-              ? // A vendor's own shop. Same principle as the other three: the
-                // read runs on the CALLER's client, so RLS is the tenancy check
-                // — a vendor reaches their own row, an admin reaches any, and a
-                // stranger naming someone else's shop id gets nothing back and
-                // the same non-specific refusal. Without this arm the id was
-                // checked against `events`, which it can never match, so every
-                // vendor upload — logo, portfolio, payment QR, booth poster and
-                // the verification documents themselves — was refused 403.
-                await supabase
-                  .from('vendor_profiles')
-                  .select('vendor_profile_id')
-                  .eq('vendor_profile_id', tenancy.id)
-                  .maybeSingle()
+              ? // A shop's folder is filed by the shop: its owner, its team, or
+                // Setnayan staff. Like an event, more people can open a shop's
+                // page than may add to its folders, so this asks who may act.
+                { data: (await mayActForShop(supabase, user.id, tenancy.id)) ? { vendor_profile_id: tenancy.id } : null }
               : tenancy.kind === 'community'
                 ? // A samahan the caller belongs to — RLS on `communities`
                   // admits members only, so a stranger naming someone else's
@@ -818,7 +810,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       if (tenancy.kind === 'event' && bucketKey === 'media' && isCoupleMediaMeterPath(pathPrefix, tenancy.id)) {
         coupleMediaEventId = tenancy.id;
       }
-      if (tenancy.kind === 'vendor') {
+      // A folder that is not the shop's own storage (the couple's story) names the shop but is not counted for it.
+      if (tenancy.kind === 'vendor' && !isNotShopStorage(pathPrefix)) {
         supplierStorageShopId = tenancy.id;
       }
       // A file sent in a chat by the SHOP's side counts for the shop (chat_messages.attachment_size_bytes); a file the

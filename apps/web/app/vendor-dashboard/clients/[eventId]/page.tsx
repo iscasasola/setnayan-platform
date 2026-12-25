@@ -1,4 +1,4 @@
-import { supplierChatHref, customerCardHref, supplierThreadNoticeSearch } from '@/lib/upcoming-schedule-door';
+import { supplierChatHref, customerCardHref, supplierThreadNoticeSearch, supplierThreadPageHref } from '@/lib/upcoming-schedule-door';
 import { CopyButton } from '@/app/_components/copy-button';
 import { MONEY_NOT_OWED, ReadFailedBody, ReadFailedNote } from '../../_components/set-two/read-failed';
 import { PartPage } from '../../_components/set-two/parts';
@@ -1388,6 +1388,12 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       ? startRead(readOpenFormCount(supabase, { eventId, vendorProfileId: profile.vendor_profile_id }).catch(() => ({ status: 'unread' as const })))
       : null;
   const rawTab = typeof search.tab === 'string' ? search.tab : undefined;
+  // The older page has no Chat page: every chat link (`?tab=chat`, its own "Open chat" too) goes to the full-screen chat,
+  // with whatever the link was carrying to say.
+  if (!relationshipShellEnabled && rawTab === 'chat' && threadId) {
+    const carried = new URLSearchParams(supplierThreadNoticeSearch(search)).toString();
+    redirect(`${supplierThreadPageHref(threadId)}${carried ? `?${carried}` : ''}`);
+  }
 
   /*
     ⚖ WHERE A MONEY ANSWER COMES BACK TO (owner, live, 2026-09-20: "clicked

@@ -54,7 +54,7 @@ test('the helper card sets nothing — access is set in People with access', () 
     assert.ok(!SECTION.includes(setter), `the helper card reaches for ${setter}`);
   }
   const people = read(join(EVENT, 'details', '_components', 'people-with-access.tsx'));
-  assert.match(people, /row\.kind === 'coordinator' && !row\.isViewer \? \(\s*<RemoveCoordinator/, 'the reasoned Remove is not the coordinator’s alone');
+  assert.match(people, /\(row\.kind === 'coordinator' \|\| row\.supplierSeat\) && !row\.isViewer \? \(\s*<RemoveCoordinator/, 'the reasoned Remove is not the coordinator’s and a supplier seat’s alone');
 });
 
 test('grants only for a CURRENT limited-helper seat; the record from any seat they held', () => {

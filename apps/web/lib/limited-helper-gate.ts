@@ -219,6 +219,8 @@ export async function limitedHelperRefusalWith(
     client.rpc('supplier_proposes_only', { p_event_id: eventId }),
   ]);
   if (helper.error) return LIMITED_HELPER_CHECK_FAILED;
+  // ✋ First, because a supplier's seat is limited too (20271403505218): it is told where to propose the change.
+  if (helper.data === true && proposes.data === true) return supplierProposesRefusal(area);
   if (helper.data !== true) {
     // 🔑 Not a 'viewer' seat — but a coordinator the hosts set to LIMITED is the same grant on her own seat.
     if (seat.error) return LIMITED_HELPER_CHECK_FAILED;

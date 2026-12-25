@@ -59,7 +59,10 @@ import { getSwitcherData } from '@/app/_components/account-switcher/get-switcher
 import type { SwitcherData } from '@/app/_components/account-switcher/get-switcher-data';
 import { PromoFreeWindowBanner } from '@/app/_components/promo-free-window-banner';
 import { CohostWelcome, cohostWelcomeNotice } from './_components/cohost-welcome';
-import { ViewOnlyLine } from './_components/view-only-line';
+import { OpenedPartsLine, ViewOnlyLine } from './_components/view-only-line';
+import { openedParts, type SupplierSeatKind } from '@/lib/supplier-seat';
+import { readSupplierSeats } from '@/lib/supplier-seat.server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { DELEGATE_AREAS, resolveAreaLevel, type DelegateArea, type ModeratorPermissions } from '@/lib/delegate-areas';
 import { resolveRailAccount } from '@/app/_components/frontdoor/rail-data';
 import { resolveCommandItems } from '@/app/_components/frontdoor/command-data';
@@ -259,6 +262,8 @@ export default async function EventLayout({ children, panel, params }: Props) {
   // a delegate below, no extra trip. Only decides whether to draw the "Coordinating … · Back to your shop" line; the
   // admission itself is the shipped check above and below, untouched.
   let coordinatorSeat = false;
+  // 🧩 …and whether that seat is a SUPPLIER's, open to some parts only (`supplier_seats`): the one line says which.
+  let supplierSeatP: Promise<{ kind: SupplierSeatKind; parts: DelegateArea[] } | null> = Promise.resolve(null);
   // 🎫 …and whether that seat may open the shipped Check-in desk (owner 2026-10-28: "coordinators can also scan qr
   // codes for attendance in the reception"). The desk's OWN rule — the guest list shared, inside the window
   // (`isDelegateWithoutArea` over `applyDelegateAccessWindow`) — asked of the same seat, started now, read at the line.
@@ -340,6 +345,12 @@ export default async function EventLayout({ children, panel, params }: Props) {
       coordinatorCheckInP = applyDelegateAccessWindow(supabase, eventId, seat.permissions_json ?? null, false)
         .then((p) => resolveAreaLevel(p, 'guest_list') !== null)
         .catch(() => false);
+      supplierSeatP = readSupplierSeats(createAdminClient(), eventId)
+        .then((seats) => {
+          const kind = seats?.get(user.id)?.kind;
+          return kind ? { kind, parts: openedParts(seat.permissions_json ?? null, kind) } : null;
+        })
+        .catch(() => null);
     }
     if (seat.role_subtype === 'viewer') {
       // What the host set to Edit for them in Event Details › Event access (owner 2026-10-26) — the line names it.
@@ -704,7 +715,7 @@ export default async function EventLayout({ children, panel, params }: Props) {
   };
 
   // 🎫 The desk door on the coordinating line — false for everyone but a coordinator whose guest list is shared.
-  const coordinatorCheckIn = await coordinatorCheckInP;
+  const [coordinatorCheckIn, supplierSeat] = await Promise.all([coordinatorCheckInP, supplierSeatP]);
   return (
     <>
       {/*
@@ -902,6 +913,7 @@ export default async function EventLayout({ children, panel, params }: Props) {
                   (owner 2026-09-28). Renders nothing for everyone else. */}
               <CohostWelcome eventId={eventId} userId={user.id} />
               {limitedHelper ? <ViewOnlyLine editable={limitedHelper.editable} /> : null}
+              {supplierSeat ? <OpenedPartsLine parts={supplierSeat.parts} kind={supplierSeat.kind} /> : null}
               {/* 💾 Whose last-seen data the five main pages keep and show
                   (owner 2026-10-02, DECISION_LOG "LAST-SEEN DATA SHOWS
                   INSTANTLY, THEN REFRESHES"). Context only — the store loads
@@ -910,7 +922,7 @@ export default async function EventLayout({ children, panel, params }: Props) {
                 {/* 👀 WHO'S HERE — the event's ONE presence channel, joined here so it lives while the person moves
                     between this event's pages (owner 2026-10-29). Home's card reads it; nothing else joins one. */}
                 <EventTeamPresence
-                  enabled={teamPresenceEnabled()}
+                  enabled={teamPresenceEnabled() && !supplierSeat}
                   eventId={eventId}
                   me={{ id: user.id, name: firstName(switcherData.displayName), role: teamRole, photo: switcherData.photoUrl ?? null }}
                 >

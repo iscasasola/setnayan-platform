@@ -51,6 +51,7 @@ import {
   hubTabOfHref,
   inPageTabs,
   isJumpMarkTab,
+  IN_A_POP_UP,
   markOnThisPage,
 } from '../../_lib/hub-tabs';
 import { SITE_MENU_ANCHORS, type SiteMenuTabKey } from '../../_lib/site-menu';
@@ -216,7 +217,7 @@ function HubPageFrame({ slots, onePage = false }: HubPageProps) {
     const onClickFirst = (e: MouseEvent) => {
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       const link = (e.target as Element | null)?.closest?.('a[href]');
-      if (!link || link.getAttribute('target') === '_blank' || link.closest('[role=dialog]')) return;
+      if (!link || link.getAttribute('target') === '_blank' || link.closest(IN_A_POP_UP)) return;
       const id = markOnThisPage(link.getAttribute('href'), window.location.pathname);
       if (!id || hashOpensSheet(id)) return;
       const k = tabHolding(id);

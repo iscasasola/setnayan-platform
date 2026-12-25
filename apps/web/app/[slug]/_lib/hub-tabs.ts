@@ -129,6 +129,9 @@ export function hubTabOfHref(href: string | null | undefined): string | null {
   return v === '' ? null : v;
 }
 
+/** Inside a pop-up: its own Back entry has to close first, so its links are the browser's (`hub-shell.tsx`). */
+export const IN_A_POP_UP = '[role=dialog]';
+
 /**
  * 🎫 THE MARK AN HREF NAMES ON THIS VERY PAGE — `#site-pass`, or the page's own address with it
  * (`/maria-and-jose#site-pass`, how the ticket's button and the stubs are addressed). Null for any other page,

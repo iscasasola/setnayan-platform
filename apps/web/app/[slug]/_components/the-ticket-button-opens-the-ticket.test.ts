@@ -35,7 +35,7 @@ test('the tab shell reads it before the link does, and leaves a sheet’s own li
   assert.match(shell, /document\.removeEventListener\('click', onClickFirst, true\);/, 'the listener is never taken off');
   const first = shell.slice(shell.indexOf('const onClickFirst'), shell.indexOf('const onHash'));
   assert.match(first, /if \(e\.defaultPrevented \|\|/, 'a press already handled is handled twice');
-  assert.match(first, /link\.closest\('\[role=dialog\]'\)/);
+  assert.match(first, /link\.closest\(IN_A_POP_UP\)/);
   assert.match(first, /if \(!id \|\| hashOpensSheet\(id\)\) return;/, 'the reply sheet lost its own mark');
   assert.match(first, /e\.preventDefault\(\);\s*openMark\(id, 'push'\);/, 'Back no longer returns to the tab the guest was on');
 });

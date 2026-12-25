@@ -458,51 +458,22 @@ test('and the coordinator is admitted by that same narrow helper', async () => {
   assert.deepEqual(narrow.rows.map((x) => x.event_id), [F.eventId]);
 });
 
-// ─── 4 · ⚠ THE GAP THIS ROW DID NOT CLOSE — measured, not assumed ──────────
+// ─── 4 · THE HOST ARM IS THE HOST'S ALONE (migration 20271397536124) ───────
 //
-// 🚨 ARM 1 IS `current_event_ids()`, WHICH IS *ANY* `event_members` ROW.
-// Narrowing the vendor arm closed the caterer's door and left this one open:
-// membership is not a permission grid, and three kinds of caller hold a row —
-//   · the couple (correct — this is the arm's purpose),
-//   · EVERY accepted delegate, at ANY permission level, because
-//     `sync_delegate_membership` (20271161203067) mints member_type
-//     'coordinator' on accept regardless of what the host granted,
-//   · EVERY GUEST WHO SCANNED THE EVENT QR — `app/join/[eventId]/actions.ts`
-//     inserts member_type 'guest'.
-//
-// So a wedding guest with a session token can still advance the programme over
-// PostgREST. `decideMayAdvance` (lib/run-of-show-advance-gate.ts) already
-// refuses both — it requires member_type === 'couple' and says so in its own
-// docblock — so NOTHING reaches this through the app. It is the same shape as
-// the caterer gap: the screen and the action are narrow, the function granted
-// to `authenticated` underneath them is not.
-//
-// The tests below assert what the database ACTUALLY does today. They are
-// deliberately not written as "must be refused": that would be a red test
-// describing work nobody has scheduled. They will go RED the moment arm 1 is
-// narrowed — at which point delete them and this comment, because the gap is
-// gone. That is the intended failure mode: this is the marker, and it is
-// greppable.
+// Membership is not a permission grid: every accepted delegate carries a
+// coordinator row whatever they were granted, and every invited guest carries a
+// guest row. The function now states the rule `decideMayAdvance` states.
 
-test('⚠ KNOWN GAP · a QR-scanned GUEST can advance the programme over the RPC', async () => {
+test('an invited guest is refused, and nothing moves', async () => {
   await resetTimeline();
-  assert.deepEqual(
-    await currentEventIdsAs(F.guest),
-    [F.eventId],
-    'arm 1 admits them: a guest membership row is a membership row',
-  );
-  const res = await advanceAs(F.guest, F.blocks[0]!);
-  assert.equal(res.status, 'started', 'MEASURED, not endorsed — see the section comment');
-  assert.equal((await timeline())[0]!.run_state, 'live', 'a guest moved somebody’s wedding');
+  assert.deepEqual(await currentEventIdsAs(F.guest), [F.eventId], 'they are a member');
+  await assert.rejects(advanceAs(F.guest, F.blocks[0]!), /not_on_this_event/);
+  assert.equal((await timeline())[0]!.run_state, 'upcoming');
 });
 
-test('⚠ KNOWN GAP · a view-only delegate gets in through arm 1, not arm 2', async () => {
+test('a view-only delegate is refused, member row and all', async () => {
   await resetTimeline();
   assert.equal(await areaLevelAs(F.delegateView), 'view', 'the grid says view');
-  assert.deepEqual(
-    await currentEventIdsAs(F.delegateView),
-    [F.eventId],
-    'but accepting minted a coordinator MEMBER row, and arm 1 asks nothing else',
-  );
-  assert.equal((await advanceAs(F.delegateView, F.blocks[0]!)).status, 'started');
+  assert.deepEqual(await currentEventIdsAs(F.delegateView), [F.eventId], 'accepting minted a coordinator member row');
+  await assert.rejects(advanceAs(F.delegateView, F.blocks[0]!), /not_on_this_event/);
 });

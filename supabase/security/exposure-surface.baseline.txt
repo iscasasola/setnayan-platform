@@ -8687,14 +8687,14 @@ func	public.request_part_reopen(p_finalization_id uuid)	secdef=yes exec=authenti
 func	public.reserve_service_slot_seats(p_event_id uuid, p_slot_id uuid, p_reserved_date date, p_party_size integer, p_guest_note text)	secdef=yes exec=authenticated search_path=public
 func	public.resolve_custom_domain(p_host text)	secdef=yes exec=anon,authenticated search_path=public
 func	public.resolve_event_subdomain(p_label text)	secdef=yes exec=anon,authenticated search_path=public
-func	public.resolve_event_vendor_for_contract(p_event_id uuid, p_vendor_profile_id uuid)	secdef=yes exec=anon,authenticated search_path=public
+func	public.resolve_event_vendor_for_contract(p_event_id uuid, p_vendor_profile_id uuid)	secdef=yes exec=authenticated search_path=public
 func	public.resolve_schedule_pool(p_vendor_profile_id uuid, p_category_key text)	secdef=yes exec=anon,authenticated search_path=public
 func	public.resolve_supplies_pricing(p_sku_code text, p_service_area_code text, p_quantity integer)	secdef=no exec=anon,authenticated search_path=UNPINNED
 func	public.respond_creator_offer(p_offer_id uuid, p_response text, p_deliverable_chapter_id uuid)	secdef=yes exec=authenticated search_path=public
 func	public.respond_vendor_proposal(p_proposal_id uuid, p_response text, p_coarse_category text)	secdef=yes exec=authenticated search_path=public
 func	public.restore_deleted_guests(p_event_id uuid, p_guest_ids uuid[])	secdef=yes exec=authenticated search_path=public
 func	public.review_is_booked_through_setnayan(p_event_id uuid, p_vendor_profile_id uuid)	secdef=yes exec=authenticated search_path=public, extensions
-func	public.review_via_vendor_import(p_event_id uuid, p_vendor_profile_id uuid)	secdef=yes exec=anon,authenticated search_path=public, extensions
+func	public.review_via_vendor_import(p_event_id uuid, p_vendor_profile_id uuid)	secdef=yes exec=authenticated search_path=public, extensions
 func	public.rls_auto_enable()	secdef=yes exec=anon,authenticated search_path=pg_catalog
 func	public.rotate_guest_qr_token(p_guest_id uuid, p_actor_kind text, p_reason text)	secdef=yes exec=authenticated search_path=public
 func	public.running_late_shift_schedule(p_event_id uuid, p_block_ids uuid[], p_minutes integer)	secdef=no exec=authenticated search_path=public, pg_temp

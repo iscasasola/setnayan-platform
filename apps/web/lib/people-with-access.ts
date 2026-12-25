@@ -85,8 +85,8 @@ export type PersonRow = {
   access: GuestAccessState | null;
   /** Joined and live (a waiting seat is false). */
   live: boolean;
-  /** This seat waits because the same person already holds that one here, and a person has one seat ({@link seatWaitsLine}). */
-  waitsBehind?: 'coordinator' | 'supplier' | 'helper' | null;
+  /** Why this seat waits though the person has joined ({@link seatWaitsLine}): the seat they hold here, or a removal after it. */
+  waitsBehind?: 'coordinator' | 'supplier' | 'helper' | 'removal' | null;
   /** One cell per area for a delegate; null for a co-host (every area, Edit)
    *  and for a supplier (their booking decides — not set here yet). */
   areas: AreaCell[] | null;
@@ -176,11 +176,12 @@ function seatName(seat: SeatInput, guest: SeatGuestInput | undefined, userNames:
 }
 
 /** What the hosts read on a seat that waits behind another one the same person holds. */
-export function seatWaitsLine(row: Pick<PersonRow, 'name' | 'roleWord' | 'waitsBehind'>): string | null {
+export function seatWaitsLine(row: Pick<PersonRow, 'name' | 'waitsBehind'>): string | null {
   if (!row.waitsBehind) return null;
+  if (row.waitsBehind === 'removal') return `Waiting: ${row.name}’s access was removed after this was given. To give it, choose None, then add them again.`;
   if (row.waitsBehind === 'helper') return `Waiting: ${row.name} is already a limited helper here. Set what they can open on that row.`;
   const held = row.waitsBehind === 'supplier' ? 'a supplier’s' : 'the coordinator’s';
-  return `Waiting: ${row.name} already has ${held} access here, and each person has one. To change it, remove that access first, then choose ${row.roleWord} again.`;
+  return `Waiting: ${row.name} already has ${held} access here, and each person has one. To change it, remove both, then add them again.`;
 }
 
 /**
@@ -200,6 +201,8 @@ export function buildPeopleWithAccess(input: {
   supplierSeats?: ReadonlyMap<string, SupplierSeat>;
   /** The account behind a guest row whose seat is waiting. Absent = nobody has joined. */
   guestUsers?: ReadonlyMap<string, string>;
+  /** Waiting seats the hosts gave before they removed the same person's access: the removal is the later word. */
+  givenBeforeRemoval?: ReadonlySet<string>;
 }): PersonRow[] {
   const { hosts, seats, seatGuests, userNames, suppliers, window: w, viewerUserId, now } = input;
   const used = new Set<string>();
@@ -245,7 +248,9 @@ export function buildPeopleWithAccess(input: {
   const waitsBehind = (seat: SeatInput): PersonRow['waitsBehind'] => {
     const uid = !seat.userId && seat.guestId ? input.guestUsers?.get(seat.guestId) : undefined;
     const held = uid ? seats.find((s) => s.userId === uid)?.roleSubtype : undefined;
-    if (!uid || !held || seatIsFullCohost(held)) return null;
+    if (!uid) return null;
+    if (!held) return input.givenBeforeRemoval?.has(seat.moderatorId) ? 'removal' : null;
+    if (seatIsFullCohost(held)) return null;
     // A co-host pick goes over a helper's seat once they are coming: that one only waits to join.
     if (held !== PLANNER_ROLE) return seatIsFullCohost(seat.roleSubtype) ? null : 'helper';
     return input.supplierSeats?.get(uid)?.kind === 'supplier' ? 'supplier' : 'coordinator';

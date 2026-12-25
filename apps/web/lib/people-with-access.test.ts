@@ -285,8 +285,18 @@ test('a seat that waits behind another the same person holds says which, and wha
       guestUsers: joined ? new Map([['g-ana', 'ana']]) : undefined,
     }).find((r) => r.moderatorId === 'pick')!;
   assert.equal(build(null, true).waitsBehind, 'coordinator');
-  assert.match(seatWaitsLine(build('supplier', true))!, /^Waiting: Ana Cruz already has a supplier’s access here.*then choose Co-host again\.$/);
+  assert.match(seatWaitsLine(build('supplier', true))!, /^Waiting: Ana Cruz already has a supplier’s access here.*remove both, then add them again\.$/);
   assert.equal(seatWaitsLine(build(null, false)), null, 'not joined yet: waiting to join');
   assert.equal(seatWaitsLine(build(null, true, 'viewer')), null, 'a helper becomes the co-host once they are coming');
   assert.match(seatWaitsLine(build(null, true, 'viewer', 'viewer'))!, /already a limited helper here/);
+  const after = (given: boolean) =>
+    buildPeopleWithAccess({
+      hosts: [], suppliers: [], window: WINDOW, viewerUserId: 'x', now: NOW, userNames: new Map(),
+      seats: [seat({ moderatorId: 'pick', userId: null, guestId: 'g-ana', roleSubtype: 'viewer' })],
+      seatGuests: new Map([['g-ana', { guestId: 'g-ana', name: 'Ana Cruz', firstName: 'Ana', role: 'guest' }]]),
+      guestUsers: new Map([['g-ana', 'ana']]),
+      givenBeforeRemoval: new Set(given ? ['pick'] : []),
+    })[0]!;
+  assert.match(seatWaitsLine(after(true))!, /was removed after this was given.*choose None, then add them again\.$/);
+  assert.equal(seatWaitsLine(after(false)), null, 'joined, and not coming yet: waiting to join');
 });

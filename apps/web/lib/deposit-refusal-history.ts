@@ -14,7 +14,8 @@ export type RefusalClosure =
   | 'supplier_confirmed'
   | 'setnayan_ruled_it_stands'
   | 'booking_deleted'
-  | 'cleared_by_service';
+  | 'cleared_by_service'
+  | 'later_payment_counts';
 
 export const REFUSAL_CLOSURE_LABEL: Record<RefusalClosure, string> = {
   couple_resent: 'the couple sent it again',
@@ -22,6 +23,7 @@ export const REFUSAL_CLOSURE_LABEL: Record<RefusalClosure, string> = {
   setnayan_ruled_it_stands: 'Setnayan ruled the payment stands',
   booking_deleted: 'the booking was removed',
   cleared_by_service: 'cleared by Setnayan tooling',
+  later_payment_counts: 'a later payment took its place',
 };
 
 export type DepositRefusalHistoryRow = {

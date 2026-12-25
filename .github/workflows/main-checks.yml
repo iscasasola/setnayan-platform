@@ -1,0 +1,40 @@
+name: main-checks
+
+# The full checks on main (ci.yml, e2e.yml) run every two hours, not on every merge. scripts/main-checks.mjs decides,
+# in seconds, on each merge; it also goes red when one of those runs failed. Every pull request is still checked in full.
+#
+#   Check main now:  gh workflow run ci.yml --ref main && gh workflow run e2e.yml --ref main
+
+on:
+  push:
+    branches: [main]
+  # The backstop for the last merges of a day. GitHub runs schedules late, so this is not the clock; merges are.
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+
+# One at a time, so two merges together cannot both start the checks. GitHub keeps the newest waiting run.
+concurrency:
+  group: main-checks
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  check-main:
+    name: check main every two hours
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/main-checks.mjs
+          sparse-checkout-cone-mode: false
+      - name: Start the full checks if two hours have passed, and report any that failed
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.run_id }}
+        run: node scripts/main-checks.mjs

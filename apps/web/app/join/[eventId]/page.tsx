@@ -14,6 +14,10 @@ import { DoorShell } from '@/app/_components/door/door-shell';
 import { eventWordsForEvent } from '@/app/[slug]/_lib/event-words';
 import { INVITATION_ONLY_LINE } from '@/lib/invite-arrival';
 import { InvalidTokenScreen } from './_components/join-shell';
+import { resolveEffectiveVisibility } from '@/lib/launch-save-the-date';
+import { readGuestSession } from '@/lib/guest-session';
+import { inviteReplyPath } from '@/lib/invite-arrival';
+import { getCurrentUser } from '@/lib/auth';
 
 export const metadata = { title: 'Join event' };
 
@@ -60,7 +64,7 @@ export default async function JoinPage({ params, searchParams }: Props) {
       // `event_date_precision` travels WITH `event_date` everywhere it is shown.
       // The column alone cannot say whether it is a decided day or a placeholder,
       // and this screen prints it to a stranger. See `doorMeta` in join-shell.tsx.
-      'event_id, public_id, display_name, event_date, event_date_precision, venue_name, slug, rsvp_ask_config',
+      'event_id, public_id, display_name, event_date, event_date_precision, venue_name, slug, rsvp_ask_config, landing_page_visibility, scheduled_launch_at, std_launched_at',
     )
     .eq('event_id', eventId)
     .maybeSingle();
@@ -72,6 +76,17 @@ export default async function JoinPage({ params, searchParams }: Props) {
   }
   if (!event) {
     return <InvalidTokenScreen />;
+  }
+
+  // 🔒 A PRIVATE EVENT ANSWERS HERE AS `/{slug}/invite` DOES (guest walk, 25 Dec 2026): exactly like an event that is not
+  // there, before anything about it is drawn — "Request sent" below included. The actions already refused to write; this
+  // is the page saying the same. Someone the event already KNOWS is not turned away: a guest whose link this device
+  // holds goes on to their reply, and a member goes where `JoinFlow` sends every member. A guest's own link
+  // (`/{slug}?invite=…`) never comes through this page.
+  if (resolveEffectiveVisibility(event) === 'private') {
+    const session = await readGuestSession();
+    if (session && session.event_id === eventId && event.slug) redirect(inviteReplyPath(event.slug));
+    if (!(await isMemberHere(admin, eventId))) return <InvalidTokenScreen />;
   }
 
   // "Request sent" (prototype 7c) — where both join actions land a request.
@@ -140,4 +155,19 @@ export default async function JoinPage({ params, searchParams }: Props) {
       returnPath={token ? `/join/${eventId}?token=${token}` : `/join/${eventId}`}
     />
   );
+}
+
+/** Does the signed-in account already belong to this event? A failed read is not "no" — it throws, as `JoinFlow` does. */
+async function isMemberHere(admin: ReturnType<typeof createAdminClient>, eventId: string): Promise<boolean> {
+  const user = await getCurrentUser();
+  if (!user) return false;
+  const { data, error } = await admin
+    .from('event_members')
+    .select('user_id')
+    .eq('event_id', eventId)
+    .eq('user_id', user.id)
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error(`join: could not read the membership: ${error.message}`);
+  return data != null;
 }

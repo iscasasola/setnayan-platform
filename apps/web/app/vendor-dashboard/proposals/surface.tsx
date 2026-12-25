@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { FilePlus2, FileText, Plus } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { fetchVendorPoolBookings } from '@/lib/vendor-schedule';
 import {
@@ -15,7 +16,7 @@ import {
 } from '@/lib/vendor-proposals';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { ValidUntilPicker } from '@/app/_components/valid-until-picker';
-import { cancelledQuoteIds } from '@/lib/cancelled-quote';
+import { cancelledQuoteIdsInLists, type ListedQuote } from '@/lib/cancelled-quote-lists.server';
 import { manilaTodayIsoFor } from '@/lib/quote-valid-until';
 import { createProposal, saveTemplate } from './actions';
 import { TemplateList } from './_components/template-list';
@@ -148,15 +149,15 @@ export default async function VendorProposalsPage({ searchParams }: Props) {
   // ⏳ Expiry wins (N9): a live quote past its date is "Expired" here too, as the chat says.
   const quoteDay = manilaTodayIsoFor(Date.now());
   const proposals = ((proposalRows ?? []) as ProposalRow[]).map((p) => ({ ...p, status: quoteStatusNow(p, quoteDay) }));
-  // "Cancelled" is the newest quote of a pair, retired with nothing after it. This page holds one page of rows, so the
-  // events behind its retired rows are read whole; a refused read leaves the plain word.
-  const retiredEvents = [...new Set(proposals.filter((p) => p.status === 'superseded' && p.event_id).map((p) => p.event_id as string))];
+  // "Cancelled" is the newest quote of a pair whose booking is gone. This page holds one page of rows, so the events
+  // behind its retired and accepted rows are read whole; a refused read leaves the plain word.
+  const retiredEvents = [...new Set(proposals.filter((p) => ['superseded', 'accepted'].includes(p.status) && p.event_id).map((p) => p.event_id as string))];
   const { data: pairRows, error: pairRowsError } = retiredEvents.length > 0
-    ? await supabase.from('vendor_proposals').select('proposal_id, status, created_at, event_id')
+    ? await supabase.from('vendor_proposals').select('proposal_id, status, created_at, event_id, resolved_at')
         .eq('vendor_profile_id', profile.vendor_profile_id).in('event_id', retiredEvents)
     : { data: [], error: null };
   if (pairRowsError) logQueryError('VendorProposalsSurface.retired', pairRowsError, { vendorProfileId: profile.vendor_profile_id }, 'graceful_degrade');
-  const cancelledIds = cancelledQuoteIds((pairRows ?? []) as { proposal_id: string; status: string; created_at: string; event_id: string | null }[]);
+  const cancelledIds = await cancelledQuoteIdsInLists(createAdminClient(), profile.vendor_profile_id, (pairRows ?? []) as ListedQuote[]);
   if (proposalRowsError) {
     logQueryError(
       'VendorProposalsSurface.rows',

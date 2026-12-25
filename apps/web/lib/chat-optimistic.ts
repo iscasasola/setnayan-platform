@@ -16,6 +16,8 @@
  * "Not sent". `lib/a-sent-message-shows-at-once.test.ts` holds the rules below.
  */
 
+import { isHostsSideLine } from './chat-bubble-owner';
+
 export type PendingSend = {
   tempId: string;
   threadId: string;
@@ -86,7 +88,8 @@ export function sameWords(a: string, b: string): boolean {
 }
 
 export function matchesPending(row: SentRowLike, pending: PendingSend, viewerRole: string): boolean {
-  if (row.sender_role !== viewerRole) return false;
+  // 🗣 On the hosts' side the coordinator's own line comes back stamped `coordinator`.
+  if (viewerRole === 'couple' ? !isHostsSideLine(row) : row.sender_role !== viewerRole) return false;
   if (!sameWords(row.body ?? '', pending.body)) return false;
   // A file rode it → the row must carry one. Not the same NAME: compression may rename it (photo.HEIC → photo.jpg).
   if (pending.fileName && !(row.attachment_name ?? '').trim()) return false;

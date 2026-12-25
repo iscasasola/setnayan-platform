@@ -237,6 +237,7 @@ test('8 · one fixture, one count: the event dashboard’s Today and My Home’s
     suppliers: { booked: 1, of: 6, toDecide: [{ name: 'Ilaw Lights', vendorId: 'v1' }], replied: 0 },
     moved: null,
     checklist: { done: 2, total: 10, open: 8, next: [{ id: 't1', title: 'Pick the menu', dueDate: day(2), daysUntilDue: 2 }], dueThisWeek: 1 },
+    closed: { guests: false, schedule: false },
     schedule: { chapters: 2, now: [], next: [], then: [], toApprove: 1, needYou: 0, oweTimes: 0 },
     hub: null,
     access: { ok: true, count: 1, claims: [] },

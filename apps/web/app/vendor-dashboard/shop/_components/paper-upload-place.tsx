@@ -72,10 +72,10 @@ const BRANCH_ROWS: ReadonlyArray<{ slot: ReadableSlotKey; title: string; hint: s
   hint: slot === 'bir_2303' ? 'This branch’s own — its TIN ends in its branch code' : 'This branch’s own, from its city hall',
 }));
 
-/** What the upload place's action answers — the shop's (`updateDocUploadInline`) and a branch's (`branchRequest`) alike. */
 /** The check refuses a bigger paper (`checkPaperFile`), so the picker does, in the same number, before it goes up. */
 const PAPER_MAX_MB = PAPER_MAX_BYTES / (1024 * 1024);
 
+/** What the upload place's action answers — the shop's (`updateDocUploadInline`) and a branch's (`branchRequest`) alike. */
 type PlaceResult = { ok: true; reports?: IntakeReport[] } | { ok: false; error: string };
 type PlaceAction = (fd: FormData) => Promise<PlaceResult>;
 

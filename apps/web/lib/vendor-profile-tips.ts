@@ -60,7 +60,7 @@ export function buildProfileTips(s: ProfileTipStats): ProfileTip[] {
       key: 'profile',
       message: `Your profile is ${Math.round(
         s.profile_completeness_pct,
-      )}% complete — add more photos and service details. Complete profiles get about 3× more inquiries.`,
+      )}% complete — add more photos and service details. Couples see more of what you do.`,
       weight: 100 - s.profile_completeness_pct,
     });
   }

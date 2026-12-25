@@ -113,3 +113,38 @@ AS $function$
                            AND em.member_type IN ('couple', 'guest'))
      AND public.chat_group_is_member(t.thread_id, auth.uid());
 $function$;
+
+-- The event's group chats: the coordinator's place in them follows the same one switch.
+CREATE OR REPLACE FUNCTION public.chat_group_person_kind(p_event_id uuid, p_user_id uuid)
+ RETURNS text
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  SELECT CASE
+    WHEN p_user_id IS NULL OR p_event_id IS NULL THEN NULL
+    WHEN EXISTS (SELECT 1 FROM public.event_members em
+                  WHERE em.event_id = p_event_id AND em.user_id = p_user_id
+                    AND em.member_type = 'couple') THEN 'host'
+    WHEN EXISTS (SELECT 1 FROM public.event_members em
+                  WHERE em.event_id = p_event_id AND em.user_id = p_user_id
+                    AND em.member_type = 'coordinator')
+     -- Switched off as a whole: a coordinator who is also a booked shop, or a guest, is that and no more.
+     AND NOT public.seat_is_switched_off(p_event_id, p_user_id)
+      THEN CASE WHEN public.seat_is_a_suppliers(p_event_id, p_user_id) THEN 'supplier' ELSE 'coordinator' END
+    WHEN EXISTS (SELECT 1 FROM public.chat_threads t
+                   JOIN public.vendor_profiles vp ON vp.vendor_profile_id = t.vendor_profile_id
+                  WHERE t.event_id = p_event_id AND t.kind = 'supplier'
+                    AND vp.user_id = p_user_id)
+      OR EXISTS (SELECT 1 FROM public.chat_threads t
+                   JOIN public.vendor_team_members tm ON tm.vendor_profile_id = t.vendor_profile_id
+                  WHERE t.event_id = p_event_id AND t.kind = 'supplier'
+                    AND tm.user_id = p_user_id AND tm.deactivated_at IS NULL) THEN 'supplier'
+    WHEN EXISTS (SELECT 1 FROM public.event_members em
+                   JOIN public.guests g ON g.guest_id = em.guest_id
+                  WHERE em.event_id = p_event_id AND em.user_id = p_user_id
+                    AND em.member_type = 'guest'
+                    AND g.event_id = p_event_id AND g.deleted_at IS NULL) THEN 'guest'
+    ELSE NULL
+  END;
+$function$;

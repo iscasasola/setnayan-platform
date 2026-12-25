@@ -37,7 +37,7 @@ test('1 · a counter with no amount is unknown, not ₱0', async () => {
   const quote = {
     proposalId: 'p', title: 'Lights and sound', status: 'sent', totalCentavos: C(51_000),
     lines: [{ key: 'l0', label: 'Lights and sound', detail: null, amountCentavos: C(51_000) }],
-    planRows: [], creditCentavos: 0, floorCentavos: null, paidSeqs: [], locks: { quote: false, plan: false },
+    planRows: [], creditCentavos: 0, floorCentavos: null, paidSeqs: [], heldCentavos: {}, locks: { quote: false, plan: false },
   };
   const ask = (amountCentavos: number | null) => ({
     askId: 'c1', subject: 'quote' as const, note: 'Can we meet lower?', askedAt: '2026-11-20T02:00:00Z', status: 'open' as const,
@@ -57,7 +57,7 @@ test('1b · the counter FACE, its ⓘ details and its folded line say unknown to
   const quote = {
     proposalId: 'p', title: 'Lights and sound', status: 'sent', totalCentavos: C(51_000),
     lines: [{ key: 'l0', label: 'Lights and sound', detail: null, amountCentavos: C(51_000) }],
-    planRows: [], creditCentavos: 0, floorCentavos: null, paidSeqs: [], locks: { quote: false, plan: false },
+    planRows: [], creditCentavos: 0, floorCentavos: null, paidSeqs: [], heldCentavos: {}, locks: { quote: false, plan: false },
   };
   const ask = (amountCentavos: number | null, over: Record<string, unknown> = {}) => ({
     askId: 'c1', subject: 'quote' as const, note: 'Can we meet lower?', askedAt: '2026-11-20T02:00:00Z', status: 'open' as const,

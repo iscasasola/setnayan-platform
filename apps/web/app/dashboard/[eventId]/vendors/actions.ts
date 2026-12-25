@@ -156,6 +156,7 @@ import {
   type EditablePlanRow,
 } from '@/lib/self-added-payment-plan';
 import { lastPlanReplot } from '@/lib/plan-replot';
+import { PLAN_PAYMENT_COLUMNS, planMoney, planPaymentOf, type PlanPaymentRow } from '@/lib/plan-payments';
 import { manilaTodayIso } from '@/lib/vendor-cashflow';
 import { budgetPaymentProofPolicy, parseClientRef } from '@/lib/r2-client-ref';
 import { readPayWaysForRecord, writePayWaysToContactCard } from '@/lib/self-added-pay-ways.server';
@@ -6070,8 +6071,10 @@ export type SelfAddedSupplierPrefill = {
   planDates?: { lockIso: string; eventIso: string | null };
   /** Each plan row's stored `seq`, in `planRows` order — posted back so a payment stays on its instalment. */
   planSeqs?: Array<number | null>;
-  /** Instalments with a payment logged against them that was not refused — the card keeps them as they are. */
+  /** Instalments the money logged (and not refused) covers — the card keeps them as they are. */
   settledSeqs?: number[];
+  /** What each instalment already holds, in pesos: a part-paid one never goes under it. */
+  heldPhp?: Record<number, number>;
   /** The newest plan a price change replaced (`replot_history`) — "Price changed ₱A → ₱B · plan updated". */
   lastReplot?: { fromPhp: number; toPhp: number; at: string } | null;
   /** How to pay them. `null` = the read was refused — said on the card, never drawn as "none added". */
@@ -6148,14 +6151,12 @@ export async function loadSelfAddedSupplier(
       .maybeSingle(),
     hasClaimAsk(supabase, eventId, vendorId),
     supabase.from('events').select('event_date').eq('event_id', eventId).maybeSingle(),
-    // Settled instalments — a payment logged against the seq, not refused (the re-plot's own reading).
+    // What the money covers (the re-plot's own reading, `planMoney`). Nobody can refuse a payment to them: no account.
     supabase
       .from('event_vendor_payments')
-      .select('schedule_instance_seq')
+      .select(PLAN_PAYMENT_COLUMNS)
       .eq('event_id', eventId)
-      .eq('vendor_id', vendorId)
-      .not('schedule_instance_seq', 'is', null)
-      .is('payment_refused_at', null),
+      .eq('vendor_id', vendorId),
     readPayWaysForRecord(supabase, eventId, row.manual_vendor_id),
   ]);
   // A refused read is not an empty supplier: pre-filling blanks over a real
@@ -6178,6 +6179,9 @@ export async function loadSelfAddedSupplier(
     address_latitude: number | string | null;
     address_longitude: number | string | null;
   } | null;
+
+  const storedPlan = Array.isArray(planRow?.instances_json) ? (planRow.instances_json as { seq: number; amount_php: number | null }[]) : [];
+  const money = planMoney(storedPlan, ((paidRes.data ?? []) as unknown as PlanPaymentRow[]).map((p) => planPaymentOf(p, null)));
 
   const lat = m?.address_latitude == null ? NaN : Number(m.address_latitude);
   const lng = m?.address_longitude == null ? NaN : Number(m.address_longitude);
@@ -6222,13 +6226,8 @@ export async function loadSelfAddedSupplier(
         eventIso: eventRes.error ? null : ((eventRes.data as { event_date: string | null } | null)?.event_date ?? null) || null,
       },
       planSeqs: planInstanceSeqs(planRow?.instances_json),
-      settledSeqs: [
-        ...new Set(
-          ((paidRes.data ?? []) as Array<{ schedule_instance_seq: number | null }>)
-            .map((p) => p.schedule_instance_seq)
-            .filter((n): n is number => typeof n === 'number'),
-        ),
-      ],
+      settledSeqs: money.coveredSeqs,
+      heldPhp: money.heldPhp,
       lastReplot: lastPlanReplot(planRow?.replot_history),
       payWays: waysRes.status === 'ok' ? waysRes.ways : null,
     },

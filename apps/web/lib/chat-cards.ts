@@ -365,6 +365,8 @@ export function resplitAfterCounter(
   rows: readonly StoredPlanRow[],
   newTotalCentavos: number,
   paidSeqs: ReadonlySet<number>,
+  /** What each row already holds (`quotePlanMoney`): a part-paid row never goes under it. */
+  held: Readonly<Record<number, number>> = {},
 ): { rows: StoredPlanRow[]; owedBackCentavos: number } {
   const out = [...rows].map((r) => ({ ...r })).sort((a, b) => a.seq - b.seq);
   const sum = out.reduce((s, r) => s + r.amount_centavos, 0);
@@ -393,7 +395,7 @@ export function resplitAfterCounter(
     if (need <= 0) break;
     const cur = out[i]!;
     const amt = Math.max(0, cur.amount_centavos);
-    const take = Math.min(amt, need);
+    const take = Math.min(Math.max(0, amt - (held[cur.seq] ?? 0)), need);
     out[i] = { ...cur, amount_centavos: amt - take, raw_centavos: Math.max(0, (cur.raw_centavos ?? amt) - take) };
     need -= take;
   }
@@ -417,6 +419,7 @@ export function counterOutcome(input: {
   floorCentavos: number | null;
   planRows: readonly StoredPlanRow[] | null;
   paidSeqs: ReadonlySet<number>;
+  heldCentavos?: Readonly<Record<number, number>>;
 }): { newTotalCentavos: number; wasCentavos: number; rows: StoredPlanRow[] | null; owedBackCentavos: number; refusal: string | null } {
   let was = input.totalCentavos;
   let newTotal = Math.round(input.amountCentavos);
@@ -426,7 +429,7 @@ export function counterOutcome(input: {
     was = hit.amountCentavos!;
     newTotal = input.totalCentavos - was + Math.round(input.amountCentavos);
   }
-  const split = input.planRows && input.planRows.length > 0 ? resplitAfterCounter(input.planRows, newTotal, input.paidSeqs) : null;
+  const split = input.planRows && input.planRows.length > 0 ? resplitAfterCounter(input.planRows, newTotal, input.paidSeqs, input.heldCentavos) : null;
   const owed = split?.owedBackCentavos ?? 0;
   const refusal = owed > 0
     ? `${formatCentavos(owed)} would be owed back to the couple — what was paid is the floor.`

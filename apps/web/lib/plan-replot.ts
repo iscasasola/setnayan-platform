@@ -5,8 +5,9 @@
  * (DECISION_LOG 2026-10-29 "AN ACCEPTED PRICE CHANGE ALWAYS RE-PLOTS THE UNPAID PAYMENTS".)
  *
  * The rule, in one place:
- *   · a SETTLED instalment — any payment logged against its `seq` that the supplier did not refuse (paid, or
- *     waiting for their OK) — NEVER changes: that money has already left the couple's hands;
+ *   · a SETTLED instalment — the money covers it, confirmed or waiting for their OK, whether or not a payment names
+ *     it (`planMoney`, lib/plan-payments.ts) — NEVER changes: that money has already left the couple's hands;
+ *   · a PART-PAID one never goes under what it already holds; only its open part re-splits with the rest;
  *   · the UNPAID instalments share what is left of the new price (`new total − settled`) in the SAME PROPORTIONS
  *     they had before — the plan's own rule, kept: a 30/70 plan stays 30/70 of what is left;
  *   · whole pesos per instalment; the rounding lands on the LAST unpaid instalment, so the plan adds up exactly;
@@ -44,9 +45,12 @@ export function replotAmounts(
   amounts: ReadonlyArray<number | null>,
   settled: ReadonlyArray<boolean>,
   newTotalPhp: number,
+  /** What a part-paid row already holds, in pesos. Absent = nothing. */
+  held: ReadonlyArray<number> = [],
 ): ReplotCore {
   const amt = amounts.map((a) => (a != null && Number.isFinite(a) ? a : 0));
-  const paid = round2(amt.reduce((s, a, i) => (settled[i] ? s + a : s), 0));
+  const floor = amt.map((a, i) => (settled[i] ? 0 : Math.min(Math.max(0, a), held[i] ?? 0)));
+  const paid = round2(amt.reduce((s, a, i) => s + (settled[i] ? a : floor[i]!), 0));
   const remaining = round2(newTotalPhp - paid);
   const unpaid = amt.map((_, i) => i).filter((i) => !settled[i]);
   const next: Array<number | null> = amt.map((a) => a);
@@ -55,11 +59,12 @@ export function replotAmounts(
     return { next, balancePhp: remaining > 0 ? remaining : 0, overByPhp: remaining < 0 ? -remaining : 0 };
   }
   if (remaining <= 0) {
-    for (const i of unpaid) next[i] = null;
+    // A part-paid row asks for what it already holds; the rest go.
+    for (const i of unpaid) next[i] = floor[i]! > 0 ? floor[i]! : null;
     return { next, balancePhp: 0, overByPhp: -remaining };
   }
 
-  let weights = unpaid.map((i) => Math.max(0, amt[i]!));
+  let weights = unpaid.map((i) => Math.max(0, amt[i]!) - floor[i]!);
   let total = weights.reduce((s, w) => s + w, 0);
   if (total <= 0) {
     weights = unpaid.map(() => 1);
@@ -69,10 +74,10 @@ export function replotAmounts(
   unpaid.forEach((i, k) => {
     if (k < unpaid.length - 1) {
       const a = Math.round((remaining * weights[k]!) / total);
-      next[i] = a;
+      next[i] = round2(a + floor[i]!);
       given += a;
     } else {
-      next[i] = round2(remaining - given);
+      next[i] = round2(Math.max(0, remaining - given) + floor[i]!);
     }
   });
   // A share that rounded to nothing is not a payment — `buildCouplePaymentPlan` refuses an amount of zero.
@@ -106,7 +111,7 @@ export function amountText(n: number): string {
 
 /**
  * Re-plot a stored plan (`event_vendor_payment_plan.instances_json`) to a new agreed total. `settledSeqs` are the
- * instalments with a payment logged against them that was not refused.
+ * instalments the money covers, `heldPhp` what each part-paid one holds (`planMoney`).
  *
  * An unpaid PERCENT instalment stays percent when its percent of the new price IS its new amount (a plan with nothing
  * paid keeps its 50/50 as 50/50); otherwise it becomes the fixed amount it now is — and its `authored` rule follows,
@@ -116,6 +121,7 @@ export function replotInstances(
   instances: ReadonlyArray<ReplotInstance>,
   settledSeqs: ReadonlySet<number> | ReadonlyArray<number>,
   newTotalPhp: number,
+  heldPhp: Readonly<Record<number, number>> = {},
 ): ReplotResult {
   const settledSet = settledSeqs instanceof Set ? settledSeqs : new Set(settledSeqs as ReadonlyArray<number>);
   const rows = [...instances].sort((a, b) => a.seq - b.seq);
@@ -127,6 +133,7 @@ export function replotInstances(
     rows.map((r) => r.amount_php),
     rows.map((r) => settledSet.has(r.seq)),
     newTotalPhp,
+    rows.map((r) => heldPhp[r.seq] ?? 0),
   );
   const out: ReplotInstance[] = [];
   rows.forEach((r, i) => {

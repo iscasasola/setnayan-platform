@@ -202,6 +202,8 @@ export function offerVersion(input: {
   quoteCardIds: readonly string[] | null;
   paymentSchedule: unknown;
   paidSeqs: ReadonlySet<number>;
+  /** Everything confirmed on the plan (`quotePlanMoney`): the price never goes under it. */
+  paidCentavos?: number;
   today: string;
   eventDate: string | null;
   now: Date;
@@ -230,6 +232,7 @@ export function offerVersion(input: {
   const lineItems: DropLine[] = [...kept.map((l) => ({ ...l })), offerLine];
   const totalCentavos = input.totalCentavos + current + (named.amount_centavos ?? 0);
   if (totalCentavos < 0) return { ok: false, reason: applyRefusalWords('NO_FIT') };
+  if (totalCentavos < (input.paidCentavos ?? 0)) return { ok: false, reason: applyRefusalWords('PAID_ROW_CHANGED') };
   const plan = resplitPlan(input.paymentSchedule, totalCentavos, input.paidSeqs);
   if (!plan.ok) return plan;
   return { ok: true, version: { lineItems, totalCentavos, paymentSchedule: plan.schedule, fit, savesMoreCentavos: input.totalCentavos - totalCentavos } };

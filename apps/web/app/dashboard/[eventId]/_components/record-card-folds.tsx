@@ -221,6 +221,7 @@ export function RecordCardFolds({
               dates: edit.planDates ?? { lockIso: todayIso(), eventIso: null },
               seqs: edit.planSeqs,
               settledSeqs: edit.settledSeqs,
+              heldPhp: edit.heldPhp,
               keptTotalPhp: keptTotalPhp !== undefined ? keptTotalPhp : Number.isFinite(keptTotal) && keptTotal > 0 ? keptTotal : null,
               lastReplot: edit.lastReplot ?? null,
               onLine: onPlanLine,

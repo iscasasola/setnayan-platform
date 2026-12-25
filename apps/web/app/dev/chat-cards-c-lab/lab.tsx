@@ -67,6 +67,7 @@ const QUOTE: QuoteForCard = {
   creditCentavos: 0,
   floorCentavos: C(60_000),
   paidSeqs: [0],
+  heldCentavos: { 0: C(30_000) },
   locks: { quote: false, plan: false },
   extras: [
     { id: 'x1', label: 'Drone coverage', qty: 1, pricePhp: 5_000, free: false },
@@ -92,6 +93,7 @@ const NEGO: NegotiationQuote = {
   creditCentavos: 0,
   floorCentavos: C(30_000),
   paidSeqs: [0],
+  heldCentavos: { 0: C(30_000) },
   locks: { quote: false, plan: false },
 };
 const COUNTER = (over: Partial<ChangeAskRow>): ChangeAskRow => ({
@@ -117,6 +119,7 @@ const FACE_QUOTE: NegotiationQuote = {
   ],
   floorCentavos: null,
   paidSeqs: [],
+  heldCentavos: {},
 };
 const FACE_ASK = (over: Partial<ChangeAskRow>): ChangeAskRow =>
   COUNTER({ note: 'Can you do this? Our budget is tight.', askedAt: `${FACE_TODAY}T02:00:00Z`, amountCentavos: C(40_000), goodUntil: '2026-11-24', ...over });
@@ -227,7 +230,7 @@ export default async function LaneCLab({ searchParams }: { searchParams: Promise
       case 'counter':
         return <NegotiateDraft threadId={THREAD} kind="counter" viewer="couple" supplierName="Lumina Studio" returnPath={BACK} seed={{ quote: empty ? { ...NEGO, locks: { quote: true, plan: false } } : NEGO, today: TODAY, amount: '55000' }} />;
       case 'plan':
-        return <NegotiateDraft threadId={THREAD} kind="plan" viewer={empty ? 'vendor' : 'couple'} supplierName="Lumina Studio" returnPath={BACK} seed={{ quote: empty ? { ...NEGO, locks: { quote: false, plan: true } } : sp.paid === '1' ? NEGO : { ...NEGO, paidSeqs: [], floorCentavos: null }, today: TODAY }} />;
+        return <NegotiateDraft threadId={THREAD} kind="plan" viewer={empty ? 'vendor' : 'couple'} supplierName="Lumina Studio" returnPath={BACK} seed={{ quote: empty ? { ...NEGO, locks: { quote: false, plan: true } } : sp.paid === '1' ? NEGO : { ...NEGO, paidSeqs: [], heldCentavos: {}, floorCentavos: null }, today: TODAY }} />;
       case 'countercard':
         return (
           <div className="grid gap-3">

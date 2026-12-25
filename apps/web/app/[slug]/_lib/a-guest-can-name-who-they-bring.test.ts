@@ -49,8 +49,8 @@ const WRITE = (() => {
   // +4600: the block grew each seat's meal/dietary + a details-only branch, and
   // the linked-account name lock (2026-09-29); the end must still reach the
   // primary's `plus_one_name` mirror. +6400 since 2026-10-25: a ticked seat is written as attending, a minted one too
-  // (the "They're coming" tick).
-  const block = ACTIONS.slice(Math.max(0, at - 1800), at + 6400);
+  // (the "They're coming" tick). +11400 since 2026-12-24: a no declines the +1s (`declineTheirPlusOnes`), above the write.
+  const block = ACTIONS.slice(Math.max(0, at - 1800), at + 11400);
   assert.ok(block.includes('firstNamed'), 'the window no longer reaches the end of the plus-one write');
   return block;
 })();

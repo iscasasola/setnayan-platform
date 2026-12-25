@@ -344,8 +344,8 @@ tpriv	public.moodboard_theme_templates|authenticated	SIUD
 tpriv	public.nav_slot_override|anon	SIUD
 tpriv	public.nav_slot_override|authenticated	SIUD
 tpriv	public.notice_closes|authenticated	SIUD
-tpriv	public.notifications|anon	SIUD
-tpriv	public.notifications|authenticated	SIUD
+tpriv	public.notifications|anon	SID
+tpriv	public.notifications|authenticated	SID
 tpriv	public.npc_filing_tasks|anon	SIUD
 tpriv	public.npc_filing_tasks|authenticated	SIUD
 tpriv	public.oauth_grants|authenticated	D
@@ -3651,15 +3651,15 @@ col	public.notice_closes.close_count	anon=- authenticated=SIU
 col	public.notice_closes.closed_at	anon=- authenticated=SIU
 col	public.notice_closes.notice_key	anon=- authenticated=SIU
 col	public.notice_closes.user_id	anon=- authenticated=SIU
-col	public.notifications.body	anon=SIU authenticated=SIU
-col	public.notifications.created_at	anon=SIU authenticated=SIU
-col	public.notifications.event_id	anon=SIU authenticated=SIU
-col	public.notifications.notification_id	anon=SIU authenticated=SIU
-col	public.notifications.read_at	anon=SIU authenticated=SIU
-col	public.notifications.related_url	anon=SIU authenticated=SIU
-col	public.notifications.title	anon=SIU authenticated=SIU
-col	public.notifications.type	anon=SIU authenticated=SIU
-col	public.notifications.user_id	anon=SIU authenticated=SIU
+col	public.notifications.body	anon=SI authenticated=SI
+col	public.notifications.created_at	anon=SI authenticated=SI
+col	public.notifications.event_id	anon=SI authenticated=SI
+col	public.notifications.notification_id	anon=SI authenticated=SI
+col	public.notifications.read_at	anon=SI authenticated=SIU
+col	public.notifications.related_url	anon=SI authenticated=SI
+col	public.notifications.title	anon=SI authenticated=SI
+col	public.notifications.type	anon=SI authenticated=SI
+col	public.notifications.user_id	anon=SI authenticated=SI
 col	public.npc_filing_tasks.counsel_gated	anon=SIU authenticated=SIU
 col	public.npc_filing_tasks.created_at	anon=SIU authenticated=SIU
 col	public.npc_filing_tasks.detail	anon=SIU authenticated=SIU

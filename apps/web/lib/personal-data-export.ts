@@ -336,7 +336,8 @@ export async function buildPersonalDataExport(
     ownEventPutOffsRes,
   ] = await Promise.all([
     supabase.from('users').select('*').eq('user_id', user.id).maybeSingle(),
-    supabase
+    // The server's client when there is one: an invited seat's event does not travel on the person's own session.
+    (admin ?? supabase)
       .from('event_members')
       // ⚠ `joined_at`, NOT `created_at` — public.event_members has no
       // `created_at`. PostgREST 42703s the whole query, so `event_memberships`

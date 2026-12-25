@@ -1,4 +1,6 @@
 import { getCurrentUser } from '@/lib/auth';
+import { readInvitedEvents } from '@/lib/invited-event-reads.server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import Link from 'next/link';
 import { SaveFileLink } from '@/app/_components/save-file-link';
 import { MEAL_LABELS, MEAL_PREFERENCES } from '@/lib/guests';
@@ -322,11 +324,10 @@ export default async function ProfilePage({ searchParams }: Props) {
   if (shareConsents.length > 0) {
     const eventIds = Array.from(new Set(shareConsents.map((c) => c.event_id)));
     let consentEventsProbeError: { message?: string; code?: string } | null = null;
-    const { data: consentEvents } = await supabase
-      .from('events')
-      .select('event_id, display_name')
-      .in('event_id', eventIds)
-      .then((r) => {
+    const { data: consentEvents } = await readInvitedEvents<{ event_id: string; display_name: string | null }>(
+      eventIds,
+      'event_id, display_name',
+    ).then((r) => {
         if (r.error) {
           consentEventsProbeError = r.error;
           return { data: [] };
@@ -383,7 +384,7 @@ export default async function ProfilePage({ searchParams }: Props) {
   let faceReuseEvents: { eventId: string; name: string; on: boolean }[] = [];
   if (faceProfileFlagOn && faceProfileOptedIn) {
     const [{ data: seats, error: seatsErr }, { data: reuseRow, error: reuseErr }] = await Promise.all([
-      supabase.from('event_members').select('event_id, events(display_name)').eq('user_id', user.id).not('guest_id', 'is', null),
+      createAdminClient().from('event_members').select('event_id, events(display_name)').eq('user_id', user.id).not('guest_id', 'is', null),
       supabase.from('user_face_profiles').select('reuse_event_ids').eq('user_id', user.id).maybeSingle(),
     ]);
     if (seatsErr) logQueryError('AccountProfilePage.faceReuseSeats', seatsErr, {}, 'graceful_degrade');

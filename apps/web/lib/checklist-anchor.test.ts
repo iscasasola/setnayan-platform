@@ -228,8 +228,9 @@ test('both call sites are handed the same four columns', () => {
       `fetchUserEvents must select ${col} for the launcher card`,
     );
   }
-  // Specifically inside fetchUserEvents' embedded `events:event_id (...)` list.
-  const embedded = eventsSrc.split('events:event_id (')[1]!.split(')`')[0]!;
+  // Specifically inside fetchUserEvents' own list, which the embed asks by name.
+  assert.match(eventsSrc, /events:event_id \( \$\{SHELF_EVENT_COLUMNS\} \)/);
+  const embedded = eventsSrc.split('const SHELF_EVENT_COLUMNS = [')[1]!.split('].join')[0]!;
   for (const col of ['event_date', 'event_type', 'date_candidates', 'date_window_start', 'created_at']) {
     assert.ok(embedded.includes(col), `fetchUserEvents select must embed ${col}`);
   }

@@ -256,7 +256,8 @@ async function UnihomeHome({
     const out = new Map<string, string>();
     if (pictured.length === 0) return out;
     try {
-      const { data, error } = await supabase
+      // Every id on this page is one of the person's own seats, so the board's extra facts are read on the server.
+      const { data, error } = await createAdminClient()
         .from('events')
         .select('event_id, landing_page_hero_image_url')
         .in('event_id', pictured.map((e) => e.event_id))
@@ -282,7 +283,7 @@ async function UnihomeHome({
   const hubRead = (async (): Promise<Map<string, string>> => {
     const withSlug = all.filter((e) => e.slug && eventStance(e.member_type) === 'invited');
     if (withSlug.length === 0) return new Map();
-    const { data, error } = await supabase
+    const { data, error } = await createAdminClient()
       .from('events')
       .select('event_id, landing_page_visibility')
       .in('event_id', withSlug.map((e) => e.event_id));
@@ -725,7 +726,7 @@ async function planningPosters(
   const saved = new Map<string, { invite_theme: string | null; std_background: unknown; role_palette: unknown }>();
   const savedRead = (async () => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await createAdminClient()
         .from('events')
         .select('event_id, invite_theme, std_background, role_palette')
         .in(

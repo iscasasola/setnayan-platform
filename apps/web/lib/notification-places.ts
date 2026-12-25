@@ -14,12 +14,14 @@ import type { NotificationRow } from '@/lib/notifications';
  * Two reads, side by side, for the DISTINCT `event_id`s of the rows: `events` (the name + the EventMonogram columns)
  * and this login's own `event_members` seats. RLS scopes both. 🔒 HONEST: either read refused → `null`, and the list
  * then says "Place didn't load" on every event row — never an empty map, which would read as "these events are gone".
+ * An invited seat's event is read by `readInvited` (server callers pass `readInvitedEvents`), never by the session.
  * An event the read does not return (removed, or not this login's to see) is simply absent: that row says it too.
  */
 export async function fetchNotificationEventPlaces(
   supabase: SupabaseClient,
   userId: string,
   rows: ReadonlyArray<Pick<NotificationRow, 'event_id'>>,
+  readInvited?: typeof import('@/lib/invited-event-reads.server').readInvitedEvents,
 ): Promise<Map<string, EventPlaceFact> | null> {
   const ids = [...new Set(rows.map((r) => r.event_id).filter((id): id is string => typeof id === 'string' && id.length > 0))];
   const out = new Map<string, EventPlaceFact>();
@@ -46,7 +48,18 @@ export async function fetchNotificationEventPlaces(
       // A couple seat outranks any other seat this login holds on the same event.
       if (!seat.has(m.event_id) || m.member_type === 'couple') seat.set(m.event_id, m.member_type);
     }
-    for (const e of (eventsRes.data ?? []) as Array<Omit<EventPlaceFact, 'member_type'>>) {
+    const events = (eventsRes.data ?? []) as Array<Omit<EventPlaceFact, 'member_type'>>;
+    const read = new Set(events.map((e) => e.event_id));
+    const invited = ids.filter((id) => !read.has(id) && seat.get(id) === 'guest');
+    if (readInvited && invited.length > 0) {
+      const more = await readInvited<Omit<EventPlaceFact, 'member_type'>>(invited, `event_id, ${HERO_MONOGRAM_COLUMNS}`);
+      if (more.error) {
+        logQueryError('fetchNotificationEventPlaces (invited)', more.error, { user_id: userId, events: invited.length }, 'graceful_degrade');
+        return null;
+      }
+      events.push(...more.data);
+    }
+    for (const e of events) {
       out.set(e.event_id, { ...e, member_type: seat.get(e.event_id) ?? null });
     }
     return out;

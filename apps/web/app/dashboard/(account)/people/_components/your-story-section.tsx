@@ -1,5 +1,5 @@
-import { createClient } from '@/lib/supabase/server';
 import { personLifeStoriesEnabled } from '@/lib/person-life-stories';
+import { readInvitedEvents } from '@/lib/invited-event-reads.server';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import {
   LifeStorySection,
@@ -40,16 +40,15 @@ import { getMyLifeStory } from '../life-stories';
 export async function YourStorySection() {
   if (!personLifeStoriesEnabled()) return null;
 
-  const supabase = await createClient();
   const items = await getMyLifeStory({ includeHidden: true });
   if (items.length === 0) return null;
 
   const eventIds = [...new Set(items.map((i) => i.eventId))];
   const nameById = new Map<string, string | null>();
-  const { data: eventRows, error: eventRowsError } = await supabase
-    .from('events')
-    .select('event_id, display_name')
-    .in('event_id', eventIds);
+  const { data: eventRows, error: eventRowsError } = await readInvitedEvents<{ event_id: string; display_name: string | null }>(
+    eventIds,
+    'event_id, display_name',
+  );
   // A refused name lookup must not hide the CONTROLS — the person can still
   // hide an item from an event whose title we could not read.
   if (eventRowsError) {

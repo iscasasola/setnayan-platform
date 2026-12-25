@@ -1,4 +1,5 @@
 import { getCurrentUser } from '@/lib/auth';
+import { readInvitedEvents } from '@/lib/invited-event-reads.server';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
@@ -19,7 +20,7 @@ export default async function CoupleNotificationsPage() {
   // 📍 Each row's PLACE (owner 2026-11-13): the rows' events in one batch, and the account menu's facts — the layout
   // already read them (`getSwitcherData` is `cache()`d per request, so this costs no second read).
   const [items, switcherData] = await Promise.all([fetchOwnNotifications(supabase, user.id), getSwitcherData(user.id)]);
-  const events = await fetchNotificationEventPlaces(supabase, user.id, items);
+  const events = await fetchNotificationEventPlaces(supabase, user.id, items, readInvitedEvents);
   const unreadCount = items.filter((n) => !n.read_at).length;
   const returnTo = '/dashboard/notifications';
 

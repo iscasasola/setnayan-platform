@@ -8,7 +8,7 @@
 # Regenerate: node apps/web/scripts/lint-migrations-never-deleted.mjs --write
 # NEVER delete a line to go green — restore the migration file instead.
 #
-# versions: 2137
+# versions: 2141
 20260512000000	20260512000000_setnayan_base.sql
 20260513000000	20260513000000_iteration_0000_shell_schema.sql
 20260513010000	20260513010000_iteration_0001_guests.sql
@@ -2145,4 +2145,8 @@
 20271392110189	20271392110189_notification_type_article_moderated.sql
 20271392173293	20271392173293_hosts_read_only_photo_reports.sql
 20271392599322	20271392599322_articles_never_shown_early_and_the_day_one_was_edited.sql
+20271393170031	20271393170031_a_booking_a_verified_shop_brings_is_free.sql
 20271393490003	20271393490003_a_returning_guest_gets_the_same_seat_back.sql
+20271393921031	20271393921031_a_paid_fee_carries_over.sql
+20271394105517	20271394105517_a_confirmed_payment_keeps_its_amount.sql
+20271395100841	20271395100841_schedule_places_are_not_on_the_public_read.sql

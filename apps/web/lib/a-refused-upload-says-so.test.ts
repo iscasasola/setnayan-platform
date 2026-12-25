@@ -365,14 +365,16 @@ test('(8) every ending is one of four — and a failure is never "landed", and n
 
 test('(9) the words: the uploader’s own line per cause, and which server reasons are the person’s to read', () => {
   const line = (i: number) => uploadProblemLine(ENDINGS[i]!, 'beach.jpg');
-  assert.equal(line(0), 'Uploads are not configured.');
-  assert.equal(line(2), 'R2 rejected beach.jpg (status 403). Try a different file or contact support.');
-  assert.equal(line(3), 'Failed to fetch');
-  assert.equal(line(4), 'Upload failed for beach.jpg. Check your connection and retry.');
+  // A 5xx's own words are the operator's (as beside a tile), so the person gets the plain line.
+  assert.equal(line(0), 'We couldn’t upload beach.jpg. Try again in a minute.');
+  for (const o of ENDINGS) assert.doesNotMatch(uploadProblemLine(o, 'beach.jpg') ?? '', /\bR2\b|status \d|Presign|fetch|configured/i);
+  assert.equal(line(2), 'We couldn’t upload beach.jpg. Try again, or choose another copy of it.');
+  assert.equal(line(3), 'We couldn’t upload beach.jpg. Check your connection and try again.');
+  assert.equal(line(4), 'We couldn’t upload beach.jpg. Check your connection and try again.');
   assert.equal(line(5), 'beach.jpg stopped uploading — check your connection and pick it again.');
   assert.equal(line(6), 'beach.jpg stopped uploading — check your connection and pick it again.');
-  assert.equal(uploadProblemLine({ ok: false, kind: 'refused', step: 'presign', says: null, status: 502 }, 'a.jpg'), 'Presign failed (502)');
-  assert.equal(uploadProblemLine({ ok: false, kind: 'network', step: 'presign', says: null, status: null }, 'a.jpg'), 'Network error.');
+  assert.equal(uploadProblemLine({ ok: false, kind: 'refused', step: 'presign', says: null, status: 502 }, 'a.jpg'), 'We couldn’t upload a.jpg. Try again in a minute.');
+  assert.equal(uploadProblemLine({ ok: false, kind: 'network', step: 'presign', says: null, status: null }, 'a.jpg'), 'We couldn’t upload a.jpg. Check your connection and try again.');
   // Beside a tile that already says "Couldn't upload this photo.": a 4xx's reason is the person's (too large, the
   // allowance is full); a 5xx's is the operator's and stays out of a couple's sheet; a broken connection has none.
   assert.equal(uploadRefusalReason(ENDINGS[1]!), 'That photo is over 10 MB.');
@@ -410,7 +412,9 @@ test('(10) the wiring: the flag is set on mount; ONE place handles every ending;
   assert.equal((ended.match(/emitChange\(|setItems\(|toSay\.current = /g) ?? []).length, 2);
   assert.match(ended, /if \(out\.ok && ending === 'landed'\) \{[\s\S]*?setItems\([\s\S]*?toSay\.current = next;[\s\S]*?return;\s*\}\s*if \(ending === 'stopped'\) return;/);
   // A failure: the tile (the picked file itself, to try again) — or the line. Never neither.
-  assert.match(ended, /if \(ending === 'tile'\) \{\s*setFailed\(\(prev\) => \[\.\.\.prev, \{ id, file: rawFile \}\]\);\s*const reason = lib\?\.uploadRefusalReason\(out\) \?\? null;\s*if \(reason\) setError\(reason\);\s*return;\s*\}\s*setError\(lib\?\.uploadProblemLine\(out, file\.name\) \?\? 'Network error\.'\);\s*\};\s*$/);
+  assert.match(ended, /if \(ending === 'tile'\) \{\s*setFailed\(\(prev\) => \[\.\.\.prev, \{ id, file: rawFile \}\]\);\s*const reason = lib\?\.uploadRefusalReason\(out\) \?\? null;\s*if \(reason\) setError\(reason\);\s*return;\s*\}\s*refuse\(lib\?\.uploadProblemLine\(out, file\.name\) \?\? 'Network error\.', rawFile\.name\);\s*\};\s*$/);
+  // `refuse` IS the line (25 Dec 2026): it draws every refusal of the pick, not only the last.
+  assert.match(up, /const refuse = \(says: string, which\?: string\) => \{\s*refused\.current = \[\.\.\.refused\.current, says\];\s*setError\(/);
   assert.match(up, /const keepsFailed = Boolean\(failedSays\) && variant === 'gallery';/);
   // THE TILE: says the caller's words, Try again sends the same file, ✕ removes it — no spinner, no tick.
   const tile = up.slice(up.indexOf('{failed.map((item) => ('), up.indexOf('</ul>', up.indexOf('{failed.map((item) => (')));

@@ -9,13 +9,13 @@
 # See README.md next to this file before changing it. Adding lines is a
 # WIDENING and fails CI; removing lines is a NARROWING and does not.
 #
-# facts: 8892
+# facts: 8894
 #   schema    4
 #   rls       0
 #   rlsforce  0
 #   tpriv     701
 #   col       6367
-#   policy    1362
+#   policy    1364
 #   view      9
 #   func      449
 #
@@ -601,8 +601,8 @@ tpriv	public.vendor_invites|anon	SIUD
 tpriv	public.vendor_invites|authenticated	SIUD
 tpriv	public.vendor_lines|authenticated	SIUD
 tpriv	public.vendor_lock_proposals|authenticated	SIUD
-tpriv	public.vendor_locked_qr_tokens|anon	SIUD
-tpriv	public.vendor_locked_qr_tokens|authenticated	SIUD
+tpriv	public.vendor_locked_qr_tokens|anon	S
+tpriv	public.vendor_locked_qr_tokens|authenticated	S
 tpriv	public.vendor_maker_charges|authenticated	S
 tpriv	public.vendor_maker_price_notices|authenticated	S
 tpriv	public.vendor_maker_subscriptions|authenticated	S
@@ -5950,33 +5950,33 @@ col	public.vendor_lock_proposals.proposed_by_user_id	anon=- authenticated=SIU
 col	public.vendor_lock_proposals.resolved_at	anon=- authenticated=SIU
 col	public.vendor_lock_proposals.resolved_by_user_id	anon=- authenticated=SIU
 col	public.vendor_lock_proposals.status	anon=- authenticated=SIU
-col	public.vendor_locked_qr_tokens.block_id	anon=SIU authenticated=SIU
-col	public.vendor_locked_qr_tokens.category	anon=SIU authenticated=SIU
-col	public.vendor_locked_qr_tokens.claimed_at	anon=SIU authenticated=SIU
-col	public.vendor_locked_qr_tokens.claimed_by_user_id	anon=SIU authenticated=SIU
-col	public.vendor_locked_qr_tokens.claimed_event_id	anon=SIU authenticated=SIU
-col	public.vendor_locked_qr_tokens.claimed_event_vendor_id	anon=SIU authenticated=SIU
-col	public.vendor_locked_qr_tokens.client_name	anon=SIU authenticated=SIU
-col	public.vendor_locked_qr_tokens.created_at	anon=SIU authenticated=SIU
-col	public.vendor_locked_qr_tokens.created_by_user_id	anon=SIU authenticated=SIU
-col	public.vendor_locked_qr_tokens.event_date	anon=SIU authenticated=SIU
-col	public.vendor_locked_qr_tokens.event_type	anon=SIU authenticated=SIU
-col	public.vendor_locked_qr_tokens.id	anon=SIU authenticated=SIU
-col	public.vendor_locked_qr_tokens.initial_paid_php	anon=SIU authenticated=SIU
-col	public.vendor_locked_qr_tokens.proof_r2_key	anon=SIU authenticated=SIU
-col	public.vendor_locked_qr_tokens.public_id	anon=SIU authenticated=SIU
-col	public.vendor_locked_qr_tokens.quote_line_items	anon=SIU authenticated=SIU
-col	public.vendor_locked_qr_tokens.remembrance_r2_key	anon=SIU authenticated=SIU
-col	public.vendor_locked_qr_tokens.schedule_json	anon=SIU authenticated=SIU
-col	public.vendor_locked_qr_tokens.service_description	anon=SIU authenticated=SIU
-col	public.vendor_locked_qr_tokens.source_contract_id	anon=SIU authenticated=SIU
-col	public.vendor_locked_qr_tokens.status	anon=SIU authenticated=SIU
-col	public.vendor_locked_qr_tokens.token	anon=SIU authenticated=SIU
-col	public.vendor_locked_qr_tokens.total_php	anon=SIU authenticated=SIU
-col	public.vendor_locked_qr_tokens.vendor_profile_id	anon=SIU authenticated=SIU
-col	public.vendor_locked_qr_tokens.vendor_service_id	anon=SIU authenticated=SIU
-col	public.vendor_locked_qr_tokens.vendor_service_ids	anon=SIU authenticated=SIU
-col	public.vendor_locked_qr_tokens.voided_at	anon=SIU authenticated=SIU
+col	public.vendor_locked_qr_tokens.block_id	anon=S authenticated=SI
+col	public.vendor_locked_qr_tokens.category	anon=S authenticated=SI
+col	public.vendor_locked_qr_tokens.claimed_at	anon=S authenticated=S
+col	public.vendor_locked_qr_tokens.claimed_by_user_id	anon=S authenticated=S
+col	public.vendor_locked_qr_tokens.claimed_event_id	anon=S authenticated=S
+col	public.vendor_locked_qr_tokens.claimed_event_vendor_id	anon=S authenticated=S
+col	public.vendor_locked_qr_tokens.client_name	anon=S authenticated=SI
+col	public.vendor_locked_qr_tokens.created_at	anon=S authenticated=S
+col	public.vendor_locked_qr_tokens.created_by_user_id	anon=S authenticated=SI
+col	public.vendor_locked_qr_tokens.event_date	anon=S authenticated=SI
+col	public.vendor_locked_qr_tokens.event_type	anon=S authenticated=SI
+col	public.vendor_locked_qr_tokens.id	anon=S authenticated=S
+col	public.vendor_locked_qr_tokens.initial_paid_php	anon=S authenticated=SI
+col	public.vendor_locked_qr_tokens.proof_r2_key	anon=S authenticated=SI
+col	public.vendor_locked_qr_tokens.public_id	anon=S authenticated=S
+col	public.vendor_locked_qr_tokens.quote_line_items	anon=S authenticated=SI
+col	public.vendor_locked_qr_tokens.remembrance_r2_key	anon=S authenticated=SI
+col	public.vendor_locked_qr_tokens.schedule_json	anon=S authenticated=SI
+col	public.vendor_locked_qr_tokens.service_description	anon=S authenticated=SI
+col	public.vendor_locked_qr_tokens.source_contract_id	anon=S authenticated=SI
+col	public.vendor_locked_qr_tokens.status	anon=S authenticated=SU
+col	public.vendor_locked_qr_tokens.token	anon=S authenticated=S
+col	public.vendor_locked_qr_tokens.total_php	anon=S authenticated=SI
+col	public.vendor_locked_qr_tokens.vendor_profile_id	anon=S authenticated=SI
+col	public.vendor_locked_qr_tokens.vendor_service_id	anon=S authenticated=SI
+col	public.vendor_locked_qr_tokens.vendor_service_ids	anon=S authenticated=SI
+col	public.vendor_locked_qr_tokens.voided_at	anon=S authenticated=SU
 col	public.vendor_maker_charges.amount_php	anon=- authenticated=S
 col	public.vendor_maker_charges.attempt_no	anon=- authenticated=S
 col	public.vendor_maker_charges.attempted_at	anon=- authenticated=S
@@ -8238,7 +8238,9 @@ policy	public.vendor_lock_proposals|vendor_lock_proposals_couple_update	mode=PER
 policy	public.vendor_lock_proposals|vendor_lock_proposals_host_insert	mode=PERMISSIVE cmd=INSERT roles=authenticated using=NULL check=((event_id IN ( SELECT current_couple_or_coordinator_event_ids() AS current_couple_or_coordinator_event_ids)) AND (proposed_by_user_id = ( SELECT auth.uid() AS uid)))
 policy	public.vendor_lock_proposals|vendor_lock_proposals_host_select	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((event_id IN ( SELECT current_couple_or_coordinator_event_ids() AS current_couple_or_coordinator_event_ids)) OR ( SELECT is_admin() AS is_admin)) check=NULL
 policy	public.vendor_locked_qr_tokens|vendor_locked_qr_admin_read	mode=PERMISSIVE cmd=SELECT roles=PUBLIC using=( SELECT is_console_admin() AS is_console_admin) check=NULL
-policy	public.vendor_locked_qr_tokens|vendor_locked_qr_vendor_all	mode=PERMISSIVE cmd=ALL roles=PUBLIC using=(vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) check=(vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids))
+policy	public.vendor_locked_qr_tokens|vendor_locked_qr_vendor_issue	mode=PERMISSIVE cmd=INSERT roles=authenticated using=NULL check=((vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) AND (status = 'pending'::text) AND ((source_contract_id IS NULL) OR (EXISTS ( SELECT 1 FROM vendor_contracts c WHERE ((c.contract_id = vendor_locked_qr_tokens.source_contract_id) AND (c.vendor_profile_id = vendor_locked_qr_tokens.vendor_profile_id))))) AND ((vendor_service_id IS NULL) OR (EXISTS ( SELECT 1 FROM vendor_services vs WHERE ((vs.vendor_service_id = vendor_locked_qr_tokens.vendor_service_id) AND (vs.vendor_profile_id = vendor_locked_qr_tokens.vendor_profile_id))))) AND (NOT (EXISTS ( SELECT 1 FROM jsonb_array_elements_text(vendor_locked_qr_tokens.vendor_service_ids) named(id) WHERE (NOT (EXISTS ( SELECT 1 FROM vendor_services vs WHERE (((vs.vendor_service_id)::text = named.id) AND (vs.vendor_profile_id = vendor_locked_qr_tokens.vendor_profile_id)))))))))
+policy	public.vendor_locked_qr_tokens|vendor_locked_qr_vendor_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) check=NULL
+policy	public.vendor_locked_qr_tokens|vendor_locked_qr_vendor_void	mode=PERMISSIVE cmd=UPDATE roles=authenticated using=(vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) check=((vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) AND (status = 'void'::text))
 policy	public.vendor_maker_charges|vendor_maker_charges_admin_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=( SELECT is_admin() AS is_admin) check=NULL
 policy	public.vendor_maker_charges|vendor_maker_charges_shop_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) check=NULL
 policy	public.vendor_maker_price_notices|vendor_maker_price_notices_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=true check=NULL

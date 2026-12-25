@@ -3,7 +3,7 @@ import sharp from 'sharp';
 import { renderStyledUrlQrPng } from '@/lib/qr';
 import { resolveEventQrLook } from '@/lib/qr-look.server';
 import { createClient } from '@/lib/supabase/server';
-import { MOOD_BOARD_CLOSED, moodBoardIsClosed } from '@/lib/mood-board-closed.server';
+import { PART_CLOSED_TITLE, partIsClosed } from '@/lib/part-closed.server';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { sanitizeRolePalette } from '@/lib/mood-board';
@@ -28,7 +28,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return new NextResponse('Unauthorized', { status: 401 });
-  if (await moodBoardIsClosed(supabase, eventId)) return new NextResponse(MOOD_BOARD_CLOSED, { status: 403 });
+  if (await partIsClosed(eventId, 'mood_board')) return new NextResponse(PART_CLOSED_TITLE.mood_board, { status: 403 });
 
   // ⚠ RLS SCOPES THIS TO A MEMBER OF THE EVENT, NOT TO THE COUPLE. The
   // sentence here used to say "the couple", and `events_moderator_read`

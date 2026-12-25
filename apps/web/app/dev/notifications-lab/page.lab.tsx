@@ -78,7 +78,7 @@ function notices(now: number): NotificationRow[] {
     // event, as the real emitters do (`lib/event-notices-carry-their-event.test.ts`).
     n('p1', 'rsvp_received', 2, true, "Gabriel dela Pe\u00f1a RSVP'd: Attending", 'Meal preference: fish.', `/dashboard/${EV_OURS}/guests/${GUEST}`, EV_OURS),
     n('p2', 'chat_message', 3, true, 'New message from Lumina Photo Co.', 'Yes to the 3pm slot \u2014 sending the contract tonight.', `/dashboard/${EV_OURS}/messages/${THREAD}`, EV_OURS),
-    n('p3', 'guest_claim_pending', 5, true, 'Someone asked to join your guest list', 'Ana Reyes asked to join. They are not inside yet \u2014 Keep, Link or Remove them in Requests.', `/dashboard/${EV_OURS}/guests/claims`, EV_OURS),
+    n('p3', 'guest_claim_pending', 5, true, 'Someone asked to join your guest list', 'Ana Reyes asked to join. They are not inside yet \u2014 Accept, Decline or Link them in Requests.', `/dashboard/${EV_OURS}/guests/claims`, EV_OURS),
     n('p4', 'vendor_inquiry_received', 9, true, 'New booking inquiry \u2014 from a Setnayan founder', 'Indalecio & Claire \u00b7 18 Dec 2026 \u00b7 Tagaytay', `/vendor-dashboard/messages/${THREAD}`),
     n('p5', 'connection_confirmed', 18, true, 'Jose confirmed \u2014 you\u2019re Partners', 'Jose dela Cruz is in your People.', '/dashboard?seg=people'),
     n('p6', 'schedule_released', 30, false, 'Ana\u2019s schedule is out', 'Dinner starts 6pm \u00b7 Tagaytay Highlands', '/ana-30th', EV_ANA),

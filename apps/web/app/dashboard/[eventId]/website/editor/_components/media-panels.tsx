@@ -387,7 +387,7 @@ export function VisibilityPanel({
           {visibility !== 'public' ? (
             <p className="text-[12px] text-ink/75" data-public-turns-on-asks="">
               Public turns on &ldquo;Accept&rdquo; — people without a key can ask to join, and
-              they wait in Requests until you Keep, Link or Remove them. You can turn it off on your RSVP page.
+              they wait in Requests until you Accept, Decline or Link them. You can turn it off on your RSVP page.
             </p>
           ) : null}
           {/* 🎟 "Where to get tickets" — the organizer's own ticket page. The

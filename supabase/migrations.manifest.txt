@@ -8,7 +8,7 @@
 # Regenerate: node apps/web/scripts/lint-migrations-never-deleted.mjs --write
 # NEVER delete a line to go green — restore the migration file instead.
 #
-# versions: 2155
+# versions: 2156
 20260512000000	20260512000000_setnayan_base.sql
 20260513000000	20260513000000_iteration_0000_shell_schema.sql
 20260513010000	20260513010000_iteration_0001_guests.sql
@@ -2164,3 +2164,4 @@
 20271399135817	20271399135817_the_paid_floor_follows_the_hidden_amounts.sql
 20271399266691	20271399266691_a_coordinator_reads_the_shop_names_of_the_chats_they_are_in.sql
 20271399677678	20271399677678_shop_can_save_registration_key_execute.sql
+20271400646332	20271400646332_the_guest_cameras_calls_go_through_the_server.sql

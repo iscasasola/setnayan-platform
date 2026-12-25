@@ -44,6 +44,7 @@ const QUOTE: NegotiationQuote = {
   creditCentavos: 0,
   floorCentavos: null,
   paidSeqs: [],
+  heldCentavos: {},
   locks: { quote: false, plan: false },
 };
 const ASK = (over: Partial<ChangeAskRow>): ChangeAskRow => ({

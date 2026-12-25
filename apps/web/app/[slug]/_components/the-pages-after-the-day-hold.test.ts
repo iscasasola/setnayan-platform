@@ -69,8 +69,8 @@ test('E · a supplier row cannot grow past its card', () => {
 });
 
 test('F · after the day the page opens on photos and memories, and the table comes last', () => {
-  assert.match(BODY, /\{recapClosed \? photos : null\}\s*\{makerMark\('f:editorial'\)\}/, 'a guest who may not read the story yet meets its closed note first');
-  assert.match(BODY, /\{memento\}[\s\S]{0,120}\{recapClosed \? null : photos\}\s*\{normalBody\(\)\}/);
+  assert.match(BODY, /\{recapClosed \? galleryPart : null\}\s*\{makerMark\('f:editorial'\)\}/, 'a guest who may not read the story yet meets its closed note first');
+  assert.match(BODY, /\{memento\}[\s\S]{0,120}\{recapClosed \? null : galleryPart\}\s*\{normalBody\(\)\}/);
   assert.match(BODY, /recapBody \? galleryPart\(\) : null\)\}\s*\{recapBody \? seatPlace\(\) : null\}/, 'the table stands above the photos again');
   assert.match(BODY, /href=\{`\/papic\/me\/\$\{encodeURIComponent\(guest\.qr_token\)\}`\}[\s\S]{0,200}See your photos/, 'day 2 to 30 names no way to their photos');
 });

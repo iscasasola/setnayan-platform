@@ -1660,7 +1660,7 @@ export async function SiteBody({
     sceneCountdownDrawn = false,
     /** 📸 The guest's own photos, after the day (guest walk, 25 Dec 2026): the page used to open on their table map, with
      *  the photos near its foot. They follow the story, or lead when the story is not theirs to read yet. */
-    photos: React.ReactNode = null,
+    galleryPart: React.ReactNode = null,
   ): React.ReactNode =>
     plan.body === 'editorial' ? (
       // AFTER THE WEDDING: the editorial cover leads, then the site persists
@@ -1686,7 +1686,7 @@ export async function SiteBody({
       // answering both "may this visitor browse the new open site?" and "does
       // this visitor get a site at all?". Only the first is what it decides.
       <>
-        {recapClosed ? photos : null}
+        {recapClosed ? galleryPart : null}
         {makerMark('f:editorial')}
         <EditorialContent
           eventId={event.event_id}
@@ -1744,7 +1744,7 @@ export async function SiteBody({
         ) : null}
         {memento}
         <div aria-hidden className="mx-auto my-12 h-px w-24 max-w-full bg-ink/15" />
-        {recapClosed ? null : photos}
+        {recapClosed ? null : galleryPart}
         {normalBody()}
       </>
     ) : plan.body === 'save_the_date' ? (

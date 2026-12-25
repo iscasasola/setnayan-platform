@@ -8,8 +8,14 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { COORDINATOR_AREAS, COORDINATOR_OFF_AREAS, coordinatorSwitchedOff } from '../../lib/delegate-areas';
+import { COORDINATOR_AREAS, COORDINATOR_OFF_AREAS, coordinatorSwitchedOff, levelOfChoice, withArea } from '../../lib/delegate-areas';
+import { areaCells, coordinatorSwitchWrites } from '../../lib/people-with-access';
+import type { ModeratorPermissions } from '../../lib/event-moderators';
 import { createReplayedDb, setAuthUid, type ReplayResult } from './replay-migrations';
+
+/** What the hosts' switch really writes, line by line, on a booked coordinator's seat. */
+const BOOKED = { edit_all: false, checkout: false, invite_hosts: false, remove_hosts: false, areas: { ...COORDINATOR_AREAS } } as ModeratorPermissions;
+const SWITCHED_OFF = coordinatorSwitchWrites(areaCells(BOOKED), false).reduce((p, w) => withArea(p, w.area, levelOfChoice(w.choice)), BOOKED);
 
 let db: ReplayResult['db'];
 const uid: Record<string, string> = {};
@@ -89,8 +95,12 @@ test('switched on, the coordinator reads and changes as before', async () => {
 });
 
 test('switched off, they are limited at once and read only what was first shared', async () => {
-  await seat('coord', { areas: COORDINATOR_OFF_AREAS });
-  assert.equal(coordinatorSwitchedOff({ areas: COORDINATOR_OFF_AREAS } as never), true, 'the screens say the same');
+  await seat('coord', SWITCHED_OFF);
+  assert.equal(coordinatorSwitchedOff(SWITCHED_OFF), true, 'the screens say the same');
+  // the switch has no line for the Hub: its saved Edit waits, the look stays
+  assert.equal(SWITCHED_OFF.areas?.invitations, 'edit');
+  assert.equal(await as('coord', `SELECT public.moderator_area_level($1, 'invitations') AS v`, [event]), 'view');
+  assert.equal(await as('coord', `SELECT public.helper_may_change($1, 'invitations') AS v`, [event]), false);
   assert.equal(await as('coord', `SELECT public.is_limited_helper($1) AS v`, [event]), true);
   assert.equal(await sees('coord', 'event_day_requests'), '0');
   assert.equal(await as('coord', `SELECT public.may_propose_price($1, $2) AS v`, [event, otherShop]), false);
@@ -110,7 +120,7 @@ test('the hosts switch them on again and everything is back', async () => {
 
 test('only that switch counts as Off', async () => {
   const off = async (who: string) => await as(who, `SELECT ($1::uuid IN (SELECT public.switched_off_event_ids())) AS v`, [event]);
-  for (const permissions of [{ edit_all: true }, {}, { areas: { seat_plan: 'view' } }, { areas: { ...COORDINATOR_OFF_AREAS, budget: 'view' } }]) {
+  for (const permissions of [{ edit_all: true }, {}, { areas: { seat_plan: 'view' } }, { areas: { invitations: 'edit' } }, { areas: { ...COORDINATOR_OFF_AREAS, budget: 'view' } }]) {
     await seat('coord', permissions);
     assert.equal(await off('coord'), false, JSON.stringify(permissions));
     assert.equal(coordinatorSwitchedOff(permissions as never), false, 'the screens say the same');

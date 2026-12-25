@@ -1,8 +1,7 @@
 name: e2e
 
 on:
-  push:
-    branches: [main]
+  # main is checked every two hours, not on every merge: main-checks.yml starts this workflow there.
   pull_request:
     # Draft PRs: the heavy jobs skip (their `if:`), ci.yml's gate holds "typecheck + lint" PENDING, and the
     # `suite-is-never-skipped` job keeps this suite from ending "skipped"; marking the PR ready runs everything.
@@ -10,11 +9,11 @@ on:
   workflow_dispatch:
 
 # Same rule as ci.yml: a newer push to the SAME pull request cancels the older
-# run (its result can never gate anything); on main the newest push cancels the
-# older run (ci.yml explains why). A manual dispatch gets a group of its own.
+# run (its result can never gate anything). Every other run, main's two-hourly one
+# included, gets a group of its own and always finishes.
 concurrency:
-  group: ${{ github.event_name == 'pull_request' && format('e2e-pr-{0}', github.event.pull_request.number) || (github.event_name == 'push' && github.ref == 'refs/heads/main' && 'e2e-main') || format('e2e-run-{0}', github.run_id) }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
+  group: ${{ github.event_name == 'pull_request' && format('e2e-pr-{0}', github.event.pull_request.number) || format('e2e-run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # ── THIS WORKFLOW NEVER ENDS ALL-SKIPPED (2026-11-28) ──────────────────────

@@ -21,6 +21,8 @@ import { term } from '@/lib/event-term-copy';
 import { getCurrentUser } from '@/lib/auth';
 import { readEventContracts, type VendorContractRow, statusLabel as contractStatusLabel } from '@/lib/contracts';
 import { ReadRefusedNotice } from '../_components/read-refused-notice';
+import { ORDERS_KEPT_WHY } from '../_components/hosts-keep-this';
+import { resolveBudgetVisibility } from '@/lib/budget-visibility';
 import { PageMasthead } from '@/app/_components/page-masthead';
 import {
   DOCUMENT_META,
@@ -99,7 +101,7 @@ export default async function EventDocumentsPage({ params }: Props) {
   // RLS scopes every read to the host's events; orders + receipts
   // additionally filter by event_id on the SELECT side.
   // A2-I5: every source keeps its failure. `null` = refused, so a refused read is said, never drawn as "no documents".
-  const [eventRes, paperworkRead, contractsRead, ordersRead, vatRatePct] = await Promise.all([
+  const [eventRes, paperworkRead, contractsRead, ordersRead, vatRatePct, budget] = await Promise.all([
     eventRowOnce(supabase, eventId, 'event_id, display_name, event_date, ceremony_type, event_type', () =>
       supabase
       .from('events')
@@ -110,10 +112,13 @@ export default async function EventDocumentsPage({ params }: Props) {
     readEventContracts(supabase, eventId).catch(() => null),
     fetchOrdersForEvent(supabase, eventId).catch(() => null),
     getEffectiveVatRatePct(supabase),
+    resolveBudgetVisibility(supabase, eventId, user.id),
   ]);
   const paperworkRows = paperworkRead ?? [];
   const contracts = contractsRead ?? [];
   const allOrders = ordersRead ?? [];
+  // 🔒 Budget & payments is Off for this seat: say whose the orders are, never "no orders yet".
+  const ordersKept = !budget.mayRead && allOrders.length === 0;
 
   if (!eventRes.data) {
     redirect('/dashboard');
@@ -245,16 +250,25 @@ export default async function EventDocumentsPage({ params }: Props) {
             rows={contracts}
             vendorMap={vendorMap}
           />
-          <CreationsSection eventId={eventId} rows={creationOrders} vatRatePct={vatRatePct} />
-          <OrdersSection eventId={eventId} rows={otherPaidOrders} vatRatePct={vatRatePct} />
-          <ReceiptsSection
-            eventId={eventId}
-            receipts={receipts}
-            receiptsByOrderId={receiptsByOrderId}
-            ordersById={new Map(allOrders.map((o) => [o.order_id, o]))}
-          />
+          {ordersKept ? null : (
+            <>
+              <CreationsSection eventId={eventId} rows={creationOrders} vatRatePct={vatRatePct} />
+              <OrdersSection eventId={eventId} rows={otherPaidOrders} vatRatePct={vatRatePct} />
+              <ReceiptsSection
+                eventId={eventId}
+                receipts={receipts}
+                receiptsByOrderId={receiptsByOrderId}
+                ordersById={new Map(allOrders.map((o) => [o.order_id, o]))}
+              />
+            </>
+          )}
         </div>
       )}
+      {ordersKept ? (
+        <p className="text-sm text-ink/70" data-orders-kept="">
+          {ORDERS_KEPT_WHY}
+        </p>
+      ) : null}
     </section>
   );
 }

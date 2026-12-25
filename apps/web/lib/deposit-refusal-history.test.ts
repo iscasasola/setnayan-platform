@@ -18,7 +18,7 @@ import {
 
 const WEB = join(import.meta.dirname, '..');
 const MIGRATION = readFileSync(
-  join(WEB, '../../supabase/migrations/20271223918326_a_deposit_refusal_survives_a_resend.sql'),
+  join(WEB, '../../supabase/migrations/20271394998510_a_first_payment_sent_again_is_counted_once.sql'),
   'utf8',
 );
 

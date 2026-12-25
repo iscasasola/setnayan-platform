@@ -21,6 +21,15 @@ const SETTLED: Record<string, OutcomeLine> = {
     tone: 'warn',
     text: 'The couple sent that payment again, so letting the first one stand would count it twice. Nothing was changed. Close it with “It did not arrive”.',
   },
+  later_counts: { tone: 'ok', text: 'Settled. The later payment is now the first payment, and it counts once. Both sides are told.' },
+  later_waits: {
+    tone: 'warn',
+    text: 'The couple sent that first payment again and the supplier has not answered it yet. Nothing was changed. Close this once they have.',
+  },
+  use_later: {
+    tone: 'warn',
+    text: 'The couple sent that first payment again and the supplier confirmed it. Nothing was changed. Refresh, then press “Count the later payment”.',
+  },
   not_admin: { tone: 'warn', text: 'Only a full admin can settle this. Nothing was changed.' },
   failed: { tone: 'warn', text: 'That could not be saved. Nothing was changed. Try again.' },
   invalid: { tone: 'warn', text: 'Pick an outcome, then press again. Nothing was changed.' },

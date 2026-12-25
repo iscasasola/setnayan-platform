@@ -18,6 +18,7 @@ import {
   COORDINATOR_SWITCH_WHY,
   FIXED_AREA_WHY,
   SUPPLIERS_BY_CATEGORY,
+  SUPPLIERS_BY_CATEGORY_AND_PARTS,
   accessDayLabel as dayLabel,
   accessGroupOf,
   askedRowWords,
@@ -28,6 +29,7 @@ import {
 } from '@/lib/people-with-access';
 import { setDelegateArea, removeHost } from '@/app/dashboard/[eventId]/hosts/actions';
 import { setGuestAccess } from '@/app/dashboard/[eventId]/guests/[guestId]/access-actions';
+import { SEATS_NEED_GUESTS, SUPPLIER_SEAT_NOTE } from '@/lib/supplier-seat';
 import { SWITCH_BUTTON, SwitchTrack } from '@/app/_components/switch-track';
 import { ClaimAccessCard } from '@/app/dashboard/[eventId]/access-requests/_components/claim-access-card';
 import type { ClaimAccessAsk } from '@/lib/claim-access-asks';
@@ -173,15 +175,23 @@ function AreaPicks({
           const fixed = !cell.choices;
           return (
             <li key={cell.area} className="flex min-h-11 items-center justify-between gap-3 py-1" data-area={cell.area}>
-              <InfoTip
-                label={cell.label}
-                ariaLabel={`What ${cell.label} lets them do`}
-                labelClassName="text-[13px] text-ink/75"
-                align="start"
-                className="inline-flex min-w-0 items-center gap-1"
-              >
-                {fixed ? `${DELEGATE_AREA_DOES[cell.area]} ${FIXED_AREA_WHY}` : DELEGATE_AREA_DOES[cell.area]}
-              </InfoTip>
+              <div className="min-w-0">
+                <InfoTip
+                  label={cell.label}
+                  ariaLabel={`What ${cell.label} lets them do`}
+                  labelClassName="text-[13px] text-ink/75"
+                  align="start"
+                  className="inline-flex min-w-0 items-center gap-1"
+                >
+                  {fixed ? `${DELEGATE_AREA_DOES[cell.area]} ${FIXED_AREA_WHY}` : DELEGATE_AREA_DOES[cell.area]}
+                </InfoTip>
+                {/* Said while Guests is Off, so the hosts read it before they press: a press saves at once. */}
+                {cell.area === 'seat_plan' && !row.ended && shown.guest_list === 'off' ? (
+                  <p className="text-sn-sm text-ink/70" data-seats-need-guests="">
+                    {SEATS_NEED_GUESTS}
+                  </p>
+                ) : null}
+              </div>
               <AreaToggle
                 label={`${row.name} · ${cell.label}`}
                 choice={choice}
@@ -430,7 +440,7 @@ function PersonItem({
             </p>
           ) : null}
         </div>
-        {readOnly ? null : row.kind === 'coordinator' && !row.isViewer ? (
+        {readOnly ? null : (row.kind === 'coordinator' || row.supplierSeat) && !row.isViewer ? (
           <RemoveCoordinator eventId={eventId} row={row} returnTo={returnTo} />
         ) : row.kind === 'supplier' && row.canInviteAsCoordinator && row.vendorId ? (
           <Link
@@ -449,6 +459,11 @@ function PersonItem({
         <CoordinatorSwitch eventId={eventId} row={row} readOnly={readOnly} />
       ) : row.areas ? (
         <AreaPicks eventId={eventId} row={{ ...row, areas: row.areas }} readOnly={readOnly || row.isViewer} />
+      ) : null}
+      {row.supplierSeat && !row.isViewer ? (
+        <p className="text-sn-sm text-ink/70" data-supplier-seat-note="">
+          {SUPPLIER_SEAT_NOTE[row.supplierSeat]}
+        </p>
       ) : null}
       {/* ⚙ The supplier's "Their photos in your Memories" switch left for Suppliers ⚙ (owner 2026-10-27, "SUPPLIERS GETS
           ITS ⚙" — one home each); access stays here. */}
@@ -515,7 +530,7 @@ export function PeopleWithAccess({
               <div key={g.key} className="border-t border-ink/10 pt-3 first:border-t-0 first:pt-0" data-access-group={g.key}>
                 <h3 className="text-[12px] uppercase tracking-[0.16em] text-ink/70">{g.title}</h3>
                 {g.key === 'suppliers' && inGroup.length > 0 ? (
-                  <p className="pt-1 text-[12px] text-ink/70">{SUPPLIERS_BY_CATEGORY}</p>
+                  <p className="pt-1 text-[12px] text-ink/70">{inGroup.some((r) => r.supplierSeat) ? SUPPLIERS_BY_CATEGORY_AND_PARTS : SUPPLIERS_BY_CATEGORY}</p>
                 ) : null}
                 {inGroup.length === 0 ? (
                   <p className="py-2.5 text-sm text-ink/70">{g.empty}</p>

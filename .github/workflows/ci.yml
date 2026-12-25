@@ -1,8 +1,7 @@
 name: ci
 
 on:
-  push:
-    branches: [main]
+  # main is checked every two hours, not on every merge: main-checks.yml starts this workflow there.
   pull_request:
     # Draft PRs: the heavy jobs skip (their `if:`, read LIVE by the pr-state job) and the gate is never green: it holds
     # "typecheck + lint" PENDING (red if the hold is refused). Marking the PR ready runs everything, and that run's
@@ -61,18 +60,12 @@ on:
 # abandoned runs each held runners for over an hour while the fix queued behind
 # them. Only pull requests are cancelled.
 #
-# ⚠ A push to main shares ONE group, `ci-main`, WITH cancel-in-progress (2026-10-23):
-# the newest main commit contains every earlier one, so its run answers for all of
-# them. GitHub runs at most 20 jobs at once on this account; a batch of 7 merges
-# queued 7 × ~25 main jobs behind the next PR (measured 23 Oct: 19 running, 142
-# waiting). The trap that comment used to warn about is a shared group with
-# `cancel-in-progress: false` — it keeps ONE running and ONE pending and silently
-# drops the rest (supabase-migrations.yml documents the day that bit); with `true`
-# the newest always runs to the end. Every other event (manual dispatch) still
-# gets a group of its own.
+# A run on main (workflow_dispatch, started by main-checks.yml every two hours) gets a group of its own and is never
+# cancelled. Until 2026-12-26 every merge started a run and cancelled the one before it: 68 merges in a day started 68
+# runs, 54 were cancelled part-way, and together they used about 5,800 job-minutes.
 concurrency:
-  group: ${{ github.event_name == 'pull_request' && format('ci-pr-{0}', github.event.pull_request.number) || (github.event_name == 'push' && github.ref == 'refs/heads/main' && 'ci-main') || format('ci-run-{0}', github.run_id) }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
+  group: ${{ github.event_name == 'pull_request' && format('ci-pr-{0}', github.event.pull_request.number) || format('ci-run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   guards:
@@ -848,7 +841,7 @@ jobs:
         id: req_mig_drift
         if: ${{ !cancelled() }}
         continue-on-error: true
-        run: node --test scripts/deploy-drift-doctor.test.mjs scripts/deploy-prod-pins-sha.test.mjs
+        run: node --test scripts/deploy-drift-doctor.test.mjs scripts/deploy-prod-pins-sha.test.mjs scripts/main-checks.test.mjs
 
       # The FEATURE REGISTER (spec corpus, FEATURE_REGISTER.md) is kept true by
       # scripts/feature-register-check.mjs: every route, catalogue SKU key and

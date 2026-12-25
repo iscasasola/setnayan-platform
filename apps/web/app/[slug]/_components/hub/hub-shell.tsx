@@ -51,6 +51,7 @@ import {
   hubTabOfHref,
   inPageTabs,
   isJumpMarkTab,
+  markOnThisPage,
 } from '../../_lib/hub-tabs';
 import { SITE_MENU_ANCHORS, type SiteMenuTabKey } from '../../_lib/site-menu';
 import { hashOpensSheet } from '../rsvp-sheet-state';
@@ -207,13 +208,31 @@ function HubPageFrame({ slots, onePage = false }: HubPageProps) {
       e.preventDefault();
       openMark(id, 'push');
     };
+    /* 🎫 A MARK ON ANOTHER TAB, PRESSED THROUGH A NEXT `<Link>` (guest walk, 24 Dec 2026: on the day "Show my QR" did
+       nothing). `<Link>` takes the press itself — it calls `preventDefault` and pushes `/slug#site-pass`, which fires
+       no `hashchange` — so by the time the press bubbled here it was "already handled", and the ticket stayed on the
+       hidden Me. Read on the way DOWN instead, before `<Link>` sees it; it stands aside for a press already handled.
+       A link inside a sheet is left alone: the sheet's own Back entry closes first (`use-back-closes`). */
+    const onClickFirst = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const link = (e.target as Element | null)?.closest?.('a[href]');
+      if (!link || link.getAttribute('target') === '_blank' || link.closest('[role=dialog]')) return;
+      const id = markOnThisPage(link.getAttribute('href'), window.location.pathname);
+      if (!id || hashOpensSheet(id)) return;
+      const k = tabHolding(id);
+      if (!k || k === activeRef.current || !keysRef.current.includes(k)) return;
+      e.preventDefault();
+      openMark(id, 'push');
+    };
     const onHash = () => {
       const id = decodeURIComponent(window.location.hash.slice(1));
       if (id && !hashOpensSheet(id)) openMark(id, 'replace');
     };
+    document.addEventListener('click', onClickFirst, true);
     document.addEventListener('click', onClick);
     window.addEventListener('hashchange', onHash);
     return () => {
+      document.removeEventListener('click', onClickFirst, true);
       document.removeEventListener('click', onClick);
       window.removeEventListener('hashchange', onHash);
     };

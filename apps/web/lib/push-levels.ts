@@ -165,6 +165,7 @@ export const PUSH_LEVEL: Record<NotificationType, PushLevel> = {
   editorial_decision: 'low',
   showcase_featured: 'low',
   gift: 'low',
+  guest_gift_told: 'low', // a guest told the couple they sent a gift — the bell carries it
   kwento_flagged: 'low',
   kwento_story_batch: 'low',
   kwento_flash_auto_walled: 'low',

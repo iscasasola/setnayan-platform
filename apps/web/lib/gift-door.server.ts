@@ -1,10 +1,11 @@
 import 'server-only';
 import { randomUUID } from 'node:crypto';
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
 import * as Sentry from '@sentry/nextjs';
 import { isPabuyaPublicRouteEnabled } from '@/lib/egift';
 import { formatCount } from '@/lib/format-number';
 import { readGuestSessionForEvent } from '@/lib/guest-one-path.server';
+import { tellTheCoupleOfAGift } from '@/lib/gift-notice.server';
 import { recordGift } from '@/lib/gift-record.server';
 import { GIFT_NOT_ACCEPTING, GIFT_NOT_KEPT, GIFT_NOT_RECOGNISED, GIFT_SHOT_REFUSED, GIFT_TOO_FAST } from '@/lib/gift-record';
 import { R2_BUCKETS, isR2Configured } from '@/lib/r2';
@@ -117,7 +118,9 @@ export async function giftDoor(purpose: GiftPurpose, body: Record<string, unknow
      path is revalidated by hand here). The sender's own page is not rendered again at all: the
      sheet draws this answer (`gift-record-sheet.tsx` → `withOwnGift`). */
   revalidateGuestSite(result.slug);
-  const { slug: _slug, ...shown } = result;
+  const { slug: _slug, isNew, ...shown } = result;
   void _slug;
+  /* 🔔 After the answer has left, so a slow bell never holds the guest on "Sending…" (the RSVP's own shape). */
+  if (isNew) after(() => tellTheCoupleOfAGift(eventId, shown));
   return NextResponse.json(shown, { status: 200 });
 }

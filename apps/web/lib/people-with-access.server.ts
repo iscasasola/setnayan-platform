@@ -78,6 +78,8 @@ export async function loadPeopleWithAccess(eventId: string, viewerUserId: string
       .limit(200),
   ]);
   const failed = membersRes.error ?? seatsRes.error ?? guestsRes.error ?? vendorsRes.error ?? eventRes.error;
+  // Read and logged by `readSupplierSeats`: without it a supplier's seat would be drawn with the coordinator's switch.
+  if (supplierSeats === null) return { measured: false };
   if (failed) {
     logQueryError('loadPeopleWithAccess', failed, { eventId }, 'graceful_degrade');
     return { measured: false };

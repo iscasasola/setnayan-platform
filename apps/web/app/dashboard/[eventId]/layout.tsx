@@ -347,7 +347,7 @@ export default async function EventLayout({ children, panel, params }: Props) {
         .catch(() => false);
       supplierSeatP = readSupplierSeats(createAdminClient(), eventId)
         .then((seats) => {
-          const kind = seats.get(user.id)?.kind;
+          const kind = seats?.get(user.id)?.kind;
           return kind ? { kind, parts: openedParts(seat.permissions_json ?? null, kind) } : null;
         })
         .catch(() => null);

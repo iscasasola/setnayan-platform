@@ -3,6 +3,7 @@ import { ORDER_STATUS_LABEL, formatPhp, type OrderRow, type OrderStatus } from '
 import { feeOrderDescriptionNow, feeOrderTotalPhp, vendorBookingFeePayPath } from '@/lib/vendor-booking-fees';
 import type { WaivedFeeCharge } from '@/lib/booking-fee-disclosure';
 import { carryWaitingLine } from '@/lib/booking-fee-carry';
+import { chargeIdFromBookingFeeLockServiceKey } from '@/lib/booking-fee-lock';
 import type { BookingFeeSchedule } from '@/lib/booking-fee';
 import { WaivedFeeRows } from '@/app/_components/booking-fee-notice';
 import { BookingFeeLine } from '@/app/_components/booking-fee-line';
@@ -66,6 +67,8 @@ export function BookingFeesBody({
     { title: 'Paid by a fee that carried over', charges: waived?.filter((c) => c.reason === 'carry') ?? [] },
     { title: 'Waived — nothing owed', charges: waived?.filter((c) => c.reason !== 'carry') ?? [] },
   ];
+  // A bill a late credit paid in full is listed there, once; its closed order would read as cancelled.
+  const paidByCredit = new Set(nothingOwed[0]?.charges.map((c) => c.chargeId));
   return (
     <PartPage column="mx-auto w-full tab:max-w-3xl" mark="booking-fees">
       <PartPin route={ROUTE} title="Booking fees" />
@@ -125,7 +128,7 @@ export function BookingFeesBody({
         <>
           <FeeGroup title="Due" tone="warn" orders={due} />
           <FeeGroup title="Paid" tone="ok" orders={settled} />
-          <FeeGroup title="Closed" orders={closed} />
+          <FeeGroup title="Closed" orders={closed.filter((o) => !paidByCredit.has(chargeIdFromBookingFeeLockServiceKey(o.service_key) ?? ''))} />
         </>
       )}
 

@@ -2349,6 +2349,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         eventId={eventId}
         askable={askableAreas}
         pendingAreas={myPendingAsk?.requestedAreas ?? null}
+        waitingOnHosts={myPendingAsk?.hostsAlone}
         held={myGrants}
         lastAnswer={myLastAnswer}
         askerIsCoordinator={theBookedCoordinator}

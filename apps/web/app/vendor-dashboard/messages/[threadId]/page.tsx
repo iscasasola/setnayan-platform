@@ -52,6 +52,7 @@ import {
 import { CONFIRMED_VENDOR_STATUSES } from '@/lib/events';
 import { displayServiceLabel } from '@/lib/vendors';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
+import { canManageVendor, resolveVendorRoleForProfile } from '@/lib/vendor-role';
 import { fetchShopVerified } from '@/lib/own-clients.server';
 import { readSupplierEventLines } from '@/lib/supplier-event-lines.server';
 import { EventLinesBody, InquiryAnswers } from '../../_components/event-lines';
@@ -353,6 +354,8 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
   // 🪪 ＋ FINAL: is this shop verified? Started here and awaited where the ＋ is drawn — never a waterfall. Null = the
   // read failed: the tray draws open and the server's gate (`lib/shop-plus-gate.server.ts`) still decides each send.
   const shopVerifiedRead = fetchShopVerified(supabase, profile.vendor_profile_id);
+  // Deals and meetings are the owner's and the managers' to send; other staff get no button for them.
+  const canAnswerRead = resolveVendorRoleForProfile(supabase, user.id, profile.vendor_profile_id).then(canManageVendor, () => false);
   // 🧰 Share from your widgets (DECISION_LOG 2026-11-23 dee66686): the tools this shop has, read the Store's own way —
   // started here, awaited where the ＋ is drawn. A failed read is `null`: the picker says it could not load.
   const shareToolsRead = readShareableTools(createAdminClient(), profile.vendor_profile_id, (profile.services ?? []) as string[]).catch((err: unknown) => {
@@ -1422,6 +1425,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
   // live quote total just above decide it, and they were moved up here only so
   // the tool panels below can use them. Before a quote is out, the composer's
   // 🧾 is "Send a quote" (#build-quote) and "Send a deal" is not offered.
+  const canAnswer = await canAnswerRead;
   const dealEntry = dealEntryFor({
     side: 'vendor',
     hasQuote: threadHasQuote({ stage: railStage, liveQuoteTotalPhp }),
@@ -1620,7 +1624,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
         />
       ) : null,
     'offer-service': <VendorOfferService threadId={threadId} options={offerOptions} />,
-    'deal-or-meeting': (
+    'deal-or-meeting': !canAnswer ? null : (
         <NegotiationComposerMenu
           embedded
           entry={dealEntry}
@@ -2333,7 +2337,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
                 <ChatSendForm
                   threadId={threadId}
                   sendAction={sendChatMessage}
-                  lead={<ThreadToolsSheet eventId={thread.event_id} state={toolsState} threadId={threadId} hasQuote={dealEntry.offerDeal} verified={shopVerified} share={shareTools} />}
+                  lead={<ThreadToolsSheet eventId={thread.event_id} state={toolsState} threadId={threadId} hasQuote={dealEntry.offerDeal} verified={shopVerified} share={shareTools} canAnswer={canAnswer} />}
                   attachInputId={CHAT_ATTACH_INPUT_ID}
                   userId={user.id}
                   // 🏪 The shop's composer: this login may also host the event — here it speaks as the shop.
@@ -2550,6 +2554,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
             // 🏪 The shop's own name for the strip: a login that also hosts this event sees the shop, then You.
             {...(embedded ? { shopLabel: profile.business_name ?? null } : {})}
             dealEntry={dealEntry}
+            canAnswer={canAnswer}
             counterHref={composeDealHref}
             // S5 · "Update this quote" on the live card → Build a quote, seeded.
             reviseHref={composeQuoteHref}

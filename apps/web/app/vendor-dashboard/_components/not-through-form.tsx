@@ -59,17 +59,24 @@ export function NotThroughForm({
 }: Omit<ComponentPropsWithoutRef<'form'>, 'action'> & { action: FormAction; ref?: Ref<HTMLFormElement>; saidInBar?: boolean }) {
   const own = useRef<HTMLFormElement | null>(null);
   const [lost, setLost] = useState(false);
+  const [refused, setRefused] = useState<string | null>(null);
   /* The line is the form's last row, under the button just pressed: with that button at the screen's foot the press read
      as nothing ("Agree and book", walk, 24 Dec 2026). `nearest` moves nothing that already shows it. */
   useEffect(() => {
-    if (lost) own.current?.querySelector('[data-not-through], [role="alert"]')?.scrollIntoView({ block: 'nearest' });
-  }, [lost]);
+    if (lost || refused) own.current?.querySelector('[data-not-through], [role="alert"]')?.scrollIntoView({ block: 'nearest' });
+  }, [lost, refused]);
   const guarded = useCallback(
     (formData: FormData) => {
       setLost(false);
+      setRefused(null);
       return guardFormAction(action, () => {
         keepWhatWasTyped(own.current);
         setLost(true);
+        showItsRowAgain(own.current);
+      }, (words) => {
+        // The action answered no, with its reason: it stays here, under the button, until the next press.
+        keepWhatWasTyped(own.current);
+        setRefused(words);
         showItsRowAgain(own.current);
       })(formData);
     },
@@ -86,9 +93,14 @@ export function NotThroughForm({
   return (
     // A form that is itself a row (a button beside a field) wraps while it holds the line, so the sentence sits under
     // the row instead of squeezing the button; in a grid form it spans every column. On a block form neither does anything.
-    <form {...rest} style={lost ? { ...rest.style, flexWrap: 'wrap' } : rest.style} ref={setRef} action={guarded}>
+    <form {...rest} style={lost || refused ? { ...rest.style, flexWrap: 'wrap' } : rest.style} ref={setRef} action={guarded}>
       <LostContext.Provider value={lost}>{children}</LostContext.Provider>
       <NotThroughLine said={lost && !saidInBar ? NOT_THROUGH : null} className="col-span-full mt-2 basis-full text-left" />
+      {refused ? (
+        <p role="alert" data-form-refused="" className="col-span-full mt-2 basis-full text-left text-sn-base font-semibold text-danger-700">
+          {refused}
+        </p>
+      ) : null}
     </form>
   );
 }

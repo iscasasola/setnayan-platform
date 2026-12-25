@@ -1,5 +1,6 @@
 'use server';
 
+import { shopSaveRefused } from '@/lib/shop-save-refused';
 import { revalidatePath } from 'next/cache';
 
 import { createClient } from '@/lib/supabase/server';
@@ -96,10 +97,7 @@ export async function updateVisibilityPreferences(
     if (error.code === '42703' || error.code === '42P01') {
       return { ok: false, error: 'These settings aren’t switched on yet — try again shortly.' };
     }
-    const friendly = /row-level security/i.test(error.message)
-      ? 'Only shop admins can change where your shop shows up.'
-      : error.message;
-    return { ok: false, error: friendly };
+    return { ok: false, error: shopSaveRefused('shop/visibility-actions.ts', error, 'Only shop admins can change where your shop shows up.') };
   }
 
   revalidateShopPage(vendorProfileId);

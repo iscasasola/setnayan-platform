@@ -204,7 +204,8 @@ test('who is on an event is for its team; anybody may ask about themselves', asy
 });
 
 test('the host still reads an order a co-host placed', async () => {
-  assert.equal(await ask('coordinator', `SELECT count(*)::int AS v FROM public.orders WHERE event_id = $1`, [id.event]), 1);
+  assert.equal(await ask('host', `SELECT count(*)::int AS v FROM public.orders WHERE event_id = $1`, [id.event]), 1);
+  assert.equal(await ask('coordinator', `SELECT count(*)::int AS v FROM public.orders WHERE event_id = $1`, [id.event]), 0, 'a seat without Budget & payments (orders-follow-the-budget-area.db.test.ts)');
   assert.equal(await ask('attending', `SELECT count(*)::int AS v FROM public.orders WHERE event_id = $1`, [id.event]), 0);
 });
 

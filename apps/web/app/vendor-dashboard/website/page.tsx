@@ -13,7 +13,7 @@ import { PageParts } from './_components/page-parts';
 import { ReviewReplies } from './_components/review-replies';
 import { ShopSegments } from '../shop/_components/shop-segments';
 import { pageFigures } from '@/lib/shop-section-figures';
-import { shopGearBody } from '../shop/_components/shop-settings-body';
+import { shopGearBodyAlways } from '../shop/_components/shop-settings-body';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Your page' };
@@ -66,7 +66,7 @@ export default async function YourPage({
 
   return (
     <section className="mx-auto w-full max-w-3xl space-y-4 px-4 pb-32 pt-4 sm:px-6" data-supplier-page="">
-      <ShopSegments on="page" figures={pageFigures({ views30: d.views30, reviewCount: d.reviewCount, rating: d.rating, reviews: d.reviewTotals })} gearBody={shopGearBody(sp)} />
+      <ShopSegments on="page" figures={pageFigures({ views30: d.views30, reviewCount: d.reviewCount, rating: d.rating, reviews: d.reviewTotals })} gearBody={shopGearBodyAlways(sp)} />
       <h1 className="sr-only">Your page</h1>
       {d.planUnread ? (
         <TemplateFail data="page-plan">

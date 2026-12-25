@@ -6,7 +6,7 @@ import PaymentOptionsSurface from '../payment-options/surface';
 import { BranchPanel } from '../shop/_components/branch-panel';
 import { loadDetailsData } from './details-data';
 import { DetailsScreen } from './_components/details-screen';
-import { shopGearBody } from '../shop/_components/shop-settings-body';
+import { shopGearBodyAlways } from '../shop/_components/shop-settings-body';
 import { fetchVendorFirstStepsState } from '@/lib/vendor-first-steps.server';
 import { readTourSeen } from '@/lib/tour-seen.server';
 import { SETUP_TOUR_KEY, shopSetupView } from '@/lib/supplier-setup';
@@ -58,7 +58,7 @@ export default async function YourDetailsPage({
       live={live}
       payBody={<PaymentOptionsSurface searchParams={searchParams} embedded preloaded={d.pay} />}
       branchBody={<BranchPanel {...d.branch} />}
-      gearBody={shopGearBody(await searchParams)}
+      gearBody={shopGearBodyAlways(await searchParams)}
     />
   );
 }

@@ -27,12 +27,13 @@
  *     screen App Review sees (Apple check 2026-10-19, row #3 — guideline 2.1).
  *     /signup already draws no ✕ for the same reason.
  */
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { X } from 'lucide-react';
 import { useModalA11y } from '@/lib/use-modal-a11y';
 import { SignInCard, type SignInCardProps } from './sign-in-card';
 import { OtherAccountRow, type OtherAccount } from '@/app/_components/account-switcher/other-account-row';
+import { landedPart, nextWithPart } from '@/lib/next-with-part';
 import '@/app/_components/home/home-reskin.css';
 
 export function SignInCardModal({
@@ -43,6 +44,20 @@ export function SignInCardModal({
   const router = useRouter();
   const ref = useRef<HTMLDivElement>(null);
   const dismissible = dismissHref !== null;
+  // A link to a PART of a page ("your papers", `/vendor-dashboard/profile#docs`) opened signed out: the part never
+  // reaches the server, so `next` arrives without it. It is still in this page's own address; hand it on.
+  const [next, setNext] = useState(card.next);
+  useEffect(() => setNext(nextWithPart(card.next, window.location.hash)), [card.next]);
+  // …and when the sign-in lands there, this page closes: write the part back and say so, as a press on the link would.
+  useEffect(
+    () => () => {
+      const to = landedPart(next, window.location);
+      if (!to) return;
+      window.history.replaceState(null, '', to);
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    },
+    [next],
+  );
   /*
     🚪 A DISMISS WITH SOMEWHERE TO GO IS A REAL NAVIGATION (final check A1-172). On a /login opened directly the ✕ ran a
     client `router.push`, and the card stayed — same address, same card. Escape and the backdrop now load the page
@@ -93,7 +108,7 @@ export function SignInCardModal({
             <X aria-hidden size={18} strokeWidth={1.8} />
           </button>
         ) : null}
-        <SignInCard {...card} />
+        <SignInCard {...card} next={next} />
         {/* 🔁 THE ACCOUNTS PARKED ON THIS PHONE (Batch 0 · L5, walk 27 Nov 12a). "Add another account" parks the
             session and opens this page; without these rows the parked account was unreachable until someone signed
             in. One tap switches back, no password: the avatar sheet's own row (`OtherAccountRow`), same switch route. */}

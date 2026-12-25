@@ -1,3 +1,4 @@
+import { endSentence } from '@/lib/end-sentence';
 import { ErrorState } from '@/app/_components/states/error-state';
 import { getCurrentUser } from '@/lib/auth';
 import { startAhead } from '@/lib/start-ahead';
@@ -4500,7 +4501,7 @@ function ServicesPricingSection(props: ServicesPricingProps) {
           Services &amp; pricing
         </h2>
         <p className="text-sm text-ink/65">
-          Starting prices set by {businessName}. {quote ? QUOTE_HINT : 'Final quotes happen in chat.'}
+          Starting prices set by {endSentence(businessName)} {quote ? QUOTE_HINT : 'Final quotes happen in chat.'}
         </p>
       </header>
       <ServicesGallery
@@ -4670,7 +4671,7 @@ function ReviewsSection({
             Reviews
           </h2>
           <p className="mt-1 text-sm text-ink/65">
-            From hosts who booked {businessName}.
+            From hosts who booked {endSentence(businessName)}
           </p>
         </div>
         {recommendingCouples > 0 ? (

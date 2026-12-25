@@ -206,7 +206,7 @@ export function StoreFront({ d }: { d: StoreData }) {
       <ToolPin
         route="/vendor-dashboard/shop/store"
         title="Toolkit"
-        sub={<span data-store-sub="">{countWords ? <span data-toolkit-count="">{countWords}</span> : 'Widgets, templates and tools for your shop.'}</span>}
+        sub={<span data-store-sub="" className="[overflow-wrap:anywhere]">{countWords ? <span data-toolkit-count="">{countWords}</span> : 'Widgets, templates and tools for your shop.'}</span>}
       />
       {d.layout === null ? <ToolFail title="Couldn’t load your Shop’s rows" line="What is yours may show as not yet. Nothing was changed." retryHref={routes.vendorDashboard.shop.store.index()} /> : null}
       {d.tools.cards === null ? <ToolFail title={CARDS_UNREAD_WORDS} line="Every widget is shown for now. Nothing was changed." retryHref={routes.vendorDashboard.shop.store.index()} data="store-cards" /> : null}
@@ -356,7 +356,7 @@ export function StoreShelfScreen({ shelf, d }: { shelf: StoreShelf; d: StoreData
   return (
     <>
       {/* A shelf that lives on another tile (Graphs → Business, QR designs → Promote) goes back where it was opened. */}
-      <ToolPin route="/vendor-dashboard/shop/store/[shelf]" inPlace={shelf in SHELF_HOME_TILE} title={SHELF_TITLE[shelf]} sub={<span data-store-sub="">{subLine(shelf, d)}</span>} />
+      <ToolPin route="/vendor-dashboard/shop/store/[shelf]" inPlace={shelf in SHELF_HOME_TILE} title={SHELF_TITLE[shelf]} sub={<span data-store-sub="" className="[overflow-wrap:anywhere]">{subLine(shelf, d)}</span>} />
       {d.layout === null ? <ToolFail title="Couldn’t load your Shop’s rows" line="Nothing was changed. Try again in a moment." retryHref={routes.vendorDashboard.shop.store.shelf(shelf)} /> : null}
       {shelf === 'tools' ? (
         <ToolsShelf d={d} />
@@ -1345,7 +1345,7 @@ function QrItem({ d, qrKey }: { d: StoreData; qrKey: PromoteQrMode }) {
 function ItemSub({ line, d }: { line: string; d: StoreData }) {
   const count = toolkitCountWords(toolkitCounts(listFacts(d)));
   return (
-    <span data-store-sub="">
+    <span data-store-sub="" className="[overflow-wrap:anywhere]">
       {line}
       {count ? (
         <span className="block" data-toolkit-count="">

@@ -856,6 +856,16 @@ export function ChatMessageStream({
     if (h) return hostFirstName(h);
     return senderNames[userId] ?? counterpartyLabel;
   };
+  // 🗣 Who wrote this line, in one word: you; another person on the hosts' side by name; else the other side. The time
+  // line, the unsent line and a Maker's note all say it, so one line never carries two names.
+  const authorOf = (m: { sender_role: string; sender_user_id?: string | null; vendor_profile_id?: string | null }): string =>
+    ownsBubble(m, viewerRole, currentUserId)
+      ? 'You'
+      : isCoHostMessage(m, viewerRole, currentUserId)
+        ? (senderNames[m.sender_user_id ?? ''] ??
+          (hostById.has(m.sender_user_id ?? '') ? hostFirstName(hostById.get(m.sender_user_id!)!) : null) ??
+          (m.sender_role === 'coordinator' ? 'The coordinator' : m.sender_role === 'couple' ? 'A co-host' : counterpartyLabel))
+        : counterpartyLabel;
   // 🤫 A whispering co-host's name: a host's first name, else the name the receipts read — never the SHOP's label
   // (`personName`'s last word), which would say the supplier is whispering.
   const whisperName = (userId: string): string => {
@@ -2822,7 +2832,7 @@ export function ChatMessageStream({
                 <DroppedOfferCard
                   messageId={m.message_id}
                   viewer={viewerRole === 'vendor' ? 'supplier' : 'couple'}
-                  kicker={`${ownsBubble(m, viewerRole, currentUserId) ? 'You' : counterpartyLabel} · ${formatChatTimestamp(m.created_at)}`}
+                  kicker={`${authorOf(m)} · ${formatChatTimestamp(m.created_at)}`}
                 />
               </li>
             );
@@ -2940,7 +2950,7 @@ export function ChatMessageStream({
           const staffName =
             !mine && run.first && m.sender_user_id
               ? viewerRole === 'couple'
-                ? senderNames[m.sender_user_id] ?? (coHost ? 'A co-host' : null)
+                ? senderNames[m.sender_user_id] ?? (coHost ? (m.sender_role === 'coordinator' ? 'The coordinator' : 'A co-host') : null)
                 : host
                   ? hostFirstName(host)
                   : null
@@ -2975,7 +2985,7 @@ export function ChatMessageStream({
             return (
               <li key={m.message_id} className="flex justify-center py-1">
                 <p className="text-center text-[13px] text-[color:var(--m-slate-2)]" data-chat-unsent="">
-                  {unsentLine(mine ? 'you' : m.sender_user_id ? personName(m.sender_user_id) : counterpartyLabel)}
+                  {unsentLine(mine ? 'you' : coHost ? authorOf(m) : m.sender_user_id ? personName(m.sender_user_id) : counterpartyLabel)}
                 </p>
               </li>
             );
@@ -3069,7 +3079,7 @@ export function ChatMessageStream({
                       aria-hidden
                       className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[color:var(--m-paper-2)] text-[12px] font-semibold text-ink"
                     >
-                      {host ? hostInitials(host) : coHost ? initialsOf(senderNames[m.sender_user_id ?? ''] ?? 'Co host') : shopInitials(counterpartyLabel)}
+                      {host ? hostInitials(host) : coHost ? initialsOf(senderNames[m.sender_user_id ?? ''] ?? (m.sender_role === 'coordinator' ? 'Coordinator' : 'Co host')) : shopInitials(counterpartyLabel)}
                     </span>
                   )
                 ) : (
@@ -3163,7 +3173,7 @@ export function ChatMessageStream({
                   </p>
                 ) : null}
                 <span className="sr-only">
-                  {mine ? 'You' : counterpartyLabel} · {formatChatTimestamp(m.created_at)}
+                  {authorOf(m)} · {formatChatTimestamp(m.created_at)}
                 </span>
               </div>
               {!mine ? moreButton : null}
@@ -3356,7 +3366,7 @@ export function ChatMessageStream({
                     threadId={threadId}
                     messageId={m.message_id}
                     eventDate={eventDate}
-                    stamp={`${viewerRole === 'vendor' ? `${counterpartyLabel} · sent from the Gown Maker` : 'You · sent from the Gown Maker'} · ${formatChatTimestamp(m.created_at)}`}
+                    stamp={`${viewerRole === 'vendor' ? `${counterpartyLabel} · sent from the Gown Maker` : `${authorOf(m)} · sent from the Gown Maker`} · ${formatChatTimestamp(m.created_at)}`}
                   />
                 </li>
               ) : null}
@@ -3386,7 +3396,7 @@ export function ChatMessageStream({
                     messageId={m.message_id}
                     eventDate={eventDate}
                     clientName={viewerRole === 'vendor' ? counterpartyLabel : null}
-                    stamp={`${viewerRole === 'vendor' ? `${counterpartyLabel} · sent from the Shoe Maker` : 'You · sent from the Shoe Maker'} · ${formatChatTimestamp(m.created_at)}`}
+                    stamp={`${viewerRole === 'vendor' ? `${counterpartyLabel} · sent from the Shoe Maker` : `${authorOf(m)} · sent from the Shoe Maker`} · ${formatChatTimestamp(m.created_at)}`}
                   />
                 </li>
               ) : null}
@@ -3407,7 +3417,7 @@ export function ChatMessageStream({
                     messageId={m.message_id}
                     eventDate={eventDate}
                     who={counterpartyLabel}
-                    stamp={`${viewerRole === 'vendor' ? `${counterpartyLabel} · sent from the Ring Maker` : 'You · sent from the Ring Maker'} · ${formatChatTimestamp(m.created_at)}`}
+                    stamp={`${viewerRole === 'vendor' ? `${counterpartyLabel} · sent from the Ring Maker` : `${authorOf(m)} · sent from the Ring Maker`} · ${formatChatTimestamp(m.created_at)}`}
                   />
                 </li>
               ) : null}
@@ -3428,7 +3438,7 @@ export function ChatMessageStream({
                     threadId={threadId}
                     messageId={m.message_id}
                     eventDate={eventDate}
-                    stamp={`${viewerRole === 'vendor' ? `${counterpartyLabel} · sent from the Bag Maker` : 'You · sent from the Bag Maker'} · ${formatChatTimestamp(m.created_at)}`}
+                    stamp={`${viewerRole === 'vendor' ? `${counterpartyLabel} · sent from the Bag Maker` : `${authorOf(m)} · sent from the Bag Maker`} · ${formatChatTimestamp(m.created_at)}`}
                   />
                 </li>
               ) : null}
@@ -3452,7 +3462,7 @@ export function ChatMessageStream({
                     threadId={threadId}
                     messageId={m.message_id}
                     eventDate={eventDate}
-                    stamp={`${viewerRole === 'vendor' ? `${counterpartyLabel} · sent from the Bouquet Maker` : 'You · sent from the Bouquet Maker'} · ${formatChatTimestamp(m.created_at)}`}
+                    stamp={`${viewerRole === 'vendor' ? `${counterpartyLabel} · sent from the Bouquet Maker` : `${authorOf(m)} · sent from the Bouquet Maker`} · ${formatChatTimestamp(m.created_at)}`}
                   />
                 </li>
               ) : null}

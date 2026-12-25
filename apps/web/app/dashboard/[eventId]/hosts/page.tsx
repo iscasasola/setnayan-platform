@@ -10,6 +10,8 @@ import { ReadRefusedNotice } from '@/app/dashboard/[eventId]/_components/read-re
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { eventNoun } from '@/lib/event-noun';
 import { eventClockOf } from '@/lib/event-clock.server';
+import { SUPPLIER_SEAT_ROLE } from '@/lib/supplier-seat';
+import { readOwnSupplierSeat } from '@/lib/supplier-seat.server';
 import { fetchEventViewer, isDelegateWithoutArea } from '@/lib/event-viewer.server';
 import { seatAccessWord } from '@/lib/guest-access';
 import { ROLE_SUBTYPE_LABEL, isRoleSubtype } from '@/lib/event-moderators';
@@ -75,8 +77,9 @@ export default async function EventHostsPage({ params }: Props) {
 
   // ── a helper without the guest list: their own access, read-only ──────────
   const admin = createAdminClient();
-  const [{ data: eventRow, error: eventRowError }, { data: seat, error: seatError }, { data: colourRows, error: colourError }] =
+  const [supplierSeat, { data: eventRow, error: eventRowError }, { data: seat, error: seatError }, { data: colourRows, error: colourError }] =
     await Promise.all([
+      readOwnSupplierSeat(eventId, user.id).catch(() => null),
       admin
         .from('events')
         .select(`display_name, event_type, timezone, ${EVENT_CLOCK_COLUMNS}`)
@@ -120,7 +123,8 @@ export default async function EventHostsPage({ params }: Props) {
 
   const s = seat as { role_subtype: string; display_label: string | null } | null;
   // The guest list's word for the seat (Limited helper); the hired planner keeps its label.
-  const accessWord = s
+  // A supplier's seat is called what it is, never a planner's.
+  const accessWord = supplierSeat ? SUPPLIER_SEAT_ROLE[supplierSeat] : s
     ? (seatAccessWord(s.role_subtype) ?? (isRoleSubtype(s.role_subtype) ? ROLE_SUBTYPE_LABEL[s.role_subtype] : 'Helper'))
     : 'Helper';
   const colours = ((colourRows ?? []) as { domain: string }[])

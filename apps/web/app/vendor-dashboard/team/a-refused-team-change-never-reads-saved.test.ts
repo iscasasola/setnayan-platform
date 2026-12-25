@@ -40,3 +40,10 @@ for (const name of ['updateVendorTeamMember', 'removeVendorTeamMember']) {
 test('the refusal reads in the owner’s words', () => {
   assert.match(src, /const CANT_CHANGE_THIS_PERSON = 'You can’t change this person';/);
 });
+
+/** Shop walk, 25 Dec 2026: the bin sits beside the role, and one tap took the person off the team and signed them out. */
+test('taking a person off the team asks first', () => {
+  const view = readFileSync(join(process.cwd(), 'app/vendor-dashboard/team/_components/helpers-view.tsx'), 'utf8');
+  assert.match(view, /<StayConfirmForm\s+door="supTeam\.removeVendorTeamMember"/);
+  assert.doesNotMatch(view, /<StayForm door="supTeam\.removeVendorTeamMember"/);
+});

@@ -28,7 +28,7 @@ import {
   type VendorDuty,
   type VendorRoleNames,
 } from '@/lib/vendor-duties';
-import { StayForm } from '@/app/_components/stay-form';
+import { StayConfirmForm, StayForm } from '@/app/_components/stay-form';
 import { AgentServiceAssignment } from './who-works-what-services';
 import { keyOfBranchId, whoWorksWhatLine, type BranchScope, type ScopedService } from '@/lib/branch-copy';
 import { PLAN_PERIOD } from '@/lib/vendor-plan-change-words';
@@ -235,7 +235,13 @@ export function HelpersView({
                         locations={locations}
                         action={actions.update}
                       />
-                      <StayForm door="supTeam.removeVendorTeamMember" action={actions.remove}>
+                      <StayConfirmForm
+                        door="supTeam.removeVendorTeamMember"
+                        action={actions.remove}
+                        title={`Remove ${who}?`}
+                        message="They leave your team and are signed out. You can invite them again."
+                        confirmLabel="Remove"
+                      >
                         <input type="hidden" name="vendor_team_member_id" value={m.vendor_team_member_id} />
                         <SupplierSubmit
                           tone="danger"
@@ -244,7 +250,7 @@ export function HelpersView({
                           pendingLabel="Removing…"
                           className="icon-only"
                         />
-                      </StayForm>
+                      </StayConfirmForm>
                     </span>
                   ) : null
                 }
@@ -270,12 +276,14 @@ export function HelpersView({
       <div className="mt-5 border-t border-ink/10" data-helpers-rows="">
         <DatesRow
           data="helpers-roles"
+          wrap
           title="Roles"
           line={rolesRowLine(VENDOR_DUTIES.map((d) => roleNameOf(roleNames, d)))}
           href={TEAM_ROLES_HREF}
         />
         <DatesRow
           data="helpers-plan"
+          wrap
           title="Seats on your plan"
           line={seatsLine}
           badge={{ tone: 'quiet', word: 'Plan' }}

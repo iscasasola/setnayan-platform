@@ -14,6 +14,8 @@ import {
   cleanGiftMessage,
   giftGiverName,
   giftSendLabel,
+  giftNoticeBody,
+  giftNoticeTitle,
   giftSheetLead,
   giftSheetTitle,
   giftTellLabel,
@@ -77,6 +79,11 @@ test('the way they used is written only when there is exactly one way it could h
 test('the sheet’s words are the drawing’s (frames 18–19)', () => {
   assert.equal(giftSheetTitle('Maria & Jose'), 'Show Maria & Jose');
   assert.equal(giftSheetLead('Maria & Jose'), 'Your screenshot, the amount and your message go to Maria & Jose only.');
+  // Toward a wish the amount joins a total other guests see, so the sheet says that too.
+  assert.equal(
+    giftSheetLead('Maria & Jose', true),
+    'Your screenshot and your message go to Maria & Jose only. The amount is added to the wish’s total, which other guests see — not who gave.',
+  );
   assert.equal(giftSendLabel('Maria & Jose'), 'Send to Maria & Jose');
   assert.equal(giftTellLabel('Maria & Jose'), 'Sent a gift? Show Maria & Jose');
 });
@@ -86,16 +93,16 @@ test('the thank-you says only what was handed over (frame 20)', () => {
   assert.equal(giftThanksTitle('Tita Nene'), 'Thank you, Tita Nene.');
   assert.equal(
     giftThanksLine({ ...base, hasShot: true, hasMessage: true, nowGot: false }),
-    'Maria & Jose will see your screenshot, ₱500 and your words beside the Air fryer. No other guest sees them.',
+    'Maria & Jose will see your screenshot, ₱500 and your words beside the Air fryer. Other guests see only the wish’s total, not who gave or the words.',
   );
   // No screenshot → none is mentioned; no word → none is mentioned.
   assert.equal(
     giftThanksLine({ ...base, hasShot: false, hasMessage: true, nowGot: false }),
-    'Maria & Jose will see ₱500 and your words beside the Air fryer. No other guest sees them.',
+    'Maria & Jose will see ₱500 and your words beside the Air fryer. Other guests see only the wish’s total, not who gave or the words.',
   );
   assert.equal(
     giftThanksLine({ ...base, hasShot: false, hasMessage: false, nowGot: false }),
-    'Maria & Jose will see ₱500 beside the Air fryer. No other guest sees it.',
+    'Maria & Jose will see ₱500 beside the Air fryer. Other guests see only the wish’s total, not who gave.',
   );
   // A gift toward no wish names no wish.
   assert.equal(
@@ -105,7 +112,7 @@ test('the thank-you says only what was handed over (frame 20)', () => {
   // The record that reaches the price says so.
   assert.equal(
     giftThanksLine({ ...base, hasShot: true, hasMessage: true, nowGot: true }),
-    'Maria & Jose will see your screenshot, ₱500 and your words beside the Air fryer. No other guest sees them — and the wish is now marked got.',
+    'Maria & Jose will see your screenshot, ₱500 and your words beside the Air fryer. Other guests see only the wish’s total, not who gave or the words — and the wish is now marked got.',
   );
 });
 
@@ -126,6 +133,10 @@ test('🔒 every sentence says SENT — Setnayan never held or saw the money', (
     giftSheetLead('A'),
     giftSendLabel('A'),
     giftTellLabel('A'),
+    giftSheetLead('A', true),
+    giftNoticeTitle('A'),
+    giftNoticeBody(500, 'B'),
+    giftNoticeBody(500, null),
     giftThanksTitle('A'),
     giftThanksLine({ hostName: 'A', amountPhp: 1, wishName: 'B', hasShot: true, hasMessage: true, nowGot: true }),
     youSentLine(1, { pricePhp: 2, sentPhp: 1 }),

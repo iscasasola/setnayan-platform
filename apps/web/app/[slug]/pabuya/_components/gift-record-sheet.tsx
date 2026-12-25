@@ -206,7 +206,7 @@ export default function GiftRecordSheet({
               <h2 id="gift-record-title" className="pr-10 font-display text-2xl font-medium italic leading-tight text-mulberry">
                 {giftSheetTitle(hostName)}
               </h2>
-              <p className="mt-2 text-[13.5px] leading-snug text-ink/70">{giftSheetLead(hostName)}</p>
+              <p className="mt-2 text-[13.5px] leading-snug text-ink/70">{giftSheetLead(hostName, wish !== null)}</p>
 
               <div className="mt-3 border-t border-ink/10 pt-3">
                 <span className={LABEL}>

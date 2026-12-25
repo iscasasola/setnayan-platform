@@ -87,8 +87,16 @@ export function onlyWayToGive(enabledKinds: readonly string[]): string | null {
 
 /** "Show Maria & Jose" */
 export const giftSheetTitle = (hostName: string) => `Show ${hostName}`;
-/** "Your screenshot, the amount and your message go to Maria & Jose only." */
-export const giftSheetLead = (hostName: string) => `Your screenshot, the amount and your message go to ${hostName} only.`;
+/**
+ * "Your screenshot, the amount and your message go to Maria & Jose only."
+ * 🎁 Toward a WISH the amount joins the wish's total, and that total is drawn on the list (approved per item, 2026-10-08:
+ * "guests see each wish's progress … another guest's name, amount, message and screenshot are the couple's alone"). So
+ * the sheet says it before they send, not only the half that stays private (guest walk, 25 Dec 2026).
+ */
+export const giftSheetLead = (hostName: string, towardAWish = false) =>
+  towardAWish
+    ? `Your screenshot and your message go to ${hostName} only. The amount is added to the wish’s total, which other guests see — not who gave.`
+    : `Your screenshot, the amount and your message go to ${hostName} only.`;
 export const GIFT_SHOT_LABEL = 'Your screenshot';
 export const GIFT_SHOT_HINT = 'from GCash, Maya or your bank';
 export const GIFT_FROM_INVITATION = 'from your invitation';
@@ -101,8 +109,10 @@ export const GIFT_TELL_LINE = 'Your screenshot, the amount and a word — for th
 
 /**
  * After: "Maria & Jose will see your screenshot, ₱500 and your words beside the
- * Air fryer. No other guest sees them — and the wish is now marked got."
- * Says only what was handed over: no screenshot → none is mentioned.
+ * Air fryer. Other guests see only the wish's total, not who gave or the
+ * words — and the wish is now marked got."
+ * Says only what was handed over: no screenshot → none is mentioned. A gift
+ * toward no wish is on no total, so no other guest sees anything of it.
  */
 export function giftThanksLine(input: {
   hostName: string;
@@ -117,9 +127,22 @@ export function giftThanksLine(input: {
   );
   const list = seen.length === 1 ? seen[0]! : `${seen.slice(0, -1).join(', ')} and ${seen[seen.length - 1]}`;
   const beside = input.wishName ? ` beside the ${input.wishName}` : '';
-  const others = seen.length === 1 ? 'No other guest sees it' : 'No other guest sees them';
+  const others = input.wishName
+    ? `Other guests see only the wish’s total, not who gave${input.hasMessage ? ' or the words' : ''}`
+    : seen.length === 1
+      ? 'No other guest sees it'
+      : 'No other guest sees them';
   return `${input.hostName} will see ${list}${beside}. ${others}${input.nowGot ? ' — and the wish is now marked got' : ''}.`;
 }
+
+/**
+ * 🔔 What the couple's bell says when a guest pressed "I sent it" (`lib/gift-notice.server.ts`). It repeats what the guest
+ * SAID and asks the couple to look at their own account: Setnayan never sees the money, so it never says it arrived. The
+ * guest's words stay in the list, not in a notice.
+ */
+export const giftNoticeTitle = (giverName: string) => `${giverName} says they sent a gift`;
+export const giftNoticeBody = (amountPhp: number, wishName: string | null) =>
+  `${formatPhp(amountPhp)}${wishName ? ` toward the ${wishName}` : ''}. Check your own account for it.`;
 
 /** "Thank you, Tita Nene." */
 export const giftThanksTitle = (giverName: string) => `Thank you, ${giverName}.`;

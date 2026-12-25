@@ -58,6 +58,9 @@ export function LastSeenCapture({
      (`last-seen-fallback.tsx`), where it says what is on screen. The note is still taken here, so it never leaks.
      🔒 app/_components/last-seen/the-last-seen-mark-never-covers-a-heading.test.ts */
   useEffect(() => {
+    // 💧 This page is UP: an effect runs only after React has committed the boundary it is in. A piece drawn into this
+    // page from outside it (`offline-ready/schedule-saved-slot.tsx`) waits for this mark.
+    ref.current?.setAttribute('data-page-up', '');
     if (showMark) takeLastSeenShown(page);
   }, [page, showMark]);
 

@@ -89,6 +89,8 @@ export type GiftRecordResult =
       hasMessage: boolean;
       /** This record took the wish to its price, and it is now marked got. */
       nowGot: boolean;
+      /** False when this Send had already been kept (a retry): the couple is told once. */
+      isNew: boolean;
       /** The event's slug, for the caller to refresh the guest's pages. */
       slug: string | null;
     }
@@ -140,6 +142,7 @@ async function theFirstKept(
     hasShot: row.screenshot_r2_key != null,
     hasMessage: row.message != null,
     nowGot: false,
+    isNew: false,
     slug,
   };
 }
@@ -284,6 +287,7 @@ export async function recordGift(
     hasShot: shot != null,
     hasMessage: message != null,
     nowGot,
+    isNew: true,
     slug: event.slug,
   };
 }

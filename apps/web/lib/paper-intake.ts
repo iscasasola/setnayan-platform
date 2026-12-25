@@ -188,7 +188,7 @@ export const INTAKE_MESSAGE = {
   idNotAllowed: `This ID isn’t one we take. ${ONLY_THESE_IDS} Not counted as a try.`,
   idDifferentName: 'This ID’s name doesn’t match the owner on your business papers — upload the owner’s ID. Not counted as a try.',
   /** 📄 Ten pages a day per shop (owner 2 Dec 2026: "limit it to 10 pages"). */
-  dailyLimit: `You’ve used today’s ${PAPER_PAGES_PER_DAY} pages. Try again tomorrow — what you sent is saved.`,
+  dailyLimit: `You’ve used today’s ${PAPER_PAGES_PER_DAY} pages. Send this one again tomorrow — it was not kept. Your other papers are still in.`,
   differentName: 'This paper is for a different shop name than your other papers — upload the one for your shop. Not counted as a try.',
   readerDown: 'We couldn’t read papers just now. Try again in a minute.',
   barangayClearance: 'This is a barangay clearance — we need the Mayor’s / Business Permit from city hall.',

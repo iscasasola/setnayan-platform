@@ -43,7 +43,7 @@ test('"See your photos" shows theirs once the camera is closed; My shots’ Save
   const page = read('app/papic/me/[token]/page.tsx');
   const closed = page.slice(page.indexOf("gate.state !== 'open' && !chapter"));
   assert.match(closed.slice(0, closed.indexOf('</DoorShell>')), /<YourShotsGallery\s*shots=\{await getGuestOwnShots\(guest\.event_id, guest\.guest_id, OWN_SHOTS_SHOWN\)\}/);
-  assert.match(read('app/papic/guest/_components/my-shots-sheet.tsx'), /<LightboxSaveButton url=\{viewing\.url\} onPaper /);
+  assert.match(read('app/papic/guest/_components/my-shots-sheet.tsx'), /<LightboxSaveButton url=\{viewing\.playUrl \?\? viewing\.url\} onPaper /);
   assert.match(read('app/_components/gallery/lightbox-save-button.tsx'), /onPaper \? 'bg-raised text-ink' : 'sn-gal-btn'/);
 });
 

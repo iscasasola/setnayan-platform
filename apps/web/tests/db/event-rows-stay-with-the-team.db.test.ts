@@ -57,9 +57,9 @@ before(async () => {
     await db.query(`INSERT INTO public.event_members (event_id, user_id, member_type, guest_id) VALUES ($1, $2, 'guest', $3)`, [eventId, uid[reply], guest]);
   }
   await db.query(
-    `INSERT INTO public.event_moderators (event_id, user_id, invited_email, invited_by_user_id, invitation_token, permissions, accepted_at)
-     VALUES ($1, $2, 'delegate@event-row.test', $3, 'tok-event-row', '{}'::jsonb, NOW())`,
-    [eventId, uid.delegate, uid.host],
+    `INSERT INTO public.event_moderators (event_id, user_id, role_subtype, accepted_at, permissions_json)
+     VALUES ($1, $2, 'wedding_planner_external', now(), '{"areas":{"schedule":"view"}}'::jsonb)`,
+    [eventId, uid.delegate],
   );
 });
 

@@ -30,6 +30,7 @@ import { VenueWindowBar } from '@/app/_components/venue-window-bar';
 import { venueWindowOf, venueWindowWords, windowSetByWords } from '@/lib/venue-window';
 import type { ChapterCount } from '@/lib/invitation-chapters';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { createPortal } from 'react-dom';
 import { afterPageArrives, fadeIn } from '@/lib/page-arrival';
 import { ChevronDown, Clock, Eye, EyeOff, Pencil, Plus, Settings, Trash2, X } from 'lucide-react';
@@ -271,7 +272,10 @@ export function ChaptersHost({
      are handed up by the one line and the rail; they are kept in a ref so handing them up never re-renders the page,
      and the open sheet redraws when one changes. */
   const [lens, setLens] = useState<ViewLens>(EVERYONE);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  /* 📣 `?announce=1` (a coordinator's "Message everyone"): Announce lives in this sheet, and a closed sheet draws nothing,
+     so the link opened a page with no way to announce in sight (guest walk, 25 Dec 2026). */
+  const arrivedToAnnounce = useSearchParams()?.get('announce') === '1';
+  const [settingsOpen, setSettingsOpen] = useState(arrivedToAnnounce);
   const settingsParts = useRef<{ line: ReactNode; tools: ReactNode; needs: ReactNode }>({ line: null, tools: null, needs: null });
   const [, redrawSettings] = useState(0);
   const settingsOpenRef = useRef(false);

@@ -67,3 +67,18 @@ export function arrivalsAmongComing(
   const progress = of > 0 ? Math.min(100, Math.round((arrived / of) * 100)) : 0;
   return { arrived, apart, expected: of, progress };
 }
+
+/** A code out of the camera's view this long is a NEW scan when it comes back. */
+export const CODE_LEFT_VIEW_MS = 1000;
+/** The desk's own press this recent is the same visit, not a second one (the ticket is still in the guest's hand). */
+export const SAME_VISIT_MS = 5000;
+
+/**
+ * 🎟 THE SAME TICKET, SHOWN AGAIN (guest walk, 25 Dec 2026). A ticket already used read "Valid ticket" in green a second
+ * time, so a forwarded picture walked in behind its owner. The earlier time, or null when this is the first visit.
+ */
+export function alreadyArrivedAt(checkedInAt: string | null | undefined, nowMs: number = Date.now()): string | null {
+  if (!checkedInAt) return null;
+  const at = Date.parse(checkedInAt);
+  return Number.isFinite(at) && nowMs - at < SAME_VISIT_MS ? null : checkedInAt;
+}

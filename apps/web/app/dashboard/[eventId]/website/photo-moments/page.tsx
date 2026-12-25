@@ -1,3 +1,5 @@
+import { PartClosed } from '@/app/dashboard/[eventId]/_components/part-closed';
+import { partIsClosed } from '@/lib/part-closed.server';
 import { InfoTip } from '@/app/_components/info-tip';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
@@ -39,6 +41,7 @@ export default async function PhotoMomentsEditorPage({
   params: Promise<{ eventId: string }>;
 }) {
   const { eventId } = await params;
+  if (await partIsClosed(eventId, 'invitations')) return <PartClosed part="invitations" />;
 
   const user = await getCurrentUser();
   if (!user) redirect('/login');

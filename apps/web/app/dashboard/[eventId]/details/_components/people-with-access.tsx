@@ -29,7 +29,7 @@ import {
 } from '@/lib/people-with-access';
 import { setDelegateArea, removeHost } from '@/app/dashboard/[eventId]/hosts/actions';
 import { setGuestAccess } from '@/app/dashboard/[eventId]/guests/[guestId]/access-actions';
-import { SEATS_WAIT_LINE, SUPPLIER_SEAT_NOTE } from '@/lib/supplier-seat';
+import { BOARD_ON_THEIR_PAGE_LINE, SEATS_WAIT_LINE, SUPPLIER_SEAT_NOTE } from '@/lib/supplier-seat';
 import { SWITCH_BUTTON, SwitchTrack } from '@/app/_components/switch-track';
 import { ClaimAccessCard } from '@/app/dashboard/[eventId]/access-requests/_components/claim-access-card';
 import type { ClaimAccessAsk } from '@/lib/claim-access-asks';
@@ -189,6 +189,11 @@ function AreaPicks({
                 {cell.area === 'seat_plan' && !row.ended && shown.guest_list === 'off' ? (
                   <p className="text-sn-sm text-ink/70" data-seats-need-guests="">
                     {SEATS_WAIT_LINE}
+                  </p>
+                ) : null}
+                {cell.area === 'mood_board' && row.supplierSeat === 'supplier' && !row.ended && choice === 'off' ? (
+                  <p className="text-sn-sm text-ink/70" data-board-on-their-page="">
+                    {BOARD_ON_THEIR_PAGE_LINE}
                   </p>
                 ) : null}
               </div>

@@ -1,3 +1,5 @@
+import { PartClosed } from '@/app/dashboard/[eventId]/_components/part-closed';
+import { partIsClosed } from '@/lib/part-closed.server';
 import { getCurrentUser } from '@/lib/auth';
 import { notFound, redirect } from 'next/navigation';
 import Link from 'next/link';
@@ -22,6 +24,7 @@ type Props = { params: Promise<{ eventId: string }> };
 
 export default async function PrintSheetPage({ params }: Props) {
   const { eventId } = await params;
+  if (await partIsClosed(eventId, 'invitations')) return <PartClosed part="invitations" />;
 
   const supabase = await createClient();
   // The couple's own words for roles (owner 2026-09-30) — printed on each card.

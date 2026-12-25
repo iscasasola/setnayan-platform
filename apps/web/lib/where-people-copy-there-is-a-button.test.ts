@@ -41,7 +41,7 @@ const COPY: Record<string, RegExp[]> = {
 const SAVE: Record<string, RegExp[]> = {
   // Every shared photo viewer without a Share of its own gets a Save.
   'app/_components/gallery/photo-viewer.tsx': [/const ownSave = photo\.kind === 'photo' && !actions\.some\(\(a\) => a\.key === 'share' \|\| a\.key === 'save'\);/, /saveImageToDevice\(photo\.src,/],
-  'app/papic/guest/_components/my-shots-sheet.tsx': [/<LightboxSaveButton url=\{viewing\.url\}/],
+  'app/papic/guest/_components/my-shots-sheet.tsx': [/<LightboxSaveButton url=\{viewing\.playUrl \?\? viewing\.url\}/],
   // QR codes that are pictures, not links.
   // The crew code is on the one QR card's save-only variant since Phase 8 · Host 1 (owner question 45, 8 Dec 2026).
   'app/dashboard/[eventId]/event-qr/page.tsx': [/<QrCard\b[\s\S]{0,400}filename="setnayan-crew-qr\.svg"[\s\S]{0,200}saveOnly/],

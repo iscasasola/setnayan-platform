@@ -24,6 +24,12 @@
  *   host_preview     a host who pressed "Open as <name>" — the pass is honoured
  *                    for this browser session only, on purpose (hosts preview
  *                    guests). Never without that press.
+ *                    🪪 …and, since 25 Dec 2026, a GUEST who pressed "Open theirs"
+ *                    on another guest's link (`whose-page.tsx`), under the same
+ *                    terms: this browser session, that one row, "Back to yours"
+ *                    always in sight, and nothing of it can be saved to their
+ *                    account. It opens nothing new — the same phone, signed
+ *                    out, is let in by the same pass.
  *   set_aside_host   a host of that event holding another guest's pass. IGNORED:
  *                    the host is looking at their own event as themselves.
  *   set_aside_seat   the account is bound to a DIFFERENT row on that event.
@@ -86,7 +92,9 @@ export function passStanding(input: {
   if (facts.isHost) {
     return input.hostPreviewGuestId && input.hostPreviewGuestId === passGuestId ? 'host_preview' : 'set_aside_host';
   }
-  if (facts.ownGuestIds.length > 0) return 'set_aside_seat';
+  if (facts.ownGuestIds.length > 0) {
+    return input.hostPreviewGuestId && input.hostPreviewGuestId === passGuestId ? 'host_preview' : 'set_aside_seat';
+  }
   if (facts.passRowHolders.some((holder) => holder !== userId)) return 'set_aside_held';
   return 'claimant';
 }

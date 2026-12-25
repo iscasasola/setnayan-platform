@@ -68,7 +68,7 @@ test('4 · a frame that has left opens again only for an address that still name
 test('5 · the doors and the frame use it: noted at pointer-down, taken by recency, guarded until the lock holds it', () => {
   const doors = src('app/_components/panels/use-panel-doors.ts');
   assert.match(doors, /document\.addEventListener\('pointerdown', down, true\);/, 'the place is not noted before the press can move it');
-  assert.match(doors, /notePress\(window\.scrollY, performance\.now\(\), locked\(\)\);\s*router\.push\(p\.href, \{ scroll: false \}\);/);
+  assert.match(doors, /notePress\(window\.scrollY, performance\.now\(\), locked\(\)\);\s*router\.push\(`\$\{p\.href\}\$\{p\.hash\}`, \{ scroll: false \}\);/);
   const frame = src('app/_components/panels/panel-frame.tsx');
   assert.doesNotMatch(frame, /scrollAtPress\(window\.location/, 'the frame still looks the press up by an address that may not be written yet');
   assert.match(frame, /const y = takePressPlace\(performance\.now\(\)\);/);

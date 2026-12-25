@@ -243,6 +243,11 @@ export async function linkGuestSessionToUser(
     ) {
       return { linked: false, reason: 'manager' };
     }
+    // 🔒 …and a guest who opened somebody else's link ("Open theirs", whose-page.tsx) already has a seat of their own
+    // here: nothing is bound, and no name or answers are copied off the other row onto their account.
+    if (standing.ownGuestIds.length > 0 && !standing.ownGuestIds.includes(guest_id)) {
+      return { linked: false, reason: 'has_own_seat' };
+    }
 
     // 🔒 A COUPLE SEAT IS NEVER BOUND BY A GUEST LINK (lib/seat-binding.ts).
     // Only an account that is already one of this event's couple members may

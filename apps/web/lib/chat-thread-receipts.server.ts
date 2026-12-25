@@ -1,6 +1,7 @@
 import 'server-only';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { isHostsSideLine } from '@/lib/chat-bubble-owner';
 import { logQueryError } from '@/lib/supabase/error-detect';
 
 /**
@@ -34,6 +35,26 @@ export function shopSignature(shopName: string | null | undefined, first: string
   return shop ? `${shop} · ${first}` : first;
 }
 
+/** Who wrote each chat's last line, when it was somebody else on the hosts' side — their first name, for the list's one line. */
+export async function readHostsSideWriters(
+  admin: SupabaseClient,
+  rows: ReadonlyArray<Row>,
+  viewerUserId: string,
+): Promise<(row: Row) => string | null> {
+  const others = (m: Row) => m.sender_user_id !== null && m.sender_user_id !== viewerUserId && isHostsSideLine(m);
+  const ids = [...new Set(rows.filter(others).map((m) => m.sender_user_id!))];
+  const names = new Map<string, string>();
+  if (ids.length > 0) {
+    const users = await admin.from('users').select('user_id, first_name, display_name').in('user_id', ids);
+    if (users.error) logQueryError('readHostsSideWriters', users.error, {}, 'graceful_degrade');
+    for (const u of (users.data ?? []) as Array<{ user_id: string; first_name: string | null; display_name: string | null }>) {
+      const first = u.first_name?.trim() || (u.display_name ?? '').trim().split(/\s+/)[0];
+      if (first) names.set(u.user_id, first);
+    }
+  }
+  return (m) => (others(m) ? (names.get(m.sender_user_id!) ?? (m.sender_role === 'coordinator' ? 'The coordinator' : 'A co-host')) : null);
+}
+
 export async function readThreadReceipts(
   admin: SupabaseClient,
   args: {
@@ -54,7 +75,7 @@ export async function readThreadReceipts(
   for (const m of args.messages) {
     if (!m.sender_user_id || m.sender_user_id === args.viewerUserId) continue;
     if (m.sender_role === otherRole) senders.add(m.sender_user_id);
-    else if (args.viewerRole === 'couple' && m.sender_role === 'couple') coHosts.add(m.sender_user_id);
+    else if (args.viewerRole === 'couple' && isHostsSideLine(m)) coHosts.add(m.sender_user_id);
   }
 
   const readers = new Set(senders);

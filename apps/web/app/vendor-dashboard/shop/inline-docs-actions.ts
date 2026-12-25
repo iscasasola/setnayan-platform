@@ -1,5 +1,6 @@
 'use server';
 
+import { shopSaveRefused } from '@/lib/shop-save-refused';
 import { revalidatePath } from 'next/cache';
 import { after } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
@@ -767,7 +768,7 @@ export async function updateDocUploadInline(
       updated_at: new Date().toISOString(),
     })
     .eq('application_id', draft.applicationId);
-  if (updErr) return { ok: false, error: updErr.message };
+  if (updErr) return { ok: false, error: shopSaveRefused('shop/inline-docs-actions.ts · paper upload', updErr) };
 
   // 📄 Read the paper AFTER the response — the upload above has already
   // succeeded, so a slow, failed or unconfigured read costs the supplier
@@ -866,7 +867,7 @@ async function claimRegistrationNumber(
     (claimErr as { code?: string }).code === UNIQUE_VIOLATION ||
     /duplicate key|unique constraint/i.test(claimErr.message ?? '');
   if (!isCollision) {
-    return { ok: false, error: claimErr.message };
+    return { ok: false, error: shopSaveRefused('shop/inline-docs-actions.ts · registration number', claimErr) };
   }
 
   const { error: flagErr } = await auth.supabase
@@ -879,7 +880,7 @@ async function claimRegistrationNumber(
       updated_at: now,
     })
     .eq('vendor_profile_id', auth.vendorProfileId);
-  if (flagErr) return { ok: false, error: flagErr.message };
+  if (flagErr) return { ok: false, error: shopSaveRefused('shop/inline-docs-actions.ts · registration number flag', flagErr) };
 
   revalidatePath('/vendor-dashboard/shop');
   revalidatePath('/vendor-dashboard/verify');
@@ -963,7 +964,7 @@ export async function submitInlineForReview(
         nowIso,
       });
     }
-    return { ok: false, error: updErr.message };
+    return { ok: false, error: shopSaveRefused('shop/inline-docs-actions.ts · submit papers', updErr) };
   }
 
   // Audit + admin fan-out — best-effort, never blocks the submit that landed.
@@ -1109,7 +1110,7 @@ export async function saveVerificationIdentityField(
     .from('vendor_profiles')
     .update({ [column]: value, updated_at: new Date().toISOString() })
     .eq('vendor_profile_id', auth.vendorProfileId);
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: shopSaveRefused('shop/inline-docs-actions.ts · identity', error) };
 
   revalidateShopPage(auth.vendorProfileId);
   revalidatePath('/vendor-dashboard/shop');

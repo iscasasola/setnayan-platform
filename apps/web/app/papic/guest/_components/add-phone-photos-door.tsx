@@ -13,13 +13,15 @@
  *
  * A guest who never opened the camera has not agreed to the photo terms (Apple 1.2 / Google Play UGC — the route
  * refuses `terms_required`), so the first press asks, with the camera's own one-press agreement.
+ *
+ * 👆 `pressed`: the guest already pressed this on the page before (`withAddPhonePhotos`), so it opens by itself, once.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { ImagePlus } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
-import { ADD_PHONE_PHOTOS_LABEL } from '@/lib/after-the-day-adds';
+import { ADD_PHONE_PHOTOS_LABEL, ADD_PHONE_PHOTOS_PARAM } from '@/lib/after-the-day-adds';
 import type { PapicMark } from '@/lib/papic-photo-mark';
 
 /* The sheet (and the phone's upload queue behind it) loads only once the door is pressed. */
@@ -35,6 +37,7 @@ export function AddPhonePhotosDoor({
   untilWords,
   creditsLeft,
   poolEmpty,
+  pressed = false,
 }: {
   eventId: string;
   eventName: string;
@@ -48,6 +51,8 @@ export function AddPhonePhotosDoor({
   /** What this guest may still spend, when a per-guest limit binds; null = none binds. */
   creditsLeft: number | null;
   poolEmpty: boolean;
+  /** The press came with the link: open now (or ask for the photo terms first). */
+  pressed?: boolean;
 }) {
   const [accepted, setAccepted] = useState(termsAccepted);
   const [asking, setAsking] = useState(false);
@@ -78,6 +83,22 @@ export function AddPhonePhotosDoor({
     setSender(true);
     setOpen(true);
   }, []);
+
+  const press = useCallback(() => {
+    if (accepted) openSheet();
+    else setAsking(true);
+  }, [accepted, openSheet]);
+
+  const answered = useRef(false);
+  useEffect(() => {
+    if (!pressed || answered.current) return;
+    answered.current = true;
+    // Spent: a reload, or coming Back to this screen, does not open it again.
+    const url = new URL(window.location.href);
+    url.searchParams.delete(ADD_PHONE_PHOTOS_PARAM);
+    window.history.replaceState(window.history.state, '', url);
+    press();
+  }, [pressed, press]);
 
   const agree = useCallback(async () => {
     if (busy) return;
@@ -119,7 +140,7 @@ export function AddPhonePhotosDoor({
           main
           icon={ImagePlus}
           label={ADD_PHONE_PHOTOS_LABEL}
-          onClick={() => (accepted ? openSheet() : setAsking(true))}
+          onClick={press}
           className="w-full"
         />
       )}

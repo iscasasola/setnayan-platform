@@ -44,7 +44,7 @@ test('B5 · Deep Search: the house chip, no icon tile', () => {
 test('B6 · Help opens as the shared Sheet from Settings; the old address forwards with it open', () => {
   const sheet = src('app/vendor-dashboard/settings/_components/help-sheet.tsx');
   assert.match(sheet, /<Sheet open=\{open\} onClose=\{\(\) => setOpen\(false\)\} labelledById=\{headingId\}>/);
-  assert.match(sheet, /SUPPLIER_HELP_ROWS\.map\(\(r\) => \(\s*<DatesRow key=\{r\.key\} data=\{`help-\$\{r\.key\}`\} title=\{r\.title\} line=\{r\.line\} href=\{r\.href\} \/>/);
+  assert.match(sheet, /SUPPLIER_HELP_ROWS\.map\(\(r\) => \(\s*<DatesRow key=\{r\.key\} data=\{`help-\$\{r\.key\}`\} wrap title=\{r\.title\} line=\{r\.line\} href=\{r\.href\} \/>/);
   assert.match(sheet, /onOpen=\{\(\) => setOpen\(true\)\}/, 'the Help row still navigates away');
   assert.match(src('app/vendor-dashboard/settings/settings-view.tsx'), /<HelpSheetRow lead=\{ic\(CircleHelp\)\} initialOpen=\{helpOpen\} \/>/);
   assert.match(src('app/vendor-dashboard/settings/page.tsx'), /const helpOpen = \(await searchParams\)\?\.help === '1';/);

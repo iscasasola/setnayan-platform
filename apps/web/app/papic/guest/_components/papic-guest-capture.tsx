@@ -40,6 +40,7 @@ import type { SmallPlane } from '@/lib/papic-upscale';
 import { GuestFocusSquare, GuestGridLines, GuestZoomPills } from './guest-camera-tools';
 import { TagScannerOverlay } from './tag-scanner-overlay';
 import { MyShotsSheet, ThumbUploadMarks, UploadLine, useThumbUploadState, type MyShot } from './my-shots-sheet';
+import { useShotsLeftFromBefore } from './waiting-shots';
 import { saveShareChoice } from './share-ask';
 import { SWITCH_BUTTON, SwitchTrack } from '@/app/_components/switch-track';
 import { ShutterIris, type ShutterIrisHandle } from './shutter-iris';
@@ -357,7 +358,7 @@ type Props = {
   /** 🖼 The guest's own earlier shots in this event's Memories (server-read,
    *  newest first) — the rest of "My shots" after this visit's (owner
    *  2026-10-24: this phone's shots, as a sheet over the camera). */
-  myShots?: ReadonlyArray<{ id: string; url: string }> | null;
+  myShots?: ReadonlyArray<{ id: string; url: string; clipUrl?: string | null }> | null;
   /** 🔌 A4-61: the earlier-shots read FAILED — the sheet says so instead of "Your shots land here". */
   myShotsUnread?: boolean;
   /** 🔌 A4-65: the live soft-stop line (`papic_event_pool_config.soft_stop_pct`); null = unread → last-resort default. */
@@ -771,6 +772,8 @@ export function PapicGuestCapture({
   const [shotsOpen, setShotsOpen] = useState(false);
   // This visit's shots, newest first — small copies, kept for the sheet.
   const [sessionShots, setSessionShots] = useState<MyShot[]>([]);
+  // Shots a reload found still on the phone.
+  const shotsLeft = useShotsLeftFromBefore(lane, eventId, shotOwner);
   const snippetDownAtRef = useRef(0);
   const stopOnUpRef = useRef(false);
   const viewfinderRef = useRef<HTMLDivElement>(null);
@@ -2270,9 +2273,13 @@ export function PapicGuestCapture({
 
   /* 🖼 My shots: this visit's (a shot still on the phone marked "waiting"), then
      the earlier ones already in this event's Memories (the sheet marks waiting). */
+  const earlierIds = new Set((myShots ?? []).map((sh) => sh.id));
+  const drawnIds = new Set(sessionShots.map((sh) => sh.id));
   const myShotsList: MyShot[] = [
     ...sessionShots,
-    ...(myShots ?? []).map((sh) => ({ id: sh.id, url: sh.url, media: 'photo' as const })),
+    // …and the ones still sending when this page was opened, unless the event already listed them.
+    ...shotsLeft.filter((sh) => !drawnIds.has(sh.id) && !(sh.captureId && earlierIds.has(sh.captureId))),
+    ...(myShots ?? []).map((sh) => ({ id: sh.id, url: sh.url, media: sh.clipUrl ? ('clip' as const) : ('photo' as const), playUrl: sh.clipUrl ?? null })),
   ];
 
   /* 📷 The Pro dress prints the event's logo on the shutter's aperture blades (whole while it is shut); free keeps the

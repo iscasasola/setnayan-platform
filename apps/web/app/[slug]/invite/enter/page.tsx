@@ -32,6 +32,7 @@ import { eventWordsFor } from '../../_lib/event-words';
 import { plusOneSeatsFor } from '../../_lib/plus-one-seats.server';
 import { thankYouWords } from '../../_lib/thank-you-words';
 import { SaveToAccount } from '../../_components/save-to-account';
+import { WhosePage } from '../../_components/whose-page';
 import { InviteQrPanel } from '../_components/invite-qr-panel';
 import { passCardEligibilityFor, plusOnePassCardIds, readTicketSeats } from '@/lib/pass-card.server';
 import { PASS_CARD_ROUTE, PASS_CARD_WORDS, passCardLine } from '@/lib/pass-card';
@@ -53,6 +54,7 @@ import { readRsvpLook, rsvpScreenLayout } from '@/lib/rsvp-look';
 import { signRsvpPictures } from '@/lib/rsvp-pictures.server';
 import { WhenYesCelebration } from '../../_components/when-yes-celebration';
 import { guestListIsClosed } from '@/lib/guest-list-closed';
+import { LIST_IS_FINAL } from '@/lib/guest-me-parts';
 import { RsvpCanvasBridge } from '../../_components/rsvp-canvas-bridge';
 import { EDITOR_CANVAS_HIDES_APP_CHROME, asksForHostCanvas } from '../../_lib/editor-canvas';
 import { loadEventShell, loadGuestLook, loadHostMembership, loadHostPreviewDraft } from '../../_lib/loaders';
@@ -72,7 +74,7 @@ import {
   type PassHopMissRule,
 } from '@/lib/guest-pass-hop';
 import { ensureTileReentryCode, mintReentryCode } from '@/lib/guest-reentry.server';
-import { GUEST_SESSION_COOKIE_NAME, readGuestSession } from '@/lib/guest-session';
+import { GUEST_SESSION_COOKIE_NAME, readGuestPassStanding, readGuestSession } from '@/lib/guest-session';
 import { isInAppWebview } from '@/lib/guest-one-path';
 import { recordFault } from '@/lib/telemetry/fault-log';
 import { loadPreviewPerson } from '../../_lib/preview-person.server';
@@ -531,6 +533,18 @@ async function inviteEnterPage({ params, searchParams }: Props) {
 
   // ── THE ONE ACCOUNT BUTTON — the same decision the Event Hub's card makes.
   const user = await viewerAhead;
+  /* 🪪 Signed in as one guest, holding another's link: whose page this is, said first (`whose-page.tsx`). Nothing of the
+     other guest — not a name — until they open it; and once open, nothing of it is offered to this account. */
+  const pass = canvas ? null : await readGuestPassStanding({ eventId: event.event_id as string });
+  const managesEvent = user ? await loadHostMembership(admin, event.event_id as string, user.id) : false;
+  const openedTheirs = pass?.standing === 'host_preview' && !managesEvent;
+  const ownFirstName = (guest.first_name as string | null) ?? null;
+  const whosePage =
+    pass?.setAside?.standing === 'set_aside_seat' && pass.setAside.pass.event_id === event.event_id ? (
+      <WhosePage slug={home} mode="asks" ownFirstName={ownFirstName} />
+    ) : openedTheirs ? (
+      <WhosePage slug={home} mode="opened" theirFirstName={ownFirstName} />
+    ) : null;
   const account = guestAccountState({
     viewerUserId: user?.id ?? null,
     viewerEmail: user?.email ?? null,
@@ -542,7 +556,7 @@ async function inviteEnterPage({ params, searchParams }: Props) {
     }),
     seatIsCouple: isCoupleSeat(guest.role as string | null),
     // 🔒 A host on a guest's thank-you is never offered the seat (lib/seat-binding.ts `'manager'`).
-    viewerManagesEvent: user ? await loadHostMembership(admin, event.event_id as string, user.id) : false,
+    viewerManagesEvent: managesEvent,
   });
   const userAgent = (await headers()).get('user-agent');
 
@@ -564,7 +578,7 @@ async function inviteEnterPage({ params, searchParams }: Props) {
      on or needs told — the offer, a seat to confirm, a sign-in, saved, kept elsewhere — or to finish a press that came
      back for the Terms. Never for a host, never on the Maker's canvas. */
   const saveShows =
-    !canvas && account.kind !== 'host_viewing' && (nothingToSave || search.keep === 'terms' || status === 'attending');
+    !canvas && !openedTheirs && account.kind !== 'host_viewing' && (nothingToSave || search.keep === 'terms' || status === 'attending');
   /* 🪪 KEEP YOUR TICKET ON EVERY PHONE — the ONE save widget on this page (owner 2026-10-25: option A of
      prototypes/save_to_account_2026-10-25; "create a proper widget to link this event to your account"; "but we are
      supposed to have that with the save to wallet, correct?"). Drawn with the ticket's keep actions — directly under
@@ -616,6 +630,13 @@ async function inviteEnterPage({ params, searchParams }: Props) {
         replyFaceOf(profile),
       );
   const repliesShut = replyWindowWords(replies, words.theOrganizer);
+  /* 🔒 THE HOST LOCKED THE LIST BEFORE THIS GUEST REPLIED (guest walk, 25 Dec 2026): the page still said "please reply,
+     your ticket is ready once you do" over a reply nobody could send, while the Event Hub said "Didn't reply · you're
+     in" and held their ticket. Nothing is asked here now; the button opens the invitation, where the ticket is. */
+  const lockedBeforeReply =
+    !canvas &&
+    reply === 'unreplied' &&
+    guestListIsClosed({ lockedAt: (event as { guest_count_locked_at?: string | null }).guest_count_locked_at ?? null });
   /* 📌 The shortcut line's one decision (`shortcutLineShows`): after a Yes, outside the store app and a chat app's
      browser. (The Maker's canvas draws it as before — its sample said Yes.) */
   const shortcutShows = shortcutLineShows({ reply, userAgent, storeShell: await isStoreShellRequest() });
@@ -655,7 +676,7 @@ async function inviteEnterPage({ params, searchParams }: Props) {
     datePrecision: (event.event_date_precision as string | null) ?? null,
     reply,
     // 📅 While the event is still its Save the Date nothing is asked (owner 2026-10-11).
-    askToReply: replyAsked || canvas,
+    askToReply: (replyAsked && !lockedBeforeReply) || canvas,
   });
   const howTo = howToUseLines({
     seatDay,
@@ -776,12 +797,23 @@ async function inviteEnterPage({ params, searchParams }: Props) {
         {hub.ground}
         <InAppBar handoff={inApp} />
         <DoorShell brand="foot" eyebrow={justIn ? REQUEST_WORDS.inTitle : stageEyebrow} title={title} sub={justIn ? REQUEST_WORDS.inSub(hosts, null) : (inviteLine ?? undefined)} skin={skin}>
-          {saved ? <DoorNotice kind={saved.kind}>{saved.text}</DoorNotice> : null}
+          {whosePage}
+        {saved ? <DoorNotice kind={saved.kind}>{saved.text}</DoorNotice> : null}
           {/* 📅 STILL THE SAVE THE DATE: the landing says so and asks for nothing — no "please reply", no Reply
               button, no ticket promised for a reply nobody is offered (`LandingSaveTheDate`). The invitation's
               launch — the clock, or the couple's pin — brings today's landing back. */}
-          {replyAsked ? null : (
+          {replyAsked && !lockedBeforeReply ? null : (
             <LandingSaveTheDate
+              note={
+                lockedBeforeReply ? (
+                  <div data-landing-list-final="" className="mb-3 text-center">
+                    <p className="font-serif text-lg leading-snug text-ink">Replies are closed.</p>
+                    <p className="text-sm text-ink/70">
+                      {LIST_IS_FINAL} To say if you&rsquo;re coming, message {words.theOrganizer}.
+                    </p>
+                  </div>
+                ) : null
+              }
               message={message}
               hosts={hosts}
               whenWhere={whenWhere}
@@ -790,7 +822,7 @@ async function inviteEnterPage({ params, searchParams }: Props) {
               awaitingLine={passCard === 'awaiting' ? passCardLine(passCard) : null}
             />
           )}
-          {replyAsked ? (
+          {replyAsked && !lockedBeforeReply ? (
           <LandingPreReply
             message={message}
             hosts={hosts}
@@ -844,6 +876,7 @@ async function inviteEnterPage({ params, searchParams }: Props) {
             appleWallet={appleWallet}
           />
         ) : null}
+        {whosePage}
         {saved ? <DoorNotice kind={saved.kind}>{saved.text}</DoorNotice> : null}
         {canvas && wordKeys ? (
           <RsvpCanvasBridge />
@@ -896,7 +929,7 @@ async function inviteEnterPage({ params, searchParams }: Props) {
         {/* 2 · REPLY TO THE INVITATION — the one main button, only until they
             reply (then a small "Change my reply" stays at the foot). */}
         {unreplied ? (
-          !replyAsked ? null : repliesShut ? (
+          !replyAsked || lockedBeforeReply ? null : repliesShut ? (
           <div data-landing="reply" data-reply-window={replies.state}>
             <ReplyWindowNote window={replies} organizer={words.theOrganizer} align="center" />
           </div>

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { Play } from 'lucide-react';
 import { GalleryLightbox } from '@/app/_components/gallery/gallery-lightbox';
 import { LightboxSaveButton } from '@/app/_components/gallery/lightbox-save-button';
 import type { WallTileState } from '@/lib/guest-wall-unpost';
@@ -22,9 +23,12 @@ export function YourShotTile({
   previewUrl,
   saveUrl,
   id,
+  clipUrl = null,
   wall = null,
 }: {
   previewUrl: string;
+  /** 🎬 A video's own web copy — it plays in the same viewer, and Save saves it. Null: a photo. */
+  clipUrl?: string | null;
   saveUrl: string;
   id: string;
   wall?: { eventId: string; sourceTable: 'papic_photos' | 'papic_guest_captures'; state: WallTileState } | null;
@@ -40,22 +44,28 @@ export function YourShotTile({
         data-your-shot=""
         data-save-src={saveUrl}
         aria-haspopup="dialog"
-        aria-label="Open this photo"
-        className="block h-full w-full p-0"
+        aria-label={clipUrl ? 'Play this video' : 'Open this photo'}
+        className="relative block h-full w-full p-0"
       >
         {/* Presigned URL — raw <img> (the optimizer would cache the expiry). */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={previewUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
+        {clipUrl ? (
+          <span aria-hidden className="absolute bottom-1.5 right-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-ink/60 text-page">
+            <Play className="h-3 w-3" fill="currentColor" strokeWidth={0} />
+          </span>
+        ) : null}
       </button>
       {open ? (
         <GalleryLightbox
-          src={previewUrl}
-          kind="photo"
+          src={clipUrl ?? previewUrl}
+          posterSrc={clipUrl ? previewUrl : null}
+          kind={clipUrl ? 'clip' : 'photo'}
           label="Your shot"
           onClose={() => setOpen(false)}
           actions={
             <>
-              <LightboxSaveButton url={saveUrl} filename={`setnayan-photo-${id}.jpg`} />
+              <LightboxSaveButton url={clipUrl ?? saveUrl} filename={clipUrl ? `setnayan-video-${id}.mp4` : `setnayan-photo-${id}.jpg`} />
               {wall ? (
                 <WallControl
                   eventId={wall.eventId}

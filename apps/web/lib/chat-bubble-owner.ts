@@ -15,6 +15,10 @@
  *     the owner's, a team member's or the auto-reply's, stays on the right; each team member's run already carries
  *     their name on the host side (`readThreadReceipts`).
  *
+ *   · 🗣 THE COORDINATOR IS ON THE HOSTS' SIDE (25 Dec 2026). The database stamps their line `coordinator`, not `couple`
+ *     (20271333348826). Asked only for `couple`, their words were drawn under the SHOP's name to every host, and to
+ *     themselves. `isHostsSideLine` is the one question: theirs when they read it, their own first name for a host.
+ *
  *   · 💬 A GROUP LINE (owner 12 Nov, event group chats — a line with NO supplier, `vendor_profile_id` null): mine = BY
  *     YOU, whatever your side. A group holds several suppliers, guests and the coordinator, so a side never says who
  *     wrote it (Rosa's words are not Jake's). Supplier lines keep the two rules above, untouched.
@@ -29,12 +33,17 @@ function isGroupLine(m: OwnerRow): boolean {
   return m.vendor_profile_id === null && m.sender_role !== 'system';
 }
 
+/** Written on the hosts' side of a supplier chat: a host, or the coordinator / helper who writes with them. */
+export function isHostsSideLine(m: { sender_role: string }): boolean {
+  return m.sender_role === 'couple' || m.sender_role === 'coordinator';
+}
+
 export function ownsBubble(m: OwnerRow, viewerRole: 'couple' | 'vendor', viewerUserId: string): boolean {
   if (isGroupLine(m)) return m.sender_user_id === viewerUserId;
-  if (m.sender_role !== viewerRole) return false;
-  if (viewerRole !== 'couple') return true;
+  if (viewerRole !== 'couple') return m.sender_role === viewerRole;
+  if (!isHostsSideLine(m)) return false;
   const sender = m.sender_user_id ?? null;
-  return sender === null || sender === viewerUserId;
+  return sender === viewerUserId || (sender === null && m.sender_role === 'couple');
 }
 
 /**
@@ -44,5 +53,5 @@ export function ownsBubble(m: OwnerRow, viewerRole: 'couple' | 'vendor', viewerU
 export function isCoHostMessage(m: OwnerRow, viewerRole: 'couple' | 'vendor', viewerUserId: string): boolean {
   // 💬 In a group, every other person's run carries their name (the page hands every member's name in).
   if (isGroupLine(m)) return m.sender_role !== 'system' && !ownsBubble(m, viewerRole, viewerUserId);
-  return viewerRole === 'couple' && m.sender_role === 'couple' && !ownsBubble(m, viewerRole, viewerUserId);
+  return viewerRole === 'couple' && isHostsSideLine(m) && !ownsBubble(m, viewerRole, viewerUserId);
 }

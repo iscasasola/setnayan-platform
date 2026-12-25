@@ -1,5 +1,6 @@
 'use server';
 
+import { shopSaveRefused } from '@/lib/shop-save-refused';
 import { shopPath } from '@/lib/shop-address';
 import { revalidatePath } from 'next/cache';
 import { after } from 'next/server';
@@ -119,10 +120,7 @@ export async function updatePublicLine(
     .eq('vendor_profile_id', vendorProfileId);
 
   if (error) {
-    const friendly = /row-level security/i.test(error.message)
-      ? 'Only shop admins can change your public line.'
-      : error.message;
-    return { ok: false, error: friendly };
+    return { ok: false, error: shopSaveRefused('shop/public-line-actions.ts', error, 'Only shop admins can change your public line.') };
   }
 
   // The shop editor, and every public surface that renders these two.

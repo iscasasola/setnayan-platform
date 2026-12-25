@@ -69,7 +69,7 @@ test('🔒 every setting that leaves the join door OPEN says it is a REQUEST', (
       `"${value}" leaves the join door open, and its description never says so`);
     assert.match(blurb, /Requests/,
       `"${value}" must say where an asker waits — Requests`);
-    assert.match(blurb, /Keep, Link or Remove/,
+    assert.match(blurb, /Accept, Decline or Link/,
       `"${value}" must name the couple's three answers to a request`);
     assert.match(blurb, /"Accept"/,
       `"${value}" must name the RSVP setting that opens requests — the door is shut without it`);

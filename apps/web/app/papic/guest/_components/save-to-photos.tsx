@@ -87,7 +87,8 @@ async function gatherBatch(pending: readonly MyShot[], all: readonly MyShot[], s
   for (const shot of pending) {
     if (files.length > 0 && !fitsInBatch(files.length, bytes, 0)) break;
     const local = await papicUploader().localOriginal(shot.id);
-    const src = local ? null : servedSourceOf((await served())?.get(shot.id), shot.url);
+    // A video's `url` is its still: the copy to save is the one it plays.
+    const src = local ? null : servedSourceOf((await served())?.get(shot.id), shot.media === 'clip' ? shot.playUrl : shot.url);
     const blob = local ?? (src ? await fetchBlob(src) : null);
     if (!blob) {
       // Counted, never pretended: no copy of this one is in reach right now.

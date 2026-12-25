@@ -190,7 +190,7 @@ async function notifyCoupleUnlisted(
         // Reuse the existing guest-confirm notification type (no new type needed).
         type: 'guest_claim_pending',
         title: 'Someone asked to join your guest list',
-        body: `${name} asked to join. They are not inside yet — Keep, Link or Remove them in Requests.`,
+        body: `${name} asked to join. They are not inside yet — Accept, Decline or Link them in Requests.`,
         relatedUrl: routes.dashboard.guests.claims(eventId),
       }),
     ),
@@ -616,9 +616,9 @@ export async function selfJoinAction(eventId: string, token: string, formData: F
   const refuse = (error: string) =>
     redirect(selfJoinRefusalPath({ eventId, token, slug, error }));
 
-  if (!String(formData.get('name') ?? '').trim()) {
-    return backToDoor(eventId, token, 'missing_name');
-  }
+  // 🪪 The name is read ONCE, by `readRequestAnswers` below, from the boxes the form draws. A second check here still
+  // asked for the single `name` box the form stopped drawing on 30 Sep 2026, so every signed-out request was sent back
+  // with "Please enter your name" (guest walk, 25 Dec 2026).
 
   // 1. The door: the couple chose "Who can RSVP? → Anyone, I approve", and
   //    even then this can only ever produce a REQUEST.

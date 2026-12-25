@@ -56,7 +56,11 @@ function readSlot(): SlotFacts | null {
    the layout hydrates FIRST, but the page streams in its own Suspense boundary and hydrates later. Drawing the mark into
    the slot as soon as the layout had hydrated put children into a div the server had sent empty, BEFORE React claimed
    it — React then found nodes the server never drew, threw a hydration mismatch and re-drew the page on the phone. So
-   the mark is drawn only into a slot React has already claimed (`isClaimedByReact`). */
+   the mark is drawn only into a slot React has already claimed (`isClaimedByReact`).
+   💧💧 …AND ONLY ONCE THE PAGE AROUND IT IS UP (guest walk, 25 Dec 2026). React tags a node while it is still rendering;
+   on a slow phone that render can be dropped and started over — with the mark already in the slot, the second pass found
+   it and threw the same #418 (3 of 9 loads at a 12× slower phone). `data-page-up` is written by an effect of the page's own
+   wrapper (`LastSeenCapture`), and an effect runs only after the whole boundary is committed: nothing starts over. */
 /** How long to keep looking for a claimed slot (~10 s of frames); a slot never claimed simply draws no mark. */
 const SLOT_LOOKS = 600;
 
@@ -69,7 +73,7 @@ export function ScheduleSavedSlot() {
     let looks = 0;
     const look = () => {
       const found = readSlot();
-      if (found && isClaimedByReact(found.el)) return setSlot(found);
+      if (found && isClaimedByReact(found.el) && found.el.closest('[data-page-up]')) return setSlot(found);
       if (++looks < SLOT_LOOKS) frame = requestAnimationFrame(look);
     };
     frame = requestAnimationFrame(look);

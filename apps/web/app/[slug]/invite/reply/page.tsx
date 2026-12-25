@@ -21,7 +21,9 @@ import type { GuestRow } from '../../_lib/types';
 import { RsvpWidget } from '../../_components/rsvp-widget';
 import { NotYouSwitch } from '../../_components/not-you-switch';
 import { HeldPassLine } from '../../_components/held-pass-line';
+import { WhosePage } from '../../_components/whose-page';
 import { heldPassFirstNameFor } from '../../_lib/held-pass-name';
+import { readGuestSong } from '../../_lib/guest-song.server';
 import { readGuestPassStanding } from '@/lib/guest-session';
 import { submitInviteReply } from '../actions';
 import { rsvpGate } from '@/lib/guest-one-path';
@@ -179,7 +181,7 @@ async function inviteReplyPage({ params, searchParams }: Props) {
   const heldAside = passHere?.setAside && passHere.setAside.pass.event_id === event.event_id ? passHere.setAside : null;
   const hostOpened = passHere?.standing === 'host_preview' ? passHere.session : null;
   const heldPassName =
-    heldAside || hostOpened
+    (heldAside && heldAside.standing !== 'set_aside_seat') || hostOpened
       ? await heldPassFirstNameFor(admin, event.event_id as string, (heldAside?.pass ?? hostOpened)!.guest_id)
       : null;
   /* 🖼 The reply card's picture lines, signed once (a file that is gone is not drawn — `signRsvpPictures`). */
@@ -243,7 +245,7 @@ async function inviteReplyPage({ params, searchParams }: Props) {
   // best-effort, like the layout's own: unread, the fallback is the house door.
   const loadingLook = await loadGuestLook(slug).catch(() => null);
   const InviteReplyBody = async () => {
-  const [words, faceTagging, supabase, hub, seats, animationOwned, replyStyle, replyChapters] = await Promise.all([
+  const [words, faceTagging, supabase, hub, seats, animationOwned, replyStyle, replyChapters, song] = await Promise.all([
     eventWordsFor(event.event_type as string),
     resolveFaceTagging(admin, event.event_id as string),
     createClient(),
@@ -264,13 +266,16 @@ async function inviteReplyPage({ params, searchParams }: Props) {
       readInvitationChapters(admin, event.event_id as string, canvas ? undefined : (guest.guest_id as string)),
       canvas ? Promise.resolve(null) : readGuestChapterReplies(admin, guest.guest_id as string),
     ]),
+    // 🎵 Their own earlier song, only where the couple asks for one.
+    canvas || !resolveRsvpAsk(event.rsvp_ask_config).song_request ? null : readGuestSong(admin, event.event_id as string, guest.guest_id as string),
   ]);
   // ▶ The crest plays the couple's layered logo exactly when the Event Hub hero
   // would: the animation is owned AND not switched to "Use Static Image".
   const markPlays = animationOwned && !markAnimationSwitchedOff(event.monogram_studio_config);
   const signedIn = await getCurrentUser();
   // The host looking at the sample is not the guest — never prefill from them.
-  const user = canvas ? null : signedIn;
+  // …nor from the signed-in account when it opened somebody else's invitation: these would be the wrong person's answers.
+  const user = canvas || hostOpened ? null : signedIn;
 
   const replyLocked = guestListIsClosed({
     lockedAt: event.guest_count_locked_at as string | null,
@@ -451,7 +456,9 @@ async function inviteReplyPage({ params, searchParams }: Props) {
             {/* A host replying as their own row holds no pass to switch out of (`own_row`). */}
             {canvas || replyAs?.kind === 'own_row' ? null : <NotYouSwitch slug={home} erasesSelfie={guest.photo_source === 'selfie'} />}
           </div>
-          {heldAside ? (
+          {heldAside?.standing === 'set_aside_seat' ? (
+            <WhosePage slug={home} mode="asks" ownFirstName={(named.first_name as string | null) ?? null} />
+          ) : heldAside ? (
             <HeldPassLine
               slug={home}
               firstName={heldPassName}
@@ -546,6 +553,7 @@ async function inviteReplyPage({ params, searchParams }: Props) {
              there (owner 2026-09-30). No reply card draws a camera any more. */
           askTagging={faceTagging.askable}
           ask={resolveRsvpAsk(event.rsvp_ask_config)}
+          song={song}
           gate={gate.kind === 'ask' ? { missing: gate.missing, coupleMarked: gate.coupleMarked } : null}
           termsOnSend
           oneAtATime={askOneAtATime(event.rsvp_ask_config)}

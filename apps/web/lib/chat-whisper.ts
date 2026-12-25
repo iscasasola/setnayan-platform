@@ -14,6 +14,7 @@
  *
  * PURE — no React, no I/O. 🔒 lib/a-whisper-never-reaches-the-supplier.test.ts
  */
+import { endSentence } from '@/lib/end-sentence';
 import { privateRecipientIds } from './chat-private';
 import { formatCount } from './format-number';
 // 🏪 Every team-side word lives in ONE file the host guard allow-lists (lib/the-host-says-suppliers.test.ts),
@@ -54,7 +55,7 @@ export const WHISPER_OFF_LINE = 'Back to everyone';
 
 /** The mis-send reminder: the line over the box once you are back on Message with words still typed… */
 export function everyoneWillSeeLine(supplierName: string): string {
-  return `Everyone will see this, including ${supplierName}.`;
+  return `Everyone will see this, including ${endSentence(supplierName)}`;
 }
 /** …and the ONE ask on the first Send after that. */
 export const LEFT_WHISPER_ASK = 'You left Whisper. Send to everyone?';

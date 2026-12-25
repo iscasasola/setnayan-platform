@@ -57,7 +57,7 @@ test('the slow-reply email lands on the Shop ⚙ › Notifications, a fold that 
   assert.match(email, /\$\{routes\.vendorDashboard\.profile\(\)\}#notifications/, 'the email no longer lands on the Shop ⚙ › Notifications');
   // …and that address opens it: Shop › Details mounts the ⚙, the ⚙ opens on a hash naming one of its folds, and that fold
   // is the Notifications one, holding the push switch.
-  assert.match(src('app/vendor-dashboard/profile/page.tsx'), /gearBody=\{shopGearBody\(/, 'Shop › Details does not hand its row the ⚙');
+  assert.match(src('app/vendor-dashboard/profile/page.tsx'), /gearBody=\{shopGearBodyAlways\(/, 'Shop › Details does not hand its row the ⚙');
   assert.match(src('app/vendor-dashboard/shop/_components/shop-gear-sections.ts'), /SHOP_GEAR_SECTIONS = \[[^\]]*'notifications'/, '#notifications is not one of the ⚙’s folds');
   assert.match(src('app/vendor-dashboard/shop/_components/shop-gear-sections.ts'), /notifications: 'Notifications',/);
   assert.match(src('app/vendor-dashboard/shop/_components/shop-settings.tsx'), /SHOP_GEAR_SECTIONS as readonly string\[\]\)\.includes\(at\)\) go\(true, at\)/, 'a #notifications arrival no longer opens the ⚙');

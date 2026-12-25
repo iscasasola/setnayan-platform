@@ -83,7 +83,7 @@ test('1 · the sheet is the drawing: screenshot, amount, a word, From — ✕ No
     form,
     [
       '{giftSheetTitle(hostName)}',
-      '{giftSheetLead(hostName)}',
+      '{giftSheetLead(hostName, wish !== null)}',
       '{GIFT_SHOT_LABEL}',
       'data-gift-shot-input=""',
       '<span className={LABEL}>Amount</span>',

@@ -62,7 +62,7 @@ export function DetailsScreen({
    * own details count.
    */
   live?: SetupView | null | 'unread';
-  /** ⚙ The Shop ⚙'s rows while its sheet is open (`?gear=1`) — `shopGearBody` on the real page. */
+  /** ⚙ The Shop ⚙'s rows — `shopGearBodyAlways` on the real page. */
   gearBody?: ReactNode | null;
   /** The payment surface, embedded (a server component with its own actions) — the lab hands in a stand-in. */
   payBody: ReactNode;
@@ -173,6 +173,7 @@ export function DetailsScreen({
                     id="in_business_since_date"
                     name="in_business_since_date"
                     type="date"
+                    max={new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10)}
                     defaultValue={d.businessStartDate ?? ''}
                     className="input-field max-w-[12rem]"
                   />

@@ -3,6 +3,9 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
+import { logQueryError } from '@/lib/supabase/error-detect';
+import { partReadOutcome } from '@/lib/vendor-part-read';
+import { routes } from '@/lib/routes';
 import { getEditorialEligibility } from '@/lib/editorial-vendor-media';
 import { displayUrlForStoredAsset } from '@/lib/uploads';
 import type { ExistingMedia } from './_components/editorial-media-studio';
@@ -39,6 +42,18 @@ export default async function VendorEditorialMediaPage({
   const feeGate = await resolveEventFeeGate(profile.vendor_profile_id, eventId);
   if (feeGate.stage !== 'unlocked') {
     return <EventLockedPage eventId={eventId} gate={feeGate} />;
+  }
+
+  // The client's own page and its other parts ask this brief first; this part asks it too. Its gates are an answer —
+  // back to Clients, as always. A brief that did not answer is SAID, with no event name on the line.
+  const { data: brief, error: briefErr } = await supabase.rpc('get_vendor_event_brief', { p_event_id: eventId });
+  const briefRead = partReadOutcome(briefErr, brief);
+  if (briefRead === 'gate') redirect(routes.vendorDashboard.customersList());
+  if (briefRead === 'failed') {
+    logQueryError('VendorEditorialMedia.brief', briefErr!, { eventId }, 'graceful_degrade');
+    return (
+      <EditorialMediaBody eventId={eventId} eventName={null} vendorProfileId={profile.vendor_profile_id} view={{ kind: 'unread' }} />
+    );
   }
 
   const admin = createAdminClient();

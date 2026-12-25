@@ -131,7 +131,7 @@ test('RW-265 · a verified shop’s logo changes by request — the menu never o
   const open = identityLockOf({ public_visibility: 'hidden', created_by_admin_user_id: null, user_id: 'u' });
   assert.equal(rowAsks('logo', true, { requestOnly: open.requestOnly, pending: [] }), null);
   const menu = code('app/vendor-dashboard/shop/_components/photo-menus.tsx');
-  assert.match(menu, /if \(isVerified && logoItem && logoUrl\) \{/);
+  assert.match(menu, /if \(isVerified && logoItem\) \{/);
   assert.match(menu, /<RequestOnlyRow item=\{logoItem\} data=\{logoFields\} field=\{ADMIN_SET_UP_ROW_FIELD\.logo\}/);
 });
 

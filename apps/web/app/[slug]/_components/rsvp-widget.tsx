@@ -26,6 +26,7 @@ import { PrivacyNoticeLine, TermsTick } from './terms-tick';
 import { TermsUnlessDeclining } from './terms-unless-declining';
 import type { RsvpAnswer } from '@/lib/guest-one-path';
 import { RsvpOneAtATime } from './rsvp-one-at-a-time';
+import { AskBeforeTheyLeave } from './ask-before-they-leave';
 import { ReplyForm, ReplySubmit } from './reply-form';
 import { RsvpOneAtATimeLive } from './rsvp-canvas-bridge';
 import { RSVP_ANSWER_CLASS, RSVP_ANSWERS_ROW_CLASS, RsvpQuestionHeader, RsvpStyledAnswers, RsvpTicketHeader, rsvpAnswerHook, type RsvpAnswerStyle } from './rsvp-styles';
@@ -63,6 +64,7 @@ export function RsvpWidget({
   askTagging = false,
   hostPitch = false,
   ask = {},
+  song = null,
   gate = null,
   termsOnSend = false,
   oneAtATime = false,
@@ -226,6 +228,8 @@ export function RsvpWidget({
    * ignores an off field server-side — this prop only decides what RENDERS.
    */
   ask?: RsvpAskConfig;
+  /** 🎵 The song this guest already asked for — the box opens on it (guest walk, 25 Dec 2026). Absent = none. */
+  song?: { title: string; artist: string } | null;
 }) {
   const action = doorAction ?? submitRsvp.bind(null, eventId, guest.guest_id);
   const onDoor = Boolean(doorAction);
@@ -572,13 +576,16 @@ export function RsvpWidget({
       ) : null;
   /* 👥 Who leaves with them (`declineTheirPlusOnes`, actions.ts): said on the Send step, on a no only.
      Not beside a stand-in's box: with one named, the +1 is left to the hosts. */
-  const alsoLeaving = (guest.plus_one_seats ?? [])
-    .filter((s) => !s.linked && s.rsvp_status !== 'declined')
-    .map((s) => (s.name ?? '').trim())
-    .filter(Boolean);
+  const alsoLeaving = whoLeavesToo(guest);
   const plusOnesLeave = alsoLeaving.length && declineArm && !replyLocked && !standInAsk ? (
     <p data-rsvp-plus-ones-leave="" className="declined-reveal text-sm text-ink/70">
       {alsoLeaving.join(', ')} will be marked as not coming too.
+    </p>
+  ) : null;
+  const keepsReply = declineArm && !replyLocked ? whoKeepsTheirReply(guest) : null;
+  const plusOnesStay = keepsReply ? (
+    <p data-rsvp-plus-ones-stay="" className="declined-reveal text-sm text-ink/70">
+      {keepsReply}
     </p>
   ) : null;
   const declineDetails = !declineArm ? null : detailsAlreadyKnown ? (
@@ -951,8 +958,8 @@ export function RsvpWidget({
       {askSong && !replyLocked ? (
         <div data-rsvp-step {...canvasAsk('song_request')} className={revealAll ? undefined : 'attending-reveal'}>
           <div className="space-y-4">
-            <Field id="song_title" label="A song to get you dancing (optional)" question={oneAtATime} placeholder="Song" />
-            <Field id="song_artist" label="Who sings it?" placeholder="Artist" />
+            <Field id="song_title" label="A song to get you dancing (optional)" question={oneAtATime} defaultValue={song?.title} placeholder="Song" />
+            <Field id="song_artist" label="Who sings it?" defaultValue={song?.artist} placeholder="Artist" />
           </div>
         </div>
       ) : null}
@@ -1032,6 +1039,7 @@ export function RsvpWidget({
 
       <div data-rsvp-step className="space-y-5">
       {plusOnesLeave}
+      {plusOnesStay}
       {termsOnSend ? (
         /* THE RSVP PAGE's last step (owner 2026-09-27): the Terms tick, then ONE
            button. Unticked and required — the browser will not send a yes without
@@ -1046,8 +1054,8 @@ export function RsvpWidget({
           <TermsUnlessDeclining parts={inviteChapters.length} instead={<PrivacyNoticeLine />}>
             <RsvpTermsTick />
           </TermsUnlessDeclining>
-          <ReplySubmit className="button-primary min-h-[48px] w-full" pendingLabel="Sending…">
-            Send my reply
+          <ReplySubmit className="button-primary min-h-[48px] w-full" pendingLabel={replyLocked ? 'Saving…' : 'Sending…'}>
+            {replyLocked ? 'Save my details' : 'Send my reply'}
           </ReplySubmit>
         </div>
       ) : (
@@ -1081,6 +1089,26 @@ function RsvpTermsTick() {
       </span>
     </TermsTick>
   );
+}
+
+/** 👥 The named +1s a no would take along: not one who answers for themself, nor one already not coming. */
+function whoLeavesToo(guest: GuestRow): string[] {
+  return (guest.plus_one_seats ?? [])
+    .filter((s) => !s.linked && s.rsvp_status !== 'declined')
+    .map((s) => (s.name ?? '').trim())
+    .filter(Boolean);
+}
+
+/** 👥 …and the one who has an account of their own: a no here never answers for them (guest walk, 25 Dec 2026). */
+function whoKeepsTheirReply(guest: GuestRow): string | null {
+  const names = (guest.plus_one_seats ?? [])
+    .filter((s) => s.linked && s.rsvp_status !== 'declined')
+    .map((s) => (s.name ?? '').trim())
+    .filter(Boolean);
+  if (names.length === 0) return null;
+  return names.length === 1
+    ? `${names[0]} has an account of their own, so their reply stays as it is.`
+    : `${names.join(', ')} have accounts of their own, so their replies stay as they are.`;
 }
 
 /**
@@ -1143,6 +1171,21 @@ function RsvpFocusForm({
       )}
       <input type="hidden" name="contact_display_name" value={guest.display_name ?? ''} />
     </>
+  );
+  /* One tap when nobody else is affected; with +1s to lose, they are named and it asks once (`AskBeforeTheyLeave`). */
+  const alsoLeaving = whoLeavesToo(guest);
+  const keepsReply = whoKeepsTheirReply(guest);
+  const declineForm = (
+    <ReplyForm action={action} className="mt-3 text-center" data-rsvp-decline>
+      {carried(true)}
+      <ReplySubmit
+        overlay={false}
+        className="min-h-[44px] text-sm text-ink/70 underline-offset-4 hover:underline"
+        pendingLabel="Saving…"
+      >
+        Not coming after all?
+      </ReplySubmit>
+    </ReplyForm>
   );
   return (
     <>
@@ -1221,17 +1264,15 @@ function RsvpFocusForm({
           </ReplySubmit>
         </div>
       </ReplyForm>
-      {guest.rsvp_status === 'attending' ? (
-        <ReplyForm action={action} className="mt-3 text-center" data-rsvp-decline>
-          {carried(true)}
-          <ReplySubmit
-            overlay={false}
-            className="min-h-[44px] text-sm text-ink/70 underline-offset-4 hover:underline"
-            pendingLabel="Saving…"
-          >
-            Not coming after all?
-          </ReplySubmit>
-        </ReplyForm>
+      {guest.rsvp_status !== 'attending' ? null : alsoLeaving.length > 0 ? (
+        <AskBeforeTheyLeave names={alsoLeaving}>{declineForm}</AskBeforeTheyLeave>
+      ) : (
+        declineForm
+      )}
+      {guest.rsvp_status === 'attending' && keepsReply ? (
+        <p data-rsvp-plus-ones-stay="" className="mt-1 text-center text-xs text-ink/70">
+          {keepsReply}
+        </p>
       ) : null}
     </>
   );

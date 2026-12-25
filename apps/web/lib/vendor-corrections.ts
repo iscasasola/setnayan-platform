@@ -117,6 +117,12 @@ export const ADMIN_SET_UP_ROW_FIELD = {
   // 🖼 RW-265 (re-walk 14 Nov 2026): a VERIFIED shop's logo changes by request too (`identityLockOf` lists `logo_url`).
   // Without this row the logo stayed an upload the server then refused, and the screen closed on the old logo.
   logo: 'logo_url',
+  // 25 Dec 2026: on a VERIFIED shop these four drew an ordinary box too. It took the typing, the server refused it, and
+  // the box came back empty — "3 left" that nobody could ever fill. They ask, like the three above.
+  business_owner_name: 'business_owner_name',
+  contact_phone: 'contact_phone',
+  contact_email: 'contact_email',
+  in_business_since_year: 'in_business_since_year',
 } as const satisfies Record<string, LockedIdentityFieldKey>;
 
 export type IdentityLockInput = {
@@ -163,15 +169,19 @@ export function identityLockRefusal(lock: IdentityLock, inlineField: string): st
 }
 
 /**
- * Does THIS checklist row change by request? Only a FILLED name / address row whose field is request-only — a blank
- * one is hers to create (owner 2026-10-29: "I want her to create her address"). 'pending' once a request is waiting.
+ * Does THIS checklist row change by request? On a shop Setnayan set up, only a FILLED name / address row — a blank one is
+ * hers to create (owner 2026-10-29: "I want her to create her address"). On a VERIFIED shop every locked row, blank or
+ * not: the server refuses each one (`identityLockRefusal`), so a plain box there is a dead end. 'pending' once a request
+ * is waiting.
  */
 export function rowAsks(
   rowKey: string,
   filled: boolean,
   asks: { requestOnly: readonly LockedIdentityFieldKey[]; pending: readonly string[] } | undefined,
 ): 'ask' | 'pending' | null {
-  if (!asks || !filled) return null;
+  if (!asks) return null;
+  const everyFieldAsks = LOCKED_IDENTITY_FIELD_KEYS.every((k) => asks.requestOnly.includes(k)); // verified
+  if (!filled && !everyFieldAsks) return null;
   const field = (ADMIN_SET_UP_ROW_FIELD as Record<string, LockedIdentityFieldKey>)[rowKey];
   if (!field || !asks.requestOnly.includes(field)) return null;
   return asks.pending.includes(field) ? 'pending' : 'ask';

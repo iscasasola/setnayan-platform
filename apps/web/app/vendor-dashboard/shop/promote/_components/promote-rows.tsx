@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Gift, Newspaper, Printer, QrCode, ScanQrCode } from 'lucide-react';
 import { routes } from '@/lib/routes';
+import { pressedDoor } from '@/app/_components/panels/use-panel-doors';
 import { RiseScreen } from '@/app/_components/rise/rise-screen';
 import { DatesRow } from '../../../customers/_components/dates-row';
 import { RowIcon } from '../../../_components/row-icon';
@@ -37,6 +38,21 @@ export function PromoteRows({ qrs, prints, gifts, open: openAtFirst = null }: { 
     const asked = promoteRowOfHash(window.location.hash);
     if (asked) setOpen(asked);
   }, []);
+  // The same link pressed while Promote is already up ("150 gift credits" in its own head): the screen rises here. Left
+  // to the doors, it raised a second Promote over this one. On `window`, so it is asked before the doors' `document`.
+  useEffect(() => {
+    const press = (e: MouseEvent) => {
+      const raw = pressedDoor(e.target as Element | null, e);
+      if (!raw || e.defaultPrevented) return;
+      const url = new URL(raw, window.location.href);
+      const row = url.origin === window.location.origin && url.pathname === routes.vendorDashboard.shop.promote() ? promoteRowOfHash(url.hash) : null;
+      if (!row) return;
+      e.preventDefault();
+      setOpen(row);
+    };
+    window.addEventListener('click', press, true);
+    return () => window.removeEventListener('click', press, true);
+  }, []);
   const close = () => {
     setOpen(null);
     if (promoteRowOfHash(window.location.hash)) history.replaceState(history.state, '', window.location.pathname + window.location.search);
@@ -48,7 +64,7 @@ export function PromoteRows({ qrs, prints, gifts, open: openAtFirst = null }: { 
     <>
       <nav aria-label="Promote" className="sn-frame sn-frame-flush px-4" data-promote-rows="">
         {ROWS.map((r) => (
-          <DatesRow key={r.key} data={`promote-${r.key}`} lead={<RowIcon icon={r.icon} />} title={r.title} line={r.line} onOpen={() => setOpen(r.key)} />
+          <DatesRow key={r.key} data={`promote-${r.key}`} wrap lead={<RowIcon icon={r.icon} />} title={r.title} line={r.line} onOpen={() => setOpen(r.key)} />
         ))}
         {/* 🔳 QR DESIGNS LIVE ON PROMOTE (19 Dec 2026 — the six-tile audit: the Toolkit keeps tools; a QR design is how
             the shop promotes itself). The shelf — which codes show in My QRs — moved here from the Toolkit front; its

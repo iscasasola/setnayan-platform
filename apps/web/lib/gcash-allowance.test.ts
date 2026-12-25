@@ -134,7 +134,7 @@ test('the QR-rail read is signed-in, event-scoped, one word, and not a server ac
   const route = readFileSync(join(process.cwd(), 'app/api/pay-rail/route.ts'), 'utf8');
   assert.doesNotMatch(route, /^'use server'/m);
   assert.match(route, /auth\.getUser\(\)[\s\S]*status: 401/, 'no sign-in check');
-  assert.match(route, /from\('events'\)\.select\('event_id'\)\.eq\('event_id', eventId\)[\s\S]*status: 403/, 'no member check');
+  assert.match(route, /mayActForEvent\(supabase, user\.id, eventId\)[\s\S]*status: 403/, 'no event check');
   assert.match(route, /NextResponse\.json\(\{ rail \}/, 'must answer one word, never the gate numbers');
   const actions = readFileSync(join(process.cwd(), 'app/dashboard/[eventId]/checkout/actions.ts'), 'utf8');
   assert.doesNotMatch(actions, /export async function payerRailForAmount/);

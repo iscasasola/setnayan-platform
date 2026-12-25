@@ -599,6 +599,8 @@ test('current_thread_ids() is read by exactly the measured callers', async () =>
       'chat_thread_add_host',
       'chat_thread_leave',
       'count_unread_message_threads',
+      // 20271399266691: the shop names of the supplier chats the caller is in (a coordinator's header and list); names only.
+      'couple_thread_supplier_names',
       // 👈 20271342335343 (2026-11-13 undo ring + swipe): only a member who can still read the chat removes their own file.
       'remove_my_chat_file',
       // 20271333348826 (Build 3 lane B, round 3): coordinators post like hosts — the sender trigger's coordinator

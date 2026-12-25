@@ -24,7 +24,7 @@
  * PURE — no I/O. 🔒 lib/toolkit-templates.test.ts
  */
 import { formatCount } from './format-number';
-import { MAX_SCHEDULE_ITEMS, pctToBps, type DueAnchor } from './vendor-service-payment-schedules';
+import { MAX_SCHEDULE_ITEMS, pctToBps, type DueAnchor, type ScheduleItemDraft } from './vendor-service-payment-schedules';
 import { availabilityName, isCardPickableStyle, type AvailabilityStyle } from './availability-styles';
 import type { PayPlanItem } from './vendor-pay-plans';
 
@@ -117,6 +117,15 @@ export function templatePlanItems(t: PayPlanTemplate): PayPlanItem[] {
     refund_window_days: null,
     no_show_forfeit: false,
   }));
+}
+
+/**
+ * A saved plan's payments, as the Toolkit's editor holds them. It takes the plan AS READ (`readPayPlanTemplates` has
+ * already turned the stored rows into drafts); reading them a second time gave nothing, so an installed plan opened
+ * empty at "0% of the total" and Save would have replaced it (shop walk, 25 Dec 2026).
+ */
+export function planPartsOf(items: readonly ScheduleItemDraft[]): PlanPart[] {
+  return items.map((x) => ({ label: x.label, pct: x.percent ?? 0, anchor: x.due_anchor ?? 'before_event', days: x.due_offset_days ?? 0 }));
 }
 
 /** "When booked" · "30 days after booking" · "7 days before" · "The Day" — the drawing's Due words. */

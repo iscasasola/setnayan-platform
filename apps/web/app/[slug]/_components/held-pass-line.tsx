@@ -28,7 +28,7 @@ const PILL =
 const ICON = 'h-4 w-4 shrink-0';
 
 /** One pill, as a POST form that sits inline (so the row follows its parent's alignment). */
-function PassAction({
+export function PassAction({
   action,
   value,
   icon,

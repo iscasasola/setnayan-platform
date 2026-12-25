@@ -103,7 +103,10 @@ test('3 · the Day’s own schedule block obeys The Day’s choice — and still
 
 test('4 · the Day’s directions obey The Day’s choice for the map', async () => {
   const plain = await page(at('event'));
-  assert.equal(times(plain, DIRECTIONS), 2, 'anti-vacuity: directions lead Live and sit on the Day’s Welcome');
+  /* 🔁 RE-AIMED 25 Dec 2026 (guest walk): Details drew the address twice, "Getting there" and the couple's Venue scene.
+     With the scene there, directions are Live's and the scene's own; without it, "Getting there" stands on Details. */
+  assert.equal(times(plain, DIRECTIONS), 1, 'the address is on Details twice, or directions left Live');
+  assert.ok(plain.includes('data-widget-type="venue_map"') || plain.includes('Get directions'), 'anti-vacuity: the Venue scene is on the day');
   const off = await page(at('event'), { venue_map: show({ event: false }) });
   assert.equal(times(off, DIRECTIONS), 0, 'the map hidden on The Day still gives directions on The Day');
   assert.ok(times(off, STAGE_WORDS.reminder) === 1, 'the rest of the Day’s Welcome is there');

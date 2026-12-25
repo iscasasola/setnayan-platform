@@ -408,8 +408,12 @@ test('4 · a guest’s page: a mark only for a block that has a look, and the on
   /* 🔁 RE-AIMED 1 Dec 2026 (walkthrough 5 · item 1): the one mount is `galleryPart` — drawn where it stood on the day
      and after it, and after the stage's scenes before the day, never both. The claim is unchanged. */
   assert.match(BODY, /const galleryPart = \(\) => \(group\('gallery', <>\{\(isLive \|\| isPost\) && !partsOff\.has\('photosofyou'\) \? \(\s*<>\s*\{blockMark\('photos_of_you'\)\}\s*<PhotosOfYouGallery\s[\s\S]*?\/>\s*<\/>\s*\) : null\}[\s\S]*?<\/>, \{ chapters: true, className: 'space-y-12', id: tabs\.on \? SITE_MENU_ANCHORS\.gallery : undefined \}\)\);/);
-  assert.equal((BODY.match(/\{isLive \|\| isPost \? galleryPart\(\) : null\}/g) ?? []).length, 1, 'the gallery’s day mount moved');
-  assert.equal((BODY.match(/\{isLive \|\| isPost \? null : galleryPart\(\)\}/g) ?? []).length, 1, 'the gallery’s before-the-day mount moved');
+  /* 🔁 RE-AIMED 25 Dec 2026 (guest walk): after the day the same one part stands with the story (`phasedBody`'s photos),
+     and `galleryInBody` is null then — still one mount drawn, never two. */
+  assert.match(BODY, /const galleryInBody = \(\) => \(recapBody \? null : galleryPart\(\)\);/);
+  assert.equal((BODY.match(/recapBody \? galleryPart\(\) : null\)\}/g) ?? []).length, 1, 'the gallery’s after-the-day mount moved');
+  assert.equal((BODY.match(/\{isLive \|\| isPost \? galleryInBody\(\) : null\}/g) ?? []).length, 1, 'the gallery’s day mount moved');
+  assert.equal((BODY.match(/\{isLive \|\| isPost \? null : galleryInBody\(\)\}/g) ?? []).length, 1, 'the gallery’s before-the-day mount moved');
   assert.equal((BODY.match(/<PhotosOfYouGallery\s/g) ?? []).length, 1, 'the gallery is drawn from a second place: its motion would not reach it');
   assert.match(src('app/[slug]/_components/photos-of-you-gallery.tsx'), /return \(\s*<section aria-label="Memories of you" className="sn-gal p-5 sm:p-6">/, 'the gallery’s root moved: the mark may no longer stand right before it');
   /* 🎫 THE DIGITAL PASS — mounted by the page (`page.tsx`), not by SiteBody: the mark is made THERE by the same rule

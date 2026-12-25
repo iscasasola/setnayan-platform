@@ -18,6 +18,7 @@ import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { resolve, dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { isNotShopStorage, SHOP_UPLOAD_ROOTS } from './supplier-storage';
 import { tenancyForPathPrefix, isUuid, UPLOAD_TENANCY_REFUSAL } from './upload-prefix-tenancy';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -82,6 +83,8 @@ const ROOT_CARRIES: Record<string, 'event' | 'thread' | 'order' | 'vendor' | 'us
   'vendor-originals': 'vendor',
   // Piece 3b (2026-11-12): `supplier-files/<shop>/<event>/…` — a shop's private stored copies for its clients' events.
   'supplier-files': 'vendor',
+  // `editorial-vendor/<shop>/<event>` — the photos and clips a booked shop adds to the couple's story.
+  'editorial-vendor': 'vendor',
   'profile-photo': 'user',
   samahan: 'community',
   // No UUID in the prefix at all, so this module says nothing about them.
@@ -104,7 +107,8 @@ const ROOT_CARRIES: Record<string, 'event' | 'thread' | 'order' | 'vendor' | 'us
  * creates.
  */
 const KIND_TABLE: Record<string, string | null> = {
-  event: 'events',
+  // An event asks who may ACT for it (`mayActForEvent`), not who may read its row.
+  event: 'event_members',
   thread: 'chat_threads',
   order: 'orders',
   vendor: 'vendor_profiles',
@@ -127,13 +131,15 @@ test('EVERY pathPrefix root in the repo is DECLARED, not silently defaulted', ()
     if (!existsSync(base)) continue;
     for (const file of walk(base)) {
       const src = readFileSync(file, 'utf8');
-      for (const m of src.matchAll(/pathPrefix[=:]\s*[{'"`]+\s*`?([a-z0-9-]+)\//gi)) {
+      // Any name ending in "Prefix": a caller that kept its folder in `uploadPrefix = …` was not seen (2026-12-25).
+      for (const m of src.matchAll(/\b(?:path|upload)Prefix\s*[=:]\s*[{'"`]+\s*`?([a-z0-9-]+)\//gi)) {
         if (m[1]) roots.add(m[1].toLowerCase());
       }
     }
   }
 
   assert.ok(roots.size > 0, 'the scan found no pathPrefix call sites — the regex is stale');
+  assert.ok(roots.has('editorial-vendor'), 'the scan must see a folder kept in a variable named uploadPrefix');
 
   const undeclared = [...roots].filter((r) => !(r in ROOT_CARRIES)).sort();
   assert.deepEqual(
@@ -226,12 +232,15 @@ test('the route checks each tenancy kind against its OWN table', () => {
   // A kind the resolver can return but the route cannot check would fail
   // closed exactly like the original bug, silently.
   const route = readFileSync(join(process.cwd(), 'app/api/upload/route.ts'), 'utf8');
+  const access = readFileSync(join(process.cwd(), 'lib/event-upload-access.ts'), 'utf8');
+  assert.match(route, /mayActForEvent\(supabase, user\.id, tenancy\.id\)/);
+  assert.match(route, /mayActForShop\(supabase, user\.id, tenancy\.id\)/);
   // Every kind the resolver can return must have somewhere to be confirmed.
   // A kind with no arm fails closed exactly like the original bug, silently.
   for (const [kind, table] of Object.entries(KIND_TABLE)) {
     if (table === null) continue;
     assert.ok(
-      route.includes(`from('${table}')`),
+      (kind === 'event' || kind === 'vendor' ? access : route).includes(`from('${table}')`),
       `${kind} tenancy must be checked against ${table} — without an arm every upload under that prefix is refused 403`,
     );
   }
@@ -315,7 +324,7 @@ test('the upload route calls the rule and refuses on failure', () => {
   assert.match(src, /status: 403/);
   // RLS is the check — the read must run on the CALLER's client, never the
   // service-role one, or the guard proves nothing.
-  assert.match(src, /await supabase\s*\n?\s*\.from\('events'\)/);
+  assert.match(src, /await mayActForEvent\(supabase, /);
   assert.match(src, /await supabase\s*\n?\s*\.from\('chat_threads'\)/);
   assert.doesNotMatch(
     src.slice(src.indexOf('tenancyForPathPrefix')),
@@ -387,4 +396,13 @@ test('every interpolated pathPrefix has a resolvable static head', () => {
 test('an admin-only root carrying a post id is answered by the admin question, never an event lookup', () => {
   // `social-posts/<post_id>` (the Social queue's Add photo): read as an event id, every upload there was refused 403.
   assert.equal(tenancyForPathPrefix(`social-posts/${EVENT}`), null);
+});
+
+test('the couple’s story: a booked shop’s own folder is checked against the shop, and is not counted as its storage', () => {
+  const SHOP = '00000000-0000-4000-8000-00000000ce11';
+  assert.deepEqual(tenancyForPathPrefix(`editorial-vendor/${SHOP}/${EVENT}`), { kind: 'vendor', id: SHOP });
+  assert.equal(isNotShopStorage(`editorial-vendor/${SHOP}/${EVENT}`), true);
+  for (const root of Object.keys(SHOP_UPLOAD_ROOTS)) assert.equal(isNotShopStorage(`${root}/${SHOP}`), false, root);
+  const route = readFileSync(join(WEB, 'app/api/upload/route.ts'), 'utf8');
+  assert.match(route, /tenancy\.kind === 'vendor' && !isNotShopStorage\(pathPrefix\)/);
 });

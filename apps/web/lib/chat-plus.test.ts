@@ -317,3 +317,13 @@ test('10 · a typed price or day offers its tool — the row the (+) has open fo
   // Nothing published yet (no (+) on this chat) → nothing offered.
   assert.equal(typedOffer('₱38,000 on 27 Nov', []), null);
 });
+
+test('🔒 a coordinator whose amounts are withheld sees Counter and Payment plan shut with the reason; the rest is as it was', () => {
+  const rows = hostPlusRows({ canLogPayment: true, moneyHidden: true });
+  const plain = hostPlusRows({ canLogPayment: true });
+  for (const r of rows) {
+    if (r.key === 'counter' || r.key === 'plan') assert.deepEqual(r.shutNow, { reason: 'The hosts see and change the price' }, r.key);
+    else assert.deepEqual(r, plain.find((p) => p.key === r.key), r.key);
+  }
+  assert.ok(plain.every((r) => !r.shutNow));
+});

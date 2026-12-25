@@ -144,7 +144,10 @@ export function LandingSaveTheDate({
   openHref,
   openLabel,
   awaitingLine,
+  note = null,
 }: {
+  /** Why nothing is asked, above the button: the host locked the guest list before this guest replied. */
+  note?: ReactNode;
   /** The couple's message, name as given, WITHOUT the ask (`landingMessage`, `askToReply: false`). */
   message: string;
   hosts: string;
@@ -175,6 +178,7 @@ export function LandingSaveTheDate({
             {whenWhere}
           </p>
         ) : null}
+        {note}
         <Link className="button-primary w-full" href={openHref} data-landing-open="">
           {openLabel}
         </Link>

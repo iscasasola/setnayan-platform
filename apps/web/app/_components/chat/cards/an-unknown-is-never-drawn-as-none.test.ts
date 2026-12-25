@@ -101,3 +101,29 @@ test('2 · a failed quotes read is said as unknown on the inquiry card', async (
   const page = stripComments(readFileSync(join(WEB, 'app/vendor-dashboard/clients/[eventId]/page.tsx'), 'utf8'));
   assert.equal((page.match(/hasQuote: proposalRowsError \? null : Boolean\(sentQuote\)/g) ?? []).length, 2, 'the strip and the inquiry facts both');
 });
+
+test('3 · amounts withheld from the reader are said as withheld — never "no quote", "no floor" or "the quote changed"', async () => {
+  const { NegotiateDraft, NegotiationCard } = await import('./negotiate-cards');
+  const draft = (kind: 'counter' | 'plan', moneyHidden: boolean) =>
+    React.createElement(NegotiateDraft, { threadId: 't', kind, viewer: 'couple', supplierName: 'The supplier', returnPath: '/', seed: { quote: null, moneyHidden } });
+  for (const kind of ['counter', 'plan'] as const) {
+    const withheld = await render(draft(kind, true));
+    assert.match(withheld, /data-negotiate-hosts-only=""[^>]*>The price here is the hosts’ to see and change \(₱ — hosts only\)/);
+    assert.doesNotMatch(withheld, /No quote in this chat yet|Send counter|Your price/, `${kind}: no price is offered`);
+    assert.match(await render(draft(kind, false)), /No quote in this chat yet/, 'a real none still says none');
+  }
+  // Their card for a supplier's counter: the live quote is withheld too, so "the quote changed" would be a guess.
+  const card = await render(
+    React.createElement(NegotiationCard, {
+      threadId: 't', kind: 'counter', askedAt: '2026-11-20T02:00:00Z', viewer: 'couple',
+      seed: { ask: { askId: 'c', subject: 'quote', note: '', askedAt: '2026-11-20T02:00:00Z', status: 'open', proposalId: 'p', amountCentavos: null, raisedBy: 'supplier', moneyHidden: true, kind: 'counter' }, quote: null, today: '2026-11-20' },
+    }),
+  );
+  assert.match(card, /The hosts answer this one/);
+  assert.doesNotMatch(card, /The quote changed since|label="Accept"|>Accept</);
+  // …and the reads behind them ask the one permission beside the floor.
+  const calls = stripComments(readFileSync(join(WEB, 'app/_components/chat/cards/card-calls.ts'), 'utf8'));
+  assert.equal((calls.match(/readMoneyHidden\(supabase, t\.event_id, t\.vendor_profile_id\)/g) ?? []).length, (calls.match(/rpc\('paid_quote_floor_centavos'/g) ?? []).length);
+  assert.match(calls, /if \(hidden\.data === true\) return \{ ok: true, quote: null, moneyHidden: true, mayAnswer, mayPropose \}/);
+  assert.match(calls, /if \(hidden\.error \|\| hidden\.data !== false\) return refused\(/);
+});

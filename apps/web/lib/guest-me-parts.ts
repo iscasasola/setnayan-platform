@@ -201,6 +201,9 @@ export type ReplyCard =
       href: null;
     };
 
+/** Why, under the closed line — said on the landing too. */
+export const LIST_IS_FINAL = 'The guest list is final.';
+
 export function replyCardOf(input: {
   action: ArrivalAction | null;
   /** The formatted host-set reply-by date (`guestReplyBy`), or null. */
@@ -217,6 +220,8 @@ export function replyCardOf(input: {
    * the card as shipped ("Change my reply"); null is "could not be read", never a number.
    */
   moreAnswers?: number | null;
+  /** The host locked the guest list (`guestListIsClosed`): a yes or a no can no longer be given, and none is asked. */
+  listClosed?: boolean;
 }): ReplyCard | null {
   const shut = input.window ? replyWindowWords(input.window, input.organizer) : null;
   if (shut && input.window && input.window.state !== 'open') {
@@ -224,6 +229,10 @@ export function replyCardOf(input: {
   }
   const a = input.action;
   if (!a || (a.kind !== 'ask' && a.kind !== 'going' && a.kind !== 'declined')) return null;
+  if (a.kind === 'ask' && input.listClosed) {
+    // A guest who never replied kept "Confirm attendance" into "Replies are closed" (guest walk, 25 Dec 2026).
+    return { kind: 'closed', line: 'Replies are closed.', replyBy: LIST_IS_FINAL, cta: null, href: null };
+  }
   if (a.kind === 'ask') {
     return {
       kind: 'ask',

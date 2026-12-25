@@ -153,7 +153,7 @@ test('4 · the widget checks the song before it uploads, and refuses in its own 
 
   const guard = src.indexOf("if (!problem && audioGuard) {");
   const read = src.indexOf("await import(\n                  '@/lib/audio-guard-client'\n                )");
-  const refuse = src.indexOf('if (problem) {\n              setError(problem);\n              continue;', guard);
+  const refuse = src.indexOf('if (problem) {\n              refuse(problem, file.name);\n              continue;', guard);
   const upload = src.indexOf('await uploadOne(file);');
   assert.ok(guard > 0 && read > guard, 'the reader is loaded only when a song is picked');
   assert.ok(refuse > read, 'a problem becomes the widget’s error line and the file is skipped');

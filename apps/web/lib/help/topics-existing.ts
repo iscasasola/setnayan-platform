@@ -414,7 +414,7 @@ export const TOPICS_EXISTING: HelpTopic[] = [
           '3. Pay the fee online. Download the DTI Business Name Certificate (PDF).\n\n' +
           'If you are a CORPORATION or PARTNERSHIP, register with the SEC instead, through eSPARC: https://esparc.sec.gov.ph\n' +
           'Once approved, download your SEC Certificate of Registration.\n\n' +
-          'Upload whichever certificate applies to you (PDF, JPG, or PNG, up to 15 MB). You only need one — DTI OR SEC, not both.',
+          'Upload whichever certificate applies to you (PDF, JPG, or PNG, up to 10 MB). You only need one — DTI OR SEC, not both.',
       },
       {
         slug: 'how-to-get-bir-2303',
@@ -424,7 +424,7 @@ export const TOPICS_EXISTING: HelpTopic[] = [
           '1. Register your business with the BIR. You can start online through ORUS (Online Registration and Update System): https://orus.bir.gov.ph — or go in person to the Revenue District Office (RDO) that covers your business address.\n' +
           '2. Bring/submit your DTI or SEC certificate, a valid government ID, and proof of address. The BIR will tell you your tax type (most small suppliers are Non-VAT / Percentage Tax).\n' +
           '3. Once processed, the BIR issues Form 2303. Keep the original — you also need to register your official receipts.\n\n' +
-          'Upload a clear copy of Form 2303 (PDF, JPG, or PNG, up to 15 MB). Make sure the registered name and TIN are readable.',
+          'Upload a clear copy of Form 2303 (PDF, JPG, or PNG, up to 10 MB). Make sure the registered name and TIN are readable.',
       },
       {
         slug: 'how-to-get-mayors-permit',
@@ -434,7 +434,7 @@ export const TOPICS_EXISTING: HelpTopic[] = [
           '1. Go to the Business Permits and Licensing Office (BPLO) of your city or municipality. Many LGUs now let you apply or renew online — check your local government website.\n' +
           '2. Typical requirements: your DTI or SEC certificate, BIR registration, Barangay Business Clearance, and proof of location (lease contract or, if you own it, tax declaration).\n' +
           '3. Pay the assessed local fees. The LGU issues your Business Permit and the plate/sticker for the year.\n\n' +
-          'Requirements and fees vary by LGU, so your city hall is the best source of the exact list. Upload the current-year permit (PDF, JPG, or PNG, up to 15 MB).',
+          'Requirements and fees vary by LGU, so your city hall is the best source of the exact list. Upload the current-year permit (PDF, JPG, or PNG, up to 10 MB).',
       },
       {
         slug: 'build-your-online-presence',

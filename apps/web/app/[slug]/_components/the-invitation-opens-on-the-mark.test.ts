@@ -59,8 +59,11 @@ test('everything personal sits below the hero, not just the status card', () => 
      salutation below: the table is written ONCE as `seatBlock` and mounted in one of two slots (inside Me, or where
      it stood for a reader whose bar has no Me), so its DECLARATION sits above the hero in source order. A
      declaration is not a mount — every MOUNT is measured, and counted. */
-  const seatMounts = [...SRC.matchAll(/group\(seatTab, seatBlock,|\{tableOnMe \? seatBlock : null\}/g)];
-  assert.equal(seatMounts.length, 2, `the table has exactly two slots (found ${seatMounts.length})`);
+  /* 🔁 RE-AIMED 25 Dec 2026 (guest walk): after the day the table closes the page instead of opening it, so its one
+     group is `seatPlace`, mounted before the sections OR after them (`recapBody`) — never both. */
+  assert.equal(SRC.split('group(seatTab, seatBlock,').length - 1, 1, 'the table’s group is written twice');
+  const seatMounts = [...SRC.matchAll(/\{recapBody \? null : seatPlace\(\)\}|\{recapBody \? seatPlace\(\) : null\}|\{tableOnMe \? seatBlock : null\}/g)];
+  assert.equal(seatMounts.length, 3, `the table has exactly three slots, one drawn (found ${seatMounts.length})`);
   for (const m of seatMounts) assert.ok((m.index ?? -1) > hero, 'every slot the table can render in sits below the mark');
   assert.equal(SRC.split('const seatBlock = seatMap ? (').length - 1, 1, 'the table is declared exactly once, and still only where there is a plan to draw');
 });

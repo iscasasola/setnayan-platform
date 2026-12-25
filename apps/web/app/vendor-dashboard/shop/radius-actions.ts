@@ -1,5 +1,6 @@
 'use server';
 
+import { shopSaveRefused } from '@/lib/shop-save-refused';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
@@ -95,10 +96,7 @@ export async function updateServiceRadius(
         error: 'Your free-travel distance can’t be further than the furthest you’ll travel.',
       };
     }
-    const friendly = /row-level security/i.test(error.message)
-      ? 'Only shop admins can change your travel distances.'
-      : error.message;
-    return { ok: false, error: friendly };
+    return { ok: false, error: shopSaveRefused('shop/radius-actions.ts', error, 'Only shop admins can change your travel distances.') };
   }
 
   revalidateShopPage(vendorProfileId);

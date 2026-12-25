@@ -116,9 +116,9 @@ import {
   avTemplateOf,
   partDueWords,
   payTemplateOf,
+  planPartsOf,
   type TemplateKind,
 } from '@/lib/toolkit-templates';
-import { planItemsToDrafts } from '@/lib/vendor-pay-plans';
 import { TemplateShelfRow, TemplateTile, templateHref } from './template-views';
 import { KindWord, PlanBar } from './template-bar';
 import { TemplatePlanEditor, TemplateRemove } from './template-client';
@@ -206,7 +206,7 @@ export function StoreFront({ d }: { d: StoreData }) {
       <ToolPin
         route="/vendor-dashboard/shop/store"
         title="Toolkit"
-        sub={<span data-store-sub="">{countWords ? <span data-toolkit-count="">{countWords}</span> : 'Widgets, templates and tools for your shop.'}</span>}
+        sub={<span data-store-sub="" className="[overflow-wrap:anywhere]">{countWords ? <span data-toolkit-count="">{countWords}</span> : 'Widgets, templates and tools for your shop.'}</span>}
       />
       {d.layout === null ? <ToolFail title="Couldn’t load your Shop’s rows" line="What is yours may show as not yet. Nothing was changed." retryHref={routes.vendorDashboard.shop.store.index()} /> : null}
       {d.tools.cards === null ? <ToolFail title={CARDS_UNREAD_WORDS} line="Every widget is shown for now. Nothing was changed." retryHref={routes.vendorDashboard.shop.store.index()} data="store-cards" /> : null}
@@ -356,7 +356,7 @@ export function StoreShelfScreen({ shelf, d }: { shelf: StoreShelf; d: StoreData
   return (
     <>
       {/* A shelf that lives on another tile (Graphs → Business, QR designs → Promote) goes back where it was opened. */}
-      <ToolPin route="/vendor-dashboard/shop/store/[shelf]" inPlace={shelf in SHELF_HOME_TILE} title={SHELF_TITLE[shelf]} sub={<span data-store-sub="">{subLine(shelf, d)}</span>} />
+      <ToolPin route="/vendor-dashboard/shop/store/[shelf]" inPlace={shelf in SHELF_HOME_TILE} title={SHELF_TITLE[shelf]} sub={<span data-store-sub="" className="[overflow-wrap:anywhere]">{subLine(shelf, d)}</span>} />
       {d.layout === null ? <ToolFail title="Couldn’t load your Shop’s rows" line="Nothing was changed. Try again in a moment." retryHref={routes.vendorDashboard.shop.store.shelf(shelf)} /> : null}
       {shelf === 'tools' ? (
         <ToolsShelf d={d} />
@@ -1345,7 +1345,7 @@ function QrItem({ d, qrKey }: { d: StoreData; qrKey: PromoteQrMode }) {
 function ItemSub({ line, d }: { line: string; d: StoreData }) {
   const count = toolkitCountWords(toolkitCounts(listFacts(d)));
   return (
-    <span data-store-sub="">
+    <span data-store-sub="" className="[overflow-wrap:anywhere]">
       {line}
       {count ? (
         <span className="block" data-toolkit-count="">
@@ -1481,9 +1481,7 @@ function TemplateItem({ d, of, templateKey }: { d: StoreData; of: TemplateKind; 
   const firstFor = t.forCategories[0] ?? 'Any service';
   const forWords = t.forCategories.length > 1 ? `${firstFor} +${formatCount(t.forCategories.length - 1)} more` : firstFor;
   // The plan as the shop now has it (it may have changed parts since Install), else the template's own parts.
-  const savedParts = plan
-    ? (planItemsToDrafts(plan.items) ?? []).map((x) => ({ label: x.label, pct: x.percent ?? 0, anchor: x.due_anchor ?? ('before_event' as const), days: x.due_offset_days ?? 0 }))
-    : null;
+  const savedParts = plan ? planPartsOf(plan.items) : null;
   const parts = savedParts ?? pay?.parts ?? [];
   const button =
     row === null ? (

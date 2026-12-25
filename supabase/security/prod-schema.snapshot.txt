@@ -7,9 +7,9 @@
 # migrations in [ledger] below and asserts the result matches [columns]
 # AND that the same columns are NOT NULL on both sides ([notnull]).
 #
-# ledger: 2142
+# ledger: 2159
 # tables: 594
-# columns: 7063
+# columns: 7064
 # notnull: 4248
 [ledger]
 20260512000000
@@ -2154,6 +2154,23 @@
 20271394105517
 20271394152610
 20271394938812
+20271394998510
+20271395100597
+20271395100841
+20271395237883
+20271395699583
+20271396681229
+20271396690412
+20271397536124
+20271398041968
+20271398161023
+20271399135817
+20271399266691
+20271399677678
+20271400646332
+20271401202636
+20271401975584
+20271402568674
 [columns]
 account_deletion_requests.admin_note
 account_deletion_requests.created_at
@@ -4100,6 +4117,7 @@ event_vendor_deposit_refusals.reason
 event_vendor_deposit_refusals.refusal_id
 event_vendor_deposit_refusals.refused_at
 event_vendor_deposit_refusals.refused_by_user_id
+event_vendor_deposit_refusals.replaced_payment_id
 event_vendor_deposit_refusals.vendor_name
 event_vendor_found.event_id
 event_vendor_found.first_found_at

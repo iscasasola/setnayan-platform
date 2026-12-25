@@ -415,13 +415,18 @@ export const NOT_SHOP_UPLOAD_ROOTS: Readonly<Record<string, string>> = {
   'ad-media': 'a photo or video in one of Setnayan’s own Facebook ad groups (admin)',
   refinements: 'Setnayan’s category art (admin)',
   editorial: 'the couple’s event story',
-  'editorial-vendor': 'Setnayan’s editorial feature about a shop (admin)',
+  'editorial-vendor': 'the couple’s event story — up to 3 photos and 3 clips a booked shop adds to it',
   'pabuya-qr': 'the couple’s gift QR',
   paperwork: 'the couple’s event paperwork',
   'payment-proof': 'the couple’s proof of a payment to a supplier',
   'payment-screenshots': 'the couple’s checkout screenshot',
   'zone-walkthroughs': 'the couple’s venue walkthrough',
 };
+
+/** A folder that is never counted for a shop, even when its name carries the shop's id. */
+export function isNotShopStorage(pathPrefix: string): boolean {
+  return Object.hasOwn(NOT_SHOP_UPLOAD_ROOTS, pathPrefix.split('/')[0] ?? '');
+}
 
 /** The evidence buckets: verification papers and contracts are counted, never refused (spec § ★ K). */
 export function isEvidenceUpload(bucketKey: string): boolean {

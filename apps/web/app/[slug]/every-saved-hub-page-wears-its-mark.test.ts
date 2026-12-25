@@ -32,7 +32,13 @@ test('every kept room draws the hub’s saved mark, once, for its own viewer', (
 test('the hub page draws the mark for its own viewer, at the top, with the seal — and decides the viewer by the one rule', () => {
   const page = code(read('page.tsx'));
   assert.match(page, /const ownDayViewer: string \| null = guestCopyViewer\(/, 'the hub no longer asks the one rule');
-  assert.match(page, /return wearDraft\(\s*<>\s*\{hubSaved\}\s*<SiteBody/, 'the saved mark is not the first thing on the guest’s page');
+  // 🪪 Only "Whose page this is" may stand between the mark and the page (guest walk, 25 Dec 2026). A guest's look at
+  // another guest's page is nobody's copy (`guestCopyViewer`): nothing of it is saved on their phone.
+  assert.match(
+    page,
+    /return wearDraft\(\s*<>\s*\{hubSaved\}\s*\{asksWhosePage \|\| openedTheirs \? \(\s*<WhosePage\b[^<>]*\/>\s*\) : null\}\s*<SiteBody/,
+    'the saved mark is not the first thing on the guest’s page',
+  );
   assert.match(page, /<HubSavedMark\b/);
   assert.match(page, /const hubSaved =[\s\S]{0,260}<OfflineViewerScript viewer=\{ownDayViewer\} \/>/, 'the hub page no longer tells the worker who is on this phone');
   const view = code(read('../_components/offline-ready/hub-saved-mark.tsx'));

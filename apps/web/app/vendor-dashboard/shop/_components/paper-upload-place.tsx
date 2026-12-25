@@ -282,6 +282,18 @@ export function PaperUploadPlace({
     });
   };
 
+  // 📎 FOUR PICKED AT ONCE ARE SENT ONCE. The picker names each file as it lands; checking on the first one drew the
+  // picker again while the others were still on their way, and they were lost (shop walk, 25 Dec 2026). So the landed
+  // files wait here until nothing is on its way.
+  const [landed, setLanded] = useState<string[]>([]);
+  const [arriving, setArriving] = useState(false);
+  useEffect(() => {
+    if (arriving || landed.length === 0) return;
+    setLanded([]);
+    save(landed);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `save` is this render's; the landed files are the news
+  }, [arriving, landed]);
+
   // 🗑 TAKE A FILED PAPER BACK (owner 2 Dec 2026: "if they submitted a different document, how can they delete the
   // uploaded file?"). Only while the papers are the supplier's own draft — never once sent (`locked`). It asks first:
   // the file is deleted for good, and that paper starts over at try 1.
@@ -345,7 +357,8 @@ export function PaperUploadPlace({
                   : `You can pick all four photos at once. A clear phone photo is fine. PDF / JPG / PNG up to 15 MB each. We read up to ${PAPER_PAGES_PER_DAY} pages a day.`
             }
             disabled={pending || sending}
-            onChange={(val) => save(Array.isArray(val) ? val : val ? [val] : [])}
+            onBusy={setArriving}
+            onChange={(val) => setLanded(Array.isArray(val) ? val : val ? [val] : [])}
           />
           {sending ? (
             <p className="inline-flex items-center gap-1.5 text-sm" role="status" style={{ color: 'var(--m-ink)' }}>

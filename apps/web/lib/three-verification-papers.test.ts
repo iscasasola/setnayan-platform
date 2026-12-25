@@ -68,12 +68,18 @@ test('2 · with the four documents, nothing about papers is missing and the supp
   assert.equal(requiredDocsComplete(THREE), true);
   assert.equal(countCompleteRequiredSlots(THREE), 4);
   assert.deepEqual(verificationSubmitMissing({ uploads: THREE }), []);
-  // Two papers still stop the submit — and the sentence names only the three.
+  // Two papers still stop the submit — and the sentence names only the ones not in.
   const two = { dti_certificate: THREE.dti_certificate, bir_2303: THREE.bir_2303 } as DocUploadMap;
   const missing = verificationSubmitMissing({ uploads: two });
   assert.equal(missing.length, 1);
-  assert.equal(missing[0], 'Upload your DTI/SEC, BIR 2303, Business Permit and the owner’s ID');
+  assert.equal(missing[0], 'Upload your Business Permit and the owner’s ID', 'only what is not in yet is named');
+  assert.deepEqual(verificationSubmitMissing({ uploads: { ...THREE, government_id: undefined } as unknown as DocUploadMap }), ['Upload the owner’s ID']);
+  assert.deepEqual(verificationSubmitMissing({ uploads: {} }), ['Upload your DTI/SEC, BIR 2303, Business Permit and the owner’s ID']);
   assert.doesNotMatch(missing.join(' '), /bank/i);
+  // Each required paper alone is named: a fifth one cannot be left out of the sentence.
+  for (const key of REQUIRED_DOC_SLOT_KEYS) {
+    assert.equal(verificationSubmitMissing({ uploads: { ...THREE, [key]: undefined } as unknown as DocUploadMap }).length, 1, key);
+  }
   // The Today rows: four, all in.
   const rows = setupPapers({ measured: true, status: 'draft', uploads: THREE })!;
   assert.deepEqual(rows.map((r) => r.key), ['dti_certificate', 'bir_2303', 'mayors_permit', 'government_id']);

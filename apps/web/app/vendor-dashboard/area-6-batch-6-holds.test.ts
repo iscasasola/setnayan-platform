@@ -76,5 +76,5 @@ test('A6-29 · the lock page says a refused date-options or shortlist read — n
 test('A6-B10 · a booked client gets no inquiry card and no "Sending our price now"', () => {
   assert.match(read('app/vendor-dashboard/clients/[eventId]/page.tsx'), /const inquiryFacts = threadId && !isBooked/);
   const thread = read('app/vendor-dashboard/messages/[threadId]/page.tsx');
-  assert.match(thread, /const lastFromCouple = lastThreadMessage\?\.sender_role === 'couple' && railStage !== 'booked';/);
+  assert.match(thread, /const lastFromCouple = lastThreadMessage != null && isHostsSideLine\(lastThreadMessage\) && railStage !== 'booked';/);
 });

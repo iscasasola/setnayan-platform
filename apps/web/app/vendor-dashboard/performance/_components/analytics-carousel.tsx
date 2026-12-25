@@ -297,6 +297,9 @@ export function AnalyticsCarousel(props: Props & Picks) {
         {props.addHref ? (
           <ArrangeEdit
             row="graphs"
+            /* On this shop's page but not drawn now — its plan or badge has not opened it, or it could not be read.
+               Arranging the ones on screen keeps it. */
+            keep={(props.order ?? DEFAULT_INSTALLED_GRAPHS).filter((k) => !cards.some((c) => c.key === k))}
             items={cards.slice(0, graphCount).map((c) => {
               const k = c.key as CardKey;
               return { key: k, title: STORE_GRAPHS[k].title, sub: graphWindowWords(k), art: <GraphArt size={44} /> };

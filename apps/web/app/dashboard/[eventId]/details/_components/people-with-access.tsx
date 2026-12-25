@@ -18,6 +18,7 @@ import {
   COORDINATOR_SWITCH_WHY,
   FIXED_AREA_WHY,
   SUPPLIERS_BY_CATEGORY,
+  SUPPLIERS_BY_CATEGORY_AND_PARTS,
   accessDayLabel as dayLabel,
   accessGroupOf,
   askedRowWords,
@@ -529,7 +530,7 @@ export function PeopleWithAccess({
               <div key={g.key} className="border-t border-ink/10 pt-3 first:border-t-0 first:pt-0" data-access-group={g.key}>
                 <h3 className="text-[12px] uppercase tracking-[0.16em] text-ink/70">{g.title}</h3>
                 {g.key === 'suppliers' && inGroup.length > 0 ? (
-                  <p className="pt-1 text-[12px] text-ink/70">{SUPPLIERS_BY_CATEGORY}</p>
+                  <p className="pt-1 text-[12px] text-ink/70">{inGroup.some((r) => r.supplierSeat) ? SUPPLIERS_BY_CATEGORY_AND_PARTS : SUPPLIERS_BY_CATEGORY}</p>
                 ) : null}
                 {inGroup.length === 0 ? (
                   <p className="py-2.5 text-sm text-ink/70">{g.empty}</p>

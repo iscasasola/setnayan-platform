@@ -10,7 +10,7 @@ import test from 'node:test';
 
 import { COORDINATOR_AREAS } from './delegate-areas';
 import { limitedHelperRefusalWith, supplierProposesRefusal } from './limited-helper-gate';
-import { buildPeopleWithAccess, ownAccessOf, type SeatInput } from './people-with-access';
+import { buildPeopleWithAccess, ownAccessOf, supplierCells, type SeatInput } from './people-with-access';
 import { SUPPLIER_SEAT_NOTE, openedParts, openedPartsWords, type SupplierSeat } from './supplier-seat';
 
 const EVENT = '00000000-0000-4000-8000-000000000001';
@@ -69,13 +69,21 @@ test('a refused change still tells a supplier where to propose it, now that its 
   assert.equal(await limitedHelperRefusalWith(client, EVENT, 'seat_plan'), supplierProposesRefusal('seat_plan'));
 });
 
-test('Today never calls a guest list the hosts kept closed an empty one', () => {
+test('Today never calls a part the hosts kept closed an empty one', () => {
   const src = readFileSync(join(process.cwd(), 'lib/event-today-read.server.ts'), 'utf8');
-  assert.match(src, /guestList: eventNeeds\.guestList && !raw\.guestListClosed/);
+  assert.match(src, /guestList: eventNeeds\.guestList && !raw\.closed\.guests/);
+  assert.match(src, /homeSchedule = raw\.closed\.schedule \? null : raw\.schedule/, 'a closed schedule invites them to start one');
   assert.equal(src.match(/needs: shownNeeds,/g)?.length, 2, 'the next step and the numbers both leave it out');
 });
 
 test('the hosts read that Seats opens with Guests before they press it', () => {
   const src = readFileSync(join(process.cwd(), 'app/dashboard/[eventId]/details/_components/people-with-access.tsx'), 'utf8');
   assert.match(src, /cell\.area === 'seat_plan' && !row\.ended && shown\.guest_list === 'off' \? \(/, 'the line follows what the screen shows, not only what is saved');
+});
+
+test('a booked supplier proposes: Edit is not offered, and a saved Edit reads as View', () => {
+  const cells = supplierCells(perms({ schedule: 'edit', guest_list: 'view' }), 'supplier');
+  assert.ok(cells.every((c) => !c.choices?.includes('edit') && c.choice !== 'edit'));
+  assert.equal(cells.find((c) => c.area === 'schedule')!.choice, 'view');
+  assert.ok(supplierCells(perms({ schedule: 'edit' }), 'coordination').some((c) => c.choices?.includes('edit')));
 });

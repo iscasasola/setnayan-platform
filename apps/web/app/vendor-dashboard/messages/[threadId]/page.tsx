@@ -65,6 +65,7 @@ import { PipelinePressureLine } from '../../_components/pipeline-pressure-line';
 import { getThreadBlockState } from '@/lib/chat-block';
 import { fetchThreadLockHandshake } from '@/lib/thread-lock-handshake.server';
 import { readThreadReceipts } from '@/lib/chat-thread-receipts.server';
+import { isHostsSideLine } from '@/lib/chat-bubble-owner';
 import { ThreadInterestChips } from '@/app/_components/thread-interest-chips';
 import { fetchThreadInterests } from '@/lib/thread-interests';
 import { fetchVendorServices } from '@/lib/vendor-services';
@@ -1829,7 +1830,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
         ? null
         : lastThreadMessage.sender_role === 'vendor'
           ? 'vendor'
-          : lastThreadMessage.sender_role === 'couple'
+          : isHostsSideLine(lastThreadMessage)
             ? 'couple'
             : null,
     lastSaidAtMs: lastThreadMessage ? Date.parse(lastThreadMessage.created_at) || null : null,
@@ -1894,7 +1895,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
   /* QUICK REPLIES — offered only while the couple spoke last, so they never sit over a conversation the supplier
      already answered; "Yes po, that day is free" only on an open day (`quickRepliesFor`). */
   // A6-B10: a BOOKED client is past "Sending our price now" — the canned inquiry replies are not offered once they book.
-  const lastFromCouple = lastThreadMessage?.sender_role === 'couple' && railStage !== 'booked';
+  const lastFromCouple = lastThreadMessage != null && isHostsSideLine(lastThreadMessage) && railStage !== 'booked';
   const quickReplies = quickRepliesFor(dayAnswer);
 
   msgTimer.flush();

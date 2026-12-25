@@ -34,6 +34,8 @@ export type ExistingMedia = {
   caption: string | null;
   moderationState: string;
   hiddenByCouple: boolean;
+  /** The hosts choose what enters their Story: chosen, not chosen, or not looked at yet. */
+  chosen: 'in' | 'out' | 'waiting';
 };
 
 type Staged = {
@@ -94,7 +96,11 @@ function StatusBadge({ m }: { m: ExistingMedia }) {
   const [label, tone]: readonly [string, BadgeTone] = m.hiddenByCouple
     ? ['Hidden by couple', 'quiet']
     : m.moderationState === 'clean'
-      ? ['Live on their Story', 'ok']
+      ? m.chosen === 'in'
+        ? ['Live on their Story', 'ok']
+        : m.chosen === 'out'
+          ? ['Not chosen', 'quiet']
+          : ['Waiting for the hosts', 'wait']
       : m.moderationState === 'unscreened'
         ? ['Checking…', 'wait']
         : ['Removed', 'no'];
@@ -111,6 +117,7 @@ export function EditorialMediaStudio({
   vendorProfileId,
   existing,
   existingUnread = false,
+  closed = false,
 }: {
   eventId: string;
   /** SEC-1 lane #3 — the tenant segment of the upload prefix. */
@@ -118,6 +125,8 @@ export function EditorialMediaStudio({
   existing: ExistingMedia[];
   /** C-5: the shop's own submissions were NOT read — the room left is unknown, so nothing new is offered. */
   existingUnread?: boolean;
+  /** The days for adding have passed: what is in, with its Remove, and nothing to add. */
+  closed?: boolean;
 }) {
   // Must match `editorialVendorMediaPolicy(vendorProfileId, eventId)` exactly —
   // the server refuses anything outside it, so a drift here is a broken upload,
@@ -269,7 +278,7 @@ export function EditorialMediaStudio({
       ) : null}
       {existing.length > 0 ? (
         <>
-          <PartSec>Already on their Story</PartSec>
+          <PartSec>What you added</PartSec>
           <div className="grid grid-cols-2 gap-1.5 px-3 pt-2 tab:grid-cols-5 tab:px-0">
             {existing.map((m) => (
               <figure key={m.mediaId} className="m-0 min-w-0">
@@ -279,7 +288,7 @@ export function EditorialMediaStudio({
                     <video src={m.boomerangUrl} poster={m.stillUrl} autoPlay muted loop playsInline className="h-full w-full object-cover" />
                   ) : (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={m.stillUrl} alt={m.caption || 'A photo on their Story'} className="h-full w-full object-cover" />
+                    <img src={m.stillUrl} alt={m.caption || 'A photo you added'} className="h-full w-full object-cover" />
                   )}
                   <StatusBadge m={m} />
                   <span className={trash}>
@@ -301,13 +310,15 @@ export function EditorialMediaStudio({
       ) : null}
 
       {/* Add new */}
+      {closed ? null : (
       <PartSec
         end={roomWords}
       >
         <InfoTip label="Add to their Story">
-          Everything is checked automatically before it appears. The couple can hide anything they&rsquo;d rather not show.
+          Everything is checked automatically, then the hosts choose what goes on their Story.
         </InfoTip>
       </PartSec>
+      )}
       <input ref={photoInput} type="file" accept="image/*" multiple hidden onChange={onPickPhotos} />
       <input ref={clipInput} type="file" accept="video/*" hidden onChange={onPickClip} />
 
@@ -352,6 +363,7 @@ export function EditorialMediaStudio({
       ) : null}
 
       {/* Add photos · Add a clip at equal width, then Submit — the thumb row (the shell's pinned bar from 701) */}
+      {closed ? null : (
       <SupplierThumbRow name="editorial-media" label="From your camera actions">
         <EqualRow className="w-full">
           <ActionButton
@@ -381,6 +393,7 @@ export function EditorialMediaStudio({
           />
         ) : null}
       </SupplierThumbRow>
+      )}
     </div>
   );
 }

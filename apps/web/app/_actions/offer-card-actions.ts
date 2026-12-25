@@ -22,6 +22,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { refuseLimitedHelper } from '@/lib/host-gate';
 import { offerFromRow, VENDOR_OFFER_SELECT, type VendorOfferRow } from '@/lib/offers';
+import { readQuotePlanMoney } from '@/lib/plan-payments';
 import { applyRefusal, applyRefusalWords, offerVersion, type DropLine } from '@/lib/offer-drop';
 import { manilaTodayIsoFor } from '@/lib/quote-valid-until';
 
@@ -68,7 +69,7 @@ export async function applyDroppedOffer(messageId: string): Promise<ApplyDropped
   const early = applyRefusal({ offer, goodUntil: m.offer_good_until, today });
   if (early || !offer) return { ok: false, message: early ?? applyRefusalWords('OFFER_ENDED') };
 
-  const [{ data: quote, error: qErr }, { data: ev }, paid] = await Promise.all([
+  const [{ data: quote, error: qErr }, { data: ev }] = await Promise.all([
     admin
       .from('vendor_proposals')
       .select('proposal_id, public_id, title, status, line_items, total_centavos, payment_schedule, service_card_ids')
@@ -79,11 +80,12 @@ export async function applyDroppedOffer(messageId: string): Promise<ApplyDropped
       .limit(1)
       .maybeSingle(),
     admin.from('events').select('event_date').eq('event_id', m.event_id).maybeSingle(),
-    paidSeqs(admin, m.event_id, m.vendor_profile_id),
   ]);
-  if (qErr || paid === null) return { ok: false, message: applyRefusalWords('') };
+  if (qErr) return { ok: false, message: applyRefusalWords('') };
   if (!quote) return { ok: false, message: applyRefusalWords('NO_LIVE_QUOTE') };
   const q = quote as { line_items: unknown; total_centavos: number; payment_schedule: unknown; service_card_ids: unknown };
+  const paid = await readQuotePlanMoney(admin, m.event_id, m.vendor_profile_id, q.payment_schedule);
+  if (paid === null) return { ok: false, message: applyRefusalWords('') };
   const eventDate = (ev as { event_date?: string | null } | null)?.event_date ?? null;
 
   // 3 · priced by offersForQuote, on its own card(s) only; paid rows frozen.
@@ -93,7 +95,8 @@ export async function applyDroppedOffer(messageId: string): Promise<ApplyDropped
     totalCentavos: Number(q.total_centavos) || 0,
     quoteCardIds: Array.isArray(q.service_card_ids) ? (q.service_card_ids as unknown[]).map(String) : null,
     paymentSchedule: q.payment_schedule,
-    paidSeqs: new Set(paid),
+    paidSeqs: new Set(paid.paidSeqs),
+    paidCentavos: Object.values(paid.heldCentavos).reduce((n, c) => n + c, 0),
     today,
     eventDate: eventDate && /^\d{4}-\d{2}-\d{2}/.test(eventDate) ? eventDate.slice(0, 10) : null,
     now: new Date(),
@@ -113,32 +116,4 @@ export async function applyDroppedOffer(messageId: string): Promise<ApplyDropped
     return { ok: false, message: applyRefusalWords(rpcErr?.message) };
   }
   return { ok: true, proposalId: newId };
-}
-
-/** The plan rows already paid (a confirmed, unrefused payment carrying its seq); null = the read failed. */
-async function paidSeqs(admin: ReturnType<typeof createAdminClient>, eventId: string, shop: string): Promise<number[] | null> {
-  const { data: rows, error } = await admin
-    .from('event_vendors')
-    .select('vendor_id')
-    .eq('event_id', eventId)
-    .eq('marketplace_vendor_id', shop);
-  if (error) {
-    console.warn('[offer-card] paid rows · booking:', error.code || error.message);
-    return null;
-  }
-  const ids = ((rows ?? []) as { vendor_id: string }[]).map((r) => r.vendor_id);
-  if (ids.length === 0) return [];
-  const { data, error: pErr } = await admin
-    .from('event_vendor_payments')
-    .select('schedule_instance_seq')
-    .in('vendor_id', ids)
-    .not('vendor_confirmed_at', 'is', null)
-    .is('payment_refused_at', null);
-  if (pErr) {
-    console.warn('[offer-card] paid rows · payments:', pErr.code || pErr.message);
-    return null;
-  }
-  return ((data ?? []) as { schedule_instance_seq: number | null }[])
-    .map((r) => r.schedule_instance_seq)
-    .filter((v): v is number => typeof v === 'number');
 }

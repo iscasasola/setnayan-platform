@@ -17,6 +17,14 @@ import {
 } from '@/lib/deposit-refusal-history';
 import { ADMIN_FRAME } from '@/app/admin/_components/admin-frame';
 import { FullAdminSettles } from './full-admin-settles';
+import {
+  FIRST_SENT_AGAIN_CLOSE,
+  FIRST_SENT_AGAIN_UNREAD,
+  FIRST_SENT_AGAIN_WAITS,
+  sentAgainLine,
+  type SentAgain,
+} from '@/lib/admin/payment-sent-again';
+import { shortDate } from '@/lib/budget-page-view';
 import { KeptForm } from '@/app/admin/_components/kept-form';
 
 /** How far back "answered by sending it again" reaches. */
@@ -104,14 +112,14 @@ export async function DepositDisputesSection({ canSettle }: { canSettle: boolean
     openIds.length > 0
       ? await admin
           .from('event_vendor_payments')
-          .select('vendor_id, amount_php, is_deposit_record')
+          .select('payment_id, vendor_id, amount_php, is_deposit_record')
           .in('vendor_id', openIds)
           .eq('is_deposit_record', true)
       : { data: [], error: null };
   if (depositLogRes.error) {
     logQueryError('AdminDisputesPage (deposit amounts)', depositLogRes.error);
   }
-  type DepositLogRow = { vendor_id: string; amount_php: number | string | null; is_deposit_record: boolean };
+  type DepositLogRow = { payment_id: string; vendor_id: string; amount_php: number | string | null; is_deposit_record: boolean };
   const depositLog = depositLogRes.error ? null : ((depositLogRes.data ?? []) as DepositLogRow[]);
   const depositAmount = (r: OpenDepositDispute): string => {
     if (depositLog === null) return '(amount could not be read)';
@@ -122,6 +130,18 @@ export async function DepositDisputesSection({ canSettle }: { canSettle: boolean
       ),
     );
   };
+  // 🔁 Sent again as a separate payment since? Then that one becomes the first payment. `null` = unread.
+  let again: Map<string, SentAgain> | null = depositLog === null ? null : new Map();
+  if (depositLog && depositLog.length > 0) {
+    const { data: sent, error: sentErr } = await admin.rpc('refused_payments_sent_again', {
+      p_payment_ids: depositLog.map((p) => p.payment_id),
+    });
+    if (sentErr) logQueryError('AdminDisputesPage (first payments sent again)', sentErr);
+    const bookingOf = new Map(depositLog.map((p) => [p.payment_id, p.vendor_id]));
+    again = sentErr
+      ? null
+      : new Map(((sent ?? []) as SentAgain[]).map((a) => [bookingOf.get(a.refused_payment_id) ?? '', a]));
+  }
   const since = new Date(Date.now() - RESENT_WINDOW_DAYS * 86_400_000).toISOString();
   const [earlierRes, resentRes] = await Promise.all([
     openIds.length > 0
@@ -177,7 +197,9 @@ export async function DepositDisputesSection({ canSettle }: { canSettle: boolean
         </p>
       ) : (
         <ul className="flex flex-col gap-3">
-          {rows.map((r) => (
+          {rows.map((r) => {
+            const sentAgain = again?.get(r.vendor_id) ?? null;
+            return (
             <li key={r.vendor_id} className="py-4 border-t border-ink/10">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <span className="text-sm font-medium text-ink">
@@ -235,6 +257,17 @@ export async function DepositDisputesSection({ canSettle }: { canSettle: boolean
                 </div>
               ) : null}
 
+              {sentAgain ? (
+                <p className="mt-2 text-xs text-ink" data-sent-again={sentAgain.confirmed ? 'confirmed' : 'waiting'}>
+                  {sentAgainLine(sentAgain, peso(Number(sentAgain.amount_php)), sentAgain.paid_at ? shortDate(sentAgain.paid_at) : null)}{' '}
+                  {sentAgain.confirmed ? FIRST_SENT_AGAIN_CLOSE : FIRST_SENT_AGAIN_WAITS}
+                </p>
+              ) : again === null ? (
+                <p className="mt-2 text-xs text-ink/70" data-sent-again="unread">{FIRST_SENT_AGAIN_UNREAD}</p>
+              ) : null}
+
+              {sentAgain && !sentAgain.confirmed ? null : (
+                <>
               {canSettle ? (
                 <KeptForm action={settleDepositDispute} className="mt-3 flex flex-col gap-2">
                   <input type="hidden" name="event_vendor_id" value={r.vendor_id} />
@@ -255,22 +288,27 @@ export async function DepositDisputesSection({ canSettle }: { canSettle: boolean
                       value="payment_stands"
                       className="rounded-lg bg-ink px-3 py-2 text-xs text-white"
                     >
-                      The payment stands
+                      {sentAgain ? 'Count the later payment' : 'The payment stands'}
                     </SubmitButton>
-                    <SubmitButton
-                      name="outcome"
-                      value="not_received"
-                      className="rounded-lg border border-ink/20 px-3 py-2 text-xs text-ink"
-                    >
-                      It did not arrive
-                    </SubmitButton>
+                    {sentAgain ? null : (
+                      <SubmitButton
+                        name="outcome"
+                        value="not_received"
+                        className="rounded-lg border border-ink/20 px-3 py-2 text-xs text-ink"
+                      >
+                        It did not arrive
+                      </SubmitButton>
+                    )}
                   </div>
                 </KeptForm>
               ) : (
                 <FullAdminSettles what="settles this" />
               )}
+                </>
+              )}
             </li>
-          ))}
+            );
+          })}
         </ul>
       )}
 

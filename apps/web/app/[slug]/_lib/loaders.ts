@@ -1752,8 +1752,9 @@ export const loadGuestContext = cache(
               picture: seatPicture
                 ? {
                     ...seatPicture,
-                    // The room's address only behind its own door's rule (`room-links.ts`: seating on + seats shown).
-                    sceneUrl: seatPassActive ? venueSceneUrl(canonicalSlug, guest.qr_token) : null,
+                    // The room's address only behind its own door's rule (`room-links.ts`: seating on + seats shown + a room
+                    // plan posted — without one the 3D switch could only answer "We couldn't open the 3D room").
+                    sceneUrl: seatPassActive && doorway.venueRoomPosted ? venueSceneUrl(canonicalSlug, guest.qr_token) : null,
                     avatarHref: guestAvatarsEnabled() ? `/${canonicalSlug}/avatar` : null,
                   }
                 : null,

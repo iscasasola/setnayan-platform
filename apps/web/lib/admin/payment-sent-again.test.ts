@@ -24,3 +24,13 @@ test('a refused ruling is explained, and the couple is not told to send it a thi
   assert.match(disputesOutcomeLine('paid_again')?.text ?? '', /count it twice\. Nothing was changed\./);
   assert.match(read('app/admin/disputes/actions.ts'), /outcome === 'not_received' && !maybeSentAgain/);
 });
+
+test('the first payment’s own case: one clear way to close it, and only once the supplier has answered', () => {
+  const s = read('app/admin/disputes/_components/deposit-disputes-section.tsx');
+  assert.match(s, /admin\.rpc\('refused_payments_sent_again'/);
+  assert.match(s, /\{sentAgain && !sentAgain\.confirmed \? null : \(\s+<>\s+\{canSettle \? \(/);
+  assert.match(s, /\{sentAgain \? 'Count the later payment' : 'The payment stands'\}/);
+  assert.match(s, /\{sentAgain \? null : \(\s+<SubmitButton\s+name="outcome"\s+value="not_received"/);
+  for (const flag of ['later_counts', 'later_waits', 'use_later']) assert.ok(disputesOutcomeLine(flag)?.text, flag);
+  assert.match(read('app/admin/disputes/actions.ts'), /laterCounts \? 'Setnayan counted the later payment as the first payment'/);
+});

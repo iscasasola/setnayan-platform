@@ -46,7 +46,13 @@ export const CHECKLIST_WINDOW_DAYS = 30;
  * day (compared as calendar days, never through `new Date(eventDate)`, which is
  * midnight UTC and the previous evening in Manila).
  */
-export function checklistShows(input: { eventDate: string | null | undefined; today: string }): boolean {
+export function checklistShows(input: {
+  eventDate: string | null | undefined;
+  today: string;
+  /** This guest's own answer: a guest who said no has nothing to prepare (guest walk, 24 Dec 2026). */
+  rsvpStatus?: string | null;
+}): boolean {
+  if (input.rsvpStatus === 'declined') return false;
   const days = daysUntil(input);
   return days != null && days >= 1 && days <= CHECKLIST_WINDOW_DAYS;
 }

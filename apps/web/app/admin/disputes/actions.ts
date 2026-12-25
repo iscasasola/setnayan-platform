@@ -292,13 +292,17 @@ export async function settleDepositDispute(formData: FormData) {
   });
   if (error) refuseSettlement(error);
 
-  const env = (data ?? {}) as { status?: string; claim?: string | null };
+  const env = (data ?? {}) as { status?: string; claim?: string | null; later_payment_id?: string | null };
   if (env.status !== 'ok') {
+    // 'later_waits' / 'use_later': a separate payment took this one's place (outcome-line.ts says what to do).
     // 'already' / 'no_dispute' are honest answers, not crashes — another admin
     // got there first, or the couple has already sent it again.
     revalidatePath('/admin/disputes');
     redirect(`/admin/disputes?settled=${env.status ?? 'unknown'}`);
   }
+
+  // 🔁 The later payment became the first one; the record in dispute is closed as not received.
+  const laterCounts = Boolean(env.later_payment_id);
 
   // Permanent history. Best-effort: the settlement has already committed, so an
   // audit hiccup must never roll it back (same posture as resolveDispute).
@@ -314,7 +318,10 @@ export async function settleDepositDispute(formData: FormData) {
         supplier_claim: env.claim ?? booking.deposit_decline_reason,
         deposit_php: depositPhp,
       },
-      after_json: { deposit_dispute_outcome: outcome },
+      after_json: {
+        deposit_dispute_outcome: outcome,
+        ...(laterCounts ? { later_payment_id: env.later_payment_id } : {}),
+      },
       reason: note,
       actor_user_id: adminUserId,
     });
@@ -347,7 +354,8 @@ export async function settleDepositDispute(formData: FormData) {
     outcome === 'payment_stands'
       ? 'Setnayan settled the first payment question'
       : 'Setnayan could not confirm your first payment';
-  const body = `${DEPOSIT_OUTCOME_LABEL[outcome]}. Note from the Setnayan team: ${note}`;
+  const ruled = laterCounts ? 'Setnayan counted the later payment as the first payment' : DEPOSIT_OUTCOME_LABEL[outcome];
+  const body = `${ruled}. Note from the Setnayan team: ${note}`;
 
   try {
     const recipients = new Set<string>();
@@ -389,7 +397,7 @@ export async function settleDepositDispute(formData: FormData) {
   revalidatePath('/admin/disputes');
   revalidatePath('/admin/work');
   if (eventId) revalidatePath(`/dashboard/${eventId}/vendors/${eventVendorId}/workspace`);
-  redirect('/admin/disputes?settled=ok');
+  redirect(`/admin/disputes?settled=${laterCounts ? 'later_counts' : 'ok'}`);
 }
 
 /* ───────────────────────────────────────────────────────────────────────────

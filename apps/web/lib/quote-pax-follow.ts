@@ -142,13 +142,15 @@ export function followLines(lines: readonly FollowLine[], billed: number, canFal
 
 /**
  * The repriced quote, or neither `rose` nor `fell` — the pure mirror of `quote_follow_guest_count`.
- * `paidSeqs` = plan rows with a payment against them; `paidCentavos` = everything paid on the booking.
+ * `paidSeqs` = plan rows the money covers, `held` = what each row holds (`quotePlanMoney`); `paidCentavos` = everything
+ * paid on the booking.
  */
 export function followGuestCount(
   q: FollowQuote,
   count: number,
   paidSeqs: readonly number[] = [],
   paidCentavos = 0,
+  held: Readonly<Record<number, number>> = {},
 ): FollowResult {
   const floorInt = (n: number | null | undefined) => (isNum(n) ? Math.max(0, Math.floor(n)) : 0);
   // ⟵ PIECE 2: a booked deal is repriced like a locked quote — rises, never falls.
@@ -172,7 +174,7 @@ export function followGuestCount(
     if (hasPlan) {
       const autoLeft = inst!
         .filter((i) => i.is_auto_balance === true && !paid.has(i.seq))
-        .reduce((s, i) => s + Math.max(0, i.amount_centavos ?? 0), 0);
+        .reduce((s, i) => s + Math.max(0, (i.amount_centavos ?? 0) - (held[i.seq] ?? 0)), 0);
       cap = Math.min(cap, autoLeft);
     }
     while (-delta > cap && billed < Math.max(prior, billed)) {
@@ -217,7 +219,7 @@ export function followGuestCount(
         const i = inst![k]!;
         if (left > 0 && i.is_auto_balance === true && !paid.has(i.seq)) {
           const amt = Math.max(0, i.amount_centavos ?? 0);
-          const take = Math.min(left, amt);
+          const take = Math.min(left, Math.max(0, amt - (held[i.seq] ?? 0)));
           left -= take;
           if (amt - take === 0) continue;
           next.unshift({ ...i, amount_centavos: amt - take, raw_centavos: Math.max(0, (i.raw_centavos ?? 0) - take) });

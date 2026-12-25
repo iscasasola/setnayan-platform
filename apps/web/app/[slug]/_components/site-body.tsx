@@ -3416,6 +3416,7 @@ export async function SiteBody({
               {isLive || isPost ? (
                 <YourShotsGallery
                   shots={guestOwnShots}
+                  wallEventId={event.event_id}
                   qrToken={guest.qr_token || null}
                   cameraOn={Boolean(papicGuest)}
                   everyoneHref={poolGalleryOpen && guest.qr_token ? `/papic/me/${encodeURIComponent(guest.qr_token)}/session?next=pool` : null}
@@ -3429,6 +3430,7 @@ export async function SiteBody({
                    everyone's, no public chapter. No shots yet → the line and the Camera. */
                 <YourShotsGallery
                   shots={guestOwnShots}
+                  wallEventId={event.event_id}
                   qrToken={guest.qr_token || null}
                   cameraOn
                   everyoneHref={null}

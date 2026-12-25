@@ -161,7 +161,7 @@ test('the gallery read carries the wall state to the render', () => {
   const src = read(join(WEB, 'lib', 'guest-live-gallery.ts'));
   assert.equal(
     count(src, 'readGuestWallStates('),
-    1,
+    2, // the tagged photos, and since 2026-12-24 the guest's own shots
     'the tiles being rendered must be asked about the wall…',
   );
   assert.equal(

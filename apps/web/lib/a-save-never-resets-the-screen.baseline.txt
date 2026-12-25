@@ -4,8 +4,6 @@
 #   pnpm tsx lib/stay-ratchet.ts --write
 # Never add a line by hand — a NEW redirecting action is either a door or navigation (stay-ratchet.navigation.ts).
 app/[slug]/actions.ts › linkThisSeatAction
-app/[slug]/actions.ts › setGuestFaceBlock
-app/[slug]/actions.ts › setGuestScanTracking
 app/[slug]/actions.ts › withdrawFaceConsent
 app/_actions/booking-fee-dispute-actions.ts › bookingFeeDispute
 app/_actions/favorite-actions.ts › favoriteAction

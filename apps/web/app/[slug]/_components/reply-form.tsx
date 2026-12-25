@@ -4,6 +4,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ComponentProps,
@@ -13,6 +14,17 @@ import {
 import { unstable_rethrow } from 'next/navigation';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { REPLY_NOT_SENT, makeReplySender, replyAnswerMissing } from '@/lib/reply-send';
+import {
+  REPLY_DRAFT_KEPT,
+  clearReplyDraft,
+  draftFor,
+  readReplyDraft,
+  redirectIsARefusal,
+  replyDraftStore,
+  saveReplyDraft,
+  takeReplyDraft,
+  type DraftBox,
+} from '@/lib/reply-draft';
 import { MOBILE_NEEDED, MOBILE_TOO_SHORT, mobileDigits, mobileIsEnough, mobileNeededForPress } from '@/lib/mobile-number';
 
 /**
@@ -88,12 +100,41 @@ function answerRadios(form: HTMLFormElement): HTMLInputElement[] {
   return Array.from(form.querySelectorAll<HTMLInputElement>('input[type="radio"][name="rsvp_status"]'));
 }
 
+/** The form's own boxes, as the draft reads them. */
+function boxesOf(form: HTMLFormElement): (DraftBox & HTMLInputElement)[] {
+  return Array.from(form.querySelectorAll<DraftBox & HTMLInputElement>('input,select,textarea'));
+}
+
+/** Puts a guest's own unsent words back. True when any box changed. */
+function fillFromDraft(form: HTMLFormElement, owner: string): boolean {
+  const draft = takeReplyDraft(replyDraftStore(), owner, Date.now());
+  if (!draft) return false;
+  let any = false;
+  for (const box of boxesOf(form)) {
+    const kept = draftFor(draft, box);
+    if (!kept) continue;
+    any = true;
+    if ('checked' in kept) box.checked = kept.checked;
+    else {
+      box.value = kept.value;
+      // A +1's name draws its "They're coming" tick — its own listener has to hear the name came back.
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  }
+  // Told to the form ITSELF, not from a radio: the one-question card reads a radio's change as a tap and moves on.
+  if (any) form.dispatchEvent(new Event('change'));
+  return any;
+}
+
 export function ReplyForm({
   action,
+  draftOwner,
   children,
   ...rest
 }: {
   action: (formData: FormData) => void | Promise<void>;
+  /** Whose unsent words this card keeps ("event/guest") — absent on a card that keeps none (lib/reply-draft.ts). */
+  draftOwner?: string;
   children: ReactNode;
   className?: string;
 } & Record<`data-${string}`, string | boolean | undefined>) {
@@ -110,6 +151,30 @@ export function ReplyForm({
     if (formEl.current) setAnswerMissing(replyAnswerMissing(answerRadios(formEl.current)));
   };
   useEffect(readAnswer, []);
+  /* 📝 AN UNSENT REPLY COMES BACK (lib/reply-draft.ts). Before paint and before the one-question card counts its
+     screens, so both read the words as they are. */
+  const [kept, setKept] = useState(false);
+  useLayoutEffect(() => {
+    if (draftOwner && formEl.current && fillFromDraft(formEl.current, draftOwner)) setKept(true);
+  }, [draftOwner]);
+  const keepDraft = () => {
+    if (draftOwner && formEl.current && !pressed.current) {
+      saveReplyDraft(replyDraftStore(), draftOwner, readReplyDraft(boxesOf(formEl.current)), Date.now());
+    }
+  };
+  const onEdit = () => {
+    readAnswer();
+    keepDraft();
+  };
+  // "Not you? Switch" (a plain form to `/sign-out`) hands the phone to someone else: the words go first.
+  useEffect(() => {
+    if (!draftOwner) return;
+    const onLeave = (e: Event) => {
+      if ((e.target as HTMLFormElement).getAttribute('action')?.endsWith('/sign-out')) clearReplyDraft(replyDraftStore());
+    };
+    document.addEventListener('submit', onLeave, true);
+    return () => document.removeEventListener('submit', onLeave, true);
+  }, [draftOwner]);
   const sender = useRef<ReturnType<typeof makeReplySender> | null>(null);
   if (!sender.current) sender.current = makeReplySender({ rethrow: unstable_rethrow });
   const pressed = useRef(false);
@@ -182,6 +247,7 @@ export function ReplyForm({
         .press(async () => action(data))
         .then(
           (outcome) => {
+            if (outcome === 'sent' && draftOwner) clearReplyDraft(replyDraftStore());
             pressed.current = false;
             if (!mounted.current) return;
             if (outcome === 'not_sent') setNotSent(true);
@@ -189,6 +255,10 @@ export function ReplyForm({
           },
           (thrown: unknown) => {
             pressed.current = false;
+            // Landed: nothing is left unsent. A refusal is a redirect too, and keeps the words.
+            if (draftOwner && isRedirectSignal(thrown) && !redirectIsARefusal((thrown as { digest: string }).digest)) {
+              clearReplyDraft(replyDraftStore());
+            }
             if (!mounted.current) return;
             // A redirect: the reply landed and Next has ALREADY applied the
             // navigation. Nothing to throw — only the pending state to end
@@ -203,7 +273,7 @@ export function ReplyForm({
   return (
     <ReplySending.Provider value={sending}>
       <ReplyAnswerMissing.Provider value={answerMissing}>
-      <form ref={formEl} action={action} onSubmit={onSubmit} onChange={readAnswer} {...rest}>
+      <form ref={formEl} action={action} onSubmit={onSubmit} onChange={onEdit} {...rest}>
         {children}
         {notSent ? (
           <p ref={line} role="alert" data-reply-not-sent="" className="scroll-mb-6 text-sm font-medium text-terracotta-700">
@@ -213,6 +283,11 @@ export function ReplyForm({
         {mobileNeeded && !notSent ? (
           <p ref={line} role="alert" data-reply-mobile-needed="" className="scroll-mb-6 text-sm font-medium text-terracotta-700">
             {mobileNeeded === 'short' ? <>{MOBILE_TOO_SHORT}. Your reply has not been saved yet.</> : <>{MOBILE_NEEDED}</>}
+          </p>
+        ) : kept && !notSent ? (
+          /* One slot with the line above, so the card's children (and the ids React counts from them) stay as recorded. */
+          <p role="status" data-reply-draft-kept="" className="text-sm text-ink/70">
+            {REPLY_DRAFT_KEPT}
           </p>
         ) : null}
       </form>

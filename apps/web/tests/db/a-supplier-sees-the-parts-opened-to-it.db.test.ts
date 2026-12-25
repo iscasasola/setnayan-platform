@@ -169,7 +169,6 @@ const STAYS_OPEN: Record<string, string> = {
   event_colour_changes: 'the Mood Board, to look at',
   event_colour_grants: 'the Mood Board, to look at',
   event_colour_grants_coordinator: 'the Mood Board, to look at',
-  moodboard_part_finalizations: 'the Mood Board, to look at',
   event_part_editor_locks: 'who is on the Mood Board now',
   event_access_requests: 'what they asked the hosts',
   event_change_requests: 'what they asked the hosts',

@@ -30,7 +30,10 @@ export async function readSupplierSeats(admin: SupabaseClient, eventId: string):
   );
 }
 
-/** The person's OWN seat, and nothing about anybody else's: which kind of supplier's seat it is, or null. */
-export async function readOwnSupplierSeat(eventId: string, userId: string): Promise<SupplierSeatKind | null> {
+/**
+ * One person's seat, and nothing else about it: which kind of supplier's seat it is, or null. Read only. Ask it for the
+ * reader's own seat, or after the caller is known to be a host of this event.
+ */
+export async function readSupplierSeatKind(eventId: string, userId: string): Promise<SupplierSeatKind | null> {
   return (await readSupplierSeats(createAdminClient(), eventId))?.get(userId)?.kind ?? null;
 }

@@ -1,3 +1,5 @@
+import { PartClosed } from '@/app/dashboard/[eventId]/_components/part-closed';
+import { partIsClosed } from '@/lib/part-closed.server';
 import { startAhead } from '@/lib/start-ahead';
 import { REVEAL_LIBRARY } from '@/app/[slug]/_components/reveal/reveal-templates';
 import { canonicalRevealId } from '@/lib/reveal-config-pure';
@@ -198,6 +200,7 @@ export default async function WebsiteEditorPage({
   searchParams: Promise<{ open?: string; pin?: string; maker?: string; scene?: string; chain?: string; draft_error?: string; add?: string }>;
 }) {
   const { eventId } = await params;
+  if (await partIsClosed(eventId, 'invitations')) return <PartClosed part="invitations" />;
   const {
     open: openRow,
     pin: pinResult,

@@ -1,3 +1,5 @@
+import { PartClosed } from '@/app/dashboard/[eventId]/_components/part-closed';
+import { partIsClosed } from '@/lib/part-closed.server';
 import { publicEventPath } from '@/lib/public-event-url';
 import { eventEntitlementClient, viewerHostsThisEvent } from '@/lib/event-entitlement-client.server';
 import { Badge } from '@/app/_components/badge';
@@ -90,6 +92,7 @@ export default async function WidgetsEditorPage({
   searchParams: Promise<{ saved?: string; error?: string }>;
 }) {
   const { eventId } = await params;
+  if (await partIsClosed(eventId, 'invitations')) return <PartClosed part="invitations" />;
   const search = await searchParams;
   const user = await getCurrentUser();
   if (!user) redirect('/login');

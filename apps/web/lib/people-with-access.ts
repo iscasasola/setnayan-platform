@@ -23,8 +23,10 @@ import {
   DELEGATE_AREA_LABEL,
   FIXED_AREA_LEVEL,
   areaChoices,
+  areaIsSavedOff,
   choiceOfLevel,
   resolveAreaLevel,
+  seatAreaChoices,
   type AreaChoice,
   type DelegateArea,
   type ModeratorPermissions,
@@ -130,19 +132,32 @@ export function areaCells(permissions: ModeratorPermissions | null): AreaCell[] 
 
 /**
  * A supplier's seat: the parts it can hold at all. `moderator_area_level` opens it neither Payments nor Memories, and
- * the Hub — which every helper can look at — is closed to it until the hosts open it, so it is drawn only then. A booked supplier proposes changes, so Edit is not offered: a saved Edit
+ * the Hub and the Mood Board are closed to it until the hosts open them. A booked supplier proposes changes, so Edit is not offered: a saved Edit
  * opens the part to look at (the database's own cap), and reads as View.
  */
 export function supplierCells(permissions: ModeratorPermissions | null, kind: SupplierSeatKind): AreaCell[] {
   return areaCells(permissions).filter((c) =>
     c.area === 'invitations'
-      ? resolveAreaLevel(permissions, 'invitations') !== null
+      ? kind === 'supplier' || resolveAreaLevel(permissions, 'invitations') !== null
       : kind === 'coordination' || (c.area !== 'payments' && c.area !== 'photos'),
   ).map((c) =>
     kind === 'supplier'
-      ? { ...c, choice: c.choice === 'edit' ? 'view' : c.choice, choices: c.choices && c.choices.filter((x) => x !== 'edit') }
+      ? {
+          ...c,
+          choice: resolveAreaLevel(permissions, c.area) === null ? 'off' : 'view',
+          choices: (seatAreaChoices(c.area, 'supplier') ?? []).filter((x) => x !== 'edit'),
+        }
       : c,
   );
+}
+
+/** A helper's seat: Off closes the Hub and the Mood Board too, once a host saves it. A part nobody set stays open to look at. */
+export function helperCells(permissions: ModeratorPermissions | null): AreaCell[] {
+  return areaCells(permissions).map((c) => ({
+    ...c,
+    choice: areaIsSavedOff(permissions, c.area) ? 'off' : c.choice,
+    choices: seatAreaChoices(c.area, 'helper'),
+  }));
 }
 
 function seatName(seat: SeatInput, guest: SeatGuestInput | undefined, userNames: ReadonlyMap<string, string>): string {
@@ -313,7 +328,7 @@ export function buildPeopleWithAccess(input: {
           })
         : null,
       live,
-      areas: areaCells(seat.permissions),
+      areas: helperCells(seat.permissions),
       lastDay,
       ended,
       isViewer: seat.userId === viewerUserId,
@@ -535,7 +550,7 @@ export function ownAccessOf(input: {
         : ACCESS_LEVEL_LABEL.limited_helper;
   return {
     roleWord,
-    areas: supplierSeat ? supplierCells(permissions, supplierSeat) : areaCells(permissions),
+    areas: supplierSeat ? supplierCells(permissions, supplierSeat) : roleSubtype === 'viewer' ? helperCells(permissions) : areaCells(permissions),
     lastDay: delegateAccessLastDay({ isCouple: false, eventDate: w.eventDate, eventEndDate: w.eventEndDate, precision: w.precision }),
   };
 }
@@ -549,9 +564,9 @@ export function ownAccessOf(input: {
  */
 const LEVEL_RANK: Readonly<Record<AreaChoice, number>> = { off: 0, view: 1, edit: 2 };
 
-/** The parts a helper can ask more of: a host could set a higher level than they hold (Event Hub has no setting). */
+/** The parts a helper can ask more of: a host could set a higher level than they hold. The ask's own door has no Hub. */
 export function askableParts(cells: readonly AreaCell[]): AreaCell[] {
-  return cells.filter((c) => c.choices !== null && c.choices.some((x) => LEVEL_RANK[x] > LEVEL_RANK[c.choice]));
+  return cells.filter((c) => areaChoices(c.area) !== null && c.choices !== null && c.choices.some((x) => LEVEL_RANK[x] > LEVEL_RANK[c.choice]));
 }
 
 /** The sheet's one visible line; the rest is its ⓘ. */

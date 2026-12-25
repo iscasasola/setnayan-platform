@@ -130,13 +130,18 @@ export function areaCells(permissions: ModeratorPermissions | null): AreaCell[] 
 
 /**
  * A supplier's seat: the parts it can hold at all. `moderator_area_level` opens it neither Payments nor Memories, and
- * the Hub — which every helper can look at — is closed to it until the hosts open it, so it is drawn only then.
+ * the Hub — which every helper can look at — is closed to it until the hosts open it, so it is drawn only then. A booked supplier proposes changes, so Edit is not offered: a saved Edit
+ * opens the part to look at (the database's own cap), and reads as View.
  */
 export function supplierCells(permissions: ModeratorPermissions | null, kind: SupplierSeatKind): AreaCell[] {
   return areaCells(permissions).filter((c) =>
     c.area === 'invitations'
       ? resolveAreaLevel(permissions, 'invitations') !== null
       : kind === 'coordination' || (c.area !== 'payments' && c.area !== 'photos'),
+  ).map((c) =>
+    kind === 'supplier'
+      ? { ...c, choice: c.choice === 'edit' ? 'view' : c.choice, choices: c.choices && c.choices.filter((x) => x !== 'edit') }
+      : c,
   );
 }
 
@@ -414,6 +419,8 @@ export function accessFoldSummary(rows: readonly PersonRow[] | null): string {
  * row shows its category only and nothing here is a switch.
  */
 export const SUPPLIERS_BY_CATEGORY = 'What each booked supplier sees is set by their category. There is nothing to switch here.';
+/** The same line once one of them holds a seat with parts to pick. */
+export const SUPPLIERS_BY_CATEGORY_AND_PARTS = 'What each booked supplier sees is set by their category. Where you opened parts of the event to one, pick them below.';
 
 /**
  * Why Event Hub is a toggle you cannot move — the truth `areaChoices` already

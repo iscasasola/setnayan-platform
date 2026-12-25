@@ -111,6 +111,12 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'no_vendor' }, { status: 403 });
   }
   const vendorProfileId = profile.vendor_profile_id;
+  // 3a. The shop is one this person runs (owner or manager), and the event is one it is booked for — the database's own
+  // two lists, read with the person's session. Unread is no.
+  const [shops, booked] = await Promise.all([supabase.rpc('current_vendor_profile_ids'), supabase.rpc('current_vendor_booked_event_ids')]);
+  if (!((shops.data ?? []) as string[]).includes(vendorProfileId) || !((booked.data ?? []) as string[]).includes(eventId)) {
+    return NextResponse.json({ error: 'not_allowed' }, { status: 403 });
+  }
   // The booking fee unlocks the event (owner, 2026-09-20 · item 5: the portfolio for that event). Booked is not
   // enough: both steps (sign and import) refuse while this shop's fee for the event is unsettled.
   const feeBlocked = await callerEventFeeBlocksAction(supabase, eventId);
@@ -215,12 +221,9 @@ export async function POST(req: Request) {
   }
   const r2Ref = `r2://${R2_BUCKETS.media}/${key}`;
 
-  // 6. Record the import under the vendor's RLS client. The insert policy
-  // (vendor_papic_portfolio_photos_vendor_insert) is the authoritative gate:
-  // it requires event_id IN current_vendor_booked_event_ids() AND the
-  // caller's own vendor profile — an unbooked event or a non-owner is
-  // rejected here (42501), independent of the credit check above.
-  const { data: inserted, error: insErr } = await supabase
+  // 6. Record the import. The row carries the server's own answers (the address, the size, the price, the screen), so
+  // the server writes it, past the two questions asked of the person's own session above (step 3a).
+  const { data: inserted, error: insErr } = await admin
     .from('vendor_papic_portfolio_photos')
     .insert({
       vendor_profile_id: vendorProfileId,
@@ -237,11 +240,7 @@ export async function POST(req: Request) {
     .maybeSingle();
   if (insErr || !inserted) {
     await dropVideo();
-    const rls = insErr?.code === '42501';
-    return NextResponse.json(
-      { error: rls ? 'not_allowed' : 'record_failed' },
-      { status: rls ? 403 : 500 },
-    );
+    return NextResponse.json({ error: 'record_failed' }, { status: 500 });
   }
   const photoId = (inserted as { photo_id: string }).photo_id;
 

@@ -42,8 +42,9 @@ async function shopOf(userId: string, name: string): Promise<string> {
   return r.rows[0]!.vendor_profile_id;
 }
 
-const refs = (prefix: string, n: number, from = 0) =>
-  Array.from({ length: n }, (_, i) => `r2://setnayan-media/vendors/x/portfolio/${prefix}${from + i}.jpg`);
+// Each photo sits in the shop's own folder: a new one from anywhere else is not saved.
+const refs = (shop: string, prefix: string, n: number, from = 0) =>
+  Array.from({ length: n }, (_, i) => `r2://setnayan-media/vendors/${shop}/portfolio/${prefix}${from + i}.jpg`);
 
 async function stored(shop: string): Promise<string[]> {
   const r = await db.query<{ k: string[] }>(
@@ -108,7 +109,7 @@ test('1 · any number of photos saves free — no wallet row, the wallet untouch
   const shop = await shopOf(owner, 'Port A');
   await landPack(shop);
   const before = await balance(shop);
-  const list = refs('a', 200);
+  const list = refs(shop, 'a', 200);
   const a = await commit(owner, shop, [...list, list[0]!, '']);
   assert.equal(a.status, 'ok');
   assert.equal(a.charged, 0, 'a portfolio save charged credits');
@@ -121,9 +122,9 @@ test('1 · any number of photos saves free — no wallet row, the wallet untouch
 test('2 · a shop past the old 50 adds more free; reorder and removal write exactly the new list', async () => {
   const owner = await newUser('port-b@test.test');
   const shop = await shopOf(owner, 'Port B');
-  const eighty = refs('b', 80);
+  const eighty = refs(shop, 'b', 80);
   assert.equal((await commit(owner, shop, eighty)).status, 'ok');
-  const more = [...eighty, ...refs('c', 5)];
+  const more = [...eighty, ...refs(shop, 'c', 5)];
   const a = await commit(owner, shop, more);
   assert.equal(a.status, 'ok');
   assert.equal(a.charged, 0);
@@ -138,7 +139,7 @@ test('3 · a personal invite’s allowance changes nothing — it is retired', a
   const owner = await newUser('port-c@test.test');
   const shop = await shopOf(owner, 'Port C');
   await db.query(`UPDATE public.vendor_profiles SET portfolio_photo_allowance = 100 WHERE vendor_profile_id = $1`, [shop]);
-  const a = await commit(owner, shop, refs('d', 150));
+  const a = await commit(owner, shop, refs(shop, 'd', 150));
   assert.equal(a.status, 'ok');
   assert.equal(a.charged, 0);
   assert.equal((await stored(shop)).length, 150);
@@ -147,7 +148,7 @@ test('3 · a personal invite’s allowance changes nothing — it is retired', a
 test('4 · photos and clips are counted in the answer', async () => {
   const owner = await newUser('port-d@test.test');
   const shop = await shopOf(owner, 'Port D');
-  const a = await commit(owner, shop, [...refs('e', 3), 'r2://setnayan-media/vendors/x/portfolio/clip.mp4']);
+  const a = await commit(owner, shop, [...refs(shop, 'e', 3), `r2://setnayan-media/vendors/${shop}/portfolio/clip.mp4`]);
   assert.equal(a.status, 'ok');
   assert.equal(a.photos, 3);
   assert.equal(a.clips, 1);
@@ -161,7 +162,7 @@ test('5 · 🚨 owner-only: another shop is refused and writes nothing; anon can
   await shopOf(other, 'Port F');
   await db.exec(`SET ROLE authenticated`);
   try {
-    const a = await commit(other, shop, refs('z', 3));
+    const a = await commit(other, shop, refs(shop, 'z', 3));
     assert.equal(a.status, 'not_owner', 'another shop’s session saved this portfolio');
   } finally {
     await db.exec(`RESET ROLE`).catch(() => {});

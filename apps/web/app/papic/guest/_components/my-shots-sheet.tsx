@@ -33,6 +33,8 @@ export type MyShot = {
   id: string;
   url: string;
   media: 'photo' | 'clip';
+  /** 🎬 The video itself, for one already in the event (`url` is its still). */
+  playUrl?: string | null;
   durationMs?: number | null;
   /** Still on this phone, not yet in the event's Memories. */
   waiting?: boolean;
@@ -368,7 +370,7 @@ export function MyShotsSheet({
                   <img src={s.url} alt="" loading="lazy" className="h-full w-full object-cover" />
                   {s.media === 'clip' ? (
                     <span className="absolute bottom-1.5 right-1.5 rounded bg-ink/60 px-1.5 py-px text-sn-2xs font-semibold text-page">
-                      {clipLength(s.durationMs)}
+                      {s.durationMs ? clipLength(s.durationMs) : 'Video'}
                     </span>
                   ) : null}
                   {s.note && !s.waiting ? (
@@ -391,18 +393,27 @@ export function MyShotsSheet({
           <div className="absolute inset-0 z-10 flex flex-col rounded-t-2xl bg-page dark:bg-raised">
             <div className="flex items-center justify-between gap-2 p-2">
               {/* 💾 Long-press save is gone (owner 27 Nov 2026, R1): the guest's own shot is saved with a button. */}
-              <LightboxSaveButton url={viewing.url} onPaper filename={viewing.media === 'clip' ? 'My Papic clip.mp4' : 'My Papic shot.jpg'} />
+              {/* A video with no copy here yet has only its still: no button that would save a picture named as a video
+                  ("Save to Photos" above takes the video the phone still holds). */}
+              {viewing.media === 'clip' && !viewing.playUrl ? null : (
+                <LightboxSaveButton url={viewing.playUrl ?? viewing.url} onPaper filename={viewing.media === 'clip' ? 'My Papic clip.mp4' : 'My Papic shot.jpg'} />
+              )}
               <button
                 type="button"
                 onClick={() => setViewing(null)}
                 aria-label="Back to my shots"
-                className="flex h-11 w-11 items-center justify-center rounded-full bg-raised text-ink"
+                className="ml-auto flex h-11 w-11 items-center justify-center rounded-full bg-raised text-ink"
               >
                 <X aria-hidden className="h-4 w-4" strokeWidth={2} />
               </button>
             </div>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={viewing.url} alt="" className="min-h-0 flex-1 object-contain px-2 pb-6" />
+            {viewing.playUrl ? (
+              // eslint-disable-next-line jsx-a11y/media-has-caption
+              <video src={viewing.playUrl} poster={viewing.url} controls playsInline className="min-h-0 flex-1 object-contain px-2 pb-6" />
+            ) : (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={viewing.url} alt="" className="min-h-0 flex-1 object-contain px-2 pb-6" />
+            )}
           </div>
         ) : null}
       </div>

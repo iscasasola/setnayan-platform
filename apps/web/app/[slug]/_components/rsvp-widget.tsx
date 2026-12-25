@@ -582,6 +582,12 @@ export function RsvpWidget({
       {alsoLeaving.join(', ')} will be marked as not coming too.
     </p>
   ) : null;
+  const keepsReply = declineArm && !replyLocked ? whoKeepsTheirReply(guest) : null;
+  const plusOnesStay = keepsReply ? (
+    <p data-rsvp-plus-ones-stay="" className="declined-reveal text-sm text-ink/70">
+      {keepsReply}
+    </p>
+  ) : null;
   const declineDetails = !declineArm ? null : detailsAlreadyKnown ? (
         <details data-rsvp-step className={declineReveal || undefined}>
           <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm text-ink/80 hover:text-ink">
@@ -1033,6 +1039,7 @@ export function RsvpWidget({
 
       <div data-rsvp-step className="space-y-5">
       {plusOnesLeave}
+      {plusOnesStay}
       {termsOnSend ? (
         /* THE RSVP PAGE's last step (owner 2026-09-27): the Terms tick, then ONE
            button. Unticked and required — the browser will not send a yes without
@@ -1090,6 +1097,18 @@ function whoLeavesToo(guest: GuestRow): string[] {
     .filter((s) => !s.linked && s.rsvp_status !== 'declined')
     .map((s) => (s.name ?? '').trim())
     .filter(Boolean);
+}
+
+/** 👥 …and the one who has an account of their own: a no here never answers for them (guest walk, 25 Dec 2026). */
+function whoKeepsTheirReply(guest: GuestRow): string | null {
+  const names = (guest.plus_one_seats ?? [])
+    .filter((s) => s.linked && s.rsvp_status !== 'declined')
+    .map((s) => (s.name ?? '').trim())
+    .filter(Boolean);
+  if (names.length === 0) return null;
+  return names.length === 1
+    ? `${names[0]} has an account of their own, so their reply stays as it is.`
+    : `${names.join(', ')} have accounts of their own, so their replies stay as they are.`;
 }
 
 /**
@@ -1155,6 +1174,7 @@ function RsvpFocusForm({
   );
   /* One tap when nobody else is affected; with +1s to lose, they are named and it asks once (`AskBeforeTheyLeave`). */
   const alsoLeaving = whoLeavesToo(guest);
+  const keepsReply = whoKeepsTheirReply(guest);
   const declineForm = (
     <ReplyForm action={action} className="mt-3 text-center" data-rsvp-decline>
       {carried(true)}
@@ -1249,6 +1269,11 @@ function RsvpFocusForm({
       ) : (
         declineForm
       )}
+      {guest.rsvp_status === 'attending' && keepsReply ? (
+        <p data-rsvp-plus-ones-stay="" className="mt-1 text-center text-xs text-ink/70">
+          {keepsReply}
+        </p>
+      ) : null}
     </>
   );
 }

@@ -12,8 +12,10 @@ import { HOST_PREVIEW_PASS_COOKIE_NAME, hostPreviewCookieValue } from '@/lib/pas
  * 🔒 IT GRANTS NOTHING NEW. It only marks THIS browser session (a cookie with no max-age) with the one event + guest
  * the held pass already names, and only when the rule itself just answered `set_aside_host` for this event — i.e.
  * the database confirmed a host and the browser really holds that pass. 🪪 A guest signed in to their own seat who holds
- * another guest's link gets the same press, "Open theirs" (`set_aside_seat`; guest walk, 25 Dec 2026). Without the pass,
- * for a stranger, or for a pass somebody else's account holds, nothing is set. A POST (a form), never a link: a prefetch would run it.
+ * another guest's link gets the same press, "Open theirs" (`set_aside_seat`; guest walk, 25 Dec 2026). For them the rule
+ * answers before it asks whether another account holds that pass, so it is set for such a pass too: the same page the
+ * link opens on a signed-out phone. Without the pass, for a stranger, or for a signed-in person with no seat of their own
+ * whose held pass another account keeps, nothing is set. A POST (a form), never a link: a prefetch would run it.
  *
  * `do=back` removes the mark: the host is themselves again. Nothing is written to the database either way.
  */

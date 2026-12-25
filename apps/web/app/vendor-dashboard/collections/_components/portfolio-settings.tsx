@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { CheckSquare, ChevronRight } from 'lucide-react';
+import { CheckSquare, ChevronRight, ImagePlus } from 'lucide-react';
 import { MenuSettingsButton } from '@/app/_components/menu-settings-button';
 import { useToast } from '@/app/_components/toast/toast-provider';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
@@ -12,6 +12,13 @@ import { COLLECTION_SECTION_NAME as SECTION_NAME, WHO_BADGE, collectionRows, typ
 import { draftLine, pruneDraft, withDraft, type PageSaved } from '@/lib/supplier-page-draft';
 import { usePageDraft } from '../../website/_components/use-page-draft';
 import { SHEET_LABEL } from '@/app/_components/sheet-groups';
+
+/** The gallery editor's one address: "All albums" rises on it and its fold opens (`CollectionsList`). Told again when the
+ *  address already ends in it (a second press after ✕), as the browser says nothing then. */
+function openGalleryEditor() {
+  if (window.location.hash === '#gallery-media') window.dispatchEvent(new HashChangeEvent('hashchange'));
+  else window.location.hash = 'gallery-media';
+}
 
 /** One album Show can play: a collection's key or a group album's "<group>:<key>". */
 export type ShowChoice = { key: string; title: string };
@@ -45,6 +52,7 @@ export function PortfolioSettings({
   onPick,
   onPlay = null,
   onSelectPhotos = null,
+  addPhotos = false,
 }: {
   /** Drawn on the Portfolio band: the cover's ink (`MenuSettingsButton`'s own `cover` look). */
   cover?: boolean;
@@ -60,6 +68,9 @@ export function PortfolioSettings({
   onPlay?: (() => void) | null;
   /** ✋ SELECT PHOTOS (owner 3 Dec 2026, answer 5: the phone's other door into select mode, besides the hold). */
   onSelectPhotos?: (() => void) | null;
+  /** 🖼 ADD PHOTOS (25 Dec 2026): opens the shipped gallery editor (`#gallery-media`). With one photo in, the page's only
+   *  other door is the ＋ that comes up when a search matches nothing (owner 19 Nov, kept as drawn). */
+  addPhotos?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const toast = useToast();
@@ -67,6 +78,21 @@ export function PortfolioSettings({
   const shown = withDraft(saved, draft);
   const rows = collectionRows({ ...input, page: { ...input.page, shown: shown.sections.portfolio } });
   const waiting = draftLine(draft, saved);
+
+  // The menu closes by stepping Back through its own history entry, and that Back lands a moment later. "All albums"
+  // rising before it lands would be closed by it, so rise once it has landed (or shortly).
+  const leaveFor = (next: () => void) => {
+    setOpen(false);
+    let done = false;
+    const go = () => {
+      if (done) return;
+      done = true;
+      window.removeEventListener('popstate', go);
+      window.setTimeout(next, 0);
+    };
+    window.addEventListener('popstate', go);
+    window.setTimeout(go, 400);
+  };
 
   const togglePage = (next: boolean) => {
     if (next === shown.sections.portfolio) return;
@@ -77,24 +103,17 @@ export function PortfolioSettings({
   return (
     <MenuSettingsButton menu="portfolio" open={open} onOpenChange={setOpen} cover={cover}>
       <div className="px-4 pb-6 pt-1" data-portfolio-settings="">
+        {addPhotos ? (
+          <button type="button" onClick={() => leaveFor(openGalleryEditor)} className="flex min-h-[56px] w-full items-center gap-3 py-2 text-left" data-portfolio-add-photos="">
+            <ImagePlus aria-hidden className="h-5 w-5 flex-none text-ink/60" strokeWidth={1.9} />
+            <span className="block text-sn-lg font-medium text-ink">Add photos</span>
+          </button>
+        ) : null}
         {onSelectPhotos ? (
           // ✋ The Memories ⚙'s own row (`data-memories-select-start`): "All albums" rises in select mode.
           <button
             type="button"
-            onClick={() => {
-              setOpen(false);
-              // The menu closes by stepping Back through its own history entry, and that Back lands a moment later.
-              // "All albums" rising before it lands would be closed by it, so rise once it has landed (or shortly).
-              let done = false;
-              const go = () => {
-                if (done) return;
-                done = true;
-                window.removeEventListener('popstate', go);
-                window.setTimeout(onSelectPhotos, 0);
-              };
-              window.addEventListener('popstate', go);
-              window.setTimeout(go, 400);
-            }}
+            onClick={() => leaveFor(onSelectPhotos)}
             className="flex min-h-[56px] w-full items-center gap-3 py-2 text-left"
             data-portfolio-select-start=""
           >

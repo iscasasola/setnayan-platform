@@ -151,6 +151,7 @@ test('3 · the words name who decides, and say every answer — never silent, ne
     ['answer_area_access_request: nobody answers their own ask', /cannot answer your own/],
     ['answer_area_access_request: the coordinator cannot share budget, which they do not hold', /only share a part the host shared/],
     ['answer_area_access_request: already answered', /already answered/],
+    ['answer_area_access_request: their access was removed, so a host answers this ask', /a host answers this one/],
   ] as const) assert.match(areaAnswerRefusal(msg), want);
   assert.match(changeAnswerRefusal('answer_event_change_request: nothing changed — the guest or supplier is gone'), /is gone/);
   assert.match(changeAnswerRefusal('answer_event_change_request: nobody answers their own change'), /your own change/);
@@ -163,7 +164,7 @@ test('4 · the ask is ONE dropdown with checkmarks — no row of chip toggles', 
   assert.match(ask, /<PickMenu[\s\S]*?picked=\{picked\}/, 'the parts are not one checkmark dropdown');
   assert.doesNotMatch(ask, /aria-pressed/, 'a chip toggle is back');
   assert.match(ask, /GRANT_WORDS\[/, 'what they hold is not said in what it lets them do');
-  assert.match(ask, /whoDecides\(/, 'the waiting line does not name who decides');
+  assert.match(ask, /whoDecides\(hostsAlone\)/, 'the waiting line does not name who decides THIS ask');
   assert.match(ask, /answerLines\(/, 'the last answer is not shown');
 });
 

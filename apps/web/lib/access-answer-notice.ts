@@ -37,6 +37,9 @@ export function areaAnswerRefusal(message: string): string {
   if (/already answered/.test(message)) return 'That request was already answered.';
   if (/no such ask/.test(message)) return 'Could not find that request.';
   if (/their own ask/.test(message)) return 'You cannot answer your own request. The host decides it.';
+  if (/access was removed/.test(message)) {
+    return 'The hosts took this supplier’s access away, so a host answers this one. Nothing has changed.';
+  }
   if (/do not hold/.test(message)) return 'You can only share a part the host shared with you. Nothing has changed.';
   if (/only a host or the coordinator/.test(message)) return 'Only the host or the coordinator can answer this. Nothing has changed.';
   if (/at least one part/.test(message)) return 'Choose share or decline for at least one thing.';

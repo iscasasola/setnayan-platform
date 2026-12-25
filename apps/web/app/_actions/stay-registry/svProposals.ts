@@ -3,6 +3,7 @@ import type { SvProposalsStayDoor } from '@/lib/stay-doors/svProposals';
 import { supplierScreen, type StayWords } from '@/lib/save-in-place';
 import { QUOTE_NOTICES } from '@/app/vendor-dashboard/proposals/_components/quote-notices';
 import { respondToProposal, saveTemplate } from '@/app/vendor-dashboard/proposals/actions';
+import { QUOTE_IS_THE_HOSTS, QUOTE_IS_THE_HOSTS_NOTICE } from '@/lib/quote-answer-right';
 import { kind, type Door } from './_door';
 
 /** "Save template" lands on the Quotes surface with `?notice=<code>`; a `warn` code is said in the banner's own words
@@ -25,6 +26,7 @@ const SV_QUOTE_ANSWER_WORDS: StayWords = {
   refuse: (q) => {
     const n = q.get('notice');
     if (n === 'respond_failed') return 'That didn’t go through — refresh and try again.';
+    if (n === QUOTE_IS_THE_HOSTS_NOTICE) return QUOTE_IS_THE_HOSTS;
     // ⏳ Accepted after its Valid until (QUOTE_EXPIRED): said where the press was, never read as accepted.
     if (n === 'quote_expired') return 'This quotation expired before it was accepted. Ask the supplier for a new one.';
     return null;

@@ -17,6 +17,7 @@
  *
  * A refused read returns `{ ok: false }` and the card says "Couldn't load" — never an empty list dressed as "none yet".
  */
+import { mayAnswerQuotes, mayProposePrice } from '@/lib/quote-answer-right';
 import { createClient } from '@/lib/supabase/client';
 import { askKindOf, quoteLinesOf } from '@/lib/chat-deal';
 import { logPayment } from '@/app/dashboard/[eventId]/budget/actions';
@@ -385,22 +386,25 @@ export type NegotiationQuote = {
 };
 
 /** `moneyHidden` = the amounts are the hosts' to see: no quote comes back, and "none yet" would be untrue. */
-export type NegotiationRead = { ok: true; quote: NegotiationQuote | null; moneyHidden: boolean };
+/** `mayAnswer` · `mayPropose` = the hosts' side: accept or decline · send a counter or a plan (`lib/quote-answer-right.ts`). The shop's side reads neither. */
+export type NegotiationRead = { ok: true; quote: NegotiationQuote | null; moneyHidden: boolean; mayAnswer: boolean; mayPropose: boolean };
 
 export async function loadNegotiation(threadId: string): Promise<NegotiationRead | Fail> {
   const supabase = createClient();
   const { data: thread, error: tErr } = await supabase.from('chat_threads').select('event_id, vendor_profile_id').eq('thread_id', threadId).maybeSingle();
   if (tErr || !thread) return refused('negotiate · thread', tErr);
   const t = thread as { event_id: string; vendor_profile_id: string };
-  const [{ data: q, error: qErr }, floorRes, hidden] = await Promise.all([
+  const [{ data: q, error: qErr }, floorRes, mayAnswer, mayPropose, hidden] = await Promise.all([
     liveQuote(supabase, t.event_id, t.vendor_profile_id),
     supabase.rpc('paid_quote_floor_centavos', { p_event_id: t.event_id, p_vendor_profile_id: t.vendor_profile_id }),
+    mayAnswerQuotes(supabase, t.event_id),
+    mayProposePrice(supabase, t.event_id, t.vendor_profile_id),
     readMoneyHidden(supabase, t.event_id, t.vendor_profile_id),
   ]);
   // A refused floor read must not pass as "no floor" — the card would offer a counter the server refuses.
   if (qErr || floorRes.error || hidden.error) return refused('negotiate · quote', qErr ?? floorRes.error ?? hidden.error);
-  if (hidden.data === true) return { ok: true, quote: null, moneyHidden: true };
-  if (!q) return { ok: true, quote: null, moneyHidden: false };
+  if (hidden.data === true) return { ok: true, quote: null, moneyHidden: true, mayAnswer, mayPropose };
+  if (!q) return { ok: true, quote: null, moneyHidden: false, mayAnswer, mayPropose };
   const row = q as Record<string, unknown>;
   const paid = await readQuotePlanMoney(supabase, t.event_id, t.vendor_profile_id, row.payment_schedule);
   if (!paid) return { ok: false };
@@ -408,6 +412,8 @@ export async function loadNegotiation(threadId: string): Promise<NegotiationRead
   return {
     ok: true,
     moneyHidden: false,
+    mayAnswer,
+    mayPropose,
     quote: {
       proposalId: String(row.proposal_id),
       title: String(row.title ?? 'Quote'),

@@ -1,5 +1,6 @@
 'use server';
 
+import { mayAnswerQuotes, QUOTE_IS_THE_HOSTS_NOTICE } from '@/lib/quote-answer-right';
 import { manilaTodayIsoFor, validUntilRefusal } from '@/lib/quote-valid-until';
 
 import { revalidatePath } from 'next/cache';
@@ -313,6 +314,11 @@ export async function respondToProposal(formData: FormData) {
     .eq('proposal_id', proposalId)
     .maybeSingle();
   const proposalEventId = typeof proposal?.event_id === 'string' ? proposal.event_id : null;
+  const returnTo = safeThreadReturn(formData.get('return_to'));
+  // Only the hosts answer a quote. The database refuses everybody else too.
+  if (proposalEventId && !(await mayAnswerQuotes(supabase, proposalEventId))) {
+    redirect(`${returnTo ?? `/proposals/${publicId}`}?notice=${QUOTE_IS_THE_HOSTS_NOTICE}`);
+  }
   if (response === 'accepted') {
     const items = (proposal?.line_items ?? []) as ProposalLineItem[];
     const firstDetail = items[0]?.detail;
@@ -349,11 +355,14 @@ export async function respondToProposal(formData: FormData) {
   if (proposalEventId) revalidatePath(`/dashboard/${proposalEventId}`, 'layout');
   // ⏳ The database refuses accepting a quotation past its Valid until (`QUOTE_EXPIRED`, migration 20271332497337):
   // say THAT, not "try again" — trying again can never work; the supplier sends a new one.
-  const failNotice = error ? (/QUOTE_EXPIRED/.test(error.message ?? '') ? 'quote_expired' : 'respond_failed') : null;
+  const failNotice = error
+    ? /quote_is_the_hosts_to_answer/.test(error.message ?? '')
+      ? QUOTE_IS_THE_HOSTS_NOTICE
+      : /QUOTE_EXPIRED/.test(error.message ?? '') ? 'quote_expired' : 'respond_failed'
+    : null;
   // 4 Nov 2026 · "Accept the update" on the chat's quote card answers IN the conversation
   // (a save never resets the screen). Only this app's own thread paths are honoured —
   // never an outside URL.
-  const returnTo = safeThreadReturn(formData.get('return_to'));
   if (returnTo) {
     revalidatePath(returnTo);
     redirect(`${returnTo}${failNotice ? `?notice=${failNotice}` : ''}`);

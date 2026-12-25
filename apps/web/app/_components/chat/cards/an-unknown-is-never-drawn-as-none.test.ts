@@ -124,6 +124,6 @@ test('3 · amounts withheld from the reader are said as withheld — never "no q
   // …and the reads behind them ask the one permission beside the floor.
   const calls = stripComments(readFileSync(join(WEB, 'app/_components/chat/cards/card-calls.ts'), 'utf8'));
   assert.equal((calls.match(/readMoneyHidden\(supabase, t\.event_id, t\.vendor_profile_id\)/g) ?? []).length, (calls.match(/rpc\('paid_quote_floor_centavos'/g) ?? []).length);
-  assert.match(calls, /if \(hidden\.data === true\) return \{ ok: true, quote: null, moneyHidden: true \}/);
+  assert.match(calls, /if \(hidden\.data === true\) return \{ ok: true, quote: null, moneyHidden: true, mayAnswer, mayPropose \}/);
   assert.match(calls, /if \(hidden\.error \|\| hidden\.data !== false\) return refused\(/);
 });

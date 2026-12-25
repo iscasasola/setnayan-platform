@@ -158,7 +158,7 @@ function GuestMemoriesLab({ share }: { share: boolean }) {
       wall: 'off' as const,
     })),
   } as unknown as GuestLiveGallery;
-  const own: GuestOwnShots = { total: 3, shots: [16, 18, 20].map((h, i) => ({ id: `own-${i}`, url: pic(i + 5), capturedAt: at(h) })) };
+  const own: GuestOwnShots = { total: 3, shots: [16, 18, 20].map((h, i) => ({ id: `own-${i}`, url: pic(i + 5), capturedAt: at(h), sourceTable: 'papic_guest_captures' as const, wall: 'off' as const })) };
   return (
     <div className="sn-ambient min-h-dvh" data-lab-guest-memories={share ? 'all' : 'tagged'}>
       <div className="flex h-[61px] items-center justify-between border-b border-ink/10 bg-paper px-4" data-lab-topbar="">

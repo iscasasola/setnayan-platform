@@ -665,7 +665,7 @@ export default async function HomeLab({
           <p className="sn-eye text-ink/70">Memories · before the day</p>
           {early ? (
             <YourShotsGallery
-              shots={{ shots: Array.from({ length: n }, (_, i) => ({ id: `lab-${i}`, url: '/portraits/' + LAB_PHOTOS[i % LAB_PHOTOS.length]!, capturedAt: null })), total: n }}
+              shots={{ shots: Array.from({ length: n }, (_, i) => ({ id: `lab-${i}`, url: '/portraits/' + LAB_PHOTOS[i % LAB_PHOTOS.length]!, capturedAt: null, sourceTable: 'papic_guest_captures' as const, wall: 'off' as const })), total: n }}
               qrToken={null}
               cameraOn
               everyoneHref={null}

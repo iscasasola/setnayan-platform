@@ -157,7 +157,7 @@ test('Your shots: three states, three sets of words — and everyone’s only be
   );
   const some = html(
     h(YourShotsGallery, {
-      shots: { shots: [{ id: 'c1', url: 'https://x/1.avif', capturedAt: null }], total: 14 },
+      shots: { shots: [{ id: 'c1', url: 'https://x/1.avif', capturedAt: null, sourceTable: 'papic_guest_captures' as const, wall: 'off' as const }], total: 14 },
       qrToken: 'tok',
       cameraOn: true,
       everyoneHref: null,

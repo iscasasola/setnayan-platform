@@ -229,6 +229,8 @@ export function RsvpWidget({
 }) {
   const action = doorAction ?? submitRsvp.bind(null, eventId, guest.guest_id);
   const onDoor = Boolean(doorAction);
+  // 📝 Whose unsent words the card keeps through a reload — nobody's in the Maker's canvas.
+  const draftOwner = previewEveryQuestion ? undefined : `${eventId}/${guest.guest_id}`;
   /* ✉ By chapter: each chapter's answer, and whether this guest is coming to only SOME — then the card reopens on
      "I can't make it" with those still ticked, so an unrelated Save (a phone number) can never turn a partial answer
      into a yes to everything. */
@@ -246,6 +248,7 @@ export function RsvpWidget({
     return (
       <RsvpFocusForm
         action={action}
+        draftOwner={draftOwner}
         guest={guest}
         missing={gate.missing}
         coupleMarked={gate.coupleMarked}
@@ -599,7 +602,7 @@ export function RsvpWidget({
       );
 
   return (
-    <ReplyForm action={action} className="rsvp-form space-y-6">
+    <ReplyForm action={action} draftOwner={draftOwner} className="rsvp-form space-y-6">
       {/* FIRST in the form: the one-question progress sits above everything
           the guest reads (rsvp-one-at-a-time.tsx, "THE SCREEN'S ORDER"). */}
       {previewEveryQuestion ? <RsvpOneAtATimeLive initial={oneAtATime} hint={answerWords?.hint} /> : oneAtATime ? <RsvpOneAtATime hint={answerWords?.hint} /> : null}
@@ -1097,6 +1100,7 @@ function RsvpTermsTick() {
  */
 function RsvpFocusForm({
   action,
+  draftOwner,
   guest,
   missing,
   coupleMarked,
@@ -1108,6 +1112,8 @@ function RsvpFocusForm({
   /** "the couple" / "the family" — the event type's own words. */
   theOrganizer: string;
   action: (formData: FormData) => Promise<void>;
+  /** Whose unsent words the card keeps (lib/reply-draft.ts). */
+  draftOwner?: string;
   guest: GuestRow;
   missing: RsvpAnswer[];
   coupleMarked: boolean;
@@ -1140,7 +1146,7 @@ function RsvpFocusForm({
   );
   return (
     <>
-      <ReplyForm action={action} className="rsvp-form space-y-6" data-rsvp-focus>
+      <ReplyForm action={action} draftOwner={draftOwner} className="rsvp-form space-y-6" data-rsvp-focus>
         {oneAtATime ? <RsvpOneAtATime /> : null}
         {flash ? (
           <p

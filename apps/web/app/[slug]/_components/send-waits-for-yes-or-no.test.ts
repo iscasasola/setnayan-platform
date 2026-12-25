@@ -22,7 +22,7 @@ test('the rule: radios drawn and none picked → wait; one picked, or no radios 
 test('the form reads its own radios on load and on every change, and Send obeys', () => {
   const form = readFileSync(join(__dirname, 'reply-form.tsx'), 'utf8');
   assert.match(form, /querySelectorAll<HTMLInputElement>\('input\[type="radio"\]\[name="rsvp_status"\]'\)/, 'the form no longer reads the answer radios');
-  assert.match(form, /<form ref=\{formEl\} action=\{action\} onSubmit=\{onSubmit\} onChange=\{readAnswer\}/, 'a pick no longer re-reads the answer');
+  assert.match(form, /<form ref=\{formEl\} action=\{action\} onSubmit=\{onSubmit\} onChange=\{onEdit\}/, 'a pick no longer re-reads the answer');
   assert.match(form, /useEffect\(readAnswer, \[\]\)/, 'the form does not read the answer once it is on the page');
   assert.match(form, /disabled=\{Boolean\(props\.disabled\) \|\| answerMissing\}/, 'Send no longer waits for an answer');
 });

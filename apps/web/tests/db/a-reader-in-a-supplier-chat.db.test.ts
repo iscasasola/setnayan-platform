@@ -1,5 +1,5 @@
 /**
- * WHO WRITES IN A SUPPLIER'S CHAT (migration 20271403585256, 25 Dec 2026).
+ * WHO WRITES IN A SUPPLIER'S CHAT (migration 20271403700117, 25 Dec 2026).
  *
  * The hosts and their coordinator write (9 and 20 Nov 2026); only the hosts' one off switch closes that (21 Nov). A helper
  * reads, and writes when the hosts set Suppliers to Edit. The shop writes in its own chat. Every door is tried as the

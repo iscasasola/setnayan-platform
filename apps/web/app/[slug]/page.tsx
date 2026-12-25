@@ -60,6 +60,7 @@ import { resolveRenamedPath } from '@/lib/slug-forwarding';
 import { renderVendorBySlug, vendorMetadataBySlug } from '@/app/v/[slug]/page';
 import { readGuestPassStanding } from '@/lib/guest-session';
 import { HeldPassLine } from './_components/held-pass-line';
+import { WhosePage } from './_components/whose-page';
 import { heldPassFirstNameFor } from './_lib/held-pass-name';
 import { placesForViewer, venueForViewer, venueIsOpen, withheldPlaces, withheldVenue, type VenueViewer } from '@/lib/venue-disclosure';
 import { eventSongRequestDoor } from '@/lib/guest-song-request';
@@ -1808,8 +1809,12 @@ async function invitationBody({
       ? session
       : null;
   const heldPassGuestId = heldPassAside?.pass.guest_id ?? hostOpenedPass?.guest_id ?? null;
-  const heldPassFirstName = heldPassGuestId ? await heldPassFirstNameFor(admin, event.event_id, heldPassGuestId) : null;
-  const heldPassNode = heldPassAside ? (
+  /* 🪪 A GUEST holding another guest's link (not a host, who previews guests from Me): said at the top of every page of
+     the hub, and never whose link it is until they open it (`whose-page.tsx`). */
+  const asksWhosePage = heldPassAside?.standing === 'set_aside_seat';
+  const openedTheirs = Boolean(hostOpenedPass) && !ownerCapability;
+  const heldPassFirstName = heldPassGuestId && !asksWhosePage ? await heldPassFirstNameFor(admin, event.event_id, heldPassGuestId) : null;
+  const heldPassNode = asksWhosePage || openedTheirs ? null : heldPassAside ? (
     <HeldPassLine
       slug={event.slug ?? slug}
       firstName={heldPassFirstName}
@@ -2335,7 +2340,8 @@ async function invitationBody({
      it, never asked early). Each now leaves here, under the SAME condition it was asked on, and is
      awaited at the line that always awaited it: the same value, the same thrown error, the same fallback, no read
      added. Nothing here writes; nothing is cached across guests. `lib/start-ahead.ts`; 🛡 lib/guest-hub-speed.test.ts */
-  const profileDetailsAhead = viewerAccount?.id
+  // 🪪 …and never the signed-in guest's own answers on another guest's page they opened (`openedTheirs`).
+  const profileDetailsAhead = viewerAccount?.id && !openedTheirs
     ? startAhead(
         Promise.resolve(
           admin
@@ -2661,7 +2667,8 @@ async function invitationBody({
      (owner 2026-10-25, verbatim: "but we are supposed to have that with the save to wallet, correct?" — superseding the
      2026-10-24 "first, under the greeting"), whenever a real ticket is drawn; otherwise in the ticket's place. */
   const keepOnTicket = passCard === 'pass' && widgetShouldRender(widgetByType(widgets, 'qr_card'));
-  const keepNode = (
+  /* 🪪 …and never on another guest's page this guest opened (`openedTheirs`): it is not theirs to keep. */
+  const keepNode = openedTheirs ? null : (
     <MeKeepInvitation
       state={account}
       eventId={event.event_id}
@@ -2905,6 +2912,15 @@ async function invitationBody({
   return wearDraft(
     <>
       {hubSaved}
+      {asksWhosePage || openedTheirs ? (
+        <WhosePage
+          underBar
+          slug={event.slug ?? slug}
+          mode={asksWhosePage ? 'asks' : 'opened'}
+          ownFirstName={asksWhosePage ? guest.first_name : null}
+          theirFirstName={asksWhosePage ? null : heldPassFirstName}
+        />
+      ) : null}
       <SiteBody
         {...siteProps}
         invitationChapters={guestChapters}
@@ -3022,8 +3038,9 @@ async function invitationBody({
           Server Action, never from the render (which cannot) and never behind a
           link (a prefetch would run it). The page above already rendered their
           own tree without it; this only lets the sub-pages (seat, camera,
-          find-my-table) that still read the cookie recognise them too. */}
-      {guestViewer.kind === 'seat' && !isEditorCanvas ? (
+          find-my-table) that still read the cookie recognise them too.
+          🪪 Not while the page is asking whose it is: writing theirs would drop the other guest's pass unasked. */}
+      {guestViewer.kind === 'seat' && !isEditorCanvas && !asksWhosePage ? (
         <AdoptSeatSession eventId={event.event_id} />
       ) : null}
       {/* 🔕 QUIET SCHEDULE REFRESH (owner-approved 5 Nov, item 1) — on the Hub's other tabs the guest's saved Me copy is

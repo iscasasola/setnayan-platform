@@ -864,7 +864,7 @@ export function ChatMessageStream({
   };
   // 🪪 A deal or a meeting request says who sent it, the way the chat lines beside it do ("Lab Photo Co. · Lito").
   const cardSender = (m: (typeof messages)[number]) => (
-    <p className="px-1 text-[12px] text-[color:var(--m-slate-2)]" data-card-sender="">
+    <p className="px-1 text-sn-sm text-[color:var(--m-slate-2)]" data-card-sender="">
       {ownsBubble(m, viewerRole, currentUserId) ? 'You' : m.sender_user_id ? personName(m.sender_user_id) : counterpartyLabel} · {formatChatTimestamp(m.created_at)}
     </p>
   );

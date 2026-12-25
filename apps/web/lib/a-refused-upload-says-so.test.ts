@@ -404,7 +404,10 @@ test('(10) the wiring: the flag is set on mount; ONE place handles every ending;
   const ended = up.slice(up.indexOf('const ended = (out: UploadOutcome) => {'), up.indexOf('let run: ReturnType<UploadSend>;'));
   assert.ok(ended.length > 400, 'anti-vacuity: `ended` was not found');
   // Whatever the ending, the tile in flight leaves `inFlight` FIRST — that is what lets go of Done (`onItsWay`).
-  assert.match(ended, /^const ended = \(out: UploadOutcome\) => \{\s*if \(!isMountedRef\.current\) return;\s*setInFlight\(\(prev\) => prev\.filter\(\(i\) => i\.id !== id\)\);\s*const ending = lib \? lib\.uploadEnding\(out, keepsFailed\) : keepsFailed \? 'tile' : 'line';/);
+  assert.match(ended, /^const ended = \(out: UploadOutcome\) => \{\s*if \(!isMountedRef\.current\) return;\s*const landed = \(\) => setInFlight\(\(prev\) => prev\.filter\(\(i\) => i\.id !== id\)\);\s*const ending = lib \? lib\.uploadEnding\(out, keepsFailed\) : keepsFailed \? 'tile' : 'line';/);
+  // …and one ending keeps it a moment longer: a photo being paired with its clean copy, until it has joined the value.
+  assert.match(ended, /if \(!\(out\.ok && ending === 'landed' && originalRef\)\) landed\(\);\s*if \(out\.ok && ending === 'landed'\)/);
+  assert.match(ended, /landed\(\);\s*keep\(\);[\s\S]*?if \(isMountedRef\.current\) landed\(\);\s*refuseUnmarked\(err\);/, 'a pairing that ended must let go of Done');
   assert.match(up, /const onItsWay = preparing \|\| inFlight\.length > 0;/, 'a failed tile holds Done shut');
   // Only a landing joins the value. (Re-aimed 2026-10-12, Maker walk F2: the landing no longer CALLS the parent from
   // inside its `setItems` updater — React runs that during render — it records what to say (`toSay`) and the

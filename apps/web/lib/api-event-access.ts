@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { fetchEventViewer, viewerAreaLevel } from '@/lib/event-viewer.server';
 import { eventTimezoneFromCoords } from '@/lib/event-timezone.server';
-import { venueForViewer, type VenueFields } from '@/lib/venue-disclosure';
+import { venueIsOpen } from '@/lib/venue-disclosure';
 import type { RsvpStatus } from '@/lib/guests';
 
 /**
@@ -15,24 +15,25 @@ export async function mayReadGuestList(admin: SupabaseClient, eventId: string, u
   return viewerAreaLevel(await fetchEventViewer(admin, eventId, userId), 'guest_list') !== null;
 }
 
-/** The event as this member may see it: the address opens for a guest by the invitation's own rule (`venueIsOpen`). */
-export async function eventForMember<T extends VenueFields & { event_date?: string | null }>(
+/** The event's street address as this member may read it: a guest's opens by the invitation's own rule (`venueIsOpen`). */
+export async function addressForMember(
   admin: SupabaseClient,
-  event: T,
-  member: { member_type: string; guest_id?: string | null } | null,
-): Promise<T> {
-  const isHost = member?.member_type === 'couple' || member?.member_type === 'coordinator';
-  let rsvpStatus: RsvpStatus | null = null;
-  if (!isHost && member?.guest_id) {
-    // An unread reply stays null: the address waits.
-    const { data, error } = await admin.from('guests').select('rsvp_status').eq('guest_id', member.guest_id).is('deleted_at', null).maybeSingle();
-    if (error) console.error('[supabase-error] lib/api-event-access.ts · from:guests.select', error);
-    rsvpStatus = (data?.rsvp_status as RsvpStatus | undefined) ?? null;
-  }
-  return venueForViewer(event, {
-    isHost,
-    rsvpStatus,
-    eventDate: event.event_date ?? null,
-    timeZone: eventTimezoneFromCoords(event.venue_latitude ?? null, event.venue_longitude ?? null),
+  event: { event_id: string; event_date: string | null; venue_address: string | null },
+  member: { member_type: string; guest_id: string | null } | null,
+): Promise<string | null> {
+  if (member?.member_type === 'couple' || member?.member_type === 'coordinator') return event.venue_address;
+  // The venue's day is told by its pin; an unread reply or pin leaves the address waiting on Manila's day.
+  const [reply, pin] = await Promise.all([
+    member?.guest_id
+      ? admin.from('guests').select('rsvp_status').eq('guest_id', member.guest_id).is('deleted_at', null).maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+    admin.from('events').select('venue_latitude, venue_longitude').eq('event_id', event.event_id).maybeSingle(),
+  ]);
+  for (const r of [reply, pin]) if (r.error) console.error('[supabase-error] lib/api-event-access.ts · addressForMember', r.error);
+  const open = venueIsOpen({
+    rsvpStatus: (reply.data?.rsvp_status as RsvpStatus | undefined) ?? null,
+    eventDate: event.event_date,
+    timeZone: eventTimezoneFromCoords(pin.data?.venue_latitude ?? null, pin.data?.venue_longitude ?? null),
   });
+  return open ? event.venue_address : null;
 }

@@ -16,7 +16,7 @@ const resolve = Module._resolveFilename;
 Module._resolveFilename = function (request: string, ...rest: unknown[]) {
   return request === 'server-only' ? STUB : resolve.call(this, request, ...rest);
 };
-const { eventForMember, mayReadGuestList } = load('./api-event-access') as typeof import('./api-event-access');
+const { addressForMember, mayReadGuestList } = load('./api-event-access') as typeof import('./api-event-access');
 
 type Rows = Record<string, Record<string, unknown> | null>;
 /** Every read answers the one row its table holds. */
@@ -42,21 +42,17 @@ test('the guest list opens for the hosts and for a seat with Guests open, and fo
 });
 
 test('the address opens for the event’s team, for a guest who replied, and for everyone on the day', async () => {
-  const at = (event_date: string, member: { member_type: string; guest_id?: string } | null, rsvp: string | null = null) =>
-    eventForMember(
-      db({ guests: rsvp ? { rsvp_status: rsvp } : null }),
-      { event_date, venue_name: 'The Hall', venue_address: '1 Street', venue_latitude: 14.6, venue_longitude: 121 },
-      member,
+  const at = (event_date: string, member_type: string, rsvp: string | null = null) =>
+    addressForMember(
+      db({ guests: rsvp ? { rsvp_status: rsvp } : null, events: { venue_latitude: 14.6, venue_longitude: 121 } }),
+      { event_id: 'e', event_date, venue_address: '1 Street' },
+      { member_type, guest_id: rsvp ? 'g' : null },
     );
-  const guest = { member_type: 'guest', guest_id: 'g' };
-  assert.equal((await at('2099-01-01', { member_type: 'coordinator' })).venue_address, '1 Street');
-  assert.equal((await at('2099-01-01', guest, 'attending')).venue_address, '1 Street');
-  assert.equal((await at('2020-01-01', guest, 'pending')).venue_address, '1 Street');
-  const waiting = await at('2099-01-01', guest, 'pending');
-  assert.equal(waiting.venue_address, null);
-  assert.equal(waiting.venue_latitude, null);
-  assert.equal(waiting.venue_name, 'The Hall');
-  assert.equal((await at('2099-01-01', { member_type: 'guest' })).venue_address, null, 'no guest row, no reply');
+  assert.equal(await at('2099-01-01', 'coordinator'), '1 Street');
+  assert.equal(await at('2099-01-01', 'guest', 'attending'), '1 Street');
+  assert.equal(await at('2020-01-01', 'guest', 'pending'), '1 Street');
+  assert.equal(await at('2099-01-01', 'guest', 'pending'), null);
+  assert.equal(await at('2099-01-01', 'guest'), null, 'no guest row, no reply');
 });
 
 test('both addresses ask, and a refusal reads like an event that does not exist', () => {
@@ -66,5 +62,5 @@ test('both addresses ask, and a refusal reads like an event that does not exist'
   assert.equal(answers.length, 2);
   assert.equal(new Set(answers).size, 1, 'the two 404s differ');
   assert.ok(guests.indexOf('await mayReadGuestList(admin, eventUuid, auth.userId)') < guests.indexOf(".from('guests')"));
-  assert.match(readFileSync(join(api, 'route.ts'), 'utf8'), /await eventForMember\(\s*admin,\s*data,/);
+  assert.match(readFileSync(join(api, 'route.ts'), 'utf8'), /venue_address = await addressForMember\(\s*admin,\s*data,/);
 });

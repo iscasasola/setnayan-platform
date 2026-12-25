@@ -69,9 +69,10 @@ test('a refused change still tells a supplier where to propose it, now that its 
   assert.equal(await limitedHelperRefusalWith(client, EVENT, 'seat_plan'), supplierProposesRefusal('seat_plan'));
 });
 
-test('Today never calls a guest list the hosts kept closed an empty one', () => {
+test('Today never calls a part the hosts kept closed an empty one', () => {
   const src = readFileSync(join(process.cwd(), 'lib/event-today-read.server.ts'), 'utf8');
-  assert.match(src, /guestList: eventNeeds\.guestList && !raw\.guestListClosed/);
+  assert.match(src, /guestList: eventNeeds\.guestList && !raw\.closed\.guests/);
+  assert.match(src, /homeSchedule = raw\.closed\.schedule \? null : raw\.schedule/, 'a closed schedule invites them to start one');
   assert.equal(src.match(/needs: shownNeeds,/g)?.length, 2, 'the next step and the numbers both leave it out');
 });
 

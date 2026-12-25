@@ -361,10 +361,10 @@ export function PaperUploadPlace({
             label={renewLabel ?? (branch ? 'Upload documents' : 'Upload your papers')}
             help={
               renewLabel
-                ? `The other papers are still good. PDF / JPG / PNG up to ${PAPER_MAX_MB} MB each.`
+                ? `The other papers are still good. PDF / JPG / PNG up to ${formatCount(PAPER_MAX_MB)} MB each.`
                 : branch
-                  ? `Pick 1 or both at once — any order. PDF / JPG / PNG up to ${PAPER_MAX_MB} MB each.`
-                  : `You can pick all four photos at once. A clear phone photo is fine. PDF / JPG / PNG up to ${PAPER_MAX_MB} MB each. We read up to ${PAPER_PAGES_PER_DAY} pages a day.`
+                  ? `Pick 1 or both at once — any order. PDF / JPG / PNG up to ${formatCount(PAPER_MAX_MB)} MB each.`
+                  : `You can pick all four photos at once. A clear phone photo is fine. PDF / JPG / PNG up to ${formatCount(PAPER_MAX_MB)} MB each. We read up to ${PAPER_PAGES_PER_DAY} pages a day.`
             }
             disabled={pending || sending}
             onBusy={setArriving}

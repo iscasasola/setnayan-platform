@@ -660,6 +660,79 @@ test('the price of a credited bill changes: only the cash part moves, and freed 
   assert.deepEqual([c.status, c.cash, c.carried_in, await waiting(v)], ['paid', 0, 100_000, 150_000]);
 });
 
+/* Each case below is run twice: on an open bill the credit came off, and on a new fee that used the same credit. The
+   two must end the same, so the open bill never follows a rule of its own. */
+type Credited = { v: string; first: string; bill: string; evId: string };
+const CREDITED: Record<string, (billPhp: number) => Promise<Credited>> = {
+  'an open bill': async (billPhp) => {
+    const v = await shop();
+    const a = await waitingForAdmin(v);
+    const nb = await book(v, billPhp);
+    const open = await yes(nb.evId);
+    await confirmFull(a.id);
+    return { v, first: a.id, bill: open.charge_id, evId: nb.evId };
+  },
+  'a new fee': async (billPhp) => {
+    const v = await shop();
+    const a = await waitingForAdmin(v);
+    await confirmFull(a.id);
+    const nb = await book(v, billPhp);
+    return { v, first: a.id, bill: (await yes(nb.evId)).charge_id, evId: nb.evId };
+  },
+};
+const refund = async (id: string) =>
+  (await one<{ r: { amount_centavos: number; carry_already_used_centavos: number } }>(`SELECT public.booking_fee_reverse_charge($1,'refund') AS r`, [id])).r;
+
+test('the bill a credit came off is then closed: the credit waits again, once, and is spent once', async () => {
+  const closes: Record<string, (c: Credited) => Promise<unknown>> = {
+    'its booking is un-booked': (c) => setStatus(c.evId, 'considering'),
+    'its booking is deleted': (c) => removeBooking(c.evId),
+    'the shop wins its first dispute': (c) =>
+      db.query(`SELECT public.booking_fee_open_dispute($1, (SELECT user_id FROM public.vendor_profiles WHERE vendor_profile_id = $2), 'not ours')`, [c.bill, c.v]),
+    'an admin accepts a dispute': (c) => db.query(`SELECT public.booking_fee_waive_for_dispute($1)`, [c.bill]),
+  };
+  for (const [how, close] of Object.entries(closes)) {
+    for (const [lane, make] of Object.entries(CREDITED)) {
+      const c = await make(80_000);
+      assert.deepEqual([(await charge(c.bill)).carried_in, (await charge(c.bill)).cash, await waiting(c.v)], [250_000, 150_000, 0], `${lane}: ${how}`);
+      await close(c);
+      const b = await charge(c.bill);
+      assert.deepEqual([b.carried_in, b.carry_over, await waiting(c.v), await orderStatus(c.bill)], [0, 250_000, 250_000, 'cancelled'], `${lane}: ${how}`);
+      await close(c).catch(() => undefined); // pressed again
+      assert.equal(await waiting(c.v), 250_000, `${lane}: ${how}: handed back twice`);
+      const next = await yes((await book(c.v, 50_000)).evId);
+      assert.deepEqual([next.status, next.carried_in, await waiting(c.v)], ['paid', 250_000, 0], `${lane}: ${how}`);
+    }
+  }
+});
+
+test('the first fee refunded after its credit went back to waiting: cash out plus credit left is never more than was paid', async () => {
+  for (const [lane, make] of Object.entries(CREDITED)) {
+    // ₱2,500 paid; ₱1,000 of it covered a small bill, ₱1,500 never used.
+    const c = await make(20_000);
+    await setStatus(c.evId, 'considering');
+    assert.equal(await waiting(c.v), 250_000, lane);
+    const r = await refund(c.first);
+    // The ₱1,000 that had been used stays as credit, and the refund says it is not cash to send back.
+    assert.deepEqual([r.amount_centavos, r.carry_already_used_centavos, await waiting(c.v)], [250_000, 100_000, 100_000], lane);
+    assert.equal(r.amount_centavos - r.carry_already_used_centavos + (await waiting(c.v)), 250_000, lane);
+    const next = await yes((await book(c.v, 80_000)).evId);
+    assert.deepEqual([next.carried_in, await waiting(c.v)], [100_000, 0], lane);
+  }
+});
+
+test('the price then falls below the credit already on the bill: covered, never below zero, the rest waits, on both', async () => {
+  for (const [lane, make] of Object.entries(CREDITED)) {
+    const c = await make(80_000);
+    await db.query(`UPDATE public.event_vendors SET total_cost_php = 20000 WHERE vendor_id = $1`, [c.evId]);
+    await db.query(`SELECT public.booking_fee_rederive_lock_fee($1)`, [c.evId]);
+    await db.query(`SELECT public.booking_fee_rederive_lock_fee($1)`, [c.evId]);
+    const b = await charge(c.bill);
+    assert.deepEqual([b.status, b.computed, b.cash, b.carried_in, await waiting(c.v), await orderStatus(c.bill)],
+      ['paid', 100_000, 0, 100_000, 150_000, 'cancelled'], lane);
+  }
+});
+
 test('nobody signed in can look, spend or list any of it', async () => {
   for (const fn of ['booking_fee_booking_off_preview(uuid)', 'booking_fee_confirm_booking_off(uuid)', 'booking_fee_credit_open_bills(uuid,uuid[])',
     'booking_fee_bills_a_credit_may_pay(uuid)', 'booking_fee_paid_for_the_booking_of(uuid)'])

@@ -342,15 +342,15 @@ export default async function EventLayout({ children, panel, params }: Props) {
     coordinatorSeat = seat.role_subtype === COORDINATOR_SEAT_ROLE;
     teamRole = teamRoleWord({ kind: 'seat', coordinator: coordinatorSeat, fullCohost: seatIsFullCohost(seat.role_subtype ?? '') });
     if (coordinatorSeat) {
+      coordinatorCheckInP = applyDelegateAccessWindow(supabase, eventId, seat.permissions_json ?? null, false)
+        .then((p) => resolveAreaLevel(p, 'guest_list') !== null)
+        .catch(() => false);
       supplierSeatP = readSupplierSeats(createAdminClient(), eventId)
         .then((seats) => {
           const kind = seats.get(user.id)?.kind;
           return kind ? { kind, parts: openedParts(seat.permissions_json ?? null, kind) } : null;
         })
         .catch(() => null);
-      coordinatorCheckInP = applyDelegateAccessWindow(supabase, eventId, seat.permissions_json ?? null, false)
-        .then((p) => resolveAreaLevel(p, 'guest_list') !== null)
-        .catch(() => false);
     }
     if (seat.role_subtype === 'viewer') {
       // What the host set to Edit for them in Event Details › Event access (owner 2026-10-26) — the line names it.

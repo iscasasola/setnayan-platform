@@ -62,7 +62,7 @@ export function DetailsScreen({
    * own details count.
    */
   live?: SetupView | null | 'unread';
-  /** ⚙ The Shop ⚙'s rows while its sheet is open (`?gear=1`) — `shopGearBody` on the real page. */
+  /** ⚙ The Shop ⚙'s rows — `shopGearBodyAlways` on the real page. */
   gearBody?: ReactNode | null;
   /** The payment surface, embedded (a server component with its own actions) — the lab hands in a stand-in. */
   payBody: ReactNode;

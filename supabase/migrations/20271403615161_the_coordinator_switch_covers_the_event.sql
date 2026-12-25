@@ -99,7 +99,7 @@ AS $function$
      AND (public.seat_is_a_suppliers(m.event_id, m.user_id)
           OR m.event_id IN (SELECT public.switched_off_event_ids()))
      AND (p_area IS NULL OR public.moderator_area_level(m.event_id, p_area) IS NULL)
-  -- A helper's saved Off on the Hub or the Mood Board (20271403608614).
+  -- A helper's Hub or Mood Board a host pressed Off (20271403608614).
   UNION ALL
   SELECT m.event_id
     FROM public.event_moderators m
@@ -108,8 +108,7 @@ AS $function$
      AND m.accepted_at IS NOT NULL
      AND m.removed_at IS NULL
      AND m.role_subtype IN ('viewer', 'family_helper')
-     AND jsonb_typeof(m.permissions_json -> 'areas') = 'object'
-     AND (m.permissions_json -> 'areas') ? p_area
+     AND (m.permissions_json -> 'hosts_off') ? p_area
      AND COALESCE(m.permissions_json -> 'areas' ->> p_area, '') = ''
      AND NOT EXISTS (
        SELECT 1 FROM public.event_members c

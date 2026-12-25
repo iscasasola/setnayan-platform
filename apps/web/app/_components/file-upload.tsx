@@ -169,6 +169,11 @@ type FileUploadBaseProps = {
    */
   onBusy?: (busy: boolean) => void;
   /**
+   * Every file of this pick that did not go up, each in its own words, told whole each time one is added ([] when a new
+   * pick starts). For a parent that draws this widget again once the good files are in, which would wipe the words.
+   */
+  onRefused?: (says: string[]) => void;
+  /**
    * 🚫 A FILE THAT DID NOT UPLOAD STAYS, SAYING SO (`gallery` only). Given these words ("Couldn't upload this
    * photo."), a refused, broken or stalled upload leaves a tile in the grid that says them, with **Try again** (the
    * same file, sent again) and ✕ — instead of the tile vanishing and one shared line above. Nothing of it joins the
@@ -645,6 +650,7 @@ export function FileUpload({
   onProgress,
   cancelRef,
   onBusy,
+  onRefused,
   failedSays,
   stallMs,
   send,
@@ -732,6 +738,18 @@ export function FileUpload({
   // orphaned R2 object. Covering only the validator sub-window (the prior fix)
   // left the far longer compression window open.
   const busyRef = useRef(false);
+  /** What was refused since the last fresh pick: ALL of it is said — the second refusal used to replace the first. */
+  const refused = useRef<string[]>([]);
+  const refusedNamed = useRef<string[]>([]);
+  const tellRefused = useRef(onRefused);
+  tellRefused.current = onRefused;
+  const refuse = (says: string, which?: string) => {
+    refused.current = [...refused.current, says];
+    setError(refused.current.join(' '));
+    // Told to the parent WITH the file's name: "Network error." says nothing of which one, once the tiles are gone.
+    refusedNamed.current = [...refusedNamed.current, which && !says.includes(which) ? `${which}: ${says}` : says];
+    tellRefused.current?.(refusedNamed.current);
+  };
   /** `busyRef`'s window, as state — only so `onBusy` hears it open and close. */
   const [preparing, setPreparing] = useState(false);
   /** The root node, used only to find the enclosing <form>. */
@@ -905,6 +923,12 @@ export function FileUpload({
       const picked = Array.from(selected);
       if (picked.length === 0) return;
       setError(null);
+      // A fresh pick, with nothing of the last one still on its way: its refusals start clean.
+      if (inFlight.length === 0 && refused.current.length > 0) {
+        refused.current = [];
+        refusedNamed.current = [];
+        tellRefused.current?.([]);
+      }
       const files = pickOneAtATime ? picked.slice(0, 1) : picked;
       if (pickOneAtATime && picked.length > 1) setError('One at a time — the first one was added. Event Plus adds many at once.');
 
@@ -921,7 +945,7 @@ export function FileUpload({
       }
       const toUpload = files.slice(0, slotsLeft);
       if (toUpload.length < files.length) {
-        setError(
+        refuse(
           `Only the first ${formatCount(toUpload.length)} file${toUpload.length === 1 ? '' : 's'} will upload — ${limitMessage ?? `limit is ${effectiveMaxFiles}.`}`,
         );
       }
@@ -946,13 +970,13 @@ export function FileUpload({
             (compressImage && isImage(file.type)) ||
             (compressVideo && isVideo(file.type));
           if (!willCompress && file.size > maxBytes) {
-            setError(
+            refuse(
               `${file.name} is ${bytesToHuman(file.size)} — max ${formatCount(maxSizeMB)} MB.`,
             );
             continue;
           }
           if (file.type && !acceptedTypes.includes(uploadTypeOf(file.type))) {
-            setError(
+            refuse(
               `${file.name} can’t be used here. Choose a ${typeWordsOf(acceptedTypes)} file.`,
             );
             continue;
@@ -995,7 +1019,7 @@ export function FileUpload({
               setOptimizing(null);
             }
             if (problem) {
-              setError(problem);
+              refuse(problem, file.name);
               continue;
             }
           }
@@ -1202,7 +1226,7 @@ export function FileUpload({
     // instead of against a raw size the couple never uploads.
     if (file.size > maxBytes) {
       if (isMountedRef.current) {
-        setError(
+        refuse(
           file === rawFile
             ? `${rawFile.name} is ${bytesToHuman(file.size)} — max ${formatCount(maxSizeMB)} MB.`
             : `${rawFile.name} is ${bytesToHuman(file.size)} even after compression — max ${formatCount(maxSizeMB)} MB.`,
@@ -1318,7 +1342,7 @@ export function FileUpload({
         if (reason) setError(reason);
         return;
       }
-      setError(lib?.uploadProblemLine(out, file.name) ?? 'Network error.');
+      refuse(lib?.uploadProblemLine(out, file.name) ?? 'Network error.', rawFile.name);
     };
 
     let run: ReturnType<UploadSend>;

@@ -24,6 +24,7 @@ import {
   renewalReadyToSend,
   type RenewalSlotKey,
 } from '@/lib/papers-renewal';
+import { PAPER_MAX_BYTES } from '@/lib/paper-max-bytes';
 import { MAX_FILES_PER_INTAKE, PAPER_PAGES_PER_DAY, latestReportBySlot, paperState, sawLine, unplacedReports } from '@/lib/paper-intake-shared';
 import { OWNER_ID_WORD, maskIdNumber } from '@/lib/owner-id';
 import { sentBackOf, type DocUpload } from '@/lib/vendor-verification';
@@ -72,6 +73,9 @@ const BRANCH_ROWS: ReadonlyArray<{ slot: ReadableSlotKey; title: string; hint: s
 }));
 
 /** What the upload place's action answers — the shop's (`updateDocUploadInline`) and a branch's (`branchRequest`) alike. */
+/** The check refuses a bigger paper (`checkPaperFile`), so the picker does, in the same number, before it goes up. */
+const PAPER_MAX_MB = PAPER_MAX_BYTES / (1024 * 1024);
+
 type PlaceResult = { ok: true; reports?: IntakeReport[] } | { ok: false; error: string };
 type PlaceAction = (fd: FormData) => Promise<PlaceResult>;
 
@@ -262,8 +266,9 @@ export function PaperUploadPlace({
   const pinConfirmed =
     Boolean(proposal) && (payload.identityValues.registered_address ?? '').trim() === (permit?.evidence?.model?.address ?? proposal?.address ?? '').trim();
 
-  const save = (refs: string[]) => {
+  const save = (refs: string[], turnedBack: string[]) => {
     if (refs.length === 0) return;
+    setNotSent([]);
     setChecking(refs.length);
     start(async () => {
       const fd = new FormData();
@@ -272,6 +277,7 @@ export function PaperUploadPlace({
       const res = await act(fd).catch(notThrough);
       setChecking(0);
       setPickerKey((k) => k + 1);
+      setNotSent(turnedBack);
       if (!res.ok) {
         toast.error(res.error);
         return;
@@ -281,6 +287,22 @@ export function PaperUploadPlace({
       onSaved();
     });
   };
+
+  // 📎 FOUR PICKED AT ONCE ARE SENT ONCE. The picker names each file as it lands; checking on the first one drew the
+  // picker again while the others were still on their way, and they were lost (shop walk, 25 Dec 2026). So the landed
+  // files wait here until nothing is on its way.
+  const [landed, setLanded] = useState<string[]>([]);
+  const [arriving, setArriving] = useState(false);
+  // …and the ones that did NOT go up (too big, the wrong kind, a lost connection) are still named once the good ones are
+  // in: the picker, and its own words, are drawn again then.
+  const refused = useRef<string[]>([]);
+  const [notSent, setNotSent] = useState<string[]>([]);
+  useEffect(() => {
+    if (arriving || landed.length === 0) return;
+    setLanded([]);
+    save(landed, refused.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `save` is this render's; the landed files are the news
+  }, [arriving, landed]);
 
   // 🗑 TAKE A FILED PAPER BACK (owner 2 Dec 2026: "if they submitted a different document, how can they delete the
   // uploaded file?"). Only while the papers are the supplier's own draft — never once sent (`locked`). It asks first:
@@ -333,20 +355,32 @@ export function PaperUploadPlace({
             limitMessage="Pick up to four files at a time."
             unsavedHint={null}
             currentValue={[]}
-            maxSizeMB={15}
+            maxSizeMB={PAPER_MAX_MB}
             acceptedTypes={['image/png', 'image/jpeg', 'application/pdf']}
             variant="wide"
             label={renewLabel ?? (branch ? 'Upload documents' : 'Upload your papers')}
             help={
               renewLabel
-                ? 'The other papers are still good. PDF / JPG / PNG up to 15 MB each.'
+                ? `The other papers are still good. PDF / JPG / PNG up to ${formatCount(PAPER_MAX_MB)} MB each.`
                 : branch
-                  ? 'Pick 1 or both at once — any order. PDF / JPG / PNG up to 15 MB each.'
-                  : `You can pick all four photos at once. A clear phone photo is fine. PDF / JPG / PNG up to 15 MB each. We read up to ${PAPER_PAGES_PER_DAY} pages a day.`
+                  ? `Pick 1 or both at once — any order. PDF / JPG / PNG up to ${formatCount(PAPER_MAX_MB)} MB each.`
+                  : `You can pick all four photos at once. A clear phone photo is fine. PDF / JPG / PNG up to ${formatCount(PAPER_MAX_MB)} MB each. We read up to ${PAPER_PAGES_PER_DAY} pages a day.`
             }
             disabled={pending || sending}
-            onChange={(val) => save(Array.isArray(val) ? val : val ? [val] : [])}
+            onBusy={setArriving}
+            onRefused={(says) => {
+              refused.current = says;
+              setNotSent([]);
+            }}
+            onChange={(val) => setLanded(Array.isArray(val) ? val : val ? [val] : [])}
           />
+          {notSent.length > 0 ? (
+            <ul className="space-y-1 text-sn-md text-danger-700" role="alert" data-papers-not-sent="">
+              {notSent.map((says, i) => (
+                <li key={`${i}-${says}`}>{says}</li>
+              ))}
+            </ul>
+          ) : null}
           {sending ? (
             <p className="inline-flex items-center gap-1.5 text-sm" role="status" style={{ color: 'var(--m-ink)' }}>
               Checking your papers…

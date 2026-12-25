@@ -27,3 +27,24 @@ export async function mayActForEvent(supabase: SupabaseClient, userId: string, e
   if (!seats.error && ((seats.data as string[] | null) ?? []).includes(eventId)) return true;
   return !profile.error && isAdminProfile(profile.data);
 }
+
+/**
+ * MAY THIS PERSON ACT FOR THIS SHOP — add a file to its folders (`/api/upload`, a folder that names a shop)?
+ *
+ * The shop's owner, anyone with a live seat on its team, or Setnayan staff. Same rule as an event: being able to open the
+ * shop's page is a different question. Every read answers for the CALLER only; a read that fails is a no.
+ */
+export async function mayActForShop(supabase: SupabaseClient, userId: string, shopId: string): Promise<boolean> {
+  const [own, seats, profile] = await Promise.all([
+    supabase.from('vendor_profiles').select('vendor_profile_id').eq('vendor_profile_id', shopId).eq('user_id', userId).maybeSingle(),
+    supabase.rpc('current_vendor_ids', { min_role: 'viewer' }),
+    supabase.from('users').select('is_internal, is_team_member, account_type').eq('user_id', userId).maybeSingle(),
+  ]);
+  if (own.error) logQueryError('mayActForShop.own', own.error, { vendor_profile_id: shopId }, 'graceful_degrade');
+  if (seats.error) logQueryError('mayActForShop.seats', seats.error, { vendor_profile_id: shopId }, 'graceful_degrade');
+  if (profile.error) logQueryError('mayActForShop.profile', profile.error, {}, 'graceful_degrade');
+
+  if (!own.error && own.data) return true;
+  if (!seats.error && ((seats.data as string[] | null) ?? []).includes(shopId)) return true;
+  return !profile.error && isAdminProfile(profile.data);
+}

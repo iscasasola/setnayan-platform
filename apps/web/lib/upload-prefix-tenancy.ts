@@ -26,8 +26,7 @@
  * It does **not** try to allowlist every prefix in the app. `<FileUpload>` takes
  * `pathPrefix` as a prop, so the caller set is open-ended; an allowlist built by
  * grep would be a guess, and a wrong guess breaks uploads on a surface nobody
- * tested. Flat prefixes (`locked-qr-proof`, admin video, editorial-vendor —
- * itself separately tenanted by key layout in SEC-1 lane #3) keep today's
+ * tested. Flat prefixes (`locked-qr-proof`, admin video) keep today's
  * behaviour: authenticated, sanitised, UUID-suffixed, non-overwriting.
  *
  * So the invariant is narrow and true: **you may not name an id you do not
@@ -132,7 +131,10 @@ const ORDER_ROOTS = new Set(['payments']);
 // private root. The id is a VENDOR id — without this the resolver falls to its
 // event default and /api/upload refuses every upload with a 403.
 // `supplier-files` added 2026-11-12 (Piece 3b): a shop's private stored copies for its clients' events — a VENDOR id.
-const VENDOR_ROOTS = new Set(['vendors', 'vendor-payment-qr', 'vendor-originals', 'supplier-files']);
+// `editorial-vendor` added 2026-12-25: `editorial-vendor/<shop>/<event>` — the photos and clips a booked shop adds to the
+// couple's story. The first id is the SHOP's; it fell to the event default and every add was refused. The save
+// (`submitVendorEditorialMedia`) checks both ids and the booking.
+const VENDOR_ROOTS = new Set(['vendors', 'vendor-payment-qr', 'vendor-originals', 'supplier-files', 'editorial-vendor']);
 
 /**
  * ── AND THE THIRD ONE, FOUND BY SWEEPING INSTEAD OF STOPPING ────────────────

@@ -184,6 +184,63 @@ test('a coordinator or a co-host who holds a seat keeps it exactly as it is', as
   }
 });
 
+/** The person is on the guest list, coming, and joined with their account. */
+async function onTheGuestList(s: Awaited<ReturnType<typeof scene>>) {
+  const guest = await one<string>(
+    `INSERT INTO public.guests (event_id, first_name, last_name, rsvp_status, role) VALUES ($1, 'Lab', 'Helper', 'attending', 'guest') RETURNING guest_id AS v`, [s.event]);
+  await db.query(
+    `INSERT INTO public.event_members (event_id, user_id, member_type, guest_id) VALUES ($1, $2, 'guest', $3)
+     ON CONFLICT (event_id, user_id) DO UPDATE SET guest_id = EXCLUDED.guest_id`, [s.event, s.who, guest]);
+  return guest;
+}
+const give = (s: Awaited<ReturnType<typeof scene>>, guest: string, ago = '0 minutes') =>
+  db.query(
+    `INSERT INTO public.event_moderators (event_id, guest_id, role_subtype, permissions_json, invited_by_user_id, accepted_at, created_at)
+     VALUES ($1, $2, 'viewer', $3, $4, NULL, now() - $5::interval)`, [s.event, guest, JSON.stringify(GIVES), s.host, ago]);
+
+test('a seat given from the guest list after one was taken away opens with only what it gives', async () => {
+  const s = await scene();
+  const old = await s.seat('wedding_planner_external', '9 days', '1 day');
+  const guest = await onTheGuestList(s);
+  await give(s, guest);
+  const now = (await s.held())!;
+  assert.equal(now.moderator_id, old, 'one row a person');
+  assert.equal(now.removed_at, null);
+  assert.equal(now.role_subtype, 'viewer');
+  assert.deepEqual(now.permissions_json, GIVES, 'nothing of what they had before');
+  assert.equal(await one(`SELECT guest_id AS v FROM public.event_moderators WHERE moderator_id = $1`, [old]), guest);
+  assert.equal(await one(`SELECT count(*)::int AS v FROM public.event_moderators WHERE event_id = $1 AND removed_at IS NULL`, [s.event]), 1);
+  assert.equal(await s.member(), 'coordinator');
+  // Taken away again, it stays away.
+  await db.query(`UPDATE public.event_moderators SET removed_at = now() WHERE moderator_id = $1`, [old]);
+  await db.query(`SELECT public.activate_guest_seats($1)`, [guest]);
+  assert.ok((await s.held())!.removed_at);
+  assert.equal(await s.member(), 'guest');
+});
+
+test('a seat waiting since before the removal does not open, until the hosts give it again', async () => {
+  const s = await scene();
+  await s.seat('wedding_planner_external', '9 days', '1 day');
+  const guest = await onTheGuestList(s);
+  await give(s, guest, '2 days');
+  assert.ok((await s.held())!.removed_at);
+  assert.equal(await s.member(), 'guest');
+  // The hosts take the waiting seat away and give it again.
+  await db.query(`UPDATE public.event_moderators SET removed_at = now() WHERE event_id = $1 AND guest_id = $2`, [s.event, guest]);
+  await db.query(`UPDATE public.event_moderators SET removed_at = NULL, accepted_at = NULL WHERE event_id = $1 AND guest_id = $2`, [s.event, guest]);
+  assert.equal((await s.held())!.removed_at, null);
+  assert.deepEqual((await s.held())!.permissions_json, GIVES);
+});
+
+test('a seat they still hold is left as it is when the guest list gives another', async () => {
+  const s = await scene();
+  await s.seat('co_host', '9 days');
+  await give(s, await onTheGuestList(s));
+  const now = (await s.held())!;
+  assert.equal(now.role_subtype, 'co_host');
+  assert.deepEqual(now.permissions_json, HAD);
+});
+
 test('nobody but the server may call it', async () => {
   const s = await scene();
   await s.invite();

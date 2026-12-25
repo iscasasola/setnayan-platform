@@ -181,6 +181,18 @@ export default async function HostAcceptPage({ params, searchParams }: Props) {
     );
   }
 
+  // An invitation belongs to the address it was sent to. With none on it, nobody can accept it.
+  if (!invite.invitation_email?.trim()) {
+    return (
+      <TerminalCard
+          tone="warn"
+          eyebrow="Invitation"
+          title="This invitation was not sent to an email address."
+          body={`It cannot be accepted. Ask ${inviterName} to send a new invitation to your email.`}
+        />
+    );
+  }
+
   // Sign-in gate.
   const supabase = await createClient();
   const user = await getCurrentUser();

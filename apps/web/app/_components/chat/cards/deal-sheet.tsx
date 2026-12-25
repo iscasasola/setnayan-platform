@@ -137,7 +137,7 @@ export function DealSheet({
         ) : read.at === 'failed' || versions === null ? (
           <CouldNotLoad what="the versions" onRetry={load} />
         ) : read.data.moneyHidden ? (
-          <p className="text-[15px] text-ink/70" data-deal-hosts-only="">The versions are the hosts&rsquo; to see ({HOSTS_ONLY}).</p>
+          <p className="text-sn-lg text-ink/70" data-deal-hosts-only="">The versions are the hosts&rsquo; to see ({HOSTS_ONLY}).</p>
         ) : !current ? (
           <p className="text-[15px] text-ink/70">No quote in this chat yet.</p>
         ) : (

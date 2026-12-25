@@ -133,7 +133,7 @@ export function NegotiateDraft({
       <CouldNotLoad what="the quote" onRetry={load} />
     ) : read.data.moneyHidden ? (
       // 🔒 Withheld is not "none": a coordinator without Budget & payments is told whose it is, and is offered no price.
-      <p className="text-[15px] text-ink/70" data-negotiate-hosts-only="">The price here is the hosts&rsquo; to see and change ({HOSTS_ONLY}).</p>
+      <p className="text-sn-lg text-ink/70" data-negotiate-hosts-only="">The price here is the hosts&rsquo; to see and change ({HOSTS_ONLY}).</p>
     ) : !quote ? (
       <EmptyLine line="No quote in this chat yet — there is nothing to negotiate." />
     ) : kind === 'ask' ? (

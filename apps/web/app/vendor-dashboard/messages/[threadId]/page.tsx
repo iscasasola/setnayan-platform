@@ -65,6 +65,7 @@ import { PipelinePressureLine } from '../../_components/pipeline-pressure-line';
 import { getThreadBlockState } from '@/lib/chat-block';
 import { fetchThreadLockHandshake } from '@/lib/thread-lock-handshake.server';
 import { readThreadReceipts } from '@/lib/chat-thread-receipts.server';
+import { isHostsSideLine } from '@/lib/chat-bubble-owner';
 import { ThreadInterestChips } from '@/app/_components/thread-interest-chips';
 import { fetchThreadInterests } from '@/lib/thread-interests';
 import { fetchVendorServices } from '@/lib/vendor-services';
@@ -117,6 +118,7 @@ import {
 import { lockAgreeFeeHeld, lockAgreeGiftBuy, lockAgreeHalls, lockAgreeNotice, lockAgreePayHref, lockDeclineNotice } from '@/lib/lock-answer-notice';
 import { parseThreadView } from '@/lib/thread-view';
 import { VendorPaymentLive } from './_components/vendor-payment-live';
+import { isRelationshipWorkspaceEnabled } from '@/lib/relationship-workspace-flag';
 import { customerCardHref, supplierThreadForward, supplierThreadNoticeSearch, supplierThreadPageHref } from '@/lib/upcoming-schedule-door';
 // ⚡ The heavy client parts load on demand (`./_components/on-demand.tsx`): the same components under the same names,
 // each in its own chunk — server-rendered and preloaded where they are on screen, so this page paints as before, and
@@ -370,7 +372,9 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
   // `closingCopy` says who closed it, and the client page may no longer open for this shop.
   const clientAdmits =
     thread.inquiry_status === 'accepted' || (thread.inquiry_status === 'pending' && !thread.archived_at);
-  if (!embedded && thread.event_id && clientAdmits) {
+  // The older client page (switch off) has no Chat page of its own: forwarding there and its "Open chat" back here was
+  // a loop with no chat box in it. With the switch off this page draws the chat.
+  if (!embedded && thread.event_id && clientAdmits && isRelationshipWorkspaceEnabled()) {
     const search = sp as Readonly<Record<string, string | string[] | undefined>> | undefined;
     // Only the thread the client's Chat draws (the event's newest) — an older or closed chat keeps this page.
     if (supplierThreadForward(thread.event_id, search, true)) {
@@ -1829,7 +1833,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
         ? null
         : lastThreadMessage.sender_role === 'vendor'
           ? 'vendor'
-          : lastThreadMessage.sender_role === 'couple'
+          : isHostsSideLine(lastThreadMessage)
             ? 'couple'
             : null,
     lastSaidAtMs: lastThreadMessage ? Date.parse(lastThreadMessage.created_at) || null : null,
@@ -1894,7 +1898,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
   /* QUICK REPLIES — offered only while the couple spoke last, so they never sit over a conversation the supplier
      already answered; "Yes po, that day is free" only on an open day (`quickRepliesFor`). */
   // A6-B10: a BOOKED client is past "Sending our price now" — the canned inquiry replies are not offered once they book.
-  const lastFromCouple = lastThreadMessage?.sender_role === 'couple' && railStage !== 'booked';
+  const lastFromCouple = lastThreadMessage != null && isHostsSideLine(lastThreadMessage) && railStage !== 'booked';
   const quickReplies = quickRepliesFor(dayAnswer);
 
   msgTimer.flush();

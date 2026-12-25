@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { mayActForEvent } from './event-upload-access';
+import { mayActForEvent, mayActForShop } from './event-upload-access';
 
 const EVENT = '00000000-0000-4000-8000-0000000000e1';
 const OTHER = '00000000-0000-4000-8000-0000000000e2';
@@ -66,4 +66,46 @@ test('both routes ask it with the caller’s own client, and neither reads the e
   assert.match(upload, /mayActForEvent\(supabase, user\.id, tenancy\.id\)/);
   assert.match(rail, /if \(!\(await mayActForEvent\(supabase, user\.id, eventId\)\)\) return[^;]*status: 403/);
   for (const s of [upload, rail]) assert.doesNotMatch(s, /from\('events'\)\s*\.select\('event_id'\)/);
+});
+
+const SHOP = '00000000-0000-4000-8000-0000000000c1';
+const OTHER_SHOP = '00000000-0000-4000-8000-0000000000c2';
+type ShopWorld = { owns?: boolean; seats?: string[]; profile?: Record<string, unknown>; fails?: ('own' | 'seats' | 'profile')[] };
+function shopClient(w: ShopWorld, asked: string[] = []): SupabaseClient {
+  const answer = (name: 'own' | 'seats' | 'profile', data: unknown): Promise<Answer> =>
+    Promise.resolve(w.fails?.includes(name) ? { data, error: { message: 'down' } } : { data, error: null });
+  return {
+    from(table: string) {
+      const eqs: string[] = [];
+      const q = {
+        select: () => q,
+        eq: (col: string, value: string) => (eqs.push(col), asked.push(`${table}.${col}=${value}`), q),
+        // The shop's row itself is readable by more people than own it: it answers unless the owner is named too.
+        maybeSingle: () =>
+          table === 'vendor_profiles'
+            ? answer('own', w.owns || !eqs.includes('user_id') ? { vendor_profile_id: SHOP } : null)
+            : answer('profile', w.profile ?? null),
+      };
+      return q;
+    },
+    rpc: () => answer('seats', w.seats ?? []),
+  } as unknown as SupabaseClient;
+}
+const mayShop = (w: ShopWorld) => mayActForShop(shopClient(w), ME, SHOP);
+
+test('a shop’s folder takes files from its owner, its team and staff', async () => {
+  assert.equal(await mayShop({ owns: true }), true, 'the owner');
+  assert.equal(await mayShop({ seats: [OTHER_SHOP, SHOP] }), true, 'a team seat');
+  assert.equal(await mayShop({ profile: { account_type: 'admin' } }), true, 'staff');
+  assert.equal(await mayShop({ seats: [OTHER_SHOP], profile: { account_type: 'vendor' } }), false, 'another shop');
+  assert.equal(await mayShop({}), false, 'somebody with no part in it');
+  assert.equal(await mayShop({ owns: true, fails: ['own'] }), false);
+  assert.equal(await mayShop({ seats: [SHOP], fails: ['seats'] }), false);
+  assert.equal(await mayShop({ owns: true, fails: ['seats', 'profile'] }), true);
+});
+
+test('the shop question names the caller', async () => {
+  const asked: string[] = [];
+  await mayActForShop(shopClient({}, asked), ME, SHOP);
+  assert.deepEqual(asked.sort(), [`users.user_id=${ME}`, `vendor_profiles.user_id=${ME}`, `vendor_profiles.vendor_profile_id=${SHOP}`]);
 });

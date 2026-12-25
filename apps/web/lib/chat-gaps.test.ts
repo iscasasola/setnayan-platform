@@ -140,9 +140,9 @@ test('2 · the stream asks the person rule, and names a co-host’s run from the
   const s = read(STREAM);
   assert.match(s, /const mine = ownsBubble\(m, viewerRole, currentUserId\);/);
   assert.doesNotMatch(s, /function ownsBubble\(/, 'a second, side-only ownsBubble is back in the stream');
-  assert.match(s, /senderNames\[m\.sender_user_id\] \?\? \(coHost \? 'A co-host' : null\)/, 'a co-host’s run is not named');
+  assert.match(s, /senderNames\[m\.sender_user_id\] \?\? \(coHost \? \(m\.sender_role === 'coordinator' \? 'The coordinator' : 'A co-host'\) : null\)/, 'a co-host’s run is not named');
   const receipts = read('lib/chat-thread-receipts.server.ts');
-  assert.match(receipts, /else if \(args\.viewerRole === 'couple' && m\.sender_role === 'couple'\) coHosts\.add\(m\.sender_user_id\);/);
+  assert.match(receipts, /else if \(args\.viewerRole === 'couple' && isHostsSideLine\(m\)\) coHosts\.add\(m\.sender_user_id\);/);
   assert.match(receipts, /\.\.\.coHosts\]\);/, 'the co-hosts are not in the one names read');
 });
 

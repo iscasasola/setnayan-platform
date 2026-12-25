@@ -78,10 +78,23 @@ const T = { threadId: 't1', eventId: 'e1' };
 const WHO = { ...T, vendorProfileId: 'v1', viewerId: 'ana' };
 const SHOP = { vendor_profiles: { data: { user_id: 'sol' }, error: null }, 'rpc:chat_shop_team_user_ids': { data: ['sol'], error: null } };
 
+test('0 · the coordinators are the database’s one list; a database without it yet is read as before', async () => {
+  const { readThreadHostPeople } = await import('./chat-shop-people.server');
+  const event_members = {
+    data: [{ user_id: 'liza', member_type: 'coordinator' }, { user_id: 'caterer', member_type: 'coordinator' }],
+    error: null,
+  };
+  const listed = await readThreadHostPeople(stubClient({ event_members, 'rpc:chat_coordinator_ids': { data: ['liza'], error: null } }), T);
+  assert.deepEqual(listed.coordinators, ['liza']);
+  const before = await readThreadHostPeople(stubClient({ event_members, 'rpc:chat_coordinator_ids': { data: null, error: { code: 'PGRST202', message: 'no such function' } } }), T);
+  assert.deepEqual(before.coordinators, ['liza', 'caterer']);
+  assert.equal(before.measured, true);
+});
+
 test('1 · a refused read is measured:false — an honest empty chat is measured:true', async () => {
   const { readThreadHostPeople } = await import('./chat-shop-people.server');
 
-  for (const failing of ['chat_thread_members', 'event_members']) {
+  for (const failing of ['chat_thread_members', 'event_members', 'rpc:chat_coordinator_ids']) {
     const out = await readThreadHostPeople(stubClient({ [failing]: REFUSED }), T);
     assert.equal(out.measured, false, `a refused ${failing} read reports itself as measured`);
     assert.deepEqual(out.members, [], 'and still lists nobody — narrower, never wider');

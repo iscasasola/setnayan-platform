@@ -18,8 +18,8 @@ import { threadHostPeopleFrom } from '@/lib/chat-shop-people';
  * shop arm (which never looks at `deactivated_at`), never wider.
  *
  * ── THE HOSTS' SIDE — `readThreadHostPeople` ────────────────────────────────
- * Since 20271330575424 a host reads a supplier chat only as its MEMBER (a live `chat_thread_members` row); every
- * coordinator of the event is in every thread. A notice about a message goes to those people — never to an event
+ * Since 20271330575424 a host reads a supplier chat only as its MEMBER (a live `chat_thread_members` row); the event's
+ * coordinator is in every thread (`chat_coordinator_ids`). A notice about a message goes to those people — never to an event
  * host who is not in this conversation and could not open it.
  */
 export async function readShopChatPeople(
@@ -51,18 +51,28 @@ export async function readThreadHostPeople(
   // 🔒 A SEAT COUNTS ONLY WHILE ITS PERSON IS STILL A HOST OF THE EVENT (20271352461498, owner 19 Nov "yes fix the
   // co-host leak today"). A removed co-host's row can outlive their membership; reading the event's 'couple' rows in
   // the same trip keeps this list exactly as narrow as `current_thread_ids()`.
-  const [membersRes, peopleRes] = await Promise.all([
+  // 🧭 WHO THE COORDINATORS ARE is the database's one list (`chat_coordinator_ids`, 20271402568674): a supplier with a part
+  // of the event opened to them is in their own chat, not here. A database without that function yet is read as before.
+  const [membersRes, peopleRes, coordinatorsRes] = await Promise.all([
     admin.from('chat_thread_members').select('user_id, left_at').eq('thread_id', args.threadId),
     admin.from('event_members').select('user_id, member_type').eq('event_id', args.eventId).in('member_type', ['couple', 'coordinator']),
+    admin.rpc('chat_coordinator_ids', { p_event_id: args.eventId }),
   ]);
+  const listMissing = coordinatorsRes.error?.code === 'PGRST202';
+  const coordinatorsRefused = Boolean(coordinatorsRes.error) && !listMissing;
   if (membersRes.error) logQueryError('readThreadHostPeople.members', membersRes.error, { thread_id: args.threadId }, 'graceful_degrade');
   if (peopleRes.error) logQueryError('readThreadHostPeople.people', peopleRes.error, { event_id: args.eventId }, 'graceful_degrade');
+  if (coordinatorsRefused) logQueryError('readThreadHostPeople.coordinators', coordinatorsRes.error, { event_id: args.eventId }, 'graceful_degrade');
+  // A SETOF uuid comes back as bare strings.
+  const inEveryChat = new Set((coordinatorsRes.data ?? []) as string[]);
   const people = threadHostPeopleFrom({
     seats: (membersRes.data ?? []) as Array<{ user_id: string | null; left_at: string | null }>,
-    eventPeople: (peopleRes.data ?? []) as Array<{ user_id: string | null; member_type: string }>,
+    eventPeople: ((peopleRes.data ?? []) as Array<{ user_id: string | null; member_type: string }>).filter(
+      (p) => p.member_type !== 'coordinator' || listMissing || (p.user_id !== null && inEveryChat.has(p.user_id)),
+    ),
   });
   // ⚠ A FAILED READ IS NOT AN EMPTY CHAT. Either read refused → the lists above are empty, which is safe for who is
   // TOLD (narrower, never wider) but a lie if anybody SAYS it: `measured: false` lets the whisper box and the send core
   // say "couldn't check" instead of "no co-host is in this chat". (The guests.ts honest-read pattern.)
-  return { ...people, measured: !membersRes.error && !peopleRes.error };
+  return { ...people, measured: !membersRes.error && !peopleRes.error && !coordinatorsRefused };
 }

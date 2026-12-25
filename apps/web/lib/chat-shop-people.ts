@@ -52,7 +52,7 @@ export function shopSideIds(owner: string | null, team: ReadonlyArray<string | n
  *
  * Mirrors `current_thread_ids()` (20271352461498): a live `chat_thread_members` seat counts only while its person is
  * still a host ('couple') of the event — a removed co-host is never listed, so is never told about a message they
- * could not open. Every coordinator of the event is in every supplier conversation (no seat needed). `eventHosts` is
+ * could not open. The coordinators handed in are in every supplier conversation (no seat needed). `eventHosts` is
  * every host of the event, seated or not — never on the shop's team side here (`teamSideOf`). If the event's
  * people could not be read, nobody is listed — narrower than the database, never wider.
  */

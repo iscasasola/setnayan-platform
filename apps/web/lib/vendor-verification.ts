@@ -841,12 +841,20 @@ export function seedDraftAfterSendBack(rejectedUploads: DocUploadMap | null | un
  * server validation can never drift. Empty = ready to submit.
  */
 export function verificationSubmitMissing(input: { uploads: DocUploadMap }): string[] {
-  const missing: string[] = [];
-  if (!requiredDocsComplete(input.uploads)) {
-    missing.push('Upload your DTI/SEC, BIR 2303, Business Permit and the owner’s ID');
-  }
-  return missing;
+  const left = SUBMIT_PAPER_NAMES.filter(([key]) => !isSlotComplete(key, input.uploads?.[key])).map(([, name]) => name);
+  if (left.length === 0) return [];
+  if (!left[0]!.startsWith('the ')) left[0] = `your ${left[0]}`;
+  const last = left.pop()!;
+  return [`Upload ${left.length > 0 ? `${left.join(', ')} and ${last}` : last}`];
 }
+
+/** The papers in the order the page shows them, as the sentence says them: only the ones not in yet are named. */
+const SUBMIT_PAPER_NAMES: readonly (readonly [key: string, name: string])[] = [
+  ['dti_certificate', 'DTI/SEC'],
+  ['bir_2303', 'BIR 2303'],
+  ['mayors_permit', 'Business Permit'],
+  ['government_id', 'the owner’s ID'],
+];
 
 // ---------------------------------------------------------------------------
 // SLA helpers

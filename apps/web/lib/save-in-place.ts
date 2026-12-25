@@ -74,6 +74,10 @@ export function supplierScreen(screen: string): RegExp {
   return new RegExp(`^/vendor-dashboard${screen ? `/${screen.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}` : ''}$`);
 }
 
+/** ⚙ The supplier screens the Shop settings open on (`ShopSettings`, `ShopSegments` with a `gearBody`): a save made
+ *  inside them comes back to one of these. 🔒 `lib/a-save-in-the-gear-stays-there.test.ts` reads the pages. */
+export const SHOP_GEAR_SCREENS = ['profile', 'website', 'shop/promote', 'collections/albums'] as const;
+
 const REFUSAL_KEY = /(^|_)(error|err)$/i;
 
 export function inPlaceAnswer(url: string, words: StayWords): StayResult | 'navigate' {

@@ -105,7 +105,7 @@ test('the next draft keeps the papers that were not named — they are not re-up
   // The named paper carries its marker and NO file, so it is not complete and Submit waits for it alone.
   assert.equal((seed.bir_2303 as { r2_key?: string }).r2_key, undefined);
   assert.equal(requiredDocsComplete(seed), false);
-  assert.deepEqual(verificationSubmitMissing({ uploads: seed }), ['Upload your DTI/SEC, BIR 2303, Business Permit and the owner’s ID']);
+  assert.deepEqual(verificationSubmitMissing({ uploads: seed }), ['Upload your BIR 2303'], 'only the paper sent back is asked for');
   // A new copy replaces the slot value (the shipped `buildSlotValue` writes a fresh object) — marker and reason go.
   const replaced = { ...seed, bir_2303: { r2_key: ref('bir-v2'), uploaded_at: AT } } as DocUploadMap;
   assert.equal(requiredDocsComplete(replaced), true);

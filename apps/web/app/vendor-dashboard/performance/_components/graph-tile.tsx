@@ -133,7 +133,7 @@ export function GraphCard({ g, control, figure }: { g: GraphSpec; control: React
       {open ? (
         <ShopDoorScreen
           title={g.title}
-          actions={control}
+          actions={control ? <span className="ag-head-sw">{control}</span> : null}
           onClose={() => setOpen(false)}
           data={`graph-${g.k}`}
           thumb={

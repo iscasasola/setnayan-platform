@@ -21,7 +21,7 @@ const submit = body('submitRsvp');
 
 const seat = (over: object) => ({ guest_id: 's1', name: 'Sample Partner', first: 'Sample', last: 'Partner', linked: false, rsvp_status: 'attending', ...over });
 const card = (seats: object[], over: object = {}) =>
-  renderReplyCard({ ...BASE, guest: { ...BASE.guest, rsvp_status: 'attending', plus_one_allowed: true, plus_one_count: 1, plus_one_seats: seats, ...over } } as never);
+  renderReplyCard({ ...BASE, guest: { ...(BASE.guest as object), rsvp_status: 'attending', plus_one_allowed: true, plus_one_count: 1, plus_one_seats: seats, ...over } } as never);
 const line = (html: string) => html.match(/<p data-rsvp-plus-ones-leave="" class="([^"]*)">([^<]*)/);
 
 test('the card says who leaves with them, on a no only', async () => {

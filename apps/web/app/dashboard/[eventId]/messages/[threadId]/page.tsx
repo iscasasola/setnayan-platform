@@ -30,7 +30,6 @@ import {
 } from '@/lib/thread-decision-sources.server';
 import { ChatMessageStream } from '@/app/_components/chat-message-stream';
 import { fetchThreadLockHandshake } from '@/lib/thread-lock-handshake.server';
-import { ChatReadOnly } from '@/app/_components/chat/chat-read-only';
 import { ChatSendForm } from '@/app/_components/chat-send-form';
 import { CHAT_IS_READ_ONLY } from '@/lib/chat-write-right';
 import { NegotiationComposerMenu } from '@/app/_components/negotiation-composer-menu';
@@ -854,6 +853,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
 
   const chatBox = (
         <ChatBox
+          readOnly={readOnly}
           // 🪞 Inside the picked supplier its pinned row IS the head, so the full-screen head is drawn only on the route.
           header={
             embedded ? null : (
@@ -1071,7 +1071,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
       <div data-picked-supplier-page="chat" className="flex min-h-0 flex-1 flex-col">
         {/* The ONE place the picked supplier marks the conversation read — mounted only while Chat is shown. */}
         <MarkReadWhenShown threadId={threadId} />
-        <ChatReadOnly value={readOnly}>{chatBox}</ChatReadOnly>
+        {chatBox}
       </div>
     );
   }
@@ -1093,7 +1093,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
         />
       }
     >
-        <ChatReadOnly value={readOnly}>{chatBox}</ChatReadOnly>
+        {chatBox}
     </ChatThreadFrame>
   );
 }

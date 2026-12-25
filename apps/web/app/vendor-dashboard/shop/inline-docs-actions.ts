@@ -408,7 +408,13 @@ async function resolveEditableDraft(
     if (feeErr) {
       logQueryError('inline-docs-actions.ts: draft-start fee', feeErr, { vendor_profile_id: vendorProfileId });
       // Never a draft without its fee: take it back, so the next try starts over.
-      await admin.from('vendor_verification_applications').delete().eq('application_id', applicationId).eq('status', 'draft');
+      const { error: takeBackErr } = await admin
+        .from('vendor_verification_applications')
+        .delete()
+        .eq('application_id', applicationId)
+        .eq('vendor_profile_id', vendorProfileId)
+        .eq('status', 'draft');
+      if (takeBackErr) logQueryError('inline-docs-actions.ts: draft-start take back', takeBackErr, { vendor_profile_id: vendorProfileId });
       return { ok: false, error: 'Could not start your application. Please try again.' };
     }
   }

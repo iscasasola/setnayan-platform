@@ -225,14 +225,18 @@ test('5 · the review is Setnayan’s: the supplier’s session cannot write it,
   );
   assert.equal(await stateOf(b), 'draft');
   await fileBothPapers(b);
-  await assert.rejects(
-    as(s.owner, () => db.query(`UPDATE public.vendor_branches SET review_state = 'accepted' WHERE branch_id = $1`, [b])),
-    /Setnayan's to change|permission denied/,
-  );
-  await assert.rejects(
-    as(s.owner, () => db.query(`UPDATE public.vendor_branches SET review_state = 'waiting' WHERE branch_id = $1`, [b])),
-    /Setnayan's to change|permission denied/,
-  );
+  const asOwner = (state: string) =>
+    as(s.owner, () => db.query(`UPDATE public.vendor_branches SET review_state = $2 WHERE branch_id = $1`, [b, state]));
+  // The column is not a session's to write…
+  await assert.rejects(asOwner('accepted'), /permission denied/);
+  // …and the row's own rule refuses it too: proven with the column opened for these two writes only.
+  await db.exec(`GRANT UPDATE (review_state) ON public.vendor_branches TO authenticated`);
+  try {
+    await assert.rejects(asOwner('accepted'), /Setnayan's to change/);
+    await assert.rejects(asOwner('waiting'), /Setnayan's to change/);
+  } finally {
+    await db.exec(`REVOKE UPDATE (review_state) ON public.vendor_branches FROM authenticated`);
+  }
   assert.equal(await stateOf(b), 'draft');
   // A rename stays the supplier's.
   await as(s.owner, () => db.query(`UPDATE public.vendor_branches SET branch_label = 'Renamed' WHERE branch_id = $1`, [b]));

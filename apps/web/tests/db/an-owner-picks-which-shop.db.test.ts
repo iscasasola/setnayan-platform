@@ -171,6 +171,10 @@ test('4 · a write after switching lands on the switched shop — and switching 
   assert.deepEqual(await segmentsOf(SHOP_B), [...before.b, 'Grand march (B)'], 'switched back to A, B changed');
 });
 
+/** A line the owner's own session writes (a shop's name is written by Setnayan's server). */
+const taglineOf = async (shop: string) =>
+  (await db.query<{ t: string | null }>(`SELECT tagline AS t FROM public.vendor_profiles WHERE vendor_profile_id = $1`, [shop])).rows[0]!.t;
+
 test('5 · owner-only editors refuse in the shop she only helps in — and the database agrees', async () => {
   const inB = await S.resolveOwnedActiveShop(as(ANA), ANA, SHOP_B);
   assert.deepEqual(inB, { ok: false, error: S.OWNER_ONLY_SHOP_EDIT }, 'a helper was handed an owner-only edit of B');
@@ -178,22 +182,22 @@ test('5 · owner-only editors refuse in the shop she only helps in — and the d
   // The refusal is the truth: B's profile row will not take her write (owner-only policy) — zero rows, no error.
   const direct = await as(ANA)
     .from('vendor_profiles')
-    .update({ business_name: 'Hijacked' })
+    .update({ tagline: 'Hijacked' })
     .eq('vendor_profile_id', SHOP_B)
     .select('vendor_profile_id');
   assert.deepEqual(direct.data, [], 'RLS let a helper rewrite the shop owner\'s profile — the words would be wrong');
-  assert.equal(await nameOf(SHOP_B), 'Ben Sounds');
+  assert.equal(await taglineOf(SHOP_B), null);
 
   const inA = await S.resolveOwnedActiveShop(as(ANA), ANA, SHOP_A);
   assert.deepEqual(inA, { ok: true, vendorProfileId: SHOP_A });
   const edit = await as(ANA)
     .from('vendor_profiles')
-    .update({ business_name: 'Ana Lights & Co' })
+    .update({ tagline: 'Lights for quiet days' })
     .eq('vendor_profile_id', (inA as { vendorProfileId: string }).vendorProfileId)
     .select('vendor_profile_id');
   assert.deepEqual(edit.data, [{ vendor_profile_id: SHOP_A }], edit.error?.message);
-  assert.equal(await nameOf(SHOP_A), 'Ana Lights & Co');
-  assert.equal(await nameOf(SHOP_B), 'Ben Sounds', 'editing her own shop touched the one she helps in');
+  assert.equal(await taglineOf(SHOP_A), 'Lights for quiet days');
+  assert.equal(await taglineOf(SHOP_B), null, 'editing her own shop touched the one she helps in');
 
   assert.deepEqual(await S.resolveOwnedActiveShop(as(CAT), CAT, null), { ok: false, error: S.OWNER_ONLY_SHOP_EDIT });
 });

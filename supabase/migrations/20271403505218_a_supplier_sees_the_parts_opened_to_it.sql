@@ -34,10 +34,11 @@ AS $function$
   SELECT DISTINCT ON (m.user_id)
          m.user_id, vp.vendor_profile_id, vp.business_name, public.services_make_a_coordinator(vp.services)
     FROM public.event_moderators m
-    JOIN public.vendor_profiles vp
-      ON vp.user_id = m.user_id
-      OR EXISTS (SELECT 1 FROM public.vendor_team_members tm
-                  WHERE tm.vendor_profile_id = vp.vendor_profile_id AND tm.user_id = m.user_id AND tm.deactivated_at IS NULL)
+   CROSS JOIN LATERAL (
+         SELECT own.vendor_profile_id FROM public.vendor_profiles own WHERE own.user_id = m.user_id
+         UNION
+         SELECT tm.vendor_profile_id FROM public.vendor_team_members tm WHERE tm.user_id = m.user_id AND tm.deactivated_at IS NULL) mine
+    JOIN public.vendor_profiles vp ON vp.vendor_profile_id = mine.vendor_profile_id
    WHERE m.event_id = p_event_id
      AND public.seat_is_a_suppliers(m.event_id, m.user_id)
      AND (EXISTS (SELECT 1 FROM public.event_vendors ev

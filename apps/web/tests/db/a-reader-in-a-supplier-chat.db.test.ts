@@ -61,11 +61,11 @@ before(async () => {
   await db.exec('BEGIN');
   for (const who of ['host', 'cohost', 'coord', 'reader', 'editor', 'owner'])
     uid[who] = (await one<string>(`INSERT INTO auth.users (email, email_confirmed_at) VALUES ($1, now()) RETURNING id AS v`, [`${who}@chat-reader.test`]))!;
-  for (const [key, who] of [['own', 'coord'], ['other', 'owner']] as const) {
+  for (const [key, who, service] of [['own', 'coord', 'planner_coordinator'], ['other', 'owner', 'photography']] as const) {
     shop[key] = (await one<string>(
       `INSERT INTO public.vendor_profiles (user_id, business_name, location_city, services, verification_state, last_verified_at, public_visibility)
-       VALUES ($1, $2, 'Manila', ARRAY['photography']::text[], 'verified', now(), 'verified') RETURNING vendor_profile_id AS v`,
-      [uid[who], `Shop ${key}`],
+       VALUES ($1, $2, 'Manila', ARRAY[$3]::text[], 'verified', now(), 'verified') RETURNING vendor_profile_id AS v`,
+      [uid[who], `Shop ${key}`, service],
     ))!;
     await db.query(`INSERT INTO public.vendor_team_members (vendor_profile_id, user_id, role) VALUES ($1, $2, 'owner') ON CONFLICT DO NOTHING`, [shop[key], uid[who]]);
   }
@@ -78,12 +78,17 @@ before(async () => {
      VALUES ($1, $2, 'couple'), ($1, $3, 'coordinator'), ($1, $4, 'coordinator'), ($1, $5, 'coordinator')`,
     [event, uid.host, uid.coord, uid.reader, uid.editor],
   );
+  await db.query(
+    `INSERT INTO public.event_vendors (event_id, vendor_name, category, status, marketplace_vendor_id) VALUES ($1, 'Shop own', 'planner_coordinator', 'contracted', $2)`,
+    [event, shop.own],
+  );
   for (const [who, role, areas] of [
     ['coord', 'wedding_planner_external', COORDINATOR_AREAS],
     ['reader', 'viewer', { vendors: 'view' }],
     ['editor', 'viewer', { vendors: 'edit' }],
   ] as const)
-    await db.query(`INSERT INTO public.event_moderators (event_id, user_id, role_subtype, accepted_at, permissions_json) VALUES ($1, $2, $3, now(), $4::jsonb)`, [
+    await db.query(`INSERT INTO public.event_moderators (event_id, user_id, role_subtype, accepted_at, permissions_json) VALUES ($1, $2, $3, now(), $4::jsonb)
+       ON CONFLICT (event_id, user_id) DO UPDATE SET role_subtype = EXCLUDED.role_subtype, accepted_at = now(), permissions_json = EXCLUDED.permissions_json`, [
       event,
       uid[who],
       role,
@@ -91,7 +96,8 @@ before(async () => {
     ]);
   for (const key of ['own', 'other'])
     thread[key] = (await one<string>(
-      `INSERT INTO public.chat_threads (event_id, vendor_profile_id, inquiry_status) VALUES ($1, $2, 'accepted') RETURNING thread_id AS v`,
+      `INSERT INTO public.chat_threads (event_id, vendor_profile_id, inquiry_status) VALUES ($1, $2, 'accepted')
+       ON CONFLICT (event_id, vendor_profile_id) DO UPDATE SET inquiry_status = 'accepted' RETURNING thread_id AS v`,
       [event, shop[key]],
     ))!;
   await db.query(`INSERT INTO public.chat_thread_members (thread_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [thread.other, uid.host]);

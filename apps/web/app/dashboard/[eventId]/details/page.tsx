@@ -94,7 +94,7 @@ import { RecordRowLink } from './_components/record-row-link';
 import { loadPeopleWithAccess } from '@/lib/people-with-access.server';
 import { eventSettingsHref } from '@/lib/people-with-access-href';
 import { readClaimAccessAsks } from '@/lib/claim-access-asks.server';
-import { accessFlashFrom, accessFoldSummary, areaCells, type PersonRow } from '@/lib/people-with-access';
+import { accessFlashFrom, accessFoldSummary, helperCells, type PersonRow } from '@/lib/people-with-access';
 import { ownsHubGate } from '@/lib/hub-parts';
 
 export const dynamic = 'force-dynamic';
@@ -490,7 +490,7 @@ export default async function EventDetailsPage({
           guestId: null,
           access: null,
           live: true,
-          areas: areaCells(viewer.delegatePermissions),
+          areas: helperCells(viewer.delegatePermissions),
           lastDay: null,
           ended: false,
           isViewer: true,

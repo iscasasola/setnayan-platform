@@ -1,6 +1,9 @@
 import { PartEditGate } from '@/app/_components/part-edit/part-edit-gate';
 import { getCurrentUser } from '@/lib/auth';
 import { redirect } from 'next/navigation';
+import { PageMasthead } from '@/app/_components/page-masthead';
+import { DeniedState } from '@/app/_components/states/denied-state';
+import { MOOD_BOARD_CLOSED, moodBoardIsClosed } from '@/lib/mood-board-closed.server';
 import { createClient } from '@/lib/supabase/server';
 import { resolveProfileByEvent, surfaceEnabled } from '@/lib/event-type-profile';
 import { detailsItemHref, makerHasWork } from '@/lib/maker-details-items';
@@ -37,14 +40,20 @@ export default async function MoodBoardPage({ params, searchParams }: Props) {
   const user = await getCurrentUser();
   if (!user) redirect('/login');
 
-  const { data: membership, error } = await supabase
-    .from('event_members')
-    .select('member_type')
-    .eq('event_id', eventId)
-    .eq('user_id', user.id)
-    .maybeSingle();
+  const [{ data: membership, error }, closed] = await Promise.all([
+    supabase.from('event_members').select('member_type').eq('event_id', eventId).eq('user_id', user.id).maybeSingle(),
+    moodBoardIsClosed(supabase, eventId),
+  ]);
   if (error) logQueryError('MoodBoardPage.membership', error, { event_id: eventId }, 'graceful_degrade');
   const memberType = (membership as { member_type?: string | null } | null)?.member_type ?? null;
+  if (closed) {
+    return (
+      <section className="sn-col max-w-none space-y-6">
+        <PageMasthead id="mood-board" title="Mood Board" />
+        <DeniedState title={MOOD_BOARD_CLOSED} scopedTo="the hosts and anyone they share it with" askPerson="the hosts" />
+      </section>
+    );
+  }
   const websiteOn = surfaceEnabled(await resolveProfileByEvent(eventId), 'website');
   if (makerHasWork(memberType, websiteOn)) redirect(detailsItemHref(eventId, 'mood-board'));
 

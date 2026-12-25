@@ -4,7 +4,9 @@
 - Memory lane's controls are switched off for a seat without Photos, with the reason said once. Where it shows is the hosts' choice, and the switch says so to a coordinator.
 - An accepted quote offers Book to a host. Anybody else reads that the hosts book. New order on Orders is a host's too.
 - The door desk, the hosts' to-do list and a group chat nobody has opened yet follow the same rule.
-- A long sponsor name stays inside its card.
+- "Who is here" lists the co-hosts and helpers for the hosts, who can read them all.
+- A long sponsor or guest name stays inside its card.
+- The Budget page says in plain words who can open it.
 - "Try again" is kept for a save that really failed.
 
 SPEC IMPACT: None.

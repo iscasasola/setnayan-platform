@@ -58,7 +58,8 @@ test('the couple see all five groups', () => {
 
 test('a coordinator sees the groups their grant actually opens — and no others', () => {
   const keys = visibleGroupKeys({ isCouple: false, delegatePermissions: coordinator });
-  assert.ok(keys.has('hosts'), 'every host can see who else is helping');
+  // The hosts list opens the guest list for them, and they can read no helper's row but their own.
+  assert.ok(!keys.has('hosts'), 'a count of one and a door to another page — listing it is a dead end');
   assert.ok(keys.has('guests'), 'the default coordinator grant is guest_list: edit');
   assert.ok(keys.has('suppliers'), 'the default coordinator grant is vendors: edit');
   assert.ok(!keys.has('helpers'), '/manpower redirects a delegate — listing it is a dead end');
@@ -81,7 +82,7 @@ test('the live external planner sees only the line her host actually granted', (
   // granted her the seat plan and nothing else, so the guest list is not hers.
   // The fallback now applies only to rows carrying no `areas` map at all.
   const keys = visibleGroupKeys({ isCouple: false, delegatePermissions: LIVE_PLANNER });
-  assert.deepEqual([...keys].sort(), ['hosts']);
+  assert.deepEqual([...keys], []);
   assert.ok(!keys.has('guests'), 'her host granted seat_plan, never the guest list');
   assert.ok(!keys.has('suppliers'), 'nor the suppliers');
   // The two couple-only routes stay closed to her whatever her grant says.

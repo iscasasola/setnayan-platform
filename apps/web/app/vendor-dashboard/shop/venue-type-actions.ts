@@ -1,5 +1,6 @@
 'use server';
 
+import { shopSaveRefused } from '@/lib/shop-save-refused';
 import { shopPath } from '@/lib/shop-address';
 import { revalidatePath } from 'next/cache';
 
@@ -63,10 +64,7 @@ export async function updateVenueType(
     if (error.code === '42703' || error.code === '42P01') {
       return { ok: false, error: 'Venue type isn’t switched on yet — try again shortly.' };
     }
-    const friendly = /row-level security/i.test(error.message)
-      ? 'Only shop admins can change your venue type.'
-      : error.message;
-    return { ok: false, error: friendly };
+    return { ok: false, error: shopSaveRefused('shop/venue-type-actions.ts', error, 'Only shop admins can change your venue type.') };
   }
 
   revalidateShopPage(vendorProfileId);

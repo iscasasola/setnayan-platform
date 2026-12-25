@@ -1,5 +1,6 @@
 'use server';
 
+import { shopSaveRefused } from '@/lib/shop-save-refused';
 import { parseVenueSize } from '@/lib/venue-size';
 import { shopPath } from '@/lib/shop-address';
 import { DEFAULT_LOGO_FRAME, formCarriesLogoFrame, logoFrameColumns, logoNeedsQrScan, readLogoFrameFromForm } from '@/lib/open-shop-logo';
@@ -756,7 +757,7 @@ export async function updateVendorProfileField(
     .from('vendor_profiles')
     .update({ ...patch, updated_at: new Date().toISOString() })
     .eq('vendor_profile_id', shopId);
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: shopSaveRefused(`updateVendorProfileField · ${field}`, error) };
 
   // ── A RENAMED SHOP RENAMES ITS BUSINESS ALAGA — OR IS NAMED INTO ONE ────────
   // Opening a shop wrote the business a `dependents` row named after the shop
@@ -1247,7 +1248,7 @@ export async function updateVendorWebsiteField(
     .eq('vendor_profile_id', shopId);
   if (error) {
     // Surface the common slug-collision case with friendly copy.
-    return { ok: false, error: error.message };
+    return { ok: false, error: shopSaveRefused(`updateVendorWebsiteField · ${field}`, error) };
   }
 
   revalidateShopPage(shopId);

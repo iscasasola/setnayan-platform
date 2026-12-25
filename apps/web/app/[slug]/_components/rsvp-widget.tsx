@@ -1047,8 +1047,8 @@ export function RsvpWidget({
           <TermsUnlessDeclining parts={inviteChapters.length} instead={<PrivacyNoticeLine />}>
             <RsvpTermsTick />
           </TermsUnlessDeclining>
-          <ReplySubmit className="button-primary min-h-[48px] w-full" pendingLabel="Sending…">
-            Send my reply
+          <ReplySubmit className="button-primary min-h-[48px] w-full" pendingLabel={replyLocked ? 'Saving…' : 'Sending…'}>
+            {replyLocked ? 'Save my details' : 'Send my reply'}
           </ReplySubmit>
         </div>
       ) : (

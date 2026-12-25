@@ -162,16 +162,16 @@ test('(7) the landing page draws the Save the Date form on the rule’s "no", fr
   assert.match(page, /const destination = arrivalDestinationFor\(\{/);
   const pre = page.slice(page.indexOf("if (unreplied && ticket !== 'full') {"));
   const block = pre.slice(0, pre.indexOf('\n  }\n'));
-  // Exactly one of the two is drawn, on the rule.
-  assert.match(block, /\{replyAsked \? null : \(\s*<LandingSaveTheDate\b/, 'the Save the Date landing is not drawn on the rule’s "no"');
-  assert.match(block, /\{replyAsked \? \(\s*<LandingPreReply\b/, 'the invitation’s landing is drawn while nothing is asked');
+  // Exactly one of the two is drawn, on the rule. 🔒 2026-12-25: a list the host locked first asks nothing either.
+  assert.match(block, /\{replyAsked && !lockedBeforeReply \? null : \(\s*<LandingSaveTheDate\b/, 'the Save the Date landing is not drawn on the rule’s "no"');
+  assert.match(block, /\{replyAsked && !lockedBeforeReply \? \(\s*<LandingPreReply\b/, 'the invitation’s landing is drawn while nothing is asked');
   assert.match(block, /eyebrow=\{justIn \? REQUEST_WORDS\.inTitle : stageEyebrow\}/);
   assert.match(page, /const stageEyebrow = replyAsked \? undefined : PUBLIC_STAGE_LABELS\.save_the_date;/);
   assert.match(page, /const saveTheDateDoor = \{ href: `\/\$\{home\}`, label: destinationWords\.cta \};/);
-  assert.match(page, /askToReply: replyAsked \|\| canvas,/);
+  assert.match(page, /askToReply: \(replyAsked && !lockedBeforeReply\) \|\| canvas,/);
   // No Reply button on the other pre-reply arm either (a plus-one holding a full ticket).
   // 📬 …and with the couple's window shut, the window's words stand in the button's place (owner 2026-10-14).
-  assert.match(page, /\{unreplied \? \(\s*!replyAsked \? null : repliesShut \? \(\s*<div data-landing="reply" data-reply-window=\{replies\.state\}[\s\S]{0,400}?\) : \(\s*<div data-landing="reply">/);
+  assert.match(page, /\{unreplied \? \(\s*!replyAsked \|\| lockedBeforeReply \? null : repliesShut \? \(\s*<div data-landing="reply" data-reply-window=\{replies\.state\}[\s\S]{0,400}?\) : \(\s*<div data-landing="reply">/);
   // The time comes through the guests' own schedule read, and only for a real day.
   assert.match(page, /if \(precision === 'day' && event\.event_date\) \{\s*try \{\s*ceremonyTime = blockTime\(\s*ceremonyBlock\(await fetchPublicScheduleBlocks\(/);
 });

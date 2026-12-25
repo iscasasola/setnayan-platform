@@ -103,7 +103,7 @@ test('C · "Reply to the invitation" shows only until they reply; "Change my rep
   // The button is mounted ONLY inside the unreplied branch.
   const btn = ENTER.indexOf('data-landing="reply"');
   const gate = ENTER.lastIndexOf('{unreplied ? (', btn);
-  assert.ok(gate > -1 && btn - gate < 80, 'the reply button is no longer gated on "not replied yet"');
+  assert.ok(gate > -1 && btn - gate < 120, 'the reply button is no longer gated on "not replied yet"');
   assert.match(ENTER, /const unreplied = reply === 'unreplied' && !canvas;/);
   assert.match(ENTER, /\{LANDING_WORDS\.reply\}/);
   assert.match(ENTER, /\{changeWords \? \(/, 'the small "Change my reply" is gone');

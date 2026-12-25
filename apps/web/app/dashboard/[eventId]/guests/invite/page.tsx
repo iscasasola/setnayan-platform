@@ -50,11 +50,6 @@ export default async function GuestInvitePage({ params }: Props) {
         <h1 data-page-name="" className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
           <Send className="h-6 w-6 text-terracotta" /> Invite your guests
         </h1>
-        <p className="text-sm text-ink/60">
-          One link for everyone. A guest opens it and gives their name — we find them on your
-          list, or add them and ask you to confirm. They reply, and the email they give becomes
-          how they sign in. Nobody sees your guest list.
-        </p>
       </header>
 
       {/* The link, its QR, the pending-requests notice, the theme line and

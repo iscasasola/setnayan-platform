@@ -287,10 +287,10 @@ test('the plain-form wrapper is the shared catch and the shared line — said in
   const quote = read('app/_components/proposal-maker.tsx');
   assert.match(quote, /action=\{sendCustomProposalFromChat\}\s*saidInBar/);
   assert.match(quote, /<QuotePinnedBar formRef=\{formRef\}>\s*<NotThroughInBar \/>/);
-  assert.match(src, /setLost\(false\);\s*return guardFormAction/, 'the next press clears the line');
+  assert.match(src, /setLost\(false\);\s*setRefused\(null\);\s*return guardFormAction/, 'the next press clears the line');
   // …and in a form that is a row, the line wraps under the row instead of squeezing the button — on the form itself,
   // only while it holds the line (no bytes in the stylesheet every page parses).
-  assert.match(src, /style=\{lost \? \{ \.\.\.rest\.style, flexWrap: 'wrap' \} : rest\.style\}/);
+  assert.match(src, /style=\{lost \|\| refused \? \{ \.\.\.rest\.style, flexWrap: 'wrap' \} : rest\.style\}/);
   assert.match(src, /className="col-span-full mt-2 basis-full text-left"/);
   assert.match(read('app/vendor-dashboard/_components/not-through-line.tsx'), /data-not-through=""/);
 });

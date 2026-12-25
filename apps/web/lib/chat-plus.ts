@@ -295,6 +295,8 @@ export function supplierPlusRows(opts: {
    * server still has the final say.
    */
   verified?: boolean | null;
+  /** `false` = staff who do not answer for the shop: no Dates & times tile (the server refuses the send too). */
+  canAnswer?: boolean;
 }): PlusRow[] {
   const noQuoteYet = opts.hasQuote === false;
   const lockedAtBooking = !noQuoteYet && opts.booked === true;
@@ -329,7 +331,9 @@ export function supplierPlusRows(opts: {
     },
     { key: 'plan', label: 'Payment plan', line: 'Split the total into dated parts', card: 'plan', door: null },
     { key: 'payment', label: 'Ask for a payment', line: 'Request one part of the plan', card: 'payment', door: 'ask-payment', ...afterBooking },
-    { key: 'meeting', label: 'Dates & times', line: 'A meeting, a call, a time on the day', card: 'meeting', door: 'deal-or-meeting' },
+    ...(opts.canAnswer === false
+      ? []
+      : [{ key: 'meeting', label: 'Dates & times', line: 'A meeting, a call, a time on the day', card: 'meeting', door: 'deal-or-meeting' } as PlusRow]),
     // ONE phone picker (owner 11 Nov, "dupes"): the card's "From your phone" is the composer's own input — photo, video
     // or PDF — and its Portfolio source is drawn shut with its reason until the album build.
     { key: 'photos', label: 'Photos & files', line: 'Upload pictures, plans, contracts', card: 'photos', door: 'share-file' },

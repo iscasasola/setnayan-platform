@@ -44,3 +44,9 @@ export const SUPPLIER_SEAT_ROLE: Readonly<Record<SupplierSeatKind, string>> = {
   coordination: 'Coordinator · not booked yet',
   supplier: 'Supplier',
 };
+
+/** The event's Chats page for that seat: the other suppliers' chats are the hosts' and their team's. */
+export const SUPPLIER_SEAT_CHATS: Readonly<Record<SupplierSeatKind, string>> = {
+  coordination: 'The chats with the event’s suppliers open once the hosts book you. Your own chat with the hosts is in your shop’s Chats.',
+  supplier: 'The chats with the event’s suppliers are for the hosts and their team. Your own chat with the hosts is in your shop’s Chats.',
+};

@@ -74,3 +74,8 @@ test('Today never calls a guest list the hosts kept closed an empty one', () => 
   assert.match(src, /guestList: eventNeeds\.guestList && !raw\.guestListClosed/);
   assert.equal(src.match(/needs: shownNeeds,/g)?.length, 2, 'the next step and the numbers both leave it out');
 });
+
+test('the hosts read that Seats opens with Guests before they press it', () => {
+  const src = readFileSync(join(process.cwd(), 'app/dashboard/[eventId]/details/_components/people-with-access.tsx'), 'utf8');
+  assert.match(src, /cell\.area === 'seat_plan' && !row\.ended && shown\.guest_list === 'off' \? \(/, 'the line follows what the screen shows, not only what is saved');
+});

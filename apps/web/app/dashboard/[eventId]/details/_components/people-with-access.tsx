@@ -28,7 +28,7 @@ import {
 } from '@/lib/people-with-access';
 import { setDelegateArea, removeHost } from '@/app/dashboard/[eventId]/hosts/actions';
 import { setGuestAccess } from '@/app/dashboard/[eventId]/guests/[guestId]/access-actions';
-import { SEATS_NEED_GUESTS, SUPPLIER_SEAT_NOTE, seatsWaitOnGuests } from '@/lib/supplier-seat';
+import { SEATS_NEED_GUESTS, SUPPLIER_SEAT_NOTE } from '@/lib/supplier-seat';
 import { SWITCH_BUTTON, SwitchTrack } from '@/app/_components/switch-track';
 import { ClaimAccessCard } from '@/app/dashboard/[eventId]/access-requests/_components/claim-access-card';
 import type { ClaimAccessAsk } from '@/lib/claim-access-asks';
@@ -174,15 +174,23 @@ function AreaPicks({
           const fixed = !cell.choices;
           return (
             <li key={cell.area} className="flex min-h-11 items-center justify-between gap-3 py-1" data-area={cell.area}>
-              <InfoTip
-                label={cell.label}
-                ariaLabel={`What ${cell.label} lets them do`}
-                labelClassName="text-[13px] text-ink/75"
-                align="start"
-                className="inline-flex min-w-0 items-center gap-1"
-              >
-                {fixed ? `${DELEGATE_AREA_DOES[cell.area]} ${FIXED_AREA_WHY}` : DELEGATE_AREA_DOES[cell.area]}
-              </InfoTip>
+              <div className="min-w-0">
+                <InfoTip
+                  label={cell.label}
+                  ariaLabel={`What ${cell.label} lets them do`}
+                  labelClassName="text-[13px] text-ink/75"
+                  align="start"
+                  className="inline-flex min-w-0 items-center gap-1"
+                >
+                  {fixed ? `${DELEGATE_AREA_DOES[cell.area]} ${FIXED_AREA_WHY}` : DELEGATE_AREA_DOES[cell.area]}
+                </InfoTip>
+                {/* Said while Guests is Off, so the hosts read it before they press: a press saves at once. */}
+                {cell.area === 'seat_plan' && !row.ended && shown.guest_list === 'off' ? (
+                  <p className="text-sn-sm text-ink/70" data-seats-need-guests="">
+                    {SEATS_NEED_GUESTS}
+                  </p>
+                ) : null}
+              </div>
               <AreaToggle
                 label={`${row.name} · ${cell.label}`}
                 choice={choice}
@@ -454,11 +462,6 @@ function PersonItem({
       {row.supplierSeat && !row.isViewer ? (
         <p className="text-sn-sm text-ink/70" data-supplier-seat-note="">
           {SUPPLIER_SEAT_NOTE[row.supplierSeat]}
-        </p>
-      ) : null}
-      {row.areas && !row.isViewer && seatsWaitOnGuests(row.areas.filter((c) => c.choice !== 'off').map((c) => c.area)) ? (
-        <p className="text-sn-sm text-ink/70" data-seats-need-guests="">
-          {SEATS_NEED_GUESTS}
         </p>
       ) : null}
       {/* ⚙ The supplier's "Their photos in your Memories" switch left for Suppliers ⚙ (owner 2026-10-27, "SUPPLIERS GETS

@@ -116,9 +116,9 @@ import {
   avTemplateOf,
   partDueWords,
   payTemplateOf,
+  planPartsOf,
   type TemplateKind,
 } from '@/lib/toolkit-templates';
-import { planItemsToDrafts } from '@/lib/vendor-pay-plans';
 import { TemplateShelfRow, TemplateTile, templateHref } from './template-views';
 import { KindWord, PlanBar } from './template-bar';
 import { TemplatePlanEditor, TemplateRemove } from './template-client';
@@ -1481,9 +1481,7 @@ function TemplateItem({ d, of, templateKey }: { d: StoreData; of: TemplateKind; 
   const firstFor = t.forCategories[0] ?? 'Any service';
   const forWords = t.forCategories.length > 1 ? `${firstFor} +${formatCount(t.forCategories.length - 1)} more` : firstFor;
   // The plan as the shop now has it (it may have changed parts since Install), else the template's own parts.
-  const savedParts = plan
-    ? (planItemsToDrafts(plan.items) ?? []).map((x) => ({ label: x.label, pct: x.percent ?? 0, anchor: x.due_anchor ?? ('before_event' as const), days: x.due_offset_days ?? 0 }))
-    : null;
+  const savedParts = plan ? planPartsOf(plan.items) : null;
   const parts = savedParts ?? pay?.parts ?? [];
   const button =
     row === null ? (

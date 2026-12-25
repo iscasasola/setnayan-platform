@@ -135,6 +135,11 @@ export function EditorialMediaStudio({
   const [staged, setStaged] = useState<Staged[]>([]);
   const [busy, setBusy] = useState<null | string>(null);
   const [error, setError] = useState<string | null>(null);
+  // The answer to a press on the pinned row is drawn in the page above it: bring it into view.
+  const errorLine = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (error) errorLine.current?.scrollIntoView({ block: 'center' });
+  }, [error]);
   const [saving, setSaving] = useState(false);
   const photoInput = useRef<HTMLInputElement | null>(null);
   const clipInput = useRef<HTMLInputElement | null>(null);
@@ -357,9 +362,11 @@ export function EditorialMediaStudio({
         </p>
       ) : null}
       {error ? (
-        <PartNote tone="danger" icon={Info} role="alert">
-          {error}
-        </PartNote>
+        <div ref={errorLine}>
+          <PartNote tone="danger" icon={Info} role="alert">
+            {error}
+          </PartNote>
+        </div>
       ) : null}
 
       {/* Add photos · Add a clip at equal width, then Submit — the thumb row (the shell's pinned bar from 701) */}

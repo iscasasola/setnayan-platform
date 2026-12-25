@@ -427,7 +427,10 @@ export async function getGuestLiveGallery(
 export const OWN_SHOTS_SHOWN = 30;
 export type GuestOwnShot = {
   id: string;
+  /** The picture on the tile; for a video, its still. */
   url: string;
+  /** 🎬 The video to play (its web copy, the one copy a guest is served), or absent for a photo. */
+  clipUrl?: string | null;
   capturedAt: string | null;
   /** Which lane it came by — the Save link and the wall switch both ask. */
   sourceTable: CaptureSourceTable;
@@ -464,11 +467,19 @@ export async function getSeatOwnShots(eventId: string, seatId: string, limit = 1
  * THE ONE READ BEHIND BOTH. 📷 MY SHOTS COUNTS THE SEAT'S SHOTS (live fault 6 Dec 2026, the owner's own event: My shots
  * said "0 from this phone" on a seat camera that had taken shots). A seat's shots are recorded by `recordSeatCapture`
  * into `papic_photos` (`paparazzi_seat_id`), a guest's into `papic_guest_captures` (`guest_id`); this read asked only
- * the second. It now reads both with the SAME filters — clean, photo, not hidden — the same blur gate and the same web
+ * the second. It now reads both with the SAME filters — clean, not hidden, a photo or a playable video — the same blur gate and the same web
  * copy, newest first; `total` is both counts. A refused read of either is `null` (never a short list or a 0).
  */
 /** `readOwnShots`' seat half for a guest: the seats whose `guest_id` is theirs, joined in the same request. */
 export const SEATS_HELD_BY_THIS_GUEST = 'held-by-this-guest' as const;
+
+/**
+ * 🎬 THE GUEST'S OWN VIDEOS TOO (guest walk, 25 Dec 2026: "Your shots" listed photos only, so a guest who filmed a video
+ * never saw it again). Which video: one whose WEB COPY exists — the only copy a guest is ever served (the original may
+ * carry where it was filmed), the same rule "Save to Photos" already keeps (`lib/papic-own-save-copies.ts`). One still
+ * waiting for its web copy is not counted either, so the number always matches what is drawn.
+ */
+const OWN_PHOTOS_AND_READY_CLIPS = (kind: 'media_type' | 'photo_type') => `${kind}.eq.photo,clip_web_r2_key.not.is.null`;
 
 export async function readOwnShots(
   admin: ReturnType<typeof createAdminClient>,
@@ -481,11 +492,11 @@ export async function readOwnShots(
     who.guestId
       ? admin
           .from('papic_guest_captures')
-          .select('capture_id, thumb_r2_key, display_r2_key, captured_at', { count: 'exact' })
+          .select('capture_id, media_type, thumb_r2_key, display_r2_key, poster_r2_key, clip_web_r2_key, captured_at', { count: 'exact' })
           .eq('event_id', eventId)
           .eq('guest_id', who.guestId)
           .eq('moderation_state', 'clean')
-          .eq('media_type', 'photo')
+          .or(OWN_PHOTOS_AND_READY_CLIPS('media_type'))
           .is('hidden_at', null)
           .order('captured_at', { ascending: false })
           .limit(limit)
@@ -494,11 +505,11 @@ export async function readOwnShots(
       ? who.guestId
         ? admin
             .from('papic_photos')
-            .select('photo_id, thumb_r2_key, display_r2_key, captured_at, paparazzi_seats!inner(guest_id)', { count: 'exact' })
+            .select('photo_id, photo_type, thumb_r2_key, display_r2_key, poster_r2_key, clip_web_r2_key, captured_at, paparazzi_seats!inner(guest_id)', { count: 'exact' })
             .eq('event_id', eventId)
             .eq('paparazzi_seats.guest_id', who.guestId)
             .eq('moderation_state', 'clean')
-            .eq('photo_type', 'photo')
+            .or(OWN_PHOTOS_AND_READY_CLIPS('photo_type'))
             .is('hidden_at', null)
             .order('captured_at', { ascending: false })
             .limit(limit)
@@ -506,11 +517,11 @@ export async function readOwnShots(
       : who.seatIds.length > 0
       ? admin
           .from('papic_photos')
-          .select('photo_id, thumb_r2_key, display_r2_key, captured_at', { count: 'exact' })
+          .select('photo_id, photo_type, thumb_r2_key, display_r2_key, poster_r2_key, clip_web_r2_key, captured_at', { count: 'exact' })
           .eq('event_id', eventId)
           .in('paparazzi_seat_id', [...who.seatIds])
           .eq('moderation_state', 'clean')
-          .eq('photo_type', 'photo')
+          .or(OWN_PHOTOS_AND_READY_CLIPS('photo_type'))
           .is('hidden_at', null)
           .order('captured_at', { ascending: false })
           .limit(limit)
@@ -521,15 +532,28 @@ export async function readOwnShots(
   if (captures.error || photos.error) return null;
   // The stored object a tile draws — the thumb, else the display copy. (Not named `key`: the secret scan reads
   // `key: <column>` as a credential.)
-  type Row = { sourceTable: CaptureSourceTable; id: string; stored: string | null; capturedAt: string | null };
-  const smallest = (r: { thumb_r2_key: string | null; display_r2_key: string | null }) => r.thumb_r2_key ?? r.display_r2_key;
+  type Row = { sourceTable: CaptureSourceTable; id: string; stored: string | null; clip: string | null; isClip: boolean; capturedAt: string | null };
+  type Stored = { thumb_r2_key: string | null; display_r2_key: string | null; poster_r2_key?: string | null; clip_web_r2_key?: string | null; captured_at: string | null };
+  const drawn = (r: Stored, kind: string | null | undefined) => {
+    const isClip = kind === 'clip';
+    return {
+      isClip,
+      stored: isClip ? (r.poster_r2_key ?? r.thumb_r2_key) : (r.thumb_r2_key ?? r.display_r2_key),
+      clip: isClip ? (r.clip_web_r2_key ?? null) : null,
+      capturedAt: r.captured_at,
+    };
+  };
   const rows: Row[] = [
-    ...((captures.data ?? []) as Array<{ capture_id: string; thumb_r2_key: string | null; display_r2_key: string | null; captured_at: string | null }>).map(
-      (r) => ({ sourceTable: 'papic_guest_captures' as const, id: r.capture_id, stored: smallest(r), capturedAt: r.captured_at }),
-    ),
-    ...((photos.data ?? []) as Array<{ photo_id: string; thumb_r2_key: string | null; display_r2_key: string | null; captured_at: string | null }>).map(
-      (r) => ({ sourceTable: 'papic_photos' as const, id: r.photo_id, stored: smallest(r), capturedAt: r.captured_at }),
-    ),
+    ...((captures.data ?? []) as Array<Stored & { capture_id: string; media_type?: string | null }>).map((r) => ({
+      sourceTable: 'papic_guest_captures' as const,
+      id: r.capture_id,
+      ...drawn(r, r.media_type),
+    })),
+    ...((photos.data ?? []) as unknown as Array<Stored & { photo_id: string; photo_type?: string | null }>).map((r) => ({
+      sourceTable: 'papic_photos' as const,
+      id: r.photo_id,
+      ...drawn(r, r.photo_type),
+    })),
   ]
     .sort((a, b) => (b.capturedAt ?? '').localeCompare(a.capturedAt ?? ''))
     .slice(0, limit);
@@ -544,14 +568,21 @@ export async function readOwnShots(
   if (gate.failed) return null;
   const shots = (
     await Promise.all(
-      rows.map(async (r) => {
-        const key = guestSafeKeyForCapture(gate, { sourceTable: r.sourceTable, sourceId: r.id }, r.stored, 'thumb');
-        if (!key) return null;
-        const url = await displayUrlForStoredAsset(key, { ttlSeconds: URL_TTL_SECONDS });
-        return url
+      rows.map(async (r): Promise<GuestOwnShot | null> => {
+        const tile = { sourceTable: r.sourceTable, sourceId: r.id };
+        const key = guestSafeKeyForCapture(gate, tile, r.stored, 'thumb');
+        // 🎬 The video asks the SAME gate: one that needs a blur has no safe form, so it is not listed at all.
+        const clipKey = r.isClip ? guestSafeKeyForCapture(gate, tile, r.clip, 'display') : null;
+        if (!key || (r.isClip && !clipKey)) return null;
+        const [url, clipUrl] = await Promise.all([
+          displayUrlForStoredAsset(key, { ttlSeconds: URL_TTL_SECONDS }),
+          clipKey ? displayUrlForStoredAsset(clipKey, { ttlSeconds: URL_TTL_SECONDS }) : null,
+        ]);
+        return url && (!r.isClip || clipUrl)
           ? {
               id: r.id,
               url,
+              ...(clipUrl ? { clipUrl } : {}),
               capturedAt: r.capturedAt,
               sourceTable: r.sourceTable,
               wall: wallStates ? (wallStates.get(wallTileKey(r.sourceTable, r.id)) ?? 'unknown') : ('off' as const),

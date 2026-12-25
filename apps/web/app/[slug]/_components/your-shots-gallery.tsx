@@ -112,6 +112,7 @@ export function YourShotsGallery({
       <YourShotTile
         id={s.id}
         previewUrl={s.url}
+        clipUrl={s.clipUrl ?? null}
         saveUrl={`/papic/me/${encodeURIComponent(qrToken)}/photo?id=${encodeURIComponent(s.id)}&src=${s.sourceTable === 'papic_photos' ? 'seat' : 'guest'}`}
         wall={wallEventId ? { eventId: wallEventId, sourceTable: s.sourceTable, state: s.wall } : null}
       />

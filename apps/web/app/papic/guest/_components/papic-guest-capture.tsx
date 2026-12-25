@@ -358,7 +358,7 @@ type Props = {
   /** 🖼 The guest's own earlier shots in this event's Memories (server-read,
    *  newest first) — the rest of "My shots" after this visit's (owner
    *  2026-10-24: this phone's shots, as a sheet over the camera). */
-  myShots?: ReadonlyArray<{ id: string; url: string }> | null;
+  myShots?: ReadonlyArray<{ id: string; url: string; clipUrl?: string | null }> | null;
   /** 🔌 A4-61: the earlier-shots read FAILED — the sheet says so instead of "Your shots land here". */
   myShotsUnread?: boolean;
   /** 🔌 A4-65: the live soft-stop line (`papic_event_pool_config.soft_stop_pct`); null = unread → last-resort default. */
@@ -2279,7 +2279,7 @@ export function PapicGuestCapture({
     ...sessionShots,
     // …and the ones still sending when this page was opened, unless the event already listed them.
     ...shotsLeft.filter((sh) => !drawnIds.has(sh.id) && !(sh.captureId && earlierIds.has(sh.captureId))),
-    ...(myShots ?? []).map((sh) => ({ id: sh.id, url: sh.url, media: 'photo' as const })),
+    ...(myShots ?? []).map((sh) => ({ id: sh.id, url: sh.url, media: sh.clipUrl ? ('clip' as const) : ('photo' as const), playUrl: sh.clipUrl ?? null })),
   ];
 
   /* 📷 The Pro dress prints the event's logo on the shutter's aperture blades (whole while it is shut); free keeps the

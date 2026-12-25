@@ -3,7 +3,7 @@
  * had taken shots said "0 from this phone": the own-shots read asked only `papic_guest_captures`, while a seat's shots
  * are recorded into `papic_photos` (`recordSeatCapture`, `paparazzi_seat_id`). Proven here against a stubbed client:
  *   · a seat's shots are counted and listed, newest first, merged with a guest's own;
- *   · the seat half carries the same filters as the guest half (clean · photo · not hidden);
+ *   · the seat half carries the same filters as the guest half (clean · not hidden · a photo, or a video with its web copy);
  *   · a refused read of EITHER half is a failed read (null), never a short list or a 0;
  *   · the seat camera page reads them and hands the failure to the sheet.
  */
@@ -47,7 +47,7 @@ function stubAdmin(results: Record<string, Result>) {
   const client = {
     from(table: string) {
       const builder: Record<string, unknown> = {};
-      for (const m of ['select', 'eq', 'neq', 'is', 'in', 'order', 'limit', 'not']) {
+      for (const m of ['select', 'eq', 'neq', 'is', 'in', 'order', 'limit', 'not', 'or']) {
         builder[m] = (...args: unknown[]) => {
           calls.push({ table, method: m, args });
           return builder;
@@ -89,7 +89,7 @@ test('a guest who also holds a seat sees both, newest first, counted together', 
   assert.deepEqual(got.shots.map((s) => s.id), ['p1', 'c1', 'p0']);
 });
 
-test('the seat half carries the guest half’s filters — clean, photo, not hidden, this event, these seats', async () => {
+test('the seat half carries the guest half’s filters — clean, a photo or a playable video, not hidden, this event, these seats', async () => {
   const { client, calls } = stubAdmin({ papic_photos: { data: [], error: null, count: 0 } });
   await readOwnShots(client, 'ev-1', { guestId: null, seatIds: ['seat-1'] }, 30);
   const seat = calls.filter((c) => c.table === 'papic_photos');
@@ -98,9 +98,37 @@ test('the seat half carries the guest half’s filters — clean, photo, not hid
   assert.ok(has('eq', ['event_id', 'ev-1']), 'not scoped to the event');
   assert.ok(has('in', ['paparazzi_seat_id', ['seat-1']]), 'not scoped to the seat');
   assert.ok(has('eq', ['moderation_state', 'clean']), 'an unscreened shot could show');
-  assert.ok(has('eq', ['photo_type', 'photo']), 'clips would be listed as photos');
+  assert.ok(has('or', ['photo_type.eq.photo,clip_web_r2_key.not.is.null']), 'a video with no web copy would be counted and never drawn');
   assert.ok(has('is', ['hidden_at', null]), 'a hidden shot would show');
   assert.ok(!calls.some((c) => c.table === 'papic_guest_captures'), 'a seat with no guest asked the guest table');
+});
+
+test('🎬 the guest’s own video is listed with its still and its web copy', async () => {
+  const clip = (id: string, at: string) => ({
+    capture_id: id, media_type: 'clip', thumb_r2_key: null, display_r2_key: null, captured_at: at,
+    poster_r2_key: `https://media.example/${id}.jpg`, clip_web_r2_key: `https://media.example/${id}.mp4`, r2_object_key: 'https://media.example/raw.mov',
+  });
+  const both = { papic_guest_captures: { data: [clip('v1', '2026-12-06T09:00:00Z'), { ...capture('c1', '2026-12-06T08:00:00Z'), media_type: 'photo' }], error: null, count: 2 } };
+  const { client, calls } = stubAdmin(both);
+  const got = await readOwnShots(client, 'ev-1', { guestId: 'g-1', seatIds: [] }, 30);
+  assert.ok(got);
+  assert.deepEqual(got.shots.map((s) => [s.id, s.url, s.clipUrl ?? null]), [
+    ['v1', 'https://media.example/v1.jpg', 'https://media.example/v1.mp4'],
+    ['c1', 'https://media.example/c1.webp', null],
+  ]);
+  const asked = calls.filter((c) => c.table === 'papic_guest_captures');
+  assert.ok(asked.some((c) => c.method === 'or' && c.args[0] === 'media_type.eq.photo,clip_web_r2_key.not.is.null'));
+  assert.ok(!asked.some((c) => c.method === 'select' && String(c.args[0]).includes('r2_object_key')), 'the original of a video is never served to a guest');
+});
+
+test('🎬 a video plays where it is listed: the Hub’s tile, and the camera’s My shots', () => {
+  const read = (p: string) => readFileSync(join(process.cwd(), p), 'utf8');
+  assert.match(read('lib/guest-live-gallery.ts'), /const clipKey = r\.isClip \? guestSafeKeyForCapture\(gate, tile, r\.clip, 'display'\) : null;\s*if \(!key \|\| \(r\.isClip && !clipKey\)\) return null;/, 'a video skips the blur gate');
+  assert.match(read('app/[slug]/_components/your-shots-gallery.tsx'), /clipUrl=\{s\.clipUrl \?\? null\}/);
+  assert.match(read('app/[slug]/_components/your-shot-tile.tsx'), /kind=\{clipUrl \? 'clip' : 'photo'\}/);
+  assert.match(read('app/papic/guest/_components/papic-guest-capture.tsx'), /playUrl: sh\.clipUrl \?\? null/);
+  assert.match(read('app/papic/guest/_components/my-shots-sheet.tsx'), /<video src=\{viewing\.playUrl\} poster=\{viewing\.url\} controls playsInline/);
+  assert.match(read('app/papic/guest/_components/save-to-photos.tsx'), /shot\.media === 'clip' \? shot\.playUrl : shot\.url/, 'a video would be saved as its still');
 });
 
 test('a refused read of either half is a failed read — never a short list, never 0', async () => {

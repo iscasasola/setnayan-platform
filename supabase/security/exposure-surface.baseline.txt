@@ -9,13 +9,13 @@
 # See README.md next to this file before changing it. Adding lines is a
 # WIDENING and fails CI; removing lines is a NARROWING and does not.
 #
-# facts: 8811
+# facts: 8810
 #   schema    4
 #   rls       0
 #   rlsforce  0
 #   tpriv     701
 #   col       6367
-#   policy    1281
+#   policy    1280
 #   view      9
 #   func      449
 #
@@ -7572,10 +7572,9 @@ policy	public.event_wish_items|lh_ro_upd_event_wish_items	mode=RESTRICTIVE cmd=U
 policy	public.events|anon_cannot_create_public_event	mode=RESTRICTIVE cmd=INSERT roles=authenticated using=NULL check=((((( SELECT auth.jwt() AS jwt) ->> 'is_anonymous'::text))::boolean IS NOT TRUE) OR ((landing_page_visibility = 'private'::text) AND (scheduled_launch_at IS NULL)))
 policy	public.events|anon_cannot_publish_event	mode=RESTRICTIVE cmd=UPDATE roles=authenticated using=true check=((((( SELECT auth.jwt() AS jwt) ->> 'is_anonymous'::text))::boolean IS NOT TRUE) OR ((landing_page_visibility = 'private'::text) AND (scheduled_launch_at IS NULL)))
 policy	public.events|authenticated_can_create_event	mode=PERMISSIVE cmd=INSERT roles=authenticated using=NULL check=true
-policy	public.events|community_member_can_read_events	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((community_id IS NOT NULL) AND (community_id IN ( SELECT current_community_ids() AS current_community_ids))) check=NULL
 policy	public.events|couple_can_delete_event	mode=PERMISSIVE cmd=DELETE roles=authenticated using=((event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) OR ( SELECT is_admin() AS is_admin)) check=NULL
 policy	public.events|couple_can_update_event	mode=PERMISSIVE cmd=UPDATE roles=authenticated using=((event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) OR ( SELECT is_admin() AS is_admin)) check=NULL
-policy	public.events|event_member_can_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(event_id IN ( SELECT current_event_ids() AS current_event_ids)) check=NULL
+policy	public.events|event_member_can_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(event_id IN ( SELECT current_event_team_ids() AS current_event_team_ids)) check=NULL
 policy	public.events|events_moderator_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(event_id IN ( SELECT current_moderator_event_ids() AS current_moderator_event_ids)) check=NULL
 policy	public.faith_vocab|faith_vocab_admin_write	mode=PERMISSIVE cmd=ALL roles=PUBLIC using=( SELECT is_admin() AS is_admin) check=( SELECT is_admin() AS is_admin)
 policy	public.faith_vocab|faith_vocab_read_all	mode=PERMISSIVE cmd=SELECT roles=PUBLIC using=true check=NULL

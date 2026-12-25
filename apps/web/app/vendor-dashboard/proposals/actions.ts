@@ -310,17 +310,13 @@ export async function respondToProposal(formData: FormData) {
   // refreshed below so the sheet stops offering "Accept quote" (live walk M14, 9 Dec 2026).
   const { data: proposal } = await supabase
     .from('vendor_proposals')
-    .select('line_items, event_id, vendor_profile_id')
+    .select('line_items, event_id')
     .eq('proposal_id', proposalId)
     .maybeSingle();
   const proposalEventId = typeof proposal?.event_id === 'string' ? proposal.event_id : null;
   const returnTo = safeThreadReturn(formData.get('return_to'));
-  // The hosts answer; so does somebody they let change Suppliers and see the amounts. The database refuses the rest too.
-  if (
-    proposalEventId &&
-    typeof proposal?.vendor_profile_id === 'string' &&
-    !(await mayAnswerQuotes(supabase, proposalEventId, proposal.vendor_profile_id))
-  ) {
+  // Only the hosts answer a quote. The database refuses everybody else too.
+  if (proposalEventId && !(await mayAnswerQuotes(supabase, proposalEventId))) {
     redirect(`${returnTo ?? `/proposals/${publicId}`}?notice=${QUOTE_IS_THE_HOSTS_NOTICE}`);
   }
   if (response === 'accepted') {

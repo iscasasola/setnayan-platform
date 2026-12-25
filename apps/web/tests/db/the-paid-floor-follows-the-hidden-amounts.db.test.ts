@@ -118,7 +118,7 @@ test('a price or a plan is not taken from somebody the amounts are withheld from
   assert.equal(await ask('helper', `SELECT public.ask_for_a_change($1, 'quote', 'Can they start earlier?', $2) IS NOT NULL AS v`, [id.thread, id.quote]), true);
 });
 
-test('a price or a plan is answered by somebody who may see it; words are answered as before', async () => {
+test('a price or a plan is answered by the hosts; words are answered as before', async () => {
   // An ask in the chat, as the database owner writes it; answered inside `ask()`, which puts everything back.
   const open = (by: 'supplier' | 'host', priced: 'price' | 'plan' | null) =>
     one<string>(
@@ -136,9 +136,11 @@ test('a price or a plan is answered by somebody who may see it; words are answer
   const plan = await open('supplier', 'plan');
   for (const a of ['accepted', 'declined']) {
     for (const askId of [price, plan]) assert.equal(await answer('helper', askId, a), 'refused: answer_change_ask: AMOUNTS_ARE_THE_HOSTS', a);
-    for (const who of ['host', 'budgetHelper']) assert.equal(await answer(who, price, a), a, `${who} ${a}`);
+    assert.equal(await answer('host', price, a), a, `host ${a}`);
+    // A coordinator who sees the amounts still does not answer for the hosts (drawing approved 2026-11-20).
+    assert.equal(await answer('budgetHelper', price, a), 'refused: answer_change_ask: QUOTE_IS_THE_HOSTS', a);
   }
-  for (const who of ['host', 'budgetHelper']) assert.equal(await answer(who, plan, 'declined'), 'declined', who);
+  assert.equal(await answer('host', plan, 'declined'), 'declined');
   assert.match(String(await answer('supplier', price, 'accepted')), /NOT_THE_HOSTS_SIDE/, 'the shop does not answer its own');
   // The shop answers what the hosts ask, priced or not.
   const hostPrice = await open('host', 'price');

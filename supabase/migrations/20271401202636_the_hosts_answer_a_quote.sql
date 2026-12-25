@@ -1,15 +1,30 @@
--- A quote is answered by the hosts, or by somebody they let change Suppliers and see the amounts.
+-- A quote is accepted or declined by the hosts.
 --
--- One question, `may_answer_quotes(event, shop)`, asked by the three functions that settle a price on the hosts' side:
---   respond_vendor_proposal  Accept / Decline a quote
---   answer_change_ask        Accept / Decline the shop's counter or payment plan (words are answered as before)
---   ask_for_a_change         send a counter or a payment plan (asking in words is unchanged)
+-- Two questions, asked by the three functions that settle a price on the hosts' side:
+--   may_answer_quotes(event)         the hosts, nobody else
+--       respond_vendor_proposal      Accept / Decline a quote
+--       answer_change_ask            Accept / Decline the shop's counter or payment plan (words are answered as before)
+--   may_propose_price(event, shop)   the hosts, or a seat with Suppliers on Edit and the amounts shown
+--       ask_for_a_change             send a counter or a payment plan (asking in words is unchanged)
 -- Their bodies are the live ones, with that one check added. The shop's own side is untouched.
--- The app asks the same question before it draws the buttons; until this is applied it draws them as before.
+-- The app asks the same questions before it draws the buttons; until this is applied it draws them as before.
 --
 -- Safe to run twice.
 
-CREATE OR REPLACE FUNCTION public.may_answer_quotes(p_event_id UUID, p_vendor_profile_id UUID)
+CREATE OR REPLACE FUNCTION public.may_answer_quotes(p_event_id UUID)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path TO 'public'
+AS $$
+  SELECT COALESCE(p_event_id IN (SELECT public.current_couple_event_ids()), FALSE);
+$$;
+
+COMMENT ON FUNCTION public.may_answer_quotes(UUID) IS
+  'May the caller accept or decline a quote, a counter or a payment plan on this event? The hosts only.';
+
+CREATE OR REPLACE FUNCTION public.may_propose_price(p_event_id UUID, p_vendor_profile_id UUID)
 RETURNS BOOLEAN
 LANGUAGE sql
 STABLE
@@ -17,21 +32,23 @@ SECURITY DEFINER
 SET search_path TO 'public'
 AS $$
   SELECT COALESCE(
-    p_event_id IN (SELECT public.current_couple_event_ids())
+    public.may_answer_quotes(p_event_id)
     OR (
       public.moderator_area_level(p_event_id, 'vendors') = 'edit'
       AND NOT public.chat_money_hidden(p_event_id, p_vendor_profile_id)
-      -- A coordinator whose own shop wrote the quote does not answer it for the hosts.
+      -- A coordinator whose own shop wrote the quote does not bargain over it for the hosts.
       AND p_vendor_profile_id NOT IN (SELECT public.current_vendor_profile_ids())
       AND p_vendor_profile_id NOT IN (SELECT public.current_vendor_ids())
     ), FALSE);
 $$;
 
-COMMENT ON FUNCTION public.may_answer_quotes(UUID, UUID) IS
-  'May the caller settle a price on the hosts'' side of this quote? The hosts; or a seat with Suppliers on Edit and the amounts shown, never for its own shop.';
+COMMENT ON FUNCTION public.may_propose_price(UUID, UUID) IS
+  'May the caller send this shop a counter or a payment plan for the hosts? The hosts; or a seat with Suppliers on Edit and the amounts shown, never for its own shop.';
 
-REVOKE ALL ON FUNCTION public.may_answer_quotes(UUID, UUID) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.may_answer_quotes(UUID, UUID) TO authenticated, service_role;
+REVOKE ALL ON FUNCTION public.may_answer_quotes(UUID) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.may_propose_price(UUID, UUID) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.may_answer_quotes(UUID) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.may_propose_price(UUID, UUID) TO authenticated, service_role;
 
 CREATE OR REPLACE FUNCTION public.respond_vendor_proposal(p_proposal_id uuid, p_response text, p_coarse_category text DEFAULT NULL::text)
  RETURNS void
@@ -69,8 +86,8 @@ BEGIN
     RAISE EXCEPTION 'not_your_event' USING ERRCODE = '42501';
   END IF;
 
-  -- The hosts, or a seat whose Suppliers level is Edit and whose amounts are shown.
-  IF NOT public.may_answer_quotes(v_event_id, v_vendor_profile_id) THEN
+  -- A seat on the event is not enough: the hosts answer.
+  IF NOT public.may_answer_quotes(v_event_id) THEN
     RAISE EXCEPTION 'quote_is_the_hosts_to_answer' USING ERRCODE = '42501';
   END IF;
 
@@ -189,7 +206,7 @@ BEGIN
   IF v_priced AND public.chat_money_hidden(v_ask.event_id, v_ask.vendor_profile_id) THEN
     RAISE EXCEPTION 'answer_change_ask: AMOUNTS_ARE_THE_HOSTS' USING ERRCODE = '42501';
   END IF;
-  IF v_priced AND v_ask.raised_by = 'supplier' AND NOT public.may_answer_quotes(v_ask.event_id, v_ask.vendor_profile_id) THEN
+  IF v_priced AND v_ask.raised_by = 'supplier' AND NOT public.may_answer_quotes(v_ask.event_id) THEN
     RAISE EXCEPTION 'answer_change_ask: QUOTE_IS_THE_HOSTS' USING ERRCODE = '42501';
   END IF;
   IF (p_answer = 'revised' AND v_priced) OR (p_answer = 'accepted' AND NOT v_priced) THEN
@@ -291,8 +308,8 @@ BEGIN
     RAISE EXCEPTION 'ask_for_a_change: AMOUNTS_ARE_THE_HOSTS' USING ERRCODE = '42501';
   END IF;
   IF (v_counter OR v_plan) AND NOT v_supplier
-     AND NOT public.may_answer_quotes(v_thread.event_id, v_thread.vendor_profile_id) THEN
-    RAISE EXCEPTION 'ask_for_a_change: QUOTE_IS_THE_HOSTS' USING ERRCODE = '42501';
+     AND NOT public.may_propose_price(v_thread.event_id, v_thread.vendor_profile_id) THEN
+    RAISE EXCEPTION 'ask_for_a_change: PRICE_IS_THE_HOSTS' USING ERRCODE = '42501';
   END IF;
 
   IF p_subject IN ('quote', 'plan') THEN

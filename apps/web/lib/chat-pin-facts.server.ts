@@ -13,7 +13,7 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import type { BookedMoney } from './booked-money-step.server';
-import { mayAnswerQuotes } from './quote-answer-right';
+import { mayAnswerQuotes, mayProposePrice } from './quote-answer-right';
 import { fetchDueFeeBills, FEE_BILLS_UNREADABLE } from './booking-fee-disclosure.server';
 import { resolveBudgetVisibility } from './budget-visibility';
 import { buildPinFacts, type PinFactInputs } from './chat-pin-facts';
@@ -37,8 +37,9 @@ export type ChatPinRead = {
    * `chat_amendment_items_read`), so the amounts never reach the browser from those reads.
    */
   streamMasked: boolean;
-  /** May this reader accept, decline or counter the quote on the hosts' side (`lib/quote-answer-right.ts`)? */
+  /** The hosts' side: may this reader accept or decline · send a counter or a plan (`lib/quote-answer-right.ts`)? */
   mayAnswerQuotes: boolean;
+  mayProposePrice: boolean;
   /** The newest quote expired (after this read's own expiry pass): its id, for "Send a new quotation". */
   expiredQuoteId: string | null;
 };
@@ -237,7 +238,8 @@ export async function readChatPinFacts(
           })
       : Promise.resolve(false);
 
-  const answerRead = args.side === 'couple' ? mayAnswerQuotes(supabase, args.eventId, args.vendorProfileId) : Promise.resolve(true);
+  const answerRead = args.side === 'couple' ? mayAnswerQuotes(supabase, args.eventId) : Promise.resolve(true);
+  const proposeRead = args.side === 'couple' ? mayProposePrice(supabase, args.eventId, args.vendorProfileId) : Promise.resolve(true);
 
   // 🗓 Rule 3 (SCHEDULES HAND-IN-HAND part (b), 12 Nov): the newest schedule-change line in this chat and the supplier's
   // own Seen (`event_supplier_schedule_marks`, their RLS). Supplier side only — the hosts' copy never pins.
@@ -279,7 +281,7 @@ export async function readChatPinFacts(
         })()
       : Promise.resolve(null);
 
-  const [quote, callTime, accessAsks, feeBills, coordinatorAgree, decisions, visibility, changes, hidden, scheduleChange, mayAnswer] = await Promise.all([
+  const [quote, callTime, accessAsks, feeBills, coordinatorAgree, decisions, visibility, changes, hidden, scheduleChange, mayAnswer, mayPropose] = await Promise.all([
     quoteRead,
     callTimeRead,
     accessRead,
@@ -291,6 +293,7 @@ export async function readChatPinFacts(
     hiddenRead,
     scheduleRead,
     answerRead,
+    proposeRead,
   ]);
   const masked = !visibility.mayRead || hidden === true;
 
@@ -316,6 +319,7 @@ export async function readChatPinFacts(
     masked,
     streamMasked: hidden === true,
     mayAnswerQuotes: mayAnswer,
+    mayProposePrice: mayPropose,
     expiredQuoteId: quote?.status === 'expired' ? quote.proposalId : null,
   };
 }

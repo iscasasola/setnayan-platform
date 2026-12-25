@@ -69,7 +69,7 @@ function openingPrice(wasCentavos: number): string {
 }
 
 /** The live quote AND this chat's asks — the counter editor reads both (their ask · your quote · the gap). */
-type Deal = { quote: NegotiationQuote | null; asks: ChangeAskRow[]; moneyHidden: boolean; mayAnswer?: boolean };
+type Deal = { quote: NegotiationQuote | null; asks: ChangeAskRow[]; moneyHidden: boolean; mayPropose?: boolean };
 
 function useNegotiation(threadId: string, seed?: Deal) {
   const [read, setRead] = useState<Read<Deal>>(seed !== undefined ? { at: 'ok', data: seed } : { at: 'loading' });
@@ -77,7 +77,7 @@ function useNegotiation(threadId: string, seed?: Deal) {
     setRead({ at: 'loading' });
     // A refused read of the asks is a refused read: the editor never draws "nobody is asking" over an unread list.
     void Promise.all([loadNegotiation(threadId), loadChangeAsks(threadId)]).then(([q, a]) =>
-      setRead(q.ok && a.ok ? { at: 'ok', data: { quote: q.quote, asks: a.asks, moneyHidden: q.moneyHidden, mayAnswer: q.mayAnswer } } : { at: 'failed' }),
+      setRead(q.ok && a.ok ? { at: 'ok', data: { quote: q.quote, asks: a.asks, moneyHidden: q.moneyHidden, mayPropose: q.mayPropose } } : { at: 'failed' }),
     );
   }, [threadId]);
   useEffect(() => {
@@ -135,7 +135,7 @@ export function NegotiateDraft({
     ) : read.data.moneyHidden ? (
       // 🔒 Withheld is not "none": a coordinator without Budget & payments is told whose it is, and is offered no price.
       <p className="text-sn-lg text-ink/70" data-negotiate-hosts-only="">The price here is the hosts&rsquo; to see and change ({HOSTS_ONLY}).</p>
-    ) : viewer === 'couple' && kind !== 'ask' && read.data.mayAnswer === false ? (
+    ) : viewer === 'couple' && kind !== 'ask' && read.data.mayPropose === false ? (
       <p className="text-sn-lg text-ink/70" data-negotiate-hosts-answer="">{QUOTE_PRICE_IS_THE_HOSTS}</p>
     ) : !quote ? (
       <EmptyLine line="No quote in this chat yet — there is nothing to negotiate." />
@@ -746,7 +746,7 @@ export function NegotiationCard({
   const ask = read.at === 'ok' ? read.data.ask! : null;
   const quote = read.at === 'ok' ? read.data.quote : null;
   const asks = read.at === 'ok' ? read.data.asks : [];
-  // The hosts' side: a reader who may not settle the price reads the card and is offered no answer.
+  // The hosts' side: a reader who is not a host reads the card and is offered no answer.
   const theHostsAnswer = viewer === 'couple' && read.at === 'ok' && read.data.mayAnswer === false;
   const mine = ask ? (ask.raisedBy === 'supplier') === (viewer === 'vendor') : false;
   const who = mine ? 'You' : viewer === 'vendor' ? 'The hosts' : 'The supplier';

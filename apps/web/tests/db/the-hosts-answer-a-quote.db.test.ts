@@ -1,10 +1,11 @@
 /**
- * A QUOTE IS ANSWERED BY THE HOSTS, OR BY SOMEBODY THEY LET CHANGE SUPPLIERS AND SEE THE AMOUNTS.
+ * A QUOTE IS ACCEPTED OR DECLINED BY THE HOSTS. A COUNTER MAY BE SENT BY SOMEBODY THEY LET CHANGE SUPPLIERS AND SEE
+ * THE AMOUNTS (approved drawing 2026-11-20: the coordinator does not Accept for the hosts, and sends a counter for them).
  *
  * Every person on one event asks for every way of settling a price on the hosts' side: Accept / Decline a quote
  * (`respond_vendor_proposal`), answer the shop's counter (`answer_change_ask`), send a counter (`ask_for_a_change`).
  *
- * Run (from apps/web): npx tsx --test tests/db/a-quote-is-answered-by-who-may-change-suppliers.db.test.ts
+ * Run (from apps/web): npx tsx --test tests/db/the-hosts-answer-a-quote.db.test.ts
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -17,7 +18,7 @@ let db: PGlite;
 const uid: Record<string, string> = {};
 const id: Record<string, string> = {};
 
-/** Every seat, the areas the hosts set, and whether they may settle a price. */
+/** Every seat, the areas the hosts set, and whether they may send a counter for the hosts. None of them answers. */
 const SEATS: Record<string, { kind: string; areas: Record<string, string | null>; may: boolean }> = {
   coordinator: { kind: 'wedding_planner_external', areas: { vendors: 'edit', budget: 'view' }, may: true },
   noAmounts: { kind: 'wedding_planner_external', areas: { vendors: 'edit', budget: null }, may: false },
@@ -99,22 +100,19 @@ test('the hosts accept and decline a quote', async () => {
   for (const a of ['accepted', 'declined']) assert.equal(await respond('host', a), true, a);
 });
 
-test('a seat answers a quote only with Suppliers on Edit and the amounts shown', async () => {
-  for (const [who, seat] of Object.entries(SEATS)) {
-    for (const a of ['accepted', 'declined']) {
-      const got = await respond(who, a);
-      if (seat.may) assert.equal(got, true, `${who} ${a}`);
-      else assert.match(String(got), /quote_is_the_hosts_to_answer/, `${who} ${a}`);
-    }
-  }
+test('no coordinator and no helper answers a quote, whatever their areas', async () => {
+  for (const who of Object.keys(SEATS))
+    for (const a of ['accepted', 'declined']) assert.match(String(await respond(who, a)), /quote_is_the_hosts_to_answer/, `${who} ${a}`);
 });
 
-test('a counter is answered, and sent, by the same people', async () => {
+test('a counter from the shop is answered by the hosts; one is sent by whoever sees the amounts and may change Suppliers', async () => {
   for (const [who, may] of [['host', true] as const, ...Object.entries(SEATS).map(([w, s]) => [w, s.may] as const)]) {
     const answer = await as(who, `SELECT public.answer_change_ask($1, 'declined') AS v`, [id.ask]);
     const counter = await as(who, `SELECT public.ask_for_a_change($1, 'quote', '', $2, NULL, 4800000) IS NOT NULL AS v`, [id.thread, id.quote]);
-    if (may) assert.deepEqual([answer, counter], ['declined', true], who);
-    else for (const got of [answer, counter]) assert.match(String(got), /QUOTE_IS_THE_HOSTS|AMOUNTS_ARE_THE_HOSTS/, `${who}: ${got}`);
+    if (who === 'host') assert.equal(answer, 'declined');
+    else assert.match(String(answer), /QUOTE_IS_THE_HOSTS|AMOUNTS_ARE_THE_HOSTS/, `${who}: ${answer}`);
+    if (may) assert.equal(counter, true, who);
+    else assert.match(String(counter), /PRICE_IS_THE_HOSTS|AMOUNTS_ARE_THE_HOSTS/, `${who}: ${counter}`);
   }
 });
 
@@ -126,11 +124,12 @@ test('the shop, a guest and a stranger cannot answer for the hosts; the shop sti
   );
 });
 
-test('a coordinator does not answer the quote of their own shop', async () => {
+test('a coordinator does not bargain for the hosts over the quote of their own shop', async () => {
   await db.exec('SAVEPOINT own');
   await db.query(`UPDATE public.vendor_profiles SET user_id = $2 WHERE vendor_profile_id = $1`, [id.shop, uid.coordinator]);
-  assert.match(String(await respond('coordinator', 'accepted')), /quote_is_the_hosts_to_answer/);
+  assert.equal(await as('coordinator', `SELECT public.may_propose_price($1, $2) AS v`, [id.event, id.shop]), false);
   await db.exec('ROLLBACK TO SAVEPOINT own');
+  assert.equal(await as('coordinator', `SELECT public.may_propose_price($1, $2) AS v`, [id.event, id.shop]), true);
 });
 
 test('a seat that was taken back answers nothing', async () => {
@@ -140,13 +139,14 @@ test('a seat that was taken back answers nothing', async () => {
   await db.exec('ROLLBACK TO SAVEPOINT gone');
 });
 
-test('somebody signed out may not ask the question', async () => {
-  assert.match(String(await as('nobody', `SELECT public.may_answer_quotes($1, $2) AS v`, [id.event, id.shop])), /permission denied/);
+test('somebody signed out may not ask either question', async () => {
+  assert.match(String(await as('nobody', `SELECT public.may_answer_quotes($1) AS v`, [id.event])), /permission denied/);
+  assert.match(String(await as('nobody', `SELECT public.may_propose_price($1, $2) AS v`, [id.event, id.shop])), /permission denied/);
 });
 
 test('the migration can run twice', async () => {
   const dir = join(process.cwd(), '..', '..', 'supabase', 'migrations');
-  const file = readdirSync(dir).find((f) => f.endsWith('_a_quote_is_answered_by_who_may_change_suppliers.sql'));
+  const file = readdirSync(dir).find((f) => f.endsWith('_the_hosts_answer_a_quote.sql'));
   assert.ok(file);
   await db.exec(readFileSync(join(dir, file), 'utf8'));
   assert.equal(await respond('host', 'accepted'), true);

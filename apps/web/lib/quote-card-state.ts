@@ -52,10 +52,11 @@ export type QuoteCardInput = {
   /** 25 Dec 2026 · its booking was cancelled (`quoteWasCancelled`, lib/cancelled-quote.ts). Absent = not known to be. */
   cancelled?: boolean;
   /**
-   * May this reader answer the quote on the hosts' side (`mayAnswerQuotes`)? A helper who only looks, or who is not
-   * shown the amounts, reads it and is offered no Accept and no counter. Absent = yes.
+   * May this reader accept or decline on the hosts' side (`mayAnswerQuotes`: the hosts alone)? Absent = yes.
    */
   mayAnswer?: boolean;
+  /** May this reader send a counter for the hosts (`mayProposePrice`)? Absent = yes. */
+  mayCounter?: boolean;
 };
 
 export type QuoteCardPrimary =
@@ -115,7 +116,7 @@ export type QuoteCardState = {
 const CONFIRMED_HANDSHAKE: ReadonlySet<LockRequestState> = new Set(['locked', 'requested']);
 
 export function quoteCardState(input: QuoteCardInput): QuoteCardState {
-  const { status, isLatest, viewer, handshake = null, version = null, cancelled = false, mayAnswer = true } = input;
+  const { status, isLatest, viewer, handshake = null, version = null, cancelled = false, mayAnswer = true, mayCounter = true } = input;
   const couple = viewer === 'couple';
   const updated = typeof version === 'number' && version > 1;
   const reviseLabel: QuoteCardState['reviseLabel'] = updated ? 'Update again' : 'Update this quote';
@@ -160,7 +161,7 @@ export function quoteCardState(input: QuoteCardInput): QuoteCardState {
   if (status === 'sent' || status === 'viewed') {
     return {
       primary: couple && mayAnswer ? { kind: 'review_accept', label: 'See the quote' } : view,
-      offerCounter: couple && mayAnswer,
+      offerCounter: couple && mayCounter,
       offerRevise: !couple,
       offerLock: false,
       offerLockAnswer: false,

@@ -162,9 +162,9 @@ export default async function ProposalDetailPage({ params, searchParams }: Props
     after(() => markProposalViewed(proposal.public_id, user.id));
   }
 
-  // Accept / Decline are drawn only for the hosts, or somebody they let change Suppliers and see the amounts.
+  // Accept / Decline are drawn only for the hosts.
   const pending = !isVendorSide && (proposal.status === 'sent' || proposal.status === 'viewed');
-  const mayAnswer = pending && proposal.event_id ? await mayAnswerQuotes(supabase, proposal.event_id, proposal.vendor_profile_id) : true;
+  const mayAnswer = pending && proposal.event_id ? await mayAnswerQuotes(supabase, proposal.event_id) : true;
 
   // Letterhead — vendor business identity (falls back to the frozen snapshot).
   // ⚠ `location_city`, NOT `city` — public.vendor_profiles has no `city`.

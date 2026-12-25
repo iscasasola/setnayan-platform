@@ -67,10 +67,13 @@ export function OpenShopLayer({ children }: { children: ReactNode }) {
   const [leaving, setLeaving] = useState(false);
   const leave = () => {
     setLeaving(true);
-    if (head.leaveTo) router.replace(head.leaveTo);
+    // One tick later: on a direct visit there is no close to play, so this runs inside the layer's own step back, which
+    // Next treats as a navigation and which would drop ours ("Closing…" stayed up, 25 Dec 2026).
+    const go = (to: string) => window.setTimeout(() => router.replace(to), 0);
+    if (head.leaveTo) go(head.leaveTo);
     // The layer's own Back entry is already off (the close played). Back past the door's own entries to the page the
     // person came from; Home when there is none.
-    else stepOutOfOpenShop(window, () => router.replace(HOME));
+    else stepOutOfOpenShop(window, () => go(HOME));
   };
   return (
     <SetHead.Provider value={setHead}>

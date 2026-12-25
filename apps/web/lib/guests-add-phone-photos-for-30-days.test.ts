@@ -47,7 +47,6 @@ import { AddPhonePhotosLink } from '../app/papic/_components/add-phone-photos-li
 
 /* `YourShotsGallery` draws the Memory-lane switch since 2026-12-24, whose action is server-only — a no-op out of webpack. */
 {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const Mod = require('node:module');
   const load = Mod._load;
   Mod._load = function (request: string, ...rest: unknown[]) {
@@ -55,7 +54,6 @@ import { AddPhonePhotosLink } from '../app/papic/_components/add-phone-photos-li
     return load.call(this, request, ...rest);
   };
 }
-// eslint-disable-next-line @typescript-eslint/no-require-imports
 const { YourShotsGallery } = require('../app/[slug]/_components/your-shots-gallery') as typeof import('../app/[slug]/_components/your-shots-gallery');
 
 // tsx compiles the components' JSX with the classic runtime outside Next, which reaches for a global React.

@@ -607,6 +607,7 @@ export async function submitRsvp(
     A failed `before` read has no stamp to ask with: written unconditionally,
     as it always was.
   */
+  const answeredAt = new Date().toISOString();
   const beforeStamp = ((before as { updated_at?: string | null } | null)?.updated_at ?? null) || null;
   const writeReply = (ifStillAt: string | null) => {
     const row = admin
@@ -632,7 +633,7 @@ export async function submitRsvp(
                 status === 'attending' || status === 'declined'
                   ? before?.rsvp_status === status
                     ? ((before?.rsvp_responded_at as string | null) ?? null)
-                    : new Date().toISOString()
+                    : answeredAt
                   : null,
               // 🧍 The stand-in they named (see `standInToWrite`) — with the answer, so it freezes with it.
               proxy_named_by_guest: standInToWrite,
@@ -702,6 +703,14 @@ export async function submitRsvp(
     redirect(evFail?.slug ? `/${evFail.slug}?rsvp=error` : `/${replySlug}?rsvp=error`);
   }
 
+  /* 👥 A NO TAKES THE PEOPLE THEY WERE BRINGING WITH IT (guest walk, 24 Dec 2026: a named +1 stayed "coming", seated and
+     counted after their host said no). As "Leave this event" already does (`leaveThisEvent`, controller default, 3 Dec).
+     A stand-in keeps the invitation going, so their +1 is left to the hosts. */
+  const leftWithThem =
+    !replyLocked && status === 'declined' && before?.rsvp_status !== 'declined' && !standInToWrite
+      ? await declineTheirPlusOnes(admin, eventId, guestId, answeredAt)
+      : 0;
+
   // ✉ …AND WHICH CHAPTERS (see "BY CHAPTER" above). Only with an answer that was written: a closed list froze the
   // answer, so it freezes the chapters with it. A write that did not land is said, never shown as sent.
   if (!replyLocked && chapterReply && chapterReply.replies.length > 0) {
@@ -770,7 +779,10 @@ export async function submitRsvp(
   // 'declined'` is TRUE — so this would run a seat reconcile on every details
   // edit for a finalized event. Harmless but pointless work; the answer, and
   // therefore the seating question, cannot have changed.
-  if (!replyLocked && status !== 'declined') {
+  // 👥 A guest who said no and is back waits for their +1s below: seating everyone else first can hand a +1's own chair
+  // to a stranger before the names are read (seen on the lab phone, 25 Dec 2026).
+  const backAfterANo = !replyLocked && status === 'attending' && before?.rsvp_status === 'declined';
+  if (!replyLocked && status !== 'declined' && !backAfterANo) {
     // ✦ A guest's own yes (seat plan § 4.4 "Seat new RSVPs for me"): gated by the host's ⋯ switch, fails closed.
     await applyReconcileForEvent(admin, eventId, { trigger: 'rsvp' });
   }
@@ -883,6 +895,9 @@ export async function submitRsvp(
         ? `${guestName} RSVP'd: ${statusLabel}`
         : `${guestName} updated their details`;
       const parts: string[] = [];
+      if (leftWithThem > 0) {
+        parts.push(leftWithThem === 1 ? 'Their plus-one is marked not attending too.' : `Their ${leftWithThem} plus-ones are marked not attending too.`);
+      }
       // ⚠ EVERY MEMBER OF `changed` MUST PRODUCE A SENTENCE, or the couple gets
       // a heading with nothing under it. Clearing a meal (beef → no preference)
       // used to yield changed=['meal'] and parts=[] — an email whose entire
@@ -975,7 +990,14 @@ export async function submitRsvp(
   // ── THE PERSON THEY ARE BRINGING — `nameTheSeats`, below. A seat that does
   // not take never costs the guest their reply, so its outcome is not awaited
   // into a refusal here (Me's "Save name" is where it is said).
-  await nameTheSeats(admin, eventId, guestId, formData, ask);
+  // Not on a no: the card still posts the yes path's boxes (hidden, their ticks on), which would call the +1s who just
+  // left with this guest "coming" again (seen on the lab phone, 25 Dec 2026).
+  if (status !== 'declined') await nameTheSeats(admin, eventId, guestId, formData, ask);
+  // After the names, so a +1 ticked again goes straight from no to coming and sits back in their own chair.
+  if (backAfterANo) {
+    await askTheirPlusOnesAgain(admin, eventId, guestId, (before?.rsvp_responded_at as string | null) ?? null);
+    await applyReconcileForEvent(admin, eventId, { trigger: 'rsvp' });
+  }
 
   /*
     🎵 THE SONG ON THE RSVP (owner 2026-09-27: the "Song request" switch must
@@ -1035,6 +1057,71 @@ export async function submitRsvp(
   // reply landed that it was not sent.
   if (toInvite && !ev?.slug) redirect(`${inviteEnterPath(replySlug)}?rsvp=${outcome}`);
   redirect(ev?.slug ? `${publicEventPath(ev.slug)}?rsvp=${outcome}` : `/${replySlug}?rsvp=${outcome}`);
+}
+
+/**
+ * 👥 THE PLUS-ONES LEAVE WITH THE GUEST WHO BROUGHT THEM. Their rows take the same no, at the SAME moment (`stamp`): that
+ * shared moment is how a later yes knows which of them left with this guest. A +1 whose own account holds the seat
+ * answers for themself (owner 2026-09-29) and is left alone. Their chairs are freed, and remembered, by the database's
+ * own decline rule (`free_seat_on_decline`). Returns how many left; a failure never costs the guest their reply.
+ */
+async function declineTheirPlusOnes(
+  admin: ReturnType<typeof createAdminClient>,
+  eventId: string,
+  guestId: string,
+  stamp: string,
+): Promise<number> {
+  const { data: rows, error: rowsErr } = await admin
+    .from('guests')
+    .select('guest_id')
+    .eq('event_id', eventId)
+    .eq('plus_one_of_guest_id', guestId)
+    .is('deleted_at', null)
+    .neq('rsvp_status', 'declined');
+  if (rowsErr) logQueryError('submitRsvp.plusOnesLeave (read)', rowsErr, { event_id: eventId, guest_id: guestId }, 'graceful_degrade');
+  const ids = ((rows ?? []) as Array<{ guest_id: string }>).map((r) => r.guest_id);
+  if (ids.length === 0) return 0;
+  const { data: linkedRows, error: linkedErr } = await admin.from('event_members').select('guest_id').eq('event_id', eventId).in('guest_id', ids);
+  if (linkedErr) {
+    // Unread is not "nobody": without this answer a person's own reply could be overwritten.
+    logQueryError('submitRsvp.plusOnesLeave (linked)', linkedErr, { event_id: eventId, guest_id: guestId }, 'graceful_degrade');
+    return 0;
+  }
+  const linked = new Set(((linkedRows ?? []) as Array<{ guest_id: string | null }>).map((r) => r.guest_id));
+  const leaving = ids.filter((id) => !linked.has(id));
+  if (leaving.length === 0) return 0;
+  const { data: left, error } = await admin
+    .from('guests')
+    .update({ rsvp_status: 'declined', rsvp_set_by: 'guest', rsvp_responded_at: stamp, updated_at: stamp })
+    .eq('event_id', eventId)
+    .eq('plus_one_of_guest_id', guestId)
+    .in('guest_id', leaving)
+    .select('guest_id');
+  if (error) logQueryError('submitRsvp.plusOnesLeave', error, { event_id: eventId, guest_id: guestId }, 'graceful_degrade');
+  return (left ?? []).length;
+}
+
+/**
+ * …AND A YES AGAIN ASKS ABOUT THEM AGAIN. A +1 who left with this guest's no (the same moment) and was not ticked
+ * "They're coming" just now goes back to "no reply yet" — never to coming on their behalf. One who said their own no, at
+ * another moment, keeps it.
+ */
+async function askTheirPlusOnesAgain(
+  admin: ReturnType<typeof createAdminClient>,
+  eventId: string,
+  guestId: string,
+  leftAt: string | null,
+): Promise<void> {
+  if (!leftAt) return;
+  const { error } = await admin
+    .from('guests')
+    .update({ rsvp_status: 'pending', rsvp_set_by: null, rsvp_responded_at: null, updated_at: new Date().toISOString() })
+    .eq('event_id', eventId)
+    .eq('plus_one_of_guest_id', guestId)
+    .eq('rsvp_status', 'declined')
+    .eq('rsvp_responded_at', leftAt)
+    .is('deleted_at', null);
+  if (error) logQueryError('submitRsvp.plusOnesAskedAgain', error, { event_id: eventId, guest_id: guestId }, 'graceful_degrade');
 }
 
 /**

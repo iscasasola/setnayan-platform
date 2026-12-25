@@ -5,9 +5,9 @@
 //
 // A vendor who is the couple's RECOMMENDED / first-pick for a category on an
 // event (event_vendors.selection_match_rank = 1) may submit up to 3 photos +
-// up to 3 five-second clips of their day-of service. The media auto-shows on
-// the couple's editorial once it clears the NSFW screen; the couple can hide
-// any item. Clips arrive already baked to a forward+reverse boomerang.
+// up to 3 five-second clips of their day-of service. Each is checked by the
+// picture screen, then the hosts choose what enters their Story; adding closes 30
+// days after the event (lib/story-photo-adds.ts). Clips arrive already baked to a forward+reverse boomerang.
 //
 // The eligibility gate + the 3-each cap are enforced HERE (not RLS): the
 // recommended-pick link runs event_vendors(selection_match_rank=1).service_id
@@ -22,9 +22,10 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { callerEventFeeBlocksAction } from '@/lib/caller-event-fee-gate.server';
 import { screenEditorialVendorMedia } from '@/lib/nsfw-screen';
+import { storyAddsRefusal } from '@/lib/story-photo-adds';
 import { editorialVendorMediaPolicy, parseClientRef } from '@/lib/r2-client-ref';
 import {
-  findRecommendedEventVendorId,
+  getEditorialEligibility,
   MAX_PER_TYPE,
   type SubmitMediaItem,
 } from '@/lib/editorial-vendor-media';
@@ -80,14 +81,17 @@ export async function submitVendorEditorialMedia(
 
   const admin = createAdminClient();
 
-  // 1. Eligibility gate — must be the couple's recommended pick.
-  const eventVendorId = await findRecommendedEventVendorId(admin, eventId, profile.vendor_profile_id);
+  // 1. Eligibility gate — must be the couple's recommended pick, while adding is open (lib/story-photo-adds.ts).
+  const eligibility = await getEditorialEligibility(admin, eventId, profile.vendor_profile_id);
+  if (eligibility.unread) return { ok: false, error: 'Couldn’t check this event right now. Try again in a moment.' };
+  const { eventVendorId, adds, gate } = eligibility;
   if (!eventVendorId) {
     return {
       ok: false,
       error: 'Only the couple’s recommended supplier for a category can add editorial media.',
     };
   }
+  if (adds !== 'open') return { ok: false, error: storyAddsRefusal(adds, gate) };
 
   // 2. Cap — at most 3 photos + 3 clips per vendor per event (existing + new).
   const { data: existing } = await admin

@@ -1222,6 +1222,8 @@ export async function SiteBody({
      scenes with (`post-event-bar-facts.ts`), so neither slot can point at a
      scene the page did not draw. */
   let recapBar = { film: false, suppliers: false };
+  /** 🔒 The story is not this reader's to read yet — the recap is then only its "isn't available yet" note. */
+  let recapClosed = false;
   if (recapBody) {
     try {
       // Redacted with the SAME viewer the story itself is rendered for: this
@@ -1246,6 +1248,7 @@ export async function SiteBody({
          drawn as its "not available yet" page (`editorial-content.tsx`, `storyAudienceAdmits`), with no film, no team
          and no photos — so its Film, Suppliers and Memories tabs would all point at nothing. Same gate, same viewer. */
       if (recap && recap.audience && !storyAudienceAdmits(recap.audience, storyViewer)) {
+        recapClosed = true;
         recapHasPhotos = false;
       } else if (recap) {
         // In the Maker's canvas the bar follows the couple's DRAFT, like the story does.
@@ -1655,6 +1658,9 @@ export async function SiteBody({
     memento: React.ReactNode = null,
     /** ⏳ The page's own Countdown scene is already drawn (the guest's Save the Date, owner 1 Dec 2026). */
     sceneCountdownDrawn = false,
+    /** 📸 The guest's own photos, after the day (guest walk, 25 Dec 2026): the page used to open on their table map, with
+     *  the photos near its foot. They follow the story, or lead when the story is not theirs to read yet. */
+    galleryPart: React.ReactNode = null,
   ): React.ReactNode =>
     plan.body === 'editorial' ? (
       // AFTER THE WEDDING: the editorial cover leads, then the site persists
@@ -1680,6 +1686,7 @@ export async function SiteBody({
       // answering both "may this visitor browse the new open site?" and "does
       // this visitor get a site at all?". Only the first is what it decides.
       <>
+        {recapClosed ? galleryPart : null}
         {makerMark('f:editorial')}
         <EditorialContent
           eventId={event.event_id}
@@ -1737,6 +1744,7 @@ export async function SiteBody({
         ) : null}
         {memento}
         <div aria-hidden className="mx-auto my-12 h-px w-24 max-w-full bg-ink/15" />
+        {recapClosed ? null : galleryPart}
         {normalBody()}
       </>
     ) : plan.body === 'save_the_date' ? (
@@ -3239,6 +3247,8 @@ export async function SiteBody({
     /* 🏠 THE DAY'S WELCOME (owner 2026-09-30, "THE DAY'S MENU HAS FIVE"):
        this guest's table (the seat block, drawn above), their look, the
        couple's reminders and E-Gifts. */
+    /** The couple's Venue scene is on the day's Details, where "Getting there" would repeat it. */
+    const venueSceneOnDetails = makerPages !== null && detailsSceneList.some((w) => w.widget_type === 'venue_map' && sceneOwnPage(w) === 'home');
     const dayWelcome = welcomePartsOnTheDay({
       ...dayWelcomeFacts,
       // 👁 A See as sample guest is identified — their own look, like any guest's.
@@ -3246,7 +3256,9 @@ export async function SiteBody({
       // 🚶🗺 Scrolled, the day's Welcome carries the walking order and the ONE
       // venue (owner 2026-10-01, prototype the_day_guest_phone frame 2b).
       march: pageStage === 'event' && entourageShownOn(pageStage) && entourage.length > 0,
-      venue: pageStage === 'event' && dayVenues.length > 0,
+      // 🗺 …unless the couple's own Venue scene stands on the same page: it names the same place, address and directions,
+      // and Details said them twice (guest walk, 25 Dec 2026).
+      venue: pageStage === 'event' && dayVenues.length > 0 && !venueSceneOnDetails,
     });
     /** The walking order is Welcome's on the day — so it leaves the Live tab (one place). */
     const marchOnWelcome = dayWelcome.includes('march');
@@ -3444,7 +3456,14 @@ export async function SiteBody({
                    leave the page a day after the event, and this door left with them — so the hub offered it for one
                    day of the thirty. It stands on its own until the ONE gate closes it (guest walk, 24 Dec 2026). */
                 <section aria-label="Your shots" data-your-shots="" className="space-y-3">
-                  <p className="sn-eye text-ink/70">Your shots</p>
+                  <p className="sn-eye text-ink/70">Your photos</p>
+                  <a
+                    href={`/papic/me/${encodeURIComponent(guest.qr_token)}`}
+                    className="flex min-h-11 w-fit items-center gap-1.5 text-sn-lg font-medium text-ink underline underline-offset-4"
+                  >
+                    See your photos
+                    <span aria-hidden>→</span>
+                  </a>
                   <AddPhonePhotosLink href={laterPhoneDoor.href} untilWords={laterPhoneDoor.untilWords} />
                 </section>
               ) : null}
@@ -3454,6 +3473,8 @@ export async function SiteBody({
               {supplierPageNotices && supplierPageNotices.length > 0 ? (
                 <SupplierPageNoticeLine eventId={event.event_id} groups={supplierPageNotices} />
               ) : null}</>, { chapters: true, className: 'space-y-12', id: tabs.on ? SITE_MENU_ANCHORS.gallery : undefined }));
+    /** After the day the photos stand with the story (`phasedBody`), so the body below draws no second gallery. */
+    const galleryInBody = () => (recapBody ? null : galleryPart());
     /* ⚖ THE SCAN-TRAIL OPT-OUT — ONE SMALL LINE, WITH THE GUEST'S OWN THINGS (RA 10173: it may move, never
        vanish). Owner 2026-09-30 moved it off the page body into the "Your details" sheet; the sheet is no longer
        drawn for a guest (owner 2026-10-11, one reply form), so it now stands directly above "Sign out of this
@@ -3567,6 +3588,8 @@ export async function SiteBody({
             )}
           </>
     ) : null;
+    /** Where the seat block stands when it is not Me's: above the page's sections, and after the day at their foot. */
+    const seatPlace = () => <>{seatOnMe ? null : group(seatTab, seatBlock, { chapters: true, className: 'space-y-12' })}</>;
     /** 🎒 What to bring follows the entourage on the Invitation (`splitAroundEntourage`). */
     const guestAround = splitAroundEntourage(pageStage, hereScenes);
     /** A run of the couple's scenes on one tab of this guest's bar (no stage marks: a tabbed page is never the
@@ -3955,8 +3978,9 @@ export async function SiteBody({
               `each-guest-page-has-one-main-action.test.ts`. */}
           </>, { chapters: true, className: 'space-y-12' })}
 
-          {/* 🪑 Their table — Me's (drawn there, below); here only for a reader whose bar has no Me. */}
-          {seatOnMe ? null : group(seatTab, seatBlock, { chapters: true, className: 'space-y-12' })}
+          {/* 🪑 Their table — Me's (drawn there, below); here only for a reader whose bar has no Me. After the day it is
+              where they sat, not where to go: it closes the page instead (below). */}
+          {recapBody ? null : seatPlace()}
 
           {/* Increment C (flag-dark): after the wedding, the body below the
               hero is replaced by the editorial stand-in. The hero (above) +
@@ -4141,7 +4165,7 @@ export async function SiteBody({
                   "the read failed", so the section itself stands down. */}
               {/* 📸 THE GALLERY'S ONE MOUNT (`galleryPart`, below the guest's cover): here on the day and after it; before
                   the day it is drawn under the stage's own scenes instead (owner 1 Dec 2026). */}
-              {isLive || isPost ? galleryPart() : null}
+              {isLive || isPost ? galleryInBody() : null}
 
               {/* (The "Keep this event for good" note that stood here folded into the
                   one account card near the top, which says the same thing while
@@ -4492,7 +4516,7 @@ export async function SiteBody({
                   *"Then the countdown … The guest's shots become one row of four … under the countdown"*). On the Save
                   the Date the countdown is one of these scenes, and the gallery's mount above it put fourteen selfies
                   first. The same one mount (`galleryPart`), drawn here instead — never both. */}
-              {isLive || isPost ? null : galleryPart()}
+              {isLive || isPost ? null : galleryInBody()}
               {/* 📱 The scenes whose page is another tab of this guest's bar (the day's venue on Welcome), and
                   the walking order when its tab is not this one. */}
               {scenesOnTabs(awayScenes)}
@@ -4570,7 +4594,8 @@ export async function SiteBody({
               eventEndDate={(event as { event_end_date?: string | null }).event_end_date ?? null}
             />
           ) : null}
-          </>) : null, [...leadScenes, ...hereScenes].some((w) => w.widget_type === 'countdown'))}
+          </>) : null, [...leadScenes, ...hereScenes].some((w) => w.widget_type === 'countdown'), recapBody ? galleryPart() : null)}
+          {recapBody ? seatPlace() : null}
 
           {/* Menu-shell "Me" anchor (PR6) — used to be an EMPTY div, so a guest
               who tapped Me scrolled to nothing and the real affordance (their

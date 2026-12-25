@@ -21,9 +21,13 @@ export function openedParts(permissions: ModeratorPermissions | null, kind: Supp
   );
 }
 
+/** The seat plan is drawn with the guests' names, so Seats alone opens nothing to look at — said wherever it is so. */
+export const SEATS_NEED_GUESTS = 'Seats opens together with Guests.';
+export const seatsWaitOnGuests = (parts: readonly DelegateArea[]): boolean => parts.includes('seat_plan') && !parts.includes('guest_list');
+
 /** The one line the supplier reads on every page of the event. */
 export function openedPartsWords(parts: readonly DelegateArea[], kind: SupplierSeatKind): string {
-  const opened = `Opened to you: ${parts.map((a) => DELEGATE_AREA_LABEL[a]).join(', ') || 'nothing yet'}.`;
+  const opened = `Opened to you: ${parts.map((a) => DELEGATE_AREA_LABEL[a]).join(', ') || 'nothing yet'}.${seatsWaitOnGuests(parts) ? ` ${SEATS_NEED_GUESTS}` : ''}`;
   return kind === 'coordination'
     ? `${opened} The rest opens once the hosts book you.`
     : `${opened} To change something, propose it from your client page.`;

@@ -97,7 +97,7 @@ test('SABOTAGE-PROVEN: FileUpload FAILS CLOSED — a mark failure refuses, never
   // A supplier photo is not kept until its clean copy is paired: keep() only on the pairing's success.
   assert.match(src, /if \(!originalRef\) \{\s*keep\(\);\s*return;\s*\}\s*(\/\/[^\n]*\s*)*const pairing = import\('\.\/upload-mark'\)/);
   assert.equal((src.match(/\bkeep\(\);/g) ?? []).length, 2, 'keep() only when nothing was set aside, or once the pairing landed');
-  assert.match(src, /door\.pairWithOriginal\(out\.r2Ref, originalRef\)\);\s*void pairing\.then\(\s*\(\) => \{\s*if \(isMountedRef\.current\) keep\(\);\s*\},\s*\(err: unknown\) => refuseUnmarked\(err\),/);
+  assert.match(src, /door\.pairWithOriginal\(out\.r2Ref, originalRef\)\);\s*void pairing\.then\(\s*\(\) => \{\s*if \(!isMountedRef\.current\) return;\s*landed\(\);\s*keep\(\);\s*\},\s*\(err: unknown\) => \{\s*if \(isMountedRef\.current\) landed\(\);\s*refuseUnmarked\(err\);\s*\},/);
 });
 
 test('SABOTAGE-PROVEN: the mark door never swallows a failure — it THROWS, and FileUpload refuses', () => {

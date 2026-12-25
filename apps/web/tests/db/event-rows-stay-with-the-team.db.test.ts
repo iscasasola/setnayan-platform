@@ -1,5 +1,5 @@
 /**
- * AN EVENT ROW IS READ BY ITS TEAM (migration 20271395712807, 25 Dec 2026).
+ * AN EVENT ROW IS READ BY ITS TEAM (migration 20271396690412, 25 Dec 2026).
  *
  * Real `authenticated` sessions on the replayed schema. Hosts, coordinators, every non-guest seat and an accepted delegate
  * read the row; an invited person (whatever their reply), a samahan member and an unrelated account do not. The server

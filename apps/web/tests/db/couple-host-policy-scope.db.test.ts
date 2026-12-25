@@ -259,7 +259,7 @@ test('T4 · a GUEST cannot read or write the coordinator checkout-consent record
 test('T5 · a guest STILL reads their own seat; the event row and the checklist are the team’s (no over-narrowing)', async () => {
   const event = await countAs(F.guest, `SELECT event_id FROM public.events WHERE event_id = $1`, [F.eventId]);
   const seat = await countAs(F.guest, `SELECT event_id FROM public.event_members WHERE event_id = $1`, [F.eventId]);
-  assert.equal(event, 0, 'the event row is the team’s (20271395712807)');
+  assert.equal(event, 0, 'the event row is the team’s (20271396690412)');
   assert.equal(await countAs(F.couple, `SELECT event_id FROM public.events WHERE event_id = $1`, [F.eventId]), 1, 'the couple lost their own event');
   assert.equal(seat, 1, 'a guest’s own seat is theirs');
   const checklist = `SELECT item_id FROM public.event_checklist_items WHERE event_id = $1`;

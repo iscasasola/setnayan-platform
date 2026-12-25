@@ -192,7 +192,7 @@ test('META: the impersonated session is really `authenticated`, not the owner', 
 });
 
 test('META: the denials below are the column grant — a team member is admitted by the row policy', async () => {
-  // Since 20271395712807 the row policy admits the event's team and not an invited guest, so the coordinator is the one
+  // Since 20271396690412 the row policy admits the event's team and not an invited guest, so the coordinator is the one
   // who proves the grant: the row is theirs, the columns are not. (A guest's own denial is refused by privileges too,
   // which every check below still reads from the error text.)
   await asUser(coordinatorUid);

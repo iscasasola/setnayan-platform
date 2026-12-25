@@ -1,4 +1,5 @@
 import { getUserRow } from '@/lib/user-row';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { getCurrentUser } from '@/lib/auth';
 import { switcherReadFailed } from './switcher-read-failed';
 import { shopPath } from '@/lib/shop-address';
@@ -226,7 +227,8 @@ async function loadSwitcherData(userId: string): Promise<SwitcherData> {
   let events: SwitcherEvent[] = [];
   if (memberships.length > 0) {
     const eventIds = memberships.map((m) => m.event_id);
-    const { data: eventRows, error: eventsErr } = await supabase
+    // The ids are this person's own seats (read above on their session); invited ones are readable only here.
+    const { data: eventRows, error: eventsErr } = await createAdminClient()
       .from('events')
       .select(
         'event_id, display_name, event_type, event_date, is_primary, archived, monogram_text, monogram_color, monogram_font_key, monogram_style, monogram_frame_key, monogram_custom_svg, monogram_uploaded_svg, role_palette',

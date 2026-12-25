@@ -222,7 +222,7 @@ export const getPhotosAlbums = cache(async function getPhotosAlbums(userId: stri
   const addressByEvent = new Map<string, string>();
   if (events.length > 0) {
     try {
-      const { data: slugRows } = await supabase
+      const { data: slugRows } = await createAdminClient()
         .from('events')
         .select('event_id, slug, landing_page_visibility, scheduled_launch_at, std_launched_at')
         .in('event_id', events.map((e) => e.event_id));

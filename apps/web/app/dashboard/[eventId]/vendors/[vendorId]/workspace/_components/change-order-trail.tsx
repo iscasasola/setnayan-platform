@@ -29,7 +29,7 @@ import {
   withdrawChangeOrder,
 } from '../../../actions';
 import { useSaveLoader } from '@/components/sd-loader';
-import { formatCalendarDate } from '@/lib/events';
+import { formatCalendarDate } from '@/lib/event-date-words';
 
 export type ChangeOrderRow = {
   change_order_id: string;

@@ -3079,7 +3079,7 @@ export function ChatMessageStream({
                       aria-hidden
                       className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[color:var(--m-paper-2)] text-[12px] font-semibold text-ink"
                     >
-                      {host ? hostInitials(host) : coHost ? initialsOf(senderNames[m.sender_user_id ?? ''] ?? 'Co host') : shopInitials(counterpartyLabel)}
+                      {host ? hostInitials(host) : coHost ? initialsOf(senderNames[m.sender_user_id ?? ''] ?? (m.sender_role === 'coordinator' ? 'Coordinator' : 'Co host')) : shopInitials(counterpartyLabel)}
                     </span>
                   )
                 ) : (

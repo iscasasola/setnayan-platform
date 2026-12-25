@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { createClient } from '@/lib/supabase/server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { isPubliclyVisible } from '@/lib/vendor-visibility';
@@ -144,12 +145,22 @@ export function shopGearBody(search: object) {
 }
 
 /**
- * The Shop TAB's ⚙ rows, drawn WITH the page whether or not the sheet is open (8 Nov release gate): the Shop tab opens
- * and closes its ⚙ with client state + `history.replaceState` (`ShopSettings local`), so a tap never re-runs the page.
- * The page streams it in its own <Suspense>. Other Shop section pages keep `shopGearBody` (drawn while `?gear=1`).
+ * The ⚙'s rows drawn WITH the page, whether or not the sheet is open — for a page that also rises (Your details, Your
+ * page): its ⚙ opens in place (`ShopSettings local`), so the rows must already be there. Streamed in its own <Suspense>,
+ * so the page never waits for them. The other Shop section pages keep `shopGearBody` (drawn while `?gear=1`).
  */
 export function shopGearBodyAlways(search: object) {
-  return <ShopSettingsBody search={search as Record<string, string | string[] | undefined>} />;
+  return (
+    <Suspense
+      fallback={
+        <p role="status" className="py-4 text-sn-base text-ink/70" data-shop-settings-loading="">
+          Opening your settings…
+        </p>
+      }
+    >
+      <ShopSettingsBody search={search as Record<string, string | string[] | undefined>} />
+    </Suspense>
+  );
 }
 
 /** The server's read, with its dates in the Plan page's one phrasing ("22 Dec 2026", the Manila day). */

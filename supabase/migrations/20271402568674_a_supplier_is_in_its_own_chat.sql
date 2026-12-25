@@ -9,6 +9,28 @@
 -- lines, whispers and who is shown in the chat all follow it. In a group such a person is a supplier.
 -- Safe to run twice.
 
+-- "Is this person's shop the booked coordinator?" — the same answer as before, asked from the person to their own shops.
+-- It is now part of who sits in every supplier chat, so it no longer walks the event's whole supplier list.
+CREATE OR REPLACE FUNCTION public.is_booked_coordinator_for(p_event_id uuid, p_user_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE SECURITY DEFINER
+SET search_path TO 'public'
+AS $function$
+  SELECT p_event_id IS NOT NULL
+     AND p_user_id IS NOT NULL
+     AND EXISTS (
+       SELECT 1
+         FROM (SELECT vp.vendor_profile_id FROM public.vendor_profiles vp WHERE vp.user_id = p_user_id
+               UNION ALL
+               SELECT tm.vendor_profile_id FROM public.vendor_team_members tm WHERE tm.user_id = p_user_id) mine
+         JOIN public.event_vendors ev
+           ON ev.event_id = p_event_id AND ev.marketplace_vendor_id = mine.vendor_profile_id
+        WHERE ev.status IN ('contracted', 'deposit_paid', 'delivered', 'complete')
+          AND public.booking_is_a_coordinators(ev.vendor_id)
+     );
+$function$;
+
 CREATE OR REPLACE FUNCTION public.seat_is_a_suppliers(p_event_id uuid, p_user_id uuid)
 RETURNS boolean
 LANGUAGE sql
@@ -20,17 +42,18 @@ AS $function$
        WHERE m.event_id = p_event_id AND m.user_id = p_user_id
          AND m.accepted_at IS NOT NULL AND m.removed_at IS NULL
          AND m.role_subtype = 'wedding_planner_external')
-    -- Their shop is on this event: on the hosts' list, or in a chat with them.
+    -- Their shop is on this event: on the hosts' list, or in a chat with them. From the person to their shops, each by
+    -- its own index, never through every shop.
     AND EXISTS (
-      SELECT 1 FROM public.vendor_profiles vp
-       WHERE (vp.user_id = p_user_id
-              OR EXISTS (SELECT 1 FROM public.vendor_team_members tm
-                          WHERE tm.vendor_profile_id = vp.vendor_profile_id AND tm.user_id = p_user_id
-                            AND tm.deactivated_at IS NULL))
-         AND (EXISTS (SELECT 1 FROM public.event_vendors ev
-                       WHERE ev.event_id = p_event_id AND ev.marketplace_vendor_id = vp.vendor_profile_id)
-              OR EXISTS (SELECT 1 FROM public.chat_threads t
-                          WHERE t.event_id = p_event_id AND t.kind = 'supplier' AND t.vendor_profile_id = vp.vendor_profile_id)))
+      SELECT 1
+        FROM (SELECT vp.vendor_profile_id FROM public.vendor_profiles vp WHERE vp.user_id = p_user_id
+              UNION ALL
+              SELECT tm.vendor_profile_id FROM public.vendor_team_members tm
+               WHERE tm.user_id = p_user_id AND tm.deactivated_at IS NULL) mine
+       WHERE EXISTS (SELECT 1 FROM public.event_vendors ev
+                      WHERE ev.event_id = p_event_id AND ev.marketplace_vendor_id = mine.vendor_profile_id)
+          OR EXISTS (SELECT 1 FROM public.chat_threads t
+                      WHERE t.event_id = p_event_id AND t.kind = 'supplier' AND t.vendor_profile_id = mine.vendor_profile_id))
     AND NOT public.is_booked_coordinator_for(p_event_id, p_user_id)
     AND NOT EXISTS (
       SELECT 1 FROM public.event_members em

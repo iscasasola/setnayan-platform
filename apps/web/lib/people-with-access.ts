@@ -85,6 +85,8 @@ export type PersonRow = {
   access: GuestAccessState | null;
   /** Joined and live (a waiting seat is false). */
   live: boolean;
+  /** This seat waits because the same person already holds that one here, and a person has one seat ({@link seatWaitsLine}). */
+  waitsBehind?: 'coordinator' | 'supplier' | null;
   /** One cell per area for a delegate; null for a co-host (every area, Edit)
    *  and for a supplier (their booking decides — not set here yet). */
   areas: AreaCell[] | null;
@@ -173,6 +175,13 @@ function seatName(seat: SeatInput, guest: SeatGuestInput | undefined, userNames:
   );
 }
 
+/** What the hosts read on a seat that waits behind another one the same person holds. */
+export function seatWaitsLine(row: Pick<PersonRow, 'name' | 'roleWord' | 'waitsBehind'>): string | null {
+  if (!row.waitsBehind) return null;
+  const held = row.waitsBehind === 'supplier' ? 'a supplier’s' : 'the coordinator’s';
+  return `Waiting: ${row.name} already has ${held} access here, and each person has one. To change it, remove that access first, then choose ${row.roleWord} again.`;
+}
+
 /**
  * Every person with access to the event, in the order the section draws them:
  * co-hosts · coordinators · helpers · booked suppliers.
@@ -188,6 +197,8 @@ export function buildPeopleWithAccess(input: {
   now: Date;
   /** Whose seats are a supplier's (`readSupplierSeats`). Absent = nobody's. */
   supplierSeats?: ReadonlyMap<string, SupplierSeat>;
+  /** The account behind a guest row whose seat is waiting. Absent = nobody has joined. */
+  guestUsers?: ReadonlyMap<string, string>;
 }): PersonRow[] {
   const { hosts, seats, seatGuests, userNames, suppliers, window: w, viewerUserId, now } = input;
   const used = new Set<string>();
@@ -229,6 +240,12 @@ export function buildPeopleWithAccess(input: {
     });
   }
 
+  /** The seat this waiting one stands behind: the database keeps a live coordinator's or supplier's seat as it is. */
+  const waitsBehind = (seat: SeatInput): PersonRow['waitsBehind'] => {
+    const uid = !seat.userId && seat.guestId ? input.guestUsers?.get(seat.guestId) : undefined;
+    if (!uid || !seats.some((s) => s.userId === uid && s.roleSubtype === PLANNER_ROLE)) return null;
+    return input.supplierSeats?.get(uid)?.kind === 'supplier' ? 'supplier' : 'coordinator';
+  };
   const coordinators: PersonRow[] = [];
   const helpers: PersonRow[] = [];
   /** The suppliers opened a part, by shop — each becomes that shop's row below. */
@@ -255,6 +272,7 @@ export function buildPeopleWithAccess(input: {
             })
           : null,
         live,
+        waitsBehind: waitsBehind(seat),
         areas: null,
         lastDay: null,
         ended: false,
@@ -328,6 +346,7 @@ export function buildPeopleWithAccess(input: {
           })
         : null,
       live,
+      waitsBehind: waitsBehind(seat),
       areas: helperCells(seat.permissions),
       lastDay,
       ended,

@@ -32,7 +32,7 @@ import {
   type ModeratorPermissions,
 } from './delegate-areas';
 import { delegateAccessLastDay } from './delegate-access-window';
-import { areaCells, askableParts, buildPeopleWithAccess, coordinatorSwitchWrites, helperCells, peopleWithAccessHref, supplierCells, type SeatInput } from './people-with-access';
+import { areaCells, askableParts, buildPeopleWithAccess, coordinatorSwitchWrites, helperCells, peopleWithAccessHref, seatWaitsLine, supplierCells, type SeatInput } from './people-with-access';
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -268,4 +268,24 @@ test('ONE mechanism: outside People with access — and the guest card’s Acces
   assert.deepEqual(offenders, [], 'a second place sets access — People with access is its one home (replace means remove)');
   // ⚙ Since 2026-10-30 (owner: *"that shoud be inside home settings"*) the one home is Home's ⚙ Event Settings sheet.
   assert.equal(peopleWithAccessHref('E'), '/dashboard/E?settings=1&row=access');
+});
+
+test('a seat that waits behind another the same person holds says which, and what to do', () => {
+  const build = (kind: 'supplier' | null, joined: boolean, role = 'wedding_planner_external') =>
+    buildPeopleWithAccess({
+      hosts: [],
+      seats: [seat({ moderatorId: 'held', userId: 'ana', roleSubtype: role }), seat({ moderatorId: 'pick', userId: null, guestId: 'g-ana', roleSubtype: 'co_host' })],
+      seatGuests: new Map([['g-ana', { guestId: 'g-ana', name: 'Ana Cruz', firstName: 'Ana', role: 'guest' }]]),
+      userNames: new Map([['ana', 'Ana Cruz']]),
+      suppliers: [],
+      window: WINDOW,
+      viewerUserId: 'x',
+      now: NOW,
+      supplierSeats: kind ? new Map([['ana', { kind, vendorProfileId: 'shop', shopName: 'Ana Blooms' }]]) : undefined,
+      guestUsers: joined ? new Map([['g-ana', 'ana']]) : undefined,
+    }).find((r) => r.moderatorId === 'pick')!;
+  assert.equal(build(null, true).waitsBehind, 'coordinator');
+  assert.match(seatWaitsLine(build('supplier', true))!, /^Waiting: Ana Cruz already has a supplier’s access here.*then choose Co-host again\.$/);
+  assert.equal(seatWaitsLine(build(null, false)), null, 'not joined yet: waiting to join');
+  assert.equal(seatWaitsLine(build(null, true, 'viewer')), null, 'a helper becomes the co-host once they are coming');
 });

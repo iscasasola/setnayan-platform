@@ -227,3 +227,9 @@ BEGIN
 END;
 $$;
 REVOKE ALL ON FUNCTION public.activate_guest_seats(uuid) FROM PUBLIC, anon, authenticated;
+
+-- The Hub's draft follows the Hub, as its blocks do.
+DROP POLICY IF EXISTS pt_read_event_site_drafts ON public.event_site_drafts;
+CREATE POLICY pt_read_event_site_drafts ON public.event_site_drafts
+  AS RESTRICTIVE FOR SELECT TO authenticated
+  USING (event_id NOT IN (SELECT public.seat_closed_event_ids('invitations')));

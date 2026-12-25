@@ -134,6 +134,20 @@ export async function loadPeopleWithAccess(eventId: string, viewerUserId: string
     });
   }
 
+  // A seat given from the guest list that is still waiting: whose account is it, if they have joined? Asked only then.
+  const waitingGuests = seatRows.filter((s) => !s.user_id && s.guest_id).map((s) => s.guest_id!);
+  const guestUsers = new Map<string, string>();
+  if (waitingGuests.length > 0) {
+    const { data: joined, error: joinedError } = await admin
+      .from('event_members')
+      .select('user_id, guest_id')
+      .eq('event_id', eventId)
+      .in('guest_id', waitingGuests);
+    // Unread, the row still says it waits; only the reason is missing.
+    if (joinedError) logQueryError('loadPeopleWithAccess.waiting', joinedError, { eventId }, 'graceful_degrade');
+    for (const j of (joined ?? []) as { user_id: string | null; guest_id: string }[]) if (j.user_id) guestUsers.set(j.guest_id, j.user_id);
+  }
+
   const hosts: HostInput[] = members.map((m) => ({
     userId: m.user_id,
     name: userNames.get(m.user_id) ?? 'A co-host',
@@ -181,6 +195,7 @@ export async function loadPeopleWithAccess(eventId: string, viewerUserId: string
     viewerUserId,
     now: new Date(),
     supplierSeats,
+    guestUsers,
   });
 
   // Anyone on the guest list without a seat can be added (owner 2026-09-28:

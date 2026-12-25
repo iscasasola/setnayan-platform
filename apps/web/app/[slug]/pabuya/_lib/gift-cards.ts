@@ -70,9 +70,12 @@ export type GiftMethodForCard = {
 
   The gift page is reachable by anyone holding the link — that is deliberate and
   unchanged, because it is how a relative abroad sends a gift. What changed is
-  WHO SEES THE PAYMENT IDENTIFIER. A stranger sees that the couple accept a
-  bank transfer and the account's NAME; the number, and the QR that encodes
-  it, are shown only to someone the event recognises.
+  WHO SEES THE PAYMENT IDENTIFIER. A stranger sees THAT the couple accept a
+  wallet or a bank transfer, and WHICH one; the number, the QR that encodes it
+  and the name on the account are shown together, to someone the event
+  recognises. (25 Dec 2026: the name now goes with the number, as the log entry
+  of 15 Sep reads. It is withheld here, before anything is drawn, so it is not
+  in the page's source either.)
 
   🔑 THE QR IS GATED WITH THE NUMBER, NOT LEFT BEHIND. A bank QR encodes the
   very account it stands for, so hiding the digits and printing the code beside
@@ -103,7 +106,7 @@ export function giftCardsFor(
     return {
       kind: m.method_kind,
       label: m.label,
-      accountName: m.account_name,
+      accountName: withhold ? null : m.account_name,
       handle: withhold ? null : m.handle,
       note: m.note,
       qrUrl: withhold ? null : m.qrDisplayUrl,

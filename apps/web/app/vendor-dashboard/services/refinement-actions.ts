@@ -3,7 +3,9 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
+import { canManageVendor, resolveVendorRoleForProfile } from '@/lib/vendor-role';
 import { servicesReturnBase } from '@/lib/vendor-services-return';
 import { fetchSchemaWithSharedGroups } from '@/lib/vendor-service-attributes';
 import { mergeServiceRefinements } from '@/lib/vendor-service-refinements-write';
@@ -47,6 +49,11 @@ export async function saveServiceRefinements(formData: FormData) {
     const profile = await fetchOwnVendorProfile(supabase, user.id);
     if (!profile) return redirect('/vendor-dashboard?error=no_profile');
 
+    // The merge writes with the server's client, so the table's own rule is asked here: the shop's owner and its managers.
+    if (!canManageVendor(await resolveVendorRoleForProfile(supabase, user.id, profile.vendor_profile_id))) {
+      return redirect(`${base}?error=${encodeURIComponent('Only the shop’s owner or a manager can change these details.')}`);
+    }
+
     // The one merge — shared with the maker's one save (lib/vendor-service-refinements-write.ts). A kind with no
     // refinements schema is said, as before, rather than "saved".
     const schema = await fetchSchemaWithSharedGroups(supabase, canonicalService);
@@ -60,6 +67,7 @@ export async function saveServiceRefinements(formData: FormData) {
       profile.vendor_profile_id,
       canonicalService,
       formData,
+      createAdminClient(),
       schema,
     );
     if (mergeErr) {

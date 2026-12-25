@@ -85,6 +85,7 @@ before(async () => {
      SELECT $1, slot_key, 1, 'file_upload', 'https://example.test/a.jpg', '#AABBCC', '#AABBCC', '#AABBCC', '#AABBCC', '#AABBCC', '#AABBCC'
        FROM public.inspiration_parts ORDER BY sort_order LIMIT 1`, [W.event],
   );
+  await db.query(`INSERT INTO public.event_site_drafts (event_id, draft_json) VALUES ($1, '{"v":1}')`, [W.event]);
   for (const p of PARTS) assert.equal(await reads(W.host, p), true, `nothing seeded behind ${p}`);
 });
 after(async () => {
@@ -117,6 +118,19 @@ test('2 · a helper: a part a host pressed Off closes; a part with no level clos
   }
   await seat(W.helper, 'viewer', null);
   for (const part of PARTS) assert.equal(await reads(W.helper, part), true, 'a seat with no list of parts');
+});
+
+test('the Hub’s draft is read by whoever the Hub is open to', async () => {
+  const draft = async (uid: string) => (await as(uid, `SELECT event_id FROM public.event_site_drafts WHERE event_id = $1`, [W.event])).rows.length;
+  await seat(W.coordinator, 'wedding_planner_external', { guest_list: 'edit', invitations: 'edit' });
+  for (const [level, want] of [['view', 1], [null, 0]] as const) {
+    await seat(W.supplier, 'wedding_planner_external', { schedule: 'view', invitations: level });
+    await seat(W.helper, 'viewer', { schedule: 'view', invitations: level }, level ? [] : ['invitations']);
+    assert.equal(await draft(W.supplier), want, `a supplier, ${level}`);
+    assert.equal(await draft(W.helper), want, `a helper, ${level}`);
+    assert.equal(await draft(W.coordinator), 1);
+    assert.equal(await draft(W.host), 1);
+  }
 });
 
 test('3 · the hosts and the booked coordinator read what they read, and Off opens no write', async () => {

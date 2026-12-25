@@ -165,7 +165,6 @@ test('a coordination shop not yet booked has the parts it was given, and the res
 const STAYS_OPEN: Record<string, string> = {
   events: 'the event itself: name, day and place',
   event_moderators: 'their own seat',
-  event_site_drafts: 'the Hub, to look at',
   event_colour_changes: 'the Mood Board, to look at',
   event_colour_grants: 'the Mood Board, to look at',
   event_colour_grants_coordinator: 'the Mood Board, to look at',

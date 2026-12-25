@@ -1,4 +1,4 @@
-import { carryCentavos, carryOnTheBill } from '@/lib/booking-fee-carry';
+import { billPaidByCredit, carryCentavos, carryOnTheBill } from '@/lib/booking-fee-carry';
 import { openAccounts } from '@/lib/payment-channels';
 import { paymentWasLogged } from '@/lib/payment-logged';
 import { notFound, redirect } from 'next/navigation';
@@ -149,6 +149,7 @@ export default async function VendorBookingFeeDetailPage({ params, searchParams 
   let foundLine: string | null = null;
   // ♻ The part an earlier, cancelled booking's fee already paid (owner 2026-12-09, 6).
   let carryLine: string | null = null;
+  let paidByCredit = false;
   // 💸 A TOP-UP (owner 2026-11-12, `lib/booking-fee-top-up.ts`): the fee grew with a booked quote. It is due on the
   // event day — "Settle early" before it (rule 2), "Due today" on it, overdue after. A6-61(c): THIS bill's own charge is
   // read ONCE (service role, proven the caller's above) for both the found-you line and the top-up; a failed read is
@@ -158,11 +159,11 @@ export default async function VendorBookingFeeDetailPage({ params, searchParams 
     const admin = createAdminClient();
     const { data: charge, error: chargeErr } = await admin
       .from('booking_fee_charges')
-      .select('event_id, vendor_profile_id, kind, expires_at, computed_fee_centavos, carried_in_centavos')
+      .select('event_id, vendor_profile_id, kind, expires_at, status, amount_charged_centavos, computed_fee_centavos, carried_in_centavos')
       .eq('charge_id', chargeId)
       .maybeSingle();
     if (chargeErr) logQueryError('booking-fees/[orderId]: the bill’s charge', chargeErr);
-    const c = charge as { event_id: string | null; vendor_profile_id: string; kind: string | null; expires_at: string | null; computed_fee_centavos: unknown; carried_in_centavos: unknown } | null;
+    const c = charge as { event_id: string | null; vendor_profile_id: string; kind: string | null; expires_at: string | null; status: unknown; amount_charged_centavos: unknown; computed_fee_centavos: unknown; carried_in_centavos: unknown } | null;
     if (c?.event_id) {
       const { data: found, error: foundErr } = await admin
         .from('event_vendor_found')
@@ -179,6 +180,12 @@ export default async function VendorBookingFeeDetailPage({ params, searchParams 
       carryLine = carryOnTheBill({
         feeCentavos: carryCentavos(c.computed_fee_centavos),
         carriedCentavos: carryCentavos(c.carried_in_centavos),
+      });
+      paidByCredit = billPaidByCredit({
+        orderStatus: order.status,
+        chargeStatus: c.status,
+        cashCentavos: c.amount_charged_centavos,
+        carriedCentavos: c.carried_in_centavos,
       });
     }
     if (payable && c?.kind === TOP_UP_CHARGE_KIND) {
@@ -208,10 +215,11 @@ export default async function VendorBookingFeeDetailPage({ params, searchParams 
     <BookingFeeBody
       orderId={orderId}
       order={order}
-      headlineTotal={totals.headlineTotal}
+      headlineTotal={paidByCredit ? 0 : totals.headlineTotal}
       payable={payable}
       foundLine={foundLine}
       carryLine={carryLine}
+      paidByCredit={paidByCredit}
       topUp={topUp}
       pointer={feeWords.pointer}
       settings={settings}

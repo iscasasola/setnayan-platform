@@ -24,6 +24,7 @@ import {
   FIXED_AREA_LEVEL,
   areaChoices,
   choiceOfLevel,
+  areaIsUnset,
   resolveAreaLevel,
   type AreaChoice,
   type DelegateArea,
@@ -66,6 +67,8 @@ export type AreaCell = {
   label: string;
   /** What this person holds in the area now. */
   choice: AreaChoice;
+  /** No host has answered this part: closed, and shown as "Not set" — never as an Off somebody chose. */
+  unset?: boolean;
   /** What the host may set it to — null: not settable yet (shown as a word). */
   choices: readonly AreaChoice[] | null;
 };
@@ -124,7 +127,8 @@ export function areaCells(permissions: ModeratorPermissions | null): AreaCell[] 
       // what the readers treat it as (`IN ('view','edit')`).
       if (!choices.includes(choice)) choice = choices.includes('view') ? 'view' : choices[0]!;
     }
-    return { area, label: DELEGATE_AREA_LABEL[area], choice, choices };
+    const unset = choice === 'off' && areaIsUnset(permissions, area);
+    return { area, label: DELEGATE_AREA_LABEL[area], choice, choices, ...(unset ? { unset } : {}) };
   });
 }
 
@@ -451,30 +455,40 @@ export const COORDINATOR_SWITCH_LABEL = 'Coordinator access';
 export const COORDINATOR_SWITCH_WHY =
   'On — they plan with you: guests, seats, the schedule, suppliers, the Hub and the Mood Board. They can look at the budget and what is due, never pay, and never open Memories. Off — they see only what you first shared.';
 
-/** The switch's state, read from the grant the database enforces. */
+/** Every planning part at Edit — the host's own access, whole (`events-you-run` and the coordinator's door ask this). */
 export function coordinatorHasHostAccess(cells: readonly AreaCell[] | null): boolean {
   if (!cells) return false;
   return COORDINATOR_ON_AREAS.every((a) => cells.find((c) => c.area === a)?.choice === 'edit');
 }
 
+/** An area's LOWEST level — Off where it has one, else View (Mood Board has no Off: every delegate reads the board). */
+const lowestChoice = (c: AreaCell): AreaChoice | null =>
+  !c.choices ? null : c.choices.includes('off') ? 'off' : c.choices.includes('view') ? 'view' : null;
+
+/**
+ * The switch as the hosts read it: Off only when nothing it writes is still open — what `public.seat_is_switched_off`
+ * calls Off. A seat with one part closed is On, and one press turns the whole of it Off.
+ */
+export function coordinatorSwitchIsOn(cells: readonly AreaCell[] | null): boolean {
+  return (cells ?? []).some((c) => (lowestChoice(c) ?? c.choice) !== c.choice);
+}
+
 /** The per-area writes one flip makes — each through `setDelegateArea`. */
 export function coordinatorSwitchWrites(cells: readonly AreaCell[], on: boolean): Array<{ area: DelegateArea; choice: AreaChoice }> {
-  // OFF takes every settable area to its LOWEST level — Off where the area has one, else View (Mood Board has no Off:
-  // every delegate reads the board). Writing 'off' to an area that cannot take it would be refused, and the refusal
+  // OFF takes every settable area to its LOWEST level ({@link lowestChoice}). Writing 'off' to an area that cannot take it would be refused, and the refusal
   // would put the whole switch back.
-  const lowest = (c: AreaCell): AreaChoice | null =>
-    !c.choices ? null : c.choices.includes('off') ? 'off' : c.choices.includes('view') ? 'view' : null;
   // ON puts every settable area back to the booked coordinator's grant (`COORDINATOR_AREAS`, owner 2026-11-21) —
   // the planning parts at Edit, Budget and Payments at View — so Off → On restores what booking gave, never less.
   const ruled = (c: AreaCell): AreaChoice | null => {
     if (!c.choices) return null;
     const want = choiceOfLevel(COORDINATOR_AREAS[c.area] ?? null);
-    return c.choices.includes(want) ? want : lowest(c);
+    return c.choices.includes(want) ? want : lowestChoice(c);
   };
-  const want = (c: AreaCell): AreaChoice | null => (on ? ruled(c) : lowest(c));
+  const want = (c: AreaCell): AreaChoice | null => (on ? ruled(c) : lowestChoice(c));
   return cells.flatMap((c) => {
     const next = want(c);
-    return next && next !== c.choice ? [{ area: c.area, choice: next }] : [];
+    // A part nobody had answered is answered now: the press is the hosts' word for all of them.
+    return next && (next !== c.choice || c.unset) ? [{ area: c.area, choice: next }] : [];
   });
 }
 

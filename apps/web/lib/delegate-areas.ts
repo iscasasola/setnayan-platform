@@ -118,6 +118,13 @@ export const AREA_LEVEL_WORD: Readonly<Record<'edit' | 'view' | 'off', string>> 
   off: 'Off',
 };
 
+/** A part no host has answered yet on a seat that has an `areas` map. Closed like Off — but nobody said Off. */
+export const AREA_UNSET_WORD = 'Not set';
+
+export function areaIsUnset(permissions: ModeratorPermissions | null | undefined, area: DelegateArea): boolean {
+  return Boolean(permissions?.areas) && !(area in permissions!.areas!);
+}
+
 export type AreaChoice = 'edit' | 'view' | 'off';
 
 /**
@@ -219,7 +226,7 @@ export const COORDINATOR_OFF_AREAS: Readonly<Record<DelegateArea, AreaLevel>> = 
 };
 
 /**
- * EVERY AREA THIS ROW HOLDS RIGHT NOW, WRITTEN OUT IN FULL.
+ * WHAT THIS ROW HOLDS RIGHT NOW — written out in full when it has no `areas` map; a map it has is kept as it stands.
  *
  * 🚨 THIS EXISTS BECAUSE A GRANT BUTTON BECAME A WITHDRAWAL ON 2026-08-25.
  * Four call sites edit one area of an existing grant by spreading
@@ -244,6 +251,8 @@ export const COORDINATOR_OFF_AREAS: Readonly<Record<DelegateArea, AreaLevel>> = 
 export function materializeAreas(
   perms: ModeratorPermissions,
 ): Partial<Record<DelegateArea, AreaLevel>> {
+  // A row that already has a map keeps it: a part nobody named stays unnamed, so "not set" is never saved as an Off.
+  if (perms.areas) return { ...perms.areas };
   const out: Partial<Record<DelegateArea, AreaLevel>> = {};
   for (const area of DELEGATE_AREAS) out[area] = resolveAreaLevel(perms, area);
   return out;

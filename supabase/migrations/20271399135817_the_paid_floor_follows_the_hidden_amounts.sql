@@ -1,10 +1,12 @@
 -- the paid floor follows the hidden amounts
 --
 -- `chat_money_hidden(event, shop)` is the one answer every amount in a supplier's chat already asks: a coordinator without
--- Budget & payments reads the hosts' amounts as withheld. Two more things ask it now:
+-- Budget & payments reads the hosts' amounts as withheld. Three more things ask it now:
 --   1 · `paid_quote_floor_centavos` answers NULL to that reader. The chat's cards ask `chat_money_hidden` beside it, so
 --       "withheld" and "no floor yet" are told apart.
 --   2 · `ask_for_a_change` takes a price or a payment plan only from somebody who may see the amounts. Words are as before.
+--   3 · `answer_change_ask` takes an answer to a price or a plan only from somebody who may see the amounts, with the
+--       same refusal. An ask in words is answered as before.
 --
 -- The money rules do not change: `tg_vendor_proposals_money_rules` and `ask_for_a_change` read the real number through
 -- `quote_floor_of()`, whoever writes. Idempotent.
@@ -37,6 +39,18 @@ BEGIN
 
   ' || was;
     EXECUTE replace(def, was, now_reads);
+  END IF;
+
+  def := pg_catalog.pg_get_functiondef('public.answer_change_ask(uuid,text,text)'::regprocedure);
+  IF position('AMOUNTS_ARE_THE_HOSTS' IN def) = 0 THEN
+    was := 'v_priced := v_ask.amount_centavos IS NOT NULL OR v_ask.proposed_plan IS NOT NULL;';
+    IF (length(def) - length(replace(def, was, ''))) / length(was) <> 1 THEN
+      RAISE EXCEPTION 'answer_change_ask does not read as expected';
+    END IF;
+    EXECUTE replace(def, was, was || '
+  IF v_priced AND public.chat_money_hidden(v_ask.event_id, v_ask.vendor_profile_id) THEN
+    RAISE EXCEPTION ''answer_change_ask: AMOUNTS_ARE_THE_HOSTS'' USING ERRCODE = ''42501'';
+  END IF;');
   END IF;
 END $$;
 

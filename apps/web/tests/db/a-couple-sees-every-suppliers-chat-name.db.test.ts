@@ -328,6 +328,26 @@ test('THE GATE — a stranger, the supplier, another couple and anon get nothing
   assert.equal((await namesAs(F.couple, F.eventId)).length, SHOPS.length);
 });
 
+test('A COORDINATOR reads the same names for the chats they are in; a guest of the event reads none', async () => {
+  await db.exec('BEGIN');
+  try {
+    const join = async (type: string) => {
+      const uid = (await db.query<{ id: string }>(`INSERT INTO auth.users (email) VALUES ($1) RETURNING id`, [`cn-${type}@chat-names.test`])).rows[0]!.id;
+      await db.query(`INSERT INTO public.event_members (event_id, user_id, member_type) VALUES ($1, $2, $3::member_type)`, [F.eventId, uid, type]);
+      return uid;
+    };
+    const coordinator = await join('coordinator');
+    const guest = await join('guest');
+    const byThread = (rows: CoupleThreadSupplierRow[]) => rows.map((r) => ({ ...r })).sort((a, b) => a.thread_id.localeCompare(b.thread_id));
+    assert.deepEqual(byThread(await namesAs(coordinator, F.eventId)), byThread(await namesAs(F.couple, F.eventId)), 'the same rows the couple reads');
+    assert.equal((await namesAs(coordinator, F.otherEventId)).length, 0, 'an event they do not coordinate');
+    assert.equal((await namesAs(guest, F.eventId)).length, 0, 'a guest');
+  } finally {
+    await reset();
+    await db.exec('ROLLBACK');
+  }
+});
+
 test('THE GRANTS — EXECUTE for authenticated only; SECURITY DEFINER with a pinned search_path', async () => {
   const r = await db.query<{ anon: boolean; authed: boolean; pub: boolean; secdef: boolean; cfg: string[] | null }>(
     `SELECT has_function_privilege('anon', p.oid, 'EXECUTE') AS anon,

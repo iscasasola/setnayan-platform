@@ -1,5 +1,5 @@
 /**
- * THE PAID FLOOR FOLLOWS THE HIDDEN AMOUNTS (migration 20271397628592, 25 Dec 2026).
+ * THE PAID FLOOR FOLLOWS THE HIDDEN AMOUNTS (migration 20271399135817, 25 Dec 2026).
  *
  * `chat_money_hidden` decides who sees an amount in a supplier's chat. The floor a paid quotation sets is one more amount,
  * so it is asked there too — and the money rules, which read the real number themselves, hold for every writer as before.
@@ -42,10 +42,10 @@ const counter = (who: string, centavos: number) =>
 const newQuote = (status: string, centavos: number) =>
   one<string>(
     `INSERT INTO public.vendor_proposals
-       (event_id, vendor_profile_id, title, status, total_centavos, sent_at, line_items, merge_snapshot, valid_until, payment_schedule, resolved_at)
+       (event_id, vendor_profile_id, title, status, total_centavos, sent_at, line_items, merge_snapshot, valid_until, payment_schedule, resolved_at, created_at)
      VALUES ($1, $2, 'Full-day coverage', $3, $4, NOW(),
              jsonb_build_array(jsonb_build_object('label','Coverage','detail',NULL,'amount_centavos',$4::bigint)), '{}'::jsonb,
-             (NOW() AT TIME ZONE 'Asia/Manila')::date + 7, '{}'::jsonb, CASE WHEN $3 = 'accepted' THEN NOW() ELSE NULL END)
+             (NOW() AT TIME ZONE 'Asia/Manila')::date + 7, '{}'::jsonb, CASE WHEN $3 = 'accepted' THEN NOW() ELSE NULL END, clock_timestamp())
      RETURNING proposal_id AS v`,
     [id.event, id.shop, status, centavos],
   );
@@ -65,7 +65,7 @@ before(async () => {
     `INSERT INTO public.events (display_name, event_type, event_date, event_date_precision)
      VALUES ('Floor', 'birthday', (NOW() AT TIME ZONE 'Asia/Manila')::date + 60, 'day') RETURNING event_id AS v`,
   ))!;
-  await db.query(`INSERT INTO public.event_members (event_id, user_id, member_type) VALUES ($1, $2, 'couple')`, [id.event, uid.host]);
+  await db.query(`INSERT INTO public.event_members (event_id, user_id, member_type) VALUES ($1, $2, 'couple'), ($1, $3, 'coordinator'), ($1, $4, 'coordinator')`, [id.event, uid.host, uid.helper, uid.budgetHelper]);
   for (const [who, areas] of [['helper', { vendors: 'edit' }], ['budgetHelper', { vendors: 'edit', budget: 'view' }]] as const)
     await db.query(
       `INSERT INTO public.event_moderators (event_id, user_id, role_subtype, accepted_at, permissions_json) VALUES ($1, $2, 'wedding_planner_external', now(), $3::jsonb)`,
@@ -118,6 +118,37 @@ test('a price or a plan is not taken from somebody the amounts are withheld from
   assert.equal(await ask('helper', `SELECT public.ask_for_a_change($1, 'quote', 'Can they start earlier?', $2) IS NOT NULL AS v`, [id.thread, id.quote]), true);
 });
 
+test('a price or a plan is answered by somebody who may see it; words are answered as before', async () => {
+  // An ask in the chat, as the database owner writes it; answered inside `ask()`, which puts everything back.
+  const open = (by: 'supplier' | 'host', priced: 'price' | 'plan' | null) =>
+    one<string>(
+      `INSERT INTO public.booking_change_asks (event_id, thread_id, vendor_profile_id, subject, note, proposal_id, asked_by, raised_by, amount_centavos, proposed_plan)
+       VALUES ($1, $2, $3, $4, 'x', $5, $6, $7, $8, $9::jsonb) RETURNING ask_id AS v`,
+      [
+        id.event, id.thread, id.shop, priced === 'plan' ? 'plan' : 'quote', id.quote, by === 'host' ? uid.host : uid.supplier, by,
+        priced === 'price' ? FLOOR + 100_000 : null,
+        priced === 'plan' ? JSON.stringify({ installments: [{ label: 'All of it', amount_centavos: FLOOR + 500_000 }] }) : null,
+      ],
+    );
+  const answer = (who: string, askId: string | null, a: string) => ask(who, `SELECT public.answer_change_ask($1, $2) AS v`, [askId, a]);
+  await db.exec('SAVEPOINT answers');
+  const price = await open('supplier', 'price');
+  const plan = await open('supplier', 'plan');
+  for (const a of ['accepted', 'declined']) {
+    for (const askId of [price, plan]) assert.equal(await answer('helper', askId, a), 'refused: answer_change_ask: AMOUNTS_ARE_THE_HOSTS', a);
+    for (const who of ['host', 'budgetHelper']) assert.equal(await answer(who, price, a), a, `${who} ${a}`);
+  }
+  for (const who of ['host', 'budgetHelper']) assert.equal(await answer(who, plan, 'declined'), 'declined', who);
+  assert.match(String(await answer('supplier', price, 'accepted')), /NOT_THE_HOSTS_SIDE/, 'the shop does not answer its own');
+  // The shop answers what the hosts ask, priced or not.
+  const hostPrice = await open('host', 'price');
+  for (const a of ['accepted', 'declined']) assert.equal(await answer('supplier', hostPrice, a), a, `the shop ${a}`);
+  assert.equal(await answer('supplier', await open('host', null), 'revised'), 'revised');
+  // Words come only from the hosts' side and are the shop's to answer; the helper is told that, not about amounts.
+  assert.equal(await answer('helper', await open('host', null), 'declined'), 'refused: answer_change_ask: NOT_THE_SUPPLIER');
+  await db.exec('ROLLBACK TO SAVEPOINT answers');
+});
+
 test('the floor holds for every writer, on the real number', async () => {
   for (const who of ['host', 'budgetHelper']) {
     assert.match(String(await counter(who, FLOOR - 1)), /BELOW_PAID_FLOOR/, who);
@@ -143,7 +174,7 @@ test('the rules read the number themselves, never through the masked reader', as
 
 test('the migration can run twice', async () => {
   await db.exec('SAVEPOINT again');
-  await db.exec(readFileSync(join(process.cwd(), '../../supabase/migrations/20271397628592_the_paid_floor_follows_the_hidden_amounts.sql'), 'utf8'));
+  await db.exec(readFileSync(join(process.cwd(), '../../supabase/migrations/20271399135817_the_paid_floor_follows_the_hidden_amounts.sql'), 'utf8'));
   assert.equal(await floor('helper'), null);
   assert.equal(await floor('host'), String(FLOOR));
   await db.exec('ROLLBACK TO SAVEPOINT again');

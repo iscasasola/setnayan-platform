@@ -459,11 +459,11 @@ function PrincipalPairRow({
         Walk {pairIndex}
       </p>
       {groomSponsor && brideSponsor ? (
-        <p className="mb-2 text-sm text-ink/70" data-walks-with="">
+        <p className="mb-2 break-words text-sm text-ink/70" data-walks-with="">
           {groomSponsor.full_name} walks with {brideSponsor.full_name}
         </p>
       ) : null}
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-2 [&>*]:min-w-0">
         {/* Groom's side */}
         <div className="space-y-2">
           <p className="sn-eye">

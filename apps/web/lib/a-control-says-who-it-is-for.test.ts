@@ -58,3 +58,11 @@ test('an accepted quote offers Book to a host, and tells anybody else that it wa
   assert.match(src('app/proposals/[publicId]/page.tsx'), /lockTarget && !mayBook \?/);
   assert.match(src('app/dashboard/[eventId]/orders/page.tsx'), /const mayOrder = member\?\.member_type === 'couple'/);
 });
+
+test('presses that are the hosts’ alone are offered to a host', () => {
+  assert.match(src('app/dashboard/[eventId]/layout.tsx'), /<SeatMayChangeProvider host=\{membership\?\.member_type === 'couple'\}/);
+  assert.match(src('app/dashboard/[eventId]/schedule/_components/planning-todo-controls.tsx'), /disabled=\{pending \|\| !host\}/, 'the to-do list');
+  // General and the role groups hold the hosts and the guests they are for (`chat_group_member_ids`).
+  assert.match(src('app/dashboard/[eventId]/messages/_components/event-groups.tsx'), /const opener = me === 'host';/);
+  assert.match(src('app/dashboard/[eventId]/guests/checkin/_components/checkin-desk.tsx'), /<PartControls area="guest_list" say/, 'the door');
+});

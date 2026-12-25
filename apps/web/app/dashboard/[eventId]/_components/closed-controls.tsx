@@ -14,9 +14,20 @@ import { limitedHelperAreaRefusal, supplierProposesRefusal } from '@/lib/limited
 export type SeatMayChange = { editable: readonly DelegateArea[]; proposes: boolean } | null;
 
 const Seat = createContext<SeatMayChange>(null);
+/** Is the reader a host? True where nothing says otherwise: a control is never taken from a host by a missing answer. */
+const Host = createContext(true);
 
-export function SeatMayChangeProvider({ seat, children }: { seat: SeatMayChange; children: ReactNode }) {
-  return <Seat.Provider value={seat}>{children}</Seat.Provider>;
+export function SeatMayChangeProvider({ seat, host = true, children }: { seat: SeatMayChange; host?: boolean; children: ReactNode }) {
+  return (
+    <Host.Provider value={host}>
+      <Seat.Provider value={seat}>{children}</Seat.Provider>
+    </Host.Provider>
+  );
+}
+
+/** For the few presses that are the hosts' alone, whatever a seat opens (ticking their to-do list). */
+export function useIsHost(): boolean {
+  return useContext(Host);
 }
 
 /** Why this part's controls are closed to the seat, in the words the server refuses with; null = open. */

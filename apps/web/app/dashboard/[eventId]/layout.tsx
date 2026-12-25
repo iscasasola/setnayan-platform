@@ -940,7 +940,7 @@ export default async function EventLayout({ children, panel, params }: Props) {
                 >
                   {/* 🗂 Inside the same providers as the page, so a page opened on top reads the same context. It portals
                       over the tab, so standing before the page draws nothing in its place. */}
-                  <SeatMayChangeProvider seat={supplierSeat ? { editable: [], proposes: true } : limitedHelper ? { ...limitedHelper, proposes: false } : null}>
+                  <SeatMayChangeProvider host={membership?.member_type === 'couple'} seat={supplierSeat ? { editable: [], proposes: true } : limitedHelper ? { ...limitedHelper, proposes: false } : null}>
                     {panel}
                     <EventPanelDoors eventId={eventId} />
                     {children}

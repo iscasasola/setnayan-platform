@@ -60,7 +60,9 @@ test('1 · the rail’s "Full customer profile" names a section, never the bare 
   assert.equal(count(rail, /clients\/\$\{eventId\}`/g), 0, 'a bare client link on the rail redirects straight back to the thread');
   // THE ONE BUILD (8 Nov 2026): the redirect it would loop into is GONE — a bare landing now opens the picked client
   // on Details (`visiblePickedPage`), and Chat is a page of it. The ?tab=details above stays: it names the page.
-  assert.equal(count(client, /rawTab === 'chat'/g), 0, 'the client page treats a chat landing specially again');
+  // One exception (25 Dec 2026): with the newer page switched OFF there is no Chat page to open, so a chat link goes on.
+  assert.equal(count(client, /rawTab === 'chat'/g), 1, 'the client page treats a chat landing specially again');
+  assert.equal(count(client, /!relationshipShellEnabled && rawTab === 'chat' && threadId/g), 1, 'a chat landing leaves the newer client page');
   assert.equal(count(client, /redirect\(`\/vendor-dashboard\/messages\//g), 0, 'the client page forwards to the thread again');
 });
 

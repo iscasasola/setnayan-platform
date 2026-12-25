@@ -1,5 +1,5 @@
 /**
- * AN EVENT'S ORDERS FOLLOW BUDGET & PAYMENTS (migration 20271402550164, 25 Dec 2026).
+ * AN EVENT'S ORDERS FOLLOW BUDGET & PAYMENTS (migration 20271403560427, 25 Dec 2026).
  *
  * The hosts read every order of their event; a helper or a coordinator reads them only with Budget & payments. An order a
  * person placed is always theirs. Real `authenticated` sessions on the replayed schema.

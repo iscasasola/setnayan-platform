@@ -85,6 +85,11 @@ function stubClient(tables: Record<string, Res>): SupabaseClient {
     },
     // The ONE team rule is an RPC (`chat_shop_team_user_ids`, migration 20271355512715): stubbed as `rpc:<name>`.
     rpc(name: string) {
+      // Who the coordinators are is an RPC too (`chat_coordinator_ids`): here, every coordinator of `event_members`.
+      if (name === 'chat_coordinator_ids' && !tables[`rpc:${name}`]) {
+        const people = (tables.event_members?.data ?? []) as Array<{ user_id: string; member_type: string }>;
+        return Promise.resolve({ data: people.filter((p) => p.member_type === 'coordinator').map((p) => p.user_id), error: null });
+      }
       return Promise.resolve(tables[`rpc:${name}`] ?? { data: [], error: null });
     },
   } as unknown as SupabaseClient;

@@ -8,7 +8,7 @@
 # Regenerate: node apps/web/scripts/lint-migrations-never-deleted.mjs --write
 # NEVER delete a line to go green — restore the migration file instead.
 #
-# versions: 2162
+# versions: 2164
 20260512000000	20260512000000_setnayan_base.sql
 20260513000000	20260513000000_iteration_0000_shell_schema.sql
 20260513010000	20260513010000_iteration_0001_guests.sql
@@ -2155,6 +2155,7 @@
 20271395100597	20271395100597_a_price_change_reads_the_money_not_the_number.sql
 20271395100841	20271395100841_schedule_places_are_not_on_the_public_read.sql
 20271395237883	20271395237883_a_guest_rise_re_plots_the_saved_plan.sql
+20271395611666	20271395611666_saved_plans_left_behind_by_a_guest_rise_are_corrected_once.sql
 20271395699583	20271395699583_event_team_reads_stay_with_the_team.sql
 20271396681229	20271396681229_own_rows_keep_their_event.sql
 20271396690412	20271396690412_event_rows_stay_with_the_team.sql
@@ -2168,6 +2169,7 @@
 20271401202636	20271401202636_the_hosts_answer_a_quote.sql
 20271401975584	20271401975584_a_helpers_changes_follow_their_access.sql
 20271402568674	20271402568674_a_supplier_is_in_its_own_chat.sql
+20271403211000	20271403211000_a_story_photo_goes_in_through_the_page.sql
 20271403505218	20271403505218_a_supplier_sees_the_parts_opened_to_it.sql
 20271403560427	20271403560427_orders_follow_the_budget_area.sql
 20271403615161	20271403615161_the_coordinator_switch_covers_the_event.sql

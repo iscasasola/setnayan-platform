@@ -11,7 +11,7 @@ import { BookingOffButton } from './booking-off-button';
 
 /**
  * ♻ PAID FEES — where an admin confirms a booking is off (owner 24 Dec 2026), so its paid fee comes off that supplier's
- * next one. A booking cancelled before the couple paid carries over by itself and never shows here.
+ * open bill (owner 25 Dec 2026), or their next one. A booking cancelled before the couple paid carries over by itself and never shows here.
  *
  * Bookings already cancelled come first: those are the ones waiting on us. The rest are listed because a booking the
  * couple has paid on cannot be cancelled in the app, so "it is off" reaches us through a dispute or a message.
@@ -63,7 +63,7 @@ export async function PaidFeesSection({ admin }: { admin: SupabaseClient }) {
   return (
     <TemplateSection
       label="Paid fees"
-      tip="If a booking is off, confirm it here and the fee the supplier paid comes off their next one. No cash is sent back. A booking cancelled before the couple paid carries over by itself and does not show here."
+      tip="If a booking is off, confirm it here and the fee the supplier paid comes off the bill they have open, or their next one. No cash is sent back. A booking cancelled before the couple paid carries over by itself and does not show here."
       data="paid-fees"
     >
       {error ? (
@@ -89,7 +89,7 @@ export async function PaidFeesSection({ admin }: { admin: SupabaseClient }) {
                   <>
                     {r.booking_ended_at ? <Badge tone="wait">Booking cancelled</Badge> : null}
                     <AreaFence area="payments" level="escalated" note="side">
-                      <BookingOffButton chargeId={r.charge_id} supplier={supplier} paidCentavos={paid} />
+                      <BookingOffButton chargeId={r.charge_id} supplier={supplier} />
                     </AreaFence>
                   </>
                 }

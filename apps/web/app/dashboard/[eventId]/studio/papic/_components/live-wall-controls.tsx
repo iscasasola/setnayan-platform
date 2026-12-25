@@ -21,6 +21,8 @@ import {
 } from './live-wall-actions';
 import { SwitchTrack } from '@/app/_components/switch-track';
 
+const WHERE_IS_THE_HOSTS = 'Only the couple can change where Memory lane shows.';
+
 export type WallScreenRow = {
   sessionId: string;
   code: string;
@@ -43,6 +45,7 @@ export function LiveWallControls({
   photoCount,
   tileLayout,
   guestMirrorOn,
+  hostsAlone = false,
 }: {
   eventId: string;
   screens: WallScreenRow[];
@@ -51,6 +54,8 @@ export function LiveWallControls({
   tileLayout: WallTileLayout;
   /** Does the wall also play on guests' own phones? (events.live_photo_wall_visibility) */
   guestMirrorOn: boolean;
+  /** The reader is not a host: where it shows is the hosts' to choose (`setWallGuestMirror`), so the switch is shown, not offered. */
+  hostsAlone?: boolean;
 }) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -83,7 +88,7 @@ export function LiveWallControls({
       } else {
         setMirrorError(
           res.error === 'forbidden'
-            ? 'Only the couple can change where Memory lane shows.'
+            ? WHERE_IS_THE_HOSTS
             : 'That didn’t save — Memory lane is unchanged. Try again.',
         );
       }
@@ -112,7 +117,7 @@ export function LiveWallControls({
           role="switch"
           aria-checked={mirror}
           onClick={flipMirror}
-          disabled={pending}
+          disabled={pending || hostsAlone}
           className="mt-2.5 flex min-h-11 w-full items-center justify-between gap-3 text-left text-sm font-medium text-ink disabled:opacity-60"
         >
           <span className="inline-flex min-w-0 items-center gap-2">
@@ -121,11 +126,12 @@ export function LiveWallControls({
             ) : (
               <Smartphone aria-hidden className="h-4 w-4 shrink-0" strokeWidth={2} />
             )}
-            {mirror ? 'On guests’ phones — tap to stop' : 'Venue screens only — tap to allow phones'}
+            {hostsAlone ? (mirror ? 'On guests’ phones' : 'Venue screens only') : mirror ? 'On guests’ phones — tap to stop' : 'Venue screens only — tap to allow phones'}
           </span>
           {/* The app's one switch (owner 2026-10-08) — the words stay; the fill that said "on" is the track's now. */}
           <SwitchTrack on={mirror} />
         </button>
+        {hostsAlone ? <p className="mt-1 text-xs text-ink/70">{WHERE_IS_THE_HOSTS}</p> : null}
         {mirrorError ? (
           <p role="alert" className="mt-2 text-xs text-terracotta">
             {mirrorError}

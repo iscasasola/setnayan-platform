@@ -60,6 +60,7 @@ import type { SwitcherData } from '@/app/_components/account-switcher/get-switch
 import { PromoFreeWindowBanner } from '@/app/_components/promo-free-window-banner';
 import { CohostWelcome, cohostWelcomeNotice } from './_components/cohost-welcome';
 import { OpenedPartsLine, ViewOnlyLine } from './_components/view-only-line';
+import { SeatMayChangeProvider } from './_components/closed-controls';
 import { openedParts, type SupplierSeatKind } from '@/lib/supplier-seat';
 import { readSupplierSeats } from '@/lib/supplier-seat.server';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -938,9 +939,11 @@ export default async function EventLayout({ children, panel, params }: Props) {
                 >
                   {/* 🗂 Inside the same providers as the page, so a page opened on top reads the same context. It portals
                       over the tab, so standing before the page draws nothing in its place. */}
-                  {panel}
-                  <EventPanelDoors eventId={eventId} />
-                  {children}
+                  <SeatMayChangeProvider seat={supplierSeat ? { editable: [], proposes: true } : limitedHelper ? { ...limitedHelper, proposes: false } : null}>
+                    {panel}
+                    <EventPanelDoors eventId={eventId} />
+                    {children}
+                  </SeatMayChangeProvider>
                 </HomeCoverWordsProvider>
                 </EventTeamPresence>
               </LastSeenScope>

@@ -4,6 +4,8 @@
  * Run: npx tsx --test lib/a-supplier-seat-says-what-it-opens.test.ts
  */
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import test from 'node:test';
 
 import { COORDINATOR_AREAS } from './delegate-areas';
@@ -54,8 +56,9 @@ test('a coordination shop not booked yet keeps the switch and says so; the hosts
 
 test('the supplier reads which parts are open, and when the rest is', () => {
   const some = perms({ seat_plan: 'view', schedule: 'edit', payments: 'view' });
-  assert.equal(openedPartsWords(openedParts(some, 'supplier'), 'supplier'), 'Opened to you: Seats, Schedule. To change something, propose it from your client page.');
-  assert.equal(openedPartsWords(['seat_plan'], 'coordination'), 'Opened to you: Seats. The rest opens once the hosts book you.');
+  assert.equal(openedPartsWords(openedParts(some, 'supplier'), 'supplier'), 'Opened to you: Seats, Schedule. Seats opens together with Guests. To change something, propose it from your client page.');
+  assert.equal(openedPartsWords(['seat_plan'], 'coordination'), 'Opened to you: Seats. Seats opens together with Guests. The rest opens once the hosts book you.');
+  assert.equal(openedPartsWords(['guest_list', 'seat_plan'], 'supplier'), 'Opened to you: Guests, Seats. To change something, propose it from your client page.');
   assert.equal(openedPartsWords([], 'supplier').startsWith('Opened to you: nothing yet.'), true);
   const own = ownAccessOf({ roleSubtype: 'wedding_planner_external', permissions: some, window: { eventDate: null, eventEndDate: null, precision: null }, supplierSeat: 'supplier' });
   assert.equal(own.roleWord, 'Supplier');
@@ -64,4 +67,10 @@ test('the supplier reads which parts are open, and when the rest is', () => {
 test('a refused change still tells a supplier where to propose it, now that its seat is limited too', async () => {
   const client = { rpc: () => Promise.resolve({ data: true, error: null }), ownSeatLevel: () => Promise.resolve({ data: null, error: null }) };
   assert.equal(await limitedHelperRefusalWith(client, EVENT, 'seat_plan'), supplierProposesRefusal('seat_plan'));
+});
+
+test('Today never calls a guest list the hosts kept closed an empty one', () => {
+  const src = readFileSync(join(process.cwd(), 'lib/event-today-read.server.ts'), 'utf8');
+  assert.match(src, /guestList: eventNeeds\.guestList && !raw\.guestListClosed/);
+  assert.equal(src.match(/needs: shownNeeds,/g)?.length, 2, 'the next step and the numbers both leave it out');
 });

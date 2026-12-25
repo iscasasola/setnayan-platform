@@ -291,6 +291,8 @@ export function VideoLinks({ initial, initialTitles }: { initial: string[]; init
     const p = parseVideoLink(text.trim());
     if (!p) return { ok: false, error: 'That doesn’t look like a video link.' };
     const isNew = i >= links.length;
+    // The server keeps one of each, so a second copy would be on screen only until the next visit.
+    if (links.some((x, j) => j !== i && x === p.originalUrl)) return { ok: false, error: 'That link is already here.' };
     const next = isNew ? [...links, p.originalUrl] : links.map((x, j) => (j === i ? p.originalUrl : x));
     // A changed link keeps its title: the title moves to the new key.
     const old = isNew ? null : links[i]!;
@@ -373,7 +375,7 @@ export function VideoLinks({ initial, initialTitles }: { initial: string[]; init
                       inputMode="url"
                       autoCapitalize="off"
                       maxLength={500}
-                      openAsk={l ? 0 : 1}
+                      openNow={!l}
                       check={(t) => (t.trim() && !parseVideoLink(t.trim()) ? 'That doesn’t look like a video link.' : null)}
                       onKeep={(t) => keep(i, t)}
                       data="video-link-url"

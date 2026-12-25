@@ -125,3 +125,10 @@ test('mailto: scheme → null', () => {
 test('plain non-URL text → null', () => {
   assert.equal(parseVideoLink('not a url at all'), null);
 });
+
+/** Shop walk, 25 Dec 2026: "hello" was saved as https://hello/ and listed on the shop's page as a video. */
+test('one word is not an address → null; a bare address still is one', () => {
+  for (const v of ['hello', 'https://hello', 'http://localhost/x', 'hello.']) assert.equal(parseVideoLink(v), null, v);
+  assert.equal(parseVideoLink('youtu.be/dQw4w9WgXcQ')?.platform, 'youtube');
+  assert.equal(parseVideoLink('films.example.ph/ana')?.platform, 'other');
+});

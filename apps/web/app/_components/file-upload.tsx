@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { typeWordsOf } from '@/lib/upload-type-words';
 import { unsavedTail } from '@/lib/upload-unsaved-line';
 import {
   AlertCircle,
@@ -561,7 +562,8 @@ export function filenameFromRef(value: string): string {
         baseName.charAt(36) === '-' &&
         /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(baseName.slice(0, 36))
       ) {
-        return baseName.slice(37) || 'Existing file';
+        // A framed photo is stored under its framing (`framingStem`), which is ours to read, not a name to show.
+        return baseName.slice(37).replace(/^fr-\d+-\d+-\d+-\d+x\d+/, 'Photo') || 'Existing file';
       }
       return baseName || 'Existing file';
     }
@@ -658,6 +660,11 @@ export function FileUpload({
   const [items, setItems] = useState<UploadedItem[]>([]);
   const [inFlight, setInFlight] = useState<InFlightItem[]>([]);
   const [error, setError] = useState<string | null>(null);
+  /** In a sheet the line lands under the fold: a refused file looked like nothing had happened. */
+  const errorRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (error) errorRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [error]);
   /** The photo row's dimmed picture while its upload is on the way (`row`) — this device's own copy, never sent. */
   const [rowLocal, setRowLocal] = useState<string | null>(null);
   useEffect(() => () => {
@@ -946,7 +953,7 @@ export function FileUpload({
           }
           if (file.type && !acceptedTypes.includes(uploadTypeOf(file.type))) {
             setError(
-              `${file.name} is ${file.type || 'an unknown type'} — allowed: ${acceptedTypes.join(', ')}.`,
+              `${file.name} can’t be used here. Choose a ${typeWordsOf(acceptedTypes)} file.`,
             );
             continue;
           }
@@ -1236,7 +1243,7 @@ export function FileUpload({
       ...prev,
       {
         id,
-        filename: file.name,
+        filename: rawFile.name,
         contentType,
         size: file.size,
         progress: 0,
@@ -1266,7 +1273,7 @@ export function FileUpload({
           id,
           r2Ref: out.r2Ref,
           displayUrl: out.displayUrl,
-          filename: file.name,
+          filename: rawFile.name,
           contentType,
         };
         if (framed) rawById.current.set(id, rawFile);
@@ -1568,13 +1575,7 @@ export function FileUpload({
       </li>
     ) : null;
 
-  /** "PNG, JPG or WEBP" — the accepted types as a person says them. */
-  const typeWords = (() => {
-    const names = acceptedTypes.map((t) =>
-      t === 'image/jpeg' ? 'JPG' : t.replace('image/', '').replace('application/', '').toUpperCase(),
-    );
-    return names.length > 1 ? `${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}` : (names[0] ?? '');
-  })();
+  const typeWords = typeWordsOf(acceptedTypes);
   const flying = inFlight[0] ?? null;
   const rowPhase: 'empty' | 'refused' | 'uploading' | 'has' = flying
     ? 'uploading'
@@ -1887,6 +1888,7 @@ export function FileUpload({
       {error ? (
         <p
           role="alert"
+          ref={errorRef}
           className="flex items-start gap-1.5 rounded-md border border-terracotta/30 bg-terracotta/10 px-3 py-2 text-xs text-terracotta-700"
         >
           <AlertCircle aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={2} />

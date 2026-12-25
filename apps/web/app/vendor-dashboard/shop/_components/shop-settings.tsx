@@ -1,9 +1,26 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { MenuSettingsButton } from '@/app/_components/menu-settings-button';
+import { pressedDoor } from '@/app/_components/panels/use-panel-doors';
 import { SHOP_GEAR_SECTIONS } from './shop-gear-sections';
+
+const foldOf = (hash: string): string | null => {
+  const at = hash.replace(/^#/, '');
+  return (SHOP_GEAR_SECTIONS as readonly string[]).includes(at) ? at : null;
+};
+
+/**
+ * A pressed link that names one of the ⚙'s folds on THIS address ("0/4 papers" → `#docs`), or null. The browser says
+ * nothing when Next moves to a `#part` of the page already open, so the press itself is read (shop walk, 25 Dec 2026).
+ */
+function pressedFold(e: MouseEvent): string | null {
+  const raw = e.defaultPrevented ? null : pressedDoor(e.target as Element | null, e);
+  if (!raw) return null;
+  const url = new URL(raw, window.location.href);
+  return url.origin === window.location.origin && url.pathname === window.location.pathname ? foldOf(url.hash) : null;
+}
 
 /**
  * ⚙ SHOP SETTINGS (owner 2026-10-31, verbatim *"Yes follow your recommendation"* — DECISION_LOG "SHOP ⚙ — WHAT A
@@ -24,26 +41,36 @@ import { SHOP_GEAR_SECTIONS } from './shop-gear-sections';
 export function ShopSettings({
   body,
   local = false,
+  bare = false,
 }: {
   body: ReactNode | null;
   /**
+   * On a page RISEN full screen the ⚙ itself steps aside, but its folds are still asked for there (Today's "Send your
+   * documents" → `/vendor-dashboard/profile#docs`): the sheet without its button.
+   */
+  bare?: boolean;
+  /**
    * The body came WITH the page (the Shop tab, `shopGearBodyAlways`): open/close is client state + `history.replaceState`
-   * — no request (8 Nov release gate). Without it (the other Shop section pages) the server draws the rows for `?gear=1`,
-   * so the address must be NAVIGATED to (`router.replace`).
+   * — no request (8 Nov release gate). Without it (Promote, the Portfolio's albums) the server draws the rows for
+   * `?gear=1`, so the address must be NAVIGATED to (`router.replace`). 🔑 A page that also RISES (`@rise/(.)…`: Your
+   * details, Your page) is ALWAYS local: going to its own address raised a second copy whose ⚙ had no rows, and the
+   * sheet said "Opening your settings…" for good (shop walk, 25 Dec 2026).
    */
   local?: boolean;
 }) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
-  const inUrl = params.get('gear') === '1';
+  // The page this ⚙ is on. While another page stands risen over it, the address is that page's, and so is `?gear=1`.
+  const home = useRef(pathname).current;
+  const inUrl = pathname === home && params.get('gear') === '1';
   const section = params.get('gsec');
   const [open, setOpen] = useState(inUrl);
   useEffect(() => setOpen(inUrl), [inUrl]);
 
   const go = (next: boolean, fold?: string) => {
     setOpen(next);
-    const q = new URLSearchParams(params.toString());
+    const q = new URLSearchParams(window.location.search);
     for (const k of ['gsec', 'saved', 'invited', 'error', 'motion', 'voted', 'wallet']) q.delete(k);
     if (next) q.set('gear', '1');
     else q.delete('gear');
@@ -57,15 +84,26 @@ export function ShopSettings({
   // An old link names a fold that moved in here (`#docs`) — on arrival, or from this same page (a figure, Get verified):
   // open the sheet on it.
   useEffect(() => {
+    if (pathname !== home) return;
     const check = () => {
       const at = window.location.hash.slice(1);
       if (new URLSearchParams(window.location.search).get('gear') !== '1' && (SHOP_GEAR_SECTIONS as readonly string[]).includes(at)) go(true, at);
     };
+    const press = (e: MouseEvent) => {
+      const fold = pressedFold(e);
+      if (!fold) return;
+      e.preventDefault();
+      go(true, fold);
+    };
     check();
     window.addEventListener('hashchange', check);
-    return () => window.removeEventListener('hashchange', check);
+    window.addEventListener('click', press, true);
+    return () => {
+      window.removeEventListener('hashchange', check);
+      window.removeEventListener('click', press, true);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pathname]);
+  }, [pathname, home]);
 
   // A save came back (`gsec`): the fold it was saved in opens again (the shared Fold opens on its `#anchor`).
   useEffect(() => {
@@ -75,7 +113,7 @@ export function ShopSettings({
     }
   }, [open, section, body]);
 
-  return (
+  const sheet = (
     // ⤴ Rise full screen (Build 5 · Lane A, owner 2026-11-10 "fullscreen everything"): the ⚙ — the pinned row's, or the
     // cover's through `?gear=1` — rises into the ONE full screen out of the ⚙ that was tapped; never a popup sheet.
     <MenuSettingsButton menu="shop" open={open} onOpenChange={(next) => go(next)}>
@@ -87,5 +125,12 @@ export function ShopSettings({
         )}
       </div>
     </MenuSettingsButton>
+  );
+  return bare ? (
+    <span className="hidden" data-shop-settings-bare="">
+      {sheet}
+    </span>
+  ) : (
+    sheet
   );
 }

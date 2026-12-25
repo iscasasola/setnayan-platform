@@ -225,3 +225,9 @@ export function displayCodeFrom(randomBytes: Uint8Array): string {
   }
   return out;
 }
+
+/** How many of `wide` columns this many equal tiles fill when they are balanced; every column at least one tile. */
+export function wallMosaicColumns(count: number, wide: number): number {
+  if (count <= 0) return wide;
+  return Math.ceil(count / Math.ceil(count / wide));
+}

@@ -178,6 +178,11 @@ export async function ShareLinkPanel({
     logQueryError('GuestInvitePage (events.rsvp_ask_config)', askRes.error, { event_id: eventId }, 'graceful_degrade');
   }
   const whoCanRsvp = askRes.error ? null : readWhoCanRsvp(askRes.data?.rsvp_ask_config);
+  /* 🚪 "Only my list" (the default) has no ask-to-join door: the shared link opens the event page, never a name form.
+     This page said "One link for everyone, a guest gives their name" and handed out a group message that says so too;
+     the guest who tapped it read "ask the hosts for your link" (guest walk, 25 Dec 2026). Unread = the words that
+     promise less. */
+  const linkTakesNames = whoCanRsvp === 'anyone';
   // The whole setting, in Your info's own words (one dropdown there, shown here).
   const getIn = askRes.error ? null : guestsGetInLabel(readGuestsGetIn(askRes.data?.rsvp_ask_config));
 
@@ -199,7 +204,7 @@ export async function ShareLinkPanel({
     event_date?: string | null;
     event_date_precision?: string | null;
   };
-  const groupMessage = joinUrl
+  const groupMessage = joinUrl && linkTakesNames
     ? buildGroupInviteMessage({
         joinUrl,
         hostsName: ev.display_name ?? null,
@@ -212,6 +217,11 @@ export async function ShareLinkPanel({
 
   return (
     <>
+      <p data-invite-how="" className="mt-1 text-sm text-ink/60">
+        {linkTakesNames
+          ? 'One link for everyone. A guest opens it and gives their name — we find them on your list, or add them and ask you to confirm. They reply, and the email they give becomes how they sign in. Nobody sees your guest list.'
+          : 'Send each guest their own link. It opens their invitation, takes their reply and holds their ticket. Nobody sees your guest list.'}
+      </p>
       {/* ✉ EACH GUEST THEIR OWN — the personal-link run (owner 2026-09-29).
           The shared link below is for a group chat; this is for sending each
           guest their own link and QR, one by one, from the couple's phone. */}
@@ -235,7 +245,7 @@ export async function ShareLinkPanel({
           <QrCard
             svg={qrSvg}
             url={joinUrl}
-            title="Your invite link"
+            title={linkTakesNames ? 'Your invite link' : 'Your event page'}
             note={<span className="max-w-[24rem] break-all text-sn-md text-ink/60" data-invite-link-text="">{joinUrl}</span>}
             filename="setnayan-guest-invite-qr.svg"
             data="guest-invite"
@@ -243,8 +253,9 @@ export async function ShareLinkPanel({
           />
             <div className="w-full min-w-0 space-y-3">
               <p className="text-xs leading-relaxed text-ink/55">
-                Send it by text, email, or your group chat — or let guests scan the QR on a
-                printed invite. The same link works for everyone.
+                {linkTakesNames
+                  ? 'Send it by text, email, or your group chat — or let guests scan the QR on a printed invite. The same link works for everyone.'
+                  : 'For a poster or a printed card. It opens your event page; a guest still needs their own link or QR to reply.'}
               </p>
               {groupMessage ? (
                 <div className="space-y-2 rounded-lg bg-ink/[0.04] p-3" data-group-invite-message="">

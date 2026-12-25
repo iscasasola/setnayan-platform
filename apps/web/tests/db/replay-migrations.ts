@@ -382,6 +382,12 @@ export type ReplayOptions = {
    * `createReplayedDb`.
    */
   articleLimitsAsMigrated?: boolean;
+  /**
+   * 🕰 Run the replay on a set clock (epoch ms) instead of the machine's: it stands still inside each migration and moves
+   * 1 ms between them. Some migrations keep rows by `now()` (a post still to come is seeded, a past one is not), so two
+   * replays minutes apart can honestly differ by a row. Two replays on ONE clock cannot.
+   */
+  clockStart?: number;
 };
 
 /*
@@ -395,6 +401,7 @@ export type ReplayOptions = {
   · A call with ANY option (`only`, `auditSkips`, `…AsMigrated`) never uses the copy.
   · The copy carries a fingerprint of the migrations and the harness. A copy that is missing or does not match THROWS:
     falling back quietly would hide a stale database, or hide that the fast path had stopped working.
+  · The copy is replayed on a set clock, kept beside it, so the real replay it is compared with can use the same one.
   · Without REPLAYED_DB_COPY (a single test run by hand) nothing changes.
 */
 /**
@@ -408,7 +415,12 @@ const ENGINE_OPTIONS = {
   startParams: [...PGlite.defaultStartParams, '-c', 'log_startup_progress_interval=0'],
 };
 
-type SavedReplay = Omit<ReplayResult, 'db'> & { fingerprint: string };
+type SavedReplay = Omit<ReplayResult, 'db'> & { fingerprint: string; clockStart: number };
+
+/** The clock a saved copy was replayed on — hand it to `createReplayedDb` to replay the same database again. */
+export function savedReplayClock(file: string): number {
+  return (JSON.parse(fs.readFileSync(`${file}.json`, 'utf8')) as SavedReplay).clockStart;
+}
 
 /** What a saved copy was built from: every migration, plus the harness that applied them. */
 export function replayFingerprint(): string {
@@ -430,20 +442,21 @@ export function replayFingerprint(): string {
 
 /** Replay for real, then write `<file>` (the database) and `<file>.json` (what the replay reported). */
 export async function saveReplayedDb(file: string): Promise<void> {
-  const { db, ...report } = await replayFromMigrations({});
+  const clockStart = Date.now();
+  const { db, ...report } = await replayFromMigrations({ clockStart });
   // Without this the copy opens through crash recovery, which moves every sequence to the end of its pre-logged block
   // (last_value 1 → 33), so ids would differ from a real replay.
   await db.exec('CHECKPOINT');
   const copy = await db.dumpDataDir('none');
   await db.close();
-  const saved: SavedReplay = { ...report, fingerprint: replayFingerprint() };
+  const saved: SavedReplay = { ...report, fingerprint: replayFingerprint(), clockStart };
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, Buffer.from(await copy.arrayBuffer()));
   fs.writeFileSync(`${file}.json`, JSON.stringify(saved));
 }
 
 async function openSavedDb(file: string): Promise<ReplayResult> {
-  const { fingerprint, ...report } = JSON.parse(
+  const { fingerprint, clockStart: _clock, ...report } = JSON.parse(
     fs.readFileSync(`${file}.json`, 'utf8'),
   ) as SavedReplay;
   if (fingerprint !== replayFingerprint()) {
@@ -466,8 +479,24 @@ export async function createReplayedDb(opts: ReplayOptions = {}): Promise<Replay
   return replayFromMigrations(opts);
 }
 
-/** Replay every migration into a fresh in-memory PGlite. ~26 s on a laptop. */
+/** Replay every migration into a fresh in-memory PGlite, on a set clock when one is given. ~26 s on a laptop. */
 async function replayFromMigrations(opts: ReplayOptions): Promise<ReplayResult> {
+  if (opts.clockStart === undefined) return replayNow(opts, () => {});
+  // PGlite reads the time from Date.now, so this is the clock Postgres answers now() and clock_timestamp() from.
+  const machine = Date.now;
+  let at = opts.clockStart;
+  Date.now = () => at;
+  try {
+    return await replayNow(opts, (nth) => {
+      at = opts.clockStart! + nth;
+    });
+  } finally {
+    Date.now = machine;
+  }
+}
+
+/** `tick` is told each migration's place in the list before it is applied. */
+async function replayNow(opts: ReplayOptions, tick: (nth: number) => void): Promise<ReplayResult> {
   const files = fs
     .readdirSync(MIGRATIONS_DIR)
     .filter((f) => f.endsWith('.sql'))
@@ -483,6 +512,7 @@ async function replayFromMigrations(opts: ReplayOptions): Promise<ReplayResult> 
     await db.exec(BOOTSTRAP);
 
     async function applyOne(f: string): Promise<void> {
+      tick(files.indexOf(f) + 1);
       const sql = preprocess(fs.readFileSync(path.join(MIGRATIONS_DIR, f), 'utf8'));
       if (f === OWNER_FILE) {
         // Re-insert the owner AFTER on_auth_user_created exists so the REAL

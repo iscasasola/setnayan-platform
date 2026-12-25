@@ -37,6 +37,7 @@ const ACTIONS = read('app/open-shop/actions.ts');
 const PICKER = read('app/_components/service-picker.tsx');
 const LOGO = read('app/open-shop/logo/_components/add-your-logo.tsx');
 const LOGO_PAGE = read('app/open-shop/logo/page.tsx') + read('app/open-shop/logo/gate.ts');
+const PORTFOLIO_FORM = read('app/vendor-dashboard/shop/_components/portfolio-form.tsx');
 
 /** A tree with group and category words no service carries, and one service filed under two categories. */
 const TREE: PickerParentView[] = [
@@ -165,7 +166,13 @@ test('6 · right after opening: "Add your logo and cover photo" — the cover th
   assert.match(LOGO, /roundPreview/);
   assert.match(LOGO, /form\.set\('field', 'logo'\)/);
   // Both optional: Skip until one is in, then Continue — both go on to where the door was going.
-  assert.match(LOGO, /\{anythingIn \? \(/);
+  assert.match(LOGO, /\) : anythingIn \? \(/);
+  // "Changes save on their own": the cover is saved as it lands, and Continue waits for a photo on its way.
+  assert.match(LOGO, /<PortfolioUploadBody\b[\s\S]{0,300}saveWhenUploaded\s+onBusy=\{setCoverBusy\}/);
+  assert.match(LOGO, /const onItsWay = logoUploading \|\| queued \|\| saving \|\| coverBusy;/);
+  assert.match(LOGO, /\{onItsWay \|\| goingOn \? \(\s*<ActionButton\b[^>]*onClick=\{\(\) => setGoingOn\(true\)\}/);
+  assert.match(LOGO, /if \(notIn\) setGoingOn\(false\);\s*else router\.push\(doneHref\);/);
+  assert.match(PORTFOLIO_FORM, /if \(!waitingToSend \|\| uploading \|\| saving\) return;\s*setSentList\(list\);\s*formRef\.current\?\.requestSubmit\(\);/);
   assert.match(LOGO, /label="Skip for now" href=\{doneHref\}/);
   // The page hands the screen the shop and its stored Portfolio list — no new column, no new write path.
   assert.match(LOGO_PAGE, /cover=\{\{ vendorProfileId: row\.vendor_profile_id, storedRefs: \(row\.portfolio_r2_keys \?\? \[\]\)\.filter\(Boolean\) \}\}/);

@@ -1,6 +1,7 @@
 'use client';
 
 import { startTransition, useActionState, useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { ArrowRight, Check, Clock, ImagePlus } from 'lucide-react';
 
 import { FileUpload } from '@/app/_components/file-upload';
@@ -21,6 +22,8 @@ import { NOT_THROUGH, notThroughAction } from '@/lib/not-through';
 
 /** How long after the last finished change the save goes (prototype v21: ~600 ms after you let go). */
 const SAVE_AFTER_MS = 600;
+/** Continue leaves only once nothing has started again for this long (an upload landing starts its save). */
+const SETTLE_MS = 200;
 
 type SaveAction = (prev: FieldSaveResult | null, form: FormData) => Promise<FieldSaveResult>;
 
@@ -30,7 +33,8 @@ type SaveAction = (prev: FieldSaveResult | null, form: FormData) => Promise<Fiel
  * SAVES ON ITS OWN (*"change and save automatically"*): the upload, then each finished drag / pinch / zoom, ~600 ms
  * after the last one, through My Shop's own logo save — so the logo and its frame have one writer. One status, in
  * place: "Saving…" → "✓ Logo saved". Nothing re-renders the screen (a save never resets the screen).
- * Skip lands on Today before a logo is in; once it is saved, Continue does.
+ * Skip lands on Today before a logo is in; once it is saved, Continue does. Continue pressed while a photo is still on
+ * its way saves it first, then goes on.
  *
  * 🖼 AND THE COVER PHOTO, UNDER IT (owner 2026-12-01, the two-step sign-up: *"we want logo and cover photo"*). A shop's
  * cover is its first Portfolio photo (or one picked on Your page — `photo-menus.tsx`, "your first Portfolio photo
@@ -77,6 +81,11 @@ export function AddYourLogo({
   const [coverIn, setCoverIn] = useState(Boolean(cover && cover.storedRefs.length > 0));
   const [coverFiles, setCoverFiles] = useState<File[] | null>(null);
   const [coverRound, setCoverRound] = useState(0);
+  // 💾 A photo on its way is SAVED before Continue leaves (25 Dec 2026: a cover that had uploaded was lost without a word).
+  const [logoUploading, setLogoUploading] = useState(false);
+  const [coverBusy, setCoverBusy] = useState(false);
+  const [goingOn, setGoingOn] = useState(false);
+  const router = useRouter();
   const anythingIn = hasSaved || coverIn;
   const timer = useRef<number | null>(null);
   const latest = useRef({ ref, frame });
@@ -113,6 +122,18 @@ export function AddYourLogo({
       });
     }, SAVE_AFTER_MS);
   }
+
+  const onItsWay = logoUploading || queued || saving || coverBusy;
+  // Whatever did not go in keeps the person here, with its own words on the screen.
+  const notIn = Boolean((state && !state.ok) || coverFiles);
+  useEffect(() => {
+    if (!goingOn || onItsWay) return;
+    const t = window.setTimeout(() => {
+      if (notIn) setGoingOn(false);
+      else router.push(doneHref);
+    }, SETTLE_MS);
+    return () => window.clearTimeout(t);
+  }, [goingOn, onItsWay, notIn, doneHref, router]);
 
   const status = queued || saving ? 'saving' : state?.ok ? 'saved' : null;
   // ⤴ A step of the one open-shop layer (final check B2): its title and "<shop> is open." ride in the head; ✕ lands
@@ -169,6 +190,10 @@ export function AddYourLogo({
             roundPreview
             pills={{ replace: 'Replace photo' }}
             unsavedHint={null}
+            onBusy={setLogoUploading}
+            onRefused={(says) => {
+              if (says.length > 0) setGoingOn(false);
+            }}
             currentValue={ref || null}
             initialDisplayUrls={logoUrl && displayUrl ? { [logoUrl]: displayUrl } : {}}
             onChange={(v) => {
@@ -215,6 +240,8 @@ export function AddYourLogo({
                   key={coverRound}
                   facts={cover}
                   files={coverFiles}
+                  saveWhenUploaded
+                  onBusy={setCoverBusy}
                   onSaved={() => {
                     setCoverIn(true);
                     setCoverFiles(null);
@@ -250,7 +277,17 @@ export function AddYourLogo({
             style={{ borderColor: 'var(--m-line)', background: 'var(--m-paper)' }}
             data-open-shop-bar=""
           >
-            {anythingIn ? (
+            {onItsWay || goingOn ? (
+              <ActionButton
+                tone="brand"
+                main
+                icon={ArrowRight}
+                label="Continue"
+                busy={goingOn ? 'Saving…' : null}
+                onClick={() => setGoingOn(true)}
+                data-testid="open-shop-logo-saving"
+              />
+            ) : anythingIn ? (
               <ActionButton tone="brand" main icon={ArrowRight} label="Continue" href={doneHref} data-testid="open-shop-logo-continue" />
             ) : (
               <ActionButton tone="neutral" icon={Clock} label="Skip for now" href={doneHref} data-testid="open-shop-logo-skip" />

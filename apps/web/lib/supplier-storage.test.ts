@@ -28,6 +28,8 @@ import {
   planRole,
   storageRowLine,
   isEvidenceUpload,
+  isNotShopStorage,
+  SHOP_UPLOAD_ROOTS,
   uploadIsLedgered,
 } from './supplier-storage';
 import { downgradeFit, storageWords, type DowngradeFacts } from './downgrade-limits';
@@ -213,7 +215,9 @@ test('/api/upload asks BEFORE it signs the PUT, for EVERY shop upload and a file
   assert.ok(ask > 0, 'the upload route does not ask about storage');
   assert.ok(ask < sign, 'storage is checked after the PUT is signed — the bytes would already move');
   // Every vendor root — not only supplier-files (owner 23 Nov: the meter counts everything).
-  assert.match(src, /if \(tenancy\.kind === 'vendor'\) \{\s*supplierStorageShopId = tenancy\.id;/);
+  // The one exception is a folder listed as never a shop's storage; no counted root may be in that list.
+  assert.match(src, /if \(tenancy\.kind === 'vendor' && !isNotShopStorage\(pathPrefix\)\) \{\s*supplierStorageShopId = tenancy\.id;/);
+  for (const root of Object.keys(SHOP_UPLOAD_ROOTS)) assert.equal(isNotShopStorage(`${root}/x`), false, root);
   assert.match(src, /tenancy\.kind === 'thread'[\s\S]{0,600}current_vendor_profile_ids[\s\S]{0,200}supplierStorageShopId = threadShop/);
   assert.match(src, /shopUploadKind = \{ media: isMediaContentType\(baseContentType\), evidence: isEvidenceUpload\(bucketKey\) \}/);
   assert.match(src, /code: STORAGE_FULL_CODE, upgradeHref: STORAGE_UPGRADE_HREF/);

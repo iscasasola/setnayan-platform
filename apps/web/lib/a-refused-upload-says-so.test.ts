@@ -410,7 +410,9 @@ test('(10) the wiring: the flag is set on mount; ONE place handles every ending;
   assert.equal((ended.match(/emitChange\(|setItems\(|toSay\.current = /g) ?? []).length, 2);
   assert.match(ended, /if \(out\.ok && ending === 'landed'\) \{[\s\S]*?setItems\([\s\S]*?toSay\.current = next;[\s\S]*?return;\s*\}\s*if \(ending === 'stopped'\) return;/);
   // A failure: the tile (the picked file itself, to try again) — or the line. Never neither.
-  assert.match(ended, /if \(ending === 'tile'\) \{\s*setFailed\(\(prev\) => \[\.\.\.prev, \{ id, file: rawFile \}\]\);\s*const reason = lib\?\.uploadRefusalReason\(out\) \?\? null;\s*if \(reason\) setError\(reason\);\s*return;\s*\}\s*setError\(lib\?\.uploadProblemLine\(out, file\.name\) \?\? 'Network error\.'\);\s*\};\s*$/);
+  assert.match(ended, /if \(ending === 'tile'\) \{\s*setFailed\(\(prev\) => \[\.\.\.prev, \{ id, file: rawFile \}\]\);\s*const reason = lib\?\.uploadRefusalReason\(out\) \?\? null;\s*if \(reason\) setError\(reason\);\s*return;\s*\}\s*refuse\(lib\?\.uploadProblemLine\(out, file\.name\) \?\? 'Network error\.', rawFile\.name\);\s*\};\s*$/);
+  // `refuse` IS the line (25 Dec 2026): it draws every refusal of the pick, not only the last.
+  assert.match(up, /const refuse = \(says: string, which\?: string\) => \{\s*refused\.current = \[\.\.\.refused\.current, says\];\s*setError\(/);
   assert.match(up, /const keepsFailed = Boolean\(failedSays\) && variant === 'gallery';/);
   // THE TILE: says the caller's words, Try again sends the same file, ✕ removes it — no spinner, no tick.
   const tile = up.slice(up.indexOf('{failed.map((item) => ('), up.indexOf('</ul>', up.indexOf('{failed.map((item) => (')));

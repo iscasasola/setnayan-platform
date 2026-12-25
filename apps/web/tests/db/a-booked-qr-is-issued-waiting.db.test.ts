@@ -235,8 +235,8 @@ test('5 · the contract and the service cards a code names are the shop’s own,
   const contract = async (vp: string, uid: string) =>
     (
       await one<{ id: string }>(
-        `INSERT INTO public.vendor_contracts (vendor_profile_id, uploaded_by_user_id, title, file_url, file_name)
-         VALUES ($1, $2, 'Terms', 'https://files.test/terms.pdf', 'terms.pdf') RETURNING contract_id AS id`,
+        `INSERT INTO public.vendor_contracts (vendor_profile_id, uploaded_by_user_id, title, file_url, file_name, file_size_bytes, mime_type)
+         VALUES ($1, $2, 'Terms', 'https://files.test/terms.pdf', 'terms.pdf', 1000, 'application/pdf') RETURNING contract_id AS id`,
         [vp, uid],
       )
     ).id;
@@ -252,7 +252,7 @@ test('5 · the contract and the service cards a code names are the shop’s own,
   const card = async (vp: string) =>
     (
       await one<{ id: string }>(
-        `INSERT INTO public.vendor_services (vendor_profile_id, category, title) VALUES ($1, 'catering', 'Buffet') RETURNING vendor_service_id AS id`,
+        `INSERT INTO public.vendor_services (vendor_profile_id, category, title, is_active) VALUES ($1, 'catering', 'Buffet', false) RETURNING vendor_service_id AS id`,
         [vp],
       )
     ).id;
@@ -281,6 +281,7 @@ test('6 · the owner, a manager on the team and a branch’s card all issue as t
     `INSERT INTO public.vendor_team_members (vendor_profile_id, user_id, role, duty) VALUES ($1, $2, 'admin', 'shop_manager')`,
     [shop, managerUid],
   );
+  await db.query(`UPDATE public.vendor_profiles SET registration_number_raw = 'LAB-0000001' WHERE vendor_profile_id = $1`, [shop]);
   const branch = (
     await one<{ id: string }>(
       `INSERT INTO public.vendor_branches (parent_vendor_profile_id, branch_label, branch_city, branch_radius_km) VALUES ($1, 'Cebu', 'Cebu City', 25)
@@ -293,15 +294,15 @@ test('6 · the owner, a manager on the team and a branch’s card all issue as t
   await db.query(`UPDATE public.vendor_profiles SET public_visibility = 'hidden' WHERE vendor_profile_id = $1`, [shop]);
   const branchCard = (
     await one<{ id: string }>(
-      `INSERT INTO public.vendor_services (vendor_profile_id, category, title, branch_id) VALUES ($1, 'catering', 'Cebu buffet', $2)
+      `INSERT INTO public.vendor_services (vendor_profile_id, category, title, branch_id, is_active) VALUES ($1, 'catering', 'Cebu buffet', $2, false)
        RETURNING vendor_service_id AS id`,
       [shop, branch],
     )
   ).id;
   const paper = (
     await one<{ id: string }>(
-      `INSERT INTO public.vendor_contracts (vendor_profile_id, uploaded_by_user_id, title, file_url, file_name)
-       VALUES ($1, $2, 'Terms', 'https://files.test/t.pdf', 't.pdf') RETURNING contract_id AS id`,
+      `INSERT INTO public.vendor_contracts (vendor_profile_id, uploaded_by_user_id, title, file_url, file_name, file_size_bytes, mime_type)
+       VALUES ($1, $2, 'Terms', 'https://files.test/t.pdf', 't.pdf', 1000, 'application/pdf') RETURNING contract_id AS id`,
       [shop, shopUid],
     )
   ).id;
@@ -327,8 +328,8 @@ test('7 · a code that was already waiting still scans, whatever contract it nam
     [otherUid],
   );
   const theirs = await one<{ id: string }>(
-    `INSERT INTO public.vendor_contracts (vendor_profile_id, uploaded_by_user_id, title, file_url, file_name)
-     VALUES ($1, $2, 'Terms', 'https://files.test/o.pdf', 'o.pdf') RETURNING contract_id AS id`,
+    `INSERT INTO public.vendor_contracts (vendor_profile_id, uploaded_by_user_id, title, file_url, file_name, file_size_bytes, mime_type)
+     VALUES ($1, $2, 'Terms', 'https://files.test/o.pdf', 'o.pdf', 1000, 'application/pdf') RETURNING contract_id AS id`,
     [other.id, otherUid],
   );
   const { token } = await one<{ token: string }>(

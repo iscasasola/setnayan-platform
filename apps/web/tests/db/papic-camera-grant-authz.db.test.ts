@@ -70,15 +70,10 @@ test('the dropped sibling is GONE — it took its own quota ceiling from the cal
   assert.equal(await exists('papic_reserve_camera_capture'), false);
 });
 
-test('the ANONYMOUS GUEST-CAPTURE path still works — this fix must not break Papic', async () => {
-  // `papic_record_guest_capture` (both overloads) IS the anonymous guest path
-  // in app/api/papic/guest-capture/route.ts. Revoking it would silently stop
-  // every guest photo, which is why it is named rather than swept up.
-  assert.equal(
-    await canExecute('anon', 'papic_record_guest_capture'),
-    true,
-    'the guest capture entry point must stay anon-callable',
-  );
+test('the guest-capture writer answers the server — the route that checks the pass — and no browser role', async () => {
+  // `/api/papic/guest-capture` reads the guest's signed pass and calls on the admin client (20271399119077).
+  assert.equal(await canExecute('service_role', 'papic_record_guest_capture'), true, 'the guest camera would stop recording');
+  for (const role of ['anon', 'authenticated']) assert.equal(await canExecute(role, 'papic_record_guest_capture'), false, role);
 });
 
 test('the release functions are GONE — a booking is undone by its transaction, never by a refund', async () => {

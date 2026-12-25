@@ -294,17 +294,17 @@ test('⛔ the funding source is NOT an argument — this function is anon-callab
       a,
       /(self_funded|is_mine|own_credits|funding)/,
       `papic_record_guest_capture grew a caller-supplied funding-source argument (${a}) — ` +
-        'anon holds EXECUTE on it, so that is a way past the ceiling entirely',
+        'whoever calls it could then choose, a way past the ceiling entirely',
     );
   }
   assert.equal(
     await one<boolean>(
-      `SELECT has_function_privilege('anon',
+      `SELECT has_function_privilege('service_role',
          'public.papic_record_guest_capture(uuid,text,boolean,text,integer,text,integer,timestamptz,uuid)'::regprocedure,
          'EXECUTE')`,
     ),
     true,
-    'PRECONDITION: anon must still hold EXECUTE, or the argument test above is about nothing',
+    'PRECONDITION: the guest route (the server) must hold EXECUTE, or the argument test above is about nothing',
   );
 });
 

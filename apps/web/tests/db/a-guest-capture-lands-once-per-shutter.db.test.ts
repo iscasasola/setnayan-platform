@@ -126,14 +126,15 @@ test('one writer, and the guest camera can still call it', async () => {
     await one<number>(`SELECT COUNT(*)::int FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname = 'papic_record_guest_capture'`),
     1,
   );
+  // The guest camera's route calls as the server (20271399119077).
   for (const role of ['anon', 'authenticated', 'service_role']) {
     assert.equal(
       await one<boolean>(
         `SELECT has_function_privilege($1, 'public.papic_record_guest_capture(uuid,text,boolean,text,integer,text,integer,timestamp with time zone,uuid)', 'EXECUTE')`,
         [role],
       ),
-      true,
-      `${role} lost EXECUTE`,
+      role === 'service_role',
+      role,
     );
   }
 });

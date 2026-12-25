@@ -24,6 +24,7 @@ import { loadCatalogueExtrasForQuote } from '@/app/vendor-dashboard/messages/[th
 import { vendorAskForPayment, type PaymentAskOutcome } from '@/app/vendor-dashboard/clients/[eventId]/actions';
 import { seedScheduleFromStored } from '@/lib/quote-revision-seed';
 import { formLockOf, quoteLocksOf, type ItemLocks } from '@/lib/quote-locks';
+import { readQuotePlanMoney } from '@/lib/plan-payments';
 import {
   askRefusalWords,
   negotiateRefusalWords,
@@ -74,8 +75,9 @@ export type QuoteForCard = {
   creditCentavos: number;
   /** The paid quotation's total once a payment is confirmed; null = no floor yet. */
   floorCentavos: number | null;
-  /** The plan rows a confirmed payment is attributed to — frozen on every face. */
+  /** The plan rows confirmed money covers — frozen on every face — and what each row holds. */
   paidSeqs: number[];
+  heldCentavos: Record<number, number>;
   locks: ItemLocks;
   extras: { id: string; label: string; qty: number; pricePhp: number; free: boolean }[];
   pax: number | null;
@@ -104,29 +106,6 @@ async function liveQuote(supabase: ReturnType<typeof createClient>, eventId: str
     .maybeSingle();
 }
 
-/** The plan rows already paid (a confirmed, unrefused payment carrying its `schedule_instance_seq`); null = unread. */
-async function paidSeqsOf(supabase: ReturnType<typeof createClient>, eventId: string, shop: string): Promise<number[] | null> {
-  const { data: ev, error } = await supabase
-    .from('event_vendors')
-    .select('vendor_id')
-    .eq('event_id', eventId)
-    .eq('marketplace_vendor_id', shop)
-    .limit(1)
-    .maybeSingle();
-  if (error) return warned('paid plan rows · booking', error);
-  if (!ev) return [];
-  const { data, error: pErr } = await supabase
-    .from('event_vendor_payments')
-    .select('schedule_instance_seq')
-    .eq('vendor_id', (ev as { vendor_id: string }).vendor_id)
-    .not('vendor_confirmed_at', 'is', null)
-    .is('payment_refused_at', null);
-  if (pErr) return warned('paid plan rows · payments', pErr);
-  return ((data ?? []) as { schedule_instance_seq: number | null }[])
-    .map((r) => r.schedule_instance_seq)
-    .filter((v): v is number => typeof v === 'number');
-}
-
 /** The supplier's live quote in this chat, shaped for the step-by-step Change quote card. */
 export type QuoteRead = { ok: true; quote: QuoteForCard | null } | Fail;
 
@@ -151,7 +130,7 @@ export async function loadQuoteForCard(threadId: string): Promise<QuoteRead> {
   // No live quote in this chat: an honest empty, never a refusal.
   if (!q) return { ok: true, quote: null };
   const row = q as Record<string, unknown>;
-  const paid = await paidSeqsOf(supabase, t.event_id, t.vendor_profile_id);
+  const paid = await readQuotePlanMoney(supabase, t.event_id, t.vendor_profile_id, row.payment_schedule);
   if (!paid) return { ok: false };
   const seed = seedScheduleFromStored(row.payment_schedule);
   const pax = typeof t.pax_current === 'number' && t.pax_current > 0 ? t.pax_current : null;
@@ -172,7 +151,7 @@ export async function loadQuoteForCard(threadId: string): Promise<QuoteRead> {
     plan: seed ? { manual: seed.manual, autoBalance: seed.autoBalance ?? { label: 'Final balance', due: 'before_event', offsetDays: 14 } } : null,
     creditCentavos: Math.max(0, Math.round(Number((row.payment_schedule as { credit_centavos?: unknown } | null)?.credit_centavos) || 0)),
     floorCentavos: floorRes.data == null ? null : Math.round(Number(floorRes.data)),
-    paidSeqs: paid,
+    ...paid,
     locks: quoteLocksOf(row as { changes_locked?: boolean; plan_locked?: boolean }),
     extras: (extras ?? []).map((x) => {
       const perPax = x.line.basis === 'per_pax';
@@ -390,6 +369,7 @@ export type NegotiationQuote = {
   creditCentavos: number;
   floorCentavos: number | null;
   paidSeqs: number[];
+  heldCentavos: Record<number, number>;
   locks: ItemLocks;
 };
 
@@ -406,7 +386,7 @@ export async function loadNegotiation(threadId: string): Promise<{ ok: true; quo
   if (qErr || floorRes.error) return refused('negotiate · quote', qErr ?? floorRes.error);
   if (!q) return { ok: true, quote: null };
   const row = q as Record<string, unknown>;
-  const paid = await paidSeqsOf(supabase, t.event_id, t.vendor_profile_id);
+  const paid = await readQuotePlanMoney(supabase, t.event_id, t.vendor_profile_id, row.payment_schedule);
   if (!paid) return { ok: false };
   const sched = (row.payment_schedule ?? {}) as { installments?: StoredPlanRow[]; credit_centavos?: unknown };
   return {
@@ -420,7 +400,7 @@ export async function loadNegotiation(threadId: string): Promise<{ ok: true; quo
       planRows: Array.isArray(sched.installments) ? sched.installments.map((r) => ({ ...r, seq: Number(r.seq), amount_centavos: Math.round(Number(r.amount_centavos) || 0) })) : [],
       creditCentavos: Math.max(0, Math.round(Number(sched.credit_centavos) || 0)),
       floorCentavos: floorRes.data == null ? null : Math.round(Number(floorRes.data)),
-      paidSeqs: paid,
+      ...paid,
       locks: quoteLocksOf(row as { changes_locked?: boolean; plan_locked?: boolean }),
     },
   };

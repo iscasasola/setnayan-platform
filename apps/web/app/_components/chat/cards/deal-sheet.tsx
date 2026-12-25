@@ -74,6 +74,7 @@ export function DealSheet({
           floorCentavos: live.floorCentavos,
           planRows: live.planRows,
           paidSeqs: new Set(live.paidSeqs),
+          heldCentavos: live.heldCentavos,
         })
       : null;
   const gap = current && outcome ? gapWords(current.totalCentavos, outcome.newTotalCentavos) : null;

@@ -532,8 +532,8 @@ export function computeStepper(
 /**
  * The confirmed payments that name no instalment yet and the paid instalment each can be given, in the order they are
  * paid. "Mark payment cleared" writes them first (`clearVendorPaymentPlan`): every first payment made on an accepted
- * quote before 24 Dec 2026 went unnamed. The clear gate no longer needs the name (migration 20271394938812); the
- * readers that hold a paid instalment still while a price is re-split do.
+ * quote before 24 Dec 2026 went unnamed. Neither the clear gate (migration 20271394938812) nor
+ * the re-split after a price change (20271395100597) needs the name any more; it only says what the payment was for.
  */
 export function paymentsToName(instances: readonly PlanInstance[], payments: readonly PaymentSeqState[]): Array<{ index: number; seq: number }> {
   const settled = settleInstallments(instances, payments);
@@ -546,7 +546,8 @@ export function paymentsToName(instances: readonly PlanInstance[], payments: rea
 
 /**
  * The instalment a payment being logged now would finish, so its row can name it (`schedule_instance_seq`): the
- * database's readers that re-split a plan after a price change know a paid instalment by that name alone. Null when it finishes none (part of one), or when any amount is unknown. The first one it finishes is
+ * ledger then says which instalment it was for. The re-split after a price change no longer needs the name (migration
+ * 20271395100597). Null when it finishes none (part of one), or when any amount is unknown. The first one it finishes is
  * named when it covers several.
  */
 export function installmentAPaymentFinishes(

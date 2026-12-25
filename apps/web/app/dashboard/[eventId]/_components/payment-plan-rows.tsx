@@ -121,8 +121,9 @@ export type DatedPlanSetup = {
   dates: PlanDates;
   /** Each initial row's stored `seq`. */
   seqs?: ReadonlyArray<number | null>;
-  /** Instalments with a payment logged against them — kept exactly as they are. */
+  /** Instalments the logged money covers — kept exactly as they are — and what each one holds (`planMoney`). */
   settledSeqs?: ReadonlyArray<number>;
+  heldPhp?: Readonly<Record<number, number>>;
   /** The price the plan was last saved against — a change from it re-plots the unpaid rows. */
   keptTotalPhp: number | null;
   /** The newest plan a price change replaced (`replot_history`). */
@@ -184,6 +185,7 @@ function DatedPlanRows({
       totalPhp: setup.keptTotalPhp,
       seqs: initial ? setup.seqs : undefined,
       settledSeqs: setup.settledSeqs,
+      heldPhp: setup.heldPhp,
     }),
   );
   const [nextKey, setNextKey] = useState(rows.length);
@@ -212,6 +214,7 @@ function DatedPlanRows({
         }),
         cur.map((r) => r.settled),
         to,
+        cur.map((r) => r.heldPhp ?? 0),
       );
       const next = cur.flatMap((r, i): DatedRow[] => {
         if (r.settled) return [r];

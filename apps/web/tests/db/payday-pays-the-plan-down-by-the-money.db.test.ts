@@ -10,10 +10,14 @@
  *   2 · THE TIMELINE, as the supplier: which instalments read as received, and the same totals through the app's reader.
  *   3 · THE CLEAR GATE opens when the money covers the plan, and not before.
  *
+ *   4 · THE PROOF BITES. The two old bodies, put back, fail the walk's own case.
+ *
  * Run: npx tsx --test tests/db/payday-pays-the-plan-down-by-the-money.db.test.ts
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import type { PGlite } from '@electric-sql/pglite';
 import { createReplayedDb, setAuthUid, type ReplayResult } from './replay-migrations';
 import { canClearPlan, computeStepper, settleInstallments, type PlanInstance } from '../../lib/vendor-service-payment-schedules';
@@ -255,3 +259,34 @@ test('3 · nobody but the shop clears it, and no session may ask for another boo
 async function timelineOfStranger(b: Booking): Promise<PaydayInstallmentRow[]> {
   return timeline({ ...b, supplier: await newUser() });
 }
+
+test('4 · THE PROOF BITES: with the old bodies the walk reads ₱0 received, and a plan paid in full cannot be cleared', async () => {
+  const dir = join(process.cwd(), '../../supabase/migrations');
+  const old: Array<[string, string, string]> = [
+    ['20271233896417_', 'vendor_payday_installments', 'public.vendor_payday_installments()'],
+    ['20270202160007_', 'clear_vendor_payment_plan', 'public.clear_vendor_payment_plan(uuid)'],
+  ];
+  const now: string[] = [];
+  for (const [file, name, sig] of old) {
+    now.push((await db.query<{ d: string }>(`SELECT pg_get_functiondef($1::regprocedure) AS d`, [sig])).rows[0]!.d);
+    const src = readFileSync(join(dir, readdirSync(dir).find((f) => f.startsWith(file))!), 'utf8');
+    const from = src.indexOf(`CREATE OR REPLACE FUNCTION public.${name}(`);
+    assert.ok(from >= 0, `${file} no longer holds ${name}`);
+    const tag = /AS\s+(\$\w*\$)/.exec(src.slice(from))![1]!;
+    const body = src.indexOf(tag, from) + tag.length;
+    await db.exec(src.slice(from, src.indexOf(';', src.indexOf(tag, body)) + 1));
+  }
+  try {
+    const walk = await booking(PLAN);
+    await pay(walk, { amount: 7000 });
+    assert.equal(buildPaydayTimeline(await timeline(walk), '2026-12-24').totals.confirmedPhp, 0, 'the old timeline no longer shows the fault');
+    const full = await booking(PLAN);
+    await pay(full, { amount: 35000 });
+    assert.ok((await clear(full)).error, 'the old clear gate no longer shows the fault');
+  } finally {
+    for (const d of now) await db.exec(d);
+  }
+  const again = await booking(PLAN);
+  await pay(again, { amount: 35000 });
+  assert.equal((await clear(again)).error, undefined, 'the new bodies are back');
+});

@@ -1,6 +1,6 @@
 import 'server-only';
 import type { SupTeamStayDoor } from '@/lib/stay-doors/supTeam';
-import { supplierScreen, type StayWords } from '@/lib/save-in-place';
+import { SHOP_GEAR_SCREENS, supplierScreen, type StayWords } from '@/lib/save-in-place';
 import {
   cancelAdminMotion,
   inviteVendorTeamMember,
@@ -15,11 +15,17 @@ import {
 import { kind, type Door } from './_door';
 
 /**
- * The Helpers screen lives on `/vendor-dashboard/team` and inside the Shop ⚙ (`lib/gear-return.server.ts` sends a
- * save back to the page the ⚙ was open on — the Shop). A refusal is `?error=<the sentence>`, which `helpers-view.tsx`
+ * The Helpers screen lives on `/vendor-dashboard/team` and inside the Shop ⚙, which opens on the shop's own pages
+ * (`SHOP_GEAR_SCREENS`; `lib/gear-return.server.ts` sends a save back to the page it was open on). Those pages must all
+ * be named here: with only the Shop tab in the list, a save made in the ⚙ on Your details was FOLLOWED instead of read,
+ * and the page rose twice over itself (shop walk, 25 Dec 2026). A refusal is `?error=<the sentence>`, which `helpers-view.tsx`
  * prints as given. Not a shop admin → bare `/vendor-dashboard`, signed out → `/login`: both navigate.
  */
-const SUP_TEAM_WORDS: StayWords = { within: [supplierScreen('team'), supplierScreen('shop')], refuse: (q) => q.get('error') };
+const SUP_TEAM_WORDS: StayWords = {
+  within: [supplierScreen('team'), supplierScreen('shop'), ...SHOP_GEAR_SCREENS.map(supplierScreen)],
+  refuse: (q) => q.get('error'),
+  note: (q) => (q.get('saved') === '1' ? 'Saved.' : null),
+};
 const supTeam = kind(SUP_TEAM_WORDS, false);
 /**
  * Team › Roles — Save names lands back on `/vendor-dashboard/team/roles`; the d–h writes that ride the same action

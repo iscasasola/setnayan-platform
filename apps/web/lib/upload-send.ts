@@ -269,18 +269,19 @@ export function uploadEnding(out: UploadOutcome, keepsFailed: boolean): UploadEn
 }
 
 /**
- * The line `<FileUpload>` has always shown for a failure — the same words, per cause, now in one place. Null for a
+ * The line `<FileUpload>` shows for a failure, per cause, in one place. It names the file and says what to do; the status
+ * number and the store's name are ours, not the person's (shop walk, 25 Dec 2026). Null for a
  * stop the person asked for (nothing to say). `name` is the file as the person picked it.
  */
 export function uploadProblemLine(out: UploadOutcome, name: string): string | null {
   if (out.ok || out.kind === 'cancelled') return null;
   if (out.kind === 'stalled') return `${name} stopped uploading — check your connection and pick it again.`;
   if (out.step === 'presign') {
-    if (out.kind === 'refused') return out.says ?? `Presign failed (${out.status})`;
-    return out.error instanceof Error ? out.error.message : 'Network error.';
+    if (out.kind === 'refused') return ((out.status ?? 500) < 500 ? out.says : null) ?? `We couldn’t upload ${name}. Try again in a minute.`;
+    return `We couldn’t upload ${name}. Check your connection and try again.`;
   }
-  if (out.kind === 'refused') return `R2 rejected ${name} (status ${out.status}). Try a different file or contact support.`;
-  return `Upload failed for ${name}. Check your connection and retry.`;
+  if (out.kind === 'refused') return `We couldn’t upload ${name}. Try again, or choose another copy of it.`;
+  return `We couldn’t upload ${name}. Check your connection and try again.`;
 }
 
 /**

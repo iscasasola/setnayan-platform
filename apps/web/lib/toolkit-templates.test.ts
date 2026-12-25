@@ -10,6 +10,7 @@ import {
   partDueWords,
   partsLine,
   partsTotal,
+  planPartsOf,
   payInstalled,
   readPlanParts,
   readTemplatesLayout,
@@ -154,4 +155,15 @@ test('7 · the doors: the Templates chip, the shelves’ pages, the item pages, 
   assert.match(src('./service-card-maker.server.ts'), /avTemplates: tierRes\.error \|\| !tierRow \? null : installedAvTemplates/);
   assert.match(src('../app/vendor-dashboard/services/_components/payment-schedule-editor.tsx'), /routes\.vendorDashboard\.shop\.store\.shelf\('payment_plans'\)/);
   assert.match(src('../app/vendor-dashboard/shop/_components/service-scanner-pick.tsx'), /Ready-made for \{seed\.row\.category\}/);
+});
+
+/** Shop walk, 25 Dec 2026: the saved rows were turned into drafts twice, so every installed plan opened with no payments. */
+test('an installed plan opens with the payments it was installed with', () => {
+  for (const t of PAY_PLAN_TEMPLATES) {
+    const read = planItemsToDrafts(templatePlanItems(t));
+    assert.ok(read, `${t.name}: its own rows do not read back`);
+    assert.deepEqual(planPartsOf(read), t.parts.map((x) => ({ label: x.label, pct: x.pct, anchor: x.anchor, days: x.days })), t.name);
+  }
+  assert.match(src('../app/vendor-dashboard/shop/store/_components/store-screens.tsx'), /plan \? planPartsOf\(plan\.items\) : null/);
+  assert.doesNotMatch(src('../app/vendor-dashboard/shop/store/_components/store-screens.tsx'), /planItemsToDrafts/);
 });

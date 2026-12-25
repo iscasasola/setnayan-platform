@@ -34,7 +34,7 @@ const SHOTS = 14;
 function earlyGuest() {
   const base = siteBodyFixtureProps();
   if (base.identity.kind !== 'guest') throw new Error('the fixture identity is no longer a guest');
-  const shots = Array.from({ length: SHOTS }, (_, i) => ({ id: `shot-${i}`, url: `https://cdn.test/shot-${i}.jpg`, capturedAt: null }));
+  const shots = Array.from({ length: SHOTS }, (_, i) => ({ id: `shot-${i}`, url: `https://cdn.test/shot-${i}.jpg`, capturedAt: null, sourceTable: 'papic_guest_captures' as const, wall: 'off' as const }));
   return { ...base.identity, earlyOwnShots: true, guestOwnShots: { shots, total: SHOTS } };
 }
 

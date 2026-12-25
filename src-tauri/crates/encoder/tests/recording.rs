@@ -20,7 +20,7 @@ use common::{
 };
 use setnayan_encoder::file_sink::{judge_disk, DiskVerdict, FlvFileWriter, DISK_REFUSE_BYTES};
 use setnayan_encoder::flv::StreamMeta;
-use setnayan_encoder::reconnect::{supervise, StopReason};
+use setnayan_encoder::reconnect::{supervise, HealthEvent, StopReason};
 use setnayan_encoder::tagger::{Pipeline, Tagger};
 use tokio::sync::mpsc;
 
@@ -269,6 +269,82 @@ async fn a_slow_connect_still_leaves_the_recording_and_the_broadcast_the_same_we
     assert!(run.wire[0].is_sequence_header() && run.wire[1].is_sequence_header());
     // Audio was never gated even though every video frame was.
     assert!(run.wire.iter().any(|tag| tag.track == 'a' && !tag.is_sequence_header()));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_configuration_recorded_alone_before_going_on_air_is_told_from_the_one_the_broadcast_sent() {
+    // The other awkward order, held still. The handshake can finish after the
+    // configuration was recorded and before ANY media was. The first frame on air then
+    // carries the same timestamp the configuration did, so the file opens with two
+    // sequence-header pairs that are identical in every byte: one recorded before the
+    // socket existed, one the broadcast sent. Both belong there.
+    //
+    // Nothing here is timed: the configuration is already waiting when the connect
+    // starts, and the media is not produced until the supervisor says it is on air.
+    let temp = TempDir::new("configalone");
+    let path = temp.join("wedding.flv");
+    let connector = ScriptedConnector::new(vec![Attempt::IngestAfter(
+        Policy::Accept,
+        Duration::from_millis(60),
+    )]);
+    let (tx, mut rx) = mpsc::channel(256);
+    let (events, mut event_rx) = mpsc::channel(512);
+    tx.send(config_chunk(0, 0)).await.expect("the configuration is waiting");
+    tokio::spawn(async move {
+        loop {
+            match event_rx.recv().await {
+                Some(HealthEvent::Publishing { .. }) => break,
+                Some(_) => continue,
+                None => return,
+            }
+        }
+        let mut seq = 1u32;
+        for index in 0..60u64 {
+            let base_us = index * 1_000_000;
+            for chunk in [
+                video_chunk(seq, base_us, index % 5 == 0),
+                audio_chunk(seq + 1, base_us + 500_000),
+            ] {
+                if tx.send(chunk).await.is_err() {
+                    return;
+                }
+            }
+            seq += 2;
+        }
+    });
+
+    let writer = FlvFileWriter::create(&path).expect("open the recording");
+    let mut pipeline = Pipeline::new(Tagger::new(), Box::new(writer));
+    let outcome = tokio::time::timeout(
+        RUN_BUDGET,
+        supervise(
+            &connector,
+            &destinations(false),
+            StreamMeta::defaults_720p30(),
+            &mut rx,
+            &mut pipeline,
+            &events,
+            &fast_policy(),
+        ),
+    )
+    .await
+    .expect("the supervisor stalled");
+    assert!(matches!(outcome.stop, StopReason::ProducerFinished), "got {:?}", outcome.stop);
+    assert_eq!(pipeline.gate().dropped_awaiting_keyframe(), 0, "the first frame was a keyframe");
+    drop(pipeline);
+
+    let wire: Vec<WireTag> =
+        connector.reports().await.into_iter().flat_map(|report| report.tags).collect();
+    let file = parse_flv(&std::fs::read(&path).expect("read the recording back"));
+
+    // The recorder's side, exactly: the pair recorded alone, then the whole broadcast.
+    assert!(file[0].is_sequence_header() && file[1].is_sequence_header());
+    assert_eq!(&file[..2], &wire[..2], "the two pairs are identical — that is the case held still");
+    assert_eq!(&file[2..], &wire[..], "the file is that pair and then the broadcast, nothing else");
+
+    // The matcher's side: it must land on the pair the broadcast sent.
+    let matched = matched_indices(&file, &wire).expect("every broadcast tag is in the recording");
+    assert_eq!(matched, (2..file.len()).collect::<Vec<_>>());
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

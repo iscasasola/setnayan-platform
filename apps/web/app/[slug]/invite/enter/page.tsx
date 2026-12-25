@@ -53,6 +53,7 @@ import { readRsvpLook, rsvpScreenLayout } from '@/lib/rsvp-look';
 import { signRsvpPictures } from '@/lib/rsvp-pictures.server';
 import { WhenYesCelebration } from '../../_components/when-yes-celebration';
 import { guestListIsClosed } from '@/lib/guest-list-closed';
+import { LIST_IS_FINAL } from '@/lib/guest-me-parts';
 import { RsvpCanvasBridge } from '../../_components/rsvp-canvas-bridge';
 import { EDITOR_CANVAS_HIDES_APP_CHROME, asksForHostCanvas } from '../../_lib/editor-canvas';
 import { loadEventShell, loadGuestLook, loadHostMembership, loadHostPreviewDraft } from '../../_lib/loaders';
@@ -616,6 +617,13 @@ async function inviteEnterPage({ params, searchParams }: Props) {
         replyFaceOf(profile),
       );
   const repliesShut = replyWindowWords(replies, words.theOrganizer);
+  /* 🔒 THE HOST LOCKED THE LIST BEFORE THIS GUEST REPLIED (guest walk, 25 Dec 2026): the page still said "please reply,
+     your ticket is ready once you do" over a reply nobody could send, while the Event Hub said "Didn't reply · you're
+     in" and held their ticket. Nothing is asked here now; the button opens the invitation, where the ticket is. */
+  const lockedBeforeReply =
+    !canvas &&
+    reply === 'unreplied' &&
+    guestListIsClosed({ lockedAt: (event as { guest_count_locked_at?: string | null }).guest_count_locked_at ?? null });
   /* 📌 The shortcut line's one decision (`shortcutLineShows`): after a Yes, outside the store app and a chat app's
      browser. (The Maker's canvas draws it as before — its sample said Yes.) */
   const shortcutShows = shortcutLineShows({ reply, userAgent, storeShell: await isStoreShellRequest() });
@@ -655,7 +663,7 @@ async function inviteEnterPage({ params, searchParams }: Props) {
     datePrecision: (event.event_date_precision as string | null) ?? null,
     reply,
     // 📅 While the event is still its Save the Date nothing is asked (owner 2026-10-11).
-    askToReply: replyAsked || canvas,
+    askToReply: (replyAsked && !lockedBeforeReply) || canvas,
   });
   const howTo = howToUseLines({
     seatDay,
@@ -780,8 +788,18 @@ async function inviteEnterPage({ params, searchParams }: Props) {
           {/* 📅 STILL THE SAVE THE DATE: the landing says so and asks for nothing — no "please reply", no Reply
               button, no ticket promised for a reply nobody is offered (`LandingSaveTheDate`). The invitation's
               launch — the clock, or the couple's pin — brings today's landing back. */}
-          {replyAsked ? null : (
+          {replyAsked && !lockedBeforeReply ? null : (
             <LandingSaveTheDate
+              note={
+                lockedBeforeReply ? (
+                  <div data-landing-list-final="" className="mb-3 text-center">
+                    <p className="font-serif text-lg leading-snug text-ink">Replies are closed.</p>
+                    <p className="text-sm text-ink/70">
+                      {LIST_IS_FINAL} To say if you&rsquo;re coming, message {words.theOrganizer}.
+                    </p>
+                  </div>
+                ) : null
+              }
               message={message}
               hosts={hosts}
               whenWhere={whenWhere}
@@ -790,7 +808,7 @@ async function inviteEnterPage({ params, searchParams }: Props) {
               awaitingLine={passCard === 'awaiting' ? passCardLine(passCard) : null}
             />
           )}
-          {replyAsked ? (
+          {replyAsked && !lockedBeforeReply ? (
           <LandingPreReply
             message={message}
             hosts={hosts}
@@ -896,7 +914,7 @@ async function inviteEnterPage({ params, searchParams }: Props) {
         {/* 2 · REPLY TO THE INVITATION — the one main button, only until they
             reply (then a small "Change my reply" stays at the foot). */}
         {unreplied ? (
-          !replyAsked ? null : repliesShut ? (
+          !replyAsked || lockedBeforeReply ? null : repliesShut ? (
           <div data-landing="reply" data-reply-window={replies.state}>
             <ReplyWindowNote window={replies} organizer={words.theOrganizer} align="center" />
           </div>

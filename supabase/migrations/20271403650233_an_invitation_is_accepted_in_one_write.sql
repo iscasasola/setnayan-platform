@@ -97,7 +97,8 @@ $$;
 REVOKE ALL ON FUNCTION public.accept_event_invitation(text, uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.accept_event_invitation(text, uuid) TO service_role;
 
--- A person given a seat from the guest list, who held one here before that was taken away, gets that row again.
+-- A person given a seat from the guest list, who held one here before that was taken away, gets that row again. A live
+-- helper the hosts then pick as co-host becomes one.
 -- The rest of the function is as it was (20271251336140).
 CREATE OR REPLACE FUNCTION public.activate_guest_seats(p_guest_id uuid)
 RETURNS void
@@ -147,14 +148,21 @@ BEGIN
   LOOP
     -- One seat per person per event (UNIQUE event_id, user_id): a person who
     -- already holds one (the creator's own seat) keeps it; this stays pending.
-    SELECT x.moderator_id, x.removed_at INTO v_old
+    SELECT x.moderator_id, x.removed_at, x.role_subtype,
+           COALESCE(x.invitation_sent_at, x.created_at) AS given_at INTO v_old
     FROM public.event_moderators x
     WHERE x.event_id = r.event_id AND x.user_id = v_uid
       AND x.moderator_id <> r.moderator_id
     FOR UPDATE;
     v_again := FOUND;
-    -- A seat that was taken away opens again only when the hosts gave this one after that.
-    CONTINUE WHEN v_again AND (v_old.removed_at IS NULL OR v_old.removed_at >= r.given_at);
+    -- A seat that was taken away opens again only when the hosts gave this one after that. A helper's seat that is live
+    -- becomes the co-host seat the hosts gave after it. Any other live seat is kept, and this one stays pending.
+    CONTINUE WHEN v_again AND CASE
+      WHEN v_old.removed_at IS NOT NULL THEN v_old.removed_at >= r.given_at
+      ELSE NOT (public.seat_is_full_cohost(r.role_subtype)
+                AND v_old.role_subtype IN ('viewer', 'family_helper')
+                AND v_old.given_at < r.given_at)
+    END;
 
     IF v_again THEN
       -- The person's own row opens again with what this seat gives, and nothing from before.

@@ -187,16 +187,16 @@ test('a coordinator or a co-host who holds a seat keeps it exactly as it is', as
 /** The person is on the guest list, coming, and joined with their account. */
 async function onTheGuestList(s: Awaited<ReturnType<typeof scene>>) {
   const guest = await one<string>(
-    `INSERT INTO public.guests (event_id, first_name, last_name, rsvp_status, role) VALUES ($1, 'Lab', 'Helper', 'attending', 'guest') RETURNING guest_id AS v`, [s.event]);
+    `INSERT INTO public.guests (event_id, first_name, last_name, rsvp_status, role, side, group_category) VALUES ($1, 'Lab', 'Helper', 'attending', 'guest', 'both', 'friends') RETURNING guest_id AS v`, [s.event]);
   await db.query(
     `INSERT INTO public.event_members (event_id, user_id, member_type, guest_id) VALUES ($1, $2, 'guest', $3)
      ON CONFLICT (event_id, user_id) DO UPDATE SET guest_id = EXCLUDED.guest_id`, [s.event, s.who, guest]);
   return guest;
 }
-const give = (s: Awaited<ReturnType<typeof scene>>, guest: string, ago = '0 minutes') =>
+const give = (s: Awaited<ReturnType<typeof scene>>, guest: string, ago = '0 minutes', role = 'viewer') =>
   db.query(
     `INSERT INTO public.event_moderators (event_id, guest_id, role_subtype, permissions_json, invited_by_user_id, accepted_at, created_at)
-     VALUES ($1, $2, 'viewer', $3, $4, NULL, now() - $5::interval)`, [s.event, guest, JSON.stringify(GIVES), s.host, ago]);
+     VALUES ($1, $2, $6, $3, $4, NULL, now() - $5::interval)`, [s.event, guest, JSON.stringify(GIVES), s.host, ago, role]);
 
 test('a seat given from the guest list after one was taken away opens with only what it gives', async () => {
   const s = await scene();
@@ -230,6 +230,30 @@ test('a seat waiting since before the removal does not open, until the hosts giv
   await db.query(`UPDATE public.event_moderators SET removed_at = NULL, accepted_at = NULL WHERE event_id = $1 AND guest_id = $2`, [s.event, guest]);
   assert.equal((await s.held())!.removed_at, null);
   assert.deepEqual((await s.held())!.permissions_json, GIVES);
+});
+
+test('a live helper the hosts then pick as co-host becomes one when they are coming, and helps until then', async () => {
+  const s = await scene();
+  const seat = await s.seat('viewer', '9 days');
+  const guest = await onTheGuestList(s);
+  await db.query(`UPDATE public.guests SET rsvp_status = 'pending' WHERE guest_id = $1`, [guest]);
+  await give(s, guest, '1 day', 'co_host');
+  assert.equal((await s.held())!.role_subtype, 'viewer');
+  assert.equal(await s.member(), 'coordinator');
+  // The hosts change one part meanwhile: the pick still stands.
+  await db.query(`UPDATE public.event_moderators SET permissions_json = '{"areas":{"schedule":"view"}}' WHERE moderator_id = $1`, [seat]);
+  await db.query(`UPDATE public.guests SET rsvp_status = 'attending' WHERE guest_id = $1`, [guest]);
+  const now = (await s.held())!;
+  assert.equal(now.moderator_id, seat);
+  assert.equal(now.role_subtype, 'co_host');
+  assert.deepEqual(now.permissions_json, GIVES);
+  assert.equal(await s.member(), 'couple');
+  // A pick from before the helper invitation is the older word.
+  const older = await scene();
+  await older.seat('viewer', '1 day');
+  await give(older, await onTheGuestList(older), '2 days', 'co_host');
+  assert.equal((await older.held())!.role_subtype, 'viewer');
+  assert.equal(await older.member(), 'coordinator');
 });
 
 test('a seat they still hold is left as it is when the guest list gives another', async () => {

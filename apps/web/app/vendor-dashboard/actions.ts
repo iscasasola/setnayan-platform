@@ -52,6 +52,7 @@ import {
 } from '@/lib/shop-name-hold';
 import { parseCoordPair } from '@/lib/parse-coord';
 import { parsePhPhone } from '@/lib/ph-phone';
+import { SINCE_FLOOR, parseInBusinessSince } from '@/lib/in-business-since';
 import { OPEN_SHOP_ERRORS } from '@/lib/open-shop-validation';
 import { SHOP_NAME_MAX, SHOP_NAME_TOO_LONG, shopNameTooLong } from '@/lib/business-slug';
 import { fairPresentationRefusal } from '@/lib/fair-presentation.server';
@@ -399,6 +400,8 @@ const GALLERY_MEDIA_FIELDS = new Set(['portfolio', 'gallery_videos', 'portfolio_
 /** Fields that are not identity at all — the verified-lock never applies (the Portfolio's own section order). */
 const NOT_IDENTITY_FIELDS = new Set(['portfolio_order']);
 
+const badSinceYear = () => `Enter a year from ${SINCE_FLOOR} to ${new Date().getFullYear()}.`;
+
 export async function updateVendorProfileField(
   _prevState: FieldSaveResult | null,
   formData: FormData,
@@ -607,10 +610,9 @@ export async function updateVendorProfileField(
     case 'in_business_since_year': {
       const raw = formData.get('in_business_since_year');
       if (typeof raw === 'string' && raw.trim()) {
-        const y = Number(raw.trim());
-        if (!Number.isInteger(y) || y < 1900 || y > 2100) {
-          return { ok: false, error: 'Enter a valid year.' };
-        }
+        // One range, everywhere (`parseInBusinessSince`): 1950 to this year — never a year still to come.
+        const y = parseInBusinessSince(raw, new Date().getFullYear());
+        if (y === null) return { ok: false, error: badSinceYear() };
         newYear = y;
       }
       patch = { in_business_since_year: newYear };
@@ -855,8 +857,22 @@ export async function requestProfileCorrection(
   if (!isLockedIdentityFieldKey(fieldKey)) {
     return { ok: false, error: 'That field can’t be corrected here.' };
   }
-  const requestedValue = nullIfBlank(formData.get('requested_value'));
+  const typed = nullIfBlank(formData.get('requested_value'));
   const note = nullIfBlank(formData.get('note'));
+  // ✍️ A typed value that could never be applied is said here, while the box still holds it — not weeks later as a
+  // declined request. The same three rules the inline boxes keep.
+  let requestedValue = typed;
+  if (typed && fieldKey === 'contact_phone') {
+    const phone = parsePhPhone(typed);
+    if (!phone.ok) return { ok: false, error: OPEN_SHOP_ERRORS.contactPhoneNotPh };
+    requestedValue = phone.e164;
+  }
+  if (typed && fieldKey === 'contact_email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(typed)) {
+    return { ok: false, error: 'Enter a valid email address.' };
+  }
+  if (typed && fieldKey === 'in_business_since_year' && parseInBusinessSince(typed, new Date().getFullYear()) === null) {
+    return { ok: false, error: badSinceYear() };
+  }
   if (!requestedValue && !note) {
     return { ok: false, error: 'Tell us what the value should be.' };
   }
@@ -1350,6 +1366,9 @@ export async function updateBusinessStartDate(formData: FormData): Promise<void>
   const raw = String(formData.get('in_business_since_date') ?? '').trim();
   // Accept a full ISO date, or blank to clear. Reject anything else.
   const value = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : null;
+  // A start date still to come is not one: the box stops at today, and a post past it changes nothing. (Tomorrow in
+  // UTC is allowed for: the shop's own today may be ahead of the server's.)
+  if (value && value > new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)) return;
 
   try {
     const { error } = await supabase

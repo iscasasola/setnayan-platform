@@ -61,6 +61,10 @@ test('6 · shown only in the 30 days before the day — never on the day, never 
   assert.equal(checklistShows({ eventDate: E, today: '2026-12-17' }), true, 'the day before');
   assert.equal(checklistShows({ eventDate: E, today: '2026-12-18' }), false, 'the day itself has its own page');
   assert.equal(checklistShows({ eventDate: null, today: '2026-12-01' }), false);
+  // Guest walk, 24 Dec 2026: a guest who had said no still read "Your checklist · Arrive by 6:00 AM".
+  const soon = { eventDate: E, today: '2026-12-10' };
+  assert.equal(checklistShows({ ...soon, rsvpStatus: 'declined' }), false, 'a guest who said no is told what to prepare');
+  for (const rsvpStatus of ['attending', 'pending', 'maybe', null]) assert.equal(checklistShows({ ...soon, rsvpStatus }), true, String(rsvpStatus));
   assert.equal(daysUntil({ eventDate: E, today: '2026-11-27' }), 21);
 });
 
@@ -129,7 +133,7 @@ test('6 · the save is the guest\'s OWN reply action (+0 routes), after the key 
 });
 
 test('6 · the page reads THIS guest\'s ticks only inside the window, and says so when the read fails', () => {
-  assert.match(PAGE, /if \(checklistShows\(\{ eventDate: event\.event_date, today: manilaToday\(\) \}\)\) \{/);
+  assert.match(PAGE, /if \(checklistShows\(\{ eventDate: event\.event_date, today: manilaToday\(\), rsvpStatus: guest\.rsvp_status \}\)\) \{/);
   assert.match(PAGE, /\.from\('guest_checklist_ticks'\)\s*\.select\('ticks'\)\s*\.eq\('guest_id', guest\.guest_id\)/);
   assert.match(PAGE, /readFailed: Boolean\(tickErr\)/);
   assert.match(BODY, /\{g\.checklist && plan\.body === 'normal' && !isMakerCanvas && !isLive && !isPost \? \(\s*<GuestChecklist\b/);

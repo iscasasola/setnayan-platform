@@ -26,6 +26,7 @@ export function SeatDoorLine({
   tableLabel,
   unreadable = false,
   dayOver = false,
+  saidNo = false,
   className = '',
 }: {
   slug: string;
@@ -35,6 +36,8 @@ export function SeatDoorLine({
   unreadable?: boolean;
   /** The Day has closed (06:00 the morning after the last day, at the venue — `lib/event-clock.ts`). */
   dayOver?: boolean;
+  /** This guest said no: with no table of theirs there is no seat to find (guest walk, 24 Dec 2026). */
+  saidNo?: boolean;
   className?: string;
 }) {
   if (unreadable && !tableLabel?.trim()) {
@@ -46,6 +49,7 @@ export function SeatDoorLine({
     );
   }
   if (dayOver && !tableLabel?.trim()) return null;
+  if (saidNo && !tableLabel?.trim()) return null;
   const label = tableLabel?.trim() ? `Your seat · ${tableLabel.trim()}` : 'Find your seat';
   return (
     <p className={`text-center ${className}`} data-seat-door>

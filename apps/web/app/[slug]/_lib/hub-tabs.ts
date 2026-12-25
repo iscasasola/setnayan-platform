@@ -129,6 +129,27 @@ export function hubTabOfHref(href: string | null | undefined): string | null {
   return v === '' ? null : v;
 }
 
+/** Inside a pop-up: its own Back entry has to close first, so its links are the browser's (`hub-shell.tsx`). */
+export const IN_A_POP_UP = '[role=dialog]';
+
+/**
+ * 🎫 THE MARK AN HREF NAMES ON THIS VERY PAGE — `#site-pass`, or the page's own address with it
+ * (`/maria-and-jose#site-pass`, how the ticket's button and the stubs are addressed). Null for any other page,
+ * another query, or no mark. (Guest walk, 24 Dec 2026: "Show my QR" on the day did nothing.)
+ */
+export function markOnThisPage(href: string | null | undefined, pathname: string): string | null {
+  if (typeof href !== 'string') return null;
+  const at = href.indexOf('#');
+  if (at < 0 || at === href.length - 1) return null;
+  const path = href.slice(0, at);
+  if (path !== '' && path.toLowerCase() !== pathname.toLowerCase()) return null;
+  try {
+    return decodeURIComponent(href.slice(at + 1));
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Is this page shown as tabs, each its own page?
  *

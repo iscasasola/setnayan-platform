@@ -2385,7 +2385,7 @@ async function invitationBody({
         .maybeSingle(),
     );
   let checklistAhead: ReturnType<typeof readTicks> | null = null;
-  if (checklistShows({ eventDate: event.event_date, today: manilaToday() })) {
+  if (checklistShows({ eventDate: event.event_date, today: manilaToday(), rsvpStatus: guest.rsvp_status })) {
     checklistAhead = startAhead(readTicks());
   }
   const myGuestsAhead =
@@ -2768,7 +2768,7 @@ async function invitationBody({
     {/* 🪑 Me repeats the seat (owner 2026-09-27, "FIND YOUR SEAT, REDESIGNED"
         (4)) — the same line the Details scene carries; never a bar slot. */}
     {seatPassActive ? (
-      <SeatDoorLine slug={event.slug ?? slug} tableLabel={guestHubData.tableLabel} unreadable={guestHubData.seatUnreadable} dayOver={eventIsPast} className="mb-3" />
+      <SeatDoorLine slug={event.slug ?? slug} tableLabel={guestHubData.tableLabel} unreadable={guestHubData.seatUnreadable} dayOver={eventIsPast} saidNo={guest.rsvp_status === 'declined'} className="mb-3" />
     ) : null}
     {/* 🎟 The same claim stubs Live carries, on Me (claim stubs drawing 2026-12-07, frame B). */}
     <YourNumberCard

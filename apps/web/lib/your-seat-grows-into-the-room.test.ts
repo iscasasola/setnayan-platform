@@ -165,7 +165,7 @@ test('9 · the event hub’s Your table block draws the Your seat map, its walk 
   assert.match(helper, /^import 'server-only';/);
   const loaders = read('app/[slug]/_lib/loaders.ts');
   assert.match(loaders, /loadYourSeatPicture\(admin, event\.event_id\)\.catch\(/, 'the hub does not read the seat picture, or a refused read breaks the page');
-  assert.match(loaders, /sceneUrl: seatPassActive \? venueSceneUrl\(canonicalSlug, guest\.qr_token\) : null/, 'the 3D room is offered behind a closed door');
+  assert.match(loaders, /sceneUrl: seatPassActive && doorway\.venueRoomPosted \? venueSceneUrl\(canonicalSlug, guest\.qr_token\) : null/, 'the 3D room is offered behind a closed door');
   assert.match(read('app/[slug]/_components/your-seat-block.tsx'), /\{picture \?\? <SeatFloorPlan plan=\{plan\} tableLabel=\{tableLabel\} \/>\}/, 'the hub still draws only the printed plan');
   const block = read('app/[slug]/_components/hub-seat-picture.tsx');
   assert.match(block, /if \(parts\.walk === 'link' && picture\.sceneUrl\) \{\s*return \(\s*<YourSeatRoom/, 'Both with a room is not the 2D | 3D map');

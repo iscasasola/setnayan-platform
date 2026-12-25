@@ -1,5 +1,5 @@
 /**
- * THE GUEST CAMERA'S CALLS GO THROUGH THE SERVER (migration 20271399119077, 25 Dec 2026).
+ * THE GUEST CAMERA'S CALLS GO THROUGH THE SERVER (migration 20271399498760, 25 Dec 2026).
  *
  * Five functions take the guest's id from whoever calls. The routes that call them check the guest's own signed pass
  * first and call as the server, so the server is the only caller they answer — and every step still works for it.

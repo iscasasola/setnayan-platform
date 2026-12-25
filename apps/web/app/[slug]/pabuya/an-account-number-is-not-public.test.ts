@@ -79,10 +79,12 @@ test('0 · 🔒 the rule, EXECUTED: an unrecognised reader gets no number and no
     assert.equal(c.handle, null, `${c.label}: the number reached a reader the event does not recognise`);
     assert.equal(c.qrUrl, null, `${c.label}: the QR reached a reader the event does not recognise`);
   }
-  assert.deepEqual(stranger.cards.map((c) => c.accountName), ['Maria Santos', 'Maria S.', null], 'the account NAME is what a stranger may see');
+  assert.deepEqual(stranger.cards.map((c) => c.accountName), [null, null, null], 'the name on the account goes with the number (25 Dec 2026)');
+  assert.deepEqual(stranger.cards.map((c) => c.label), ['BPI', 'GCash', 'Maya'], 'which way to give is still said');
   assert.equal(stranger.identifiersWithheld, true);
   assert.equal(giftCardsFor([methods[2]!], false).identifiersWithheld, true, 'a QR-only way withheld without a word');
   const guest = giftCardsFor(methods, true);
+  assert.deepEqual(guest.cards.map((c) => c.accountName), ['Maria Santos', 'Maria S.', null], 'a recognised guest lost the name to check before sending');
   assert.deepEqual(guest.cards.map((c) => c.handle), ['1234 5678 90', '0917 123 4567', null]);
   assert.deepEqual(guest.cards.map((c) => c.qrUrl), ['/api/pabuya/qr/S89E-1', null, '/api/pabuya/qr/S89E-3']);
   assert.equal(guest.identifiersWithheld, false);
@@ -319,12 +321,12 @@ test('🔒 the Welcome page’s E-Gifts, DRAWN for a reader the event does not r
     return out;
   };
   const stranger = await html(false);
-  assert.ok(stranger.includes('data-welcome-gifts') && stranger.includes('Maria Santos'), 'anti-vacuity: the ways to give are drawn on Welcome');
+  assert.ok(stranger.includes('data-welcome-gifts') && stranger.includes('BPI'), 'anti-vacuity: the ways to give are drawn on Welcome');
   assert.ok(!stranger.includes('data-gift-door'), 'the Welcome still draws the door, not E-Gifts');
-  for (const id of ['1234 5678 90', '0917 123 4567', '/api/pabuya/qr/S89E-1']) assert.ok(!stranger.includes(id), `${id} reached a reader the event does not recognise`);
+  for (const id of ['1234 5678 90', '0917 123 4567', '/api/pabuya/qr/S89E-1', 'Maria Santos', 'Maria S.']) assert.ok(!stranger.includes(id), `${id} reached a reader the event does not recognise`);
   assert.ok(stranger.includes('Payment details are shown to invited guests'), 'the withholding is not said');
   const guest = await html(true);
-  assert.ok(guest.includes('1234 5678 90') && guest.includes('/api/pabuya/qr/S89E-1'), 'a recognised guest lost the numbers');
+  assert.ok(guest.includes('Maria Santos') && guest.includes('1234 5678 90') && guest.includes('/api/pabuya/qr/S89E-1'), 'a recognised guest lost the numbers');
   /* No gift gate → nothing at all, even with content handed in: the Welcome never draws a gift page the door would not open. */
   assert.ok(!(await html(true, null)).includes('data-welcome-gifts'));
 });

@@ -1,5 +1,6 @@
 'use server';
 
+import { shopSaveRefused } from '@/lib/shop-save-refused';
 import { revalidatePath } from 'next/cache';
 import { after } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
@@ -1109,7 +1110,7 @@ export async function saveVerificationIdentityField(
     .from('vendor_profiles')
     .update({ [column]: value, updated_at: new Date().toISOString() })
     .eq('vendor_profile_id', auth.vendorProfileId);
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: shopSaveRefused('shop/inline-docs-actions.ts · identity', error) };
 
   revalidateShopPage(auth.vendorProfileId);
   revalidatePath('/vendor-dashboard/shop');

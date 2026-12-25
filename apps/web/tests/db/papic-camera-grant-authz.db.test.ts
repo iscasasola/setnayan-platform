@@ -71,7 +71,7 @@ test('the dropped sibling is GONE — it took its own quota ceiling from the cal
 });
 
 test('the guest-capture writer answers the server — the route that checks the pass — and no browser role', async () => {
-  // `/api/papic/guest-capture` reads the guest's signed pass and calls on the admin client (20271399498760).
+  // `/api/papic/guest-capture` reads the guest's signed pass and calls on the admin client (20271400646332).
   assert.equal(await canExecute('service_role', 'papic_record_guest_capture'), true, 'the guest camera would stop recording');
   for (const role of ['anon', 'authenticated']) assert.equal(await canExecute(role, 'papic_record_guest_capture'), false, role);
 });

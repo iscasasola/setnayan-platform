@@ -9,7 +9,7 @@
 # See README.md next to this file before changing it. Adding lines is a
 # WIDENING and fails CI; removing lines is a NARROWING and does not.
 #
-# facts: 8804
+# facts: 8805
 #   schema    4
 #   rls       0
 #   rlsforce  0
@@ -17,7 +17,7 @@
 #   col       6367
 #   policy    1280
 #   view      9
-#   func      443
+#   func      444
 #
 schema	auth	usage=anon,authenticated
 schema	extensions	usage=anon,authenticated
@@ -8434,6 +8434,7 @@ func	public.begin_mood_board_change(p_event_id uuid, p_kind text, p_slot_key tex
 func	public.booking_fee_centavos(p_amount_centavos bigint)	secdef=no exec=anon,authenticated search_path=public
 func	public.booking_fee_free_window_active(p_at timestamp with time zone)	secdef=no exec=anon,authenticated search_path=public
 func	public.booking_fee_proposal_cleared(p_proposal_id uuid)	secdef=no exec=anon,authenticated search_path=public
+func	public.booking_fee_registration_key(p_raw text)	secdef=no exec=authenticated search_path=UNPINNED
 func	public.bundles_granting_sku(p_child text)	secdef=no exec=anon,authenticated search_path=public
 func	public.call_rtc_can_access(p_topic text)	secdef=no exec=authenticated search_path=public, pg_temp
 func	public.caller_shop_fee_open(p_event_id uuid, p_vendor_profile_id uuid)	secdef=yes exec=authenticated search_path=public

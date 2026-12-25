@@ -1,5 +1,6 @@
 'use server';
 
+import { shopSaveRefused } from '@/lib/shop-save-refused';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -83,10 +84,7 @@ export async function updateAutoReplyConfig(
 
   if (error) {
     // RLS refusal (write policy is admin-role) → a human sentence, not SQL.
-    const friendly = /row-level security/i.test(error.message)
-      ? 'Only shop admins can change the Auto-Reply Assistant.'
-      : error.message;
-    return { ok: false, error: friendly };
+    return { ok: false, error: shopSaveRefused('shop/autoreply-actions.ts', error, 'Only shop admins can change the Auto-Reply Assistant.') };
   }
 
   revalidatePath('/vendor-dashboard/shop');
@@ -268,10 +266,7 @@ export async function updateVoiceProfile(
     { onConflict: 'vendor_profile_id' },
   );
   if (error) {
-    const friendly = /row-level security/i.test(error.message)
-      ? 'Only shop admins can change the assistant’s voice.'
-      : error.message;
-    return { ok: false, error: friendly };
+    return { ok: false, error: shopSaveRefused('shop/autoreply-actions.ts', error, 'Only shop admins can change the assistant’s voice.') };
   }
 
   // Precompute AFTER the profile is stored, so a failure here leaves the vendor

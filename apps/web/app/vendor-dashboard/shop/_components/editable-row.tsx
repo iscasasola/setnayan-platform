@@ -444,6 +444,16 @@ export function ServiceCoverageRow({
   );
 }
 
+/** The box an ask types into — the same kind the plain row uses for that detail. */
+const ASK_BOX: Partial<Record<LockedIdentityFieldKey, React.InputHTMLAttributes<HTMLInputElement>>> = {
+  business_name: { maxLength: SHOP_NAME_MAX },
+  business_owner_name: { maxLength: 128 },
+  hq_address: { maxLength: 256 },
+  contact_phone: { type: 'tel', inputMode: 'tel', placeholder: '0917 123 4567' },
+  contact_email: { type: 'email', inputMode: 'email', maxLength: 256 },
+  in_business_since_year: { inputMode: 'numeric', maxLength: 4, placeholder: '2017' },
+};
+
 /**
  * 🏷 A ROW THAT CHANGES BY REQUEST (owner 2026-10-29: "the name of her shop is wrong so i want her to be able to send
  * a request shop name change"). A filled shop name / address on a shop Setnayan set up — or any verified shop — is
@@ -515,13 +525,13 @@ export function RequestOnlyRow({
         </span>
         {pending ? (
           <span className="shrink-0 text-xs" style={{ color: 'var(--m-slate-3)' }} data-request-waiting="">
-            Change asked · waiting
+            {item.ok ? 'Change asked · waiting' : 'Asked · waiting'}
           </span>
         ) : (
           <ActionButton
             tone={open ? 'neutral' : 'brand'}
             icon={open ? X : Pencil}
-            label={open ? 'Close' : 'Ask to change'}
+            label={open ? 'Close' : item.ok ? 'Ask to change' : 'Ask to add'}
             onClick={() => setOpen((o) => !o)}
             aria-expanded={open}
             className="shrink-0 !h-11"
@@ -531,7 +541,7 @@ export function RequestOnlyRow({
       <Collapsible open={open && !pending}>
         <div className={flat ? 'space-y-2 pb-3 pl-9' : 'space-y-2 border-t px-3 pb-3 pt-3'} style={{ borderColor: 'var(--m-line)' }}>
           <label htmlFor={isLogo ? undefined : inputId} className="block text-xs" style={{ color: 'var(--m-slate-3)' }}>
-            {isLogo ? 'Your new logo — Setnayan checks it, then changes it for you.' : 'What it should be — Setnayan checks it, then changes it for you.'}
+            {isLogo ? 'Your new logo' : 'What it should be'} — Setnayan checks it, then {item.ok ? 'changes' : 'adds'} it for you.
           </label>
           {isLogo ? (
             <div className="space-y-2" data-logo-ask-upload="">
@@ -553,7 +563,7 @@ export function RequestOnlyRow({
               id={inputId}
               value={value}
               onChange={(e) => setValue(e.target.value)}
-              maxLength={field === 'business_name' ? SHOP_NAME_MAX : undefined}
+              {...ASK_BOX[field]}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
                   e.preventDefault();

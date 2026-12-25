@@ -118,9 +118,10 @@ test('every shop-name box carries maxLength={SHOP_NAME_MAX}', () => {
   assert.match(caseBlockLoose(fnBody(row, 'PlainInput'), 'business_name'), /<ShopNameInput/, 'My Shop renders ShopNameInput');
   assert.match(
     fnBody(row, 'RequestOnlyRow'),
-    /maxLength=\{field === 'business_name' \? SHOP_NAME_MAX : undefined\}/,
+    /<input[\s\S]{0,200}\{\.\.\.ASK_BOX\[field\]\}/,
     'the ask-to-rename box',
   );
+  assert.match(row, /const ASK_BOX[^=]*= \{\s*business_name: \{ maxLength: SHOP_NAME_MAX \},/, 'the ask-to-rename box: its limit');
   assert.match(
     read('app/vendor-dashboard/shop/_components/request-correction-card.tsx'),
     /maxLength=\{field === 'business_name' \? SHOP_NAME_MAX : undefined\}/,

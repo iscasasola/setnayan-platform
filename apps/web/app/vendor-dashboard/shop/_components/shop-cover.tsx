@@ -179,7 +179,7 @@ export function ShopFace({ d, answers = null }: { d: FaceData; answers?: ReactNo
   };
 
   const logoItem = d.checklist.find((i) => i.key === 'logo') ?? null;
-  const logoPicks = !(d.isVerified && d.logoUrl) && !d.logoUnavailable;
+  const logoPicks = !d.isVerified && !d.logoUnavailable;
   const gaps = d.checklist.filter((i) => !i.ok && i.key !== 'logo');
   const where = [
     ...(d.categories === null ? [`${READ_FAILED} your services`] : d.categories.slice(0, 2)),

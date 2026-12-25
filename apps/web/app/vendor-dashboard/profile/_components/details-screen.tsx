@@ -173,6 +173,7 @@ export function DetailsScreen({
                     id="in_business_since_date"
                     name="in_business_since_date"
                     type="date"
+                    max={new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10)}
                     defaultValue={d.businessStartDate ?? ''}
                     className="input-field max-w-[12rem]"
                   />

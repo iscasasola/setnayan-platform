@@ -48,7 +48,7 @@ export function PromoteRows({ qrs, prints, gifts, open: openAtFirst = null }: { 
     <>
       <nav aria-label="Promote" className="sn-frame sn-frame-flush px-4" data-promote-rows="">
         {ROWS.map((r) => (
-          <DatesRow key={r.key} data={`promote-${r.key}`} lead={<RowIcon icon={r.icon} />} title={r.title} line={r.line} onOpen={() => setOpen(r.key)} />
+          <DatesRow key={r.key} data={`promote-${r.key}`} wrap lead={<RowIcon icon={r.icon} />} title={r.title} line={r.line} onOpen={() => setOpen(r.key)} />
         ))}
         {/* 🔳 QR DESIGNS LIVE ON PROMOTE (19 Dec 2026 — the six-tile audit: the Toolkit keeps tools; a QR design is how
             the shop promotes itself). The shelf — which codes show in My QRs — moved here from the Toolkit front; its

@@ -1,5 +1,6 @@
 'use server';
 
+import { shopSaveRefused } from '@/lib/shop-save-refused';
 import { shopPath } from '@/lib/shop-address';
 import { revalidatePath } from 'next/cache';
 
@@ -104,10 +105,7 @@ export async function updateVenueMatching(
     if (error.code === '23514') {
       return { ok: false, error: 'One of those choices isn’t available — reload and try again.' };
     }
-    const friendly = /row-level security/i.test(error.message)
-      ? 'Only shop admins can change what weddings you take.'
-      : error.message;
-    return { ok: false, error: friendly };
+    return { ok: false, error: shopSaveRefused('shop/venue-match-actions.ts', error, 'Only shop admins can change what weddings you take.') };
   }
 
   // Both the shop editor and the public profile that renders the badges.

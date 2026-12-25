@@ -124,13 +124,13 @@ export function LogoPhotoMenu({
   const [editing, setEditing] = useState(false);
   /* 🖼 RW-265: a VERIFIED shop's logo changes by request (`identityLockOf` → `logo_url`). Upload and Adjust would only be
      refused by the server, so the menu offers the same "Ask to change" row the shop's other locked details use. */
-  if (isVerified && logoItem && logoUrl) {
+  if (isVerified && logoItem) {
     return (
       <div data-photo-menu="logo" data-photo-menu-locked="">
         <ul>
           <SeeRow word="See profile photo" url={logoUrl} album="Your logo" data="logo-see" />
         </ul>
-        <p className="pt-2 text-[12.5px] text-ink/70">Your shop is verified, so your logo changes by request.</p>
+        <p className="pt-2 text-[12.5px] text-ink/70">Your shop is verified, so your logo {logoUrl ? 'changes' : 'is added'} by request.</p>
         <RequestOnlyRow item={logoItem} data={logoFields} field={ADMIN_SET_UP_ROW_FIELD.logo} pending={false} flat />
       </div>
     );

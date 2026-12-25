@@ -122,6 +122,8 @@ export function doorVerdict(row: (RequestKeyRow & { guest_id: string }) | null |
 /** The door's words, verbatim from frames H1–H3. */
 export const DOOR_WORDS = {
   valid: 'Valid ticket',
+  // 🎟 The same ticket again (guest walk, 25 Dec 2026): said in place of "Valid ticket", never beside it.
+  already: (time: string) => `Already arrived at ${time}`,
   pending: 'Not confirmed yet',
   // 🗣 A4-48 (final check, SW-WEDDING): no "the couple" on every event type — these two lines need no noun at all.
   pendingWhy: 'Asked to join from the general link · this request isn’t accepted yet. No table, nothing to admit yet.',

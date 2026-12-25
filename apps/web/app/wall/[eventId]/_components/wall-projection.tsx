@@ -12,7 +12,7 @@
  * wake-lock (best-effort) keeps the venue screen alive.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import type { WallSnapshot } from '@/lib/live-wall';
 import {
@@ -21,6 +21,7 @@ import {
   reconcileTiles,
   type WallTile,
   type WallTileLayout,
+  wallMosaicColumns,
 } from '@/lib/live-wall-logic';
 import { HeroMonogram } from '@/app/_components/hero-monogram';
 import type { HeroMonogramData } from '@/lib/hero-monogram-data';
@@ -327,7 +328,10 @@ function TileGrid({
 
   // mosaic (default) — the original masonry columns.
   return (
-    <div className="gap-2 px-4 pb-10 [column-fill:_balance] columns-2 sm:columns-3 lg:columns-4 xl:columns-5">
+    <div
+      style={mosaicVars(tiles.length)}
+      className="mx-auto w-[var(--w2)] gap-2 px-4 pb-10 [column-count:var(--c2)] [column-fill:_balance] sm:w-[var(--w3)] sm:[column-count:var(--c3)] lg:w-[var(--w4)] lg:[column-count:var(--c4)] xl:w-[var(--w5)] xl:[column-count:var(--c5)]"
+    >
       {tiles.map((t) => (
         <figure
           key={t.feedId}
@@ -339,6 +343,21 @@ function TileGrid({
       ))}
     </div>
   );
+}
+
+/**
+ * The browser balances few tiles into FEWER columns than asked and left the rest of the screen empty on one side: six
+ * photos on a five-column wall filled three (guest walk, 25 Dec 2026). So the mosaic is told how many columns its
+ * tiles fill, keeps each tile the same width, and stands in the middle.
+ */
+function mosaicVars(count: number): CSSProperties {
+  const vars: Record<string, string> = {};
+  for (const wide of [2, 3, 4, 5]) {
+    const used = wallMosaicColumns(count, wide);
+    vars[`--c${wide}`] = String(used);
+    vars[`--w${wide}`] = `${(used / wide) * 100}%`;
+  }
+  return vars as CSSProperties;
 }
 
 function ConnDot({ conn }: { conn: Conn }) {

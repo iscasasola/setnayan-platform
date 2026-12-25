@@ -80,6 +80,8 @@ export function parseVideoLink(url: string): ParsedVideoLink | null {
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
 
   const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
+  // One word is not an address: "hello" became https://hello/ and went on the shop's page as a video (25 Dec 2026).
+  if (!/\.[a-z][a-z0-9-]+$/.test(host)) return null;
   const originalUrl = parsed.toString();
 
   const iframe = (platform: VideoPlatform, embedUrl: string): ParsedVideoLink => ({

@@ -85,6 +85,7 @@ export function AddYourLogo({
   const [logoUploading, setLogoUploading] = useState(false);
   const [coverBusy, setCoverBusy] = useState(false);
   const [goingOn, setGoingOn] = useState(false);
+  const coverPart = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const anythingIn = hasSaved || coverIn;
   const timer = useRef<number | null>(null);
@@ -129,11 +130,16 @@ export function AddYourLogo({
   useEffect(() => {
     if (!goingOn || onItsWay) return;
     const t = window.setTimeout(() => {
-      if (notIn) setGoingOn(false);
-      else router.push(doneHref);
+      if (!notIn) return router.push(doneHref);
+      setGoingOn(false);
+      if (coverFiles) coverPart.current?.scrollIntoView({ block: 'start' });
     }, SETTLE_MS);
     return () => window.clearTimeout(t);
-  }, [goingOn, onItsWay, notIn, doneHref, router]);
+  }, [goingOn, onItsWay, notIn, coverFiles, doneHref, router]);
+  // The picked cover's progress, and any words about it, sit under the button that was pressed: bring them up.
+  useEffect(() => {
+    if (coverFiles) coverPart.current?.scrollIntoView({ block: 'start' });
+  }, [coverFiles]);
 
   const status = queued || saving ? 'saving' : state?.ok ? 'saved' : null;
   // ⤴ A step of the one open-shop layer (final check B2): its title and "<shop> is open." ride in the head; ✕ lands
@@ -228,7 +234,7 @@ export function AddYourLogo({
             </span>
           )}
           {cover ? (
-            <div className="grid gap-2 border-t pt-4" style={{ borderColor: 'var(--m-line)' }} data-open-shop-cover="">
+            <div ref={coverPart} className="grid gap-2 border-t pt-4" style={{ borderColor: 'var(--m-line)' }} data-open-shop-cover="">
               <span className="block text-sm font-medium" style={{ color: 'var(--m-ink)' }}>
                 Cover photo
               </span>

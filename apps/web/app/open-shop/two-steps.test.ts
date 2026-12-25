@@ -171,7 +171,9 @@ test('6 · right after opening: "Add your logo and cover photo" — the cover th
   assert.match(LOGO, /<PortfolioUploadBody\b[\s\S]{0,300}saveWhenUploaded\s+onBusy=\{setCoverBusy\}/);
   assert.match(LOGO, /const onItsWay = logoUploading \|\| queued \|\| saving \|\| coverBusy;/);
   assert.match(LOGO, /\{onItsWay \|\| goingOn \? \(\s*<ActionButton\b[^>]*onClick=\{\(\) => setGoingOn\(true\)\}/);
-  assert.match(LOGO, /if \(notIn\) setGoingOn\(false\);\s*else router\.push\(doneHref\);/);
+  assert.match(LOGO, /if \(!notIn\) return router\.push\(doneHref\);\s*setGoingOn\(false\);/);
+  // The picked photo's progress and any words about it come into view (they sit under the button).
+  assert.equal((LOGO.match(/if \(coverFiles\) coverPart\.current\?\.scrollIntoView\(\{ block: 'start' \}\);/g) ?? []).length, 2);
   assert.match(PORTFOLIO_FORM, /if \(!waitingToSend \|\| uploading \|\| saving\) return;\s*setSentList\(list\);\s*formRef\.current\?\.requestSubmit\(\);/);
   assert.match(LOGO, /label="Skip for now" href=\{doneHref\}/);
   // The page hands the screen the shop and its stored Portfolio list — no new column, no new write path.

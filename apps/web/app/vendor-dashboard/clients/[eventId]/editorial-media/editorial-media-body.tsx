@@ -50,11 +50,15 @@ export function EditorialMediaBody({
         </InfoTip>
       }
       intro={
-        view.kind === 'closed' ? undefined : <p>
-          Add a few of your favourite shots from {who} — up to <strong>{MAX_PER_TYPE} photos</strong> and{' '}
-          <strong>{MAX_PER_TYPE} short clips</strong>.
-          {view.kind === 'open' && view.until ? <span data-story-until=""> {view.until}</span> : null}
-        </p>
+        view.kind === 'closed' ? undefined : (
+          <>
+            <p>
+              Add a few of your favourite shots from {who} — up to <strong>{MAX_PER_TYPE} photos</strong> and{' '}
+              <strong>{MAX_PER_TYPE} short clips</strong>.
+            </p>
+            {view.kind === 'open' && view.until ? <p data-story-until="">{view.until}</p> : null}
+          </>
+        )
       }
     >
       {view.kind === 'closed' ? (

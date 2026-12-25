@@ -248,6 +248,15 @@ test('a live helper the hosts then pick as co-host becomes one when they are com
   assert.equal(now.role_subtype, 'co_host');
   assert.deepEqual(now.permissions_json, GIVES);
   assert.equal(await s.member(), 'couple');
+  // Added as a helper first, then changed to co-host, as People with access does it.
+  const two = await scene();
+  await two.seat('viewer', '9 days');
+  const row = await onTheGuestList(two);
+  await give(two, row);
+  assert.equal((await two.held())!.role_subtype, 'viewer', 'a second helper seat changes nothing');
+  await db.query(`UPDATE public.event_moderators SET role_subtype = 'co_host' WHERE guest_id = $1`, [row]);
+  assert.equal((await two.held())!.role_subtype, 'co_host');
+  assert.equal(await two.member(), 'couple');
   // A pick from before the helper invitation is the older word.
   const older = await scene();
   await older.seat('viewer', '1 day');

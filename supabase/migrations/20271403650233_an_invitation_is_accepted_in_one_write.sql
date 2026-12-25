@@ -228,6 +228,12 @@ END;
 $$;
 REVOKE ALL ON FUNCTION public.activate_guest_seats(uuid) FROM PUBLIC, anon, authenticated;
 
+-- A waiting seat is looked at again when the hosts change it from helper to co-host.
+DROP TRIGGER IF EXISTS activate_seats_on_seat ON public.event_moderators;
+CREATE TRIGGER activate_seats_on_seat
+  AFTER INSERT OR UPDATE OF guest_id, removed_at, role_subtype ON public.event_moderators
+  FOR EACH ROW EXECUTE FUNCTION public.activate_seats_on_seat();
+
 -- The Hub's draft follows the Hub, as its blocks do.
 DROP POLICY IF EXISTS pt_read_event_site_drafts ON public.event_site_drafts;
 CREATE POLICY pt_read_event_site_drafts ON public.event_site_drafts

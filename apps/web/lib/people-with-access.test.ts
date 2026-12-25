@@ -271,10 +271,10 @@ test('ONE mechanism: outside People with access — and the guest card’s Acces
 });
 
 test('a seat that waits behind another the same person holds says which, and what to do', () => {
-  const build = (kind: 'supplier' | null, joined: boolean, role = 'wedding_planner_external') =>
+  const build = (kind: 'supplier' | null, joined: boolean, role = 'wedding_planner_external', pick = 'co_host') =>
     buildPeopleWithAccess({
       hosts: [],
-      seats: [seat({ moderatorId: 'held', userId: 'ana', roleSubtype: role }), seat({ moderatorId: 'pick', userId: null, guestId: 'g-ana', roleSubtype: 'co_host' })],
+      seats: [seat({ moderatorId: 'held', userId: 'ana', roleSubtype: role }), seat({ moderatorId: 'pick', userId: null, guestId: 'g-ana', roleSubtype: pick })],
       seatGuests: new Map([['g-ana', { guestId: 'g-ana', name: 'Ana Cruz', firstName: 'Ana', role: 'guest' }]]),
       userNames: new Map([['ana', 'Ana Cruz']]),
       suppliers: [],
@@ -288,4 +288,5 @@ test('a seat that waits behind another the same person holds says which, and wha
   assert.match(seatWaitsLine(build('supplier', true))!, /^Waiting: Ana Cruz already has a supplier’s access here.*then choose Co-host again\.$/);
   assert.equal(seatWaitsLine(build(null, false)), null, 'not joined yet: waiting to join');
   assert.equal(seatWaitsLine(build(null, true, 'viewer')), null, 'a helper becomes the co-host once they are coming');
+  assert.match(seatWaitsLine(build(null, true, 'viewer', 'viewer'))!, /already a limited helper here/);
 });

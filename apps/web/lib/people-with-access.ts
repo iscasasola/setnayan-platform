@@ -86,7 +86,7 @@ export type PersonRow = {
   /** Joined and live (a waiting seat is false). */
   live: boolean;
   /** This seat waits because the same person already holds that one here, and a person has one seat ({@link seatWaitsLine}). */
-  waitsBehind?: 'coordinator' | 'supplier' | null;
+  waitsBehind?: 'coordinator' | 'supplier' | 'helper' | null;
   /** One cell per area for a delegate; null for a co-host (every area, Edit)
    *  and for a supplier (their booking decides — not set here yet). */
   areas: AreaCell[] | null;
@@ -178,6 +178,7 @@ function seatName(seat: SeatInput, guest: SeatGuestInput | undefined, userNames:
 /** What the hosts read on a seat that waits behind another one the same person holds. */
 export function seatWaitsLine(row: Pick<PersonRow, 'name' | 'roleWord' | 'waitsBehind'>): string | null {
   if (!row.waitsBehind) return null;
+  if (row.waitsBehind === 'helper') return `Waiting: ${row.name} is already a limited helper here. Set what they can open on that row.`;
   const held = row.waitsBehind === 'supplier' ? 'a supplier’s' : 'the coordinator’s';
   return `Waiting: ${row.name} already has ${held} access here, and each person has one. To change it, remove that access first, then choose ${row.roleWord} again.`;
 }
@@ -243,7 +244,10 @@ export function buildPeopleWithAccess(input: {
   /** The seat this waiting one stands behind: the database keeps a live coordinator's or supplier's seat as it is. */
   const waitsBehind = (seat: SeatInput): PersonRow['waitsBehind'] => {
     const uid = !seat.userId && seat.guestId ? input.guestUsers?.get(seat.guestId) : undefined;
-    if (!uid || !seats.some((s) => s.userId === uid && s.roleSubtype === PLANNER_ROLE)) return null;
+    const held = uid ? seats.find((s) => s.userId === uid)?.roleSubtype : undefined;
+    if (!uid || !held || seatIsFullCohost(held)) return null;
+    // A co-host pick goes over a helper's seat once they are coming: that one only waits to join.
+    if (held !== PLANNER_ROLE) return seatIsFullCohost(seat.roleSubtype) ? null : 'helper';
     return input.supplierSeats?.get(uid)?.kind === 'supplier' ? 'supplier' : 'coordinator';
   };
   const coordinators: PersonRow[] = [];

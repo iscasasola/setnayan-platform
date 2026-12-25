@@ -33,6 +33,7 @@ import { getIapGate, isStoreShellRequest } from '@/lib/request-platform';
 import { setnayanAiTierInApp } from '@/lib/iap/setnayan-ai-in-app.server';
 import { storeShellAllowsPaidFeature } from '@/lib/store-shell';
 import { resolveBudgetVisibility } from '@/lib/budget-visibility';
+import { eventEntitlementClient } from '@/lib/event-entitlement-client.server';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import type { GuestStats } from '@/lib/guests';
 import type { EventMoney } from '@/lib/budget-truth';
@@ -1044,6 +1045,19 @@ export async function EventDashboard({
   // couple gave them budget access. Null here means the tile falls into its
   // existing no-target branch, which prints committed spend and no target.
   const budgetVisibility = await budgetVisibilityRead;
+  // 🔒 A seat without Budget & payments reads no order. "Your services" still says what is active: names and status only.
+  const activeServicesRes = budgetVisibility.mayRead
+    ? null
+    : await eventEntitlementClient(eventId)
+        .then((ent) =>
+          ent
+            .from('orders')
+            .select('order_id, service_key, status')
+            .eq('event_id', eventId)
+            .or(COUPLE_ORDERS_HIDE_VENDOR_FILTER)
+            .in('status', ['paid', 'fulfilled']),
+        )
+        .catch(() => null);
   const budgetTargetCentavos =
     budgetVisibility.mayRead &&
     (event as { estimated_budget_centavos?: number | string | null })
@@ -1118,7 +1132,7 @@ export async function EventDashboard({
   // 2026-11-17). Both reads are now measured, and an unmeasured one is said, never drawn as none.
   const pendingOrdersMeasured = !pendingOrdersRes.error;
   if (!pendingOrdersMeasured) logQueryError('dashboard/home.pending-orders', pendingOrdersRes.error);
-  const servicesMeasured = ordersMeasured && pendingOrdersMeasured;
+  const servicesMeasured = ordersMeasured && pendingOrdersMeasured && (budgetVisibility.mayRead || (activeServicesRes != null && !activeServicesRes.error));
   const pendingOrders = (pendingOrdersRes.data ?? []) as Array<{
     order_id: string;
     service_key: string | null;
@@ -1592,8 +1606,8 @@ export async function EventDashboard({
       status: 'payment pending',
       tone: 'warm' as const,
     })),
-    ...paidOrders.map((o) => ({
-      id: o.order_id,
+    ...(activeServicesRes?.data ?? paidOrders).map((o) => ({
+      id: o.order_id as string,
       label: serviceLabel(o.service_key),
       status: o.status === 'fulfilled' ? 'delivered' : 'active',
       tone: 'ok' as const,
@@ -3113,7 +3127,7 @@ export async function EventDashboard({
                   {servicesMeasured ? `${serviceRows.length} ${serviceRows.length === 1 ? 'order' : 'orders'}` : '—'}
                 </span>
               }
-              fullHref={`${base}/orders`}
+              fullHref={budgetVisibility.mayRead ? `${base}/orders` : undefined}
               fullLabel="Open orders"
               preview={
                 serviceRows.length > 0 ? null : !servicesMeasured ? (

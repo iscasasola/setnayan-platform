@@ -13,6 +13,8 @@ import {
   orderTotalShown,
 } from '@/lib/orders';
 import { PageMasthead } from '@/app/_components/page-masthead';
+import { resolveBudgetVisibility } from '@/lib/budget-visibility';
+import { HostsKeepThis, ORDERS_KEPT_WHY } from '../_components/hosts-keep-this';
 import { BackButton } from '@/app/_components/back-button';
 import { isStoreShellRequest } from '@/lib/request-platform';
 import { readEventPlanCoverage } from '@/lib/event-services.server';
@@ -44,6 +46,10 @@ export default async function CoupleOrdersPage({ params, searchParams }: Props) 
   // seat, an internal host) writes no order row, and "No orders yet" over an Event Ultra event read as a lie (L5 · C10).
   // A plan an order covers — its own, a pack's, a basket line — is that order's row, never a second one; a promo lists none.
   const [orders, planCoverage] = await Promise.all([fetchOrdersForEvent(supabase, eventId), readEventPlanCoverage(eventId)]);
+  // 🔒 Budget & payments is Off for this seat: only an order they placed themselves is theirs to read.
+  if (orders.length === 0 && !(await resolveBudgetVisibility(supabase, eventId, user.id)).mayRead) {
+    return <HostsKeepThis title="Orders" kicker="Orders and payments" why={ORDERS_KEPT_WHY} />;
+  }
   const heldPlan = planHeldWithoutOrder(planCoverage, orders, orderStatusConfersOwnership);
   /**
    * 🔒 IN THE APP STORE / PLAY STORE SHELL THIS IS A RECORD, NOT A TILL. Every

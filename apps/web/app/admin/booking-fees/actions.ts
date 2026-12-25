@@ -6,7 +6,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { requireAdminAction } from '@/lib/admin/require-admin';
 import { adminCanRefusal } from '@/lib/admin/can.server';
 import { logQueryError } from '@/lib/supabase/error-detect';
-import { carryCentavos, carryConfirmed } from '@/lib/booking-fee-carry';
+import { carryCentavos, carryConfirmed, readBookingOffPlan, type BookingOffPlan } from '@/lib/booking-fee-carry';
 
 export type ReviewMinState = { ok: boolean; message: string | null };
 
@@ -91,34 +91,54 @@ export async function setBookingsOpen(_prev: BookingsOpenState, formData: FormDa
   return { ok: true, message: value ? 'Bookings are open.' : 'Bookings are closed.' };
 }
 
-export type CarryFeeState = { ok: boolean; message: string };
+export type CarryFeeState = { ok: boolean; message: string; ask?: BookingOffPlan };
 
 /**
  * ♻ THE BOOKING IS OFF, SO ITS PAID FEE CARRIES OVER (owner 24 Dec 2026). Only for a fee that did not move by itself:
- * the couple had already paid the supplier. The database hands the money on, once, to the shop's next booking fee
- * (`booking_fee_confirm_booking_off`); nothing is refunded and nobody is messaged. Audited.
+ * the couple had already paid the supplier. The database hands the money on, once (`booking_fee_confirm_booking_off`):
+ * off the bills the shop already has open, the oldest due first, then its next booking fee (owner 25 Dec 2026). Nothing
+ * is refunded and nobody is messaged. Audited.
+ *
+ * `look` changes nothing: it answers what confirming would do, for the admin to read before they press.
  */
-export async function confirmBookingIsOff(chargeId: string): Promise<CarryFeeState> {
+export async function confirmBookingIsOff(chargeId: string, look = false): Promise<CarryFeeState> {
   const { userId: adminUserId } = await requireAdminAction();
   const refused = await adminCanRefusal('payments', 'escalated');
   if (refused) return { ok: false, message: refused };
-  if (!/^[0-9a-f-]{36}$/i.test(chargeId)) return carryConfirmed(undefined, 0);
+  if (!/^[0-9a-f-]{36}$/i.test(chargeId)) return carryConfirmed(undefined, null);
   const admin = createAdminClient();
+  if (look) {
+    const { data, error } = await admin.rpc('booking_fee_booking_off_preview', { p_charge_id: chargeId });
+    if (error) logQueryError('admin/booking-fees.confirmBookingIsOff.look', error, { chargeId });
+    const result = (data as { result?: string } | null)?.result;
+    const plan = result === 'ready' ? readBookingOffPlan(data) : null;
+    if (plan) return { ok: true, message: '', ask: plan };
+    if (error || result === 'ready') {
+      return { ok: false, message: 'We couldn’t check what this would change. Nothing was changed. Please try again.' };
+    }
+    return carryConfirmed(result, null);
+  }
   const { data, error } = await admin.rpc('booking_fee_confirm_booking_off', { p_charge_id: chargeId });
   if (error) {
     logQueryError('admin/booking-fees.confirmBookingIsOff', error, { chargeId });
     return { ok: false, message: 'That didn’t go through. Nothing was changed. Please try again.' };
   }
-  const res = (data ?? {}) as { result?: string; carried_centavos?: number | string };
+  const res = (data ?? {}) as { result?: string; bills?: unknown; waiting_centavos?: unknown; carried_centavos?: unknown };
   if (res.result === 'carried') {
     const { error: auditErr } = await admin.from('admin_audit_log').insert({
       action: 'booking_fee_carried_over',
       target_id: chargeId,
       actor_user_id: adminUserId,
-      metadata: { table: 'booking_fee_charges', carried_centavos: carryCentavos(res.carried_centavos) },
+      metadata: {
+        table: 'booking_fee_charges',
+        carried_centavos: carryCentavos(res.carried_centavos),
+        // Which open bills it came off, and how much of each.
+        bills: res.bills ?? [],
+        waiting_centavos: carryCentavos(res.waiting_centavos),
+      },
     });
     if (auditErr) logQueryError('admin/booking-fees.confirmBookingIsOff.audit', auditErr);
   }
   revalidatePath('/admin/booking-fees');
-  return carryConfirmed(res.result, res.carried_centavos);
+  return carryConfirmed(res.result, readBookingOffPlan(res));
 }

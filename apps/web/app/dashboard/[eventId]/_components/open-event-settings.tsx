@@ -11,6 +11,7 @@ import { loadEventSettings } from '../launch/_components/details-settings-load';
 import { resolveWeddingOnlyParts } from '@/lib/wedding-only-parts';
 import { readHubDraft } from '@/lib/hub-draft-store';
 import { parentGuestsForEvent } from '@/lib/print-set.server';
+import { readOwnSupplierSeat } from '@/lib/supplier-seat.server';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { loadYourEvent } from '../launch/_components/details-your-event-load';
 import { HubDraftDock } from '../website/_components/hub-draft-dock';
@@ -152,7 +153,8 @@ async function yourAccessSheet(
   userId: string,
   permissions: NonNullable<Awaited<ReturnType<typeof fetchEventViewer>>['delegatePermissions']>,
 ): Promise<EventSettingsResult> {
-  const [seatRes, datesRes] = await Promise.all([
+  const [supplierSeat, seatRes, datesRes] = await Promise.all([
+    readOwnSupplierSeat(eventId, userId),
     supabase
       // A READ, not an edit gate: it must include the limited helper (they are who this sheet is for), so the
       // accepted check is applied below rather than as the `.not('accepted_at'…)` edit-gate shape that
@@ -175,6 +177,7 @@ async function yourAccessSheet(
   const yours = ownAccessOf({
     roleSubtype: (seatRes.data as { role_subtype?: string | null }).role_subtype ?? null,
     permissions,
+    supplierSeat,
     window: { eventDate: dates.event_date ?? null, eventEndDate: dates.event_end_date ?? null, precision: dates.event_date_precision ?? null },
   });
   return { ok: true, body: <EventSettingsRows eventId={eventId} input={null} parents={null} dock={null} yours={yours} /> };

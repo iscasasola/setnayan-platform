@@ -30,7 +30,7 @@ import { openTheCoordinatorsSeatForBooking } from '@/lib/coordinator-grant';
 import type { AreaVerdict } from '@/lib/floor-command';
 import { COORDINATOR_AREAS } from '@/lib/delegate-areas';
 import { DELEGATE_AREAS, PERMISSION_TEMPLATES, type DelegateArea } from '@/lib/event-moderators';
-import { accessAnswerNotice, areaAnswerRefusal, everyAskedPartGranted } from '@/lib/access-answer-notice';
+import { ASK_NOT_YOURS_NOW, accessAnswerNotice, areaAnswerRefusal, everyAskedPartGranted } from '@/lib/access-answer-notice';
 import { limitedHelperRefusal } from '@/lib/host-gate';
 import { mintBookingFeeForBooking } from '@/lib/booking-fee-mint.server';
 import { emitNotification } from '@/lib/notification-emit';
@@ -74,7 +74,9 @@ export async function answerAccessRequest(
     .eq('event_id', eventId)
     .maybeSingle();
 
-  if (reqErr || !reqRow) return { ok: false, error: 'Could not find that request.' };
+  if (reqErr) return { ok: false, error: 'We could not read that request just now. Nothing has changed. Please try again.' };
+  // Not the caller's to read any more: a request passes to the hosts when the person's access is removed.
+  if (!reqRow) return { ok: false, error: ASK_NOT_YOURS_NOW };
   const req = reqRow as {
     requester_user_id: string;
     vendor_profile_id: string | null;

@@ -48,8 +48,10 @@
 
 import { PGlite } from '@electric-sql/pglite';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   ALLOWED_SKIP,
   MIGRATIONS_DIR,
@@ -95,8 +97,11 @@ export {
   reading as a broken migration. Held by replay-order-is-honest.db.test.ts ("every skip the drain took …"), which fails
   at 2MB on today's corpus.
 */
+/** Session-only settings: a saved copy does not carry them, so it re-runs exactly this line. */
+const SESSION_SETTINGS = `SET max_stack_depth = '6MB';`;
+
 export const BOOTSTRAP = `
-SET max_stack_depth = '6MB';
+${SESSION_SETTINGS}
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='anon') THEN CREATE ROLE anon NOLOGIN; END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='authenticated') THEN CREATE ROLE authenticated NOLOGIN; END IF;
@@ -299,6 +304,8 @@ export function preprocess(sql: string): string {
   return sql;
 }
 
+const HARNESS_DIR = path.dirname(fileURLToPath(import.meta.url));
+
 export type ReplayResult = {
   db: PGlite;
   applied: number;
@@ -377,8 +384,90 @@ export type ReplayOptions = {
   articleLimitsAsMigrated?: boolean;
 };
 
-/** Replay every migration into a fresh in-memory PGlite. ~6 s on a laptop. */
+/*
+  💾 BUILD ONCE, COPY PER TEST FILE (2026-12-23).
+
+  Every db test file wants the same database: all migrations, default options. Building it takes ~26 s on a laptop and
+  the suite has ~750 files, which made this the largest single cost in CI. `test:db:ci` now builds it ONCE for real
+  (`save-replayed-db.ts`) and names the saved copy in REPLAYED_DB_COPY; each file then opens its own private copy (~1 s).
+
+  · The real replay still runs in every CI shard, first, so a migration that cannot apply is still red.
+  · A call with ANY option (`only`, `auditSkips`, `…AsMigrated`) never uses the copy.
+  · The copy carries a fingerprint of the migrations and the harness. A copy that is missing or does not match THROWS:
+    falling back quietly would hide a stale database, or hide that the fast path had stopped working.
+  · Without REPLAYED_DB_COPY (a single test run by hand) nothing changes.
+*/
+/**
+ * How every database here is started, copied or replayed.
+ *
+ * Postgres logs "startup is still going" on a repeating timer. Opening a copy leaves that timer running for ever, so a
+ * test file that never closes its database passed every test and then never exited. 0 switches the timer off.
+ */
+const ENGINE_OPTIONS = {
+  extensions: { pgcrypto },
+  startParams: [...PGlite.defaultStartParams, '-c', 'log_startup_progress_interval=0'],
+};
+
+type SavedReplay = Omit<ReplayResult, 'db'> & { fingerprint: string };
+
+/** What a saved copy was built from: every migration, plus the harness that applied them. */
+export function replayFingerprint(): string {
+  const hash = createHash('sha256');
+  const sources = [
+    ...fs
+      .readdirSync(MIGRATIONS_DIR)
+      .filter((f) => f.endsWith('.sql'))
+      .sort()
+      .map((f) => path.join(MIGRATIONS_DIR, f)),
+    path.join(HARNESS_DIR, 'replay-migrations.ts'),
+    path.join(HARNESS_DIR, 'migration-order.ts'),
+  ];
+  for (const file of sources) {
+    hash.update(path.basename(file)).update('\0').update(fs.readFileSync(file)).update('\0');
+  }
+  return hash.digest('hex');
+}
+
+/** Replay for real, then write `<file>` (the database) and `<file>.json` (what the replay reported). */
+export async function saveReplayedDb(file: string): Promise<void> {
+  const { db, ...report } = await replayFromMigrations({});
+  // Without this the copy opens through crash recovery, which moves every sequence to the end of its pre-logged block
+  // (last_value 1 → 33), so ids would differ from a real replay.
+  await db.exec('CHECKPOINT');
+  const copy = await db.dumpDataDir('none');
+  await db.close();
+  const saved: SavedReplay = { ...report, fingerprint: replayFingerprint() };
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, Buffer.from(await copy.arrayBuffer()));
+  fs.writeFileSync(`${file}.json`, JSON.stringify(saved));
+}
+
+async function openSavedDb(file: string): Promise<ReplayResult> {
+  const { fingerprint, ...report } = JSON.parse(
+    fs.readFileSync(`${file}.json`, 'utf8'),
+  ) as SavedReplay;
+  if (fingerprint !== replayFingerprint()) {
+    throw new Error(
+      `REPLAYED_DB_COPY (${file}) was built from different migrations or a different harness — rebuild it with \`pnpm test:db:ci\`.`,
+    );
+  }
+  const db = await PGlite.create({
+    ...ENGINE_OPTIONS,
+    loadDataDir: new Blob([fs.readFileSync(file)]),
+  });
+  await db.exec(SESSION_SETTINGS);
+  return { db, ...report };
+}
+
+/** A private database with every migration applied: a saved copy when one is named, otherwise a full replay. */
 export async function createReplayedDb(opts: ReplayOptions = {}): Promise<ReplayResult> {
+  const saved = process.env.REPLAYED_DB_COPY;
+  if (saved && Object.keys(opts).length === 0) return openSavedDb(saved);
+  return replayFromMigrations(opts);
+}
+
+/** Replay every migration into a fresh in-memory PGlite. ~26 s on a laptop. */
+async function replayFromMigrations(opts: ReplayOptions): Promise<ReplayResult> {
   const files = fs
     .readdirSync(MIGRATIONS_DIR)
     .filter((f) => f.endsWith('.sql'))
@@ -388,7 +477,7 @@ export async function createReplayedDb(opts: ReplayOptions = {}): Promise<Replay
   async function buildOnce(
     forceEager: ReadonlySet<string>,
   ): Promise<{ db: PGlite; order: ReplayOrder }> {
-    const db = await PGlite.create({ extensions: { pgcrypto } });
+    const db = await PGlite.create(ENGINE_OPTIONS);
     await db.exec(`CREATE SCHEMA IF NOT EXISTS extensions;`);
     await db.exec(`CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;`);
     await db.exec(BOOTSTRAP);

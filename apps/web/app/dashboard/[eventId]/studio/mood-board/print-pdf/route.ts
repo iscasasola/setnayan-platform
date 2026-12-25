@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { MOOD_BOARD_CLOSED, moodBoardIsClosed } from '@/lib/mood-board-closed.server';
 import { sanitizeRolePalette } from '@/lib/mood-board';
 import { sanitizeReceptionDesign, type ReceptionDesign } from '@/lib/reception-scene';
 import { buildMoodboardPrintable } from '@/lib/moodboard-printable';
@@ -23,6 +24,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return new NextResponse('Unauthorized', { status: 401 });
+  if (await moodBoardIsClosed(supabase, eventId)) return new NextResponse(MOOD_BOARD_CLOSED, { status: 403 });
 
   const { data: event } = await supabase
     .from('events')

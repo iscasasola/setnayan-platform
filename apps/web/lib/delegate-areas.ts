@@ -162,6 +162,26 @@ export function areaChoices(area: DelegateArea): readonly AreaChoice[] | null {
   }
 }
 
+/** Who holds the seat, for what a host may set on it. */
+export type SeatHolder = 'coordinator' | 'helper' | 'supplier';
+
+/**
+ * WHAT A HOST MAY SET ON THIS SEAT. {@link areaChoices}, and Off for the Hub and the Mood Board on a helper's or a
+ * supplier's seat: the rows behind the two ask `seat_closed_event_ids` (migration 20271403608614). A coordinator's one
+ * switch keeps both at View ({@link COORDINATOR_OFF_AREAS}).
+ */
+export function seatAreaChoices(area: DelegateArea, holder: SeatHolder): readonly AreaChoice[] | null {
+  if (holder === 'coordinator') return areaChoices(area);
+  if (area === 'invitations') return ['view', 'off'];
+  if (area === 'mood_board') return ['edit', 'view', 'off'];
+  return areaChoices(area);
+}
+
+/** Off was SAVED for this part: the map names it and holds nothing. A part the map does not name was never answered. */
+export function areaIsSavedOff(perms: ModeratorPermissions | null | undefined, area: DelegateArea): boolean {
+  return Boolean(perms?.areas) && area in perms!.areas! && !perms!.areas![area];
+}
+
 /** What an area the host cannot set yet actually gives every delegate. */
 export const FIXED_AREA_LEVEL: Readonly<Partial<Record<DelegateArea, AreaChoice>>> = {
   invitations: 'view',
@@ -219,7 +239,7 @@ export const COORDINATOR_OFF_AREAS: Readonly<Record<DelegateArea, AreaLevel>> = 
 };
 
 /**
- * EVERY AREA THIS ROW HOLDS RIGHT NOW, WRITTEN OUT IN FULL.
+ * WHAT THIS ROW HOLDS RIGHT NOW — written out in full when it has no `areas` map; a map it has is kept as it stands.
  *
  * 🚨 THIS EXISTS BECAUSE A GRANT BUTTON BECAME A WITHDRAWAL ON 2026-08-25.
  * Four call sites edit one area of an existing grant by spreading
@@ -244,6 +264,8 @@ export const COORDINATOR_OFF_AREAS: Readonly<Record<DelegateArea, AreaLevel>> = 
 export function materializeAreas(
   perms: ModeratorPermissions,
 ): Partial<Record<DelegateArea, AreaLevel>> {
+  // A row that already has a map keeps it: a part nobody named stays unnamed, so "not set" is never saved as an Off.
+  if (perms.areas) return { ...perms.areas };
   const out: Partial<Record<DelegateArea, AreaLevel>> = {};
   for (const area of DELEGATE_AREAS) out[area] = resolveAreaLevel(perms, area);
   return out;

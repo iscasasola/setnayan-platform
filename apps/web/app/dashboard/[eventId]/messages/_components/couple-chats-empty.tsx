@@ -6,14 +6,13 @@
 import Link from 'next/link';
 import { MessageSquare } from 'lucide-react';
 import { findDoorHref } from '@/lib/suppliers-shell';
-import { SUPPLIER_SEAT_CHATS, type SupplierSeatKind } from '@/lib/supplier-seat';
 
-export function CoupleChatsEmpty({ eventId, supplierSeat = null }: { eventId: string; supplierSeat?: SupplierSeatKind | null }) {
-  // 🧩 A supplier the hosts opened a part to: these chats are not empty, they are not theirs. No door, nothing to press.
-  if (supplierSeat) {
+export function CoupleChatsEmpty({ eventId, closed = null }: { eventId: string; closed?: string | null }) {
+  // 🔒 These chats are not empty, they are closed to this person — said, with no door and nothing to press.
+  if (closed) {
     return (
-      <p className="mx-auto max-w-md py-10 text-center text-sm text-ink/70" data-chats-supplier-seat="">
-        {SUPPLIER_SEAT_CHATS[supplierSeat]}
+      <p className="mx-auto max-w-md py-10 text-center text-sm text-ink/70" data-chats-closed="">
+        {closed}
       </p>
     );
   }

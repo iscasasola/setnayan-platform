@@ -56,6 +56,8 @@ export type ModeratorPermissions = {
   invite_hosts: boolean;
   remove_hosts: boolean;
   areas?: Partial<Record<DelegateArea, AreaLevel>>;
+  /** The parts a host pressed Off, written by the switch alone ({@link withArea}). An empty level says only "not open". */
+  hosts_off?: DelegateArea[];
 };
 
 export const DELEGATE_AREAS: readonly DelegateArea[] = [
@@ -177,9 +179,12 @@ export function seatAreaChoices(area: DelegateArea, holder: SeatHolder): readonl
   return areaChoices(area);
 }
 
-/** Off was SAVED for this part: the map names it and holds nothing. A part the map does not name was never answered. */
+/**
+ * A HOST PRESSED OFF on this part. An empty level is not enough: other writes save one too, for a part nobody answered.
+ * The database asks the same two things (`seat_closed_event_ids`, migration 20271403608614).
+ */
 export function areaIsSavedOff(perms: ModeratorPermissions | null | undefined, area: DelegateArea): boolean {
-  return Boolean(perms?.areas) && area in perms!.areas! && !perms!.areas![area];
+  return Boolean(perms?.hosts_off?.includes(area)) && !perms!.areas?.[area];
 }
 
 /** What an area the host cannot set yet actually gives every delegate. */
@@ -272,7 +277,7 @@ export function materializeAreas(
 }
 
 /**
- * Change ONE area of a grant without disturbing the others.
+ * Change ONE area of a grant without disturbing the others: the hosts' switch. Off is also named in `hosts_off`.
  *
  * The only safe way to edit an `areas` map, and the reason it is a function
  * rather than a spread at four call sites: the four had drifted into the same
@@ -283,7 +288,10 @@ export function withArea(
   area: DelegateArea,
   level: AreaLevel,
 ): ModeratorPermissions {
-  return { ...perms, areas: { ...materializeAreas(perms), [area]: level } };
+  const { hosts_off: before = [], ...rest } = perms;
+  const off = before.filter((a) => a !== area);
+  if (!level) off.push(area);
+  return { ...rest, areas: { ...materializeAreas(perms), [area]: level }, ...(off.length ? { hosts_off: off } : {}) };
 }
 
 /** The role a supplier's seat is written with (the access answer, the claim approval, the couple's planner invite). */

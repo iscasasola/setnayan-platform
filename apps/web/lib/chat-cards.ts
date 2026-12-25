@@ -514,6 +514,7 @@ export function planProposalOptions(input: {
 export function negotiateRefusalWords(message: string | null | undefined): string {
   const m = message ?? '';
   if (m.includes('PLUS_NEEDS_VERIFIED')) return PLUS_NEEDS_VERIFIED;
+  if (m.includes('AMOUNTS_ARE_THE_HOSTS')) return 'The hosts see and change the price.';
   if (m.includes('COUNTER_EXPIRED')) return 'This one expired — ask again.';
   if (m.includes('ITEM_LOCKED')) return 'The supplier made this final.';
   if (m.includes('QUOTE_MOVED')) return 'The quote changed since — look at the new one.';

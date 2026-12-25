@@ -294,6 +294,10 @@ export type NotificationType =
   // the Setnayan team gifts a couple a service. In-app only, as #2027 designed
   // it — NOT on the email/push allowlists.
   | 'gift'
+  // Added 2026-12-25 alongside migration *_a_gift_told_reaches_the_couple.sql. COUPLE-recipient: a guest pressed "I sent
+  // it" and the record was kept (`tellTheCoupleOfAGift`, lib/gift-notice.server.ts). It says what the guest SAID, never
+  // that money arrived — Setnayan does not see it. IN-APP ONLY: not on the email allowlist.
+  | 'guest_gift_told'
   // Added 2026-06-30 (Phase 3b delivery polish · migration
   // 20270327434080_vendor_feature_suggested_notification_type.sql). Fired
   // (COUPLE-recipient) from
@@ -750,6 +754,7 @@ export const NOTIFICATION_TYPE_LABEL: Record<NotificationType, string> = {
   payment_cleared: 'Payment plan settled',
   vendor_payment_asked: 'Payment requested',
   client_refund_recorded: 'Refund recorded',
+  guest_gift_told: 'A guest says they sent a gift',
   waitlist_picked: 'Your date is being held',
   vendor_credit_expiring: 'Your credit is about to expire',
   vendor_plan_gift_ending: 'Your plan gift is ending',
@@ -961,6 +966,8 @@ export const NOTIFICATION_TYPE_TONE: Record<NotificationType, string> = {
   vendor_payment_asked: 'bg-warn-100 text-warn-900',
   // A supplier saying they gave money back = information, nothing to do → sky, the informational register.
   client_refund_recorded: 'bg-sky-100 text-sky-800',
+  // A guest saying they sent a gift = information, nothing to do here → sky.
+  guest_gift_told: 'bg-sky-100 text-sky-800',
   // Being chosen is good news the couple must ACT on before somebody else is
   // picked — amber, the action-needed register, not the celebratory one.
   waitlist_picked: 'bg-warn-100 text-warn-900',
@@ -1334,6 +1341,7 @@ export const NOTIFICATION_TYPE_SHORT_LABEL: Partial<Record<NotificationType, str
   payment_cleared: 'Payment',
   vendor_payment_asked: 'Payment',
   client_refund_recorded: 'Payment',
+  guest_gift_told: 'Gift',
   guest_claim_pending: 'Guest request',
   guest_claim_rejected: 'Guest request',
   event_auto_surfaced: 'Added',
@@ -1451,6 +1459,7 @@ export const NOTIFICATION_TYPE_ICON: Partial<Record<NotificationType, Notificati
   vendor_review_reply: 'star',
   security_alert: 'shield',
   gift: 'gift',
+  guest_gift_told: 'gift',
   couple_photo_shared: 'image',
   couple_photo_answered: 'image',
   access_more_asked: 'user-plus',

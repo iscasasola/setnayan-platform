@@ -430,6 +430,11 @@ export async function settlePaymentDispute(formData: FormData) {
   if (payErr) refuseSettlement({ message: payErr.message });
   if (!pay) redirect('/admin/disputes?settled=not_found');
 
+  // 🔁 Sent again already? Then "send it again" is never said to the couple. Unread counts as sent: a second ask costs money.
+  const { data: sent, error: sentErr } = await admin.rpc('refused_payments_sent_again', { p_payment_ids: [paymentId] });
+  if (sentErr) console.error('[admin/disputes] sent-again read failed (non-fatal):', sentErr.message);
+  const maybeSentAgain = Boolean(sentErr) || ((sent ?? []) as unknown[]).length > 0;
+
   // 🔑 The admin's OWN session: the function gates on is_admin(), which reads
   // auth.uid() — the service-role client carries no user and would be refused
   // on every call (lib/admin-gated-rpc-needs-a-session.test.ts).
@@ -495,7 +500,7 @@ export async function settlePaymentDispute(formData: FormData) {
           type: 'dispute_resolved',
           title,
           body:
-            outcome === 'not_received'
+            outcome === 'not_received' && !maybeSentAgain
               ? `${body} Your record of it is still on file — send it to ${supplierName} again.`
               : body,
           relatedUrl: `${routes.dashboard.vendors.workspace(eventId, eventVendorId)}?tab=payments`,

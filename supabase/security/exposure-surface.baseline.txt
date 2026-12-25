@@ -9,15 +9,15 @@
 # See README.md next to this file before changing it. Adding lines is a
 # WIDENING and fails CI; removing lines is a NARROWING and does not.
 #
-# facts: 8893
+# facts: 8897
 #   schema    4
 #   rls       0
 #   rlsforce  0
 #   tpriv     701
 #   col       6367
-#   policy    1363
+#   policy    1366
 #   view      9
-#   func      449
+#   func      450
 #
 schema	auth	usage=anon,authenticated
 schema	extensions	usage=anon,authenticated
@@ -7191,6 +7191,8 @@ policy	public.chat_decision_topics|chat_decision_topics_read	mode=PERMISSIVE cmd
 policy	public.chat_file_removals|chat_file_removals_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((user_id = ( SELECT auth.uid() AS uid)) OR (for_everyone AND (EXISTS ( SELECT 1 FROM chat_messages m WHERE (m.message_id = chat_file_removals.message_id))))) check=NULL
 policy	public.chat_message_flags|chat_message_flags_admin_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=( SELECT is_admin() AS is_admin) check=NULL
 policy	public.chat_message_flags|chat_message_flags_admin_update	mode=PERMISSIVE cmd=UPDATE roles=authenticated using=( SELECT is_admin() AS is_admin) check=( SELECT is_admin() AS is_admin)
+policy	public.chat_message_hearts|chat_message_hearts_a_reader_changes_nothing	mode=RESTRICTIVE cmd=UPDATE roles=authenticated using=NULL check=(EXISTS ( SELECT 1 FROM chat_messages m WHERE ((m.message_id = chat_message_hearts.message_id) AND chat_may_write(m.thread_id))))
+policy	public.chat_message_hearts|chat_message_hearts_a_reader_writes_nothing	mode=RESTRICTIVE cmd=INSERT roles=authenticated using=NULL check=(EXISTS ( SELECT 1 FROM chat_messages m WHERE ((m.message_id = chat_message_hearts.message_id) AND chat_may_write(m.thread_id))))
 policy	public.chat_message_hearts|chat_message_hearts_block_guard_insert	mode=RESTRICTIVE cmd=INSERT roles=authenticated using=NULL check=(NOT chat_pair_is_blocked(event_id, vendor_profile_id))
 policy	public.chat_message_hearts|chat_message_hearts_block_guard_update	mode=RESTRICTIVE cmd=UPDATE roles=authenticated using=NULL check=(NOT chat_pair_is_blocked(event_id, vendor_profile_id))
 policy	public.chat_message_hearts|chat_message_hearts_follow_the_message	mode=RESTRICTIVE cmd=SELECT roles=authenticated using=(EXISTS ( SELECT 1 FROM chat_messages m WHERE (m.message_id = chat_message_hearts.message_id))) check=NULL
@@ -7201,6 +7203,7 @@ policy	public.chat_message_hearts|chat_message_hearts_own_update	mode=PERMISSIVE
 policy	public.chat_message_reminders|chat_message_reminders_own_delete	mode=PERMISSIVE cmd=DELETE roles=authenticated using=(user_id = ( SELECT auth.uid() AS uid)) check=NULL
 policy	public.chat_message_reminders|chat_message_reminders_own_insert	mode=PERMISSIVE cmd=INSERT roles=authenticated using=NULL check=((user_id = ( SELECT auth.uid() AS uid)) AND (delivered_at IS NULL) AND (remind_at > (now() - '00:01:00'::interval)) AND (remind_at <= (now() + '366 days'::interval)) AND (EXISTS ( SELECT 1 FROM chat_messages m WHERE ((m.message_id = chat_message_reminders.message_id) AND (m.thread_id = chat_message_reminders.thread_id) AND (m.unsent_at IS NULL)))))
 policy	public.chat_message_reminders|chat_message_reminders_own_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(user_id = ( SELECT auth.uid() AS uid)) check=NULL
+policy	public.chat_messages|chat_messages_a_reader_writes_nothing	mode=RESTRICTIVE cmd=INSERT roles=authenticated using=NULL check=chat_may_write(thread_id)
 policy	public.chat_messages|chat_messages_a_removed_member_reads_nothing	mode=RESTRICTIVE cmd=SELECT roles=authenticated using=((NOT chat_shop_seat_is_lost(vendor_profile_id)) OR (thread_id IN ( SELECT current_thread_ids() AS current_thread_ids)) OR (( SELECT is_admin() AS is_admin) AND chat_private_in_dispute(event_id, vendor_profile_id))) check=NULL
 policy	public.chat_messages|chat_messages_a_removed_member_writes_nothing	mode=RESTRICTIVE cmd=INSERT roles=authenticated using=NULL check=((NOT chat_shop_seat_is_lost(vendor_profile_id)) OR ((thread_id IN ( SELECT current_thread_ids() AS current_thread_ids)) AND (sender_role IS DISTINCT FROM 'vendor'::chat_sender_role)))
 policy	public.chat_messages|chat_messages_block_guard	mode=RESTRICTIVE cmd=INSERT roles=authenticated using=NULL check=(NOT chat_pair_is_blocked(event_id, vendor_profile_id))
@@ -8557,6 +8560,7 @@ func	public.chat_group_people(p_event_id uuid)	secdef=yes exec=authenticated sea
 func	public.chat_is_in_thread(p_thread_id uuid)	secdef=yes exec=authenticated search_path=public
 func	public.chat_mask_money_json(p_value jsonb)	secdef=no exec=authenticated search_path=public
 func	public.chat_mask_pesos(p_text text)	secdef=no exec=authenticated search_path=public
+func	public.chat_may_write(p_thread_id uuid)	secdef=yes exec=authenticated search_path=public
 func	public.chat_money_hidden(p_event_id uuid, p_vendor_profile_id uuid)	secdef=yes exec=authenticated search_path=public
 func	public.chat_pair_is_blocked(p_event_id uuid, p_vendor_profile_id uuid)	secdef=yes exec=authenticated search_path=public
 func	public.chat_poll_close(p_poll_id uuid)	secdef=yes exec=authenticated search_path=public

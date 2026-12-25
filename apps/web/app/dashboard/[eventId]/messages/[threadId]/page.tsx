@@ -46,7 +46,8 @@ import { BackButton } from '@/app/_components/back-button';
 import { ThreadToolPanel } from '@/app/_components/chat/thread-tool-panel';
 import { CoupleThreadToolsSheet } from '@/app/vendor-dashboard/messages/[threadId]/_components/thread-tools-sheet';
 import { CHAT_ATTACH_INPUT_ID } from '@/lib/chat-attach-input-id';
-import { readThreadReceipts } from '@/lib/chat-thread-receipts.server';
+import { readHostsSideWriters, readThreadReceipts } from '@/lib/chat-thread-receipts.server';
+import { isHostsSideLine } from '@/lib/chat-bubble-owner';
 import { ChatThreadFrame } from '@/app/_components/chat/chat-thread-frame';
 import { COUPLE_THREAD_PANELS, affordancePanelId } from '@/lib/chat-box-tools';
 import { dealEntryFor, threadHasQuote } from '@/lib/deal-entry';
@@ -431,7 +432,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
       listThreadIds.length > 0
         ? supabase
             .from('chat_messages')
-            .select('thread_id, sender_role, body, created_at')
+            .select('thread_id, sender_role, sender_user_id, body, created_at')
             .in('thread_id', listThreadIds)
             .order('created_at', { ascending: false })
             .limit(600)
@@ -455,16 +456,17 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
     if (listLastRes.error) {
       logQueryError('CoupleThreadPage.lastMessages', listLastRes.error, { event_id: eventId }, 'graceful_degrade');
     }
-    const listLast = new Map<string, { sender_role: string; body: string | null }>();
+    const listLast = new Map<string, { sender_role: string; sender_user_id: string | null; body: string | null; by?: string | null }>();
     const listLastAt = new Map<string, string>();
     for (const m of (listLastRes.data ?? []) as Array<{
       thread_id: string;
       sender_role: string;
+      sender_user_id: string | null;
       body: string | null;
       created_at: string;
     }>) {
       if (!listLast.has(m.thread_id)) {
-        listLast.set(m.thread_id, { sender_role: m.sender_role, body: m.body });
+        listLast.set(m.thread_id, { sender_role: m.sender_role, sender_user_id: m.sender_user_id, body: m.body });
         listLastAt.set(m.thread_id, m.created_at);
       }
     }
@@ -512,6 +514,8 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
       listDisplayNames.set(t.vendor_profile_id, nameForThread(listNames, t.thread_id).name);
     }
 
+    const writerOf = await readHostsSideWriters(createAdminClient(), [...listLast.values()], user.id);
+    for (const last of listLast.values()) last.by = writerOf(last);
     const conversationRows = await buildCoupleConversationRows({
       supabase,
       eventId,
@@ -734,7 +738,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
         ? null
         : lastThreadMessage.sender_role === 'vendor'
           ? 'vendor'
-          : lastThreadMessage.sender_role === 'couple'
+          : isHostsSideLine(lastThreadMessage)
             ? 'couple'
             : null,
     lastSaidAtMs: lastThreadMessage

@@ -34,7 +34,7 @@ import { SubmitButton } from '@/app/_components/submit-button';
 import { ThreadListAvatar } from '@/app/_components/chat/thread-list-card';
 import { ThreadArchiveToggle } from '@/app/_components/chat/thread-archive-toggle';
 import { SUPPLIER_SEAT_CHATS } from '@/lib/supplier-seat';
-import { readOwnSupplierSeat } from '@/lib/supplier-seat.server';
+import { readSupplierSeatKind } from '@/lib/supplier-seat.server';
 import { nameForThread, readCoupleThreadSupplierNames } from '@/lib/chat-supplier-names';
 import { displayLogoUrl } from '@/lib/uploads';
 import { readHostsSideWriters } from '@/lib/chat-thread-receipts.server';
@@ -85,7 +85,7 @@ export default async function CoupleMessagesPage({ params, searchParams }: Props
   const threadIds = threads.map((t) => t.thread_id);
   const returnTo = `/dashboard/${eventId}/messages`;
   // 🧩 No chat at all: is this a supplier's seat, which the other suppliers' chats are not open to? (Asked only then.)
-  const supplierSeatRead = threads.length === 0 ? readOwnSupplierSeat(eventId, user.id).catch(() => null) : Promise.resolve(null);
+  const supplierSeatRead = threads.length === 0 ? readSupplierSeatKind(eventId, user.id).catch(() => null) : Promise.resolve(null);
 
   // ── Who the couple can start a conversation with: the suppliers on Your
   // Team (the same `event_vendors` rows the Suppliers page reads). See

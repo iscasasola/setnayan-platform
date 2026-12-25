@@ -1,7 +1,8 @@
 -- hub_and_mood_board_can_be_off
 -- A host can set the Hub and the Mood Board to Off for a helper or a supplier, and Off closes the rows behind them.
 --   · A supplier's seat: a part is open only when it is set (20271403505218). The Mood Board's rows now follow that.
---   · A helper: the Hub or the Mood Board saved as Off is closed. A part nobody set closes nothing.
+--   · A helper: the Hub or the Mood Board is closed when a host pressed Off, which the switch saves in `hosts_off`.
+--     A part with no level closes nothing by itself.
 -- The booked coordinator and the hosts are where they were.
 
 CREATE OR REPLACE FUNCTION public.seat_closed_event_ids(p_area text)
@@ -25,8 +26,7 @@ AS $function$
      AND m.accepted_at IS NOT NULL
      AND m.removed_at IS NULL
      AND m.role_subtype IN ('viewer', 'family_helper')
-     AND jsonb_typeof(m.permissions_json -> 'areas') = 'object'
-     AND (m.permissions_json -> 'areas') ? p_area
+     AND (m.permissions_json -> 'hosts_off') ? p_area
      AND COALESCE(m.permissions_json -> 'areas' ->> p_area, '') = ''
      AND NOT EXISTS (
        SELECT 1 FROM public.event_members c

@@ -61,12 +61,12 @@ async function shop(uid: string, name: string, services: string[], category: str
      VALUES ($1, $2, $3::public.vendor_category, 'contracted', $4)`, [W.event, name, category, id],
   );
 }
-async function seat(uid: string, role: string, areas: Record<string, string | null> | null): Promise<void> {
+async function seat(uid: string, role: string, areas: Record<string, string | null> | null, hosts_off?: string[]): Promise<void> {
   await db.query(
     `INSERT INTO public.event_moderators (event_id, role_subtype, permissions_json, invited_by_user_id, user_id, accepted_at)
      VALUES ($1, $2, $3::jsonb, $4, $5, now())
      ON CONFLICT (event_id, user_id) DO UPDATE SET permissions_json = EXCLUDED.permissions_json, role_subtype = EXCLUDED.role_subtype`,
-    [W.event, role, JSON.stringify(areas ? { ...FLAGS, areas } : FLAGS), W.host, uid],
+    [W.event, role, JSON.stringify(areas ? { ...FLAGS, areas, hosts_off } : FLAGS), W.host, uid],
   );
 }
 
@@ -103,13 +103,16 @@ test('1 · a supplier reads a part only while it is open, and one part never mov
   for (const part of PARTS) assert.equal(await reads(W.supplier, part), false, `${part} was never opened`);
 });
 
-test('2 · a helper: a saved Off closes; a part nobody set closes nothing', async () => {
+test('2 · a helper: a part a host pressed Off closes; a part with no level closes nothing by itself', async () => {
   for (const part of PARTS) {
     const other = PARTS.find((p) => p !== part)!;
-    await seat(W.helper, 'viewer', { guest_list: 'view', [part]: null });
-    assert.equal(await reads(W.helper, part), false, `${part} saved Off`);
-    assert.equal(await reads(W.helper, other), true, `${other} nobody set`);
-    await seat(W.helper, 'viewer', { guest_list: 'view', [part]: 'view' });
+    await seat(W.helper, 'viewer', { guest_list: 'view', [part]: null, [other]: null }, [part]);
+    assert.equal(await reads(W.helper, part), false, `${part} pressed Off`);
+    assert.equal(await reads(W.helper, other), true, `${other} has no level, and no host pressed Off`);
+    await seat(W.helper, 'family_helper', { photos: 'view', [part]: null });
+    assert.equal(await reads(W.helper, part), true, `${part} saved empty by an earlier write`);
+    // Opened again by any other door: what the seat holds now wins over an older press.
+    await seat(W.helper, 'viewer', { guest_list: 'view', [part]: 'view' }, [part]);
     assert.equal(await reads(W.helper, part), true, `${part} back on View`);
   }
   await seat(W.helper, 'viewer', null);
@@ -123,7 +126,7 @@ test('3 · the hosts and the booked coordinator read what they read, and Off ope
     assert.equal(await reads(W.host, part), true, `the host: ${part}`);
   }
   for (const [uid, role] of [[W.supplier, 'wedding_planner_external'], [W.helper, 'viewer']] as const) {
-    await seat(uid, role, { invitations: null, mood_board: null });
+    await seat(uid, role, { invitations: null, mood_board: null }, [...PARTS]);
     const block = await as(uid, `INSERT INTO public.invitation_widgets (event_id, widget_type, display_order) VALUES ($1, 'story', 9) RETURNING widget_id`, [W.event]);
     assert.ok(block.error, `${role} wrote an invitation block`);
     const photo = await as(uid, `UPDATE public.event_inspiration_assets SET image_url = 'x' WHERE event_id = $1 RETURNING event_id`, [W.event]);

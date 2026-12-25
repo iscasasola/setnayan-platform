@@ -100,6 +100,11 @@ test('🔑 the Hub and the Mood Board have an Off on a helper’s and a supplier
     assert.equal(read(helperCells(partial), a)!.choice, 'view', `${a} nobody set`);
     const off = withArea(partial, a, null);
     assert.equal(read(helperCells(off), a)!.choice, 'off', `${a} saved Off`);
+    assert.deepEqual(off.hosts_off, [a], 'the press itself is saved');
+    assert.deepEqual(withArea(off, 'schedule', 'edit').hosts_off, [a], 'another part leaves it');
+    assert.equal(withArea(off, a, 'view').hosts_off, undefined, 'and opening it takes it back');
+    const empty = { ...partial, areas: { ...partial.areas, [a]: null } };
+    assert.equal(read(helperCells(empty), a)!.choice, 'view', `${a} has no level, and no host pressed Off`);
     assert.deepEqual(Object.keys(off.areas!).sort(), ['guest_list', a].sort(), 'setting one part answers no other');
   }
   assert.ok(!askableParts(helperCells(withArea(partial, 'invitations', null))).some((c) => c.area === 'invitations'), 'the ask has no Hub');

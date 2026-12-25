@@ -10,6 +10,9 @@
  *      that has passed
  *   D  "Save the ones you want now" is said only over photos that are there
  *   E  the supplier rows stay inside their card on a phone
+ *   F  (25 Dec 2026) the page opened on the guest's table map, with the photos near its foot: the photos now follow the
+ *      story, or lead when it is not theirs to read yet, and the table closes the page
+ *   G  (25 Dec 2026) Details on the day gave the address twice: "Getting there" stands down for the Venue scene
  *
  * SABOTAGE: drop the `laterPhoneDoor` arm · drop the `!important` on `.sn-gal` · drop `photos.length > 0` · `grid gap-2`.
  */
@@ -63,4 +66,16 @@ test('D · "Save the ones you want now" needs photos to save', () => {
 
 test('E · a supplier row cannot grow past its card', () => {
   assert.match(read('hub-suppliers-made-this-day.tsx'), /<ul className="mt-2\.5 grid grid-cols-1 gap-2">/);
+});
+
+test('F · after the day the page opens on photos and memories, and the table comes last', () => {
+  assert.match(BODY, /\{recapClosed \? photos : null\}\s*\{makerMark\('f:editorial'\)\}/, 'a guest who may not read the story yet meets its closed note first');
+  assert.match(BODY, /\{memento\}[\s\S]{0,120}\{recapClosed \? null : photos\}\s*\{normalBody\(\)\}/);
+  assert.match(BODY, /recapBody \? galleryPart\(\) : null\)\}\s*\{recapBody \? seatPlace\(\) : null\}/, 'the table stands above the photos again');
+  assert.match(BODY, /href=\{`\/papic\/me\/\$\{encodeURIComponent\(guest\.qr_token\)\}`\}[\s\S]{0,200}See your photos/, 'day 2 to 30 names no way to their photos');
+});
+
+test('G · Details gives the address once', () => {
+  assert.match(BODY, /venue: pageStage === 'event' && dayVenues\.length > 0 && !venueSceneOnDetails,/);
+  assert.match(BODY, /detailsSceneList\.some\(\(w\) => w\.widget_type === 'venue_map' && sceneOwnPage\(w\) === 'home'\)/);
 });

@@ -56,6 +56,7 @@ export function SettingsView({
             <DatesRow data="settings-papers" lead={ic(FileText)} title="Papers" line="Your papers and their dates" href={`${routes.vendorDashboard.profile()}#docs`} />
             <DatesRow
               data="settings-getting-paid"
+              wrap
               lead={ic(Wallet)}
               title="Getting paid"
               line={
@@ -99,7 +100,7 @@ export function SettingsView({
         {/* Help opens in place as the shared Sheet (final check B6); /vendor-dashboard/help forwards here with it open. */}
         <HelpSheetRow lead={ic(CircleHelp)} initialOpen={helpOpen} />
         <DatesRow data="settings-account" lead={ic(UserRound)} title="Account" line="Profile · password · delete account" href="/dashboard/profile" />
-        <DatesRow data="settings-switch" lead={ic(Repeat)} title="Your events" line="Switch to Home — the events you plan yourself · another shop from the account menu" href="/dashboard?hub=1" />
+        <DatesRow data="settings-switch" wrap lead={ic(Repeat)} title="Your events" line="Switch to Home — the events you plan yourself · another shop from the account menu" href="/dashboard?hub=1" />
       </div>
       <div className="mt-4 border-t border-[color:var(--m-line)] pt-1">
         <nav aria-label="Policies" className="-mx-1.5 flex flex-wrap gap-x-1 text-[13px] text-[color:var(--m-slate-2)]" data-settings-policies="">

@@ -45,7 +45,8 @@ export function AwardsList({ model, shopName, picker, open }: { model: AwardsMod
   const badgesEarned = model.badges.filter((b) => b.lit).length;
   const sealsEarned = model.seals.filter((b) => b.lit).length;
   return (
-    <div data-awards-page="">
+    // The approved badge pictures carry a wide clear edge; clipped here, it cannot make the page wider than the phone.
+    <div className="-mx-4 overflow-x-clip px-4 sm:mx-0 sm:px-0" data-awards-page="">
       <p className="mb-4 mt-1 flex items-baseline gap-2" data-awards-earned={model.complete ? '' : 'partial'}>
         <b className="text-sn-title font-extrabold tabular-nums leading-none text-ink">{formatCount(model.earned)}</b>
         <span className="text-sn-lg text-[rgb(var(--color-ink-3))]">{model.complete ? `of ${formatCount(model.total)} earned` : 'earned so far · some couldn’t load'}</span>

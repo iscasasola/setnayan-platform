@@ -77,6 +77,7 @@ export default async function ShopBusinessPage() {
             from the Toolkit front; its page keeps its address. 🔒 shop/each-shop-tile-holds-one-kind.test.ts */}
         <DatesRow
           data="business-graphs"
+          wrap
           lead={<RowIcon icon={BarChart3} />}
           title="Graphs"
           line="Every graph — add one to this page or take one off"
@@ -87,6 +88,7 @@ export default async function ShopBusinessPage() {
         <DatesRow data="business-portfolio" lead={<RowIcon icon={Images} />} title="Portfolio" line={portfolioLine(rows.photosOpenedThisWeek)} />
         <DatesRow
           data="business-track-record"
+          wrap
           lead={<RowIcon icon={ShieldCheck} />}
           title="Track record"
           line="Your events, reviews and replies, as couples weigh them"

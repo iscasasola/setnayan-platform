@@ -464,6 +464,7 @@ export function HelpersView({
         {iAmAdmin && me ? (
           <DatesRow
             data="helpers-step-down"
+            wrap
             title="Step down"
             line={adminCount <= 1 ? 'You are the only Shop Manager — make someone else a Shop Manager first' : 'Leave the Shop Manager role · you stay as an Account Manager'}
             end={

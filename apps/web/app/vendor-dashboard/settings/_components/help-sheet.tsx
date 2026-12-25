@@ -20,6 +20,7 @@ export function HelpSheetRow({ lead, initialOpen = false }: { lead: ReactNode; i
     <>
       <DatesRow
         data="settings-help"
+        wrap
         lead={lead}
         title="Help"
         line="How fees work · how booking works · report a problem"
@@ -32,7 +33,7 @@ export function HelpSheetRow({ lead, initialOpen = false }: { lead: ReactNode; i
           </h2>
           <div className="mt-2">
             {SUPPLIER_HELP_ROWS.map((r) => (
-              <DatesRow key={r.key} data={`help-${r.key}`} title={r.title} line={r.line} href={r.href} />
+              <DatesRow key={r.key} data={`help-${r.key}`} wrap title={r.title} line={r.line} href={r.href} />
             ))}
           </div>
         </div>

@@ -4,5 +4,6 @@
 - The team's "who is here" and a guest's message on the day are for the hosts, their coordinator and helpers.
 - The booked coordinator, the hosts' own planner, helpers and a host whose own shop is booked are where they were.
 - Today leaves the guest rows out for a person the guest list is not open to, and Seats says that it opens together with Guests.
+- The event's Chats page says plainly to a supplier's seat where its own chat is, and when the others open.
 
 SPEC IMPACT: None.

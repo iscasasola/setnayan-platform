@@ -30,7 +30,19 @@ test('isClaimedByReact: only an element React has hydrated carries its fiber key
 test('the saved mark is portaled only into a slot React has claimed, never on the layout’s first hydrated render', () => {
   const s = src('app/_components/offline-ready/schedule-saved-slot.tsx');
   assert.doesNotMatch(s, /useMemo\(\(\) => \(hydrated \? readSlot\(\) : null\)/, 'the old draw-at-once read');
-  assert.match(s, /if \(found && isClaimedByReact\(found\.el\)\) return setSlot\(found\);/);
+  assert.match(s, /if \(found && isClaimedByReact\(found\.el\) && found\.el\.closest\('\[data-page-up\]'\)\) return setSlot\(found\);/);
   assert.match(s, /frame = requestAnimationFrame\(look\);/, 'it keeps looking, a frame at a time');
   assert.ok(s.indexOf('if (!slot) return null;') < s.indexOf('createPortal('), 'no portal before the slot is claimed');
+});
+
+/* 25 Dec 2026, guest walk: "claimed" is written while React is still rendering, and a slow phone drops that render and
+   starts it over — with the mark already in the slot. The wait is for the page to be UP. */
+test('…and only once the page around the slot is committed: an effect of its own wrapper says so', () => {
+  const wrap = src('app/_components/last-seen/last-seen-capture.tsx');
+  assert.match(wrap, /useEffect\(\(\) => \{\s*ref\.current\?\.setAttribute\('data-page-up', ''\);/, 'the page never says it is up');
+  assert.doesNotMatch(wrap, /<div[^>]*data-page-up/, 'drawn by the server it would say so before React arrives');
+  const page = src('app/dashboard/[eventId]/schedule/page.tsx');
+  const open = page.indexOf('<LastSeenCapture page="schedule">');
+  const slot = page.indexOf('data-schedule-copy=""');
+  assert.ok(open > 0 && slot > open && page.indexOf('</LastSeenCapture>', slot) > slot, 'the slot stands outside the wrapper: the mark would never be drawn');
 });

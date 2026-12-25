@@ -33,6 +33,8 @@ import { PaymentChannelName } from '@/app/_components/payment/payment-channel-na
 import { everyOpenRailCarriesAmount, qrWords } from '@/lib/qr-amount-truth';
 import { payAmount } from '@/lib/pay-amount';
 import { cancelOrder } from '../actions';
+import { resolveBudgetVisibility } from '@/lib/budget-visibility';
+import { HostsKeepThis, ORDERS_KEPT_WHY } from '../../_components/hosts-keep-this';
 
 export const metadata = { title: 'Order detail' };
 
@@ -54,7 +56,12 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
   if (!user) redirect('/login');
 
   const order = await fetchOrderById(supabase, orderId);
-  if (!order || order.event_id !== eventId) notFound();
+  if (!order || order.event_id !== eventId) {
+    if (!(await resolveBudgetVisibility(supabase, eventId, user.id)).mayRead) {
+      return <HostsKeepThis title="Orders" kicker="Orders and payments" why={ORDERS_KEPT_WHY} />;
+    }
+    notFound();
+  }
   const [payments, receipt, settings] = await Promise.all([
     fetchPaymentsForOrder(supabase, orderId),
     fetchReceiptByOrderId(supabase, orderId),

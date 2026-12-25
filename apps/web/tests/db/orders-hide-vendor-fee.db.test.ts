@@ -130,6 +130,13 @@ before(async () => {
      VALUES ($1, $2, 'couple'), ($1, $3, 'coordinator'), ($1, $4, 'guest')`,
     [F.eventId, F.couple, F.cohost, F.guest],
   );
+  // The coordinator's seat, with Budget opened: an event's orders follow it (migration 20271403560427).
+  await db.query(
+    `INSERT INTO public.event_moderators (event_id, user_id, role_subtype, accepted_at, permissions_json)
+     VALUES ($1, $2, 'wedding_planner_external', now(), '{"areas":{"budget":"view","payments":"view"}}')
+     ON CONFLICT (event_id, user_id) DO UPDATE SET permissions_json = EXCLUDED.permissions_json`,
+    [F.eventId, F.cohost],
+  );
 
   // Couple-side SKU order (payer = couple, an event member).
   F.coupleOrderId = await insertOrder({

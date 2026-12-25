@@ -138,15 +138,15 @@ export function buildGrowthRecs(stats: GrowthRecStats | null, opts: GrowthRecOpt
     });
   }
 
-  // Add recent photos — fires when the profile isn't ~complete. Complete
-  // profiles get roughly 3× more inquiries.
+  // Add recent photos — fires when the profile isn't ~complete. No multiple is
+  // promised: nothing here has measured one.
   if (!hasStats || completeness < 90) {
     recs.push({
       key: 'add_photos',
       title: 'Add recent photos',
       body: hasStats
-        ? `Your profile is ${Math.round(completeness)}% complete. Fresh photos get about 3× more inquiries.`
-        : 'A complete profile with fresh photos gets about 3× more inquiries.',
+        ? `Your profile is ${Math.round(completeness)}% complete. Fresh photos show couples what you do now.`
+        : 'Fill in your profile and add fresh photos, so couples see what you do now.',
       impact: 'high',
       impactLabel: IMPACT_LABEL.high,
       ctaLabel: 'Add photos',

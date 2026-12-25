@@ -13,6 +13,8 @@
  * tab never sees the last person's messages, even for the second before the server answers.
  */
 
+import { ownsBubble } from './chat-bubble-owner';
+
 export const KEEP = 30;
 const PREFIX = 'sn-chat-last:';
 
@@ -47,6 +49,7 @@ export function markChatViewer(uid: string): void {
 type Remembered = {
   message_id: string;
   sender_role: string;
+  sender_user_id?: string | null;
   body: string | null;
   created_at: string;
   proposal_id?: string | null;
@@ -70,7 +73,7 @@ export function lastKnownOf(
     savedAt: now,
     rows: rows.slice(-KEEP).map((m) => ({
       id: m.message_id,
-      mine: m.sender_role === viewerRole,
+      mine: ownsBubble(m, viewerRole === 'vendor' ? 'vendor' : 'couple', uid),
       body: m.body ?? '',
       at: m.created_at,
       card: Boolean(m.proposal_id || m.appointment_id || m.change_order_id || m.amendment_id),

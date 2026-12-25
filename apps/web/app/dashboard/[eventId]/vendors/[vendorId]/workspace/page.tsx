@@ -49,6 +49,7 @@ import { readThreadUnreadCount } from '@/lib/couple-inbox';
 import { CLIENT_REFUND_SELECT, clientRefundOf, refundDayWords, refundedTotalPhp, type ClientRefund, type ClientRefundDbRow } from '@/lib/client-refunds';
 import { isLockHandshakeEnabled } from '@/lib/lock-handshake-flag';
 import { lockRequestStateOf } from '@/lib/lock-request-state';
+import { priceBeforeBooking, supplierHeadState } from '@/lib/supplier-page-head';
 import { paidToVendorPhp } from '@/lib/paid-to-vendor';
 import {
   ACCEPTED_QUOTE_SELECT,
@@ -1368,6 +1369,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   let proposalCandidates: QuoteCandidate[] = [];
   // ➡ Next step: a sent quote nobody answered. null = the read was refused (the row then says nothing).
   let quoteToDecide: boolean | null = false;
+  let acceptedQuotePhp: number | null = null;
   if (ev.marketplace_vendor_id) {
     try {
       const { data: propRows, error: propRowsError } = await supabase
@@ -1386,6 +1388,10 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
       } else {
         const statuses = ((propRows ?? []) as Array<{ status: string | null }>).map((p) => p.status);
         quoteToDecide = !statuses.includes('accepted') && statuses.some((st) => st === 'sent' || st === 'viewed');
+        const accepted = ((propRows ?? []) as Array<{ status: string | null; total_centavos: number | null }>).find(
+          (p) => p.status === 'accepted',
+        );
+        acceptedQuotePhp = accepted?.total_centavos == null ? null : Number(accepted.total_centavos) / 100;
       }
       proposalCandidates = ((propRows ?? []) as Array<{
         proposal_id: string;
@@ -1413,6 +1419,18 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
       quoteToDecide = null;
     }
   }
+
+  // The head's state and price, one rule (lib/supplier-page-head.ts).
+  const headState = supplierHeadState(ev.status, awaitingSupplier);
+  const beforeBooking = priceBeforeBooking({
+    state: headState,
+    acceptedQuotePhp,
+    listPricePhp: serviceNowNum,
+    listedPhp: vendorBudgetSummary?.itemizedTotal ?? 0,
+  });
+  const headPriceFormatted = beforeBooking
+    ? `${beforeBooking.from ? 'From ' : ''}${formatPHP(beforeBooking.php)}`
+    : heroPriceFormatted;
 
   // THE ACCEPTED QUOTE'S TERMS (owner, 2026-09-19: "i do not see the 3350
   // downpayment"). The quote's frozen payment schedule and its priced lines
@@ -1597,11 +1615,13 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
               <Hourglass aria-hidden className="h-3 w-3" strokeWidth={2} />
               Asked
             </span>
-          ) : (
+          ) : headState === 'booked' ? (
             <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-success-100 px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.1em] text-success-800">
               <BookmarkCheck aria-hidden className="h-3 w-3" strokeWidth={2} />
               Booked
             </span>
+          ) : (
+            <span className="inline-flex shrink-0 items-center rounded-full bg-ink/5 px-2.5 py-1 text-xs text-ink/70">Not booked yet</span>
           )}
         </div>
 
@@ -1612,7 +1632,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
               Price
             </dt>
             <dd className="mt-1 text-sm font-semibold text-ink">
-              {moneyHidden ? HOSTS_ONLY : (heroPriceFormatted ?? '—')}
+              {moneyHidden ? HOSTS_ONLY : (headPriceFormatted ?? '—')}
             </dd>
             {!moneyHidden && guestFollowWords ? (
               <dd className="mt-0.5 text-xs text-ink/60" data-guest-follow="">

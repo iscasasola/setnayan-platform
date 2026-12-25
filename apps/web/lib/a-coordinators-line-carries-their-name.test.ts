@@ -68,3 +68,9 @@ test('5 · a name nobody typed is "The coordinator" on the bubble, the list and 
   assert.match(read('lib/chat-thread-receipts.server.ts'), /'coordinator' \? 'The coordinator' : 'A co-host'/);
   assert.match(read('lib/chat-actions.ts'), /coordinators\.includes\(args\.senderUserId\) \? 'The coordinator' : 'A co-host'/);
 });
+
+test('6 · the time line under a message names the same writer as the message', () => {
+  const src = read('app/_components/chat-message-stream.tsx');
+  assert.match(src, /\{authorOf\(m\)\} · \{formatChatTimestamp\(m\.created_at\)\}/);
+  assert.doesNotMatch(src, /(mine|currentUserId\)) \? 'You' : counterpartyLabel/, 'a line that is not yours is not therefore the shop’s');
+});

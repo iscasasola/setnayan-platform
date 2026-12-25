@@ -14,8 +14,8 @@
  *   3 · refused, and nothing written: a guest of ANOTHER event than the one named (review 1, B1), an unknown or
  *       removed guest, a blocked guest, an empty or too-long message, the sixth in an hour; and nobody signed in can
  *       call the writer;
- *   4 · the guest lane is read by the hosts and the coordinator — never by another guest with an account, who still
- *       reads the lanes it read before; and a row that is not the guest lane cannot name a guest.
+ *   4 · the guest lane is read by the hosts and the coordinator — never by another guest with an account, who
+ *       reads no lane; and a row that is not the guest lane cannot name a guest.
  *   5 · who is a coordinator is THE booking fact (`booking_is_a_coordinators`, review 1 item 2): a shop booked on a
  *       coordinator CARD is told though its own list is another trade; a shop booked for another card is not.
  *   6 · HOSTS GET THE LIST (owner, 9 Dec 2026): with no coordinator, a host marks a guest's message Seen, then Done,
@@ -305,7 +305,9 @@ test('4 · the guest lane is read by the hosts and the coordinator, never by ano
 
   const guestReads = await readsAs(W.guestMember, W.withCoord);
   assert.ok(!guestReads.includes('guest'), 'another guest with an account reads a guest’s message');
-  assert.ok(guestReads.includes('couple'), 'the guest lane’s rule took away a lane the member read before');
+  // The lanes are the team's list (20271395699583): an invited member reads none of them, and the hosts still read theirs.
+  assert.deepEqual(guestReads, [], 'an invited member reads the team’s day list');
+  assert.ok((await readsAs(W.host, W.withCoord)).includes('couple'), 'a host lost the couple’s lane');
 
   await assert.rejects(
     db.query(`INSERT INTO public.event_day_requests (event_id, origin, body, author_user_id, author_guest_id) VALUES ($1, 'couple', 'x', $2, $3)`, [W.withCoord, W.host, W.guest]),

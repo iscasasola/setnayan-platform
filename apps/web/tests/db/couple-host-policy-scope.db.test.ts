@@ -21,8 +21,7 @@
  * Migration 20271015300000 corrected all ten. T1 is the durable part: it fails
  * if a NEW policy is named couple/host and wired to the member-wide function, so
  * the class cannot come back. T5 is its counterweight — it proves the narrowing
- * did not spill onto the `*_member_*` policies, which MUST keep admitting
- * guests.
+ * did not spill onto what a guest does read on their own session.
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -255,19 +254,16 @@ test('T4 · a GUEST cannot read or write the coordinator checkout-consent record
   assert.equal(write.affectedRows, 0, 'a guest must not be able to grant money scopes');
 });
 
-// ── T5 · the counterweight — member policies still admit guests ─────────────
+// ── T5 · the counterweight — a guest keeps what is theirs to read ───────────
 
-test('T5 · a guest STILL reads the member-scoped surfaces (no over-narrowing)', async () => {
-  const checklist = await countAs(
-    F.guest,
-    `SELECT item_id FROM public.event_checklist_items WHERE event_id = $1`,
-    [F.eventId],
-  );
-  const event = await countAs(F.guest, `SELECT event_id FROM public.events WHERE event_id = $1`, [
-    F.eventId,
-  ]);
-  assert.equal(checklist, 1, 'event_member_can_read_checklist is a *_member_* policy — unchanged');
-  assert.equal(event, 1, 'event_member_can_read is a *_member_* policy — unchanged');
+test('T5 · a guest STILL reads the event and their own seat; the checklist is the team’s (no over-narrowing)', async () => {
+  const event = await countAs(F.guest, `SELECT event_id FROM public.events WHERE event_id = $1`, [F.eventId]);
+  const seat = await countAs(F.guest, `SELECT event_id FROM public.event_members WHERE event_id = $1`, [F.eventId]);
+  assert.equal(event, 1, 'event_member_can_read is unchanged');
+  assert.equal(seat, 1, 'a guest’s own seat is theirs');
+  const checklist = `SELECT item_id FROM public.event_checklist_items WHERE event_id = $1`;
+  assert.equal(await countAs(F.guest, checklist, [F.eventId]), 0, 'the planning checklist is the team’s (20271395699583)');
+  assert.equal(await countAs(F.couple, checklist, [F.eventId]), 1, 'the couple lost their own checklist');
 });
 
 // ── T6 · neutralisation — the suite measures the policies, not the harness ──

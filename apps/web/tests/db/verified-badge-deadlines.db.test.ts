@@ -226,7 +226,7 @@ test('BEHAVIOURAL: a self-created profile cannot be born holding a deadline', as
   const msg = await asVendorTry(
     born,
     `INSERT INTO public.vendor_profiles (user_id, business_name, next_renewal_due_at)
-     VALUES ($1, 'Born Dated Studio', '2099-01-01')`,
+     VALUES ($1, '', '2099-01-01')`,
     [born],
   );
   assert.ok(msg, 'a profile was created already holding a badge deadline');

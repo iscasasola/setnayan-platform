@@ -709,7 +709,7 @@ export async function buildPersonalDataExport(
     // user_id` is deliberately not a second lane — clearing someone else's item
     // is an action ON their record, not personal data OF the person who cleared
     // it. Mirrors the erasure decision in lib/erasure/coverage.ts.
-    supabase
+    (admin ?? supabase)
       .from('event_day_requests')
       .select('request_id, event_id, origin, kind, status, body, preset_key, created_at')
       .eq('author_user_id', user.id)
@@ -786,7 +786,7 @@ export async function buildPersonalDataExport(
     // of permissions the other partner gave. The vendor half
     // (`event_colour_grants`) is deliberately NOT here — see its
     // DELIBERATE_EXCLUSIONS entry in export-coverage-guardrail.test.ts.
-    supabase
+    (admin ?? supabase)
       .from('event_colour_grants_coordinator')
       .select('event_id, domain, is_active, granted_at, revoked_at, updated_at')
       .eq('user_id', user.id)
@@ -801,7 +801,7 @@ export async function buildPersonalDataExport(
     // `reverted_at` is included because it is part of the same fact — "I made
     // this change and the couple put it back" is the record, and giving them
     // half of it would be a more misleading answer than giving them none.
-    supabase
+    (admin ?? supabase)
       .from('event_colour_changes')
       .select(
         'change_id, event_id, domain, target_kind, target_key, target_index, old_value, new_value, created_at, reverted_at',

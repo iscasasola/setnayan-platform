@@ -9,13 +9,13 @@
 # See README.md next to this file before changing it. Adding lines is a
 # WIDENING and fails CI; removing lines is a NARROWING and does not.
 #
-# facts: 8891
+# facts: 8893
 #   schema    4
 #   rls       0
 #   rlsforce  0
 #   tpriv     701
 #   col       6367
-#   policy    1362
+#   policy    1364
 #   view      9
 #   func      448
 #

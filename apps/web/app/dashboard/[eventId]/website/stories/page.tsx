@@ -1,3 +1,5 @@
+import { PartClosed } from '@/app/dashboard/[eventId]/_components/part-closed';
+import { partIsClosed } from '@/lib/part-closed.server';
 import { getCurrentUser } from '@/lib/auth';
 import Link from 'next/link';
 import { logQueryError } from '@/lib/supabase/error-detect';
@@ -35,6 +37,7 @@ export default async function EventStoriesPage({
   searchParams: Promise<{ saved?: string; error?: string }>;
 }) {
   const { eventId } = await params;
+  if (await partIsClosed(eventId, 'invitations')) return <PartClosed part="invitations" />;
   const search = await searchParams;
 
   const supabase = await createClient();

@@ -1,3 +1,5 @@
+import { PartClosed } from '@/app/dashboard/[eventId]/_components/part-closed';
+import { partIsClosed } from '@/lib/part-closed.server';
 import { publicEventPath } from '@/lib/public-event-url';
 import { eventEntitlementClient } from '@/lib/event-entitlement-client.server';
 import { redirect } from 'next/navigation';
@@ -87,6 +89,7 @@ export default async function OurStoryEditorPage({
   }>;
 }) {
   const { eventId } = await params;
+  if (await partIsClosed(eventId, 'invitations')) return <PartClosed part="invitations" />;
   const search = await searchParams;
   const inMaker = search.maker === '1';
   const inRun = !inMaker && search.run === '1';

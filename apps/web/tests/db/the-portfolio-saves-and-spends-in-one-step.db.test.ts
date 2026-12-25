@@ -162,7 +162,7 @@ test('5 · 🚨 owner-only: another shop is refused and writes nothing; anon can
   await shopOf(other, 'Port F');
   await db.exec(`SET ROLE authenticated`);
   try {
-    const a = await commit(other, shop, refs('z', 3));
+    const a = await commit(other, shop, refs(shop, 'z', 3));
     assert.equal(a.status, 'not_owner', 'another shop’s session saved this portfolio');
   } finally {
     await db.exec(`RESET ROLE`).catch(() => {});

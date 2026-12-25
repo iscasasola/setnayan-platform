@@ -391,7 +391,7 @@ export function MyShotsSheet({
           <div className="absolute inset-0 z-10 flex flex-col rounded-t-2xl bg-page dark:bg-raised">
             <div className="flex items-center justify-between gap-2 p-2">
               {/* 💾 Long-press save is gone (owner 27 Nov 2026, R1): the guest's own shot is saved with a button. */}
-              <LightboxSaveButton url={viewing.url} filename={viewing.media === 'clip' ? 'My Papic clip.mp4' : 'My Papic shot.jpg'} />
+              <LightboxSaveButton url={viewing.url} onPaper filename={viewing.media === 'clip' ? 'My Papic clip.mp4' : 'My Papic shot.jpg'} />
               <button
                 type="button"
                 onClick={() => setViewing(null)}

@@ -407,7 +407,7 @@ function WallBadge({ state }: { state: WallTileState }) {
  * photograph off the wall this says so and offers no button — reversing it is
  * theirs, and pretending otherwise would be a control that refuses.
  */
-function WallControl({
+export function WallControl({
   eventId,
   sourceTable,
   sourceId,

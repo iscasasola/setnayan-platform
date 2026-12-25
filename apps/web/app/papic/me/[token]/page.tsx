@@ -11,7 +11,8 @@ import { papicCameraChapter } from '@/lib/papic-chapter.server';
 import { guestGateWords } from '@/lib/papic-guest-gate-words';
 import { ADD_PHONE_PHOTOS_OVER_WORDS, addPhonePhotosUntilWords, afterTheDayAdds } from '@/lib/after-the-day-adds';
 import { AddPhonePhotosLink } from '@/app/papic/_components/add-phone-photos-link';
-import { getGuestLiveGallery } from '@/lib/guest-live-gallery';
+import { getGuestLiveGallery, getGuestOwnShots, OWN_SHOTS_SHOWN } from '@/lib/guest-live-gallery';
+import { YourShotsGallery } from '@/app/[slug]/_components/your-shots-gallery';
 import { groupIntoChapters, type ChapterContext } from '@/lib/papic-chapters';
 import { papicPoolGalleryActive } from '@/lib/papic-pool-gate';
 import { GuestStoryMaker } from './_components/guest-story-maker';
@@ -347,6 +348,16 @@ export default async function PapicMyCameraPage({ params }: Props) {
                 untilWords={addPhonePhotosUntilWords(adds)}
               />
             ) : null}
+            {/* 📸 "See your photos" lands here once the camera is closed, and it showed only photos they are TAGGED in:
+                a guest who had taken or added photos met none of them (guest walk, 24 Dec 2026). */}
+            <div className="mt-6 text-left">
+              <YourShotsGallery
+                shots={await getGuestOwnShots(guest.event_id, guest.guest_id, OWN_SHOTS_SHOWN)}
+                qrToken={cleanToken!}
+                cameraOn={false}
+                everyoneHref={null}
+              />
+            </div>
             <GuestGallery
               eventId={guest.event_id}
               guestId={guest.guest_id}

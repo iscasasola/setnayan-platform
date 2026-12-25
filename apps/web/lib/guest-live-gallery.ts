@@ -425,7 +425,15 @@ export async function getGuestLiveGallery(
  * number, so the Hub's "See all" and the camera's sheet hold the same shots.
  */
 export const OWN_SHOTS_SHOWN = 30;
-export type GuestOwnShot = { id: string; url: string; capturedAt: string | null };
+export type GuestOwnShot = {
+  id: string;
+  url: string;
+  capturedAt: string | null;
+  /** Which lane it came by — the Save link and the wall switch both ask. */
+  sourceTable: CaptureSourceTable;
+  /** Is it on Memory lane? Hers to take off, because she SHOT it (owner 2026-09-02). A seat's own screen reads 'off'. */
+  wall: WallTileState;
+};
 export type GuestOwnShots = { shots: GuestOwnShot[]; total: number };
 
 export async function getGuestOwnShots(eventId: string, guestId: string, limit = 12): Promise<GuestOwnShots | null> {
@@ -527,11 +535,12 @@ export async function readOwnShots(
     .slice(0, limit);
   const total = (captures.count ?? 0) + (photos.count ?? 0);
   if (rows.length === 0) return { shots: [], total };
-  const gate = await loadGuestBlurGate(
-    admin,
-    eventId,
-    rows.map((r) => ({ sourceTable: r.sourceTable, sourceId: r.id })),
-  );
+  const tiles = rows.map((r) => ({ sourceTable: r.sourceTable, sourceId: r.id }));
+  // Asked together: the wall read swallows its own failure into 'unknown', so it can never lose the shots.
+  const [gate, wallStates] = await Promise.all([
+    loadGuestBlurGate(admin, eventId, tiles),
+    who.guestId ? readGuestWallStates(admin, eventId, who.guestId, tiles) : null,
+  ]);
   if (gate.failed) return null;
   const shots = (
     await Promise.all(
@@ -539,7 +548,15 @@ export async function readOwnShots(
         const key = guestSafeKeyForCapture(gate, { sourceTable: r.sourceTable, sourceId: r.id }, r.stored, 'thumb');
         if (!key) return null;
         const url = await displayUrlForStoredAsset(key, { ttlSeconds: URL_TTL_SECONDS });
-        return url ? { id: r.id, url, capturedAt: r.capturedAt } : null;
+        return url
+          ? {
+              id: r.id,
+              url,
+              capturedAt: r.capturedAt,
+              sourceTable: r.sourceTable,
+              wall: wallStates ? (wallStates.get(wallTileKey(r.sourceTable, r.id)) ?? 'unknown') : ('off' as const),
+            }
+          : null;
       }),
     )
   ).filter((s): s is GuestOwnShot => Boolean(s));

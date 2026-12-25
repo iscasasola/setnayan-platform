@@ -16,7 +16,16 @@ import { saveImageToDevice } from '@/lib/save-to-device';
  * the guest to press and hold the photo — that is gone since 27 Nov 2026, R1: no long-press callout app-wide, so this
  * button IS the save; a failure asks for another try.)
  */
-export function LightboxSaveButton({ url, filename }: { url: string; filename: string }) {
+export function LightboxSaveButton({
+  url,
+  filename,
+  onPaper = false,
+}: {
+  url: string;
+  filename: string;
+  /** A viewer on the page's own paper: the gallery's white-on-dark button is unreadable there. */
+  onPaper?: boolean;
+}) {
   const [state, setState] = useState<'idle' | 'saving' | 'done' | 'failed'>('idle');
   return (
     <span className="inline-flex flex-col items-start gap-1">
@@ -29,7 +38,7 @@ export function LightboxSaveButton({ url, filename }: { url: string; filename: s
           setState(r === 'failed' ? 'failed' : 'done');
           if (r !== 'failed') window.setTimeout(() => setState('idle'), 1500);
         }}
-        className="sn-gal-btn inline-flex min-h-[44px] items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium disabled:opacity-60"
+        className={`${onPaper ? 'bg-raised text-ink' : 'sn-gal-btn'} inline-flex min-h-[44px] items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium disabled:opacity-60`}
       >
         {state === 'saving' ? (
           <Loader2 aria-hidden className="h-4 w-4 animate-spin" strokeWidth={2} />
@@ -41,7 +50,7 @@ export function LightboxSaveButton({ url, filename }: { url: string; filename: s
         {state === 'saving' ? 'Saving…' : state === 'done' ? 'Saved' : 'Save'}
       </button>
       {state === 'failed' ? (
-        <span role="alert" className="sn-gal-soft text-xs">
+        <span role="alert" className={`${onPaper ? 'text-ink/70' : 'sn-gal-soft'} text-xs`}>
           We couldn&rsquo;t save it just now — press Save to try again.
         </span>
       ) : null}

@@ -24,6 +24,33 @@ COMMENT ON FUNCTION public.seat_closed_event_ids(text) IS
 REVOKE ALL ON FUNCTION public.seat_closed_event_ids(text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.seat_closed_event_ids(text) TO authenticated, service_role;
 
+-- Whose seats these are, for the screens: the shop, and `coordination` = it does coordination and is not booked for it yet.
+CREATE OR REPLACE FUNCTION public.supplier_seats(p_event_id uuid)
+RETURNS TABLE(user_id uuid, vendor_profile_id uuid, shop_name text, coordination boolean)
+LANGUAGE sql
+STABLE SECURITY DEFINER
+SET search_path TO 'public'
+AS $function$
+  SELECT DISTINCT ON (m.user_id)
+         m.user_id, vp.vendor_profile_id, vp.business_name, public.services_make_a_coordinator(vp.services)
+    FROM public.event_moderators m
+    JOIN public.vendor_profiles vp
+      ON vp.user_id = m.user_id
+      OR EXISTS (SELECT 1 FROM public.vendor_team_members tm
+                  WHERE tm.vendor_profile_id = vp.vendor_profile_id AND tm.user_id = m.user_id AND tm.deactivated_at IS NULL)
+   WHERE m.event_id = p_event_id
+     AND public.seat_is_a_suppliers(m.event_id, m.user_id)
+     AND (EXISTS (SELECT 1 FROM public.event_vendors ev
+                   WHERE ev.event_id = p_event_id AND ev.marketplace_vendor_id = vp.vendor_profile_id)
+          OR EXISTS (SELECT 1 FROM public.chat_threads t
+                      WHERE t.event_id = p_event_id AND t.kind = 'supplier' AND t.vendor_profile_id = vp.vendor_profile_id))
+   ORDER BY m.user_id, public.services_make_a_coordinator(vp.services) DESC, vp.vendor_profile_id;
+$function$;
+COMMENT ON FUNCTION public.supplier_seats(uuid) IS
+  'The supplier seats of an event (`seat_is_a_suppliers`): the shop, and whether it does coordination and is not booked for it yet.';
+REVOKE ALL ON FUNCTION public.supplier_seats(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.supplier_seats(uuid) TO service_role;
+
 -- To change: a supplier's seat is asked the same question as a limited helper, by every rule and action.
 CREATE OR REPLACE FUNCTION public.is_limited_helper(p_event_id uuid)
 RETURNS boolean

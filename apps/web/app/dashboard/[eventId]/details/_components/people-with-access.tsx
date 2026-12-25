@@ -28,6 +28,7 @@ import {
 } from '@/lib/people-with-access';
 import { setDelegateArea, removeHost } from '@/app/dashboard/[eventId]/hosts/actions';
 import { setGuestAccess } from '@/app/dashboard/[eventId]/guests/[guestId]/access-actions';
+import { SUPPLIER_SEAT_NOTE } from '@/lib/supplier-seat';
 import { SWITCH_BUTTON, SwitchTrack } from '@/app/_components/switch-track';
 import { ClaimAccessCard } from '@/app/dashboard/[eventId]/access-requests/_components/claim-access-card';
 import type { ClaimAccessAsk } from '@/lib/claim-access-asks';
@@ -430,7 +431,7 @@ function PersonItem({
             </p>
           ) : null}
         </div>
-        {readOnly ? null : row.kind === 'coordinator' && !row.isViewer ? (
+        {readOnly ? null : (row.kind === 'coordinator' || row.supplierSeat) && !row.isViewer ? (
           <RemoveCoordinator eventId={eventId} row={row} returnTo={returnTo} />
         ) : row.kind === 'supplier' && row.canInviteAsCoordinator && row.vendorId ? (
           <Link
@@ -449,6 +450,11 @@ function PersonItem({
         <CoordinatorSwitch eventId={eventId} row={row} readOnly={readOnly} />
       ) : row.areas ? (
         <AreaPicks eventId={eventId} row={{ ...row, areas: row.areas }} readOnly={readOnly || row.isViewer} />
+      ) : null}
+      {row.supplierSeat && !row.isViewer ? (
+        <p className="text-[12px] text-ink/70" data-supplier-seat-note="">
+          {SUPPLIER_SEAT_NOTE[row.supplierSeat]}
+        </p>
       ) : null}
       {/* ⚙ The supplier's "Their photos in your Memories" switch left for Suppliers ⚙ (owner 2026-10-27, "SUPPLIERS GETS
           ITS ⚙" — one home each); access stays here. */}

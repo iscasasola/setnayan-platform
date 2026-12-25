@@ -1,0 +1,27 @@
+import 'server-only';
+
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { logQueryError } from '@/lib/supabase/error-detect';
+import type { SupplierSeat } from '@/lib/supplier-seat';
+
+/**
+ * Whose seats on this event are a supplier's (`supplier_seats`, service role). Fails soft to nobody: the words fall back
+ * to what the page said before, and the database still decides what each seat opens. A database without the function yet
+ * is the same answer.
+ */
+export async function readSupplierSeats(admin: SupabaseClient, eventId: string): Promise<Map<string, SupplierSeat>> {
+  const { data, error } = await admin.rpc('supplier_seats', { p_event_id: eventId });
+  if (error && error.code !== 'PGRST202') logQueryError('readSupplierSeats', error, { event_id: eventId }, 'graceful_degrade');
+  const rows = (error ? [] : (data ?? [])) as Array<{
+    user_id: string;
+    vendor_profile_id: string;
+    shop_name: string | null;
+    coordination: boolean;
+  }>;
+  return new Map(
+    rows.map((r) => [
+      r.user_id,
+      { kind: r.coordination ? 'coordination' : 'supplier', vendorProfileId: r.vendor_profile_id, shopName: r.shop_name?.trim() || null },
+    ]),
+  );
+}

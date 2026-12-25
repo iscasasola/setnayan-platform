@@ -29,6 +29,7 @@ import {
   type DelegateArea,
   type ModeratorPermissions,
 } from './delegate-areas';
+import { SUPPLIER_SEAT_ROLE, type SupplierSeat, type SupplierSeatKind } from './supplier-seat';
 import { SUPPORT_SEAT_LABEL } from './admin-help/view-as';
 import { delegateAccessHasExpired, delegateAccessLastDay } from './delegate-access-window';
 import { ACCESS_LEVEL_LABEL, CREATOR_WORD, guestAccessState, seatIsFullCohost, type GuestAccessState } from './guest-access';
@@ -56,7 +57,7 @@ export type HostInput = { userId: string; name: string; isCreator: boolean };
 /** The guest row a seat points at (its name and role decide the Access line). */
 export type SeatGuestInput = { guestId: string; name: string; firstName: string; role: string };
 
-export type SupplierInput = { vendorId: string; name: string; categoryLabel: string; isPlanner: boolean };
+export type SupplierInput = { vendorId: string; name: string; categoryLabel: string; isPlanner: boolean; shopId?: string | null };
 
 export type PersonKind = 'co_host' | 'coordinator' | 'helper' | 'supplier';
 
@@ -94,6 +95,8 @@ export type PersonRow = {
   /** A booked planner nobody has invited to plan yet. */
   canInviteAsCoordinator: boolean;
   vendorId: string | null;
+  /** 🧩 A supplier's seat, open to some parts only (`supplier_seats`) — the row's role and its note say so. */
+  supplierSeat?: SupplierSeatKind | null;
   /**
    * 🪪 What this helper asked the hosts for in the last week ("Ask the hosts", owner 2026-10-31) — the parts and when
    * the latest ask went, read from the viewer's own `access_more_asked` notices (`asksBySeat`). Absent = none.
@@ -125,6 +128,18 @@ export function areaCells(permissions: ModeratorPermissions | null): AreaCell[] 
   });
 }
 
+/**
+ * A supplier's seat: the parts it can hold at all. `moderator_area_level` opens it neither Payments nor Memories, and
+ * the Hub — which every helper can look at — is closed to it until the hosts open it, so it is drawn only then.
+ */
+export function supplierCells(permissions: ModeratorPermissions | null, kind: SupplierSeatKind): AreaCell[] {
+  return areaCells(permissions).filter((c) =>
+    c.area === 'invitations'
+      ? resolveAreaLevel(permissions, 'invitations') !== null
+      : kind === 'coordination' || (c.area !== 'payments' && c.area !== 'photos'),
+  );
+}
+
 function seatName(seat: SeatInput, guest: SeatGuestInput | undefined, userNames: ReadonlyMap<string, string>): string {
   // 👁 A Setnayan support "View as host" seat (lib/admin-help/view-as.ts) reads as support, never as the admin's own
   // name dressed as one of the hosts' helpers — the hosts were emailed that support is looking, and this is that line.
@@ -151,6 +166,8 @@ export function buildPeopleWithAccess(input: {
   window: EventWindowInput;
   viewerUserId: string;
   now: Date;
+  /** Whose seats are a supplier's (`readSupplierSeats`). Absent = nobody's. */
+  supplierSeats?: ReadonlyMap<string, SupplierSeat>;
 }): PersonRow[] {
   const { hosts, seats, seatGuests, userNames, suppliers, window: w, viewerUserId, now } = input;
   const used = new Set<string>();
@@ -194,6 +211,8 @@ export function buildPeopleWithAccess(input: {
 
   const coordinators: PersonRow[] = [];
   const helpers: PersonRow[] = [];
+  /** The suppliers opened a part, by shop — each becomes that shop's row below. */
+  const opened = new Map<string, PersonRow>();
   for (const seat of seats) {
     if (used.has(seat.moderatorId)) continue;
     const guest = seat.guestId ? seatGuests.get(seat.guestId) : undefined;
@@ -233,16 +252,39 @@ export function buildPeopleWithAccess(input: {
           (seat.invitationExpiresAt != null && new Date(seat.invitationExpiresAt).getTime() <= now.getTime());
         if (expired) continue;
       }
+      // 🧩 A supplier who was opened a part is that supplier's row with its parts, never a coordinator with the switch.
+      const held = (seat.userId && input.supplierSeats?.get(seat.userId)) || null;
+      if (held?.kind === 'supplier') {
+        opened.set(held.vendorProfileId, {
+          key: `seat:${seat.moderatorId}`,
+          kind: 'supplier',
+          supplierSeat: 'supplier',
+          name: held.shopName ?? name,
+          roleWord: SUPPLIER_SEAT_ROLE.supplier,
+          moderatorId: seat.moderatorId,
+          guestId: null,
+          access: null,
+          live,
+          areas: supplierCells(seat.permissions, 'supplier'),
+          lastDay,
+          ended,
+          isViewer: seat.userId === viewerUserId,
+          canInviteAsCoordinator: false,
+          vendorId: null,
+        });
+        continue;
+      }
       coordinators.push({
         key: `seat:${seat.moderatorId}`,
         kind: 'coordinator',
-        name,
-        roleWord: 'Coordinator',
+        supplierSeat: held?.kind ?? null,
+        name: held?.shopName ?? name,
+        roleWord: held ? SUPPLIER_SEAT_ROLE[held.kind] : 'Coordinator',
         moderatorId: seat.moderatorId,
         guestId: null,
         access: null,
         live,
-        areas: areaCells(seat.permissions),
+        areas: held ? supplierCells(seat.permissions, held.kind) : areaCells(seat.permissions),
         lastDay,
         ended,
         isViewer: seat.userId === viewerUserId,
@@ -278,6 +320,12 @@ export function buildPeopleWithAccess(input: {
 
   const anyPlannerSeat = coordinators.length > 0;
   for (const s of suppliers) {
+    const seat = s.shopId ? opened.get(s.shopId) : undefined;
+    if (seat && s.shopId) {
+      opened.delete(s.shopId);
+      rows.push({ ...seat, name: s.name, roleWord: s.categoryLabel, vendorId: s.vendorId });
+      continue;
+    }
     rows.push({
       key: `supplier:${s.vendorId}`,
       kind: 'supplier',
@@ -295,6 +343,7 @@ export function buildPeopleWithAccess(input: {
       vendorId: s.vendorId,
     });
   }
+  rows.push(...opened.values());
   return rows;
 }
 
@@ -466,17 +515,20 @@ export function ownAccessOf(input: {
   /** The seat's grant, already inside its window (`fetchEventViewer` → `delegatePermissions`). */
   permissions: ModeratorPermissions | null;
   window: EventWindowInput;
+  /** This seat is a supplier's (`readSupplierSeats`), or null. */
+  supplierSeat?: SupplierSeatKind | null;
 }): OwnAccess {
-  const { roleSubtype, permissions, window: w } = input;
-  const roleWord =
-    roleSubtype === PLANNER_ROLE
+  const { roleSubtype, permissions, window: w, supplierSeat = null } = input;
+  const roleWord = supplierSeat
+    ? SUPPLIER_SEAT_ROLE[supplierSeat]
+    : roleSubtype === PLANNER_ROLE
       ? 'Coordinator'
       : roleSubtype && seatIsFullCohost(roleSubtype)
         ? 'Co-host'
         : ACCESS_LEVEL_LABEL.limited_helper;
   return {
     roleWord,
-    areas: areaCells(permissions),
+    areas: supplierSeat ? supplierCells(permissions, supplierSeat) : areaCells(permissions),
     lastDay: delegateAccessLastDay({ isCouple: false, eventDate: w.eventDate, eventEndDate: w.eventEndDate, precision: w.precision }),
   };
 }

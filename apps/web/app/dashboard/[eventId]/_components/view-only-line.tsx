@@ -1,6 +1,8 @@
+import type { ReactNode } from 'react';
 import { Eye } from 'lucide-react';
 import { DELEGATE_AREA_LABEL, type DelegateArea } from '@/lib/delegate-areas';
 import { LIMITED_HELPER_REFUSAL } from '@/lib/limited-helper-gate';
+import { openedPartsWords, type SupplierSeatKind } from '@/lib/supplier-seat';
 
 /**
  * view-only-line.tsx — the one line a LIMITED HELPER reads on every page of the
@@ -23,11 +25,20 @@ export function viewOnlyWords(editable: readonly DelegateArea[]): string {
   return `You can view this event and change only: ${editable.map((a) => DELEGATE_AREA_LABEL[a]).join(', ')}.`;
 }
 
+/** 🧩 The same one line for a supplier's seat: which parts are open to it, and when the rest is. */
+export function OpenedPartsLine({ parts, kind }: { parts: readonly DelegateArea[]; kind: SupplierSeatKind }) {
+  return <Line>{openedPartsWords(parts, kind)}</Line>;
+}
+
 export function ViewOnlyLine({ editable }: { editable: readonly DelegateArea[] }) {
+  return <Line>{viewOnlyWords(editable)}</Line>;
+}
+
+function Line({ children }: { children: ReactNode }) {
   return (
     <p role="status" data-view-only-line="" className="mb-4 flex items-center gap-2 text-sm text-ink/70">
       <Eye aria-hidden strokeWidth={1.75} className="h-4 w-4 shrink-0" />
-      {viewOnlyWords(editable)}
+      <span>{children}</span>
     </p>
   );
 }

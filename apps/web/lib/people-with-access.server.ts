@@ -15,6 +15,7 @@ import {
   type SeatInput,
   type SupplierInput,
 } from '@/lib/people-with-access';
+import { readSupplierSeats } from '@/lib/supplier-seat.server';
 import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
 
 /** The statuses that make a booking real (the Hosts page's, `promote-coordinator-card`'s). */
@@ -41,7 +42,8 @@ export type PeopleWithAccess =
 export async function loadPeopleWithAccess(eventId: string, viewerUserId: string): Promise<PeopleWithAccess> {
   const admin = createAdminClient();
   const asksSince = new Date(Date.now() - ASKS_SHOWN_FOR_DAYS * 86_400_000).toISOString();
-  const [membersRes, seatsRes, guestsRes, vendorsRes, eventRes, asksRes] = await Promise.all([
+  const [supplierSeats, membersRes, seatsRes, guestsRes, vendorsRes, eventRes, asksRes] = await Promise.all([
+    readSupplierSeats(admin, eventId),
     admin.from('event_members').select('user_id, joined_via').eq('event_id', eventId).eq('member_type', 'couple'),
     admin
       .from('event_moderators')
@@ -60,7 +62,7 @@ export async function loadPeopleWithAccess(eventId: string, viewerUserId: string
       .order('first_name', { ascending: true }),
     admin
       .from('event_vendors')
-      .select('vendor_id, vendor_name, category, status')
+      .select('vendor_id, vendor_name, category, status, marketplace_vendor_id')
       .eq('event_id', eventId)
       .is('archived_at', null)
       .in('status', BOOKED as unknown as string[]),
@@ -147,7 +149,7 @@ export async function loadPeopleWithAccess(eventId: string, viewerUserId: string
     permissions: s.permissions_json,
   }));
   const suppliers: SupplierInput[] = (
-    (vendorsRes.data ?? []) as { vendor_id: string; vendor_name: string | null; category: string | null; status: string }[]
+    (vendorsRes.data ?? []) as { vendor_id: string; vendor_name: string | null; category: string | null; status: string; marketplace_vendor_id: string | null }[]
   )
     .filter((v) => (v.vendor_name ?? '').trim())
     .map((v) => ({
@@ -155,6 +157,7 @@ export async function loadPeopleWithAccess(eventId: string, viewerUserId: string
       name: (v.vendor_name ?? '').trim(),
       categoryLabel: planGroupLabelForCategory(v.category),
       isPlanner: v.category === 'planner_coordinator',
+      shopId: v.marketplace_vendor_id,
     }));
   const ev = (eventRes.data ?? null) as {
     event_date: string | null;
@@ -175,6 +178,7 @@ export async function loadPeopleWithAccess(eventId: string, viewerUserId: string
     },
     viewerUserId,
     now: new Date(),
+    supplierSeats,
   });
 
   // Anyone on the guest list without a seat can be added (owner 2026-09-28:

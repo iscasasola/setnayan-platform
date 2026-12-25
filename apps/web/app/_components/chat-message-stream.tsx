@@ -403,6 +403,8 @@ type Props = {
    * path is unchanged.
    */
   moneyHidden?: boolean;
+  /** The hosts' side only: may this reader accept, decline or counter the quote (`lib/quote-answer-right.ts`)? */
+  mayAnswerQuotes?: boolean;
   /**
    * Where "Counter-offer" goes on a quote card. A URL rather than a callback —
    * the thread pages are server components and cannot pass functions across the
@@ -553,6 +555,7 @@ export function ChatMessageStream({
   blocker = null,
   plus = null,
   moneyHidden = false,
+  mayAnswerQuotes = true,
   oneChat = false,
   inquiryCalendar = null,
   inquiryPending = false,
@@ -2415,6 +2418,7 @@ export function ChatMessageStream({
                   handshake: lockHandshake?.state ?? null,
                   version: quoteVersion?.version ?? null,
                   cancelled,
+                  mayAnswer: mayAnswerQuotes,
                 })
               : null;
             // The live card's "What changed since version N-1" — from `quoteChanges`, the one diff.

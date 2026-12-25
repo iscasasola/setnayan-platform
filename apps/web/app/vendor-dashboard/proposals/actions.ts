@@ -1,5 +1,6 @@
 'use server';
 
+import { mayAnswerQuotes, QUOTE_IS_THE_HOSTS_NOTICE } from '@/lib/quote-answer-right';
 import { manilaTodayIsoFor, validUntilRefusal } from '@/lib/quote-valid-until';
 
 import { revalidatePath } from 'next/cache';
@@ -309,10 +310,19 @@ export async function respondToProposal(formData: FormData) {
   // refreshed below so the sheet stops offering "Accept quote" (live walk M14, 9 Dec 2026).
   const { data: proposal } = await supabase
     .from('vendor_proposals')
-    .select('line_items, event_id')
+    .select('line_items, event_id, vendor_profile_id')
     .eq('proposal_id', proposalId)
     .maybeSingle();
   const proposalEventId = typeof proposal?.event_id === 'string' ? proposal.event_id : null;
+  const returnTo = safeThreadReturn(formData.get('return_to'));
+  // The hosts answer; so does somebody they let change Suppliers and see the amounts. The database refuses the rest too.
+  if (
+    proposalEventId &&
+    typeof proposal?.vendor_profile_id === 'string' &&
+    !(await mayAnswerQuotes(supabase, proposalEventId, proposal.vendor_profile_id))
+  ) {
+    redirect(`${returnTo ?? `/proposals/${publicId}`}?notice=${QUOTE_IS_THE_HOSTS_NOTICE}`);
+  }
   if (response === 'accepted') {
     const items = (proposal?.line_items ?? []) as ProposalLineItem[];
     const firstDetail = items[0]?.detail;
@@ -349,11 +359,14 @@ export async function respondToProposal(formData: FormData) {
   if (proposalEventId) revalidatePath(`/dashboard/${proposalEventId}`, 'layout');
   // ⏳ The database refuses accepting a quotation past its Valid until (`QUOTE_EXPIRED`, migration 20271332497337):
   // say THAT, not "try again" — trying again can never work; the supplier sends a new one.
-  const failNotice = error ? (/QUOTE_EXPIRED/.test(error.message ?? '') ? 'quote_expired' : 'respond_failed') : null;
+  const failNotice = error
+    ? /quote_is_the_hosts_to_answer/.test(error.message ?? '')
+      ? QUOTE_IS_THE_HOSTS_NOTICE
+      : /QUOTE_EXPIRED/.test(error.message ?? '') ? 'quote_expired' : 'respond_failed'
+    : null;
   // 4 Nov 2026 · "Accept the update" on the chat's quote card answers IN the conversation
   // (a save never resets the screen). Only this app's own thread paths are honoured —
   // never an outside URL.
-  const returnTo = safeThreadReturn(formData.get('return_to'));
   if (returnTo) {
     revalidatePath(returnTo);
     redirect(`${returnTo}${failNotice ? `?notice=${failNotice}` : ''}`);

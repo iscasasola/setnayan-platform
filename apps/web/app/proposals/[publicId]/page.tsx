@@ -8,6 +8,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchQuoteShopGifts } from '@/lib/shop-gifts.server';
 import { QuoteShopGiftNote } from '@/app/_components/quote-shop-gift-note';
 import { markProposalViewed } from '@/lib/proposal-send';
+import { mayAnswerQuotes, QUOTE_IS_THE_HOSTS, QUOTE_IS_THE_HOSTS_NOTICE } from '@/lib/quote-answer-right';
 import { PLUS_GATE_UNKNOWN, PLUS_NEEDS_VERIFIED } from '@/lib/shop-plus-gate';
 import { PLUS_TRAY_UNVERIFIED_CTA, PLUS_TRAY_VERIFY_HREF } from '@/lib/chat-plus';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
@@ -160,6 +161,10 @@ export default async function ProposalDetailPage({ params, searchParams }: Props
   if (!isVendorSide && proposal.status === 'sent') {
     after(() => markProposalViewed(proposal.public_id, user.id));
   }
+
+  // Accept / Decline are drawn only for the hosts, or somebody they let change Suppliers and see the amounts.
+  const pending = !isVendorSide && (proposal.status === 'sent' || proposal.status === 'viewed');
+  const mayAnswer = pending && proposal.event_id ? await mayAnswerQuotes(supabase, proposal.event_id, proposal.vendor_profile_id) : true;
 
   // Letterhead — vendor business identity (falls back to the frozen snapshot).
   // ⚠ `location_city`, NOT `city` — public.vendor_profiles has no `city`.
@@ -444,6 +449,11 @@ export default async function ProposalDetailPage({ params, searchParams }: Props
       {search.notice === 'send_failed' || search.notice === 'respond_failed' ? (
         <p role="alert" className="rounded-lg bg-warn-50 px-3 py-2 text-sm text-warn-900 print:hidden">
           That didn&rsquo;t go through — refresh and try again.
+        </p>
+      ) : null}
+      {search.notice === QUOTE_IS_THE_HOSTS_NOTICE && mayAnswer ? (
+        <p role="alert" className="rounded-lg bg-warn-50 px-3 py-2 text-sm text-warn-900 print:hidden">
+          {QUOTE_IS_THE_HOSTS}
         </p>
       ) : null}
       {/* ⏳ Accept refused: its Valid until passed (QUOTE_EXPIRED). */}
@@ -738,7 +748,13 @@ export default async function ProposalDetailPage({ params, searchParams }: Props
         </div>
       ) : null}
 
-      {!isVendorSide && (proposal.status === 'sent' || proposal.status === 'viewed') ? (
+      {pending && !mayAnswer ? (
+        <p className="rounded-lg bg-ink/[0.05] px-3 py-2 text-sm text-ink/70 print:hidden" data-quote-hosts-answer="">
+          {QUOTE_IS_THE_HOSTS}
+        </p>
+      ) : null}
+
+      {pending && mayAnswer ? (
         <div className="flex flex-wrap items-center gap-2 print:hidden">
           <StayForm door="svProposals.respondToProposal" action={respondToProposal}>
             <input type="hidden" name="proposal_id" value={proposal.proposal_id} />

@@ -609,7 +609,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
     });
   })().catch((e: unknown): ChatPinRead => {
     console.error('[couple thread] pin facts read failed', e);
-    return { facts: [], masked: false, streamMasked: false, expiredQuoteId: null };
+    return { facts: [], masked: false, streamMasked: false, mayAnswerQuotes: true, expiredQuoteId: null };
   });
 
   // ═══ THE ONE WAIT ═══════════════════════════════════════════════════════════
@@ -697,6 +697,8 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
   // 🔒 A reader whose amounts the database hides: the session read above was WITHHELD every line that names an amount
   // (migration 20271333705710), so the first paint re-reads through the masking reader — every line, its figures
   // "₱ — hosts only". If that read fails, the lines we do hold are masked here anyway, never shown raw.
+  // ＋ The price rows wait for a reader who sees the amounts and may settle them.
+  const priceShut = chatPins.streamMasked || !chatPins.mayAnswerQuotes;
   const streamMessages = chatPins.streamMasked
     ? await fetchMessagesMasked(supabase, threadId).catch((e: unknown) => {
         console.error('[supabase-error] chat thread · chat_thread_messages_read', e);
@@ -927,7 +929,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
                 <ChatSendForm
                   threadId={threadId}
                   sendAction={sendChatMessage}
-                  lead={<CoupleThreadToolsSheet dealReveal={dealOpen ? dealEntry.composer.reveal : null} eventId={eventId} threadId={threadId} booked={THREAD_STAGE_HAS_AGREEMENT[threadStage]} moneyHidden={chatPins.streamMasked} />}
+                  lead={<CoupleThreadToolsSheet dealReveal={dealOpen ? dealEntry.composer.reveal : null} eventId={eventId} threadId={threadId} booked={THREAD_STAGE_HAS_AGREEMENT[threadStage]} moneyHidden={priceShut} />}
                   attachInputId={CHAT_ATTACH_INPUT_ID}
                   userId={user.id}
                   // 🤫 Drag the box right to whisper to the co-hosts and the coordinator — a host in this chat or the coordinator (19–20 Nov).
@@ -1024,6 +1026,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
             threadId={threadId}
             initialMessages={streamMessages}
             moneyHidden={chatPins.streamMasked}
+            mayAnswerQuotes={chatPins.mayAnswerQuotes}
             currentUserId={user.id}
             viewerRole="couple"
             {...(hosts !== undefined ? { hosts } : {})}

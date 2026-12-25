@@ -1012,7 +1012,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
     });
   })().catch((e: unknown): ChatPinRead => {
     console.error('[vendor thread] pin facts read failed', e);
-    return { facts: [], masked: false, streamMasked: false, expiredQuoteId: null };
+    return { facts: [], masked: false, streamMasked: false, mayAnswerQuotes: true, expiredQuoteId: null };
   });
   // 2026-09-19 · can this couple see anywhere to pay you? Shown on the live
   // ACCEPTED quote card as the same one-tap door the Overview's booking card

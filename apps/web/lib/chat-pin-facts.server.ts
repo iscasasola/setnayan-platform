@@ -13,6 +13,7 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import type { BookedMoney } from './booked-money-step.server';
+import { mayAnswerQuotes } from './quote-answer-right';
 import { fetchDueFeeBills, FEE_BILLS_UNREADABLE } from './booking-fee-disclosure.server';
 import { resolveBudgetVisibility } from './budget-visibility';
 import { buildPinFacts, type PinFactInputs } from './chat-pin-facts';
@@ -36,6 +37,8 @@ export type ChatPinRead = {
    * `chat_amendment_items_read`), so the amounts never reach the browser from those reads.
    */
   streamMasked: boolean;
+  /** May this reader accept, decline or counter the quote on the hosts' side (`lib/quote-answer-right.ts`)? */
+  mayAnswerQuotes: boolean;
   /** The newest quote expired (after this read's own expiry pass): its id, for "Send a new quotation". */
   expiredQuoteId: string | null;
 };
@@ -234,6 +237,8 @@ export async function readChatPinFacts(
           })
       : Promise.resolve(false);
 
+  const answerRead = args.side === 'couple' ? mayAnswerQuotes(supabase, args.eventId, args.vendorProfileId) : Promise.resolve(true);
+
   // 🗓 Rule 3 (SCHEDULES HAND-IN-HAND part (b), 12 Nov): the newest schedule-change line in this chat and the supplier's
   // own Seen (`event_supplier_schedule_marks`, their RLS). Supplier side only — the hosts' copy never pins.
   const scheduleRead =
@@ -274,7 +279,7 @@ export async function readChatPinFacts(
         })()
       : Promise.resolve(null);
 
-  const [quote, callTime, accessAsks, feeBills, coordinatorAgree, decisions, visibility, changes, hidden, scheduleChange] = await Promise.all([
+  const [quote, callTime, accessAsks, feeBills, coordinatorAgree, decisions, visibility, changes, hidden, scheduleChange, mayAnswer] = await Promise.all([
     quoteRead,
     callTimeRead,
     accessRead,
@@ -285,6 +290,7 @@ export async function readChatPinFacts(
     changesRead,
     hiddenRead,
     scheduleRead,
+    answerRead,
   ]);
   const masked = !visibility.mayRead || hidden === true;
 
@@ -309,6 +315,7 @@ export async function readChatPinFacts(
     facts: buildPinFacts(inputs),
     masked,
     streamMasked: hidden === true,
+    mayAnswerQuotes: mayAnswer,
     expiredQuoteId: quote?.status === 'expired' ? quote.proposalId : null,
   };
 }

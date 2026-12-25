@@ -76,6 +76,20 @@ export const AFTER_THE_DAY_ADD_COLUMNS = 'event_date, event_end_date, archived' 
 /** The door's own words — one wording for every place it is drawn. */
 export const ADD_PHONE_PHOTOS_LABEL = 'Add photos from your phone';
 
+/**
+ * 👆 THE PRESS IS CARRIED TO THE DOOR (guest walk, 25 Dec 2026). The button stands on the guest's pages and the door on
+ * the closed camera screen, under the same words, so a guest had to press "Add photos from your phone" twice. The first
+ * press travels with the link (`add=phone`, one fixed value) and the screen opens the door by itself.
+ */
+export const ADD_PHONE_PHOTOS_PARAM = 'add';
+export const ADD_PHONE_PHOTOS_VALUE = 'phone';
+export function withAddPhonePhotos(href: string): string {
+  return `${href}${href.includes('?') ? '&' : '?'}${ADD_PHONE_PHOTOS_PARAM}=${ADD_PHONE_PHOTOS_VALUE}`;
+}
+export function asksToAddPhonePhotos(value: unknown): boolean {
+  return value === ADD_PHONE_PHOTOS_VALUE;
+}
+
 /** Under the door: until when. "You can add photos you took on the day until Sunday, 17 January." */
 export function addPhonePhotosUntilWords(gate: AfterTheDayAdds, nowMs?: number): string {
   const until = formatPapicDayInWords(gate.closesDay, nowMs);

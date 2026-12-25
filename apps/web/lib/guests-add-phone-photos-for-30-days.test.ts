@@ -179,21 +179,22 @@ test('G3 · the closed guest-camera screen at a phone’s width (390 × 844): th
   assert.doesNotMatch(html, /data-add-from-phone|data-add-phone-photos-terms/);
   assert.doesNotMatch(door(false), /data-add-phone-photos-terms/, 'the terms are asked before the press');
   const src = read('app/papic/guest/_components/add-phone-photos-door.tsx');
-  assert.match(src, /onClick=\{\(\) => \(accepted \? openSheet\(\) : setAsking\(true\)\)\}/, 'a guest who never agreed is handed the picker');
+  assert.match(src, /if \(accepted\) openSheet\(\);\s*else setAsking\(true\);/, 'a guest who never agreed is handed the picker');
+  assert.match(src, /onClick=\{press\}/);
   assert.match(src, /fetch\('\/api\/papic\/accept-terms', \{ method: 'POST' \}\)/);
   assert.match(src, /u\.register\(\{ lane: 'guest', eventId, ownerTag: uploadOwner, camera: false \}\)/, 'nothing on the closed screen sends what the sheet queued');
 });
 
 test('G3 · the hub’s "Your shots" and the QR page draw the link only when handed one', () => {
   const link = renderToStaticMarkup(React.createElement(AddPhonePhotosLink, { href: '/papic/me/t/session?next=guest', untilWords: 'until then.' }));
-  assert.match(link, /<a href="\/papic\/me\/t\/session\?next=guest" class="[^"]*\bmin-h-11\b[^"]*\bw-full\b/);
+  assert.match(link, /<a href="\/papic\/me\/t\/session\?next=guest&amp;add=phone" class="[^"]*\bmin-h-11\b[^"]*\bw-full\b/);
   assert.ok(link.includes(ADD_PHONE_PHOTOS_LABEL));
   const shots = { shots: [], total: 0 } as unknown as React.ComponentProps<typeof YourShotsGallery>['shots'];
   const base = { shots, qrToken: 't', cameraOn: true, everyoneHref: null };
   assert.doesNotMatch(renderToStaticMarkup(React.createElement(YourShotsGallery, base)), /data-add-phone-photos-link/, 'the door is drawn with no gate behind it');
   assert.match(
     renderToStaticMarkup(React.createElement(YourShotsGallery, { ...base, addFromPhone: { href: '/go', untilWords: 'until then.' } })),
-    /data-add-phone-photos-link=""[\s\S]*href="\/go"/,
+    /data-add-phone-photos-link=""[\s\S]*href="\/go\?add=phone"/,
   );
 });
 

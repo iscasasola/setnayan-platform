@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { setGuestSession } from '@/lib/guest-session';
 import { didNotLoadAnswer } from '@/lib/guest-did-not-load';
+import { ADD_PHONE_PHOTOS_PARAM, ADD_PHONE_PHOTOS_VALUE, asksToAddPhonePhotos } from '@/lib/after-the-day-adds';
 import { CAMERA_BACK_PARAM, cameraBackTab } from '@/app/[slug]/_lib/hub-tabs';
 
 // Mint a guest session from the personal QR token, then land on the decorator.
@@ -48,6 +49,10 @@ export async function GET(req: Request, ctx: { params: Promise<{ token: string }
       decorate.searchParams.set('from', from);
       const back = cameraBackTab(url.searchParams.get(CAMERA_BACK_PARAM));
       if (back) decorate.searchParams.set(CAMERA_BACK_PARAM, back);
+    }
+    // 👆 "Add photos from your phone" was pressed on the page before: one fixed value, or nothing.
+    if (asksToAddPhonePhotos(url.searchParams.get(ADD_PHONE_PHOTOS_PARAM))) {
+      decorate.searchParams.set(ADD_PHONE_PHOTOS_PARAM, ADD_PHONE_PHOTOS_VALUE);
     }
   }
   if (!cleanToken) return NextResponse.redirect(decorate);

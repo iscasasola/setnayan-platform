@@ -5,5 +5,6 @@
 - The same for the logo: leaving during its upload no longer drops it.
 - Picking a cover photo brings its progress, and any words about it, into view.
 - ✕ on the logo step closes it when the page was opened directly or reloaded; it stayed on "Closing…".
+- An uploaded photo counts as on its way until it has joined the list, so Save and Continue wait for it.
 
 SPEC IMPACT: None.

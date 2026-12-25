@@ -267,19 +267,19 @@ test('META: the impersonated session is really `authenticated`, not the owner', 
   await reset();
 });
 
-test('META: the leak this fixes is real — the guest IS admitted by the row policy', async () => {
-  // current_event_ids() has no member_type filter, so the guest is a "member".
-  // If this ever stops being true the column grant is belt-only, and the
-  // denials below would pass for the wrong reason (a row filter, not the grant).
-  await asUser(guestUid);
+test('META: the denials below are the column grant — a team member is admitted by the row policy', async () => {
+  // Since 20271395712807 the row policy admits the event's team and not an invited guest, so the coordinator is the one
+  // who proves the grant: the row is theirs, the columns are not. (A guest's own denial is refused by privileges too,
+  // which every check below still reads from the error text.)
+  await asUser(coordinatorUid);
   const admitted = await db.query<{ n: number }>(
-    `SELECT count(*)::int AS n FROM public.current_event_ids() AS t(id) WHERE t.id = $1`,
+    `SELECT count(*)::int AS n FROM public.current_event_team_ids() AS t(id) WHERE t.id = $1`,
     [eventId],
   );
   assert.equal(
     admitted.rows[0]!.n,
     1,
-    'current_event_ids() no longer admits a plain guest — re-read this test',
+    'current_event_team_ids() no longer admits a coordinator — re-read this test',
   );
   await reset();
 });
@@ -300,17 +300,17 @@ test('META: the catalog agrees with the deny-set (the revoke actually landed)', 
 
 // ── 1. Positive controls — nothing the guest legitimately does may break ────
 
-test('a GUEST can still read the event fields the guest surfaces need', async () => {
-  await asUser(guestUid);
+test('the team can still read the event fields an ordinary screen needs', async () => {
+  await asUser(coordinatorUid);
 
-  // Exactly the slice app/_components/account-switcher/get-switcher-data.ts and
+  // The slice app/_components/account-switcher/get-switcher-data.ts and
   // lib/events.ts fetchUserEvents read. A single denied column fails the WHOLE
   // statement, so this is a real end-to-end assertion, not a privilege lookup.
   const err = await tryQuery(
     `SELECT ${GUEST_READABLE_SAMPLE.join(', ')} FROM public.events WHERE event_id = $1`,
     [eventId],
   );
-  assert.equal(err, null, `the guest-visible slice was rejected: ${err}`);
+  assert.equal(err, null, `the everyday slice was rejected: ${err}`);
 
   // The owner's actual sentence: "guests cannot see budget and birthdate. just
   // event date." Pin the "just event date" half explicitly.
@@ -318,25 +318,22 @@ test('a GUEST can still read the event fields the guest surfaces need', async ()
     `SELECT display_name, event_date FROM public.events WHERE event_id = $1`,
     [eventId],
   );
-  assert.equal(r.rows.length, 1, 'the guest can no longer see the event row at all — switcher/library go blank');
+  assert.equal(r.rows.length, 1, 'the team can no longer see the event row at all');
   assert.equal(r.rows[0]!.display_name, 'SEC-2b Event');
   await reset();
 });
 
-test('a GUEST can still read the event through the PostgREST embed shape', async () => {
-  // lib/events.ts fetchUserEvents is `event_members → events:event_id (…)`.
-  // PostgREST resolves an embed as a join, so the events side is still gated by
-  // events' own RLS *and* column privileges. Same join, same roles.
+const rowCount = async (sql: string, params: unknown[]) => (await db.query(sql, params)).rows.length;
+
+test('an invited GUEST reads no event row, by itself or through their own seat', async () => {
+  // What a guest sees of an event is read by the server (lib/invited-event-reads.server.ts).
   await asUser(guestUid);
-  const r = await db.query<{ member_type: string; display_name: string }>(
-    `SELECT em.member_type, e.display_name, e.event_date, e.monogram_text, e.concierge_status
-       FROM public.event_members em
-       JOIN public.events e ON e.event_id = em.event_id
-      WHERE em.user_id = $1`,
-    [guestUid],
+  assert.equal(await rowCount(`SELECT event_id FROM public.events WHERE event_id = $1`, [eventId]), 0);
+  assert.equal(
+    await rowCount(`SELECT 1 FROM public.event_members em JOIN public.events e ON e.event_id = em.event_id WHERE em.user_id = $1`, [guestUid]),
+    0,
   );
-  assert.equal(r.rows.length, 1, 'the guest embed returned nothing — the switcher list would be empty');
-  assert.equal(r.rows[0]!.member_type, 'guest');
+  assert.equal(await rowCount(`SELECT 1 FROM public.event_members WHERE user_id = $1`, [guestUid]), 1, 'their own seat stays theirs');
   await reset();
 });
 

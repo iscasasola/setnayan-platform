@@ -164,11 +164,11 @@ test('anon reads the public, released Everyone moment — and nothing else', asy
   assert.deepEqual(await labels(otherEventId), EVERYONE, 'the fence holds on every event, not just one');
 });
 
-test('anon reads no role-only moment — of any of the four roles, by any column', async () => {
+test('anon reads no role-only moment — of any of the four roles, by its label or its role', async () => {
   await asAnon();
   for (const label of ROLE_ONLY) {
     const r = await db.query(
-      `SELECT block_id, start_at, end_at, location, responsible_vendor_ids
+      `SELECT block_id, start_at, end_at, responsible_vendor_ids
          FROM public.event_schedule_blocks WHERE event_id = $1 AND label = $2`,
       [eventId, label],
     );

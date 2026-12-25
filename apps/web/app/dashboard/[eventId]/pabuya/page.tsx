@@ -1,4 +1,5 @@
-import { Gift } from 'lucide-react';
+import Link from 'next/link';
+import { ChevronRight, Gift } from 'lucide-react';
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { createClient } from '@/lib/supabase/server';
 import { logQueryError } from '@/lib/supabase/error-detect';
@@ -8,6 +9,8 @@ import { PabuyaManager } from './_components/pabuya-manager';
 import { eventWordsForEvent } from '@/app/[slug]/_lib/event-words';
 import { PabuyaMessageEditor } from './_components/pabuya-message-editor';
 import { pabuyaTemplatesFor } from '@/lib/pabuya-templates-for';
+import { giftsSentHref } from '@/lib/gift-notice.server';
+import { GIFTS_SENT_TITLE } from '@/lib/wish-list-studio';
 
 export const metadata = { title: 'Pabuya · E-Gifts' };
 
@@ -107,6 +110,20 @@ export default async function PabuyaDashboardPage({ params }: Props) {
               : 'E-Gifts'
         }
       />
+
+      {/* 🎁 Where the gifts are: this page sets up the ways to give, and the list of who said they sent one is in the
+          Maker (guest walk, 25 Dec 2026: nothing here said so). */}
+      <Link
+        href={giftsSentHref(eventId)}
+        data-gifts-sent-door=""
+        className="mb-6 flex min-h-11 items-center justify-between gap-3 border-y border-ink/10 py-3 text-ink"
+      >
+        <span>
+          <span className="block font-medium">{GIFTS_SENT_TITLE}</span>
+          <span className="block text-sm text-ink/70">Who says they sent one, how much, and their words.</span>
+        </span>
+        <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-ink/60" strokeWidth={1.75} />
+      </Link>
 
       {/* The couple's own sentence, above their payment details — owner
           2026-09-15. Mounted ABOVE the manager because that is where it sits

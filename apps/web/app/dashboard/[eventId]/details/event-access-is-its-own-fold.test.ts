@@ -85,7 +85,7 @@ test('four plain groups — Hosts · Coordinator · Helpers · Booked suppliers 
   assert.doesNotMatch(SECTION, /\bsn-tile\b/, 'the section draws its own box inside the fold');
   assert.match(SECTION, /g\.key === 'helpers' && !readOnly \? <AddPerson /, 'the Add-from-guest-list picker left the Helpers group');
   // A booked supplier: name + category, one line that their category sets it — nothing to switch.
-  assert.match(SECTION, /\{SUPPLIERS_BY_CATEGORY\}/);
+  assert.match(SECTION, /: SUPPLIERS_BY_CATEGORY\}/);
   assert.doesNotMatch(SUPPLIERS_BY_CATEGORY, /vendor/i);
 });
 

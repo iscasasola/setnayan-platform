@@ -180,7 +180,7 @@ test('the server still records a photo challenge answer, and a shop keeps its ow
     await as('server', () => db.query(`INSERT INTO public.papic_mission_completions (event_id, mission_id, guest_id) VALUES ($1, $2, $3)`, [id.event, id.mission, id.guestRow]).then(() => 'ok')),
     'ok',
   );
-  // A shop whose owner is also a helper on the event still changes its own rows.
+  // A shop whose owner is also a helper on the event still keeps its own rows.
   await db.exec('SAVEPOINT own_shop');
   await seed('editorial_vendor_media');
   await db.query(`INSERT INTO public.vendor_team_members (vendor_profile_id, user_id, role) VALUES ($1, $2, 'owner') ON CONFLICT DO NOTHING`, [id.shop, uid.supplier]);
@@ -189,7 +189,8 @@ test('the server still records a photo challenge answer, and a shop keeps its ow
     [id.event, uid.supplier, JSON.stringify({ areas: VIEW })],
   );
   assert.equal(await as('supplier', async () => (await db.query<{ v: boolean }>(`SELECT public.is_limited_helper($1) AS v`, [id.event])).rows[0]!.v), true);
-  assert.equal(await as('supplier', () => db.query(`UPDATE public.editorial_vendor_media SET caption = 'Ours' WHERE event_id = $1`, [id.event]).then((r) => r.affectedRows)), 1);
+  // …by removing them; adding and changing go through the page's own save (20271403211000).
+  assert.equal(await as('supplier', () => db.query(`DELETE FROM public.editorial_vendor_media WHERE event_id = $1`, [id.event]).then((r) => r.affectedRows)), 1);
   await db.exec('ROLLBACK TO SAVEPOINT own_shop');
 });
 

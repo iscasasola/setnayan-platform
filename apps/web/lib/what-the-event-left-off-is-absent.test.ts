@@ -61,7 +61,7 @@ test('Home drops the numbers and the money of what is off, and keeps ONE Switch 
   // page builds them, and drawn by nothing when null (`home-control-faces.ts`: `if (g === null) return null`).
   // (Built by the event's one Today reader, `lib/event-today-read.server.ts` — the page draws what it composes.)
   const page0 = read('lib/event-today-read.server.ts');
-  assert.match(page0, /needs: homeNeeds,\s*roster:/, 'the control row is not told what the event needs');
+  assert.match(page0, /const shownNeeds = \{ \.\.\.eventNeeds, guestList: eventNeeds\.guestList && [\s\S]*?needs: shownNeeds,\s*roster:/, 'the control row is not told what the event needs');
   const faces0 = read('app/dashboard/[eventId]/_components/home-control-faces.ts');
   assert.match(faces0, /i\.needs\.guestList === false\s*\?\s*null/, 'the Guests widget shows without a guest list');
   assert.match(faces0, /i\.needs\.suppliers === false \|\| i\.money === 'hidden'\s*\?\s*null/, 'the Budget widget shows without suppliers');
@@ -72,7 +72,7 @@ test('Home drops the numbers and the money of what is off, and keeps ONE Switch 
   assert.match(home, /data-home-one-qr/, 'an event with no list has no way in on Home');
   const page = read('app/dashboard/[eventId]/page.tsx');
   assert.match(page, /needs=\{homeNeeds\}/);
-  assert.match(page0, /needs: eventNeeds,/, 'the Next card is not told what the event needs');
+  assert.match(page0, /const homeNext = pickHomeNext\(\{\s*needs: shownNeeds,/, 'the Next card is not told what the event needs');
 });
 
 test('the Maker drops the stages and Studio tiles of what is off, and never opens on one', () => {

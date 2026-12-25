@@ -37,6 +37,7 @@ import type { GuestsSeeTable } from '@/lib/guests-see-table';
 import { resolveHubStage } from '@/lib/event-hub-control';
 import { publicEventPath, resolveEventOwnerSlug } from '@/lib/public-event-url';
 import { eventHubOwnership } from '@/lib/couple-website-pro';
+import { eventEntitlementClient } from '@/lib/event-entitlement-client.server';
 import { eventWordsFor } from '@/app/[slug]/_lib/event-words';
 
 export type HomeHubCardRead =
@@ -82,7 +83,7 @@ export async function readHomeHubCard(supabase: SupabaseClient, eventId: string)
       .is('deleted_at', null)
       .or(`role.in.(${ENTOURAGE_ROLES.join(',')}),extra_roles.ov.{${ENTOURAGE_ROLES.join(',')}}`),
     resolveEventOwnerSlug(createAdminClient(), eventId).catch((): null => null),
-    eventHubOwnership(supabase, eventId).catch((): null => null),
+    eventEntitlementClient(eventId).then((ent) => eventHubOwnership(ent, eventId)).catch((): null => null),
   ]);
 
   if (eventRes.error || !eventRes.data) return { ok: false };

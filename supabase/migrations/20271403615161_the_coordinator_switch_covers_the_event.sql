@@ -23,7 +23,10 @@ AS $function$
        SELECT 1
          FROM jsonb_each_text(CASE WHEN jsonb_typeof(m.permissions_json -> 'areas') = 'object' THEN m.permissions_json -> 'areas' ELSE '{}'::jsonb END) a
         WHERE COALESCE(a.value, '') <> ''
-          AND (a.value = 'edit' OR a.key NOT IN ('invitations', 'mood_board'))
+          AND (a.key NOT IN ('invitations', 'mood_board')
+               OR (a.value = 'edit'
+                   -- The switch has no line for the Hub: with every planning part saved Off, a saved Hub Edit waits too.
+                   AND NOT (a.key = 'invitations' AND (m.permissions_json -> 'areas') ?& ARRAY['guest_list', 'seat_plan', 'schedule', 'vendors'])))
      )
      AND NOT EXISTS (
        SELECT 1 FROM public.event_members c
@@ -32,6 +35,54 @@ AS $function$
 $function$;
 REVOKE ALL ON FUNCTION public.switched_off_event_ids() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.switched_off_event_ids() TO authenticated, service_role;
+
+-- A part's level for the caller: as before, and the Hub at View while the switch is Off.
+CREATE OR REPLACE FUNCTION public.moderator_area_level(p_event_id uuid, p_area text)
+ RETURNS text
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  SELECT CASE
+           WHEN s.role_subtype = 'wedding_planner_external'
+            AND p_area IN ('payments', 'photos')
+            AND public.supplier_proposes_only_for(p_event_id, s.user_id)
+             THEN NULL
+           WHEN s.lvl = 'edit'
+            AND s.role_subtype = 'wedding_planner_external'
+            AND public.supplier_proposes_only_for(p_event_id, s.user_id)
+             THEN 'view'
+           -- Switched Off, the Hub is there to look at.
+           WHEN s.lvl = 'edit' AND p_area = 'invitations'
+            AND p_event_id IN (SELECT public.switched_off_event_ids())
+             THEN 'view'
+           ELSE s.lvl
+         END
+    FROM (
+      SELECT m.role_subtype,
+             m.user_id,
+             CASE
+               WHEN m.permissions_json -> 'areas' ? p_area
+                 THEN NULLIF(m.permissions_json -> 'areas' ->> p_area, '')
+               WHEN m.permissions_json ? 'areas'
+                 THEN NULL
+               WHEN p_area = 'budget'
+                 THEN CASE WHEN COALESCE((m.permissions_json ->> 'checkout')::boolean, FALSE)
+                           THEN 'view' ELSE NULL END
+               WHEN p_area = 'mood_board' THEN 'view'
+               WHEN p_area IN ('guest_list', 'seat_plan', 'schedule', 'vendors', 'invitations')
+                 THEN CASE WHEN COALESCE((m.permissions_json ->> 'edit_all')::boolean, FALSE)
+                           THEN 'edit' ELSE 'view' END
+               ELSE NULL
+             END AS lvl
+        FROM public.event_moderators m
+       WHERE m.event_id = p_event_id
+         AND m.user_id = auth.uid()
+         AND m.accepted_at IS NOT NULL
+         AND m.removed_at IS NULL
+       LIMIT 1
+    ) s;
+$function$;
 
 -- Which parts are not open to the caller's seat: a supplier's seat, and a coordinator the hosts switched Off.
 CREATE OR REPLACE FUNCTION public.seat_closed_event_ids(p_area text)

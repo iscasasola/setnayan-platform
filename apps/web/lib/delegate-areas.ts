@@ -357,5 +357,9 @@ export function resolveAreaLevel(
 export function coordinatorSwitchedOff(permissions: ModeratorPermissions | null): boolean {
   const areas = permissions?.areas;
   if (!areas) return false;
-  return Object.entries(areas).every(([area, level]) => !level || (level !== 'edit' && (area === 'invitations' || area === 'mood_board')));
+  // The switch has no line for the Hub, so with the four planning parts saved Off a saved Hub Edit waits too.
+  const planningSaved = (['guest_list', 'seat_plan', 'schedule', 'vendors'] as const).every((a) => a in areas);
+  return Object.entries(areas).every(
+    ([area, level]) => !level || (level !== 'edit' && (area === 'invitations' || area === 'mood_board')) || (area === 'invitations' && planningSaved),
+  );
 }

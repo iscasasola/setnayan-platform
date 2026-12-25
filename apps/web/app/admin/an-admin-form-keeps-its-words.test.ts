@@ -26,6 +26,8 @@ test('where the action went says whether the words may be cleared', () => {
   assert.equal(redirectSaysNo(new Error('boom')), null);
   assert.equal(refusalIn(to('/admin/verify?error=Pick%20the%20paper')), 'Pick the paper');
   assert.equal(refusalIn(to('/admin/disputes?settled=needs_notes')), null);
+  assert.equal(redirectSaysNo(to('/admin/force-majeure/f1?error=1&msg=Couldn%E2%80%99t%20save%20it.')), true);
+  assert.equal(refusalIn(to('/admin/force-majeure/f1?error=1&msg=Couldn%E2%80%99t%20save%20it.')), 'Couldn’t save it.');
 });
 
 test('the forms an admin writes in are kept forms', () => {
@@ -35,6 +37,8 @@ test('the forms an admin writes in are kept forms', () => {
     ['app/admin/verify/page.tsx', ['rejectApplication', 'demoteVendor']],
     ['app/admin/reviews/page.tsx', ['rejectAppeal', 'escalateAppeal', 'dismissReviewFlag']],
     ['app/admin/payments/_components/desk.tsx', ['requestPaymentResubmit']],
+    // "Resolve as" closed and lost its notes with no signal (walk, 24 Dec 2026).
+    ['app/admin/force-majeure/[flagId]/page.tsx', ['takeOwnership', 'resolveFlag']],
   ] as const) {
     for (const a of acts) {
       assert.match(read(file), new RegExp(`<KeptForm\\s+action=\\{${a}\\}`), a);

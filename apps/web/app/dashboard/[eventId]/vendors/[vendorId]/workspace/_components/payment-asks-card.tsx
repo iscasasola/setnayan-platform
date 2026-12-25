@@ -1,4 +1,5 @@
 import { Wallet } from 'lucide-react';
+import { DOT } from '@/lib/dot';
 import { InfoTip } from '@/app/_components/info-tip';
 
 /**
@@ -88,7 +89,7 @@ export function PaymentAsksCard({
             <span className="min-w-0 flex-1">
               <span className="block text-[15px] font-semibold text-ink">{a.note ?? 'Payment'}</span>
               <span className="block text-[13px] text-ink/70">
-                {a.dueDate ? `By ${dayLabel(a.dueDate)} · ` : ''}
+                {a.dueDate ? `By ${dayLabel(a.dueDate)}${DOT}` : ''}
                 asked {dayLabel(a.createdAt.slice(0, 10))}
               </span>
             </span>

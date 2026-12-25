@@ -59,15 +59,18 @@ export function PaymentHistoryList({
         {history.rows.map((r) => (
           <li
             key={r.id}
-            className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 border-t border-ink/10 pt-1 text-[11px] text-ink/70 first:border-t-0 first:pt-0"
+            className="overflow-hidden border-t border-ink/10 pt-1 text-[11px] text-ink/70 first:border-t-0 first:pt-0"
           >
+            {/* Each dot hangs in the gap before its words, and the row clips its left edge: a wrapped line neither ends
+                on a dot nor starts with one (walk at 360 px, 24 Dec 2026). */}
+            <div className="-ml-3.5 flex flex-wrap items-baseline gap-y-0.5 [&>span]:relative [&>span]:pl-3.5 [&>span+span]:before:absolute [&>span+span]:before:left-[5px] [&>span+span]:before:content-['·']">
             <span className="font-medium text-ink">{pesoFromCentavos(r.amountCentavos)}</span>
-            {/* Each dot ends its own words, so a row that wraps never starts a line with one. */}
-            <span>{r.paidOn} ·</span>
-            {r.method ? <span>{r.method} ·</span> : null}
+            <span>{r.paidOn}</span>
+            {r.method ? <span>{r.method}</span> : null}
             <span className={r.refused ? 'text-danger-700' : r.confirmed ? 'text-success-700' : 'text-ink/55'}>
               {r.statusLine}
             </span>
+            </div>
           </li>
         ))}
       </ul>

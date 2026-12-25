@@ -29,6 +29,6 @@ export function redirectSaysNo(err: unknown): boolean | null {
 /** The sentence a "no" carries, to repeat under the form. A bare code is not a sentence: the page's own banner says it. */
 export function refusalIn(err: unknown): string | null {
   const q = redirectQuery(err);
-  const said = q?.get('error') ?? q?.get('notice') ?? null;
-  return said && said.includes(' ') ? said : null;
+  // `?error=1&msg=…` carries its sentence in `msg` (Force majeure).
+  return [q?.get('error'), q?.get('notice'), q?.get('msg')].find((said) => said?.includes(' ')) ?? null;
 }

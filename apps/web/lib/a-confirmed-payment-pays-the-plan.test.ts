@@ -83,9 +83,9 @@ test('an instalment with no amount yet stops an unnamed payment', () => {
   assert.deepEqual(states([pay(50000)], [inst(0, 'A', null, null), inst(1, 'B', 10000, null)]), ['due', 'due']);
 });
 
-test('"Mark payment cleared" opens only when the database would accept it: every instalment named by a confirmed payment, or about to be', () => {
+test('"Mark payment cleared" opens only when the database would accept it: confirmed payments cover every instalment', () => {
   assert.equal(canClearPlan(computeStepper(PLAN, [pay(7000), pay(5000)])), false, 'not paid in full');
-  assert.equal(canClearPlan(computeStepper(PLAN, [pay(35000)])), false, 'one payment cannot name two');
+  assert.equal(canClearPlan(computeStepper(PLAN, [pay(35000)])), true, 'one payment may cover the whole plan');
   assert.equal(canClearPlan(computeStepper(PLAN, [pay(7000, { schedule_instance_seq: 0 }), pay(28000, { schedule_instance_seq: 1 })])), true);
 });
 

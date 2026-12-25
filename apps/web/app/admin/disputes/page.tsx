@@ -29,6 +29,7 @@ import { KpiStatCard } from '@/app/admin/_components/kpi-stat-card';
 import { ConsoleTable } from '@/app/admin/_components/console-table';
 
 import { requireAdmin } from '@/lib/admin/require-admin';
+import { isFullAdmin } from '@/lib/admin/full-admin.server';
 import { DepositDisputesSection } from './_components/deposit-disputes-section';
 import { PaymentDisputesSection } from './_components/payment-disputes-section';
 import { BookingFeeDisputesSection } from './_components/booking-fee-disputes-section';
@@ -361,6 +362,8 @@ export default async function AdminDisputesPage({ searchParams }: Props) {
   // WRONG, which is worse than a truncated list and has no visible symptom.
   const statsTruncated = (statRows?.length ?? 0) >= STATS_SCAN_LIMIT;
   const outcome = disputesOutcomeLine(search.settled, search.fee_dispute);
+  // Unread (`null`) keeps the forms: the database still decides, and a refusal is said in words.
+  const canSettle = (await isFullAdmin()) !== false;
 
   return (
     <div className="mx-auto w-full max-w-6xl xl:max-w-7xl 2xl:max-w-screen-2xl px-4 py-8 sm:px-6 lg:px-8">
@@ -418,10 +421,10 @@ export default async function AdminDisputesPage({ searchParams }: Props) {
 
       {/* The money questions only Setnayan can answer — every payment through
           one path (owner 2026-08-28; installments H4, 2026-09-11). */}
-      <PaymentDisputesSection />
-      <DepositDisputesSection />
+      <PaymentDisputesSection canSettle={canSettle} />
+      <DepositDisputesSection canSettle={canSettle} />
       {/* 🕵️ A supplier questioning OUR booking fee (owner 2026-07-27 grace-first ladder · 2026-11-05). */}
-      <BookingFeeDisputesSection result={search.fee_dispute} />
+      <BookingFeeDisputesSection result={search.fee_dispute} canSettle={canSettle} />
     </div>
   );
 }
@@ -558,9 +561,9 @@ function DisputesTable({
       rowKey={(r) => r.dispute_id}
       empty={{
         Icon: Gavel,
-        title: 'No disputes yet',
+        title: 'No disputes here',
         blurb:
-          'Suppliers and couples can both open one when a booking goes sideways. Nothing to set up — a row appears here the moment either side files, and the filters above decide which ones you are looking at.',
+          'A row appears here when a couple says a supplier did not deliver a booking with a Setnayan order, or when the team upholds that. What a couple sends with “Report a problem” goes to Force majeure. The filters above decide which ones you are looking at.',
       }}
       columns={[
         {

@@ -86,8 +86,8 @@ const GUEST_FACING: Record<string, GuestRead> = {
     reads: 1,
   },
   'app/api/live/run-of-show/[eventId]/route.ts': {
-    why: 'the guests’ "Now · Up next" header, asked on a timer instead of a Realtime socket (EV1, 2026-10-28) — read exactly as a cookie-only guest’s own read (the anonymous client), fenced the same way, one remembered answer per event.',
-    reads: 1,
+    why: 'the guests’ "Now · Up next" header, asked on a timer instead of a Realtime socket (EV1, 2026-10-28) — read exactly as a cookie-only guest’s own read (the anonymous client), fenced the same way, one remembered answer per event. The second read is the typed place alone, on the server’s client behind the same fence (25 Dec 2026): it goes out only when `venueIsOpen` says so.',
+    reads: 2,
     ownShape: true,
   },
   'lib/invitation-chapters.server.ts': {

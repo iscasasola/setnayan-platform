@@ -11,6 +11,7 @@ import { displayUrlsForPrivateStoredAssets } from '@/lib/uploads';
 import { depositProofDisplayUrl } from '@/lib/deposit-proof.server';
 import { ProofImage } from '@/app/_components/proof-image';
 import { disputeEvidencePolicy } from '@/lib/r2-client-ref';
+import { KeptForm } from '@/app/admin/_components/kept-form';
 import { SubmitButton } from '@/app/_components/submit-button';
 import {
   FLAG_STATUS_LABEL,
@@ -466,7 +467,7 @@ export default async function AdminForceMajeureDetailPage({ params }: Props) {
 
       <RecordSection label="Actions">
 
-        <form action={takeOwnership} className="flex flex-wrap items-center gap-2">
+        <KeptForm action={takeOwnership} className="flex flex-wrap items-center gap-2">
           <input type="hidden" name="flag_id" value={row.flag_id} />
           <SubmitButton className={actionButtonClass('neutral')} pendingLabel="…">
             <ShieldCheck className="h-3.5 w-3.5" strokeWidth={2} />
@@ -475,7 +476,7 @@ export default async function AdminForceMajeureDetailPage({ params }: Props) {
           <span className="text-xs text-ink/55">
             Assigns this flag to you and moves it to Under review.
           </span>
-        </form>
+        </KeptForm>
 
         <div className="mt-3 space-y-3 border-t border-[color:var(--m-line)] pt-3">
           <p className={RECORD_SUBLINE}>Resolve as</p>
@@ -489,7 +490,7 @@ export default async function AdminForceMajeureDetailPage({ params }: Props) {
                     <span>{FLAG_STATUS_LABEL[act]}</span>
                     <span className={RECORD_SUBLINE}>open</span>
                   </summary>
-                  <form
+                  <KeptForm
                     action={resolveFlag}
                     className="space-y-3 border-t border-ink/10 p-3"
                   >
@@ -519,7 +520,7 @@ export default async function AdminForceMajeureDetailPage({ params }: Props) {
                     <SubmitButton className={actionButtonClass('brand', { main: true })} pendingLabel="Saving…">
                       Apply {FLAG_STATUS_LABEL[act]}
                     </SubmitButton>
-                  </form>
+                  </KeptForm>
                 </details>
               </li>
             ))}

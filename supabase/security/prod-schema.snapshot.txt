@@ -7,10 +7,10 @@
 # migrations in [ledger] below and asserts the result matches [columns]
 # AND that the same columns are NOT NULL on both sides ([notnull]).
 #
-# ledger: 2137
-# tables: 593
-# columns: 7050
-# notnull: 4240
+# ledger: 2140
+# tables: 594
+# columns: 7063
+# notnull: 4248
 [ledger]
 20260512000000
 20260513000000
@@ -2149,6 +2149,9 @@
 20271392173293
 20271392599322
 20271393170031
+20271393490003
+20271393921031
+20271394105517
 [columns]
 account_deletion_requests.admin_note
 account_deletion_requests.created_at
@@ -2425,6 +2428,11 @@ booking_changes.to_value
 booking_changes.vendor_profile_id
 booking_fee_charges.amount_charged_centavos
 booking_fee_charges.badge_reward_id
+booking_fee_charges.booking_ended_at
+booking_fee_charges.carried_in_centavos
+booking_fee_charges.carried_over_at
+booking_fee_charges.carry_over_centavos
+booking_fee_charges.carry_used_centavos
 booking_fee_charges.charge_id
 booking_fee_charges.computed_fee_centavos
 booking_fee_charges.created_at
@@ -4859,6 +4867,14 @@ guest_saved_vendors.source_event_id
 guest_saved_vendors.user_id
 guest_saved_vendors.vendor_profile_id
 guest_saved_vendors.vendor_service_id
+guest_seat_before_decline.event_id
+guest_seat_before_decline.freed_at
+guest_seat_before_decline.guest_id
+guest_seat_before_decline.locked
+guest_seat_before_decline.placed_at
+guest_seat_before_decline.placed_by
+guest_seat_before_decline.seat_number
+guest_seat_before_decline.table_id
 guest_souvenir_claims.claim_id
 guest_souvenir_claims.claimed_at
 guest_souvenir_claims.claimed_by_user_id
@@ -9363,6 +9379,9 @@ booking_changes.changed_at
 booking_changes.event_id
 booking_changes.field
 booking_fee_charges.amount_charged_centavos
+booking_fee_charges.carried_in_centavos
+booking_fee_charges.carry_over_centavos
+booking_fee_charges.carry_used_centavos
 booking_fee_charges.charge_id
 booking_fee_charges.computed_fee_centavos
 booking_fee_charges.created_at
@@ -10782,6 +10801,11 @@ guest_saved_vendors.id
 guest_saved_vendors.saved_at
 guest_saved_vendors.user_id
 guest_saved_vendors.vendor_profile_id
+guest_seat_before_decline.event_id
+guest_seat_before_decline.freed_at
+guest_seat_before_decline.guest_id
+guest_seat_before_decline.locked
+guest_seat_before_decline.table_id
 guest_souvenir_claims.claim_id
 guest_souvenir_claims.claimed_at
 guest_souvenir_claims.event_id

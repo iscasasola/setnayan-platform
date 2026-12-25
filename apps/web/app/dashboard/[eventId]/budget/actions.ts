@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { parseClientRef, budgetPaymentProofPolicy } from '@/lib/r2-client-ref';
 import { redirect } from 'next/navigation';
+import { logQueryError } from '@/lib/supabase/error-detect';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { coupleMoneyNotYet } from '@/lib/couple-booked-and-settled.server';
@@ -652,14 +653,22 @@ export async function deletePayment(formData: FormData): Promise<{ ok: true } | 
 
   const { data: paymentRow, error: readErr } = await supabase
     .from('event_vendor_payments')
-    .select('vendor_id, vendor_confirmed_at')
+    .select('vendor_id, vendor_confirmed_at, payment_refused_at, payment_dispute_settled_at')
     .eq('payment_id', paymentId)
     .eq('event_id', eventId)
     .maybeSingle();
-  if (readErr) return { ok: false, error: 'We couldn’t check that payment. Try again.' };
+  if (readErr) {
+    logQueryError('deletePayment (read)', readErr, { eventId, paymentId });
+    return { ok: false, error: 'We couldn’t check that payment. Try again.' };
+  }
   if (!paymentRow) return { ok: false, error: 'That payment is already gone. Refresh to see the latest.' };
-  if ((paymentRow as { vendor_confirmed_at: string | null }).vendor_confirmed_at) {
+  const answer = paymentRow as { vendor_confirmed_at: string | null; payment_refused_at: string | null; payment_dispute_settled_at: string | null };
+  if (answer.vendor_confirmed_at) {
     return { ok: false, error: 'The supplier has confirmed this payment, so it stays.' };
+  }
+  // The database keeps these too (guard_vendor_payment_confirmation): the row is what Setnayan settles the question from.
+  if (answer.payment_refused_at || answer.payment_dispute_settled_at) {
+    return { ok: false, error: 'The supplier said this payment did not arrive, so it stays on record.' };
   }
 
   const { data: gone, error } = await supabase
@@ -670,7 +679,11 @@ export async function deletePayment(formData: FormData): Promise<{ ok: true } | 
     // Same re-check in the write itself, so a confirmation landing between the read and the delete still wins.
     .is('vendor_confirmed_at', null)
     .select('payment_id');
-  if (error) return { ok: false, error: error.message };
+  if (error) {
+    // Never the database's own sentence on a couple's screen (walk, 24 Dec 2026). The detail is in the log.
+    logQueryError('deletePayment', error, { eventId, paymentId });
+    return { ok: false, error: 'We couldn’t remove that payment. Nothing changed. Try again.' };
+  }
   if (!gone || gone.length === 0) return { ok: false, error: 'That payment could not be removed. Refresh and try again.' };
 
   revalidatePath(`/dashboard/${eventId}/budget`);

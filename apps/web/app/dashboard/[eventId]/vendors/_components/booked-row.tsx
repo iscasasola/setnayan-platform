@@ -59,6 +59,7 @@ import { useIsDesktop } from '@/lib/use-responsive';
 import { formatPhp } from '@/lib/php';
 import { BOOKED_PRICE_STAYS_COUPLE } from '@/lib/booked-price-words';
 import { shortDate } from '@/lib/budget-page-view';
+import { DOT } from '@/lib/dot';
 import {
   NEXT_SET_PRICE,
   WAITING_PILL,
@@ -612,7 +613,7 @@ export function BookedRowItem({
         <span className="min-w-0">
           {/* Two lines before it cuts (owner's phone, 2 Dec 2026: "Santuario de San Vicente de Paul Parish & S…"). */}
           <span className="line-clamp-2 text-[15px] font-medium leading-snug text-ink [overflow-wrap:anywhere]">{row.name}</span>
-          <span className="block truncate text-[13px] text-ink/70">
+          <span className="line-clamp-2 text-[13px] leading-snug text-ink/70">
             {[row.service, row.own ? 'added by you' : null, row.updated ? CORRECTIONS_SHORT : null].filter(Boolean).join(' · ')}
           </span>
           {/* 📍 The chapters they work — or "Needs at least 1 chapter" (the prototype's `supRow`). */}
@@ -638,13 +639,13 @@ export function BookedRowItem({
                 <span className="text-sn-accent">{NEXT_SET_PRICE}</span>
               ) : n.kind === 'due' ? (
                 <span className="tabular-nums text-sn-accent" data-booked-late={n.late ? '' : undefined}>
-                  {[n.label.toLowerCase(), n.amountPhp !== null ? formatPhp(n.amountPhp) : null].filter(Boolean).join(' · ')}
+                  {[n.label.toLowerCase(), n.amountPhp !== null ? formatPhp(n.amountPhp) : null].filter(Boolean).join(DOT)}
                   {n.dueDate ? (
                     // Late is said the way the Pay sheet says it ("Was due Oct 5", in the danger colour) — never "by" a past day.
                     n.late ? (
-                      <> · <span className="text-[rgb(var(--color-danger))]">was due {shortDate(n.dueDate)}</span></>
+                      <>{DOT}<span className="text-[rgb(var(--color-danger))]">was due {shortDate(n.dueDate)}</span></>
                     ) : (
-                      ` · by ${shortDate(n.dueDate)}`
+                      `${DOT}by ${shortDate(n.dueDate)}`
                     )
                   ) : null}
                 </span>
@@ -746,7 +747,7 @@ export function WaitingRowItem({ eventId, row }: { eventId: string; row: Waiting
       <div className="grid grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-3">
         <Logo url={row.logoUrl} initials={row.initials} />
         <span className="min-w-0">
-          <span className="block truncate text-[15px] font-medium text-ink">{row.name}</span>
+          <span className="line-clamp-2 text-[15px] font-medium leading-snug text-ink [overflow-wrap:anywhere]">{row.name}</span>
           {/* 💸 carries a price, so it wraps — never cut (the-page-never-scrolls-sideways.spec.ts) */}
           <span className="block break-words text-[13px] tabular-nums text-ink/70">
             {[row.service, row.pricePhp != null ? formatPhp(row.pricePhp) : null].filter(Boolean).join(' · ')}

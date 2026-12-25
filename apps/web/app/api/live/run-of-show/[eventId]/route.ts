@@ -28,6 +28,10 @@ import type { RunOfShowBlock, RunState } from '@/lib/run-of-show';
  * — never the service role), remembered per event (`rememberedLiveRead`), and for an event open to strangers handed
  * to the CDN for a few seconds.
  *
+ * 🔒 THE TYPED PLACE IS THE ONE THING READ APART (25 Dec 2026): the server reads `location` for the lines the guests'
+ * own read returned, and `venueIsOpen` decides below whether it goes out. So this answer never depends on a signed-out
+ * session being allowed to read a place.
+ *
  * 🔒 A CLOSED EVENT ASKS THE SAME DOOR ITS PAGES ASK — `live-pulse/route.ts`'s rule: this event's guest pass
  * (signature-checked) or `canViewSlugEvent`. Refused → 404, never cached. A refused read → 503 (the header keeps what it
  * shows and asks again later).
@@ -52,18 +56,25 @@ async function guestLines(eventId: string): Promise<RunOfShowBlock[]> {
   });
   const read = anon
     .from('event_schedule_blocks')
-    .select('block_id, label, start_at, end_at, location, run_state, actual_start_at, block_type, is_public')
+    .select('block_id, label, start_at, end_at, run_state, actual_start_at, block_type, is_public')
     .eq('event_id', eventId);
   const { data, error } = await onlyWhatGuestsMaySee(read).order('start_at', { ascending: true }).order('sort_order', { ascending: true });
   // A refused read throws: nothing is remembered, and this phone is answered 503 (it keeps what it shows).
   if (error) throw error;
   // 🎟 A skipped part is not on a guest's schedule — dropped after the fenced read (`withoutSkipped`).
-  return withoutSkipped(data ?? []).map((b) => ({
+  const lines = withoutSkipped(data ?? []);
+  if (lines.length === 0) return [];
+  const { data: places, error: placesError } = await onlyWhatGuestsMaySee(
+    createAdminClient().from('event_schedule_blocks').select('block_id, location').eq('event_id', eventId),
+  );
+  if (placesError) throw placesError;
+  const placeOf = new Map((places ?? []).map((p) => [p.block_id as string, (p.location as string | null) ?? null]));
+  return lines.map((b) => ({
     block_id: b.block_id as string,
     label: b.label as string,
     start_at: b.start_at as string,
     end_at: (b.end_at as string | null) ?? null,
-    location: (b.location as string | null) ?? null,
+    location: placeOf.get(b.block_id as string) ?? null,
     run_state: (b.run_state as RunState) ?? 'upcoming',
     actual_start_at: (b.actual_start_at as string | null) ?? null,
     block_type: (b.block_type as string | null) ?? '',

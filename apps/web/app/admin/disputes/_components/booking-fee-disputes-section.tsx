@@ -9,6 +9,7 @@ import { SubmitButton } from '@/app/_components/submit-button';
 import { SOURCED_INQUIRY_SOURCES, SETNAYAN_SAVE_SOURCES } from '@/lib/booking-fee-gate';
 import { foundReceiptLine } from '@/lib/booking-fee-dispute';
 import { DisputeNoteField } from '@/app/_components/dispute-note-field';
+import { FullAdminSettles } from './full-admin-settles';
 import { bookingFeeDispute } from '@/app/_actions/booking-fee-dispute-actions';
 
 /**
@@ -51,7 +52,7 @@ const peso = (centavos: number | string | null): string => {
   return Number.isFinite(n) ? formatPhp(n / 100) : '—';
 };
 
-export async function BookingFeeDisputesSection({ result }: { result?: string }) {
+export async function BookingFeeDisputesSection({ result, canSettle }: { result?: string; canSettle: boolean }) {
   const admin = createAdminClient();
   const { data, error } = await admin
     .from('booking_fee_disputes')
@@ -187,19 +188,23 @@ export async function BookingFeeDisputesSection({ result }: { result?: string })
                     {!rc ? '—' : rc.save === null ? 'Couldn’t read the saves.' : rc.save ? 'The couple saved this shop from Find.' : 'No save from Find.'}
                   </li>
                 </ul>
-                <form action={bookingFeeDispute} className="mt-3 space-y-2">
-                  <input type="hidden" name="op" value="decide" />
-                  <input type="hidden" name="dispute_id" value={r.dispute_id} />
-                  <DisputeNoteField name="Note to the supplier" empty="Optional" fieldName="note" />
-                  <div className="flex flex-wrap gap-2">
-                    <SubmitButton name="decision" value="accept" pendingLabel="Saving…" className="button-primary">
-                      Accept — waive the fee
-                    </SubmitButton>
-                    <SubmitButton name="decision" value="reject" pendingLabel="Saving…" className="button-secondary">
-                      Reject — the fee stands
-                    </SubmitButton>
-                  </div>
-                </form>
+                {canSettle ? (
+                  <form action={bookingFeeDispute} className="mt-3 space-y-2">
+                    <input type="hidden" name="op" value="decide" />
+                    <input type="hidden" name="dispute_id" value={r.dispute_id} />
+                    <DisputeNoteField name="Note to the supplier" empty="Optional" fieldName="note" />
+                    <div className="flex flex-wrap gap-2">
+                      <SubmitButton name="decision" value="accept" pendingLabel="Saving…" className="button-primary">
+                        Accept — waive the fee
+                      </SubmitButton>
+                      <SubmitButton name="decision" value="reject" pendingLabel="Saving…" className="button-secondary">
+                        Reject — the fee stands
+                      </SubmitButton>
+                    </div>
+                  </form>
+                ) : (
+                  <FullAdminSettles what="decides this" />
+                )}
               </li>
             );
           })}

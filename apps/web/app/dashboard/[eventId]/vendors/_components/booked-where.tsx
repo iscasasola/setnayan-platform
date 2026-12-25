@@ -289,22 +289,22 @@ export function BookedWhere({
   );
 }
 
-/** The collapsed row's Where line: the chapters, "Every chapter", or the warning. */
+/** The collapsed row's Where line: the chapters, "Every chapter", or the warning. Two lines before it cuts (360 px). */
 export function BookedWhereLine({ where }: { where: SupplierWhere | null }) {
   if (!where || where.kind === 'unread' || where.kind === 'no_chapters') return null;
   if (where.kind === 'everywhere') {
     return (
-      <span className="block truncate text-[13px] text-ink/70" data-where-line="everywhere">
+      <span className="line-clamp-2 text-[13px] leading-snug text-ink/70" data-where-line="everywhere">
         {WHERE_WORDS.everywhere}
       </span>
     );
   }
   return where.needsOne ? (
-    <span className="block truncate text-[13px] text-[rgb(var(--color-warn))]" data-where-line="needs-one">
+    <span className="line-clamp-2 text-[13px] leading-snug text-[rgb(var(--color-warn))]" data-where-line="needs-one">
       {WHERE_WORDS.needsOne}
     </span>
   ) : (
-    <span className="block truncate text-[13px] text-ink/70" data-where-line="set">
+    <span className="line-clamp-2 text-[13px] leading-snug text-ink/70" data-where-line="set">
       {where.names}
     </span>
   );

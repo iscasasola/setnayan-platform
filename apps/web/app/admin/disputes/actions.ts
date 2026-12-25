@@ -53,6 +53,15 @@ function nullIfBlank(raw: FormDataEntryValue | null): string | null {
 }
 
 /**
+ * A settlement the database refused, said on the page and never as an error page (walk, 24 Dec 2026). 42501 is its "only
+ * a full admin may settle": the console lets team members in, and these functions do not. The detail goes to the log.
+ */
+function refuseSettlement(error: { message: string; code?: string }): never {
+  console.error('[admin/disputes] settlement refused:', error.code, error.message);
+  redirect(`/admin/disputes?settled=${error.code === '42501' ? 'not_admin' : 'failed'}`);
+}
+
+/**
  * Apply a resolution to a vendor dispute. Captures resolution notes (required
  * for the two adjudicated lanes so there's an audit trail; optional for a
  * plain withdrawal) and stamps resolved_at = now(). Notifies the opener so
@@ -111,7 +120,7 @@ export async function resolveDispute(formData: FormData) {
     .eq('status', 'open')
     .select('dispute_id, public_id, opened_by_user_id')
     .maybeSingle();
-  if (error) throw new Error(error.message);
+  if (error) refuseSettlement({ message: error.message });
   if (!updated) {
     // Either the dispute_id doesn't exist or it's no longer open. Re-read so
     // the admin gets a useful message rather than a generic crash.
@@ -222,32 +231,33 @@ export async function settleDepositDispute(formData: FormData) {
   const note = String(formData.get('note') ?? '').trim();
 
   if (typeof eventVendorId !== 'string' || !eventVendorId) {
-    throw new Error('Invalid input');
+    redirect('/admin/disputes?settled=invalid');
   }
   if (
     typeof outcomeRaw !== 'string' ||
     !(DEPOSIT_OUTCOMES as readonly string[]).includes(outcomeRaw)
   ) {
-    throw new Error('Pick an outcome');
+    redirect('/admin/disputes?settled=invalid');
   }
   const outcome = outcomeRaw as DepositOutcome;
   // A settlement is a money decision about two other people. It must say why,
   // because the reason is shown to BOTH of them.
-  if (!note) throw new Error('Say what you confirmed — both parties are shown this note.');
+  if (!note) redirect('/admin/disputes?settled=needs_notes');
 
   const admin = createAdminClient();
 
   // Read the booking BEFORE settling: `payment_stands` clears the supplier's
   // words off the row to satisfy the one-way CHECK, and the audit row is where
   // they survive verbatim.
-  const { data: booking } = await admin
+  const { data: booking, error: bookingErr } = await admin
     .from('event_vendors')
     .select(
       'vendor_id, event_id, vendor_name, marketplace_vendor_id, deposit_paid_php, deposit_declined_at, deposit_decline_reason',
     )
     .eq('vendor_id', eventVendorId)
     .maybeSingle();
-  if (!booking) throw new Error('Booking not found');
+  if (bookingErr) refuseSettlement({ message: bookingErr.message });
+  if (!booking) redirect('/admin/disputes?settled=not_found');
   // The amount the ruling is about, from the payment log through the one rule
   // (lib/paid-to-vendor.ts). `deposit_paid_php` alone is NULL on every
   // couple-recorded deposit — the only kind that can be refused. Best-effort:
@@ -280,7 +290,7 @@ export async function settleDepositDispute(formData: FormData) {
     p_outcome: outcome,
     p_note: note,
   });
-  if (error) throw new Error(error.message);
+  if (error) refuseSettlement(error);
 
   const env = (data ?? {}) as { status?: string; claim?: string | null };
   if (env.status !== 'ok') {
@@ -401,23 +411,29 @@ export async function settlePaymentDispute(formData: FormData) {
   const outcomeRaw = String(formData.get('outcome') ?? '');
   const note = String(formData.get('note') ?? '').trim();
 
-  if (!paymentId) throw new Error('Invalid input');
+  if (!paymentId) redirect('/admin/disputes?settled=invalid');
   if (!(DEPOSIT_OUTCOMES as readonly string[]).includes(outcomeRaw)) {
-    throw new Error('Pick an outcome');
+    redirect('/admin/disputes?settled=invalid');
   }
   const outcome = outcomeRaw as DepositOutcome;
-  if (!note) throw new Error('Say what you confirmed — both parties are shown this note.');
+  if (!note) redirect('/admin/disputes?settled=needs_notes');
 
   const admin = createAdminClient();
 
   // Read BEFORE settling: `payment_stands` clears the supplier's words off the
   // row, and the audit row is where they survive verbatim.
-  const { data: pay } = await admin
+  const { data: pay, error: payErr } = await admin
     .from('event_vendor_payments')
     .select('payment_id, event_id, vendor_id, amount_php, payment_refused_at, payment_refusal_reason')
     .eq('payment_id', paymentId)
     .maybeSingle();
-  if (!pay) throw new Error('Payment not found');
+  if (payErr) refuseSettlement({ message: payErr.message });
+  if (!pay) redirect('/admin/disputes?settled=not_found');
+
+  // 🔁 Sent again already? Then "send it again" is never said to the couple. Unread counts as sent: a second ask costs money.
+  const { data: sent, error: sentErr } = await admin.rpc('refused_payments_sent_again', { p_payment_ids: [paymentId] });
+  if (sentErr) console.error('[admin/disputes] sent-again read failed (non-fatal):', sentErr.message);
+  const maybeSentAgain = Boolean(sentErr) || ((sent ?? []) as unknown[]).length > 0;
 
   // 🔑 The admin's OWN session: the function gates on is_admin(), which reads
   // auth.uid() — the service-role client carries no user and would be refused
@@ -428,7 +444,7 @@ export async function settlePaymentDispute(formData: FormData) {
     p_outcome: outcome,
     p_note: note,
   });
-  if (error) throw new Error(error.message);
+  if (error) refuseSettlement(error);
 
   const env = (data ?? {}) as { status?: string; claim?: string | null };
   if (env.status !== 'ok') {
@@ -484,7 +500,7 @@ export async function settlePaymentDispute(formData: FormData) {
           type: 'dispute_resolved',
           title,
           body:
-            outcome === 'not_received'
+            outcome === 'not_received' && !maybeSentAgain
               ? `${body} Your record of it is still on file — send it to ${supplierName} again.`
               : body,
           relatedUrl: `${routes.dashboard.vendors.workspace(eventId, eventVendorId)}?tab=payments`,

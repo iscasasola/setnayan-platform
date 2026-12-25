@@ -196,23 +196,20 @@ test('RLS: a supplier reads only their OWN album; the host reads none of it', as
   }
 });
 
-test('a BOOKED supplier can import into their OWN album from their own session (the route’s insert)', async () => {
-  // Unlike the credit ledger (service-role only), an import IS a session write
-  // — the same posture as vendor_papic_captures_vendor_insert. The credit
-  // balance check happens in the route, not in RLS; this test is scoped to
-  // the boundary RLS actually enforces: booked event + own profile.
+test('an import is written by the route on the server, never by a session — not even a booked supplier’s own', async () => {
+  // The route asks with the supplier's session (the booked event, the album's own photo), then writes the row and its
+  // credit on the server (`/api/vendor/papic-portfolio-import`), the credit ledger's own posture.
+  const row = `INSERT INTO public.vendor_papic_portfolio_photos
+           (vendor_profile_id, event_id, r2_object_key, credits_spent) VALUES ($1, $2, 'x', 1)`;
+  await db.query(row, [vendorA, eventId]);
   await setAuthUid(db, vendorUserA);
   await db.exec(`SET ROLE authenticated`);
   try {
     const insert = await db
-      .query(
-        `INSERT INTO public.vendor_papic_portfolio_photos
-           (vendor_profile_id, event_id, r2_object_key, credits_spent) VALUES ($1, $2, 'x', 1)`,
-        [vendorA, eventId],
-      )
+      .query(row, [vendorA, eventId])
       .then(() => 'inserted')
       .catch((e: Error) => e.message);
-    assert.equal(insert, 'inserted', 'a booked supplier must be able to import into their own album');
+    assert.match(insert, /permission denied/);
 
     // But they may NOT rewrite their own NSFW screen result — the background
     // screen runs on the service-role admin client precisely so this stays

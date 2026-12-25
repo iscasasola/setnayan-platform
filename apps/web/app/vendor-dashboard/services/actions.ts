@@ -20,6 +20,7 @@ import { createClient } from '@/lib/supabase/server';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { hashAndScanVendorImages, releaseCardPhotos } from '@/lib/vendor-image-repost-watch';
 import { cardCheckRefusal } from '@/lib/service-card-checks.server';
+import { parseClientRef, vendorOwnedMediaPolicy } from '@/lib/r2-client-ref';
 import { vendorQrGuardRejects } from '@/lib/vendor-qr-media-guard';
 import { VENDOR_QR_MEDIA_ERROR } from '@/lib/vendor-qr-guard-shared';
 import {
@@ -492,6 +493,25 @@ function parsePricingFields(formData: FormData): {
     }
   }
   return out;
+}
+
+/**
+ * Is one of these addresses neither the shop's own upload nor a file its cards or its page already hold? An older saved
+ * address stays good when a card is saved again. The database asks a session's own save the same question
+ * (`a_card_shows_its_own_shops_files`). An unread answer counts as "not held": the save says so and nothing is written.
+ */
+async function holdsAnotherFile(supabase: Awaited<ReturnType<typeof ensureProfile>>['supabase'], shopId: string, refs: (string | null)[]): Promise<boolean> {
+  const odd = refs.filter((r): r is string => Boolean(r) && !parseClientRef(r, vendorOwnedMediaPolicy(shopId)));
+  if (odd.length === 0) return false;
+  const [cards, page] = await Promise.all([
+    supabase.from('vendor_services').select('primary_photo_r2_key, showcase_photo_r2_keys, showcase_video_r2_key').eq('vendor_profile_id', shopId),
+    supabase.from('vendor_profiles').select('portfolio_r2_keys').eq('vendor_profile_id', shopId).maybeSingle(),
+  ]);
+  const held = new Set<string | null>((page.data as { portfolio_r2_keys: string[] | null } | null)?.portfolio_r2_keys ?? []);
+  for (const c of (cards.data ?? []) as { primary_photo_r2_key: string | null; showcase_photo_r2_keys: string[] | null; showcase_video_r2_key: string | null }[]) {
+    for (const r of [c.primary_photo_r2_key, c.showcase_video_r2_key, ...(c.showcase_photo_r2_keys ?? [])]) held.add(r);
+  }
+  return odd.some((r) => !held.has(r));
 }
 
 async function ensureProfile() {
@@ -1885,6 +1905,11 @@ export async function commitVendorService(formData: FormData) {
     return back((e as Error).message);
   }
 
+  // `save_vendor_service` runs with the service role, so the card's files are asked about here, by the table's own rule.
+  if (await holdsAnotherFile(supabase, profile.vendor_profile_id, [parsePrimaryPhoto(formData), ...showcase.showcase_photo_r2_keys, showcase.showcase_video_r2_key])) {
+    return back('One of these photos or clips is not in your shop’s files. Remove it and upload it again.');
+  }
+
   // 🔒 A BOOKED CLIENT IS USING THIS CARD → IT IS NOT EDITED (owner 19 Nov 2026). Asked before ANY write — the gift
   // clear and the `save_vendor_service` RPC below are both reachable only past this line. Fails closed on a refused read.
   if (!isCreate) {
@@ -2381,7 +2406,7 @@ export async function commitVendorService(formData: FormData) {
       if (addonErr) partProblems.push('the add-ons');
     }
     if (formData.get('refinement_keys') !== null) {
-      const refErr = await mergeServiceRefinements(supabase, profile.vendor_profile_id, category, formData);
+      const refErr = await mergeServiceRefinements(supabase, profile.vendor_profile_id, category, formData, createAdminClient());
       if (refErr) partProblems.push('the details');
     }
     const removedSlots = parseRemovedSlotIds(formData);

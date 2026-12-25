@@ -11,8 +11,9 @@ import { HOST_PREVIEW_PASS_COOKIE_NAME, hostPreviewCookieValue } from '@/lib/pas
  *
  * 🔒 IT GRANTS NOTHING NEW. It only marks THIS browser session (a cookie with no max-age) with the one event + guest
  * the held pass already names, and only when the rule itself just answered `set_aside_host` for this event — i.e.
- * the database confirmed a host and the browser really holds that pass. Without the pass, or for anybody who is not a
- * host, nothing is set. A POST (a form), never a link: a prefetch would run it.
+ * the database confirmed a host and the browser really holds that pass. 🪪 A guest signed in to their own seat who holds
+ * another guest's link gets the same press, "Open theirs" (`set_aside_seat`; guest walk, 25 Dec 2026). Without the pass,
+ * for a stranger, or for a pass somebody else's account holds, nothing is set. A POST (a form), never a link: a prefetch would run it.
  *
  * `do=back` removes the mark: the host is themselves again. Nothing is written to the database either way.
  */
@@ -32,7 +33,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const eventId = await eventIdForSlug(slug).catch(() => null);
   if (!eventId) return res;
   const { setAside } = await readGuestPassStanding({ eventId });
-  if (setAside?.standing === 'set_aside_host' && setAside.pass.event_id === eventId) {
+  if ((setAside?.standing === 'set_aside_host' || setAside?.standing === 'set_aside_seat') && setAside.pass.event_id === eventId) {
     res.cookies.set({
       name: HOST_PREVIEW_PASS_COOKIE_NAME,
       value: hostPreviewCookieValue(eventId, setAside.pass.guest_id),

@@ -21,6 +21,7 @@ import type { GuestRow } from '../../_lib/types';
 import { RsvpWidget } from '../../_components/rsvp-widget';
 import { NotYouSwitch } from '../../_components/not-you-switch';
 import { HeldPassLine } from '../../_components/held-pass-line';
+import { WhosePage } from '../../_components/whose-page';
 import { heldPassFirstNameFor } from '../../_lib/held-pass-name';
 import { readGuestPassStanding } from '@/lib/guest-session';
 import { submitInviteReply } from '../actions';
@@ -179,7 +180,7 @@ async function inviteReplyPage({ params, searchParams }: Props) {
   const heldAside = passHere?.setAside && passHere.setAside.pass.event_id === event.event_id ? passHere.setAside : null;
   const hostOpened = passHere?.standing === 'host_preview' ? passHere.session : null;
   const heldPassName =
-    heldAside || hostOpened
+    (heldAside && heldAside.standing !== 'set_aside_seat') || hostOpened
       ? await heldPassFirstNameFor(admin, event.event_id as string, (heldAside?.pass ?? hostOpened)!.guest_id)
       : null;
   /* 🖼 The reply card's picture lines, signed once (a file that is gone is not drawn — `signRsvpPictures`). */
@@ -270,7 +271,8 @@ async function inviteReplyPage({ params, searchParams }: Props) {
   const markPlays = animationOwned && !markAnimationSwitchedOff(event.monogram_studio_config);
   const signedIn = await getCurrentUser();
   // The host looking at the sample is not the guest — never prefill from them.
-  const user = canvas ? null : signedIn;
+  // …nor from the signed-in account when it opened somebody else's invitation: these would be the wrong person's answers.
+  const user = canvas || hostOpened ? null : signedIn;
 
   const replyLocked = guestListIsClosed({
     lockedAt: event.guest_count_locked_at as string | null,
@@ -451,7 +453,9 @@ async function inviteReplyPage({ params, searchParams }: Props) {
             {/* A host replying as their own row holds no pass to switch out of (`own_row`). */}
             {canvas || replyAs?.kind === 'own_row' ? null : <NotYouSwitch slug={home} erasesSelfie={guest.photo_source === 'selfie'} />}
           </div>
-          {heldAside ? (
+          {heldAside?.standing === 'set_aside_seat' ? (
+            <WhosePage slug={home} mode="asks" ownFirstName={(named.first_name as string | null) ?? null} />
+          ) : heldAside ? (
             <HeldPassLine
               slug={home}
               firstName={heldPassName}

@@ -9,6 +9,8 @@
  *   1 · signed-in HOST + another guest's pass → no pass (nobody is marked "You"); the page says it set one aside;
  *   2 · signed-in account bound to guest X + a pass for guest Y → no pass for Y; the viewer resolves to X (the seat);
  *   3 · signed OUT + a pass for Y → Y, exactly as before;
+ *   4b · a GUEST signed in to their own seat who pressed "Open theirs" on another guest's link → that guest, on the
+ *       same terms (guest walk, 25 Dec 2026); without the press, never;
  *   4 · a host who pressed "Open as <name>" → that guest, for this browser session; a stale mark for another guest
  *       or another event opens nothing;
  *   5 · a signed-in claimant (no standing on the event) + a pass nobody holds → the pass (the "Save it to <email>?"
@@ -194,10 +196,23 @@ test('4 · a host who pressed "Open as Milagros" sees her — only her, only on 
   assert.equal(await readGuestSession(), null, 'a mark for another guest opened Milagros');
   await browser({ account: HOST, hostOpens: rule.hostPreviewCookieValue(OTHER_EVENT, MILAGROS) });
   assert.equal(await readGuestSession(), null, 'a mark for another event opened her here');
-  // A non-host cannot use the mark at all.
+});
+
+test('4b · a guest who pressed "Open theirs" sees that one invitation; a stranger’s account never does', async () => {
+  fresh();
   members = [{ user_id: ACCOUNT, guest_id: COUSIN, member_type: 'guest' }];
   await browser({ account: ACCOUNT, hostOpens: rule.hostPreviewCookieValue(EVENT, MILAGROS) });
-  assert.equal(await readGuestSession(), null, 'a guest used the host’s preview mark');
+  assert.equal((await readGuestSession())?.guest_id, MILAGROS, 'the guest’s own press opened nothing');
+  assert.equal((await readGuestPassStanding()).standing, 'host_preview');
+  // Only the one they pressed, only here.
+  await browser({ account: ACCOUNT, hostOpens: rule.hostPreviewCookieValue(EVENT, GROOM) });
+  assert.equal(await readGuestSession(), null, 'a mark for another guest opened this one');
+  await browser({ account: ACCOUNT, hostOpens: rule.hostPreviewCookieValue(OTHER_EVENT, MILAGROS) });
+  assert.equal(await readGuestSession(), null, 'a mark for another event opened her here');
+  // 🔒 An account with no place on this event, and a pass that is somebody else's account's: the mark does nothing.
+  members = [{ user_id: SOMEONE_ELSE, guest_id: MILAGROS, member_type: 'guest' }];
+  await browser({ account: ACCOUNT, hostOpens: rule.hostPreviewCookieValue(EVENT, MILAGROS) });
+  assert.equal(await readGuestSession(), null, 'a stranger’s account opened an invitation another account keeps');
 });
 
 test('5 · a signed-in claimant keeps a pass nobody holds; a pass another account holds is not theirs', async () => {
@@ -243,7 +258,9 @@ test('the rule, every standing, in one table', () => {
   assert.equal(at(HOST, facts({ ownGuestIds: [GROOM], isHost: true })), 'set_aside_host');
   assert.equal(at(HOST, facts({ isHost: true }), MILAGROS), 'host_preview');
   assert.equal(at(ACCOUNT, facts({ ownGuestIds: [COUSIN] })), 'set_aside_seat');
-  assert.equal(at(ACCOUNT, facts({ ownGuestIds: [COUSIN] }), MILAGROS), 'set_aside_seat');
+  assert.equal(at(ACCOUNT, facts({ ownGuestIds: [COUSIN] }), MILAGROS), 'host_preview');
+  assert.equal(at(ACCOUNT, facts({ ownGuestIds: [COUSIN] }), GROOM), 'set_aside_seat');
+  assert.equal(at(ACCOUNT, facts({ passRowHolders: [SOMEONE_ELSE] }), MILAGROS), 'set_aside_held');
   assert.equal(at(ACCOUNT, facts({ passRowHolders: [SOMEONE_ELSE] })), 'set_aside_held');
   assert.equal(at(ACCOUNT, facts({})), 'claimant');
   for (const s of ['signed_out', 'own', 'claimant', 'host_preview'] as const) assert.equal(rule.passIsHonoured(s), true, s);

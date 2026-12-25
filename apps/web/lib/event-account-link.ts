@@ -277,7 +277,10 @@ export async function findSeatToConnect(
         .eq('event_id', eventId)
         .is('deleted_at', null)
         .maybeSingle();
-      if (row && !(await heldByOther(row.guest_id as string))) return await shape(row, 'cookie');
+      // 🔒 An account with a seat of its own here is never offered another guest's because it opened their link.
+      const own = row ? (await accountStandingOnEvent(admin, eventId, userId)).ownGuestIds : [];
+      const theirsNotMine = row && own.length > 0 && !own.includes(row.guest_id as string);
+      if (row && !theirsNotMine && !(await heldByOther(row.guest_id as string))) return await shape(row, 'cookie');
     }
 
     // 2. The account's email, on a row of THIS event.

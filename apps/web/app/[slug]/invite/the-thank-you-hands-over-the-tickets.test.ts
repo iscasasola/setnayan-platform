@@ -119,7 +119,7 @@ test('4 · no "Not now"; ONE save widget — with the ticket\'s keep actions aft
     ENTER,
     /const saveNode = saveShows \? \(\s*<SaveToAccount[\s\S]*?termsMissing=\{search\.keep === 'terms'\}[\s\S]*?carries=\{search\.keep === 'terms' \? 'your name, mobile, meal and your guests come along' : null\}/,
   );
-  assert.match(ENTER, /const saveShows =\s*!canvas && account\.kind !== 'host_viewing' && \(nothingToSave \|\| search\.keep === 'terms' \|\| status === 'attending'\);/);
+  assert.match(ENTER, /const saveShows =\s*!canvas && !openedTheirs && account\.kind !== 'host_viewing' && \(nothingToSave \|\| search\.keep === 'terms' \|\| status === 'attending'\);/);
   // 🔢 ONE OFFER PER PAGE (owner: "there is already a save to my account"): one SaveToAccount mount, drawn in ONE of two
   // places that exclude each other — under Save · Wallet when the full ticket is drawn, else after the ticket's place.
   assert.equal(ENTER.split('<SaveToAccount').length - 1, 1, 'the thank-you mounts two save offers');

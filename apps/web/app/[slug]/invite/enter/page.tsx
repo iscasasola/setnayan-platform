@@ -32,6 +32,7 @@ import { eventWordsFor } from '../../_lib/event-words';
 import { plusOneSeatsFor } from '../../_lib/plus-one-seats.server';
 import { thankYouWords } from '../../_lib/thank-you-words';
 import { SaveToAccount } from '../../_components/save-to-account';
+import { WhosePage } from '../../_components/whose-page';
 import { InviteQrPanel } from '../_components/invite-qr-panel';
 import { passCardEligibilityFor, plusOnePassCardIds, readTicketSeats } from '@/lib/pass-card.server';
 import { PASS_CARD_ROUTE, PASS_CARD_WORDS, passCardLine } from '@/lib/pass-card';
@@ -72,7 +73,7 @@ import {
   type PassHopMissRule,
 } from '@/lib/guest-pass-hop';
 import { ensureTileReentryCode, mintReentryCode } from '@/lib/guest-reentry.server';
-import { GUEST_SESSION_COOKIE_NAME, readGuestSession } from '@/lib/guest-session';
+import { GUEST_SESSION_COOKIE_NAME, readGuestPassStanding, readGuestSession } from '@/lib/guest-session';
 import { isInAppWebview } from '@/lib/guest-one-path';
 import { recordFault } from '@/lib/telemetry/fault-log';
 import { loadPreviewPerson } from '../../_lib/preview-person.server';
@@ -531,6 +532,18 @@ async function inviteEnterPage({ params, searchParams }: Props) {
 
   // ── THE ONE ACCOUNT BUTTON — the same decision the Event Hub's card makes.
   const user = await viewerAhead;
+  /* 🪪 Signed in as one guest, holding another's link: whose page this is, said first (`whose-page.tsx`). Nothing of the
+     other guest — not a name — until they open it; and once open, nothing of it is offered to this account. */
+  const pass = canvas ? null : await readGuestPassStanding({ eventId: event.event_id as string });
+  const managesEvent = user ? await loadHostMembership(admin, event.event_id as string, user.id) : false;
+  const openedTheirs = pass?.standing === 'host_preview' && !managesEvent;
+  const ownFirstName = (guest.first_name as string | null) ?? null;
+  const whosePage =
+    pass?.setAside?.standing === 'set_aside_seat' && pass.setAside.pass.event_id === event.event_id ? (
+      <WhosePage slug={home} mode="asks" ownFirstName={ownFirstName} />
+    ) : openedTheirs ? (
+      <WhosePage slug={home} mode="opened" theirFirstName={ownFirstName} />
+    ) : null;
   const account = guestAccountState({
     viewerUserId: user?.id ?? null,
     viewerEmail: user?.email ?? null,
@@ -542,7 +555,7 @@ async function inviteEnterPage({ params, searchParams }: Props) {
     }),
     seatIsCouple: isCoupleSeat(guest.role as string | null),
     // 🔒 A host on a guest's thank-you is never offered the seat (lib/seat-binding.ts `'manager'`).
-    viewerManagesEvent: user ? await loadHostMembership(admin, event.event_id as string, user.id) : false,
+    viewerManagesEvent: managesEvent,
   });
   const userAgent = (await headers()).get('user-agent');
 
@@ -564,7 +577,7 @@ async function inviteEnterPage({ params, searchParams }: Props) {
      on or needs told — the offer, a seat to confirm, a sign-in, saved, kept elsewhere — or to finish a press that came
      back for the Terms. Never for a host, never on the Maker's canvas. */
   const saveShows =
-    !canvas && account.kind !== 'host_viewing' && (nothingToSave || search.keep === 'terms' || status === 'attending');
+    !canvas && !openedTheirs && account.kind !== 'host_viewing' && (nothingToSave || search.keep === 'terms' || status === 'attending');
   /* 🪪 KEEP YOUR TICKET ON EVERY PHONE — the ONE save widget on this page (owner 2026-10-25: option A of
      prototypes/save_to_account_2026-10-25; "create a proper widget to link this event to your account"; "but we are
      supposed to have that with the save to wallet, correct?"). Drawn with the ticket's keep actions — directly under
@@ -776,7 +789,8 @@ async function inviteEnterPage({ params, searchParams }: Props) {
         {hub.ground}
         <InAppBar handoff={inApp} />
         <DoorShell brand="foot" eyebrow={justIn ? REQUEST_WORDS.inTitle : stageEyebrow} title={title} sub={justIn ? REQUEST_WORDS.inSub(hosts, null) : (inviteLine ?? undefined)} skin={skin}>
-          {saved ? <DoorNotice kind={saved.kind}>{saved.text}</DoorNotice> : null}
+          {whosePage}
+        {saved ? <DoorNotice kind={saved.kind}>{saved.text}</DoorNotice> : null}
           {/* 📅 STILL THE SAVE THE DATE: the landing says so and asks for nothing — no "please reply", no Reply
               button, no ticket promised for a reply nobody is offered (`LandingSaveTheDate`). The invitation's
               launch — the clock, or the couple's pin — brings today's landing back. */}
@@ -844,6 +858,7 @@ async function inviteEnterPage({ params, searchParams }: Props) {
             appleWallet={appleWallet}
           />
         ) : null}
+        {whosePage}
         {saved ? <DoorNotice kind={saved.kind}>{saved.text}</DoorNotice> : null}
         {canvas && wordKeys ? (
           <RsvpCanvasBridge />

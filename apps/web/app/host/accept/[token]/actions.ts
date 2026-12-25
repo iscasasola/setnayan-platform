@@ -1,11 +1,10 @@
 'use server';
 
-import { logQueryError } from '@/lib/supabase/error-detect';
-
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { acceptInviteIntoSeat } from '@/lib/accept-host-invite';
 import { fetchPendingHostInvite } from '@/lib/event-moderators';
 import { stampCoordinatorConsentRevoked } from '@/lib/coordinator-consent-revoke';
 
@@ -69,22 +68,12 @@ export async function acceptHostInvite(formData: FormData) {
     );
   }
 
-  // Stamp accept.
-  const { error } = await admin
-    .from('event_moderators')
-    .update({
-      user_id: user.id,
-      accepted_at: new Date().toISOString(),
-      invitation_token: null,
-      updated_at: new Date().toISOString(),
-    })
-    .eq('moderator_id', invite.moderator_id);
-
-  if (error) {
-    // A2-A9 (SW-RAWDB): the database's words go to the log, never into the address or onto the card.
-    logQueryError('HostAccept.accept', error, { moderator_id: invite.moderator_id }, 'graceful_degrade');
-    redirect(`/host/accept/${token}?error=accept_failed`);
-  }
+  // Their own row, or the seat they held on this event before (one seat per person per event). The database's words go
+  // to the log, never into the address or onto the card (A2-A9, SW-RAWDB).
+  const outcome = await acceptInviteIntoSeat(admin, invite, user.id);
+  if (outcome === 'refused') redirect(`/host/accept/${token}?error=accept_failed`);
+  if (outcome === 'withdrawn') redirect(`/host/accept/${token}?error=revoked`);
+  if (outcome === 'already') redirect(`/dashboard/${invite.event_id}`);
 
   // The coordinator event_members row is minted by the DATABASE now —
   // trigger `sync_delegate_membership` (migration 20271161203067), owner

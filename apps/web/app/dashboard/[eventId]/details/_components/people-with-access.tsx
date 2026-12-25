@@ -440,7 +440,7 @@ function PersonItem({
             {row.ended ? ' · access ended' : row.lastDay ? ` · until ${dayLabel(row.lastDay)}` : ''}
           </p>
           {row.waitsBehind ? (
-            <p className="text-[12px] text-ink/70" data-person-waits={row.waitsBehind}>
+            <p className="text-sn-sm text-ink/70" data-person-waits={row.waitsBehind}>
               {seatWaitsLine(row)}
             </p>
           ) : null}

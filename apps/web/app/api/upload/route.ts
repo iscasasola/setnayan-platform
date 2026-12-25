@@ -54,6 +54,7 @@ import {
 import { checkSupplierStorage, recordShopUpload } from '@/lib/supplier-storage.server';
 import { hubMusicUploadRefusal, hubMusicUploadRule } from '@/lib/hub-music';
 import { isAdminProfile } from '@/lib/admin/admin-predicate';
+import { mayActForEvent } from '@/lib/event-upload-access';
 
 /**
  * Presigned-URL endpoint used by `<FileUpload>` to upload files directly to
@@ -770,13 +771,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       // client so RLS decides. An order id checked against `events` can only
       // ever come back empty — that is the live break this branch fixes, and
       // it is why the third arm exists rather than a widened default.
+      // An event is the exception to "may they read it": more people can open an
+      // event than may add to its folders, so that kind asks who may act for it.
       const { data: owned } =
         tenancy.kind === 'event'
-          ? await supabase
-              .from('events')
-              .select('event_id')
-              .eq('event_id', tenancy.id)
-              .maybeSingle()
+          ? { data: (await mayActForEvent(supabase, user.id, tenancy.id)) ? { event_id: tenancy.id } : null }
           : tenancy.kind === 'order'
             ? await supabase
                 .from('orders')

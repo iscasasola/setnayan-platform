@@ -104,7 +104,8 @@ const ROOT_CARRIES: Record<string, 'event' | 'thread' | 'order' | 'vendor' | 'us
  * creates.
  */
 const KIND_TABLE: Record<string, string | null> = {
-  event: 'events',
+  // An event asks who may ACT for it (`mayActForEvent`), not who may read its row.
+  event: 'event_members',
   thread: 'chat_threads',
   order: 'orders',
   vendor: 'vendor_profiles',
@@ -226,12 +227,14 @@ test('the route checks each tenancy kind against its OWN table', () => {
   // A kind the resolver can return but the route cannot check would fail
   // closed exactly like the original bug, silently.
   const route = readFileSync(join(process.cwd(), 'app/api/upload/route.ts'), 'utf8');
+  const access = readFileSync(join(process.cwd(), 'lib/event-upload-access.ts'), 'utf8');
+  assert.match(route, /mayActForEvent\(supabase, user\.id, tenancy\.id\)/);
   // Every kind the resolver can return must have somewhere to be confirmed.
   // A kind with no arm fails closed exactly like the original bug, silently.
   for (const [kind, table] of Object.entries(KIND_TABLE)) {
     if (table === null) continue;
     assert.ok(
-      route.includes(`from('${table}')`),
+      (kind === 'event' ? access : route).includes(`from('${table}')`),
       `${kind} tenancy must be checked against ${table} — without an arm every upload under that prefix is refused 403`,
     );
   }
@@ -315,7 +318,7 @@ test('the upload route calls the rule and refuses on failure', () => {
   assert.match(src, /status: 403/);
   // RLS is the check — the read must run on the CALLER's client, never the
   // service-role one, or the guard proves nothing.
-  assert.match(src, /await supabase\s*\n?\s*\.from\('events'\)/);
+  assert.match(src, /await mayActForEvent\(supabase, /);
   assert.match(src, /await supabase\s*\n?\s*\.from\('chat_threads'\)/);
   assert.doesNotMatch(
     src.slice(src.indexOf('tenancyForPathPrefix')),

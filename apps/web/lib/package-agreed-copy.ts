@@ -38,10 +38,13 @@ export type AgreedPackage = {
   items: VendorPackageItemRow[];
 };
 
+/** The two columns of a booking its package is read from. */
+export type BookedPackageCols = { package_id: string; customizations_json: unknown };
+
 /** The copy of what is being booked, or null when it does not hold together: then nothing is booked. */
 export function buildAgreedPackage(pkg: VendorPackageWithItems & Partial<PackageGiftColumns>): AgreedPackage | null {
   const { items, ...row } = pkg;
-  return readAgreedPackage({ agreed_package: { version: AGREED_PACKAGE_VERSION, package: row, items } });
+  return readAgreedPackage({ package_id: pkg.package_id, customizations_json: { agreed_package: { version: AGREED_PACKAGE_VERSION, package: row, items } } });
 }
 
 const isText = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
@@ -52,14 +55,17 @@ const centavos = (v: unknown): number | null => {
   return Number.isSafeInteger(n) && n >= 0 ? n : null;
 };
 
-/** The copy on a booking, or null when there is none or any part of it is unreadable: half a copy would hide a line. */
-export function readAgreedPackage(customizationsJson: unknown): AgreedPackage | null {
-  const raw = isObject(customizationsJson) ? customizationsJson.agreed_package : null;
+/**
+ * The copy on a booking, or null when there is none, when it is of another package than the one booked, or when any part
+ * of it is unreadable: half a copy would hide a line.
+ */
+export function readAgreedPackage(booking: BookedPackageCols): AgreedPackage | null {
+  const raw = isObject(booking.customizations_json) ? booking.customizations_json.agreed_package : null;
   if (!isObject(raw) || raw.version !== AGREED_PACKAGE_VERSION || !isObject(raw.package) || !Array.isArray(raw.items)) return null;
   const p = raw.package;
   const total = centavos(p.total_price_centavos);
   const pool = centavos(p.consumable_budget_centavos);
-  if (!isText(p.package_id) || !isText(p.vendor_profile_id) || !isText(p.package_name) || total === null || pool === null) return null;
+  if (!isText(p.package_id) || p.package_id !== booking.package_id || !isText(p.vendor_profile_id) || !isText(p.package_name) || total === null || pool === null) return null;
 
   const items: VendorPackageItemRow[] = [];
   for (const i of raw.items as unknown[]) {
@@ -80,20 +86,20 @@ export function readAgreedPackage(customizationsJson: unknown): AgreedPackage | 
 
 /** What a booking holds: its copy, else the live package. Null when there is neither. */
 export function bookedPackage(
-  customizationsJson: unknown,
+  booking: BookedPackageCols,
   live: { row: VendorPackageRow | null | undefined; items: ReadonlyArray<VendorPackageItemRow> | null | undefined },
 ): VendorPackageWithItems | null {
-  const copy = readAgreedPackage(customizationsJson);
+  const copy = readAgreedPackage(booking);
   if (copy) return { ...copy.package, items: copy.items };
   return live.row ? { ...live.row, items: live.items ?? [] } : null;
 }
 
 /** The lines alone, for the readers that need no package row. */
 export function bookedPackageItems(
-  customizationsJson: unknown,
+  booking: BookedPackageCols,
   live: ReadonlyArray<VendorPackageItemRow> | null | undefined,
 ): ReadonlyArray<VendorPackageItemRow> {
-  return readAgreedPackage(customizationsJson)?.items ?? live ?? [];
+  return readAgreedPackage(booking)?.items ?? live ?? [];
 }
 
 /**

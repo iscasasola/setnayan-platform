@@ -12,6 +12,9 @@ import { removeItemFromPackage } from '../../actions';
  * SWIPE and the removal waits out the Undo window (`deleteWithUndo`) — the same `removeItemFromPackage` with the same
  * FormData (`event_id` · `booking_id` · `item_id`), so its refusals (a required line, a package not booked) and the
  * "Removed" section with its consumable credit are exactly as before. Undo inside the window writes nothing.
+ *
+ * A refusal the action answers with words brings the row back and is said under it, where it stays: the toast closes
+ * by itself, and its own sentence could only say "try again".
  */
 export function PackageItemSwipe({
   eventId,
@@ -31,6 +34,7 @@ export function PackageItemSwipe({
   children: ReactNode;
 }) {
   const [gone, setGone] = useState(false);
+  const [refusal, setRefusal] = useState<string | null>(null);
   if (gone) return <li hidden data-swipe-gone="" />;
   return (
     <>
@@ -43,14 +47,20 @@ export function PackageItemSwipe({
         onDelete={() =>
           deleteWithUndo({
             label: `“${name}” removed from the package`,
-            hide: () => setGone(true),
+            hide: () => {
+              setRefusal(null);
+              setGone(true);
+            },
             restore: () => setGone(false),
-            commit: () => {
+            commit: async () => {
               const fd = new FormData();
               fd.set('event_id', eventId);
               fd.set('booking_id', bookingId);
               fd.set('item_id', itemId);
-              return removeItemFromPackage(fd);
+              const answer = await removeItemFromPackage(fd);
+              if (!answer) return;
+              setRefusal(answer.error);
+              setGone(false);
             },
             failed: `Couldn’t remove “${name}”. It’s back — try again.`,
           })
@@ -58,6 +68,13 @@ export function PackageItemSwipe({
       >
         <div className={className}>{children}</div>
       </SwipeToDelete>
+      {refusal ? (
+        <li>
+          <p role="alert" className="text-sm text-danger-900">
+            {refusal}
+          </p>
+        </li>
+      ) : null}
     </>
   );
 }

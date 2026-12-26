@@ -232,7 +232,7 @@ export async function countActiveBookings(
     const line = lineOf.get(r.booking_id);
     // A locked booking whose line is gone still counts: nothing says it ended.
     if (!line) return r.status === 'locked';
-    if (question === 'online' && (line.status === 'delivered' || line.status === 'complete') && readAgreedPackage(r.customizations_json)) return false;
+    if (question === 'online' && (line.status === 'delivered' || line.status === 'complete') && readAgreedPackage({ package_id: packageId, customizations_json: r.customizations_json })) return false;
     if ((BOOKED_EVENT_VENDOR_STATUSES as readonly string[]).includes(line.status)) return true;
     // An ask past its deadline is over for the shop's desk too, whether or not the row says so yet.
     return r.status === 'considering' && line.lock_request_state === 'pending' && lockAskPhase(line.lock_request_expires_at, Date.now()) === 'answerable';

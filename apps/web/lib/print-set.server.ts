@@ -475,11 +475,11 @@ export async function readCatererMenu(admin: SupabaseClient, eventId: string): P
   for (const b of rows) {
     const cj = b.customizations_json as { removed_item_ids?: unknown } | null;
     const removed = Array.isArray(cj?.removed_item_ids) ? (cj!.removed_item_ids as unknown[]).filter((v): v is string => typeof v === 'string') : [];
-    const dishes = keptItemRows(bookedPackageItems(b.customizations_json, items.filter((i) => i.package_id === b.package_id)), removed)
+    const dishes = keptItemRows(bookedPackageItems(b, items.filter((i) => i.package_id === b.package_id)), removed)
       .filter((i) => MENU_CATEGORIES.has(resolveVendorCategory(i.canonical_service)))
       .map((i) => i.service_description?.replace(/\s+/g, ' ').trim())
       .filter((d): d is string => Boolean(d));
-    if (dishes.length) out.push({ title: (readAgreedPackage(b.customizations_json)?.package.package_name ?? names.get(b.package_id))?.trim() || '', dishes });
+    if (dishes.length) out.push({ title: (readAgreedPackage(b)?.package.package_name ?? names.get(b.package_id))?.trim() || '', dishes });
   }
   return out;
 }

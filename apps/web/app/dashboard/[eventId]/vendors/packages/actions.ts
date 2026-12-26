@@ -810,10 +810,13 @@ export async function releasePackage(formData: FormData) {
  * row for that canonical_service, and refunds the replacement value
  * into the consumable pool (when is_consumable_flexible is TRUE).
  *
+ * A refusal the couple should read is ANSWERED as `{ error }`: production
+ * replaces the words of a thrown one.
+ *
  * Useful for "I want the package but skip the photobooth — I already
  * booked one separately."
  */
-export async function removeItemFromPackage(formData: FormData) {
+export async function removeItemFromPackage(formData: FormData): Promise<{ error: string } | void> {
   await refuseLimitedHelper(formData.get('event_id'), 'vendors');
   const eventId = formData.get('event_id');
   const bookingId = formData.get('booking_id');
@@ -850,7 +853,7 @@ export async function removeItemFromPackage(formData: FormData) {
 
   // What was booked: the copy kept with the booking. Only a booking made before the copy existed reads the live package.
   let changedSince = false;
-  let pkg: VendorPackageWithItems | null = bookedPackage(booking.customizations_json, { row: null, items: null });
+  let pkg: VendorPackageWithItems | null = bookedPackage(booking, { row: null, items: null });
   if (!pkg) {
     const { data: pkgRow, error: pkgErr } = await supabase
       .from('vendor_packages')
@@ -896,7 +899,7 @@ export async function removeItemFromPackage(formData: FormData) {
     const readErr = pkgErr ?? itemsErr ?? optionsErr;
     if (readErr) {
       console.error('[supabase-error] removeItemFromPackage: the live package', readErr);
-      throw new Error('We couldn’t read this package, so nothing was removed. Try again.');
+      return { error: 'We couldn’t read this package, so nothing was removed. Try again.' };
     }
     if (!pkgRow) throw new Error('Package not found');
     pkg = {
@@ -942,14 +945,14 @@ export async function removeItemFromPackage(formData: FormData) {
     // posture as the credit purchase with no recorded price below. Only
     // bookings locked before the snapshot shipped can land here, and prod has
     // none (0 locked bookings).
-    throw new Error(
-      'This booking was confirmed before prices were recorded. Ask support to re-price it before removing a line.',
-    );
+    return {
+      error: 'This booking was confirmed before prices were recorded. Ask support to re-price it before removing a line.',
+    };
   }
 
   // A booking without a copy, whose package no longer gives the agreed total: a new total would be a guess.
   if (changedSince) {
-    throw new Error('The supplier changed this package after you booked it, so we can’t work out the new total. Ask support to check this booking.');
+    return { error: 'The supplier changed this package after you booked it, so we can’t work out the new total. Ask support to check this booking.' };
   }
 
   // Credit already spent on the vendor's other services survives a line removal

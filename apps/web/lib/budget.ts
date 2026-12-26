@@ -530,7 +530,7 @@ export async function buildVendorPricingLookup(
     if (!bookingId) continue;
     const booking = packageBookings.find((b) => b.booking_id === bookingId);
     if (!booking) continue;
-    const items = bookedPackageItems(booking.customizations_json, itemsByPackageId.get(booking.package_id));
+    const items = bookedPackageItems(booking, itemsByPackageId.get(booking.package_id));
     const vendorBusinessName =
       profileNameById.get(ev.marketplace_vendor_id as string) ?? ev.vendor_name;
     const controlled: VendorControlledLineItem[] = packageBudgetLineItems({

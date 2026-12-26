@@ -159,8 +159,8 @@ test('the couple’s own booking keeps the whole package, and still reads it whe
   await db.query(`INSERT INTO public.event_members (event_id, user_id, member_type) VALUES ($1, $2, 'couple')`, [F.event, F.other]);
   await db.query(`UPDATE public.vendor_packages SET is_active = false, package_name = 'Renamed' WHERE package_id = $1`, [F.pkg]);
 
-  const mine = (await couple.from('event_vendor_packages').select('customizations_json').eq('booking_id', F.booking).maybeSingle()) as unknown as { data: { customizations_json: unknown } };
-  const booked = bookedPackage(mine.data.customizations_json, { row: null, items: null });
+  const mine = (await couple.from('event_vendor_packages').select('package_id, customizations_json').eq('booking_id', F.booking).maybeSingle()) as unknown as { data: { package_id: string; customizations_json: unknown } };
+  const booked = bookedPackage(mine.data, { row: null, items: null });
   assert.equal(booked?.package_name, 'Garden table');
   assert.deepEqual(booked?.items.map((i) => i.service_description), ['Long table for eighty']);
 

@@ -1140,7 +1140,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
       }
 
       // As agreed: the copy kept with the booking, else the live package (a booking made before the copy).
-      const pkg = bookedPackage(booking.customizations_json, {
+      const pkg = bookedPackage(booking, {
         row: pkgRowRaw as VendorPackageRow | null,
         items: itemsRaw as VendorPackageItemRow[] | null,
       });

@@ -45,38 +45,41 @@ const snapshot = buildPricingSnapshot({ pkg: AT_LOCK, chosenOptionIds: [], extra
 const stored = (over: PackageCustomizationsStored = {}): PackageCustomizationsStored => ({ pricing_snapshot: snapshot, ...over });
 const withCopy = (over: PackageCustomizationsStored = {}) => JSON.parse(JSON.stringify(stored({ agreed_package: buildAgreedPackage(AT_LOCK), ...over }))) as PackageCustomizationsStored;
 
+const booking = (customizations_json: unknown) => ({ package_id: 'PKG', customizations_json });
+
 test('a booking with its copy reads the copy: name, price, lines, values and gift', () => {
-  const booked = bookedPackage(withCopy(), { row: NOW, items: NOW.items })!;
+  const booked = bookedPackage(booking(withCopy()), { row: NOW, items: NOW.items })!;
   assert.equal(booked.package_name, 'Garden table');
   assert.equal(booked.description, 'As agreed');
   assert.equal(booked.total_price_centavos, 80_000_00);
   assert.deepEqual(booked.items.map((i) => [i.service_description, i.replacement_value_centavos]), [['Long table', 30_000_00], ['Cake', 10_000_00]]);
-  assert.equal(readAgreedPackage(withCopy())!.package.includes_setnayan_gift, true);
-  assert.equal(bookedPackage(withCopy(), { row: null, items: null })!.package_name, 'Garden table', 'an offline package took the booking with it');
+  assert.equal(readAgreedPackage(booking(withCopy()))!.package.includes_setnayan_gift, true);
+  assert.equal(bookedPackage(booking(withCopy()), { row: null, items: null })!.package_name, 'Garden table', 'an offline package took the booking with it');
 });
 
 test('a booking made before the copy reads the live package, as it always did', () => {
-  assert.equal(bookedPackage(stored(), { row: NOW, items: NOW.items })!.package_name, 'Hall table');
-  assert.deepEqual(bookedPackageItems(null, NOW.items), NOW.items);
-  assert.equal(bookedPackage(stored(), { row: null, items: null }), null);
+  assert.equal(bookedPackage(booking(stored()), { row: NOW, items: NOW.items })!.package_name, 'Hall table');
+  assert.deepEqual(bookedPackageItems(booking(null), NOW.items), NOW.items);
+  assert.equal(bookedPackage(booking(stored()), { row: null, items: null }), null);
 });
 
 test('half a copy is no copy, and a package that makes none is not booked', () => {
   const broken = withCopy();
   (broken.agreed_package as { items: Array<Record<string, unknown>> }).items[1]!.replacement_value_centavos = 'much';
-  assert.equal(readAgreedPackage(broken), null);
+  assert.equal(readAgreedPackage(booking(broken)), null);
+  assert.equal(readAgreedPackage({ package_id: 'OTHER', customizations_json: withCopy() }), null, 'a copy of another package was read');
   assert.equal(buildAgreedPackage({ ...AT_LOCK, package_name: '' }), null);
-  assert.equal(readAgreedPackage({ agreed_package: { version: 2 } }), null);
+  assert.equal(readAgreedPackage(booking({ agreed_package: { version: 2 } })), null);
 });
 
 test('Budget lists the agreed lines, and a removed one stays out', () => {
   const cj = withCopy({ removed_item_ids: ['cake'] });
-  const lines = packageBudgetLineItems({ items: bookedPackageItems(cj, NOW.items), customizationsJson: cj, vendorBusinessName: 'Shop' });
+  const lines = packageBudgetLineItems({ items: bookedPackageItems(booking(cj), NOW.items), customizationsJson: cj, vendorBusinessName: 'Shop' });
   assert.deepEqual(lines.map((l) => [l.label, l.amount_php]), [['Long table', 30_000]]);
 });
 
 test('a removal is priced from the copy, whatever the shop did since', () => {
-  const pkg = bookedPackage(withCopy(), { row: NOW, items: NOW.items })!;
+  const pkg = bookedPackage(booking(withCopy()), { row: NOW, items: NOW.items })!;
   const again = repriceAfterRemoval({ pkg, snapshot, removedItemIds: ['cake'], additions: [], catalogue: [], lockedTotalCentavos: 80_000_00 });
   assert.ok(again.ok && again.bookingTotalCentavos === 70_000_00);
 });
@@ -111,6 +114,20 @@ test('every surface that shows a booking’s package reads it through the one fu
     'lib/budget.ts',
     'lib/print-set.server.ts',
   ]) {
-    assert.match(code(rel), /bookedPackage(Items)?\((typedBooking|booking|b)\.customizations_json/, `${rel} reads the live package`);
+    assert.match(code(rel), /bookedPackage(Items)?\((typedBooking|booking|b), /, `${rel} reads the live package`);
   }
+});
+
+test('a refused removal is said on the row, in the action’s own words', () => {
+  const src = code('app/dashboard/[eventId]/vendors/packages/actions.ts');
+  const removal = src.slice(src.indexOf('export async function removeItemFromPackage'));
+  // Production replaces the words of a thrown server action, so these three are answers.
+  for (const words of ['The supplier changed this package after you booked it', 'We couldn’t read this package, so nothing was removed', 'This booking was confirmed before prices were recorded']) {
+    const at = removal.indexOf(words);
+    assert.ok(at > 0, words);
+    assert.match(removal.slice(at - 40, at), /return \{\s*error: '$/, `thrown, so the couple never reads it: ${words}`);
+  }
+  const row = code('app/dashboard/[eventId]/vendors/packages/[bookingId]/_components/package-item-swipe.tsx');
+  assert.match(row, /setRefusal\(answer\.error\)/);
+  assert.match(row, /role="alert"[\s\S]{0,120}\{refusal\}/);
 });

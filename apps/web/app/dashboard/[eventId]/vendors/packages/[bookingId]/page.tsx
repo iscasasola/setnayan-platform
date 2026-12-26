@@ -101,12 +101,12 @@ export default async function PackageBookingPage({ params }: Props) {
       'graceful_degrade',
     );
   }
-  const booked = bookedPackage(typedBooking.customizations_json, {
+  const booked = bookedPackage(typedBooking, {
     row: pkgRow as VendorPackageRow | null,
     items: itemsRows as VendorPackageItemRow[] | null,
   });
   if (!booked) notFound();
-  const itemsMeasured = readAgreedPackage(typedBooking.customizations_json) !== null || (!itemsError && itemsRows !== null);
+  const itemsMeasured = readAgreedPackage(typedBooking) !== null || (!itemsError && itemsRows !== null);
 
   const pkg: VendorPackageWithItems = {
     ...booked,

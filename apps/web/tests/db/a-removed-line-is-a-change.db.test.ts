@@ -235,6 +235,22 @@ test('the database holds the floor by itself on this same row', async () => {
   await assert.rejects(db.query(`SELECT public.record_agreed_price_change($1, $2, 70000)`, [w.event, w.anchor]), /CHANGE_BELOW_PAID_FLOOR/);
 });
 
+test('a booking with no agreed total on record is refused before anything is written, also when it has change lines', async () => {
+  for (const first of [null, 0]) {
+    const w = await booked();
+    await db.query(`SELECT public.record_agreed_price_change($1, $2, 90000)`, [w.event, w.anchor]);
+    await db.exec(`SET session_replication_role = replica`);
+    await db.query(`UPDATE public.event_vendors SET total_cost_php = $1 WHERE vendor_id = $2`, [first, w.anchor]);
+    await db.exec(`SET session_replication_role = origin`);
+    const answer = await money(w, 80_000, 70_000);
+    assert.ok(!answer.ok);
+    assert.match(answer.error, /Ask support to check this booking/);
+    const { rows } = await db.query<{ t: string | null }>(`SELECT total_cost_php::int::text AS t FROM public.event_vendors WHERE vendor_id = $1`, [w.anchor]);
+    assert.equal(rows[0]!.t, first === null ? null : '0', 'the new total was written as the first price');
+    assert.deepEqual((await read(w)).changes, [10_000]);
+  }
+});
+
 test('the booking fee follows: a pending one is billed on the new total, a paid one leaves a credit', async () => {
   const pending = await booked();
   await mint(pending);

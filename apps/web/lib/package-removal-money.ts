@@ -18,6 +18,7 @@ export type RemovalMoney =
   | { ok: false; error: string };
 
 const NOT_RECORDED = 'We couldn’t change the agreed total, so nothing was removed. Try again.';
+const NO_AGREED_TOTAL = 'This booking has no agreed total on record, so we can’t work out the new one. Ask support to check this booking.';
 const LABEL_MAX = 64;
 
 export async function recordRemovalAsChange(
@@ -47,6 +48,13 @@ export async function recordRemovalAsChange(
   // An extra that was in the price takes nothing off, so there is no change to record.
   if (takenOffCentavos <= 0) return { ok: true, vendorProfileId, undo: async () => {} };
 
+  // `record_agreed_price_change` writes the first price of a booking that has none; a removal must never do that.
+  const headline = Math.round(Number(row.total_cost_php ?? 0) * 100);
+  if (!(headline > 0)) {
+    console.error('[removeItemFromPackage] the booking has no agreed total to change', bookingId);
+    return { ok: false, error: NO_AGREED_TOTAL };
+  }
+
   const [lines, paid] = await Promise.all([
     admin.from('event_vendor_line_items').select('amount_php, is_change_delta').eq('vendor_id', row.vendor_id),
     admin
@@ -59,7 +67,6 @@ export async function recordRemovalAsChange(
   ]);
   if (lines.error || !lines.data) return refuse('from:event_vendor_line_items.select', lines.error);
   if (paid.error || !paid.data) return refuse('from:event_vendor_payments.select', paid.error);
-  const headline = Math.round(Number(row.total_cost_php ?? 0) * 100);
   const agreed = headline + Math.round(sumAmountPhp(splitVendorLines(lines.data as ChangeLineRow[]).changes) * 100);
   const next = agreed - takenOffCentavos;
 

@@ -168,7 +168,7 @@ test('the deposit card shows the supplier’s methods FIRST, then "Record paymen
     card,
     /const payDue = \(owed && firstPaymentOffered\) \|\| later !== null \|\| \(notDueYet !== null && earlyOpen\);/,
   );
-  assert.match(card, /\{payDue \? \(/, 'the pay step is not gated on what is owed');
+  assert.match(card, /\{payDue && !readOnly \? \(/, 'the pay step is not gated on what is owed');
   // Exactly one pay sheet in the card.
   assert.equal(card.split('<VendorDirectPay').length - 1, 1);
   // …and it is still handed the supplier's methods. Asserted separately, so

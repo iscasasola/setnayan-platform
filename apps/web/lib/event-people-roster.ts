@@ -76,7 +76,7 @@ export type PeopleViewer = {
  * Which groups may this viewer open?
  *
  * Each answer restates the gate the destination route already applies:
- *   · `/hosts`               — any host, couple or accepted delegate
+ *   · the hosts and helpers  — couple only (a helper reads their own row alone, so a count would be wrong)
  *   · `/guests`              — couple, or a delegate holding `guest_list`
  *   · `/vendors`             — couple, or a delegate holding `vendors`
  *   · `/manpower`            — couple only (its own redirect)
@@ -92,11 +92,10 @@ export function visibleGroupKeys(viewer: PeopleViewer): ReadonlySet<PeopleGroupK
   const { isCouple, delegatePermissions } = viewer;
   const isDelegate = delegatePermissions !== null;
 
-  // Anybody the event admits at all is a host of some kind, and /hosts is where
-  // they see who else is helping — including themselves.
-  if (isCouple || isDelegate) keys.add('hosts');
-
   if (isCouple) {
+    // A helper is given their own row and nobody else's, so this would count one person and open the guest list.
+    // What they may open is on Event Details, under "Your access".
+    keys.add('hosts');
     keys.add('guests');
     keys.add('suppliers');
     keys.add('helpers');

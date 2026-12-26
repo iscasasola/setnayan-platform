@@ -12,6 +12,7 @@ import {
   ScrollText,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
+import { PartControls } from '../_components/closed-controls';
 import { getCurrentUser } from '@/lib/auth';
 import { FileUpload } from '@/app/_components/file-upload';
 import { StayForm } from '@/app/_components/stay-form';
@@ -266,6 +267,7 @@ export default async function PaperworkPage({ params }: Props) {
         />
       ) : null}
 
+      <PartControls area={null} say className="space-y-6">
       {needsSeed ? (
         <SeedPrompt eventId={eventId} ceremonyLabel={ceremonyLabel(ceremony)} />
       ) : null}
@@ -308,6 +310,7 @@ export default async function PaperworkPage({ params }: Props) {
         rows={rows}
         displayUrlByRef={displayUrlByRef}
       />
+      </PartControls>
     </section>
   );
 }

@@ -3,6 +3,7 @@ import { routes } from '@/lib/routes';
 import { redirect } from 'next/navigation';
 import { Plus, Receipt } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
+import { logQueryError } from '@/lib/supabase/error-detect';
 import { getEffectiveVatRatePct } from '@/lib/platform-settings';
 import { getCurrentUser } from '@/lib/auth';
 import {
@@ -13,6 +14,7 @@ import {
   orderTotalShown,
 } from '@/lib/orders';
 import { PageMasthead } from '@/app/_components/page-masthead';
+import { eventMemberTypeOnce } from '@/lib/event-membership-once';
 import { resolveBudgetVisibility } from '@/lib/budget-visibility';
 import { HostsKeepThis, ORDERS_KEPT_WHY } from '../_components/hosts-keep-this';
 import { BackButton } from '@/app/_components/back-button';
@@ -60,6 +62,11 @@ export default async function CoupleOrdersPage({ params, searchParams }: Props) 
    * seeing what you already have is not a purchase.
    */
   const storeShell = await isStoreShellRequest();
+  // Only a host orders and pays (owner 21 Nov 2026). The layout asked this same question, so this is its answer.
+  // An answer that did not arrive takes nothing away: the button stays, and the order itself still asks.
+  const { data: member, error: memberError } = await eventMemberTypeOnce(supabase, eventId, user.id);
+  if (memberError) logQueryError('OrdersPage (event_members)', memberError, { event_id: eventId }, 'graceful_degrade');
+  const mayOrder = memberError != null || member?.member_type === 'couple';
 
   const flash =
     search.self_comp === '1'
@@ -79,7 +86,7 @@ export default async function CoupleOrdersPage({ params, searchParams }: Props) 
       <PageMasthead
         title="Orders"
         actions={
-          storeShell ? undefined : (
+          !mayOrder || storeShell ? undefined : (
             <Link
               href={routes.dashboard.eventServices(eventId)}
               className="button-primary inline-flex items-center gap-2"
@@ -116,7 +123,7 @@ export default async function CoupleOrdersPage({ params, searchParams }: Props) 
         <div className="sn-row border-dashed p-8 text-center">
           <Receipt aria-hidden className="mx-auto mb-2 h-6 w-6 text-ink/30" strokeWidth={1.5} />
           <p className="text-sm text-ink/70">
-            {storeShell ? (
+            {!mayOrder || storeShell ? (
               'No orders yet.'
             ) : (
               <>

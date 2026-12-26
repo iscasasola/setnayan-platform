@@ -15,6 +15,7 @@ import {
   Utensils,
   X,
 } from 'lucide-react';
+import { PartControls, useClosedReason } from '../../../_components/closed-controls';
 import { ActionButton, actionButtonClass } from '@/components/action-button';
 import { Badge } from '@/app/_components/badge';
 import { guestRoleLabel, RSVP_LIST_WORDS, type GuestRole, type GuestSide } from '@/lib/guests';
@@ -100,6 +101,7 @@ export function CheckinDesk({
   const [selectedVia, setSelectedVia] = useState<CheckinMethod>('manual_search');
   const [query, setQuery] = useState('');
   const [busy, setBusy] = useState(false);
+  const closed = useClosedReason('guest_list') !== null;
   const [notice, setNotice] = useState<string | null>(null);
   // 🎟 The door's LIVE answer for the last scanned code (frames H1–H3) — asked
   // of the server at the moment of scanning, never of the list loaded earlier.
@@ -849,7 +851,7 @@ export function CheckinDesk({
             </div>
           </div>
 
-          <div className="mt-4">
+          <PartControls area="guest_list" say className="mt-4">
             {selectedCheckin ? (
               <div className="flex items-center justify-between gap-3 rounded-xl bg-success-50 px-4 py-3">
                 <p className="inline-flex items-center gap-2 text-sm font-medium text-success-800">
@@ -861,7 +863,7 @@ export function CheckinDesk({
             ) : (
               <ActionButton tone="brand" main icon={Check} label="Mark arrived" disabled={busy} onClick={() => doCheckIn(selected.guestId, selectedVia)} className="w-full" />
             )}
-          </div>
+          </PartControls>
           {live?.verdict === 'valid' && live.guestId === selected.guestId ? (
             <p className="mt-3 text-xs text-ink/70" data-checked-live="">
               {DOOR_WORDS.checkedLive(timeLabel(live.checkedAt), door.arrived, door.expected)}
@@ -890,7 +892,7 @@ export function CheckinDesk({
                 </span>
                 <button
                   type="button"
-                  disabled={busy}
+                  disabled={busy || closed}
                   onClick={() => doUndo(guest.guestId)}
                   aria-label={`Undo check-in for ${guest.name}`}
                   className="sn-hit rounded-lg p-1.5 text-ink/70 hover:bg-ink/5 hover:text-ink disabled:opacity-50"

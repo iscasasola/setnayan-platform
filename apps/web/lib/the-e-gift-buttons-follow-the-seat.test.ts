@@ -61,3 +61,11 @@ test('each action gives the same answer before it writes, and the wish list is l
     if (fn === 'saveEgiftMethod') assert.ok(body.indexOf('wishListWrite(') < gate, 'a wish now asks for Budget');
   }
 });
+
+test('the Maker asks the same question in both places it draws the ways to give', () => {
+  const at = (f: string) => stripComments(readFileSync(join(DIR, '../launch', f), 'utf8'));
+  const page = at('page.tsx');
+  assert.match(page, /egiftReadOnlyP = startAhead\(egiftMethodsRefusal\(eventId\)\)/);
+  assert.match(page, /<PabuyaManager\s+eventId=\{eventId\}\s+readOnlyWhy=\{await egiftReadOnlyP\}/);
+  assert.match(at('_components/maker-details.tsx'), /readOnlyWhy=\{st\.egiftsReadOnlyWhy\}/);
+});

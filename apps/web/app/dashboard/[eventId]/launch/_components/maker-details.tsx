@@ -228,6 +228,8 @@ export type MakerDetailsProps = {
     hub: StudioHubFacts | null;
     /** Every E-Gifts method, as the manager reads them; null = could not be read. */
     egiftMethods: ManagerMethod[] | null;
+    /** Why this seat reads the methods and changes none (`egiftMethodsRefusal`); null = it changes them. */
+    egiftsReadOnlyWhy: string | null;
     /** What to bring (`events.what_to_bring`, drafted over live). */
     whatToBring: string | null;
     /**
@@ -1391,6 +1393,7 @@ export function MakerDetails(props: MakerDetailsProps) {
             part="gifts"
             eventId={eventId}
             methods={st.egiftMethods}
+            readOnlyWhy={st.egiftsReadOnlyWhy}
             registryUrl={st.registryUrl}
             openWishes={wishList?.read ? wishList.wishes.filter((w) => !studioWishIsGot(w)).length : undefined}
           />

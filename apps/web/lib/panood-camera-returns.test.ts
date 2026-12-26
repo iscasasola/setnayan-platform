@@ -141,3 +141,18 @@ test('the screen asks for that proof before it lets a camera go, and the phone s
   assert.equal(src.match(/\{ slot, key \}/g)?.length, 2);
   assert.doesNotMatch(src, /rtc-offer', \{[^}]*key/);
 });
+
+test('a screen that starts to run the show may answer at once, whoever asked for the camera until now', () => {
+  const { c, run } = clock();
+  c.otherAsks('cam0');
+  assert.equal(c.mayAnswer('cam0'), false);
+  c.expect(['cam0']);
+  assert.equal(c.mayAnswer('cam0'), true);
+  assert.equal(run(9_000), 2, 'the first hello was just said; then every 3 s');
+});
+
+test('a phone whose screen hung up answers the next one at once, on its own connection’s word', () => {
+  const src = readFileSync(new URL('./panood-webrtc.ts', import.meta.url), 'utf8');
+  assert.match(src, /connectionState === 'connected' && !hungUp\) \{\s+askedInVainAt = Date\.now\(\);\s+return;/);
+  assert.match(src, /pc !== mine \|\| transport\.state !== 'closed'\) return;\s+hungUp = true;\s+if \(Date\.now\(\) - askedInVainAt < ASKED_JUST_NOW_MS\) void startOffer\(\);/);
+});

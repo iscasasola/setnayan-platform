@@ -97,6 +97,7 @@ export function cameraReturns(now: () => number = Date.now): CameraReturns {
     letGo,
     expect: (slots) => {
       const t = now();
+      claimed.clear(); // whoever asked for them until now stands by
       for (const slot of slots) if (!held.has(slot) && !missing.has(slot)) missing.set(slot, { since: t, askedAt: t, until: t + EXPECT_FOR_MS });
     },
     forget: () => {

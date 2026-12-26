@@ -159,6 +159,9 @@ function sayLast(
   }
 }
 
+/** A screen that asked this short a time before the other one hung up is the one that takes over. */
+const ASKED_JUST_NOW_MS = 3_000;
+
 type Sdp = { type: RTCSdpType; sdp: string };
 
 /** A camera slot is any non-empty string (the control room uses `cam{index}`). */
@@ -255,8 +258,17 @@ export function publishPanoodCamera({
     }, HELLO_RETRY_MS);
   };
 
+  // "Run it here" on another screen: the old one hangs up and the new one asks, in either order. The connection still says
+  // "connected" for some seconds after that; its transport says "closed" at once.
+  let hungUp = false;
+  let askedInVainAt = 0;
   const startOffer = async () => {
-    if (closed || (pc && pc.connectionState === 'connected')) return;
+    if (closed) return;
+    if (pc && pc.connectionState === 'connected' && !hungUp) {
+      askedInVainAt = Date.now();
+      return;
+    }
+    hungUp = false;
     stopHello();
     pc?.close();
     unwatch?.();
@@ -268,6 +280,13 @@ export function publishPanoodCamera({
     };
     const offer = await pc.createOffer();
     await pc.setLocalDescription(offer);
+    const mine = pc;
+    const transport = mine.getSenders()[0]?.transport;
+    transport?.addEventListener('statechange', () => {
+      if (closed || pc !== mine || transport.state !== 'closed') return;
+      hungUp = true;
+      if (Date.now() - askedInVainAt < ASKED_JUST_NOW_MS) void startOffer();
+    });
     send('rtc-offer', { slot, page: await pageName, sdp: { type: offer.type, sdp: offer.sdp } });
     onState('connecting');
   };

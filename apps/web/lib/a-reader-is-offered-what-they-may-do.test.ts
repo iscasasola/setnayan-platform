@@ -35,7 +35,17 @@ test('the control room’s controls are drawn for whoever may run the broadcast,
   const access = read('lib/panood-control-room-access.ts');
   assert.match(access, /mayChangePart\(eventId, 'photos'\)\]\);\s*return opens && changes;/);
   const setup = read('app/dashboard/[eventId]/studio/panood/setup/actions.ts');
-  for (const fn of ['goLivePanood', 'endPanoodBroadcast']) assert.match(setup.slice(setup.indexOf(`export async function ${fn}`)).slice(0, 200), /refuseLimitedHelper\(eventId, 'photos'\)/, fn);
+  assert.match(setup, /if \(user && \(await mayRunLiveStudio\(eventId, user\.id\)\)\) return null;/);
+  for (const fn of ['goLivePanood', 'endPanoodBroadcast']) {
+    const body = setup.slice(setup.indexOf(`export async function ${fn}`)).split(/^}/m)[0]!;
+    const asked = body.indexOf('const refused = await showIsNotTheirs(eventId);\n  if (refused) return { error: refused };');
+    assert.ok(asked > 0, `${fn} does not ask who runs the show`);
+    // Nothing is read, claimed or written before the answer.
+    for (const later of ['createAdminClient()', 'resolveEventBroadcastToken', 'getEventYoutubeAccessToken', 'getActivePanoodBroadcast', 'completePanoodBroadcast', 'createClient()']) {
+      const at = body.indexOf(later);
+      assert.ok(at === -1 || at > asked, `${fn}: ${later} comes before the question`);
+    }
+  }
 });
 
 test('what whoever runs the show presses is also kept: the question first, then one write for this event', () => {

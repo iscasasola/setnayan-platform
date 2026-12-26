@@ -21,6 +21,7 @@ const STATUS_BY_CODE: Record<SendMessageError, number> = {
   followup_used: 403,
   not_accepted: 403,
   tier_free: 403,
+  read_only: 403, // the hosts left this chat to be read by this seat
   attachment_invalid: 422,
   attachment_failed: 500,
   contact_blocked: 422, // off-platform contact info — caller edits + resends

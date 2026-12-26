@@ -65,10 +65,13 @@ test('3 · the total against the budget, marked estimate; a failed budget read s
 });
 
 test('a seat without Budget & payments reads no word about the budget, and a host still does', () => {
-  const at = (budgetPhp: 'hidden' | null, knownPhp: number) =>
-    setStripTotalOf({ knownPhp, unpriced: 0, budgetPhp, hasCandidates: true });
+  const at = (budgetPhp: 'hidden' | null, knownPhp: number, unpriced = 0) =>
+    setStripTotalOf({ knownPhp, unpriced, budgetPhp, hasCandidates: true });
   assert.deepEqual(at('hidden', 150000), { words: formatPhp(150000), estimate: true });
-  assert.equal(at('hidden', 0).words, LIST_WORDS.noPrices);
+  // A hidden price reads as none: never "No prices yet", and never left out of a sum that looks whole.
+  assert.deepEqual(at('hidden', 0, 1), { words: '', estimate: false });
+  assert.deepEqual(at('hidden', 20000, 1), { words: '', estimate: false });
+  assert.ok(at(null, 0, 1).words.startsWith(LIST_WORDS.noPrices), 'a host with no prices is still told so');
   assert.match(at(null, 150000).words, /no budget set/);
   // The page asks the seat, and hands the answer to every place that would say "no budget set".
   assert.match(PAGE, /budgetHidden = isDelegateWithoutArea\(viewer, 'budget'\)/);

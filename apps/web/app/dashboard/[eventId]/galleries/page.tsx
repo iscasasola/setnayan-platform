@@ -1,3 +1,5 @@
+import { PartClosed } from '@/app/dashboard/[eventId]/_components/part-closed';
+import { toolIsClosed } from '@/lib/part-closed.server';
 import { eventEntitlementClient } from '@/lib/event-entitlement-client.server';
 import Link from 'next/link';
 import { PageMasthead } from '@/app/_components/page-masthead';
@@ -56,6 +58,7 @@ export default async function GalleriesHubPage({ params }: Props) {
   const { eventId } = await params;
   const user = await getCurrentUser();
   if (!user) redirect('/login');
+  if (await toolIsClosed(eventId, 'photos')) return <PartClosed part="photos" />;
   const supabase = await createClient();
 
   const { data: membership, error: membershipError } = await supabase

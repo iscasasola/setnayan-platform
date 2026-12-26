@@ -194,6 +194,11 @@ export function areaIsSavedOff(perms: ModeratorPermissions | null | undefined, a
   return Boolean(perms?.hosts_off?.includes(area)) && !perms!.areas?.[area];
 }
 
+/** The hosts pressed Off on EVERY part: what belongs to no part (the to-do list, the papers) is closed too (20271407312786). */
+export function everyPartIsSavedOff(perms: ModeratorPermissions | null | undefined): boolean {
+  return DELEGATE_AREAS.every((area) => areaIsSavedOff(perms, area));
+}
+
 /** What an area the host cannot set yet actually gives every delegate. */
 export const FIXED_AREA_LEVEL: Readonly<Partial<Record<DelegateArea, AreaChoice>>> = {
   invitations: 'view',

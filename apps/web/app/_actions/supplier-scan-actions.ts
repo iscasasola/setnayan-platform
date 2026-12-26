@@ -219,8 +219,13 @@ async function claim(eventId: string, coverageId: number, raw: string, via: 'qr'
 
   // Host read parity — the guest list's own RLS decides, never this code. The two name columns only: this line on the
   // scanner is a confirmation ("Ana Reyes" / "Ana"), not a guest card.
-  const guestRow = supabase.from('guests').select(SCAN_NAME_COLUMNS).eq('event_id', eventId);
-  const { data: g } = await (manual ? guestRow.eq('guest_id', token) : guestRow.eq('qr_token', token)).maybeSingle();
+  // A scanned code is matched to its guest by the server, of this event only; the name is still read as the scanner.
+  const matched = manual
+    ? token
+    : (await createAdminClient().from('guests').select('guest_id').eq('event_id', eventId).eq('qr_token', token).maybeSingle()).data?.guest_id;
+  const { data: g } = matched
+    ? await supabase.from('guests').select(SCAN_NAME_COLUMNS).eq('event_id', eventId).eq('guest_id', matched).maybeSingle()
+    : { data: null };
   const row = g as { first_name: string | null; last_name: string | null } | null;
   let name = row ? realGuestName(row.first_name, row.last_name) : null;
   // A pick by name already showed "Ana R." on the supplier's own screen (the scanner keeps it); the first-name lookup

@@ -118,6 +118,10 @@ test('no team table is left on the wider helper, and a second run changes nothin
   // A new table here: ask whether somebody who is only invited should reach it.
   const expected = ['coordinator_broadcasts', 'event_today_put_offs', 'first_run_steps', 'guest_columns', 'photo_messages'];
   assert.deepEqual((await wide()).filter((t) => t !== 'events'), expected);
+  // Story photo answers have since become the hosts' and the shop's alone (20271404611873). The second run counts its own
+  // 23 tables, so that one is first put back as this migration left it.
+  await db.exec(`ALTER POLICY event_supplier_story_shares_shop_read ON public.event_supplier_story_shares
+    USING (event_id IN (SELECT public.current_event_team_ids()))`);
   await db.exec(readFileSync(join(__dirname, '../../../../supabase/migrations/20271395699583_event_team_reads_stay_with_the_team.sql'), 'utf8'));
   assert.deepEqual((await wide()).filter((t) => t !== 'events'), expected);
 });

@@ -198,3 +198,29 @@ test('stop reports both sides and stops sending', async () => {
   await new Promise((r) => setImmediate(r));
   assert.equal(h.calls.length, before, 'a stopped session sends nothing more');
 });
+
+test('a picture counts as sent when the desktop app accepted it, not when it was handed over; sound alone is no picture', async () => {
+  let refuse = true;
+  let t = 1_000;
+  const session = createEncoderSession({
+    invoke: async (command) => {
+      if (command === 'encoder_push' && refuse) throw new Error('not_authorized');
+      return null;
+    },
+    mintToken: async () => 'a-token',
+    now: () => t,
+  });
+  const settled = () => new Promise((r) => setImmediate(r));
+  await startAndConfigure({ calls: [], session });
+  session.acceptMedia({ video: [wire(0, true)], audio: [] });
+  await settled();
+  assert.equal(session.pictureAcceptedAt(), null, 'refused');
+  refuse = false;
+  session.acceptMedia({ video: [], audio: [wire(1)] });
+  await settled();
+  assert.equal(session.pictureAcceptedAt(), null, 'sound only');
+  t = 5_000;
+  session.acceptMedia({ video: [wire(2, true)], audio: [] });
+  await settled();
+  assert.equal(session.pictureAcceptedAt(), 5_000);
+});

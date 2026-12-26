@@ -21,6 +21,8 @@ import {
   POLL_INTERVAL_MS,
   STALE_AFTER_MS,
   LOCAL_PREEMPT_MS,
+  NOTHING_SENT_AFTER_MS,
+  NOTHING_SENT_SENTENCE,
   type EncoderHealthInput,
 } from '@/lib/live-studio-ingest-health';
 
@@ -30,6 +32,8 @@ const encoder = (partial: Partial<EncoderHealthInput>): EncoderHealthInput => ({
   droppedFrames: 0,
   bitrateRung: 0,
   recording: true,
+  accepted: true,
+  silentForMs: 0,
   ...partial,
 });
 
@@ -367,6 +371,55 @@ test('own-channel (not `live`) with NO encoder reading at all → unchanged lega
   const d = decideIngestHealth({ streamStatus: null, healthStatus: null, live: false, lastOkAt: null });
   assert.equal(d.state, 'waiting_for_encoder');
   assert.doesNotMatch(d.sentence, /own channel/i);
+});
+
+const OWN = { streamStatus: null, healthStatus: null, live: false, lastOkAt: null } as const;
+const YT_ACTIVE = { streamStatus: 'active', healthStatus: 'good', live: true, lastOkAt: 0 } as const;
+
+test('an open line is not a broadcast: own channel is green only once a frame was accepted', () => {
+  assert.equal(decideIngestHealth({ ...OWN, encoder: encoder({ accepted: false, silentForMs: 3_000 }) }).state, 'waiting_for_encoder');
+  assert.equal(decideIngestHealth({ ...OWN, encoder: encoder({}) }).state, 'receiving');
+});
+
+test('nothing accepted for ten seconds is said in red, with the way that sends, whatever the line says', () => {
+  for (const rtmp of ['idle', 'connecting', 'publishing'] as const) {
+    for (const accepted of [false, true]) {
+      const said = decideIngestHealth({ ...OWN, encoder: encoder({ rtmp, accepted, silentForMs: NOTHING_SENT_AFTER_MS }) });
+      assert.equal(said.state, 'encoder_down', `${rtmp} accepted=${accepted}`);
+      assert.ok(said.sentence.startsWith(NOTHING_SENT_SENTENCE));
+    }
+  }
+  const early = decideIngestHealth({ ...OWN, encoder: encoder({ silentForMs: NOTHING_SENT_AFTER_MS - 1 }) });
+  assert.equal(early.state, 'receiving');
+  for (const words of [/not sending the show/, /Chrome or Edge/, /with its sound in OBS/]) assert.match(NOTHING_SENT_SENTENCE, words);
+});
+
+test('a lost line keeps its own words', () => {
+  assert.equal(decideIngestHealth({ ...OWN, encoder: encoder({ rtmp: 'reconnecting', silentForMs: 60_000 }) }).state, 'reconnecting');
+  assert.match(decideIngestHealth({ ...OWN, encoder: encoder({ rtmp: 'down', silentForMs: 60_000 }) }).sentence, /upload connection/);
+});
+
+test('our broadcast: when YouTube receives nothing, a desktop app that sends nothing gives the same help', () => {
+  const silent = encoder({ accepted: false, silentForMs: 60_000 });
+  const inactive = decideIngestHealth({ streamStatus: 'inactive', healthStatus: null, live: true, lastOkAt: 0, encoder: silent });
+  assert.equal(inactive.state, 'no_data');
+  assert.equal(inactive.sentence, `YouTube receives nothing. ${NOTHING_SENT_SENTENCE}`);
+  const unasked = decideIngestHealth({ streamStatus: null, healthStatus: null, live: true, lastOkAt: null, encoder: silent });
+  assert.equal(unasked.sentence, NOTHING_SENT_SENTENCE);
+  const browser = decideIngestHealth({ streamStatus: 'inactive', healthStatus: null, live: true, lastOkAt: 0 });
+  assert.match(browser.sentence, /check that OBS is running/, 'a browser host is told what they were told');
+});
+
+test('our broadcast: an app that stopped sending is not green on YouTube’s last answer; one that never sent leaves OBS its green', () => {
+  assert.equal(decideIngestHealth({ ...YT_ACTIVE, encoder: encoder({ silentForMs: NOTHING_SENT_AFTER_MS }) }).state, 'encoder_down');
+  assert.equal(decideIngestHealth({ ...YT_ACTIVE, encoder: encoder({ accepted: false, silentForMs: 60_000 }) }).state, 'receiving');
+});
+
+test('the desktop host counts the seconds itself: an encoder that sends nothing reports nothing', () => {
+  const host = read('app/panood/control/[eventId]/_components/desktop-encoder-host.tsx');
+  assert.match(host, /setInterval\(emitHealth, 1_000\)/);
+  assert.match(host, /clearInterval\(everySecond\)/);
+  assert.match(host, /pictureAcceptedAt\(\)/);
 });
 
 test('every new S9 state carries a non-empty operator sentence', () => {

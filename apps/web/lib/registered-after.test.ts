@@ -4,6 +4,8 @@
  *
  * The mark itself (who writes it, when it goes) is tests/db/after-the-event-a-met-shop-registers-a-booking.db.test.ts.
  */
+import { fetchPreparationAgenda } from './preparation';
+import { fetchUpcomingItems } from './upcoming-items';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -12,7 +14,7 @@ import { checkMoneyInvariant, computeEventMoney, type VendorMoneyRow } from './b
 import { buildBudgetList } from './budget-page-view';
 import { budgetExportCsv } from './budget-export';
 import { budgetPdfDoc } from './budget-pdf';
-import { describeSupplierBalance } from './budget';
+import { describeSupplierBalance, renderBudgetIcs, type VendorBudgetSummary } from './budget';
 import { moneyStep, moneyStepLine } from './accepted-quote-terms';
 import { depositStepOf } from './deposit-pay-step';
 import { teamRowOf, teamRows, type TeamRowFacts } from './your-team-rows';
@@ -182,6 +184,37 @@ test('the read: nobody is registered before the migration, and a refused read is
   assert.deepEqual([...(await readRegisteredAfter(db({ data: [{ vendor_id: 'after' }] }), { eventId: E }))!], ['after']);
   assert.equal((await readRegisteredAfter(db({ error: { code: '42703', message: 'no column' } }), { eventId: E }))!.size, 0);
   assert.equal(await readRegisteredAfter(db({ error: { code: '42501', message: 'refused' } }), { eventId: E }), null);
+});
+
+test('no dated payment of it reaches the calendar of what is due or the plan', async () => {
+  const rows: Record<string, unknown[]> = {
+    event_vendor_line_items: ['after', 'plain'].map((id) => ({ line_item_id: `l-${id}`, vendor_id: id, label: 'Balance', amount_php: 50_000, due_date: '2026-12-24' })),
+    event_vendors: ['after', 'plain'].map((id) => ({ vendor_id: id, vendor_name: id, category: 'photographer', status: 'contracted', archived_at: null })),
+  };
+  const client = {
+    from: (table: string) => {
+      let marked = false;
+      const q: Record<string, unknown> = {
+        then: (ok: (v: unknown) => unknown) => ok({ data: marked ? [{ vendor_id: 'after' }] : (rows[table] ?? []), error: null, count: 0 }),
+        maybeSingle: () => Promise.resolve({ data: null, error: null }),
+      };
+      for (const m of ['select', 'eq', 'neq', 'in', 'is', 'gte', 'lte', 'gt', 'lt', 'or', 'order', 'limit', 'range']) q[m] = () => q;
+      q.not = (col: string) => ((marked ||= col === 'work_credit_id'), q);
+      return q;
+    },
+    rpc: () => Promise.resolve({ data: null, error: null }),
+  } as unknown as SupabaseClient;
+  const up = await fetchUpcomingItems({ supabase: client, eventId: E, eventDate: '2026-12-01', ceremonyType: null, now: NOW, remindersEnabled: false, statutory: false, limit: 50 } as unknown as Parameters<typeof fetchUpcomingItems>[0]);
+  assert.deepEqual(up.items.filter((i) => i.source === 'vendor_payment').map((i) => i.id), ['vendor_payment:l-plain']);
+  const plan = await fetchPreparationAgenda({ supabase: client, eventId: E, eventDate: '2026-12-01', ceremonyType: null, now: NOW, statutory: false } as unknown as Parameters<typeof fetchPreparationAgenda>[0]);
+  assert.deepEqual(plan.items.filter((i) => i.source === 'payment').map((i) => i.id), ['payment:l-plain']);
+});
+
+test('the calendar file of payments due leaves it out', () => {
+  const one = (vendorId: string, notTracked: boolean) =>
+    ({ vendor: { vendor_id: vendorId, vendor_name: vendorId, category: 'photographer' }, payments: [], notTracked, lineItems: [{ line_item_id: `l-${vendorId}`, label: 'Balance', amount_php: 50_000, due_date: '2026-12-24' }] }) as unknown as VendorBudgetSummary;
+  const ics = renderBudgetIcs({ eventName: 'Lab', vendors: [one('after', true), one('plain', false)] });
+  assert.deepEqual(ics.match(/lineitem-l-\w+/g), ['lineitem-l-plain']);
 });
 
 test('the shop cannot ask for a payment on it, and the assistant reminds nobody', () => {

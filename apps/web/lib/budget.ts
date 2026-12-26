@@ -916,6 +916,7 @@ export function renderBudgetIcs(args: {
   const events: string[] = [];
 
   for (const summary of vendors) {
+    if (summary.notTracked) continue; // registered after the event: nothing is due
     for (const li of summary.lineItems) {
       if (!li.due_date) continue;
       // Credits (change-order removals store a signed-negative amount_php) are

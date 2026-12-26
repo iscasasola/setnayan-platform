@@ -1275,7 +1275,8 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
   const pendingUnread = !pendingRead.complete;
   // A6-01: an unread plan draws no plan card at all (no "₱0 of ₱X received") and says so.
   const plansUnread = !planRead.complete;
-  const planProgress = plansUnread ? [] : planRead.plans;
+  // 🤝 Registered after the event: no plan is drawn, as no payment is asked for.
+  const planProgress = plansUnread || bookedMoney.step.kind === 'not_tracked' ? [] : planRead.plans;
   const heldAskService = await heldServiceRead;
   const agreeGiftBasis = await agreeGiftBasisRead;
   const [chatPins, callTimeShown] = await Promise.all([chatPinsRead, callTimeShownRead]);

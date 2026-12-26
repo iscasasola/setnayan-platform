@@ -308,6 +308,8 @@ export async function readChatPinFacts(
     supplierName: args.supplierName,
     nowMs,
     todayPh,
+    mayAnswer,
+    mayWrite,
     mayReadMoney: !masked,
     money: args.bookedMoney ? { step: args.bookedMoney.step, schedule: args.bookedMoney.terms?.schedule ?? [] } : null,
     callTime,

@@ -168,3 +168,21 @@ test('an edit is a write; taking your own line back is not', async () => {
   assert.match(await as('reader', `SELECT edited_at AS v FROM public.edit_my_chat_message($1, 'Changed')`, [mine]), /^refused/);
   assert.doesNotMatch(await as('reader', `SELECT 'back' AS v FROM public.unsend_my_chat_message($1)`, [mine]), /^refused/);
 });
+
+test('everybody in a chat reads the shop’s name, its own shop with a seat too; an outsider reads none', async () => {
+  const name = (who: string, to: string) => as(who, `SELECT business_name AS v FROM public.couple_thread_supplier_names($1) WHERE thread_id = $2`, [event, to]);
+  for (const who of ['host', 'coord', 'reader', 'editor']) assert.equal(await name(who, thread.other!), 'Shop other', who);
+  await seat('coord', COORDINATOR_OFF_AREAS);
+  assert.equal(await name('coord', thread.own!), 'Shop own');
+  assert.equal(await name('coord', thread.other!), 'nothing');
+  await seat('coord', COORDINATOR_AREAS);
+  // The shop with no seat asks from its own side of the app.
+  assert.equal(await name('owner', thread.other!), 'nothing');
+});
+
+test('a reader’s report of the chat is kept in their own name', async () => {
+  const file = (who: string, by: string) =>
+    as(who, `INSERT INTO public.user_reports (reporter_user_id, event_id, target_type, target_id, reason) VALUES ($1, $2, 'user', $3, 'spam') RETURNING 'kept' AS v`, [uid[by], event, uid.owner]);
+  assert.equal(await file('reader', 'reader'), 'kept');
+  assert.match(await file('reader', 'host'), /^refused/);
+});

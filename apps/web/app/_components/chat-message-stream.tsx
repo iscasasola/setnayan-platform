@@ -1424,10 +1424,12 @@ export function ChatMessageStream({
   const allPinBodies = useMemo(() => {
     const out: Record<string, React.ReactNode> = { ...(pinBodies ?? {}) };
     for (const e of decisions) {
+      // 👀 A reader opens the quote from its pin; the controls that answer are not drawn for them.
+      if (readOnly && e.reply?.kind !== 'quote_review') continue;
       if (e.reply && !out[e.key]) out[e.key] = <ReplyControls reply={e.reply} ctx={replyCtx} />;
     }
     return out;
-  }, [pinBodies, decisions, replyCtx]);
+  }, [pinBodies, decisions, replyCtx, readOnly]);
 
   /**
    * THE RUNNING TOPIC — the newest (+) card in this chat still waiting for its answer: a meeting proposed, a quote sent

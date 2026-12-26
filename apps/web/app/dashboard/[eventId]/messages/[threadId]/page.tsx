@@ -899,6 +899,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
                   threadId={threadId}
                   returnTo={`/dashboard/${eventId}/messages/${threadId}`}
                   blockedByMe={blockState.blockedByMe}
+                  mayBlock={chatPins.mayAnswerQuotes}
                   // The workspace's sections, behind ⋮ (One Chat Box, 2026-09-18).
                   // That page used to embed its own copy of this conversation and
                   // now sends a chat landing HERE; these are the way back to what
@@ -914,7 +915,10 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
                           { href: `${workspaceHref}?tab=schedule`, label: 'Schedule', icon: 'schedule' },
                           { href: `${workspaceHref}?tab=details`, label: 'Booking details', icon: 'details' },
                           // 🚩 Report a problem left the host's (+) for ⋯ (Unichat part G): the workspace's Report page.
-                          { href: `${workspaceHref}?tab=report`, label: 'Report a problem', icon: 'problem' },
+                          // It opens a complaint about the booking, which only a host files.
+                          ...(chatPins.mayAnswerQuotes
+                            ? [{ href: `${workspaceHref}?tab=report`, label: 'Report a problem', icon: 'problem' } as const]
+                            : []),
                         ]
                       : []
                   }

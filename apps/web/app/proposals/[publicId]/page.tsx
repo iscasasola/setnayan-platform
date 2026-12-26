@@ -815,7 +815,7 @@ export default async function ProposalDetailPage({ params, searchParams }: Props
           <p className="mt-1 text-sm text-ink/80">
             {moneyStepLine(bookedMoney.step, isVendorSide ? 'vendor' : 'couple', businessName)}
           </p>
-          {!isVendorSide && bookedMoney.eventVendorId && proposal.event_id ? (
+          {!isVendorSide && mayAnswer && bookedMoney.eventVendorId && proposal.event_id ? (
             <Link
               href={depositStepHref(proposal.event_id, bookedMoney.eventVendorId)}
               className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-lg bg-mulberry px-4 text-sm font-medium text-cream hover:bg-mulberry-600"

@@ -5,13 +5,13 @@
  * for a marriage. The event type's profile now decides. A wedding keeps every word it had; only its step count, which
  * said "Step 1 of 4" and then "Step 5 of 5", is the same total on every step.
  */
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { GENERIC_PROFILE, WAKE_PROFILE, WEDDING_PROFILE } from './event-type-profile';
 import { datePageOpening, datePageVoice, holidayNote, plainDateReasons, plainDateSuggestions } from './date-page-voice';
-import type { MeaningfulDate } from './auspicious-date';
+import { suggestMeaningfulDates, type MeaningfulDate } from './auspicious-date';
 import { stripComments } from './strip-comments';
 
 const D = join(process.cwd(), 'app/dashboard/[eventId]/date-selection');
@@ -46,6 +46,34 @@ test('a day to avoid is avoided in every year, as a special date and as a Saturd
   assert.ok(plainDateSuggestions([lola, avoid('1990-05-06')], TODAY).every((s) => s.date !== '2027-05-06'));
   assert.ok(plainDateSuggestions([lola, avoid('1990-05-08')], TODAY).every((s) => s.date !== '2027-05-08'));
   assert.deepEqual(plainDateSuggestions([avoid('1985-01-09')], TODAY).map((s) => s.date), ['2027-01-02', '2027-01-16', '2027-01-23', '2027-01-30', '2027-02-06']);
+});
+
+test('a wedding’s suggestions avoid a day in every year too', () => {
+  mock.timers.enable({ apis: ['Date'], now: new Date(`${TODAY}T04:00:00Z`) });
+  try {
+    const days = (...meaningful: MeaningfulDate[]) => suggestMeaningfulDates(meaningful, 'catholic', 2027).map((s) => s.date);
+    const avoid = (date: string): MeaningfulDate => ({ date, kind: 'avoid', note: null });
+    // The first Saturdays of May: 1 May 2027 and 6 May 2028.
+    assert.ok(days().includes('2027-05-01') && days().includes('2028-05-06'));
+    assert.ok(!days(avoid('1990-05-01')).includes('2027-05-01'));
+    assert.ok(!days(avoid('1990-05-06')).includes('2028-05-06'));
+    assert.ok(days(avoid('1990-05-06')).includes('2027-05-01'), 'another day of that month is still offered');
+    // A special date on the day they avoid is not offered either, and the list is still full.
+    assert.ok(days(lola).includes('2027-05-06'));
+    assert.ok(!days(lola, avoid('2001-05-06')).some((d) => d.endsWith('-05-06')));
+    assert.equal(days(avoid('1990-05-01'), avoid('1990-05-06')).length, 5);
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test('every writer that locks a date asks whether this event keeps wedding reasons', () => {
+  for (const f of ['app/dashboard/[eventId]/date-selection/actions.ts', 'app/dashboard/[eventId]/vendors/actions.ts', 'app/dashboard/[eventId]/wizard-actions.ts', 'lib/date-narrowing.server.ts']) {
+    const code = stripComments(readFileSync(join(process.cwd(), f), 'utf8'));
+    assert.ok(code.includes('auspicious_reasons: reasons'), `${f}: the write moved`);
+    assert.match(code, /const reasons = !\(await keepsDateReasons\(eventId(Raw)?\)\) \? \[\] : computeAuspiciousReasons\(/, f);
+    assert.equal(code.match(/computeAuspiciousReasons\(/g)!.length, 1, `${f}: reasons worked out twice`);
+  }
 });
 
 test('a special date that passed this year comes back next year, across the new year too', () => {

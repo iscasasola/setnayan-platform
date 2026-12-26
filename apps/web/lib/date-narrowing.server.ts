@@ -1,5 +1,6 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { keepsDateReasons } from '@/lib/date-reasons.server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { CONFIRMED_VENDOR_STATUSES } from '@/lib/events';
 import { getBatchVendorAvailableDays } from '@/lib/vendor-availability';
@@ -153,7 +154,7 @@ export async function narrowEventDateAfterAgreement(
     .select('meaningful_date, kind, note')
     .eq('event_id', eventId);
   const [yy = 2027, mm = 1, dd = 1] = forced.split('-').map(Number);
-  const reasons = computeAuspiciousReasons(
+  const reasons = !(await keepsDateReasons(eventId)) ? [] : computeAuspiciousReasons(
     new Date(yy, mm - 1, dd),
     asCeremonyType((dateRow as { ceremony_type?: unknown }).ceremony_type),
     (meaningfulRows ?? []).map((r) => ({

@@ -25,6 +25,7 @@
  * events table RLS). Server actions add a defensive auth check on top.
  */
 
+import { keepsDateReasons } from '@/lib/date-reasons.server';
 import { eventDateFloorRefusal } from '@/lib/event-date-floor';
 import { eventDateFloorExempt } from '@/lib/event-date-floor.server';
 import { revalidatePath } from 'next/cache';
@@ -42,8 +43,6 @@ import {
   type MeaningfulDateKind,
 } from '@/lib/auspicious-date';
 import { isChineseWedding } from '@/lib/chinese-wedding';
-import { datePageVoice } from '@/lib/date-page-voice';
-import { resolveProfileByEvent } from '@/lib/event-type-profile';
 import { getHostUserId, refuseLimitedHelper } from '@/lib/host-gate';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { updateEventDate } from '@/app/dashboard/[eventId]/actions';
@@ -173,8 +172,7 @@ export async function lockEventDate(formData: FormData): Promise<{ ok: false; er
   );
 
   // The reasons are a wedding's own words: any other event keeps none.
-  const wedding = datePageVoice(await resolveProfileByEvent(eventId)) === 'wedding';
-  const reasons = !wedding ? [] : computeAuspiciousReasons(
+  const reasons = !(await keepsDateReasons(eventId)) ? [] : computeAuspiciousReasons(
     dateForReasons,
     ceremonyType,
     (meaningfulRows ?? []).map((r) => ({

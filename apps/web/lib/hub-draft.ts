@@ -1655,6 +1655,8 @@ export type HubLiveState = {
   fixedStyles?: FixedSceneStyles;
   /** 💎 The address guests use today (`events.slug`). Absent reads as unknown — a drafted address is then no change. */
   slug?: string | null;
+  /** 🕒 The event's type (`events.event_type`) — the Apply sheet names the ceremony time in its words. Absent = a wedding's. */
+  eventType?: string | null;
 };
 
 export type HubDraftItem =

@@ -131,15 +131,31 @@ async fn run_with_recording_gop(
 /// happened to be a keyframe; on a slower CI runner an inter-frame landed in between
 /// and it failed. The extras are not slack to be waved away, though — every one of
 /// them is accounted for exactly, below.
+///
+/// MATCHED FROM THE END, because only the beginning can be ambiguous. When the handshake
+/// finishes after the configuration was recorded and before any media was, the file opens
+/// with two sequence-header pairs that are identical in every byte. The broadcast is the
+/// LAST part of the file, so its headers are the last such pair; a search from the front
+/// took the first, and called the recording's own second pair unexplained.
 fn matched_indices(file: &[WireTag], wire: &[WireTag]) -> Option<Vec<usize>> {
     let mut matched = Vec::with_capacity(wire.len());
-    let mut cursor = 0usize;
-    for tag in wire {
-        let found = (cursor..file.len()).find(|&index| &file[index] == tag)?;
-        matched.push(found);
-        cursor = found + 1;
+    let mut end = file.len();
+    for tag in wire.iter().rev() {
+        end = file[..end].iter().rposition(|recorded| recorded == tag)?;
+        matched.push(end);
     }
+    matched.reverse();
     Some(matched)
+}
+
+/// The part recorded before the broadcast began holds the configuration ONCE, at its
+/// very start, or is empty. Matching from the end would otherwise let a pair recorded
+/// twice pass as more head.
+fn assert_head_holds_one_configuration(head: &[WireTag]) {
+    let headers: Vec<usize> =
+        (0..head.len()).filter(|&index| head[index].is_sequence_header()).collect();
+    let expected: Vec<usize> = if head.is_empty() { vec![] } else { vec![0, 1] };
+    assert_eq!(headers, expected, "the configuration is recorded once before the broadcast");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -193,6 +209,7 @@ async fn every_tag_the_ingest_received_is_in_the_recording_byte_for_byte_and_in_
 
     // And everything before the first match is the pre-broadcast head: produced while
     // the handshake was still in flight, so all of it is EARLIER than the broadcast.
+    assert_head_holds_one_configuration(&run.file[..first]);
     let first_broadcast = run.wire[0].timestamp_ms;
     for tag in &run.file[..first] {
         assert!(
@@ -256,6 +273,8 @@ async fn a_slow_connect_still_leaves_the_recording_and_the_broadcast_the_same_we
         first > 4,
         "a 60 ms handshake should leave a real pre-broadcast head on disk, got {first} tags"
     );
+
+    assert_head_holds_one_configuration(&run.file[..first]);
 
     // The extras are still exactly the withheld inter-frames — nothing else crept in.
     let unmatched: Vec<&WireTag> = (first..run.file.len())
@@ -345,6 +364,7 @@ async fn a_configuration_recorded_alone_before_going_on_air_is_told_from_the_one
     // The matcher's side: it must land on the pair the broadcast sent.
     let matched = matched_indices(&file, &wire).expect("every broadcast tag is in the recording");
     assert_eq!(matched, (2..file.len()).collect::<Vec<_>>());
+    assert_head_holds_one_configuration(&file[..matched[0]]);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

@@ -8,7 +8,7 @@ import { Sheet } from '@/app/_components/sheet';
 import { InfoTip } from '@/app/_components/info-tip';
 import { PickMenu, type PickOption } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { usePortalHost } from '@/lib/use-portal-host';
-import { AREA_LEVEL_WORD, type DelegateArea } from '@/lib/delegate-areas';
+import { AREA_LEVEL_WORD, AREA_UNSET_WORD, type DelegateArea } from '@/lib/delegate-areas';
 import { ASK_HOSTS_LINE, ASK_HOSTS_TIP, askRefusalWords, askableParts, askedTimeLabel, type AreaCell } from '@/lib/people-with-access';
 
 /**
@@ -55,7 +55,7 @@ export function AskTheHosts({
   const options: PickOption[] = parts.map((c) => ({
     key: c.area,
     label: c.label,
-    trail: { text: AREA_LEVEL_WORD[c.choice], tone: 'muted', label: `You have ${AREA_LEVEL_WORD[c.choice]} now` },
+    trail: { text: c.unset ? AREA_UNSET_WORD : AREA_LEVEL_WORD[c.choice], tone: 'muted', label: c.unset ? 'Not set yet' : `You have ${AREA_LEVEL_WORD[c.choice]} now` },
   }));
   const partLabel = parts.find((c) => c.area === part)?.label ?? null;
 

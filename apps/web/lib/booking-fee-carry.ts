@@ -4,7 +4,8 @@
  *
  * ⚖ Owner 9 Dec 2026 (6): "A paid fee on a booking that never happens carries to that shop's next booking fee. Not a
  * refund." Owner 24 Dec 2026: by itself before the couple has paid the supplier; after that, once an admin confirms the
- * booking is off. The money is moved in SQL (migration 20271393921031); nothing here computes what is carried.
+ * booking is off. Owner 25 Dec 2026: what an admin confirms comes off the bills the shop already has open first. The money is
+ * moved in SQL (migrations 20271393921031, 20271403190852); nothing here computes what is carried.
  *
  * ⛔ A SUPPLIER AND ADMIN FACT ONLY. The host and the guests never see a booking fee, so no `app/dashboard` screen may
  * import this.
@@ -28,9 +29,19 @@ export function carryWaitingLine(centavos: number): string | null {
 /** On one bill that a carry has already made smaller. Null when it has not. */
 export function carryOnTheBill(args: { feeCentavos: number; carriedCentavos: number }): string | null {
   if (args.carriedCentavos <= 0 || args.feeCentavos < args.carriedCentavos) return null;
+  const left = args.feeCentavos - args.carriedCentavos;
   return (
     `Booking fee ${php(args.feeCentavos)}, less ${php(args.carriedCentavos)} carried over from a cancelled booking. ` +
-    `You pay ${php(args.feeCentavos - args.carriedCentavos)}.`
+    (left > 0 ? `You pay ${php(left)}.` : 'That pays all of it, so there is nothing to send.')
+  );
+}
+
+/** A bill a credit paid in full. Its order closed as cancelled because no cash is owed, which is not what happened to it. */
+export const PAID_BY_CREDIT = 'Paid by credit';
+export function billPaidByCredit(args: { orderStatus: string; chargeStatus: unknown; cashCentavos: unknown; carriedCentavos: unknown }): boolean {
+  return (
+    args.orderStatus === 'cancelled' && args.chargeStatus === 'paid' &&
+    Number(args.cashCentavos) === 0 && carryCentavos(args.carriedCentavos) > 0
   );
 }
 
@@ -44,22 +55,65 @@ export function carryBeforeTheYes(args: { feeCentavos: number; waitingCentavos: 
     : `${php(used)} carried over from a cancelled booking comes off it, so you pay ${php(left)}.`;
 }
 
-/** The admin's confirm box. */
-export function carryConfirmWords(supplier: string, paidCentavos: number): { title: string; body: string; confirmLabel: string } {
+/** One open bill a confirmed credit comes off, from the database's own answer. */
+export type CreditedBill = { takenOffCentavos: number; leftToPayCentavos: number; eventName: string | null };
+
+/** What confirming does (or did), as the database says it: the paid amount, the open bills it pays, and what waits. */
+export type BookingOffPlan = { carriedCentavos: number; bills: CreditedBill[]; waitingCentavos: number };
+
+/** The database's JSON → a plan. Null when the amount cannot be read: nothing is claimed about money we did not read. */
+export function readBookingOffPlan(raw: unknown): BookingOffPlan | null {
+  const r = (raw ?? {}) as { carried_centavos?: unknown; waiting_centavos?: unknown; bills?: unknown };
+  const carriedCentavos = carryCentavos(r.carried_centavos);
+  if (carriedCentavos === 0) return null;
+  const bills = (Array.isArray(r.bills) ? r.bills : []).map((b) => ({
+    takenOffCentavos: carryCentavos(b?.taken_off_centavos),
+    leftToPayCentavos: carryCentavos(b?.left_to_pay_centavos),
+    eventName: typeof b?.event_name === 'string' && b.event_name.trim() ? b.event_name : null,
+  }));
+  return { carriedCentavos, bills, waitingCentavos: carryCentavos(r.waiting_centavos) };
+}
+
+/** The admin's confirm box: what they paid, which open bills it comes off (owner 25 Dec 2026), and what waits. */
+export function carryConfirmWords(supplier: string, plan: BookingOffPlan): { title: string; body: string; confirmLabel: string } {
+  const bills = plan.bills.map(
+    (b) =>
+      `${php(b.takenOffCentavos)} comes off the bill they have open${b.eventName ? ` for ${b.eventName}` : ''}, ` +
+      (b.leftToPayCentavos > 0 ? `leaving ${php(b.leftToPayCentavos)} to pay.` : 'which closes it.'),
+  );
+  const waits =
+    plan.waitingCentavos <= 0
+      ? []
+      : [
+          bills.length > 0
+            ? `The other ${php(plan.waitingCentavos)} comes off their next booking fee.`
+            : 'That amount comes off their next booking fee.',
+        ];
   return {
     title: 'Is this booking off?',
-    body:
-      `${supplier} paid ${php(paidCentavos)} for it. If you confirm, that amount comes off their next booking fee. ` +
+    body: [
+      `${supplier} paid ${php(plan.carriedCentavos)} for it. If you confirm:`,
+      ...bills,
+      ...waits,
       'No cash is sent back, and this cannot be undone here.',
+    ].join(' '),
     confirmLabel: 'Booking is off',
   };
 }
 
 /** What the admin is told after confirming, from the database's own answer. */
-export function carryConfirmed(result: string | undefined, carriedCentavos: unknown): { ok: boolean; message: string } {
+export function carryConfirmed(result: string | undefined, plan: BookingOffPlan | null): { ok: boolean; message: string } {
   switch (result) {
-    case 'carried':
-      return { ok: true, message: `${php(carryCentavos(carriedCentavos))} now comes off their next booking fee.` };
+    case 'carried': {
+      if (!plan) return { ok: true, message: 'Done. The fee they paid is now their credit.' };
+      const off = plan.bills.reduce((sum, b) => sum + b.takenOffCentavos, 0);
+      if (off === 0) return { ok: true, message: `${php(plan.carriedCentavos)} now comes off their next booking fee.` };
+      const rest = plan.waitingCentavos > 0 ? ` The other ${php(plan.waitingCentavos)} comes off their next booking fee.` : '';
+      return {
+        ok: true,
+        message: `${php(off)} came off ${plan.bills.length === 1 ? 'the bill they had open' : `${plan.bills.length} bills they had open`}.${rest}`,
+      };
+    }
     case 'already_carried':
       return { ok: true, message: 'This fee was already carried over.' };
     case 'not_paid':

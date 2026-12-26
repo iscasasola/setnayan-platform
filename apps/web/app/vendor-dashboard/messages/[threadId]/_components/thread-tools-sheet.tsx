@@ -1131,6 +1131,7 @@ export function ThreadToolsSheet({
   hasQuote,
   verified = null,
   share = null,
+  canAnswer = true,
 }: {
   eventId: string;
   state: VendorThreadToolsState;
@@ -1146,10 +1147,12 @@ export function ThreadToolsSheet({
   verified?: boolean | null;
   /** 🧰 The tools this shop may share here (`readShareableTools`); null = could not be read. */
   share?: ShareableRead | null;
+  /** The shop's owner and managers; other staff get no Dates & times tile. */
+  canAnswer?: boolean;
 }) {
   // 🗳 One open poll per chat: the stream's poll card tells the store; the Poll row goes grey with its reason.
   const { pollOpen } = usePlus(threadId ?? '');
-  const rows = plusSheetRows(supplierPlusRows({ paid, pollOpen, hasQuote, booked: state.hasAgreement, verified }), 'vendor', eventId, state.hasAgreement);
+  const rows = plusSheetRows(supplierPlusRows({ paid, pollOpen, hasQuote, booked: state.hasAgreement, verified, canAnswer }), 'vendor', eventId, state.hasAgreement);
   // 🪪 An unverified shop has every ＋ tile locked (＋ FINAL) — it is not handed the cake tile either.
   return <ToolsSheetButton rows={rows} sheetMark="vendor" threadId={threadId} cake={verified === false ? undefined : 'vendor'} unverified={verified === false} share={share} />;
 }

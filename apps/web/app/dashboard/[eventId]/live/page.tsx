@@ -11,6 +11,8 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
+import { partIsClosed } from '@/lib/part-closed.server';
+import { PartClosed } from '../_components/part-closed';
 import { getCurrentUser } from '@/lib/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { displayUrlForStoredAsset } from '@/lib/uploads';
@@ -78,6 +80,7 @@ export default async function LiveWallConsolePage({
   if (!membership || !['couple', 'coordinator'].includes(membership.member_type as string)) {
     redirect(`/dashboard/${eventId}`);
   }
+  if (await partIsClosed(eventId, 'photos')) return <PartClosed part="photos" />;
 
   // Ownership reads off orders.status via eventOwnsSku() (PR4 dead-unlock
   // repair, 2026-06-15) — bundle-aware, so a Media Pack buyer reaches the

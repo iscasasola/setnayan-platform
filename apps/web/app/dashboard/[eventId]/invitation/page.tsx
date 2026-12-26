@@ -1,3 +1,5 @@
+import { PartClosed } from '@/app/dashboard/[eventId]/_components/part-closed';
+import { partIsClosed } from '@/lib/part-closed.server';
 import { eventEntitlementClient, viewerHostsThisEvent } from '@/lib/event-entitlement-client.server';
 import { ReadRefusedNotice } from '@/app/dashboard/[eventId]/_components/read-refused-notice';
 import Link from 'next/link';
@@ -71,6 +73,7 @@ const SLUG_ERROR_FALLBACK = 'That address was not saved. Please try again.';
 
 export default async function InvitationAdminPage({ params, searchParams }: Props) {
   const { eventId } = await params;
+  if (await partIsClosed(eventId, 'invitations')) return <PartClosed part="invitations" />;
   const search = await searchParams;
 
   const user = await getCurrentUser();

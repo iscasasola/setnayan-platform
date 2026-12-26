@@ -16,6 +16,7 @@ import { bookingFeeDispute } from '@/app/_actions/booking-fee-dispute-actions';
 import { TOP_UP_WORDS, topUpPayLabel, type TopUpStage } from '@/lib/booking-fee-top-up';
 import { formatDueDate } from '@/lib/booking-fee-disclosure';
 import { manilaToday } from '@/lib/std-views';
+import { PAID_BY_CREDIT } from '@/lib/booking-fee-carry';
 import { ShopPill } from '../../_components/kit';
 import { PartCard, PartFoot, PartList, PartNote, PartPage, PartPin, PartRef, PartRow, PartSec, PartText, PartTop, setTwo } from '../../_components/set-two/parts';
 import { MONEY_NOT_OWED, ReadFailedBody } from '../../_components/set-two/read-failed';
@@ -53,6 +54,7 @@ export function BookingFeeBody({
   payable,
   foundLine,
   carryLine = null,
+  paidByCredit = false,
   topUp,
   pointer,
   settings,
@@ -72,6 +74,8 @@ export function BookingFeeBody({
   foundLine: string | null;
   /** ♻ `carryOnTheBill`: the fee, what a cancelled booking's fee already paid of it, and what is left. */
   carryLine?: string | null;
+  /** ♻ A late credit paid the whole open bill (`billPaidByCredit`): it reads paid, not cancelled. */
+  paidByCredit?: boolean;
   topUp: { stage: TopUpStage; dueOn: string | null } | null;
   /** The resolver's own sentence about what the payment page's code carries (`qrWords(...).pointer`). */
   pointer: ReactNode;
@@ -106,7 +110,13 @@ export function BookingFeeBody({
         route={ROUTE}
         params={{ orderId }}
         title={<>Reference {order.reference_code}</>}
-        end={<ShopPill tone={feeStatusTone(order.status)}>{ORDER_STATUS_LABEL[order.status]}</ShopPill>}
+        end={
+          paidByCredit ? (
+            <ShopPill tone="success">{PAID_BY_CREDIT}</ShopPill>
+          ) : (
+            <ShopPill tone={feeStatusTone(order.status)}>{ORDER_STATUS_LABEL[order.status]}</ShopPill>
+          )
+        }
       />
 
       {search.logged === '1' ? (

@@ -4,6 +4,9 @@ import { redirect } from 'next/navigation';
 import { ArrowLeft, CheckCircle2 } from 'lucide-react';
 import { BackButton } from '@/app/_components/back-button';
 import { createClient } from '@/lib/supabase/server';
+import { isDelegateWithoutArea } from '@/lib/event-viewer';
+import { fetchEventViewer } from '@/lib/event-viewer.server';
+import { NotSharedWithYou } from '../_components/not-shared-with-you';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { createAdminClient } from '@/lib/supabase/admin';
 import {
@@ -93,6 +96,10 @@ export default async function SponsorsPage({ params, searchParams }: Props) {
     isHost = (legacy as { member_type: string } | null)?.member_type === 'couple';
   }
   if (!isHost) redirect('/dashboard');
+  // The sponsors ARE guests: the page follows the guest list, as the guest list's own page does.
+  if (isDelegateWithoutArea(await fetchEventViewer(supabase, eventId, user.id), 'guest_list')) {
+    return <NotSharedWithYou title="Your principal sponsors" thing="guest list" />;
+  }
 
   const admin = createAdminClient();
 

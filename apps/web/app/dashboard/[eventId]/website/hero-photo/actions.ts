@@ -4,7 +4,7 @@ import { landAfterWrite } from '@/lib/maker-land.server';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
-import { requireHostMembership, refuseLimitedHelper } from '@/lib/host-gate';
+import { requireActingSeat, refuseLimitedHelper } from '@/lib/host-gate';
 import { resolveReturnTo } from '@/lib/editor-return';
 import { refChange } from '@/lib/hub-look-pro';
 import { requireLookPro } from '@/lib/hub-look-gate';
@@ -28,7 +28,7 @@ import { isHubDraftWrite, saveHubDraftPatch } from '@/lib/hub-draft-store';
  * Auth is enforced via:
  *   1. Supabase session cookie → `auth.uid()` must be a host on this event
  *      (event_moderators row OR legacy event_members couple row). Matches
- *      the requireHostMembership pattern in privacy/actions.ts (PR #381).
+ *      the requireActingSeat pattern in privacy/actions.ts (PR #381).
  *   2. RLS on `events` UPDATE — hosts can only update events they're on.
  *
  * Error path uses `redirect()` to bail out — Next.js form actions need to
@@ -82,7 +82,7 @@ export async function uploadHeroPhoto(formData: FormData) {
   );
   }
 
-  const userId = await requireHostMembership(eventId);
+  const userId = await requireActingSeat(eventId);
 
   /* 💾 THE DRAFT DOOR (Event Hub Maker Phase 6 — the one hero). From the Maker
      (`<HubDraftField />`) the photo goes into the couple's draft: guests keep
@@ -139,7 +139,7 @@ export async function removeHeroPhoto(formData: FormData) {
   }
   const eventId = eventIdRaw;
 
-  await requireHostMembership(eventId);
+  await requireActingSeat(eventId);
 
   // 💾 The draft door: "Use the invitation card" in the Maker takes the photo
   // off IN THE DRAFT — guests keep it until Apply. Removing is never Pro.

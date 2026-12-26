@@ -338,6 +338,8 @@ export type GuestsScreenProps = {
    * so the page never draws a control that can only fail.
    */
   viewOnly?: boolean;
+  /** ✉ May the viewer send invitations (`maySendInvitations`)? No: the counts stay, the doors to the send run go. */
+  sendsInvites?: boolean;
   /**
    * ⇅ R4 slice 1 · the ONE Show · Group by · Sort the address asked for (`?gshow=` · `?ggroup=` · `?gsort=`, parsed by
    * `parseGuestsFilter`) — shared by the carousel's count doors, the List, the Map, and the Show of Seats and March.
@@ -434,6 +436,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
     tablesMeasured = true,
     roleSetKey = null,
     viewOnly = false,
+    sendsInvites = true,
     filter: filterAsked = NO_GUESTS_FILTER,
   } = live;
   /* 🗂 R4 · THE VIEW IS A CLIENT SWITCH (owner 2026-10-29, *"as smooth as possible with fastest load and fewest
@@ -1418,7 +1421,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
   const sendInNeedsYou = needToInvite.length > 0;
   /** The summary's one action: "Send N invites" (the send run) · "Share" on a one-link event · a quiet line when done. */
   const sendDoor: ReactNode =
-    stats.toInvite > 0 && !writesOff ? (
+    stats.toInvite > 0 && !writesOff && sendsInvites ? (
       <Link
         href={`/dashboard/${eventId}/guests/send`}
         className={actionButtonClass('neutral', { extra: styles.sumSend })}
@@ -2097,7 +2100,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
   if (gview === 'list' && selectMode) {
     thumb = (
       <div className={styles.thumb} data-fit-row="" data-thumb="select">
-        <ActionButton
+        {sendsInvites ? <ActionButton
           tone="brand"
           main
           icon={Mail}
@@ -2115,7 +2118,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
             router.push(sendRunHref(eventId, invitable.map((g) => g.guest_id)));
           }}
           data-testid="bulk-invite"
-        />
+        /> : null}
         <span className={styles.acts} data-fit-acts="">
           <span data-pick="" data-bulk-set="" className={styles.pickIcon}>
             <Tag aria-hidden strokeWidth={1.9} />

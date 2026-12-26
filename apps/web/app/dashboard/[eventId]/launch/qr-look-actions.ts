@@ -1,7 +1,7 @@
 'use server';
 
 import { getCurrentUser } from '@/lib/auth';
-import { requireHostMembership, refuseLimitedHelper } from '@/lib/host-gate';
+import { requireActingSeat, refuseLimitedHelper } from '@/lib/host-gate';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { QR_STYLE_PREF_KEY, qrStyleFromPreferences, sanitizeQrStyle, type StoredQrStyle } from '@/lib/qr-look';
 import { logQueryError } from '@/lib/supabase/error-detect';
@@ -29,7 +29,7 @@ export async function updateQrStyle(eventId: string, patch: StoredQrStyle): Prom
   await refuseLimitedHelper(eventId, 'invitations');
   const user = await getCurrentUser();
   if (!user) return { ok: false, reason: 'signed_out' };
-  await requireHostMembership(eventId);
+  await requireActingSeat(eventId);
 
   // Re-check every field: a patch is data a browser sent, not a promise about shape.
   const next = sanitizeQrStyle(patch);

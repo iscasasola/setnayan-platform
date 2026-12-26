@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getHostUserId, refuseLimitedHelper } from '@/lib/host-gate';
+import { getActingSeatUserId, refuseLimitedHelper } from '@/lib/host-gate';
 import { updatePrintDetails } from '@/lib/print-details-write';
 import { defaultInviteTemplate, sanitizeInviteTemplate } from '@/lib/guest-invite-message';
 import { logQueryError } from '@/lib/supabase/error-detect';
@@ -20,7 +20,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * ── THE SAME DOOR THE PRINT ROUTE USES ─────────────────────────────────────
  * `print_details` is granted SELECT only to `authenticated`; its writers go
  * through the ADMIN client after proving the caller is a host of THIS event
- * (`getHostUserId` — a couple, or an accepted non-viewer host). This is that
+ * (`getActingSeatUserId` — a couple, or an accepted non-viewer host). This is that
  * shape, not a second one.
  *
  * 🔑 READ, THEN WRITE — OR WRITE NOTHING. The jsonb also holds the printed
@@ -40,7 +40,7 @@ export async function saveInviteMessage(
 ): Promise<{ ok: true; template: string | null } | { ok: false }> {
   await refuseLimitedHelper(eventId, 'guest_list');
   if (!UUID.test(eventId)) return { ok: false };
-  const hostId = await getHostUserId(eventId);
+  const hostId = await getActingSeatUserId(eventId);
   if (!hostId) return { ok: false };
 
   const cleaned = sanitizeInviteTemplate(text);

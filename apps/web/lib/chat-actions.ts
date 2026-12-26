@@ -557,8 +557,9 @@ export async function reportUser(formData: FormData) {
     returnAfterReport(formData);
     return;
   }
-  const role = await resolveThreadRole(supabase, thread, user.id);
-  if (!role) throw new Error('Not a member of this thread');
+  // Whoever the database lets read this chat may report it. Somebody who helps the hosts stands on their side, so the
+  // report names the shop.
+  const role = (await resolveThreadRole(supabase, thread, user.id)) ?? 'couple';
 
   // target_id must be a real user id (target_type='user'). If we somehow can't
   // resolve the counterparty, fail loud rather than store a mis-typed id.

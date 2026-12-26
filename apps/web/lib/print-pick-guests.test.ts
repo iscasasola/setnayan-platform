@@ -109,7 +109,7 @@ const ADMIN = new Proxy(
     'client-only': {},
     '@/lib/supabase/server': { createClient: async () => ({ auth: { getUser: async () => ({ data: { user: { id: 'host' } } }) } }) },
     '@/lib/supabase/admin': { createAdminClient: () => ADMIN },
-    '@/lib/host-gate': { getHostUserId: async () => 'host' },
+    '@/lib/host-gate': { getHostUserId: async () => 'host', maySendInvitations: async () => true, mayLookAtPart: async () => true, mayChangePart: async () => true, INVITATIONS_SENT_BY: '' },
     '@/lib/request-platform': { isStoreShellRequest: async () => false },
   };
   Mod._load = function (request: string, ...rest: unknown[]) {

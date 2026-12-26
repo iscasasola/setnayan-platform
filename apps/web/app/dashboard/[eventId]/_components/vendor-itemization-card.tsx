@@ -649,7 +649,7 @@ function LineItemSection({
       {lead === 'quote' && acceptedQuoteLines ? (
         <div className="space-y-2">
           <p className="text-xs font-semibold uppercase tracking-[0.06em] text-ink/70">
-            From the quote you accepted
+            {readOnly ? 'From the accepted quote' : 'From the quote you accepted'}
           </p>
           <ul className="divide-y divide-ink/10">
             {acceptedQuoteLines.map((line, i) => (

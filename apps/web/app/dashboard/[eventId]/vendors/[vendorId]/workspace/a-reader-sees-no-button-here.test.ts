@@ -106,6 +106,13 @@ test('Report is offered to the hosts, and its address lands somewhere for everyb
   assert.ok(pickedSupplierMenuFor({ chat: true, report: true }).some((m) => m.id === 'report'));
 });
 
+test('somebody who accepted nothing is not told they did, and a door they only read through says Open', () => {
+  const page = readFileSync(join(process.cwd(), 'app/dashboard/[eventId]/vendors/[vendorId]/workspace/page.tsx'), 'utf8');
+  assert.ok(page.includes("{reads ? 'Open' : 'Manage'}"));
+  assert.ok(page.includes("{isHost ? 'the quote you accepted' : 'the accepted quote'}"));
+  assert.ok(page.includes("title={isHost ? 'The quote you accepted' : 'The accepted quote'}"));
+});
+
 test('the page asks the server’s own rules, and a check that did not answer draws it as before', () => {
   const page = readFileSync(join(process.cwd(), 'app/dashboard/[eventId]/vendors/[vendorId]/workspace/page.tsx'), 'utf8');
   assert.match(page, /const isHost = await mayAnswerQuotes\(supabase, eventId\);/);

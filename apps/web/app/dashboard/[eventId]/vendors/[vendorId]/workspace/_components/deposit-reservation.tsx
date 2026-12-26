@@ -554,7 +554,7 @@ export function DepositReservation({
 
       {paidInFull ? (
         <p className="text-[15px] font-semibold" style={{ color: 'rgb(var(--color-ok))' }}>
-          Paid in full — {pesoFromCentavos(paidInFull.paidCentavos)} per the quote you accepted.
+          Paid in full — {pesoFromCentavos(paidInFull.paidCentavos)} per {readOnly ? 'the accepted quote' : 'the quote you accepted'}.
         </p>
       ) : null}
 

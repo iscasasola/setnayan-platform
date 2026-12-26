@@ -2075,7 +2075,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
                 />
               ))}
               {acceptedQuote.publicId ? (
-                <TemplateRow href={`/proposals/${acceptedQuote.publicId}`} title="The quote you accepted" data="accepted-quote" />
+                <TemplateRow href={`/proposals/${acceptedQuote.publicId}`} title={isHost ? 'The quote you accepted' : 'The accepted quote'} data="accepted-quote" />
               ) : null}
             </TemplateRows>
           </TemplateSection>
@@ -2356,8 +2356,8 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
                 href={`/dashboard/${eventId}/contracts`}
                 className="inline-flex min-h-11 items-center gap-1 text-[11px] font-medium text-terracotta-700 hover:text-terracotta-800"
               >
-                <Upload aria-hidden className="h-3 w-3" strokeWidth={2} />
-                Manage
+                {reads ? null : <Upload aria-hidden className="h-3 w-3" strokeWidth={2} />}
+                {reads ? 'Open' : 'Manage'}
               </Link>
             </div>
           </header>
@@ -2644,7 +2644,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
             Costing
           </h2>
           <p className="mb-4 text-sm text-ink/70">
-            The price is set by the quote you accepted:{' '}
+            The price is set by {isHost ? 'the quote you accepted' : 'the accepted quote'}:{' '}
             <span className="font-medium text-ink">{pesoFromCentavos(acceptedQuote.totalCentavos)}</span>
             {acceptedQuote.publicId ? (
               <>

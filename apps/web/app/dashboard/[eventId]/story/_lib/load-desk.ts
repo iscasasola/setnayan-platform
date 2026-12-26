@@ -25,7 +25,7 @@ import {
  * THE DESK'S ONE READ — four tables, one queue (08 step 1.2).
  *
  * ═══ WHY THE ADMIN CLIENT HERE, AND WHY THAT IS NOT THE HOLE IT LOOKS LIKE ═══
- * The caller MUST have proved `hostUserId(eventId)` before calling this; there
+ * The caller MUST have proved `hostUserId(eventId)` or `storyDoor(eventId)` before calling this; there
  * is no event id taken from a client and trusted. That is the shipped house
  * pattern for a moderation queue — `studio/papic/moderation` and
  * `studio/guest-columns` both gate in the app and then read with the admin
@@ -112,7 +112,11 @@ export type DeskData = {
   lettersDark: boolean;
 };
 
-export async function loadDesk(eventId: string): Promise<DeskData> {
+/** `show`: whose names this reader may be shown — the guest list's and the suppliers' own parts. A host sees both. */
+export async function loadDesk(
+  eventId: string,
+  show: { guestNames: boolean; supplierNames: boolean } = { guestNames: true, supplierNames: true },
+): Promise<DeskData> {
   const admin = createAdminClient();
   const items: DeskItem[] = [];
   const unreadable: string[] = [];
@@ -133,7 +137,7 @@ export async function loadDesk(eventId: string): Promise<DeskData> {
     desk says the name list could not be read rather than quietly dropping it.
   */
   const nameOf = new Map<string, string>();
-  try {
+  if (show.guestNames) try {
     /*
       🪤 THE FIRST VERSION OF THIS SELECT NAMED `full_name`, WHICH DOES NOT
       EXIST ON `guests`. PostgREST fails the WHOLE query with 42703, so `data`
@@ -377,7 +381,7 @@ export async function loadDesk(eventId: string): Promise<DeskData> {
       new Set(rows.map((r) => str(r.event_vendor_id)).filter((v): v is string => !!v)),
     );
     const vendorName = new Map<string, string>();
-    if (evIds.length) {
+    if (evIds.length && show.supplierNames) {
       // The shop's NAME is how the host tells one supplier's submission from
       // another's. Losing it renders every card as the generic "Your supplier",
       // which is indistinguishable from a supplier we genuinely cannot name.

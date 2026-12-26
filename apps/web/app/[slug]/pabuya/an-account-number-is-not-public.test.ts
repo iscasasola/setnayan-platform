@@ -145,8 +145,8 @@ test('recognition is a session for THIS event, or a real host', () => {
     'the session is not compared to THIS event — a session for another wedding would pass',
   );
   assert.ok(
-    src.includes('isHostMemberType'),
-    'host membership is not asked through isHostMemberType — existence was once mistaken for authority here',
+    /facts\.memberType === 'couple'/.test(src) && /standingOnEvent\([^;]*=== 'host'/.test(src),
+    'host membership is not compared, or a seat is not asked through standingOnEvent — existence was once mistaken for authority here',
   );
   // The page must actually REACH the rule; a helper nobody calls is a comment.
   /* (2026-10-14) asked beside the page's other reads, in its one reader — the THIRD answer is the rule's. */

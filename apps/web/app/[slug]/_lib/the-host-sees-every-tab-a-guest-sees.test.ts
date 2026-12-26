@@ -109,7 +109,7 @@ test("on The Day the host's Welcome carries the guest's reminders, walking order
   assert.match(host, /march: hostReadsOwnDay && pageStage === 'event' && entourageShownOn\(pageStage\) && entourage\.length > 0,/, "the walking order left the host's Details");
   assert.match(host, /venue: hostReadsOwnDay && pageStage === 'event' && dayVenues\.length > 0 && !hostVenueSceneOnDetails,/, "the venue left the host's Details");
   // What makes the tab is drawn on it: the walk and the venue reach the host's Welcome, and the walk is drawn once.
-  assert.match(body, /march=\{hostMarchOnWelcome \? <>\{blockMark\('entourage'\)\}<EntourageSection groups=\{entourage\} id="site-entourage"/, "the host's Welcome no longer draws the walk it counts");
+  assert.match(body, /march=\{hostMarchOnWelcome \? <>\{blockMark\('entourage'\)\}\{entourageShownOn\(pageStage\) \? <EntourageSection groups=\{entourage\} id="site-entourage"/, "the host's Welcome no longer draws the walk it counts");
   assert.match(body, /\{hostMarchOnWelcome \? null : group\(at\('f:entourage', scenesTab\)/, 'the walk is drawn twice on the host page');
   const hostWelcome = body.slice(body.indexOf('march={hostMarchOnWelcome'), body.indexOf("{makerDayStandIns('before')}"));
   assert.match(hostWelcome, /venue=\{<DayDirections venues=\{dayVenues\} \/>\}/, "the host's Welcome no longer draws the venue it counts");

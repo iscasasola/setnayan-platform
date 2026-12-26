@@ -2764,7 +2764,7 @@ export async function SiteBody({
                   mark={giftsBlockMark}
                   giftWishes={doorways.wishes}
                   giftContent={giftPage}
-                  march={hostMarchOnWelcome ? <>{blockMark('entourage')}<EntourageSection groups={entourage} id="site-entourage" sceneStyle={entourageStyle} myGuestId={sampleViewer === null ? hostOwnGuestId : null} /></> : null}
+                  march={hostMarchOnWelcome ? <>{blockMark('entourage')}{entourageShownOn(pageStage) ? <EntourageSection groups={entourage} id="site-entourage" sceneStyle={entourageStyle} myGuestId={viewerIsHost && !isEditorCanvas && sampleViewer === null ? hostOwnGuestId : null} /> : null}</> : null}
                   venue={<DayDirections venues={dayVenues} />}
                 />
               </div>

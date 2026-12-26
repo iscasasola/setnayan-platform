@@ -105,4 +105,7 @@ test('an answer is never a "Saved" on the invite page: every one goes to its own
 test('the whole address of an invited person is on the Team screen, on a phone too', () => {
   const row = VIEW.slice(VIEW.indexOf('data={`team-invite-'), VIEW.indexOf('Take this invite back?'));
   assert.match(row, /title=\{<span className="[^"]*whitespace-normal[^"]*">\{i\.email\}<\/span>\}/);
+  // "Waiting" and "Take back" stand under it: beside it they left the address a third of the screen.
+  assert.match(row, /badge=\{i\.state === 'waiting' \? null/);
+  assert.doesNotMatch(row, /\bend=\{/);
 });

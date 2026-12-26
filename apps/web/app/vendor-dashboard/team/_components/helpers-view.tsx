@@ -287,19 +287,20 @@ export function HelpersView({
       ) : invites.length > 0 ? (
         <div className="mt-4 border-t border-ink/10" data-team-invites="">
           {invites.map((i) => (
-            <DatesRow
-              key={i.id}
-              data={`team-invite-${i.state}`}
-              wrap
-              title={<span className="block whitespace-normal [overflow-wrap:anywhere]">{i.email}</span>}
-              line={`${roleOptionLabel(roleNames, i.duty)}${allLocations.length >= 2 && dutyWorksAtABranch(i.duty) ? ` · ${labelOfKey.get(keyOfBranchId(i.branchId)) ?? 'Branch'}` : ''}${
-                i.state === 'waiting' ? ` · ends ${monthDay(manilaDayKey(i.until))}` : i.state === 'no_answer' ? ' · you can invite them again' : ''
-              }`}
-              badge={
-                i.state === 'waiting' ? { tone: 'wait', word: 'Waiting' } : { tone: 'quiet', word: i.state === 'said_no' ? 'Said no' : 'No answer' }
-              }
-              end={
-                i.state === 'waiting' ? (
+            <div key={i.id} className="border-t border-ink/10 first:border-t-0">
+              <DatesRow
+                data={`team-invite-${i.state}`}
+                wrap
+                title={<span className="block whitespace-normal [overflow-wrap:anywhere]">{i.email}</span>}
+                line={`${roleOptionLabel(roleNames, i.duty)}${allLocations.length >= 2 && dutyWorksAtABranch(i.duty) ? ` · ${labelOfKey.get(keyOfBranchId(i.branchId)) ?? 'Branch'}` : ''}${
+                  i.state === 'waiting' ? ` · ends ${monthDay(manilaDayKey(i.until))}` : i.state === 'no_answer' ? ' · you can invite them again' : ''
+                }`}
+                badge={i.state === 'waiting' ? null : { tone: 'quiet', word: i.state === 'said_no' ? 'Said no' : 'No answer' }}
+              />
+              {/* A waiting invite has a button too: beside the address it left a phone no room to read it. */}
+              {i.state === 'waiting' ? (
+                <div className="flex items-center justify-between gap-3 pb-3">
+                  <Badge tone="wait">Waiting</Badge>
                   <StayConfirmForm
                     door="supTeam.inviteVendorTeamMember"
                     action={actions.invite}
@@ -316,9 +317,9 @@ export function HelpersView({
                       pendingLabel="Taking back…"
                     />
                   </StayConfirmForm>
-                ) : null
-              }
-            />
+                </div>
+              ) : null}
+            </div>
           ))}
         </div>
       ) : null}

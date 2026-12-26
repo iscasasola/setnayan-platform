@@ -291,7 +291,7 @@ export function HelpersView({
               key={i.id}
               data={`team-invite-${i.state}`}
               wrap
-              title={i.email}
+              title={<span className="block whitespace-normal [overflow-wrap:anywhere]">{i.email}</span>}
               line={`${roleOptionLabel(roleNames, i.duty)}${allLocations.length >= 2 && dutyWorksAtABranch(i.duty) ? ` · ${labelOfKey.get(keyOfBranchId(i.branchId)) ?? 'Branch'}` : ''}${
                 i.state === 'waiting' ? ` · ends ${monthDay(manilaDayKey(i.until))}` : i.state === 'no_answer' ? ' · you can invite them again' : ''
               }`}

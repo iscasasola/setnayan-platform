@@ -13,6 +13,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stripComments } from '@/lib/strip-comments';
 import { VENDOR_CAPABILITY_WORDS, VENDOR_DUTIES, dutyMay, type VendorCapability } from '@/lib/vendor-duties';
+import { inPlaceAnswer, supplierScreen } from '@/lib/save-in-place';
 import { INVITE_SENT_WORDS, SEND_FAILED, SEND_REFUSALS, maskedEmail, shopInvites, whatTheRoleOpens, type TeamInviteRow } from '@/lib/team-invites';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -89,4 +90,19 @@ test('a yes counts the seats again, with the same rule as the invite', () => {
   assert.match(fn(ACTIONS, 'inviteVendorTeamMember'), /inviteSeatRefusal\(supabase, ctx, duty\)/);
   assert.match(fn(ACTIONS, 'answerTeamInvite'), /inviteSeatRefusal\(/);
   assert.match(fn(ACTIONS, 'answerTeamInvite'), /p_members_seen: membersSeen/);
+});
+
+test('an answer is never a "Saved" on the invite page: every one goes to its own page, a refusal too', () => {
+  const REGISTRY = read('../../_actions/stay-registry/supTeam.ts');
+  // The door stays in place on the shop's Team screen only.
+  const within = REGISTRY.match(/within: (\[[^\]]*\])/)?.[1];
+  assert.ok(within, 'the door names the screens it stays on');
+  assert.doesNotMatch(within, /claim/);
+  for (const said of ['joined', 'declined', 'over', 'changed', 'full', 'unconfirmed', 'failed'])
+    assert.equal(inPlaceAnswer(`/claim/team/0?said=${said}`, { within: [supplierScreen('team')] }), 'navigate', said);
+});
+
+test('the whole address of an invited person is on the Team screen, on a phone too', () => {
+  const row = VIEW.slice(VIEW.indexOf('data={`team-invite-'), VIEW.indexOf('Take this invite back?'));
+  assert.match(row, /title=\{<span className="[^"]*whitespace-normal[^"]*">\{i\.email\}<\/span>\}/);
 });

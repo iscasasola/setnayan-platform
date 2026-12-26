@@ -1,6 +1,8 @@
 import type { GuestOwnShots } from '@/lib/guest-live-gallery';
 import { YourShotTile } from './your-shot-tile';
+import { YourShotsMore } from './your-shots-more';
 import { YourShotsStrip } from './your-shots-strip';
+import { ownShotSaveUrl } from './own-shot-save-url';
 import { AddPhonePhotosLink } from '@/app/papic/_components/add-phone-photos-link';
 
 /**
@@ -113,17 +115,22 @@ export function YourShotsGallery({
         id={s.id}
         previewUrl={s.url}
         clipUrl={s.clipUrl ?? null}
-        saveUrl={`/papic/me/${encodeURIComponent(qrToken)}/photo?id=${encodeURIComponent(s.id)}&src=${s.sourceTable === 'papic_photos' ? 'seat' : 'guest'}`}
+        saveUrl={ownShotSaveUrl(qrToken, s)}
         wall={wallEventId ? { eventId: wallEventId, sourceTable: s.sourceTable, state: s.wall } : null}
       />
     ) : (
       // eslint-disable-next-line @next/next/no-img-element
       <img src={s.url} alt="" loading="lazy" className="h-full w-full object-cover" />
     );
+  // The older ones, a page at a time: only for the guest whose pass is on this phone, because the read answers nobody else.
+  const older =
+    wallEventId && qrToken && shots.next ? (
+      <YourShotsMore eventId={wallEventId} qrToken={qrToken} firstIds={shots.shots.map((s) => s.id)} next={shots.next} />
+    ) : null;
   if (strip) {
     return (
       <section aria-label="Your shots" data-your-shots="" className="space-y-3">
-        <YourShotsStrip tiles={shots.shots.map((s) => ({ id: s.id, node: tile(s) }))} total={shots.total} />
+        <YourShotsStrip tiles={shots.shots.map((s) => ({ id: s.id, node: tile(s) }))} total={shots.total} older={older} />
         {everyone}
       </section>
     );
@@ -140,6 +147,7 @@ export function YourShotsGallery({
             {tile(s)}
           </li>
         ))}
+        {older}
       </ul>
       {phoneDoor}
       {everyone}

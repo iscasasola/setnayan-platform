@@ -13,7 +13,7 @@ export function RunHereNotice({ role, runHere }: { role: RunnerRole; runHere: ()
   if (role !== 'stands-by') return null;
   return (
     <div role="status" data-run-here className="flex shrink-0 items-center gap-2 px-1 py-1">
-      <p className="min-w-0 flex-1 text-[13px] leading-snug text-ink">
+      <p className="min-w-0 flex-1 text-sn-md leading-snug text-ink">
         <span className="block font-semibold">The show is run on another screen.</span>
         If you run it here, the pictures are away for a few seconds.
       </p>
